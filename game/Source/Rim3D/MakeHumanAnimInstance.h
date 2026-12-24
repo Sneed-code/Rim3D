@@ -94,6 +94,9 @@ struct FMakeHumanTailNode : public FAnimNode_SkeletalControlBase
 	 *  hidden tail is its tube folded into its root by a morph but still skinned along the bones, so swinging them pulled
 	 *  a thin skin-coloured spike out of the lower back on every turn (sneed 2026-11-25, "a chopstick out of the pelvis"). */
 	float Amount = 0.0f;
+	/** An animal's mood in its tail, 0 to 1 (colony::BodyLifePose): wagging quick and wide, and hanging down between the legs. */
+	float Wag = 0.0f;
+	float Low = 0.0f;
 
 	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
@@ -508,6 +511,8 @@ public:
 	static void ButtSpringFor(float Mass, float BaseStiffness, float BaseRoom, float& OutStiffness, float& OutRoom);
 	/** How much tail the body shows (0 none, the default: the tail bones stay still .. 1 a full tail that swishes). */
 	void SetTailAmount(float Amount);
+	/** An animal's tail by its mood, 0 to 1 each (colony::BodyLifePose): wagging, and hanging down. */
+	void SetTailMood(float Wag, float Low);
 	/** How soft the body's flesh is, from the creator's sliders (Weight -1 thin .. 1 heavy, Muscle -1 soft .. 1
 	 *  muscular; older is a little looser): a heavy soft body's belly, thighs, arms and buttocks wobble more and
 	 *  slower, a lean muscular one's hardly at all. */

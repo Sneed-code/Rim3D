@@ -110,7 +110,7 @@ public:
 	float CaptureGain = 1.0f;            // the capture's curves are first scaled by this ("captureGain")
 	float MaxDirect = 1.6f;              // the most an ARKit shape is pushed ("maxWeight"; MakeHuman's units stop at 1)
 	TSet<FName> DirectSet;
-	/** The most a morph may be set to: MaxDirect for an ARKit shape, 1 for anything else. */
+	/** The most a morph may be set to: MaxDirect for an ARKit shape and an animal head's share of one, 1 for anything else. */
 	float Ceiling(FName Morph) const { return DirectSet.Contains(Morph) ? MaxDirect : 1.0f; }
 	/** A curve's gain on its own shape, by name (1 if unknown). */
 	float GainOf(const TCHAR* Curve) const { const int32 c = ChannelNames.IndexOfByKey(FString(Curve)); return c == INDEX_NONE ? 1.0f : Gain[c]; }

@@ -327,6 +327,59 @@ TEST_CASE("BodyLife: a kin licks its lips now and then and after a meal, and its
     CHECK(f.pose(kin).groom < 0.01f);
 }
 
+TEST_CASE("BodyLife: a kin's ears and tail show how it feels") {
+    LivelyField f;
+    const size_t dog = f.add(20.5f, 20.5f);
+    const size_t cat = f.add(60.5f, 20.5f);
+    for (const size_t i : {dog, cat}) f.bodies[i].tongue = true;
+    f.bodies[cat].cat = true;
+    const auto feel = [&f, dog, cat](float mood, float angry, float hurt) {
+        for (const size_t i : {dog, cat}) {
+            f.view(i).mood = mood;
+            f.bodies[i].angry = angry;
+            f.bodies[i].hurt = hurt;
+        }
+        f.run(4.0f);
+    };
+    // Whatever single ear flicks, the other one tells.
+    const auto ears = [&f](size_t i) { return std::min(f.pose(i).earLeft, f.pose(i).earRight); };
+    feel(50.0f, 0.0f, 0.0f);
+    CHECK(ears(dog) < 0.05f);
+    CHECK(f.pose(dog).tailLow < 0.05f);
+    CHECK(f.pose(dog).tailWag < 0.05f);
+    feel(95.0f, 0.0f, 0.0f);
+    CHECK(f.pose(dog).tailWag > 0.25f);
+    CHECK(f.pose(cat).tailWag < 0.05f);
+    feel(95.0f, 1.0f, 0.0f);
+    CHECK(ears(dog) > 0.8f);
+    CHECK(f.pose(dog).tailWag < 0.05f);
+    CHECK(f.pose(cat).tailWag > 0.6f);
+    feel(50.0f, 0.0f, 1.0f);
+    CHECK(ears(dog) > 0.95f);
+    CHECK(f.pose(dog).tailLow > 0.95f);
+    feel(5.0f, 0.0f, 0.0f);
+    CHECK(ears(dog) == doctest::Approx(0.55f).epsilon(0.05));
+    CHECK(f.pose(dog).tailLow > 0.6f);
+    // One ear flicks by itself, both stay in reach, and nothing jumps.
+    feel(50.0f, 0.0f, 0.0f);
+    float apart = 0.0f;
+    float last = f.pose(dog).earLeft;
+    for (int k = 0; k < 61 * 60; ++k) {
+        f.run(1.0f / 61.0f);
+        const BodyLifePose& p = f.pose(dog);
+        CHECK(std::fabs(p.earLeft - last) < 0.2f);
+        CHECK(std::max(std::fabs(p.earLeft), std::fabs(p.earRight)) <= 1.0f);
+        last = p.earLeft;
+        apart = std::max(apart, std::fabs(p.earLeft - p.earRight));
+    }
+    CHECK(apart > 0.4f);
+    // The same for a made face: cross and afraid back, surprised forward, a smile as they stand.
+    CHECK(animalEarsFor(0.6f, 0.0f, 0.25f, 0.3f, 0.3f, 0.12f) > 0.6f);
+    CHECK(animalEarsFor(0.25f, 0.4f, 0.0f, 0.0f, 0.85f, 0.6f) > 0.9f);
+    CHECK(animalEarsFor(0.0f, 0.85f, 0.0f, 0.0f, 0.6f, 0.0f) < -0.35f);
+    CHECK(animalEarsFor(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f) == doctest::Approx(0.0f));
+}
+
 TEST_CASE("PlantTouch: grass parts round a walker and closes behind it, with no jumps") {
     PlantTouch touch;
     std::vector<PlantToucher> bodies{{7, 10.0f, 10.0f, 0.0f, 0.5f, 1.8f}};

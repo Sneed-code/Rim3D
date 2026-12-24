@@ -332,6 +332,8 @@ public:
 	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
 	/** How far the animal's head is on now (0 under a closed helmet): its share of a face's units (KinAddFace). */
 	float GetKinHeadWeight() const { return KinHeadWeight; }
+	/** How much further its muzzle comes forward than a person's nose, cm: a kiss keeps that much more between the heads. */
+	float GetMuzzleReach() const;
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from

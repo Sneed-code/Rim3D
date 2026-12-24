@@ -22,6 +22,7 @@
     "tongue": {
       "pantAtC": 9, "pantFrom": 0.38, "pantHz": 2.7, "swallow": [5, 13],
       "lips": [35, 100], "lipSeconds": 1.3, "groom": [90, 260], "groomSeconds": 6, "groomStroke": 1.05
-    }
+    },
+    "ears": { "cross": 0.85, "afraid": 1.0, "sad": 0.55, "keen": -0.45, "seconds": 0.16, "flick": [5, 22] }
   }
 ]
