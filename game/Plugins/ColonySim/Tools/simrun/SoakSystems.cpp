@@ -1,4 +1,5 @@
 #include "SoakSystems.h"
+#include "SoakWatch.h"
 
 #include "ColonySim/Bills.h"
 #include "ColonySim/Binders.h"
@@ -55,6 +56,10 @@ SoakSystems::SoakSystems(uint64_t seed, CellPos landing, int people, int raidEve
 
 void SoakSystems::ask(const std::string& what, Command command) {
     ++asked_[what];
+    if (const std::string text = commandToText(command); text.find("Incident\"") != std::string::npos || text.find("Raid\"") != std::string::npos ||
+                                                         text.find("DevEvent") != std::string::npos || text.find("\"Quest\"") != std::string::npos) {
+        ++soakwatch::gAskedEvents;  // the test player's own event: no overlap of the game's making
+    }
     if (static const bool said = std::getenv("SOAK_ASK") != nullptr; said) {
         std::fprintf(stderr, "ASK %s: %s\n", what.c_str(), commandToText(command).c_str());
     }

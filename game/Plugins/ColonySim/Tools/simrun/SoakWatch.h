@@ -12,6 +12,8 @@
 
 namespace soakwatch {
 
+inline int gAskedEvents = 0;  // events the test player asked for so far
+
 class SoakWatch {
 public:
     // `reloadHours`: the copy is made anew from a save this often (0: no copy). `dumpBase`: path start for the files written
@@ -82,7 +84,10 @@ private:
     std::map<uint32_t, bool> squadSaid_;
     int64_t fireSince_ = -1;
     int64_t alarmSince_ = -1;
-    void overlap(const colony::Sim& sim);  // SOAK_CALM: events that come on top of one another
+    void overlap(const colony::Sim& sim);
+    int askedWere_ = 0;
+    int askedLeft_ = 0;
+    void where(const colony::Sim& sim);  // SOAK_CALM: events that come on top of one another
     bool calm_ = false;
     std::string busyWas_;     // why nothing new should come, after the step before; empty: nothing under way
     uint32_t eventsWere_ = 0;

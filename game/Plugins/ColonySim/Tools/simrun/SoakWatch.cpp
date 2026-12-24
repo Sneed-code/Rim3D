@@ -13,12 +13,17 @@
 #include "ColonySim/Needs.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Outland.h"
+#include "ColonySim/Parkour.h"
+#include "ColonySim/Glide.h"
+#include "ColonySim/Movement.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -28,6 +33,7 @@
 #include <execinfo.h>
 #endif
 #include <fstream>
+#include <map>
 
 namespace soakwatch {
 
@@ -168,6 +174,7 @@ void SoakWatch::afterStep(Sim& sim) {
     }
     events(sim);
     overlap(sim);
+    where(sim);
     const int64_t now = sim.time().seconds;
     if (now == keepAt_ && !dumpBase_.empty()) {
         std::string error;
@@ -257,6 +264,35 @@ void SoakWatch::runCopy(Sim& sim) {
     }
 }
 
+// SOAK_WHERE=1: says at once when a person's middle is in rock without a top to stand on, and where it was the step before.
+void SoakWatch::where(const Sim& sim) {
+    static const bool on = std::getenv("SOAK_WHERE") != nullptr;
+    if (!on) {
+        return;
+    }
+    static std::map<Entity, std::pair<Position, bool>> was;
+    const entt::registry& reg = sim.things().registry();
+    for (const auto [pawn, person, pos, mover] : reg.view<const Colonist, const Position, const Mover>().each()) {
+        (void)person;
+        (void)mover;
+        const CellPos c = cellOf(pos);
+        const bool in = sim.map().inBounds(c) && sim.map().terrain(c) == Terrain::Rock && !reg.any_of<Perch, Traverse, Gliding>(pawn);
+        const auto it = was.find(pawn);
+        if (in && (it == was.end() || !it->second.second)) {
+            const Position old = it == was.end() ? Position{} : it->second.first;
+            std::fprintf(stderr, "WHERE step %lld: %u in rock at %.2f,%.2f,%d (was %.2f,%.2f,%d) controlled %d\n", static_cast<long long>(sim.time().seconds),
+                         idOf(pawn), static_cast<double>(pos.x), static_cast<double>(pos.y), pos.level, static_cast<double>(old.x), static_cast<double>(old.y), old.level,
+                         reg.all_of<PlayerControl>(pawn) ? 1 : 0);
+            for (const Event& e : sim.events()) {
+                if (e.thing == pawn) {
+                    std::fprintf(stderr, "    event %d %s\n", static_cast<int>(e.type), e.message.c_str());
+                }
+            }
+        }
+        was[pawn] = {pos, in};
+    }
+}
+
 void SoakWatch::overlap(const Sim& sim) {
     const NarratorState& narrator = sim.narrator().state();
     std::string what;
@@ -274,10 +310,16 @@ void SoakWatch::overlap(const Sim& sim) {
             what += say(" raid %u of %s (%zu)", s.id, s.faction.c_str(), s.members.size());
         }
     }
-    if (!what.empty()) {
+    if (gAskedEvents != askedWere_) {
+        askedWere_ = gAskedEvents;
+        askedLeft_ = 3;  // it happens within the next steps
+    }
+    const bool asked = askedLeft_ > 0;
+    askedLeft_ = std::max(0, askedLeft_ - 1);
+    if (!what.empty() && !asked) {
         std::fprintf(stderr, "EVENT day %.2f:%s%s%s\n", static_cast<double>(sim.time().seconds) / static_cast<double>(kSecondsPerDay), what.c_str(),
                      busyWas_.empty() ? "" : " ON TOP OF: ", busyWas_.c_str());
-        if (calm_ && !busyWas_.empty()) {
+        if (!busyWas_.empty()) {
             issue(sim, "event on top of another", what + " while " + busyWas_);
         }
     }
