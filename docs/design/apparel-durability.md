@@ -36,8 +36,9 @@ All in `ApparelRules`. Durability is a share, so a sturdier piece (more hit poin
 At 0 durability a piece is **tattered**: it stays on, but its mitigation is 67% of normal
 (`tatteredMitigationFactor`, sneed 2026-11-14, [armour.md](armour.md)) and its insulation 80% (`tatteredBenefitFactor`),
 and its wearer has the thought "tattered clothes", **-1 for each tattered piece, up to -3** (RimWorld's ratty
--3 and tattered -5 are gone). It looks the same for now: the snapshot gives `durability` beside `hitPointShare`, and
-the clothes are drawn torn by hit points as before.
+-3 and tattered -5 are gone). It looks worn: the smaller of durability and hit
+points thins knees and elbows and frays the hems, and each hit leaves its own hole, slash or burn until the piece is repaired
+([cloth.md](cloth.md) "Holes and fraying").
 
 Outfits' hit point range (`hitPointsMin`, `hitPointsMax`) and the score a pawn gives a piece now use durability (the
 fields keep their names). A pawn whose outfit starts at, say, 25% swaps out a worn-down piece for a better one.
