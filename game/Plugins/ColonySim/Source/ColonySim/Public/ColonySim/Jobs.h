@@ -600,6 +600,8 @@ public:
     // (ParkourSystem::comeDown) instead of playing or working up there until they starve.
     void setCutOff(std::function<bool(Entity)> cutOff) { cutOff_ = std::move(cutOff); }
     // Ground beside a live torn wire (Wires::dangerAt): nobody works there by themselves, and who stands there steps off it.
+    // A live wire shocked it: it gives up what it was at and keeps away from there for a while.
+    void shockedByWire(Entity pawn);
     void setLiveWire(std::function<bool(const Position&)> liveWire) { liveWire_ = std::move(liveWire); }
     void setDangerNear(std::function<bool(const Position&)> dangerNear) { dangerNear_ = std::move(dangerNear); }
     // The food a warden should carry to a hungry prisoner: the best the prisoner may eat, the nearest of that kind, with how
@@ -698,7 +700,8 @@ public:
     float lightWorkFactor(Entity pawn) const { return workFactor(pawn); }
     // How fast a pawn builds and takes down: its Construction skill's speed times its Manipulation.
     float constructionSpeed(Entity pawn, const char* skillName = "Construction") const;
-    bool avoiding(Entity pawn, const JobTarget& target) const;
+    // `wires`: so does what lies beside a live torn wire (work is judged by its whole job instead, onLiveWire).
+    bool avoiding(Entity pawn, const JobTarget& target, bool wires = true) const;
     // The towns on this map (docs/design/town-ai.md): the colony's pawns leave everything inside them alone (a town
     // at war with the colony is left out, so it can be looted). A town's own workers stay inside their town.
     void setTownAreas(std::vector<CellRect> areas) { townAreas_ = std::move(areas); }
@@ -893,6 +896,7 @@ private:
     bool thinkComeDown(Entity pawn, Job& out);
     bool stepOffWire(Entity pawn);
     bool onLiveWire(const Job& job) const;
+    bool liveWireAt(const JobTarget& target) const;
 
     // Needs (NeedJobs.cpp). A pawn on a job it may drop (hauling, waiting, mining, cutting) is checked every step:
     // when it is hungry enough to eat or tired enough to sleep, the need job replaces its own.

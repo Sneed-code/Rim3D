@@ -223,6 +223,7 @@ public:
         Fire* fire = nullptr;
         HealthSystem* health = nullptr;
         std::function<void(Entity pawn, int steps)> stun;
+        std::function<void(Entity pawn)> shocked;  // it gives up what it was at
         std::function<void(Entity pawn, float vx, float vy, float vz)> fling;  // metres a second
     };
 
@@ -354,6 +355,7 @@ private:
     std::vector<Wire> wires_;  // in id order
     std::vector<Cached> cached_;
     std::vector<Shocked> shocked_;
+    bool anyBroken_ = false;  // false only when no wire is torn
     std::vector<uint8_t> danger_;
     std::vector<int> dangerCells_;
     uint32_t nextId_ = 1;

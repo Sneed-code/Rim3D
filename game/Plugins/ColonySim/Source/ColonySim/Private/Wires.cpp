@@ -900,6 +900,9 @@ void Wires::links(std::vector<WireLink>& out) const {
 }
 
 bool Wires::dangerAt(float x, float y, int level) const {
+    if (!anyBroken_) {
+        return false;  // asked for every bed, meal and seat somebody looks at
+    }
     for (size_t i = 0; i < wires_.size(); ++i) {
         if (wires_[i].state != WireState::Broken) {
             continue;
@@ -972,6 +975,7 @@ void Wires::fastened(uint32_t id, int which) {
             // Loosened at the first end it hangs slack; at the other it is coiled up.
             if (which == 0 && cached_[i].ends[1].built) {
                 w.state = WireState::Broken;
+        anyBroken_ = true;
                 w.breakAt = 0.02f;
                 w.since = 0;
                 changed();
@@ -1081,6 +1085,7 @@ void Wires::hurt(uint32_t id, float damage, float at, const char* why) {
         const bool wasLive = live(w, 0) || live(w, 1);
         w.hp = 0.0f;
         w.state = WireState::Broken;
+        anyBroken_ = true;
         w.breakAt = std::clamp(at, 0.02f, 0.98f);
         w.since = 0;  // step() stamps it
         tell(EventType::WireBroke, w, cached_[i].span.at(w.breakAt), wasLive ? 1.0f : 0.0f, why);
@@ -1198,8 +1203,12 @@ void Wires::shockStep(int64_t now, Rng& rng) {
                 if (links_.stun) {
                     links_.stun(pawn, rules_.stunSteps);
                 }
-                // Whom it knocks out it throws clear, so that whoever comes to help doesn't have to stand on it.
-                if (!inWater && links_.fling && lying(pawn)) {
+                if (links_.shocked) {
+                    links_.shocked(pawn);
+                }
+                // It throws them clear: whoever comes to help a downed one doesn't have to stand on it, and one still up isn't shocked
+                // again the moment the stun is over (a crowd round a wire couldn't step off in time, soak jungle 384 seed 604 day 0).
+                if (!inWater && links_.fling) {
                     float s = 0.0f, u = 0.0f;
                     const WirePoint p{at.x, at.y, 0.0f};
                     wireSegments(p, p, WirePoint{t.foot.x, t.foot.y, 0.0f}, WirePoint{t.tip.x, t.tip.y, 0.0f}, s, u);
@@ -1242,6 +1251,7 @@ void Wires::dangerStep() {
         danger_[static_cast<size_t>(c)] = 0;
     }
     dangerCells_.clear();
+    anyBroken_ = std::any_of(wires_.begin(), wires_.end(), [](const Wire& w) { return w.state == WireState::Broken; });
     bool any = false;
     for (size_t i = 0; i < wires_.size(); ++i) {
         if (wires_[i].state != WireState::Broken || takingDown(wires_[i])) {
@@ -1522,6 +1532,7 @@ bool Wires::restore(Saved saved, std::string& error) {
     nextId_ = saved.nextId;
     wires_ = std::move(saved.wires);
     shocked_ = std::move(saved.shocked);
+    anyBroken_ = true;  // looked at in the first step
     cached_.assign(wires_.size(), Cached{});
     refresh();
     seenBuildings_ = ~uint64_t{0};

@@ -372,7 +372,7 @@ TEST_CASE("Wires: nobody works beside a live torn end by themselves, who stands 
     for (const Entity pawn : {stands, helper}) {
         f.sim.submit(SetWorkPriorityCommand{pawn, "Construction", 0});  // or they mend it
     }
-    f.run(1500);
+    f.run(3000);  // the burn is tended first
     CHECK(f.sim.wires().shocks() <= 1);
     CHECK_FALSE(f.sim.wires().dangerAt(reg.get<Position>(stands).x, reg.get<Position>(stands).y, 0));
     CHECK((!reg.valid(far) || reg.get<Position>(far).y > static_cast<float>(on.y + 14)));  // the rest of the work goes on
@@ -608,6 +608,39 @@ TEST_CASE("Wires: saves, hashes and replays keep them") {
         return w != nullptr && w->a == CellPos{25, 10, 0} && w->b == CellPos{25, 22, 0};
     });
     CHECK(found);
+}
+
+TEST_CASE("Wires: a crowd round a live torn end gets away from it, and nobody sleeps, eats or builds beside it") {
+    // Five who came to put out a fire stood round one, shocked again each time the stun was over, until some were dead (soak, jungle 384 seed 604).
+    WireFixture f;
+    const WireLine l = wireLine(f);
+    f.run(2);
+    f.sim.wires().hurt(l.id, 1000.0f, 0.95f, "test");
+    f.run(2);
+    const WireTail tail = f.sim.wires().tail(*f.sim.wires().find(l.id), 0);
+    WIRE_REQUIRE(tail.live);
+    WIRE_REQUIRE(tail.onGround);
+    entt::registry& reg = f.sim.things().registry();
+    const CellPos on{static_cast<int>(std::floor(tail.tip.x)), static_cast<int>(std::floor(tail.tip.y)), 0};
+    // The only bed and the only meals lie beside it.
+    f.sim.things().spawn("MealSimple", CellPos{on.x, on.y, 0}, 10);
+    f.sim.things().spawn("Bed", CellPos{on.x, on.y + 1, 0});
+    std::vector<Entity> crowd;
+    for (const float side : {-0.3f, -0.15f, 0.0f, 0.15f, 0.3f}) {
+        const Entity pawn = f.builder(on.x, on.y);
+        reg.get<Position>(pawn) = Position{tail.tip.x + side, tail.tip.y - side, 0};
+        f.sim.submit(SetWorkPriorityCommand{pawn, "Construction", 0});  // or they mend it
+        reg.get<Needs>(pawn).food = 0.15f;
+        reg.get<Needs>(pawn).rest = 0.1f;
+        crowd.push_back(pawn);
+    }
+    f.run(4 * 3600);
+    CHECK(f.sim.wires().shocks() <= 15);
+    for (const Entity pawn : crowd) {
+        CHECK_FALSE(reg.get<Health>(pawn).dead);
+        CHECK_FALSE(reg.get<Health>(pawn).downed);
+        CHECK_FALSE(f.sim.wires().dangerAt(reg.get<Position>(pawn).x, reg.get<Position>(pawn).y, 0));
+    }
 }
 
 TEST_CASE("Wires: a live torn end is as live on the first step after loading, and wires wait for the same looks") {
