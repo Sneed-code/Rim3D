@@ -143,6 +143,8 @@ the packaged build stages both folders as plain files (`DefaultGame.ini`).
 
 ### Pawn voices
 
+Every race has its own voice, made from data: [voices.md](voices.md). This part is the human one and the rules they share.
+
 sneed's own recordings, in Git at `game/Content/Rim3D/Sounds/cues/Voice_FemHit/` (5) and `Voice_FemScream/` (3): cut by
 us to start on the voice (the files had 0.1 to 0.4 s of silence first), mono, 44.1 kHz, levelled to the same loudness
 (peak at most -1 dB). The game reads this folder after `ThirdParty/Sounds/cues` and stages it in the packaged build.
