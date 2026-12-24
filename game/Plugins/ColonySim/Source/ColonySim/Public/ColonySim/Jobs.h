@@ -596,6 +596,9 @@ public:
     bool tooRiskyToReach(Entity pawn, Entity patient) const;
     // Whether a place is away from home with an enemy near it (Sim: RaidSystem::farFromHomeInDanger): nobody takes work there by themselves.
     void setFarDanger(std::function<bool(const Position&)> farDanger) { farDanger_ = std::move(farDanger); }
+    // Somebody on an upper floor no stairs lead down from: once fed (or with nothing to eat there) they wait to climb down
+    // (ParkourSystem::comeDown) instead of playing or working up there until they starve.
+    void setCutOff(std::function<bool(Entity)> cutOff) { cutOff_ = std::move(cutOff); }
     void setDangerNear(std::function<bool(const Position&)> dangerNear) { dangerNear_ = std::move(dangerNear); }
     // The food a warden should carry to a hungry prisoner: the best the prisoner may eat, the nearest of that kind, with how
     // many to bring. Fills `out` as a FeedPrisoner job; false if there is none.
@@ -885,6 +888,7 @@ private:
     void interruptForEmergency(Entity pawn);
     bool thinkHome(Entity pawn, Job& out);
     bool thinkIdle(Entity pawn, Job& out);
+    bool thinkComeDown(Entity pawn, Job& out);
 
     // Needs (NeedJobs.cpp). A pawn on a job it may drop (hauling, waiting, mining, cutting) is checked every step:
     // when it is hungry enough to eat or tired enough to sleep, the need job replaces its own.
@@ -1173,6 +1177,7 @@ private:
     TemperatureSystem* temperature_ = nullptr;
     std::function<bool(CellPos)> unsafe_;
     std::function<bool(const Position&)> dangerNear_;
+    std::function<bool(Entity)> cutOff_;
     std::function<bool(const Position&)> farDanger_;
     ResearchSystem* research_ = nullptr;
     DeepResources* deep_ = nullptr;

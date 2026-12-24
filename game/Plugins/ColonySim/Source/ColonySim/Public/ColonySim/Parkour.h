@@ -330,6 +330,10 @@ public:
     void release(Entity pawn);
     // A body come to rest at height z in a cell of rock or wall (thrown there, or fallen out of the air) lies on its top.
     void settleOnTop(Entity body, float z);
+    // Somebody with nothing to do on an upper floor no stairs lead down from (docs/design/levels.md): walks to the nearest
+    // edge of the floor and lets itself down there. `cutOff` says who (Sim); it is asked once a minute.
+    void setCutOff(std::function<bool(Entity)> cutOff) { cutOff_ = std::move(cutOff); }
+    void comeDown(Entity pawn);
 
     void hash(StateHasher& h) const;
 
@@ -399,6 +403,7 @@ private:
     uint64_t hardLandings_ = 0;
     uint64_t leaps_ = 0;
     std::function<void(Entity, float, float, float)> hardLanding_;
+    std::function<bool(Entity)> cutOff_;
     uint64_t rolls_ = 0;
     uint64_t fallsOff_ = 0;
     uint64_t wallRuns_ = 0;
