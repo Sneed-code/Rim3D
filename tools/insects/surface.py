@@ -40,7 +40,7 @@ LOOKS = {
     # The ravager: iron black, scarred, its plates' edges rubbed pale.
     "ravager": dict(back=(0.060, 0.062, 0.070), belly=(0.30, 0.25, 0.21), mottle=0.35, stain=0.10, grain=0.10, cuts=0.35, pits=0.18, dust=0.35, ridge=0.45, gloss=0.07, own=0.04, worn=0.06, edge=0.12),
     # The warrior: a sand-coloured digger with dark bands, thick with pores.
-    "warrior": dict(back=(0.33, 0.205, 0.105), belly=(0.56, 0.42, 0.28), mottle=0.18, stain=0.08, grain=0.10, cuts=0.15, pits=0.45, dust=0.45, own=0.04, worn=0.08, edge=0.20, band=((0.050, 0.030, 0.022), 5.5, 0.85, 0.10)),
+    "warrior": dict(back=(0.185, 0.098, 0.044), belly=(0.36, 0.235, 0.135), mottle=0.18, stain=0.08, grain=0.10, cuts=0.15, pits=0.45, dust=0.45, own=0.04, worn=0.08, edge=0.20, band=((0.050, 0.030, 0.022), 5.5, 0.85, 0.10)),
     # The razorwing: a wasp. Smooth black with burnt orange bands.
     "razorwing": dict(back=(0.022, 0.020, 0.024), belly=(0.070, 0.052, 0.045), mottle=0.0, stain=0.10, grain=0.08, cuts=0.10, pits=0.20, dust=0.10, band=((0.36, 0.125, 0.028), 13.0, 0.90, 0.05), gloss=0.10),
     # The wyrm: pale, dull, caked with the earth it goes through.

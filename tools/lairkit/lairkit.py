@@ -25,12 +25,12 @@ C.SCANS.update({"Leather021": ("acg", 0.35), "Leather037": ("acg", 0.30), "bark_
 
 
 # --- Shapes ---------------------------------------------------------------------------------------------------------
-def tube(k, points, radii, kind, sides=14, lump=0.0, ribs=0.0, flat=1.0, smooth=True):
+def tube(k, points, radii, kind, sides=14, lump=0.0, ribs=0.0, flat=1.0, smooth=True, step=0.012):
     """A bent, uneven tube through `points`. lump: how far its skin swells, as a share of its radius; ribs: rings along it."""
     p = np.array([list(q) for q in points], float)
     r = np.array(radii, float)
     long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
-    n = max(6, int(long[-1] / max(0.012, r.mean() * 0.55)))
+    n = max(6, int(long[-1] / max(step, r.mean() * 0.55)))
     t = np.linspace(0, long[-1], n)
     # Smooth through the points.
     c = np.stack([np.interp(t, long, p[:, a]) for a in range(3)], 1)
@@ -380,9 +380,9 @@ def strand(k, count):
         long = 1.0 if i == 0 else k.rng.uniform(0.25, 0.9)
         thick = k.rng.uniform(0.007, 0.024)
         t = np.linspace(0, 1, 26)
-        rr = thick * (0.45 + 3.2 * np.exp(-t * 9) + (0.9 if i % 2 else 1.7) * np.exp(-((t - 0.965) / 0.030) ** 2) + 0.25 * np.exp(-((t - k.rng.uniform(0.3, 0.7)) / 0.05) ** 2))
+        rr = thick * (0.45 + 3.2 * np.exp(-t * 9) + (0.7 if i % 2 else 1.15) * np.exp(-((t - 0.955) / 0.034) ** 2) + 0.25 * np.exp(-((t - k.rng.uniform(0.3, 0.7)) / 0.05) ** 2))
         sway = k.rng.uniform(-0.03, 0.03)
-        tube(k, [(x + sway * math.sin(q * 4), y + sway * math.sin(q * 3 + 1), 0.06 - q * (long + 0.06)) for q in t], rr, "slime", 12, 0.22)
+        tube(k, [(x + sway * math.sin(q * 4), y + sway * math.sin(q * 3 + 1), 0.06 - q * (long + 0.06)) for q in t], rr, "slime", 18, 0.12, step=0.005)
         if i % 3 == 1:  # a web to its neighbour
             b = (k.rng.uniform(-0.14, 0.14), k.rng.uniform(-0.14, 0.14), 0.02)
             z = -k.rng.uniform(0.15, 0.4) * long
