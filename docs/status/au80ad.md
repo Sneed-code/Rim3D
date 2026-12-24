@@ -14,4 +14,4 @@ Branch `claude/project-thread-au80ad`, on top of `mks6fz-more`. No PR until the 
 **Look at in the game:** that they face the way they walk, that the feet don't slide, and that the hair's edges are clean.
 
 **Checked in the cloud (2026-12-24):** all 3,245 unit tests, the long runs and replays, `check_defs.py`, `uecheck.py`, and `check_surfaces.py` on the four
-models (none plain). A child is 90,000 to 130,000 triangles with its hair and has no cheaper far version; with four at most that is fine.
+models (none plain). A child is 110,000 to 145,000 triangles with its hair and has no cheaper far version; with four at most that is fine.
