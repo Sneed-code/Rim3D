@@ -58,6 +58,7 @@ struct COLONY_API RestPoseRules {
     // Walking and standing
     float hang = 1.0f;            // how much of the tail's own hanging shape there is (0: held out as the model has it)
     float stepSway = 24.0f;       // degrees its end swings out with each step
+    float weight = 1.0f;          // how much heavier a thick tail (thickM) swings than a thin one
     float runLift = 0.62f;        // how much of the hanging a full run takes away: it streams out behind
 
     // data/defs/Rules/RestPose.json; what isn't there keeps the numbers above.

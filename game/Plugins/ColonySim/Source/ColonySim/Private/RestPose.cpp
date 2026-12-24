@@ -244,6 +244,7 @@ RestPoseRules RestPoseRules::read(const DefDatabase& defs) {
     num("tails.hang", r.hang);
     num("tails.stepSway", r.stepSway);
     num("tails.runLift", r.runLift);
+    num("tails.weight", r.weight);
     return r;
 }
 
@@ -423,20 +424,23 @@ void TailSway::step(const TailGait& gait, const TailShape& shape, const RestPose
     weight_ = poseClamp(weight_ + (gait.hangs ? step : -step) / 0.45f, 0.0f, 1.0f);
     // How far the left foot is behind the right one: the hips turn with it, and the swing runs down the tail, each bone after the last.
     const float feet = poseClamp(poseDot(body.ankle[0] - body.ankle[1], back) / 0.45f, -1.0f, 1.0f);
+    // A thick tail is heavy: it swings slower and later, from its root on, hangs lower and dips with each step.
+    const float heavy = poseClamp((shape.core[1] - rules.thinM) / std::max(0.001f, rules.thickM - rules.thinM), 0.0f, 1.0f) * rules.weight;
+    const float run = poseEase(gait.speed, 1.9f, 4.8f);
+    const float quick = poseMix(17.0f, 13.5f + 8.0f * run, heavy);  // held firmer in a run
     float left_ = step;
     while (left_ > 0.0f) {
         const float h = std::min(left_, 1.0f / 90.0f);
         left_ -= h;
         for (size_t i = 0; i < swing_.size(); ++i) {
             const float after = i == 0 ? feet : swing_[i - 1];
-            restSpring(swing_[i], speed_[i], after, i == 0 ? 11.0f : 17.0f, 0.62f, h);
+            restSpring(swing_[i], speed_[i], after, i == 0 ? poseMix(11.0f, 7.5f + 3.5f * run, heavy) : quick, 0.62f, h);
         }
     }
     const float mine = poseEase(weight_, 0.0f, 1.0f) * poseClamp(rules.hang, 0.0f, 1.0f);
     if (mine <= 0.0f) {
         return;
     }
-    const float run = poseEase(gait.speed, 1.9f, 4.8f);
     const float lift = (1.0f - rules.runLift * run) * (1.0f - 0.55f * poseClamp(gait.wag, 0.0f, 1.0f)) * own_;
     const float low = 22.0f * poseClamp(gait.low, 0.0f, 1.0f);
     std::array<PoseVec, kTailPoints> to = body.tail;
@@ -449,8 +453,8 @@ void TailSway::step(const TailGait& gait, const TailShape& shape, const RestPose
             const float along = static_cast<float>(i + 1) / static_cast<float>(kTailBones);
             // The swish it has from the animation stays; only how high it is held is ours.
             const float swish = std::asin(poseClamp(poseDot(was, aside) / std::max(1.0e-4f, long1), -0.8f, 0.8f));
-            const float yaw = swish + kTailDegree * rules.stepSway * along * swing_[i];
-            const float down = kTailDegree * ease * (kTailHang[i] * lift + low * (1.2f - along) + 5.0f * along * swing_[i] * swing_[i]);
+            const float yaw = swish + kTailDegree * rules.stepSway * poseMix(along, 0.70f + 0.75f * along, heavy) * swing_[i];
+            const float down = kTailDegree * ease * (kTailHang[i] * lift * (1.0f + heavy * (0.12f - 0.34f * along)) + low * (1.2f - along) + poseMix(5.0f * along, 9.0f, heavy) * swing_[i] * swing_[i]);
             const PoseVec hung = (back * std::cos(yaw) + aside * std::sin(yaw)) * std::cos(down) - PoseVec{0.0f, 0.0f, std::sin(down)};
             const PoseTurn way = poseBlend(PoseTurn{}, poseSwing(was, hung), mine);
             to[i + 1] = to[i] + way.turn(was);

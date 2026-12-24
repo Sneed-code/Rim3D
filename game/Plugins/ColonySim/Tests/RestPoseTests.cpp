@@ -318,6 +318,7 @@ TEST_CASE("rest pose: how wide the way is, before a door and through it") {
 TEST_CASE("rest pose: a walker's tail hangs down, sways with the steps and streams out in a run") {
     const RestPoseRules rules;
     TailShape shape;
+    shape.core.fill(rules.thinM);
     const auto walker = [](float phase) {
         TailBody body;
         body.pelvis = PoseVec{0.0f, 0.0f, 0.95f};
@@ -335,7 +336,11 @@ TEST_CASE("rest pose: a walker's tail hangs down, sways with the steps and strea
         }
         return body;
     };
-    for (const bool runs : {false, true}) {
+    for (const int kind : {0, 1, 2, 3}) {  // walking and running, a thin tail and a thick one
+        const bool runs = kind % 2 == 1;
+        if (kind >= 2) {
+            shape.core.fill(rules.thickM);
+        }
         TailSway sway;
         sway.start(7);
         TailGait gait;

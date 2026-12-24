@@ -39,7 +39,8 @@ radians a second. The tip moves a little while its owner is awake.
 
 **Walking and standing** (`TailSway`, before `TailRest` in the same node; sneed, 2026-12-24: "drop down instead of erect", "it moves as they move
 too, it's not rigid"): the tail hangs from the back in a cat's long curve, its end a little out again and off the floor. It swings with the
-hips, read off the feet, each bone after the one before; at a run it streams out behind (`runLift`). A wagging mood holds it higher, fear lower.
+hips, read off the feet, each bone after the one before; at a run it streams out behind (`runLift`).
+A thick tail (lizard-kin, Serpentrix) is heavy: slower, later, swinging from its root on, lower, dipping with each step (`weight`); how thick it is says how much. A wagging mood holds it higher, fear lower.
 Off its owner's feet it is the animation's again, eased over half a second.
 
 Someone with a thick tail, or wings and a chair back, sits up to 9 cm further forward (`seatForward`).
