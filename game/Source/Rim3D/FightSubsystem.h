@@ -173,7 +173,7 @@ public:
 	int32 GetBowLetDowns() const { return BowLetDowns; }
 	/** The player's body turning round to face the crosshair before a shot goes (sneed 2026-12-03: "I turn around and
 	 *  shoot them instead"), or drawing a bow: the drawn body faces the view (PawnActor). */
-	bool IsTurningToShoot() const { return TurnToShootLeft > 0.0f || ChargeHeld >= 0.0f; }
+	bool IsTurningToShoot() const { return TurnToShootLeft > 0.0f || ChargeHeld >= 0.0f || bAimingLob; }
 	int32 GetShotsAfterTurn() const { return ShotsAfterTurn; }
 	/** Tests: arrows that left from a drawn bow's nocked arrow (docs/design/bows.md). */
 	int32 GetArrowsFromBow() const { return ArrowsFromBow; }

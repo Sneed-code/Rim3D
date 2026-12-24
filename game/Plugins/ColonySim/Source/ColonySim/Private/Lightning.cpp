@@ -60,7 +60,8 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, Bol
         const BoltStrand::Point& b = from.points[static_cast<size_t>(i)];
         whole += boltLen(BoltVec{b.x - a.x, b.y - a.y, b.z - a.z});
     }
-    // They fork off anywhere above the last stretch, always down and outward: where the leader felt its way.
+    // They fork off all the way down, always down and outward, where the leader felt its way: the closer to the ground the
+    // shorter and the more of them, so somebody standing near sees the last few feel for it.
     const float every = depth == 1 ? height * 0.052f : height * 0.034f;
     float next = every * rng.range(0.3f, 1.3f);
     float gone = 0.0f;
@@ -72,8 +73,9 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, Bol
         if (gone < next) {
             continue;
         }
-        next += every * rng.range(0.45f, 1.7f);
-        if (p.z < height * 0.07f || (depth > 1 && gone > whole * 0.8f)) {
+        const bool low = depth == 1 && p.z < height * 0.12f;
+        next += every * rng.range(0.45f, 1.7f) * (low ? 0.28f : 1.0f);
+        if (p.z < height * (depth == 1 ? 0.018f : 0.07f) || (depth > 1 && gone > whole * 0.8f)) {
             continue;
         }
         const BoltStrand::Point& far = from.points[static_cast<size_t>(std::min(count - 1, i + 6))];
@@ -85,13 +87,13 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, Bol
         const float small = rng.range(0.0f, 1.0f);
         float length = depth == 1 ? height * (0.05f + 0.30f * small * small) : height * (0.02f + 0.07f * small);
         if (way.z < 0.0f) {
-            length = std::min(length, (p.z - height * 0.03f) / -way.z);  // none of them gets to the ground
+            length = std::min(length, (p.z - height * (low ? 0.008f : 0.03f)) / -way.z);  // none of them gets to the ground
         }
         if (length < 1.0f) {
             continue;
         }
         std::vector<BoltVec> run{here};
-        boltSplit(rng, here, here + way * length, 0.24f, 0.5f, 0.012f, 9, run);
+        boltSplit(rng, here, here + way * length, 0.19f, 0.5f, 0.012f, 9, run);
         BoltStrand strand;
         strand.depth = depth;
         const float thick = p.width * (depth == 1 ? 0.30f + 0.35f * small : 0.55f);
@@ -101,7 +103,7 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, Bol
             BoltStrand::Point q;
             q.x = run[k].x;
             q.y = run[k].y;
-            q.z = std::max(run[k].z, 1.0f);
+            q.z = std::max(run[k].z, 1.6f);
             q.width = thick * (1.0f - share * share);
             q.at = std::min(1.0f, p.at + share * length / height);
             strand.points.push_back(q);

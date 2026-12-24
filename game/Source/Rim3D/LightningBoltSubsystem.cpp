@@ -338,16 +338,28 @@ void ULightningBoltSubsystem::Build(UProceduralMeshComponent& Mesh, const TArray
 		{
 			const FVector& At = Strand.Points[I];
 			Along += I > 0 ? FVector::Dist(Strand.Points[I - 1], At) * 0.01 : 0.0;
-			const FVector Way = (Strand.Points[FMath::Min(I + 1, Strand.Points.Num() - 1)] - Strand.Points[FMath::Max(I - 1, 0)]).GetSafeNormal();
+			const float Own = Strand.Width[I];
+			const float Least = static_cast<float>(FVector::Dist(At, Eye)) * BoltNarrowest * FMath::Sqrt(FMath::Max(Own, 0.0f));
+			const double Half = FMath::Max(Wide * Own, Least);
+			// Which way it runs here, over a stretch as long as it is wide: by the next bend alone the strip folds over itself at
+			// every sharp one, and the folds show as spikes.
+			int32 Ahead = I;
+			int32 Back = I;
+			while (Ahead + 1 < Strand.Points.Num() && (Ahead == I || FVector::DistSquared(Strand.Points[Ahead], At) < FMath::Square(Half * 1.6)))
+			{
+				++Ahead;
+			}
+			while (Back > 0 && (Back == I || FVector::DistSquared(Strand.Points[Back], At) < FMath::Square(Half * 1.6)))
+			{
+				--Back;
+			}
+			const FVector Way = (Strand.Points[Ahead] - Strand.Points[Back]).GetSafeNormal();
 			FVector Side = FVector::CrossProduct(Way, At - Eye).GetSafeNormal(1e-4, LastSide.IsNearlyZero() ? FVector::RightVector : LastSide);
 			if (FVector::DotProduct(Side, LastSide) < 0.0)
 			{
 				Side = -Side;
 			}
 			LastSide = Side;
-			const float Own = Strand.Width[I];
-			const float Least = static_cast<float>(FVector::Dist(At, Eye)) * BoltNarrowest * FMath::Sqrt(FMath::Max(Own, 0.0f));
-			const double Half = FMath::Max(Wide * Own, Least);
 			// Drawn wider than it is, it is that much fainter; and nothing where the leader hasn't been.
 			const float Thin = FMath::Clamp(Wide * Own / FMath::Max(static_cast<float>(Half), 0.01f), 0.35f, 1.0f);
 			const float Shows = Strand.Leader[I] <= LeaderAt ? Bright * Thin * FMath::Clamp(Own * 2.5f, 0.0f, 1.0f) : 0.0f;
