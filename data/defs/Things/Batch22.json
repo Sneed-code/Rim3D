@@ -987,12 +987,20 @@
   },
   "building": {
    "canPlaceOverWall": true,
-   "solid": false
+   "solid": false,
+   "barrier": true
   },
   "ours": [
    "building.canPlaceOverWall: goes over a wall like a door"
   ],
-  "note": "Wiki-checked 2026-12-11: 1x1, 40 steel + 2 components + 2 gravlite panels, 2,040 ticks, 100 HP, 50 W, orbital tech. Air and vacuum are not simulated yet."
+  "door": {
+   "openSpeedFactor": 4.0
+  },
+  "facility": {
+   "kind": "Passive",
+   "effect": "People walk through it, gas does not, while it has power."
+  },
+  "note": "Wiki-checked 2026-12-11: 1x1, 40 steel + 2 components + 2 gravlite panels, 2,040 ticks, 100 HP, 50 W, orbital tech. Holds gas back; there is no vacuum in the game yet."
  },
  {
   "defName": "OxygenPump", "constructionSkillPrerequisite": 6,
@@ -1030,9 +1038,15 @@
   },
   "ours": [
    "stats.beauty",
-   "building.wallMounted: takes the cell in front of the wall"
+   "building.wallMounted: takes the cell in front of the wall",
+   "facility.clears"
   ],
-  "note": "Wiki-checked 2026-12-11: 100 steel + 2 components, 2,000 ticks, 80 HP, 150 W (15 W idle), wall-mounted. Air is not simulated yet."
+  "facility": {
+   "kind": "AirPump",
+   "effect": "Cleans gas and smoke out of the closed room it is in.",
+   "clears": 8
+  },
+  "note": "Wiki-checked 2026-12-11: 100 steel + 2 components, 2,000 ticks, 80 HP, 150 W (15 W idle), wall-mounted. Clears gas; there is no vacuum in the game yet."
  },
  {
   "defName": "LiftFieldExtender",
@@ -1157,7 +1171,15 @@
   "power": {
    "consumption": 500
   },
-  "note": "Wiki-checked 2026-12-11: 2x2, 180 steel + 6 components + 2 advanced components, 10,000 ticks, 180 HP, 500 W, beauty -8, Construction 8. Finding sites is not simulated yet."
+  "ours": [
+   "facility.scanDays"
+  ],
+  "facility": {
+   "kind": "SiteScanner",
+   "effect": "Listens to the sky and finds a new quest every 6 days. Needs open sky and power.",
+   "scanDays": 6
+  },
+  "note": "Wiki-checked 2026-12-11: 2x2, 180 steel + 6 components + 2 advanced components, 10,000 ticks, 180 HP, 500 W, beauty -8, Construction 8. Finds quests instead of orbital sites."
  },
  {
   "defName": "LiftEngine",

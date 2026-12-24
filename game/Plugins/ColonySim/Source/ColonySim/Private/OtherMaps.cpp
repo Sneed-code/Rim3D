@@ -8,10 +8,13 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Quests.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
@@ -101,8 +104,13 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->allies_->setOwner(allies_.get());
+        sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
+        sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
+        sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
+        buildAskedSites(tile, *sim);
         otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
         map = &otherMaps_.back();
         Event made;
@@ -203,14 +211,17 @@ bool Sim::formOnMap(int tile, const std::vector<Entity>& pawns, const std::vecto
 }
 
 void Sim::stepOtherMaps() {
+    dropDevMaps();
     for (OtherMap& m : otherMaps_) {
         m.sim->stepOnce(false, time_.tick ? 1 : 0);  // the colony's calendar: both maps keep the same time
+        noteAssaults(m);  // how an attack on a settlement there goes; a taken one is razed (assault.md)
         std::vector<int> departed;
         for (const Event& e : m.sim->events()) {
             if (e.type == EventType::CaravanDeparted) {
                 departed.push_back(e.count);
             }
         }
+        relaySiteEvents(*m.sim);
         for (const int id : departed) {
             takeCaravanFrom(m, id);
         }
@@ -313,6 +324,14 @@ void Sim::writeOtherMaps(std::vector<OtherMapView>& out) const {
                 v.hostile = visit.phase == VisitPhase::Defending;
             }
         }
+        const AssaultState& a = m.sim->assault();
+        v.assault = static_cast<uint8_t>(a.phase);
+        v.assaultLine = a.line;
+        v.defenders = static_cast<int>(a.posts.size());
+        for (const AssaultArrival& c : a.coming) {
+            (c.ally ? v.alliesComing : v.reinforcementsComing) += 1;
+        }
+        v.razed = settlementRazed(m.tile);
         out.push_back(std::move(v));
     }
 }

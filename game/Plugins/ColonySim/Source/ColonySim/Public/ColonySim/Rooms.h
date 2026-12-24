@@ -187,6 +187,21 @@ public:
     // maps come roofed; a loaded save keeps what it had), after that by pawns. True roofs every new room at once
     // (tests about other things).
     void setInstantRoofs(bool instant) { instantRoofs_ = instant; }
+    // Roofs every enclosed room at once now (a town stamped on the map comes built and roofed), then goes back
+    // to pawn-built roofs. Only for a moment like that: it rebuilds the rooms twice.
+    void roofAllNow() {
+        const bool was = instantRoofs_;
+        instantRoofs_ = true;
+        update();
+        // And once more the usual way, so its roof areas are what a loaded save rebuilds.
+        const bool once = roofedOnce_;
+        instantRoofs_ = false;
+        roofedOnce_ = true;
+        built_ = false;
+        update();
+        instantRoofs_ = was;
+        roofedOnce_ = once;
+    }
     // The sim's first step is over: from now on pawns build the roofs.
     void settleRoofs() { roofedOnce_ = true; }
 

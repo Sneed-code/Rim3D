@@ -352,6 +352,29 @@ TEST_CASE("Prisoners: a prisoner left alone sleeps in its bed and stays in its c
     CHECK(sim.things().registry().get<Prisoner>(camp.enemy).resistance > 0.0f);  // nobody talked to it
 }
 
+TEST_CASE("Prisoners: a starving prisoner nobody feeds still sleeps through") {
+    // It woke to eat, but a prisoner only eats what a warden brings: up and down again every two seconds all night (soak,
+    // tropical swamp 256 seed 6 day 5).
+    PriCamp camp;
+    Sim& sim = camp.sim;
+    PriLog log;
+    PRI_REQUIRE(camp.capture(log));
+    priHeal(sim, camp.enemy);
+    sim.submit(SetWorkPriorityCommand{camp.warden, "Warden", 0});
+    Needs& needs = sim.things().registry().get<Needs>(camp.enemy);
+    needs.rest = 0.05f;
+    needs.food = 0.05f;
+    PRI_REQUIRE(priRunUntil(sim, log, 600, [&] { return jobIsLyingDown(sim.things().registry().get<Worker>(camp.enemy).job); }));
+    log.events.clear();
+    for (int i = 0; i < 600; ++i) {
+        log.step(sim);
+    }
+    const auto ups = std::count_if(log.events.begin(), log.events.end(),
+                                   [&](const Event& e) { return e.type == EventType::JobEnded && e.thing == camp.enemy; });
+    CHECK(ups == 0);
+    CHECK(jobIsLyingDown(sim.things().registry().get<Worker>(camp.enemy).job));
+}
+
 TEST_CASE("Prisoners: wardens talk resistance down, at the interval, with a mood and a Social factor, then stop") {
     PriCamp camp;
     Sim& sim = camp.sim;

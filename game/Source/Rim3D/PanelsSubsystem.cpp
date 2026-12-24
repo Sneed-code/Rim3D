@@ -21,11 +21,15 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Departments.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Quests.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
@@ -33,6 +37,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -473,6 +478,44 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 				Event.thing, !Event.message.empty());
 			break;
 		}
+		case colony::EventType::FacilityNote:
+			// A burial, a finished pod cycle, a new machine, a speech (docs/design/facilities.md).
+			AddAlert(TEXT("Buildings"), TEXT("FacilityNote"), UTF8_TO_TCHAR(Event.message.c_str()), 3, Event.thing);
+			break;
+		case colony::EventType::GearRepaired:
+		case colony::EventType::WeaponUpgraded:
+		{
+			// The Workshop page's orders (docs/design/workshop-screen.md); `target` is the piece.
+			const colony::Thing* Piece = Sim.things().exists(Event.target) ? Sim.things().registry().try_get<colony::Thing>(Event.target) : nullptr;
+			if (!bColonist || !Piece)
+			{
+				break;
+			}
+			const FString Gear = PCapital(Sim.defs().get(Piece->def).label());
+			if (Event.type == colony::EventType::GearRepaired)
+			{
+				AddAlert(TEXT("Gear repaired"), TEXT("GearRepaired"), FString::Printf(TEXT("%s mended: %s."), *NameOf(Event.thing), *Gear), 3, Event.target);
+			}
+			else
+			{
+				AddAlert(TEXT("Gun upgraded"), TEXT("GunUpgraded"), FString::Printf(TEXT("%s: %s fitted by %s."), *Gear,
+					UTF8_TO_TCHAR(Sim.defs().get(Event.def).label().c_str()), *NameOf(Event.thing)), 3, Event.target);
+			}
+			break;
+		}
+		case colony::EventType::QuestChoice:
+			AddAlert(TEXT("A choice waits"), TEXT("QuestChoice"), FString::Printf(TEXT("%s: open Quests to answer."), *PCapital(Event.message)), 0);
+			break;
+		case colony::EventType::SiteClaimed:
+		{
+			// Its words are with the rest of the quests' (QuestTexts); the event's message is the place's key.
+			const colony::Def* Texts = Sim.defs().find("QuestTexts", "QuestTexts");
+			FString Told = Texts && Texts->count("claim.done") > 0 ? FString(UTF8_TO_TCHAR(Texts->textAt("claim.done", 0).c_str())) : FString(TEXT("{place} is yours."));
+			const std::string Place = Bridge->GetColonySim() ? Bridge->GetColonySim()->errands().placeName(Event.message) : std::string();
+			Told.ReplaceInline(TEXT("{place}"), Place.empty() ? TEXT("The place") : *PCapital(Place));
+			AddAlert(TEXT("Place claimed"), TEXT("SiteClaimed"), Told, 3);
+			break;
+		}
 		case colony::EventType::QuestOffered:
 		case colony::EventType::QuestAccepted:
 		case colony::EventType::QuestDeclined:
@@ -481,19 +524,43 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::QuestFailed:
 		{
 			// Quests (docs/design/quests.md); the quest window is UQuestPanelSubsystem.
-			const FString What = PCapital(Event.def.valid() ? Sim.defs().get(Event.def).label() : Event.message);
-			const FString Why = UTF8_TO_TCHAR(Event.message.c_str());
+			FString What = PCapital(Event.def.valid() ? Sim.defs().get(Event.def).label() : Event.message);
+			if (const colony::Sim* Colony = Bridge->GetColonySim())
+			{
+				// A quest drawn by rules has a title of its own.
+				if (const colony::Quest* Quest = Colony->quests().find(static_cast<uint32>(Event.count)))
+				{
+					What = PCapital(Colony->quests().titleOf(*Quest));
+				}
+			}
+			// The reason, unless it is only the title again (a quest drawn by rules tells how it ended in a letter).
+			const FString Reason = UTF8_TO_TCHAR(Event.message.c_str());
+			const FString Why = PCapital(Event.message) == What ? FString() : FString::Printf(TEXT(" (%s)"), *Reason);
+			if (Event.type == colony::EventType::QuestAccepted && Event.def.valid() && Sim.defs().get(Event.def).flag("story"))
+			{
+				break;  // the story's chapters begin by themselves: their letter says so
+			}
 			switch (Event.type)
 			{
 				case colony::EventType::QuestOffered: AddAlert(TEXT("Quest offered"), TEXT("QuestOffered"), FString::Printf(TEXT("Quest offered: %s. Open Quests to answer."), *What), 0); break;
 				case colony::EventType::QuestAccepted: AddAlert(TEXT("Quest accepted"), TEXT("QuestAccepted"), FString::Printf(TEXT("Quest accepted: %s."), *What), 0); break;
 				case colony::EventType::QuestDeclined: AddAlert(TEXT("Quest declined"), TEXT("QuestDeclined"), FString::Printf(TEXT("Quest declined: %s."), *What), 0); break;
 				case colony::EventType::QuestExpired: AddAlert(TEXT("Quest lapsed"), TEXT("QuestLapsed"), FString::Printf(TEXT("Quest lapsed: %s."), *What), 1); break;
-				case colony::EventType::QuestCompleted: AddAlert(TEXT("Quest done"), TEXT("QuestDone"), FString::Printf(TEXT("Quest done: %s (%s)."), *What, *Why), 3); break;
-				default: AddAlert(TEXT("Quest failed"), TEXT("QuestFailed"), FString::Printf(TEXT("Quest failed: %s (%s)."), *What, *Why), 2); break;
+				case colony::EventType::QuestCompleted: AddAlert(TEXT("Quest done"), TEXT("QuestDone"), FString::Printf(TEXT("Quest done: %s%s."), *What, *Why), 3); break;
+				default: AddAlert(TEXT("Quest failed"), TEXT("QuestFailed"), FString::Printf(TEXT("Quest failed: %s%s."), *What, *Why), 2); break;
 			}
 			break;
 		}
+		// The main story (docs/design/story.md); its steps and log book are in the quest window.
+		case colony::EventType::StoryStepDone:
+			AddAlert(TEXT("Step done"), TEXT("StoryStep"), FString::Printf(TEXT("Done: %s."), *PCapital(Event.message)), 3);
+			break;
+		case colony::EventType::StoryLogFound:
+			if (Event.def.valid() && Sim.defs().get(Event.def).text("kind") == "log")
+			{
+				AddAlert(TEXT("Something written"), TEXT("StoryLog"), FString::Printf(TEXT("Found: %s. It is in the log book (Quests)."), *PCapital(Event.message)), 0);
+			}
+			break;
 		// The spaceship ending (docs/design/ship.md); the ship window is UShipPanelSubsystem.
 		case colony::EventType::ShipReactorStarted:
 			AddAlert(TEXT("Reactor starting"), TEXT("ShipReactor"), FString::Printf(TEXT("The ship reactor is starting. It needs %.0f days, and raiders will come for it."), Event.amount), 1, Event.thing);
@@ -595,6 +662,40 @@ bool UPanelsSubsystem::ChangeBill(colony::Entity Building, uint32 BillId, colony
 		return false;
 	}
 	Submit(colony::SetBillCommand{Building, BillId, Mode, Count, bSuspended});
+	return true;
+}
+
+bool UPanelsSubsystem::SetBillOptions(colony::Entity Building, const colony::BillView& Bill)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (Building == colony::kNoEntity || Bill.id == 0 || !Bridge || !Bridge->GetSim())
+	{
+		return false;
+	}
+	colony::SetBillOptionsCommand Command;
+	Command.building = Building;
+	Command.bill = Bill.id;
+	Command.skillMin = Bill.skillMin;
+	Command.skillMax = Bill.skillMax;
+	Command.radius = Bill.radius;
+	Command.storeZone = Bill.storeZone;
+	Command.countZone = Bill.countZone;
+	Command.unpauseAt = Bill.unpauseAt;
+	for (const colony::DefId Item : Bill.disallowed)
+	{
+		Command.disallowed.push_back(Bridge->GetSim()->defs().get(Item).defName());
+	}
+	Submit(std::move(Command));
+	return true;
+}
+
+bool UPanelsSubsystem::MoveBill(colony::Entity Building, uint32 BillId, int32 Index)
+{
+	if (Building == colony::kNoEntity || BillId == 0 || Index < 0)
+	{
+		return false;
+	}
+	Submit(colony::MoveBillCommand{Building, BillId, Index});
 	return true;
 }
 
@@ -704,7 +805,8 @@ void UPanelsSubsystem::DrawPanels(USimSubsystem& Bridge)
 				}
 				else
 				{
-					DrawBillsPanel(Bridge, *View, Left, Top, Scale);
+					const colony::ThingView Bench = *View;  // (a click while paused rewrites the snapshot under it)
+					DrawBillsPanel(Bridge, Bench, Left, Top, Scale);
 				}
 			}
 		}
@@ -721,6 +823,65 @@ namespace
 	{
 		return ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
 			ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+	}
+}
+
+namespace
+{
+	// Leaves at most `Room` colonists in `People`, one place less when some are left out (for the button that says how many).
+	// Those kept stay in their order, so nobody's face moves about. Returns how many were left out.
+	int32 PanelsKeepWhoMatters(const colony::Sim& Sim, const colony::Snapshot& Snapshot, const UOverseerSubsystem* Overseer, int32 Room,
+		TArray<colony::Entity>& People)
+	{
+		if (People.Num() <= Room)
+		{
+			return 0;
+		}
+		std::vector<std::pair<int32, int32>> Order;  // how little it matters, place in the list
+		for (int32 Index = 0; Index < People.Num(); ++Index)
+		{
+			const colony::Entity Pawn = People[Index];
+			const colony::ThingView* View = Snapshot.find(Pawn);
+			const colony::Colonist* Person = Sim.colonistOf(Pawn);
+			int32 Rank = 6;
+			if (!View || View->inPod || View->dead)
+			{
+				Rank = 7;
+			}
+			else if ((Person && Person->protagonist) || (Overseer && Overseer->IsThingSelected(Pawn)))
+			{
+				Rank = 0;
+			}
+			else if (View->downed || View->moodBand >= static_cast<int32>(colony::MoodBand::Major))
+			{
+				Rank = 1;
+			}
+			else if (View->drafted)
+			{
+				Rank = 2;
+			}
+			else if (Sim.lowestPartHealth(Pawn) < 0.6f)
+			{
+				Rank = 3;
+			}
+			else if (std::any_of(Sim.departments().departments().begin(), Sim.departments().departments().end(),
+				[&](const colony::Department& Department) { return Department.head == Pawn; }))
+			{
+				Rank = 4;
+			}
+			Order.emplace_back(Rank, Index);
+		}
+		std::sort(Order.begin(), Order.end());
+		Order.resize(static_cast<size_t>(FMath::Max(1, Room - 1)));
+		std::sort(Order.begin(), Order.end(), [](const std::pair<int32, int32>& A, const std::pair<int32, int32>& B) { return A.second < B.second; });
+		const int32 Before = People.Num();
+		TArray<colony::Entity> Kept;
+		for (const std::pair<int32, int32>& One : Order)
+		{
+			Kept.Add(People[One.second]);
+		}
+		People = MoveTemp(Kept);
+		return Before - People.Num();
 	}
 }
 
@@ -744,6 +905,10 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 		const float Face = 56.0f * Scale * FMath::Max(1.0f, ImGui::GetStyle().FontScaleMain / (1.2f * Scale));
 		const float Slot = Face + 16.0f * Scale;
 		const int32 PerRow = FMath::Max(1, static_cast<int32>((Viewport->Size.x * 0.55f) / (Slot + ImGui::GetStyle().ItemSpacing.x)));
+		// Two rows at most: a colony of hundreds would fill the screen. Past that the bar keeps whoever needs the player (their
+		// own colonist, the selected, drafted, down, hurt or at breaking point, then the heads of departments), and one button
+		// for the rest opens the Colony tab (docs/design/departments.md).
+		const int32 Hidden = PanelsKeepWhoMatters(*Bridge.GetSim(), Snapshot, Overseer, PerRow * 2, Colonists);
 		int32 Shown = 0;
 		for (const colony::Entity Pawn : Colonists)
 		{
@@ -845,6 +1010,21 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 				Overseer->FocusOnSelection();
 			}
 			ImGui::PopID();
+		}
+		if (Hidden > 0)
+		{
+			if (Shown % PerRow != 0)
+			{
+				ImGui::SameLine();
+			}
+			if (ColonyHud::Button(FString::Printf(TEXT("+%d"), Hidden), false, ImVec2(Face, Face)) && Hud)
+			{
+				Hud->OpenTab(EHudTab::Colony);
+			}
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+			{
+				ImGui::SetTooltip("%d more people. The bar shows whoever needs you; click for the whole colony", Hidden);
+			}
 		}
 		if (Shown == 0)
 		{
@@ -954,26 +1134,30 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 		NewRecipe = 0;
 		NewMode = 0;
 		NewCount = 1;
+		DetailsBill = 0;
 	}
 	NewRecipe = FMath::Clamp(NewRecipe, 0, static_cast<int32>(Usable.size()) - 1);
 
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Left, Viewport->Pos.y + Top), ImGuiCond_Always, ImVec2(0.0f, 0.0f));
 	ImGui::SetNextWindowSizeConstraints(ImVec2(420.0f * Scale, 0.0f), ImVec2(560.0f * Scale, FMath::Max(200.0f * Scale, Viewport->Size.y - Top - 330.0f * Scale)));
+	float PanelRight = Left;
 	if (ImGui::Begin("##PanelsBills", nullptr, PanelFlags() & ~ImGuiWindowFlags_NoScrollbar))
 	{
 		++Stats.BillPanelFrames;
 		PText(FString::Printf(TEXT("%s: bills"), *PCapital(Defs.get(View.def).label())));
 		PTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), TEXT("Tried from the top; the first one that can be done is."));
 		ImGui::Separator();
-		const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+		// A copy: a click while the game is paused steps the sim and rewrites the snapshot.
+		const std::vector<colony::BillView>& AllBills = Bridge.GetCurrentSnapshot().bills;
+		const std::vector<colony::BillView> List(AllBills.begin() + View.firstBill, AllBills.begin() + View.firstBill + View.billCount);
 		if (View.billCount == 0)
 		{
 			PText(TEXT("No bills yet."));
 		}
 		for (uint32 Index = 0; Index < View.billCount; ++Index)
 		{
-			const colony::BillView Bill = Snapshot.bills[View.firstBill + Index];
+			const colony::BillView& Bill = List[Index];
 			const colony::Recipe* Recipe = Bills.recipe(Bill.recipe);
 			ImGui::PushID(static_cast<int>(Bill.id));
 			FString Title = Recipe ? PCapital(Recipe->label.empty() ? Recipe->defName : Recipe->label) : FString(TEXT("(unknown recipe)"));
@@ -990,6 +1174,11 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			const ImVec4 TitleColor = bDone ? ImVec4(0.95f, 0.3f, 0.25f, 1.0f) : Bill.suspended ? ImVec4(0.6f, 0.6f, 0.6f, 1.0f) : ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
 			PTextColored(TitleColor, FString::Printf(TEXT("%u. %s"), Index + 1, *Title));
 			FString HowLong;
+			int Stock = 0;
+			if (Recipe)
+			{
+				Bills.stockFor(*Recipe, Stock, Bill.countZone);
+			}
 			switch (Bill.mode)
 			{
 				case colony::BillMode::Count:
@@ -997,7 +1186,12 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 					                : FString::Printf(TEXT("%d more time%s"), Bill.count, Bill.count == 1 ? TEXT("") : TEXT("s"));
 					break;
 				case colony::BillMode::UntilHave:
-					HowLong = FString::Printf(TEXT("until %d on the map (%d now)"), Bill.count, Recipe && !Recipe->products.empty() ? Bills.stockOf(Recipe->products[0].item) : 0);
+					HowLong = FString::Printf(TEXT("until %d %s (%d now)"), Bill.count,
+						Bill.countZone != 0 ? *FString::Printf(TEXT("in stockpile zone %u"), Bill.countZone) : TEXT("on the map"), Stock);
+					if (Bill.satisfied)
+					{
+						HowLong += FString::Printf(TEXT(", waits for under %d"), Bill.unpauseAt);
+					}
 					break;
 				default: HowLong = TEXT("forever"); break;
 			}
@@ -1010,7 +1204,7 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 
 			// Mode, count, pause, remove.
 			int ModeIndex = static_cast<int>(Bill.mode);
-			ImGui::SetNextItemWidth(190.0f * Scale);
+			ImGui::SetNextItemWidth(215.0f * Scale);
 			if (ImGui::BeginCombo("##Mode", BillModeWord(Bill.mode)))
 			{
 				for (int32 ModeOption = 0; ModeOption < 3; ++ModeOption)
@@ -1053,8 +1247,28 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			{
 				ChangeBill(View.id, Bill.id, Bill.mode, FMath::Max(Bill.count, 1), !Bill.suspended);
 			}
+			// On a line of their own: its place in the list, and its details in a window beside this one.
+			ImGui::BeginDisabled(Index == 0);
+			if (ColonyHud::Button(TEXT("Up")))
+			{
+				MoveBill(View.id, Bill.id, static_cast<int32>(Index) - 1);
+			}
+			ImGui::EndDisabled();
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Remove"))
+			ImGui::BeginDisabled(Index + 1 == View.billCount);
+			if (ColonyHud::Button(TEXT("Down")))
+			{
+				MoveBill(View.id, Bill.id, static_cast<int32>(Index) + 1);
+			}
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			if (ColonyHud::Button(TEXT("Details"), DetailsBill == Bill.id))
+			{
+				DetailsBill = DetailsBill == Bill.id ? 0 : Bill.id;
+			}
+			ColonyHud::Tip(TEXT("Who may do it, from how far the ingredients come, where the products go, and which ingredients it may use"));
+			ImGui::SameLine();
+			if (ColonyHud::Button(TEXT("Remove")))
 			{
 				RemoveBill(View.id, Bill.id);
 			}
@@ -1140,7 +1354,25 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			ImGui::PopStyleColor();
 		}
 	}
+	PanelRight = ImGui::GetWindowPos().x + ImGui::GetWindowSize().x - Viewport->Pos.x;
 	ImGui::End();
+
+	// The details of the bill picked, beside the panel. (A click above steps the sim, so the bill is looked up afresh.)
+	const colony::Snapshot& Now = Bridge.GetCurrentSnapshot();
+	const colony::ThingView* Bench = DetailsBill != 0 ? Now.find(View.id) : nullptr;
+	bool bFound = false;
+	for (uint32 Index = 0; Bench && !bFound && Index < Bench->billCount; ++Index)
+	{
+		if (Now.bills[Bench->firstBill + Index].id == DetailsBill)
+		{
+			bFound = true;
+			const colony::ThingView BenchCopy = *Bench;
+			const colony::BillView BillCopy = Now.bills[Bench->firstBill + Index];
+			DrawBillDetails(Bridge, BenchCopy, BillCopy, PanelRight, Top, Scale);
+			break;
+		}
+	}
+	DetailsBill = bFound ? DetailsBill : 0;
 }
 
 void UPanelsSubsystem::DrawThermostatPanel(USimSubsystem& Bridge, const colony::ThingView& View, float Left, float Top, float Scale)

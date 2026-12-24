@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -27,15 +28,24 @@ struct Event;
 struct TalentDef {
     DefId def;
     std::string defName;
-    std::string stat;    // "buildSpeed", "aimSpread", "carryCapacity", "tradePrice"
+    std::string tree;    // which of TalentRules' trees it hangs in ("Cybernetics", "Biology", "Psy", "Engineering")
+    std::string stat;    // what it changes, e.g. "aimSpread", "damageTaken" (the list is in docs/design/talents.md)
     double perRank = 0.0;  // change to the stat's factor per rank, e.g. 0.10 is +10%
     int maxRank = 1;
     int cost = 1;        // points per rank
     std::vector<std::pair<std::string, int>> needs;  // talent and the rank it needs, sorted by name
+    std::string story;   // a story quest that must be done first ("" for none): she remembers it only then
 };
 
 // The numbers from TalentRules (data/defs/Rules). `present` is false without that def.
 struct COLONY_API TalentRules {
+    // One tree of talents, in the order the screen shows them.
+    struct Tree {
+        std::string name;
+        std::string label;
+        std::string description;
+    };
+    std::vector<Tree> trees;
     bool present = false;
     int64_t xpFirstPoint = 100;     // XP for the first point; the n-th point costs this + growth x (n - 1)
     int64_t xpGrowthPerPoint = 25;
@@ -73,6 +83,12 @@ public:
     int pointsFree(Entity pawn) const { return pointsEarned(pawn) - pointsSpent(pawn); }
     int rank(Entity pawn, const std::string& talent) const;
 
+    // Says whether a story quest (its defName) is done. The sim's owner of the story sets it; with none set every
+    // talent with a `story` stays locked. Not saved: whoever sets it sets it again after a load.
+    void setStoryGate(std::function<bool(const std::string&)> gate) { storyGate_ = std::move(gate); }
+    // True while a talent waits for its story quest.
+    bool storyLocked(const TalentDef& talent) const { return !talent.story.empty() && !(storyGate_ && storyGate_(talent.story)); }
+
     // ---- Commands ----------------------------------------------------------------------------
     // Adds XP to the protagonist; a TalentPoint event comes for each point it earns. Fails for a pawn
     // that has no talents or an amount that is not positive.
@@ -98,6 +114,7 @@ private:
     TalentRules rules_;
     std::vector<TalentDef> talents_;
     std::map<Entity, TalentState> states_;
+    std::function<bool(const std::string&)> storyGate_;
 };
 
 }  // namespace colony

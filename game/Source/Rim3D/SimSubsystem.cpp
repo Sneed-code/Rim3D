@@ -34,6 +34,7 @@
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Version.h"
+#include "ColonySim/World.h"
 
 #include <string>
 #include <vector>
@@ -50,6 +51,17 @@ namespace
 			{
 				Bridge->SetFollowProtagonist(false);
 				Bridge->ViewMap(FCString::Atoi(*Args[0]));
+			}
+		}));
+
+	// Sim.GoTo TILE: the main character is on that world tile at once, -1 home (docs/design/dev-travel.md).
+	FAutoConsoleCommandWithWorldAndArgs GSimGoToCommand(
+		TEXT("Sim.GoTo"), TEXT("Sim.GoTo TILE: your main character is on that world tile at once; -1 brings it home (developer)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr; Bridge && Args.Num() > 0)
+			{
+				Bridge->DevTravel(FCString::Atoi(*Args[0]));
 			}
 		}));
 
@@ -185,6 +197,7 @@ namespace
 		FParse::Value(Line, TEXT("SimItems="), Options.Items);
 		Options.bFlatMap = FParse::Param(Line, TEXT("SimFlat"));
 		FParse::Value(Line, TEXT("SimScenario="), Options.Scenario);
+		FParse::Value(Line, TEXT("SimTown="), Options.Town);
 		Options.WildAnimals = Options.bFlatMap ? 0 : 100;
 		FParse::Value(Line, TEXT("SimWildAnimals="), Options.WildAnimals);
 		Options.bWorld = FParse::Param(Line, TEXT("SimWorld"));
@@ -413,6 +426,7 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.items = Options.Items;
 	Settings.flatMap = Options.bFlatMap;
 	Settings.scenario = SimBridgeUtf8(Options.Scenario);
+	Settings.town = SimBridgeUtf8(Options.Town);
 	Settings.wildAnimals = Options.WildAnimals;
 	Settings.world.enabled = Options.bWorld;
 	Settings.world.seed = Options.WorldSeed;
@@ -462,7 +476,7 @@ bool USimSubsystem::ViewMap(int32 Tile)
 	}
 	ViewedTile = Tile;
 	++SimGeneration;
-	ViewedSim()->writeSnapshot(Current);
+	WriteViewedSnapshot(Current);
 	Previous = Current;
 	BlendAlpha = 0.0f;
 	UE_LOG(LogColonySim, Display, TEXT("Viewing %s"), Tile < 0 ? TEXT("the colony's map") : *FString::Printf(TEXT("the map of tile %d"), Tile));
@@ -601,6 +615,11 @@ void USimSubsystem::RunSteps(int64 Steps)
 		const double StepMs = (FPlatformTime::Seconds() - StepStart) * 1000.0;
 		StepMsTotal += StepMs;
 		WindowMaxStepMs = FMath::Max(WindowMaxStepMs, StepMs);
+		// A map only developer travel made goes a while after it was left: if it is the one looked at, look home again.
+		if (ViewedTile >= 0 && Sim->otherMap(ViewedTile) == nullptr)
+		{
+			ViewMap(-1);
+		}
 
 		HandleEvents();
 
@@ -612,7 +631,7 @@ void USimSubsystem::RunSteps(int64 Steps)
 			{
 				Swap(Previous, Current);  // the old newest becomes the one before it
 			}
-			ViewedSim()->writeSnapshot(Index == Steps - 1 ? Current : Previous);
+			WriteViewedSnapshot(Index == Steps - 1 ? Current : Previous);
 			SnapshotMs += (FPlatformTime::Seconds() - SnapshotStart) * 1000.0;
 		}
 	}
@@ -634,6 +653,15 @@ void USimSubsystem::RunSteps(int64 Steps)
 	MaybeAutosave();
 }
 
+void USimSubsystem::WriteViewedSnapshot(colony::Snapshot& Out) const
+{
+	ViewedSim()->writeSnapshot(Out);
+	if (ViewedSim() != Sim.get())
+	{
+		Sim->writeQuests(Out);  // the quests and the story are the colony's, wherever you are
+	}
+}
+
 void USimSubsystem::HandleEvents()
 {
 	// The colony's events, then the viewed map's own when it is another (its sounds, failures and deaths).
@@ -644,9 +672,17 @@ void USimSubsystem::HandleEvents()
 	}
 	if (ViewedSim() != Sim.get())
 	{
+		const colony::DefId Record = Defs ? Defs->idOf("Things", "SiteRecord") : colony::DefId{};
 		for (const colony::Event& Event : ViewedSim()->events())
 		{
-			All.push_back(&Event);
+			// What happens at a place to explore comes with the colony's events too (Sites.h): once is enough.
+			const bool bTold = Event.type == colony::EventType::SiteEntered || Event.type == colony::EventType::SiteClueRead ||
+				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteCleared || Event.type == colony::EventType::SiteClaimed ||
+				(Event.type == colony::EventType::Letter && Record.valid() && Event.def == Record);
+			if (!bTold)
+			{
+				All.push_back(&Event);
+			}
 		}
 	}
 	for (const colony::Event* EventPtr : All)
@@ -779,6 +815,29 @@ void USimSubsystem::StepOnce()
 		RunSteps(1);
 		BlendAlpha = 1.0f;
 	}
+}
+
+FString USimSubsystem::DevTravel(int32 Tile)
+{
+	if (!Sim || !Sim->world() || Sim->time().steps == 0)
+	{
+		return TEXT("There is no game with a world map running.");
+	}
+	colony::GodModeCommand Travel;
+	Travel.action = colony::GodModeAction::Travel;
+	Travel.recipe = std::to_string(Tile < 0 ? Sim->world()->startTile() : Tile);
+	const uint64 Id = Submit(std::move(Travel));
+	SetFollowProtagonist(true);  // the view goes along, whatever was looked at before
+	StepOnce();                  // at once, paused or not
+	for (const colony::Event& Event : Sim->events())
+	{
+		if (Event.type == colony::EventType::CommandFailed && Event.command == Id)
+		{
+			FString Why = UTF8_TO_TCHAR(Event.message.c_str());
+			return Why.IsEmpty() ? FString(TEXT("That didn't work.")) : Why.Left(1).ToUpper() + Why.Mid(1) + TEXT(".");
+		}
+	}
+	return FString();
 }
 
 int64 USimSubsystem::GetGameSeconds() const
@@ -1163,12 +1222,20 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::SetNarratorCommand>(Command) || std::holds_alternative<colony::SetResearchCommand>(Command) ||
 		std::holds_alternative<colony::UnlockResearchCommand>(Command) || std::holds_alternative<colony::TradeCommand>(Command) ||
 		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::CommsCommand>(Command) ||
-		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command);
+		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
+		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
+		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
 	// A shuttle trip starts from the viewed map but is the colony's to run: it carries that map's tile with it.
 	if (colony::AircraftCommand* Air = std::get_if<colony::AircraftCommand>(&Command);
 		Air && Air->action == colony::AircraftAction::Travel)
 	{
 		Air->map = (ViewedTile >= 0 && ViewedSim() != Sim.get()) ? ViewedTile : -1;
+		return Sim->submit(std::move(Command));
+	}
+	// Developer travel and its two switches (docs/design/dev-travel.md) are the colony's to run, whichever map is viewed.
+	if (const colony::GodModeCommand* God = std::get_if<colony::GodModeCommand>(&Command);
+		God && God->action >= colony::GodModeAction::SafeOn && God->action <= colony::GodModeAction::Travel)
+	{
 		return Sim->submit(std::move(Command));
 	}
 	if (ViewedTile >= 0 && ViewedSim() != Sim.get() && !bColonyWide)

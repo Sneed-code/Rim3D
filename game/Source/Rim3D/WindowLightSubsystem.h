@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/DrawBudget.h"
+
 #include "WindowLightSubsystem.generated.h"
 
 class AActor;
@@ -41,6 +43,8 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<URectLightComponent>> Lights;
+	/** Which window each of them is at now. */
+	colony::draw::LightBudget LightBudget;
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	int32 Shining = 0;

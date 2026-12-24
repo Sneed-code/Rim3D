@@ -114,6 +114,8 @@ public:
     NarratorSystem& operator=(const NarratorSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     // Says whether a Factions defName is the colony's enemy by goodwill (C23), so a faction that is not a permanent enemy but has
     // fallen to -75 or less can raid too. Without it only permanent enemies raid.
     void setHostileCheck(std::function<bool(const std::string&)> isHostile) { hostile_ = std::move(isHostile); }
@@ -124,6 +126,13 @@ public:
 
     // The worker that carries out an incident (replaces any before it). The raid's is built in.
     void setWorker(const std::string& incident, IncidentWorker worker);
+    // When and how often quest offers come, as the player tuned it (QuestTuning.h).
+    struct Pace {
+        float earliestDay = 0.0f;
+        float cooldownDays = 0.0f;
+        float baseChance = 1.0f;
+    };
+    void setQuestPace(std::function<Pace()> pace) { questPace_ = std::move(pace); }
     bool hasWorker(const std::string& incident) const;
 
     // Commands. False, with a reason in plain words, when they can't be done.
@@ -216,6 +225,8 @@ private:
     const Def* biome_ = nullptr;
     float diseaseMtbDays_ = 0.0f;  // the biome's, for the diseases the game has; 0: the narrator's own
     std::vector<Incident> incidents_;  // in def order
+    std::function<Pace()> questPace_;
+    Pace paceOf(const Incident& inc) const;
     std::vector<Narrator> narrators_;  // in def order
     std::vector<std::pair<std::string, IncidentWorker>> workers_;
     float minPoints_ = 35.0f;
@@ -223,6 +234,7 @@ private:
     Rng rng_;
     NarratorState state_;  // the random stream in it is only filled in by state()
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     std::function<bool(const std::string&)> hostile_;
 };
 

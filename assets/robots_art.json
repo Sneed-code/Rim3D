@@ -1,0 +1,311 @@
+{
+ "comment": "Guard robots and gun drones (docs/design/robots.md), made by tools/robots/make_config.py.",
+ "prep": {
+  "Robot_Picket": {
+   "kind": "building",
+   "keepOrigin": true,
+   "copyFiles": [
+    "T_*_Damaged.png",
+    "T_*_Burnt.png"
+   ],
+   "parts": [
+    "TrackL0",
+    "TrackR0",
+    "TrackL1",
+    "TrackR1",
+    "TrackL2",
+    "TrackR2",
+    "TrackL3",
+    "TrackR3",
+    "SkirtL",
+    "SkirtR",
+    "Turret",
+    "AmmoBox",
+    "Gun",
+    "Barrel",
+    "Antenna"
+   ]
+  },
+  "Robot_Akrite": {
+   "kind": "building",
+   "keepOrigin": true,
+   "copyFiles": [
+    "T_*_Damaged.png",
+    "T_*_Burnt.png"
+   ],
+   "parts": [
+    "LegFL",
+    "WheelFL",
+    "LegFR",
+    "WheelFR",
+    "LegBL",
+    "WheelBL",
+    "LegBR",
+    "WheelBR",
+    "Turret",
+    "Gun",
+    "BarrelL",
+    "BarrelR",
+    "FinL",
+    "FinR",
+    "PlateL",
+    "PlateR"
+   ]
+  },
+  "Drone_Magpie": {
+   "kind": "building",
+   "keepOrigin": true,
+   "copyFiles": [
+    "T_*_Damaged.png",
+    "T_*_Burnt.png"
+   ],
+   "parts": [
+    "ArmFL",
+    "ArmFR",
+    "ArmBL",
+    "ArmBR",
+    "RotorFL",
+    "RotorFR",
+    "RotorBL",
+    "RotorBR",
+    "Turret",
+    "Gun",
+    "Barrel",
+    "Sensor"
+   ]
+  },
+  "Drone_Halcyon": {
+   "kind": "building",
+   "keepOrigin": true,
+   "copyFiles": [
+    "T_*_Damaged.png",
+    "T_*_Burnt.png"
+   ],
+   "parts": [
+    "GearL",
+    "GearR",
+    "GearB",
+    "RingL",
+    "RingR",
+    "VaneL",
+    "VaneR",
+    "Turret",
+    "Gun",
+    "Barrel",
+    "PlateL",
+    "PlateR"
+   ]
+  },
+  "Drone_Buzzard": {
+   "kind": "building",
+   "keepOrigin": true,
+   "copyFiles": [
+    "T_*_Damaged.png",
+    "T_*_Burnt.png"
+   ],
+   "parts": [
+    "GearL",
+    "GearR",
+    "DuctFL",
+    "FanFL",
+    "DuctFR",
+    "FanFR",
+    "DuctBL",
+    "FanBL",
+    "DuctBR",
+    "FanBR",
+    "Turret",
+    "Gun",
+    "Barrels",
+    "PodL",
+    "PodR",
+    "CowlL",
+    "CowlR"
+   ]
+  }
+ },
+ "buildings": [
+  {
+   "def": "Robot_Picket",
+   "credit": "Claude Opus 5.6 (our own model; scanned surfaces from ambientCG and Poly Haven, CC0)",
+   "art": {
+    "name": "Robot_Picket",
+    "fbx": "assets/raw/codex/Robot_Picket/Robot_Picket_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Robot_Picket",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
+    "partFbx": [
+     "assets/raw/codex/Robot_Picket/Robot_Picket_TrackL0_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_TrackR0_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_TrackL1_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_TrackR1_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_TrackL2_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_TrackR2_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_TrackL3_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_TrackR3_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_SkirtL_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_SkirtR_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_Turret_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_AmmoBox_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_Gun_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_Barrel_Game.fbx",
+     "assets/raw/codex/Robot_Picket/Robot_Picket_Antenna_Game.fbx"
+    ],
+    "extraTextures": [
+     "assets/raw/codex/Robot_Picket/T_Robot_Picket_BaseColor_Damaged.png",
+     "assets/raw/codex/Robot_Picket/T_Robot_Picket_ORM_Damaged.png",
+     "assets/raw/codex/Robot_Picket/T_Robot_Picket_Normal_Damaged.png",
+     "assets/raw/codex/Robot_Picket/T_Robot_Picket_BaseColor_Burnt.png",
+     "assets/raw/codex/Robot_Picket/T_Robot_Picket_ORM_Burnt.png"
+    ]
+   }
+  },
+  {
+   "def": "Robot_Akrite",
+   "credit": "Claude Opus 5.6 (our own model; scanned surfaces from ambientCG and Poly Haven, CC0)",
+   "art": {
+    "name": "Robot_Akrite",
+    "fbx": "assets/raw/codex/Robot_Akrite/Robot_Akrite_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Robot_Akrite",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
+    "partFbx": [
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_LegFL_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_WheelFL_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_LegFR_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_WheelFR_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_LegBL_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_WheelBL_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_LegBR_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_WheelBR_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_Turret_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_Gun_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_BarrelL_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_BarrelR_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_FinL_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_FinR_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_PlateL_Game.fbx",
+     "assets/raw/codex/Robot_Akrite/Robot_Akrite_PlateR_Game.fbx"
+    ],
+    "extraTextures": [
+     "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_BaseColor_Damaged.png",
+     "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_ORM_Damaged.png",
+     "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_Normal_Damaged.png",
+     "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_BaseColor_Burnt.png",
+     "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_ORM_Burnt.png"
+    ]
+   }
+  },
+  {
+   "def": "Drone_Magpie",
+   "credit": "Claude Opus 5.6 (our own model; scanned surfaces from ambientCG and Poly Haven, CC0)",
+   "art": {
+    "name": "Drone_Magpie",
+    "fbx": "assets/raw/codex/Drone_Magpie/Drone_Magpie_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Magpie",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
+    "partFbx": [
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_ArmFL_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_ArmFR_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_ArmBL_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_ArmBR_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_RotorFL_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_RotorFR_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_RotorBL_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_RotorBR_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_Turret_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_Gun_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_Barrel_Game.fbx",
+     "assets/raw/codex/Drone_Magpie/Drone_Magpie_Sensor_Game.fbx"
+    ],
+    "extraTextures": [
+     "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_BaseColor_Damaged.png",
+     "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_ORM_Damaged.png",
+     "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_Normal_Damaged.png",
+     "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_BaseColor_Burnt.png",
+     "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_ORM_Burnt.png"
+    ]
+   }
+  },
+  {
+   "def": "Drone_Halcyon",
+   "credit": "Claude Opus 5.6 (our own model; scanned surfaces from ambientCG and Poly Haven, CC0)",
+   "art": {
+    "name": "Drone_Halcyon",
+    "fbx": "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Halcyon",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
+    "partFbx": [
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_GearL_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_GearR_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_GearB_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_RingL_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_RingR_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_VaneL_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_VaneR_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_Turret_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_Gun_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_Barrel_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_PlateL_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_PlateR_Game.fbx"
+    ],
+    "extraTextures": [
+     "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_BaseColor_Damaged.png",
+     "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_ORM_Damaged.png",
+     "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_Normal_Damaged.png",
+     "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_BaseColor_Burnt.png",
+     "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_ORM_Burnt.png"
+    ]
+   }
+  },
+  {
+   "def": "Drone_Buzzard",
+   "credit": "Claude Opus 5.6 (our own model; scanned surfaces from ambientCG and Poly Haven, CC0)",
+   "art": {
+    "name": "Drone_Buzzard",
+    "fbx": "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Drone_Buzzard",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
+    "partFbx": [
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_GearL_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_GearR_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_DuctFL_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_FanFL_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_DuctFR_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_FanFR_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_DuctBL_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_FanBL_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_DuctBR_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_FanBR_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_Turret_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_Gun_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_Barrels_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_PodL_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_PodR_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_CowlL_Game.fbx",
+     "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_CowlR_Game.fbx"
+    ],
+    "extraTextures": [
+     "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_BaseColor_Damaged.png",
+     "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_ORM_Damaged.png",
+     "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_Normal_Damaged.png",
+     "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_BaseColor_Burnt.png",
+     "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_ORM_Burnt.png"
+    ]
+   }
+  }
+ ]
+}

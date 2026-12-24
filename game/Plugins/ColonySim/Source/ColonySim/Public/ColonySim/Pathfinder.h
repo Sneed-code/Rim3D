@@ -10,8 +10,10 @@
 
 namespace colony {
 
+class DangerMaps;
 class Map;
 class StateHasher;
+using FactionId = uint32_t;
 
 // Hierarchical pathfinding. See docs/design/pathfinding.md.
 //
@@ -34,7 +36,10 @@ class StateHasher;
 // extra (docs/design/structure-damage.md), so paths go round trees. Cells with a blocking building can't be walked.
 // Stairs and ladders join two cells on different levels and cost their climb (Map::LevelLink,
 // docs/design/levels.md), so a path can go up and down; a path's cells carry their level.
-// Terrain, slope and danger costs come later.
+// A request may name a side whose danger it avoids (docs/design/danger-paths.md): every cell then costs that side's
+// danger there (DangerMaps) times `dangerCost` extra metres, so a fighter goes round open ground under fire by a covered
+// way when one is near. The region route doesn't see danger; the cell pass finds the covered way inside the corridor.
+// Terrain and slope costs come later.
 
 // A request in the queue. Copy it freely; a ticket for a freed request is simply unknown.
 struct PathTicket {
@@ -62,6 +67,7 @@ struct PathStats {
     uint64_t cellsExpanded = 0;
     uint64_t maxWorkInStep = 0;     // most work `update` did in one step
     uint32_t maxQueue = 0;          // most requests waiting at once
+    uint64_t waitedSteps = 0;       // `update` calls all the finished requests waited, together
     uint32_t maxWaitSteps = 0;      // most `update` calls a request waited for its answer
 };
 
@@ -73,6 +79,7 @@ struct PathSavedRequest {
     CellPos goal;
     uint64_t askedAt = 0;
     std::vector<CellPos> path;
+    FactionId avoid = 0;  // the side whose danger the path goes round, 0 for none
 };
 
 struct PathSavedState {
@@ -89,6 +96,15 @@ public:
     // Work per step when the sim doesn't say otherwise: regions plus cells expanded. Measured at
     // 1 to 1.5 ms in the cloud (docs/design/pathfinding.md); sneed's PC should be faster.
     static constexpr int kDefaultBudget = 3000;
+    // A long queue (a big battle, where hundreds of fighters change places) gets more work a step, up to kCrowdMost times
+    // the budget: one more budget for every kCrowdQueue requests waiting (docs/design/big-battles.md).
+    // Only while there are kCrowdFighters or more.
+    static constexpr size_t kCrowdFighters = 40;
+    static constexpr size_t kCrowdQueue = 16;
+    static constexpr size_t kCrowdMost = 5;
+    int crowdBudget(int budget) const { return budget * static_cast<int>(1 + (queue_.size() / kCrowdQueue < kCrowdMost - 1 ? queue_.size() / kCrowdQueue : kCrowdMost - 1)); }
+    // RimWorld's 8 ticks a point of avoid grid over the 13 ticks of a cardinal step.
+    static constexpr float kDefaultDangerCost = 8.0f / 13.0f;
 
     struct OpenNode {
         float f;
@@ -114,11 +130,17 @@ public:
     // docs/design/roads.md); the layer is empty while there is nothing to pay. Set once, before any request.
     void setGroundCosts(const std::vector<uint8_t>* tenths) { groundCosts_ = tenths; }
     float treeCost() const { return treeCost_; }
+    // Danger-aware paths: the shared danger maps (none: no request pays for danger) and the extra metres a cell costs for
+    // each point of danger. Set once, before any request. RimWorld: 8 ticks a point over the 13 of a step.
+    void setDanger(const DangerMaps* danger) { danger_ = danger; }
+    void setDangerCost(float metresPerPoint) { dangerCost_ = metresPerPoint; }
+    float dangerCost() const { return dangerCost_; }
 
     // Queues a path search from `start` to `goal`. A request that can't succeed (different
     // reachability groups, off the map) is Failed at once; start == goal is Found
     // at once with an empty path. Every ticket must be taken or cancelled to free its slot.
-    PathTicket request(CellPos start, CellPos goal);
+    // `avoid`: a side whose danger the path goes round (0 for none).
+    PathTicket request(CellPos start, CellPos goal, FactionId avoid = 0);
     PathStatus status(PathTicket ticket) const;
     // Moves a Found path into `out` (the cells after the start up to and including the goal) and
     // frees the ticket. Returns false, leaving `out` empty, for any other status; a Failed ticket
@@ -134,7 +156,7 @@ public:
 
     // Finds a path now, with no budget. For tests and tools: it throws away the progress of a
     // half-done queued search, which then starts again on the next update.
-    bool findPath(CellPos start, CellPos goal, std::vector<CellPos>& out);
+    bool findPath(CellPos start, CellPos goal, std::vector<CellPos>& out, FactionId avoid = 0);
     // Plain cell A* over every level, without regions: the best path, for tests to compare.
     bool findPathFullGrid(CellPos start, CellPos goal, std::vector<CellPos>& out);
 
@@ -142,9 +164,10 @@ public:
     // Adds the queue and the progress of the search in hand to a state hash (not the stats).
     void hashState(StateHasher& h) const;
     PathSavedState saveState() const;
-    // Puts a saved queue back and redoes the half-done search, on a map that already has every
-    // building. Returns false, with `error`, if the state doesn't add up.
+    // Puts a saved queue back; its half-done search waits for redoSearch. Returns false, with `error`, if the state doesn't add up.
     bool loadState(PathSavedState state, std::string& error);
+    // After loadState, once everything a path pays for is loaded (rock, buildings, roads, fires): redoes the half-done search.
+    void redoSearch();
 
 private:
     enum class Phase : uint8_t { Idle, Route, Guide, Cells };
@@ -157,16 +180,17 @@ private:
         CellPos goal;
         uint64_t askedAt = 0;  // update() count when requested
         std::vector<CellPos> path;
+        FactionId avoid = 0;
     };
 
     Request* find(PathTicket ticket);
     const Request* find(PathTicket ticket) const;
     void freeSlot(uint32_t slot);
     void finish(uint32_t slot, bool found);
-    bool searchNow(CellPos start, CellPos goal, std::vector<CellPos>& out, bool hierarchical);
+    bool searchNow(CellPos start, CellPos goal, std::vector<CellPos>& out, bool hierarchical, FactionId avoid);
 
     // One search at a time, kept in the members below so it can stop and go on next step.
-    bool beginSearch(CellPos start, CellPos goal);  // false if it can't succeed
+    bool beginSearch(CellPos start, CellPos goal, FactionId avoid);  // false if it can't succeed
     void pushRegion(uint32_t node, uint32_t parent, float g, float x, float y, float h, uint32_t gen);
     uint32_t regionTie(uint32_t node) const;
     Outcome runRoute(int64_t& work, int64_t budget);
@@ -192,6 +216,7 @@ private:
 
     // The search in progress; while phase_ isn't Idle it belongs to queue_.front().
     Phase phase_ = Phase::Idle;
+    int64_t redoWork_ = 0;  // loadState to redoSearch: how far the half-done search was
     int64_t activeWork_ = 0;  // work done on it since it (re)started; the search is a function of this
     uint64_t regionsChangeCount_ = 0;
     CellPos start_;
@@ -200,6 +225,15 @@ private:
     float doorCost_ = 3.5f;
     const std::vector<uint8_t>* groundCosts_ = nullptr;
     float treeCost_ = 0.0f;
+    const DangerMaps* danger_ = nullptr;
+    float dangerCost_ = kDefaultDangerCost;
+    FactionId avoid_ = 0;                    // the search in hand's side, 0 for none
+    const uint8_t* dangerBlocks_ = nullptr;  // its danger map while it pays for danger
+    uint64_t dangerChangeCount_ = 0;
+    uint64_t solidsChangeCount_ = 0;  // SolidLayer::changes when the search in hand began
+    // The regions, the danger or a building's shape changed since the search in hand began: the next update starts
+    // it again. Saves and the hash already count it as not begun, since a loaded game can't redo it on the map of before.
+    bool stale() const;
 
     // Region passes, indexed by region id, plus the goal node at goalNode_. The route pass fills
     // them with the cost from the start and the entry point, the guide pass then with the cost to

@@ -525,6 +525,9 @@ public:
     float engageDistance(Entity pawn, Entity target, bool fists = false) const;
     // The target's centre is within the pawn's engage distance (plus reachSlack).
     bool inReach(Entity pawn, Entity target, bool fists = false) const;
+    // The farthest any target's centre can be and still be inReach (the biggest body any target may have): a crowd
+    // fight works it out once and skips everyone farther off without the per-pair lookups.
+    float reachBound(Entity pawn, bool fists = false) const;
     // The attack clips a melee weapon def (or a body def's own tools) swings with: its hold style's, the short ones
     // (docs/design/weapon-hold.md, body-motion.md). Empty for a def with no melee tools.
     std::vector<DefId> attackClipsOf(DefId def) const;

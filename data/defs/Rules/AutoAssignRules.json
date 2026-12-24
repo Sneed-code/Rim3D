@@ -1,0 +1,26 @@
+[
+  {
+    "defName": "AutoAssignRules", "source": "ours (sneed 2026-12-22: people get the work they are best at, gaps filled first, roles kept even)",
+    "roles": [
+      {"name": "Cook", "skill": "Cooking", "work": ["Cooking:1"], "needed": true, "skilled": true},
+      {"name": "Builder", "skill": "Construction", "work": ["Construction:1"], "needed": true},
+      {"name": "Farmer", "skill": "Plants", "work": ["Growing:1", "PlantCutting:2"], "needed": true},
+      {"name": "Miner", "skill": "Mining", "work": ["Mining:1"], "needed": true},
+      {"name": "Crafter", "skill": "Crafting", "work": ["Crafting:1", "Smithing:1", "Tailoring:1"], "needed": true, "skilled": true},
+      {"name": "Researcher", "skill": "Intellectual", "work": ["Research:1"], "needed": true},
+      {"name": "Doctor", "skill": "Medicine", "work": ["Doctor:1"], "onCall": true, "skilled": true},
+      {"name": "Hunter", "skill": "Shooting", "work": ["Hunting:1"], "skilled": true},
+      {"name": "Animal handler", "skill": "Animals", "work": ["Handling:1"], "when": "animals", "skilled": true},
+      {"name": "Warden", "skill": "Social", "work": ["Warden:1"], "when": "prisoners", "onCall": true, "skilled": true},
+      {"name": "Artist", "skill": "Artistic", "work": ["Art:1"], "ratio": 0, "skilled": true},
+      {"name": "Hauler", "skill": "", "work": ["Hauling:1", "Cleaning:2"]}
+    ],
+    "secondPriority": 2,
+    "otherPriority": 3,
+    "poorLevel": 4,
+    "ratioStep": 25,
+    "ratioMax": 500,
+    "ours": ["roles", "secondPriority", "otherPriority", "poorLevel", "ratioStep", "ratioMax"],
+    "notes": "docs/design/departments.md 'Auto assign'. needed: a gap in it is filled before anything else, in this order. skilled: people under poorLevel are kept off it while somebody has the role. onCall: with nobody for it, its best person does it first besides their own role. when: only counts while the colony has such."
+  }
+]

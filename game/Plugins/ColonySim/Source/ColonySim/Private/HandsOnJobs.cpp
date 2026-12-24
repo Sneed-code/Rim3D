@@ -1,8 +1,10 @@
 // Hands-on work (task U10, docs/design/handson.md): the player's colonist does the sim's own jobs
 // (mine, chop, pick, build, deliver, pick up) in place, while the player holds the interact key.
 #include "ColonySim/Jobs.h"
+#include "ColonySim/SpecialWork.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/Burials.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
@@ -115,6 +117,8 @@ bool JobSystem::handsOnInReach(Entity pawn, const Job& job) const {
             return true;  // gone: the fail check says so
         }
         rect = s->rect();
+    } else if (job.type == JobType::GraveWork && things_.spawned(job.thing)) {
+        rect = reg.get<Footprint>(job.thing).rect();
     }
     return handsReach(at.x, at.y, at.level, rect);
 }
@@ -194,6 +198,17 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
                        static_cast<int>(reg.get<Bed>(thing).owners.size()) >=
                            std::max(1, static_cast<int>(defs_.get(reg.get<Thing>(thing).def).integer("building.sleepingSlots", 1)))) {
                 plan.error = "that bed is someone else's";
+            }
+            return plan;
+        }
+        if (const GraveTask digging = burials_ != nullptr ? burials_->task(thing) : GraveTask::None; digging != GraveTask::None) {
+            plan.kind = HandsOnKind::Grave;
+            plan.label = digging == GraveTask::Fill ? "fill in the grave" : digging == GraveTask::DigUp ? "dig up the grave" : "light the pyre";
+            plan.inReach = handsReach(at.x, at.y, at.level, reg.get<Footprint>(thing).rect());
+            if (carries) {
+                plan.error = "your hands are full";
+            } else if (reservedByOther(JobTarget{thing, CellPos{}}, pawn)) {
+                plan.error = "another colonist is at it";
             }
             return plan;
         }
@@ -328,6 +343,11 @@ bool JobSystem::handsOn(Entity pawn, Entity thing, CellPos cell, std::string& er
             job.thing = thing;
             job.cell = here;
             break;
+        case HandsOnKind::Grave:
+            job.type = JobType::GraveWork;
+            job.thing = thing;
+            job.cell = here;
+            break;
         case HandsOnKind::Deliver:
             job.type = JobType::DeliverResources;
             job.thing = reg.get<Carrying>(pawn).thing;
@@ -343,7 +363,7 @@ bool JobSystem::handsOn(Entity pawn, Entity thing, CellPos cell, std::string& er
     }
     // Already doing this: nothing to restart (the player pressed again, or the command repeated).
     if (running.type == job.type && running.handsOn != 0 &&
-        (jobIsGather(job.type) ? running.cell == job.cell : (job.type == JobType::BuildFrame ? running.thing == job.thing : running.site == job.site))) {
+        (jobIsGather(job.type) ? running.cell == job.cell : (job.type == JobType::BuildFrame || job.type == JobType::GraveWork ? running.thing == job.thing : running.site == job.site))) {
         return true;
     }
     if (running.type != JobType::None) {
@@ -429,7 +449,7 @@ bool JobSystem::handsOnSleep(Entity pawn, Entity bed, std::string& error) {
                 return false;
             }
         }
-        if (reservedByOther(JobTarget{kNoEntity, slot}, pawn)) {
+        if (reservedByOther(JobTarget{kNoEntity, slot}, pawn) || bedOccupied(slot, pawn)) {
             error = "someone is in that bed";
             return false;
         }
@@ -487,9 +507,20 @@ float JobSystem::jobProgress(Entity pawn) const {
             }
             break;
         }
+        case JobType::Deconstruct:
+            if (reg.valid(job.thing) && reg.all_of<Thing>(job.thing)) {
+                fraction = static_cast<double>(job.progress) / std::max(1.0, static_cast<double>(construction_.deconstructWork(job.thing)));
+            }
+            break;
         case JobType::ButcherField:
             if (husbandry_ != nullptr) {
                 fraction = static_cast<double>(job.progress) / std::max(0.1, husbandry_->rules().fieldButcherSeconds);
+            }
+            break;
+        case JobType::Special:
+            if (special_ != nullptr) {
+                const float needed = special_->needed(static_cast<SpecialKind>(job.bill), job.thing);
+                fraction = needed > 0.0f ? static_cast<double>(job.progress / needed) : 0.0;
             }
             break;
         default: break;

@@ -7,6 +7,8 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/GunRecoil.h"
+#include "ColonySim/Hold.h"
+#include "ColonySim/Looks.h"
 
 #include "MeleePose.h"
 
@@ -23,7 +25,7 @@ class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
-namespace colony { struct ThingView; struct GearSize; }
+namespace colony { struct Snapshot; struct ThingView; }
 
 /** Where a weapon is drawn: the three slots of P1 and one more for a weapon in the hands that no slot holds. */
 inline constexpr int32 GWeaponDisplaySlots = 4;
@@ -212,7 +214,7 @@ public:
 	FVector GetFinisherTip() const { return FinisherTip; }
 	FVector GetFinisherGoal() const { return FinisherGoal; }
 	/** For the player's colonist: why the weapon in its hands was or wasn't held at its place this frame (smoke tests). */
-	const FString& GetPinDebug() const { return PinDebug; }
+	FString GetPinDebug() const;
 	float GetFinisherShort() const { return FinisherShort; }
 	float GetMaxStepsBehind() const { return MaxStepsBehind; }
 
@@ -300,7 +302,37 @@ private:
 		float ShieldRaise = 0.0f;
 		float ShieldSlung = 0.0f;
 		/** What the drawing did with this pawn's weapon last frame (smoke tests, DescribePawn). */
-		FString Debug;
+		struct FNotes
+		{
+			bool bSlot = false;  // a weapon was in (or on its way to) the hands
+			bool bShow = false;
+			bool bHands = false;
+			bool bStanding = false;
+			bool bHold = false;
+			bool bPinTried = false;
+			bool bPinned = false;
+			bool bStance = false;
+			float Height = 0.0f;
+			float InHand = 0.0f;
+			float Ready = 0.0f;
+			float Force = 0.0f;
+			float Block = 0.0f;
+			float Free = 0.0f;
+			float Ride = 0.0f;
+			float Aim = 0.0f;
+			float Finisher = 0.0f;
+			int32 Places = 0;
+			int32 FinisherIndex = 0;
+			const TCHAR* Why = TEXT("");
+			FName Stance;
+			float StanceWant = 0.0f;
+			FName StanceShown;
+			float StanceWeight = 0.0f;
+		};
+		FNotes Notes;
+		/** The gear's size on this body, kept until the body's height changes (0: not worked out). */
+		float GearFor = 0.0f;
+		colony::GearSize Gear;
 		/** 0 holstered to 1 drawn (ready), the other hand's grip on a two-handed weapon (0 to 1), and whether this
 		 *  drawing set that grip (so it lets it go once, and leaves other users of the hand IK alone). */
 		float Ready = 0.0f;
@@ -397,7 +429,8 @@ private:
 	float WorstGripGap = 0.0f;
 	FVector FinisherTip = FVector::ZeroVector;
 	FVector FinisherGoal = FVector::ZeroVector;
-	FString PinDebug;
+	/** The same for the weapon of the person you play (GetPinDebug). */
+	FPawnWeapons::FNotes PinNotes;
 	/** How far the last finisher pose was pulled back to stay in the hands (cm). */
 	float FinisherShort = 0.0f;
 	/** How far ahead of the shoulder (cm, along the facing) the finisher's grip wants to be. */
@@ -483,6 +516,26 @@ private:
 	TMap<uint64, TObjectPtr<UStaticMesh>> ShieldMeshes;
 
 	TMap<uint32, FPawnWeapons> Weapons;
+	/** colony::holdFor by weapon def, and what a worn piece adds under a holster by its def: read from the defs once
+	 *  (docs/design/crowd-fps.md). Both empty again with a new sim. */
+	struct FHeldAs
+	{
+		bool bFound = false;
+		colony::WeaponHold Hold;
+	};
+	TMap<uint32, TUniquePtr<FHeldAs>> Holds;
+	bool HoldOf(const colony::DefDatabase& Defs, colony::DefId Weapon, colony::WeaponHold& Out);
+	struct FWornBulk
+	{
+		bool bTorso = false;
+		bool bLegs = false;
+		bool bMiddle = false;
+		bool bShell = false;
+		bool bArmour = false;
+	};
+	TMap<uint32, FWornBulk> WornBulks;
+	FWornBulk BulkOf(const colony::DefDatabase& Defs, colony::DefId Worn);
+	void HolsterBulk(const colony::DefDatabase& Defs, const colony::Snapshot& Snapshot, const colony::ThingView& View, float& OutTorso, float& OutHip);
 	int32 BowsMade = 0;
 	int32 BowsLoosed = 0;
 	int32 BowAnchorFrames = 0;

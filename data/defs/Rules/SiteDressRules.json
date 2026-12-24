@@ -1,0 +1,113 @@
+[
+ {
+  "defName": "SiteDressRules",
+  "source": "ours (docs/design/explore-sites.md)",
+  "notes": "What lies about in a place to explore; only looks (SiteDress.h). where: wallFoot (each wall side of a floor cell), corner, floor, beside (next to one of the buildings in 'beside'), wallFace (hung on the wall, 'height' in metres). chance is for each such spot; with patch (metres) it comes in patches of about that size. under: may lie under furniture. Pieces are the models SX_* (tools/site_pieces). Building parts: wallRun (a row of 1 m pieces along a wall: stop, inner and outer name the end pieces, left and right as one looks at it; least: the shortest row), outerRun (the same on the outside, with a piece over doors), beam (wall to wall the short way, every so many metres), ceiling (each roofed cell), open: the share of beams, and of ceiling beside the walls, still there where the roof is gone; roofSkin (over the roof, with edge, corner and hollow pieces). styles are sets of such rules any kind of place may use by name ({\"style\": ...}); models ST_* (docs/design/structure-kit.md).",
+  "styles": {
+   "BeamsRust": [
+    {"pieces": ["ST_BeamRust"], "where": "beam", "end": "ST_BeamRust_End", "every": 3}
+   ],
+   "BeamsBlue": [
+    {"pieces": ["ST_BeamBlue"], "where": "beam", "end": "ST_BeamBlue_End", "every": 3}
+   ],
+   "BeamsShip": [
+    {"pieces": ["ST_BeamShip"], "where": "beam", "end": "ST_BeamShip_End", "every": 2, "longest": 12, "open": 0.85}
+   ],
+   "BeamsStone": [
+    {"pieces": ["ST_BeamStone"], "where": "beam", "end": "ST_BeamStone_End", "every": 3, "longest": 14, "open": 0.7}
+   ],
+   "PipesHeavy": [
+    {"pieces": ["ST_PipesHeavy_A", "ST_PipesHeavy_A", "ST_PipesHeavy_B", "ST_PipesHeavy_C"], "where": "wallRun", "chance": 0.6, "least": 3, "stop": ["ST_PipesHeavy_End_L", "ST_PipesHeavy_End_R"]}
+   ],
+   "PipesClean": [
+    {"pieces": ["ST_PipesClean_A", "ST_PipesClean_A", "ST_PipesClean_B", "ST_PipesClean_C"], "where": "wallRun", "chance": 0.5, "least": 3, "stop": ["ST_PipesClean_End_L", "ST_PipesClean_End_R"]}
+   ],
+   "CeilingConcrete": [
+    {"pieces": ["ST_CeilConcrete_A", "ST_CeilConcrete_A", "ST_CeilConcrete_A", "ST_CeilConcrete_C", "ST_CeilConcrete_C", "ST_CeilConcrete_C", "ST_CeilConcrete_B"], "where": "ceiling"}
+   ],
+   "CeilingTiles": [
+    {"pieces": ["ST_CeilTile_A", "ST_CeilTile_A", "ST_CeilTile_A", "ST_CeilTile_B", "ST_CeilTile_B", "ST_CeilTile_C", "ST_CeilTile_D"], "where": "ceiling"}
+   ],
+   "CeilingShip": [
+    {"pieces": ["ST_CeilShip_A", "ST_CeilShip_A", "ST_CeilShip_B", "ST_CeilShip_C"], "where": "ceiling", "open": 0.5}
+   ],
+   "CeilingStone": [
+    {"pieces": ["ST_CeilStone_A", "ST_CeilStone_B", "ST_CeilStone_C"], "where": "ceiling", "open": 0.6}
+   ],
+   "KickPlate": [
+    {"pieces": ["ST_KickPlate"], "where": "wallRun", "inner": ["ST_KickPlate_In", "ST_KickPlate_In"]}
+   ],
+   "HullSkin": [
+    {"pieces": ["ST_HullSide_A", "ST_HullSide_B", "ST_HullSide_C", "ST_HullSide_D"], "where": "outerRun", "stop": ["ST_HullTorn_L", "ST_HullTorn_R"], "inner": ["ST_HullInner_L", "ST_HullInner_R"], "outer": ["ST_HullCorner_L", "ST_HullCorner_R"], "door": "ST_HullDoor"},
+    {"pieces": ["ST_HullTop_A", "ST_HullTop_A", "ST_HullTop_B", "ST_HullTop_C"], "where": "roofSkin", "edge": "ST_HullEdge", "corner": "ST_HullTopCorner", "hollow": "ST_HullTopHollow"}
+   ]
+  },
+  "kinds": {
+   "HiddenLab": [
+    {"pieces": ["SX_EdgeDirt_A", "SX_EdgeDirt_B", "SX_EdgeDirt_C", "SX_EdgeDirt_D"], "where": "wallFoot", "chance": 0.85, "scale": [0.9, 1.15], "under": true},
+    {"pieces": ["SX_CornerDirt_A", "SX_CornerDirt_B"], "where": "corner", "chance": 0.9, "scale": [0.8, 1.3], "under": true},
+    {"pieces": ["SX_Stain_A", "SX_Stain_B", "SX_Stain_C", "SX_Stain_D"], "where": "floor", "chance": 0.5, "patch": 3, "scale": [0.6, 1.5], "under": true},
+    {"pieces": ["SX_Crack_A", "SX_Crack_B"], "where": "floor", "chance": 0.3, "patch": 4, "scale": [0.8, 1.3], "under": true},
+    {"pieces": ["SX_Puddle_A", "SX_Puddle_B", "SX_Puddle_C"], "where": "floor", "chance": 0.4, "patch": 3.5, "scale": [0.6, 1.2], "under": true},
+    {"pieces": ["SX_Puddle_A", "SX_Puddle_B", "SX_Puddle_C"], "where": "beside", "chance": 0.35, "beside": ["GrowthVat", "SX_VatDry", "BiosculpterPod", "CryptosleepCasket", "ShipCryptosleepCasket"], "scale": [0.5, 0.9]},
+    {"pieces": ["SX_Leak_A", "SX_Leak_B", "SX_Leak_C"], "where": "wallFace", "chance": 0.3, "scale": [0.8, 1.3], "height": [1.9, 2.3]},
+    {"pieces": ["SX_Grit_A", "SX_Grit_B", "SX_Grit_C"], "where": "wallFoot", "chance": 0.4, "scale": [0.7, 1.2]},
+    {"pieces": ["SX_TileShards_A", "SX_TileShards_B", "SX_TileShards_C"], "where": "floor", "chance": 0.45, "patch": 3, "scale": [0.8, 1.2]},
+    {"pieces": ["SX_Plaster_A", "SX_Plaster_B"], "where": "wallFoot", "chance": 0.2, "scale": [0.7, 1.1]},
+    {"pieces": ["SX_Papers_A", "SX_Papers_B", "SX_Papers_C"], "where": "floor", "chance": 0.3, "patch": 4, "scale": [0.95, 1.05]},
+    {"pieces": ["SX_Cable_A", "SX_Cable_B"], "where": "beside", "chance": 0.4, "beside": ["ServerRack", "SX_RackOpen", "SX_RackGutted", "GeneBank", "DeskComputer", "CommsConsole", "MultiAnalyzer", "SubcoreSoftscanner", "VitalsMonitor", "PilotConsole", "ShipComputerCore", "Battery"], "scale": [0.8, 1.1]},
+    {"pieces": ["SX_GlassShards_A"], "where": "beside", "chance": 0.5, "beside": ["SX_VatDry"], "scale": [0.9, 1.2]},
+    {"style": "CeilingTiles"},
+    {"style": "BeamsBlue"},
+    {"style": "PipesClean"},
+    {"style": "KickPlate"}
+   ],
+   "Bunker": [
+    {"pieces": ["SX_EdgeDirt_A", "SX_EdgeDirt_B", "SX_EdgeDirt_C", "SX_EdgeDirt_D"], "where": "wallFoot", "chance": 0.8, "scale": [0.9, 1.2], "under": true},
+    {"pieces": ["SX_CornerDirt_A", "SX_CornerDirt_B"], "where": "corner", "chance": 0.9, "scale": [0.8, 1.3], "under": true},
+    {"pieces": ["SX_Stain_A", "SX_Stain_B", "SX_Stain_C", "SX_Stain_D"], "where": "floor", "chance": 0.55, "patch": 3, "scale": [0.7, 1.7], "under": true},
+    {"pieces": ["SX_Crack_A", "SX_Crack_B"], "where": "floor", "chance": 0.35, "patch": 4, "scale": [0.8, 1.6], "under": true},
+    {"pieces": ["SX_Puddle_A", "SX_Puddle_B", "SX_Puddle_C"], "where": "floor", "chance": 0.3, "patch": 4, "scale": [0.6, 1.4], "under": true},
+    {"pieces": ["SX_Leak_A", "SX_Leak_B", "SX_Leak_C"], "where": "wallFace", "chance": 0.4, "scale": [0.8, 1.4], "height": [1.9, 2.4]},
+    {"pieces": ["SX_Grit_A", "SX_Grit_B", "SX_Grit_C"], "where": "wallFoot", "chance": 0.45, "scale": [0.7, 1.3]},
+    {"pieces": ["SX_Plaster_A", "SX_Plaster_B"], "where": "wallFoot", "chance": 0.35, "scale": [0.8, 1.3]},
+    {"pieces": ["SX_Papers_A", "SX_Papers_B", "SX_Papers_C"], "where": "floor", "chance": 0.22, "patch": 4, "scale": [0.95, 1.05]},
+    {"pieces": ["SX_Cable_A", "SX_Cable_B"], "where": "beside", "chance": 0.35, "beside": ["ServerRack", "SX_RackOpen", "SX_RackGutted", "GeneBank", "DeskComputer", "CommsConsole", "MultiAnalyzer", "SubcoreSoftscanner", "VitalsMonitor", "PilotConsole", "ShipComputerCore", "Battery"], "scale": [0.8, 1.1]},
+    {"style": "CeilingConcrete"},
+    {"style": "BeamsRust"},
+    {"style": "PipesHeavy"}
+   ],
+   "CrashedShip": [
+    {"pieces": ["SX_EdgeDirt_A", "SX_EdgeDirt_B", "SX_EdgeDirt_C", "SX_EdgeDirt_D"], "where": "wallFoot", "chance": 0.8, "scale": [0.9, 1.2], "under": true},
+    {"pieces": ["SX_CornerDirt_A", "SX_CornerDirt_B"], "where": "corner", "chance": 0.8, "scale": [0.8, 1.3], "under": true},
+    {"pieces": ["SX_Stain_A", "SX_Stain_B", "SX_Stain_C", "SX_Stain_D"], "where": "floor", "chance": 0.6, "patch": 3, "scale": [0.7, 1.6], "under": true},
+    {"pieces": ["SX_Puddle_A", "SX_Puddle_B", "SX_Puddle_C"], "where": "floor", "chance": 0.3, "patch": 4, "scale": [0.6, 1.3], "under": true},
+    {"pieces": ["SX_Leak_A", "SX_Leak_B", "SX_Leak_C"], "where": "wallFace", "chance": 0.4, "scale": [0.8, 1.3], "height": [1.8, 2.3]},
+    {"pieces": ["SX_Grit_A", "SX_Grit_B", "SX_Grit_C"], "where": "wallFoot", "chance": 0.35, "scale": [0.7, 1.2]},
+    {"pieces": ["SX_Leaves_A", "SX_Leaves_B"], "where": "wallFoot", "chance": 0.35, "scale": [0.8, 1.3]},
+    {"pieces": ["SX_Leaves_A", "SX_Leaves_B"], "where": "floor", "chance": 0.4, "patch": 3, "scale": [0.7, 1.2]},
+    {"pieces": ["SX_Cable_A", "SX_Cable_B"], "where": "beside", "chance": 0.5, "beside": ["ServerRack", "SX_RackOpen", "SX_RackGutted", "GeneBank", "DeskComputer", "CommsConsole", "MultiAnalyzer", "SubcoreSoftscanner", "VitalsMonitor", "PilotConsole", "ShipComputerCore", "Battery"], "scale": [0.8, 1.2]},
+    {"pieces": ["SX_Cable_A", "SX_Cable_B"], "where": "wallFoot", "chance": 0.12, "scale": [0.8, 1.2]},
+    {"pieces": ["SX_GlassShards_A"], "where": "beside", "chance": 0.3, "beside": ["GrowthVat", "SX_VatDry", "BiosculpterPod", "CryptosleepCasket", "ShipCryptosleepCasket"], "scale": [0.8, 1.1]},
+    {"style": "CeilingShip"},
+    {"style": "BeamsShip"},
+    {"style": "PipesClean"},
+    {"style": "KickPlate"},
+    {"style": "HullSkin"}
+   ],
+   "Temple": [
+    {"pieces": ["SX_EdgeDirt_A", "SX_EdgeDirt_B", "SX_EdgeDirt_C", "SX_EdgeDirt_D"], "where": "wallFoot", "chance": 0.9, "scale": [1, 1.4], "under": true},
+    {"pieces": ["SX_CornerDirt_A", "SX_CornerDirt_B"], "where": "corner", "chance": 0.95, "scale": [1, 1.6], "under": true},
+    {"pieces": ["SX_Stain_A", "SX_Stain_B", "SX_Stain_C", "SX_Stain_D"], "where": "floor", "chance": 0.5, "patch": 3.5, "scale": [0.8, 1.8], "under": true},
+    {"pieces": ["SX_Crack_A", "SX_Crack_B"], "where": "floor", "chance": 0.3, "patch": 4, "scale": [0.9, 1.6], "under": true},
+    {"pieces": ["SX_Puddle_A", "SX_Puddle_B", "SX_Puddle_C"], "where": "floor", "chance": 0.3, "patch": 4, "scale": [0.7, 1.5], "under": true},
+    {"pieces": ["SX_Leak_A", "SX_Leak_B", "SX_Leak_C"], "where": "wallFace", "chance": 0.45, "scale": [1, 1.6], "height": [2.0, 2.6]},
+    {"pieces": ["SX_Grit_A", "SX_Grit_B", "SX_Grit_C"], "where": "wallFoot", "chance": 0.5, "scale": [0.8, 1.5]},
+    {"pieces": ["SX_Leaves_A", "SX_Leaves_B"], "where": "wallFoot", "chance": 0.6, "scale": [0.9, 1.5]},
+    {"pieces": ["SX_Leaves_A", "SX_Leaves_B"], "where": "floor", "chance": 0.5, "patch": 3, "scale": [0.8, 1.3]},
+    {"style": "CeilingStone"},
+    {"style": "BeamsStone"}
+   ]
+  }
+ }
+]

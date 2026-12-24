@@ -92,6 +92,11 @@ float Cover::coverFraction(CellPos c, Dir8 d, Stance stance) {
     return std::min(1.0f, coverHeight(c, d) / bodyHeight(stance));
 }
 
+const uint8_t* Cover::around(CellPos c) {
+    update();
+    return map_.onGround(c) ? &coverDm_[static_cast<size_t>(map_.index(c)) * kDir8Count] : nullptr;
+}
+
 float Cover::coverAgainst(CellPos c, Stance stance, float fromX, float fromY) {
     const float dx = fromX - (static_cast<float>(c.x) + 0.5f);
     const float dy = fromY - (static_cast<float>(c.y) + 0.5f);

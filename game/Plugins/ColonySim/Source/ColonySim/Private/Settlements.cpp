@@ -73,20 +73,72 @@ SettlementRules SettlementRules::read(const DefDatabase& defs) {
     return r;
 }
 
+CellPos Sim::openSquare(int sizeX, int sizeY, int margin) const {
+    const int w = map_.width();
+    const int h = map_.height();
+    std::vector<int> open(static_cast<size_t>((w + 1) * (h + 1)), 0);  // prefix sums of buildable cells
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const CellPos c{x, y, 0};
+            const int here = map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
+            open[static_cast<size_t>((y + 1) * (w + 1) + x + 1)] = here + open[static_cast<size_t>(y * (w + 1) + x + 1)] +
+                                                                    open[static_cast<size_t>((y + 1) * (w + 1) + x)] -
+                                                                    open[static_cast<size_t>(y * (w + 1) + x)];
+        }
+    }
+    const auto openIn = [&](int x0, int y0) {
+        const auto at = [&](int x, int y) { return open[static_cast<size_t>(y * (w + 1) + x)]; };
+        return at(x0 + sizeX, y0 + sizeY) - at(x0, y0 + sizeY) - at(x0 + sizeX, y0) + at(x0, y0);
+    };
+    int bx = (w - sizeX) / 2;
+    int by = (h - sizeY) / 2;
+    int bestOpen = -1;
+    int64_t bestDist = 0;
+    for (int y0 = margin; y0 + sizeY <= h - margin; y0 += 2) {
+        for (int x0 = margin; x0 + sizeX <= w - margin; x0 += 2) {
+            const int n = openIn(x0, y0);
+            const int64_t dx = 2 * x0 + sizeX - w;
+            const int64_t dy = 2 * y0 + sizeY - h;
+            const int64_t dist = dx * dx + dy * dy;
+            if (n > bestOpen || (n == bestOpen && dist < bestDist)) {
+                bestOpen = n;
+                bestDist = dist;
+                bx = x0;
+                by = y0;
+            }
+        }
+    }
+    return CellPos{bx, by, 0};
+}
+
 bool Sim::buildSettlement(std::string& error) {
     if (world_ == nullptr || !settings_.world.visit) {
         error = "only another map has a settlement";
         return false;
     }
     const int tile = settings_.world.startTile;
-    if (tile < 0 || tile >= world_->tileCount() || world_->tile(tile).settlement == kNoSettlement) {
-        return true;  // no settlement here: nothing to build
+    if (tile < 0 || tile >= world_->tileCount() || world_->tile(tile).settlement == kNoSettlement || settlementRazed(tile)) {
+        return true;  // no settlement here (or the colony razed it): nothing to build
     }
     const WorldSettlement& home = world_->settlements()[static_cast<size_t>(world_->tile(tile).settlement)];
     const Def* faction = defs_->find("Factions", home.faction);
     if (faction == nullptr) {
         error = "no Factions def '" + home.faction + "'";
         return false;
+    }
+    // One of the world's towns (towns step 4, docs/design/town-ai.md): its layout, on the most open ground.
+    if (const std::string layoutName = townLayoutOf(world_->tile(tile).settlement); !layoutName.empty()) {
+        if (const Def* layout = defs_->find("TownLayouts", layoutName)) {
+            const int lx = static_cast<int>(layout->numberAt("size", 0, 0.0));
+            const int ly = static_cast<int>(layout->numberAt("size", 1, 0.0));
+            const int edge = 8;  // cells kept free at the map's edge, where caravans walk on
+            if (lx > 0 && ly > 0 && lx + 2 * edge <= map_.width() && ly + 2 * edge <= map_.height()) {
+                uint32_t town = 0;
+                const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
+                return stampTown(layout->json(), home.faction, openSquare(lx, ly, edge), townSeed, town, error);
+            }
+        }
+        // A map too small for the town: the faction's ordinary base.
     }
     const SettlementRules rules = SettlementRules::read(*defs_);
     // The base's own stream, from the world and the tile: the same settlement is always laid out the same way.
@@ -103,38 +155,9 @@ bool Sim::buildSettlement(std::string& error) {
         error = "the map is too small for a settlement";
         return false;
     }
-    std::vector<int> open(static_cast<size_t>((w + 1) * (h + 1)), 0);  // prefix sums of buildable cells
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            const CellPos c{x, y, 0};
-            const int here = map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
-            open[static_cast<size_t>((y + 1) * (w + 1) + x + 1)] = here + open[static_cast<size_t>(y * (w + 1) + x + 1)] +
-                                                                    open[static_cast<size_t>((y + 1) * (w + 1) + x)] -
-                                                                    open[static_cast<size_t>(y * (w + 1) + x)];
-        }
-    }
-    const auto openIn = [&](int x0, int y0) {
-        const auto at = [&](int x, int y) { return open[static_cast<size_t>(y * (w + 1) + x)]; };
-        return at(x0 + size, y0 + size) - at(x0, y0 + size) - at(x0 + size, y0) + at(x0, y0);
-    };
-    int bx = (w - size) / 2;
-    int by = (h - size) / 2;
-    int bestOpen = -1;
-    int64_t bestDist = 0;
-    for (int y0 = margin; y0 + size <= h - margin; y0 += 2) {
-        for (int x0 = margin; x0 + size <= w - margin; x0 += 2) {
-            const int n = openIn(x0, y0);
-            const int64_t dx = 2 * x0 + size - w;
-            const int64_t dy = 2 * y0 + size - h;
-            const int64_t dist = dx * dx + dy * dy;
-            if (n > bestOpen || (n == bestOpen && dist < bestDist)) {
-                bestOpen = n;
-                bestDist = dist;
-                bx = x0;
-                by = y0;
-            }
-        }
-    }
+    const CellPos corner = openSquare(size, size, margin);
+    const int bx = corner.x;
+    const int by = corner.y;
     for (int y = by; y < by + size; ++y) {
         for (int x = bx; x < bx + size; ++x) {
             plants_->remove(CellPos{x, y, 0});  // the base is cleared ground

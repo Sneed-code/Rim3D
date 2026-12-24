@@ -65,7 +65,9 @@
     "volumetricDistanceCm": 9000,
     "lowSunMist": 0.03,
     "lowSunMistFromDeg": -3.0,
-    "lowSunMistToDeg": 14.0
+    "lowSunMistToDeg": 14.0,
+    "rainHaze": 0.08,
+    "rainMist": 0.5
   },
 
   "indoorDust": {
@@ -88,6 +90,33 @@
     "evening": 0.15,
     "baseShare": 0.4,
     "afterRain": 1.0
+  },
+
+  "tropicalSky": {
+    "_about": "Tropical clouds, storms and air (docs/design/tropical-sky.md), all ours and all cosmetic. phase*: how much sunlight a cloud passes on forward and back; multi*: the light bouncing about in it (engine names). samples*: times the engine's 96 steps through the clouds at Low, High and Epic: the frame-rate knob. driftMetres: cloud speed, m/s, at a normal wind. boltShare: flashes that reach the ground. flashStops: the most a flash may outshine the exposure, so nights never go white; flashCloud: how bright the cloud glows, times white. stormAirLight: how much of the blue sky's light still colours the haze under a closed sky. mistLies: how much lower than plain fog mist lies, so the sky shows over it; mist*: wind thins the morning mist to mistWindFloor, a damp day thickens it. steam*: the haze after rain. shaft*: damp air under trees.",
+    "phaseForward": 0.6,
+    "phaseBack": -0.2,
+    "phaseBlend": 0.4,
+    "multiContribution": 1.4,
+    "multiOcclusion": 0.1,
+    "multiEccentricity": 0.5,
+    "samplesLow": 0.75,
+    "samplesHigh": 1.5,
+    "samplesEpic": 2.5,
+    "driftMetres": 9.0,
+    "boltShare": 0.25,
+    "flashStops": 3.0,
+    "flashCloud": 2.5,
+    "flashHaze": 0.12,
+    "stormAirLight": [0.42, 0.36, 0.3],
+    "mistLies": 3.0,
+    "mistWindFloor": 0.35,
+    "mistDampGain": 1.3,
+    "steamMist": 0.35,
+    "steamHaze": 0.02,
+    "shaftExtinction": 3.0,
+    "shaftSun": 2.0,
+    "shaftSky": 0.35
   },
 
   "stars": {
@@ -126,6 +155,18 @@
     "summer": { "white": 6700, "saturation": 1.07, "contrast": 1.05, "gain": [1.01, 1.0, 0.97] },
     "autumn": { "white": 6900, "saturation": 1.0, "contrast": 1.04, "gain": [1.03, 0.99, 0.94] },
     "winter": { "white": 6350, "saturation": 0.9, "contrast": 1.0, "gain": [0.98, 0.99, 1.02] }
+  },
+
+  "groundSurface": {
+    "_about": "Wet muddy ground (docs/design/ground-surface.md), all cosmetic and ours (RimWorld has no puddles or tracks). Rain at rainRate 1 (a thunderstorm) falls at rainMmPerHour; hollows (up to maxHollowM deep, plus bumps of microReliefM over microCellM metres on flat ground) gather runoff up to runoffGain times faster and hold it as puddles; water soaks away at soakMmPerHour by ground and evaporates at evaporateMmPerHour at 25 C. Paths worn by feet come from the sim (data/defs/Rules/BaseWearRules.json: groundTread, groundRegrowDays); a fully worn one sinks rutDepthM. fog.rainHaze and fog.rainMist are the rain haze option's fog.",
+    "rainMmPerHour": 20.0,
+    "runoffGain": 3.0,
+    "maxHollowM": 0.12,
+    "microReliefM": 0.03,
+    "microCellM": 3.0,
+    "rutDepthM": 0.03,
+    "soakMmPerHour": {"soil": 4.0, "sand": 25.0, "mud": 0.6, "marsh": 0.3, "hard": 1.5},
+    "evaporateMmPerHour": 0.4
   },
 
   "groundCover": {

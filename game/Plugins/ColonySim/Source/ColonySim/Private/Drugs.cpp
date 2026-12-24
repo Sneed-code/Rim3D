@@ -169,15 +169,15 @@ DrugSystem::DrugSystem(Things& things, HealthSystem& health, const DefDatabase& 
 
     for (const DefId id : defs.idsOfKind(kDrugsThingsKind)) {
         const Def& def = defs.get(id);
-        if (!def.has("drug.chemical")) {
+        if (!def.has("drug.high")) {
             continue;
         }
         DrugKind k;
         k.def = id;
         k.defName = def.defName();
         k.chemical = chemicalIndex(def.text("drug.chemical"));
-        if (k.chemical < 0) {
-            continue;
+        if (k.chemical < 0 && !def.text("drug.chemical").empty()) {
+            continue;  // a serum has none: no tolerance, no addiction
         }
         const std::string category = def.text("drug.category", "Social");
         k.category = category == "Hard" ? DrugCategory::Hard : category == "Medical" ? DrugCategory::Medical : DrugCategory::Social;
@@ -260,6 +260,11 @@ const DrugPolicy* DrugSystem::policyNamed(const std::string& defName) const {
         }
     }
     return nullptr;
+}
+
+const DrugChemical& DrugSystem::chemicalOf(const DrugKind& kind) const {
+    static const DrugChemical none;
+    return kind.chemical >= 0 ? chemicals_[static_cast<size_t>(kind.chemical)] : none;
 }
 
 int DrugSystem::chemicalIndex(const std::string& defName) const {
@@ -454,7 +459,7 @@ std::vector<DrugWant> DrugSystem::wants(Entity pawn, int64_t now, ScheduleKind s
     const bool binge = s != nullptr && s->bingeUntil > now;
     for (const DrugKind& k : kinds_) {
         const DrugPolicyEntry entry = entryFor(pawn, k.defName);
-        const DrugChemical& chem = chemicals_[static_cast<size_t>(k.chemical)];
+        const DrugChemical& chem = chemicalOf(k);
         const ChemicalState* cs = s != nullptr ? chemicalState(*s, chem.defName) : nullptr;
         // On a binge the policy and the limits do not count: any drug of the chemical, until it is nearly full.
         const bool bingeKind = binge && k.category != DrugCategory::Medical && chem.defName == s->bingeChemical;
@@ -506,15 +511,25 @@ void DrugSystem::searchFailed(Entity pawn, int64_t now) {
     }
 }
 
+void DrugSystem::breathe(Entity pawn, DefId drug, float high) {
+    const DrugKind* kind = kindOf(drug);
+    if (kind == nullptr || !eligible(pawn)) {
+        return;
+    }
+    ensureDrugState(pawn);  // so that the high wears off
+    setSeverity(pawn, kind->high, std::min(kind->highSeverity, severity(pawn, kind->high) + high));
+}
+
 bool DrugSystem::takeDose(Entity pawn, DefId drug, int64_t now) {
     const DrugKind* kind = kindOf(drug);
     if (kind == nullptr || !eligible(pawn)) {
         return false;
     }
     entt::registry& reg = things_.registry();
-    const DrugChemical& chem = chemicals_[static_cast<size_t>(kind->chemical)];
+    const DrugChemical& chem = chemicalOf(*kind);
     DrugState& state = ensureDrugState(pawn);
-    ChemicalState& cs = chemicalState(state, chem.defName);
+    ChemicalState none;  // a serum leaves no trace
+    ChemicalState& cs = kind->chemical >= 0 ? chemicalState(state, chem.defName) : none;
 
     // The high: weaker the more used to the chemical the pawn is.
     const float factor = 1.0f - rules_.toleranceDurationFactor * cs.tolerance;
@@ -589,10 +604,13 @@ void DrugSystem::step(int64_t now) {
         if (!things_.exists(pawn) || !health_.tracks(pawn) || things_.registry().get<Health>(pawn).dead) {
             continue;
         }
+        if (paused_ && paused_(pawn)) {
+            continue;
+        }
         // Highs fade; a drunk pawn who sobers up has a hangover.
         for (const DrugKind& k : kinds_) {
             const float s = severity(pawn, k.high);
-            const DrugChemical& chem = chemicals_[static_cast<size_t>(k.chemical)];
+            const DrugChemical& chem = chemicalOf(k);
             if (s > 0.0f) {
                 const float fall = hediffs_[k.high.value].fallPerDay * kDrugsPerSecond;
                 setSeverity(pawn, k.high, s - fall);

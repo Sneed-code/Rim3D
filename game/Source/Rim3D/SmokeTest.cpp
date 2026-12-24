@@ -205,6 +205,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildAircraftPhases();
 	}
+	else if (TestName == TEXT("binders"))
+	{
+		BuildBindersPhases();
+	}
 	else if (TestName == TEXT("quests"))
 	{
 		BuildQuestsPhases();
@@ -244,6 +248,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("walls"))
 	{
 		BuildWallsPhases();
+	}
+	else if (TestName == TEXT("bigbase"))
+	{
+		BuildBigBasePhases();
 	}
 	else if (TestName == TEXT("breakage"))
 	{
@@ -329,6 +337,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildInventoryPhases();
 	}
+	else if (TestName == TEXT("profile"))
+	{
+		BuildProfilePhases();
+	}
 	else if (TestName == TEXT("parkour"))
 	{
 		BuildParkourPhases();
@@ -348,6 +360,18 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("shuttletrip"))
 	{
 		BuildShuttleTripPhases();
+	}
+	else if (TestName == TEXT("screens"))
+	{
+		BuildScreensPhases();
+	}
+	else if (TestName == TEXT("devtravel"))
+	{
+		BuildDevTravelPhases();
+	}
+	else if (TestName == TEXT("allies"))
+	{
+		BuildAlliesPhases();
 	}
 	else if (TestName == TEXT("outland"))
 	{
@@ -1354,6 +1378,8 @@ void USmokeTestSubsystem::StartPhase(int32 Index)
 {
 	PhaseIndex = Index;
 	PhaseTime = 0.0f;
+	ReadyWaitStart = 0.0;
+	bPhaseReady = false;
 	PhaseFrameSum = 0.0;
 	PhaseFrameMax = 0.0f;
 	PhaseFrameCount = 0;
@@ -1415,9 +1441,24 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 	}
 
 	const FPhase& Phase = Phases[PhaseIndex];
+	if (MaxPhaseStep > 0.0f && DeltaTime > MaxPhaseStep)
+	{
+		PhaseTime -= DeltaTime - MaxPhaseStep;
+	}
 	if (Phase.OnFrame)
 	{
 		Phase.OnFrame();
+	}
+	if (Phase.Ready && !bPhaseReady && PhaseTime >= Phase.WarmupSeconds)
+	{
+		const double Now = FPlatformTime::Seconds();
+		ReadyWaitStart = ReadyWaitStart > 0.0 ? ReadyWaitStart : Now;
+		if (!Phase.Ready() && Now - ReadyWaitStart < kReadyWait)
+		{
+			PhaseTime = Phase.WarmupSeconds;
+			return;
+		}
+		bPhaseReady = true;
 	}
 	if (PhaseTime < Phase.WarmupSeconds)
 	{
@@ -1436,7 +1477,7 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		bScreenshotTaken = true;
 		const FString Path = FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / (Phase.Name + TEXT(".png"));
 		// The sim tests show the on-screen sim timings and the overseer its ImGui panels, which count as UI.
-		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
+		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("binders") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("screens") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
 	}
 	if (PhaseTime >= Phase.WarmupSeconds + Phase.MeasureSeconds)
 	{

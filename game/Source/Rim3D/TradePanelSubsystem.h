@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <string>
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Commands.h"
@@ -12,6 +13,7 @@
 class USimSubsystem;
 namespace colony
 {
+	class Sim;
 	struct Visit;
 }
 
@@ -41,6 +43,8 @@ struct FTradePanelStats
 	int32 TradeFrames = 0;
 	int32 GiftFrames = 0;
 	int32 FactionFrames = 0;
+	/** Frames the assault strip drew (a settlement's map: attack it, its fight, military aid). */
+	int32 AssaultFrames = 0;
 	/** Commands the panel sent since the sim started. */
 	int32 CommandsSent = 0;
 };
@@ -104,6 +108,19 @@ public:
 	float GiftGoodwill() const;
 
 	const FTradePanelStats& GetStats() const { return Stats; }
+	// ---- Attacking a settlement (docs/design/assault.md) ------------------------------------------
+	/** Attacks the settlement on the map being viewed (one at peace turns hostile). False if there is none to attack. */
+	bool AttackSettlement();
+	/** Asks a faction (a Factions defName) for fighters on the map at `Tile` (-1: the colony), for goodwill or silver, a
+	 *  small, usual or large group (0 to 2; docs/design/allies.md). The sim says why when it refuses. */
+	bool AskForHelp(const FString& Faction, int32 Tile, bool bSilver, int32 Size);
+	/** Sends a faction's fighters on that map home. */
+	bool SendHelpHome(const FString& Faction, int32 Tile);
+	/** The map help is asked to: the tile of the attack on a settlement, or -1 for the colony. */
+	int32 GetHelpTile() const;
+	/** The tile of a map whose settlement the colony is attacking now: the viewed one first. -1 for none. */
+	int32 GetAssaultTile() const;
+
 	/** The colonists who can act, for the negotiator list. */
 	void GetNegotiators(TArray<colony::Entity>& Out) const;
 
@@ -125,13 +142,19 @@ private:
 	int32 CountSellable(USimSubsystem& Bridge, const colony::Visit* SimVisit) const;
 	void DrawGiftWindow(USimSubsystem& Bridge, const colony::VisitView& Visit, float Scale);
 	void DrawFactionsWindow(USimSubsystem& Bridge, float Scale);
+	/** On a settlement's map: its state, the Attack button, the fight's lines and groups on the way, military aid. */
+	void DrawAssaultStrip(USimSubsystem& Bridge, float Scale, float Margin);
 
 	uint32 OpenVisit = 0;
 	bool bGiftMode = false;
 	bool bFactionsOpen = false;
+	bool bAttackArmed = false;  // the Attack button was pressed once: it asks again before war is declared
 	colony::Entity Negotiator = colony::kNoEntity;
 	// The trader kind picked for each faction's caravan call (empty: any of theirs).
 	TMap<FString, FString> RequestKinds;
+	/** The group size chosen for each faction's fighters: 0 a few, 1 a group, 2 many. */
+	TMap<FString, int32> HelpSizes;
+	void DrawHelp(const colony::Sim& There, int32 Tile, const std::string& FactionName, float Scale);
 	TMap<FString, int32> Buy;
 	TMap<FString, int32> Sell;
 	TMap<FString, int32> Gift;

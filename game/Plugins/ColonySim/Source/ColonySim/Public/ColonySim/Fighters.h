@@ -9,19 +9,24 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Stealth.h"
+#include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace colony {
 
+enum class ShotPhase : uint8_t;  // Combat.h
 class CombatSystem;
+class DangerMaps;
 class DefDatabase;
 class DefenseSystem;
 class ExplosiveSystem;
+class Fire;
 class HealthSystem;
 class JobSystem;
 class Lights;
@@ -187,9 +192,11 @@ COLONY_API Entity rescuerOf(const entt::registry& reg, Entity pawn);
 // cover-seeking AI to copy).
 struct FighterRules {
     int planEvery = 15;             // game seconds between re-plans (half a real second at 1x)
+    int plansAtOnce = 32;           // in a crowd, at most about this many of them re-plan in one step; the others wait a step or two
     float searchRadius = 10.0f;     // metres around the pawn it looks for a spot
     float draftLeash = 10.0f;       // a drafted colonist with no move order stays this close to where it was drafted
     float holdRadius = 2.0f;        // and this close to a move order's cell
+    float machineLeash = 15.0f;     // a machine of the colony goes this far from its post at an enemy (binders.md)
     float sightRange = 60.0f;       // metres it can spot an enemy at
     int memorySeconds = 300;        // how long an enemy stays known after it was last seen
     int threats = 4;                // nearest known enemies a spot is scored against
@@ -294,6 +301,14 @@ struct FighterRules {
     int flushAfterSteps = 300;
 };
 
+// A guard robot or drone to shoot at: where to aim (metres), and how high it is off the ground.
+struct FighterMachine {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float height = 0.0f;
+};
+
 class COLONY_API FighterSystem {
 public:
     FighterSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, JobSystem& jobs,
@@ -303,6 +318,9 @@ public:
     FighterSystem& operator=(const FighterSystem&) = delete;
 
     const FighterRules& rules() const { return rules_; }
+    // The nearest guard robot or drone hostile to a side within a range (AircraftSystem::nearestHostile, robots.md).
+    using MachineFinder = std::function<bool(FactionId side, float x, float y, float range, FighterMachine& out)>;
+    void setMachines(MachineFinder machines) { machines_ = std::move(machines); }
     // Bleeding under 1500 blood with body zones (falls back to patch whatever the odds).
     bool bleedingLow(Entity pawn) const;
     // Hurt badly enough to fall back: bleeding low, or pain, blood loss or Moving past the FighterRules limits.
@@ -314,6 +332,11 @@ public:
     void runAway(Entity pawn, float seconds);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Grenades (F9): fighters throw the ones on their belts and dive away from ones about to go off.
+    // Developer option (docs/design/dev-travel.md): nobody is anybody's enemy. standDown makes every fighter drop its target and
+    // forget the enemies it knew (the player's own attack orders stay).
+    void setPeace(bool on) { peace_ = on; }
+    void standDown();
+    void setFire(Fire* fire) { fire_ = fire; }  // one that is alight runs about instead of fighting
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
@@ -321,6 +344,13 @@ public:
     // Melee (F8, docs/design/melee.md): fighters armed for it charge, the others strike back at
     // enemies in reach. Without it nobody fights in melee.
     void setMelee(MeleeSystem* melee) { melee_ = melee; }
+    // Danger-aware paths (docs/design/danger-paths.md, FighterDanger.cpp): every kDangerRebuildSteps `rebuildDanger`
+    // redraws each side's shared danger map from the enemy guns its fighters know of, and a gunman's walks to its spot
+    // pay for that danger. Without it paths are the shortest.
+    void setDanger(DangerMaps* danger) { danger_ = danger; }
+    void rebuildDanger();
+    // The side whose danger `pawn`'s walk goes round: its own when it carries a gun (a melee charge runs straight in).
+    FactionId avoidFor(Entity pawn) const;
     // Fog and the rest shorten how far a fighter under the open sky spots enemies (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
     // The world seed, for each fighter's own roll of how bold it is (team play).
@@ -357,8 +387,17 @@ public:
     // Dev and scenario command (SetAlertCommand): sets how watchful a fighter is.
     bool setAlert(Entity pawn, Alert alert, std::string& error);
 
-    // A pawn's side (kPlayerFaction without a Faction component). Different factions are enemies.
+    // A pawn's side (kPlayerFaction without a Faction component). Different factions are enemies, except that the
+    // player's allies (setAllies) fight on the player's side.
     FactionId factionOf(Entity pawn) const;
+    // Allies (docs/design/assault.md "Allies"): factions whose pawns fight alongside the player's. The sim sets them at the
+    // start of every step from the factions' goodwill (Relation::Ally), so they need no saving. Sorted, no player id.
+    void setAllies(std::vector<FactionId> allies);
+    const std::vector<FactionId>& allies() const { return allies_; }
+    // The player itself or one of its allies.
+    bool alliedWithPlayer(FactionId faction) const;
+    // The side a pawn fights on: kPlayerFaction for the player's pawns and its allies', else its faction.
+    FactionId sideOf(Entity pawn) const;
 
     // Commands. False, with a reason in plain words, when they can't be done.
     // Drafts a colonist of the player (its job ends, it fights) or lets it go back to work.
@@ -469,6 +508,8 @@ private:
     bool fireBlind(Entity pawn, const Fighter& f, const PawnInfo& target);
     // Whether the fighter takes on turrets: only one with a gun that isn't set on melee.
     bool shootsTurrets(Entity pawn) const;
+    bool shootMachine(Entity pawn, Fighter& f, ShotPhase phase);
+    MachineFinder machines_;
     // `live`: read everyone's position now rather than at the last plan (a fighter's burst under way).
     bool friendInLine(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target, bool live = false) const;
     void walkToSpot(Entity pawn, Fighter& f);
@@ -538,18 +579,42 @@ private:
     const GameTime& time_;
     FighterRules rules_;
     std::vector<float> range_;  // per def id: the gun's range in metres, 0 if not a gun
+    std::vector<FactionId> allies_;  // setAllies: not saved, set every step
     std::vector<PawnInfo> pawns_;  // scratch: every pawn on the map this step, by id
+    // Where each pawn is in pawns_, by its entity index (-1: not in it), so `info` needs no search (big-battles.md).
+    std::vector<int32_t> slotOf_;
+    void clearPawns();
+    void indexPawns();
+    // More fighters due to plan this step than `plansAtOnce` (an army given one order, a side that saw a friend fall):
+    // the ones due longest go now, the others over the next steps. It also keeps them apart from then on.
+    void spreadPlans();
+    // It asked for the way to its spot and hasn't had it yet: it waits for it before it thinks again. In a crowd the way
+    // takes longer to come than a plan, and a fighter that changed its mind each time went to the back of the queue for
+    // ever and never moved (a commanded army stood about, 2026-12-22).
+    static bool awaitsPath(const Fighter& f) { return f.mode == FightMode::Fight && f.walk == 1; }
+    std::vector<std::pair<int64_t, Entity>> due_;  // its scratch
     std::vector<Candidate> candidates_;
     std::vector<CellPos> friendSpots_;   // scratch for one plan
+    mutable std::vector<Entity> lineNear_;  // friendInLine's scratch: the pawns near enough a line for its traces
     std::vector<CellPos> shotless_;      // scratch for one plan: spots looked at that have no shot
-    std::vector<KnownEnemy> merged_;     // scratch for sharing what friends know
+    // Scratch for sharing what friends know: by entity index, the look that last put it in the list and where it is there.
+    std::vector<std::pair<uint32_t, uint32_t>> knownAt_;
+    uint32_t knownLook_ = 0;
+    mutable std::vector<int> shootersAt_;  // chooseTarget's scratch: by place in pawns_, the friends shooting at it
+    mutable std::vector<std::pair<FactionId, bool>> sidesUp_;  // ...and whether a side has anyone standing
+    std::vector<float> crowd_;             // plan's scratch: how crowded each cell round the fighter is
+    std::vector<uint8_t> takenSpots_;      // ...and whether a friend has it
     std::vector<Entity> order_;
     std::vector<Incoming> incoming_;     // scratch: projectiles in flight this step, by id
     ExplosiveSystem* explosives_ = nullptr;
+    Fire* fire_ = nullptr;
     std::vector<GrenadeDanger> blasts_;  // scratch: grenades about to go off this step, by id
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     MeleeSystem* melee_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
+    DangerMaps* danger_ = nullptr;
+    std::vector<DangerSource> dangerSources_;  // scratch for one side's rebuild
     uint64_t plans_ = 0;
     uint64_t jukes_ = 0;
     uint64_t sightChecks_ = 0;
@@ -559,7 +624,6 @@ private:
     const Lights* lights_ = nullptr;
     bool staysAlerted_ = false;
     std::vector<float> noise_;           // per def id: the weapon's own `noiseRadius`, 0 for none
-    std::vector<KnownEnemy> called_;     // scratch for one friend's firsthand knowledge
     std::vector<KnownEnemy> learned_;    // scratch for one look
     std::vector<Entity> hearers_;        // scratch for one noise
     uint64_t seed_ = 0;

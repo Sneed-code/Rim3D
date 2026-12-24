@@ -7,6 +7,7 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -187,6 +188,8 @@ public:
     bool seize(Entity pawn, Entity warden);
     // The chance `warden` arrests a pawn on its feet without a fight.
     float arrestChance(Entity warden) const;
+    // Skullspikes and gibbet cages near a slave: how much slower its suppression falls (Facilities.h).
+    void setTerror(std::function<float(Entity)> terror) { terror_ = std::move(terror); }
     void setMentalBreaks(MentalBreakSystem* breaks) { breaks_ = breaks; }
 
     // Whether a warden may start a talk with this prisoner now: it has a mode that wants one, its time has come, it is not
@@ -249,6 +252,7 @@ public:
     void hashThing(Entity e, StateHasher& h) const;
 
 private:
+    friend class ErrandSystem;  // a quest's guest walks off the same way (Errands.h)
     int64_t now() const;
     float moodOf(Entity pawn) const;
     CellPos edgeGoal(Entity pawn) const;
@@ -273,6 +277,7 @@ private:
     PrisonerRules rules_;
     std::vector<Event>* events_ = nullptr;
     TradeSystem* trade_ = nullptr;
+    std::function<float(Entity)> terror_;
     MentalBreakSystem* breaks_ = nullptr;
     Rooms* rooms_ = nullptr;
 };

@@ -248,7 +248,8 @@ steps as cover.md says.
 - Strafing while shooting, prone, rescuing the downed. (Diving from grenades and throwing them are F9's, [explosives.md](explosives.md).)
 - Melee is F8's ([melee.md](melee.md)): fighters armed for it charge, the others strike back at
   enemies in reach, and a fighter with no gun no longer walks toward its target to get in range.
-- Danger in path costs: a fighter walks to its spot by the shortest path, even across open ground.
+- Danger in path costs: done, [danger-paths.md](danger-paths.md) (a gunman's walk to its spot goes round open ground
+  its enemies' guns cover).
 - Leaning is a one-cell step: the body is in the open cell while it shoots. Finer lean (part of the
   body out) waits for hitboxes that can lean.
 - Trees and plants as cover come with C2's plants in the obstacle layer; doors open and close with C5.

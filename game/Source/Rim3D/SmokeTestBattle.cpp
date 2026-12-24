@@ -131,6 +131,26 @@ void USmokeTestSubsystem::BuildBattlePhases()
 				return;
 			}
 		}
+		// -BattleCvars="A.B=0+C.D=1": console variables for a measuring run (docs/design/crowd-fps.md), so one build can time
+		// the same fight (-BattleSeed) with a part switched off.
+		FString Cvars;
+		if (FParse::Value(FCommandLine::Get(), TEXT("BattleCvars="), Cvars))
+		{
+			TArray<FString> Settings;
+			Cvars.ParseIntoArray(Settings, TEXT("+"));
+			for (const FString& Setting : Settings)
+			{
+				FString Name, Value;
+				IConsoleVariable* Found = Setting.Split(TEXT("="), &Name, &Value) ? IConsoleManager::Get().FindConsoleVariable(*Name) : nullptr;
+				if (!Found)
+				{
+					Fail(FString::Printf(TEXT("battle: no console variable in '%s'"), *Setting));
+					return;
+				}
+				Found->Set(*Value, ECVF_SetByCode);
+				Notes.Add(FString::Printf(TEXT("battle: %s set to %s"), *Name, *Found->GetString()));
+			}
+		}
 		B->SetSpeed(0);
 		const std::string Error = colony::setUpBattlefield(*SimOf(), State->Seed, State->Counts);
 		if (!Error.empty())
@@ -260,6 +280,10 @@ void USmokeTestSubsystem::BuildBattlePhases()
 			});
 		}
 		B->SetSpeed(1);
+		if (GEngine && FParse::Param(FCommandLine::Get(), TEXT("BattleCsv")))
+		{
+			GEngine->Exec(GetWorld(), TEXT("csvprofile start"));
+		}
 	};
 	Play.OnFrame = [=, this]()
 	{
@@ -376,6 +400,17 @@ void USmokeTestSubsystem::BuildBattlePhases()
 			*BattleSceneFactionLabel(*Sim, State->Counts.factions[1]), Standing[1], State->Down[1], State->Dead[1], Fleeing[1], State->Shots);
 		GEngine->AddOnScreenDebugMessage(BattleSceneMessageKey, 1.5f, FColor(235, 225, 200), Line);
 	};
+	// -BattleCsv: a frame profile in Saved/Profiling/CSV with where the crowd's time goes (tools/crowd_fps.py reads it).
+	if (FParse::Param(FCommandLine::Get(), TEXT("BattleCsv")))
+	{
+		Play.Verify = [this]()
+		{
+			if (GEngine)
+			{
+				GEngine->Exec(GetWorld(), TEXT("csvprofile stop"));
+			}
+		};
+	}
 	Phases.Add(MoveTemp(Play));
 }
 

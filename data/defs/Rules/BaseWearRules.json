@@ -1,0 +1,18 @@
+[
+  {
+    "defName": "BaseWearRules", "source": "ours (RimWorld's buildings never age; sneed 2026-12-22)",
+    "stainPerDay": 0.012, "stainPerRainDay": 0.18, "damagedStainFactor": 1.0,
+    "wetMemoryDays": 4, "dampPerWetShare": 4,
+    "mossPerDay": 0.022, "mossDiesPerDay": 0.004, "mossMinC": 5, "mossFullC": 20,
+    "stainStuff": {"wood": 1.0, "stone": 0.75, "metal": 1.1, "other": 0.7},
+    "mossStuff": {"wood": 0.85, "stone": 1.0, "metal": 0.15, "other": 0.4},
+    "openShade": 0.3, "sunSideShade": 0.4, "besideShade": 0.12, "treeShade": 0.2, "waterShade": 0.3, "shadeVary": 0.12,
+    "floorTread": 0.00015, "groundTread": 0.03, "groundRegrowDays": 6,
+    "doorTouch": 0.0003, "jambTouch": 0.0002, "passTouch": 0.00005, "workTouch": 0.00006,
+    "fireSoot": 0.02, "flameSootPerHour": 0.008, "sootWashPerRainDay": 0.5,
+    "cleanTouch": 0.9, "cleanSoot": 0.6, "mendFactor": 2.5, "mendedKeeps": 0.4,
+    "ruinStain": 0.75, "ruinMoss": 0.7,
+    "soot": {"Campfire": 0.75, "TorchLamp": 0.45, "WallTorchLamp": 0.5, "Darktorch": 0.3, "Brazier": 0.45, "DarklightBrazier": 0.45, "FueledStove": 0.5, "FueledSmithy": 0.65, "WoodFiredGenerator": 0.6, "ChemfuelGenerator": 0.45},
+    "note": "How bases age (docs/design/base-wear.md), looks only. Marks go from 0 (new) to 1; rates a day are shares of what is left to go: 0.034 a day is 40% after a season (15 days) and 87% after a year (60). stainPerRainDay is a day of rainRate 1; rain is 0.5. mossStuff caps the moss a stuff can grow; damp is shade x how often it rained lately. soot is how black a lit one makes what stands beside it, at most."
+  }
+]

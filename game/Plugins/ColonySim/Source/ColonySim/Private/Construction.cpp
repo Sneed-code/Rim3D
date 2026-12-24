@@ -1,6 +1,7 @@
 #include "ColonySim/Construction.h"
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Map.h"
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_set>
 #include <utility>
 
 namespace colony {
@@ -41,6 +43,10 @@ bool constructionBlocksSpot(const Def& d) {
     }
     const std::string pass = d.text("passability");
     return pass == "Impassable" || pass == "PassThroughOnly";
+}
+
+float constructionDistSq(CellPos a, CellPos b) {
+    return levelDistSq(static_cast<float>(b.x - a.x), static_cast<float>(b.y - a.y), b.level - a.level);
 }
 
 std::string constructionCellText(CellPos c) {
@@ -104,6 +110,9 @@ Construction::Construction(Map& map, Things& things, Plants& plants, const DefDa
         numbers_.earthWorkPerUnit = rules->number("earthWorkPerUnit", numbers_.earthWorkPerUnit);
         numbers_.betweenWallsCells = static_cast<int>(rules->integer("betweenWallsCells", numbers_.betweenWallsCells));
         numbers_.earthMaxM = rules->number("earthMaxM", numbers_.earthMaxM);
+        numbers_.maxBuilders = static_cast<int>(rules->integer("maxBuilders", numbers_.maxBuilders));
+        numbers_.moveOnTimes = static_cast<int>(rules->integer("moveOnTimes", numbers_.moveOnTimes));
+        numbers_.pocketCells = static_cast<int>(rules->integer("pocketCells", numbers_.pocketCells));
     }
     frameShare_.assign(defs_.size(), 1.0f);
     glazing_.resize(defs_.size());
@@ -1653,19 +1662,9 @@ bool Construction::useCell(Entity building, CellPos from, CellPos& out) const {
     return fp != nullptr && workCell(fp->rect(), from, out);
 }
 
-bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) const {
-    if (rect.level > 0 && rect.sizeX == 1 && rect.sizeY == 1) {
-        // A wall's upper storey over open air (planned or standing): worked from on top of a wall beside it.
-        const CellPos self{rect.minX, rect.minY, rect.level};
-        const Entity site = map_.inBounds(self) ? buildingSiteAt(self) : kNoEntity;
-        const Entity built = map_.inBounds(self) ? map_.buildingAt(self) : kNoEntity;
-        const Entity what = site != kNoEntity ? site : built;
-        if (what != kNoEntity && stackedWall(things_.registry().get<Thing>(what).def, self) && wallTopWorkCell(self, from, out)) {
-            return true;
-        }
-    }
+template <typename F>
+void Construction::eachWorkCell(const CellRect& rect, CellPos from, F&& take) const {
     bool found = false;
-    float best = 0.0f;
     const auto considerOn = [&](int x, int y, int level) {
         const CellPos c{x, y, level};
         // Not on a planned building's cells: it may be finished while the pawn stands there. A
@@ -1674,14 +1673,8 @@ bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) co
         if (!map_.walkable(c) || there != kNoEntity || !map_.regions().canReach(from, c)) {
             return;
         }
-        const float dx = static_cast<float>(x - from.x);
-        const float dy = static_cast<float>(y - from.y);
-        const float dist = levelDistSq(dx, dy, level - from.level);
-        if (!found || dist < best) {
-            found = true;
-            best = dist;
-            out = c;
-        }
+        found = true;
+        take(c);
     };
     const auto consider = [&](int x, int y) { considerOn(x, y, rect.level); };
     // A floor plan is laid standing on it, as in RimWorld (a big floor's middle has no free side).
@@ -1722,7 +1715,130 @@ bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) co
             }
         }
     }
+}
+
+bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) const {
+    if (rect.level > 0 && rect.sizeX == 1 && rect.sizeY == 1) {
+        // A wall's upper storey over open air (planned or standing): worked from on top of a wall beside it.
+        const CellPos self{rect.minX, rect.minY, rect.level};
+        const Entity site = map_.inBounds(self) ? buildingSiteAt(self) : kNoEntity;
+        const Entity built = map_.inBounds(self) ? map_.buildingAt(self) : kNoEntity;
+        const Entity what = site != kNoEntity ? site : built;
+        if (what != kNoEntity && stackedWall(things_.registry().get<Thing>(what).def, self) && wallTopWorkCell(self, from, out)) {
+            return true;
+        }
+    }
+    bool found = false;
+    float best = 0.0f;
+    eachWorkCell(rect, from, [&](CellPos c) {
+        const float dist = constructionDistSq(from, c);
+        if (!found || dist < best) {
+            found = true;
+            best = dist;
+            out = c;
+        }
+    });
     return found;
+}
+
+int Construction::builderSlots(const CellRect& rect) const {
+    const int most = std::max(1, numbers_.maxBuilders);
+    int slots = 1;
+    while (slots < most && (slots + 1) * (slots + 1) <= rect.sizeX * rect.sizeY) {
+        ++slots;
+    }
+    return slots;
+}
+
+bool Construction::pocket(const CellRect& rect, CellPos start) const {
+    // Every cell walked to without crossing the footprint, until there are enough of them to call it open ground.
+    const size_t enough = static_cast<size_t>(std::max(1, numbers_.pocketCells));
+    std::vector<CellPos> seen{start};
+    std::unordered_set<uint64_t> known{constructionCellKey(start)};
+    for (size_t i = 0; i < seen.size() && seen.size() < enough; ++i) {
+        const CellPos c = seen[i];
+        const CellPos beside[4] = {{c.x, c.y + 1, c.level}, {c.x + 1, c.y, c.level}, {c.x, c.y - 1, c.level}, {c.x - 1, c.y, c.level}};
+        for (const CellPos n : beside) {
+            const bool under = n.level == rect.level && n.x >= rect.minX && n.x < rect.minX + rect.sizeX && n.y >= rect.minY && n.y < rect.minY + rect.sizeY;
+            if (!under && map_.inBounds(n) && map_.walkable(n) && known.insert(constructionCellKey(n)).second) {
+                seen.push_back(n);
+            }
+        }
+    }
+    return seen.size() < enough;
+}
+
+bool Construction::buildCell(Entity site, CellPos from, const std::vector<CellPos>& others, bool moveOn, CellPos& out) const {
+    const entt::registry& reg = things_.registry();
+    const ConstructionSite* s = reg.valid(site) ? reg.try_get<ConstructionSite>(site) : nullptr;
+    if (s == nullptr) {
+        return false;
+    }
+    const CellRect rect = s->rect();
+    if (rect.level > 0 && rect.sizeX == 1 && rect.sizeY == 1) {
+        return !moveOn && workCell(rect, from, out);  // from the wall top beside it, or from below
+    }
+    std::vector<CellPos> cells;
+    eachWorkCell(rect, from, [&](CellPos c) {
+        if (std::find(others.begin(), others.end(), c) == others.end() && std::find(cells.begin(), cells.end(), c) == cells.end()) {
+            cells.push_back(c);
+        }
+    });
+    if (cells.empty()) {
+        return false;
+    }
+    // How near the closest other builder is; with nobody else, far.
+    const auto room = [&](CellPos c) {
+        float nearest = 1.0e6f;
+        for (const CellPos o : others) {
+            nearest = std::min(nearest, constructionDistSq(o, c));
+        }
+        return nearest;
+    };
+    if (moveOn) {
+        // Round to the part nobody has been at: the farthest from here and from the others.
+        float best = 0.0f;
+        for (const CellPos c : cells) {
+            const float away = std::min(constructionDistSq(from, c), room(c));
+            if (away >= 4.0f && away > best) {
+                best = away;
+                out = c;
+            }
+        }
+        return best > 0.0f;
+    }
+    // The nearest side, but not elbow to elbow with another builder while there is room elsewhere.
+    std::stable_sort(cells.begin(), cells.end(), [&](CellPos a, CellPos b) {
+        const bool closeA = room(a) < 4.0f;
+        const bool closeB = room(b) < 4.0f;
+        return closeA != closeB ? closeB : constructionDistSq(from, a) < constructionDistSq(from, b);
+    });
+    out = cells.front();
+    // The last stretch of a wall: not from inside a space it closes, if it can be done from outside.
+    if (defs_.get(reg.get<Thing>(site).def).text("passability") == "Impassable" && cells.size() > 1 && pocket(rect, out)) {
+        for (const CellPos c : cells) {
+            if (!pocket(rect, c)) {
+                out = c;
+                break;
+            }
+        }
+    }
+    return true;
+}
+
+DefId Construction::mainMaterial(DefId def, DefId stuff) const {
+    if (stuff.valid()) {
+        return stuff;
+    }
+    DefId most;
+    int count = 0;
+    for (const Cost& cost : costOf(def, stuff)) {
+        if (cost.count > count) {
+            count = cost.count;
+            most = cost.item;
+        }
+    }
+    return most;
 }
 
 int Construction::skillLevelOf(Entity pawn, const char* skillName) const {
@@ -1731,6 +1847,8 @@ int Construction::skillLevelOf(Entity pawn, const char* skillName) const {
         if (const SkillRecord* skill = colonist->skill(skillName)) {
             level = skill->level;
         }
+    } else if (things_.registry().all_of<ColonyMech, Thing>(pawn)) {
+        level = static_cast<int>(defs_.get(things_.registry().get<Thing>(pawn).def).integer("race.worker.skill", level));
     }
     if (const PawnGenes* genes = things_.registry().try_get<PawnGenes>(pawn)) {
         level = std::max(0, level + geneAptitude(*genes, skillName));

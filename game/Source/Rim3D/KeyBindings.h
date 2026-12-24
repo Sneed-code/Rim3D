@@ -60,6 +60,10 @@ enum class ERim3DAction : uint8
 	Dismount,        // E riding a drone: get off (F still works too)
 	ToggleRoofs,     // \ (sneed 2026-12-06): the overseer view shows roofs, ceilings and upper floors, or cuts them away (off at start)
 	ToggleResources, // U (sneed 2026-12-07): the overseer view outlines resources to grab, through trees and roofs (off at start)
+	PowersWindow,    // Caps Lock: resonance powers and machines (PowersPanelSubsystem)
+	UsePower,        // Left Alt: the chosen power, at the crosshair
+	NextPower,       // , (comma): choose the next power
+	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
 	Count
 };
 

@@ -1,7 +1,8 @@
-// The manager windows the Assign tab opens (Outfits, Areas, Medical, Prisoners) and the main menu (new colony, load,
+// The manager windows the Assign tab opens (Outfits, Areas, Medical, Prisoners, Drugs) and the main menu (new colony, load,
 // settings, quit), docs/design/ui-layout.md "Screens". They read the sim and send its commands, like the tabs.
 
 #include "ColonyHudSubsystem.h"
+#include "DefensePanelSubsystem.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -15,6 +16,7 @@
 
 #include "ColonyHudStyle.h"
 #include "HudIcons.h"
+#include "ItemIconTile.h"
 
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -23,10 +25,14 @@
 #include "WorldScreenSubsystem.h"
 
 #include "ColonySim/Apparel.h"
+#include "ColonySim/Bills.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Drugs.h"
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Medicine.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Sim.h"
@@ -168,12 +174,339 @@ void UColonyHudSubsystem::DrawScreen(USimSubsystem& Bridge, float Scale)
 		case EHudScreen::Areas: DrawAreasScreen(Bridge, Scale); break;
 		case EHudScreen::Medical: DrawMedicalScreen(Bridge, Scale); break;
 		case EHudScreen::Prisoners: DrawPrisonersScreen(Bridge, Scale); break;
+		case EHudScreen::Drugs: DrawDrugsScreen(Bridge, Scale); break;
+		case EHudScreen::Defence:
+			++Stats.ScreenFrames;
+			if (UDefensePanelSubsystem* Defence = GetWorld()->GetSubsystem<UDefensePanelSubsystem>(); Defence && !Defence->DrawWindow(Bridge, Scale))
+			{
+				OpenedScreen = EHudScreen::None;
+			}
+			break;
 		default: break;
 	}
 	// Closed with its Close button (or Esc): back to the Assign tab it came from.
 	if (OpenedScreen == EHudScreen::None)
 	{
 		OpenTab(EHudTab::Assign);
+	}
+}
+
+// ---- Drugs (docs/design/workshop-screen.md "Drug policies") --------------------------------------
+
+namespace
+{
+	/** "Only if mood is under ...": the limits offered; above 1 is no limit. */
+	const float HudScrDrugLimits[] = {1.01f, 0.75f, 0.5f, 0.35f, 0.2f};
+
+	FString HudScrDrugLimit(float Below)
+	{
+		return Below > 1.0f ? FString(TEXT("Any time")) : FString::Printf(TEXT("Under %.0f%%"), Below * 100.0f);
+	}
+
+	bool HudScrDrugLimitPick(const char* Id, float& Below, float Width)
+	{
+		bool bPicked = false;
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::BeginCombo(Id, TCHAR_TO_UTF8(*HudScrDrugLimit(Below))))
+		{
+			for (const float Limit : HudScrDrugLimits)
+			{
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*HudScrDrugLimit(Limit)), FMath::Abs(Limit - Below) < 0.005f))
+				{
+					Below = Limit;
+					bPicked = true;
+				}
+			}
+			ImGui::EndCombo();
+		}
+		return bPicked;
+	}
+
+	/** What the policy itself says of a drug, without the colonist's own changes. */
+	colony::DrugPolicyEntry HudScrPolicyEntry(const colony::DrugPolicy* Policy, const std::string& Drug)
+	{
+		colony::DrugPolicyEntry Out;
+		Out.drug = Drug;
+		if (Policy)
+		{
+			for (const colony::DrugPolicyEntry& Entry : Policy->entries)
+			{
+				if (Entry.drug == Drug)
+				{
+					Out = Entry;
+				}
+			}
+		}
+		return Out;
+	}
+
+	bool HudScrSameEntry(const colony::DrugPolicyEntry& A, const colony::DrugPolicyEntry& B)
+	{
+		return A.forAddiction == B.forAddiction && A.forJoy == B.forJoy && A.scheduled == B.scheduled &&
+			(!A.scheduled || (FMath::Abs(A.daysFrequency - B.daysFrequency) < 0.01f && FMath::Abs(A.moodBelow - B.moodBelow) < 0.005f && FMath::Abs(A.joyBelow - B.joyBelow) < 0.005f));
+	}
+
+	colony::SetDrugPolicyEntryCommand HudScrDrugCommand(colony::Entity Pawn, const colony::DrugPolicyEntry& Entry)
+	{
+		colony::SetDrugPolicyEntryCommand Command;
+		Command.pawn = Pawn;
+		Command.drug = Entry.drug;
+		Command.forAddiction = Entry.forAddiction;
+		Command.forJoy = Entry.forJoy;
+		Command.scheduled = Entry.scheduled;
+		Command.daysFrequency = Entry.daysFrequency;
+		Command.moodBelow = Entry.moodBelow;
+		Command.joyBelow = Entry.joyBelow;
+		return Command;
+	}
+
+	/** Where a colonist stands with drugs, in one line: addictions first, then tolerance. */
+	FString HudScrDrugState(const colony::Sim& Sim, const colony::DrugState* State, bool& bBad)
+	{
+		FString Out;
+		bBad = false;
+		for (const colony::ChemicalState& Chemical : State ? State->chemicals : std::vector<colony::ChemicalState>())
+		{
+			const colony::Def* Def = Sim.defs().find("Chemicals", Chemical.chemical);
+			const FString Name = UTF8_TO_TCHAR((Def ? Def->label() : Chemical.chemical).c_str());
+			if (Chemical.addicted)
+			{
+				bBad = true;
+				Out += FString::Printf(TEXT("%sAddicted to %s (%s, %.0f%% over it)"), Out.IsEmpty() ? TEXT("") : TEXT(".  "), *Name,
+					Chemical.need <= 0.0f ? TEXT("in withdrawal") : *FString::Printf(TEXT("need %.0f%% full"), Chemical.need * 100.0f), Chemical.progress * 100.0f);
+			}
+			else if (Chemical.tolerance >= 0.01f)
+			{
+				Out += FString::Printf(TEXT("%sTolerance to %s %.0f%%"), Out.IsEmpty() ? TEXT("") : TEXT(".  "), *Name, Chemical.tolerance * 100.0f);
+			}
+		}
+		return Out.IsEmpty() ? FString(TEXT("Clean: no addiction and no tolerance.")) : Out;
+	}
+}
+
+void UColonyHudSubsystem::OpenDrugs(colony::Entity Pawn)
+{
+	DrugPawnPicked = Pawn;
+	OpenedScreen = EHudScreen::Drugs;
+	CloseTabs();
+}
+
+bool UColonyHudSubsystem::CopyDrugPolicy(colony::Entity From, colony::Entity To)
+{
+	const USimSubsystem* Bridge = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Sim || From == To || !Sim->drugs().eligible(From) || !Sim->drugs().eligible(To))
+	{
+		return false;
+	}
+	const colony::DrugState* Found = Sim->drugs().state(From);
+	const colony::DrugState State = Found ? *Found : colony::DrugState();  // (a copy: a command while paused steps the sim)
+	Submit(colony::SetDrugPolicyCommand{To, State.policy.empty() ? Sim->drugs().rules().defaultPolicy : State.policy});
+	for (const colony::DrugPolicyEntry& Entry : State.edits)
+	{
+		Submit(HudScrDrugCommand(To, Entry));
+	}
+	return true;
+}
+
+void UColonyHudSubsystem::DrawDrugsScreen(USimSubsystem& Bridge, float Scale)
+{
+	const colony::Sim& Sim = *Bridge.GetSim();
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	HudScrPlace(Scale, 1400.0f * Scale);
+	ColonyHud::HoldWidth("##HudDrugs", Scale);
+	if (!ImGui::Begin("##HudDrugs", nullptr, ColonyHud::BoxFlags()))
+	{
+		ImGui::End();
+		return;
+	}
+	++Stats.ScreenFrames;
+	if (HudScrTitle(TEXT("Drugs"), Scale))
+	{
+		OpenedScreen = EHudScreen::None;
+	}
+	ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("What each colonist takes by themselves. A tick here changes it for this colonist only."));
+
+	// Left: the colonists.
+	TArray<colony::Entity> Pawns;
+	bool bPickedLives = false;
+	const float NameWide = 190.0f * Scale;
+	ImGui::BeginGroup();
+	for (const colony::ThingView& View : Snapshot.things)
+	{
+		if (View.category == colony::ThingCategory::Pawn && !View.dead && View.faction == 1 && Sim.colonistOf(View.id) && Sim.drugs().eligible(View.id))
+		{
+			Pawns.Add(View.id);
+			bPickedLives |= View.id == DrugPawnPicked;
+		}
+	}
+	if (!bPickedLives)
+	{
+		DrugPawnPicked = Pawns.IsEmpty() ? colony::kNoEntity : Pawns[0];
+	}
+	colony::Entity Picked = DrugPawnPicked;
+	for (const colony::Entity Pawn : Pawns)
+	{
+		const colony::ThingView* View = Snapshot.find(Pawn);
+		if (View && ColonyHud::Button(FString::Printf(TEXT("%s##drugpawn%d"), *HudScrPawnName(Sim, *View), HudScrId(Pawn)), Pawn == DrugPawnPicked, ImVec2(NameWide, 0.0f)))
+		{
+			Picked = Pawn;
+		}
+	}
+	ImGui::EndGroup();
+	const colony::Entity Pawn = DrugPawnPicked;
+	DrugPawnPicked = Picked;
+	if (Pawn == colony::kNoEntity)
+	{
+		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("No colonists."));
+		ImGui::End();
+		return;
+	}
+
+	// Right: the policy, how the colonist stands, and a row for every drug.
+	const colony::DrugSystem& Drugs = Sim.drugs();
+	const colony::DrugState* State = Drugs.state(Pawn);
+	const std::string PolicyName = State && !State->policy.empty() ? State->policy : Drugs.rules().defaultPolicy;
+	const colony::DrugPolicy* Policy = Drugs.policyNamed(PolicyName);
+	const bool bOwnChanges = State && !State->edits.empty();
+	// What was clicked: sent once the window is drawn, since a command while paused steps the sim.
+	std::vector<colony::Command> Send;
+	bool bCopyToAll = false;
+	ImGui::SameLine(0.0f, 20.0f * Scale);
+	ImGui::BeginGroup();
+	ImGui::AlignTextToFramePadding();
+	ColonyHud::Text(TEXT("Policy"));
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(270.0f * Scale);
+	if (ImGui::BeginCombo("##policy", TCHAR_TO_UTF8(*(HudScrCapital(Policy ? Policy->label : PolicyName) + (bOwnChanges ? TEXT(" *") : TEXT(""))))))
+	{
+		for (const colony::DrugPolicy& Option : Drugs.policies())
+		{
+			if (ImGui::Selectable(TCHAR_TO_UTF8(*HudScrCapital(Option.label)), Option.defName == PolicyName))
+			{
+				Send.push_back(colony::SetDrugPolicyCommand{Pawn, Option.defName});
+			}
+		}
+		ImGui::EndCombo();
+	}
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!bOwnChanges);
+	if (ColonyHud::Button(TEXT("Undo changes")))
+	{
+		Send.push_back(colony::SetDrugPolicyCommand{Pawn, PolicyName});
+	}
+	ImGui::EndDisabled();
+	ColonyHud::Tip(TEXT("Back to the policy as it is, without this colonist's own ticks"));
+	ImGui::SameLine();
+	bCopyToAll = ColonyHud::Button(TEXT("Same for everyone"));
+	ColonyHud::Tip(TEXT("Every colonist gets this policy with these ticks"));
+	bool bBad = false;
+	const FString Standing = HudScrDrugState(Sim, State, bBad);
+	ColonyHud::TextColored(bBad ? ColonyHud::Bad() : ColonyHud::TextDim(), Standing);
+
+	const float Limit = 140.0f * Scale;
+	if (ImGui::BeginTable("##HudDrugTable", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY,
+		ImVec2(0.0f, FMath::Min(ImGui::GetMainViewport()->Size.y * 0.5f, ImGui::GetFrameHeightWithSpacing() * (static_cast<float>(Drugs.kinds().size()) + 1.6f)))))
+	{
+		const struct
+		{
+			const TCHAR* Label;
+			const TCHAR* Tip;
+			float Width;
+		} Columns[] = {
+			{TEXT(""), TEXT(""), 34.0f},
+			{TEXT("Drug"), TEXT("In brackets: how many lie on the map"), 230.0f},
+			{TEXT("Craving"), TEXT("An addict takes it to keep withdrawal away"), 96.0f},
+			{TEXT("For fun"), TEXT("Taken for recreation in free hours, when recreation runs low"), 96.0f},
+			{TEXT("On a plan"), TEXT("Taken every so many days, whether they feel like it or not"), 110.0f},
+			{TEXT("Every"), TEXT("Days between planned doses"), 180.0f},
+			{TEXT("If mood is"), TEXT("A planned dose is skipped while mood is higher than this"), 146.0f},
+			{TEXT("If fun is"), TEXT("A planned dose is skipped while recreation is higher than this"), 146.0f},
+		};
+		for (const auto& Column : Columns)
+		{
+			ImGui::TableSetupColumn(nullptr, ImGuiTableColumnFlags_WidthFixed, Column.Width * Scale);
+		}
+		ImGui::TableSetupScrollFreeze(0, 1);
+		ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+		for (const auto& Column : Columns)
+		{
+			ImGui::TableNextColumn();
+			ColonyHud::TextColored(ColonyHud::TextDim(), Column.Label);
+			ColonyHud::Tip(Column.Tip);
+		}
+		for (const colony::DrugKind& Kind : Drugs.kinds())
+		{
+			colony::DrugPolicyEntry Entry = Drugs.entryFor(Pawn, Kind.defName);
+			Entry.drug = Kind.defName;
+			const bool bOwn = !HudScrSameEntry(Entry, HudScrPolicyEntry(Policy, Kind.defName));
+			const bool bMedical = Kind.category == colony::DrugCategory::Medical;
+			bool bChanged = false;
+			ImGui::PushID(Kind.defName.c_str());
+			ImGui::TableNextRow();
+			ImGui::TableNextColumn();
+			if (UTexture* Picture = ItemIconTile::Get(GetWorld(), Kind.def))
+			{
+				ImGui::Image(ImTextureRef(Picture), ImVec2(ImGui::GetFrameHeight(), ImGui::GetFrameHeight()));
+			}
+			ImGui::TableNextColumn();
+			ImGui::AlignTextToFramePadding();
+			ColonyHud::TextColored(bOwn ? ColonyHud::Accent() : ColonyHud::TextMain(),
+				FString::Printf(TEXT("%s (%d)"), *HudScrCapital(Sim.defs().get(Kind.def).label()), Sim.jobs().bills().stockOf(Kind.def)));
+			ColonyHud::Tip(bMedical ? TEXT("Medical") : Kind.category == colony::DrugCategory::Hard ? TEXT("Hard drug: addictive, and too much at once can kill") : TEXT("Social drug"));
+			ImGui::TableNextColumn();
+			ImGui::BeginDisabled(Kind.addictiveness <= 0.0f);
+			bChanged |= ImGui::Checkbox("##addiction", &Entry.forAddiction);
+			ImGui::EndDisabled();
+			ImGui::TableNextColumn();
+			ImGui::BeginDisabled(bMedical);
+			bChanged |= ImGui::Checkbox("##joy", &Entry.forJoy);
+			ImGui::EndDisabled();
+			ImGui::TableNextColumn();
+			bChanged |= ImGui::Checkbox("##scheduled", &Entry.scheduled);
+			ImGui::TableNextColumn();
+			if (Entry.scheduled)
+			{
+				const auto Step = [&](const char* Label, float Delta)
+				{
+					if (ImGui::SmallButton(Label))
+					{
+						Entry.daysFrequency = FMath::Clamp(Entry.daysFrequency + Delta, 0.5f, 60.0f);
+						bChanged = true;
+					}
+				};
+				ImGui::AlignTextToFramePadding();
+				Step(" - ", -0.5f);
+				ImGui::SameLine();
+				ColonyHud::Text(FString::Printf(TEXT("%.1f days"), Entry.daysFrequency));
+				ImGui::SameLine();
+				Step(" + ", 0.5f);
+				ImGui::TableNextColumn();
+				bChanged |= HudScrDrugLimitPick("##mood", Entry.moodBelow, Limit);
+				ImGui::TableNextColumn();
+				bChanged |= HudScrDrugLimitPick("##fun", Entry.joyBelow, Limit);
+			}
+			ImGui::PopID();
+			if (bChanged)
+			{
+				Send.push_back(HudScrDrugCommand(Pawn, Entry));
+			}
+		}
+		ImGui::EndTable();
+	}
+	ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Green names differ from the policy. Nobody takes a drug for fun during work hours."));
+	ImGui::EndGroup();
+	ImGui::End();
+	for (colony::Command& Command : Send)
+	{
+		Submit(std::move(Command));
+	}
+	if (bCopyToAll)
+	{
+		for (const colony::Entity Other : Pawns)
+		{
+			CopyDrugPolicy(Pawn, Other);
+		}
 	}
 }
 

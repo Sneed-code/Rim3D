@@ -1,0 +1,138 @@
+{
+  "note": "The living soundscape's recordings (docs/design/soundscape.md), cut by tools/sounds/ambience.py. Checked 2026-12-22: every licence allows use in a game and storing the cut in a public repository, with the credits in game/Content/Rim3D/Sounds/CREDITS.txt.",
+  "recordings": {
+    "rain": {"what": "steady rain outdoors", "author": "alex36917", "licence": "CC BY 4.0", "page": "https://freesound.org/people/alex36917/sounds/524605/", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "rain.ogg"},
+    "stream": {"what": "a small stream", "author": "gluckose", "licence": "CC0 1.0", "page": "https://freesound.org/people/gluckose/sounds/333987/", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "stream.ogg"},
+    "river": {"what": "river, close", "author": "Adam_N", "licence": "CC0 1.0", "page": "https://freesound.org/people/Adam_N/sounds/166310/", "package": "Ubuntu package supertuxkart-data 1.4 (usr/share/games/supertuxkart/data/sfx)", "file": "river_loop.ogg"},
+    "waves": {"what": "ocean waves on a shore", "author": "Luftrum", "licence": "CC BY 4.0", "page": "https://freesound.org/people/Luftrum/sounds/48412/", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "waves.ogg"},
+    "wind": {"what": "wind", "author": "felix.blume", "licence": "CC0 1.0", "page": "https://freesound.org/people/felix.blume/sounds/217506/", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "wind.ogg"},
+    "fs812936": {"what": "cicadas by the Rio Arenal, Costa Rica", "author": "zachrau", "licence": "CC0 1.0", "page": "https://freesound.org/people/zachrau/sounds/812936/", "url": "https://cdn.freesound.org/previews/812/812936_676927-hq.mp3", "file": "812936.mp3"},
+    "fs333225": {"what": "daytime rainforest with loud cicadas, Bako, Borneo", "author": "gladkiy", "licence": "CC0 1.0", "page": "https://freesound.org/people/gladkiy/sounds/333225/", "url": "https://cdn.freesound.org/previews/333/333225_2364707-hq.mp3", "file": "333225.mp3"},
+    "fs103563": {"what": "jungle cicadas, Thailand", "author": "Greencouch", "licence": "CC BY 3.0", "page": "https://freesound.org/people/Greencouch/sounds/103563/", "url": "https://cdn.freesound.org/previews/103/103563_1707984-hq.mp3", "file": "103563.mp3"},
+    "fs469276": {"what": "jungle insects", "author": "rucisko", "licence": "CC0 1.0", "page": "https://freesound.org/people/rucisko/sounds/469276/", "url": "https://cdn.freesound.org/previews/469/469276_2978883-hq.mp3", "file": "469276.mp3"},
+    "fs328293": {"what": "night insects, Sian Ka'an, Mexico", "author": "felix.blume", "licence": "CC0 1.0", "page": "https://freesound.org/people/felix.blume/sounds/328293/", "url": "https://cdn.freesound.org/previews/328/328293_1661766-hq.mp3", "file": "328293.mp3"},
+    "fs253301": {"what": "night jungle, Tanjung Puting, Borneo", "author": "RTB45", "licence": "CC BY 4.0", "page": "https://freesound.org/people/RTB45/sounds/253301/", "url": "https://cdn.freesound.org/previews/253/253301_2409224-hq.mp3", "file": "253301.mp3"},
+    "fs473570": {"what": "night rainforest, Tambopata, Peru", "author": "RTB45", "licence": "CC BY 4.0", "page": "https://freesound.org/people/RTB45/sounds/473570/", "url": "https://cdn.freesound.org/previews/473/473570_2409224-hq.mp3", "file": "473570.mp3"},
+    "fs62256": {"what": "common frogs in a pond", "author": "Benboncan", "licence": "CC BY 4.0", "page": "https://freesound.org/people/Benboncan/sounds/62256/", "url": "https://cdn.freesound.org/previews/62/62256_634166-hq.mp3", "file": "62256.mp3"},
+    "fs118897": {"what": "large frog colony at midnight", "author": "juskiddink", "licence": "CC BY 4.0", "page": "https://freesound.org/people/juskiddink/sounds/118897/", "url": "https://cdn.freesound.org/previews/118/118897_649468-hq.mp3", "file": "118897.mp3"},
+    "fs323628": {"what": "frogs calling in a pond at night", "author": "Tito Lahaye", "licence": "CC0 1.0", "page": "https://freesound.org/people/Tito%20Lahaye/sounds/323628/", "url": "https://cdn.freesound.org/previews/323/323628_453534-hq.mp3", "file": "323628.mp3"},
+    "fs15689": {"what": "one tree frog, France", "author": "reinsamba", "licence": "CC BY 4.0", "page": "https://freesound.org/people/reinsamba/sounds/15689/", "url": "https://cdn.freesound.org/previews/15/15689_18799-hq.mp3", "file": "15689.mp3"},
+    "fs67261": {"what": "one common frog", "author": "Benboncan", "licence": "CC BY 4.0", "page": "https://freesound.org/people/Benboncan/sounds/67261/", "url": "https://cdn.freesound.org/previews/67/67261_634166-hq.mp3", "file": "67261.mp3"},
+    "fs749487": {"what": "two Mexican treefrogs", "author": "wak4n", "licence": "CC0 1.0", "page": "https://freesound.org/people/wak4n/sounds/749487/", "url": "https://cdn.freesound.org/previews/749/749487_11550148-hq.mp3", "file": "749487.mp3"},
+    "fs351301": {"what": "gecko call", "author": "mopedmetzger", "licence": "CC0 1.0", "page": "https://freesound.org/people/mopedmetzger/sounds/351301/", "url": "https://cdn.freesound.org/previews/351/351301_4620503-hq.mp3", "file": "351301.mp3"},
+    "fs84688": {"what": "gecko call", "author": "lomboy", "licence": "CC BY 4.0", "page": "https://freesound.org/people/lomboy/sounds/84688/", "url": "https://cdn.freesound.org/previews/84/84688_1357424-hq.mp3", "file": "84688.mp3"},
+    "fs197567": {"what": "gibbons, Dusit, Bangkok", "author": "RTB45", "licence": "CC BY 4.0", "page": "https://freesound.org/people/RTB45/sounds/197567/", "url": "https://cdn.freesound.org/previews/197/197567_2409224-hq.mp3", "file": "197567.mp3"},
+    "fs327443": {"what": "siamang pair", "author": "RTB45", "licence": "CC BY 4.0", "page": "https://freesound.org/people/RTB45/sounds/327443/", "url": "https://cdn.freesound.org/previews/327/327443_2409224-hq.mp3", "file": "327443.mp3"},
+    "fs123044": {"what": "howler monkeys, Palenque, Mexico", "author": "itsmrjack", "licence": "CC0 1.0", "page": "https://freesound.org/people/itsmrjack/sounds/123044/", "url": "https://cdn.freesound.org/previews/123/123044_1643373-hq.mp3", "file": "123044.mp3"},
+    "fs123041": {"what": "howler monkeys, Palenque, Mexico", "author": "itsmrjack", "licence": "CC0 1.0", "page": "https://freesound.org/people/itsmrjack/sounds/123041/", "url": "https://cdn.freesound.org/previews/123/123041_1643373-hq.mp3", "file": "123041.mp3"},
+    "fs148422": {"what": "black howler monkeys, Belize", "author": "RTB45", "licence": "CC BY 4.0", "page": "https://freesound.org/people/RTB45/sounds/148422/", "url": "https://cdn.freesound.org/previews/148/148422_2409224-hq.mp3", "file": "148422.mp3"},
+    "fs81188": {"what": "strong wind in birch and ash leaves", "author": "juskiddink", "licence": "CC BY 4.0", "page": "https://freesound.org/people/juskiddink/sounds/81188/", "url": "https://cdn.freesound.org/previews/81/81188_649468-hq.mp3", "file": "81188.mp3"},
+    "fs244939": {"what": "wind through trees, Northumberland", "author": "spoonbender", "licence": "CC BY 4.0", "page": "https://freesound.org/people/spoonbender/sounds/244939/", "url": "https://cdn.freesound.org/previews/244/244939_263745-hq.mp3", "file": "244939.mp3"},
+    "fs751473": {"what": "wind in leaves", "author": "Borgory", "licence": "CC0 1.0", "page": "https://freesound.org/people/Borgory/sounds/751473/", "url": "https://cdn.freesound.org/previews/751/751473_801011-hq.mp3", "file": "751473.mp3"},
+    "fs172099": {"what": "heavy rain in the jungle, Thailand", "author": "nonzeroenfilade", "licence": "CC0 1.0", "page": "https://freesound.org/people/nonzeroenfilade/sounds/172099/", "url": "https://cdn.freesound.org/previews/172/172099_1087986-hq.mp3", "file": "172099.mp3"},
+    "fs420635": {"what": "tropical downpour", "author": "Doc Jon", "licence": "CC BY 4.0", "page": "https://freesound.org/people/Doc%20Jon/sounds/420635/", "url": "https://cdn.freesound.org/previews/420/420635_1090951-hq.mp3", "file": "420635.mp3"},
+    "fs102172": {"what": "rain on a tin shed roof", "author": "LeviDT", "licence": "CC BY 3.0", "page": "https://freesound.org/people/LeviDT/sounds/102172/", "url": "https://cdn.freesound.org/previews/102/102172_1691222-hq.mp3", "file": "102172.mp3"},
+    "fs347703": {"what": "rain on a roof, from inside", "author": "TheBoatman", "licence": "CC BY 4.0", "page": "https://freesound.org/people/TheBoatman/sounds/347703/", "url": "https://cdn.freesound.org/previews/347/347703_6306666-hq.mp3", "file": "347703.mp3"},
+    "fs843432": {"what": "rain on a tin roof", "author": "George_Papargyris", "licence": "CC BY 4.0", "page": "https://freesound.org/people/George_Papargyris/sounds/843432/", "url": "https://cdn.freesound.org/previews/843/843432_2550221-hq.mp3", "file": "843432.mp3"},
+    "fs352356": {"what": "small waves on sand, close", "author": "Alex_hears_things", "licence": "CC0 1.0", "page": "https://freesound.org/people/Alex_hears_things/sounds/352356/", "url": "https://cdn.freesound.org/previews/352/352356_2309965-hq.mp3", "file": "352356.mp3"},
+    "fs67884": {"what": "gentle waves on a lake shore", "author": "Benboncan", "licence": "CC BY 4.0", "page": "https://freesound.org/people/Benboncan/sounds/67884/", "url": "https://cdn.freesound.org/previews/67/67884_634166-hq.mp3", "file": "67884.mp3"},
+    "fs524688": {"what": "lake water on rocks", "author": "salilnair", "licence": "CC0 1.0", "page": "https://freesound.org/people/salilnair/sounds/524688/", "url": "https://cdn.freesound.org/previews/524/524688_11540971-hq.mp3", "file": "524688.mp3"},
+    "fs870530": {"what": "flea market, many voices", "author": "CHallSmith", "licence": "CC0 1.0", "page": "https://freesound.org/people/CHallSmith/sounds/870530/", "url": "https://cdn.freesound.org/previews/870/870530_18412227-hq.mp3", "file": "870530.mp3"},
+    "fs371222": {"what": "medieval market crowd", "author": "Metzik", "licence": "CC BY 4.0", "page": "https://freesound.org/people/Metzik/sounds/371222/", "url": "https://cdn.freesound.org/previews/371/371222_2758720-hq.mp3", "file": "371222.mp3"},
+    "fs328298": {"what": "drops falling from trees after rain, Sian Ka'an, Mexico", "author": "felix.blume", "licence": "CC0 1.0", "page": "https://freesound.org/people/felix.blume/sounds/328298/", "url": "https://cdn.freesound.org/previews/328/328298_1661766-hq.mp3", "file": "328298.mp3"},
+    "fs177958": {"what": "water dripping in a cave (with echo added by its author)", "author": "Sclolex", "licence": "CC0 1.0", "page": "https://freesound.org/people/Sclolex/sounds/177958/", "url": "https://cdn.freesound.org/previews/177/177958_985466-hq.mp3", "file": "177958.mp3"}
+  },
+  "cues": {
+    "Amb_Cicadas": [
+      {"from": "fs333225", "start": 10, "seconds": 26, "filters": ["highpass=f=300"]},
+      {"from": "fs812936", "start": 1.2, "seconds": 15.5, "filters": ["highpass=f=500"]},
+      {"from": "fs103563", "start": 20, "seconds": 26, "filters": ["highpass=f=400"]},
+      {"from": "fs469276", "start": 30, "seconds": 26, "filters": ["highpass=f=600"]}
+    ],
+    "Amb_NightInsects": [
+      {"from": "fs328293", "start": 95, "seconds": 26, "filters": ["highpass=f=300"]},
+      {"from": "fs253301", "start": 64, "seconds": 26, "filters": ["highpass=f=200"]},
+      {"from": "fs473570", "start": 80, "seconds": 26, "filters": ["highpass=f=300"]}
+    ],
+    "Amb_Frogs": [
+      {"from": "fs118897", "start": 30, "seconds": 26, "filters": ["highpass=f=150"]},
+      {"from": "fs62256", "start": 10, "seconds": 26, "filters": ["highpass=f=250"], "level": -27},
+      {"from": "fs323628", "start": 1, "seconds": 27, "filters": ["highpass=f=200"], "level": -27}
+    ],
+    "Amb_WindTrees": [
+      {"from": "fs81188", "start": 2, "seconds": 26, "filters": ["highpass=f=120"]},
+      {"from": "fs244939", "start": 6, "seconds": 26, "filters": ["highpass=f=120"]},
+      {"from": "fs751473", "start": 85, "seconds": 26, "filters": ["highpass=f=150"]}
+    ],
+    "Amb_WindOpen": [
+      {"from": "wind", "start": 0, "seconds": 14.8, "filters": ["highpass=f=60"]}
+    ],
+    "Amb_RainLeaves": [
+      {"from": "fs172099", "start": 70, "seconds": 26, "filters": ["highpass=f=100"]},
+      {"from": "fs420635", "start": 20, "seconds": 26, "filters": ["highpass=f=100"]},
+      {"from": "rain", "start": 10, "seconds": 26, "filters": ["highpass=f=150"]}
+    ],
+    "Amb_RainRoof": [
+      {"from": "fs102172", "start": 40, "seconds": 26, "filters": ["highpass=f=100"]},
+      {"from": "fs347703", "start": 10, "seconds": 26, "filters": ["highpass=f=100"]},
+      {"from": "fs843432", "start": 20, "seconds": 26, "filters": ["highpass=f=100"]}
+    ],
+    "Amb_River": [
+      {"from": "stream", "start": 5, "seconds": 26, "filters": ["highpass=f=80"]},
+      {"from": "stream", "start": 80, "seconds": 26, "filters": ["highpass=f=80"]},
+      {"from": "river", "start": 0, "seconds": 16, "filters": ["highpass=f=60"]}
+    ],
+    "Amb_LakeLap": [
+      {"from": "fs352356", "start": 40, "seconds": 26, "filters": ["highpass=f=80"]},
+      {"from": "fs67884", "start": 5, "seconds": 26, "filters": ["highpass=f=80"]},
+      {"from": "fs524688", "start": 8, "seconds": 26, "filters": ["highpass=f=200"], "level": -27}
+    ],
+    "Amb_Surf": [
+      {"from": "waves", "start": 20, "seconds": 33, "filters": ["highpass=f=50"]},
+      {"from": "waves", "start": 70, "seconds": 33, "filters": ["highpass=f=50"]}
+    ],
+    "Amb_Crowd": [
+      {"from": "fs870530", "start": 45, "seconds": 26, "filters": ["highpass=f=120", "lowpass=f=3000"]},
+      {"from": "fs371222", "start": 35, "seconds": 26, "filters": ["highpass=f=120", "lowpass=f=3000"]}
+    ],
+    "Amb_FrogCall": [
+      {"from": "fs15689", "start": 4.6, "seconds": 0.7, "filters": ["highpass=f=500"], "loop": false},
+      {"from": "fs15689", "start": 57.65, "seconds": 0.65, "filters": ["highpass=f=500"], "loop": false},
+      {"from": "fs67261", "start": 5.42, "seconds": 1.48, "filters": ["highpass=f=300"], "loop": false},
+      {"from": "fs67261", "start": 13.06, "seconds": 0.84, "filters": ["highpass=f=300"], "loop": false},
+      {"from": "fs67261", "start": 22.56, "seconds": 2.19, "filters": ["highpass=f=300"], "loop": false},
+      {"from": "fs749487", "start": 2.1, "seconds": 0.85, "filters": ["highpass=f=600"], "loop": false},
+      {"from": "fs749487", "start": 68.55, "seconds": 1.4, "filters": ["highpass=f=600"], "loop": false}
+    ],
+    "Amb_Gecko": [
+      {"from": "fs351301", "start": 1.05, "seconds": 6.55, "filters": ["highpass=f=300"], "loop": false},
+      {"from": "fs84688", "start": 1.45, "seconds": 10.65, "filters": ["highpass=f=300"], "loop": false, "fade": 0.4},
+      {"from": "fs84688", "start": 11.1, "seconds": 12.1, "filters": ["highpass=f=300"], "loop": false, "fade": 0.4}
+    ],
+    "Amb_ApeCall": [
+      {"from": "fs197567", "start": 14, "seconds": 18, "filters": ["highpass=f=350", "lowpass=f=7000"], "loop": false, "fade": 3},
+      {"from": "fs327443", "start": 8, "seconds": 15, "filters": ["highpass=f=250", "lowpass=f=7000"], "loop": false, "fade": 2.5},
+      {"from": "fs123044", "start": 6, "seconds": 16, "filters": ["highpass=f=150", "lowpass=f=4000"], "loop": false, "fade": 2.5},
+      {"from": "fs123041", "start": 58, "seconds": 16, "filters": ["highpass=f=200", "lowpass=f=4000"], "loop": false, "fade": 3},
+      {"from": "fs148422", "start": 36, "seconds": 16, "filters": ["highpass=f=250", "lowpass=f=3500"], "loop": false, "fade": 3}
+    ],
+    "Amb_LeafDrip": [
+      {"from": "fs328298", "start": 0.8, "seconds": 0.32, "filters": ["highpass=f=700"], "loop": false, "fade": 0.2, "level": -6},
+      {"from": "fs328298", "start": 8.62, "seconds": 0.32, "filters": ["highpass=f=700"], "loop": false, "fade": 0.2, "level": -6},
+      {"from": "fs328298", "start": 14.04, "seconds": 0.32, "filters": ["highpass=f=700"], "loop": false, "fade": 0.2, "level": -6},
+      {"from": "fs328298", "start": 23.02, "seconds": 0.32, "filters": ["highpass=f=700"], "loop": false, "fade": 0.2, "level": -6},
+      {"from": "fs328298", "start": 24.64, "seconds": 0.32, "filters": ["highpass=f=700"], "loop": false, "fade": 0.2, "level": -6},
+      {"from": "fs328298", "start": 29.8, "seconds": 0.32, "filters": ["highpass=f=700"], "loop": false, "fade": 0.2, "level": -6},
+      {"from": "fs328298", "start": 36.54, "seconds": 0.32, "filters": ["highpass=f=700"], "loop": false, "fade": 0.2, "level": -6},
+      {"from": "fs328298", "start": 56.6, "seconds": 0.32, "filters": ["highpass=f=700"], "loop": false, "fade": 0.2, "level": -6}
+    ],
+    "Amb_CaveDrip": [
+      {"from": "fs177958", "start": 11.03, "seconds": 4.37, "filters": ["highpass=f=200"], "loop": false, "fade": 1.0, "level": -6},
+      {"from": "fs177958", "start": 20.12, "seconds": 4.78, "filters": ["highpass=f=200"], "loop": false, "fade": 1.0, "level": -6},
+      {"from": "fs177958", "start": 25.1, "seconds": 6.9, "filters": ["highpass=f=200"], "loop": false, "fade": 1.0, "level": -6},
+      {"from": "fs177958", "start": 34.85, "seconds": 6.65, "filters": ["highpass=f=200"], "loop": false, "fade": 1.0, "level": -6},
+      {"from": "fs177958", "start": 41.92, "seconds": 6.58, "filters": ["highpass=f=200"], "loop": false, "fade": 1.0, "level": -6},
+      {"from": "fs177958", "start": 49.42, "seconds": 2.43, "filters": ["highpass=f=200"], "loop": false, "fade": 1.0, "level": -6}
+    ]
+  }
+}

@@ -75,7 +75,9 @@ struct DefenseModel {
                 b.damage = static_cast<float>(def.number("explosion.damage"));
                 b.penetration = static_cast<float>(def.number("explosion.armorPenetration"));
                 b.damageType = defs.idOf("DamageTypes", def.text("explosion.damageDef"));
-                b.valid = b.radius > 0.0f && b.damage > 0.0f && b.damageType.valid();
+                // An EMP or smoke charge hurts nobody, yet its blast does its work (empFromBlast, Gas::step).
+                b.valid = b.radius > 0.0f && b.damageType.valid() &&
+                          (b.damage > 0.0f || def.flag("explosion.emp") || !def.text("explosion.gas").empty());
                 explodeOnDestroy[id.value] = def.flag("explodeWhenDestroyed") ? 1 : 0;
                 if (def.has("explodeWhenDamaged")) {
                     Fuse& f = fuses[id.value];
@@ -105,7 +107,7 @@ struct DefenseModel {
                 t.penetration = static_cast<float>(def.number("trap.armorPenetration"));
                 t.rearmSeconds = static_cast<float>(def.number("trap.rearmSeconds", 13.0));
                 t.rearmable = def.flag("trap.rearmable", !t.explodes);
-                // `trap.harmless`: an IED whose effect the sim doesn't have yet (EMP, smoke) still goes off and is spent.
+                // `trap.harmless`: an IED whose effect the sim doesn't have yet still goes off and is spent.
                 t.valid = t.explodes ? (blasts[id.value].valid || def.flag("trap.harmless"))
                                      : (t.damage > 0.0f && t.damageType.valid());
             }
@@ -170,12 +172,16 @@ DefenseSystem::DefenseSystem(Things& things, Map& map, CombatSystem& combat, Hea
 DefenseSystem::~DefenseSystem() = default;
 
 bool DefenseSystem::isTurret(DefId def) const { return model_->turret(def) != nullptr; }
+float DefenseSystem::turretRange(DefId def) const {
+    const auto* info = model_->turret(def);
+    return info != nullptr && info->valid ? info->stats.range : 0.0f;
+}
 bool DefenseSystem::isTrap(DefId def) const { return model_->trap(def) != nullptr; }
 
 FactionId DefenseSystem::factionOf(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Faction* f = reg.valid(pawn) ? reg.try_get<Faction>(pawn) : nullptr;
-    return f != nullptr ? f->id : kPlayerFaction;
+    return f != nullptr && !(allied_ && allied_(f->id)) ? f->id : kPlayerFaction;
 }
 
 void DefenseSystem::collectPawns() {
@@ -199,7 +205,7 @@ void DefenseSystem::collectPawns() {
         // Turrets leave prisoners (C22), visitors (C23) and calm animals alone; a hostile animal (insects on the attack, a
         // manhunter) is shot like a raider, as in RimWorld. An insect killed four colonists by the gun post in the year run.
         const bool hostileAnimal = animals_ != nullptr && animals_->hostile(e);
-        p.animal = (reg.all_of<Animal>(e) && !hostileAnimal) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e);
+        p.animal = (reg.all_of<Animal>(e) && !hostileAnimal) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) || peace_;
         p.fighter = reg.all_of<Fighter>(e);
         pawns_.push_back(p);
     }
@@ -229,11 +235,11 @@ bool DefenseSystem::canSee(const Position& pos, float height, Entity target, flo
     return hit.kind == ProjectileHitKind::None;
 }
 
-Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRange, float height) const {
+Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const {
     Entity best = kNoEntity;
     float bestDistance = range + 1.0f;
     for (const PawnInfo& p : pawns_) {
-        if (!p.able || p.animal || p.faction == kPlayerFaction || p.level != pos.level) {
+        if (!p.able || p.animal || p.faction == side || p.level != pos.level) {
             continue;
         }
         const float d = defenseDistance(pos.x, pos.y, p.x, p.y);
@@ -268,7 +274,8 @@ void DefenseSystem::stepTurret(Entity building, Turret& turret, Rng& rng) {
     if (info == nullptr) {
         return;
     }
-    if (!power_.running(building)) {
+    const Rigged* rig = reg.try_get<Rigged>(building);
+    if (rig != nullptr ? rig->source == kNoEntity || !things_.spawned(rig->source) || things_.holed(rig->source) : !power_.running(building)) {
         defenseTurretIdle(turret);  // no power: it forgets its target, and the burst it was on
         return;
     }
@@ -296,7 +303,7 @@ void DefenseSystem::stepTurret(Entity building, Turret& turret, Rng& rng) {
             if (!hasAmmo()) {
                 return;
             }
-            const Entity target = pickTarget(pos, gun.range, gun.minRange, info->muzzleHeight);
+            const Entity target = pickTarget(pos, gun.range, gun.minRange, info->muzzleHeight, rig != nullptr ? rig->side : kPlayerFaction);
             if (target == kNoEntity) {
                 return;
             }
@@ -390,6 +397,11 @@ bool DefenseSystem::knows(Entity pawn, Entity trap) const {
         return false;
     }
     const FactionId faction = factionOf(pawn);
+    if (const Rigged* rig = reg.try_get<Rigged>(trap)) {
+        // Somebody else's trap: the player's people know it once it is spotted, and no animal is fool enough.
+        return faction == kPlayerFaction ? rig->spotted || reg.all_of<Animal>(pawn)
+                                         : std::binary_search(t->known.begin(), t->known.end(), faction);
+    }
     return faction == kPlayerFaction || std::binary_search(t->known.begin(), t->known.end(), faction);
 }
 
@@ -537,7 +549,7 @@ bool DefenseSystem::needsRearm(Entity trap) const {
     }
     const Trap* t = reg.try_get<Trap>(trap);
     const DefenseModel::TrapInfo* info = model_->trap(reg.get<Thing>(trap).def);
-    return t != nullptr && t->sprung && info != nullptr && info->rearmable;
+    return t != nullptr && !reg.all_of<Rigged>(trap) && t->sprung && info != nullptr && info->rearmable;
 }
 
 float DefenseSystem::rearmSeconds(Entity trap) const {
@@ -591,6 +603,11 @@ void DefenseSystem::spring(Entity trap, Entity victim, Rng& rng) {
     armedAt_ = -1;
     ++sprung_;
     learn(t, factionOf(victim));  // whoever walked onto it, its whole side knows where it was
+    float strength = 1.0f;
+    if (Rigged* rig = reg.try_get<Rigged>(trap)) {
+        rig->spotted = rig->spotted || factionOf(victim) == kPlayerFaction;
+        strength = rig->damageFactor;
+    }
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::TrapSprung;
@@ -613,7 +630,7 @@ void DefenseSystem::spring(Entity trap, Entity victim, Rng& rng) {
             ex.z = map_.heightAt(pos.x, pos.y);
             ex.level = pos.level;
             ex.radius = blast->radius;
-            ex.damage = blast->damage;
+            ex.damage = blast->damage * strength;
             ex.damageType = blast->damageType;
             ex.penetration = blast->penetration;
             ex.source = kNoEntity;
@@ -630,7 +647,7 @@ void DefenseSystem::spring(Entity trap, Entity victim, Rng& rng) {
         return;
     }
     // A spike trap: a few stabs on parts that health picks, the total anywhere from 70% to 130%.
-    const float total = info->damage * (info->damageLow + (info->damageHigh - info->damageLow) * rng.unit());
+    const float total = strength * info->damage * (info->damageLow + (info->damageHigh - info->damageLow) * rng.unit());
     const float each = total / static_cast<float>(info->hits);
     for (int i = 0; i < info->hits; ++i) {
         const Health* h = reg.try_get<Health>(victim);
@@ -826,6 +843,12 @@ void DefenseSystem::hashThing(Entity e, StateHasher& h) const {
         for (const FactionId f : t->known) {
             h.add(f);
         }
+    }
+    if (const Rigged* rig = reg.try_get<Rigged>(e)) {
+        h.add(uint64_t{0x7269});
+        h.add(rig->side);
+        h.add(entt::to_integral(rig->source));
+        h.add(rig->spotted);
     }
 }
 

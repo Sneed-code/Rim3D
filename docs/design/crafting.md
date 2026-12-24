@@ -123,7 +123,7 @@ smelter `BillSystem::smeltYield` finds the recipe that makes it and keeps the me
 named metal as it is); components, cloth, leather and wood are lost. An interrupted run drops the metal, not the weapon. `DestroyWeapon`,
 `DestroyApparel` (576 s) and the crematorium's `BurnWeapon`, `BurnApparel` (86 s) eat the thing and make nothing. `CremateCorpse`
 (`cremate: true`, 259 s) is the butcher's job with no meat, leather or memory: the corpse just goes. The ingredient filter now knows the
-pseudo-category `Apparel` (any item with an `apparel` block). Tests `SmeltingTests`, `HuntingTests`.
+pseudo-category `Apparel` (any item with an `apparel` block). A person is burnt only on order (burials.md). Tests `SmeltingTests`, `HuntingTests`.
 
 Not yet: steel slag chunks (nothing leaves slag in this game), "burn drugs" (waits for the drug items), the fabrication bench's component
 recipes and gear (PR 170), the drug lab and brewery (PR 163), sculpting (PR 155).

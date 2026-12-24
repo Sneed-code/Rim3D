@@ -22,7 +22,8 @@ Parts (a Things def with `ship.part`; costs, sizes, hit points and work from the
 | Computer core | 2x2 | 150 steel, 70 gold, 4 advanced component, 1 Sleeper shard (the persona core) |
 | Sensor cluster | 2x2 | ours, unverified (the wiki page would not load) |
 
-New items: plasteel, uranium, gold, advanced component, Sleeper shard (nothing makes or finds them yet).
+New items: plasteel, uranium, gold, advanced component, Sleeper shard. Plasteel, uranium and gold come from deep
+drilling; advanced components and the shard from traders, and the shard from a quest (`sources.md`).
 
 ## The ending
 

@@ -27,6 +27,7 @@
 #include "HoldDraw.h"
 #include "MakeHumanAnimInstance.h"
 #include "ColonyHudSubsystem.h"
+#include "CrowdTiming.h"
 #include "OrdersSubsystem.h"
 #include "PawnActor.h"
 #include "PawnAnimInstance.h"
@@ -725,11 +726,39 @@ bool UWeaponDrawSubsystem::MakeDisplayed(ASimPawnActor& Actor, FDisplayed& Shown
 
 // What worn clothes add over the skin where holstered weapons lie (cm): coats and vests on the torso, armour more; leg
 // armour and long coats on the hips (WeaponHolster).
-static void WeaponHolsterBulk(const colony::DefDatabase& Defs, const colony::Snapshot& Snapshot, const colony::ThingView& View, float& OutTorso, float& OutHip)
+UWeaponDrawSubsystem::FWornBulk UWeaponDrawSubsystem::BulkOf(const colony::DefDatabase& Defs, colony::DefId Worn)
+{
+	const bool bKeep = CrowdTiming::SavingsOn();
+	if (const FWornBulk* Known = bKeep ? WornBulks.Find(Worn.value) : nullptr)
+	{
+		return *Known;
+	}
+	const colony::Def& Def = Defs.get(Worn);
+	FWornBulk Bulk;
+	for (size_t G = 0; G < Def.count("apparel.bodyPartGroups"); ++G)
+	{
+		const std::string Group = Def.textAt("apparel.bodyPartGroups", G);
+		Bulk.bTorso = Bulk.bTorso || Group == "Torso";
+		Bulk.bLegs = Bulk.bLegs || Group == "Legs";
+	}
+	for (size_t L = 0; L < Def.count("apparel.layers"); ++L)
+	{
+		const std::string Layer = Def.textAt("apparel.layers", L);
+		Bulk.bMiddle = Bulk.bMiddle || Layer == "Middle";
+		Bulk.bShell = Bulk.bShell || Layer == "Shell";
+	}
+	// Plate, marine, recon and cataphract armour: thick plates all round.
+	Bulk.bArmour = Bulk.bMiddle && Bulk.bShell && Def.defName().find("Armor") != std::string::npos;
+	if (bKeep)
+	{
+		WornBulks.Add(Worn.value, Bulk);
+	}
+	return Bulk;
+}
+
+void UWeaponDrawSubsystem::HolsterBulk(const colony::DefDatabase& Defs, const colony::Snapshot& Snapshot, const colony::ThingView& View, float& OutTorso, float& OutHip)
 {
 	// Bare skin to start (sneed 2026-12-08: with no clothes it lies close); a shirt or trousers add half a centimetre.
-	OutTorso = 0.0f;
-	OutHip = 0.0f;
 	bool bTorsoCovered = false;
 	bool bLegsCovered = false;
 	float Middle = 0.0f;
@@ -742,39 +771,37 @@ static void WeaponHolsterBulk(const colony::DefDatabase& Defs, const colony::Sna
 		{
 			continue;
 		}
-		const colony::Def& Worn = Defs.get(Def);
-		bool bTorso = false;
-		bool bLegs = false;
-		for (size_t G = 0; G < Worn.count("apparel.bodyPartGroups"); ++G)
+		const FWornBulk Bulk = BulkOf(Defs, Def);
+		bTorsoCovered = bTorsoCovered || Bulk.bTorso;
+		bLegsCovered = bLegsCovered || Bulk.bLegs;
+		if (Bulk.bTorso)
 		{
-			const std::string Group = Worn.textAt("apparel.bodyPartGroups", G);
-			bTorso = bTorso || Group == "Torso";
-			bLegs = bLegs || Group == "Legs";
+			Middle = FMath::Max(Middle, Bulk.bMiddle ? (Bulk.bArmour ? 4.0f : 2.5f) : 0.0f);
+			Shell = FMath::Max(Shell, Bulk.bShell ? (Bulk.bArmour ? 3.0f : 2.0f) : 0.0f);
 		}
-		bool bMiddle = false;
-		bool bShell = false;
-		for (size_t L = 0; L < Worn.count("apparel.layers"); ++L)
+		if (Bulk.bLegs && (Bulk.bMiddle || Bulk.bShell))
 		{
-			const std::string Layer = Worn.textAt("apparel.layers", L);
-			bMiddle = bMiddle || Layer == "Middle";
-			bShell = bShell || Layer == "Shell";
-		}
-		// Plate, marine, recon and cataphract armour: thick plates all round.
-		const bool bArmour = bMiddle && bShell && Worn.defName().find("Armor") != std::string::npos;
-		bTorsoCovered = bTorsoCovered || bTorso;
-		bLegsCovered = bLegsCovered || bLegs;
-		if (bTorso)
-		{
-			Middle = FMath::Max(Middle, bMiddle ? (bArmour ? 4.0f : 2.5f) : 0.0f);
-			Shell = FMath::Max(Shell, bShell ? (bArmour ? 3.0f : 2.0f) : 0.0f);
-		}
-		if (bLegs && (bMiddle || bShell))
-		{
-			Legs = FMath::Max(Legs, bArmour ? 4.0f : 1.5f);
+			Legs = FMath::Max(Legs, Bulk.bArmour ? 4.0f : 1.5f);
 		}
 	}
-	OutTorso += (bTorsoCovered ? 0.5f : 0.0f) + Middle + Shell;
-	OutHip += (bLegsCovered ? 0.5f : 0.0f) + Legs;
+	OutTorso = (bTorsoCovered ? 0.5f : 0.0f) + Middle + Shell;
+	OutHip = (bLegsCovered ? 0.5f : 0.0f) + Legs;
+}
+
+bool UWeaponDrawSubsystem::HoldOf(const colony::DefDatabase& Defs, colony::DefId Weapon, colony::WeaponHold& Out)
+{
+	if (!CrowdTiming::SavingsOn())
+	{
+		return colony::holdFor(Defs, Weapon, Out);
+	}
+	TUniquePtr<FHeldAs>& Kept = Holds.FindOrAdd(Weapon.value);
+	if (!Kept.IsValid())
+	{
+		Kept = MakeUnique<FHeldAs>();
+		Kept->bFound = colony::holdFor(Defs, Weapon, Kept->Hold);
+	}
+	Out = Kept->Hold;
+	return Kept->bFound;
 }
 
 // Where a carried weapon rides on the body (actor space, cm). `Height` is 1 standing, less crouching and prone.
@@ -813,6 +840,7 @@ void UWeaponDrawSubsystem::HoldPose(int32 Slot, float Height, FVector& OutLocati
 
 void UWeaponDrawSubsystem::Tick(float DeltaTime)
 {
+	RIM_CROWD_SCOPE(Weapons);
 	Super::Tick(DeltaTime);
 	FrameDelta = DeltaTime;
 	GlowingBladesShown = GlowingBlades;
@@ -828,6 +856,8 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 	{
 		LastGeneration = Bridge->GetSimGeneration();
 		Weapons.Reset();
+		Holds.Reset();
+		WornBulks.Reset();
 		for (auto It = FinalMeshes.CreateIterator(); It; ++It)
 		{
 			if (!It.Key().IsValid())
@@ -901,15 +931,20 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingView& View)
 {
 	FPawnWeapons& Pawn = Weapons.FindOrAdd(entt::to_integral(View.id));
-	Pawn.Debug.Reset();
+	Pawn.Notes = FPawnWeapons::FNotes();
 	const bool bShow = !View.downed && !View.dead && !Actor.IsRagdoll();
 	const float Height = Actor.GetStanceHeight();
 	// The body's own height (docs/design/gear-size.md): every place below was measured on the 1.80 m man, so it is
 	// scaled to this body, and the gear itself grows or shrinks part of the way (LooksRules gearSizeFollow).
 	const USimSubsystem* Bridge = BridgeSource.Get();
 	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
-	const colony::GearSize Gear = Bridge && Bridge->GetSim() ? colony::gearSizeFor(Bridge->GetSim()->defs(), Actor.GetBodyScale())
-																: colony::GearSize{};
+	if (const float BodyScale = Actor.GetBodyScale(); !CrowdTiming::SavingsOn() || Pawn.GearFor != BodyScale)
+	{
+		const bool bSim = Bridge && Bridge->GetSim();
+		Pawn.Gear = bSim ? colony::gearSizeFor(Bridge->GetSim()->defs(), BodyScale) : colony::GearSize{};
+		Pawn.GearFor = bSim ? BodyScale : 0.0f;
+	}
+	const colony::GearSize Gear = Pawn.Gear;
 	const double Place = Gear.place;
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const bool bControlled = Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == View.id;
@@ -978,7 +1013,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	{
 		colony::WeaponHold RestHold;
 		const colony::DefId InHandsDef = InHands >= 0 ? Wanted[InHands] : colony::DefId{};
-		const bool bRestStyle = Defs && InHandsDef.valid() && !IsGun(InHandsDef) && colony::holdFor(*Defs, InHandsDef, RestHold) &&
+		const bool bRestStyle = Defs && InHandsDef.valid() && !IsGun(InHandsDef) && HoldOf(*Defs, InHandsDef, RestHold) &&
 								RestHold.hands == 2 && RestHold.rest.set;
 		const bool bActive = View.blocking || View.shieldUp || View.meleePhase != colony::MeleePhase::Ready || View.meleeFinisher != 0 ||
 							 Actor.IsInMotionClip() || Actor.GetSwing().IsActive() || Incoming >= 0;
@@ -1043,7 +1078,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	{
 		float TorsoBulk = 0.0f;
 		float HipBulk = 0.0f;
-		WeaponHolsterBulk(*Defs, Bridge->GetCurrentSnapshot(), View, TorsoBulk, HipBulk);
+		HolsterBulk(*Defs, Bridge->GetCurrentSnapshot(), View, TorsoBulk, HipBulk);
 		bHolsterBody = WeaponHolster::MeasureBody(*Mesh, Actor.GetActorForwardVector(), Actor.GetLooks().Weight, TorsoBulk, HipBulk, HolsterBody);
 	}
 	// A slung shield lies on the back first: long weapons go over it.
@@ -1108,7 +1143,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		}
 		// How it is held: its hold style and grip points, or the gun model's own (assets/guns.json) for a real model.
 		colony::WeaponHold Hold;
-		const bool bHold = Defs && colony::holdFor(*Defs, Def, Hold);
+		const bool bHold = Defs && HoldOf(*Defs, Def, Hold);
 		if (Art)
 		{
 			Hold.main = colony::HoldPoint{static_cast<float>(Art->Grip.X), static_cast<float>(Art->Grip.Y), static_cast<float>(Art->Grip.Z)};
@@ -1212,16 +1247,26 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		// unless it draws its weapon: the impale, sneed 2026-11-28, drives the blade into the chest along its path.)
 		const colony::Sim* FinisherSim = BridgeSource.Get() ? BridgeSource.Get()->GetSim() : nullptr;
 		const bool bFinisherNow = View.meleeFinisher != 0 && !IsGun(Def) && FinisherSim && FinisherSim->melee().finisherDrawsWeapon(View.meleeFinisher);
-		if (bControlled && bPinSlot)
-		{
-			PinFailReason = TEXT("");
-			PinDebug = FString::Printf(TEXT("show %d hands %d standing %d hold %d inhand %.2f places %d force %.2f finisher %d"), bShow ? 1 : 0, bHands ? 1 : 0,
-				bStanding ? 1 : 0, bHold ? 1 : 0, InHand, GWeaponPlaces.GetValueOnGameThread(), Pawn.ForceHandSeconds, static_cast<int32>(View.meleeFinisher));
-		}
+		FPawnWeapons::FNotes& Notes = Pawn.Notes;
 		if (bPinSlot)
 		{
-			Pawn.Debug += FString::Printf(TEXT("show %d hands %d standing %d (%.2f) hold %d inhand %.2f ready %.2f force %.2f"), bShow ? 1 : 0, bHands ? 1 : 0,
-				bStanding ? 1 : 0, Height, bHold ? 1 : 0, InHand, Pawn.Ready, Pawn.ForceHandSeconds);
+			// Kept as numbers and only put into words when a test asks (DescribePawn, GetPinDebug).
+			Notes.bSlot = true;
+			Notes.bShow = bShow;
+			Notes.bHands = bHands;
+			Notes.bStanding = bStanding;
+			Notes.bHold = bHold;
+			Notes.Height = Height;
+			Notes.InHand = InHand;
+			Notes.Ready = Pawn.Ready;
+			Notes.Force = Pawn.ForceHandSeconds;
+			Notes.Places = GWeaponPlaces.GetValueOnGameThread();
+			Notes.FinisherIndex = static_cast<int32>(View.meleeFinisher);
+			if (bControlled)
+			{
+				PinFailReason = TEXT("");
+				PinNotes = Notes;
+			}
 		}
 		if (bShow && bHands && (bStanding || bFinisherNow) && bHold && bPinSlot && InHand > 0.0f && GWeaponPlaces.GetValueOnGameThread() != 0 &&
 			(Pawn.ForceHandSeconds <= 0.0f || bFinisherNow))
@@ -1270,12 +1315,17 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			bAnyPinned = bAnyPinned || bPinned;
 			Pawn.PinMain = Points.Main * Size;
 			Pawn.PinTip = Points.Tip * Size;
-			Pawn.Debug += FString::Printf(TEXT(", pinned %d %s, block %.2f, hand free %.2f, ride %.2f"), bPinned ? 1 : 0, PinFailReason, Pawn.BlockBlend,
-				Pawn.HandFree, Pawn.ClipRide);
+			Notes.bPinTried = true;
+			Notes.bPinned = bPinned;
+			Notes.Why = PinFailReason;
+			Notes.Block = Pawn.BlockBlend;
+			Notes.Free = Pawn.HandFree;
+			Notes.Ride = Pawn.ClipRide;
+			Notes.Aim = Pawn.AimBlend;
+			Notes.Finisher = Pawn.FinisherBlend;
 			if (bControlled)
 			{
-				PinDebug += FString::Printf(TEXT(", pinned %d%s%s, aim %.2f, hand free %.2f, finisher blend %.2f"), bPinned ? 1 : 0, PinFailReason[0] != 0 ? TEXT(" because ") : TEXT(""),
-					PinFailReason, Pawn.AimBlend, Pawn.HandFree, Pawn.FinisherBlend);
+				PinNotes = Notes;
 			}
 		}
 		FTransform Frame;
@@ -1498,7 +1548,7 @@ void UWeaponDrawSubsystem::UpdateOffHandWeapon(ASimPawnActor& Actor, const colon
 	}
 	colony::WeaponHold Hold;
 	FTransform Fist;
-	if (!colony::holdFor(*Defs, View.offhand, Hold) || !HoldDraw::BladeFrame(Mesh, false, Fist))
+	if (!HoldOf(*Defs, View.offhand, Hold) || !HoldDraw::BladeFrame(Mesh, false, Fist))
 	{
 		Shown.Component->SetVisibility(false);
 		return;
@@ -2242,7 +2292,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	float HoldAt = -1.0f;
 	float Upright = -1.0f;
 	colony::WeaponHold Hold;
-	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && View.riding == 0 && colony::holdFor(Defs, View.weapon, Hold))
+	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && View.riding == 0 && HoldOf(Defs, View.weapon, Hold))
 	{
 		const bool bShieldArm = HasShieldOnArm(View);
 		const bool bGun = IsGun(View.weapon);
@@ -2324,8 +2374,11 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	}
 	Anim->SetUpperUpright(Upright);
 	Anim->SetUpperStance(Clip, Clip ? Weight : 0.0f, 0.2f, HoldAt >= 0.0f ? 3.5f : 5.0f, HoldAt);
-	Pawn.Debug += FString::Printf(TEXT(", stance %s want %.2f shown %s %.2f"), Clip ? *Clip->GetName() : TEXT("none"), Weight,
-		Anim->GetUpperStance() ? *Anim->GetUpperStance()->GetName() : TEXT("none"), Anim->GetUpperWeight());
+	Pawn.Notes.bStance = true;
+	Pawn.Notes.Stance = Clip ? Clip->GetFName() : FName();
+	Pawn.Notes.StanceWant = Weight;
+	Pawn.Notes.StanceShown = Anim->GetUpperStance() ? Anim->GetUpperStance()->GetFName() : FName();
+	Pawn.Notes.StanceWeight = Anim->GetUpperWeight();
 	// A body on the back: bent forward under it (docs/design/weapon-hold.md, "Carrying a body").
 	// Deep over the lift and the lay, a steady lean between (pawn-carry.md).
 	float Bend = UBodyCarrySubsystem::CarrierBend(View);
@@ -2958,7 +3011,44 @@ void UWeaponDrawSubsystem::UpdateBladeGlow(FDisplayed& Shown, float Wanted, floa
 FString UWeaponDrawSubsystem::DescribePawn(colony::Entity Pawn) const
 {
 	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
-	return Found ? Found->Debug : FString(TEXT("not drawn"));
+	if (!Found)
+	{
+		return FString(TEXT("not drawn"));
+	}
+	const FPawnWeapons::FNotes& N = Found->Notes;
+	FString Text;
+	if (N.bSlot)
+	{
+		Text += FString::Printf(TEXT("show %d hands %d standing %d (%.2f) hold %d inhand %.2f ready %.2f force %.2f"), N.bShow ? 1 : 0, N.bHands ? 1 : 0,
+			N.bStanding ? 1 : 0, N.Height, N.bHold ? 1 : 0, N.InHand, N.Ready, N.Force);
+	}
+	if (N.bPinTried)
+	{
+		Text += FString::Printf(TEXT(", pinned %d %s, block %.2f, hand free %.2f, ride %.2f"), N.bPinned ? 1 : 0, N.Why, N.Block, N.Free, N.Ride);
+	}
+	if (N.bStance)
+	{
+		Text += FString::Printf(TEXT(", stance %s want %.2f shown %s %.2f"), N.Stance.IsNone() ? TEXT("none") : *N.Stance.ToString(), N.StanceWant,
+			N.StanceShown.IsNone() ? TEXT("none") : *N.StanceShown.ToString(), N.StanceWeight);
+	}
+	return Text;
+}
+
+FString UWeaponDrawSubsystem::GetPinDebug() const
+{
+	const FPawnWeapons::FNotes& N = PinNotes;
+	if (!N.bSlot)
+	{
+		return FString();
+	}
+	FString Text = FString::Printf(TEXT("show %d hands %d standing %d hold %d inhand %.2f places %d force %.2f finisher %d"), N.bShow ? 1 : 0, N.bHands ? 1 : 0,
+		N.bStanding ? 1 : 0, N.bHold ? 1 : 0, N.InHand, N.Places, N.Force, N.FinisherIndex);
+	if (N.bPinTried)
+	{
+		Text += FString::Printf(TEXT(", pinned %d%s%s, aim %.2f, hand free %.2f, finisher blend %.2f"), N.bPinned ? 1 : 0, N.Why[0] != 0 ? TEXT(" because ") : TEXT(""),
+			N.Why, N.Aim, N.Free, N.Finisher);
+	}
+	return Text;
 }
 
 float UWeaponDrawSubsystem::GetShieldRaise(colony::Entity Pawn) const
@@ -3077,7 +3167,7 @@ colony::Entity UWeaponDrawSubsystem::FindSwingTarget() const
 	float BestDistance = 0.0f;
 	for (const colony::ThingView& Other : Bridge->GetCurrentSnapshot().things)
 	{
-		if (Other.category != colony::ThingCategory::Pawn || Other.id == Me->id || Other.dead || Other.prisoner || (Other.faction == Me->faction && !bAnySide) ||
+		if (Other.category != colony::ThingCategory::Pawn || Other.id == Me->id || Other.dead || Other.prisoner || ((Other.faction == Me->faction || Other.ally) && !bAnySide) ||
 			!Melee.inPlayerReach(Me->id, Other.id))
 		{
 			continue;

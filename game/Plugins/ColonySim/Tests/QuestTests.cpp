@@ -11,6 +11,7 @@
 #include "ColonySim/Quests.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Replay.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -205,7 +206,10 @@ TEST_CASE("quests: refugees arrive at once, the raid follows, and the quest ends
 
     // The raid is sent after the delay.
     std::vector<Event> seen;
-    questRun(*sim, 4 * kSecondsPerHour + 60, seen);
+    // Looked at when it is sent, not hours later: by then the fight may have ended either way.
+    for (int64_t t = 0; t < 4 * kSecondsPerHour + 60 && !sim->quests().find(id)->launched; t += 60) {
+        questRun(*sim, 60, seen);
+    }
     QUEST_REQUIRE(sim->quests().find(id)->launched);
     QUEST_REQUIRE(sim->quests().find(id)->squad != 0);
     CHECK(sim->raids().state().squads.size() == 1);
@@ -344,4 +348,23 @@ TEST_CASE("quests: the narrator's QuestOffer incident offers a quest") {
     sim->submit(FireIncidentCommand{"QuestOffer", 0.0f});
     sim->step();
     CHECK(sim->quests().count(QuestState::Offered) == 1);
+}
+
+TEST_CASE("quests: the Sleeper shard is offered once its core is researched, until the colony has one") {
+    auto sim = questSim();
+    // Straight to the quest's earliest day; stepping 21 days takes minutes.
+    const_cast<GameTime&>(sim->time()).seconds = 21 * kSecondsPerDay;
+    uint32_t id = 0;
+    std::string error;
+    CHECK_FALSE(sim->quests().offer("SleeperShardCourier", id, error));
+    QUEST_REQUIRE(sim->research().unlock("SleeperPersuasion", error));
+    QUEST_REQUIRE(sim->quests().offer("SleeperShardCourier", id, error));
+    QUEST_REQUIRE(sim->quests().find(id)->rewards.size() == 1);
+    CHECK(sim->quests().find(id)->rewards[0].thing == "SleeperShard");
+    // One is enough: with a shard in the colony the quest is not offered again.
+    QUEST_REQUIRE(sim->quests().decline(id, error));
+    const Entity shard = sim->things().spawn("SleeperShard", CellPos{60, 60, 0});
+    CHECK_FALSE(sim->quests().offer("SleeperShardCourier", id, error));
+    sim->things().destroy(shard);
+    CHECK(sim->quests().offer("SleeperShardCourier", id, error));
 }

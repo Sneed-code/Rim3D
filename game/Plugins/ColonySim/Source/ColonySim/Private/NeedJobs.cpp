@@ -3,6 +3,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fire.h"
@@ -138,6 +139,9 @@ bool JobSystem::makeShelterJob(Entity pawn, Job& out) {
     for (int pass = 0; pass < 2; ++pass) {
         const float lo = pass == 0 ? comfortMin : safeMin;
         const float hi = pass == 0 ? comfortMax : safeMax;
+        if (!temperature_->mayBeBetween(lo, hi)) {
+            continue;
+        }
         for (int ring = 1; ring <= kNeedJobsShelterRadius; ++ring) {
             for (int dy = -ring; dy <= ring; ++dy) {
                 for (int dx = -ring; dx <= ring; ++dx) {
@@ -149,7 +153,7 @@ bool JobSystem::makeShelterJob(Entity pawn, Job& out) {
                         continue;
                     }
                     const float t = temperature_->temperatureAt(c);
-                    if (t < lo || t > hi || avoiding(pawn, JobTarget{kNoEntity, c}) || !canReach(from, c)) {
+                    if (t < lo || t > hi || (unsafe_ && unsafe_(c)) || avoiding(pawn, JobTarget{kNoEntity, c}) || !canReach(from, c)) {
                         continue;
                     }
                     out = Job{};
@@ -189,7 +193,8 @@ void JobSystem::interruptForNeeds(Entity pawn) {
     }
     if (current.forced || (current.type != JobType::Wait && current.type != JobType::HaulToCell &&
                            current.type != JobType::Recreate && current.type != JobType::BedRest &&
-                           current.type != JobType::Butcher && current.type != JobType::HaulCorpse && current.type != JobType::Hunt &&
+                           current.type != JobType::Butcher && current.type != JobType::HaulCorpse &&
+                           current.type != JobType::CarryToFacility && current.type != JobType::Hunt &&
                            !jobIsGather(current.type))) {
         return;
     }
@@ -242,6 +247,8 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::CleanFilth:
         case JobType::Hunt:
         case JobType::HaulCorpse:
+        case JobType::GraveWork:
+        case JobType::CarryToFacility:
             return true;
         default:
             return false;
@@ -286,7 +293,8 @@ bool JobSystem::seekWarmthJob(Entity pawn, Job& out) {
             continue;
         }
         for (const CellPos c : rooms_->cellsOf(room)) {
-            if (!map_.walkable(c) || reservedByOther(JobTarget{kNoEntity, c}, pawn) || avoiding(pawn, JobTarget{kNoEntity, c})) {
+            if (!map_.walkable(c) || (unsafe_ && unsafe_(c)) || reservedByOther(JobTarget{kNoEntity, c}, pawn) ||
+                avoiding(pawn, JobTarget{kNoEntity, c})) {
                 continue;
             }
             const float dist = needJobsDistSq(at, c);
@@ -506,7 +514,7 @@ Entity JobSystem::findChair(Entity pawn, CellPos from, CellPos& cell) const {
     float bestDist = 0.0f;
     const float radiusSq = rules_.eatSpotRadius * rules_.eatSpotRadius;
     for (const auto [chair, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-        if (isChair_[thing.def.value] == 0 || !reg.all_of<Position>(chair) || reg.all_of<Toppled>(chair)) {
+        if (isChair_[thing.def.value] == 0 || !reg.all_of<Position>(chair) || reg.any_of<Toppled, Unowned>(chair)) {
             continue;
         }
         const CellRect rect = footprint.rect();
@@ -666,7 +674,8 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
     const CellPos pawnCell = cellOf(at);
     const auto usable = [&](Entity candidate, CellPos c) {
         return map_.walkable(c) && !reservedByOther(JobTarget{kNoEntity, c}, pawn) &&
-               !avoiding(pawn, JobTarget{candidate, CellPos{}}) && canReach(pawnCell, c);
+               !avoiding(pawn, JobTarget{candidate, CellPos{}}) && canReach(pawnCell, c) &&
+               !bedOccupied(c, pawn);  // a downed patient carried here has no job, so nothing is reserved
     };
 
     const auto slotsOf = [&](Entity candidate) {
@@ -725,8 +734,8 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
             !sharable(owners)) {
             continue;
         }
-        // Prison beds are for prisoners and nobody else.
-        if (reg.all_of<PrisonBed>(candidate) != reg.all_of<Prisoner>(pawn)) {
+        // Prison beds are for prisoners and nobody else, and nobody walks off to sleep in a ruin.
+        if (reg.all_of<Unowned>(candidate) || reg.all_of<PrisonBed>(candidate) != reg.all_of<Prisoner>(pawn)) {
             continue;
         }
         const CellRect rect = footprint.rect();
@@ -855,8 +864,9 @@ JobSystem::StepResult JobSystem::lie(Entity pawn, Job& job, std::string&) {
     if (!sleepHour && needs.rest >= rules_.wakeOutsideSleepAt) {
         return StepResult::Next;
     }
-    // A pawn that is starving wakes to eat, if there is something to eat.
-    if (needs.food < rules_.foodRavenousBelow && now() >= needs.foodSearchAfter) {
+    // A pawn that is starving wakes to eat, if there is something to eat. Not a prisoner: it only eats what a warden brings, and
+    // got up and lay down again every two seconds all night (the soak runs, swamp 256 seed 6 day 5).
+    if (needs.food < rules_.foodRavenousBelow && now() >= needs.foodSearchAfter && !reg.all_of<Prisoner>(pawn)) {
         Job food;
         if (findFood(pawn, food, false)) {
             return StepResult::Next;

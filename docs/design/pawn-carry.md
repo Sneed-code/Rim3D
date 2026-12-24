@@ -7,8 +7,10 @@ animations for taking them to a bed (prisoner or medical, the same thing)."
 ## The sim (`PawnCarrier`, `PawnCarry.h`)
 
 - **X with nothing in hand** next to a downed person (`CarryPawnCommand{pawn, target, false}`; target `kNoEntity` = the
-  nearest within `reachM`): only a downed, living person who is not in a bed, not held by anyone else (a job's carrier,
+  nearest within `reachM`): only a downed person who is not in a bed, not held by anyone else (a job's carrier,
   a fighter's rescue, a kidnapper) and on the same level. Animals, machines and standing people can't be lifted.
+- **The dead** can be carried too, after anyone living: our own, and enemies the player gave an order for. Laid down beside
+  an open grave or pyre they go into it, never into a bed (burials.md).
 - **Lift**: `liftSeconds` (1.4 real s) standing still, then **carry**: the body follows the carrier, who walks at
   `moveFactor` (0.6). With a body on the back the carrier can't shoot, swing, roll, jump, slide, climb or take cover.
 - **X again** (`putDown`): **lay** for `laySeconds` (1.1 s). If a bed's slot is within `bedReachM` (2.6 m) it goes into

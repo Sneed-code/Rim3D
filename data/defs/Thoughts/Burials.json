@@ -1,0 +1,7 @@
+[
+  {"defName": "FuneralDisgraceful", "label": "a disgraceful funeral", "source": "RimWorld wiki (Thoughts/Ritual Quality)", "moodOffset": -3, "durationDays": 6, "trigger": "FuneralDisgraceful", "description": "Hardly anyone came, and nobody knew what to say. They deserved better.", "note": "Only those who cared about the dead (decision 0011); in RimWorld everyone who attends."},
+  {"defName": "FuneralLackluster", "label": "a lackluster funeral", "source": "RimWorld wiki (Thoughts/Ritual Quality)", "moodOffset": -1, "durationDays": 6, "trigger": "FuneralLackluster", "description": "We said goodbye. It didn't feel like enough.", "note": "As FuneralDisgraceful."},
+  {"defName": "FuneralGood", "label": "a good funeral", "source": "RimWorld wiki (Thoughts/Ritual Quality)", "moodOffset": 5, "durationDays": 6, "trigger": "FuneralGood", "description": "We buried them properly, together. That helps.", "note": "As FuneralDisgraceful."},
+  {"defName": "FuneralHeartwarming", "label": "a heartwarming funeral", "source": "RimWorld wiki (Thoughts/Ritual Quality)", "moodOffset": 8, "durationDays": 6, "trigger": "FuneralHeartwarming", "description": "Everyone had a story about them. For an hour it was like having them back.", "note": "As FuneralDisgraceful."},
+  {"defName": "VisitedGrave", "label": "visited the grave of someone I miss", "source": "ours", "moodOffset": 3, "durationDays": 2, "trigger": "VisitedGrave", "description": "I told them how things are here. It was good to sit with them a while.", "note": "Only those who cared about the dead."}
+]

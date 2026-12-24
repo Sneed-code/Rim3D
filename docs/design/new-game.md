@@ -233,7 +233,7 @@ page also turns the camera 35 degrees round with the orbit. One 1080p screenshot
 The title's **Debug** button (sneed, 2026-11-21: one game, every merge reaches everything) opens a page of test scenes
 that used to need their own launch file or their own copy of the game (`DebugScenes.h`): **play** scenes that run until
 you leave (the gun range, the gun range with unaware guards, the character creator, the body showcase, the rainforest
-colony straight from the menus) and **watch** scenes, the smoke tests that show something and end (finishers, melee,
+colony straight from the menus, the trial town beside the rainforest start: `-SimTown=`, docs/design/town-ai.md) and **watch** scenes, the smoke tests that show something and end (finishers, melee,
 gore, wounds and dirt, a gunfight, hands-on work, sky, fire, water, animals, clothes, the shuttle, sounds).
 
 **Start scene** loads the scene inside the running game (sneed 2026-11-22: the window closing and reopening felt like a

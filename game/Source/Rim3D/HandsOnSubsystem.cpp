@@ -823,7 +823,7 @@ void UHandsOnSubsystem::UpdateDowned(USimSubsystem& Bridge, APlayerController* P
 		}
 		Best = Away;
 		OverDowned = View.id;
-		bOverFriend = View.faction == Me->faction;
+		bOverFriend = View.faction == Me->faction || View.ally;
 	}
 	if (OverDowned == colony::kNoEntity || bScripted || !PC)
 	{

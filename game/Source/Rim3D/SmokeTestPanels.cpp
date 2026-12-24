@@ -388,12 +388,32 @@ void USmokeTestSubsystem::BuildPanelsPhases()
 			Fail(TEXT("panels_bills: pause or change did not reach the sim"));
 		}
 		P->AddBill(State->Stove, TEXT("CookMealSimpleBulk"), colony::BillMode::Forever, 0);
+		// Its details (docs/design/panels.md): a least skill and a search radius for the second bill, then up to the top.
+		View = ViewOf(State->Stove);
+		if (!View || View->billCount != 3)
+		{
+			Fail(TEXT("panels_bills: the added bill is missing"));
+			return;
+		}
+		colony::BillView Details = B->GetCurrentSnapshot().bills[View->firstBill + 1];
+		Details.skillMin = 6;
+		Details.radius = 15.0f;
+		P->SetBillOptions(State->Stove, Details);
+		P->MoveBill(State->Stove, Details.id, 0);
+		B->StepOnce();
+		View = B->GetCurrentSnapshot().find(State->Stove);
+		const colony::BillView Top = View && View->billCount > 0 ? B->GetCurrentSnapshot().bills[View->firstBill] : colony::BillView();
+		if (Top.id != Details.id || Top.skillMin != 6 || Top.radius < 14.5f || Top.radius > 15.5f)
+		{
+			Fail(FString::Printf(TEXT("panels_bills: the top bill is %u (skill from %d, radius %.1f), wanted %u with 6 and 15"), Top.id, Top.skillMin, Top.radius, Details.id));
+		}
+		P->OpenBillDetails(Details.id);
 	};
 	Bills.Verify = [=, this]()
 	{
-		if (Panels()->GetStats().BillPanelFrames == 0)
+		if (Panels()->GetStats().BillPanelFrames == 0 || Panels()->GetStats().BillDetailFrames == 0)
 		{
-			Fail(TEXT("panels_bills: the bills panel was never drawn"));
+			Fail(FString::Printf(TEXT("panels_bills: the bills panel was drawn %d times and its details %d times"), Panels()->GetStats().BillPanelFrames, Panels()->GetStats().BillDetailFrames));
 		}
 	};
 	Phases.Add(MoveTemp(Bills));

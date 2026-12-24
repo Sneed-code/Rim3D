@@ -190,6 +190,9 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
                     error = "no such aircraft";
                 }
                 break;
+            case AircraftAction::Guard:  // a robot's post, facing `yaw` (robots.md)
+                ok = aircraft_->guard(air->id, air->x, air->y, air->yaw, error);
+                break;
             case AircraftAction::Travel:
                 ok = startShuttleTrip(air->id, air->map, air->tile, error);
                 break;

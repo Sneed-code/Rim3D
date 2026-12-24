@@ -110,6 +110,9 @@ public:
     // The same for fire coming from the point (fromX, fromY) in metres, which must not be the
     // centre of `c` itself.
     float coverAgainst(CellPos c, Stance stance, float fromX, float fromY);
+    // The cover heights round `c`, tenths of a metre by Dir8, for asking about one cell many times; null off the ground
+    // level (no cover there). Good until the map changes.
+    const uint8_t* around(CellPos c);
 
     // Line of sight: true if `from` can see the eyes of `to`. Follows the straight line between
     // the two eye points over the ground and buildings; a cell blocks it when the line passes

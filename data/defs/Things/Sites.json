@@ -1,0 +1,20 @@
+[
+ {
+  "defName": "SiteRecord",
+  "parent": "BuildingBase",
+  "label": "old record",
+  "source": "ours (docs/design/explore-sites.md)",
+  "size": [1, 1],
+  "passability": "Standable",
+  "stats": {"maxHitPoints": 30, "flammability": 0},
+  "building": {"groundFit": "Conform"},
+  "visual": {
+   "parts": [
+    {"shape": "box", "size": [0.3, 0.22, 0.02], "color": [0.16, 0.17, 0.18]},
+    {"shape": "box", "size": [0.25, 0.16, 0.006], "at": [0, 0.01, 0.02], "color": [0.55, 0.72, 0.66]}
+   ]
+  },
+  "mapFeature": true,
+  "note": "Something left behind in a place to explore that can be read: walk up to it. Not built by anyone."
+ }
+]

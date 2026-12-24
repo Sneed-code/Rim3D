@@ -8,8 +8,10 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Sound.h"
+#include "ColonySim/Soundscape.h"
 
 #include <atomic>
+#include <memory>
 #include <vector>
 
 #include "SoundSubsystem.generated.h"
@@ -46,8 +48,9 @@ class RIM3D_API UCueVoiceWave : public USoundWaveProcedural
 	GENERATED_BODY()
 
 public:
-	/** StartSample counts frames (a sample per channel); a loop wraps it. */
-	void Setup(TSharedPtr<const FSoundClip> InClip, bool bInLoop, int64 StartSample);
+	/** StartSample counts frames (a sample per channel); a loop wraps it. `bInWide` plays a mono loop all round the ears:
+	 *  the right ear hears it half a clip behind the left, so rain or insects are not a point inside the head. */
+	void Setup(TSharedPtr<const FSoundClip> InClip, bool bInLoop, int64 StartSample, bool bInWide = false);
 	virtual int32 OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSamples) override;
 
 	/** A one-shot that has handed its last sample to the audio device (a loop never is). */
@@ -59,6 +62,7 @@ public:
 private:
 	TSharedPtr<const FSoundClip> Clip;
 	bool bLoop = false;
+	bool bWide = false;
 	std::atomic<int64> Cursor{0};
 	std::atomic<int64> SamplesOut{0};
 };
@@ -168,6 +172,11 @@ public:
 	/** The ambience bed and the weather loop playing now ("" for none). */
 	const FString& GetBed() const { return BedCue; }
 	const FString& GetWeatherLoop() const { return WeatherCue; }
+	/** The living soundscape (docs/design/soundscape.md): its layers playing now, single calls started so far, and what it
+	 *  last read of the place. */
+	int32 GetScapeVoices() const { return Scape ? static_cast<int32>(Scape->voices().size()) : 0; }
+	int32 GetScapeCalls() const { return ScapeCalls; }
+	const colony::SoundscapeState& GetScapePlace() const { return ScapePlace; }
 	/** 0 calm, 1 tense, 2 combat, and the track playing ("" between tracks). */
 	int32 GetMusicMood() const { return MusicMood; }
 	const FString& GetMusicTrack() const { return MusicTrackName; }
@@ -270,6 +279,9 @@ private:
 		bool bScanned = false;
 		bool bSeen = false;
 		TSharedPtr<const FSoundClip> Clip;
+		/** A soundscape layer: its own muffling in walls' worth (below 0: worked out as usual), and played wide. */
+		float ScapeMuffle = -1.0f;
+		bool bWide = false;
 	};
 
 	struct FVoice
@@ -335,6 +347,10 @@ private:
 	void CutSound(int32 Index, float FadeSeconds = 0.04f);
 	void UpdateLovin();
 	void UpdateBirds(const colony::Sim& Sim, const colony::Snapshot& Snap);
+	void UpdateScape(const colony::Sim& Sim, const colony::Snapshot& Snap, const USimSubsystem& Source, float Delta);
+	/** A shot or a blast at the ears, 0 to 1: the jungle falls silent (Soundscape::disturb). */
+	void HushScape(const FCue& Cue, const FVector& Location);
+	void StopScape();
 	void UpdateMuteKeys();
 	void UpdateEnvironment(const colony::Sim& Sim);
 	USoundAttenuation* SpatialFor(const FCue& Cue);
@@ -468,6 +484,15 @@ private:
 	FString WeatherCue;
 	int32 SeenFlashes = -1;
 	TArray<double> ThunderAt;
+
+	// The living soundscape: which layers play here and now (the sim library's rules), and the place, read a few times a second.
+	std::unique_ptr<colony::Soundscape> Scape;
+	colony::SoundscapeState ScapePlace;
+	float ScapeReadAge = 99.0f;
+	int32 ScapeCalls = 0;
+	/** The biome's bed for the soundscape to play (empty on the title and before the game begins). */
+	FString ScapeBed;
+	bool bScapeOn = false;
 
 	// Music.
 	TArray<TArray<FString>> MusicFiles;  // by mood (0 calm, 1 tense, 2 combat, 3 stinger)

@@ -26,11 +26,15 @@ options hold across maps).
 | Option | Variable | Values | Default |
 | --- | --- | --- | --- |
 | Quality | `Look.Quality` | Low, Medium, High, Epic (`docs/design/look.md`) | High |
+| Storm clouds, Light through trees, Mist and haze | `Sky.Storms`, `Sky.LightShafts`, `Sky.Mist` | Off, Low, High ([tropical-sky.md](tropical-sky.md)) | High |
 | Ray-traced light | `Gfx.RayTracing` | on, off (software Lumen) | on |
 | Upscaler | `Gfx.Upscaler` | TSR, DLSS (TSR when the plugin or card can't) | TSR (see "Cost") |
 | Render resolution | `Gfx.Resolution` | Native, Quality 67%, Balanced 58%, Performance 50%, Ultra performance 33% | Quality with DLSS, Native with TSR |
 | Ray reconstruction | `Gfx.RayReconstruction` | on, off (DLSS with ray tracing only) | off |
 | Frame generation | `Gfx.FrameGeneration` | on, off (DLSS only) | off |
+| Ground detail, Puddles, Mud tracks, Ground cover, Rain haze | `Gfx.GroundDetail`, `Gfx.Puddles`, `Gfx.MudTracks`, `Gfx.GroundCover`, `Gfx.RainHaze` | Off, Low, High each ([ground-surface.md](ground-surface.md)) | High |
+| Surface detail | `Gfx.SurfaceDetail` | Off, Low (grain, tone, seams), High (also dents and scratches that catch the light) ([base-wear.md](base-wear.md)) | High |
+| Base wear | `Gfx.BaseWear` | Off, Low (about half as strong), High ([base-wear.md](base-wear.md)) | High |
 
 Ray tracing switches at run time; it is offered only when the engine started with it (`IsRayTracingEnabled()`: DX12, an RTX or
 other ray tracing card, a recent driver). The render resolution goes through the scalability's resolution quality, so changing

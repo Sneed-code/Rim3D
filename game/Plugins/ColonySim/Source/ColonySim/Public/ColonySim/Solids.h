@@ -110,9 +110,12 @@ enum class SolidCell : uint8_t { Clear, Partial, Full };
 class COLONY_API SolidLayer {
 public:
     void resize(int width, int height);
-    // Replaces the building's plates (an empty list takes them away), and works out the cells around them again for `map`.
-    void set(Entity building, std::vector<SolidPlate> plates, const Map& map);
-    void clear(Entity building, const Map& map) { set(building, {}, map); }
+    // Replaces the building's plates (an empty list takes them away), and works out the cells around them again for `map`
+    // (also the map's too tight steps between trunks, Map::tightSteps).
+    void set(Entity building, std::vector<SolidPlate> plates, Map& map);
+    void clear(Entity building, Map& map) { set(building, {}, map); }
+    // The cell can be walked now or can't any more: a spot beside a plate keeps clear of walls, so the spots around it change.
+    void walkableChanged(CellPos c, const Map& map);
     // The building's plates, in piece order; empty when it has none.
     std::vector<SolidPlate> platesOf(Entity building) const;
     bool any(int level) const { return level >= 0 && level < kSolidLevels && perLevel_[static_cast<size_t>(level)] > 0; }

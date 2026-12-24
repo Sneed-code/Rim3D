@@ -195,6 +195,19 @@ float TemperatureSystem::temperatureAt(CellPos cell) {
     return outdoor_;
 }
 
+bool TemperatureSystem::mayBeBetween(float low, float high) {
+    syncRooms();
+    float coldest = outdoor_;
+    float warmest = outdoor_;
+    for (const Room& room : rooms_.rooms()) {
+        if (usesRoomTemperature(room)) {
+            coldest = std::min(coldest, roomTemp_[room.id]);
+            warmest = std::max(warmest, roomTemp_[room.id]);
+        }
+    }
+    return warmest >= low && coldest <= high;  // a doorway is the average of what is beside it, so in between
+}
+
 float TemperatureSystem::ambientOf(Entity pawn) {
     const entt::registry& reg = things_.registry();
     const Position* pos = reg.valid(pawn) ? reg.try_get<Position>(pawn) : nullptr;

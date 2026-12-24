@@ -40,6 +40,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyWeather.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Weather.h"
 
@@ -55,6 +56,9 @@ namespace
 		TEXT("Sky.DayOfYear"), -1.0f, TEXT("A day of the year (0 to 60) to take the sun's height and the moon's phase from instead of the sim's; negative follows the sim."), ECVF_Default);
 	TAutoConsoleVariable<float> GSkyCloudCoverage(
 		TEXT("Sky.CloudCoverage"), -99.0f, TEXT("The cloud material value Cloud_GlobalCoverage to draw instead of the weather s (below -50 follows the weather)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GSkyRainHaze(
+		TEXT("Gfx.RainHaze"), 2,
+		TEXT("Rain haze: 0 Off (the plain weather fog), 1 Low, 2 High (a grey haze in rain and a low mist over wet ground, as after a tropical downpour)."), ECVF_Default);
 	TAutoConsoleVariable<float> GSkyFogLuminance(
 		TEXT("Sky.FogLuminance"), 1.0f, TEXT("Scales the brightness of the fog's own colour (0 leaves the fog to the atmosphere)."), ECVF_Default);
 	TAutoConsoleVariable<float> GSkyCloudDensity(
@@ -225,6 +229,8 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 	LookNumber(FogJson, TEXT("clearDensity"), FogClearDensity);
 	LookNumber(FogJson, TEXT("sightDensity"), FogSightDensity);
 	LookNumber(FogJson, TEXT("rainDensity"), FogRainDensity);
+	LookNumber(FogJson, TEXT("rainHaze"), FogRainHaze);
+	LookNumber(FogJson, TEXT("rainMist"), FogRainMist);
 	LookNumber(FogJson, TEXT("maxDensity"), FogMaxDensity);
 	LookNumber(FogJson, TEXT("heightFalloff"), FogHeightFalloff);
 	LookNumber(FogJson, TEXT("startDistanceCm"), FogStartDistanceCm);
@@ -282,6 +288,31 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 		LookNumber(One, TEXT("contrast"), Seasons[Index].Contrast);
 		LookColor(One, TEXT("gain"), Seasons[Index].Gain);
 	}
+
+	const TSharedPtr<FJsonObject> TropicalJson = LookObject(Root, TEXT("tropicalSky"));
+	LookNumber(TropicalJson, TEXT("phaseForward"), CloudPhaseForward);
+	LookNumber(TropicalJson, TEXT("phaseBack"), CloudPhaseBack);
+	LookNumber(TropicalJson, TEXT("phaseBlend"), CloudPhaseBlend);
+	LookNumber(TropicalJson, TEXT("multiContribution"), CloudMultiContribution);
+	LookNumber(TropicalJson, TEXT("multiOcclusion"), CloudMultiOcclusion);
+	LookNumber(TropicalJson, TEXT("multiEccentricity"), CloudMultiEccentricity);
+	LookNumber(TropicalJson, TEXT("samplesLow"), CloudSamplesLow);
+	LookNumber(TropicalJson, TEXT("samplesHigh"), CloudSamplesHigh);
+	LookNumber(TropicalJson, TEXT("samplesEpic"), CloudSamplesEpic);
+	LookNumber(TropicalJson, TEXT("driftMetres"), CloudDriftMetres);
+	LookNumber(TropicalJson, TEXT("boltShare"), StormBoltShare);
+	LookNumber(TropicalJson, TEXT("flashStops"), StormFlashStops);
+	LookNumber(TropicalJson, TEXT("flashCloud"), StormFlashCloud);
+	LookNumber(TropicalJson, TEXT("flashHaze"), StormFlashHaze);
+	LookColor(TropicalJson, TEXT("stormAirLight"), StormAirLight);
+	LookNumber(TropicalJson, TEXT("mistLies"), MistLies);
+	LookNumber(TropicalJson, TEXT("mistWindFloor"), MistWindFloor);
+	LookNumber(TropicalJson, TEXT("mistDampGain"), MistDampGain);
+	LookNumber(TropicalJson, TEXT("steamMist"), SteamMist);
+	LookNumber(TropicalJson, TEXT("steamHaze"), SteamHaze);
+	LookNumber(TropicalJson, TEXT("shaftExtinction"), ShaftExtinction);
+	LookNumber(TropicalJson, TEXT("shaftSun"), ShaftSun);
+	LookNumber(TropicalJson, TEXT("shaftSky"), ShaftSky);
 
 	const TArray<TSharedPtr<FJsonValue>>* Levels = nullptr;
 	if (const TSharedPtr<FJsonObject> QualityJson = LookObject(Root, TEXT("quality")); QualityJson.IsValid() && QualityJson->TryGetArrayField(TEXT("levels"), Levels) && !Levels->IsEmpty())
@@ -538,6 +569,11 @@ FString USkySubsystem::DescribeClimate(const colony::Sim& Sim)
 	{
 		Label += FString(TEXT(", ")) + UTF8_TO_TCHAR(colony::windLevelName(Wind));
 	}
+	// A thunderstorm in sight and on its way.
+	if (colony::skySceneOf(Weather, Sim.defs(), static_cast<double>(Sim.time().seconds)).stormComing > 0.25)
+	{
+		Label += TEXT(", storm coming");
+	}
 	return FString::Printf(TEXT("%d°C, %s"), FMath::RoundToInt(static_cast<float>(Weather.outdoorTemperature())), *Label);
 }
 
@@ -627,6 +663,9 @@ FSkyState USkySubsystem::ComputeState(const colony::Sim& Sim, float Hour, float 
 	// the density by 1000, per centimetre: 0.3 makes a mist you cannot see 50 m through.)
 	const float Sight = FMath::Clamp(Effects.sightFactor, 0.2f, 1.0f);
 	S.FogDensity = FMath::Min(Look.FogClearDensity + Look.FogSightDensity * (1.0f / Sight - 1.0f) + Look.FogRainDensity * Effects.rainRate, Look.FogMaxDensity);
+	// Rain haze (graphics option): the grey of a tropical downpour, thicker the harder it rains.
+	const float HazeShare = 0.5f * static_cast<float>(FMath::Clamp(GSkyRainHaze.GetValueOnAnyThread(), 0, 2));
+	S.FogDensity = FMath::Min(S.FogDensity + HazeShare * Look.FogRainHaze * Effects.rainRate, Look.FogMaxDensity);
 	// A low mist while the sun is near the horizon, morning and evening, when it is not raining (the volumetric fog's light shafts).
 	S.FogDensity += Look.LowSunMist * SkySmooth(Look.LowSunMistFromDeg, Look.LowSunMistFromDeg + 3.0f, Elevation) *
 		(1.0f - SkySmooth(Look.LowSunMistToDeg - 6.0f, Look.LowSunMistToDeg, Elevation)) * (1.0f - S.Rain);
@@ -643,6 +682,8 @@ FSkyState USkySubsystem::ComputeState(const colony::Sim& Sim, float Hour, float 
 		const float Evening = Look.MistEvening * Window(Hour, 18.5f, 21.5f, 24.0f) + Look.MistEvening * Window(Hour + 24.0f, 18.5f, 21.5f, 24.0f + Look.MistFromHour);
 		const float Damp = FMath::Clamp(Look.MistBaseShare + (1.0f - Look.MistBaseShare) * Look.MistAfterRain * FMath::Clamp(Effects.wetness * 1.5f, 0.0f, 1.0f), 0.0f, 1.5f);
 		S.MistDensity = Look.MistDensity * FMath::Max(Morning, Evening) * Damp * (1.0f - S.Rain) * (1.0f - S.Snow);
+		// Rain haze: a low mist hangs over wet ground at any hour, in the rain and while the ground steams after it.
+		S.MistDensity = FMath::Max(S.MistDensity, Look.MistDensity * HazeShare * Look.FogRainMist * FMath::Clamp(Effects.wetness * 1.5f, 0.0f, 1.0f) * (1.0f - S.Snow));
 	}
 	// Stars (the star dome): out once the sun is well down, gone under cloud; the sky turns once a sidereal day (a little
 	// more than once a day), set by the clock so a given hour shows the same sky season by season.
@@ -882,6 +923,7 @@ void USkySubsystem::BuildScene()
 		Clouds->SetMaterial(CloudMaterial);
 		Clouds->SetupAttachment(Root);
 		Clouds->RegisterComponent();
+		BuildStormClouds();
 	}
 	else
 	{
@@ -955,6 +997,10 @@ void USkySubsystem::DestroyScene()
 	Fog = nullptr;
 	Clouds = nullptr;
 	CloudMaterial = nullptr;
+	StormMaterial = nullptr;
+	StormLowMaterial = nullptr;
+	bStormClouds = false;
+	AppliedStormLevel = -1;
 	Exposure = nullptr;
 	StarDome = nullptr;
 	StarMaterial = nullptr;
@@ -1008,6 +1054,10 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 
 	// Fog takes the sky atmosphere's colour; the veil is the grey of an overcast sky or the white of snow (ComputeState).
 	Fog->SetFogDensity(State.FogDensity);
+	if (const float Falloff = Look.FogHeightFalloff * State.FogLies; !FMath::IsNearlyEqual(Fog->FogHeightFalloff, Falloff, 0.001f))
+	{
+		Fog->SetFogHeightFalloff(Falloff);
+	}
 	Fog->SetFogInscatteringColor(State.FogVeil * GSkyFogLuminance.GetValueOnGameThread());
 	// Indoors the air shows its dust: the volumetric fog starts at the camera (outdoors it starts some metres off, so it never
 	// greys what is close), is a few times thicker and only reaches across the room and a little way out, so the sun through a
@@ -1015,13 +1065,23 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 	{
 		const float DustStart = FMath::Lerp(Look.FogStartDistanceCm, Look.DustStartDistanceCm, IndoorShare);
 		const float DustTimes = GLookIndoorDust.GetValueOnGameThread() >= 0.0f ? GLookIndoorDust.GetValueOnGameThread() : Look.DustExtinction;
-		const float DustScale = FMath::Lerp(Look.VolumetricExtinction, Look.VolumetricExtinction * FMath::Max(DustTimes, 0.0f), IndoorShare);
-		const float SkyScatter = FMath::Lerp(1.0f, FMath::Max(Look.DustSkyScattering, 0.0f), IndoorShare);
+		// Under the trees the same goes for damp air (ShaftShare, SkySubsystemStorms.cpp): thicker, lit more by the sun and less by
+		// the sky, so the light through the leaves stands in shafts.
+		const float DustScale = FMath::Lerp(Look.VolumetricExtinction, Look.VolumetricExtinction * FMath::Max(DustTimes, 0.0f), IndoorShare) *
+			FMath::Lerp(1.0f, Look.ShaftExtinction, ShaftShare);
+		const float SkyScatter = FMath::Lerp(1.0f, FMath::Max(Look.DustSkyScattering, 0.0f), IndoorShare) * FMath::Lerp(1.0f, Look.ShaftSky, ShaftShare);
+		const float SunScatter = Look.SunVolumetricScattering * FMath::Lerp(1.0f, Look.ShaftSun, ShaftShare);
+		if (!FMath::IsNearlyEqual(Sun->VolumetricScatteringIntensity, SunScatter, 0.02f))
+		{
+			Sun->SetVolumetricScatteringIntensity(SunScatter);
+		}
 		if (!FMath::IsNearlyEqual(SkyLight->VolumetricScatteringIntensity, SkyScatter, 0.01f))
 		{
 			SkyLight->SetVolumetricScatteringIntensity(SkyScatter);
 		}
-		const FLinearColor Ambient = FLinearColor::White * FMath::Lerp(1.0f, FMath::Max(Look.DustAmbient, 0.0f), IndoorShare);
+		// Under a closed sky the haze is not lit by the blue above the clouds any more; its light is the veil's grey.
+		const FLinearColor OpenAir = FMath::Lerp(FLinearColor::White, Look.StormAirLight, FMath::Square(State.Overcast));
+		const FLinearColor Ambient = OpenAir * FMath::Lerp(1.0f, FMath::Max(Look.DustAmbient, 0.0f), IndoorShare);
 		if (!Fog->SkyAtmosphereAmbientContributionColorScale.Equals(Ambient, 0.01f))
 		{
 			Fog->SetSkyAtmosphereAmbientContributionColorScale(Ambient);
@@ -1163,6 +1223,12 @@ void USkySubsystem::UpdateLightning(const colony::Sim& Sim, float RealDelta)
 	{
 		return;
 	}
+	if (bStormClouds)
+	{
+		UpdateStormLightning(RealDelta);
+		return;
+	}
+	LastFlashKm = -1.0f;
 	if (State.bLightning)
 	{
 		NextFlashIn -= RealDelta;
@@ -1519,6 +1585,7 @@ void USkySubsystem::Tick(float DeltaTime)
 		LastWetnessSeconds = -1.0f;
 		Flashes = 0;
 		FlashAge = 99.0f;
+		LastFlashKm = -1.0f;
 	}
 	if (!Holder)
 	{
@@ -1547,7 +1614,12 @@ void USkySubsystem::Tick(float DeltaTime)
 		DayOfYear = FMath::Fmod(GSkyDayOfYear.GetValueOnGameThread(), SkyDaysPerYear);
 	}
 	UpdateIndoorShare(Sim, *Source, DeltaTime);
-	ApplyState(ComputeState(Sim, Hour, DayOfYear));
+	Scene = colony::skySceneOf(Sim.weather(), Sim.defs(), Seconds);
+	ShowStormAt(Sim);
+	FSkyState Next = ComputeState(Sim, Hour, DayOfYear);
+	AdjustAir(Next);
+	UpdateCanopyShare(Sim, *Source, DeltaTime);
+	ApplyState(Next);
 	WatchExposure(DeltaTime);
 	// The star dome stays centred on the camera, so the stars sit at the same place in the sky wherever it looks from.
 	if (StarDome && StarDome->IsVisible())
@@ -1565,6 +1637,7 @@ void USkySubsystem::Tick(float DeltaTime)
 
 	// The air moves in real time, and holds still while the game is paused.
 	const float Delta = Source->GetSpeed() > 0 ? FMath::Min(DeltaTime, 0.1f) : 0.0f;
+	UpdateStormClouds(Sim, *Source, Delta);
 	UpdateLightning(Sim, Delta);
 	UpdatePrecipitation(Sim, *Source, Delta);
 }

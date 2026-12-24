@@ -109,6 +109,12 @@ struct ConstructionNumbers {
     double earthWorkPerUnit = 51.0;
     int betweenWallsCells = 6;
     double earthMaxM = 6.0;
+    // Builders round a big part (ours; RimWorld has one builder a frame): a footprint of n x n cells takes n of them, at
+    // most this many. One of 4 cells or more has its builder walk round to another side `moveOnTimes` times as the work
+    // goes on. A side with fewer than `pocketCells` cells to walk to is one a wall would shut its builder into.
+    int maxBuilders = 4;
+    int moveOnTimes = 2;
+    int pocketCells = 400;
 };
 
 class COLONY_API Construction {
@@ -304,6 +310,14 @@ public:
     // over open air on an upper level (an upper floor) can also be worked from the level below,
     // under it or beside that.
     bool workCell(const CellRect& rect, CellPos from, CellPos& out) const;
+    // Where a builder stands at a frame (docs/design/construction.md "Builder spots"): a workCell none of the `others`
+    // (cells of the other builders at it) has, away from them where there is room, and outside a space the finished
+    // building would close. `moveOn`: the next spot, at least two cells from `from` and the others; false if there is none.
+    bool buildCell(Entity site, CellPos from, const std::vector<CellPos>& others, bool moveOn, CellPos& out) const;
+    // How many builders may work on a frame of this footprint at once.
+    int builderSlots(const CellRect& rect) const;
+    // What a building is mostly made of: its stuff, else the item it takes most of.
+    DefId mainMaterial(DefId def, DefId stuff) const;
     // A stacked wall's work cell (wallTopPerch): the nearest walkable cell beside the foot of a wall column whose top it
     // can stand on to reach `target`.
     bool wallTopWorkCell(CellPos target, CellPos from, CellPos& out) const;
@@ -347,6 +361,12 @@ public:
     int cancelEarthworks(const CellRect& area);
 
 private:
+    // Every cell workCell may choose from, in a fixed order (a cell can come twice).
+    template <typename F>
+    void eachWorkCell(const CellRect& rect, CellPos from, F&& take) const;
+    // Fewer than `pocketCells` cells can be walked to from `start` once `rect` is built over.
+    bool pocket(const CellRect& rect, CellPos start) const;
+
     // Open ground squeezed between walls near a new wall plan (inside an L, a corridor, between two
     // walls up to betweenWallsCells apart) is planned flat with them.
     void planBetweenWalls(const CellRect& rect);
@@ -360,7 +380,9 @@ private:
     bool wallLike(CellPos c) const;
     void indexSite(Entity site, bool add);
     // Puts `count` of an item def on the ground near a rect, in stacks (not inside the rect if `skipRect`).
+public:
     void dropNear(DefId item, int count, const CellRect& rect, bool skipRect = false);
+private:
     void clearFootprint(Entity building, const CellRect& rect, bool blocksMovement, bool standable);
     int stackLimit(DefId def) const;
 

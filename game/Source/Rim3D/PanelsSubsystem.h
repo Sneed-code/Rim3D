@@ -79,6 +79,7 @@ struct FPanelsStats
 	int32 WorkTabFrames = 0;
 	int32 ScheduleTabFrames = 0;
 	int32 ColonistPanelFrames = 0;
+	int32 BillDetailFrames = 0;
 	int32 BillPanelFrames = 0;
 	int32 LogPanelFrames = 0;
 	int32 ThermostatPanelFrames = 0;
@@ -103,7 +104,8 @@ struct FPanelsStats
  *   are doing, food and rest, mood with the thoughts behind it and the break lines, skills and
  *   passions, health (pain, bleeding, injuries, abilities) and their bed (which sends AssignBedCommand).
  * - Bills panel, with a work building (the stove) selected: its bills in order with mode, count,
- *   pause and remove, and a form to add one. Sends AddBill, SetBill and RemoveBillCommand.
+ *   pause, order and remove, and a form to add one; Details opens who may do it, from how far the ingredients come, where
+ *   the products go and which ingredients it may use. Sends AddBill, SetBill, MoveBill, SetBillOptions and RemoveBillCommand.
  * - Thermostat panel, with a heater or cooler selected (task U19): a slider for its target temperature (sent when
  *   let go), -1 and +1 buttons, the room's temperature now and a reset to the building's own limit. Sends
  *   SetThermostatCommand.
@@ -140,6 +142,13 @@ public:
 	// God mode: one run of a recipe comes out beside the bench at once (docs/design/god-mode.md).
 	void MakeInstantly(colony::Entity Building, const std::string& Recipe);
 	bool ChangeBill(colony::Entity Building, uint32 BillId, colony::BillMode Mode, int32 Count, bool bSuspended);
+	/** Replaces a bill's details (who may take it, where its ingredients come from and its products go...). */
+	bool SetBillOptions(colony::Entity Building, const colony::BillView& Bill);
+	/** Moves a bill to a place in the building's list (0 is tried first). */
+	bool MoveBill(colony::Entity Building, uint32 BillId, int32 Index);
+	/** The bill whose details window is open beside the bills panel, or 0. */
+	void OpenBillDetails(uint32 BillId) { DetailsBill = BillId; }
+	uint32 GetBillDetails() const { return DetailsBill; }
 	bool AssignBed(colony::Entity Bed, colony::Entity Pawn);
 	/** Sets a heater's or cooler's target temperature (SetThermostatCommand), or with `bClear` goes back to the def's own limit. False if the building has no thermostat (nothing is sent). */
 	bool SetThermostat(colony::Entity Building, float Celsius, bool bClear);
@@ -207,6 +216,8 @@ private:
 	/** The colonist bar's marks over one mugshot (sneed 2026-12-05). */
 	void DrawBarMarks(USimSubsystem& Bridge, const colony::ThingView& View, const ImVec2& Min, const ImVec2& Max, bool bSelected, float Scale);
 	void DrawBillsPanel(USimSubsystem& Bridge, const colony::ThingView& View, float Left, float Top, float Scale);
+	/** The window beside the bills panel with one bill's details (PanelsBillDetails.cpp). */
+	void DrawBillDetails(USimSubsystem& Bridge, const colony::ThingView& View, const colony::BillView& Bill, float Left, float Top, float Scale);
 	void DrawThermostatPanel(USimSubsystem& Bridge, const colony::ThingView& View, float Left, float Top, float Scale);
 	void DrawLog(USimSubsystem& Bridge, float Scale, float Margin);
 
@@ -220,6 +231,7 @@ private:
 	bool bWorkShowSkills = false;
 	/** GFrameCounter of the last frame the Work tab was drawn, to see it was closed in between. */
 	uint64 WorkTabLastFrame = 0;
+	bool bWorkAutoAssign = false;  // the Work tab shows the auto assign page instead of the squares
 	TArray<FColonyLogLine> Log;
 	/** Alert kinds turned off for good (shift right click), kept in the player's settings. */
 	TArray<FString> ExcludedKinds;
@@ -232,6 +244,7 @@ private:
 	int32 LastLogCountShown = 0;
 
 	// The "add a bill" form of the bills panel.
+	uint32 DetailsBill = 0;
 	int32 NewRecipe = 0;
 	int32 NewMode = 0;
 	int32 NewCount = 1;

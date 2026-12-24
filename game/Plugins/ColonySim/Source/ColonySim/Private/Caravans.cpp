@@ -300,6 +300,72 @@ double CaravanSystem::speedFactor(const Caravan& c) const {
     return rules_.zeroMassSpeedFactor + (rules_.fullMassSpeedFactor - rules_.zeroMassSpeedFactor) * load;
 }
 
+double CaravanSystem::travelSeconds(int from, int to, double speed) const {
+    if (from == to) {
+        return 0.0;
+    }
+    const std::vector<int> path = findPath(from, to, time_.season());
+    if (path.empty() || speed <= 0.0) {
+        return -1.0;
+    }
+    double moving = 0.0;
+    int at = from;
+    for (const int next : path) {
+        moving += stepSeconds(at, next, time_.season());
+        at = next;
+    }
+    moving /= speed;
+    // Hour by hour from now: it moves in the hours it doesn't rest.
+    const auto rests = [&](int64_t hour) {
+        const int h = static_cast<int>(hour % 24);
+        return rules_.restFromHour > rules_.restToHour ? (h >= rules_.restFromHour || h < rules_.restToHour)
+                                                       : (h >= rules_.restFromHour && h < rules_.restToHour);
+    };
+    const int restHours = (rules_.restToHour - rules_.restFromHour + 24) % 24;
+    const double hourSeconds = static_cast<double>(kSecondsPerHour);
+    // Whole days first, so a trip round the world is as quick to work out as one next door.
+    const double movingPerDay = static_cast<double>(24 - restHours) * hourSeconds;
+    const double wholeDays = std::floor(moving / movingPerDay);
+    moving -= wholeDays * movingPerDay;
+    double total = wholeDays * static_cast<double>(kSecondsPerDay);
+    int64_t hour = time_.seconds / kSecondsPerHour;
+    double leftInHour = static_cast<double>((hour + 1) * kSecondsPerHour - time_.seconds);
+    for (int guard = 0; guard < 72 && moving > 0.0; ++guard) {
+        if (rests(hour)) {
+            total += leftInHour;
+        } else {
+            const double part = std::min(moving, leftInHour);
+            moving -= part;
+            total += part;
+        }
+        ++hour;
+        leftInHour = hourSeconds;
+    }
+    return total;
+}
+
+int CaravanSystem::season() const { return time_.season(); }
+
+double CaravanSystem::foodDays(const Caravan& c) const {
+    const entt::registry& reg = things_.registry();
+    double perDay = 0.0;
+    for (const CaravanWalker& w : c.members) {
+        if (reg.valid(w.pawn) && reg.all_of<Needs, Thing>(w.pawn) && !health_.incapacitated(w.pawn)) {
+            perDay += defs_.get(reg.get<Thing>(w.pawn).def).number("race.foodPerDay", static_cast<double>(needs_.rules().defaultFoodPerDay));
+        }
+    }
+    double nutrition = 0.0;
+    for (const Entity item : c.items) {
+        if (!reg.valid(item) || !reg.all_of<Thing, StackCount>(item)) {
+            continue;
+        }
+        const DefId def = reg.get<Thing>(item).def;
+        nutrition += static_cast<double>(def.value < nutrition_.size() ? nutrition_[def.value] : 0.0f) *
+                     static_cast<double>(reg.get<StackCount>(item).count);
+    }
+    return perDay > 0.0 ? nutrition / perDay : 0.0;
+}
+
 bool CaravanSystem::restHour() const {
     const int h = time_.hourOfDay();
     return rules_.restFromHour > rules_.restToHour ? (h >= rules_.restFromHour || h < rules_.restToHour)
@@ -355,8 +421,8 @@ bool CaravanSystem::canJoin(Entity pawn, std::string& error) const {
     return true;
 }
 
-bool CaravanSystem::form(const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination, int& id,
-                         std::string& error) {
+bool CaravanSystem::checkForm(const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination, Caravan& c,
+                              std::string& error) const {
     if (world_ == nullptr || world_->startTile() < 0) {
         error = "there is no world map to travel";
         return false;
@@ -373,8 +439,8 @@ bool CaravanSystem::form(const std::vector<Entity>& pawns, const std::vector<Ent
         error = "there is no way to that tile";
         return false;
     }
-    entt::registry& reg = things_.registry();
-    Caravan c;
+    const entt::registry& reg = things_.registry();
+    c = Caravan{};
     c.id = nextId_;
     c.tile = world_->startTile();
     c.destination = destination == world_->startTile() ? -1 : destination;
@@ -415,6 +481,16 @@ bool CaravanSystem::form(const std::vector<Entity>& pawns, const std::vector<Ent
                 std::to_string(static_cast<int>(capacity)) + " kg the colonists can carry";
         return false;
     }
+    return true;
+}
+
+bool CaravanSystem::form(const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination, int& id,
+                         std::string& error) {
+    Caravan c;
+    if (!checkForm(pawns, items, destination, c, error)) {
+        return false;
+    }
+    entt::registry& reg = things_.registry();
     // The exit: the map edge facing the way it goes, reachable from the first member.
     // (A member still out past the edge, walking in, counts from the edge cell nearest it.)
     const Position& first = reg.get<Position>(c.members.front().pawn);
@@ -968,9 +1044,22 @@ void CaravanSystem::enterMap(Caravan& c) {
     Caravan facing = c;
     facing.destination = c.cameFrom != c.tile ? c.cameFrom : -1;
     CellPos centre{map_.width() / 2, map_.height() / 2, 0};
-    // The middle of the map (or any walkable cell near it) is what the entry must reach.
-    for (int r = 0; r < 64 && !map_.walkable(centre); ++r) {
-        centre.x = std::min(map_.width() - 1, centre.x + 1);
+    // The middle of the map (or the walkable cell nearest it: a mountain may stand there) is what the entry must reach.
+    if (!map_.walkable(centre)) {
+        const CellPos middle = centre;
+        bool found = false;
+        for (int ring = 1; ring <= std::max(map_.width(), map_.height()) / 2 && !found; ++ring) {
+            for (int dy = -ring; dy <= ring && !found; ++dy) {
+                const int step = std::abs(dy) == ring ? 1 : 2 * ring;  // the ring's own cells only
+                for (int dx = -ring; dx <= ring && !found; dx += step) {
+                    const CellPos near{middle.x + dx, middle.y + dy, 0};
+                    if (map_.inBounds(near) && map_.walkable(near)) {
+                        centre = near;
+                        found = true;
+                    }
+                }
+            }
+        }
     }
     const CellPos entry = exitCell(facing, centre);
     const CellPos at = entry.x >= 0 ? entry : centre;

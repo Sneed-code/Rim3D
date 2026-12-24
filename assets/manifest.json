@@ -100,8 +100,17 @@
       "reinstall": "python tools/terrain_textures.py, then \"C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe\" C:\\Dev\\Rim3D\\game\\Rim3D.uproject -run=TerrainMaterials -unattended -nosplash -AllowCommandletRendering"
     },
     {
+      "name": "Lab and grave model scans (ambientCG, MakeHuman)",
+      "source": "https://ambientcg.com, the surfaces named in tools/lab_grave/lab.py and tools/worker_mechs/kit.py, 2k JPG; the shape under the wrapped bodies: MakeHuman's base.obj and default weights, https://github.com/makehumancommunity/makehuman",
+      "licence": "CC0 (public domain), both",
+      "version": "as downloaded 2026-12-22",
+      "installedTo": "baked into the GLBs of Rim3D_Codex/<Name>/ (not in Git), then the usual codex-models and codex-art steps",
+      "usedFor": "vat bodies, serums, brood ichor, subcores, binder link, resonant seed, mass grave, pyre, wrapped bodies (docs/design/lab-grave-art.md)",
+      "reinstall": "copy the finished models from the project files qkc8rh/models/ to Rim3D_Codex, or run tools/lab_grave/make.py again"
+    },
+    {
       "name": "Stuff textures (ambientCG, Poly Haven)",
-      "source": "https://ambientcg.com and https://polyhaven.com, surfaces listed in assets/stuff_textures.json (wood: Poly Haven wood_planks; Bricks089, Bricks083, Bricks100, Bricks066, Marble012, MetalPlates013, MetalPlates004), 2k JPG colour, DirectX normal and roughness maps downloaded by tools/stuff_textures.py",
+      "source": "https://ambientcg.com and https://polyhaven.com, surfaces listed in assets/stuff_textures.json (wood: Poly Haven wood_planks; Bricks089, Bricks083, Bricks100, Bricks066, Marble012, MetalPlates014, MetalPlates004), 2k JPG colour, DirectX normal and roughness maps downloaded by tools/stuff_textures.py",
       "licence": "CC0 (public domain)",
       "version": "as downloaded 2026-10-29",
       "installedTo": "files in game/Content/ThirdParty/StuffTextures/ and the made textures and materials (M_Surface, MI_Surface_<surface>) in game/Content/Rim3D/Generated/Surfaces/ (neither in Git)",
@@ -269,6 +278,33 @@
       "installedTo": "game/Content/ThirdParty/BreakInside/ (not in Git); the BreakArt commandlet makes /Game/Rim3D/Generated/Breakable/Materials/MI_Inside_*",
       "usedFor": "the cracked faces of broken buildings (docs/design/breakage.md)",
       "reinstall": "tools/update.py runs the break-inside-textures and breakables steps"
+    },
+    {
+      "name": "Shared wear for furniture and machines (ambientCG)",
+      "source": "https://ambientcg.com scans named in tools/prop_detail.py",
+      "licence": "CC0 (public domain)",
+      "version": "as downloaded 2026-12-22, 1K",
+      "installedTo": "assets/raw/prop_detail/ (not in Git), imported to /Game/Rim3D/Generated/Guns by the GunArt commandlet",
+      "usedFor": "scratches, smears, grime, chips and rust on every furniture and machine model (docs/design/prop-surfaces.md)",
+      "reinstall": "python tools/prop_detail.py, then the GunArt commandlet with -List=assets/codex_art.json (tools/update.py does both)"
+    },
+    {
+      "name": "Dirt, litter and old furniture of places to explore (ours; ambientCG and Poly Haven scans)",
+      "source": "made by tools/site_pieces/ from the scans named in atlas.py and from the game's own models",
+      "licence": "models ours; scans CC0 (public domain)",
+      "version": "2026-12-22, 41 models SX_*",
+      "installedTo": "sneed's Rim3D_Codex folder (<Name>/<Name>.glb), then /Game/Rim3D/Generated/Buildings/SX_* and /Game/Rim3D/Generated/Sites/Materials by the codex-models and codex-art steps (none in Git)",
+      "usedFor": "docs/design/explore-sites.md \"Dressing\"",
+      "reinstall": "python3 tools/site_pieces/atlas.py <sheets> <scans>, python3 tools/site_pieces/build.py -- <Rim3D_Codex> <out> <sheets>, copy <out> into Rim3D_Codex"
+    },
+    {
+      "name": "Building parts for old places: pipes, beams, ceilings, tube lamps, a ship's skin (ours; Poly Haven scans)",
+      "source": "made by tools/site_pieces/structure_sheets.py and structure.py from the scans named there",
+      "licence": "models ours; scans CC0 (public domain)",
+      "version": "2026-12-22, 52 models ST_*",
+      "installedTo": "sneed's Rim3D_Codex folder (<Name>/<Name>.glb), then /Game/Rim3D/Generated/Buildings/ST_* and /Game/Rim3D/Generated/Sites/Materials by the codex-models and codex-art steps (none in Git)",
+      "usedFor": "docs/design/structure-kit.md",
+      "reinstall": "python3 tools/site_pieces/structure_sheets.py <sheets> <scans>, python3 tools/site_pieces/structure.py -- <out> <sheets>, copy <out> into Rim3D_Codex"
     }
   ]
 }

@@ -7,6 +7,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Power.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -69,6 +70,15 @@ bool Gas::blocks(CellPos c) const {
     const Passage p = map_.passage(c);
     if (p == Passage::Blocked) {
         return true;
+    }
+    // A vac barrier's film holds gas back while it is powered, though people walk and look through it (facilities.md).
+    if (p == Passage::Door) {
+        const Entity door = map_.buildingAt(c);
+        const entt::registry& reg = things_.registry();
+        if (door != kNoEntity && reg.valid(door) && reg.all_of<Thing, PowerPart>(door) &&
+            defs_.get(reg.get<Thing>(door).def).flag("building.barrier")) {
+            return reg.get<PowerPart>(door).powered;
+        }
     }
     // A closed door blocks sight (it has an obstacle height); an open one doesn't, and lets gas through.
     return p == Passage::Door && map_.obstacleDm(c) > 0;
@@ -237,6 +247,25 @@ void Gas::diffuse(int64_t now) {
         const int total = static_cast<int>(it->second.tox) + static_cast<int>(other.tox);
         it->second.tox = static_cast<uint8_t>((total + 1) / 2);
         other.tox = static_cast<uint8_t>(total / 2);
+        changed = true;
+    }
+    if (changed) {
+        ++changes_;
+    }
+}
+
+void Gas::clear(const std::vector<CellPos>& cells, int amount) {
+    bool changed = false;
+    for (const CellPos& c : cells) {
+        const auto it = c.level == 0 && map_.inBounds(c) ? cells_.find(map_.index(c)) : cells_.end();
+        if (it == cells_.end()) {
+            continue;
+        }
+        it->second.tox = static_cast<uint8_t>(std::max(0, static_cast<int>(it->second.tox) - amount));
+        it->second.smoke = static_cast<uint8_t>(std::max(0, static_cast<int>(it->second.smoke) - amount));
+        if (it->second.tox == 0 && it->second.smoke == 0) {
+            cells_.erase(it);
+        }
         changed = true;
     }
     if (changed) {

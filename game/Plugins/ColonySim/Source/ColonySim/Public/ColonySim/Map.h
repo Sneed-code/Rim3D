@@ -622,6 +622,7 @@ private:
     std::vector<Passage> passage_;
     std::vector<uint8_t> obstacle_;
     std::vector<uint8_t> trunk_;  // per ground cell, a standing trunk's radius in cm (0 none); empty until the first
+    void noteWalkable(CellPos c);  // the cell can be walked now, can't any more, or got or lost a door
     std::vector<uint8_t> tight_;  // per ground cell, the steps out of it too tight between trunks; empty until the first
     size_t trunkCount_ = 0;
     std::vector<uint8_t> fence_;  // per ground cell, 1 under a fence or fence gate; empty until the first

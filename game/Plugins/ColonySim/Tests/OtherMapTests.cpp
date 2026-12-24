@@ -8,6 +8,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Talents.h"
 #include "ColonySim/Social.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/World.h"
@@ -232,11 +233,22 @@ TEST_CASE("Other maps: colonists come home with what happened to them, and their
     OTHERMAP_REQUIRE(stays != kNoEntity && reg.all_of<Social>(stays) && reg.all_of<Social>(pawns[0]));
     reg.get<Social>(stays).bonds.push_back(Bond{BondKind::Lover, pawns[0], 0});
     reg.get<Social>(pawns[0]).bonds.push_back(Bond{BondKind::Lover, stays, 0});
+    sim.talents().states()[pawns[0]].xp = 400;  // talents go along and come home too
+    sim.talents().states()[pawns[0]].ranks["SteadyAim"] = 1;
     const int tile = otherMapVisit(sim, pawns, {});
     OTHERMAP_REQUIRE(tile >= 0);
     Sim* map = sim.otherMap(tile);
     OTHERMAP_REQUIRE(map != nullptr);
     // At home the lover's bond still names the one away.
+    int talented = 0;
+    for (const Entity v : otherMapVisitors(*map)) {
+        talented += map->talents().rank(v, "SteadyAim");
+        if (map->talents().state(v) != nullptr) {
+            map->talents().states()[v].xp = 700;
+        }
+    }
+    CHECK(talented == 1);
+    CHECK(sim.talents().state(pawns[0]) == nullptr);
     CHECK(sim.social().partner(stays) == pawns[0]);
     const std::vector<Entity> visitors = otherMapVisitors(*map);
     OTHERMAP_REQUIRE(visitors.size() == 2);
@@ -268,6 +280,9 @@ TEST_CASE("Other maps: colonists come home with what happened to them, and their
     CHECK(otherMapVisitors(*map).empty());
     CHECK(map->things().registry().view<const Colonist>().empty());
     OTHERMAP_REQUIRE(otherMapStepUntil(sim, EventType::CaravanEntered, 3 * kSecondsPerDay));
+    CHECK(sim.talents().rank(pawns[0], "SteadyAim") == 1);
+    OTHERMAP_REQUIRE(sim.talents().state(pawns[0]) != nullptr);
+    CHECK(sim.talents().state(pawns[0])->xp == 700);  // with what was learnt over there
     // The same colonists (same ids) are home, hurt as they were, the lovers still lovers.
     for (const Entity p : pawns) {
         CHECK(sim.things().spawned(p));
