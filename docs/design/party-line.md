@@ -53,11 +53,38 @@ and `TW_*` in `tools/towns/line.py`; what people wear in `tools/towns/wear.py`.
 The door: a ring of dark metal nobody has a name for, one lip of it curled the wrong way, with their own scaffolding, cable combs and spare ear pieces round it. It
 can be walked through, and nothing happens.
 
-## Monsters: one drawing, waiting for sneed
+## The Guess (sneed 2026-12-24: "rig that guess up", "fast fluid spider like")
 
-**The Guess** (`tools/party_line/guess.py`, picture by `show_guess.py`): it has heard thousands of people and seen none of them, so this is its guess at one.
-An ear in the place of a head with a mouth where the hole should be, a chest that is only a bellows, hands with seven fingers because nobody ever told it how many, and a
-fifth arm to hold the receiver. 2.75 m tall. Built from bones and flesh by rules, no picture or model of a living thing went in.
-Not in the game: no def, no skeleton, no moves. If sneed likes it, next are a rig, a walk, and one of them in the biggest raids only.
+It has heard thousands of people and seen none of them, so this is its guess at one. An ear in the place of a head with a mouth where the hole should be, a chest
+that is only a bellows, hands with seven fingers because nobody ever told it how many, and a fifth arm to hold the receiver, its cord torn off. 2.75 m tall. Built
+from bones and flesh by rules (`tools/party_line/guess.py`), no picture or model of a living thing went in.
+
+**When it comes** (`brings` on the faction in `Factions.json`, read by `Raids.cpp`; any faction may have one): only after a raid of `minPoints` 1500 and up, one of
+them, never with scouts or a siege. Its `cost` comes out of the raid's points. It follows `afterSeconds` (900, half a real minute) behind the people, belongs to no
+squad and hunts by itself. When the raid is beaten or has gone, it runs off the map; if there is no way out it fights on.
+
+**What it is** (`Things/PartyLine.json`, `race.intelligence: "Horror"`): `tireless` (flat out wherever it goes, no stamina, runs straight at prey in front of it
+without waiting for a plan), `sightless` (the dark doesn't slow it), `unfeeling` (no pain, no blood, never lies wounded). About 10 m a real second. It rakes with
+either hand and bites, a blow about every second; a tool's `windup` (5 steps) is its own time to the hit. It leaps 3 to 8 m.
+
+### How it moves
+
+Everything is one rule, in the game and in the film: the foot solver of the hive insects (`LegGait`, [insect-motion.md](insect-motion.md)) with rules of its own
+(`tools/party_line/guess_gait.json`, copied to `rig.gait` in `assets/animal_art.json`).
+
+- Steps get longer with speed instead of quicker (`reachFast`). A foot lifts while the one beside it is still coming down (`overlapFrom`), a step is over in 45 to
+  130 ms. A hand on the ground doesn't slide, turn or tip until it leaves (`flatFoot`); its fingers gather as it lifts and are thrown wide to land.
+- The body has weight: a sudden start, stop or turn swings it, and it settles in a tenth of a second (`surgeRate`, `surgeDamp`). The spine bends into a turn front
+  first, the neck whips on a dead stop and the ear stays level (`rig.carry`).
+- It looks ahead (`lookAhead`): the body rises before a crate, hands go on top of it, and an arm that can hardly reach any more steps at once. An arm goes round its
+  own neck (`turnClear`).
+- Blows (`acts.py`) start from whatever the body is doing. A rake lands in 0.15 s, a bite in 0.13 s, and the hand that struck comes down as the next step.
+- Its clips fade into one another in 0.07 s and it turns 900 degrees a second, where a machine takes 0.3 s and turns 110.
+
+`body.py` makes the mesh (59,641 triangles), skeleton (108 bones), weights and pictures; `moves.py` the ten clips at 60 pictures a second, and it fails if a foot
+slides more than 4 mm, a hand sinks more than 12 mm, a joint jumps or limbs go more than 14 mm into one another; `pack.py` the GLB; `film.py` the film.
+**On the PC**: `party-guess.tar.gz` goes into `Rim3D_Codex`, then the steps codex-models and animal-art.
+
+Its voice is the hive insects' for now.
 
 Tests: `Tests/CustomsTests.cpp`. Bench: `./build/simrun --faction-raids N --raid-faction PartyLine`.

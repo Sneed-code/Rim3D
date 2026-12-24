@@ -37,6 +37,8 @@ struct FSimLegCarry
 	FVector2D FingerDeg = FVector2D::ZeroVector;
 	/** It goes over what stands in its way: feet find the tops of low things, not only the ground. */
 	bool bClimbs = false;
+	/** Flesh, not a machine: it dies by its own clip and lies there, no sparks and no wreck. */
+	bool bFlesh = false;
 	/** Nothing about it is heavy: seconds its clips fade into one another and degrees a second it turns (0: like any other). */
 	float BlendSeconds = 0.0f;
 	float TurnDeg = 0.0f;

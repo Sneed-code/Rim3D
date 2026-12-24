@@ -740,6 +740,10 @@
     "RL_Handle_P"
    ]
   },
+  "PartyGuess": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Mech_Scyther": {
    "kind": "creature"
   },

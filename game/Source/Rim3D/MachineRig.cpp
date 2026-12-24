@@ -189,6 +189,7 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 		LegCarry.FingerDeg.Y = (*CarryJson)->TryGetNumberField(TEXT("fingerFar"), Number) ? Number : 0.0;
 		LegCarry.BlendSeconds = (*CarryJson)->TryGetNumberField(TEXT("blendSeconds"), Number) ? static_cast<float>(Number) : 0.0f;
 		LegCarry.TurnDeg = (*CarryJson)->TryGetNumberField(TEXT("turnDeg"), Number) ? static_cast<float>(Number) : 0.0f;
+		LegCarry.bFlesh = (*CarryJson)->HasField(TEXT("flesh"));
 		LegCarry.bClimbs = (*CarryJson)->HasField(TEXT("climbs"));
 	}
 	const TSharedPtr<FJsonObject>* SeverJson = nullptr;
