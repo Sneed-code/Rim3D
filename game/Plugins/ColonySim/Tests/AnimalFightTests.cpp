@@ -303,11 +303,11 @@ TEST_CASE("Animal fights: who of a pack or a herd comes first doesn't hang on th
         entt::registry& reg = sim->things().registry();
         std::vector<Entity> wolves;
         for (int i = 0; i < 4; ++i) {
-            wolves.push_back(fightSpawn(*sim, "TimberWolf", 40 + i, 40));
+            wolves.push_back(fightSpawn(*sim, "TimberWolf", 40.0f + static_cast<float>(i), 40));
         }
         std::vector<Entity> deer;
         for (int i = 0; i < 4; ++i) {
-            deer.push_back(fightSpawn(*sim, "Deer", 70 + i, 70));
+            deer.push_back(fightSpawn(*sim, "Deer", 70.0f + static_cast<float>(i), 70));
         }
         const Entity prey = fightSpawn(*sim, "Hare", 41, 41);
         fightSettle(*sim);
