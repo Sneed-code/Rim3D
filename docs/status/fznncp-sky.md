@@ -40,5 +40,9 @@ Fixed, each with a test:
     the colony's alarm went on and off with it all night, waking sleepers and turning back whoever helped the wounded.
 25. Somebody set down right against a tree past the map's edge could not take a step and starved there.
 26. The copper of a wire whose two ends were gone lay a metre further on in a loaded game, and the two games went their own ways.
+27. People out past the map's edge walked at twice their pace and could coast into the rock at the edge and stay in it for good.
+    They walk at their own pace, round trees by the shortest way and round the map's corners (docs/design/outland.md).
+28. A crowd round a live torn wire was still shocked again and again (fix 21 only helped who was alone), and people went back to a bed,
+    a building site or a meal beside it until they died. A shock throws them clear now and they keep away from what lies there.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
