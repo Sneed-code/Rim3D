@@ -501,6 +501,8 @@ TEST_CASE("Gatherings: the picture has the poles, the plates and what everybody 
     f.sim.stepMany(300);
     f.sim.writeSnapshot(shot);
     CHECK(playing("PartyMusic") == 1);
+    CHECK(playing("PartyDancePair") >= 2);
+    CHECK(playing("PartyDancePair") + playing("PartyDance") + playing("PartyDanceTwist") + playing("PartyDanceKick") + playing("PartyCheer") >= 4);
     GAT_REQUIRE(f.runUntil(6 * kSecondsPerHour, [&] { return f.party().actNow() == GatherAct::Mingle && f.party().current()->act == 2; }));
     f.sim.stepMany(300);
     f.sim.writeSnapshot(shot);

@@ -498,6 +498,13 @@ void SocialSystem::startKiss(Entity initiator, Entity recipient, const SocialInt
     if (reg.all_of<KissDate>(initiator) || reg.all_of<KissDate>(recipient)) {
         return;
     }
+    // At a feast or in the middle of the vows everybody keeps their place (docs/design/gatherings.md).
+    for (const Entity pawn : {initiator, recipient}) {
+        const Worker* worker = reg.try_get<Worker>(pawn);
+        if (worker != nullptr && worker->job.type == JobType::Party) {
+            return;
+        }
+    }
     const Position& pa = reg.get<Position>(initiator);
     const Position& pb = reg.get<Position>(recipient);
     const CellPos at = cellOf(pb);

@@ -80,14 +80,13 @@ An entry in `Gatherings.json`: `when` `holiday` and a `day`, `acts` out of Eat, 
 (`tools/towns/feast.py`), bunting (`PR_Line_Flags_*` of the pirate towns, stretched to fit, moving by the cloth rule), the meals' own models on the
 table, and light from the lanterns after dark. `Feast.Dress 0` turns it off.
 
-Moves that play: eating at a table and on one's feet, sitting, two talking, guitar, throwing (the horseshoe clip).
+Moves that play: eating at a table and on one's feet, sitting, two talking, guitar, throwing (the horseshoe clip), reading out, cheering, dancing
+alone (three kinds) and two dancing face to face. The dances, the speech and the cheer are from the CMU library (branch 58ea81).
 
 **Clips we lack.** Until we have them people stand and face each other:
 
-- a slow dance for two (`PairSlowDance` was recorded, but the partner spins in the tracking; it needs a new take or a repair),
-- dancing alone, two or three kinds,
-- raising a cup and drinking on one's feet,
-- clapping and cheering,
-- throwing a bucket of water, and being hit by one,
-- playing an instrument on one's feet, and a drum,
-- reading aloud from a paper.
+- a slow dance for two holding each other, for the couple,
+- clapping,
+- throwing a bucket of water, and being hit by one.
+
+Recorded but not used yet: `DrinkStanding` needs a cup that sits right in the hand, `PlayViolin` and `PlayDrums` need the instruments.

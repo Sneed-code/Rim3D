@@ -81,5 +81,11 @@
   {"defName": "PartyMusic", "order": 20, "jobs": ["Party"], "acts": ["Musician"], "seated": true, "clip": "Guitar", "tool": "Ukulele", "anchor": "seat", "enter": "SitDown", "exit": "StandUp"},
   {"defName": "PartyThrow", "order": 20, "jobs": ["Party"], "acts": ["Throw"], "clip": "Horseshoes", "rate": 0.8, "fadeIn": 0.35, "note": "Bolts at the pod plate on Dent Day."},
   {"defName": "PartyChat", "order": 41, "acts": ["Mingle", "Vows"], "apart": 1.182, "leadTurn": 27.0, "partnerTurn": -41.7, "clip": "PairChitchat", "partner": "PairChitchatB", "touches": [{"by": "lead", "hand": "left", "on": "Forearm", "side": "right", "from": 3.1, "to": 4.33}], "note": "Two who talk at a gathering, and the couple during the vows."},
-  {"defName": "PartySit", "order": 22, "jobs": ["Party"], "acts": ["Mingle", "Watch"], "seated": true, "clip": "SofaSit", "anchor": "seat", "enter": "SitDown", "exit": "StandUp"}
+  {"defName": "PartySit", "order": 22, "jobs": ["Party"], "acts": ["Mingle", "Watch", "Cheer", "Dance"], "seated": true, "clip": "SofaSit", "anchor": "seat", "enter": "SitDown", "exit": "StandUp"},
+  {"defName": "PartySpeak", "order": 20, "jobs": ["Party"], "acts": ["Speaker"], "clip": "GiveSpeech", "note": "Reads the names out, or marries the couple."},
+  {"defName": "PartyCheer", "order": 23, "jobs": ["Party"], "acts": ["Cheer"], "clip": "Cheer", "note": "Round the dancers, and behind whoever throws."},
+  {"defName": "PartyDance", "order": 23, "jobs": ["Party"], "acts": ["Dance"], "clip": "DanceStep", "variants": ["PartyDanceTwist", "PartyDanceKick"], "note": "Without a partner."},
+  {"defName": "PartyDanceTwist", "order": 23, "clip": "DanceTwist"},
+  {"defName": "PartyDanceKick", "order": 23, "clip": "DanceCharleston"},
+  {"defName": "PartyDancePair", "order": 41, "acts": ["Dance"], "apart": 1.4, "clip": "DanceSalsaLead", "partner": "DanceSalsa", "note": "Face to face and not touching: the two were not recorded together."}
 ]

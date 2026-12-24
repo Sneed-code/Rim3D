@@ -1311,11 +1311,12 @@ void GatheringSystem::seatEverybody(Gathering& g) {
             take(x, y);
         }
         std::vector<CellPos> floor = openRound(g.floor, 0, 4);
+        const int apart = act == GatherAct::Dance ? 3 : 2;  // dancers step about
         for (const auto& [x, y] : pairs) {
             for (const CellPos c : floor) {
                 const CellPos d{c.x + gap, c.y, c.level};
                 const bool room = openFloor(c) && openFloor(d) && std::none_of(places.begin(), places.end(), [&](const GatherPlace& p) {
-                    return p.with != kNoEntity && std::abs(p.cell.y - c.y) < 2 && (std::abs(p.cell.x - c.x) < 2 || std::abs(p.cell.x - d.x) < 2);
+                    return p.with != kNoEntity && std::abs(p.cell.y - c.y) < apart && (std::abs(p.cell.x - c.x) < apart || std::abs(p.cell.x - d.x) < apart);
                 });
                 if (!room || !sim_.jobs_->partyCellOk(x, c) || !sim_.jobs_->partyCellOk(y, d)) {
                     continue;
@@ -1421,6 +1422,20 @@ void GatheringSystem::seatEverybody(Gathering& g) {
             }
         }
         pairUp(1, 12);
+        // Every second one of the rest dances alone, the others stand round and cheer.
+        size_t alone = left.size() / 2;
+        for (const CellPos c : openRound(g.floor, 1, 5)) {
+            const bool room = alone > 0 && openFloor(c) && std::none_of(places.begin(), places.end(), [&](const GatherPlace& p) {
+                return std::abs(p.cell.x - c.x) < 3 && std::abs(p.cell.y - c.y) < 3;
+            });
+            if (!room) {
+                continue;
+            }
+            if (GatherPlace* p = put(left.front(), c, GatherRole::Guest)) {
+                gatherFace(*p, mx, my);
+                --alone;
+            }
+        }
         standRound(g.floor, 3, 8, GatherRole::Watcher);
     } else if (act == GatherAct::Splash) {
         pairUp(2, 20);

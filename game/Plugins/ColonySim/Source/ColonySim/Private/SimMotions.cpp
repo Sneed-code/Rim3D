@@ -66,7 +66,7 @@ const char* motionAct(const GatherPlace& place, GatherAct act) {
     switch (place.role) {
         case GatherRole::Musician: return "Musician";
         case GatherRole::Speaker: return "Speaker";
-        case GatherRole::Watcher: return "Watch";
+        case GatherRole::Watcher: return act == GatherAct::Dance || act == GatherAct::Throw ? "Cheer" : "Watch";
         case GatherRole::Guest:
         case GatherRole::Couple: break;
     }
