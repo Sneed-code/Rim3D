@@ -617,12 +617,11 @@ bool terrainDressSeat(const Map& map, const TerrainRules& r, const TerrainDressS
             }
             minLo = std::min(minLo, lo);
             maxHi = std::max(maxHi, hi);
+            if (maxHi - minLo > a.maxSpanM) {
+                return false;  // too steep under it, whatever the other points say
+            }
             minAdjusted = std::min(minAdjusted, lo - rz);
         }
-    }
-
-    if (maxHi - minLo > a.maxSpanM) {
-        return false;
     }
 
     // Check rotated 3D corners for overhanging a lip and for overlapping walkable cells.
@@ -1220,10 +1219,10 @@ bool terrainDressShorePiece(TerrainDressWriter& w, const TerrainRules::ShoreProp
             terrainDressGroundRange(map, x, y, lo, hi);
             minLo = std::min(minLo, lo);
             maxHi = std::max(maxHi, hi);
+            if (maxHi - minLo > p.maxSpanM) {
+                return false;
+            }
         }
-    }
-    if (maxHi - minLo > p.maxSpanM) {
-        return false;
     }
     float z = minLo - p.sinkFrac * height;
     const float reach = std::max(hx, hy) + 0.5f;
