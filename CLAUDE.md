@@ -30,6 +30,7 @@ expansions. The owner, sneed, does not program: Claude does all the work, sneed 
 7. **No plain materials (sneed's rule).** Everything drawn, down to bolts, has real grain, bumps and slight variation. Clean
    and dirty are separate: clean things stay clean but rich in detail, dirt needs a cause. Run
    `python3 tools/check_surfaces.py <model>` on every new model (`docs/design/micro-surfaces.md`).
+   **No clipping, by rule, never by hand** (`docs/design/no-clipping.md`): new clips must pass `tools/clipping/check.py`.
 8. **Keep this file under 150 lines.** Put detail in `docs/`.
 
 ## Layout

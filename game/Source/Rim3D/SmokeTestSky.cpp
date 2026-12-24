@@ -3,6 +3,9 @@
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 
@@ -12,6 +15,7 @@
 #include "SkySubsystem.h"
 #include "GroundSurfaceSubsystem.h"
 #include "WetnessSubsystem.h"
+#include "ClothSubsystem.h"
 #include "WindSubsystem.h"
 #include "SnowSubsystem.h"
 #include "TerrainSubsystem.h"
@@ -809,6 +813,68 @@ void USmokeTestSubsystem::BuildSkyPhases()
 	};
 	Phases.Add(WindPhase(TEXT("sky_wind_calm"), 0.0f));
 	Phases.Add(WindPhase(TEXT("sky_wind_storm"), 2.5f));
+
+	// Loose cloth (docs/design/cloth.md): up to six models with cloth hung up in a row, in a breeze and in a storm. The nearest
+	// must be simulated and moving, and none may tear itself up.
+	for (const TPair<const TCHAR*, float>& Blow : {TPair<const TCHAR*, float>(TEXT("sky_cloth_breezy"), 0.8f), TPair<const TCHAR*, float>(TEXT("sky_cloth_storm"), 2.5f)})
+	{
+		const TCHAR* const Name = Blow.Key;
+		FPhase Cloths = WindPhase(Name, Blow.Value);
+		const TFunction<void()> WindSetup = Cloths.Setup;
+		const TSharedRef<TArray<TWeakObjectPtr<AStaticMeshActor>>> Hung = MakeShared<TArray<TWeakObjectPtr<AStaticMeshActor>>>();
+		Cloths.Setup = [=, this]()
+		{
+			WindSetup();
+			const UClothSubsystem* const Cloth = GetWorld()->GetSubsystem<UClothSubsystem>();
+			if (!Cloth || !Cloth->HasAssets())
+			{
+				return;
+			}
+			USimSubsystem* const B = Bridge();
+			const FVector Eye = B->SimToWorld(State->Home.x + 0.5f, State->Home.y + 0.5f, 0);
+			const FRotator Way(0.0f, 60.0f, 0.0f);
+			TArray<FSoftObjectPath> Models = Cloth->GetModels();
+			const int32 Each = FMath::Max(1, Models.Num() / 6);
+			for (int32 N = 0; N < 6 && N * Each < Models.Num(); ++N)
+			{
+				UStaticMesh* const Mesh = Cast<UStaticMesh>(Models[N * Each].TryLoad());
+				const FVector At = Eye + Way.RotateVector(FVector(700.0, -750.0 + 300.0 * N, 0.0));
+				AStaticMeshActor* const Actor = Mesh ? GetWorld()->SpawnActor<AStaticMeshActor>(At, FRotator(0.0, 60.0 + 90.0, 0.0)) : nullptr;
+				if (Actor)
+				{
+					Actor->SetMobility(EComponentMobility::Movable);
+					Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+					Hung->Add(Actor);
+				}
+			}
+		};
+		Cloths.Verify = [=, this]()
+		{
+			const UClothSubsystem* const Cloth = GetWorld()->GetSubsystem<UClothSubsystem>();
+			Notes.Add(FString::Printf(TEXT("%s: %s"), Name, Cloth ? *Cloth->Describe() : TEXT("no UClothSubsystem")));
+			if (!Cloth || !Cloth->HasAssets())
+			{
+				Notes.Add(FString::Printf(TEXT("%s: skipped, no cloth models on this PC (art step cloth-art)"), Name));
+			}
+			else if (Hung->Num() > 0 && Cloth->GetLive() == 0)
+			{
+				Fail(FString::Printf(TEXT("%s: %d models hung up in front of the camera, but none of their cloth is simulated"), Name, Hung->Num()));
+			}
+			else if (Hung->Num() > 0 && (Cloth->GetMostMoved() <= 0.0f || Cloth->GetMostMoved() > 1.5f))
+			{
+				Fail(FString::Printf(TEXT("%s: the cloth's furthest point moved %.3f m in a frame"), Name, Cloth->GetMostMoved()));
+			}
+			for (const TWeakObjectPtr<AStaticMeshActor>& Actor : *Hung)
+			{
+				if (Actor.IsValid())
+				{
+					Actor->Destroy();
+				}
+			}
+			Hung->Reset();
+		};
+		Phases.Add(MoveTemp(Cloths));
+	}
 
 	FPhase Gale;
 	Gale.Name = TEXT("sky_wind_weather");

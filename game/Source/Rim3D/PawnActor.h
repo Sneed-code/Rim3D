@@ -15,7 +15,10 @@
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/PairFit.h"
+#include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
+
+#include <vector>
 
 #include "PawnActor.generated.h"
 
@@ -358,6 +361,10 @@ public:
 	bool GetDrawnHeadCentre(FVector& Out) const;
 	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
 	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** The sliders this body is drawn with, without its face's expression (BodyTubes::Of). */
+	TArray<TPair<FName, float>> GetShapeSliders() const;
+	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
+	bool GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::vector<unsigned char>& OutTrunk) const;
 	/** The last pair fit (smoke tests, notes). */
 	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
@@ -904,6 +911,8 @@ private:
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
 	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
 	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
+	/** Tells the body what to stay out of: itself, whoever it is with, what it rides. */
+	void UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;

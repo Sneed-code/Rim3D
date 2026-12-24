@@ -14,6 +14,9 @@
 #include "Retargeter/IKRetargeter.h"
 #include "CreatorPeople.h"
 #include "CrowdTiming.h"
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
+#include "BodyTubes.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
@@ -719,6 +722,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
 	HoldGlider();
+	UpdateUnclip(Bridge, Now);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bTossed || Now.thrown || Now.heldBy != colony::kNoEntity)
 	{
@@ -7517,6 +7521,79 @@ bool ASimPawnActor::GetFitBody(colony::pairfit::Body& Out) const
 	Out.size = 100.0 * GetBodyScale();
 	Out.girth = bHasLooks ? Looks.Weight : 0.0;
 	return true;
+}
+
+TArray<TPair<FName, float>> ASimPawnActor::GetShapeSliders() const
+{
+	TArray<TPair<FName, float>> Out;
+	if (MakeHumanMesh)
+	{
+		for (const TPair<FName, float>& One : MakeHumanMesh->GetMorphTargetCurves())
+		{
+			if (FMath::Abs(One.Value) >= 0.01f && !LiveFaceSet.Contains(One.Key) && !FaceBase.Contains(One.Key))
+			{
+				Out.Add(One);
+			}
+		}
+	}
+	return Out;
+}
+
+bool ASimPawnActor::GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::vector<unsigned char>& OutTrunk) const
+{
+	const USkeletalMesh* Asset = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	const BodyTubes::FBody* Mine = Asset ? BodyTubes::Of(*Asset, GetShapeSliders()) : nullptr;
+	if (!Mine)
+	{
+		return false;
+	}
+	BodyTubes::PlaceDrawn(*MakeHumanMesh, *Mine, Out);
+	OutTrunk = Mine->Trunk;
+	return !Out.empty();
+}
+
+void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	FUnclipInput Input;
+	const UWorld* World = GetWorld();
+	const USkeletalMesh* Asset = MakeHumanMesh->GetSkeletalMeshAsset();
+	if (!bRagdoll && World && Asset && UMakeHumanAnimInstance::UnclipReaches(*World, GetActorLocation()))
+	{
+		Input.Body = BodyTubes::Of(*Asset, GetShapeSliders());
+	}
+	if (Input.Body)
+	{
+		// Whoever it holds, hugs, tends or kisses: each gives way by half, but one that lies limp gives none.
+		const colony::MotionView* View = PawnMotionView(Bridge, Now);
+		const colony::Entity With = View && View->with != colony::kNoEntity ? View->with : PawnIsKissing(Bridge, Now) ? Now.talkWith : colony::kNoEntity;
+		const USimPawnSubsystem* Pawns = With != colony::kNoEntity ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
+		const ASimPawnActor* Partner = Pawns ? Pawns->FindPawn(With) : nullptr;
+		FUnclipInput::FOther Theirs;
+		if (Partner && Partner != this && FVector::DistSquared(Partner->GetActorLocation(), GetActorLocation()) < FMath::Square(300.0) && Partner->GetBodyTubes(Theirs.Tubes, Theirs.Trunk))
+		{
+			Theirs.Share = Partner->bRagdoll ? 1.0 : 0.5;
+			Input.Others.push_back(MoveTemp(Theirs));
+		}
+		// What it rides: legs beside the barrel, not in it. The hips stay in the saddle.
+		const USimAnimalSubsystem* Beasts = Now.mount != colony::kNoEntity ? World->GetSubsystem<USimAnimalSubsystem>() : nullptr;
+		const ASimAnimalActor* Beast = Beasts ? Beasts->FindAnimal(Now.mount) : nullptr;
+		const USkeletalMeshComponent* BeastMesh = Beast ? Beast->GetBody() : nullptr;
+		const USkeletalMesh* BeastAsset = BeastMesh ? BeastMesh->GetSkeletalMeshAsset() : nullptr;
+		if (const BodyTubes::FBody* Mount = BeastAsset ? BodyTubes::Of(*BeastAsset, TArray<TPair<FName, float>>()) : nullptr)
+		{
+			FUnclipInput::FOther Back;
+			BodyTubes::PlaceDrawn(*BeastMesh, *Mount, Back.Tubes);
+			Back.Trunk.assign(Back.Tubes.size(), 0);
+			Input.Others.push_back(MoveTemp(Back));
+		}
+		Input.bMayShift = !Anim->IsSeated() && Now.posture != colony::PawnPosture::Lie;
+	}
+	Anim->SetUnclip(MoveTemp(Input));
 }
 
 void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)
