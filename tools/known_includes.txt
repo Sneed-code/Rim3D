@@ -94,6 +94,7 @@ Engine/SimpleConstructionScript.h
 Engine/SkeletalMesh.h
 Engine/StaticMesh.h
 Engine/StaticMeshActor.h
+Engine/StaticMeshSourceData.h
 Engine/SubsurfaceProfile.h
 Engine/Texture.h
 Engine/Texture2D.h
@@ -234,6 +235,7 @@ Materials/MaterialExpressionVertexColor.h
 Materials/MaterialExpressionVertexInterpolator.h
 Materials/MaterialExpressionVertexNormalWS.h
 Materials/MaterialExpressionVertexTangentWS.h
+Materials/MaterialExpressionViewProperty.h
 Materials/MaterialExpressionVolumetricAdvancedMaterialInput.h
 Materials/MaterialExpressionVolumetricAdvancedMaterialOutput.h
 Materials/MaterialExpressionWorldPosition.h
