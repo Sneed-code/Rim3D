@@ -128,6 +128,7 @@ BodyMotionSystem::BodyMotionSystem(Things& things, Map& map) : things_(things), 
         c.from = std::max(0.0f, static_cast<float>(def.number("from", 0.0)));
         c.hitSeconds = static_cast<float>(def.number("hitSeconds", -1.0));
         c.handsAhead = blows != nullptr ? static_cast<float>(blows->number(("clips." + c.name).c_str(), 0.0)) : 0.0f;
+        c.weaponAfter = blows != nullptr ? static_cast<float>(blows->number(("after." + c.name).c_str(), 0.0)) : 0.0f;
         c.keepWhenDown = def.flag("keepWhenDown", false);
         const size_t n = def.count("root");
         for (size_t i = 0; i < n; ++i) {

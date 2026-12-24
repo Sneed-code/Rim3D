@@ -16,5 +16,6 @@ python3 timing.py [moveset]              # is the blade fastest at the hit?
 Setup once: `tools/mocap/pair/setup.sh` (bodies), then `blender -b -P tools/melee/extract.py -- clip.fbx ...` for the clips.
 After `melee_clips.py --root paths.json`: `roots.py paths.json Name ...` (paths into MotionClips.json), `hands.py --write`.
 
-It does not show: the walk or run cycle under upper-body clips (they glide there), the settle layer after a clip, arms
+A plain walk is drawn under upper-body clips (a stand-in, not the game's own run cycle; an "R" press starts at a sprint).
+It does not show: the settle layer after a clip, arms
 kept out of the body, both hands on a grip, hit pauses, camera, particles. Those need the PC.

@@ -42,7 +42,10 @@ struct COLONY_API MotionClip {
     float from = 0.0f;     // where in the animation the clip begins (a trimmed clip), seconds; the path starts there
     float seconds = 0.0f;  // length at play rate 1
     float hitSeconds = -1.0f;  // attacks: when the blow lands (clip seconds); -1 if none
-    float handsAhead = 0.0f;   // attacks: how far the hands are ahead of the body as the blow lands (Rules/BlowReach.json)
+    // Attacks (Rules/BlowReach.json, measured): how far the body (its hands, or a foot or knee stepped out further) is ahead
+    // of its middle as the blow lands, and how far ahead the weapon still lies while the body gets up out of it.
+    float handsAhead = 0.0f;
+    float weaponAfter = 0.0f;
     bool keepWhenDown = false;  // knockdowns and falls go on when the pawn is down; others stop
     std::vector<float> forward;
     std::vector<float> right;
