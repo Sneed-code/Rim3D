@@ -807,6 +807,7 @@ colony::SoundGender USoundSubsystem::GenderOf(colony::Entity Thing) const
 colony::SoundPerson USoundSubsystem::PersonOf(colony::Entity Thing) const
 {
 	colony::SoundPerson Person;
+	Person.id = SoundEntityId(Thing);
 	const USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetDefs())
 	{
@@ -1174,7 +1175,7 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	// One voice per pawn: a scream cuts that pawn's hit grunt short and is never cut by one; a grunt waits out its
 	// cooldown. Nobody else's sounds are touched.
 	FPawnVoice& Voice = PawnVoices.FindOrAdd(SoundEntityId(Play.entity));
-	const int32 Mood = Play.voice == colony::SoundVoice::Effort ? 0 : Play.voice == colony::SoundVoice::Anger ? 1 : Play.voice == colony::SoundVoice::Fear ? 2 : INDEX_NONE;
+	const int32 Mood = Play.voice == colony::SoundVoice::Effort ? 0 : Play.voice == colony::SoundVoice::Anger ? 1 : Play.voice == colony::SoundVoice::Fear ? 2 : Play.voice == colony::SoundVoice::Guard ? 3 : INDEX_NONE;
 	const bool bSpeaking = Sounds.IsValidIndex(Voice.Sound) && !Sounds[Voice.Sound].bDead && Sounds[Voice.Sound].VoiceOf == Play.entity;
 	const bool bScreaming = bSpeaking && Sounds[Voice.Sound].VoiceKind == colony::SoundVoice::Scream;
 	const TCHAR* Skip = nullptr;
@@ -1195,12 +1196,12 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	}
 	else if (Mood != INDEX_NONE)
 	{
-		// A strain, a shout or a gasp never talks over the pawn itself, nor does a whole warband shout as one.
+		// A grunt, a shout or a gasp never talks over the pawn itself, nor does a whole warband shout as one.
 		if (bSpeaking || Now - Voice.LastMoodAt[Mood] < Cue.CooldownS)
 		{
 			Skip = TEXT("mood sound while that pawn speaks or in its cooldown");
 		}
-		else if (Mood > 0 && Now - LastMoodAnyone < 0.35)
+		else if ((Mood == 1 || Mood == 2) && Now - LastMoodAnyone < 0.35)
 		{
 			Skip = TEXT("someone else just shouted or gasped");
 		}
@@ -1244,7 +1245,7 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	if (Mood != INDEX_NONE)
 	{
 		Voice.LastMoodAt[Mood] = Now;
-		LastMoodAnyone = Mood > 0 ? Now : LastMoodAnyone;
+		LastMoodAnyone = Mood == 1 || Mood == 2 ? Now : LastMoodAnyone;
 	}
 }
 

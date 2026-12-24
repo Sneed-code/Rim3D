@@ -307,8 +307,8 @@ private:
 	{
 		int32 Sound = -1;
 		double LastHitAt = -1.0e9;
-		/** Its last strain, shout and gasp (SoundVoice::Effort, Anger, Fear). */
-		double LastMoodAt[3] = {-1.0e9, -1.0e9, -1.0e9};
+		/** Its last grunt at its own blow, shout, gasp and grunt behind a guard (SoundVoice::Effort, Anger, Fear, Guard). */
+		double LastMoodAt[4] = {-1.0e9, -1.0e9, -1.0e9, -1.0e9};
 		/** The clip the pawn is saying, from when (real seconds, as it leaves the mouth) and at what pitch: lip sync
 		 *  reads this, not the sound, so a pawn out of hearing (its sound dropped) still moves its lips. */
 		TSharedPtr<const FSoundClip> SaidClip;

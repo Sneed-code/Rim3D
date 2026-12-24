@@ -1,8 +1,7 @@
 # The voices of the races
 
-Every race cries out in its own voice: a light hit, a bad hit, dying, lying hurt, straining at a blow, anger and fear.
-The sounds were made from free recordings and checked only by measurement (pitch, length, loudness, a program that names
-sounds). **Nobody had listened to them when this was written**; sneed judges them.
+Every race cries out in its own voice: a light hit, a bad hit, dying, lying hurt, anger, fear, and grunts at its own blows and
+behind a guard. sneed on the first set (2026-12-24): good, but some cut off quickly and a little tinny and robotic. This is the second.
 
 ## How a voice is made
 
@@ -25,15 +24,50 @@ The wavs are in Git, so nobody needs the raw recordings (the tool fetches them a
 Women of a deep-voiced race go down only `womenShare` of the way, so they still sound like women.
 No recording of a child, nor one by an uploader who says they are under 18, is used.
 
+## Whole, warm and human (sneed, 2026-12-24)
+
+- A take runs on into its own decay (`read`), whatever was cut is let down (`settle`), and a short dark room lies round it (`room`).
+- Pitch and throat move together, by speed alone. Shifting them apart, an even buzz and hard overdrive are what sounded like a machine;
+  roughness is an uneven flutter now (`flutter`), beside the clean voice.
+- `warm` lifts the chest and lets the shrill part down as far as it stands out.
+- **`faults` turns down** what ends or drops off abruptly, is thin, or beats evenly; the tool then tries again, and
+  `tools/tests/test_voices.py` checks every file. It found fault with 281 of the 682 sounds of the first set and none of these.
+- Sounds a classifier took for a robot or a child are listed under `remake` in `assets/sound_voices.json` with how many tries to skip.
+- No AI-made voices as sources, for humans neither (the Neon lines are out of these cues since the second round).
+- **No spoken words** (sneed heard someone say "roar"): run speech recognition over new takes; a shouted "no" is the only word left.
+- `fused` animals (panther, wolf, fox, cat, lizard) share one throat with the person: one swell, one colouring, the animal's rasp tears the
+  human voice (`fuse`). The other animals lie under the voice (`blend`).
+- **Harpies have four voices** (sneed: all but the fast trill, an even chance): `variants` on the Voices def. `SoundPerson::id` picks one
+  for life. Any race can have more voices this way.
+
+## Grunts in a fight (sneed, 2026-12-24)
+
+| Cue | When |
+|---|---|
+| `Attack` | its own light blow begins |
+| `Strong` | its own heavy blow begins |
+| `Vicious` | an execution, a critical blow (riposte, backstab, a stab at one lying down), or a blow that downs or kills: MeleeHit `count` 4 |
+| `Block` | a blow caught on its weapon or shield, or it leans its shield into somebody (`ShieldShoved`) |
+
+Each has a 1 in 3 chance. Once one of the first three is heard, that pawn gives none of the three for 10 s; `Block` has its own 10 s. The
+harder the blow, the louder and the farther it carries. Three takes each.
+
+## Pleading and the last breath
+
+`Plead` (wordless sobbing and begging; women 5 takes, men 3) and `Last` (choking on the last breath, 3) exist for every race. **Nothing in
+the sim plays them yet**: they are for the executions on downed people, whose own rules say who pleads and who stays silent. Never for
+anyone under 18. Little of the race's shaping is left in them, because a shaped sob soon sounds like laughter or a machine; every take was
+checked with a sound classifier for laughter, a sexual tone and robots.
+
 ## What the game does (`Sound.cpp`, `SoundSubsystem.cpp`)
 
 - `soundRaceCue` finds the cue: the Voices def with the lineage's name, else the one its lineage names in `voice`, else
   **Baseline: a new race sounds human until it gets a voice.**
-- A hit under `badHit` (14) damage is `Hurt`, from there `Pain`. Going down is `Pain`, a violent death `Death`, lying awake `Downed`.
-- **sneed's recordings stay**: human women keep theirs for light hits, going down, dying and lying hurt; human men for light hits,
-  going down and lying hurt.
-- `Effort` at a blow (sometimes; a heavy blow always), `Anger` when it spots an enemy, fights back, is cornered or goes berserk, `Fear`
-  when it runs for cover or dives from a grenade. These wait for silence, have a cooldown per pawn, and no two pawns shout within a third of a second.
+- A wound under `badHit` (14) damage is `Hurt`, from there, or when a part comes off, `Pain`, whatever made it. Going down is `Pain` (or what
+  the voice's `fall` names), a violent death `Death`, lying awake `Downed`. These replace the general `Pawn_Hurt` and `Pawn_Death`.
+- Humans are made from the game's older voice files where there are some (`sneed` in the list), and scream when they go down as when they are killed.
+- `Anger` when it spots an enemy, fights back, is cornered or goes berserk, `Fear`
+  when it runs for cover or dives from a grenade. All grunts, shouts and gasps wait for silence and have a cooldown per pawn; no two pawns shout or gasp within a third of a second.
 - **Children (under 18) make none of these sounds**, nor the general pain and death cries.
 - A big body speaks deeper (`sizePower`), everyone a little differently (`personal`), always the same for the same pawn.
 - No cue plays the same take twice in a row (all sounds, not only voices).
@@ -48,5 +82,5 @@ To share another race's voice, put `"voice": "<Race>"` on the lineage instead.
 
 ## The Guess
 
-`Guess_Idle`, `Guess_Hurt`, `Guess_Pain`, `Guess_Death`, `Guess_Effort`, `Guess_Anger`, `Guess_Fear`. The creature is not in the game yet;
-name them in its def's `visual.sound` (`idle`, `hurt`, `death`).
+`Guess_Idle`, `Guess_Hurt`, `Guess_Pain`, `Guess_Death`, `Guess_Effort`, `Guess_Strong`, `Guess_Vicious`, `Guess_Block`, `Guess_Anger`, `Guess_Fear`. Its def names
+them in `visual.sound`; `Strong`, `Vicious` and `Block` are not used yet.

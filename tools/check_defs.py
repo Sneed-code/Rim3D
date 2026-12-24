@@ -459,12 +459,16 @@ def check_sound_cues(defs_by_kind):
     # The voices of the races (docs/design/voices.md, soundRaceCue): a Voices def has its lineage's name, and its cues follow
     # from both. The Guess's cues wait for the Guess (docs/design/party-line.md).
     lineages = defs_by_kind.get("Lineages", {})
-    for name, (file, entry) in defs_by_kind.get("Voices", {}).items():
+    voices = defs_by_kind.get("Voices", {})
+    variants = {v for _, entry in voices.values() for v in entry.get("variants", [])}
+    for v in sorted(variants - set(voices)):
+        problems.append(f"Voices: variants name unknown Voices def '{v}'")
+    for name, (file, entry) in voices.items():
         if entry.get("abstract"):
             continue
-        if name not in lineages:
-            problems.append(f"{file}: Voices '{name}' is not the name of a Lineages def")
-        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Effort|Anger|Fear)", cue))
+        if name not in lineages and name not in variants:
+            problems.append(f"{file}: Voices '{name}' is neither the name of a Lineages def nor a variant of one that is")
+        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Anger|Fear|Attack|Strong|Vicious|Block|Plead|Last)", cue))
     for name, (file, entry) in lineages.items():
         if entry.get("voice") is not None and entry["voice"] not in defs_by_kind.get("Voices", {}):
             problems.append(f"{file}: Lineages '{name}' voice names unknown Voices def '{entry['voice']}'")

@@ -490,6 +490,7 @@ TEST_CASE("Souls: a light press at a man reeling from a broken guard is a ripost
             if (e.type == EventType::MeleeHit && e.thing == hero && e.message == "hit") {
                 hit = true;
                 amount = e.amount;
+                CHECK(e.count == 4);  // told as a critical blow, for the roar that goes with it (docs/design/voices.md)
             }
         }
     }
@@ -1009,9 +1010,11 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
     sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
     float lastGap = 0.5f;
     float worstJump = 0.0f;
+    int shoves = 0;
     for (int s = 0; s < 40; ++s) {
         sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
         sim->step();
+        for (const Event& e : sim->events()) shoves += e.type == EventType::ShieldShoved && e.thing == hero && e.target == foe ? 1 : 0;
         const Position& a = reg.get<Position>(hero);
         const Position& b = reg.get<Position>(foe);
         const float gap = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -1023,6 +1026,7 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
     CHECK(lastGap >= sim->melee().souls().shieldRoom - 0.02f);
     CHECK(worstJump <= 2.0f * sim->melee().souls().shieldPushPerStep + 0.05f);  // plus the walkers' own step apart
     CHECK(sim->melee().shieldPushes() > 0);
+    CHECK(shoves == 1);  // told once for the whole push, for its grunt
     // Behind the shield bearer nothing is pushed.
     const Entity friendBehind = soulsTestPawn(*sim, reg.get<Position>(hero).x - 0.55f, 30.5f, nullptr);
     const float bx = reg.get<Position>(friendBehind).x;
