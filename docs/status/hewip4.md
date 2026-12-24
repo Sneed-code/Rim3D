@@ -1,10 +1,12 @@
-# hewip4: a voice for every race (2026-12-24)
+# hewip4: a voice for every race, second round (2026-12-24)
 
-On top of `mks6fz-more`. Built in the cloud, **no PR until the line is clear, never compiled in Unreal, never listened to by anyone**.
+On top of `mks6fz-more` (which holds the first round). Built in the cloud, **no PR until the line is clear, never compiled in Unreal**.
 
-- 709 sounds in 191 cues for 14 races and the Guess, from 157 free recordings (CC0, CC BY; credits in `Sounds/CREDITS.txt`). 47 MB in Git and in memory.
-- Light and bad hits, dying, lying hurt, straining, anger, fear; pitch follows body size; children silent; no take twice in a row.
-- How it works and how to add a race: [voices.md](../design/voices.md). Listening files: project files `hewip4/`.
-- No art step and no file to copy: the sounds are in Git.
+- sneed liked the first set but heard abrupt endings and a tinny, robotic tone: all sounds made anew, with a check that turns such sounds down.
+- New: grunts at a light, strong and vicious blow and behind a guard or a shove, 3 each; 1 in 3 chance, 10 s wait (one for blows, one for guards).
+- Humans have the same full set now, made from sneed's recordings; harpies are human voices with a bird's trill.
+- The sim tells of a critical or felling blow (MeleeHit `count` 4) and of a shield shove (`ShieldShoved`).
+- How it works and how to add a race: [voices.md](../design/voices.md). Listening files: project files `hewip4/round2/`.
+- No art step and no file to copy: the sounds are in Git (about 62 MB; the first round's stay in its history).
 
-**For the PC test**: smoke `sound`. By ear is sneed's part.
+**For the PC test**: smokes `sound`, `melee`. By ear is sneed's part.

@@ -652,6 +652,7 @@ const char* eventTypeName(EventType type) {
         case EventType::MoundNews: return "MoundNews";
         case EventType::WildlifeNews: return "WildlifeNews";
         case EventType::ConvoyNews: return "ConvoyNews";
+        case EventType::ShieldShoved: return "ShieldShoved";
     }
     return "?";
 }

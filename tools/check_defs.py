@@ -464,7 +464,7 @@ def check_sound_cues(defs_by_kind):
             continue
         if name not in lineages:
             problems.append(f"{file}: Voices '{name}' is not the name of a Lineages def")
-        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Effort|Anger|Fear)", cue))
+        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Anger|Fear|Attack|Strong|Vicious|Block)", cue))
     for name, (file, entry) in lineages.items():
         if entry.get("voice") is not None and entry["voice"] not in defs_by_kind.get("Voices", {}):
             problems.append(f"{file}: Lineages '{name}' voice names unknown Voices def '{entry['voice']}'")

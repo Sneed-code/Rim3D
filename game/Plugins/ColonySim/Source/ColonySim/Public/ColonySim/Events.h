@@ -314,6 +314,7 @@ enum class EventType : uint8_t {
                      // still), `part` what it is made of (FlungStuff)
     ConvoyNews,      // goods on the road (docs/design/convoys.md): `message` a whole sentence for the player, `squad` the convoy's visit,
                      // `thing` who walks in front, `cell` where, `amount` below 0 bad news, above it good, `count` silver paid
+    ShieldShoved,  // `thing` leans its raised shield into `target` and drives it back: once when they meet, not again while they stay pressed
 };
 
 // What stopped a projectile (ProjectileHit).
@@ -486,7 +487,8 @@ struct Event {
     // `thing` and `def`; `target` the pawn struck (or the one aimed at if none was), `hit` Pawn, Armor
     // (deflected), Building or None, `part` and `amount` as for ProjectileHit, (x, y, z) where the
     // strike ended. Health events follow a hit. MeleeSwing `count`: 1 a heavy blow, 2 an execution (sneed 2026-12-01),
-    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off).
+    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off), 4: a critical blow (a riposte, a backstab, a
+    // stab at one on the ground) or one that downed or killed whom it struck.
     // RaidArrived: `squad` its id, `message` the Factions def, `count` its pawns, `amount` its raid
     // points, `cell` where it walked in. SquadChanged: `squad`, `message` the new state ("Advance",
     // "Hold", "FallBack", "Rout", or "gave up" for a rout because time ran out), `count` its pawns.

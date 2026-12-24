@@ -757,6 +757,9 @@ private:
     uint64_t blocks_ = 0;
     uint64_t armBlocks_ = 0;
     uint64_t guardBreaks_ = 0;
+    // When each shield last pushed somebody (only for telling a new shove from the same one going on: not saved).
+    static constexpr int64_t kShoveApartSteps = 30;
+    std::unordered_map<Entity, int64_t> shoving_;
     uint64_t shieldPushes_ = 0;
     uint64_t fightPushes_ = 0;
     uint64_t ripostes_ = 0;

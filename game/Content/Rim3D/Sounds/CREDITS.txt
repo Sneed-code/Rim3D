@@ -108,7 +108,7 @@ cues/IS_Shot_*/, cues/IS_Reload/, cues/IS_Turret_Turn/, cues/IS_Engine_Loop/ | l
 
 == The races' voices (made by tools/sounds/voices.py from assets/sound_voices.json) ==
 cues/Voice_<race>_<F or M>_<kind>/*.wav, cues/Guess_*/*.wav | shifted, roughened and layered from the recordings below (Freesound, through the
-FSD50K data set, E. Fonseca et al., https://zenodo.org/records/4060432) and from this game's own Voice_FemHit and Voice_FemDowned
+FSD50K data set, E. Fonseca et al., https://zenodo.org/records/4060432) and from the older Voice_* files of this game
 women_scream_AAA | thanvannispen | CC BY 3.0 | https://freesound.org/s/9429/
 woman_Yvonne_screams_painfully | thanvannispen | CC BY 3.0 | https://freesound.org/s/9435/
 dinosaur1 | reinsamba | CC BY 3.0 | https://freesound.org/s/15025/
@@ -264,5 +264,24 @@ Male grunt.MP3 | SoundsForHim | CC0 1.0 | https://freesound.org/s/399626/
 Warcry Yarghh! - British Male | theuncertainman | CC BY 3.0 | https://freesound.org/s/402645/
 Cat, Screaming, A | InspectorJ | CC BY 3.0 | https://freesound.org/s/415209/
 male grunt | lipalearning | CC0 1.0 | https://freesound.org/s/427972/
-86-Murmur Of Effort | Leoctiurs | CC BY 3.0 | https://freesound.org/s/428259/
 LFS_Vox8 | xtrgamr | CC BY 3.0 | https://freesound.org/s/432875/
+low OOOH | Reitanna | CC0 1.0 | https://freesound.org/s/242698/
+rough grunt | Reitanna | CC0 1.0 | https://freesound.org/s/252231/
+Male Grunts | Kodack | CC0 1.0 | https://freesound.org/s/256603/
+Grunts | AbuNijmeh | CC0 1.0 | https://freesound.org/s/319104/
+Random Grunting | jlaclare | CC0 1.0 | https://freesound.org/s/329908/
+Female vocal pack 1 | anaphy | CC BY 3.0 | https://freesound.org/s/337632/
+MaleGrunt_Far_bip | passAirmangrace | CC BY 3.0 | https://freesound.org/s/340916/
+oh GAAAAAAAAAAAWD!! | Reitanna | CC0 1.0 | https://freesound.org/s/343872/
+ahjesusffff | Reitanna | CC0 1.0 | https://freesound.org/s/343887/
+another loud NO | Reitanna | CC0 1.0 | https://freesound.org/s/343891/
+YEAOH! | Reitanna | CC0 1.0 | https://freesound.org/s/343957/
+D'OH! | Reitanna | CC0 1.0 | https://freesound.org/s/343960/
+AOOHa | Reitanna | CC0 1.0 | https://freesound.org/s/343962/
+HEEH! | Reitanna | CC0 1.0 | https://freesound.org/s/343964/
+GET OOOOOFF!!! | Reitanna | CC0 1.0 | https://freesound.org/s/343965/
+DAMN YOU!! | Reitanna | CC0 1.0 | https://freesound.org/s/343967/
+tantrum! okay then | Reitanna | CC0 1.0 | https://freesound.org/s/343976/
+troll heh | Reitanna | CC0 1.0 | https://freesound.org/s/343981/
+low no | Reitanna | CC0 1.0 | https://freesound.org/s/344047/
+Grunts | ckvoiceover | CC BY 3.0 | https://freesound.org/s/401340/

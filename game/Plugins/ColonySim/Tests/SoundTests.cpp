@@ -1029,10 +1029,7 @@ TEST_CASE("voices: every lineage has a voice, every voice its cues") {
         const Def& race = db.get(id);
         for (const SoundGender gender : {SoundGender::Female, SoundGender::Male}) {
             if (gender == SoundGender::Male && race.flag("womenOnly")) continue;
-            const bool human = race.defName() == "Baseline";
-            for (const char* kind : {"Hurt", "Pain", "Death", "Downed", "Effort", "Anger", "Fear"}) {
-                const std::string k = kind;
-                if (human && (k == "Hurt" || k == "Downed" || k == "Death")) continue;  // sneed's recordings, by the Human def
+            for (const char* kind : {"Hurt", "Pain", "Death", "Downed", "Anger", "Fear", "Attack", "Strong", "Vicious", "Block"}) {
                 CHECK_MESSAGE(!soundRaceCue(db, race.defName(), gender, kind).empty(), race.defName() << " " << kind);
             }
         }
@@ -1069,17 +1066,14 @@ TEST_CASE("voices: a race cries out in its own voice, a child never") {
     };
     // The cue a hit of this size brings out, over many hits.
     const auto hit = [&](float amount) {
-        Event mh;
-        mh.type = EventType::MeleeHit;
-        mh.def = db.idOf("Things", "Melee_Club");
-        mh.message = "hit";
-        mh.hit = ProjectileHitKind::Pawn;
-        mh.target = pawn;
-        mh.amount = amount;
+        Event wound;
+        wound.type = EventType::PawnInjured;
+        wound.thing = pawn;
+        wound.amount = amount;
         std::string cue;
         for (int i = 0; i < 60; ++i) {
-            mh.x = static_cast<float>(i) * 0.37f;
-            for (const SoundPlay& p : voices(mh)) cue = p.cue;
+            wound.cell.x = i;
+            for (const SoundPlay& p : voices(wound)) cue = p.cue;
         }
         return cue;
     };
@@ -1117,25 +1111,53 @@ TEST_CASE("voices: a race cries out in its own voice, a child never") {
     died.message = "hypothermia";
     CHECK(voices(died).empty());
     died.message = "blood loss";
-    // Straining: sometimes at a light blow (Unreal rolls), always at a heavy one.
+    // A grunt at one blow in three (Unreal rolls), by how hard it is.
     const auto light = voices(swing);
     if (light.size() != 1) { CHECK(light.size() == 1); return; }
-    CHECK(light[0].cue == "Voice_Orcoid_M_Effort");
+    CHECK(light[0].cue == "Voice_Orcoid_M_Attack");
     CHECK(light[0].voice == SoundVoice::Effort);
-    CHECK(light[0].chance < 1.0f);
+    CHECK(light[0].chance == doctest::Approx(1.0 / 3.0).epsilon(0.01));
     swing.count = 1;
-    CHECK(voices(swing).at(0).chance == 1.0f);
+    CHECK(voices(swing).at(0).cue == "Voice_Orcoid_M_Strong");
+    CHECK(voices(swing).at(0).chance == light[0].chance);
+    swing.count = 2;
+    CHECK(voices(swing).at(0).cue == "Voice_Orcoid_M_Vicious");
+    // A blow that fells somebody is roared at by the one who struck; one on a guard is grunted at by the one behind it.
+    Event blow;
+    blow.type = EventType::MeleeHit;
+    blow.def = swing.def;
+    blow.thing = pawn;
+    blow.hit = ProjectileHitKind::Pawn;
+    blow.message = "hit";
+    CHECK(voices(blow).empty());
+    blow.count = 4;
+    CHECK(voices(blow).size() == 1);
+    CHECK(has(voices(blow), "Voice_Orcoid_M_Vicious"));
+    blow.count = 0;
+    blow.thing = kNoEntity;
+    blow.target = pawn;
+    blow.message = "blocked";
+    CHECK(has(voices(blow), "Voice_Orcoid_M_Block"));
+    CHECK(voices(blow).at(0).voice == SoundVoice::Guard);
+    Event shove;
+    shove.type = EventType::ShieldShoved;
+    shove.thing = pawn;
+    CHECK(has(voices(shove), "Voice_Orcoid_M_Block"));
+    // The waits: one for all three blows, the same length whichever was heard, and one for the guard.
+    for (const char* kind : {"Attack", "Strong", "Vicious", "Block"}) {
+        CHECK(db.find("SoundCues", std::string("Voice_Orcoid_M_") + kind)->number("cooldown", 0.0) == 10.0);
+    }
 
-    // Human women keep sneed's own recordings for a light hit, going down and dying; human men for the first two.
+    // Humans have a voice made from sneed's own recordings, and scream as they go down.
     who.lineage = "Baseline";
     gender = SoundGender::Female;
-    CHECK(hit(8.0f) == "Voice_FemHit");
+    CHECK(hit(8.0f) == "Voice_Baseline_F_Hurt");
     CHECK(hit(20.0f) == "Voice_Baseline_F_Pain");
-    CHECK(has(voices(down), "Voice_FemScream"));
-    CHECK(has(voices(died), "Voice_FemScream"));
-    CHECK(has(play(hurt), "Pawn_Hurt"));
+    CHECK(has(voices(down), "Voice_Baseline_F_Death"));
+    CHECK(has(voices(died), "Voice_Baseline_F_Death"));
+    CHECK(!has(play(hurt), "Pawn_Hurt"));
     gender = SoundGender::Male;
-    CHECK(has(voices(down), "Voice_MaleScream"));
+    CHECK(has(voices(down), "Voice_Baseline_M_Death"));
     CHECK(has(voices(died), "Voice_Baseline_M_Death"));
 
     // A child is silent through all of it.
@@ -1145,14 +1167,14 @@ TEST_CASE("voices: a race cries out in its own voice, a child never") {
         who.lineage = race;
         CHECK(hit(8.0f).empty());
         CHECK(hit(20.0f).empty());
-        for (const Event* e : {&down, &died, &hurt, &swing, &cornered, &dive}) CHECK(voices(*e).empty());
+        for (const Event* e : {&down, &died, &hurt, &swing, &cornered, &dive, &blow, &shove}) CHECK(voices(*e).empty());
         CHECK(!has(play(hurt), "Pawn_Hurt"));
         CHECK(!has(play(died), "Pawn_Death"));
         CHECK(soundDownedVoice(db, body, SoundGender::Female, who).empty());
     }
     who.child = false;
     CHECK(soundDownedVoice(db, body, SoundGender::Female, who) == "Voice_Orcoid_F_Downed");
-    CHECK(soundDownedVoice(db, body, SoundGender::Female, SoundPerson{}) == "Voice_FemDowned");
+    CHECK(soundDownedVoice(db, body, SoundGender::Female, SoundPerson{}) == "Voice_Baseline_F_Downed");
 }
 
 TEST_CASE("voices: a bigger body speaks deeper, and nobody quite like the next") {

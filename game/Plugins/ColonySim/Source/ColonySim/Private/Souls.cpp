@@ -1947,6 +1947,18 @@ void MeleeSystem::soulsShieldRoom() {
             }
             if (moved) {
                 ++shieldPushes_;
+                // Told once when they meet, for its sound.
+                const int64_t met = now();
+                const auto [last, first] = shoving_.try_emplace(pawn, met);
+                if ((first || met - last->second > kShoveApartSteps) && events_ != nullptr) {
+                    Event e;
+                    e.type = EventType::ShieldShoved;
+                    e.thing = pawn;
+                    e.target = other;
+                    e.cell = cellOf(a);
+                    events_->push_back(std::move(e));
+                }
+                last->second = met;
             }
         }
     }

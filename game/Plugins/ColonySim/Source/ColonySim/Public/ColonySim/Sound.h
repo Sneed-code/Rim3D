@@ -28,9 +28,11 @@ enum class SoundVoice : uint8_t {
     Hit,     // a grunt at a hard melee hit; Unreal plays at most one per pawn every `cooldown` seconds (the cue def's)
     Scream,  // downed or killed: no cooldown, cuts that pawn's hit grunt, never cut by one
     Moan,    // lying downed and awake (Unreal, now and then): plays only when that pawn is silent, cut by any other voice
-    Effort,  // straining at a blow: only when that pawn is silent, at most once every `cooldown` seconds
+    Effort,  // a grunt at its own blow, light, strong or vicious: only when that pawn is silent, and none of the three
+             // again for `cooldown` seconds after one was heard
     Anger,   // a shout as it turns on someone: as Effort
     Fear,    // a gasp as it runs or dives: as Effort
+    Guard,   // a grunt as it blocks a blow or shoves: as Effort, with a wait of its own
 };
 
 // The gender of a pawn for its voice: no voice for Unknown (animals, mechanoids, things).
@@ -101,7 +103,7 @@ COLONY_API void soundForEvent(const DefDatabase& db, const Event& event, const S
                               const SoundPersonOf& personOf = {});
 
 // The race's cue for one kind of cry (docs/design/voices.md): `Voice_<Voices def>_<F|M>_<kind>`, kind one of Hurt, Pain,
-// Death, Downed, Effort, Anger, Fear. The Voices def is the lineage's namesake, or the one its `voice` field names, or
+// Death, Downed, Anger, Fear, Attack, Strong, Vicious, Block. The Voices def is the lineage's namesake, or the one its `voice` field names, or
 // Baseline (a new race sounds human until it gets a voice). Empty if that voice has no such cue.
 COLONY_API std::string soundRaceCue(const DefDatabase& db, const std::string& lineage, SoundGender gender, const char* kind);
 
