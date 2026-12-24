@@ -347,6 +347,8 @@ public:
 	bool HasGliderModel() const { return GliderFrame && GliderSailStill; }
 	bool HasLiveSail() const { return GliderSailLive != nullptr; }
 	bool GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const;
+	/** How much further its muzzle comes forward than a person's nose, cm: a kiss keeps that much more between the heads. */
+	float GetMuzzleReach() const;
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
@@ -637,6 +639,8 @@ private:
 	colony::FlightPoseIn FlightLast;
 	colony::FlightPose FlightPose;
 	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
+	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1
+	double FlightClock = -1.0;    // the sim's seconds at the last look, for that beat; -1 not in the air
 	// Under a glider (PawnGlider.cpp, docs/design/gliders.md).
 	bool PlaceUnderGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Feet, bool bAtOnce, float DeltaTime);
 	void HoldGlider();
