@@ -248,6 +248,7 @@
       "what": "Check the Concord's finished suits, weapons and robot and lay them out for the import",
       "inputs": ["tools/imperial/install_pack.py", "assets/concord_art.json"],
       "raw": ["{codex}/_claude_concord"],
+      "makes": ["assets/raw/concord", "assets/raw/suits"],
       "needs": ["codex"],
       "run": [{"python": ["tools/imperial/install_pack.py", "{codex}/_claude_concord"]}]
     },
