@@ -1980,7 +1980,9 @@ void RaidSystem::leaveMap(Entity pawn) {
                 e.message = home ? "taken home" : "left the map";
                 events_->push_back(std::move(e));
             }
-            if (own || !home || !keeper_ || !keeper_(people->defName(), nest, loot)) {
+            const bool kept = !own && (home ? keeper_ && keeper_(people->defName(), nest, loot)
+                                            : people != nullptr && taker_ && taker_(people->defName(), loot));
+            if (!kept) {
                 removeForGood(loot);
             }
         } else if (reg.valid(loot)) {

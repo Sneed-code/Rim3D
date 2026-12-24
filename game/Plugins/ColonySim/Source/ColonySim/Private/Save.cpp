@@ -62,6 +62,8 @@
 #include "ColonySim/Glide.h"
 #include "ColonySim/WorkFlights.h"
 #include "ColonySim/Nests.h"
+#include "ColonySim/Customs.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/Gas.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Floors.h"
@@ -869,6 +871,8 @@ struct SaveData {
     TradeState trade;                  // section "trade" (C23)
     std::string towns;                 // section "towns": the town brain's save text, only with towns (town-ai.md)
     ArenaState arena;                  // section "arena"
+    CustomsState customs;              // section "customs" (docs/design/customs.md)
+    CallerState caller;                // section "caller" (docs/design/party-line.md)
     bool hasNarrator = false;          // section "narrator" (T1); older saves keep the narrator off
     NarratorState narrator;
     bool hasDisasters = false;         // section "disasters" (T3); older saves have none on
@@ -5686,6 +5690,41 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("waves", g.waves);
         });
     });
+    ar.section("customs", 1, [&] {  // docs/design/customs.md
+        ar.list("said", d.customs.said, [&](CustomRemark& r) {
+            ar.text("faction", r.faction);
+            ar.value("mind", r.mind);
+            ar.value("at", r.at);
+        });
+        ar.list("dead", d.customs.dead, [&](CustomDead& c) {
+            ar.value("body", c.body);
+            ar.text("faction", c.faction);
+            ar.text("name", c.name);
+            ar.value("at", c.at);
+        });
+        ar.list("looked", d.customs.looked, [&](uint32_t& v) { ar.value(nullptr, v); });
+        ar.value("day", d.customs.day);
+    });
+    ar.section("caller", 1, [&] {  // docs/design/party-line.md
+        CallerState& c = d.caller;
+        ar.list("marks", c.marks, [&](CallerMark& m) {
+            ar.value("pawn", m.pawn);
+            ar.value("lastCall", m.lastCall);
+            ar.value("told", m.told);
+            ar.require(m.told >= 0 && m.told < 1000, "the save file has a bad call");
+        });
+        ar.list("taken", c.taken, [&](CallerTaken& t) {
+            ar.value("pawn", t.pawn);
+            ar.value("goneAt", t.goneAt);
+            ar.value("backAt", t.backAt);
+        });
+        ar.value("door", c.door);
+        ar.value("doorTold", c.doorTold);
+        ar.value("night", c.night);
+        ar.value("calls", c.calls);
+        ar.value("restDay", c.restDay);
+        ar.require(std::isfinite(c.door) && c.door <= 1.0f && c.doorTold >= 0 && c.doorTold < 1000, "the save file has a bad door");
+    });
     ar.section("arena", 1, [&] {  // the city's pit (docs/design/arena.md)
         ArenaState& a = d.arena;
         ar.value("visit", a.visit);
@@ -8854,6 +8893,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.craftingState = sim.crafting_->state();
     d.trade = sim.trade_->state();
     d.arena = sim.arena_->state();
+    d.customs = sim.customs_->state();
+    d.caller = sim.caller_->state();
     for (const OtherMap& m : sim.otherMaps_) {
         d.maps.push_back(SaveOtherMap{m.tile, m.madeAt, saveSim(*m.sim)});
     }
@@ -9309,6 +9350,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         loaded.sim->trade_->setEconomy(sim.economy_.get(), m.tile);
+        loaded.sim->caller_->setOwner(sim.caller_.get());
         loaded.sim->shareStarshipDeck(sim);
         loaded.sim->shareThreat(sim);
         loaded.sim->shareStory(sim);
@@ -9495,6 +9537,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.facilities_->restoreMechOrder(d.mechOrder);
     sim.riding_->restore(d.riding);
     sim.nests_->restore(d.nests);
+    sim.customs_->restore(d.customs);
+    sim.caller_->restore(d.caller);
     if (!sim.aircraft_->restore(d.aircraft, error)) {
         return false;
     }

@@ -17,6 +17,7 @@ namespace colony {
 
 class CombatSystem;
 class Economy;
+class CustomsSystem;
 class FighterSystem;
 class HealthSystem;
 class JobSystem;
@@ -412,6 +413,10 @@ public:
     // ---- People (docs/design/slave-market.md) ----
     const SlaveMarketRules& marketRules() const { return marketRules_; }
     void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
+    // What each faction likes, wears and keeps (docs/design/customs.md).
+    void setCustoms(CustomsSystem* customs) { customs_ = customs; }
+    // What a gift of so many of `def` counts for with `faction`, in silver; `say` gathers what they say about it.
+    double giftWorth(const std::string& faction, const Def& def, int count, std::string* say = nullptr) const;
     // Whether this visit's trader buys people from the colony (`colonySells`) or sells them. Never a ship.
     bool dealsInPeople(const Visit& visit, bool colonySells) const;
     // The people of the visit that are for sale, in id order.
@@ -531,6 +536,7 @@ private:
     SlaveMarketRules marketRules_;
     SlaveMarketSpots market_;
     PrisonerSystem* prisoners_ = nullptr;
+    CustomsSystem* customs_ = nullptr;
     TradeState state_;
     const TalentSystem* talents_ = nullptr;
     LandingSystem* landing_ = nullptr;

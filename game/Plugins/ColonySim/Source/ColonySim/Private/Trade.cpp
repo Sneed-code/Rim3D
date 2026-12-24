@@ -4,6 +4,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Customs.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Economy.h"
@@ -556,6 +557,7 @@ bool TradeSystem::gift(uint32_t visitId, const std::vector<TradeLine>& items, st
         tradeAddStock(gifts, l.thing, l.count);
     }
     double value = 0.0;
+    std::string say;
     for (const TradeLine& l : gifts) {
         const Def* def = defs_.find("Things", l.thing);
         if (def == nullptr) {
@@ -571,7 +573,7 @@ bool TradeSystem::gift(uint32_t visitId, const std::vector<TradeLine>& items, st
             error = "the colony hasn't " + std::to_string(l.count) + " of " + def->label() + (from != nullptr ? " by a trade beacon" : "");
             return false;
         }
-        value += each * l.count;
+        value += giftWorth(visit->faction, *def, l.count, &say);
     }
     for (const TradeLine& l : gifts) {
         takeFromMap(l.thing, l.count, from);
@@ -582,8 +584,16 @@ bool TradeSystem::gift(uint32_t visitId, const std::vector<TradeLine>& items, st
         }
     }
     std::string ignored;
-    adjustGoodwill(visit->faction, static_cast<float>(value / rules_.giftSilverPerPoint), ignored, "a gift");
+    adjustGoodwill(visit->faction, static_cast<float>(value / rules_.giftSilverPerPoint), ignored, value < 0.0 ? "an insulting gift" : "a gift");
+    if (customs_ != nullptr) {
+        customs_->given(visit->faction, say);
+    }
     return true;
+}
+
+double TradeSystem::giftWorth(const std::string& faction, const Def& def, int count, std::string* say) const {
+    const double value = def.number("stats.marketValue", def.defName() == "Silver" ? 1.0 : 0.0) * count;
+    return customs_ != nullptr ? customs_->giftWorth(faction, def, wordsOf(def), value, say) : value;
 }
 
 void TradeSystem::noteExecuted(Entity prisoner) {
@@ -846,6 +856,9 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
                 things_.destroy(item);
             }
         }
+    }
+    if (customs_ != nullptr && role != VisitorRole::Slave && role != VisitorRole::Arena && !defending) {
+        customs_->dress(pawn, visit.faction, base);
     }
     if (coldDresser_) {
         coldDresser_(pawn);
@@ -1203,6 +1216,14 @@ void TradeSystem::rollStock(Visit& visit) {
         }
         if (count > 0) {
             tradeAddStock(visit.stock, thing, count);
+        }
+    }
+    if (const auto* own = customs_ != nullptr ? customs_->brings(visit.faction) : nullptr) {
+        for (const auto& [thing, count] : *own) {  // what they are known for, whoever trades it
+            const Def* thingDef = defs_.find("Things", thing);
+            if (thingDef != nullptr && thingDef->number("stats.marketValue", 0.0) > 0.0) {
+                tradeAddStock(visit.stock, thing, count);
+            }
         }
     }
 }
@@ -2154,6 +2175,9 @@ void TradeSystem::step(const std::vector<Event>& events) {
                    eventReg.get<Visitor>(e.thing).role != VisitorRole::Arena) {  // a death in the pit is nobody's fault
             std::string ignored;
             adjustGoodwill(factionOf(e.thing), rules_.visitorKilledGoodwill, ignored, "a visitor died");
+            if (customs_ != nullptr && eventReg.get<Visitor>(e.thing).role != VisitorRole::Slave) {
+                customs_->guestDied(e.thing, factionOf(e.thing));
+            }
         }
     }
     if (!state_.standings.empty() && t / kSecondsPerDay > state_.lastDrift) {
