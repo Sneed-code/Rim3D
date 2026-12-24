@@ -30,3 +30,6 @@ Second pass, every weapon and fists looked through frame by frame:
 
 Held fire over a whole magazine (30 to 60 rounds since the real reloads) no longer climbs past 5 degrees: machine pistol and
 LMG kick settles after the first shots.
+
+- A blow pressed during a roll now also comes out after it when it is the fighter's first and nobody is near (it was
+  forgotten). Fists wait for the roll to end like every weapon.

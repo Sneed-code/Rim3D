@@ -841,6 +841,7 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
         m.buffered = kind;
         m.bufferedTarget = target;
         m.bufferedHold = press.hold;
+        m.player = player;  // whose press it is: the player's swings at nobody too, also as the first blow after a roll
         return true;
     }
     if (m.phase != MeleePhase::Ready && !chainOpen) {
