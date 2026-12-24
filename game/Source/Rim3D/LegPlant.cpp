@@ -78,10 +78,12 @@ bool FSimLegPlant::InitFound(const USkeletalMesh& Mesh, const FTransform& Relati
 	return Gait.ready() && Gait.count() == static_cast<size_t>(Legs.Num());
 }
 
-bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLegChain>& InArms, const USkeletalMesh& Mesh, const FTransform& Relative)
+bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLegChain>& InArms, const USkeletalMesh& Mesh, const FTransform& Relative, const FSimLegCarry& InCarry)
 {
 	Legs.Reset();
 	bFollows = false;
+	Look = InCarry;
+	ActorInMesh = Relative.GetRotation().Inverse();
 	DrawnScale = Relative.GetScale3D().GetAbsMax();
 	const FReferenceSkeleton& Ref = Mesh.GetRefSkeleton();
 	const TArray<FTransform>& Local = Ref.GetRefBonePose();
@@ -114,7 +116,23 @@ bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLeg
 			Joints.push_back(LegPlantToSolver(Last.GetLocation()));
 		}
 		const FVector Outward = (Last.GetLocation() - Hip).GetSafeNormal2D();
-		const FVector Tip = Last.GetLocation() + (Outward * In.Tip.X + FVector::UpVector * In.Tip.Y) * 100.0 * DrawnScale;
+		const FVector Way = In.bTipBody ? FVector(In.TipBody.X, -In.TipBody.Y, In.TipBody.Z) : Outward * In.Tip.X + FVector::UpVector * In.Tip.Y;
+		const FVector Tip = Last.GetLocation() + Way * 100.0 * DrawnScale;
+		Out.OnGround = Last;
+		Out.OnGround.AddToTranslation(-Tip);
+		for (const TPair<FName, FName>& Finger : In.Fingers)
+		{
+			const int32 Near = Ref.FindBoneIndex(Finger.Key);
+			const int32 Far = Ref.FindBoneIndex(Finger.Value);
+			if (Near != INDEX_NONE && Far != INDEX_NONE)
+			{
+				FLeg::FFinger One;
+				One.Near = Finger.Key;
+				One.Far = Finger.Value;
+				One.Axis = FVector::CrossProduct(Rest[Far].GetLocation() - Rest[Near].GetLocation(), FVector::UpVector).GetSafeNormal();
+				Out.Fingers.Add(One);
+			}
+		}
 		Out.Tip = Last.InverseTransformPosition(Tip);
 		Joints.push_back(LegPlantToSolver(Tip));
 		return Out.Bones.Num() > 0;
@@ -134,6 +152,7 @@ bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLeg
 		}
 		Chain.leftSide = Chain.rest.back().y > 0.0f;
 		Chain.pair = Chain.leftSide ? PairsLeft++ : PairsRight++;
+		Leg.bFront = Chain.pair == 0;
 		Chains.push_back(MoveTemp(Chain));
 		Legs.Add(MoveTemp(Leg));
 	}
@@ -147,8 +166,138 @@ bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLeg
 			Arms.Add(MoveTemp(Arm));
 		}
 	}
-	Gait.init(MoveTemp(Chains), colony::LegGaitRules{});
+	colony::LegGaitRules Rules;
+	for (const TPair<FName, float>& Rule : Look.Gait)
+	{
+		if (!colony::setLegRule(Rules, TCHAR_TO_UTF8(*Rule.Key.ToString()), Rule.Value))
+		{
+			UE_LOG(LogSimLegPlant, Warning, TEXT("%s: there is no gait rule %s (assets/animal_art.json)"), *Mesh.GetName(), *Rule.Key.ToString());
+		}
+	}
+	bHands = Rules.flatFoot;
+	RootBone = NAME_None;
+	const auto Turning = [&](const TArray<TPair<FName, float>>& In, TArray<FTurnBone>& Out)
+	{
+		Out.Reset();
+		for (const TPair<FName, float>& One : In)
+		{
+			const int32 Index = Ref.FindBoneIndex(One.Key);
+			const int32 Parent = Index == INDEX_NONE ? INDEX_NONE : Ref.GetParentIndex(Index);
+			if (Parent == INDEX_NONE)
+			{
+				UE_LOG(LogSimLegPlant, Warning, TEXT("%s has no bone %s to carry itself with (assets/animal_art.json)"), *Mesh.GetName(), *One.Key.ToString());
+				continue;
+			}
+			FTurnBone Bone;
+			Bone.Bone = One.Key;
+			Bone.Parent = Ref.GetBoneName(Parent);
+			Bone.ParentRest = (ActorInMesh * Rest[Parent].GetRotation()).Inverse();
+			Bone.Share = One.Value;
+			Out.Add(Bone);
+		}
+	};
+	Turning(Look.Bow, BowBones);
+	Turning(Look.Throw, ThrowBones);
+	// The body itself is the first bone a leg hangs from that isn't at the ground: how high it is at rest.
+	if (Legs.Num() > 0)
+	{
+		int32 Index = Ref.FindBoneIndex(Legs[0].Bones[0]);
+		while (Index != INDEX_NONE && Ref.GetParentIndex(Index) != INDEX_NONE && Rest[Ref.GetParentIndex(Index)].GetLocation().Z > 10.0 * DrawnScale)
+		{
+			Index = Ref.GetParentIndex(Index);
+		}
+		RootBone = Index == INDEX_NONE ? NAME_None : Ref.GetBoneName(Index);
+		RootRestCm = Index == INDEX_NONE ? 0.0 : Rest[Index].GetLocation().Z;
+	}
+	Gait.init(MoveTemp(Chains), Rules);
 	return Gait.ready() && Gait.count() == static_cast<size_t>(Legs.Num());
+}
+
+void FSimLegPlant::Carry(UPoseableMeshComponent& Posed) const
+{
+	// Spine and neck, root first: each turns about an axis of the body as its parent now has it.
+	const auto TurnBone = [&](const FTurnBone& Bone, const FVector& ActorAxis, double Degrees)
+	{
+		const FQuat Parent = Posed.GetBoneTransformByName(Bone.Parent, EBoneSpaces::ComponentSpace).GetRotation() * Bone.ParentRest;
+		FTransform Now = Posed.GetBoneTransformByName(Bone.Bone, EBoneSpaces::ComponentSpace);
+		const FVector Axis = Parent.RotateVector(ActorInMesh.RotateVector(ActorAxis));
+		Now.SetRotation(FQuat(Axis.GetSafeNormal(), FMath::DegreesToRadians(Degrees)) * Now.GetRotation());
+		Posed.SetBoneTransformByName(Bone.Bone, Now, EBoneSpaces::ComponentSpace);
+	};
+	const double Bow = FMath::RadiansToDegrees(static_cast<double>(Gait.bow()));
+	const double Whip = FMath::Clamp(static_cast<double>(Gait.throwAhead()), -1.4, 1.4);
+	for (const FTurnBone& Bone : BowBones)
+	{
+		TurnBone(Bone, FVector::UpVector, -Bow * Bone.Share);  // the solver's left is Unreal's minus
+	}
+	for (const FTurnBone& Bone : ThrowBones)
+	{
+		TurnBone(Bone, FVector::RightVector, Whip * Bone.Share);  // nose down
+	}
+}
+
+void FSimLegPlant::PlaceHand(UPoseableMeshComponent& Posed, int32 L, const FTransform& Component, const colony::LegGait::Ground& Height, bool bHold)
+{
+	const FLeg& Leg = Legs[L];
+	const size_t Index = static_cast<size_t>(L);
+	const colony::LegFrame Foot = Gait.footFrame(Index, Height);
+	const FTransform Lies(FRotationMatrix::MakeFromXZ(LegPlantFromSolver(Foot.forward), LegPlantFromSolver(Foot.up)).ToQuat(), LegPlantFromSolver(Foot.at));
+	FTransform Hand = Leg.OnGround * Lies;
+	const FTransform Clip = Posed.GetBoneTransformByName(Leg.Bones.Last(), EBoneSpaces::ComponentSpace) * Component;
+	double Close = Gait.toes(Index);
+	if (bHold)
+	{
+		// The hand a blow has taken is the clip's while it is up, and comes back to its hold.
+		colony::LegVec Below;
+		const FVector Palm = Clip.TransformPosition(Leg.Tip);
+		Height(LegPlantToSolver(Palm), Below);
+		const double Free = FMath::SmoothStep(4.0, 22.0, (Palm.Z - static_cast<double>(Below.z)) / FMath::Max(DrawnScale, 0.01));
+		Hand.SetLocation(FMath::Lerp(Hand.GetLocation(), Clip.GetLocation(), Free));
+		Hand.SetRotation(FQuat::Slerp(Hand.GetRotation(), Clip.GetRotation(), Free));
+		Close *= 1.0 - Free;
+	}
+	// The arm bends to the wrist, and round its own neck.
+	std::vector<colony::LegVec> Joints;
+	TArray<FTransform> Bones;
+	for (const FName& Name : Leg.Bones)
+	{
+		Bones.Add(Posed.GetBoneTransformByName(Name, EBoneSpaces::ComponentSpace));
+		Joints.push_back(LegPlantToSolver(Component.TransformPosition(Bones.Last().GetLocation())));
+	}
+	const std::vector<colony::LegVec> Had = Joints;
+	Gait.bendTo(Joints, LegPlantToSolver(Hand.GetLocation()), &Height);
+	if (Leg.bFront && Look.NeckRoom > 0.0f)
+	{
+		const FTransform From = Posed.GetBoneTransformByName(Look.NeckFrom, EBoneSpaces::ComponentSpace) * Component;
+		const FTransform To = Posed.GetBoneTransformByName(Look.NeckTo, EBoneSpaces::ComponentSpace) * Component;
+		colony::LegGait::turnClear(Joints, LegPlantToSolver(From.GetLocation()), LegPlantToSolver(To.GetLocation()), Look.NeckRoom * 100.0f * static_cast<float>(DrawnScale));
+	}
+	for (int32 J = 0; J + 1 < Bones.Num(); ++J)
+	{
+		const size_t I = static_cast<size_t>(J);
+		const FVector Was = Component.InverseTransformVector(LegPlantFromSolver(Had[I + 1] - Had[I]));
+		const FVector Is = Component.InverseTransformVector(LegPlantFromSolver(Joints[I + 1] - Joints[I]));
+		Bones[J].SetRotation(FQuat::FindBetweenVectors(Was, Is) * Bones[J].GetRotation());
+		Bones[J].SetLocation(Component.InverseTransformPosition(LegPlantFromSolver(Joints[I])));
+		Posed.SetBoneTransformByName(Leg.Bones[J], Bones[J], EBoneSpaces::ComponentSpace);
+	}
+	WorstMissCm = bHold ? WorstMissCm : FMath::Max(WorstMissCm, static_cast<float>(FVector::Dist(LegPlantFromSolver(Joints.back()), Hand.GetLocation())));
+	Hand.SetLocation(LegPlantFromSolver(Joints.back()));
+	Posed.SetBoneTransformByName(Leg.Bones.Last(), Hand.GetRelativeTransform(Component), EBoneSpaces::ComponentSpace);
+	// Fingers gather in as the hand leaves the ground and are thrown wide to land.
+	const FQuat HandTurn = Component.GetRotation().Inverse() * Hand.GetRotation() * Leg.OnGround.GetRotation().Inverse();
+	for (const FLeg::FFinger& Finger : Leg.Fingers)
+	{
+		FVector Axis = HandTurn.RotateVector(Finger.Axis);
+		for (const bool bFar : {false, true})
+		{
+			const FName& Name = bFar ? Finger.Far : Finger.Near;
+			const FQuat Turn(Axis.GetSafeNormal(), FMath::DegreesToRadians(-Close * (bFar ? Look.FingerDeg.Y : Look.FingerDeg.X)));
+			FTransform Bone = Posed.GetBoneTransformByName(Name, EBoneSpaces::ComponentSpace);
+			Bone.SetRotation(Turn * Bone.GetRotation());
+			Posed.SetBoneTransformByName(Name, Bone, EBoneSpaces::ComponentSpace);
+		}
+	}
 }
 
 void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful)
@@ -187,7 +336,18 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 	const FVector Forward = LegPlantFromSolver(Drawn.forward);
 	const FVector Up = LegPlantFromSolver(Drawn.up);
 	const FTransform DrawnActor(FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(), LegPlantFromSolver(Drawn.at) + Origin);
-	Posed.SetWorldTransform(Posed.GetRelativeTransform() * Lean * DrawnActor);
+	FTransform Relative = Posed.GetRelativeTransform();
+	if (Gait.crouch() > 0.0f && !RootBone.IsNone())
+	{
+		// The clip runs crouched too (for far off, where nothing else moves it): once is enough.
+		const double Low = RootRestCm - Relative.TransformPosition(Posed.GetBoneLocationByName(RootBone, EBoneSpaces::ComponentSpace)).Z;
+		Relative.AddToTranslation(FVector(0.0, 0.0, FMath::Clamp(Low, 0.0, static_cast<double>(Gait.crouch()))));
+	}
+	Posed.SetWorldTransform(Relative * Lean * DrawnActor);
+	if (BowBones.Num() + ThrowBones.Num() > 0)
+	{
+		Carry(Posed);
+	}
 
 	const FTransform Component = Posed.GetComponentTransform();
 	WorstMissCm = 0.0f;
@@ -232,6 +392,11 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 	{
 		const FLeg& Leg = Legs[L];
 		StepsTaken += Gait.foot(static_cast<size_t>(L)).landed ? 1 : 0;
+		if (bHands)
+		{
+			PlaceHand(Posed, L, Component, Height, bHold);
+			continue;
+		}
 		Take(Leg);
 		const std::vector<colony::LegVec> Had = Joints;
 		Gait.bend(static_cast<size_t>(L), Joints, bCareful ? &Height : nullptr);

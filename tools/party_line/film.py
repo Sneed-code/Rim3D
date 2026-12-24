@@ -347,6 +347,6 @@ elif JOB == "sheet":
 elif JOB == "render":
     NAME, PART, PARTS = sys.argv[6], int(sys.argv[7]), int(sys.argv[8])
     COUNT = len(np.load(FOLDER + "/Film.npz")[NAME + "_G"])
-    shoot(NAME, [f for f in range(COUNT) if f % PARTS == PART and not os.path.exists(f"{FOLDER}/film/{NAME}_{f:04d}.jpg")], FOLDER + "/film", SIZE, 28)
+    shoot(NAME, [f for f in sorted(range(COUNT), key=lambda q: (q % 8, q)) if f % PARTS == PART and not os.path.exists(f"{FOLDER}/film/{NAME}_{f:04d}.jpg")], FOLDER + "/film", SIZE, 14)  # 28 looks the same, and takes twice as long
 elif JOB == "cut":
     cut(sys.argv[6])

@@ -350,14 +350,14 @@ void LegGait::step(float seconds, const LegFrame& body, const Ground& ground, bo
                 const float twist = std::acos(std::clamp(legDot(f.ahead, now.forward), -1.0f, 1.0f));
                 wanting = std::max(wanting, twist > 0.6f ? reach * twist / 0.6f : 0.0f);
                 // And one its arm can hardly reach any more (the body went up over something) comes along at once.
-                const std::vector<LegVec>& rest = legs_[i].rest;
+                const std::vector<LegVec>& bones = legs_[i].rest;
                 float whole = 0.0f;
-                for (size_t j = 0; j + 1 < rest.size(); ++j) {
-                    whole += legLength(rest[j + 1] - rest[j]);
+                for (size_t j = 0; j + 1 < bones.size(); ++j) {
+                    whole += legLength(bones[j + 1] - bones[j]);
                 }
                 LegFrame high = drawn_;
                 high.at = high.at + (now.at - last_.at);
-                if (legLength(high.toWorld(rest.front()) - f.at) > whole * 0.86f) {
+                if (legLength(high.toWorld(bones.front()) - f.at) > whole * 0.86f) {
                     wanting = std::max(wanting, reach * 2.0f);
                 }
             }

@@ -151,6 +151,8 @@ public:
     float toes(size_t leg) const;
     // How far the body's heading trails behind the way it goes, radians, left positive: its spine bends by it, front first.
     float bow() const { return bow_; }
+    // How far its pace makes the body crouch now, in the unit of its joints (`crouchShare`).
+    float crouch() const { return crouch_ * size_; }
     // How hard its speed throws the body about now, -1 to 1, ahead positive: a neck or a tail swings the other way.
     float throwAhead() const { return surgeSpeed_.x * -0.25f / (size_ > 0.0f ? size_ : 1.0f); }
     // Keeps any other limb (a striking arm, jaws) over the ground: `joints` from its root to its end, in the world. It swings up
