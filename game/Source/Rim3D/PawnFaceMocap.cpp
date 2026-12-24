@@ -1,5 +1,6 @@
 #include "PawnFaceMocap.h"
 
+#include "KinArt.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "PawnExpressions.h"
@@ -324,6 +325,10 @@ void FPawnFaceMocapLibrary::Load()
 		DirectSet.Add(Direct[c]);
 		DirectMh[c] = MetaHumanMorph(ChannelNames[c]);
 		DirectSet.Add(DirectMh[c]);
+		for (int32 Kin = 1; Kin < KinCount; ++Kin)
+		{
+			DirectSet.Add(KinFaceUnit(Kin, Direct[c]));
+		}
 	}
 	const auto AddClips = [this](const FJsonObject& Json, bool bWhole)
 	{

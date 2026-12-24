@@ -16,16 +16,26 @@ def mesh(n,v,f,uv=None):
 W=D['body_w']; g=list(D['body_g'])
 # The body as the game draws it near the camera (mh_smooth.py on the human shape, every move carried along): never finer than the game's.
 sys.path.insert(0,'/home/user/rim3d/tools/makehuman')
+def face_moves():
+    "whole faces (FACES: name -> ARKit unit weights as the game sets them), the human's own move and the kin's on top"
+    K=list(D['body_keys']); out=[]
+    for u in globals().get('FACES',{}).values():
+        d=np.zeros_like(D['body_co'],float)
+        for n,w in u.items():
+            if 'Face_AK_'+n in K: d+=w*D['body_d'][K.index('Face_AK_'+n)]
+            if f'Face_{n}_i' in Z: d[Z[f'Face_{n}_i']]+=w*Z[f'Face_{n}_d']
+        out.append(d)
+    return out
 def game_body():
-    global P,F,st,UVB,W,JO
+    global P,F,st,UVB,W,JO,XO
     from mh_smooth import smooth_body
     a=D['body_co'].astype(float); jaw=D['body_d'][list(D['body_keys']).index('Face_AK_jawOpen')].astype(float); jaw[Z['Face_jawOpen_i']]+=Z['Face_jawOpen_d']
     me=bpy.data.meshes.new('gb'); me.from_pydata(a.tolist(),[],F); me.uv_layers.new(name='uv').data.foreach_set('uv',D['body_uv'].astype('f4').ravel()); o=bpy.data.objects.new('gb',me); s.collection.objects.link(o)
     for n in g: o.vertex_groups.new(name=n)
     for i,k in zip(*np.nonzero(W>1e-4)): o.vertex_groups[int(k)].add([int(i)],float(W[i,k]),'REPLACE')
-    for n,q in(('Basis',a),('Kin',P),('Jaw',a+jaw)): o.shape_key_add(name=n).data.foreach_set('co',q.astype('f4').ravel())
+    for n,q in[('Basis',a),('Kin',P),('Jaw',a+jaw)]+[('X%d'%i,a+d) for i,d in enumerate(face_moves())]: o.shape_key_add(name=n).data.foreach_set('co',q.astype('f4').ravel())
     bpy.context.view_layer.update(); smooth_body(o); m=o.data; n=len(m.vertices)
-    rd=lambda d: (lambda x:(d.foreach_get('co',x),x.reshape(-1,3).astype(float))[1])(np.empty(n*3,'f4')); q=[rd(k.data) for k in m.shape_keys.key_blocks]; P=q[1]; JO=q[2]-q[0]
+    rd=lambda d: (lambda x:(d.foreach_get('co',x),x.reshape(-1,3).astype(float))[1])(np.empty(n*3,'f4')); q=[rd(k.data) for k in m.shape_keys.key_blocks]; P=q[1]; JO=q[2]-q[0]; XO=[x-q[0] for x in q[3:]]
     F=[tuple(f.vertices) for f in m.polygons]; st=np.r_[0,np.cumsum([len(f) for f in F])]; UVB=np.empty(st[-1]*2,'f4'); m.uv_layers[0].data.foreach_get('uv',UVB); UVB=UVB.reshape(-1,2); W=np.zeros((n,len(g)),'f4')
     for v in m.vertices:
         for x in v.groups: W[v.index,x.group]=x.weight

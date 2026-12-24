@@ -12,6 +12,8 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
+#include "KinArt.h"
+#include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
@@ -35,6 +37,16 @@ namespace
 			View.carriedBy != colony::kNoEntity || View.posture == colony::PawnPosture::Lie || View.rollPhase != 0 || View.meleeFinisher != 0 ||
 			View.traverse.kind != colony::TraverseKind::None || View.hang.on || View.wallClimb || View.climbing != 0 || Actor.IsInWholeBodyClip() ||
 			Actor.IsWallClimbing() || Actor.IsTraversing() || Actor.IsJumping() || View.stance == colony::Stance::Prone;
+	}
+
+	/** An animal's tail follows its mood too; the tail's own swish does the moving (FMakeHumanTailNode). */
+	void BodyLifeTail(const ASimPawnActor& Actor, const colony::BodyLifePose& Pose)
+	{
+		USkeletalMeshComponent* Mesh = Actor.GetKin().Kin > 0 ? Actor.GetMakeHumanMesh() : nullptr;
+		if (UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr)
+		{
+			Anim->SetTailMood(Pose.tailWag, Pose.tailLow);
+		}
 	}
 
 	/** Its left hand holds nothing and does nothing: free to be licked (an animal's kin). A one-handed weapon is in the right. */
@@ -196,6 +208,12 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		Body.off = BodyLifeOff(*One.Actor, *One.View);
 		Body.aiming = BodyLifeAiming(*One.View);
 		Body.tongue = One.Actor->GetKin().Kin > 0 && One.Actor->GetKinHeadWeight() > 0.0f;
+		if (Body.tongue)
+		{
+			Body.cat = KinIsCat(One.Actor->GetKin().Kin);
+			Body.angry = One.Actor->GetAngryFace();
+			Body.hurt = One.Actor->GetPainFace();
+		}
 		Body.handFree = Body.tongue && BodyLifeHandFree(*One.Actor, *One.View, Source->GetDefs().get());
 		if (!Body.off && One.Actor->IsLiveFaceActive())
 		{
@@ -222,6 +240,7 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		if (const colony::BodyLifePose* Pose = Life.poseOf(One.View->id))
 		{
 			One.Actor->GetAnim()->Inputs.Life = *Pose;
+			BodyLifeTail(*One.Actor, *Pose);
 			Now.Add(Id);
 		}
 	}
@@ -234,6 +253,7 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 			if (Actor && *Actor && (*Actor)->GetAnim())
 			{
 				(*Actor)->GetAnim()->Inputs.Life = colony::BodyLifePose();
+				BodyLifeTail(**Actor, colony::BodyLifePose());
 			}
 		}
 	}

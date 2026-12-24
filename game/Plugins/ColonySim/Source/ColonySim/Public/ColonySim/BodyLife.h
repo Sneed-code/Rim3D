@@ -122,6 +122,13 @@ struct BodyLifeRules {
     float lidUp = 0.55f;           // and opens with a look right up
     float lidFear = 0.45f;         // and with fear
     float fearSeconds = 4.0f;      // a fright's wide pupils go back over this long
+    // Its ears and tail: how far the ears lie back (1 flat, under 0 pricked forward) for each reason, the strongest wins
+    float earsCross = 0.85f;
+    float earsAfraid = 1.0f;
+    float earsSad = 0.55f;
+    float earsKeen = -0.45f;
+    float earSeconds = 0.16f;     // how quickly they move
+    float flickMin = 5.0f, flickMax = 22.0f;       // seconds between flicks of one ear
 
     COLONY_API static BodyLifeRules read(const DefDatabase& defs);
 };
@@ -141,6 +148,8 @@ struct BodyLifeBody {
     bool tongue = false;                 // an animal's head (a kin): it pants and licks
     bool handFree = false;               // its left hand holds nothing and does nothing
     float clipYaw = 0.0f, clipPitch = 0.0f;  // degrees the animation itself has the head turned: the eyes allow for it
+    bool cat = false;                    // its tail lashes when it is cross and keeps still when it is glad; a dog's wags
+    float angry = 0.0f, hurt = 0.0f;     // the fight faces it wears now, 0 to 1
 };
 
 // What to add to the animation, degrees.
@@ -167,7 +176,15 @@ struct BodyLifePose {
     float lidWide = 0.0f;     // 0 to 1: open further, looking up or afraid
     float eyesOn = 0.0f;      // 0 to 1: how much of the eyes' own way of moving shows (0: whatever its face does)
     float pupilFear = 0.0f;   // 0 to 1: the pupils opened by fright, pain or a threat (the light does the rest by itself)
+    // An animal's ears, each: 1 flat back, 0 as they stand, under 0 pricked forward. Its tail: wagging, and hanging, 0 to 1.
+    float earLeft = 0.0f;
+    float earRight = 0.0f;
+    float tailWag = 0.0f;
+    float tailLow = 0.0f;
 };
+
+// The ears that go with a made face, from ARKit's curves for it (0 to 1): the creator's expressions and the photo faces.
+COLONY_API float animalEarsFor(float browDown, float browUp, float frown, float sneer, float eyeWide, float mouthStretch);
 
 class COLONY_API BodyLife {
 public:
@@ -222,6 +239,8 @@ private:
         float tongueLean = 0.0f;                // which side a panting tongue hangs over, and how far (-1 to 1)
         float lipIn = 0.0f, lipAt = -1.0f;      // the lick of the lips going on: seconds into it, under 0 for none
         float groomIn = 0.0f, groomLeft = 0.0f, groomShow = 0.0f, strokePhase = 0.0f;
+        float ears = 0.0f, flickIn = 0.0f, flickAt = -1.0f;  // the flick going on: seconds into it, under 0 for none
+        bool flickLeft = false;
         bool ate = false;
         std::vector<Seen> seen;
         // The eyes. `toYaw`, `toPitch`, `toM`: the way to what it looks at, from its body's facing, and how far that is.
@@ -238,6 +257,7 @@ private:
     void choose(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies);
     void moveTongue(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float over, float speed, float seconds);
     void moveEyes(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float speed, float seconds);
+    void moveEars(State& s, const BodyLifeBody& me, const ThingView& view, float seconds);
     void turnHead(State& s, const BodyLifeBody& me, const std::vector<BodyLifeBody>& bodies, float seconds);
 
     BodyLifeRules rules_;

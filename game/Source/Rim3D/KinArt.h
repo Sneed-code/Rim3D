@@ -112,9 +112,19 @@ inline constexpr FKinTonguePose KinTongueReach = {TEXT("KinTongueReach"), 0.46f}
 inline constexpr FKinTonguePose KinTongueHang = {TEXT("KinTongueHang"), 0.62f};
 inline constexpr FKinTonguePose KinTongueUp = {TEXT("KinTongueUp"), 0.34f};
 inline const TCHAR* const KinTongueSide = TEXT("KinTongueSide");
+/** Each ear laid back (1) or pricked forward (under 0): shapes on the parts too, by the rule in colony::BodyLife. */
+inline const TCHAR* const KinEarBackL = TEXT("KinEarBackL");
+inline const TCHAR* const KinEarBackR = TEXT("KinEarBackR");
+/** How much further a muzzle comes forward than the pawn's own nose (cm, measured on the raw heads: 2.3 to 2.7 and 4.0 to 5.2). */
+inline constexpr float KinMuzzleCmWoman = 2.5f;
+inline constexpr float KinMuzzleCmMan = 4.4f;
+/** A cat's tail lashes when it is cross; a dog's wags when it is glad. */
+RIM3D_API bool KinIsCat(int32 Kin);
+/** The ears that go with a face made of ARKit's curves (0 to 1 each, FPawnFaceMocapLibrary's channels). */
+RIM3D_API float KinEarsForFace(const float* Curves);
 
 /** The kin's share of a face: for each ARKit unit in Weights (Face_AK_<unit>), the same unit's own difference on that animal's
- *  head (Kin<Name>_<unit>), as far as the head is on. */
+ *  head (Kin<Name>_<unit>), as far as the head is on. The two add up to the animal's own move, so both are held to the same most. */
 RIM3D_API void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights);
 /** One unit's name on a kin's head from its ARKit morph's, None for any other morph. */
 RIM3D_API FName KinFaceUnit(int32 Kin, FName Morph);
