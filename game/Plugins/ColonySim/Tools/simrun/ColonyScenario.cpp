@@ -749,14 +749,22 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     for (int64_t i = 0; i < steps; ++i) {
         // The clock of this thread's own work: other runs on the machine don't count.
         const auto cpuMs = [] { return 1000.0 * static_cast<double>(std::clock()) / static_cast<double>(CLOCKS_PER_SEC); };
+        StepProfile stepLaps;
+        sim.setProfile(soak.on ? &stepLaps : nullptr);
         const double stepStart = cpuMs();
         sim.step();
         const double stepMs = cpuMs() - stepStart;
         if (soak.on) {
+            sim.setProfile(nullptr);
             slow[stepMs < 5.0 ? 0 : stepMs < 10.0 ? 1 : stepMs < 20.0 ? 2 : stepMs < 40.0 ? 3 : stepMs < 80.0 ? 4 : 5] += 1;
             stepSum += stepMs;
             if (stepMs > 80.0 && slow[5] <= 60) {
                 std::fprintf(stderr, "SLOW step %lld (day %lld): %.0f ms\n", static_cast<long long>(i), static_cast<long long>(i / kSecondsPerDay), stepMs);
+                for (size_t k = 0; k < stepLaps.names.size(); ++k) {
+                    if (stepLaps.ms[k] > 20.0) {
+                        std::fprintf(stderr, "SLOW   %s %.0f ms\n", stepLaps.names[k], stepLaps.ms[k]);
+                    }
+                }
             }
             if ((i + 1) % kSecondsPerDay == 0) {
                 std::fprintf(stderr, "PACE day %lld: %.2f ms a step; so far under 5/10/20/40/80/more ms: %lld %lld %lld %lld %lld %lld\n", static_cast<long long>(i / kSecondsPerDay),
