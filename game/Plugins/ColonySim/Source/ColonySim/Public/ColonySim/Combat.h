@@ -396,6 +396,19 @@ struct GunStats {
 };
 
 struct CombatModel;
+struct ThrowPath;  // Abilities.h
+
+// Something that falls as it flies and bursts, about to leave the hand or the barrel (metres, metres a step).
+struct LobFlight {
+    DefId projectile;
+    Entity owner = kNoEntity;  // it never strikes the one it comes from
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;
+    int level = 0;
+    CellPos startCell;
+    float gravityFactor = 1.0f;
+    int most = 600;  // steps in the air, for one that doesn't bounce
+};
 
 class COLONY_API CombatSystem {
 public:
@@ -589,6 +602,20 @@ public:
     BounceResult flyBouncing(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level, Entity skipPawn,
                              CellPos startCell, float gravityFactor, const BounceRules& rules, TraceHit& hit,
                              float& impactSpeed);
+
+    // The path of a grenade before it goes (docs/design/abilities.md "Grenades"), one rule for all of them: `lobs` says whether a
+    // gun shoots something that falls and bursts (read from its def, so a new launcher is in by itself; rockets, bows and
+    // pellets are not); `lobPath` where the shell would go now, aimed at a point, by the same launch and the same steps as
+    // the shell itself, on past every bounce to where it bursts; `flyLob` the flight alone, for a grenade from the belt too.
+    // Nothing changes: windows on the way stay whole. The player's own lobs have no scatter, so this is where they go.
+    bool lobs(DefId weaponDef) const;
+    float lobRadius(DefId weaponDef) const;
+    bool lobPath(Entity pawn, float x, float y, float z, ThrowPath& out) const;
+    void flyLob(LobFlight flight, ThrowPath& out) const;
+    // One step of flyBouncing without breaking the windows.
+    BounceResult bounceStep(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level, Entity skipPawn,
+                            CellPos startCell, float gravityFactor, const BounceRules& rules, TraceHit& hit,
+                            float& impactSpeed) const;
 
     // One step: pawns face where they walk or aim, triggers count down and fire, then every
     // projectile flies one step. Runs after movement, so it sees where pawns are now.

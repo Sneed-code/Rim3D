@@ -1,5 +1,6 @@
 #include "ColonySim/Explosives.h"
 
+#include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -38,7 +39,7 @@ struct ExplosiveModel {
     std::vector<Proj> projs;  // by Projectiles DefId value
     float missDistance = 9.0f;
     float missFactor[2] = {1.0f, 0.5f};
-    float playerMissFactor = 0.6f;
+    float playerMissFactor = 0.0f;  // the player is shown the way it goes (throwPath), so it goes that way
     int playerWarmup = 0;
     float lead[2] = {0.4f, 1.0f};
     float landingTolerance = 1.0f;
@@ -355,6 +356,52 @@ void explosiveLanding(const Map& map, const Grenade& g, const TraceHit& hit, flo
 }  // namespace
 
 // Flies a copy of the grenade until it lands. False if it never does within the flight limit.
+bool ExplosiveSystem::throwPath(Entity pawn, DefId item, float tx, float ty, ThrowPath& out) const {
+    out = ThrowPath{};
+    if (!item.valid()) {
+        item = firstItem(pawn);
+    }
+    ThrowPlan plan;
+    const ExplosiveModel::Item* model = model_->item(item);
+    if (model == nullptr || !things_.spawned(pawn)) {
+        return false;
+    }
+    const Position& pos = things_.registry().get<Position>(pawn);
+    bool inRange = true;
+    if (const float flat = explosiveDistance(pos.x, pos.y, tx, ty); flat > model->range && flat > 0.01f) {
+        // As far as the arm does, like release().
+        inRange = false;
+        tx = pos.x + (tx - pos.x) * model->range / flat;
+        ty = pos.y + (ty - pos.y) * model->range / flat;
+    }
+    if (!planThrow(pawn, item, tx, ty, plan)) {
+        return false;
+    }
+    LobFlight f;
+    f.projectile = model->projectile;
+    f.owner = pawn;
+    f.x = plan.startX;
+    f.y = plan.startY;
+    f.z = plan.startZ;
+    f.vx = plan.vx;
+    f.vy = plan.vy;
+    f.vz = plan.vz;
+    f.level = pos.level;
+    f.startCell = cellOf(pos);
+    f.most = model_->maxFlight;
+    combat_.flyLob(f, out);
+    if (!combat_.bounceRules(model->projectile).bounces()) {
+        // It stays where it comes down (beside a wall, under whoever it struck).
+        out.x = plan.landX;
+        out.y = plan.landY;
+        out.z = plan.landZ;
+        out.lands = true;
+        out.points.back() = ThrowPath::Point{out.x, out.y, out.z};
+    }
+    out.reaches = inRange && plan.reaches;
+    return true;
+}
+
 bool ExplosiveSystem::simulate(Grenade g, float& endX, float& endY, float& endZ, int& steps) const {
     const float gravity = combat_.gravity();
     for (int i = 1; i <= model_->maxFlight; ++i) {

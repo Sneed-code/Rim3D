@@ -21,6 +21,7 @@ inline const TCHAR* const SpellFxFunctions = TEXT(
 	"  s = sqrt(s); float from = max(0.0, -b - s); float to = min(-b + s, stop); if (to <= from) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
 	"  float strong = length(Drift); float3 up = strong > 0.001 ? Drift / strong : float3(0.0, 0.0, 1.0);\n"
 	"  float pace = (to - from) / 30.0; float at = from + pace * Hash1(look * 913.0 + frac(T) * 7.0); float3 light = float3(0.0, 0.0, 0.0); float left = 1.0;\n"
+	"  float pixel = length(eye) * 0.0009; float dimFine = smoothstep(0.03, 0.12, pixel); float dimHair = smoothstep(0.012, 0.05, pixel);\n"
 	"  for (int i = 0; i < 30; ++i) {\n"
 	"    float3 p = eye + look * at; at += pace; float h = dot(p, up); float3 side = p - up * h; float wide = length(side);\n"
 	// Round below, drawn out into tongues the way it streams.
@@ -29,10 +30,12 @@ inline const TCHAR* const SpellFxFunctions = TEXT(
 	// It turns on itself, its heart and its skin now ahead of each other, now behind (never wound up tighter and tighter), while its surface is dragged off along the stream.
 	"    float turn = T * 1.3 + 0.55 * sin(T * 0.8 + r * 2.4) + h * 0.7; float3 q = p * cos(turn) + cross(up, p) * sin(turn) + up * h * (1.0 - cos(turn)); q = q * 1.55 - up * (T * (1.5 + 0.9 * strong)) + Seed * 7.0;\n"
 	"    float big = Lump(q); float mid = Lump(q * 2.13 + big * 1.7 + 5.0); float fine = Lump(q * 4.7 + mid * 1.9 + 11.0); float hair = Lump(q * 10.1 + fine * 1.6 + 3.0);\n"
+	// Far away the finest curls are smaller than a pixel and would only crawl: they even out.
+	"    fine = lerp(fine, 0.5, dimFine); hair = lerp(hair, 0.5, dimHair);\n"
 	"    float n = big * 0.46 + mid * 0.28 + fine * 0.17 + hair * 0.09;\n"
 	"    float body = 1.0 - r + (n - 0.47) * (1.5 + 0.9 * r); if (body <= 0.0) { continue; }\n"
 	// Sheets of flame folded into each other, with darker, sootier gas between them.
-	"    float sheet = pow(saturate(1.0 - abs(mid * 0.62 + fine * 0.38 - 0.5) * 3.6), 2.0); float thread = pow(saturate(1.0 - abs(fine * 0.6 + hair * 0.4 - 0.5) * 5.5), 3.0);\n"
+	"    float sheet = pow(saturate(1.0 - abs(mid * 0.62 + fine * 0.38 - 0.5) * 3.6), 2.0); float thread = pow(saturate(1.0 - abs(fine * 0.6 + hair * 0.4 - 0.5) * 5.5), 3.0); thread = lerp(thread, 0.22, dimHair);\n"
 	"    float hot = saturate(body * 0.62 + (sheet * 0.55 + thread * 0.35) * smoothstep(0.0, 0.35, body) - 0.13); float heart = smoothstep(0.62, 0.0, r);\n"
 	"    hot = saturate(hot * (0.80 + 0.26 * Power) + heart * 0.16 * sheet) * (0.62 + 0.38 * smoothstep(0.30, 0.52, mid));\n"
 	"    float thick = smoothstep(0.0, 0.30, body) * (1.0 + 2.6 * sheet) * pace * 2.1;\n"

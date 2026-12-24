@@ -11,7 +11,7 @@
     "knockbackMetres": 3.0,
     "missDistance": 9,
     "missFactorBySkill": [1.0, 0.5],
-    "playerMissFactor": 0.6,
+    "playerMissFactor": 0,
     "playerWarmup": 0,
     "leadBySkill": [0.4, 1.0],
     "landingTolerance": 1.0,

@@ -60,6 +60,7 @@ when the calls stop. `Look` picks what it is made of:
 | `Mind` | a braid of bright nerves that tightens towards the target, light running down it | an iris: wandering threads, fibres drawn inward, a dark still middle |
 | `Fire` | flames and embers streaming along, wider with `Charge` | black earth with fire in the cracks, a ring of small flames |
 | `Storm` | leaders that never strike the same way twice (a straight line from the sky is enough) | sparks creeping to the middle; the ring closes as `Charge` goes to 1 |
+| `Throw` | no spell: chalk dashes for anything thrown or lobbed by hand or gun | a scuffed ring as wide as the blast, a small cross in the middle |
 
 `bReaches` false takes the colour out and makes it gutter. No circles, runes or arrows: it should look like the spell, not a menu.
 All detail is shader code in `Rim3DEditor/SpellGuideShader.h` (material `M_SpellGuide`, art step `mind-art`). See it without the game:
@@ -115,3 +116,16 @@ same. Someone looking away, or behind a wall, doesn't know. A new attack adds it
 3. A second key needs an action next to `Ability0` in `KeyBindings.h`.
 
 Tests: `AbilityTests.cpp`, `SpellTests.cpp`; in the game the smoke tests `mind` and `spells`.
+
+## Grenades
+
+Hold the button and see the way it will go, let go and it goes that way (sneed 2026-12-24). One rule for every kind:
+
+- From the belt (G): anything with a `thrown` block. `ExplosiveSystem::throwPath`. Locked on, it shows the way to that enemy.
+- From a gun (left click): any gun whose projectile bursts and falls as it flies, `CombatSystem::lobs` (all five launchers today; rockets, bows
+  and pellets are not). `CombatSystem::lobPath`, with the launch code of the shot itself. One shell for each press.
+- Both fly the same steps as the real one (`flyLob`, `bounceStep`), on past every bounce to where the fuse runs out, so the ring is where it
+  goes off, not where it first touches. The player's own lobs have no scatter (`playerMissFactor` 0); everybody else's do.
+- Right click puts a held grenade away; R, a dive or changing weapons does it for a launcher.
+- What it can't know: people who walk into the way later, and energy domes.
+- A new grenade or launcher is in by its def alone, also in the test ("every kind of grenade goes where the path shown for it ends").

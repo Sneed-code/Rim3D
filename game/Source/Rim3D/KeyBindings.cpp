@@ -50,7 +50,7 @@ namespace
 			{ERim3DAction::TakeCover, TEXT("TakeCover"), TEXT("Take cover / leave cover (right mouse leans out to aim)"), TEXT("Fighting"), EKeys::LeftControl},
 			{ERim3DAction::Prone, TEXT("Prone"), TEXT("Lie prone (on / off)"), TEXT("Fighting"), EKeys::Z},
 			{ERim3DAction::Patch, TEXT("Patch"), TEXT("Patch a bleeding wound"), TEXT("Fighting"), EKeys::H},
-			{ERim3DAction::Grenade, TEXT("Grenade"), TEXT("Throw a grenade (hold to aim; at the locked-on enemy in third person)"), TEXT("Fighting"), EKeys::G},
+			{ERim3DAction::Grenade, TEXT("Grenade"), TEXT("Throw a grenade (hold to see where it will go, let go to throw; right click puts it away)"), TEXT("Fighting"), EKeys::G},
 			{ERim3DAction::NextGrenade, TEXT("NextGrenade"), TEXT("Next kind of grenade, while holding one"), TEXT("Fighting"), EKeys::R},
 			{ERim3DAction::Attack, TEXT("Attack"), TEXT("Shoot / swing (hold for a heavy swing)"), TEXT("Fighting"), EKeys::LeftMouseButton},
 			{ERim3DAction::AimBlock, TEXT("AimBlock"), TEXT("Aim / block (hold)"), TEXT("Fighting"), EKeys::RightMouseButton},

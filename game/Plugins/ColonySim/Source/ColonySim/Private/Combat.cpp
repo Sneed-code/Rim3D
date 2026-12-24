@@ -3,6 +3,7 @@
 #include "ColonySim/Genes.h"
 #include "ColonySim/Fighters.h"
 
+#include "ColonySim/Abilities.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
@@ -1551,6 +1552,36 @@ Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy,
     return launch(launcher, weapon, ox, oy, oz, level, startCell, x, y, z, spreadSlope, rng, 0.0f, 0.0f, nullptr);
 }
 
+namespace {
+// How steeply a shot leaves to come down on the point aimed at, `flat` metres off and `dz` up, at `v` metres a step under
+// the gravity `g` that acts on it. One place for the shot itself and for the path shown before it (lobPath).
+float combatLaunchSlope(const CombatModel::Gun& gun, float g, float v, float flat, float dz, bool player) {
+    const float v2 = v * v;
+    float slope = dz / flat;  // no gravity (a rocket): straight at it
+    // The player's crosshair on something past the gun's range (the ground far behind, the sky: sneed 2026-12-04, "it
+    // fires too high ... I can't even hit something 5 m in front of me"): straight along the line to it, falling on its
+    // way, never lobbed; so is a point out of reach. Bows only: a grenade launcher is meant to lob its shell.
+    // A thrown pila too (sneed 2026-12-07: "the throw arc is too high ... I can't hit things 10 m away"): it was lobbed at
+    // 45 degrees whenever the crosshair was on the ground behind the target.
+    const bool playerBow = player && (gun.drawSeconds > 0.0f || !gun.throwClip.empty());
+    const bool straight = playerBow && gun.range > 0.0f && flat > gun.range;
+    if (g > 0.0f && straight && !gun.throwClip.empty()) {
+        // A throw past its reach: the low arc that comes back onto the line to the crosshair 60% of its range out (11 m
+        // for the pila), so it flies flat at chest height through 10 m and carries on; straight along the line it fell
+        // into the ground about 9 m out, and an arc to its full range went over a man's head at 10 m.
+        const float reach = 0.6f * gun.range;
+        const float dzR = dz * reach / flat;
+        const float disc = v2 * v2 - g * (g * reach * reach + 2.0f * dzR * v2);
+        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * reach) : 1.0f;
+    } else if (g > 0.0f && !straight) {
+        const float disc = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2);
+        // The lower of the two arcs; out of reach, the 45 degree shot that goes furthest (the player's: straight at it).
+        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * flat) : playerBow ? dz / flat : 1.0f;
+    }
+    return slope;
+}
+}  // namespace
+
 Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell,
                             float x, float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide,
                             Posture* posture, float damageFactor, float pelletSlopeScale, float speedScale, bool player) {
@@ -1581,30 +1612,7 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
     // Aim above the point so the drop brings the shot onto it (the lower of the two arcs), at the speed it leaves at (a
     // bow drawn short leaves slower, and is aimed for that: bows.md "Aiming").
     const float launchSpeed = bullet.speed * std::clamp(speedScale, 0.01f, 1.0f);
-    const float v = launchSpeed;
-    const float g = model_->gravity * bullet.gravityFactor;
-    const float v2 = v * v;
-    float slope = dz / flat;  // no gravity (a rocket): straight at it
-    // The player's crosshair on something past the gun's range (the ground far behind, the sky: sneed 2026-12-04, "it
-    // fires too high ... I can't even hit something 5 m in front of me"): straight along the line to it, falling on its
-    // way, never lobbed; so is a point out of reach. Bows only: a grenade launcher is meant to lob its shell.
-    // A thrown pila too (sneed 2026-12-07: "the throw arc is too high ... I can't hit things 10 m away"): it was lobbed at
-    // 45 degrees whenever the crosshair was on the ground behind the target.
-    const bool playerBow = player && (gun->drawSeconds > 0.0f || !gun->throwClip.empty());
-    const bool straight = playerBow && gun->range > 0.0f && flat > gun->range;
-    if (g > 0.0f && straight && !gun->throwClip.empty()) {
-        // A throw past its reach: the low arc that comes back onto the line to the crosshair 60% of its range out (11 m
-        // for the pila), so it flies flat at chest height through 10 m and carries on; straight along the line it fell
-        // into the ground about 9 m out, and an arc to its full range went over a man's head at 10 m.
-        const float reach = 0.6f * gun->range;
-        const float dzR = dz * reach / flat;
-        const float disc = v2 * v2 - g * (g * reach * reach + 2.0f * dzR * v2);
-        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * reach) : 1.0f;
-    } else if (g > 0.0f && !straight) {
-        const float disc = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2);
-        // The lower of the two arcs; out of reach, the 45 degree shot that goes furthest (the player's: straight at it).
-        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * flat) : playerBow ? dz / flat : 1.0f;
-    }
+    const float slope = combatLaunchSlope(*gun, model_->gravity * bullet.gravityFactor, launchSpeed, flat, dz, player);
     CombatVec dir{dx / flat, dy / flat, slope};
     float n = std::sqrt(combatDot(dir, dir));
     dir = {dir.x / n, dir.y / n, dir.z / n};
@@ -1716,6 +1724,135 @@ Entity CombatSystem::launchMagnet(Entity pawn, DefId weaponDef, float ox, float 
 bool CombatSystem::isMagnet(DefId def) const {
     const CombatModel::Gun* gun = model_->gun(def);
     return gun != nullptr && gun->magnet;
+}
+
+bool CombatSystem::lobs(DefId weaponDef) const {
+    const CombatModel::Gun* gun = weaponDef.valid() ? model_->gun(weaponDef) : nullptr;
+    const CombatModel::Bullet* bullet = gun != nullptr && !gun->magnet ? model_->bullet(gun->projectile) : nullptr;
+    return bullet != nullptr && bullet->blastRadius > 0.0f && bullet->gravityFactor > 0.0f && bullet->thrust <= 0.0f && bullet->pellets <= 1;
+}
+
+float CombatSystem::lobRadius(DefId weaponDef) const {
+    return lobs(weaponDef) ? model_->bullet(model_->gun(weaponDef)->projectile)->blastRadius : 0.0f;
+}
+
+bool CombatSystem::lobPath(Entity pawn, float x, float y, float z, ThrowPath& out) const {
+    out = ThrowPath{};
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Gear, Position, Posture, Thing>(pawn)) {
+        return false;
+    }
+    const Entity weapon = reg.get<Gear>(pawn).weapon;
+    if (weapon == kNoEntity || !reg.valid(weapon) || !lobs(reg.get<Thing>(weapon).def)) {
+        return false;
+    }
+    // From where fire() would let it go, the way launch() would.
+    const CombatModel::Gun& gun = *model_->gun(reg.get<Thing>(weapon).def);
+    const CombatModel::Bullet& bullet = *model_->bullet(gun.projectile);
+    const Position& pos = reg.get<Position>(pawn);
+    const Posture& posture = reg.get<Posture>(pawn);
+    const CombatModel::Kind* kind = model_->kind(reg.get<Thing>(pawn).def);
+    const Stance stance = combatStanceOf(reg, pawn);
+    const float muzzle = kind != nullptr ? kind->poses[static_cast<int>(stance)].muzzle * hitboxScale(pawn) : eyeHeight(stance) - 0.15f;
+    LobFlight f;
+    f.projectile = gun.projectile;
+    f.owner = pawn;
+    f.x = pos.x;
+    f.y = pos.y;
+    f.z = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + liftOf(pawn) + muzzle;
+    f.level = pos.level;
+    f.startCell = cellOf(pos);
+    f.gravityFactor = bullet.gravityFactor;
+    f.most = bullet.maxFlight > 0 ? bullet.maxFlight : model_->maxFlight;
+    float dx = x - f.x;
+    float dy = y - f.y;
+    const float dz = z - f.z;
+    float flat = std::sqrt(dx * dx + dy * dy);
+    if (flat < 0.01f) {
+        dx = posture.facingX;
+        dy = posture.facingY;
+        flat = 1.0f;
+    }
+    const float g = model_->gravity * bullet.gravityFactor;
+    const float slope = combatLaunchSlope(gun, g, bullet.speed, flat, dz, true);
+    const float along = bullet.speed / std::sqrt((dx * dx + dy * dy) / (flat * flat) + slope * slope);
+    f.vx = dx / flat * along;
+    f.vy = dy / flat * along;
+    f.vz = slope * along;
+    const float v2 = bullet.speed * bullet.speed;
+    flyLob(f, out);
+    out.reaches = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2) >= 0.0f;
+    return true;
+}
+
+void CombatSystem::flyLob(LobFlight f, ThrowPath& out) const {
+    constexpr float kPerSecond = static_cast<float>(kStepsPerRealSecondAt1x);
+    const BounceRules rules = bounceRules(f.projectile);
+    const float g = model_->gravity * f.gravityFactor;
+    const float fromX = f.x;
+    const float fromY = f.y;
+    out.points.clear();
+    out.points.push_back(ThrowPath::Point{f.x, f.y, f.z});
+    out.vx = f.vx * kPerSecond;
+    out.vy = f.vy * kPerSecond;
+    out.vz = f.vz * kPerSecond;
+    out.speed = std::sqrt(out.vx * out.vx + out.vy * out.vy + out.vz * out.vz);
+    int sinceBounce = -1;
+    const auto struck = [&](const TraceHit& hit) {
+        f.x = hit.x;
+        f.y = hit.y;
+        f.z = hit.z;
+        out.pawn = hit.kind == ProjectileHitKind::Pawn || hit.kind == ProjectileHitKind::Armor;
+        out.hit = hit.thing;
+        out.lands = true;
+    };
+    for (int age = 1; !out.lands; ++age) {
+        const float wasX = f.x;
+        const float wasY = f.y;
+        TraceHit hit;
+        if (rules.bounces()) {
+            // As a shell or a frag grenade flies: on past every bounce, until its fuse runs out or it meets someone.
+            if (sinceBounce >= 0) {
+                ++sinceBounce;
+            }
+            float impactSpeed = 0.0f;
+            const BounceResult result = bounceStep(f.x, f.y, f.z, f.vx, f.vy, f.vz, f.level, f.owner, f.startCell,
+                                                   f.gravityFactor, rules, hit, impactSpeed);
+            if (result == BounceResult::Pawn) {
+                struck(hit);
+            } else if (result == BounceResult::Gone) {
+                break;
+            } else {
+                if (result == BounceResult::Bounced && sinceBounce < 0) {
+                    sinceBounce = 0;
+                }
+                out.lands = age >= rules.flightFuse || (sinceBounce >= 0 && sinceBounce >= rules.bounceFuse);
+            }
+        } else {
+            const float nx = f.x + f.vx;
+            const float ny = f.y + f.vy;
+            const float nz = f.z + f.vz - 0.5f * g;
+            hit = trace(f.x, f.y, f.z, nx, ny, nz, f.level, f.owner, f.startCell, true, nullptr, true);
+            if (hit.kind != ProjectileHitKind::None) {
+                struck(hit);
+            } else if (age > f.most || !map_.inBounds(CellPos{static_cast<int>(std::floor(nx)), static_cast<int>(std::floor(ny)), f.level})) {
+                break;
+            } else {
+                f.x = nx;
+                f.y = ny;
+                f.z = nz;
+                f.vz -= g;
+            }
+        }
+        f.level = map_.levelAcross(wasX, wasY, f.x, f.y, f.level);
+        out.points.push_back(ThrowPath::Point{f.x, f.y, f.z});
+    }
+    out.x = f.x;
+    out.y = f.y;
+    out.z = f.z;
+    out.hitSpeed = std::sqrt(f.vx * f.vx + f.vy * f.vy + f.vz * f.vz) * kPerSecond;
+    out.metres = std::sqrt((f.x - fromX) * (f.x - fromX) + (f.y - fromY) * (f.y - fromY));
+    out.seconds = static_cast<float>(out.points.size() - 1) / kPerSecond;
 }
 
 float CombatSystem::bulletSpeed(DefId weaponDef) const {
@@ -2170,7 +2307,9 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         : (spread(weaponDef, skill, distance, s.player,
                   accuracyFactor * seatAim * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
                steady + s.recoil) * gun->spreadFactor;
-    const Entity shot = fire(pawn, fx, fy, fz, slope, rng, kickUp, kickSide, s.player);
+    // A grenade launcher in the player's hands: the shell goes along the path that was shown for it (lobPath), no scatter.
+    const bool shown = s.player && lobs(weaponDef);
+    const Entity shot = fire(pawn, fx, fy, fz, shown ? 0.0f : slope, rng, shown ? 0.0f : kickUp, shown ? 0.0f : kickSide, s.player);
     if (s.throwStage == 1) {
         s.throwStage = 2;  // gone: the follow-through, then the draw (updateThrowDraw)
     }
@@ -2484,6 +2623,16 @@ BounceRules CombatSystem::bounceRules(DefId projectile) const {
 BounceResult CombatSystem::flyBouncing(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level,
                                        Entity skipPawn, CellPos startCell, float gravityFactor, const BounceRules& rules,
                                        TraceHit& hit, float& impactSpeed) {
+    const BounceResult result = bounceStep(x, y, z, vx, vy, vz, level, skipPawn, startCell, gravityFactor, rules, hit, impactSpeed);
+    if (hit.glass != kNoEntity && (hit.kind == ProjectileHitKind::None || hit.glassT <= hit.t)) {
+        breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, skipPawn);  // it goes on through
+    }
+    return result;
+}
+
+BounceResult CombatSystem::bounceStep(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level,
+                                      Entity skipPawn, CellPos startCell, float gravityFactor, const BounceRules& rules,
+                                      TraceHit& hit, float& impactSpeed) const {
     impactSpeed = 0.0f;
     const float g = model_->gravity * gravityFactor;
     const float nx = x + vx;
@@ -2499,9 +2648,6 @@ BounceResult CombatSystem::flyBouncing(float& x, float& y, float& z, float& vx, 
         return BounceResult::Gone;
     }
     hit = trace(x, y, z, nx, ny, nz, level, skipPawn, startCell, true, nullptr, true);
-    if (hit.glass != kNoEntity && (hit.kind == ProjectileHitKind::None || hit.glassT <= hit.t)) {
-        breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, skipPawn);  // it goes on through
-    }
     if (hit.kind == ProjectileHitKind::None) {
         x = nx;
         y = ny;

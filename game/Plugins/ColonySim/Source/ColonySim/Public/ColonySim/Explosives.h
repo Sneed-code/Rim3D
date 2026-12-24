@@ -130,6 +130,7 @@ struct ThrowPlan {
 };
 
 struct ExplosiveModel;
+struct ThrowPath;  // Abilities.h
 
 class COLONY_API ExplosiveSystem {
 public:
@@ -182,6 +183,9 @@ public:
     // in the way stop it short). Reads the pawn's position and stance. False if the pawn has no
     // such grenade.
     bool planThrow(Entity pawn, DefId item, float tx, float ty, ThrowPlan& out) const;
+    // The whole way of a throw at that point, cut to the arm's range, on past its bounces to where it goes off: what the
+    // player is shown while holding one, and where the player's own throw goes (CombatSystem::lobPath is a launcher's).
+    bool throwPath(Entity pawn, DefId item, float tx, float ty, ThrowPath& out) const;
 
     // Every grenade that will explode, with where and when (a flying one at its predicted landing).
     void dangers(std::vector<GrenadeDanger>& out) const;
