@@ -46,6 +46,11 @@ own character, who is never asked unprompted.
   never minds sleeping apart. A wife or lover beside her keeps the harem rules she had.
 - She is not bound: if she takes another man as her lover this ends, and nobody was cheated on.
 
+- **Her libido** (sneed 2026-12-24), while she is somebody's concubine or holds the role: it comes back 4 times faster
+  (`libidoRecharge`) into twice the reserve (`libidoReserve`). Her bar shows the share left, so one time takes 20% instead of 40%
+  and the bar fills in 1.5 days instead of 3: enough for 4 times as often. It is only a reserve: she still says yes or no each
+  time, by the same marks. Back to normal when she stops, with the same share on the bar.
+
 ## How it ends
 
 Either ends it (`EndConcubine`, on its own once its opinion is 0 or less; or the player's suggestion), at once: no bad

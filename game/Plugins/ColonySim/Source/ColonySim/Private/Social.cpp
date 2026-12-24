@@ -160,6 +160,8 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
     r.concubineRetryDays = std::max(0.0f, socFloat(*rules, "concubines.retryDays", r.concubineRetryDays));
     r.concubineWalkMinutes = std::max(1.0f, socFloat(*rules, "concubines.walkMinutes", r.concubineWalkMinutes));
     r.concubineRewalkSeconds = std::max(1.0f, socFloat(*rules, "concubines.rewalkSeconds", r.concubineRewalkSeconds));
+    r.concubineRecharge = std::max(0.0f, socFloat(*rules, "concubines.libidoRecharge", r.concubineRecharge));
+    r.concubineReserve = std::max(0.01f, socFloat(*rules, "concubines.libidoReserve", r.concubineReserve));
     r.concubineLovinMinLibido = socFloat(*rules, "concubines.lovinMinLibido", r.concubineLovinMinLibido);
     r.concubineLovinMinOpinion = socFloat(*rules, "concubines.lovinMinOpinion", r.concubineLovinMinOpinion);
     r.concubineLovinYes = std::clamp(socFloat(*rules, "concubines.lovinYes", r.concubineLovinYes), 0.0f, 1.0f);

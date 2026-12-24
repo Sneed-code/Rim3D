@@ -4,6 +4,7 @@
 
 #include "ColonySim/Social.h"
 
+#include "ColonySim/Attendants.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -173,6 +174,17 @@ void SocialSystem::dropConcubine(Entity a, Entity b) {
         }
     }
     push(EventType::BondChanged, a, b, "ConcubineEnded", 0, 0.0f);
+}
+
+bool SocialSystem::isConcubine(Entity pawn) const {
+    if (!female(pawn) || !freeAdult(pawn)) {
+        return false;
+    }
+    if (things_.registry().all_of<ConcubineRole>(pawn)) {
+        return true;
+    }
+    const std::vector<Entity> others = partners(pawn);
+    return std::any_of(others.begin(), others.end(), [&](Entity other) { return concubines(pawn, other); });
 }
 
 // Whether the pawn says yes to `other` tonight: its own libido, opinion and mind, then one roll that holds all night.

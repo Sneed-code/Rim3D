@@ -248,6 +248,8 @@ struct COLONY_API SocialRules {
     float concubineLovinMinLibido = 0.2f;
     float concubineLovinMinOpinion = 0.0f;
     float concubineLovinYes = 0.8f;          // the chance each says yes on a night it could
+    float concubineRecharge = 1.0f;          // a concubine's libido comes back this many times faster
+    float concubineReserve = 1.0f;           // and holds this many times as much; her bar shows the share of it left
     // Libido: fills from 0 to 1 in `libidoDays`; lovin drops it by the drops, self-lovin by `selfLovinDrop`. A pawn at 0
     // never has lovin; lovin starts when both are above 0 and one of them wants it (above its threshold).
     float libidoDays = 3.0f;
@@ -314,6 +316,8 @@ public:
     bool haremJealous(Entity pawn) const;
     // 0 to 1, or -1 for a pawn without one (no social life, no Colonist record or under adult age).
     float libido(Entity pawn) const;
+    // A free adult woman who holds the concubine role or is somebody's concubine (sneed 2026-12-24): more libido.
+    bool isConcubine(Entity pawn) const;
     bool sexuallyFrustrated(Entity pawn) const;
     // Whether the pawn is in a kiss now (walking over or kissing).
     bool kissing(Entity pawn) const;

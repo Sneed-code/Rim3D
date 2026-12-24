@@ -9,6 +9,9 @@ compiled in Unreal yet**). Numbers in `SocialRules.concubines`. Detail: `docs/de
 type: massage (10% faster work for 7 days), company, music, drinks, calming. Sim: `Attendants.cpp`, `AttendantJobs.cpp`,
 `ConcubineRoleCommand`, save section `attendants` 1, numbers in `Rules/AttendantRules.json`.
 
+**A concubine's libido** (sneed 2026-12-24) comes back 4 times faster into twice the reserve, by the relationship or the role:
+`SocialRules.concubines.libidoRecharge` and `libidoReserve`.
+
 **Couples: free with free or slave with slave, never across, no prisoners** (anyone could before).
 
 Still to do: motion for the massage (needs a table or stool and the lying clips) and for music; see the design doc, "Motion".

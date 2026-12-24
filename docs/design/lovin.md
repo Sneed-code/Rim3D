@@ -82,7 +82,7 @@ real time), no nudity in it and no sex animation.
 `Social.libido`, 0 to 1, for colonists of age with a Colonist record (snapshot `libido`, -1 for none; the colonist
 panel's Libido bar):
 
-- Fills from 0 to full in `libido.days` (3 game days), not while lovin lasts. New colonists start at `start` (0.5).
+- Fills from 0 to full in `libido.days` (3 game days), not while lovin lasts. A concubine's fills faster and lasts longer ([concubines.md](concubines.md)). New colonists start at `start` (0.5).
 - Lovin lowers it by 40% (`dropWoman`, `dropMan`), 20% for anyone in a harem (`dropHarem`).
 - Under `willingFrom` (1%, so 0% on the bar) a pawn has no lovin, whatever its partner wants. Lovin starts when both are
   willing and one wants it: a woman over 40% (`wantsWoman`), a harem's man over 20% (`wantsHaremMan`), any other man over

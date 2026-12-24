@@ -4179,8 +4179,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (!repair_->orderFit(fitUpgrade->thing, fitUpgrade->part, fitUpgrade->fit, error)) {
             commandFailed(id, error);
         }
-    } else if (const auto* role = std::get_if<ConcubineRoleCommand>(&command)) {
-        if (!(role->on ? attendants_->offer(role->pawn, error) : attendants_->giveUp(role->pawn, error))) {
+    } else if (const auto* attend = std::get_if<ConcubineRoleCommand>(&command)) {
+        if (!(attend->on ? attendants_->offer(attend->pawn, error) : attendants_->giveUp(attend->pawn, error))) {
             commandFailed(id, error);
         }
     } else if (const auto* suggest = std::get_if<SuggestConcubineCommand>(&command)) {

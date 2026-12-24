@@ -109,7 +109,7 @@ void SocialSystem::endLovin(Entity a, Entity b, bool done) {
         // Self-lovin: libido drops; no thought.
         if (done && reg.valid(a) && reg.all_of<Social>(a)) {
             Social& social = reg.get<Social>(a);
-            social.libido = std::max(0.0f, social.libido - rules_.selfLovinDrop);
+            social.libido = std::max(0.0f, social.libido - rules_.selfLovinDrop / (isConcubine(a) ? rules_.concubineReserve : 1.0f));
             ++stats_.selfLovins;
         }
         push(EventType::Lovin, a, kNoEntity, done ? "self done" : "self interrupted", done ? 1 : 0, 0.0f);
@@ -380,10 +380,11 @@ bool SocialSystem::lovinWanted(Entity pawn) const {
 }
 
 float SocialSystem::lovinDrop(Entity pawn) const {
+    const float reserve = isConcubine(pawn) ? rules_.concubineReserve : 1.0f;
     if (rules_.harems && inHarem(pawn)) {
-        return rules_.libidoDropHarem;
+        return rules_.libidoDropHarem / reserve;
     }
-    return female(pawn) ? rules_.libidoDropWoman : rules_.libidoDropMan;
+    return (female(pawn) ? rules_.libidoDropWoman : rules_.libidoDropMan) / reserve;
 }
 
 void SocialSystem::countGenders(const std::vector<Entity>& pawns) {
@@ -397,7 +398,8 @@ void SocialSystem::countGenders(const std::vector<Entity>& pawns) {
     }
 }
 
-// Libido fills in `libidoDays` (not while it is being spent).
+// Libido fills in `libidoDays` (not while it is being spent). A concubine's comes back `concubineRecharge` times faster into a
+// `concubineReserve` times larger reserve: the bar is the share of it that is there.
 void SocialSystem::stepLibido(const std::vector<Entity>& pawns) {
     entt::registry& reg = things_.registry();
     const float rate = 1.0f / (rules_.libidoDays * static_cast<float>(kSecondsPerDay));
@@ -406,7 +408,7 @@ void SocialSystem::stepLibido(const std::vector<Entity>& pawns) {
             continue;
         }
         Social& social = reg.get<Social>(pawn);
-        social.libido = std::min(1.0f, social.libido + rate);
+        social.libido = std::min(1.0f, social.libido + (isConcubine(pawn) ? rate * rules_.concubineRecharge / rules_.concubineReserve : rate));
     }
 }
 

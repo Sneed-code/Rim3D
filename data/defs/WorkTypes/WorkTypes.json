@@ -95,7 +95,7 @@
     "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "Strip", "HaulToStockpile", "UnloadBag", "HaulCorpses", "CarryToFacility", "GraveWork", "DoBillsCremate"]
   },
   {
-    "defName": "Concubine", "parent": "WorkTypeBase", "label": "concubine", "naturalPriority": 250, "source": "ours", "needsRole": true,
+    "defName": "Concubine", "parent": "WorkTypeBase", "label": "concubine", "title": "concubine", "naturalPriority": 250, "source": "ours", "needsRole": true,
     "description": "Look after people: company, a massage, music, a drink, a calm word. Only for a woman who has taken the concubine role; select her and offer it.",
     "relevantSkills": ["Social"], "workTags": ["Social"], "tasks": ["AttendPeople"]
   },
