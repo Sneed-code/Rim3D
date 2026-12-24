@@ -307,7 +307,8 @@ void DefenseSystem::stepTurret(Entity building, Turret& turret, Rng& rng) {
     }
     const GunStats& gun = info->stats;
     const auto stillGood = [&]() {
-        if (turret.target == kNoEntity || !reg.valid(turret.target)) {
+        // Not on the map: it got into a machine or was carried off while the gun warmed up.
+        if (turret.target == kNoEntity || !things_.spawned(turret.target)) {
             return false;
         }
         const Health* h = reg.try_get<Health>(turret.target);
