@@ -1018,10 +1018,13 @@ bool JobSystem::tooHotToWork(Entity pawn, const JobTarget& target) const {
     return (!worthIt && t > safeMax + kJobsDeadlyHeatC) || temperature_->seriousTemperatureInjury(pawn);
 }
 
-bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
+bool JobSystem::avoiding(Entity pawn, const JobTarget& target, bool wires) const {
     const Worker* worker = things_.registry().try_get<Worker>(pawn);
     if (worker == nullptr) {
         return false;
+    }
+    if (wires && liveWireAt(target)) {
+        return true;  // a bed, a meal or a seat beside a live torn wire (power-wires.md)
     }
     if (tooHotToWork(pawn, target)) {
         return true;
@@ -2041,9 +2044,29 @@ bool JobSystem::onLiveWire(const Job& job) const {
     if (jobsWireJob(job.type)) {
         return false;
     }
+    // Where its thing lies, where it is brought and where the pawn stands. A delivery to a frame beside a wire was taken again and
+    // again until it killed (soak, home map 500 seed 504 day 2).
+    return liveWireAt(JobTarget{job.thing, job.cell}) || (job.site != kNoEntity && liveWireAt(JobTarget{job.site, job.cell}));
+}
+
+bool JobSystem::liveWireAt(const JobTarget& target) const {
+    if (!liveWire_) {
+        return false;
+    }
     const entt::registry& reg = things_.registry();
-    const Position* at = job.thing != kNoEntity && reg.valid(job.thing) ? reg.try_get<Position>(job.thing) : nullptr;
-    return liveWire_(at != nullptr ? *at : Position{static_cast<float>(job.cell.x) + 0.5f, static_cast<float>(job.cell.y) + 0.5f, job.cell.level});
+    const Position* at = target.thing != kNoEntity && reg.valid(target.thing) ? reg.try_get<Position>(target.thing) : nullptr;
+    return (at != nullptr && liveWire_(*at)) ||
+           (target.cell.x >= 0 && (at == nullptr || target.cell != CellPos{}) &&
+            liveWire_(Position{static_cast<float>(target.cell.x) + 0.5f, static_cast<float>(target.cell.y) + 0.5f, target.cell.level}));
+}
+
+void JobSystem::shockedByWire(Entity pawn) {
+    const Worker* worker = things_.registry().valid(pawn) ? things_.registry().try_get<Worker>(pawn) : nullptr;
+    if (worker == nullptr || worker->job.type == JobType::None || worker->job.type == JobType::Rescue || worker->job.forced || worker->job.handsOn != 0 ||
+        jobsWireJob(worker->job.type)) {
+        return;
+    }
+    endJob(pawn, JobEnd::Failed, "a live wire shocked it");
 }
 
 // Somebody who stands still beside a live wire walks to the nearest ground clear of it. Who only passes goes on: there may be no other way.
@@ -2094,7 +2117,7 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered)
         std::pop_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
         const WorkCandidate c = candidates_.back();
         candidates_.pop_back();
-        if ((!c.shared && reservedByOther(c.target, pawn)) || avoiding(pawn, c.target)) {
+        if ((!c.shared && reservedByOther(c.target, pawn)) || avoiding(pawn, c.target, false)) {
             continue;
         }
         if (dutyWork >= 0 &&
@@ -2218,7 +2241,7 @@ void JobSystem::collectWorkHere(Entity pawn, CellPos cell, const std::string& ta
                 const int dx = at.x - cell.x;
                 const int dy = at.y - cell.y;
                 const int reach = c.target.thing != kNoEntity ? 2 : 1;  // a building's cell is its middle
-                if (std::abs(dx) > reach || std::abs(dy) > reach || avoiding(pawn, c.target)) {
+                if (std::abs(dx) > reach || std::abs(dy) > reach || avoiding(pawn, c.target, false)) {
                     continue;  // too far from the click, or forbidden
                 }
                 c.workType = static_cast<uint16_t>(w);
