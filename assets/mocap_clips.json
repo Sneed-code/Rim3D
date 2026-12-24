@@ -786,7 +786,23 @@
      "name": "PairSurgery",
      "from": 0.2,
      "to": 9.8,
-     "loop": true
+     "loop": true,
+     "partner": {
+      "hipsHeight": [
+       [
+        -0.1,
+        0.7
+       ],
+       [
+        20,
+        0.7
+       ]
+      ],
+      "move": [
+       -0.42,
+       -0.12
+      ]
+     }
     }
    ],
    "takes": [

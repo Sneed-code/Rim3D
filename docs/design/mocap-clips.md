@@ -79,7 +79,7 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 | 17 | Handing food or a thing over (`FeedPawn`, giving) | nothing | HandOver |
 | 18 | Petting a dog or cat: kneels, strokes a back 0.45 m high, pats with the other hand, stands up | nothing | PetAnimal |
 | 19 | Sitting at a table, hands resting on it | nothing | SeatedIdle (loop) |
-| 20 | Operating (remake: patient and surgeon close together; the surgeon stands at the patient's head) | the old clip had them too far apart | PairSurgery |
+| 20 | Operating (remake: patient and surgeon close together; the surgeon stands at the patient's head) | the old clip had them too far apart | PairSurgery (loop; table top 0.75 m real, PairSurgeryPartner lies on it) |
 | 21 | Shearing, heaving a fallen thing upright, workbench, telescope, pulling up a blanket | a crouch or nothing | not made yet |
 
 ### From real recordings (2026-12-24)
