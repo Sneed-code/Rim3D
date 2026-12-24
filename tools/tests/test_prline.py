@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -147,7 +148,7 @@ class PrLineTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(backlog.fastLane(7), fast)
 
-    def runOne(self, ci, fast=False):
+    def runOne(self, ci, fast=False, missing=()):
         """one() up to the compile, with GitHub's checks in state `ci`; returns (what happened, the PR's entry)."""
         seen = []
         gh = dict(state="open", head=dict(ref="b", sha="abc"))
@@ -175,7 +176,7 @@ class PrLineTest(unittest.TestCase):
         backlog.prtest = types.SimpleNamespace(**fakes)
         for k, v in dict(comment=lambda *_a: seen.append("comment"), fastLane=lambda _p: fast, Path=self.path,
                          RESULTS=self.home, mirrorExports=lambda *_a: None, relocate=lambda *_a: None,
-                         waitDay=lambda *_a: None, waitQueue=lambda *_a: None, waitRam=lambda *_a: None).items():
+                         missingFiles=lambda *_a: list(missing), waitDay=lambda *_a: None, waitQueue=lambda *_a: None, waitRam=lambda *_a: None).items():
             self.addCleanup(setattr, backlog, k, getattr(backlog, k))
             setattr(backlog, k, v)
         env = {k: os.environ.get(k) for k in ("TMP", "TEMP")}
@@ -186,12 +187,181 @@ class PrLineTest(unittest.TestCase):
             backlog.one(1)
         return seen, backlog.readTodo()[0]
 
+    FROZE = ("LogEngine: Ignoring very large delta of 40.0 seconds in calls\n"  # loading: doesn't count
+             "LogSmoke: Display: Phase 1/3 'a'\nLogEngine: Ignoring very large delta of 3.1 seconds in calls\n"
+             "LogEngine: Ignoring very large delta of 31.5 seconds in calls\n")
+
+    def finishWith(self, specs, results, entry=None, ulog="", free=20.0, programs=()):
+        """finish() with made-up smokes: results = {name: [(passed, log text), ...]}. Returns (order run, end, entry)."""
+        ran, copy, end = [], self.home / "copy", []
+        logs = copy / "game" / "Saved" / "Logs"
+        logs.mkdir(parents=True)
+        warm = types.SimpleNamespace(w=copy, changed=lambda *_a: [])
+
+        def smoke(spec, _tag):
+            name = spec.split()[0]
+            ran.append(name)
+            (logs / "Rim3D.log").write_text(ulog)
+            good, text = results.get(name, [(True, "")]).pop(0)
+            out = self.home / f"{name}.log"
+            out.write_text(text)
+            return good, out
+
+        warm.smoke = smoke
+        old = backlog.prtest, backlog.pcqueue
+        self.addCleanup(lambda: (setattr(backlog, "prtest", old[0]), setattr(backlog, "pcqueue", old[1])))
+        backlog.prtest = types.SimpleNamespace(ptSmokeMap=lambda _p: {}, ptSmokesFor=lambda *_a: [],
+                                               ptSmokeName=lambda s: s.split()[0], ciState=lambda *_a: "green",
+                                               freeRamGb=lambda: free)
+        backlog.pcqueue = types.SimpleNamespace(pcqSnapshot=lambda: {i: (0, 0, 0, 0, n) for i, n in enumerate(programs)})
+        for k, v in dict(waitDay=lambda *_a: None, waitQueue=lambda *_a: None,
+                         mergeAndUpdate=lambda *a: end.append(("pass", a[-1]))).items():
+            self.addCleanup(setattr, backlog, k, getattr(backlog, k))
+            setattr(backlog, k, v)
+        e = dict(pr=1, status="running", smokes=specs, **(entry or {}))
+        backlog.writeTodo([e])
+        with redirect_stdout(io.StringIO()):
+            backlog.finish(1, e, "pr1", {}, copy, warm, "b", "abc", "base", lambda note, **_kw: end.append(("fail", note)))
+        return ran, end[0], backlog.readTodo()[0]
+
+    def test_a_smoke_the_pc_froze_in_runs_once_more(self):
+        ran, end, _ = self.finishWith(["a", "b"], {"a": [(False, "blow missed"), (True, "")]}, ulog=self.FROZE)
+        self.assertEqual(ran, ["a", "a", "b"])
+        self.assertEqual(end, ("pass", "a, b; ran twice: a (the PC froze for 32 s)"))
+        self.assertEqual((self.home / "a-first.log").read_text(), "blow missed")
+
+    def test_failing_twice_in_frozen_runs_is_a_fail(self):
+        ran, end, _ = self.finishWith(["a"], {"a": [(False, "x"), (False, "x")]}, ulog=self.FROZE)
+        self.assertEqual((ran, end), (["a", "a"], ("fail", "smoke failed: a")))
+
+    def test_a_fail_without_a_freeze_and_a_crash_stay_fails(self):
+        ran, end, _ = self.finishWith(["a", "b"], {"a": [(False, "blow missed")]})
+        self.assertEqual((ran, end), (["a", "b"], ("fail", "smoke failed: a")))
+
+    def test_a_crash_in_a_frozen_run_is_a_fail(self):
+        ran, end, _ = self.finishWith(["a"], {"a": [(False, "CRASH: access violation")]}, ulog=self.FROZE)
+        self.assertEqual((ran, end), (["a"], ("fail", "smoke failed: a")))
+
+    def test_too_little_memory_runs_once_more(self):
+        ran, end, _ = self.finishWith(["a"], {"a": [(False, "x"), (True, "")]}, free=1.0)
+        self.assertEqual((ran, end[0]), (["a", "a"], "pass"))  # and doesn't wait: none of the programs is ours
+
+    def test_what_failed_last_time_runs_first(self):
+        last = dict(failedSmokes=["c"])
+        ran, end, e = self.finishWith(["a", "b", "c"], {}, last)
+        self.assertEqual((ran, end[0], e["failedSmokes"]), (["c", "a", "b"], "pass", []))
+
+    def test_failing_again_skips_the_rest(self):
+        ran, end, _ = self.finishWith(["a", "b", "c", "d"], {"d": [(False, "x")]}, dict(failedSmokes=["c", "d"]))
+        self.assertEqual((ran, end), (["c", "d"], ("fail", "smoke failed: d")))
+
+    def test_never_passed_smokes_run_before_proven_ones(self):
+        backlog.EVENTS.write_text("PR 5 MERGED (passed with load, a, c; ran twice: b (the PC froze for 9 s))\n")
+        ran, _, _ = self.finishWith(["a", "b", "c", "load", "d"], {})
+        self.assertEqual(ran, ["load", "b", "d", "a", "c"])
+
+    def repoPair(self, steps='{"steps": [{"name": "x", "makes": ["game/Content/X"]}]}'):
+        """GitHub (origin) with main and a PR branch, and the PR's copy on the PC as its first test left it."""
+        def sh(cwd, *a):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=str(cwd),
+                                  check=True, capture_output=True, text=True).stdout.strip()
+        up, copy = self.home / "up", self.home / "copy"
+        up.mkdir()
+        sh(up, "init", "-q", "-b", "main")
+
+        def put(name, text, branch="pr"):
+            sh(up, "checkout", "-q", branch)
+            (up / name).parent.mkdir(parents=True, exist_ok=True)
+            (up / name).write_text(text)
+            sh(up, "add", "-A")
+            sh(up, "commit", "-qm", name)
+            return sh(up, "rev-parse", "HEAD")
+
+        (up / "tools").mkdir()
+        (up / "tools" / "art_steps.json").write_text(steps)
+        (up / "a.txt").write_text("1\n")
+        sh(up, "add", "-A")
+        sh(up, "commit", "-qm", "start")
+        sh(up, "branch", "pr")
+        old = put("b.txt", "1\n")
+        sh(self.home, "clone", "-q", "-b", "main", str(up), str(copy))
+        sh(copy, "checkout", "-q", "-B", "warm", "origin/main")
+        sh(copy, "merge", "-q", "--no-ff", "--no-edit", old)
+        prtest = backlog.prtest
+        warm = types.SimpleNamespace(w=copy, clean=lambda: prtest.Warm.clean(warm))
+        return put, warm, old
+
+    def keep(self, warm, old, new):
+        with redirect_stdout(io.StringIO()):
+            return backlog.keepCopy(warm, old, new, "pr")
+
+    def test_a_fixed_pr_keeps_its_copy(self):
+        put, warm, old = self.repoPair()
+        new = put("b.txt", "2\n")
+        put("c.txt", "main moved\n", "main")
+        same = (warm.w / "a.txt").stat().st_mtime_ns
+        self.assertTrue(self.keep(warm, old, new))
+        self.assertEqual(((warm.w / "b.txt").read_text(), (warm.w / "c.txt").exists()), ("2\n", True))
+        self.assertEqual((warm.w / "a.txt").stat().st_mtime_ns, same)  # untouched: not compiled again
+
+    def test_a_new_copy_when_history_was_rewritten_or_an_output_dropped(self):
+        put, warm, old = self.repoPair()
+        self.assertFalse(self.keep(warm, "", old))
+        self.assertFalse(self.keep(warm, old, put("z.txt", "elsewhere\n", "main")))  # old commit isn't in it
+        self.assertFalse(self.keep(warm, old, put("tools/art_steps.json", '{"steps": []}')))
+
+    def test_a_new_copy_when_main_conflicts(self):
+        put, warm, old = self.repoPair()
+        put("a.txt", "main\n", "main")
+        self.assertFalse(self.keep(warm, old, put("a.txt", "pr\n")))
+
+    def test_waits_only_for_our_own_programs(self):
+        naps = []
+        old, now = backlog.time, [0.0]
+        self.addCleanup(setattr, backlog, "time", old)
+        backlog.time = types.SimpleNamespace(time=lambda: now[0], strftime=old.strftime,
+                                             sleep=lambda s: (naps.append(s), now.__setitem__(0, now[0] + s)))
+        self.addCleanup(setattr, backlog, "prtest", backlog.prtest)
+        self.addCleanup(setattr, backlog, "pcqueue", backlog.pcqueue)
+        backlog.prtest = types.SimpleNamespace(freeRamGb=lambda: 5.0)
+        for names, waited in ((["chrome.exe"], 0), (["chrome.exe", "Blender.exe"], 240)):
+            naps.clear()
+            backlog.pcqueue = types.SimpleNamespace(pcqSnapshot=lambda n=names: {i: (0, 0, 0, 0, x) for i, x in enumerate(n)})
+            with redirect_stdout(io.StringIO()):
+                backlog.waitSmokeRam()
+            self.assertEqual(sum(naps), waited)
+
     def path(self, p):
         """Copies (C:\\Dev\\Rim3D-prN) land in the test's own folder."""
         return self.home / "copy" if str(p).startswith("C:\\Dev\\Rim3D-pr") else Path(p)
 
     def test_compiles_while_github_checks_run(self):
         self.assertEqual(self.runOne("pending")[0], ["compile", "comment"])
+
+    def test_missing_files_stop_a_pr_before_anything_is_built(self):
+        seen, e = self.runOne("green", missing=["MISSING: assets/raw/kin/a.fbx: not there (from kin_pack.zip)"])
+        self.assertEqual((seen, e["status"], e["failedSha"]), (["comment"], "failed", "abc"))
+        self.assertIn("files missing", e["note"])
+
+    def test_missing_files_asks_the_commits_own_tool(self):
+        tool = ("import sys\nprint('MISSING: old one main lacks too')\nif 'origin/main' in sys.argv:\n    sys.exit(1)\nprint('MISSING: x: not there (from p)')\nprint('made by y: z')\nprint('1 missing')\nsys.exit(1)\n")
+        files = {"tools/pack_files.py": tool, "tools/update.py": ""}
+
+        def git(_root, *args, **_kw):
+            name = args[1].split(":", 1)[1] if args[0] == "show" else ""
+            return types.SimpleNamespace(returncode=0 if args[0] != "show" or name in files else 1, stdout=files.get(name, ""), stderr="")
+
+        old = backlog.prtest
+        self.addCleanup(setattr, backlog, "prtest", old)
+        backlog.prtest = types.SimpleNamespace(git=git)
+        self.addCleanup(setattr, backlog, "subprocess", backlog.subprocess)
+        backlog.subprocess = subprocess
+        nowin = backlog.NOWIN
+        self.addCleanup(setattr, backlog, "NOWIN", nowin)
+        backlog.NOWIN = nowin if os.name == "nt" else 0
+        self.assertEqual(backlog.missingFiles("abc", "b", self.home, "pr1"), ["MISSING: x: not there (from p)"])
+        files.pop("tools/pack_files.py")
+        self.assertEqual(backlog.missingFiles("abc", "b", self.home, "pr1"), [])
 
     def test_a_red_github_check_fails_the_pr_without_a_compile(self):
         seen, e = self.runOne("red")
