@@ -7744,6 +7744,25 @@ bool ASimPawnActor::GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::ve
 	return !Out.empty();
 }
 
+namespace
+{
+	/** An animal's body as rounded tubes, as it is drawn now (docs/design/no-clipping.md). False while it isn't drawn or measured yet. */
+	bool PawnAnimalTubes(const UWorld* World, colony::Entity Animal, std::vector<colony::unclip::Tube>& Out)
+	{
+		const USimAnimalSubsystem* Beasts = World && Animal != colony::kNoEntity ? World->GetSubsystem<USimAnimalSubsystem>() : nullptr;
+		const ASimAnimalActor* Beast = Beasts ? Beasts->FindAnimal(Animal) : nullptr;
+		const USkeletalMeshComponent* BeastMesh = Beast ? Beast->GetBody() : nullptr;
+		const USkeletalMesh* BeastAsset = BeastMesh ? BeastMesh->GetSkeletalMeshAsset() : nullptr;
+		const BodyTubes::FBody* Measured = BeastAsset ? BodyTubes::Of(*BeastAsset, TArray<TPair<FName, float>>()) : nullptr;
+		if (!Measured)
+		{
+			return false;
+		}
+		BodyTubes::PlaceDrawn(*BeastMesh, *Measured, Out);
+		return !Out.empty();
+	}
+}
+
 void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now)
 {
 	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
@@ -7771,15 +7790,17 @@ void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::Thin
 			Theirs.Share = Partner->bRagdoll ? 1.0 : 0.5;
 			Input.Others.push_back(MoveTemp(Theirs));
 		}
-		// What it rides: legs beside the barrel, not in it. The hips stay in the saddle.
-		const USimAnimalSubsystem* Beasts = Now.mount != colony::kNoEntity ? World->GetSubsystem<USimAnimalSubsystem>() : nullptr;
-		const ASimAnimalActor* Beast = Beasts ? Beasts->FindAnimal(Now.mount) : nullptr;
-		const USkeletalMeshComponent* BeastMesh = Beast ? Beast->GetBody() : nullptr;
-		const USkeletalMesh* BeastAsset = BeastMesh ? BeastMesh->GetSkeletalMeshAsset() : nullptr;
-		if (const BodyTubes::FBody* Mount = BeastAsset ? BodyTubes::Of(*BeastAsset, TArray<TPair<FName, float>>()) : nullptr)
+		// An animal it pets: it gives way, the animal stands where the sim has it.
+		FUnclipInput::FOther Pet;
+		if (With != colony::kNoEntity && !Partner && PawnAnimalTubes(World, With, Pet.Tubes))
 		{
-			FUnclipInput::FOther Back;
-			BodyTubes::PlaceDrawn(*BeastMesh, *Mount, Back.Tubes);
+			Pet.Trunk.assign(Pet.Tubes.size(), 0);
+			Input.Others.push_back(MoveTemp(Pet));
+		}
+		// What it rides: legs beside the barrel, not in it. The hips stay in the saddle.
+		FUnclipInput::FOther Back;
+		if (PawnAnimalTubes(World, Now.mount, Back.Tubes))
+		{
 			Back.Trunk.assign(Back.Tubes.size(), 0);
 			// A thick body sits higher: measured on what is drawn, less what it is raised by already.
 			std::vector<colony::unclip::Tube> Own;
@@ -7824,7 +7845,8 @@ void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::Thi
 	const colony::WorkMotion* Motion = Book ? Book->find(MotionTrack.playing()) : nullptr;
 	colony::pairfit::Body Mine;
 	colony::pairfit::Body Theirs;
-	if (Partner && Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && GetFitBody(Mine) && Partner->GetFitBody(Theirs))
+	const bool bMine = Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && GetFitBody(Mine);
+	if (bMine)
 	{
 		// The arms as the clip has them, not as this drew them the frame before: the hidden mannequin's, at this body's lengths.
 		if (Body && Body->GetBoneIndex(TEXT("hand_l")) != INDEX_NONE)
@@ -7846,9 +7868,19 @@ void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::Thi
 				Mine.knuckle[Side] = add(Mine.wrist[Side], mul(Along(TEXT("hand"), TEXT("middle_01")), Palm));
 			}
 		}
+	}
+	std::vector<colony::unclip::Tube> Animal;
+	if (bMine && Partner && Partner->GetFitBody(Theirs))
+	{
 		const colony::MotionTake& Take = Book->takes[static_cast<size_t>(Frame.take)];
 		PairFollow.step(Mine, Theirs, View->side == static_cast<uint8>(colony::MotionSide::Partner) ? 1 : 0, Motion->touches, Frame.time, Take.seconds, Take.loop,
 			colony::arm::V3{0.0, 0.0, 1.0}, 1.0, GameDelta);
+	}
+	else if (bMine && !Partner && !Motion->strokes.empty() && PawnAnimalTubes(GetWorld(), View->with, Animal))
+	{
+		// Hands on a dog's or cat's back, as high as this one's is.
+		const colony::MotionTake& Take = Book->takes[static_cast<size_t>(Frame.take)];
+		PairFollow.stroke(Mine, Animal, Motion->strokes, Frame.time, Take.seconds, Take.loop, colony::arm::V3{0.0, 0.0, 1.0}, GameDelta);
 	}
 	else
 	{

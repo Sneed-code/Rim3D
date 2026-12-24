@@ -41,6 +41,7 @@ Which clip plays for what is data: `data/defs/Motions/Motions.json` (one def per
 - **Nothing plays** for a pawn that is moving, hurt and down, drafted, fighting, in cover, climbing, swimming, riding,
   carried or stunned: it leaves the clip that very step and the clip fades out over its `fadeOut`. The body the player
   drives plays clips but is never moved or turned.
+- **Sitting at a table to chat** (`SitAtTable`) is SeatedIdle, hands on the table; a chair anywhere else keeps SofaSit.
 - **Unreal shows it.** `ASimPawnActor::UpdateMotionCue` runs one `colony::MotionTrack` per pawn: entry clip, main clip,
   exit clip, each starting where the last left off. Work with a tool goes through `UWorkToolSubsystem` (`"work": true`).
   A clip whose asset is missing falls back to the motion the game had before. Console: `Work.Mocap 0` turns the work
@@ -86,6 +87,10 @@ Ukulele_01 (`assets/polyhaven_models.json`, `neck`).
   body is laid down. The old bend of the back only adds the last lean.
 - `"when": "sheltering"`: Cower, the unarmed once they stand in their alarm shelter (they count as drafted: this one motion
   is let through).
+- `"when": "petting"`: PetAnimal, someone with nothing to do whom a tame dog or cat has come to (animal-ways.md "Being
+  petted"). The body goes `apart` (at 1.80 m) from the animal's middle line, the clip runs on the animal's clock, and
+  `strokes` say when which hand lies on its back; how high that is comes from the animal's measured tubes
+  (`pairfit::strokeFit`), so a cat, a pup and a big dog all work. For a low one the back bends further.
 - `"when": "couple"`: PairCuddle, spouses or lovers side by side on one couch in their free time.
 - `hediffs` + `fromSeverity` (+ `every`): idle and drunk sways (alcohol from 0.4, "drunk"); food poisoning or a pounding
   hangover is sick for 9 s about every minute and a half. Only to look at: vomiting as a job is not built.

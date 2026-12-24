@@ -42,7 +42,10 @@ nothing better to do walks to the nearest colonist within `nuzzleRange` (40 m, a
 (`AnimalMode::Nuzzle`), stands by them and is petted for `pettedSeconds` (`Petted`), and gives up after `nuzzleWalkSeconds`.
 The person gets the thought "nuzzled" (+4 for a day), psychopaths don't. RimWorld lets three of them stack; our memories
 keep one of each kind and start its day over, so more visits only make it last. Event `AnimalNuzzled`. Mode 20 is kept free
-for the riding branch's Roar. The person has no petting movement yet; only the animal shows it.
+for the riding branch's Roar. It stops right before, behind or beside them if it can (not at a corner) and
+turns its side to them. Someone with nothing to do stays for it (their waiting is made as long) and goes down on a knee to stroke its back
+(mocap-clips.md, `PetIt`); someone at work or on a chair works on, and only the animal shows it. `pettedSeconds` is 300, 10 seconds at 1x, the
+length of the clip (ours; it was 150).
 
 **Where pets come from**: traders don't sell animals yet and nobody lands with one, so the event `StrayPet` (ours) now and
 then sends a tame dog or cat in from the map edge, whose home is the middle of the colony.

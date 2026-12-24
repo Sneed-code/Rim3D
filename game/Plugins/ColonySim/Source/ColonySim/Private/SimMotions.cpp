@@ -1,6 +1,7 @@
 // Which everyday motion each pawn plays and where its body goes while it does (docs/design/mocap-clips.md "In the game"):
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
+#include "ColonySim/Animals.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -26,6 +27,7 @@ namespace {
 
 constexpr float kMotionPairStep = 0.75f;    // a pair's two take at most this many metres to each other (ours)
 constexpr float kMotionNearest = 0.28f;     // a body never goes nearer than this to the side of what it works at (ours)
+constexpr float kMotionPetStep = 1.0f;     // the one who pets an animal steps at most this far up to it (ours)
 constexpr float kMotionSeatM = 0.45f;       // a seat without `visual.seatHeight`: a chair's usual height
 constexpr float kMotionBedM = 0.45f;        // a bed without `visual.sleepHeight`: its mattress's height (as Unreal's PawnSleepLiftCm)
 constexpr int64_t kMotionClockSteps = 720 * 185;  // a couch pair's clock starts over: whole loops of its 6.1667 s clip
@@ -97,6 +99,18 @@ void Sim::addMotions(Snapshot& out) const {
         out.motions.push_back(motionView);
     };
     const auto defOf = [&reg](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e) ? reg.get<Thing>(e).def : DefId{}; };
+
+    // Who has an animal beside them that wants to be petted.
+    std::vector<std::pair<Entity, Entity>> petting;
+    const WorkMotion* petIt = motionBook_.during("petting");
+    if (petIt != nullptr) {
+        for (const auto [animal, a, at] : reg.view<const Animal, const Position>().each()) {
+            if (a.mode == AnimalMode::Petted && a.enemy != kNoEntity) {
+                petting.emplace_back(a.enemy, animal);
+            }
+        }
+        std::sort(petting.begin(), petting.end());
+    }
 
     for (const auto [entity, worker] : reg.view<const Worker>().each()) {
         ThingView* v = viewOf(entity);
@@ -248,6 +262,33 @@ void Sim::addMotions(Snapshot& out) const {
                         continue;
                     }
                 }
+            }
+        }
+
+        // A dog or cat has come to be petted: down on a knee beside it, a hand on its back.
+        if (idle && petIt != nullptr) {
+            const auto mine = std::lower_bound(petting.begin(), petting.end(), std::pair<Entity, Entity>{entity, Entity{0}});
+            const Position* at = mine != petting.end() && mine->first == entity ? reg.try_get<Position>(mine->second) : nullptr;
+            const CellPos stood = cellOf(reg.get<Position>(entity));
+            const Entity seat = map_.inBounds(stood) ? map_.buildingAt(stood) : kNoEntity;
+            const float dx = at != nullptr ? at->x - v->x : 0.0f;
+            const float dy = at != nullptr ? at->y - v->y : 0.0f;
+            const float apart = std::sqrt(dx * dx + dy * dy);
+            const float reach = petIt->apart * bodyHeightM(entity) / motionBook_.bodyHeightM;
+            if (at != nullptr && at->level == v->level && apart > 0.1f && std::fabs(apart - reach) <= kMotionPetStep &&
+                (seat == kNoEntity || !defs_->get(defOf(seat)).flag("building.isSittable"))) {
+                MotionView m;
+                m.def = petIt->def;
+                m.with = mine->second;
+                m.placed = true;
+                motionFace(m, dx, dy);
+                m.x = at->x - m.faceX * reach;
+                m.y = at->y - m.faceY * reach;
+                const Animal& pet = reg.get<Animal>(mine->second);
+                const int64_t gone = animals_->rules().pettedSeconds - (pet.until - time_.seconds);
+                m.sync = static_cast<float>(std::max<int64_t>(0, gone)) / static_cast<float>(kStepsPerRealSecondAt1x);
+                add(*v, m);
+                continue;
             }
         }
 

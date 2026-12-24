@@ -623,3 +623,23 @@ TEST_CASE("Everyday motions: those who hold each other stand nearer, heavy ones 
     MOTION_REQUIRE(tend != nullptr);
     CHECK_FALSE(tend->touches.empty());
 }
+
+TEST_CASE("Everyday motions: a chat at a table has the hands on it, elsewhere in the lap; an operation has hands on the patient") {
+    const MotionBook& book = motionTestBook();
+    MotionAsk ask;
+    ask.job = JobType::Recreate;
+    ask.working = true;
+    ask.seated = true;
+    ask.activity = motionDefs()->idOf("RecreationActivities", "TalkAtTable");
+    const WorkMotion* table = book.solo(ask);
+    MOTION_REQUIRE(table != nullptr);
+    CHECK(table->name == "SitAtTable");
+    CHECK(book.takes[static_cast<size_t>(table->main)].name == "SeatedIdle");
+    ask.activity = motionDefs()->idOf("RecreationActivities", "SocialRelax");
+    const WorkMotion* chair = book.solo(ask);
+    MOTION_REQUIRE(chair != nullptr);
+    CHECK(chair->name == "SitBack");
+    const WorkMotion* surgery = motionNamed("TendInBed");
+    MOTION_REQUIRE(surgery != nullptr);
+    CHECK(surgery->touches.size() == 2);
+}
