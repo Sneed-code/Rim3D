@@ -328,6 +328,8 @@ public:
     bool busy(Entity pawn) const;
     // Lets go of a perch (the player let the colonist go): drops it to the surface below if it stands on a top.
     void release(Entity pawn);
+    // A body come to rest at height z in a cell of rock or wall (thrown there, or fallen out of the air) lies on its top.
+    void settleOnTop(Entity body, float z);
 
     void hash(StateHasher& h) const;
 
