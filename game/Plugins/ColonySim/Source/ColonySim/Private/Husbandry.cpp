@@ -1,4 +1,5 @@
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/Towns.h"
 
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
@@ -325,6 +326,9 @@ bool Husbandry::markInArea(const CellRect& area, const std::string& mark, bool o
         const bool tame = isTame(e);
         if (mark == "Slaughter" ? !tame : tame) {
             continue;
+        }
+        if (on && things_.registry().all_of<TownOwned>(e)) {
+            continue;  // stealing is a thing to order one beast at a time, not by accident
         }
         const bool ok = mark == "Tame" ? markTame(e, on, ignored)
                         : mark == "Hunt" ? markHunt(e, on, ignored)

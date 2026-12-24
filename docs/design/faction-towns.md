@@ -41,6 +41,10 @@ What a purpose says: size, how near the middle it stands (`ring`), storeys, how 
 - **Gaps**: a purpose with `gap` (allotment, paddock, wood yard, drying ground) takes the open ground the houses leave, off the lanes. The town is no larger for it, and no room is no fault.
 - **Work**: orders name the purpose (`preset`), so ploughs come from the smithy and bread from the bakery, by the town brain and jobs that were already there.
 - **Counts**: too many kinds for a small town trims the most numerous kind first, never the last of a kind.
+- **Beasts**: a purpose's `animals` (on its yard, or on bare ground) says what kinds and how many stand there: one kind to a yard, and at most `animalsMost` of the style in
+  the whole town (4, 7, 11, 16 by size), so they stay cheap. The Concord has no farmyards and so no beasts. They are the town's (`TownOwned`): fed and watered by it, they never
+  leave, never join the colony by themselves and don't count as wild game. An order over an area passes them by; ordered one at a time they can be tamed or hunted, and that is
+  theft: -12 goodwill for each (`goodwillChanges.townAnimalStolen` and `townAnimalKilled` in `FactionRules.json`, ours), once. `simTownBeasts` in `Sim.cpp`.
 - **Cost**: shared pieces for every people (`TP_*`, `tools/towns/trades.py`, about 105: wells, stalls, forge and bottle kiln, racks, signs, chimneys, posts, three fences, graves, reed
   roofs, limewashed mud). No new kit for a race; `tw_*` presets stay for the gate and hall.
 
@@ -132,4 +136,4 @@ Tests: `Tests/TownGenTests.cpp`. In the game: title, Debug, "Clan village", "Pir
 - Stoves, shelves and work benches inside are the game's ordinary furniture; only beds, tables, seats and yard things have a style of their own.
 - The preview draws that ordinary furniture as plain boxes; nobody has seen it next to the new pieces.
 - Tall houses are tall from outside only: inside they have one floor. The Concord's command tower is a shape on the roof.
-- Barns, stables and pens stand empty of animals; the mill, powerhouse and radio hut are furnished, but the town brain has no work for them yet.
+- The mill, powerhouse and radio hut are furnished, but the town brain has no work for them yet.

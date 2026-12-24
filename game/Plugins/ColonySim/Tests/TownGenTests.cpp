@@ -1,4 +1,9 @@
+#include "ColonySim/Animals.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Defense.h"
+#include "ColonySim/Husbandry.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -14,6 +19,7 @@
 #include "ColonySim/World.h"
 
 #include <doctest.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -527,4 +533,105 @@ TEST_CASE("faction towns: the world's clans, pirates and Concord live in them") 
         CHECK(dressTown(map, map.towns()->towns().front()).size() > 600);
     }
     CHECK(done.size() >= 3);
+}
+
+namespace {
+
+std::vector<Entity> townGenBeasts(const Sim& s) {
+    std::vector<Entity> out;
+    for (const auto [e, animal, owned] : s.things().registry().view<const Animal, const TownOwned>().each()) {
+        (void)animal;
+        (void)owned;
+        out.push_back(e);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("TownGen: every people's town keeps a few beasts, never more than its size allows") {
+    for (const char* style : {"ClanGentle", "Pirate", "ThirdShift", "Stokehold", "PartyLine"}) {
+        INFO(std::string(style));
+        const TownPlan plan = planTown(*townGenDefs(), style, 2, 5);
+        const nlohmann::json layout = nlohmann::json::parse(plan.layout, nullptr, false);
+        TOWNGEN_REQUIRE((layout.is_object() && layout.contains("animals")));
+        const nlohmann::json& beasts = layout["animals"];
+        CHECK(beasts.size() >= 2);
+        CHECK(beasts.size() <= 11);
+        for (const auto& b : beasts) {
+            const Def* kind = townGenDefs()->find("Things", b["kind"].get<std::string>());
+            CHECK(kind != nullptr);
+        }
+    }
+}
+
+TEST_CASE("TownGen: a town's beasts stay in its yards, and taking or killing one costs goodwill once") {
+    const std::string faction = "ClanGentle";
+    uint32_t id = 0;
+    std::string error;
+    std::unique_ptr<Sim> sim;
+    for (uint64_t seed = 5; seed < 15 && sim == nullptr; ++seed) {  // the first small town with three beasts or more
+        sim = townGenMap(faction, faction, 1, seed, id, error);
+        if (sim != nullptr && townGenBeasts(*sim).size() < 3) {
+            sim.reset();
+        }
+    }
+    INFO(error);
+    TOWNGEN_REQUIRE(sim != nullptr);
+    const std::vector<Entity> beasts = townGenBeasts(*sim);
+    TOWNGEN_REQUIRE(beasts.size() >= 3);
+    entt::registry& reg = sim->things().registry();
+    std::vector<Position> from;
+    for (const Entity e : beasts) {
+        from.push_back(reg.get<Position>(e));
+    }
+
+    // An order over an area passes them by; hours later they are still in their yards.
+    sim->submit(MarkAnimalsInAreaCommand{CellRect{0, 0, 192, 192}, "Hunt", true});
+    sim->stepMany(4 * kSecondsPerHour);
+    CHECK(townGenBeasts(*sim) == beasts);
+    for (size_t i = 0; i < beasts.size(); ++i) {
+        const Position& p = reg.get<Position>(beasts[i]);
+        CHECK(std::hypot(p.x - from[i].x, p.y - from[i].y) < 16.0f);
+        CHECK_FALSE(sim->husbandry().care(beasts[i])->markHunt);
+    }
+
+    SaveLoadResult loaded = loadSim(saveSim(*sim), townGenDefs());
+    INFO(loaded.error);
+    TOWNGEN_REQUIRE(loaded.sim != nullptr);
+    CHECK(townGenBeasts(*loaded.sim).size() == beasts.size());
+
+    // Killed by one of the colony's, and tamed away: the town minds each once.
+    const Entity thief = sim->things().spawn("Human", CellPos{4, 4, 0});
+    Colonist person;
+    person.firstName = "Ada";
+    SkillRecord skill;
+    skill.def = "Animals";
+    skill.level = 20;
+    person.skills.push_back(skill);
+    reg.emplace<Colonist>(thief, person);
+    sim->jobs().addWorker(thief, {}, false);
+    sim->step();
+    const float before = sim->trade().goodwill(faction);
+    sim->combat().noteHurt(beasts[0], thief);
+    sim->submit(DamagePawnCommand{beasts[0], "Bullet", 5000.0f, 0});
+    sim->stepMany(5);
+    const float killed = sim->trade().goodwill(faction);
+    CHECK(std::fabs(killed - (before - 12.0f)) < 0.1f);
+    TOWNGEN_REQUIRE(sim->husbandry().markTame(beasts[1], true, error));
+    for (int i = 0; i < 300 && !sim->husbandry().isTame(beasts[1]); ++i) {
+        sim->husbandry().finishTame(thief, beasts[1], 20);
+        sim->step();
+    }
+    TOWNGEN_REQUIRE(sim->husbandry().isTame(beasts[1]));
+    sim->stepMany(5);
+    const float stolen = sim->trade().goodwill(faction);
+    CHECK(std::fabs(stolen - (killed - 12.0f)) < 0.1f);
+    CHECK_FALSE(reg.all_of<TownOwned>(beasts[1]));
+    // One that dies with nobody's hand in it costs nothing.
+    sim->submit(DamagePawnCommand{beasts[2], "Bullet", 5000.0f, 0});
+    sim->stepMany(5);
+    CHECK(std::fabs(sim->trade().goodwill(faction) - stolen) < 0.1f);
+    CHECK(townGenBeasts(*sim).size() == beasts.size() - 3);
 }

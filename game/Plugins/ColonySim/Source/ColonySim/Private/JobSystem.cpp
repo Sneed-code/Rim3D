@@ -35,6 +35,7 @@
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Wires.h"
+#include "ColonySim/Husbandry.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/TransportPods.h"
@@ -1036,6 +1037,11 @@ bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
     // A town's building, bed or furniture (docs/design/town-ai.md T0): the colony's pawns leave it alone, and so do
     // other towns' workers. Anything inside a town is the town's; a town's workers keep to their own town.
     const TownWorker* townWorker = things_.registry().try_get<TownWorker>(pawn);
+    // A town's beast the player ordered tamed or hunted: stealing it is the player's to decide, and the town minds (Sim.cpp).
+    if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<TownOwned, AnimalCare>(target.thing)) {
+        const AnimalCare& care = things_.registry().get<AnimalCare>(target.thing);
+        return townWorker != nullptr || !(care.markTame || care.markHunt);
+    }
     if (target.thing != kNoEntity && things_.registry().valid(target.thing)) {
         if (const TownOwned* owned = things_.registry().try_get<TownOwned>(target.thing)) {
             if (townWorker == nullptr || townWorker->town != owned->town) {

@@ -295,6 +295,7 @@ public:
         lots();
         fields();
         things();
+        animals();
         return write();
     }
 
@@ -894,6 +895,34 @@ private:
             fields_.push_back({bed, crops[rng_.below(static_cast<uint32_t>(crops.size()))].get<std::string>()});
         }
         stock(inner, townGenAt(s.rules, "things"), s.facing, keep);
+        if (townGenAt(s.rules, "animals").is_object()) pastures_.push_back({inner, townGenAt(s.rules, "animals"), s.facing});
+    }
+
+    // A few beasts in the fenced yards, one kind to a yard, until the town has the most a town of its size keeps
+    // (`animalsMost`). Drawn from numbers of their own, so that they change nothing else in the plan.
+    void animals() {
+        Rng rng(splitMix64(seed_ ^ 0x68657264ULL), 29);
+        int left = townGenTier(style_, "animalsMost", tier_, 0);
+        for (size_t i = pastures_.size(); i > 1; --i) std::swap(pastures_[i - 1], pastures_[rng.below(static_cast<uint32_t>(i))]);
+        for (const TownGenGround& p : pastures_) {
+            const TownGenJson& kinds = townGenAt(p.rules, "kinds");
+            const TownGenJson& range = townGenAt(p.rules, "count");
+            if (!kinds.is_array() || kinds.empty() || !range.is_array() || range.size() != 2) continue;
+            const std::string kind = kinds[rng.below(static_cast<uint32_t>(kinds.size()))].get<std::string>();
+            const int least = range[0].get<int>();
+            int count = std::min(left, least + static_cast<int>(rng.below(static_cast<uint32_t>(std::max(0, range[1].get<int>() - least) + 1))));
+            std::vector<std::pair<int, int>> room;
+            for (int y = p.box.y; y < p.box.y + p.box.h; ++y) {
+                for (int x = p.box.x; x < p.box.x + p.box.w; ++x) {
+                    if (at(x, y) == TownGenCell::Yard) room.push_back({x, y});
+                }
+            }
+            for (; count > 0 && !room.empty(); --count, --left) {
+                const size_t k = rng.below(static_cast<uint32_t>(room.size()));
+                animals_.push_back({{"kind", kind}, {"at", {room[k].first, room[k].second}}});
+                room.erase(room.begin() + static_cast<std::ptrdiff_t>(k));
+            }
+        }
     }
 
     void stand(const std::string& name, int x, int y, int rot, const std::string& stuff) {
@@ -1185,6 +1214,7 @@ private:
         }
         j["squareCells"] = std::move(square);
         j["things"] = std::move(stand);
+        j["animals"] = animals_;
         return j.dump();
     }
 
@@ -1212,10 +1242,10 @@ private:
     bool filling_ = false;
     std::vector<std::pair<int, int>> paths_;
     std::vector<TownGenHouse> houses_, leans_, bare_;
-    std::vector<TownGenGround> sheds_, yards_;
+    std::vector<TownGenGround> sheds_, yards_, pastures_;
     std::map<std::string, int> numbered_;  // by preset
     std::vector<std::pair<TownGenBox, std::string>> fields_;
-    TownGenJson things_ = TownGenJson::array();
+    TownGenJson things_ = TownGenJson::array(), animals_ = TownGenJson::array();
 };
 
 }  // namespace

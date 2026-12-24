@@ -27,6 +27,7 @@
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
+#include "ColonySim/Husbandry.h"
 
 #include "ColonySim/Animals.h"
 
@@ -530,6 +531,21 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
     for (const Entity e : built) {
         reg.emplace_or_replace<TownOwned>(e, TownOwned{townId});
         towns_->claim(townId, simTownBits(e));
+    }
+    // Its beasts, in their fenced yards. The town feeds them; to the colony they are somebody's (Animals.cpp, Husbandry.cpp).
+    if (const auto beasts = layout.find("animals"); beasts != layout.end() && beasts->is_array()) {
+        for (const SimTownJson& b : *beasts) {
+            const auto at = b.find("at");
+            const DefId def = defs_->idOf("Things", simTownText(b, "kind"));
+            if (at == b.end() || !def.valid()) continue;
+            const CellPos cell{origin.x + simTownNum(*at, 0), origin.y + simTownNum(*at, 1), 0};
+            if (!map_.walkable(cell) || map_.buildingAt(cell) != kNoEntity) continue;
+            const Entity beast = things_->spawn(def, cell);
+            if (beast == kNoEntity || !reg.all_of<Animal>(beast)) continue;
+            reg.emplace_or_replace<TownOwned>(beast, TownOwned{townId});
+            towns_->claim(townId, simTownBits(beast));
+            husbandry_->careFor(beast)->name = "Owned by the town";
+        }
     }
     for (TownResident& r : town.residents) {
         r.background = true;  // the brain works out their economy; the pawns walk the plan

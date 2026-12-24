@@ -1132,9 +1132,27 @@
      "Fence": "TP_FenceWattle",
      "Smoke": "TR_Crown_Smoke",
      "Chimney": "TR_Crown_Smoke",
-     "Wreck": []
+     "Wreck": [],
+     "Herd": [
+      "Goat",
+      "Sheep",
+      "Alpaca"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Duck"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
-    "spread": 0.85
+    "spread": 0.85,
+    "animalsMost": [
+     4,
+     7,
+     11,
+     16
+    ]
    },
    "ClanGentle": {
     "base": "Clan",
@@ -2522,8 +2540,27 @@
       "TP_Crown_Chimney_Brick"
      ],
      "Wreck": "TW_Wreck",
-     "Awning": "PR_Awn_Tarp"
+     "Awning": "PR_Awn_Tarp",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
+    "animalsMost": [
+     4,
+     7,
+     11,
+     16
+    ],
     "post": "TP_PostSteel",
     "beam": "TP_BeamSteel",
     "skip": [
@@ -3708,8 +3745,27 @@
      "Smoke": "CR_Top_Stack",
      "Chimney": "CR_Top_Unit",
      "Wreck": [],
-     "Awning": []
+     "Awning": [],
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
+    "animalsMost": [
+     4,
+     7,
+     11,
+     16
+    ],
     "noSigns": true,
     "ceiling": "-",
     "post": "TP_PostSteel",
@@ -4942,9 +4998,28 @@
       "TP_Crown_Chimney_Brick"
      ],
      "Wreck": "TW_Wreck",
-     "Awning": "PR_Awn_Tarp"
+     "Awning": "PR_Awn_Tarp",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "spread": 1.12,
+    "animalsMost": [
+     4,
+     7,
+     11,
+     16
+    ],
     "post": "TP_PostSteel",
     "beam": "TP_BeamSteel",
     "skip": [
@@ -6002,7 +6077,20 @@
       "TP_Crown_Chimney_Stone"
      ],
      "Wreck": "TW_Wagon",
-     "Awning": "RT_Fox_Awn_Stall"
+     "Awning": "RT_Fox_Awn_Stall",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "more": {
      "smithy": 2,
@@ -7098,7 +7186,20 @@
       "TP_Crown_Chimney_Brick"
      ],
      "Wreck": "TW_Wreck",
-     "Awning": "PR_Awn_Tarp"
+     "Awning": "PR_Awn_Tarp",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "more": {
      "warehouse": 2,
@@ -8194,7 +8295,20 @@
       "TP_Crown_Chimney_Stone"
      ],
      "Wreck": "TW_Wagon",
-     "Awning": "RT_Fox_Awn_Stall"
+     "Awning": "RT_Fox_Awn_Stall",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "more": {
      "smithy": 2,
@@ -9226,7 +9340,20 @@
       "TP_Crown_Chimney_Stone"
      ],
      "Wreck": "TW_Wagon",
-     "Awning": "RT_Fox_Awn_Stall"
+     "Awning": "RT_Fox_Awn_Stall",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "more": {
      "tailor": 3,
@@ -10281,7 +10408,20 @@
       "TP_Crown_Chimney_Stone"
      ],
      "Wreck": "TW_Wagon",
-     "Awning": "RT_Fox_Awn_Stall"
+     "Awning": "RT_Fox_Awn_Stall",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "more": {
      "butcher": 2,
@@ -11403,7 +11543,20 @@
       "TP_Crown_Chimney_Stone"
      ],
      "Wreck": "TW_Wagon",
-     "Awning": "RT_Fox_Awn_Stall"
+     "Awning": "RT_Fox_Awn_Stall",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "more": {
      "stable": 3,
@@ -12443,7 +12596,20 @@
       "TP_Crown_Chimney_Stone"
      ],
      "Wreck": "TW_Wagon",
-     "Awning": "RT_Fox_Awn_Stall"
+     "Awning": "RT_Fox_Awn_Stall",
+     "Herd": [
+      "Cow",
+      "Sheep",
+      "Goat"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Goose",
+      "Turkey"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "more": {
      "market": 2,
@@ -13428,7 +13594,19 @@
      "Fence": "TP_FenceWattle",
      "Smoke": "TR_Crown_Smoke",
      "Chimney": "TR_Crown_Smoke",
-     "Wreck": []
+     "Wreck": [],
+     "Herd": [
+      "Goat",
+      "Sheep",
+      "Alpaca"
+     ],
+     "Fowl": [
+      "Chicken",
+      "Duck"
+     ],
+     "Mount": [
+      "Horse"
+     ]
     },
     "more": {
      "granary": 2,
