@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -34,7 +35,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 8  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 9  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -46,6 +47,12 @@ CRASH_WAIT_S = 600  # fix 1: a crashed worker is retried after 10 min, so a shor
 UPDATE_RETRY_S = 1800  # fix 4: a failed game update (Unreal open, a blip) is tried again every 30 min, never dropped
 STALE_BEAT_S = 900  # fix 3: `ensure` restarts a scheduler whose heartbeat is older than this
 GIT_TIMEOUT_S = 1800  # fix 3: no git call may hang forever (a clone gets this long; the scheduler's own calls less)
+FREEZE_S = 5.0  # a frame this long inside a smoke's phases: the PC stood still (a passing run's longest was 5.4 s, most under 3)
+LOW_RAM_GB = 1.5  # less free than this during a smoke: the PC ran out of memory
+SMOKE_RAM_GB = 14  # what a test game takes at its peak (12.4 GB, 2026-12-24) and a little to spare
+# Programs only our own jobs leave behind. (Never waited for longer than a few minutes, and never closed.)
+OURS = {"unrealeditor.exe", "unrealeditor-cmd.exe", "shadercompileworker.exe", "crashreportclienteditor.exe",
+        "crashreportclient.exe", "unrealbuildtool.exe", "cl.exe", "link.exe", "blender.exe"}
 ALERT_AFTER_S = 1800  # fix 7: silent or held this long during PC hours -> one alert
 
 
@@ -123,6 +130,71 @@ def waitRam(gb, what, max_min=10):
         log(f"{what}: waiting for {gb} GB free RAM (now {prtest.freeRamGb():.1f})")
         waiting()
         time.sleep(20)
+
+
+def waitSmokeRam(max_min=4):
+    """Before a smoke (sneed 2026-12-24: tests must stand a PC in use): too little memory free while something of ours is
+    still closing down is worth a short wait. Memory sneed's own programs hold is not waited for, and nothing is closed."""
+    end = time.time() + max_min * 60
+    while prtest.freeRamGb() < SMOKE_RAM_GB and time.time() < end:
+        left = sorted({v[4].lower() for v in (pcqueue.pcqSnapshot() or {}).values()} & OURS)
+        if not left:
+            break
+        log(f"smoke: {prtest.freeRamGb():.1f} GB free, waiting for our own {', '.join(left)} to close")
+        waiting()
+        time.sleep(10)
+
+
+class RamWatch(threading.Thread):
+    """The least free memory while a smoke runs."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.start_gb = self.least = prtest.freeRamGb()
+        self.done = threading.Event()
+
+    def run(self):
+        while not self.done.wait(2):
+            self.least = min(self.least, prtest.freeRamGb())
+
+    def __enter__(self):
+        self.start()
+        return self
+
+    def __exit__(self, *_):
+        self.done.set()
+        self.join()
+
+
+def freezes(text):
+    """Seconds the game stood still inside its phases, longest first, from Unreal's log of the run (its own watch notes
+    every frame over about 2 s). Loading before the first phase doesn't count."""
+    at = text.find("LogSmoke: Display: Phase ")
+    if at < 0:
+        return []
+    found = [float(x) for x in re.findall(r"very large delta of ([\d.]+) seconds", text[at:])]
+    return sorted((x for x in found if FREEZE_S <= x < 3600), reverse=True)
+
+
+def smokeOnce(warm, spec, run, tag, copy):
+    """One run of a smoke: (passed, its log, why the PC spoilt it or "")."""
+    waitSmokeRam()
+    began = time.time()
+    with RamWatch() as ram:
+        good, slog = warm.smoke(run, tag)
+    try:
+        ulog = copy / "game" / "Saved" / "Logs" / "Rim3D.log"
+        still = freezes(ulog.read_text(encoding="utf-8", errors="replace")) if ulog.stat().st_mtime >= began else []
+    except OSError:
+        still = []
+    log(f"smoke {prtest.ptSmokeName(spec)}: memory free {ram.start_gb:.1f} GB before, {ram.least:.1f} GB at the least; "
+        f"stood still {sum(still):.0f} s in {len(still)} frames; took {time.time() - began:.0f} s")
+    why = []
+    if still:
+        why.append(f"the PC froze for {still[0]:.0f} s")
+    if ram.least < LOW_RAM_GB:
+        why.append(f"only {ram.least:.1f} GB of memory was left")
+    return good, slog, " and ".join(why)
 
 
 def waitQueue(what):
@@ -505,6 +577,46 @@ def onNewestMain(warm, sha):
     return True
 
 
+def stepOutputs(warm, rev):
+    """{art step: what it makes} of a commit."""
+    steps = json.loads(prtest.gitOut(warm.w, "show", f"{rev}:tools/art_steps.json"))["steps"]
+    return {st["name"]: sorted(st.get("makes", [])) for st in steps}
+
+
+def keepCopy(warm, old, sha, branch):
+    """A PR tested again after a fix keeps its own copy: only what the fix changed is compiled and only art whose inputs
+    changed is remade (PR 727, 2026-12-24: each new copy compiled for 13 min and made the same 32 art steps for 53 min
+    again). Only if the files come out exactly as in a new copy; else False, and a new copy is made as before."""
+    def git(*a):
+        return prtest.git(warm.w, *a, check=False)
+    if not old or old == sha or not (warm.w / ".git").exists():
+        return False
+    warm.clean()
+    if git("fetch", "--quiet", "origin", branch).returncode != 0:
+        return False
+    if git("merge-base", "--is-ancestor", old, sha).returncode != 0 or not onNewestMain(warm, old):
+        return False
+    r = git("-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--no-edit",
+            "--quiet", sha)
+    if r.returncode != 0:
+        git("merge", "--abort")
+        return False
+    fresh = git("merge-tree", "--write-tree", "origin/main", sha)
+    if fresh.returncode != 0 or fresh.stdout.strip() != prtest.gitOut(warm.w, "rev-parse", "HEAD^{tree}"):
+        return False
+    was, now = stepOutputs(warm, old), stepOutputs(warm, "HEAD")
+    return all(now.get(n) == makes for n, makes in was.items())  # a dropped output would stay behind and hide a gap
+
+
+def provenSmokes():
+    """Names of the smokes some merged PR has passed on this PC."""
+    try:
+        text = EVENTS.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return set()
+    return {n for m in re.findall(r"MERGED \(passed with ([^;)]*)", text) for n in m.split(", ")}
+
+
 def fastLane(pr):
     """Only numbers in existing data files changed (docs/setup/fastlane.md)? Anything but exit 0 means the normal test."""
     text = repoFile("tools/fastlane.py")
@@ -520,6 +632,44 @@ def fastLane(pr):
         return False
     log(f"fastlane.py: {(r.stdout or r.stderr).strip()[:300]}")
     return r.returncode == 0
+
+
+def missingFiles(sha, branch, root, tag):
+    """The first minute's look: models, clips and raw files the commit's art steps need that aren't on this PC, by the commit's own
+    tools/pack_files.py. What main lacks too is no news and stops nobody (its art steps have always done without). [] when all are
+    there, or when the look itself can't be done (then the art steps find out, as before)."""
+    prtest.git(GAME, "fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main", check=False)
+    prtest.git(GAME, "fetch", "--quiet", "origin", branch, check=False)
+    tools = HOME / "tmp" / tag / "look" / "tools"
+    tools.mkdir(parents=True, exist_ok=True)
+    for name in ("pack_files.py", "update.py"):
+        r = prtest.git(GAME, "show", f"{sha}:tools/{name}", check=False)
+        if r.returncode != 0:
+            return []  # a branch from before pack_files.py
+        (tools / name).write_text(r.stdout, encoding="utf-8")
+
+    def look(ref):
+        try:
+            r = subprocess.run([sys.executable, str(tools / "pack_files.py"), "--ref", ref, "--git", str(GAME), "--root", str(root),
+                                "--play", str(GAME), "--all"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=300, creationflags=NOWIN)
+        except subprocess.TimeoutExpired:
+            log("looking for missing files took over 5 min: left to the art steps")
+            return None
+        found = [ln for ln in r.stdout.splitlines() if ln.startswith("MISSING")]
+        if r.returncode and not found:
+            log(f"could not look for missing files: {(r.stderr or r.stdout).strip()[-300:]}")
+            return None
+        return found
+    missing = look(sha)
+    if not missing:
+        return []
+    old = look("origin/main")
+    if old is None:
+        return []
+    news = [ln for ln in missing if ln not in set(old)]
+    log(f"files not on this PC: {len(news)} new, {len(missing) - len(news)} that main lacks too")
+    return news[:40] + ([f"MISSING: {len(news) - 40} more files"] if len(news) > 40 else [])
 
 
 def one(pr):
@@ -546,6 +696,8 @@ def one(pr):
             log(f"EVENT-LESS RETRY: {note}: only timeouts, again now")
             return 1
         editTodo(pr, failedSha=extra.get("sha", ""))
+        if extra.get("logs"):  # a compile or GitHub fail in between keeps the list
+            editTodo(pr, failedSmokes=sorted(extra["logs"]))
         comment(pr, cfg, note, extra)
         (RESULTS / f"{tag}.json").write_text(json.dumps(dict(pr=pr, status="failed", note=note, **extra), indent=1))
         setStatus(pr, "failed", note)
@@ -582,6 +734,9 @@ def one(pr):
         return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, "fast lane")
     marker = copy / "game" / "Saved" / "Warm" / "artdone.txt"  # the PR commit whose build and art are finished here
     setup = marker.with_name("setup.txt")  # the PR commit merged here: an interrupted test goes on with its art steps
+    missing = missingFiles(sha, branch, copy if setup.exists() else artSource(), tag)
+    if missing:
+        return fail("files missing on the PC, nothing was built", sha=sha, errors=missing)
     if any(m.exists() and m.read_text().strip() == sha for m in (setup, marker)):
         before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
         if onNewestMain(warm, sha):
@@ -591,7 +746,7 @@ def one(pr):
         else:
             marker.unlink(missing_ok=True)
             setup.unlink(missing_ok=True)
-    resume = False
+    resume = kept = False
     if marker.exists() and marker.read_text().strip() == sha:
         resume = prtest.git(warm.w, "merge-base", "--is-ancestor", sha, "HEAD", check=False).returncode == 0
     if resume:
@@ -608,6 +763,12 @@ def one(pr):
     if (setup.exists() and setup.read_text().strip() == sha
             and prtest.git(warm.w, "merge-base", "--is-ancestor", sha, "HEAD", check=False).returncode == 0):
         log("picking up this copy where it stopped")
+        base = prtest.gitOut(warm.w, "rev-parse", "origin/main")
+    elif keepCopy(warm, setup.read_text().strip() if setup.exists() else "", sha, branch):
+        log("same copy as last time: only what the fix changed is made again")
+        kept = True
+        marker.unlink(missing_ok=True)
+        setup.write_text(sha)
         base = prtest.gitOut(warm.w, "rev-parse", "origin/main")
     else:
         marker.unlink(missing_ok=True)
@@ -644,6 +805,10 @@ def one(pr):
         waitRam(6, "art steps")
         alog = RESULTS / f"{tag}-art.log"
         code = runUpd(warm.w, ["--no-pull", "--no-build"], alog)
+    if code != 0 and kept:
+        log(f"an art step failed (exit {code}) in the copy kept from last time: once more in a new copy")
+        setup.unlink(missing_ok=True)
+        return one(pr)
     if code != 0:
         return fail(f"an art step failed (exit {code})", sha=sha, log=str(alog))
     marker.parent.mkdir(parents=True, exist_ok=True)
@@ -659,22 +824,38 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
     for t in prtest.ptSmokesFor(changed, smap) if e.get("mapSmokes", True) is not False else []:
         if prtest.ptSmokeName(t) not in [prtest.ptSmokeName(s) for s in specs]:
             specs.append(t)
+    # What failed last time runs first, and if it fails again the PR goes back at once: a fix that didn't work shows in
+    # minutes, not after the whole pass (sneed 2026-12-24).
+    # Then load (nothing works if it doesn't), then those no merged PR ever passed: the likeliest to fail.
+    again, proven = set(e.get("failedSmokes") or []), provenSmokes()
+    names = {s: prtest.ptSmokeName(s) for s in specs}
+    specs.sort(key=lambda s: (names[s] not in again, names[s] != "load", names[s] in proven))
     log(f"{len(changed)} files changed; smokes: {specs}")
 
-    outcome = {}
+    outcome, spoilt = {}, []
     for spec in specs:
+        if again and prtest.ptSmokeName(spec) not in again:
+            if any(not g for g, _ in outcome.values()):
+                log("what failed last time failed again: the rest waits for the next fix")
+                break
+            again = set()
         waitDay("smoke " + spec)
         if prtest.ciState(sha, cfg) == "red":
             return fail(CHECKS_FAILED, sha=sha)
         with Lock("smoke"):
             waitQueue("smoke")
-            waitRam(6, "smoke")
             run = spec if "-TimeoutSeconds" in spec else spec + " -TimeoutSeconds 600"  # two other copies build beside it
-            good, slog = warm.smoke(run, tag)
+            good, slog, why = smokeOnce(warm, spec, run, tag, copy)
             text = slog.read_text(encoding="utf-8", errors="replace")
             if not good and ("Timed out" in text or "did not quit in time" in text):
-                log(f"smoke {spec} timed out: once more")
-                good, slog = warm.smoke(run, tag)
+                why = why or "timed out"
+            elif not good and "CRASH" in text and "Ran out of memory" not in text:
+                why = ""  # a crash is the game's own fault, however busy the PC is
+            if not good and why:
+                log(f"smoke {spec} failed, but {why}: once more")
+                spoilt.append(f"{prtest.ptSmokeName(spec)} ({why})")
+                shutil.copy2(slog, slog.with_name(slog.stem + "-first" + slog.suffix))
+                good, slog, _ = smokeOnce(warm, spec, run, tag, copy)
         outcome[prtest.ptSmokeName(spec)] = (good, str(slog))
     bad = [n for n, (g, _) in outcome.items() if not g]
     if bad:
@@ -684,7 +865,9 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
         return fail("smoke failed: " + ", ".join(bad), slow=all(timedOut(n) for n in bad), sha=sha, logs={n: l for n, (g, l) in outcome.items() if not g})
 
     note = ", ".join(outcome) or "compile only"
-    editTodo(pr, passedSha=sha, passedNote=note)
+    if spoilt:
+        note += "; ran twice: " + ", ".join(spoilt)
+    editTodo(pr, passedSha=sha, passedNote=note, failedSmokes=[])
     return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, note)
 
 
