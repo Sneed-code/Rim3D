@@ -238,7 +238,7 @@ class TownPlanner {
 public:
     // `grow`: metres added to the size that was reckoned for the town's houses, when they did not all fit.
     TownPlanner(const TownGenJson& style, std::string name, int tier, uint64_t seed, int grow = 0)
-        : style_(style), seed_(seed), name_(std::move(name)), tier_(tier), rng_(splitMix64(seed ^ 0x746F776E67656EULL), 23) {
+        : style_(style), seed_(seed), name_(std::move(name)), tier_(tier), rng_(splitMix64(seed ^ 0x746F776E67656EULL), 23), grow_(grow) {
         const TownGenJson& tiers = townGenAt(style_, "tiers");
         size_ = 60;
         gap_ = townGenInt(style_, "gap", 2);
@@ -266,8 +266,21 @@ public:
         const TownGenJson& program = townGenAt(style_, "program");
         if (program.is_array()) {
             // One of everything first, so that a crowded town goes without its last houses and not without its kitchen.
+            // Drawn again because something had no room: the large buildings choose their ground before the small ones.
+            std::vector<size_t> order(program.size());
+            for (size_t k = 0; k < order.size(); ++k) order[k] = k;
+            if (grow_ > 0) {
+                const auto ground = [&](size_t k) {
+                    const TownGenJson& front = townGenAt(program[k], "frontage");
+                    const TownGenJson& depth = townGenAt(program[k], "depth");
+                    return townGenFlag(program[k], "centre")                            ? 1 << 20
+                           : front.is_array() && !front.empty() && depth.is_array() && !depth.empty() ? front.back().get<int>() * depth.back().get<int>()
+                                                                                        : 0;
+                };
+                std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return ground(a) > ground(b); });
+            }
             for (const bool first : {true, false}) {
-                for (size_t k = 0; k < program.size(); ++k) {
+                for (const size_t k : order) {
                     const TownGenJson& item = program[k];
                     if (townGenFlag(item, "gap")) continue;
                     const int count = k < counts_.size() ? counts_[k] : townGenTier(item, "count", tier_, 1);
@@ -1223,6 +1236,7 @@ private:
     std::string name_;
     int tier_ = 0;
     Rng rng_;
+    int grow_ = 0;  // above 0: drawn again, for want of room
     int size_ = 0;
     int gap_ = 2;
     int half_ = 6;  // of the square
