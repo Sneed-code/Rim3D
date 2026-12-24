@@ -3,6 +3,7 @@
 On top of `mks6fz-sky`. Built and tested in the cloud, **never compiled in Unreal**. No PR until the line is clear.
 Designs: `docs/design/fishing.md`, `docs/design/boats.md`.
 
+- Tests: all 3,110 unit tests and 47 whole-game runs pass in the cloud (2026-12-24); six days on the start map with a crewed boat.
 - Done: fish stocks in every water, the Fishing job (shore, jetty, traps, set nets, boats), 22 fish, three boats with holds, crews,
   voyages, leaks and sinking, the slipway, saves, replay, sounds, all models with solid shapes.
 - **Before the PC test**: join `3rk0iu/boats-pack.tar.gz.part-*` (project files), check it against `boats-pack.sha256`, unpack into
