@@ -74,7 +74,7 @@ struct ExplosiveModel {
             p.damage = static_cast<float>(def.number("explosion.damage"));
             p.penetration = static_cast<float>(def.number("explosion.armorPenetration"));
             p.damageType = defs.idOf("DamageTypes", def.text("explosion.damageDef"));
-            p.valid = p.speed > 0.0f && p.radius > 0.0f && p.damage > 0.0f && p.damageType.valid();
+            p.valid = p.speed > 0.0f && p.radius > 0.0f && p.damage >= 0.0f && p.damageType.valid();  // 0: an EMP grenade hurts nobody
         }
         for (const DefId id : defs.idsOfKind("Things")) {
             const Def& def = defs.get(id);

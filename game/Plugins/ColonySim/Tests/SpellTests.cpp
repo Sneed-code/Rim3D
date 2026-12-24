@@ -387,7 +387,7 @@ TEST_CASE("Spells: a saved game goes on the same") {
 TEST_CASE("Lightning's shape: one channel from the cloud to the spot, branches that never reach the ground") {
     for (uint64_t seed = 1; seed <= 12; ++seed) {
         const BoltShape bolt = lightningBolt(seed, 320.0f, 60.0f);
-        REQUIRE(bolt.strands.size() > 8);
+        CHECK(bolt.strands.size() > 8);
         const BoltStrand& channel = bolt.strands.front();
         CHECK(channel.depth == 0);
         CHECK(channel.points.front().z == doctest::Approx(320.0f));

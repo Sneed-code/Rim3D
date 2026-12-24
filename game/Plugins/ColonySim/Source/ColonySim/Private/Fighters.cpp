@@ -3106,7 +3106,21 @@ bool FighterSystem::considerThrow(Entity pawn, const Fighter& f) {
     if (self == nullptr) {
         return false;
     }
-    const DefId item = explosives_->firstItem(pawn);
+    // What does harm first; an EMP grenade hurts nobody, so that is kept for machines.
+    const DefDatabase& defs = things_.defs();
+    DefId item;
+    bool machinesOnly = false;
+    for (const BeltStack& stack : explosives_->stacks(pawn)) {
+        const DefId burst = defs.idOf("Projectiles", defs.get(stack.item).text("thrown.projectile"));
+        const bool hurts = burst.valid() && defs.get(burst).number("explosion.damage") > 0.0;
+        if (stack.count > 0 && (hurts || !item.valid())) {
+            item = stack.item;
+            machinesOnly = !hurts;
+            if (hurts) {
+                break;
+            }
+        }
+    }
     const float range = explosives_->throwRange(item);
     const float radius = explosives_->blastRadius(item);
     if (range <= 0.0f || radius <= 0.0f) {
@@ -3122,6 +3136,9 @@ bool FighterSystem::considerThrow(Entity pawn, const Fighter& f) {
     for (const KnownEnemy& k : f.known) {
         const PawnInfo* p = info(k.pawn);
         if (p == nullptr || !p->able || p->animal || p->turret || p->level != self->level || now() - k.seenAt > rules_.throwMemory) {
+            continue;
+        }
+        if (machinesOnly && !defs.get(things_.registry().get<Thing>(k.pawn).def).flag("race.mechanical")) {
             continue;
         }
         const float distance = fightDist(self->x, self->y, p->x, p->y);

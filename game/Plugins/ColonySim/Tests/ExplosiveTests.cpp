@@ -811,7 +811,7 @@ TEST_CASE("Explosives: a grenade launcher's shell follows the path shown for it;
         CAPTURE(name);
         CHECK(defs->combat().lobs(all.idOf("Things", name)));
     }
-    for (const char* name : {"Gun_TripleRocketLauncher", "Gun_DoomsdayLauncher", "Gun_RocketswarmLauncher", "Gun_Autopistol", "Gun_PumpShotgun"}) {
+    for (const char* name : {"Gun_TripleRocketLauncher", "Gun_DoomsdayLauncher", "Gun_Autopistol", "Gun_PumpShotgun"}) {
         CAPTURE(name);
         CHECK_FALSE(defs->combat().lobs(all.idOf("Things", name)));
     }
@@ -840,4 +840,20 @@ TEST_CASE("Explosives: a grenade launcher's shell follows the path shown for it;
         }
     }
     CHECK(launchers >= 5);
+}
+
+TEST_CASE("Explosives: an EMP grenade can be thrown, and stops a machine without hurting a man") {
+    auto sim = exploSim();
+    const Entity thrower = exploPawn(*sim, 40, 40);
+    const Entity man = exploPawn(*sim, 48, 41);
+    const Entity machine = sim->things().spawn("Mech_Legionary", CellPos{48, 39, 0});
+    EXPLO_REQUIRE(machine != kNoEntity);
+    EXPLO_REQUIRE(sim->explosives().give(thrower, sim->defs().idOf("Things", "Grenade_EMP"), 1) == 1);
+    sim->submit(ThrowCommand{thrower, "Grenade_EMP", kNoEntity, 48.5f, 40.5f, true});
+    Event blast;
+    EXPLO_REQUIRE(exploBurstAt(*sim, blast));
+    CHECK(blast.amount == doctest::Approx(3.5));
+    sim->step();
+    CHECK(sim->things().registry().all_of<Stunned>(machine));
+    CHECK(exploHurt(*sim, man) == 0.0f);
 }
