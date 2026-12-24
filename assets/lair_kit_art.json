@@ -25,6 +25,9 @@
   "LK_glow_A": {"kind": "building", "turn": "none", "keepOrigin": true},
   "LK_glow_B": {"kind": "building", "turn": "none", "keepOrigin": true},
   "LK_glow_C": {"kind": "building", "turn": "none", "keepOrigin": true},
+  "LK_sac_A": {"kind": "building", "turn": "none", "keepOrigin": true},
+  "LK_sac_B": {"kind": "building", "turn": "none", "keepOrigin": true},
+  "LK_sac_C": {"kind": "building", "turn": "none", "keepOrigin": true},
   "LK_root_A": {"kind": "building", "turn": "none", "keepOrigin": true},
   "LK_root_B": {"kind": "building", "turn": "none", "keepOrigin": true},
   "LK_root_C": {"kind": "building", "turn": "none", "keepOrigin": true}
@@ -54,6 +57,9 @@
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_glow_A", "fbx": "assets/raw/codex/LK_glow_A/LK_glow_A_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_glow_A", "normalOpenGL": true, "nanite": true, "emissiveStrength": 5.0}},
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_glow_B", "fbx": "assets/raw/codex/LK_glow_B/LK_glow_B_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_glow_B", "normalOpenGL": true, "nanite": true, "emissiveStrength": 5.0}},
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_glow_C", "fbx": "assets/raw/codex/LK_glow_C/LK_glow_C_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_glow_C", "normalOpenGL": true, "nanite": true, "emissiveStrength": 5.0}},
+  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_sac_A", "fbx": "assets/raw/codex/LK_sac_A/LK_sac_A_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_sac_A", "normalOpenGL": true, "nanite": true, "emissiveStrength": 4.0}},
+  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_sac_B", "fbx": "assets/raw/codex/LK_sac_B/LK_sac_B_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_sac_B", "normalOpenGL": true, "nanite": true, "emissiveStrength": 4.0}},
+  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_sac_C", "fbx": "assets/raw/codex/LK_sac_C/LK_sac_C_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_sac_C", "normalOpenGL": true, "nanite": true, "emissiveStrength": 4.0}},
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_root_A", "fbx": "assets/raw/codex/LK_root_A/LK_root_A_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_root_A", "normalOpenGL": true, "nanite": true}},
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_root_B", "fbx": "assets/raw/codex/LK_root_B/LK_root_B_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_root_B", "normalOpenGL": true, "nanite": true}},
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "LK_root_C", "fbx": "assets/raw/codex/LK_root_C/LK_root_C_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/LK_root_C", "normalOpenGL": true, "nanite": true}}

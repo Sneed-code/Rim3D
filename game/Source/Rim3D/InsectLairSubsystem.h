@@ -26,6 +26,7 @@ struct FInsectLairStats
 	int32 Pods = 0;          // glowing pods
 	int32 LightsOn = 0;      // of the pool, lit now
 	int64 Triangles = 0;
+	int64 GrowthTriangles = 0;  // what the hive has grown over it
 	double SlowestUploadMs = 0.0;
 	bool bGroundHidden = false;  // the overseer looks down into it
 };
@@ -35,6 +36,7 @@ struct FInsectLairStats
  * cosmetic (the sim's own cells stop feet and shots):
  * - its walls, floors and ceilings from the sim's own shape (`colony::lairMesh`), on the terrain's material: one block of 24 m
  *   at a time, worked out on other threads, put up one a frame;
+ * - what the hive has grown over all that (`colony::lairGrowth`): a wet hide with ropes, tendons and films, on M_LairHide;
  * - what the hive put in it, from the lair kit (`colony::lairPieces`): eggs, cocoons, combs, resin, shells, bones, pods, roots;
  * - the boulders round its mouth;
  * - light: every pod glows, and the ones nearest to the camera have a real lamp in them.
@@ -76,9 +78,14 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> SkinMaterial = nullptr;
 	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> HideMaterial = nullptr;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> FilmMaterial = nullptr;
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	TArray<TFuture<TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe>>> Pending;
 	TArray<FVector> Pods;       // world places of the pods' light
+	TArray<bool> PodCold;       // a wall sac's pale green light, not a pod's amber
 	TArray<int32> LampPod;      // which pod a lamp stands in, -1 none
 	TArray<float> LampNow;      // how bright it is, 0 to 1: lamps fade, they don't jump
 	TArray<TWeakObjectPtr<AActor>> HiddenActors;

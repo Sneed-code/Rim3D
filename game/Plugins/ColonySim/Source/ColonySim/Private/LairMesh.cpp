@@ -94,35 +94,21 @@ std::vector<CellRect> lairBlocks(const InsectLair& lair) {
     return out;
 }
 
-LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
+namespace {
+
+// The grid a field is meshed on: its corner, how many points each way, and the lowest layer.
+struct LairGrid {
+    float x0 = 0.0f, y0 = 0.0f, voxel = 0.4f;
+    int nx = 0, ny = 0, k0 = 0, nz = 0;
+};
+
+// The surface where `field(column, x, y, z)` (above 0: earth) turns from earth to open. `keep(x, y)`: which of it is wanted.
+template <typename Field, typename Keep>
+LairMesh lairNet(const LairGrid& g, const Field& field, const Keep& keep) {
     LairMesh out;
-    // One cube over the block's edge all round, on a grid the whole lair shares: neighbours make the same vertices there.
-    const int nx = static_cast<int>(std::lround(static_cast<float>(block.sizeX) / voxel)) + 4;
-    const int ny = static_cast<int>(std::lround(static_cast<float>(block.sizeY) / voxel)) + 4;
-    const float x0 = static_cast<float>(block.minX) - voxel;
-    const float y0 = static_cast<float>(block.minY) - voxel;
+    const auto [x0, y0, voxel, nx, ny, k0, nz] = g;
     const size_t row = static_cast<size_t>(nx);
     const size_t layer = row * static_cast<size_t>(ny);
-    std::vector<LairColumn> columns(layer);
-    float low = std::numeric_limits<float>::max();
-    float high = -low;
-    for (int j = 0; j < ny; ++j) {
-        for (int i = 0; i < nx; ++i) {
-            const float x = x0 + voxel * static_cast<float>(i);
-            const float y = y0 + voxel * static_cast<float>(j);
-            LairColumn& c = columns[static_cast<size_t>(j) * row + static_cast<size_t>(i)];
-            c = LairColumn{lair.floorAt(x, y), lair.ceilingAt(x, y), lair.in(x, y)};
-            if (c.deep > -1.2f) {
-                low = std::min(low, c.floor);
-                high = std::max(high, std::max(c.floor + 2.0f, c.ceiling));
-            }
-        }
-    }
-    if (low > high) {
-        return out;
-    }
-    const int k0 = static_cast<int>(std::floor(low / voxel)) - 2;
-    const int nz = static_cast<int>(std::ceil(high / voxel)) + 4 - k0;
     std::vector<float> under(layer);
     std::vector<float> over(layer);
     std::vector<uint32_t> before(layer, kLairNone);
@@ -132,7 +118,7 @@ LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
         for (int j = 0; j < ny; ++j) {
             for (int i = 0; i < nx; ++i) {
                 const size_t c = static_cast<size_t>(j) * row + static_cast<size_t>(i);
-                to[c] = lairMeshField(columns[c], x0 + voxel * static_cast<float>(i), y0 + voxel * static_cast<float>(j), z);
+                to[c] = field(c, x0 + voxel * static_cast<float>(i), y0 + voxel * static_cast<float>(j), z);
             }
         }
     };
@@ -140,14 +126,13 @@ LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
         if (a == kLairNone || b == kLairNone || c == kLairNone || d == kLairNone) {
             return;
         }
-        // Open where the ground begins: the mouth has no wall across it.
         float mx = 0.0f;
         float my = 0.0f;
         for (const uint32_t v : {a, b, c, d}) {
             mx += out.position[v][0] * 0.25f;
             my += out.position[v][1] * 0.25f;
         }
-        if (lair.pastSeam(mx, my) < -0.55f) {
+        if (!keep(mx, my)) {
             return;
         }
         const auto dist = [&](uint32_t p, uint32_t q) {
@@ -198,10 +183,10 @@ LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
                 now[c] = static_cast<uint32_t>(out.position.size());
                 out.position.push_back({x0 + voxel * (static_cast<float>(i) + p[0] * share), y0 + voxel * (static_cast<float>(j) + p[1] * share),
                                         voxel * (static_cast<float>(k0 + k) + p[2] * share)});
-                std::array<float, 3> g{(v[0] + v[2] + v[4] + v[6]) - (v[1] + v[3] + v[5] + v[7]), (v[0] + v[1] + v[4] + v[5]) - (v[2] + v[3] + v[6] + v[7]),
+                std::array<float, 3> way{(v[0] + v[2] + v[4] + v[6]) - (v[1] + v[3] + v[5] + v[7]), (v[0] + v[1] + v[4] + v[5]) - (v[2] + v[3] + v[6] + v[7]),
                                        (v[0] + v[1] + v[2] + v[3]) - (v[4] + v[5] + v[6] + v[7])};
-                const float len = std::max(1.0e-6f, std::sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]));
-                out.normal.push_back({g[0] / len, g[1] / len, g[2] / len});
+                const float len = std::max(1.0e-6f, std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]));
+                out.normal.push_back({way[0] / len, way[1] / len, way[2] / len});
             }
         }
         for (int j = 1; j + 2 < ny; ++j) {
@@ -226,6 +211,101 @@ LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
     }
     return out;
 }
+
+}  // namespace
+
+LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
+    LairMesh out;
+    // One cube over the block's edge all round, on a grid the whole lair shares: neighbours make the same vertices there.
+    const int nx = static_cast<int>(std::lround(static_cast<float>(block.sizeX) / voxel)) + 4;
+    const int ny = static_cast<int>(std::lround(static_cast<float>(block.sizeY) / voxel)) + 4;
+    const float x0 = static_cast<float>(block.minX) - voxel;
+    const float y0 = static_cast<float>(block.minY) - voxel;
+    const size_t row = static_cast<size_t>(nx);
+    const size_t layer = row * static_cast<size_t>(ny);
+    std::vector<LairColumn> columns(layer);
+    float low = std::numeric_limits<float>::max();
+    float high = -low;
+    for (int j = 0; j < ny; ++j) {
+        for (int i = 0; i < nx; ++i) {
+            const float x = x0 + voxel * static_cast<float>(i);
+            const float y = y0 + voxel * static_cast<float>(j);
+            LairColumn& c = columns[static_cast<size_t>(j) * row + static_cast<size_t>(i)];
+            c = LairColumn{lair.floorAt(x, y), lair.ceilingAt(x, y), lair.in(x, y)};
+            if (c.deep > -1.2f) {
+                low = std::min(low, c.floor);
+                high = std::max(high, std::max(c.floor + 2.0f, c.ceiling));
+            }
+        }
+    }
+    if (low > high) {
+        return out;
+    }
+    const int k0 = static_cast<int>(std::floor(low / voxel)) - 2;
+    const int nz = static_cast<int>(std::ceil(high / voxel)) + 4 - k0;
+    // Open where the ground begins: the mouth has no wall across it.
+    return lairNet(
+        LairGrid{x0, y0, voxel, nx, ny, k0, nz}, [&](size_t c, float x, float y, float z) { return lairMeshField(columns[c], x, y, z); },
+        [&](float x, float y) { return lair.pastSeam(x, y) >= -0.55f; });
+}
+
+namespace {
+
+// Sacs of cold light in the hive's hide, high on the walls where it breeds: clusters, never in a walker's way.
+void lairSacs(const InsectLair& lair, std::vector<LairPiece>& out) {
+    const CellRect b = lair.bounds();
+    const size_t before = out.size();
+    for (size_t r = 0; r < lair.rooms().size(); ++r) {
+        const LairRoom& room = lair.rooms()[r];
+        const bool breeds = room.kind == LairRoomKind::Queen || room.kind == LairRoomKind::Brood || room.kind == LairRoomKind::Nursery;
+        const int want = room.kind == LairRoomKind::Queen ? 14 : breeds ? 6 : room.kind == LairRoomKind::Larder || room.kind == LairRoomKind::Den ? 2 : 0;
+        const float half = std::max(room.rx, room.ry) + 2.0f;
+        int made = 0;
+        for (int k = 0; k < want * 60 && made < want; ++k) {
+            // Out from the middle until the wall, at a height over people's heads.
+            float x = room.x + half * (2.0f * lairMeshHash(k, static_cast<int>(r), 81) - 1.0f);
+            float y = room.y + half * (2.0f * lairMeshHash(k, static_cast<int>(r), 82) - 1.0f);
+            if (x < static_cast<float>(b.minX + 1) || y < static_cast<float>(b.minY + 1) || lair.in(x, y) < 0.1f || lair.in(x, y) > 1.6f) {
+                continue;
+            }
+            const float gx = lair.in(x + 0.5f, y) - lair.in(x - 0.5f, y);
+            const float gy = lair.in(x, y + 0.5f) - lair.in(x, y - 0.5f);
+            const float len = std::sqrt(gx * gx + gy * gy);
+            if (len < 0.4f) {
+                continue;
+            }
+            float z = lair.floorAt(x, y) + 2.45f + 1.1f * lairMeshHash(k, static_cast<int>(r), 83);
+            for (int step = 0; step < 30 && lairMeshField(LairColumn{lair.floorAt(x, y), lair.ceilingAt(x, y), lair.in(x, y)}, x, y, z) < 0.0f; ++step) {
+                x -= gx / len * 0.08f;
+                y -= gy / len * 0.08f;
+            }
+            if (lair.in(x, y) > 0.3f) {
+                continue;  // that was the ceiling, not a wall
+            }
+            z = std::max(z, lair.floorAt(x, y) + 2.3f);  // the floor may climb toward the wall
+            LairPiece q;
+            q.kind = LairPropKind::Glow;
+            q.cold = true;
+            q.name = std::string("LK_sac_") + static_cast<char>('A' + k % 3);
+            q.x = x;
+            q.y = y;
+            q.z = z;
+            q.room = static_cast<int>(r);
+            q.scale = 0.75f + 0.55f * lairMeshHash(k, static_cast<int>(r), 84);
+            q.scaleUp = q.scale;
+            q.yawDeg = std::atan2(gy, gx) * 57.29578f + 90.0f;
+            const bool apart = std::none_of(out.begin() + static_cast<std::ptrdiff_t>(before), out.end(), [&](const LairPiece& o) {
+                return (o.x - q.x) * (o.x - q.x) + (o.y - q.y) * (o.y - q.y) < 1.5f * 1.5f;
+            });
+            if (apart) {
+                out.push_back(std::move(q));
+                ++made;
+            }
+        }
+    }
+}
+
+}  // namespace
 
 std::vector<LairPiece> lairPieces(const InsectLair& lair) {
     std::vector<LairPiece> out;
@@ -259,6 +339,7 @@ std::vector<LairPiece> lairPieces(const InsectLair& lair) {
         }
         out.push_back(std::move(q));
     }
+    lairSacs(lair, out);
     return out;
 }
 
@@ -282,171 +363,214 @@ float lairLidAt(const Map& map, int x, int y) {
 
 }  // namespace
 
+namespace {
+
+// The earth and rock over the mouth: one rounded mass, out of the crater's side, with the tunnel cut through it.
+class LairMouthMass {
+public:
+    explicit LairMouthMass(const Map& map) : map_(map), lair_(map.lair()) {}
+
+    struct Column {
+        LairColumn lair;
+        float deep = -9.0f;  // metres in from the edge of the cells it stands on
+        float top = -1.0e9f;
+        float ground = 0.0f;
+        float past = 0.0f;  // the seam
+    };
+
+    Column column(float x, float y) const {
+        Column c;
+        c.lair = LairColumn{lair_.floorAt(x, y), lair_.ceilingAt(x, y), lair_.in(x, y)};
+        c.ground = groundAt(x, y);
+        c.past = lair_.pastSeam(x, y);
+        const int cx = static_cast<int>(std::floor(x));
+        const int cy = static_cast<int>(std::floor(y));
+        const bool on = lairMouthCovered(lair_, cx, cy);
+        float near = 3.0f;
+        float sum = 0.0f;
+        float height = 0.0f;
+        for (int j = cy - 3; j <= cy + 3; ++j) {
+            for (int i = cx - 3; i <= cx + 3; ++i) {
+                const bool covered = lairMouthCovered(lair_, i, j);
+                if (covered != on) {
+                    const float dx = std::max({static_cast<float>(i) - x, x - static_cast<float>(i + 1), 0.0f});
+                    const float dy = std::max({static_cast<float>(j) - y, y - static_cast<float>(j + 1), 0.0f});
+                    near = std::min(near, std::sqrt(dx * dx + dy * dy));
+                }
+                if (covered) {
+                    const float dx = static_cast<float>(i) + 0.5f - x;
+                    const float dy = static_cast<float>(j) + 0.5f - y;
+                    const float w = 1.0f / ((dx * dx + dy * dy) * (dx * dx + dy * dy) + 0.4f);
+                    sum += w;
+                    height += w * 0.5f * (lairLidAt(map_, i, j) + lairLidAt(map_, i + 1, j + 1));
+                }
+            }
+        }
+        c.top = sum > 0.0f ? height / sum : -1.0e9f;
+        c.deep = on ? near : -near;
+        if (on) {
+            // The land isn't drawn on its cells, and falls to the crater's floor under them: it takes the land's height along
+            // its edge, or a trench would show there.
+            sum = 0.0f;
+            float edge = 0.0f;
+            for (int j = cy - 3; j <= cy + 4; ++j) {
+                for (int i = cx - 3; i <= cx + 4; ++i) {
+                    const int many = (lairMouthCovered(lair_, i, j) ? 1 : 0) + (lairMouthCovered(lair_, i - 1, j) ? 1 : 0) + (lairMouthCovered(lair_, i, j - 1) ? 1 : 0) +
+                                     (lairMouthCovered(lair_, i - 1, j - 1) ? 1 : 0);
+                    if (many == 0 || many == 4) {
+                        continue;
+                    }
+                    const float dx = static_cast<float>(i) - x;
+                    const float dy = static_cast<float>(j) - y;
+                    const float w = 1.0f / ((dx * dx + dy * dy) * (dx * dx + dy * dy) + 0.0001f);
+                    sum += w;
+                    edge += w * map_.groundHeight(i, j);
+                }
+            }
+            c.ground = sum > 0.0f ? edge / sum + 0.03f : c.ground;
+        }
+        return c;
+    }
+
+    // Earth above 0, open below.
+    float at(const Column& c, float x, float y, float z) const {
+        const float lump = lairMeshNoise(x, y, z, 1.3f) - 0.45f;
+        const float chip = lairMeshNoise(x, y, z, 0.5f) - 0.5f;
+        // Beside a walker it stands no further out than its own cells and a hand; over their head it may lean.
+        const float high = std::clamp((z - c.ground - 2.0f) * 0.8f, 0.0f, 1.0f);
+        const float side = c.deep + 0.06f + (0.20f + 0.55f * high) * lump + 0.12f * chip + 0.25f * high;
+        const float over = c.top + 1.1f * lump + 0.2f * chip - z;
+        // Rounded where top and side meet.
+        const float h = std::clamp(0.5f + 0.5f * (over - side) / 0.8f, 0.0f, 1.0f);
+        float s = over + (side - over) * h - 0.8f * h * (1.0f - h);
+        s = std::max(s, c.ground - 0.012f - z);
+        // Past the seam the tunnel's own skin shows on the floor, this one a hand over it everywhere else.
+        return std::min(s, lairMeshField(c.lair, x, y, z) + (z > c.lair.floor + 0.25f ? 0.05f : c.past > -0.45f ? -0.10f : -0.012f));
+    }
+
+private:
+    float groundAt(float x, float y) const {
+        const int ix = static_cast<int>(std::floor(x));
+        const int iy = static_cast<int>(std::floor(y));
+        const float fx = x - static_cast<float>(ix);
+        const float fy = y - static_cast<float>(iy);
+        return (map_.groundHeight(ix, iy) * (1.0f - fx) + map_.groundHeight(ix + 1, iy) * fx) * (1.0f - fy) +
+               (map_.groundHeight(ix, iy + 1) * (1.0f - fx) + map_.groundHeight(ix + 1, iy + 1) * fx) * fy;
+    }
+
+    const Map& map_;
+    const InsectLair& lair_;
+};
+
+}  // namespace
+
 LairMesh lairMouthLid(const Map& map) {
-    LairMesh out;
     if (!map.hasDeepLevel()) {
-        return out;
+        return LairMesh();
     }
     const InsectLair& lair = map.lair();
     const CellPos hole = lair.entrance();
     const int reach = static_cast<int>(lair.holeRadius()) + 8;
-    const auto normalAt = [&](int x, int y) {
-        const auto h = [&](int cx, int cy) {
-            const bool on = lairMouthCovered(lair, cx, cy) || lairMouthCovered(lair, cx - 1, cy) || lairMouthCovered(lair, cx, cy - 1) || lairMouthCovered(lair, cx - 1, cy - 1);
-            return on ? lairLidAt(map, cx, cy) : lairLidAt(map, x, y);  // it ends here: as if it went on level
-        };
-        const float nx = 0.5f * (h(x - 1, y) - h(x + 1, y));
-        const float ny = 0.5f * (h(x, y - 1) - h(x, y + 1));
-        const float len = std::sqrt(nx * nx + ny * ny + 1.0f);
-        return std::array<float, 3>{nx / len, ny / len, 1.0f / len};
-    };
-    const auto quad = [&](const std::array<std::array<float, 3>, 4>& p, const std::array<std::array<float, 3>, 4>& n) {
-        const uint32_t first = static_cast<uint32_t>(out.position.size());
-        out.position.insert(out.position.end(), p.begin(), p.end());
-        out.normal.insert(out.normal.end(), n.begin(), n.end());
-        for (const uint32_t k : {0u, 1u, 2u, 0u, 2u, 3u}) {
-            out.index.push_back(first + k);
-        }
-    };
+    int minX = hole.x + reach;
+    int minY = hole.y + reach;
+    int maxX = hole.x - reach;
+    int maxY = hole.y - reach;
+    float low = std::numeric_limits<float>::max();
+    float high = -low;
     for (int y = hole.y - reach; y <= hole.y + reach; ++y) {
         for (int x = hole.x - reach; x <= hole.x + reach; ++x) {
-            if (!map.inBounds(CellPos{x, y, 0}) || !lairMouthCovered(lair, x, y)) {
-                continue;
-            }
-            const auto corner = [&](int cx, int cy) { return std::array<float, 3>{static_cast<float>(cx), static_cast<float>(cy), lairLidAt(map, cx, cy)}; };
-            quad({corner(x, y), corner(x + 1, y), corner(x + 1, y + 1), corner(x, y + 1)}, {normalAt(x, y), normalAt(x + 1, y), normalAt(x + 1, y + 1), normalAt(x, y + 1)});
-            // Its sides: down to the ground, or to the tunnel's roof where the way goes in under it.
-            const bool under = !lair.mouthRock(x, y);
-            const auto foot = [&](int cx, int cy) {
-                const float roof = under ? lair.ceilingAt(static_cast<float>(cx), static_cast<float>(cy)) - 0.2f : -1.0e9f;
-                return std::array<float, 3>{static_cast<float>(cx), static_cast<float>(cy), std::min(lairLidAt(map, cx, cy), std::max(map.groundHeight(cx, cy), roof))};
-            };
-            const int sides[4][6] = {{0, -1, 0, 0, 1, 0}, {1, 0, 1, 0, 1, 1}, {0, 1, 1, 1, 0, 1}, {-1, 0, 0, 1, 0, 0}};
-            for (const auto& s : sides) {
-                if (lairMouthCovered(lair, x + s[0], y + s[1])) {
-                    continue;
-                }
-                const auto a = foot(x + s[2], y + s[3]);
-                const auto b = foot(x + s[4], y + s[5]);
-                const auto topA = corner(x + s[2], y + s[3]);
-                const auto topB = corner(x + s[4], y + s[5]);
-                if (topA[2] - a[2] < 0.02f && topB[2] - b[2] < 0.02f) {
-                    continue;
-                }
-                const std::array<float, 3> n{static_cast<float>(s[0]), static_cast<float>(s[1]), 0.0f};
-                quad({a, b, topB, topA}, {n, n, n, n});
+            if (map.inBounds(CellPos{x, y, 0}) && lairMouthCovered(lair, x, y)) {
+                minX = std::min(minX, x);
+                minY = std::min(minY, y);
+                maxX = std::max(maxX, x + 1);
+                maxY = std::max(maxY, y + 1);
+                low = std::min(low, map.groundHeight(x, y));
+                high = std::max(high, lairLidAt(map, x, y));
             }
         }
     }
-    return out;
+    if (low > high) {
+        return LairMesh();
+    }
+    constexpr float kVoxel = 0.25f;
+    constexpr int kEdge = 2;  // metres round it
+    LairGrid grid;
+    grid.voxel = kVoxel;
+    grid.x0 = static_cast<float>(minX - kEdge);
+    grid.y0 = static_cast<float>(minY - kEdge);
+    grid.nx = static_cast<int>(static_cast<float>(maxX - minX + 2 * kEdge) / kVoxel) + 1;
+    grid.ny = static_cast<int>(static_cast<float>(maxY - minY + 2 * kEdge) / kVoxel) + 1;
+    grid.k0 = static_cast<int>(std::floor((low - 1.0f) / kVoxel));
+    grid.nz = static_cast<int>(std::ceil((high + 2.0f) / kVoxel)) - grid.k0;
+    const LairMouthMass mass(map);
+    std::vector<LairMouthMass::Column> columns;
+    columns.reserve(static_cast<size_t>(grid.nx) * static_cast<size_t>(grid.ny));
+    for (int j = 0; j < grid.ny; ++j) {
+        for (int i = 0; i < grid.nx; ++i) {
+            columns.push_back(mass.column(grid.x0 + kVoxel * static_cast<float>(i), grid.y0 + kVoxel * static_cast<float>(j)));
+        }
+    }
+    return lairNet(
+        grid, [&](size_t c, float x, float y, float z) { return mass.at(columns[c], x, y, z); },
+        [&](float x, float y) { return mass.column(x, y).deep > -1.3f; });
 }
 
 std::vector<LairPiece> lairMouthRocks(const Map& map) {
     std::vector<LairPiece> out;
-    const InsectLair& lair = map.lair();
-    if (lair.empty() || lair.seam().empty()) {
+    const LairMesh lid = lairMouthLid(map);
+    if (lid.index.empty()) {
         return out;
     }
-    // The middle of the mouth, on the line between the ground and the lair.
-    float mx = 0.0f;
-    float my = 0.0f;
-    for (const CellPos& c : lair.seam()) {
-        mx += static_cast<float>(c.x) + 0.5f;
-        my += static_cast<float>(c.y) + 0.5f;
+    const InsectLair& lair = map.lair();
+    const LairMouthMass mass(map);
+    // Every place on the mass in an order of its own; a boulder where there is room for it, sunk a third into the earth. The
+    // big ones first.
+    std::vector<std::pair<uint32_t, uint32_t>> order;
+    for (uint32_t i = 0; i < lid.position.size(); ++i) {
+        const std::array<float, 3>& p = lid.position[i];
+        order.emplace_back(static_cast<uint32_t>(lairMeshHash(static_cast<int>(p[0] * 8.0f), static_cast<int>(p[1] * 8.0f), static_cast<int>(p[2] * 8.0f)) * 65535.0f), i);
     }
-    mx /= static_cast<float>(lair.seam().size());
-    my /= static_cast<float>(lair.seam().size());
-    const float dx = static_cast<float>(lair.mouthDx());
-    const float dy = static_cast<float>(lair.mouthDy());
-    const float floor = lair.floorAt(mx + dx, my + dy);
-    const float high = std::max(2.4f, lair.ceilingAt(mx + dx, my + dy) - floor);
-    // An arch of them: up one side, over the top and down the other. (x, z) on it by a table, no trigonometry.
-    static constexpr float kArch[][2] = {{-1.00f, 0.04f}, {-1.05f, 0.34f}, {-0.98f, 0.66f}, {-0.70f, 0.93f}, {-0.30f, 1.04f}, {0.12f, 1.08f},
-                                         {0.52f, 0.99f},  {0.90f, 0.78f},  {1.04f, 0.47f},  {1.00f, 0.13f},  {-1.42f, 0.10f}, {1.45f, 0.14f},
-                                         {-0.50f, 1.32f}, {0.35f, 1.36f}};
-    int n = 0;
-    for (const auto& at : kArch) {
-        const float a = lairMeshHash(lair.entrance().x + n, lair.entrance().y, 71);
-        const float b = lairMeshHash(lair.entrance().x, lair.entrance().y + n, 72);
-        const float size = 1.15f + 0.9f * a;
-        // Outside the opening by half its own size, so it hides the edge and stands in nobody's way.
-        const float len = std::max(0.2f, std::sqrt(at[0] * at[0] + (at[1] - 0.4f) * (at[1] - 0.4f)));
-        const float side = at[0] * 2.5f + at[0] / len * size * 0.42f;
-        const float up = at[1] * high + (at[1] - 0.4f) / len * size * 0.34f;
-        const float back = 0.25f + 0.55f * b;
-        LairPiece q;
-        q.kind = LairPropKind::Column;
-        q.name = "boulder";
-        q.x = mx + dx * back - dy * side;
-        q.y = my + dy * back + dx * side;
-        q.z = floor + std::max(size * 0.22f, up);
-        q.yawDeg = 360.0f * lairMeshHash(n, lair.entrance().x, 73);
-        q.scale = size;
-        q.scaleUp = size * (0.8f + 0.3f * b);
-        out.push_back(std::move(q));
-        ++n;
-    }
-    // And a heap of them on the earth over it, where nobody walks, and up its bare sides.
-    const auto add = [&](float x, float y, float z, int key, int layer) {
-        LairPiece q;
-        q.kind = LairPropKind::Column;
-        q.name = "boulder";
-        q.x = x;
-        q.y = y;
-        q.scale = 1.2f + 1.1f * lairMeshHash(key, layer, 77);
-        q.scaleUp = q.scale * (0.75f + 0.35f * lairMeshHash(key, layer, 78));
-        q.z = z + 0.2f * q.scaleUp;
-        q.yawDeg = 360.0f * lairMeshHash(key, layer, 79);
-        const bool room = std::none_of(out.begin(), out.end(), [&](const LairPiece& o) {
-            const float dz = 0.8f * (o.z - q.z);
-            const float gap = 0.36f * (o.scale + q.scale);
-            return (o.x - q.x) * (o.x - q.x) + (o.y - q.y) * (o.y - q.y) + dz * dz < gap * gap;
-        });
-        if (room) {
-            out.push_back(std::move(q));
-        }
-    };
-    const int reach = static_cast<int>(lair.holeRadius()) + 8;
-    for (int y = lair.entrance().y - reach; y <= lair.entrance().y + reach; ++y) {
-        for (int x = lair.entrance().x - reach; x <= lair.entrance().x + reach; ++x) {
-            if (!lairMouthCovered(lair, x, y)) {
-                continue;
+    std::sort(order.begin(), order.end());
+    for (const float big : {2.3f, 1.5f, 0.85f}) {
+        const size_t most = out.size() + (big > 2.0f ? 7u : big > 1.0f ? 14u : 26u);
+        for (const auto& [key, i] : order) {
+            if (out.size() >= most) {
+                break;
             }
-            const int key = x * 4099 + y;
-            const float cx = static_cast<float>(x) + 0.5f;
-            const float cy = static_cast<float>(y) + 0.5f;
-            const float top = std::min(lairLidAt(map, x, y), lairLidAt(map, x + 1, y + 1));
-            for (const auto& s : {std::array<int, 2>{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                if (lairMouthCovered(lair, x + s[0], y + s[1]) || !lair.mouthRock(x, y)) {
-                    continue;
-                }
-                const float fx = cx + 0.25f * static_cast<float>(s[0]);
-                const float fy = cy + 0.25f * static_cast<float>(s[1]);
-                int layer = 1;
-                // Up from the lower of the ground's two corners along this side.
-                const int ex = x + (s[0] > 0 ? 1 : 0);
-                const int ey = y + (s[1] > 0 ? 1 : 0);
-                const float low = std::min(map.groundHeight(ex, ey), map.groundHeight(ex + (s[0] == 0 ? 1 : 0), ey + (s[1] == 0 ? 1 : 0)));
-                for (float z = low; z < top - 0.4f; z += 0.85f) {
-                    add(fx, fy, z, key, layer++);
-                }
+            const std::array<float, 3>& p = lid.position[i];
+            const std::array<float, 3>& n = lid.normal[i];
+            if (n[2] < -0.1f) {
+                continue;  // the underside of the arch
             }
-            // Where it falls away steeply, from the low corner to the high one, or it would show as a bare slab.
-            CellPos lowAt{x, y, 0};
-            CellPos highAt{x, y, 0};
-            for (int k = 1; k < 4; ++k) {
-                const CellPos c{x + k % 2, y + k / 2, 0};
-                lowAt = lairLidAt(map, c.x, c.y) < lairLidAt(map, lowAt.x, lowAt.y) ? c : lowAt;
-                highAt = lairLidAt(map, c.x, c.y) > lairLidAt(map, highAt.x, highAt.y) ? c : highAt;
+            LairPiece q;
+            q.kind = LairPropKind::Column;
+            q.name = "boulder";
+            q.scale = big * (0.8f + 0.4f * static_cast<float>(key % 101u) / 101.0f);
+            q.scaleUp = q.scale * (0.70f + 0.30f * static_cast<float>(key % 37u) / 37.0f);
+            const float sunk = 0.10f * q.scale;
+            q.x = p[0] - n[0] * sunk;
+            q.y = p[1] - n[1] * sunk;
+            q.z = p[2] - n[2] * sunk;
+            q.yawDeg = 360.0f * static_cast<float>(key % 359u) / 359.0f;
+            // Nothing of it in a walker's way: neither in the tunnel, nor beside the mass up to over their head.
+            const float r = 0.5f * q.scale;
+            bool free = true;
+            for (int k = 0; k < 9 && free; ++k) {
+                const float x = q.x + r * static_cast<float>(k % 3 - 1);
+                const float y = q.y + r * static_cast<float>(k / 3 - 1);
+                const LairMouthMass::Column c = mass.column(x, y);
+                const float foot = q.z - 0.5f * q.scaleUp;
+                free = c.deep > -0.15f || foot > c.ground + 2.3f || q.z + 0.5f * q.scaleUp < c.ground;
+                free = free && (c.lair.deep < -0.1f || lair.pastSeam(x, y) < -1.0f || foot > c.lair.ceiling + 0.05f);
             }
-            const float foot = lairLidAt(map, lowAt.x, lowAt.y);
-            const float fall = lairLidAt(map, highAt.x, highAt.y) - foot;
-            int step = 20;
-            for (float up = 0.2f; fall > 1.2f && up < fall; up += 0.8f) {
-                const float t = up / fall;
-                add(static_cast<float>(lowAt.x) + t * static_cast<float>(highAt.x - lowAt.x), static_cast<float>(lowAt.y) + t * static_cast<float>(highAt.y - lowAt.y), foot + up, key, step++);
+            free = free && mass.column(q.x, q.y).deep > -0.3f;
+            free = free && std::none_of(out.begin(), out.end(), [&](const LairPiece& o) {
+                const float gap = 0.40f * (o.scale + q.scale);
+                return (o.x - q.x) * (o.x - q.x) + (o.y - q.y) * (o.y - q.y) + (o.z - q.z) * (o.z - q.z) < gap * gap;
+            });
+            if (free) {
+                out.push_back(std::move(q));
             }
-            add(cx - 0.25f + 0.5f * lairMeshHash(x, y, 75), cy - 0.25f + 0.5f * lairMeshHash(x, y, 76), top, key, 0);
         }
     }
     return out;

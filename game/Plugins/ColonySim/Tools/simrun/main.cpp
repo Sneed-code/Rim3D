@@ -597,6 +597,29 @@ bool writeLairJson(colony::Sim& sim, const std::string& path) {
         out << "]}";
         comma = ",";
     }
+    out << "],\"growth\":[";
+    comma = "";
+    for (const colony::CellRect& b : colony::lairBlocks(lair)) {
+        const colony::LairGrowth grown = colony::lairGrowth(lair, b, 0.26f);
+        out << comma << "{\"p\":[";
+        for (size_t k = 0; k < grown.mesh.position.size(); ++k) {
+            const auto& at = grown.mesh.position[k];
+            out << (k > 0 ? "," : "") << at[0] << ',' << at[1] << ',' << at[2];
+        }
+        const auto numbers = [&](const char* name, const auto& list) {
+            out << "],\"" << name << "\":[";
+            for (size_t k = 0; k < list.size(); ++k) {
+                out << (k > 0 ? "," : "") << list[k];
+            }
+        };
+        numbers("i", grown.mesh.index);
+        numbers("film", grown.film);
+        numbers("thick", grown.thick);
+        numbers("rope", grown.rope);
+        numbers("wet", grown.wet);
+        out << "]}";
+        comma = ",";
+    }
     const auto pieces = [&](const char* name, const std::vector<colony::LairPiece>& list) {
         out << "],\"" << name << "\":[";
         comma = "";

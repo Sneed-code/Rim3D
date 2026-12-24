@@ -3,7 +3,7 @@ from photo-scanned leather, growth rings, pale worn edges, dirt in the joints, t
 belly, bristles on legs and plate edges. Keeps the model's shape, UVs, skeleton, clips and material names (the game tints
 `*_Chitin` with the hive's colour, so the shell stays near grey).
 
-blender -b -P tools/insects/surface.py -- <in.glb> <out.glb> <scan folder> [size=2048] [hairs=1400] [own=0] [gain=1.6] [round=0] [flesh=0]
+blender -b -P tools/insects/surface.py -- <in.glb> <out.glb> <scan folder> [size=2048] [hairs=1400] [own=0] [gain=1.6] [round=0] [flesh=0] [look=plain]
 Scans (CC0, ambientCG): Leather021 (grain), Leather037 (pebbles), Rust004 (blotches and pitting), 1K JPG, each in a folder of its name."""
 import io
 import math
@@ -29,6 +29,24 @@ OWN = float(OPT.get("own", 0))  # keep this much of the model's own colour (a re
 ROUND = int(OPT.get("round", 0))  # 1: a coarse model gets a rounder skin, same number of triangles
 FLESH = int(OPT.get("flesh", 0))  # 1: fills hollow plates and open tube ends with flesh
 OWN_GAIN = float(OPT.get("gain", 1.6))
+# Each kind wears its own shell. back, belly: colours; band: stripes across body and legs (colour, how many to 2.4 m, how strong); mottle: big dark
+# patches; stain, grain: how much of the scans' own speckle shows; cuts: scratches; pits: sunk pores; ridge: fine lines along the plates; veins:
+# branching lines under the shell; gloss: taken off the roughness; dust: cave dust on what faces up;
+# own: how much of the raw model's painted speckle shows; band's last: where along the body the bands begin in full (fainter before it).
+LOOKS = {
+    "plain": dict(rust=1.0, own=0.55, worn=0.55, edge=0.55, back=(0.105, 0.095, 0.09), belly=(0.52, 0.43, 0.34), mottle=0.85, stain=0.8, grain=0.55, cuts=0.30, pits=0.6, dust=1.0),
+    # The queen: old, dark and polished as a chestnut, red where light comes through, fine lines along every plate.
+    "queen": dict(back=(0.060, 0.026, 0.024), belly=(0.34, 0.155, 0.095), mottle=0.45, stain=0.16, grain=0.14, cuts=0.12, pits=0.15, dust=0.22, ridge=0.8, veins=0.55, gloss=0.12),
+    # The ravager: iron black, scarred, its plates' edges rubbed pale.
+    "ravager": dict(back=(0.060, 0.062, 0.070), belly=(0.30, 0.25, 0.21), mottle=0.35, stain=0.10, grain=0.10, cuts=0.35, pits=0.18, dust=0.35, ridge=0.45, gloss=0.07, own=0.04, worn=0.06, edge=0.12),
+    # The warrior: a sand-coloured digger with dark bands, thick with pores.
+    "warrior": dict(back=(0.33, 0.205, 0.105), belly=(0.56, 0.42, 0.28), mottle=0.18, stain=0.08, grain=0.10, cuts=0.15, pits=0.45, dust=0.45, own=0.04, worn=0.08, edge=0.20, band=((0.050, 0.030, 0.022), 5.5, 0.85, 0.10)),
+    # The razorwing: a wasp. Smooth black with burnt orange bands.
+    "razorwing": dict(back=(0.022, 0.020, 0.024), belly=(0.070, 0.052, 0.045), mottle=0.0, stain=0.10, grain=0.08, cuts=0.10, pits=0.20, dust=0.10, band=((0.36, 0.125, 0.028), 13.0, 0.90, 0.05), gloss=0.10),
+    # The wyrm: pale, dull, caked with the earth it goes through.
+    "wyrm": dict(back=(0.21, 0.150, 0.115), belly=(0.60, 0.46, 0.36), mottle=0.25, stain=0.45, grain=0.35, cuts=0.55, pits=0.3, dust=1.5, ridge=0.35, gloss=-0.10),
+}
+LOOK = {**dict(rust=0.12, own=0.10, worn=0.30, edge=0.35, ridge=0.0, veins=0.0, gloss=0.0, band=None), **LOOKS[OPT.get("look", "plain")]}
 
 
 class Nodes:
@@ -163,54 +181,90 @@ def shell(mat, length, soft):
     dirt = n.math("MULTIPLY", hollow, n.ramp(fine, 0.25, 0.65, 0.55, 1.0), clamp=True)
     back = n.ramp(up.outputs[2], -0.35, 0.65)
 
-    if soft:
-        base = n.mix(n.ramp(fine, 0.3, 0.7), (0.30, 0.155, 0.075), (0.46, 0.27, 0.15))
-        base = n.mix(n.math("MULTIPLY", rings, 0.6), base, (0.20, 0.09, 0.045))
+    if mat.name.endswith("_Wing") and LOOK is not LOOKS["plain"]:  # a dry skin between dark veins, clouded towards the tip
+        base = n.mix(n.ramp(broad, 0.35, 0.65), (0.20, 0.115, 0.050), (0.33, 0.215, 0.11))
+        net = n.add("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE", Scale=13.0 / size)
+        n.link(where, net.inputs["Vector"])
+        rib = n.ramp(net.outputs[0], 0.015, 0.055, 1.0, 0.0)
+        base = n.mix(rib, base, (0.030, 0.018, 0.014))
+        base = n.mix(n.math("MULTIPLY", n.ramp(fine, 0.4, 0.7), 0.35), base, (0.07, 0.042, 0.028))
+        rough = n.ramp(grain, 0.2, 0.8, 0.22, 0.40)
+    elif soft:
+        base = n.mix(n.ramp(fine, 0.3, 0.7), (0.13, 0.070, 0.045), (0.24, 0.135, 0.085))
+        base = n.mix(n.math("MULTIPLY", rings, 0.6), base, (0.075, 0.035, 0.022))
         rough = n.ramp(grain, 0.2, 0.8, 0.34, 0.52)
     else:
         # Near grey: the hive's colour multiplies it. Dark and polished on top, paler and duller underneath and toward the feet.
-        mottle = noise(3.2, 7.0, 0.62, 1.4)
-        base = n.mix(back, (0.52, 0.43, 0.34), (0.105, 0.095, 0.09))
-        base = n.mix(n.ramp(mottle, 0.40, 0.58, 0.0, 0.85), base, (0.022, 0.019, 0.019))
-        base = n.mix(n.ramp(noise(8.0, 11.0, 0.72, 1.0), 0.55, 0.72, 0.0, 0.5), base, (0.60, 0.44, 0.30))
+        smooth = OPT.get("look", "plain") != "plain"  # broad soft clouds; the plain look keeps the old fine speckle
+        mottle = noise(3.2, *((3.0, 0.45) if smooth else (7.0, 0.62)), 1.4)
+        base = n.mix(back, LOOK["belly"], LOOK["back"])
+        base = n.mix(n.ramp(mottle, 0.40, 0.58, 0.0, LOOK["mottle"]), base, (0.022, 0.019, 0.019))
+        base = n.mix(n.ramp(noise(8.0, *((4.0, 0.5) if smooth else (11.0, 0.72)), 1.0), 0.55, 0.72, 0.0, 0.6 * LOOK["mottle"]), base, (0.60, 0.44, 0.30))
+        if LOOK["band"]:
+            colour, many, strong, start = LOOK["band"]
+            sep = n.add("ShaderNodeSeparateXYZ")
+            n.link(where, sep.inputs[0])
+            run = n.math("ADD", n.math("MULTIPLY", sep.outputs[1], many / 2.4 / size), n.math("MULTIPLY", noise(2.2, 4.0, 0.6), 0.55))
+            run = n.math("ADD", run, n.math("MULTIPLY", sep.outputs[2], 0.45 * many / 2.4 / size))  # aslant, so hanging legs are banded too
+            saw = n.math("ABSOLUTE", n.math("SUBTRACT", n.math("FRACT", run), 0.5))
+            begin = n.ramp(sep.outputs[1], start * size, (start + 0.12) * size, 0.22, 1.0)
+            stripe = n.ramp(n.math("ADD", saw, n.math("MULTIPLY", n.math("SUBTRACT", fine, 0.5), 0.10)), 0.27, 0.33)
+            base = n.mix(n.math("MULTIPLY", n.math("MULTIPLY", stripe, begin), strong), base, colour)
+        if LOOK["veins"]:
+            thread = n.math("ABSOLUTE", n.math("SUBTRACT", noise(5.0, 4.0, 0.5, 1.2), 0.5))
+            thread = n.math("MAXIMUM", n.ramp(thread, 0.0, 0.022, 1.0, 0.0),
+                            n.math("MULTIPLY", n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", noise(13.0, 3.0, 0.5, 0.8), 0.5)), 0.0, 0.03, 1.0, 0.0), 0.6))
+            base = n.mix(n.math("MULTIPLY", thread, LOOK["veins"]), base, (0.42, 0.085, 0.040))
         if had_colour is not None:
             grey = n.add("ShaderNodeRGBToBW")
             n.link(had_colour, grey.inputs[0])
             if OWN > 0:
                 base = n.mix(OWN, base, n.mix(1.0, had_colour, (OWN_GAIN,) * 3, "MULTIPLY"))
             else:
-                base = n.mix(0.55, base, n.mix(1.0, base, n.mix(n.ramp(grey.outputs[0], 0.05, 0.6), (0.22, 0.20, 0.20), (2.1, 1.9, 1.7)), "MULTIPLY"))
+                base = n.mix(LOOK["own"], base, n.mix(1.0, base, n.mix(n.ramp(grey.outputs[0], 0.05, 0.6), (0.22, 0.20, 0.20), (2.1, 1.9, 1.7)), "MULTIPLY"))
         if OWN == 0:  # a photographed surface's own blotches, pits and stains, not drawn ones
             stain = n.add("ShaderNodeHueSaturation", Saturation=0.45, Value=5.2)
             n.link(blotch, stain.inputs["Color"])
-            base = n.mix(0.8, base, n.mix(1.0, base, stain.outputs[0], "MULTIPLY"))
-            base = n.mix(0.55, base, n.mix(1.0, base, n.mix(n.ramp(grain, 0.3, 0.75), (0.45, 0.42, 0.40), (1.9, 1.8, 1.7)), "MULTIPLY"))
+            base = n.mix(LOOK["stain"], base, n.mix(1.0, base, stain.outputs[0], "MULTIPLY"))
+            base = n.mix(LOOK["grain"], base, n.mix(1.0, base, n.mix(n.ramp(grain, 0.3, 0.75), (0.45, 0.42, 0.40), (1.9, 1.8, 1.7)), "MULTIPLY"))
         base = n.mix(n.math("MULTIPLY", rings, 0.45), base, (0.015, 0.012, 0.012))
-        base = n.mix(n.math("MULTIPLY", pits, 0.6), base, (0.012, 0.01, 0.01))
-        base = n.mix(n.math("MULTIPLY", scratch, 0.30), base, (0.62, 0.54, 0.44))
-        base = n.mix(n.math("MULTIPLY", edge, 0.55), base, (0.85, 0.46, 0.20))
-        base = n.mix(n.math("MULTIPLY", worn, 0.55), base, (1.0, 0.85, 0.66))
+        base = n.mix(n.math("MULTIPLY", pits, LOOK["pits"]), base, (0.012, 0.01, 0.01))
+        base = n.mix(n.math("MULTIPLY", scratch, LOOK["cuts"]), base, (0.62, 0.54, 0.44))
+        base = n.mix(n.math("MULTIPLY", edge, LOOK["edge"]), base, (0.85, 0.46, 0.20))
+        base = n.mix(n.math("MULTIPLY", worn, LOOK["worn"]), base, (1.0, 0.85, 0.66))
         rough = n.ramp(broad, 0.35, 0.65, 0.27, 0.44)
         rough = n.math("ADD", rough, n.math("MULTIPLY", n.ramp(back, 0.0, 1.0, 1.0, 0.0), 0.12))
         rough = n.math("ADD", rough, n.math("MULTIPLY", pits, 0.30))
         rough = n.math("ADD", rough, n.math("MULTIPLY", n.math("ADD", worn, scratch), 0.18))
         rough = n.math("ADD", rough, n.math("MULTIPLY", grain, 0.10))
+        rough = n.math("SUBTRACT", rough, LOOK["gloss"])
         # Cave dust lies in patches on what faces up, thickest where nothing rubs it off.
-        dust = n.math("MULTIPLY", n.ramp(up.outputs[2], 0.15, 0.85), n.ramp(noise(5.5, 9.0, 0.68, 0.8), 0.44, 0.66, 0.06, 0.62))
+        dust = n.math("MULTIPLY", n.ramp(up.outputs[2], 0.15, 0.85), n.ramp(noise(5.5, *((3.5, 0.5) if smooth else (9.0, 0.68)), 0.8), 0.44, 0.66, 0.06, 0.62))
+        dust = n.math("MULTIPLY", dust, LOOK["dust"], clamp=True)
         dust = n.math("MULTIPLY", dust, n.ramp(edge, 0.1, 0.6, 1.0, 0.25))
-        base = n.mix(dust, base, (0.40, 0.33, 0.25))
+        base = n.mix(dust, base, (0.21, 0.165, 0.12) if smooth else (0.40, 0.33, 0.25))
         rough = n.math("ADD", rough, n.math("MULTIPLY", dust, 0.55))
     base = n.mix(n.math("MULTIPLY", dirt, 0.6), base, (0.05, 0.036, 0.026))
     rough = n.math("ADD", rough, n.math("MULTIPLY", dirt, 0.34), clamp=True)
 
-    height = n.math("MULTIPLY", grain, 0.55)
-    height = n.math("ADD", height, n.math("MULTIPLY", pebble, 0.30))
-    height = n.math("ADD", height, n.math("MULTIPLY", pitting, 0.7))
+    # Bumps finer than the sheet's own dots turn into a speckle over the whole shell: broad ones here, the game's close-up grain
+    # (docs/design/micro-surfaces.md) does the rest.
+    calm = OPT.get("look", "plain") != "plain"
+    height = n.math("MULTIPLY", grain, 0.22 if calm else 0.55)
+    height = n.math("ADD", height, n.math("MULTIPLY", pebble, 0.16 if calm else 0.30))
+    height = n.math("ADD", height, n.math("MULTIPLY", pitting, 0.7 * LOOK["rust"]))
     height = n.math("ADD", height, n.math("MULTIPLY", rings, -0.55))
     height = n.math("ADD", height, n.math("MULTIPLY", pits, -0.9))
     height = n.math("ADD", height, n.math("MULTIPLY", broad, 0.45))
-    height = n.math("ADD", height, n.math("MULTIPLY", fine, 0.30))
+    height = n.math("ADD", height, n.math("MULTIPLY", noise(20.0, 2.0, 0.5) if calm else fine, 0.22 if calm else 0.30))
     height = n.math("ADD", height, n.math("MULTIPLY", scratch, -0.18))
+    if not soft and LOOK["ridge"]:
+        comb = n.add("ShaderNodeMapping")
+        comb.inputs["Scale"].default_value = (70.0 / size, 5.0 / size, 40.0 / size)
+        n.link(where, comb.inputs[0])
+        lines = n.add("ShaderNodeTexNoise", Scale=1.0, Detail=3.0, Roughness=0.5, Distortion=0.4)
+        n.link(comb.outputs[0], lines.inputs["Vector"])
+        height = n.math("ADD", height, n.math("MULTIPLY", lines.outputs[0], 1.6 * LOOK["ridge"]))
     bump = n.add("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.85
     bump.inputs["Distance"].default_value = 0.0042 * size
@@ -615,6 +669,7 @@ def bake(mesh, mats):
                     c.inputs[2].default_value = 0.0
                     t.links.new(c.outputs[0], emit.inputs[0])
                 t.links.new(emit.outputs[0], out.inputs[0])
+            s.cycles.samples = int(OPT.get("samples", (3 if room > 2048 else 6) if what == "normal" and LOOK is not LOOKS["plain"] and "look" in OPT else 1))
             bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT", use_clear=True)
             img.pack()
             t.links.new(made["bsdf"].outputs[0], out.inputs[0])
