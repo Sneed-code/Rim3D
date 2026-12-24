@@ -27,6 +27,7 @@ enum class MotionAnchor : uint8_t {
     Feet,  // stands, kneels or sits on the ground where the sim has the pawn (moved `forward` to its work)
     Seat,  // the hips go over the seat, at its height
     Bed,   // the hips go over the middle of the bed's sleeping place, at the mattress's height
+    OnBed, // kneels on the mattress: the clip's own floor is the mattress
 };
 
 // Where a motion is played: pairs share one spot and one clock.
@@ -50,6 +51,7 @@ struct WorkMotion {
     bool pose = false;      // no main clip: one of the twelve sleeping poses (ASimPawnActor::PickEverydayMotion)
     MotionAnchor anchor = MotionAnchor::Feet;
     bool leadStands = false;  // of a pair only the partner is on the seat or bed; the lead stands beside it
+    bool leadKneels = false;  // or kneels on the bed beside the one who lies on it
     float forward = 0.0f;   // metres towards the work
     bool work = false;      // UWorkToolSubsystem plays it with the tool in the fist
     std::string tool;       // a WorkTools toolkit tool drawn when the pawn has none out ("Shovel"), or empty
@@ -77,6 +79,8 @@ struct WorkMotion {
     int low = -1;                   // 1 only on a bedroll (or the ground), 0 only on a bed one sits down on
     int tight = -1;                 // 0 only where there is room to stand at `sideways`, 1 only where there is none
     float sideways = 0.0f;          // the clip begins or ends standing this far beside a bed's middle, metres to the body's left
+    int side = 0;                   // a pair on a bed or table: the lead stands on the side of its local +x (1) or -x (-1); 0 no matter
+    float alongHead = 0.0f;         // and this many metres nearer the head end than the lying one's hips
     int talking = -1;               // 1 only while it talks with someone, 0 only while it doesn't
     // Not picked by a job but by what the pawn is in: "sheltering" (cowering in an alarm's shelter), "carrying" (getting a
     // body onto its back; backwards when it lays one down), "couple" (two who are together on one couch). Empty: none.
@@ -122,8 +126,9 @@ struct COLONY_API MotionBook {
     const WorkMotion* solo(const MotionAsk& ask) const;
     // The motion for a state (WorkMotion::when), or null.
     const WorkMotion* during(const char* when) const;
-    // The two-person motion for a talk, or null; `at`: the seat it is done on, if there is one.
-    const WorkMotion* pair(DefId talk, DefId at = {}) const;
+    // The two-person motion for a talk, or null. `at`: the seat, table or bed it is done on, if there is one; `onBed`: that is a
+    // bed; `side`: where the lead stands beside it (WorkMotion::side); `turn`: where several do, they are taken one after another.
+    const WorkMotion* pair(DefId talk, DefId at = {}, bool onBed = false, int side = 0, int turn = 0) const;
 };
 
 // Where the two of a pair stand: the middle of them stays, each takes at most `maxStep` metres. `scale`: their mean height
@@ -136,7 +141,7 @@ struct PairPlace {
 COLONY_API PairPlace placePair(const WorkMotion& motion, float leadX, float leadY, float partnerX, float partnerY, float scale,
                                float maxStep, float more = 0.0f);
 // The same about a seat or table: the partner on it at `seat`, the lead square to it, `way` pointing from the lead to it. On a
-// table (MotionAnchor::Bed) the partner lies along `head`.
+// table or bed (MotionAnchor::Bed) the partner's hips are at `seat` and its head towards `head`.
 COLONY_API PairPlace placePairAt(const WorkMotion& motion, float seatX, float seatY, float wayX, float wayY, float headX, float headY, float scale,
                                  float more = 0.0f);
 
@@ -172,7 +177,10 @@ public:
 
 private:
     static MotionAnchor anchorOf(const WorkMotion& motion, MotionSide side) {
-        return motion.leadStands && side == MotionSide::Lead ? MotionAnchor::Feet : motion.anchor;
+        if (side == MotionSide::Lead && (motion.leadStands || motion.leadKneels)) {
+            return motion.leadKneels ? MotionAnchor::OnBed : MotionAnchor::Feet;
+        }
+        return motion.anchor;
     }
     void start(Part part, int take, float time, float fade);
 

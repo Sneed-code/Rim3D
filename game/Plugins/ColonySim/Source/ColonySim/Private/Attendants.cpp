@@ -14,6 +14,7 @@
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Social.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/WorkMotions.h"
 
 #include <algorithm>
 #include <cmath>
@@ -67,6 +68,7 @@ AttendantRules AttendantRules::read(const DefDatabase& defs) {
         const std::string at = "thoughts." + std::to_string(i);
         r.thoughts.emplace_back(attFloat(*def, at + ".from", 0.0f), def->text((at + ".thought").c_str()));
     }
+    const MotionBook motions = MotionBook::read(defs);
     for (size_t i = 0; i < def->count("services"); ++i) {
         const std::string at = "services." + std::to_string(i);
         AttendantService s;
@@ -83,11 +85,27 @@ AttendantRules AttendantRules::read(const DefDatabase& defs) {
         s.steadyLift = def->flag((at + ".steadyLift").c_str());
         s.everyDays = attFloat(*def, at + ".everyDays", s.everyDays);
         for (size_t k = 0; k < def->count((at + ".seats").c_str()); ++k) {
-            if (const DefId seat = defs.idOf("Things", def->textAt((at + ".seats").c_str(), k)); seat.valid()) {
+            const std::string name = def->textAt((at + ".seats").c_str(), k);
+            const bool ownBed = name == "ownBed";
+            AttendantSeat seat;
+            seat.kind = ownBed ? DefId{} : defs.idOf("Things", name);
+            if (!ownBed && !seat.kind.valid()) {
+                continue;
+            }
+            // Only where the two have a motion for it: a bed or table counts once its clips are there.
+            for (const int side : {0, 1}) {
+                const WorkMotion* motion = motions.pair(s.talk, seat.kind, ownBed, side == 1 ? 1 : -1);
+                seat.sides[side] = motion != nullptr;
+            }
+            if (seat.sides[0] || seat.sides[1]) {
                 s.seats.push_back(seat);
             }
         }
         s.sits = def->flag((at + ".sits").c_str());
+        s.casual = def->flag((at + ".casual").c_str());
+        s.quality = attFloat(*def, at + ".quality", s.quality);
+        s.minOpinion = attFloat(*def, at + ".minOpinion", s.minOpinion);
+        s.seatRange = attFloat(*def, at + ".seatRange", s.seatRange);
         if (s.talk.valid()) {
             r.services.push_back(std::move(s));
         }
@@ -216,18 +234,39 @@ bool AttendantSystem::giveUp(Entity pawn, std::string& error) {
     return true;
 }
 
-// Somebody she can look after: another free adult of the colony, about and unhurt, and neither minds the other.
-bool AttendantSystem::clientOk(Entity attendant, Entity client) const {
+// Somebody who can be looked after: another free adult of the colony, about and unhurt, and neither minds the other.
+bool AttendantSystem::clientOk(Entity attendant, Entity client, float minOpinion) const {
     const entt::registry& reg = things_.registry();
     if (client == attendant || !social_.freeAdult(client) || !things_.spawned(client) || health_.incapacitated(client) ||
         !reg.all_of<Worker, Needs>(client) || reg.any_of<Fighter, PlayerControl, SocialFight, KissDate, Lovin>(client)) {
         return false;
     }
-    return social_.opinion(client, attendant) >= rules_.minOpinion && social_.opinion(attendant, client) >= rules_.minOpinion;
+    return social_.opinion(client, attendant) >= minOpinion && social_.opinion(attendant, client) >= minOpinion;
+}
+
+int AttendantSystem::casualFor(Entity giver, Entity client) const {
+    const entt::registry& reg = things_.registry();
+    if (hasRole(giver) || !social_.freeAdult(giver) || !reg.all_of<Worker>(giver) || reg.any_of<Fighter, PlayerControl, SocialFight, KissDate, Lovin>(giver)) {
+        return -1;
+    }
+    const auto idle = [&reg](Entity pawn) {
+        const JobType doing = reg.get<Worker>(pawn).job.type;
+        return doing == JobType::None || doing == JobType::Wait || doing == JobType::Recreate;
+    };
+    for (size_t i = 0; i < rules_.services.size(); ++i) {
+        const AttendantService& s = rules_.services[i];
+        if (!s.casual || s.seats.empty() || !clientOk(giver, client, std::max(rules_.minOpinion, s.minOpinion))) {
+            continue;
+        }
+        const Attended* last = reg.try_get<Attended>(client);
+        const bool due = last == nullptr || (last->nextMassage <= time_.seconds && last->until <= time_.seconds);
+        return due && idle(giver) && idle(client) ? static_cast<int>(i) : -1;
+    }
+    return -1;
 }
 
 int AttendantSystem::serviceFor(Entity attendant, Entity client) const {
-    if (!hasRole(attendant) || !clientOk(attendant, client)) {
+    if (!hasRole(attendant) || !clientOk(attendant, client, rules_.minOpinion)) {
         return -1;
     }
     const entt::registry& reg = things_.registry();
@@ -246,7 +285,7 @@ int AttendantSystem::serviceFor(Entity attendant, Entity client) const {
     std::vector<int> any;
     for (size_t i = 0; i < rules_.services.size(); ++i) {
         const AttendantService& s = rules_.services[i];
-        if (busy && !s.atWork) {
+        if (s.casual || (busy && !s.atWork)) {
             continue;
         }
         if (s.everyDays > 0.0f) {
@@ -271,8 +310,12 @@ int AttendantSystem::serviceFor(Entity attendant, Entity client) const {
 }
 
 bool AttendantSystem::stillWanted(Entity attendant, Entity client, int service) const {
-    return service >= 0 && static_cast<size_t>(service) < rules_.services.size() && hasRole(attendant) && things_.registry().valid(client) &&
-           clientOk(attendant, client) && !jobIsLyingDown(things_.registry().get<Worker>(client).job);
+    if (service < 0 || static_cast<size_t>(service) >= rules_.services.size() || !things_.registry().valid(client)) {
+        return false;
+    }
+    const AttendantService& s = rules_.services[static_cast<size_t>(service)];
+    return (s.casual ? social_.freeAdult(attendant) : hasRole(attendant)) && clientOk(attendant, client, std::max(rules_.minOpinion, s.minOpinion)) &&
+           !jobIsLyingDown(things_.registry().get<Worker>(client).job);
 }
 
 float AttendantSystem::quality(Entity attendant) const {
@@ -282,7 +325,7 @@ float AttendantSystem::quality(Entity attendant) const {
 void AttendantSystem::finish(Entity attendant, Entity client, int service) {
     entt::registry& reg = things_.registry();
     const AttendantService& s = rules_.services[static_cast<size_t>(service)];
-    const float q = quality(attendant);
+    const float q = quality(attendant) * s.quality;
     const int64_t now = time_.seconds;
     Needs& needs = reg.get<Needs>(client);
     needs.rest = std::min(1.0f, needs.rest + s.rest * q);

@@ -157,6 +157,7 @@ struct SocialInteraction {
     bool requiresLover = false;
     bool requiresPartner = false;  // a lover, spouse or concubine
     bool requiresConcubine = false;
+    bool massage = false;          // the asker gives the other a shoulder or back massage (JobSystem::startMassage)
     std::string rejectedTrigger;
     std::string acceptedTrigger;
 };

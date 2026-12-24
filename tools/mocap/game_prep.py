@@ -283,6 +283,9 @@ def register(out):
     seconds = json.loads(Path(os.environ["MOCAP_SECONDS"]).read_text()) if os.environ.get("MOCAP_SECONDS") else {}
     lines = []
     for name in sorted(used):
+        if name not in rows and takes.get(name, {}).get("seconds") == 0:
+            lines.append(json.dumps(takes[name]))  # still to be filmed: the game leaves its motion out until then
+            continue
         if name not in rows:
             raise SystemExit(f"{name}: not in assets/animations.json")
         length = report["clips"].get(name, {}).get("seconds") or seconds.get(name) or takes.get(name, {}).get("seconds")

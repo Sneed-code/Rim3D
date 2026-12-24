@@ -27,6 +27,7 @@
 namespace colony {
 
 class GlideSystem;
+struct Footprint;
 class GlideWay;
 // The job system, as RimWorld's: each pawn walks a think list to pick a job, and a job is a short
 // list of steps with fail checks. See docs/design/jobs.md.
@@ -514,6 +515,9 @@ public:
     // The concubine role and its work (Attendants.h).
     void setAttendants(AttendantSystem* attendants) { attendants_ = attendants; }
     AttendantSystem* attendants() const { return attendants_; }
+    // A massage between two who get on (AttendantService::casual): whether it could be now, with a seat or bed for it, and its start.
+    bool massageFits(Entity giver, Entity client) const;
+    bool startMassage(Entity giver, Entity client);
     // Opens a work type that comes with a role to a pawn (at the default priority), or closes it again.
     void setWorkAllowed(Entity pawn, const std::string& workType, bool on);
     // Steps a rescue or capture takes to lift the downed pawn onto the back and to lay it down (PawnCarrier's, so every
@@ -984,8 +988,9 @@ private:
     StepResult chatWork(Entity pawn, Job& job, std::string& why);
     // Attend (AttendantJobs.cpp): `site` who is looked after, `count` which service; once they are asked along, `thing` the
     // seat they go to for it, `chair` the one she takes herself, `cell` where she stands or sits.
-    StepResult attendInvite(Entity pawn, Job& job);
+    StepResult attendInvite(Entity pawn, Job& job, std::string& why);
     bool attendSeat(Entity pawn, Entity client, int service, Entity& seat, CellPos& seatCell, CellPos& stand) const;
+    bool attendBeside(Entity pawn, const Footprint& footprint, int column, const bool (&sides)[2], bool preferPlus, CellPos& stand) const;
     bool attendChair(Entity pawn, Entity client, Entity& chair, CellPos& cell) const;
     bool failCheckAttend(Entity pawn, Job& job, std::string& why);
     StepResult attendWork(Entity pawn, Job& job, std::string& why);

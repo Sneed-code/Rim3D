@@ -147,7 +147,7 @@ TEST_CASE("Social: colonists get a social life, and two strangers think about as
     SOC_REQUIRE(sim.things().registry().all_of<Social>(a) && sim.things().registry().all_of<Social>(b));
     const SocialRules& rules = sim.social().rules();
     SOC_REQUIRE(rules.present);
-    CHECK(rules.interactions.size() == 16);  // with Kiss (lovin.md)
+    CHECK(rules.interactions.size() == 17);  // with Kiss (lovin.md)
     // The first impression is the pair's compatibility: the same both ways, within the rules' range.
     const float ab = sim.social().opinion(a, b);
     const float ba = sim.social().opinion(b, a);

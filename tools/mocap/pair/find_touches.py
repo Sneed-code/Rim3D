@@ -61,6 +61,8 @@ if __name__ == "__main__":
         if '"clip"' not in line:
             continue
         motion = json.loads(line.strip().rstrip(","))
+        if any(t["defName"] == motion["clip"] and t["seconds"] == 0 for t in takes):
+            continue  # still to be filmed
         if not motion.get("partner") and not os.path.exists(f"{WORK}/clips/{motion['clip']}Partner.npz"):
             continue
         rows, closer = found(motion)

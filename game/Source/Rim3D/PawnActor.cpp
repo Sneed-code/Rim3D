@@ -6237,9 +6237,9 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 	if (Anchor != colony::MotionAnchor::Feet && MotionSeatCm > 0.0f)
 	{
 		const float Height = GetBodyScale();
-		if (bPose)
+		if (bPose || Anchor == colony::MotionAnchor::OnBed)
 		{
-			MoveLoopFull.Z = MotionSeatCm;  // these poses lie on a floor
+			MoveLoopFull.Z = MotionSeatCm;  // these poses lie on a floor; one who kneels on a bed has the mattress for a floor
 		}
 		else
 		{

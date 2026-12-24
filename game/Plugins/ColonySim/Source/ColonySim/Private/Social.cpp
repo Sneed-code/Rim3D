@@ -220,6 +220,7 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
         i.maxOpinion = socFloat(def, "maxOpinion", 0.0f);
         i.bond = def.text("bond");
         i.endsConcubine = def.text("ends") == "Concubine";
+        i.massage = def.flag("massage");
         i.successBase = socFloat(def, "successBase", 1.0f);
         for (size_t k = 0; k < def.count("requires"); ++k) {
             const std::string need = def.textAt("requires", k);
@@ -564,6 +565,9 @@ bool SocialSystem::eligible(Entity initiator, Entity recipient, const SocialInte
     if (interaction.requiresConcubine && !concubines(initiator, recipient)) {
         return false;
     }
+    if (interaction.massage && !jobs_.massageFits(initiator, recipient)) {
+        return false;
+    }
     if (interaction.bond == "Lover" && !(attractedTo(initiator, recipient) && attractedTo(recipient, initiator))) {
         return false;
     }
@@ -778,6 +782,8 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
     push(EventType::Interaction, initiator, recipient, name, ok ? 1 : 0, opinion(recipient, initiator));
     if (name == rules_.kissInteraction) {
         startKiss(initiator, recipient, interaction);  // the kiss shows once they are close (stepKisses)
+    } else if (interaction.massage) {
+        jobs_.startMassage(initiator, recipient);  // it shows once the two are at the seat or bed (AttendantJobs.cpp)
     } else {
         const int64_t until = time_.seconds + static_cast<int64_t>(std::llround(static_cast<double>(rules_.showSeconds(interaction.def))));
         entt::registry& reg = things_.registry();

@@ -101,7 +101,8 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.partner = book.takeOf(def.text("partner"));
         m.pose = def.flag("pose");
         m.older = def.flag("older");
-        if (m.main < 0 && m.enter < 0 && !m.pose && !m.older && def.count("variants") == 0) {
+        if ((m.main < 0 && m.enter < 0 && !m.pose && !m.older && def.count("variants") == 0) || (m.main < 0 && !def.text("clip").empty()) ||
+            (m.partner < 0 && !def.text("partner").empty())) {
             continue;  // its clip is not there
         }
         m.once = def.flag("once");
@@ -113,6 +114,7 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         const std::string anchor = def.text("anchor");
         m.anchor = anchor == "seat" ? MotionAnchor::Seat : (anchor == "bed" ? MotionAnchor::Bed : MotionAnchor::Feet);
         m.leadStands = def.flag("leadStands");
+        m.leadKneels = def.flag("leadKneels");
         m.forward = static_cast<float>(def.number("forward", 0.0));
         m.work = def.flag("work");
         m.tool = def.text("tool");
@@ -153,6 +155,8 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.tight = motionTri(def, "tight");
         m.talking = motionTri(def, "talking");
         m.sideways = static_cast<float>(def.number("sideways", 0.0));
+        m.side = static_cast<int>(def.integer("side", 0));
+        m.alongHead = static_cast<float>(def.number("alongHead", 0.0));
         book.motions.push_back(std::move(m));
     }
     for (WorkMotion& m : book.motions) {
@@ -231,16 +235,18 @@ const WorkMotion* MotionBook::during(const char* when) const {
     return nullptr;
 }
 
-const WorkMotion* MotionBook::pair(DefId talk, DefId at) const {
+const WorkMotion* MotionBook::pair(DefId talk, DefId at, bool onBed, int side, int turn) const {
     if (!talk.valid()) {
         return nullptr;
     }
+    std::vector<const WorkMotion*> fits;
     for (const WorkMotion& m : motions) {
-        if (m.partner >= 0 && m.main >= 0 && !m.talks.empty() && motionHas(m.talks, talk) && motionHas(m.at, at)) {
-            return &m;
+        if (m.partner >= 0 && m.main >= 0 && !m.talks.empty() && motionHas(m.talks, talk) && motionHas(m.at, at) &&
+            motionIs(m.bed, onBed) && (m.side == 0 || side == 0 || m.side == side)) {
+            fits.push_back(&m);
         }
     }
-    return nullptr;
+    return fits.empty() ? nullptr : fits[static_cast<size_t>(std::max(0, turn)) % fits.size()];
 }
 
 PairPlace placePair(const WorkMotion& motion, float leadX, float leadY, float partnerX, float partnerY, float scale, float maxStep,
@@ -276,11 +282,10 @@ PairPlace placePairAt(const WorkMotion& motion, float seatX, float seatY, float 
     out.leadX = seatX - wayX * apart;
     out.leadY = seatY - wayY * apart;
     motionTurned(wayX, wayY, motion.leadTurn, out.leadFaceX, out.leadFaceY);
+    motionTurned(-wayX, -wayY, motion.partnerTurn, out.partnerFaceX, out.partnerFaceY);
     if (motion.anchor == MotionAnchor::Bed) {
-        out.partnerFaceX = headX;
-        out.partnerFaceY = headY;
-    } else {
-        motionTurned(-wayX, -wayY, motion.partnerTurn, out.partnerFaceX, out.partnerFaceY);
+        out.leadX += headX * motion.alongHead * scale;
+        out.leadY += headY * motion.alongHead * scale;
     }
     return out;
 }

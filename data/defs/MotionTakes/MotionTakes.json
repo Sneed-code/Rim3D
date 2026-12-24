@@ -73,5 +73,17 @@
   {"defName": "Tantrum", "seconds": 9.967, "loop": false},
   {"defName": "TrainAnimal", "seconds": 8.867, "loop": false},
   {"defName": "Vomit", "seconds": 8.967, "loop": false},
-  {"defName": "WorkControls", "seconds": 9.167, "loop": true}
+  {"defName": "WorkControls", "seconds": 9.167, "loop": true},
+  {"defName": "PairBackRubBedA", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairBackRubBedB", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairLegRubBedA", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairLegRubBedB", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairArmStretchBedA", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairArmStretchBedB", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairLegStretchBedA", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairLegStretchBedB", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairBackRubTableA", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairBackRubTableB", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairShouldersTableA", "seconds": 0, "loop": true, "note": "still to be filmed"},
+  {"defName": "PairShouldersTableB", "seconds": 0, "loop": true, "note": "still to be filmed"}
 ]
