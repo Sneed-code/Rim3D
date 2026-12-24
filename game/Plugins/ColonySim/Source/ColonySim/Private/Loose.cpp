@@ -17,6 +17,8 @@ constexpr float kSlop = 0.0015f;      // metres two things may sink into each ot
 constexpr float kQuietSpeed = 0.08f;  // metres a second
 constexpr float kQuietSpin = 0.8f;    // radians a second
 constexpr float kQuietFor = 0.25f;
+constexpr float kScuff = 0.45f;       // what lies flat under a foot or a wheel goes this much of its speed
+constexpr float kFlat = 0.11f;        // flat: from its middle down is less than this much of the foot's or wheel's height
 constexpr float kLeastBounce = 0.45f; // metres a second: slower landings don't bounce
 constexpr int kNone = -1;
 
@@ -395,6 +397,7 @@ Shape makeShape(const V3* points, size_t count, const uint32_t* triangles, size_
     // The model's own weight, where its skin is closed: a hammer's hull is even, the hammer is not. An open one: its skin's middle.
     V3 middle;
     bool known = false;
+    float filled = 0.0f;
     if (triangles != nullptr && indices >= 12) {
         Shape hull = s;
         weighHull(hull, nullptr);
@@ -417,6 +420,7 @@ Shape makeShape(const V3* points, size_t count, const uint32_t* triangles, size_
         }
         const double share = std::fabs(solid) / hullVolume;
         const bool closed = share > 0.08 && share < 1.15;
+        if (closed) filled = static_cast<float>(std::fabs(solid));
         const auto& from = closed ? solidSum : skinSum;
         const double over = closed ? solid : skin;
         if (std::fabs(over) > 1e-12) {
@@ -430,6 +434,8 @@ Shape makeShape(const V3* points, size_t count, const uint32_t* triangles, size_
         }
     }
     weighHull(s, known ? &middle : nullptr);
+    // An open skin (a severed limb's): a head fills its hull, a bent arm about half of it.
+    s.solid = filled > 0.0f ? filled : s.volume * std::clamp(1.25f - 0.36f * s.reach / std::cbrt(s.volume), 0.5f, 0.95f);
     return s;
 }
 
@@ -444,6 +450,7 @@ Shape scaled(const Shape& shape, const V3& by) {
     }
     const V3 middle = grow(shape.centre);
     weighHull(s, &middle);
+    s.solid = shape.solid * k.x * k.y * k.z;
     return s;
 }
 
@@ -1018,7 +1025,7 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
     body.leaning = false;
     body.pressed = false;
     std::vector<Spot> spots;
-    const auto touch = [&](const V3& at, const V3& out, float deep, Body* other, int pusher) {
+    const auto touch = [&](const V3& at, const V3& out, float deep, Body* other, int pusher, float part = 1.0f) {
         Touch t;
         t.a = &body;
         t.b = other;
@@ -1034,10 +1041,10 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
             t.grip = std::sqrt(t.grip * rules_.stuff[static_cast<size_t>(other->kind)].friction);
         } else if (pusher != kNone) {
             const Pusher& p = pushers[static_cast<size_t>(pusher)];
-            t.pushSpeed = p.speed;
+            t.pushSpeed = p.speed * part;
             t.pushLight = 1.0f / std::max(p.kg, 0.1f);
             light += t.pushLight;
-            against = p.speed;
+            against = t.pushSpeed;
             t.limit = p.force * h;
             t.grip *= 0.5f;
         }
@@ -1104,12 +1111,32 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
         b.low = p.at.z;
         b.high = p.at.z + p.high;
         if (!meet(mine, solidOf(b), out, spots)) continue;
-        if (out.z < -0.3f) continue;  // (it steps over it, not down onto it)
         const float hold = stuff.friction * body.kg * kG;
         const bool moves = p.force > hold;
+        float under = body.at.z;
+        for (const V3& corner : mine.corners) under = std::min(under, corner.z);
+        const bool low = p.at.z < body.at.z && body.at.z - under < p.high * kFlat;
+        if (out.z < -0.3f) {
+            // It lies flat, so the foot or wheel is over it as much as against it (a rifle, an arm, a plate): never pressed down
+            // or carried along, but scuffed on a little slower than what goes over it. A foot on top of a crate does nothing.
+            if (p.at.z >= body.at.z && body.speed.z > 0.0f) {
+                for (const Spot& s : spots) touch(s.at, out, s.deep, nullptr, static_cast<int>(i));  // bounced up under a car
+                continue;
+            }
+            const V3 flat{p.speed.x, p.speed.y, 0.0f};
+            if (!moves || spots.empty() || p.at.z >= body.at.z || length(flat) < 0.3f) continue;
+            V3 at;
+            for (const Spot& s : spots) at += s.at * (1.0f / static_cast<float>(spots.size()));
+            at.z = body.at.z;
+            touch(at, unit(flat), 0.0f, nullptr, static_cast<int>(i), kScuff);
+            body.quiet = 0.0f;
+            body.easing = false;
+            body.pressed = true;
+            continue;
+        }
         const int first = static_cast<int>(touches_.size());
         for (const Spot& s : spots) {
-            touch(s.at, out, s.deep, nullptr, static_cast<int>(i));
+            touch(s.at, out, s.deep, nullptr, static_cast<int>(i), low ? kScuff : 1.0f);
             if (moves) shove(out, s.deep, 1.0f);
         }
         const float share = 1.0f / static_cast<float>(std::max<size_t>(spots.size(), 1));

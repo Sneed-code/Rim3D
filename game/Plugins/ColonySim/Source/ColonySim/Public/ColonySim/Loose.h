@@ -49,6 +49,7 @@ struct Shape {
     V3 centre;                // the centre of mass, in the model's own frame
     std::array<float, 6> spread{};  // inertia per kilogram: xx yy zz xy xz yz
     float volume = 0.0f;      // of the hull, cubic metres
+    float solid = 0.0f;       // of the thing itself, to weigh it by: its closed skin's, else the hull's less what a long bent thing leaves empty
     float reach = 0.0f;       // the farthest corner
     float inner = 0.0f;       // the nearest face: half its thickness
 };

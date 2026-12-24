@@ -4,8 +4,9 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Solids.h"
+#include "ColonySim/Things.h"
 
-#include <doctest/doctest.h>
+#include <doctest.h>
 
 #include <memory>
 #include <string>
