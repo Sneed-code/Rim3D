@@ -16,6 +16,7 @@
 
 #include "ColonySim/Oil.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Trains.h"
@@ -577,6 +578,20 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 		const std::string Name = Colony && Colony->world() == World ? Colony->placeName(Tile) : S.name;  // the big city has its own name
 		Lines.Add(FString::Printf(TEXT("Settlement: %s (%s)%s"), UTF8_TO_TCHAR(Name.c_str()), *Words(S.faction),
 			IsRazed(Tile) ? TEXT(", ruins: your colony took it") : TEXT("")));
+		// What to bring there and what to fetch (docs/design/economy.md).
+		const colony::Economy* const Economy = Colony && Colony->world() == World ? Colony->economy() : nullptr;
+		if (const int Market = Economy ? Economy->townAt(Tile) : -1; Market >= 0)
+		{
+			for (const colony::Economy::Tip& Tip : Economy->tips(Market, 5))
+			{
+				Lines.Add(FString::Printf(TEXT("%s: %s, %.0f%% %s usual (%s)"), Tip.arrow > 0 ? TEXT("Dear here") : TEXT("Cheap here"), UTF8_TO_TCHAR(Tip.label.c_str()),
+					FMath::Abs(Tip.factor - 1.0f) * 100.0f, Tip.arrow > 0 ? TEXT("over") : TEXT("under"), UTF8_TO_TCHAR(Tip.reason.c_str())));
+			}
+			for (const std::string& Load : Economy->coming(Market))
+			{
+				Lines.Add(FString::Printf(TEXT("On the way: %s"), UTF8_TO_TCHAR(Load.c_str())));
+			}
+		}
 	}
 	return Lines;
 }
@@ -1182,6 +1197,19 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				}
 			}
 			DrawDevTravel(*World);
+			// What people say about the towns round here, the latest first.
+			if (const colony::Economy* const Talk = Bridge.GetColonySim() && Bridge.GetColonySim()->world() == World ? Bridge.GetColonySim()->economy() : nullptr;
+				Talk && !Talk->state().news.empty())
+			{
+				ImGui::Separator();
+				ImGui::TextUnformatted("Heard on the road");
+				const std::vector<colony::EconomyNews>& News = Talk->state().news;
+				for (size_t Back = 0; Back < News.size() && Back < 4; ++Back)
+				{
+					const colony::EconomyNews& Item = News[News.size() - 1 - Back];
+					WText(FString::Printf(TEXT("Day %lld: %s."), static_cast<long long>(Item.day + 1), UTF8_TO_TCHAR(Item.text.c_str())));
+				}
+			}
 			ImGui::Separator();
 			ImGui::TextUnformatted("Red markers: settlements (grey, crossed: ruins you took). Blue: rivers.");
 			ImGui::TextUnformatted("Brown to black lines: roads.");

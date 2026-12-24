@@ -59,6 +59,7 @@
 #include "PowerScenario.h"
 #include "WorldMap.h"
 #include "DifficultyTable.h"
+#include "EconomyRun.h"
 #include "FactionRaids.h"
 #include "RaidSoak.h"
 #include "RailMaps.h"
@@ -197,6 +198,7 @@ struct Options {
     float factionPoints = 900.0f;  // --faction-points P
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
     int difficultyTable = 0;  // --difficulty-table N: raids of N seeds a colony
+    int economyDays = 0;  // --economy N: the towns' trade alone, for N days
     int difficultyFights = 0;  // --fights N: and N of them fought out
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
@@ -350,6 +352,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.raidSoak = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--difficulty-table") == 0 && hasValue) {
             out.difficultyTable = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--economy") == 0 && hasValue) {
+            out.economyDays = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--fights") == 0 && hasValue) {
             out.difficultyFights = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-strategy") == 0 && hasValue) {
@@ -1239,6 +1243,9 @@ int main(int argc, char** argv) {
     }
 
     // How big raids and quests come out for colonies of every size (docs/design/difficulty.md).
+    if (options.economyDays > 0) {
+        return economyrun::run(options.seed, options.economyDays, options.verbose, defs);
+    }
     if (options.difficultyTable > 0) {
         return difficultytable::run(options.seed, options.difficultyTable, options.difficultyFights, defs);
     }

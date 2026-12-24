@@ -8,6 +8,7 @@
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -138,6 +139,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->trade_->setEconomy(economy_.get(), tile);
         sim->allies_->setOwner(allies_.get());
         sim->shareStarshipDeck(*this);
         sim->shareThreat(*this);

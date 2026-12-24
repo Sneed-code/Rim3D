@@ -58,6 +58,11 @@ trader in six has. The exotic trader is where advanced components, neutroamine, 
 
 ## Prices
 
+These are the usual prices. Where the colony has a world, each town's price moves round them with what lies in its storehouse, and
+selling a lot of one thing lowers what the next one brings: [economy.md](economy.md). `quote` is what a deal comes to, `priceNow` one
+unit, `priceArrow` which way it leans and why. A trader never pays more for a thing than they would sell it for (ours, closes a loop
+with sculptures and the best haggler).
+
 The colony **buys** at `colonyBuysAt` (140%) of a thing's `stats.marketValue` times `1 - improvement`, and **sells** at `colonySellsAt`
 (60%) times a category factor (`sellCategoryFactors`: weapons 0.2, furniture 0.7, techprints 0.1, sculptures 1.1) times `1 + improvement`.
 The improvement is the **negotiator's**: the Social skill along `priceImprovementBySocial` (0 at level 0, 30% at level 20, the wiki's
@@ -87,6 +92,6 @@ Event `TradeDone`.
 - Events: `VisitArrived`, `VisitLeft`, `TradeDone`, `GoodwillChanged` (the visit id is in `Event::squad`).
 - Snapshot: `visits` (id, kind, phase, faction, trader pawn, leave time, silver, members, spot, stock) and `goodwill` (every faction,
   with its relation); each `ThingView` has `visitor`, `visitRole`, `visit`.
-- Quotes for the trade window (U19): `TradeSystem::unitPrice`, `priceImprovement`, `accepts`, `colonyHas`, `silverOnMap`.
+- Quotes for the trade window (U19): `TradeSystem::quote`, `priceNow`, `priceArrow`, `improvementWith`, `unitPrice`, `priceImprovement`, `accepts`, `colonyHas`, `silverOnMap`.
 - Save: section `trade` 1 (visits with stock, members and trader; standings; the visit counter; the last goodwill drift day) and the
   `Visitor` component. The state hash adds nothing until a visit or a goodwill change has happened, so old replays keep their hashes.

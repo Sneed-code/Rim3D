@@ -1698,7 +1698,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                             const DefId rice = defs->idOf("Things", "RawRice");
                             const int spare = sim.trade().colonyHas("RawRice") - 600;
                             if (rice.valid() && spare > 0 && sim.trade().accepts(visit, defs->get(rice))) {
-                                const float each = sim.trade().unitPrice(defs->get(rice), false, improvement);
+                                const float each = sim.trade().priceNow(visit, defs->get(rice), false, improvement);
                                 const int count = each > 0.0f ? std::min(spare, static_cast<int>(static_cast<float>(visit.silver) / each)) : 0;
                                 if (count > 0) {
                                     order(TradeCommand{visit.id, negotiator, {}, {TradeLine{"RawRice", count}}, -1});
@@ -1720,13 +1720,20 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                                     if (!id.valid() || line.thing != name || line.count <= 0) {
                                         continue;
                                     }
-                                    const float each = sim.trade().unitPrice(defs->get(id), true, improvement);
+                                    const float each = sim.trade().priceNow(visit, defs->get(id), true, improvement);
                                     const int count = each > 0.0f ? std::min(line.count, static_cast<int>(static_cast<float>(silver) / each)) : 0;
                                     if (count > 0) {
                                         buy.push_back(TradeLine{name, count});
                                         silver -= static_cast<int>(std::ceil(each * static_cast<float>(count)));
                                         medicineBought += count;
                                     }
+                                }
+                            }
+                            // Buying it all makes the last of it dearer than the first (economy.md): fewer, until it can be paid.
+                            while (!buy.empty() && sim.trade().quote(visit, improvement, buy, {}).buyTotal > static_cast<double>(sim.trade().silverOnMap())) {
+                                --medicineBought;
+                                if (--buy.back().count == 0) {
+                                    buy.pop_back();
                                 }
                             }
                             if (!buy.empty()) {

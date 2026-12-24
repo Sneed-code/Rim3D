@@ -133,6 +133,7 @@ class SpecialWork;
 class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
+class Economy;
 class FlightSystem;
 class AirdropSystem;
 class GlideSystem;
@@ -709,6 +710,8 @@ public:
     const QuestSystem& quests() const { return *quests_; }
 
     // Faction goodwill, visitors, trade caravans, orbital traders and trade (docs/design/trade.md).
+    // What the world's towns make, use and charge (docs/design/economy.md): the colony's sim with a world, else null.
+    const Economy* economy() const { return economy_.get(); }
     TradeSystem& trade() { return *trade_; }
     const TradeSystem& trade() const { return *trade_; }
     // The big city's pit (docs/design/arena.md); without one its state stays empty.
@@ -1282,6 +1285,7 @@ private:
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<MoundSystem> mounds_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
+    std::unique_ptr<Economy> economy_;           // null on other maps and without a world
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
