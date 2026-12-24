@@ -592,6 +592,20 @@ void ULooseSubsystem::Knock(uint32 Id, const FVector& Delta, const FVector& At)
 	}
 }
 
+bool ULooseSubsystem::FlingItem(const colony::ThingView& View, const FVector& Velocity, const FVector& Spin)
+{
+	const FItem* Item = IsCurrent() ? TouchItem(View) : nullptr;
+	if (!Item)
+	{
+		return false;
+	}
+	for (const FItemPiece& Piece : Item->Pieces)
+	{
+		Rule->fling(Piece.Id, LooseVector(Velocity * 0.01), LooseVector(Spin));
+	}
+	return true;
+}
+
 bool ULooseSubsystem::Shot(const FVector& From, const FVector& To, float Damage)
 {
 	const USimSubsystem* Source = Bridge.Get();
@@ -992,9 +1006,11 @@ void ULooseSubsystem::Tick(float DeltaTime)
 	const float Seconds = FMath::Min(DeltaTime, 0.1f) * static_cast<float>(FMath::Clamp(Source->GetSpeed(), 0, 4));
 	if (Seconds <= 0.0f)
 	{
+		ExtraPushers.clear();
 		return;  // paused: everything waits where it is
 	}
 	std::vector<colony::loose::Pusher> Pushers;
+	Pushers.swap(ExtraPushers);
 	Walkers(Snapshot, Pushers);
 	Vehicles(Snapshot, Pushers);
 	Swings(Snapshot);
