@@ -377,6 +377,28 @@ namespace
 		return FMath::RoundToFloat(Wear * 16.0f) * (1.0f / 16.0f);
 	}
 
+	/** How a garment tears (FSimWornPiece::Tear), by what it is made of: a plate cracks (armour, and anything of metal, wood or
+	 *  composite), hide tears as leather, cloth frays. `visual.tear` (Woven, Knit, Leather, Plate) says what the def itself can't:
+	 *  that a T-shirt is knitted, that a flak jacket is cloth. A knitted thing made of hide is still leather. */
+	uint8 PawnTearOf(const colony::Def& Def, const colony::Def* Stuff)
+	{
+		const std::string Said = Def.text("visual.tear");
+		uint8 Tear = Said == "Knit" ? 2 : (Said == "Leather" ? 3 : (Said == "Plate" || (Said.empty() && Def.text("gear.kind") == "Armour") ? 4 : 1));
+		for (size_t C = 0; Stuff && C < Stuff->count("stuffProps.categories"); ++C)
+		{
+			const std::string Category = Stuff->textAt("stuffProps.categories", C);
+			if (Category == "Leathery")
+			{
+				Tear = Tear == 4 ? Tear : 3;
+			}
+			else if (Category == "Metallic" || Category == "Woody" || Category == "Composite")
+			{
+				Tear = 4;
+			}
+		}
+		return Tear;
+	}
+
 	const colony::ApparelView* PawnApparelAt(const colony::Snapshot& Snapshot, const colony::ThingView& View, uint32 Index)
 	{
 		const size_t At = static_cast<size_t>(View.firstApparel) + Index;
@@ -478,6 +500,7 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 				Worn.Tint = VisualMesh::ReadColor(Stuff, "visual.color", FLinearColor::White);
 			}
 		}
+		Worn.Tear = PawnTearOf(Def, Piece->stuff.valid() && Piece->stuff.value < Defs->size() ? &Defs->get(Piece->stuff) : nullptr);
 		if (Def.count("visual.wornColor") >= 3)
 		{
 			Worn.bFixedColour = true;

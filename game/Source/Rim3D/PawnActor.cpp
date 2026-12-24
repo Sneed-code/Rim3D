@@ -2774,6 +2774,10 @@ void ASimPawnActor::StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piec
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentTintAmountIndex, Piece.bHasTint || Piece.bFixedColour ? 1.0f : 0.0f);
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffIndex, Piece.Puff);
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffWaistIndex, Piece.PuffWaist);
+	// (A suit's own cloth, a sash or a cape, is no plate.)
+	const USkeletalMeshComponent* Skinned = Cast<USkeletalMeshComponent>(Mesh);
+	const USkeletalMesh* Asset = Skinned ? Skinned->GetSkeletalMeshAsset() : nullptr;
+	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentTearIndex, Asset && Asset->GetName().EndsWith(TEXT("_Cloth")) ? 1.0f : static_cast<float>(Piece.Tear));
 }
 
 void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const
