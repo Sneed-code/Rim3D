@@ -1,5 +1,7 @@
 #include "ScreenNotices.h"
 
+#include "GameClock.h"
+
 #include "HAL/PlatformTime.h"
 
 #include <imgui.h>
@@ -20,7 +22,7 @@ namespace
 
 	void ScreenNoticePrune()
 	{
-		const double Now = FPlatformTime::Seconds();
+		const double Now = GameClock::Seconds();
 		GScreenNoticeList.RemoveAll([Now](const FScreenNotice& Notice) { return Notice.Until <= Now; });
 	}
 }
@@ -38,7 +40,7 @@ void ScreenNotices::Add(const FString& Text, const FColor& Color, float Seconds,
 	FScreenNotice Notice;
 	Notice.Text = Text;
 	Notice.Color = Color;
-	Notice.Until = FPlatformTime::Seconds() + FMath::Clamp(Seconds, 1.0f, 60.0f);  // never longer than a minute (sneed 2026-12-06)
+	Notice.Until = GameClock::Seconds() + FMath::Clamp(Seconds, 1.0f, 60.0f);  // never longer than a minute (sneed 2026-12-06)
 	Notice.Key = Key;
 	GScreenNoticeList.Add(Notice);
 	while (GScreenNoticeList.Num() > ScreenNoticeMax)
@@ -55,7 +57,7 @@ void ScreenNotices::Draw(float Bottom, float Scale)
 		return;
 	}
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	ImDrawList* Draw = ImGui::GetForegroundDrawList();
 	// About twice Unreal's debug text: the HUD's large size.
 	const float Size = ImGui::GetFontSize() * 1.35f;

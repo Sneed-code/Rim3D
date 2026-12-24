@@ -63,3 +63,7 @@ These combined branches replace the separate ones: open no PR from a branch name
 it, so they go in one at a time in this order: PR 723, `colony`, `story`, `war`, `bases`, `land`, `empire` (all named
 `claude/project-thread-mks6fz-<group>`). The original branches are untouched; every merge is a merge commit, so git knows
 they are in. **Compiled in Unreal on 12-23 at ab08e8f2c; no smoke has run yet.**
+
+Added 2026-12-24: the steady test clock (`m1ldco` b3141c487, `docs/setup/steady-clock.md`): a frozen or slow frame counts as one normal step of
+play, so timed checks can't be missed in it. Off until this group's test copy has proved it on the PC (`-SteadyClock` on mechs, feel, levels, newgame),
+then on for every test by `SmokeSwitches.json`. `bigbase` keeps real time: it measures frames.
