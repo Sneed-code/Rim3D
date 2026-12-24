@@ -228,6 +228,7 @@ struct HandsOnTarget {
 class ApparelSystem;
 class BillSystem;
 class Burials;
+class GatheringSystem;
 class Wires;
 struct WirePose;
 class AircraftSystem;
@@ -658,6 +659,10 @@ public:
     WirePose wirePose(Entity pawn) const;
     void setBurials(Burials* burials) { burials_ = burials; }
     Burials* burials() const { return burials_; }
+    void setGatherings(GatheringSystem* gatherings) { gatherings_ = gatherings; }
+    GatheringSystem* gatherings() const { return gatherings_; }
+    // Eats one of these off a table that was laid for it: a meal like any other to its stomach and its mood.
+    void eatServed(Entity pawn, DefId meal, bool human);
     // Sends a pawn to stand at a graveside in `cell` until the funeral is over. False if it can't go.
     bool startFuneral(Entity pawn, Entity grave, CellPos cell);
     // Resonance and binder work (SpecialWork.h); startSpecial starts a Special job it has already looked over.
@@ -1044,6 +1049,9 @@ private:
     bool failCheckGrave(Entity pawn, Job& job, std::string& why);
     StepResult graveWork(Entity pawn, Job& job, std::string& why);
     bool failCheckFuneral(Entity pawn, Job& job, std::string& why);
+    bool failCheckGatherPrep(Entity pawn, Job& job, std::string& why);  // GatherPrepJobs.cpp
+    StepResult layTableWork(Entity pawn, Job& job, std::string& why);
+    StepResult hangBuntingWork(Entity pawn, Job& job, std::string& why);
     StepResult funeralWork(Entity pawn, Job& job, std::string& why);
     bool failCheckButcher(Entity pawn, Job& job, std::string& why);
     StepResult butcherWork(Entity pawn, Job& job, std::string& why);
@@ -1345,6 +1353,7 @@ private:
     TransportPodSystem* pods_ = nullptr;
     Facilities* facilities_ = nullptr;
     Burials* burials_ = nullptr;
+    GatheringSystem* gatherings_ = nullptr;
     Wires* wires_ = nullptr;
     FishingSystem* fishing_ = nullptr;
     BoatSystem* boats_ = nullptr;
@@ -1391,6 +1400,7 @@ void addEarthWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that carries the dead to graves and helpless people to pods (FacilityJobs.cpp).
 void addFacilityWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that fills graves in, digs them up and lights pyres (BurialJobs.cpp).
+void addGatherPrepGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addBurialWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that strings, mends and takes down hanging wires (WireJobs.cpp).
 void addWireWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);

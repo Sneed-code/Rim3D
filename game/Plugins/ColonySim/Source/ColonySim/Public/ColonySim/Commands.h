@@ -1692,6 +1692,20 @@ struct CommanderCommand {
     uint32_t side = 0;
 };
 
+// Feasts, weddings and holidays (docs/design/gatherings.md). `id` is the gathering's. Plan: `text` a Gatherings kind, `other` the
+// faction to ask along. CallOff, PutOff (a day). Invite: `other` a faction, empty for nobody. Place: `thing` a table or campfire.
+// Toast: `thing` the one the player walks raises a cup. Option: `text` holidays, weddings, harvest or guests, `on`. Now: `text`
+// is held at once with a full table (the developer menu).
+enum class GatheringAction : uint8_t { Plan, CallOff, PutOff, Invite, Place, Toast, Option, Now };
+struct GatheringCommand {
+    GatheringAction action = GatheringAction::Plan;
+    uint32_t id = 0;
+    std::string text;
+    std::string other;
+    Entity thing = kNoEntity;
+    bool on = false;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1740,7 +1754,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                             WaterOrderCommand>;
+                             WaterOrderCommand, GatheringCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

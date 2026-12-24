@@ -47,6 +47,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/BaseWear.h"
+#include "ColonySim/Gatherings.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
@@ -1513,6 +1514,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     quests_->setBusy([this] { return homeBusy(); });
     raids_->setBusy([this] { return homeBusy(); });
     travellers_ = std::make_unique<TravellerSystem>(*this);
+    gatherings_ = std::make_unique<GatheringSystem>(*this);
+    jobs_->setGatherings(gatherings_.get());
     quests_->setTravellers(travellers_.get());
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
@@ -2087,6 +2090,7 @@ void Sim::wireFacilities() {
     };
     burials_->setLinks(std::move(burying));
     social_->setBurials(burials_.get());
+    social_->setWedding([this](Entity a, Entity b) { return gatherings_->engaged(a, b); }, [this](Entity a, Entity b) { return gatherings_->promised(a, b); });
     links.remakeGenes = [this](Entity pawn) { giveGenes(pawn); };
     links.leader = [this]() -> Entity {
         // Whoever the player walks, else the main character.
@@ -2800,6 +2804,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, error);
         } else {
             fighters_->beginJob(draftOrder->pawn);
+        }
+        return;
+    }
+    if (const auto* gathering = std::get_if<GatheringCommand>(&command)) {
+        std::string why;
+        if (!gatherings_->apply(*gathering, why)) {
+            commandFailed(id, why);
         }
         return;
     }
@@ -4756,6 +4767,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "burials"); burials_->step(); }  // funerals and pyres
         customs_->step();
         { SimLap lap(profile_, "caller"); caller_->step(); }  // the Party Line rings (party-line.md)
+        { SimLap lap(profile_, "gatherings"); gatherings_->step(events_); }  // feasts, weddings, holidays (gatherings.md)
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
     { SimLap lap(profile_, "outland"); outland_->step(); }
@@ -5255,8 +5267,18 @@ bool Sim::underWay(std::string* why) const {
     return false;
 }
 
+bool Sim::gatheringHolds(std::string* why) const {
+    if (!gatherings_->holds()) {
+        return false;
+    }
+    if (why != nullptr) {
+        *why = "the colony is at the table";
+    }
+    return true;
+}
+
 bool Sim::homeBusy(std::string* why) const {
-    if (underWay(why)) {
+    if (underWay(why) || gatheringHolds(why)) {
         return true;
     }
     if (narrator_->eventFresh() && why != nullptr) {
@@ -5266,7 +5288,7 @@ bool Sim::homeBusy(std::string* why) const {
 }
 
 bool Sim::eventsHeld(std::string* why) const {
-    if (underWay(why)) {
+    if (underWay(why) || gatheringHolds(why)) {
         return true;
     }
     if (raids_->raidDue(static_cast<int64_t>(simPaceSeconds(*defs_, "raidDueHours", 6.0f)))) {
@@ -6276,6 +6298,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
                     view.facingY = gy / gd;
                 }
             }
+            if (const GatherPlace* place = gatherings_->placeOf(entity); place != nullptr && (place->faceX != 0.0f || place->faceY != 0.0f) &&
+                                                                       cellOf(reg.get<Position>(entity)) == place->cell) {
+                view.facingX = place->faceX;
+                view.facingY = place->faceY;
+            }
             view.shotReadyIn = combat_->shotReadyIn(entity);
             view.rounds = combat_->roundsLeft(entity);
             view.magazineSize = combat_->magazineSize(entity);
@@ -7169,6 +7196,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         t.visitedBlocks = static_cast<uint32_t>(travel_->visitedCount());
         t.visitedBlockSize = travel_->rules().visitedBlock;
     }
+    out.gathering = GatheringView{};
+    gatherings_->view(out.gathering);
     addMotions(out);
 }
 
@@ -7810,6 +7839,7 @@ uint64_t Sim::stateHash() const {
         workFlights_->hashThing(e, h);
     }
     airdrop_->hashState(h);
+    gatherings_->hashState(h);  // nothing until there has been one
     glide_->hashState(h);  // nothing unless the developer settings changed a number
     workFlights_->hashState(h);
     riding_->hashState(h);

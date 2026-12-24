@@ -562,6 +562,9 @@ bool SocialSystem::eligible(Entity initiator, Entity recipient, const SocialInte
         if (bond == nullptr || bond->kind != BondKind::Lover) {
             return false;
         }
+        if (interaction.bond == "Spouse" && promised_ && promised_(initiator, recipient)) {
+            return false;  // it has been asked and answered; the wedding is in the book
+        }
     }
     return true;
 }
@@ -701,15 +704,12 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
         }
     } else if (interaction.bond == "Spouse") {
         if (ok) {
-            setBond(initiator, recipient, BondKind::Spouse);
-            ++stats_.weddings;
-            for (const Entity pawn : {initiator, recipient}) {
-                // A harem woman's wedding counts for half (her own thought, SocialRules harems).
-                const bool share = rules_.harems && female(pawn) && inHarem(pawn) && !rules_.marriedHaremThought.empty();
-                thought(pawn, share ? rules_.marriedHaremThought : interaction.acceptedTrigger);
-            }
-            if (!things_.registry().any_of<Slave, Prisoner>(initiator)) {  // the colony throws no party for those it holds
-                weddingParty(initiator, recipient);
+            const bool held = things_.registry().any_of<Slave, Prisoner>(initiator);  // the colony throws no party for those it holds
+            if (held || !weddingWaits_ || !weddingWaits_(initiator, recipient)) {
+                marry(initiator, recipient);
+                if (!held) {
+                    weddingParty(initiator, recipient);
+                }
             }
         } else {
             thought(initiator, interaction.rejectedTrigger);
@@ -800,6 +800,25 @@ void SocialSystem::jealousy(Entity betrayed, Entity cheater, Entity newLover) {
 // The colony celebrates: every colonist who is awake and free to talk gets the guest thought, the couple the
 // party thought, and everyone within reach walks to a spot beside the couple and stays for the party (Party job).
 // Guests stand on the free cells nearest the spot, one each where there is room.
+void SocialSystem::marry(Entity a, Entity b) {
+    setBond(a, b, BondKind::Spouse);
+    ++stats_.weddings;
+    std::string married = "GotMarried";
+    for (const SocialInteraction& interaction : rules_.interactions) {
+        married = interaction.bond == "Spouse" && !interaction.acceptedTrigger.empty() ? interaction.acceptedTrigger : married;
+    }
+    for (const Entity pawn : {a, b}) {
+        // A harem woman's wedding counts for half (her own thought, SocialRules harems).
+        const bool share = rules_.harems && female(pawn) && inHarem(pawn) && !rules_.marriedHaremThought.empty();
+        thought(pawn, share ? rules_.marriedHaremThought : married);
+    }
+}
+
+void SocialSystem::part(Entity a, Entity b) {
+    setBond(a, b, BondKind::ExLover);
+    ++stats_.breakups;
+}
+
 void SocialSystem::weddingParty(Entity a, Entity b) {
     entt::registry& reg = things_.registry();
     std::vector<Entity> pawns(reg.view<Social>().begin(), reg.view<Social>().end());

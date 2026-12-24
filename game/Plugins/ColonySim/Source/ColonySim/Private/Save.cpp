@@ -50,6 +50,7 @@
 #include "ColonySim/Mounds.h"
 #include "ColonySim/NatureEvents.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Gatherings.h"
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Squads.h"
@@ -902,6 +903,7 @@ struct SaveData {
     std::vector<int> razedTiles;
     FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
     EconomyState economy;              // section "economy" (economy.md)
+    GatheringState gatherings;         // section "gatherings" (gatherings.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1668,6 +1670,14 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("value", c.value);
             ar.value("value2", c.value2);
             ar.require(static_cast<int>(c.action) <= static_cast<int>(DepartmentAction::Ratio), "the save file has a bad department command");
+        } else if constexpr (std::is_same_v<Type, GatheringCommand>) {
+            ar.value("action", c.action);
+            ar.value("id", c.id);
+            ar.text("text", c.text);
+            ar.text("other", c.other);
+            ar.value("thing", c.thing);
+            ar.value("on", c.on);
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(GatheringAction::Now), "the save file has a bad gathering command");
         } else if constexpr (std::is_same_v<Type, WireCommand>) {
             ar.value("action", c.action);
             ar.group("a", [&] { saveCell(ar, c.a); });
@@ -2473,7 +2483,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::LoadBoat, "the save file has a bad job");
+    ar.require(job.type <= JobType::HangBunting, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -4519,6 +4529,80 @@ void saveSquads(Ar& ar, SquadLayerState& s) {
     for (size_t i = 1; i < s.groups.size(); ++i) {
         ar.list(kSaveSquadGroupKeys[i], s.groups[i], [&](Entity& e) { ar.value(nullptr, e); });
     }
+}
+
+template <typename Ar>
+void saveGatherings(Ar& ar, GatheringState& s) {
+    ar.value("next", s.next);
+    ar.value("holidays", s.holidays);
+    ar.value("weddings", s.weddings);
+    ar.value("harvest", s.harvest);
+    ar.value("guests", s.guests);
+    ar.value("lastAt", s.lastAt);
+    ar.value("lastHarvest", s.lastHarvest);
+    ar.value("picked", s.picked);
+    ar.value("lastHoliday", s.lastHoliday);
+    ar.list("book", s.book, [&](Gathering& g) {
+        ar.value("id", g.id);
+        ar.text("kind", g.kind);
+        ar.text("title", g.title);
+        ar.value("state", g.state);
+        ar.value("startAt", g.startAt);
+        ar.value("until", g.until);
+        ar.value("act", g.act);
+        ar.value("delays", g.delays);
+        ar.value("a", g.a);
+        ar.value("b", g.b);
+        ar.value("speaker", g.speaker);
+        ar.text("guests", g.guests);
+        ar.value("visit", g.visit);
+        ar.value("site", g.site);
+        ar.group("floor", [&] { saveCell(ar, g.floor); });
+        ar.list("poles", g.poles, [&](CellPos& c) { saveCell(ar, c); });
+        ar.value("polesUp", g.polesUp);
+        ar.value("mealsWanted", g.mealsWanted);
+        ar.value("drinksWanted", g.drinksWanted);
+        ar.list("laid", g.laid, [&](GatherFood& f) {
+            ar.text("def", f.def);
+            ar.value("count", f.count);
+            ar.value("human", f.human);
+        });
+        ar.value("served", g.served);
+        ar.value("hungry", g.hungry);
+        ar.value("taste", g.taste);
+        ar.value("drunk", g.drunk);
+        ar.value("wet", g.wet);
+        ar.value("music", g.music);
+        ar.value("fed", g.fed);
+        ar.value("toasted", g.toasted);
+        ar.list("came", g.came, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.list("places", g.places, [&](GatherPlace& p) {
+            ar.value("who", p.who);
+            ar.group("cell", [&] { saveCell(ar, p.cell); });
+            ar.value("faceX", p.faceX);
+            ar.value("faceY", p.faceY);
+            ar.value("role", p.role);
+            ar.value("with", p.with);
+            ar.value("lead", p.lead);
+            ar.require(p.role <= GatherRole::Musician, "the save file has a bad place at a gathering");
+        });
+        ar.text("mishap", g.mishap);
+        ar.list("lines", g.lines, [&](std::string& l) { ar.text(nullptr, l); });
+        ar.require(g.state <= GatherState::Clearing && g.act >= -1 && g.polesUp >= 0 && g.polesUp <= static_cast<int>(g.poles.size()) && g.id < s.next,
+                   "the save file has a bad gathering");
+    });
+    ar.list("past", s.past, [&](PastGathering& p) {
+        ar.value("id", p.id);
+        ar.text("title", p.title);
+        ar.text("kind", p.kind);
+        ar.value("at", p.at);
+        ar.value("outcome", p.outcome);
+        ar.value("people", p.people);
+        ar.value("guests", p.guests);
+        ar.text("faction", p.faction);
+        ar.list("lines", p.lines, [&](std::string& l) { ar.text(nullptr, l); });
+        ar.require(p.outcome <= GatherOutcome::Great, "the save file has a bad line in the book of gatherings");
+    });
 }
 
 template <typename Ar>
@@ -6896,6 +6980,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.text("text", n.text);
         });
     });
+    ar.section("gatherings", 1, [&] { saveGatherings(ar, d.gatherings); });  // feasts, weddings, holidays (docs/design/gatherings.md)
     // New sections go here, at the end.
 }
 
@@ -8909,6 +8994,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     if (sim.economy_) {
         d.economy = sim.economy_->state();
     }
+    d.gatherings = sim.gatherings_->state();
     d.roads = sim.roads_->save();
     d.wires = sim.wires_->save();
     {
@@ -9640,6 +9726,14 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (sim.economy_ && !sim.economy_->restore(std::move(d.economy), error)) {
         return false;
     }
+    for (const Gathering& g : d.gatherings.book) {
+        const GatherKind* kind = sim.gatherings_->kindOf(g.kind);
+        if (kind == nullptr || g.act >= static_cast<int>(kind->acts.size())) {
+            d.gatherings.book.clear();  // the data no longer has it: it is off, and nothing else is lost
+            break;
+        }
+    }
+    sim.gatherings_->state() = std::move(d.gatherings);
     sim.shareDevOptions();
     {
         entt::registry& godReg = sim.things_->registry();

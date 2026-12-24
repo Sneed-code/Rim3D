@@ -210,6 +210,7 @@ bool JobSystem::atWork(Entity pawn) const {
         case JobType::AffectRoof:
         case JobType::GraveWork:
         case JobType::Fish:
+        case JobType::HangBunting:
             // Their last step is the work; the steps before it walk there.
             return worker->job.step + 1 >= static_cast<uint8_t>(jobStepCount(worker->job.type)) && worker->job.walk != 1;
         case JobType::StringWire:

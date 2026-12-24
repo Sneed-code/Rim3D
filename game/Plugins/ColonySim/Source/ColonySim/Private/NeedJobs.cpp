@@ -248,6 +248,8 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::Hunt:
         case JobType::HaulCorpse:
         case JobType::GraveWork:
+        case JobType::LayTable:
+        case JobType::HangBunting:
         case JobType::StringWire:
         case JobType::WireWork:
         case JobType::Fish:
@@ -511,6 +513,25 @@ bool JobSystem::autoEatFromBag(Entity pawn) {
     event.part = humanIngredient ? 1 : -1;
     events_.push_back(std::move(event));
     return true;
+}
+
+void JobSystem::eatServed(Entity pawn, DefId meal, bool human) {
+    entt::registry& reg = things_.registry();
+    Needs* needs = reg.valid(pawn) ? reg.try_get<Needs>(pawn) : nullptr;
+    if (needs == nullptr || !meal.valid() || !reg.all_of<Position>(pawn)) {
+        return;
+    }
+    const float before = needs->food;
+    needs->food = std::min(1.0f, needs->food + nutrition_[meal.value]);
+    Event event;
+    event.type = EventType::PawnAte;
+    event.thing = pawn;
+    event.def = meal;
+    event.cell = cellOf(reg.get<Position>(pawn));
+    event.amount = needs->food - before;
+    event.message = "table";
+    event.part = human ? 1 : -1;
+    events_.push_back(std::move(event));
 }
 
 Entity JobSystem::findChair(Entity pawn, CellPos from, CellPos& cell) const {

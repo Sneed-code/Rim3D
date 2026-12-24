@@ -97,7 +97,7 @@
   {
     "defName": "Hauling", "parent": "WorkTypeBase", "label": "haul", "title": "hauler", "naturalPriority": 300,
     "description": "Carry things to stockpiles and to where they are needed.",
-    "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "LoadBoats", "Strip", "HaulToStockpile", "UnloadBag", "HaulCorpses", "CarryToFacility", "GraveWork", "DoBillsCremate"]
+    "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "LoadBoats", "Strip", "HaulToStockpile", "UnloadBag", "HaulCorpses", "CarryToFacility", "GraveWork", "LayTable", "HangBunting", "DoBillsCremate"]
   },
   {
     "defName": "Cleaning", "parent": "WorkTypeBase", "label": "clean", "title": "cleaner", "naturalPriority": 200,

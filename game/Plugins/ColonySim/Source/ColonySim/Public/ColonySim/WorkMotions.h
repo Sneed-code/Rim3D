@@ -69,6 +69,7 @@ struct WorkMotion {
     std::vector<DefId> activities;  // RecreationActivities
     std::vector<DefId> talks;       // Interactions
     std::vector<DefId> breaks;      // MentalBreaks
+    std::vector<std::string> acts;  // what it does at a gathering (GatherAct, or a GatherRole): "Eat", "Musician"
     int seated = -1;                // 1 only on a chair, 0 only without one
     int bed = -1;                   // 1 only with a bed under the pawn (or its patient), 0 only without one
     int high = -1;                  // 1 only on high work (ThingView::workHigh), 0 only on low work
@@ -99,6 +100,7 @@ struct MotionAsk {
     DefId at;               // the building it works at
     DefId activity;
     DefId mentalBreak;
+    std::string act;        // at a gathering: what it does there; empty anywhere else
     bool seated = false;
     bool bed = false;
     bool high = false;
@@ -124,6 +126,8 @@ struct COLONY_API MotionBook {
     const WorkMotion* during(const char* when) const;
     // The two-person motion for a talk, or null.
     const WorkMotion* pair(DefId talk) const;
+    // The one for two at a gathering's act, or null.
+    const WorkMotion* pairAct(const std::string& act) const;
 };
 
 // Where the two of a pair stand: the middle of them stays, each takes at most `maxStep` metres. `scale`: their mean height

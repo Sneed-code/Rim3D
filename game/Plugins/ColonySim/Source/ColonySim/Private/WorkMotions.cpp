@@ -72,7 +72,7 @@ std::vector<pairfit::Touch> motionStrokes(const Def& def) {
 }
 
 JobType motionJob(const std::string& name) {
-    for (int i = 0; i <= static_cast<int>(JobType::LoadBoat); ++i) {
+    for (int i = 0; i <= static_cast<int>(JobType::HangBunting); ++i) {
         if (name == jobTypeName(static_cast<JobType>(i))) {
             return static_cast<JobType>(i);
         }
@@ -141,6 +141,9 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.at = motionIds(defs, def, "at", "Things");
         m.activities = motionIds(defs, def, "activities", "RecreationActivities");
         m.talks = motionIds(defs, def, "talks", "Interactions");
+        for (size_t i = 0; i < def.count("acts"); ++i) {
+            m.acts.push_back(def.textAt("acts", i));
+        }
         m.breaks = motionIds(defs, def, "breaks", "MentalBreaks");
         m.hediffs = motionIds(defs, def, "hediffs", "Hediffs");
         m.fromSeverity = static_cast<float>(def.number("fromSeverity", 0.0));
@@ -217,6 +220,9 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
         } else if (!(ask.working || ask.rising) || std::find(m.jobs.begin(), m.jobs.end(), ask.job) == m.jobs.end() || ask.rising != (m.rising == 1)) {
             continue;
         }
+        if (m.acts.empty() != ask.act.empty() || (!m.acts.empty() && std::find(m.acts.begin(), m.acts.end(), ask.act) == m.acts.end())) {
+            continue;
+        }
         if (!motionHas(m.at, ask.at) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
             !motionIs(m.high, ask.high) || !motionIs(m.self, ask.self) || !motionIs(m.low, ask.low) ||
             !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking)) {
@@ -246,6 +252,15 @@ const WorkMotion* MotionBook::pair(DefId talk) const {
     }
     for (const WorkMotion& m : motions) {
         if (m.partner >= 0 && m.main >= 0 && !m.talks.empty() && motionHas(m.talks, talk)) {
+            return &m;
+        }
+    }
+    return nullptr;
+}
+
+const WorkMotion* MotionBook::pairAct(const std::string& act) const {
+    for (const WorkMotion& m : motions) {
+        if (m.partner >= 0 && m.main >= 0 && std::find(m.acts.begin(), m.acts.end(), act) != m.acts.end()) {
             return &m;
         }
     }

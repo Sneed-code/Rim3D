@@ -8,6 +8,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Disasters.h"
+#include "ColonySim/Gatherings.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -195,6 +196,14 @@ std::vector<DevEventInfo> Sim::devEventList() const {
             out.push_back(std::move(info));
         }
     }
+    for (const GatherKind& kind : gatherings_->kinds()) {
+        DevEventInfo info;
+        info.key = "gathering:" + kind.defName;
+        info.label = kind.label;
+        info.group = "Feasts and holidays";
+        info.note = kind.about;
+        out.push_back(std::move(info));
+    }
     const Def* bosses = defs_->find("Rules", "BossRules");
     for (size_t i = 0; bosses != nullptr && i < bosses->count("bosses"); ++i) {
         const std::string name = bosses->text(("bosses." + std::to_string(i) + ".boss").c_str());
@@ -229,6 +238,11 @@ bool Sim::makeDevEvent(const DevEventCommand& command, std::string& label, std::
             return false;
         }
         return clusters_->callBoss(boss, false, error);
+    }
+    if (const std::string gathering = devNameOf(command.key, "gathering:"); !gathering.empty()) {
+        const Def* def = defs_->find("Gatherings", gathering);
+        label = def != nullptr ? def->label() : gathering;
+        return gatherings_->now(gathering, error);
     }
     if (const std::string chapter = devNameOf(command.key, "story:"); !chapter.empty()) {
         const Def* def = defs_->find("Quests", chapter);

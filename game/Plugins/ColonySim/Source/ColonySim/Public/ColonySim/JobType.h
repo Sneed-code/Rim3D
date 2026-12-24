@@ -77,6 +77,8 @@ enum class JobType : uint8_t {
     Fish,              // fish from a bank or a jetty, or empty a fish trap or a set net (docs/design/fishing.md)
     CrewBoat,          // walk to a boat and take it out fishing (docs/design/boats.md)
     LoadBoat,          // carry goods the player named into a boat's hold
+    LayTable,          // carry meals or drink to the table of a gathering (docs/design/gatherings.md)
+    HangBunting,       // put up one of its poles
 };
 
 COLONY_API const char* jobTypeName(JobType type);
