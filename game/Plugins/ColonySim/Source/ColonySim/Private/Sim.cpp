@@ -3,6 +3,7 @@
 #include "ColonySim/TerrainDress.h"
 #include "ColonySim/TerrainRules.h"
 #include "ColonySim/Oil.h"
+#include "ColonySim/BodyBuild.h"
 #include "ColonySim/Pools.h"
 #include "ColonySim/Procgen.h"
 #include "ColonySim/Magnet.h"
@@ -857,6 +858,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     map_.setFlood(flood_.get());
     swimPools_ = std::make_unique<PoolSystem>(map_, *things_, *defs_);
     swimPools_->setFlood(flood_.get());
+    swimPools_->setGirth([this](Entity pawn) {
+        const PawnLooks* looks = looksOf(pawn);
+        BodySliders build;
+        build.weight = looks != nullptr ? looks->weight : 0.0f;
+        return bodyGirth(build);
+    });
     pathfinder_.setPools(&swimPools_->walkCostLayer());
     temperature_->setWaterMost(swimPools_->rules().waterMostC);
     jobs_->setPools(swimPools_.get(), [this](Entity pawn) {
@@ -5841,7 +5848,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.swimming = water.swimming();
                 if (const Swim* swim = reg.try_get<Swim>(entity)) {
                     view.swimwear = true;
-                    view.swimStroke = static_cast<uint8_t>(water.depth > 0.3f ? swim->stroke : SwimStroke::None);
+                    view.swimStroke = static_cast<uint8_t>(water.depth > 0.3f || swimIsMove(swim->stroke) ? swim->stroke : SwimStroke::None);
                     view.swimming = swim->phase != SwimPhase::Change && swim->stroke != SwimStroke::Stand && swim->stroke != SwimStroke::GetIn &&
                                     swim->stroke != SwimStroke::GetOut && water.depth >= 0.6f;
                 } else if (view.swimming) {

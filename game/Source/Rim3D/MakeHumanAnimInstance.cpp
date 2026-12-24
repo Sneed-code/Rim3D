@@ -1393,6 +1393,77 @@ void FMakeHumanSeatNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
 
+bool FMakeHumanFeetNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	bool bAny = false;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (!Thigh[Side].IsValidToEvaluate(RequiredBones) || !Calf[Side].IsValidToEvaluate(RequiredBones) || !Foot[Side].IsValidToEvaluate(RequiredBones))
+		{
+			return false;
+		}
+		bAny = bAny || Weight[Side] > 0.0f;
+	}
+	return bAny;
+}
+
+void FMakeHumanFeetNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Thigh[Side].Initialize(RequiredBones);
+		Calf[Side].Initialize(RequiredBones);
+		Foot[Side].Initialize(RequiredBones);
+	}
+}
+
+void FMakeHumanFeetNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Bones = Output.Pose.GetPose().GetBoneContainer();
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (Weight[Side] <= 0.0f)
+		{
+			continue;
+		}
+		const FCompactPoseBoneIndex ThighIndex = Thigh[Side].GetCompactPoseIndex(Bones);
+		const FCompactPoseBoneIndex CalfIndex = Calf[Side].GetCompactPoseIndex(Bones);
+		const FCompactPoseBoneIndex FootIndex = Foot[Side].GetCompactPoseIndex(Bones);
+		FTransform ThighT = Output.Pose.GetComponentSpaceTransform(ThighIndex);
+		FTransform CalfT = Output.Pose.GetComponentSpaceTransform(CalfIndex);
+		FTransform FootT = Output.Pose.GetComponentSpaceTransform(FootIndex);
+		const FVector Root = ThighT.GetLocation();
+		const FVector Joint = CalfT.GetLocation();
+		const FVector End = FootT.GetLocation();
+		const double Upper = FVector::Dist(Root, Joint);
+		const double Lower = FVector::Dist(Joint, End);
+		if (Upper < 1.0 || Lower < 1.0)
+		{
+			continue;
+		}
+		const FVector Goal = FMath::Lerp(End, Sole[Side] + FVector(0.0, 0.0, AnkleCm), static_cast<double>(FMath::Min(Weight[Side], 1.0f)));
+		const FVector Dir = (Goal - Root).GetSafeNormal(UE_SMALL_NUMBER, -FVector::UpVector);
+		const double Reach = FMath::Clamp(FVector::Dist(Goal, Root), FMath::Abs(Upper - Lower) + 1.0, (Upper + Lower) * 0.998);
+		FVector Pole = Knee.IsNearlyZero() ? Joint - Root : Knee;
+		Pole = Pole - Dir * FVector::DotProduct(Pole, Dir);
+		// A straight leg has no side of its own: the way its foot points.
+		Pole = Pole.GetSafeNormal(UE_SMALL_NUMBER, FVector(0.0, 1.0, 0.0));
+		const double CosA = FMath::Clamp((Upper * Upper + Reach * Reach - Lower * Lower) / (2.0 * Upper * Reach), -1.0, 1.0);
+		const FVector NewJoint = Root + Dir * (Upper * CosA) + Pole * (Upper * FMath::Sqrt(1.0 - CosA * CosA));
+		const FVector NewEnd = Root + Dir * Reach;
+		const FQuat ThighTurn = FQuat::FindBetweenNormals((Joint - Root).GetSafeNormal(), (NewJoint - Root).GetSafeNormal());
+		const FQuat CalfTurn = FQuat::FindBetweenNormals(ThighTurn.RotateVector((End - Joint).GetSafeNormal()), (NewEnd - NewJoint).GetSafeNormal());
+		ThighT.SetRotation((ThighTurn * ThighT.GetRotation()).GetNormalized());
+		CalfT.SetLocation(NewJoint);
+		CalfT.SetRotation((CalfTurn * ThighTurn * CalfT.GetRotation()).GetNormalized());
+		FootT.SetLocation(NewEnd);
+		OutBoneTransforms.Add(FBoneTransform(ThighIndex, ThighT));
+		OutBoneTransforms.Add(FBoneTransform(CalfIndex, CalfT));
+		OutBoneTransforms.Add(FBoneTransform(FootIndex, FootT));
+	}
+	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
 bool FMakeHumanArmsNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
 	bool bAny = false;
@@ -2411,6 +2482,9 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			Seat.Thigh[Side].BoneName = FName(*FString::Printf(TEXT("thigh_%s"), S));
 			Seat.Calf[Side].BoneName = FName(*FString::Printf(TEXT("calf_%s"), S));
 			Seat.Foot[Side].BoneName = FName(*FString::Printf(TEXT("foot_%s"), S));
+			Feet.Thigh[Side].BoneName = Seat.Thigh[Side].BoneName;
+			Feet.Calf[Side].BoneName = Seat.Calf[Side].BoneName;
+			Feet.Foot[Side].BoneName = Seat.Foot[Side].BoneName;
 		}
 		const auto RefCS = [&Ref](FName Bone) -> FVector
 		{
@@ -2426,6 +2500,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		Seat.AnkleCm = static_cast<float>(FMath::Clamp(Ankle, 3.0, 20.0));
 		Seat.HipAboveCm = static_cast<float>(FMath::Clamp((HipZ - Ankle) * 0.11, 5.0, 14.0));
 		Seat.Alpha = 1.0f;
+		Feet.AnkleCm = Seat.AnkleCm;
+		Feet.Alpha = 1.0f;
 	}
 	// The head's tip towards a partner (FMakeHumanNeckNode): off until one is near.
 	const bool bNeckBones = Asset && Asset->GetRefSkeleton().FindBoneIndex(TEXT("neck_01")) != INDEX_NONE && Asset->GetRefSkeleton().FindBoneIndex(TEXT("head")) != INDEX_NONE;
@@ -2458,6 +2534,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		{
 			Seat.ComponentPose.SetLinkNode(Previous);
 			Previous = &Seat;
+			Feet.ComponentPose.SetLinkNode(Previous);
+			Previous = &Feet;
 		}
 		if (bNeckBones)
 		{
@@ -2570,6 +2648,17 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 			Flight.Pose = MakeHuman->FlightPose;
 			ArmsIK.Goals[0].Alpha *= 1.0f - Flight.Alpha;
 			ArmsIK.Goals[1].Alpha *= 1.0f - Flight.Alpha;
+		}
+		// Feet that belong somewhere: the spots into component space.
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const USkeletalMeshComponent* FeetBody = MakeHuman->bSeat ? nullptr : MakeHuman->GetSkelMeshComponent();
+			Feet.Weight[Side] = FeetBody ? MakeHuman->FootGoalWeight[Side] : 0.0f;
+			if (Feet.Weight[Side] > 0.0f)
+			{
+				Feet.Sole[Side] = FeetBody->GetComponentTransform().InverseTransformPosition(MakeHuman->FootGoalSole[Side]);
+				Feet.Knee = FeetBody->GetComponentTransform().InverseTransformVectorNoScale(MakeHuman->FootGoalKnee).GetSafeNormal();
+			}
 		}
 		// Astride a seat: the saddle and pads into component space, and both hands on the grips (the torso bows to reach).
 		Seat.bOn = false;

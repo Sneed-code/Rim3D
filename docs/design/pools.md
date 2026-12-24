@@ -35,9 +35,32 @@ Six loops from Carnegie Mellon's free recordings: crawl, breaststroke, backstrok
 Drawn height: lying strokes hold the hips 13 cm under the surface, upright ones the shoulders at it (`WaterDraw.h`). The step over a
 pool's edge is eased out.
 
-Treading is made from the breaststroke's kick, floating from the backstroke. Recorded and cleaned but not hooked up yet:
-`PoolLadderUp`, `PoolLadderDown`, `PoolClimbOut` and `EdgeSitKick` (branch `58ea81`); until then a body wades or glides over the edge.
-**Still to record**: playing in the water, real treading and floating.
+Treading is made from the breaststroke's kick, floating from the backstroke. **Still to record**: playing in the water, real treading
+and floating.
+
+## In and out
+
+Four more moves, put together from recordings (people climbing out of a pit and on a ladder, somebody sitting on an edge) by
+`tools/pools/pool_clips.py`: `PoolSitIn` (sits down on the edge, dangles the feet, slips in), `PoolPullOut` (hands on the edge, a knee, up),
+`PoolLadderIn`, `PoolLadderOut`. Each clip is laid against the pool the game builds: its origin stands under the edge.
+
+- **Which one**: by the ladder's cell the ladder, by the steps the steps (waded as before), anywhere else over the edge. The rails
+  stand half a metre apart: somebody very broad uses the edge there (`poolmove::ladderFits`). Getting out, the steps and the ladder are
+  worth a little way. One at a time at each place. In lakes and in pools standing on the ground: waded, as before.
+- **The sim plays them** (`PoolSystem::playMove`): half a second to turn and take hold, then the clip by the sim's own clock; the pawn
+  is carried from one side of the edge to the other while the clip's body goes over. Saved mid-move.
+- **Hands and feet belong somewhere, by rule** (`PoolMoves.h`): the tool also writes `data/defs/PoolMoves`, where each wrist and ankle
+  belongs every tenth of a second, measured from the pool's own edge, rails and treads. The body is scaled about the edge; the ladder
+  is one size for all, so hands and feet are brought to it. The hands go up the
+  rail where shoulder and forearm want them (`up_the_rail`), the elbow behind the fingers. A hand lets go of what it can't reach, a
+  wrist bends only so far, the heel of
+  the hand comes up before fingers go into the stone, a thick seat sits higher.
+- Drawn by `PlaceOverPoolEdge` and `HoldPoolEdge` (`PawnActor.cpp`), hands by the arm solver, feet by `FMakeHumanFeetNode`.
+- **Checked** on seven bodies, small to very heavy: `tools/pools/check_moves.py` (against stone, wall and ladder) and
+  `tools/clipping/check.py` (against the body itself).
+
+    python3 tools/pools/pool_clips.py <Mocap/clean> <out>      all four again, and data/defs/PoolMoves
+    PAIR_WORK=<work> python3 tools/pools/check_moves.py
 
 ## Swimwear
 

@@ -1,9 +1,9 @@
 """Swimming pools: previews (Blender's Python; docs/design/pools.md "Models").
 
     python3 tools/pools/look.py <textures> <sources> sheet <out folder> <width> <samples> [piece ...]
-    python3 tools/pools/look.py <textures> <sources> garden|glass <out folder> <width> <samples> <view> [...]
+    python3 tools/pools/look.py <textures> <sources> garden|glass|moves <out folder> <width> <samples> <view> [...]
 
-`garden` is a 12 x 5 m pool in the open, `glass` the same in a glass house. Shell, edge stones and fittings are laid by
+`garden` is a 12 x 5 m pool in the open, `glass` the same in a glass house. `moves`: people getting in and out. Shell, edge stones and fittings are laid by
 UPoolSubsystem's rules. The swimmers are the preview people of tools/mocap/pair in their real swimwear, on the game's own clips
 (PAIR_WORK set up by its setup.sh, the clips by its extract.py; SUITS: the folder swimwear.py painted into).
 """
@@ -359,7 +359,22 @@ def people(work):
     stand(who["ivy"], "EdgeSitKick", 12, (3.3, .06, .115), 0, rend, False)       # on the edge stones, feet in the water
 
 
-VIEWS = {"far": ((-4.6, -10.6, 3.1), (6.2, -2.2, -.5), 27), "mid": ((13.6, 3.6, 1.75), (5.2, -2.9, -.4), 28), "steps": ((-1.45, -.9, 1.35), (.7, -2.6, -.30), 30),
+def movers(work):
+    """People half way through getting in and out, with hands and feet put where the game puts them."""
+    import check_moves as moves
+    import rend
+    from pose import Clip, Retarget, place
+    rend.sc = bpy.context.scene
+    for who, clip, second, at, yaw in (("ana", "PoolSitIn", 2.4, (7.7, -moves.NOSE), 0), ("tom", "PoolPullOut", 2.3, (9.6, -moves.NOSE), 180),
+                                       ("ivy", "PoolLadderOut", 1.5, (LONG, -2.5), 90)):
+        b = swimmer(who, work)
+        D, X, _, _ = moves.pose(b, Retarget(b, Clip(clip)), moves.MOVES[clip], round(second * 30))
+        fig = rend.Fig(b)
+        fig.set(*place(D, X, (*at, .018), math.radians(yaw)))
+    stand(swimmer("ben", work), "SwimTread", 30, (9.4, -2.6, WATER - .62), -60, rend)
+
+
+VIEWS = {"moves": ((6.6, -3.9, 1.25), (10.0, -.75, .1), 27), "climb": ((9.7, -4.1, .95), (11.95, -2.4, .1), 34), "far": ((-4.6, -10.6, 3.1), (6.2, -2.2, -.5), 27), "mid": ((13.6, 3.6, 1.75), (5.2, -2.9, -.4), 28), "steps": ((-1.45, -.9, 1.35), (.7, -2.6, -.30), 30),
          "ladder": ((9.6, .85, 1.3), (11.9, -2.6, -.1), 32), "swim": ((6.2, .9, 1.55), (6.6, -1.9, -.2), 30), "in": ((-1.75, 1.75, 1.75), (8.0, -3.6, .1), 21), "edge": ((6.0, -2.2, .75), (3.1, .1, .05), 40)}
 
 
@@ -395,7 +410,7 @@ def main():
     garden(src, oil.new("Land"), 2.0 if mode == "glass" else 1.6)
     if mode == "glass":
         glasshouse(oil.new("House"))
-    people(os.path.join(out, "suits"))
+    (movers if mode == "moves" else people)(os.path.join(out, "suits"))
     for v in rest:
         at, to, lens = VIEWS[v]
         oil.aim(cam, at, to, lens)

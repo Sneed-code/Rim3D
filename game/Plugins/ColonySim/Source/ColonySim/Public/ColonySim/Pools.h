@@ -7,6 +7,8 @@
 
 #include <cmath>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,6 +19,7 @@ class Map;
 class StateHasher;
 class Things;
 struct FacilityAction;
+struct PoolMoveBook;
 
 // Swimming pools and swimming for fun (docs/design/pools.md).
 //
@@ -65,8 +68,10 @@ struct PoolPart {
     bool emptying = false;
 };
 
-enum class SwimStroke : uint8_t { None, Crawl, Breast, Back, Butterfly, Tread, Float, Stand, GetIn, GetOut };
-inline constexpr int kSwimStrokes = 10;
+enum class SwimStroke : uint8_t { None, Crawl, Breast, Back, Butterfly, Tread, Float, Stand, GetIn, GetOut, SitIn, PullOut, LadderIn, LadderOut };
+inline constexpr int kSwimStrokes = 14;
+// The recorded ways in and out of a dug pool (PoolMoves.h).
+inline constexpr bool swimIsMove(SwimStroke stroke) { return stroke >= SwimStroke::SitIn; }
 COLONY_API const char* swimStrokeName(SwimStroke stroke);
 // Share of its walking speed a body makes with a stroke, 0 for one that stays in place.
 COLONY_API float swimStrokePace(SwimStroke stroke);
@@ -83,6 +88,14 @@ struct Swim {
     float homeY = 0.0f;
     int64_t until = 0;     // sim step this phase or leg ends at the latest
     int64_t swum = 0;      // steps in the water
+    // Over a dug pool's edge by one of the recorded moves, `move` None without one.
+    SwimStroke move = SwimStroke::None;
+    float edgeX = 0.0f;    // on the edge line, where the clip has its origin
+    float edgeY = 0.0f;
+    int outX = 0;          // from the pool to the stones
+    int outY = 0;
+    int64_t began = -1;    // sim step the move began, -1 while it is still on its way there
+    float pace = 0.0f;     // metres a step while the move goes on
 };
 
 // After a good swim (saved): a little fitter for a day.
@@ -122,8 +135,12 @@ struct Pool {
 class COLONY_API PoolSystem {
 public:
     PoolSystem(Map& map, Things& things, const DefDatabase& defs);
+    ~PoolSystem();
 
     void setFlood(Flood* flood) { flood_ = flood; }
+    // How broad a pawn is (bodyGirth): the ladder is too narrow for some.
+    void setGirth(std::function<float(Entity)> girth) { girth_ = std::move(girth); }
+    const PoolMoveBook& moves() const { return *moves_; }
     const PoolRules& rules() const { return rules_; }
 
     // Works the pools out again if buildings changed: called before anything asks, and after a load before the water is put back.
@@ -174,12 +191,17 @@ private:
     bool openAt(const Pool* pool, float x, float y, float least) const;
     bool lineOpen(const Pool* pool, float x0, float y0, float x1, float y1, float least) const;
     void nextLeg(Entity pawn, Swim& swim, const Pool* pool, int64_t step);
+    bool planMove(Entity pawn, const Pool& pool, CellPos stand, bool in, Swim& swim) const;
+    bool edgeTaken(Entity pawn, const Swim& swim) const;  // somebody else is on the move there
+    bool playMove(Entity pawn, Swim& swim, int64_t step);  // one step of it; false once it is over
     float roomBeside(Entity pawn, float x0, float y0, float x1, float y1) const;  // metres to the nearest other swimmer's way
 
     Map& map_;
     Things& things_;
     const DefDatabase& defs_;
     PoolRules rules_;
+    std::unique_ptr<PoolMoveBook> moves_;
+    std::function<float(Entity)> girth_;
     Flood* flood_ = nullptr;
     std::vector<uint8_t> dug_;    // by Things DefId: building.dugPool
     std::vector<uint8_t> above_;  // building.swimPool

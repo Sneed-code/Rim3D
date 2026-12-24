@@ -6,6 +6,7 @@
 #include "ColonySim/Flood.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/PoolMoves.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Water.h"
@@ -78,6 +79,10 @@ const char* swimStrokeName(SwimStroke stroke) {
         case SwimStroke::Stand: return "standing in the water";
         case SwimStroke::GetIn: return "getting in";
         case SwimStroke::GetOut: return "getting out";
+        case SwimStroke::SitIn: return "sitting on the edge";
+        case SwimStroke::PullOut: return "climbing out";
+        case SwimStroke::LadderIn: return "down the ladder";
+        case SwimStroke::LadderOut: return "up the ladder";
     }
     return "?";
 }
@@ -128,8 +133,10 @@ PoolRules PoolRules::read(const DefDatabase& defs) {
     return r;
 }
 
+PoolSystem::~PoolSystem() = default;
+
 PoolSystem::PoolSystem(Map& map, Things& things, const DefDatabase& defs)
-    : map_(map), things_(things), defs_(defs), rules_(PoolRules::read(defs)), dug_(defs.size(), 0), above_(defs.size(), 0) {
+    : map_(map), things_(things), defs_(defs), rules_(PoolRules::read(defs)), moves_(std::make_unique<PoolMoveBook>(PoolMoveBook::read(defs))), dug_(defs.size(), 0), above_(defs.size(), 0) {
     for (const DefId id : defs.idsOfKind("Things")) {
         dug_[id.value] = defs.get(id).flag("building.dugPool") ? 1 : 0;
         above_[id.value] = defs.get(id).flag("building.swimPool") ? 1 : 0;
@@ -620,6 +627,89 @@ bool PoolSystem::shoreWay(CellPos bank, int& dx, int& dy) const {
     return false;
 }
 
+bool PoolSystem::planMove(Entity pawn, const Pool& pool, CellPos stand, bool in, Swim& swim) const {
+    if (pool.above) {
+        return false;  // no stones round it: over its rim as before
+    }
+    const float girth = girth_ ? girth_(pawn) : 0.0f;
+    for (int go = 0; go < 2; ++go) {
+        // The steps are waded, the ladder is climbed; anywhere else over the edge.
+        for (int k = 0; k < 4; ++k) {
+            const CellPos cell{stand.x + kPoolDx[k], stand.y + kPoolDy[k], 0};
+            if (poolAt(cell) != &pool) {
+                continue;
+            }
+            const auto fit = std::find_if(pool.fits.begin(), pool.fits.end(),
+                                          [&](const PoolFit& f) { return f.cell == cell && f.intoX == kPoolDx[k] && f.intoY == kPoolDy[k]; });
+            if (go == 0 && fit == pool.fits.end()) {
+                continue;
+            }
+            if (fit != pool.fits.end() && fit->kind == PoolFitKind::Steps) {
+                return false;
+            }
+            const bool ladder = fit != pool.fits.end() && poolmove::ladderFits(static_cast<double>(girth));
+            const SwimStroke stroke = ladder ? (in ? SwimStroke::LadderIn : SwimStroke::LadderOut) : (in ? SwimStroke::SitIn : SwimStroke::PullOut);
+            const PoolMove* move = moves_->of(stroke);
+            if (move == nullptr) {
+                return false;
+            }
+            const float edgeX = poolMid(stand.x) + 0.5f * static_cast<float>(kPoolDx[k]);
+            const float edgeY = poolMid(stand.y) + 0.5f * static_cast<float>(kPoolDy[k]);
+            // Room and water where it ends up, or starts from.
+            const float water = in ? move->endOutM : move->startOutM;
+            if (!openAt(&pool, edgeX - water * static_cast<float>(kPoolDx[k]), edgeY - water * static_cast<float>(kPoolDy[k]), 0.9f)) {
+                continue;
+            }
+            swim.move = stroke;
+            swim.edgeX = edgeX;
+            swim.edgeY = edgeY;
+            swim.outX = -kPoolDx[k];
+            swim.outY = -kPoolDy[k];
+            swim.began = -1;
+            swim.toX = edgeX + move->startOutM * static_cast<float>(swim.outX);
+            swim.toY = edgeY + move->startOutM * static_cast<float>(swim.outY);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PoolSystem::edgeTaken(Entity pawn, const Swim& swim) const {
+    for (const auto [other, theirs] : things_.registry().view<const Swim>().each()) {
+        if (other != pawn && theirs.move != SwimStroke::None && theirs.began >= 0 &&
+            std::max(std::fabs(theirs.edgeX - swim.edgeX), std::fabs(theirs.edgeY - swim.edgeY)) < 0.9f) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PoolSystem::playMove(Entity pawn, Swim& swim, int64_t step) {
+    const PoolMove* move = moves_->of(swim.move);
+    if (move == nullptr) {
+        return false;
+    }
+    const auto stepsOf = [](float seconds) { return static_cast<int64_t>(std::lround(seconds * 30.0f)); };
+    if (swim.began < 0) {
+        if (edgeTaken(pawn, swim) && step < swim.until) {
+            swim.stroke = move->into ? SwimStroke::None : SwimStroke::Tread;
+            return true;
+        }
+        swim.began = step;
+        swim.stroke = swim.move;
+        swim.until = step + stepsOf(move->lasts());
+        swim.toX = swim.edgeX + move->endOutM * static_cast<float>(swim.outX);
+        swim.toY = swim.edgeY + move->endOutM * static_cast<float>(swim.outY);
+    }
+    // The clip says when the body goes over: it is taken along then, and is there when that is done.
+    const int64_t from = swim.began + stepsOf(kPoolMoveLead + move->from);
+    const int64_t to = std::max(from + 1, swim.began + stepsOf(kPoolMoveLead + move->to));
+    const Position& pos = things_.registry().get<Position>(pawn);
+    const float left = std::hypot(swim.toX - pos.x, swim.toY - pos.y);
+    swim.pace = step < from ? 0.0f : left / static_cast<float>(std::max<int64_t>(1, to - step));
+    return step < swim.until;
+}
+
 bool PoolSystem::begin(Entity pawn, const Pool* pool, int64_t step) {
     entt::registry& reg = things_.registry();
     const CellPos at = cellOf(reg.get<Position>(pawn));
@@ -650,6 +740,7 @@ bool PoolSystem::begin(Entity pawn, const Pool* pool, int64_t step) {
         if (!found) {
             return false;
         }
+        planMove(pawn, *pool, at, true, swim);
     }
     swim.homeX = swim.toX;
     swim.homeY = swim.toY;
@@ -765,19 +856,32 @@ bool PoolSystem::swim(Entity pawn, const Pool* pool, int64_t step, bool done) {
     }
     ++swim.swum;
     if (swim.phase == SwimPhase::GetOut) {
+        if (swim.move != SwimStroke::None && (swim.began >= 0 || there)) {
+            return playMove(pawn, swim, step);
+        }
         return !there && step < swim.until;
+    }
+    if (swim.move != SwimStroke::None && swim.phase == SwimPhase::GetIn && swim.began >= 0) {
+        done = false;  // on the way in over the edge: it goes through with it first
     }
     if (done) {
         // To the nearest edge it can reach straight; round a corner it gets out on foot.
         const CellPos here = cellOf(pos);
         float best = 1.0e9f;
+        float far = 0.0f;
         CellPos out;
         const auto consider = [&](CellPos c) {
             const float ex = poolMid(c.x) - pos.x;
             const float ey = poolMid(c.y) - pos.y;
             const float d = std::sqrt(ex * ex + ey * ey);
-            if (d < best && d > 1.0e-3f && map_.walkable(c) && lineOpen(pool, pos.x, pos.y, poolMid(c.x) - ex / d * 1.1f, poolMid(c.y) - ey / d * 1.1f, 0.02f)) {
-                best = d;
+            // The steps and the ladder are worth a little way.
+            const bool fitted = pool != nullptr && std::any_of(pool->fits.begin(), pool->fits.end(), [&](const PoolFit& f) {
+                return f.cell.x - f.intoX == c.x && f.cell.y - f.intoY == c.y;
+            });
+            const float cost = fitted ? d * 0.5f : d;
+            if (cost < best && d > 1.0e-3f && map_.walkable(c) && lineOpen(pool, pos.x, pos.y, poolMid(c.x) - ex / d * 1.1f, poolMid(c.y) - ey / d * 1.1f, 0.02f)) {
+                best = cost;
+                far = d;
                 out = c;
             }
         };
@@ -798,15 +902,25 @@ bool PoolSystem::swim(Entity pawn, const Pool* pool, int64_t step, bool done) {
             return false;
         }
         swim.phase = SwimPhase::GetOut;
-        swim.stroke = best > 3.0f ? SwimStroke::Breast : SwimStroke::GetOut;
+        swim.stroke = far > 3.0f ? SwimStroke::Breast : SwimStroke::GetOut;
         swim.toX = poolMid(out.x);
         swim.toY = poolMid(out.y);
+        swim.move = SwimStroke::None;
+        if (pool != nullptr) {
+            planMove(pawn, *pool, out, false, swim);  // it swims up to the edge first
+        }
         swim.until = step + kPoolLegMostSteps;
         return true;
     }
     if (swim.phase == SwimPhase::GetIn) {
+        if (swim.move != SwimStroke::None && (swim.began >= 0 || there) && playMove(pawn, swim, step)) {
+            return true;
+        }
         if (there || step >= swim.until) {
             swim.phase = SwimPhase::Water;
+            swim.move = SwimStroke::None;
+            swim.began = -1;
+            swim.pace = 0.0f;
             nextLeg(pawn, swim, pool, step);
         }
         return true;
@@ -908,6 +1022,13 @@ void PoolSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(swim->homeY);
         h.add(swim->until);
         h.add(swim->swum);
+        h.add(static_cast<int>(swim->move));
+        h.add(swim->edgeX);
+        h.add(swim->edgeY);
+        h.add(swim->outX);
+        h.add(swim->outY);
+        h.add(swim->began);
+        h.add(swim->pace);
     }
     if (const SwimFresh* fresh = reg.try_get<SwimFresh>(e)) {
         h.add(fresh->until);

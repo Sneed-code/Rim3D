@@ -5344,6 +5344,15 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(s.toX) && std::isfinite(s.toY) && std::isfinite(s.homeX) && std::isfinite(s.homeY), "the save file has a bad swimmer");
             ar.value("until", s.until);
             ar.value("swum", s.swum);
+            ar.value("move", s.move);
+            ar.value("edgeX", s.edgeX);
+            ar.value("edgeY", s.edgeY);
+            ar.value("outX", s.outX);
+            ar.value("outY", s.outY);
+            ar.value("began", s.began);
+            ar.value("pace", s.pace);
+            ar.require(static_cast<int>(s.move) < kSwimStrokes && std::isfinite(s.edgeX) && std::isfinite(s.edgeY) && std::isfinite(s.pace),
+                       "the save file has a bad swimmer");
         });
         saveParts(ar, "fresh", e, &SaveEntity::swimFresh, [&](SwimFresh& s) { ar.value("until", s.until); });
     });

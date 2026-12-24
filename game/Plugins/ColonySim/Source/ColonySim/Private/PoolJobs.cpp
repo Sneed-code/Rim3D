@@ -157,7 +157,7 @@ bool JobSystem::swimSpot(Entity pawn, const RecreationActivity& activity, Job& o
             continue;
         }
         for (const CellPos c : pool.edge) {
-            // Straight in from there, not round a corner; by the steps before anywhere else.
+            // Straight in from there, not round a corner; by the steps or the ladder if they aren't much further.
             float d = poolJobDistSq(at, c);
             if (d >= radiusSq) {
                 continue;
@@ -165,7 +165,7 @@ bool JobSystem::swimSpot(Entity pawn, const RecreationActivity& activity, Job& o
             const bool steps = std::any_of(pool.fits.begin(), pool.fits.end(), [&](const PoolFit& f) {
                 return f.cell.x - f.intoX == c.x && f.cell.y - f.intoY == c.y;
             });
-            d = steps ? d * 0.25f : d;
+            d = steps ? d * 0.6f : d;
             if (d < best && free(c)) {
                 found = true;
                 best = d;

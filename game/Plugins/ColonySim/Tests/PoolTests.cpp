@@ -6,12 +6,14 @@
 #include "ColonySim/Flood.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Oil.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/PoolMoves.h"
 #include "ColonySim/Pools.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Save.h"
@@ -20,6 +22,7 @@
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
+#include "ColonySim/WorkMotions.h"
 
 #include <doctest.h>
 
@@ -487,4 +490,170 @@ TEST_CASE("Pools: planned by dragging, built by a colonist, and the panel says h
     const std::vector<std::string> lines = y.sim.facilities().lines(y.pool().anchor);
     CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) { return l.find("Water: 0 of") != std::string::npos; }));
     CHECK(y.sim.facilities().actions(y.pool().anchor).size() == 3);
+}
+
+TEST_CASE("Pools: in over the edge or by the ladder, and out again, by the recorded moves") {
+    PoolYard y;
+    y.dig(20, 20, 5, 12);
+    y.fill();
+    const Pool& pool = y.pool();
+    const auto ladder = std::find_if(pool.fits.begin(), pool.fits.end(), [](const PoolFit& f) { return f.kind == PoolFitKind::Ladder; });
+    POOL_REQUIRE(ladder != pool.fits.end());
+    const CellPos atLadder{ladder->cell.x - ladder->intoX, ladder->cell.y - ladder->intoY, 0};
+    CHECK(y.sim.pools().moves().moves.size() == 4);
+    struct Case {
+        CellPos stand;
+        SwimStroke in;
+        SwimStroke out;
+    };
+    for (const Case& c : {Case{atLadder, SwimStroke::LadderIn, SwimStroke::LadderOut}, Case{CellPos{19, 28, 0}, SwimStroke::SitIn, SwimStroke::PullOut}}) {
+        const Entity p = y.pawn(c.stand.x, c.stand.y, ScheduleKind::Work);
+        y.sim.things().registry().get<Worker>(p).job = Job{};
+        PoolSystem& pools = y.sim.pools();
+        // Played by hand: what the job does each step, without the wait for it to be chosen.
+        if (c.in == SwimStroke::SitIn) {
+            pools.setGirth([](Entity) { return 2.0f; });
+        }
+        Position& at = y.at(p);
+        at.x = static_cast<float>(c.stand.x) + 0.5f;
+        at.y = static_cast<float>(c.stand.y) + 0.5f;
+        POOL_REQUIRE(pools.begin(p, &pool, y.sim.time().steps));
+        CHECK(y.swim(p)->move == c.in);
+        std::set<SwimStroke> seen;
+        bool outside = false;
+        float jump = 0.0f;
+        int64_t step = y.sim.time().steps;
+        const auto play = [&](bool done) {
+            const bool on = pools.swim(p, &pool, ++step, done);
+            Swim& s = *y.swim(p);
+            const float left = std::hypot(s.toX - at.x, s.toY - at.y);
+            const float pace = swimIsMove(s.stroke) ? std::min(s.pace, left) : s.phase == SwimPhase::Change ? 0.0f : std::min(0.04f, left);
+            jump = std::max(jump, pace);
+            if (left > 1.0e-5f) {
+                at.x += (s.toX - at.x) / left * pace;
+                at.y += (s.toY - at.y) / left * pace;
+            }
+            seen.insert(s.stroke);
+            return on;
+        };
+        for (int i = 0; i < 1000 && y.swim(p)->phase != SwimPhase::Water; ++i) {
+            CHECK(play(false));
+        }
+        CHECK(seen.count(c.in) == 1);
+        CHECK(y.swim(p)->phase == SwimPhase::Water);
+        CHECK(pools.poolAt(cellOf(at)) == &pool);
+        for (int i = 0; i < 3000 && !outside; ++i) {
+            outside = !play(true);
+        }
+        CHECK(outside);
+        CHECK(seen.count(c.out) == 1);
+        CHECK_FALSE(y.sim.map().hasPool(cellOf(at)));
+        CHECK(jump < 0.06f);  // under 2 m/s: carried along, never thrown
+        y.sim.things().registry().remove<Swim>(p);
+        pools.setGirth([](Entity) { return 0.0f; });
+        at.x = 40.5f;
+        at.y = 40.5f;
+    }
+}
+
+TEST_CASE("Pools: a move over the edge is drawn at the edge by the sim's own clock, and survives a save") {
+    PoolYard y;
+    y.dig(20, 20, 5, 12);
+    y.fill();
+    const Entity p = y.pawn(17, 26);
+    y.sim.things().registry().get_or_emplace<PawnLooks>(p).height = 1.0f;
+    y.wantsSwim(p);
+    std::set<SwimStroke> seen;
+    bool drawn = false;
+    bool saved = false;
+    float last = -1.0f;
+    POOL_REQUIRE(y.runUntil(3000, [&] { return y.swim(p) != nullptr; }));
+    for (int i = 0; i < 14000 && y.swim(p) != nullptr; ++i) {
+        const Swim was = *y.swim(p);
+        if (swimIsMove(was.stroke)) {
+            seen.insert(was.stroke);
+            Snapshot shot;
+            y.sim.writeSnapshot(shot);
+            const ThingView* v = poolView(shot, p);
+            POOL_REQUIRE(v != nullptr);
+            POOL_REQUIRE(v->motion >= 0);
+            const MotionView& m = shot.motions[static_cast<size_t>(v->motion)];
+            drawn = true;
+            CHECK(m.placed);
+            CHECK(m.x == doctest::Approx(was.edgeX));
+            CHECK(m.y == doctest::Approx(was.edgeY));
+            CHECK(std::fabs(m.faceX) + std::fabs(m.faceY) == doctest::Approx(1.0f));
+            CHECK((m.sync >= last || m.sync == 0.0f));
+            last = m.sync;
+            if (!saved && m.sync > 1.0f) {
+                saved = true;
+                SaveLoadResult loaded = loadSim(saveSim(y.sim), poolDefs());
+                INFO(loaded.error);
+                const std::unique_ptr<Sim> back = std::move(loaded.sim);
+                POOL_REQUIRE(back != nullptr);
+                back->setOutdoorOverride(24.0f);
+                CHECK(back->stateHash() == y.sim.stateHash());
+                for (int k = 0; k < 400; ++k) {
+                    back->step();
+                    y.sim.step();
+                }
+                CHECK(back->stateHash() == y.sim.stateHash());
+                last = -1.0f;
+                continue;
+            }
+        }
+        y.sim.step();
+    }
+    CHECK(drawn);
+    CHECK(saved);
+    CHECK(seen.size() >= 1);
+}
+
+TEST_CASE("Pools: hands and feet belong on the edge and the ladder, for every size") {
+    const PoolMoveBook book = PoolMoveBook::read(*poolDefs());
+    POOL_REQUIRE(book.moves.size() == 4);
+    for (const PoolMove& m : book.moves) {
+        const MotionBook motions = MotionBook::read(*poolDefs());
+        const WorkMotion* played = motions.during(swimStrokeName(m.stroke));
+        POOL_REQUIRE(played != nullptr);
+        CHECK(motions.takes[static_cast<size_t>(played->main)].name == m.clip);
+        CHECK(motions.takes[static_cast<size_t>(played->main)].seconds == doctest::Approx(m.seconds));
+        CHECK(m.startOutM * m.endOutM < 0.0f);  // from one side of the edge to the other
+        CHECK((m.startOutM > 0.0f) == m.into);
+        bool held = false;
+        for (double t = 0.0; t < static_cast<double>(m.seconds); t += 0.05) {
+            for (const double size : {0.85, 1.0, 1.1}) {
+                const poolmove::Contacts c = poolmove::contacts(m, t, size);
+                for (int s = 0; s < 2; ++s) {
+                    poolmove::Hand hand = c.hand[s];
+                    CHECK(hand.weight >= 0.0);
+                    CHECK(hand.weight <= 1.0);
+                    if (hand.weight > 0.99) {
+                        held = true;
+                        // On the stone, or on a rail (half a metre apart, 17 cm off the wall).
+                        CHECK(hand.wrist.z > (m.ladder ? -0.1 : 0.05));
+                        CHECK(hand.wrist.z < (m.ladder ? 1.0 : 0.35));
+                        if (m.ladder) {
+                            CHECK(std::fabs(std::fabs(hand.wrist.x) - 0.25) < 0.06);
+                        }
+                    }
+                    // Within easy reach the hand goes round the rail as it should, or no further off than a wrist bends.
+                    poolmove::Hand close = hand;
+                    poolmove::settle(m, close, arm::sub(hand.wrist, arm::mul(hand.fingers, 0.35)), 0.27, 0.25, size);
+                    CHECK(close.weight == doctest::Approx(hand.weight));
+                    CHECK(arm::dot(close.fingers, hand.fingers) > (m.ladder ? 0.8 : 0.4));
+                    // An arm that is too short lets go; it is never pulled out straight.
+                    const arm::V3 shoulder = arm::add(hand.wrist, arm::V3{0.0, 0.3, 0.6});
+                    poolmove::settle(m, hand, shoulder, 0.27, 0.25, size);
+                    CHECK(hand.weight == doctest::Approx(0.0));
+                    if (m.ladder && c.foot[s].weight > 0.99 && c.foot[s].ankle.y < 0.0) {
+                        CHECK(c.foot[s].ankle.z > 0.0);  // out on the stones: over them
+                    }
+                }
+            }
+        }
+        CHECK(held);
+    }
+    CHECK(poolmove::ladderFits(0.0));
+    CHECK_FALSE(poolmove::ladderFits(2.0));
 }

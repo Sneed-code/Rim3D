@@ -408,7 +408,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const float gx = swim->toX - a.x;
             const float gy = swim->toY - a.y;
             const float left = std::sqrt(gx * gx + gy * gy);
-            const float pace = std::min(full * swimStrokePace(swim->stroke), left * 0.2f + 0.002f);
+            const float pace = swimIsMove(swim->stroke) ? std::min(swim->pace, left) : std::min(full * swimStrokePace(swim->stroke), left * 0.2f + 0.002f);
             float wantVx = left > 1.0e-3f ? gx / left * pace : 0.0f;
             float wantVy = left > 1.0e-3f ? gy / left * pace : 0.0f;
             // Speed comes and goes gently in the water.

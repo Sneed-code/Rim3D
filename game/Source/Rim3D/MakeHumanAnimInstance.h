@@ -440,6 +440,27 @@ struct FMakeHumanSeatNode : public FAnimNode_SkeletalControlBase
 };
 
 /**
+ * Feet that belong somewhere (a pool ladder's treads, the stones round it: docs/design/pools.md "In and out"): each leg is
+ * bent as two bones so that its ankle comes there, by its own weight. The foot keeps the way it points; the knee goes to
+ * the side asked for, or stays on the one it is on.
+ */
+USTRUCT()
+struct FMakeHumanFeetNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	FBoneReference Thigh[2], Calf[2], Foot[2];  // 0 left, 1 right
+	float Weight[2] = {0.0f, 0.0f};
+	FVector Sole[2] = {FVector::ZeroVector, FVector::ZeroVector};  // component space: under the ankle, where the foot stands
+	FVector Knee = FVector::ZeroVector;         // component space, zero to keep the knee's own side
+	float AnkleCm = 8.0f;                       // the ankle bone over the sole (this skeleton's rest pose)
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+};
+
+/**
  * The pose of the mesh this one is attached to (the pawn's hidden mannequin), retargeted; then, where the skeleton
  * has them, soft-body jiggle on the soft-tissue bones, a tail's swish and long hair's strands.
  */
@@ -462,6 +483,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FPawnFlightNode Flight;          // flying on its own wings: the pose of the air over the animation (before the suit)
 	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first after it: everything after solves on them)
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
+	FMakeHumanFeetNode Feet;         // feet on a ladder's treads or the stones by a pool (never while in a seat)
 	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
 	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
@@ -666,6 +688,17 @@ public:
 		SeatWeight = InWeight;
 	}
 	bool IsSeated() const { return bSeat; }
+	/** Where a foot stands (FMakeHumanFeetNode), world space: the spot under its ankle, and the way the knees go (zero: their
+	 *  own). Weight 0 lets it go. */
+	void SetFootGoal(bool bRight, float InWeight, const FVector& InSole = FVector::ZeroVector, const FVector& InKnee = FVector::ZeroVector)
+	{
+		FootGoalWeight[bRight ? 1 : 0] = InWeight;
+		FootGoalSole[bRight ? 1 : 0] = InSole;
+		FootGoalKnee = InKnee;
+	}
+	float FootGoalWeight[2] = {0.0f, 0.0f};  // 0 left, 1 right
+	FVector FootGoalSole[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	FVector FootGoalKnee = FVector::ZeroVector;
 	bool bSeat = false;
 	bool bSeatHands = true;  // both hands on the grips or the reins; false: they stay on the gun it shoots
 	float SeatWeight = 1.0f;  // how far into the seat it is: part of the way while climbing on or off (its clip shows the rest)
