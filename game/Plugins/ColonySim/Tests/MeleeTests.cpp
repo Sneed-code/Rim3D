@@ -756,7 +756,7 @@ TEST_CASE("Melee: three brawlers against three armed raiders fight it out") {
 TEST_CASE("Melee: an AI fighter rolls clear of a heavy blow and sidesteps a light one") {
     // docs/design/real-time-combat.md phase 2: the player's dodge roll, used by the AI against strong swings.
     auto sim = meleeTestSim(61);
-    // The spear: still on the old swing (the longsword went to the souls two-handed strings, sneed 2026-12-01).
+    sim->melee().setSoulsEnabled(false);  // the classic swing, whose heavy blows are picked by the weapon's tools
     const Entity attacker = meleeTestPawn(*sim, 30.5f, 30.5f, "Melee_Spear");
     const Entity defender = meleeTestPawn(*sim, 31.5f, 30.5f);
     meleeTestSkill(*sim, attacker, 10);

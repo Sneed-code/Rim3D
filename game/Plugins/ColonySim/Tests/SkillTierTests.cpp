@@ -153,6 +153,14 @@ TierMeleeRun tierTestMelee(int defenderSkill, int seconds) {
         for (int s = 0; s < 80 && sim->combat().rollLocked(defender); ++s) {
             sim->step();
         }
+        // On his feet and facing the spear again: a man left staggered, down or turned away is only stabbed where he is,
+        // and no blow like that can be dodged.
+        for (int s = 0; s < 300 && (sim->melee().soulsStunned(defender) || reg.any_of<Stunned, KnockedDown>(defender)); ++s) {
+            sim->step();
+        }
+        reg.remove<PoiseMeter>(defender);
+        reg.get<Posture>(defender).facingX = -1.0f;
+        reg.get<Posture>(defender).facingY = 0.0f;
         Position& a = reg.get<Position>(attacker);
         Position& d = reg.get<Position>(defender);
         a.x = 30.5f;

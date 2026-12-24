@@ -126,7 +126,9 @@ TEST_CASE("Souls: the rules come from the data, and the sword has a moveset") {
     const Entity swordsman = soulsTestPawn(*sim, 20.5f, 20.5f, "Melee_Gladius");
     const Entity spearman = soulsTestPawn(*sim, 24.5f, 20.5f, "Melee_Spear");
     CHECK(sim->melee().hasMoveset(swordsman));
-    CHECK_FALSE(sim->melee().hasMoveset(spearman));  // one weapon first (sneed): the rest swing as before, for stamina
+    CHECK(sim->melee().hasMoveset(spearman));  // its own string of thrusts since 2026-12-24
+    const Entity unarmed = soulsTestPawn(*sim, 28.5f, 20.5f, nullptr);
+    CHECK_FALSE(sim->melee().hasMoveset(unarmed));  // bare fists swing as before, for stamina
     CHECK(sim->melee().staminaShare(swordsman) == doctest::Approx(1.0f));
     CHECK(sim->melee().poiseShare(swordsman) == doctest::Approx(1.0f));
     CHECK(sim->melee().poiseMax(swordsman) == doctest::Approx(r.personPoise));
