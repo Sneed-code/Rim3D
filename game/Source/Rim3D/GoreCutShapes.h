@@ -267,6 +267,7 @@ namespace goreshape
 		const float thick = std::fmin(0.38f, 0.16f * length + 0.08f);
 		const float ragged = rand.range(0.0f, 9.0f), lop = rand.range(-0.35f, 0.35f);
 		const float start = curl > 0.0f ? 0.35f : -0.1f;
+		const float wide = 0.5f * goreshape::length(foot.back() - foot.front());
 		cutRings(m, rows, cols, [&](int r, int c)
 		{
 			const bool top = c < half;
@@ -297,7 +298,7 @@ namespace goreshape
 			}
 			m.part = outer;
 			m.share = top ? 1.02f : lerpf(0.90f, 0.95f, t);
-			return m.add(p, skin, u * 0.5f * length * half / 5.0f + (top ? 0.0f : 9.0f) + ragged, t * length);
+			return m.add(p, skin, u * wide + ragged, reach);  // (its own size in cm, the same on both sides: no squeezed or jumping pattern)
 		});
 		m.part = cutpart::kTinted;
 		m.share = 0.0f;
@@ -393,7 +394,13 @@ namespace goreshape
 			const float z = hang ? ez - notch(theta) - (skirt + cut.lift) * (0.75f + 0.25f * torn.at(theta * 1.7f + 1.0f)) : faceZ(f, theta, x, y);
 			m.part = clothed && f > 1.0f ? cutpart::kCloth : cutpart::kFace;
 			m.share = clothed && f > 1.0f ? 1.05f : std::fmin(f, 1.0f) - 0.55f * smooth((f - 0.7f) / 0.2f) * std::fmin(notch(theta) / R, 0.30f);
-			return m.add(V3(x, y, z), clothed && f > 1.0f ? cloth : cut.skin, x + su, y + sv);
+			if (hang && !clothed)
+			{
+				m.share = 0.95f;  // raw underneath, wet: clean skin there stood out against the soaked skin round it
+			}
+			// (What hangs is laid out on past the edge, or its pattern would run down it in stripes.)
+			const float on = hang ? std::fmax(0.0f, faceZ(1.05f, theta, x, y) - z) / std::fmax(rr, 0.1f) : 0.0f;
+			return m.add(V3(x, y, z), clothed && f > 1.0f ? cloth : cut.skin, x * (1.0f + on) + su, y * (1.0f + on) + sv);
 		});
 		m.share = 0.0f;
 		// The highest of the face round a spot.

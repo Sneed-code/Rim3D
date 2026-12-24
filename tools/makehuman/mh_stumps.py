@@ -359,7 +359,24 @@ def _surface_lookup(cut, folded_tree, tris, uv_tris, weights, pts_world):
     return uvs, out_w
 
 
-def seam_uvs(cut, folded_tree, tris, uv_tris, world, faces, body_uv, wide=0.03):
+def skin_uvs(points, tree, tris, uv_tris, world):
+    """For each point the body's own UV at the nearest skin of the whole, uncut limb: past the cut the folded skin has nothing left,
+    and every point there took the UV of its last edge (long stripes down the collar)."""
+    import numpy as np
+    from mathutils import Vector
+    out = np.zeros((len(world), 2))
+    for i, p in enumerate(world):
+        loc, _, idx, _ = tree.find_nearest(Vector(p), 1.0)
+        if idx is None:
+            continue
+        a, b, c = points[tris[idx]]
+        share = np.linalg.lstsq(np.stack([b - a, c - a], 1), np.array(loc) - a, rcond=None)[0]
+        bw = np.clip([1.0 - share.sum(), share[0], share[1]], 0.0, 1.0)
+        out[i] = bw @ uv_tris[idx] / max(bw.sum(), 1e-9)
+    return out
+
+
+def seam_uvs(points, tree, tris, uv_tris, world, faces, body_uv, wide=0.03):
     """The body's own UV for the corners of the faces that lie across one of its texture's seams: {face: a UV a corner}. Their
     corners looked up on their own land on far apart pieces of the texture, and the whole sheet between was drawn as a
     striped band; here every corner follows on from the one skin face under the middle."""
@@ -370,13 +387,13 @@ def seam_uvs(cut, folded_tree, tris, uv_tris, world, faces, body_uv, wide=0.03):
         uv = body_uv[list(corners)]
         if np.ptp(uv, axis=0).max() < wide:
             continue
-        points = world[list(corners)]
-        _, _, idx, _ = folded_tree.find_nearest(Vector(points.mean(0)), 1.0)
+        at = world[list(corners)]
+        _, _, idx, _ = tree.find_nearest(Vector(at.mean(0)), 1.0)
         if idx is None:
             continue
-        a, b, c = cut.folded[tris[idx]]
+        a, b, c = points[tris[idx]]
         step = np.stack([b - a, c - a], 1)
-        share = np.linalg.lstsq(step, (points - a).T, rcond=None)[0].T
+        share = np.linalg.lstsq(step, (at - a).T, rcond=None)[0].T
         ua, ub, uc = uv_tris[idx]
         made = ua + share[:, :1] * (ub - ua) + share[:, 1:] * (uc - ua)
         if np.ptp(made, axis=0).max() >= wide or not np.isfinite(made).all():
@@ -403,6 +420,7 @@ def fit_stumps(rig, body, weights=True, log=print, check=True):
     if uv_layer is not None and weights:
         for i, lt in enumerate(mesh_b.loop_triangles):
             uv_tris[i] = [uv_layer.data[li].uv[:] for li in lt.loops]
+    whole_tree = BVHTree.FromPolygons([Vector(p) for p in pts], [tuple(int(v) for v in t) for t in tris], all_triangles=True) if weights else None
     deform = {b.name for b in rig.data.bones if b.use_deform}
     out = []
     for c_index, (cut_name, bone_base, kind) in enumerate(CUTS):
@@ -433,7 +451,8 @@ def fit_stumps(rig, body, weights=True, log=print, check=True):
                 # gathered an MHnn_ prefix per stump until the neck's names lost "StumpSkin" past 63 characters)
                 mesh.materials.append(bpy.data.materials.new(slot_name))
             if weights:
-                body_uv, skin_w = _surface_lookup(cut, folded_tree, tris, uv_tris, wts, world)
+                _, skin_w = _surface_lookup(cut, folded_tree, tris, uv_tris, wts, world)
+                body_uv = skin_uvs(pts, whole_tree, tris, uv_tris, world)
             else:
                 body_uv, skin_w = np.zeros((len(world), 2)), None
             # UV0 the body's own (the collar is drawn in the skin's material); UV1 the tissue; UV2 the cut's plane (cm). (Named
@@ -445,7 +464,7 @@ def fit_stumps(rig, body, weights=True, log=print, check=True):
                         layer.data[li].uv = tuple(values[mesh.loops[li].vertex_index])
                 if weights and values is body_uv:
                     corner_faces = [tuple(poly.vertices) for poly in mesh.polygons]
-                    for f, made in seam_uvs(cut, folded_tree, tris, uv_tris, world, corner_faces, body_uv).items():
+                    for f, made in seam_uvs(pts, whole_tree, tris, uv_tris, world, corner_faces, body_uv).items():
                         for li, uv in zip(mesh.polygons[f].loop_indices, made):
                             layer.data[li].uv = tuple(uv)
             mesh.uv_layers.active_index = 0
