@@ -12,6 +12,7 @@ inline const TCHAR* const KinFurName = TEXT("M_KinFur");
 inline const TCHAR* const KinHairsName = TEXT("T_KinHairs");
 inline const TCHAR* const KinStrandsName = TEXT("T_KinStrands");
 inline const TCHAR* const KinScaleTileName = TEXT("T_KinScales");
+inline const TCHAR* const KinWebName = TEXT("T_KinWeb");  // a frill's thin skin: R veins, G height, B how thick (tools/kin/frill.py)
 
 /** The kinds there are; the number is what a pawn's look text holds ("kin=1"), so the order never changes. */
 struct FKinKind
