@@ -109,6 +109,15 @@
       "reinstall": "copy the finished models from the project files qkc8rh/models/ to Rim3D_Codex, or run tools/lab_grave/make.py again"
     },
     {
+      "name": "Town children (MakeHuman data, Poly Haven fabrics, CMU motion capture)",
+      "source": "head, arms and the baby and child shapes: https://github.com/makehumancommunity/mpfb2 (src/mpfb/data); fabrics: https://polyhaven.com; movement: http://mocap.cs.cmu.edu as GLB from https://huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "CC0 (MakeHuman data, Poly Haven); CMU: free for any use, may not be resold as motion data",
+      "version": "as downloaded 2026-12-24",
+      "installedTo": "assets/raw/children/Child_*.glb on sneed's PC (not in Git)",
+      "usedFor": "docs/design/town-children.md",
+      "reinstall": "copy project files au80ad/children to assets/raw/children, or tools/children/make_children.py; then the art step child-art"
+    },
+    {
       "name": "Ordo Historia scans (ambientCG, MakeHuman)",
       "source": "https://ambientcg.com, the surfaces named in tools/story/ordo.py and tools/worker_mechs/kit.py, 2k JPG; head and hands: MakeHuman's base.obj, default weights and four body targets, https://github.com/makehumancommunity/makehuman",
       "licence": "CC0 (public domain), both",

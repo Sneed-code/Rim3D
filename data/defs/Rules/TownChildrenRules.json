@@ -1,0 +1,14 @@
+[
+ {
+  "defName": "TownChildrenRules",
+  "source": "ours (docs/design/town-children.md)",
+  "most": 4, "fromHour": 8, "toHour": 18,
+  "walkSpeed": 1.0, "runSpeed": 2.8,
+  "doorRange": 70, "playRange": 35, "companionRange": 30,
+  "marketDistance": 40, "arenaDistance": 78,
+  "shotRange": 80, "fightRange": 35, "calmSeconds": 120,
+  "looks": ["GirlSix", "BoyEight", "GirlNine", "BoyTen"],
+  "ours": ["most", "fromHour", "toHour", "walkSpeed", "runSpeed", "doorRange", "playRange", "companionRange", "marketDistance", "arenaDistance", "shotRange", "fightRange", "calmSeconds", "looks"],
+  "notes": "A few children among Thalassa's people. They are not pawns: no system that acts on pawns can reach them."
+ }
+]

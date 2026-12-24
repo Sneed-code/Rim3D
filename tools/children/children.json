@@ -1,0 +1,25 @@
+{
+  "about": "Thalassa's children (docs/design/town-children.md): four models, 6 to 10 years old, made by make_children.py. heightM is the middle of the growth charts for the age. cloth: a scan in Poly Haven's library (CC0), a tint and how much of the scan's own colour stays.",
+  "children": [
+    {"name": "GirlSix", "years": 6, "girl": true, "heightM": 1.15, "build": 0.0, "race": {"asian": 0.6, "caucasian": 0.4},
+     "face": {"head/head-round": 0.4, "cheek/l-cheek-volume-incr": 0.3, "cheek/r-cheek-volume-incr": 0.3},
+     "skin": [0.80, 0.60, 0.48], "iris": [0.16, 0.09, 0.05], "hair": {"style": "ponytail", "colour": [0.035, 0.022, 0.016]},
+     "top": {"sleeve": "short", "scan": "cotton_jersey", "tint": [0.74, 0.50, 0.22], "stripe": [0.60, 0.028, [0.86, 0.83, 0.76]]}, "legs": {"length": "long", "scan": "denim_fabric_04", "tint": [0.24, 0.33, 0.46]},
+     "shoes": [0.62, 0.20, 0.17], "seed": 6},
+    {"name": "BoyEight", "years": 8, "girl": false, "heightM": 1.28, "build": -0.15, "race": {"african": 0.75, "caucasian": 0.25},
+     "face": {"head/head-oval": 0.3},
+     "skin": [0.36, 0.21, 0.14], "iris": [0.10, 0.055, 0.03], "hair": {"style": "curly", "colour": [0.012, 0.009, 0.008]},
+     "top": {"sleeve": "short", "scan": "jersey_melange", "tint": [0.70, 0.71, 0.68]}, "legs": {"length": "knee", "scan": "ribbed_corduroy", "tint": [0.34, 0.36, 0.22]},
+     "shoes": [0.16, 0.24, 0.36], "seed": 8},
+    {"name": "GirlNine", "years": 9, "girl": true, "heightM": 1.33, "build": 0.1, "race": {"caucasian": 0.8, "asian": 0.2},
+     "face": {"head/head-oval": 0.4, "nose/nose-scale-vert-decr": 0.2},
+     "skin": [0.86, 0.64, 0.53], "iris": [0.17, 0.24, 0.20], "hair": {"style": "bob", "colour": [0.16, 0.075, 0.035]},
+     "top": {"sleeve": "long", "scan": "knitted_fleece", "tint": [0.24, 0.46, 0.44]}, "legs": {"length": "long", "scan": "jogging_melange", "tint": [0.36, 0.36, 0.40]},
+     "shoes": [0.42, 0.30, 0.46], "seed": 9},
+    {"name": "BoyTen", "years": 10, "girl": false, "heightM": 1.38, "build": 0.05, "race": {"caucasian": 0.5, "asian": 0.5},
+     "face": {"head/head-square": 0.2},
+     "skin": [0.74, 0.52, 0.39], "iris": [0.12, 0.07, 0.04], "hair": {"style": "short", "colour": [0.05, 0.03, 0.02]},
+     "top": {"sleeve": "long", "scan": "jersey_melange", "tint": [0.52, 0.20, 0.17]}, "legs": {"length": "long", "scan": "stretch_poplin", "tint": [0.50, 0.42, 0.30]},
+     "shoes": [0.10, 0.10, 0.11], "seed": 10}
+  ]
+}
