@@ -222,14 +222,20 @@ def fill(animal, n):
     return a[:n]
 
 
-def fuse(voice, animal, gain):
+def fuse(voice, animal, gain, own=0.2, lead=0.0, tail=0.0):
     """One throat that is both (sneed, 2026-12-24: not a panther's roar and then a human's voice): from first to last the two swell
-    and fall as one, sound through the same mouth, and the animal's rasp tears the human voice itself."""
+    and fall as one, sound through the same mouth, and the animal's rasp tears the human voice itself. `own` is how much of its own
+    colour the animal keeps. A snake's voice comes out of a hiss and runs out into one: `lead` and `tail` seconds of it."""
+    before, after = int(lead * RATE), int(tail * RATE)
+    voice = np.pad(voice, (before, after))
     n = len(voice)
     a = fill(animal[np.nonzero(envelope(animal, 25) > 0.1 * envelope(animal, 25).max())[0][0]:], n)
     rms = lambda y: np.sqrt(np.mean(y ** 2) + 1e-12)
     v, a = voice / rms(voice), a / rms(a)
     ev, ea = envelope(v, 8), envelope(a, 8)
+    if before or after:  # the breath under the voice: rising into it, and left when it is gone
+        breath = np.interp(np.arange(n), [0, before + 1, n - after, n - after * 0.4, n], [-34, -9, -9, -20, -60])
+        ev = np.maximum(ev, ev.max() * 10 ** (breath / 20))
     together = ev ** 0.75 * np.maximum(ea, ea.max() * 0.03) ** 0.25
     a = a * np.minimum(together / (ea + 1e-4), 12)  # the animal shouts what the person shouts
     rasp = envelope(a, 70) / (envelope(a, 12) + 1e-6)
@@ -238,7 +244,7 @@ def fuse(voice, animal, gain):
     marks, cv = coloring(v)
     _, ca = coloring(a)
     middle = 0.5 * (cv + ca)
-    v, a = recolor(v, marks, np.clip(0.6 * (middle - cv), -9, 9)), recolor(a, marks, np.clip(0.8 * (middle - ca), -12, 12))
+    v, a = recolor(v, marks, np.clip(0.6 * (middle - cv), -9, 9)), recolor(a, marks, np.clip((1 - own) * (middle - ca), -12, 12))
     return v / rms(v) + gain * a / rms(a)
 
 
@@ -253,7 +259,7 @@ def thinness(x):
     return power(x, 2500, 9000) - power(x, 120, 2000)
 
 
-def warm(x):
+def warm(x, bright=-11.0):
     """Body: the chest is lifted, and the shrill part let down as far as it stands out. Smooth curves, nothing that rings."""
     S = np.fft.rfft(x)
     f = np.maximum(np.fft.rfftfreq(len(x), 1 / RATE), 1)
@@ -261,7 +267,7 @@ def warm(x):
     chest = 3.5 / (1 + np.exp((octaves - np.log2(420)) * 3))
     for _ in range(8):
         y = np.fft.irfft(S * 10 ** (chest / 20), len(x))
-        over = thinness(y) + 11.0
+        over = thinness(y) - bright
         if over <= 0:
             break
         chest = chest - (over + 0.5) / (1 + np.exp(-(octaves - np.log2(2300)) * 4))
@@ -352,7 +358,7 @@ def make_cry(raw, takes, rule, race, sex, kind, take, number, animal, again=0):
     rng = np.random.default_rng(seed(race, sex, kind, number + 100 * again))
     x = read(raw, takes, take)
     if kind in ("Plead", "Last"):  # little is left of the beast in one who begs or dies: a shaped sob soon sounds like laughter or a machine
-        rule = {**rule, "throat": rule["throat"] ** 0.5, "pitch": rule["pitch"] ** 0.5, "rough": rule["rough"] * 0.3, "breath": rule["breath"] * 0.5,
+        rule = {**rule, "throat": rule["throat"] ** 0.5, "pitch": rule["pitch"] ** 0.5, "rough": rule["rough"] * 0.3, "breath": min(rule["breath"] * 0.5, 0.3),
                 "dark": rule["dark"] * 0.5, "growl": None}
         if "trill" in rule:
             rule["trill"] = {**rule["trill"], "depth": rule["trill"]["depth"] * 0.4, "cents": rule["trill"]["cents"] * 0.4}
@@ -370,14 +376,19 @@ def make_cry(raw, takes, rule, race, sex, kind, take, number, animal, again=0):
         x = beat(x, rule["growl"]["hz"], rule["growl"]["depth"], rng)
     if animal is not None:
         a = stretch(read(raw, takes, animal), 1 / (rule["animal"]["pitch"] * (1.06 if sex == "F" else 0.96)))
-        x = (fuse if rule["animal"].get("fused") else blend)(x, a, rule["animal"]["gain"] * QUIET_ANIMAL.get(kind, 1.0))
+        how, loud_ = rule["animal"], rule["animal"]["gain"] * QUIET_ANIMAL.get(kind, 1.0)
+        if how.get("fused"):
+            brief = {"Attack": 0.5, "Block": 0.5, "Hurt": 0.5, "Plead": 0.0}.get(kind, 1.0)
+            x = fuse(x, a, loud_, how.get("own", 0.2), how.get("lead", 0.0) * brief, how.get("tail", 0.0) * brief)
+        else:
+            x = blend(x, a, loud_)
     if "trill" in rule:
         t = rule["trill"]
         x = trill(x, t["hz"], t["cents"], t["depth"], t["start"], rng)
     if rule["dark"]:
         x = tilt(x, rule["dark"])
     _, seconds, loud = KINDS[kind]
-    return finish(room(warm(x), rng), seconds, loud + rng.uniform(-1.5, 0.7))
+    return finish(room(warm(x, rule.get("bright", -11.0)), rng), seconds, loud + rng.uniform(-1.5, 0.7))
 
 
 # ---- The Guess: it has heard thousands of people over a telephone and seen none. It answers with their voices, a few at once and not
