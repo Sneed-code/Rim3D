@@ -77,6 +77,10 @@ public:
 	/** The ridden machine's own gun line, for whoever works it (false where the rider shoots its own gun): this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
 	bool GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const;
 
+	/** Where a trailer hangs on it, in its frame (cm): the rearmost thing low down in its middle, found on the model itself. Leaves
+	 *  `Out` as it is, and says false, for a machine that isn't drawn or whose model can't be read. */
+	bool GetTowHook(uint32 Id, FVector& Out) const;
+
 	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
 	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
 
@@ -170,6 +174,7 @@ private:
 	TMap<FString, FMachineConfig> Configs;  // by def name
 	bool bConfigRead = false;
 	TMap<uint32, FMachine> Machines;
+	mutable TMap<FString, FVector> TowHooks;  // by model, zero for one without
 	UPROPERTY()
 	TObjectPtr<AActor> Holder;
 	UPROPERTY()

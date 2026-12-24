@@ -1019,27 +1019,14 @@ void ASimAnimalActor::UpdateRideBack(float GameDelta)
 	RideBack.SetTranslation(FMath::Lerp(RideBack.GetTranslation(), Move.GetTranslation(), static_cast<double>(Share)));
 }
 
-USceneComponent* ASimAnimalActor::GetPackBone(FName& OutBone, FTransform& OutRest) const
+USkeletalMesh* ASimAnimalActor::GetGoodsMesh(bool bHarness) const
 {
-	const USkeletalMesh* Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
-	const int32 Bone = Mesh && !Model.RideBone.IsNone() ? Mesh->GetRefSkeleton().FindBoneIndex(Model.RideBone) : INDEX_NONE;
-	if (Bone == INDEX_NONE)
-	{
-		return nullptr;
-	}
-	const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
-	OutRest = FTransform::Identity;
-	for (int32 I = Bone; I != INDEX_NONE; I = Ref.GetParentIndex(I))
-	{
-		OutRest = OutRest * Ref.GetRefBonePose()[I];
-	}
-	OutRest = OutRest * Body->GetRelativeTransform();
-	OutBone = Model.RideBone;
-	if (Eased && Eased->IsVisible())
-	{
-		return Eased;
-	}
-	return Body;
+	return bHarness ? Model.Harness.Get() : Model.PackLoad.Get();
+}
+
+void ASimAnimalActor::SetGoods(USkeletalMesh* Piece)
+{
+	WearTack(GoodsPart, TEXT("Goods"), Piece);
 }
 
 bool ASimAnimalActor::GetMouth(FTransform& OutMouth, FVector2D& OutLips) const
