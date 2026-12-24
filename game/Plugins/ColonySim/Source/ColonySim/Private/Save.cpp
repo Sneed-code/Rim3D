@@ -86,6 +86,7 @@
 #include "ColonySim/Roads.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Inspirations.h"
+#include "ColonySim/Trains.h"
 #include "ColonySim/Travel.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Mood.h"
@@ -886,6 +887,7 @@ struct SaveData {
     AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
     FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
+    std::optional<TrainSystem::Saved> trains;  // section "trains": the trains on the map (railway.md)
     std::vector<std::pair<int, float>> decks;  // section "decks": bridge cells and the height each deck lies at (roads-bridges.md)
 };
 
@@ -6731,6 +6733,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(k.first >= 0 && std::isfinite(k.second), "the save file has a bad bridge deck");
         });
     });
+    ar.section("trains", 1, [&] {  // the trains as they last stood on the map (docs/design/railway.md)
+        ar.optional("trains", d.trains, [&](TrainSystem::Saved& t) {
+            ar.value("lookedAt", t.lookedAt);
+            ar.value("checked", t.checked);
+            ar.value("blocked", t.blocked);
+            ar.list("told", t.told, [&](int& id) { ar.value(nullptr, id); });
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -8727,6 +8737,9 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.dev = sim.dev_;
     d.fastTravel = sim.fastTravel_;
     d.decks = sim.map_.decks();
+    if (sim.trains_) {
+        d.trains = sim.trains_->save();
+    }
     d.roads = sim.roads_->save();
     for (const auto [e, part] : sim.things_->registry().view<const PowerPart>().each()) {
         if (part.watts != 0.0) {
@@ -9486,6 +9499,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.workFlights_->restore(d.workFlights);
+    if (sim.trains_ && d.trains) {
+        sim.trains_->restore(*d.trains);
+    }
     if (!sim.wires_->restore(d.wires, error)) {
         return false;
     }
