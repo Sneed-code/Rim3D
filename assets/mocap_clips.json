@@ -779,13 +779,13 @@
    ]
   },
   {
-   "video": "omni_46_pair_surgery",
+   "video": "omni_83_pair_surgery",
    "name": "PairSurgery",
    "pieces": [
     {
      "name": "PairSurgery",
-     "from": 0.0,
-     "to": 10.0,
+     "from": 0.2,
+     "to": 9.8,
      "loop": true
     }
    ],
@@ -1208,6 +1208,176 @@
      "name": "TrainAnimal",
      "from": 0.3,
      "to": 9.2
+    }
+   ]
+  },
+  {
+   "video": "omni_82_pet_animal",
+   "name": "PetAnimal",
+   "pieces": [
+    {
+     "name": "PetAnimal",
+     "from": 0.0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "omni_80_seated_idle",
+   "name": "SeatedIdle",
+   "pieces": [
+    {
+     "name": "SeatedIdle",
+     "from": 0.2,
+     "to": 9.8,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_103_03",
+   "name": "DanceCharleston",
+   "pieces": [
+    {
+     "name": "DanceCharleston",
+     "from": 0.9,
+     "to": 2.2,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_141_12",
+   "name": "DanceTwist",
+   "pieces": [
+    {
+     "name": "DanceTwist",
+     "from": 1.0,
+     "to": 3.4,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_111_05",
+   "name": "DanceStep",
+   "pieces": [
+    {
+     "name": "DanceStep",
+     "from": 1.6,
+     "to": 7.5,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_61_12",
+   "name": "DanceSalsa",
+   "pieces": [
+    {
+     "name": "DanceSalsa",
+     "from": 14.4,
+     "to": 19.4,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_pair_60_02",
+   "name": "DanceSalsaLead",
+   "pieces": [
+    {
+     "name": "DanceSalsaLead",
+     "from": 19.8,
+     "to": 25.7,
+     "loop": true,
+     "autoLoop": false
+    }
+   ],
+   "takes": [
+    "_p1"
+   ]
+  },
+  {
+   "video": "cmu_pair_60_12",
+   "name": "PairDanceTurns",
+   "pieces": [
+    {
+     "name": "PairDanceTurns",
+     "from": 11.4,
+     "to": 21.9,
+     "loop": true,
+     "autoLoop": false
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ],
+   "drop": "two close dancers: the pair check leaves 8 to 18 cm of clipping on different body sizes"
+  },
+  {
+   "video": "cmu_79_33",
+   "name": "DrinkStanding",
+   "pieces": [
+    {
+     "name": "DrinkStanding",
+     "from": 0.8,
+     "to": 9.8
+    }
+   ]
+  },
+  {
+   "video": "cmu_80_36",
+   "name": "PlayViolin",
+   "pieces": [
+    {
+     "name": "PlayViolin",
+     "from": 7.0,
+     "to": 15.5,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_80_13",
+   "name": "PlayDrums",
+   "pieces": [
+    {
+     "name": "PlayDrums",
+     "from": 4.1,
+     "to": 11.3,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_80_14",
+   "name": "GiveSpeech",
+   "pieces": [
+    {
+     "name": "GiveSpeech",
+     "from": 13.5,
+     "to": 24.8,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_79_69",
+   "name": "Cheer",
+   "pieces": [
+    {
+     "name": "Cheer",
+     "from": 1.2,
+     "to": 12.8
     }
    ]
   }
