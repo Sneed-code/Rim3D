@@ -4,6 +4,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Wires.h"
 
+#include "ColonySim/Attendants.h"
 #include "ColonySim/Bills.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -170,6 +171,7 @@ float JobSystem::workFactor(Entity pawn) const {
     return light * lineage * machineSpeed(pawn) * health_.workSpeedFactor(pawn) * (traits_ != nullptr ? traits_->of(pawn).workSpeed : 1.0f) *
            (gearWorkFactor_ ? gearWorkFactor_(pawn) : 1.0f) *
            talentFactor(pawn, "workSpeed") *  // practised hands
+           (attendants_ != nullptr ? attendants_->workSpeedFactor(pawn) : 1.0f) *  // somebody took good care of them
            (prisoners_ != nullptr ? prisoners_->workSpeedFactor(pawn) : 1.0f);  // a slave works at 85%
 }
 

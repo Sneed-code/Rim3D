@@ -109,7 +109,7 @@ void SocialSystem::endLovin(Entity a, Entity b, bool done) {
         // Self-lovin: libido drops; no thought.
         if (done && reg.valid(a) && reg.all_of<Social>(a)) {
             Social& social = reg.get<Social>(a);
-            social.libido = std::max(0.0f, social.libido - rules_.selfLovinDrop);
+            social.libido = std::max(0.0f, social.libido - rules_.selfLovinDrop / (isConcubine(a) ? rules_.concubineReserve : 1.0f));
             ++stats_.selfLovins;
         }
         push(EventType::Lovin, a, kNoEntity, done ? "self done" : "self interrupted", done ? 1 : 0, 0.0f);
@@ -122,11 +122,14 @@ void SocialSystem::endLovin(Entity a, Entity b, bool done) {
                 continue;
             }
             // A harem woman's lovin counts for less (sneed 2026-12-04: half the mood and opinion).
-            const bool share = rules_.harems && female(pawn) && inHarem(pawn);
+            // Not a concubine's: she chose to share, and it is a whole gladness to her.
+            const bool share = rules_.harems && female(pawn) && inHarem(pawn) && !concubines(pawn, other);
             thought(pawn, share && !rules_.lovinHaremThought.empty() ? rules_.lovinHaremThought : rules_.lovinThought);
             addMemory(pawn, other, rules_.lovinLabel, rules_.lovinOpinion * (share ? rules_.haremShare : 1.0f), rules_.lovinOpinionDays, 1);
             Social& social = reg.get<Social>(pawn);
-            social.libido = std::max(0.0f, social.libido - lovinDrop(pawn));
+            if (libido(pawn) >= 0.0f) {  // the protagonist has none to lower
+                social.libido = std::max(0.0f, social.libido - lovinDrop(pawn));
+            }
             social.lastLovin = now;
             if (male(other)) {
                 social.lastManLovin = now;
@@ -212,6 +215,9 @@ void SocialSystem::stepLovin(int64_t now, const std::vector<Entity>& pawns) {
             if (lying[i].bed != lying[j].bed || !mates(pawn, other) || !romanceAllowed(pawn, other) || !reg.all_of<Social>(other)) {
                 continue;
             }
+            if (concubines(pawn, other) && !(concubineTonight(pawn, other) && concubineTonight(other, pawn))) {
+                continue;  // each says yes or no for itself, every night
+            }
             if (now - std::max(lying[i].down, lying[j].down) > window || !lovinReady(pawn, now) || !lovinReady(other, now) ||
                 !(lovinWanted(pawn) || lovinWanted(other))) {
                 continue;
@@ -261,7 +267,7 @@ std::vector<Entity> SocialSystem::partners(Entity pawn) const {
         return out;
     }
     for (const Bond& bond : social->bonds) {
-        if ((bond.kind == BondKind::Lover || bond.kind == BondKind::Spouse) && reg.valid(bond.other)) {
+        if ((bond.kind == BondKind::Lover || bond.kind == BondKind::Spouse || bond.kind == BondKind::Concubine) && reg.valid(bond.other)) {
             out.push_back(bond.other);
         }
     }
@@ -271,7 +277,16 @@ std::vector<Entity> SocialSystem::partners(Entity pawn) const {
 
 bool SocialSystem::mates(Entity a, Entity b) const {
     const Bond* bond = bondBetween(a, b);
-    return bond != nullptr && (bond->kind == BondKind::Lover || bond->kind == BondKind::Spouse);
+    return bond != nullptr && (bond->kind == BondKind::Lover || bond->kind == BondKind::Spouse || bond->kind == BondKind::Concubine);
+}
+
+bool SocialSystem::hasBond(Entity a, Entity b, BondKind kind) const {
+    const Bond* bond = bondBetween(a, b);
+    return bond != nullptr && bond->kind == kind;
+}
+
+bool SocialSystem::concubines(Entity a, Entity b) const {
+    return hasBond(a, b, BondKind::Concubine);
 }
 
 Entity SocialSystem::maleMate(Entity woman) const {
@@ -281,6 +296,20 @@ Entity SocialSystem::maleMate(Entity woman) const {
         }
     }
     return kNoEntity;
+}
+
+Entity SocialSystem::promisedMan(Entity woman) const {
+    for (const Entity other : partners(woman)) {
+        if (male(other) && !concubines(woman, other)) {
+            return other;
+        }
+    }
+    return kNoEntity;
+}
+
+bool SocialSystem::committed(Entity pawn) const {
+    const std::vector<Entity> all = partners(pawn);
+    return std::any_of(all.begin(), all.end(), [&](Entity other) { return !concubines(pawn, other); });
 }
 
 int SocialSystem::femaleMates(Entity man) const {
@@ -306,12 +335,12 @@ bool SocialSystem::inHarem(Entity pawn) const {
 // Harems: a woman who takes a second man cheats on the first; nothing else is cheating. Otherwise any partner is.
 bool SocialSystem::cheats(Entity initiator, Entity recipient) const {
     if (!rules_.harems) {
-        return !single(initiator);
+        return committed(initiator);
     }
     if (!female(initiator) || !male(recipient)) {
         return false;
     }
-    const Entity man = maleMate(initiator);
+    const Entity man = promisedMan(initiator);
     return man != kNoEntity && man != recipient;
 }
 
@@ -319,10 +348,10 @@ bool SocialSystem::cheats(Entity initiator, Entity recipient) const {
 // has a man already.
 bool SocialSystem::recipientFree(Entity initiator, Entity recipient) const {
     if (!rules_.harems) {
-        return single(recipient);
+        return !committed(recipient);
     }
     if (female(recipient) && male(initiator)) {
-        const Entity man = maleMate(recipient);
+        const Entity man = promisedMan(recipient);
         return man == kNoEntity || man == initiator;
     }
     return true;
@@ -351,10 +380,11 @@ bool SocialSystem::lovinWanted(Entity pawn) const {
 }
 
 float SocialSystem::lovinDrop(Entity pawn) const {
+    const float reserve = isConcubine(pawn) ? rules_.concubineReserve : 1.0f;
     if (rules_.harems && inHarem(pawn)) {
-        return rules_.libidoDropHarem;
+        return rules_.libidoDropHarem / reserve;
     }
-    return female(pawn) ? rules_.libidoDropWoman : rules_.libidoDropMan;
+    return (female(pawn) ? rules_.libidoDropWoman : rules_.libidoDropMan) / reserve;
 }
 
 void SocialSystem::countGenders(const std::vector<Entity>& pawns) {
@@ -368,7 +398,8 @@ void SocialSystem::countGenders(const std::vector<Entity>& pawns) {
     }
 }
 
-// Libido fills in `libidoDays` (not while it is being spent).
+// Libido fills in `libidoDays` (not while it is being spent). A concubine's comes back `concubineRecharge` times faster into a
+// `concubineReserve` times larger reserve: the bar is the share of it that is there.
 void SocialSystem::stepLibido(const std::vector<Entity>& pawns) {
     entt::registry& reg = things_.registry();
     const float rate = 1.0f / (rules_.libidoDays * static_cast<float>(kSecondsPerDay));
@@ -377,7 +408,7 @@ void SocialSystem::stepLibido(const std::vector<Entity>& pawns) {
             continue;
         }
         Social& social = reg.get<Social>(pawn);
-        social.libido = std::min(1.0f, social.libido + rate);
+        social.libido = std::min(1.0f, social.libido + (isConcubine(pawn) ? rate * rules_.concubineRecharge / rules_.concubineReserve : rate));
     }
 }
 
@@ -386,13 +417,18 @@ bool SocialSystem::haremJealous(Entity pawn) const {
         return false;
     }
     const Entity man = haremMan(pawn);
-    if (man == kNoEntity || !things_.spawned(man) || !romanceAllowed(pawn, man)) {
-        return false;
+    if (man == kNoEntity || !things_.spawned(man) || !romanceAllowed(pawn, man) || concubines(pawn, man)) {
+        return false;  // a concubine agreed to no promises, so there is nothing to be jealous over
     }
     const entt::registry& reg = things_.registry();
     const Social& his = reg.get<Social>(man);
     const Social& hers = reg.get<Social>(pawn);
     return his.lastLovin >= 0 && his.lastLovin > hers.lastManLovin;
+}
+
+int64_t SocialSystem::nightNow() const {
+    const int64_t since = time_.seconds - 12 * kSecondsPerHour;
+    return since >= 0 ? since / kSecondsPerDay : -((-since + kSecondsPerDay - 1) / kSecondsPerDay);
 }
 
 // Whom the pawn beds with tonight. A night runs noon to noon, so a pawn who goes to bed after midnight counts the same
@@ -407,8 +443,7 @@ Entity SocialSystem::bedmateByTurn(Entity pawn) const {
         return partner(pawn);
     }
     const auto onMap = [&](Entity e) { return takesPart(e) && things_.spawned(e); };
-    const int64_t since = time_.seconds - 12 * kSecondsPerHour;
-    const int64_t night = since >= 0 ? since / kSecondsPerDay : -((-since + kSecondsPerDay - 1) / kSecondsPerDay);
+    const int64_t night = nightNow();
     const auto tonightOf = [&](Entity man) {
         std::vector<Entity> women;
         for (const Entity other : partners(man)) {

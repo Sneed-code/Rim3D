@@ -59,6 +59,8 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Attendants.h"
+#include "ColonySim/Social.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
@@ -1489,8 +1491,9 @@ bool UOrdersSubsystem::OrderWorkHereSelected(USimSubsystem& Bridge, const TArray
 	const colony::ThingView* Target = Pick.Kind == ESimPickKind::Thing ? Bridge.GetCurrentSnapshot().find(Pick.Thing) : nullptr;
 	if (Target && Target->category == colony::ThingCategory::Pawn)
 	{
-		// A slave: hold a session with it (docs/design/overseeing.md). Anybody else is no place to work.
-		return Target->slave && OpenSlaveMenu(Bridge, Pawns, *Target);
+		// A slave: hold a session with it (docs/design/overseeing.md). A free colonist: suggest the two become concubine and
+		// partner, or part (docs/design/concubines.md). Anybody else is no place to work.
+		return Target->slave ? OpenSlaveMenu(Bridge, Pawns, *Target) : OpenConcubineMenu(Bridge, Pawns, *Target);
 	}
 	if (Target)
 	{
@@ -1630,6 +1633,56 @@ bool UOrdersSubsystem::OpenSlaveMenu(USimSubsystem& Bridge, const TArray<const c
 	Line.Target = Slave.id;
 	Line.bEnabled = Why.empty();
 	Line.Label = Why.empty() ? What : FString::Printf(TEXT("%s (%s)"), *What, UTF8_TO_TCHAR(Why.c_str()));
+	DraftMenu.Add(Line);
+	bDraftMenuForDrafted = false;
+	bDraftMenuFresh = true;
+	bDraftMenuArmed = false;
+	return true;
+}
+
+bool UOrdersSubsystem::OpenConcubineMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Other)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	const colony::ThingView* Pawn = nullptr;
+	for (const colony::ThingView* View : Pawns)
+	{
+		if (View && !View->drafted && !View->dead && View->id != Other.id)
+		{
+			Pawn = View;
+			break;
+		}
+	}
+	// Free adults only: for anyone else there is nothing to offer, not even greyed.
+	if (!Sim || !Pawn || !Sim->social().rules().concubines || !Sim->social().freeAdult(Pawn->id) || !Sim->social().freeAdult(Other.id))
+	{
+		return false;
+	}
+	const auto NameOf = [Sim](colony::Entity Who)
+	{
+		const colony::Colonist* Colonist = Sim->colonistOf(Who);
+		return Colonist ? FString(UTF8_TO_TCHAR(Colonist->firstName.c_str())) : FString(TEXT("them"));
+	};
+	const FString Asker = NameOf(Pawn->id);
+	const FString Asked = NameOf(Other.id);
+	DraftMenu.Reset();
+	FDraftMenuOption Line;
+	Line.Target = Other.id;
+	if (Sim->social().concubines(Pawn->id, Other.id))
+	{
+		Line.Kind = DraftMenuKindEndConcubine;
+		Line.Label = FString::Printf(TEXT("Suggest %s and %s part as friends"), *Asker, *Asked);
+	}
+	else
+	{
+		const std::string Why = Sim->social().concubineReason(Pawn->id, Other.id);
+		Line.Kind = DraftMenuKindConcubine;
+		Line.bEnabled = Why.empty();
+		Line.Label = FString::Printf(TEXT("Suggest %s asks %s to be concubine and partner"), *Asker, *Asked);
+		if (!Why.empty())
+		{
+			Line.Label += FString::Printf(TEXT(" (%s)"), UTF8_TO_TCHAR(Why.c_str()));
+		}
+	}
 	DraftMenu.Add(Line);
 	bDraftMenuForDrafted = false;
 	bDraftMenuFresh = true;
@@ -3094,6 +3147,20 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 				}
 				FlushIfPaused();
 			}
+			else if (Chosen->Kind == DraftMenuKindConcubine || Chosen->Kind == DraftMenuKindEndConcubine)
+			{
+				TArray<const colony::ThingView*> Pawns;
+				SelectedColonists(Bridge, Pawns);
+				for (const colony::ThingView* View : Pawns)
+				{
+					if (View && !View->drafted && !View->dead && View->id != Chosen->Target)
+					{
+						Submit(colony::SuggestConcubineCommand{View->id, Chosen->Target, Chosen->Kind == DraftMenuKindEndConcubine});
+						break;  // the one the menu was for
+					}
+				}
+				FlushIfPaused();
+			}
 			else if (Chosen->Kind == 0)
 			{
 				OrderAttackSelected(Chosen->Target);
@@ -3176,6 +3243,37 @@ void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& View)
 		DraftSelected(true);
 	}
 	DrawHostileResponse(View);
+	DrawConcubineRole(View);
+}
+
+void UOrdersSubsystem::DrawConcubineRole(const colony::ThingView& View)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	const colony::Colonist* Person = Sim ? Sim->colonistOf(View.id) : nullptr;
+	if (!Person || !Person->female || !Sim->attendants().rules().present || !Sim->social().freeAdult(View.id))
+	{
+		return;
+	}
+	const bool bHas = Sim->attendants().hasRole(View.id);
+	const std::string Why = bHas ? std::string() : Sim->attendants().offerReason(View.id);
+	ImGui::BeginDisabled(!Why.empty());
+	const bool bPressed = ColonyHud::Button(bHas ? TEXT("Give up concubine role##ConcubineRole") : TEXT("Offer concubine role##ConcubineRole"), bHas, ImVec2(0.0f, 0.0f));
+	ImGui::EndDisabled();
+	if (!Why.empty())
+	{
+		ColonyHud::Tip(UTF8_TO_TCHAR(Why.c_str()));
+	}
+	else
+	{
+		ColonyHud::Tip(bHas ? TEXT("She goes back to her other work. Nobody minds.")
+			: TEXT("Look after people: company, massages, music, drinks. She decides whether to take it; Social skill makes her better at it"));
+	}
+	if (bPressed && Why.empty())
+	{
+		Submit(colony::ConcubineRoleCommand{View.id, !bHas});
+		FlushIfPaused();
+	}
 }
 
 void UOrdersSubsystem::DrawHostileResponse(const colony::ThingView& View)

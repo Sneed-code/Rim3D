@@ -49,6 +49,7 @@ struct WorkMotion {
     bool once = false;      // played one time and its last moment held (getting up), instead of over and over
     bool pose = false;      // no main clip: one of the twelve sleeping poses (ASimPawnActor::PickEverydayMotion)
     MotionAnchor anchor = MotionAnchor::Feet;
+    bool leadStands = false;  // of a pair only the partner is on the seat or bed; the lead stands beside it
     float forward = 0.0f;   // metres towards the work
     bool work = false;      // UWorkToolSubsystem plays it with the tool in the fist
     std::string tool;       // a WorkTools toolkit tool drawn when the pawn has none out ("Shovel"), or empty
@@ -99,6 +100,7 @@ struct MotionAsk {
     bool rising = false;    // sitting up in bed and getting out of it
     DefId at;               // the building it works at
     DefId activity;
+    DefId talk;             // what it does for somebody while it works (JobType::Attend)
     DefId mentalBreak;
     std::string act;        // at a gathering: what it does there; empty anywhere else
     bool seated = false;
@@ -124,10 +126,10 @@ struct COLONY_API MotionBook {
     const WorkMotion* solo(const MotionAsk& ask) const;
     // The motion for a state (WorkMotion::when), or null.
     const WorkMotion* during(const char* when) const;
-    // The two-person motion for a talk, or null.
-    const WorkMotion* pair(DefId talk) const;
     // The one for two at a gathering's act, or null.
     const WorkMotion* pairAct(const std::string& act) const;
+    // The two-person motion for a talk, or null; `at`: the seat it is done on, if there is one.
+    const WorkMotion* pair(DefId talk, DefId at = {}) const;
 };
 
 // Where the two of a pair stand: the middle of them stays, each takes at most `maxStep` metres. `scale`: their mean height
@@ -139,6 +141,10 @@ struct PairPlace {
 };
 COLONY_API PairPlace placePair(const WorkMotion& motion, float leadX, float leadY, float partnerX, float partnerY, float scale,
                                float maxStep, float more = 0.0f);
+// The same about a seat or table: the partner on it at `seat`, the lead square to it, `way` pointing from the lead to it. On a
+// table (MotionAnchor::Bed) the partner lies along `head`.
+COLONY_API PairPlace placePairAt(const WorkMotion& motion, float seatX, float seatY, float wayX, float wayY, float headX, float headY, float scale,
+                                 float more = 0.0f);
 
 // A long tool held in both fists and worked on the ground (a broom): its axis (unit, `z` up) tipped so the head, `reach`
 // metres from the upper fist `gripZ` metres over the floor, comes down on it; at most `maxDegrees` off the fists' line.
@@ -171,6 +177,9 @@ public:
     MotionAnchor anchor() const { return anchor_; }
 
 private:
+    static MotionAnchor anchorOf(const WorkMotion& motion, MotionSide side) {
+        return motion.leadStands && side == MotionSide::Lead ? MotionAnchor::Feet : motion.anchor;
+    }
     void start(Part part, int take, float time, float fade);
 
     Frame frame_;

@@ -1,4 +1,5 @@
 #include "ColonySim/Sim.h"
+#include "ColonySim/Attendants.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/TerrainDress.h"
 #include "ColonySim/TerrainRules.h"
@@ -1730,6 +1731,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                                              splitMix64(settings.seed ^ 0x736F6369616CULL));
     wireFacilities();
     social_->setEventLog(&events_);
+    attendants_ = std::make_unique<AttendantSystem>(*things_, *social_, *health_, *mood_, *jobs_, *defs_, time_,
+                                                    splitMix64(settings.seed ^ 0x617474656E64ULL));
+    attendants_->setEventLog(&events_);
+    jobs_->setAttendants(attendants_.get());
     // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
     jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
     jobs_->setBeforeFindBed([this](Entity pawn) { social_->rotateHaremBeds(pawn); });
@@ -1754,7 +1759,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     mood_->addSituation("wantToSleepWithPartner", [this](Entity pawn) {
         if (const Entity man = social_->haremMan(pawn); man != kNoEntity) {
             // A harem: the man always has a woman beside him; a woman wants her bed in his room (sneed 2026-12-04).
-            if (man == pawn || !social_->romanceAllowed(pawn, man) || !things_->spawned(man) || !things_->spawned(pawn) || social_->opinion(pawn, man) <= 0.0f) {
+            if (man == pawn || !social_->romanceAllowed(pawn, man) || social_->concubines(pawn, man) || !things_->spawned(man) || !things_->spawned(pawn) || social_->opinion(pawn, man) <= 0.0f) {
                 return -1;
             }
             const Entity mine = jobs_->bedOf(pawn);
@@ -1767,7 +1772,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return mine == his || (room != kNoRoom && room == rooms_->roomAt(cellOf(reg.get<Position>(mine)))) ? -1 : 0;
         }
         const Entity partner = social_->partner(pawn);
-        if (partner == kNoEntity || !social_->romanceAllowed(pawn, partner) || !things_->spawned(partner) || !things_->spawned(pawn) || social_->opinion(pawn, partner) <= 0.0f) {
+        // A concubine and partner promised each other no shared bed.
+        if (partner == kNoEntity || !social_->romanceAllowed(pawn, partner) || social_->concubines(pawn, partner) || !things_->spawned(partner) || !things_->spawned(pawn) || social_->opinion(pawn, partner) <= 0.0f) {
             return -1;
         }
         const Entity bed = jobs_->bedOf(pawn);
@@ -1775,6 +1781,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     // Harem jealousy and libido (sneed 2026-12-04, docs/design/lovin.md).
     mood_->addSituation("haremJealous", [this](Entity pawn) { return social_->haremJealous(pawn) ? 0 : -1; });
+    // Glad of a concubine, or of whose concubine it is (docs/design/concubines.md).
+    mood_->addSituation("concubine", [this](Entity pawn) {
+        const std::vector<Entity> all = social_->partners(pawn);
+        return std::any_of(all.begin(), all.end(), [&](Entity other) { return social_->concubines(pawn, other); }) ? 0 : -1;
+    });
     mood_->addSituation("sexuallyFrustrated", [this](Entity pawn) { return social_->sexuallyFrustrated(pawn) ? 0 : -1; });
     resonance_ = std::make_unique<ResonanceSystem>(*things_, map_, *health_, *jobs_, *fighters_, *defs_, time_,
                                                    splitMix64(settings.seed ^ 0x7265736F6EULL));
@@ -4229,6 +4240,15 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (!repair_->orderFit(fitUpgrade->thing, fitUpgrade->part, fitUpgrade->fit, error)) {
             commandFailed(id, error);
         }
+    } else if (const auto* attend = std::get_if<ConcubineRoleCommand>(&command)) {
+        if (!(attend->on ? attendants_->offer(attend->pawn, error) : attendants_->giveUp(attend->pawn, error))) {
+            commandFailed(id, error);
+        }
+    } else if (const auto* suggest = std::get_if<SuggestConcubineCommand>(&command)) {
+        if (!(suggest->end ? social_->endConcubine(suggest->asker, suggest->other, error)
+                           : social_->suggestConcubine(suggest->asker, suggest->other, error))) {
+            commandFailed(id, error);
+        }
     } else if (const auto* interact = std::get_if<InteractCommand>(&command)) {
         if (!social_->interact(interact->initiator, interact->recipient, interact->interaction, interact->outcome, error)) {
             commandFailed(id, error);
@@ -4759,7 +4779,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             { SimLap lap(profile_, "husbandry"); husbandry_->step(); }
             { SimLap lap(profile_, "breeding"); breeding_->step(); }
         }
-        { SimLap lap(profile_, "social"); social_->step(time_.seconds); }
+        { SimLap lap(profile_, "social"); social_->step(time_.seconds); attendants_->step(time_.seconds); }
         { SimLap lap(profile_, "mentalBreaks"); mentalBreaks_->step(time_.seconds, rng_); }  // before the mood system, which turns its events into memories
         { SimLap lap(profile_, "mood"); mood_->step(time_.seconds, events_); }
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
@@ -7820,6 +7840,7 @@ uint64_t Sim::stateHash() const {
         fire_->hashThing(e, h);
         melee_->hashThing(e, h);
         social_->hashThing(e, h);
+        attendants_->hashThing(e, h);
         defense_->hashThing(e, h);
         oil_->hashThing(e, h);
         fishing_->hashThing(e, h);

@@ -11570,6 +11570,12 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
+  },
+  "MassageTable": {
+   "kind": "building",
+   "def": "MassageTable",
+   "turn": "none",
+   "keepOrigin": true
   }
  },
  "buildings": [
@@ -33492,6 +33498,18 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MassageTable",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MassageTable",
+    "fbx": "assets/raw/codex/MassageTable/MassageTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MassageTable",
     "normalOpenGL": true,
     "nanite": true
    }

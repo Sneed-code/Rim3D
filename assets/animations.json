@@ -1651,6 +1651,20 @@
       "loop": true,
       "comment": "CMU motion capture library (cmu_pair_60_02, 5.9 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/DanceSalsaLead/DanceSalsaLead.fbx"
+    },
+    {
+      "name": "PairShoulderRubA",
+      "fbx": "game/Saved/Mocap/PairShoulderRubA/PairShoulderRubA.fbx",
+      "loop": true,
+      "comment": "Massages the shoulders and upper back of somebody sitting in front (CMU 22_09, tools/mocap/cmu_pair.py). Cut by tools/mocap/game_prep.py from PairShoulderRub 0.0-end s.",
+      "source": "project files Mocap/clean/PairShoulderRubA/PairShoulderRubA.fbx"
+    },
+    {
+      "name": "PairShoulderRubB",
+      "fbx": "game/Saved/Mocap/PairShoulderRubB/PairShoulderRubB.fbx",
+      "loop": true,
+      "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py). Cut by tools/mocap/game_prep.py from PairShoulderRubPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairShoulderRubB/PairShoulderRubB.fbx"
     }
   ],
   "sets": [

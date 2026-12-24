@@ -79,6 +79,7 @@ enum class JobType : uint8_t {
     LoadBoat,          // carry goods the player named into a boat's hold
     LayTable,          // carry meals or drink to the table of a gathering (docs/design/gatherings.md)
     HangBunting,       // put up one of its poles
+    Attend,            // walk to somebody and look after them for a while (docs/design/concubines.md "The role")
 };
 
 COLONY_API const char* jobTypeName(JobType type);

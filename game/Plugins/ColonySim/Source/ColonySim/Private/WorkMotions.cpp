@@ -71,8 +71,14 @@ std::vector<pairfit::Touch> motionStrokes(const Def& def) {
     return out;
 }
 
+void motionTurned(float x, float y, float degrees, float& outX, float& outY) {
+    const float a = degrees * kMotionPi / 180.0f;
+    outX = x * std::cos(a) - y * std::sin(a);
+    outY = x * std::sin(a) + y * std::cos(a);
+}
+
 JobType motionJob(const std::string& name) {
-    for (int i = 0; i <= static_cast<int>(JobType::HangBunting); ++i) {
+    for (int i = 0; i <= static_cast<int>(JobType::Attend); ++i) {
         if (name == jobTypeName(static_cast<JobType>(i))) {
             return static_cast<JobType>(i);
         }
@@ -121,6 +127,7 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.fadeOut = std::max(0.05f, static_cast<float>(def.number("fadeOut", m.fadeOut)));
         const std::string anchor = def.text("anchor");
         m.anchor = anchor == "seat" ? MotionAnchor::Seat : (anchor == "bed" ? MotionAnchor::Bed : MotionAnchor::Feet);
+        m.leadStands = def.flag("leadStands");
         m.forward = static_cast<float>(def.number("forward", 0.0));
         m.work = def.flag("work");
         m.tool = def.text("tool");
@@ -223,7 +230,7 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
         if (m.acts.empty() != ask.act.empty() || (!m.acts.empty() && std::find(m.acts.begin(), m.acts.end(), ask.act) == m.acts.end())) {
             continue;
         }
-        if (!motionHas(m.at, ask.at) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
+        if (!motionHas(m.at, ask.at) || !motionHas(m.talks, ask.talk) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
             !motionIs(m.high, ask.high) || !motionIs(m.self, ask.self) || !motionIs(m.low, ask.low) ||
             !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking)) {
             continue;
@@ -246,12 +253,12 @@ const WorkMotion* MotionBook::during(const char* when) const {
     return nullptr;
 }
 
-const WorkMotion* MotionBook::pair(DefId talk) const {
+const WorkMotion* MotionBook::pair(DefId talk, DefId at) const {
     if (!talk.valid()) {
         return nullptr;
     }
     for (const WorkMotion& m : motions) {
-        if (m.partner >= 0 && m.main >= 0 && !m.talks.empty() && motionHas(m.talks, talk)) {
+        if (m.partner >= 0 && m.main >= 0 && !m.talks.empty() && motionHas(m.talks, talk) && motionHas(m.at, at)) {
             return &m;
         }
     }
@@ -281,18 +288,31 @@ PairPlace placePair(const WorkMotion& motion, float leadX, float leadY, float pa
     const float uy = dy / d;
     const float mx = (leadX + partnerX) * 0.5f;
     const float my = (leadY + partnerY) * 0.5f;
-    const auto turned = [](float x, float y, float degrees, float& ox, float& oy) {
-        const float a = degrees * kMotionPi / 180.0f;
-        ox = x * std::cos(a) - y * std::sin(a);
-        oy = x * std::sin(a) + y * std::cos(a);
-    };
     out.ok = true;
     out.leadX = mx - ux * apart * 0.5f;
     out.leadY = my - uy * apart * 0.5f;
     out.partnerX = mx + ux * apart * 0.5f;
     out.partnerY = my + uy * apart * 0.5f;
-    turned(ux, uy, motion.leadTurn, out.leadFaceX, out.leadFaceY);
-    turned(-ux, -uy, motion.partnerTurn, out.partnerFaceX, out.partnerFaceY);
+    motionTurned(ux, uy, motion.leadTurn, out.leadFaceX, out.leadFaceY);
+    motionTurned(-ux, -uy, motion.partnerTurn, out.partnerFaceX, out.partnerFaceY);
+    return out;
+}
+
+PairPlace placePairAt(const WorkMotion& motion, float seatX, float seatY, float wayX, float wayY, float headX, float headY, float scale, float more) {
+    PairPlace out;
+    const float apart = (motion.apart - motion.closer) * scale + more;
+    out.ok = true;
+    out.partnerX = seatX;
+    out.partnerY = seatY;
+    out.leadX = seatX - wayX * apart;
+    out.leadY = seatY - wayY * apart;
+    motionTurned(wayX, wayY, motion.leadTurn, out.leadFaceX, out.leadFaceY);
+    if (motion.anchor == MotionAnchor::Bed) {
+        out.partnerFaceX = headX;
+        out.partnerFaceY = headY;
+    } else {
+        motionTurned(-wayX, -wayY, motion.partnerTurn, out.partnerFaceX, out.partnerFaceY);
+    }
     return out;
 }
 
@@ -370,11 +390,13 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
     if (def_ != wanted->def) {
         // Sitting or lying down is played once, by a pawn seen coming to it; one already sitting (a new motion on the
         // same seat) or first drawn at its work goes straight in.
-        const bool settled = frame_.part == Part::Main && anchor_ == wanted->anchor && wanted->anchor != MotionAnchor::Feet;
+        const MotionAnchor anchor = anchorOf(*wanted, side);
+        const bool stands = anchor != wanted->anchor;
+        const bool settled = frame_.part == Part::Main && anchor_ == anchor && anchor != MotionAnchor::Feet;
         def_ = wanted->def;
-        anchor_ = wanted->anchor;
-        exitTake_ = wanted->exit;
-        if (wanted->enter >= 0 && !first && !settled) {
+        anchor_ = anchor;
+        exitTake_ = stands ? -1 : wanted->exit;
+        if (wanted->enter >= 0 && !stands && !first && !settled) {
             start(Part::Enter, wanted->enter, 0.0f, wanted->fadeIn);
         } else if (mainTake >= 0) {
             start(Part::Main, mainTake, synced ? syncAt : from, first ? 0.0f : wanted->fadeIn);

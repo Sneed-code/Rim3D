@@ -37,7 +37,10 @@ class Things;
 // Unreal does not include this header: it reads the snapshot's `partner` and `socialFight`, the
 // `Interaction`, `BondChanged` and `SocialFight` events, and the opinions through `Sim::social()`.
 
-enum class BondKind : uint8_t { Lover, Spouse, ExLover, ExSpouse };
+// Concubine: a companionship two free adults both chose, that either may end at any time (docs/design/concubines.md).
+// It asks for no faithfulness and leaves no "ex" behind. Both hold the bond: the woman is the other's concubine.
+enum class BondKind : uint8_t { Lover, Spouse, ExLover, ExSpouse, Concubine };
+inline constexpr int kBondKinds = 5;
 
 COLONY_API const char* bondKindName(BondKind kind);
 
@@ -69,6 +72,15 @@ struct Social {
     float libido = 0.5f;
     int64_t lastLovin = -1;     // game second its last lovin with anyone ended (-1: never)
     int64_t lastManLovin = -1;  // a woman's: the last one with a man (harem jealousy)
+    int64_t nextAsk = 0;        // game second from which it may ask, or be asked, to be a concubine again. Social section 5.
+};
+
+// On a colonist the player suggested should ask `other` to be concubine and partner (docs/design/concubines.md): it
+// walks over and asks, and the other answers for itself. Given up at `until`. Social section 5.
+struct ConcubineAsk {
+    Entity other = kNoEntity;
+    int64_t until = 0;
+    int64_t nextMove = 0;  // game second to walk towards the other again
 };
 
 // On both partners while one walks over to kiss the other (docs/design/lovin.md "Kisses"): the other waits where it
@@ -138,12 +150,14 @@ struct SocialInteraction {
     float minOpinion = 0.0f;
     bool hasMaxOpinion = false;
     float maxOpinion = 0.0f;
-    std::string bond;              // "Lover", "Spouse", "ExLover" or empty
+    std::string bond;              // "Lover", "Spouse", "ExLover", "Concubine" or empty
+    bool endsConcubine = false;    // `ends` is "Concubine": the two are concubine and partner no more
     float successBase = 1.0f;
     bool requiresAdult = false;
     bool requiresSingleOrOpen = false;
     bool requiresLover = false;
-    bool requiresPartner = false;  // a lover or spouse
+    bool requiresPartner = false;  // a lover, spouse or concubine
+    bool requiresConcubine = false;
     std::string rejectedTrigger;
     std::string acceptedTrigger;
 };
@@ -175,8 +189,8 @@ struct COLONY_API SocialRules {
     std::string fightLabel = "got in a fight with me";
     // Bonds: how a stored bond moves the opinion (the Bonds defs), and the mood thought's trigger when the
     // other pawn dies (the strongest of these only).
-    float bondOpinion[4] = {40.0f, 60.0f, -25.0f, -25.0f};  // by BondKind
-    std::string spouseDeath, loverDeath, friendDeath, rivalDeath;
+    float bondOpinion[kBondKinds] = {40.0f, 60.0f, -25.0f, -25.0f, 20.0f};  // by BondKind
+    std::string spouseDeath, loverDeath, concubineDeath, friendDeath, rivalDeath;
     // Social skill (ours): each level adds this share to what a good chat gives and to the odds of romance.
     float skillOpinionPerLevel = 0.05f;
     float skillRomancePerLevel = 0.02f;
@@ -222,6 +236,21 @@ struct COLONY_API SocialRules {
     float haremWeightFactor = 0.5f;      // romance weight of a pawn that already has a partner and may add one
     float haremShare = 0.5f;             // a harem woman's relationship mood and opinion gains are this share
     std::string lovinHaremThought, marriedHaremThought, weddingPartyHaremThought;
+    // Concubines (docs/design/concubines.md): free adults only, both choose, either may leave. The asker and the one asked
+    // each need `concubineMinLibido` and the interaction's minOpinion; then the one asked says yes with the interaction's
+    // successBase, moved by its opinion, its attraction and its libido. Each night each of the two says yes or no anew.
+    bool concubines = false;
+    std::string concubineInteraction = "AskConcubine";
+    float concubineMinLibido = 0.2f;
+    float concubinePartneredWeight = 0.25f;  // the weight of an ask, for each of the two who already has a partner
+    float concubineRetryDays = 1.0f;         // neither asks or is asked again for this long after a no
+    float concubineWalkMinutes = 60.0f;      // how long a suggested ask may take to reach the other
+    float concubineRewalkSeconds = 30.0f;    // it turns towards the other again this often
+    float concubineLovinMinLibido = 0.2f;
+    float concubineLovinMinOpinion = 0.0f;
+    float concubineLovinYes = 0.8f;          // the chance each says yes on a night it could
+    float concubineRecharge = 1.0f;          // a concubine's libido comes back this many times faster
+    float concubineReserve = 1.0f;           // and holds this many times as much; her bar shows the share of it left
     // Libido: fills from 0 to 1 in `libidoDays`; lovin drops it by the drops, self-lovin by `selfLovinDrop`. A pawn at 0
     // never has lovin; lovin starts when both are above 0 and one of them wants it (above its threshold).
     float libidoDays = 3.0f;
@@ -268,11 +297,11 @@ public:
     bool rival(Entity pawn, Entity other) const;
     // The stored bond between two pawns, or null.
     const Bond* bondBetween(Entity a, Entity b) const;
-    // The pawn's spouse, else its lover, else none.
+    // The pawn's spouse, else its lover, else its concubine (or whose concubine it is), else none.
     Entity partner(Entity pawn) const;
-    // Every lover and spouse, lowest id first.
+    // Every lover, spouse and concubine, lowest id first.
     std::vector<Entity> partners(Entity pawn) const;
-    // Lovers or spouses of each other.
+    // Lovers, spouses, or concubine and partner.
     bool mates(Entity a, Entity b) const;
     // Whether anything romantic (a romance attempt, a proposal, a kiss, a shared bed, lovin) may happen between the two: both
     // of adult age, and both free, or both slaves, or both prisoners in the same room. Bonds from before stay on record.
@@ -291,9 +320,32 @@ public:
     bool haremJealous(Entity pawn) const;
     // 0 to 1, or -1 for a pawn without one (no social life, no Colonist record or under adult age).
     float libido(Entity pawn) const;
+    // A free adult woman who holds the concubine role or is somebody's concubine (sneed 2026-12-24): more libido.
+    bool isConcubine(Entity pawn) const;
     bool sexuallyFrustrated(Entity pawn) const;
     // Whether the pawn is in a kiss now (walking over or kissing).
     bool kissing(Entity pawn) const;
+    // Concubines (docs/design/concubines.md). Whether the two are concubine and partner.
+    bool concubines(Entity a, Entity b) const;
+    // Why `asker` can't ask `other` now, in plain words for the player; empty: it can, and wants to. The other's own mind
+    // is not told here: it answers when it is asked.
+    std::string concubineReason(Entity asker, Entity other) const;
+    // The chance `decider` says yes to `other`: 0 when it doesn't want to.
+    float concubineChance(Entity decider, Entity other) const;
+    // The player's suggestion that `asker` asks `other`: it walks over and asks. False, with the reason, if it can't or won't.
+    bool suggestConcubine(Entity asker, Entity other, std::string& error);
+    // Ends it at once, with no hard feelings on either side. False if they are no such pair.
+    bool endConcubine(Entity a, Entity b, std::string& error);
+    // A living person of the colony who is nobody's slave or prisoner, with no order for its arrest.
+    bool freePerson(Entity pawn) const;
+    // ... with a known age of 18 or over (never less, whatever the data says).
+    bool freeAdult(Entity pawn) const;
+    // Neither can hold the other's freedom over them: both free, or both slaves; never a prisoner. What couples need.
+    bool equalStanding(Entity a, Entity b) const;
+    // On its feet, in no mental break and not drunk or drugged.
+    bool soundMind(Entity pawn) const;
+    // Another system's reason for `pawn` to think better or worse of `other` for some days.
+    void remember(Entity pawn, Entity other, const std::string& label, float offset, float days) { addMemory(pawn, other, label, offset, days, 0); }
     bool fighting(Entity pawn) const;
     // Whether the pawn is having lovin now (docs/design/lovin.md).
     bool inLovin(Entity pawn) const;
@@ -355,6 +407,9 @@ public:
         uint64_t lovins = 0;          // lovin finished (one per couple)
         uint64_t selfLovins = 0;      // self-lovin finished
         uint64_t kisses = 0;          // kisses that happened
+        uint64_t concubineAsks = 0;
+        uint64_t concubines = 0;      // asks that were answered with yes
+        uint64_t concubineEnds = 0;
     };
     const Stats& stats() const { return stats_; }
     Stats& stats() { return stats_; }
@@ -398,6 +453,15 @@ private:
     bool male(Entity pawn) const;
     Entity bedmateByTurn(Entity pawn) const;
     Entity maleMate(Entity woman) const;
+    Entity promisedMan(Entity woman) const;  // her lover or husband: being a concubine promises nothing
+    bool committed(Entity pawn) const;       // has a lover or spouse
+    bool hasBond(Entity a, Entity b, BondKind kind) const;
+    int64_t nightNow() const;
+    const char* concubineBar(Entity asker, Entity other) const;
+    bool concubineWilling(Entity pawn, Entity other) const;
+    bool concubineTonight(Entity pawn, Entity other) const;
+    void dropConcubine(Entity a, Entity b);
+    void stepConcubines(int64_t now, const std::vector<Entity>& pawns);
     int femaleMates(Entity man) const;
     bool cheats(Entity initiator, Entity recipient) const;
     bool recipientFree(Entity initiator, Entity recipient) const;
@@ -427,6 +491,7 @@ private:
     Burials* burials_ = nullptr;
     std::function<bool(Entity, Entity)> weddingWaits_;
     std::function<bool(Entity, Entity)> promised_;
+    std::vector<DefId> highs_;               // the hediffs of being drunk or drugged
     std::vector<Candidate> candidates_;      // scratch
     std::vector<Entity> near_;               // scratch
     int adultWomen_ = 0;                     // this step's colonists of age, for women's romance weights

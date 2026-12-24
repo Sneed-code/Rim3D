@@ -299,6 +299,10 @@ const char* commandName(const Command& command) {
                 return "FitUpgrade";
             } else if constexpr (std::is_same_v<Type, InteractCommand>) {
                 return "Interact";
+            } else if constexpr (std::is_same_v<Type, SuggestConcubineCommand>) {
+                return "SuggestConcubine";
+            } else if constexpr (std::is_same_v<Type, ConcubineRoleCommand>) {
+                return "ConcubineRole";
             } else if constexpr (std::is_same_v<Type, SetWeatherCommand>) {
                 return "SetWeather";
             } else if constexpr (std::is_same_v<Type, SpendTalentPointCommand>) {

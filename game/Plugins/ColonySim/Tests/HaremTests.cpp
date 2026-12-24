@@ -1,3 +1,4 @@
+#include "ColonySim/Attendants.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -177,6 +178,50 @@ TEST_CASE("Libido: fills in three days, Sexually Frustrated at full, and none fo
     reg.get<Colonist>(pawn).protagonist = true;
     CHECK(sim.social().libido(pawn) < 0.0f);
     CHECK_FALSE(sim.social().sexuallyFrustrated(pawn));
+}
+
+// sneed 2026-12-24 (docs/design/concubines.md): 4 times faster into twice the reserve, so half as much of the bar each time.
+TEST_CASE("Libido: a concubine's comes back four times faster and holds twice as much, only while she is one") {
+    Sim sim = haremSim();
+    const Entity man = haremPawn(sim, CellPos{20, 20, 0}, false);
+    const Entity woman = haremPawn(sim, CellPos{24, 20, 0}, true);
+    sim.things().spawn("DoubleBed", CellPos{22, 24, 0});
+    haremStart(sim);
+    haremBond(sim, man, woman);
+    entt::registry& reg = sim.things().registry();
+    const float hour = 1.0f / 72.0f;  // an hour's worth for anybody else
+    reg.emplace<ConcubineRole>(woman);
+    CHECK(sim.social().isConcubine(woman));
+    CHECK_FALSE(sim.social().isConcubine(man));
+    reg.get<Social>(woman).libido = 0.0f;
+    reg.get<Social>(man).libido = 0.0f;
+    sim.stepMany(3600);
+    CHECK(sim.social().libido(woman) == doctest::Approx(2.0f * hour).epsilon(0.02));
+    CHECK(sim.social().libido(man) == doctest::Approx(hour).epsilon(0.02));
+
+    reg.get<Social>(man).libido = 0.9f;
+    reg.get<Social>(woman).libido = 0.9f;
+    reg.get<Social>(man).nextLovin = 0;
+    reg.get<Social>(woman).nextLovin = 0;
+    reg.get<Needs>(man).rest = 0.3f;
+    reg.get<Needs>(woman).rest = 0.3f;
+    int steps = 0;
+    while (!sim.social().inLovin(woman) && steps++ < 900) {
+        sim.step();
+    }
+    HAREM_REQUIRE(sim.social().inLovin(woman));
+    while (sim.social().inLovin(woman) && steps++ < 8000) {
+        sim.step();
+    }
+    CHECK(sim.social().libido(woman) == doctest::Approx(0.7f).epsilon(0.03));
+    CHECK(sim.social().libido(man) == doctest::Approx(0.5f).epsilon(0.05));
+
+    // Out of the role she is as anybody else.
+    reg.remove<ConcubineRole>(woman);
+    CHECK_FALSE(sim.social().isConcubine(woman));
+    reg.get<Social>(woman).libido = 0.0f;
+    sim.stepMany(3600);
+    CHECK(sim.social().libido(woman) == doctest::Approx(hour).epsilon(0.02));
 }
 
 TEST_CASE("Libido: no lovin at 0; lovin drops it 40%, a harem 20%") {

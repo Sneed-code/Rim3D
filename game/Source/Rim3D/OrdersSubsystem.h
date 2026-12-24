@@ -377,6 +377,8 @@ public:
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */
 	void DrawDraftControls(const colony::ThingView& View);
 	void DrawHostileResponse(const colony::ThingView& View);
+	/** Offers a free adult woman the concubine role, or lets her give it up (docs/design/concubines.md). */
+	void DrawConcubineRole(const colony::ThingView& View);
 
 	// ---- State for tests --------------------------------------------------------------------
 	const FOrdersStats& GetStats() const { return Stats; }
@@ -550,6 +552,8 @@ private:
 	};
 	static constexpr int32 DraftMenuKindWork = -1;
 	static constexpr int32 DraftMenuKindOversee = -2;    // an undrafted colonist's order on a slave (colony::SlaveCommand)
+	static constexpr int32 DraftMenuKindConcubine = -3;     // suggest that the undrafted colonist asks this person (colony::SuggestConcubineCommand)
+	static constexpr int32 DraftMenuKindEndConcubine = -4;  // ... or that the two part
 	TArray<FDraftMenuOption> DraftMenu;
 	FVector2D DraftMenuAt = FVector2D::ZeroVector;
 	bool bDraftMenuFresh = false;
@@ -560,6 +564,7 @@ private:
 	bool bDraftMenuForDrafted = true;
 	bool OpenWorkMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, colony::CellPos Cell);
 	bool OpenSlaveMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Slave);
+	bool OpenConcubineMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Other);
 	void DrawOrderRings(const USimSubsystem& Bridge) const;
 	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */
 	float BuildNavHeight = 0.0f;

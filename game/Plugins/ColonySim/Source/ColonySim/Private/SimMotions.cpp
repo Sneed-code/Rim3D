@@ -226,7 +226,14 @@ void Sim::addMotions(Snapshot& out) const {
         }
         const Job& job = worker.job;
         const bool rising = jobIsRising(job);
-        const bool working = !rising && jobs_->atItsPlace(entity);
+        // Looking after somebody with a motion for two shows as a talk between the two.
+        const auto servedForTwo = [&](Entity who, const ThingView* view) {
+            const Worker* serves = reg.valid(who) ? reg.try_get<Worker>(who) : nullptr;
+            return serves != nullptr && view != nullptr && serves->job.type == JobType::Attend &&
+                   motionBook_.pair(view->talkDef, serves->job.thing != kNoEntity ? defOf(serves->job.thing) : DefId{}) != nullptr;
+        };
+        const bool forTwo = servedForTwo(entity, v) || (v->talkSecondsLeft > 0 && servedForTwo(v->talkWith, v));
+        const bool working = !rising && !forTwo && jobs_->atItsPlace(entity);
         const bool played = reg.all_of<PlayerControl>(entity);  // the body the player drives is never moved or turned
         if (played && fishing_->line(entity) != nullptr) {
             MotionAsk cast;  // the player's own line is out: the rod in hand (docs/design/fishing.md)
@@ -263,7 +270,9 @@ void Sim::addMotions(Snapshot& out) const {
             const Worker* otherWorker = reg.valid(v->talkWith) ? reg.try_get<Worker>(v->talkWith) : nullptr;
             ThingView* o = otherWorker != nullptr && looksOf(v->talkWith) != nullptr ? viewOf(v->talkWith) : nullptr;
             if (o != nullptr && o->motion < 0 && motionFree(*o) && o->level == v->level && o->talkWith == entity && o->talkSecondsLeft > 0 &&
-                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && (session || !jobs_->atItsPlace(o->id)) && !reg.all_of<PlayerControl>(o->id)) {
+                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && (session || (otherWorker->job.type == JobType::Attend && otherWorker->job.chair == kNoEntity) ||
+                 otherWorker->job.type == JobType::Party || !jobs_->atItsPlace(o->id)) &&
+                !reg.all_of<PlayerControl>(o->id)) {
                 ThingView& lead = v->talkStarted ? *v : *o;
                 ThingView& partner = v->talkStarted ? *o : *v;
                 MotionView a;
@@ -279,12 +288,32 @@ void Sim::addMotions(Snapshot& out) const {
                 b.y = partner.y;
                 motionFace(a, partner.x - lead.x, partner.y - lead.y);
                 motionFace(b, lead.x - partner.x, lead.y - partner.y);
-                const WorkMotion* pair = lead.talkOk ? motionBook_.pair(lead.talkDef) : nullptr;
+                const Job& leads = reg.get<Worker>(lead.id).job;
+                const Entity seat = leads.type == JobType::Attend ? leads.thing : kNoEntity;
+                const WorkMotion* pair = lead.talkOk ? motionBook_.pair(lead.talkDef, seat != kNoEntity ? defOf(seat) : DefId{}) : nullptr;
                 const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f;
-                const PairPlace place = pair != nullptr
-                                            ? placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep,
-                                                        motionGirth(looksOf(lead.id), looksOf(partner.id)))
-                                            : PairPlace{};
+                const float girth = motionGirth(looksOf(lead.id), looksOf(partner.id));
+                PairPlace place;
+                if (pair != nullptr && seat != kNoEntity) {
+                    // The one on the seat in the middle of it, the other square to it from the side it stands on.
+                    const Footprint& f = reg.get<Footprint>(seat);
+                    const Def& seatDef = defs_->get(defOf(seat));
+                    const CellRect r = f.rect();
+                    const float sx = static_cast<float>(r.minX) + 0.5f * static_cast<float>(r.sizeX);
+                    const float sy = static_cast<float>(r.minY) + 0.5f * static_cast<float>(r.sizeY);
+                    float headX = 0.0f;
+                    float headY = 0.0f;
+                    motionAlong(f, 1.0f, headX, headY);
+                    const float dx = sx - lead.x;
+                    const float dy = sy - lead.y;
+                    const bool acrossX = f.sizeX == f.sizeY ? std::fabs(dx) >= std::fabs(dy) : std::fabs(headX) < 0.5f;
+                    place = placePairAt(*pair, sx, sy, acrossX ? std::copysign(1.0f, dx) : 0.0f, acrossX ? 0.0f : std::copysign(1.0f, dy), headX, headY,
+                                        height / motionBook_.bodyHeightM, girth);
+                    b.seatM = static_cast<float>(seatDef.number(pair->anchor == MotionAnchor::Bed ? "visual.sleepHeight" : "visual.seatHeight",
+                                                                static_cast<double>(kMotionSeatM)));
+                } else if (pair != nullptr) {
+                    place = placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep, girth);
+                }
                 if (place.ok) {
                     a.def = b.def = pair->def;
                     a.sync = b.sync = std::max(0.0f, social_->rules().showSeconds(lead.talkDef) - static_cast<float>(lead.talkSecondsLeft)) /
@@ -436,6 +465,7 @@ void Sim::addMotions(Snapshot& out) const {
         ask.working = working;
         ask.rising = rising;
         ask.mentalBreak = v->mentalBreak;
+        ask.talk = job.type == JobType::Attend ? v->talkDef : DefId{};
         ask.activity = job.type == JobType::Recreate ? job.activity : DefId{};
         ask.high = v->workHigh;
         ask.talking = v->talkWith != kNoEntity && v->talkSecondsLeft > 0;
@@ -509,6 +539,8 @@ void Sim::addMotions(Snapshot& out) const {
                     const CellRect r = reg.get<Footprint>(target).rect();  // what it watches, unless a table is beside it
                     motionFace(m, static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f - v->x,
                                static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f - v->y);
+                } else if (target != kNoEntity && reg.all_of<Position>(target)) {
+                    motionFace(m, reg.get<Position>(target).x - v->x, reg.get<Position>(target).y - v->y);  // whom it plays for
                 }
                 for (const Dir8 dir : {Dir8::N, Dir8::E, Dir8::S, Dir8::W}) {
                     const Dir8Step st = dir8Step(dir);

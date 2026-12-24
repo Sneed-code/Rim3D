@@ -758,6 +758,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                 j["recipient"] = entt::to_integral(c.recipient);
                 j["interaction"] = c.interaction;
                 j["outcome"] = c.outcome;
+            } else if constexpr (std::is_same_v<Type, SuggestConcubineCommand>) {
+                j["asker"] = entt::to_integral(c.asker);
+                j["other"] = entt::to_integral(c.other);
+                j["end"] = c.end;
+            } else if constexpr (std::is_same_v<Type, ConcubineRoleCommand>) {
+                j["pawn"] = entt::to_integral(c.pawn);
+                j["on"] = c.on;
             } else if constexpr (std::is_same_v<Type, SetWeatherCommand>) {
                 j["weather"] = c.weather;
                 j["hours"] = c.hours;
@@ -1754,6 +1761,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             return false;
         }
         c.thing = static_cast<Entity>(thing);
+        out.command = c;
+    } else if (type == "ConcubineRole") {
+        ConcubineRoleCommand c;
+        uint32_t pawn = entt::to_integral(kNoEntity);
+        if (!r.integer(j, "pawn", pawn, where) || !r.flag(j, "on", c.on, where)) {
+            return false;
+        }
+        c.pawn = static_cast<Entity>(pawn);
+        out.command = c;
+    } else if (type == "SuggestConcubine") {
+        SuggestConcubineCommand c;
+        uint32_t asker = entt::to_integral(kNoEntity);
+        uint32_t other = entt::to_integral(kNoEntity);
+        if (!r.integer(j, "asker", asker, where) || !r.integer(j, "other", other, where) || !r.flag(j, "end", c.end, where)) {
+            return false;
+        }
+        c.asker = static_cast<Entity>(asker);
+        c.other = static_cast<Entity>(other);
         out.command = c;
     } else if (type == "Interact") {
         InteractCommand c;
