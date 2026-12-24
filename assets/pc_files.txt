@@ -2769,3 +2769,8 @@
 955340	{codex}/_claude_concord/suits/ConcordTrooper_Torso/ConcordTrooper_Torso_LOD2.fbx	mks6fz-pc3/b
 204	{codex}/_claude_concord/suits/ConcordTrooper_Torso/suit.json	mks6fz-pc3/b
 24601224	{codex}/_claude_workers/Mech_Tunneler/Mech_Tunneler.glb	mks6fz-pc3/b
+11394708	assets/raw/children/Child_BoyEight.glb	au80ad/children
+9965316	assets/raw/children/Child_BoyTen.glb	au80ad/children
+9122680	assets/raw/children/Child_GirlNine.glb	au80ad/children
+9139108	assets/raw/children/Child_GirlSix.glb	au80ad/children
+55678568	{codex}/PartyGuess/PartyGuess.glb	iytdq6/party-guess.tar.gz
