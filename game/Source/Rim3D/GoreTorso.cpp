@@ -930,6 +930,7 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 	{
 		return false;
 	}
+	const FVector Up = (Frame.Line.Last() - Frame.Line[0]).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	// The four cuts: the pelvis's top at the hip bones' crests (a fifth of the way from the pelvis bone to the neck), the
 	// chest's bottom under the breasts, three even bands of belly between them.
 	const float Length = Frame.Along.Last();
