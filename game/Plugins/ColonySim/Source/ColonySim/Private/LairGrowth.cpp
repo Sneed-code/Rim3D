@@ -154,10 +154,12 @@ public:
         if (height <= 0.02f || n[2] > 0.8f) {
             return height;
         }
+        // Here to just over a head, there higher, or its lower edge would be a line round the room.
+        const float room = kGrowthHeadRoom + 1.8f * growthNoise({p[0], p[1], 0.0f}, 1.1f, 15);
         for (int k = 0; k < 4; ++k) {
             const GrowthVec q = growthAdd(p, n, height);
             const float up = q[2] - lair_.floorAt(q[0], q[1]);
-            const bool inWay = up < kGrowthHeadRoom && up > 0.05f && lair_.in(q[0], q[1]) > 0.22f;
+            const bool inWay = up < room && up > 0.05f && lair_.in(q[0], q[1]) > 0.22f;
             if (!inWay) {
                 return height;
             }
