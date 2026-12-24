@@ -49,6 +49,7 @@ void Sim::setUpRiding() {
     thrown_ = std::make_unique<ThrowSystem>(*things_, map_, *combat_, *health_, *aircraft_, *fighters_, *defs_, time_);
     thrown_->setEventLog(&events_);
     thrown_->setFalls(falls_.get());
+    thrown_->setSettle([this](Entity body, float z) { parkour_->settleOnTop(body, z); });
     parkour_->setTumble([this](Entity pawn, float vx, float vy) {
         // Head over heels, clear of the edge it went over.
         return thrown_->fling(pawn, std::fabs(vx) + std::fabs(vy) > 0.1f ? vx : 1.0f, vy, 0.5f, 0.6f, ThrowCause::Flight, kNoEntity);

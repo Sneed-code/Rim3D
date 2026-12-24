@@ -511,6 +511,17 @@ TEST_CASE("Landing: a lander shot down takes its people with it, falls, and leav
     const CellPos middle{rect.minX + rect.sizeX / 2, rect.minY + rect.sizeY / 2, 0};
     CHECK(sim.map().buildingAt(middle) == wreck->building);
     CHECK_FALSE(sim.map().walkable(middle));
+    // Loaded, the wreck is as solid as before: its hold is not opened as a standing lander's is (soak, home map 500 seed 515
+    // day 3: shots went on into the loaded one, and the two games went their own ways).
+    const SaveLoadResult again = loadSim(saveSim(sim), lndDefs());
+    LND_REQUIRE(again.sim != nullptr);
+    int unlike = 0;
+    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+            unlike += again.sim->map().obstacleDm(CellPos{x, y, 0}) != sim.map().obstacleDm(CellPos{x, y, 0}) ? 1 : 0;
+        }
+    }
+    CHECK(unlike == 0);
     // Taken apart, it is gone for good.
     sim.things().destroy(wreck->building);
     sim.stepMany(2);

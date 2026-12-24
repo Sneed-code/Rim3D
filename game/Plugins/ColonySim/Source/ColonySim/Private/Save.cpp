@@ -86,6 +86,7 @@
 #include "ColonySim/Roads.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Inspirations.h"
+#include "ColonySim/Trains.h"
 #include "ColonySim/Travel.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Mood.h"
@@ -863,6 +864,7 @@ struct SaveData {
     DevEventState devEvents;           // section "devEvents": what the developer menu made (docs/design/dev-events.md)
     std::vector<std::pair<Entity, uint32_t>> devSpawned;
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
+    std::vector<std::pair<Entity, double>> powerWatts;  // section "powerWatts": what each generator gives and consumer draws now
     Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -897,6 +899,8 @@ struct SaveData {
     AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
     FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
+    std::optional<TrainSystem::Saved> trains;  // section "trains": the trains on the map (railway.md)
+    std::vector<std::pair<int, float>> decks;  // section "decks": bridge cells and the height each deck lies at (roads-bridges.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -5895,6 +5899,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(k.size == 1 || k.size == 3 || k.size == 5, "the save file has a bad road crater");
         });
     });
+    // What flows now, so that a torn wire on a loaded game's first step is as live as it was (docs/design/power-wires.md).
+    ar.section("powerWatts", 1, [&] {
+        ar.list("watts", d.powerWatts, [&](std::pair<Entity, double>& w) {
+            ar.value("thing", w.first);
+            ar.value("watts", w.second);
+        });
+        ar.value("wiresLookAgain", d.wires.lookAgain);
+    });
     ar.section("wires", 1, [&] {  // hanging power wires (docs/design/power-wires.md)
         ar.value("nextId", d.wires.nextId);
         const auto anchor = [&](WireAnchor& a) {
@@ -6769,6 +6781,21 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad fast travel point");
         });
     });
+    ar.section("decks", 1, [&] {  // a bridge stays as high as it was built, whatever was dug or drained round it since (roads-bridges.md)
+        ar.list("decks", d.decks, [&](std::pair<int, float>& k) {
+            ar.value("cell", k.first);
+            ar.value("height", k.second);
+            ar.require(k.first >= 0 && std::isfinite(k.second), "the save file has a bad bridge deck");
+        });
+    });
+    ar.section("trains", 1, [&] {  // the trains as they last stood on the map (docs/design/railway.md)
+        ar.optional("trains", d.trains, [&](TrainSystem::Saved& t) {
+            ar.value("lookedAt", t.lookedAt);
+            ar.value("checked", t.checked);
+            ar.value("blocked", t.blocked);
+            ar.list("told", t.told, [&](int& id) { ar.value(nullptr, id); });
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -6975,6 +7002,8 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Bed* bed = reg.try_get<Bed>(e)) {
         out.bed = *bed;
+        // An owner destroyed this very step is struck off in the next one, and by loading (Sim::stateHash skips them too).
+        std::erase_if(out.bed->owners, [&](Entity owner) { return !reg.valid(owner); });
     }
     if (const Colonist* colonist = reg.try_get<Colonist>(e)) {
         out.colonist = *colonist;
@@ -8774,7 +8803,17 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     std::sort(d.devSpawned.begin(), d.devSpawned.end());
     d.dev = sim.dev_;
     d.fastTravel = sim.fastTravel_;
+    d.decks = sim.map_.decks();
+    if (sim.trains_) {
+        d.trains = sim.trains_->save();
+    }
     d.roads = sim.roads_->save();
+    for (const auto [e, part] : sim.things_->registry().view<const PowerPart>().each()) {
+        if (part.watts != 0.0) {
+            d.powerWatts.emplace_back(e, part.watts);
+        }
+    }
+    std::sort(d.powerWatts.begin(), d.powerWatts.end());
     d.wires = sim.wires_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -9072,6 +9111,14 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             const CellPos at = cellOf(*e.position);
             error = "the save has a building that no longer fits on the map: " + (e.thing ? e.thing->def : std::string("?")) + " at " +
                     std::to_string(at.x) + ", " + std::to_string(at.y) + ", level " + std::to_string(at.level);
+            return false;
+        }
+    }
+
+    // The bridges lie again: each deck at the height it had, not at the one it would be built at today.
+    for (const auto& [cell, height] : d.decks) {
+        if (!sim.map_.restoreDeck(cell, height)) {
+            error = "the save has a bridge deck off the map";
             return false;
         }
     }
@@ -9545,6 +9592,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.workFlights_->restore(d.workFlights);
+    if (sim.trains_ && d.trains) {
+        sim.trains_->restore(*d.trains);
+    }
     if (!sim.wires_->restore(d.wires, error)) {
         return false;
     }
@@ -9588,6 +9638,15 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.map_.restoreLevelState(d.levelled) || !sim.map_.restoreEarthState(d.earth)) {
         error = "the save has levelled ground off the map";
         return false;
+    }
+    sim.jobs_->earthLoaded();
+    for (const auto& [e, watts] : d.powerWatts) {
+        PowerPart* part = sim.things_->registry().valid(e) ? sim.things_->registry().try_get<PowerPart>(e) : nullptr;
+        if (part == nullptr || !std::isfinite(watts)) {
+            error = "the save has power in a thing that uses none";
+            return false;
+        }
+        part->watts = watts;
     }
     sim.power_->markDirty();
     sim.power_->update();
@@ -9656,6 +9715,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         sim.procgen_->dress().refreshAll(sim.map_, *sim.plants_, *sim.floors_);
     }
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it
+    sim.wires_->afterLoad();  // the power is known by now: which torn ends are live, and where people keep clear of them
     sim.pathfinder_.redoSearch();  // last: mined rock, roads and fires are all part of what a path pays for
     sim.events_.clear();
     return true;

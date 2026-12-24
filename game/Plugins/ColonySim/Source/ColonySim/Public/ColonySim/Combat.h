@@ -827,6 +827,9 @@ public:
     bool dualWieldAllowed() const { return dualWieldAllowed_; }
 
 private:
+    // trace() on one level only, never through the lair's mouth.
+    TraceHit traceOn(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn, CellPos skipCell, bool pawns,
+                     const DrawnAim* drawn, bool trees, const std::vector<Entity>* only, bool world) const;
     void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     bool dualWieldAllowed_ = false;

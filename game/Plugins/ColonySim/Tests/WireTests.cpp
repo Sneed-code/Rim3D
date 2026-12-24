@@ -352,6 +352,64 @@ TEST_CASE("Wires: a live torn end burns and stuns who touches it, and reaches fu
     CHECK(f.sim.wires().dangerLayer().empty());
 }
 
+TEST_CASE("Wires: nobody works beside a live torn end by themselves, who stands there steps off, and whom it knocks out lies clear of it") {
+    WireFixture f;
+    const WireLine l = wireLine(f);
+    f.run(2);
+    f.sim.wires().hurt(l.id, 1000.0f, 0.95f, "test");
+    f.run(2);
+    const WireTail tail = f.sim.wires().tail(*f.sim.wires().find(l.id), 0);
+    WIRE_REQUIRE(tail.live);
+    WIRE_REQUIRE(tail.onGround);
+    entt::registry& reg = f.sim.things().registry();
+    const CellPos on{static_cast<int>(std::floor(tail.tip.x)), static_cast<int>(std::floor(tail.tip.y)), 0};
+    // Things to haul, on the wire and well away from it, and two people who would, one of them standing on it.
+    f.sim.things().spawn("Steel", on, 20);
+    const Entity far = f.sim.things().spawn("Steel", CellPos{on.x, on.y + 12, 0}, 20);
+    f.sim.submit(CreateStockpileCommand{CellRect{on.x - 3, on.y + 16, 6, 3, 0}, StoragePriority::Normal});
+    const Entity stands = f.builder(on.x, on.y);
+    const Entity helper = f.builder(on.x + 2, on.y + 8);
+    for (const Entity pawn : {stands, helper}) {
+        f.sim.submit(SetWorkPriorityCommand{pawn, "Construction", 0});  // or they mend it
+    }
+    f.run(3000);  // the burn is tended first
+    CHECK(f.sim.wires().shocks() <= 1);
+    CHECK_FALSE(f.sim.wires().dangerAt(reg.get<Position>(stands).x, reg.get<Position>(stands).y, 0));
+    CHECK((!reg.valid(far) || reg.get<Position>(far).y > static_cast<float>(on.y + 14)));  // the rest of the work goes on
+
+    // Somebody whose legs hardly carry them is knocked out by it: thrown clear, shocked no more, and helped without anybody
+    // else being hurt.
+    const Entity weak = f.builder(on.x, on.y + 6);
+    f.sim.submit(SetWorkPriorityCommand{weak, "Construction", 0});
+    const Health& health = reg.get<Health>(weak);
+    const std::vector<std::string> parts = f.sim.health().partLabels(reg.get<Thing>(weak).def);
+    Rng rng(3);
+    for (const char* leg : {"left leg", "right leg"}) {
+        const auto part = static_cast<int>(std::find(parts.begin(), parts.end(), leg) - parts.begin());
+        for (int n = 0; n < 60 && !health.downed; ++n) {
+            const Health before = health;
+            f.sim.health().applyDamage(weak, f.sim.health().damageTypeId("Blunt"), 1.0f, part, rng);
+            if (health.downed) {
+                reg.get<Health>(weak) = before;  // one blow less
+                break;
+            }
+        }
+    }
+    CHECK_FALSE(health.downed);
+    for (int i = 0; i < 60 && !health.downed && !health.dead; ++i) {
+        reg.get<Position>(weak) = Position{tail.tip.x, tail.tip.y, 0};
+        f.run(95);
+    }
+    f.run(300);
+    const uint64_t after = f.sim.wires().shocks();
+    CHECK(health.downed);
+    CHECK_FALSE(health.dead);
+    CHECK_FALSE(f.sim.wires().dangerAt(reg.get<Position>(weak).x, reg.get<Position>(weak).y, 0));
+    f.run(1500);
+    CHECK(f.sim.wires().shocks() == after);
+    CHECK_FALSE(health.dead);
+}
+
 TEST_CASE("Wires: a wire torn over an upper floor lies on that floor, and not past its edge") {
     WireFixture f;
     for (const int x : {11, 15, 24, 27}) {  // walls that carry it
@@ -424,6 +482,25 @@ TEST_CASE("Wires: a blast, a falling tree, a fire and a lost pole each bring one
             copper += thing.def == f.sim.wires().material() ? stack.count : 0;
         }
         CHECK(copper >= in / 2);
+    }
+    SUBCASE("both ends gone, one after the other: the copper lies in the same place in a loaded game") {
+        // The played game knew how big the first one had been, a loaded one didn't (soak, jungle 384 seed 603 day 3).
+        WireFixture f;
+        const Entity generator = f.put("WoodFiredGenerator", 10, 10);  // 2 by 2 cells
+        const Entity post = f.put("PowerPost", 22, 10);
+        const uint32_t id = f.strung(22, 10, 10, 10);
+        WIRE_REQUIRE(id != 0);
+        f.run(2);
+        f.sim.things().destroy(generator);
+        f.run(3);
+        SaveLoadResult loaded = loadSim(saveSim(f.sim), wireDefs());
+        WIRE_REQUIRE(loaded.sim != nullptr);
+        for (Sim* sim : {&f.sim, loaded.sim.get()}) {
+            sim->things().destroy(post);
+            sim->stepMany(3);
+            CHECK(sim->wires().find(id) == nullptr);
+        }
+        CHECK(saveSim(*loaded.sim) == saveSim(f.sim));
     }
     SUBCASE("something built into it") {
         WireFixture f;
@@ -531,6 +608,62 @@ TEST_CASE("Wires: saves, hashes and replays keep them") {
         return w != nullptr && w->a == CellPos{25, 10, 0} && w->b == CellPos{25, 22, 0};
     });
     CHECK(found);
+}
+
+TEST_CASE("Wires: a crowd round a live torn end gets away from it, and nobody sleeps, eats or builds beside it") {
+    // Five who came to put out a fire stood round one, shocked again each time the stun was over, until some were dead (soak, jungle 384 seed 604).
+    WireFixture f;
+    const WireLine l = wireLine(f);
+    f.run(2);
+    f.sim.wires().hurt(l.id, 1000.0f, 0.95f, "test");
+    f.run(2);
+    const WireTail tail = f.sim.wires().tail(*f.sim.wires().find(l.id), 0);
+    WIRE_REQUIRE(tail.live);
+    WIRE_REQUIRE(tail.onGround);
+    entt::registry& reg = f.sim.things().registry();
+    const CellPos on{static_cast<int>(std::floor(tail.tip.x)), static_cast<int>(std::floor(tail.tip.y)), 0};
+    // The only bed and the only meals lie beside it.
+    f.sim.things().spawn("MealSimple", CellPos{on.x, on.y, 0}, 10);
+    f.sim.things().spawn("Bed", CellPos{on.x, on.y + 1, 0});
+    std::vector<Entity> crowd;
+    for (const float side : {-0.3f, -0.15f, 0.0f, 0.15f, 0.3f}) {
+        const Entity pawn = f.builder(on.x, on.y);
+        reg.get<Position>(pawn) = Position{tail.tip.x + side, tail.tip.y - side, 0};
+        f.sim.submit(SetWorkPriorityCommand{pawn, "Construction", 0});  // or they mend it
+        reg.get<Needs>(pawn).food = 0.15f;
+        reg.get<Needs>(pawn).rest = 0.1f;
+        crowd.push_back(pawn);
+    }
+    f.run(4 * 3600);
+    CHECK(f.sim.wires().shocks() <= 15);
+    for (const Entity pawn : crowd) {
+        CHECK_FALSE(reg.get<Health>(pawn).dead);
+        CHECK_FALSE(reg.get<Health>(pawn).downed);
+        CHECK_FALSE(f.sim.wires().dangerAt(reg.get<Position>(pawn).x, reg.get<Position>(pawn).y, 0));
+    }
+}
+
+TEST_CASE("Wires: a live torn end is as live on the first step after loading, and wires wait for the same looks") {
+    WireFixture f;
+    const WireLine l = wireLine(f);
+    f.run(2);
+    f.sim.wires().hurt(l.id, 1000.0f, 0.95f, "test");
+    f.run(2);
+    const WireTail tail = f.sim.wires().tail(*f.sim.wires().find(l.id), 0);
+    WIRE_REQUIRE(tail.live);
+    WIRE_REQUIRE(tail.onGround);
+    f.sim.things().spawn("Human", CellPos{static_cast<int>(std::floor(tail.tip.x)), static_cast<int>(std::floor(tail.tip.y)), 0});
+    const std::vector<uint8_t> bytes = saveSim(f.sim);
+    SaveLoadResult loaded = loadSim(bytes, wireDefs());
+    WIRE_REQUIRE(loaded.sim != nullptr);
+    CHECK(saveSim(*loaded.sim) == bytes);
+    CHECK(loaded.sim->wires().tail(*loaded.sim->wires().find(l.id), 0).live);
+    CHECK_FALSE(loaded.sim->wires().dangerLayer().empty());
+    f.run(1);
+    loaded.sim->step();
+    CHECK(f.sim.wires().shocks() == 1);
+    CHECK(loaded.sim->wires().shocks() == 1);
+    CHECK(saveSim(*loaded.sim) == saveSim(f.sim));
 }
 
 TEST_CASE("Wires: several hundred cost little") {

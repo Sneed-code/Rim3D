@@ -48,16 +48,15 @@ constexpr float kMedReach = 1.8f;
 // How often (game seconds) a pawn on a droppable job looks for emergency work.
 constexpr int64_t kMedEmergencyEvery = 10;
 
+// Another level counts as some way further (levels.md), so nobody tends or lifts somebody through a floor.
 float medDistSq(const Position& a, const Position& b) {
-    const float dx = a.x - b.x;
-    const float dy = a.y - b.y;
-    return dx * dx + dy * dy;
+    return levelDistSq(a.x - b.x, a.y - b.y, a.level - b.level);
 }
 
 float medDistSq(const Position& a, CellPos c) {
     const float dx = a.x - (static_cast<float>(c.x) + 0.5f);
     const float dy = a.y - (static_cast<float>(c.y) + 0.5f);
-    return dx * dx + dy * dy;
+    return levelDistSq(dx, dy, a.level - c.level);
 }
 
 }  // namespace
@@ -133,10 +132,10 @@ bool JobSystem::thinkEmergency(Entity pawn, Job& out) {
     if (needs != nullptr && (needs->rest < rules_.restTiredBelow || needs->food < rules_.foodRavenousBelow)) {
         return false;
     }
-    const Position& at = reg.get<Position>(pawn);
     bool someone = false;
     for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-        if (patient == pawn || pos.level != at.level || health.dead || !reg.all_of<Worker>(patient) || reg.all_of<ColonyMech>(patient)) {
+        (void)pos;
+        if (patient == pawn || health.dead || !reg.all_of<Worker>(patient) || reg.all_of<ColonyMech>(patient)) {
             continue;
         }
         const Faction* faction = reg.try_get<Faction>(patient);
@@ -192,7 +191,7 @@ bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
 bool JobSystem::tooRiskyToReach(Entity pawn, Entity patient) const {
     const Position* at = things_.registry().try_get<Position>(patient);
     return dangerNear_ && at != nullptr && pawn != patient && !lyingInBed(patient) &&
-           (fieldCare_ == nullptr || fieldCare_->dutyWorkType(pawn) < 0) && dangerNear_(at->x, at->y);
+           (fieldCare_ == nullptr || fieldCare_->dutyWorkType(pawn) < 0) && dangerNear_(*at);
 }
 
 bool JobSystem::needsRescue(Entity pawn) const {
@@ -247,7 +246,7 @@ bool JobSystem::findPatientBed(Entity patient, Entity helper, bool medicalOnly, 
                 continue;
             }
             const CellPos c{rect.minX + i % rect.sizeX, rect.minY + i / rect.sizeX, rect.level};
-            if (c.level != at.level || !map_.walkable(c) || bedOccupied(c, patient) ||
+            if (!map_.walkable(c) || bedOccupied(c, patient) ||
                 reservedByOther(JobTarget{kNoEntity, c}, helper) || avoiding(helper, JobTarget{candidate, CellPos{}}) ||
                 !canReach(from, c)) {
                 continue;

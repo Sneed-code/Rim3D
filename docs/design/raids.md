@@ -80,7 +80,9 @@ Berserk break counts as an enemy too ([mental-breaks.md](mental-breaks.md)).
 
 **Strays call up only those near them** (ours; RimWorld has no automatic alarm). When every spotted enemy is an animal or a roused guard of
 an old place, only colonists within `sightRange` (60 m) of one are called up; the rest work on. One scout in sight of a temple's guards
-kept 98 of 123 people on the line for a day (soak). Raiders, and an alarm the player sounds, still call everybody.
+kept 98 of 123 people on the line for a day (soak). Whoever would only run from an
+animal (see "Unarmed colonists run"), and whoever is on its way to somebody hurt, is called up only once it is within `keepWorkingRadius`
+(20 m), and let go again beyond 60 m: one beetle left in the lair kept the helpers away until four people had bled to death (soak). Raiders, and an alarm the player sounds, still call everybody.
 
 While the alarm is on, every colonist that isn't drafted or controlled by the player does what its
 `DefensePlan` says (`SetDefenseRoleCommand`; none is a Defender):

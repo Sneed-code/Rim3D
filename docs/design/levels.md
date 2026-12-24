@@ -117,13 +117,19 @@ no levels):
   (`Mover::walkTo` with the other end as its only waypoint); the movement system climbs a controlled pawn only while it
   climbs, and `DirectMove` is ignored until it stands at the other end. A dodge roll is refused on the way.
 
+**No way down.** A colonist on an upper floor that no stairs, ladder or climbable wall leads down from (the stairs were shot away, or they fell or flew
+there) eats what is up there, otherwise waits, and within a minute walks to the nearest edge, hangs from it and lets go (`ParkourSystem::comeDown`,
+`JobSystem::setCutOff`). Prisoners, fighters and the one the player steers stay.
+
 ## Work across levels (M2)
 
 - **Stockpiles** can be made on upper floors (`Zones` keeps a layer per level used).
 - **Doors** work upstairs as on the ground (their own region, opening, rooms).
 - These look across levels for their nearest target, counting each level between as `kLevelDetourM`
   = 10 m more (`levelDistSq`; ours): hauling to stockpiles, delivering materials, building frames,
-  taking buildings down, food to eat, and a bed to sleep in. Every other work scanner still looks only
+  taking buildings down, food to eat, a bed to sleep in, and looking after people: tending, rescue, sick beds,
+  feeding patients and prisoners, taking prisoners and talking to them (nobody bleeds out upstairs, or in the insect
+  lair once the insects near them are gone). Every other work scanner still looks only
   on the pawn's own level (`pos.level != at.level`) until a task needs it.
 
 ## Systems that are still ground-only

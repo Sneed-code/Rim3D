@@ -698,6 +698,9 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
         }
         return false;
     };
+    if (!things_.spawned(pawn)) {
+        return fail("that is not a pawn on the map");
+    }
     // A weapon kind still on the old swing has only its running lunge here (sneed 2026-11-28).
     const bool lungeOnly = movesetOf(pawn) == nullptr;
     // The thrust (sneed 2026-11-29): a weapon with none can't thrust (the press does nothing); a body on the ground gets
@@ -1887,6 +1890,15 @@ void MeleeSystem::soulsShieldRoom() {
         return;
     }
     std::sort(order_.begin(), order_.end());
+    // In id order, not the view's (another one after loading a save): each push moves the bearer too, so the order in which
+    // three bodies in a crowd are eased off decides where they end up (soak, swamp seed 939 day 2).
+    std::vector<Entity> others;
+    for (const auto [other, thing, op] : reg.view<const Thing, const Position>().each()) {
+        if (thing.category == ThingCategory::Pawn) {
+            others.push_back(other);
+        }
+    }
+    std::sort(others.begin(), others.end());
     const auto pushable = [&](Entity e) {
         return reg.valid(e) && things_.spawned(e) && reg.all_of<Position, Posture>(e) && soulsAble(reg, e) &&
                !combat_.rollLocked(e);
@@ -1905,10 +1917,11 @@ void MeleeSystem::soulsShieldRoom() {
         }
         gx /= gl;
         gy /= gl;
-        for (const auto [other, thing, op] : reg.view<const Thing, Position>().each()) {
-            if (other == pawn || thing.category != ThingCategory::Pawn || !pushable(other)) {
+        for (const Entity other : others) {
+            if (other == pawn || !pushable(other)) {
                 continue;
             }
+            Position& op = reg.get<Position>(other);
             Position& a = reg.get<Position>(pawn);
             if (op.level != a.level) {
                 continue;

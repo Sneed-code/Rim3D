@@ -399,6 +399,12 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             a.newVy = a.vy;
             continue;
         }
+        if (a.level == 0 && mover.arrived() && !map.inBounds(here)) {
+            // Out past the map's edge OutlandSystem walks it. Its speed there isn't momentum to coast on here too: it went at
+            // twice its pace, and coasted into the rock at the map's edge, for good (soak, jungle 384 seed 604 day 0).
+            a.vx = 0.0f;
+            a.vy = 0.0f;
+        }
         // Working standing still, knocked down by a blast or stunned: it stays where it is. Others still steer around it.
         const float ride = ridePace_ ? ridePace_(a.entity) : -1.0f;  // on a mount: its pace
         const bool rides = ride >= 0.0f;

@@ -394,6 +394,33 @@ TEST_CASE("Clusters: each machine does its work on the map, and stops when it is
     }
 }
 
+TEST_CASE("Clusters: a cluster taken off the map stops heating the air at once, as in a loaded game") {
+    auto sim = clusterSim(3, 128);
+    ClusterState state = sim->clusters().state();
+    MechCluster cluster;
+    cluster.id = 1;
+    cluster.phase = ClusterPhase::Asleep;
+    cluster.centre = CellPos{20, 20, 0};
+    cluster.radius = 6;
+    cluster.landed = 1;
+    state.nextId = 2;
+    state.clusters.push_back(cluster);
+    sim->clusters().restore(state);
+    const Entity machine = clusterPut(*sim, "ClimateAdjuster", CellPos{20, 20, 0}, 1);
+    CLUSTER_REQUIRE(machine != kNoEntity);
+    sim->stepMany(60);
+    CHECK(std::fabs(sim->clusters().temperatureOffset()) == 10.0);
+    sim->clusters().forgetAll({1}, {});
+    CHECK(sim->clusters().temperatureOffset() == 0.0);
+    sim->stepMany(60);
+    CHECK(sim->clusters().temperatureOffset() == 0.0);
+    SaveLoadResult loaded = loadSim(saveSim(*sim), clusterDefs());
+    CLUSTER_REQUIRE(loaded.sim != nullptr);
+    sim->stepMany(600);
+    loaded.sim->stepMany(600);
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+}
+
 TEST_CASE("Clusters: the low shield stops bullets, the high shield stops shells, and a pulse takes them down") {
     auto sim = clusterSim(3, 160);
     ClusterState state = sim->clusters().state();
