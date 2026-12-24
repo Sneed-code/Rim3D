@@ -212,7 +212,7 @@ def flame_tree(b, r, age):
 def breadfruit(b, r, age):
     h, R, clear, rx, rz = {"young": (3.5, 0.04, 1.2, 1.1, 1.0), "grown": (12, 0.24, 4, 4.3, 3.6), "old": (16, 0.34, 5.5, 5.8, 4.4)}[age]
     big = h > 6
-    tree(b, r, h, R, clear, rx, rz, "s_fig", 1.5 if big else 1.0, "bark_platanus", pads=20 if big else 7, points=600 if big else 130, step=0.45 if big else 0.3)
+    tree(b, r, h, R, clear, rx, rz, "s_fig", 1.05 if big else 0.75, "bark_platanus", pads=28 if big else 9, points=1100 if big else 230, step=0.45 if big else 0.3)
 
 
 @recipe("SeaHibiscus", "young grown old dying", 2)

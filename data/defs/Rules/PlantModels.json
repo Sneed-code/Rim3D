@@ -139,14 +139,14 @@
           {"mesh": "SM_BracketFungi_old_2", "top": 0.582, "bottom": -0.014, "radius": 0.321, "tris": [880, 880, 880, 880], "materials": ["bark_pdvv2"]}]}},
     "Breadfruit": {"attach": "Ground", "ages": {
         "young": [
-          {"mesh": "SM_Breadfruit_young_0", "top": 3.975, "bottom": -0.353, "radius": 1.873, "tris": [1354, 608, 154, 60], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
-          {"mesh": "SM_Breadfruit_young_1", "top": 4.409, "bottom": -0.356, "radius": 2.385, "tris": [1664, 762, 178, 84], "materials": ["bark_bark_platanus", "leaf_s_fig"]}],
+          {"mesh": "SM_Breadfruit_young_0", "top": 3.712, "bottom": -0.353, "radius": 1.742, "tris": [1234, 592, 146, 52], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
+          {"mesh": "SM_Breadfruit_young_1", "top": 4.349, "bottom": -0.356, "radius": 2.08, "tris": [1114, 476, 130, 44], "materials": ["bark_bark_platanus", "leaf_s_fig"]}],
         "grown": [
-          {"mesh": "SM_Breadfruit_grown_0", "top": 13.559, "bottom": -0.401, "radius": 6.662, "tris": [8832, 3368, 802, 356], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
-          {"mesh": "SM_Breadfruit_grown_1", "top": 13.301, "bottom": -0.381, "radius": 6.917, "tris": [9244, 3560, 826, 372], "materials": ["bark_bark_platanus", "leaf_s_fig"]}],
+          {"mesh": "SM_Breadfruit_grown_0", "top": 11.856, "bottom": -0.401, "radius": 6.054, "tris": [10564, 4152, 940, 420], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
+          {"mesh": "SM_Breadfruit_grown_1", "top": 12.889, "bottom": -0.381, "radius": 5.918, "tris": [13188, 5190, 1194, 516], "materials": ["bark_bark_platanus", "leaf_s_fig"]}],
         "old": [
-          {"mesh": "SM_Breadfruit_old_0", "top": 18.098, "bottom": -0.407, "radius": 8.769, "tris": [14932, 5818, 1354, 580], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
-          {"mesh": "SM_Breadfruit_old_1", "top": 16.095, "bottom": -0.402, "radius": 7.944, "tris": [14204, 5506, 1304, 524], "materials": ["bark_bark_platanus", "leaf_s_fig"]}]}},
+          {"mesh": "SM_Breadfruit_old_0", "top": 16.322, "bottom": -0.407, "radius": 8.235, "tris": [20038, 7828, 1878, 772], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
+          {"mesh": "SM_Breadfruit_old_1", "top": 15.801, "bottom": -0.402, "radius": 8.095, "tris": [18928, 7230, 1676, 732], "materials": ["bark_bark_platanus", "leaf_s_fig"]}]}},
     "BreathingRoots": {"attach": "Ground", "still": true, "ages": {
         "grown": [
           {"mesh": "SM_BreathingRoots_grown_0", "top": 0.352, "bottom": -0.053, "radius": 0.377, "tris": [384, 256, 192, 192], "materials": ["bark_bark_willowm"]},

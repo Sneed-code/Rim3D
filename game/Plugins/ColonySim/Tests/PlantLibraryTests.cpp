@@ -215,7 +215,9 @@ TEST_CASE("plant library: ground cover knows open ground, shade and a forest's e
     };
     const auto open = plantLibCensus("GroundCoverOpen", kPlantLibGap, 80.0f);
     const auto shade = plantLibCensus("GroundCoverShade", kPlantLibForest, 80.0f);
-    const auto edge = plantLibCensus("GroundCoverEdge", kPlantLibGap, 80.0f, 0.0f, 7, PlantAge::Young);
+    PlantSite border = kPlantLibGap;
+    border.shade = 0.35f;  // half under the trees
+    const auto edge = plantLibCensus("GroundCoverEdge", border, 80.0f, 0.0f, 7, PlantAge::Young);
     CHECK(open.size() >= 3);
     CHECK(shade.size() >= 5);
     CHECK(edge.size() >= 5);

@@ -36,6 +36,7 @@ ap.add_argument("--floor", default="brown_mud_leaves_01", help="under trees")
 ap.add_argument("--open", default="forrest_ground_01", help="where no tree stands")
 ap.add_argument("--wind", type=float, default=0, help="strength; --time says when")
 ap.add_argument("--time", type=float, default=0)
+ap.add_argument("--film", type=int, default=0, help="this many pictures, 1/12 s apart, out0000.jpg and on; needs --wind")
 ap.add_argument("--texture", default="2048")
 ap.add_argument("--person", nargs=2, type=float, help="a 1.75 m post figure for size at this spot")
 o = ap.parse_args()
@@ -67,6 +68,7 @@ if o.wind:
     INFO = {e["mesh"]: (s["attach"], e, "still" in s) for s in LIB.values() for a in s["ages"].values() for e in a}
 
 CACHE = {}
+SWAYS = []  # mesh, its still vertices in cm, which are leaf, delay, wind settings
 
 
 def glb(mesh, lod, key=None):
@@ -102,13 +104,16 @@ def glb(mesh, lod, key=None):
         attach, e, still = INFO[mesh]
         s = WIND.settings((e["top"] - e["bottom"] if attach == "CanopyHang" else e["top"]) * 100, attach, still)
         leaf = np.concatenate([np.full(len(v), m.startswith("leaf")) for v, m in zip(V, mats)])
-        V = [np.concatenate(V) + WIND.offset(np.concatenate(V) * 100, leaf, o.time + (key or 0) * 1.7, s, o.wind) / 100]
+        still_cm = np.concatenate(V) * 100
+        V = [(still_cm + WIND.offset(still_cm, leaf, o.time + (key or 0) * 1.7, s, o.wind)) / 100]
 
     class B:
         pass
     B.mats, arrays = mats, tuple(np.concatenate(q) for q in (V, N, U, F, M))
     B.arrays = staticmethod(lambda: arrays)
     CACHE[(mesh, lod, key)] = R.mesh(B, o.library + "/textures", mesh)
+    if WIND and mesh in INFO:
+        SWAYS.append((CACHE[(mesh, lod, key)], still_cm, leaf, (key or 0) * 1.7, s))
     return CACHE[(mesh, lod, key)]
 
 
@@ -216,4 +221,13 @@ if o.person:
 R.sun((o.sun[0], -o.sun[1], o.sun[2]), o.sun[3], angle=o.sun[4])
 R.camera((cam[0], -cam[1], cam[2]), (look[0], -look[1], look[2]), lens=o.lens)
 print("plants", made, "Mtris", round(tris / 1e6, 1), "meshes", len(CACHE), flush=True)
-R.shoot(os.path.abspath(o.out))
+if o.film:
+    sc.render.use_persistent_data = True
+    for i in range(o.film):
+        for me, still_cm, leaf, late, s in SWAYS:
+            moved = (still_cm + WIND.offset(still_cm, leaf, o.time + i / 12 + late, s, o.wind)) / 100
+            me.vertices.foreach_set("co", moved.astype(np.float32).ravel())
+            me.update()
+        R.shoot(f"{os.path.abspath(o.out)[:-4]}{i:04d}.jpg")
+else:
+    R.shoot(os.path.abspath(o.out))
