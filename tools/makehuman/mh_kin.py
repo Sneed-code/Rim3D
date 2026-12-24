@@ -3,7 +3,8 @@
 tools/kin/shapes.py wrote, for each kin and body, how the skin's points move (assets/raw/kin/kin_<kin>_<body>.npz, private: made
 from animal models). Here they become ordinary morph files on the base just built, in seconds and without a Blender build:
 
-  Kin<Kin>Head, Kin<Kin>Body, KinHands, KinFeet   the shapes (hands and feet are the same for every kin)
+  Kin<Kin>Head, Kin<Kin>Body, KinHands, KinFeet   the shapes (hands and feet are the same for every furred kin;
+                                       OWN_PAWS have theirs: KinLizardHands. A kin whose body is the pawn's own has no Body)
   Kin<Kin>_<unit>                      what an ARKit face unit does differently on that head; the game gives it the kin's
                                        weight times the unit's, so the pawn's own face system moves the animal's face
 
@@ -15,7 +16,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "..", "..", "assets", "raw", "kin")
-KINS = ("panther", "wolf", "fox")
+KINS = ("panther", "wolf", "fox", "lizard")
+OWN_PAWS = ("lizard",)  # those with bScales in KinArt.h
 NEAR = 4e-4  # metres: a point further from its partner than this is another point
 
 
@@ -83,7 +85,7 @@ def shapes(plain, kin, log=print):
             # The animal has teeth of its own and no lashes or brows: the pawn's are drawn together inside the head.
             head[name] = np.repeat(((kin["c"] + np.array([0.0, 0.06, 0.0]) - shift) / size)[None], len(p), 0).astype(np.float32).ravel()
     out = {"Head": head, "Hands": {body: moved("KinHands")}, "Feet": {body: moved("KinFeet")}}
-    if "KinBody_i" in kin:
+    if "KinBody_i" in kin and len(kin["KinBody_i"]):
         out["Body"] = {body: moved("KinBody")}
     for unit in kin["faces"]:
         out["_" + str(unit)] = {body: moved("Face_" + str(unit))}
@@ -104,6 +106,36 @@ def follow(points, skin, moves, several=8):
         for o, m in zip(out, moves):
             o[a:a + 400] = (m[i] * w[..., None]).sum(1)
     return out
+
+
+def on_crown(points, skin):
+    """A hat or helmet: it reaches over the top of the head and no lower than the neck."""
+    top = float(skin[:, 2].max())
+    return points[:, 2].max() > top and points[:, 2].min() > top - 0.30
+
+
+def fitted(points, step, skin, least=0.004):
+    """Headgear on another head keeps its shape: one stretch, turn and shift for the whole piece (the best fit to where its points
+    went), made larger until no skin comes through. `skin` is the changed body. Metres; returns the step of each point."""
+    middle = points.mean(0)
+    p = np.c_[points - middle, np.ones(len(points))]
+    turn = np.linalg.lstsq(p, points + step, rcond=None)[0]
+    new = p @ turn
+    centre = new.mean(0) - [0, 0, 0.03]
+    # In each direction from the middle of the head, how much further out the skin is than the piece.
+    near = skin[(np.abs(skin - centre) < 0.25).all(1) & (skin[:, 2] > new[:, 2].min())] - centre
+    if not len(near):
+        return new - points
+    way = (new - centre) / np.linalg.norm(new - centre, axis=1, keepdims=True)
+    far = np.linalg.norm(near, axis=1)
+    facing = (near / far[:, None]) @ way.T
+    best = facing.argmax(1)
+    under = facing.max(1) > 0.99  # skin the piece really covers
+    if not under.any():
+        return new - points
+    out = np.linalg.norm(new - centre, axis=1)[best[under]]
+    larger = float(np.clip(((far[under] + least) / out).max(), 1.0, 1.25))
+    return centre + (new - centre) * larger - points
 
 
 def add_worn(plain_npz, morphs, base, folder, log=print):
@@ -127,7 +159,10 @@ def add_worn(plain_npz, morphs, base, folder, log=print):
             if part_of(worn):
                 continue
             p = np.asarray(flat, dtype=np.float64).reshape(-1, 3)
-            for d, step in zip(data.values(), follow(p, own, moves)):
+            hat = body and on_crown(p, own)
+            for d, move, step in zip(data.values(), moves, follow(p, own, moves)):
+                if hat and np.abs(step).max() > 1e-6:
+                    step = fitted(p, step, own + move)
                 d[worn] = (p + step).astype(np.float32).ravel()
     for morph, d in data.items():
         made[morph] = os.path.join(folder, morph + ".npz")
@@ -157,7 +192,7 @@ def add(plain_npz, morphs, base, folder, log=print):
             continue
         with np.load(path) as kin:
             for part, data in shapes(plain, kin, log).items():
-                morph = "Kin" + part if part in ("Hands", "Feet") else "Kin" + name.capitalize() + part
+                morph = "Kin" + part if part in ("Hands", "Feet") and name not in OWN_PAWS else "Kin" + name.capitalize() + part
                 if morph in made:
                     continue
                 made[morph] = os.path.join(folder, morph + ".npz")

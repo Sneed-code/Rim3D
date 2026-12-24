@@ -161,6 +161,11 @@ A downed body that crawls leaves a smeared trail (a smear decal every 30 cm of c
 60 cm past its pool's edge the old pool stops growing and a new one starts under it (third PC look, 2026-11-20: she
 crawled 2 m off her pool, and from 12 m only that patch showed).
 
+**Fur, scales and feathers** (2026-12-24): the mask belongs to the plain body, so a hit on a muzzle or a big build is moved to where that skin
+lies on the plain body (`ReadShape`, `ToPlain`), and grown parts read the same mask through their own materials (`GrownMaterials::AddGore`).
+In fur the blood goes darker and follows the hairs (`Grain` in `SkinBloodMaterial.h`); bare skin is unchanged. The blood layer is always put on top
+of coat and scales (`PutOnTop`), whatever order the art steps ran in.
+
 ## Assets
 
 `UnrealEditor-Cmd.exe Rim3D.uproject -run=BloodArt` (game/Source/Rim3DEditor/BloodArtCommandlet.cpp) makes

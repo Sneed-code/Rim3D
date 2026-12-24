@@ -27,6 +27,8 @@ from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 
 # Creator morphs that do not change a garment's shape.
 SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital")
+# A race's ears and its bare hands and feet (off under gloves and shoes): only its head (collars) and body reach the clothes.
+SKIP_RACE = ("Ears", "Hands", "Feet")
 # Settings that only matter for the body's own export (and cost time).
 BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "smooth_outline", "skin_normal_strength", "save_blend")
 
@@ -180,7 +182,7 @@ def main():
         morphs = {}
         todo = []
         for morph, change in ({} if cover_only else base["morphs"]).items():
-            if morph.startswith(SKIP_PREFIXES):
+            if morph.startswith(SKIP_PREFIXES) or (morph.startswith("Race") and morph.endswith(SKIP_RACE)):
                 continue
             variant = merge(cfg, change)
             variant["out"] = os.path.join(work, morph, morph + ".fbx")

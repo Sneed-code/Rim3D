@@ -57,6 +57,69 @@ def joints_carry(rig, meshes, builds, left_sign=1.0, log=print):
     log("builds: joints carry", ", ".join(builds))
 
 
+FINGERS = ("index", "middle", "ring", "pinky")
+
+
+def reach_moves(joints, x, reach):
+    """How far the game's skeleton (FMakeHumanSuitNode) moves a point that hangs on each bone, for a race's `reach` (mh_races.py),
+    one side: {bone: (points, 3)} for the points `x`, and which shape holds it. `joints` are the resting joints without their
+    side; a bone not named moves with the nearest one above it that is."""
+    import numpy as np
+    long, hand, finger = reach["armLength"] - 1, reach["hand"], reach["finger"] - 1
+    s, e, w = joints["upperarm"], joints["lowerarm"], joints["hand"]
+    out = np.array([np.sign(s[0]) * reach["arm"], 0.0, 0.0])
+
+    def along(a, b):
+        d = (b - a) / np.linalg.norm(b - a)
+        return np.outer((x - a) @ d, d) * long
+    body = {"upperarm": out + along(s, e), "lowerarm": out + (e - s) * long + along(e, w), "hand": out + (w - s) * long + 0 * x}
+    hands = {"hand": (x - w) * (hand - 1)}
+    for f in FINGERS:
+        one, two, three = (joints[f"{f}_0{i}"] for i in (1, 2, 3))
+        hands[f + "_02"] = hands["hand"] + (two - one) * hand * finger
+        hands[f + "_03"] = hands[f + "_02"] + (three - two) * hand * finger
+    return {"Body": body, "Hands": hands, "Feet": {"foot": (x - joints["foot"]) * (reach["foot"] - 1)}}
+
+
+def races_carry(rig, meshes, races, log=print):
+    """Takes out of the races' shapes what the skeleton does of them: longer arms and fingers, bigger hands and feet."""
+    import numpy as np
+    world = np.array(rig.matrix_world)
+    for o in meshes:
+        keys = o.data.shape_keys
+        if not keys or not any(k.name.startswith("Race") for k in keys.key_blocks):
+            continue
+        n = len(o.data.vertices)
+        m = np.array(o.matrix_world)
+        co = np.empty(n * 3, dtype=np.float32)
+        keys.key_blocks[0].data.foreach_get("co", co)
+        x = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+        back = np.linalg.inv(m[:3, :3])
+        chains = {}
+        for race, reach in races.items():
+            for part in ("Body", "Hands", "Feet"):
+                key = keys.key_blocks.get(race + part)
+                if key is None:
+                    continue
+                move = np.zeros((n, 3))
+                for side in "lr":
+                    joints = {b.name[:-2]: world[:3, :3] @ np.array(b.head_local) + world[:3, 3] for b in rig.data.bones if b.name.endswith("_" + side)}
+                    if not all(j in joints for j in ("upperarm", "lowerarm", "hand", "foot", "pinky_03")):
+                        continue
+                    moves = reach_moves(joints, x, reach)[part]
+                    # Each bone's own share: its chain's less the chains further down that move differently.
+                    for bone in moves:
+                        if bone + side not in chains:
+                            chains[bone + side] = chain_weights(rig, o, bone + "_" + side)
+                    above = {"lowerarm": "upperarm", **({"hand": "lowerarm"} if part == "Body" else {})}
+                    for bone, d in moves.items():
+                        up = above.get(bone) or (bone[:-1] + "2" if bone.endswith("_03") else "hand" if bone.endswith("_02") else None)
+                        move += chains[bone + side][:, None] * (d - (moves[up] if up else 0.0))
+                key.data.foreach_get("co", co)
+                key.data.foreach_set("co", (co.reshape(-1, 3) - move @ back.T).astype(np.float32).reshape(-1))
+    log("races: the skeleton carries the arms, hands and feet of", ", ".join(races))
+
+
 # ---------------------------------------------------------------- cloth over the big builds
 # A garment point keeps its spot on the skin and its distance off it (mh_common.follow_skin_morphs), but a garment's faces are
 # larger than the skin's: over a shape that bulges more than the body they were made on, the middle of a face sinks in. So
