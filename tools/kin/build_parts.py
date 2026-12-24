@@ -563,13 +563,13 @@ def assemble(body, kin, coat, name, share):
     return out
 
 
-def write(body, kin, pieces, name, path):
+def write(body, kin, pieces, name, path, slots=("KinSolid", "KinFur")):
     """The mesh on the body's skeleton with the body's own morphs, as FBX in centimetres."""
     d = pieces.joined()
     n = pieces.n
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata((d["p"] * 100).tolist(), [], [f for _, f in pieces.faces])
-    for slot in ("KinSolid", "KinFur"):
+    for slot in slots:
         mesh.materials.append(bpy.data.materials.get(slot) or bpy.data.materials.new(slot))
     mesh.polygons.foreach_set("material_index", np.array([s for s, _ in pieces.faces], dtype=np.int32))
     mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), dtype=bool))

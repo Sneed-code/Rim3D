@@ -35,6 +35,7 @@
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "GraphicsOptionsSubsystem.h"
+#include "RaceArt.h"
 #include "SimSubsystem.h"
 #include "SkinDetailSubsystem.h"
 #include "SkySubsystem.h"
@@ -2079,6 +2080,56 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 				bSend |= ImGui::IsItemDeactivatedAfterEdit();
 			}
 		}
+	}
+	// A race is this same person with that race's body and colours (docs/design/races.md "The looks"): every slider here still applies.
+	if (ImGui::CollapsingHeader("Race"))
+	{
+		const int32 Now = FMath::Clamp(FMath::RoundToInt(Full.Get(TEXT("race"), 0.0f)), 0, RaceCount - 1);
+		const bool bCat = Full.Get(TEXT("cat"), 0.0f) > 0.5f;
+		const auto Pick = [&Look, &bLive, &bSend](int32 Race, bool bAsCat)
+		{
+			Look.Values.Add(TEXT("race"), static_cast<float>(Race));
+			Look.Values.Add(TEXT("cat"), bAsCat ? 1.0f : 0.0f);
+			Look.Values.Add(TEXT("kin"), 0.0f);
+			// The race brings its own of these; the sliders change them again.
+			for (const TCHAR* Key : {TEXT("height"), TEXT("weight"), TEXT("muscle"), TEXT("frame"), TEXT("skinR"), TEXT("skinG"), TEXT("skinB"),
+				TEXT("hairR"), TEXT("hairG"), TEXT("hairB"), TEXT("irisR"), TEXT("irisG"), TEXT("irisB")})
+			{
+				Look.Values.Remove(Key);
+			}
+			bLive = bSend = true;
+		};
+		for (int32 Kind = 0; Kind < RaceCount; ++Kind)
+		{
+			if (Kind % 2 == 1)
+			{
+				ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.5f);
+			}
+			if (ImGui::RadioButton(TCHAR_TO_UTF8(RaceKinds[Kind].Label), Now == Kind && !bCat) && (Now != Kind || bCat))
+			{
+				Pick(Kind, false);
+			}
+		}
+		if (ImGui::RadioButton("Cat ears and tail", bCat) && !bCat)
+		{
+			Pick(0, true);
+		}
+		bool bRaceLooks = CreatorPeople::RaceLooksOn();
+		const TCHAR* const RaceTip = TEXT("Drow, orcoids, impids and the rest with heads, hands, feet, skin, horns and claws of their own. Untick to see every one of them as they were before; nothing is lost. Also under Settings, Graphics.");
+		if (ImGui::Checkbox("##raceLooks", &bRaceLooks))
+		{
+			CreatorPeople::SetRaceLooksOn(bRaceLooks);
+			if (UGraphicsOptionsSubsystem* Graphics = GEngine ? GEngine->GetEngineSubsystem<UGraphicsOptionsSubsystem>() : nullptr)
+			{
+				Graphics->Save();
+			}
+			bLive = true;
+		}
+		ColonyHud::Tip(RaceTip);
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ColonyHud::TextColored(NgStyle::Text, TEXT("NEW RACE LOOKS"));
+		ColonyHud::Tip(RaceTip);
 	}
 	// An animal kin is this same person with an animal's head, paws, coat and tail (docs/design/kin.md): every slider here still applies.
 	if (ImGui::CollapsingHeader("Animal kin"))

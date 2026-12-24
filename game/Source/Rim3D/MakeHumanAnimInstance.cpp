@@ -637,6 +637,13 @@ void FMakeHumanSuitNode::InitializeBoneReferences(const FBoneContainer& Required
 		Calf[Side].Initialize(RequiredBones);
 		Foot[Side].Initialize(RequiredBones);
 		Ball[Side].Initialize(RequiredBones);
+		for (FBoneReference(&Finger)[3] : Fingers[Side])
+		{
+			for (FBoneReference& Joint : Finger)
+			{
+				Joint.Initialize(RequiredBones);
+			}
+		}
 	}
 }
 
@@ -895,6 +902,30 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		OutBoneTransforms.Add(FBoneTransform(Upper[Side].GetCompactPoseIndex(Container), UpperT));
 		OutBoneTransforms.Add(FBoneTransform(Lower[Side].GetCompactPoseIndex(Container), LowerT));
 		OutBoneTransforms.Add(FBoneTransform(Hand[Side].GetCompactPoseIndex(Container), HandT));
+		if (Build.finger != 1.0f)
+		{
+			for (const FBoneReference(&Finger)[3] : Fingers[Side])
+			{
+				if (!Finger[0].IsValidToEvaluate(Container) || !Finger[1].IsValidToEvaluate(Container) || !Finger[2].IsValidToEvaluate(Container))
+				{
+					continue;  // a far body has no fingers
+				}
+				FTransform Above = Pose(Hand[Side]);
+				FTransform AboveNow = HandT;
+				for (int32 Joint = 0; Joint < 3; ++Joint)
+				{
+					const FTransform Here = Pose(Finger[Joint]);
+					FTransform Local = Here.GetRelativeTransform(Above);
+					if (Joint > 0)
+					{
+						Local.ScaleTranslation(static_cast<double>(Build.finger));
+					}
+					AboveNow = Local * AboveNow;
+					Above = Here;
+					OutBoneTransforms.Add(FBoneTransform(Finger[Joint].GetCompactPoseIndex(Container), AboveNow));
+				}
+			}
+		}
 		if (bLegs)
 		{
 			LegT[Side][1].AddToTranslation(Lift + HipsOut * Sign);
@@ -2377,6 +2408,14 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			Suit.Calf[Side].BoneName = FName(*FString::Printf(TEXT("calf_%s"), S));
 			Suit.Foot[Side].BoneName = FName(*FString::Printf(TEXT("foot_%s"), S));
 			Suit.Ball[Side].BoneName = FName(*FString::Printf(TEXT("ball_%s"), S));
+			const TCHAR* const FingerNames[] = {TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky")};
+			for (int32 Finger = 0; Finger < 4; ++Finger)
+			{
+				for (int32 Joint = 0; Joint < 3; ++Joint)
+				{
+					Suit.Fingers[Side][Finger][Joint].BoneName = FName(*FString::Printf(TEXT("%s_%02d_%s"), FingerNames[Finger], Joint + 1, S));
+				}
+			}
 		}
 		Suit.SetRest(Asset->GetRefSkeleton());
 		Suit.Alpha = 1.0f;
