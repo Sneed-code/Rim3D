@@ -98,7 +98,7 @@ namespace
 	constexpr float WreckSplayFeet = 110.0f;           // cm/s: a collapse pushes its feet out from under it, more each step
 	// A wreck still standing this long after it died (s) is helped down again: its legs give way (joints let go up to
 	// these limits, degrees) and it is tipped harder. After the last step it may sleep however it lies.
-	constexpr float WreckCollapseAt[] = {1.8f, 3.2f, 4.6f};
+	constexpr float WreckCollapseAt[] = {1.8f, 3.2f, 4.6f, 6.0f};
 	constexpr float WreckLimpSwingDeg = 75.0f;
 	constexpr float WreckLimpTwistDeg = 45.0f;
 	constexpr float WreckLegShare = 0.6f;              // bodies whose middle is under this share of its height are legs
@@ -2048,7 +2048,9 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 			Chassis = Instance;
 		}
 	}
-	WreckChassisUp = Chassis ? Chassis->GetUnrealWorldTransform().GetUnitAxis(EAxis::Z) : FVector::UpVector;
+	// Straight up as the part itself sees it. (Not its bone's Z axis: that may point along the ground, and a machine
+	// rolled onto its side about it read as upright, "tilted 5 deg": the Disruptor, PC test at a7a144bb.)
+	WreckChassisLocalUp = Chassis ? Chassis->GetUnrealWorldTransform().InverseTransformVectorNoScale(FVector::UpVector) : FVector::UpVector;
 	WreckChassisBone = Chassis && Chassis->BodySetup.IsValid() ? Chassis->BodySetup->BoneName : NAME_None;
 	WreckChassisHeight = Chassis ? static_cast<float>(Chassis->GetUnrealWorldTransform().GetLocation().Z - WreckGroundZ()) : 0.0f;
 	WreckFallWay = Push.GetSafeNormal2D(UE_SMALL_NUMBER, GetActorForwardVector().GetSafeNormal2D());
@@ -2111,7 +2113,7 @@ float ASimAnimalActor::GetWreckChassisTilt() const
 	{
 		return 0.0f;
 	}
-	const double Dot = FVector::DotProduct(Chassis->GetUnrealWorldTransform().GetUnitAxis(EAxis::Z), WreckChassisUp);
+	const double Dot = FVector::DotProduct(Chassis->GetUnrealWorldTransform().TransformVectorNoScale(WreckChassisLocalUp).GetSafeNormal(), FVector::UpVector);
 	return static_cast<float>(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Dot, -1.0, 1.0))));
 }
 
