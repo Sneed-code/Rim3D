@@ -206,6 +206,8 @@
     },
     "motionTools": {"Broom": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Broom/SM_Tool_Broom.SM_Tool_Broom"}, "tipM": 1.49, "note": "Tools only an everyday motion draws (Motions `tool`, docs/design/mocap-clips.md): in the fist like the toolkit's, x along the handle to the head, `tipM` metres out. Poly Haven's wooden_broom."}, "Shovel": {"kit": "Shovel", "tipM": 1.0},
       "FishingRod": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_FishingRod/SM_Tool_FishingRod.SM_Tool_FishingRod"}, "hold": "ahead", "tipM": 2.2, "slant": 30, "lineM": 2.4, "note": "Our own (tools/fishing_rod.py): held out at a slant, tipped so the float lies on the water."},
+      "Whip": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Whip/SM_Tool_Whip.SM_Tool_Whip"}, "hold": "fist", "tipM": 0.85, "note": "Our own (tools/overseer_tools.py), as the cane: an overseer's (docs/design/overseeing.md)."},
+      "Cane": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Cane/SM_Tool_Cane.SM_Tool_Cane"}, "hold": "fist", "tipM": 0.76},
       "Ukulele": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Ukulele/SM_Tool_Ukulele.SM_Tool_Ukulele"}, "hold": "across", "tipM": 0.68, "note": "Poly Haven's Ukulele_01, 0.9 m long: the hands of the clip are a guitar's width apart."}},
     "toolkitTools": {
       "Hammer": {

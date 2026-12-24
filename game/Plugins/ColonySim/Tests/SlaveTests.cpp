@@ -244,37 +244,42 @@ Entity slvEnslaved(SlvCamp& camp, SlvLog& log) {
 
 }  // namespace
 
-TEST_CASE("Slaves: suppression falls by the wiki's brackets, and a warden suppresses a slave whose suppression is low") {
+TEST_CASE("Slaves: suppression falls 16% a day, and at half an overseer holds a session that gives 65% back") {
     SlvCamp camp;
     Sim& sim = camp.sim;
     SlvLog log;
     const Entity slave = slvEnslaved(camp, log);
     SLV_REQUIRE(slave != kNoEntity);
     entt::registry& reg = sim.things().registry();
-    // 50% falls at 20% a day: a quarter of a day takes 5%. Keep the warden away for that.
+    // The same fall whatever it is at. Keep the warden away for that.
     sim.submit(SetWorkPriorityCommand{camp.warden, "Warden", 0});
     sim.step();
-    reg.get<Slave>(slave).suppression = 0.9f;
-    const float before = reg.get<Slave>(slave).suppression;
-    sim.stepMany(86400 / 4);
-    CHECK(before - reg.get<Slave>(slave).suppression == doctest::Approx(0.05f).epsilon(0.02));
-    reg.get<Slave>(slave).suppression = 0.1f;  // under 15%: 5% a day
-    sim.stepMany(86400 / 4);
-    CHECK(reg.get<Slave>(slave).suppression == doctest::Approx(0.1f - 0.0125f).epsilon(0.02));
+    for (const float from : {0.9f, 0.2f}) {
+        reg.get<Slave>(slave).suppression = from;
+        sim.stepMany(86400 / 4);
+        CHECK(from - reg.get<Slave>(slave).suppression == doctest::Approx(0.04f).epsilon(0.02));
+    }
 
-    // The warden's power: Social 10 suppresses 28%, twice that at 0%.
-    reg.get<Slave>(slave).suppression = 0.0f;
-    const float amount = sim.prisoners().suppressAmount(camp.warden, slave);
-    CHECK(amount > 0.0f);
-    reg.get<Slave>(slave).suppression = 0.3f;
+    // Just over half: nobody comes. At half: a session.
+    reg.get<Slave>(slave).suppression = 0.51f;
+    CHECK_FALSE(sim.prisoners().suppressDue(slave));
+    reg.get<Slave>(slave).suppression = 0.5f;
     CHECK(sim.prisoners().suppressDue(slave));
     sim.submit(SetWorkPriorityCommand{camp.warden, "Warden", 1});
     SLV_REQUIRE(slvRunUntil(sim, log, 86400, [&] { return log.type(EventType::SlaveSuppressed) != nullptr; }));
     const Event* suppressed = log.type(EventType::SlaveSuppressed);
     CHECK(suppressed->thing == camp.warden);
     CHECK(suppressed->target == slave);
-    CHECK(reg.get<Slave>(slave).suppression > 0.3f);
+    CHECK(reg.get<Slave>(slave).suppression > 0.98f);
     CHECK(sim.prisoners().isSlave(slave));
+
+    // From full to half: about three days to the next.
+    log.events.clear();
+    const int64_t at = sim.time().seconds;
+    SLV_REQUIRE(slvRunUntil(sim, log, 5 * 86400, [&] { return log.type(EventType::SlaveSuppressed) != nullptr; }));
+    const double days = static_cast<double>(sim.time().seconds - at) / 86400.0;
+    CHECK(days > 2.9);
+    CHECK(days < 3.8);
 }
 
 TEST_CASE("Slaves: the rebellion chance follows the wiki's factors, and a rebellion sends every slave who can walk off the map") {

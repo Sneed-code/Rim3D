@@ -330,6 +330,11 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["key"] = glider->key;
         return j;
     }
+    if (const auto* slave = std::get_if<SlaveCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(slave->pawn);
+        j["slave"] = entt::to_integral(slave->slave);
+        return j;
+    }
     if (const auto* jet = std::get_if<JetJumpCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(jet->pawn);
         j["x"] = jet->x;
@@ -985,6 +990,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
                                           std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, GliderCommand> ||
+                                          std::is_same_v<Type, SlaveCommand> ||
                                           std::is_same_v<Type, AircraftCommand> ||
                                           std::is_same_v<Type, PilotCommand> ||
                                           std::is_same_v<Type, RideCommand> ||
@@ -2361,6 +2367,18 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.action = static_cast<GliderAction>(action);
             c.pawn = static_cast<Entity>(pawn);
             out.command = std::move(c);
+            return true;
+        }
+        if (type == "SlaveOrder") {
+            SlaveCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t slave = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "slave", slave, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.slave = static_cast<Entity>(slave);
+            out.command = c;
             return true;
         }
         if (type == "JetJump") {

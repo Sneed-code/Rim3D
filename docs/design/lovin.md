@@ -10,6 +10,20 @@ Partners (lovers or spouses) share a double bed, and now and then have **lovin**
 adults only: the two stay lying in their bed under the covers a while, and afterwards each is happier and thinks a
 little better of the other.
 
+## Who may (2026-12-24)
+
+One check, `SocialSystem::romanceAllowed(a, b)`, used for romance attempts, proposals, kisses, shared beds, lovin and the
+"wants to sleep with partner" thought:
+
+- both are 18 or over, and neither is being carried off or taken under arrest;
+- both free, or both slaves, or both prisoners in the same room. Never a slave or prisoner with a colonist, guard, owner, guest
+  or each other: somebody who is held can't freely say yes.
+- Two slaves or two prisoners go by the usual rules (attraction, libido, either may refuse), by themselves: no order, no hint and
+  no reward for the colony, and no wedding party.
+- A bond from before one of them was held stays on record; nothing romantic happens until both are alike again.
+
+New romance features go through this check too.
+
 ## The double bed
 
 `DoubleBed`: 2 x 2, two sleeping slots side by side, 85 stuff, 200 HP, work 1100 ticks (1,584 s), beauty 2, comfort

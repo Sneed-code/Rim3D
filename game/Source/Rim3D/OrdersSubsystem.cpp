@@ -55,6 +55,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Windows.h"
@@ -1479,7 +1480,8 @@ bool UOrdersSubsystem::OrderWorkHereSelected(USimSubsystem& Bridge, const TArray
 	const colony::ThingView* Target = Pick.Kind == ESimPickKind::Thing ? Bridge.GetCurrentSnapshot().find(Pick.Thing) : nullptr;
 	if (Target && Target->category == colony::ThingCategory::Pawn)
 	{
-		return false;  // a person or an animal: not a place to work
+		// A slave: hold a session with it (docs/design/overseeing.md). Anybody else is no place to work.
+		return Target->slave && OpenSlaveMenu(Bridge, Pawns, *Target);
 	}
 	if (Target)
 	{
@@ -1532,7 +1534,7 @@ namespace
 			{TEXT("FlickSwitches"), TEXT("flicking")}, {TEXT("OpenContainers"), TEXT("opening")}, {TEXT("HuntDesignated"), TEXT("hunting")},
 			{TEXT("Tame"), TEXT("taming")}, {TEXT("Train"), TEXT("training")}, {TEXT("Slaughter"), TEXT("slaughtering")},
 			{TEXT("Milk"), TEXT("milking")}, {TEXT("Shear"), TEXT("shearing")}, {TEXT("BuildArt"), TEXT("sculpting")},
-			{TEXT("CapturePrisoners"), TEXT("capturing")}, {TEXT("RepairWeapons"), TEXT("repairing")}, {TEXT("RepairApparel"), TEXT("mending")}};
+			{TEXT("CapturePrisoners"), TEXT("capturing")}, {TEXT("OverseeSlaves"), TEXT("overseeing")}, {TEXT("RepairWeapons"), TEXT("repairing")}, {TEXT("RepairApparel"), TEXT("mending")}};
 		if (const TCHAR* const* Verb = Verbs.Find(Task))
 		{
 			return *Verb;
@@ -1587,6 +1589,39 @@ bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const co
 	{
 		return false;
 	}
+	bDraftMenuForDrafted = false;
+	bDraftMenuFresh = true;
+	bDraftMenuArmed = false;
+	return true;
+}
+
+bool UOrdersSubsystem::OpenSlaveMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Slave)
+{
+	// Only reading the world, as OpenWorkMenu does.
+	colony::Sim* Sim = const_cast<colony::Sim*>(Bridge.GetSim());
+	const colony::ThingView* Pawn = nullptr;
+	for (const colony::ThingView* View : Pawns)
+	{
+		if (View && !View->drafted && !View->dead && !View->slave && View->id != Slave.id)
+		{
+			Pawn = View;
+			break;
+		}
+	}
+	if (!Sim || !Pawn)
+	{
+		return false;
+	}
+	DraftMenu.Reset();
+	const std::string Why = Sim->prisoners().overseeReason(Pawn->id, Slave.id);
+	const int32 Percent = FMath::RoundToInt32(FMath::Clamp(Slave.suppression, 0.0f, 1.0f) * 100.0f);
+	const FString What = FString::Printf(TEXT("Discipline: suppression is %d%%"), Percent);
+	FDraftMenuOption Line;
+	Line.Kind = DraftMenuKindOversee;
+	Line.Target = Slave.id;
+	Line.bEnabled = Why.empty();
+	Line.Label = Why.empty() ? What : FString::Printf(TEXT("%s (%s)"), *What, UTF8_TO_TCHAR(Why.c_str()));
+	DraftMenu.Add(Line);
 	bDraftMenuForDrafted = false;
 	bDraftMenuFresh = true;
 	bDraftMenuArmed = false;
@@ -2984,7 +3019,8 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 		TOptional<FDraftMenuOption> Chosen;
 		for (int32 Index = 0; Index < DraftMenu.Num(); ++Index)
 		{
-			if (ImGui::Selectable(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s##DraftOpt%d"), *DraftMenu[Index].Label, Index))))
+			if (ImGui::Selectable(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s##DraftOpt%d"), *DraftMenu[Index].Label, Index)), false,
+				DraftMenu[Index].bEnabled ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled))
 			{
 				Chosen = DraftMenu[Index];
 			}
@@ -3010,6 +3046,20 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 					if (View && !View->drafted && !View->dead)
 					{
 						Submit(colony::PrioritizeWorkCommand{View->id, Chosen->Cell, std::string(TCHAR_TO_UTF8(*Chosen->Task))});
+					}
+				}
+				FlushIfPaused();
+			}
+			else if (Chosen->Kind == DraftMenuKindOversee)
+			{
+				TArray<const colony::ThingView*> Pawns;
+				SelectedColonists(Bridge, Pawns);
+				for (const colony::ThingView* View : Pawns)
+				{
+					if (View && !View->drafted && !View->dead && !View->slave && View->id != Chosen->Target)
+					{
+						Submit(colony::SlaveCommand{View->id, Chosen->Target});
+						break;  // the one the menu was for
 					}
 				}
 				FlushIfPaused();

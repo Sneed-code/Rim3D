@@ -29,7 +29,7 @@
   {
     "defName": "Warden", "parent": "WorkTypeBase", "label": "warden", "naturalPriority": 1050,
     "description": "Feed, talk to and look after prisoners; recruit or enslave them.",
-    "relevantSkills": ["Social"], "workTags": ["Social"], "tasks": ["CapturePrisoners", "FeedPrisoners", "ChatWithPrisoners"]
+    "relevantSkills": ["Social"], "workTags": ["Social"], "tasks": ["CapturePrisoners", "FeedPrisoners", "OverseeSlaves", "ChatWithPrisoners"]
   },
   {
     "defName": "Handling", "parent": "WorkTypeBase", "label": "handle", "naturalPriority": 1000,

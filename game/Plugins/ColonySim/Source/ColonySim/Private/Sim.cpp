@@ -1723,7 +1723,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     mood_->addSituation("wantToSleepWithPartner", [this](Entity pawn) {
         if (const Entity man = social_->haremMan(pawn); man != kNoEntity) {
             // A harem: the man always has a woman beside him; a woman wants her bed in his room (sneed 2026-12-04).
-            if (man == pawn || !things_->spawned(man) || !things_->spawned(pawn) || social_->opinion(pawn, man) <= 0.0f) {
+            if (man == pawn || !social_->romanceAllowed(pawn, man) || !things_->spawned(man) || !things_->spawned(pawn) || social_->opinion(pawn, man) <= 0.0f) {
                 return -1;
             }
             const Entity mine = jobs_->bedOf(pawn);
@@ -1736,7 +1736,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return mine == his || (room != kNoRoom && room == rooms_->roomAt(cellOf(reg.get<Position>(mine)))) ? -1 : 0;
         }
         const Entity partner = social_->partner(pawn);
-        if (partner == kNoEntity || !things_->spawned(partner) || !things_->spawned(pawn) || social_->opinion(pawn, partner) <= 0.0f) {
+        if (partner == kNoEntity || !social_->romanceAllowed(pawn, partner) || !things_->spawned(partner) || !things_->spawned(pawn) || social_->opinion(pawn, partner) <= 0.0f) {
             return -1;
         }
         const Entity bed = jobs_->bedOf(pawn);
@@ -2114,6 +2114,7 @@ void Sim::wireFacilities() {
     health_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
     drugs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
     mood_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
+    mentalBreaks_->setSlavesBreak(prisoners_->rules().slaveMoodBreaks);
     prisoners_->setTerror([this](Entity slave) { return facilities_->terrorFactor(slave); });
     landing_->setBeaconCells([this]() { return facilities_->beaconCells(); });
     mood_->addSituation("friendUnburied", [this](Entity pawn) { return facilities_->friendUnburied(pawn) ? 0 : -1; });
@@ -2540,6 +2541,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         ordered = haul->pawn;
     } else if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&command)) {
         ordered = workHere->pawn;
+    } else if (const auto* slaveOrder = std::get_if<SlaveCommand>(&command)) {
+        ordered = slaveOrder->pawn;
     } else if (const auto* control = std::get_if<ControlPawnCommand>(&command)) {
         ordered = control->pawn;
     } else if (const auto* hands = std::get_if<HandsOnCommand>(&command)) {
@@ -2876,6 +2879,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             fighters_->standDown(workHere->pawn);
         }
         if (!jobs_->orderWorkHere(workHere->pawn, workHere->cell, error, workHere->task)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
+    if (const auto* slaveOrder = std::get_if<SlaveCommand>(&command)) {
+        if (!prisoners_->orderOversee(slaveOrder->pawn, slaveOrder->slave, error)) {
             commandFailed(id, error);
         }
         return;
@@ -6442,6 +6451,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (const Slave* slave = reg.try_get<Slave>(entity)) {
             view.slave = true;
             view.suppression = slave->suppression;
+            view.cowering = prisoners_->cowering(entity);
         }
         view.prisonBed = reg.all_of<PrisonBed>(entity);
         if (const Visitor* visitor = reg.try_get<Visitor>(entity)) {

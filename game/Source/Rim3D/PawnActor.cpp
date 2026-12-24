@@ -3365,6 +3365,8 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		bool bTalking = false;
 		float Amount = 1.0f;
 		const bool bTalk = Now.talkDef.valid() && Now.talkSecondsLeft > 0;
+		const USimSubsystem* FaceSim = bTalk ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+		const bool bSession = FaceSim && FaceSim->GetDefs() && FaceSim->GetDefs()->get(Now.talkDef).has("overseeing.weight");
 		if (!LiveFaceEmotion.IsNone())
 		{
 			Emotion = LiveFaceEmotion;
@@ -3385,6 +3387,13 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			// Kissing: soft and happy, mouth still (not talking), eyes closed below.
 			Emotion = TEXT("happiness");
 			Amount = 0.5f;
+		}
+		else if (Now.cowering || bSession)
+		{
+			// An overseer's session (docs/design/overseeing.md): the one stern, the other afraid.
+			bTalking = bTalk && Now.talkStarted;
+			Emotion = bTalking ? TEXT("anger") : TEXT("fear");
+			Amount = 0.8f;
 		}
 		else if (bTalk)
 		{
@@ -6346,6 +6355,11 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 		{
 			// A kiss: the asker leans in (Kiss), the other meets it (KissB); UpdateKissLean bends each to the other's height.
 			return PawnMixamoClip(TEXT("Social"), bSpoke ? TEXT("Kiss") : TEXT("KissB"));
+		}
+		if (Bridge.GetDefs()->get(Now.talkDef).has("overseeing.weight"))
+		{
+			// An overseer's session without its mocap (rim3d.Pawns mocap off, or a clip not there).
+			return bSpoke ? PawnMixamoClip(TEXT("Social"), TEXT("AngryGesture")) : nullptr;
 		}
 		if (Talk == "MarriageProposal")
 		{

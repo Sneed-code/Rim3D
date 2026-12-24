@@ -418,6 +418,7 @@ struct ThingView {
     bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
     bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
+    bool cowering = false;          // after a session with an overseer (docs/design/overseeing.md)
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;
     uint8_t visitRole = 0;

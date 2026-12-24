@@ -438,6 +438,8 @@ public:
     bool assignBed(Entity bed, Entity pawn, std::string& error);
     // The bed a pawn owns, or kNoEntity.
     Entity bedOf(Entity pawn) const;
+    // Overseeing a slave on the player's order (docs/design/overseeing.md).
+    bool startOversee(Entity pawn, Entity slave, std::string& error);
     // Every step: takes the dead and the gone off the beds they owned.
     void freeBedsOfTheDead();
     // Who a pawn's partner is (its spouse, else its lover; the social system answers): a pawn joins its partner's bed

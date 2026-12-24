@@ -1298,7 +1298,7 @@ void saveAreaCommand(Ar& ar, Type& c) {
     }
 }
 
-// The jump pack and flying machine commands (docs/design/aircraft.md), one branch of the tail below.
+// The jump pack and flying machine commands (docs/design/aircraft.md) and the orders about a slave, one branch of the tail below.
 template <typename Ar, typename Type>
 void saveFlightCommand(Ar& ar, Type& c) {
     if constexpr (std::is_same_v<Type, GliderCommand>) {
@@ -1309,6 +1309,9 @@ void saveFlightCommand(Ar& ar, Type& c) {
         ar.value("y", c.y);
         ar.value("value", c.value);
         ar.text("key", c.key);
+    } else if constexpr (std::is_same_v<Type, SlaveCommand>) {
+        ar.value("pawn", c.pawn);
+        ar.value("slave", c.slave);
     } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("x", c.x);
@@ -1359,7 +1362,7 @@ void saveFlightCommand(Ar& ar, Type& c) {
 template <typename Ar, typename Type>
 void saveCommandTail(Ar& ar, Type& c) {
     if constexpr (std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, AircraftCommand> || std::is_same_v<Type, PilotCommand> ||
-                  std::is_same_v<Type, RideCommand> || std::is_same_v<Type, GliderCommand>) {
+                  std::is_same_v<Type, RideCommand> || std::is_same_v<Type, GliderCommand> || std::is_same_v<Type, SlaveCommand>) {
         saveFlightCommand(ar, c);
     } else if constexpr (std::is_same_v<Type, CreateAreaCommand> || std::is_same_v<Type, PaintAreaCommand> ||
                   std::is_same_v<Type, DeleteAreaCommand> || std::is_same_v<Type, AssignAreaCommand>) {
@@ -5398,7 +5401,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(p.zone >= 0 && p.zone < 64 && p.stepsLeft >= 0 && p.stepsLeft < 100000, "the save file has an impossible patch");
         });
     });
-    ar.section("prisoners", 4, [&] {
+    ar.section("prisoners", 5, [&] {
         saveParts(ar, "prisoner", e, &SaveEntity::prisoner, [&](Prisoner& p) {
             ar.value("mode", p.mode);
             ar.value("resistance", p.resistance);
@@ -5418,6 +5421,10 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("enslavedAt", s.enslavedAt);
                 ar.value("nextSuppress", s.nextSuppress);
                 ar.value("homeFaction", s.homeFaction);
+                if (ar.sectionVersion() >= 5) {  // overseeing
+                    ar.text("lastAct", s.lastAct);
+                    ar.value("cowerUntil", s.cowerUntil);
+                }
                 ar.require(s.suppression >= 0.0f && s.suppression <= 1.0f, "the save file has a bad slave suppression");
             });
         }

@@ -119,6 +119,7 @@ public:
     MentalBreakSystem& operator=(const MentalBreakSystem&) = delete;
 
     const MentalBreakRules& rules() const { return rules_; }
+    void setSlavesBreak(bool on) { slavesBreak_ = on; }
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Whether colonists snap by themselves (default yes). Off for tests of something else that run for days.
     void setNatural(bool natural) { natural_ = natural; }
@@ -225,6 +226,7 @@ private:
     const DefDatabase& defs_;
     const GameTime& time_;
     MentalBreakRules rules_;
+    bool slavesBreak_ = false;  // PrisonerRules slaves.moodBreaks
     std::vector<Kind> kinds_;
     std::vector<std::string> features_;
     std::vector<float> nutrition_;  // by Things def: what one of it feeds, 0 for anything that isn't food

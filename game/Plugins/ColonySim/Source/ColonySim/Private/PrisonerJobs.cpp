@@ -150,6 +150,40 @@ public:
     }
 };
 
+// OverseeSlaves (sneed 2026-12-24, docs/design/overseeing.md): a slave whose suppression has dropped to the mark.
+class OverseeSlavesGiver final : public WorkGiver {
+public:
+    const char* task() const override { return "OverseeSlaves"; }
+
+    void scan(JobSystem& jobs, Entity pawn, std::vector<WorkCandidate>& out) override {
+        PrisonerSystem* prisoners = jobs.prisoners();
+        const entt::registry& reg = jobs.things().registry();
+        if (prisoners == nullptr || reg.all_of<Slave>(pawn)) {  // slaves don't keep each other in check
+            return;
+        }
+        const Position& at = reg.get<Position>(pawn);
+        for (const auto [slave, s, pos] : reg.view<const Slave, const Position>().each()) {
+            (void)s;
+            if (pos.level == at.level && prisoners->suppressDue(slave)) {
+                out.push_back(WorkCandidate{JobTarget{slave, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
+            }
+        }
+    }
+
+    bool makeJob(JobSystem& jobs, Entity pawn, const WorkCandidate& candidate, Job& out) override {
+        const entt::registry& reg = jobs.things().registry();
+        const Entity slave = candidate.target.thing;
+        if (jobs.prisoners() == nullptr || slave == pawn || !jobs.prisoners()->suppressDue(slave)) {
+            return false;
+        }
+        out = Job{};
+        out.type = JobType::WardenInteract;
+        out.site = slave;
+        out.cell = cellOf(reg.get<Position>(slave));
+        return true;
+    }
+};
+
 // ChatWithPrisoners (WorkGiver_Warden_Chat, also the release): a prisoner whose time for a talk has come.
 class ChatWithPrisonersGiver final : public WorkGiver {
 public:
@@ -168,20 +202,12 @@ public:
                 out.push_back(WorkCandidate{JobTarget{prisoner, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
             }
         }
-        // Slaves whose suppression is low (docs/design/prisoners.md, Slaves).
-        for (const auto [slave, s, pos] : reg.view<const Slave, const Position>().each()) {
-            (void)s;
-            if (slave != pawn && pos.level == at.level && prisoners->suppressDue(slave)) {
-                out.push_back(WorkCandidate{JobTarget{slave, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
-            }
-        }
     }
 
     bool makeJob(JobSystem& jobs, Entity pawn, const WorkCandidate& candidate, Job& out) override {
         const entt::registry& reg = jobs.things().registry();
         const Entity prisoner = candidate.target.thing;
-        if (jobs.prisoners() == nullptr || prisoner == pawn ||
-            !(jobs.prisoners()->chatDue(prisoner) || jobs.prisoners()->suppressDue(prisoner))) {
+        if (jobs.prisoners() == nullptr || prisoner == pawn || !jobs.prisoners()->chatDue(prisoner)) {
             return false;
         }
         out = Job{};
@@ -198,6 +224,7 @@ void addPrisonerWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers) {
     givers.push_back(std::make_unique<CapturePrisonersGiver>());
     givers.push_back(std::make_unique<FeedPrisonersGiver>());
     givers.push_back(std::make_unique<ChatWithPrisonersGiver>());
+    givers.push_back(std::make_unique<OverseeSlavesGiver>());
     givers.push_back(std::make_unique<FeedPatientsGiver>());
 }
 
@@ -290,9 +317,9 @@ bool JobSystem::failCheckPrisoner(Entity pawn, Job& job, std::string& why) {
             return false;
         }
     } else if (job.type == JobType::WardenInteract && prisoners_->isSlave(job.site)) {
-        // Suppressing a slave (docs/design/prisoners.md, Slaves).
-        if (!things_.spawned(job.site) || !prisoners_->suppressDue(job.site)) {
-            why = "the slave needs no suppressing now";
+        // A session with a slave (docs/design/overseeing.md): needed, ordered (`forced`) or already under way (`walk` 2).
+        if (job.walk != 2 && !(job.forced ? prisoners_->suppressible(job.site) : prisoners_->suppressDue(job.site))) {
+            why = "the slave needs no overseeing now";
             return false;
         }
         return true;
@@ -441,22 +468,60 @@ JobSystem::StepResult JobSystem::chatWork(Entity pawn, Job& job, std::string& wh
         prisoners_->execute(prisoner, pawn);
         return StepResult::Next;
     }
+    if (slave) {
+        // A session (docs/design/overseeing.md): the slave is held where it is, the act shows on both, and it ends by the clock.
+        if (job.walk != 2) {
+            if (!prisoners_->suppressible(prisoner)) {
+                why = "the slave is busy";
+                return StepResult::Failed;
+            }
+            job.walk = 2;
+            job.until = now() + prisoners_->beginSession(pawn, prisoner);
+            pawnDid(pawn, PawnAction::Chat, prisoner);
+            return StepResult::Running;
+        }
+        const Worker* held = reg.try_get<Worker>(prisoner);
+        if (held == nullptr || held->job.type != JobType::Party || health_.incapacitated(prisoner)) {
+            why = "the slave was called away";
+            return StepResult::Failed;
+        }
+        if (now() < job.until) {
+            return StepResult::Running;
+        }
+        prisoners_->suppress(pawn, prisoner);
+        learnSkill(pawn, "Social", static_cast<double>(prisoners_->rules().suppressXp));
+        return StepResult::Next;
+    }
     if (job.walk == 0) {
         job.walk = 2;
         pawnDid(pawn, PawnAction::Chat, prisoner);
     }
     job.progress += static_cast<float>(std::max(0.1f, health_.capacityValue(pawn, "Talking")));
-    if (job.progress < static_cast<float>(prisoners_->talkSeconds(prisoner))) {
+    if (job.progress < static_cast<float>(prisoners_->talkSeconds())) {
         return StepResult::Running;
-    }
-    if (slave) {
-        prisoners_->suppress(pawn, prisoner);
-        learnSkill(pawn, "Social", static_cast<double>(prisoners_->rules().suppressXp));
-        return StepResult::Next;
     }
     prisoners_->interact(pawn, prisoner);
     learnSkill(pawn, "Social", static_cast<double>(prisoners_->rules().chatXp));
     return StepResult::Next;
+}
+
+// The player's order (SlaveCommand): PrisonerSystem::overseeReason has looked at the two already.
+bool JobSystem::startOversee(Entity pawn, Entity slave, std::string& error) {
+    entt::registry& reg = things_.registry();
+    if (prisoners_ == nullptr) {
+        error = "there are no slaves here";
+        return false;
+    }
+    if (reg.get<Worker>(pawn).job.type != JobType::None) {
+        endJob(pawn, JobEnd::Interrupted, "ordered to oversee a slave");
+    }
+    Job job;
+    job.type = JobType::WardenInteract;
+    job.site = slave;
+    job.cell = cellOf(reg.get<Position>(slave));
+    job.forced = true;
+    startJob(pawn, std::move(job));
+    return true;
 }
 
 // ---- A prisoner's day -------------------------------------------------------------------------------
