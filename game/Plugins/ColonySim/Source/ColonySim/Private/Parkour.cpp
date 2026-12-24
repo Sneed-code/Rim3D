@@ -1493,6 +1493,15 @@ bool ParkourSystem::busy(Entity pawn) const {
     return reg.valid(pawn) && reg.any_of<Traverse, Hang>(pawn);
 }
 
+namespace {
+
+// How a body nobody steers gets off a wide top (ours): its walk, its crawl when it is down, and how high a step up it takes.
+constexpr float kReleaseWalkMps = 2.0f;
+constexpr float kReleaseCrawlMps = 0.4f;
+constexpr float kReleaseRiseM = 4.0f;
+
+}  // namespace
+
 void ParkourSystem::release(Entity pawn) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Perch, Position>(pawn) || reg.all_of<Traverse>(pawn)) {
@@ -1515,6 +1524,63 @@ void ParkourSystem::release(Entity pawn) {
             startDrop(pawn, pos.x, pos.y, z, pos.level, ux, uy, 0.0f, now_, true);
             return;
         }
+    }
+    // The middle of a wide roof or a mountain's top: it walks (or crawls) to the nearest edge first, straight over the top.
+    float bestAt = std::numeric_limits<float>::max();
+    float bestX = 0.0f;
+    float bestY = 0.0f;
+    bool level = false;  // the way down is no drop: a floor at the top's own height
+    for (int d = 0; d < 16; ++d) {
+        const float turn = static_cast<float>(d) * 0.39269908f;
+        const float ux = std::cos(turn);
+        const float uy = std::sin(turn);
+        float from = z;
+        for (float r = 0.5f; r < bestAt; r += 0.5f) {
+            int lv = 0;
+            float landZ = 0.0f;
+            bool floor = true;
+            if (!surfaceBelow(pos.x + ux * r, pos.y + uy * r, from + kReleaseRiseM, lv, landZ, floor)) {
+                break;  // the map's edge, or a face too high to scramble up
+            }
+            if (floor) {
+                bestAt = r;
+                bestX = ux;
+                bestY = uy;
+                level = landZ >= from - rules_.stepDownM;
+                break;
+            }
+            from = landZ;
+        }
+    }
+    if (bestX == 0.0f && bestY == 0.0f) {
+        return;
+    }
+    const float step = std::min(bestAt, (health_.incapacitated(pawn) ? kReleaseCrawlMps : kReleaseWalkMps) / kParkourStepsPerSecond);
+    Position& at = reg.get<Position>(pawn);
+    int lv = 0;
+    float landZ = 0.0f;
+    bool floor = true;
+    if (!surfaceBelow(pos.x + bestX * step, pos.y + bestY * step, z + kReleaseRiseM, lv, landZ, floor)) {
+        return;
+    }
+    if (floor && !level) {
+        reg.remove<Perch>(pawn);
+        startDrop(pawn, pos.x, pos.y, z, pos.level, bestX, bestY, 0.0f, now_, true);
+        return;
+    }
+    at.x += bestX * step;
+    at.y += bestY * step;
+    at.level = lv;
+    if (floor) {
+        reg.remove<Perch>(pawn);
+    } else {
+        reg.get<Perch>(pawn).z = landZ;
+    }
+    if (Mover* mover = reg.try_get<Mover>(pawn)) {
+        mover->path.clear();
+        mover->next = 0;
+        mover->vx = bestX * step;
+        mover->vy = bestY * step;
     }
 }
 
