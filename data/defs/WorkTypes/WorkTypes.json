@@ -50,7 +50,7 @@
   {
     "defName": "Fishing", "parent": "WorkTypeBase", "label": "fish", "naturalPriority": 850, "title": "fisher",
     "description": "Fish the marked waters from the bank, a jetty or a boat, and empty the traps and nets.",
-    "relevantSkills": ["Animals"], "source": "RimWorld wiki (Odyssey)", "tasks": ["Fish", "CrewBoats"]
+    "relevantSkills": ["Animals"], "source": "RimWorld wiki (Odyssey)", "tasks": ["CrewBoats", "Fish"]
   },
   {
     "defName": "Construction", "parent": "WorkTypeBase", "label": "construct", "naturalPriority": 800,

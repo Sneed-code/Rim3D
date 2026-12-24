@@ -11,6 +11,7 @@ import shutil
 import sys
 
 import bpy
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -27,7 +28,10 @@ def textures(tex, out, used):
     os.makedirs(d, exist_ok=True)
     for f in sorted(os.listdir(tex)):
         if f.startswith("T_") and f.endswith(".png") and f[2:].rsplit("_", 1)[0] in used:
-            shutil.copyfile(os.path.join(tex, f), os.path.join(d, f))
+            if f.startswith(("T_RF_Concrete", "T_BO_WoodHull_N", "T_BO_WoodHull_O", "T_BO_SteelHull_N", "T_BO_SteelHull_O")):
+                Image.open(os.path.join(tex, f)).resize((2048, 2048), Image.BOX).save(os.path.join(d, f))  # only the hulls' colour needs 4096
+            else:
+                shutil.copyfile(os.path.join(tex, f), os.path.join(d, f))
     for name, (c, _) in rflib.GLOW.items():
         if name in used:
             for m in ("BaseColor", "Emissive"):

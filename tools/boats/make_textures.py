@@ -199,11 +199,11 @@ def deck():
     k = .72 + .56 * d
     c = clouds(w, h, 491, (4, 8, 16, 32, 64))
     col = mix(blank(h, w, 128, 116, 100) * k[..., None], tone(a, rgb(116, 100, 82), .8), .3 + .3 * c)
-    wet = smooth(clouds(w, h, 492, (4, 8, 16)), .55, .8)
-    col = col * (1 - .32 * wet)[..., None]
+    wet = smooth(clouds(w, h, 492, (8, 16, 32, 64, 128)), .5, .95)
+    col = col * (1 - .13 * wet)[..., None]
     scr = fit(ac("Scratches003", "Opacity"), w, h, 1.0, W, H)
     col = np.clip(col + (.10 * scr)[..., None], 0, 1)
-    save("BO_Deck", col, .66 + .18 * d - .22 * wet, 0.0, .0009 * d - .0003 * scr, W, H, ao=np.ones_like(c))
+    save("BO_Deck", col, .66 + .18 * d - .10 * wet, 0.0, .0009 * d - .0003 * scr, W, H, ao=np.ones_like(c))
 
 
 def rope():

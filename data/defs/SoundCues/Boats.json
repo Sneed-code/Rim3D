@@ -1,9 +1,0 @@
-[
-  {"defName": "Boat_Paddle", "label": "paddle strokes and water along a wooden hull", "loop": true, "volume": 0.4, "range": 30, "near": 3, "priority": 3, "tone": {"wave": "noise", "hz": 300, "seconds": 1.6}},
-  {"defName": "Boat_Diesel", "label": "slow marine diesel thumping under a deck", "loop": true, "volume": 0.7, "range": 160, "near": 3, "priority": 1, "tone": {"wave": "saw", "hz": 38, "seconds": 1.0}},
-  {"defName": "Boat_Aground", "label": "a hull grinding onto stones", "loop": false, "volume": 0.7, "range": 80, "near": 3, "priority": 2, "tone": {"wave": "noise", "hz": 160, "seconds": 1.2}},
-  {"defName": "Boat_Sink", "label": "air and water going through a sinking boat", "loop": false, "volume": 0.8, "range": 120, "near": 3, "priority": 1, "tone": {"wave": "noise", "hz": 120, "seconds": 3.0}},
-  {"defName": "Fish_Cast", "label": "a line whipping out", "loop": false, "volume": 0.35, "range": 18, "near": 3, "priority": 3, "tone": {"wave": "noise", "hz": 1500, "seconds": 0.3}},
-  {"defName": "Fish_Bite", "label": "the float going under", "loop": false, "volume": 0.45, "range": 14, "near": 3, "priority": 1, "tone": {"wave": "noise", "hz": 600, "seconds": 0.2}},
-  {"defName": "Fish_Land", "label": "a wet fish slapping on planks", "loop": false, "volume": 0.5, "range": 20, "near": 3, "priority": 3, "tone": {"wave": "noise", "hz": 350, "seconds": 0.4}}
-]
