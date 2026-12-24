@@ -250,8 +250,10 @@ private:
     std::function<bool(Entity)> powered_;
     std::function<bool(CellPos)> roofed_;
     void solveRiver() const;
+    bool riverCell(CellPos c, float& depth) const;  // what the river model reads of a cell: how deep it is (0: no river), and whether it is blocked
     mutable std::unique_ptr<RiverModel> river_;
     mutable bool riverDirty_ = true;
+    mutable std::vector<CellPos> riverNoted_;  // river cells something happened at: the model is remade only if one reads differently now
     mutable uint64_t riverVersion_ = 0;
     std::map<int, std::unique_ptr<Chunk>> chunks_;  // by key: level, then row, then column of chunks
     std::vector<CellPos> woken_;
