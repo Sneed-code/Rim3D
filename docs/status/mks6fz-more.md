@@ -11,8 +11,9 @@ everyone), `pqcpx5` 6d823a658 (smokes boats, feasts, scenes, insectlair), `au80a
 `bap06y` 586aae913 (telekinesis, ability bar; art step mind-art, smokes mind profile riding) and `dprq3q` ba207cf13 (goods wagons, freight trains; `dprq3q/wagons-pack.tar.gz` into
 Rim3D_Codex; smokes convoys railway trade hud).
 12-24 evening, final versions: `8bzruw` 39836b42 (loose limbs, wheels), `t608v0` b04aef736 (fireball, thunderbolt, grenade path; holds bap06y b4ca317d), `dprq3q` 1ba0f59f0
-(wagons, packs fitted to each animal), `37qaqp` 02f3f82df (melee, holds PR 638), `olpy5e` 82562306b (all cloth), `hewip4` 8aa3f71a (race voices), `5vezlm` c2f190fc (a people, a town and
-raids for every race), `ise5x4` a074733e (12 animals with bodies of their own; muffalo and yak got their own packs here), `iytdq6` c7efb838 (monsters, the Guess hunts).
+(wagons, packs fitted to each animal), `37qaqp` 0bfebb8b1 (melee, holds PR 638), `olpy5e` 2a615620d (all cloth), `hewip4` 8aa3f71a (race voices), `5vezlm` c2f190fc (a people, a town and
+raids for every race), `ise5x4` cefb64274 (12 animals with bodies of their own; muffalo and yak got their own packs here), `iytdq6` c7efb838 (monsters, the Guess hunts), `t608v0` 5c73dafaa (spell effects).
+Not in: `0xse71` executions (sneed rejected the moves 12-24; they are being redone).
 Fixed here: town children walked through the market and the pit on their way (their paths now go round, `TownChildren::goesAstray`).
 Each has its own note here. Later finished branches join this group.
 
