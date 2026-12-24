@@ -105,3 +105,164 @@ cues/Amb_CaveDrip/5.wav | water dripping in a cave (with echo added by its autho
 cues/Amb_CaveDrip/6.wav | water dripping in a cave (with echo added by its author) (49.42 to 51.85 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
 == Imperial ship (IS_*) ==
 cues/IS_Shot_*/, cues/IS_Reload/, cues/IS_Turret_Turn/, cues/IS_Engine_Loop/ | layered from recordings and synthesis by tools/imperial/make_sounds.py | freesound.org sound numbers: howitzer 486030, boom 853281, artillery 441373, howshot 161343, autocannon 854186, motor 325808, thunder 744722, energy 369516, diesel 850572 | CC0 | https://freesound.org
+
+== The races' voices (made by tools/sounds/voices.py from assets/sound_voices.json) ==
+cues/Voice_<race>_<F or M>_<kind>/*.wav, cues/Guess_*/*.wav | shifted, roughened and layered from the recordings below (Freesound, through the
+FSD50K data set, E. Fonseca et al., https://zenodo.org/records/4060432) and from this game's own Voice_FemHit and Voice_FemDowned
+women_scream_AAA | thanvannispen | CC BY 3.0 | https://freesound.org/s/9429/
+woman_Yvonne_screams_painfully | thanvannispen | CC BY 3.0 | https://freesound.org/s/9435/
+dinosaur1 | reinsamba | CC BY 3.0 | https://freesound.org/s/15025/
+20070325.kite.mono | dobroide | CC BY 3.0 | https://freesound.org/s/33194/
+pucky008 | castrathica | CC BY 3.0 | https://freesound.org/s/54911/
+20080728.peacock | dobroide | CC BY 3.0 | https://freesound.org/s/59186/
+20081221.grey.heron | dobroide | CC BY 3.0 | https://freesound.org/s/65264/
+Birds Kea | Bidone | CC0 1.0 | https://freesound.org/s/66524/
+woman-taking-shuddering-breath | kscanlon | CC BY 3.0 | https://freesound.org/s/66542/
+Common Buzzard | Benboncan | CC BY 3.0 | https://freesound.org/s/69357/
+Human Death Scream | DjCHAOS | CC BY 3.0 | https://freesound.org/s/77148/
+Grunts | bennychico11 | CC BY 3.0 | https://freesound.org/s/80438/
+ginger12 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84652/
+ginger13 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84653/
+ginger14 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84654/
+ginger16 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84656/
+ginger18 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84658/
+ginger19 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84659/
+ginger2 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84660/
+ginger3 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84661/
+ginger4 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84662/
+ginger6 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84664/
+ginger9 | tomc1985 | CC BY 3.0 | https://freesound.org/s/84667/
+african_lion | soundbytez | CC BY 3.0 | https://freesound.org/s/97380/
+jaguar | soundbytez | CC BY 3.0 | https://freesound.org/s/97381/
+bull 1 (B) | confusion_music | CC BY 3.0 | https://freesound.org/s/103423/
+bull 6 (C) | confusion_music | CC BY 3.0 | https://freesound.org/s/103428/
+eclectus_parrot | soundbytez | CC BY 3.0 | https://freesound.org/s/111018/
+boar | rvinyard | CC BY 3.0 | https://freesound.org/s/117250/
+Dog Whine 1 | esperri | CC0 1.0 | https://freesound.org/s/118966/
+Dog Whine 2 | esperri | CC0 1.0 | https://freesound.org/s/118967/
+Dog Whine 3 | esperri | CC0 1.0 | https://freesound.org/s/118968/
+Dog Whine 4 | esperri | CC0 1.0 | https://freesound.org/s/118969/
+Dog Whine 5 | esperri | CC0 1.0 | https://freesound.org/s/118970/
+Creature2 | t000lish | CC BY 3.0 | https://freesound.org/s/126731/
+Squeal | be-steele | CC BY 3.0 | https://freesound.org/s/128034/
+Injured Grunts | trettfilms | CC0 1.0 | https://freesound.org/s/128227/
+Jared Helm | oldedgar | CC0 1.0 | https://freesound.org/s/131709/
+sh_Woman_Gasps_in_Shock_3_Takes | shall555 | CC BY 3.0 | https://freesound.org/s/140228/
+warcry | JPolito | CC BY 3.0 | https://freesound.org/s/144337/
+scream | JPolito | CC BY 3.0 | https://freesound.org/s/144338/
+catHisses | Zabuhailo | CC0 1.0 | https://freesound.org/s/146960/
+catHisses3 | Zabuhailo | CC0 1.0 | https://freesound.org/s/146961/
+catHisses2 | Zabuhailo | CC0 1.0 | https://freesound.org/s/146962/
+catHisses1 | Zabuhailo | CC0 1.0 | https://freesound.org/s/146963/
+catHowlingAndGrowls | Zabuhailo | CC0 1.0 | https://freesound.org/s/146966/
+catGrowlsAndHowling | Zabuhailo | CC0 1.0 | https://freesound.org/s/146967/
+catGrowls | Zabuhailo | CC0 1.0 | https://freesound.org/s/146968/
+catAttack | Zabuhailo | CC0 1.0 | https://freesound.org/s/146972/
+Velociraptor_Hiss | crcavol | CC0 1.0 | https://freesound.org/s/154636/
+Velociraptor_Growls | crcavol | CC0 1.0 | https://freesound.org/s/154637/
+Kaka (New Zealand parrot) | Mings | CC BY 3.0 | https://freesound.org/s/160381/
+Kea (New Zealand parrot) | Mings | CC BY 3.0 | https://freesound.org/s/160382/
+Dog's Yelping 5 | unfa | CC BY 3.0 | https://freesound.org/s/160474/
+Dog's Yelping 6 | unfa | CC BY 3.0 | https://freesound.org/s/160477/
+Dog's Yelping 7 | unfa | CC BY 3.0 | https://freesound.org/s/160478/
+DogGrowl4 | TobiasKosmos | CC BY 3.0 | https://freesound.org/s/163276/
+DogGrowl2 | TobiasKosmos | CC BY 3.0 | https://freesound.org/s/163278/
+DogYelp | TobiasKosmos | CC BY 3.0 | https://freesound.org/s/163280/
+yell 2 | Corsica_S | CC BY 3.0 | https://freesound.org/s/163728/
+Groan_male | Adam_N | CC0 1.0 | https://freesound.org/s/166124/
+Dachshund Play Growling | 5deMayo | CC0 1.0 | https://freesound.org/s/169143/
+Female scream 01 | missozzy | CC0 1.0 | https://freesound.org/s/169810/
+Female scream 02 | missozzy | CC0 1.0 | https://freesound.org/s/169811/
+Short scared scream 2 | jorickhoofd | CC BY 3.0 | https://freesound.org/s/180341/
+Short scared scream 3 | jorickhoofd | CC BY 3.0 | https://freesound.org/s/180344/
+Cat Screams | StormMiguel | CC0 1.0 | https://freesound.org/s/191938/
+man scream | insanity54 | CC0 1.0 | https://freesound.org/s/203594/
+Scream, female x2 | peridactyloptrix | CC0 1.0 | https://freesound.org/s/208893/
+Aahu | LukeSharples | CC BY 3.0 | https://freesound.org/s/209164/
+Bear 1 | Augdog | CC BY 3.0 | https://freesound.org/s/210170/
+lizardgargle | -sihiL | CC BY 3.0 | https://freesound.org/s/213842/
+human grunts 2 | Halgrimm | CC0 1.0 | https://freesound.org/s/218894/
+human grunts 3 | Halgrimm | CC0 1.0 | https://freesound.org/s/218895/
+screaming_male_painII | GabrielaUPF | CC BY 3.0 | https://freesound.org/s/220289/
+screaming_male_horror | GabrielaUPF | CC BY 3.0 | https://freesound.org/s/220291/
+screaming_male_painIII | GabrielaUPF | CC BY 3.0 | https://freesound.org/s/220293/
+woman scream | irenearandapares | CC BY 3.0 | https://freesound.org/s/221151/
+woman scream | irenearandapares | CC BY 3.0 | https://freesound.org/s/221152/
+surprised gasps | Reitanna | CC0 1.0 | https://freesound.org/s/232472/
+Pig - Scream 4 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233149/
+Pig - Scream 5 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233151/
+Pig - Scream 2 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233152/
+Pig - Scream 3 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233153/
+Pig - Scream 1 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233155/
+Pig - Grunt 1 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233169/
+Pig - Grunt 2 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233170/
+Pig - Grunt 3 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233171/
+Pig - Grunt and Squeal 1 - 96kHz | JarredGibb | CC BY 3.0 | https://freesound.org/s/233174/
+Pig - Grunt and Squeal 3 - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233176/
+Pig - Multiple Squeals 1 (2 pigs) - 96kHz | JarredGibb | CC0 1.0 | https://freesound.org/s/233178/
+Guy - frustrated | TheAtomicBrain | CC0 1.0 | https://freesound.org/s/238820/
+scream | Reitanna | CC0 1.0 | https://freesound.org/s/241515/
+pandoramachineannalisaloefflerscreams_03 | pushkin | CC0 1.0 | https://freesound.org/s/241591/
+grunt2 | Reitanna | CC0 1.0 | https://freesound.org/s/242622/
+grunt | Reitanna | CC0 1.0 | https://freesound.org/s/242623/
+human male scream 2 | JohnsonBrandEditing | CC0 1.0 | https://freesound.org/s/243376/
+Battlecry | spookymodem | CC0 1.0 | https://freesound.org/s/249807/
+Corbeau 5 | trouxel | CC BY 3.0 | https://freesound.org/s/250811/
+dat scream | Reitanna | CC0 1.0 | https://freesound.org/s/253771/
+A Scream | xtrgamr | CC BY 3.0 | https://freesound.org/s/261853/
+Don't fall asleep | carmsie | CC0 1.0 | https://freesound.org/s/264051/
+lion_growls | stratcat322 | CC0 1.0 | https://freesound.org/s/270383/
+Scream_Male_01 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270446/
+Scream_Male_03 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270474/
+Breath_Scared_12 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270497/
+Breath_Scared_10 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270499/
+Breath_Scared_06 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270510/
+Shadows | carmsie | CC0 1.0 | https://freesound.org/s/271634/
+Woman in Pain | Coral_Island_Studios | CC BY 3.0 | https://freesound.org/s/277562/
+Cats Fighting Amplified and Noise removed | Rudmer_Rotteveel | CC0 1.0 | https://freesound.org/s/316916/
+Whimper_Gasp_1_Male | Drkvixn91 | CC0 1.0 | https://freesound.org/s/318077/
+Seagull | Vurca | CC0 1.0 | https://freesound.org/s/318092/
+Hawk,Cry,Bird,Ext | Framing_Noise | CC0 1.0 | https://freesound.org/s/319619/
+Battle Cry 1 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323079/
+Battle Cry 2 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323080/
+Battle Cry 3 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323081/
+Battle Cry 4 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323082/
+Battle Cry 5 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323083/
+Battle Cry 6 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323084/
+Dont look behind you | carmsie | CC0 1.0 | https://freesound.org/s/332846/
+Cat fighting sounds (clean) | ebcrosby | CC BY 3.0 | https://freesound.org/s/332975/
+Scream, frightened | chrillz3r | CC0 1.0 | https://freesound.org/s/336537/
+wolf-growl | newagesoup | CC BY 3.0 | https://freesound.org/s/338674/
+Just a dream | carmsie | CC0 1.0 | https://freesound.org/s/339625/
+Sharp_Impact_Girl_OS | KevinDuffy1234 | CC0 1.0 | https://freesound.org/s/340289/
+Dog snarl | strongbot | CC0 1.0 | https://freesound.org/s/341090/
+big gasp | Reitanna | CC0 1.0 | https://freesound.org/s/343878/
+breath HUUUAH | Reitanna | CC0 1.0 | https://freesound.org/s/343909/
+RAAAAAAAAAW!!! | Reitanna | CC0 1.0 | https://freesound.org/s/343955/
+so frustrated | Reitanna | CC0 1.0 | https://freesound.org/s/344000/
+cracky ah | Reitanna | CC0 1.0 | https://freesound.org/s/344028/
+cracky scream | Reitanna | CC0 1.0 | https://freesound.org/s/344029/
+Male_Death_03 | Artmasterrich | CC0 1.0 | https://freesound.org/s/345450/
+Leopard's Cough Isolated | drobiumdesign | CC BY 3.0 | https://freesound.org/s/346402/
+Hissing | tmontgomeryd | CC0 1.0 | https://freesound.org/s/352449/
+Woman Scream 4 | J.Zazvurek | CC BY 3.0 | https://freesound.org/s/353291/
+Woman Scream Monique 2 | J.Zazvurek | CC BY 3.0 | https://freesound.org/s/353294/
+Woman Scream 3 | J.Zazvurek | CC BY 3.0 | https://freesound.org/s/353295/
+Woman Scream 1 | J.Zazvurek | CC BY 3.0 | https://freesound.org/s/353296/
+brd_hawk | tec studios | CC BY 3.0 | https://freesound.org/s/362426/
+Kitten Hiss and Growl | FractalStudios | CC0 1.0 | https://freesound.org/s/363103/
+Pig Scream Loud Oink | gibarroule | CC0 1.0 | https://freesound.org/s/365141/
+woman_scream | themfish | CC BY 3.0 | https://freesound.org/s/367307/
+Dog Shih Tzu Growling 01 | Glitchedtones | CC0 1.0 | https://freesound.org/s/372531/
+Dog Shih Tzu Growling 06 | Glitchedtones | CC0 1.0 | https://freesound.org/s/372533/
+Dog Shih Tzu Growling 02 | Glitchedtones | CC0 1.0 | https://freesound.org/s/372534/
+Woman scream | Vidrik | CC0 1.0 | https://freesound.org/s/384213/
+Very angry cat | locontrario23 | CC0 1.0 | https://freesound.org/s/395917/
+Male Death 2 | scorpion67890 | CC0 1.0 | https://freesound.org/s/396799/
+Man moaning | pugaeme | CC BY 3.0 | https://freesound.org/s/396898/
+Male grunt.MP3 | SoundsForHim | CC0 1.0 | https://freesound.org/s/399626/
+Warcry Yarghh! - British Male | theuncertainman | CC BY 3.0 | https://freesound.org/s/402645/
+Cat, Screaming, A | InspectorJ | CC BY 3.0 | https://freesound.org/s/415209/
+male grunt | lipalearning | CC0 1.0 | https://freesound.org/s/427972/
+86-Murmur Of Effort | Leoctiurs | CC BY 3.0 | https://freesound.org/s/428259/
+LFS_Vox8 | xtrgamr | CC BY 3.0 | https://freesound.org/s/432875/

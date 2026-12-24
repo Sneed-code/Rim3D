@@ -30,6 +30,7 @@
 #include "SkySubsystem.h"
 #include "WeaponDrawSubsystem.h"
 
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Floors.h"
@@ -141,7 +142,7 @@ namespace
 		{
 			return ESoundMix::Music;
 		}
-		if (Cue.StartsWith(TEXT("Voice_")) || Cue.StartsWith(TEXT("Pawn_")) || Cue.StartsWith(TEXT("Animal_")) || Cue == TEXT("Work_Chat"))
+		if (Cue.StartsWith(TEXT("Voice_")) || Cue.StartsWith(TEXT("Guess_")) || Cue.StartsWith(TEXT("Pawn_")) || Cue.StartsWith(TEXT("Animal_")) || Cue == TEXT("Work_Chat"))
 		{
 			return ESoundMix::Voices;
 		}
@@ -772,7 +773,8 @@ void USoundSubsystem::OnSimEvent(const colony::Event& Event)
 		const colony::Health* Health = Sim->things().registry().try_get<colony::Health>(E);
 		return !Health || !Health->dead;
 	};
-	colony::soundForEvent(*Source->GetDefs(), Event, DefOf, PendingPlays, Gender, StepAt, Alive);
+	const colony::SoundPersonOf Person = [this](colony::Entity E) { return PersonOf(E); };
+	colony::soundForEvent(*Source->GetDefs(), Event, DefOf, PendingPlays, Gender, StepAt, Alive, Person);
 }
 
 colony::SoundGender USoundSubsystem::GenderOf(colony::Entity Thing) const
@@ -802,11 +804,63 @@ colony::SoundGender USoundSubsystem::GenderOf(colony::Entity Thing) const
 	return colony::SoundGender::Unknown;
 }
 
+colony::SoundPerson USoundSubsystem::PersonOf(colony::Entity Thing) const
+{
+	colony::SoundPerson Person;
+	const USimSubsystem* Source = Bridge.Get();
+	if (!Source || !Source->GetDefs())
+	{
+		return Person;
+	}
+	const colony::Snapshot& Snap = Source->GetCurrentSnapshot();
+	if (const colony::ThingView* View = Snap.find(Thing); View && View->looks >= 0 && View->looks < static_cast<int32>(Snap.looks.size()))
+	{
+		const colony::DefId Lineage = Snap.looks[static_cast<size_t>(View->looks)].lineage;
+		if (Lineage.valid())
+		{
+			Person.lineage = Source->GetDefs()->get(Lineage).defName();
+		}
+	}
+	const colony::Sim* Sim = Source->GetSim();
+	if (Sim && Sim->things().registry().valid(Thing))
+	{
+		const colony::Colonist* Who = Sim->things().registry().try_get<colony::Colonist>(Thing);
+		Person.child = Who && Who->age < 18;
+	}
+	return Person;
+}
+
+float USoundSubsystem::VoicePitchOf(colony::Entity Thing) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	if (!Source || !Source->GetDefs())
+	{
+		return 1.0f;
+	}
+	const colony::Snapshot& Snap = Source->GetCurrentSnapshot();
+	const colony::ThingView* View = Snap.find(Thing);
+	if (!View || View->looks < 0 || View->looks >= static_cast<int32>(Snap.looks.size()))
+	{
+		return 1.0f;
+	}
+	const float Height = Snap.looks[static_cast<size_t>(View->looks)].height;
+	return colony::soundVoicePitch(*Source->GetDefs(), PersonOf(Thing).lineage, GenderOf(Thing), Height, SoundEntityId(Thing));
+}
+
 TSharedPtr<const FSoundClip> USoundSubsystem::PickClip(const FCue& Cue)
 {
 	if (Cue.Clips.Num() > 0)
 	{
-		return Cue.Clips[Random.RandHelper(Cue.Clips.Num())];
+		// Never the same take twice in a row.
+		const int32 Count = Cue.Clips.Num();
+		const bool bSkipLast = Count > 1 && Cue.LastClip >= 0 && Cue.LastClip < Count;
+		int32 Pick = Random.RandHelper(bSkipLast ? Count - 1 : Count);
+		if (bSkipLast && Pick >= Cue.LastClip)
+		{
+			++Pick;
+		}
+		Cue.LastClip = Pick;
+		return Cue.Clips[Pick];
 	}
 	const int32 Tones = GSoundTones.GetValueOnGameThread();
 	if (Tones >= 2 || (Tones >= 1 && !Cue.bLoop))
@@ -1101,6 +1155,7 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	// One voice per pawn: a scream cuts that pawn's hit grunt short and is never cut by one; a grunt waits out its
 	// cooldown. Nobody else's sounds are touched.
 	FPawnVoice& Voice = PawnVoices.FindOrAdd(SoundEntityId(Play.entity));
+	const int32 Mood = Play.voice == colony::SoundVoice::Effort ? 0 : Play.voice == colony::SoundVoice::Anger ? 1 : Play.voice == colony::SoundVoice::Fear ? 2 : INDEX_NONE;
 	const bool bSpeaking = Sounds.IsValidIndex(Voice.Sound) && !Sounds[Voice.Sound].bDead && Sounds[Voice.Sound].VoiceOf == Play.entity;
 	const bool bScreaming = bSpeaking && Sounds[Voice.Sound].VoiceKind == colony::SoundVoice::Scream;
 	const TCHAR* Skip = nullptr;
@@ -1118,6 +1173,22 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	else if (Play.voice == colony::SoundVoice::Moan && bSpeaking)
 	{
 		Skip = TEXT("moan while that pawn speaks");
+	}
+	else if (Mood != INDEX_NONE)
+	{
+		// A strain, a shout or a gasp never talks over the pawn itself, nor does a whole warband shout as one.
+		if (bSpeaking || Now - Voice.LastMoodAt[Mood] < Cue.CooldownS)
+		{
+			Skip = TEXT("mood sound while that pawn speaks or in its cooldown");
+		}
+		else if (Mood > 0 && Now - LastMoodAnyone < 0.35)
+		{
+			Skip = TEXT("someone else just shouted or gasped");
+		}
+		else if (Random.FRand() >= Play.chance)
+		{
+			Skip = TEXT("mood sound by chance");
+		}
 	}
 	else if (bScreaming && Now - Sounds[Voice.Sound].StartedAt < SoundScreamRepeatS)
 	{
@@ -1139,6 +1210,10 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	const int32 Index = AddSound(Cue, Location, false, Play.entity, 0);
 	Sounds[Index].VoiceOf = Play.entity;
 	Sounds[Index].VoiceKind = Kind;
+	// Deeper from a big body, higher from a small one; a clip played slower also lasts longer.
+	const float OldPitch = Sounds[Index].Pitch;
+	Sounds[Index].Pitch = OldPitch * VoicePitchOf(Play.entity);
+	Sounds[Index].EndsAt += (Sounds[Index].Clip ? Sounds[Index].Clip->Seconds() : 0.0) * (1.0 / Sounds[Index].Pitch - 1.0 / OldPitch);
 	Voice.Sound = Index;  // AddSound and CutSound leave PawnVoices alone, so the reference still holds
 	Voice.SaidClip = Sounds[Index].Clip;
 	Voice.SaidFrom = Now;
@@ -1146,6 +1221,11 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	if (Kind == colony::SoundVoice::Hit)
 	{
 		Voice.LastHitAt = Now;
+	}
+	if (Mood != INDEX_NONE)
+	{
+		Voice.LastMoodAt[Mood] = Now;
+		LastMoodAnyone = Mood > 0 ? Now : LastMoodAnyone;
 	}
 }
 
@@ -1972,7 +2052,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 		{
 			float& Next = NextMoan.FindOrAdd(Id);
 			const FString CueName = Source.GetDefs() && View.def.valid()
-				? FString(UTF8_TO_TCHAR(colony::soundDownedVoice(Source.GetDefs()->get(View.def), GenderOf(View.id)).c_str())) : FString();
+				? FString(UTF8_TO_TCHAR(colony::soundDownedVoice(*Source.GetDefs(), Source.GetDefs()->get(View.def), GenderOf(View.id), PersonOf(View.id)).c_str())) : FString();
 			const FCue* Cue = CueName.IsEmpty() ? nullptr : FindCue(CueName);
 			if (Cue && Next <= 0.0f)
 			{
