@@ -221,6 +221,15 @@ void USpellGasSubsystem::Burst(const FVector& Floor, float RadiusM, const FVecto
 	Cloud.Clock = Random.FRandRange(0.0f, 50.0f);
 	AddLight(Cloud, RadiusM);
 	FlingCinders(Foot, RadiusM, 70.0f);
+	// The blast tears the tail of the ball that brought it to shreds, and is drawn over what is left.
+	for (TPair<uint32, FCloud>& Flight : Flights)
+	{
+		Flight.Value.bBlown |= FVector::Dist(Flight.Value.At, Heart) < 150.0 * static_cast<double>(RadiusM);
+	}
+	if (UStaticMeshComponent* Mesh = Cloud.Mesh.Get())
+	{
+		Mesh->SetTranslucentSortPriority(3);
+	}
 	Bursts.Add(MoveTemp(Cloud));
 	++Stats.Bursts;
 }
@@ -481,8 +490,8 @@ void USpellGasSubsystem::Fly(uint32 Key, const FVector& At, const FVector& Going
 	}
 	Cloud->At = At;
 	Cloud->Going = Going;
-	// In flight the wind feeds it: it flares up to half as big again as it was in the hand, and gets there big and white-hot.
-	const float Flare = 1.0f + 0.5f * FMath::SmoothStep(0.05f, 0.5f, FlownSeconds);
+	// In flight the wind feeds it: it flares up to well over the size it had in the hand, and gets there big and white-hot.
+	const float Flare = 1.0f + 0.7f * FMath::SmoothStep(0.15f, 0.9f, FlownSeconds);
 	Cloud->Size = FMath::Max(BallCm * 0.0105f * Flare, 0.03f) / spellgas::FlightBall;
 	Cloud->Power = Power;
 	Cloud->Flown = FlownSeconds;
@@ -621,7 +630,7 @@ void USpellGasSubsystem::Tick(float DeltaTime)
 		UStaticMeshComponent* Mesh = Cloud.Mesh.Get();
 		UMaterialInstanceDynamic* Material = Cloud.Material.Get();
 		const bool bFlies = Cloud.Seen + 1 >= GFrameCounter;
-		Cloud.Gone = bFlies ? 0.0f : Cloud.Gone + Delta;
+		Cloud.Gone = bFlies ? 0.0f : Cloud.Gone + Delta * (Cloud.bBlown ? 5.0f : 1.0f);
 		if (!Mesh || !Material || Cloud.Gone > GasTailSeconds)
 		{
 			Drop(Cloud);
@@ -652,7 +661,8 @@ void USpellGasSubsystem::Tick(float DeltaTime)
 		Material->SetScalarParameterValue(TEXT("Reach"), Reach);
 		Material->SetScalarParameterValue(TEXT("Clock"), FMath::Fmod(Cloud.Clock, 600.0f));
 		Material->SetScalarParameterValue(TEXT("Hot"), (1.12f + 0.16f * Cloud.Power) * FMath::Exp(-Cloud.Gone * 7.0f));
-		Material->SetScalarParameterValue(TEXT("Fade"), FMath::Square(1.0f - Thins));
+		Material->SetScalarParameterValue(TEXT("Bright"), 7.0f);
+		Material->SetScalarParameterValue(TEXT("Fade"), FMath::Square(FMath::Max(0.0f, 1.0f - Thins)));
 		Mesh->SetVisibility(true);
 		Stats.FlightFrames += bFlies ? 1 : 0;
 		if (bFlies && static_cast<int32>(Cinders.size()) < GasMostCinders)
@@ -718,7 +728,7 @@ void USpellGasSubsystem::DrawCinders(const USimSubsystem& Source, float Delta)
 		CinderMesh->bReceivesDecals = false;
 		CinderMesh->bVisibleInRayTracing = false;
 		CinderMesh->bAffectDistanceFieldLighting = false;
-		CinderMesh->TranslucencySortPriority = 3;
+		CinderMesh->TranslucencySortPriority = 4;
 		CinderMesh->SetMaterial(0, CinderMaterial);
 		CinderMesh->SetupAttachment(Holder->GetRootComponent());
 		CinderMesh->SetUsingAbsoluteLocation(true);

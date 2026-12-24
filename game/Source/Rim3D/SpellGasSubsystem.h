@@ -84,6 +84,7 @@ private:
 		float Gone = 0.0f;                  // seconds since a ball in flight was let go of
 		uint64 Seen = 0;
 		bool bElectric = false;
+		bool bBlown = false;                // of a ball in flight: its burst has caught its tail
 		TSharedPtr<FLiveGasFire> Live;      // worked out live; none: played from the volume textures
 		int32 Slot = INDEX_NONE;            // of LiveLook and LiveMore
 		int32 Level = 0;
