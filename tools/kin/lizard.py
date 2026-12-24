@@ -231,9 +231,10 @@ def sheet(sex,G,P,T,Z,size,relief,part=1500000):
         light=np.where(tiled>0,(1-.68*sh)*(.80+.16*np.clip(a,-1,1.3))*(1+.22*ridge)*(.86+.14*ss(0,.10,e)),.50+.14*(1-g(hd))+(.50-.14*(1-g(hd)))*ss(.0,.30,e))*(.45+.55*ss(.0,.14,e))*(.84+.32*noise(Q,1.7,9))*(.90+.20*noise(Q,.12,10))*fl*(1+.10*(big>1.5))
         no_=num[j]
         if SNAKE:      # the head: the python's own scales, as the CT picture has them
-            wh=ss(.15,.7,g(hd)); e_,n_=np.zeros(len(Q)),np.zeros(len(Q)); k_=wh>0
-            if k_.any(): e_[k_],n_[k_],cv_=relief(Q[k_],NQ[k_]); wh[k_]*=cv_
-            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; high=high*(1-wh)+(.075+e_*1.7+gr_)*wh; light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
+            wh=ss(.15,.7,g(hd)); e_,n_,lw_=np.zeros((3,len(Q))); k_=wh>0
+            if k_.any(): e_[k_],n_[k_],cv_,lw_[k_]=relief(Q[k_],NQ[k_]); wh[k_]*=cv_
+            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; own_=(1-lw_)*(high-h*.6)*.9; high=high*(1-wh)+(.075+np.where(e_>0,.05*np.tanh(e_*1.7/.05),e_*1.7)+gr_+own_)*wh;      # small scales of its own on the scan's plates too, and no plate cut off flat
+            light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(1-(1-lw_)*(1-np.clip(light/.9,.45,1.05))*.7)*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
         out[o]=(np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)*255+.5).astype('u1')
     m=np.zeros(size*size,bool); m[on]=True; im=out.reshape(size,size,3); m=m.reshape(size,size); im[~m]=(128,60,130); return spread(im,m,8)
 def on_head(f,Q,NQ,w):
@@ -266,7 +267,7 @@ def scan_scales(G,sex):
         ed=np.maximum(fx**6,np.abs(2*hh-1)**7); pl=.045*(1-np.clip(ed,0,1))-.075*ss(.80,1.,np.maximum(fx,np.abs(2*hh-1)*(hh>.5))); isp=np.where(up_,(i_>=1)&(i_<=4),(i_>=7)&(i_<=11)); pl-=isp*.10*np.exp(-((u-i_-.5+.18*(hh-.56))/.17)**2-((hh-.56)/.20)**2)
         lw=ss(1.10,1.0,hh)*(ls<lss[-1]*1.02)*(q[:,1]<corner_[1]+.6)*(d[:,0]<1.6)
         cover*=1-ss(.95,1.25,h/m_)*np.maximum(ss(.10,.45,NQ[:,2]),ss(.45,.8,-NQ[:,1]))      # brow, crown and the top of the snout: small raised scales, as in the picture, not its own broad smooth plates
-        torn=ss(.95,1.10,h/m_)*ss(3.3,2.7,h/m_)*ss(eye_[1]+.7,eye_[1]-.1,q[:,1])*ss(.55,.9,np.abs(q[:,0])); return e_*(1-lw)+pl*lw,np.where(lw>.5,no2,no),np.maximum(cover*(1-torn),lw)      # torn: where the picture has a rip
+        torn=ss(.95,1.10,h/m_)*ss(3.3,2.7,h/m_)*ss(eye_[1]+.7,eye_[1]-.1,q[:,1])*ss(.55,.9,np.abs(q[:,0])); return e_*(1-lw)+pl*lw,np.where(lw>.5,no2,no),np.maximum(cover*(1-torn),lw),lw      # torn: where the picture has a rip
     return f
 # ---- horn: the crest down the nape and tail, spikes behind the jaw, small ones over the eye
 def horn(base,out,lean,L,r,flat,side,rows=6,k=8):
