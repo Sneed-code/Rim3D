@@ -188,7 +188,7 @@ TEST_CASE("Thrust and push-back: a light hit drives a man back a step, a heavy t
     MESSAGE("heavy push " << heavyPush << " attacker went " << thrustTestX(*sim, hero) - h0);
     CHECK(heavyPush > 1.0f);
     CHECK(heavyPush < 1.6f);
-    CHECK(thrustTestX(*sim, hero) - h0 > 0.7f);  // it went in after the body it drove back
+    CHECK(thrustTestX(*sim, hero) - h0 > 0.6f);  // it went in after the body it drove back, up to its blow's room (melee-feet.md)
 }
 
 TEST_CASE("Thrust and push-back: a blow on a raised shield still drives the blocker back") {

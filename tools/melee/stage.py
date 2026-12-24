@@ -12,9 +12,12 @@ from pose import MAP, CHILD, between, frame, I
 FPS = 60
 N = len(BONES)
 # PawnActor.cpp PawnMotion*: seconds.
-IN, FOLLOW, CARRY_ON, FLOW, OUT, SETTLE = .15, .16, .08, .24, .25, .6
+IN, FOLLOW, CARRY_ON, FLOW, OUT, SETTLE, REACT = .15, .16, .08, .24, .25, .6, .5
 TURN, YAW, LAG = np.radians(720), 20., np.radians(30)  # PawnTurnRate, PawnDrawnYawRate, PawnDrawnYawMaxLag
 UPPER = [b for b in range(N) if any(k in BONES[b] for k in ("spine", "neck", "head", "clavicle", "arm", "hand", "thumb", "index", "middle", "ring", "pinky"))]
+LEGS = [b for b in range(N) if any(k in BONES[b] for k in ("thigh", "calf", "foot", "ball"))]
+# The legs that walk under an upper-body clip, as the game's gait does: one stride of a recorded walk (its frames, m/s).
+WALK, STRIDE, PACE = "PairHoldHandsWalk", (4, 61), .5
 RIG = np.load(WORK + "/clips/Rig.npz")
 RN = {str(n): i for i, n in enumerate(RIG["names"])}
 
@@ -149,7 +152,7 @@ class Fighter:
     """What PawnActor and the anim instance do with one body, frame by frame."""
 
     def __init__(s, body, weapon, table, feet=True):
-        s.b = body; s.idle = stance(weapon); s.table = table; s.on = feet; s.feet = Feet() if feet else None; s.m = []; s.cur = None; s.time = 0.; s.T = 0.; s.last = None; s.active = False; s.left = 0.; s.out = []; s.yaw = None
+        s.b = body; s.idle = stance(weapon); s.table = table; s.on = feet; s.feet = Feet() if feet else None; s.m = []; s.cur = None; s.time = 0.; s.T = 0.; s.last = None; s.active = False; s.left = 0.; s.out = []; s.yaw = None; s.step = 0.; s.gait = 0.
 
     def frame(s, row, before, u, dt):
         name, t, rate, upper = row[4], row[5], row[6], row[7]
@@ -157,7 +160,7 @@ class Fighter:
         c = s.table.get(name); top = s.m[-1] if s.m else None
         if c is None:
             if s.cur is not None and top:
-                attack = s.cur["kind"] == "Attack"; top.to = 0; top.rate = 1 / (SETTLE if attack else OUT); top.play = 0 if attack else top.play
+                attack = s.cur["kind"] == "Attack"; top.to = 0; hurt = any(k in s.cur["defName"] for k in ("Flinch", "Stagger")); top.rate = 1 / (SETTLE if attack else REACT if hurt else OUT); top.play = 0 if attack else top.play
             s.cur = None
         else:
             new = s.cur is not c or t < s.time - .02 or top.upper != bool(upper)
@@ -186,6 +189,7 @@ class Fighter:
             acc /= np.linalg.norm(acc, axis=-1, keepdims=True); hh = hh / max(1, W)
             if up: q = q.copy(); q[UPPER] = acc[UPPER]
             else: q, h = acc, hh; legs = min(1, W)
+        if before is not None: q = s.walk(q, np.subtract(row[:2], before[:2]) * 30, row[2:4], 1 - legs, dt)
         D, X = s.b.fk(q, h)
         at = np.array(row[:2]) if before is None else np.array(before[:2]) * (1 - u) + np.array(row[:2]) * u
         w = np.array(row[2:4]) if before is None else np.array(before[2:4]) * (1 - u) + np.array(row[2:4]) * u
@@ -205,6 +209,13 @@ class Fighter:
                 s.fix(D, X); info["held"] = held; info["steps"] = steps; info["drop"] = drop
         s.last = X[[I["foot_l"], I["foot_r"]]].copy()
         info.update(X=X, D=D, at=at, w=w); s.out.append(info)
+
+    def walk(s, q, v, way, free, dt):
+        """Legs no clip holds walk with the body's own speed, forward or back."""
+        pace = np.hypot(*v); s.gait += np.clip((free if pace > .15 else 0) - s.gait, -dt / .15, dt / .15)
+        if s.gait <= 0 or not os.path.exists(f"{WORK}/clips/{WALK}.npz"): return q
+        a, b = STRIDE; s.step = (s.step + np.copysign(pace, np.dot(v, way)) / PACE * dt * 30) % (b - a)
+        w = s.b.at(WALK, (a + s.step) / 30)[0]; q = q.copy(); q[LEGS] = mix(q[LEGS], w[LEGS], min(free, s.gait)); return q
 
     def turned(s, want, dt):
         """PawnActor's facing: turned at PawnTurnRate and drawn as a damped spring after it (PawnDrawnYawRate)."""

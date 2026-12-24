@@ -2508,7 +2508,8 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
         // has run out: then it stood in reach and never swung).
         const Position& a = things_.registry().get<Position>(pawn);
         const Position& b = things_.registry().get<Position>(victim);
-        const float close = std::max(0.7f, melee_->engageDistance(pawn, victim) - melee_->rules().closeIn);
+        const float engage = melee_->engageDistance(pawn, victim);
+        const float close = std::max({0.7f, engage - melee_->rules().closeIn, std::min(engage, melee_->firstBlowRoom(pawn))});
         if (fightDist(a.x, a.y, b.x, b.y) > close) {
             return false;
         }

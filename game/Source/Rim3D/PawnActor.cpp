@@ -185,6 +185,9 @@ namespace
 	// as it fades (sneed 2026-12-03: "if I do the 3rd combo, at the end it jars me back instantly to a reset position ...
 	// it must be consistent throughout the game"): every weapon's attack clips.
 	const float PawnMotionAttackSettle = 0.6f;
+	// A struck body straightens up slowly, the recorded reaction playing on as it fades (its stun is over long before:
+	// anything it does next takes over at once). 0.25 s snapped it upright after a third of a second.
+	const float PawnMotionReactSettle = 0.5f;
 	// A react to a hit (upper body): blended in over 0.12 s, out over 0.3 s, and not restarted within 0.35 s.
 	const float PawnHitClipBlendIn = 0.12f;
 	const float PawnHitClipBlendOut = 0.3f;
@@ -4188,6 +4191,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// Over: the clip blends out, and the set-back fades with its weight below. A blow settles out slowly, still playing.
 			const colony::MotionClip* Ended = Sim ? Sim->combat().motion().clip(colony::DefId{MotionClipDef}) : nullptr;
 			const bool bBlowEnded = Ended && Ended->kind == "Attack";
+			const bool bReactEnded = Ended && (Ended->name.rfind("Motion_Flinch", 0) == 0 || Ended->name.rfind("Motion_Stagger", 0) == 0);
 			MotionClipDef = MAX_uint32;
 			if (Anim && MotionMontage.IsValid())
 			{
@@ -4197,7 +4201,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 				{
 					Anim->Montage_SetPlayRate(MotionMontage.Get(), 0.0f);
 				}
-				Anim->Montage_Stop(bBlowEnded ? PawnMotionAttackSettle : PawnMotionBlendOut, MotionMontage.Get());
+				Anim->Montage_Stop(bBlowEnded ? PawnMotionAttackSettle : bReactEnded ? PawnMotionReactSettle : PawnMotionBlendOut, MotionMontage.Get());
 			}
 		}
 	}
