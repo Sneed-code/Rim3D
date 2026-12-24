@@ -29,6 +29,8 @@ namespace
 		FVector Bolt = FVector::ZeroVector;
 		int32 BurstsBefore = 0;
 		int32 BoltsBefore = 0;
+		int32 FramesBefore = 0;
+		bool bPutOut = false;
 	};
 }
 
@@ -210,6 +212,44 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		{
 			Fail(TEXT("spells_bolt: the cloud never flickered before the strike"));
 		}
+		if (Spells()->GetStats().BodyFrames == 0)
+		{
+			Fail(TEXT("spells_bolt: the body never moved for a cast"));
+		}
 	};
 	Phases.Add(MoveTemp(Bolt));
+
+	// Put out in the middle of it: the body lets go by itself, and nothing of the cast is left on it.
+	FPhase Broken;
+	Broken.Name = TEXT("spells_put_out");
+	Broken.WarmupSeconds = 0.1f;
+	Broken.MeasureSeconds = 0.2f;
+	Broken.Setup = [=]()
+	{
+		Spells()->CastForTest(8, State->Fire);
+		State->bPutOut = false;
+		State->FramesBefore = Spells()->GetStats().BodyFrames;
+	};
+	Broken.Ready = [=]()
+	{
+		if (!State->bPutOut)
+		{
+			if (Spells()->IsBodyCasting(State->Me) && Spells()->GetStats().BodyFrames > State->FramesBefore + 10)
+			{
+				Spells()->PutOutForTest();
+				State->bPutOut = true;
+			}
+			return false;
+		}
+		return !Spells()->IsBodyCasting(State->Me);
+	};
+	Broken.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("mostHandSpeed"), Spells()->GetStats().MostSwing);
+		if (!State->bPutOut || Spells()->IsBodyCasting(State->Me))
+		{
+			Fail(TEXT("spells_put_out: the body never came back from a cast that was put out"));
+		}
+	};
+	Phases.Add(MoveTemp(Broken));
 }

@@ -255,7 +255,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
     if (!in.on && wasOn_) {
         since_ = 0.0;
         // Did it go off, or was it knocked out of them? Only what went off is followed through.
-        least_ = last_.kind == Kind::Fire ? (last_.swing > 0.5f ? kFireAfter : 0.0) : last_.kind == Kind::Storm ? (last_.power >= kYank ? kStormAfter : 0.0) : (last_.swing >= 0.0f ? kMindAfter : 0.0);
+        least_ = last_.kind == Kind::Fire ? (last_.swing > 0.5f ? kFireAfter : 0.0) : last_.kind == Kind::Storm ? (last_.power >= kYank ? kStormAfter : 0.0) : (last_.swing > 0.5f ? kMindAfter : 0.0);
     }
     if (in.on) {
         last_ = in;

@@ -1,0 +1,44 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+#include "BoneControllers/AnimNode_SkeletalControlBase.h"
+
+#include "ColonySim/CastMotion.h"
+#include "ColonySim/Unclip.h"
+
+#include <vector>
+
+#include "CastNode.generated.h"
+
+struct FReferenceSkeleton;
+
+/**
+ * Casting laid over whatever a body does (docs/design/abilities.md "The body in it"): the arms, shoulders, back, hips and head
+ * of colony::cast, the same code as the cloud's previews and clipping check. The feet stay where the animation has them. Runs after
+ * the arms' own goals and before the no-clipping rule, and only while there is a pose.
+ */
+USTRUCT()
+struct FCastNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	colony::cast::Pose Pose;
+	FVector Up = FVector::UpVector;  // the body's axes in component space
+	FVector Forward = FVector(0.0, 1.0, 0.0);
+	FVector Right = FVector(-1.0, 0.0, 0.0);
+
+	/** False: not a body that casts with its arms. */
+	bool Setup(const FReferenceSkeleton& Skeleton);
+	bool IsReady() const { return Rig.ready(); }
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override {}
+
+private:
+	colony::cast::Rig Rig;
+	std::vector<int> Parent;
+	std::vector<colony::unclip::Frame> RefLocal;  // for bones a far level of detail drops
+	std::vector<colony::unclip::Frame> Bones;
+};

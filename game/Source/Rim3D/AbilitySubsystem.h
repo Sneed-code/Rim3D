@@ -158,16 +158,6 @@ private:
 		float Strength = 0.0f;
 		float DustDebt = 0.0f;
 		bool bHeld = false;
-		// The arm: the hand's place from the shoulder, on a spring.
-		FVector Hand = FVector::ZeroVector;
-		FVector HandSpeed = FVector::ZeroVector;
-		FVector ThrowWay = FVector::ZeroVector;
-		float Arm = 0.0f;
-		float SinceThrow = 100.0f;
-		float Kg = 0.0f;
-		bool bRight = true;
-		bool bBoth = false;
-		bool bArmOut = false;
 	};
 	struct FMark
 	{
@@ -195,7 +185,7 @@ private:
 	bool EnsureScene();
 	void DrawFlung(const USimSubsystem& Source);
 	void DrawGrips(const USimSubsystem& Source, float DeltaTime);
-	void MoveArm(FGripLook& Look, colony::Entity Caster, float DeltaTime);
+	void MoveBody(const FGripLook& Look, const colony::MindGripView& Grip) const;
 	void MovePebbles(FGripLook& Look, float DeltaTime);
 	void DrawPath(FName Key, const colony::ThrowPath& Way, float Strength);
 	void DrawMarks();

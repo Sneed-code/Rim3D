@@ -15,6 +15,7 @@
 
 #include "AbilitySubsystem.h"
 #include "BlastFxSubsystem.h"
+#include "BodyTubes.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
 #include "FreeHandSubsystem.h"
@@ -46,8 +47,6 @@
 namespace
 {
 	constexpr float SpellAimFar = 220.0f;          // metres the crosshair reaches
-	constexpr float SpellArmOutSeconds = 0.55f;    // from the throw to the arm hanging again
-	constexpr float SpellThrustSeconds = 0.22f;    // of it driving forward
 	constexpr float SpellFireRadius = 0.72f;       // the fire's own radius for a ball that size: its tongues reach half as far again
 	constexpr uint32 SpellThrownKey = 0x80000000u;
 	/** The slots of the bar that are spells, and their keys. */
@@ -69,6 +68,23 @@ namespace
 			}
 		}
 		return nullptr;
+	}
+
+	/** The body that is drawn for this caster, if it has arms to cast with. */
+	const USkeletalMeshComponent* SpellArmsOf(const UWorld& World, colony::Entity Caster, const ASimPawnActor*& OutActor)
+	{
+		const USimPawnSubsystem* Pawns = World.GetSubsystem<USimPawnSubsystem>();
+		OutActor = Pawns ? Pawns->FindPawn(Caster) : nullptr;
+		const USkeletalMeshComponent* Mesh = OutActor ? OutActor->GetMakeHumanMesh() : nullptr;
+		const bool bArms = Mesh && Mesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("lowerarm_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE;
+		return bArms ? Mesh : nullptr;
+	}
+
+	/** Shoulder to wrist along the drawn arm, cm. */
+	double SpellArmLength(const USkeletalMeshComponent& Mesh)
+	{
+		const FVector Elbow = Mesh.GetSocketLocation(TEXT("lowerarm_r"));
+		return FMath::Max(FVector::Dist(Mesh.GetSocketLocation(TEXT("upperarm_r")), Elbow) + FVector::Dist(Elbow, Mesh.GetSocketLocation(TEXT("hand_r"))), 5.0);
 	}
 
 	/** Light text with a dark strip behind it, its middle at `At`. */
@@ -349,6 +365,11 @@ void USpellSubsystem::CastForTest(int32 Slot, const FVector& At)
 	AskedFor = 0.0f;
 }
 
+void USpellSubsystem::PutOutForTest()
+{
+	Send(colony::AbilityAction::PutOut, 8, false);
+}
+
 void USpellSubsystem::ReleaseForTest()
 {
 	Send(colony::AbilityAction::Release, 8, false);
@@ -548,6 +569,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 		DrawCasts(DeltaTime);
 		DrawBalls(DeltaTime);
 	}
+	MoveBodies(DeltaTime);
 	DrawGuide();
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	if (!(Hud && Hud->IsMainMenuOpen()) && GetWalker() && !Rim3DKeys::AreGameKeysBlocked())
@@ -874,14 +896,7 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 	for (const colony::SpellCastView& Spell : Now.spellCasts)
 	{
 		FHandLook& Look = Hands.FindOrAdd(SpellId(Spell.caster));
-		if (Look.Arm <= 0.0f)
-		{
-			Look.Hand = FVector::ZeroVector;
-			Look.HandSpeed = FVector::ZeroVector;
-			Look.Palm = ToWorld(Spell.x, Spell.y, Spell.z);
-		}
 		Look.bCasting = Spell.phase != static_cast<uint8>(colony::SpellPhase::Hands);
-		Look.SinceCast = 100.0f;
 		Look.Kind = Spell.kind;
 		Look.Phase = Spell.phase;
 		Look.PhaseT = Spell.phaseT;
@@ -897,17 +912,13 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 		FHandLook& Look = It.Value();
 		const colony::Entity Caster = static_cast<colony::Entity>(It.Key());
 		const colony::SpellCastView* Spell = SpellCastOf(Now, Caster);
-		if (!Spell)
-		{
-			Look.SinceCast = Look.SinceCast > 50.0f ? 0.0f : Look.SinceCast + Delta;
-		}
-		MoveArm(Look, Caster, DeltaTime);
+		PlaceHand(Look, Caster, Delta);
 		if (Spell && Look.bCasting)
 		{
 			const bool bMe = Protagonist && Protagonist->GetControlled() == Caster;
 			if (Look.Kind == static_cast<uint8>(colony::AbilityKind::Fireball))
 			{
-				DrawBall(It.Key(), Look.Palm, Look.BallCm, Look.Power, Look.HandSpeed, bMe, false, DeltaTime);
+				DrawBall(It.Key(), Look.Palm, Look.BallCm, Look.Power, Look.PalmSpeed, bMe, false, DeltaTime);
 				if (Sounds)
 				{
 					Sounds->HoldLoop(TEXT("Spell_FireHold"), It.Key(), Look.Palm, 0.25f + 0.75f * Look.Power);
@@ -930,7 +941,7 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 				}
 			}
 		}
-		if (!Spell && Look.Arm <= 0.0f)
+		if (!Spell && !Bodies.Contains(It.Key()))
 		{
 			It.RemoveCurrent();
 		}
@@ -1002,132 +1013,111 @@ void USpellSubsystem::DrawBalls(float DeltaTime)
 	}
 }
 
-void USpellSubsystem::MoveArm(FHandLook& Look, colony::Entity Caster, float DeltaTime)
+void USpellSubsystem::PlaceHand(FHandLook& Look, colony::Entity Caster, float Delta)
 {
-	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
-	const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Caster) : nullptr;
-	USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
-	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
-	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
-	if (!Anim || (FreeHand && FreeHand->IsOnFor(Actor)) || Mesh->GetBoneIndex(TEXT("hand_r")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("lowerarm_r")) == INDEX_NONE)
+	const FVector Before = Look.Palm;
+	const ASimPawnActor* Actor = nullptr;
+	const USkeletalMeshComponent* Mesh = SpellArmsOf(*GetWorld(), Caster, Actor);
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::SpellCastView* Own = SpellCastOf(Source->GetCurrentSnapshot(), Caster);
+	if (Mesh)
 	{
-		Look.Arm = 0.0f;
+		// On the hand as it is drawn this frame: the pose of the last step is the one it was drawn with.
+		const FVector Hand = Mesh->GetSocketLocation(TEXT("hand_r"));
+		Look.Palm = Hand;
+		if (const FCastBody* Body = Bodies.Find(SpellId(Caster)))
+		{
+			const colony::cast::Pose& Pose = Body->Motion.pose();
+			const FVector Off = BodyTubes::F(colony::arm::sub(Pose.orb, Pose.arm[1].hand));
+			const double Length = SpellArmLength(*Mesh) * static_cast<double>(Pose.arm[1].weight);
+			Look.Palm += (Actor->GetActorForwardVector() * Off.X + Actor->GetActorRightVector() * Off.Y + Actor->GetActorUpVector() * Off.Z) * Length;
+		}
+	}
+	else if (Own)
+	{
 		// No arm to hold it with (another kind of body): where the sim has the hand.
-		if (const USimSubsystem* Source = Bridge.Get())
-		{
-			if (const colony::SpellCastView* Own = SpellCastOf(Source->GetCurrentSnapshot(), Caster))
-			{
-				Look.Palm = ToWorld(Own->x, Own->y, Own->z);
-			}
-		}
+		Look.Palm = ToWorld(Own->x, Own->y, Own->z);
+	}
+	if (Look.bPlaced && Delta > 0.0f)
+	{
+		Look.PalmSpeed = ((Look.Palm - Before) / static_cast<double>(Delta)).GetClampedToMaxSize(1500.0);
+	}
+	Look.bPlaced = true;
+	if (!Own || !Look.bCasting || !Actor)
+	{
 		return;
 	}
+	colony::cast::Input In;
 	const bool bFire = Look.Kind == static_cast<uint8>(colony::AbilityKind::Fireball);
-	const float Out = Look.bCasting || Look.SinceCast < SpellArmOutSeconds ? 1.0f : 0.0f;
-	Look.Arm = FMath::FInterpConstantTo(Look.Arm, Out, DeltaTime, Out > 0.5f ? 5.0f : 2.8f);
-	if (Look.Arm <= 0.0f)
+	In.kind = bFire ? colony::cast::Kind::Fire : colony::cast::Kind::Storm;
+	In.power = Own->power;
+	In.swing = bFire && Look.Phase == static_cast<uint8>(colony::SpellPhase::Throw) ? Look.PhaseT : -1.0f;
+	In.ball = Mesh ? static_cast<float>(Look.BallCm / SpellArmLength(*Mesh)) : 0.0f;
+	In.way = BodyTubes::V(FVector(FVector::DotProduct(Look.Toward, Actor->GetActorForwardVector()), FVector::DotProduct(Look.Toward, Actor->GetActorRightVector()),
+		FVector::DotProduct(Look.Toward, Actor->GetActorUpVector())));
+	CastWith(Caster, In);
+}
+
+void USpellSubsystem::CastWith(colony::Entity Caster, const colony::cast::Input& In)
+{
+	FCastBody& Body = Bodies.FindOrAdd(SpellId(Caster));
+	const float Speed = Body.In.speed;
+	Body.In = In;
+	Body.In.on = true;
+	Body.In.speed = Speed;
+	Body.bFed = true;
+}
+
+bool USpellSubsystem::IsBodyCasting(colony::Entity Caster) const
+{
+	return Bodies.Contains(SpellId(Caster));
+}
+
+void USpellSubsystem::MoveBodies(float DeltaTime)
+{
+	const USimSubsystem* Source = Bridge.Get();
+	// The sim's own time: it goes faster with the game and stands still with it.
+	const float Delta = DeltaTime * static_cast<float>(FMath::Max(Source->GetSpeed(), 0));
+	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
+	for (auto It = Bodies.CreateIterator(); It; ++It)
 	{
-		if (Look.bArmOut)
+		FCastBody& Body = It.Value();
+		const ASimPawnActor* Actor = nullptr;
+		const USkeletalMeshComponent* Mesh = SpellArmsOf(*GetWorld(), static_cast<colony::Entity>(It.Key()), Actor);
+		UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+		// The mouse has the hands (free hand mode): the spell lets them go, as softly as ever.
+		Body.In.on = Body.bFed && Mesh && !(FreeHand && FreeHand->IsOnFor(Actor));
+		if (Actor && Delta > 0.0f)
 		{
-			Anim->SetFreeHandGoal(true, FMakeHumanHandGoal());
+			const FVector At = Actor->GetActorLocation();
+			const float Now = Body.bSeen ? static_cast<float>(FVector::Dist2D(At, Body.Before)) / (Delta * 100.0f) : 0.0f;
+			Body.In.speed = FMath::Min(FMath::FInterpTo(Body.In.speed, Now, Delta, 6.0f), 8.0f);
+			Body.Before = At;
+			const FVector Hand = Mesh ? Mesh->GetSocketLocation(TEXT("hand_r")) - At : Body.Hand;
+			if (Body.bSeen)
+			{
+				Stats.MostSwing = FMath::Max(Stats.MostSwing, static_cast<float>(FVector::Dist(Hand, Body.Hand)) / (FMath::Max(Delta, 1.0f / 60.0f) * 100.0f));
+			}
+			Body.Hand = Hand;
+			Body.bSeen = true;
 		}
-		Look.bArmOut = false;
-		return;
-	}
-	const FVector Shoulder = Mesh->GetSocketLocation(TEXT("upperarm_r"));
-	const FVector Elbow = Mesh->GetSocketLocation(TEXT("lowerarm_r"));
-	const FTransform HandNow = Mesh->GetSocketTransform(TEXT("hand_r"), RTS_World);
-	const float Length = static_cast<float>(FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, HandNow.GetLocation()));
-	const FVector Forward = Actor->GetActorForwardVector();
-	const FVector Right = Actor->GetActorRightVector();
-	const FVector Up = FVector::UpVector;
-	const float T = static_cast<float>(GetWorld()->GetTimeSeconds());
-	// Where the hand wants to be, in arm's lengths from the shoulder, and which way the open palm looks.
-	FVector Want;
-	FVector Palm;
-	double Rate = 14.0;
-	const float Tremble = 0.012f * Look.Power;
-	const FVector Shake = FVector(FMath::PerlinNoise1D(T * 9.0f), FMath::PerlinNoise1D(T * 8.3f + 31.0f), FMath::PerlinNoise1D(T * 10.1f + 67.0f)) * Tremble;
-	if (bFire && Look.bCasting && Look.Phase == static_cast<uint8>(colony::SpellPhase::Throw))
-	{
-		// Back over the shoulder, then through.
-		const double Swing = FMath::SmoothStep(0.25, 1.0, static_cast<double>(Look.PhaseT));
-		Want = FMath::Lerp(Forward * 0.10 + Right * 0.34 + Up * 0.58, Forward * 0.72 + Right * 0.10 + Up * 0.46, Swing);
-		Palm = FMath::Lerp(Up * 0.6 + Forward * 0.8, Forward, Swing);
-		Rate = 34.0;
-	}
-	else if (bFire && Look.bCasting)
-	{
-		// Low before the body, the palm up under it; farther out and to the side the bigger it gets, so it never burns the arm or the face.
-		const double Big = Look.BallCm / FMath::Max(Length, 20.0f);
-		Want = Forward * (0.52 + 0.22 * Big) + Right * (0.18 + 0.50 * Big) - Up * (0.26 + 0.10 * Big) + Shake;
-		Palm = Up;
-	}
-	else if (Look.bCasting)
-	{
-		// The arm goes up and calls it, reaching higher as it nears.
-		Want = Up * (0.62 + 0.30 * Look.Power) + Forward * 0.22 + Right * 0.20 + Shake;
-		Palm = Up * 0.75 + Forward * 0.65;
-	}
-	else if (bFire)
-	{
-		const bool bThrust = Look.SinceCast < SpellThrustSeconds;
-		Want = (Look.Toward + Up * 0.12).GetSafeNormal() * (bThrust ? 0.97 : 0.70);
-		Want += Forward * FMath::Max(0.0, 0.15 - FVector::DotProduct(Want, Forward));
-		Palm = Look.Toward;
-		Rate = 26.0;
-	}
-	else
-	{
-		// Brought down with it, open hand toward the place.
-		const FVector Toward = (FVector(Look.Toward.X, Look.Toward.Y, 0.0).GetSafeNormal(UE_SMALL_NUMBER, Forward) + Forward * 0.6).GetSafeNormal(UE_SMALL_NUMBER, Forward);
-		Want = Toward * 0.88 - Up * 0.10;
-		Want += Forward * FMath::Max(0.0, 0.15 - FVector::DotProduct(Want, Forward));
-		Palm = Toward;
-		Rate = 30.0;
-	}
-	Want *= Length;
-	if (Look.Hand.IsNearlyZero())
-	{
-		Look.Hand = HandNow.GetLocation() - Shoulder;
-	}
-	const float Step = FMath::Min(DeltaTime, 0.05f);
-	for (int32 I = 0; I < 3 && Step > 0.0f; ++I)
-	{
-		Look.HandSpeed += ((Want - Look.Hand) * (Rate * Rate) - Look.HandSpeed * (2.0 * 0.78 * Rate)) * (Step / 3.0);
-		Look.Hand += Look.HandSpeed * (Step / 3.0);
-	}
-	Look.Hand = Look.Hand.GetClampedToMaxSize(Length * 0.985);
-	Palm = Palm.GetSafeNormal(UE_SMALL_NUMBER, Forward);
-	const FTransform C = Mesh->GetComponentTransform();
-	const FVector HandAt = Shoulder + Look.Hand;
-	FMakeHumanHandGoal Goal;
-	Goal.Alpha = FMath::SmoothStep(0.0f, 1.0f, Look.Arm);
-	Goal.Space = EMakeHumanGoalSpace::Component;
-	Goal.Target = FTransform(C.InverseTransformPosition(HandAt));
-	Goal.bElbowPoint = true;
-	Goal.ElbowPoint = C.InverseTransformPosition(FMath::Lerp(Shoulder, HandAt, 0.5) - FVector(0.0, 0.0, 22.0) + Right * 14.0);
-	if (Mesh->GetBoneIndex(TEXT("index_01_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("pinky_01_r")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("middle_01_r")) != INDEX_NONE)
-	{
-		const FVector Fingers = (Mesh->GetSocketLocation(TEXT("middle_01_r")) - HandNow.GetLocation()).GetSafeNormal();
-		const FVector Knuckles = (Mesh->GetSocketLocation(TEXT("index_01_r")) - Mesh->GetSocketLocation(TEXT("pinky_01_r"))).GetSafeNormal();
-		const FVector PalmHas = FVector::CrossProduct(Fingers, Knuckles);
-		// The fingers point on along the arm where the palm lets them.
-		const FVector Along = Look.Hand.GetSafeNormal(UE_SMALL_NUMBER, Forward) + (Palm.Z < 0.7 ? Up * 0.8 : Forward * 0.5);
-		const FVector FingersWant = Along - Palm * FVector::DotProduct(Along, Palm);
-		if (!PalmHas.IsNearlyZero() && !Fingers.IsNearlyZero() && FingersWant.SizeSquared() > 0.01)
+		// Long frames in full, a quarter of a second at a time.
+		for (float Left = Delta; Left > 0.0f; Left -= 0.25f)
 		{
-			const FMatrix Has = FRotationMatrix::MakeFromXZ(Fingers, PalmHas.GetSafeNormal());
-			const FMatrix Wants = FRotationMatrix::MakeFromXZ(FingersWant.GetSafeNormal(), Palm);
-			Goal.Target.SetRotation(C.InverseTransformRotation(Wants.ToQuat() * Has.ToQuat().Inverse() * HandNow.GetRotation()));
-			Goal.bRotation = true;
+			Body.Motion.step(Body.In, FMath::Min(Left, 0.25f));
+		}
+		const bool bOver = !Body.In.on && Body.Motion.over() && Delta > 0.0f;
+		Body.bFed = false;
+		if (Anim)
+		{
+			Anim->SetCastPose(bOver ? colony::cast::Pose() : Body.Motion.pose());
+			++Stats.BodyFrames;
+		}
+		if (bOver)
+		{
+			It.RemoveCurrent();
 		}
 	}
-	Anim->SetFreeHandGoal(true, Goal);
-	Look.bArmOut = true;
-	// The fire floats clear of the palm by its own size; what crackles does so round the fingers.
-	const FVector Middle = HandNow.GetLocation() + Palm * 6.0 + (HandAt - HandNow.GetLocation()) * 0.5;
-	Look.Palm = Middle + Palm * (bFire ? static_cast<double>(Look.BallCm) * 0.95 + 3.0 : 5.0);
 }
 
 // ---------------------------------------------------------------------------

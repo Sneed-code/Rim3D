@@ -13,6 +13,7 @@
 #include "ColonySim/BodyBuild.h"
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
+#include "CastNode.h"
 #include "UnclipNode.h"
 
 #include "PawnFlightNode.h"
@@ -515,6 +516,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanFeetNode Feet;         // feet on a ladder's treads or the stones by a pool (never while in a seat)
 	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
+	FCastNode Casting;                 // casting: arms, back, hips and head over all of that (docs/design/abilities.md "The body in it")
 	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
@@ -635,6 +637,9 @@ public:
 	float HeadNod = 0.0f;
 	float HeadAside = 0.0f;
 	/** What to keep out of from now on (docs/design/no-clipping.md), world space; an empty one lets the rule go. */
+	/** How the body casts right now (USpellSubsystem, for every ability); an empty pose lets it go. */
+	void SetCastPose(const colony::cast::Pose& InPose) { CastPose = InPose; }
+	colony::cast::Pose CastPose;
 	void SetUnclip(FUnclipInput&& InInput) { UnclipInput = MoveTemp(InInput); }
 	const FUnclipInput& GetUnclip() const { return UnclipInput; }
 	/** Whether a body there is near enough to the camera for the rule. */

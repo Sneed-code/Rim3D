@@ -40,6 +40,8 @@
 #include "TalentMovesSubsystem.h"
 
 #include "ColonySim/Apparel.h"
+#include "ColonySim/ArmPose.h"
+#include "ColonySim/CastMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -70,8 +72,6 @@ namespace
 	constexpr float AbilityClimbMost = 6.0f;        // and the most that waits to be worked off
 	constexpr float AbilityClimbEase = 0.12f;       // seconds before the end of it that it slows down
 	constexpr int32 AbilityPebbles = 20;
-	constexpr float AbilityThrustSeconds = 0.30f;   // the arm driving the throw home
-	constexpr float AbilityArmOutSeconds = 0.75f;   // from the throw to the arm hanging again
 
 	const TCHAR* const AbilitySpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 
@@ -1105,7 +1105,6 @@ void UAbilitySubsystem::DrawGrips(const USimSubsystem& Source, float DeltaTime)
 	for (const colony::MindGripView& Grip : Now.grips)
 	{
 		FGripLook& Look = Looks.FindOrAdd(AbilityId(Grip.caster));
-		const bool bNew = Look.SinceThrow > 50.0f && Look.Arm <= 0.0f && Look.Strength <= 0.0f;
 		++Stats.GripFrames;
 		FVector Middle(Grip.x, Grip.y, Grip.z);
 		if (const colony::MindGripView* Older = AbilityGripOf(Before, Grip.caster); Older && Older->what == Grip.what)
@@ -1114,22 +1113,13 @@ void UAbilitySubsystem::DrawGrips(const USimSubsystem& Source, float DeltaTime)
 		}
 		Look.Middle = Source.GetWorldOrigin() + Middle * 100.0;
 		Look.Go = FVector(Grip.vx, Grip.vy, Grip.vz) * 100.0;
-		Look.Kg = Grip.kg;
 		Look.bHeld = true;
-		Look.SinceThrow = 100.0f;
 		const bool bStrain = Grip.phase == static_cast<uint8>(colony::GripPhase::Strain);
 		const bool bWind = Grip.phase == static_cast<uint8>(colony::GripPhase::Wind);
 		Look.RadiusCm = Grip.person ? 135.0f : 45.0f + Grip.half * 185.0f;
 		const float Want = bStrain ? 0.35f + 0.65f * Grip.phaseT : bWind ? 1.45f : 1.0f;
 		Look.Strength = FMath::FInterpTo(Look.Strength, Want, Delta, 9.0f);
-		if (bNew)
-		{
-			// The weapon is put away for it (abilities.md "Free hands"): the right arm, and both for a great weight.
-			Look.bRight = true;
-			Look.bBoth = Grip.kg > 110.0f;
-			Look.Hand = FVector::ZeroVector;
-			Look.HandSpeed = FVector::ZeroVector;
-		}
+		MoveBody(Look, Grip);
 		if (Sounds)
 		{
 			Sounds->HoldLoop(TEXT("Mind_Hold"), AbilityId(Grip.caster), Look.Middle, FMath::Clamp(0.35f + 0.65f * Look.Strength, 0.0f, 1.3f));
@@ -1169,7 +1159,6 @@ void UAbilitySubsystem::DrawGrips(const USimSubsystem& Source, float DeltaTime)
 		FGripLook& Look = It.Value();
 		if (!Look.bHeld)
 		{
-			Look.SinceThrow = Look.SinceThrow > 50.0f ? 10.0f : Look.SinceThrow + Delta;
 			Look.Strength = FMath::FInterpTo(Look.Strength, 0.0f, Delta, 14.0f);
 			Look.Strength = Look.Strength < 0.02f ? 0.0f : Look.Strength;
 		}
@@ -1215,8 +1204,7 @@ void UAbilitySubsystem::DrawGrips(const USimSubsystem& Source, float DeltaTime)
 				Placed[P.Shape].Emplace(P.Turn, P.At, FVector(P.Size * FMath::Clamp((3.0f - P.Lying) * 2.0f, 0.0f, 1.0f)));
 			}
 		}
-		MoveArm(Look, static_cast<colony::Entity>(It.Key()), Delta);
-		if (!Look.bHeld && Look.Strength <= 0.0f && Look.Pebbles.IsEmpty() && Look.Arm <= 0.0f)
+		if (!Look.bHeld && Look.Strength <= 0.0f && Look.Pebbles.IsEmpty())
 		{
 			if (Field)
 			{
@@ -1284,113 +1272,30 @@ void UAbilitySubsystem::MovePebbles(FGripLook& Look, float DeltaTime)
 	}
 }
 
-void UAbilitySubsystem::MoveArm(FGripLook& Look, colony::Entity Caster, float DeltaTime)
+void UAbilitySubsystem::MoveBody(const FGripLook& Look, const colony::MindGripView& Grip) const
 {
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
-	const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Caster) : nullptr;
-	USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
-	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
-	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
-	if (!Anim || (FreeHand && FreeHand->IsOnFor(Actor)) || Mesh->GetBoneIndex(TEXT("hand_r")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("lowerarm_r")) == INDEX_NONE)
+	const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Grip.caster) : nullptr;
+	USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>();
+	const USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+	if (!Spells || !Mesh || Mesh->GetBoneIndex(TEXT("upperarm_r")) == INDEX_NONE)
 	{
-		Look.Arm = 0.0f;
 		return;
 	}
-	const float Out = Look.bHeld || Look.SinceThrow < AbilityArmOutSeconds ? 1.0f : 0.0f;
-	Look.Arm = FMath::FInterpConstantTo(Look.Arm, Out, DeltaTime, Out > 0.5f ? 4.5f : 2.8f);
-	const float Step = FMath::Min(DeltaTime, 0.05f);
-	for (int32 Side = 0; Side < 2; ++Side)
+	const auto Own = [Actor](const FVector& V)
 	{
-		const bool bRight = Side == 1;
-		if (!Look.bBoth && bRight != Look.bRight)
-		{
-			continue;
-		}
-		if (Look.Arm <= 0.0f)
-		{
-			if (Look.bArmOut)
-			{
-				Anim->SetFreeHandGoal(bRight, FMakeHumanHandGoal());
-			}
-			continue;
-		}
-		const FName UpperBone(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l"));
-		const FName LowerBone(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l"));
-		const FName HandBone(bRight ? TEXT("hand_r") : TEXT("hand_l"));
-		const FVector Shoulder = Mesh->GetSocketLocation(UpperBone);
-		const FTransform HandNow = Mesh->GetSocketTransform(HandBone, RTS_World);
-		const float Length = static_cast<float>(FVector::Dist(Shoulder, Mesh->GetSocketLocation(LowerBone)) + FVector::Dist(Mesh->GetSocketLocation(LowerBone), HandNow.GetLocation()));
-		const FVector Forward = Actor->GetActorForwardVector();
-		const FVector Across = Actor->GetActorRightVector() * (bRight ? 1.0 : -1.0);
-		const FVector Way = Look.bHeld ? (Look.Middle - Shoulder).GetSafeNormal(UE_SMALL_NUMBER, Forward) : Look.ThrowWay.GetSafeNormal(UE_SMALL_NUMBER, Forward);
-		if (bRight == Look.bRight || !Look.bBoth)
-		{
-			// The hand is on a spring of its own, and the thing's weight is on the hand: it is dragged after what swings about,
-			// sinks and trembles under a heavy one, draws back, and drives out as it goes.
-			const float Heavy = FMath::Clamp(Look.Kg / 300.0f, 0.0f, 1.0f);
-			const float T = static_cast<float>(GetWorld()->GetTimeSeconds());
-			float Share = 0.80f;
-			FVector Want = Way;
-			if (Look.bHeld)
-			{
-				Share = Look.Strength > 1.15f ? 0.45f : FMath::Lerp(0.62f, 0.82f, FMath::Clamp(Look.Strength, 0.0f, 1.0f));
-				Want = Way + Look.Go.GetClampedToMaxSize(900.0) * 0.00035 - FVector(0.0, 0.0, 0.10 * Heavy);
-				const float Shake = (0.006f + 0.022f * Heavy) * FMath::Clamp(Look.Strength, 0.3f, 1.4f);
-				Want += FVector(FMath::PerlinNoise1D(T * 9.0f), FMath::PerlinNoise1D(T * 8.3f + 31.0f), FMath::PerlinNoise1D(T * 10.1f + 67.0f)) * Shake;
-			}
-			else
-			{
-				Share = Look.SinceThrow < AbilityThrustSeconds ? 0.98f : 0.75f;
-			}
-			// Never through the body: ahead of the shoulder line, however far behind it hangs.
-			const double Ahead = FVector::DotProduct(Want, Forward);
-			Want += Forward * FMath::Max(0.0, 0.15 - Ahead);
-			Want = Want.GetSafeNormal(UE_SMALL_NUMBER, Forward) * (Length * Share);
-			if (Look.Hand.IsNearlyZero())
-			{
-				Look.Hand = HandNow.GetLocation() - Shoulder;
-			}
-			const double Rate = Look.bHeld ? FMath::Lerp(15.0, 9.0, static_cast<double>(Heavy)) : 26.0;
-			for (int32 I = 0; I < 3 && Step > 0.0f; ++I)
-			{
-				Look.HandSpeed += ((Want - Look.Hand) * (Rate * Rate) - Look.HandSpeed * (2.0 * 0.72 * Rate)) * (Step / 3.0);
-				Look.Hand += Look.HandSpeed * (Step / 3.0);
-			}
-			Look.Hand = Look.Hand.GetClampedToMaxSize(Length * 0.985);
-		}
-		const FTransform C = Mesh->GetComponentTransform();
-		const FVector HandAt = Shoulder + Look.Hand + (Look.bBoth ? Across * (Length * 0.06) : FVector::ZeroVector);
-		FMakeHumanHandGoal Goal;
-		Goal.Alpha = FMath::SmoothStep(0.0f, 1.0f, Look.Arm);
-		Goal.Space = EMakeHumanGoalSpace::Component;
-		Goal.Target = FTransform(C.InverseTransformPosition(HandAt));
-		Goal.bElbowPoint = true;
-		Goal.ElbowPoint = C.InverseTransformPosition(FMath::Lerp(Shoulder, HandAt, 0.5) - FVector(0.0, 0.0, 20.0) + Across * 14.0);
-		// The open palm toward it, fingers up and spread: as UFreeHandSubsystem turns the hand.
-		const FName IndexBone(bRight ? TEXT("index_01_r") : TEXT("index_01_l"));
-		const FName PinkyBone(bRight ? TEXT("pinky_01_r") : TEXT("pinky_01_l"));
-		const FName MiddleBone(bRight ? TEXT("middle_01_r") : TEXT("middle_01_l"));
-		if (Mesh->GetBoneIndex(IndexBone) != INDEX_NONE && Mesh->GetBoneIndex(PinkyBone) != INDEX_NONE && Mesh->GetBoneIndex(MiddleBone) != INDEX_NONE)
-		{
-			const FVector Fingers = (Mesh->GetSocketLocation(MiddleBone) - HandNow.GetLocation()).GetSafeNormal();
-			const FVector Knuckles = (Mesh->GetSocketLocation(IndexBone) - Mesh->GetSocketLocation(PinkyBone)).GetSafeNormal();
-			const FVector Palm = FVector::CrossProduct(Fingers, Knuckles) * (bRight ? 1.0 : -1.0);
-			FVector FingersWant = FVector::UpVector - Way * Way.Z;
-			if (FingersWant.SizeSquared() < 0.04)
-			{
-				FingersWant = Forward - Way * FVector::DotProduct(Forward, Way);
-			}
-			if (!Palm.IsNearlyZero() && !Fingers.IsNearlyZero() && !FingersWant.IsNearlyZero())
-			{
-				const FMatrix Has = FRotationMatrix::MakeFromXZ(Fingers, Palm.GetSafeNormal());
-				const FMatrix Want = FRotationMatrix::MakeFromXZ(FingersWant.GetSafeNormal(), Way);
-				Goal.Target.SetRotation(C.InverseTransformRotation(Want.ToQuat() * Has.ToQuat().Inverse() * HandNow.GetRotation()));
-				Goal.bRotation = true;
-			}
-		}
-		Anim->SetFreeHandGoal(bRight, Goal);
-	}
-	Look.bArmOut = Look.Arm > 0.0f;
+		return colony::arm::V3{FVector::DotProduct(V, Actor->GetActorForwardVector()), FVector::DotProduct(V, Actor->GetActorRightVector()), FVector::DotProduct(V, Actor->GetActorUpVector())};
+	};
+	// The weapon is put away for it (abilities.md "Free hands"): the right arm, and both for a great weight.
+	colony::cast::Input In;
+	In.kind = colony::cast::Kind::Mind;
+	In.power = Look.Strength;
+	In.swing = Grip.phase == static_cast<uint8>(colony::GripPhase::Wind) ? Grip.phaseT : -1.0f;
+	In.way = Own((Look.Middle - Mesh->GetSocketLocation(TEXT("upperarm_r"))).GetSafeNormal(UE_SMALL_NUMBER, Actor->GetActorForwardVector()));
+	In.go = Own(Look.Go * 0.01);
+	In.heavy = FMath::Clamp(Grip.kg / 300.0f, 0.0f, 1.0f);
+	In.both = Grip.kg > 110.0f;
+	Spells->CastWith(Grip.caster, In);
 }
 
 void UAbilitySubsystem::DrawPath(FName Key, const colony::ThrowPath& Way, float Strength)
@@ -1673,23 +1578,6 @@ void UAbilitySubsystem::OnSimEvent(const colony::Event& Event)
 			const float Hard = FMath::Clamp(FMath::Sqrt(static_cast<float>(Event.count) / 75.0f), 0.4f, 2.0f);
 			Blast->AddHazeRing(At, Radius * 0.7f, Radius * (3.2f + 1.5f * Hard), 0.32f, 0.55f);
 			Blast->AddHazeRing(At, Radius * 0.4f, Radius * (1.8f + Hard), 0.20f, 0.35f);
-		}
-		if (Look)
-		{
-			Look->SinceThrow = 0.0f;
-			Look->ThrowWay = Look->Go;
-			if (const colony::MindGrip* Grip = Source->GetSim()->abilities().gripOf(Event.thing))
-			{
-				Look->ThrowWay = FVector(Grip->vx, Grip->vy, Grip->vz);
-			}
-			else if (const colony::FlungBody* Body = Source->GetSim()->flung().find(Event.target))
-			{
-				Look->ThrowWay = FVector(Body->vx, Body->vy, Body->vz);
-			}
-			else if (const colony::ThingView* View = Source->GetCurrentSnapshot().find(Event.target))
-			{
-				Look->ThrowWay = FVector(View->thrownVx, View->thrownVy, View->thrownVz);
-			}
 		}
 		if (const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>(); Protagonist && Protagonist->GetControlled() == Event.thing)
 		{
