@@ -317,6 +317,7 @@ void FMakeHumanTailNode::LayDown(FComponentSpacePoseContext& Output, const FTran
 	if (!bLaidStarted)
 	{
 		Laid.start(Rest.Seed);
+		Sway.start(Rest.Seed);
 		bLaidStarted = true;
 	}
 	else if ((Rest.bFixed || bLastFixed) && !Rest.Frame.Equals(LastFrame, 0.01))
@@ -345,6 +346,13 @@ void FMakeHumanTailNode::LayDown(FComponentSpacePoseContext& Output, const FTran
 		Before[Slot] = I < colony::kTailBones ? Tail[I].Transform.GetLocation() : Tail.Last().Transform.TransformPosition(Rest.End);
 		Body.tail[Slot] = Into(Before[Slot]);
 	}
+	// On its owner's feet it hangs and sways with the steps; from there it goes to a seat, and comes back.
+	colony::TailGait Gait;
+	Gait.hangs = Rest.bHangs;
+	Gait.speed = Speed * 0.01f;
+	Gait.wag = Wag;
+	Gait.low = Low;
+	Sway.step(Gait, Rest.Shape, Rest.Rules, Dt, Body);
 	const bool bRests = Rest.bRests || (Rest.bMay && colony::TailRest::resting(Body));
 	const BodyTubes::FBody* Own = Bodies ? Bodies->Body : nullptr;
 	if (Own && (bRests || Laid.weight() > 0.0f) && static_cast<int32>(Own->Parent.size()) == Ref.GetNum())
@@ -381,11 +389,15 @@ void FMakeHumanTailNode::LayDown(FComponentSpacePoseContext& Output, const FTran
 		}
 	}
 	std::array<colony::PoseVec, colony::kTailPoints> At;
-	if (!Laid.step(Body, Rest.Shape, Rest.Seat, bRests, Rest.bAsleep, {Rest.Room[0], Rest.Room[1]}, Rest.Rules, Dt, At))
+	bLaid = Laid.step(Body, Rest.Shape, Rest.Seat, bRests, Rest.bAsleep, {Rest.Room[0], Rest.Room[1]}, Rest.Rules, Dt, At);
+	if (!bLaid)
 	{
-		return;
+		if (!Sway.hanging())
+		{
+			return;
+		}
+		At = Body.tail;
 	}
-	bLaid = true;
 	FQuat Turn = FQuat::Identity;
 	FVector From = Before[0];
 	for (int32 I = 0; I < colony::kTailBones; ++I)

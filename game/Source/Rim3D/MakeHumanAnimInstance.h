@@ -83,6 +83,7 @@ struct FTailRestInput
 {
 	bool bOn = false;           // there is a tail long enough for the rule
 	bool bRests = false;        // its owner sits, lies, or stands at a seat
+	bool bHangs = false;        // on its owner's feet: it hangs down behind them and sways with the steps
 	bool bMay = false;          // may rest by the look of its bones alone (squatting, sitting on the ground)
 	bool bAsleep = false;
 	bool bFixed = false;        // Frame stands still in the world (a chair, a bed); else it goes with the body or its mount
@@ -132,6 +133,7 @@ struct FMakeHumanTailNode : public FAnimNode_SkeletalControlBase
 private:
 	void LayDown(FComponentSpacePoseContext& Output, const FTransform& Component, float Dt, TArray<FBoneTransform>& Tail);
 	colony::TailRest Laid;
+	colony::TailSway Sway;
 	bool bLaidStarted = false;
 	FTransform LastFrame;
 	bool bLastFixed = false;

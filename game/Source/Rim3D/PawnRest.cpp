@@ -492,6 +492,7 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 	In.bOn = true;
 	In.bFixed = bSeat;
 	In.bRests = !bLimp && !bFlies && (bSeat || bSeated || bLies || (Now.downed && !Now.crawling));
+	In.bHangs = bGround && !bLimp && !bFlies && !bLies && !Now.downed && !Now.crawling && Now.stance != colony::Stance::Prone;
 	In.bMay = bGround && !Now.crawling && GroundSpeed < 40.0f && Now.stance != colony::Stance::Prone;
 	In.bAsleep = Now.asleep || Now.downed;
 	In.Frame = RestFrame;

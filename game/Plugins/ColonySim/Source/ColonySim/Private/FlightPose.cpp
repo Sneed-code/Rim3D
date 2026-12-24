@@ -435,23 +435,35 @@ float wingHandLength(const WingPose& wing) { return poseLen(wing.at[2 + kWingGui
 void FlightPoser::packWing(const WingPack& pack, WingPose& wing) {
     const float length = poseClamp(pack.length, 0.05f, 1.0f);
     const auto drop = [&pack](PoseVec v) { return PoseVec{v.x, v.y, v.z > 0.0f ? v.z * pack.rise : v.z}; };
-    // The arm's bones keep on reaching each other's joints.
+    // The arm's bones keep on reaching each other's joints. The elbow comes in to the back, or it stands out as a stub.
     const PoseVec hand = wing.at[2] + wing.turn[2].turn(PoseVec{0.0f, wingHandLength(wing), 0.0f});
     const std::array<PoseVec, 4> joint{wing.at[0], wing.at[1], wing.at[2], hand};
+    std::array<PoseVec, 4> to;
+    for (size_t i = 0; i < 4; ++i) {
+        to[i] = drop(i == 1 ? joint[0] + (joint[1] - joint[0]) * pack.elbow : joint[i]);
+    }
+    constexpr std::array<float, 3> kThin{1.0f, 0.65f, 0.25f};
     for (size_t i = 0; i < 3; ++i) {
         const PoseVec was = joint[i + 1] - joint[i];
-        const PoseVec now = drop(joint[i + 1]) - drop(joint[i]);
+        const PoseVec now = to[i + 1] - to[i];
         wing.turn[i] = poseSwing(was, now) * wing.turn[i];
         wing.drawn[i] = 1.0f - poseLen(now) / std::max(1.0e-4f, poseLen(was));
-        wing.at[i] = drop(joint[i]);
+        wing.thin[i] = pack.thin * kThin[i];
+        wing.at[i] = to[i];
     }
     for (size_t g = 0; g < kWingGuides; ++g) {
         const size_t quill = 3 + g;
         const size_t tip = quill + kWingGuides;
-        const PoseVec along = (wing.at[tip] - wing.at[quill]) * length;
-        wing.at[quill] = drop(wing.at[quill]);
+        const float mine = poseMix(1.0f, length, poseClamp(pack.slid[g], 0.0f, 1.0f));
+        // The outer half goes up under the inner one, so that a feather gets shorter without looking squashed; the end is where it
+        // would be anyway.
+        const float shown = poseMix(1.0f, mine, pack.squash);
+        const float slide = std::max(0.0f, 2.0f * mine - shown);
+        const PoseVec along = (wing.at[tip] - wing.at[quill]) * slide;
+        const auto arm = static_cast<size_t>(kWingSeats[g].arm);
+        wing.at[quill] = to[arm] + (to[arm + 1] - to[arm]) * kWingSeats[g].along;
         wing.at[tip] = wing.at[quill] + along;
-        wing.drawn[quill] = wing.drawn[tip] = 1.0f - length;
+        wing.drawn[quill] = wing.drawn[tip] = 1.0f - std::min(shown, 2.0f * mine);
     }
     for (size_t i = 0; i < kWingBones; ++i) {
         wing.at[i] = PoseVec{wing.at[i].x * pack.across, wing.at[i].y * pack.flat, wing.at[i].z};

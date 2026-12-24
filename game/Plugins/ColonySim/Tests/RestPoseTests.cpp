@@ -103,6 +103,10 @@ TEST_CASE("rest pose: the def file has the rule's own numbers") {
     CHECK(a.wingForwardM == doctest::Approx(b.wingForwardM));
     CHECK(a.thickM == doctest::Approx(b.thickM));
     CHECK(a.tailSeconds == doctest::Approx(b.tailSeconds));
+    CHECK(a.packedElbow == doctest::Approx(b.packedElbow));
+    CHECK(a.squash == doctest::Approx(b.squash));
+    CHECK(a.stepSway == doctest::Approx(b.stepSway));
+    CHECK(a.runLift == doctest::Approx(b.runLift));
 }
 
 TEST_CASE("rest pose: a wing packs into less room on a chair and keeps off the seat") {
@@ -130,6 +134,10 @@ TEST_CASE("rest pose: a wing packs into less room on a chair and keeps off the s
     CHECK(low > -0.52f);
     CHECK(low > lowLoose + 0.1f);
     CHECK(deep < deepLoose);
+    // The elbows come in too, or they stand out below the folded feathers as two stubs.
+    CHECK(restFar(packed.at[1], packed.at[0]) < 0.45f * restFar(loose.at[1], loose.at[0]));
+    CHECK(packed.thin[0] > 0.3f);
+    CHECK(loose.thin[0] == doctest::Approx(0.0f));
     // Nothing left to do: the game needn't draw it again.
     CHECK_FALSE(rest.step(restChairRoom(), rules, kRestFrame));
 }
@@ -305,6 +313,74 @@ TEST_CASE("rest pose: how wide the way is, before a door and through it") {
     CHECK(restWayWide(map, 12.5f, 10.5f, 0, 0.0f, 1.0f) == doctest::Approx(1.0f).epsilon(0.15));
     CHECK(restWayWide(map, 12.5f, 9.2f, 0, 0.0f, -1.0f) > 3.0f);              // walking away from it
     CHECK(restWayWide(map, 6.5f, 9.5f, 0, 1.0f, 0.0f) > 3.0f);                // along the wall, open on the other side
+}
+
+TEST_CASE("rest pose: a walker's tail hangs down, sways with the steps and streams out in a run") {
+    const RestPoseRules rules;
+    TailShape shape;
+    const auto walker = [](float phase) {
+        TailBody body;
+        body.pelvis = PoseVec{0.0f, 0.0f, 0.95f};
+        body.chest = PoseVec{0.0f, 0.0f, 1.35f};
+        for (size_t k = 0; k < 2; ++k) {
+            const float x = k == 0 ? 0.09f : -0.09f;
+            const float swing = (k == 0 ? 0.3f : -0.3f) * std::sin(phase);
+            body.hip[k] = PoseVec{x, 0.0f, 0.92f};
+            body.knee[k] = PoseVec{x, 0.5f * swing, 0.5f};
+            body.ankle[k] = PoseVec{x, swing, 0.09f};
+        }
+        for (size_t i = 0; i < body.tail.size(); ++i) {  // held up and out, as the model has it
+            const float along = static_cast<float>(i);
+            body.tail[i] = PoseVec{0.0f, 0.09f + 0.09f * along, 0.95f + 0.06f * along};
+        }
+        return body;
+    };
+    for (const bool runs : {false, true}) {
+        TailSway sway;
+        sway.start(7);
+        TailGait gait;
+        gait.hangs = true;
+        gait.speed = runs ? 5.5f : 1.4f;
+        std::array<PoseVec, kTailPoints> last{};
+        float left = 0.0f;
+        float right = 0.0f;
+        for (int f = 0; f < 240; ++f) {
+            TailBody body = walker(static_cast<float>(f) * kRestFrame * (runs ? 9.0f : 5.7f));
+            const TailBody before = body;
+            sway.step(gait, shape, rules, kRestFrame, body);
+            for (size_t i = 0; i < body.tail.size(); ++i) {
+                CHECK(body.tail[i].z > shape.core[i]);
+                if (i > 0) {
+                    CHECK(restFar(body.tail[i], body.tail[i - 1]) == doctest::Approx(restFar(before.tail[i], before.tail[i - 1])).epsilon(0.01));
+                }
+                if (f > 0) {
+                    CHECK(restFar(body.tail[i], last[i]) < 0.09f);
+                }
+            }
+            last = body.tail;
+            if (f > 60) {
+                left = std::max(left, body.tail.back().x);
+                right = std::min(right, body.tail.back().x);
+            }
+        }
+        CHECK(left > 0.04f);
+        CHECK(right < -0.04f);
+        if (runs) {
+            CHECK(last.back().z > 0.6f);
+        } else {
+            CHECK(last.back().z < 0.6f);
+        }
+        // Off its feet: the animation's own again, without a jump.
+        gait.hangs = false;
+        for (int f = 0; f < 30; ++f) {
+            TailBody body = walker(0.0f);
+            sway.step(gait, shape, rules, kRestFrame, body);
+            CHECK(restFar(body.tail.back(), last.back()) < 0.16f);
+            last = body.tail;
+        }
+        CHECK_FALSE(sway.hanging());
+        CHECK(restFar(last.back(), walker(0.0f).tail.back()) < 0.001f);
+    }
 }
 
 TEST_CASE("rest pose: a tail keeps its place when its frame changes") {

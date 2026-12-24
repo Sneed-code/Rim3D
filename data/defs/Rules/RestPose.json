@@ -6,12 +6,14 @@
       "shortest": 0.30, "clearM": 0.035,
       "narrowM": 1.30, "narrowAgainM": 1.55, "crowdM": 0.75,
       "backFlat": 0.80, "backFlattest": 0.55, "packedRise": 0.52, "packedAcross": 0.80,
-      "lieAcross": 0.66, "lieLength": 0.62, "seatForwardM": 0.07
+      "lieAcross": 0.66, "lieLength": 0.62, "seatForwardM": 0.085,
+      "squash": 0.80, "tightElbow": 0.70, "packedElbow": 0.25, "packedThin": 0.50
     },
     "tails": {
       "thinM": 0.034, "thickM": 0.058, "furGives": 0.65,
       "seconds": 0.75, "rootSpeed": 10, "tipSpeed": 5,
-      "tipFlickM": 0.035, "tipFlickHz": 0.28, "seatForwardM": 0.09
+      "tipFlickM": 0.035, "tipFlickHz": 0.28, "seatForwardM": 0.09,
+      "hang": 1, "stepSway": 24, "runLift": 0.62
     }
   }
 ]

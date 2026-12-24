@@ -228,6 +228,10 @@ RestPoseRules RestPoseRules::read(const DefDatabase& defs) {
     num("wings.lieAcross", r.lieAcross);
     num("wings.lieLength", r.lieLength);
     num("wings.seatForwardM", r.wingForwardM);
+    num("wings.squash", r.squash);
+    num("wings.tightElbow", r.tightElbow);
+    num("wings.packedElbow", r.packedElbow);
+    num("wings.packedThin", r.packedThin);
     num("tails.thinM", r.thinM);
     num("tails.thickM", r.thickM);
     num("tails.furGives", r.furGives);
@@ -237,6 +241,9 @@ RestPoseRules RestPoseRules::read(const DefDatabase& defs) {
     num("tails.tipFlickM", r.tipFlickM);
     num("tails.tipFlickHz", r.tipFlickHz);
     num("tails.seatForwardM", r.seatForwardM);
+    num("tails.hang", r.hang);
+    num("tails.stepSway", r.stepSway);
+    num("tails.runLift", r.runLift);
     return r;
 }
 
@@ -251,6 +258,10 @@ void WingRest::aimAt(const WingRoom& room, const RestPoseRules& rules) {
         since_ = 0.0f;
     }
     lengthAim_ = flatAim_ = acrossAim_ = riseAim_ = 1.0f;
+    squash_ = rules.squash;
+    tightElbow_ = rules.tightElbow;
+    packedElbow_ = rules.packedElbow;
+    packedThin_ = rules.packedThin;
     if (want != Aim::Packed) {
         return;
     }
@@ -268,6 +279,7 @@ void WingRest::aimAt(const WingRoom& room, const RestPoseRules& rules) {
         FlightPoser::foldedWing(in, wing);
         WingPack low;
         low.rise = riseAim_;
+        low.elbow = packedElbow_;
         FlightPoser::packWing(low, wing);
         for (int g = 0; g < 8; ++g) {
             const size_t quill = 3 + static_cast<size_t>(g);
@@ -345,12 +357,21 @@ void WingRest::pose(WingPose& out) const {
         fold.guide[g] = parts_[3 + g].at;
     }
     out.drawn.fill(0.0f);
+    out.thin.fill(0.0f);
     FlightPoser::foldedWing(fold, out);
     WingPack pack;
     pack.length = length_.at;
     pack.flat = flat_.at;
     pack.across = across_.at;
     pack.rise = rise_.at;
+    pack.squash = squash_;
+    // The longest feathers, at the wing's end, go in first and come out last.
+    for (size_t g = 0; g < 8; ++g) {
+        const float late = 0.30f * static_cast<float>(7 - g) / 7.0f;
+        pack.slid[g] = packed_.at <= 0.0f ? 0.0f : packed_.at >= 1.0f ? packed_.at : poseEase(packed_.at, late, late + 0.70f);
+    }
+    pack.elbow = poseMix(poseMix(1.0f, tightElbow_, poseClamp(parts_[0].at, 0.0f, 1.0f)), packedElbow_, poseClamp(packed_.at, 0.0f, 1.0f));
+    pack.thin = packedThin_ * poseEase(packed_.at, 0.0f, 1.0f);
     FlightPoser::packWing(pack, out);
 }
 
@@ -365,6 +386,7 @@ bool WingRest::over(WingPose& wing) const {
         wing.at[i] = restMix(wing.at[i], mine.at[i], still);
         wing.turn[i] = poseBlend(wing.turn[i], mine.turn[i], still);
         wing.drawn[i] = poseMix(wing.drawn[i], mine.drawn[i], still);
+        wing.thin[i] = poseMix(wing.thin[i], mine.thin[i], still);
     }
     return true;
 }
@@ -376,6 +398,70 @@ void TailRest::start(uint32_t seed) {
     *this = TailRest{};
     habit_ = rng.unit() < 0.5f ? -1.0f : 1.0f;
     time_ = rng.unit() * 10.0f;
+}
+
+namespace {
+// Degrees each bone hangs below level: down from the back, and out again towards the end, as a cat's does.
+constexpr std::array<float, kTailBones> kTailHang{24.0f, 50.0f, 64.0f, 67.0f, 60.0f, 46.0f, 28.0f};
+constexpr float kTailDegree = kPosePi / 180.0f;
+}  // namespace
+
+void TailSway::start(uint32_t seed) {
+    Rng rng(static_cast<uint64_t>(seed) * 2654435761ULL + 131ULL);
+    *this = TailSway{};
+    own_ = 0.90f + 0.18f * rng.unit();
+}
+
+void TailSway::step(const TailGait& gait, const TailShape& shape, const RestPoseRules& rules, float dt, TailBody& body) {
+    const float step = poseClamp(dt, 0.0f, kRestLongestStep);
+    const PoseVec left = poseUnit(body.hip[0] - body.hip[1]);
+    const PoseVec back = restLevel(PoseVec{-left.y, left.x, 0.0f}, PoseVec{0.0f, 1.0f, 0.0f});
+    const PoseVec aside{back.y, -back.x, 0.0f};
+    if (weight_ < 0.0f) {
+        weight_ = gait.hangs ? 1.0f : 0.0f;
+    }
+    weight_ = poseClamp(weight_ + (gait.hangs ? step : -step) / 0.45f, 0.0f, 1.0f);
+    // How far the left foot is behind the right one: the hips turn with it, and the swing runs down the tail, each bone after the last.
+    const float feet = poseClamp(poseDot(body.ankle[0] - body.ankle[1], back) / 0.45f, -1.0f, 1.0f);
+    float left_ = step;
+    while (left_ > 0.0f) {
+        const float h = std::min(left_, 1.0f / 90.0f);
+        left_ -= h;
+        for (size_t i = 0; i < swing_.size(); ++i) {
+            const float after = i == 0 ? feet : swing_[i - 1];
+            restSpring(swing_[i], speed_[i], after, i == 0 ? 11.0f : 17.0f, 0.62f, h);
+        }
+    }
+    const float mine = poseEase(weight_, 0.0f, 1.0f) * poseClamp(rules.hang, 0.0f, 1.0f);
+    if (mine <= 0.0f) {
+        return;
+    }
+    const float run = poseEase(gait.speed, 1.9f, 4.8f);
+    const float lift = (1.0f - rules.runLift * run) * (1.0f - 0.55f * poseClamp(gait.wag, 0.0f, 1.0f)) * own_;
+    const float low = 22.0f * poseClamp(gait.low, 0.0f, 1.0f);
+    std::array<PoseVec, kTailPoints> to = body.tail;
+    float ease = 1.0f;
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        float over = 9.0f;
+        for (size_t i = 0; i < kTailBones; ++i) {
+            const PoseVec was = body.tail[i + 1] - body.tail[i];
+            const float long1 = poseLen(was);
+            const float along = static_cast<float>(i + 1) / static_cast<float>(kTailBones);
+            // The swish it has from the animation stays; only how high it is held is ours.
+            const float swish = std::asin(poseClamp(poseDot(was, aside) / std::max(1.0e-4f, long1), -0.8f, 0.8f));
+            const float yaw = swish + kTailDegree * rules.stepSway * along * swing_[i];
+            const float down = kTailDegree * ease * (kTailHang[i] * lift + low * (1.2f - along) + 5.0f * along * swing_[i] * swing_[i]);
+            const PoseVec hung = (back * std::cos(yaw) + aside * std::sin(yaw)) * std::cos(down) - PoseVec{0.0f, 0.0f, std::sin(down)};
+            const PoseTurn way = poseBlend(PoseTurn{}, poseSwing(was, hung), mine);
+            to[i + 1] = to[i] + way.turn(was);
+            over = std::min(over, to[i + 1].z - body.floor - shape.core[i + 1]);
+        }
+        if (over > 0.05f) {
+            break;
+        }
+        ease *= 0.84f;  // a long tail on a short body: carried a little higher, off the floor
+    }
+    body.tail = to;
 }
 
 bool TailRest::resting(const TailBody& body) {

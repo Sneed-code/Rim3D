@@ -39,7 +39,11 @@ struct COLONY_API RestPoseRules {
     float packedAcross = 0.80f;   // and how wide it is
     float lieAcross = 0.66f;      // how wide it is on somebody lying down
     float lieLength = 0.62f;      // and how much of its feathers shows: down to the hips
-    float wingForwardM = 0.07f;   // somebody with wings sits this much further forward before a chair's back
+    float wingForwardM = 0.085f;   // somebody with wings sits this much further forward before a chair's back
+    float squash = 0.80f;         // of a feather's getting shorter, the share done by its outer half sliding under the inner one
+    float tightElbow = 0.70f;     // how far the elbow stands off the back, pulled in tight...
+    float packedElbow = 0.25f;    // ...and packed
+    float packedThin = 0.50f;     // how much thinner the packed arm is at its root
     // Tails
     float thinM = 0.034f;         // a tail with a root up to this thick (half across) bows closely round somebody on the ground...
     float thickM = 0.058f;        // ...and one this thick more widely
@@ -50,6 +54,11 @@ struct COLONY_API RestPoseRules {
     float tipFlickM = 0.035f;     // the end of it is never quite still while its owner is awake
     float tipFlickHz = 0.28f;
     float seatForwardM = 0.09f;   // the most somebody sits forward to leave a thick tail room before a chair's back
+
+    // Walking and standing
+    float hang = 1.0f;            // how much of the tail's own hanging shape there is (0: held out as the model has it)
+    float stepSway = 24.0f;       // degrees its end swings out with each step
+    float runLift = 0.62f;        // how much of the hanging a full run takes away: it streams out behind
 
     // data/defs/Rules/RestPose.json; what isn't there keeps the numbers above.
     static RestPoseRules read(const DefDatabase& defs);
@@ -101,6 +110,10 @@ private:
     float acrossAim_ = 1.0f;
     float riseAim_ = 1.0f;
     Aim aim_ = Aim::Loose;
+    float squash_ = 0.8f;
+    float tightElbow_ = 1.0f;
+    float packedElbow_ = 1.0f;
+    float packedThin_ = 0.0f;
     float since_ = 100.0f;  // seconds since it last changed its mind
     bool narrow_ = false;
 };
@@ -169,6 +182,28 @@ struct TailBody {
     std::vector<Part> parts;
 };
 
+// How somebody on their feet goes, for the tail behind them.
+struct TailGait {
+    bool hangs = false;  // on their feet: not flying, swimming, climbing, crawling or thrown about
+    float speed = 0.0f;  // metres a second
+    float wag = 0.0f;    // BodyLife's mood: held higher the more it wags...
+    float low = 0.0f;    // ...and lower when afraid
+};
+// A tail on somebody who stands or walks: it hangs down behind them, sways with their steps, the swing running down it to the end, and
+// streams out when they run. Goes over the swish of the animation and under TailRest, which takes it from there to a seat.
+class COLONY_API TailSway {
+public:
+    void start(uint32_t seed);
+    // One frame: `body.tail` as animated goes in and comes out hanging.
+    void step(const TailGait& gait, const TailShape& shape, const RestPoseRules& rules, float dt, TailBody& body);
+    bool hanging() const { return weight_ > 0.0f; }
+
+private:
+    std::array<float, kTailBones> swing_{};
+    std::array<float, kTailBones> speed_{};
+    float weight_ = -1.0f;  // not begun
+    float own_ = 1.0f;
+};
 class COLONY_API TailRest {
 public:
     void start(uint32_t seed);
