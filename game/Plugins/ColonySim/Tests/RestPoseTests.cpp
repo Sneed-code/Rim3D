@@ -216,6 +216,13 @@ TEST_CASE("rest pose: any tail finds its place on any seat, without a jump and w
             CHECK(into < 0.025f);
             // Over the side of a chair with a back; straight off the back of a stool.
             CHECK((chair > 0 ? std::abs(at[3].x) : at[3].y) > 0.05f);
+            if (chair > 1) {
+                // Never through the arm of an armchair: between them until it is past the front.
+                const RestSeat seat = restSitter(1.0f, thick, 0.95f, 0.66f).seat;
+                for (size_t k = 1; k < at.size(); ++k) {
+                    CHECK((at[k].y < seat.front + 0.05f || std::abs(at[k].x) < seat.halfWide));
+                }
+            }
         }
     }
 }

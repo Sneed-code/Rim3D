@@ -81,8 +81,10 @@ std::vector<RestBox> restBoxes(const RestSeat& seat) {
         out.push_back({{right, seat.back, seat.top - under}, {left, seat.back + 0.06f, seat.backTop}});
     }
     if (seat.armTop > seat.top) {
-        out.push_back({{left, seat.front + 0.04f, seat.top - under}, {left + seat.armThick, seat.back, seat.armTop}});
-        out.push_back({{right - seat.armThick, seat.front + 0.04f, seat.top - under}, {right, seat.back, seat.armTop}});
+        // Far wider outwards than the arm is: a tail that comes down across it is let back in, never left hanging through it.
+        const float wide = seat.armThick + 0.6f;
+        out.push_back({{left, seat.front + 0.04f, seat.top - under}, {left + wide, seat.back, seat.armTop}});
+        out.push_back({{right - wide, seat.front + 0.04f, seat.top - under}, {right, seat.back, seat.armTop}});
     }
     return out;
 }
@@ -499,8 +501,8 @@ void TailRest::guide(const TailBody& body, const TailShape& shape, const RestSea
                 // Between the arms with its owner: already forward beside the hip.
                 clear.go(root + behind * 0.05f + aside * 0.12f + sky * 0.03f);
                 clear.go(body.pelvis + aside * (half + r) + sky * 0.06f);
-                clear.go(body.pelvis + aside * (half + r + 0.03f) - behind * 0.30f + sky * 0.04f);
-                clear.go(body.pelvis + aside * (half + r + 0.05f) - behind * 0.60f - sky * 0.08f);
+                clear.go(body.pelvis + aside * (half + r) - behind * 0.30f + sky * 0.04f);
+                clear.go(body.pelvis + aside * (half + r - 0.02f) - behind * 0.60f - sky * 0.08f);
             } else {
                 clear.go(root + behind * 0.07f + aside * 0.10f);
                 clear.go(root + behind * 0.06f + aside * 0.32f - sky * 0.03f);
