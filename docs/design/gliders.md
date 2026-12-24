@@ -19,7 +19,7 @@ rapidly - pawns can too and it should be in their ai". Built by thread rzdgv5. S
 
 | | ahead for 1 down | speed | needs | character |
 |---|---|---|---|---|
-| Patched glider | 1.5 | 4.5 m/s | nothing to learn; 30 fabric, 10 wood, by hand at a crafting spot | the same flight, half as strong; sewn from scraps on crooked branches |
+| Patched glider | 1.5 | 4.5 m/s | nothing to learn; 30 fabric, 10 wood, by hand at a crafting spot | the same flight, two thirds as strong; sewn from scraps on crooked branches |
 | Cloth glider | 1.5 | 4.5 m/s | Complex clothing; 40 fabric, 15 wood | simple, forgiving |
 | Delta glider | 4 | 12 m/s | Modern gliders; fabric, composite, a component | stiff: hardly feels gusts, turns wide |
 | Wing canopy | 4 | 12 m/s | Modern gliders; 90 fabric, steel | soft: turns tightly, feels every gust |
