@@ -94,6 +94,10 @@ fetches a take and writes it where `clip_clean.py` looks (`cmu_<take>` in `asset
 | PlayViolin, PlayDrums | playing on one's feet, loops | 80_36, 80_13 |
 | GiveSpeech | talking to a crowd with the right hand, loop | 80_14 |
 | Cheer | throws the arms up, glad, several times | 79_69 |
+| PoolClimbOut | hands on the edge, knee up, stands: out of the water onto a ledge 0.6 m up (the take played backwards, `reverse`) | 81_14 |
+| PoolLadderUp, PoolLadderDown | two or three rungs, 0.58 m, facing the ladder, hands on rails | 143_37 |
+| EdgeSitKick | sits on an edge, hands beside the hips, swings the legs, loop | 14_29 |
+| CaneStroke, WhipStroke | one-handed stroke sideways, feet planted; overhand stroke with a step, right hand | 02_09, 113_24 |
 
 The salsa couples (60 and 61) look right but don't pass `tools/clipping/check.py pairs`: 8 to 18 cm of clipping between different body sizes.
 

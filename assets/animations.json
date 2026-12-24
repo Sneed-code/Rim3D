@@ -1441,6 +1441,48 @@
       "loop": true,
       "comment": "CMU motion capture library (cmu_pair_60_02, 5.9 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/DanceSalsaLead/DanceSalsaLead.fbx"
+    },
+    {
+      "name": "PoolClimbOut",
+      "fbx": "game/Saved/Mocap/PoolClimbOut/PoolClimbOut.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_81_14, 6.5 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PoolClimbOut/PoolClimbOut.fbx"
+    },
+    {
+      "name": "PoolLadderUp",
+      "fbx": "game/Saved/Mocap/PoolLadderUp/PoolLadderUp.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_143_37, 2.2 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PoolLadderUp/PoolLadderUp.fbx"
+    },
+    {
+      "name": "PoolLadderDown",
+      "fbx": "game/Saved/Mocap/PoolLadderDown/PoolLadderDown.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_143_37, 2.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PoolLadderDown/PoolLadderDown.fbx"
+    },
+    {
+      "name": "EdgeSitKick",
+      "fbx": "game/Saved/Mocap/EdgeSitKick/EdgeSitKick.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_14_29, 1.53 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/EdgeSitKick/EdgeSitKick.fbx"
+    },
+    {
+      "name": "CaneStroke",
+      "fbx": "game/Saved/Mocap/CaneStroke/CaneStroke.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_02_09, 2.2 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CaneStroke/CaneStroke.fbx"
+    },
+    {
+      "name": "WhipStroke",
+      "fbx": "game/Saved/Mocap/WhipStroke/WhipStroke.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_113_24, 3.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WhipStroke/WhipStroke.fbx"
     }
   ],
   "sets": [

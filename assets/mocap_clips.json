@@ -1396,6 +1396,75 @@
      "to": 12.8
     }
    ]
+  },
+  {
+   "video": "cmu_81_14",
+   "name": "PoolClimbOut",
+   "pieces": [
+    {
+     "name": "PoolClimbOut",
+     "from": 9.6,
+     "to": 16.1,
+     "reverse": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_143_37",
+   "name": "PoolLadderUp",
+   "pieces": [
+    {
+     "name": "PoolLadderUp",
+     "from": 0.2,
+     "to": 2.4
+    }
+   ]
+  },
+  {
+   "video": "cmu_143_37",
+   "name": "PoolLadderDown",
+   "pieces": [
+    {
+     "name": "PoolLadderDown",
+     "from": 2.4,
+     "to": 4.4
+    }
+   ]
+  },
+  {
+   "video": "cmu_14_29",
+   "name": "EdgeSitKick",
+   "pieces": [
+    {
+     "name": "EdgeSitKick",
+     "from": 18.4,
+     "to": 19.93,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_02_09",
+   "name": "CaneStroke",
+   "pieces": [
+    {
+     "name": "CaneStroke",
+     "from": 1.0,
+     "to": 3.2
+    }
+   ]
+  },
+  {
+   "video": "cmu_113_24",
+   "name": "WhipStroke",
+   "pieces": [
+    {
+     "name": "WhipStroke",
+     "from": 5.0,
+     "to": 8.0
+    }
+   ]
   }
  ]
 }

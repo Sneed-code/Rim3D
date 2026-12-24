@@ -215,6 +215,10 @@ def mocapHold(arm, first, n, plan, hold):
 
 def mocapProcess(arm, first, last, plan, piece):
     names, locs, rots = mocapSample(arm, first, last)
+    if piece.get("reverse"):  # played backwards: climbing down off a ledge becomes climbing up it
+        for b in names:
+            locs[b].reverse()
+            rots[b].reverse()
     root = mocapRoot(arm)
     n = last - first + 1
     # Centre and turn: the root's world transform goes through the plan.
