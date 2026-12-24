@@ -1622,7 +1622,8 @@ void ASimPawnActor::ApplyLooks(USimPawnSubsystem& Pawns, const FSimPawnLooks& In
 void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 {
 	const bool bBuilds = CreatorPeople::BuildsOn();
-	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds)
+	const bool bRaces = CreatorPeople::RaceLooksOn();
+	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces)
 	{
 		return;
 	}
@@ -1635,6 +1636,7 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 	if (CreatorPeople::Apply(Look, *this))
 	{
 		bAppliedBuilds = bBuilds;
+		bAppliedRaces = bRaces;
 		AppliedCreatorLook = Text;
 	}
 }
@@ -1681,6 +1683,8 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 			HarpyBody.Reset();
 			DestroyKin();
 			KinBody.Reset();
+			DestroyRace();
+			RaceBody.Reset();
 			MakeHumanMesh->DestroyComponent();
 			MakeHumanMesh = nullptr;
 		}
@@ -2676,6 +2680,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 		bCrotchCovered = bCrotchCovered || (Piece.bCoversCrotch && GarmentCuts.Contains(Piece.Item));
 	}
 	UpdateKinCover();
+	UpdateRaceCover();
 	SetMakeHumanHairCovered(bCovered);
 	SetMakeHumanPubicCovered(bCrotchCovered);
 	// The crotch (bit 31 of the cover, tools/makehuman bake_garment_cover): the genitals, pubic area and inner thighs
@@ -2719,10 +2724,13 @@ void ASimPawnActor::SetMakeHumanCoverBits(uint32 Bits)
 	{
 		MakeHumanMesh->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
 		MakeHumanMesh->SetCustomPrimitiveDataFloat(MakeHumanCoverHighIndex, static_cast<float>(Bits >> 16));
-		if (KinParts)
+		for (USkeletalMeshComponent* Parts : {KinParts.Get(), RaceParts.Get()})
 		{
-			KinParts->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
-			KinParts->SetCustomPrimitiveDataFloat(MakeHumanCoverHighIndex, static_cast<float>(Bits >> 16));
+			if (Parts)
+			{
+				Parts->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
+				Parts->SetCustomPrimitiveDataFloat(MakeHumanCoverHighIndex, static_cast<float>(Bits >> 16));
+			}
 		}
 	}
 }
@@ -2774,6 +2782,10 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 	{
 		Out.Add(KinParts);
 	}
+	if (RaceParts)
+	{
+		Out.Add(RaceParts);
+	}
 	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
 	{
 		if (End.IsValid())
@@ -2785,7 +2797,7 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty() && !KinParts))
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty() && !KinParts && !RaceParts))
 	{
 		return;
 	}

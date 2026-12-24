@@ -37,9 +37,10 @@ struct BodyPose {
     float leg = 0.0f;        // metres each hip joint sits further out
     float hand = 1.0f;       // the hands' size
     float foot = 1.0f;       // the feet's size
+    float finger = 1.0f;     // the fingers' length on top of the hand's size: no build changes it, a race does (RaceArt.h)
     float armClear = 0.0f;   // degrees a hanging arm must stand off the body to clear its flank
     float legClear = 0.0f;   // degrees each standing leg must stand out so the thighs clear each other
-    bool changes() const { return arm != 0.0f || leg != 0.0f || hand != 1.0f || foot != 1.0f || armClear > 0.0f || legClear > 0.0f; }
+    bool changes() const { return arm != 0.0f || leg != 0.0f || hand != 1.0f || foot != 1.0f || finger != 1.0f || armClear > 0.0f || legClear > 0.0f; }
 };
 
 namespace build {

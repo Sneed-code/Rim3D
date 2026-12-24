@@ -338,6 +338,11 @@ public:
 	void SetKin(const FKinLook& Look, int32 EarCover = 0);
 	const FKinLook& GetKin() const { return Kin; }
 	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
+	/** A race (docs/design/races.md "The looks", PawnRace.cpp): RaceArt.h's head, hands, feet, skin, horns, claws and tail on this pawn's
+	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. */
+	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0);
+	int32 GetRace() const { return Race; }
+	USkeletalMeshComponent* GetRaceParts() const { return RaceParts; }
 	/** How far the animal's head is on now (0 under a closed helmet): its share of a face's units (KinAddFace). */
 	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
@@ -651,6 +656,15 @@ private:
 	bool bKinShaped = false;  // the body has a kin's shapes on
 	void DestroyKin();
 	void UpdateKinCover();
+	int32 Race = 0;                               // RaceArt.h's RaceKinds
+	FLinearColor RaceSkin = FLinearColor::Black;  // this person's own skin (linear)
+	TWeakObjectPtr<const USkeletalMesh> RaceBody;
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> RaceSkins;  // the skin's instances that have the race's sheet
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> RaceParts;
+	int32 RaceEarCover = 0;
+	void DestroyRace();
+	void UpdateRaceCover();
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;
@@ -682,6 +696,8 @@ private:
 	FString AppliedCreatorLook;
 	/** Whether the new body builds were on when that look was put on (CreatorPeople::BuildsOn): put on again when switched. */
 	bool bAppliedBuilds = true;
+	/** The same for the races' new looks (CreatorPeople::RaceLooksOn). */
+	bool bAppliedRaces = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
