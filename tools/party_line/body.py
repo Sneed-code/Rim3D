@@ -6,8 +6,6 @@ the hard parts, a skeleton and its skin weights.
 Writes Body.npz (points, triangles, corners' places on the sheets, bones, weights) and T_Guess_*.png beside it. moves.py makes
 its movements from Body.npz, pack.py puts all of it in one GLB."""
 import argparse
-import json
-import math
 import os
 import sys
 

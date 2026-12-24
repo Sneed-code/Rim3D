@@ -120,7 +120,7 @@ def die(rig, t, clock=0.0):
     roll = float(ease([[0, 0], [0.12, -7], [0.47, 80], [0.55, 73], [0.65, 76], [2.2, 76]], t))
     fold = float(ease([[0, 0], [0.04, 0], [0.42, 1], [2.2, 1]], t))
     own = {}
-    ends = {"FrontL": (0.02, -0.72, 1.02), "FrontR": (-0.58, -0.62, 1.20), "BackL": (0.02, 0.50, 0.92), "BackR": (-0.66, 0.42, 1.30)}      # against its belly
+    ends = {"FrontL": (0.05, -0.90, 0.95), "FrontR": (-0.62, -0.90, 1.35), "BackL": (0.02, 0.50, 0.92), "BackR": (-0.66, 0.42, 1.30)}      # against its belly
     for i, leg in enumerate(LEGS):
         late = float(ease([[0, 0], [0.14 + 0.04 * i, 0.0], [0.60 + 0.10 * i, 1], [2.2, 1]], t))
         beat = max(0.0, math.sin(t * (17 + 2 * i) + i * 1.9)) ** 5 * max(0.0, 1 - abs(t - 1.15) / 0.55)

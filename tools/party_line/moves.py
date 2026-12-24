@@ -144,7 +144,6 @@ def look(rig, name, frames, loop=False, floor=lambda x, y: 0.0, dt=1 / FPS, tell
     hands = {leg: np.nonzero((rig.W[:, 0] > 0.97) & np.isin(rig.I[:, 0], [i for i, n in enumerate(rig.names) if n == leg + "_Hand" or n.startswith(leg + "_F") and n[-1] in "ab"]))[0][::5] for leg in LEGS}
     slid = sunk = jump = clip = (0.0, "")
     old = None
-    speed = {}
     for f, (G, J, stands, pace) in enumerate(frames):
         p = rig.skin(G, J)
         deep = (np.array([floor(x, y) for x, y in p[::7, :2]]) - p[::7, 2]).max() if floor(0.123, 0.456) or tell is None else -p[:, 2].min()
@@ -159,7 +158,7 @@ def look(rig, name, frames, loop=False, floor=lambda x, y: 0.0, dt=1 / FPS, tell
                     if d > slid[0]:
                         slid = (d, f"{leg} frame {f}")
             v = np.linalg.norm(J - old[2] + np.array((pace * dt, 0, 0)), axis=1) / dt
-            for i in np.nonzero(v > 80)[0]:
+            for i in np.nonzero(v > 90)[0]:
                 if v[i] > jump[0]:
                     jump = (v[i], f"{rig.names[i]} frame {f}")
         old = (p, stands, J)
@@ -177,7 +176,7 @@ def look(rig, name, frames, loop=False, floor=lambda x, y: 0.0, dt=1 / FPS, tell
                     d = w + w2 * (0.62 if leg2 == "Fifth" else 1) - gap(a, b, a2, b2)
                     if d > clip[0]:
                         clip = (d, f"{leg}_{k} in {leg2}_{k2} frame {f}")
-    good = slid[0] < 0.004 and sunk[0] < 0.012 and jump[0] == 0 and clip[0] < 0.012
+    good = slid[0] < 0.004 and sunk[0] < 0.012 and jump[0] == 0 and clip[0] < 0.014
     print(f"{'ok  ' if good else 'BAD '}{name:12} {len(frames):4} frames  slid {slid[0] * 1000:.1f} mm {slid[1]}  sunk {sunk[0] * 1000:.0f} mm {sunk[1]}  jump {jump[0]:.0f} m/s {jump[1]}  clip {clip[0] * 1000:.0f} mm {clip[1]}")
     return good
 

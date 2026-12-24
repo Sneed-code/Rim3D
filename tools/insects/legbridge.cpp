@@ -125,6 +125,18 @@ void leg_bend_to(void* b, int count, float* joints, const float* ankle) {
         joints[i * 3 + 2] = j[static_cast<size_t>(i)].z;
     }
 }
+void leg_turn_clear(int count, float* joints, const float* neck, float room) {  // `neck`: its two ends
+    std::vector<LegVec> j;
+    for (int i = 0; i < count; ++i) {
+        j.push_back({joints[i * 3], joints[i * 3 + 1], joints[i * 3 + 2]});
+    }
+    LegGait::turnClear(j, {neck[0], neck[1], neck[2]}, {neck[3], neck[4], neck[5]}, room);
+    for (int i = 0; i < count; ++i) {
+        joints[i * 3] = j[static_cast<size_t>(i)].x;
+        joints[i * 3 + 1] = j[static_cast<size_t>(i)].y;
+        joints[i * 3 + 2] = j[static_cast<size_t>(i)].z;
+    }
+}
 float leg_bow(void* b) { return static_cast<Bridge*>(b)->gait.bow(); }
 float leg_throw(void* b) { return static_cast<Bridge*>(b)->gait.throwAhead(); }
 float leg_rough(void* b) { return static_cast<Bridge*>(b)->gait.roughness(); }

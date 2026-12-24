@@ -144,6 +144,9 @@ public:
     LegFrame footFrame(size_t leg, const Ground& ground) const;
     // Bends `joints` (world, hip to ankle) so the last one is at `ankle`: the hip and all lengths stay, it bends the way it did.
     void bendTo(std::vector<LegVec>& joints, LegVec ankle, const Ground* ground = nullptr) const;
+    // Keeps a bent leg out of a part of its own body (its neck, from `a` to `b`): turns its joints about the way from hip to
+    // ankle, which both stay, as little as leaves `room` between their middles.
+    static void turnClear(std::vector<LegVec>& joints, LegVec a, LegVec b, float room);
     // What the fingers or toes of a foot do: 0 as it stands, to 1 gathered in as it leaves the ground, to -1 thrown wide to land.
     float toes(size_t leg) const;
     // How far the body's heading trails behind the way it goes, radians, left positive: its spine bends by it, front first.
@@ -161,6 +164,8 @@ private:
     // How the foot of a bent leg lies on the ground: moves its tip up where its toes would sink, returns the way to the ankle.
     LegVec layFoot(size_t leg, LegVec ankleWay, float ankle, LegVec& tip, const Ground& ground) const;
     LegVec findHold(LegVec at, const LegFrame& now, const Ground& ground) const;
+    LegVec findRoom(LegVec at, const LegFrame& now, const Ground& ground) const;
+    float stepCrest(const LegFoot& f, const LegFrame& now, const Ground& ground) const;
     void swingBody(const LegFrame& now, LegVec moved, float turned, float dt);
     void feelGround(float unevenness, float slope, float dt);
     void layBody(const LegFrame& now, const Ground& ground, const std::vector<LegVec>& stand, const std::vector<bool>& down, float tilt, float dt);

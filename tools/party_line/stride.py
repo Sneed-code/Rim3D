@@ -162,7 +162,7 @@ class Runner:
         B = B @ turn
         R, T = pose[0].copy(), pose[1]
         bow, throw = math.degrees(lib.leg_bow(self.h)), lib.leg_throw(self.h)
-        for name, deg in (("Chest1", 0.40), ("Chest2", 0.35), ("Neck1", 0.25), ("Neck2", 0.3), ("Hind1", -0.45), ("Hind2", -0.4)):
+        for name, deg in (("Chest1", 0.30), ("Chest2", 0.20), ("Neck1", 0.08), ("Neck2", 0.10), ("Hind1", -0.45), ("Hind2", -0.4)):
             R[rig.at[name]] = rot("Z", bow * deg) @ R[rig.at[name]]
         for name, deg in (("Neck1", 15), ("Neck2", 12), ("Neck3", -16), ("Ear", -8)):        # it whips on a hard stop, and the ear stays level
             R[rig.at[name]] = rot("X", float(np.clip(throw, -1.4, 1.4)) * deg) @ R[rig.at[name]]
@@ -200,6 +200,9 @@ class Runner:
         hip = J[b[0]]
         buf = (ctypes.c_float * 12)(*pts.ravel())
         lib.leg_bend_to(self.h, 4, buf, A3(*wrist))
+        if leg.startswith("Front"):                       # and round its own neck
+            a, c = rig.at["Neck1"], rig.at["Ear"]
+            lib.leg_turn_clear(4, buf, (ctypes.c_float * 6)(*J[a], *(J[c] + G[c] @ np.array((0, 0, 0.12)))), ctypes.c_float(0.135))
         new = np.array(buf, float).reshape(4, 3)
         new[0] = hip
         for k in range(3):
