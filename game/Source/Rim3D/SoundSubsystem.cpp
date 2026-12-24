@@ -2067,7 +2067,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 		}
 		// People lying downed and awake moan, groan and beg now and then (cosmetic, Unreal's own random): only while that
 		// pawn's voice is silent, so a hit grunt or a scream always wins.
-		if (!bAnimal && View.downedAwake && bNear)
+		if (!bAnimal && View.downedAwake && bNear && View.executedBy == colony::kNoEntity)  // their last words have their own voice
 		{
 			float& Next = NextMoan.FindOrAdd(Id);
 			const FString CueName = Source.GetDefs() && View.def.valid()

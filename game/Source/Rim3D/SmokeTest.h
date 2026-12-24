@@ -166,6 +166,7 @@ private:
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
 	void BuildProfilePhases();      // SmokeTestProfile.cpp
 	void BuildMindPhases();         // SmokeTestMind.cpp
+	void BuildExecutionsPhases();   // SmokeTestExecutions.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
 	void BuildMovesPhases();        // SmokeTestMoves.cpp
 	void BuildFirePhases();         // SmokeTestFire.cpp

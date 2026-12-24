@@ -131,6 +131,10 @@ void Sim::addMotions(Snapshot& out) const {
         const ExecutionVictim* victim = reg.try_get<ExecutionVictim>(e.victim);
         k->executing = e.victim;
         v->executedBy = killer;
+        // Both hands are needed: what the left one carries is on the back or the hip until it is over.
+        k->shieldSlung = k->shieldSlung || k->shield.valid();
+        k->offhand = DefId{};
+        k->offhandItem = kNoEntity;
         k->executionLong = v->executionLong = e.slow;
         k->executionDone = v->executionDone = e.killed;
         v->executionTemper = static_cast<uint8_t>(victim != nullptr ? victim->temper : ExecutionTemper::Silent);

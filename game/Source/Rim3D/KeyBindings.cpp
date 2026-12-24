@@ -40,7 +40,7 @@ namespace
 			{ERim3DAction::Dismount, TEXT("Dismount"), TEXT("Get off (a horse or a vehicle)"), TEXT("Riding"), EKeys::E},
 			{ERim3DAction::ToOrbit, TEXT("ToOrbit"), TEXT("Up to orbit (hold, flying the starship)"), TEXT("Riding"), EKeys::U},
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
-			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold; carry a downed person (and set them down)"), TEXT("Hands"), EKeys::X},
+			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Beside a downed enemy: execute (tap quick, hold slow). Else put down what you hold, or carry a downed person"), TEXT("Hands"), EKeys::X},
 			{ERim3DAction::Capture, TEXT("Capture"), TEXT("Capture: carry off the downed enemy you stand over"), TEXT("Hands"), EKeys::Y},
 			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::Y},
 			{ERim3DAction::EquipWeapon, TEXT("EquipWeapon"), TEXT("Equip the nearest weapon"), TEXT("Hands"), EKeys::E},

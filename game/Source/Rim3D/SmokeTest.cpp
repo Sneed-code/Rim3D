@@ -547,6 +547,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildMindPhases();
 	}
+	else if (TestName == TEXT("executions"))
+	{
+		BuildExecutionsPhases();
+	}
 	else if (TestName == TEXT("parkour"))
 	{
 		BuildParkourPhases();

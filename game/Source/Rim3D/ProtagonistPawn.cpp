@@ -1,4 +1,5 @@
 #include "ProtagonistPawn.h"
+#include "ExecutionSubsystem.h"
 #include "GroundMarkerSubsystem.h"
 #include "AbilitySubsystem.h"
 
@@ -1277,11 +1278,18 @@ void AProtagonistPawn::UpdateCamera()
 		Location = FreeHandEyeNow;
 		EffectiveArm = 0.0f;
 	}
-	SetActorLocationAndRotation(Location, Look);
+	// The player's own execution is seen from where it shows best (docs/design/executions.md).
+	FRotator View = Look;
+	float ViewFov = FMath::Lerp(ProtagonistNormalFov, UShooterFeelSubsystem::GetAimFov(), Blend);
+	if (UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld()); Executions && !bScopeView && !bFreeHandView)
+	{
+		Executions->BlendCamera(Location, View, ViewFov, CameraDelta);
+	}
+	SetActorLocationAndRotation(Location, View);
 
 	// The field of view narrows while aiming, and the camera is nudged by the gun's kick, the shake and a roll (the aim
 	// above is not: the crosshair stays where the bullet goes).
-	Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(ProtagonistNormalFov, UShooterFeelSubsystem::GetAimFov(), Blend));
+	Camera->SetFieldOfView(bScopeView ? ScopeFov : ViewFov);
 	if (UWorld* World = GetWorld())
 	{
 		if (UShooterFeelSubsystem* Feel = World->GetSubsystem<UShooterFeelSubsystem>())

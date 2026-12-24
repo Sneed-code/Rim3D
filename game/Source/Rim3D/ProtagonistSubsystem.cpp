@@ -596,7 +596,7 @@ void UProtagonistSubsystem::OnBeforeStep()
 	if (Push.IsNearlyZero() && Body->GetTargetSpeed() < 0.1f)
 	{
 		if (const colony::ThingView* Held = Bridge->GetCurrentSnapshot().find(Controlled);
-			Held && ((Held->motionClip.valid() && !Held->motionFreeFeet) || Held->meleeFinisher != 0))
+			Held && ((Held->motionClip.valid() && !Held->motionFreeFeet) || Held->meleeFinisher != 0 || Held->executing != colony::kNoEntity))
 		{
 			Position = FVector2D(Held->x, Held->y);
 		}
@@ -922,7 +922,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		// began (sneed 2026-11-27: "the player jars suddenly").
 		const bool bSoulsSwing = View->meleeKind != 255;
 		const bool bWalksOutOfSwing = bStepInSwing && !bSoulsSwing && Body->GetTargetSpeed() > 0.5f;
-		if (!Body->IsClimbing() && !bWalksOutOfSwing && (((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->rollPhase != 0))
+		if (!Body->IsClimbing() && !bWalksOutOfSwing && (((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
 		{
 			// A roll too (sneed 2026-11-23: "at the last bit of a roll it resets my character"): the local body used to stay
 			// behind during the roll and was only pulled along a metre at a time, so where the roll ended the drawn body

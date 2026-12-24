@@ -1,4 +1,5 @@
 #include "WeaponDrawSubsystem.h"
+#include "ExecutionSubsystem.h"
 
 #include "GameClock.h"
 
@@ -1010,9 +1011,11 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		View.traverse.kind == colony::TraverseKind::Climb || View.traverse.kind == colony::TraverseKind::Mantle ||
 		View.traverse.kind == colony::TraverseKind::HangUp || View.traverse.kind == colony::TraverseKind::HangDown ||
 		View.traverse.kind == colony::TraverseKind::DownFace;
-	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.climbing != 0 || (RideDraw::Rides(View) && !(Bridge && RideDraw::HasGunUp(*GetWorld(), *Bridge, View))) || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
+	const UExecutionSubsystem* ExecutionSource = UExecutionSubsystem::Get(GetWorld());
+	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.climbing != 0 || (RideDraw::Rides(View) && !(Bridge && RideDraw::HasGunUp(*GetWorld(), *Bridge, View))) || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing ||
+		(View.executing != colony::kNoEntity && ExecutionSource && ExecutionSource->HandsFull(View));
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
-		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
+		View.shieldUp || bControlled || View.executing != colony::kNoEntity || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	// At rest a two-handed melee weapon is held in the main hand only (sneed 2026-12-01: "2 hand weapons at idle are held
 	// in the dominant hand, not both hands, until they are used in an attack the hand moves to hold and swing it"): its
 	// style's `places.rest` and `restStance`, the other hand off the grip; any attack, block, finisher, clip or switch
@@ -1022,7 +1025,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		const colony::DefId InHandsDef = InHands >= 0 ? Wanted[InHands] : colony::DefId{};
 		const bool bRestStyle = Defs && InHandsDef.valid() && !IsGun(InHandsDef) && HoldOf(*Defs, InHandsDef, RestHold) &&
 								RestHold.hands == 2 && RestHold.rest.set;
-		const bool bActive = View.blocking || View.shieldUp || View.meleePhase != colony::MeleePhase::Ready || View.meleeFinisher != 0 ||
+		const bool bActive = View.blocking || View.shieldUp || View.meleePhase != colony::MeleePhase::Ready || View.meleeFinisher != 0 || View.executing != colony::kNoEntity ||
 							 Actor.IsInMotionClip() || Actor.GetSwing().IsActive() || Incoming >= 0;
 		Pawn.RestSeconds = bRestStyle && !bActive ? Pawn.RestSeconds + FrameDelta : 0.0f;
 		const bool bRest = Pawn.RestSeconds >= WeaponRestDelay;
@@ -1308,7 +1311,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		// (A finisher that plays a whole-body clip, sneed 2026-11-22, holds the weapon in the hand like any clip swing,
 		// unless it draws its weapon: the impale, sneed 2026-11-28, drives the blade into the chest along its path.)
 		const colony::Sim* FinisherSim = BridgeSource.Get() ? BridgeSource.Get()->GetSim() : nullptr;
-		const bool bFinisherNow = View.meleeFinisher != 0 && !IsGun(Def) && FinisherSim && FinisherSim->melee().finisherDrawsWeapon(View.meleeFinisher);
+		const bool bFinisherNow = UExecutionSubsystem::IsPlaying(View) || (View.meleeFinisher != 0 && !IsGun(Def) && FinisherSim && FinisherSim->melee().finisherDrawsWeapon(View.meleeFinisher));
 		FPawnWeapons::FNotes& Notes = Pawn.Notes;
 		if (bPinSlot)
 		{
@@ -1346,6 +1349,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			const FBox Bounds = Body && Body->GetStaticMesh() ? Body->GetStaticMesh()->GetBoundingBox() : FBox(ForceInit);
 			if (Bounds.IsValid)
 			{
+				Points.Tail = FVector(Bounds.Min.X, Bounds.GetCenter().Y, Bounds.GetCenter().Z);
 				Points.Tip = FVector(Bounds.Max.X, Bounds.GetCenter().Y, Bounds.GetCenter().Z);  // the far end along the blade
 				Pawn.bHeadAlongZ = Bounds.GetExtent().Z >= Bounds.GetExtent().Y;
 			}
@@ -1728,7 +1732,7 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	FTransform FinisherDrawn;
 	FTransform FinisherPinned;
 	float FinisherWeight = 0.0f;
-	const bool bFinisher = !bGun && FinisherPose(Actor, View, Points, Size, FinisherDrawn, FinisherPinned, FinisherWeight);
+	const bool bFinisher = (!bGun || View.executing != colony::kNoEntity) && FinisherPose(Actor, View, Points, Size, FinisherDrawn, FinisherPinned, FinisherWeight);
 	Pawn.FinisherBlend = bFinisher ? FinisherWeight : 0.0f;
 	Pawn.FinisherShort = bFinisher ? FinisherShort : 0.0f;
 	// Short of the body: bend further over it until the blade reaches, eased so it never snaps; only while the spot is
@@ -2112,7 +2116,8 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	const float RestGrip = !bGun && Hold.rest.set ? 1.0f - MeleePose::EaseInOut(FMath::Min(2.0f * Pawn.RestBlend, 1.0f)) : 1.0f;
 	// The far grip comes within reach later than the main one on a back draw.
 	const float SupportAlpha = Alpha < 1.0f && !bHandsFree ? MeleePose::EaseInOut(FMath::Clamp((Alpha - 0.4f) / 0.6f, 0.0f, 1.0f)) : GripAlpha;
-	const float OffAlpha = SupportAlpha * ReloadHandOn * (bBlockOffGrip ? MeleePose::EaseInOut(Pawn.BlockBlend) : RestGrip);
+	const float ExecutionOff = View.executing != colony::kNoEntity && bFinisher ? ExecutionTwo : 1.0f;  // the other hand may have the victim
+	const float OffAlpha = SupportAlpha * ExecutionOff * ReloadHandOn * (bBlockOffGrip ? MeleePose::EaseInOut(Pawn.BlockBlend) : RestGrip);
 	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
 	const EMakeHumanGoalSpace GoalSpace = Pawn.ClipRide > 0.0f ? EMakeHumanGoalSpace::AnchorFull : EMakeHumanGoalSpace::Anchor;
 	// Carried under the right arm, the left elbow comes in against the body's side, a little back (sneed 2026-12-03:
@@ -2221,6 +2226,10 @@ namespace
 bool UWeaponDrawSubsystem::FinisherPose(const ASimPawnActor& Actor, const colony::ThingView& View, const HoldDraw::FPoints& Points, float Size,
 										FTransform& OutDrawn, FTransform& OutPinned, float& OutWeight)
 {
+	if (View.executing != colony::kNoEntity)
+	{
+		return ExecutionPose(Actor, View, Points, Size, OutDrawn, OutPinned, OutWeight);
+	}
 	const USimSubsystem* Bridge = BridgeSource.Get();
 	if (View.meleeFinisher == 0 || View.meleeFinisherTarget == colony::kNoEntity || !Bridge || !Bridge->GetSim())
 	{

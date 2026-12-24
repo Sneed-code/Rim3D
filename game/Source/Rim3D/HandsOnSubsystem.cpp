@@ -1,4 +1,5 @@
 #include "HandsOnSubsystem.h"
+#include "ExecutionSubsystem.h"
 
 #include "AbilitySubsystem.h"
 #include "AircraftSubsystem.h"
@@ -615,7 +616,10 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !bElse);
 	Interact(*Bridge, bDown);
 	const colony::ThingView* RidingMe = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
-	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RideDraw::Rides(*RidingMe)))  // X flies a drone down
+	// Beside a downed enemy X puts it to death instead: a tap quickly, a hold slowly (sneed 2026-12-24, executions.md).
+	UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
+	const bool bExecutes = !bScripted && PC && Executions && Executions->HandleKey(*PC);
+	if (!bScripted && !bExecutes && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RideDraw::Rides(*RidingMe)))  // X flies a drone down
 	{
 		PutDown();
 	}
@@ -862,8 +866,14 @@ void UHandsOnSubsystem::DrawDownedLabel(USimSubsystem& Bridge, float Scale)
 	{
 		return;
 	}
-	const FString Text = FString::Printf(TEXT("%s   %s"), *Rim3DKeys::GetKeyLabel(bOverFriend ? ERim3DAction::Rescue : ERim3DAction::Capture),
+	FString Text = FString::Printf(TEXT("%s   %s"), *Rim3DKeys::GetKeyLabel(bOverFriend ? ERim3DAction::Rescue : ERim3DAction::Capture),
 		bOverFriend ? TEXT("Rescue") : TEXT("Capture"));
+	const UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
+	const FString Execute = Executions ? Executions->GetPrompt() : FString();
+	if (!Execute.IsEmpty())
+	{
+		Text += TEXT("\n") + Execute;
+	}
 	// Over the body lying there, about knee high.
 	FVector2D Screen;
 	if (!PC->ProjectWorldLocationToScreen(At + FVector(0.0, 0.0, 55.0), Screen, true))
@@ -878,6 +888,11 @@ void UHandsOnSubsystem::DrawDownedLabel(USimSubsystem& Bridge, float Scale)
 	ImDrawList* Draw = ImGui::GetForegroundDrawList();
 	Draw->AddRectFilled(ImVec2(Corner.x - Pad, Corner.y - Pad * 0.6f), ImVec2(Corner.x + Size.x + Pad, Corner.y + Size.y + Pad * 0.6f), IM_COL32(10, 12, 14, 165), 4.0f * Scale);
 	Draw->AddText(Corner, bOverFriend ? IM_COL32(140, 242, 140, 255) : IM_COL32(242, 196, 120, 255), Utf8.Get(), Utf8.Get() + Utf8.Length());
+	if (const float Held = Executions ? Executions->GetHoldShare() : 0.0f; Held > 0.0f)
+	{
+		const float Under = Corner.y + Size.y + Pad * 0.2f;
+		Draw->AddRectFilled(ImVec2(Corner.x, Under), ImVec2(Corner.x + Size.x * Held, Under + 2.0f * Scale), IM_COL32(214, 60, 44, 255));
+	}
 	++Stats.DownedLabelFrames;
 }
 

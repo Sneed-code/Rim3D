@@ -5021,7 +5021,20 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     travel_->noteVisits();
     { SimLap lap(profile_, "melee"); melee_->step(); }
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
-    { SimLap lap(profile_, "executions"); executions_->step(time_.steps); }  // (executions.md)
+    {  // (executions.md)
+        SimLap lap(profile_, "executions");
+        const size_t before = events_.size();
+        executions_->step(time_.steps);
+        // Whoever put to death someone who had hurt them feels the better for it (sneed 2026-12-24). Told here: the moods
+        // have read this step's events already.
+        for (size_t i = before; i < events_.size(); ++i) {
+            const Event& e = events_[i];
+            if (e.type == EventType::Execution && e.message == "died" && (e.count & 2) != 0 && fighters_->sideOf(e.thing) == kPlayerFaction &&
+                !things_->registry().all_of<Prisoner>(e.thing)) {
+                mood_->remember(e.thing, "TookRevenge", time_.seconds);
+            }
+        }
+    }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
     { SimLap lap(profile_, "mechMoves"); mechMovesStep(eventsBefore); }  // slams, throws, rams, the commanders' abilities (mech-moves.md)

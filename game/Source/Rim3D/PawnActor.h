@@ -413,6 +413,8 @@ public:
 	TArray<TPair<FName, float>> GetShapeSliders() const;
 	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
 	bool GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::vector<unsigned char>& OutTrunk) const;
+	/** The same without its arms: what its own weapon keeps out of. */
+	bool GetTubesWithoutArms(std::vector<colony::unclip::Tube>& Out) const;
 	/** The last pair fit (smoke tests, notes). */
 	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
@@ -1021,6 +1023,12 @@ private:
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
+	/** The hands of one who executes somebody (PawnExecution.cpp, docs/design/executions.md): what the free one has hold of. */
+	bool UpdateExecutionHands(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	void AddExecutionInput(const colony::ThingView& Now, struct FUnclipInput& Input, bool bKiller) const;
+	float ExecutionHand[2] = {0.0f, 0.0f};
+	FVector ExecutionWrist[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	bool bExecutionHands = false;
 	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
 	struct FPoolHold
 	{

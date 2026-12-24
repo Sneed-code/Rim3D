@@ -6,6 +6,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/FieldCare.h"
 #include "ColonySim/Fighters.h"
@@ -208,8 +209,8 @@ bool JobSystem::needsRescue(Entity pawn) const {
     if (reg.all_of<HandCarried>(pawn)) {
         return false;  // the player's colonist has it on its back (pawn-carry.md)
     }
-    if (reg.any_of<Held, Thrown>(pawn)) {
-        return false;  // in a beast's jaws or still in the air (thrown-bodies.md)
+    if (reg.any_of<Held, Thrown, ExecutionVictim>(pawn)) {
+        return false;  // in a beast's jaws, still in the air (thrown-bodies.md) or in an executioner's hands (executions.md)
     }
     return health.downed && !health.dead && (faction == nullptr || faction->id == kPlayerFaction || reg.all_of<Prisoner>(pawn)) &&
            bedUnder(pawn) == kNoEntity && rescuerOf(reg, pawn) == kNoEntity;  // a fighter fetching it to cover (F10)

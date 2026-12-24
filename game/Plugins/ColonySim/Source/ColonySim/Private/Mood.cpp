@@ -536,13 +536,6 @@ void MoodSystem::step(int64_t now, std::vector<Event>& events) {
             }
             continue;
         }
-        if (event.type == EventType::Execution) {
-            // Whoever put to death someone who had hurt them feels the better for it (sneed 2026-12-24).
-            if (event.message == "died" && (event.count & 2) != 0 && moodIsColonist(reg, event.thing)) {
-                addMemory(reg.get<Mood>(event.thing), "TookRevenge", now);
-            }
-            continue;
-        }
         if (event.type == EventType::PersonTraded) {
             if (event.message == "sold") {  // everyone hears of it; only the cold-hearted shrug
                 for (const Entity other : pawns) {
