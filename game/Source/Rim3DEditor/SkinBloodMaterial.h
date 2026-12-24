@@ -152,7 +152,9 @@ namespace SkinBloodMaterial
 				 "if (a <= 0.001) return Base;\n"
 				 "float3 blood = lerp(Dry, Wet, saturate(m.g));\n"
 				 "blood *= 1.0 - 0.8 * saturate(m.b * On);\n"
-				 "blood *= 0.55 + 0.9 * Grain.g;\n"  // soaked fur still shows its hairs (0.5 on bare skin: unchanged)
+				 // Fur drinks it: darker than on skin, the hairs still showing (0.5 all over on bare skin: unchanged).
+				 "float3 hair = Grain - 0.5;\n"
+				 "blood *= max(1.0 + 2.2 * hair.g + 0.9 * hair.r, 0.12) * lerp(1.0, 0.6, saturate(8.0 * dot(abs(hair), 1.0)));\n"
 				 "float3 stained = Base * lerp(float3(1, 1, 1), float3(0.72, 0.4, 0.38), saturate(m.r * 4.0) * On);\n"
 				 "return lerp(stained, blood, a * 0.96);"),
 			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("Wet"), TEXT("Dry"), TEXT("Grain")});

@@ -38,6 +38,7 @@ namespace
 		bool bFlip = false;    // its texture lies mirrored
 		float Torso = 0.0f;    // the share of its weight on the torso's bones
 		float Hanging = 0.0f;  // on what hangs from the pelvis (GoreTorsoBones)
+		float Tail = 0.0f;     // on a tail (a chain that hangs there)
 		bool bRead = false;
 	};
 
@@ -60,11 +61,12 @@ namespace
 
 	/** The torso's bones: the pelvis and everything under it but the legs, the arms and the neck with the head. `OutHanging`: those
 	 *  that hang off the pelvis and stay with it whole, wherever they reach: the genitals and a tail, or any chain of three bones or
-	 *  more that is neither the spine nor a leg. */
-	void GoreTorsoBones(const FReferenceSkeleton& Ref, TArray<bool>& Out, TArray<bool>& OutHanging)
+	 *  more that is neither the spine nor a leg. `OutTail`: such a chain. */
+	void GoreTorsoBones(const FReferenceSkeleton& Ref, TArray<bool>& Out, TArray<bool>& OutHanging, TArray<bool>& OutTail)
 	{
 		Out.Init(false, Ref.GetNum());
 		OutHanging.Init(false, Ref.GetNum());
+		OutTail.Init(false, Ref.GetNum());
 		const int32 Pelvis = Ref.FindBoneIndex(TEXT("pelvis"));
 		if (Pelvis == INDEX_NONE)
 		{
@@ -111,6 +113,7 @@ namespace
 			for (const int32 i : Under)
 			{
 				OutHanging[i] = OutHanging[i] || Top == Genital || Under.Num() >= 3;
+				OutTail[i] = OutTail[i] || (Top != Genital && Under.Num() >= 3);
 			}
 		}
 	}
@@ -147,7 +150,8 @@ namespace
 		}
 		TArray<bool> TorsoBone;
 		TArray<bool> HangingBone;
-		GoreTorsoBones(Ref, TorsoBone, HangingBone);
+		TArray<bool> TailBone;
+		GoreTorsoBones(Ref, TorsoBone, HangingBone, TailBone);
 		// Each bone's skinning matrix as drawn now (a mesh following another's pose reads that pose).
 		TArray<FMatrix44f> Skin;
 		Skin.SetNum(Ref.GetNum());
@@ -198,6 +202,7 @@ namespace
 				float Total = 0.0f;
 				float Torso = 0.0f;
 				float Hanging = 0.0f;
+				float Tail = 0.0f;
 				const FVector3f RefN = FVector3f(Surface.VertexTangentZ(V));
 				const FVector3f RefT = FVector3f(Surface.VertexTangentX(V));
 				for (uint32 K = 0; K < Influences; ++K)
@@ -219,6 +224,7 @@ namespace
 					Total += W;
 					Torso += TorsoBone.IsValidIndex(Bone) && TorsoBone[Bone] ? W : 0.0f;
 					Hanging += HangingBone.IsValidIndex(Bone) && HangingBone[Bone] ? W : 0.0f;
+					Tail += TailBone.IsValidIndex(Bone) && TailBone[Bone] ? W : 0.0f;
 				}
 				if (Total <= 0.0f)
 				{
@@ -236,6 +242,7 @@ namespace
 				Out1.bFlip = Surface.VertexTangentZ(V).W < 0.0f;
 				Out1.Torso = Torso / Total;
 				Out1.Hanging = Hanging / Total;
+				Out1.Tail = Tail / Total;
 				Out1.bRead = true;
 			}
 			FGoreTorsoSection& Kept = Out.Sections.AddDefaulted_GetRef();
@@ -621,6 +628,64 @@ namespace
 		return Section;
 	}
 
+	/** A tail goes limp when the trunk bursts: held stiffly out behind it stood up from the chunk like a pole. From its root it bends
+	 *  over towards the legs, so with the chunk on its belly it hangs down over the back onto the ground. False: no tail. */
+	bool GoreLimpTail(TArray<FGoreTorsoMesh>& Reads, const FGoreTorsoFrame& Frame, float Scale)
+	{
+		FVector Root = FVector::ZeroVector;
+		FVector Sum = FVector::ZeroVector;
+		double Nearest = TNumericLimits<double>::Max();
+		int32 Count = 0;
+		for (const FGoreTorsoMesh& Read : Reads)
+		{
+			for (const FGoreTorsoVertex& Vertex : Read.Vertices)
+			{
+				if (Vertex.bRead && Vertex.Tail >= 0.3f)
+				{
+					Sum += Vertex.P;
+					++Count;
+					if (const double Far = FVector::DistSquared(Vertex.P, Frame.Line[0]); Far < Nearest)
+					{
+						Nearest = Far;
+						Root = Vertex.P;
+					}
+				}
+			}
+		}
+		const FVector Along = Count > 0 ? (Sum / Count - Root).GetSafeNormal() : FVector::ZeroVector;
+		if (Along.IsNearlyZero() || FVector::DotProduct(Sum / Count - Root, -Frame.Front) < 6.0 * Scale)
+		{
+			return Count > 0;  // it hangs down already
+		}
+		const FVector Legs = FVector::VectorPlaneProject((Frame.Line[0] - Frame.Line.Last()).GetSafeNormal(), Along).GetSafeNormal();
+		if (Legs.IsNearlyZero())
+		{
+			return true;
+		}
+		const FVector Axis = FVector::CrossProduct(Along, Legs);
+		const double Bend = 9.0 * Scale;  // cm: how tightly it goes over
+		constexpr double Most = 2.2;      // radians: past level, so its end comes down
+		for (FGoreTorsoMesh& Read : Reads)
+		{
+			for (FGoreTorsoVertex& Vertex : Read.Vertices)
+			{
+				const double Out = FVector::DotProduct(Vertex.P - Root, Along);
+				if (!Vertex.bRead || Vertex.Tail < 0.3f || Out <= 0.0)
+				{
+					continue;
+				}
+				const double Angle = FMath::Min(Out / Bend, Most);
+				const double Rest = Out - Angle * Bend;
+				const FVector Line = Root + Along * (FMath::Sin(Angle) * Bend + FMath::Cos(Angle) * Rest) + Legs * ((1.0 - FMath::Cos(Angle)) * Bend + FMath::Sin(Angle) * Rest);
+				const FQuat Turn(Axis, Angle);
+				Vertex.P = Line + Turn.RotateVector(Vertex.P - Root - Along * Out);
+				Vertex.N = Turn.RotateVector(Vertex.N);
+				Vertex.T = Turn.RotateVector(Vertex.T);
+			}
+		}
+		return true;
+	}
+
 	/** A part with a skeleton of its own (wings, whatever a race has there): torn off the back when the trunk bursts, one piece from
 	 *  each side of the body, as it was held, with raw meat where it sat. */
 	void GoreThrowWhole(UWorld& World, const FGoreTorsoMesh& Read, const FGoreTorsoFrame& Frame, float Scale, const FLinearColor& Skin, int32 Seed, TArray<AGoreGibActor*>& Out)
@@ -681,6 +746,7 @@ namespace
 			// It comes to rest on its flat side.
 			const FVector Size = Box.GetSize();
 			Gib->SetRestAxis(Size.X <= Size.Y && Size.X <= Size.Z ? Frame.Front : (Size.Y <= Size.Z ? Frame.Left : Up));
+			Gib->SetRestHeight(FMath::Clamp(0.4f * static_cast<float>(Size.GetMin()), 3.0f * Scale, 14.0f * Scale));
 			Out.Add(Gib);
 		}
 	}
@@ -800,6 +866,8 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 		Frame.Cuts[k] = FMath::Lerp(PelvisTop, ChestBottom, k / 3.0f);
 	}
 
+	const bool bTail = GoreLimpTail(Reads, Frame, S);
+
 	TArray<FGoreSlab> Slabs;
 	Slabs.SetNum(5);
 	for (int32 c = 0; c < Slabs.Num(); ++c)
@@ -870,6 +938,7 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 			continue;
 		}
 		UProceduralMeshComponent* SkinPart = nullptr;
+		float RestHeight = 0.0f;
 		for (int32 m = 0; m < Reads.Num(); ++m)
 		{
 			TArray<FGoreSlabPart>& Parts = Slab.Parts[m];
@@ -886,10 +955,16 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 				TArray<FColor> C;
 				TArray<int32> I;
 				CapsMade += GoreSlabFlesh(Slab, Reads[m], S, static_cast<uint32>(Seed * 29 + c), &Frame, P, C, I);
+				double Front0 = 0.0;
+				double Front1 = 0.0;
 				for (FVector& Point : P)
 				{
 					Point -= Middle;
+					const double Ahead = FVector::DotProduct(Point, Frame.Front);
+					Front0 = &Point == &P[0] ? Ahead : FMath::Min(Front0, Ahead);
+					Front1 = &Point == &P[0] ? Ahead : FMath::Max(Front1, Ahead);
 				}
+				RestHeight = FMath::Clamp(static_cast<float>(Front1 - Front0) * 0.45f, 6.0f * S, 30.0f * S);
 				TArray<FVector> N;
 				GoreSlabNormals(P, I, N);
 				TArray<FVector2D> UV;
@@ -910,7 +985,9 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 		}
 		Gib->SetChunk(SkinPart);
 		// A band of trunk comes to rest on its back or its belly, not stood on a cut.
-		Gib->SetRestAxis(Frame.Front);
+		// (With a tail always on its belly, the tail on top.)
+		Gib->SetRestAxis(bTail && c == 0 ? -Frame.Front : Frame.Front, bTail && c == 0);
+		Gib->SetRestHeight(RestHeight);
 		Out.Add(Gib);
 		OutGenital.Add(Slab.bGenital);
 	}

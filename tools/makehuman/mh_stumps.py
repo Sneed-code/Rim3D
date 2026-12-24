@@ -245,8 +245,9 @@ def _stump(cut, kind, folded_tree, seed):
     def dome_height(px, py):
         rr = math.hypot(px, py)
         j = int(_bins(math.atan2(py, px), NT))
-        k = min(NW, int(round(rr / max(edge[j], 1e-6) * NW)))
-        return float(dome[k, j, 2])
+        k = min(NW, int(rr / max(edge[j], 1e-6) * NW))
+        # The highest of the points round it: on a giant's wide cut they lie far apart, and the face came up through the joint.
+        return float(max(dome[a, b % NT, 2] for a in (k, min(NW, k + 1)) for b in (j - 1, j, j + 1)))
 
     verts, tissue, faces, slots = [], [], [], []
 

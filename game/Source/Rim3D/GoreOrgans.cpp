@@ -528,7 +528,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		// Big heavy pieces now (a band of trunk, 10 to 20 cm tall): they don't go as far as the old slabs and spin slower,
 		// and rest on their back or belly about half the trunk's depth up.
 		const float Thrown = Random.FRandRange(150.0f, 320.0f) * Speed;
-		Slab->Throw(Dir * Thrown, Spin(420.0f), 10.0f * S, true);
+		Slab->Throw(Dir * Thrown, Spin(420.0f), Slab->GetRestHeight() > 0.0f ? Slab->GetRestHeight() : 10.0f * S, true);
 		AGoreGibActor::Track(Slab);
 		++Made;
 	}
