@@ -159,6 +159,12 @@ namespace goreshape
 		std::vector<float> U;
 		std::vector<float> V;
 		std::vector<int> T;
+		/** M_GoreCut's tissue at each point (GoreCutShader.h: which part, and how far out across the cut or how pale), and what
+		 *  the points added from here on get. */
+		std::vector<float> Part;
+		std::vector<float> Share;
+		float part = 6.0f;
+		float share = 0.0f;
 
 		int add(const V3& p, const C4& c, float u = 0.0f, float v = 0.0f)
 		{
@@ -166,6 +172,8 @@ namespace goreshape
 			C.push_back(c);
 			U.push_back(u);
 			V.push_back(v);
+			Part.push_back(part);
+			Share.push_back(share);
 			return static_cast<int>(P.size()) - 1;
 		}
 		void tri(int a, int b, int c)
@@ -197,6 +205,8 @@ namespace goreshape
 			C.insert(C.end(), o.C.begin(), o.C.end());
 			U.insert(U.end(), o.U.begin(), o.U.end());
 			V.insert(V.end(), o.V.begin(), o.V.end());
+			Part.insert(Part.end(), o.Part.begin(), o.Part.end());
+			Share.insert(Share.end(), o.Share.begin(), o.Share.end());
 			for (int t : o.T)
 			{
 				T.push_back(base + t);

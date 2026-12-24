@@ -27,7 +27,7 @@ c*=(tu/.62*(1+(t-.5)*(.44-.26*M[...,2])))[...,None] if lizard else ((.36+1.05*hi
 a=own[...,3]; sk=np.array(K['skin'],'f4')*1.3; bc=mix(mix(np.zeros((S,S,3),'f4')+.002,col('nose'),np.clip(a*2,0,1)),sk,np.clip(a*2-1,0,1)); c=mix(c,bc,bare)
 lin=lambda x:np.where(x<.0031308,x*12.92,1.055*np.clip(x,1e-9,None)**(1/2.4)-.055)
 Image.fromarray((np.clip(lin(c),0,1)*255).astype('u1')).save('gp/col.png',compress_level=1); Image.fromarray((np.clip((hi if lizard else hi*.7+tu*.3)*(1-bare),0,1)*255).astype('u1')).save('gp/hei.png',compress_level=1); np.savez('gp/k.npz',**{k:np.array(x) for k,x in K.items() if k!='pattern'})
-Image.fromarray((bare*255).astype('u1')).save('gp/bare.png',compress_level=1)
+Image.fromarray((bare*255).astype('u1')).save('gp/bare.png',compress_level=1); Image.fromarray((bare*ss(.05,.14,a)*ss(.5,.3,a)*255).astype('u1')).save('gp/wet.png',compress_level=1)      # wet: the lids' rims, not the nostrils
 
 # the eye sheet: MhKinEyeCode's maths on the eyeballs' own picture (no bending through the cornea)
 import eyes; n=1536; U,V_=np.meshgrid((np.arange(n)+.5)/n,(np.arange(n)+.5)/n); L=U<.5; dx=(U-np.where(L,.293,.707))/(.111*1.95); dy=(V_-np.where(L,.713,.297))/(.111*1.95); le=np.where(L,.10,-.10)

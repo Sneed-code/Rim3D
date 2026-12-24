@@ -42,6 +42,8 @@ public:
 	 *  as a slight one's, a wing hardly anything. */
 	void SetRestHeight(float InHeight) { RestHeight = InHeight; }
 	float GetRestHeight() const { return RestHeight; }
+	/** Heavy, soft and wet: it slaps down and slides to a stop instead of bouncing, smearing blood as it goes. */
+	void SetWet(bool bSmears) { bSoft = true; Smears = bSmears ? 5 : 0; }
 	bool IsAtRest() const { return bAtRest; }
 	/** Roughly how far it reaches from its middle, cm (a bullet passing this close knocks it). */
 	float GetReachCm() const { return FMath::Max(Radius * 2.5f, 8.0f); }
@@ -80,4 +82,7 @@ private:
 	bool bAtRest = false;
 	bool bLanded = false;
 	bool bSplat = false;
+	bool bSoft = false;
+	int32 Smears = 0;               // smears of blood it has left to leave
+	FVector Smeared = FVector::ZeroVector;  // where the last one was
 };

@@ -33,6 +33,20 @@ leap, fly, land on the nearest open spot the place can be walked to from (`planT
 on the climb. If its job ends on the way it comes down where it can (`settle`). A place under a rock is reached over a clear spot
 beside the rock, kept until it is below it (`rockUnder`). Out of breath over a rock, it lands on the rock's top and rests.
 
+
+## Losing a wing (sneed, 2026-12-24: a harpy may lose one, live, and never fly again)
+
+`HealthSystem::setWings` gives any flyer two wings that can be hurt (`zones.wing` in `Rules.json`). A blow at the trunk or an arm meets a wing instead now
+and then: seldom while they are folded, over half the time while they are spread (`wingShareFolded`, `wingShareSpread` in `FlightRules.json`).
+
+- A wing has 30 hit points; the body feels 40% of what the wing takes. Past zero it is broken: no flying until it mends.
+- An edge or a bullet that goes well past that (a quarter more) takes it off. The wound bleeds and hurts, but losing the wing never kills by
+  itself. It does not grow back, and `Flight.h` `canFly` is false for good: she walks, and fights on foot.
+- In the air she drops as a thrown body, by the same rule as any other flyer that is shot down.
+
+RimWorld has no wings to lose, so these numbers are ours. On screen: `ASimPawnActor::ThrowTornWing` throws the real wing, cut from the drawn one
+(`GoreTearWing`), and the wing left on the skeleton folds away into the shoulder (`FPawnFlightNode::bLost`).
+
 ## Attacks
 
 | Attack | What happens |

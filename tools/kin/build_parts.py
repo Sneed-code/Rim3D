@@ -15,7 +15,7 @@ import sys
 import bpy
 import numpy as np
 
-KIND = {"coat": 0.0, "ear": 1.0, "claw": 2.0, "mouth": 3.0, "whisker": 4.0, "lock": 5.0, "wisp": 6.0, "tongue": 7.0, "horn": 8.0}
+KIND = {"coat": 0.0, "ear": 1.0, "claw": 2.0, "mouth": 3.0, "whisker": 4.0, "lock": 5.0, "wisp": 6.0, "tongue": 7.0, "horn": 8.0, "web": 9.0}
 # Added to the kind: where on the pawn a piece is, for what is worn over it (a closed helmet, gloves, boots, a bulky suit).
 PLACE = {"body": 0.0, "head": 10.0, "tail": 20.0, "hands": 30.0, "feet": 40.0}
 # Locks kept at each level of detail; the fewer, the wider.
@@ -390,6 +390,9 @@ COARSE = (0.0, 0.0, 0.006, 0.012)
 def mouth(out, kin, point, head_only, c, share):
     # Teeth: the lower ones swing with the jaw.
     if share > LODS[2]:
+        def jaw_too(what):
+            return {f"Face_AK_{u}": kin[f"{what}_{u}"].astype(np.float64) for u in ("jawForward", "jawLeft", "jawRight") if f"{what}_{u}" in kin}
+
         seat, one = point(kin["corner"] / 100 + c if np.abs(kin["corner"]).max() > 1 else kin["corner"] + c)
 
         def jaw_too(what):
@@ -437,6 +440,36 @@ def horn(out, kin, tail_weights, share):
         back[mine] = np.arange(len(mine))
         out.add(p[mine], [q for q in (back[f] for f in faces) if q.min() >= 0], 0, np.repeat(kin["horn_skin"][mine][:, None], 3, 1), 1 / 3, np.c_[t[mine], t[mine]], NOWHERE, "horn", t[mine], kin["horn_c"][mine],
                 bones=tail_weights(on_tail[mine]) if tail else None, place="tail" if tail else "head", extra={} if tail else {"KinEarsFlat": low[mine]})
+
+
+def frill(out, kin, share):
+    """A lizard-kin woman's frill (tools/kin/frill.py): folded flat as made, its other poses shapes. It goes with the skin it stands on
+    where a slider or a face moves that, and else with the head."""
+    if "web_flat" not in kin:
+        return
+    pose = {"KinFrillHalf": "half", "KinFrillOpen": "open", "KinEarsFlat": "hat"}
+    columns, rows = (int(n) for n in kin["web_shape"])
+    over, up = ((1, 1), (2, 2), (3, 4), (6, 6))[LODS.index(share)]
+    grid = np.arange(columns * rows).reshape(columns, rows)[::over, ::up]
+    pick = grid.reshape(-1)
+    n = grid.shape[1]
+    quads = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(grid.shape[0] - 1) for j in range(n - 1)]
+    flat = kin["web_flat"].astype(np.float64)
+    out.add(flat[pick], quads, 0, np.repeat(kin["web_skin"][pick][:, None], 3, 1), 1 / 3, kin["web_uv"][pick], NOWHERE, "web", kin["web_t"][pick], kin["web_c"][pick],
+            bones=[[("head", 1.0)]] * len(pick), place="head", extra={k: (kin["web_" + v] - flat)[pick] for k, v in pose.items()})
+    if share > LODS[-1]:
+        flat = kin["rib_flat"].astype(np.float64)
+        t = kin["rib_t"]
+        ring = 8
+        steps = int(kin["rib_each"]) // ring
+        keep = np.unique(np.r_[np.arange(0, steps, up), steps - 1])       # fewer rings and fewer sides further off
+        sides = np.arange(0, ring, 1 if share == 1 else 2)
+        count = len(flat) // int(kin["rib_each"])
+        pick = (np.arange(count)[:, None, None] * steps * ring + keep[None, :, None] * ring + sides[None, None]).reshape(-1)
+        k, s = len(keep), len(sides)
+        quads = [(c * k * s + i * s + j, c * k * s + i * s + (j + 1) % s, c * k * s + (i + 1) * s + (j + 1) % s, c * k * s + (i + 1) * s + j) for c in range(count) for i in range(k - 1) for j in range(s)]
+        out.add(flat[pick], quads, 0, np.repeat(kin["rib_skin"][pick][:, None], 3, 1), 1 / 3, np.c_[t[pick], t[pick]], NOWHERE, "horn", t[pick] * 0.8, kin["rib_c"][pick],
+                bones=[[("head", 1.0)]] * len(pick), place="head", extra={k_: (kin["rib_" + v] - flat)[pick] for k_, v in pose.items()})
 
 
 def assemble(body, kin, coat, name, share):
@@ -510,6 +543,7 @@ def assemble(body, kin, coat, name, share):
     out.add(kin["tail"], kin["tail_f"], 0, seat, one, strand, NOWHERE, "coat", t, tone, bones=tail_weights(t), place="tail", cell=coarse * 1.5)
     if not furred:
         horn(out, kin, tail_weights, share)
+        frill(out, kin, share)
         mouth(out, kin, point, head_only, c, share)
         claws(out, kin, skin, share, coarse)
         return out

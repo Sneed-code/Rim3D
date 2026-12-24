@@ -26,6 +26,9 @@ namespace
 	constexpr float GibBounce = 0.22f;
 	constexpr float GibGrip = 0.45f;       // the share of its sideways speed a chunk keeps at each bounce
 	constexpr float GibRestSpeed = 30.0f;
+	constexpr float GibSoftBounce = 0.05f;
+	constexpr float GibSlide = 520.0f;     // cm/s each second the ground takes off a soft piece sliding on its own blood
+	constexpr float GibSmearCm = 14.0f;
 	constexpr float GibShrinkSeconds = 3.0f;
 
 	/** Every gib in play, oldest first (for the cap). */
@@ -166,13 +169,41 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		if (Velocity.Z < 0.0f)
+		if (bSoft)
 		{
-			Velocity.Z = -Velocity.Z * GibBounce;
+			Velocity.Z = Velocity.Z < -120.0f ? -Velocity.Z * GibSoftBounce : 0.0f;
+			const FVector Flat(Velocity.X, Velocity.Y, 0.0);
+			const double Slides = Flat.Size();
+			const FVector Kept = Slides > 1.0 ? Flat * (FMath::Max(0.0, Slides - GibSlide * Step) / Slides) : FVector::ZeroVector;
+			Velocity.X = Kept.X;
+			Velocity.Y = Kept.Y;
+			Spin = Spin * FMath::Max(0.0f, 1.0f - 7.0f * Step);
+			if (Smears > 0 && Slides > 40.0 && FVector::DistSquared2D(At, Smeared) > FMath::Square(GibSmearCm))
+			{
+				if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
+				{
+					FBloodHit Smear;
+					Smear.At = FVector(At.X, At.Y, At.Z - Radius * 0.8f);
+					Smear.Direction = FVector(Flat.X, Flat.Y, -120.0);
+					Smear.Kind = EBloodWound::Blunt;
+					Smear.Damage = 3.0f + static_cast<float>(Smears);
+					Smear.Force = 0.15f;
+					Blood->AddHit(Smear);
+				}
+				--Smears;
+				Smeared = At;
+			}
 		}
-		Velocity.X *= GibGrip;
-		Velocity.Y *= GibGrip;
-		Spin = Spin * GibGrip;
+		else
+		{
+			if (Velocity.Z < 0.0f)
+			{
+				Velocity.Z = -Velocity.Z * GibBounce;
+			}
+			Velocity.X *= GibGrip;
+			Velocity.Y *= GibGrip;
+			Spin = Spin * GibGrip;
+		}
 		if (Velocity.Size() < GibRestSpeed)
 		{
 			bAtRest = true;

@@ -45,6 +45,7 @@ namespace
 		{4, TEXT("Sand lizard"), 1.0f, {0.646f, 0.522f, 0.373f}, {0.357f, 0.248f, 0.176f}, {0.722f, 0.522f, 0.323f}, {0.832f, 0.767f, 0.658f}, {0.260f, 0.183f, 0.138f}, {0.437f, 0.341f, 0.260f}, {0.381f, 0.293f, 0.235f}, {0.735f, 0.566f, 0.248f}, {0.876f, 0.767f, 0.437f}, {0.832f, 0.767f, 0.658f}},
 		{4, TEXT("Black lizard"), 1.0f, {0.115f, 0.120f, 0.138f}, {0.061f, 0.063f, 0.070f}, {0.160f, 0.186f, 0.209f}, {0.293f, 0.285f, 0.276f}, {0.070f, 0.070f, 0.078f}, {0.160f, 0.160f, 0.168f}, {0.152f, 0.143f, 0.143f}, {0.767f, 0.323f, 0.112f}, {0.916f, 0.584f, 0.206f}, {0.293f, 0.285f, 0.276f}},
 		{4, TEXT("Rainbow agama"), 1.0f, {0.272f, 0.346f, 0.424f}, {0.123f, 0.156f, 0.227f}, {0.665f, 0.328f, 0.123f}, {0.665f, 0.547f, 0.396f}, {0.112f, 0.133f, 0.183f}, {0.349f, 0.235f, 0.183f}, {0.293f, 0.221f, 0.190f}, {0.680f, 0.610f, 0.349f}, {0.854f, 0.798f, 0.527f}, {0.665f, 0.547f, 0.396f}},
+		{4, TEXT("Golden lizard"), 1.0f, {0.556f, 0.396f, 0.196f}, {0.323f, 0.215f, 0.106f}, {0.687f, 0.501f, 0.227f}, {0.735f, 0.614f, 0.403f}, {0.293f, 0.203f, 0.112f}, {0.437f, 0.349f, 0.272f}, {0.349f, 0.272f, 0.206f}, {0.735f, 0.517f, 0.160f}, {0.906f, 0.735f, 0.272f}, {0.735f, 0.614f, 0.403f}},
 	};
 	// Skin of the kin's own, whatever the coat over it: dark grey, black, brown, pinkish (sRGB).
 	const FLinearColor PawnKinSkins[] = {{0.25f, 0.24f, 0.24f}, {0.13f, 0.12f, 0.12f}, {0.38f, 0.27f, 0.22f}, {0.66f, 0.49f, 0.46f}};
@@ -157,18 +158,32 @@ bool KinIsCat(int32 Kin)
 	return Kin > 0 && Kin < KinCount && FCString::Stricmp(Kins[Kin].Name, TEXT("Panther")) == 0;
 }
 
+namespace
+{
+	/** One of BodyLife's rules for a made face, fed from the curves of both sides. */
+	float PawnKinForFace(const float* Curves, float (*Rule)(float, float, float, float, float, float))
+	{
+		const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+		const auto Both = [&Library, Curves](const TCHAR* Left, const TCHAR* Right)
+		{
+			const int32 L = Library.ChannelIndex(Left);
+			const int32 R = Library.ChannelIndex(Right);
+			return L == INDEX_NONE || R == INDEX_NONE ? 0.0f : FMath::Clamp(0.5f * (Curves[L] + Curves[R]), 0.0f, 1.0f);
+		};
+		return Rule(Both(TEXT("browDownLeft"), TEXT("browDownRight")), Both(TEXT("browOuterUpLeft"), TEXT("browOuterUpRight")),
+			Both(TEXT("mouthFrownLeft"), TEXT("mouthFrownRight")), Both(TEXT("noseSneerLeft"), TEXT("noseSneerRight")), Both(TEXT("eyeWideLeft"), TEXT("eyeWideRight")),
+			Both(TEXT("mouthStretchLeft"), TEXT("mouthStretchRight")));
+	}
+}
+
 float KinEarsForFace(const float* Curves)
 {
-	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
-	const auto Both = [&Library, Curves](const TCHAR* Left, const TCHAR* Right)
-	{
-		const int32 L = Library.ChannelIndex(Left);
-		const int32 R = Library.ChannelIndex(Right);
-		return L == INDEX_NONE || R == INDEX_NONE ? 0.0f : FMath::Clamp(0.5f * (Curves[L] + Curves[R]), 0.0f, 1.0f);
-	};
-	return colony::animalEarsFor(Both(TEXT("browDownLeft"), TEXT("browDownRight")), Both(TEXT("browOuterUpLeft"), TEXT("browOuterUpRight")),
-		Both(TEXT("mouthFrownLeft"), TEXT("mouthFrownRight")), Both(TEXT("noseSneerLeft"), TEXT("noseSneerRight")), Both(TEXT("eyeWideLeft"), TEXT("eyeWideRight")),
-		Both(TEXT("mouthStretchLeft"), TEXT("mouthStretchRight")));
+	return PawnKinForFace(Curves, &colony::animalEarsFor);
+}
+
+float KinFrillForFace(const float* Curves)
+{
+	return PawnKinForFace(Curves, &colony::animalFrillFor);
 }
 
 void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights)

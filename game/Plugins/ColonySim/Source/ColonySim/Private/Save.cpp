@@ -563,6 +563,7 @@ struct SaveEntity {
     std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
     std::optional<CraftFare> fare;          // section "workFlights"
     std::optional<Stranded> stranded;       // section "workFlights"
+    std::optional<Wings> wings;             // section "wings"
     std::optional<RunDown> runDown;         // section "thrown"
     std::optional<Checked> checked;         // section "thrown"
     std::optional<Perch> perch;             // section "parkour"
@@ -5740,7 +5741,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("y", p.y);
             ar.value("level", p.level);
             ar.value("at", p.at);
-            ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && p.bit <= kSeveredHead, "the save file has an impossible severed piece");
+            ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && (p.bit <= kSeveredHead || (p.bit & kSeveredWings) != 0), "the save file has an impossible severed piece");
         });
     });
     ar.section("godMode", 2, [&] {  // god mode for testing (docs/design/god-mode.md)
@@ -6149,6 +6150,18 @@ void saveSections(Ar& ar, SaveData& d) {
                            std::isfinite(g.z + g.lift + g.vx + g.vy + g.vz + g.air + g.sink + g.yaw + g.bank + g.lean + g.open) &&
                            std::isfinite(g.wantX + g.wantY + g.wantLean + g.goalX + g.goalY + g.goalZ + g.openBelow),
                        "the save file has a bad glider");
+        });
+    });
+
+    ar.section("wings", 1, [&] {  // wings hurt or torn off (docs/design/flight.md "Losing a wing")
+        saveParts(ar, "wings", e, &SaveEntity::wings, [&](Wings& w) {
+            ar.value("leftHurt", w.hurt[0]);
+            ar.value("rightHurt", w.hurt[1]);
+            ar.value("leftLost", w.lost[0]);
+            ar.value("rightLost", w.lost[1]);
+            ar.value("hurtAt", w.hurtAt);
+            ar.value("hits", w.hits);
+            ar.require(std::isfinite(w.hurt[0]) && std::isfinite(w.hurt[1]) && w.hurt[0] >= 0.0f && w.hurt[1] >= 0.0f, "the save file has bad wings");
         });
     });
     ar.section("nests", 1, [&] {  // nests of a people that lives on the map (docs/design/harpies.md)
@@ -7355,6 +7368,10 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Stranded* stranded = reg.try_get<Stranded>(e)) {
         out.stranded = *stranded;
     }
+
+    if (const Wings* wings = reg.try_get<Wings>(e)) {
+        out.wings = *wings;
+    }
     if (const RunDown* runDown = reg.try_get<RunDown>(e)) {
         out.runDown = *runDown;
     }
@@ -8201,6 +8218,10 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.stranded) {
         reg.emplace<Stranded>(entity, *e.stranded);
+    }
+
+    if (e.wings) {
+        reg.emplace<Wings>(entity, *e.wings);
     }
     if (e.runDown) {
         reg.emplace<RunDown>(entity, *e.runDown);
