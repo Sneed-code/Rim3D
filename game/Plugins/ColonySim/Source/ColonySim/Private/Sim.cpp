@@ -1146,30 +1146,35 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         quests_->setStory(scenario->text("story"));
     }
     quests_->setHomeCounter([this](const std::string& what) { return homeCount(what); });
-    quests_->setXpGiver([this](int64_t amount) {
-        const entt::registry& reg = things_->registry();
-        for (const auto [pawn, colonist] : reg.view<const Colonist>().each()) {
-            if (colonist.protagonist) {
-                std::string error;
-                talents_->addXp(pawn, amount, events_, error);
-                return;
-            }
-        }
-        // She may be off on another map (the far places of the story).
+    // To the main character, who may be off on another map (the far places of the story).
+    const auto toHer = [this](const std::function<void(Sim&, Entity)>& give) {
+        std::vector<Sim*> maps{this};
         for (OtherMap& map : otherMaps_) {
-            for (const auto [pawn, colonist] : map.sim->things_->registry().view<const Colonist>().each()) {
+            maps.push_back(map.sim.get());
+        }
+        for (Sim* map : maps) {
+            for (const auto [pawn, colonist] : map->things_->registry().view<const Colonist>().each()) {
                 if (colonist.protagonist) {
-                    std::string error;
-                    map.sim->talents_->addXp(pawn, amount, map.sim->events_, error);
+                    give(*map, pawn);
                     return;
                 }
             }
         }
+    };
+    quests_->setXpGiver([toHer](int64_t amount) {
+        toHer([amount](Sim& map, Entity pawn) {
+            std::string error;
+            map.talents_->addXp(pawn, amount, map.events_, error);
+        });
+    });
+    quests_->setPointGiver([toHer](int count) {
+        toHer([count](Sim& map, Entity pawn) {
+            std::string error;
+            map.talents_->addPoints(pawn, count, map.events_, error);
+        });
     });
     raids_->setLevel([this] { return mainLevel(); });
     raids_->setThreatTuning([this](const char* key, float usual) { return quests_->tuned(key, usual); });
-    // Talents she only remembers once a chapter of the story is done (the def's `story`).
-    talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
     // The story's places are the site system's (Sites.h): the home map's tile, or one some hops away.
     quests_->setSites(
         [this](const StorySiteAsk& want, std::string& error) {
@@ -1189,7 +1194,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                 ask.items.push_back(SiteAsk::Item{item.id, item.thing, item.count});
             }
             for (const StorySiteAsk::Clue& clue : want.clues) {
-                ask.clues.push_back(SiteAsk::Clue{clue.id, clue.title, clue.text});
+                ask.clues.push_back(SiteAsk::Clue{clue.id, clue.title, clue.text, clue.extra});
+            }
+            for (const StorySiteAsk::Use& use : want.uses) {
+                ask.uses.push_back(SiteAsk::Use{use.id, use.thing, use.room});
             }
             return askSite(ask, error);
         },
@@ -1206,6 +1214,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             out.home = world_ == nullptr || status->tile == world_->startTile();
             out.found = status->found;
             out.entered = status->entered;
+            out.uses = status->uses;
+            out.used = status->used;
             out.cleared = status->cleared;
             out.cluesRead = status->cluesRead;
             out.itemsTaken = status->itemsTaken;
@@ -1477,6 +1487,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
     sites_ = std::make_unique<SiteSystem>(*this);
+    shareStory(*this);
     clusters_ = std::make_unique<ClusterSystem>(*this, splitMix64(settings.seed ^ 0x636C7573746572ULL));
     raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
     jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
@@ -5292,6 +5303,14 @@ bool Sim::startQuest(uint32_t id, std::string& error) {
     return false;
 }
 
+void Sim::shareStory(const Sim& home) {
+    const QuestSystem* story = home.quests_.get();
+    talents_->setStoryGate([story](const std::string& chapter) { return story->storyDone(chapter); }, [story] { return story->hasStory(); });
+    sites_->setUseGate([story](const std::string& site, const std::string& use) { return story->whyNotUse(site, use); });
+    jobs_->setUsable([this](Entity pawn, Entity thing, std::string& label, std::string& error) { return sites_->usable(pawn, thing, label, error); },
+                     [this](Entity pawn, Entity thing, std::string& error) { return sites_->use(pawn, thing, error); });
+}
+
 void Sim::shareThreat(const Sim& home) {
     home_ = &home;
     raids_->setLevel([&home] { return home.mainLevel(); });
@@ -5564,6 +5583,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.barrier = state != nullptr ? state->barrier : 0.0f;
         view.barrierFull = talents_->barrierFull(pawn);
         view.killStreak = state != nullptr && state->killLeft > 0;
+        view.shut = talents_->shut();
         view.traitPoints = talents_->traitPoints(pawn);
         view.hpFactor = static_cast<float>(talents_->hpFactor(pawn));
         view.chargedJump = static_cast<float>(talents_->statFactor(pawn, "jumpHeight"));

@@ -1303,6 +1303,10 @@ bool Construction::markDeconstruct(Entity building, std::string& error) {
         error = "that isn't a building";
         return false;
     }
+    if (defs_.get(reg.get<Thing>(building).def).has("use")) {
+        error = "that can't be taken apart";
+        return false;
+    }
     if (reg.all_of<MarkedForDeconstruct>(building)) {
         error = "it is already marked";
         return false;

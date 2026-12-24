@@ -24,6 +24,7 @@
 #include "DebugScenes.h"
 #include "AircraftSubsystem.h"
 #include "FightSubsystem.h"
+#include "FilmSubsystem.h"
 #include "FlyModeSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
@@ -201,7 +202,7 @@ AProtagonistPawn* UProtagonistSubsystem::GetBody() const
 
 bool UProtagonistSubsystem::IsDirectMode() const
 {
-	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld());
+	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UProtagonistSubsystem::HasBodyInHand() const
@@ -946,7 +947,8 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		}
 	}
 	// The camera flies free (docs/design/fly-mode.md): the colonist stands where it is, its keys and its HUD wait.
-	if (UFlyModeSubsystem::IsFlying(GetWorld()))
+	// So it does while a scene is played (docs/design/scenes.md).
+	if (UFlyModeSubsystem::IsFlying(GetWorld()) || UFilmSubsystem::IsFilming(GetWorld()))
 	{
 		return;
 	}

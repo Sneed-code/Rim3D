@@ -82,6 +82,8 @@ powers and leaves room for our own spells and rituals later.
   and a rock should fall; nobody has yet dug enough. Harpies nest on the big ones.
 - **Feral harpies.** An altered people gone wild: women all, clever, clothed in scraps, armed with spears, clubs, bows and stones. They
   guard their nests and the ore round them. Those they carry off dig the loftiron for them and work at the nests, until somebody pays for them or comes for them.
+- **The Ordo Historia.** The machine that plays the Primer on a big ship: records, lessons, manners. It is given a woman's body
+  because sleepers wake calmer to a face. The one on the *Long Mercy* had most of her core pulled out before the crash.
 - **Sleeper shards.** Fragments of a Sleeper's mind, found in vaults and ruins. Priceless, a little
   frightening, and needed for the most advanced machines.
 - **The Black Spires.** Things in the deep places that were built by neither people nor Sleepers.

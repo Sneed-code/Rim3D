@@ -22,13 +22,21 @@ played while frozen. The crew's papers only ever say "the subject". That the sub
 | --- | --- | --- | --- |
 | 1 | `Story_PlaceToStand` "establish a colony" | a place to sleep for everybody in bedrooms (closed and roofed rooms), 20 storage cells under a roof, 100 cells growing food (any order) | the Primer's four entries are in the log book from the start; effort 1, 5 XP |
 | 2 | `Story_LongMercy` "find and investigate the ship you came on" | walk to the wreck on the home map, past one to five of its own broken security machines (`ShipSecurity`); read three logs | effort 2, 10 XP; the beacon calls the Vigil: `Story_VigilScouts`, two or three days later |
-| 3 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
-| 4 to 6 | not built | the listening post; the door under the hill; off world | BACKLOG.md |
+| 3 | `Story_OrdoHistoria` "the voice in the wreck" | find the dark room in the wreck and put a hand on the machine in it; the scene plays ([scenes.md](scenes.md)) | **talents open, and the first point comes, at any level**; effort 1 |
+| 4 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
+| 5 to 7 | not built | the listening post; the door under the hill; off world | BACKLOG.md |
 
 The Vigil comes in bigger numbers each time: scouts, a capture squad, several squads, a siege, an army. It is a faction that
 is `secret` (no goodwill line), holds no towns (`settlements: false`) and is never picked by the narrator (`canRaid: false`).
 
-Chapters 2 and 3 each open two talents inside the four trees (`story` on a Talents def; [talents.md](talents.md)).
+Chapters 2 and 4 each open two talents inside the four trees (`story` on a Talents def; [talents.md](talents.md)).
+
+**Data pads.** Nine pads lie about the wreck besides the three logs the quest asks for: short, optional, each somebody's own (the
+cook, the nurse, the man with the key). They are read where they lie and kept in the log book. No chapter needs them.
+
+**The Ordo Historia.** The ship's teacher, a machine with a woman's body, who played the Cold Primer to the sleepers. Most of her
+core was pulled out before the crash, so she can't be mended, moved or put to use. She talks once, in the scene; after that she
+is dark. An older save past chapter 2 gets the machine in its wreck and this chapter next.
 
 ## How a chapter works
 
@@ -45,13 +53,15 @@ Chapters 2 and 3 each open two talents inside the four trees (`story` on a Talen
 | `Enter` | somebody has been at the place `site` |
 | `Read` | every one of `clues` has been read there |
 | `Clear` | the place's guards are beaten |
+| `Use` | the main character has put her hand on the thing `use` there (`uses` of the site); before its chapter the player reads `notYet` |
 
 - `sites` are the places it needs, asked of the site system ([explore-sites.md](explore-sites.md), `Sim::askSite`) by `key`: on the home map between two
   distances, or on the world between two hop counts. `fromStart` ones are made with the new game. One that is refused is asked
   for again every hour. What is read at a place before its chapter still counts.
 - `logs` are given at its start, `doneLogs` at its end, `then` starts raids that follow (their size is `points`, or
   `threatShare` of the colony's own raid points if that is more).
-- StoryLogs def: `label`, `kind` (`primer` or `log`), `from`, `date`, `text`.
+- `talentPoints` gives points at the end; `unlockedBy` in `TalentRules.json` names the chapter that opens the talents page.
+- StoryLogs def: `label`, `kind` (`primer`, `log`, `pad` or `record`), `from`, `date`, `text`.
 
 Commands (`QuestCommand`): `readLog`; for tests `beginStory`, `advanceStory`. Events `StoryStepDone`, `StoryLogFound`, and
 `Letter` when a chapter begins and ends. Snapshot: `QuestView` (`story`, `chapter`, `steps`, `site...`), `storyPlaces`,

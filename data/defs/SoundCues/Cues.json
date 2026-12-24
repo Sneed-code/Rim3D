@@ -380,5 +380,11 @@
   {"defName": "Hydrant_Break", "label": "hydrant break", "loop": false, "volume": 0.6, "range": 60, "priority": 2, "tone": {"wave": "noise", "hz": 300, "seconds": 0.08}},
   {"defName": "Bench_Break", "label": "bench break", "loop": false, "volume": 0.6, "range": 60, "priority": 2, "tone": {"wave": "noise", "hz": 300, "seconds": 0.08}},
   {"defName": "Cone_Knock", "label": "cone knock", "loop": false, "volume": 0.6, "range": 60, "priority": 2, "tone": {"wave": "noise", "hz": 300, "seconds": 0.08}},
-  {"defName": "Barrier_Arm", "label": "barrier arm", "loop": false, "volume": 0.6, "range": 60, "priority": 2, "tone": {"wave": "noise", "hz": 300, "seconds": 0.08}}
+  {"defName": "Barrier_Arm", "label": "barrier arm", "loop": false, "volume": 0.6, "range": 60, "priority": 2, "tone": {"wave": "noise", "hz": 300, "seconds": 0.08}},
+  {"defName": "Scene_Fan", "label": "the Ordo Historia's fan, one blade bent", "loop": true, "volume": 0.55, "range": 14, "priority": 0, "tone": {"wave": "noise", "hz": 500, "seconds": 1.0}},
+  {"defName": "Scene_Notes", "label": "two low notes, over and over", "loop": true, "volume": 0.8, "range": 30, "priority": 0, "tone": {"wave": "sine", "hz": 55, "seconds": 1.0}},
+  {"defName": "Scene_Room", "label": "a hull cooling, jungle a long way off", "loop": true, "volume": 0.6, "range": 30, "priority": 0, "tone": {"wave": "noise", "hz": 100, "seconds": 1.0}},
+  {"defName": "Scene_Relay", "label": "a relay in a cabinet", "loop": false, "volume": 0.6, "range": 20, "priority": 0, "tone": {"wave": "square", "hz": 900, "seconds": 0.12}},
+  {"defName": "Scene_Knee", "label": "a knee hits a deck", "loop": false, "volume": 0.9, "range": 20, "priority": 0, "tone": {"wave": "sine", "hz": 70, "seconds": 0.12}},
+  {"defName": "Scene_Wave", "label": "a push of air that lifts the dust", "loop": false, "volume": 0.9, "range": 30, "priority": 0, "tone": {"wave": "noise", "hz": 120, "seconds": 0.12}}
 ]

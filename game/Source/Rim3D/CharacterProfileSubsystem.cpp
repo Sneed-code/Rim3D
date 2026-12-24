@@ -1367,7 +1367,11 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		FString Missing;
 		const bool bForgotten = !Def.text("story").empty() && (!Talents ||
 			std::any_of(Talents->storyLocked.begin(), Talents->storyLocked.end(), [&Def](colony::DefId Id) { return Id.value == Def.id().value; }));
-		if (bForgotten)
+		if (Talents && Talents->shut)
+		{
+			Missing = TEXT("Not yet");  // the story opens them all at once (Rules/TalentRules `unlockedBy`)
+		}
+		else if (bForgotten)
 		{
 			Missing = TEXT("You don't remember this yet");
 		}
@@ -1375,7 +1379,7 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		{
 			const colony::Def* NeedDef = Defs.find("Talents", NeedName);
 			const int32 NeedRank = static_cast<int32>(Def.integer(("requires." + NeedName).c_str(), 1));
-			if (!bForgotten && NeedDef && CpRankOf(Talents, NeedDef->id()) < NeedRank)
+			if (!bForgotten && !(Talents && Talents->shut) && NeedDef && CpRankOf(Talents, NeedDef->id()) < NeedRank)
 			{
 				Missing += FString::Printf(TEXT("%s%s rank %d"), Missing.IsEmpty() ? TEXT("Needs ") : TEXT(", "), *CpCap(NeedDef->label()), NeedRank);
 			}
@@ -1493,6 +1497,7 @@ void UCharacterProfileSubsystem::DrawTalents(const FCpCanvas& C, const colony::S
 
 	// One panel a tree, side by side; a tree wider than two branches or deeper than four steps scrolls in its own panel. Its move is the wide card at the bottom, always in sight.
 	const colony::Def* Rules = Defs.find("Rules", "TalentRules");
+	const bool bShut = Talents && Talents->shut;
 	const int32 TreeCount = Rules ? static_cast<int32>(Rules->count("trees")) : 0;
 	for (int32 TreeIndex = 0; TreeIndex < TreeCount; ++TreeIndex)
 	{
@@ -1504,6 +1509,11 @@ void UCharacterProfileSubsystem::DrawTalents(const FCpCanvas& C, const colony::S
 		DrawTalentTree(C, Sim, Talents, TreeIndex, Rules->text((At + ".name").c_str()), CpCap(Rules->text((At + ".label").c_str())),
 			UTF8_TO_TCHAR(Rules->text((At + ".description").c_str()).c_str()), PanelLeft, PanelWide);
 		ImGui::PopID();
+	}
+	if (bShut && Rules)
+	{
+		C.Text(CpLeft, 1030.0f, 22.0f, ColonyHud::Ember(), UTF8_TO_TCHAR(Rules->text("lockedText").c_str()));
+		return;
 	}
 	C.Text(CpLeft, 1030.0f, 20.0f, ColonyHud::TextDim(), TEXT("Every level gives you one talent point, one trait point and a little more health. You earn levels by finishing quests. A move is used with its key while you walk."));
 }

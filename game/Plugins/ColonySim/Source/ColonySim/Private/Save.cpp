@@ -781,6 +781,7 @@ struct SaveData {
         float lastX = 0.0f;
         float lastY = 0.0f;
         bool hurt = false;
+        int32_t bonus = 0;  // section 3: points given by the story
     };
     std::vector<TalentMoment> talentMoments;
     // Section "roomstats" (C17): floors, filth, what pawns carry on their shoes, beauty needs.
@@ -3988,6 +3989,9 @@ void saveTalents(Ar& ar, SaveData& d) {
             ar.value("lastX", m.lastX);
             ar.value("lastY", m.lastY);
             ar.value("hurt", m.hurt);
+            if (ar.sectionVersion() >= 3) {
+                ar.value("bonus", m.bonus);
+            }
         });
         ar.require(d.talentMoments.size() == d.talentPawns.size(), "the save file's talent lists don't match");
     }
@@ -4293,6 +4297,17 @@ void saveSites(Ar& ar, SiteState& state) {
             ar.value("claimed", s.claimed);
             ar.value("returnAt", s.returnAt);
         }
+        if (ar.sectionVersion() >= 3) {  // 3: things that are used there
+            ar.list("uses", s.uses, [&](SiteUse& u) {
+                ar.text("id", u.id);
+                ar.text("thing", u.thing);
+                ar.group("cell", [&] { saveCell(ar, u.cell); });
+                ar.value("rot", u.rot);
+                ar.require(static_cast<int>(u.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+                ar.value("entity", u.entity);
+                ar.value("used", u.used);
+            });
+        }
     });
     ar.list("asked", state.asked, [&](SitePromise& p) {
         ar.text("key", p.ask.key);
@@ -4313,6 +4328,9 @@ void saveSites(Ar& ar, SiteState& state) {
             ar.text("id", c.id);
             ar.text("title", c.title);
             ar.text("text", c.text);
+            if (ar.sectionVersion() >= 3) {
+                ar.value("extra", c.extra);
+            }
         });
         ar.value("tile", p.tile);
         ar.value("built", p.built);
@@ -4320,6 +4338,13 @@ void saveSites(Ar& ar, SiteState& state) {
             ar.list("captives", p.ask.captives, [&](GuestInfo& g) { saveGuest(ar, g); });
             ar.text("captiveSide", p.ask.captiveSide);
             ar.text("leader", p.ask.leader);
+        }
+        if (ar.sectionVersion() >= 3) {
+            ar.list("uses", p.ask.uses, [&](SiteAsk::Use& u) {
+                ar.text("id", u.id);
+                ar.text("thing", u.thing);
+                ar.text("room", u.room);
+            });
         }
     });
 }
@@ -4988,7 +5013,7 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("talents", 2, [&] { saveTalents(ar, d); });
+    ar.section("talents", 3, [&] { saveTalents(ar, d); });
     ar.section("drugs", 2, [&] { saveDrugs(ar, d); });
     ar.section("roomstats", 3, [&] { saveRoomStatsSection(ar, d); });
     ar.section("terrain", 3, [&] {
@@ -6446,7 +6471,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("owners", 1, [&] {  // buildings that aren't the colony's (wreckage, ruins, siege works)
         saveParts(ar, "unowned", e, &SaveEntity::unowned, [&](SaveMark&) {});
     });
-    ar.section("sites", 2, [&] {  // places to explore (docs/design/explore-sites.md)
+    ar.section("sites", 3, [&] {  // places to explore (docs/design/explore-sites.md)
         saveSites(ar, d.sites);
         saveParts(ar, "siteStock", e, &SaveEntity::siteStock, [&](SiteStock& s) { saveCell(ar, s.at); });
         saveParts(ar, "sitePost", e, &SaveEntity::sitePost, [&](SaveMark&) {});
@@ -8668,6 +8693,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         moment.lastX = s.lastX;
         moment.lastY = s.lastY;
         moment.hurt = s.hurt;
+        moment.bonus = s.bonusPoints;
     }
     d.driedCells = sim.map_.dried();
     d.levelled = sim.map_.levelState();
@@ -8925,6 +8951,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 state.lastX = moment.lastX;
                 state.lastY = moment.lastY;
                 state.hurt = moment.hurt;
+                state.bonusPoints = std::max(0, moment.bonus);
             }
             sim.talents_->states()[d.talentPawns[i]] = std::move(state);
             sim.talents_->applyLevel(d.talentPawns[i], false);
@@ -9243,7 +9270,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         loaded.sim->shareStarshipDeck(sim);
         loaded.sim->shareThreat(sim);
-        loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
+        loaded.sim->shareStory(sim);
         loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }

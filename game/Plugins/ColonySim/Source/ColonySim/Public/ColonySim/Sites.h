@@ -7,6 +7,7 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -50,6 +51,12 @@ struct SiteAsk {
         std::string id;
         std::string title;
         std::string text;
+        bool extra = false;  // not needed by the quest: it lies wherever there is room for it
+    };
+    struct Use {
+        std::string id;     // the quest's own name for it
+        std::string thing;  // a Things def with `use`: a building somebody walks up to and uses, once
+        std::string room;   // the role of the room it stands in (the kind's `roles`)
     };
     std::string key;    // unique; asking again with a key already used changes nothing and succeeds
     std::string kind;   // a SiteKinds def: CrashedShip, Bunker, Temple, HiddenLab; empty: any
@@ -60,6 +67,7 @@ struct SiteAsk {
     std::string guards;        // Remnant, Pirate, Chitinid, None or another faction with people in SiteRules; empty: the kind's choice
     std::vector<Item> items;   // in the deepest room
     std::vector<Clue> clues;   // from the entrance inwards, the last in the deepest room
+    std::vector<Use> uses;
     std::vector<GuestInfo> captives;  // people held in the deepest room, set free by walking up to them once it is clear
     std::string captiveSide;   // whose people they are (Factions); empty for nobody's
     std::string leader;        // what the first of its guards is called, when they are people
@@ -81,6 +89,8 @@ struct SiteStatus {
     bool cleared = false;    // the deepest room was reached and no guard is left standing
     std::vector<std::string> cluesRead;   // the quest's ids
     std::vector<std::string> itemsTaken;
+    std::vector<std::string> uses;   // things to use that stand there, and those that have been used
+    std::vector<std::string> used;
     bool found = false;      // somebody has been near it
     bool manned = false;     // its guards have been chosen: too late to change who is there
     bool claimed = false;    // the colony's own now
@@ -115,6 +125,17 @@ struct SiteClue {
     std::string text;
     CellPos cell;
     bool read = false;
+};
+
+// A thing of the place that is used once (SiteAsk::Use). It is nobody's to take, and it can't be lost: gone, it stands
+// there again.
+struct SiteUse {
+    std::string id;
+    std::string thing;
+    CellPos cell;  // the lowest corner of its footprint
+    Rot4 rot = Rot4::North;
+    Entity entity = kNoEntity;
+    bool used = false;
 };
 
 struct SiteCaptive {
@@ -152,6 +173,7 @@ struct Site {
     std::vector<SiteLoot> loot;
     std::vector<SiteItem> items;
     std::vector<SiteClue> clues;
+    std::vector<SiteUse> uses;
     std::vector<SiteCaptive> captives;
     std::string captiveSide;
     std::string leader;
@@ -208,6 +230,15 @@ public:
     // been chosen already. A quest's captives can be called off too.
     static bool changeGuards(Site& site, float factor);
     void dropCaptives(const std::string& key);
+    // The thing of a place somebody can use: what doing it is called, and why it can't be done now (empty: it can). False
+    // for any other thing. Only the main character's hand does it.
+    bool usable(Entity pawn, Entity thing, std::string& label, std::string& error) const;
+    // Uses it: the pawn stands before it, SiteThingUsed is sent.
+    bool use(Entity pawn, Entity thing, std::string& error);
+    // Asked before a quest's thing can be used: why not yet, or nothing. By the place's key and the thing's id. Not saved.
+    void setUseGate(std::function<std::string(const std::string&, const std::string&)> gate) { useGate_ = std::move(gate); }
+    // Puts something to use into a place that was built before the quest had it.
+    void addUse(Site& site, const SiteAsk::Use& use);
     // Off the map with everything it carries, as if it had never been there.
     void putAway(Entity pawn);
     std::vector<Site>& sitesForQuests() { return state_.sites; }
@@ -227,6 +258,7 @@ private:
 
     Sim& sim_;
     SiteState state_;
+    std::function<std::string(const std::string&, const std::string&)> useGate_;
 
     Rules rules() const;
     std::string pickKind(uint64_t seed) const;
@@ -242,6 +274,8 @@ private:
     void wakeCaptives(Site& site);
     void watchCaptives(Site& site, bool near);
     void watchItems(Site& site);
+    void watchUses(Site& site);
+    void standUse(SiteUse& use);
     void readClues(Site& site);
     void spotTraps(const Site& site);
     void say(const char* what, const Site& site, const std::string& id, CellPos cell);
