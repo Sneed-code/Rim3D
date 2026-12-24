@@ -221,6 +221,33 @@
 2936396	game/Saved/Mocap/WakeUpRubEyes/WakeUpRubEyes.fbx	Mocap/clean
 3067772	game/Saved/Mocap/WakeUpStretch/WakeUpStretch.fbx	Mocap/clean
 3653660	game/Saved/Mocap/WorkControls/WorkControls.fbx	Mocap/clean
+6503548	{codex}/BS_Textures/T_PL_Concrete_BaseColor.png	5avmlk/powerlines-pack
+4193762	{codex}/BS_Textures/T_PL_Concrete_Normal.png	5avmlk/powerlines-pack
+2479818	{codex}/BS_Textures/T_PL_Concrete_ORM.png	5avmlk/powerlines-pack
+946844	{codex}/BS_Textures/T_PL_Copper_BaseColor.png	5avmlk/powerlines-pack
+1065229	{codex}/BS_Textures/T_PL_Copper_Normal.png	5avmlk/powerlines-pack
+923915	{codex}/BS_Textures/T_PL_Copper_ORM.png	5avmlk/powerlines-pack
+1784373	{codex}/BS_Textures/T_PL_Glaze_BaseColor.png	5avmlk/powerlines-pack
+847323	{codex}/BS_Textures/T_PL_Glaze_Normal.png	5avmlk/powerlines-pack
+1033085	{codex}/BS_Textures/T_PL_Glaze_ORM.png	5avmlk/powerlines-pack
+5654945	{codex}/BS_Textures/T_PL_Log_BaseColor.png	5avmlk/powerlines-pack
+7607982	{codex}/BS_Textures/T_PL_Log_Normal.png	5avmlk/powerlines-pack
+540659	{codex}/BS_Textures/T_PL_Log_ORM.png	5avmlk/powerlines-pack
+18352240	{codex}/BS_Textures/T_PL_Parts_BaseColor.png	5avmlk/powerlines-pack
+21347505	{codex}/BS_Textures/T_PL_Parts_Normal.png	5avmlk/powerlines-pack
+23957731	{codex}/BS_Textures/T_PL_Parts_ORM.png	5avmlk/powerlines-pack
+5977657	{codex}/BS_Textures/T_PL_Pole_BaseColor.png	5avmlk/powerlines-pack
+7685322	{codex}/BS_Textures/T_PL_Pole_Normal.png	5avmlk/powerlines-pack
+3007352	{codex}/BS_Textures/T_PL_Pole_ORM.png	5avmlk/powerlines-pack
+6870668	{codex}/BS_Textures/T_PL_Soil_BaseColor.png	5avmlk/powerlines-pack
+9788669	{codex}/BS_Textures/T_PL_Soil_Normal.png	5avmlk/powerlines-pack
+2999094	{codex}/BS_Textures/T_PL_Soil_ORM.png	5avmlk/powerlines-pack
+484044	{codex}/BS_Textures/T_PL_Wire_BaseColor.png	5avmlk/powerlines-pack
+295606	{codex}/BS_Textures/T_PL_Wire_Normal.png	5avmlk/powerlines-pack
+255990	{codex}/BS_Textures/T_PL_Wire_ORM.png	5avmlk/powerlines-pack
+5298189	{codex}/BS_Textures/T_PL_Zinc_BaseColor.png	5avmlk/powerlines-pack
+2936538	{codex}/BS_Textures/T_PL_Zinc_Normal.png	5avmlk/powerlines-pack
+3650428	{codex}/BS_Textures/T_PL_Zinc_ORM.png	5avmlk/powerlines-pack
 48804	{codex}/CR_Awn_Canopy_A/CR_Awn_Canopy_A.glb	mks6fz-pc3/a
 100204	{codex}/CR_Awn_Canopy_B/CR_Awn_Canopy_B.glb	mks6fz-pc3/a
 78264	{codex}/CR_Beside_Lamp/CR_Beside_Lamp.glb	mks6fz-pc3/a
@@ -287,6 +314,7 @@
 548696	{codex}/CR_Wall_D/CR_Wall_D.glb	mks6fz-pc3/a
 485716	{codex}/CR_Wall_Rib/CR_Wall_Rib.glb	mks6fz-pc3/a
 369628	{codex}/CR_Wall_W/CR_Wall_W.glb	mks6fz-pc3/a
+100848	{codex}/Chemfuel/Chemfuel.glb	gcu6pv/oil-models
 2308564	{codex}/ClimateAdjuster/ClimateAdjuster.glb	mks6fz-pc3/a
 572784	{codex}/ConcordShuttle/models/CS_Arms_LOD0.glb	mks6fz-pc3/a
 8513408	{codex}/ConcordShuttle/models/CS_Cabin_LOD0.glb	mks6fz-pc3/a
@@ -356,7 +384,14 @@
 51456	{codex}/ConcordShuttle/tex/SS_Rubber_col.jpg	mks6fz-pc3/a
 384293	{codex}/ConcordShuttle/tex/SS_Rubber_nor.jpg	mks6fz-pc3/a
 145292	{codex}/ConcordShuttle/tex/SS_Rubber_orm.jpg	mks6fz-pc3/a
+78412	{codex}/CrudeOil/CrudeOil.glb	gcu6pv/oil-models
+2204496	{codex}/CrudeTank/CrudeTank.glb	gcu6pv/oil-models
 1465892	{codex}/Defoliator/Defoliator.glb	mks6fz-pc3/a
+314060	{codex}/FuelPump/FuelPump.glb	gcu6pv/oil-models
+1405752	{codex}/FuelTank/FuelTank.glb	gcu6pv/oil-models
+1275048	{codex}/FuelTankSmall/FuelTankSmall.glb	gcu6pv/oil-models
+2035708	{codex}/GasPowerPlant/GasPowerPlant.glb	gcu6pv/oil-models
+1977528	{codex}/GasTank/GasTank.glb	gcu6pv/oil-models
 31688	{codex}/ImperialShip/models/IS_Casemate_Barrel1_LOD0.glb	mks6fz-pc3/b
 31684	{codex}/ImperialShip/models/IS_Casemate_Barrel2_LOD0.glb	mks6fz-pc3/b
 31624	{codex}/ImperialShip/models/IS_Casemate_LOD0.glb	mks6fz-pc3/b
@@ -534,6 +569,99 @@
 -	{codex}/Megascans/*/*/*_xfpkee1_*.fbx	cliff scans (Fab)
 -	{codex}/Megascans/*/*/*_xibsff1_*.fbx	cliff scans (Fab)
 -	{codex}/Megascans/*/*/*_yicqdew_*.fbx	cliff scans (Fab)
+23368	{codex}/OI_P_Arm/OI_P_Arm.glb	gcu6pv/oil-models
+121484	{codex}/OI_P_Cap/OI_P_Cap.glb	gcu6pv/oil-models
+40928	{codex}/OI_P_Cradle/OI_P_Cradle.glb	gcu6pv/oil-models
+59096	{codex}/OI_P_Elbow/OI_P_Elbow.glb	gcu6pv/oil-models
+146632	{codex}/OI_P_Flange/OI_P_Flange.glb	gcu6pv/oil-models
+156084	{codex}/OI_P_Hub/OI_P_Hub.glb	gcu6pv/oil-models
+141676	{codex}/OI_P_HubTop/OI_P_HubTop.glb	gcu6pv/oil-models
+187172	{codex}/OI_P_Mouth/OI_P_Mouth.glb	gcu6pv/oil-models
+134460	{codex}/OI_P_Post/OI_P_Post.glb	gcu6pv/oil-models
+167836	{codex}/OI_P_Riser/OI_P_Riser.glb	gcu6pv/oil-models
+19956	{codex}/OI_P_Straight/OI_P_Straight.glb	gcu6pv/oil-models
+420872	{codex}/OI_P_Valve/OI_P_Valve.glb	gcu6pv/oil-models
+7228	{codex}/OI_TarBubble/OI_TarBubble.glb	gcu6pv/oil-models
+39756	{codex}/OI_TarLumps/OI_TarLumps.glb	gcu6pv/oil-models
+1569599	{codex}/OI_Textures/T_OI_Burnt_BaseColor.png	gcu6pv/oil-models
+696209	{codex}/OI_Textures/T_OI_Burnt_Normal.png	gcu6pv/oil-models
+218497	{codex}/OI_Textures/T_OI_Burnt_ORM.png	gcu6pv/oil-models
+5855141	{codex}/OI_Textures/T_OI_Crust_BaseColor.png	gcu6pv/oil-models
+9714586	{codex}/OI_Textures/T_OI_Crust_Normal.png	gcu6pv/oil-models
+4427849	{codex}/OI_Textures/T_OI_Crust_ORM.png	gcu6pv/oil-models
+5389004	{codex}/OI_Textures/T_OI_OxideEdge_BaseColor.png	gcu6pv/oil-models
+3339457	{codex}/OI_Textures/T_OI_OxideEdge_Normal.png	gcu6pv/oil-models
+3804338	{codex}/OI_Textures/T_OI_OxideEdge_ORM.png	gcu6pv/oil-models
+4412674	{codex}/OI_Textures/T_OI_Oxide_BaseColor.png	gcu6pv/oil-models
+1573896	{codex}/OI_Textures/T_OI_Oxide_Normal.png	gcu6pv/oil-models
+2827497	{codex}/OI_Textures/T_OI_Oxide_ORM.png	gcu6pv/oil-models
+7349504	{codex}/OI_Textures/T_OI_Pipe_BaseColor.png	gcu6pv/oil-models
+3004055	{codex}/OI_Textures/T_OI_Pipe_Normal.png	gcu6pv/oil-models
+3992617	{codex}/OI_Textures/T_OI_Pipe_ORM.png	gcu6pv/oil-models
+5838850	{codex}/OI_Textures/T_OI_TankEdge_BaseColor.png	gcu6pv/oil-models
+3272697	{codex}/OI_Textures/T_OI_TankEdge_Normal.png	gcu6pv/oil-models
+3912080	{codex}/OI_Textures/T_OI_TankEdge_ORM.png	gcu6pv/oil-models
+4738193	{codex}/OI_Textures/T_OI_Tank_BaseColor.png	gcu6pv/oil-models
+1453275	{codex}/OI_Textures/T_OI_Tank_Normal.png	gcu6pv/oil-models
+2742265	{codex}/OI_Textures/T_OI_Tank_ORM.png	gcu6pv/oil-models
+1301494	{codex}/OI_Textures/T_OI_Tar_BaseColor.png	gcu6pv/oil-models
+1543039	{codex}/OI_Textures/T_OI_Tar_Normal.png	gcu6pv/oil-models
+1104909	{codex}/OI_Textures/T_OI_Tar_ORM.png	gcu6pv/oil-models
+74	{codex}/OI_Textures/T_RF_Cell_BaseColor.png	gcu6pv/oil-models
+75	{codex}/OI_Textures/T_RF_Cell_ORM.png	gcu6pv/oil-models
+25687924	{codex}/OI_Textures/T_RF_Concrete_BaseColor.png	gcu6pv/oil-models
+9853301	{codex}/OI_Textures/T_RF_Concrete_Normal.png	gcu6pv/oil-models
+6662634	{codex}/OI_Textures/T_RF_Concrete_ORM.png	gcu6pv/oil-models
+853017	{codex}/OI_Textures/T_RF_Copper_BaseColor.png	gcu6pv/oil-models
+229244	{codex}/OI_Textures/T_RF_Copper_Normal.png	gcu6pv/oil-models
+422939	{codex}/OI_Textures/T_RF_Copper_ORM.png	gcu6pv/oil-models
+5402622	{codex}/OI_Textures/T_RF_Dark_BaseColor.png	gcu6pv/oil-models
+2657240	{codex}/OI_Textures/T_RF_Dark_Normal.png	gcu6pv/oil-models
+2106474	{codex}/OI_Textures/T_RF_Dark_ORM.png	gcu6pv/oil-models
+1847764	{codex}/OI_Textures/T_RF_Fabric_BaseColor.png	gcu6pv/oil-models
+1420372	{codex}/OI_Textures/T_RF_Fabric_Normal.png	gcu6pv/oil-models
+429301	{codex}/OI_Textures/T_RF_Fabric_ORM.png	gcu6pv/oil-models
+4216432	{codex}/OI_Textures/T_RF_Galv_BaseColor.png	gcu6pv/oil-models
+1758084	{codex}/OI_Textures/T_RF_Galv_Normal.png	gcu6pv/oil-models
+1904146	{codex}/OI_Textures/T_RF_Galv_ORM.png	gcu6pv/oil-models
+74	{codex}/OI_Textures/T_RF_Glass_BaseColor.png	gcu6pv/oil-models
+75	{codex}/OI_Textures/T_RF_Glass_ORM.png	gcu6pv/oil-models
+4914105	{codex}/OI_Textures/T_RF_GraphiteEdge_BaseColor.png	gcu6pv/oil-models
+3345583	{codex}/OI_Textures/T_RF_GraphiteEdge_Normal.png	gcu6pv/oil-models
+4487145	{codex}/OI_Textures/T_RF_GraphiteEdge_ORM.png	gcu6pv/oil-models
+3652578	{codex}/OI_Textures/T_RF_Graphite_BaseColor.png	gcu6pv/oil-models
+1272247	{codex}/OI_Textures/T_RF_Graphite_Normal.png	gcu6pv/oil-models
+3016444	{codex}/OI_Textures/T_RF_Graphite_ORM.png	gcu6pv/oil-models
+74	{codex}/OI_Textures/T_RF_Lens_BaseColor.png	gcu6pv/oil-models
+75	{codex}/OI_Textures/T_RF_Lens_ORM.png	gcu6pv/oil-models
+74	{codex}/OI_Textures/T_RF_Light_BaseColor.png	gcu6pv/oil-models
+74	{codex}/OI_Textures/T_RF_Light_Emissive.png	gcu6pv/oil-models
+75	{codex}/OI_Textures/T_RF_Light_ORM.png	gcu6pv/oil-models
+5399370	{codex}/OI_Textures/T_RF_OliveEdge_BaseColor.png	gcu6pv/oil-models
+3343700	{codex}/OI_Textures/T_RF_OliveEdge_Normal.png	gcu6pv/oil-models
+3928353	{codex}/OI_Textures/T_RF_OliveEdge_ORM.png	gcu6pv/oil-models
+4189703	{codex}/OI_Textures/T_RF_Olive_BaseColor.png	gcu6pv/oil-models
+1370086	{codex}/OI_Textures/T_RF_Olive_Normal.png	gcu6pv/oil-models
+2692184	{codex}/OI_Textures/T_RF_Olive_ORM.png	gcu6pv/oil-models
+4015515	{codex}/OI_Textures/T_RF_Rubber_BaseColor.png	gcu6pv/oil-models
+1190424	{codex}/OI_Textures/T_RF_Rubber_Normal.png	gcu6pv/oil-models
+2070917	{codex}/OI_Textures/T_RF_Rubber_ORM.png	gcu6pv/oil-models
+5502316	{codex}/OI_Textures/T_RF_SageEdge_BaseColor.png	gcu6pv/oil-models
+3238251	{codex}/OI_Textures/T_RF_SageEdge_Normal.png	gcu6pv/oil-models
+3987154	{codex}/OI_Textures/T_RF_SageEdge_ORM.png	gcu6pv/oil-models
+4573016	{codex}/OI_Textures/T_RF_Sage_BaseColor.png	gcu6pv/oil-models
+1613310	{codex}/OI_Textures/T_RF_Sage_Normal.png	gcu6pv/oil-models
+2848172	{codex}/OI_Textures/T_RF_Sage_ORM.png	gcu6pv/oil-models
+3642699	{codex}/OI_Textures/T_RF_Steel_BaseColor.png	gcu6pv/oil-models
+1065521	{codex}/OI_Textures/T_RF_Steel_Normal.png	gcu6pv/oil-models
+1720756	{codex}/OI_Textures/T_RF_Steel_ORM.png	gcu6pv/oil-models
+5091917	{codex}/OI_Textures/T_RF_Teak_BaseColor.png	gcu6pv/oil-models
+5022570	{codex}/OI_Textures/T_RF_Teak_Normal.png	gcu6pv/oil-models
+1878003	{codex}/OI_Textures/T_RF_Teak_ORM.png	gcu6pv/oil-models
+5201	{codex}/OI_facts_0.json	gcu6pv/oil-models
+7031	{codex}/OI_facts_1.json	gcu6pv/oil-models
+1853	{codex}/OI_facts_2.json	gcu6pv/oil-models
+14840556	{codex}/OilRefinery/OilRefinery.glb	gcu6pv/oil-models
 62288	{codex}/PR_Awn_Tarp/PR_Awn_Tarp.glb	mks6fz-pc3/a
 127484	{codex}/PR_Awn_Tin_A/PR_Awn_Tin_A.glb	mks6fz-pc3/a
 41208	{codex}/PR_Awn_Tin_B/PR_Awn_Tin_B.glb	mks6fz-pc3/a
@@ -658,6 +786,10 @@
 141808	{codex}/PR_WallSheet_C/PR_WallSheet_C.glb	mks6fz-pc3/a
 181752	{codex}/PR_WallSheet_D/PR_WallSheet_D.glb	mks6fz-pc3/a
 168544	{codex}/PR_WallSheet_W/PR_WallSheet_W.glb	mks6fz-pc3/a
+97612	{codex}/Plastic/Plastic.glb	gcu6pv/oil-models
+1119684	{codex}/PowerPost/PowerPost.glb	5avmlk/powerlines-pack
+4470116	{codex}/PowerPylon/PowerPylon.glb	5avmlk/powerlines-pack
+2437968	{codex}/PumpJack/PumpJack.glb	gcu6pv/oil-models
 940008	{codex}/RC_Textures/T_RC_Bronze_BaseColor.png	mks6fz-pc3/a
 229244	{codex}/RC_Textures/T_RC_Bronze_Normal.png	mks6fz-pc3/a
 451245	{codex}/RC_Textures/T_RC_Bronze_ORM.png	mks6fz-pc3/a
@@ -975,6 +1107,40 @@
 1198212	{codex}/Turret_RemnantMortar/Turret_RemnantMortar.glb	mks6fz-pc3/a
 1586068	{codex}/Turret_RemnantSlugger/Turret_RemnantSlugger.glb	mks6fz-pc3/a
 1363624	{codex}/UnstablePowerCell/UnstablePowerCell.glb	mks6fz-pc3/a
+1257388	{codex}/UtilityPole/UtilityPole.glb	5avmlk/powerlines-pack
+1726992	{codex}/WaterPump/WaterPump.glb	gcu6pv/oil-models
+86872	{codex}/WireBracket/WireBracket.glb	5avmlk/powerlines-pack
+131796	{codex}/WireGrip/WireGrip.glb	5avmlk/powerlines-pack
+62600	{codex}/WireMastFoot/WireMastFoot.glb	5avmlk/powerlines-pack
+106928	{codex}/WireMastHead/WireMastHead.glb	5avmlk/powerlines-pack
+12288	{codex}/WireMastPipe/WireMastPipe.glb	5avmlk/powerlines-pack
+99472	{codex}/WireTornEnd/WireTornEnd.glb	5avmlk/powerlines-pack
+-	{codex}/_backlog/Gun_AssaultRifle/Gun_AssaultRifle/Gun_AssaultRifle.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_Autopistol/Gun_Autopistol/Gun_Autopistol.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_BoltActionRifle/Gun_BoltActionRifle/Gun_BoltActionRifle.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_ChainShotgun/Gun_ChainShotgun/Gun_ChainShotgun.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_ChargeLance/Gun_ChargeLance/Gun_ChargeLance.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_ChargeRifle/Gun_ChargeRifle/Gun_ChargeRifle.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_DoomsdayLauncher/Gun_DoomsdayLauncher/Gun_DoomsdayLauncher.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_EMPLauncher/Gun_EMPLauncher/Gun_EMPLauncher.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_GrenadeLauncher/Gun_GrenadeLauncher/Gun_GrenadeLauncher.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_HeavyChargeBlaster/Gun_HeavyChargeBlaster/Gun_HeavyChargeBlaster.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_HeavySMG/Gun_HeavySMG/Gun_HeavySMG.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_HellcatRifle/Gun_HellcatRifle/Gun_HellcatRifle.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_IncendiaryLauncher/Gun_IncendiaryLauncher/Gun_IncendiaryLauncher.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_Incinerator/Gun_Incinerator/Gun_Incinerator.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_LMG/Gun_LMG/Gun_LMG.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_MachinePistol/Gun_MachinePistol/Gun_MachinePistol.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_Minigun/Gun_Minigun/Gun_Minigun.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_NeedleGun/Gun_NeedleGun/Gun_NeedleGun.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_PulseLaser/Gun_PulseLaser/Gun_PulseLaser.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_PumpShotgun/Gun_PumpShotgun/Gun_PumpShotgun.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_Revolver/Gun_Revolver/Gun_Revolver.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_SmokeLauncher/Gun_SmokeLauncher/Gun_SmokeLauncher.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_SniperRifle/Gun_SniperRifle/Gun_SniperRifle.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_TechShotgun/Gun_TechShotgun/Gun_TechShotgun.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_ToxbombLauncher/Gun_ToxbombLauncher/Gun_ToxbombLauncher.glb	Astra guns (e0y45k.md)
+-	{codex}/_backlog/Gun_TripleRocketLauncher/Gun_TripleRocketLauncher/Gun_TripleRocketLauncher.glb	Astra guns (e0y45k.md)
 -	{codex}/_backlog/MountainCliffEdges/Cliff_Edges.glb	rock kit
 -	{codex}/_backlog/MountainCliffKit/Cliff_Kit.glb	rock kit
 -	{codex}/_backlog/TerrainProps/Boulder_Crag_A/Boulder_Crag_A.glb	terrain props
