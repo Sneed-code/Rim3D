@@ -593,6 +593,27 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 			}
 		}
 	}
+	// Goods on this very tile (docs/design/convoys.md).
+	if (const colony::Economy* const Goods = Colony && Colony->world() == World ? Colony->economy() : nullptr)
+	{
+		for (const colony::EconomyFreight& Load : Goods->state().freight)
+		{
+			const std::vector<int>& Way = Goods->route(Load.from, Load.to, Load.train);
+			const int Place = Goods->placeOf(Load, Colony->time().seconds);
+			if (Load.id == 0 || Place < 0 || static_cast<size_t>(Place) >= Way.size() || (Load.held >= 0 ? Load.held : Way[static_cast<size_t>(Place)]) != Tile)
+			{
+				continue;
+			}
+			FString What;
+			for (const std::pair<std::int32_t, float>& Good : Load.goods)
+			{
+				const size_t Id = static_cast<size_t>(Good.first);
+				What += (What.IsEmpty() ? TEXT("") : TEXT(", ")) + FString(Id < Goods->rules().goods.size() ? UTF8_TO_TCHAR(Goods->rules().goods[Id].label.c_str()) : TEXT(""));
+			}
+			Lines.Add(FString::Printf(TEXT("%s here now: %s, from %s to %s%s"), Load.train ? TEXT("Goods train") : TEXT("Goods wagons"), *What,
+				UTF8_TO_TCHAR(Goods->townName(Load.from).c_str()), UTF8_TO_TCHAR(Goods->townName(Load.to).c_str()), Load.guarded ? TEXT(" (you guard it)") : TEXT("")));
+		}
+	}
 	return Lines;
 }
 
@@ -1038,6 +1059,40 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 			}
 			// Settlements: a dark-ringed red marker with a light middle; named once there is room.
 			const bool bNames = TileSize >= 30.0f * Scale;
+			// Goods between the towns nearby (docs/design/convoys.md): where to go to meet them. Gold: the colony guards it.
+			if (const colony::Economy* const Goods = Bridge.GetColonySim() && Bridge.GetColonySim()->world() == World ? Bridge.GetColonySim()->economy() : nullptr;
+				Goods && World->startTile() >= 0 && TileSize >= 5.0f)
+			{
+				for (const colony::EconomyFreight& Load : Goods->state().freight)
+				{
+					const std::vector<int>& Way = Goods->route(Load.from, Load.to, Load.train);
+					const int Place = Goods->placeOf(Load, Bridge.GetGameSeconds());
+					if (Load.id == 0 || Place < 0 || static_cast<size_t>(Place) >= Way.size())
+					{
+						continue;
+					}
+					const int32 Tile = Load.held >= 0 ? Load.held : Way[static_cast<size_t>(Place)];
+					const ImVec2 C = Center(Tile);
+					const ImVec2 Home = Center(World->startTile());
+					if (!OnScreen(C) || FMath::Square(C.x - Home.x) + FMath::Square(C.y - Home.y) > FMath::Square(TileSize * 20.0f))
+					{
+						continue;
+					}
+					// A cart seen from the side: a box on two wheels, a train's on three.
+					const float Half = FMath::Clamp(TileSize * 0.15f, 3.0f, 14.0f);
+					const ImU32 Ink = IM_COL32(24, 18, 12, 255);
+					const ImU32 Paint = Load.guarded ? IM_COL32(246, 200, 74, 255) : Load.train ? IM_COL32(176, 188, 196, 255) : IM_COL32(196, 150, 92, 255);
+					Draw->AddRectFilled(ImVec2(C.x - Half - 1.5f, C.y - Half * 0.7f - 1.5f), ImVec2(C.x + Half + 1.5f, C.y + Half * 0.35f + 1.5f), Ink, Half * 0.2f);
+					Draw->AddRectFilled(ImVec2(C.x - Half, C.y - Half * 0.7f), ImVec2(C.x + Half, C.y + Half * 0.35f), Paint, Half * 0.15f);
+					const int32 Wheels = Load.train ? 3 : 2;
+					for (int32 W = 0; W < Wheels; ++W)
+					{
+						const ImVec2 Hub(C.x + Half * (Load.train ? -0.65f + 0.65f * W : -0.5f + W), C.y + Half * 0.55f);
+						Draw->AddCircleFilled(Hub, Half * 0.38f, Ink);
+						Draw->AddCircleFilled(Hub, Half * 0.18f, Paint);
+					}
+				}
+			}
 			for (const colony::WorldSettlement& Settlement : World->settlements())
 			{
 				const ImVec2 C = Center(Settlement.tile);
@@ -1213,6 +1268,7 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 			ImGui::Separator();
 			ImGui::TextUnformatted("Red markers: settlements (grey, crossed: ruins you took). Blue: rivers.");
 			ImGui::TextUnformatted("Brown to black lines: roads.");
+			ImGui::TextUnformatted("Small carts: goods between towns within 20 tiles, grey ones by train. Go to the road ahead of them to meet them.");
 			if (!World->rails().empty())
 			{
 				ImGui::TextUnformatted("Black and white line: the railway. Signs: its stations, blue with an anchor at the port.");

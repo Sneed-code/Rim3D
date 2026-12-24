@@ -5,6 +5,7 @@
 #include "ColonySim/OtherMaps.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
 #include "ColonySim/Caller.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/CityGround.h"
@@ -143,6 +144,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
         sim->trade_->setEconomy(economy_.get(), tile);
+        sim->convoys_->setEconomy(economy_.get(), sim->world_.get(), tile, false);
         sim->caller_->setOwner(caller_.get());
         sim->allies_->setOwner(allies_.get());
         sim->wildlife_->setOwner(wildlife_.get());  // the country's animals: fewer herds where the colony has hunted

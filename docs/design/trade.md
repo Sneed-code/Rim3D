@@ -86,6 +86,8 @@ rest of the goods free** (RimWorld). Bought goods and the silver paid are put do
 gathering place, or for a ship the colony's middle). A ship can be traded with from anywhere; a caravan's trader must be alive and up.
 Event `TradeDone`.
 
+Goods wagons on the road (`VisitKind::Convoy`) trade like a caravan: [convoys.md](convoys.md).
+
 ## Interface
 
 - Commands: `StartVisitCommand`, `TradeCommand`, `GiftCommand`, `AdjustGoodwillCommand` (saved and replayed by name).

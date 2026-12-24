@@ -30,6 +30,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Convoys.h"
 #include "ColonySim/Economy.h"
 #include "ColonySim/Departments.h"
 #include "ColonySim/DeepResources.h"
@@ -793,6 +794,24 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                 }
             }
         }
+        if (convoys_) {  // drawn wagons and the animals before them
+            for (const Convoy& c : convoys_->state().convoys) {
+                for (const ConvoyCarrier& k : c.carriers) {
+                    if (!k.here || k.gone) {
+                        continue;
+                    }
+                    if (k.wagon) {
+                        for (const float at : {-0.95f, 0.75f}) {
+                            posts.push_back({k.beast, k.x + k.dirX * at, k.y + k.dirY * at, 0.95f, 0});
+                        }
+                    }
+                    if (things_->spawned(k.beast)) {
+                        const Position& at = reg.get<Position>(k.beast);
+                        posts.push_back({k.beast, at.x, at.y, 0.55f, 0});
+                    }
+                }
+            }
+        }
         if (queen == kNoEntity || !things_->spawned(queen)) {
             return;
         }
@@ -1363,6 +1382,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         jobs_->forget(thing);
         raids_->forget(thing);
         trade_->forget(thing);
+        if (convoys_) {
+            convoys_->forget(thing);
+        }
         defense_->onDestroy(thing);
         clusters_->wrecked(thing);
         fire_->onDestroy(thing);
@@ -1506,6 +1528,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     defense_->setBeforeDestroy([this](Entity thing) {
         jobs_->forget(thing);
         raids_->forget(thing);
+        if (convoys_) {
+            convoys_->forget(thing);
+        }
         mentalBreaks_->forget(thing);
     });
     fire_->setRunning([this](Entity building) { return power_->running(building); });
@@ -1941,6 +1966,14 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (railway_ && world_ && site_) {
         trains_ = std::make_unique<TrainSystem>(map_, *world_, site_->tile, *railway_, RailRules::read(*defs_), time_);
         trains_->setEventLog(&events_);
+    }
+    convoys_ = std::make_unique<ConvoySystem>(*things_, map_, *floors_, *health_, *fighters_, *raids_, *trade_, *animals_, *aircraft_, *riding_, *defs_,
+                                              time_, rng_);
+    convoys_->setEventLog(&events_);
+    convoys_->setBusy([this] { return homeBusy(); });
+    convoys_->setTrains(trains_.get());
+    if (economy_) {
+        convoys_->setEconomy(economy_.get(), world_.get(), world_->startTile(), true);
     }
     map_.regions().update();  // build every region now, not in the first step
 }
@@ -3226,6 +3259,25 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* convoy = std::get_if<ConvoyCommand>(&command)) {
+        std::string why;
+        Sim* there = convoy->map < 0 ? this : otherMap(convoy->map);
+        if (there == nullptr) {
+            commandFailed(id, "nobody of the colony is on that tile");
+            return;
+        }
+        ConvoySystem& road = *there->convoys_;
+        const bool ok = convoy->action == "hail"     ? road.hail(convoy->visit, convoy->pawn, why)
+                        : convoy->action == "guard"  ? road.guard(convoy->visit, convoy->pawn, why)
+                        : convoy->action == "demand" ? road.demand(convoy->visit, convoy->pawn, why)
+                        : convoy->action == "attack" ? road.attack(convoy->visit, convoy->pawn, why)
+                        : convoy->action == "unload" ? road.unload(convoy->visit, convoy->pawn, convoy->carrier, why)
+                                                     : (why = "nobody knows what to do", false);
+        if (!ok) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* army = std::get_if<CommanderCommand>(&command)) {
         std::string why;
         bool ok = true;
@@ -3322,6 +3374,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             jobs_->forget(destroy->thing);
             fighters_->forget(destroy->thing);
             raids_->forget(destroy->thing);
+            convoys_->forget(destroy->thing);
             mentalBreaks_->forget(destroy->thing);
             things_->destroy(destroy->thing);
         }
@@ -4796,6 +4849,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "raids"); raids_->step(); }
         stepAssault();  // a settlement's defenders under attack (docs/design/assault.md): after the raids, before the fighters
         { SimLap lap(profile_, "allies"); allies_->step(); }  // those who came to help (docs/design/allies.md)
+        { SimLap lap(profile_, "convoys"); convoys_->step(); }  // goods on the road (docs/design/convoys.md)
     }
     { SimLap lap(profile_, "fieldCare"); fieldCare_->step(); }
     {
@@ -4831,6 +4885,11 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
         if (economy_ && time_.day() > economy_->state().day) {
             SimLap lap(profile_, "economy");
+            std::vector<int> live{world_->startTile()};
+            for (const OtherMap& m : otherMaps_) {
+                live.push_back(m.tile);
+            }
+            ConvoySystem::freeStranded(*economy_, live);
             economy_->step(time_.day(), razedTiles_, std::any_of(otherMaps_.begin(), otherMaps_.end(), [](const OtherMap& m) {
                 return m.sim->trains() != nullptr && m.sim->trains()->blocked();
             }));
@@ -4873,6 +4932,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "aircraft"); stepWaters(calendar); workFlights_->step(); aircraft_->step(time_.steps); workFlights_->sync(); jumpPackStep(); vehicleFuelStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
+    if (calendar) {
+        convoys_->follow();  // pack animals and wagons behind whoever leads them
+    }
     { SimLap lap(profile_, "flight"); flight_->step(rng_); }  // creatures on their own wings (flight.md)
     airdrop_->step();  // troops out of the craft overhead
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
@@ -6981,6 +7043,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         out.visits.push_back(std::move(view));
     }
+    viewConvoys(out.convoys);
     arena_->view(out.arena);
     if (children_) {
         children_->view(out.children);
@@ -7472,6 +7535,7 @@ uint64_t Sim::stateHash() const {
     lair_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
+    convoys_->hashState(h);
     if (economy_) {
         economy_->hashState(h);
     }

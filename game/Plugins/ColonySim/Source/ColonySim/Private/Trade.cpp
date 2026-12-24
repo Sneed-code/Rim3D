@@ -90,6 +90,7 @@ const char* visitKindName(VisitKind kind) {
         case VisitKind::Caravan: return "Caravan";
         case VisitKind::Orbital: return "Orbital";
         case VisitKind::Settlement: return "Settlement";
+        case VisitKind::Convoy: return "Convoy";
     }
     return "?";
 }
@@ -487,6 +488,8 @@ void TradeSystem::calm(Visit& visit) {
     if (visit.kind == VisitKind::Settlement) {
         visit.phase = VisitPhase::Staying;
         visit.nextWander = now();
+    } else if (visit.kind == VisitKind::Convoy) {
+        visit.phase = VisitPhase::Staying;  // and on its way again
     } else {
         leave(visit);
     }
@@ -499,7 +502,7 @@ void TradeSystem::sendAwayIfHostile(const std::string& faction) {
     for (Visit& visit : state_.visits) {
         if (visit.faction == faction && visit.kind == VisitKind::Settlement && visit.phase == VisitPhase::Staying) {
             defend(visit);
-        } else if (visit.faction == faction && visit.kind != VisitKind::Orbital && visit.phase == VisitPhase::Staying) {
+        } else if (visit.faction == faction && visit.kind != VisitKind::Orbital && visit.kind != VisitKind::Convoy && visit.phase == VisitPhase::Staying) {
             leave(visit);
         }
     }
@@ -928,6 +931,10 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
         error = "an orbital trader stays in orbit";
         return false;
     }
+    if (kind == VisitKind::Convoy) {
+        error = "a convoy comes by the road";
+        return false;
+    }
     if (kind == VisitKind::Settlement) {
         error = "a settlement's people come with its map";
         return false;
@@ -1129,6 +1136,88 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
     const Visit& added = state_.visits.back();
     emit(EventType::VisitArrived, added.id, added.trader, static_cast<float>(kind), added.faction);
     return true;
+}
+
+bool TradeSystem::startConvoy(const std::string& faction, const std::string& traderKind, CellPos entry, int traders, int guards, std::vector<TradeLine> stock,
+                              int silver, int town, uint32_t& id, std::string& error) {
+    id = 0;
+    const Def* factionDef = defs_.find("Factions", faction);
+    if (factionDef == nullptr || defs_.find("TraderKinds", traderKind) == nullptr) {
+        error = "nobody to send with the goods";
+        return false;
+    }
+    std::vector<std::pair<std::string, VisitorRole>> bring;
+    if (!pickKinds(*factionDef, "traderKinds", VisitorRole::Trader, 1, bring, error) ||
+        !pickKinds(*factionDef, "traderKinds", VisitorRole::Visitor, traders - 1, bring, error) ||
+        !pickKinds(*factionDef, "traderGuardKinds", VisitorRole::Guard, guards, bring, error)) {
+        return false;
+    }
+    std::vector<KindInfo> infos;
+    for (const auto& m : bring) {
+        KindInfo info;
+        if (!readKind(m.first, info, error)) {
+            return false;
+        }
+        infos.push_back(std::move(info));
+    }
+    const std::vector<CellPos> cells = cellsAround(entry, bring.size());
+    if (cells.size() < bring.size()) {
+        error = "no room for them there";
+        return false;
+    }
+    Visit visit;
+    visit.id = state_.nextVisit;
+    visit.kind = VisitKind::Convoy;
+    visit.faction = faction;
+    visit.traderKind = traderKind;
+    visit.side = raids_.factionId(faction);
+    visit.arrivedAt = now();
+    visit.leaveAt = now() + kSecondsPerDay;
+    visit.entry = entry;
+    visit.spot = entry;
+    visit.silver = silver;
+    visit.range = town;
+    for (const TradeLine& l : stock) {
+        tradeAddStock(visit.stock, l.thing, l.count);
+    }
+    spawnGroup(visit, bring, infos, cells, false);
+    if (visit.trader == kNoEntity) {
+        for (const Entity m : visit.members) {
+            raids_.leaveMap(m);
+        }
+        error = "the people couldn't be made";
+        return false;
+    }
+    ++state_.nextVisit;
+    std::sort(visit.members.begin(), visit.members.end());
+    visit.started = static_cast<int>(visit.members.size());
+    id = visit.id;
+    state_.visits.push_back(std::move(visit));
+    return true;
+}
+
+Visit* TradeSystem::convoy(uint32_t id) {
+    const auto it = std::find_if(state_.visits.begin(), state_.visits.end(), [id](const Visit& v) { return v.id == id && v.kind == VisitKind::Convoy; });
+    return it != state_.visits.end() ? &*it : nullptr;
+}
+
+void TradeSystem::convoyArms(uint32_t id, bool up) {
+    Visit* visit = convoy(id);
+    if (visit == nullptr || visit->phase == VisitPhase::Leaving || (visit->phase == VisitPhase::Defending) == up) {
+        return;
+    }
+    if (up) {
+        defend(*visit);
+    } else {
+        calm(*visit);
+    }
+}
+
+void TradeSystem::convoyRuns(uint32_t id) {
+    if (Visit* visit = convoy(id); visit != nullptr && visit->phase != VisitPhase::Leaving) {
+        calm(*visit);
+        leave(*visit);
+    }
 }
 
 bool TradeSystem::pickKinds(const Def& faction, const char* list, VisitorRole role, int count,
@@ -1436,7 +1525,9 @@ void TradeSystem::defend(Visit& visit) {
         f->anchor = visit.spot;
         f->hasGoal = true;
         CellPos post;
-        if (visit.range > 0 && settlementCell(visit, post)) {
+        if (visit.kind == VisitKind::Convoy) {
+            f->goal = cellOf(reg.get<Position>(m));  // round the goods
+        } else if (visit.range > 0 && settlementCell(visit, post)) {
             f->goal = post;  // a market's guards hold where they stand
         }
         fighters_.replan(m);
@@ -1761,6 +1852,9 @@ int TradeSystem::townOf(const Visit& visit) const {
     }
     if (visit.kind == VisitKind::Orbital) {
         return economy_->orbit();
+    }
+    if (visit.kind == VisitKind::Convoy) {
+        return visit.range;
     }
     return visit.kind == VisitKind::Settlement ? economy_->townAt(tile_) : economy_->townOf(visit.faction, tile_);
 }
@@ -2191,7 +2285,8 @@ void TradeSystem::step(const std::vector<Event>& events) {
                 adjustGoodwill(faction, rules_.releaseGoodwill, ignored, "a prisoner released");
             }
         } else if (e.type == EventType::PawnDied && eventReg.valid(e.thing) && eventReg.all_of<Visitor>(e.thing) &&
-                   eventReg.get<Visitor>(e.thing).role != VisitorRole::Arena) {  // a death in the pit is nobody's fault
+                   eventReg.get<Visitor>(e.thing).role != VisitorRole::Arena &&  // a death in the pit is nobody's fault
+                   convoy(eventReg.get<Visitor>(e.thing).visit) == nullptr) {     // and on the road there is somebody to blame (Convoys.h)
             std::string ignored;
             adjustGoodwill(factionOf(e.thing), rules_.visitorKilledGoodwill, ignored, "a visitor died");
             if (customs_ != nullptr && eventReg.get<Visitor>(e.thing).role != VisitorRole::Slave) {
@@ -2249,6 +2344,8 @@ void TradeSystem::step(const std::vector<Event>& events) {
         }
         if (visit.kind == VisitKind::Orbital) {
             over = t >= visit.leaveAt;
+        } else if (visit.kind == VisitKind::Convoy && visit.phase != VisitPhase::Leaving) {
+            // ConvoySystem brings it on, starts and ends its fights, and ends it.
         } else if (visit.kind == VisitKind::Settlement) {
             // Its people live there: they go about the base, the trader's goods come again, and they fight once the colony
             // is their enemy. The visit ends only when they are all gone.

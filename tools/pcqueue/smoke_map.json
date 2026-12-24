@@ -45,6 +45,7 @@
     {"paths": ["game/Source/Rim3D/*DevTravel*", "game/Plugins/ColonySim/Source/*DevTravel*", "game/Plugins/ColonySim/Source/*FastTravel*", "game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Plugins/ColonySim/Source/*CityGround*"], "smokes": ["devtravel"]},
     {"paths": ["game/Source/Rim3D/*DevEvents*", "game/Plugins/ColonySim/Source/*DevEvents*", "game/Plugins/ColonySim/Source/*SpawnWish*"], "smokes": ["devevents"]},
     {"paths": ["game/Source/Rim3D/*Railway*", "game/Plugins/ColonySim/Source/*Rail*", "game/Plugins/ColonySim/Source/*Trains.*", "data/defs/Rules/RailRules.json"], "smokes": ["railway"]},
+    {"paths": ["game/Source/Rim3D/*Convoy*", "game/Plugins/ColonySim/Source/*Convoys.*", "data/defs/Rules/ConvoyRules.json"], "smokes": ["convoys"]},
     {"paths": ["game/Source/Rim3D/*Allies*", "game/Plugins/ColonySim/Source/*Allies*"], "smokes": ["allies"]},
     {"paths": ["game/Source/Rim3D/*SkyFall*", "game/Source/Rim3D/*SmokeTestClusters*", "game/Plugins/ColonySim/Source/*MechCluster*", "game/Plugins/ColonySim/Source/*SkyFallPath*"], "smokes": ["clusters"]},
     {"paths": ["game/Source/Rim3D/*TravelPanel*", "game/Source/Rim3D/*DefensePanel*", "game/Source/Rim3D/*WorldScreen*", "game/Source/Rim3D/*SmokeTestScreens*"], "smokes": ["screens"]},

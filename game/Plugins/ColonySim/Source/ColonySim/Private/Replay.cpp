@@ -193,6 +193,14 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["size"] = ally->size;
         return j;
     }
+    if (const auto* convoy = std::get_if<ConvoyCommand>(&logged.command)) {
+        j["map"] = convoy->map;
+        j["action"] = convoy->action;
+        j["visit"] = convoy->visit;
+        j["pawn"] = entt::to_integral(convoy->pawn);
+        j["carrier"] = convoy->carrier;
+        return j;
+    }
     if (const auto* army = std::get_if<CommanderCommand>(&logged.command)) {
         j["action"] = static_cast<int>(army->action);
         ReplayOrderedJson pawns = ReplayOrderedJson::array();
@@ -1026,7 +1034,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, SquadCommand> ||
                                           std::is_same_v<Type, CommanderCommand> ||
                                           std::is_same_v<Type, AssaultCommand> ||
-                                          std::is_same_v<Type, AllyCommand> ||
+                                          std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> ||
                                           std::is_same_v<Type, TradePersonCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
@@ -3158,6 +3166,17 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.text(j, "pay", c.pay, where) || !r.integer(j, "size", c.size, where)) {
                 return false;
             }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Convoy") {
+            ConvoyCommand c;
+            uint32_t pawn = 0;
+            if (!r.integer(j, "map", c.map, where) || !r.text(j, "action", c.action, where) || !r.integer(j, "visit", c.visit, where) ||
+                !r.integer(j, "pawn", pawn, where) || !r.integer(j, "carrier", c.carrier, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
             out.command = std::move(c);
             return true;
         }

@@ -312,6 +312,8 @@ enum class EventType : uint8_t {
     ThingImpact,     // a flung thing struck something: `thing` it, `def` its def, `target` what, `amount` metres a second, `count` its weight
                      // in kilograms, (x, y, z) where, `message` "ground", "wall", "pawn", "loose", "roof", "water" or "rest" (it lies
                      // still), `part` what it is made of (FlungStuff)
+    ConvoyNews,      // goods on the road (docs/design/convoys.md): `message` a whole sentence for the player, `squad` the convoy's visit,
+                     // `thing` who walks in front, `cell` where, `amount` below 0 bad news, above it good, `count` silver paid
 };
 
 // What stopped a projectile (ProjectileHit).

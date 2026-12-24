@@ -146,6 +146,8 @@ class ThrowSystem;
 class FlungSystem;
 class AbilitySystem;
 class Economy;
+class ConvoySystem;
+struct ConvoyView;
 class FlightSystem;
 class AirdropSystem;
 class GlideSystem;
@@ -696,6 +698,9 @@ public:
     const CommanderSystem& commander() const { return *commander_; }
     AllySystem& allies() { return *allies_; }
     const AllySystem& allies() const { return *allies_; }
+    // The goods the towns send each other, met on this map (docs/design/convoys.md).
+    ConvoySystem& convoys() { return *convoys_; }
+    const ConvoySystem& convoys() const { return *convoys_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
@@ -741,6 +746,7 @@ public:
     // Faction goodwill, visitors, trade caravans, orbital traders and trade (docs/design/trade.md).
     // What the world's towns make, use and charge (docs/design/economy.md): the colony's sim with a world, else null.
     const Economy* economy() const { return economy_.get(); }
+    Economy* economy() { return economy_.get(); }
     TradeSystem& trade() { return *trade_; }
     const TradeSystem& trade() const { return *trade_; }
     // The big city's pit (docs/design/arena.md); without one its state stays empty.
@@ -1116,6 +1122,7 @@ private:
     float starshipTripFuel(int fromTile, int tile) const;
     // Assault.cpp (docs/design/assault.md).
     void refreshAllies();
+    void viewConvoys(std::vector<ConvoyView>& out) const;  // Convoys.h, for the snapshot
     bool nearestHome(const std::string& faction, int& tiles, int& edge) const;  // its nearest standing settlement (AllySystem)
     void stepAssault();
     void razeSettlement(int tile);
@@ -1431,6 +1438,7 @@ private:
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
     std::unique_ptr<TrainSystem> trains_;       // null without a railway
+    std::unique_ptr<ConvoySystem> convoys_;     // after everything it moves: trade, riding, aircraft, trains
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back

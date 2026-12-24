@@ -8,6 +8,8 @@ Added 12-24 at once: `dprq3q` ae52e28d6 (living economy), `iytdq6` 25856a6a8 (be
 (motions round 2), `8739yj` 0c034c329 (feasts, weddings, holidays), `rppb7h` 29f072bff (concubines, the role, massage), `h4cfdf` 7e2c6c2a0 (wildlife). `puuo1a` a111db4f2 (swimming, pools).
 Later on 12-24: `iytdq6` 29c0dc0cc (the Guess), `8bzruw` f1b428366 (loose things), `hewip4` d7b762c29 (race voices), `rppb7h` c828da5f8 (massage for
 everyone), `pqcpx5` 6d823a658 (smokes boats, feasts, scenes, insectlair), `au80ad` 851e65f57 (the few children of Thalassa).
+`bap06y` 586aae913 (telekinesis, ability bar; art step mind-art, smokes mind profile riding) and `dprq3q` ba207cf13 (goods wagons, freight trains; `dprq3q/wagons-pack.tar.gz` into
+Rim3D_Codex; smokes convoys railway trade hud).
 Each has its own note here. Later finished branches join this group.
 
 **On the PC, in this order**

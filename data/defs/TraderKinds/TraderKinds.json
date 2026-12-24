@@ -54,5 +54,12 @@
     "buys": ["Prisoners", "Medicine", "Apparel"], "sells": ["Prisoners", "Medicine", "Apparel"],
     "ours": ["silver", "stock", "buys", "sells"],
     "notes": "The dealer of Thalassa's slave market (docs/design/slave-market.md)."
+  },
+  {
+    "defName": "RoadConvoy", "source": "ours", "label": "wagon master",
+    "silver": [250, 800], "stock": [],
+    "buys": ["Foods", "Textiles", "Apparel", "Metals", "Stuff", "Medicine", "Drugs", "Weapons", "Furniture"], "sells": ["Foods", "Textiles", "Apparel", "Metals", "Stuff", "Medicine", "Drugs", "Weapons", "Furniture"],
+    "ours": ["silver", "stock", "buys", "sells"],
+    "notes": "Who leads the goods wagons and goods trains between the towns (docs/design/convoys.md). The stock is what the towns really sent, so none is listed here."
   }
 ]

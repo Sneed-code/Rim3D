@@ -1716,6 +1716,17 @@ struct AllyCommand {
     int size = 1;
 };
 
+// Goods on the road (docs/design/convoys.md, Convoys.h). `visit` is the convoy, `pawn` one of the colony's near it. "hail": it
+// stops to talk, again: it goes on. "guard": the colony takes the job. "demand": hand it over. "attack". "unload": the goods come
+// off its `carrier`, once nobody defends it. `map` as in AllyCommand.
+struct ConvoyCommand {
+    int map = -1;
+    std::string action;
+    uint32_t visit = 0;
+    Entity pawn = kNoEntity;
+    int carrier = 0;
+};
+
 // A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
 // splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
 // way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
@@ -1791,7 +1802,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                             WaterOrderCommand, GatheringCommand, AbilityCommand>;
+                             WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.
