@@ -70,6 +70,29 @@ std::string gatherCapital(std::string text) {
     return text;
 }
 
+// What is said or written, from the data: one wording, or several of which each gathering takes one. Kept a line each.
+std::string gatherWordings(const Def& def, const std::string& path) {
+    const size_t count = def.count(path.c_str());
+    if (count == 0) {
+        return def.text(path.c_str());
+    }
+    std::string out;
+    for (size_t i = 0; i < count; ++i) {
+        out += (i > 0 ? "\n" : "") + def.textAt(path.c_str(), i);
+    }
+    return out;
+}
+
+// The next one round, so two feasts running never read the same.
+std::string gatherWording(const std::string& wordings, size_t turn) {
+    const size_t count = static_cast<size_t>(std::count(wordings.begin(), wordings.end(), '\n')) + 1;
+    size_t from = 0;
+    for (size_t skip = turn % count; skip > 0; --skip) {
+        from = wordings.find('\n', from) + 1;
+    }
+    return wordings.substr(from, wordings.find('\n', from) - from);
+}
+
 float gatherTaste(int tier) {
     return tier >= 3 ? 1.0f : tier == 2 ? 0.8f : tier == 1 ? 0.5f : 0.15f;
 }
@@ -144,7 +167,7 @@ GatheringRules GatheringRules::read(const DefDatabase& defs) {
     r.mishapChance = real("mishapChance", r.mishapChance);
     for (const std::string& key : d->keys("mishaps")) {
         const std::string at = "mishaps." + key + ".";
-        r.mishaps.push_back(GatherMishap{key, real((at + "weight").c_str(), 1.0f), real((at + "quality").c_str(), 0.0f), d->text((at + "says").c_str())});
+        r.mishaps.push_back(GatherMishap{key, real((at + "weight").c_str(), 1.0f), real((at + "quality").c_str(), 0.0f), gatherWordings(*d, at + "says")});
     }
     r.coldFeetBelow = real("coldFeet.below", r.coldFeetBelow);
     r.coldFeetChance = real("coldFeet.chance", r.coldFeetChance);
@@ -167,7 +190,7 @@ GatheringSystem::GatheringSystem(Sim& sim) : sim_(sim), rules_(GatheringRules::r
         k.defName = d.defName();
         k.label = d.label();
         k.when = d.text("when", "call");
-        k.notice = d.text("notice");
+        k.notice = gatherWordings(d, "notice");
         k.about = d.text("about");
         k.day = k.when == "holiday" ? static_cast<int>(d.integer("day", -1)) : -1;
         k.startHour = std::clamp(static_cast<int>(d.integer("startHour", k.startHour)), 0, 23);
@@ -179,7 +202,7 @@ GatheringSystem::GatheringSystem(Sim& sim) : sim_(sim), rules_(GatheringRules::r
             GatherActDef a;
             if (gatherActFromName(d.text((at + "act").c_str()), a.act)) {
                 a.minutes = std::max(1, static_cast<int>(d.integer((at + "minutes").c_str(), a.minutes)));
-                a.says = d.text((at + "says").c_str());
+                a.says = gatherWordings(d, at + "says");
                 k.acts.push_back(std::move(a));
             }
         }
@@ -661,7 +684,7 @@ bool GatheringSystem::plan(const std::string& kind, const std::string& guests, s
         return false;
     }
     Gathering* in = enter(std::move(g));
-    letter(*in, words(k->notice, *in), true);
+    letter(*in, words(gatherWording(k->notice, in->id), *in), true);
     return true;
 }
 
@@ -857,7 +880,7 @@ bool GatheringSystem::engaged(Entity a, Entity b) {
         g.guests = friends.front();
     }
     Gathering* in = enter(std::move(g));
-    letter(*in, words(k->notice, *in), true);
+    letter(*in, words(gatherWording(k->notice, in->id), *in), true);
     return true;
 }
 
@@ -910,7 +933,7 @@ void GatheringSystem::planAhead() {
             g.guests = friends.front();
         }
         Gathering* in = enter(std::move(g));
-        letter(*in, words(k.notice, *in), true);
+        letter(*in, words(gatherWording(k.notice, in->id), *in), true);
         return true;
     };
     if (state_.holidays) {
@@ -1437,7 +1460,7 @@ void GatheringSystem::beginAct(Gathering& g, int act) {
     if (def == nullptr) {
         return;
     }
-    std::string line = def->says;
+    std::string line = gatherWording(def->says, g.id);
     if (def->act == GatherAct::Names) {
         int dead = 0;
         for (const Entity b : sim_.things_->registry().view<const Grave>()) {
@@ -1683,7 +1706,7 @@ void GatheringSystem::mishap(Gathering& g) {
     }
     const Way& way = ways[pick];
     const std::string& key = way.what->key;
-    std::string text = way.what->says;
+    std::string text = gatherWording(way.what->says, g.id);
     std::string ignored;
     int lost = 0;
     if (key == "brawl") {
@@ -1746,7 +1769,7 @@ void GatheringSystem::marry(Gathering& g) {
         sim_.mood_->remember(left, "LeftAtTheVows", now());
         const auto m = std::find_if(rules_.mishaps.begin(), rules_.mishaps.end(), [](const GatherMishap& x) { return x.key == "coldfeet"; });
         g.mishap = "coldfeet";
-        std::string text = m != rules_.mishaps.end() ? m->says : "{a} walked off.";
+        std::string text = m != rules_.mishaps.end() ? gatherWording(m->says, g.id) : "{a} walked off.";
         gatherReplace(text, "{a}", nameOf(off));
         gatherReplace(text, "{b}", nameOf(left));
         write(g, text);
@@ -1898,6 +1921,12 @@ void GatheringSystem::finish(Gathering& g) {
     if (k->when == "harvest" && reg.valid(g.speaker)) {
         sim_.mood_->remember(g.speaker, "HonouredAtSupper", now());
     }
+    if (const Def* rules = sim_.defs_->find("Rules", "GatheringRules"); rules != nullptr && g.mishap.empty()) {
+        const std::string ending = gatherWording(gatherWordings(*rules, std::string("endings.") + gatherOutcomeName(outcome)), g.id);
+        if (!ending.empty()) {
+            write(g, ending);
+        }
+    }
     // What the guests make of it.
     const std::vector<Entity> strangers = visitors(g);
     if (!strangers.empty()) {
@@ -1915,7 +1944,7 @@ void GatheringSystem::finish(Gathering& g) {
             const auto& [thing, count] = rules_.gifts[static_cast<size_t>(unit(35) * static_cast<double>(rules_.gifts.size())) % rules_.gifts.size()];
             const std::vector<CellPos> round = openRound(cellOf(reg.get<Position>(g.site)), 1, 4);
             if (!round.empty() && sim_.things_->spawn(thing, round.front(), count) != kNoEntity) {
-                write(g, gatherCapital(factionLabel(g.guests)) + " left " + std::to_string(count) + " " + sim_.defs_->find("Things", thing)->label() + " by the table.");
+                write(g, gatherCapital(factionLabel(g.guests)) + " left " + std::to_string(count) + " " + sim_.defs_->find("Things", thing)->label() + (thing.rfind("Meal", 0) == 0 ? "s" : "") + " by the table.");
             }
         }
         sim_.trade_->keepVisit(g.visit, now() + kSecondsPerHour);

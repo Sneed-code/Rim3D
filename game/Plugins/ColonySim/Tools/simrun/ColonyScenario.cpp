@@ -22,6 +22,7 @@
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MentalBreaks.h"
+#include "ColonySim/Gatherings.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Mineables.h"
@@ -2284,6 +2285,10 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     if (commandsFailed > 0 || sim.stats().failedJobs > 0) {
         planCheck("%llu commands and %llu jobs failed", static_cast<unsigned long long>(commandsFailed),
              static_cast<unsigned long long>(sim.stats().failedJobs));
+    }
+    for (const PastGathering& g : sim.gatherings().state().past) {
+        std::fprintf(stderr, "day %lld: %s, %s, %d people and %d guests%s%s\n", static_cast<long long>(g.at / kSecondsPerDay), g.title.c_str(),
+                     gatherOutcomeName(g.outcome), g.people, g.guests, g.lines.empty() ? "" : ": ", g.lines.empty() ? "" : g.lines.back().c_str());
     }
     if (notes > 0) {
         std::fprintf(stderr, "%d note(s) above: the storyteller's events undid part of the plan; %zu colonists alive\n", notes, alive);

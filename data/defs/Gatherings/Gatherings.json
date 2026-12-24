@@ -4,20 +4,20 @@
     "notice": "A feast at {place} {day}, at {hour}. It wants {meals} meals on the table.",
     "about": "Good food, a drink each, and music if somebody can play. The colonists carry the meals to the table themselves.",
     "acts": [
-      {"act": "Eat", "minutes": 60, "says": "They sit down to eat."},
-      {"act": "Dance", "minutes": 45, "says": "Somebody shoves the benches back and the floor fills."},
-      {"act": "Mingle", "minutes": 30, "says": "The plates are scraped. Nobody goes home yet."}
+      {"act": "Eat", "minutes": 60, "says": ["They sit down to eat.", "Somebody counts the chairs, then the people, and goes to fetch a crate.", "Nobody says anything for a while. That is a good sign for the cook.", "The good knives come out. There are two.", "They eat with their elbows in, and it is still a tight fit."]},
+      {"act": "Dance", "minutes": 45, "says": ["Somebody shoves the benches back and the floor fills.", "The first song is one only three of them know. By the second verse it doesn't matter.", "Boots come off. Somebody will regret that.", "Two people start dancing and the rest run out of excuses.", "The tune is played too fast, and nobody complains."]},
+      {"act": "Mingle", "minutes": 30, "says": ["The plates are scraped. Nobody goes home yet.", "They sit on whatever is still warm and talk about nothing.", "Somebody tells the one about the goat. Everybody has heard the one about the goat.", "The last of the bread gets divided with a lot of ceremony.", "A few of them start washing up, badly, and get told to sit down."]}
     ],
     "notes": "docs/design/gatherings.md. when: call (the player asks for it), wedding, harvest, holiday (day: day of the year, 0 to 59). acts: GatherAct by name, game minutes. says: the line of the book as the act begins; words {a} {b} {speaker} {player} {place} {guests}. standsThere: a model put in the middle of the floor."
   },
   {
     "defName": "Wedding", "label": "wedding", "source": "RimWorld has the ceremony and the party; the acts are ours", "when": "wedding", "startHour": 17, "minPeople": 3, "drinksEach": 1.0, "foodNeeded": false,
-    "notice": "{a} and {b} are to be married {day} at {hour}, by {place}. The others are already arguing over who gets to hang the bunting.",
+    "notice": ["{a} and {b} are to be married {day} at {hour}, by {place}. The others are already arguing over who gets to hang the bunting.", "{a} and {b} have set a time: {day}, {hour}, at {place}. Bring something to eat if you can carry it.", "There is a wedding {day}. {a} and {b}, {hour}, at {place}. The rest have been told to wash."],
     "about": "Vows, a meal and a dance. One of them may still think better of it.",
     "acts": [
-      {"act": "Vows", "minutes": 25, "says": "{speaker} marries {a} and {b}, reading it off the back of a ration label."},
-      {"act": "Eat", "minutes": 50, "says": "They eat. The couple get the chairs that don't wobble."},
-      {"act": "Dance", "minutes": 50, "says": "{a} and {b} have the floor first, then everyone does."}
+      {"act": "Vows", "minutes": 25, "says": ["{speaker} marries {a} and {b}, reading it off the back of a ration label.", "{speaker} marries {a} and {b}. It takes four minutes, and two of those are {speaker} looking for the right page.", "{speaker} asks {a}, then {b}. Both say yes before the question is finished.", "{speaker} has written it all out, loses the paper, and marries {a} and {b} from memory."]},
+      {"act": "Eat", "minutes": 50, "says": ["They eat. The couple get the chairs that don't wobble.", "They eat. {a} and {b} are made to try everything first.", "Somebody has carved both names into the table edge, and spelled one of them wrong.", "They eat. {a} hasn't let go of {b}'s sleeve yet."]},
+      {"act": "Dance", "minutes": 50, "says": ["{a} and {b} have the floor first, then everyone does.", "{a} steps on {b}'s foot in the first ten seconds. They keep going.", "{a} and {b} dance once round on their own. Then it's a crush."]}
     ]
   },
   {
@@ -25,9 +25,9 @@
     "notice": "The crop is in: {picked} plants since the last one. Supper for everybody at {place} {day}, at {hour}.",
     "about": "Held when a good crop has been brought in. Whoever knows the fields best gets the first plate.",
     "acts": [
-      {"act": "Eat", "minutes": 70, "says": "{speaker} gets the first plate and the end of the loaf."},
-      {"act": "Dance", "minutes": 45, "says": "There is still soil on most of the boots that hit the floor."},
-      {"act": "Mingle", "minutes": 20, "says": "They sit about guessing at next season."}
+      {"act": "Eat", "minutes": 70, "says": ["{speaker} gets the first plate and the end of the loaf.", "{speaker} is made to sit down first and hates every second of it.", "The first plate goes to {speaker}, and nobody picks up a fork until it's half empty."]},
+      {"act": "Dance", "minutes": 45, "says": ["There is still soil on most of the boots that hit the floor.", "Somebody tries to dance with a sack of potatoes. It goes better than expected.", "They dance between the empty sacks."]},
+      {"act": "Mingle", "minutes": 20, "says": ["They sit about guessing at next season.", "A bet is made on next year's crop. The stake is a pair of dry socks.", "Two of them argue about manure until the lantern needs filling."]}
     ]
   },
   {
@@ -35,9 +35,9 @@
     "notice": "Bucket Day is {day}. From {hour} anybody out of doors by {place} gets soaked.",
     "about": "The hottest stretch of the year. In the first one the pump jammed open and nobody shut it off for an hour. Everyone ends up drenched, and clean.",
     "acts": [
-      {"act": "Splash", "minutes": 45, "says": "The first bucket goes over {speaker}, who had been warned."},
-      {"act": "Eat", "minutes": 40, "says": "They eat wet, with their boots off."},
-      {"act": "Mingle", "minutes": 20, "says": "Shirts go up on the line."}
+      {"act": "Splash", "minutes": 45, "says": ["The first bucket goes over {speaker}, who had been warned.", "{speaker} thought they were out of range. They were not.", "They start with {speaker}, from behind, and it goes downhill from there."]},
+      {"act": "Eat", "minutes": 40, "says": ["They eat wet, with their boots off.", "Everything on the table is a bit damp, the bread most of all."]},
+      {"act": "Mingle", "minutes": 20, "says": ["Shirts go up on the line.", "They lie about in the sun until they stop dripping."]}
     ]
   },
   {
@@ -46,8 +46,8 @@
     "about": "One person reads out every name, the dead as well. Each of the living answers. After that, old quarrels are supposed to be dropped, and some are.",
     "acts": [
       {"act": "Names", "minutes": 30, "says": "{speaker} reads the list: {count} answer, {dead}."},
-      {"act": "Eat", "minutes": 50, "says": "They eat. Nobody hurries it."},
-      {"act": "Mingle", "minutes": 30, "says": "People who don't usually talk end up on the same bench."}
+      {"act": "Eat", "minutes": 50, "says": ["They eat. Nobody hurries it.", "They eat, and tell the ones who came late who some of those names were."]},
+      {"act": "Mingle", "minutes": 30, "says": ["People who don't usually talk end up on the same bench.", "Somebody says sorry for something from months ago."]}
     ]
   },
   {
@@ -55,9 +55,9 @@
     "notice": "Dent Day is {day}: a year more since the pods hit the ground. Throwing starts at {hour}, by {place}.",
     "about": "The day the pods came down. A plate off one of them is propped up and people throw bolts at it. The best dent wins.",
     "acts": [
-      {"act": "Throw", "minutes": 45, "says": "They take turns throwing bolts at the pod plate. It is already badly dented."},
-      {"act": "Eat", "minutes": 50, "says": "They eat, and argue over which dent is whose."},
-      {"act": "Dance", "minutes": 35, "says": "The plate makes a passable drum."}
+      {"act": "Throw", "minutes": 45, "says": ["They take turns throwing bolts at the pod plate. It is already badly dented.", "The line is scratched in the dirt with a heel, and then moved, twice, by people who missed."]},
+      {"act": "Eat", "minutes": 50, "says": ["They eat, and argue over which dent is whose.", "They eat, and tell the landing again. It gets higher and faster every year."]},
+      {"act": "Dance", "minutes": 35, "says": ["The plate makes a passable drum.", "Somebody beats time on the plate with a wrench."]}
     ]
   }
 ]
