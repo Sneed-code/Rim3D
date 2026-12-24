@@ -29,5 +29,9 @@ Fixed, each with a test:
 17. The old holders of a claimed place came to take it back in the middle of another attack.
 18. In its first second a loaded game took the time to be zero for fires, climbs and aircraft, so it could go its own way from there.
 19. A bed's owner destroyed in the same second as the save made the loaded game look different (the check only).
+20. **A game with anything built where rock had been mined out could not be loaded at all** (the buildings were put back before
+    the rock was opened). Such saves load now, old ones too. Main has the same order of loading.
+21. A live torn wire shocked one person, then everyone who came to help, until they died (79 deaths in the 50-people game).
+    They keep clear of it now (docs/design/power-wires.md). New numbers in WireRules: throwSpeed, throwUp (ours).
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
