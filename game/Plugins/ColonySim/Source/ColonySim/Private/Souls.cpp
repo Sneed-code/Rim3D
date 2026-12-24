@@ -698,6 +698,9 @@ bool MeleeSystem::soulsAttack(Entity pawn, Entity target, bool player, const Sou
         }
         return false;
     };
+    if (!things_.spawned(pawn)) {
+        return fail("that is not a pawn on the map");
+    }
     // A weapon kind still on the old swing has only its running lunge here (sneed 2026-11-28).
     const bool lungeOnly = movesetOf(pawn) == nullptr;
     // The thrust (sneed 2026-11-29): a weapon with none can't thrust (the press does nothing); a body on the ground gets

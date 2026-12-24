@@ -4,6 +4,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -17,6 +18,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -173,6 +175,19 @@ TEST_CASE("Souls: a light attack costs 20, a heavy 30, a roll 30, and the bar re
     }
     CHECK(full >= 58);
     CHECK(full <= 62);
+}
+
+TEST_CASE("Souls: a swing ordered for somebody who has just left the map fails, and is no crash") {
+    auto sim = soulsTestSim(3);
+    const Entity gone = sim->things().registry().create();  // its id lives on, empty, while it is away
+    for (const bool heavy : {false, true}) {
+        MeleeCommand swing;
+        swing.pawn = gone;
+        swing.heavy = heavy;
+        sim->submit(swing);
+        sim->step();
+        CHECK(std::any_of(sim->events().begin(), sim->events().end(), [](const Event& e) { return e.type == EventType::CommandFailed; }));
+    }
 }
 
 TEST_CASE("Souls: out of stamina nothing starts, and a raised guard stops the refill") {
