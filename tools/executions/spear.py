@@ -28,10 +28,28 @@ OVER = (.0, .85), (4.10, 5.0)      # the hips come over the standing foot, and g
 SPOT = np.array([.015, -.395, .165])  # where the spear goes in
 LENGTH = 1.36              # the point from the upper fist, of a man of 1.80 m
 END = 5.05
+CLOSER = [(0, 1.), (2.6, 1.), (3.35, .72), (4.2, .66), (4.75, 1.), (5.05, 1.)]      # the lower hand slides up the shaft for the pull: else that arm is straight and its wrist bent
+SLANT = 18.                # a shaft lies this much aslant in a fist (degrees)
+
+
+def fists():
+    """The recording's fingers are open, as from any video: closed round a grip as in the longsword's recording, each finger about its own hand."""
+    m = Man("SwordCuts"); out = {}
+    for S in ("Right", "Left"):
+        curl = np.linalg.norm(m.P[:, m.i[S + "HandMiddle3"]] - m.P[:, m.i[S + "Hand"]], axis=1); f = int(curl[:120].argmin()); h = m.i[S + "Hand"]
+        for k in m.kids[h]:
+            if k != h: out[m.names[k]] = m.R[f, h].T @ m.R[f, k]
+    return out
+
+
+def fist(m, R, S, closed):
+    h = m.i[S + "Hand"]
+    for k in m.kids[h]:
+        if m.names[k] in closed: R[k] = R[h] @ closed[m.names[k]]
 
 
 def build():
-    m = Man(SOURCE); n = int(round(END * FPS)) + 1; G = lambda X, k: X[m.i[k]]; said = dict(lower=0., upper=0., turned=0., foot=0.); out = []
+    m = Man(SOURCE); n = int(round(END * FPS)) + 1; G = lambda X, k: X[m.i[k]]; said = dict(lower=0., upper=0., turned=0., foot=0., fist=0.); out = []
     stood = m.fk(*m.at(3.3)); foot = m.at(4.6)[0]; flat = m.at(2.6)[0]
     spot = G(stood, "RightFoot").copy(); spot[2] = SOLE + .05; planted = G(stood, "LeftFoot").copy(), m.at(3.3)[0]
     start = planted[0] * [1, 1, 0] + HIPS; ground = start + REAR + [0, 0, G(m.fk(*m.at(2.6)), "RightFoot")[2]]
@@ -48,12 +66,21 @@ def build():
         m.limb(R, X, ("RightUpLeg", "RightLeg", "RightFoot"), to); m.limb(R, X, ("LeftUpLeg", "LeftLeg", "LeftFoot"), planted[0]); X = m.fk(R, hip)
         g = lambda S: (G(X, S + "HandIndex1") + G(X, S + "HandPinky1")) / 2 * .75 + G(X, S + "Hand") * .25; out.append((t, R, hip, X, g("Right"), g("Left")))
     # Then the shaft: through the upper hand to the spot, once the foot is up until it is out. The hands slide on it as they did.
-    P, Rs, ways, hands = [], [], [], []
+    P, Rs, ways, hands, closed = [], [], [], [], fists()
+    turns = []  # of each frame: the shaft, and for each hand the turn that lays the shaft in the fist, and how far the fist then goes round the shaft to ease the wrist
     for t, R, hip, X, a, b in out:
-        w, sep = unit(b - a), np.linalg.norm(b - a); on = ease(.55, 1.2, t) * (1 - ease(FREE, FREE + .7, t)); v = unit(w * (1 - on) + unit(SPOT - a) * on); by = between(w, v); said["turned"] = max(said["turned"], np.degrees(np.arccos(np.clip(w @ v, -1, 1))))
-        for S, to, palm in (("Right", a, a), ("Left", a + v * sep, b)):
-            h = m.i[S + "Hand"]
-            for k in m.kids[h]: R[k] = by @ R[k]
+        w = unit(b - a); on = ease(.55, 1.2, t) * (1 - ease(FREE, FREE + .7, t)); v = unit(w * (1 - on) + unit(SPOT - a) * on); by = between(w, v); said["turned"] = max(said["turned"], np.degrees(np.arccos(np.clip(w @ v, -1, 1)))); row = [v]
+        for S in ("Right", "Left"):
+            wrap = by @ unit(G(X, S + "HandPinky1") - G(X, S + "HandIndex1")); off = np.degrees(np.arccos(np.clip(wrap @ v, -1, 1))); said["fist"] = max(said["fist"], off - SLANT); lay = about(np.cross(wrap, v), max(0., off - SLANT)) @ by
+            arm = unit(G(X, S + "Hand") - G(X, S + "ForeArm")); hand = lay @ unit(G(X, S + "HandMiddle1") - G(X, S + "Hand")); bend = lambda q: np.degrees(np.arccos(np.clip(about(v, q) @ hand @ arm, -1, 1)))
+            row += [lay, min(range(-60, 61, 2), key=lambda q: max(0, bend(q) - 25) + .25 * abs(q))]
+        turns.append(row)
+    soft = np.exp(-.5 * (np.arange(-12, 13) / 4.) ** 2); soft /= soft.sum(); ease_of = {k: np.convolve(np.pad([r[k] for r in turns], 12, "edge"), soft, "valid") for k in (2, 4)}
+    for f, ((t, R, hip, X, a, b), row) in enumerate(zip(out, turns)):
+        v = row[0]
+        for S, to, palm, k in (("Right", a, a, 1), ("Left", a + v * np.linalg.norm(b - a) * curve(CLOSER, t), b, 3)):
+            by = about(v, ease_of[k + 1][f]) @ row[k]; fist(m, R, S, closed)
+            for q in m.kids[m.i[S + "Hand"]]: R[q] = by @ R[q]
             d = m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to + by @ (G(X, S + "Hand") - palm)); said["upper" if S == "Right" else "lower"] = max(said["upper" if S == "Right" else "lower"], d)
         Rs.append(R.copy()); P.append(m.fk(R, hip)); ways.append(v); hands.append(a)
     depth = np.array([LENGTH / 1.2 - np.linalg.norm(SPOT - a) for a in hands]); return m, np.array(P), np.array(Rs), said, depth
@@ -83,6 +110,6 @@ def place(out, before, lies, length=LENGTH, skin=.20):
 if __name__ == "__main__":
     m, P, R, said, depth = build(); keep(m, P, R, NAME)
     if "--write" in sys.argv: write(P, m, "Motion_Exec_SpearLong", NAME, SET, f"tools/executions/spear.py: the whole {SOURCE} recording.")
-    print(f"{len(P) / FPS:.2f} s; corrected at most: upper hand {said['upper'] * 120:.0f} cm, lower hand {said['lower'] * 120:.0f} cm, shaft {said['turned']:.0f} degrees, raised foot {said['foot'] * 120:.0f} cm (of a 1.80 m man)")
+    print(f"{len(P) / FPS:.2f} s; corrected at most: upper hand {said['upper'] * 120:.0f} cm, lower hand {said['lower'] * 120:.0f} cm, shaft {said['turned']:.0f} degrees, raised foot {said['foot'] * 120:.0f} cm, fist round the shaft {said['fist']:.0f} degrees (of a 1.80 m man)")
     for t in np.arange(.6, 4.3, .2): print(f"{t:.1f}:{depth[int(t * FPS)] * 120:.0f}", end=" ")
     print(f"cm deep (below 0: over the back)"); print(hardest(m, P)); print(knees(m, P))

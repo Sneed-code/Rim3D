@@ -37,7 +37,7 @@ A clipping check says nothing about whether a move looks human. So now:
 3. **Unreal tells the sim** where a drawn neck really is (`BodyLiesCommand`), since a limp body falls its own way.
 
 **A move made for an execution** (`man.py`) is still one whole performance. Feet, hips and back lead, arms and shaft follow; only three
-things may be changed: when each moment plays, how high the raised foot lies, and the shaft, turned about the upper hand to its spot. The tool
+things may be changed: when each moment plays, how high the raised foot lies, and the shaft, turned about the upper hand to its spot (fists closed round it: video gives open fingers; check that no wrist bends past 45 degrees). The tool
 says how far each was off. If that gets large, change where the killer stands or take another clip, never the arms.
 
 **Held down** (`pin`, `pierce`, `kill` beats): a crawler crawls until the foot lands (`pin`); from then on Unreal's physics has the body, with one
