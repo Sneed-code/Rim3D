@@ -53,6 +53,11 @@ A clip whose capture is broken is replaced. Setup of the preview bodies: `tools/
 
 A thick rider sits higher (`seatRise`): the seat sets the hip joints, the measured body says how far they must rise so rump and belly stay out of the mount; the feet stay on the treads.
 
+## Two who struggle on the ground
+
+Executions (`executions.md`) turn on `unclip::struggle`: faster easing, a 3.5 cm margin round the other body, a whole body that steps back while
+its hands stay on what they hold, and a floor. With a floor a thick body lies and kneels higher (`lift`, up to 20 cm). Off for all else.
+
 ## Cost
 
 About 0.1 ms a person in the preview, one CPU core, on the animation worker threads. Full within 15 m of the camera (`Pawns.UnclipNear`), out of

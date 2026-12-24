@@ -10,6 +10,7 @@ from mathutils import Matrix, Vector
 TEX = os.environ.get("EXECUTION_TEX", "/root/work/tex")
 P = argparse.ArgumentParser(); P.add_argument("move"); P.add_argument("out"); P.add_argument("--at"); P.add_argument("--range"); P.add_argument("--fps", type=int, default=24); P.add_argument("--size", default="960x540"); P.add_argument("--who", default="man,tallman")
 P.add_argument("--cam", default="-60,14"); P.add_argument("--wall", help="how far off and how turned"); P.add_argument("--part", default="0/1"); P.add_argument("--samples", type=int, default=10); P.add_argument("--weapon")
+P.add_argument("--player", action="store_true", help="the camera of the player's own executions (UExecutionSubsystem::PickView, BlendCamera), in the open")
 P.add_argument("--shots", help="from,yaw,degrees up,lens,near;...: cameras that stand still, each cut in at its time. Only what moves is drawn anew; shots.py puts it on the plates.")
 a = P.parse_args(sys.argv[sys.argv.index("--") + 1:]); W, H = map(int, a.size.split("x")); os.makedirs(a.out, exist_ok=True); rng = np.random.default_rng(5)
 
@@ -286,10 +287,25 @@ SHOTS = [tuple(map(float, x.split(","))) for x in a.shots.split(";")] if a.shots
 def aimed(n):
     """A camera that sees all of both from its time to the next one's."""
     t0, yaw, high, foc, near = SHOTS[n]; t1 = SHOTS[n + 1][0] if n + 1 < len(SHOTS) else pair.T; F = [FRAMES[i] for i in range(int(t0 / .2), min(len(FRAMES), int(math.ceil(t1 / .2)) + 1))]
-    lo, hi = np.min([m - r * .55 for m, r in F], 0), np.max([m + r * .55 for m, r in F], 0); mid = (lo + hi) / 2; wide = max(max(r for _, r in F), np.linalg.norm(hi - lo) / 2)
+    lo, hi = np.min([m - r * .55 for m, r in F], 0), np.max([m + r * .55 for m, r in F], 0); mid = (lo + hi) / 2; mid[2] *= .82; wide = max(max(r for _, r in F), np.linalg.norm(hi - lo) / 2)
     dist = near * wide * .98 / math.sin(math.atan(18. * min(1, H / W) / foc)); q, tilt = math.radians(yaw), math.radians(high); at = Vector((mid[0] + dist * math.cos(q) * math.cos(tilt), mid[1] + dist * math.sin(q) * math.cos(tilt), mid[2] + dist * math.sin(tilt))); to = Vector(mid)
     if sc.camera is None: R.cam(at, to, foc)
     sc.camera.data.lens = foc; sc.camera.location = at; sc.camera.rotation_euler = (to - at).to_track_quat("-Z", "Y").to_euler(); bpy.context.view_layer.update()
+
+
+VIEW = {}
+def players(t):
+    """From behind the shoulder, where the game's own camera is, into the view it picks: same numbers as ExecutionSubsystem.cpp."""
+    spot = lambda q: np.array([*pair.place(pair.m["killer"], q)[0], 0.]); mid = lambda q: (spot(q) + np.array([*pair.place(pair.m["victim"], q)[0], 0.])) / 2 + [0, 0, .86 * pair.k.h / 1.7]
+    turn = pair.place(pair.m["killer"], 0)[1] - math.pi / 2; fwd = np.array([math.cos(turn), math.sin(turn), 0]); side = np.array([fwd[1], -fwd[0], 0]); eye = spot(0) - fwd * 2.7 + side * .45 + [0, 0, 1.75]; look = eye + fwd * 4 - [0, 0, .9]
+    if not VIEW:
+        m = mid(0); line = unit((spot(0) - [*pair.place(pair.m["victim"], 0)[0], 0]) * [1, 1, 0]); now = math.atan2(*(eye - m)[[1, 0]]); best = 0
+        for i in range(16):
+            y = now + 2 * math.pi * i / 16; out = np.array([math.cos(y), math.sin(y), 0]); far = abs((y - now + math.pi) % (2 * math.pi) - math.pi) / math.pi; score = 2.25 + .6 * (1 - abs(out @ line)) + .35 * (out @ fwd) - .7 * far
+            if score > best: best = score; VIEW["yaw"] = y
+    y = VIEW["yaw"] + math.radians(5 * t); near = 4.20 - (min(.25, .05 * t) if pair.name.endswith("Long") else 0); m = mid(t); u = min(1, t / .75); u = u * u * (3 - 2 * u)
+    f = eye - m; y0 = math.atan2(f[1], f[0]); r = y0 + u * ((y - y0 + math.pi) % (2 * math.pi) - math.pi); d = np.hypot(*f[:2]) * (1 - u) + near * u; at = m + [math.cos(r) * d, math.sin(r) * d, f[2] * (1 - u) + .40 * u]; look = eye + unit(look - eye) * np.linalg.norm(f); v = min(1, 2 * u); to = look * (1 - v) + m * v
+    return Vector(at), Vector(to), 18 / math.tan(math.radians((80 * (1 - u) + 60 * u) / 2))
 
 
 def still(k, t, o, Xk, Xv):
@@ -331,6 +347,10 @@ for k, t in enumerate(when):
         for m in tipblood: m.hide_render = bool(t < first)
     drops_at(t); c = Xv[I["neck_01"]] * .7 + Xv[I["spine_03"]] * .3; pool.set(c[0], c[1], (.42 if sever or cue.get("throat") else .26) * u ** .6 * (0 if pair.kind == "Fist" else 1))
     if SHOTS: still(k, t, o, Xk, Xv); continue
+    if a.player: at, to, foc = players(t)
+    if a.player:
+        if sc.camera is None: R.cam(at, to, foc)
+        sc.camera.data.lens = foc; sc.camera.location = at; sc.camera.rotation_euler = (to - at).to_track_quat("-Z", "Y").to_euler(); R.shot(f"{a.out}/{k:04d}.jpg"); continue
     f = min(len(FRAMES) - 1.001, t / .2); f0 = int(f); mid, wide = (FRAMES[f0][n] * (1 - f + f0) + FRAMES[f0 + 1][n] * (f - f0) for n in (0, 1)); half = math.atan(18. * min(1, H / W) / foc) ; dist = near * wide * .98 / math.sin(half)
     q = math.radians(yaw + turnby * (t / pair.T - .5) * 2); tilt = math.radians(high); at = Vector((mid[0] + dist * math.cos(q) * math.cos(tilt), mid[1] + dist * math.sin(q) * math.cos(tilt), mid[2] + dist * math.sin(tilt))); to = Vector(mid)
     if sc.camera is None: R.cam(at, to, foc)

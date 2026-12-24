@@ -37,9 +37,9 @@ static TAutoConsoleVariable<int32> GExecutionCamera(TEXT("Execution.Camera"), 1,
 namespace
 {
 	constexpr double ExecHoldSeconds = 0.30;      // X held this long: the long one
-	constexpr float ExecCameraIn = 0.55f;         // seconds
+	constexpr float ExecCameraIn = 0.75f;         // seconds
 	constexpr float ExecCameraOut = 0.45f;
-	constexpr float ExecCameraFov = 58.0f;
+	constexpr float ExecCameraFov = 60.0f;
 	constexpr float ExecCameraDrift = 5.0f;       // degrees a second round the two, so that it isn't a still
 	constexpr double ExecCameraRadius = 14.0;     // cm: room round the camera, so no wall is cut open
 	constexpr float ExecBlockedSeconds = 0.35f;   // out of sight this long: another view is looked for
@@ -674,14 +674,15 @@ bool UExecutionSubsystem::PickView(const ASimPawnActor& Killer, const ASimPawnAc
 	{
 		return false;
 	}
-	// A low three-quarter view that shows both faces best, not far from where the player looks from now.
+	// A low three-quarter view that shows both faces best, not far from where the player looks from now. The first distance has all of one
+	// who stands and one who lies in the picture; the others are for small rooms.
 	const FVector Line = (Killer.GetActorLocation() - Victim.GetActorLocation()).GetSafeNormal2D();
 	const double Now = (Usual - Middle).GetSafeNormal2D().Rotation().Yaw;
 	double Best = 0.0;
 	bool bFound = false;
 	for (int32 Turn = 0; Turn < ExecViews; ++Turn)
 	{
-		for (const FVector2D Way : {FVector2D(235.0, 55.0), FVector2D(185.0, 80.0), FVector2D(150.0, 125.0)})
+		for (const FVector2D Way : {FVector2D(420.0, 40.0), FVector2D(330.0, 85.0), FVector2D(240.0, 150.0)})
 		{
 			const double Yaw = Now + 360.0 * Turn / ExecViews;
 			const FVector Out = FRotator(0.0, Yaw, 0.0).Vector();
@@ -697,7 +698,7 @@ bool UExecutionSubsystem::PickView(const ASimPawnActor& Killer, const ASimPawnAc
 			const double Side = 1.0 - FMath::Abs(FVector::DotProduct(Out, Line));
 			const double Front = FVector::DotProduct(Out, Killer.GetActorForwardVector().GetSafeNormal2D());
 			const double Far = FMath::Abs(FMath::FindDeltaAngleDegrees(Now, Yaw)) / 180.0;
-			const double Score = 1.0 + Clear + 0.6 * Side + 0.35 * Front - 0.7 * Far + (Way.X > 200.0 ? 0.25 : 0.0);
+			const double Score = 1.0 + Clear + 0.6 * Side + 0.35 * Front - 0.7 * Far + (Way.X > 400.0 ? 0.25 : Way.X > 300.0 ? 0.1 : 0.0);
 			if (Score > Best)
 			{
 				Best = Score;
@@ -736,7 +737,7 @@ bool UExecutionSubsystem::BlendCamera(FVector& Location, FRotator& Rotation, flo
 	bCameraWanted = Killer && Victim && !bCameraSkipped && GExecutionCamera.GetValueOnGameThread() != 0;
 	if (bCameraWanted)
 	{
-		const FVector Goal = 0.5 * (Killer->GetActorLocation() + Victim->GetActorLocation()) + FVector(0.0, 0.0, 62.0 * Killer->GetBodyScale());
+		const FVector Goal = 0.5 * (Killer->GetActorLocation() + Victim->GetActorLocation()) + FVector(0.0, 0.0, 86.0 * Killer->GetBodyScale());
 		CameraMiddle = bViewPicked ? FMath::VInterpTo(CameraMiddle, Goal, DeltaTime, 3.0f) : Goal;
 		if (!bViewPicked)
 		{
@@ -749,7 +750,7 @@ bool UExecutionSubsystem::BlendCamera(FVector& Location, FRotator& Rotation, flo
 	{
 		CameraSeconds += DeltaTime;
 		const double Turned = ViewYaw + ExecCameraDrift * CameraSeconds;
-		const double Near = ViewDistance - (Me->executionLong ? FMath::Min(35.0, 7.0 * CameraSeconds) : 0.0);  // a slow push in on a long one
+		const double Near = ViewDistance - (Me->executionLong ? FMath::Min(25.0, 5.0 * CameraSeconds) : 0.0);  // a slow push in on a long one
 		const FVector Want = CameraMiddle + FRotator(0.0, Turned, 0.0).Vector() * Near + FVector(0.0, 0.0, ViewLift);
 		const bool bClear = ViewClear(Want, *Killer, *Victim) >= 0.5f;
 		BlockedFrames += bClear ? 0 : 1;
@@ -776,8 +777,16 @@ bool UExecutionSubsystem::BlendCamera(FVector& Location, FRotator& Rotation, flo
 		return false;
 	}
 	const double Share = FMath::SmoothStep(0.0f, 1.0f, CameraBlend);
-	Location = FMath::Lerp(Location, CameraAt, Share);
-	Rotation = FQuat::Slerp(Rotation.Quaternion(), (CameraMiddle - CameraAt).Rotation().Quaternion(), Share).Rotator();
+	// Round the two of them, never through them.
+	const FVector FromMiddle = Location - CameraMiddle;
+	const FVector ToMiddle = CameraAt - CameraMiddle;
+	const double FromYaw = FromMiddle.GetSafeNormal2D().Rotation().Yaw;
+	const double Round = FromYaw + Share * FMath::FindDeltaAngleDegrees(FromYaw, ToMiddle.GetSafeNormal2D().Rotation().Yaw);
+	const FVector Swung = CameraMiddle + FRotator(0.0, Round, 0.0).Vector() * FMath::Lerp(FromMiddle.Size2D(), ToMiddle.Size2D(), Share) + FVector(0.0, 0.0, FMath::Lerp(FromMiddle.Z, ToMiddle.Z, Share));
+	// The look leaves its own line quickly for the two in the middle, so that they stay in the picture on the way round.
+	const FVector Look = Location + Rotation.Vector() * FromMiddle.Size();
+	Location = Swung;
+	Rotation = (FMath::Lerp(Look, CameraMiddle, FMath::Min(1.0, 2.0 * Share)) - Swung).Rotation();
 	Rotation.Roll = 0.0;
 	Fov = FMath::Lerp(Fov, ExecCameraFov, static_cast<float>(Share));
 	return true;
