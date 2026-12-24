@@ -10930,76 +10930,6 @@
    "keepOrigin": true,
    "sharedSlots": "OI_Textures"
   },
-  "OrdoHistoria": {
-   "kind": "building",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_Body": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "Body",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_Head": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "Head",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_EyeL": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "EyeL",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_EyeR": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "EyeR",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_Jaw": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "Jaw",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_ArmR": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "ArmR",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_ForearmR": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "ForearmR",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
   "Apparel_LineSet": {
    "kind": "building",
    "keepOrigin": true,
@@ -11641,6 +11571,83 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "PL_Textures"
+  },
+  "ShipCore": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCoreEmpty": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_Body": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "Body",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_LidL": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "LidL",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_LidR": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "LidR",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_Core": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "Core",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_ArmLow": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "ArmLow",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_ArmHigh": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "ArmHigh",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_Eye": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "Eye",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
   }
  },
  "buildings": [
@@ -31969,110 +31976,6 @@
    }
   },
   {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria",
-    "fbx": "assets/raw/codex/OrdoHistoria/OrdoHistoria_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_Body",
-    "fbx": "assets/raw/codex/OrdoHistoria_Body/OrdoHistoria_Body_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_Head",
-    "fbx": "assets/raw/codex/OrdoHistoria_Head/OrdoHistoria_Head_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_EyeL",
-    "fbx": "assets/raw/codex/OrdoHistoria_EyeL/OrdoHistoria_EyeL_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_EyeR",
-    "fbx": "assets/raw/codex/OrdoHistoria_EyeR/OrdoHistoria_EyeR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_Jaw",
-    "fbx": "assets/raw/codex/OrdoHistoria_Jaw/OrdoHistoria_Jaw_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_ArmR",
-    "fbx": "assets/raw/codex/OrdoHistoria_ArmR/OrdoHistoria_ArmR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_ForearmR",
-    "fbx": "assets/raw/codex/OrdoHistoria_ForearmR/OrdoHistoria_ForearmR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "Apparel_LineSet",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -33744,6 +33647,123 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/PL_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore",
+    "fbx": "assets/raw/codex/ShipCore/ShipCore_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCoreEmpty",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCoreEmpty",
+    "fbx": "assets/raw/codex/ShipCoreEmpty/ShipCoreEmpty_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_Body",
+    "fbx": "assets/raw/codex/ShipCore_Body/ShipCore_Body_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_LidL",
+    "fbx": "assets/raw/codex/ShipCore_LidL/ShipCore_LidL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_LidR",
+    "fbx": "assets/raw/codex/ShipCore_LidR/ShipCore_LidR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_Core",
+    "fbx": "assets/raw/codex/ShipCore_Core/ShipCore_Core_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_ArmLow",
+    "fbx": "assets/raw/codex/ShipCore_ArmLow/ShipCore_ArmLow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_ArmHigh",
+    "fbx": "assets/raw/codex/ShipCore_ArmHigh/ShipCore_ArmHigh_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_Eye",
+    "fbx": "assets/raw/codex/ShipCore_Eye/ShipCore_Eye_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

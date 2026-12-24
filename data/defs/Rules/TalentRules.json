@@ -8,7 +8,7 @@
     "hpPerLevel": 0.02,
     "traitPointsPerLevel": 1,
     "note": "sneed 2026-12-23: levels 1 to 100, always 100 XP a level, +2% of base hit points, 1 talent point and 1 trait point a level (trait points are only counted for now). XP comes from quests only for now: jobXp and combatXp are there for later and give nothing.",
-    "unlockedBy": "Story_OrdoHistoria",
+    "unlockedBy": "Story_ShipCore",
     "lockedText": "You know there is more in your hands than you can reach. The ship you came on might have a record of it.",
     "unlockNote": "sneed 2026-12-24: the quest after investigating the ship opens the talents and gives the first point, even at level 1. A game without a story has them open from the start.",
     "minFactor": 0.1,

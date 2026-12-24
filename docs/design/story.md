@@ -22,7 +22,7 @@ played while frozen. The crew's papers only ever say "the subject". That the sub
 | --- | --- | --- | --- |
 | 1 | `Story_PlaceToStand` "establish a colony" | a place to sleep for everybody in bedrooms (closed and roofed rooms), 20 storage cells under a roof, 100 cells growing food (any order) | the Primer's four entries are in the log book from the start; effort 1, 5 XP |
 | 2 | `Story_LongMercy` "find and investigate the ship you came on" | walk to the wreck on the home map, past one to five of its own broken security machines (`ShipSecurity`); read three logs | effort 2, 10 XP; the beacon calls the Vigil: `Story_VigilScouts`, two or three days later |
-| 3 | `Story_OrdoHistoria` "the voice in the wreck" | find the dark room in the wreck and put a hand on the machine in it; the scene plays ([scenes.md](scenes.md)) | **talents open, and the first point comes, at any level**; effort 1 |
+| 3 | `Story_ShipCore` "the voice in the wreck" | find the records room in the wreck and put a hand on the casing in it; the scene plays ([scenes.md](scenes.md)) | **talents open, and the first point comes, at any level; Dunnage comes along** ([persona.md](persona.md)); effort 1 |
 | 4 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
 | 5 to 7 | not built | the listening post; the door under the hill; off world | BACKLOG.md |
 
@@ -31,12 +31,14 @@ is `secret` (no goodwill line), holds no towns (`settlements: false`) and is nev
 
 Chapters 2 and 4 each open two talents inside the four trees (`story` on a Talents def; [talents.md](talents.md)).
 
-**Data pads.** Nine pads lie about the wreck besides the three logs the quest asks for: short, optional, each somebody's own (the
-cook, the nurse, the man with the key). They are read where they lie and kept in the log book. No chapter needs them.
+**Data pads.** Twelve pads lie about the wreck besides the three logs the quest asks for: short, optional, each somebody's own (the
+cook, the nurse, the man with the key), and three parts of the Ordo Historia, the history of the known worlds. They are read where they lie and kept in the log book. No chapter needs them.
 
-**The Ordo Historia.** The ship's teacher, a machine with a woman's body, who played the Cold Primer to the sleepers. Most of her
-core was pulled out before the crash, so she can't be mended, moved or put to use. She talks once, in the scene; after that she
-is dark. An older save past chapter 2 gets the machine in its wreck and this chapter next.
+**The ship's core.** The ship's persona lived in it. It is taken along for good, is no item, and from then on guides through the
+story from its own page. An older save past chapter 2 gets the core in its wreck and this chapter next.
+
+**Side quests with steps** (`"side": true`, e.g. `Side_DataPack`) run on the same rules, are begun by something else (a talk with
+Dunnage) and don't hold up the chapters. `teaches` lists research projects the colony knows once one is done.
 
 ## How a chapter works
 

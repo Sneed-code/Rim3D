@@ -534,6 +534,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SiteClueRead: return "SiteClueRead";
         case EventType::SiteItemTaken: return "SiteItemTaken";
         case EventType::SiteThingUsed: return "SiteThingUsed";
+        case EventType::PersonaSpoke: return "PersonaSpoke";
         case EventType::SiteCleared: return "SiteCleared";
         case EventType::SiteClaimed: return "SiteClaimed";
         case EventType::QuestChoice: return "QuestChoice";

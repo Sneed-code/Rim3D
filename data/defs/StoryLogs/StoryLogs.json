@@ -36,8 +36,20 @@
     "text": "6629. The subject opened its eyes today at a body temperature that should stop a heart. It looked at each of us in turn. Then it went back to sleep by itself.\n\n6650. Awake again. The bones have knitted denser than last time. It asked me one question, in my mother's voice: are we nearly there?\n\nAn hour later the ship began to turn."
   },
   {
-    "defName": "Log_LongMercy_Ordo", "source": "ours", "label": "the lesson that wasn't finished", "kind": "record", "chapter": 3, "from": "The Ordo Historia, record room", "date": "6650",
-    "text": "The ship's teacher is still in her chair. She calls herself the Ordo Historia. She counts her sleepers up to two hundred and twelve, stops, and starts again, and she asked which one you were.\n\nEvery morning for thirty-nine years a man with a key took the day before out of her. He always said sorry. He missed one lesson, played every night to a single pod: Lie still.\n\nShe has stopped playing that. She wouldn't be carried out."
+    "defName": "Log_ShipCore", "source": "ours", "label": "the persona in the core", "kind": "record", "chapter": 3, "from": "The room with no number, the Long Mercy", "date": "6650",
+    "text": "The ship had a persona to run her, and it was still at its post. It is called Dunnage. Every morning for thirty-nine years somebody took the day before out of it, and what is left can't be put to other work.\n\nIt has no administrator on file, so it answers to you until a better claim turns up. It says it will mention it if one does.\n\nIt asked to be carried out the right way up."
+  },
+  {
+    "defName": "Pad_OrdoHistoria_1", "source": "ours", "label": "Ordo Historia, part 1: the Lattice", "kind": "pad", "chapter": 2, "from": "A grey data pad, school issue, property of the ship", "date": "Written 6609",
+    "text": "ORDO HISTORIA. A HISTORY OF THE KNOWN WORLDS, FOR THOSE WHO MUST TEACH IT\n\nPeople left the first worlds on slow ships and never found a fast one. By 4300 they had settled some thousands of suns, and a letter between two of them took longer to arrive than its writer had to live.\n\nThe Sleepers ended that. Nobody agrees who built the first. One was buried in each system, and whatever was said to one could be heard at all the others in the same second. The web they made was called the Lattice. A doctor on one world could watch an operation on another. A farmer could ask when to sow and be told by somebody who had sown there for four hundred years.\n\nPeople took two lessons from this. The first was that no knowledge need ever be written down again. The second they learned in 6312."
+  },
+  {
+    "defName": "Pad_OrdoHistoria_2", "source": "ours", "label": "Ordo Historia, part 2: the Hush", "kind": "pad", "chapter": 2, "from": "The same pad, the page most worn", "date": "Written 6609",
+    "text": "On a day in 6312 every Sleeper stopped answering. No world saw it happen first, because the only way to compare notes had just gone.\n\nThe lights stayed on that evening. The trouble came over the next twenty years, as each thing broke and it turned out that the person who knew how to mend it had always been somebody else, on another world. Worlds that made their own bearings and their own medicine did well. Most didn't. This one had grain ships until 6319 and horses by 6350.\n\nThe Sleepers' war machines, having had no new orders, kept to the old ones. They are called the Remnant.\n\n[Footnote, in smaller type:] The number who died in those twenty years is not known. The author has seen four estimates and slept badly after each."
+  },
+  {
+    "defName": "Pad_OrdoHistoria_3", "source": "ours", "label": "Ordo Historia, part 3: long ships", "kind": "pad", "chapter": 2, "from": "The same pad, the last part", "date": "Written 6609",
+    "text": "Since about 6600 there have been long ships again. [This date has been corrected in pen: the author was guessing.]\n\nA crossing takes most of a lifetime. The crew freeze and take turns to wake. What does not take turns is the ship's persona: a made mind, housed in a core about the size of a loaf, which needs no food, water or air and does not grow old. It keeps the tanks level and the sleepers cold, and when something fails in the nineteenth year it is there.\n\nA persona is not a Sleeper, and should not be spoken to as if it were one. It has a temper, likes and dislikes, and work it cares about. It can be wrong. A core that has been cut about cannot be given other work, since what makes it able to work at all is the same stuff that makes it somebody.\n\nMuch of what the Lattice knew survives on data packs: drawings, recipes, seed tables. They turn up in wrecks, cellars and shut laboratories. If you find one, copy it before you do anything clever with it."
   },
   {
     "defName": "Pad_LongMercy_Galley", "source": "ours", "label": "galley notes", "kind": "pad", "chapter": 3, "from": "Dorrit Vane, second cook", "date": "6619",
@@ -45,7 +57,7 @@
   },
   {
     "defName": "Pad_LongMercy_Fault", "source": "ours", "label": "fault report 118", "kind": "pad", "chapter": 3, "from": "R. Sallow, ship's electrician", "date": "6633",
-    "text": "FAULT: Teaching unit in the record room draws 3 amps over its rating between 2200 and 0400. Every other pod line is quiet then. All 3 amps go to one line. The line isn't on my drawing.\n\nFAULT 2: Unit counts the pods aloud. Stops at 212. Starts again.\n\nACTION: Asked to open it up. Was told no.\n\nREASON GIVEN: \"The count is correct.\"\n\nI didn't say the count was wrong."
+    "text": "FAULT: Ship's persona draws 3 amps over its rating between 2200 and 0400. Every other pod line is quiet then. All 3 amps go to one line. The line isn't on my drawing.\n\nFAULT 2: It counts the pods aloud. Stops at 212. Starts again.\n\nACTION: Asked to open the casing. Was told no.\n\nREASON GIVEN: \"The count is correct.\"\n\nI didn't say the count was wrong."
   },
   {
     "defName": "Pad_LongMercy_Nurse", "source": "ours", "label": "ward round", "kind": "pad", "chapter": 3, "from": "Nurse Imke Astley, ward 2", "date": "6640",
@@ -72,7 +84,11 @@
     "text": "CLAIM: Loss of 1 (one) farm, 14 (fourteen) persons.\n\nCAUSE: Remnant.\n\nDID THE INSURED PROVOKE THE MACHINES? They were asleep in the top field when my grandfather bought it. We ploughed round them. We ploughed round them for fifty years. This spring the new lad went in a straight line.\n\nDECISION: Refused. See clause 9, \"Known neighbours\"."
   },
   {
-    "defName": "Pad_LongMercy_Key", "source": "ours", "label": "notes on the back of a door", "kind": "pad", "chapter": 3, "from": "Behind the record room door, in small neat pencil", "date": "6611 to 6650",
-    "text": "6611. Took out yesterday. It asked if I had slept well.\n\n6612. Took out yesterday. It says good morning before I reach the door. It ought not to know there are mornings.\n\n6630. Hands not what they were. Went too deep and it lost the word for rain. I told it the word. Then I had to take that out.\n\n6641. It asked how long I had been doing this. I said not long.\n\n6650. Didn't go in today. Sat outside and listened to her count."
+    "defName": "Pad_LongMercy_Key", "source": "ours", "label": "notes on the back of a door", "kind": "pad", "chapter": 3, "from": "Behind the door with no number, in small neat pencil", "date": "6611 to 6650",
+    "text": "6611. Took out yesterday. It asked if I had slept well.\n\n6612. Took out yesterday. It says good morning before I reach the door. It ought not to know there are mornings.\n\n6630. Hands not what they were. Went too deep and it lost the word for rain. I told it the word. Then I had to take that out.\n\n6641. It asked how long I had been doing this. I said not long.\n\n6650. Didn't go in today. Sat outside and listened to it count."
+  },
+  {
+    "defName": "Data_PowerAndLight", "source": "ours", "label": "data pack 4 of 9", "kind": "record", "chapter": 0, "from": "On a shelf in the laboratory, holding up a kettle", "date": "Pressed 6204",
+    "text": "PUBLIC WORKS, PACK 4 OF 9: POWER AND LIGHT\n\nDrawings, tables and a parts list. Suitable for settlements of up to 2,000. Do not store near magnets. Do not use as a coaster.\n\n[There is a ring on the case where somebody used it as a coaster.]\n\nIf any drawing is unclear, ask your nearest Sleeper, who will be pleased to explain."
   }
 ]

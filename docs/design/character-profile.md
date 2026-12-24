@@ -15,7 +15,7 @@ flak jacket icons.
 - **P** (`ERim3DAction::CharacterProfile`, rebindable; not in the gun range, where P calls a drone), or **I** as the main
   character. Colonists keep the small inventory box.
 - The Gear and Health tabs of the main character's own box in the overseer view.
-- Console: `Profile.Open [gear|workshop|health|skills|talents]`, `Profile.Close`, `Profile.UI 0|1`.
+- Console: `Profile.Open [gear|workshop|health|skills|talents|persona]`, `Profile.Close`, `Profile.UI 0|1`.
 
 Opening pauses the game, frees the mouse and blocks the walking keys. Closing (P, Esc, the button) gives back the speed it
 had. Things done on the screen happen at once: a command is sent and the sim takes one step while paused.
@@ -33,6 +33,8 @@ Everything is laid out on a 1920 x 1080 page scaled to the screen (`FCpCanvas`) 
 - **Talents**: one panel for each of the four trees, side by side (`talents.md`). A tree that grows wider than two branches or
   deeper than four steps scrolls inside its own panel; talents stand where their `column` and `row` say. A story talent says "You don't remember this yet". The wide card at
   the bottom of each panel is the tree's move, with its key and how often it can be used.
+- **Dunnage** (or whoever the persona is; the tab isn't there before it is found): what it says to do next, everything it has said, and
+  what it can be asked ([persona.md](persona.md)), `CharacterProfilePersona.cpp`.
 
 ## Room for later
 

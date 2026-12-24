@@ -1,7 +1,8 @@
 # Scenes the player watches
 
 A short film with the game's own camera: shots, lines at the bottom of the screen, sounds and light, all in one text file per
-scene. First one: **the Ordo Historia** (sneed 2026-12-24), `data/defs/Scenes/OrdoHistoria.json`, 11 shots, 2 min 37 s.
+scene. The one in the game: **the ship's core** (sneed 2026-12-24), `data/defs/Scenes/ShipCore.json`, 9 shots, 1 min 44 s.
+Short on purpose: whatever takes longer to say is on the persona's page ([persona.md](persona.md)).
 
 **Standing rules (sneed 2026-12-24)**: a scene can always be skipped. The player's character never speaks; a woman narrator says
 what she thinks. Subtitles now, voices later. Nothing in a scene is the only place where the player can learn something.
@@ -12,7 +13,7 @@ Code: `ColonySim/Film.h/.cpp` reads a scene and works out the picture for any mo
 ## When one plays
 
 A thing whose def has `"use": { "scene": "<name>" }` plays it when the player uses it (`SiteThingUsed`). The quest step is done
-at that moment, not at the end of the film. To look at one at any time, open the console and type `Scene.Play OrdoHistoria`;
+at that moment, not at the end of the film. To look at one at any time, open the console and type `Scene.Play ShipCore`;
 `Scene.Seek 40` jumps to second 40, `Scene.Play` alone stops it. **Hold Space** to skip, Esc for the menu.
 
 ## Changing the shots
@@ -40,7 +41,8 @@ side with more room, **z** up. `{"near": "face"}` is a place too: `face` (hers),
 Feelings: neutral, happiness, anger, sadness, contempt, surprise, fear, disgust.
 
 Tracks: `fade` (1 is black), `light` (how bright the machine is), `white` (0 cold blue, 1 warm white), `sound:<name>` (one of the
-scene's `sounds`), `pose:<part>:pitch` (nods down), `:yaw` (turns), `:roll` (tilts), in degrees. A track goes on into the next shot
+scene's `sounds`), `pose:<part>:pitch` (nods down), `:yaw` (turns), `:roll` (tilts to its left), in degrees, `:rise` (metres up) and
+`:out` (metres towards the player; 50 and more takes the part off the stage). A track goes on into the next shot
 until that one says otherwise.
 
 The camera is kept out of the walls and the scene's `solids` by itself, and small furniture in its way is hidden for the shot.
@@ -50,15 +52,19 @@ The camera is kept out of the walls and the scene's `solids` by itself, and smal
 `actor.parts`: each a mesh, a `pivot` it turns about and a `parent` that carries it. The meshes are modelled where they belong,
 so with every pose at 0 they fit together. While the scene plays they stand in for the thing itself, which is one still mesh.
 
-## The Ordo Historia's body
+The thing may be another one afterwards: `use.becomes` names the def that takes its place 90 game seconds after the use (three
+seconds at normal speed; the game stands still while the scene runs, so nobody sees it happen). Its still mesh must look like the
+scene's last frame, the first one like its first: `tools/story/core_export.py` poses both from the scene's own tracks.
 
-`tools/story/ordo.py` (shapes), `tools/story/make.sh` (paint and export). MakeHuman's body (CC0) for the head and hands, the
-rest our own; surfaces from ambientCG (CC0). A woman of about 45 made of silicone over steel, in a grey wool coat, sitting in a
-bolted chair and wired by the collar to the cabinet of her records. The hatch in the left side of her head stands open and most
-of what was in it is gone: her core can't be mended or put to other use. She is an adult and is dressed for a schoolroom.
+## The core and its housing
 
-Her hair is `tools/story/hair.py`: about 6,000 strands as real threads combed from the hairline into the knot, laid on after the paint
-with a sheet of their own (`OrdoHair`). They are 1.2 million triangles of the head and rely on Nanite; never bake them.
+`tools/story/core.py` (shapes), `core_export.py` (poses, files, measured shapes), `make.sh` (all of it). Our own model, surfaces from
+ambientCG (CC0). `ShipCore` is shut with its arm hanging, `ShipCoreEmpty` open with nothing in it and no light in the eye,
+`ShipCoreParts` the seven moving parts. The missing blades in the rack are its missing logs; the grey cable is the one it asks
+you to mind.
+
+`tools/story/ordo.py`, `human.py`, `hair.py`, `export.py` and `OrdoHistoria.scene.json` are the gynoid of the first version, finished and not used (sneed
+2026-12-24: the Ordo Historia is a text, the ship's mind lives in the core).
 
 ## A new scene
 
