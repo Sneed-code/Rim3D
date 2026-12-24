@@ -1465,6 +1465,49 @@
      "to": 8.0
     }
    ]
+  },
+  {
+   "video": "omni_96_spear_finish",
+   "name": "SpearFinish",
+   "pieces": [
+    {
+     "name": "SpearFinish",
+     "from": 0.0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "omni_92_pair_back_rub_table",
+   "name": "PairBackRubTable",
+   "takes": [
+    "_p1",
+    "_p2"
+   ],
+   "pieces": [
+    {
+     "name": "PairBackRubTable",
+     "suffixes": [
+      "A",
+      "B"
+     ],
+     "from": 0.3,
+     "to": 9.8,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_88_float_on_back",
+   "name": "FloatOnBack",
+   "pieces": [
+    {
+     "name": "FloatOnBack",
+     "from": 0.3,
+     "to": 9.8,
+     "loop": true
+    }
+   ]
   }
  ]
 }

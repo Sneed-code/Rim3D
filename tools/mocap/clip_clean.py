@@ -307,7 +307,7 @@ def main():
                 own = {**piece, **piece.get("partner", {})} if t == "_p2" else piece
                 names, locs, rots, pop = mocapProcess(arm, first, last, plan, own)
                 # One take only: a person cut out of a two-person video, used as a clip of its own.
-                suffix = "" if len(takes) == 1 else {"_p1": "", "_p2": "Partner"}.get(t, t)
+                suffix = "" if len(takes) == 1 else dict(zip(takes, piece.get("suffixes", ["", "Partner"]))).get(t, t)
                 name = piece["name"] + suffix
                 out = os.path.join(out_dir, name, name + ".fbx")
                 mocapWrite(arm, names, locs, rots, out)

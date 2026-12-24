@@ -1483,6 +1483,13 @@
       "loop": false,
       "comment": "CMU motion capture library (cmu_113_24, 3.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/WhipStroke/WhipStroke.fbx"
+    },
+    {
+      "name": "SpearFinish",
+      "fbx": "game/Saved/Mocap/SpearFinish/SpearFinish.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_96_spear_finish, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SpearFinish/SpearFinish.fbx"
     }
   ],
   "sets": [

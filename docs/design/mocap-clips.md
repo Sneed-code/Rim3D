@@ -80,7 +80,10 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 | 18 | Petting a dog or cat: kneels, strokes a back 0.45 m high, pats with the other hand, stands up | nothing | PetAnimal |
 | 19 | Sitting at a table, hands resting on it | nothing | SeatedIdle (loop) |
 | 20 | Operating (remake: patient and surgeon close together; the surgeon stands at the patient's head) | the old clip had them too far apart | PairSurgery (loop; table top 0.75 m real, PairSurgeryPartner lies on it) |
-| 21 | Shearing, heaving a fallen thing upright, workbench, telescope, pulling up a blanket | a crouch or nothing | not made yet |
+| 21 | Finishing a downed enemy with a spear: walks up, right foot on the body, two-handed drive with the body's weight, pulls out, back to guard | hand-made executions | SpearFinish (point goes in at 4.0 s, out from 6.0 s, foot off at 8.0 s) |
+| 22 | Back massage on the massage table | nothing | PairBackRubTableA (giver, stands), PairBackRubTableB (client, face down), loop |
+| 23 | Floating on the back | a stroke clip | FloatOnBack, loop |
+| 24 | Shearing, heaving a fallen thing upright, workbench, telescope, pulling up a blanket | a crouch or nothing | not made yet |
 
 ### From real recordings (2026-12-24)
 
