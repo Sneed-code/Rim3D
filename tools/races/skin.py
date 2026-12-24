@@ -265,7 +265,7 @@ def imp(s):
     f = folds(s, ((FROWN, 0.8), (SMILE, 0.45), (CROW, 0.45), (BAGS[:1], 0.4), (NECK, 0.35)), 0.13)
     much = np.clip(0.16 + 1.0 * np.maximum(hands, feet) + 0.9 * ridge + 0.7 * spine + 0.6 * shoulder, 0, 1) * (1 - 0.9 * s.lips) * (1 - 0.7 * np.maximum(s.palm, s.sole))
     plate = step(0.02, 0.30, scale) * (0.75 + 0.25 * own)
-    relief = 0.5 + 0.30 * much * (plate - 0.6) + 0.06 * noise(s.p, 0.010, 26, 3) + 0.085 * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.35 * s.knuckle * 0.2
+    relief = 0.5 + 0.30 * much * (plate - 0.6) + 0.06 * noise(s.p, 0.010, 26, 3) + 0.055 * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.35 * s.knuckle * 0.2
     return dark, blood, pale, relief
 
 
@@ -284,7 +284,7 @@ def drow(s):
     pale = np.clip(0.55 * bone + 0.75 * s.palm + 0.75 * s.sole + 0.26 * step(0.3, 0.9, s.front) * (1 - s.on_head) + 0.16 * patchy(s, np.full(len(s.p), 0.40), 0.028, 37), 0, 1)
     blood = np.clip(0.85 * s.lips + 0.75 * s.ears * (1 - tips) + 0.4 * bump(s.near([(0, -2.3, -3.2), (1.0, -1.3, -3.5)]), 0.8) + 0.55 * s.knuckle + 0.35 * bump(s.near([(3.9, 1.2, -3.0), (5.0, 2.6, -3.0)]), 1.2) + 0.3 * under, 0, 1)
     f = folds(s, ((FROWN[:1], 0.25), (SMILE, 0.28), (CROW, 0.18), (BAGS[:1], 0.25), (NECK, 0.25)), 0.12)
-    relief = 0.5 + 0.04 * noise(s.p, 0.011, 38, 3) + 0.085 * (step(0.02, 0.45, fine) - 0.6) * (1 - 0.7 * s.lips) - 0.26 * f + 0.03 * vein
+    relief = 0.5 + 0.04 * noise(s.p, 0.011, 38, 3) + 0.032 * (step(0.02, 0.45, fine) - 0.6) * (1 - 0.7 * s.lips) - 0.26 * f + 0.03 * vein
     return dark, blood, pale, relief
 
 
@@ -314,7 +314,7 @@ def ash(s):
     pale = np.clip(0.42 * patchy(s, np.full(len(s.p), 0.38) + 0.18 * step(0.3, 0.9, s.n[:, 2]), 0.011, 66, 0.24) + 0.4 * s.palm + 0.25 * broken * own, 0, 1)
     blood = np.clip(0.35 * s.lips + 0.35 * s.ears + 0.55 * bump(s.near([(1.6, 0.0, -0.5), (3.2, -0.1, -0.75), (4.5, 1.1, -0.3)]), 0.35) + 0.25 * s.knuckle, 0, 1)
     f = folds(s, ((FOREHEAD, 0.45), (FROWN, 0.6), (SMILE, 0.8), (CROW, 0.6), (BAGS, 0.8), (NECK, 0.6)), 0.13)
-    relief = 0.5 - 0.22 * line * broken + 0.055 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
+    relief = 0.5 - 0.22 * line * broken + 0.036 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
     return dark, blood, pale, relief
 
 
@@ -327,7 +327,7 @@ def war(s):
     blood = np.clip(0.8 * s.lips + 0.5 * s.ears + 0.7 * s.knuckle + 0.35 * bump(s.near([(0, -2.2, -3.2), (3.8, 1.0, -3.2)]), 1.6) + 0.25 * step(-10, -14, s.q[:, 2]) * step(-20, -15, s.q[:, 2]), 0, 1)
     pale = 0.30 * patchy(s, np.full(len(s.p), 0.40), 0.03, 76) + 0.4 * s.palm
     f = folds(s, ((FOREHEAD, 0.45), (FROWN, 0.8), (SMILE, 0.5), (CROW, 0.35), (NECK, 0.35)), 0.13)
-    relief = 0.5 + 0.06 * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.10 * vein
+    relief = 0.5 + 0.028 * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.10 * vein
     return dark, blood, pale, relief
 
 
@@ -339,7 +339,7 @@ def frost(s):
     dark = np.clip(0.30 * patchy(s, np.full(len(s.p), 0.36), 0.02, 93) + 0.45 * step(1.1, 1.6, s.arm) * (1 - s.palm) + 0.4 * step(0.4, 1, s.toes), 0, 1)
     pale = np.clip(0.35 * patchy(s, np.full(len(s.p), 0.42), 0.026, 94) + 0.4 * s.palm, 0, 1)
     f = folds(s, ((FOREHEAD, 0.6), (FROWN, 0.6), (SMILE, 0.7), (CROW, 0.9), (BAGS, 0.6), (NECK, 0.5)), 0.14)
-    relief = 0.5 + 0.055 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
+    relief = 0.5 + 0.024 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
     return dark, blood, pale, relief
 
 
