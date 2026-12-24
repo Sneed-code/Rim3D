@@ -369,7 +369,7 @@ class PcQueueTest(unittest.TestCase):
         other = self.add("next", "print('after')")
         self.run_once()
         r = self.result(job)
-        self.assertEqual(r["status"], "ended")
+        self.assertEqual(r["status"], "ok" if pcqueue.IS_WIN else "ended")  # Windows can read its exit code
         self.assertNotIn("never run again", r["logTail"])
         self.assertGreaterEqual(self.result(other)["started"], r["finished"])
 
