@@ -152,7 +152,7 @@ TEST_CASE("Cliffs: the drawn rock comes down to the ground along every natural w
             if (mass == 0) {
                 continue;
             }
-            const float ground = m.groundHeight({x, y});
+            const float ground = m.landHeight(static_cast<float>(x), static_cast<float>(y));
             under += skin < ground - 0.01f ? 1 : 0;
             bool fall = false;
             for (const Waterfall& f : m.waterfalls()) {

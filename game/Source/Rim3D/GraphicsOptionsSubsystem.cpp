@@ -66,7 +66,7 @@ namespace
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
 		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"),
-		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"),
+		TEXT("Gfx.SmoothGround"), TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"),
 	};
 
 	// The wet muddy ground's parts (docs/design/ground-surface.md): each Off, Low or High, its console variable, its
@@ -79,6 +79,7 @@ namespace
 		const char* Help;
 	};
 	const FGfxGroundPart GfxGroundParts[] = {
+		{"Smooth ground", TEXT("Gfx.SmoothGround"), 2, "the land's curves drawn finely near you; Low only half as far; Off leaves corners a metre apart"},
 		{"Ground detail", TEXT("Gfx.GroundDetail"), 2, "scanned mud on muddy and worn ground; High adds real depth to mud and ruts up close"},
 		{"Puddles", TEXT("Gfx.Puddles"), 2, "rain fills hollows and ruts, they dry after; High adds rain rings on the water"},
 		{"Mud tracks", TEXT("Gfx.MudTracks"), 2, "walking wears muddy paths into the ground; High updates every second, Low every 4"},

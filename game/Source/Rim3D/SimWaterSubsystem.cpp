@@ -351,7 +351,7 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 		const int32 MX = X0 + VX;
 		const int32 MY = Y0 + VY;
 		// The ground under the corner, as the terrain mesh draws it (the map's last corner reuses the last cell's).
-		const float Ground = Map.groundHeight(FMath::Clamp(MX, 0, MapW - 1), FMath::Clamp(MY, 0, MapH - 1));
+		const float Ground = Map.landHeight(static_cast<float>(MX), static_cast<float>(MY));
 		// The water's true depth here (negative under the bank), before the skirt: it runs smoothly through the real
 		// shoreline, so the shore foam and fade follow the bank's line and not the cells' edges.
 		const float TrueDepth = Height - Ground;

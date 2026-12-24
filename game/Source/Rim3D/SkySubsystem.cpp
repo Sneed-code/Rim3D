@@ -1352,9 +1352,7 @@ double USkySubsystem::GroundZ(const colony::Sim& Sim, const USimSubsystem& Sourc
 	const colony::Map& Map = Sim.map();
 	const double XM = (X - Origin.X) * 0.01;
 	const double YM = (Y - Origin.Y) * 0.01;
-	const int32 CX = FMath::Clamp(FMath::FloorToInt32(XM), 0, Map.width() - 1);
-	const int32 CY = FMath::Clamp(FMath::FloorToInt32(YM), 0, Map.height() - 1);
-	return Origin.Z + static_cast<double>(Map.groundHeight(CX, CY)) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, XM, YM);
+	return Origin.Z + static_cast<double>(Map.landHeight(static_cast<float>(XM), static_cast<float>(YM))) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, XM, YM);
 }
 
 void USkySubsystem::RespawnDrop(FDrop& Drop, const colony::Sim& Sim, const USimSubsystem& Source, bool bAnywhere)
