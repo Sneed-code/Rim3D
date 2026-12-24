@@ -16,6 +16,7 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/Replay.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/SpecialWork.h"
 #include "ColonySim/Squads.h"
@@ -50,10 +51,13 @@ bool openGround(const Sim& sim, CellPos c) {
 }  // namespace
 
 SoakSystems::SoakSystems(uint64_t seed, CellPos landing, int people, int raidEvery, std::function<uint64_t(Command)> order)
-    : rng_(seed ^ 0x736F616BULL, 77), landing_(landing), people_(people), raidEvery_(raidEvery), order_(std::move(order)) {}
+    : rng_(seed ^ 0x736F616BULL, 77), landing_(landing), people_(people), raidEvery_(raidEvery), order_(std::move(order)), calm_(std::getenv("SOAK_CALM") != nullptr) {}
 
 void SoakSystems::ask(const std::string& what, Command command) {
     ++asked_[what];
+    if (static const bool said = std::getenv("SOAK_ASK") != nullptr; said) {
+        std::fprintf(stderr, "ASK %s: %s\n", what.c_str(), commandToText(command).c_str());
+    }
     open_[order_(std::move(command))] = what;
 }
 
@@ -386,6 +390,7 @@ void SoakSystems::play(Sim& sim) {
     }
     if (now == kSetUpHour * kSecondsPerHour) {
         setUp(sim);
+        buildSky(sim);
         return;
     }
     const int64_t hourPart = now % kSecondsPerHour;
@@ -416,6 +421,10 @@ void SoakSystems::play(Sim& sim) {
     if (now % 180 == 45) {
         meddle(sim);
     }
+    if (now % 180 == 135) {
+        meddleSky(sim);
+    }
+    drive(sim);
     if (now % 600 == 300) {
         castPower(sim);
     }
@@ -446,7 +455,7 @@ void SoakSystems::play(Sim& sim) {
             }
         }
     }
-    if (raidEvery_ > 0 && now % (raidEvery_ * kSecondsPerDay) == 10 * kSecondsPerHour && now > kSecondsPerDay) {
+    if (raidEvery_ > 0 && !calm_ && now % (raidEvery_ * kSecondsPerDay) == 10 * kSecondsPerHour && now > kSecondsPerDay) {
         const float points = 60.0f * static_cast<float>(std::max<size_t>(colonists(sim).size(), 5)) * (0.5f + rng_.unit());
         const char* sides[] = {"Pirate", "ClanSavage", "ClanFierce"};
         ask("raid", StartRaidCommand{sides[rng_.below(3)], points, -1});

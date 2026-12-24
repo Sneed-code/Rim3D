@@ -11,6 +11,7 @@
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Narrator.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
@@ -126,6 +127,7 @@ SoakWatch::SoakWatch(std::shared_ptr<const DefDatabase> defs, int reloadHours, s
     if (const char* hours = std::getenv("SOAK_COPY_HOURS")) {
         copyFor_ = std::atoll(hours) * kSecondsPerHour;
     }
+    calm_ = std::getenv("SOAK_CALM") != nullptr;
     // SOAK_KEEP_AT: a game second to write a save at, to play on from by hand.
     if (const char* keep = std::getenv("SOAK_KEEP_AT")) {
         keepAt_ = std::atoll(keep);
@@ -164,6 +166,7 @@ void SoakWatch::afterStep(Sim& sim) {
         runCopy(sim);
     }
     events(sim);
+    overlap(sim);
     const int64_t now = sim.time().seconds;
     if (now == keepAt_ && !dumpBase_.empty()) {
         std::string error;
@@ -250,6 +253,36 @@ void SoakWatch::runCopy(Sim& sim) {
             ++saveTroubles_;
         }
         copy_ = std::move(loaded.sim);
+    }
+}
+
+void SoakWatch::overlap(const Sim& sim) {
+    const NarratorState& narrator = sim.narrator().state();
+    std::string what;
+    if (narrator.incidents > eventsWere_) {
+        const IncidentFired* last = nullptr;
+        for (const IncidentFired& f : narrator.fired) {
+            last = last == nullptr || f.at > last->at ? &f : last;
+        }
+        what = last != nullptr ? last->incident : "an event";
+    }
+    eventsWere_ = narrator.incidents;
+    for (const Squad& s : sim.raids().state().squads) {
+        if (s.id > squadsWere_) {
+            squadsWere_ = s.id;
+            what += say(" raid %u of %s (%zu)", s.id, s.faction.c_str(), s.members.size());
+        }
+    }
+    if (!what.empty()) {
+        std::fprintf(stderr, "EVENT day %.2f:%s%s%s\n", static_cast<double>(sim.time().seconds) / static_cast<double>(kSecondsPerDay), what.c_str(),
+                     busyWas_.empty() ? "" : " ON TOP OF: ", busyWas_.c_str());
+        if (calm_ && !busyWas_.empty()) {
+            issue(sim, "event on top of another", what + " while " + busyWas_);
+        }
+    }
+    busyWas_.clear();
+    if (std::string why; sim.homeBusy(&why)) {
+        busyWas_ = why;
     }
 }
 

@@ -165,7 +165,7 @@ void SoakSystems::meddle(Sim& sim) {
         }
         case 19:
             // Seldom: twelve epidemics, storms and raids a day killed every colony within days, whatever the game did.
-            if (rng_.below(24) == 0) {
+            if (rng_.below(24) == 0 && !calm_) {
                 ask("meddle incident", FireIncidentCommand{name("Incidents"), static_cast<float>(100 + below(400))});
             }
             break;
@@ -176,7 +176,11 @@ void SoakSystems::meddle(Sim& sim) {
             break;
         case 21: ask("meddle carry", CarryPawnCommand{who, rng_.below(2) == 0 ? pick(seen.foes) : pick(people), coin}); break;
         case 22:
-        case 23: ask("meddle quest offer", QuestCommand{"offer", 0, name("Quests")}); break;
+        case 23:
+            if (calm_) {
+                break;
+            }
+            ask("meddle quest offer", QuestCommand{"offer", 0, name("Quests")}); break;
         case 24:
         case 25:
         case 26: {
@@ -207,7 +211,7 @@ void SoakSystems::meddle(Sim& sim) {
             break;
         }
         case 30:
-            if (rng_.below(3) == 0) {
+            if (rng_.below(3) == 0 && !calm_) {
                 ask("meddle disease", ContractDiseaseCommand{who, coin ? "Flu" : "Plague", -1.0f, -1});
             }
             break;

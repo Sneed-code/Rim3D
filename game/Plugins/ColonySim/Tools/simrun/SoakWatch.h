@@ -82,6 +82,11 @@ private:
     std::map<uint32_t, bool> squadSaid_;
     int64_t fireSince_ = -1;
     int64_t alarmSince_ = -1;
+    void overlap(const colony::Sim& sim);  // SOAK_CALM: events that come on top of one another
+    bool calm_ = false;
+    std::string busyWas_;     // why nothing new should come, after the step before; empty: nothing under way
+    uint32_t eventsWere_ = 0;
+    uint32_t squadsWere_ = 0; // the highest raid id so far
     std::vector<Day> days_;
 };
 

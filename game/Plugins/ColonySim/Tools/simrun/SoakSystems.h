@@ -32,6 +32,10 @@ private:
     void castPower(colony::Sim& sim);
     void army(colony::Sim& sim);
     void meddle(colony::Sim& sim);  // SoakMeddle.cpp: one order of the many a player can give, on something at random
+    void buildSky(colony::Sim& sim);   // SoakSky.cpp: oil works, poles
+    void meddleSky(colony::Sim& sim);  // SoakSky.cpp: one of the orders the sky group added
+    void drive(colony::Sim& sim);      // SoakSky.cpp: the main character in the player's hands
+    void hand(colony::Sim& sim, int tile, const std::string& what, colony::Command command);
     bool put(colony::Sim& sim, const std::string& def, int w, int h, int count = 1);
     void ask(const std::string& what, colony::Command command);
     std::vector<colony::Entity> colonists(colony::Sim& sim) const;  // up and about, in order
@@ -50,6 +54,11 @@ private:
     int64_t armySince_ = 0;
     std::vector<colony::Entity> called_;
     int notPlaced_ = 0;
+    bool calm_ = false;        // SOAK_CALM: no events, raids or illnesses of the player's own, to judge the narrator's
+    int64_t driveUntil_ = -1;  // the main character is in hand until then
+    float driveX_ = 1.0f;
+    float driveY_ = 0.0f;
+    float drivePace_ = 1.0f;
     std::map<int64_t, std::vector<colony::Entity>> standDown_;  // drafted by meddle, let go at that second
     std::vector<colony::Entity> riders_;  // sent to get on something, to be sent off or down again later
 };

@@ -46,6 +46,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <cstring>
 #include <iterator>
 #include <map>
@@ -350,6 +351,12 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
             std::fprintf(stderr, "colony scenario: this world has no start tile of biome %s\n", soak.biome.c_str());
             return 2;
         }
+    }
+    if (soak.home) {
+        settings.world.enabled = true;
+        settings.world.generator = World::kHomeGenerator;
+        settings.insectLair = true;
+        settings.ruins = true;
     }
     Sim sim(settings, defs);
     std::unique_ptr<soakwatch::SoakWatch> watch;
@@ -736,10 +743,26 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     if (soak.systems) {
         systems = std::make_unique<soaksystems::SoakSystems>(seed, landing, soak.people, soak.raidEvery, order);
     }
+    std::array<long long, 6> slow{};
+    double stepSum = 0.0;
     for (int64_t i = 0; i < steps; ++i) {
-        const auto stepStart = std::chrono::steady_clock::now();
+        // The clock of this thread's own work: other runs on the machine don't count.
+        const auto cpuMs = [] { return 1000.0 * static_cast<double>(std::clock()) / static_cast<double>(CLOCKS_PER_SEC); };
+        const double stepStart = cpuMs();
         sim.step();
-        const double stepMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - stepStart).count();
+        const double stepMs = cpuMs() - stepStart;
+        if (soak.on) {
+            slow[stepMs < 5.0 ? 0 : stepMs < 10.0 ? 1 : stepMs < 20.0 ? 2 : stepMs < 40.0 ? 3 : stepMs < 80.0 ? 4 : 5] += 1;
+            stepSum += stepMs;
+            if (stepMs > 80.0 && slow[5] <= 60) {
+                std::fprintf(stderr, "SLOW step %lld (day %lld): %.0f ms\n", static_cast<long long>(i), static_cast<long long>(i / kSecondsPerDay), stepMs);
+            }
+            if ((i + 1) % kSecondsPerDay == 0) {
+                std::fprintf(stderr, "PACE day %lld: %.2f ms a step; so far under 5/10/20/40/80/more ms: %lld %lld %lld %lld %lld %lld\n", static_cast<long long>(i / kSecondsPerDay),
+                             stepSum / static_cast<double>(kSecondsPerDay), slow[0], slow[1], slow[2], slow[3], slow[4], slow[5]);
+                stepSum = 0.0;
+            }
+        }
         if (watch) {
             watch->afterStep(sim);
         }

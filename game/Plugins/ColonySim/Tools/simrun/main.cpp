@@ -280,6 +280,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
         } else if (std::strcmp(arg, "--home") == 0) {
             out.onWorld = true;
             out.home = true;
+            out.soak.home = true;
         } else if (std::strcmp(arg, "--world-tile") == 0 && hasValue) {
             out.onWorld = true;
             out.worldTile = std::atoi(argv[++i]);
