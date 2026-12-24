@@ -205,6 +205,15 @@ namespace
 		Blood->AddHit(Hit);
 	}
 
+	/** The skin round the cut soaked with its blood (UBloodSubsystem::SoakCut). */
+	void SeveredSoak(UWorld* World, USkeletalMeshComponent* Skin, const FVector& At, const FVector& Outward, float RadiusCm, colony::Entity Victim)
+	{
+		if (UBloodSubsystem* Blood = World ? World->GetSubsystem<UBloodSubsystem>() : nullptr)
+		{
+			Blood->SoakCut(Skin, At, Outward, RadiusCm, Victim);
+		}
+	}
+
 	/** Every skinned mesh of the pawn: the mannequin, the MetaHuman or MakeHuman body, its clothes, its face. */
 	void SeveredSkinned(const ASimPawnActor& Pawn, TArray<USkinnedMeshComponent*>& Out)
 	{
@@ -1341,6 +1350,7 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 			if (Skin && Skin->GetBoneIndex(Bone) != INDEX_NONE && SeveredCutFrame(*Skin, Bone, EndAt, EndAlong, EndFront))
 			{
 				SeveredDrip(GetWorld(), EndAt, EndAlong, Skin, GSeveredDripSeconds.GetValueOnGameThread());
+				SeveredSoak(GetWorld(), Skin, EndAt, EndAlong, SeveredCapRadius(Bit) * GetBodyScale() * SeveredGirth(Skin, Bone, SeveredCapRadius(Bit)), Thing);
 				// Its wound torn afresh for this cut (GoreCutShapes.h), on the end's own edge and over its own face: no two cuts
 				// alike. The authored wound, the same on everyone, is then left out; its collar of skin stays.
 				FGoreOutline Edge;
@@ -1394,6 +1404,7 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 				SeveredStumps.FindOrAdd(Bit).Add(Stump);
 				++SeveredCaps;
 				SeveredDrip(GetWorld(), At, Along, Skin, GSeveredDripSeconds.GetValueOnGameThread());
+				SeveredSoak(GetWorld(), Skin, At, Along, CapRadius, Thing);
 			}
 		}
 		// What hangs on a socket of it (a hat, horns, a held thing) or grows from it (hair) goes with it.
@@ -1465,6 +1476,7 @@ void ASimPawnActor::ApplyTornWings(uint16 Fresh)
 			++SeveredCaps;
 		}
 		SeveredDrip(GetWorld(), At, Out, MakeHumanMesh, GSeveredDripSeconds.GetValueOnGameThread());
+		SeveredSoak(GetWorld(), MakeHumanMesh, Joint, Out, 4.2f * Scale, Thing);
 	}
 	PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
 }

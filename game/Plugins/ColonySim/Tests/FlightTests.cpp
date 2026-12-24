@@ -826,7 +826,7 @@ TEST_CASE("flight: a wing hacked off is a wound she lives with, but she never fl
     int flew = 0;
     Entity one = kNoEntity;
     for (int n = 0; n < 12; ++n) {
-        const Entity h = flightTestHarpy(*sim, 20.5f + 8.0f * static_cast<float>(n), 60.5f);
+        const Entity h = flightTestHarpy(*sim, 40.5f, 80.5f);  // (open sky there)
         FLIGHT_REQUIRE(h != kNoEntity);
         FLIGHT_REQUIRE(flightTestUp(*sim, h, 60.5f, 120.5f));
         flightTestSet(*sim, h, 20.5f + 8.0f * static_cast<float>(n), 60.5f, 12.0f, 10.0f);

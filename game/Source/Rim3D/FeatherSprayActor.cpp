@@ -84,20 +84,20 @@ AFeatherSprayActor* AFeatherSprayActor::Spray(UWorld* World, const USkeletalMesh
 	}
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AFeatherSprayActor* Spray = World->SpawnActor<AFeatherSprayActor>(AFeatherSprayActor::StaticClass(), FTransform(At), Params);
-	if (!Spray)
+	AFeatherSprayActor* Made = World->SpawnActor<AFeatherSprayActor>(AFeatherSprayActor::StaticClass(), FTransform(At), Params);
+	if (!Made)
 	{
 		return nullptr;
 	}
 	const FVector Way = Dir.GetSafeNormal();
-	gorefeather::burst(Spray->Feathers, goreshape::V3(), goreshape::V3(static_cast<float>(Way.X), static_cast<float>(Way.Y), static_cast<float>(Way.Z)), Count, Damage,
+	gorefeather::burst(Made->Feathers, goreshape::V3(), goreshape::V3(static_cast<float>(Way.X), static_cast<float>(Way.Y), static_cast<float>(Way.Z)), Count, Damage,
 		bWingOff ? 26.0f : 9.0f, bWingOff, bSharp, FMath::Rand32());
 	// The wings' own colours and markings; the bloody ones the same, soaked.
 	const TArray<float>& Data = Wings.GetCustomPrimitiveData().Data;
 	for (int32 Which = 0; Which < 2; ++Which)
 	{
-		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Spray);
-		Mesh->SetupAttachment(Spray->Root);
+		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Made);
+		Mesh->SetupAttachment(Made->Root);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Mesh->SetCanEverAffectNavigation(false);
 		Mesh->SetCastShadow(bWingOff);
@@ -118,15 +118,15 @@ AFeatherSprayActor* AFeatherSprayActor::Spray(UWorld* World, const USkeletalMesh
 			Mesh->SetCustomPrimitiveDataFloat(12, 1.0f);  // wet
 			Mesh->SetCustomPrimitiveDataFloat(HarpyWingRaggedIndex, 0.45f);
 		}
-		Spray->Meshes[Which] = Mesh;
+		Made->Meshes[Which] = Mesh;
 	}
-	Spray->Draw(true);
-	for (const TObjectPtr<UProceduralMeshComponent>& Mesh : Spray->Meshes)
+	Made->Draw(true);
+	for (const TObjectPtr<UProceduralMeshComponent>& Mesh : Made->Meshes)
 	{
 		Mesh->SetMaterial(0, Material);
 	}
-	FeatherLive().Add(Spray);
-	return Spray;
+	FeatherLive().Add(Made);
+	return Made;
 }
 
 void AFeatherSprayActor::Draw(bool bFirst)

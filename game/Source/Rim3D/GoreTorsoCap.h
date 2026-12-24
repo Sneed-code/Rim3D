@@ -983,11 +983,13 @@ namespace goreshape
 
 	/**
 	 * How far up the spine a point counts as lying for the cuts (`along`, cm from the pelvis bone along the spine's line, plus the
-	 * tear's wander): the trunk is torn apart, not sliced, so a cut runs up to 6 cm up and down with the point's place, ragged.
+	 * tear's wander): the trunk is torn apart, not sliced, so a cut runs up to 6 cm up and down round the body, ragged. The wander
+	 * hardly changes up the body: it then never overtakes the way up itself, which would leave islands and holes beside the cut.
 	 */
 	inline float tornAlong(float along, const V3& at, float scale, uint32_t seed)
 	{
-		const V3 p = at * (1.0f / std::fmax(scale, 0.3f));
+		V3 p = at * (1.0f / std::fmax(scale, 0.3f));
+		p.z *= 0.15f;
 		return along + scale * ((noise(p * 0.085f, seed + 301u) - 0.5f) * 9.0f + (noise(p * 0.27f, seed + 302u) - 0.5f) * 4.5f + (noise(p * 0.8f, seed + 303u) - 0.5f) * 1.8f);
 	}
 

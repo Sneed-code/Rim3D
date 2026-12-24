@@ -1771,6 +1771,35 @@ void UBloodSubsystem::UpdateMist(float Dt)
 	}
 }
 
+void UBloodSubsystem::SoakCut(USkeletalMeshComponent* Mesh, const FVector& At, const FVector& Along, float RadiusCm, colony::Entity Victim)
+{
+	const FVector Out = Along.GetSafeNormal();
+	if (!IsReady() || !Mesh || !SkinBlood || Out.IsNearlyZero() || !SkinBlood->CanPaint(Mesh))
+	{
+		return;
+	}
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::ThingView* View = Bridge && Victim != colony::kNoEntity ? Bridge->GetCurrentSnapshot().find(Victim) : nullptr;
+	const FBloodFluid Fluid = View ? FluidForPawnDef(Bridge->GetSim(), View->def) : FluidForPawnDef(nullptr, colony::DefId{});
+	// Four overlapping splashes round it, just back from the edge, none alike.
+	const FVector Side = BloodAnyPerpendicular(Out, Random);
+	const float Turn = Random.FRandRange(0.0f, 90.0f);
+	for (int32 I = 0; I < 4; ++I)
+	{
+		const FVector Round = Side.RotateAngleAxis(Turn + 90.0f * static_cast<float>(I) + Random.FRandRange(-20.0f, 20.0f), Out);
+		FSkinBloodPaint Mark;
+		Mark.At = At + Round * RadiusCm - Out * Random.FRandRange(0.2f, 1.6f);
+		Mark.To = Mark.At;
+		Mark.Inward = -Round;
+		Mark.Depth = RadiusCm;
+		Mark.Core = 1.2f;
+		Mark.Soak = 0.75f * RadiusCm + Random.FRandRange(1.0f, 3.5f);
+		Mark.Spatter = Mark.Soak + 5.0f;
+		Mark.Run = Random.FRandRange(4.0f, 13.0f);
+		SkinBlood->Paint(Mesh, Mark, Fluid, Clock);
+	}
+}
+
 void UBloodSubsystem::AddBurstPool(const FVector& Centre, colony::Entity Victim, float RadiusCm, AActor* Ignore)
 {
 	if (!IsReady() || !CellMaterials.IsValidIndex(BloodCellPool))

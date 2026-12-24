@@ -145,12 +145,18 @@ namespace SkinBloodMaterial
 		auto* UV = Node<UMaterialExpressionTextureCoordinate>(Material, -200, 4050, TEXT("UV"));
 
 		// Colour: a thin pink-brown stain where there is a little, the blood itself where there is more; the open core
-		// of a hole or gash much darker.
+		// of a hole or gash much darker. Fresh blood on bare skin is a film, not paint: the skin's own colour and pores show through
+		// it, orange-red where it is thin, near black where it has pooled, its thickness uneven all over (sneed 2026-12-24).
 		auto* Colour = Custom(Material, -700, TEXT("Colour"), CMOT_Float3,
 			TEXT("float4 m = Texture2DSample(Mask, MaskSampler, UV);\n"
 				 "float a = saturate(m.r * 1.25) * On;\n"
 				 "if (a <= 0.001) return Base;\n"
 				 "float3 blood = lerp(Dry, Wet, saturate(m.g));\n"
+				 "struct FBloodFilm { float h(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); } float n(float2 p) { float2 i = floor(p); float2 f = p - i; f = f * f * (3.0 - 2.0 * f); return lerp(lerp(h(i), h(i + float2(1.0, 0.0)), f.x), lerp(h(i + float2(0.0, 1.0)), h(i + float2(1.0, 1.0)), f.x), f.y); } };\n"
+				 "FBloodFilm F; float uneven = F.n(UV * 90.0) * 0.45 + F.n(UV * 260.0 + 7.3) * 0.35 + F.n(UV * 800.0 + 3.1) * 0.20;\n"
+				 "float thick = a * (0.15 + 2.6 * uneven * uneven + 0.9 * saturate(m.r * 1.25 - 0.6));\n"
+				 "float3 film = Base * exp(log(saturate(Wet / 0.45) + 0.004) * thick) * lerp(1.0, 0.45, saturate(0.45 * thick)) + Wet * 0.10 * saturate(thick);\n"
+				 "blood = lerp(blood * lerp(1.25, 0.7, uneven), film, saturate(m.g) * (1.0 - saturate(8.0 * dot(abs(Grain - 0.5), 1.0))));\n"
 				 "blood *= 1.0 - 0.8 * saturate(m.b * On);\n"
 				 // Fur drinks it: darker than on skin, the hairs still showing (0.5 all over on bare skin: unchanged).
 				 "float3 hair = Grain - 0.5;\n"

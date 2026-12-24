@@ -359,6 +359,32 @@ def _surface_lookup(cut, folded_tree, tris, uv_tris, weights, pts_world):
     return uvs, out_w
 
 
+def seam_uvs(cut, folded_tree, tris, uv_tris, world, faces, body_uv, wide=0.03):
+    """The body's own UV for the corners of the faces that lie across one of its texture's seams: {face: a UV a corner}. Their
+    corners looked up on their own land on far apart pieces of the texture, and the whole sheet between was drawn as a
+    striped band; here every corner follows on from the one skin face under the middle."""
+    import numpy as np
+    from mathutils import Vector
+    out = {}
+    for f, corners in enumerate(faces):
+        uv = body_uv[list(corners)]
+        if np.ptp(uv, axis=0).max() < wide:
+            continue
+        points = world[list(corners)]
+        _, _, idx, _ = folded_tree.find_nearest(Vector(points.mean(0)), 1.0)
+        if idx is None:
+            continue
+        a, b, c = cut.folded[tris[idx]]
+        step = np.stack([b - a, c - a], 1)
+        share = np.linalg.lstsq(step, (points - a).T, rcond=None)[0].T
+        ua, ub, uc = uv_tris[idx]
+        made = ua + share[:, :1] * (ub - ua) + share[:, 1:] * (uc - ua)
+        if np.ptp(made, axis=0).max() >= wide or not np.isfinite(made).all():
+            made = np.repeat(uv_tris[idx].mean(0)[None], len(corners), 0)  # (a sliver of a face: one colour)
+        out[f] = made
+    return out
+
+
 def fit_stumps(rig, body, weights=True, log=print, check=True):
     """Makes the body's stump ends (CUTS, left and right) on this rig. `weights`: skin them and give them the body's UVs
     (the base build; a variant build only needs the points for its morphs). Returns the new objects, named
@@ -417,6 +443,11 @@ def fit_stumps(rig, body, weights=True, log=print, check=True):
                 for poly in mesh.polygons:
                     for li in poly.loop_indices:
                         layer.data[li].uv = tuple(values[mesh.loops[li].vertex_index])
+                if weights and values is body_uv:
+                    corner_faces = [tuple(poly.vertices) for poly in mesh.polygons]
+                    for f, made in seam_uvs(cut, folded_tree, tris, uv_tris, world, corner_faces, body_uv).items():
+                        for li, uv in zip(mesh.polygons[f].loop_indices, made):
+                            layer.data[li].uv = tuple(uv)
             mesh.uv_layers.active_index = 0
             obj = bpy.data.objects.new("G_" + label, mesh)
             bpy.context.scene.collection.objects.link(obj)
