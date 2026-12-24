@@ -6,6 +6,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -286,6 +287,7 @@ TEST_CASE("Harems: beds swap for tonight's turn, and a waiting wife is jealous u
 
 TEST_CASE("Harems: a harem woman's lovin is the half thought and drops libido 20%") {
     Sim sim = haremSim();
+    sim.plants().setSprouting(nullptr);
     const Entity man = haremPawn(sim, CellPos{20, 20, 0}, false);
     const Entity a = haremPawn(sim, CellPos{21, 20, 0}, true);
     const Entity b = haremPawn(sim, CellPos{40, 40, 0}, true, false);

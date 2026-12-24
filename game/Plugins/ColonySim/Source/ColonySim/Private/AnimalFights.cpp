@@ -336,6 +336,7 @@ void AnimalSystem::startFlee(Entity e, Animal& a, const Kind& kind, float fromX,
     if (a.raider || a.trek == TrekWhy::Crops) {
         a.raider = false;  // chased out of the field
         a.trek = TrekWhy::None;
+        a.trekUntil = time_.seconds;
     }
     entt::registry& reg = things_.registry();
     const Position pos = reg.get<Position>(e);

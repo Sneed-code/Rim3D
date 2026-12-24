@@ -150,7 +150,7 @@ struct Animal {
     // Wildlife (docs/design/wildlife.md).
     TrekWhy trek = TrekWhy::None;
     CellPos trekTo;
-    int64_t trekUntil = 0;     // it gives the walk up at this game second
+    int64_t trekUntil = 0;     // it gives the walk up at this game second; without one, it starts no other before it
     bool raider = false;       // in a field: it eats crops too
     float eaten = 0.0f;        // on a dead animal: the share of its meat that is gone
     float bodyShare = 1.0f;    // the share of its adult hit points last given to its Health (`stageHp`), for the save

@@ -34,6 +34,7 @@ constexpr int kRangePerson = 40;          // unrest a person adds to the square 
 constexpr int kRangeInUse = 3;            // buildings in a square that keep it uneasy long after people have gone
 constexpr float kRangeGather = 60.0f;     // metres from its leader within which a herd sets off with it
 constexpr float kRangeCarrionNear = 25.0f;   // metres from a dead animal at which a walk to it ends (as trekStep)
+constexpr int kRangeRest = 4 * 3600;        // seconds one that found no way stays put before it sets off again
 constexpr int kRangeSpots = 12;           // places looked at for a better one
 
 float rangeDist2(float ax, float ay, float bx, float by) { return (ax - bx) * (ax - bx) + (ay - by) * (ay - by); }
@@ -419,6 +420,7 @@ bool AnimalSystem::trekStep(Entity e, Animal& a, const Kind& kind, Rng& rng) {
     const TrekWhy why = a.trek;
     if (now >= a.trekUntil || pos.level != 0) {
         a.trek = TrekWhy::None;
+        a.trekUntil = now + kRangeRest;
         return false;
     }
     if (why == TrekWhy::Leave) {
@@ -430,6 +432,7 @@ bool AnimalSystem::trekStep(Entity e, Animal& a, const Kind& kind, Rng& rng) {
     }
     if (d <= (why == TrekWhy::Leave || why == TrekWhy::Crops ? 4.0f : (why == TrekWhy::Prey ? 25.0f : 9.0f))) {
         a.trek = TrekWhy::None;
+        a.trekUntil = now;
         if (why == TrekWhy::Water) {
             a.drinkAt = now;
             return startDrink(e, a, kind, rng);
@@ -459,7 +462,8 @@ bool AnimalSystem::trekStep(Entity e, Animal& a, const Kind& kind, Rng& rng) {
         a.nextThink = now + kRangeWalkCheck;
         return true;
     }
-    a.trek = TrekWhy::None;  // no way there
+    a.trek = TrekWhy::None;  // no way there: it stays where it is for a while
+    a.trekUntil = now + kRangeRest;
     return false;
 }
 
@@ -512,7 +516,7 @@ bool AnimalSystem::calmerGround(Entity e, const Kind& kind, Rng& rng, float radi
 }
 
 bool AnimalSystem::moveOn(Entity e, Animal& a, const Kind& kind, Rng& rng, float cap) {
-    if (a.temper != AnimalTemper::Calm || a.mode == AnimalMode::Sleep) {
+    if (a.temper != AnimalTemper::Calm || a.mode == AnimalMode::Sleep || time_.seconds < a.trekUntil) {
         return false;
     }
     const AnimalCare* care = things_.registry().try_get<AnimalCare>(e);
@@ -649,7 +653,7 @@ bool AnimalSystem::startCarrion(Entity e, Animal& a, const Kind& kind, int64_t n
     a.enemy = best;
     if (!walkAt(e, a, kind, at.x, at.y, rules_.wanderSpeed, AnimalMode::Feast)) {
         a.enemy = kNoEntity;
-        if (a.trek != TrekWhy::None || bestD <= kRangeCarrionNear * kRangeCarrionNear) {
+        if (a.trek != TrekWhy::None || now < a.trekUntil || bestD <= kRangeCarrionNear * kRangeCarrionNear) {
             return false;
         }
         startTrek(e, cellOf(at), TrekWhy::Prey);  // round what is in the way
@@ -657,12 +661,16 @@ bool AnimalSystem::startCarrion(Entity e, Animal& a, const Kind& kind, int64_t n
         return trekStep(e, a, kind, rng);
     }
     a.trek = TrekWhy::None;
+    a.trekUntil = now;
     a.nextThink = now + kRangeWalkCheck;
     ++saved_.stats.scavenged;
     return true;
 }
 
 bool AnimalSystem::startTrail(Entity e, Animal& a, const Kind& kind, int64_t now) {
+    if (now < a.trekUntil) {
+        return false;
+    }
     const entt::registry& reg = things_.registry();
     const Position pos = reg.get<Position>(e);
     const float most = capacity(kind, now - a.bornAt) * rules_.preyMaxRatio;
