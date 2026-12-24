@@ -233,6 +233,7 @@ void Sheet::hang(const Hang& hang, const Fabric& fabric, int cols, int rows, uin
     rows_ = std::max(rows, 3);
     round_ = false;
     bulky_ = hang.bulky;
+    bar_ = hang.lie == Lie::Out && hang.valance > 0.0f ? static_cast<int>(std::lround((1.0f - hang.valance) * static_cast<float>(rows_ - 1))) : 0;
     fabric_ = fabric;
     fit_ = {};
     gravity_ = {0.0f, 0.0f, -9.81f};
@@ -685,6 +686,46 @@ void Sheet::apart() {
     }
 }
 
+// What hangs free past an awning's bar never goes through its roof: blown up in front it stops over the bar, blown in from
+// the front it stays below.
+void Sheet::under() {
+    const float clear = fabric_.thickness + 0.004f;
+    for (int i = 0; i < cols_; ++i) {
+        const Vec bar = p_[static_cast<size_t>(at(i, bar_))];
+        // How far the roof bellies out over the bar, here and in the threads beside.
+        float front = bar.y;
+        for (int c = std::max(i - 1, 0); c <= std::min(i + 1, cols_ - 1); ++c) {
+            for (int k = std::max(bar_ - 8, 0); k < bar_; ++k) {
+                front = std::min(front, p_[static_cast<size_t>(at(c, k))].y);
+            }
+        }
+        for (int j = bar_ + 1; j < rows_; ++j) {
+            const size_t n = static_cast<size_t>(at(i, j));
+            Vec& p = p_[n];
+            if (held_[n] || p.y <= front - clear) {
+                continue;
+            }
+            if (p.y <= bar.y + 0.5f * dv_ && p.z > bar.z && last_[n].z > bar.z - clear) {
+                p.y = front - clear;
+                continue;
+            }
+            if (p.y <= bar.y) {
+                continue;
+            }
+            float roof = p_[static_cast<size_t>(at(i, 0))].z;
+            for (int k = bar_; k > 0; --k) {
+                const Vec& low = p_[static_cast<size_t>(at(i, k))];
+                const Vec& high = p_[static_cast<size_t>(at(i, k - 1))];
+                if (p.y <= high.y) {
+                    roof = low.z + (high.z - low.z) * std::clamp((p.y - low.y) / std::max(high.y - low.y, 1e-4f), 0.0f, 1.0f);
+                    break;
+                }
+            }
+            p.z = std::min(p.z, roof - clear);
+        }
+    }
+}
+
 void Sheet::step(float seconds, float time, const Wind& wind, const Shapes& shapes, float wet, int substeps) {
     if (p_.empty() || seconds <= 0.0f) {
         return;
@@ -788,6 +829,9 @@ void Sheet::step(float seconds, float time, const Wind& wind, const Shapes& shap
         }
         if (bulky_ && (s & 1) == 1) {
             apart();
+        }
+        if (bar_ > 0) {
+            under();
         }
         collide(own_);
         collide(shapes);

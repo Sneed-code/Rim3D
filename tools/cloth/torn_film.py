@@ -277,7 +277,7 @@ def main():
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
     sc.collection.objects.link(cam)
     sc.camera = cam
-    cam.data.lens = 74 if len(kinds) == 1 else 66
+    cam.data.lens = 74 if len(kinds) == 1 else 56
     cam.location = (0.35, -1.55, 0.95) if len(kinds) == 1 else (0.0, -2.1, 1.05)
     cam.rotation_euler = (Vector((0.0, 0.0, 0.17)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     for f in range(first, last + 1, step):

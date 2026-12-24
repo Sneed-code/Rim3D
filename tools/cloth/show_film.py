@@ -108,7 +108,7 @@ def film_people(which, folder, first, last, step):
         else:
             look(sc, (m[0] + 0.05, m[1] - 3.3, 1.35), (m[0], m[1], 1.05), 50)
         if os.environ.get("CLOSE"):  # a look from near at the new one
-            look(sc, (m[0] + aside + 0.1, m[1] - 1.7, 1.4), (m[0] + aside, m[1], 1.08), 50)
+            look(sc, (m[0] + aside + 0.1, m[1] - 1.7, 1.42), (m[0] + aside, m[1], 1.17), 50)
         sc.render.filepath = f"{folder}/{which}_{f:04d}.jpg"
         bpy.ops.render.render(write_still=True)
 
@@ -146,7 +146,7 @@ def film_awning(folder, first, last, step, glb, film):
     raw = f"{folder}/awning.raw"
     parts = model.read_glb(glb)
     model.write(raw, parts)
-    scene = dict(fps=FPS, frames=count, before=90, live=3, windYaw=1.1, wind=[[0, 0.5, 0], [1.2, 0.8, 0], [2.4, 1.3, 0], [10, 1.3, 0]], bodies=[], worn=[],
+    scene = dict(fps=FPS, frames=count, before=90, live=3, windYaw=-0.5, wind=[[0, 0.5, 0], [1.2, 0.8, 0], [2.4, 1.3, 0], [10, 1.3, 0]], bodies=[], worn=[],
                  gusts=[dict(at_time=2.75, lasts=0.5, at=[2.0, -2.6, 0.3], out=30.0, radius=7.0)],
                  models=[dict(file=raw, mesh="PR_Awn_Tarp", at=[dict(pivot=[x, 0, 0], near=True) for x in places[3:]])])
     json.dump(scene, open(f"{folder}/awning.json", "w"))
@@ -179,7 +179,7 @@ def film_awning(folder, first, last, step, glb, film):
                 index[on] = np.arange(base, base + len(on))
                 going.append((ob, n - 3, index[hold], place[hold]))
                 base += len(on)
-    look(sc, (0.0, -6.8, 2.7), (0.0, 0.0, 1.95), 42)
+    look(sc, (0.0, -6.6, 2.75), (0.0, -0.4, 2.25), 57)
     for f in range(first, min(last, count - 1) + 1, step):
         for ob, k, index, rest in going:
             v = rest.copy()

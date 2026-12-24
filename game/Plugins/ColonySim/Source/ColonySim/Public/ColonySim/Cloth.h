@@ -222,12 +222,14 @@ private:
     void collide(const Shapes& shapes);
     void press(float share);
     void apart();
+    void under();
     bool cut(int i, int j, bool down) const;
     int at(int i, int j) const { return j * cols_ + i; }
 
     int cols_ = 0, rows_ = 0;
     bool round_ = false;
     bool bulky_ = false;
+    int bar_ = 0;  // the row on the front bar of an awning, whose last part hangs free (0: none)
     float reachOwn_ = 0.0f;
     Fabric fabric_;
     Shapes own_;

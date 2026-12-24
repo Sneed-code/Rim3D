@@ -853,6 +853,39 @@ TEST_CASE("Cloth: a shirt sleeps on somebody who stands still, wakes when they m
     CHECK(clothMost(shirt) < 0.09f);
 }
 
+TEST_CASE("Cloth: a blast throws an awning's loose front up, but never through its own roof") {
+    const Hang& hang = clothHang("Awning");
+    Sheet sheet;
+    sheet.hang(hang, *clothRules().fabric(hang.fabric), 24, 32, 7U);
+    const int bar = static_cast<int>(std::lround((1.0f - hang.valance) * 31.0f));
+    Wind wind;
+    float highest = -10.0f, worst = 0.0f;
+    for (int k = 0; k < 150; ++k) {
+        wind.gusts.clear();
+        if (k > 30 && k < 45) {
+            wind.gusts.push_back({{0.3f, -2.8f, -2.2f}, {}, 32.0f, 7.0f});
+        }
+        sheet.step(1.0f / 30.0f, static_cast<float>(k) / 30.0f, wind, {}, 0.0f, 8);
+        const std::vector<Vec>& p = sheet.points();
+        for (int i = 0; i < 24; ++i) {
+            const auto at = [&p, i](int j) { return p[static_cast<size_t>(j * 24 + i)]; };
+            for (int j = bar + 1; j < 32; ++j) {
+                highest = std::max(highest, at(j).z - at(bar).z);
+                for (int r = bar; r > 0; --r) {
+                    const Vec low = at(r), high = at(r - 1);
+                    if (at(j).y > low.y + 0.001f && at(j).y <= high.y) {
+                        worst = std::max(worst, at(j).z - low.z - (high.z - low.z) * (at(j).y - low.y) / std::max(high.y - low.y, 1e-4f));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    MESSAGE("front rises " << highest << " m over the bar, through the roof " << worst << " m");
+    CHECK(highest > 0.05f);
+    CHECK(worst < 0.02f);  // the bar itself is 2 cm thick and pushes the cloth off it
+}
+
 TEST_CASE("Cloth: a blast and a car going by stir what hangs, each only near it") {
     Wind wind;
     wind.eddies = 0.0f;
