@@ -564,6 +564,100 @@ TEST_CASE("Room for the blow: a blow lands with the blade on the body, the hands
     }
 }
 
+TEST_CASE("Room for the blow: every blow of a string and every weapon's strong attack, and out of the weapon's way after") {
+    for (const char* weapon : {"Melee_Gladius", "Melee_Longsword", "Melee_Zeushammer", "Melee_Mace", "Melee_Spear"}) {
+        for (const bool heavy : {false, true}) {
+            CAPTURE(weapon);
+            CAPTURE(heavy);
+            auto sim = stringTestSim(33);
+            const Entity hero = stringTestHero(*sim, 28.5f, 30.5f, weapon);
+            const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
+            auto& reg = sim->things().registry();
+            const auto apart = [&] { return reg.get<Position>(foe).x - reg.get<Position>(hero).x; };
+            const int blows = heavy ? 1 : 3;
+            int pressed = 0;
+            int landed = 0;
+            int after = 0;
+            MeleePhase last = MeleePhase::Ready;
+            for (int s = 0; s < 330; ++s) {
+                const Melee* m = reg.try_get<Melee>(hero);
+                if (pressed < blows && (m == nullptr || m->phase == MeleePhase::Ready ||
+                                        (m->phase == MeleePhase::Recovery && m->buffered == SoulsAttack::None))) {
+                    SoulsPress press;
+                    press.heavy = heavy;
+                    STRING_REQUIRE(sim->melee().soulsAttack(hero, foe, true, press));
+                    ++pressed;
+                }
+                const float before = apart();
+                sim->step();
+                for (const Event& e : sim->events()) {
+                    landed += e.type == EventType::MeleeHit && e.thing == hero && e.target == foe ? 1 : 0;
+                }
+                const Melee& now = reg.get<Melee>(hero);
+                const BodyMotion* bm = reg.try_get<BodyMotion>(hero);
+                const MotionClip* clip = bm != nullptr ? sim->combat().motion().clip(bm->clip) : nullptr;
+                if (clip != nullptr && now.phase == MeleePhase::Recovery) {
+                    after = last == MeleePhase::Windup ? 0 : after + 1;
+                    if (after == 0) {
+                        CHECK(before > clip->handsAhead * bm->scale + 0.3f);  // not on top of him as it lands
+                    } else if (after > 12 && clip->weaponAfter > 0.0f) {
+                        // Getting up, it never walks the weapon in: no nearer than its room, unless it was already.
+                        CHECK(apart() >= std::min(before - 0.02f, clip->weaponAfter * bm->scale + 0.4f));
+                    }
+                }
+                last = now.phase;
+            }
+            CHECK(pressed == blows);
+            CHECK(landed == blows);
+        }
+    }
+}
+
+TEST_CASE("Bare fists: a string of jab, cross and hook on the whole body, stepping in at a foe and staying put at nobody") {
+    auto sim = stringTestSim(34);
+    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f, nullptr);
+    const Entity foe = stringTestDummy(*sim, 29.75f, 30.5f);
+    auto& reg = sim->things().registry();
+    CHECK(sim->melee().hasMoveset(hero));
+    std::vector<std::string> clips;
+    int pressed = 0;
+    int landed = 0;
+    int firstBlow = 0;
+    int lastBlow = 0;
+    for (int s = 0; s < 150; ++s) {
+        const Melee* m = reg.try_get<Melee>(hero);
+        if (pressed < 3 && (m == nullptr || m->phase == MeleePhase::Ready || (m->phase == MeleePhase::Recovery && m->buffered == SoulsAttack::None))) {
+            STRING_REQUIRE(stringTestPress(*sim, hero, foe));
+            ++pressed;
+        }
+        sim->step();
+        if (const BodyMotion* bm = reg.try_get<BodyMotion>(hero)) {
+            CHECK_FALSE(bm->upper);
+            const MotionClip* clip = sim->combat().motion().clip(bm->clip);
+            if (clip != nullptr && (clips.empty() || clips.back() != clip->name)) {
+                clips.push_back(clip->name);
+            }
+        }
+        for (const Event& e : sim->events()) {
+            if (e.type == EventType::MeleeHit && e.thing == hero && e.target == foe) {
+                firstBlow = landed == 0 ? s : firstBlow;
+                lastBlow = s;
+                ++landed;
+            }
+        }
+    }
+    CHECK(clips == std::vector<std::string>{"Motion_Unarmed_Jab", "Motion_Unarmed_Cross", "Motion_Unarmed_Hook"});
+    CHECK(landed == 3);
+    // "fist attacks are too fast still, half it" (sneed 2026-11-24): no quicker than the classic punches chained, 26 steps.
+    MESSAGE("a punch every " << static_cast<float>(lastBlow - firstBlow) / 2.0f << " steps");
+    CHECK(lastBlow - firstBlow >= 2 * 26);
+    auto alone = stringTestSim(35);
+    const Entity boxer = stringTestHero(*alone, 28.5f, 30.5f, nullptr);
+    STRING_REQUIRE(stringTestPress(*alone, boxer, kNoEntity));
+    alone->stepMany(40);
+    CHECK(alone->things().registry().get<Position>(boxer).x == doctest::Approx(28.5f).epsilon(0.004));  // no shuffle (sneed 2026-12-14)
+}
+
 TEST_CASE("The spear: a string of three thrusts, each reaching the body the last one drove back") {
     auto sim = stringTestSim(32);
     const Entity hero = stringTestHero(*sim, 28.5f, 30.5f, "Melee_Spear");

@@ -263,6 +263,7 @@ TEST_CASE("Melee: skill sets swing speed, damage, the hand's wobble and reaction
     // The swing itself: fists' 60-step cooldown, 30% wind-up.
     const auto windupAt = [&](int skill) {
         auto s2 = meleeTestSim();
+        s2->melee().setSoulsEnabled(false);  // the classic punch, by the tool's own cooldown
         const Entity a = meleeTestPawn(*s2, 30.5f, 30.5f);
         const Entity t = meleeTestPawn(*s2, 31.3f, 30.5f);
         meleeTestSkill(*s2, a, skill);
@@ -282,6 +283,7 @@ TEST_CASE("Melee: skill sets swing speed, damage, the hand's wobble and reaction
 
 TEST_CASE("Melee: a swing winds up, hits at its moment and recovers") {
     auto sim = meleeTestSim();
+    sim->melee().setSoulsEnabled(false);  // the classic punch, by the tool's own cooldown
     const Entity attacker = meleeTestPawn(*sim, 30.5f, 30.5f);  // fists: 60 steps a swing
     const Entity target = meleeTestPawn(*sim, 31.3f, 30.5f);
     const Entity far = meleeTestPawn(*sim, 35.5f, 30.5f);

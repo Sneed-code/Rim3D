@@ -122,6 +122,14 @@ void act(Sim& sim, Player& p, Entity foe) {
     press.running = w[0] == 'R';
     press.jumping = w[0] == 'J';
     press.thrust = w == "T";
+    if (press.running) {
+        // Pressed at a sprint, as in the game: the blow takes the run's speed over.
+        Mover& run = reg.get_or_emplace<Mover>(p.pawn);
+        const Posture& ahead = reg.get<Posture>(p.pawn);
+        constexpr float kDuelRun = 5.5f / static_cast<float>(kStepsPerRealSecondAt1x);
+        run.vx = ahead.facingX * kDuelRun;
+        run.vy = ahead.facingY * kDuelRun;
+    }
     if (sim.melee().soulsAttack(p.pawn, foe, reg.all_of<PlayerControl>(p.pawn), press, &why)) {
         ++p.next;
     }

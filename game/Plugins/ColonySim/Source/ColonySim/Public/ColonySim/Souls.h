@@ -147,6 +147,10 @@ struct SoulsMoveset {
     float lightSpeed = 1.0f;
     // How far beyond the hands its blows land (a spear's point is well ahead of them); below 0 SoulsRules blowRoom.
     float blowRoom = -1.0f;
+    // Its blows' push on the body they meet, times the kind's (a fist drives nobody back as far as a sword).
+    float push = 1.0f;
+    // The last blow of a string drives back this many times as far, out of the way of a weapon held out in the stance.
+    float stringLastPush = 1.0f;
     // sneed 2026-12-02 ("there's a full motion of attack then it seamlessly moves into the next strike, which takes time
     // and adds to delay"): a string's next blow starts this share of the way into the last blow's recovery (1: only once
     // its follow-through has played to the end; below 0: SoulsRules chainShare). Blows cut from one long clip then play
@@ -225,6 +229,10 @@ struct SoulsRules {
     // an attacker steps in until the struck body is this far beyond where its clip has the hands at the hit, never nearer
     // than its room and never past its reach (less idealInset).
     float blowRoom = 0.45f;
+    // A body staggered by a blow that leaves the weapon lying low before the attacker reels back clear of it: this far
+    // beyond its room (its own feet), in strides at most pushClearMost times as long.
+    float pushClearRoom = 0.2f;
+    float pushClearMost = 1.4f;
     float fightPushPerStep = 0.025f;
     // Charging a heavy (holding the button): it holds at chargeShare of its wind-up, for up to maxChargeSteps; held
     // at least minChargeSteps it is a charged heavy.
@@ -279,6 +287,9 @@ struct SoulsRules {
     // or jerks, until it stands right for the blow; after the blow it slows the same way.
     float lungeTopSpeed = 6.0f;
     float lungeAccel = 14.0f;
+    // It brakes this hard into the blow (m/s^2): at lungeAccel the last steps crept up and the blow fell short.
+    float lungeBrake = 24.0f;
+    float lungeStop = 40.0f;  // and this hard at most, pressed too near to have the room
     // At a target running off (sneed 2026-12-02: "they are to keep running into me as I run backwards"), the lunge goes up
     // to lungeCatchSpeed faster than the target, at most lungeMaxSpeed (a sprint), and keeps pace with it after the line is
     // fixed, so the blow lands on a backpedalling player instead of falling short.

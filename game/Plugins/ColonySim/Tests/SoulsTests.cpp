@@ -128,7 +128,7 @@ TEST_CASE("Souls: the rules come from the data, and the sword has a moveset") {
     CHECK(sim->melee().hasMoveset(swordsman));
     CHECK(sim->melee().hasMoveset(spearman));  // its own string of thrusts since 2026-12-24
     const Entity unarmed = soulsTestPawn(*sim, 28.5f, 20.5f, nullptr);
-    CHECK_FALSE(sim->melee().hasMoveset(unarmed));  // bare fists swing as before, for stamina
+    CHECK(sim->melee().hasMoveset(unarmed));  // bare fists too: jab, cross, hook
     CHECK(sim->melee().staminaShare(swordsman) == doctest::Approx(1.0f));
     CHECK(sim->melee().poiseShare(swordsman) == doctest::Approx(1.0f));
     CHECK(sim->melee().poiseMax(swordsman) == doctest::Approx(r.personPoise));

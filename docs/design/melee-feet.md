@@ -31,12 +31,33 @@ meets the body. Never nearer than `fightRoom` (the thrust: `thrustRoom`), never 
 are measured from the clips: `python3 tools/melee/hands.py --write` makes `data/defs/Rules/BlowReach.json`. **Run it after
 changing an attack clip or its `hitSeconds`.** A clip not listed keeps the old room.
 
+**One rule for every blow** (second pass, same day): it holds for each blow of a string, strong attacks, running and
+jumping ones, on every weapon. What counts as "the hands" is whatever is furthest forward at the hit, a stepped-out foot
+or knee too. While the attacker gets up again it never walks the weapon into the body: `after` in `BlowReach.json` is how
+far out the weapon still hangs low after the hit, and the attacker keeps that plus `blowRoom` (thrusts excepted, the
+blade is in the body). A staggered body reels clear of it as well, in strides at most `pushClearMost` times as long.
+
+A moveset can ask for more room (`blowRoom`: the hammer 0.7, so its head and not its handle meets the body; the spear
+0.75) and for a longer shove by a string's last blow (`stringLastPush`), so a big weapon isn't left in the other's face.
+
+**Running blows** keep the same room: they brake into it at `lungeBrake` and finish the stride they are in once their line
+is fixed. Before, they slowed to a stop there and missed by a hand's width.
+
+**Reactions**: a flinch stuns for 12 steps, but its recording is a second long. Unreal lets it play on while it fades
+(`PawnMotionReactSettle`, 0.5 s); anything the body does next takes over at once.
+
+## Fists
+
+Bare fists have a moveset too ("Fists"): jab, cross and hook from mocap, a hook as strong attack, whole body, feet
+planted. They keep the old rules' weakness, step in at a foe and stay on the spot when there is nobody. The classic punch
+stays in the code only for games with the souls rules off.
+
 ## The spear
 
 It was the last weapon on the old swing: one thrust at nearly three times its real pace, stopped dead after the hit, and
 follow-ups fell short of a body the first had driven back (1 of 4 landed in the test duel). It now has a moveset: three
 thrusts at a person's pace that step in and follow through, struck with the point (its own `blowRoom` 0.75), the deep
-thrust as strong attack, a leaping one from a run or jump. Bare fists still use the old swing.
+thrust as strong attack, a leaping one from a run or jump.
 
 ## Tests
 
