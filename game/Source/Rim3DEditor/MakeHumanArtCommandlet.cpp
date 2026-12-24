@@ -68,6 +68,7 @@
 #include "HarpyArt.h"
 #include "HarpyMaterials.h"
 #include "KinMaterials.h"
+#include "RaceMaterials.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
 #include "PawnLooks.h"
@@ -2839,8 +2840,9 @@ namespace
 				MhAddHarpyPins(Material, Old);
 				HarpyMaterials::AddSkin(Material);
 			}
+			const bool bRace = RaceMaterials::AddSkin(Material);
 			const bool bFur = KinMaterials::AddFur(Material);
-			if (!Old && !bFur)
+			if (!Old && !bFur && !bRace)
 			{
 				return false;
 			}
@@ -2878,6 +2880,7 @@ namespace
 		Cut->Inputs[3].Input.Connect(0, High);
 		MhAddHarpyPins(Material, Cut);
 		HarpyMaterials::AddSkin(Material);
+		RaceMaterials::AddSkin(Material);
 		KinMaterials::AddFur(Material);
 		UMaterialExpression* Result = Cut;
 		if (UMaterialExpression* Existing = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask))

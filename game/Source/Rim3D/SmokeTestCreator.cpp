@@ -30,6 +30,7 @@
 #include "PawnFaceMocap.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
+#include "RaceArt.h"
 #include "MakeHumanArt.h"
 #include "MetaHumanEyes.h"
 #include "PawnEyes.h"
@@ -54,7 +55,7 @@
 
 namespace
 {
-	enum class ECreatorKind : int32 { Baseline, Imp, Orcoid, Beast, Drow, Harpy, Panther, Wolf };
+	enum class ECreatorKind : int32 { Baseline, Imp, Orcoid, Beast, Drow, Harpy, Panther, Wolf, Delver, Ashborn, Warbred, Frostkin };
 	// Drow skin: a range of its own, from a light ash violet through slate and midnight purple to obsidian (the slider
 	// picks along it).
 	const FLinearColor CreatorDrowSkins[] = {FLinearColor(0.47f, 0.43f, 0.52f), FLinearColor(0.34f, 0.30f, 0.40f), FLinearColor(0.25f, 0.20f, 0.32f),
@@ -315,7 +316,7 @@ namespace
 	const char* const CreatorLiveEmotions[] = {"off", "neutral", "happiness", "anger", "sadness", "contempt", "surprise", "fear", "disgust"};
 	enum { CreatorUnitEyeLeftClosure = 0, CreatorUnitEyeRightClosure = 3,
 		CreatorUnitMouthOpen = 20, CreatorUnitMouthPursing = 24 };
-	const char* const CreatorKindNames[] = {"Baseline", "Imp", "Orcoid", "Beast-Strain (cat)", "Drow", "Harpy (women)", "Panther-kin", "Wolf-kin"};
+	const char* const CreatorKindNames[] = {"Baseline", "Imp", "Orcoid", "Beast-Strain (cat)", "Drow", "Harpy (women)", "Panther-kin", "Wolf-kin", "Delver", "Ashborn", "Warbred", "Frostkin"};
 
 	/**
 	 * Face and body variety (sneed 2026-11-25, widened 2026-11-26: "all the diversity of body faces types etc so we have
@@ -621,6 +622,7 @@ namespace
 		float ElfEars = 0.0f;          // long pointed ears (Drow)
 		FHarpyLook Harpy;              // wings, bird legs and swept ears on this same person (women only)
 		FKinLook Kin;                  // an animal's head, paws, coat and tail on this same person
+		int32 Race = 0;                // RaceArt.h: a race's own head, hands, feet, skin and what grows on it (0 with the old looks)
 		float LegLength = 1.0f;        // times the body's own, thigh and shin alike
 		float ArmLength = 1.0f;
 		// The build past thin/heavy and soft/muscular (docs/design/body-builds.md): where fat and muscle sit, how cut the
@@ -943,6 +945,9 @@ namespace
 	TAutoConsoleVariable<int32> GCreatorBodyBuilds(
 		TEXT("Pawns.BodyBuilds"), 1, TEXT("1 draws the new body builds (petite to obese to giant, docs/design/body-builds.md), 0 the old bodies."), ECVF_Default);
 
+	TAutoConsoleVariable<int32> GCreatorRaceLooks(
+		TEXT("Pawns.RaceLooks"), 1, TEXT("1 draws the races (drow, orcoid, impid and the rest) with bodies of their own (docs/design/races.md), 0 as they were."), ECVF_Default);
+
 	/** The body to draw: with what food and work have made of them, or the old one when the new builds are switched off. */
 	colony::BodySliders CreatorDrawnBody(const FCreatorPerson& P)
 	{
@@ -987,6 +992,94 @@ namespace
 		CreatorSetSkin(P, C.R, C.G, C.B);
 	}
 
+	/** A race on this person (docs/design/races.md "The looks"): its build on top of their own, and its colours, a little different on
+	 *  everyone (by Seed; below 0 the race's usual). With the old looks, what the races had before they got bodies of their own. */
+	void CreatorWearRace(FCreatorPerson& P, int32 Race, int32 Seed)
+	{
+		P.Race = 0;
+		if (Race <= 0 || Race >= RaceCount)
+		{
+			return;
+		}
+		FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x4ACEu)));
+		const auto Vary = [&R, Seed](const FLinearColor& Usual, float Light, float Warm, float (&Out)[3])
+		{
+			const float Shade = Seed < 0 ? 1.0f : 1.0f + R.FRandRange(-Light, Light);
+			const float Tone = Seed < 0 ? 0.0f : R.FRandRange(-Warm, Warm);
+			Out[0] = FMath::Clamp(Usual.R * Shade * (1.0f + Tone), 0.0f, 1.0f);
+			Out[1] = FMath::Clamp(Usual.G * Shade, 0.0f, 1.0f);
+			Out[2] = FMath::Clamp(Usual.B * Shade * (1.0f - Tone), 0.0f, 1.0f);
+		};
+		const FRaceKind& Kind = RaceKinds[Race];
+		const int32 Man = P.bFemale ? 0 : 1;
+		P.Kind = Race == RaceImp ? ECreatorKind::Imp : Race == RaceOrc ? ECreatorKind::Orcoid : Race == RaceDrow ? ECreatorKind::Drow
+			: static_cast<ECreatorKind>(static_cast<int32>(ECreatorKind::Delver) + Race - RaceDrow - 1);
+		Vary(Kind.Hair, 0.10f, 0.03f, P.Hair);
+		if (GCreatorRaceLooks.GetValueOnGameThread() != 0)
+		{
+			P.Race = Race;
+			P.Height *= Kind.Height[Man] / RaceKinds[0].Height[Man];
+			P.Weight = FMath::Clamp(P.Weight + Kind.Weight[Man], -1.0f, 2.0f);
+			P.Muscle = FMath::Clamp(P.Muscle + Kind.Muscle[Man], -1.0f, 2.0f);
+			P.Frame = FMath::Clamp(P.Frame + Kind.Frame[Man], -1.0f, 1.0f);
+			Vary(Kind.Skin, 0.13f, 0.03f, P.Skin);
+			P.bOwnIris = true;
+			P.IrisStrength = 1.0f;
+			Vary(Kind.Iris, 0.12f, 0.03f, P.Iris);
+			if (Kind.bFur)
+			{
+				P.BodyHair = 0.0f;  // the coat is drawn
+			}
+			return;
+		}
+		if (Race == RaceImp)
+		{
+			P.Height *= P.bFemale ? 0.80f / 0.94f : 0.84f / 1.02f;
+			P.Weight = FMath::Clamp(P.Weight - 0.6f, -1.0f, 2.0f);
+			P.Muscle = FMath::Clamp(P.Muscle + 0.6f, -1.0f, 2.0f);
+			P.ImpEars = P.ImpFace = P.Horns = P.Tail = 1.0f;
+			CreatorSetSkin(P, 0.72f, 0.17f, 0.12f);
+		}
+		else if (Race == RaceDrow)
+		{
+			P.Height *= P.bFemale ? 0.97f / 0.94f : 1.0f;
+			P.Weight = FMath::Clamp(P.Weight - 0.3f, -1.0f, 2.0f);
+			P.Muscle = FMath::Clamp(P.Muscle + 0.3f, -1.0f, 2.0f);
+			P.ElfEars = 1.0f;
+			P.DrowTone = Seed < 0 ? 0.35f : R.FRandRange(0.15f, 0.75f);
+			CreatorDrowSkin(P);
+			P.bOwnIris = true;
+			P.Iris[0] = 0.85f, P.Iris[1] = 0.05f, P.Iris[2] = 0.04f;
+			P.IrisStrength = 1.0f;
+		}
+		else if (Race == RaceOrc)
+		{
+			P.Height *= P.bFemale ? 1.0f / 0.94f : 1.08f / 1.02f;
+			P.Weight = FMath::Clamp(P.Weight + 0.25f, -1.0f, 2.0f);
+			P.Muscle = FMath::Clamp(P.Muscle + 1.0f, -1.0f, 2.0f);
+			P.OrcFace = P.Tusks = P.OrcBody = 1.0f;
+			P.ImpEars = 0.45f;
+			CreatorSetSkin(P, 0.42f, 0.55f, 0.32f);
+		}
+		// The rest had no look of their own: a person with the race's hair.
+	}
+
+	/** Which race a kind in the creator is (RaceArt.h), 0 for none. */
+	int32 CreatorRaceOf(ECreatorKind Kind)
+	{
+		switch (Kind)
+		{
+		case ECreatorKind::Imp: return RaceImp;
+		case ECreatorKind::Orcoid: return RaceOrc;
+		case ECreatorKind::Drow: return RaceDrow;
+		case ECreatorKind::Delver:
+		case ECreatorKind::Ashborn:
+		case ECreatorKind::Warbred:
+		case ECreatorKind::Frostkin: return RaceDrow + 1 + static_cast<int32>(Kind) - static_cast<int32>(ECreatorKind::Delver);
+		default: return 0;
+		}
+	}
+
 	/** A kind's look on top of the person's gender: the inhuman parts, a build and a skin colour. Body sliders reset. */
 	void CreatorSetKind(FCreatorPerson& P, ECreatorKind Kind)
 	{
@@ -1021,7 +1114,14 @@ namespace
 			CreatorSetSkin(P, 0.85f, 0.70f, 0.60f);
 			P.Hair[0] = 0.32f, P.Hair[1] = 0.22f, P.Hair[2] = 0.14f;  // brown
 		}
-		if (Kind == ECreatorKind::Imp)
+		P.Race = 0;
+		const int32 Race = CreatorRaceOf(Kind);
+		if (Race > 0 && (Race > RaceDrow || GCreatorRaceLooks.GetValueOnGameThread() != 0))
+		{
+			P.Weight = 0.0f;
+			CreatorWearRace(P, Race, -1);
+		}
+		else if (Kind == ECreatorKind::Imp)
 		{
 			P.Height = P.bFemale ? 0.80f : 0.84f;
 			P.Weight = -0.6f;
@@ -1173,7 +1273,7 @@ namespace
 		Pawn.SetMetaHumanRig(P.bMhRig);
 		// The animal's head is a shape of the base body, with the face units made for it.
 		const bool bKin = P.Kin.Kin > 0;
-		const bool bMhMesh = P.bMhMesh && !bKin;
+		const bool bMhMesh = P.bMhMesh && !bKin && P.Race <= 0;  // nor has that head the races' shapes
 		Pawn.SetMetaHumanHeadMesh(bMhMesh);
 		Mesh = Pawn.GetMakeHumanMesh();  // the tick box may have put the other body on
 		if (!Mesh)
@@ -1306,9 +1406,16 @@ namespace
 			Anim->SetButtSize(P.FaceShape[CreatorShapeIndex(TEXT("bodyButt"))]);
 			Anim->SetBodySoftness(Build.weight, Build.muscle, P.Older);
 			// The tail bones swing only under a tail on show (the imp's, or the Beast-Strain's furred one on the same bones).
-			Anim->SetTailAmount(P.Kind == ECreatorKind::Beast || bKin ? 1.0f : P.Tail);
-			Anim->SetBodyPose(colony::bodyPose(Build));
-			Anim->SetLimbLengths(P.LegLength, bHarpy ? P.Harpy.Shin : 1.0f, P.ArmLength);
+			Anim->SetTailAmount(P.Kind == ECreatorKind::Beast || bKin || RaceKinds[P.Race].bTail ? 1.0f : P.Tail);
+			// A race's longer arms and fingers and bigger hands and feet are the skeleton's: a fist closes where its own fingers bend.
+			const FRaceReach& Reach = RaceKinds[bKin ? 0 : P.Race].Reach[P.bFemale ? 0 : 1];
+			colony::BodyPose Pose = colony::bodyPose(Build);
+			Pose.arm += Reach.Arm;
+			Pose.hand *= Reach.Hand;
+			Pose.foot *= Reach.Foot;
+			Pose.finger = Reach.Finger;
+			Anim->SetBodyPose(Pose);
+			Anim->SetLimbLengths(P.LegLength, bHarpy ? P.Harpy.Shin : 1.0f, P.ArmLength * Reach.ArmLength);
 		}
 		Set(TEXT("GenitalLarge"), P.Genital);
 		Set(TEXT("GenitalSmall"), -P.Genital);
@@ -1642,6 +1749,7 @@ namespace
 		Bird.bOn = bHarpy;
 		Pawn.SetHarpy(Bird);
 		Pawn.SetKin(P.Kin, P.EarCover);
+		Pawn.SetRace(bKin ? 0 : P.Race, Skin, P.EarCover);
 	}
 
 	/** The game's animation clips (assets/animations.json, made by the MakeHumanArt commandlet with -Clips): A_<name>. */
@@ -2629,7 +2737,20 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 							CreatorSetKind(P, static_cast<ECreatorKind>(k));
 						}
 					}
-					ImGui::SeparatorText("Features");
+					// The races' new looks against the old ones (sneed 2026-12-23), for everyone in here at once.
+					bool bRaceLooks = CreatorPeople::RaceLooksOn();
+					if (ImGui::Checkbox("New race looks (untick for the old ones)", &bRaceLooks))
+					{
+						CreatorPeople::SetRaceLooksOn(bRaceLooks);
+						for (FCreatorPerson& Person : State->People)
+						{
+							if (CreatorRaceOf(Person.Kind) > 0)
+							{
+								CreatorSetKind(Person, Person.Kind);
+							}
+						}
+					}
+					ImGui::SeparatorText(P.Race > 0 ? "Features (the old looks' own)" : "Features");
 					ImGui::SliderFloat("Pointed ears", &P.ImpEars, 0.0f, 1.0f, "%.2f");
 					ImGui::SliderFloat("Imp face", &P.ImpFace, 0.0f, 1.0f, "%.2f");
 					ImGui::SliderFloat("Orc face", &P.OrcFace, 0.0f, 1.0f, "%.2f");
@@ -3214,6 +3335,16 @@ void CreatorPeople::SetBuildsOn(bool bOn)
 	GCreatorBodyBuilds.AsVariable()->Set(bOn ? 1 : 0, ECVF_SetByCode);
 }
 
+bool CreatorPeople::RaceLooksOn()
+{
+	return GCreatorRaceLooks.GetValueOnGameThread() != 0;
+}
+
+void CreatorPeople::SetRaceLooksOn(bool bOn)
+{
+	GCreatorRaceLooks.AsVariable()->Set(bOn ? 1 : 0, ECVF_SetByCode);
+}
+
 bool CreatorPeople::ApplyDefault(bool bFemale, ASimPawnActor& Pawn)
 {
 	FCreatorPerson Person;
@@ -3252,6 +3383,12 @@ namespace
 		if (Look.Seed >= 0 && Look.Get(TEXT("builds"), 0.0f) > 0.5f)
 		{
 			CreatorRollBuild(P, Look.Seed);
+		}
+		// Their race, before anything the look itself says: what the player set goes over it.
+		CreatorWearRace(P, FMath::RoundToInt(Look.Get(TEXT("race"), 0.0f)), Look.Seed);
+		if (Look.Get(TEXT("cat"), 0.0f) > 0.5f)
+		{
+			P.Kind = ECreatorKind::Beast;
 		}
 		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
 		{
@@ -3517,6 +3654,8 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 		Keep(*(Key + TEXT("B")), Value.B);
 	}
 	Keep(TEXT("kin"), static_cast<float>(P.Kin.Kin));
+	Keep(TEXT("race"), 0.0f);
+	Keep(TEXT("cat"), 0.0f);
 	for (const FKinSlider& Slider : KinSliders)
 	{
 		Keep(Slider.Key, P.Kin.*Slider.Value);

@@ -380,8 +380,9 @@ def main(data, out, races):
     os.makedirs(out, exist_ok=True)
     for race in races or RULES:
         v = np.stack([np.asarray(x, "f4") for x in RULES[race](s)], 1)
-        im = (np.clip(s.paint(v), 0, 1) * 255 + 0.5).astype("u1")
-        Image.fromarray(im, "RGBA").save(os.path.join(out, f"T_Race{race.capitalize()}.png"))
+        levels = np.array([63, 31, 63, 63], "f4")       # as many as show: a picture half the size
+        im = (np.round(np.clip(s.paint(v), 0, 1) * levels) / levels * 255 + 0.5).astype("u1")
+        Image.fromarray(im, "RGBA").save(os.path.join(out, f"T_Race{race.capitalize()}.png"), compress_level=9)
         print(race, [round(float(x), 3) for x in v.mean(0)], flush=True)
 
 
