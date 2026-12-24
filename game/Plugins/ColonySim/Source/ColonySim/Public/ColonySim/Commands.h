@@ -574,6 +574,23 @@ struct InteractCommand {
     int outcome = -1;
 };
 
+// The player's word on concubines (docs/design/concubines.md): suggests that `asker` asks `other` to be concubine and
+// partner, or, with `end`, that the two part. A suggestion only: the asker must want to and the other answers for
+// itself. Fails, saying why, if either is not a free adult of a clear mind, or the asker doesn't want to.
+struct SuggestConcubineCommand {
+    Entity asker = kNoEntity;
+    Entity other = kNoEntity;
+    bool end = false;
+};
+
+// Offers a woman the concubine role (docs/design/concubines.md "The role"), or takes it that she gives it up (`on` false).
+// She takes or turns down the offer by her own mind; giving it up always works. Fails, saying why, if she isn't a free
+// adult woman in a state to answer, or said no not long ago.
+struct ConcubineRoleCommand {
+    Entity pawn = kNoEntity;
+    bool on = true;
+};
+
 // The protagonist's dodge roll (P2, docs/design/shooter-feel.md): a start-up, a roll of a few metres
 // in the direction (dx, dy) (any length; not a number, or zero, is a backstep away from where the
 // pawn faces) in which bullets pass through the pawn for a short window, then a recovery in which it
@@ -1691,7 +1708,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SpendTalentPointCommand, UseTalentMoveCommand, AddTalentXpCommand, RearmTrapCommand,
                              CarryWeaponCommand, SwitchWeaponCommand, CreateGrowingZoneCommand,
                              RemoveGrowingZoneCellsCommand, SetGrowingZoneCropCommand, IgniteCommand,
-                             SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SetPrisonerModeCommand,
+                             SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SuggestConcubineCommand, ConcubineRoleCommand, SetPrisonerModeCommand,
                              SetPrisonBedCommand, PlaceUpperFloorCommand, SetRefuelCommand, SetBillOptionsCommand,
                              MoveBillCommand, StartMentalBreakCommand, EndMentalBreakCommand,
                              SetNarratorCommand, FireIncidentCommand, ContractDiseaseCommand, StartStrategyRaidCommand,

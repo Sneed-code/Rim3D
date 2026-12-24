@@ -96,6 +96,7 @@ struct MotionAsk {
     bool rising = false;    // sitting up in bed and getting out of it
     DefId at;               // the building it works at
     DefId activity;
+    DefId talk;             // what it does for somebody while it works (JobType::Attend)
     DefId mentalBreak;
     bool seated = false;
     bool bed = false;

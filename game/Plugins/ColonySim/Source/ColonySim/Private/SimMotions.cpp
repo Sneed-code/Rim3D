@@ -130,7 +130,9 @@ void Sim::addMotions(Snapshot& out) const {
         }
         const Job& job = worker.job;
         const bool rising = jobIsRising(job);
-        const bool working = !rising && jobs_->atItsPlace(entity);
+        // Looking after somebody with a motion for two shows as a talk between the two.
+        const bool forTwo = job.type == JobType::Attend && motionBook_.pair(v->talkDef) != nullptr;
+        const bool working = !rising && !forTwo && jobs_->atItsPlace(entity);
         const bool played = reg.all_of<PlayerControl>(entity);  // the body the player drives is never moved or turned
 
         // Two who talk, both standing about: one motion for the pair, about the middle between them.
@@ -138,7 +140,8 @@ void Sim::addMotions(Snapshot& out) const {
             const Worker* otherWorker = reg.valid(v->talkWith) ? reg.try_get<Worker>(v->talkWith) : nullptr;
             ThingView* o = otherWorker != nullptr && looksOf(v->talkWith) != nullptr ? viewOf(v->talkWith) : nullptr;
             if (o != nullptr && o->motion < 0 && motionFree(*o) && o->level == v->level && o->talkWith == entity && o->talkSecondsLeft > 0 &&
-                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && !jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id)) {
+                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && (otherWorker->job.type == JobType::Attend || otherWorker->job.type == JobType::Party || !jobs_->atItsPlace(o->id)) &&
+                !reg.all_of<PlayerControl>(o->id)) {
                 ThingView& lead = v->talkStarted ? *v : *o;
                 ThingView& partner = v->talkStarted ? *o : *v;
                 MotionView a;
@@ -284,6 +287,7 @@ void Sim::addMotions(Snapshot& out) const {
         ask.working = working;
         ask.rising = rising;
         ask.mentalBreak = v->mentalBreak;
+        ask.talk = job.type == JobType::Attend ? v->talkDef : DefId{};
         ask.activity = job.type == JobType::Recreate ? job.activity : DefId{};
         ask.high = v->workHigh;
         ask.talking = v->talkWith != kNoEntity && v->talkSecondsLeft > 0;

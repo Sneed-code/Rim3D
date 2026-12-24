@@ -1580,6 +1580,7 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     addHusbandryWorkGivers(givers);
     addHuntWorkGivers(givers);
     addPrisonerWorkGivers(givers);
+    addAttendantWorkGivers(givers);
     givers.push_back(std::make_unique<RefuelGiver>());
     addPodWorkGivers(givers);
     addEarthWorkGivers(givers);

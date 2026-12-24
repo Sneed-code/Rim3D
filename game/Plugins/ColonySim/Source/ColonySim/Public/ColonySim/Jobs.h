@@ -254,6 +254,7 @@ class HealthSystem;
 class MedicineSystem;
 class SurgerySystem;
 class RoomStats;
+class AttendantSystem;
 class PrisonerSystem;
 class Areas;
 class Husbandry;
@@ -304,6 +305,7 @@ public:
         DefId def;
         std::string defName;
         int naturalPriority = 0;
+        bool needsRole = false;  // only for who holds the role it belongs to (setWorkAllowed)
         std::vector<std::string> workTags;  // a colonist with one of these disabled can't do it
         std::vector<WorkGiver*> givers;  // in `tasks` order; owned by the job system
     };
@@ -508,6 +510,11 @@ public:
     // Prisoners (PrisonerJobs.cpp, docs/design/prisoners.md); without it nobody captures, feeds or talks to prisoners, and prison
     // beds are ordinary beds.
     void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
+    // The concubine role and its work (Attendants.h).
+    void setAttendants(AttendantSystem* attendants) { attendants_ = attendants; }
+    AttendantSystem* attendants() const { return attendants_; }
+    // Opens a work type that comes with a role to a pawn (at the default priority), or closes it again.
+    void setWorkAllowed(Entity pawn, const std::string& workType, bool on);
     // Steps a rescue or capture takes to lift the downed pawn onto the back and to lay it down (PawnCarrier's, so every
     // carry looks the same, docs/design/pawn-carry.md); 0 (the default) lifts and lays at once.
     void setLiftTimes(int liftSteps, int laySteps) {
@@ -974,6 +981,9 @@ private:
     StepResult approachPrisoner(Entity pawn, Job& job, std::string& why);
     StepResult feedPrisonerWork(Entity pawn, Job& job, std::string& why);
     StepResult chatWork(Entity pawn, Job& job, std::string& why);
+    // Attend (AttendantJobs.cpp): `site` who is looked after, `count` which service.
+    bool failCheckAttend(Entity pawn, Job& job, std::string& why);
+    StepResult attendWork(Entity pawn, Job& job, std::string& why);
     // A prisoner's thinking: sleep in its prison bed when tired, rest there when hurt, else stand about. It never works or looks for
     // food. The job is ticked by step().
     void stepPrisoner(Entity pawn);
@@ -1178,6 +1188,7 @@ private:
     SurgerySystem* surgery_ = nullptr;
     RoomStats* roomStats_ = nullptr;
     PrisonerSystem* prisoners_ = nullptr;
+    AttendantSystem* attendants_ = nullptr;
     int liftSteps_ = 0;
     int laySteps_ = 0;
     Husbandry* husbandry_ = nullptr;
@@ -1342,6 +1353,7 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers();
 // The scanners for taming, training, slaughtering and feeding animals (HusbandryJobs.cpp).
 void addHusbandryWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanners for the Warden work type: capturing, feeding and talking to prisoners (PrisonerJobs.cpp).
+void addAttendantWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addPrisonerWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanners for hunting a marked wild animal and carrying its corpse to a stockpile (HuntJobs.cpp).
 void addHuntWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);

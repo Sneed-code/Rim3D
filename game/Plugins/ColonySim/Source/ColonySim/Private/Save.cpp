@@ -1,4 +1,5 @@
 #include "ColonySim/Save.h"
+#include "ColonySim/Attendants.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/MechMoves.h"
@@ -531,6 +532,7 @@ struct SaveEntity {
     std::optional<SocialFight> socialFight; // section "social" (C20)
     std::optional<Lovin> lovin;             // section "social" 2 (docs/design/lovin.md)
     std::optional<KissDate> kissDate;       // section "social" 4
+    std::optional<ConcubineAsk> concubineAsk;  // section "social" 5 (docs/design/concubines.md)
     std::optional<SaveTalking> talking;     // section "social" 3 (AN1)
     std::optional<Staggered> staggered;     // section "combat" 3 (AN1)
     std::optional<Poise> poise;             // section "combat" 4 (body-health.md part C)
@@ -600,6 +602,9 @@ struct SaveEntity {
     std::optional<Visitor> visitor;         // section "trade" (C23)
     std::optional<Inspired> inspired;            // section "inspirations" (C25)
     std::optional<AwayPawn> away;                // section "maps" (W5)
+    std::optional<ConcubineRole> concubineRole;  // section "attendants" (docs/design/concubines.md)
+    std::optional<RoleAnswer> roleAnswer;
+    std::optional<Attended> attended;
     std::optional<Outing> outing;                // section "outings" (outland.md): walking out past the edge or home
     std::optional<Window> window;                // section "windows" (docs/design/windows.md)
     std::optional<MovePlan> movePlan;            // section "workHere": M ordered this building moved
@@ -1444,6 +1449,13 @@ void saveCommandTail(Ar& ar, Type& c) {
         ar.value("recipient", c.recipient);
         ar.text("interaction", c.interaction);
         ar.value("outcome", c.outcome);
+    } else if constexpr (std::is_same_v<Type, SuggestConcubineCommand>) {
+        ar.value("asker", c.asker);
+        ar.value("other", c.other);
+        ar.value("end", c.end);
+    } else if constexpr (std::is_same_v<Type, ConcubineRoleCommand>) {
+        ar.value("pawn", c.pawn);
+        ar.value("on", c.on);
     } else if constexpr (std::is_same_v<Type, DodgeRollCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("dx", c.dx);
@@ -2441,7 +2453,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::WireWork, "the save file has a bad job");
+    ar.require(job.type <= JobType::Attend, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -3421,7 +3433,7 @@ void saveMeleePart(Ar& ar, Melee& m) {
 }
 
 template <typename Ar>
-void saveSocialPart(Ar& ar, Social& social, bool withLovin, bool withLibido = false) {
+void saveSocialPart(Ar& ar, Social& social, bool withLovin, bool withLibido = false, bool withAsk = false) {
     ar.value("nextTalk", social.nextTalk);
     if (withLovin) {  // social section 2: lovin
         ar.value("nextLovin", social.nextLovin);
@@ -3431,6 +3443,9 @@ void saveSocialPart(Ar& ar, Social& social, bool withLovin, bool withLibido = fa
         ar.value("lastLovin", social.lastLovin);
         ar.value("lastManLovin", social.lastManLovin);
         ar.require(social.libido >= 0.0f && social.libido <= 1.0f, "the save file has an impossible libido");
+    }
+    if (withAsk) {  // social section 5: concubines
+        ar.value("nextAsk", social.nextAsk);
     }
     ar.value("mourned", social.mourned);
     ar.list("memories", social.memories, [&](OpinionMemory& m) {
@@ -3442,7 +3457,7 @@ void saveSocialPart(Ar& ar, Social& social, bool withLovin, bool withLibido = fa
     });
     ar.list("bonds", social.bonds, [&](Bond& b) {
         ar.value("kind", b.kind);
-        ar.require(b.kind <= BondKind::ExSpouse, "the save file has a bad bond kind");
+        ar.require(static_cast<int>(b.kind) < kBondKinds, "the save file has a bad bond kind");
         ar.value("other", b.other);
         ar.value("since", b.since);
     });
@@ -5151,9 +5166,9 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("social", 4, [&] {
+    ar.section("social", 5, [&] {
         saveParts(ar, "social", e, &SaveEntity::social,
-                  [&](Social& social) { saveSocialPart(ar, social, ar.sectionVersion() >= 2, ar.sectionVersion() >= 4); });
+                  [&](Social& social) { saveSocialPart(ar, social, ar.sectionVersion() >= 2, ar.sectionVersion() >= 4, ar.sectionVersion() >= 5); });
         saveParts(ar, "fight", e, &SaveEntity::socialFight, [&](SocialFight& f) { saveSocialFightPart(ar, f); });
         if (ar.sectionVersion() >= 2) {
             saveParts(ar, "lovin", e, &SaveEntity::lovin, [&](Lovin& l) { saveLovinPart(ar, l); });
@@ -5163,6 +5178,13 @@ void saveSections(Ar& ar, SaveData& d) {
         }
         if (ar.sectionVersion() >= 4) {  // kisses (sneed 2026-12-04)
             saveParts(ar, "kiss", e, &SaveEntity::kissDate, [&](KissDate& k) { saveKissDatePart(ar, k); });
+        }
+        if (ar.sectionVersion() >= 5) {
+            saveParts(ar, "concubineAsk", e, &SaveEntity::concubineAsk, [&](ConcubineAsk& a) {
+                ar.value("other", a.other);
+                ar.value("until", a.until);
+                ar.value("nextMove", a.nextMove);
+            });
         }
     });
     ar.section("apparel", 5, [&] {
@@ -5583,6 +5605,17 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("tile", a.tile);
             ar.value("there", a.there);
             ar.group("social", [&] { saveSocialPart(ar, a.social, false); });  // maps 1: no lovin pause (it starts again at 0)
+        });
+    });
+    ar.section("attendants", 1, [&] {  // the concubine role (docs/design/concubines.md)
+        saveParts(ar, "role", e, &SaveEntity::concubineRole, [&](ConcubineRole& r) { ar.value("since", r.since); });
+        saveParts(ar, "answer", e, &SaveEntity::roleAnswer, [&](RoleAnswer& r) { ar.value("nextOffer", r.nextOffer); });
+        saveParts(ar, "attended", e, &SaveEntity::attended, [&](Attended& a) {
+            ar.value("nextVisit", a.nextVisit);
+            ar.value("until", a.until);
+            ar.value("workSpeed", a.workSpeed);
+            ar.value("nextMassage", a.nextMassage);
+            ar.require(a.workSpeed >= 0.0f && a.workSpeed <= 100.0f, "the save file has an impossible work speed");
         });
     });
     ar.section("outings", 1, [&] {  // colonists walking out past the edge or home (docs/design/outland.md)
@@ -7380,6 +7413,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const KissDate* kiss = reg.try_get<KissDate>(e)) {
         out.kissDate = *kiss;
     }
+    if (const ConcubineAsk* ask = reg.try_get<ConcubineAsk>(e)) {
+        out.concubineAsk = *ask;
+    }
     if (const Projectile* p = reg.try_get<Projectile>(e)) {
         out.projectile = SaveProjectile{sim.defs_->get(p->def).defName(), sim.defs_->get(p->weapon).defName(), *p};
     }
@@ -7413,6 +7449,15 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const AwayPawn* away = reg.try_get<AwayPawn>(e)) {
         out.away = *away;
+    }
+    if (const ConcubineRole* role = reg.try_get<ConcubineRole>(e)) {
+        out.concubineRole = *role;
+    }
+    if (const RoleAnswer* answer = reg.try_get<RoleAnswer>(e)) {
+        out.roleAnswer = *answer;
+    }
+    if (const Attended* attended = reg.try_get<Attended>(e)) {
+        out.attended = *attended;
     }
     if (const Outing* outing = reg.try_get<Outing>(e)) {
         out.outing = *outing;
@@ -8227,6 +8272,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.kissDate) {
         reg.emplace<KissDate>(entity, *e.kissDate);
     }
+    if (e.concubineAsk) {
+        reg.emplace<ConcubineAsk>(entity, *e.concubineAsk);
+    }
     if (e.turret) {
         reg.emplace<Turret>(entity, *e.turret);
     } else if (e.footprint && e.thing && sim.defs_->get(reg.get<Thing>(entity).def).has("turret")) {
@@ -8298,6 +8346,15 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.away) {
         reg.emplace<AwayPawn>(entity, std::move(*e.away));
+    }
+    if (e.concubineRole) {
+        reg.emplace<ConcubineRole>(entity, *e.concubineRole);
+    }
+    if (e.roleAnswer) {
+        reg.emplace<RoleAnswer>(entity, *e.roleAnswer);
+    }
+    if (e.attended) {
+        reg.emplace<Attended>(entity, *e.attended);
     }
     if (e.outing) {
         reg.emplace<Outing>(entity, *e.outing);
@@ -8407,6 +8464,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         e.socialFight.reset();
         e.lovin.reset();
         e.kissDate.reset();
+        e.concubineAsk.reset();
         if (!restoreEntity(to, e, error)) {
             return false;
         }

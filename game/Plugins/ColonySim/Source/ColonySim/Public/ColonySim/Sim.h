@@ -97,6 +97,7 @@ class MedicineSystem;
 class SurgerySystem;
 class RecreationSystem;
 class SocialSystem;
+class AttendantSystem;
 class ResearchSystem;
 class ResonanceSystem;
 class PatchSystem;
@@ -647,6 +648,9 @@ public:
     // Opinions, interactions, bonds and social fights (docs/design/social.md).
     SocialSystem& social() { return *social_; }
     const SocialSystem& social() const { return *social_; }
+    // The concubine role and its work (docs/design/concubines.md).
+    AttendantSystem& attendants() { return *attendants_; }
+    const AttendantSystem& attendants() const { return *attendants_; }
 
     // Wild animals: herds, grazing, sleep, coming and going at the edges (docs/design/animal-life.md).
     AnimalSystem& animals() { return *animals_; }
@@ -1341,6 +1345,7 @@ private:
     std::unique_ptr<NatureEvents> nature_;      // after narrator_ (T2)
     std::unique_ptr<LetterSystem> letters_;     // letters for what the narrator didn't start (letters.md)
     std::unique_ptr<SocialSystem> social_;    // after the mood, melee and job systems it uses
+    std::unique_ptr<AttendantSystem> attendants_;  // after the social system
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only

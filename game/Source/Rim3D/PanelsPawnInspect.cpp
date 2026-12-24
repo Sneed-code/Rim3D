@@ -1122,6 +1122,12 @@ void UPanelsSubsystem::DrawPawnSocial(USimSubsystem& Bridge, const colony::Thing
 		if (const colony::Bond* Bond = Social.bondBetween(View.id, Other))
 		{
 			Row.Relation = PiCapF(PiWords(colony::bondKindName(Bond->kind)));
+			// The bond is the same for both; the man of the two is the partner (docs/design/concubines.md).
+			const colony::Colonist* OtherRecord = Sim.colonistOf(Other);
+			if (Bond->kind == colony::BondKind::Concubine && OtherRecord && !OtherRecord->female)
+			{
+				Row.Relation = TEXT("Partner");
+			}
 		}
 		else if (Social.rival(View.id, Other))
 		{

@@ -527,6 +527,15 @@
       "reinstall": "tools/harpy/flight_clips.py"
     },
     {
+      "name": "CMU motion capture: a seated shoulder massage",
+      "source": "mocap.cs.cmu.edu, subject 22 and 23 take 09, as GLB from huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-24",
+      "installedTo": "game/Saved/Mocap/PairShoulderRubA and PairShoulderRubB (not in Git, in the project files Mocap/clean)",
+      "usedFor": "docs/design/concubines.md \"The role\"",
+      "reinstall": "tools/mocap/cmu_pair.py, then tools/mocap/game_prep.py"
+    },
+    {
       "name": "Gliders and parachutes (our own models)",
       "source": "tools/gliders/textures.py and model.py; cloth, wood, leather and rope start from Poly Haven rough_linen, stretch_poplin, fabric_leather_02 and ambientCG scans",
       "licence": "ours; the scans CC0",

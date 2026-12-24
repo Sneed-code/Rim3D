@@ -98,6 +98,7 @@ enum class JobStepKind : uint8_t {
     ApproachPrisoner,  // walk up to the job's prisoner (`site`) (PrisonerJobs.cpp)
     FeedWork,          // hand the carried food over
     ChatWork,          // talk to it
+    AttendWork,        // look after somebody (the concubine role)
     RefuelWork,
     GearWork,          // mend the carried gear or fit a part to it, beside the bench (GearJobs.cpp)
     HuntWork,       // walk up to the job's animal and shoot it dead (HuntJobs.cpp)
@@ -189,6 +190,7 @@ constexpr JobStepKind kJobsMoveSteps[] = {JobStepKind::GotoCell, JobStepKind::Un
 constexpr JobStepKind kJobsFeedPrisonerSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::ApproachPrisoner,
                                                   JobStepKind::FeedWork};
 constexpr JobStepKind kJobsChatSteps[] = {JobStepKind::ApproachPrisoner, JobStepKind::ChatWork};
+constexpr JobStepKind kJobsAttendSteps[] = {JobStepKind::ApproachPrisoner, JobStepKind::AttendWork};
 constexpr JobStepKind kJobsStandBySteps[] = {JobStepKind::WalkToSpot, JobStepKind::Wait};
 constexpr JobStepKind kJobsManSteps[] = {JobStepKind::GotoCell, JobStepKind::ManWork};
 static_assert(kManArtilleryPostStep == 1, "the ManArtillery steps moved");
@@ -287,6 +289,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::FeedPatient:
         case JobType::FeedPrisoner: return {kJobsFeedPrisonerSteps, static_cast<int>(std::size(kJobsFeedPrisonerSteps))};
         case JobType::WardenInteract: return {kJobsChatSteps, static_cast<int>(std::size(kJobsChatSteps))};
+        case JobType::Attend: return {kJobsAttendSteps, static_cast<int>(std::size(kJobsAttendSteps))};
         case JobType::StandBy: return {kJobsStandBySteps, static_cast<int>(std::size(kJobsStandBySteps))};
         case JobType::Refuel: return {kJobsRefuelSteps, static_cast<int>(std::size(kJobsRefuelSteps))};
         case JobType::LoadPod: return {kJobsLoadPodSteps, static_cast<int>(std::size(kJobsLoadPodSteps))};
@@ -345,6 +348,7 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::HandleWork:
         case JobStepKind::FeedWork:
         case JobStepKind::ChatWork:
+        case JobStepKind::AttendWork:
         case JobStepKind::RefuelWork:
         case JobStepKind::GearWork:
         case JobStepKind::ButcherWork:
@@ -465,6 +469,7 @@ const char* jobTypeName(JobType type) {
         case JobType::FeedPrisoner: return "FeedPrisoner";
         case JobType::FeedPatient: return "FeedPatient";
         case JobType::WardenInteract: return "WardenInteract";
+        case JobType::Attend: return "Attend";
         case JobType::StandBy: return "StandBy";
         case JobType::Refuel: return "Refuel";
         case JobType::RepairGear: return "RepairGear";
@@ -516,6 +521,7 @@ JobSystem::JobSystem(Map& map, Things& things, Pathfinder& pathfinder, Zones& zo
         type.def = id;
         type.defName = def.defName();
         type.naturalPriority = static_cast<int>(def.integer("naturalPriority"));
+        type.needsRole = def.flag("needsRole");
         for (size_t i = 0; i < def.count("workTags"); ++i) {
             type.workTags.push_back(def.textAt("workTags", i));
         }
@@ -625,7 +631,7 @@ int JobSystem::workTypeIndex(DefId def) const {
 WorkSettings JobSystem::defaultWorkSettings(const std::vector<std::string>& disabledWorkTags) const {
     WorkSettings settings;
     for (const WorkType& type : workTypes_) {
-        const bool disabled = std::any_of(type.workTags.begin(), type.workTags.end(), [&](const std::string& tag) {
+        const bool disabled = type.needsRole || std::any_of(type.workTags.begin(), type.workTags.end(), [&](const std::string& tag) {
             return std::find(disabledWorkTags.begin(), disabledWorkTags.end(), tag) != disabledWorkTags.end();
         });
         settings.entries.push_back(WorkPriority{type.def, disabled ? uint8_t{0} : defaultPriority_, disabled});
@@ -819,6 +825,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             return n;
         }
         case JobType::WardenInteract:
+        case JobType::Attend:
             out[0] = keyOf(JobTarget{job.site, CellPos{}});
             return 1;
         case JobType::WearApparel:
@@ -2443,6 +2450,9 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
         job.type == JobType::FeedPatient) {
         return failCheckPrisoner(pawn, job, why);
     }
+    if (job.type == JobType::Attend) {
+        return failCheckAttend(pawn, job, why);
+    }
     if (job.type == JobType::BedRest) {
         return failCheckBedRest(pawn, job, why);
     }
@@ -2740,6 +2750,8 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return feedPrisonerWork(pawn, job, why);
         case JobStepKind::ChatWork:
             return chatWork(pawn, job, why);
+        case JobStepKind::AttendWork:
+            return attendWork(pawn, job, why);
         case JobStepKind::HuntWork:
             return huntWork(pawn, job, why);
         case JobStepKind::DropCorpse:

@@ -57,7 +57,7 @@ std::vector<pairfit::Touch> motionTouches(const Def& def) {
 }
 
 JobType motionJob(const std::string& name) {
-    for (int i = 0; i <= static_cast<int>(JobType::WireWork); ++i) {
+    for (int i = 0; i <= static_cast<int>(JobType::Attend); ++i) {
         if (name == jobTypeName(static_cast<JobType>(i))) {
             return static_cast<JobType>(i);
         }
@@ -201,7 +201,7 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
         } else if (!(ask.working || ask.rising) || std::find(m.jobs.begin(), m.jobs.end(), ask.job) == m.jobs.end() || ask.rising != (m.rising == 1)) {
             continue;
         }
-        if (!motionHas(m.at, ask.at) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
+        if (!motionHas(m.at, ask.at) || !motionHas(m.talks, ask.talk) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
             !motionIs(m.high, ask.high) || !motionIs(m.self, ask.self) || !motionIs(m.low, ask.low) ||
             !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking)) {
             continue;

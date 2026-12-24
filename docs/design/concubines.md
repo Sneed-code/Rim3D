@@ -1,0 +1,93 @@
+# Concubines
+
+Code: `Private/Concubines.cpp` and the bond in `Private/Social.cpp` (`SocialSystem`). Tests: `Tests/ConcubineTests.cpp`.
+Data: `SocialRules.concubines`, `Interactions` `AskConcubine` and `EndConcubine`, `Bonds` `Concubine`, thoughts
+`NewConcubine` and `HasConcubine`, three letters. It stands on [social.md](social.md) and [lovin.md](lovin.md).
+
+sneed 2026-12-24: consensual, both allow it, it changes the relationship, and they can have more than one partner.
+A **concubine** and her **partner** are two free adults who both chose it. It promises nothing: either ends it when they
+like. Concubines are women for now.
+
+## Who
+
+Checked in code (`freeAdult`, `soundMind`, `concubineBar`), not in data:
+
+- **Free**: of the colony, no `Slave`, no `Prisoner`, no `ArrestOrder`. **Never loosen this**: someone owned or held can't
+  freely say no. An emancipated slave is an ordinary colonist, asked and answering like any other; freedom is never tied
+  to it.
+- **Adult**: a Colonist record of 18 or over. `adultAge` can raise the age, never lower it.
+- **Of a clear mind**: not downed, not in a mental break, not drunk or high (any non-medical drug's high).
+- The colony's rules for couples: attraction both ways (`attractedTo`), a woman has one man and any women, a man any
+  number of women.
+
+Every other romance, proposal, kiss and lovin' asks `equalStanding`: **free with free, slave with slave, never across**, and
+no prisoner. Slaves may be a couple among themselves (RimWorld, sneed 2026-12-24); a colonist and a slave can't be.
+
+## How it starts
+
+`AskConcubine` is rolled like any other talk. The asker must want it (libido 20%, opinion 10). The other then decides:
+0 under its own libido or opinion mark, else `successBase` (0.5) x (1 + its opinion / 100) x (1 + the asker's looks / 100)
+x (0.5 + its libido), at most 95%. Single pawns look first: each of the two who already has a partner makes the ask
+`partneredWeight` (0.25) as likely.
+
+**A no costs nothing**: no mood, no opinion. Neither asks or is asked again for `retryDays` (1).
+
+**Right click** (undrafted colonist selected, on another): "Suggest A asks B to be concubine and partner"
+(`SuggestConcubineCommand`), greyed with the reason if it can't be. A must want to; it walks over (`ConcubineAsk`) and
+asks, and B answers for itself. Nothing forces a yes, `InteractCommand.outcome` 1 included. The player answers for their
+own character, who is never asked unprompted.
+
+## What it does
+
+- Both: *new companion* +8 for 5 days, *good company* +3 while it lasts, opinion +20. Kisses and lovin' as other couples.
+- **Lovin** is the existing abstract kind and lowers libido as before, so both are frustrated less. Every night each says
+  yes or no for itself (`concubineTonight`): libido 20%, opinion 0, a clear mind, then an 80% roll. A no has no effect.
+- She counts in the man's bed turns (lovin.md "Harems"), but gets the whole lovin' mood, is never *harem jealous* and
+  never minds sleeping apart. A wife or lover beside her keeps the harem rules she had.
+- She is not bound: if she takes another man as her lover this ends, and nobody was cheated on.
+
+## How it ends
+
+Either ends it (`EndConcubine`, on its own once its opinion is 0 or less; or the player's suggestion), at once: no bad
+mood, no "ex", no opinion lost. It also ends by itself the moment one of them is enslaved or imprisoned. A death is
+mourned as a lover's.
+
+## The role
+
+Code: `Attendants.cpp` (`AttendantSystem`) and `AttendantJobs.cpp`. Data: `Rules/AttendantRules.json`, work type `Concubine`,
+five `Serve...` interactions, thoughts `LookedAfter`, `LookedAfterWell`, `LookedAfterBeautifully`.
+
+A sub-job for a free adult woman: select her, **Offer the concubine role** (`ConcubineRoleCommand`). **It is apart from the
+relationship above**: the role brings her no partner, and lovin' is no part of the work, its priority or its schedule. No
+order starts it. **Keep it so**, and every service clothed and non-sexual.
+
+- **Her answer**: 0.5, more or less by her mood, what she thinks of the others and her traits; never under mood 25. After a no
+  she isn't asked for 3 days. She gives it up by herself after 2 days under mood 20, or when asked to. No penalty for either.
+- **Her work** has its own column in the Work tab (greyed without the role), and follows her schedule. Warden and Social keep
+  their meaning. She goes to free colonists of 18 or over, men and women, at most every 8 hours each.
+- **How good she is**: 0.5 + 0.05 x Social scales joy, rest and the small lifts, and picks the thought (+2, +4, +6).
+
+| Service | When | Gives |
+|---|---|---|
+| Calming | their mood is under 35 | joy, 3% faster work for 6 hours |
+| **Massage** | at most every 6 days each, then before the rest | joy, rest, **10% faster work for 7 days** (sneed 2026-12-24) |
+| Company, music, a drink | otherwise, in turn | joy, 4 to 5% faster work for 6 hours |
+
+The massage gives the same 10% whoever does it. Lifts never add up: a new one takes the place of an equal or weaker one.
+Those at work go on working while she plays or pours. Save section `attendants` 1.
+
+### Motion
+
+- Company and calming play the chat for two, the drink `HandOver`.
+- **Massage and music play none yet**: the two stand and face each other. Missing: a back massage and a leg massage lying face
+  down on a table 1.90 x 0.70 m with its top at 0.72 m, getting on and off it, and a ukulele played standing. The motion
+  capture thread has the list. No massage table is built yet.
+- **Ready but not hooked up**: `PairShoulderRubA` (stands behind) and `PairShoulderRubB` (sits on a 0.45 m stool), from a real
+  recording (CMU 22_09 and 23_09, `tools/mocap/cmu_pair.py`): apart 0.543, leadTurn -2.2, partnerTurn -175.7, both her hands on
+  the shoulders all through. Each alone passes `tools/clipping/check.py`; together six of seven pairs of bodies do (a giant with
+  a very heavy woman has 2.2% of frames over, limit 2%), and the hands' reach starts with a jerk. It needs a stool to sit on
+  first: played standing, the other would sit on air.
+
+## Save
+
+Section `social` 5: `Social.nextAsk` and `ConcubineAsk`; the bond kind is `BondKind::Concubine`. In `Sim::stateHash`.

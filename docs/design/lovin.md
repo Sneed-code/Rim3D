@@ -31,8 +31,8 @@ Checked every game second for each couple (`SocialSystem::stepLovin`, after the 
 
 - Both lie in the **same bed** on their sleep job, and the later of the two lay down at most `windowMinutes` (30, ours)
   ago. We have no awake-in-bed state; RimWorld asks that the partner be awake, and the window stands for that.
-- Both are free for it: alive, on the map, on their feet, **a Colonist record with age at least `adultAge` (18)** (a
-  pawn without one never has lovin), not in a mental break, a fist fight or under the player's hand, not asexual (ours),
+- Both are of equal standing (two free people or two slaves, never one of each, and no prisoner), and able: alive, on the map,
+  on their feet, **a Colonist record with age at least `adultAge` (18)** (a pawn without one never has lovin), not in a mental break, a fist fight or under the player's hand, not asexual (ours),
   and past their own `nextLovin`.
 
 Then both get a `Lovin` component (partner, start, end, pose) for 6 to 66 minutes (RimWorld's 0.1 to 1.1 hours, from a
@@ -108,6 +108,8 @@ lowering, the shorter one stays upright. The step is the least-squares answer fo
 of t moves the head forward r cos t and down r sin t per radian, r the measured spine-to-head length), so any clip,
 height or build meets without set numbers, and the heads ease together without passing through each other.
 `WeaponDraw` adds it to the spine bend; it eases back at 30 degrees a second afterwards.
+
+Concubines, the bond without promises that two free adults choose: [concubines.md](concubines.md).
 
 ## What Unreal sees
 
