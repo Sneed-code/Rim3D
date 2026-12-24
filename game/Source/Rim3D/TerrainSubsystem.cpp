@@ -984,7 +984,12 @@ void UTerrainSubsystem::MarkForEvent(const colony::Event& Event)
 	}
 	switch (Event.type)
 	{
-		case colony::EventType::CellMined: MarkCellDirty(Event.cell); break;
+		case colony::EventType::CellMined:
+			if (Event.cell.level != colony::Map::kDeepLevel)  // down there it is UInsectLairSubsystem's
+			{
+				MarkCellDirty(Event.cell);
+			}
+			break;
 		case colony::EventType::PlantRemoved:
 		case colony::EventType::PlantHarvested: MarkPlantDirty(Event.cell); break;
 		case colony::EventType::PlantSown: MarkPlantDirty(Event.cell); break;

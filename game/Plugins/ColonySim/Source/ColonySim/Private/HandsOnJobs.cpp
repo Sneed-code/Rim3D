@@ -250,7 +250,7 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
     plan.inReach = handsReach(at.x, at.y, at.level, CellRect{cell.x, cell.y, 1, 1, cell.level});
     if (mineables_.has(cell)) {
         plan.kind = HandsOnKind::Mine;
-        plan.label = "mine " + labelOf(mineables_.defAt(cell));
+        plan.label = (mineables_.isStanding(mineables_.defAt(cell)) ? "break up " : "mine ") + labelOf(mineables_.defAt(cell));
     } else if (plants_.has(cell)) {
         const DefId plant = plants_.defAt(cell);
         const bool tree = defs_.get(plant).flag("plant.isTree");

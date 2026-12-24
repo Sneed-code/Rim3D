@@ -209,6 +209,7 @@ struct Options {
     std::string difficulty;  // --difficulty NAME: with it
     std::string dressJson, region;
     bool lair = false;     // --lair: the great insect lair under the map (docs/design/insect-lair.md)
+    std::vector<colony::CellPos> lairBlasts;  // --lair-blast: a mortar shell's burst down there, before it is written
     std::string lairJson;  // --lair-json: its drawn shape, its pieces, who is in it, and the ground round its hole
     std::string png;
     std::string regionsPng;
@@ -389,6 +390,12 @@ bool parseOptions(int argc, char** argv, Options& out) {
         } else if (std::strcmp(arg, "--lair-json") == 0 && hasValue) {
             out.lair = true;
             out.lairJson = argv[++i];
+        } else if (std::strcmp(arg, "--lair-blast") == 0 && hasValue) {
+            colony::CellPos at{0, 0, colony::Map::kDeepLevel};
+            if (std::sscanf(argv[++i], "%d,%d", &at.x, &at.y) != 2) {
+                return false;
+            }
+            out.lairBlasts.push_back(at);
         } else if (std::strcmp(arg, "--dress-json") == 0 && hasValue) {
             out.dressJson = argv[++i];
         } else if (std::strcmp(arg, "--region") == 0 && hasValue) {
@@ -424,7 +431,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--lair [--lair-json FILE]] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--rail DIR] [--world FILE [--world-size WxH] [--world-scale N]] [--home] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--lair [--lair-json FILE]] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--rail DIR] [--lair-blast X,Y]... [--world FILE [--world-size WxH] [--world-scale N]] [--home] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--lair [--lair-json FILE]] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -653,11 +660,17 @@ bool writeLairJson(colony::Sim& sim, const std::string& path) {
         out << "],\"" << name << "\":[";
         comma = "";
         for (const colony::LairPiece& q : list) {
-            out << comma << "[" << std::quoted(q.name) << ',' << q.x << ',' << q.y << ',' << q.z << ',' << q.yawDeg << ',' << q.scale << ',' << q.scaleUp << ',' << q.room << ']';
+            out << comma << "[" << std::quoted(q.name) << ',' << q.x << ',' << q.y << ',' << q.z << ',' << q.yawDeg << ',' << q.scale << ',' << q.scaleUp << ',' << q.room << ',' << q.upX << ',' << q.upY << ']';
             comma = ",";
         }
     };
     pieces("pieces", colony::lairPieces(lair));
+    std::vector<colony::LairPiece> litter;
+    for (const colony::CellRect& b : colony::lairBlocks(lair)) {
+        const std::vector<colony::LairPiece> here = colony::lairLitter(lair, b);
+        litter.insert(litter.end(), here.begin(), here.end());
+    }
+    pieces("litter", litter);
     pieces("boulders", colony::lairMouthRocks(map));
     out << "],\"lid\":[";
     comma = "";
@@ -2353,6 +2366,16 @@ int main(int argc, char** argv) {
                 }
             }
         }
+    }
+    for (const colony::CellPos& at : options.lairBlasts) {
+        colony::Explosion blast;
+        blast.x = static_cast<float>(at.x) + 0.5f;
+        blast.y = static_cast<float>(at.y) + 0.5f;
+        blast.level = at.level;
+        blast.radius = 2.9f;
+        blast.damage = 60.0f;
+        blast.damageType = sim.defs().idOf("DamageTypes", "Bomb");
+        sim.combat().explode(blast);
     }
     if (!options.lairJson.empty() && !writeLairJson(sim, options.lairJson)) {
         std::fprintf(stderr, "no insect lair on this map, or could not write %s\n", options.lairJson.c_str());

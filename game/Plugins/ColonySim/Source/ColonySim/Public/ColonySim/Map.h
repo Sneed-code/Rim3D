@@ -399,6 +399,24 @@ public:
     // A solid that is not a plant (a wreck, a cave column) standing where plants put trunks: the cell's trunk is never
     // thinner than this. Set once when the map is made (Procgen::placeSolids).
     void setStandingSolid(CellPos c, float radius);
+    // Broken away again: walkers and paths go through.
+    void clearStandingSolid(CellPos c);
+    bool hasStandingSolid(CellPos c) const { return c.level == 0 && inBounds(c) && standing_.count(index(c)) != 0; }
+
+    // What breaks underground (docs/design/insect-lair.md "Everything breaks"). `digDeep` opens a wall cell of the insect
+    // lair: floor to stand on, and the earth behind it turns to wall. False if it is no wall.
+    bool digDeep(CellPos c);
+    // Whether a wall cell of the lair may be opened: not what holds up the way in, nor right under the ground.
+    bool canDigDeep(CellPos c) const;
+    void breakLairProp(size_t prop);
+    // How badly blasts and picks have scarred a cell of a cave or of the lair, 0 to 255: from kScarLoose on, what hung or
+    // lay there loose is gone. Kept for the ground and the lair; saved.
+    static constexpr int kScarLoose = 128;
+    uint8_t scar(CellPos c) const;
+    void addScar(CellPos c, int amount);
+    const std::map<int, uint8_t>& scars() const { return scars_; }  // cell index, the lair's after the ground's
+    bool restoreScars(const std::map<int, uint8_t>& scars);
+
     bool hasTrunk(CellPos c) const {
         return c.level == 0 && !trunk_.empty() && inBounds(c) && trunk_[static_cast<size_t>(index(c))] != 0;
     }
@@ -828,6 +846,7 @@ private:
     void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
     void noteTerrain(CellPos c);
     std::vector<uint8_t> runoff_;
+    std::map<int, uint8_t> scars_;
     std::map<int, uint8_t> standing_;  // cells with a standing solid, its radius in centimetres
     std::vector<uint64_t> terrainBlocks_;
     uint64_t terrainRevision_ = 0;

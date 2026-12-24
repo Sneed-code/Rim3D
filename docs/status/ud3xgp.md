@@ -35,3 +35,9 @@ recordings (`python tools/sound_assets.py --freesound` fetches them, as always).
 closed joints and real feelers (`insect-lair.md`, `insect-motion.md`). New art steps `lair-hide-tex`, `lair-hide-art`; `lair-kit-*` and
 `insect-shells` changed. PC checks: the hide's material compiles and is wet, not mirror; about 0.75 million triangles of hide in all, seen to
 110 m: frame rate in the queen's hall; green light on the sacs; no gap round the mouth.
+
+12-24, later: ravager and queen have solid shoulder shields and closed joints. EVERYTHING IN THE CAVES BREAKS (`insect-lair.md` "Everything
+breaks"): nest walls, eggs, pods, sacs, hide, cave columns; rock takes blasts and bullets; cave faces go with their rock. Save section
+"caves" v1. Small litter underfoot and a softer, finer hide (`LairLitter.cpp`; `lair-kit-*` and `lair-hide-art` must run again). PC
+checks: dig a nest wall (the new opening shows within about a second, no hole in the world), throw a grenade at eggs, a mark in the
+Page Down view, a cave column shot down, old save with a lair loads whole.

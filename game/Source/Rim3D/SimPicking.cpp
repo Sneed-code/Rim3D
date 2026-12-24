@@ -74,13 +74,18 @@ namespace
 		}
 		if (Level == colony::Map::kDeepLevel)
 		{
-			// The insect lair (docs/design/insect-lair.md): its floor where there is one; the earth between its rooms is nothing
-			// from above and a wall from inside.
+			// The insect lair (docs/design/insect-lair.md): its floor where there is one; the earth between its rooms is a wall from
+			// inside, and from above it lies at the height a floor dug there would have, so that a mining mark can be put on it.
 			OutLevel = Level;
 			const colony::InsectLair& Lair = Map.lair();
 			const float X = static_cast<float>(Local.X);
 			const float Y = static_cast<float>(Local.Y);
-			OutAbove = Lair.in(X, Y) > 0.0f ? Point.Z - Bridge.SimToWorld(X, Y, Level).Z : (TopLevel == Level ? 1.0e5 : -1.0);
+			const colony::CellRect Bounds = Lair.bounds();
+			const bool bEarth = X >= Bounds.minX && Y >= Bounds.minY && X < Bounds.minX + Bounds.sizeX && Y < Bounds.minY + Bounds.sizeY;
+			OutAbove = Lair.in(X, Y) > 0.0f ? Point.Z - Bridge.SimToWorld(X, Y, Level).Z
+				: TopLevel != Level			? -1.0
+				: bEarth					? Point.Z - Bridge.GetWorldOrigin().Z - Lair.floorAt(X, Y) * 100.0
+											: 1.0e5;
 			return true;
 		}
 		OutLevel = FMath::Max(Level, 0);

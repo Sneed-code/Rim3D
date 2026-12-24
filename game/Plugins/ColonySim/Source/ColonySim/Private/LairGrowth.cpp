@@ -77,6 +77,9 @@ public:
             }
         };
         for (const LairProp& p : lair.props()) {
+            if (p.cold) {
+                continue;
+            }
             switch (p.kind) {
                 case LairPropKind::Mound: add(p.x, p.y, 8.0f, 1.0f); break;
                 case LairPropKind::Eggs: add(p.x, p.y, 4.5f, 0.75f); break;
@@ -104,7 +107,7 @@ public:
             }
         }
         const float in = growthEase(3.0f, 11.0f, lair_.pastSeam(p[0], p[1]));  // daylight keeps it off
-        return in * std::min(1.0f, 0.30f + 0.85f * (1.0f - bare));
+        return in * std::min(1.0f, 0.30f + 0.85f * (1.0f - bare)) - 1.6f * lair_.cutAt(p[0], p[1]);  // torn off, or never grown on fresh earth
     }
 
     struct Sample {
@@ -303,7 +306,7 @@ void growthBunches(GrowthBuilder& to, const InsectLair& lair, const GrowthField&
                 }
                 const float roof = lair.ceilingAt(head[0], head[1]);
                 const float low = lair.floorAt(foot[0], foot[1]) + kGrowthHeadRoom + rng.range(0.1f, 0.7f);
-                if (roof - low < 0.35f) {
+                if (roof - low < 0.35f || std::max(lair.cutAt(foot[0], foot[1]), lair.cutAt(head[0], head[1])) > 0.45f) {  // no room, or an end of it torn loose
                     continue;
                 }
                 t.a = {head[0], head[1], roof + 0.12f};
