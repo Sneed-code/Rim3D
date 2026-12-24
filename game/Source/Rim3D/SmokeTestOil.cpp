@@ -66,6 +66,7 @@ namespace
 
 void USmokeTestSubsystem::BuildOilPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FOilSmokeState> State = MakeShared<FOilSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto View = [=, this](FVector From, FVector To)
