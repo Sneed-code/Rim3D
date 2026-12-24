@@ -4,7 +4,7 @@
     "source": "ours",
     "note": "Goods wagons and goods trains you can meet, guard and rob (docs/design/convoys.md; sneed 2026-12-24). RimWorld has nothing like it, so every number is ours. Silver is market value, distances are metres, hours are the calendar's.",
     "lookEverySeconds": 60, "most": 2,
-    "callEveryHours": 30, "callHours": 2.5, "hailHours": 1, "hailReach": 40, "takeReach": 5,
+    "callEveryHours": 30, "detourTiles": 24, "detourEveryHours": 108, "callHours": 2.5, "hailHours": 1, "hailReach": 40, "takeReach": 5,
     "worthEachWagon": 420, "worthEachBeast": 260, "worthEachTruck": 900, "mostWagons": 4, "mostBeasts": 6, "mostTrucks": 3,
     "guardsMin": 2, "guardsMax": 6, "worthEachGuard": 450, "silverMin": 250, "silverMax": 800,
     "payBase": 30, "payShare": 0.05, "payFought": 0.1, "watchReach": 45, "watchedLeast": 0.5,

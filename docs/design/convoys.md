@@ -25,6 +25,9 @@ sentences: `Rules/ConvoyRules.json`; Unreal: `ConvoySubsystem`; tests: `Tests/Co
   `ConvoySystem` looks once a minute for loads that are on its tile now. It **holds** the load, which stops it from arriving by the calendar, makes it
   a visit (`TradeSystem::startConvoy`), and **lets go** at the edge of the map with what is left. A map that is dropped lets go too.
 - Away from the player nothing exists but the numbers, so it costs nothing.
+- **A colony far from every road** (the fixed start tile is 11 tiles from the nearest way): a load whose way passes within `detourTiles` comes round
+  to it when nobody has called for `detourEveryHours`. It is a call like any other, and it goes on from where it left its way.
+- **Sides that are rock**: it comes in at the nearest open ground round the rim. Wheels keep to the road's own cells, whatever grows beside it.
 - **Kind by the sender's tech** (`wayByTech`): pack animals for clans, wagons for the middle, trucks for the modern. No way wide enough for wheels: pack animals.
 - **The column:** the leader walks or drives a path over the map; each animal follows its trail so many metres behind (`Led`, moved in `follow`
   after everybody else); a wagon rolls 3.6 m behind the animal that draws it. Wagons and big animals are in people's way like machines.
@@ -49,5 +52,5 @@ facility's sheets), `wagon.py` (all shapes), `look.py` (previews), `export_wagon
 
 ## Limits
 
-At most two at once on a map. Boats carry no goods between towns yet. Trucks show no load. A goods train is only met where the map has a stop, or
+Maps under 256 m have no world roads, so everything comes with pack animals there. At most two at once on a map. Boats carry no goods between towns yet. Trucks show no load. A goods train is only met where the map has a stop, or
 when something stops it. Guards don't mount up; everybody goes at the animals' pace.

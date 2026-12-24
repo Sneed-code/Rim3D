@@ -591,6 +591,28 @@ TEST_CASE("Convoys: one that passes next door comes by the colony to trade") {
     CHECK(sim.convoys().find(id) == nullptr);
 }
 
+TEST_CASE("Convoys: a colony far from every road is still called on") {
+    ConvoyScene scene;
+    SimSettings s;
+    s.seed = 42;
+    s.mapSize = 128;
+    s.scenario = "Crashlanded";
+    s.world.enabled = true;
+    s.checkpointEvery = 0;
+    scene.sim = std::make_unique<Sim>(s, convoyDefs());
+    Sim& sim = *scene.sim;
+    sim.convoys().setPeace(true);
+    std::string error;
+    int came = 0;
+    for (const EconomyFreight& f : std::vector<EconomyFreight>(sim.economy()->state().freight)) {
+        came += came == 0 && !f.train && sim.convoys().bring(f.id, error) ? 1 : 0;
+    }
+    CONVOY_NEED(came == 1);
+    const Convoy& c = sim.convoys().state().convoys.front();
+    CHECK(c.callAt > 0);
+    CHECK(c.path.size() >= 2);
+}
+
 TEST_CASE("Convoys: the developer menu calls goods wagons onto any map") {
     SimSettings s;
     s.seed = 42;

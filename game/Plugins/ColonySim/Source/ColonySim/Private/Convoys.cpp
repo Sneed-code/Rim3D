@@ -497,10 +497,30 @@ void ConvoySystem::hurtFeelings(const Convoy& c, float owner, float other, const
 
 // ---- Who passes ----------------------------------------------------------------------------------------------------
 
+namespace {
+
+// How far a load goes out of its way to call on the colony, and how long nobody must have called before one does.
+struct ConvoyRound {
+    int tiles = 0;
+    float everyHours = 0.0f;
+};
+
+ConvoyRound convoyRound(const DefDatabase& defs) {
+    ConvoyRound r;
+    if (const Def* d = defs.find("Rules", "ConvoyRules")) {
+        r.tiles = std::clamp(static_cast<int>(d->integer("detourTiles", 0)), 0, 60);
+        r.everyHours = std::clamp(static_cast<float>(d->number("detourEveryHours", 0.0)), 0.0f, 10000.0f);
+    }
+    return r;
+}
+
+}  // namespace
+
 bool ConvoySystem::passes(const EconomyFreight& f, bool anyTime, ConvoyPassage& p) const {
     if (f.train || economy_ == nullptr || world_ == nullptr) {
         return false;
     }
+    const ConvoyRound round = convoyRound(defs_);
     // Too far off to be worth looking for its road.
     const auto away = [this](int tile) {
         int dx = std::abs(world_->tileX(tile) - world_->tileX(tile_));
@@ -511,7 +531,7 @@ bool ConvoySystem::passes(const EconomyFreight& f, bool anyTime, ConvoyPassage& 
     const int b = economy_->state().towns[static_cast<size_t>(f.to)].tile;
     int across = std::abs(world_->tileX(a) - world_->tileX(b));
     across = std::min(across, world_->width() - across);
-    if (away(a) + away(b) > 2 * (across + std::abs(world_->tileY(a) - world_->tileY(b))) + 12) {
+    if (away(a) + away(b) > 2 * (across + std::abs(world_->tileY(a) - world_->tileY(b))) + 12 + (home_ ? 4 * round.tiles : 0)) {
         return false;
     }
     const int place = economy_->placeOf(f, now());
@@ -543,7 +563,47 @@ bool ConvoySystem::passes(const EconomyFreight& f, bool anyTime, ConvoyPassage& 
             last = i;
         }
     }
-    if (first < 0 || (!anyTime && (place < first || place > last))) {
+    if (first < 0) {
+        // A colony far from every road is still worth a detour now and then, when nobody has called for a good while.
+        const int64_t quiet = static_cast<int64_t>((round.everyHours - rules_.callEveryHours) * static_cast<float>(kSecondsPerHour));
+        if (round.tiles <= 0 || (!anyTime && now() < state_.nextCall + quiet)) {
+            return false;
+        }
+        const auto gap = [this](int from, int to) {
+            int dx = world_->tileX(to) - world_->tileX(from);
+            dx += dx > world_->width() / 2 ? -world_->width() : dx < -world_->width() / 2 ? world_->width() : 0;
+            return std::pair<int, int>{dx, world_->tileY(to) - world_->tileY(from)};
+        };
+        int close = -1;
+        int least = round.tiles + 1;
+        for (int i = 0; i < static_cast<int>(way.size()); ++i) {
+            const auto [dx, dy] = gap(tile_, way[static_cast<size_t>(i)]);
+            if (std::max(std::abs(dx), std::abs(dy)) < least) {
+                least = std::max(std::abs(dx), std::abs(dy));
+                close = i;
+            }
+        }
+        if (close < 0 || (!anyTime && std::abs(place - close) > 2)) {
+            return false;
+        }
+        const auto towards = [&](int tile) {  // the side of the map that faces it
+            const auto [dx, dy] = gap(tile_, tile);
+            const int sx = 2 * std::abs(dx) >= std::abs(dy) ? (dx > 0) - (dx < 0) : 0;
+            const int sy = 2 * std::abs(dy) >= std::abs(dx) ? (dy > 0) - (dy < 0) : 0;
+            for (int d = 0; d < 8; ++d) {
+                if (World::kNeighbourDx[d] == sx && World::kNeighbourDy[d] == sy) {
+                    return d;
+                }
+            }
+            return 0;
+        };
+        p.in = towards(way[static_cast<size_t>(close)]);
+        p.out = towards(b);
+        p.next = close;
+        p.call = true;
+        return true;
+    }
+    if (!anyTime && (place < first || place > last)) {
         return false;
     }
     p.in = world_->directionTo(tile_, way[static_cast<size_t>(first)]);
