@@ -2017,7 +2017,7 @@ bool JobSystem::workInFarDanger(Entity pawn, const WorkCandidate& c) const {
         }
         cell = cellOf(*pos);
     }
-    return farDanger_(static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y) + 0.5f);
+    return farDanger_(Position{static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y) + 0.5f, cell.level});
 }
 
 bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered) {

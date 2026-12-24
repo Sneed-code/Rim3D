@@ -1096,10 +1096,18 @@ void Roads::hashState(StateHasher& h) const {
         }
         for (const float c : s.crossings) h.add(c);
     }
+    // Only the cells with damage, and which: a layer nobody has marked yet may be empty here and full of noughts in a loaded
+    // game, or the other way round.
     uint64_t damage = 0;
-    for (size_t i = 0; i < wear_.size(); ++i) damage = damage * 31u + wear_[i];
-    for (size_t i = 0; i < scorch_.size(); ++i) damage = damage * 37u + scorch_[i];
-    for (size_t i = 0; i < crater_.size(); ++i) damage = damage * 41u + crater_[i];
+    const auto layer = [&](const std::vector<uint8_t>& marks) {
+        for (size_t i = 0; i < marks.size(); ++i) {
+            damage = marks[i] != 0 ? (damage * 31u + i) * 31u + marks[i] : damage;
+        }
+        damage = damage * 37u + 1u;
+    };
+    layer(wear_);
+    layer(scorch_);
+    layer(crater_);
     h.add(damage);
     h.add(static_cast<uint64_t>(craters_.size()));
 }

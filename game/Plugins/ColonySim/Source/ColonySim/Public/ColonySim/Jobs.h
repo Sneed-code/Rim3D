@@ -26,6 +26,8 @@
 
 namespace colony {
 
+struct Position;
+
 class GlideSystem;
 class GlideWay;
 // The job system, as RimWorld's: each pawn walks a think list to pick a job, and a job is a short
@@ -593,8 +595,8 @@ public:
     // (FieldCare::dutyAllows), and an order of the player's is carried out all the same.
     bool tooRiskyToReach(Entity pawn, Entity patient) const;
     // Whether a place is away from home with an enemy near it (Sim: RaidSystem::farFromHomeInDanger): nobody takes work there by themselves.
-    void setFarDanger(std::function<bool(float, float)> farDanger) { farDanger_ = std::move(farDanger); }
-    void setDangerNear(std::function<bool(float, float)> dangerNear) { dangerNear_ = std::move(dangerNear); }
+    void setFarDanger(std::function<bool(const Position&)> farDanger) { farDanger_ = std::move(farDanger); }
+    void setDangerNear(std::function<bool(const Position&)> dangerNear) { dangerNear_ = std::move(dangerNear); }
     // The food a warden should carry to a hungry prisoner: the best the prisoner may eat, the nearest of that kind, with how
     // many to bring. Fills `out` as a FeedPrisoner job; false if there is none.
     // A colonist the FeedPatients work brings food to (PrisonerJobs.cpp).
@@ -1170,8 +1172,8 @@ private:
     Rooms* rooms_ = nullptr;
     TemperatureSystem* temperature_ = nullptr;
     std::function<bool(CellPos)> unsafe_;
-    std::function<bool(float, float)> dangerNear_;
-    std::function<bool(float, float)> farDanger_;
+    std::function<bool(const Position&)> dangerNear_;
+    std::function<bool(const Position&)> farDanger_;
     ResearchSystem* research_ = nullptr;
     DeepResources* deep_ = nullptr;
     MedicineSystem* medicine_ = nullptr;

@@ -1478,8 +1478,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     clusters_ = std::make_unique<ClusterSystem>(*this, splitMix64(settings.seed ^ 0x636C7573746572ULL));
     raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
     jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
-    jobs_->setFarDanger([this](float x, float y) { return raids_->farFromHomeInDanger(x, y, fieldCare_->rules().rescueEnemyRadius); });
-    jobs_->setDangerNear([this](float x, float y) { return raids_->dangerNear(x, y, fieldCare_->rules().rescueEnemyRadius); });
+    jobs_->setFarDanger([this](const Position& at) { return raids_->farFromHomeInDanger(at, fieldCare_->rules().rescueEnemyRadius); });
+    jobs_->setDangerNear([this](const Position& at) { return raids_->dangerNear(at, fieldCare_->rules().rescueEnemyRadius); });
     errands_ = std::make_unique<ErrandSystem>(*this);
     quests_->setErrands(errands_.get());
     quests_->setBusy([this] { return homeBusy(); });
