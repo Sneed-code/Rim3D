@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Errands.h"
+#include "ColonySim/Persona.h"
 #include "ColonySim/QuestTuning.h"
 #include "ColonySim/Travellers.h"
 #include "ColonySim/Events.h"
@@ -154,6 +155,7 @@ struct QuestSystemState {
     uint32_t next = 1;
     bool storyBegun = false;     // the story's first chapter has started (or was found to be missing)
     std::vector<FoundLog> logs;  // in the order they were found
+    PersonaState persona;        // the ship's persona, once the player has it (Persona.h)
     // What the errands leave behind: raids and jobs still to come, and the names of the places they asked for.
     std::vector<ErrandRaid> errandRaids;
     std::vector<ErrandDue> errandsDue;
@@ -296,6 +298,25 @@ public:
     // The player has opened a found log.
     bool readLog(const std::string& name, std::string& error);
 
+    // ---- The ship's persona (Persona.cpp, docs/design/persona.md) ---------------------------------
+
+    // The player has it from now on. False when there is one already or no such Personas def.
+    bool givePersona(const std::string& name);
+    // Its def; nullptr before it is found.
+    const Def* personaDef() const;
+    // What it can be asked now (topic ids, in the def's order): what has been asked once is on the page to read again.
+    std::vector<std::string> personaTopics() const;
+    // The player picks a topic. False, with a reason, if it isn't open. A topic with `starts` begins that quest.
+    bool askPersona(const std::string& topic, std::string& error);
+    // Its page has been looked at: nothing on it is new any more.
+    void heardPersona();
+    // Something it can comment on has happened (Sim::personaHears): "raid", "death"...
+    void personaNews(const std::string& what);
+    // Its words on what to do next, and the quest they are about (0 for none).
+    std::string personaNext(uint32_t& quest) const;
+    // A project the colony learns at once (a quest's `teaches`).
+    void setTeacher(std::function<void(const std::string&)> teacher) { teacher_ = std::move(teacher); }
+
     // Runs once a step: offers lapse, raids are sent when their time comes, active quests are checked for success or failure.
     void step();
 
@@ -338,6 +359,10 @@ private:
     int stepHave(const Def& def, size_t step) const;
     int stepNeed(const Def& def, size_t step) const;
     void stepStory(Quest& quest);
+    void stepPersona();
+    bool personaMet(const std::string& when) const;
+    bool personaOpen(const Def& def, const char* list, size_t i) const;
+    void personaSays(const Def& def, const std::string& id, bool heard);
     void finishStory(uint32_t id);
     void startFollowUp(const std::string& kind);
     void letter(const Def& def, const std::string& text, int kind, const Quest* quest);
@@ -367,6 +392,7 @@ private:
     HomeCounter homeCounter_;
     XpGiver xpGiver_;
     PointGiver pointGiver_;
+    std::function<void(const std::string&)> teacher_;
     ErrandSystem* errands_ = nullptr;
     std::function<bool()> busy_;
     std::vector<Event>* events_ = nullptr;

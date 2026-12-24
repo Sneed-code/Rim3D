@@ -136,6 +136,7 @@ struct SiteUse {
     Rot4 rot = Rot4::North;
     Entity entity = kNoEntity;
     bool used = false;
+    int64_t usedAt = 0;  // game second; a def with `use.becomes` is swapped for that a little later
 };
 
 struct SiteCaptive {

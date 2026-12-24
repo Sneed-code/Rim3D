@@ -224,9 +224,9 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     CHECK(places.asked["story.long_mercy"].home);
     const auto& clues = places.asked["story.long_mercy"].clues;
     CHECK(std::count_if(clues.begin(), clues.end(), [](const StorySiteAsk::Clue& c) { return !c.extra; }) == 3);
-    CHECK(std::count_if(clues.begin(), clues.end(), [](const StorySiteAsk::Clue& c) { return c.extra; }) == 9);
+    CHECK(std::count_if(clues.begin(), clues.end(), [](const StorySiteAsk::Clue& c) { return c.extra; }) == 12);
     STORY_REQUIRE(places.asked["story.long_mercy"].uses.size() == 1);
-    CHECK(places.asked["story.long_mercy"].uses[0].thing == "OrdoHistoria");
+    CHECK(places.asked["story.long_mercy"].uses[0].thing == "ShipCore");
     CHECK_FALSE(places.asked["story.long_mercy"].clues[0].text.empty());
     std::vector<Event> seen;
     storyRun(*sim, 1, &seen);
@@ -276,19 +276,19 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     // The voice in the wreck: until its chapter is done no talent can be learned; then there is a point, at level 1.
     chapter = sim->quests().storyQuest();
     STORY_REQUIRE(chapter != nullptr);
-    CHECK(chapter->kind == "Story_OrdoHistoria");
+    CHECK(chapter->kind == "Story_ShipCore");
     CHECK(snapshot.talents[0].shut);
     CHECK(snapshot.talents[0].pointsFree == 0);
     std::string why;
     CHECK_FALSE(sim->talents().spend(her, "SteadyAim", why));
     CHECK(why == sim->talents().rules().lockedText);
     storyRun(*sim, 12, &seen);
-    CHECK(sim->quests().storyQuest()->kind == "Story_OrdoHistoria");
+    CHECK(sim->quests().storyQuest()->kind == "Story_ShipCore");
     wreck.cluesRead.push_back("Pad_LongMercy_Galley");  // a pad goes into the log book and moves nothing on
-    wreck.used = {"ordo"};
+    wreck.used = {"core"};
     storyRun(*sim, 12, &seen);
     CHECK(storyHasLog(*sim, "Pad_LongMercy_Galley"));
-    CHECK(storyHasLog(*sim, "Log_LongMercy_Ordo"));
+    CHECK(storyHasLog(*sim, "Log_ShipCore"));
     CHECK(storySaw(seen, EventType::TalentPoint) == 1);
     sim->writeSnapshot(snapshot);
     CHECK_FALSE(snapshot.talents[0].shut);
@@ -485,12 +485,12 @@ TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the 
             CHECK(storyHasLog(sim, pad));
         }
 
-        // The Ordo Historia: she walks up to her, uses her once, and the chapter is done.
-        CHECK(sim.quests().storyQuest()->kind == "Story_OrdoHistoria");
+        // The ship's core: she walks up to it, uses it once, and the chapter is done.
+        CHECK(sim.quests().storyQuest()->kind == "Story_ShipCore");
         STORY_REQUIRE(site->uses.size() == 1);
-        const Entity ordo = site->uses[0].entity;
-        STORY_REQUIRE(sim.things().spawned(ordo));
-        const CellRect stands = sim.things().registry().get<Footprint>(ordo).rect();
+        const Entity core = site->uses[0].entity;
+        STORY_REQUIRE(sim.things().spawned(core));
+        const CellRect stands = sim.things().registry().get<Footprint>(core).rect();
         CHECK(std::any_of(site->rooms.begin(), site->rooms.end(), [&](const SiteRoomInfo& r) {
             return r.role == "record" && stands.minX >= r.rect.minX && stands.minY >= r.rect.minY && stands.minX + stands.sizeX <= r.rect.minX + r.rect.sizeX &&
                    stands.minY + stands.sizeY <= r.rect.minY + r.rect.sizeY;
@@ -502,31 +502,40 @@ TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the 
         std::vector<Event> seen;
         HandsOnCommand touch;
         touch.pawn = her;
-        touch.thing = ordo;
-        CHECK_FALSE(sim.jobs().planHandsOn(her, ordo, CellPos{}).ok());  // from the last page it is out of reach
+        touch.thing = core;
+        CHECK_FALSE(sim.jobs().planHandsOn(her, core, CellPos{}).ok());  // from the last page it is out of reach
         const int dx[4] = {0, 1, 0, -1};
         const int dy[4] = {1, 0, -1, 0};
         const int d = static_cast<int>(site->uses[0].rot);
         Position& at = sim.things().registry().get<Position>(her);
         at.x = static_cast<float>(stands.minX) + 1.0f + static_cast<float>(dx[d]) * 2.4f;
         at.y = static_cast<float>(stands.minY) + 1.0f + static_cast<float>(dy[d]) * 2.4f;
-        const HandsOnPlan plan = sim.jobs().planHandsOn(her, ordo, CellPos{});
+        const HandsOnPlan plan = sim.jobs().planHandsOn(her, core, CellPos{});
         INFO(plan.error);
         CHECK(plan.ok());
         CHECK(plan.kind == HandsOnKind::Use);
-        CHECK(plan.label == "put your hand on the machine");
+        CHECK(plan.label == "put your hand on the casing");
         sim.submit(touch);
         storyRun(sim, 1, &seen);
         STORY_REQUIRE(storySaw(seen, EventType::SiteThingUsed) == 1);
         CHECK(std::hypot(sim.things().registry().get<Position>(her).x - static_cast<float>(stands.minX) - 1.0f,
                          sim.things().registry().get<Position>(her).y - static_cast<float>(stands.minY) - 1.0f) == doctest::Approx(1.5f).epsilon(0.1));
-        CHECK_FALSE(sim.jobs().planHandsOn(her, ordo, CellPos{}).ok());  // once only
+        CHECK_FALSE(sim.jobs().planHandsOn(her, core, CellPos{}).ok());  // once only
         storyRun(sim, 12, &seen);
-        CHECK(sim.quests().storyDone("Story_OrdoHistoria"));
+        CHECK(sim.quests().storyDone("Story_ShipCore"));
         CHECK(sim.talents().pointsFree(her) == 1);
         CHECK(sim.talents().level(her) == 1);
         std::string error;
-        CHECK_FALSE(sim.construction().markDeconstruct(ordo, error));
+        CHECK_FALSE(sim.construction().markDeconstruct(core, error));
+        // A little later the empty housing stands there instead, and the persona has said hello.
+        CHECK(sim.things().spawned(core));
+        storyRun(sim, 90);
+        CHECK_FALSE(sim.things().spawned(core));
+        STORY_REQUIRE(sim.things().spawned(site->uses[0].entity));
+        CHECK(sim.things().registry().get<Thing>(site->uses[0].entity).def == storyDefs()->idOf("Things", "ShipCoreEmpty"));
+        CHECK_FALSE(sim.jobs().planHandsOn(her, site->uses[0].entity, CellPos{}).ok());
+        STORY_REQUIRE(sim.quests().personaDef() != nullptr);
+        CHECK(sim.quests().personaDef()->defName() == "Dunnage");
 
         // The far half: another tile, a few steps off, whose map is not made before somebody goes.
         const std::optional<SiteStatus> deck = sim.siteByKey("story.cold_deck");
@@ -738,10 +747,10 @@ TEST_CASE("story: a save from before the machine was in the wreck gets it, and t
     }
     // As it was when the cold deck came straight after the ship.
     QuestSystemState state = sim->quests().state();
-    std::erase_if(state.quests, [](const Quest& q) { return q.kind == "Story_OrdoHistoria"; });
+    std::erase_if(state.quests, [](const Quest& q) { return q.kind == "Story_ShipCore"; });
     sim->quests().state() = state;
     CHECK(sim->talents().shut());
     storyRun(*sim, 61);
     const auto& quests = sim->quests().state().quests;
-    CHECK(std::any_of(quests.begin(), quests.end(), [](const Quest& q) { return q.kind == "Story_OrdoHistoria" && q.state == QuestState::Active; }));
+    CHECK(std::any_of(quests.begin(), quests.end(), [](const Quest& q) { return q.kind == "Story_ShipCore" && q.state == QuestState::Active; }));
 }

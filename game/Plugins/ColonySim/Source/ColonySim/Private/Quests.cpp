@@ -833,6 +833,7 @@ void QuestSystem::step() {
     if (finishedStory != 0) {
         finishStory(finishedStory);
     }
+    stepPersona();
     if (errands_ != nullptr) {
         errands_->stepAll();  // may add an offer to the list
     }
@@ -904,6 +905,17 @@ void QuestSystem::hashState(StateHasher& h) const {
         h.add(log.name.data(), log.name.size());
         h.add(log.at);
         h.add(log.read);
+    }
+    const PersonaState& persona = state_.persona;
+    h.add(persona.name.data(), persona.name.size());
+    h.add(persona.quietUntil);
+    for (const PersonaSaid& s : persona.said) {
+        h.add(s.id.data(), s.id.size());
+        h.add(s.at);
+        h.add(s.heard);
+    }
+    for (const std::string& what : persona.happened) {
+        h.add(what.data(), what.size());
     }
 }
 

@@ -54,7 +54,7 @@ bool QuestSystem::storyDone(const std::string& kind) const {
 const Quest* QuestSystem::storyQuest() const {
     for (const Quest& q : state_.quests) {
         const Def* def = defs_.find("Quests", q.kind);
-        if (q.state == QuestState::Active && storyIsChapter(def) && !def->has("whenFound")) {
+        if (q.state == QuestState::Active && storyIsChapter(def) && !def->has("whenFound") && !def->flag("side")) {
             return &q;
         }
     }
@@ -471,6 +471,15 @@ void QuestSystem::finishStory(uint32_t id) {
         pointGiver_(points);
     }
     giveLogs(*def, "doneLogs");
+    for (size_t i = 0; teacher_ && researchDone_ && i < def->count("teaches"); ++i) {
+        if (const std::string project = def->textAt("teaches", i); !researchDone_(project)) {
+            teacher_(project);
+            break;
+        }
+    }
+    if (const std::string persona = def->text("persona"); !persona.empty()) {
+        givePersona(persona);
+    }
     letter(*def, def->text("doneText"), static_cast<int>(LetterKind::PositiveEvent), nullptr);
     // `quest` may move from here on: the list grows.
     for (size_t i = 0; i < def->count("then"); ++i) {
