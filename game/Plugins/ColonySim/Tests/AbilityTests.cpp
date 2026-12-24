@@ -1,6 +1,7 @@
 // Telekinesis, the ability bar's rules and the one law for whatever flies (sneed 2026-12-24, docs/design/abilities.md).
 
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -118,6 +119,7 @@ MindScene mindTestScene(uint64_t seed = 7, int size = 128) {
         }
     }
     s.caster = s.spawn("Human", 40, 40);
+    (void)s.sim->things().registry().get_or_emplace<Colonist>(s.caster);
     s.sim->step();
     s.sim->submit(DraftCommand{s.caster, true});
     s.order(AbilityAction::Grant);

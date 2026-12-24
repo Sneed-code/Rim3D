@@ -141,8 +141,13 @@ bool Sim::devGrant(Entity pawn, const std::string& key, bool on, std::string& wh
                 note(key, 100 + level);  // theirs already: it stays when the tick goes
                 return true;
             }
-            if (level < power->level && !resonance_->attune(pawn, power->level, why)) {
-                return false;
+            if (level < power->level) {
+                // A real rise in level brings a random power each; a tick brings only the one ticked.
+                const std::vector<DefId> before = now != nullptr ? now->powers : std::vector<DefId>{};
+                if (!resonance_->attune(pawn, power->level, why)) {
+                    return false;
+                }
+                reg.get<Attunement>(pawn).powers = before;
             }
             if (!resonance_->knows(pawn, power->def) && !resonance_->learn(pawn, power->def, why)) {
                 return false;
@@ -152,14 +157,31 @@ bool Sim::devGrant(Entity pawn, const std::string& key, bool on, std::string& wh
             at.strain = 0.0f;
             note(key, level);
         } else {
-            if (!undo(key, was) || was < 100) {
-                if (Attunement* at = reg.try_get<Attunement>(pawn)) {
-                    at->powers.erase(std::remove(at->powers.begin(), at->powers.end(), power->def), at->powers.end());
-                    if (at->powers.empty() && was == 0) {
-                        std::string ignored;
-                        resonance_->attune(pawn, 0, ignored);
+            const bool ticked = undo(key, was);
+            if (ticked && was >= 100) {
+                return true;
+            }
+            Attunement* at = reg.try_get<Attunement>(pawn);
+            if (at == nullptr) {
+                return true;
+            }
+            at->powers.erase(std::remove(at->powers.begin(), at->powers.end(), power->def), at->powers.end());
+            // The level goes back once the last ticked power is gone, in whatever order they go.
+            bool more = false;
+            const auto left = abilities_->states().find(pawn);
+            if (ticked && left != abilities_->states().end()) {
+                for (auto& [what, from] : left->second.granted) {
+                    if (what.rfind("power:", 0) == 0 && from < 100) {
+                        from = std::min(from, was);
+                        more = true;
                     }
                 }
+            }
+            if (!more && was == 0 && at->powers.empty()) {
+                std::string ignored;
+                resonance_->attune(pawn, 0, ignored);
+            } else if (!more && was > 0) {
+                at->level = was;
             }
         }
         return true;

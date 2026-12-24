@@ -524,13 +524,23 @@ float FlungSystem::strikePawn(Entity pawn, int part, const Blow& blow, Rng& rng)
 
 float FlungSystem::shoveLoose(float x, float y, float z, int level, float reach, const Blow& blow) {
     entt::registry& reg = things_.registry();
+    // Over the whole stretch it covers this step: a hard throw goes more than a metre in one.
+    const float dx = blow.vx * kFlungDt;
+    const float dy = blow.vy * kFlungDt;
+    const float dz = blow.vz * kFlungDt;
+    const float way = dx * dx + dy * dy;
     const int r = 1 + static_cast<int>(reach);
-    const CellPos c0{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), level};
+    const auto cellOf = [](float v) { return static_cast<int>(std::floor(v)); };
+    const int x0 = cellOf(std::min(x, x + dx)) - r;
+    const int x1 = cellOf(std::max(x, x + dx)) + r;
+    const int y0 = cellOf(std::min(y, y + dy)) - r;
+    const int y1 = cellOf(std::max(y, y + dy)) + r;
     Entity best = kNoEntity;
+    float bestT = 2.0f;
     float bestD = 1.0e9f;
-    for (int dy = -r; dy <= r; ++dy) {
-        for (int dx = -r; dx <= r; ++dx) {
-            const CellPos cell{c0.x + dx, c0.y + dy, level};
+    for (int cy = y0; cy <= y1; ++cy) {
+        for (int cx = x0; cx <= x1; ++cx) {
+            const CellPos cell{cx, cy, level};
             if (!map_.inBounds(cell)) {
                 continue;
             }
@@ -541,12 +551,17 @@ float FlungSystem::shoveLoose(float x, float y, float z, int level, float reach,
                 const Position& at = reg.get<Position>(item);
                 const float ax = at.x - x;
                 const float ay = at.y - y;
+                if (ax * dx + ay * dy <= 0.0f) {
+                    continue;
+                }
                 float hx = 0.0f, hy = 0.0f, hz = 0.0f;
                 halfSize(item, hx, hy, hz);
-                const float d = std::sqrt(ax * ax + ay * ay);
+                const float t = std::min(1.0f, (ax * dx + ay * dy) / way);
+                const float d = std::sqrt((ax - t * dx) * (ax - t * dx) + (ay - t * dy) * (ay - t * dy));
                 const float top = map_.heightAt(at.x, at.y, level) + 2.0f * hz;
-                if (d < reach + std::max(hx, hy) && z < top + reach && ax * blow.vx + ay * blow.vy > 0.0f && d < bestD) {
+                if (d < reach + std::max(hx, hy) && z + t * dz < top + reach && (t < bestT || (t == bestT && d < bestD))) {
                     best = item;
+                    bestT = t;
                     bestD = d;
                 }
             }
@@ -564,8 +579,8 @@ float FlungSystem::shoveLoose(float x, float y, float z, int level, float reach,
     const Position at = reg.get<Position>(best);
     // Pushed off along the line between the two as much as along the blow, and a little up.
     const float d = std::max(0.05f, bestD);
-    const float ux = 0.6f * blow.vx / speed + 0.4f * (at.x - x) / d;
-    const float uy = 0.6f * blow.vy / speed + 0.4f * (at.y - y) / d;
+    const float ux = 0.6f * blow.vx / speed + 0.4f * (at.x - x - bestT * dx) / d;
+    const float uy = 0.6f * blow.vy / speed + 0.4f * (at.y - y - bestT * dy) / d;
     if (!fling(best, ux * given, uy * given, std::min(4.0f, 0.3f * given), blow.by)) {
         return 1.0f;
     }
