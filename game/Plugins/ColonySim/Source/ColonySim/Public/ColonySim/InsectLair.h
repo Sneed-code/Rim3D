@@ -70,6 +70,10 @@ struct LairProp {
     float nx = 0.0f, ny = 0.0f;  // away from the wall it leans on (0, 0: free)
     float yawDeg = 0.0f, scale = 1.0f;
     uint32_t seed = 0;
+    bool cold = false;          // a Glow: a sac of pale green light in the hide of a wall, `z` its own height
+    bool gone = false;          // broken: nothing of it is left
+    int firstSolid = 0, solidCount = 0;  // the cells it fills, in InsectLair::solids()
+    float deep = 0.0f;          // how far in from the wall it stood when made: dig that wall away and it falls
 };
 
 struct COLONY_API LairRules {
@@ -160,6 +164,22 @@ public:
     CellRect bounds() const { return bounds_; }
     // Cells an egg clutch, a cocoon, a comb or a rib of resin fills, and how tall it is (Cover.h): nobody walks through them.
     const std::vector<std::pair<CellPos, uint8_t>>& solids() const { return solids_; }
+
+    // What becomes of it in play (docs/design/insect-lair.md "Everything breaks"). Map and Mineables decide when; saves keep
+    // what they did, and doing it again in any order gives the same lair.
+    // A wall cell opened: the fields round it make way and one can stand there.
+    void dig(int x, int y);
+    bool dug(int x, int y) const;
+    // Whether a wall cell may ever be opened: not at the plan's edge, nor beside the way in, which holds up the crater.
+    bool canDig(int x, int y) const;
+    void breakProp(size_t prop);
+    // The hive's hide on a cell torn off, 0 to 255.
+    void setCut(int x, int y, uint8_t cut);
+    uint8_t cutOf(int x, int y) const;
+    float cutAt(float x, float y) const;  // smooth between cells, 0 to 1
+    // Goes up when what is drawn of a block (LairMesh.h) changes, and when a prop is gone.
+    uint32_t blockVersion(const CellRect& block) const;
+    uint32_t propsVersion() const { return propsVersion_; }
     // Whether a point (metres; `z` in the ground's own heights) is in the lair's air, under the earth: what is heard there is
     // the nest, not the forest above it.
     bool under(float x, float y, float z) const {
@@ -197,7 +217,12 @@ private:
     CellRect bounds_{};
     int across_ = 0, down_ = 0;
     std::vector<float> in_, floor_, high_, half_;
-    std::vector<uint8_t> cell_;  // over bounds_, 1 where one can stand
+    std::vector<uint8_t> cell_;  // over bounds_, 1 where one can stand, 2 where somebody dug to stand
+    std::vector<uint8_t> cut_;   // over bounds_, empty while nothing is torn
+    void touch(int x, int y);
+    void easeEarth();
+    std::vector<uint32_t> blocks_;  // versions, kLairBlock cells a side
+    uint32_t propsVersion_ = 0;
 };
 
 }  // namespace colony

@@ -249,10 +249,8 @@ LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
         [&](float x, float y) { return lair.pastSeam(x, y) >= -0.55f; });
 }
 
-namespace {
-
-// Sacs of cold light in the hive's hide, high on the walls where it breeds: clusters, never in a walker's way.
-void lairSacs(const InsectLair& lair, std::vector<LairPiece>& out) {
+// Clusters in the hive's hide, never in a walker's way.
+void lairPlaceSacs(const InsectLair& lair, std::vector<LairProp>& out) {
     const CellRect b = lair.bounds();
     const size_t before = out.size();
     for (size_t r = 0; r < lair.rooms().size(); ++r) {
@@ -283,40 +281,41 @@ void lairSacs(const InsectLair& lair, std::vector<LairPiece>& out) {
                 continue;  // that was the ceiling, not a wall
             }
             z = std::max(z, lair.floorAt(x, y) + 2.3f);  // the floor may climb toward the wall
-            LairPiece q;
+            LairProp q;
             q.kind = LairPropKind::Glow;
             q.cold = true;
-            q.name = std::string("LK_sac_") + static_cast<char>('A' + k % 3);
             q.x = x;
             q.y = y;
             q.z = z;
             q.room = static_cast<int>(r);
+            q.nx = gx / len;
+            q.ny = gy / len;
             q.scale = 0.75f + 0.55f * lairMeshHash(k, static_cast<int>(r), 84);
-            q.scaleUp = q.scale;
-            q.yawDeg = std::atan2(gy, gx) * 57.29578f + 90.0f;
-            const bool apart = std::none_of(out.begin() + static_cast<std::ptrdiff_t>(before), out.end(), [&](const LairPiece& o) {
+            q.seed = static_cast<uint32_t>(k);
+            const bool apart = std::none_of(out.begin() + static_cast<std::ptrdiff_t>(before), out.end(), [&](const LairProp& o) {
                 return (o.x - q.x) * (o.x - q.x) + (o.y - q.y) * (o.y - q.y) < 1.5f * 1.5f;
             });
             if (apart) {
-                out.push_back(std::move(q));
+                out.push_back(q);
                 ++made;
             }
         }
     }
 }
 
-}  // namespace
-
 std::vector<LairPiece> lairPieces(const InsectLair& lair) {
     std::vector<LairPiece> out;
     out.reserve(lair.props().size());
-    for (const LairProp& p : lair.props()) {
-        if (p.kind == LairPropKind::Mound || p.kind == LairPropKind::Loot || p.kind == LairPropKind::Column) {
+    for (size_t i = 0; i < lair.props().size(); ++i) {
+        const LairProp& p = lair.props()[i];
+        if (p.gone || p.kind == LairPropKind::Mound || p.kind == LairPropKind::Loot || p.kind == LairPropKind::Column) {
             continue;  // buildings, items, and part of the lair's own shape
         }
         LairPiece q;
         q.kind = p.kind;
-        q.name = std::string("LK_") + lairPropName(p.kind) + "_" + static_cast<char>('A' + static_cast<int>(p.seed % 3u));
+        q.cold = p.cold;
+        q.prop = static_cast<int>(i);
+        q.name = std::string("LK_") + (p.cold ? "sac" : lairPropName(p.kind)) + "_" + static_cast<char>('A' + static_cast<int>(p.seed % 3u));
         q.x = p.x;
         q.y = p.y;
         q.z = p.z;
@@ -339,7 +338,6 @@ std::vector<LairPiece> lairPieces(const InsectLair& lair) {
         }
         out.push_back(std::move(q));
     }
-    lairSacs(lair, out);
     return out;
 }
 

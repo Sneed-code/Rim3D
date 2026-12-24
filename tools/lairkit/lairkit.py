@@ -12,6 +12,7 @@ import sys
 
 import bpy
 import mathutils
+import mathutils.kdtree
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -495,6 +496,152 @@ def root(k, count):
         grow((math.cos(a) * r, math.sin(a) * r, 0.10), (math.cos(a) * 0.35, math.sin(a) * 0.35, -1), 0.95 if i == 0 else k.rng.uniform(0.35, 0.8), k.rng.uniform(0.014, 0.032), 2)
 
 
+def patch(k, kind, wide, high, seed, reach=5, sunk=0.07, step=80, heap=False):
+    """A thin low skin on the floor with a wandering outline whose edge goes under the ground. heap: it climbs to its back (+y),
+    where a wall is."""
+    u, v = np.meshgrid(np.linspace(-1, 1, step), np.linspace(-1, 1, step))
+    p = np.stack([u.ravel() * wide, v.ravel() * wide * (0.62 if heap else 1), 0 * u.ravel()], 1)
+    d = np.hypot(u.ravel(), np.where(heap & (v.ravel() > 0), 0.4, 1.0) * v.ravel())
+    a = np.arctan2(v.ravel(), u.ravel())
+    edge = 0.74 + 0.10 * np.cos(a * reach + seed) + 0.08 * np.cos(a * (reach * 2 + 1) + seed * 2) + 0.16 * C.fbm(p, wide * 0.5, seed, 3)
+    t = np.clip(1 - d / edge, 0, 1)
+    rise = np.clip(0.35 + 0.65 * v.ravel(), 0.05, 1) if heap else 1.0
+    p[:, 2] = high * t ** 0.6 * rise * (1 + 0.45 * C.fbm(p, 0.16, seed + 1, 4)) - sunk * np.clip(1 - t / 0.10, 0, 1)
+    keep = t > 0
+    fs = [q for j in range(step - 1) for i in range(step - 1) for q in [(j * step + i, j * step + i + 1, (j + 1) * step + i + 1, (j + 1) * step + i)] if any(keep[w] for w in q)]
+    k.add(p, fs, kind, smooth=True)
+    tree = mathutils.kdtree.KDTree(len(p))
+    for i, q in enumerate(p):
+        tree.insert((q[0], q[1], 0), i)
+    tree.balance()
+    return lambda x, y: float(p[tree.find((x, y, 0))[1], 2])
+
+
+def scatter(k, wide, power=0.6):
+    a, r = k.rng.random() * math.tau, wide * k.rng.random() ** power
+    return math.cos(a) * r, math.sin(a) * r
+
+
+def crumbs(k, n):
+    """What feet have broken off the walls: earth in crumbs and clods, a few stones, a rootlet."""
+    top = patch(k, "soil", 0.60, 0.030, k.rng.randrange(999))
+    knots = [scatter(k, 0.32) for _ in range(3)]
+    for i in range(n):
+        x, y = knots[i % 3]
+        x, y = x + k.rng.gauss(0, 0.13), y + k.rng.gauss(0, 0.13)
+        if math.hypot(x, y) > 0.56:
+            continue
+        r = 0.007 + 0.050 * k.rng.random() ** 4
+        k.stone((x, y, max(0.0, top(x, y)) + r * 0.30), r, "rock" if i % 9 == 0 else "soil", (1, k.rng.uniform(0.65, 1), k.rng.uniform(0.5, 0.85)))
+    for _ in range(2):
+        x, y = scatter(k, 0.35)
+        w = k.rng.random() * math.tau
+        tube(k, [(x, y, 0.02), (x + math.cos(w) * 0.10, y + math.sin(w) * 0.10, 0.045), (x + math.cos(w + 0.6) * 0.22, y + math.sin(w + 0.6) * 0.22, 0.012)], [0.005, 0.004, 0.002], "root", 7, 0.2)
+
+
+def heap(k, n):
+    """Earth come down from a wall (+y), lying against its foot: the fine stuff above, the big clods rolled out in front."""
+    top = patch(k, "soil", 0.95, 0.34, k.rng.randrange(999), 4, 0.10, 96, True)
+    for i in range(n):
+        q = k.rng.random()
+        x, y = k.rng.gauss(0, 0.36), 0.36 - 0.92 * q ** 0.8
+        if abs(x) > 0.85 or (x / 0.95) ** 2 + (min(0, y) / 0.62) ** 2 > 0.98:
+            continue
+        r = 0.010 + (0.020 + 0.085 * q) * k.rng.random() ** 3
+        k.stone((x, y, max(0.0, top(x, y)) + r * 0.22), r, "rock" if i % 8 == 0 else "soil", (1, k.rng.uniform(0.65, 1), k.rng.uniform(0.55, 0.9)))
+
+
+def shreds(k, plates, legs):
+    """Bits of shed shell trodden about: flakes, claws, joints, a torn egg skin."""
+    for i in range(plates):
+        x, y = scatter(k, 0.42)
+        s = k.rng.uniform(0.25, 0.50)
+        plate(k, (x, y, 0.012 + 0.02 * s), (k.rng.uniform(-0.25, 0.25) + (math.pi if i % 2 else 0), k.rng.uniform(-0.2, 0.2), k.rng.random() * 6.28), 0.42 * s, 0.15 * s, 0.10 * s, k.rng.randrange(999))
+    for i in range(legs):
+        x, y = scatter(k, 0.42)
+        w = k.rng.random() * math.tau
+        long, r = k.rng.uniform(0.07, 0.17), k.rng.uniform(0.008, 0.016)
+        tube(k, [(x, y, r * 0.7), (x + math.cos(w) * long * 0.5, y + math.sin(w) * long * 0.5, r * 1.5), (x + math.cos(w + 0.3) * long, y + math.sin(w + 0.3) * long, r * 0.4)],
+             [r * 0.9, r * 1.1, r * (0.12 if i % 2 else 0.8)], "chitin", 12, 0.12)
+    for i in range(34):  # flakes, each a little dished
+        x, y = scatter(k, 0.52, 0.7)
+        s, w = k.rng.uniform(0.012, 0.042), k.rng.random() * math.tau
+        rim = [(x + math.cos(w + q * math.tau / 7) * s * k.rng.uniform(0.6, 1.1), y + math.sin(w + q * math.tau / 7) * s * k.rng.uniform(0.5, 0.9), k.rng.uniform(0.004, 0.012) + s * 0.2) for q in range(7)]
+        o = k.add(np.array(rim + [(x, y, 0.002)]), [(q, (q + 1) % 7, 7) for q in range(7)], "chitin", smooth=True)
+        m = o.modifiers.new("t", "SOLIDIFY")
+        m.thickness = 0.003
+        C.apply(o)
+
+
+def puddle(k, bubbles):
+    """Slime that has run together: a thick skin with a round edge, bubbles in it, strings drawn out of it."""
+    seed = k.rng.randrange(999)
+    step, wide = 110, 0.52
+    u, v = np.meshgrid(np.linspace(-1, 1, step), np.linspace(-1, 1, step))
+    p = np.stack([u.ravel() * wide, v.ravel() * wide, 0 * u.ravel()], 1)
+    a = np.arctan2(p[:, 1], p[:, 0])
+    edge = 0.66 + 0.13 * np.cos(a * 3 + seed) + 0.09 * np.cos(a * 5 + seed * 2) + 0.14 * C.fbm(p, 0.35, seed, 3)
+    t = np.clip((1 - np.hypot(u.ravel(), v.ravel()) / edge) / 0.16, 0, 1)
+    p[:, 2] = 0.020 * np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)) + 0.004 * C.fbm(p, 0.12, seed + 1, 3) * t - 0.055 * (t <= 0)
+    fs = [q for j in range(step - 1) for i in range(step - 1) for q in [(j * step + i, j * step + i + 1, (j + 1) * step + i + 1, (j + 1) * step + i)] if any(t[w] > 0 for w in q)]
+    k.add(p, fs, "pool", smooth=True)
+    for i in range(bubbles):
+        x, y = scatter(k, 0.27)
+        r = 0.006 + 0.026 * k.rng.random() ** 2.5
+        k.lathe([(0.016 - 0.3 * r + r * math.sin(q * math.pi / 2), max(0.0004, r * math.cos(q * math.pi / 2))) for q in np.linspace(0, 1, 10)], "pool", 18, at=(x, y, 0))
+    for i in range(5):
+        w, r = k.rng.random() * math.tau, k.rng.uniform(0.18, 0.30)
+        x, y = math.cos(w) * r, math.sin(w) * r
+        far = r + k.rng.uniform(0.14, 0.24)
+        tube(k, [(x, y, 0.012), (math.cos(w) * (r + far) / 2, math.sin(w) * (r + far) / 2, 0.010), (math.cos(w + 0.1) * far, math.sin(w + 0.1) * far, 0.003)], [0.030, 0.014, 0.008], "pool", 12, 0.2, flat=0.5)
+
+
+def hair(k, count):
+    """Hair roots through the ceiling: fine, tangled, hung with earth. Hangs from the origin, two feet long."""
+    for i in range(count):
+        a, r = k.rng.random() * math.tau, 0.26 * math.sqrt(k.rng.random())
+        p, w = V((math.cos(a) * r, math.sin(a) * r, 0.08)), V((k.rng.gauss(0, 0.25), k.rng.gauss(0, 0.25), -1))
+        long, thick = 0.62 * k.rng.uniform(0.25, 1) ** 1.3, k.rng.uniform(0.0016, 0.0050)
+        pts = [tuple(p)]
+        for _ in range(9):
+            w = (w + V((k.rng.gauss(0, 0.30), k.rng.gauss(0, 0.30), -0.12))).normalized()
+            p = p + w * (long + 0.08) / 9
+            pts.append(tuple(p))
+        tube(k, pts, [thick * (1 - 0.85 * q / 9) for q in range(10)], "root", 6, 0.25, step=0.02)
+        for q in range(2, 8):
+            if k.rng.random() < 0.45:
+                s = V((k.rng.gauss(0, 1), k.rng.gauss(0, 1), -0.5)).normalized() * long * k.rng.uniform(0.08, 0.25)
+                e = V(pts[q]) + s
+                tube(k, [pts[q], tuple(V(pts[q]) + s * 0.5 + V((0, 0, 0.01))), tuple(e)], [thick * 0.45, thick * 0.35, 0.0006], "root", 5, 0.2, step=0.02)
+        if i % 5 == 0:  # a crumb of earth it has kept hold of
+            q = k.rng.randrange(3, 8)
+            k.stone(pts[q], k.rng.uniform(0.008, 0.022), "soil", (0.8, 0.8, 1))
+    patch(k, "soil", 0.40, -0.035, k.rng.randrange(999), 5, -0.06, 50)
+
+
+def warts(k, count):
+    """What buds out of the hide: fleshy cones with a wet mouth, bristles between them."""
+    mat_of_resin(k, 0.44, 0.06, 5)
+    placed = []
+    for i in range(count):
+        for _ in range(200):
+            r = k.rng.uniform(0.022, 0.060) * (1.35 if i < 2 else 1)
+            x, y = scatter(k, 0.25)
+            if all(math.dist((x, y), q[:2]) > (r + q[2]) * 0.85 for q in placed):
+                break
+        else:
+            continue
+        placed.append((x, y, r))
+        high = r * k.rng.uniform(1.0, 1.9)
+        out = [(0.02 + high * z, r * w) for z, w in ((0.0, 1.45), (0.12, 1.18), (0.35, 0.98), (0.62, 0.84), (0.84, 0.70), (0.96, 0.58), (1.0, 0.46))]
+        k.lathe(out + [(0.02 + high * z, r * w) for z, w in ((0.95, 0.35), (0.80, 0.30), (0.62, 0.27))], "resin", 26, at=(x, y, 0), flute=0.07)
+        k.lathe([(0.02 + high * z, r * w) for z, w in ((0.70, 0.31), (0.74, 0.22), (0.76, 0.10), (0.765, 0.004))], "jelly", 16, at=(x, y, 0))
+    for i in range(46):
+        x, y = scatter(k, 0.33)
+        w, long = k.rng.random() * math.tau, k.rng.uniform(0.04, 0.13)
+        tube(k, [(x, y, 0.02), (x + math.cos(w) * long * 0.2, y + math.sin(w) * long * 0.2, 0.03 + long * 0.6), (x + math.cos(w) * long * 0.6, y + math.sin(w) * long * 0.6, 0.03 + long)], [0.0028, 0.0018, 0.0005], "chitin", 5, step=0.02)
+
+
 # name: (seed, bake size as a share of `size`, maker, melt at this voxel size or 0, skin roughness), as cavekit's
 C.KIT.clear()
 C.KIT.update({
@@ -508,6 +655,13 @@ C.KIT.update({
     "LK_glow_A": (71, .5, lambda k: glow(k, 4), 0, 0), "LK_glow_B": (72, .5, lambda k: glow(k, 6), 0, 0), "LK_glow_C": (73, .5, lambda k: glow(k, 3), 0, 0),
     "LK_sac_A": (91, 1, lambda k: sac(k, 6), 0, 0), "LK_sac_B": (92, 1, lambda k: sac(k, 4), 0, 0), "LK_sac_C": (94, 1, lambda k: sac(k, 9), 0, 0),
     "LK_root_A": (81, .5, lambda k: root(k, 5), 0, 0), "LK_root_B": (82, .5, lambda k: root(k, 3), 0, 0), "LK_root_C": (83, .5, lambda k: root(k, 7), 0, 0),
+    # Litter (LairMesh.h lairLitter).
+    "LK_crumbs_A": (101, .5, lambda k: crumbs(k, 90), 0, 0), "LK_crumbs_B": (102, .5, lambda k: crumbs(k, 60), 0, 0), "LK_crumbs_C": (103, .5, lambda k: crumbs(k, 120), 0, 0),
+    "LK_heap_A": (111, 1, lambda k: heap(k, 170), 0, 0), "LK_heap_B": (112, 1, lambda k: heap(k, 120), 0, 0), "LK_heap_C": (113, 1, lambda k: heap(k, 210), 0, 0),
+    "LK_shreds_A": (121, .5, lambda k: shreds(k, 4, 5), 0, 0), "LK_shreds_B": (122, .5, lambda k: shreds(k, 2, 9), 0, 0), "LK_shreds_C": (123, .5, lambda k: shreds(k, 6, 3), 0, 0),
+    "LK_puddle_A": (131, .5, lambda k: puddle(k, 16), 0, 0), "LK_puddle_B": (132, .5, lambda k: puddle(k, 28), 0, 0), "LK_puddle_C": (133, .5, lambda k: puddle(k, 9), 0, 0),
+    "LK_hair_A": (141, .5, lambda k: hair(k, 26), 0, 0), "LK_hair_B": (142, .5, lambda k: hair(k, 16), 0, 0), "LK_hair_C": (143, .5, lambda k: hair(k, 36), 0, 0),
+    "LK_warts_A": (151, .5, lambda k: warts(k, 13), 0, 0), "LK_warts_B": (152, .5, lambda k: warts(k, 8), 0, 0), "LK_warts_C": (153, .5, lambda k: warts(k, 18), 0, 0),
 })
 
 # --- Surfaces -------------------------------------------------------------------------------------------------------
@@ -515,7 +669,7 @@ _stone_paint = C.paint
 
 
 def paint(m, kind, N, big):
-    if kind not in ("resin", "egg", "silk", "wax", "jelly", "chitin", "bone", "pod", "sac", "slime", "root"):
+    if kind not in ("resin", "egg", "silk", "wax", "jelly", "chitin", "bone", "pod", "sac", "slime", "pool", "root"):
         return _stone_paint(m, kind, N, big)
     n = N(m)
     bsdf = next(x for x in n.n if x.type == "BSDF_PRINCIPLED")
@@ -567,12 +721,16 @@ def paint(m, kind, N, big):
         rough = n.math("ADD", n.math("SUBTRACT", n.ramp(cloud(0.05, 7), 0.35, 0.65, 0.17, 0.38), n.math("MULTIPLY", slick, 0.12)), n.math("MULTIPLY", soil, 0.4), clamp=True)
         height = n.math("ADD", n.math("MULTIPLY", flow, 1.3), n.math("ADD", n.math("MULTIPLY", scan("Leather037", "height"), 0.55), n.math("MULTIPLY", soil, 0.5)))
         depth = 0.007
-    elif kind == "slime":  # what hangs from the ceiling: thick, clear-ish, green-yellow, dark where it holds on
+    elif kind in ("slime", "pool"):  # what hangs from the ceiling: thick, clear-ish, green-yellow, dark where it holds on
         z = n.add("ShaderNodeSeparateXYZ")
         n.link(where, z.inputs[0])
         base = n.mix(n.ramp(cloud(0.05, 6), 0.38, 0.62), (0.215, 0.225, 0.090), (0.110, 0.098, 0.036))
         base = n.mix(n.math("MULTIPLY", n.ramp(cloud(0.018, 6, 0.6, (1, 1, 0.2)), 0.50, 0.64), 0.5), base, (0.330, 0.325, 0.185))
-        base = n.mix(n.ramp(z.outputs[2], -0.28, 0.02, 0.0, 0.9), base, (0.040, 0.022, 0.021))
+        if kind == "slime":
+            base = n.mix(n.ramp(z.outputs[2], -0.28, 0.02, 0.0, 0.9), base, (0.040, 0.022, 0.021))
+        else:  # lying: thin at its edge, where the floor shows through, with grit and shell dust in it
+            base = n.mix(n.ramp(z.outputs[2], 0.004, 0.022, 0.85, 0.0), base, (0.070, 0.050, 0.028))
+            base = n.mix(n.math("MULTIPLY", n.ramp(cloud(0.008, 5), 0.62, 0.70), 0.6), base, (0.055, 0.036, 0.020))
         rough = n.ramp(cloud(0.03, 6), 0.38, 0.62, 0.05, 0.16)
         height, depth = n.math("ADD", cloud(0.030, 6, 0.6, (1, 1, 0.25)), n.math("MULTIPLY", scan("Leather021", "height"), 0.3)), 0.004
     elif kind == "sac":  # a taut skin lit from inside, cold: bright in the middle, a net of dark veins over it

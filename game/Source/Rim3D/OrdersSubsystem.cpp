@@ -3901,6 +3901,8 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 			FVector(0.0, 1.0, 0.0), false);
 		++Drawn;
 	};
+	const colony::Map& Map = Bridge.GetSim()->map();
+	const int32 TopShown = ULevelsSubsystem::TopShownLevel(World);
 	for (const colony::DesignationView& Mark : Snapshot.designations)
 	{
 		if (Drawn >= 4000)
@@ -3920,7 +3922,14 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 		}
 		if (Color)
 		{
-			Ring(Mark.cell.x, Mark.cell.y, OrdCellTopCm(Bridge, Mark.cell.x, Mark.cell.y) + 8.0, *Color, 38.0f);
+			const bool bDeep = Mark.cell.level == colony::Map::kDeepLevel;
+			if (bDeep != (TopShown == colony::Map::kDeepLevel))
+			{
+				continue;  // in the insect lair, seen when looking into it, and only then
+			}
+			const double Top = bDeep ? Bridge.GetWorldOrigin().Z + Map.lair().floorAt(static_cast<float>(Mark.cell.x) + 0.5f, static_cast<float>(Mark.cell.y) + 0.5f) * 100.0
+									 : OrdCellTopCm(Bridge, Mark.cell.x, Mark.cell.y);
+			Ring(Mark.cell.x, Mark.cell.y, Top + 8.0, *Color, 38.0f);
 		}
 	}
 	// A building marked to be taken down has no ring of its own (sneed 2026-12-05): its selection ring turns red while it

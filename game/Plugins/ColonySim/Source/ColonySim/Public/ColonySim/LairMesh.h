@@ -47,8 +47,11 @@ struct LairPiece {
     float yawDeg = 0.0f;                    // the piece's back (its +y) turned to the wall it leans on
     float scale = 1.0f, scaleUp = 1.0f;     // across, and up: a rib or a strand reaches the ceiling
     int room = -1;
+    int prop = -1;                          // InsectLair::props(): once that is gone, so is this
     bool cold = false;                      // a Glow whose light is the pale green of the wall sacs, not the pods' amber
 };
+// Puts sacs of cold light high on the walls where the hive breeds: the last part of a lair's plan.
+void lairPlaceSacs(const InsectLair& lair, std::vector<LairProp>& props);
 COLONY_API std::vector<LairPiece> lairPieces(const InsectLair& lair);
 // The earth over the mouth of its tunnel, one rounded mass with the way in cut through it: it closes the gap between the crater's side and the tunnel's roof. Seen from above,
 // so its triangles are counter-clockwise from outside.

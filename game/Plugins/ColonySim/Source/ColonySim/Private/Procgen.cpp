@@ -71,9 +71,12 @@ bool Procgen::shapeLand(Map& map, Mineables& mineables, Plants& plants, TerrainD
     return true;
 }
 
-void Procgen::placeSolids(Map& map) const {
+void Procgen::placeSolids(Map& map, Mineables& mineables) const {
     for (const Solid& s : solids_) {
         map.setStandingSolid(map.cellAt(s.cell), s.radius);
+        if (s.column) {
+            mineables.placeColumn(map.cellAt(s.cell), defs_);
+        }
     }
     if (!solids_.empty()) {
         refreshTrunkSteps(map, 0, 0, map.width() - 1, map.height() - 1);
@@ -381,7 +384,6 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
             const caves::PropDef& kind = rules.props_[p.kind_];
             ProcPiece piece;
             piece.kind = dress_.kind(kind.kind_, kind.meshPath_);
-            piece.hold = p.blocksWalk_ ? ProcPiece::Hold::Fixed : ProcPiece::Hold::Ground;
             piece.flags = p.flags_;
             piece.moss = p.moss_;
             piece.wet = p.wet_;
@@ -391,6 +393,23 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
             piece.y = p.y_;
             piece.z = p.z_;
             piece.yawDeg = p.yawDeg_;
+            const CellPos own{static_cast<int>(std::floor(p.x_)), static_cast<int>(std::floor(p.y_)), 0};
+            const bool stone = kind.kind_.rfind("Cave_", 0) == 0;
+            piece.hold = p.blocksWalk_ ? (stone ? ProcPiece::Hold::Column : ProcPiece::Hold::Fixed)
+                         : map.inBounds(own) && map.roof(own) != Roof::None ? ProcPiece::Hold::Cave
+                                                                            : ProcPiece::Hold::Ground;
+            if (kind.kind_.rfind("Cave_Wall", 0) == 0 || kind.kind_.rfind("Cliff_", 0) == 0) {
+                // The rock behind it: its back is its +y.
+                const float turn = p.yawDeg_ * 0.0174533f;
+                for (const float back : {0.0f, 0.5f, 1.0f, 1.5f}) {
+                    const CellPos behind{static_cast<int>(std::floor(p.x_ - std::sin(turn) * back)), static_cast<int>(std::floor(p.y_ + std::cos(turn) * back)), 0};
+                    if (map.inBounds(behind) && map.terrain(behind) == Terrain::Rock) {
+                        piece.hold = ProcPiece::Hold::Rock;
+                        piece.holder = map.index(behind);
+                        break;
+                    }
+                }
+            }
             piece.leanDeg = p.leanDeg_;
             // A cave piece says how big it is in metres; what is drawn wants how many times its model's own size.
             piece.sx = p.sx_ / std::max(0.01f, kind.sizeX_);
@@ -400,7 +419,7 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
             const CellPos c{static_cast<int>(std::floor(p.x_)), static_cast<int>(std::floor(p.y_)), 0};
             if (p.blocksWalk_ && map.inBounds(c)) {
                 const float reach = 0.5f * std::min(p.sx_, p.sy_);
-                solids_.push_back(Solid{map.index(c), std::clamp(reach, 0.15f, 0.45f)});
+                solids_.push_back(Solid{map.index(c), std::clamp(reach, 0.15f, 0.45f), kind.kind_.rfind("Cave_", 0) == 0});
             }
         }
     }

@@ -1468,6 +1468,94 @@ void Map::setStandingSolid(CellPos c, float radius) {
     setTrunk(c, 0.0f);
 }
 
+void Map::clearStandingSolid(CellPos c) {
+    if (hasStandingSolid(c)) {
+        standing_.erase(index(c));
+        setTrunk(c, 0.0f);
+    }
+}
+
+bool Map::canDigDeep(CellPos c) const {
+    if (c.level != kDeepLevel || !inBounds(c) || terrain(c) != Terrain::Rock || !lair_->canDig(c.x, c.y)) {
+        return false;
+    }
+    constexpr float kRoofM = 4.5f;  // a gallery's height and the earth that has to stay over it
+    return lair_->floorAt(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f) + kRoofM < groundHeight(CellPos{c.x, c.y, 0});
+}
+
+bool Map::digDeep(CellPos c) {
+    if (!canDigDeep(c)) {
+        return false;
+    }
+    lair_->dig(c.x, c.y);
+    setTerrain(c, Terrain::RoughStone);
+    upperChunkFor(c).roof[upperSlot(c)] = Roof::Thick;
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const CellPos n{c.x + dx, c.y + dy, kDeepLevel};
+            if (!inBounds(n)) {
+                continue;
+            }
+            if (terrain(n) == Terrain::Air && !mouthCell(n)) {
+                setTerrain(n, Terrain::Rock);
+            }
+            addScar(n, 255);  // the hive's hide goes with the earth it grew on
+        }
+    }
+    return true;
+}
+
+void Map::breakLairProp(size_t prop) {
+    if (!hasDeepLevel() || prop >= lair_->props().size() || lair_->props()[prop].gone) {
+        return;
+    }
+    lair_->breakProp(prop);
+    const LairProp& p = lair_->props()[prop];
+    for (int i = p.firstSolid; i < p.firstSolid + p.solidCount; ++i) {
+        const CellPos& at = lair_->solids()[static_cast<size_t>(i)].first;
+        const CellPos c{at.x, at.y, kDeepLevel};
+        if (buildingAt(c) == kNoEntity) {
+            setBuilding(c, kNoEntity, Passage::Open, 0);
+        }
+    }
+}
+
+uint8_t Map::scar(CellPos c) const {
+    if (scars_.empty() || !inBounds(c) || (c.level != 0 && c.level != kDeepLevel)) {
+        return 0;
+    }
+    const auto it = scars_.find(index(c) + (c.level == 0 ? 0 : width_ * height_));
+    return it == scars_.end() ? uint8_t{0} : it->second;
+}
+
+void Map::addScar(CellPos c, int amount) {
+    if (amount <= 0 || !inBounds(c) || (c.level != 0 && c.level != kDeepLevel)) {
+        return;
+    }
+    uint8_t& slot = scars_[index(c) + (c.level == 0 ? 0 : width_ * height_)];
+    slot = static_cast<uint8_t>(std::min(255, static_cast<int>(slot) + amount));
+    if (c.level == kDeepLevel) {
+        lair_->setCut(c.x, c.y, slot);
+    }
+}
+
+bool Map::restoreScars(const std::map<int, uint8_t>& scars) {
+    const int ground = width_ * height_;
+    for (const auto& [i, amount] : scars) {
+        if (i < 0 || i >= ground * (hasDeepLevel() ? 2 : 1) || amount == 0) {
+            return false;
+        }
+    }
+    scars_ = scars;
+    for (const auto& [i, amount] : scars_) {
+        if (i >= ground) {
+            const CellPos c = cellAt(i - ground);
+            lair_->setCut(c.x, c.y, amount);
+        }
+    }
+    return true;
+}
+
 bool Map::setTrunk(CellPos c, float radius) {
     if (c.level != 0 || !inBounds(c)) {
         return false;

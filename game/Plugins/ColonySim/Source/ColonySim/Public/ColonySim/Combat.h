@@ -24,6 +24,7 @@ class InspirationSystem;
 class TalentSystem;
 class TraitBook;
 class Map;
+class Mineables;
 class Plants;
 class StateHasher;
 class Things;
@@ -392,6 +393,11 @@ public:
     void setWeather(const Weather* weather) { weather_ = weather; }
     // The plant layer: traces meet tree trunks, and blows, shots and blasts hurt plants (docs/design/structure-damage.md).
     void setPlants(Plants* plants) { plants_ = plants; }
+    // Rock, and what stands in caves and in the insect lair: blasts and shots wear it down (docs/design/insect-lair.md).
+    void setRock(Mineables* rock, Map* map) {
+        rock_ = rock;
+        rockMap_ = map;
+    }
     const Plants* plants() const { return plants_; }
     // The protagonist's talents make the spread of its shots smaller (docs/design/talents.md).
     void setTalents(const TalentSystem* talents) { talents_ = talents; }
@@ -818,6 +824,11 @@ private:
     std::function<bool(Entity, std::string*)> guardGate_;
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;
+    void hurtRock(CellPos c, int damage);
+    void shootRock(const TraceHit& hit, const Projectile& p, float amount);
+    void blastRock(const Explosion& ex, float rockFactor, const std::function<float(float)>& falloff);
+    Mineables* rock_ = nullptr;
+    Map* rockMap_ = nullptr;
     const TraitBook* traits_ = nullptr;
     const TalentSystem* talents_ = nullptr;
     const InspirationSystem* inspirations_ = nullptr;
