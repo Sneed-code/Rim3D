@@ -225,6 +225,31 @@ TEST_CASE("Parkour: a slow frame's long step off the middle of a wall's top stil
     }
 }
 
+TEST_CASE("Parkour: a body let go in the middle of a wide rock's top walks to the edge and gets down") {
+    auto sim = parkourSim();
+    for (int y = 10; y < 30; ++y) {
+        for (int x = 10; x < 34; ++x) {
+            sim->editMap().setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+        }
+    }
+    const Entity pawn = parkourPlayer(*sim, CellPos{4, 20, 0});
+    entt::registry& reg = sim->things().registry();
+    reg.get<Position>(pawn) = Position{22.5f, 21.5f, 1};
+    int level = 0;
+    float z = 0.0f;
+    bool floor = true;
+    PARKOUR_REQUIRE(sim->parkour().surfaceBelow(22.5f, 21.5f, 50.0f, level, z, floor));
+    CHECK_FALSE(floor);
+    reg.emplace<Perch>(pawn, Perch{z});
+    sim->submit(ControlPawnCommand{kNoEntity});
+    for (int i = 0; i < 300 && (reg.any_of<Perch, Traverse>(pawn) || !sim->map().walkable(cellOf(reg.get<Position>(pawn)))); ++i) {
+        sim->step();
+    }
+    CHECK_FALSE(reg.all_of<Perch>(pawn));
+    CHECK(reg.get<Position>(pawn).level == 0);
+    CHECK(sim->map().walkable(cellOf(reg.get<Position>(pawn))));
+}
+
 TEST_CASE("Parkour: two storeys is the most, and a climber out of stamina lets go and falls") {
     auto sim = parkourSim();
     // A two-storey wall: a wall, an upper floor over it, a wall on that floor.
