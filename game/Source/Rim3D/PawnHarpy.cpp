@@ -318,6 +318,8 @@ void ASimPawnActor::PoseHarpyWings(float Fold)
 		colony::FlightPoser::foldedWing(Fold - HarpyWingsFolded, Anim->Wings[0]);
 		Anim->Wings[1] = Anim->Wings[0];
 	}
+	Anim->bLost[0] = (SeveredShown & colony::kSeveredLeftWing) != 0 && !bWingWhole;
+	Anim->bLost[1] = (SeveredShown & colony::kSeveredRightWing) != 0 && !bWingWhole;
 	HarpyWings->TickAnimation(0.0f, false);
 	HarpyWings->RefreshBoneTransforms();
 	HarpyWings->MarkRenderDynamicDataDirty();

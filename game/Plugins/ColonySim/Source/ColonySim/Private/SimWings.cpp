@@ -106,6 +106,7 @@ void Sim::setUpFlight() {
         }
         return top;
     });
+    health_->setWings([this](Entity pawn) { return flight_->wingShare(pawn); });
     fighters_->setFlight(flight_.get(), &rng_);
     raids_->setLifter([this](Entity raider, Entity captive) {
         if (flight_->carries(raider, captive)) {
