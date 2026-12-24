@@ -191,7 +191,7 @@ bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
 bool JobSystem::tooRiskyToReach(Entity pawn, Entity patient) const {
     const Position* at = things_.registry().try_get<Position>(patient);
     return dangerNear_ && at != nullptr && pawn != patient && !lyingInBed(patient) &&
-           (fieldCare_ == nullptr || fieldCare_->dutyWorkType(pawn) < 0) && dangerNear_(at->x, at->y);
+           (fieldCare_ == nullptr || fieldCare_->dutyWorkType(pawn) < 0) && dangerNear_(*at);
 }
 
 bool JobSystem::needsRescue(Entity pawn) const {

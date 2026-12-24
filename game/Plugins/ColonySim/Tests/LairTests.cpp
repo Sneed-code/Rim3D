@@ -15,6 +15,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -340,6 +341,22 @@ TEST_CASE("the insect lair: it fills when somebody comes, guards itself, and end
         CHECK(reg.get<Animal>(e).temper == AnimalTemper::Calm);
     }
     CHECK(!sim->siteByKey(LairSystem::kKey)->entered);
+
+    // The nests down there are no danger to those who walk on the ground above them.
+    Entity deepNest = kNoEntity;
+    const std::vector<Entity> hives = sim->monsters().hives();
+    for (const Entity hive : hives) {
+        const Position& at = reg.get<Position>(hive);
+        const bool alone = std::none_of(hives.begin(), hives.end(), [&](Entity other) {
+            const Position& o = reg.get<Position>(other);
+            return o.level != kDeep && std::hypot(o.x - at.x, o.y - at.y) < 10.0f;
+        });
+        deepNest = at.level == kDeep && alone ? hive : deepNest;
+    }
+    LAIR_REQUIRE(deepNest != kNoEntity);
+    const Position nest = reg.get<Position>(deepNest);
+    CHECK(sim->raids().dangerNear(nest, 5.0f));
+    CHECK(!sim->raids().dangerNear(Position{nest.x, nest.y, 0}, 5.0f));
 
     // Left alone they stay down there.
     for (int i = 0; i < 1200; ++i) {

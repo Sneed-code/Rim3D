@@ -58,6 +58,11 @@ float raidDist(float ax, float ay, float bx, float by) {
     return std::sqrt(dx * dx + dy * dy);
 }
 
+// One of the two is down in the insect lair and the other isn't: 8 m of rock between them, however near they are on the map.
+bool apartUnderground(int a, int b) {
+    return (a == Map::kDeepLevel) != (b == Map::kDeepLevel);
+}
+
 float raidCurve(const std::vector<RaidRules::Point>& curve, float x) {
     if (curve.empty()) {
         return 0.0f;
@@ -3024,7 +3029,7 @@ void RaidSystem::thinkAlarm() {
         const Position& at = reg.get<Position>(pawn);
         return std::none_of(danger.begin(), danger.end(), [&](Entity e) {
             const Position& p = reg.get<Position>(e);
-            return raidDist(p.x, p.y, at.x, at.y) <= rules_.sightRange;
+            return !apartUnderground(p.level, at.level) && raidDist(p.x, p.y, at.x, at.y) <= rules_.sightRange;
         });
     };
     for (const Entity pawn : ours) {
@@ -3305,7 +3310,7 @@ CellPos RaidSystem::defensePoint(Entity pawn, const DefensePlan* plan) {
     // woke every insect of it, the alarm stayed on, and more were sent (the year run, colony-scenario.md "Seventh pass").
     std::vector<std::pair<float, float>> mounds;
     for (const auto [b, thing, p] : things_.registry().view<const Thing, const Position>().each()) {
-        if (thing.category == ThingCategory::Building && things_.defs().get(thing.def).defName() == "Hive") {
+        if (thing.category == ThingCategory::Building && p.level != Map::kDeepLevel && things_.defs().get(thing.def).defName() == "Hive") {
             mounds.emplace_back(p.x, p.y);
         }
     }
@@ -3332,36 +3337,36 @@ CellPos RaidSystem::defensePoint(Entity pawn, const DefensePlan* plan) {
 // Danger: the enemies on the map and the brood mounds. An infestation comes up under overhead mountain, which counts
 // as indoors, so the nearest roofed cell was often the hive's cave: in the year run unarmed colonists ran into it and
 // were killed there (docs/design/colony-scenario.md "Seventh pass").
-std::vector<std::pair<float, float>> RaidSystem::shelterDangers() const {
+std::vector<Position> RaidSystem::shelterDangers() const {
     const entt::registry& reg = things_.registry();
-    std::vector<std::pair<float, float>> danger;
+    std::vector<Position> danger;
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
             health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other) || clusterAsleep(reg, other)) {
             continue;
         }
-        danger.emplace_back(p.x, p.y);
+        danger.push_back(p);
     }
     for (const auto [b, thing, p] : reg.view<const Thing, const Position>().each()) {
         if (thing.category == ThingCategory::Building && things_.defs().get(thing.def).defName() == "Hive") {
-            danger.emplace_back(p.x, p.y);
+            danger.push_back(p);
         }
     }
     return danger;
 }
 
-bool RaidSystem::dangerNear(float x, float y, float radius) {
+bool RaidSystem::dangerNear(const Position& at, float radius) {
     if (!dangersKnown_) {
         dangers_ = shelterDangers();
         dangersKnown_ = true;
     }
     return std::any_of(dangers_.begin(), dangers_.end(),
-                       [&](const std::pair<float, float>& d) { return raidDist(x, y, d.first, d.second) <= radius; });
+                       [&](const Position& d) { return !apartUnderground(at.level, d.level) && raidDist(at.x, at.y, d.x, d.y) <= radius; });
 }
 
-bool RaidSystem::farFromHomeInDanger(float x, float y, float radius) {
-    return state_.hasHome && raidDist(x, y, state_.homeX, state_.homeY) > rules_.sightRange && dangerNear(x, y, radius);
+bool RaidSystem::farFromHomeInDanger(const Position& at, float radius) {
+    return state_.hasHome && raidDist(at.x, at.y, state_.homeX, state_.homeY) > rules_.sightRange && dangerNear(at, radius);
 }
 
 // A cell in the marked shelter room no other sheltering colonist goes to, else the nearest
@@ -3376,15 +3381,16 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
             taken.push_back(f.goal);
         }
     }
-    const std::vector<std::pair<float, float>> danger = shelterDangers();
+    std::vector<Position> danger = shelterDangers();
+    danger.erase(std::remove_if(danger.begin(), danger.end(), [&](const Position& d) { return apartUnderground(d.level, pos.level); }), danger.end());
     const auto isFree = [&](CellPos c) {
         if (!map_.walkable(c) || map_.obstacleDm(c) != 0 || map_.isDoor(c) || std::find(taken.begin(), taken.end(), c) != taken.end()) {
             return false;
         }
         const float cx = static_cast<float>(c.x) + 0.5f;
         const float cy = static_cast<float>(c.y) + 0.5f;
-        return std::none_of(danger.begin(), danger.end(), [&](const std::pair<float, float>& d) {
-            return raidDist(cx, cy, d.first, d.second) < rules_.shelterDanger;
+        return std::none_of(danger.begin(), danger.end(), [&](const Position& d) {
+            return raidDist(cx, cy, d.x, d.y) < rules_.shelterDanger;
         });
     };
     Regions& regions = map_.regions();
@@ -3427,12 +3433,12 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
     float awayY = state_.threatY;
     bool away = state_.hasThreat;
     float nearest = rules_.shelterDanger;
-    for (const std::pair<float, float>& d : danger) {
-        const float dd = raidDist(pos.x, pos.y, d.first, d.second);
+    for (const Position& d : danger) {
+        const float dd = raidDist(pos.x, pos.y, d.x, d.y);
         if (dd < nearest) {
             nearest = dd;
-            awayX = d.first;
-            awayY = d.second;
+            awayX = d.x;
+            awayY = d.y;
             away = true;
         }
     }
