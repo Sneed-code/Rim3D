@@ -15,3 +15,6 @@ Branch on top of `claude/project-thread-mks6fz-bodies` (49b91b59); no PR until t
 - **Look at first in Unreal:** blood on a kin's face, a cut arm on a giant kin, a kin and a harpy burst by a blast (limp tail, wings), cost of the extra materials.
 - **Shared code touched:** `SkinBloodMaterial.h` (blood stays the top layer), `SeveredPieceActor`, `GoreTorso`, `GrimeSubsystem`, `mh_stumps.py`.
 - **Not in:** a wing or tail lost while the pawn lives (needs a body part in the sim, and loss of flight).
+- **When packing with the new races** (n528qn, races-look): one clash in `PawnActor.h` (keep both sides). Their horns, tails and tusks count as grown parts by
+  themselves; add `GrownMaterials::AddGore(Material, nullptr)` last in `RaceArtSolid` (RaceArtCommandlet.cpp), `RaceSkin` for a race in
+  `GetSkinColour`, and in MakeHumanArtCommandlet keep `SkinBloodMaterial::PutOnTop` after `RaceMaterials::AddSkin`. Lizard-kin that use KinSolid/KinFur need nothing.
