@@ -32,6 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "game" / "Source"
+LIVE_GAS = ROOT / "game" / "Plugins" / "LiveGas" / "Source"  # Unreal code too, unlike the sim's plugin
 SIM_INC = ROOT / "game" / "Plugins" / "ColonySim" / "Source" / "ColonySim" / "Public"
 UE_MEMBERS = Path(__file__).resolve().parent / "uecheck_ue_members.json"
 
@@ -679,7 +680,7 @@ def ucRun(files=None, only=None):
         if only is None or str(p) in only:
             findings.append((str(p.relative_to(ROOT)).replace("\\", "/"), line, code, msg))
 
-    files = files or sorted(p for p in SRC.rglob("*") if p.suffix in (".cpp", ".h"))
+    files = files or sorted(p for root in (SRC, LIVE_GAS) for p in root.rglob("*") if p.suffix in (".cpp", ".h"))
     parsed = {}
     classes = {}
     try:

@@ -138,8 +138,11 @@ void fireBlocks(const Sim& sim, float x, float y, float reach, int level, std::v
                     // Rock over a cave is thick; a room's roof is a slab where its walls end.
                     fireBox(out, fx, fy, fx + 1.0f, fy + 1.0f, floor + Map::kLevelHeightM, floor + Map::kLevelHeightM + (roof == Roof::Thick ? 6.0f : kFireRoofThickM));
                 }
-                for (const int index : map.solids().platesInCell(c)) {
-                    seen.push_back(index);
+                const std::vector<int>& plates = map.solids().platesInCell(c);
+                seen.insert(seen.end(), plates.begin(), plates.end());
+                if (plates.empty() && w.kind == FireCell::Open && map.obstacleDm(c) > 0) {
+                    // Low cover without a shape of its own (sandbags): as high as it covers.
+                    fireBox(out, fx + 0.05f, fy + 0.05f, fx + 0.95f, fy + 0.95f, floor - 0.3f, floor + 0.1f * static_cast<float>(map.obstacleDm(c)));
                 }
                 if (l == 0) {
                     float tx = 0.0f;

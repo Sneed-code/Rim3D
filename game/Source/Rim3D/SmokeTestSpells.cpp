@@ -162,6 +162,13 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		PhaseNumbers.Add(TEXT("gasFlightFrames"), Fire.FlightFrames);
 		PhaseNumbers.Add(TEXT("gasBurstFrames"), Fire.BurstFrames);
 		PhaseNumbers.Add(TEXT("cinders"), Fire.Cinders);
+		PhaseNumbers.Add(TEXT("liveFrames"), Fire.LiveFrames);
+		PhaseNumbers.Add(TEXT("liveSteps"), Fire.LiveSteps);
+		PhaseNumbers.Add(TEXT("liveSolids"), Fire.LiveSolids);
+		if (Fire.LiveBursts == 0 || Fire.LiveSteps == 0 || Fire.LiveFrames == 0)
+		{
+			Fail(TEXT("spells_fire_burst: the burst was played, not worked out live (Plugins/LiveGas, M_SpellLive)"));
+		}
 		if (Fire.Bursts == 0 || Fire.BurstFrames == 0)
 		{
 			Fail(TEXT("spells_fire_burst: the burst of simulated fire was not drawn"));

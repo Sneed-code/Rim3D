@@ -1,7 +1,7 @@
 // The game's live fire (LiveGasKernels.ush, LiveGasPlan.h: the same text the graphics card runs) worked out in the cloud:
 //   g++ -O3 -march=native -fopenmp -fsingle-precision-constant -std=c++20 tools/spellfx/live.cpp -o live -lz && ./live <scene.txt> <out folder> [seconds] [reach]
 // A scene, one thing a line, metres, the burst at x y z of "heart":
-//   heart x y z | wind x y | sun x y z | seed n | box x0 y0 z0 x1 y1 z1 | body ax ay az bx by bz fat vx vy vz | chunks n | turned box: rbox cx cy z0 hx hy z1 degrees
+//   heart x y z | wind x y | sun x y z | seed n | box x0 y0 z0 x1 y1 z1 | body ax ay az bx by bz fat vx vy vz | turned box: rbox cx cy z0 hx hy z1 degrees
 // Writes one file for each thirtieth of a second (magic LIV1; cells; low x y z; cell; what KShow writes, both, a byte each).
 #include "../../game/Plugins/LiveGas/Source/LiveGas/Public/LiveGasPlan.h"
 #include "hlsl.h"
@@ -46,7 +46,7 @@ template <class F> static void run(int n, F f) {
 int main(int argc, char** argv) {
     if (argc < 3) return 1;
     const float seconds = argc > 3 ? std::strtof(argv[3], nullptr) : 3.0f, reach = argc > 4 ? std::strtof(argv[4], nullptr) : 4.5f;
-    std::vector<Solid> solids; int pieces = 12; Heart = float3(0, 0, 0.5f);
+    std::vector<Solid> solids; Heart = float3(0, 0, 0.5f);
     FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     char line[400];
     while (fgets(line, sizeof line, f)) {
@@ -57,7 +57,6 @@ int main(int argc, char** argv) {
         if (w == "wind") Wind = float3(v[0], v[1], 0);
         if (w == "sun") Sun = float3(v[0], v[1], v[2]);
         if (w == "seed") Seed = int(v[0]);
-        if (w == "chunks") pieces = int(v[0]);
         if (w == "box") solids.push_back({(v[0] + v[3]) / 2, (v[1] + v[4]) / 2, (v[3] - v[0]) / 2, (v[4] - v[1]) / 2, v[2], v[5], 0});
         if (w == "rbox") solids.push_back({v[0], v[1], v[3], v[4], v[2], v[5], v[6] * 0.0174533f});
         if (w == "body" && Bodies < 24) { bodies[Bodies].a = float4(v[0], v[1], v[2], v[6]); bodies[Bodies].b = float4(v[3], v[4], v[5], 0); bodies[Bodies++].c = float4(v[7], v[8], v[9], 0); }
@@ -67,7 +66,7 @@ int main(int argc, char** argv) {
     Volume walls(n), V(n), G(n), V1(n), G1(n), V2(n), G2(n), curl(n), lampA(n / 4), lampB(n / 4), lamp0(n / 4), look(n), more(n);
     std::vector<Volume> open, want, left; std::vector<Pressure> press;
     for (int l = 0; l < L; ++l) { const int k = n >> l; open.emplace_back(k); want.emplace_back(k); left.emplace_back(k); press.push_back({k, std::vector<float>(size_t(k) * size_t(k) * size_t(k))}); }
-    const auto place = [&](float t) { Cell = LiveGasPlan::CellAt(t, reach); Low = float3(Heart.x - Cell * 64 + Wind.x * t * 0.5f, Heart.y - Cell * 64 + Wind.y * t * 0.5f, 0); };
+    const auto place = [&](float t) { Cell = LiveGasPlan::CellAt(t, reach); Low = float3(Heart.x + LiveGasPlan::LowAt(t, reach, Wind.x), Heart.y + LiveGasPlan::LowAt(t, reach, Wind.y), 0); };
     const auto wall = [&] {
         Size = int3(n, n, n); run(n, [&](int3 p) { const float3 m = Metres(p); float in = 0; for (const Solid& s : solids) { const float dx = m.x - s.x, dy = m.y - s.y, c = cos(s.turn), q = sin(s.turn); if (abs(dx * c + dy * q) < max(s.hx, Cell * 0.55f) && abs(-dx * q + dy * c) < max(s.hy, Cell * 0.55f) && m.z > s.z0 && m.z < s.z1) in = 1; } put(&walls, p, in); });
     };
@@ -76,12 +75,8 @@ int main(int argc, char** argv) {
         for (int l = 1; l < L; ++l) { OpenIn = &open[size_t(l - 1)]; OutA = &open[size_t(l)]; run(n >> l, KOpenDown); }
         OpenIn = &open[0];
     };
-    // The pieces it throws: like stones, dragged by the air, burning.
-    struct Piece { float3 at, v; float heat, fat; }; std::vector<Piece> flying;
-    for (int i = 0; i < pieces; ++i) {
-        const float a = 6.283f * (float(i) + Hash(int3(i, 1, 0), Seed)) / float(pieces), up = 0.15f + 0.85f * Hash(int3(i, 2, 0), Seed), sp = (9 + 9 * Hash(int3(i, 3, 0), Seed)) * sqrt(Scale);
-        flying.push_back({Heart, float3(cos(a) * cos(up), sin(a) * cos(up), sin(up)) * sp, 1.5f + 0.5f * Hash(int3(i, 4, 0), Seed), 0.05f + 0.07f * Hash(int3(i, 5, 0), Seed)});
-    }
+    LiveGasPlan::FPiece flying[LiveGasPlan::Pieces]; LiveGasPlan::Throw(flying, Heart.z, reach, unsigned(Seed));
+    const auto solid = [&](float x, float y, float z) { const float3 q = (float3(x, y, z) - Low) / Cell; const int3 c{int(std::floor(q.x)), int(std::floor(q.y)), int(std::floor(q.z))}; return z < 0.06f || walls.get(c).x > 0.5f; };
     place(0); wall(); opening(); Ball = LiveGasPlan::BallOf(reach); OutA = &V; OutB = &G; run(n, KLight);
     float t = 0; int frame = 0, stage = 0; double busy = 0; int steps = 0;
     const auto write = [&] {
@@ -110,7 +105,7 @@ int main(int argc, char** argv) {
         VelFrom = &V1; GasFrom = &G1; Way = -1; OutA = &V2; OutB = &G2; run(n, KCarry);
         VelOn = &V1; GasOn = &G1; VelBack = &V2; GasBack = &G2; Volume V3(n), G3(n); OutA = &V3; OutB = &G3; run(n, KPutRight);
         VelIn = &V3; OutA = &curl; run(n, KCurl); CurlIn = &curl; GasIn = &G3;
-        Chunks = 0; for (Piece& c : flying) { const float3 was = c.at; c.v = c.v * exp(-0.35f * Dt); c.v.z -= 9.81f * Dt; c.at = c.at + c.v * Dt; if (c.at.z < 0.08f) { c.at.z = 0.08f; c.v = float3(c.v.x * 0.45f, c.v.y * 0.45f, abs(c.v.z) * 0.25f); } c.heat *= exp(-0.55f * Dt); if (c.heat > 0.3f) { chunks[Chunks].a = float4(was.x, was.y, was.z, c.fat); chunks[Chunks++].b = float4(c.at.x, c.at.y, c.at.z, c.heat); } }
+        Chunks = 0; for (LiveGasPlan::FPiece& c : flying) { LiveGasPlan::Step(c, Dt, solid); if (c.Heat > 0.3f) { chunks[Chunks].a = float4(c.WasX, c.WasY, c.WasZ, c.Fat); chunks[Chunks++].b = float4(c.X, c.Y, c.Z, c.Heat); } }
         OutA = &V; OutB = &G; run(n, KBurn);
         VelIn = &V; OutR = &want[0]; run(n, KWant);
         const float cell = Cell;

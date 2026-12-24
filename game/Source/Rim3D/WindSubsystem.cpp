@@ -63,6 +63,7 @@ void UWindSubsystem::Tick(float DeltaTime)
 	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 1.0f);  // a slow frame still eases most of the way (no fps dependence)
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	Blasts.pass(Source && Source->GetSpeed() == 0 ? 0.0f : Dt);
 
 	// What the weather says (a gentle breeze along +Y where there is no sim: the title, a test stage).
 	float Want = Sim ? static_cast<float>(Sim->weather().windStrength()) : 0.6f;
@@ -136,7 +137,7 @@ float UWindSubsystem::GetGustAt(const FVector& World) const
 	return WindGust(FVector2D(World.X, World.Y), Direction, 2.0f * PI / WaveLengthCm, GustPhase);
 }
 
-FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
+bool UWindSubsystem::IsUnderRoof(const FVector& World) const
 {
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
@@ -144,12 +145,32 @@ FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
 	{
 		const FVector Origin = Source->GetWorldOrigin();
 		const colony::CellPos Cell{FMath::FloorToInt32((World.X - Origin.X) * 0.01), FMath::FloorToInt32((World.Y - Origin.Y) * 0.01), 0};
-		if (Sim->map().inBounds(Cell) && !Sim->weather().outdoors(Cell))
-		{
-			return FVector::ZeroVector;  // under a roof
-		}
+		return Sim->map().inBounds(Cell) && !Sim->weather().outdoors(Cell);
 	}
-	return GetVelocity() * (1.0f + 0.8f * GetGustAt(World));
+	return false;
+}
+
+FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
+{
+	const bool bRoof = IsUnderRoof(World);
+	FVector Air = bRoof ? FVector::ZeroVector : GetVelocity() * (1.0f + 0.8f * GetGustAt(World));
+	if (!Blasts.still())
+	{
+		const FVector3f Metres(World * 0.01);
+		const colony::cloth::Vec Shove = Blasts.airAt({Metres.X, Metres.Y, Metres.Z}, bRoof ? 0.0f : 1.0f);
+		Air += FVector(Shove.x, Shove.y, Shove.z) * 100.0;
+	}
+	return Air;
+}
+
+void UWindSubsystem::Blow(const FVector& World, float RadiusM, bool bFire)
+{
+	if (GWindEnable.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	const FVector3f Metres(World * 0.01);
+	Blasts.add({{Metres.X, Metres.Y, Metres.Z}, RadiusM, colony::blastAirSpeed(RadiusM, bFire), 0.0f, IsUnderRoof(World)});
 }
 
 FVector UWindSubsystem::GetHairWindAt(const FVector& World) const

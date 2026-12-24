@@ -205,6 +205,19 @@ void KPutRight(int3 p)
 	PUT(OutB, p, Beyond(g) ? float4(0.0, 0.0, 0.0, 0.0) : clamp(k, kl, kh));
 }
 
+// Whether nothing stands between that place and where it went off: what the blast's own front can reach.
+bool Sees(float3 m)
+{
+	float3 to = Heart + float3(0.0, 0.0, 0.3 * Scale) - m;
+	int bits = clamp(int(length(to) / (Cell * 1.5)), 2, 40);
+	for (int i = 1; i < bits; ++i)
+	{
+		float3 q = (m + to * (float(i) / float(bits)) - Low) / Cell - float3(0.5, 0.5, 0.5);
+		if (TAP(OpenIn, q).w < 0.4) { return false; }
+	}
+	return true;
+}
+
 // ---- What burns, rises, whirls and is stirred.
 
 void KCurl(int3 p)
@@ -272,6 +285,7 @@ void KBurn(int3 p)
 		float deep = 0.55 * Scale + 0.10 * Ring.x;
 		float d = (r - Ring.x) / deep;
 		float at = exp(-d * d) * saturate(1.0 - m.z / (0.35 * Scale + 0.06 * Ring.x)) * (0.25 + 1.5 * Cloud(m * (1.3 / Scale), Seed + 60) * Lumps(m * (4.0 / Scale), Seed + 61));
+		if (at < 0.01 || !Sees(m)) { at = 0.0; }
 		k.w = min(k.w + Dt * Dusty * at * 26.0 * Ring.y, 1.6);
 		float push = Dt * at * 260.0 * Ring.y / max(r, 0.3);
 		v.x += o.x * push;

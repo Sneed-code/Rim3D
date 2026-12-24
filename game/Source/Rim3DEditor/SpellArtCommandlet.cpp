@@ -61,6 +61,15 @@ namespace
 		"return Fx.Gas(Cells, CellsSampler, TileA, TileB, TileSize, TileEdge, eye, way / far1, stop, Box.x, Box.y, Box.z, Mix, Clock, Steps, Hot, Sooty, Ground,\n"
 		"  float4(Bend.x, Bend.y, Bend.z, Reach), Sun, SunLight, SkyLight, Smoke, Electric, Bright) * Fade;\n");
 
+	// The live fire: the same, in metres seen from the burst's own place, so that nothing jumps when its box grows. The marching is
+	// Plugins/LiveGas/Shaders/Private/LiveGasLook.ush, which the node includes.
+	const TCHAR* const SpellArtLiveCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = Low + (Eye / 100.0 + 0.5) * Wide;\n"
+		"float3 way = Low + (Out / 100.0 + 0.5) * Wide - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"return LiveGas(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, Age, Steps, Sooty, Bright, normalize(Sun), SunLight, SkyLight, Smoke, Dust) * Fade;\n");
+
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
 	{
@@ -318,18 +327,11 @@ namespace
 		return bSaved ? Texture : nullptr;
 	}
 
-	bool SpellArtGas(const TCHAR* File, const TCHAR* TextureName, const TCHAR* Name, const spellgas::Tiles& Tiles, int32 Frames, float Half, float Tall)
+	/** What a march through a box of gas needs to know of its ray: where the eye is and where it leaves the box, both the box's own. */
+	void SpellArtRay(UMaterial* Material, UMaterialExpressionCustom* Custom)
 	{
-		spellgas::Head Head;
-		UVolumeTexture* Texture = SpellArtGasTexture(File, TextureName, Tiles, Frames, Half, Tall, Head);
-		UMaterial* Material = Texture ? SpellArtNew(Name, BLEND_AlphaComposite) : nullptr;
-		if (!Material)
-		{
-			return false;
-		}
 		Material->TwoSided = true;
-		Material->bDisableDepthTest = true;  // SpellArtGasCode ends each ray on what stands in the gas itself
-		UMaterialExpressionCustom* Custom = SpellArtCustom(Material, TEXT("SpellGas"), SpellArtGasCode);
+		Material->bDisableDepthTest = true;  // the march ends each ray on what stands in the gas itself
 		const auto InBox = [Material, Custom](const TCHAR* InputName, UMaterialExpression* World, int32 Y)
 		{
 			auto* Local = SpellArtNode<UMaterialExpressionTransformPosition>(Material, -900, Y);
@@ -343,6 +345,59 @@ namespace
 		SpellArtInput(Custom, TEXT("Side"), SpellArtNode<UMaterialExpressionTwoSidedSign>(Material, -900, -500));
 		SpellArtInput(Custom, TEXT("Depth"), SpellArtNode<UMaterialExpressionPixelDepth>(Material, -900, -400));
 		SpellArtInput(Custom, TEXT("Behind"), SpellArtNode<UMaterialExpressionSceneDepth>(Material, -900, -300));
+	}
+
+	/** The live fire's look. Its two volumes are the graphics card's own, set by USpellGasSubsystem; Stand holds their place till then. */
+	bool SpellArtLive()
+	{
+		UTexture* Stand = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("%s/T_SpellBurst.T_SpellBurst"), SpellFxData::Folder));
+		UMaterial* Material = Stand ? SpellArtNew(TEXT("M_SpellLive"), BLEND_AlphaComposite) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		auto* Custom = SpellArtNode<UMaterialExpressionCustom>(Material, -400, 0);
+		Custom->Description = TEXT("SpellLive");
+		Custom->OutputType = CMOT_Float4;
+		Custom->IncludeFilePaths.Add(TEXT("/Plugin/LiveGas/Private/LiveGasLook.ush"));
+		Custom->Code = SpellArtLiveCode;
+		Custom->Inputs.Reset();
+		SpellArtRay(Material, Custom);
+		for (const TCHAR* Name : {TEXT("LookCells"), TEXT("MoreCells")})
+		{
+			auto* Cells = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100 * Custom->Inputs.Num());
+			Cells->ParameterName = Name;
+			Cells->Texture = Stand;
+			Cells->SamplerType = SAMPLERTYPE_LinearColor;
+			SpellArtInput(Custom, Name, Cells);
+		}
+		SpellArtVector(Material, Custom, TEXT("Low"), FLinearColor(-4.0f, -4.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtVector(Material, Custom, TEXT("Smoke"), FLinearColor(0.07f, 0.068f, 0.066f));
+		SpellArtVector(Material, Custom, TEXT("Dust"), FLinearColor(0.42f, 0.33f, 0.24f));
+		SpellArtScalar(Material, Custom, TEXT("Wide"), 8.0f);
+		SpellArtScalar(Material, Custom, TEXT("Age"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 72.0f);
+		SpellArtScalar(Material, Custom, TEXT("Sooty"), 0.25f);
+		SpellArtScalar(Material, Custom, TEXT("Bright"), 3.2f);
+		SpellArtScalar(Material, Custom, TEXT("Fade"), 1.0f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
+	bool SpellArtGas(const TCHAR* File, const TCHAR* TextureName, const TCHAR* Name, const spellgas::Tiles& Tiles, int32 Frames, float Half, float Tall)
+	{
+		spellgas::Head Head;
+		UVolumeTexture* Texture = SpellArtGasTexture(File, TextureName, Tiles, Frames, Half, Tall, Head);
+		UMaterial* Material = Texture ? SpellArtNew(Name, BLEND_AlphaComposite) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtCustom(Material, TEXT("SpellGas"), SpellArtGasCode);
+		SpellArtRay(Material, Custom);
 		auto* Cells = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -200);
 		Cells->ParameterName = TEXT("Cells");
 		Cells->Texture = Texture;
@@ -389,6 +444,7 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	Failures += SpellArtBolt() ? 0 : 1;
 	Failures += SpellArtCinder() ? 0 : 1;
 	Failures += SpellArtGas(TEXT("burst"), TEXT("T_SpellBurst"), TEXT("M_SpellBurst"), spellgas::BurstTiles, spellgas::BurstFrames, spellgas::BurstMostHalf, spellgas::BurstMostTall) ? 0 : 1;
+	Failures += SpellArtLive() ? 0 : 1;  // after the burst: it borrows its texture
 	Failures += SpellArtGas(TEXT("flight"), TEXT("T_SpellFlight"), TEXT("M_SpellFlight"), spellgas::FlightTiles, spellgas::FlightFrames, spellgas::FlightHalf, spellgas::FlightTall) ? 0 : 1;
 	UE_LOG(LogSpellArt, Display, TEXT("Spell art done, %d failures"), Failures);
 	return Failures == 0 ? 0 : 1;

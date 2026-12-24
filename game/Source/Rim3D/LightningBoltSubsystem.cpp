@@ -409,7 +409,7 @@ void ULightningBoltSubsystem::Land(const FVector& At, float ReachCm)
 	// The air it goes through bursts: a clap of plasma that is steam and dust a moment later, and the ground stays charged.
 	if (USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>())
 	{
-		Gas->Burst(At, 3.1f * Big, true);
+		Gas->Clap(At, 3.1f * Big);
 	}
 	Charged.Add(FCharged{At, ReachCm, 0.0f});
 	const int32 Level = Source->GetSim()->map().levelNear(X, Y, static_cast<float>(Spot.Z), 0);

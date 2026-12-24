@@ -38,6 +38,7 @@
 #include "SimSubsystem.h"
 #include "WetnessShared.h"
 #include "WetnessSubsystem.h"
+#include "WindSubsystem.h"
 
 #include <algorithm>
 #include <string>
@@ -589,7 +590,7 @@ void UClothSubsystem::CarryWorn()
 		const FVector World(Middle.x * 100.0, Middle.y * 100.0, Middle.z * 100.0);
 		const float Open = OpenAt(World, 0.0f);
 		const float Speed = Weather.strength * Open * (1.0f + Weather.gustShare * colony::cloth::gustAt(Weather, Middle.x, Middle.y)) * colony::cloth::kWindMetres;
-		One.Air = {Speed * Weather.dirX, Speed * Weather.dirY, 0.0f};
+		One.Air = colony::cloth::Vec{Speed * Weather.dirX, Speed * Weather.dirY, 0.0f} + Weather.blasts.airAt(Middle, Open);
 		// The wearer's own body a little in, for the garment is cut close to it; everyone else's as it is.
 		One.Shapes.capsules.clear();
 		for (size_t N = 0; N < Bodies.size(); ++N)
@@ -836,5 +837,9 @@ void UClothSubsystem::Tick(float DeltaTime)
 	Weather.gustShare = B.G;
 	Weather.clock = static_cast<float>(Clock);
 	Weather.wet = Water;
+	if (const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
+	{
+		Weather.blasts = Wind->GetBlasts();
+	}
 	Launch(FMath::Min(Dt, ClothLongestStep), FMath::Clamp(GClothSlots.GetValueOnGameThread(), 1, colony::cloth::kLiveSlots - colony::cloth::kWornSlots));
 }

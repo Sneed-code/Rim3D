@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/FireSolids.h"
+#include "LiveGasFire.h"
 #include "SpellCinders.h"
 
 #include <vector>
@@ -17,6 +19,7 @@ class UProceduralMeshComponent;
 class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTextureRenderTargetVolume;
 
 /** What it drew (smoke test `spells`). */
 struct FSpellGasStats
@@ -25,10 +28,15 @@ struct FSpellGasStats
 	int32 BurstFrames = 0;   // frames x bursts on the screen
 	int32 FlightFrames = 0;  // frames x balls in flight
 	int32 Cinders = 0;       // thrown out so far
+	int32 LiveBursts = 0;    // of the bursts, those worked out live
+	int32 LiveFrames = 0;    // frames x live bursts on the screen
+	int32 LiveSteps = 0;     // steps worked out for them
+	int32 LiveSolids = 0;    // most blocks (walls, trunks, furniture) one had about it
 };
 
 /**
- * Fire that was simulated (docs/design/abilities.md, "The gas"): tools/spellfx/gas.cpp worked out how hot gas blows out, rolls up,
+ * Fire (docs/design/abilities.md, "Live fire" and "The gas"). A fireball's burst near the eye is worked out live by the graphics
+ * card, round the walls, trees, furniture and people that stand there (Plugins/LiveGas). The rest was simulated beforehand: tools/spellfx/gas.cpp worked out how hot gas blows out, rolls up,
  * rises and turns to smoke, the art step spell-art made volume textures of it, and this plays them where they belong, marched
  * through in 3D, so it can be walked round. Three uses: a burst of fire, the ball in flight with its tail along the curve it flew,
  * and the flash of plasma and steam where lightning goes in.
@@ -48,8 +56,10 @@ public:
 
 	/** Its textures and materials are there; without them nothing here draws. */
 	bool IsReady();
-	/** One fireball of its own, its foot at `Foot` (world cm), as far as `RadiusM`; or `bElectric`, a clap of plasma. */
-	void Burst(const FVector& Foot, float RadiusM, bool bElectric);
+	/** One fireball of its own, as far as `RadiusM`, that goes off at `Heart` on storey `Level`; `Floor` is the ground under it (world cm). */
+	void Burst(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
+	/** Where lightning goes in: a clap of plasma that is steam and dust a moment later. */
+	void Clap(const FVector& Foot, float RadiusM);
 	/** A ball in flight, each frame it flies: how wide, how fast (cm a second) and for how long it has flown. Let go of, its tail thins out. */
 	void Fly(uint32 Key, const FVector& At, const FVector& Going, float BallCm, float Power, float FlownSeconds);
 	const FSpellGasStats& GetStats() const { return Stats; }
@@ -74,11 +84,29 @@ private:
 		float Gone = 0.0f;                  // seconds since a ball in flight was let go of
 		uint64 Seen = 0;
 		bool bElectric = false;
+		TSharedPtr<FLiveGasFire> Live;      // worked out live; none: played from the volume textures
+		int32 Slot = INDEX_NONE;            // of LiveLook and LiveMore
+		int32 Level = 0;
+		float Reach = 1.0f;                 // metres
+		float Ceiling = 100.0f;             // metres over its foot
+		uint64 SolidsKey = 0;
+		float NextLook = 0.0f;              // its age when the solids are looked over again
+		int32 SolidsUpTo = 0;               // boxes that have theirs
+		std::vector<colony::FireBlock> Solids;  // metres, the sim's
 	};
 
 	bool EnsureScene();
 	bool MakeCloud(FCloud& Cloud, UMaterialInterface* Material);
-	static void Drop(FCloud& Cloud);
+	void AddLight(FCloud& Cloud, float RadiusM);
+	void FlingCinders(const FVector& Foot, float RadiusM, float PerMetre);
+	void Drop(FCloud& Cloud);
+	/** A live fire there: false where the graphics card can't, the material is missing, it is far off or enough of them burn already. */
+	bool StartLive(FCloud& Cloud, const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
+	void GatherSolids(FCloud& Cloud, const USimSubsystem& Source) const;
+	void FillBox(FCloud& Cloud, const USimSubsystem& Source, int32 Stage) const;
+	/** One frame of it; false when it is over. */
+	bool TickLive(FCloud& Cloud, const USimSubsystem& Source, float Delta, float Day);
+	FVector ToSun() const;
 	/** What sun and sky are worth on the screen now, for the smoke. */
 	void SetDaylight(UMaterialInstanceDynamic& Material, const FQuat& Box) const;
 	static void SetFrame(UMaterialInstanceDynamic& Material, float Frame, int32 Frames, const FIntVector& Tiles, bool bRound);
@@ -103,6 +131,14 @@ private:
 	TObjectPtr<UMaterialInterface> BurstMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> FlightMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> LiveMaterial;
+	/** What the live fires are seen by, two volumes each; kept for the next one. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextureRenderTargetVolume>> LiveLook;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextureRenderTargetVolume>> LiveMore;
+	TArray<bool> LiveTaken;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> CinderMaterial;
 	UPROPERTY(Transient)

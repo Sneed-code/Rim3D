@@ -2,6 +2,13 @@
 // custom node includes this file; tools/spellfx/look.cpp draws the clouds' previews with the same text. LOOK and MORE read what
 // KShow left (LiveGasKernels.ush) at a place in the box, 0 to 1 each way.
 
+#pragma once
+#ifndef LG_ARGS
+#define LG_ARGS Texture3D LookCells, SamplerState LookSampler, Texture3D MoreCells, SamplerState MoreSampler,
+#define LOOK(u) LookCells.SampleLevel(LookSampler, u, 0.0)
+#define MORE(u) MoreCells.SampleLevel(MoreSampler, u, 0.0)
+#endif
+
 float LgHash(float3 p)
 {
 	p = frac(p * 0.1031);
