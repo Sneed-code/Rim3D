@@ -1209,7 +1209,8 @@ float CombatSystem::traceReach() const {
 TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn,
                              CellPos skipCell, bool pawns, const DrawnAim* drawn, bool trees,
                              const std::vector<Entity>* only, bool world) const {
-    // In or out of the insect lair: up to the mouth on one level, from there on the other.
+    // In or out of the insect lair: up to the mouth on one level, from there on the other. Each part stays on its own level
+    // whatever the rounding says about its ends: a line that starts right at the mouth would else be cut again and again.
     if (map_.hasDeepLevel() && (level == 0 || level == Map::kDeepLevel)) {
         float cross = 0.0f;
         const int beyond = map_.levelAcross(ax, ay, bx, by, level);
@@ -1219,18 +1220,24 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
             const float my = ay + (by - ay) * past;
             const float mz = az + (bz - az) * past;
             if (mz < map_.lair().ceilingAt(mx, my)) {
-                TraceHit near = trace(ax, ay, az, ax + (bx - ax) * cross * 0.999f, ay + (by - ay) * cross * 0.999f, az + (bz - az) * cross * 0.999f, level,
-                                      skipPawn, skipCell, pawns, drawn, trees, only, world);
+                TraceHit near = traceOn(ax, ay, az, ax + (bx - ax) * cross * 0.999f, ay + (by - ay) * cross * 0.999f, az + (bz - az) * cross * 0.999f, level,
+                                        skipPawn, skipCell, pawns, drawn, trees, only, world);
                 if (near.kind != ProjectileHitKind::None) {
                     near.t *= cross * 0.999f;
                     return near;
                 }
-                TraceHit rest = trace(mx, my, mz, bx, by, bz, beyond, skipPawn, skipCell, pawns, drawn, trees, only, world);
+                TraceHit rest = traceOn(mx, my, mz, bx, by, bz, beyond, skipPawn, skipCell, pawns, drawn, trees, only, world);
                 rest.t = past + (1.0f - past) * rest.t;
                 return rest;
             }
         }
     }
+    return traceOn(ax, ay, az, bx, by, bz, level, skipPawn, skipCell, pawns, drawn, trees, only, world);
+}
+
+TraceHit CombatSystem::traceOn(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn,
+                               CellPos skipCell, bool pawns, const DrawnAim* drawn, bool trees,
+                               const std::vector<Entity>* only, bool world) const {
     TraceHit best;
     const float dx = bx - ax;
     const float dy = by - ay;
