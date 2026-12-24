@@ -952,9 +952,9 @@ void UShooterFeelSubsystem::UpdateKick(float DeltaTime, const colony::Sim& Sim, 
 	const colony::Entity Me = ControlledPawn();
 	const colony::ThingView* View = Me != colony::kNoEntity ? Source.GetCurrentSnapshot().find(Me) : nullptr;
 	const float Scale = GetKickScale();
-	// The sim's kick is in degrees: the view lifts and swings by it (up is positive pitch, right positive yaw).
+	// Combat's lateral basis is (dy, -dx). World XY is unchanged, so this is negative Unreal yaw.
 	const float WantPitch = View ? View->kickUp * Scale : 0.0f;
-	const float WantYaw = View ? View->kickSide * Scale : 0.0f;
+	const float WantYaw = View ? -View->kickSide * Scale : 0.0f;
 	// Up at once with the shot; back down to the aim eased (sneed 2026-12-08: "when you stop it naturally moves back").
 	KickPitch = FMath::FInterpTo(KickPitch, WantPitch, DeltaTime, FMath::Abs(WantPitch) >= FMath::Abs(KickPitch) ? 40.0f : 9.0f);
 	KickYaw = FMath::FInterpTo(KickYaw, WantYaw, DeltaTime, FMath::Abs(WantYaw) >= FMath::Abs(KickYaw) ? 40.0f : 9.0f);

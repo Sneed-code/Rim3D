@@ -63,6 +63,10 @@ struct FSimPawnAnimInputs
 	/** The body keeps a facing of its own (a clip, a lock-on): the walk steps sideways or backwards under it rather than
 	 *  predicting a turn towards where it goes. */
 	bool bHoldFacing = false;
+	/** A shove or alignment step already has a velocity, independent of the pawn's route. */
+	bool bCarriedStep = false;
+	/** Directional recoil in mesh space, additive over the current spine pose. */
+	FQuat HitLean = FQuat::Identity;
 	/** Standing, a turn twists the upper body over planted feet (docs/design/pawns.md "Standing still"); off while a
 	 *  whole-body clip, a roll, a jump or a crawl has the body. */
 	bool bStandTwist = true;
@@ -94,6 +98,12 @@ struct FSimPawnAnimInputs
 	TArray<FTransform> RecoverPose;
 	/** The look, the breath and the lean laid over it all (docs/design/body-life.md), from UBodyLifeSubsystem. */
 	colony::BodyLifePose Life;
+	/** The settle layer (PawnSettle.h): a new number asks for a settle now, over SettleSeconds (the actor's RequestSettle). */
+	int32 SettleAsked = 0;
+	float SettleSeconds = 0.4f;
+	/** The body is placed from its own pose after each frame (a fall's landing, a parkour move's warp: the actor's
+	 *  RefreshTraverseSetBack): the settle layer's gap carry leaves its place alone then, or the two would fight. */
+	bool bPlacedFromPose = false;
 };
 
 /** What the animation did, copied back after each update. Read by the smoke test. */
@@ -141,6 +151,16 @@ struct FSimPawnAnimStats
 	float FootHold = 0.0f;
 	bool bFootStepping = false;
 	int32 FootSteps = 0;
+	/** The settle layer (docs/design/body-motion.md "Settling"): settles started by kind, the biggest jumps it caught, and
+	 *  how much of a held pose shows now. */
+	int32 SettlesEnded = 0;
+	int32 SettlesStarted = 0;
+	int32 SettlePosePops = 0;
+	int32 SettlePlacePops = 0;
+	int32 SettlesAsked = 0;
+	float SettleMaxPopDegrees = 0.0f;
+	float SettleMaxPopCm = 0.0f;
+	float SettleWeight = 0.0f;
 };
 
 /**
@@ -197,6 +217,12 @@ public:
 	void AdvanceUpper(float DeltaSeconds);
 
 	const FSimPawnAnimStats& GetStats() const { return Stats; }
+	/** Eases the body on from the pose it is in now over `Seconds`, whatever plays next (the settle layer). */
+	void RequestSettle(float Seconds)
+	{
+		++Inputs.SettleAsked;
+		Inputs.SettleSeconds = Seconds;
+	}
 
 protected:
 	/** After the pose is worked out: the pawn makes its clip set-back exact (ASimPawnActor::RefreshMotionSetBack). */

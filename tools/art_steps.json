@@ -578,6 +578,19 @@
       ]
     },
     {
+      "name": "mixamo-inplace",
+      "what": "A feet-planted Lead Jab (the bare fists' first punch stepped 45 cm forward and read as a shuffle, sneed 2026-12-14): made from the prepared clip by Blender and imported",
+      "inputs": ["tools/makehuman/inplace_clip.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/extra"],
+      "needs": ["blender"],
+      "after": ["mixamo-extra", "mixamo-guard"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/inplace_clip.py", "--", "assets/raw/mixamo/extra/LeadJab.fbx", "game/Saved/Mocap/MixamoNew/LeadJabInPlace.fbx", "0.1"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LeadJabInPlace", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "mixamo-climb",
       "what": "The hand-over-hand wall climb for parkour (Mixamo Climbing Up Wall, sneed 2026-11-28) put onto the game's rig and imported",
       "inputs": ["tools/makehuman/mixamo_prep.py", "tools/makehuman/mixamo_extra.py"],
@@ -617,14 +630,33 @@
     },
     {
       "name": "melee-clips",
-      "what": "Hand-keyed melee attacks (sneed 2026-12-08): five lunges, the dual-wield combo and the zeushammer's sledgehammer slam, made on the game's clip rig and imported",
-      "inputs": ["tools/makehuman/melee_clips.py"],
+      "what": "Mocap cuts, mirrored off-hand swings, retimed axe landings and foot clearance on the shared rig",
+      "inputs": ["tools/makehuman/melee_clips.py", "tools/makehuman/mixamo_prep.py"],
       "needs": ["blender"],
-      "after": ["mixamo-motions"],
-      "makes": ["game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HammerSledgeSlam.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyOneHand.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyDual.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyTwoHand.uasset"],
+      "after": ["mixamo-extra", "mixamo-motions"],
+      "makes": [
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_DualString.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_DualClap.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_StepSlam.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_AxeLeap.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_AxeCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_BladeCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_BladeSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_ClubReturn.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_ClubSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_LowCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_RunCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SpearStep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordLanding.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordStep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_RisingCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_LowSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_GuardChop.uasset"
+      ],
       "run": [
-        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/melee_clips.py", "--", "game/Saved/Mocap/MixamoNew"]},
-        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LungeTwoHandBlunt,LungeTwoHandSharp,LungeOneHandBlunt,LungeOneHandSharp,LungeDualWield,DualCombo1,DualCombo2,DualCombo3,HammerSledgeSlam,HeavyOneHand,HeavyDual,HeavyTwoHand", "-nullrhi"]}
+        {"blender": ["-b", "-t", "4", "-noaudio", "--python", "tools/makehuman/melee_clips.py", "--", "game/Saved/Mocap/MixamoNew"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=DualString,DualClap,StepSlam,AxeLeap,AxeCuts,BladeCuts,BladeSweep,ClubReturn,ClubSweep,LowCut,RunCut,SpearStep,SwordCuts,SwordLanding,SwordStep,RisingCut,LowSweep,GuardChop", "-nullrhi"]}
       ]
     },
     {

@@ -20,6 +20,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace colony;
@@ -900,10 +901,33 @@ TEST_CASE("Souls (tactical): the impale turns the victim to meet it, holds it st
     int hitAt = -1;
     int staggerAt = -1;
     int thrustHeld = 0;
+    std::unique_ptr<Sim> resumed;
     for (int s = 0; s < 120 && staggerAt < 0; ++s) {
         sim->step();
+        if (resumed) {
+            resumed->step();
+            CHECK(resumed->stateHash() == sim->stateHash());
+        }
         if (const BodyMotion* thrust = reg.try_get<BodyMotion>(hero); hitAt >= 0 && thrust != nullptr && thrust->clip.valid() && thrust->rate == 0.0f) {
             ++thrustHeld;  // the blade stays in while it stands on it
+            if (!resumed) {
+                SaveLoadResult result = loadSim(saveSim(*sim), soulsTestDefs());
+                SOULS_REQUIRE(result.sim != nullptr);
+                resumed = std::move(result.sim);
+                CHECK(resumed->stateHash() == sim->stateHash());
+            }
+            if (thrustHeld == 1) {
+                SaveLoadResult saved = loadSim(saveSim(*sim), soulsTestDefs());
+                SOULS_REQUIRE(saved.sim != nullptr);
+                CHECK(saved.sim->stateHash() == sim->stateHash());
+                const Position start = saved.sim->things().registry().get<Position>(foe);
+                saved.sim->stepMany(sim->melee().souls().impaleHoldSteps - 2);
+                const Position& held = saved.sim->things().registry().get<Position>(foe);
+                CHECK(held.x == doctest::Approx(start.x));
+                CHECK(held.y == doctest::Approx(start.y));
+                saved.sim->stepMany(3);
+                CHECK(saved.sim->combat().staggeredFor(foe) > 0);
+            }
         }
         for (const Event& e : sim->events()) {
             if (e.type == EventType::MeleeHit && e.thing == hero && e.message == "hit" && hitAt < 0) {

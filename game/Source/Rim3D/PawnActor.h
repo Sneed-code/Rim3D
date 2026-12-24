@@ -265,6 +265,9 @@ public:
 	void EndPuntLimp() { bPunt = false; }
 	int32 GetPuntsPlayed() const { return PuntsPlayed; }
 	int32 GetPuntRecoveries() const { return PuntRecoveries; }
+	int32 GetRagdollRecoveries() const { return RagdollRecoveries; }
+	int32 GetLyingSide() const { return LyingSide; }
+	int32 GetGetUpsMatched() const { return GetUpsMatched; }
 	/** A bullet or blow on a ragdoll (a corpse, the knocked out): a velocity change `Impulse` (cm/s) on the bone
 	 *  nearest `At`, and a little of it on the whole body, waking it if it slept. */
 	void PushRagdollAt(const FVector& At, const FVector& Impulse);
@@ -809,13 +812,24 @@ private:
 	bool bPunt = false;
 	float PuntSeconds = 0.0f;
 	float RecoverAge = -1.0f;
+	/** How long the ease back takes (a punt's slow gather, a ragdoll's wake). */
+	float RecoverSeconds = 1.3f;
+	/** Ragdolls eased back into the animation from the pose they lay in (StopRagdoll). */
+	int32 RagdollRecoveries = 0;
+	/** The way the body lay when its ragdoll ended (PawnLyingSide: 0 back, 1 front, 2 left, 3 right; -1 unknown) and
+	 *  seconds since (below 0: never): the get-up the sim plays next is the one for that side. */
+	int32 LyingSide = -1;
+	float LyingSideAge = -1.0f;
+	int32 MotionGetUpSide = INDEX_NONE;
+	FVector GetUpPlantOffset = FVector::ZeroVector;
+	/** Get-ups drawn with the clip for the side the body really lay on instead of the sim's. */
+	int32 GetUpsMatched = 0;
 	int32 PuntsPlayed = 0;
 	int32 PuntRecoveries = 0;
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
 	/** Out of a ragdoll and into the animation: from the pose it lies in, eased over `Seconds`. */
 	void EaseOutOfRagdoll(float Seconds);
-	float RecoverSeconds = 1.3f;
 	/** Thrown bodies (docs/design/thrown-bodies.md): the physics body hangs from the jaws or follows the sim's flight, its
 	 *  limbs kicking and bracing while it lives, and gets up from the way it came to lie. */
 	void UpdateTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
@@ -1279,6 +1293,7 @@ private:
 	bool bPlaced = false;
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;
+	bool bBedApproach = false;
 	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
 	bool bCutAway = false;

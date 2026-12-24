@@ -3576,7 +3576,15 @@ void CombatSystem::stagger(Entity pawn, const HitFrom& from) {
     }
     reg.get_or_emplace<Staggered>(pawn).stepsLeft = badSteps(pawn, model_->staggerSteps);
     // The blow throws the body back along it, through the world (docs/design/body-motion.md). A roll keeps its own path.
-    if (const Position* at = reg.try_get<Position>(pawn); from.known && at != nullptr && !rollLocked(pawn)) {
+    // A bullet can slow a swinging fighter, but must not replace its attack with the short directional flinch.
+    // The hit event still kicks the struck zone. A real knockdown has its own path in knockDown().
+    const Melee* swing = reg.try_get<Melee>(pawn);
+    const bool striking = swing != nullptr && swing->phase != MeleePhase::Ready;
+    const BodyMotion* path = reg.try_get<BodyMotion>(pawn);
+    // A retreating gunner may have a plain push for a backstep. It still needs the directional bullet recoil.
+    const bool inClip = path != nullptr && path->clip.valid();
+    if (const Position* at = reg.try_get<Position>(pawn); from.known && at != nullptr && !rollLocked(pawn) &&
+        (from.blow || (!striking && !inClip))) {
         motion_->throwBody(pawn, at->x - from.x, at->y - from.y, false, 1.0f, from.blow);
     }
     if (events_ != nullptr) {

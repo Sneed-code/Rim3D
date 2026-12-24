@@ -73,6 +73,8 @@ Unreal-side code compiles only on sneed's PC, through a Remote Control session.
   (prefix them, e.g. `mapGen...`). Don't name anything `check`, `verify`, `ensure` or `TEXT`.
 - Every sim change comes with doctest tests in `Tests/`. Behaviour across many steps gets a
   scenario test or a `simrun` check.
+- **No-pop rule** (sneed 2026-12-14): bodies never reset or pop. Every smoke test fails if the controlled colonist's body
+  jumps in a frame; any new move or transition gets a smoke phase (docs/design/body-motion.md "The no-pop rule").
 - Unreal-side code follows Unreal style (`F`/`U`/`A` prefixes, `PascalCase`).
 
 ## Workflow

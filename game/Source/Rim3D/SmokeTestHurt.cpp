@@ -350,6 +350,7 @@ void USmokeTestSubsystem::BuildHurtPhases()
 				const float Height = 180.0f * Actor->GetBodyScale();
 				const FTransform Frame = Actor->GetActorTransform();
 				Actor->KickZone(*B, -1, Frame.TransformPositionNoScale(FVector(0.0, Right[i] * Actor->GetBodyScale(), Up[i] * Height)), Frame.TransformVectorNoScale(Way[i]), 1.0f);
+				Actor->PlayHitReaction(Frame.TransformVectorNoScale(Way[i]), 0.5f);
 				State->ZonesSeen |= 1u << static_cast<uint32>(Actor->GetLastKickZone());
 				++State->KicksSent;
 				State->LastKickAt = PhaseTime;

@@ -92,6 +92,11 @@ private:
 		/** Optional: the warmup lasts until this is true, for at most kReadyWait more real seconds (then Verify says what
 		 *  is missing). For something made some frames later, such as a picture. */
 		TFunction<bool()> Ready;
+		/** The no-pop rule (docs/design/body-motion.md, sneed 2026-12-14: "fluid motion, no resets ... make a rule that
+		 *  forces this"): every frame of the measuring, the controlled colonist's drawn hips, head and feet are checked
+		 *  for a one-frame pop (FSmokePopMeter::Allowed), in every smoke test; a pop fails the phase. A phase that moves
+		 *  the body on purpose (a test teleport, a ragdoll shot) turns it off with the reason in PopGuardOff. */
+		FString PopGuardOff;
 	};
 	static constexpr double kReadyWait = 60.0;
 
@@ -241,6 +246,15 @@ private:
 	TArray<TSharedPtr<FJsonValue>> Results;
 	/** Extra numbers a phase's Verify reports; written into that phase's result, then cleared. */
 	TMap<FString, double> PhaseNumbers;
+	/** The no-pop rule's meter for the controlled colonist (FPhase::PopGuardOff), per phase. */
+	TSharedPtr<struct FSmokePopMeter> PopGuard;
+	TSharedPtr<struct FSmokeReactionMeter> ReactionMeter;
+	FVector PopGuardActorLast = FVector::ZeroVector;
+	/** The frame before's length: a smoke ticks before the frame's pose is made, so the step it reads was made in that one. */
+	float PopGuardLastDelta = 0.0f;
+	bool bPopGuardActorKnown = false;
+	void PopGuardFrame(float DeltaTime);
+	void PopGuardVerify();
 	TArray<FString> Notes;
 	TArray<FString> Errors;
 	double StartSeconds = 0.0;

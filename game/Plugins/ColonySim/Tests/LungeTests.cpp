@@ -322,6 +322,12 @@ TEST_CASE("Lunge: the lunge keeps the pace it ran at and slows into the blow, it
         const float pace = (x - lastX) * static_cast<float>(kStepsPerRealSecondAt1x);
         lastX = x;
         firstPace = firstPace < 0.0f ? pace : firstPace;
+        if (s == 0) {
+            const BodyMotion* motion = reg.try_get<BodyMotion>(hero);
+            LUNGE_REQUIRE(motion != nullptr);
+            CHECK(motion->upper);
+            CHECK_FALSE(motion->freeFeet);
+        }
         if (lastPace >= 0.0f && reg.get<Melee>(hero).phase == MeleePhase::Windup) {
             biggestChange = std::max(biggestChange, std::fabs(pace - lastPace));
         }

@@ -3,6 +3,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
@@ -271,11 +272,10 @@ TEST_CASE("Two-handed strings: every light blow lunges forward, further than a o
     CHECK(moved <= 2.0f);
 }
 
-TEST_CASE("Hit reactions: a blow from in front plays the swing's flinch and cuts the struck pawn's attack") {
+TEST_CASE("Hit reactions: an idle target flinches for just the short stun while the attacker follows through") {
     auto sim = stringTestSim(5);
     const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
     const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
-    // The foe is winding up a light swing of its own (fists, no hyper armour): the blow cuts it.
     const uint64_t before = sim->melee().flinches();
     STRING_REQUIRE(stringTestPress(*sim, hero, foe));  // blow 1: the overhead cut
     bool flinched = false;
@@ -286,6 +286,11 @@ TEST_CASE("Hit reactions: a blow from in front plays the swing's flinch and cuts
     CHECK(flinched);
     CHECK(sim->melee().flinches() > before);
     CHECK(sim->melee().soulsStunned(foe));
+    const BodyMotion& flinch = sim->things().registry().get<BodyMotion>(foe);
+    CHECK(flinch.upper);
+    CHECK(flinch.scale == 0.0f);
+    const int length = sim->melee().souls().flinchStunSteps;
+    CHECK(flinch.rate * static_cast<float>(length) / 30.0f == doctest::Approx(sim->combat().motion().clip(flinch.clip)->seconds));
     // Blow 2, the backhand: the body twists the other way.
     sim->step();
     stringTestFace(*sim, foe, -1.0f, 0.0f);
@@ -331,7 +336,104 @@ TEST_CASE("Hit reactions: a poise break throws the body the way the swing drove 
         sim->step();
         thrown = stringTestClip(*sim, foe) == "Motion_StaggerLeft";
     }
-    CHECK(thrown);
+    STRING_REQUIRE(thrown);
+    const auto& reg = sim->things().registry();
+    const BodyMotion& stagger = reg.get<BodyMotion>(foe);
+    CHECK_FALSE(stagger.upper);
+    CHECK(reg.get<Melee>(foe).shoveSteps == 0);
+    const float startY = reg.get<Position>(foe).y + stagger.doneR * stagger.scale;
+    const float endY = startY - sim->combat().motion().clip(stagger.clip)->right.back() * stagger.scale;
+    for (int step = 0; step < 60 && sim->combat().motion().moving(foe); ++step) {
+        sim->step();
+    }
+    CHECK_FALSE(sim->combat().motion().moving(foe));
+    CHECK(reg.get<Position>(foe).y == doctest::Approx(endY).epsilon(0.0001));
+    sim->stepMany(sim->melee().souls().postureBreakSteps);
+    CHECK_FALSE(sim->melee().soulsStunned(foe));
+    std::string why;
+    (void)sim->things().registry().get_or_emplace<Mover>(foe);
+    CHECK(sim->melee().soulsGuardGate(foe, &why));
+    CHECK(sim->combat().dodgeRoll(foe, 0.0f, 1.0f, &why, true));
+}
+
+TEST_CASE("Hit reactions: an unbroken heavy hit walks the push under a stumble, then permits a new attack") {
+    auto sim = stringTestSim(3);
+    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f, "Melee_Gladius");
+    const Entity foe = stringTestDummy(*sim, 29.9f, 30.5f);
+    SoulsPress press;
+    press.heavy = true;
+    std::string why;
+    STRING_REQUIRE(sim->melee().soulsAttack(hero, foe, true, press, &why));
+    for (int step = 0; step < 90 && !sim->melee().soulsStunned(foe); ++step) {
+        sim->step();
+    }
+    STRING_REQUIRE(stringTestClip(*sim, foe).starts_with("Motion_Stagger"));
+    auto& reg = sim->things().registry();
+    CHECK(reg.get<BodyMotion>(foe).upper);
+    CHECK(reg.get<Melee>(foe).shoveSteps > 0);
+    CHECK_FALSE(sim->melee().exposed(foe));
+    sim->stepMany(sim->melee().souls().flinchStunSteps);
+    CHECK_FALSE(sim->combat().motion().moving(foe));
+    (void)reg.get_or_emplace<Mover>(foe);
+    sim->combat().equip(foe, sim->things().make(sim->defs().idOf("Things", "Melee_Gladius")));
+    CHECK_FALSE(sim->health().incapacitated(foe));
+    CHECK(stringTestPress(*sim, foe, kNoEntity));
+}
+
+TEST_CASE("Hit reactions: a bullet cannot steal an attack clip or stop its clock") {
+    auto sim = stringTestSim(12);
+    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
+    STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+    sim->stepMany(3);
+    auto& reg = sim->things().registry();
+    const BodyMotion before = reg.get<BodyMotion>(hero);
+    CHECK(before.upper);  // the extra advance uses walking legs, never player steering
+    CHECK_FALSE(before.freeFeet);
+    sim->combat().stagger(hero, HitFrom{true, 30.0f, 30.5f, false});
+    CHECK(sim->combat().staggeredFor(hero) > 0);
+    sim->step();
+    const BodyMotion* after = reg.try_get<BodyMotion>(hero);
+    STRING_REQUIRE(after != nullptr);
+    CHECK(after->clip == before.clip);
+    CHECK(after->time == doctest::Approx(before.time + before.rate / 30.0f));
+}
+
+TEST_CASE("Hit reactions: a light hit cannot cancel a swing or its buffered attack") {
+    for (const bool heavy : {false, true}) {
+        auto sim = stringTestSim(13);
+        const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
+        const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
+        auto& reg = sim->things().registry();
+        STRING_REQUIRE(stringTestPress(*sim, hero, foe));
+        // Put the target in the middle of its own swing just before contact.
+        for (int step = 0; step < 90 && reg.get<Melee>(hero).stepsLeft > 2; ++step) {
+            sim->step();
+        }
+        STRING_REQUIRE(reg.get<Melee>(hero).phase == MeleePhase::Windup);
+        (void)reg.get_or_emplace<Mover>(foe);
+        sim->combat().equip(foe, sim->things().make(sim->defs().idOf("Things", "Melee_Gladius")));
+        SoulsPress press;
+        press.heavy = heavy;
+        std::string why;
+        STRING_REQUIRE(sim->melee().soulsAttack(foe, kNoEntity, true, press, &why));
+        if (heavy) {
+            auto& p = reg.get_or_emplace<PoiseMeter>(foe);
+            p.value = 0.5f;
+            p.lastHit = sim->time().steps;
+        }
+        const BodyMotion before = reg.get<BodyMotion>(foe);
+        const BodyMotion blow = reg.get<BodyMotion>(hero);
+        reg.get<Melee>(foe).buffered = SoulsAttack::Light;
+        sim->stepMany(3);
+        CHECK(sim->melee().poiseShare(foe) == doctest::Approx(heavy ? 0.0f : 0.8f));
+        CHECK_FALSE(sim->melee().soulsStunned(foe));
+        CHECK(reg.get<Melee>(foe).buffered == SoulsAttack::Light);
+        CHECK(reg.get<BodyMotion>(foe).clip == before.clip);
+        CHECK(reg.get<BodyMotion>(foe).time == doctest::Approx(before.time + before.rate * 0.1f));
+        // The swing plays on at its pace (the light recovery's one refit at contact may nudge the rate a little).
+        CHECK(reg.get<BodyMotion>(hero).clip == blow.clip);
+        CHECK(reg.get<BodyMotion>(hero).time == doctest::Approx(blow.time + blow.rate * 0.1f).epsilon(0.01));
+    }
 }
 
 // ---- sneed 2026-12-02: "a full motion of attack, then it seamlessly moves into the next strike (which takes time and
@@ -408,6 +510,39 @@ TEST_CASE("Two-handed strings: a blow from another animation flows in over extra
     STRING_REQUIRE(stringTestUntil(*sim, hero, 5, 200));
     CHECK(stringTestClip(*sim, hero) == "Motion_TwoHand_LowCut");
     CHECK(sim->melee().stringBlends() == 1);
+    // Even with extra wind-up, the hit and the end of the take must fall on
+    // their own sim steps. A constant rate left a third of this recovery unplayed.
+    const MotionClip* low = sim->combat().motion().clip("Motion_TwoHand_LowCut");
+    STRING_REQUIRE(low != nullptr);
+    auto& reg = sim->things().registry();
+    const Melee& swing = reg.get<Melee>(hero);
+    sim->stepMany(swing.stepsLeft);
+    STRING_REQUIRE(swing.phase == MeleePhase::Recovery);
+    CHECK(stringTestClipTime(*sim, hero) == doctest::Approx(low->hitSeconds));
+    sim->stepMany(swing.stepsLeft - 1);
+    CHECK(stringTestClipTime(*sim, hero) >= low->seconds - 0.08f);
+    sim->step();
+    CHECK(stringTestClip(*sim, hero).empty());
+}
+
+TEST_CASE("Attack footwork: the legs step an added advance without giving movement back to the player") {
+    for (const char* weapon : {"Melee_Gladius", "Melee_Longsword"}) {
+        CAPTURE(weapon);
+        auto sim = stringTestSim(14);
+        const Entity hero = stringTestHero(*sim, 20.5f, 30.5f, weapon);
+        STRING_REQUIRE(stringTestPress(*sim, hero, kNoEntity));
+        sim->step();
+        const BodyMotion* motion = sim->things().registry().try_get<BodyMotion>(hero);
+        STRING_REQUIRE(motion != nullptr);
+        CHECK(motion->pushMetres > 0.0f);
+        CHECK(motion->upper);
+        CHECK_FALSE(motion->freeFeet);
+        sim->stepMany(sim->things().registry().get<Melee>(hero).stepsLeft);
+        const BodyMotion* recovery = sim->things().registry().try_get<BodyMotion>(hero);
+        STRING_REQUIRE(recovery != nullptr);
+        CHECK_FALSE(recovery->upper);
+        CHECK_FALSE(recovery->freeFeet);
+    }
 }
 
 TEST_CASE("Two-handed heavies: a stepping diagonal for blades at its own pace, the hammer's slam twice a light blow's length") {
@@ -439,7 +574,7 @@ TEST_CASE("Two-handed heavies: a stepping diagonal for blades at its own pace, t
         // Light blow A1 lasts a1->seconds at the light pace; the heavy twice the average light blow.
         const float avgLight = sim->melee().soulsLightSeconds(*ms);
         const float a1Light = a1->seconds / (sim->melee().souls().kinds[0].speed * ms->speed * ms->lightSpeed);
-        // The blades' hand-keyed diagonal plays at its own pace (sneed 2026-12-09: a 0.35 s pull back, then the swipe).
+        // The blades' diagonal plays at its own pace (sneed 2026-12-09: a 0.35 s pull back, then the swipe).
         const MotionClip* heavyClip = sim->combat().motion().clip(ms->clips[static_cast<size_t>(SoulsAttack::Heavy)][0]);
         STRING_REQUIRE(heavyClip != nullptr);
         const float want = hammer ? static_cast<float>(light) * 2.0f * avgLight / a1Light : heavyClip->seconds * 30.0f;

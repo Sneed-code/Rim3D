@@ -1791,7 +1791,8 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 					const bool bHeadHit = Actor->GetLastKickZone() == ESimPawnZone::Head;
 					// Not over a clip the sim plays on the whole body (an attack, its own stagger, a get-up): a second clip on
 					// top restarted every hit and the body flickered (sneed 2026-11-28); the lean below still shows the hit.
-					if (HitView && !HitView->downed && !HitView->dead && !Actor->IsInWholeBodyClip() &&
+					if (HitView && !HitView->downed && !HitView->dead && !HitView->motionClip.valid() &&
+						HitView->meleePhase == colony::MeleePhase::Ready && !Actor->IsInMotionClip() &&
 						Actor->PlayHitClip(Dir, HitView->staggeredFor > 0 || bHeadHit || Knock >= FightMomentumStaggerMs))
 					{
 						++HitClipsPlayed;
@@ -2245,18 +2246,19 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		// Game time, so a tracer frozen by the pause stays up however long the pause lasts.
 		Tracer.Age += GameDelta;
 
-		// The bullet's own direction and speed, from the snapshot once it shows there.
+		// Share a lookup across the launch, arrow and streak paths. An impact may arrive before the first snapshot.
+		const colony::ProjectileView* Found = nullptr;
+		if (!Tracer.bDirKnown || !Tracer.bEnded)
+		{
+			const auto Match = std::lower_bound(Snapshot.projectiles.begin(), Snapshot.projectiles.end(), Tracer.Id,
+				[](const colony::ProjectileView& ShotView, colony::Entity ShotId) { return ShotView.id < ShotId; });
+			if (Match != Snapshot.projectiles.end() && Match->id == Tracer.Id)
+			{
+				Found = &*Match;
+			}
+		}
 		if (!Tracer.bDirKnown)
 		{
-			const colony::ProjectileView* Found = nullptr;
-			for (const colony::ProjectileView& View : Snapshot.projectiles)
-			{
-				if (View.id == Tracer.Id)
-				{
-					Found = &View;
-					break;
-				}
-			}
 			// A rocket or a launcher's shell is drawn by UShooterFeelSubsystem (the rocket model, the shell), not as a streak; a magnet
 			// fling (visual.payload) is the flung object itself, drawn by UpdateMagnetFx.
 			if (Found && Found->def.valid() && Bridge->GetDefs()
@@ -2317,15 +2319,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		// shown as a projectile, it's an invisible hitscan"): between the last two steps, along its velocity.
 		if (Tracer.Model >= 0 && !Tracer.bBeam && Tracer.bStick && !Tracer.bEnded)
 		{
-			const colony::ProjectileView* Flying = nullptr;
-			for (const colony::ProjectileView& View : Snapshot.projectiles)
-			{
-				if (View.id == Tracer.Id)
-				{
-					Flying = &View;
-					break;
-				}
-			}
+			const colony::ProjectileView* Flying = Found;
 			if (Flying && ArrowModels.IsValidIndex(Tracer.Model))
 			{
 				const FVector Velocity(Flying->vx, Flying->vy, Flying->vz);
@@ -2386,7 +2380,24 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracer.Dir = Chord / ChordLength;
 			}
 		}
-		Tracer.Distance += Tracer.Speed * GameDelta;
+		// A muzzle offset plus the launch velocity drew a parallel streak until it snapped to the impact.
+		// Join the muzzle to the interpolated sim position instead, including drop. Never draw behind the muzzle.
+		if (Found && !Tracer.bEnded && !Tracer.bStick)
+		{
+			const float Lag = 1.0f - Bridge->GetBlendAlpha();
+			const FVector HeadAt = FightSimToWorldUnits(*Bridge, Found->x - Found->vx * Lag, Found->y - Found->vy * Lag, Found->z - Found->vz * Lag);
+			const FVector Ray = HeadAt - Tracer.Start;
+			if (FVector::DotProduct(Ray, FVector(Found->vx, Found->vy, Found->vz)) <= 0.0 || Ray.SizeSquared() < 1.0)
+			{
+				continue;
+			}
+			Tracer.Dir = Ray.GetSafeNormal();
+			Tracer.Distance = static_cast<float>(Ray.Size());
+		}
+		else
+		{
+			Tracer.Distance += Tracer.Speed * GameDelta;
+		}
 
 		if (Tracer.bBeam && Tracer.BeamLinger >= 0.0f)
 		{

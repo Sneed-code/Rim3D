@@ -145,6 +145,93 @@ Paths are plain sums and linear interpolation. Turning uses a polynomial sine an
 (`motionSinCos`), not the C library's, so Linux and Windows give the same bits. Bodies are gathered and moved in
 entity order. `BodyMotion` is saved (section `motion`) and hashed.
 
+## Settling (sneed, 2026-12-10)
+
+sneed: "how can we fix the animation reset issue once and for all as a universal rule so no matter what happens a pawn's
+animation never resets, it just has a default return to stance, natural, fluid ... what if they are in a weird position,
+sitting, upside down, getting up, knocked over?" Every earlier fix mended one clip's ending. This is one layer that every
+body's animation goes through, whatever plays:
+
+- **The settle layer** (`FSimPawnSettleNode`, `PawnSettle.h`), in the animation graph between the montage slots and the
+  hit layer. Whenever what plays underneath changes, the body goes on from the pose it is really in, moving as it was
+  moving, and eases into what plays now: *dead blending*. The last pose is carried on by each joint's own speed, the
+  speed halving every `Pawns.SettleHalfLife` (0.08 s), and faded out under the new animation on a smooth curve. The
+  animation underneath is never held back or restarted, only faded in, so a blow still lands on its step.
+- **What starts a settle**: any montage (whole body or upper body) ending with nothing after it, `Pawns.SettleEnd`
+  0.45 s into the stance (feet planted by the hit layer's foot holds, which act on top); the actor asking (`USimPawnAnimInstance::RequestSettle`).
+- **Jumps from anywhere are caught too**: a joint of the trunk, limbs or head turning more than `Pawns.SettlePopDegrees`
+  (10, plus a share for slow frames) past where its own speed would take it in one frame starts a 0.3 s settle; the hips
+  landing more than `Pawns.SettlePlaceCm` (4 cm plus 3 m/s of the frame's time) off their line in the world (a set-back
+  dropped, a snap onto the sim's place, a landing pop) starts a `Pawns.SettlePlaceSeconds` (0.35 s) settle, so the body
+  travels over instead of jumping. Teleports (over 2.5 m) and ragdolls are left alone. `Pawns.Settle 0` turns the layer
+  off to compare.
+- **The travel over the ground is never held**: the root's and hips' sideways and forward place always come from the
+  clip, since the actor places the mesh from the clip's own hips travel (`MotionSetBack`); only height and every turn
+  are eased. (PC tests 2 and 3, 2026-12-11/12: a held travel was laid on top of the new place and a roll's end threw
+  the body 1.5-2 m on.) A clip starting is left to the montage's own blend in (`Pawns.SettleStart` 0; on top of it
+  the jump's landing floated 18-22 cm).
+- **Lying, sitting, upside down, knocked over**: a ragdoll that ends (woken, put down) keeps the pose the physics left it
+  in and eases it out under the animation over 0.8 s (`StopRagdoll`, the punt's recovery made general), with the root
+  carrying where the body really lay. The way it lies (on its back, front, left or right side, from the hips and spine in
+  the world: `PawnLyingSide`) picks the get-up drawn: the sim's get-up is replaced by Motion_GetUpBack, Front, Left or
+  Right, stretched over the sim's time (`UpdateMotionClip`). The sim now makes a pawn that comes round from being downed
+  lie a step and then get up with the get-up clip (`KnockedDown`, as a knocked-down pawn does) instead of standing at
+  once, so there is always a real get-up to rise through.
+- **Tests**: the `motion` smoke follows the hips, head and feet of every clip (a roll, staggers, a sidestep, a dodge,
+  two knockdowns, a weapon blow, three punches) for pops (`FSmokePopMeter`: how far a bone lands from where its own speed
+  would take it in one frame) and fails over 8 cm in the 0.6 s after a clip ends or 15 cm during it; its new `wake` phase
+  knocks the colonist out, brings it round and fails on any 10 cm pop from the moment the ragdoll ends. The `jump` smoke
+  fails on an 8 cm pop in the second after the landing. Each phase notes what the settle layer caught. Sim test: "a
+  downed pawn that comes round gets up with the get-up clip".
+
+## The no-pop rule (sneed, 2026-12-14)
+
+sneed: "the universal rule: fluid motion, no resets ... make a rule that forces this". Two halves, one in the game and
+one in the tests:
+
+- **In the game, every body** goes through the settle layer above. New: the **gap carry** (`Pawns.SettleGap`, on). When
+  the hips land more than `Pawns.SettlePlaceCm` off their line in the world, the jump is taken back out at once and
+  eased away over `Pawns.SettlePlaceSeconds` (0.35 s) by moving the whole body (the root), so it glides over instead of
+  jumping; at most 1 m is carried (more is a teleport and shows). It stays off while the actor places the body from its
+  own pose (a fall's landing, a parkour warp: `bPlacedFromPose`), which would undo it.
+- **In the tests, every smoke test**: each frame of every phase's measuring, the controlled colonist's drawn hips, head
+  and feet are checked (`USmokeTestSubsystem::PopGuardFrame`, `FSmokePopMeter`). A bone that lands further from where
+  its own speed would take it than **8 cm plus what a 2.5 g change of speed gives over the frame** (8.7 cm at 60 fps,
+  10.8 at 30; `FSmokePopMeter::Allowed`) fails the phase: "the no-pop rule: the controlled colonist's ... jumped". Long
+  frames (a screenshot, a hitch, over 50 ms), teleports (the actor 1.5 m off in a frame) and ragdolls measure nothing.
+  Every phase's result has `popWorstCm` and `popWorstShare` (over 1 is a break). A phase that moves the body on purpose
+  turns it off with its reason (`FPhase::PopGuardOff`); nothing turns it off today.
+- **So the rule binds every change**: any new clip, move or transition the player's colonist can do should be in a
+  smoke phase, and that phase then fails on a pop without anyone writing a check for it. The `jump` smoke covers every
+  landing: jumps standing, walking, running and sprinting, and falls (`ParkourSystem::runOffFrom`): light (1 m), crouched
+  (3 m let go), a roll at a run (4 m/s) and a sprint (6.5 m/s), and flat from 6 m (down, the get-up).
+- **Landings** (2026-12-14): a standing jump's landing clip blends in over the last `PawnJumpLandLead` (0.2 s) of the
+  fall (it was 0.05 s: the fall pose snapped into the crouch); a fall's landing (roll, crouch) blends in over
+  `Pawns.LandBlendIn` (0.15 s, was 0.08); a parkour move's leftover warp eases out over `Pawns.TraverseEaseOut` (0.12 s,
+  was 0.06). The jump smoke had played the standing landing for its run and sprint: a colonist stood in the run line.
+
+## Being hit while moving (2026-12-14)
+
+An ordinary hit leaves both animation clocks running. The hit layer adds the directional lean at the waist after
+settling, so it works over a swing without rotating the planted legs. The struck part still recoils separately.
+A small cosmetic reaction starts easing away after 0.25 s. A shot during a swing never starts a competing
+montage. The longer stagger on a poise or guard break uses the measured whole-body step. Left and right trims
+start on sample 2, matching the path the commandlet measured. Previously they started half a frame early.
+
+Walking legs also carry extra distance under an advancing cut, a running blow, the drag after a thrust and a
+pull into an execution. The body stays under sim control. A handover between slots blends from the current time
+even when both play the same clip. The execution hold and the pause on the blade remain deliberate.
+
+The ragdoll side is checked once on entering a get-up. The three-second freshness limit no longer changes the
+animation partway through a 4.2 s wake-up. A different get-up has a different path. From 40% to 70% through
+the rise, ease into the difference between their remaining paths. The feet can finish on the selected side's
+own steps. The offset reaches zero at the end, so the body finishes at the sim position.
+
+A work pose gives way when pushed or walking. Most work and chair approaches already use the normal path
+right up to arrival. Hands-on work skips walking because the player is already in reach. Hands-on sleep puts
+the sim in the reserved bed immediately for the night skip. If visible, the drawn pawn walks the gap at
+1.8 m/s before lying down. A carried body is already off its feet and still follows the carrier.
+
 ## What the tests guard
 
 `BodyMotionTests.cpp`: a clip takes the body exactly along its path and for ten seconds afterwards nothing brings it
@@ -170,7 +257,7 @@ Unreal (`ASimPawnActor::UpdateMotionClip`): plays the clip as a montage at the s
 back by the drawn pelvis's own travel (read from the animation, times the montage's blend weight), so the hips sit on
 the sim position through blend-in and blend-out. The set-back reads the montage's moment and weight as they are when
 the pawns update (after the bodies' animation has moved on for the frame), which is what that frame draws. A clip that
-falls behind the sim's moment (a hit-stop froze it) plays faster until it is back, so an attack's blow still lands on
+falls behind the sim after an execution hold plays faster until it is back, so an attack's blow still lands on
 its step. The actor keeps the sim's facing while a clip plays. The smoke test `motion` (`tools\smoke.ps1 -Test
 motion`) reads pelvis against actor at the end of every frame, as drawn (its own tick runs before the pawns'): within
 1 cm while a clip plays; in the 0.3 s after, up to about 10 cm, which is the pawn's walk pose as it turns back to its

@@ -1,9 +1,11 @@
 #include "PawnAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnLifeNode.h"
+#include "PawnSettle.h"
 
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimMontageEvaluationState.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
@@ -101,7 +103,7 @@ namespace
 	// sample's run and sprint clips, so those may play a little faster still to keep the feet planted.
 	constexpr float PawnMotionMatchRateMaxFast = 1.8f;
 	// How fast the drawn play rate follows the wanted one (s, the time constant of an exponential ease).
-	constexpr float PawnPlayRateEase = 0.2f;
+	constexpr float PawnPlayRateEase = 0.08f;
 	// The locomotion's pose follows its animation with this time constant (s): one key's time (PawnKeySmooth in the hold
 	// layer). A bone's speed that the keys change at once then changes over about this long.
 	constexpr float PawnKeySmooth = 1.0f / 30.0f;
@@ -445,8 +447,11 @@ private:
 	/** The play rate drawn (PawnPlayRateEase): eased toward the one wanted, since every bone's speed scales with it and
 	 *  a search that picks a new rate would change them all at once (a pop). This update's time, for the easing. */
 	float RateShown = 1.0f;
+	FName StrideAsset;
+	float StrideSpeed = 0.0f;
 	float RateDt = 0.0f;
 	void SetPlayRate(float Want);
+	float StrideRate(float Speed, float CycleSpeed) const;
 };
 
 /**
@@ -757,10 +762,15 @@ protected:
 	{
 		// The graph is six native nodes: the life layer (looks, breath, lean) over the hit layer over the upper-body slot (staggers, the player's swings) over
 		// the montage slot (actions, whole-body clips) over the hold layer over the locomotion.
-		HitLayer.Source = &UpperSlot;
+		// The settle layer sits between the slots and the hit layer: whatever the clips do, the body eases on from its
+		// real pose (docs/design/body-motion.md "Settling"), and the hit layer's feet holds and kicks go on top.
+		HitLayer.Source = &Settle;
 		HitLayer.Proxy = this;
 		LifeLayer.Source = &HitLayer;
 		LifeLayer.Life = &Inputs.Life;
+		Settle.Source = &UpperSlot;
+		Settle.Inputs = &Inputs;
+		Settle.ReadMontages = &FSimPawnAnimInstanceProxy::ReadActiveMontages;
 		UpperSlot.Source = &Slot;
 		UpperSlot.Proxy = this;
 		Slot.Source = &Upper;
@@ -786,6 +796,7 @@ protected:
 		}
 		Instance->Inputs.Kicks.Reset();
 		Inputs = Instance->Inputs;
+
 		Databases = Instance->Databases;
 		IdleLoop = Instance->IdleLoop;
 		CrouchIdle = Instance->CrouchIdle;
@@ -851,10 +862,30 @@ protected:
 		Out.WalkLock = HitLayer.WalkLockWeight;
 		Out.WalkFeetHeld = HitLayer.WalkFeetHeld;
 		Out.WalkHeldMask = HitLayer.WalkLockWeight >= 0.999f ? HitLayer.WalkHeldMask : 0;
+		Out.SettlesEnded = Settle.Stats.Ended;
+		Out.SettlesStarted = Settle.Stats.Started;
+		Out.SettlePosePops = Settle.Stats.PosePops;
+		Out.SettlePlacePops = Settle.Stats.PlacePops;
+		Out.SettlesAsked = Settle.Stats.Asked;
+		Out.SettleMaxPopDegrees = Settle.Stats.MaxPopDegrees;
+		Out.SettleMaxPopCm = Settle.Stats.MaxPopCm;
+		Out.SettleWeight = Settle.Stats.Weight;
 	}
 
 public:
 	TArray<FSimPawnKick, TInlineAllocator<8>> PendingKicks;
+	/** The montages showing this update (any slot), for the settle layer: the montage data is the proxy's own. */
+	static void ReadActiveMontages(const FAnimInstanceProxy& Proxy, TArray<TWeakObjectPtr<const UObject>, TInlineAllocator<4>>& Out)
+	{
+		Out.Reset();
+		for (const FMontageEvaluationState& State : static_cast<const FSimPawnAnimInstanceProxy&>(Proxy).GetMontageEvaluationData())
+		{
+			if (State.bIsActive && State.Montage.IsValid())
+			{
+				Out.AddUnique(State.Montage.Get());
+			}
+		}
+	}
 	/** The locomotion's smoothed ground speed (cm/s), published each update for the upper-body slot's waist hold. */
 	float RecentSpeed = 0.0f;
 	/** Frames an upper-body swing on the move had its waist turn held back (PawnUpperMovingTwist), for the smokes. */
@@ -864,6 +895,7 @@ public:
 private:
 	FSimPawnHitLayerNode HitLayer;
 	FSimPawnLifeNode LifeLayer;
+	FSimPawnSettleNode Settle;
 	FSimPawnUpperSlotNode UpperSlot;
 	FSimPawnSlotNode Slot;
 	FSimPawnUpperNode Upper;
@@ -1199,6 +1231,9 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 			}
 		}
 	}
+	// A react accents the pose below. Limit its contribution before the existing chest and arm guards.
+	const float ReactShare = 1.0f - 0.55f * ArmsKept;
+	SlottedSpine = FQuat::Slerp(PawnUpperComponent(Output.Pose, Spine).GetRotation(), SlottedSpine, ReactShare);
 	Output.Pose[Spine].SetRotation((LocoPelvis.Inverse() * SlottedSpine).GetNormalized());
 	for (FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 	{
@@ -1214,7 +1249,7 @@ void FSimPawnUpperSlotNode::EvaluateSlotted(FPoseContext& Output)
 				}
 				continue;
 			}
-			Output.Pose[Bone] = Slotted.Pose[Bone];
+			Output.Pose[Bone].BlendWith(Slotted.Pose[Bone], ReactShare);
 		}
 	}
 	// The chest as a whole (every spine bone's turn added up) moves only so far from the pose beneath under a react: it
@@ -1295,10 +1330,37 @@ void FSimPawnLocomotionNode::CacheBones_AnyThread(const FAnimationCacheBonesCont
 	bCacheBones = true;
 }
 
+float FSimPawnLocomotionNode::StrideRate(float Speed, float CycleSpeed) const
+{
+	// The component is scaled by the pawn's height. A longer leg takes more ground in one cycle.
+	const float Scale = FMath::Max(0.01f, static_cast<float>(Proxy->GetComponentTransform().GetScale3D().X));
+	return FMath::Clamp(Speed / (CycleSpeed * Scale), 0.25f, 2.5f);
+}
+
 void FSimPawnLocomotionNode::SetPlayRate(float Want)
 {
-	// The first clip, or after a teleport, starts at the rate wanted (RateDt is negative then).
-	RateShown = RateDt < 0.0f ? Want : RateShown + (Want - RateShown) * (1.0f - FMath::Exp(-RateDt / PawnPlayRateEase));
+	// Search predicts a route. For a repeating stride use the actual distance per cycle, even between
+	// searches. Magnitude works for backpedalling and strafing too. Starts and stops keep the search rate.
+	const FSimPawnAnimInputs& In = Proxy->Inputs;
+	const UAnimSequence* Cycle = Cast<UAnimSequence>(BlendStack.GetAnimAsset());
+	const float Speed = static_cast<float>(In.Velocity.Size2D());
+	if (Cycle && State.SearchResult.bLoop && !IsIdleAsset(Cycle) && Speed >= PawnStandSpeed)
+	{
+		if (StrideAsset != Cycle->GetFName())
+		{
+			StrideAsset = Cycle->GetFName();
+			const float Length = FMath::Max(0.001f, Cycle->GetPlayLength());
+			const FTransform Root = Cycle->ExtractRootMotionFromRange(0.0, Length, FAnimExtractContext());
+			StrideSpeed = static_cast<float>(Root.GetTranslation().Size2D()) / Length;
+		}
+		if (StrideSpeed >= PawnStandSpeed)
+		{
+			Want = StrideRate(Speed, StrideSpeed);
+		}
+	}
+	// A shove lasts only nine steps. Do not spend most of it easing up from idle.
+	const float Ease = In.bCarriedStep ? 0.035f : PawnPlayRateEase;
+	RateShown = RateDt < 0.0f ? Want : RateShown + (Want - RateShown) * (1.0f - FMath::Exp(-RateDt / Ease));
 	BlendStack.UpdatePlayRate(RateShown);
 	Stats.PlayRate = RateShown;
 }
@@ -1418,14 +1480,14 @@ void FSimPawnLocomotionNode::PredictAlongRoute(const FSimPawnAnimInputs& In, flo
 	// point, turn to face the way it goes. Without a route the pawn brakes where it is heading.
 	const float Accel = FMath::Max(In.CruiseSpeed, 100.0f) * PawnAccelerationPerSpeed;
 	FVector Position = In.Location;
-	SmoothVelocity = In.bTeleported ? In.Velocity : FMath::Lerp(SmoothVelocity, In.Velocity, FMath::Clamp(DeltaTime / 0.12f, 0.0f, 1.0f));
+	SmoothVelocity = (In.bTeleported || In.bCarriedStep) ? In.Velocity : FMath::Lerp(SmoothVelocity, In.Velocity, FMath::Clamp(DeltaTime / 0.12f, 0.0f, 1.0f));
 	float Speed = SmoothVelocity.Size2D();
 	// The pace it heads for: the cruise speed while it is still getting going, otherwise the pace it keeps now. Pawns often
 	// move slower than their cruise speed (drafted, slow ground, the player's walk), and predicting a speed-up they never
 	// make had motion matching play walk-to-run starts over and over while the feet slid.
 	const bool bSpeedingUp = Speed < PawnStandSpeed || Speed > RecentSpeed + 0.04f * In.CruiseSpeed;
 	const bool bSlowingDown = Speed < RecentSpeed - 0.06f * In.CruiseSpeed;
-	const float Pace = bSpeedingUp ? In.CruiseSpeed : FMath::Min(Speed, In.CruiseSpeed * 2.0f);
+	const float Pace = In.bCarriedStep ? Speed : bSpeedingUp ? In.CruiseSpeed : FMath::Min(Speed, In.CruiseSpeed * 2.0f);
 	RecentSpeed = FMath::Lerp(RecentSpeed, Speed, FMath::Clamp(DeltaTime / 0.25f, 0.0f, 1.0f));
 	if (Proxy)
 	{
@@ -1454,7 +1516,7 @@ void FSimPawnLocomotionNode::PredictAlongRoute(const FSimPawnAnimInputs& In, flo
 			const bool bOnRoute = Next < In.Route.Num();
 			// Without a route a moving pawn is the player's (driven by the keys), which keeps going the way it goes; the sim's
 			// pawns have braked at their last waypoint by then.
-			const float Wanted = bOnRoute ? FMath::Min(Pace, FMath::Sqrt(2.0f * Accel * RouteLeft)) : (In.Route.IsEmpty() && Speed > PawnStandSpeed && !bSlowingDown ? Pace : 0.0f);
+			const float Wanted = bOnRoute ? FMath::Min(Pace, FMath::Sqrt(2.0f * Accel * RouteLeft)) : (In.Route.IsEmpty() && Speed > PawnStandSpeed && (In.bCarriedStep || !bSlowingDown) ? Pace : 0.0f);
 			Speed = PawnApproach(Speed, Wanted, Accel * SubDt);
 			float Distance = Speed * SubDt;
 			if (bOnRoute)
@@ -1521,7 +1583,8 @@ void FSimPawnLocomotionNode::UpdateMotionMatching(const FAnimationUpdateContext&
 	// No new clip within PawnMotionMatchMinGap of the last jump while the clip playing has time left: jumping every few
 	// frames stacked blends and twitched the body. The clip just keeps playing, at the rate the speed wants.
 	SinceJump += DeltaTime;
-	if (SinceJump < PawnMotionMatchMinGap && BlendStack.GetAnimAsset() && !IsIdleAsset(BlendStack.GetAnimAsset()))
+	if (SinceJump < PawnMotionMatchMinGap && BlendStack.GetAnimAsset() && !IsIdleAsset(BlendStack.GetAnimAsset()) &&
+		!PawnMotionClipBanned(BlendStack.GetAnimAsset(), Proxy->Inputs.Gait))
 	{
 		const UAnimSequenceBase* Playing = Cast<UAnimSequenceBase>(BlendStack.GetAnimAsset());
 		if (State.SearchResult.bLoop || (Playing && State.SearchResult.SelectedTime < Playing->GetPlayLength() - 0.2f))
@@ -1595,7 +1658,7 @@ void FSimPawnLocomotionNode::UpdateMotionMatching(const FAnimationUpdateContext&
 		if (UAnimationAsset* Asset = State.SearchResult.GetAnimationAssetForRole())
 		{
 			BlendStack.BlendTo(Context, Asset, State.SearchResult.SelectedTime, State.SearchResult.bLoop, State.SearchResult.bIsMirrored,
-				Database->Schema->GetMirrorDataTable(State.SearchResult.Role), PawnMotionMatchBlendTime, nullptr,
+				Database->Schema->GetMirrorDataTable(State.SearchResult.Role), In.bCarriedStep ? 0.1f : PawnMotionMatchBlendTime, nullptr,
 				EAlphaBlendOption::HermiteCubic, false, NAME_None, State.SearchResult.BlendParameters, WantedPlayRate);
 			++Stats.Jumps;
 			SinceJump = 0.0f;
@@ -1743,7 +1806,7 @@ void FSimPawnLocomotionNode::UpdateLoops(const FAnimationUpdateContext& Context,
 		// The gait's loop (docs/design/gait.md): walking the walk loop, running and sprinting the run loop.
 		const bool bRun = In.Gait == 1 || In.Gait == 2;
 		Loop = bRun ? Proxy->RunLoop : Proxy->WalkLoop;
-		Rate = FMath::Clamp(Speed / (bRun ? Proxy->RunLoopSpeed : Proxy->WalkLoopSpeed), 0.6f, bRun ? PawnMotionMatchRateMaxFast : 1.5f);
+		Rate = StrideRate(Speed, bRun ? Proxy->RunLoopSpeed : Proxy->WalkLoopSpeed);
 	}
 	if (!Loop)
 	{
@@ -2328,7 +2391,9 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	{
 		Pose[Pelvis].AddToTranslation(PawnParentRotation(Pose, Pelvis).UnrotateVector(FVector(0.0, 0.0, -Dip)));
 	}
-	PawnTurnBone(Pose, SpineLow, TwistAt[0] * PatchBody * LimpBody);
+	// Recoil is a turn about the waist, not about the floor. Feet stay on their original path.
+	const FQuat HitLean = Proxy ? Proxy->Inputs.HitLean : FQuat::Identity;
+	PawnTurnBone(Pose, SpineLow, HitLean * TwistAt[0] * PatchBody * LimpBody);
 	const FQuat Torso = PawnRotationOf(Springs[static_cast<int32>(ESimPawnZone::Torso)].Angle * 0.5);
 	PawnTurnBone(Pose, SpineMid, TwistAt[1] * Torso);
 	PawnTurnBone(Pose, PawnBoneValid(Pose, SpineHigh) ? SpineHigh : SpineMid, TwistAt[2] * Torso);

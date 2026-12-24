@@ -1,5 +1,14 @@
 # Shooter feel on screen
 
+## Matching the sim (2026-12-14)
+
+The sim applies side kick along `(dy, -dx)`. Since XY goes straight into world space, the matching camera yaw is
+negative. The crosshair order still comes from the unshaken camera. An ordinary flying streak joins the visible
+muzzle to the interpolated position of its own projectile each frame. Previously it followed a parallel line from
+the muzzle until the impact arrived. A hit inside one step still supplies the end directly. Buckshot shows the
+first pellet's path and keeps each pellet's own impact. Arrows, pila, streams, rockets and shells retain their
+special drawing. Zero lift also suppresses the braced spring's upward wander, so the minigun can shake in place.
+
 Code: `game/Source/Rim3D/ShooterFeelSubsystem.*` (`UShooterFeelSubsystem`: kick, shake, blur, grenades, blasts, debris, the
 settings), `ProtagonistPawn.*` (the aim-hold blend and the camera nudges), `FightSubsystem.*` (the roll and grenade keys),
 `PawnActor.*` (the roll's somersault), `OverseerSubsystem.cpp` (the settings panel). Smoke test: `feel`
