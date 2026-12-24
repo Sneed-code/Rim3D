@@ -95,8 +95,8 @@ namespace
 
 	uint32 AbilityId(colony::Entity Thing) { return static_cast<uint32>(entt::to_integral(Thing)); }
 
-	/** Text with a dark edge, `Anchor` 0 left, 0.5 middle, 1 right of `At`; its middle at At.y. */
-	void AbilityText(ImDrawList* Draw, const FString& Value, float Size, const ImVec2& At, ImU32 Color, float Anchor)
+	/** Text with a dark edge, `Anchor` 0 left, 0.5 middle, 1 right of `At`; its middle at At.y. `bPlate` puts a dark strip behind it, for bright ground. */
+	void AbilityText(ImDrawList* Draw, const FString& Value, float Size, const ImVec2& At, ImU32 Color, float Anchor, bool bPlate = false)
 	{
 		const FTCHARToUTF8 Utf8(*Value);
 		const char* End = Utf8.Get() + Utf8.Length();
@@ -104,6 +104,10 @@ namespace
 		const ImVec2 Room = Font->CalcTextSizeA(Size, FLT_MAX, 0.0f, Utf8.Get(), End);
 		const ImVec2 From(At.x - Room.x * Anchor, At.y - Room.y * 0.5f);
 		const float Edge = FMath::Max(1.0f, Size * 0.07f);
+		if (bPlate)
+		{
+			Draw->AddRectFilled(ImVec2(From.x - Size * 0.4f, From.y - Size * 0.05f), ImVec2(From.x + Room.x + Size * 0.4f, From.y + Room.y + Size * 0.05f), IM_COL32(8, 14, 12, 135), Size * 0.2f);
+		}
 		Draw->AddText(Font, Size, ImVec2(From.x + Edge, From.y + Edge), IM_COL32(0, 0, 0, 215), Utf8.Get(), End);
 		Draw->AddText(Font, Size, ImVec2(From.x - Edge * 0.6f, From.y - Edge * 0.6f), IM_COL32(0, 0, 0, 110), Utf8.Get(), End);
 		Draw->AddText(Font, Size, From, Color, Utf8.Get(), End);
@@ -1763,7 +1767,7 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 	{
 		ImVec4 Color = ColonyHud::Ember();
 		Color.w = FMath::Clamp(NoteFor * 2.0f, 0.0f, 1.0f);
-		AbilityText(Draw, Note, 18.0f * Scale, ImVec2(Middle.x, Middle.y + 118.0f * Scale), ImGui::GetColorU32(Color), 0.5f);
+		AbilityText(Draw, Note, 18.0f * Scale, ImVec2(Middle.x, Middle.y + 118.0f * Scale), ImGui::GetColorU32(Color), 0.5f, true);
 	}
 	if (!bAiming)
 	{
@@ -1792,14 +1796,14 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 			}
 			if (!bThis)
 			{
-				AbilityText(Draw, AbilityKg(C.Kg), 14.0f * Scale, At, Dim, 0.5f);
+				AbilityText(Draw, AbilityKg(C.Kg), 14.0f * Scale, At, Dim, 0.5f, true);
 				continue;
 			}
-			AbilityText(Draw, C.Kg > 0.0f ? FString::Printf(TEXT("%s   %s"), *C.Name, *AbilityKg(C.Kg)) : C.Name, 19.0f * Scale, ImVec2(At.x, At.y - 34.0f * Scale), C.bCan ? Bone : Bad, 0.5f);
-			AbilityText(Draw, C.bCan ? FString(TEXT("hold the left button to lift")) : C.Why, 15.0f * Scale, ImVec2(At.x, At.y - 14.0f * Scale), C.bCan ? Dim : Bad, 0.5f);
+			AbilityText(Draw, C.Kg > 0.0f ? FString::Printf(TEXT("%s   %s"), *C.Name, *AbilityKg(C.Kg)) : C.Name, 19.0f * Scale, ImVec2(At.x, At.y - 34.0f * Scale), C.bCan ? Bone : Bad, 0.5f, true);
+			AbilityText(Draw, C.bCan ? FString(TEXT("hold the left button to lift")) : C.Why, 15.0f * Scale, ImVec2(At.x, At.y - 14.0f * Scale), C.bCan ? Dim : Bad, 0.5f, true);
 		}
 		AbilityText(Draw, FString::Printf(TEXT("%s or right button: never mind"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0)), 14.0f * Scale,
-			ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f);
+			ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f, true);
 		return;
 	}
 	// How long the hold lasts: a ring round the crosshair that runs out, red over its last second.
@@ -1816,9 +1820,9 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 	Draw->AddCircleFilled(Middle, 2.2f * Scale, IM_COL32(225, 232, 255, 240));
 	// What it weighs and how fast it would leave, beside the ring.
 	const float X = Middle.x + Radius + 14.0f * Scale;
-	AbilityText(Draw, FString::Printf(TEXT("%s   %.0f m/s"), *AbilityKg(Grip->kg), Grip->throwSpeed), 16.0f * Scale, ImVec2(X, Middle.y - 10.0f * Scale), Bone, 0.0f);
+	AbilityText(Draw, FString::Printf(TEXT("%s   %.0f m/s"), *AbilityKg(Grip->kg), Grip->throwSpeed), 16.0f * Scale, ImVec2(X, Middle.y - 10.0f * Scale), Bone, 0.0f, true);
 	AbilityText(Draw, bPath && !Path.reaches ? FString(TEXT("out of reach")) : bPath && Path.lands ? FString::Printf(TEXT("%.0f m"), Path.metres) : FString(TEXT("open air")), 14.0f * Scale,
-		ImVec2(X, Middle.y + 9.0f * Scale), bPath && !Path.reaches ? Bad : Dim, 0.0f);
+		ImVec2(X, Middle.y + 9.0f * Scale), bPath && !Path.reaches ? Bad : Dim, 0.0f, true);
 	// And at the place it strikes, what that does.
 	ImVec2 At;
 	if (bPath && Path.lands && Path.hit != colony::kNoEntity && Path.damage >= 1.0f && OnScreen(ToWorld(Path.x, Path.y, Path.z), At))
@@ -1832,11 +1836,11 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 		}
 		// Clear of the ring and its numbers when it is right behind them.
 		At.y = FMath::Abs(At.y - Middle.y) < 60.0f * Scale ? Middle.y - 62.0f * Scale : At.y - 50.0f * Scale;
-		AbilityText(Draw, Name, 16.0f * Scale, At, Path.pawn ? Ember : Bone, 0.5f);
+		AbilityText(Draw, Name, 16.0f * Scale, At, Path.pawn ? Ember : Bone, 0.5f, true);
 		const FString Hurt = Grip->person ? FString::Printf(TEXT("about %.0f damage, %.0f to the one thrown"), Path.damage, Path.selfDamage) : FString::Printf(TEXT("about %.0f damage"), Path.damage);
-		AbilityText(Draw, Hurt, 14.0f * Scale, ImVec2(At.x, At.y + 17.0f * Scale), Dim, 0.5f);
+		AbilityText(Draw, Hurt, 14.0f * Scale, ImVec2(At.x, At.y + 17.0f * Scale), Dim, 0.5f, true);
 	}
 	AbilityText(Draw, FString::Printf(TEXT("let go: throw    right button: set down    wheel: nearer or farther    %s: drop"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0)), 14.0f * Scale,
-		ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f);
+		ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f, true);
 	(void)Mine;
 }
