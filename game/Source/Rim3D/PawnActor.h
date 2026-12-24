@@ -1059,6 +1059,7 @@ private:
 	bool bClimbMixamoShown = false;     // the move on screen is drawn by UpdateWallClimb
 	FVector ClimbCarry = FVector::ZeroVector;  // cm, actor frame: what the last part left, eased out over the next
 	FVector TraverseStartCarry = FVector::ZeroVector;  // cm, actor frame: the last move's warp still fading when the next began, eased out
+	float ClimbShownTime = 0.0f;  // the climb's own time (s) as drawn last frame
 	float ClimbFaceMove = 0.0f;  // cm along the climb: the hands-and-feet-off-the-face correction as drawn (eased)
 	int32 WallClimbFrames = 0;
 	float WallClimbMaxInside = 0.0f;    // cm: the deepest a hand or foot was drawn inside the face (smoke test)
