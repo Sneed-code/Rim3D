@@ -99,6 +99,19 @@ struct GrenadeDanger {
     int stepsToBlast = 0;   // from now
     int age = 0;            // steps since the throw (a fighter notices it after its reaction time)
     Entity thrower = kNoEntity;
+    // A charged attack anyone can see coming (a spell, something heavy held up to throw, a machine's long wind-up:
+    // docs/design/abilities.md "Getting clear"). `age` counts from when it gave itself away.
+    bool charged = false;
+    bool mustSee = false;   // only who has (seeX, seeY, seeZ) in view knows of it; else everybody near does
+    bool blow = false;      // a blow at close quarters: somebody who just charges doesn't step back from it, and it isn't worth lying down for
+    float seeX = 0.0f;
+    float seeY = 0.0f;
+    float seeZ = 0.0f;
+};
+
+// Somebody who isn't fighting, on the way out of a charged attack's reach: its work waits. Saved.
+struct GettingClear {
+    int stepsLeft = 0;
 };
 
 // What a plan for a throw found (ExplosiveSystem::planThrow).

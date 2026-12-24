@@ -219,6 +219,8 @@ struct CombatModel {
         int fragmentsMin = 1;
         int fragmentsMax = 1;
         float fragmentMinDamage = 1e30f;
+        float shock = 1.0f;    // how much of it throws people off their feet: a fireball mostly burns
+        float machine = 1.0f;  // what it does to machines over what it does to flesh
     };
     std::vector<Blast> blast;  // by DamageTypes DefId value
     // StructureDamageRules (sneed 2026-11-20, docs/design/structure-damage.md): what blows, shots and blasts do to
@@ -288,6 +290,9 @@ constexpr float kCombatAimTopMargin = 0.15f;  // the highest aim over a crest: t
 // slower than the second rolls instead of hopping, and a roll slower than the third stops.
 constexpr float kCombatBounceAudibleSpeed = 0.05f;
 constexpr float kCombatBounceRestSpeed = 0.06f;
+constexpr int kHandsKeepSteps = 4;        // how long free hands last after the last time they were asked for
+constexpr float kHandsPutShare = 0.4f;    // of a weapon switch: only the putting away...
+constexpr float kHandsDrawShare = 0.6f;   // ...and only the drawing
 constexpr float kCombatBounceStopSpeed = 0.01f;
 
 constexpr const char* kCombatThingsKind = "Things";
@@ -504,6 +509,8 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
         b.fragmentsMin = std::max(1, static_cast<int>(def.integer("explosion.fragmentsMin", 1)));
         b.fragmentsMax = std::max(b.fragmentsMin, static_cast<int>(def.integer("explosion.fragmentsMax", 1)));
         b.fragmentMinDamage = combatNum(def, "explosion.fragmentMinDamage", 1e30);
+        b.shock = std::max(0.0f, combatNum(def, "explosion.shock", 1.0));
+        b.machine = std::max(0.0f, combatNum(def, "explosion.machineFactor", 1.0));
     }
 
     for (const DefId id : defs.idsOfKind("Projectiles")) {
@@ -3274,6 +3281,7 @@ void CombatSystem::step(Rng& rng) {
     dropTwoHandersOfOneArmed();
     motion_->step();  // rolls, sidesteps, staggers, knockdowns and lunging swings move their bodies
     stepKicks();
+    stepHands();
     stepSwitches();
     stepOffhands();
     // Pawns face where they aim, else where they walk. The point aimed at turns with its target, so everyone turns together at
@@ -3858,7 +3866,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         }
         const bool mechanicalBody = things_.defs().get(reg.get<Thing>(pawn).def).flag("race.mechanical");
         // A corpse still tears whole (sneed 2026-11-20); the living take the explosive's factor for their body.
-        const float bodyFactor = corpse ? 1.0f : mechanicalBody ? model_->blastMechanicalFactor : model_->blastFleshFactor;
+        const float bodyFactor = corpse ? 1.0f : mechanicalBody ? model_->blastMechanicalFactor * blast.machine : model_->blastFleshFactor;
         const float amount = ex.damage * (sum / 3.0f) * model_->stanceFactor[stance] * bodyFactor;
         if (amount < 1.0f) {
             continue;
@@ -3966,11 +3974,11 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             continue;
         }
         // Knock-down: the blast throws the pawn down and away, armor or not.
-        if (amount < model_->knockMinDamage || (health != nullptr && health->dead) || !things_.spawned(pawn)) {
+        if (amount * blast.shock < model_->knockMinDamage || (health != nullptr && health->dead) || !things_.spawned(pawn)) {
             continue;
         }
         Posture& posture = reg.get<Posture>(pawn);
-        const int steps = badSteps(pawn, static_cast<int>(std::min(model_->knockMaxSteps, model_->knockBaseSteps + model_->knockStepsPerDamage * amount)));
+        const int steps = badSteps(pawn, static_cast<int>(std::min(model_->knockMaxSteps, model_->knockBaseSteps + model_->knockStepsPerDamage * amount * blast.shock)));
         KnockedDown& knocked = reg.get_or_emplace<KnockedDown>(pawn, KnockedDown{0, posture.stance, false, -1});
         if (knocked.gettingUp) {
             // Thrown down again while getting up: down afresh, the new fall's way.
@@ -3998,7 +4006,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         const float share = std::clamp(1.0f - nearest / ex.radius, 0.0f, 1.0f);
         // Thrown down and away from the blast, against walls and bodies (docs/design/body-motion.md): a person falls
         // with the knockdown clip for the way it goes, carried as far as the blast throws it (sneed, 2026-11-22).
-        if (const float push = model_->knockbackMetres * share; push > 0.01f) {
+        if (const float push = model_->knockbackMetres * share * blast.shock; push > 0.01f) {
             motion_->blastThrow(pawn, pushX, pushY, push, motion_->rules().blastSteps);
         }
         if (Mover* mover = reg.try_get<Mover>(pawn)) {
@@ -4747,7 +4755,7 @@ bool CombatSystem::handsSlot(Entity pawn, WeaponSlot& out) const {
 }
 
 bool CombatSystem::switching(Entity pawn) const {
-    return switchStepsLeft(pawn) > 0;
+    return switchStepsLeft(pawn) > 0 || (things_.registry().valid(pawn) && things_.registry().all_of<HandsFree>(pawn));
 }
 
 int CombatSystem::switchStepsLeft(Entity pawn) const {
@@ -4762,7 +4770,95 @@ bool CombatSystem::switchTarget(Entity pawn, WeaponSlot& out) const {
     return change != nullptr && change->stepsLeft > 0 && reg.valid(change->to) && weaponSlot(reg.get<Thing>(change->to).def, out);
 }
 
-bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) {
+void CombatSystem::needHands(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Posture>(pawn)) {
+        return;
+    }
+    if (HandsFree* hands = reg.try_get<HandsFree>(pawn)) {
+        hands->keep = kHandsKeepSteps;
+        return;
+    }
+    if (const Melee* m = reg.try_get<Melee>(pawn); m != nullptr && m->phase != MeleePhase::Ready) {
+        return;  // the blow it is in the middle of comes first
+    }
+    if (WeaponSwitch* change = reg.try_get<WeaponSwitch>(pawn)) {
+        change->to = kNoEntity;  // the one on its way to the hands stays where it was
+        change->stepsLeft = 0;
+    }
+    cancelAim(pawn);
+    if (Shooter* s = reg.try_get<Shooter>(pawn); s != nullptr && s->phase != ShotPhase::Ready) {
+        s->phase = ShotPhase::Ready;  // a burst stops, a reload is dropped: the gun keeps the rounds it has
+        s->shotsLeft = 0;
+        s->stepsLeft = 0;
+        s->reloadFrom = 0;
+    }
+    HandsFree hands;
+    hands.keep = kHandsKeepSteps;
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon)) {
+        hands.weapon = gear->weapon;
+        WeaponSlot slot = WeaponSlot::Primary;
+        const float whole = weaponSlot(reg.get<Thing>(gear->weapon).def, slot) ? static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) : 18.0f;
+        hands.putFrom = std::max(1, static_cast<int>(std::lround(whole * kHandsPutShare * talentFactor(pawn, "swapTime"))));
+        hands.putLeft = hands.putFrom;
+    }
+    reg.emplace<HandsFree>(pawn, hands);
+}
+
+bool CombatSystem::handsFree(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const HandsFree* hands = reg.valid(pawn) ? reg.try_get<HandsFree>(pawn) : nullptr;
+    const Gear* gear = hands != nullptr ? reg.try_get<Gear>(pawn) : nullptr;
+    return hands != nullptr && hands->putLeft <= 0 && (gear == nullptr || gear->weapon == kNoEntity);
+}
+
+void CombatSystem::stepHands() {
+    entt::registry& reg = things_.registry();
+    const auto view = reg.view<HandsFree>();
+    if (view.begin() == view.end()) {
+        return;
+    }
+    std::vector<Entity> pawns(view.begin(), view.end());
+    std::sort(pawns.begin(), pawns.end());
+    for (const Entity pawn : pawns) {
+        HandsFree& hands = reg.get<HandsFree>(pawn);
+        Gear* gear = reg.try_get<Gear>(pawn);
+        const Health* health = reg.try_get<Health>(pawn);
+        if (gear == nullptr || !things_.spawned(pawn) || (health != nullptr && health->dead)) {
+            reg.remove<HandsFree>(pawn);
+            continue;
+        }
+        if (hands.keep > 0) {
+            --hands.keep;
+            if (gear->weapon != kNoEntity && hands.weapon != gear->weapon) {
+                hands.weapon = gear->weapon;  // somebody put something else into its hands meanwhile
+                hands.putLeft = hands.putFrom = std::max(1, hands.putFrom);
+            }
+            if (hands.putLeft > 0 && --hands.putLeft == 0 && gear->weapon != kNoEntity) {
+                gear->stowed.push_back(gear->weapon);
+                gear->weapon = kNoEntity;
+            }
+            continue;
+        }
+        const bool away = hands.weapon != kNoEntity && std::find(gear->stowed.begin(), gear->stowed.end(), hands.weapon) != gear->stowed.end();
+        if (!away || gear->weapon != kNoEntity) {
+            reg.remove<HandsFree>(pawn);  // they were empty, it never left them, or it is gone
+            continue;
+        }
+        const HandsFree was = hands;
+        reg.remove<HandsFree>(pawn);
+        WeaponSlot slot = WeaponSlot::Primary;
+        if (!reg.valid(was.weapon) || !weaponSlot(reg.get<Thing>(was.weapon).def, slot) || weaponIn(pawn, slot) != was.weapon) {
+            gear->stowed.erase(std::find(gear->stowed.begin(), gear->stowed.end(), was.weapon));
+            gear->weapon = reg.valid(was.weapon) ? was.weapon : kNoEntity;  // something with no place of its own on the belt
+        } else if (!switchWeapon(pawn, slot, nullptr, kHandsDrawShare)) {
+            reg.emplace<HandsFree>(pawn, was);  // on the ground or stunned: as soon as it can
+        }
+    }
+}
+
+bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why, float share) {
     entt::registry& reg = things_.registry();
     const auto fail = [why](const char* message) {
         if (why != nullptr) {
@@ -4784,6 +4880,9 @@ bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) 
     }
     if (rollLocked(pawn)) {
         return fail("rolling");
+    }
+    if (reg.all_of<HandsFree>(pawn)) {
+        return fail("their hands are busy");
     }
     if (switching(pawn)) {
         return fail("switching already");
@@ -4809,7 +4908,7 @@ bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) 
     }
     WeaponSwitch& change = reg.get_or_emplace<WeaponSwitch>(pawn);
     change.to = item;
-    change.stepsLeft = std::max(1, static_cast<int>(std::lround(static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) * talentFactor(pawn, "swapTime"))));
+    change.stepsLeft = std::max(1, static_cast<int>(std::lround(static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) * talentFactor(pawn, "swapTime") * share)));
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::PawnAction;
@@ -4889,6 +4988,16 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
     }
     if (const Staggered* st = reg.try_get<Staggered>(e)) {
         h.add(st->stepsLeft);
+    }
+    if (const GettingClear* clear = reg.try_get<GettingClear>(e)) {
+        h.add(uint64_t{0xC1EA2});
+        h.add(clear->stepsLeft);
+    }
+    if (const HandsFree* hands = reg.try_get<HandsFree>(e)) {
+        h.add(uint64_t{0xF4EE});
+        h.add(entt::to_integral(hands->weapon));
+        h.add(hands->putLeft);
+        h.add(hands->keep);
     }
     if (const BlastPunted* punted = reg.try_get<BlastPunted>(e)) {
         h.add(uint64_t{0xB1A57});
