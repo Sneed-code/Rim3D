@@ -100,6 +100,9 @@ The leg is shaped on the man's body only because every artificial limb is (`limb
 roots in the back. Then the art steps `creator-bodies` (ears), `garments-fit` and `makehuman-garments` (legs, the clothing rule),
 `harpy-art` (wings, materials), `harpy-nest`, `harpy-nest-art` and `suit-art`. `assets/raw/harpy` is not in Git.
 
+Gore comes by the shared rules ([body-health.md](body-health.md), Grown parts): scaly legs are cut and bleed like skin; a burst harpy's wings are
+thrown whole. Losing a wing while alive is not in the sim.
+
 ## Taking them to another game
 
 The leg and wings are ordinary glb/FBX files with ordinary shape keys; the scale line is one number per mesh. Outside this project

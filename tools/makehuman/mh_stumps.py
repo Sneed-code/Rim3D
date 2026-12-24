@@ -37,6 +37,9 @@ NF = 24   # columns round a joint end, the cord, the windpipe
 
 EDGE_OUT = 0.002    # the wound's edge this far out past the flat face (m), onto the skin's roll
 LIFT = 0.002        # the collar's height off the skin
+OWN = 0.35          # skin at least this much on the lost limb lifts the wound over it; the rest is the body's and stays in view
+SLOPE = 0.3         # how fast the lift over a point of skin falls off sideways
+LEAN = 1.0          # the steepest the whole wound leans to follow the skin round it (1 = 45 degrees)
 COVER = 0.0015      # the wound this far over any skin under it
 
 # The parts M_GoreCut / M_GoreStump know (UV1.x): 0 the cut face, 1 bone, 2 marrow, 3 cartilage or cord, 5 a hole.
@@ -193,22 +196,38 @@ def _stump(cut, kind, folded_tree, seed):
         bump = sum(np.sin(lump_k[i] * theta + lump_a[i] + 2.5 * t[k] * (i + 1)) for i in range(4)) * 0.25
         z = 0.13 * re * (1.0 - t[k] ** 2) ** 0.6 + 0.035 * re * bump * math.sin(math.pi * t[k]) + 0.0006
         dome[k] = np.stack([cos_t * edge * t[k], sin_t * edge * t[k], z], axis=1)
-    # Skin standing past the plane inside the wound pushes it up smoothly: each such point lifts the face round it in a
-    # gentle cone (no posts or notches), then the heights are smoothed.
+    # Skin standing past the plane inside the wound pushes it up smoothly: the face leans to it, each point still past that
+    # lifts the face round it in a gentle cone (no posts or notches), then the heights are smoothed.
     # (skin the folding moved, and anything else inside the face; skin of the body above that bulges past the plane at
     # the face's edge, like the hamstrings over the back of the knee, is real skin and stays in view, the wound's edge
     # tucked under it)
-    past = (f[:, 2] > 0.0) & (f_rho < float(edge.max()) + 0.01) & ((cut.w_cut > 0.05) | (f_rho < 0.85 * edge[f_bin]))
+    # (skin that mostly stays with the body is the body's: on a big build the belly, breast or other thigh lies against the
+    # joint and stands far past the plane, and lifting the face over it made the stump a log up to 14 cm long)
+    past = (f[:, 2] > 0.0) & (f_rho < 1.05 * edge[f_bin] + 0.003) & ((cut.w_cut > OWN) | (f_rho < 0.5 * edge[f_bin]))
     if past.any():
         px, py, pz = f[past, 0], f[past, 1], f[past, 2] + COVER
         flat_d = dome[:, :, :2].reshape(-1, 2)
-        need = np.full(len(flat_d), -1.0)
-        for start in range(0, len(px), 512):
-            dx = flat_d[:, 0:1] - px[None, start:start + 512]
-            dy = flat_d[:, 1:2] - py[None, start:start + 512]
-            cone = pz[None, start:start + 512] - 0.3 * np.hypot(dx, dy)
-            need = np.maximum(need, cone.max(1))
-        need = need.reshape(NW + 1, NT)
+
+        def lifted(height, slope):
+            need = np.full(len(flat_d), -1.0)
+            for start in range(0, len(px), 512):
+                dx = flat_d[:, 0:1] - px[None, start:start + 512]
+                dy = flat_d[:, 1:2] - py[None, start:start + 512]
+                need = np.maximum(need, (height[None, start:start + 512] - slope * np.hypot(dx, dy)).max(1))
+            return need
+
+        # The whole face leans first, as a flat cut does, towards the side where the skin stands higher; only what still
+        # stands past the leaning face is a cone on it.
+        size = np.repeat(t, NT)  # (each ring's share of the face)
+        ones = np.stack([flat_d[:, 0], flat_d[:, 1], np.ones(len(flat_d))], axis=1) * np.sqrt(size)[:, None]
+        lean = np.linalg.lstsq(ones, np.maximum(lifted(pz, LEAN), 0.0) * np.sqrt(size), rcond=None)[0]
+        steep = math.hypot(lean[0], lean[1])
+        if steep > LEAN:
+            lean[:2] *= LEAN / steep
+        lean[2] = max(lean[2], math.hypot(lean[0], lean[1]) * re)  # (never in under the joint)
+        face = flat_d @ lean[:2] + lean[2]
+        dome[:, :, 2] += face.reshape(NW + 1, NT)
+        need = (np.maximum(lifted(pz - (px * lean[0] + py * lean[1] + lean[2]), SLOPE), -1.0) + face).reshape(NW + 1, NT)
         dome[:, :, 2] = np.maximum(dome[:, :, 2], need)
         for _ in range(2):
             zz = dome[:, :, 2].copy()
@@ -243,11 +262,16 @@ def _stump(cut, kind, folded_tree, seed):
             collar[m, :, c] = _smooth_ring(collar[m, :, c], 1, 1)
 
     def dome_height(px, py):
-        rr = math.hypot(px, py)
-        j = int(_bins(math.atan2(py, px), NT))
-        k = min(NW, int(rr / max(edge[j], 1e-6) * NW))
-        # The highest of the points round it: on a giant's wide cut they lie far apart, and the face came up through the joint.
-        return float(max(dome[a, b % NT, 2] for a in (k, min(NW, k + 1)) for b in (j - 1, j, j + 1)))
+        # The wound's own height there (between its four nearest points: the nearest one alone lay lower on a giant's wide cut,
+        # and the face came up through the joint).
+        v = (math.atan2(py, px) / (2.0 * math.pi) * NT) % NT
+        j, b = int(v) % NT, v - int(v)
+        out = max((1 - b) * edge[j] + b * edge[(j + 1) % NT], 1e-6)
+        u = min(NW - 1e-6, math.hypot(px, py) / out * NW)
+        k, a = int(u), u - int(u)
+        z = dome[:, :, 2]
+        return float((1 - a) * ((1 - b) * z[k, j] + b * z[k, (j + 1) % NT])
+                     + a * ((1 - b) * z[k + 1, j] + b * z[k + 1, (j + 1) % NT]))
 
     verts, tissue, faces, slots = [], [], [], []
 

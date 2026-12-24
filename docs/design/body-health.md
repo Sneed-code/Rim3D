@@ -411,6 +411,24 @@ plane in cm (UV0, with tangents), the tissue (UV1: -1 cloth, 0 the face with how
 3 cartilage or cord, 5 a hole) and the skin colour (UV2, UV3). `python3 tools/gore_cut_preview.py out.png` renders the
 same shader code as C++ on a cut arm and neck, without Unreal. Without `M_GoreCut` the old `M_Gore` draws.
 
+## Grown parts (sneed, 2026-12-24: "the new models ie furries etc get gore too?")
+
+Fur, scaly legs, wings, tails, animal heads, manes and claws take the same gore as a plain pawn, by rules that never name a race:
+
+- **What counts:** `ASimPawnActor::IsGrownPart` says which drawn pieces grow on the body (not clothes, not gear); `GetGrownParts` lists them.
+- **Cutting:** a cut goes through the skin and everything grown on it. A severed piece keeps its own bones' sizes (`KeepLimbSizes`), its girth
+  (`SeveredGirth`: a giant's stump is a giant's) and the skin colour under the fur (`GetSkinColour`). A severed head keeps ears, teeth, whiskers and mane.
+- **Stump ends** follow every body shape a slider can make: `mh_stumps_fit.py` gives them the builds' and the grown races' shapes.
+- **Wounds on big builds:** only skin that goes with the lost limb lifts the wound's face; the body's own belly, breast or other thigh beside the
+  joint does not (it made shoulder and hip stumps stand out up to 14 cm like a log). The face leans to the skin round it, up to 45 degrees
+  (`OWN`, `LEAN` in `mh_stumps.py`). This moves the plain body's shoulder and hip stumps a little too.
+- **Bursting:** a tail stays whole on the pelvis chunk and goes limp (`GoreLimpTail`: it bends over until it lies on the ground); wings are
+  thrown whole (`GoreThrowWhole`). Each chunk's resting height is measured from its own shape, so a giant's do not sink in and a tail does not stand up.
+- **Blood and dirt** on them: [blood.md](blood.md), [grime.md](grime.md).
+
+**A new race** needs one thing: its materials call `GrownMaterials::AddGore` in its art commandlet. Shapes that change the skin go in as kin
+shapes do (`mh_kin.py`), and the stump ends pick them up. Wings and tails cannot be lost on their own while the pawn lives: the sim has no such body part.
+
 ## Later (sneed, 2026-11-16)
 
 - **Ragdolls**: unconscious pawns, corpses and severed limbs are physics ragdolls in Unreal (cosmetic: the sim keeps
