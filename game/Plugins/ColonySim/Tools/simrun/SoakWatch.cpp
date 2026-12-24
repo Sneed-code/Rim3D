@@ -377,7 +377,7 @@ void SoakWatch::minute(Sim& sim) {
     const int64_t now = sim.time().seconds;
     const float sizeM = static_cast<float>(sim.map().width());
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
-        if (reg.all_of<Outing>(pawn)) {
+        if (reg.any_of<Outing, PlayerControl>(pawn)) {
             continue;  // out past the edge, by design
         }
         if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || pos.x < 0.0f || pos.y < 0.0f || pos.x >= sizeM || pos.y >= sizeM) {
