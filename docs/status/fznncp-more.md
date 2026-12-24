@@ -11,6 +11,8 @@ mks6fz-more adee4b14 with all fixes of `fznncp-sky.md` (1 to 45), their clashes 
     shut in at the edge walks out over it and round (`OutlandSystem::leavePockets`).
 51. Somebody starving with bruises (nothing bleeding) tended all of them first, twenty minutes and more of game time a go, and starved
     over it with a meal in the bag. Eats first now; a bleeding wound still comes before food.
+52. Somebody bleeding who got hungry while idle or hauling went to eat before stopping its own bleeding (it did look after a bleeding
+    friend first). It tends itself first now (`JobSystem::interruptForNeeds`).
 
 Checked besides: all events of the developer menu in random mixes, each followed by save, load and compare (27 mixes clean); 160
 rounds of 25 random things and people removed at once, each followed by the same (clean after 46 and 47).
