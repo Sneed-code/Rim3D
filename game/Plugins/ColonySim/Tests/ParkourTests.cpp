@@ -18,6 +18,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/UpperFloors.h"
 
 #include <doctest.h>
@@ -247,6 +248,30 @@ TEST_CASE("Parkour: a body let go in the middle of a wide rock's top walks to th
     }
     CHECK_FALSE(reg.all_of<Perch>(pawn));
     CHECK(reg.get<Position>(pawn).level == 0);
+    CHECK(sim->map().walkable(cellOf(reg.get<Position>(pawn))));
+}
+
+TEST_CASE("Parkour: a body flung onto a mountain comes to rest on its top, not inside the rock, and gets down again") {
+    auto sim = parkourSim();
+    for (int y = 10; y < 30; ++y) {
+        for (int x = 10; x < 34; ++x) {
+            sim->editMap().setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+        }
+    }
+    const Entity pawn = parkourPlayer(*sim, CellPos{4, 20, 0});
+    entt::registry& reg = sim->things().registry();
+    sim->submit(ControlPawnCommand{kNoEntity});
+    sim->step();
+    reg.get<Position>(pawn) = Position{20.5f, 20.5f, 0};
+    PARKOUR_REQUIRE(sim->thrown().fling(pawn, 2.0f, 0.0f, 1.0f, 5.5f, ThrowCause::Flight, kNoEntity));
+    bool onTop = false;
+    int i = 0;
+    for (; i < 1500 && (reg.any_of<Thrown, Perch, Traverse, KnockedDown>(pawn) || !onTop); ++i) {
+        sim->step();
+        onTop = onTop || reg.all_of<Perch>(pawn);
+    }
+    CHECK(onTop);
+    CHECK(i < 1500);
     CHECK(sim->map().walkable(cellOf(reg.get<Position>(pawn))));
 }
 

@@ -21,6 +21,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -1504,7 +1505,10 @@ constexpr float kReleaseRiseM = 4.0f;
 
 void ParkourSystem::release(Entity pawn) {
     entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.all_of<Perch, Position>(pawn) || reg.all_of<Traverse>(pawn)) {
+    if (!reg.valid(pawn) || !reg.all_of<Perch, Position>(pawn) || reg.any_of<Traverse, KnockedDown, Thrown>(pawn)) {
+        return;
+    }
+    if (const Health* health = reg.try_get<Health>(pawn); health != nullptr && health->dead) {
         return;
     }
     const Position pos = reg.get<Position>(pawn);
@@ -1581,6 +1585,31 @@ void ParkourSystem::release(Entity pawn) {
         mover->next = 0;
         mover->vx = bestX * step;
         mover->vy = bestY * step;
+    }
+}
+
+void ParkourSystem::settleOnTop(Entity body, float z) {
+    entt::registry& reg = things_.registry();
+    Position& pos = reg.get<Position>(body);
+    const CellPos here = cellOf(pos);
+    if (pos.level != 0 || !map_.inBounds(here) || map_.walkable(here) || map_.terrain(here) == Terrain::Water || !tallBlocker(here)) {
+        return;
+    }
+    if (map_.terrain(here) != Terrain::Rock && z < map_.heightAt(pos.x, pos.y) + 2.0f) {
+        return;  // against the foot of a wall, not on it
+    }
+    const float tall = map_.heightAt(pos.x, pos.y) + std::max(static_cast<float>(Map::kLevels) * Map::kLevelHeightM, map_.rockHeight(here)) + 1.0f;
+    int level = 0;
+    float top = 0.0f;
+    bool floor = true;
+    if (!surfaceBelow(pos.x, pos.y, std::max(z, tall), level, top, floor)) {
+        return;
+    }
+    pos.level = level;
+    if (floor) {
+        reg.remove<Perch>(body);
+    } else {
+        reg.emplace_or_replace<Perch>(body, Perch{top});
     }
 }
 
