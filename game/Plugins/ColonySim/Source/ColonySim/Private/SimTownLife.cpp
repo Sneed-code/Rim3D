@@ -369,17 +369,24 @@ void Sim::townPlacePeople(Town& t) {
         if (s == nullptr) {
             continue;
         }
-        const CellRect rect = simLifeRect(t, *s);
-        const int inset = rect.sizeX > 3 && rect.sizeY > 3 && s->kind != TownSiteKind::Field && s->kind != TownSiteKind::Square ? 1 : 0;
-        for (int k = 0; k < 40; ++k) {
-            salt = splitMix64(salt);
-            const CellPos c{rect.minX + inset + static_cast<int>(salt % static_cast<uint64_t>(rect.sizeX - 2 * inset)),
-                            rect.minY + inset + static_cast<int>((salt >> 20) % static_cast<uint64_t>(rect.sizeY - 2 * inset)), 0};
-            if (map_.walkable(c) && map_.buildingAt(c) == kNoEntity && std::find(taken.begin(), taken.end(), c) == taken.end() &&
-                jobs_->canReach(middle, c)) {
-                taken.push_back(c);
-                putAt(e, c);
-                break;
+        // Where it works, else its home, else the middle of the town: a tower at the wall's corner has room to stand only outside.
+        const CellRect town{t.mapX, t.mapY, t.mapW, t.mapH, 0};
+        const CellRect square{middle.x - 6, middle.y - 6, 13, 13, 0};
+        const TownSite* home = t.site(r.bed);
+        const CellRect tries[] = {simLifeRect(t, *s), home != nullptr ? simLifeRect(t, *home) : square, square};
+        bool placed = false;
+        for (const CellRect& rect : tries) {
+            const int inset = rect.sizeX > 3 && rect.sizeY > 3 && s->kind != TownSiteKind::Field && s->kind != TownSiteKind::Square ? 1 : 0;
+            for (int k = 0; k < 40 && !placed; ++k) {
+                salt = splitMix64(salt);
+                const CellPos c{rect.minX + inset + static_cast<int>(salt % static_cast<uint64_t>(rect.sizeX - 2 * inset)),
+                                rect.minY + inset + static_cast<int>((salt >> 20) % static_cast<uint64_t>(rect.sizeY - 2 * inset)), 0};
+                if (town.contains(c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && std::find(taken.begin(), taken.end(), c) == taken.end() &&
+                    jobs_->canReach(middle, c)) {
+                    taken.push_back(c);
+                    putAt(e, c);
+                    placed = true;
+                }
             }
         }
     }

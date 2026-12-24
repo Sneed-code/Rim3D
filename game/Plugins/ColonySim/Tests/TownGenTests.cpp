@@ -210,17 +210,26 @@ TEST_CASE("faction towns: the smith's orders are for the smithy, and people sit 
     const Town& u = *loaded.sim->towns()->town(id);
     TOWNGEN_REQUIRE(u.orders.size() == t.orders.size());
     for (size_t i = 0; i < t.orders.size(); ++i) CHECK(u.orders[i].preset == t.orders[i].preset);
-    // A day goes by: somebody was at work in a workshop of its own.
+    // A day goes by: people at work were seen in workshops and shops of its own, whatever is short just then.
     std::set<uint32_t> worked;
-    for (int hour = 0; hour < 24; ++hour) {
-        for (int i = 0; i < static_cast<int>(kSecondsPerHour); ++i) sim->step();
+    const entt::registry& reg = sim->things().registry();
+    for (int part = 0; part < 24 * 4; ++part) {
+        for (int i = 0; i < static_cast<int>(kSecondsPerHour) / 4; ++i) sim->step();
         for (const TownResident& r : t.residents) {
-            if (r.now.activity == TownActivity::Work) worked.insert(r.now.site);
+            const Entity e = static_cast<Entity>(r.pawn);
+            if (r.now.activity != TownActivity::Work || r.pawn == 0 || !reg.valid(e) || !sim->things().spawned(e)) continue;
+            const CellPos at = cellOf(reg.get<Position>(e));
+            for (const TownSite& s : t.sites) {
+                if (CellRect{t.mapX + s.x, t.mapY + s.y, s.w, s.h, 0}.contains(at)) worked.insert(s.id);
+            }
         }
     }
     int shops = 0;
-    for (const TownSite& s : t.sites) shops += worked.count(s.id) != 0 && !townPurposeOf(s.preset).empty() ? 1 : 0;
-    CHECK(shops >= 2);  // a town of 24 houses has few crafters
+    for (const TownSite& s : t.sites) {
+        shops += worked.count(s.id) != 0 && s.kind != TownSiteKind::Housing && !townPurposeOf(s.preset).empty() ? 1 : 0;
+    }
+    MESSAGE(shops << " places of work in use");
+    CHECK(shops >= 5);
 }
 
 TEST_CASE("faction towns: every style plans sound towns, the same ones every time") {

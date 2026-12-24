@@ -9645,11 +9645,6 @@
    "keepOrigin": true,
    "sharedSlots": "WG_Textures"
   },
-  "Apparel_LinePack": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "Apparel_LineSet": {
    "kind": "building",
    "keepOrigin": true,
@@ -9665,26 +9660,6 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "CR_Beside_Planter": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "CR_Door_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "CR_Door_B": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "CR_E_Kerb_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "CR_Flat": {
    "kind": "building",
    "keepOrigin": true,
@@ -9695,17 +9670,7 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "CR_Hang_Cloth": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "CR_Hang_Lamp": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "CR_Hang_Plate": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -9735,21 +9700,6 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "CR_Under_Planter": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "CR_Wall_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "CR_Wall_B": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "LR_WallTar_A": {
    "kind": "building",
    "keepOrigin": true,
@@ -9770,17 +9720,7 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "PR_Beside_Seat": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "PR_Crown_Nest": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "PR_Crown_Stacks": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -9806,11 +9746,6 @@
    "sharedSlots": "TN_Textures"
   },
   "PR_Hang_Lamp": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "PR_Hang_Tyre": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -9855,57 +9790,12 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "PR_Rampart_D": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "PR_Under_Boxes": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "PR_WallSheet_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "PR_WallSheet_B": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "RT_Cat_Gate": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "RT_Cat_Hang_Hammock": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Drow_Door_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Drow_Door_B": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "RT_Drow_Gate": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Drow_Ridge": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Drow_Slope": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -9920,97 +9810,7 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "RT_Drow_Wall_C": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Drow_Wall_D": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Drow_Wall_W": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Fox_Hang_Prizes": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Fox_WallRed_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Fox_WallRed_B": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "RT_Imp_Wall_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Lizard_Foot_Slab": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Lizard_Wall_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Lizard_Wall_W": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Orc_Wall_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Beside_Notice": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Door_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Door_B": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Foot_Logs": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Hang_Antlers": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Hang_Game": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Ridge": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Slope": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10020,32 +9820,7 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "RT_Panther_Wall_D": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Panther_Wall_W": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Wolf_Door_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Wolf_Foot_Sacks": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "RT_Wolf_Gate": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "RT_Wolf_Hang_Bags": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10065,22 +9840,7 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TP_Foot_Turf": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TP_Lime_WallMud_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TP_Stall_C": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TR_Beside_Spears": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10100,37 +9860,17 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TR_Hang_Herbs": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TR_I_Hung_Lamp": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TR_I_Shelf_Cloth": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TR_I_Shelf_Pots": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TR_I_Wall_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TR_I_Window": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TR_Slope": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TR_Top_Moss": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10175,16 +9915,6 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TW_BedPirate": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TW_BottleKiln": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TW_BurnBarrel": {
    "kind": "building",
    "keepOrigin": true,
@@ -10200,37 +9930,12 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TW_DryingRack": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TW_Feast_Lantern": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TW_Headframe": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TW_HighSeat": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TW_Jars": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TW_LampPylon": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TW_LightMast": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10245,11 +9950,6 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TW_NoticeBoard": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TW_OilDrums": {
    "kind": "building",
    "keepOrigin": true,
@@ -10260,22 +9960,7 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TW_Pen": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TW_PostStand": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TW_ScrapHeap": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TW_SkinFrame": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10295,21 +9980,6 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TW_Totem_A": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TW_Totem_B": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TW_Wagon": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
   "TW_WatchConcord": {
    "kind": "building",
    "keepOrigin": true,
@@ -10320,7 +9990,7 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
-  "TW_WatchTower": {
+  "Apparel_LinePack": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10330,7 +10000,27 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "CR_Beside_Planter": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "CR_Corner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "CR_Door_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "CR_Door_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "CR_E_Kerb_A": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10380,7 +10070,17 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "CR_Hang_Cloth": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "CR_Hang_Pipes": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "CR_Hang_Plate": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10536,6 +10236,21 @@
    "sharedSlots": "TN_Textures"
   },
   "CR_Tower": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "CR_Under_Planter": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "CR_Wall_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "CR_Wall_B": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -10895,6 +10610,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "PR_Beside_Seat": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "PR_Corner": {
    "kind": "building",
    "keepOrigin": true,
@@ -10911,6 +10631,11 @@
    "sharedSlots": "TN_Textures"
   },
   "PR_Crown_Box": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "PR_Crown_Stacks": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -11066,6 +10791,11 @@
    "sharedSlots": "TN_Textures"
   },
   "PR_Hang_Skull": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "PR_Hang_Tyre": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -11240,6 +10970,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "PR_Rampart_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "PR_Ridge": {
    "kind": "building",
    "keepOrigin": true,
@@ -11286,6 +11021,11 @@
    "sharedSlots": "TN_Textures"
   },
   "PR_Tri_R": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "PR_Under_Boxes": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -11370,6 +11110,16 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "PR_WallSheet_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "PR_WallSheet_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "PR_WallSheet_C": {
    "kind": "building",
    "keepOrigin": true,
@@ -11406,6 +11156,11 @@
    "sharedSlots": "TN_Textures"
   },
   "RT_Cat_Hang_Coils": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Cat_Hang_Hammock": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -11480,6 +11235,16 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_Drow_Door_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Drow_Door_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_Drow_Eave": {
    "kind": "building",
    "keepOrigin": true,
@@ -11545,6 +11310,16 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_Drow_Ridge": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Drow_Slope": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_Drow_Slope_B": {
    "kind": "building",
    "keepOrigin": true,
@@ -11571,6 +11346,21 @@
    "sharedSlots": "TN_Textures"
   },
   "RT_Drow_Verge_R": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Drow_Wall_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Drow_Wall_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Drow_Wall_W": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -11711,6 +11501,11 @@
    "sharedSlots": "TN_Textures"
   },
   "RT_Fox_Hang_Masks": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Fox_Hang_Prizes": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -11866,6 +11661,16 @@
    "sharedSlots": "TN_Textures"
   },
   "RT_Fox_WallCream_W": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Fox_WallRed_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Fox_WallRed_B": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -12065,6 +11870,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_Lizard_Foot_Slab": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_Lizard_Gate": {
    "kind": "building",
    "keepOrigin": true,
@@ -12110,6 +11920,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_Lizard_Wall_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_Lizard_Wall_B": {
    "kind": "building",
    "keepOrigin": true,
@@ -12121,6 +11936,11 @@
    "sharedSlots": "TN_Textures"
   },
   "RT_Lizard_Wall_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Lizard_Wall_W": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -12255,6 +12075,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_Orc_Wall_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_Orc_Wall_B": {
    "kind": "building",
    "keepOrigin": true,
@@ -12275,7 +12100,22 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_Panther_Beside_Notice": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_Panther_Corner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Panther_Door_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Panther_Door_B": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -12305,7 +12145,22 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_Panther_Foot_Logs": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_Panther_Gate": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Panther_Hang_Antlers": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Panther_Hang_Game": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -12326,6 +12181,16 @@
    "sharedSlots": "TN_Textures"
   },
   "RT_Panther_Rampart_Corner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Panther_Ridge": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Panther_Slope": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -12370,12 +12235,27 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_Panther_Wall_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Panther_Wall_W": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_Wolf_Corner": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
   "RT_Wolf_Crown_Bell": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Wolf_Door_A": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -12411,6 +12291,16 @@
    "sharedSlots": "TN_Textures"
   },
   "RT_Wolf_Foot_Parcels": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Wolf_Foot_Sacks": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Wolf_Hang_Bags": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -12630,6 +12520,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TP_Foot_Turf": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TP_G_Cinders": {
    "kind": "building",
    "keepOrigin": true,
@@ -12706,6 +12601,11 @@
    "sharedSlots": "TN_Textures"
   },
   "TP_Kiln": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TP_Lime_WallMud_A": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -12980,6 +12880,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TR_Beside_Spears": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TR_Beside_Tools": {
    "kind": "building",
    "keepOrigin": true,
@@ -13135,6 +13040,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TR_Hang_Herbs": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TR_Hang_Mask": {
    "kind": "building",
    "keepOrigin": true,
@@ -13205,6 +13115,16 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TR_I_Shelf_Cloth": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TR_I_Shelf_Pots": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TR_I_Skin": {
    "kind": "building",
    "keepOrigin": true,
@@ -13215,7 +13135,17 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TR_I_Wall_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TR_I_Wall_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TR_I_Window": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -13261,11 +13191,6 @@
    "sharedSlots": "TN_Textures"
   },
   "TR_Slope_B": {
-   "kind": "building",
-   "keepOrigin": true,
-   "sharedSlots": "TN_Textures"
-  },
-  "TR_Top_Moss": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -13360,7 +13285,17 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TW_BedPirate": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TW_Bollard": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_BottleKiln": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -13434,6 +13369,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TW_DryingRack": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TW_Feast_Buckets": {
    "kind": "building",
    "keepOrigin": true,
@@ -13449,12 +13389,32 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TW_Headframe": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_HighSeat": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TW_Hoist": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
   "TW_HornTower": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_Jars": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_LightMast": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -13475,6 +13435,21 @@
    "sharedSlots": "TN_Textures"
   },
   "TW_Milestone": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_NoticeBoard": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_Pen": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_PostStand": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -13505,6 +13480,11 @@
    "sharedSlots": "TN_Textures"
   },
   "TW_ShipMast": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_SkinFrame": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -13564,12 +13544,32 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "TW_Totem_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_Totem_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "TW_TrophyPole": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
   "TW_TyreStack": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_Wagon": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_WatchTower": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -30557,19 +30557,6 @@
    }
   },
   {
-   "def": "Apparel_LinePack",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "Apparel_LinePack",
-    "fbx": "assets/raw/codex/Apparel_LinePack/Apparel_LinePack_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "Apparel_LineSet",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -30609,58 +30596,6 @@
    }
   },
   {
-   "def": "CR_Beside_Planter",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_Beside_Planter",
-    "fbx": "assets/raw/codex/CR_Beside_Planter/CR_Beside_Planter_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "CR_Door_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_Door_A",
-    "fbx": "assets/raw/codex/CR_Door_A/CR_Door_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "CR_Door_B",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_Door_B",
-    "fbx": "assets/raw/codex/CR_Door_B/CR_Door_B_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "CR_E_Kerb_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_E_Kerb_A",
-    "fbx": "assets/raw/codex/CR_E_Kerb_A/CR_E_Kerb_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "CR_Flat",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -30687,37 +30622,11 @@
    }
   },
   {
-   "def": "CR_Hang_Cloth",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_Hang_Cloth",
-    "fbx": "assets/raw/codex/CR_Hang_Cloth/CR_Hang_Cloth_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "CR_Hang_Lamp",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "CR_Hang_Lamp",
     "fbx": "assets/raw/codex/CR_Hang_Lamp/CR_Hang_Lamp_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "CR_Hang_Plate",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_Hang_Plate",
-    "fbx": "assets/raw/codex/CR_Hang_Plate/CR_Hang_Plate_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -30791,45 +30700,6 @@
    }
   },
   {
-   "def": "CR_Under_Planter",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_Under_Planter",
-    "fbx": "assets/raw/codex/CR_Under_Planter/CR_Under_Planter_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "CR_Wall_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_Wall_A",
-    "fbx": "assets/raw/codex/CR_Wall_A/CR_Wall_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "CR_Wall_B",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "CR_Wall_B",
-    "fbx": "assets/raw/codex/CR_Wall_B/CR_Wall_B_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "LR_WallTar_A",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -30882,37 +30752,11 @@
    }
   },
   {
-   "def": "PR_Beside_Seat",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "PR_Beside_Seat",
-    "fbx": "assets/raw/codex/PR_Beside_Seat/PR_Beside_Seat_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "PR_Crown_Nest",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "PR_Crown_Nest",
     "fbx": "assets/raw/codex/PR_Crown_Nest/PR_Crown_Nest_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "PR_Crown_Stacks",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "PR_Crown_Stacks",
-    "fbx": "assets/raw/codex/PR_Crown_Stacks/PR_Crown_Stacks_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -30978,19 +30822,6 @@
    "art": {
     "name": "PR_Hang_Lamp",
     "fbx": "assets/raw/codex/PR_Hang_Lamp/PR_Hang_Lamp_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "PR_Hang_Tyre",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "PR_Hang_Tyre",
-    "fbx": "assets/raw/codex/PR_Hang_Tyre/PR_Hang_Tyre_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -31103,58 +30934,6 @@
    }
   },
   {
-   "def": "PR_Rampart_D",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "PR_Rampart_D",
-    "fbx": "assets/raw/codex/PR_Rampart_D/PR_Rampart_D_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "PR_Under_Boxes",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "PR_Under_Boxes",
-    "fbx": "assets/raw/codex/PR_Under_Boxes/PR_Under_Boxes_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "PR_WallSheet_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "PR_WallSheet_A",
-    "fbx": "assets/raw/codex/PR_WallSheet_A/PR_WallSheet_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "PR_WallSheet_B",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "PR_WallSheet_B",
-    "fbx": "assets/raw/codex/PR_WallSheet_B/PR_WallSheet_B_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "RT_Cat_Gate",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -31168,76 +30947,11 @@
    }
   },
   {
-   "def": "RT_Cat_Hang_Hammock",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Cat_Hang_Hammock",
-    "fbx": "assets/raw/codex/RT_Cat_Hang_Hammock/RT_Cat_Hang_Hammock_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Drow_Door_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Drow_Door_A",
-    "fbx": "assets/raw/codex/RT_Drow_Door_A/RT_Drow_Door_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Drow_Door_B",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Drow_Door_B",
-    "fbx": "assets/raw/codex/RT_Drow_Door_B/RT_Drow_Door_B_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "RT_Drow_Gate",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "RT_Drow_Gate",
     "fbx": "assets/raw/codex/RT_Drow_Gate/RT_Drow_Gate_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Drow_Ridge",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Drow_Ridge",
-    "fbx": "assets/raw/codex/RT_Drow_Ridge/RT_Drow_Ridge_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Drow_Slope",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Drow_Slope",
-    "fbx": "assets/raw/codex/RT_Drow_Slope/RT_Drow_Slope_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -31272,245 +30986,11 @@
    }
   },
   {
-   "def": "RT_Drow_Wall_C",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Drow_Wall_C",
-    "fbx": "assets/raw/codex/RT_Drow_Wall_C/RT_Drow_Wall_C_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Drow_Wall_D",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Drow_Wall_D",
-    "fbx": "assets/raw/codex/RT_Drow_Wall_D/RT_Drow_Wall_D_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Drow_Wall_W",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Drow_Wall_W",
-    "fbx": "assets/raw/codex/RT_Drow_Wall_W/RT_Drow_Wall_W_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Fox_Hang_Prizes",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Fox_Hang_Prizes",
-    "fbx": "assets/raw/codex/RT_Fox_Hang_Prizes/RT_Fox_Hang_Prizes_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Fox_WallRed_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Fox_WallRed_A",
-    "fbx": "assets/raw/codex/RT_Fox_WallRed_A/RT_Fox_WallRed_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Fox_WallRed_B",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Fox_WallRed_B",
-    "fbx": "assets/raw/codex/RT_Fox_WallRed_B/RT_Fox_WallRed_B_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "RT_Imp_Wall_A",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "RT_Imp_Wall_A",
     "fbx": "assets/raw/codex/RT_Imp_Wall_A/RT_Imp_Wall_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Lizard_Foot_Slab",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Lizard_Foot_Slab",
-    "fbx": "assets/raw/codex/RT_Lizard_Foot_Slab/RT_Lizard_Foot_Slab_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Lizard_Wall_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Lizard_Wall_A",
-    "fbx": "assets/raw/codex/RT_Lizard_Wall_A/RT_Lizard_Wall_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Lizard_Wall_W",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Lizard_Wall_W",
-    "fbx": "assets/raw/codex/RT_Lizard_Wall_W/RT_Lizard_Wall_W_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Orc_Wall_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Orc_Wall_A",
-    "fbx": "assets/raw/codex/RT_Orc_Wall_A/RT_Orc_Wall_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Beside_Notice",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Beside_Notice",
-    "fbx": "assets/raw/codex/RT_Panther_Beside_Notice/RT_Panther_Beside_Notice_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Door_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Door_A",
-    "fbx": "assets/raw/codex/RT_Panther_Door_A/RT_Panther_Door_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Door_B",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Door_B",
-    "fbx": "assets/raw/codex/RT_Panther_Door_B/RT_Panther_Door_B_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Foot_Logs",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Foot_Logs",
-    "fbx": "assets/raw/codex/RT_Panther_Foot_Logs/RT_Panther_Foot_Logs_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Hang_Antlers",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Hang_Antlers",
-    "fbx": "assets/raw/codex/RT_Panther_Hang_Antlers/RT_Panther_Hang_Antlers_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Hang_Game",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Hang_Game",
-    "fbx": "assets/raw/codex/RT_Panther_Hang_Game/RT_Panther_Hang_Game_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Ridge",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Ridge",
-    "fbx": "assets/raw/codex/RT_Panther_Ridge/RT_Panther_Ridge_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Slope",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Slope",
-    "fbx": "assets/raw/codex/RT_Panther_Slope/RT_Panther_Slope_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -31532,76 +31012,11 @@
    }
   },
   {
-   "def": "RT_Panther_Wall_D",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Wall_D",
-    "fbx": "assets/raw/codex/RT_Panther_Wall_D/RT_Panther_Wall_D_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Panther_Wall_W",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Panther_Wall_W",
-    "fbx": "assets/raw/codex/RT_Panther_Wall_W/RT_Panther_Wall_W_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Wolf_Door_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Wolf_Door_A",
-    "fbx": "assets/raw/codex/RT_Wolf_Door_A/RT_Wolf_Door_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Wolf_Foot_Sacks",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Wolf_Foot_Sacks",
-    "fbx": "assets/raw/codex/RT_Wolf_Foot_Sacks/RT_Wolf_Foot_Sacks_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "RT_Wolf_Gate",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "RT_Wolf_Gate",
     "fbx": "assets/raw/codex/RT_Wolf_Gate/RT_Wolf_Gate_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "RT_Wolf_Hang_Bags",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "RT_Wolf_Hang_Bags",
-    "fbx": "assets/raw/codex/RT_Wolf_Hang_Bags/RT_Wolf_Hang_Bags_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -31649,50 +31064,11 @@
    }
   },
   {
-   "def": "TP_Foot_Turf",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TP_Foot_Turf",
-    "fbx": "assets/raw/codex/TP_Foot_Turf/TP_Foot_Turf_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TP_Lime_WallMud_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TP_Lime_WallMud_A",
-    "fbx": "assets/raw/codex/TP_Lime_WallMud_A/TP_Lime_WallMud_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TP_Stall_C",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "TP_Stall_C",
     "fbx": "assets/raw/codex/TP_Stall_C/TP_Stall_C_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TR_Beside_Spears",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TR_Beside_Spears",
-    "fbx": "assets/raw/codex/TR_Beside_Spears/TR_Beside_Spears_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -31740,19 +31116,6 @@
    }
   },
   {
-   "def": "TR_Hang_Herbs",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TR_Hang_Herbs",
-    "fbx": "assets/raw/codex/TR_Hang_Herbs/TR_Hang_Herbs_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TR_I_Hung_Lamp",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -31766,63 +31129,24 @@
    }
   },
   {
-   "def": "TR_I_Shelf_Cloth",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TR_I_Shelf_Cloth",
-    "fbx": "assets/raw/codex/TR_I_Shelf_Cloth/TR_I_Shelf_Cloth_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TR_I_Shelf_Pots",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TR_I_Shelf_Pots",
-    "fbx": "assets/raw/codex/TR_I_Shelf_Pots/TR_I_Shelf_Pots_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TR_I_Wall_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TR_I_Wall_A",
-    "fbx": "assets/raw/codex/TR_I_Wall_A/TR_I_Wall_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TR_I_Window",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TR_I_Window",
-    "fbx": "assets/raw/codex/TR_I_Window/TR_I_Window_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TR_Slope",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "TR_Slope",
     "fbx": "assets/raw/codex/TR_Slope/TR_Slope_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TR_Top_Moss",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TR_Top_Moss",
+    "fbx": "assets/raw/codex/TR_Top_Moss/TR_Top_Moss_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -31935,32 +31259,6 @@
    }
   },
   {
-   "def": "TW_BedPirate",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_BedPirate",
-    "fbx": "assets/raw/codex/TW_BedPirate/TW_BedPirate_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TW_BottleKiln",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_BottleKiln",
-    "fbx": "assets/raw/codex/TW_BottleKiln/TW_BottleKiln_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TW_BurnBarrel",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -32000,19 +31298,6 @@
    }
   },
   {
-   "def": "TW_DryingRack",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_DryingRack",
-    "fbx": "assets/raw/codex/TW_DryingRack/TW_DryingRack_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TW_Feast_Lantern",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -32026,63 +31311,11 @@
    }
   },
   {
-   "def": "TW_Headframe",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_Headframe",
-    "fbx": "assets/raw/codex/TW_Headframe/TW_Headframe_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TW_HighSeat",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_HighSeat",
-    "fbx": "assets/raw/codex/TW_HighSeat/TW_HighSeat_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TW_Jars",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_Jars",
-    "fbx": "assets/raw/codex/TW_Jars/TW_Jars_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TW_LampPylon",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "TW_LampPylon",
     "fbx": "assets/raw/codex/TW_LampPylon/TW_LampPylon_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TW_LightMast",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_LightMast",
-    "fbx": "assets/raw/codex/TW_LightMast/TW_LightMast_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -32117,19 +31350,6 @@
    }
   },
   {
-   "def": "TW_NoticeBoard",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_NoticeBoard",
-    "fbx": "assets/raw/codex/TW_NoticeBoard/TW_NoticeBoard_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TW_OilDrums",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -32156,50 +31376,11 @@
    }
   },
   {
-   "def": "TW_Pen",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_Pen",
-    "fbx": "assets/raw/codex/TW_Pen/TW_Pen_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TW_PostStand",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_PostStand",
-    "fbx": "assets/raw/codex/TW_PostStand/TW_PostStand_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TW_ScrapHeap",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "TW_ScrapHeap",
     "fbx": "assets/raw/codex/TW_ScrapHeap/TW_ScrapHeap_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TW_SkinFrame",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_SkinFrame",
-    "fbx": "assets/raw/codex/TW_SkinFrame/TW_SkinFrame_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -32247,45 +31428,6 @@
    }
   },
   {
-   "def": "TW_Totem_A",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_Totem_A",
-    "fbx": "assets/raw/codex/TW_Totem_A/TW_Totem_A_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TW_Totem_B",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_Totem_B",
-    "fbx": "assets/raw/codex/TW_Totem_B/TW_Totem_B_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TW_Wagon",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TW_Wagon",
-    "fbx": "assets/raw/codex/TW_Wagon/TW_Wagon_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "TW_WatchConcord",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -32312,11 +31454,11 @@
    }
   },
   {
-   "def": "TW_WatchTower",
+   "def": "Apparel_LinePack",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
-    "name": "TW_WatchTower",
-    "fbx": "assets/raw/codex/TW_WatchTower/TW_WatchTower_Game.fbx",
+    "name": "Apparel_LinePack",
+    "fbx": "assets/raw/codex/Apparel_LinePack/Apparel_LinePack_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -32338,11 +31480,63 @@
    }
   },
   {
+   "def": "CR_Beside_Planter",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_Beside_Planter",
+    "fbx": "assets/raw/codex/CR_Beside_Planter/CR_Beside_Planter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "CR_Corner",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "CR_Corner",
     "fbx": "assets/raw/codex/CR_Corner/CR_Corner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CR_Door_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_Door_A",
+    "fbx": "assets/raw/codex/CR_Door_A/CR_Door_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CR_Door_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_Door_B",
+    "fbx": "assets/raw/codex/CR_Door_B/CR_Door_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CR_E_Kerb_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_E_Kerb_A",
+    "fbx": "assets/raw/codex/CR_E_Kerb_A/CR_E_Kerb_A_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -32468,11 +31662,37 @@
    }
   },
   {
+   "def": "CR_Hang_Cloth",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_Hang_Cloth",
+    "fbx": "assets/raw/codex/CR_Hang_Cloth/CR_Hang_Cloth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "CR_Hang_Pipes",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "CR_Hang_Pipes",
     "fbx": "assets/raw/codex/CR_Hang_Pipes/CR_Hang_Pipes_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CR_Hang_Plate",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_Hang_Plate",
+    "fbx": "assets/raw/codex/CR_Hang_Plate/CR_Hang_Plate_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -32876,6 +32096,45 @@
    "art": {
     "name": "CR_Tower",
     "fbx": "assets/raw/codex/CR_Tower/CR_Tower_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CR_Under_Planter",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_Under_Planter",
+    "fbx": "assets/raw/codex/CR_Under_Planter/CR_Under_Planter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CR_Wall_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_Wall_A",
+    "fbx": "assets/raw/codex/CR_Wall_A/CR_Wall_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CR_Wall_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "CR_Wall_B",
+    "fbx": "assets/raw/codex/CR_Wall_B/CR_Wall_B_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -33807,6 +33066,19 @@
    }
   },
   {
+   "def": "PR_Beside_Seat",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "PR_Beside_Seat",
+    "fbx": "assets/raw/codex/PR_Beside_Seat/PR_Beside_Seat_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "PR_Corner",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -33851,6 +33123,19 @@
    "art": {
     "name": "PR_Crown_Box",
     "fbx": "assets/raw/codex/PR_Crown_Box/PR_Crown_Box_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PR_Crown_Stacks",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "PR_Crown_Stacks",
+    "fbx": "assets/raw/codex/PR_Crown_Stacks/PR_Crown_Stacks_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -34254,6 +33539,19 @@
    "art": {
     "name": "PR_Hang_Skull",
     "fbx": "assets/raw/codex/PR_Hang_Skull/PR_Hang_Skull_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PR_Hang_Tyre",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "PR_Hang_Tyre",
+    "fbx": "assets/raw/codex/PR_Hang_Tyre/PR_Hang_Tyre_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -34704,6 +34002,19 @@
    }
   },
   {
+   "def": "PR_Rampart_D",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "PR_Rampart_D",
+    "fbx": "assets/raw/codex/PR_Rampart_D/PR_Rampart_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "PR_Ridge",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -34826,6 +34137,19 @@
    "art": {
     "name": "PR_Tri_R",
     "fbx": "assets/raw/codex/PR_Tri_R/PR_Tri_R_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PR_Under_Boxes",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "PR_Under_Boxes",
+    "fbx": "assets/raw/codex/PR_Under_Boxes/PR_Under_Boxes_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -35042,6 +34366,32 @@
    }
   },
   {
+   "def": "PR_WallSheet_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "PR_WallSheet_A",
+    "fbx": "assets/raw/codex/PR_WallSheet_A/PR_WallSheet_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PR_WallSheet_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "PR_WallSheet_B",
+    "fbx": "assets/raw/codex/PR_WallSheet_B/PR_WallSheet_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "PR_WallSheet_C",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -35138,6 +34488,19 @@
    "art": {
     "name": "RT_Cat_Hang_Coils",
     "fbx": "assets/raw/codex/RT_Cat_Hang_Coils/RT_Cat_Hang_Coils_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Cat_Hang_Hammock",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Cat_Hang_Hammock",
+    "fbx": "assets/raw/codex/RT_Cat_Hang_Hammock/RT_Cat_Hang_Hammock_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -35328,6 +34691,32 @@
    }
   },
   {
+   "def": "RT_Drow_Door_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Drow_Door_A",
+    "fbx": "assets/raw/codex/RT_Drow_Door_A/RT_Drow_Door_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Drow_Door_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Drow_Door_B",
+    "fbx": "assets/raw/codex/RT_Drow_Door_B/RT_Drow_Door_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_Drow_Eave",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -35497,6 +34886,32 @@
    }
   },
   {
+   "def": "RT_Drow_Ridge",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Drow_Ridge",
+    "fbx": "assets/raw/codex/RT_Drow_Ridge/RT_Drow_Ridge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Drow_Slope",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Drow_Slope",
+    "fbx": "assets/raw/codex/RT_Drow_Slope/RT_Drow_Slope_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_Drow_Slope_B",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -35567,6 +34982,45 @@
    "art": {
     "name": "RT_Drow_Verge_R",
     "fbx": "assets/raw/codex/RT_Drow_Verge_R/RT_Drow_Verge_R_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Drow_Wall_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Drow_Wall_C",
+    "fbx": "assets/raw/codex/RT_Drow_Wall_C/RT_Drow_Wall_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Drow_Wall_D",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Drow_Wall_D",
+    "fbx": "assets/raw/codex/RT_Drow_Wall_D/RT_Drow_Wall_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Drow_Wall_W",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Drow_Wall_W",
+    "fbx": "assets/raw/codex/RT_Drow_Wall_W/RT_Drow_Wall_W_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -35931,6 +35385,19 @@
    "art": {
     "name": "RT_Fox_Hang_Masks",
     "fbx": "assets/raw/codex/RT_Fox_Hang_Masks/RT_Fox_Hang_Masks_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Fox_Hang_Prizes",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Fox_Hang_Prizes",
+    "fbx": "assets/raw/codex/RT_Fox_Hang_Prizes/RT_Fox_Hang_Prizes_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -36334,6 +35801,32 @@
    "art": {
     "name": "RT_Fox_WallCream_W",
     "fbx": "assets/raw/codex/RT_Fox_WallCream_W/RT_Fox_WallCream_W_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Fox_WallRed_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Fox_WallRed_A",
+    "fbx": "assets/raw/codex/RT_Fox_WallRed_A/RT_Fox_WallRed_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Fox_WallRed_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Fox_WallRed_B",
+    "fbx": "assets/raw/codex/RT_Fox_WallRed_B/RT_Fox_WallRed_B_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -36849,6 +36342,19 @@
    }
   },
   {
+   "def": "RT_Lizard_Foot_Slab",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Lizard_Foot_Slab",
+    "fbx": "assets/raw/codex/RT_Lizard_Foot_Slab/RT_Lizard_Foot_Slab_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_Lizard_Gate",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -36966,6 +36472,19 @@
    }
   },
   {
+   "def": "RT_Lizard_Wall_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Lizard_Wall_A",
+    "fbx": "assets/raw/codex/RT_Lizard_Wall_A/RT_Lizard_Wall_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_Lizard_Wall_B",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -36997,6 +36516,19 @@
    "art": {
     "name": "RT_Lizard_Wall_D",
     "fbx": "assets/raw/codex/RT_Lizard_Wall_D/RT_Lizard_Wall_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Lizard_Wall_W",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Lizard_Wall_W",
+    "fbx": "assets/raw/codex/RT_Lizard_Wall_W/RT_Lizard_Wall_W_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -37343,6 +36875,19 @@
    }
   },
   {
+   "def": "RT_Orc_Wall_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Orc_Wall_A",
+    "fbx": "assets/raw/codex/RT_Orc_Wall_A/RT_Orc_Wall_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_Orc_Wall_B",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -37395,11 +36940,50 @@
    }
   },
   {
+   "def": "RT_Panther_Beside_Notice",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Beside_Notice",
+    "fbx": "assets/raw/codex/RT_Panther_Beside_Notice/RT_Panther_Beside_Notice_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_Panther_Corner",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "RT_Panther_Corner",
     "fbx": "assets/raw/codex/RT_Panther_Corner/RT_Panther_Corner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Panther_Door_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Door_A",
+    "fbx": "assets/raw/codex/RT_Panther_Door_A/RT_Panther_Door_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Panther_Door_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Door_B",
+    "fbx": "assets/raw/codex/RT_Panther_Door_B/RT_Panther_Door_B_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -37473,11 +37057,50 @@
    }
   },
   {
+   "def": "RT_Panther_Foot_Logs",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Foot_Logs",
+    "fbx": "assets/raw/codex/RT_Panther_Foot_Logs/RT_Panther_Foot_Logs_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_Panther_Gate",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "RT_Panther_Gate",
     "fbx": "assets/raw/codex/RT_Panther_Gate/RT_Panther_Gate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Panther_Hang_Antlers",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Hang_Antlers",
+    "fbx": "assets/raw/codex/RT_Panther_Hang_Antlers/RT_Panther_Hang_Antlers_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Panther_Hang_Game",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Hang_Game",
+    "fbx": "assets/raw/codex/RT_Panther_Hang_Game/RT_Panther_Hang_Game_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -37530,6 +37153,32 @@
    "art": {
     "name": "RT_Panther_Rampart_Corner",
     "fbx": "assets/raw/codex/RT_Panther_Rampart_Corner/RT_Panther_Rampart_Corner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Panther_Ridge",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Ridge",
+    "fbx": "assets/raw/codex/RT_Panther_Ridge/RT_Panther_Ridge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Panther_Slope",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Slope",
+    "fbx": "assets/raw/codex/RT_Panther_Slope/RT_Panther_Slope_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -37642,6 +37291,32 @@
    }
   },
   {
+   "def": "RT_Panther_Wall_D",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Wall_D",
+    "fbx": "assets/raw/codex/RT_Panther_Wall_D/RT_Panther_Wall_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Panther_Wall_W",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Panther_Wall_W",
+    "fbx": "assets/raw/codex/RT_Panther_Wall_W/RT_Panther_Wall_W_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_Wolf_Corner",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -37660,6 +37335,19 @@
    "art": {
     "name": "RT_Wolf_Crown_Bell",
     "fbx": "assets/raw/codex/RT_Wolf_Crown_Bell/RT_Wolf_Crown_Bell_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Wolf_Door_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Wolf_Door_A",
+    "fbx": "assets/raw/codex/RT_Wolf_Door_A/RT_Wolf_Door_A_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -37751,6 +37439,32 @@
    "art": {
     "name": "RT_Wolf_Foot_Parcels",
     "fbx": "assets/raw/codex/RT_Wolf_Foot_Parcels/RT_Wolf_Foot_Parcels_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Wolf_Foot_Sacks",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Wolf_Foot_Sacks",
+    "fbx": "assets/raw/codex/RT_Wolf_Foot_Sacks/RT_Wolf_Foot_Sacks_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Wolf_Hang_Bags",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Wolf_Hang_Bags",
+    "fbx": "assets/raw/codex/RT_Wolf_Hang_Bags/RT_Wolf_Hang_Bags_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -38318,6 +38032,19 @@
    }
   },
   {
+   "def": "TP_Foot_Turf",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Foot_Turf",
+    "fbx": "assets/raw/codex/TP_Foot_Turf/TP_Foot_Turf_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TP_G_Cinders",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -38518,6 +38245,19 @@
    "art": {
     "name": "TP_Kiln",
     "fbx": "assets/raw/codex/TP_Kiln/TP_Kiln_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Lime_WallMud_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Lime_WallMud_A",
+    "fbx": "assets/raw/codex/TP_Lime_WallMud_A/TP_Lime_WallMud_A_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -39228,6 +38968,19 @@
    }
   },
   {
+   "def": "TR_Beside_Spears",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TR_Beside_Spears",
+    "fbx": "assets/raw/codex/TR_Beside_Spears/TR_Beside_Spears_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TR_Beside_Tools",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -39631,6 +39384,19 @@
    }
   },
   {
+   "def": "TR_Hang_Herbs",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TR_Hang_Herbs",
+    "fbx": "assets/raw/codex/TR_Hang_Herbs/TR_Hang_Herbs_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TR_Hang_Mask",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -39813,6 +39579,32 @@
    }
   },
   {
+   "def": "TR_I_Shelf_Cloth",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TR_I_Shelf_Cloth",
+    "fbx": "assets/raw/codex/TR_I_Shelf_Cloth/TR_I_Shelf_Cloth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TR_I_Shelf_Pots",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TR_I_Shelf_Pots",
+    "fbx": "assets/raw/codex/TR_I_Shelf_Pots/TR_I_Shelf_Pots_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TR_I_Skin",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -39839,11 +39631,37 @@
    }
   },
   {
+   "def": "TR_I_Wall_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TR_I_Wall_A",
+    "fbx": "assets/raw/codex/TR_I_Wall_A/TR_I_Wall_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TR_I_Wall_B",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "TR_I_Wall_B",
     "fbx": "assets/raw/codex/TR_I_Wall_B/TR_I_Wall_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TR_I_Window",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TR_I_Window",
+    "fbx": "assets/raw/codex/TR_I_Window/TR_I_Window_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -39961,19 +39779,6 @@
    "art": {
     "name": "TR_Slope_B",
     "fbx": "assets/raw/codex/TR_Slope_B/TR_Slope_B_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/TN_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "TR_Top_Moss",
-   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
-   "art": {
-    "name": "TR_Top_Moss",
-    "fbx": "assets/raw/codex/TR_Top_Moss/TR_Top_Moss_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -40216,11 +40021,37 @@
    }
   },
   {
+   "def": "TW_BedPirate",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_BedPirate",
+    "fbx": "assets/raw/codex/TW_BedPirate/TW_BedPirate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TW_Bollard",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
     "name": "TW_Bollard",
     "fbx": "assets/raw/codex/TW_Bollard/TW_Bollard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_BottleKiln",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_BottleKiln",
+    "fbx": "assets/raw/codex/TW_BottleKiln/TW_BottleKiln_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -40376,6 +40207,19 @@
    }
   },
   {
+   "def": "TW_DryingRack",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_DryingRack",
+    "fbx": "assets/raw/codex/TW_DryingRack/TW_DryingRack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TW_Feast_Buckets",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -40415,6 +40259,32 @@
    }
   },
   {
+   "def": "TW_Headframe",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Headframe",
+    "fbx": "assets/raw/codex/TW_Headframe/TW_Headframe_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_HighSeat",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_HighSeat",
+    "fbx": "assets/raw/codex/TW_HighSeat/TW_HighSeat_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TW_Hoist",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -40433,6 +40303,32 @@
    "art": {
     "name": "TW_HornTower",
     "fbx": "assets/raw/codex/TW_HornTower/TW_HornTower_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_Jars",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Jars",
+    "fbx": "assets/raw/codex/TW_Jars/TW_Jars_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_LightMast",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_LightMast",
+    "fbx": "assets/raw/codex/TW_LightMast/TW_LightMast_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -40485,6 +40381,45 @@
    "art": {
     "name": "TW_Milestone",
     "fbx": "assets/raw/codex/TW_Milestone/TW_Milestone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_NoticeBoard",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_NoticeBoard",
+    "fbx": "assets/raw/codex/TW_NoticeBoard/TW_NoticeBoard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_Pen",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Pen",
+    "fbx": "assets/raw/codex/TW_Pen/TW_Pen_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_PostStand",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_PostStand",
+    "fbx": "assets/raw/codex/TW_PostStand/TW_PostStand_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -40563,6 +40498,19 @@
    "art": {
     "name": "TW_ShipMast",
     "fbx": "assets/raw/codex/TW_ShipMast/TW_ShipMast_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_SkinFrame",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_SkinFrame",
+    "fbx": "assets/raw/codex/TW_SkinFrame/TW_SkinFrame_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
@@ -40714,6 +40662,32 @@
    }
   },
   {
+   "def": "TW_Totem_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Totem_A",
+    "fbx": "assets/raw/codex/TW_Totem_A/TW_Totem_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_Totem_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Totem_B",
+    "fbx": "assets/raw/codex/TW_Totem_B/TW_Totem_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "TW_TrophyPole",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -40732,6 +40706,32 @@
    "art": {
     "name": "TW_TyreStack",
     "fbx": "assets/raw/codex/TW_TyreStack/TW_TyreStack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_Wagon",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Wagon",
+    "fbx": "assets/raw/codex/TW_Wagon/TW_Wagon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_WatchTower",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_WatchTower",
+    "fbx": "assets/raw/codex/TW_WatchTower/TW_WatchTower_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",

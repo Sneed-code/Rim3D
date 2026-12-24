@@ -13,12 +13,13 @@ Design: [race-towns.md](../design/race-towns.md).
 - **Towns you can watch**: 60 people in a full town, 77 chores with recorded motions, enemies' towns calm until they see you, repairs and rebuilding from
   the town's stores with the build stages, and towns that go on as numbers alone while nobody is there. See [town-ai.md](../design/town-ai.md) "A town you can watch".
 - **No blocky paint**: paint, rags and carving on all town pieces follow smooth lines (`tools/check_edges.py`),
-  no two faces lie in one another any more (`tools/check_doubles.py`; it was black patches on posts and signs), fired clay has a sheet of its own.
+  no two faces lie in one another any more (`tools/check_doubles.py`; it was black patches on posts and signs), fired clay has a sheet of its own, turned things (pots, barrels) are round up close.
 - **Cost** (cloud, one core): a full town with its 60 people takes about 1.2 ms a step (95 of 100 steps under 2.8 ms), some 4 % of the time at normal speed; a town nobody is in, next to nothing.
 - **Beasts**: up to 4, 7, 11 or 16 of the game's own farm animals in a town's yards and pens, owned by the town; taming or killing one costs -12 goodwill. No new models.
   When packed with `wildlife-h4cfdf`: its herd counts must skip `TownOwned` animals too, as `Animals.cpp` does here.
 - Fixed on the way: a colonist sent past the map's edge and called back to a far cell walked against the near edge for ever. A game saved in the seconds after a visitor or raider walked off the map could not be loaded; a loaded game kept no roof marks; the railway ran through the races' towns.
-- Fixed on the way: "the the Third Shift are hostile".
+- Fixed on the way: "the the Third Shift are hostile". Trade by train was planned between towns on two different branches of the railway, and a train standing at the end
+  of its line never loaded goods for the way back (both `dprq3q`'s).
 - Existing worlds of the newest kind get the new places when they are made again from their seed: a save from an earlier cloud build could show new towns. Nothing of it was ever merged.
 
 **Before the PC test**: unpack `5vezlm/town-kit.tar.gz` (project files; replaces iytdq6's pack, same content plus these) into `Rim3D_Codex`, then codex-models and codex-art.

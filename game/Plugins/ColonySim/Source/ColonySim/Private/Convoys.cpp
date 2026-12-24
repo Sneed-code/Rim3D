@@ -1132,6 +1132,12 @@ void ConvoySystem::lookForTrains() {
             continue;
         }
         const EconomyFreight* load = loadFor(p.line, p.outward);
+        if (load == nullptr && p.standing) {  // at either end of its line it stands facing the way it came, and loads for the way back
+            const std::vector<int>& line = world_->railLines()[static_cast<size_t>(p.line)];
+            if (tile_ == line.front() || tile_ == line.back()) {
+                load = loadFor(p.line, !p.outward);
+            }
+        }
         if (load == nullptr) {
             continue;
         }

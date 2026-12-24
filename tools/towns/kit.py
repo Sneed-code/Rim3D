@@ -411,7 +411,25 @@ class K(S.Kit):
         return self.take(bm, sheet, True)
 
     def turned(self, at, profile, sheet, seg=14, turn=None):
-        """A thing made on a wheel: (radius, height) from the bottom up."""
+        """A thing made on a wheel: (radius, height) from the bottom up. What is meant round is round up close too: more sides the
+        wider it is, and a bend of under 50 degrees in the profile is a curve, a sharper one an edge."""
+        if seg >= 10:
+            seg = max(seg, min(48, 2 * round(5 + 60 * max(r for r, _ in profile) ** 0.5)))
+            p = [Vector((r, z)) for r, z in profile]
+            soft = [0 < i < len(p) - 1 and min((p[i] - p[i - 1]).length, (p[i + 1] - p[i]).length) > 1e-5 and
+                    (p[i] - p[i - 1]).angle(p[i + 1] - p[i]) < math.radians(50) for i in range(len(p))]
+            curve = [p[0]]
+            for i in range(1, len(p)):
+                a, b = p[i - 1], p[i]
+                if soft[i - 1] or soft[i]:
+                    long = (b - a).length
+                    ta = (b - p[i - 2]).normalized() * long if soft[i - 1] else b - a
+                    tb = (p[i + 1] - a).normalized() * long if soft[i] else b - a
+                    for t in (0.25, 0.5, 0.75) if long > 0.02 else ():
+                        q = a * (2 * t ** 3 - 3 * t * t + 1) + ta * (t ** 3 - 2 * t * t + t) + b * (3 * t * t - 2 * t ** 3) + tb * (t ** 3 - t * t)
+                        curve.append(Vector((max(0.0005, q.x), q.y)))
+                curve.append(b)
+            profile = [(q.x, q.y) for q in curve]
         bm = bmesh.new()
         rings = [[bm.verts.new((r * math.cos(2 * math.pi * k / seg), r * math.sin(2 * math.pi * k / seg), z)) for k in range(seg)] for r, z in profile]
         for a, b in zip(rings, rings[1:]):
