@@ -79,6 +79,44 @@ namespace
 		}
 	}
 
+	/** What M_Organ (GoreOrganShader.h) works its tissue out from: where each point lay on the organ as it was made (cm), and what
+	 *  the organ is. `TubeRadius` over 0: a gut, whose points lie round its own straight tube, so nothing swims while it slithers. */
+	void GoreRestArrays(const goreshape::Mesh& M, float Tissue, float TubeRadius, float Shift, TArray<FVector2D>& XY, TArray<FVector2D>& ZK)
+	{
+		const int32 Count = static_cast<int32>(M.P.size());
+		XY.Reset(Count);
+		ZK.Reset(Count);
+		for (int32 i = 0; i < Count; ++i)
+		{
+			FVector Rest(M.P[i].x, M.P[i].y, M.P[i].z);
+			if (TubeRadius > 0.0f)
+			{
+				const float Round = 2.0f * PI * M.U[i];
+				Rest = FVector(TubeRadius * FMath::Cos(Round), TubeRadius * FMath::Sin(Round), M.V[i] * 10.0f);
+			}
+			// (Shifted, so two of a kind don't show the same vessels.)
+			XY.Add(FVector2D(Rest.X + Shift, Rest.Y + 0.7 * Shift));
+			ZK.Add(FVector2D(Rest.Z + 1.3 * Shift, Tissue));
+		}
+	}
+
+	/** GoreOrganShader.h's K for an organ. */
+	float GoreOrganTissue(EGoreOrgan Kind)
+	{
+		switch (Kind)
+		{
+		case EGoreOrgan::Liver: return 2.0f;
+		case EGoreOrgan::LungLeft:
+		case EGoreOrgan::LungRight: return 3.0f;
+		case EGoreOrgan::Fat: return 4.0f;
+		case EGoreOrgan::Windpipe:
+		case EGoreOrgan::Spine:
+		case EGoreOrgan::Ribs: return 5.0f;
+		case EGoreOrgan::Stomach: return 1.0f;
+		default: return 0.0f;
+		}
+	}
+
 	UMaterialInterface* GoreLoadMaterial(const TCHAR* Path)
 	{
 		return LoadObject<UMaterialInterface>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -147,7 +185,10 @@ UProceduralMeshComponent* GoreMakeOrganMesh(AActor* Owner, USceneComponent* Pare
 	Mesh->SetCanEverAffectNavigation(false);
 	Mesh->bReceivesDecals = false;
 	Mesh->SetCastShadow(true);
-	Mesh->CreateMeshSection(0, P, T, N, UV, C, TArray<FProcMeshTangent>(), false);
+	TArray<FVector2D> RestXY;
+	TArray<FVector2D> RestZK;
+	GoreRestArrays(M, GoreOrganTissue(Kind), 0.0f, static_cast<float>(S % 41u), RestXY, RestZK);
+	Mesh->CreateMeshSection(0, P, T, N, UV, RestXY, RestZK, TArray<FVector2D>(), C, TArray<FProcMeshTangent>(), false);
 	if (UMaterialInterface* Material = GoreOrganMaterial())
 	{
 		Mesh->SetMaterial(0, Material);
@@ -263,7 +304,10 @@ void AGoreRopeActor::Rebuild(bool bFirst)
 	{
 		TArray<int32> T;
 		GoreShapeArrays(M, 1.0f, P, N, UV, C, &T, true);
-		Tube->CreateMeshSection(0, P, T, N, UV, C, TArray<FProcMeshTangent>(), false);
+		TArray<FVector2D> RestXY;
+		TArray<FVector2D> RestZK;
+		GoreRestArrays(M, 1.0f, Radius, static_cast<float>(static_cast<uint32>(Seed) % 41u), RestXY, RestZK);
+		Tube->CreateMeshSection(0, P, T, N, UV, RestXY, RestZK, TArray<FVector2D>(), C, TArray<FProcMeshTangent>(), false);
 	}
 	else
 	{
