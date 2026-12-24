@@ -1555,7 +1555,7 @@ int main(int argc, char** argv) {
     uint64_t commandsFailed = 0;
     uint64_t ate = 0;     // PawnAte events
     uint64_t wokeUp = 0;  // PawnWokeUp events
-    uint64_t died = 0;    // PawnDied events of pawns that are not animals
+    uint64_t died = 0;    // PawnDied events of the colony's own people
     uint64_t animalsDied = 0;  // and of animals
     uint64_t mined = 0;   // CellMined events
     uint64_t felled = 0;  // PlantRemoved events
@@ -1809,7 +1809,11 @@ int main(int argc, char** argv) {
             if (e.type == colony::EventType::PawnDied) {
                 // Predators kill prey now (N5): animals that die are counted apart.
                 const entt::registry& reg = sim.things().registry();
-                (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing) ? animalsDied : died) += 1;
+                if (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing)) {
+                    ++animalsDied;
+                } else if (trackRaid || sim.fighters().factionOf(e.thing) == colony::kPlayerFaction) {
+                    ++died;  // robbers after somebody's goods wagon bleed to death too: no fault
+                }
             }
             mined += e.type == colony::EventType::CellMined ? 1 : 0;
             felled += e.type == colony::EventType::PlantRemoved ? 1 : 0;

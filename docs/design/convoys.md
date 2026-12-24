@@ -17,7 +17,8 @@ sentences: `Rules/ConvoyRules.json`; Unreal: `ConvoySubsystem`; tests: `Tests/Co
   - *Tell them to hand it over*: they do when they are outnumbered two to one in strength, else they fight.
   - *Attack*, and *Unload* each wagon once nobody defends it. The goods land on the ground beside it.
 - **Robbers** of a hostile faction come for some of them (more for rich ones). Left alone with the goods they need four minutes, then they run
-  off with three quarters. The convoy's people fight beside the colony against them.
+  off with three quarters. The convoy's people fight beside the colony against them. There are never more of them than an ordinary raid would
+  bring at that moment (two at least), so an early colony isn't overrun by a gang that came for somebody else's goods.
 
 ## How it works
 
