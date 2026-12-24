@@ -38,5 +38,7 @@ Fixed, each with a test:
 23. A save listed a bed's owner who had died in that very second (harmless; the loaded game wrote another file).
 24. A lair insect out at the hole's mouth went for somebody a little too far out, let go, and went for them again every few seconds;
     the colony's alarm went on and off with it all night, waking sleepers and turning back whoever helped the wounded.
+25. Somebody set down right against a tree past the map's edge could not take a step and starved there.
+26. The copper of a wire whose two ends were gone lay a metre further on in a loaded game, and the two games went their own ways.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
