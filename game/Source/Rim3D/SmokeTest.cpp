@@ -1,6 +1,7 @@
 #include "SmokeTest.h"
 
 #include "AIController.h"
+#include "Algo/AnyOf.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -34,12 +35,14 @@
 #include "UnrealClient.h"
 
 #include "DebugScenes.h"
+#include "GameClock.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
+#include "SteadyClockPlan.h"
 #include "TerrainDraw.h"
 
 #include "ColonySim/Clock.h"
@@ -67,6 +70,26 @@ namespace
 		}
 		Values.Sort();
 		return Values[FMath::Clamp(static_cast<int32>(P * (Values.Num() - 1)), 0, Values.Num() - 1)];
+	}
+
+	/** The steady clock's step for a test (s); nought: always real time. */
+	double SmokeSteadyStepFor(const FString& Test)
+	{
+		// Played by a person, or a measure of the frame rate itself. And parkour: a slow frame left the climber stuck on the
+		// wall top (12-22), a real bug that this clock would have hidden; its checks already allow for a frame's length.
+		static const TCHAR* const Real[] = {TEXT("creator"), TEXT("showcase"), TEXT("compare"), TEXT("battle"), TEXT("perf"), TEXT("crowd"), TEXT("bigbase"), TEXT("parkour")};
+		// Judge the drawn body from frame to frame, or how things fall: the fine step.
+		static const TCHAR* const Fine[] = {TEXT("jump"), TEXT("motion"), TEXT("moves"), TEXT("idle"), TEXT("melee"),
+			TEXT("finishers"), TEXT("fights"), TEXT("carry"), TEXT("hurt"), TEXT("feel"), TEXT("gore"), TEXT("mechs"), TEXT("aircraft"),
+			TEXT("freehand"), TEXT("duel"), TEXT("holes")};
+		const auto Is = [&Test](const TCHAR* Name) { return Test == Name; };
+		const TCHAR* const CommandLine = FCommandLine::Get();
+		if (Algo::AnyOf(Real, Is) || (Test == TEXT("duel") && !FParse::Param(CommandLine, TEXT("DuelWatch"))) ||
+			(Test == TEXT("gunrange") && !FParse::Param(CommandLine, TEXT("GunRangeScript"))))
+		{
+			return 0.0;
+		}
+		return Algo::AnyOf(Fine, Is) ? SteadyClockPlan::kFine : SteadyClockPlan::kCoarse;
 	}
 }
 
@@ -454,6 +477,7 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			return;
 		}
 	}
+	StartSteadyClock();
 	StartPhase(0);
 }
 
@@ -993,7 +1017,7 @@ void USmokeTestSubsystem::BuildSimPhases()
 			Fail(TEXT("The 3 key did not set 3x speed"));
 		}
 		State->StartSeconds = Bridge->GetGameSeconds();
-		State->StartRealSeconds = FPlatformTime::Seconds();
+		State->StartRealSeconds = GameClock::Seconds();
 		State->Frames = State->MovedFrames = 0;
 		State->MaxTravelCm = 0.0f;
 		State->Pawns.Reset();
@@ -1020,7 +1044,7 @@ void USmokeTestSubsystem::BuildSimPhases()
 		{
 			return;
 		}
-		const double RealSeconds = FPlatformTime::Seconds() - State->StartRealSeconds;
+		const double RealSeconds = GameClock::Seconds() - State->StartRealSeconds;
 		const int64 GameSeconds = Bridge->GetGameSeconds() - State->StartSeconds;
 		const double Expected = RealSeconds * colony::kStepsPerRealSecondAt1x * 3.0;
 		const FSimTimings& Timings = Bridge->GetTimings();
@@ -1448,8 +1472,10 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 	PhaseTime += DeltaTime;
 	PrevFrameSeconds = LastFrameSeconds;
 	LastFrameSeconds = DeltaTime;
-	PhaseFrameSum += DeltaTime;
-	PhaseFrameMax = FMath::Max(PhaseFrameMax, DeltaTime);
+	const float RealSeconds = RealFrameSeconds(DeltaTime);
+	WatchSteadyClock();
+	PhaseFrameSum += RealSeconds;
+	PhaseFrameMax = FMath::Max(PhaseFrameMax, RealSeconds);
 	++PhaseFrameCount;
 
 	// Runners jog in circles around the crowd centre.
@@ -1501,7 +1527,7 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		}
 		return;
 	}
-	Samples.Add({DeltaTime * 1000.0f, static_cast<float>(FPlatformTime::ToMilliseconds(GGameThreadTime)),
+	Samples.Add({RealSeconds * 1000.0f, static_cast<float>(FPlatformTime::ToMilliseconds(GGameThreadTime)),
 		static_cast<float>(FPlatformTime::ToMilliseconds(GRenderThreadTime)), static_cast<float>(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()))});
 	// A second into the measuring, or earlier in a phase measured for less than that (the file is written a frame or two later).
 	if (!bScreenshotTaken && PhaseTime >= Phase.WarmupSeconds + (Phase.ScreenshotAt >= 0.0f ? Phase.ScreenshotAt : FMath::Min(1.0f, Phase.MeasureSeconds * 0.6f)))
@@ -1515,6 +1541,120 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 	{
 		FinishPhase();
 	}
+}
+
+void USmokeTestSubsystem::StartSteadyClock()
+{
+	const TCHAR* const CommandLine = FCommandLine::Get();
+	const bool bWanted = !FParse::Param(CommandLine, TEXT("NoSteadyClock")) &&
+		(FParse::Param(CommandLine, TEXT("SteadyClock")) || SmokeSwitches.FindRef(TEXT("steadyClock")));
+	if (!bWanted || DebugScenes::IsDebugScene())
+	{
+		return;  // off unless asked for; a scene opened from the title's Debug page is played, not tested
+	}
+	const double Step = SmokeSteadyStepFor(TestName);
+	if (Step <= 0.0)
+	{
+		Notes.Add(TEXT("Steady clock: not used by this test (docs/setup/steady-clock.md)"));
+		return;
+	}
+	if (!GameClock::StartSteady(Step))
+	{
+		Fail(TEXT("Steady clock: asked for, but the engine has no frame limit to set"));
+		return;
+	}
+	SteadyStep = SteadyStepAtStart = Step;
+	SteadyLastTick = FPlatformTime::Seconds();
+	UE_LOG(LogSmoke, Display, TEXT("Steady clock on: a frame counts for at most %.1f ms"), Step * 1000.0);
+}
+
+float USmokeTestSubsystem::RealFrameSeconds(float DeltaTime)
+{
+	if (SteadyStepAtStart <= 0.0)
+	{
+		return DeltaTime;
+	}
+	const double Now = FPlatformTime::Seconds();
+	const float Real = static_cast<float>(Now - SteadyLastTick);
+	SteadyLastTick = Now;
+	SteadyGameSeconds += DeltaTime;
+	SteadyRealSeconds += Real;
+	SteadyLongestFrame = FMath::Max(SteadyLongestFrame, static_cast<double>(Real));
+	constexpr int32 Ring = 120;
+	if (SteadyRecent.Num() < Ring)
+	{
+		SteadyRecent.Add(Real);
+	}
+	else
+	{
+		SteadyRecent[SteadyFrames % Ring] = Real;
+	}
+	++SteadyFrames;
+	SteadyHeldFrames += SteadyStep > 0.0 && Real > SteadyStep * 1.05 ? 1 : 0;
+	// The engine only holds frames in a game with its player in it: say so if it did not. The gun range's own film clips
+	// run on Unreal's fixed step, and the frame in which the clock starts was still a real one.
+	SteadyMissedFrames += SteadyStep > 0.0 && SteadyFrames > 3 && !FApp::UseFixedTimeStep() && DeltaTime > SteadyStep * 1.05 ? 1 : 0;
+	return Real;
+}
+
+void USmokeTestSubsystem::WatchSteadyClock()
+{
+	const double Now = FPlatformTime::Seconds();
+	if (SteadyStep <= 0.0 || Now < SteadyNextLook || SteadyRecent.Num() < 10 || !Phases.IsValidIndex(PhaseIndex))
+	{
+		return;
+	}
+	SteadyNextLook = Now + 5.0;
+	double Left = -PhaseTime;
+	for (int32 Index = PhaseIndex; Index < Phases.Num(); ++Index)
+	{
+		Left += Phases[Index].WarmupSeconds + Phases[Index].MeasureSeconds;
+	}
+	const double Frame = SmokePercentile(SteadyRecent, 0.5);
+	const double Next = SteadyClockPlan::nextStep(SteadyStep, Left, Frame, Now - StartSeconds, TimeoutSeconds);
+	if (Next == SteadyStep)
+	{
+		return;
+	}
+	const FString NextText = Next > 0.0 ? FString::Printf(TEXT("%.0f ms a frame"), Next * 1000.0) : FString(TEXT("real time"));
+	const FString Text = FString::Printf(TEXT("Steady clock loosened from %.0f ms a frame to %s in phase %s, to end within the time limit (%.0f s of play left, %.0f ms a frame, %.0f of %.0f s used)"),
+		SteadyStep * 1000.0, *NextText, *Phases[PhaseIndex].Name, Left, Frame * 1000.0, Now - StartSeconds, TimeoutSeconds);
+	Notes.Add(Text);
+	UE_LOG(LogSmoke, Warning, TEXT("%s"), *Text);
+	SteadyStep = Next;
+	if (Next > 0.0)
+	{
+		GameClock::StartSteady(Next);
+	}
+	else
+	{
+		GameClock::StopSteady();
+	}
+}
+
+void USmokeTestSubsystem::SteadyClockReport(FJsonObject& Root)
+{
+	if (SteadyStepAtStart <= 0.0)
+	{
+		return;
+	}
+	Notes.Add(FString::Printf(TEXT("Steady clock: a frame counted for at most %.0f ms; %d of %d frames took longer (longest %.0f ms); %.0f s of play took %.0f s"),
+		SteadyStepAtStart * 1000.0, SteadyHeldFrames, SteadyFrames, SteadyLongestFrame * 1000.0, SteadyGameSeconds, SteadyRealSeconds));
+	if (SteadyMissedFrames > 0)
+	{
+		Notes.Add(FString::Printf(TEXT("Steady clock: NOT HELD in %d frames, they counted for more than the step"), SteadyMissedFrames));
+	}
+	const TSharedRef<FJsonObject> Clock = MakeShared<FJsonObject>();
+	Clock->SetNumberField(TEXT("missedFrames"), SteadyMissedFrames);
+	Clock->SetNumberField(TEXT("stepMs"), SteadyStepAtStart * 1000.0);
+	Clock->SetNumberField(TEXT("stepMsAtEnd"), SteadyStep * 1000.0);
+	Clock->SetNumberField(TEXT("frames"), SteadyFrames);
+	Clock->SetNumberField(TEXT("heldFrames"), SteadyHeldFrames);
+	Clock->SetNumberField(TEXT("longestFrameMs"), SteadyLongestFrame * 1000.0);
+	Clock->SetNumberField(TEXT("gameSeconds"), SteadyGameSeconds);
+	Clock->SetNumberField(TEXT("realSeconds"), SteadyRealSeconds);
+	Root.SetObjectField(TEXT("steadyClock"), Clock);
+	GameClock::StopSteady();
 }
 
 void USmokeTestSubsystem::LoadSmokeSwitches()
@@ -1540,7 +1680,7 @@ void USmokeTestSubsystem::LoadSmokeSwitches()
 		if (Pair.Value.IsValid() && Pair.Value->TryGetBool(bOn))
 		{
 			SmokeSwitches.Add(Pair.Key, bOn);
-			if (!bOn)
+			if (!bOn && Pair.Key != TEXT("steadyClock"))  // that one is off by default
 			{
 				Off += (Off.IsEmpty() ? TEXT("") : TEXT(", ")) + Pair.Key;
 			}
@@ -1627,6 +1767,7 @@ void USmokeTestSubsystem::WriteResultsAndQuit()
 	bFinished = true;
 	PhaseIndex = Phases.Num();
 	TSharedPtr<FJsonObject> Root = MakeShared<FJsonObject>();
+	SteadyClockReport(*Root);
 	Root->SetStringField(TEXT("test"), TestName);
 	Root->SetStringField(TEXT("status"), Errors.IsEmpty() ? TEXT("pass") : TEXT("fail"));
 	Root->SetNumberField(TEXT("durationSeconds"), FPlatformTime::Seconds() - StartSeconds);

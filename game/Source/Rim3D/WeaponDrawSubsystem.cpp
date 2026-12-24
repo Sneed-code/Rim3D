@@ -1,5 +1,7 @@
 #include "WeaponDrawSubsystem.h"
 
+#include "GameClock.h"
+
 #include "FreeHandSubsystem.h"
 
 #include "BodyCarrySubsystem.h"
@@ -3449,7 +3451,7 @@ void UWeaponDrawSubsystem::UpdatePlayerInput()
 		HoldShield(false);
 		return;
 	}
-	const double RealNow = FPlatformTime::Seconds();
+	const double RealNow = GameClock::Seconds();
 	// Elden Ring style input for a weapon with a souls moveset (the gladius first); other weapons keep the old swing.
 	USimSubsystem* SoulsBridge = nullptr;
 	const colony::ThingView* SoulsMe = ControlledView(SoulsBridge);

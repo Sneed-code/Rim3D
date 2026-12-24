@@ -1,4 +1,6 @@
 #include "BlastFxSubsystem.h"
+
+#include "GameClock.h"
 #include "WindSubsystem.h"
 
 #include "GoreOrgans.h"
@@ -361,7 +363,7 @@ bool UBlastFxSubsystem::ThrowNewRagdoll(ASimPawnActor& Actor, double Seconds)
 	{
 		return false;
 	}
-	const double WallNow = FPlatformTime::Seconds();
+	const double WallNow = GameClock::Seconds();
 	FVector Lying = Actor.GetActorLocation();
 	Actor.GetRagdollPelvis(Lying);
 	for (int32 I = RecentBlasts.Num() - 1; I >= 0; --I)
@@ -425,7 +427,7 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		const float Speed = FMath::Clamp(250.0f + 120.0f * RadiusM, 300.0f, 900.0f);
 		const double Reach = RadiusM * 120.0;
 		// Remembered a moment for the bodies it kills: they go limp only when the next snapshot says so.
-		const double WallNow = FPlatformTime::Seconds();
+		const double WallNow = GameClock::Seconds();
 		RecentBlasts.RemoveAll([WallNow](const FRecentBlast& B) { return WallNow - B.At > 2.0; });
 		RecentBlasts.Add(FRecentBlast{Centre, Reach, Speed, WallNow});
 		if (const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
