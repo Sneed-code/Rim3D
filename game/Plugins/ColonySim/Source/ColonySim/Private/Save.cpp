@@ -459,6 +459,7 @@ struct SaveApparel {
     Dressing dressing;
     bool hasBlocking = false;    // section version 4 on (docs/design/shields.md)
     Blocking blocking;
+    std::vector<ClothMark> marks;  // section version 6 on (docs/design/cloth.md)
 };
 
 // What the repair system keeps on an item: the repair mark, the upgrade part ordered fitted and the parts fitted, by
@@ -2732,6 +2733,16 @@ void saveApparelPart(Ar& ar, SaveApparel& a) {
         ar.value("blockingHasDir", a.blocking.hasDir);
         ar.value("blockingDirX", a.blocking.dirX);
         ar.value("blockingDirY", a.blocking.dirY);
+    }
+    if (ar.sectionVersion() >= 6) {
+        ar.list("marks", a.marks, [&](ClothMark& m) {
+            ar.value("kind", m.kind);
+            ar.value("place", m.place);
+            ar.value("size", m.size);
+            ar.value("seed", m.seed);
+            ar.require(m.kind <= ClothMarkKind::Last && m.place <= ClothPlace::Last, "the save file has a bad mark on a garment");
+        });
+        ar.require(a.marks.size() <= kClothMarksMost, "the save file has too many marks on a garment");
     }
 }
 
@@ -5372,7 +5383,7 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("apparel", 5, [&] {
+    ar.section("apparel", 6, [&] {
         saveParts(ar, "apparel", e, &SaveEntity::apparel, [&](SaveApparel& a) { saveApparelPart(ar, a); });
         ar.value("nextOutfitId", d.nextOutfitId);
         ar.list("outfits", d.outfits, [&](OutfitPolicy& o) { saveOutfitPolicy(ar, o); });
@@ -7474,8 +7485,10 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
         const Durability* durability = reg.try_get<Durability>(e);
         const Dressing* dressing = reg.try_get<Dressing>(e);
         const Blocking* blocking = reg.try_get<Blocking>(e);
+        const ClothMarks* torn = reg.try_get<ClothMarks>(e);
         if (made != nullptr || quality != nullptr || outfit != nullptr || durability != nullptr || reg.all_of<Tainted>(e) ||
-            reg.all_of<StripMark>(e) || reg.all_of<HideGear>(e) || dressing != nullptr || blocking != nullptr) {
+            reg.all_of<StripMark>(e) || reg.all_of<HideGear>(e) || dressing != nullptr || blocking != nullptr ||
+            torn != nullptr) {
             SaveApparel a;
             a.stuff = made != nullptr && made->stuff.valid() ? sim.defs_->get(made->stuff).defName() : std::string();
             a.quality = quality != nullptr ? static_cast<int>(quality->level) : -1;
@@ -7494,6 +7507,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
             a.hasBlocking = blocking != nullptr;
             if (blocking != nullptr) {
                 a.blocking = *blocking;
+            }
+            if (torn != nullptr) {
+                a.marks = torn->marks;
             }
             out.apparel = std::move(a);
         }
@@ -8173,6 +8189,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
         }
         if (a.hasBlocking) {
             reg.emplace<Blocking>(entity, a.blocking);
+        }
+        if (!a.marks.empty()) {
+            reg.emplace<ClothMarks>(entity, ClothMarks{a.marks});
         }
     }
     if (e.looks) {

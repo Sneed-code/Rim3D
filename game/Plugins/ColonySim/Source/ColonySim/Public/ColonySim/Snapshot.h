@@ -10,6 +10,7 @@
 #include "ColonySim/Cover.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/BillMode.h"
+#include "ColonySim/ClothMarks.h"
 #include "ColonySim/CorpseStage.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
@@ -759,6 +760,8 @@ struct ApparelView {
     float hitPointShare = 1.0f;  // 0 to 1
     float durability = 1.0f;     // 0 to 1, capped by hitPointShare; 0 is tattered (docs/design/apparel-durability.md)
     bool tainted = false;
+    uint32_t firstMark = 0;  // its holes, slashes and burns in Snapshot::clothMarks
+    uint32_t markCount = 0;
 };
 
 // One item in a pawn's bag (docs/design/inventory.md).
@@ -1735,6 +1738,7 @@ struct Snapshot {
     std::vector<StoryLogView> storyLogs;   // in the order they were found
     PersonaView persona;
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
+    std::vector<ClothMark> clothMarks;     // see ApparelView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView
     std::vector<OutfitView> outfits;       // the outfit policies, by id

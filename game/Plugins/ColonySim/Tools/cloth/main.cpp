@@ -7,6 +7,8 @@
 //                                      a model's cloth as the game dresses it (assets/cloth_pieces.json); files as readModel has them
 //   cloth --crease <size> <out.bin>    the tile of small creases, floats
 //   cloth --shader <out.hlsl>          the text of the cloth materials' point node, for tools/cloth/check_shader.py
+//   cloth --people, --torn, --damage <scene.json> <out.bin>
+//                                      clothes on people, cloth on torn pieces, holes and wear (worn.cpp), for tools/cloth/people.py
 //   cloth --scene <scene.json> <film.bin> <out>
 //                                      dressed models and worn cloth moving in the wind, for tools/cloth/film.py: the models as
 //                                      <out>.<n>, the points of their cloth and of what is worn, frame by frame, as <out>
@@ -32,6 +34,8 @@
 #include "../../Source/ColonySim/Private/ProcgenJson.h"
 
 using namespace colony::cloth;
+
+int runWornTool(const std::string& what, const Rules& rules, const char* sceneFile, const char* outFile);  // worn.cpp
 
 namespace {
 
@@ -459,7 +463,11 @@ int main(int argc, char** argv) {
         std::ofstream out(argv[2], std::ios::binary);
         out << vertexCode(rules, shape, file("ClothShader.hlsl"), file("ClothVertex.hlsl"));
         std::ofstream(std::string(argv[2]) + ".worn", std::ios::binary) << wornCode(shape, file("ClothWorn.hlsl"));
+        std::ofstream(std::string(argv[2]) + ".damage", std::ios::binary) << damageCode(file("ClothDamage.hlsl"));
         return 0;
+    }
+    if ((what == "--people" || what == "--torn" || what == "--damage") && argc > 3) {
+        return runWornTool(what, rules, argv[2], argv[3]);
     }
     if (what == "--sail" && argc > 3) {
         return runSail(rules, argv[2], argv[3]);

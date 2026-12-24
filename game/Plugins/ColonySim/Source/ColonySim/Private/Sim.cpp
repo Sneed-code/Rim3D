@@ -5872,6 +5872,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     writeStarship(out.starship);
     out.apparel.clear();
+    out.clothMarks.clear();
     out.inventory.clear();
     out.fittedParts.clear();
     out.outfits.clear();
@@ -6524,6 +6525,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 worn.hitPointShare = ApparelStats::hitPointShare(reg, piece);
                 worn.durability = ApparelStats::condition(reg, piece);
                 worn.tainted = reg.all_of<Tainted>(piece);
+                worn.firstMark = static_cast<uint32_t>(out.clothMarks.size());
+                if (const ClothMarks* torn = reg.try_get<ClothMarks>(piece)) {
+                    out.clothMarks.insert(out.clothMarks.end(), torn->marks.begin(), torn->marks.end());
+                }
+                worn.markCount = static_cast<uint32_t>(out.clothMarks.size()) - worn.firstMark;
                 out.apparel.push_back(worn);
             }
             view.apparelCount = static_cast<uint32_t>(out.apparel.size()) - view.firstApparel;

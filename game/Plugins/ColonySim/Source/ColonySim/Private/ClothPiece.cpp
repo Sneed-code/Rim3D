@@ -32,8 +32,21 @@ float pieceUnit(uint32_t seed, uint32_t n) {
     return static_cast<float>(x & 0xffffffU) / 16777216.0f;
 }
 
+// Does the name fit the pattern, where '*' is any text, whatever its case?
+bool pieceFits(const char* pattern, const char* name) {
+    if (*pattern == '\0') {
+        return *name == '\0';
+    }
+    if (*pattern == '*') {
+        return pieceFits(pattern + 1, name) || (*name != '\0' && pieceFits(pattern, name + 1));
+    }
+    const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    return *name != '\0' && low(*pattern) == low(*name) && pieceFits(pattern + 1, name + 1);
+}
 bool pieceHas(const std::vector<std::string>& names, const std::string& name) {
-    return std::find(names.begin(), names.end(), name) != names.end();
+    return std::any_of(names.begin(), names.end(), [&name](const std::string& one) {
+        return one.find('*') == std::string::npos ? one == name : pieceFits(one.c_str(), name.c_str());
+    });
 }
 
 // The loose part each point belongs to: points at one place are one, and so are the corners of a triangle.
@@ -606,6 +619,7 @@ bool readPieceRules(const std::string& json, std::vector<PieceRule>& out, std::s
         rule.fresh = pieceYes(one, "fresh", false);
         rule.split = pieceYes(one, "split", true);
         rule.backwards = pieceYes(one, "backwards", false);
+        rule.any = pieceYes(one, "any", false);
         const auto least = one.find("smallest");
         rule.smallest = least != one.end() && least->is_number() ? least->get<float>() : rule.smallest;
         const std::vector<std::string> meshes = pieceNames(one, "meshes");
@@ -622,11 +636,19 @@ bool readPieceRules(const std::string& json, std::vector<PieceRule>& out, std::s
 }
 
 const PieceRule* pieceRuleFor(const std::vector<PieceRule>& rules, const std::string& mesh, size_t& from) {
+    const auto fits = [&mesh](const PieceRule& rule) {
+        return rule.mesh.find('*') == std::string::npos ? rule.mesh == mesh : pieceFits(rule.mesh.c_str(), mesh.c_str());
+    };
     for (; from < rules.size(); ++from) {
-        const std::string& name = rules[from].mesh;
-        if (!name.empty() && (name.back() == '*' ? mesh.compare(0, name.size() - 1, name, 0, name.size() - 1) == 0 : mesh == name)) {
-            return &rules[from++];
+        const PieceRule& rule = rules[from];
+        if (!fits(rule)) {
+            continue;
         }
+        // The general rules at the end are for what nothing above names; the first that fits is enough.
+        if (rule.any && std::any_of(rules.begin(), rules.begin() + static_cast<std::ptrdiff_t>(from), fits)) {
+            continue;
+        }
+        return &rules[from++];
     }
     return nullptr;
 }

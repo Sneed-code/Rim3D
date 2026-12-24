@@ -21,14 +21,15 @@ constexpr int kPieceTurns = 64;
 constexpr float kPieceFolded = 2.0f;
 
 struct PieceRule {
-    std::string mesh;                 // the model's name; '*' at the end: any that begins so
-    std::vector<std::string> slots;   // material slots that are the cloth
+    std::string mesh;                 // the model's name; '*' stands for anything
+    std::vector<std::string> slots;   // material slots that are the cloth ('*' stands for anything)
     std::vector<std::string> along;   // slots that ride on it: emblems, ropes sewn on
     std::vector<std::string> trim;    // slots that are also poles or fittings: only a loose part that borders the whole cloth rides on it
     std::string hang;
     bool fresh = false;               // put a fine sheet in place of what is there (a flat rectangle); else keep its own folds
     bool split = true;                // every loose part of the slots is a piece of its own; false: one piece
     bool backwards = false;           // a flag held by the end further from the model's middle
+    bool any = false;                 // a general rule for models nobody named: only where no rule above it fits
     float smallest = 0.12f;           // parts smaller than this (metres, longest side) are left alone
 };
 COLONY_API bool readPieceRules(const std::string& json, std::vector<PieceRule>& out, std::string& error);

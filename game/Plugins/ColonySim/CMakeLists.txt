@@ -57,7 +57,7 @@ target_link_libraries(district PRIVATE colonysim colonysim_thirdparty)
 
 # The cloth rule: checks every hang, makes the films and the poses for pictures (docs/design/cloth.md).
 find_package(Threads REQUIRED)
-add_executable(cloth Tools/cloth/main.cpp)
+add_executable(cloth Tools/cloth/main.cpp Tools/cloth/worn.cpp)
 target_link_libraries(cloth PRIVATE colonysim colonysim_thirdparty Threads::Threads)
 target_compile_definitions(cloth PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 

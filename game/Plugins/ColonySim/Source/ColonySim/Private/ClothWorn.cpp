@@ -28,6 +28,24 @@ bool wornFits(const char* pattern, const char* name) {
     }
     return *pattern == *name && wornFits(pattern + 1, name + 1);
 }
+float wornEase(float from, float to, float at) {
+    const float t = std::clamp((at - from) / (to - from), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+int wornPart(const WornPoint& point, const WornBody& body) {
+    float share[5] = {};
+    for (int k = 0; k < 4; ++k) {
+        const int bone = point.bones[k];
+        const int part = bone >= 0 && bone < static_cast<int>(body.part.size()) ? body.part[static_cast<size_t>(bone)] : -1;
+        if (part >= 0) {
+            share[part] += point.weights[k];
+        }
+    }
+    const int most = static_cast<int>(std::max_element(share, share + 5) - share);
+    return share[most] > 0.01f ? most : -1;
+}
+
 }  // namespace
 
 bool readWornRules(const std::string& text, std::vector<WornRule>& out, std::string& error) {
@@ -38,12 +56,14 @@ bool readWornRules(const std::string& text, std::vector<WornRule>& out, std::str
         return false;
     }
     for (const WornJson& one : root["worn"]) {
-        if (!one.is_object() || !one.contains("garments") || !one["garments"].is_array() || !one.contains("fabric") || !one["fabric"].is_string()) {
+        if (!one.is_object() || !one.contains("garments") || !one["garments"].is_array() ||
+            (one.contains("fabric") && !one["fabric"].is_string()) || (!one.contains("fabric") && !one.value("still", false))) {
             error = "worn cloth without garments or fabric";
             return false;
         }
         WornRule rule;
-        rule.fabric = one["fabric"].get<std::string>();
+        rule.fabric = one.value("fabric", std::string());
+        rule.still = one.value("still", false);
         rule.all = !(one.contains("below") && one["below"].is_number());
         rule.below = rule.all ? 0.0f : one["below"].get<float>();
         rule.widest = one.contains("widest") && one["widest"].is_number() ? one["widest"].get<float>() : 1.0f;
@@ -59,6 +79,15 @@ bool readWornRules(const std::string& text, std::vector<WornRule>& out, std::str
     return true;
 }
 
+const char* fabricOfTear(int tear) {
+    switch (tear) {
+    case 1: return "shirting";
+    case 2: return "knit";
+    case 3: return "leather";
+    default: return nullptr;
+    }
+}
+
 const WornRule* wornRuleFor(const std::vector<WornRule>& rules, const std::string& garment) {
     for (const WornRule& rule : rules) {
         if (wornFits(rule.garment.c_str(), garment.c_str())) {
@@ -68,45 +97,34 @@ const WornRule* wornRuleFor(const std::vector<WornRule>& rules, const std::strin
     return nullptr;
 }
 
-WornShell WornShell::make(const std::vector<WornPoint>& garment, const WornRule& rule, float hips, int cols, int rows) {
-    WornShell out;
-    out.widest = rule.widest;
-    // The middle is the body's own axis.
-    float high = -std::numeric_limits<float>::max(), low = std::numeric_limits<float>::max();
-    std::vector<const WornPoint*> loose;
-    for (const WornPoint& point : garment) {
-        if ((rule.all || point.at.z <= hips + rule.below) && point.at.x * point.at.x + point.at.y * point.at.y <= rule.widest * rule.widest) {
-            loose.push_back(&point);
-            high = std::max(high, point.at.z);
-            low = std::min(low, point.at.z);
-        }
+bool WornShell::roll(const std::vector<WornPoint>& own, WornShell& out, std::vector<float>& edgeTop, std::vector<float>& edgeLow) {
+    if (own.size() < 20 || out.top - out.bottom < 0.08f) {
+        out.cols = out.rows = 0;
+        return false;
     }
-    if (loose.size() < 20 || high - low < 0.08f) {
-        return out;
-    }
-    out.cols = cols;
-    out.rows = rows;
-    out.top = high;
-    out.bottom = low;
+    const int cols = out.cols, rows = out.rows;
+    const float high = out.top, low = out.bottom;
     const size_t count = static_cast<size_t>(cols) * static_cast<size_t>(rows);
     out.points.resize(count);
     out.reach.assign(count, 0.0f);
 
     // Every point into its cell; a cell keeps the innermost, so the shell clears the body and what is worn over it goes along.
     std::vector<const WornPoint*> cell(count, nullptr);
-    std::vector<float> radius(count, 0.0f), top(static_cast<size_t>(cols), low);
-    const auto round = [](const WornPoint& p) { return std::sqrt(p.at.x * p.at.x + p.at.y * p.at.y); };
+    std::vector<float> radius(count, 0.0f);
+    edgeTop.assign(static_cast<size_t>(cols), low);
+    edgeLow.assign(static_cast<size_t>(cols), high);
     const float step = (high - low) / static_cast<float>(rows - 1);
-    for (const WornPoint* point : loose) {
-        const int i = static_cast<int>(std::floor(wornTurn(point->at, 0.0f, 0.0f) * static_cast<float>(cols) + 0.5f)) % cols;
-        const int j = std::clamp(static_cast<int>(std::floor((high - point->at.z) / step + 0.5f)), 0, rows - 1);
-        const size_t n = static_cast<size_t>(j * cols + i);
-        const float r = round(*point);
+    for (const WornPoint& point : own) {
+        const size_t i = static_cast<size_t>(std::floor(wornTurn(point.at, 0.0f, 0.0f) * static_cast<float>(cols) + 0.5f)) % static_cast<size_t>(cols);
+        const int j = std::clamp(static_cast<int>(std::floor((high - point.at.z) / step + 0.5f)), 0, rows - 1);
+        const size_t n = static_cast<size_t>(j * cols) + i;
+        const float r = std::sqrt(point.at.x * point.at.x + point.at.y * point.at.y);
         if (!cell[n] || r < radius[n]) {
-            cell[n] = point;
+            cell[n] = &point;
             radius[n] = r;
         }
-        top[static_cast<size_t>(i)] = std::max(top[static_cast<size_t>(i)], point->at.z);
+        edgeTop[i] = std::max(edgeTop[i], point.at.z);
+        edgeLow[i] = std::min(edgeLow[i], point.at.z);
     }
     for (int j = 0; j < rows; ++j) {
         for (int i = 0; i < cols; ++i) {
@@ -134,9 +152,6 @@ WornShell WornShell::make(const std::vector<WornPoint>& garment, const WornRule&
             point = *from;
             const float turn = kWornTwoPi * static_cast<float>(i) / static_cast<float>(cols);
             point.at = {r * std::cos(turn), r * std::sin(turn), high - step * static_cast<float>(j)};
-            // Free from its own edge down: a little under the belt, most of a stride at the hem.
-            const float under = top[static_cast<size_t>(i)] - point.at.z - 0.04f;
-            out.reach[n] = under <= 0.0f ? 0.0f : std::min(1.2f * under, 1.5f);
         }
     }
     // The cells' own jumps from fold to fold would be sewn in as folds of the shell: smoothed round and down.
@@ -153,6 +168,144 @@ WornShell WornShell::make(const std::vector<WornPoint>& garment, const WornRule&
         for (size_t n = 0; n < count; ++n) {
             out.points[n].at = soft[n];
         }
+    }
+    return true;
+}
+
+WornShell WornShell::make(const std::vector<WornPoint>& garment, const WornRule& rule, float hips, int cols, int rows) {
+    // The middle is the body's own axis.
+    WornShell out;
+    out.widest = rule.widest;
+    out.cols = cols;
+    out.rows = rows;
+    out.top = -std::numeric_limits<float>::max();
+    out.bottom = std::numeric_limits<float>::max();
+    std::vector<WornPoint> loose;
+    for (const WornPoint& point : garment) {
+        if ((rule.all || point.at.z <= hips + rule.below) && point.at.x * point.at.x + point.at.y * point.at.y <= rule.widest * rule.widest) {
+            loose.push_back(point);
+            out.top = std::max(out.top, point.at.z);
+            out.bottom = std::min(out.bottom, point.at.z);
+        }
+    }
+    std::vector<float> edgeTop, edgeLow;
+    if (!roll(loose, out, edgeTop, edgeLow)) {
+        return out;
+    }
+    for (size_t n = 0; n < out.points.size(); ++n) {
+        // Free from its own edge down: a little under the belt, most of a stride at the hem.
+        const float under = edgeTop[n % static_cast<size_t>(cols)] - out.points[n].at.z - 0.04f;
+        out.reach[n] = under <= 0.0f ? 0.0f : std::min(1.2f * under, 1.5f);
+    }
+    return out;
+}
+
+std::vector<WornShell> WornShell::dress(const std::vector<WornPoint>& garment, const WornRule& rule, const WornBody& body, int cols, int rows) {
+    std::vector<WornShell> out;
+    if (rule.still || garment.empty()) {
+        return out;
+    }
+    if (!rule.fitted && rule.all) {
+        out.push_back(make(garment, rule, body.hips, cols, rows));
+        if (out.back().cols == 0) {
+            out.clear();
+        }
+        return out;
+    }
+    std::vector<int> part(garment.size());
+    // Cloth from one leg across to the other: a skirt, a coat, a robe. It swings round both.
+    const float knee = 0.5f * (body.limbs[2].from.z + body.limbs[2].to.z) + 0.1f;
+    int across = 0;
+    float high = -1.0f;
+    for (size_t n = 0; n < garment.size(); ++n) {
+        part[n] = wornPart(garment[n], body);
+        across += body.part.empty() || garment[n].at.z > body.hips - 0.18f || garment[n].at.z < knee - 0.35f || std::fabs(garment[n].at.x) > 0.02f ? 0 : 1;
+        high = std::max(high, garment[n].at.z);
+    }
+    const bool bSkirt = across >= 5 || !rule.fitted;
+    const Fit snug{0.075f, 0.004f};
+
+    for (int limb = 0; limb < 4; ++limb) {
+        const Vec bone = body.limbs[limb].from - body.limbs[limb].to;
+        const bool bLeg = limb >= 2;
+        if (length(bone) < 0.1f || (bLeg && bSkirt)) {
+            continue;
+        }
+        WornShell shell;
+        shell.origin = body.limbs[limb].from;
+        shell.z = unit(bone);
+        shell.x = unit(Vec{0.0f, -1.0f, 0.0f} + shell.z * shell.z.y);
+        shell.y = cross(shell.z, shell.x);
+        // The middle line parts the legs; an arm starts where the chest ends.
+        const float sign = shell.origin.x < 0.0f ? -1.0f : 1.0f;
+        shell.side = sign * (bLeg ? 1e-4f : 0.93f * std::fabs(shell.origin.x));
+        shell.cols = std::max(cols / 2, 8);
+        shell.rows = std::max(rows * 5 / 8, 8);
+        shell.top = 0.0f;
+        shell.bottom = 0.0f;
+        shell.widest = 0.0f;
+        shell.fit = snug;
+        shell.part = limb;
+        std::vector<WornPoint> own;
+        for (size_t n = 0; n < garment.size(); ++n) {
+            const Vec off = garment[n].at - shell.origin;
+            WornPoint point = garment[n];
+            point.at = {dot(off, shell.x), dot(off, shell.y), dot(off, shell.z)};
+            if (part[n] == limb && point.at.z <= 0.0f && garment[n].at.x * sign > std::fabs(shell.side)) {
+                own.push_back(point);
+                shell.bottom = std::min(shell.bottom, point.at.z);
+                shell.widest = std::max(shell.widest, 1.08f * std::sqrt(point.at.x * point.at.x + point.at.y * point.at.y));
+            }
+        }
+        shell.widest = std::min(shell.widest, 0.4f);
+        std::vector<float> edgeTop, edgeLow;
+        if (!roll(own, shell, edgeTop, edgeLow)) {
+            continue;
+        }
+        for (size_t n = 0; n < shell.points.size(); ++n) {
+            Vec& at = shell.points[n].at;
+            const float down = -at.z, hem = std::max(0.0f, at.z - edgeLow[n % static_cast<size_t>(shell.cols)]);
+            const float room = (bLeg ? 0.030f : 0.022f) + (bLeg ? 0.022f : 0.012f) * (1.0f - wornEase(0.0f, 0.12f, hem));
+            shell.reach[n] = room * (bLeg ? wornEase(0.09f, 0.22f, down) : wornEase(0.05f, 0.16f, down));
+            at = shell.origin + shell.x * at.x + shell.y * at.y + shell.z * at.z;
+        }
+        out.push_back(std::move(shell));
+    }
+
+    WornShell trunk;
+    trunk.cols = cols;
+    trunk.rows = rows;
+    trunk.fit = snug;
+    trunk.top = -std::numeric_limits<float>::max();
+    trunk.bottom = std::numeric_limits<float>::max();
+    trunk.widest = 0.0f;
+    std::vector<WornPoint> own;
+    for (size_t n = 0; n < garment.size(); ++n) {
+        const float r = std::sqrt(garment[n].at.x * garment[n].at.x + garment[n].at.y * garment[n].at.y);
+        const bool bMine = part[n] == 4 || (bSkirt && part[n] >= 2);
+        if (bMine && r <= (rule.fitted ? 0.8f : std::max(rule.widest, 0.3f))) {
+            own.push_back(garment[n]);
+            trunk.top = std::max(trunk.top, garment[n].at.z);
+            trunk.bottom = std::min(trunk.bottom, garment[n].at.z);
+            trunk.widest = std::max(trunk.widest, 1.05f * r);
+        }
+    }
+    const bool bTop = high > body.hips + 0.22f;
+    std::vector<float> edgeTop, edgeLow;
+    if ((bTop || bSkirt) && roll(own, trunk, edgeTop, edgeLow)) {
+        // Snug round the chest, and over the hips where it is cut loose: a stride at the hem.
+        const float belt = std::min(body.hips + (rule.fitted ? -0.02f : rule.below), bTop ? 1e9f : high - 0.05f);
+        for (size_t n = 0; n < trunk.points.size(); ++n) {
+            const float z = trunk.points[n].at.z;
+            const size_t column = n % static_cast<size_t>(cols);
+            const float hem = std::max(0.0f, z - edgeLow[column]);
+            const float room = 0.034f + 0.018f * (1.0f - wornEase(0.0f, 0.14f, hem));
+            trunk.reach[n] = bTop ? room * wornEase(0.10f, 0.28f, edgeTop[column] - z) : 0.0f;
+            if (bSkirt && z < belt) {
+                trunk.reach[n] = std::max(trunk.reach[n], std::min(1.2f * (belt - z), 1.5f));
+            }
+        }
+        out.push_back(std::move(trunk));
     }
     return out;
 }
@@ -177,14 +330,174 @@ void WornShell::carry(const std::vector<WornBone>& bones, std::vector<Vec>& out)
 }
 
 bool WornShell::where(const Vec& unworn, float& u, float& v) const {
-    const float x = unworn.x - middleX, y = unworn.y - middleY;
-    v = (top - unworn.z) / std::max(top - bottom, 0.01f);
-    u = wornTurn(unworn, middleX, middleY);
-    if (cols == 0 || v <= 0.0f || x * x + y * y > widest * widest) {
+    const Vec off = unworn - origin;
+    const Vec at{dot(off, x), dot(off, y), dot(off, z)};
+    v = (top - at.z) / std::max(top - bottom, 0.01f);
+    u = wornTurn(at, 0.0f, 0.0f);
+    if (cols == 0 || v <= 0.0f || at.x * at.x + at.y * at.y > widest * widest || (side > 0.0f && unworn.x < side) || (side < 0.0f && unworn.x > side)) {
         return false;
     }
     v = std::min(v, 1.0f);
     return true;
+}
+
+int wornCovers(const std::vector<WornPoint>& garment, const WornBody& body) {
+    int many[5] = {};
+    for (const WornPoint& point : garment) {
+        const int part = wornPart(point, body);
+        many[std::max(part, 0)] += part >= 0 ? 1 : 0;
+    }
+    int out = 0;
+    for (int part = 0; part < 5; ++part) {
+        out |= many[part] > 12 && many[part] * 25 > static_cast<int>(garment.size()) ? 1 << part : 0;
+    }
+    return out;
+}
+
+int wornShellAt(const std::vector<WornShell>& shells, const Vec& unworn, float& u, float& v) {
+    for (size_t n = 0; n < shells.size(); ++n) {
+        if (shells[n].where(unworn, u, v)) {
+            return static_cast<int>(n);
+        }
+    }
+    return -1;
+}
+
+std::vector<float> damageTexels(const std::vector<WornPoint>& garment, const WornBody& body, const WornDamage& damage) {
+    std::vector<float> out(static_cast<size_t>(kDamageMarks) * 8U, 0.0f);
+    size_t next = 0;
+    const auto put = [&](const Vec& at, float size, const Vec& way, int kind, float own) {
+        if (next < static_cast<size_t>(kDamageMarks)) {
+            const float all[8] = {at.x, at.y, at.z, size, way.x, way.y, way.z, 16.0f * static_cast<float>(kind) + std::clamp(own, 0.0f, 0.999f)};
+            std::copy(all, all + 8, out.begin() + static_cast<std::ptrdiff_t>(8U * next++));
+        }
+    };
+    if (garment.empty()) {
+        return out;
+    }
+    std::vector<int> part(garment.size());
+    for (size_t n = 0; n < garment.size(); ++n) {
+        part[n] = wornPart(garment[n], body);
+    }
+    // Straight out of the body at a place, by the limb it is on.
+    const auto outOf = [&](const Vec& at, int limb) {
+        if (limb < 0 || limb > 3) {
+            return unit(Vec{at.x, at.y, 0.0f});
+        }
+        const Vec from = body.limbs[limb].from, bone = body.limbs[limb].to - from;
+        return unit(at - from - bone * (dot(at - from, bone) / std::max(dot(bone, bone), 1e-6f)));
+    };
+    for (size_t m = 0; m < damage.marks.size() && m < kClothMarksMost; ++m) {
+        const ClothMark& mark = damage.marks[m];
+        const uint32_t seed = (static_cast<uint32_t>(mark.seed) + 1U) * 2654435761U ^ (damage.seed * 40503U);
+        const auto dice = [seed](uint32_t n) {
+            uint32_t x = seed + n * 0x9e3779b9U;
+            x = (x ^ (x >> 15)) * 0x2c1b3c6dU;
+            x = (x ^ (x >> 12)) * 0x297a2d39U;
+            return static_cast<float>((x ^ (x >> 15)) & 0xffffffU) / 16777216.0f;
+        };
+        size_t best = garment.size();
+        const Vec spot = m < damage.spots.size() ? damage.spots[m] : Vec{};
+        if (dot(spot, spot) > 0.0f) {
+            float near = 0.09f * 0.09f;
+            for (size_t n = 0; n < garment.size(); ++n) {
+                const Vec off = garment[n].at - spot;
+                if (dot(off, off) < near) {
+                    near = dot(off, off);
+                    best = n;
+                }
+            }
+        }
+        if (best == garment.size()) {
+            const auto fits = [&](size_t n) {
+                switch (mark.place) {
+                case ClothPlace::LeftArm: return part[n] == 0;
+                case ClothPlace::RightArm: return part[n] == 1;
+                case ClothPlace::LeftLeg: return part[n] == 2;
+                case ClothPlace::RightLeg: return part[n] == 3;
+                case ClothPlace::Hips: return part[n] >= 2 && garment[n].at.z > body.hips - 0.16f && garment[n].at.z < body.hips + 0.10f;
+                case ClothPlace::Torso: return part[n] == 4 && garment[n].at.z > body.hips + 0.04f;
+                default: return part[n] == -1;
+                }
+            };
+            // The one its own dice fall on; the same however often it is asked.
+            float low = 2.0f;
+            for (size_t n = 0; n < garment.size(); ++n) {
+                const float roll = fits(n) ? dice(100U + static_cast<uint32_t>(n)) : 2.0f;
+                if (roll < low) {
+                    low = roll;
+                    best = n;
+                }
+            }
+            if (best == garment.size()) {
+                continue;  // the garment is not there
+            }
+        }
+        const Vec at = garment[best].at;
+        const Vec away = outOf(at, part[best]);
+        const Vec round = unit(cross(Vec{0.0f, 0.0f, 1.0f}, away)), up = cross(away, round);
+        const float lean = 3.1415927f * dice(1U);
+        const Vec along = round * std::cos(lean) + up * std::sin(lean);
+        const float mm = static_cast<float>(mark.size) * 0.001f;
+        switch (mark.kind) {
+        case ClothMarkKind::Hole: put(at, std::max(0.5f * mm, 0.0045f) * 1.25f, away, 0, dice(2U)); break;
+        case ClothMarkKind::Slash: put(at, std::max(mm, 0.02f), along, 1, dice(2U)); break;
+        case ClothMarkKind::Burn: put(at, std::max(mm, 0.02f), away, 2, dice(2U)); break;
+        case ClothMarkKind::Rip: put(at, std::max(1.2f * mm, 0.03f), along, 3, dice(2U)); break;
+        }
+    }
+    // What years do: thin where it bends and rubs, frayed where it ends.
+    const float thin = wornEase(0.25f, 0.95f, damage.wear), frayed = wornEase(0.12f, 0.85f, damage.wear);
+    const auto nearest = [&](const Vec& at, int limb, float most) {
+        size_t best = garment.size();
+        float near = most * most;
+        for (size_t n = 0; n < garment.size(); ++n) {
+            const Vec off = garment[n].at - at;
+            if ((limb < 0 || part[n] == limb) && dot(off, off) < near) {
+                near = dot(off, off);
+                best = n;
+            }
+        }
+        return best;
+    };
+    for (int limb = 0; limb < 4; ++limb) {
+        const Vec from = body.limbs[limb].from, to = body.limbs[limb].to;
+        if (distance(from, to) < 0.1f) {
+            continue;
+        }
+        const bool bLeg = limb >= 2;
+        float most = -1.0f, wide = 0.0f;
+        const Vec bone = unit(to - from);
+        for (size_t n = 0; n < garment.size(); ++n) {
+            if (part[n] == limb) {
+                most = std::max(most, dot(garment[n].at - from, bone));
+            }
+        }
+        for (size_t n = 0; n < garment.size(); ++n) {
+            const Vec off = garment[n].at - from;
+            if (part[n] == limb && dot(off, bone) > most - 0.03f) {
+                wide = std::max(wide, length(off - bone * dot(off, bone)));
+            }
+        }
+        if (thin > 0.0f) {
+            const size_t at = nearest(mix(from, to, 0.5f) + body.front * (bLeg ? 0.07f : -0.05f), limb, 0.12f);
+            if (at < garment.size()) {
+                put(garment[at].at, bLeg ? 0.085f : 0.06f, bone, 4, thin);
+            }
+        }
+        if (frayed > 0.0f && most > 0.1f) {
+            put(from + bone * most, wide + 0.05f, bone * -1.0f, 5, frayed);
+        }
+    }
+    float low = std::numeric_limits<float>::max(), wide = 0.0f;
+    for (size_t n = 0; n < garment.size(); ++n) {
+        low = part[n] == 4 ? std::min(low, garment[n].at.z) : low;
+        wide = part[n] == 4 ? std::max(wide, std::sqrt(garment[n].at.x * garment[n].at.x + garment[n].at.y * garment[n].at.y)) : wide;
+    }
+    if (frayed > 0.0f && wide > 0.0f) {
+        put({0.0f, 0.0f, low}, wide + 0.05f, {0.0f, 0.0f, 1.0f}, 5, frayed);
+    }
+    return out;
 }
 
 Vec wornAt(const WornShell& shell, const std::vector<Vec>& grid, float u, float v) {
@@ -209,6 +522,148 @@ void wornTurns(const WornShell& shell, const std::vector<Vec>& carried, const st
             out[static_cast<size_t>(j * shell.cols + i)] = facing(now) - facing(carried);
         }
     }
+}
+
+void WornCloth::start(const std::vector<WornShell>* shells, const Fabric& fabric, int under) {
+    clear();
+    shells_ = shells;
+    if (!shells) {
+        return;
+    }
+    parts_.resize(shells->size());
+    wave_ = std::clamp(0.032f * std::pow(std::max(fabric.bend, 1e-6f) / 7e-5f, 0.2f), 0.02f, 0.075f);
+    for (size_t k = 0; k < shells->size(); ++k) {
+        const WornShell& shell = (*shells)[k];
+        Part& part = parts_[k];
+        std::vector<Vec> cut(shell.points.size());
+        for (size_t n = 0; n < cut.size(); ++n) {
+            cut[n] = shell.points[n].at;
+        }
+        // What is worn under something else hardly moves in there. A knit is cut close and gives instead of folding.
+        const bool bUnder = (under & (1 << shell.part)) != 0;
+        std::vector<float> reach = shell.reach;
+        for (float& r : reach) {
+            r *= bUnder ? 0.12f : 1.0f;
+        }
+        Fit fit = shell.fit;
+        fit.slack *= bUnder ? 0.3f : fabric.shear < 30.0f ? 0.6f : 1.0f;
+        part.sheet.wear(cut, reach, fabric, shell.cols, shell.rows, true, fit);
+        part.cut = cut;
+        part.pushed.assign(cut.size(), {});
+        part.loose = !shell.reach.empty() && *std::max_element(shell.reach.begin(), shell.reach.end()) > 0.08f;
+        part.widest = shell.widest;
+        part.span = shell.top - shell.bottom;
+        part.off.assign(cut.size(), {});
+        part.turns.assign(cut.size(), {});
+    }
+}
+
+void WornCloth::knock(const Vec& at, const Vec& speed, float radius) {
+    if (knocks_.size() < 16) {
+        knocks_.push_back({at, speed, radius});
+    }
+    calm_ = 0.0f;
+}
+
+void WornCloth::step(const std::vector<WornBone>& bones, const Wind& wind, const std::vector<Capsule>& own, const std::vector<Capsule>& others, float wet, float seconds,
+                     float time, bool coarse) {
+    if (!any() || seconds <= 0.0f) {
+        return;
+    }
+    // Where it is carried now; a body that was put somewhere else starts again there.
+    bool bJumped = !started_;
+    float moved = 0.0f;
+    for (size_t k = 0; k < parts_.size(); ++k) {
+        Part& part = parts_[k];
+        part.before.swap(part.carried);
+        (*shells_)[k].carry(bones, part.carried);
+        bJumped = bJumped || part.before.size() != part.carried.size();
+        for (size_t n = 0; !bJumped && n < part.carried.size(); n += 7) {
+            const float far = distance(part.before[n], part.carried[n]);
+            moved = std::max(moved, far);
+        }
+    }
+    bJumped = bJumped || moved > 1.0f;
+    if (bJumped) {
+        for (Part& part : parts_) {
+            part.before = part.carried;
+            part.sheet.begin(part.carried);
+        }
+        started_ = true;
+        calm_ = 0.0f;
+        moved = 0.0f;
+    }
+    const float blowing = length(wind.velocity);
+    const bool bQuiet = knocks_.empty() && wind.gusts.empty() && blowing < 0.35f && moved < 0.02f * seconds;
+    calm_ = bQuiet ? calm_ : 0.0f;
+    asleep_ = bQuiet && calm_ > 0.5f;
+    if (asleep_) {
+        // (It stays where it is on a body that breathes.)
+        return;
+    }
+    const float each0 = coarse ? 1.0f / 30.0f : 1.0f / 60.0f;
+    const int steps = std::max(1, static_cast<int>(std::ceil(seconds / each0 - 0.05f)));
+    const float each = seconds / static_cast<float>(steps);
+    float fastest = 0.0f;
+    std::vector<Vec> now;
+    Shapes shapes;
+    for (Part& part : parts_) {
+        shapes.capsules.clear();
+        const Vec middle = part.carried[part.carried.size() / 2];
+        const float room = part.span + part.widest;
+        const auto take = [&](const Capsule& body) {
+            const Vec bone = body.b - body.a;
+            const float size = dot(bone, bone);
+            const float t = size > 1e-8f ? std::clamp(dot(middle - body.a, bone) / size, 0.0f, 1.0f) : 0.0f;
+            if (distance(body.a + bone * t, middle) < room + std::max(body.ra, body.rb)) {
+                shapes.capsules.push_back(body);
+            }
+        };
+        if (part.loose) {
+            std::for_each(own.begin(), own.end(), take);
+        }
+        std::for_each(others.begin(), others.end(), take);
+        for (const Knock& knock : knocks_) {
+            part.sheet.knock(knock.at, knock.speed, knock.radius);
+        }
+        now.resize(part.carried.size());
+        for (int s = 0; s < steps; ++s) {
+            const float share = static_cast<float>(s + 1) / static_cast<float>(steps);
+            for (size_t n = 0; n < now.size(); ++n) {
+                now[n] = mix(part.before[n], part.carried[n], share);
+            }
+            part.sheet.carry(now);
+            part.sheet.step(each, time + each * static_cast<float>(s), wind, shapes, wet, part.loose ? 10 : 6);
+        }
+        const std::vector<Vec>& p = part.sheet.points();
+        for (size_t n = 0; n < p.size(); ++n) {
+            part.off[n] = p[n] - part.carried[n];
+        }
+        wornTurns((*shells_)[static_cast<size_t>(&part - parts_.data())], part.carried, p, part.turns);
+        const WornShell& shell = (*shells_)[static_cast<size_t>(&part - parts_.data())];
+        for (int j = 0; j < shell.rows; ++j) {
+            for (int i = 0; i < shell.cols; ++i) {
+                const auto two = [&](const std::vector<Vec>& grid, int di, int dj) {
+                    const auto on = [&](int a, int b) { return grid[static_cast<size_t>(std::clamp(b, 0, shell.rows - 1) * shell.cols + (a + shell.cols) % shell.cols)]; };
+                    return distance(on(i - di, j - dj), on(i + di, j + dj));
+                };
+                const auto left = [&](int di, int dj) {
+                    const float was = two(part.cut, di, dj);
+                    return was > 1e-4f ? std::clamp(1.0f - two(p, di, dj) / (was * (1.0f + 0.35f * shell.fit.slack)), -0.3f, 0.5f) : 0.0f;
+                };
+                part.pushed[static_cast<size_t>(j * shell.cols + i)] = {left(1, 0), left(0, 1), left(1, 1) - left(1, -1)};
+            }
+        }
+        fastest = std::max(fastest, part.sheet.fastest());
+    }
+    knocks_.clear();
+    calm_ = bQuiet && fastest < 0.05f ? calm_ + seconds : 0.0f;
+}
+
+Vec WornCloth::moveOf(const Vec& unworn) const {
+    float u = 0.0f, v = 0.0f;
+    const int k = any() ? wornShellAt(*shells_, unworn, u, v) : -1;
+    return k < 0 ? Vec{} : wornAt((*shells_)[static_cast<size_t>(k)], off(k), u, v);
 }
 
 float wornPack(const Vec& turn) {

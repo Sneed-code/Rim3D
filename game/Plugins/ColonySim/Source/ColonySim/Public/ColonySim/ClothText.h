@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/ClothMotion.h"
+#include "ColonySim/ClothWorn.h"
 
 #include <cstdio>
 #include <string>
@@ -9,12 +10,12 @@
 // materials, and by nothing else; Tests/ClothTests.cpp gives the same numbers in its own way and checks these.
 namespace colony::cloth {
 
-// Room in the live picture. Its first two rows say what is in the slots, a point each: place (cm) and share, then size. Under them
-// each slot has the motion's rows; the left half is now, the right half a frame ago (what moved, for the picture's own smoothing).
-// The first few slots are for what people wear (ClothWorn.hlsl), the rest for what hangs.
-constexpr int kLiveSlots = 24;
-constexpr int kWornSlots = 6;
-constexpr int kLiveTop = 2;
+// Room in the live picture. Its first rows say what is in the slots, a point each: what hangs has place (cm) and share, then size; what is
+// worn has its shell (ClothWorn.hlsl). Under them each slot has the motion's rows; the left half is now, the right half a frame ago
+// (what moved, for the picture's own smoothing). The first slots are for what people wear, up to five a garment, the rest for what hangs.
+constexpr int kLiveSlots = 48;  // at most the picture's width, 2 x the motion's columns
+constexpr int kWornSlots = 32;
+constexpr int kLiveTop = 4;
 
 inline std::string shaderNumber(float value) {
     char text[32];
@@ -72,5 +73,22 @@ inline std::string vertexCode(const Rules& rules, const MotionShape& shape, cons
 
 // And of the garments' point node: `body` is ClothWorn.hlsl.
 inline std::string wornCode(const MotionShape& shape, const std::string& body) { return shaderDefines(shape) + body; }
+
+// And of their surface node, which gives the colour and roughness with what tore and wore them: `shader` is ClothDamage.hlsl. Inputs: Slot as
+// ClothWorn.hlsl has it; Rest the point unworn (cm); Base and Rough what it was; Tear its stuff (goreshape::TearKind); Marks T_ClothMarks.
+inline std::string damageCode(const std::string& shader) {
+    std::string out = "#undef CLOTH_MARKS\n#define CLOTH_MARKS " + std::to_string(kDamageMarks) + "\n";
+    // Only a struct may hold functions inside a material's node, and what they return must stand before it.
+    const size_t from = shader.find("struct FClothDamage"), to = shader.find("};", from) + 2;
+    out += shader.substr(from, to - from) + "\nstruct FClothTears\n{\nTexture2D Marks;\n";
+    out += "float3 DamageRow(float a, float b, float c) { return float3(a, b, c); }\n";
+    out += "float4 DamageMark(int row, int n) { return Marks.Load(int3(n, row, 0)); }\n" + shader.substr(to) + "\n};\n";
+    out += "int row = int(Slot + 0.5f) / 64 - 1;\n"
+           "if (row < 0)\n{\n\treturn float4(Base, Rough);\n}\n"
+           "FClothTears Tears;\nTears.Marks = Marks;\n"
+           "FClothDamage Damage = Tears.ClothDamageAt(row, Rest * 0.01f, Base, max(Tear, 1.0f) - 1.0f, length(fwidth(Rest)) * 0.007f);\n"
+           "return float4(Damage.Colour, saturate(Rough + Damage.Rough));\n";
+    return out;
+}
 
 }  // namespace colony::cloth
