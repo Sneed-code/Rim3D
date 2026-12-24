@@ -2145,9 +2145,9 @@
 15162267	{codex}/RimLamp/T_RimLamp_BaseColor.png	mks6fz-pc3/a
 8561731	{codex}/RimLamp/T_RimLamp_Normal.png	mks6fz-pc3/a
 14511218	{codex}/RimLamp/T_RimLamp_ORM.png	mks6fz-pc3/a
-31968260	{codex}/ShipCore/ShipCore.glb	9fzws3/ship-core-models
-31479740	{codex}/ShipCoreEmpty/ShipCoreEmpty.glb	9fzws3/ship-core-models
-31964356	{codex}/ShipCoreParts/ShipCoreParts.glb	9fzws3/ship-core-models
+31623484	{codex}/ShipCore/ShipCore.glb	9fzws3/ship-core-models
+31134964	{codex}/ShipCoreEmpty/ShipCoreEmpty.glb	9fzws3/ship-core-models
+31619580	{codex}/ShipCoreParts/ShipCoreParts.glb	9fzws3/ship-core-models
 1354680	{codex}/Slipway/Slipway.glb	3rk0iu/boats-pack
 13454684	{codex}/Starship/models/SS_Bridge_LOD0.glb	mks6fz-pc3/a
 1706324	{codex}/Starship/models/SS_Crane_LOD0.glb	mks6fz-pc3/a
