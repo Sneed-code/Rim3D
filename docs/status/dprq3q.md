@@ -26,3 +26,7 @@ sneed 2026-12-24 ("do 1 - 3", number 2). On top of mks6fz-more. Cloud only, no P
 - PC smokes: `convoys`, `trade`, `trains` if there is one, `hud`. Look at: do harness and packs sit on the real horse; do wheels touch the ground on a slope;
   do two trucks on a narrow jungle road keep out of the trees.
 - Trucks show no load of their own. Maps under 256 m have no world roads, so everything comes with pack animals there.
+- **Merging with the connected world** (mks6fz-world), not built together yet. `Trains`: keep both sides; `show()` stays, `update` goes through it, and
+  `along(pass)` must return the world branch's `along(route, pass.s, pace)` (times `pace` for the speed). `OtherMaps`: keep the `convoys_->setEconomy(...)`
+  line for joined tiles too. A load leaves one tile and is met again on the next by itself (`EconomyFreight::at`). `ConvoySubsystem` draws moving things
+  only and drops them by itself at the swap: watch one wagon over the line in `joinedwalk`.
