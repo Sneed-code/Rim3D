@@ -530,12 +530,7 @@ JobSystem::StepResult JobSystem::mineRock(Entity pawn, Job& job, std::string& wh
     }
 
     designations_.set(job.cell, DesignationKind::None);
-    Event mined;
-    mined.type = EventType::CellMined;
-    mined.cell = job.cell;
-    mined.def = rock;
-    mined.amount = static_cast<float>(mineables_.maxHitPoints(rock));
-    events_.push_back(std::move(mined));
+    mineables_.tellMined(events_, job.cell, rock);
     Event changed;
     changed.type = EventType::DesignationsChanged;
     events_.push_back(std::move(changed));
