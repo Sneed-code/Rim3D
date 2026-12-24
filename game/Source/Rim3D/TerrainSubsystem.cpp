@@ -1202,12 +1202,129 @@ void UTerrainSubsystem::LoadGroundCover(const FString& LookPath)
 		PlantMeshes.Add(Mesh);
 		PlantVisuals.Add(Visual);
 	}
+	Cover.Listed = PlantVisuals.Num() - First;
+	double LibraryShare = 0.0, EdgeChance = 0.0;
+	Json->TryGetNumberField(TEXT("libraryShare"), LibraryShare);
+	Json->TryGetNumberField(TEXT("edgeChance"), EdgeChance);
+	Cover.LibraryShare = static_cast<float>(LibraryShare);
+	Cover.EdgeChance = static_cast<float>(EdgeChance) * Amount;
+	LoadLibraryCover(static_cast<float>(Cull * 100.0), static_cast<float>(WindDistance * 100.0) * WindScale);
 	if (PlantVisuals.Num() > First)
 	{
 		Cover.First = First;
 		Cover.Count = PlantVisuals.Num() - First;
 	}
 	UE_LOG(LogSimTerrain, Display, TEXT("Ground cover: %d meshes, chance %.2f to %.2f a try, %d tries a cell"), Cover.Count, Cover.ChancePoor, Cover.ChanceRich, Cover.PerCell);
+}
+
+void UTerrainSubsystem::LoadLibraryCover(float FadeCm, float WindCm)
+{
+	if (PlantLib.empty() || PlantLibSites.empty() || !Bridge.IsValid() || !Bridge->GetSim())
+	{
+		return;
+	}
+	const colony::Map& Map = Bridge->GetSim()->map();
+	const colony::Plants& Plants = Bridge->GetSim()->plants();
+	Cover.Draws[0] = PlantLib.drawIndex("GroundCoverOpen");
+	Cover.Draws[1] = PlantLib.drawIndex("GroundCoverShade");
+	Cover.Draws[2] = PlantLib.drawIndex("GroundCoverEdge");
+	Cover.KindOfModel.Init(-1, static_cast<int32>(PlantLib.models().size()));
+	// Which kinds this land's soil grows, from every fourth cell: patches are metres wide, so none is missed for long.
+	const int32 KindCount = static_cast<int32>(PlantLib.species().size());
+	TArray<TArray<bool>> RowSeen;
+	RowSeen.SetNum((Map.height() + 3) / 4);
+	ParallelFor(RowSeen.Num(), [this, &Map, &Plants, &RowSeen, KindCount](int32 Row)
+	{
+		TArray<bool>& Seen = RowSeen[Row];
+		Seen.Init(false, KindCount * 3);
+		for (int32 X = 0; X < Map.width(); X += 4)
+		{
+			const colony::CellPos Cell{X, Row * 4, 0};
+			if (Map.terrain(Cell) != colony::Terrain::Soil)
+			{
+				continue;
+			}
+			const float PX = static_cast<float>(X) + 0.5f;
+			const float PY = static_cast<float>(Cell.y) + 0.5f;
+			const colony::PlantSite Site = PlantLibSites.at(PX, PY, Plants.fertility(Cell));
+			for (int32 Sort = 0; Sort < 3; ++Sort)
+			{
+				const colony::PlantPick Pick = PlantLib.pick(Cover.Draws[Sort], Site, PX, PY, Sort == 2 ? colony::PlantAge::Young : colony::PlantAge::Grown, PlantLibSeed);
+				if (Pick.valid())
+				{
+					Seen[Sort * KindCount + Pick.species] = true;
+				}
+			}
+		}
+	});
+	int32 Loaded = 0;
+	int32 Absent = 0;
+	for (int32 Slot = 0; Slot < KindCount * 3; ++Slot)
+	{
+		if (!RowSeen.ContainsByPredicate([Slot](const TArray<bool>& Seen) { return Seen[Slot]; }))
+		{
+			continue;
+		}
+		const colony::PlantSpecies& Kind = PlantLib.species()[static_cast<size_t>(Slot % KindCount)];
+		const bool bEdge = Slot / KindCount == 2;
+		// Litter and other scans have no young or grown models of their own: every age they do have will serve.
+		for (const std::vector<uint32_t>& Models : Kind.models)
+		{
+			for (const uint32_t Model : Models)
+			{
+				const colony::PlantModel& Made = PlantLib.models()[Model];
+				if (Cover.KindOfModel[static_cast<int32>(Model)] >= 0 || Made.heightM > (bEdge ? 1.3f : 0.6f))
+				{
+					continue;  // cover is walked through and hides nobody
+				}
+				const FString Name = UTF8_TO_TCHAR(Made.mesh.c_str());
+				UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Plants/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				if (!Mesh)
+				{
+					++Absent;
+					continue;
+				}
+				FPlantVisual Visual;
+				Visual.Mesh = Mesh;
+				Visual.CullDistanceCm = FadeCm * (bEdge ? 1.6f : 1.0f);
+				Visual.Jitter = 0.2f;
+				Visual.WindOffCm = WindCm;
+				Visual.HeightCm = Made.heightM * 100.0f;
+				Visual.bCastShadow = Made.heightM > 0.5f;
+				PlantMeshes.Add(Mesh);
+				Cover.KindOfModel[static_cast<int32>(Model)] = PlantVisuals.Add(Visual);
+				++Loaded;
+			}
+		}
+	}
+	UE_LOG(LogSimTerrain, Display, TEXT("Plant library ground cover: %d models loaded, %d missing"), Loaded, Absent);
+}
+
+int32 UTerrainSubsystem::LibraryCover(int32 Sort, const colony::PlantSite& Site, float PX, float PY, uint64 Hash) const
+{
+	const colony::PlantPick Pick = PlantLib.pick(Cover.Draws[Sort], Site, PX, PY, Sort == 2 ? colony::PlantAge::Young : colony::PlantAge::Grown, PlantLibSeed);
+	if (!Pick.valid())
+	{
+		return -1;
+	}
+	if (Cover.KindOfModel[Pick.model] >= 0)
+	{
+		return Cover.KindOfModel[Pick.model];
+	}
+	// The picked one is too tall or not made: another of its kind.
+	const colony::PlantSpecies& Kind = PlantLib.species()[static_cast<size_t>(Pick.species)];
+	for (const std::vector<uint32_t>& Models : Kind.models)
+	{
+		if (!Models.empty())
+		{
+			const int32 Found = Cover.KindOfModel[static_cast<int32>(Models[static_cast<size_t>(Hash % Models.size())])];
+			if (Found >= 0)
+			{
+				return Found;
+			}
+		}
+	}
+	return -1;
 }
 
 void UTerrainSubsystem::ReadThinRoof(bool& bOutChanged)
@@ -1817,6 +1934,28 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 		const float Lush = FMath::Max(FMath::Max(static_cast<float>(C.fern), static_cast<float>(C.grass)), static_cast<float>(C.moss)) / 255.0f;
 		Chance = FMath::Clamp(Chance * FMath::Lerp(1.0f, 0.1f, Bare) * (1.0f + 0.8f * Lush), 0.0f, 1.0f);
 	}
+	const bool bLibrary = Cover.KindOfModel.Num() > 0 && BuiltSim;
+	const colony::PlantSite Site = bLibrary ? PlantLibSites.at(static_cast<float>(Cell.x) + 0.5f, static_cast<float>(Cell.y) + 0.5f, Fertility) : colony::PlantSite();
+	const auto Put = [this, &Map, &Out](int32 Kind, float PX, float PY, float Yaw, float Size)
+	{
+		Out[Kind].Add(FTransform(TerrGroundRotation(Map, PX, PY, Yaw), FVector(PX * 100.0f, PY * 100.0f, Map.heightAt(PX, PY) * 100.0f - 2.0f), FVector(Size)));
+	};
+	if (bLibrary && !bHasPlant && Site.shade > 0.04f && Site.shade < 0.96f)
+	{
+		// Light comes in from the side where a forest ends: young shrubs, ferns and saplings close the edge there. Looks only.
+		const uint64 H = TerrHash(static_cast<uint64>(Index) * 8ULL + 7ULL + 0x3D91A7B5ULL);
+		const float Edge = 4.0f * Site.shade * (1.0f - Site.shade);
+		if (static_cast<float>(H & 0xFFFF) / 65535.0f < Cover.EdgeChance * Edge)
+		{
+			const float PX = static_cast<float>(Cell.x) + 0.1f + 0.8f * static_cast<float>((H >> 16) & 0xFFFF) / 65535.0f;
+			const float PY = static_cast<float>(Cell.y) + 0.1f + 0.8f * static_cast<float>((H >> 32) & 0xFFFF) / 65535.0f;
+			if (const int32 Kind = LibraryCover(2, Site, PX, PY, H >> 24); Kind >= 0)
+			{
+				const float Turn = static_cast<float>((H >> 48) & 0xFFFF) / 65535.0f;
+				Put(Kind, PX, PY, Turn * 7919.0f, 0.8f + 0.45f * Turn);
+			}
+		}
+	}
 	for (int32 Try = 0; Try < Cover.PerCell; ++Try)
 	{
 		const uint64 H = TerrHash(static_cast<uint64>(Index) * 8ULL + static_cast<uint64>(Try) + 0x6C8E9CF5ULL);
@@ -1828,12 +1967,25 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 		const float R1 = static_cast<float>((H >> 16) & 0xFFFF) / 65535.0f;
 		const float R2 = static_cast<float>((H >> 32) & 0xFFFF) / 65535.0f;
 		const float R3 = static_cast<float>((H >> 48) & 0xFFFF) / 65535.0f;
-		const int32 Kind = Cover.First + static_cast<int32>((H >> 8) % static_cast<uint64>(Cover.Count));
-		const FPlantVisual& Visual = PlantVisuals[Kind];
 		const float PX = static_cast<float>(Cell.x) + 0.05f + R1 * 0.9f;
 		const float PY = static_cast<float>(Cell.y) + 0.05f + R2 * 0.9f;
+		if (bLibrary && (Cover.Listed == 0 || static_cast<float>((H >> 20) & 0xFFFF) / 65535.0f < Cover.LibraryShare))
+		{
+			const int32 Own = LibraryCover(Site.shade > 0.3f + 0.15f * R3 ? 1 : 0, Site, PX, PY, H >> 24);
+			if (Own >= 0)
+			{
+				Put(Own, PX, PY, R3 * 7919.0f, (0.75f + 0.25f * Rich) * (0.8f + 0.4f * R3));
+				continue;
+			}
+		}
+		if (Cover.Listed == 0)
+		{
+			continue;
+		}
+		const int32 Kind = Cover.First + static_cast<int32>((H >> 8) % static_cast<uint64>(Cover.Listed));
+		const FPlantVisual& Visual = PlantVisuals[Kind];
 		const float Size = Visual.Scale * (0.75f + 0.25f * Rich) * (1.0f + (R3 - 0.5f) * 2.0f * Visual.Jitter);
-		Out[Kind].Add(FTransform(TerrGroundRotation(Map, PX, PY, R3 * 7919.0f), FVector(PX * 100.0f, PY * 100.0f, Map.heightAt(PX, PY) * 100.0f - 2.0f), FVector(Size)));
+		Put(Kind, PX, PY, R3 * 7919.0f, Size);
 	}
 }
 

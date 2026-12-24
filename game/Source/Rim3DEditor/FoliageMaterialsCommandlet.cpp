@@ -72,7 +72,7 @@ namespace
 		"if (d > dmax) { lean *= dmax / max(d, 0.001); d = dmax; }\n"
 		"float3 off = float3(lean, (2.0 * Hang - 1.0) * d * d / max(2.0 * h, 1.0));\n"
 		"float rn = saturate(length(P.xy - O.xy) / (0.35 * Hc));\n"
-		"float bw = Branch * rn * sqrt(rn) * (0.3 + 0.7 * hn);\n"
+		"float bw = Branch * rn * sqrt(rn) * (0.3 + 0.7 * hn) * saturate(h / (0.06 * Hc));\n"  // roots and buttresses hold still
 		"float bp = dot(P, float3(0.021, 0.017, 0.013)) + ph;\n"
 		"float bob = 0.7 * sin(T * f * 2.6 + bp) + 0.3 * sin(T * f * 4.5 + bp * 1.3);\n"
 		"float ba = bw * min(push, 3.0) * (4.0 + 0.008 * Hc);\n"
@@ -358,9 +358,14 @@ namespace
 		// Colour (times a tint) and opacity from the albedo's alpha (UseOpacity 0 for plants made without one).
 		auto* Surface = FolCustom(Material, TEXT("FoliageSurface"), CMOT_Float4, TEXT(
 			"float3 c = lerp(A.rgb, dot(A.rgb, float3(0.2126, 0.7152, 0.0722)) * DryColour.rgb, Dry) * Tint;\n"
+			// No two plants quite the same green: each a little lighter or darker, yellower or bluer, by where it stands.
+			"float2 k = frac(sin(float2(dot(floor(O.xy * 0.1), float2(12.9898, 78.233)), dot(floor(O.xy * 0.1), float2(39.346, 11.135)))) * 43758.5453);\n"
+			"c *= lerp(float3(1, 1, 1), (0.84 + 0.32 * k.x) * lerp(float3(0.95, 1.0, 1.08), float3(1.10, 1.01, 0.82), k.y), Vary);\n"
 			"float o = lerp(1.0, A.a, UseOpacity);\n"
 			"return float4(c, o);\n"), 0);
 		FolInput(Surface, TEXT("A"), AlbedoNode, 5);  // RGBA
+		FolInput(Surface, TEXT("O"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionObjectPositionWS::StaticClass(), -1000, 100));
+		FolInput(Surface, TEXT("Vary"), FolScalar(Material, TEXT("Plant Variation"), 1.0f, 180));
 		FolInput(Surface, TEXT("Tint"), FolScalar(Material, TEXT("Brightness"), 0.8f, 150));
 		FolInput(Surface, TEXT("UseOpacity"), FolScalar(Material, TEXT("UseOpacity"), 1.0f, 200));
 		// Withered, young or lichen-grey leaves (PlantArt): this share of the colour gives way to the dry colour times its brightness.
@@ -384,7 +389,10 @@ namespace
 			"float3 lum = float3(0.2126, 0.7152, 0.0722);\n"
 			"float3 t = lerp(T.rgb, dot(T.rgb, lum) * DryColour.rgb, Dry);\n"
 			"float3 a = lerp(A.rgb, dot(A.rgb, lum) * DryColour.rgb, Dry);\n"
-			"return t * a * Amount * (0.4 + 0.6 * ART.b);\n"), 900);
+			"return t * a * Amount * (0.4 + 0.6 * lerp(ART.b, 1.0, RoughOnly));\n"), 900);
+		// 1 for texture sets whose third map holds roughness alone (the plant library's): no shade or thickness in it.
+		UMaterialExpression* const RoughOnly = FolScalar(Material, TEXT("Rough Map Only"), 0.0f, 1050);
+		FolInput(Through, TEXT("RoughOnly"), RoughOnly);
 		FolInput(Through, TEXT("Dry"), Dry);
 		FolInput(Through, TEXT("DryColour"), DryColour);
 		FolInput(Through, TEXT("T"), TransNode, 0);
@@ -395,7 +403,8 @@ namespace
 		auto* Rough = FolCustom(Material, TEXT("FoliageRough"), CMOT_Float1, TEXT("return saturate(ART.g * Scale);\n"), 600);
 		FolInput(Rough, TEXT("ART"), ArtNode, 0);
 		FolInput(Rough, TEXT("Scale"), FolScalar(Material, TEXT("Roughness Scale"), 1.0f, 700));
-		auto* Ao = FolCustom(Material, TEXT("FoliageAO"), CMOT_Float1, TEXT("return ART.r;\n"), 750);
+		auto* Ao = FolCustom(Material, TEXT("FoliageAO"), CMOT_Float1, TEXT("return lerp(ART.r, 1.0, RoughOnly);\n"), 750);
+		FolInput(Ao, TEXT("RoughOnly"), RoughOnly);
 		FolInput(Ao, TEXT("ART"), ArtNode, 0);
 
 		UMaterialExpression* Wind = FolWindOffset(Material, 1200);
@@ -404,6 +413,8 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Alpha, TEXT(""), MP_OpacityMask);
 		UMaterialEditingLibrary::ConnectMaterialProperty(NormalNode, TEXT("RGB"), MP_Normal);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		// Waxy, not wet: at the default 0.5 a sunlit crown turns grey with sky.
+		UMaterialEditingLibrary::ConnectMaterialProperty(FolScalar(Material, TEXT("Leaf Specular"), 0.25f, 1100), TEXT(""), MP_Specular);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Ao, TEXT(""), MP_AmbientOcclusion);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Through, TEXT(""), MP_SubsurfaceColor);
 		// The shuttle's downwash on top of the wind (none without MPC_Wind).

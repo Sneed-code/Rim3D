@@ -30,6 +30,17 @@ constexpr uint64_t kProcgenCaveSalt = 0x4341564553ULL;
 constexpr uint64_t kProcgenRuinSalt = 0x72756E73ULL;
 constexpr uint64_t kProcgenForestSalt = 0x464F52455354ULL;
 
+PlantAttach procgenAttach(forest::AttachMode mode) {
+    switch (mode) {
+        case forest::AttachMode::TrunkBase: return PlantAttach::TrunkBase;
+        case forest::AttachMode::TrunkSide: return PlantAttach::TrunkSide;
+        case forest::AttachMode::CanopyHang: return PlantAttach::CanopyHang;
+        case forest::AttachMode::LogTop: return PlantAttach::LogTop;
+        case forest::AttachMode::Ground: break;
+    }
+    return PlantAttach::Ground;
+}
+
 uint8_t procgenByte(float share) {
     return static_cast<uint8_t>(std::lround(std::clamp(share, 0.0f, 1.0f) * 255.0f));
 }
@@ -534,6 +545,8 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
             const forest::PropMeta& meta = rules.propCatalog[p.kind];
             ProcPiece piece;
             piece.kind = dress_.kind(meta.kind, meta.meshPath);
+            piece.draw = static_cast<uint8_t>(static_cast<int>(p.group) + 1);
+            piece.attach = procgenAttach(p.attach);
             piece.flags = p.flags;
             piece.moss = p.moss;
             piece.wet = p.wet;
@@ -568,6 +581,7 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
                 piece.z = tree.z + (p.z - tree.z) * tall;
                 if (p.attach == forest::AttachMode::CanopyHang) {
                     piece.sz *= tall;
+                    piece.reach = meta.sizeZ * piece.sz;
                 } else if (p.attach == forest::AttachMode::TrunkBase) {
                     piece.sx *= wide;
                     piece.sy *= wide;

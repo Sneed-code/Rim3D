@@ -167,6 +167,10 @@ public:
 	AActor* GetTerrainActor() const { return TerrainActor; }
 	/** How a plant of this def and growth (millionths) is drawn in a ground cell, in world space, exactly as its chunk draws
 	 *  it; works after the sim removed it (the tree-fall subsystem copies a felled tree with it). False if it has no mesh. */
+	/** The plant library as this map uses it (empty when off), what its spots are like and the seed it picks by: the forest's vines and logs use it too. */
+	const colony::PlantLibrary& GetPlantLibrary() const { return PlantLib; }
+	const colony::PlantSites& GetPlantSites() const { return PlantLibSites; }
+	uint64 GetPlantLibrarySeed() const { return PlantLibSeed; }
 	bool GetPlantLook(colony::CellPos Cell, colony::DefId Def, uint32 GrowthPpm, FTerrainPlantLook& Out) const;
 
 protected:
@@ -187,6 +191,14 @@ private:
 		int32 PerCell = 2;
 		/** Share of the chance left in a cell where a sim plant grows. */
 		float UnderPlants = 0.5f;
+		/** The Megascans tufts look.json lists come first; the plant library's own cover (PlantLibrary draws GroundCoverOpen, GroundCoverShade
+		 *  and GroundCoverEdge) after them: by the library's model index an index into PlantVisuals, -1 if not loaded. */
+		int32 Listed = 0;
+		TArray<int32> KindOfModel;
+		int32 Draws[3] = {-1, -1, -1};
+		/** Share of the tufts the library picks, and the chance of a young shrub, fern or sapling in a cell half in shade: a forest's edge. */
+		float LibraryShare = 0.0f;
+		float EdgeChance = 0.0f;
 	};
 	struct FChunk
 	{
@@ -283,6 +295,10 @@ private:
 	mutable TArray<uint32> LibraryCellKey;
 	FGroundCover Cover;
 	void LoadGroundCover(const FString& LookPath);
+	/** Loads the plant library's ground cover this map can grow, after the listed tufts. */
+	void LoadLibraryCover(float FadeCm, float WindCm);
+	/** The library's cover of one sort (0 open ground, 1 shade, 2 the forest's edge) at a spot: an index into PlantVisuals, or -1. */
+	int32 LibraryCover(int32 Sort, const colony::PlantSite& Site, float PX, float PY, uint64 Hash) const;
 	/** Cosmetic boulders and mossy rocks on open ground next to rock (data/look.json "rockScatter", L6): kinds after the cover. */
 	struct FRockScatter { int32 First = -1; int32 Count = 0; float Chance = 0.25f; };
 	FRockScatter Rocks;
