@@ -276,6 +276,39 @@ TEST_CASE("Roads: a bomb leaves a crater that takes the floor up; repair lays it
     CHECK(roads.craters().empty());
 }
 
+TEST_CASE("Roads: a broken cell that already has the floor a new road wants is whole at once, not only after loading") {
+    Sim sim(SimSettings{14, 64, 0, 0, true}, roadsDefs());
+    sim.submit(roadPlan("Road", {6.0f, 30.0f, 56.0f, 30.0f}));
+    sim.step();
+    roadsLayAll(sim);
+    sim.submit(ExplodeCommand{30.5f, 30.5f, 2.9f, 50.0f, "Bomb", 0.1f, ""});
+    sim.step();
+    const CellPos mid{30, 30, 0};
+    ROAD_REQUIRE(sim.roads().crateredAt(mid));
+    if (const Entity plan = sim.construction().siteAt(mid); plan != kNoEntity) {
+        std::string ignored;
+        sim.construction().cancel(plan, ignored);
+    }
+    const DefId paved = sim.defs().idOf("Terrain", "PavedTile");
+    sim.floors().set(mid, paved);  // not what this road wants
+    sim.step();
+    CHECK(sim.roads().crateredAt(mid));
+    RoadCommand remove;
+    remove.action = RoadAction::Remove;
+    remove.segment = 0;
+    sim.submit(remove);
+    sim.submit(roadPlan("Footpath", {6.0f, 30.5f, 56.0f, 30.5f}));
+    sim.step();
+    ROAD_REQUIRE(sim.roads().floorWanted(mid) == paved);
+    ROAD_REQUIRE(sim.floors().at(mid) == paved);
+    CHECK_FALSE(sim.roads().crateredAt(mid));
+    SaveLoadResult loaded = loadSim(saveSim(sim), roadsDefs());
+    ROAD_REQUIRE(loaded.sim != nullptr);
+    sim.stepMany(5);
+    loaded.sim->stepMany(5);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
 TEST_CASE("Roads: Repair digs up badly cracked cells to lay again; Remove takes the road away") {
     Sim sim(SimSettings{15, 64, 0, 0, true}, roadsDefs());
     sim.submit(roadPlan("Street", {6.0f, 30.0f, 56.0f, 30.0f}));
