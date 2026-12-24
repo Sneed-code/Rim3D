@@ -11,6 +11,7 @@ inline const TCHAR* const KinSolidName = TEXT("M_KinSolid");
 inline const TCHAR* const KinFurName = TEXT("M_KinFur");
 inline const TCHAR* const KinHairsName = TEXT("T_KinHairs");
 inline const TCHAR* const KinStrandsName = TEXT("T_KinStrands");
+inline const TCHAR* const KinScaleTileName = TEXT("T_KinScales");
 
 /** The kinds there are; the number is what a pawn's look text holds ("kin=1"), so the order never changes. */
 struct FKinKind
@@ -22,18 +23,24 @@ struct FKinKind
 	float PupilHeight;   // half of it, in parts of the iris
 	float PupilWidth;    // by day; the same as the height is round, narrower a slit (a fox)
 	float PupilNight;    // its width in the dark
+	bool bScales;        // scales instead of fur: a sheet of its own for each body (KinScalesName), no hairs
 };
 inline constexpr FKinKind Kins[] = {
-	{TEXT(""), TEXT(""), TEXT("Human"), false, 0.34f, 0.34f, 0.60f},
-	{TEXT("Panther"), TEXT("panther"), TEXT("Panther-kin"), false, 0.34f, 0.32f, 0.62f},
-	{TEXT("Wolf"), TEXT("wolf"), TEXT("Wolf-kin"), true, 0.33f, 0.31f, 0.58f},
-	{TEXT("Fox"), TEXT("fox"), TEXT("Fox-kin"), true, 0.66f, 0.16f, 0.55f},
+	{TEXT(""), TEXT(""), TEXT("Human"), false, 0.34f, 0.34f, 0.60f, false},
+	{TEXT("Panther"), TEXT("panther"), TEXT("Panther-kin"), false, 0.34f, 0.32f, 0.62f, false},
+	{TEXT("Wolf"), TEXT("wolf"), TEXT("Wolf-kin"), true, 0.33f, 0.31f, 0.58f, false},
+	{TEXT("Fox"), TEXT("fox"), TEXT("Fox-kin"), true, 0.66f, 0.16f, 0.55f, false},
+	{TEXT("Lizard"), TEXT("lizard"), TEXT("Lizard-kin"), true, 0.74f, 0.13f, 0.50f, true},
 };
 inline constexpr int32 KinCount = UE_ARRAY_COUNT(Kins);
 
 inline FString KinPartsName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("SK_Kin%s_%s"), Kins[Kin].Name, *Base); }
 inline FString KinCoatName(int32 Kin) { return FString::Printf(TEXT("T_Kin%sCoat"), Kins[Kin].Name); }
 inline FString KinFurMapName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("T_Kin%sFur_%s"), Kins[Kin].Name, *Base); }
+/** The body's shape for a kin's hands or feet ("Hands", "Feet"): one pair for all furred kin, their own for those with scales. */
+inline FString KinPawMorph(int32 Kin, const TCHAR* Part) { return Kins[Kin].bScales ? FString::Printf(TEXT("Kin%s%s"), Kins[Kin].Name, Part) : FString::Printf(TEXT("Kin%s"), Part); }
+/** Every scale of one body (R its own number, G its height, B its light), for a kin with scales. */
+inline FString KinScalesName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("T_Kin%sScales_%s"), Kins[Kin].Name, *Base); }
 
 /** A kin's own settings, on top of the pawn's (colours as seen, sRGB). */
 struct FKinLook

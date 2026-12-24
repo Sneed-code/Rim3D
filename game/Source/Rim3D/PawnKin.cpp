@@ -39,6 +39,10 @@ namespace
 		{3, TEXT("Silver fox"), 1.0f, {0.190f, 0.183f, 0.183f}, {0.086f, 0.082f, 0.082f}, {0.424f, 0.420f, 0.420f}, {0.260f, 0.255f, 0.255f}, {0.086f, 0.082f, 0.082f}, {0.185f, 0.171f, 0.171f}, {0.100f, 0.093f, 0.093f}, {0.722f, 0.485f, 0.168f}, {0.798f, 0.634f, 0.272f}, {0.865f, 0.860f, 0.854f}},
 		{3, TEXT("Arctic fox"), 0.6f, {0.886f, 0.876f, 0.854f}, {0.809f, 0.786f, 0.755f}, {0.832f, 0.809f, 0.774f}, {0.936f, 0.931f, 0.921f}, {0.735f, 0.701f, 0.658f}, {0.296f, 0.262f, 0.253f}, {0.123f, 0.112f, 0.112f}, {0.584f, 0.396f, 0.183f}, {0.680f, 0.537f, 0.293f}, {0.936f, 0.931f, 0.921f}},
 		{3, TEXT("Sand fox"), 1.0f, {0.798f, 0.661f, 0.490f}, {0.618f, 0.473f, 0.323f}, {0.832f, 0.715f, 0.556f}, {0.916f, 0.881f, 0.827f}, {0.556f, 0.410f, 0.272f}, {0.431f, 0.334f, 0.288f}, {0.143f, 0.118f, 0.112f}, {0.537f, 0.332f, 0.143f}, {0.665f, 0.473f, 0.235f}, {0.916f, 0.881f, 0.827f}},
+		{4, TEXT("Green lizard"), 1.0f, {0.317f, 0.424f, 0.183f}, {0.123f, 0.176f, 0.093f}, {0.501f, 0.490f, 0.190f}, {0.665f, 0.634f, 0.430f}, {0.123f, 0.143f, 0.106f}, {0.260f, 0.276f, 0.206f}, {0.248f, 0.235f, 0.190f}, {0.774f, 0.537f, 0.183f}, {0.906f, 0.774f, 0.323f}, {0.665f, 0.634f, 0.430f}},
+		{4, TEXT("Sand lizard"), 1.0f, {0.646f, 0.522f, 0.373f}, {0.357f, 0.248f, 0.176f}, {0.722f, 0.522f, 0.323f}, {0.832f, 0.767f, 0.658f}, {0.260f, 0.183f, 0.138f}, {0.437f, 0.341f, 0.260f}, {0.381f, 0.293f, 0.235f}, {0.735f, 0.566f, 0.248f}, {0.876f, 0.767f, 0.437f}, {0.832f, 0.767f, 0.658f}},
+		{4, TEXT("Black lizard"), 1.0f, {0.115f, 0.120f, 0.138f}, {0.061f, 0.063f, 0.070f}, {0.160f, 0.186f, 0.209f}, {0.293f, 0.285f, 0.276f}, {0.070f, 0.070f, 0.078f}, {0.160f, 0.160f, 0.168f}, {0.152f, 0.143f, 0.143f}, {0.767f, 0.323f, 0.112f}, {0.916f, 0.584f, 0.206f}, {0.293f, 0.285f, 0.276f}},
+		{4, TEXT("Rainbow agama"), 1.0f, {0.272f, 0.346f, 0.424f}, {0.123f, 0.156f, 0.227f}, {0.665f, 0.328f, 0.123f}, {0.665f, 0.547f, 0.396f}, {0.112f, 0.133f, 0.183f}, {0.349f, 0.235f, 0.183f}, {0.293f, 0.221f, 0.190f}, {0.680f, 0.610f, 0.349f}, {0.854f, 0.798f, 0.527f}, {0.665f, 0.547f, 0.396f}},
 	};
 	// Skin of the kin's own, whatever the coat over it: dark grey, black, brown, pinkish (sRGB).
 	const FLinearColor PawnKinSkins[] = {{0.25f, 0.24f, 0.24f}, {0.13f, 0.12f, 0.12f}, {0.38f, 0.27f, 0.22f}, {0.66f, 0.49f, 0.46f}};
@@ -119,7 +123,7 @@ FKinLook KinRandomLook(int32 Kin, int32 Seed)
 	Vary(Look.Base);
 	Vary(Look.Fill);
 	Vary(Look.Light);
-	if (R.FRand() < 0.5f)
+	if (!Kins[Look.Kin].bScales && R.FRand() < 0.5f)
 	{
 		Look.Skin = PawnKinSkins[R.RandRange(0, static_cast<int32>(UE_ARRAY_COUNT(PawnKinSkins)) - 1)];
 	}
@@ -217,6 +221,8 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 		{
 			MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sHead"), Kins[Before].Name), 0.0f, false);
 			MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sBody"), Kins[Before].Name), 0.0f, false);
+			MakeHumanMesh->SetMorphTarget(*KinPawMorph(Before, TEXT("Hands")), 0.0f, false);
+			MakeHumanMesh->SetMorphTarget(*KinPawMorph(Before, TEXT("Feet")), 0.0f, false);
 		}
 	}
 	const FKinKind& Kind = Kins[Kin.Kin];
@@ -252,6 +258,7 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 			return;
 		}
 		Material.SetScalarParameterValue(TEXT("KinGuardHairs"), Kind.bGuardHairs ? 1.0f : 0.0f);
+		Material.SetScalarParameterValue(TEXT("KinScales"), Kind.bScales ? 1.0f : 0.0f);
 		Material.SetScalarParameterValue(TEXT("KinTufts"), Kin.Tufts);
 		Material.SetVectorParameterValue(TEXT("KinAmount"), FLinearColor(Kin.Markings, Kin.Pale, Kin.Dark));
 		for (const FKinColour& Part : KinColours)
@@ -268,7 +275,7 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 		{
 			Skin->SetTextureParameterValue(TEXT("KinCoat"), PawnKinAsset<UTexture>(KinCoatName(Kin.Kin)));
 			Skin->SetTextureParameterValue(TEXT("KinFur"), PawnKinAsset<UTexture>(KinFurMapName(Kin.Kin, Base)));
-			Skin->SetTextureParameterValue(TEXT("KinHairs"), PawnKinAsset<UTexture>(KinHairsName));
+			Skin->SetTextureParameterValue(TEXT("KinHairs"), PawnKinAsset<UTexture>(Kind.bScales ? KinScalesName(Kin.Kin, Base) : FString(KinHairsName)));
 		}
 	}
 	for (int32 I = 0; KinParts && I < KinParts->GetNumMaterials(); ++I)
@@ -276,6 +283,10 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 		if (UMaterialInstanceDynamic* Part = Cast<UMaterialInstanceDynamic>(KinParts->GetMaterial(I)))
 		{
 			Colour(*Part);
+			if (UTexture* Tile = PawnKinAsset<UTexture>(Kind.bScales ? KinScaleTileName : KinHairsName))
+			{
+				Part->SetTextureParameterValue(TEXT("Hairs"), Tile);
+			}
 			// The locks under clothes go with the skin they grow from: the same sheet says which.
 			UTexture* Worn = nullptr;
 			if (!Skins.IsEmpty() && Skins[0]->GetTextureParameterValue(TEXT("GarmentCover"), Worn) && Worn)
@@ -324,8 +335,8 @@ void ASimPawnActor::UpdateKinCover()
 		// Its own shoulders, chest, wrists and ankles; clothes follow it as they follow every shape of the body.
 		MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sBody"), Kins[Kin.Kin].Name), bSuitDrawn ? 0.0f : 1.0f, false);
 	}
-	MakeHumanMesh->SetMorphTarget(TEXT("KinHands"), bOn && !bHands ? 1.0f : 0.0f, false);
-	MakeHumanMesh->SetMorphTarget(TEXT("KinFeet"), bOn && !bFeet ? 1.0f : 0.0f, false);
+	MakeHumanMesh->SetMorphTarget(*KinPawMorph(Kin.Kin, TEXT("Hands")), bOn && !bHands ? 1.0f : 0.0f, false);
+	MakeHumanMesh->SetMorphTarget(*KinPawMorph(Kin.Kin, TEXT("Feet")), bOn && !bFeet ? 1.0f : 0.0f, false);
 	// The parts' own shapes, which the body doesn't have: set on the body, whatever follows its shape copies them.
 	MakeHumanMesh->SetMorphTarget(TEXT("KinSofter"), bOn ? 1.0f - Kin.Muzzle : 0.0f, false);
 	MakeHumanMesh->SetMorphTarget(TEXT("KinEarsFlat"), bOn && (KinEarCover == 1 || bHeadwearDrawn) ? 1.0f : 0.0f, false);
