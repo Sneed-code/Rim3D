@@ -126,6 +126,10 @@ class ArenaSystem;
 class LandingSystem;
 class StarPortSystem;
 class OilSystem;
+class BoatSystem;
+class FishingSystem;
+struct FishHaul;
+struct WaterOrderCommand;
 class Burials;
 class Facilities;
 class BinderSystem;
@@ -279,6 +283,10 @@ class Sim;
 // A trip by a flying machine to another world tile (docs/design/outland.md step 3): it flies off its map, then is off
 // every map for `seconds`, then comes in over the tile's map and lands; those inside get out there.
 inline constexpr int kStarshipOrbit = -2;  // ShuttleTrip::to of the starship on its way up
+struct ShuttleCargo {
+    std::string item;  // Things defName
+    int count = 0;
+};
 struct ShuttleTrip {
     int stage = 0;              // 0 flying off the map it left, 1 between maps, 2 coming in to land, 3 in orbit (the starship)
     int fromMap = -1;           // the tile of the map it left (-1: the colony's)
@@ -294,6 +302,8 @@ struct ShuttleTrip {
     float padY = 0.0f;
     double progress = 0.0;      // stage 1: game seconds flown
     double seconds = 0.0;
+    std::vector<ShuttleCargo> cargo;  // a boat's hold
+    float fuel = -1.0f;               // and its tank; below 0 full
 };
 
 // God mode for testing (sneed 2026-12-14, docs/design/god-mode.md, GodModeCommand): whether it is on, the colony's own
@@ -728,6 +738,10 @@ public:
     SpecialWork& special() { return *special_; }
     const SpecialWork& special() const { return *special_; }
     const Facilities& facilities() const { return *facilities_; }
+    FishingSystem& fishing() { return *fishing_; }  // fish stocks, fishing grounds, traps (docs/design/fishing.md)
+    const FishingSystem& fishing() const { return *fishing_; }
+    BoatSystem& boats() { return *boats_; }  // docs/design/boats.md
+    const BoatSystem& boats() const { return *boats_; }
     OilSystem& oil() { return *oil_; }  // tar patches, pipes, the refinery (docs/design/oil.md)
     const OilSystem& oil() const { return *oil_; }
     bool hasOilField() const;  // whether this map is on a tile with an oil field (placeOilField)
@@ -980,6 +994,17 @@ private:
     void jumpPackStep();
     // SimOil.cpp (docs/design/oil.md): the oil system's links, the tile's field, vehicles filled from their rider's bag.
     void wireOil();
+    // Fishing and boats (SimBoats.cpp).
+    void wireWaters();
+    void stepWaters(bool calendar);
+    void applyWaterOrder(const WaterOrderCommand& command, uint64_t id);
+    void landForPlayer(Entity pawn, const FishHaul& haul);
+    uint32_t helmOf(Entity pawn) const;
+    void writeWaters(Snapshot& out) const;
+    bool tileHasSea(int tile) const;
+    bool checkVoyage(uint32_t craft, const Sim& from, int tile, std::string& error) const;
+    void putToSea(ShuttleTrip& trip);
+    bool comeInFromSea(ShuttleTrip& trip, const std::vector<Entity>& crew, std::string& error);
     void placeOilField();
     void vehicleFuelStep();
     Entity wornJumpPack(Entity pawn) const;
@@ -1312,6 +1337,8 @@ private:
     std::unique_ptr<CallerSystem> caller_;       // party-line.md
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
+    std::unique_ptr<FishingSystem> fishing_;
+    std::unique_ptr<BoatSystem> boats_;
     std::unique_ptr<OilSystem> oil_;    // docs/design/oil.md
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md

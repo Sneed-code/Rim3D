@@ -1567,6 +1567,21 @@ struct WireCommand {
     uint32_t wire = 0;
 };
 
+// Fishing and boats (docs/design/fishing.md, boats.md), one command for them all. `action`: "ground" marks `rect` for fishing;
+// "removeGround" and "setGround" (x: 1 on, 0 off; y: the share of the fish to leave) for the ground with id `boat`; "cast" (to
+// x, y), "strike" and "reel" for the player's own line; for the boat `boat`: "sail" to x, y, "stop", "work" (value 1: the
+// colony's fishers may take it out), "load" (`value` of `item`, 0 no more), "unload".
+struct WaterOrderCommand {
+    std::string action;
+    Entity pawn = kNoEntity;
+    uint32_t boat = 0;
+    CellRect rect;
+    float x = 0.0f;
+    float y = 0.0f;
+    int value = 0;
+    std::string item;
+};
+
 struct RoadCommand {
     RoadAction action = RoadAction::Plan;
     std::string kind;
@@ -1724,7 +1739,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              ClaimPlaceCommand, QuestTuningCommand,
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
-                             SlaveCommand>;
+                             SlaveCommand,
+                             WaterOrderCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

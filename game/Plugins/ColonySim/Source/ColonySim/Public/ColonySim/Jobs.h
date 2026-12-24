@@ -179,6 +179,9 @@ inline constexpr uint8_t kGearPickUpStep = 1;
 // LoadPod has four: go to the stack, pick it up, carry it beside the pod (`site`), put it in. `thing` is the stack
 // (then what the pawn carries), `cell` where it stands (docs/design/transport-pods.md).
 inline constexpr uint8_t kLoadPodPickUpStep = 1;
+// Fish: `site` the trap or net to empty, none with a line; `cell` where the pawn stands; `bill` the fishing ground; `count` fish
+// landed. CrewBoat: `bill` the boat, `cell` where it is boarded from. LoadBoat: `thing` the stack, `bill` the boat, `cell` beside it.
+inline constexpr uint8_t kLoadBoatPickUpStep = 1;
 
 // ManArtillery has two: go to the cell beside the gun (`site`), then man it there for as long as the order lasts.
 inline constexpr uint8_t kManArtilleryPostStep = 1;
@@ -227,6 +230,10 @@ class BillSystem;
 class Burials;
 class Wires;
 struct WirePose;
+class AircraftSystem;
+class BoatSystem;
+class FishingSystem;
+class RidingSystem;
 class Facilities;
 class SpecialWork;
 class Breeding;
@@ -629,6 +636,21 @@ public:
     // Filling graves in, funerals (BurialJobs.cpp, docs/design/burials.md).
     // Hanging wires (WireJobs.cpp, docs/design/power-wires.md).
     void setWires(Wires* wires) { wires_ = wires; }
+    // Fishing and boats (WaterJobs.cpp, docs/design/fishing.md, boats.md).
+    void setWaters(FishingSystem* fishing, BoatSystem* boats, AircraftSystem* aircraft, RidingSystem* riding) {
+        fishing_ = fishing;
+        boats_ = boats;
+        boatHulls_ = aircraft;
+        riding_ = riding;
+    }
+    void setFishBite(std::function<void(Entity, const std::string&, float)> fn) { fishBite_ = std::move(fn); }
+    FishingSystem* fishing() const { return fishing_; }
+    BoatSystem* boats() const { return boats_; }
+    const AircraftSystem* boatHulls() const { return boatHulls_; }
+    double fishingSpeed(Entity pawn) const;
+    double fishingYield(Entity pawn) const;
+    double manipulationOf(Entity pawn) const;  // the capacity, 1 whole (GatherJobs.cpp)
+    int64_t calendarNow() const { return now(); }
     Wires* wires() const { return wires_; }
     // Told when a pawn stops half-way up a pole.
     void setOffPole(std::function<void(Entity, const WirePose&)> fn) { offPole_ = std::move(fn); }
@@ -1012,6 +1034,11 @@ private:
     static int wireEndOf(const Job& job);  // 0 or 1 while it works at an end, else -1
     bool failCheckWire(Entity pawn, Job& job, std::string& why);
     StepResult wireWork(Entity pawn, Job& job, std::string& why);
+    // Fishing and boats (WaterJobs.cpp).
+    bool failCheckWater(Entity pawn, Job& job, std::string& why);
+    StepResult fishWork(Entity pawn, Job& job, std::string& why);
+    StepResult boardBoat(Entity pawn, Job& job, std::string& why);
+    StepResult stowInBoat(Entity pawn, Job& job, std::string& why);
     StepResult wireGoTo(Entity pawn, Job& job, std::string& why);
     // Burials (BurialJobs.cpp). GraveWork: `thing` the grave, `cell` beside it. Funeral: `site` the grave, `cell` where it stands.
     bool failCheckGrave(Entity pawn, Job& job, std::string& why);
@@ -1319,6 +1346,11 @@ private:
     Facilities* facilities_ = nullptr;
     Burials* burials_ = nullptr;
     Wires* wires_ = nullptr;
+    FishingSystem* fishing_ = nullptr;
+    BoatSystem* boats_ = nullptr;
+    AircraftSystem* boatHulls_ = nullptr;
+    RidingSystem* riding_ = nullptr;
+    std::function<void(Entity, const std::string&, float)> fishBite_;
     std::function<void(Entity, const WirePose&)> offPole_;
     SpecialWork* special_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
@@ -1362,6 +1394,8 @@ void addFacilityWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addBurialWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that strings, mends and takes down hanging wires (WireJobs.cpp).
 void addWireWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
+// Those that fish, empty traps and nets, take boats out and load them (WaterJobs.cpp).
+void addWaterWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addRoofWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // A butcher bill's job: the nearest corpse the bill may use (within its radius), carried to the table's `stand` cell. False if there is none.
 bool makeButcherJob(JobSystem& jobs, Entity pawn, Entity building, const Bill& bill, CellPos stand, Job& out);

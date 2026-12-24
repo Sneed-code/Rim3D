@@ -543,6 +543,48 @@
       "installedTo": "assets/raw/codex/GL_Textures and assets/raw/codex/<Glider_Cloth, Glider_Patched, Glider_Delta, Glider_Canopy, Parachute_Round, each also _Sail and _Frame>/ (not in Git, in the project files rzdgv5/glider_pack.zip), then /Game/Rim3D/Generated/Buildings by the codex-art step",
       "usedFor": "docs/design/gliders.md",
       "reinstall": "unzip glider_pack.zip at the repo root, or run the two scripts again"
+    },
+    {
+      "name": "Boats and fishing gear (our own models)",
+      "source": "tools/boats/ (hulls.py, gear.py, make_textures.py); surfaces start from Poly Haven and ambientCG scans",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/<Boat_*, Jetty, FishTrap, FishNet, Slipway, BO_Textures>, then the codex-models and codex-art steps",
+      "usedFor": "docs/design/boats.md, docs/design/fishing.md",
+      "reinstall": "unpack project files 3rk0iu/boats-pack.tar.gz.part-* into Rim3D_Codex, or run the scripts again"
+    },
+    {
+      "name": "Real fish scans",
+      "source": "ffishAsia-and-floraZia and others on Sketchfab, by way of the Objaverse data set on Hugging Face",
+      "licence": "CC-BY 4.0, credit each author",
+      "version": "2026-12-24",
+      "credits": [
+        "BlueCrab: \"タイワンガザミ ♂ Blue Manna Crab, Portunus pelagicus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/6ba084804376461ca7efc1293364f047",
+        "Carp: \"コイ 鯉 Carp, Cyprinus carpio\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/744c5a1c3a4d4a73aeed6c19fa94c4a0",
+        "Catfish: \"ナマズ ♂ Japanese common catfish, Silurus asotus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/c7b7b06dcd864db6843f8d2b3bee3f8a",
+        "Flathead: \"ワニゴチ Bartail Flathead, Inegocia ochiaii\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/9b1e0eab2771492dbdc07880d6fbf4f5",
+        "GoldlineBream: \"ヘダイ Goldlined Seabream, Rhabdosargus sarba\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/95740da82a1a4f928c928be424eecded",
+        "Grouper: \"マハタ Sevenband Grouper, E. septemfasciatus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/edd5fda5a44c4acdbae1f1241b80dcc9",
+        "MottledEel: \"オオウナギ Giant Mottled Eel, Anguilla marmorata\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/13fbb800af904775929190b4ab92c34d",
+        "Mullet: \"ボラ Striped mullet, Mugil cephalus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/133e3a2555fd4e0ca627bd8f043df12e",
+        "Octopus: \"マダコ ♂ Common Octopus, Octopus vulgaris\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/db7cab212b95485d8257deaf951e3706",
+        "ParadiseFish: \"タイワンキンギョ  Paradise Fish, Macropodus opercularis\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/f05f406d534d437aa3c614424904ffc0",
+        "Parrotfish: \"アオブダイ ♂ Knobsnout Parrotfish, Scarus ovifrons\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/dac672386dd741af8485fcab811b9db4",
+        "Perch: \"Yellow Bass - Morone mississippiensis\" by MTSUichthyology, https://sketchfab.com/3d-models/908d991cc9da4441be7e9293be18a1f9",
+        "Piranha: \"Piranha - Pygocentrus sp.\" by MTSUichthyology, https://sketchfab.com/3d-models/accc2bd2b38b49358350fb55ef34ef81",
+        "RiverPrawn: \"テナガエビ ♂ Oriental River Prawn, M. nipponense\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/0d66e1233f1a4c2e83c098de2ff97aa8",
+        "Sardine: \"ウルメイワシ Big-eye Sardine, Etrumeus teres\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/3020f73fd53c41eb9237a40dbf0941b0",
+        "Snapper: \"ヨコスジフエダイ Spotstripe Snapper, Lutjanus ophuyseni\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/d253b4e2651644e0aadc7a17b955c051",
+        "SpanishMackerel: \"サワラ Spanish Mackerel, Scomberomorus niphonius\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/517178970aec4501a1e5cb7c8d21d14b",
+        "SpinyLobster: \"イセエビ ♀ Japanese Spiny Lobster, P. japonicus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/29a12f949a53493698568cd76baea8cc",
+        "Stingray: \"アカエイ Red stingray, Dasyatis akajei\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/493bf6de7b89426a8c82f559d35d9df9",
+        "TigerPrawn: \"クマエビ Green tiger prawn, Penaeus semisulcatus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/af273265e0324bc4a645ebad96c254df",
+        "Trevally: \"ギンガメアジ Bigeye Trevally, Caranx sexfasciatus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/e2f17dae7d524e05be9d82bd877bfced",
+        "YellowfinTuna: \"キハダ Yellowfin Tuna, Thunnus albacares\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/d4eeea976932414d91fc786ce6cec547"
+      ],
+      "installedTo": "Rim3D_Codex/Fish_<Name>, then the codex-models and codex-art steps",
+      "usedFor": "every caught fish (docs/design/fishing.md)",
+      "reinstall": "project files 3rk0iu/boats-pack.tar.gz.part-*, or tools/boats/fish_prep.py on the downloaded scans"
     }
   ]
 }

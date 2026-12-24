@@ -92,7 +92,7 @@ constexpr float kMoveStuckMetres = 1.0f;
 constexpr int kMoveWallCheckAfter = 10;           // steps held back before looking for a wall across the way
 constexpr float kMoveWallCheckRadius = 0.05f;     // metres: only a cell that can't be walked on counts, not a corner
 constexpr int kMoveCandidates = 17 + 9 + 2 + 1;   // turns at full speed, turns at half, two axis parts, standing still
-constexpr int kMoveShoreRadius = 24;             // metres a swimmer looks for the nearest shore (ours)
+constexpr int kMoveShoreRadius = 120;            // metres a swimmer looks for the nearest shore: off a boat it can be far (ours)
 // Flow is in metres per real second at 1x; a pawn moves in metres per step, 30 steps to that second.
 constexpr float kMoveFlowPerStep = 1.0f / static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kMoveCurrentFloor = 0.25f;        // against the current a wader keeps at least this share of its pace (ours)

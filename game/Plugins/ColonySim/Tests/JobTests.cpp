@@ -88,7 +88,7 @@ TEST_CASE("Jobs: work types come from the data in Work tab order, and new worker
     JOBS_REQUIRE(DefDatabase::loadDirectory(COLONY_DATA_DIR, *defs, errors));
     Sim sim(SimSettings{5, 32, 0, 0, true}, defs);
     const auto& types = sim.jobs().workTypes();
-    JOBS_REQUIRE(types.size() == 20);
+    JOBS_REQUIRE(types.size() == 21);
     CHECK(types.front().defName == "Firefighter");
     CHECK(types.back().defName == "Research");
     for (size_t i = 1; i < types.size(); ++i) {
@@ -96,12 +96,12 @@ TEST_CASE("Jobs: work types come from the data in Work tab order, and new worker
     }
     const int hauling = sim.jobs().workTypeIndex(defs->idOf("WorkTypes", "Hauling"));
     JOBS_REQUIRE(hauling >= 0);
-    CHECK(types[static_cast<size_t>(hauling)].givers.size() == 9);  // Refuel (C11), LoadPods, HaulToStockpile and Strip (C15), UnloadBag, HaulCorpses (N2), CarryToFacility, GraveWork, DoBillsCremate
+    CHECK(types[static_cast<size_t>(hauling)].givers.size() == 10);  // LoadBoats, Refuel (C11), LoadPods, HaulToStockpile and Strip (C15), UnloadBag, HaulCorpses (N2), CarryToFacility, GraveWork, DoBillsCremate
 
     const Entity pawn = jobsSpawn(sim, "Human", CellPos{5, 5, 0});
     JOBS_REQUIRE(sim.things().registry().all_of<Worker, WorkSettings>(pawn));
     const WorkSettings& work = sim.things().registry().get<WorkSettings>(pawn);
-    JOBS_REQUIRE(work.entries.size() == 20);
+    JOBS_REQUIRE(work.entries.size() == 21);
     for (size_t i = 0; i < types.size(); ++i) {
         CHECK(work.entries[i].workType == types[i].def);
         CHECK(work.entries[i].priority == 3);

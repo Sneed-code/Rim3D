@@ -62,6 +62,7 @@
   {"defName": "Workout", "order": 20, "jobs": ["Recreate"], "activities": ["Exercise"], "clip": "PushUps", "variants": ["WorkoutSquats"], "fadeIn": 0.6, "fadeOut": 0.6},
   {"defName": "WorkoutSquats", "order": 20, "clip": "Squats", "fadeIn": 0.5, "fadeOut": 0.5},
   {"defName": "Fish", "order": 20, "jobs": ["Recreate"], "activities": ["Fishing"], "clip": "Fishing", "tool": "FishingRod", "fadeIn": 0.5, "fadeOut": 0.5},
+  {"defName": "FishWork", "order": 20, "jobs": ["Fish"], "clip": "Fishing", "tool": "FishingRod", "fadeIn": 0.5, "fadeOut": 0.5, "note": "Fishing as work (docs/design/fishing.md): the same clip as for fun."},
   {"defName": "Strum", "order": 20, "jobs": ["Recreate"], "activities": ["Ukulele"], "seated": true, "clip": "Guitar", "tool": "Ukulele", "anchor": "seat", "enter": "SitDown", "exit": "StandUp"},
   {"defName": "PickCrop", "order": 20, "jobs": ["HarvestPlant"], "variants": ["PickByHand"], "note": "Half of them keep the Mixamo picking clips."},
   {"defName": "PickByHand", "order": 20, "clip": "HarvestPick"},

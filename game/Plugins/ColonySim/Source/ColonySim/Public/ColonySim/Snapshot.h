@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ColonySim/Boats.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/AnimalLook.h"
 #include "ColonySim/Arena.h"
 #include "ColonySim/Api.h"
@@ -880,6 +882,57 @@ struct SeveredPieceView {
 // points (`yaw` radians, along (cos, sin) on the map), its pitch and roll (degrees), the fan rings' tilt (0 level to 1
 // cruise), the gear (1 down), the fans' spin (0 to 1), the turret's yaw off the nose and the gun's pitch (radians),
 // whether its gun fired this step, its phase (an AircraftPhase), hit points left (0 to 1), its rider and side.
+// Fishing and boats (docs/design/fishing.md, boats.md).
+struct FishingGroundView {
+    uint32_t id = 0;
+    CellRect rect;
+    bool on = true;
+    float keep = 0.5f;           // stops at this share of the most
+    float full = 0.0f;           // the water's fish now, of the most
+    WaterKind water = WaterKind::Pond;
+    std::vector<DefId> kinds;    // the commonest first, up to five
+};
+struct FishingLineView {
+    Entity pawn = kNoEntity;
+    float x = 0.0f;              // the float
+    float y = 0.0f;
+    bool bite = false;           // strike now
+    int steps = 0;               // since it was cast
+};
+struct ShoalView {
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+};
+struct FishTrapView {
+    Entity trap = kNoEntity;
+    int held = 0;
+    int holds = 0;
+};
+struct BoatView {                // with its AircraftView of the same id
+    uint32_t craft = 0;
+    BoatTask task = BoatTask::None;
+    bool work = true;
+    float water = 0.0f;          // aboard: 1 sinks it
+    float surface = 0.0f;        // still water's height here
+    float waves = 0.0f;          // their height (boatWave)
+    float holdKg = 0.0f;
+    float holdMost = 0.0f;
+    BoatGoods hold;
+    BoatGoods wanted;
+    float goalX = 0.0f;
+    float goalY = 0.0f;
+};
+struct WatersView {
+    std::vector<FishingGroundView> grounds;
+    std::vector<FishingLineView> lines;
+    std::vector<ShoalView> shoals;
+    std::vector<FishTrapView> traps;
+    std::vector<BoatView> boats;
+    float windX = 0.0f;
+    float windY = 0.0f;
+};
+
 struct AircraftView {
     float fuel = -1.0f;   // 0 to 1 of its chemfuel tank, -1 for a machine that needs none
     uint32_t id = 0;
@@ -1613,6 +1666,7 @@ struct Snapshot {
     std::vector<AirdropView> airdrops;
     std::vector<OilLeak> oilLeaks;        // broken pipes and open ends that pour now
     std::vector<TarPatch> tar;            // the oil field's pools (docs/design/oil.md)
+    WatersView waters;
     std::vector<AircraftView> aircraft;  // flying machines, by id (docs/design/aircraft.md)
     std::vector<SeveredPieceView> severedPieces;  // by id
     // The colony alarm (docs/design/raids.md): on, and whether the player sounded it (only the

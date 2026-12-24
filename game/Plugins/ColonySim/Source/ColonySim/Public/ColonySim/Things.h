@@ -60,7 +60,7 @@ COLONY_API GroundFit groundFitOf(const Def& d);
 // Bridges (docs/design/roads-bridges.md), the def's `building.bridge`: Light (a wooden bridge: shallow water,
 // marsh, mud), Heavy (a steel heavy bridge: those and a river's deep water) or Ancient (the old bridges map
 // generation lays where a road crosses water: any water). A bridge lays a deck its cell can be walked on.
-enum class BridgeKind : uint8_t { None, Light, Heavy, Ancient };
+enum class BridgeKind : uint8_t { None, Light, Heavy, Ancient, Jetty };
 COLONY_API BridgeKind bridgeKindOf(const Def& d);
 // The building stands on water (a watermill or a bridge), so its ground is never levelled.
 COLONY_API bool standsOnWater(const Def& d);

@@ -301,6 +301,7 @@ enum class EventType : uint8_t {
     WireShock,
     RaidDeed,        // a raid with a goal of its own did something about it (docs/design/factions.md): `squad`, `thing` who, `target` to what,
                      // `def` its def, `cell` where, `message` "spotted", "charge", "blown", "ate", "scouted" or "done"
+    FishLanded,      // the player's own line brought something up (docs/design/fishing.md): `thing` the pawn, `count` of `message` (a def)
 };
 
 // What stopped a projectile (ProjectileHit).

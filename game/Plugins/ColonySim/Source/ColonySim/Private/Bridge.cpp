@@ -69,6 +69,8 @@ const char* bridgeLateCommandName() {
         return "SetCombatOptions";
     } else if constexpr (std::is_same_v<Type, WireCommand>) {
         return "Wire";
+    } else if constexpr (std::is_same_v<Type, WaterOrderCommand>) {
+        return "WaterOrder";
     } else if constexpr (std::is_same_v<Type, RoadCommand>) {
         return "Road";
     } else if constexpr (std::is_same_v<Type, DepartmentCommand>) {
@@ -621,6 +623,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ShuttleDeparted: return "ShuttleDeparted";
         case EventType::ShuttleLanded: return "ShuttleLanded";
         case EventType::Train: return "Train";
+        case EventType::FishLanded: return "FishLanded";
         case EventType::ShuttleLost: return "ShuttleLost";
         case EventType::BurrowDived: return "BurrowDived";
         case EventType::PersonTraded: return "PersonTraded";

@@ -243,6 +243,17 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["wire"] = wire->wire;
         return j;
     }
+    if (const auto* water = std::get_if<WaterOrderCommand>(&logged.command)) {
+        j["action"] = water->action;
+        j["pawn"] = entt::to_integral(water->pawn);
+        j["boat"] = water->boat;
+        j["rect"] = {water->rect.minX, water->rect.minY, water->rect.sizeX, water->rect.sizeY};
+        j["x"] = water->x;
+        j["y"] = water->y;
+        j["value"] = water->value;
+        j["item"] = water->item;
+        return j;
+    }
     if (const auto* road = std::get_if<RoadCommand>(&logged.command)) {
         j["action"] = static_cast<int>(road->action);
         j["kind"] = road->kind;
@@ -965,7 +976,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["alert"] = c.alert;
                     } else {
                         // Written before the visit (MSVC nesting limit).
-                        static_assert(std::is_same_v<Type, SetWorkSquareCommand> || std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, UseTalentMoveCommand> || std::is_same_v<Type, AddTalentXpCommand> || std::is_same_v<Type, CarryWeaponCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
+                        static_assert(std::is_same_v<Type, WaterOrderCommand> || std::is_same_v<Type, SetWorkSquareCommand> || std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, UseTalentMoveCommand> || std::is_same_v<Type, AddTalentXpCommand> || std::is_same_v<Type, CarryWeaponCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
                                           std::is_same_v<Type, FocusCommand> ||
                                           std::is_same_v<Type, SetFightResponseCommand> ||
                                           std::is_same_v<Type, LevelEarthCommand> ||
@@ -2604,6 +2615,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             }
             c.action = static_cast<WireAction>(action);
             out.command = c;
+            return true;
+        }
+        if (type == "WaterOrder") {
+            WaterOrderCommand c;
+            uint32_t pawn = 0;
+            if (!r.text(j, "action", c.action, where) || !r.integer(j, "pawn", pawn, where) || !r.integer(j, "boat", c.boat, where) ||
+                !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where) || !r.integer(j, "value", c.value, where) ||
+                !r.text(j, "item", c.item, where)) {
+                return false;
+            }
+            const auto rect = j.find("rect");
+            if (rect == j.end() || !rect->is_array() || rect->size() != 4 ||
+                !std::all_of(rect->begin(), rect->end(), [](const auto& n) { return n.is_number_integer(); })) {
+                return r.fail(where + ".rect must be four whole numbers");
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.rect = CellRect{(*rect)[0].template get<int>(), (*rect)[1].template get<int>(), (*rect)[2].template get<int>(), (*rect)[3].template get<int>(), 0};
+            out.command = std::move(c);
             return true;
         }
         if (type == "Road") {
