@@ -7,15 +7,17 @@
 
 #include "ExecutionSubsystem.generated.h"
 
+class AActor;
 class APlayerController;
 class ASimPawnActor;
+class UPhysicsHandleComponent;
 class USimSubsystem;
 namespace colony { struct Event; struct ThingView; }
 
 /**
  * Executions on screen (sneed 2026-12-24, docs/design/executions.md): the sim says who kills whom and moves the killer to the spot
  * where a whole recorded blow lands by itself (colony::Executions). Both bodies are drawn as always: the killer plays the blow as in
- * any fight, the victim lies limp or crawls, and is physics' from the moment it dies. This tells the sim how the drawn bodies lie,
+ * any fight, the victim lies limp or crawls, and is physics' from the moment it dies or a foot holds it down. This tells the sim how the drawn bodies lie,
  * and has the blood and the jolt as the blade lands, the player's X key (a tap or a hold) and the camera that looks for a clear view.
  *
  * Console: Execution.Camera 0 keeps the usual camera.
@@ -48,7 +50,10 @@ public:
 	// For the smoke test.
 	int32 GetBeats() const { return Beats; }
 	int32 GetJolts() const { return Jolts; }
-	/** How near the outer half of the drawn blade came to the drawn neck as it landed last, cm; -1: never. */
+	/** Bodies held down under a foot, and how often one of them struggled there. */
+	int32 GetPins() const { return Pins; }
+	int32 GetStruggles() const { return Struggles; }
+	/** How near the outer half of the drawn blade came to the drawn neck (a spear's point: to the ribs) as it landed last, cm; -1: never. */
 	float GetMissCm() const { return MissCm; }
 	int32 GetCameraFrames() const { return CameraFrames; }
 	int32 GetBlockedFrames() const { return BlockedFrames; }
@@ -77,7 +82,28 @@ private:
 		FVector Along = FVector::ForwardVector;  // the way the blow went, level
 	};
 
+	/** A living body held down: Unreal's physics has it from the moment the foot lands. One soft hold where the foot stands, another where
+	 *  the spear is in it; between them it moves as it can. */
+	struct FHeldDown
+	{
+		colony::Entity Killer = colony::kNoEntity;
+		colony::Entity Victim = colony::kNoEntity;
+		bool bAwake = false;
+		bool bFoot = false;       // the holds are on
+		bool bSpear = false;
+		bool bSpearWanted = false;
+		FVector SpearAt = FVector::ZeroVector;
+		float Seconds = 0.0f;
+		float NextStruggle = 0.0f;
+		float Lift = -1.0f;       // seconds since the spear began to come out, which takes the body up with it a little; below 0: not yet
+	};
+
 	void OnSimEvent(const colony::Event& Event);
+	void HoldDown(const colony::Event& Event);
+	void UpdateHeldDown(float DeltaTime);
+	void LetGo();
+	/** Where the point of the weapon in its hands is drawn. */
+	bool GetPoint(colony::Entity Killer, FVector& Out) const;
 	void Beat(const colony::Event& Event);
 	void TellHowBodiesLie(const USimSubsystem& Bridge);
 	void UpdateJolts(float DeltaTime);
@@ -91,6 +117,16 @@ private:
 	TMap<uint32, FJolt> Pending;        // by victim
 	TMap<uint32, FLast> LastBeat;       // by victim
 	TMap<uint32, FTold> Told;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> Holder;
+	UPROPERTY(Transient)
+	TObjectPtr<UPhysicsHandleComponent> FootHold;
+	UPROPERTY(Transient)
+	TObjectPtr<UPhysicsHandleComponent> SpearHold;
+	FHeldDown Held;                     // one at a time: the one nearest the player's own
+	int32 Pins = 0;
+	int32 Struggles = 0;
 
 	double KeyDownAt = -1.0;
 	bool bKeyTaken = false;
@@ -120,6 +156,7 @@ private:
 	FVector MissMiddle = FVector::ZeroVector;
 	FVector MissTip = FVector::ZeroVector;
 	bool bMissSwept = false;
+	bool bMissRibs = false;
 	int32 CameraFrames = 0;
 	int32 BlockedFrames = 0;
 };

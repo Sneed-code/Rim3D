@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector
 
 TEX = os.environ.get("EXECUTION_TEX", "/root/work/tex")
 P = argparse.ArgumentParser(); P.add_argument("out"); P.add_argument("--victim", default="out"); P.add_argument("--turn", type=float, default=-130.); P.add_argument("--clip", default="Motion_TwoHand_ComboA1"); P.add_argument("--reach", type=float, default=.78)
-P.add_argument("--at"); P.add_argument("--range", default="-0.5,2.0"); P.add_argument("--fps", type=int, default=30); P.add_argument("--size", default="960x540"); P.add_argument("--samples", type=int, default=6); P.add_argument("--cam", default="-60,12,4.6,40"); P.add_argument("--part", default="0/1")
+P.add_argument("--at"); P.add_argument("--range", default="-0.5,2.0"); P.add_argument("--fps", type=int, default=30); P.add_argument("--size", default="960x540"); P.add_argument("--samples", type=int, default=6); P.add_argument("--cam", default="-60,12,4.6,40"); P.add_argument("--end", type=float); P.add_argument("--linger", type=float, default=.45); P.add_argument("--part", default="0/1")
 a = P.parse_args(sys.argv[sys.argv.index("--") + 1:]); W, H = map(int, a.size.split("x")); os.makedirs(a.out, exist_ok=True)
 for n, v in dict(smith=(1.04, 1., .75, .85, ["male_casualsuit03"], "shoes01", "short02", "middleage_darkskinned_male_diffuse.png"), drifter=(1.0, 1., .45, .55, ["male_casualsuit05"], "shoes04", "short01", "middleage_lightskinned_male_diffuse2.png")).items(): cast._c[n] = cast.P(*v)
 
@@ -65,27 +65,38 @@ def solid(name, rows, mat, sides=4, edge=None):
     return o
 
 
+SPEAR = a.clip == "Motion_Exec_SpearLong"
 [wall_at(*w) for w in ((5.5, .12), (7.5, -1.35))]
 L, BUTT = 1.1, .20
-arm = [solid("grip", [(-BUTT + .03 + (BUTT + .02) * i / 24, .015 * (1 + .07 * (i % 2)), .0128 * (1 + .07 * (i % 2))) for i in range(25)], LEA, 10),
-       solid("pommel", [(-BUTT - .01, .006, .006), (-BUTT, .021, .019), (-BUTT + .02, .024, .021), (-BUTT + .035, .015, .013)], DARK, 12), solid("guard", [(.045, .010, .010), (.05, .10, .012), (.066, .10, .012), (.071, .012, .010)], DARK, 8),
-       solid("blade", [(.066, .026, .0055), (L * .55, .0234, .005), (L * .86, .0177, .004), (L * .95, .011, .003), (L, .0008, .0006)], MET), solid("fuller", [(.07, .007, .0062), (L * .62, .005, .0052)], DARK)]
+if SPEAR:
+    arm = [solid("haft", [(-.9, .010, .010), (-.895, .0150, .0150)] + [(-.88 + 1.70 * i / 40, .0150 + .0006 * math.sin(i * 2.1), .0150 + .0006 * math.sin(i * 1.3 + 1)) for i in range(41)], WOOD, 12), solid("binding", [(.70 + .13 * i / 16, .0175 * (1 + .06 * (i % 2)), .0175 * (1 + .06 * (i % 2))) for i in range(17)], LEA, 10),
+           solid("socket", [(.80, .0185, .0185), (.86, .016, .014), (.89, .012, .009)], DARK, 12), solid("point", [(.87, .010, .006), (.91, .026, .0055), (.97, .024, .005), (1.05, .013, .0035), (1.1, .0008, .0006)], MET)]
+else:
+    arm = [solid("grip", [(-BUTT + .03 + (BUTT + .02) * i / 24, .015 * (1 + .07 * (i % 2)), .0128 * (1 + .07 * (i % 2))) for i in range(25)], LEA, 10),
+           solid("pommel", [(-BUTT - .01, .006, .006), (-BUTT, .021, .019), (-BUTT + .02, .024, .021), (-BUTT + .035, .015, .013)], DARK, 12), solid("guard", [(.045, .010, .010), (.05, .10, .012), (.066, .10, .012), (.071, .012, .010)], DARK, 8),
+           solid("blade", [(.066, .026, .0055), (L * .55, .0234, .005), (L * .86, .0177, .004), (L * .95, .011, .003), (L, .0008, .0006)], MET), solid("fuller", [(.07, .007, .0062), (L * .62, .005, .0052)], DARK)]
 K, V = Body2("smith"), Body2("drifter"); figs = [R.Fig(K.b), R.Fig(V.b)]
 # How the one on the ground is: out cold, or getting away on hands and knees (a recorded crawl; the game has its own), over the same seconds.
 LIES = ("ExecTwoSlashQuickVictim", 0., 0.) if a.victim == "out" else ("cmu_111_03", 5.4, 1.)
 lies = lambda t: V.fk(*V.at(LIES[0], LIES[1] + t * LIES[2]))
-rows = [(z, r) for z, r in measure(a.clip, "Longsword", a.reach) if r]; size = K.k / Body2("man").k; HIT = rows[0][1][0]
-for _ in range(3): X = lies(HIT)[1]; neck = (X[I["neck_01"]] + X[I["head"]]) / 2; HIT = float(np.interp(neck[2] / size, [z for z, _ in rows], [r[0] for _, r in rows]))
-ahead, right, ca, sa = (float(np.interp(neck[2] / size, [z for z, _ in rows], [r[i] for _, r in rows])) for i in (1, 2, 3, 4))
-body = X[I["pelvis"]] - neck; to = -math.radians(a.turn); turn = to - math.atan2(body[1], body[0]); c, s = math.cos(turn), math.sin(turn); Rz = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
-at = np.array([ahead * size, -right * size, 0]) - Rz @ (neck * [1, 1, 0]); print(f"HIT {HIT:.3f} s, neck {neck[2]:.2f} m up")
-BEFORE = .6; out = played(K, a.clip, "Longsword", BEFORE)[0]; mid = np.array([ahead * size * .62, -right * size * .55, .8])
+size = K.k / Body2("man").k; BEFORE = .6; out = played(K, a.clip, "Spear" if SPEAR else "Longsword", BEFORE, end=a.end, linger=a.linger)[0]
+if SPEAR:
+    from spear import place, shaft
+    HIT, Rz, at, mid = place(out, BEFORE, lies)
+else:
+    rows = [(z, r) for z, r in measure(a.clip, "Longsword", a.reach) if r]; HIT = rows[0][1][0]
+    for _ in range(3): X = lies(HIT)[1]; neck = (X[I["neck_01"]] + X[I["head"]]) / 2; HIT = float(np.interp(neck[2] / size, [z for z, _ in rows], [r[0] for _, r in rows]))
+    ahead, right, ca, sa = (float(np.interp(neck[2] / size, [z for z, _ in rows], [r[i] for _, r in rows])) for i in (1, 2, 3, 4))
+    body = X[I["pelvis"]] - neck; to = -math.radians(a.turn); turn = to - math.atan2(body[1], body[0]); c, s = math.cos(turn), math.sin(turn); Rz = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    at = np.array([ahead * size, -right * size, 0]) - Rz @ (neck * [1, 1, 0]); print(f"HIT {HIT:.3f} s, neck {neck[2]:.2f} m up")
+    mid = np.array([ahead * size * .62, -right * size * .55, .8])
 yaw, up, far, lens = map(float, a.cam.split(",")); q, e = math.radians(yaw), math.radians(up); eye = Vector(mid) + far * Vector((math.cos(q) * math.cos(e), math.sin(q) * math.cos(e), math.sin(e))); R.cam(eye, Vector(mid), lens)
 s0, s1 = map(float, a.range.split(",")); when = [float(x) for x in a.at.split(",")] if a.at else [s0 + i / a.fps for i in range(int(round((s1 - s0) * a.fps)))]; pi, pn = map(int, a.part.split("/"))
 for k, t in enumerate(when):
     if k % pn != pi: continue
     o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; figs[0].set(o["D"], o["X"]); D, X = lies(min(t, HIT)); figs[1].set(Rz @ D, X @ Rz.T + at)
     p, x = grip(o["X"]); z = o["X"][I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)  # the edge leads the knuckles
+    if SPEAR: x = shaft(o["X"]); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
     for m in arm: m.matrix_world = Matrix(((x[0], -z[0], -y[0], p[0]), (x[1], -z[1], -y[1], p[1]), (x[2], -z[2], -y[2], p[2]), (0, 0, 0, 1)))
     R.shot(f"{a.out}/{k:04d}.jpg")
 print("FILMED", len(when))

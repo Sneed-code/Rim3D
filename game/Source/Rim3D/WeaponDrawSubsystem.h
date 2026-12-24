@@ -385,6 +385,8 @@ private:
 		FTransform WeaponInNeck = FTransform::Identity;
 		bool bWeaponInNeck = false;
 		float ClipRide = 0.0f;
+		bool bShaftRide = false;   // the shaft runs through both fists of a recorded move (executions)...
+		float ShaftSlide = 0.0f;   // ...the upper one this far down it from its usual grip, cm
 		bool bPinned = false;
 		/** A held weapon drawn away from its hand this long (real seconds), and how long it is kept on the hand's own
 		 *  grip after that (no place, no pinned hands) so it never floats. */

@@ -44,6 +44,8 @@ namespace HoldDraw
 	// A pole (spear) in both fists: from the holding hand's grip through the other hand's, so whatever pose the arms take
 	// (guard, thrust) the shaft lies along both hands; one hand alone (or the hands together) falls back to BladeFrame.
 	bool PoleFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out);
+	/** A shaft held in both fists by a recorded move, as steep as they have it: from the holding one through the other. */
+	bool ShaftFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out);
 
 	/** A shield on the left forearm: its face (+x of a shield def's parts, which stand in the y-z plane) out from the
 	 *  back of the arm, its z along the forearm towards the hand. */

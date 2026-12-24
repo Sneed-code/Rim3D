@@ -7539,6 +7539,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         v->executedBy = killer;
         k->executionLong = v->executionLong = e.slow;
         k->executionDone = v->executionDone = e.killed;
+        v->crawling = v->crawling && !executions_->rules().pinned(e);
         v->executionTemper = static_cast<uint8_t>(victim != nullptr ? victim->temper : ExecutionTemper::Silent);
     }
     addMotions(out);

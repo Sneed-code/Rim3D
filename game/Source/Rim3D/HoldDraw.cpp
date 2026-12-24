@@ -200,6 +200,22 @@ bool HoldDraw::PoleFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTrans
 	return true;
 }
 
+bool HoldDraw::ShaftFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out)
+{
+	FTransform Main, Other;
+	if (!BladeFrame(Mesh, bRight, Main) || !BladeFrame(Mesh, !bRight, Other))
+	{
+		return false;
+	}
+	const FVector Along = Other.GetLocation() - Main.GetLocation();
+	if (Along.Size() < 12.0)
+	{
+		return false;
+	}
+	Out = FTransform(FRotationMatrix::MakeFromXZ(Along.GetSafeNormal(), Main.GetUnitAxis(EAxis::Z)).ToQuat(), Main.GetLocation());
+	return true;
+}
+
 bool HoldDraw::ShieldFrame(const USkeletalMeshComponent* Mesh, FTransform& Out)
 {
 	if (!HdHas(Mesh, TEXT("lowerarm_l")) || !HdHas(Mesh, TEXT("hand_l")))

@@ -10,13 +10,16 @@ MOVES = REPO + "/data/defs/Rules/ExecutionMoves.json"
 HEIGHTS = (.12, .20, .30, .40, .50, .60)  # of the middle of the neck
 
 
-def played(who, name, weapon, before=.5, after=.9, face=(1., 0.), at=(0., 0.), feet=True):
-    """The body's frames (stage.py's `out`) for one blow out of the stance and back into it, FPS a second; and how many come before it."""
+def played(who, name, weapon, before=.5, after=.9, face=(1., 0.), at=(0., 0.), feet=True, end=None, linger=0., creep=.1):
+    """The body's frames (stage.py's `out`) for one blow out of the stance and back into it, FPS a second; and how many come before it.
+    With `end` the clip is cut there and creeps on for `linger` seconds, as Executions.cpp plays it."""
     T = clips(); c = T[name]; b = Body2(who) if isinstance(who, str) else who; f = Fighter(b, weapon, T, feet); k = b.k / Body2("man").k
     r = c["root"]; rows = []
     way = np.array(face); side = np.array([-way[1], way[0]])  # the sim's right: x east, y south
     for i in range(int((before + c["seconds"] + after) * 30) + 1):
-        t = i / 30 - before; on = 0 < t < c["seconds"]; q = r[int(np.clip(round(t * 30), 0, len(r) - 1))]
+        t = i / 30 - before; on = 0 < t < c["seconds"]
+        if end: on = 0 < t < end + linger; t = t if t <= end else end + creep * (min(t, end + linger) - end)
+        q = r[int(np.clip(round(t * 30), 0, len(r) - 1))]
         p = np.array(at) + (way * q[0] + side * q[1]) * k; rows.append([*p, *way, name if on else "", t if on else 0., 1., 0, 0, 0, 0, 0])
     for i in range(1, len(rows)):
         for a in range(FPS // 30): f.frame(rows[i], rows[i - 1], (a + 1) / (FPS // 30), 1 / FPS)
@@ -52,9 +55,23 @@ def written(m):
     m["landings"] = [round(float(x), 3) for z, r in rows for x in (z, r[0], r[1], r[2])]; m["room"], m["sweep"] = ([round(x, 1) for q in sorted(s) for x in q] for s in (room, sweep))
 
 
+def stabs(m, skin=.20, low=.12):
+    """The same for a shaft driven down through a back (`"aim": "Ribs"`): where its point comes down on one lying there, `length` below the upper fist."""
+    from spear import palm, shaft
+    out, n = played("man", m["clip"], m["weapon"], end=m["end"]); T = clips()[m["clip"]]; hit = n + int(T["hitSeconds"] * FPS); point = lambda o, s: palm(o["X"], "r") + shaft(o["X"]) * s
+    i = next(i for i in range(hit - FPS // 4, len(out)) if point(out[i], m["length"])[2] < skin + .01); p = point(out[i], m["length"]); w = shaft(out[i]["X"]); room = set()
+    for o in out[n:n + int(m["end"] * FPS)]:
+        for s in np.linspace(-.45, m["length"], 7):
+            q = point(o, s)
+            if low < q[2] < 2.2: room.add((round(q[0] * 5) / 5, round(-q[1] * 5) / 5))
+    m["landings"] = [round(float(x), 3) for x in (skin, (i - n) / FPS, p[0], -p[1])]; m["room"] = m["sweep"] = [round(x, 1) for q in sorted(room) for x in q]
+    print("%s: at %.3f s, %.2f ahead, %.2f right, shaft %.0f degrees down" % (m["clip"], *m["landings"][1:], np.degrees(np.arcsin(-w[2]))))
+
+
 if __name__ == "__main__":
     d = json.load(open(MOVES))
     for m in d[0]["moves"]:
+        if m.get("aim") == "Ribs": stabs(m); continue
         for z, r in measure(m["clip"], m["weapon"], m["reach"]): print("%s, neck at %.2f:" % (m["clip"], z), "never" if r is None else "at %.3f s, %.2f ahead, %.2f right, blade %.0f degrees" % (*r[:3], np.degrees(np.arctan2(r[4], r[3]))))
         if "--write" in sys.argv: written(m)
     if "--write" in sys.argv: open(MOVES, "w").write("[\n " + json.dumps(d[0]) + "\n]\n")

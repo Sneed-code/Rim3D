@@ -135,20 +135,20 @@ float downExRun(Sim& sim, Entity killer, Entity victim, int most, DownExSeen& se
 
 }  // namespace
 
-TEST_CASE("Executions: two-handed swords have the blow, nothing else has yet") {
+TEST_CASE("Executions: two-handed swords and spears have theirs, nothing else has yet") {
     const ExecutionRules rules = executionRulesFrom(*downExDefs());
     DOWNEX_REQUIRE(rules.enabled);
-    for (const char* weapon : {"Melee_Longsword", "Melee_Monosword"}) {
+    for (const char* weapon : {"Melee_Longsword", "Melee_Monosword", "Melee_Spear", "Melee_Ikwa"}) {
         CHECK_MESSAGE(rules.kindOf(downExDefs()->find("Things", weapon)) >= 0, std::string(weapon));
     }
-    for (const char* weapon : {"Melee_Knife", "Melee_Gladius", "Melee_Mace", "Melee_Zeushammer", "Melee_Spear", "Melee_Axe", "Melee_BreachAxe", "Gun_Revolver", "Gun_BoltActionRifle", "Gun_Pila"}) {
+    for (const char* weapon : {"Melee_Knife", "Melee_Gladius", "Melee_Mace", "Melee_Zeushammer", "Melee_Axe", "Melee_BreachAxe", "Gun_Revolver", "Gun_BoltActionRifle", "Gun_Pila"}) {
         CHECK_MESSAGE(rules.kindOf(downExDefs()->find("Things", weapon)) == -1, std::string(weapon));
     }
     CHECK(rules.kindOf(nullptr) == -1);
     for (const ExecutionMove& m : rules.moves) {
         CHECK_MESSAGE(m.clip.valid(), m.name);
         CHECK_MESSAGE(std::count_if(m.beats.begin(), m.beats.end(), [](const ExecutionBeat& b) { return b.kill; }) == 1, m.name);
-        CHECK_MESSAGE(m.landings.size() >= 3, m.name);
+        CHECK_MESSAGE(m.landings.size() >= (m.ribs ? 1u : 3u), m.name);
         CHECK_MESSAGE(!m.turns.empty(), m.name);
     }
 }
@@ -244,6 +244,93 @@ TEST_CASE("Executions: the killer stands where the recorded blow lands on the ne
     }
     MESSAGE("the blade came down " << worst << " m from the neck at worst; a crawler got " << crawled << " m further meanwhile");
     CHECK(crawled > 0.05f);
+}
+
+TEST_CASE("Executions: the spear goes in where the back is, a crawler is held from the foot on, and it dies as the spear comes out") {
+    const ExecutionRules rules = executionRulesFrom(*downExDefs());
+    const int kind = rules.kindOf(downExDefs()->find("Things", "Melee_Spear"));
+    DOWNEX_REQUIRE(kind >= 0);
+    const auto move = std::find_if(rules.moves.begin(), rules.moves.end(), [](const ExecutionMove& m) { return m.ribs; });
+    DOWNEX_REQUIRE(move != rules.moves.end());
+    float worst = 0.0f;
+    for (const bool crawls : {false, true}) {
+        for (int turn = 0; turn < 6; ++turn) {
+            CAPTURE(crawls);
+            CAPTURE(turn);
+            Sim sim(SimSettings{7, 64, 0, 0, true}, downExDefs());
+            entt::registry& reg = sim.things().registry();
+            const Entity me = downExPlayer(sim, {30, 30, 0});
+            const Entity foe = downExPawn(sim, {31, 30, 0}, kDownExFoes);
+            const float a = static_cast<float>(turn) * 1.0472f;
+            if (crawls) {
+                downExBruise(sim, foe);
+                sim.step();
+                reg.get<Posture>(foe).facingX = std::cos(a);
+                reg.get<Posture>(foe).facingY = std::sin(a);
+            } else {
+                DOWNEX_REQUIRE(downExOutCold(sim, foe));
+                sim.submit(BodyLiesCommand{foe, std::cos(a), std::sin(a), false, 0.5f, 0.1f, 0.14f});
+            }
+            sim.step();
+            CHECK(reg.get<Health>(foe).crawls == crawls);
+            DOWNEX_REQUIRE(downExArm(sim, me, "Melee_Spear"));
+            sim.step();
+            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Long});
+            // On an odd turn the player lets go once the spear is in: too late for the victim.
+            const bool letsGo = turn % 2 == 1;
+            DownExSeen seen;
+            Position held{};
+            float slid = 0.0f;
+            bool lay = true;
+            for (int i = 0; i < 500; ++i) {
+                const Executioner* e = sim.executions().of(me);
+                const Executioner was = e != nullptr ? *e : Executioner{};
+                sim.step();
+                Snapshot snap;
+                sim.writeSnapshot(snap);
+                const Position& at = reg.get<Position>(foe);
+                for (const Event& ev : sim.events()) {
+                    if (ev.type != EventType::Execution) {
+                        continue;
+                    }
+                    seen.cues.push_back(ev.message);
+                    if (ev.message == "pin") {
+                        held = at;
+                    }
+                    if (ev.message == "pin" || ev.message == "stab" || ev.message == "drive") {
+                        CHECK_FALSE(reg.get<Health>(foe).dead);
+                    }
+                    if (ev.message == "stab") {
+                        const ExecutionLanding& l = move->landings[0];
+                        const float bx = was.standX + was.faceX * l.ahead - was.faceY * l.right;
+                        const float by = was.standY + was.faceY * l.ahead + was.faceX * l.right;
+                        const float off = std::hypot(ev.x - bx, ev.y - by);  // the spine there: the point goes in beside it
+                        CHECK(off > 0.05f);
+                        worst = std::max(worst, off);
+                        if (letsGo) {
+                            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Stop});
+                        }
+                    }
+                }
+                if (seen.has("pin")) {
+                    slid = std::max(slid, std::hypot(at.x - held.x, at.y - held.y));
+                    lay = lay && !snap.find(foe)->crawling;
+                }
+                if (sim.executions().of(me) == nullptr && i > 2) {
+                    break;
+                }
+            }
+            CHECK(seen.has("pin"));
+            CHECK(seen.has("stab"));
+            CHECK(seen.has("pull") == !letsGo);
+            CHECK(slid < 0.02f);
+            CHECK(lay);
+            CHECK(reg.get<Health>(foe).dead);
+            CHECK_FALSE(reg.all_of<ExecutionVictim>(foe));
+        }
+    }
+    MESSAGE("the point came down " << worst << " m from the spine at worst");
+    CHECK(worst < 0.2f);
 }
 
 TEST_CASE("Executions: nobody under eighteen, no friends, nobody on their feet, no prisoners of age unknown") {

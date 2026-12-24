@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "PhysicsEngine/PhysicsHandleComponent.h"
 
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -43,6 +44,10 @@ namespace
 	constexpr int32 ExecViews = 16;
 	constexpr double ExecLieMetres = 45.0;        // bodies this near the player tell the sim how they lie
 	constexpr double ExecCrawlMetres = 6.0;       // a crawler moves on: told only this near, or once somebody comes for it
+	constexpr float ExecStruggleSeconds = 0.22f;  // held down and awake, a limb moves this often...
+	constexpr double ExecStruggle = 190.0;        // ...this fast (cm/s), less and less once it is run through
+	constexpr float ExecLiftSeconds = 0.22f;      // the body comes up with the spear this long, then drops off it
+	constexpr double ExecLift = 13.0;             // cm
 	constexpr double ExecJolt = 260.0;            // cm/s, what the blade gives the body where it lands
 
 	FVector ExecF(const colony::pairfit::V3& P) { return FVector(P.x, P.y, P.z); }
@@ -75,6 +80,7 @@ void UExecutionSubsystem::Deinitialize()
 	{
 		Source->OnSimEvent.Remove(EventHandle);
 	}
+	Held = FHeldDown();
 	Super::Deinitialize();
 }
 
@@ -109,27 +115,67 @@ void UExecutionSubsystem::Beat(const colony::Event& Event)
 	{
 		return;
 	}
-	const FVector At = Mesh->GetBoneLocation(TEXT("neck_01"));
-	if (Event.message == "swing")
+	if (Event.message == "pin")
 	{
+		HoldDown(Event);
+	}
+	const bool bStab = Event.message == "stab";
+	const bool bOutOfIt = Held.Victim == Event.target && Held.bSpearWanted;  // run through: what follows is the spear coming out
+	FVector At = Mesh->GetBoneLocation(TEXT("neck_01"));
+	if (bStab)
+	{
+		// Beside the spine at the lowest ribs, on the side the spear comes from.
+		const FVector Ribs = Mesh->GetBoneLocation(TEXT("spine_02"));
+		At = Ribs + (Killer->GetActorLocation() - Ribs).GetSafeNormal2D() * 9.0 * Victim->GetBodyScale() + FVector(0.0, 0.0, 8.0);
+	}
+	else if (bOutOfIt)
+	{
+		At = Held.SpearAt;
+	}
+	if (Event.message == "swing" || Event.message == "pin")
+	{
+		bMissRibs = Event.message == "pin";
 		MissCm = 1000.0f;
-		MissSeconds = 0.6f;
+		MissSeconds = bMissRibs ? 3.0f : 0.6f;
 		MissBy = Event.thing;
 		MissOf = Event.target;
 		bMissSwept = false;
 	}
-	if (!bLands && !bPull)
+	if (!bLands && !bPull && !bStab)
 	{
 		return;
 	}
 	// The blade comes down from the right to the left of whoever swings it, and leaves the same way.
 	const FVector Ahead = Killer->GetActorForwardVector().GetSafeNormal2D();
 	const FVector Left(Ahead.Y, -Ahead.X, 0.0);
-	const FVector Way = (Left * 0.75 + Ahead * 0.25 - FVector::UpVector * (bPull ? 0.1 : 0.6)).GetSafeNormal();
+	const FVector Way = bStab ? (Ahead * 0.5 - FVector::UpVector).GetSafeNormal() : bOutOfIt ? (FVector::UpVector - Ahead * 0.4).GetSafeNormal()
+		: (Left * 0.75 + Ahead * 0.25 - FVector::UpVector * (bPull ? 0.1 : 0.6)).GetSafeNormal();
 	const colony::Def* Weapon = Event.def.valid() ? &Bridge->GetDefs()->get(Event.def) : nullptr;
 	const std::string Fx = Weapon ? Weapon->text("visual.hitFx.kind") : std::string();
 	const bool bBurns = Fx == "burn";
-	if (bLands)
+	if (bStab)
+	{
+		FVector Point;
+		MissAt = At;
+		MissCm = GetPoint(Event.thing, Point) ? static_cast<float>(FVector::Dist(Point, At)) : MissCm;
+		MissSeconds = 0.0f;
+		MissOf = colony::kNoEntity;
+		if (Held.Victim == Event.target)
+		{
+			Held.bSpearWanted = true;
+			Held.SpearAt = At;
+			Held.NextStruggle = 0.0f;  // it feels that
+		}
+		if (UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>(); Fight && !Fx.empty())
+		{
+			Fight->SpawnExecutionFx(Event.thing, Event.target, At, Way, bBurns);
+		}
+	}
+	else if (bOutOfIt && Held.Lift < 0.0f)
+	{
+		Held.Lift = 0.0f;
+	}
+	else if (bLands)
 	{
 		FLast& Last = LastBeat.FindOrAdd(entt::to_integral(Event.target));
 		Last.Step = Bridge->GetSteps();
@@ -145,6 +191,7 @@ void UExecutionSubsystem::Beat(const colony::Event& Event)
 			Fight->SpawnExecutionFx(Event.thing, Event.target, At, Way, bBurns);
 		}
 	}
+	const bool bHard = bLands || bOutOfIt;
 	if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady() && !bBurns)
 	{
 		FBloodHit Hit;
@@ -152,16 +199,16 @@ void UExecutionSubsystem::Beat(const colony::Event& Event)
 		Hit.Direction = Way;
 		Hit.Victim = Event.target;
 		Hit.Mesh = Mesh;
-		Hit.Kind = EBloodWound::Cut;
-		Hit.Damage = bLands ? 45.0f : 12.0f;
-		Hit.Force = bLands ? 2.0f : 0.8f;
+		Hit.Kind = bStab || bOutOfIt ? EBloodWound::Stab : EBloodWound::Cut;
+		Hit.Damage = bHard ? 45.0f : bStab ? 25.0f : 12.0f;
+		Hit.Force = bHard ? 2.0f : bStab ? 1.2f : 0.8f;
 		Blood->AddHit(Hit);
-		if (bLands)
+		if (bHard)
 		{
 			Blood->AddBurstPool(At, Event.target, 45.0f * Victim->GetBodyScale(), Victim);
 		}
 	}
-	if (UShooterFeelSubsystem* Feel = bLands ? GetWorld()->GetSubsystem<UShooterFeelSubsystem>() : nullptr)
+	if (UShooterFeelSubsystem* Feel = bLands || bStab ? GetWorld()->GetSubsystem<UShooterFeelSubsystem>() : nullptr)
 	{
 		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 		const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : At;
@@ -173,10 +220,137 @@ void UExecutionSubsystem::Beat(const colony::Event& Event)
 	}
 }
 
+bool UExecutionSubsystem::GetPoint(colony::Entity Killer, FVector& Out) const
+{
+	const UWeaponDrawSubsystem* Weapons = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+	const UStaticMeshComponent* Weapon = Weapons ? Weapons->GetHandsComponent(Killer) : nullptr;
+	const UStaticMesh* Mesh = Weapon ? Weapon->GetStaticMesh() : nullptr;
+	if (!Mesh)
+	{
+		return false;
+	}
+	const FBox Box = Mesh->GetBoundingBox();
+	Out = Weapon->GetComponentTransform().TransformPosition(FVector(Box.Max.X, Box.GetCenter().Y, Box.GetCenter().Z));
+	return true;
+}
+
+void UExecutionSubsystem::HoldDown(const colony::Event& Event)
+{
+	// Several at once in a battle: the player's own has the holds, or else the first.
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	if (Held.Victim != colony::kNoEntity && !(Protagonist && Protagonist->GetControlled() == Event.thing))
+	{
+		return;
+	}
+	LetGo();
+	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Event.target) : nullptr;
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Body = Pawns ? Pawns->FindPawn(Event.target) : nullptr;
+	Held.Killer = Event.thing;
+	Held.Victim = Event.target;
+	// Drawn crawling until now, or still so for the sim: it is awake.
+	Held.bAwake = (View && View->crawling) || (Body && !Body->IsRagdoll());
+	++Pins;
+	if (!Holder)
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.ObjectFlags |= RF_Transient;
+		Holder = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, SpawnParams);
+		if (!Holder)
+		{
+			return;
+		}
+		USceneComponent* Root = NewObject<USceneComponent>(Holder);
+		Holder->SetRootComponent(Root);
+		Root->RegisterComponent();
+		const auto Make = [this](float Stiffness)
+		{
+			UPhysicsHandleComponent* Hold = NewObject<UPhysicsHandleComponent>(Holder);
+			Hold->SetLinearDamping(120.0f);
+			Hold->SetLinearStiffness(Stiffness);
+			Hold->SetInterpolationSpeed(30.0f);
+			Hold->RegisterComponent();
+			return Hold;
+		};
+		FootHold = Make(1100.0f);
+		SpearHold = Make(700.0f);
+	}
+}
+
+void UExecutionSubsystem::LetGo()
+{
+	if (FootHold && FootHold->GetGrabbedComponent())
+	{
+		FootHold->ReleaseComponent();
+	}
+	if (SpearHold && SpearHold->GetGrabbedComponent())
+	{
+		SpearHold->ReleaseComponent();
+	}
+	Held = FHeldDown();
+}
+
+void UExecutionSubsystem::UpdateHeldDown(float DeltaTime)
+{
+	if (Held.Victim == colony::kNoEntity)
+	{
+		return;
+	}
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const colony::ThingView* Killer = Bridge ? Bridge->GetCurrentSnapshot().find(Held.Killer) : nullptr;
+	const colony::ThingView* Victim = Bridge ? Bridge->GetCurrentSnapshot().find(Held.Victim) : nullptr;
+	ASimPawnActor* Body = Pawns ? Pawns->FindPawn(Held.Victim) : nullptr;
+	Held.Seconds += DeltaTime;
+	if (!Killer || !Victim || !Body || Killer->executing != Held.Victim || Held.Lift > ExecLiftSeconds)
+	{
+		LetGo();
+		return;
+	}
+	USkeletalMeshComponent* Limp = Body->GetBody();
+	if (!Body->IsRagdoll() || !Limp || !Limp->IsSimulatingPhysics() || !FootHold || !SpearHold)
+	{
+		return;  // it goes limp a frame or two after the foot has landed
+	}
+	if (!Held.bFoot)
+	{
+		// Held where it lies, whichever way it turns there: a foot is no nail.
+		Held.bFoot = true;
+		Limp->WakeAllRigidBodies();
+		FootHold->GrabComponentAtLocation(Limp, TEXT("spine_01"), Limp->GetBoneLocation(TEXT("spine_01")));
+	}
+	if (Held.bSpearWanted && !Held.bSpear)
+	{
+		Held.bSpear = true;
+		SpearHold->GrabComponentAtLocation(Limp, TEXT("spine_03"), Held.SpearAt);
+	}
+	if (Held.Lift >= 0.0f)
+	{
+		Held.Lift += DeltaTime;
+		const double Up = ExecLift * FMath::SmoothStep(0.0f, 1.0f, FMath::Min(1.0f, Held.Lift / ExecLiftSeconds));
+		SpearHold->SetTargetLocation(Held.SpearAt + FVector(0.0, 0.0, Up));
+	}
+	Held.NextStruggle -= DeltaTime;
+	if (!Held.bAwake || Victim->dead || Held.NextStruggle > 0.0f)
+	{
+		return;
+	}
+	// Arms push at the ground, legs kick, the head comes up: one of them at a time, weaker once the spear is in. Looks only.
+	static const FName Limbs[] = {TEXT("lowerarm_l"), TEXT("calf_r"), TEXT("head"), TEXT("lowerarm_r"), TEXT("calf_l"), TEXT("spine_03")};
+	const FName Limb = Limbs[FMath::RandHelper(UE_ARRAY_COUNT(Limbs))];
+	const double Force = ExecStruggle * (Held.bSpearWanted ? FMath::Max(0.25, 1.0 - 0.35 * Held.Seconds) : 1.0) * (Limb == FName(TEXT("spine_03")) ? 0.5 : 1.0);
+	FVector Push = FMath::VRand();
+	Push.Z = 0.35 + 0.5 * FMath::Abs(Push.Z);
+	Limp->AddImpulse(Push.GetSafeNormal() * Force, Limb, true);
+	Held.NextStruggle = ExecStruggleSeconds * FMath::FRandRange(0.6f, 1.5f) * (Held.bSpearWanted ? 1.0f + 0.4f * Held.Seconds : 1.0f);
+	++Struggles;
+}
+
 void UExecutionSubsystem::MeasureMiss(float DeltaTime)
 {
 	// How near the sweep of the drawn blade came to the drawn neck, between one frame and the next too: a slow PC draws it far apart.
-	if (MissSeconds <= 0.0f)
+	if (MissSeconds <= 0.0f || bMissRibs)
 	{
 		return;
 	}
@@ -539,10 +713,12 @@ void UExecutionSubsystem::Tick(float DeltaTime)
 		Pending.Reset();
 		LastBeat.Reset();
 		Told.Reset();
+		LetGo();
 		return;
 	}
 	const float Game = DeltaTime * static_cast<float>(Bridge->GetSpeed());
 	UpdateJolts(Game);
+	UpdateHeldDown(Game);
 	MeasureMiss(Game);
 	LieSeconds += DeltaTime;
 	if (LieSeconds > 0.25f)

@@ -30,7 +30,7 @@ struct Event;
 //
 // Adults only: nobody younger than kAdultAge can be executed or execute, by the player or by the AI (`adults`).
 
-// Where the outer third of the blade comes down on a neck this high: metres ahead and to the right of where the clip begins, seen the way it
+// Where the outer third of the blade comes down on a neck this high (or the point of a spear on a back): metres ahead and to the right of where the clip begins, seen the way it
 // faces then, for someone 1.80 m tall.
 struct ExecutionLanding {
     float height = 0.0f;
@@ -45,6 +45,8 @@ struct ExecutionBeat {
     std::string cue;
     bool kill = false;   // it dies now
     bool sever = false;  // and the head comes off
+    bool pin = false;    // a foot comes down on it: it crawls no further and lies limp, whether it is awake or not
+    bool pierce = false; // run through: from now on it dies even if the killer is stopped
 };
 
 struct ExecutionPoint {
@@ -56,6 +58,8 @@ struct ExecutionMove {
     std::string name;    // "SwordBlow"
     DefId clip;          // MotionClips def
     float end = 1.0f;     // seconds into the clip: the blade is through and low, and the killer stays bent over the body like that...
+    // What it is aimed at: the neck, or the side of the back low under the ribs, on the side the killer stands.
+    bool ribs = false;
     float linger = 0.4f;  // ...this long (the clip only creeps on), then straightens into its stance: no turning away from it
     std::vector<ExecutionLanding> landings;  // by height
     // Which way the body may lie from its neck, degrees to the right of the way the killer faces (from, to), for a neck this high
@@ -106,6 +110,9 @@ struct ExecutionRules {
 
     // A weapon's own `execution` (a kind's name) wins over all of that. -1: it has none, like bare hands and guns.
     int kindOf(const Def* weapon) const;
+    // Whether a move under way has got so far that its victim is held down, or run through.
+    bool pinned(const struct Executioner& e) const;
+    bool pierced(const struct Executioner& e) const;
 };
 COLONY_API ExecutionRules executionRulesFrom(const DefDatabase& defs);
 
@@ -196,8 +203,8 @@ private:
     struct Plan {
         float x = 0.0f, y = 0.0f, faceX = 1.0f, faceY = 0.0f, hit = 1.0f;
     };
-    // The middle of its neck and the way its head points, now.
-    Neck neckOf(Entity victim) const;
+    // The middle of its neck (or of its back, low at the ribs) and the way its head points, now.
+    Neck neckOf(Entity victim, bool ribs = false) const;
     float crawlSpeed(Entity victim) const;  // metres a step, along the way it faces
     int moveOf(Entity killer, bool slow) const;
     // `held`: the way faced until now, kept while it is about as good as the best.
