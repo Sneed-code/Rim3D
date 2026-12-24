@@ -22,7 +22,6 @@
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
 #include "FreeHandSubsystem.h"
-#include "GroundMarkerSubsystem.h"
 #include "HudIcons.h"
 #include "KeyBindings.h"
 #include "LooseSubsystem.h"
@@ -36,6 +35,7 @@
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
+#include "SpellGuideSubsystem.h"
 #include "TalentMovesSubsystem.h"
 
 #include "ColonySim/Apparel.h"
@@ -65,7 +65,6 @@ namespace
 	constexpr float AbilityAimFar = 220.0f;         // metres the crosshair reaches
 	constexpr float AbilityLockCone = 0.040f;       // radians off the crosshair a person draws the throw to them
 	constexpr float AbilityFocusCone = 0.45f;       // the same for whom the character is locked on to
-	constexpr int32 AbilityDotFloats = 4;
 	constexpr int32 AbilityPebbles = 20;
 	constexpr float AbilityThrustSeconds = 0.30f;   // the arm driving the throw home
 	constexpr float AbilityArmOutSeconds = 0.75f;   // from the throw to the arm hanging again
@@ -812,7 +811,6 @@ bool UAbilitySubsystem::EnsureScene()
 		bArtTried = true;
 		Sphere = LoadObject<UStaticMesh>(nullptr, AbilitySpherePath);
 		FieldMaterial = LoadObject<UMaterialInterface>(nullptr, MindArtData::FieldMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
-		DotMaterial = LoadObject<UMaterialInterface>(nullptr, MindArtData::DotMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		OutlineMaterial = LoadObject<UMaterialInterface>(nullptr, MindArtData::OutlineMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!FieldMaterial)
 		{
@@ -858,7 +856,6 @@ bool UAbilitySubsystem::EnsureScene()
 		Component->RegisterComponent();
 		return Component;
 	};
-	Dots = MakeInstanced(Sphere, DotMaterial, AbilityDotFloats, false);
 	PebbleShapes.Reset();
 	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())
 	{
@@ -1264,85 +1261,40 @@ void UAbilitySubsystem::MoveArm(FGripLook& Look, colony::Entity Caster, float De
 
 void UAbilitySubsystem::DrawPath()
 {
-	if (!Dots || !DotMaterial)
-	{
-		return;
-	}
-	Dots->ClearInstances();
 	const colony::MindGripView* Grip = bPath ? FindMyGrip() : nullptr;
-	if (!Grip || Path.points.size() < 2)
+	USpellGuideSubsystem* Guides = GetWorld()->GetSubsystem<USpellGuideSubsystem>();
+	if (!Grip || !Guides || Path.points.size() < 2)
 	{
-		Dots->MarkRenderStateDirty();
 		return;
 	}
-	// From where it is drawn, a point every so often along the way it will go; they run along it, so the way is plain.
+	// From where it is drawn to where the sim says it strikes, as wide as what is thrown.
+	FSpellGuide Guide;
+	Guide.Look = ESpellLook::Mind;
 	const FGripLook* Look = Looks.Find(AbilityId(Grip->caster));
 	const FVector First = ToWorld(Path.points.front().x, Path.points.front().y, Path.points.front().z);
 	const FVector Shift = Look ? Look->Middle - First : FVector::ZeroVector;
-	TArray<FVector> Line;
-	Line.Reserve(static_cast<int32>(Path.points.size()));
+	Guide.Line.Reserve(static_cast<int32>(Path.points.size()));
 	for (size_t I = 0; I < Path.points.size(); ++I)
 	{
 		const double Left = 1.0 - static_cast<double>(I) / static_cast<double>(Path.points.size() - 1);
-		Line.Add(ToWorld(Path.points[I].x, Path.points[I].y, Path.points[I].z) + Shift * Left);
+		Guide.Line.Add(ToWorld(Path.points[I].x, Path.points[I].y, Path.points[I].z) + Shift * Left);
 	}
-	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : First;
 	const bool bLocked = Path.pawn && Path.hit != colony::kNoEntity;
-	const FLinearColor Color = bLocked ? FLinearColor(1.0f, 0.55f, 0.16f) : Path.reaches ? FLinearColor(0.72f, 0.82f, 1.0f) : FLinearColor(0.9f, 0.28f, 0.22f);
-	TArray<FTransform> Places;
-	TArray<float> Data;
-	const auto Add = [&](const FVector& At, float SizeCm, float Glow, float Opacity)
+	Guide.WideCm = FMath::Clamp(Grip->half * 70.0f, 26.0f, 48.0f);
+	Guide.bReaches = bLocked || Path.reaches;
+	if (Path.lands && bLocked)
 	{
-		// The same size on the screen far off as near, within reason.
-		const float Far = static_cast<float>(FVector::Dist(At, Eye));
-		const float Size = SizeCm * FMath::Clamp(Far / 900.0f, 0.6f, 5.0f);
-		Places.Emplace(FQuat::Identity, At, FVector(Size / 100.0f));
-		Data.Append({Color.R * Glow, Color.G * Glow, Color.B * Glow, Opacity});
-	};
-	const float Gap = 45.0f;
-	const float Run = FMath::Fmod(static_cast<float>(GetWorld()->GetTimeSeconds()) * 160.0f, Gap);
-	float Next = Gap + Run;
-	float Gone = 0.0f;
-	for (int32 I = 1; I < Line.Num() && Places.Num() < 160; ++I)
-	{
-		const float Part = static_cast<float>(FVector::Dist(Line[I - 1], Line[I]));
-		while (Part > 0.0f && Next <= Gone + Part && Places.Num() < 160)
-		{
-			const float Share = static_cast<float>(I) / static_cast<float>(Line.Num());
-			Add(FMath::Lerp(Line[I - 1], Line[I], static_cast<double>((Next - Gone) / Part)), FMath::Lerp(3.0f, 4.6f, Share), 1.6f, FMath::Lerp(0.35f, 0.9f, Share));
-			Next += Gap;
-		}
-		Gone += Part;
+		Guide.Target = ToWorld(Path.x, Path.y, Path.z);
+		Guide.TargetCm = 80.0f;
 	}
-	if (Path.lands)
+	else if (Path.lands)
 	{
-		const FVector At = ToWorld(Path.x, Path.y, Path.z);
-		const FVector Normal = FVector(Path.nx, Path.ny, Path.nz).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-		if (bLocked)
-		{
-			// Round whom it will strike.
-			const FVector To = (At - Eye).GetSafeNormal();
-			const FVector Side = FVector::CrossProduct(FVector::UpVector, To).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
-			const FVector Up = FVector::CrossProduct(To, Side);
-			for (int32 I = 0; I < 28; ++I)
-			{
-				const float A = UE_TWO_PI * static_cast<float>(I) / 28.0f + static_cast<float>(GetWorld()->GetTimeSeconds()) * 0.7f;
-				Add(At + (Side * FMath::Cos(A) + Up * FMath::Sin(A)) * 42.0, 2.2f, 2.0f, I % 7 < 5 ? 0.95f : 0.0f);
-			}
-		}
-		else if (UGroundMarkerSubsystem* Markers = GetWorld()->GetSubsystem<UGroundMarkerSubsystem>())
-		{
-			// Flat on the floor, the wall or the ceiling it meets, as big as what will strike there.
-			Markers->Draw(TEXT("MindThrow"), At, FMath::Clamp(Grip->half * 170.0f, 45.0f, 170.0f), EGroundMarkerStyle::Target, Normal);
-		}
+		// Flat on the floor, the wall or the ceiling it meets, as big as what will strike there.
+		Guide.At = ToWorld(Path.x, Path.y, Path.z);
+		Guide.Normal = FVector(Path.nx, Path.ny, Path.nz);
+		Guide.RadiusCm = FMath::Clamp(Grip->half * 200.0f, 70.0f, 190.0f);
 	}
-	Dots->AddInstances(Places, false, true);
-	for (int32 I = 0; I < Places.Num(); ++I)
-	{
-		Dots->SetCustomData(I, TArrayView<const float>(Data.GetData() + I * AbilityDotFloats, AbilityDotFloats), false);
-	}
-	Dots->MarkRenderStateDirty();
+	Guides->Draw(TEXT("MindThrow"), Guide);
 }
 
 // ---------------------------------------------------------------------------

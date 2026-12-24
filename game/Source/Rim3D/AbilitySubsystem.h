@@ -230,11 +230,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> FieldMaterial;
 	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInterface> DotMaterial;
-	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> OutlineMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UInstancedStaticMeshComponent> Dots;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> PebbleShapes;
 	UPROPERTY(Transient)
