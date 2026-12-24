@@ -22,8 +22,9 @@
     { "any": true, "meshes": ["*Laundry*", "*Washing*", "*Clothesline*"], "slots": ["*cloth*", "*linen*", "*fabric*", "*hide*", "*tarp*"], "hang": "Garment", "smallest": 0.25 },
     { "any": true, "meshes": ["*TentFlap*", "*DoorFlap*"], "slots": ["*cloth*", "*canvas*", "*hide*", "*tarp*"], "hang": "Flap", "smallest": 0.5 }
   ],
-  "wornComment": "Every garment moves near the camera by itself (docs/design/cloth.md, Worn): snug where it is snug, swinging where it is cut loose, by what it is made of. Only what that gets wrong needs a line here. still: never moves (stiff, or tight as skin); garments: mesh names, * stands for anything; fabric: of ClothRules.json; below: loose from this many metres over the hips down (left out: the whole mesh is loose cloth, from its own top edge); widest: metres from the body's middle, further out is a sleeve or a hand. The garments themselves are not changed.",
+  "wornComment": "Every garment moves near the camera by itself (docs/design/cloth.md, Worn): snug where it is snug, swinging where it is cut loose, by what it is made of. Only what that gets wrong needs a line here. still: never moves (stiff, or tight as skin); garments: mesh names, * stands for anything; fabric: of ClothRules.json; below: loose from this many metres over the hips down (left out: the whole mesh is loose cloth, from its own top edge); cape: hangs from the shoulders, open in front, and falls where its wearer rolls or lies (a garment of that shape is found without a line); widest: metres from the body's middle, further out is a sleeve or a hand. The garments themselves are not changed.",
   "worn": [
+    { "garments": ["*Cape*", "*Cloak*", "*Mantle*"], "fabric": "wool", "cape": true },
     { "garments": ["*Vest*", "*Helmet*", "*Swim*", "*HarpyScraps*", "*Glove*", "*Shoe*", "*Boot*", "*Sock*", "*Tights*", "*Armor*", "*Armour*", "*Plate*", "*Suit_*"], "still": true },
     { "garments": ["*Concord*_Cloth*"], "fabric": "wool" },
     { "garments": ["*CardiganLong*", "*WinterCoat*"], "fabric": "wool", "below": -0.04, "widest": 0.34 },

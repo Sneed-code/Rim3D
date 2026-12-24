@@ -15,6 +15,7 @@ constexpr float kClothPush = 1.0f;     // pressure of the wind square on
 constexpr float kClothMost = 1.015f;
 constexpr float kClothThrow = 1500.0f;  // m/s2 per metre of face
 constexpr float kClothRub = 0.06f;      // and along it
+constexpr float kClothDrag = 0.35f;     // of what a body pushes it out
 constexpr float kClothGrip = 0.55f;     // how much of its slide a point loses on what it touches
 constexpr float kClothSnug = 0.06f;     // cloth that can leave the body no further than this lies on it all the time
 constexpr float kClothFastest = 28.0f;  // m/s
@@ -341,7 +342,8 @@ void Sheet::wear(const std::vector<Vec>& worn, const std::vector<float>& reach, 
     cols_ = std::max(cols, 3);
     rows_ = std::max(rows, 3);
     round_ = round;
-    bulky_ = false;
+    bulky_ = !round;  // a cape folds over on itself; a sleeve can't
+    reachOwn_ = 0.045f;
     fabric_ = fabric;
     fit_ = fit;
     gravity_ = {0.0f, 0.0f, -9.81f};
@@ -595,6 +597,63 @@ void Sheet::collide(const Shapes& shapes) {
     }
 }
 
+void Sheet::sweep(const std::vector<Capsule>& from, const std::vector<Capsule>& to, float before, float share) {
+    const float gap = fabric_.thickness;
+    // (Row by row, only what a body reaches in this step at all: most of a cape it doesn't. Points move little in between.)
+    const size_t wide = static_cast<size_t>(cols_);
+    low_.resize(static_cast<size_t>(rows_));
+    high_.resize(low_.size());
+    for (size_t j = 0; j < low_.size(); ++j) {
+        Vec low = p_[j * wide], high = low;
+        for (size_t i = 1; i < wide; ++i) {
+            const Vec& p = p_[j * wide + i];
+            low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
+            high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+        }
+        low_[j] = low;
+        high_[j] = high;
+    }
+    backwards_ = !backwards_;  // where two meet neither has the last word
+    for (size_t k = 0; k < to.size(); ++k) {
+        const size_t c = backwards_ ? to.size() - 1 - k : k;
+        const Vec a = mix(from[c].a, to[c].a, share), b = mix(from[c].b, to[c].b, share);
+        const Vec a0 = mix(from[c].a, to[c].a, before), b0 = mix(from[c].b, to[c].b, before);
+        const float ra = to[c].ra + gap, rb = to[c].rb + gap, most = std::max(ra, rb);
+        const Vec least{std::min(a.x, b.x) - most, std::min(a.y, b.y) - most, std::min(a.z, b.z) - most};
+        const Vec greatest{std::max(a.x, b.x) + most, std::max(a.y, b.y) + most, std::max(a.z, b.z) + most};
+        const Vec bone = b - a;
+        const float size = dot(bone, bone);
+        for (size_t n = 0; n < p_.size(); ++n) {
+            const size_t j = n / wide;
+            if (n % wide == 0 && (greatest.x < low_[j].x || least.x > high_[j].x || greatest.y < low_[j].y || least.y > high_[j].y || greatest.z < low_[j].z || least.z > high_[j].z)) {
+                n += wide - 1;
+                continue;
+            }
+            if (held_[n]) {
+                continue;
+            }
+            const float t = size > 1e-8f ? std::clamp(dot(p_[n] - a, bone) / size, 0.0f, 1.0f) : 0.0f;
+            const Vec on = a + bone * t, off = p_[n] - on;
+            const float r = ra + (rb - ra) * t, far2 = dot(off, off);
+            if (far2 >= r * r) {
+                continue;
+            }
+            // Out on the side it was on when the body came: a fast arm takes it along instead of passing through.
+            const Vec was = last_[n] - mix(a0, b0, t);
+            const float far = std::sqrt(far2);
+            const Vec out = far > 0.5f * r ? off * (1.0f / far) : unit(off + was);
+            p_[n] = on + out * r;
+            const Vec slide = p_[n] - last_[n] - (on - mix(a0, b0, t));
+            // It drags as hard as it is pressed on: what only lies there slides down until it hangs.
+            const Vec drag = slide - out * dot(slide, out);
+            const float dragged = length(drag);
+            p_[n] = p_[n] - drag * std::min(0.6f * kClothGrip, kClothDrag * (r - far) / std::max(dragged, 1e-7f));
+            // Put out of a body it goes on with that body, not faster: or whatever it was deep in would throw it across the field.
+            last_[n] = last_[n] + out * std::max(0.0f, dot(slide, out));
+        }
+    }
+}
+
 void Sheet::press(float share) {
     // The body under a worn cloth: no point goes further in than the room there is, and what lies on it drags.
     for (size_t n = 0; n < p_.size(); ++n) {
@@ -726,7 +785,7 @@ void Sheet::under() {
     }
 }
 
-void Sheet::step(float seconds, float time, const Wind& wind, const Shapes& shapes, float wet, int substeps) {
+void Sheet::step(float seconds, float time, const Wind& wind, const Shapes& shapes, float wet, int substeps, const std::vector<Capsule>* was) {
     if (p_.empty() || seconds <= 0.0f) {
         return;
     }
@@ -740,8 +799,9 @@ void Sheet::step(float seconds, float time, const Wind& wind, const Shapes& shap
         wetNow_ = soaked;
     }
     const float h = seconds / static_cast<float>(substeps);
-    const float still = 1.0f / (1.0f + 0.35f * h);
     const bool bWorn = !worn_.empty();
+    // (A cape rubs on what it lies on and on itself.)
+    const float still = 1.0f / (1.0f + (bWorn && !round_ ? 0.9f : 0.35f) * h);
     if (bWorn && fit_.inner >= 0.0f) {
         // Which way is out of the body, where it is carried.
         outward_.resize(p_.size());
@@ -753,6 +813,14 @@ void Sheet::step(float seconds, float time, const Wind& wind, const Shapes& shap
                 outward_[static_cast<size_t>(at(i, j))] = unit(cross(across, up));
             }
         }
+    }
+    // Swept bodies go one by one from where they were; what else there is stops it after them.
+    const bool bSweep = was && was->size() == shapes.capsules.size();
+    Shapes rest;
+    if (bSweep) {
+        rest.planes = shapes.planes;
+        rest.boxes = shapes.boxes;
+        rest.lumps = shapes.lumps;
     }
     air(time + 0.5f * seconds, wind);
     for (int s = 0; s < substeps; ++s) {
@@ -820,6 +888,11 @@ void Sheet::step(float seconds, float time, const Wind& wind, const Shapes& shap
                     const float far = length(off);
                     if (far > reach_[n]) {
                         p_[n] = home + off * (reach_[n] / far);
+                        if (!round_) {
+                            // The yoke of a cape hangs from its seam: at the end of its play it goes with the body and doesn't swing about there.
+                            const Vec slide = p_[n] - last_[n] - (worn_[n] - wornLast_[n]) * pressStep_;
+                            p_[n] = p_[n] - slide * kClothGrip;
+                        }
                     }
                 }
             }
@@ -827,14 +900,17 @@ void Sheet::step(float seconds, float time, const Wind& wind, const Shapes& shap
                 press(share);
             }
         }
-        if (bulky_ && (s & 1) == 1) {
+        if (bulky_ && (s & (bWorn ? 3 : 1)) == 1) {
             apart();
         }
         if (bar_ > 0) {
             under();
         }
         collide(own_);
-        collide(shapes);
+        if (bSweep) {
+            sweep(*was, shapes.capsules, share - 1.0f / static_cast<float>(substeps), share);
+        }
+        collide(bSweep ? rest : shapes);
         for (size_t n = 0; n < p_.size(); ++n) {
             v_[n] = (p_[n] - last_[n]) * (still / h);
         }

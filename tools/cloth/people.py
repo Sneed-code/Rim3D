@@ -18,6 +18,9 @@ IX = {n: i for i, n in enumerate(BONES)}
 ARMS, LEGS = ("upperarm", "lowerarm"), ("thigh", "calf")
 
 
+BODY_POINTS = 13378  # MakeHuman's own body; past them its helpers
+
+
 def clipping():
     """tools/clipping/rule.py (tools/mocap/pair has a rule.py of its own)."""
     if "clipping_rule" not in sys.modules:
@@ -77,7 +80,9 @@ def move(people, fps=30, name="scene", **scene):
     os.makedirs(WORK, exist_ok=True)
     said, sizes = [], []
     for k, (body, frames) in enumerate(people):
-        solid = person(body)
+# As the game measures it: the whole skin and none of what it wears (the preview's skin has no faces under clothes).
+        bare = next(p for p in body["parts"] if p["name"] == "skin")
+        solid = person(dict(body, parts=[dict(bare, f=np.arange(BODY_POINTS))]))
         tubes = np.array([solid.tubes(Solid.pose(d, x)) for d, x in frames], "f4")
         ways(body, frames).tofile(f"{WORK}/{name}_{k}.ways")
         tubes.tofile(f"{WORK}/{name}_{k}.tubes")

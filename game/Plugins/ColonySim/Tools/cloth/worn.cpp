@@ -150,12 +150,13 @@ int runPeople(const Rules& rules, const PeopleJson& scene, std::ofstream& out) {
         std::vector<Capsule> all;
         for (size_t n = 0; n < person.limbs; ++n) {
             const float* t = &person.tubes[(static_cast<size_t>(frame) * person.limbs + n) * 8U];
-            all.push_back({{t[0], t[1], t[2]}, {t[4], t[5], t[6]}, t[3] * less, t[7] * less});
+            all.push_back({{t[0], t[1], t[2]}, {t[3], t[4], t[5]}, t[6] * less, t[7] * less});
         }
         return all;
     };
     const Vec blows = scene.contains("wind") ? peopleVec(scene["wind"]) : Vec{};
     const int before = scene.value("before", 60);
+    const Plane ground{{0.0f, 0.0f, 1.0f}, scene.value("ground", 0.0f)};
     double spent = 0.0, dearest = 0.0;
     int asleep = 0;
     for (int f = -before; f < frames; ++f) {
@@ -188,7 +189,8 @@ int runPeople(const Rules& rules, const PeopleJson& scene, std::ofstream& out) {
                     others.insert(others.end(), more.begin(), more.end());
                 }
             }
-            garment.cloth.step(people[garment.person].now, wind, tubesOf(people[garment.person], at, 0.92f), others, 0.0f, 1.0f / fps, 10.0f + static_cast<float>(f) / fps, scene.value("coarse", false));
+            garment.cloth.step(people[garment.person].now, wind, tubesOf(people[garment.person], at, 0.92f), others, 0.0f, 1.0f / fps, 10.0f + static_cast<float>(f) / fps, scene.value("coarse", false),
+                               scene.contains("ground") ? &ground : nullptr);
             asleep += garment.cloth.asleep() ? 1 : 0;
         }
         const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();

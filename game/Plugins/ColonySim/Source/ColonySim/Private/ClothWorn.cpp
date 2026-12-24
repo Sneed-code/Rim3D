@@ -13,6 +13,9 @@ namespace colony::cloth {
 namespace {
 using WornJson = nlohmann::json;
 constexpr float kWornTwoPi = 6.2831853f;
+constexpr float kCapeWhole = 1.0f / 0.92f;  // the bodies come a little in, for garments cut close
+constexpr float kCapeStiff = 6.0f;
+constexpr float kCapeClear = 0.042f;  // metres a cape keeps off its wearer's own body: shirt and trousers are in between
 
 float wornTurn(const Vec& p, float middleX, float middleY) {
     const float u = std::atan2(p.y - middleY, p.x - middleX) / kWornTwoPi;
@@ -58,6 +61,52 @@ bool wornBetween(const WornPoint& point, const WornBody& body) {
     return std::fabs(point.at.x) < 0.04f && std::min(left, right) > 0.15f;
 }
 
+// The widest stretch of the turn round the body with no cloth under a height, of a turn, and its middle.
+float wornOpen(const std::vector<WornPoint>& garment, const WornBody& body, float under, float& middle) {
+    constexpr int kBins = 90;
+    bool any[kBins] = {};
+    for (const WornPoint& point : garment) {
+        if (point.at.z < under && wornPart(point, body) >= 0) {
+            any[std::min(static_cast<int>(wornTurn(point.at, 0.0f, 0.0f) * static_cast<float>(kBins)), kBins - 1)] = true;
+        }
+    }
+    int best = 0, from = 0;
+    for (int n = 0; n < kBins; ++n) {
+        int run = 0;
+        while (run < kBins && !any[(n + run) % kBins]) {
+            ++run;
+        }
+        if (run > best) {
+            best = run;
+            from = n;
+        }
+    }
+    middle = (static_cast<float>(from) + 0.5f * static_cast<float>(best)) / static_cast<float>(kBins);
+    return static_cast<float>(best) / static_cast<float>(kBins);
+}
+
+float wornShoulders(const WornBody& body) { return std::max(body.limbs[0].from.z, body.limbs[1].from.z); }
+
+// By its shape alone: from the shoulders to under the hips, wide open on one side, no sleeves.
+bool wornCape(const std::vector<WornPoint>& garment, const WornBody& body) {
+    float high = -std::numeric_limits<float>::max(), low = std::numeric_limits<float>::max();
+    size_t sleeves = 0;
+    for (const WornPoint& point : garment) {
+        high = std::max(high, point.at.z);
+        low = std::min(low, point.at.z);
+        for (int limb = 0; limb < 2; ++limb) {
+            const Vec from = body.limbs[limb].from, bone = body.limbs[limb].to - from, off = point.at - from;
+            const float t = dot(off, bone) / std::max(dot(bone, bone), 1e-6f);
+            sleeves += t > 0.3f && t < 1.1f && length(off - bone * t) < 0.09f && wornPart(point, body) == limb ? 1 : 0;
+        }
+    }
+    if (garment.empty() || wornShoulders(body) < 0.1f || high < wornShoulders(body) - 0.05f || low > body.hips - 0.05f || sleeves * 25 > garment.size()) {
+        return false;
+    }
+    float middle = 0.0f;
+    return wornOpen(garment, body, wornShoulders(body) - 0.15f, middle) > 0.15f;
+}
+
 }  // namespace
 
 bool readWornRules(const std::string& text, std::vector<WornRule>& out, std::string& error) {
@@ -76,6 +125,7 @@ bool readWornRules(const std::string& text, std::vector<WornRule>& out, std::str
         WornRule rule;
         rule.fabric = one.value("fabric", std::string());
         rule.still = one.value("still", false);
+        rule.cape = one.value("cape", false);
         rule.all = !(one.contains("below") && one["below"].is_number());
         rule.below = rule.all ? 0.0f : one["below"].get<float>();
         rule.widest = one.contains("widest") && one["widest"].is_number() ? one["widest"].get<float>() : 1.0f;
@@ -127,7 +177,8 @@ bool WornShell::roll(const std::vector<WornPoint>& own, WornShell& out, std::vec
     edgeLow.assign(static_cast<size_t>(cols), high);
     const float step = (high - low) / static_cast<float>(rows - 1);
     for (const WornPoint& point : own) {
-        const size_t i = static_cast<size_t>(std::floor(wornTurn(point.at, 0.0f, 0.0f) * static_cast<float>(cols) + 0.5f)) % static_cast<size_t>(cols);
+        const size_t i = out.gap > 0.0f ? static_cast<size_t>(std::lround(std::clamp((wornTurn(point.at, 0.0f, 0.0f) - out.gap) / (1.0f - 2.0f * out.gap), 0.0f, 1.0f) * static_cast<float>(cols - 1)))
+                                        : static_cast<size_t>(std::floor(wornTurn(point.at, 0.0f, 0.0f) * static_cast<float>(cols) + 0.5f)) % static_cast<size_t>(cols);
         const int j = std::clamp(static_cast<int>(std::floor((high - point.at.z) / step + 0.5f)), 0, rows - 1);
         const size_t n = static_cast<size_t>(j * cols) + i;
         const float r = std::sqrt(point.at.x * point.at.x + point.at.y * point.at.y);
@@ -147,7 +198,7 @@ bool WornShell::roll(const std::vector<WornPoint>& own, WornShell& out, std::vec
             float best = std::numeric_limits<float>::max();
             for (int dj = -rows; !cell[n] && dj <= rows; ++dj) {
                 for (int di = -cols / 2; di <= cols / 2; ++di) {
-                    const int jj = j + dj, ii = (i + di + cols) % cols;
+                    const int jj = j + dj, ii = out.beside(i + di);
                     if (jj < 0 || jj >= rows) {
                         continue;
                     }
@@ -162,7 +213,7 @@ bool WornShell::roll(const std::vector<WornPoint>& own, WornShell& out, std::vec
             }
             WornPoint& point = out.points[n];
             point = *from;
-            const float turn = kWornTwoPi * static_cast<float>(i) / static_cast<float>(cols);
+            const float turn = kWornTwoPi * out.turnOf(i);
             point.at = {r * std::cos(turn), r * std::sin(turn), high - step * static_cast<float>(j)};
         }
     }
@@ -171,7 +222,7 @@ bool WornShell::roll(const std::vector<WornPoint>& own, WornShell& out, std::vec
         std::vector<Vec> soft(count);
         for (int j = 0; j < rows; ++j) {
             for (int i = 0; i < cols; ++i) {
-                const auto at = [&](int a, int b) { return out.points[static_cast<size_t>(std::clamp(b, 0, rows - 1) * cols + (a + cols) % cols)].at; };
+                const auto at = [&](int a, int b) { return out.points[static_cast<size_t>(std::clamp(b, 0, rows - 1) * cols + out.beside(a))].at; };
                 const Vec here = at(i, j);
                 const Vec mean = (at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1)) * 0.25f;
                 soft[static_cast<size_t>(j * cols + i)] = {mix(here, mean, 0.5f).x, mix(here, mean, 0.5f).y, here.z};
@@ -212,9 +263,72 @@ WornShell WornShell::make(const std::vector<WornPoint>& garment, const WornRule&
     return out;
 }
 
+WornShell WornShell::hang(const std::vector<WornPoint>& garment, const WornBody& body, int cols, int rows) {
+    WornShell out;
+    out.cols = cols;
+    out.rows = rows;
+    out.cape = true;
+    out.widest = 0.0f;
+    out.top = -std::numeric_limits<float>::max();
+    out.bottom = std::numeric_limits<float>::max();
+    out.fit = Fit{0.01f, -1.0f, 0.35f};
+    float middle = 0.0f;
+    const float open = wornOpen(garment, body, wornShoulders(body) - 0.15f, middle);
+    if (open > 0.07f) {
+        out.gap = 0.5f * open;
+        out.x = {std::cos(kWornTwoPi * middle), std::sin(kWornTwoPi * middle), 0.0f};
+        out.y = cross(out.z, out.x);
+    }
+    const float cone = out.gap > 0.0f ? kWornCone : 0.0f;
+    std::vector<WornPoint> own;
+    for (const WornPoint& point : garment) {
+        if (!body.part.empty() && wornPart(point, body) < 0) {
+            continue;  // a hood goes with the head
+        }
+        WornPoint one = point;
+        const float r = std::sqrt(point.at.x * point.at.x + point.at.y * point.at.y);
+        one.at = {dot(point.at, out.x), dot(point.at, out.y), point.at.z - cone * r};
+        own.push_back(one);
+        out.top = std::max(out.top, one.at.z);
+        out.bottom = std::min(out.bottom, one.at.z);
+        out.widest = std::max(out.widest, 1.05f * r);
+    }
+    std::vector<float> edgeTop, edgeLow;
+    if (!roll(own, out, edgeTop, edgeLow)) {
+        return out;
+    }
+    for (int i = 0; i < cols; ++i) {
+        // Sewn or pinned where it begins; it lies heavy on the shoulders and gives there only as far as a raised arm lifts it; past them it is
+        // free, as far as falling over its wearer's head.
+        float down = 0.0f, yoke = 0.0f;
+        Vec last;
+        for (int j = 0; j < rows; ++j) {
+            WornPoint& point = out.points[static_cast<size_t>(j * cols + i)];
+            const bool bCloth = point.at.z <= edgeTop[static_cast<size_t>(i)];
+            const float r = std::sqrt(point.at.x * point.at.x + point.at.y * point.at.y);
+            point.at = out.x * point.at.x + out.y * point.at.y + out.z * (point.at.z + cone * r);
+            down += j > 0 && bCloth ? distance(last, point.at) : 0.0f;
+            last = point.at;
+            yoke = point.at.z > wornShoulders(body) - 0.03f ? down : yoke;
+// (Its front edges are fastened across the chest a hand under the neck.)
+            const bool bClasp = out.gap > 0.0f && (i == 0 || i == cols - 1) && down < 0.09f * wornShoulders(body);
+            const float free = down - std::min(down, yoke);
+            out.reach[static_cast<size_t>(j * cols + i)] = down < 0.05f || bClasp ? 0.0f : 0.35f * std::max(down - free - 0.05f, 0.0f) + 2.2f * free;
+        }
+    }
+    return out;
+}
+
 std::vector<WornShell> WornShell::dress(const std::vector<WornPoint>& garment, const WornRule& rule, const WornBody& body, int cols, int rows) {
     std::vector<WornShell> out;
     if (rule.still || garment.empty()) {
+        return out;
+    }
+    if (rule.cape || (rule.fitted && wornCape(garment, body))) {
+        out.push_back(hang(garment, body, cols, rows));
+        if (out.back().cols == 0) {
+            out.clear();
+        }
         return out;
     }
     if (!rule.fitted && rule.all) {
@@ -352,13 +466,17 @@ void WornShell::carry(const std::vector<WornBone>& bones, std::vector<Vec>& out)
 
 bool WornShell::where(const Vec& unworn, float& u, float& v) const {
     const Vec off = unworn - origin;
-    const Vec at{dot(off, x), dot(off, y), dot(off, z)};
+    Vec at{dot(off, x), dot(off, y), dot(off, z)};
+    at.z -= gap > 0.0f ? kWornCone * std::sqrt(at.x * at.x + at.y * at.y) : 0.0f;
     v = (top - at.z) / std::max(top - bottom, 0.01f);
     u = wornTurn(at, 0.0f, 0.0f);
     if (cols == 0 || v <= 0.0f || at.x * at.x + at.y * at.y > widest * widest || (side > 0.0f && unworn.x < side) || (side < 0.0f && unworn.x > side)) {
         return false;
     }
     v = std::min(v, 1.0f);
+    if (gap > 0.0f) {
+        u = std::clamp((u - gap) / (1.0f - 2.0f * gap), 0.0f, 0.9999f);
+    }
     return true;
 }
 
@@ -535,7 +653,7 @@ std::vector<float> damageTexels(const std::vector<WornPoint>& garment, const Wor
 }
 
 Vec wornAt(const WornShell& shell, const std::vector<Vec>& grid, float u, float v) {
-    const float x = u * static_cast<float>(shell.cols), y = v * static_cast<float>(shell.rows - 1);
+    const float x = u * static_cast<float>(shell.gap > 0.0f ? shell.cols - 1 : shell.cols), y = v * static_cast<float>(shell.rows - 1);
     const int i = std::min(static_cast<int>(x), shell.cols - 1), j = std::min(static_cast<int>(y), shell.rows - 2);
     const auto at = [&](int a, int b) { return grid[static_cast<size_t>(b * shell.cols + a % shell.cols)]; };
     const float fx = x - static_cast<float>(i), fy = y - static_cast<float>(j);
@@ -550,7 +668,7 @@ void wornTurns(const WornShell& shell, const std::vector<Vec>& carried, const st
     for (int j = 0; j < shell.rows; ++j) {
         for (int i = 0; i < shell.cols; ++i) {
             const auto facing = [&](const std::vector<Vec>& grid) {
-                const auto at = [&](int a, int b) { return grid[static_cast<size_t>(std::clamp(b, 0, shell.rows - 1) * shell.cols + (a + shell.cols) % shell.cols)]; };
+                const auto at = [&](int a, int b) { return grid[static_cast<size_t>(std::clamp(b, 0, shell.rows - 1) * shell.cols + shell.beside(a))]; };
                 return unit(cross(at(i + 1, j) - at(i - 1, j), at(i, j - 1) - at(i, j + 1)));
             };
             out[static_cast<size_t>(j * shell.cols + i)] = facing(now) - facing(carried);
@@ -581,7 +699,10 @@ void WornCloth::start(const std::vector<WornShell>* shells, const Fabric& fabric
         }
         Fit fit = shell.fit;
         fit.slack *= bUnder ? 0.3f : fabric.shear < 30.0f ? 0.6f : 1.0f;
-        part.sheet.wear(cut, reach, fabric, shell.cols, shell.rows, true, fit);
+        // A cape is lined or thick, and its points stand wide apart: it bows over an elbow instead of breaking there.
+        Fabric cloth = fabric;
+        cloth.bend *= shell.cape ? kCapeStiff : 1.0f;
+        part.sheet.wear(cut, reach, cloth, shell.cols, shell.rows, shell.gap <= 0.0f, fit);
         part.cut = cut;
         part.pushed.assign(cut.size(), {});
         part.loose = !shell.reach.empty() && *std::max_element(shell.reach.begin(), shell.reach.end()) > 0.08f;
@@ -600,7 +721,7 @@ void WornCloth::knock(const Vec& at, const Vec& speed, float radius) {
 }
 
 void WornCloth::step(const std::vector<WornBone>& bones, const Wind& wind, const std::vector<Capsule>& own, const std::vector<Capsule>& others, float wet, float seconds,
-                     float time, bool coarse) {
+                     float time, bool coarse, const Plane* ground) {
     if (!any() || seconds <= 0.0f) {
         return;
     }
@@ -640,23 +761,44 @@ void WornCloth::step(const std::vector<WornBone>& bones, const Wind& wind, const
     const float each = seconds / static_cast<float>(steps);
     float fastest = 0.0f;
     std::vector<Vec> now;
+    // The bodies go from where they were to where they are over the steps.
+    const bool bOwnWas = !bJumped && ownWas_.size() == own.size(), bOthersWas = !bJumped && othersWas_.size() == others.size();
+    std::vector<Capsule> from, to, was;
     Shapes shapes;
+    if (ground) {
+        shapes.planes.push_back(*ground);
+    }
     for (Part& part : parts_) {
-        shapes.capsules.clear();
+        const bool bCape = (*shells_)[static_cast<size_t>(&part - parts_.data())].cape;
+        from.clear();
+        to.clear();
         const Vec middle = part.carried[part.carried.size() / 2];
         const float room = part.span + part.widest;
-        const auto take = [&](const Capsule& body) {
+        const auto take = [&](const Capsule& body, const Capsule& before, bool bOwn) {
             const Vec bone = body.b - body.a;
             const float size = dot(bone, bone);
             const float t = size > 1e-8f ? std::clamp(dot(middle - body.a, bone) / size, 0.0f, 1.0f) : 0.0f;
             if (distance(body.a + bone * t, middle) < room + std::max(body.ra, body.rb)) {
-                shapes.capsules.push_back(body);
+                // (Another list than last time: not the same body, or one put somewhere else.)
+                from.push_back(distance(before.a, body.a) < 0.7f && distance(before.b, body.b) < 0.7f ? before : body);
+                to.push_back(body);
+                if (bCape && bOwn) {  // it lies over what else is worn, and its points stand wide apart
+                    for (Capsule* one : {&from.back(), &to.back()}) {
+                        // (Feet are thin and wear thick shoes.)
+                        one->ra = one->ra * kCapeWhole + kCapeClear + std::clamp(0.05f - one->ra, 0.0f, 0.02f);
+                        one->rb = one->rb * kCapeWhole + kCapeClear + std::clamp(0.05f - one->rb, 0.0f, 0.02f);
+                    }
+                }
             }
         };
         if (part.loose) {
-            std::for_each(own.begin(), own.end(), take);
+            for (size_t n = 0; n < own.size(); ++n) {
+                take(own[n], bOwnWas ? ownWas_[n] : own[n], true);
+            }
         }
-        std::for_each(others.begin(), others.end(), take);
+        for (size_t n = 0; n < others.size(); ++n) {
+            take(others[n], bOthersWas ? othersWas_[n] : others[n], false);
+        }
         for (const Knock& knock : knocks_) {
             part.sheet.knock(knock.at, knock.speed, knock.radius);
         }
@@ -667,29 +809,42 @@ void WornCloth::step(const std::vector<WornBone>& bones, const Wind& wind, const
                 now[n] = mix(part.before[n], part.carried[n], share);
             }
             part.sheet.carry(now);
-            part.sheet.step(each, time + each * static_cast<float>(s), wind, shapes, wet, part.loose ? 10 : 6);
+            const float past = static_cast<float>(s) / static_cast<float>(steps);
+            was.resize(to.size());
+            shapes.capsules.resize(to.size());
+            for (size_t n = 0; n < to.size(); ++n) {
+                const auto on = [&](float t) { return Capsule{mix(from[n].a, to[n].a, t), mix(from[n].b, to[n].b, t), to[n].ra, to[n].rb}; };
+                was[n] = on(past);
+                shapes.capsules[n] = on(share);
+            }
+            part.sheet.step(each, time + each * static_cast<float>(s), wind, shapes, wet, part.loose ? (bCape && coarse ? 14 : 10) : 6, &was);
         }
         const std::vector<Vec>& p = part.sheet.points();
+        float shown = 0.0f;
         for (size_t n = 0; n < p.size(); ++n) {
-            part.off[n] = p[n] - part.carried[n];
+            const Vec off = p[n] - part.carried[n];
+            shown = std::max(shown, distance(off, part.off[n]));
+            part.off[n] = off;
         }
         wornTurns((*shells_)[static_cast<size_t>(&part - parts_.data())], part.carried, p, part.turns);
         const WornShell& shell = (*shells_)[static_cast<size_t>(&part - parts_.data())];
         for (int j = 0; j < shell.rows; ++j) {
             for (int i = 0; i < shell.cols; ++i) {
                 const auto two = [&](const std::vector<Vec>& grid, int di, int dj) {
-                    const auto on = [&](int a, int b) { return grid[static_cast<size_t>(std::clamp(b, 0, shell.rows - 1) * shell.cols + (a + shell.cols) % shell.cols)]; };
+                    const auto on = [&](int a, int b) { return grid[static_cast<size_t>(std::clamp(b, 0, shell.rows - 1) * shell.cols + shell.beside(a))]; };
                     return distance(on(i - di, j - dj), on(i + di, j + dj));
                 };
                 const auto left = [&](int di, int dj) {
-                    const float was = two(part.cut, di, dj);
-                    return was > 1e-4f ? std::clamp(1.0f - two(p, di, dj) / (was * (1.0f + 0.35f * shell.fit.slack)), -0.3f, 0.5f) : 0.0f;
+                    const float long0 = two(part.cut, di, dj);
+                    return long0 > 1e-4f ? std::clamp(1.0f - two(p, di, dj) / (long0 * (1.0f + 0.35f * shell.fit.slack)), -0.3f, 0.5f) : 0.0f;
                 };
                 part.pushed[static_cast<size_t>(j * shell.cols + i)] = {left(1, 0), left(0, 1), left(1, 1) - left(1, -1)};
             }
         }
-        fastest = std::max(fastest, part.sheet.fastest());
+        fastest = std::max(fastest, bCape ? shown / seconds : part.sheet.fastest());  // (a cape's yoke quivers unseen between two looks)
     }
+    ownWas_ = own;
+    othersWas_ = others;
     knocks_.clear();
     calm_ = bQuiet && fastest < 0.05f ? calm_ + seconds : 0.0f;
 }

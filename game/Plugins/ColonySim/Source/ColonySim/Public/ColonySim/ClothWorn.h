@@ -23,6 +23,7 @@ struct WornRule {
     float widest = 1.0f;     // metres from the middle: further out is a sleeve or a hand
     bool still = false;      // never moves by itself: armour, shoes, what is as tight as skin
     bool fitted = false;     // no rule of its own: loose where its shape says so
+    bool cape = false;       // hangs from the shoulders, open in front: capes, cloaks, mantles
 };
 COLONY_API bool readWornRules(const std::string& json, std::vector<WornRule>& out, std::string& error);
 // The first rule that fits, null for none.
@@ -51,6 +52,7 @@ struct WornBody {
     std::vector<int8_t> part;  // for each bone the limb it belongs to, 4 the trunk, -1 none (head, hands, feet)
 };
 
+constexpr float kWornCone = 0.5f;
 struct COLONY_API WornShell {
     int cols = 0, rows = 0;  // 0: nothing here
     Vec origin;              // its axis: a place on it and three directions, `z` up along it
@@ -59,6 +61,9 @@ struct COLONY_API WornShell {
     float widest = 1.0f;
     int part = 4;            // WornBody's
     float side = 0.0f;       // a limb is only where the unworn x is past this (below 0: under it), 0: anywhere
+    float gap = 0.0f;        // above 0 it is open round its first column, by this much of a turn each way
+    // (Of a cape `z` counts down the slope of the shoulders too: height less kWornCone of the way out.)
+    bool cape = false;       // it lies over everything else, and the ground stops it
     Fit fit;
     std::vector<WornPoint> points;
     std::vector<float> reach;
@@ -67,6 +72,11 @@ struct COLONY_API WornShell {
     static WornShell make(const std::vector<WornPoint>& garment, const WornRule& rule, float hips, int cols, int rows);
     // All shells of any garment on any body: limbs first, the trunk last. Empty where nothing can move.
     static std::vector<WornShell> dress(const std::vector<WornPoint>& garment, const WornRule& rule, const WornBody& body, int cols, int rows);
+    // A cape: held on the shoulders, free under them on any body, open where it has no cloth.
+    static WornShell hang(const std::vector<WornPoint>& garment, const WornBody& body, int cols, int rows);
+    // How far apart its columns are, of a turn, and which is beside another.
+    float turnOf(int column) const { return gap > 0.0f ? gap + (1.0f - 2.0f * gap) * static_cast<float>(column) / static_cast<float>(cols - 1) : static_cast<float>(column) / static_cast<float>(cols); }
+    int beside(int column) const { return gap > 0.0f ? (column < 0 ? 0 : column >= cols ? cols - 1 : column) : (column + cols) % cols; }
     // Where the body has it now.
     void carry(const std::vector<WornBone>& bones, std::vector<Vec>& out) const;
     // Where a point of the garment lies on it: false where it is not on it. What ClothWorn.hlsl does.
@@ -105,9 +115,9 @@ public:
     const std::vector<WornShell>& shells() const { return *shells_; }
 
     // `bones` where the body has it at the end of this time. `own` the wearer's body, which what swings lies on, `others` everybody and
-    // everything else that brushes past. `coarse`: half as often, for those further off.
+    // everything else that brushes past, `ground` what it stands on. `coarse`: half as often, for those further off.
     void step(const std::vector<WornBone>& bones, const Wind& wind, const std::vector<Capsule>& own, const std::vector<Capsule>& others, float wet, float seconds,
-              float time, bool coarse);
+              float time, bool coarse, const Plane* ground = nullptr);
     // A blow or a bullet, from the next step on. World, m/s.
     void knock(const Vec& at, const Vec& speed, float radius);
     // It hangs still on somebody who stands still in still air: the last step did nothing and cost nothing.
@@ -138,6 +148,7 @@ private:
     const std::vector<WornShell>* shells_ = nullptr;
     std::vector<Part> parts_;
     std::vector<Knock> knocks_;
+    std::vector<Capsule> ownWas_, othersWas_;  // the bodies a step ago
     float calm_ = 0.0f, wave_ = 0.03f;
     bool started_ = false, asleep_ = false;
 };
