@@ -210,8 +210,8 @@
 2534476	game/Saved/Mocap/PairSitOnBedPartner/PairSitOnBedPartner.fbx	Mocap/clean
 3111980	game/Saved/Mocap/PairSlowDance/PairSlowDance.fbx	Mocap/clean
 3115052	game/Saved/Mocap/PairSlowDancePartner/PairSlowDancePartner.fbx	Mocap/clean
-3156460	game/Saved/Mocap/PairSurgery/PairSurgery.fbx	Mocap/clean
-3147884	game/Saved/Mocap/PairSurgeryPartner/PairSurgeryPartner.fbx	Mocap/clean
+3314428	game/Saved/Mocap/PairSurgery/PairSurgery.fbx	Mocap/clean
+3314156	game/Saved/Mocap/PairSurgeryPartner/PairSurgeryPartner.fbx	Mocap/clean
 3256268	game/Saved/Mocap/PairTend/PairTend.fbx	Mocap/clean
 3258460	game/Saved/Mocap/PairTendPartner/PairTendPartner.fbx	Mocap/clean
 3370668	game/Saved/Mocap/PokerPlay/PokerPlay.fbx	Mocap/clean
