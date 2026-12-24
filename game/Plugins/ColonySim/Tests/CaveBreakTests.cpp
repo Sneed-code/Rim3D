@@ -11,6 +11,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/InsectLair.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/LairLife.h"
 #include "ColonySim/LairMesh.h"
 #include "ColonySim/Map.h"
@@ -27,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -139,7 +141,7 @@ TEST_CASE("everything breaks: a wall of the insect lair is dug into a passage on
         CHECK(map.roof(way.at(i)) == Roof::Thick);
     }
     CHECK(lair.blockVersion(block) > before);
-    CHECK(map.regions().canReach(way.from, way.at(4)));
+    CHECK(const_cast<Map&>(map).regions().canReach(way.from, way.at(4)));
     float last = map.heightAt(static_cast<float>(way.from.x) + 0.5f, static_cast<float>(way.from.y) + 0.5f, kDown);
     for (int i = 1; i <= 4; ++i) {
         CAPTURE(i);
@@ -245,7 +247,7 @@ TEST_CASE("everything breaks: what leaned on a wall falls when the wall is dug a
                 }
             }
         }
-        if (!dug || lair.in(p.x, p.y) < p.deep + 1.2f) {
+        if (!dug || !lair.wallGone(i)) {
             continue;
         }
         CAPTURE(lairPropName(p.kind));
@@ -372,8 +374,8 @@ TEST_CASE("everything breaks: what a cave grew goes with the rock it grew on") {
     const CellPos floor{21, 20, 0};
     const CellPos column{24, 20, 0};
     CHECK(sim.mineables().place(rock, granite));
-    map.setRoof(floor, Roof::Thick);
-    map.setRoof(column, Roof::Thick);
+    map.setThickRoof(floor, true);
+    map.setThickRoof(column, true);
     map.setStandingSolid(column, 0.4f);
     sim.mineables().placeColumn(column, sim.defs());
     CHECK(sim.mineables().has(column));
@@ -479,6 +481,7 @@ TEST_CASE("everything breaks: somebody on the ground takes a mining mark down in
     const CellPos hole = lair.entrance();
     const Entity who = sim->things().spawn("Human", hole);
     (void)sim->things().registry().get_or_emplace<Colonist>(who);
+    sim->jobs().addWorker(who);
     sim->submit(DesignateCommand{CellRect{wall.x, wall.y, 1, 1, kDown}, DesignationKind::Mine});
     bool down = false;
     for (int i = 0; i < 6000 && !map.walkable(wall); ++i) {
@@ -496,4 +499,41 @@ TEST_CASE("everything breaks: somebody on the ground takes a mining mark down in
     }
     CHECK(down);
     CHECK(map.walkable(wall));
+}
+
+TEST_CASE("the insect lair: what lies about underfoot lies on its floor, clear of what stands there, and out of a walker's way") {
+    const Map map = [] {
+        static const LairRules rules = LairRules::read(*breakDefs());
+        MapSettings s{512, 512, 42};
+        s.lairRules = &rules;
+        return Map(s);
+    }();
+    const InsectLair& lair = map.lair();
+    BREAK_REQUIRE(!lair.empty());
+    std::map<std::string, int> kinds;
+    size_t all = 0;
+    for (const CellRect& block : lairBlocks(lair)) {
+        const std::vector<LairPiece> litter = lairLitter(lair, block);
+        all += litter.size();
+        for (const LairPiece& q : litter) {
+            const std::string what = q.name.substr(3, q.name.size() - 5);
+            CAPTURE(what);
+            ++kinds[what];
+            CHECK(lair.in(q.x, q.y) > 0.05f);
+            if (what == "hair") {
+                CHECK(q.z - 0.62f * q.scaleUp > lair.floorAt(q.x, q.y) + 1.85f);
+                CHECK(q.z >= lair.ceilingAt(q.x, q.y));
+                continue;
+            }
+            CHECK(std::fabs(q.z - lair.floorAt(q.x, q.y)) < 0.01f);
+            const CellPos under = breakCell(q.x, q.y, kDown);
+            CHECK((map.terrain(under) == Terrain::Rock || map.obstacleDm(under) == 0));  // (a heap's back stands in the wall)
+        }
+    }
+    CHECK(kinds.size() == 6);
+    for (const auto& [what, n] : kinds) {
+        MESSAGE(what, ": ", n);
+        CHECK(n >= 25);
+    }
+    CHECK(all < 2500);
 }

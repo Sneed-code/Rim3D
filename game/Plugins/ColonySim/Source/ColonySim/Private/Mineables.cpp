@@ -215,13 +215,11 @@ void Mineables::open(CellPos c, bool standing, bool grown) {
 
 // Ribs, combs, cocoons and pods whose wall is gone don't stay standing in the air.
 void Mineables::dropUnheld() {
-    const std::vector<LairProp>& props = map_.lair().props();
     std::vector<std::pair<CellPos, DefId>> loose;
     for (const auto& [cell, list] : lairProps_) {
         const CellPos c = map_.cellAt(cell, Map::kDeepLevel);
         for (const int prop : list) {
-            const LairProp& p = props[static_cast<size_t>(prop)];
-            if ((p.nx != 0.0f || p.ny != 0.0f) && map_.lair().in(p.x, p.y) > p.deep + 0.4f) {
+            if (map_.lair().wallGone(static_cast<size_t>(prop))) {
                 loose.emplace_back(c, defAt(c));
                 break;
             }

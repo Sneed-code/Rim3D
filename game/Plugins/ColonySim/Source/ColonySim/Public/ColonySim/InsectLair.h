@@ -73,7 +73,8 @@ struct LairProp {
     bool cold = false;          // a Glow: a sac of pale green light in the hide of a wall, `z` its own height
     bool gone = false;          // broken: nothing of it is left
     int firstSolid = 0, solidCount = 0;  // the cells it fills, in InsectLair::solids()
-    float deep = 0.0f;          // how far in from the wall it stood when made: dig that wall away and it falls
+    float deep = 0.0f;          // how far in from the wall it stands
+    bool held = false;          // it leans on that wall: dig it away and it falls
 };
 
 struct COLONY_API LairRules {
@@ -173,6 +174,7 @@ public:
     // Whether a wall cell may ever be opened: not at the plan's edge, nor beside the way in, which holds up the crater.
     bool canDig(int x, int y) const;
     void breakProp(size_t prop);
+    bool wallGone(size_t prop) const;  // what it leaned on was dug away
     // The hive's hide on a cell torn off, 0 to 255.
     void setCut(int x, int y, uint8_t cut);
     uint8_t cutOf(int x, int y) const;
@@ -220,6 +222,7 @@ private:
     std::vector<uint8_t> cell_;  // over bounds_, 1 where one can stand, 2 where somebody dug to stand
     std::vector<uint8_t> cut_;   // over bounds_, empty while nothing is torn
     void touch(int x, int y);
+    float behind(const LairProp& p) const;
     void easeEarth();
     std::vector<uint32_t> blocks_;  // versions, kLairBlock cells a side
     uint32_t propsVersion_ = 0;

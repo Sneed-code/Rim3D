@@ -48,11 +48,18 @@ struct LairPiece {
     float scale = 1.0f, scaleUp = 1.0f;     // across, and up: a rib or a strand reaches the ceiling
     int room = -1;
     int prop = -1;                          // InsectLair::props(): once that is gone, so is this
+    float upX = 0.0f, upY = 0.0f;           // it lies with the floor: how far its own up leans over, 0 on level ground
     bool cold = false;                      // a Glow whose light is the pale green of the wall sacs, not the pods' amber
 };
 // Puts sacs of cold light high on the walls where the hive breeds: the last part of a lair's plan.
 void lairPlaceSacs(const InsectLair& lair, std::vector<LairProp>& props);
+// Where the ceiling is drawn at a place: its scoops go a little over InsectLair::ceilingAt.
+float lairRoofAt(const InsectLair& lair, float x, float y);
 COLONY_API std::vector<LairPiece> lairPieces(const InsectLair& lair);
+// The small stuff underfoot and overhead in a block, all for looks: earth crumbled off the walls, shed bits of shell, puddles of
+// slime, hair roots through the ceiling, warts of the hide. Low enough to walk over, never where something stands. Where the
+// place was dug, shot up or blasted it is crumbs and fallen earth. LK_<what>_<A to C>; `kind` means nothing here.
+COLONY_API std::vector<LairPiece> lairLitter(const InsectLair& lair, const CellRect& block);
 // The earth over the mouth of its tunnel, one rounded mass with the way in cut through it: it closes the gap between the crater's side and the tunnel's roof. Seen from above,
 // so its triangles are counter-clockwise from outside.
 COLONY_API LairMesh lairMouthLid(const Map& map);

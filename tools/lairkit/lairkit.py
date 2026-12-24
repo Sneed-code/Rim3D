@@ -503,10 +503,10 @@ def patch(k, kind, wide, high, seed, reach=5, sunk=0.07, step=80, heap=False):
     p = np.stack([u.ravel() * wide, v.ravel() * wide * (0.62 if heap else 1), 0 * u.ravel()], 1)
     d = np.hypot(u.ravel(), np.where(heap & (v.ravel() > 0), 0.4, 1.0) * v.ravel())
     a = np.arctan2(v.ravel(), u.ravel())
-    edge = 0.74 + 0.10 * np.cos(a * reach + seed) + 0.08 * np.cos(a * (reach * 2 + 1) + seed * 2) + 0.16 * C.fbm(p, wide * 0.5, seed, 3)
+    edge = 0.74 + 0.04 * np.cos(a * reach + seed) + 0.30 * C.fbm(p, wide * 0.45, seed, 4)
     t = np.clip(1 - d / edge, 0, 1)
     rise = np.clip(0.35 + 0.65 * v.ravel(), 0.05, 1) if heap else 1.0
-    p[:, 2] = high * t ** 0.6 * rise * (1 + 0.45 * C.fbm(p, 0.16, seed + 1, 4)) - sunk * np.clip(1 - t / 0.10, 0, 1)
+    p[:, 2] = high * t ** 0.6 * rise * (1 + 0.45 * C.fbm(p, 0.16, seed + 1, 4)) + 0.030 * C.fbm(p, 0.055, seed + 2, 3, True) * np.clip(t * 6, 0, 1) - sunk * np.clip(1 - t / 0.10, 0, 1)
     keep = t > 0
     fs = [q for j in range(step - 1) for i in range(step - 1) for q in [(j * step + i, j * step + i + 1, (j + 1) * step + i + 1, (j + 1) * step + i)] if any(keep[w] for w in q)]
     k.add(p, fs, kind, smooth=True)
@@ -524,15 +524,14 @@ def scatter(k, wide, power=0.6):
 
 def crumbs(k, n):
     """What feet have broken off the walls: earth in crumbs and clods, a few stones, a rootlet."""
-    top = patch(k, "soil", 0.60, 0.030, k.rng.randrange(999))
     knots = [scatter(k, 0.32) for _ in range(3)]
     for i in range(n):
         x, y = knots[i % 3]
         x, y = x + k.rng.gauss(0, 0.13), y + k.rng.gauss(0, 0.13)
         if math.hypot(x, y) > 0.56:
             continue
-        r = 0.007 + 0.050 * k.rng.random() ** 4
-        k.stone((x, y, max(0.0, top(x, y)) + r * 0.30), r, "rock" if i % 9 == 0 else "soil", (1, k.rng.uniform(0.65, 1), k.rng.uniform(0.5, 0.85)))
+        r = 0.0045 + 0.045 * k.rng.random() ** 6
+        k.stone((x, y, r * 0.22), r, "gravel" if i % 17 == 0 else "soil", (1, k.rng.uniform(0.65, 1), k.rng.uniform(0.5, 0.85)))
     for _ in range(2):
         x, y = scatter(k, 0.35)
         w = k.rng.random() * math.tau
@@ -547,8 +546,8 @@ def heap(k, n):
         x, y = k.rng.gauss(0, 0.36), 0.36 - 0.92 * q ** 0.8
         if abs(x) > 0.85 or (x / 0.95) ** 2 + (min(0, y) / 0.62) ** 2 > 0.98:
             continue
-        r = 0.010 + (0.020 + 0.085 * q) * k.rng.random() ** 3
-        k.stone((x, y, max(0.0, top(x, y)) + r * 0.22), r, "rock" if i % 8 == 0 else "soil", (1, k.rng.uniform(0.65, 1), k.rng.uniform(0.55, 0.9)))
+        r = 0.007 + (0.022 + 0.085 * q) * k.rng.random() ** 4
+        k.stone((x, y, max(0.0, top(x, y)) + r * 0.22), r, "gravel" if i % 23 == 0 else "soil", (1, k.rng.uniform(0.65, 1), k.rng.uniform(0.55, 0.9)))
 
 
 def shreds(k, plates, legs):
@@ -580,9 +579,9 @@ def puddle(k, bubbles):
     u, v = np.meshgrid(np.linspace(-1, 1, step), np.linspace(-1, 1, step))
     p = np.stack([u.ravel() * wide, v.ravel() * wide, 0 * u.ravel()], 1)
     a = np.arctan2(p[:, 1], p[:, 0])
-    edge = 0.66 + 0.13 * np.cos(a * 3 + seed) + 0.09 * np.cos(a * 5 + seed * 2) + 0.14 * C.fbm(p, 0.35, seed, 3)
+    edge = 0.60 + 0.34 * np.tanh(0.15 * np.cos(a * 3 + seed) + 1.1 * C.fbm(p, 0.42, seed, 4))
     t = np.clip((1 - np.hypot(u.ravel(), v.ravel()) / edge) / 0.16, 0, 1)
-    p[:, 2] = 0.020 * np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)) + 0.004 * C.fbm(p, 0.12, seed + 1, 3) * t - 0.055 * (t <= 0)
+    p[:, 2] = 0.013 * np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)) + 0.004 * C.fbm(p, 0.12, seed + 1, 3) * t - 0.055 * (t <= 0)
     fs = [q for j in range(step - 1) for i in range(step - 1) for q in [(j * step + i, j * step + i + 1, (j + 1) * step + i + 1, (j + 1) * step + i)] if any(t[w] > 0 for w in q)]
     k.add(p, fs, "pool", smooth=True)
     for i in range(bubbles):
@@ -616,7 +615,6 @@ def hair(k, count):
         if i % 5 == 0:  # a crumb of earth it has kept hold of
             q = k.rng.randrange(3, 8)
             k.stone(pts[q], k.rng.uniform(0.008, 0.022), "soil", (0.8, 0.8, 1))
-    patch(k, "soil", 0.40, -0.035, k.rng.randrange(999), 5, -0.06, 50)
 
 
 def warts(k, count):
@@ -656,8 +654,8 @@ C.KIT.update({
     "LK_sac_A": (91, 1, lambda k: sac(k, 6), 0, 0), "LK_sac_B": (92, 1, lambda k: sac(k, 4), 0, 0), "LK_sac_C": (94, 1, lambda k: sac(k, 9), 0, 0),
     "LK_root_A": (81, .5, lambda k: root(k, 5), 0, 0), "LK_root_B": (82, .5, lambda k: root(k, 3), 0, 0), "LK_root_C": (83, .5, lambda k: root(k, 7), 0, 0),
     # Litter (LairMesh.h lairLitter).
-    "LK_crumbs_A": (101, .5, lambda k: crumbs(k, 90), 0, 0), "LK_crumbs_B": (102, .5, lambda k: crumbs(k, 60), 0, 0), "LK_crumbs_C": (103, .5, lambda k: crumbs(k, 120), 0, 0),
-    "LK_heap_A": (111, 1, lambda k: heap(k, 170), 0, 0), "LK_heap_B": (112, 1, lambda k: heap(k, 120), 0, 0), "LK_heap_C": (113, 1, lambda k: heap(k, 210), 0, 0),
+    "LK_crumbs_A": (101, .5, lambda k: crumbs(k, 230), 0, 0), "LK_crumbs_B": (102, .5, lambda k: crumbs(k, 150), 0, 0), "LK_crumbs_C": (103, .5, lambda k: crumbs(k, 300), 0, 0),
+    "LK_heap_A": (111, 1, lambda k: heap(k, 420), 0, 0), "LK_heap_B": (112, 1, lambda k: heap(k, 300), 0, 0), "LK_heap_C": (113, 1, lambda k: heap(k, 520), 0, 0),
     "LK_shreds_A": (121, .5, lambda k: shreds(k, 4, 5), 0, 0), "LK_shreds_B": (122, .5, lambda k: shreds(k, 2, 9), 0, 0), "LK_shreds_C": (123, .5, lambda k: shreds(k, 6, 3), 0, 0),
     "LK_puddle_A": (131, .5, lambda k: puddle(k, 16), 0, 0), "LK_puddle_B": (132, .5, lambda k: puddle(k, 28), 0, 0), "LK_puddle_C": (133, .5, lambda k: puddle(k, 9), 0, 0),
     "LK_hair_A": (141, .5, lambda k: hair(k, 26), 0, 0), "LK_hair_B": (142, .5, lambda k: hair(k, 16), 0, 0), "LK_hair_C": (143, .5, lambda k: hair(k, 36), 0, 0),
@@ -717,6 +715,8 @@ def paint(m, kind, N, big):
         slick = n.ramp(cloud(0.11, 4), 0.50, 0.62)
         base = n.mix(n.math("MULTIPLY", slick, 0.40), base, (0.090, 0.098, 0.034))  # slime lying on it
         soil = n.math("MULTIPLY", n.ramp(cloud(0.07, 8, 0.7), 0.54, 0.66), n.math("MULTIPLY", up, 0.45))
+        if big < 1.2:  # on a small piece a stone of the scan would be a white speck
+            soil = n.math("MULTIPLY", soil, 0.3)
         base = n.mix(soil, base, n.mix(1.0, scan("rocks_ground_05", "color"), (0.42, 0.34, 0.27), "MULTIPLY"))
         rough = n.math("ADD", n.math("SUBTRACT", n.ramp(cloud(0.05, 7), 0.35, 0.65, 0.17, 0.38), n.math("MULTIPLY", slick, 0.12)), n.math("MULTIPLY", soil, 0.4), clamp=True)
         height = n.math("ADD", n.math("MULTIPLY", flow, 1.3), n.math("ADD", n.math("MULTIPLY", scan("Leather037", "height"), 0.55), n.math("MULTIPLY", soil, 0.5)))
@@ -728,8 +728,9 @@ def paint(m, kind, N, big):
         base = n.mix(n.math("MULTIPLY", n.ramp(cloud(0.018, 6, 0.6, (1, 1, 0.2)), 0.50, 0.64), 0.5), base, (0.330, 0.325, 0.185))
         if kind == "slime":
             base = n.mix(n.ramp(z.outputs[2], -0.28, 0.02, 0.0, 0.9), base, (0.040, 0.022, 0.021))
-        else:  # lying: thin at its edge, where the floor shows through, with grit and shell dust in it
-            base = n.mix(n.ramp(z.outputs[2], 0.004, 0.022, 0.85, 0.0), base, (0.070, 0.050, 0.028))
+        else:  # lying: dark with the floor under it, thin at its edge, with grit and shell dust in it
+            base = n.mix(0.72, base, (0.052, 0.048, 0.018))
+            base = n.mix(n.ramp(z.outputs[2], 0.002, 0.013, 0.9, 0.0), base, (0.050, 0.036, 0.020))
             base = n.mix(n.math("MULTIPLY", n.ramp(cloud(0.008, 5), 0.62, 0.70), 0.6), base, (0.055, 0.036, 0.020))
         rough = n.ramp(cloud(0.03, 6), 0.38, 0.62, 0.05, 0.16)
         height, depth = n.math("ADD", cloud(0.030, 6, 0.6, (1, 1, 0.25)), n.math("MULTIPLY", scan("Leather021", "height"), 0.3)), 0.004

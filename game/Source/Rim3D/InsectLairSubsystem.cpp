@@ -44,6 +44,7 @@ struct FLairBlockBuild
 	TArray<int32> Triangles;
 	TArray<int32> Film;  // of a growth: the thin skins between its tendons
 	bool bGrowth = false;
+	std::vector<colony::LairPiece> Litter;  // what lies about in the block, with its skin
 };
 
 namespace
@@ -207,6 +208,7 @@ void UInsectLairSubsystem::Reset()
 	PodCold.Reset();
 	Blocks.Reset();
 	Placed.Reset();
+	LitterKinds.Reset();
 	PropsSeen = 0;
 	Pending.Reset();  // what is still being worked out holds its own copy of the lair, and is dropped when done
 	BuiltSim = nullptr;
@@ -286,6 +288,7 @@ void UInsectLairSubsystem::StartBlock(int32 Index, const TSharedPtr<const colony
 	{
 		FBlockPair Out;
 		Out.Key = InsectLairSkin(colony::lairMesh(*Lair, Rect, InsectLairVoxel));
+		Out.Key->Litter = colony::lairLitter(*Lair, Rect);
 		if (bHide)
 		{
 			Out.Value = InsectLairGrown(colony::lairGrowth(*Lair, Rect, InsectLairGrowthVoxel));
@@ -532,6 +535,62 @@ void UInsectLairSubsystem::PlacePieces(const colony::Map& Map)
 	}
 }
 
+void UInsectLairSubsystem::PlaceLitter(FBlock& Block, const FLairBlockBuild& Build)
+{
+	constexpr float SeenCm = 4500.0f;
+	// What lay there before is shrunk away and its instance used again: taking one out would renumber the others.
+	for (const TPair<FString, int32>& Old : Block.Litter)
+	{
+		FLitterKind* Kind = LitterKinds.Find(Old.Key);
+		if (UInstancedStaticMeshComponent* Component = Kind ? Kind->Component.Get() : nullptr)
+		{
+			Component->UpdateInstanceTransform(Old.Value, FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), false, true, true);
+			Kind->Free.Add(Old.Value);
+			--Stats.Litter;
+		}
+	}
+	Block.Litter.Reset();
+	for (const colony::LairPiece& Piece : Build.Litter)
+	{
+		const FString Name = UTF8_TO_TCHAR(Piece.name.c_str());
+		FLitterKind* Kind = LitterKinds.Find(Name);
+		if (!Kind)
+		{
+			Kind = &LitterKinds.Add(Name);
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Buildings/%s/SM_%s.SM_%s"), *Name, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Mesh)
+			{
+				Kind->Component = NewPieces(Mesh, false, SeenCm);
+			}
+			else
+			{
+				++Stats.KindsMissing;
+				UE_LOG(LogInsectLair, Warning, TEXT("Insect lair: no mesh %s (run the lair-kit-art step); it is left out"), *Name);
+			}
+		}
+		UInstancedStaticMeshComponent* Component = Kind->Component.Get();
+		if (!Component)
+		{
+			continue;
+		}
+		// It lies with the floor. Its front came through the import turned to +Y, as the big pieces'.
+		const FQuat Lean = FQuat::FindBetweenNormals(FVector::UpVector, FVector(Piece.upX, Piece.upY, 1.0).GetSafeNormal());
+		const FTransform At(Lean * FRotator(0.0, Piece.yawDeg, 0.0).Quaternion(), FVector(Piece.x, Piece.y, Piece.z) * 100.0, FVector(Piece.scale, -Piece.scale, Piece.scaleUp));
+		int32 Instance = INDEX_NONE;
+		if (!Kind->Free.IsEmpty())
+		{
+			Instance = Kind->Free.Pop();
+			Component->UpdateInstanceTransform(Instance, At, false, true, true);
+		}
+		else
+		{
+			Instance = Component->AddInstance(At);
+		}
+		Block.Litter.Emplace(Name, Instance);
+		++Stats.Litter;
+	}
+}
+
 void UInsectLairSubsystem::UpdateLights(float DeltaTime)
 {
 	const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
@@ -703,6 +762,7 @@ void UInsectLairSubsystem::Tick(float DeltaTime)
 			Stats.Redrawn += Before[0] || Before[1] ? 1 : 0;
 			Stats.Blocks += Before[0] || Before[1] ? 0 : 1;
 			Block.Skin = Upload(*Build.Key);
+			PlaceLitter(Block, *Build.Key);
 			Block.Grown = Build.Value ? Upload(*Build.Value) : nullptr;
 			for (UProceduralMeshComponent* Old : Before)
 			{

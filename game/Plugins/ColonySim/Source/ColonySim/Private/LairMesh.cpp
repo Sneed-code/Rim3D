@@ -303,6 +303,15 @@ void lairPlaceSacs(const InsectLair& lair, std::vector<LairProp>& out) {
     }
 }
 
+float lairRoofAt(const InsectLair& lair, float x, float y) {
+    const LairColumn c{lair.floorAt(x, y), lair.ceilingAt(x, y), lair.in(x, y)};
+    float z = c.ceiling;
+    while (z < c.ceiling + 0.8f && lairMeshField(c, x, y, z) < 0.0f) {
+        z += 0.05f;
+    }
+    return z;
+}
+
 std::vector<LairPiece> lairPieces(const InsectLair& lair) {
     std::vector<LairPiece> out;
     out.reserve(lair.props().size());
@@ -330,7 +339,7 @@ std::vector<LairPiece> lairPieces(const InsectLair& lair) {
         const float high = lair.ceilingAt(p.x, p.y) - p.z;
         if (p.kind == LairPropKind::Strand || p.kind == LairPropKind::Root) {
             // Hangs from the ceiling: its top at the origin, a metre long as made; never into a walker's head.
-            q.z = p.z + high + 0.25f;
+            q.z = std::max(p.z + high, lairRoofAt(lair, p.x, p.y) + 0.02f);
             q.scaleUp = std::clamp((high - 2.1f) * (0.35f + 0.5f * static_cast<float>(p.seed % 97u) / 97.0f) + 0.25f, 0.3f, 5.0f);
         } else if (p.kind == LairPropKind::Resin) {
             // Grows up the wall and over: made 2.5 m tall.

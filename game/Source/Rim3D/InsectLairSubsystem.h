@@ -29,6 +29,7 @@ struct FInsectLairStats
 	int64 Triangles = 0;
 	int64 GrowthTriangles = 0;  // what the hive has grown over it
 	double SlowestUploadMs = 0.0;
+	int32 Litter = 0;        // small pieces underfoot
 	int32 Redrawn = 0;       // blocks drawn anew because somebody dug or tore something there
 	int32 PiecesGone = 0;    // broken
 	bool bGroundHidden = false;  // the overseer looks down into it
@@ -42,6 +43,7 @@ struct FInsectLairStats
  * - what the hive has grown over all that (`colony::lairGrowth`): a wet hide with ropes, tendons and films, on M_LairHide;
  * - what the hive put in it, from the lair kit (`colony::lairPieces`): eggs, cocoons, combs, resin, shells, bones, pods, roots;
  * - the boulders round its mouth;
+ * - the small stuff underfoot (`colony::lairLitter`): crumbled earth, bits of shell, slime puddles, hair roots;
  * - light: every pod glows, and the ones nearest to the camera have a real lamp in them.
  * What is dug away, torn off or broken in play (insect-lair.md "Everything breaks") goes from the picture the same second: only
  * the blocks the sim says have changed are worked out again, a few at a time.
@@ -80,6 +82,13 @@ private:
 		uint32 Version = 0;    // of the sim's block, as drawn or being worked out
 		bool bWorking = false;
 		TWeakObjectPtr<UProceduralMeshComponent> Skin, Grown;
+		TArray<TPair<FString, int32>> Litter;  // which instances of which small pieces lie in it
+	};
+	/** One kind of the small stuff underfoot: all of it in the lair, and the instances no block uses now. */
+	struct FLitterKind
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
+		TArray<int32> Free;
 	};
 	/** A piece somebody may break: which instance shows it, and its light. */
 	struct FPlaced
@@ -92,6 +101,7 @@ private:
 	void FindBlocks(const colony::InsectLair& Lair);
 	void StartBlock(int32 Index, const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe>& Lair);
 	void UpdateChanged(const colony::InsectLair& Lair);
+	void PlaceLitter(FBlock& Block, const FLairBlockBuild& Build);
 	void OnSimEvent(const colony::Event& Event);
 	UProceduralMeshComponent* Upload(const FLairBlockBuild& Build);
 	void PlacePieces(const colony::Map& Map);
@@ -115,6 +125,7 @@ private:
 	TArray<TPair<int32, TFuture<FBlockPair>>> Pending;
 	TArray<FBlock> Blocks;
 	TArray<FPlaced> Placed;
+	TMap<FString, FLitterKind> LitterKinds;
 	uint32 PropsSeen = 0;
 	FDelegateHandle EventHandle;
 	TArray<FVector> Pods;       // world places of the pods' light

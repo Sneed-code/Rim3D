@@ -336,7 +336,8 @@ bool InsectLair::plan(const LairRules& rules, uint64_t seed, const Land& land, C
                 easeEarth();
                 lairPlaceSacs(*this, props_);
                 for (LairProp& p : props_) {
-                    p.deep = in(p.x, p.y);
+                    p.deep = std::max(0.0f, in(p.x, p.y));
+                    p.held = (p.nx != 0.0f || p.ny != 0.0f) && behind(p) < 0.0f;
                 }
                 cut_.clear();
                 blocks_.assign(static_cast<size_t>(bounds_.sizeX / kLairBlock + 1) * static_cast<size_t>(bounds_.sizeY / kLairBlock + 1), 1u);
@@ -1230,6 +1231,16 @@ void InsectLair::dig(int x, int y) {
         }
     }
     touch(x, y);
+}
+
+// How far in from the wall the place is that a prop leans on: earth, until it is dug.
+float InsectLair::behind(const LairProp& p) const {
+    const float back = p.deep + 0.45f;
+    return in(p.x - p.nx * back, p.y - p.ny * back);
+}
+
+bool InsectLair::wallGone(size_t prop) const {
+    return prop < props_.size() && props_[prop].held && behind(props_[prop]) > 0.12f;
 }
 
 void InsectLair::breakProp(size_t prop) {
