@@ -45,7 +45,7 @@ template <class F> static void run(int n, F f) {
 
 int main(int argc, char** argv) {
     if (argc < 3) return 1;
-    const float seconds = argc > 3 ? std::strtof(argv[3], nullptr) : 3.0f, reach = argc > 4 ? std::strtof(argv[4], nullptr) : 4.5f;
+    const float perSecond = argc > 5 ? std::strtof(argv[5], nullptr) : 30.0f, seconds = argc > 3 ? std::strtof(argv[3], nullptr) : 3.0f, reach = argc > 4 ? std::strtof(argv[4], nullptr) : 4.5f;
     std::vector<Solid> solids; Heart = float3(0, 0, 0.5f);
     FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     char line[400];
@@ -128,6 +128,6 @@ int main(int argc, char** argv) {
         bool moved = false; for (int i = 0; i < Bodies; ++i) { const float3 go = BodySpeed(i) * Dt; if (length(go) > 0) moved = true; bodies[i].a.x += go.x; bodies[i].b.x += go.x; bodies[i].a.y += go.y; bodies[i].b.y += go.y; }
         if (moved) opening();
         t += Dt; ++steps; busy += std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
-        if (t + 0.0001f >= float(frame) / 30.0f) write();
+        if (t + 0.0001f >= float(frame) / perSecond) write();
     }
 }

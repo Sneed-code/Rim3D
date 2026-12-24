@@ -61,6 +61,8 @@ public:
 	bool Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, UTextureRenderTargetVolume& Look, UTextureRenderTargetVolume& More);
 
 	float GetAge() const { return Age; }
+	float GetReach() const { return Reach; }
+	const FVector2f& GetWind() const { return Wind; }
 	bool IsOver() const { return Age >= LiveGasPlan::Lasts; }
 	/** The box the textures show now. */
 	const FLiveGasBox& GetBox() const { return Shown; }

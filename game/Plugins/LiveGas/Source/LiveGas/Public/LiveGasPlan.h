@@ -13,10 +13,10 @@ namespace LiveGasPlan
 	inline constexpr int Cells = 128;
 	/** Coarser and coarser grids for the pressure: 128, 64, 32, 16, 8. */
 	inline constexpr int Levels = 5;
-	inline constexpr int Stages = 4;
-	inline constexpr float StageAt[Stages] = {0.0f, 0.075f, 0.80f, 2.0f};
-	/** Of the reach. */
-	inline constexpr float StageCell[Stages] = {0.0165f, 0.0250f, 0.0310f, 0.0385f};
+	inline constexpr int Stages = 6;
+	inline constexpr float StageAt[Stages] = {0.0f, 0.075f, 0.80f, 1.2f, 1.7f, 2.3f};
+	/** Of the reach. Little by little: each step a tenth, or the fire would go soft where the cells grow. */
+	inline constexpr float StageCell[Stages] = {0.0165f, 0.0250f, 0.0280f, 0.0315f, 0.0350f, 0.0385f};
 	inline constexpr float Lasts = 6.0f;
 
 	inline int StageOf(float T)
@@ -40,9 +40,37 @@ namespace LiveGasPlan
 		return -0.5f * static_cast<float>(Cells) * CellAt(T, Reach) + 0.5f * Wind * StageAt[StageOf(T)];
 	}
 
+	/** How long after the box grew the eye is let into the new room, seconds: never at once, or old smoke and dust jump into sight. */
+	inline constexpr float StageOpens[Stages] = {0.0f, 0.12f, 0.35f, 0.45f, 0.55f, 0.8f};
+
+	/** What may be seen of it then: round a middle that goes with the wind, metres out and up. It only ever grows smoothly. */
+	struct FVeil
+	{
+		float MidX = 0.0f, MidY = 0.0f;
+		float Rim = 0.0f, Top = 0.0f;
+	};
+	inline FVeil VeilAt(float T, float Reach, float WindX, float WindY)
+	{
+		const int S = StageOf(T);
+		const int Was = S > 0 ? S - 1 : 0;
+		const float U = S > 0 ? std::clamp((T - StageAt[S]) / StageOpens[S], 0.0f, 1.0f) : 1.0f;
+		const float In = U * U * (3.0f - 2.0f * U);
+		const float Wide = static_cast<float>(Cells) * Reach * (StageCell[Was] + (StageCell[S] - StageCell[Was]) * In);
+		const float Drift = 0.5f * (StageAt[Was] + (StageAt[S] - StageAt[Was]) * In);
+		return {WindX * Drift, WindY * Drift, 0.495f * Wide, Wide};
+	}
+
+	/** The size of the curls too small for the cells, metres. The same from first to last: tied to the cells they'd all change places
+	 *  when the box grows, and the whole fire would jump (sneed 12-24). */
+	inline float GrainOf(float Reach)
+	{
+		return 0.0270f * Reach;
+	}
+
+	/** Never longer than a frame at 60 a second, or it would be seen to move in steps. */
 	inline float StepAt(float T)
 	{
-		return T < 0.045f ? 1.0f / 240.0f : T < 0.25f ? 1.0f / 120.0f : (T < 1.5f ? 1.0f / 60.0f : 1.0f / 30.0f);
+		return T < 0.045f ? 1.0f / 240.0f : T < 0.25f ? 1.0f / 120.0f : 1.0f / 60.0f;
 	}
 
 	/** How often the pressure goes down through the grids and up again in one step. */

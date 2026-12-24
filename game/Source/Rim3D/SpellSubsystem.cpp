@@ -572,25 +572,26 @@ void USpellSubsystem::DrawGuide()
 	const colony::SpellCastView* Spell = FindMyCast();
 	const colony::AbilityDef* Def = DefOf(AimSlot);
 	const bool bChoosing = Def && Def->kind == colony::AbilityKind::Thunderbolt;
-	const bool bCalling = Spell && Spell->kind == static_cast<uint8>(colony::AbilityKind::Thunderbolt);
-	if (bChoosing || bCalling)
+	if (bChoosing)
 	{
-		// Only the ring on the ground, closing as it comes: nothing stands over the spot (sneed 12-24).
-		const FVector Spot = bCalling ? ToWorld(Spell->spotX, Spell->spotY, Spell->spotZ) : ToWorld(static_cast<float>(AimPoint.X), static_cast<float>(AimPoint.Y), static_cast<float>(AimPoint.Z));
-		const colony::SpellNumbers* Numbers = Def ? Sim.spells().numbers(Def->defName) : nullptr;
+		// Only a ring on the ground, for the eyes of whoever aims, and gone the moment they call it down (sneed 12-24): what shows the
+		// others where it will strike is the lightning itself.
+		const FVector Spot = ToWorld(static_cast<float>(AimPoint.X), static_cast<float>(AimPoint.Y), static_cast<float>(AimPoint.Z));
+		const colony::SpellNumbers* Numbers = Sim.spells().numbers(Def->defName);
 		FSpellGuide Guide;
 		Guide.Look = ESpellLook::Storm;
 		Guide.WideCm = 0.0f;
 		Guide.At = Spot;
-		Guide.RadiusCm = 100.0f * (bCalling ? Spell->radius : Numbers ? Sim.spells().radiusOf(*Numbers, 1.0f) : 2.4f);
-		Guide.Charge = bCalling ? Spell->power : 0.0f;
-		Guide.bReaches = bCalling || bSpotOk;
-		Guide.Strength = bCalling ? 1.0f : 0.8f;
+		Guide.RadiusCm = 100.0f * (Numbers ? Sim.spells().radiusOf(*Numbers, 1.0f) : 2.4f);
+		Guide.Charge = 0.0f;
+		Guide.bReaches = bSpotOk;
+		Guide.Strength = 0.8f;
 		Guides->Draw(TEXT("SpellStorm"), Guide);
 		++Stats.GuideFrames;
 		return;
 	}
-	if (!Spell || !Def || Spell->phase == static_cast<uint8>(colony::SpellPhase::Hands))
+	// The fire's way likewise: from when it lights till it is let go.
+	if (!Spell || !Def || Spell->phase == static_cast<uint8>(colony::SpellPhase::Hands) || Spell->phase == static_cast<uint8>(colony::SpellPhase::Throw))
 	{
 		return;
 	}

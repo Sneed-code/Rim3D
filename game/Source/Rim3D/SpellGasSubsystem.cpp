@@ -445,6 +445,11 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 	SetDaylight(*Material, FQuat::Identity);
 	Material->SetVectorParameterValue(TEXT("Low"), FLinearColor(Box.Low.X, Box.Low.Y, Box.Low.Z));
 	Material->SetScalarParameterValue(TEXT("Wide"), Box.Wide());
+	// Smoothly wider, whatever the box does: nothing drawn may jump when it grows.
+	const LiveGasPlan::FVeil Veil = LiveGasPlan::VeilAt(T, Fire.GetReach(), Fire.GetWind().X, Fire.GetWind().Y);
+	Material->SetVectorParameterValue(TEXT("Veil"), FLinearColor(Veil.MidX, Veil.MidY, Veil.Rim));
+	Material->SetScalarParameterValue(TEXT("VeilTop"), Veil.Top);
+	Material->SetScalarParameterValue(TEXT("Grain"), LiveGasPlan::GrainOf(Fire.GetReach()));
 	Material->SetScalarParameterValue(TEXT("Age"), T);
 	Material->SetScalarParameterValue(TEXT("Steps"), FMath::Clamp(GSpellGasSteps.GetValueOnGameThread() * 1.2f, 16.0f, 160.0f));
 	// The skin of a fuel fire cools to black soot in patches, more of it as it ages.

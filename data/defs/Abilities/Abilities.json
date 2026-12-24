@@ -17,7 +17,7 @@
     "source": "sneed 2026-12-24: 40 psy, 25 s, swells in one hand, released early it is smaller, at full size held 2 s at most, minor shockwave, major thermal damage.",
     "kind": "Fireball", "slot": 8, "icon": "item_fireball",
     "psy": 40, "cooldown": 25, "range": 35, "breakBlow": 12,
-    "spell": {"charge": 1.5, "hold": 2.0, "least": 0.15, "throwSteps": 6, "speed": 24, "lob": 28,
+    "spell": {"charge": 1.5, "hold": 2.0, "least": 0.15, "throwSteps": 10, "speed": 24, "lob": 28,
               "radius": [1.4, 4.5], "damage": [12, 36], "damageDef": "Fireball", "ball": [0.09, 0.30], "showsAt": 0.35},
     "ours": ["everything"]
   },
