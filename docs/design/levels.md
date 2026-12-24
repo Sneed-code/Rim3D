@@ -123,7 +123,9 @@ no levels):
 - **Doors** work upstairs as on the ground (their own region, opening, rooms).
 - These look across levels for their nearest target, counting each level between as `kLevelDetourM`
   = 10 m more (`levelDistSq`; ours): hauling to stockpiles, delivering materials, building frames,
-  taking buildings down, food to eat, and a bed to sleep in. Every other work scanner still looks only
+  taking buildings down, food to eat, a bed to sleep in, and looking after people: tending, rescue, sick beds,
+  feeding patients and prisoners, taking prisoners and talking to them (nobody bleeds out upstairs, or in the insect
+  lair once the insects near them are gone). Every other work scanner still looks only
   on the pawn's own level (`pos.level != at.level`) until a task needs it.
 
 ## Systems that are still ground-only
