@@ -16,5 +16,6 @@
   },
   "mapFeature": true,
   "note": "Something left behind in a place to explore that can be read: walk up to it. Not built by anyone."
- }
+ },
+ {"defName": "OrdoHistoria", "parent": "BuildingBase", "label": "Ordo Historia", "source": "ours (docs/design/story.md)", "size": [2, 2], "fillPercent": 1.0, "stats": {"flammability": 0}, "mapFeature": true, "use": {"label": "put your hand on the machine", "after": "she doesn't answer any more", "notYou": "nothing happens for anybody else's hand", "scene": "OrdoHistoria"}, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/OrdoHistoria/SM_OrdoHistoria.SM_OrdoHistoria", "turnEastWest": true}, "description": "The ship's teacher and record keeper, a robot made to look like a woman of forty-five, wired into her cabinet by the back of her collar. Her core has been cut into so often that it can't be repaired, moved or used in anything else.", "note": "In the wreck of the Long Mercy (sneed 2026-12-24). No hit points, so nothing breaks it; `use` keeps it from being taken apart. Drawn switched off, her head on her chest; the scene (data/defs/Scenes/OrdoHistoria.json) puts a copy with moving parts in its place."}
 ]

@@ -10923,6 +10923,76 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "OI_Textures"
+  },
+  "OrdoHistoria": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "OH_Textures"
+  },
+  "OrdoHistoria_Body": {
+   "kind": "building",
+   "from": "OrdoHistoriaParts",
+   "only": "Body",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "OH_Textures"
+  },
+  "OrdoHistoria_Head": {
+   "kind": "building",
+   "from": "OrdoHistoriaParts",
+   "only": "Head",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "OH_Textures"
+  },
+  "OrdoHistoria_EyeL": {
+   "kind": "building",
+   "from": "OrdoHistoriaParts",
+   "only": "EyeL",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "OH_Textures"
+  },
+  "OrdoHistoria_EyeR": {
+   "kind": "building",
+   "from": "OrdoHistoriaParts",
+   "only": "EyeR",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "OH_Textures"
+  },
+  "OrdoHistoria_Jaw": {
+   "kind": "building",
+   "from": "OrdoHistoriaParts",
+   "only": "Jaw",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "OH_Textures"
+  },
+  "OrdoHistoria_ArmR": {
+   "kind": "building",
+   "from": "OrdoHistoriaParts",
+   "only": "ArmR",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "OH_Textures"
+  },
+  "OrdoHistoria_ForearmR": {
+   "kind": "building",
+   "from": "OrdoHistoriaParts",
+   "only": "ForearmR",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "OH_Textures"
   }
  },
  "buildings": [
@@ -31029,6 +31099,110 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/OI_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OrdoHistoria",
+   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "OrdoHistoria",
+    "fbx": "assets/raw/codex/OrdoHistoria/OrdoHistoria_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OH_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OrdoHistoria",
+   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "OrdoHistoria_Body",
+    "fbx": "assets/raw/codex/OrdoHistoria_Body/OrdoHistoria_Body_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OH_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OrdoHistoria",
+   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "OrdoHistoria_Head",
+    "fbx": "assets/raw/codex/OrdoHistoria_Head/OrdoHistoria_Head_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OH_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OrdoHistoria",
+   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "OrdoHistoria_EyeL",
+    "fbx": "assets/raw/codex/OrdoHistoria_EyeL/OrdoHistoria_EyeL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OH_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OrdoHistoria",
+   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "OrdoHistoria_EyeR",
+    "fbx": "assets/raw/codex/OrdoHistoria_EyeR/OrdoHistoria_EyeR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OH_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OrdoHistoria",
+   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "OrdoHistoria_Jaw",
+    "fbx": "assets/raw/codex/OrdoHistoria_Jaw/OrdoHistoria_Jaw_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OH_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OrdoHistoria",
+   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "OrdoHistoria_ArmR",
+    "fbx": "assets/raw/codex/OrdoHistoria_ArmR/OrdoHistoria_ArmR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OH_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OrdoHistoria",
+   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "OrdoHistoria_ForearmR",
+    "fbx": "assets/raw/codex/OrdoHistoria_ForearmR/OrdoHistoria_ForearmR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OH_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

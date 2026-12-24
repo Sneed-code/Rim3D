@@ -376,6 +376,8 @@ public:
     void stepQuestPlaces();
     bool startQuest(uint32_t id, std::string& error);
     bool canStart(const Quest& quest, std::string& why) const;
+    // The story's word on what is open yet (talents, things to use), on the colony's own map or on another one of its.
+    void shareStory(const Sim& home);
     void shareThreat(const Sim& home);             // another map of the colony's: threats there follow the colony's level and settings
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.

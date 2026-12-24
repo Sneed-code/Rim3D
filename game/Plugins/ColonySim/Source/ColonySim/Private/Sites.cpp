@@ -531,6 +531,11 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
         return false;
     }
 
+    SitePlanWants wants;
+    for (const SiteAsk::Use& use : ask.uses) {
+        wants.uses.push_back(SitePlanWants::Use{use.id, use.thing, use.room});
+    }
+    wants.extraClues = static_cast<int>(std::count_if(ask.clues.begin(), ask.clues.end(), [](const SiteAsk::Clue& c) { return c.extra; }));
     // A few plans, the first that fits; each later pass takes worse ground.
     CellPos at;
     std::vector<CellPos> tunnel;
@@ -539,14 +544,14 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
     for (int pass = 0; own != nullptr && pass <= 3 && !found; ++pass) {
         for (int i = 0; i < 3 && !found; ++i) {
             const uint64_t draw = splitMix64(seed ^ (0x706C616EULL + static_cast<uint64_t>(i)));
-            plan = makeSitePlan(defs, *kind, draw);
+            plan = makeSitePlan(defs, *kind, draw, wants);
             found = !plan.rooms.empty() && findGround(plan, g, draw, 0.0f, 1.0e9f, pass, at, tunnel, own);
         }
     }
     for (int pass = kind->text("layout") == "Lab" ? -1 : 0; pass <= 3 && !found; ++pass) {
         for (int i = 0; i < 3 && !found; ++i) {
             const uint64_t draw = splitMix64(seed ^ (0x706C616EULL + static_cast<uint64_t>(i)));
-            plan = makeSitePlan(defs, *kind, draw);
+            plan = makeSitePlan(defs, *kind, draw, wants);
             found = !plan.rooms.empty() && findGround(plan, g, draw, ask.minDistanceM, ask.maxDistanceM, pass, at, tunnel);
         }
     }
@@ -737,6 +742,9 @@ void SiteSystem::raise(const SitePlan& plan, CellPos at, const std::vector<CellP
         if (made == kNoEntity) {
             continue;
         }
+        if (!p.use.empty()) {
+            state_.sites.back().uses.push_back(SiteUse{p.use, p.def, CellPos{at.x + p.cell.x, at.y + p.cell.y, 0}, p.rot, made, false});
+        }
         if (p.source && source == kNoEntity) {
             source = made;
         }
@@ -837,13 +845,22 @@ void SiteSystem::tell(Site& site, const SiteAsk& ask, const SitePlan& plan, Cell
                std::any_of(site.clues.begin(), site.clues.end(), [&](const SiteClue& o) { return o.cell == c; }) ||
                std::any_of(site.items.begin(), site.items.end(), [&](const SiteItem& o) { return o.cell == c; });
     };
+    const size_t main = static_cast<size_t>(std::count_if(ask.clues.begin(), ask.clues.end(), [](const SiteAsk::Clue& c) { return !c.extra; }));
+    size_t mains = 0;
+    size_t extras = 0;
     for (size_t i = 0; i < ask.clues.size(); ++i) {
         SiteClue clue;
         clue.id = ask.clues[i].id;
         clue.title = ask.clues[i].title;
         clue.text = ask.clues[i].text;
-        const size_t n = ask.clues.size();
-        const CellPos from = place(plan.clues[n == 1 ? spots - 1 : i * (spots - 1) / (n - 1)]);
+        CellPos from;
+        if (ask.clues[i].extra) {
+            from = place(plan.extra.empty() ? plan.clues[extras % spots] : plan.extra[extras % plan.extra.size()]);
+            ++extras;
+        } else {
+            from = place(plan.clues[main == 1 ? spots - 1 : mains * (spots - 1) / (main - 1)]);
+            ++mains;
+        }
         clue.cell = from;
         std::vector<CellPos> queue{from};
         for (size_t k = 0; k < queue.size() && k < 400; ++k) {
@@ -874,7 +891,7 @@ void SiteSystem::tell(Site& site, const SiteAsk& ask, const SitePlan& plan, Cell
 void SiteSystem::say(const char* what, const Site& site, const std::string& id, CellPos cell) {
     Event e;
     const std::string name = what;
-    e.type = name == "entered" ? EventType::SiteEntered : name == "clue" ? EventType::SiteClueRead : name == "item" ? EventType::SiteItemTaken : name == "claimed" ? EventType::SiteClaimed : EventType::SiteCleared;
+    e.type = name == "entered" ? EventType::SiteEntered : name == "clue" ? EventType::SiteClueRead : name == "item" ? EventType::SiteItemTaken : name == "claimed" ? EventType::SiteClaimed : name == "used" ? EventType::SiteThingUsed : EventType::SiteCleared;
     const Def* kind = kindDef(*sim_.defs_, site.kind);
     e.def = kind != nullptr ? sim_.defs_->idOf(kind->kind(), site.kind) : DefId{};
     e.cell = cell;
@@ -1286,6 +1303,129 @@ void SiteSystem::watchItems(Site& site) {
     }
 }
 
+// ---- Things to use ------------------------------------------------------------------------------------------------------
+
+void SiteSystem::standUse(SiteUse& use) {
+    const DefId def = sim_.defs_->idOf("Things", use.thing);
+    use.entity = def.valid() ? sim_.things_->spawn(def, use.cell, 1, use.rot) : kNoEntity;
+    if (use.entity != kNoEntity) {
+        sim_.things_->registry().emplace_or_replace<Unowned>(use.entity);
+    }
+}
+
+void SiteSystem::watchUses(Site& site) {
+    for (SiteUse& use : site.uses) {
+        if (!use.used && !sim_.things_->spawned(use.entity)) {
+            standUse(use);  // blown up or dug out: what a quest needs can't be lost
+        }
+    }
+}
+
+void SiteSystem::addUse(Site& site, const SiteAsk::Use& wanted) {
+    if (std::any_of(site.uses.begin(), site.uses.end(), [&](const SiteUse& u) { return u.id == wanted.id; })) {
+        return;
+    }
+    const Def* what = sim_.defs_->find("Things", wanted.thing);
+    if (what == nullptr) {
+        return;
+    }
+    const Map& map = sim_.map_;
+    const int w = std::max(1, static_cast<int>(what->numberAt("size", 0, 1.0)));
+    const int h = std::max(1, static_cast<int>(what->numberAt("size", 1, 1.0)));
+    const auto open = [&](CellPos c) { return map.inBounds(c) && map.walkable(c) && map.buildingAt(c) == kNoEntity && !map.isDoor(c); };
+    // Anywhere in its rooms, the innermost first, with a row free all round so nothing is shut off; else without that row.
+    for (const int ring : {1, 0}) {
+        for (size_t i = site.rooms.size(); i > 0; --i) {
+            const CellRect& r = site.rooms[i - 1].rect;
+            for (int y = r.minY; y + h <= r.minY + r.sizeY; ++y) {
+                for (int x = r.minX; x + w <= r.minX + r.sizeX; ++x) {
+                    bool fits = true;
+                    for (int cy = y - ring; cy < y + h + ring && fits; ++cy) {
+                        for (int cx = x - ring; cx < x + w + ring && fits; ++cx) {
+                            fits = open(CellPos{cx, cy, 0});
+                        }
+                    }
+                    if (!fits) {
+                        continue;
+                    }
+                    SiteUse use{wanted.id, wanted.thing, CellPos{x, y, 0}, Rot4::South, kNoEntity, false};
+                    standUse(use);
+                    if (use.entity != kNoEntity) {
+                        site.uses.push_back(std::move(use));
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
+bool SiteSystem::usable(Entity pawn, Entity thing, std::string& label, std::string& error) const {
+    for (const Site& site : state_.sites) {
+        for (const SiteUse& use : site.uses) {
+            if (use.entity != thing || thing == kNoEntity) {
+                continue;
+            }
+            const Def* what = sim_.defs_->find("Things", use.thing);
+            label = what != nullptr ? what->text("use.label", "use the " + what->label()) : std::string("use it");
+            if (use.used) {
+                error = what != nullptr ? what->text("use.after", "there is nothing more it can do") : std::string();
+                return true;
+            }
+            error = useGate_ ? useGate_(site.key, use.id) : std::string();
+            const Colonist* who = sim_.things_->registry().try_get<Colonist>(pawn);
+            if (error.empty() && (who == nullptr || !who->protagonist)) {
+                error = what != nullptr ? what->text("use.notYou", "this one is for you to do yourself") : std::string();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SiteSystem::use(Entity pawn, Entity thing, std::string& error) {
+    std::string label;
+    if (!usable(pawn, thing, label, error)) {
+        error = "there is nothing to use there";
+        return false;
+    }
+    if (!error.empty()) {
+        return false;
+    }
+    entt::registry& reg = sim_.things_->registry();
+    for (Site& site : state_.sites) {
+        for (SiteUse& use : site.uses) {
+            if (use.entity != thing) {
+                continue;
+            }
+            use.used = true;
+            // Before the middle of its front, an arm's length away, so that whatever is shown of it starts from the same place.
+            const Footprint* foot = reg.try_get<Footprint>(thing);
+            Position* at = reg.try_get<Position>(pawn);
+            if (foot != nullptr && at != nullptr) {
+                const CellRect r = foot->rect();
+                const int d = static_cast<int>(use.rot);
+                const float x = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f + static_cast<float>(kSitesDx[d]) * (static_cast<float>(r.sizeX) * 0.5f + 0.5f);
+                const float y = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f + static_cast<float>(kSitesDy[d]) * (static_cast<float>(r.sizeY) * 0.5f + 0.5f);
+                const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), r.level};
+                if (sim_.map_.inBounds(c) && sim_.map_.walkable(c)) {
+                    at->x = x;
+                    at->y = y;
+                }
+                if (Posture* posture = reg.try_get<Posture>(pawn); posture != nullptr) {  // looking at it
+                    posture->facingX = static_cast<float>(-kSitesDx[d]);
+                    posture->facingY = static_cast<float>(-kSitesDy[d]);
+                }
+            }
+            say("used", site, use.id, use.cell);
+            sim_.events_.back().thing = thing;
+            sim_.events_.back().target = pawn;
+            return true;
+        }
+    }
+    return false;
+}
+
 void SiteSystem::spotTraps(const Site& site) {
     // Defense.cpp lets nobody of a side that knows a trap spring it; here the player's people get to know them.
     const Rules r = rules();
@@ -1369,6 +1509,7 @@ void SiteSystem::step() {
         if (site.stocked) {
             watchItems(site);
         }
+        watchUses(site);
         if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt) {
             site.returnAt = 0;  // whoever held it wants it back
             std::string ignored;
@@ -1444,7 +1585,8 @@ bool SiteSystem::claim(CellPos cell, std::string& error) {
     entt::registry& reg = sim_.things_->registry();
     std::vector<Entity> theirs;
     for (const auto [e, thing, pos] : reg.view<const Thing, const Position>().each()) {
-        if (thing.def != r.record && sitesIn(site.rect, cellOf(pos)) && reg.any_of<Unowned, SiteStock, Rigged>(e)) {
+        const bool kept = std::any_of(site.uses.begin(), site.uses.end(), [entity = e](const SiteUse& u) { return u.entity == entity; });
+        if (thing.def != r.record && !kept && sitesIn(site.rect, cellOf(pos)) && reg.any_of<Unowned, SiteStock, Rigged>(e)) {
             theirs.push_back(e);
         }
     }
@@ -1575,6 +1717,11 @@ void SiteSystem::hashState(StateHasher& h) const {
             text(c.id);
             h.add(c.read);
         }
+        for (const SiteUse& u : s.uses) {
+            text(u.id);
+            h.add(entt::to_integral(u.entity));
+            h.add(u.used);
+        }
     }
     for (const SitePromise& p : state_.asked) {
         text(p.ask.key);
@@ -1595,8 +1742,24 @@ bool Sim::askSite(const SiteAsk& ask, std::string& error) {
         return false;
     }
     std::vector<SitePromise>& asked = sites_->stateForAsks().asked;
-    for (const SitePromise& p : asked) {
+    for (SitePromise& p : asked) {
         if (p.ask.key == ask.key) {
+            // Asked for before the quest wanted something used there (an older save): that is put in now.
+            for (const SiteAsk::Use& use : ask.uses) {
+                if (std::any_of(p.ask.uses.begin(), p.ask.uses.end(), [&](const SiteAsk::Use& u) { return u.id == use.id; })) {
+                    continue;
+                }
+                p.ask.uses.push_back(use);
+                Sim* map = world_ == nullptr || p.tile == world_->startTile() ? this : otherMap(p.tile);
+                if (map == nullptr || !p.built) {
+                    continue;
+                }
+                for (Site& s : map->sites_->sitesForQuests()) {
+                    if (s.key == ask.key) {
+                        map->sites_->addUse(s, use);
+                    }
+                }
+            }
             return true;
         }
     }
@@ -1612,6 +1775,13 @@ bool Sim::askSite(const SiteAsk& ask, std::string& error) {
         const DefId def = defs_->idOf("Things", item.thing);
         if (!def.valid() || defs_->get(def).text("category") != "Item") {
             error = "no item '" + item.thing + "' to put there";
+            return false;
+        }
+    }
+    for (const SiteAsk::Use& use : ask.uses) {
+        const DefId def = defs_->idOf("Things", use.thing);
+        if (!def.valid() || !defs_->get(def).has("use")) {
+            error = "nothing to use called '" + use.thing + "' to put there";
             return false;
         }
     }
@@ -1735,6 +1905,12 @@ std::optional<SiteStatus> Sim::siteByKey(const std::string& key) const {
                     out.itemsTaken.push_back(i.id);
                 }
             }
+            for (const SiteUse& u : s.uses) {
+                out.uses.push_back(u.id);
+                if (u.used) {
+                    out.used.push_back(u.id);
+                }
+            }
         }
         return out;
     }
@@ -1784,7 +1960,7 @@ void Sim::buildAskedSites(int tile, Sim& map) {
 void Sim::relaySiteEvents(const Sim& map) {
     const DefId record = defs_->idOf("Things", "SiteRecord");
     for (const Event& e : map.events()) {
-        const bool ours = e.type == EventType::SiteEntered || e.type == EventType::SiteClueRead || e.type == EventType::SiteItemTaken ||
+        const bool ours = e.type == EventType::SiteEntered || e.type == EventType::SiteClueRead || e.type == EventType::SiteItemTaken || e.type == EventType::SiteThingUsed ||
                           e.type == EventType::SiteCleared || e.type == EventType::SiteClaimed || (e.type == EventType::Letter && e.def == record);
         if (ours) {
             Event here = e;

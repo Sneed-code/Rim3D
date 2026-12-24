@@ -77,6 +77,8 @@ powers and leaves room for our own spells and rituals later.
   one of the people it took.
 - **The Cold Primer.** Lessons played to everyone who crosses between stars frozen, so that nobody wakes ignorant. It is why
   a woman with no memory of herself knows what a Remnant is.
+- **The Ordo Historia.** The machine that plays the Primer on a big ship: records, lessons, manners. It is given a woman's body
+  because sleepers wake calmer to a face. The one on the *Long Mercy* had most of her core pulled out before the crash.
 - **Sleeper shards.** Fragments of a Sleeper's mind, found in vaults and ruins. Priceless, a little
   frightening, and needed for the most advanced machines.
 - **The Black Spires.** Things in the deep places that were built by neither people nor Sleepers.

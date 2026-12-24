@@ -28,11 +28,51 @@
     "text": "PANEL WOKEN BY TOUCH. DISTRESS CALL SENT.\n\nReceiver: not the rescue service. Receiver: VIGIL, all stations.\nMessage: Forward section down. Subject not in its pod.\n\nPod launch record: 41 pods away before the break. Pod 213 away first, eleven seconds before anyone gave the order. Rear section tracked falling separately. Position stored."
   },
   {
-    "defName": "Log_ColdDeck_Orders", "source": "ours", "label": "sealed orders", "kind": "log", "chapter": 3, "from": "The Vigil, rear section", "date": "6611",
+    "defName": "Log_ColdDeck_Orders", "source": "ours", "label": "sealed orders", "kind": "log", "chapter": 4, "from": "The Vigil, rear section", "date": "6611",
     "text": "To the officer commanding. The Sleepers dream, so we stay awake. You know the words, and now you will see why we say them.\n\nThe subject was an ordinary person until a Sleeper reached out and changed it. That is the only thing any Sleeper has done since the Hush. We do not know what it was made for.\n\nKeep it cold. Do not speak to it. Do not tell it what it is. Deliver it to the Still House."
   },
   {
-    "defName": "Log_ColdDeck_Medical", "source": "ours", "label": "cold deck record", "kind": "log", "chapter": 3, "from": "Warden-surgeon Oban Tace, the cold deck", "date": "6629 and 6650",
+    "defName": "Log_ColdDeck_Medical", "source": "ours", "label": "cold deck record", "kind": "log", "chapter": 4, "from": "Warden-surgeon Oban Tace, the cold deck", "date": "6629 and 6650",
     "text": "6629. The subject opened its eyes today at a body temperature that should stop a heart. It looked at each of us in turn. Then it went back to sleep by itself.\n\n6650. Awake again. The bones have knitted denser than last time. It asked me one question, in my mother's voice: are we nearly there?\n\nAn hour later the ship began to turn."
+  },
+  {
+    "defName": "Log_LongMercy_Ordo", "source": "ours", "label": "the lesson that wasn't finished", "kind": "record", "chapter": 3, "from": "The Ordo Historia, record room", "date": "6650",
+    "text": "The ship's teacher is still in her chair. She calls herself the Ordo Historia. She counts her sleepers up to two hundred and twelve, stops, and starts again, and she asked which one you were.\n\nEvery morning for thirty-nine years a man with a key took the day before out of her. He always said sorry. He missed one lesson, played every night to a single pod: Lie still.\n\nShe has stopped playing that. She wouldn't be carried out."
+  },
+  {
+    "defName": "Pad_LongMercy_Galley", "source": "ours", "label": "galley notes", "kind": "pad", "chapter": 3, "from": "Dorrit Vane, second cook", "date": "6619",
+    "text": "Fourth year of my watch. One more and I go back in the pod and some other fool peels.\n\nFeeding nine. Eight of ours, and the one from the sealed deck who comes up at six before anybody's about. Porridge, no salt, eats it standing, washes his own bowl. I asked what he does down there. He said filing.\n\nFlour 40 kg. Onions gone soft again. He asked if I ever hear the lessons when I'm under. I said everybody does, that's what they're for. He put his spoon down and went without finishing."
+  },
+  {
+    "defName": "Pad_LongMercy_Fault", "source": "ours", "label": "fault report 118", "kind": "pad", "chapter": 3, "from": "R. Sallow, ship's electrician", "date": "6633",
+    "text": "FAULT: Teaching unit in the record room draws 3 amps over its rating between 2200 and 0400. Every other pod line is quiet then. All 3 amps go to one line. The line isn't on my drawing.\n\nFAULT 2: Unit counts the pods aloud. Stops at 212. Starts again.\n\nACTION: Asked to open it up. Was told no.\n\nREASON GIVEN: \"The count is correct.\"\n\nI didn't say the count was wrong."
+  },
+  {
+    "defName": "Pad_LongMercy_Nurse", "source": "ours", "label": "ward round", "kind": "pad", "chapter": 3, "from": "Nurse Imke Astley, ward 2", "date": "6640",
+    "text": "Eleven years qualified and nobody on this ship is ill.\n\nI've been through sixty files on my own time. Sixty people with the same blood pressure, to the point. Bed 14 is down as a double amputee. I looked. He's got both legs, and a tan.\n\nThey'll be woken at the other end and told they're cured, I suppose. I don't know what we'll be told."
+  },
+  {
+    "defName": "Pad_LongMercy_PodRow", "source": "ours", "label": "notice, pod row F", "kind": "pad", "chapter": 3, "from": "Screwed to the wall by the pods", "date": "6611",
+    "text": "IF YOU WAKE EARLY\n\nDo not open the lid. Do not knock. Breathe slowly and wait for a member of staff.\n\nYou may hear a voice. This is the lesson and it is good for you.\n\n[Scratched into the paint, low down, from the floor side:]\n\nwho tells it what to say"
+  },
+  {
+    "defName": "Pad_LongMercy_Lesson", "source": "ours", "label": "a lesson, printed out", "kind": "pad", "chapter": 3, "from": "Folded small, behind a locker", "date": "no date",
+    "text": "COLD PRIMER, ON PEOPLES, PART 2. ORDERS OF THE CONCORD\n\nThe Concord keeps orders to do its work. The janissaries fight. The assessors weigh the tithe. The wardens of the cold look after those who sleep between stars.\n\nThere is one more order. You will know its people by their manners. If they have asked you to come with them, you have already been very helpful, and there is nothing you need to pack.\n\n[In pen:] Last copy with this page in it. They're pulling it from the machine on Thursday."
+  },
+  {
+    "defName": "Pad_LongMercy_World", "source": "ours", "label": "survey card", "kind": "pad", "chapter": 3, "from": "Chart locker, the bridge", "date": "Printed 6598",
+    "text": "FRAY WORLD, TROPICAL. NO LANDING PLANNED.\n\nOne coast with lights on it: the Seven Shores, held by the Concord. Thalassa is the largest and has a working spaceport, which it charges for.\n\nInland: clans, free holds, a trading compact that can't agree on a coin. Pirates in the islands. Two old factory sites still making war machines for nobody.\n\nHills marked with a cross have Chitinids under them. The surveyor has marked nineteen and written \"and the rest\"."
+  },
+  {
+    "defName": "Pad_LongMercy_Letter", "source": "ours", "label": "letter, not sent", "kind": "pad", "chapter": 3, "from": "Pod 88, taped inside the lid", "date": "6611",
+    "text": "Pia,\n\nBy the time I'm there you'll be older than your gran. They've explained it twice and I still counted it on my fingers. Seventy-one, if you've kept off the pipe.\n\nMy great-gran remembered the day the Sleepers stopped talking. She was six. She said the bakery had a panel by the door that told you how the bread was coming along, and that morning it said nothing, and the baker stood there with his hand on it like it was a horse. That was the whole world ending, she said. A man stroking a wall.\n\nI've left you the good pan."
+  },
+  {
+    "defName": "Pad_LongMercy_Remnant", "source": "ours", "label": "insurance form", "kind": "pad", "chapter": 3, "from": "The hold, inside a crate lid", "date": "6609",
+    "text": "CLAIM: Loss of 1 (one) farm, 14 (fourteen) persons.\n\nCAUSE: Remnant.\n\nDID THE INSURED PROVOKE THE MACHINES? They were asleep in the top field when my grandfather bought it. We ploughed round them. We ploughed round them for fifty years. This spring the new lad went in a straight line.\n\nDECISION: Refused. See clause 9, \"Known neighbours\"."
+  },
+  {
+    "defName": "Pad_LongMercy_Key", "source": "ours", "label": "notes on the back of a door", "kind": "pad", "chapter": 3, "from": "Behind the record room door, in small neat pencil", "date": "6611 to 6650",
+    "text": "6611. Took out yesterday. It asked if I had slept well.\n\n6612. Took out yesterday. It says good morning before I reach the door. It ought not to know there are mornings.\n\n6630. Hands not what they were. Went too deep and it lost the word for rain. I told it the word. Then I had to take that out.\n\n6641. It asked how long I had been doing this. I said not long.\n\n6650. Didn't go in today. Sat outside and listened to her count."
   }
 ]

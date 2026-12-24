@@ -19,7 +19,10 @@
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home", "fromStart": true,
         "minDistanceM": 130, "maxDistanceM": 230, "guards": "ShipSecurity",
-        "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon"]
+        "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon",
+          "Pad_LongMercy_Galley", "Pad_LongMercy_Fault", "Pad_LongMercy_Nurse", "Pad_LongMercy_PodRow", "Pad_LongMercy_Lesson",
+          "Pad_LongMercy_World", "Pad_LongMercy_Letter", "Pad_LongMercy_Remnant", "Pad_LongMercy_Key"],
+        "uses": [{ "id": "ordo", "thing": "OrdoHistoria", "room": "record" }]
       }
     ],
     "steps": [
@@ -40,7 +43,31 @@
     "notes": "One or two scouts early on; as strong as a fair quest if that is more. All numbers ours."
   },
   {
-    "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 3, "after": "Story_LongMercy", "weight": 0, "inOrder": true,
+    "defName": "Story_OrdoHistoria", "source": "ours", "label": "the voice in the wreck", "questType": "Story", "story": true, "chapter": 3, "after": "Story_LongMercy", "weight": 0, "inOrder": true,
+    "text": "The beacon took its power from somewhere, and it wasn't the engines. One small room in the wreck of the Long Mercy is still drawing current, and it isn't on the deck plan.",
+    "sites": [
+      {
+        "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home",
+        "minDistanceM": 130, "maxDistanceM": 230, "guards": "ShipSecurity",
+        "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon",
+          "Pad_LongMercy_Galley", "Pad_LongMercy_Fault", "Pad_LongMercy_Nurse", "Pad_LongMercy_PodRow", "Pad_LongMercy_Lesson",
+          "Pad_LongMercy_World", "Pad_LongMercy_Letter", "Pad_LongMercy_Remnant", "Pad_LongMercy_Key"],
+        "uses": [{ "id": "ordo", "thing": "OrdoHistoria", "room": "record" }]
+      }
+    ],
+    "steps": [
+      { "goal": "Use", "label": "Find the dark room in the wreck and put your own hand on the machine in it", "site": "story.long_mercy", "use": "ordo",
+        "notYet": "it has no power: find out what happened to the ship first" }
+    ],
+    "rewards": [],
+    "effort": 1,
+    "talentPoints": 1,
+    "doneLogs": ["Log_LongMercy_Ordo"],
+    "doneText": "You can learn talents now. You have 1 talent point to spend, on the talents page of your character.",
+    "notes": "sneed 2026-12-24: the quest after investigating the ship is where talents open and the first point comes, even at level 1. The machine is the Ordo Historia, an AI in a robot woman's body with a corrupted core that can't be put to use; touching it plays the scene data/defs/Scenes/OrdoHistoria.json, which can be skipped. docs/design/story.md."
+  },
+  {
+    "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 4, "after": "Story_OrdoHistoria", "weight": 0, "inOrder": true,
     "text": "The rear half of the Long Mercy holds the sealed deck where the subject was kept. It came down a few days' travel away, and war machines have moved in.",
     "sites": [
       {
@@ -56,7 +83,7 @@
     "rewards": [],
     "effort": 3,
     "doneText": "The Vigil hunts whatever the Sleepers touch. Their subject was a person once, until a Sleeper changed it. They never wrote down a name.",
-    "notes": "The trail of who sent the ship leads on to chapter 4 (docs/design/story.md), not built yet."
+    "notes": "The trail of who sent the ship leads on to chapter 5 (docs/design/story.md), not built yet."
   },
   {
     "defName": "Place_InsectLair", "side": true, "source": "ours", "label": "the hole in the ground", "questType": "Story", "story": true, "weight": 0, "inOrder": true,

@@ -113,3 +113,10 @@ video memory, once, for every place together.
 A cleared place can become the colony's (`Sim::submit(ClaimPlaceCommand)`), and every known place is marked on the small map and the
 world map. Quests that send people to these places are drawn by rules: [world-quests.md](world-quests.md) has all three. A quest
 can also ask for people held there (`SiteAsk` captives) and change how many guards wait (`Sim::changeSiteGuards`).
+
+## Things to use at a place
+
+`uses` of a site (story.md, [scenes.md](scenes.md)): `id`, `thing`, `room`. The generator stands the thing against a wall of a room
+with that role, with clear floor in front and to its left, and never mirrors such a plan. The main character walks up and uses
+it (`HandsOnKind::Use`), or a right click sends her; the site sends `SiteThingUsed`. It can't be taken apart, and comes back if it is
+lost.

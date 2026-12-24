@@ -685,7 +685,7 @@ void USimSubsystem::HandleEvents()
 		{
 			// What happens at a place to explore comes with the colony's events too (Sites.h): once is enough.
 			const bool bTold = Event.type == colony::EventType::SiteEntered || Event.type == colony::EventType::SiteClueRead ||
-				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteCleared || Event.type == colony::EventType::SiteClaimed ||
+				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteThingUsed || Event.type == colony::EventType::SiteCleared || Event.type == colony::EventType::SiteClaimed ||
 				(Event.type == colony::EventType::Letter && Record.valid() && Event.def == Record);
 			if (!bTold)
 			{

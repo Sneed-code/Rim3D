@@ -27,6 +27,7 @@
 
 #include "BuildingSubsystem.h"
 #include "FacilityPanel.h"
+#include "FilmSubsystem.h"
 #include "FlyModeSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
@@ -216,7 +217,7 @@ AOverseerPawn* UOverseerSubsystem::GetOverseerPawn() const
 
 bool UOverseerSubsystem::IsOverseerActive() const
 {
-	return (bActive || bUiOverDirect) && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld());
+	return (bActive || bUiOverDirect) && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UOverseerSubsystem::IsUiOverDirectView() const
@@ -226,7 +227,7 @@ bool UOverseerSubsystem::IsUiOverDirectView() const
 
 bool UOverseerSubsystem::IsOverseerCamera() const
 {
-	return bActive && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld());
+	return bActive && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UOverseerSubsystem::MakeCameraPawn()

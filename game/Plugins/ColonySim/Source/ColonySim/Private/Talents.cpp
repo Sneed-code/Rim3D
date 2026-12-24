@@ -45,6 +45,8 @@ TalentRules TalentRules::read(const DefDatabase& defs) {
     r.maxPoints = std::max(0, static_cast<int>(rules->integer("maxPoints", r.maxPoints)));
     r.hpPerLevel = std::max(0.0, rules->number("hpPerLevel", r.hpPerLevel));
     r.traitPointsPerLevel = std::max(0, static_cast<int>(rules->integer("traitPointsPerLevel", r.traitPointsPerLevel)));
+    r.unlockedBy = rules->text("unlockedBy");
+    r.lockedText = rules->text("lockedText", "You can't learn talents yet.");
     r.minFactor = rules->number("minFactor", r.minFactor);
     r.killSteps = talentSteps(rules->number("killSeconds", r.killSteps / kTalentStepsPerSecond));
     r.stillSteps = std::max(1, talentSteps(rules->number("stillSeconds", r.stillSteps / kTalentStepsPerSecond)));
@@ -142,6 +144,11 @@ int TalentSystem::pointsEarned(Entity pawn) const {
     return n;
 }
 
+int TalentSystem::bonusPoints(Entity pawn) const {
+    const TalentState* s = state(pawn);
+    return s != nullptr ? s->bonusPoints : 0;
+}
+
 int TalentSystem::pointsSpent(Entity pawn) const {
     const TalentState* s = state(pawn);
     int spent = 0;
@@ -201,6 +208,28 @@ bool TalentSystem::addXp(Entity pawn, int64_t amount, std::vector<Event>& events
     return true;
 }
 
+bool TalentSystem::addPoints(Entity pawn, int count, std::vector<Event>& events, std::string& error) {
+    if (!eligible(pawn)) {
+        error = "only the protagonist has talents";
+        return false;
+    }
+    if (count <= 0) {
+        error = "talent points must be more than zero";
+        return false;
+    }
+    TalentState& s = states_[pawn];
+    for (int i = 0; i < count; ++i) {
+        ++s.bonusPoints;
+        Event event;
+        event.type = EventType::TalentPoint;
+        event.thing = pawn;
+        event.def = things_.registry().get<Thing>(pawn).def;
+        event.amount = static_cast<float>(pointsFree(pawn));
+        events.push_back(std::move(event));
+    }
+    return true;
+}
+
 void TalentSystem::applyLevel(Entity pawn, bool mark) {
     if (Health* health = things_.registry().try_get<Health>(pawn)) {
         const float want = eligible(pawn) ? static_cast<float>(hpFactor(pawn)) : 1.0f;
@@ -214,6 +243,10 @@ void TalentSystem::applyLevel(Entity pawn, bool mark) {
 bool TalentSystem::spend(Entity pawn, const std::string& talent, std::string& error) {
     if (!eligible(pawn)) {
         error = "only the protagonist has talents";
+        return false;
+    }
+    if (shut()) {
+        error = rules_.lockedText;
         return false;
     }
     const TalentDef* t = find(talent);
@@ -446,6 +479,7 @@ void TalentSystem::hashState(StateHasher& h) const {
         }
         h.add(static_cast<uint64_t>(pawn));
         h.add(s.xp);
+        h.add(s.bonusPoints);
         h.add(static_cast<uint64_t>(s.ranks.size()));
         for (const auto& [name, rank] : s.ranks) {
             h.add(name.data(), name.size());

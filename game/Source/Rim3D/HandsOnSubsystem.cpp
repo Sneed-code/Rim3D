@@ -312,7 +312,7 @@ void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 		{
 			LastCommand = Bridge.Submit(colony::HandsOnCommand{Pawn, colony::HandsOnMode::Work, Target.Thing, Target.Cell});
 			++Stats.CommandsSent;
-			bInteracting = Plan.kind != colony::HandsOnKind::PickUp;
+			bInteracting = Plan.kind != colony::HandsOnKind::PickUp && Plan.kind != colony::HandsOnKind::Use;
 			WorkKind = Plan.kind;
 			bWorkSeen = false;
 			WorkSentStep = Bridge.GetCurrentSnapshot().steps;
@@ -745,7 +745,7 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 				else if (Plan.ok())
 				{
 					ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.95f, 0.55f, 1.0f));
-					HandsText(Plan.kind == colony::HandsOnKind::Sleep ? FString::Printf(TEXT("%s   %s"), *Key, *Label)
+					HandsText(Plan.kind == colony::HandsOnKind::Sleep || Plan.kind == colony::HandsOnKind::Use ? FString::Printf(TEXT("%s   %s"), *Key, *Label)
 																	 : FString::Printf(TEXT("%s   hold: %s"), *Key, *Label));
 				}
 				else

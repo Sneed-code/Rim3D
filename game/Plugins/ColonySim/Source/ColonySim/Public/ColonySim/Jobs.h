@@ -201,7 +201,8 @@ inline bool jobIsRising(const Job& job) {
 
 // What the controlled colonist would do with its hands on a target (JobSystem::planHandsOn).
 // Sleep: a bed, slept in by pressing (SleepCommand, not HandsOnCommand): the player's night skip.
-enum class HandsOnKind : uint8_t { None, Mine, Chop, Cut, Harvest, Build, Deliver, PickUp, Sleep, Butcher, Grave };
+// Use: a quest's thing at a place to explore (Sites.h), done the moment it is pressed.
+enum class HandsOnKind : uint8_t { None, Mine, Chop, Cut, Harvest, Build, Deliver, PickUp, Sleep, Butcher, Grave, Use };
 
 struct HandsOnPlan {
     HandsOnKind kind = HandsOnKind::None;
@@ -498,6 +499,9 @@ public:
     // Hard workers work faster, fast learners learn faster, a great memory forgets slower (docs/design/traits.md).
     void setTraits(const TraitBook* traits) { traits_ = traits; }
     // Times every work speed: worn armour's weight (docs/design/armour.md). Unset: 1.
+    // Things at a place to explore that are used once (SiteSystem::usable, SiteSystem::use): the prompt, and the doing.
+    using UsableThing = std::function<bool(Entity pawn, Entity thing, std::string& label, std::string& error)>;
+    void setUsable(UsableThing ask, std::function<bool(Entity, Entity, std::string&)> act) { usable_ = std::move(ask); useThing_ = std::move(act); }
     void setGearWorkFactor(std::function<float(Entity)> f) { gearWorkFactor_ = std::move(f); }
     // What a department's head adds to research (which doesn't count gear); every other work has it in the gear factor.
     void setLeadFactor(std::function<float(Entity)> f) { leadFactor_ = std::move(f); }
@@ -1158,6 +1162,8 @@ private:
     std::function<bool(Entity, Entity)> bedPreferred_;
     InspirationSystem* inspirations_ = nullptr;
     const TraitBook* traits_ = nullptr;
+    UsableThing usable_;
+    std::function<bool(Entity, Entity, std::string&)> useThing_;
     std::function<float(Entity)> gearWorkFactor_;
     std::function<float(Entity)> leadFactor_;
     const TalentSystem* talents_ = nullptr;  // build speed and carrying capacity (docs/design/talents.md)

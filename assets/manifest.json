@@ -109,6 +109,15 @@
       "reinstall": "copy the finished models from the project files qkc8rh/models/ to Rim3D_Codex, or run tools/lab_grave/make.py again"
     },
     {
+      "name": "Ordo Historia scans (ambientCG, MakeHuman)",
+      "source": "https://ambientcg.com, the surfaces named in tools/story/ordo.py and tools/worker_mechs/kit.py, 2k JPG; head and hands: MakeHuman's base.obj, default weights and four body targets, https://github.com/makehumancommunity/makehuman",
+      "licence": "CC0 (public domain), both",
+      "version": "as downloaded 2026-12-24",
+      "installedTo": "baked into the GLBs of Rim3D_Codex/<Name>/ (not in Git), then the usual codex-models and codex-art steps",
+      "usedFor": "the Ordo Historia, her chair and cabinet (docs/design/scenes.md)",
+      "reinstall": "unpack 9fzws3/ordo-models.tar.gz (project files) into Rim3D_Codex, or run tools/story/make.sh again"
+    },
+    {
       "name": "Stuff textures (ambientCG, Poly Haven)",
       "source": "https://ambientcg.com and https://polyhaven.com, surfaces listed in assets/stuff_textures.json (wood: Poly Haven wood_planks; Bricks089, Bricks083, Bricks100, Bricks066, Marble012, MetalPlates014, MetalPlates004), 2k JPG colour, DirectX normal and roughness maps downloaded by tools/stuff_textures.py",
       "licence": "CC0 (public domain)",

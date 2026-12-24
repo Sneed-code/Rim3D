@@ -14,6 +14,7 @@
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
+#include "FilmSubsystem.h"
 #include "HorizonSubsystem.h"
 #include "KeyBindings.h"
 #include "OrdersSubsystem.h"
@@ -152,7 +153,7 @@ bool UFlyModeSubsystem::CanStart() const
 	}
 	const UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
 	const UCrashIntroSubsystem* Intro = World->GetSubsystem<UCrashIntroSubsystem>();
-	if ((Hud && (Hud->IsMainMenuOpen() || Hud->IsPregameColony())) || (Intro && Intro->IsPlaying()))
+	if ((Hud && (Hud->IsMainMenuOpen() || Hud->IsPregameColony())) || (Intro && Intro->IsPlaying()) || UFilmSubsystem::IsFilming(World))
 	{
 		return false;
 	}

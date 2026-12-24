@@ -126,6 +126,12 @@ REFERENCES = [
     ("Quests", "steps[].clues[]", "StoryLogs"),
     ("Quests", "sites[].clues[]", "StoryLogs"),
     ("Quests", "sites[].items[].thing", "Things"),
+    ("Quests", "sites[].uses[].thing", "Things"),
+    ("Things", "use.scene", "Scenes"),
+    ("Scenes", "shots[].lines[].voice", "SoundCues"),
+    ("Scenes", "sounds[].cue", "SoundCues"),
+    ("Scenes", "shots[].cues[].sound", "SoundCues"),
+    ("Rules", "unlockedBy", "Quests"),
     ("Scenarios", "story", "Quests"),
     ("Incidents", "hediff", "Hediffs"),
     ("Incidents", "faction", "Factions"),
@@ -631,6 +637,9 @@ def main() -> int:
         reload_problems, reload_cues = check_gun_reloads(defs_by_kind)
         problems.extend(reload_problems)
         used = used | reload_cues
+        for _, scene in defs_by_kind.get("Scenes", {}).values():  # filmed scenes (docs/design/scenes.md)
+            for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice"):
+                used = used | set(walk(scene, path.split(".")))
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
 

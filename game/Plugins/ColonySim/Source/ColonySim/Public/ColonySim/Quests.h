@@ -112,9 +112,16 @@ struct StorySiteAsk {
         std::string id;  // StoryLogs defName
         std::string title;
         std::string text;
+        bool extra = false;  // no step needs it read
+    };
+    struct Use {
+        std::string id;
+        std::string thing;  // a Things def with `use`
+        std::string room;   // the role of the room it stands in
     };
     std::vector<Item> items;
     std::vector<Clue> clues;
+    std::vector<Use> uses;
 };
 
 struct StorySiteState {
@@ -129,6 +136,8 @@ struct StorySiteState {
     bool cleared = false;
     std::vector<std::string> cluesRead;
     std::vector<std::string> itemsTaken;
+    std::vector<std::string> uses;  // things to use that stand there, and those that have been used
+    std::vector<std::string> used;
 };
 
 // One step of a Story quest as the player sees it.
@@ -255,6 +264,11 @@ public:
     void setSites(SiteMaker maker, SiteReader reader) { siteMaker_ = std::move(maker); siteReader_ = std::move(reader); }
     void setHomeCounter(HomeCounter counter) { homeCounter_ = std::move(counter); }
     void setXpGiver(XpGiver giver) { xpGiver_ = std::move(giver); }
+    using PointGiver = std::function<void(int count)>;                                      // talent points, to her as well
+    void setPointGiver(PointGiver giver) { pointGiver_ = std::move(giver); }
+    bool hasStory() const { return !story_.empty(); }
+    // Why something at a place can't be used yet, for a thing a `Use` step of the story is about; empty when it can.
+    std::string whyNotUse(const std::string& site, const std::string& use) const;
     // The scenario's first chapter (a Quests defName; empty for no story). It begins on the first step of the clock, also in
     // a save from before there was a story.
     void setStory(std::string first);
@@ -307,6 +321,8 @@ private:
     float rollPoints(int effort);
     float pointsFor(int effort, float roll) const;
     void foundPlaces();
+    void beginNext();
+    void gatherLogs();
     bool makeOffer(const Def& def, const ErrandDue* again, uint32_t& id, std::string& error);
     bool pay(const Quest& quest);
     bool payAt(const Quest& quest, CellPos at);
@@ -350,6 +366,7 @@ private:
     SiteReader siteReader_;
     HomeCounter homeCounter_;
     XpGiver xpGiver_;
+    PointGiver pointGiver_;
     ErrandSystem* errands_ = nullptr;
     std::function<bool()> busy_;
     std::vector<Event>* events_ = nullptr;

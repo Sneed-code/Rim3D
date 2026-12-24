@@ -761,6 +761,9 @@ void QuestSystem::step() {
     if (now() % kStoryFoundSeconds == 0) {
         foundPlaces();
     }
+    if (now() % kStoryCheckSeconds == 0) {
+        gatherLogs();
+    }
     uint32_t finishedStory = 0;
     // Once a game second is plenty: every deadline here is minutes long at least.
     for (Quest& quest : state_.quests) {
