@@ -269,6 +269,7 @@ public:
             for (const bool first : {true, false}) {
                 for (size_t k = 0; k < program.size(); ++k) {
                     const TownGenJson& item = program[k];
+                    if (townGenFlag(item, "gap")) continue;
                     const int count = k < counts_.size() ? counts_[k] : townGenTier(item, "count", tier_, 1);
                     const bool pair = pattern == "Axis" && townGenFlag(item, "pair");
                     const int own = std::min(count, pair ? 2 : 1);
@@ -290,6 +291,7 @@ public:
         for (const TownGenHouse& h : houses_) {
             if (!townGenFlag(rulesOf(h.preset), "open")) path(h);
         }
+        gaps(program);
         lots();
         fields();
         things();
@@ -312,6 +314,7 @@ private:
         std::vector<int> all(program.size(), 0);
         double shares = 0.0;
         for (size_t i = 0; i < program.size(); ++i) {
+            if (townGenFlag(program[i], "gap")) continue;  // takes what the houses leave, so the town is no larger for it
             all[i] = townGenTier(program[i], "count", tier_, 1);
             base_ += townGenFlag(program[i], "bare") ? 0 : all[i];
             shares += townGenNum(program[i], "share", 0.0);
@@ -592,6 +595,57 @@ private:
         const auto [sx, sy] = townGenDoorstep(h.box, facing);
         lane(sx, sy);
         houses_.push_back(std::move(h));
+    }
+
+    // The open ground between the houses is used too: allotments, paddocks, wood yards, one of each kind in turn, wherever
+    // there is room for them and off the lanes. No room, none.
+    void gaps(const TownGenJson& program) {
+        if (!program.is_array()) return;
+        std::vector<std::pair<size_t, int>> left;
+        for (size_t i = 0; i < program.size(); ++i) {
+            if (const int n = townGenFlag(program[i], "gap") ? townGenTier(program[i], "count", tier_, 1) : 0; n > 0) left.push_back({i, n});
+        }
+        while (!left.empty()) {
+            for (size_t k = 0; k < left.size();) {
+                if (gap(program[left[k].first]) && --left[k].second > 0) {
+                    ++k;
+                } else {
+                    left.erase(left.begin() + static_cast<std::ptrdiff_t>(k));
+                }
+            }
+        }
+    }
+
+    bool gap(const TownGenJson& item) {
+        TownGenBox best;
+        TownGenLot bestLot;
+        char bestFacing = 0;
+        float bestScore = -1.0e9f;
+        const std::string preset = townGenText(item, "preset");
+        for (int tries = 0; tries < 400; ++tries) {
+            const char facing = "SENW"[rng_.below(4)];
+            const TownGenLot lot = lotOf(item);
+            TownGenBox b = boxOf(lot, facing);
+            const int spanX = wall_.w - 2 - b.w, spanY = wall_.h - 2 - b.h;
+            if (spanX <= 0 || spanY <= 0) continue;
+            b.x = wall_.x + 1 + static_cast<int>(rng_.below(static_cast<uint32_t>(spanX)));
+            b.y = wall_.y + 1 + static_cast<int>(rng_.below(static_cast<uint32_t>(spanY)));
+            if (!clear(b, 1)) continue;
+            const float cx = static_cast<float>(b.x) + static_cast<float>(b.w) * 0.5f, cy = static_cast<float>(b.y) + static_cast<float>(b.h) * 0.5f;
+            // The larger the better, near the middle first, two of a kind not side by side.
+            float score = static_cast<float>(b.w * b.h) * 0.08f - 0.2f * std::hypot(cx - static_cast<float>(squareX_), cy - static_cast<float>(squareY_));
+            for (const TownGenHouse& h : bare_) {
+                if (h.preset == preset) score -= 0.8f * std::max(0.0f, 24.0f - std::hypot(cx - static_cast<float>(h.box.x) - static_cast<float>(h.box.w) * 0.5f, cy - static_cast<float>(h.box.y) - static_cast<float>(h.box.h) * 0.5f));
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = b;
+                bestLot = lot;
+                bestFacing = facing;
+            }
+        }
+        if (bestFacing != 0) add(item, bestLot, best, bestFacing);
+        return bestFacing != 0;
     }
 
     void place(const TownGenJson& item, const std::string& pattern) {
@@ -1341,7 +1395,7 @@ bool townPlanSound(const DefDatabase& defs, const TownPlan& plan, std::string& w
         return false;
     }
     for (const TownGenJson& item : townGenAt(style, "program")) {
-        if (townGenTier(item, "count", townGenInt(j, "tier", 0), 1) > 0 && built[townGenText(item, "preset")] == 0) {
+        if (!townGenFlag(item, "gap") && townGenTier(item, "count", townGenInt(j, "tier", 0), 1) > 0 && built[townGenText(item, "preset")] == 0) {
             why = "no room for " + townGenText(item, "preset");
             return false;
         }

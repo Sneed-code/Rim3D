@@ -26,7 +26,7 @@ Planning a full town takes 2 to 6 seconds in the cloud (once, when the town is f
 ## What a town is made of
 
 sneed, 2026-12-24: a town "has buildings etc of varied purpose function", colony things too where its craft allows. One list for everybody,
-`data/defs/Rules/TownPurposes.json`: 45 purposes, each with a block for every level of craft that has it (`count` for towns of 14, 24, 38 and 60 houses, `share` for
+`data/defs/Rules/TownPurposes.json`: 49 purposes, each with a block for every level of craft that has it (`count` for towns of 14, 24, 38 and 60 houses, `share` for
 filling up). A style only says its `level`, its own things for the list's `$Names` (`words`), and what to `skip` or have `more` of.
 
 - **Tribal**: small home, home, long family house, smallholding, market, trading house, tailor's, butcher's, bakehouse, cookhouse, tavern, washhouse, smithy, joiner's yard, tannery, pottery, warehouse, granary, barn, pens, timber shed, healer's house, barracks, guardhouse, lockup, meeting house of the dead, graveyard, store of the old things, well, lean-to.
@@ -38,6 +38,7 @@ What a purpose says: size, how near the middle it stands (`ring`), storeys, how 
 
 - **Neighbours differ**: every house rolls its length, depth, roof steepness, wall and roof cloth, crown, yard and lean-to; the planner marks down a place where a house
   of the same purpose already stands near (`alike`).
+- **Gaps**: a purpose with `gap` (allotment, paddock, wood yard, drying ground) takes the open ground the houses leave, off the lanes. The town is no larger for it, and no room is no fault.
 - **Work**: orders name the purpose (`preset`), so ploughs come from the smithy and bread from the bakery, by the town brain and jobs that were already there.
 - **Counts**: too many kinds for a small town trims the most numerous kind first, never the last of a kind.
 - **Cost**: shared pieces for every people (`TP_*`, `tools/towns/trades.py`, about 105: wells, stalls, forge and bottle kiln, racks, signs, chimneys, posts, three fences, graves, reed

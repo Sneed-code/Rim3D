@@ -2846,6 +2846,252 @@
     }
    },
    {
+    "id": "allotment",
+    "label": "allotment",
+    "kind": "Shed",
+    "bare": true,
+    "gap": true,
+    "relax": false,
+    "garden": true,
+    "frontage": [
+     6,
+     12
+    ],
+    "depth": [
+     5,
+     8
+    ],
+    "things": [
+     {
+      "things": [
+       "TP_Butt",
+       "$Jar",
+       "TP_Barrels"
+      ],
+      "count": [
+       1,
+       2
+      ],
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TW_Baskets",
+       "TP_Hive",
+       "TP_Sacks"
+      ],
+      "count": 1,
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      2,
+      4,
+      7,
+      12
+     ]
+    },
+    "Industrial": {
+     "count": [
+      2,
+      3,
+      4,
+      7
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      2,
+      3,
+      5
+     ]
+    }
+   },
+   {
+    "id": "paddock",
+    "label": "paddock",
+    "kind": "Barn",
+    "bare": true,
+    "gap": true,
+    "relax": false,
+    "frontage": [
+     10,
+     16
+    ],
+    "depth": [
+     8,
+     11
+    ],
+    "fence": "$Fence",
+    "things": [
+     {
+      "things": [
+       "TP_Trough"
+      ],
+      "count": 1
+     },
+     {
+      "things": [
+       "TP_HayRick"
+      ],
+      "count": [
+       1,
+       2
+      ],
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TP_Coop",
+       "TP_Sacks"
+      ],
+      "count": 1,
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      2,
+      4
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "id": "wood_yard",
+    "label": "wood yard",
+    "kind": "Shed",
+    "bare": true,
+    "gap": true,
+    "relax": false,
+    "trodden": true,
+    "frontage": [
+     6,
+     10
+    ],
+    "depth": [
+     5,
+     7
+    ],
+    "things": [
+     {
+      "things": [
+       "TP_Lumber"
+      ],
+      "count": [
+       1,
+       2
+      ],
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TW_WoodPile"
+      ],
+      "count": [
+       2,
+       3
+      ],
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TP_SawHorse"
+      ],
+      "count": 1
+     },
+     {
+      "things": [
+       "$Heap"
+      ],
+      "count": 1,
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      2,
+      4
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      2,
+      3,
+      5
+     ]
+    }
+   },
+   {
+    "id": "drying_ground",
+    "label": "drying ground",
+    "kind": "Shed",
+    "bare": true,
+    "gap": true,
+    "relax": false,
+    "trodden": true,
+    "frontage": [
+     6,
+     8
+    ],
+    "depth": [
+     5,
+     6
+    ],
+    "things": [
+     {
+      "things": [
+       "TW_DryingRack"
+      ],
+      "count": [
+       2,
+       3
+      ]
+     },
+     {
+      "things": [
+       "TP_WashTub",
+       "TW_Baskets"
+      ],
+      "count": [
+       1,
+       2
+      ],
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      2,
+      3,
+      5
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   {
     "id": "graveyard",
     "label": "graveyard",
     "kind": "Shed",

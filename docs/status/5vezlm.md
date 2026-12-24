@@ -8,7 +8,7 @@ Design: [race-towns.md](../design/race-towns.md).
 - **Towns**: one full town of 60 houses each, the first within 40 tiles of the start on the home world, and two or three outposts. Eight new styles, about 250 new `RT_*` pieces, 17 new things.
 - **`lineage` on a faction**: raiders, guests, traders, guards and townspeople are of that race.
 - **Hit boxes**: `visual.size` of a lineage now scales height in the sim, so impids and delvers are as small to hit as they look (also reach, eye height, swimming depth).
-- **What towns are made of** (all styles, clans, raiders and the Party Line too): 45 purposes by level of craft in `Rules/TownPurposes.json`, with yards, fences, lean-tos, signs and
+- **What towns are made of** (all styles, clans, raiders and the Party Line too): 49 purposes by level of craft in `Rules/TownPurposes.json`, with yards, fences, lean-tos, signs and
   their own workshops; about 105 shared `TP_*` pieces, 44 things in `Things/TownTrades.json`. See [faction-towns.md](../design/faction-towns.md) "What a town is made of".
 - Fixed on the way: a colonist sent past the map's edge and called back to a far cell walked against the near edge for ever. A game saved in the seconds after a visitor or raider walked off the map could not be loaded; a loaded game kept no roof marks; the railway ran through the races' towns.
 - Fixed on the way: "the the Third Shift are hostile".

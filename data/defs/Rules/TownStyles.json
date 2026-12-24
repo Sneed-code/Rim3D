@@ -1133,7 +1133,8 @@
      "Smoke": "TR_Crown_Smoke",
      "Chimney": "TR_Crown_Smoke",
      "Wreck": []
-    }
+    },
+    "spread": 0.85
    },
    "ClanGentle": {
     "base": "Clan",
@@ -4943,7 +4944,7 @@
      "Wreck": "TW_Wreck",
      "Awning": "PR_Awn_Tarp"
     },
-    "spread": 1.3,
+    "spread": 1.12,
     "post": "TP_PostSteel",
     "beam": "TP_BeamSteel",
     "skip": [
