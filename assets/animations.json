@@ -1085,6 +1085,20 @@
       "source": "project files Mocap/clean/RepairMachine/RepairMachine.fbx"
     },
     {
+      "name": "ExecSword",
+      "fbx": "game/Saved/Mocap/ExecSword/ExecSword.fbx",
+      "loop": false,
+      "comment": "The longsword's first cut with living legs (tools/executions/sword.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecSword/ExecSword.fbx"
+    },
+    {
+      "name": "ExecSpear",
+      "fbx": "game/Saved/Mocap/ExecSpear/ExecSpear.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_96_spear_finish) made into the spear execution (tools/executions/spear.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecSpear/ExecSpear.fbx"
+    },
+    {
       "name": "DigSpade",
       "fbx": "game/Saved/Mocap/DigSpade/DigSpade.fbx",
       "loop": true,

@@ -126,7 +126,7 @@ void UExecutionSubsystem::Beat(const colony::Event& Event)
 	{
 		// Beside the spine at the lowest ribs, on the side the spear comes from.
 		const FVector Ribs = Mesh->GetBoneLocation(TEXT("spine_02"));
-		At = Ribs + (Killer->GetActorLocation() - Ribs).GetSafeNormal2D() * 9.0 * Victim->GetBodyScale() + FVector(0.0, 0.0, 8.0);
+		At = Ribs + (Killer->GetActorLocation() - Ribs).GetSafeNormal2D() * 13.0 * Victim->GetBodyScale() + FVector(0.0, 0.0, 8.0);
 	}
 	else if (bOutOfIt)
 	{
@@ -315,15 +315,15 @@ void UExecutionSubsystem::UpdateHeldDown(float DeltaTime)
 	}
 	if (!Held.bFoot)
 	{
-		// Held where it lies, whichever way it turns there: a foot is no nail.
+		// The foot is between the shoulder blades. Held where it lies, whichever way it turns there: a foot is no nail.
 		Held.bFoot = true;
 		Limp->WakeAllRigidBodies();
-		FootHold->GrabComponentAtLocation(Limp, TEXT("spine_01"), Limp->GetBoneLocation(TEXT("spine_01")));
+		FootHold->GrabComponentAtLocation(Limp, TEXT("spine_03"), Limp->GetBoneLocation(TEXT("spine_03")));
 	}
 	if (Held.bSpearWanted && !Held.bSpear)
 	{
 		Held.bSpear = true;
-		SpearHold->GrabComponentAtLocation(Limp, TEXT("spine_03"), Held.SpearAt);
+		SpearHold->GrabComponentAtLocation(Limp, TEXT("spine_01"), Held.SpearAt);
 	}
 	if (Held.Lift >= 0.0f)
 	{
@@ -337,9 +337,9 @@ void UExecutionSubsystem::UpdateHeldDown(float DeltaTime)
 		return;
 	}
 	// Arms push at the ground, legs kick, the head comes up: one of them at a time, weaker once the spear is in. Looks only.
-	static const FName Limbs[] = {TEXT("lowerarm_l"), TEXT("calf_r"), TEXT("head"), TEXT("lowerarm_r"), TEXT("calf_l"), TEXT("spine_03")};
+	static const FName Limbs[] = {TEXT("lowerarm_l"), TEXT("calf_r"), TEXT("head"), TEXT("lowerarm_r"), TEXT("calf_l"), TEXT("pelvis")};
 	const FName Limb = Limbs[FMath::RandHelper(UE_ARRAY_COUNT(Limbs))];
-	const double Force = ExecStruggle * (Held.bSpearWanted ? FMath::Max(0.25, 1.0 - 0.35 * Held.Seconds) : 1.0) * (Limb == FName(TEXT("spine_03")) ? 0.5 : 1.0);
+	const double Force = ExecStruggle * (Held.bSpearWanted ? FMath::Max(0.25, 1.0 - 0.35 * Held.Seconds) : 1.0) * (Limb == FName(TEXT("pelvis")) ? 0.5 : 1.0);
 	FVector Push = FMath::VRand();
 	Push.Z = 0.35 + 0.5 * FMath::Abs(Push.Z);
 	Limp->AddImpulse(Push.GetSafeNormal() * Force, Limb, true);

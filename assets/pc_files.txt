@@ -2867,3 +2867,5 @@
 6708077	{codex}/WG_Textures/T_WG_Wheel_Normal.png	dprq3q/wagons-pack.tar.gz
 2477373	{codex}/WG_Textures/T_WG_Wheel_ORM.png	dprq3q/wagons-pack.tar.gz
 4024	{codex}/WG_facts.json	dprq3q/wagons-pack.tar.gz
+2795852	game/Saved/Mocap/ExecSword/ExecSword.fbx	Mocap/clean
+3285516	game/Saved/Mocap/ExecSpear/ExecSpear.fbx	Mocap/clean

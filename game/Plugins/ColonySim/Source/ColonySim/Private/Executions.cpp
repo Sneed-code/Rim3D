@@ -29,7 +29,7 @@ constexpr float kExecFeet = 0.85f;
 constexpr float kExecBeside = 0.55f;   // the killer's middle from the line of a body it walks round
 constexpr float kExecCreep = 0.1f;     // how fast the clip goes on while the killer lingers
 constexpr float kExecRibs = 0.33f;     // the lowest ribs from the middle of the neck, along the back
-constexpr float kExecFlank = 0.10f;    // and the spot beside them, from the spine toward the killer
+constexpr float kExecFlank = 0.13f;    // and the spot beside them, from the spine toward the killer
 constexpr float kExecBack = 0.20f;     // how high a back is, lying down
 constexpr int kExecHeld = 3;           // steps a hold lasts: renewed every step, gone soon after
 
@@ -510,9 +510,11 @@ bool Executions::planFor(Entity killer, Entity victim, const ExecutionMove& move
         p.faceY = std::sin(a);
         p.hit = land.at;
         // Beside the spine, on the killer's side of it.
-        const float along = p.faceX * neck.headX + p.faceY * neck.headY;
-        const float sx = -(p.faceX - neck.headX * along);
-        const float sy = -(p.faceY - neck.headY * along);
+        const float bx = -(p.faceX * land.ahead - p.faceY * land.right);  // from the spot back to where it stands
+        const float by = -(p.faceY * land.ahead + p.faceX * land.right);
+        const float along = bx * neck.headX + by * neck.headY;
+        const float sx = bx - neck.headX * along;
+        const float sy = by - neck.headY * along;
         const float l = std::max(0.01f, execLength(sx, sy));
         execPlace(nx + sx / l * flank, ny + sy / l * flank, p.faceX, p.faceY, -land.ahead * size, -land.right * size, p.x, p.y);
         const float d = execLength(p.x - me.x, p.y - me.y);

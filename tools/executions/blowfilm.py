@@ -69,7 +69,7 @@ SPEAR = a.clip == "Motion_Exec_SpearLong"
 [wall_at(*w) for w in ((5.5, .12), (7.5, -1.35))]
 L, BUTT = 1.1, .20
 if SPEAR:
-    arm = [solid("haft", [(-.9, .010, .010), (-.895, .0150, .0150)] + [(-.88 + 1.70 * i / 40, .0150 + .0006 * math.sin(i * 2.1), .0150 + .0006 * math.sin(i * 1.3 + 1)) for i in range(41)], WOOD, 12), solid("binding", [(.70 + .13 * i / 16, .0175 * (1 + .06 * (i % 2)), .0175 * (1 + .06 * (i % 2))) for i in range(17)], LEA, 10),
+    arm = [solid("haft", [(-.95, .010, .010), (-.945, .0150, .0150)] + [(-.93 + 1.75 * i / 40, .0150 + .0006 * math.sin(i * 2.1), .0150 + .0006 * math.sin(i * 1.3 + 1)) for i in range(41)], WOOD, 12), solid("binding", [(.70 + .13 * i / 16, .0175 * (1 + .06 * (i % 2)), .0175 * (1 + .06 * (i % 2))) for i in range(17)], LEA, 10),
            solid("socket", [(.80, .0185, .0185), (.86, .016, .014), (.89, .012, .009)], DARK, 12), solid("point", [(.87, .010, .006), (.91, .026, .0055), (.97, .024, .005), (1.05, .013, .0035), (1.1, .0008, .0006)], MET)]
 else:
     arm = [solid("grip", [(-BUTT + .03 + (BUTT + .02) * i / 24, .015 * (1 + .07 * (i % 2)), .0128 * (1 + .07 * (i % 2))) for i in range(25)], LEA, 10),
@@ -81,7 +81,7 @@ LIES = ("ExecTwoSlashQuickVictim", 0., 0.) if a.victim == "out" else ("cmu_111_0
 lies = lambda t: V.fk(*V.at(LIES[0], LIES[1] + t * LIES[2]))
 size = K.k / Body2("man").k; BEFORE = .6; out = played(K, a.clip, "Spear" if SPEAR else "Longsword", BEFORE, end=a.end, linger=a.linger)[0]
 if SPEAR:
-    from spear import place, shaft
+    from spear import LENGTH, palm, place, shaft
     HIT, Rz, at, mid = place(out, BEFORE, lies)
 else:
     rows = [(z, r) for z, r in measure(a.clip, "Longsword", a.reach) if r]; HIT = rows[0][1][0]
@@ -96,7 +96,7 @@ for k, t in enumerate(when):
     if k % pn != pi: continue
     o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; figs[0].set(o["D"], o["X"]); D, X = lies(min(t, HIT)); figs[1].set(Rz @ D, X @ Rz.T + at)
     p, x = grip(o["X"]); z = o["X"][I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)  # the edge leads the knuckles
-    if SPEAR: x = shaft(o["X"]); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
+    if SPEAR: x = shaft(o["X"]); p = palm(o["X"], "r") + x * (LENGTH - L); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
     for m in arm: m.matrix_world = Matrix(((x[0], -z[0], -y[0], p[0]), (x[1], -z[1], -y[1], p[1]), (x[2], -z[2], -y[2], p[2]), (0, 0, 0, 1)))
     R.shot(f"{a.out}/{k:04d}.jpg")
 print("FILMED", len(when))

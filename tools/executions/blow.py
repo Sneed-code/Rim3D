@@ -59,7 +59,7 @@ def stabs(m, skin=.20, low=.12):
     """The same for a shaft driven down through a back (`"aim": "Ribs"`): where its point comes down on one lying there, `length` below the upper fist."""
     from spear import palm, shaft
     out, n = played("man", m["clip"], m["weapon"], end=m["end"]); T = clips()[m["clip"]]; hit = n + int(T["hitSeconds"] * FPS); point = lambda o, s: palm(o["X"], "r") + shaft(o["X"]) * s
-    i = next(i for i in range(hit - FPS // 4, len(out)) if point(out[i], m["length"])[2] < skin + .01); p = point(out[i], m["length"]); w = shaft(out[i]["X"]); room = set()
+    i = next(i for i in range(hit - FPS // 6, len(out)) if point(out[i], m["length"])[2] < skin + .01); p = point(out[i], m["length"]); w = shaft(out[i]["X"]); room = set()
     for o in out[n:n + int(m["end"] * FPS)]:
         for s in np.linspace(-.45, m["length"], 7):
             q = point(o, s)

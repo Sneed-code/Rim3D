@@ -138,10 +138,10 @@ float downExRun(Sim& sim, Entity killer, Entity victim, int most, DownExSeen& se
 TEST_CASE("Executions: two-handed swords and spears have theirs, nothing else has yet") {
     const ExecutionRules rules = executionRulesFrom(*downExDefs());
     DOWNEX_REQUIRE(rules.enabled);
-    for (const char* weapon : {"Melee_Longsword", "Melee_Monosword", "Melee_Spear", "Melee_Ikwa"}) {
+    for (const char* weapon : {"Melee_Longsword", "Melee_Monosword", "Melee_Spear"}) {
         CHECK_MESSAGE(rules.kindOf(downExDefs()->find("Things", weapon)) >= 0, std::string(weapon));
     }
-    for (const char* weapon : {"Melee_Knife", "Melee_Gladius", "Melee_Mace", "Melee_Zeushammer", "Melee_Axe", "Melee_BreachAxe", "Gun_Revolver", "Gun_BoltActionRifle", "Gun_Pila"}) {
+    for (const char* weapon : {"Melee_Knife", "Melee_Gladius", "Melee_Mace", "Melee_Zeushammer", "Melee_Ikwa", "Melee_Axe", "Melee_BreachAxe", "Gun_Revolver", "Gun_BoltActionRifle", "Gun_Pila"}) {
         CHECK_MESSAGE(rules.kindOf(downExDefs()->find("Things", weapon)) == -1, std::string(weapon));
     }
     CHECK(rules.kindOf(nullptr) == -1);
@@ -305,7 +305,7 @@ TEST_CASE("Executions: the spear goes in where the back is, a crawler is held fr
                         const float bx = was.standX + was.faceX * l.ahead - was.faceY * l.right;
                         const float by = was.standY + was.faceY * l.ahead + was.faceX * l.right;
                         const float off = std::hypot(ev.x - bx, ev.y - by);  // the spine there: the point goes in beside it
-                        CHECK(off > 0.05f);
+                        CHECK(off > 0.08f);
                         worst = std::max(worst, off);
                         if (letsGo) {
                             sim.submit(ExecuteCommand{me, foe, ExecuteMode::Stop});

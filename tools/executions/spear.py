@@ -1,61 +1,62 @@
-"""The long spear execution, made from one whole recorded performance (a man digging: foot up on the spade, his weight on the shaft, pulls it
-free, back to guard). The body leads: feet and hips are the recording's, the drive is given more weight by the hips sinking and the back leaning
-in, both feet staying put, and the arms ride on the back. Only then does the shaft turn, about the upper hand, to the spot it goes in at.
+"""The long spear execution, made from one whole filmed performance (project files Mocap/clean/SpearFinish: he sets a foot on a roll the size of a
+body, raises the spear, drives it down with his whole weight, stays on it, draws it out). The body is the recording's: the standing foot
+stays put and the hips and back move over it. Changed are only the raised foot, which lies as high as a back does and comes from beside the
+body and goes back there, a second heave, and the shaft, turned about the upper hand to the spot it goes in at.
 
     python3 tools/executions/spear.py [--write]     builds clips/ExecSpear.npz, says how much was corrected; --write: its row in MotionClips.json
 
-Metres of the clip's own man (1.5 m, hips at 0.80); he faces -y, his left is +x."""
+Metres of the clip's own man (1.5 m, hips at 0.80); he faces -y, his left is +x. The one on the ground lies along y, the head at +y: the foot is
+between the shoulder blades, the spear beside the spine low under the ribs, on the killer's side, leaning in toward the chest."""
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from man import *
 
-SOURCE, NAME = "DigSpade", "ExecSpear"
-# (played at, recorded at): lifts the foot at his own pace, takes his time over the push, holds, pulls free.
-PACE = [(0., .95), (.35, 1.27), (.80, 1.62), (1.00, 1.66), (1.75, 1.86), (2.75, 1.96), (3.10, 2.05), (3.55, 2.28), (4.05, 2.62)]
-SET, IN, OUT, FREE = .98, 1.95, 2.72, 3.08   # the point rests on the back; is all the way in; starts out; is out
-# How far he leans on it (1: all his weight), with a second heave, and the lean back that pulls it free.
-LEAN = [(0, .0), (.55, .0), (.98, .10), (1.40, .66), (1.58, .60), (1.95, 1.), (2.30, .96), (2.72, 1.), (3.02, -.28), (3.50, -.05), (4.05, 0.)]
-SINK, OVER, ASIDE, BEND, NOD = .085, .055, .0, 15., -9.   # hips down, forward (m); back and neck (degrees), at 1
-STAND = [(0, 0.), (.5, .018), (3.2, .018), (4.05, 0.)]    # the standing knee is never locked
-SOLE = .19          # top of a back lying down, where the foot rests: of this man (0.23 m under one of 1.80)
-FOOT_ON, FOOT_OFF = .80, 3.02
-SPOT = np.array([.135, -.300, .165])  # where the spear goes in: beside the foot, towards the head
+SOURCE, NAME = "SpearFinish", "ExecSpear"
+# (played at, recorded at). He stays on it for two seconds in the recording: here one. The way back to guard is the way up, backwards.
+PACE = [(0., 2.72), (.70, 3.04), (1.25, 3.56), (1.42, 3.68), (1.78, 3.90), (2.20, 4.10), (3.00, 5.95), (3.35, 6.25), (3.80, 6.80), (4.15, 7.30)]
+BACK, AGAIN = (3.90, 4.60), [(3.90, 3.10), (4.20, 3.04), (5.05, 2.72)]
+FOOT_UP, FOOT_ON, FOOT_OFF, FOOT_DOWN = .06, .72, 4.12, 4.85
+SET, IN, OUT, FREE = 1.54, 2.35, 3.25, 4.02   # the point comes down on the back; is all the way in; starts out; is out
+HEAVE = [(0, 0.), (2.05, 0.), (2.45, 1.), (2.75, .55), (3.0, .75), (3.4, 0.), (5., 0.)]
+SINK, BEND = .030, 5.      # of a heave: hips down (m), back (degrees)
+SOLE = .185                # where the ankle's sole is over the ground on a back (0.22 m under one of 1.80)
+# He begins and ends on the very feet he stands on with a spear in his hands (the game's stance), so that nobody shuffles first: the hips from the
+# standing foot, the other foot from the hips.
+HIPS, REAR = np.array([-.142, .175, 0.]), np.array([-.160, .155, 0.])
+OVER = (.0, .85), (4.10, 5.0)      # the hips come over the standing foot, and go back
+SPOT = np.array([.015, -.395, .165])  # where the spear goes in
+LENGTH = 1.36              # the point from the upper fist, of a man of 1.80 m
+END = 5.05
+
+
 def build():
-    m = Man(SOURCE); n = int(round(PACE[-1][0] * FPS)) + 1; G = lambda X, k: X[m.i[k]]; out = []; said = dict(lower=0., upper=0., turned=0., foot=0., slide=0.)
-    ways, seps = [], []
-    stand = None; rest = None
-    # First: the body alone.
+    m = Man(SOURCE); n = int(round(END * FPS)) + 1; G = lambda X, k: X[m.i[k]]; said = dict(lower=0., upper=0., turned=0., foot=0.); out = []
+    stood = m.fk(*m.at(3.3)); foot = m.at(4.6)[0]; flat = m.at(2.6)[0]
+    spot = G(stood, "RightFoot").copy(); spot[2] = SOLE + .05; planted = G(stood, "LeftFoot").copy(), m.at(3.3)[0]
+    start = planted[0] * [1, 1, 0] + HIPS; ground = start + REAR + [0, 0, G(m.fk(*m.at(2.6)), "RightFoot")[2]]
     for f in range(n):
-        t = f / FPS; R, hip = m.at(paced(PACE, t)); X = m.fk(R, hip)
-        if stand is None: stand = (G(X, "LeftFoot").copy(), R[m.i["LeftFoot"]].copy())
-        k = curve(LEAN, t); hip = hip + np.array([ASIDE * k, -OVER * k, -SINK * max(k, 0) - curve(STAND, t)])
-        right = G(X, "RightFoot").copy(); toe = G(X, "RightToeBase").copy()
-        for b, share in (("Hips", .25), ("Spine", .25), ("Spine1", .25), ("Spine2", .25), ("Neck", None)):
-            deg = BEND * k * share if share else NOD * k; legs = {q: R[q].copy() for s in ("LeftUpLeg", "RightUpLeg") for q in m.kids[m.i[s]]}
-            m.turn(R, b, about((1, 0, 0), deg))
-            for q, r in legs.items(): R[q] = r
-        X = m.fk(R, hip); on = ease(FOOT_ON - .42, FOOT_ON, t) * (1 - ease(FOOT_OFF, FOOT_OFF + .50, t)); out.append([t, R, hip, right, toe, on])
-    # Where the raised foot comes down, and there it stays: flat on the back, the toes a little lower on the far side.
-    q = out[int(FOOT_ON * FPS)]; spot = q[3].copy(); flat = np.load(f"{WORK}/clips/{SOURCE}.npz"); low = m.at(1.0)[0][m.i["RightFoot"]]; spot[2] = SOLE + .05; way = low
-    for o in out:
-        t, R, hip, right, toe, on = o; X = m.fk(R, hip)
-        to = right * (1 - on) + spot * on + [0, 0, .05 * np.sin(np.pi * on) if 0 < on < 1 else 0]; said["foot"] = max(said["foot"], np.linalg.norm(to - right)); R[m.i["RightFoot"]] = ortho(R[m.i["RightFoot"]] * (1 - on) + way * on); R[m.i["RightToeBase"]] = ortho(R[m.i["RightToeBase"]] * (1 - on) + m.at(1.0)[0][m.i["RightToeBase"]] * on)
-        m.limb(R, X, ("RightUpLeg", "RightLeg", "RightFoot"), to); R[m.i["LeftFoot"]] = stand[1]; m.limb(R, X, ("LeftUpLeg", "LeftLeg", "LeftFoot"), stand[0]); X = m.fk(R, hip); o += [X]
-        g = lambda S: (G(X, S + "HandIndex1") + G(X, S + "HandPinky1")) / 2 * .75 + G(X, S + "Hand") * .25; o += [g("Right"), g("Left")]; ways.append(unit(o[8] - o[7])); seps.append(np.linalg.norm(o[8] - o[7]))
-    # Then the shaft: through the upper hand to the spot, from the moment the point is set until it is out.
-    held = seps[int(SET * FPS)]; line, clear = [], []
-    for o, w, sep in zip(out, ways, seps):
-        t = o[0]; on = ease(.45, SET, t) * (1 - ease(FREE, FREE + .5, t)); v = unit(w * (1 - on) + unit(SPOT - o[7]) * on); line.append(v); clear.append(sep * (1 - on) + held * on)
-    P, Rs, reach = [], [], np.linalg.norm(SPOT - out[int(SET * FPS)][7]); depth = []
-    for o, v, w, sep in zip(out, line, ways, clear):
-        t, R, hip = o[:3]; X = o[6]; by = between(w, v); said["turned"] = max(said["turned"], np.degrees(np.arccos(np.clip(w @ v, -1, 1))))
-        for S, to in (("Right", o[7]), ("Left", o[7] + v * sep)):
-            h = m.i[S + "Hand"]; palm = o[7] if S == "Right" else o[8]
+        t = f / FPS; R, hip = m.at(paced(PACE, min(t, PACE[-1][0]))); u = ease(*BACK, t)
+        if u > 0: R2, h2 = m.at(paced(AGAIN, max(t, BACK[0]))); R = np.array([ortho(a * (1 - u) + b * u) for a, b in zip(R, R2)]); hip = hip * (1 - u) + h2 * u
+        k = curve(HEAVE, t); away = 1 - ease(*OVER[0], t) + ease(*OVER[1], t); hip = hip * [1 - away, 1 - away, 1] + start * away - [0, 0, SINK * k]
+        for b, share in (("Spine", .3), ("Spine1", .35), ("Spine2", .35)): m.turn(R, b, about((1, 0, 0), BEND * k * share))
+        X = m.fk(R, hip); on = ease(FOOT_UP, FOOT_ON, t) * (1 - ease(FOOT_OFF, FOOT_DOWN, t)); on = float(on)
+        to = ground * (1 - on) + spot * on + [0, 0, .12 * np.sin(np.pi * on)]
+        if .5 < on: said["foot"] = max(said["foot"], np.linalg.norm(to - G(X, "RightFoot")))
+        for b in ("RightFoot", "RightToeBase"): R[m.i[b]] = ortho(flat[m.i[b]] * (1 - on) + foot[m.i[b]] * on)
+        for b in ("LeftFoot", "LeftToeBase"): R[m.i[b]] = planted[1][m.i[b]]
+        m.limb(R, X, ("RightUpLeg", "RightLeg", "RightFoot"), to); m.limb(R, X, ("LeftUpLeg", "LeftLeg", "LeftFoot"), planted[0]); X = m.fk(R, hip)
+        g = lambda S: (G(X, S + "HandIndex1") + G(X, S + "HandPinky1")) / 2 * .75 + G(X, S + "Hand") * .25; out.append((t, R, hip, X, g("Right"), g("Left")))
+    # Then the shaft: through the upper hand to the spot, once the foot is up until it is out. The hands slide on it as they did.
+    P, Rs, ways, hands = [], [], [], []
+    for t, R, hip, X, a, b in out:
+        w, sep = unit(b - a), np.linalg.norm(b - a); on = ease(.55, 1.2, t) * (1 - ease(FREE, FREE + .7, t)); v = unit(w * (1 - on) + unit(SPOT - a) * on); by = between(w, v); said["turned"] = max(said["turned"], np.degrees(np.arccos(np.clip(w @ v, -1, 1))))
+        for S, to, palm in (("Right", a, a), ("Left", a + v * sep, b)):
+            h = m.i[S + "Hand"]
             for k in m.kids[h]: R[k] = by @ R[k]
-            wrist = to + by @ (G(X, S + "Hand") - palm); d = m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), wrist); said["upper" if S == "Right" else "lower"] = max(said["upper" if S == "Right" else "lower"], d)
-        Rs.append(R.copy()); P.append(m.fk(R, hip)); depth.append(reach - np.linalg.norm(SPOT - o[7]) if SET <= t <= FREE else 0.)
-    return m, np.array(P), np.array(Rs), said, dict(hand=np.array([o[7] for o in out]), way=np.array(line), reach=reach, depth=np.array(depth), foot=spot)
+            d = m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to + by @ (G(X, S + "Hand") - palm)); said["upper" if S == "Right" else "lower"] = max(said["upper" if S == "Right" else "lower"], d)
+        Rs.append(R.copy()); P.append(m.fk(R, hip)); ways.append(v); hands.append(a)
+    depth = np.array([LENGTH / 1.2 - np.linalg.norm(SPOT - a) for a in hands]); return m, np.array(P), np.array(Rs), said, depth
 
 
 def palm(X, side):
@@ -66,21 +67,22 @@ def palm(X, side):
 def shaft(X): return unit(palm(X, "l") - palm(X, "r"))   # the game's Pole grip: through both fists
 
 
-def place(out, before, lies, length=1.1, skin=.20, head=8.):
-    """The one on the ground under a killer's drawn frames (stage.py, facing +x): the head to the killer's left, the spot low under the ribs at the
-    near side of the back where the point comes down. Returns seconds of the contact, the turn, the place, the middle of it all."""
+def place(out, before, lies, length=LENGTH, skin=.20):
+    """The one on the ground under a killer's drawn frames (stage.py, facing +x): the head behind the killer, the spot low under the ribs beside
+    the spine where the point comes down. Returns seconds of the contact, the turn, the place, the middle of it all."""
     from pose import I
     from stage import FPS as F
     tip = lambda o: palm(o["X"], "r") + shaft(o["X"]) * length
-    hit = next(i for i in range(int((before + SET - .25) * F), len(out)) if tip(out[i])[2] < skin); D, X = lies(hit / F - before); at = tip(out[hit])
-    up = X[I["neck_01"]] - X[I["pelvis"]]; q = np.radians(90. + head) - np.arctan2(up[1], up[0]); c, s = np.cos(q), np.sin(q); Rz = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]); Y = X @ Rz.T
-    ribs = Y[I["spine_01"]] * .45 + Y[I["spine_02"]] * .55; near = np.array([np.cos(np.radians(180. + head)), np.sin(np.radians(180. + head)), 0]); go = at * [1, 1, 0] - (ribs + near * .10) * [1, 1, 0]
-    foot = out[hit]["X"]; b = Y + go; print("raised foot: ankle %s ball %s; pelvis %s, low spine %s, chest %s" % tuple(np.round(v, 2) for v in (foot[I["foot_r"]], foot[I["ball_r"]], b[I["pelvis"]], b[I["spine_01"]], b[I["spine_03"]]))); print("point %s, shaft %s" % (np.round(at, 2), np.round(shaft(out[hit]["X"]), 2)))
+    hit = next(i for i in range(int((before + SET - .15) * F), len(out)) if tip(out[i])[2] < skin); X = lies(FOOT_ON)[1]; at = tip(out[hit])
+    up = X[I["neck_01"]] - X[I["pelvis"]]; q = np.pi - np.arctan2(up[1], up[0]); c, s = np.cos(q), np.sin(q); Rz = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]); Y = X @ Rz.T
+    ribs = Y[I["spine_01"]] * .45 + Y[I["spine_02"]] * .55; go = (at - ribs - np.array([0, .13, 0])) * [1, 1, 0]
+    foot = out[hit]["X"]; b = Y + go; print("raised foot: ankle %s ball %s; pelvis %s, low spine %s, chest %s, neck %s" % tuple(np.round(v, 2) for v in (foot[I["foot_r"]], foot[I["ball_r"]], b[I["pelvis"]], b[I["spine_01"]], b[I["spine_03"]], b[I["neck_01"]]))); print("HIT %.2f point %s, shaft %s" % (hit / F - before, np.round(at, 2), np.round(shaft(out[hit]["X"]), 2)))
     return hit / F - before, Rz, go, (at + out[hit]["X"][I["pelvis"]] * [1, 1, 0]) / 2 + [0, 0, .55]
 
 
 if __name__ == "__main__":
-    m, P, R, said, c = build(); keep(m, P, R, NAME)
-    if "--write" in sys.argv: write(P, m, "Motion_Exec_SpearLong", NAME, SET, f"tools/executions/spear.py: the whole {SOURCE} recording, given more weight.")
+    m, P, R, said, depth = build(); keep(m, P, R, NAME)
+    if "--write" in sys.argv: write(P, m, "Motion_Exec_SpearLong", NAME, SET, f"tools/executions/spear.py: the whole {SOURCE} recording.")
     print(f"{len(P) / FPS:.2f} s; corrected at most: upper hand {said['upper'] * 120:.0f} cm, lower hand {said['lower'] * 120:.0f} cm, shaft {said['turned']:.0f} degrees, raised foot {said['foot'] * 120:.0f} cm (of a 1.80 m man)")
-    print(f"goes in {c['depth'].max() * 120:.0f} cm; point {c['reach'] * 1.2:.2f} m from the upper hand"); print(hardest(m, P)); print(knees(m, P))
+    for t in np.arange(.6, 4.3, .2): print(f"{t:.1f}:{depth[int(t * FPS)] * 120:.0f}", end=" ")
+    print(f"cm deep (below 0: over the back)"); print(hardest(m, P)); print(knees(m, P))

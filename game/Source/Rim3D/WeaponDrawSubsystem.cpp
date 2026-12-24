@@ -105,7 +105,7 @@ namespace
 	/** The hands going back onto a weapon's held place after a blow or the rest (per second; 0.6 s, as the clip settles). */
 	constexpr float WeaponHandsBackRate = 1.7f;
 	/** A shaft driven down with both hands: the point this far from the upper one (cm, a 1.80 m man), and how fast that slides there. */
-	constexpr double WeaponShaftReach = 110.0;
+	constexpr double WeaponShaftReach = 136.0;
 	constexpr float WeaponShaftSlideRate = 110.0f;
 	// A long gun at the low ready: the grip hand at most this share of the arm's length from the shoulder joint (the
 	// elbow a little bent), never at arm's length along the gun, and slid back at most WeaponReadySlideMax cm. (0.72 and

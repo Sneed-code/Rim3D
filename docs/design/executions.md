@@ -36,11 +36,25 @@ A clipping check says nothing about whether a move looks human. So now:
    the head comes off by the usual rule, and physics has the body, with a shove along the blade.
 3. **Unreal tells the sim** where a drawn neck really is (`BodyLiesCommand`), since a limp body falls its own way.
 
+**A move made for an execution** (`man.py`) is still one whole performance. Feet, hips and back lead, arms and shaft follow; only three
+things may be changed: when each moment plays, how high the raised foot lies, and the shaft, turned about the upper hand to its spot. The tool
+says how far each was off. If that gets large, change where the killer stands or take another clip, never the arms.
+
+**Held down** (`pin`, `pierce`, `kill` beats): a crawler crawls until the foot lands (`pin`); from then on Unreal's physics has the body, with one
+soft hold under the foot and one where the spear is in, and if it is awake its limbs struggle, weaker once it is run through. It dies as the
+spear comes out (`kill`). Stopped after `pierce` it dies anyway; stopped before, it lives.
+
 No room for the blade beside a wall: "there is no room for it here". Nobody is dragged, turned or slid.
 
 ## Weapons
 
-Two-handed swords only (`Motion_TwoHand_ComboA1`, first cut of the longsword's string), until sneed has judged that one in the game. **No gun
+- **Two-handed swords** (`Motion_Exec_Sword`, made by `tools/executions/sword.py`): the first cut of the longsword's string. sneed found the
+  leg stiff, so the hips now sink with the wind-up and drop into the blow, and the rear foot steps round to a stand with both knees bent.
+- **Spears** (`Motion_Exec_SpearLong`, made by `tools/executions/spear.py`): one whole filmed performance (`SpearFinish`). He steps up, sets a
+  foot between the shoulder blades, raises the spear, drives it in beside the spine low under the ribs with his weight, stays on it, draws it out
+  and goes back to his guard. He begins and ends on the feet of the spear stance, so nobody shuffles first. The ikwa is too short for it.
+
+Nothing else until sneed has judged the spear. **No gun
 executions** (sneed: "we dont need those"). A weapon gets its blow by kind (`kinds`), so a new two-handed sword needs nothing.
 
 To add a kind: pick a whole melee clip that ends low, add it to `ExecutionMoves.json` (`clip`, `reach`, `length`, `end`, `linger`, `turns`, `beats`), run
@@ -49,8 +63,9 @@ side at the moment of contact too. If it lands badly pick another clip or spot; 
 
 ## Drawing
 
+- `WeaponDrawSubsystem`: during a spear one the shaft runs through both fists as steep as they hold it, the upper hand slid down it.
 - `ExecutionSubsystem`: blood, a pool and a shake as the blade lands, the shove (`PushRagdollAt`), the head let drop, camera, X key.
 - The victim's face shows fear and its voice begs, defies or stays silent, by person (`begs`, `defies`: women, men), wordless, in
   the voice of its race.
 - Camera (player's own only): picks the clearest of 48 views, cuts to another if something gets in the way. `Execution.Camera 0` turns it off.
-- Smoke `executions`: one out cold, one crawling, every frame saved so that sneed can watch it as a film.
+- Smoke `executions`: sword and spear, each on one out cold and one crawling, every frame saved so that sneed can watch it as a film.
