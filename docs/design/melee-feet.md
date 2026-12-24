@@ -43,6 +43,9 @@ A moveset can ask for more room (`blowRoom`: the hammer 0.7, so its head and not
 **Running blows** keep the same room: they brake into it at `lungeBrake` and finish the stride they are in once their line
 is fixed. Before, they slowed to a stop there and missed by a hand's width.
 
+**Finishers** (riposte, backstab): the run-through goes in up to the hilt; it stood 0.65 m off with the fists in the body.
+The fighter AI starts its blows from no nearer than its first blow's room (`firstBlowRoom`).
+
 **Reactions**: a flinch stuns for 12 steps, but its recording is a second long. Unreal lets it play on while it fades
 (`PawnMotionReactSettle`, 0.5 s); anything the body does next takes over at once.
 

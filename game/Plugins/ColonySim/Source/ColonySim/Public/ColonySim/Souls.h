@@ -231,7 +231,7 @@ struct SoulsRules {
     float blowRoom = 0.45f;
     // A body staggered by a blow that leaves the weapon lying low before the attacker reels back clear of it: this far
     // beyond its room (its own feet), in strides at most pushClearMost times as long.
-    float pushClearRoom = 0.2f;
+    float pushClearRoom = 0.5f;
     float pushClearMost = 1.4f;
     float fightPushPerStep = 0.025f;
     // Charging a heavy (holding the button): it holds at chargeShare of its wind-up, for up to maxChargeSteps; held

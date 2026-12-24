@@ -1153,6 +1153,15 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
             if (kind == SoulsAttack::Riposte) {
                 ideal = souls_.impaleStandOff + bodyExtra;  // in close: the blade goes all the way through
             }
+            if (kind != SoulsAttack::GroundStab && kind != SoulsAttack::Execution && clip->handsAhead > 0.0f) {
+                // Never nearer than its blow's room (melee-feet.md): a run-through goes in up to the hilt, not the fists.
+                const bool runThrough = soulsCriticalKind(kind) &&
+                    std::any_of(souls_.clipSwings.begin(), souls_.clipSwings.end(), [&](const auto& named) {
+                        return named.first == clip->name && named.second == SoulsSwing::Thrust;
+                    });
+                const float beyond = runThrough ? 0.1f : ms->blowRoom >= 0.0f ? ms->blowRoom : souls_.blowRoom;
+                ideal = std::max(ideal, clip->handsAhead * motion.sizeScale(pawn) + beyond + bodyExtra);
+            }
             float shift = std::clamp(d - clipStep - ideal, -souls_.warpBack, rule.maxWarp);
             if (kind == SoulsAttack::Execution) {
                 // The executioner is carried in or back to stand at the stand-off at the blow; what is left over the
@@ -2387,7 +2396,7 @@ float MeleeSystem::soulsBlowRoom(Entity pawn, const Melee& m) const {
     // Getting up out of the blow, it doesn't walk its weapon, still low before it, into the one it struck. (The thrust
     // follows the body it drives back.)
     if (m.phase == MeleePhase::Recovery && m.kind != SoulsAttack::Thrust && c->weaponAfter > 0.0f) {
-        room = std::max(room, c->weaponAfter * bm->scale + souls_.blowRoom);
+        room = std::max(room, c->weaponAfter * bm->scale + souls_.blowRoom + 0.5f * souls_.pushClearRoom);  // (its front foot)
     }
     return room;
 }

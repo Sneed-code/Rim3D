@@ -30,7 +30,7 @@
     "earlyPressBreaksChain": false,
     "shieldRoom": 0.8,
     "fightRoom": 0.9,
-    "blowRoom": 0.45, "pushClearRoom": 0.2, "pushClearMost": 1.4,
+    "blowRoom": 0.45, "pushClearRoom": 0.5, "pushClearMost": 1.4,
     "fightPushPerStep": 0.025,
     "shieldPushPerStep": 0.03,
     "comboResetSteps": 12,
@@ -202,6 +202,7 @@
         "styles": ["OneHand", "Club"],
         "speed": 0.75,
         "weaponPoise": 2,
+        "stringLastPush": 0.8,
         "playerStaysPut": false,
         "stringLength": 3,
         "stringPauseSteps": 12,
@@ -340,7 +341,7 @@
       "Fists": {
         "comment": "Bare fists off the old swing (docs/design/melee-feet.md 'Fists'): a jab, cross and hook string on the whole body and planted feet, each stepping in at a foe to where the knuckles land (blowRoom), none at nobody. Their pace is the old swing's (sneed 2026-11-24: no pause between punches; the next may start in the last part of the recovery), and they stay weak (MeleeRules unarmedPowerFactor; little poise and push). The strong attack is the hook, slower. No riposte, backstab or stab at the ground: the stomp stays. Step, room, poise and push are ours.",
         "unarmed": true, "speed": 0.75, "weaponPoise": 0.5, "stringLength": 3, "stringPauseSteps": 0, "stringResetSteps": 120,
-        "lightAdvance": 0.5, "lightSpeed": 0.72, "blowRoom": 0.25, "push": 0.5, "stringChainShare": 0.75, "stringBlendSteps": 0,
+        "lightAdvance": 0.5, "lightSpeed": 0.65, "blowRoom": 0.25, "push": 0.5, "stringChainShare": 0.65, "stringBlendSteps": 0,
         "noCharge": true, "heavyPace": 0.8,
         "clips": {"Light": ["Motion_Unarmed_Jab", "Motion_Unarmed_Cross", "Motion_Unarmed_Hook"], "Heavy": ["Motion_Unarmed_Hook"]}
       },
