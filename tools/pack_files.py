@@ -136,6 +136,7 @@ def main(argv=None):
     ap.add_argument("--git", help="the clone that holds --ref (default: --root)")
     ap.add_argument("--play", help="the game folder, where the motion capture clips lie (default: --root)")
     ap.add_argument("--codex", default=update.PLACES["codex"])
+    ap.add_argument("--all", action="store_true", help="name every file, not the first 40 and their packs")
     ap.add_argument("--sums", action="append", default=[], metavar="LIST=FOLDER")
     a = ap.parse_args(argv)
     root, codex, missing = Path(a.root), Path(a.codex), 0
@@ -158,11 +159,12 @@ def main(argv=None):
         text += form(r.stdout) if r.returncode == 0 else ""
     bad = listed(text, codex, [root, Path(a.play or a.root)])
     missing += len(bad)
-    for rel, why, pack in bad[:40]:
+    most = len(bad) if a.all else 40
+    for rel, why, pack in bad[:most]:
         print(f"MISSING: {rel}: {why} (from {pack})")
-    if len(bad) > 40:
+    if len(bad) > most:
         packs = sorted({pack for _, _, pack in bad})
-        print(f"MISSING: {len(bad) - 40} more files, from: {', '.join(packs)}")
+        print(f"MISSING: {len(bad) - most} more files, from: {', '.join(packs)}")
     for pair in a.sums:
         listing, folder = pair.split("=", 1)
         for rel, why in sums(listing, folder):

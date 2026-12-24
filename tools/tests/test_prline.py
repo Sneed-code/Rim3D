@@ -344,7 +344,7 @@ class PrLineTest(unittest.TestCase):
         self.assertIn("files missing", e["note"])
 
     def test_missing_files_asks_the_commits_own_tool(self):
-        tool = ("import sys\nprint('MISSING: x: not there (from p)')\nprint('made by y: z')\nprint('1 missing')\nsys.exit(1)\n")
+        tool = ("import sys\nprint('MISSING: old one main lacks too')\nif 'origin/main' in sys.argv:\n    sys.exit(1)\nprint('MISSING: x: not there (from p)')\nprint('made by y: z')\nprint('1 missing')\nsys.exit(1)\n")
         files = {"tools/pack_files.py": tool, "tools/update.py": ""}
 
         def git(_root, *args, **_kw):

@@ -636,7 +636,9 @@ def fastLane(pr):
 
 def missingFiles(sha, branch, root, tag):
     """The first minute's look: models, clips and raw files the commit's art steps need that aren't on this PC, by the commit's own
-    tools/pack_files.py. [] when all are there, or when the look itself can't be done (then the art steps find out, as before)."""
+    tools/pack_files.py. What main lacks too is no news and stops nobody (its art steps have always done without). [] when all are
+    there, or when the look itself can't be done (then the art steps find out, as before)."""
+    prtest.git(GAME, "fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main", check=False)
     prtest.git(GAME, "fetch", "--quiet", "origin", branch, check=False)
     tools = HOME / "tmp" / tag / "look" / "tools"
     tools.mkdir(parents=True, exist_ok=True)
@@ -645,17 +647,29 @@ def missingFiles(sha, branch, root, tag):
         if r.returncode != 0:
             return []  # a branch from before pack_files.py
         (tools / name).write_text(r.stdout, encoding="utf-8")
-    try:
-        r = subprocess.run([sys.executable, str(tools / "pack_files.py"), "--ref", sha, "--git", str(GAME), "--root", str(root),
-                            "--play", str(GAME)], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=300, creationflags=NOWIN)
-    except subprocess.TimeoutExpired:
-        log("looking for missing files took over 5 min: left to the art steps")
+
+    def look(ref):
+        try:
+            r = subprocess.run([sys.executable, str(tools / "pack_files.py"), "--ref", ref, "--git", str(GAME), "--root", str(root),
+                                "--play", str(GAME), "--all"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=300, creationflags=NOWIN)
+        except subprocess.TimeoutExpired:
+            log("looking for missing files took over 5 min: left to the art steps")
+            return None
+        found = [ln for ln in r.stdout.splitlines() if ln.startswith("MISSING")]
+        if r.returncode and not found:
+            log(f"could not look for missing files: {(r.stderr or r.stdout).strip()[-300:]}")
+            return None
+        return found
+    missing = look(sha)
+    if not missing:
         return []
-    missing = [l for l in r.stdout.splitlines() if l.startswith("MISSING")]
-    if r.returncode and not missing:
-        log(f"could not look for missing files: {(r.stderr or r.stdout).strip()[-300:]}")
-    return missing
+    old = look("origin/main")
+    if old is None:
+        return []
+    news = [ln for ln in missing if ln not in set(old)]
+    log(f"files not on this PC: {len(news)} new, {len(missing) - len(news)} that main lacks too")
+    return news[:40] + ([f"MISSING: {len(news) - 40} more files"] if len(news) > 40 else [])
 
 
 def one(pr):

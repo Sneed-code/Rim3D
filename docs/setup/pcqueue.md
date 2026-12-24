@@ -190,7 +190,8 @@ Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `t
 **Before a branch with new models goes in the line**, run `python tools\pack_files.py --ref origin/<branch>` on the PC: it names every
 source file the branch's art steps need that isn't there. It only looks. The branch's own list is `assets/pc_files.txt` (bytes, place,
 pack): add a line for every file that isn't in Git. The line runs the same look in the first minute of every test and gives the PR back
-with the list of what is missing, before anything is built.
+with the list of what is missing, before anything is built (what main lacks too is only noted in the log). Put the files there, then
+`backlog.py add <PR number>` again.
 
 **Self-healing and alerts (line version 8, 2026-12-19):**
 - A worker that crashes is retried twice, 10 min apart; the third crash comments on the PR (wakes its thread) and a new
