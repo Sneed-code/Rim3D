@@ -251,6 +251,8 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
+    "Mind_Break", "Mind_Hold", "Mind_Strain", "Mind_Throw", "Mind_Thud",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
     "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot

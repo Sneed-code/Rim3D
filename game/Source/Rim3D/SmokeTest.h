@@ -154,6 +154,7 @@ private:
 	void BuildImperialPhases();     // SmokeTestImperial.cpp (the imperial cruiser: looks, engines, guns, parts shot off, rooms)
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
 	void BuildProfilePhases();      // SmokeTestProfile.cpp
+	void BuildMindPhases();         // SmokeTestMind.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
 	void BuildMovesPhases();        // SmokeTestMoves.cpp
 	void BuildFirePhases();         // SmokeTestFire.cpp

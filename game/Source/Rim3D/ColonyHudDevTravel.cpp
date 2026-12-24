@@ -199,6 +199,11 @@ void UColonyHudSubsystem::DrawDevSwitches(float Width)
 		OpenDevEvents();
 	}
 	ColonyHud::Tip(TEXT("Raids, visitors, quests, weather and everything else that can happen: now, from whom, how big and where you like, and cleared away again"));
+	if (DevRow(TEXT("Abilities, talents and powers"), Width))
+	{
+		GameMenuPage = 6;
+	}
+	ColonyHud::Tip(TEXT("Tick boxes that give the person you control any ability, talent or power at once, to try it"));
 }
 
 void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc)

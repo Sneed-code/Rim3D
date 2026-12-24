@@ -1,0 +1,12 @@
+# Telekinesis and the ability bar (branch bap06y, 2026-12-24)
+
+On top of mks6fz-more, with 8bzruw (loose things) merged in. How it works: [abilities.md](../design/abilities.md).
+
+- Done: the sim (psy, cooldowns, hold, throw, things in the air, one law for blows), key 0, bar at the foot of the screen (the
+  talent moves moved onto it), aim display, outlines, bent air, grit, arm, sounds, developer tick boxes, smoke test `mind`.
+- Never compiled or seen in Unreal. Look at first: that the bent air has no visible edge; the outline's thickness at 4K; the
+  hand (does the palm face the weight on both rigs); a held person's limbs (float, not jitter); that a thing which comes to
+  rest doesn't jump; the bar not covering the gun box.
+- On the PC: art step `mind-art` once (a minute). Smokes: `mind`, `profile`; `riding` because thrown people share the code.
+- New save sections (abilities, things in the air); older saves load without them.
+- Next: which talent or story piece teaches it; a filmed motion for the caster; more abilities.

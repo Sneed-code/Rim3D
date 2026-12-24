@@ -1409,6 +1409,10 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		{
 			DrawDevEventsPage(Bridge, Width, bEsc);
 		}
+		else if (GameMenuPage == 6)
+		{
+			DrawDevAbilitiesPage(Bridge, Width, bEsc);
+		}
 		else if (GameMenuPage == 5)
 		{
 			ColonyHud::Title(TEXT("Gliders and parachutes"));

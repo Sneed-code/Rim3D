@@ -3,6 +3,7 @@
 
 #include "LovinHearts.h"
 
+#include "AbilitySubsystem.h"
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 
@@ -291,36 +292,7 @@ namespace
 		}
 		// The ground: its floor, else its terrain.
 		const FVector Local = (At - Bridge->GetWorldOrigin()) / 100.0;
-		const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), 0};
-		if (!Sim->map().inBounds(Cell))
-		{
-			return EImpactDust::Soil;
-		}
-		if (const colony::DefId Floor = Sim->floors().at(Cell); Floor.valid())
-		{
-			const std::string Step = colony::soundStepCue(*Defs, Floor);
-			if (Step == "Step_Wood")
-			{
-				return EImpactDust::Wood;
-			}
-			if (Step == "Step_Metal")
-			{
-				return EImpactDust::Metal;
-			}
-			return EImpactDust::Stone;
-		}
-		switch (Sim->map().terrain(Cell))
-		{
-			case colony::Terrain::Sand: return EImpactDust::Sand;
-			case colony::Terrain::Rock:
-			case colony::Terrain::RoughStone: return EImpactDust::Stone;
-			case colony::Terrain::Water:
-			case colony::Terrain::ShallowWater: return EImpactDust::Water;
-			case colony::Terrain::Marsh:
-			case colony::Terrain::Mud: return EImpactDust::Mud;
-			case colony::Terrain::UpperFloor: return EImpactDust::Wood;
-			default: return EImpactDust::Soil;
-		}
+		return UBlastFxSubsystem::DustOf(*Bridge, static_cast<float>(Local.X), static_cast<float>(Local.Y), 0);
 	}
 
 	void FightText(const FString& Text)
@@ -4583,6 +4555,9 @@ void UFightSubsystem::DrawHud()
 	const bool bMeleeWeapon = View && !bGun && View->weapon.valid() && Bridge->GetDefs();
 	const FString Slots = View && Weapons ? Weapons->DescribeCarried(*View) : FString();
 	const bool bBleeding = View && View->patchZone < 0 && !View->downed && !View->dead && Sim.health().worstBleedingZone(Pawn) >= 0;
+	// The abilities' bar stands at the foot of the screen; everything else down there goes above it (docs/design/abilities.md).
+	const UAbilitySubsystem* Abilities = GetWorld()->GetSubsystem<UAbilitySubsystem>();
+	const float BarRoom = Abilities ? Abilities->GetBarRoom() : 0.0f;
 	const bool bGunBox = View && !Protagonist->IsBuildUiOpen() && (bGun || bMeleeWeapon || EquipMessageSeconds > 0.0f || View->grenades > 0 || View->patchZone >= 0 || bBleeding || !Slots.IsEmpty());
 	// Riding a drone: its keys instead of the gun's (sneed 2026-12-03, aircraft.md).
 	// On a horse, or in a seat where it shoots its own gun, the gun's box stays and the riding keys go above it (riding.md).
@@ -4592,7 +4567,7 @@ void UFightSubsystem::DrawHud()
 	if (bRides && !Protagonist->IsBuildUiOpen())
 	{
 		const float RideLift = bRiding || !bGunBox ? 0.0f : 90.0f * Scale;  // over the gun's box
-		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin - RideLift), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin - RideLift - BarRoom), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
 		ImGui::SetNextWindowBgAlpha(0.6f);
 		if (ImGui::Begin("##FightRide", nullptr, PanelFlags))
 		{
@@ -4639,7 +4614,7 @@ void UFightSubsystem::DrawHud()
 	}
 	if (bGunBox && !bRiding)
 	{
-		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin - BarRoom), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
 		ImGui::SetNextWindowBgAlpha(0.6f);
 		if (ImGui::Begin("##FightGun", nullptr, PanelFlags))
 		{

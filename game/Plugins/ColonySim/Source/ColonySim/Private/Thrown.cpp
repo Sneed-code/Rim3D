@@ -1173,6 +1173,7 @@ void ThrowSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(static_cast<uint64_t>(entt::to_integral(held->by)));
         h.add(held->z);
         h.add(held->flown);
+        h.add(held->mind);
     }
     if (const Grab* g = reg.try_get<Grab>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(g->prey)));
