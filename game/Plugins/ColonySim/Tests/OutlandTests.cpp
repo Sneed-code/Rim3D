@@ -5,6 +5,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/OuterLand.h"
@@ -598,4 +599,48 @@ TEST_CASE("outland: a save while a caravan walks out past the edge loads to the 
     loaded.sim->stepMany(300);
     sim.stepMany(300);
     CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
+// Soak, jungle 400 seed 1029 day 1: a colonist walked home into five open cells at the map's edge with rock all round, and starved there.
+TEST_CASE("outland: nobody walks home into a pocket in the rock at the edge, and a hungry one in it goes out and round") {
+    for (const bool inside : {false, true}) {
+        CAPTURE(inside);
+        Sim sim(outlandSettings(), outlandDefs());
+        sim.stepMany(5);
+        const Entity pawn = outlandColonist(sim);
+        OUTLAND_REQUIRE(pawn != kNoEntity);
+        float tx = 0.0f;
+        float ty = 0.0f;
+        OUTLAND_REQUIRE(outlandOpenPoint(sim, 6.0f, tx, ty));
+        const int row = static_cast<int>(ty);
+        for (int y = row - 3; y <= row + 3; ++y) {
+            for (int x = 0; x < 4; ++x) {
+                if (x == 3 || y == row - 3 || y == row + 3) {
+                    sim.editMap().setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+                }
+            }
+        }
+        Entity other = kNoEntity;
+        for (const auto [e, c, pos] : sim.things().registry().view<const Colonist, const Position>().each()) {
+            other = e != pawn ? e : other;
+        }
+        OUTLAND_REQUIRE(other != kNoEntity);
+        const auto reachesTheRest = [&] {
+            const Position& a = sim.things().registry().get<Position>(pawn);
+            return !OutlandSystem::offMap(sim.map(), a.x, a.y) && sim.editMap().regions().canReach(cellOf(a), cellOf(sim.things().registry().get<Position>(other)));
+        };
+        Position& pos = sim.things().registry().get<Position>(pawn);
+        pos.x = inside ? 1.5f : tx;
+        pos.y = ty;
+        if (inside) {
+            CHECK_FALSE(reachesTheRest());
+            sim.things().registry().get<Needs>(pawn).food = 0.05f;
+        }
+        bool home = false;
+        for (int i = 0; i < 6000 && !home; ++i) {
+            sim.step();
+            home = reachesTheRest() && !sim.things().registry().all_of<Outing>(pawn);
+        }
+        CHECK(home);
+    }
 }
