@@ -30,7 +30,7 @@ a side, so the same code flies, folds, packs and loses it: guides 1, 3, 5 and 7 
 - the beat is deeper and slower at the wrist, the skin follows the fingers late;
 - folded, the fingers close like an umbrella against the arm instead of sliding over each other.
 
-Scales run out from arm and fingers and thin away one by one over the skin. Light comes through the thin parts; veins stay dark. Colours use
+Thick scales run out from arm and fingers and thin away one by one over the skin, which has fine flat ones all over. Light comes through the thin parts; veins stay dark. Colours use
 the feathers' numbers: main = scales, tip = skin, mark = the light through it. By default they come from the snake's own colouring.
 
 Files: `tools/serpentrix/leather.py` (shape), `leather_paint.py` (pictures), `build_leather.py` (Blender, FBX and three lower levels of detail),

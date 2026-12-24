@@ -308,23 +308,23 @@ namespace
 		UMaterialExpression* Mark = Colour(Material, TEXT("FeatherMark"), HarpyWingMarkIndex, -1300, -500);
 		UMaterialExpression* Gloss = Number(Material, TEXT("FeatherGloss"), HarpyWingGlossIndex, -1300, 900);
 		UMaterialExpression* Wet = Number(Material, TEXT("Wetness"), 12, -1300, 1000);
-		// Scales run out from the bones and thin away one by one over the skin.
+		// Thick scales run out from the bones and thin away one by one over the skin, which is finely scaled itself.
 		auto* Cover = Custom(Material, TEXT("LeatherScaled"), TEXT("return smoothstep(0.36, 0.62, Sheet.b + (Scale.r - 0.5) * 0.55);"), CMOT_Float1, -600, 300,
 			{{TEXT("Sheet"), Sheet}, {TEXT("Scale"), Scales}});
 		Connect(Custom(Material, TEXT("LeatherColour"), FString(NoiseCode) + ScaleColours + TEXT(
 			"float n = smoothstep(0.38, 0.62, H.n(Rest * 0.045) * 0.6 + H.n(Rest * 0.17) * 0.4);\n"
-			"float3 s = lerp(lerp(Tip * 0.38, Tip * 1.7, n), Tip * 0.25, Sheet.r * 0.75) * (0.55 + 0.5 * Skin.r) * (0.45 + 0.65 * Skin.b);\n"
+			"float3 s = lerp(lerp(Tip * 0.38, Tip * 1.7, n), Tip * 0.25, Sheet.r * 0.75) * (0.55 + 0.5 * Skin.r) * (0.45 + 0.65 * Skin.b) * (0.3 + 1.55 * Scale.b);\n"
 			"return lerp(s, c, Cover) * lerp(1.0, 0.7, saturate(Wet));"),
 			CMOT_Float3, -300, -400, {{TEXT("Sheet"), Sheet}, {TEXT("Skin"), Grain}, {TEXT("Scale"), Scales}, {TEXT("Cover"), Cover}, {TEXT("Rest"), Rest}, {TEXT("Main"), Main},
 				{TEXT("Tip"), Tip}, {TEXT("Wet"), Wet}}), MP_BaseColor);
 		Connect(Custom(Material, TEXT("LeatherThrough"), FString(NoiseCode) + TEXT(
 			"float n = smoothstep(0.38, 0.62, H.n(Rest * 0.045) * 0.6 + H.n(Rest * 0.17) * 0.4);\n"
-			"return lerp(lerp(Mark * 0.55, Mark * 1.25, n), Mark * 0.18, Sheet.r * 0.95) * Sheet.g * 0.55 * (1.0 - Cover);"),
-			CMOT_Float3, -300, -150, {{TEXT("Sheet"), Sheet}, {TEXT("Cover"), Cover}, {TEXT("Rest"), Rest}, {TEXT("Mark"), Mark}}), MP_SubsurfaceColor);
+			"return lerp(lerp(Mark * 0.55, Mark * 1.25, n), Mark * 0.18, Sheet.r * 0.95) * Sheet.g * 0.55 * (1.0 - Cover) * (0.22 + 1.75 * Scale.b);"),
+			CMOT_Float3, -300, -150, {{TEXT("Sheet"), Sheet}, {TEXT("Scale"), Scales}, {TEXT("Cover"), Cover}, {TEXT("Rest"), Rest}, {TEXT("Mark"), Mark}}), MP_SubsurfaceColor);
 		Connect(Custom(Material, TEXT("LeatherRough"), TEXT("float r = lerp(0.58 + 0.22 * Skin.r, 0.46, Cover) - 0.2 * Gloss; return lerp(r, min(r, 0.25), saturate(Wet));"), CMOT_Float1, -300, 50,
 			{{TEXT("Skin"), Grain}, {TEXT("Cover"), Cover}, {TEXT("Gloss"), Gloss}, {TEXT("Wet"), Wet}}), MP_Roughness);
 		Connect(Custom(Material, TEXT("LeatherShine"), TEXT("return lerp(0.25, 0.4, Cover);"), CMOT_Float1, -300, 150, {{TEXT("Cover"), Cover}}), MP_Specular);
-		Connect(Custom(Material, TEXT("LeatherBumps"), TEXT("return normalize(float3(Big.xy + lerp(Fine.xy, Plate.xy, Cover), Big.z));"), CMOT_Float3, -300, 300,
+		Connect(Custom(Material, TEXT("LeatherBumps"), TEXT("return normalize(float3(Big.xy + Fine.xy * (1.0 - Cover) + Plate.xy * max(Cover, 0.55), Big.z));"), CMOT_Float3, -300, 300,
 			{{TEXT("Big"), HarpyArtSample(Material, TEXT("WingBumps"), WingBumps, 500)}, {TEXT("Fine"), HarpyArtTile(Material, TEXT("SkinBumps"), SkinBumps, 29.5f, 14.75f, 700)},
 				{TEXT("Plate"), HarpyArtTile(Material, TEXT("ScaleBumps"), ScaleBumps, 19.67f, 9.83f, 900)}, {TEXT("Cover"), Cover}}), MP_Normal);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Sheet, TEXT("A"), MP_OpacityMask);

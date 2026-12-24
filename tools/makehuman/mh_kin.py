@@ -108,19 +108,26 @@ def follow(points, skin, moves, several=8):
     return out
 
 
-def settled(points, step, skin, least=0.005, grown=0.0008):
+def settled(points, step, skin, least=0.005, grown=0.0008, soft=0.012):
     """Where a kin's neck and shoulders have grown, a strap or collar lies down on the new skin instead of standing off it as
-    it did off the pawn's own, `least` over it. `skin` is the changed body. Metres; returns the step of each point."""
-    new = points + step
+    it did off the pawn's own, `least` over it. Points within `soft` of each other go down together, so no hem is crumpled.
+    `skin` is the changed body. Metres; returns the step of each point."""
     out = step.copy()
     moved = np.linalg.norm(step, axis=1)
-    for i in np.flatnonzero(moved > grown):
-        way = skin - new[i]
-        near = way[int((way ** 2).sum(1).argmin())]
-        far = np.linalg.norm(near)
-        if far > least:
-            share = min((moved[i] - grown) / 0.007, 1.0) * min((0.045 - far) / 0.02, 1.0)
-            out[i] += near * ((far - least) / far) * max(share, 0.0)
+    near = np.flatnonzero(moved > grown)
+    for _ in range(4):
+        new = points + out
+        pull = np.zeros_like(out)
+        for i in near:
+            way = skin - new[i]
+            way = way[int((way ** 2).sum(1).argmin())]
+            far = np.linalg.norm(way)
+            if far > least:
+                share = min((moved[i] - grown) / 0.004, 1.0) * min((0.045 - far) / 0.02, 1.0)
+                pull[i] = way * ((far - least) / far) * max(share, 0.0)
+        for i in near:
+            w = np.exp(-((new - new[i]) ** 2).sum(1) / (2 * soft * soft))
+            out[i] += (pull * w[:, None]).sum(0) / w.sum()
     return out
 
 
