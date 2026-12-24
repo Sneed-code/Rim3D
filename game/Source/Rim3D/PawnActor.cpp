@@ -3188,6 +3188,10 @@ void ASimPawnActor::PlayHitReaction(const FVector& ShotDirection, float Strength
 	LeanCarry = ReactionAge < kHitReactionSeconds ? LeanShown : FQuat::Identity;
 	ReactionAge = 0.0f;
 	++HitReactions;
+	if (FlightWeight > 0.0f)
+	{
+		FlightFlow.hit(ReactionStrength, FVector::DotProduct(ReactionDirection, GetActorRightVector()) > 0.0 ? -1.0f : 1.0f);
+	}
 	// Every hit that reaches the body (or its armour) shows a moment of pain on the face (docs/design/focus.md "Faces").
 	PainFaceLeft = PawnPainFaceSeconds;
 	++PainFacesShown;

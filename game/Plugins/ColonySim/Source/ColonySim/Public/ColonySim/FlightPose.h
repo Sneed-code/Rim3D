@@ -56,6 +56,27 @@ struct WingPose {
     std::array<PoseTurn, kWingBones> turn{};  // the bone's own axes: x across it, y along it, z its upper side
 };
 
+// What the fluid flight (FlightFlow) adds to the soft one for this moment. As it stands here it adds nothing.
+struct FlightSwing {
+    bool on = false;
+    std::array<float, 2> reach{1.0f, 1.0f};  // how big this stroke is, left and right, times the ordinary one
+    float behind = 1.0f;                     // how far the tips are behind the shoulder in it, the same way
+    std::array<float, 2> tip{};              // radians the tips are still held back (up is positive) by a turn or a climb
+    float bank = 0.0f;                       // the turn the hanging hips and legs have got to
+    float legs = 0.0f;                       // radians the legs are still held back behind a change of the body's slope
+    // 0 to 1, how much of each it is now: bent to leap, the push off the ground, wings and legs reaching for a landing, the
+    // knees giving as the feet take the weight, and upright on both feet.
+    float crouch = 0.0f;
+    float thrust = 0.0f;
+    float landing = 0.0f;
+    float touch = 0.0f;
+    float stand = 0.0f;
+    float upright = 0.0f;                    // 0 to 1: a shaft in its hand stood up before the arm, clear of the wings that fold
+    float above = 0.0f;                      // metres it is still shown over where the sim has it: it lets itself down the last bit
+    float bob = 0.0f;                        // metres the whole body is thrown up by a weight it lets go, or pulled down by one it takes
+    float knocked = 0.0f;                    // radians a hit has thrown it over to its left
+};
+
 struct FlightPoseIn {
     FlightPhase phase = FlightPhase::Fly;
     float seconds = 0.0f;  // in this phase
@@ -78,6 +99,7 @@ struct FlightPoseIn {
     // and `time` for the slow drift of the limbs.
     bool soft = false;
     float time = 0.0f;  // seconds, of any clock that runs on
+    FlightSwing swing;
 };
 
 // The soft flight's beat `seconds` later (0 to 1, like FlightPoseIn::beat): about two thirds of the sim's, whose own is
@@ -111,6 +133,49 @@ private:
     struct Take;
     std::unique_ptr<Take> kick_;
     std::unique_ptr<Take> swing_;
+};
+
+// The fluid flight (flight.md "Fluid flight"): what one flyer's drawer keeps from moment to moment, so that one kind of flying
+// goes over into the next without a corner and what hangs or bends comes after. Each time it is drawn: `follow`, then
+// FlightPoser::pose, then `settle`, all with the seconds since the last time. Cosmetic, like the pose.
+class COLONY_API FlightFlow {
+public:
+    // Forgets the last flight; `who` makes its strokes its own.
+    void start(uint32_t who);
+    bool started() const { return started_; }
+    // Turns what the sim shows into the soft flight with this flyer's own beat and swing.
+    void follow(FlightPoseIn& in, float seconds);
+    // Hit by something, 0 to 1 hard, that pushes it to its left (1) or its right (-1): it reels, misses a stroke and catches itself.
+    void hit(float hard, float toLeft);
+    // Seconds since its feet took the ground; below 0 in the air.
+    float landed() const { return landed_; }
+    // Lets the body, the wings and last of all the feathers come after the pose they are bound for.
+    void settle(const FlightPoseIn& in, FlightPose& pose, float seconds);
+
+private:
+    struct Spring {
+        float at = 0.0f;
+        float speed = 0.0f;
+
+        void toward(float goal, float quickness, float damping, float seconds);
+    };
+    float stroke(uint32_t what) const;
+
+    bool started_ = false;
+    bool posed_ = false;
+    uint32_t who_ = 0;
+    uint32_t strokes_ = 0;
+    float beat_ = 0.0f;
+    float time_ = 0.0f;
+    float landed_ = -1.0f;
+    float leap_ = 0.0f;      // seconds into a take-off as it is shown
+    float height_ = 0.0f;    // metres up as it is shown, near the ground
+    float carried_ = 0.0f;
+    float winded_ = 0.0f;    // of its strength a hit has cost for the moment
+    Spring effort_, bank_, slope_, pitch_, spread_, landing_, bob_, knocked_;
+    Spring hangs_, trails_;
+    std::array<Spring, 2> tips_;
+    FlightPose last_;
 };
 
 // What the sim shows of a flyer, as the pose wants it.
