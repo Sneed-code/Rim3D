@@ -905,6 +905,7 @@ TEST_CASE("Medicine: somebody starving with bruises eats before tending itself, 
         sim.things().spawn("MealSimple", CellPos{16, 10, 0}, 1);
         sim.step();
         medHit(sim, pawn, bleeds ? "Cut" : "Blunt", bleeds ? 15.0f : 6.0f, "right arm");  // 70% of the arm: it bleeds
+        sim.health().refresh(pawn);
         sim.things().registry().get<Needs>(pawn).food = 0.02f;
         const auto doing = [&](JobType type) { return sim.things().registry().get<Worker>(pawn).job.type == type; };
         MedLog log;
