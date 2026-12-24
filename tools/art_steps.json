@@ -457,18 +457,21 @@
     },
     {
       "name": "convoy-packs", "cacheDirs": ["assets/raw/packs"],
-      "what": "Fit the goods wagons' packs and harness to the horse, the buffalo, the camel and the elephant, each on its own body (docs/design/convoys.md)",
+      "what": "Fit the goods wagons' packs and harness to the horse, the buffalo, the camel, the elephant, the muffalo and the yak, each on its own body (docs/design/convoys.md)",
       "inputs": ["tools/wagon/fit_packs.py", "tools/wagon/worn.py", "tools/wagon/wagon.py", "tools/boats/boatkit.py", "tools/robotics/rflib.py", "tools/animals/tack.py", "assets/animal_art.json"],
-      "raw": ["{codex}/WG_Textures"],
+      "raw": ["{codex}/WG_Textures", "assets/raw/sketchfab/rim3d-animals-4/clean"],
       "after": ["animal-wild-prep", "animal-coat", "animal-body"],
       "needs": ["blender", "codex"],
       "makes": ["assets/raw/packs/AkhalTeke_PackLoad.glb", "assets/raw/packs/AkhalTeke_Harness.glb", "assets/raw/packs/WildBuffalo_PackLoad.glb",
-                "assets/raw/packs/Camel_PackLoad.glb", "assets/raw/packs/Elephant_PackLoad.glb"],
+                "assets/raw/packs/Camel_PackLoad.glb", "assets/raw/packs/Elephant_PackLoad.glb",
+                "assets/raw/packs/MuffaloBody_PackLoad.glb", "assets/raw/packs/YakBody_PackLoad.glb"],
       "run": [
         {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "AkhalTeke", "{codex}/WG_Textures"]},
         {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "WildBuffalo", "{codex}/WG_Textures"]},
         {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "Camel", "{codex}/WG_Textures"]},
-        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "Elephant", "{codex}/WG_Textures"]}
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "Elephant", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "MuffaloBody", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "YakBody", "{codex}/WG_Textures"]}
       ]
     },
     {
