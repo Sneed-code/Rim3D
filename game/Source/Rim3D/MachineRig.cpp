@@ -190,6 +190,11 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 		LegCarry.BlendSeconds = (*CarryJson)->TryGetNumberField(TEXT("blendSeconds"), Number) ? static_cast<float>(Number) : 0.0f;
 		LegCarry.TurnDeg = (*CarryJson)->TryGetNumberField(TEXT("turnDeg"), Number) ? static_cast<float>(Number) : 0.0f;
 		LegCarry.bFlesh = (*CarryJson)->HasField(TEXT("flesh"));
+		const TArray<TSharedPtr<FJsonValue>>* Flesh = nullptr;
+		if ((*CarryJson)->TryGetArrayField(TEXT("flesh"), Flesh) && Flesh && Flesh->Num() >= 3)
+		{
+			LegCarry.Skin = FLinearColor(static_cast<float>((*Flesh)[0]->AsNumber()), static_cast<float>((*Flesh)[1]->AsNumber()), static_cast<float>((*Flesh)[2]->AsNumber()));
+		}
 		LegCarry.bClimbs = (*CarryJson)->HasField(TEXT("climbs"));
 	}
 	const TSharedPtr<FJsonObject>* SeverJson = nullptr;

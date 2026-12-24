@@ -2,6 +2,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Looks.h"
@@ -194,14 +195,19 @@ public:
         DefId hediffSolid;
         bool reachesInside = false;
         bool sharp = false;  // any of its mix cuts
+        bool bursts = false; // it crushes or blows apart rather than cuts or pierces (a club, a blast)
+        bool tears = true;   // false: it only burns or poisons, nothing comes off
     };
     struct Kind {  // a pawn def's body
         int body = -1;
         float healthScale = 1.0f;
         bool mechanical = false;  // `race.mechanical`: no blood, no pain (mechanoids)
+        bool monster = false;     // `race.monster`: never downed, loses no part while it lives (monsters.md)
+        bool captive = false;     // `race.chitinid`: a free holding platform means it is wanted alive (healthWantedAlive)
     };
 
     explicit HealthModel(const DefDatabase& defs);
+    std::vector<DefId> platforms;  // the buildings that hold a living brood insect
 
     const DefDatabase& defs;
     std::vector<Body> bodies;
@@ -629,16 +635,23 @@ HealthModel::HealthModel(const DefDatabase& database) : defs(database) {
         d.hediffSolid = defs.idOf(kHealthHediffsKind, def.text("hediffSolid"));
         d.reachesInside = def.flag("reachesInside");
         d.sharp = def.number("mix.sharp") > 0.0;
+        d.bursts = def.number("mix.blunt") >= 0.5 && def.defName() != "Bullet";
+        d.tears = def.number("mix.elemental") < 1.0;
     }
 
     // Which pawn defs have a body.
     kinds.assign(defs.size(), Kind{});
     for (const DefId id : defs.idsOfKind(kHealthThingsKind)) {
         const Def& def = defs.get(id);
+        if (def.text("facility.kind") == "Platform") {
+            platforms.push_back(id);
+        }
         const auto found = bodyIndex.find(def.text("race.body"));
         if (found != bodyIndex.end()) {
             kinds[id.value].body = found->second;
             kinds[id.value].healthScale = std::max(0.01f, static_cast<float>(def.number("race.baseHealthScale", 1.0)));
+            kinds[id.value].monster = def.flag("race.monster");
+            kinds[id.value].captive = def.flag("race.chitinid");
             kinds[id.value].mechanical = def.flag("race.mechanical") || def.flag("race.unfeeling");  // unfeeling: the Guess (party-line.md)
         }
     }
@@ -1166,6 +1179,23 @@ const HealthModel::Kind* healthKindOf(const HealthModel& model, const entt::regi
     return model.kindOf(reg.get<Thing>(pawn).def);
 }
 
+// Brood insects are monsters that can be kept. While a holding platform stands free they go down as other animals do, so there is
+// something to carry to it; one that lies there, or hangs in chains, stays an animal until it is on its feet again.
+bool healthWantedAlive(const HealthModel& model, const HealthModel::Kind& kind, const entt::registry& reg, const Health& health) {
+    if (!kind.captive) {
+        return false;
+    }
+    if (health.downed) {
+        return true;
+    }
+    for (const auto [e, facility, thing] : reg.view<const Facility, const Thing>().each()) {
+        if (facility.held == kNoEntity && std::find(model.platforms.begin(), model.platforms.end(), thing.def) != model.platforms.end()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 float healthHpFactor(const HealthModel& model, const HealthModel::Body& body, const Health& health) {
     // With body zones the protagonist has its own rule (protagonistZoneHp) instead of doubled parts.
     return (health.protagonist && body.zones.empty() ? model.protagonistFactor : 1.0f) * health.stageHp * health.lineageHp * health.levelHp;
@@ -1419,7 +1449,7 @@ void HealthSystem::die(Entity pawn, Health& health, DeathCause cause, bool annou
     }
 }
 
-void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, const HealthMods& mods, Health& health, DeathCause& cause,
+void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, bool monster, const HealthMods& mods, Health& health, DeathCause& cause,
                           bool& shouldBeDown, float painShockOffset) const {
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(bodyIndex)];
     HealthEval eval(*model_, body, health, healthHpFactor(*model_, body, health));
@@ -1595,7 +1625,7 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
                 health.crawls = false;
             }
         }
-        if (mechanical && !health.protagonist) {
+        if ((mechanical || monster) && !health.protagonist) {
             // sneed 2026-11-30: "machines never get downed. they just reach a point where they are eventually
             // destroyed": no downing, crawling or knock-out; they fight on until the death rules above destroy them.
             health.unconscious = false;
@@ -1604,16 +1634,19 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
         }
         return;
     }
-    shouldBeDown = health.chained || health.pain > model_->painShock + painShockOffset;
+    // Pain never stops a monster (sneed 2026-12-24: "monsters dont get downed they fight to the death").
+    shouldBeDown = !monster && (health.chained || health.pain > model_->painShock + painShockOffset);
     for (size_t c = 0; c < model_->capacities.size(); ++c) {
         const HealthModel::Capacity& cap = model_->capacities[c];
         shouldBeDown = shouldBeDown || (cap.hasDownedBelow && health.capacities[c] < cap.downedBelow) ||
                        (cap.hasDownedAtOrBelow && health.capacities[c] <= cap.downedAtOrBelow);
     }
     // A machine on a body without zones is never downed: where it would be, it is destroyed (sneed 2026-11-30).
-    if (mechanical && shouldBeDown && cause == DeathCause::None) {
+    // So is a monster: broken as far as this it dies on its feet.
+    if ((mechanical || monster) && shouldBeDown && cause == DeathCause::None) {
         cause = DeathCause::Wounds;
     }
+    shouldBeDown = shouldBeDown && !monster;
     // A protagonist on a body without zones who would be downed dies instead (the same rule flag).
     if (health.protagonist && model_->protagonistDownedDies && shouldBeDown && cause == DeathCause::None) {
         cause = DeathCause::Wounds;
@@ -1633,7 +1666,8 @@ void HealthSystem::recompute(Entity pawn, Health& health, bool announce) {
         mods_(pawn, mods);
     }
     const bool wasDownedAwake = downedAwake(health);  // before this step's wounds count
-    derive(kind->body, kind->healthScale, kind->mechanical, mods, health, cause, shouldBeDown,
+    const bool fightsToDeath = kind->monster && !healthWantedAlive(*model_, *kind, things_.registry(), health);
+    derive(kind->body, kind->healthScale, kind->mechanical, fightsToDeath, mods, health, cause, shouldBeDown,
            traits_ != nullptr ? traits_->of(pawn).painShockOffset : 0.0f);
     // A zone back above 0 (healed) starts its pile past 0 again. Not while a save loads: the pile is as saved, and the
     // played game clears it at its own next refresh, which the loaded one then repeats (found by the gait PR's faster
@@ -1737,6 +1771,19 @@ bool healthTrunkGone(const Health& health) {
     }
     return false;
 }
+
+// Whether a body can't live without this part, or something in it.
+bool healthVital(const HealthModel::Body& body, int part) {
+    for (int i = part; i < body.parts[static_cast<size_t>(part)].end; ++i) {
+        if (body.parts[static_cast<size_t>(i)].lethal) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A lost part of a dead monster that was crushed or blown to bits: `tendQuality` holds this (nobody tends the dead).
+constexpr float kHealthBurstPart = -2.0f;
 
 // Whether zone `z` still has a piece that can come off (dismember's whole arm or leg, or the head).
 bool healthZoneCanLose(const HealthModel& model, const HealthModel::Body& body, const Health& health, int z) {
@@ -1964,6 +2011,23 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
     }
     const bool wasDead = health.dead;
     const bool wasDowned = health.downed;
+    // A monster loses no part while it lives: a limb with nothing left to give passes the rest of the blow on to the trunk.
+    if (kind->monster && !wasDead) {
+        const HealthEval now(*model_, body, health, healthHpFactor(*model_, body, health));
+        float rest = amount;
+        int at = target;
+        while (at > 0 && !healthVital(body, at)) {
+            const float spare = std::max(0.0f, now.maxHp(at) - now.damage[static_cast<size_t>(at)] - 1.0f);
+            if (rest <= spare) {
+                break;
+            }
+            rest -= spare;
+            at = body.parts[static_cast<size_t>(at)].parent;
+        }
+        if (at >= 0 && at != target) {
+            damagePart(pawn, health, at, hediffFor(at), rest);
+        }
+    }
     bool hurt = damagePart(pawn, health, target, hediffFor(target), amount);
     if (hurt && hurtOuter && model_->innerHurtsOuter && body.parts[static_cast<size_t>(target)].inside) {
         int outer = body.parts[static_cast<size_t>(target)].parent;
@@ -1977,6 +2041,10 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
         }
     }
     recompute(pawn, health, true);
+    if (kind->monster && !wasDead && health.dead) {
+        tearDead(pawn, health, damageType, amount, target);
+        recompute(pawn, health, false);
+    }
     // sneed (2026-11-19): what goes past the zone's 0 stays, hit after hit (many knife blows on a corpse), and once the
     // body is dead a zone with a quarter of its hit points piled up past 0 comes off. The zone hit goes first; on the
     // blow that kills, any other zone already piled high enough comes off with it.
@@ -2432,6 +2500,72 @@ void HealthSystem::hashWings(Entity pawn, StateHasher& h) const {
     }
 }
 
+// sneed (2026-12-24): "gore is only when its killed (when it dies the body part hit is gored - its never dismember while living".
+void HealthSystem::tearDead(Entity pawn, Health& health, DefId damageType, float amount, int struck) {
+    const HealthModel::Kind* kind = healthKindOf(*model_, things_.registry(), pawn);
+    const HealthModel::DamageType& type = model_->damageTypes[damageType.value];
+    if (kind == nullptr || struck < 0) {
+        return;
+    }
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    if (!body.zones.empty() || static_cast<size_t>(struck) >= body.parts.size()) {
+        return;  // a body with zones comes apart by its own rules (dismember)
+    }
+    if (healthTrunkGone(health)) {
+        // Killed through the trunk: it lies there all the same, with no more to take (only a blast, below, leaves nothing).
+        health.missing.erase(std::remove_if(health.missing.begin(), health.missing.end(), [](const MissingPart& m) { return m.part == 0; }), health.missing.end());
+        const HealthEval whole(*model_, body, health, healthHpFactor(*model_, body, health));
+        Injury wound;
+        wound.part = 0;
+        wound.hediff = type.hediff;
+        wound.severity = std::max(0.0f, whole.maxHp(0) - 1.0f);
+        health.injuries.push_back(wound);
+    }
+    if (!type.tears) {
+        return;  // fire, cold and the like
+    }
+    const HealthEval eval(*model_, body, health, healthHpFactor(*model_, body, health));
+    // What hangs on the trunk and holds the part it struck: the neck with the head, a leg, a wing.
+    int top = struck;
+    while (top > 0 && body.parts[static_cast<size_t>(top)].parent > 0) {
+        top = body.parts[static_cast<size_t>(top)].parent;
+    }
+    int lost = top;
+    std::string what = body.parts[static_cast<size_t>(top)].label;
+    if (top == 0 || body.parts[static_cast<size_t>(top)].inside) {
+        if (type.bursts && amount >= model_->dismemberOverkill * eval.maxHp(0)) {
+            destroyPart(pawn, health, 0, amount);  // a blast that size leaves no trunk to speak of
+            emit(EventType::PawnGibbed, pawn, damageType, 0, amount);
+            return;
+        }
+        // Laid open: a rib cage stove in says so (severed).
+        lost = -1;
+        for (size_t i = 1; i < body.parts.size(); ++i) {
+            if (body.parts[i].def == "Ribcage") {
+                lost = static_cast<int>(i);
+                break;
+            }
+        }
+        what = "trunk";
+    } else {
+        for (int i = top; i < body.parts[static_cast<size_t>(top)].end; ++i) {
+            if (body.parts[static_cast<size_t>(i)].def == model_->dismemberHead) {
+                lost = i;
+                what = "head";
+                break;
+            }
+        }
+    }
+    if (lost < 0) {
+        return;
+    }
+    destroyPart(pawn, health, lost, amount);
+    if (type.bursts || amount >= 0.5f * eval.maxHp(lost)) {
+        health.missing.back().tendQuality = kHealthBurstPart;
+    }
+    emit(EventType::PawnDismembered, pawn, damageType, lost, amount, what.c_str());
+}
+
 float HealthSystem::severedDecayDays() const { return model_->pieceDecayDays; }
 
 float HealthSystem::attackSpeedFactor(Entity pawn) const {
@@ -2461,10 +2595,13 @@ uint16_t HealthSystem::severedLimbs(Entity pawn) const {
     if (health.missing.empty()) {
         return 0;
     }
-    if (body.zones.empty() && !kind->mechanical) {
+    if (body.zones.empty() && !kind->mechanical && !kind->monster) {
         return 0;
     }
     if (body.zones.empty()) {
+        if (kind->monster && healthTrunkGone(health)) {
+            return static_cast<uint16_t>(kSeveredHead | kSeveredLeftArm | kSeveredRightArm | kSeveredLeftLeg | kSeveredRightLeg | kSeveredTrunk | kSeveredBurst);
+        }
         // No zones (a machine on RimWorld's rules, sneed 2026-12-01): a lost part takes what hangs on it, and its
         // label says which side ("left arm", "right foot").
         uint16_t out = 0;
@@ -2474,10 +2611,19 @@ uint16_t HealthSystem::severedLimbs(Entity pawn) const {
                 std::any_of(health.added.begin(), health.added.end(), [&](const AddedPart& a) { return a.part == lost.part; })) {
                 continue;  // (an artificial part stands for it)
             }
+            if (kind->monster && health.dead) {
+                out |= static_cast<uint16_t>((body.parts[static_cast<size_t>(part)].def == "Ribcage" ? kSeveredTorn : 0) |
+                                             (lost.tendQuality <= kHealthBurstPart ? kSeveredBurst : 0));
+            }
             for (int i = part; i < body.parts[static_cast<size_t>(part)].end; ++i) {
                 const HealthModel::Part& p = body.parts[static_cast<size_t>(i)];
-                const int shift = p.label.rfind("right", 0) == 0 ? 2 : p.label.rfind("left", 0) == 0 ? 0 : -1;
-                if (p.def == model_->dismemberHead) {
+                // On four legs the front ones are drawn as arms, the rear ones as legs.
+                const bool front = p.label.rfind("front ", 0) == 0;
+                const std::string side = front ? p.label.substr(6) : p.label.rfind("rear ", 0) == 0 ? p.label.substr(5) : p.label;
+                const int shift = side.rfind("right", 0) == 0 ? 2 : side.rfind("left", 0) == 0 ? 0 : -1;
+                if (front && shift >= 0 && p.def == model_->dismemberLegWhole) {
+                    out |= static_cast<uint16_t>(kSeveredLeftArm << shift);
+                } else if (p.def == model_->dismemberHead) {
                     out |= kSeveredHead;
                 } else if (shift >= 0 && p.def == model_->dismemberArmWhole) {
                     out |= static_cast<uint16_t>(kSeveredLeftArm << shift);
@@ -2562,9 +2708,11 @@ bool HealthSystem::damagePart(Entity pawn, Health& health, int part, DefId hedif
             staysOn = part == zone.root || p.def == model_->dismemberArmWhole || p.def == model_->dismemberArmLower ||
                       p.def == model_->dismemberLegWhole || p.def == model_->dismemberLegLower || p.def == model_->dismemberHead;
         }
+        // (And a dead one keeps its trunk, however often it is shot: tearDead alone takes that.)
+        const bool keeps = kind->monster && (health.dead ? part == 0 && body.zones.empty() : !healthVital(body, part));
         if (staysOn) {
             amount = remaining;
-        } else if (p.destroyable) {
+        } else if (p.destroyable && !keeps) {
             destroyPart(pawn, health, part, amount);
             return true;
         } else {
@@ -3928,7 +4076,8 @@ bool HealthSystem::report(Entity pawn, HealthReport& out) const {
         if (mods_) {
             mods_(pawn, mods);
         }
-        derive(kind->body, kind->healthScale, kind->mechanical, mods, health, cause, shouldBeDown,
+        const bool fightsToDeath = kind->monster && !healthWantedAlive(*model_, *kind, reg, health);
+        derive(kind->body, kind->healthScale, kind->mechanical, fightsToDeath, mods, health, cause, shouldBeDown,
                traits_ != nullptr ? traits_->of(pawn).painShockOffset : 0.0f);
         if (!health.dead && cause != DeathCause::None) {
             health.dead = true;

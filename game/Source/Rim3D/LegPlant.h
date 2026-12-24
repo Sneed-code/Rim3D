@@ -39,6 +39,8 @@ struct FSimLegCarry
 	bool bClimbs = false;
 	/** Flesh, not a machine: it dies by its own clip and lies there, no sparks and no wreck. */
 	bool bFlesh = false;
+	/** Its skin's colour round a wound (the rig's `carry.flesh`: red, green, blue as shares, linear). */
+	FLinearColor Skin = FLinearColor(0.32f, 0.22f, 0.18f);
 	/** Nothing about it is heavy: seconds its clips fade into one another and degrees a second it turns (0: like any other). */
 	float BlendSeconds = 0.0f;
 	float TurnDeg = 0.0f;

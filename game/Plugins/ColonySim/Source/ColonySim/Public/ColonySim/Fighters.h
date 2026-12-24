@@ -570,6 +570,13 @@ private:
     int64_t now() const;
     void planCharge(Entity pawn, Fighter& f, CellPos goal);
     bool meleeAct(Entity pawn, Fighter& f);
+    // A hunting monster (Hunter.h, FighterHunt.cpp): its choice of prey, its plan (false: none, it plans like anyone), and
+    // whether it is in no mood for a fight just now (stalking or hiding, with nothing at its throat).
+    float huntMetres(Entity pawn, const KnownEnemy& known, const PawnInfo& enemy, const PawnInfo& self) const;
+    bool huntPlan(Entity pawn, Fighter& f, const PawnInfo& self);
+    bool huntHolds(Entity pawn, Fighter& f);
+    float huntWhole(Entity pawn) const;
+    bool fireBetween(const PawnInfo& self, float x, float y) const;
     // The player's attack order on a building (Fighter::forcedBuilding): walks up and hits it, or shoots it. False once the
     // building is gone (the order ends and the fighter plans as usual).
     bool attackBuilding(Entity pawn, Fighter& f);
