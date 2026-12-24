@@ -179,6 +179,27 @@ TEST_CASE("Roads: lanes keep to the right, and a drive follows the network") {
     CHECK_FALSE(roads.laneAt(RoadVec{20.0f, 40.0f}).segment >= 0);
 }
 
+TEST_CASE("Roads: where two craters overlap a cell costs its walkers once, the same before and after loading") {
+    const auto defs = roadsDefs();
+    Sim sim(SimSettings{14, 64, 0, 0, true}, defs);
+    sim.submit(roadPlan("Road", {6.0f, 30.0f, 56.0f, 30.0f}));
+    sim.step();
+    ROAD_REQUIRE(!roadsFailed(sim));
+    roadsLayAll(sim);
+    sim.step();
+    sim.submit(ExplodeCommand{30.5f, 30.5f, 2.9f, 50.0f, "Bomb", 0.1f, ""});
+    sim.step();
+    sim.submit(ExplodeCommand{32.5f, 30.5f, 2.9f, 50.0f, "Bomb", 0.1f, ""});
+    sim.step();
+    const Roads& roads = sim.roads();
+    ROAD_REQUIRE(roads.craters().size() == 2);
+    const auto shared = sim.map().index(CellPos{31, 30, 0});
+    CHECK(roads.walkCosts()[shared] == roads.walkCosts()[sim.map().index(CellPos{30, 30, 0})]);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), defs);
+    ROAD_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->roads().walkCostLayer() == roads.walkCostLayer());
+}
+
 TEST_CASE("Roads: a bomb leaves a crater that takes the floor up; repair lays it again and leaves a patch") {
     Sim sim(SimSettings{14, 64, 0, 0, true}, roadsDefs());
     sim.submit(roadPlan("Road", {6.0f, 30.0f, 56.0f, 30.0f}));

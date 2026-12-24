@@ -995,9 +995,10 @@ std::vector<CellPos> Roads::blast(float x, float y, float radius, bool cratering
                 const CellPos c{mid.x + dx, mid.y + dy, 0};
                 if (!hasCell(c)) continue;
                 const size_t i = static_cast<size_t>(index(c));
+                const bool counted = crater_[i] == 1;  // under the edge of an older crater: its cost is in already
                 crater_[i] = 1;
                 patched_[i] = 0;
-                walkCost_[i] = static_cast<uint8_t>(std::min(255, walkCost_[i] + kCraterCost));
+                if (!counted) walkCost_[i] = static_cast<uint8_t>(std::min(255, walkCost_[i] + kCraterCost));
                 gone.push_back(c);
             }
         }
