@@ -25,16 +25,19 @@ C.SCANS.update({"Leather021": ("acg", 0.35), "Leather037": ("acg", 0.30), "bark_
 
 
 # --- Shapes ---------------------------------------------------------------------------------------------------------
-def tube(k, points, radii, kind, sides=14, lump=0.0, ribs=0.0, flat=1.0, smooth=True, step=0.012):
-    """A bent, uneven tube through `points`. lump: how far its skin swells, as a share of its radius; ribs: rings along it."""
+def tube(k, points, radii, kind, sides=14, lump=0.0, ribs=0.0, flat=1.0, smooth=True, step=0.012, exact=False):
+    """A bent, uneven tube through `points`. lump: how far its skin swells, as a share of its radius; ribs: rings along it.
+    exact: `points` are its rings as they stand."""
     p = np.array([list(q) for q in points], float)
     r = np.array(radii, float)
     long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
     n = max(6, int(long[-1] / max(step, r.mean() * 0.55)))
     t = np.linspace(0, long[-1], n)
+    if exact:
+        n, t = len(p), long
     # Smooth through the points.
     c = np.stack([np.interp(t, long, p[:, a]) for a in range(3)], 1)
-    for _ in range(max(2, n // 9)):
+    for _ in range(0 if exact else max(2, n // 9)):
         c[1:-1] = (c[:-2] + c[1:-1] * 2 + c[2:]) / 4
     r = np.interp(t, long, r)
     way = np.gradient(c, axis=0)
@@ -379,10 +382,18 @@ def strand(k, count):
         x, y = math.cos(a) * r, math.sin(a) * r
         long = 1.0 if i == 0 else k.rng.uniform(0.25, 0.9)
         thick = k.rng.uniform(0.007, 0.024)
-        t = np.linspace(0, 1, 26)
-        rr = thick * (0.45 + 3.2 * np.exp(-t * 9) + (0.7 if i % 2 else 1.15) * np.exp(-((t - 0.955) / 0.034) ** 2) + 0.25 * np.exp(-((t - k.rng.uniform(0.3, 0.7)) / 0.05) ** 2))
+        # A string that thins as it falls and ends in a round drop. The game stretches a strand to several times its length,
+        # so a drop is made flatter than it is wide.
+        drop = thick * (1.9 if i % 2 else 2.4)
+        high = drop * 0.75 / (long + 0.06)
+        t = np.concatenate([np.linspace(0, 1 - 7 * high, 40, endpoint=False), 1 - high * (1 + 6 * np.linspace(1, 0, 24, endpoint=False) ** 1.5),
+                            1 - high * (1 - np.sin(np.linspace(0, math.pi / 2 - 0.04, 16)))])
+        rr = thick * (0.45 + 3.2 * np.exp(-t * 9) + 0.35 * np.exp(-((t - k.rng.uniform(0.3, 0.7)) / 0.05) ** 2))
+        above = np.clip((1 - high - t) / (6 * high), 0, 1)
+        rr = np.where(t < 1 - high, rr + (drop - rr) * (1 - above) ** 3 * (1 + 3 * above), drop * np.sqrt(np.clip(1 - ((t - 1 + high) / high) ** 2, 0, 1)))
         sway = k.rng.uniform(-0.03, 0.03)
-        tube(k, [(x + sway * math.sin(q * 4), y + sway * math.sin(q * 3 + 1), 0.06 - q * (long + 0.06)) for q in t], rr, "slime", 18, 0.12, step=0.005)
+        line = [(x + sway * math.sin(q * 4), y + sway * math.sin(q * 3 + 1), 0.06 - q * (long + 0.06)) for q in t]
+        tube(k, line, rr, "slime", 18, exact=True)
         if i % 3 == 1:  # a web to its neighbour
             b = (k.rng.uniform(-0.14, 0.14), k.rng.uniform(-0.14, 0.14), 0.02)
             z = -k.rng.uniform(0.15, 0.4) * long
