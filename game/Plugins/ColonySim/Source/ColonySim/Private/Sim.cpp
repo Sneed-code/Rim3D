@@ -4576,6 +4576,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (calendar) {
         filth_->setNow(time_.seconds);  // before anything drops filth: a loaded game has had no last step to know it from
     }
+    const int64_t last = std::max<int64_t>(0, time_.steps - 1);  // as their last step left them
+    fire_->setNow(last);
+    parkour_->setNow(last);
+    aircraft_->setNow(last);
     // A controlled pawn only has a velocity in the steps it was moved.
     for (const auto [pawn, mover] : things_->registry().view<Mover, const PlayerControl>().each()) {
         mover.vx = 0.0f;
@@ -7635,9 +7639,13 @@ uint64_t Sim::stateHash() const {
             h.add(power->draw);
         }
         if (const Bed* bed = reg.try_get<Bed>(e)) {
-            h.add(static_cast<uint64_t>(bed->owners.size()));
+            // An owner destroyed this very step is struck off in the next one, and by loading.
+            const auto there = [&](Entity owner) { return reg.valid(owner); };
+            h.add(static_cast<uint64_t>(std::count_if(bed->owners.begin(), bed->owners.end(), there)));
             for (const Entity owner : bed->owners) {
-                h.add(entt::to_integral(owner));
+                if (there(owner)) {
+                    h.add(entt::to_integral(owner));
+                }
             }
         }
         if (const Health* health = reg.try_get<Health>(e)) {
