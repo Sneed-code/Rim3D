@@ -298,9 +298,11 @@ public:
         std::vector<Wire> wires;
         std::vector<Shocked> shocked;
         std::vector<std::pair<Entity, OffPole>> sliding;
+        bool lookAgain = true;  // something was built since the wires were last looked at
     };
     Saved save() const;
     bool restore(Saved saved, std::string& error);
+    void afterLoad();  // once everything else is back, the power too: what is not saved is worked out as it was
 
     // Extra path cost of the ground beside live torn ends, tenths of a metre a cell; empty without any.
     const std::vector<uint8_t>& dangerLayer() const { return danger_; }
@@ -308,6 +310,7 @@ public:
     uint64_t shocks() const { return shocks_; }
 
 private:
+    uint64_t buildingsNow() const;
     struct Cached {
         WireEnd ends[2];
         WireSpan span;
@@ -353,8 +356,8 @@ private:
     uint32_t nextId_ = 1;
     uint64_t changes_ = 0;
     uint64_t seenBuildings_ = ~uint64_t{0};
+    bool lookAgain_ = true;  // from the save: something was built since the wires were last looked at
     uint64_t shocks_ = 0;
-    size_t recheck_ = 0;
 };
 
 }  // namespace colony

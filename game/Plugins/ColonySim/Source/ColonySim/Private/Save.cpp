@@ -851,6 +851,7 @@ struct SaveData {
     DevEventState devEvents;           // section "devEvents": what the developer menu made (docs/design/dev-events.md)
     std::vector<std::pair<Entity, uint32_t>> devSpawned;
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
+    std::vector<std::pair<Entity, double>> powerWatts;  // section "powerWatts": what each generator gives and consumer draws now
     Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -5837,6 +5838,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(k.size == 1 || k.size == 3 || k.size == 5, "the save file has a bad road crater");
         });
     });
+    // What flows now, so that a torn wire on a loaded game's first step is as live as it was (docs/design/power-wires.md).
+    ar.section("powerWatts", 1, [&] {
+        ar.list("watts", d.powerWatts, [&](std::pair<Entity, double>& w) {
+            ar.value("thing", w.first);
+            ar.value("watts", w.second);
+        });
+        ar.value("wiresLookAgain", d.wires.lookAgain);
+    });
     ar.section("wires", 1, [&] {  // hanging power wires (docs/design/power-wires.md)
         ar.value("nextId", d.wires.nextId);
         const auto anchor = [&](WireAnchor& a) {
@@ -8662,6 +8671,12 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.dev = sim.dev_;
     d.fastTravel = sim.fastTravel_;
     d.roads = sim.roads_->save();
+    for (const auto [e, part] : sim.things_->registry().view<const PowerPart>().each()) {
+        if (part.watts != 0.0) {
+            d.powerWatts.emplace_back(e, part.watts);
+        }
+    }
+    std::sort(d.powerWatts.begin(), d.powerWatts.end());
     d.wires = sim.wires_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -9443,6 +9458,14 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         error = "the save has levelled ground off the map";
         return false;
     }
+    for (const auto& [e, watts] : d.powerWatts) {
+        PowerPart* part = sim.things_->registry().valid(e) ? sim.things_->registry().try_get<PowerPart>(e) : nullptr;
+        if (part == nullptr || !std::isfinite(watts)) {
+            error = "the save has power in a thing that uses none";
+            return false;
+        }
+        part->watts = watts;
+    }
     sim.power_->markDirty();
     sim.power_->update();
     sim.roomStats_->refresh();
@@ -9510,6 +9533,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         sim.procgen_->dress().refreshAll(sim.map_, *sim.plants_, *sim.floors_);
     }
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it
+    sim.wires_->afterLoad();  // the power is known by now: which torn ends are live, and where people keep clear of them
     sim.pathfinder_.redoSearch();  // last: mined rock, roads and fires are all part of what a path pays for
     sim.events_.clear();
     return true;

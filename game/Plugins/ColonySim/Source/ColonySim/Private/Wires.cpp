@@ -1285,15 +1285,22 @@ void Wires::step(int64_t now, size_t eventsFrom, Rng& rng) {
         dangerStep();
         return;
     }
-    const uint64_t built = map_.buildingChanges() + (links_.construction != nullptr ? links_.construction->siteChanges() * 0x100000001ULL : 0);
-    if (built != seenBuildings_) {
+    const uint64_t built = buildingsNow();
+    const bool again = built != seenBuildings_;
+    // Roofs, floors and rock change without a building: one wire a step is looked at again, and the torn ones every step. Whose
+    // turn it is goes by the clock, and only its turn counts, so that a loaded game, which has just looked at all, does the same.
+    const size_t turn = static_cast<size_t>(now % static_cast<int64_t>(wires_.size()));
+    if (again) {
         seenBuildings_ = built;
         refresh();
     } else {
-        // Roofs, floors and rock change without a building: one wire a step is looked at again.
-        recheck_ = (recheck_ + 1) % wires_.size();
-        cache(recheck_);
+        for (size_t i = 0; i < wires_.size(); ++i) {
+            if (i == turn || wires_[i].state == WireState::Broken) {
+                cache(i);
+            }
+        }
     }
+    const uint32_t lookedId = again ? 0 : wires_[turn].id;
     // Ends lost, and wires something was built into.
     for (size_t i = 0; i < wires_.size();) {
         Wire& w = wires_[i];
@@ -1307,7 +1314,7 @@ void Wires::step(int64_t now, size_t eventsFrom, Rng& rng) {
         }
         if (w.state == WireState::Strung && (!c.ends[0].built || !c.ends[1].built)) {
             hurt(w.id, w.hp + 1.0f, !c.ends[0].built ? 0.02f : 0.98f, "its pole is gone");
-        } else if (w.state == WireState::Strung && !c.blocked.empty()) {
+        } else if (w.state == WireState::Strung && (again || w.id == lookedId) && !c.blocked.empty()) {
             hurt(w.id, w.hp + 1.0f, 0.5f, "something was built into it");
         } else if (w.state == WireState::Hoisted && !c.ends[0].built) {
             w.state = goneA || goneB ? WireState::Broken : WireState::Planned;
@@ -1465,12 +1472,24 @@ void Wires::hashState(StateHasher& h) const {
 }
 
 Wires::Saved Wires::save() const {
-    Saved s{nextId_, wires_, shocked_, {}};
+    Saved s{nextId_, wires_, shocked_, {}, buildingsNow() != seenBuildings_};
     for (const auto [pawn, off] : things_.registry().view<const OffPole>().each()) {
         s.sliding.emplace_back(pawn, off);
     }
     std::sort(s.sliding.begin(), s.sliding.end(), [](const auto& a, const auto& b) { return entt::to_integral(a.first) < entt::to_integral(b.first); });
     return s;
+}
+
+uint64_t Wires::buildingsNow() const {
+    return map_.buildingChanges() + (links_.construction != nullptr ? links_.construction->siteChanges() * 0x100000001ULL : 0);
+}
+
+void Wires::afterLoad() {
+    if (!wires_.empty()) {
+        refresh();
+        seenBuildings_ = lookAgain_ ? ~uint64_t{0} : buildingsNow();
+        dangerStep();
+    }
 }
 
 bool Wires::restore(Saved saved, std::string& error) {
@@ -1495,6 +1514,7 @@ bool Wires::restore(Saved saved, std::string& error) {
     cached_.assign(wires_.size(), Cached{});
     refresh();
     seenBuildings_ = ~uint64_t{0};
+    lookAgain_ = saved.lookAgain;
     changed();
     return true;
 }

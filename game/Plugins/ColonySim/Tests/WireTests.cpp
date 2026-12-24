@@ -533,6 +533,29 @@ TEST_CASE("Wires: saves, hashes and replays keep them") {
     CHECK(found);
 }
 
+TEST_CASE("Wires: a live torn end is as live on the first step after loading, and wires wait for the same looks") {
+    WireFixture f;
+    const WireLine l = wireLine(f);
+    f.run(2);
+    f.sim.wires().hurt(l.id, 1000.0f, 0.95f, "test");
+    f.run(2);
+    const WireTail tail = f.sim.wires().tail(*f.sim.wires().find(l.id), 0);
+    WIRE_REQUIRE(tail.live);
+    WIRE_REQUIRE(tail.onGround);
+    f.sim.things().spawn("Human", CellPos{static_cast<int>(std::floor(tail.tip.x)), static_cast<int>(std::floor(tail.tip.y)), 0});
+    const std::vector<uint8_t> bytes = saveSim(f.sim);
+    SaveLoadResult loaded = loadSim(bytes, wireDefs());
+    WIRE_REQUIRE(loaded.sim != nullptr);
+    CHECK(saveSim(*loaded.sim) == bytes);
+    CHECK(loaded.sim->wires().tail(*loaded.sim->wires().find(l.id), 0).live);
+    CHECK_FALSE(loaded.sim->wires().dangerLayer().empty());
+    f.run(1);
+    loaded.sim->step();
+    CHECK(f.sim.wires().shocks() == 1);
+    CHECK(loaded.sim->wires().shocks() == 1);
+    CHECK(saveSim(*loaded.sim) == saveSim(f.sim));
+}
+
 TEST_CASE("Wires: several hundred cost little") {
     WireFixture f(256);
     int made = 0;
