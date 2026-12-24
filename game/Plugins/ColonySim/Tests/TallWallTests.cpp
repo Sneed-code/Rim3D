@@ -1,11 +1,13 @@
 // Walls up to three storeys (sneed 2026-12-13; docs/design/construction.md "Tall walls"): a wall's next storey is planned
 // right over it, built bottom up, by builders standing on top of a finished storey beside it.
 
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -108,4 +110,46 @@ TEST_CASE("Tall walls: a three-storey wall is built bottom up by builders standi
     CHECK(orderKept);
     CHECK(sawPerchHigh);  // someone stood on a second storey's top to build a third
     CHECK(sim.stats().failedJobs == 0);
+}
+
+TEST_CASE("Tall walls: the storeys over a wall that is shot away come down, one door in it holds them, and saves load") {
+    Sim sim = tallWallSim();
+    const auto put = [&](const char* def, CellPos c) {
+        const Entity e = sim.things().make(sim.defs().idOf("Things", def));
+        const bool stands = sim.things().spawnAt(e, c);
+        CHECK(stands);
+        return e;
+    };
+    const auto loadsTheSame = [&] {
+        const SaveLoadResult loaded = loadSim(saveSim(sim), tallWallDefs());
+        CHECK(loaded.error == "");
+        return loaded.sim != nullptr && loaded.sim->stateHash() == sim.stateHash();
+    };
+    Entity base = kNoEntity;
+    for (int x = 10; x <= 12; ++x) {
+        for (int level = 0; level < 3; ++level) {
+            const Entity wall = put("Wall", CellPos{x, 10, level});
+            base = x == 11 && level == 0 ? wall : base;
+        }
+    }
+    sim.step();
+    CHECK(tallWallBuilt(sim, CellPos{11, 10, 2}));  // nothing falls by itself
+    CHECK(loadsTheSame());
+
+    sim.combat().damageBuilding(base, 1000000);
+    sim.step();
+    CHECK_FALSE(tallWallBuilt(sim, CellPos{11, 10, 0}));
+    CHECK_FALSE(tallWallBuilt(sim, CellPos{11, 10, 1}));
+    CHECK_FALSE(tallWallBuilt(sim, CellPos{11, 10, 2}));
+    CHECK(tallWallBuilt(sim, CellPos{10, 10, 2}));  // its neighbours stand on their own
+    CHECK(tallWallBuilt(sim, CellPos{12, 10, 2}));
+    CHECK(loadsTheSame());
+
+    // A door put in the wall's lowest storey (it takes the wall's place) holds up the rest.
+    sim.things().destroy(sim.map().buildingAt(CellPos{12, 10, 0}));
+    put("Door", CellPos{12, 10, 0});
+    sim.stepMany(5);
+    CHECK(tallWallBuilt(sim, CellPos{12, 10, 1}));
+    CHECK(tallWallBuilt(sim, CellPos{12, 10, 2}));
+    CHECK(loadsTheSame());
 }
