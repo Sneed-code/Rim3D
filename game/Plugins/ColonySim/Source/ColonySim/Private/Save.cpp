@@ -77,6 +77,7 @@
 #include "ColonySim/Sites.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Wildlife.h"
+#include "ColonySim/Convoys.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/DeepResources.h"
 #include "ColonySim/Designations.h"
@@ -918,6 +919,7 @@ struct SaveData {
     EconomyState economy;              // section "economy" (economy.md)
     GatheringState gatherings;         // section "gatherings" (gatherings.md)
     WildSaved wildlife;                // section "wildlife" (wildlife.md)
+    ConvoyState convoys;               // section "convoys" (convoys.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1800,7 +1802,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand
                                             std::is_same_v<Type, SpecialOrderCommand> ||
                                              std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, TravelToPointCommand> || std::is_same_v<Type, QuestTuningCommand> ||
                                              std::is_same_v<Type, SquadCommand> ||
-                                             std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> ||
+                                             std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1856,6 +1858,12 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.text("faction", c.faction);
         ar.text("pay", c.pay);
         ar.value("size", c.size);
+    } else if constexpr (std::is_same_v<Type, ConvoyCommand>) {
+        ar.value("map", c.map);
+        ar.text("action", c.action);
+        ar.value("visit", c.visit);
+        ar.value("pawn", c.pawn);
+        ar.value("carrier", c.carrier);
     } else if constexpr (std::is_same_v<Type, ScannerCommand>) {
         ar.value("building", c.building);
         ar.text("ore", c.ore);
@@ -4638,6 +4646,78 @@ void saveGatherings(Ar& ar, GatheringState& s) {
 }
 
 template <typename Ar>
+void saveConvoys(Ar& ar, ConvoyState& s) {
+    ar.value("nextCall", s.nextCall);
+    ar.list("trains", s.trains, [&](HeldTrain& t) {
+        ar.value("line", t.line);
+        ar.value("number", t.number);
+        ar.value("outward", t.outward);
+        ar.value("s", t.s);
+        ar.value("speed", t.speed);
+        ar.value("stopAt", t.stopAt);
+        ar.value("going", t.going);
+    });
+    ar.list("convoys", s.convoys, [&](Convoy& c) {
+        ar.value("visit", c.visit);
+        ar.value("freight", c.freight);
+        ar.text("faction", c.faction);
+        ar.value("from", c.from);
+        ar.value("to", c.to);
+        ar.value("way", c.way);
+        ar.value("phase", c.phase);
+        ar.value("next", c.next);
+        ar.value("arrives", c.arrives);
+        ar.value("leader", c.leader);
+        ar.value("rejoin", c.rejoin);
+        ar.text("beast", c.beast);
+        ar.value("worth", c.worth);
+        ar.list("path", c.path, [&](CellPos& cell) { ar.group("cell", [&] { saveCell(ar, cell); }); });
+        ar.value("corner", c.corner);
+        ar.value("callAt", c.callAt);
+        ar.list("trail", c.trail, [&](std::pair<float, float>& p) {
+            ar.value("x", p.first);
+            ar.value("y", p.second);
+        });
+        ar.value("out", c.out);
+        ar.value("outX", c.outX);
+        ar.value("outY", c.outY);
+        ar.list("carriers", c.carriers, [&](ConvoyCarrier& k) {
+            ar.value("beast", k.beast);
+            ar.value("craft", k.craft);
+            ar.value("car", k.car);
+            ar.value("wagon", k.wagon);
+            ar.value("loaded", k.loaded);
+            ar.value("here", k.here);
+            ar.value("gone", k.gone);
+            ar.value("back", k.back);
+            ar.value("x", k.x);
+            ar.value("y", k.y);
+            ar.value("dirX", k.dirX);
+            ar.value("dirY", k.dirY);
+            ar.value("rolled", k.rolled);
+        });
+        ar.value("haltUntil", c.haltUntil);
+        ar.value("cameAt", c.cameAt);
+        ar.value("hired", c.hired);
+        ar.value("paid", c.paid);
+        ar.value("looks", c.looks);
+        ar.value("watched", c.watched);
+        ar.value("saved", c.saved);
+        ar.value("ambushAt", c.ambushAt);
+        ar.text("robbers", c.robbers);
+        ar.list("gang", c.gang, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.value("gangSize", c.gangSize);
+        ar.value("lootSince", c.lootSince);
+        ar.value("byColony", c.byColony);
+        ar.value("quietSince", c.quietSince);
+        ar.list("spoils", c.spoils, [&](TradeLine& l) { saveTradeLine(ar, l); });
+        ar.value("line", c.line);
+        ar.value("number", c.number);
+        ar.value("kept", c.kept);
+    });
+}
+
+template <typename Ar>
 void saveAllies(Ar& ar, AllyState& s) {
     ar.value("nextId", s.nextId);
     ar.value("seenSquad", s.seenSquad);
@@ -4792,7 +4872,7 @@ void saveTrade(Ar& ar, TradeState& t) {
         ar.value("id", v.id);
         const bool settlements = ar.sectionVersion() >= 2;  // W6: a settlement's people on its map
         ar.value("kind", v.kind);
-        ar.require(static_cast<int>(v.kind) <= static_cast<int>(settlements ? VisitKind::Settlement : VisitKind::Orbital),
+        ar.require(static_cast<int>(v.kind) <= static_cast<int>(settlements ? VisitKind::Convoy : VisitKind::Orbital),
                    "the save file has a bad visit kind");
         ar.value("phase", v.phase);
         ar.require(static_cast<int>(v.phase) <= static_cast<int>(settlements ? VisitPhase::Defending : VisitPhase::Leaving),
@@ -7067,7 +7147,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.text("title", record.title);
         });
     });
-    ar.section("economy", 1, [&] {  // what the towns have in store and on the road (docs/design/economy.md)
+    ar.section("economy", 2, [&] {  // what the towns have in store and on the road (docs/design/economy.md)
         EconomyState& s = d.economy;
         ar.value("day", s.day);
         ar.list("markets", s.towns, [&](EconomyTown& t) {
@@ -7096,7 +7176,18 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("good", g.first);
                 ar.value("amount", g.second);
             });
+            if (ar.sectionVersion() >= 2) {  // they can be met on the road (convoys.md)
+                ar.value("id", f.id);
+                ar.value("left", f.left);
+                ar.value("at", f.at);
+                ar.value("held", f.held);
+                ar.value("met", f.met);
+                ar.value("guarded", f.guarded);
+            }
         });
+        if (ar.sectionVersion() >= 2) {
+            ar.value("nextFreight", s.nextFreight);
+        }
         ar.list("news", s.news, [&](EconomyNews& n) {
             ar.value("day", n.day);
             ar.text("text", n.text);
@@ -7116,6 +7207,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.list("before", t.before, [&](int64_t& n) { ar.value(nullptr, n); });
         });
     });
+    ar.section("convoys", 1, [&] { saveConvoys(ar, d.convoys); });  // goods of the towns on this map (docs/design/convoys.md)
     // New sections go here, at the end.
 }
 
@@ -8966,6 +9058,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.raids_->forget(e);
         from.mentalBreaks_->forget(e);
         from.trade_->forget(e);
+        from.convoys_->forget(e);
         from.caravans_->forget(e);
         from.pods_->forget(e);
         from.drugs_->states().erase(e);
@@ -9292,6 +9385,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     }
     d.assault = sim.assault_;
     d.allies = sim.allies_->state();
+    d.convoys = sim.convoys_->saveState();
     d.razedTiles = sim.razedTiles_;
     {
         const WeatherState state = sim.weather_->state();
@@ -9712,6 +9806,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.allies_->restore(std::move(d.allies), error)) {
         return false;
     }
+    if (!sim.convoys_->restore(std::move(d.convoys), error)) {
+        return false;
+    }
     if (!sim.arena_->restore(std::move(d.arena), error)) {
         return false;
     }
@@ -9746,6 +9843,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         loaded.sim->trade_->setEconomy(sim.economy_.get(), m.tile);
+        loaded.sim->convoys_->setEconomy(sim.economy_.get(), loaded.sim->world_.get(), m.tile, false);
         loaded.sim->caller_->setOwner(sim.caller_.get());
         loaded.sim->shareStarshipDeck(sim);
         loaded.sim->shareThreat(sim);

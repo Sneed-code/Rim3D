@@ -52,7 +52,8 @@ panels on slopes, and that trains glide between steps.
 
 ## Freight
 
-Trains carry goods between their towns as numbers ([economy.md](economy.md)): more than a caravan takes, sooner and never robbed.
+Trains carry goods between their towns as numbers ([economy.md](economy.md)): more than a caravan takes, sooner. One
+that stops on a visited map can be met, held up and robbed; its two middle cars are open goods cars ([convoys.md](convoys.md)).
 While the line is blocked on a visited map none run, and prices in the railway towns show it.
 
 ## Not done

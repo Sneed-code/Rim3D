@@ -433,6 +433,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildLandersPhases();
 	}
+	else if (TestName == TEXT("convoys"))
+	{
+		BuildConvoysPhases();
+	}
 	else if (TestName == TEXT("allies"))
 	{
 		BuildAlliesPhases();

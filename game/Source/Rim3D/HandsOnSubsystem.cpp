@@ -2,6 +2,7 @@
 
 #include "AircraftSubsystem.h"
 #include "BoatSubsystem.h"
+#include "ConvoySubsystem.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -608,7 +609,8 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	const UAircraftSubsystem* Air = GetWorld()->GetSubsystem<UAircraftSubsystem>();
 	// So does a line in the water, or water within a cast's reach with nothing to pick up under the crosshair (boats.md).
 	const UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>();
-	const bool bElse = (Air && Air->WantsInteract()) || (Boats && Boats->WantsInteract());
+	const UConvoySubsystem* Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>();  // the goods wagons' master (convoys.md)
+	const bool bElse = (Air && Air->WantsInteract()) || (Boats && Boats->WantsInteract()) || (Convoys && Convoys->WantsInteract());
 	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !bElse);
 	Interact(*Bridge, bDown);
 	const colony::ThingView* RidingMe = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());

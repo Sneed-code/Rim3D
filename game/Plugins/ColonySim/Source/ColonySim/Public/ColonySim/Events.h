@@ -304,6 +304,8 @@ enum class EventType : uint8_t {
     FishLanded,      // the player's own line brought something up (docs/design/fishing.md): `thing` the pawn, `count` of `message` (a def)
     WildlifeNews,    // how a kind of wild animal is doing round here (docs/design/wildlife.md): `def` the kind, `count` heads left, `message`
                      // "gone", "nearly gone", "few left", "back", "herds coming", "herds going" or "in the crops" (`cell` where)
+    ConvoyNews,      // goods on the road (docs/design/convoys.md): `message` a whole sentence for the player, `squad` the convoy's visit,
+                     // `thing` who walks in front, `cell` where, `amount` below 0 bad news, above it good, `count` silver paid
 };
 
 // What stopped a projectile (ProjectileHit).

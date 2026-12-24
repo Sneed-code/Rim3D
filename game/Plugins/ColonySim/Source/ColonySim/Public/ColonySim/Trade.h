@@ -49,6 +49,7 @@ enum class VisitKind : uint8_t {
     Caravan,   // a trader and guards on foot
     Orbital,   // a trade ship: no pawns, a stock for a few hours
     Settlement,  // the people of a faction's settlement, on its own map (docs/design/settlements.md): they live there
+    Convoy,      // goods on their way from town to town (docs/design/convoys.md): ConvoySystem says where it goes
 };
 
 enum class VisitPhase : uint8_t {
@@ -105,7 +106,7 @@ struct Visit {
     // A settlement's (saved from trade section 2): when its trader's stock and silver are rolled again, and how far from the
     // spot its people walk (half the base).
     int64_t restockAt = 0;
-    int range = 0;
+    int range = 0;       // a convoy: the town (Economy) its goods are for, whose prices it asks
 };
 
 // What one faction thinks of the colony: goodwill from -100 to 100. Only factions whose goodwill has changed are listed;
@@ -345,6 +346,20 @@ public:
     // Another map's trade system asks the colony's for goodwill: the colony's standings are the only ones, so gifts, a
     // killed visitor and hostility on that map are the colony's. Not saved: the colony sets it when the map is made or loaded.
     void setGoodwillOwner(TradeSystem* owner) { owner_ = owner; }
+
+    // ---- Convoys (Convoys.h) ----
+    // Goods on the road: `traders` people who deal and drive, `guards` who walk with them, at `entry`, with these goods for town
+    // `town`. They go where ConvoySystem sends them, and their visit ends when it says so.
+    bool startConvoy(const std::string& faction, const std::string& traderKind, CellPos entry, int traders, int guards, std::vector<TradeLine> stock,
+                     int silver, int town, uint32_t& id, std::string& error);
+    Visit* convoy(uint32_t id);
+    // They stop being guests and fight, or put their arms down again where they stand.
+    void convoyArms(uint32_t id, bool up);
+    // They drop everything and make for the nearest edge.
+    void convoyRuns(uint32_t id);
+    // It is over; whoever is left is the caller's.
+    void convoyOver(uint32_t id) { dropVisits({id}); }
+    void putDown(CellPos at, const std::string& thing, int count) { dropGoods(at, thing, count); }
 
     // ---- Comms console and trade beacons (docs/design/comms-console.md) ----
     // A built, powered comms console. With `user`, one that pawn can walk up to; without (kNoEntity), any. kNoEntity if none.

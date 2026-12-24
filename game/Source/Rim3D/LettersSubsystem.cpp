@@ -111,7 +111,8 @@ void ULettersSubsystem::Deinitialize()
 
 void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 {
-	const bool bAllies = Event.type == colony::EventType::AllyNews;  // those who came to help (docs/design/allies.md)
+	const bool bRoad = Event.type == colony::EventType::ConvoyNews;  // goods on the road (docs/design/convoys.md)
+	const bool bAllies = Event.type == colony::EventType::AllyNews || bRoad;  // those who came to help (docs/design/allies.md)
 	if (Event.type != colony::EventType::Letter && !bAllies)
 	{
 		return;
@@ -134,7 +135,7 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 		}
 	}
 	FLetter Letter;
-	Letter.Title = bAllies ? FString(TEXT("Friends")) : Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
+	Letter.Title = bRoad ? FString(TEXT("On the road")) : bAllies ? FString(TEXT("Friends")) : Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
 	Letter.Text = UTF8_TO_TCHAR(Event.message.c_str());
 	Letter.Kind = bAllies ? static_cast<uint8>(Event.amount < 0.0f ? 0 : 2) : static_cast<uint8>(FMath::Clamp(Event.count, 0, 3));
 	Letter.Points = bAllies ? 0.0f : Event.amount;
