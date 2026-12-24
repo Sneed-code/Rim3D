@@ -225,7 +225,7 @@ float UClothSubsystem::OpenAt(const FVector& Top, float Yaw) const
 {
 	// As ClothVertex.hlsl has it: the four cells about a point 0.7 m out of the front, blended.
 	const UWetnessSubsystem* Cover = GetWorld()->GetSubsystem<UWetnessSubsystem>();
-	const USimSubsystem* Sim = GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<USimSubsystem>() : nullptr;
+	const USimSubsystem* Sim = GetWorld()->GetSubsystem<USimSubsystem>();
 	if (!Cover || !Sim)
 	{
 		return 1.0f;

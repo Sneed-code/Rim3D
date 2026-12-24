@@ -72,7 +72,7 @@ void USmokeTestSubsystem::BuildSkyRocksPhases()
 			FSimStartOptions Options;
 			Options.Seed = Seed;
 			Options.MapSize = State->MapSize;
-			Options.Scenario = TEXT("Crashlanded");
+			Options.Scenario = TEXT("CrashlandedRainforest");  // the rocks hang over tropical land only
 			Options.bWorld = true;
 			Options.WorldSeed = Seed;
 			if (!B->StartSim(Options))
