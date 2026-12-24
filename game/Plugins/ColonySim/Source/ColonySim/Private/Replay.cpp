@@ -449,6 +449,19 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["putDown"] = carryPawn->putDown;
         return j;
     }
+    if (const auto* execute = std::get_if<ExecuteCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(execute->pawn);
+        j["target"] = entt::to_integral(execute->target);
+        j["mode"] = static_cast<int>(execute->mode);
+        return j;
+    }
+    if (const auto* lies = std::get_if<BodyLiesCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(lies->pawn);
+        j["headX"] = lies->headX;
+        j["headY"] = lies->headY;
+        j["onBack"] = lies->onBack;
+        return j;
+    }
     if (const auto* gait = std::get_if<SetGaitCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(gait->pawn);
         j["gait"] = static_cast<int>(gait->gait);
@@ -1049,6 +1062,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, RideCommand> ||
                                           std::is_same_v<Type, CoverCommand> ||
                                           std::is_same_v<Type, CarryPawnCommand> ||
+                                          std::is_same_v<Type, ExecuteCommand> || std::is_same_v<Type, BodyLiesCommand> ||
                                           std::is_same_v<Type, CoverAimCommand> ||
                                           std::is_same_v<Type, SetGaitCommand> ||
                                           std::is_same_v<Type, SetWorkGroupCommand> ||
@@ -2542,6 +2556,31 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             SlideCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
             if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Execute") {
+            ExecuteCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t target = entt::to_integral(kNoEntity);
+            int mode = 0;
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "target", target, where) || !r.integer(j, "mode", mode, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.target = static_cast<Entity>(target);
+            c.mode = static_cast<ExecuteMode>(std::clamp(mode, 0, 2));
+            out.command = c;
+            return true;
+        }
+        if (type == "BodyLies") {
+            BodyLiesCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.number(j, "headX", c.headX, where) || !r.number(j, "headY", c.headY, where) ||
+                !r.flag(j, "onBack", c.onBack, where)) {
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);

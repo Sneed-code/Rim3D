@@ -119,6 +119,10 @@ const char* bridgeLateCommandName() {
         return "Pilot";
     } else if constexpr (std::is_same_v<Type, CoverCommand>) {
         return "Cover";
+    } else if constexpr (std::is_same_v<Type, ExecuteCommand>) {
+        return "Execute";
+    } else if constexpr (std::is_same_v<Type, BodyLiesCommand>) {
+        return "BodyLies";
     } else if constexpr (std::is_same_v<Type, CarryPawnCommand>) {
         return "CarryPawn";
     } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
@@ -553,6 +557,7 @@ const char* eventTypeName(EventType type) {
         case EventType::PrisonerRecruited: return "PrisonerRecruited";
         case EventType::PrisonerReleased: return "PrisonerReleased";
         case EventType::PrisonerExecuted: return "PrisonerExecuted";
+        case EventType::Execution: return "Execution";
         case EventType::ArrestResisted: return "ArrestResisted";
         case EventType::OrganHarvested: return "OrganHarvested";
         case EventType::PrisonBreak: return "PrisonBreak";

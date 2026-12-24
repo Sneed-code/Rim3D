@@ -1400,6 +1400,25 @@ struct CarryPawnCommand {
     bool putDown = false;
 };
 
+// X beside a downed enemy (sneed 2026-12-24, docs/design/executions.md): the player's colonist executes `target`, or the nearest
+// that can be when none. Quick is a tap of the key, Long is holding it. Stop breaks it off, or once the victim is dead cuts the
+// rest short. Fails when nobody there can be executed, there is no room, or the weapon in hand has no execution.
+enum class ExecuteMode : uint8_t { Quick, Long, Stop };
+struct ExecuteCommand {
+    Entity pawn = kNoEntity;
+    Entity target = kNoEntity;
+    ExecuteMode mode = ExecuteMode::Quick;
+};
+
+// Unreal tells how a downed person's body came to rest (they fall by its physics): which way the head points and whether it lies
+// on its back. Only executions read it.
+struct BodyLiesCommand {
+    Entity pawn = kNoEntity;
+    float headX = 1.0f;
+    float headY = 0.0f;
+    bool onBack = false;
+};
+
 struct CoverCommand {
     Entity pawn = kNoEntity;
     bool take = true;
@@ -1791,7 +1810,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
-                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
+                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand, ExecuteCommand, BodyLiesCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, RideCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,

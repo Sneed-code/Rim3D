@@ -90,6 +90,7 @@ class FallRule;
 class ParkourSystem;
 class ToppleSystem;
 class CoverTaker;
+class Executions;
 class PawnCarrier;
 class DeepResources;
 class Mineables;
@@ -672,6 +673,8 @@ public:
     const ToppleSystem& topple() const { return *topple_; }
     CoverTaker& coverTaker() { return *coverTaker_; }
     const CoverTaker& coverTaker() const { return *coverTaker_; }
+    Executions& executions() { return *executions_; }
+    const Executions& executions() const { return *executions_; }
     PawnCarrier& pawnCarrier() { return *pawnCarrier_; }
     const PawnCarrier& pawnCarrier() const { return *pawnCarrier_; }
 
@@ -1422,6 +1425,7 @@ private:
     std::unique_ptr<FallRule> falls_;
     std::unique_ptr<ToppleSystem> topple_;    // knock-overs, after things_ and power_
     std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
+    std::unique_ptr<Executions> executions_;    // putting downed enemies to death (executions.md)
     std::unique_ptr<PawnCarrier> pawnCarrier_;  // lugging a downed pawn by hand (pawn-carry.md)
     std::unique_ptr<DefenseSystem> defense_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ArtillerySystem> artillery_;
