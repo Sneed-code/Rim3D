@@ -684,6 +684,12 @@ def main() -> int:
         for _, scene in defs_by_kind.get("Scenes", {}).values():  # filmed scenes (docs/design/scenes.md)
             for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice"):
                 used = used | set(walk(scene, path.split(".")))
+        for _, rule in defs_by_kind.get("Rules", {}).values():  # executions: each moment's sounds (docs/design/executions.md)
+            for moment, cues in (rule.get("sounds") if isinstance(rule.get("sounds"), dict) else {}).items():
+                if not isinstance(cues, list):
+                    continue
+                used = used | set(cues)
+                problems.extend(f"rule '{rule.get('defName')}': sounds.{moment} names unknown SoundCues def '{c}'" for c in cues if c not in defs_by_kind["SoundCues"])
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
 

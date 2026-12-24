@@ -214,7 +214,7 @@ private:
     bool walkTo(Entity killer, Executioner& e, float x, float y, float faceX, float faceY);
     void strike(Entity killer, Executioner& e, const ExecutionBeat& beat);
     void end(Entity killer);
-    void tell(const char* cue, Entity killer, Entity victim, float x, float y, float amount) const;
+    void tell(const char* cue, Entity killer, Entity victim, float x, float y, float amount, int more = 0) const;
     void aiStep(int64_t steps);
 
     Map& map_;

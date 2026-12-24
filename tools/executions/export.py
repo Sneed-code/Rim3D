@@ -7,7 +7,7 @@ Each body is taken out of the pair's frame into its own: it stands on its own sp
 ExecutionMoves.json), so nothing jumps when a move begins, ends or is broken off. The weapon's path and whatever touches the other's body
 (a blade, a fist in the hair, a hand on the collar) are found from the motion itself and go to ExecutionTracks.json; ExecutionFit.h
 carries them over to bodies and weapons of any size."""
-import json, os, sys
+import json, multiprocessing, os, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.normpath(HERE + "/../.."); sys.path.insert(0, HERE)
@@ -59,22 +59,28 @@ def thin(rows, near):
     return rows[keep]
 
 
+JOB = None
+
+
+def run_job(i): return JOB(i)
+
+
 def data():
     import moves
     from actor import J, NAMES, RAD, RADIUS, SIDE, SOLID, FPS, keyed, rotz, unit
     from rig import write
-    os.makedirs(WORK, exist_ok=True); rules, tracks, takes, motions = [], [], [], []; flat = lambda a, d=3: [round(float(x), d) + 0. for x in np.asarray(a).ravel()]
+    os.makedirs(WORK, exist_ok=True); flat = lambda a, d=3: [round(float(x), d) + 0. for x in np.asarray(a).ravel()]
 
-    def own_frame(who, T, name):
+    def own_frame(who, T, name, takes):
         """Its spot over time in the pair's frame (rows t, x, y, turn), and the clip about that spot."""
         n = len(who.D); ts = np.arange(n) / FPS; root = np.array([[t, *keyed(who.root, t)] for t in ts]); lean = who.lean; root[:, 1:3] += lean[:, :2]
         root = thin(root, np.array([1, .004, .004, .6])); at = np.stack([np.interp(ts, root[:, 0], root[:, k]) for k in (1, 2, 3)], 1); Ds, Xs = [], []
         for D, X, (x, y, a) in zip(who.D, who.X, at): R = rotz(-a); Ds.append(np.array([R @ d for d in D])); Xs.append((X - [x, y, 0]) @ R.T)
         write(f"{WORK}/{name}.npz", Ds, Xs); takes.append((name, (n - 1) / FPS, False)); return root
 
-    ways = moves.ALL + [lambda a=a: moves.drag(*a) for a in moves.DRAGS]
-    for f in ways:
-        m = f(); hauls = m["name"].startswith(("Grab", "Drag")); n, T, K, V = m["name"], m["seconds"], m["killer"], m["victim"]; k, v = own_frame(K, T, "Exec" + n), own_frame(V, T, "Exec" + n + "Victim")
+    def one(f):
+        rules, tracks, takes, motions = [], [], [], []
+        m = f(); hauls = m["name"].startswith(("Grab", "Drag")); n, T, K, V = m["name"], m["seconds"], m["killer"], m["victim"]; k, v = own_frame(K, T, "Exec" + n, takes), own_frame(V, T, "Exec" + n + "Victim", takes)
         # Seen towards the victim's head (+x): ahead x, right -y; a body's turn: 0 looks along -y, which is to the right.
         side = lambda r: np.array([[t, x * UP, -y * UP, 90 - a] for t, x, y, a in r]); L, back = moves.LEN[m["kind"]], moves.BACK[m["kind"]]
         kills = KILLS.get(n); beats = [dict(at=round(t, 3), cue=c, **({"kill": True} if c == kills else {}), **({"sever": True} if c == "sever" else {})) for t, c in m["events"]]
@@ -109,9 +115,16 @@ def data():
                 b = rowsw[min(order, key=lambda j: abs(j - i))][2]; q = min(int(round(t * FPS)), len(V.X) - 1); o = p - V.X[q][J[b]]; got.append([t, BONES.index(b), w[i], *(np.array([o[0], -o[1], o[2]]) * UP), u])
             out[what] = flat(got)
         tracks.append(out)
-        if hauls: takes[-2:] = [(a, b, True) for a, b, _ in takes[-2:]]; motions.append({"defName": "Exec" + n, "order": 1, "when": "execution", "apart": 1.0, "clip": "Exec" + n, "partner": "Exec" + n + "Victim", "fadeIn": .35, "fadeOut": .3}); continue
+        if hauls: takes[-2:] = [(a, b, True) for a, b, _ in takes[-2:]]; motions.append({"defName": "Exec" + n, "order": 1, "when": "execution", "apart": 1.0, "clip": "Exec" + n, "partner": "Exec" + n + "Victim", "fadeIn": .35, "fadeOut": .3}); return rules, tracks, takes, motions
         rules.append({"name": n, "motion": "Exec" + n, "seconds": T, "killer": flat(side(k)), "victim": flat(side(v)), "beats": beats, "room": flat(sorted(room), 2)})
         motions.append({"defName": "Exec" + n, "order": 1, "when": "execution", "apart": 1.0, "clip": "Exec" + n, "partner": "Exec" + n + "Victim", "once": True, "fadeIn": .25, "fadeOut": .35}); print(n, len(path), {q: len(out.get(q, [])) // 7 for q in touch}, len(rules[-1]["room"]) // 2, flush=True)
+        return rules, tracks, takes, motions
+
+    global JOB
+    ways = moves.ALL + [lambda a=a: moves.drag(*a) for a in moves.DRAGS]; JOB = lambda i: one(ways[i])
+    # Forked: every worker already holds the takes. The slowest moves first.
+    with multiprocessing.get_context("fork").Pool(int(os.environ.get("THREADS", 4))) as pool: got = pool.map(run_job, range(len(ways)), chunksize=1)
+    rules, tracks, takes, motions = ([x for g in got for x in g[k]] for k in range(4))
     dump = lambda p, o: open(f"{REPO}/{p}", "w", newline="\n").write("[\n" + ",\n".join(" " + json.dumps(x, separators=(", ", ": ")) for x in o) + "\n]\n")
     dump("data/defs/Rules/ExecutionMoves.json", [{"defName": "ExecutionMoves", "source": "ours", "note": "Written by tools/executions/export.py, never by hand.", "moves": rules}])
     dump("data/defs/Rules/ExecutionTracks.json", [{"defName": "ExecutionTracks", "source": "ours", "note": "Written by tools/executions/export.py, never by hand. Only drawing reads it (ExecutionFit.h).", "bones": BONES, "tracks": tracks}])

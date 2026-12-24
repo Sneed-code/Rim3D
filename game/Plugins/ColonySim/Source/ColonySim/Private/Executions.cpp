@@ -676,7 +676,7 @@ bool Executions::hasGrudge(Entity pawn, Entity against) const {
     return g != nullptr && against != kNoEntity && std::find(g->by.begin(), g->by.end(), against) != g->by.end();
 }
 
-void Executions::tell(const char* cue, Entity killer, Entity victim, float x, float y, float amount) const {
+void Executions::tell(const char* cue, Entity killer, Entity victim, float x, float y, float amount, int more) const {
     if (events_ == nullptr) {
         return;
     }
@@ -696,7 +696,7 @@ void Executions::tell(const char* cue, Entity killer, Entity victim, float x, fl
         e.def = reg.get<Thing>(gear->weapon).def;
     }
     if (const Executioner* it = reg.try_get<Executioner>(killer)) {
-        e.count = (it->slow ? 1 : 0) + (it->revenge ? 2 : 0);
+        e.count = (it->slow ? 1 : 0) + (it->revenge ? 2 : 0) + more;
     }
     events_->push_back(std::move(e));
 }
@@ -782,7 +782,7 @@ void Executions::strike(Entity killer, Executioner& e, const ExecutionBeat& beat
             head = parts[i].def == "Head" ? static_cast<int>(i) : -1;
         }
         // Dead by a wound, as any killing blow: what comes off comes off first, while Health still sees a living body bleed.
-        e.killed = health_.kill(victim, DeathCause::VitalPartLost);
+        e.killed = health_.kill(victim, DeathCause::PutToDeath);
         if (e.killed && beat.sever && head >= 0) {
             health_.severAt(victim, head);
         }
@@ -790,7 +790,7 @@ void Executions::strike(Entity killer, Executioner& e, const ExecutionBeat& beat
             tell("died", killer, victim, at.x, at.y, 0.0f);
         }
     }
-    tell(beat.cue.c_str(), killer, victim, at.x + lies.facingX * kExecHead, at.y + lies.facingY * kExecHead, beat.at);
+    tell(beat.cue.c_str(), killer, victim, at.x + lies.facingX * kExecHead, at.y + lies.facingY * kExecHead, beat.at, beat.kill ? 4 : e.killed ? 8 : 0);
 }
 
 void Executions::step(int64_t steps) {

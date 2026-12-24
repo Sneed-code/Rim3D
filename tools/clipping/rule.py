@@ -7,7 +7,7 @@ SIM=REPO+'/game/Plugins/ColonySim/Source/ColonySim'; SO=WORK+'/unclip.so'; SRC=[
 if not os.path.exists(SO) or any(os.path.getmtime(s)>os.path.getmtime(SO) for s in SRC+[f'{SIM}/Public/ColonySim/Unclip.h']):
     subprocess.check_call(['g++','-std=c++20','-O2','-shared','-fPIC','-I'+SIM+'/Public',*SRC,'-o',SO])
 L=ctypes.CDLL(SO); D=np.ctypeslib.ndpointer('f8',flags='C'); N=np.ctypeslib.ndpointer('i4',flags='C'); I_=ctypes.c_int; V=ctypes.c_void_p; F=ctypes.c_double
-L.uc_body.restype=V; L.uc_body.argtypes=[I_,N,D,I_,D,N,N,D]; L.uc_tubes.argtypes=[V,N,N,D]; L.uc_reset.argtypes=[V]; L.uc_place.argtypes=[V,D,D]
+L.uc_body.restype=V; L.uc_body.argtypes=[I_,N,D,I_,D,N,N,D]; L.uc_tubes.argtypes=[V,N,N,D]; L.uc_reset.argtypes=[V]; L.uc_fixed.argtypes=[V,ctypes.c_uint,F]; L.uc_place.argtypes=[V,D,D]
 L.uc_step.argtypes=[V,D,D,ctypes.c_char_p,I_,F,I_,F,D,I_,D]; L.uc_clip.argtypes=[V,D,D,I_,I_,N,I_]; L.uc_clip.restype=F
 L.uc_rise.argtypes=[V,D,D,I_,D]; L.uc_rise.restype=F
 NONE=np.zeros((0,8))
@@ -19,6 +19,7 @@ class Solid:
         s.p=L.uc_body(n,np.array(parent,'i4'),rest,len(points),np.ascontiguousarray(points,'f8'),np.array(bone,'i4'),np.array(row,'i4'),np.array(loose+[0.],'f8'))
         b=np.zeros(900,'i4'); l=np.zeros(900,'i4'); t=np.zeros((900,8)); k=L.uc_tubes(s.p,b,l,t); s.bone,s.limb,s.local=b[:k].copy(),l[:k].copy(),t[:k].copy()
     def reset(s): L.uc_reset(s.p)
+    def fixed(s,limbs,speed=0.): L.uc_fixed(s.p,sum(1<<i for i in limbs),speed)
     @staticmethod
     def pose(R,X): return np.ascontiguousarray(np.concatenate([X,np.transpose(R,(0,2,1)).reshape(len(X),9)],1),'f8')
     @staticmethod

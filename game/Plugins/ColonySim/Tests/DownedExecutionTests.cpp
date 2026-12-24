@@ -10,11 +10,13 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Mood.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Sound.h"
 #include "ColonySim/Things.h"
 
 #include <doctest.h>
@@ -74,7 +76,7 @@ void downExBruise(Sim& sim, Entity pawn, bool down = true) {
     for (const char* part : {"torso", "left leg", "right leg", "left arm"}) {
         const auto it = std::find(labels.begin(), labels.end(), part);
         if (down || std::string(part) == "left arm") {
-            sim.health().applyDamage(pawn, sim.health().damageTypeId("Blunt"), std::string(part) == "left leg" ? 60.0f : 20.0f,
+            sim.health().applyDamage(pawn, sim.health().damageTypeId("Blunt"), std::string(part) == "left leg" ? 60.0f : down ? 20.0f : 30.0f,
                                      static_cast<int>(it - labels.begin()), rng);
         }
     }
@@ -223,7 +225,7 @@ TEST_CASE("Executions: someone only stunned must have a part at half or less") {
     CHECK_FALSE(sim.executions().begin(me, foe, false, error));
     downExBruise(sim, foe, false);
     DOWNEX_REQUIRE(!sim.things().registry().get<Health>(foe).downed);
-    CHECK(sim.executions().begin(me, foe, false, error));
+    CHECK_MESSAGE(sim.executions().begin(me, foe, false, error), error);
     DownExSeen seen;
     downExRun(sim, me, foe, 600, seen);
     CHECK(sim.things().registry().get<Health>(foe).dead);
@@ -305,10 +307,9 @@ TEST_CASE("Executions: beside a wall the body is dragged clear first, and nobody
     MESSAGE("beside a wall: " << done << " of 16 done, " << dragged << " dragged clear first");
 }
 
-TEST_CASE("Executions: the AI finishes those who hurt it, slowly and gladly, and never the player's own colonist") {
+TEST_CASE("Executions: the AI finishes those who hurt it, slowly and gladly, and never the player's own character") {
     int kills = 0;
     int slow = 0;
-    int glad = 0;
     for (uint64_t seed = 1; seed <= 12; ++seed) {
         Sim sim(SimSettings{seed, 64, 0, 0, true}, downExDefs());
         const Entity foe = downExPawn(sim, {30, 30, 0}, kDownExFoes);
@@ -328,7 +329,6 @@ TEST_CASE("Executions: the AI finishes those who hurt it, slowly and gladly, and
             }
         }
         kills += sim.things().registry().valid(victim) && sim.things().registry().get<Health>(victim).dead ? 1 : 0;
-        (void)glad;
     }
     MESSAGE("of 12: " << kills << " executed, " << slow << " of them slowly");
     CHECK(kills >= 6);
@@ -336,6 +336,7 @@ TEST_CASE("Executions: the AI finishes those who hurt it, slowly and gladly, and
 
     Sim sim(SimSettings{3, 64, 0, 0, true}, downExDefs());
     const Entity me = downExPlayer(sim, {32, 30, 0});
+    sim.things().registry().get<Colonist>(me).protagonist = true;
     const Entity foe = downExPawn(sim, {30, 30, 0}, kDownExFoes);
     sim.things().registry().emplace_or_replace<Fighter>(foe);
     DOWNEX_REQUIRE(downExArm(sim, foe, "Melee_Gladius"));
@@ -345,6 +346,71 @@ TEST_CASE("Executions: the AI finishes those who hurt it, slowly and gladly, and
     for (int i = 0; i < 200; ++i) {
         sim.step();
         CHECK_FALSE(sim.executions().busy(me));
+    }
+}
+
+TEST_CASE("Executions: every moment is heard, the victim begs or defies in its own voice, and a head that is gone is silent") {
+    const auto played = [](const char* message, int count, SoundGender gender, bool child = false) {
+        Event e;
+        e.type = EventType::Execution;
+        e.thing = static_cast<Entity>(3);
+        e.target = static_cast<Entity>(4);
+        e.message = message;
+        e.count = count;
+        e.def = downExDefs()->idOf("Things", "Melee_Zeushammer");
+        std::vector<SoundPlay> out;
+        soundForEvent(*downExDefs(), e, [](Entity) { return DefId{}; }, out, [gender](Entity) { return gender; }, {}, {},
+                      [child](Entity) {
+                          SoundPerson p;
+                          p.child = child;
+                          return p;
+                      });
+        return out;
+    };
+    const ExecutionRules rules = executionRulesFrom(*downExDefs());
+    for (const ExecutionMove& m : rules.moves) {
+        for (const ExecutionBeat& b : m.beats) {
+            CHECK_MESSAGE(!played(b.cue.c_str(), 0, SoundGender::Unknown).empty(), m.name << " " << b.cue);
+        }
+    }
+    const auto voices = [](const std::vector<SoundPlay>& all) {
+        return std::count_if(all.begin(), all.end(), [](const SoundPlay& p) { return p.voice != SoundVoice::None; });
+    };
+    for (const SoundGender g : {SoundGender::Female, SoundGender::Male}) {
+        CHECK(voices(played("plead", 0, g)) == 1);
+        CHECK(voices(played("defy", 0, g)) == 1);
+        CHECK(voices(played("stab", 4, g)) == 1);
+        CHECK(voices(played("sever", 4, g)) == 0);
+        CHECK(voices(played("stab", 8, g)) == 0);  // dead already
+        CHECK(voices(played("plead", 0, g, true)) == 0);
+    }
+    const std::vector<SoundPlay> zeus = played("crush", 4, SoundGender::Male);
+    CHECK(std::any_of(zeus.begin(), zeus.end(), [](const SoundPlay& p) { return p.cue == "Zeus_Execute"; }));
+}
+
+TEST_CASE("Executions: revenge lifts the mood, killing a stranger doesn't") {
+    for (const bool grudge : {true, false}) {
+        Sim sim(SimSettings{7, 64, 0, 0, true}, downExDefs());
+        const Entity me = downExPlayer(sim, {30, 30, 0});
+        const Entity foe = downExPawn(sim, {31, 30, 0}, kDownExFoes);
+        sim.things().registry().emplace_or_replace<Mood>(me);
+        downExBruise(sim, foe);
+        if (grudge) {
+            sim.executions().noteHurt(me, foe);
+        }
+        sim.step();
+        sim.submit(ExecuteCommand{me, foe, ExecuteMode::Quick});
+        DownExSeen seen;
+        downExRun(sim, me, foe, 900, seen);
+        CHECK(seen.has("died"));
+        for (int i = 0; i < 90; ++i) {
+            sim.step();
+        }
+        CAPTURE(grudge);
+        const Mood& mood = sim.things().registry().get<Mood>(me);
+        const bool glad = std::any_of(mood.memories.begin(), mood.memories.end(),
+                                      [](const Memory& m) { return m.def == "TookRevenge"; });
+        CHECK(glad == grudge);
     }
 }
 

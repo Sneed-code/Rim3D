@@ -35,7 +35,7 @@ class Actor:
         s.look = None; s.head = None        # keys (x, y, z, weight): what it looks at; where its head is pulled to
         s.jolts = []                        # (t, degrees, seconds): the back arches, limbs kick
         s.fear = [(0, 0)]; s.ground = True; s.blade = None; s.two = [(0, 0)]; s.off = [(0, -.13)]; s.roll = [(0, 0)]; s.miss2 = 0; s.wmix = [(0, 1)]
-        s.seed = 1
+        s.seed = 1; s.settles = [(0, 1)]
 
     def seg(s, k, t):
         f, take, src, pace, blend, *m = s.segs[k]; m = m[0] if m else {}; T = Take(take); q, h = T.at(src + max(0, t - f) * pace); L = mats(q)
@@ -119,6 +119,24 @@ class Actor:
     def inner(sd):
         S = SIDE[sd]; a = H0[J[S + "HandIndex1"]] - H0[J[S + "HandPinky1"]]; f = H0[J[S + "HandMiddle1"]] - H0[J[S + "Hand"]]; n = unit(np.cross(a, f)) * (1 if sd == "L" else -1); return n * .02
 
+    def settle(s, D, X, w):
+        """A lying body has weight: the hips go down to the ground, then the back, the thighs, the shins and the arms, each bone turned
+        about its own joint until the next one rests; a little of what the captured pose lifts it by is kept, so that it still stirs.
+        w: how much (0 while it is hauled up or dragged by its legs)."""
+        if w <= 0: return
+        up = np.clip((D[0] @ [0, -1, 0])[2], -1, 1); back = smooth(up * .5 + .5); front = 1 - back; thick = lambda f, b: f * front + b * back
+        X[:, 2] -= (X[0][2] - thick(.130, .108)) * w * abs(up)
+
+        def down(i, j, rest, keep):
+            v = X[j] - X[i]; long = np.linalg.norm(v); z = X[j][2] - rest; to = rest + (z * keep if z > 0 else 0) - X[i][2]; to = v[2] + (to - v[2]) * w * abs(up); to = np.clip(to, -long * .97, long * .97); flat = np.array([v[0], v[1], 0]); n = np.linalg.norm(flat)
+            if n > 1e-3: swing(D, X, i, between(v, flat / n * np.sqrt(long * long - to * to) + [0, 0, to]))
+        down(J["Spine"], J["Spine2"], thick(.168, .088), .35); down(J["Neck"], J["Head"], thick(.115, .10), .5)
+        for S in ("Left", "Right"):
+            if up < .3: down(J[S + "UpLeg"], J[S + "Leg"], .098, .2); down(J[S + "Leg"], J[S + "Foot"], .100, .2); down(J[S + "Foot"], J[S + "ToeBase"], .062, .1)
+            else:  # on its back: the soles or heels stay on the ground, the knees up as they were
+                a, b, c = J[S + "UpLeg"], J[S + "Leg"], J[S + "Foot"]; z = X[c][2]; reach(D, X, a, b, c, np.array([X[c][0], X[c][1], z + (max(.085, min(z, .10)) - z) * w * up]), np.array([0, 0, 1.]))
+            down(J[S + "Arm"], J[S + "ForeArm"], .050, .25); down(J[S + "ForeArm"], J[S + "Hand"], .032, .25)
+
     def hand_to(s, D, X, sd, at, along=None, w=1., wrist=None):
         """The fist to a place; `along`: the way a shaft in it runs (out at the thumb)."""
         S = SIDE[sd]; a, b, c = (J[S + n] for n in ("Arm", "ForeArm", "Hand")); D0, X0 = D.copy(), X.copy()
@@ -157,6 +175,7 @@ class Actor:
         for i, (D, X) in enumerate(raw):
             t = i / FPS; miss = 0.; X += s.lean[i]; s.far = np.zeros(3)
             if s.ground: X[:, 2] += lift[i]
+            if s.lying and s.settles is not False: s.settle(D, X, keyed(s.settles, t)[0])
             if s.head: v = keyed(s.head, t); s.pull_head(D, X, v[:3], v[3])
             s.plant(D, X, t)
             if s.look: v = keyed(s.look, t); s.turn_head(D, X, v[:3], v[3]) if v[3] > 0 else None
@@ -166,7 +185,7 @@ class Actor:
             if s.blade: miss = max(miss, s.hold(D, X, t))
             for sd in "LR":  # hands never sink into the ground
                 h = J[SIDE[sd] + "Hand"]; low = min(X[k][2] for k in BRANCH[h])
-                if low < .012: reach(D, X, J[SIDE[sd] + "Arm"], J[SIDE[sd] + "ForeArm"], h, X[h] + [0, 0, .012 - low], np.array([0, 0, 1.]))
+                if low < .03: reach(D, X, J[SIDE[sd] + "Arm"], J[SIDE[sd] + "ForeArm"], h, X[h] + [0, 0, .03 - low], np.array([0, 0, 1.]))
             s.D.append(D); s.X.append(X); s.miss.append(miss); s.short.append(s.far)
         s.D, s.X = np.array(s.D), np.array(s.X)
 

@@ -62,6 +62,7 @@ const char* deathCauseName(DeathCause cause) {
         case DeathCause::Surgery: return "a failed operation";
         case DeathCause::Executed: return "executed";
         case DeathCause::Wounds: return "wounds";
+        case DeathCause::PutToDeath: return "put to death";
     }
     return "";
 }

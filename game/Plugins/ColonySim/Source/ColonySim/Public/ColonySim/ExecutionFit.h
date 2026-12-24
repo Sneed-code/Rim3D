@@ -5,6 +5,7 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/ArmPose.h"
+#include "ColonySim/Unclip.h"
 
 namespace colony {
 class DefDatabase;
@@ -81,5 +82,10 @@ COLONY_API double handAt(const Track& track, int hand, double time, const Frame&
 // How far up or down a shaft the fists go so that its far end is as far from them as in the move: a longer spear is held
 // further back, as long as there is shaft (`behind`: how much of it there is behind the fist). World units, back is above 0.
 COLONY_API double slide(const Track& track, const Frame& frame, double reach, double behind);
+
+// Turns and moves the weapon out of what it would go through: the bearer's own trunk, legs and head, and the victim wherever it
+// isn't cutting. The fist gives way least, the far ends most. `reach` ahead of the fist, `behind` it, `thick` its half width;
+// `share` 0 to 1: how much of the way out to go (1 less what `touching` says for the victim). Same units as the tubes.
+COLONY_API void clearOf(Weapon& weapon, double reach, double behind, double thick, const std::vector<unclip::Tube>& tubes, double share, double unit);
 
 }  // namespace colony::execfit

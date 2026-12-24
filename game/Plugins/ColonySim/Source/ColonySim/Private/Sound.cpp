@@ -546,6 +546,56 @@ void soundActionVoice(const DefDatabase& db, const Event& e, const SoundGenderOf
     }
 }
 
+// Someone put to death where they lie (Executions.h): each moment of the move has its sounds (ExecutionRules `sounds`), the
+// weapon adds its own, and the victim begs, defies, cries out or goes with a last breath, in the voice of its race.
+void soundExecution(const DefDatabase& db, const Event& e, const SoundGenderOf& genderOf, const SoundPersonOf& personOf, bool canSpeak,
+                    std::vector<SoundPlay>& out) {
+    const Def* rules = db.find("Rules", "ExecutionRules");
+    if (rules == nullptr) return;
+    const float z = static_cast<float>(e.cell.level) * Map::kLevelHeightM;
+    const std::string list = "sounds." + e.message;
+    for (size_t i = 0; i < rules->count(list.c_str()); ++i) {
+        const std::string cue = rules->textAt(list.c_str(), i);
+        if (db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, z));
+    }
+    const auto among = [&](const char* name) {
+        for (size_t i = 0; i < rules->count(name); ++i) {
+            if (rules->textAt(name, i) == e.message) return true;
+        }
+        return false;
+    };
+    const Def* weapon = soundDef(db, e.def);
+    const bool blow = among("blows");
+    if (weapon != nullptr && (blow || e.message == "shot")) {
+        const bool kills = (e.count & 4) != 0;
+        for (const char* slot : {e.message == "shot" ? "shot" : "hit", kills ? "execute" : "hitExtra"}) {
+            const std::string cue = soundSlot(*weapon, slot);
+            if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, z));
+        }
+    }
+    if (!genderOf || !personOf || e.target == kNoEntity) return;
+    const SoundPerson person = personOf(e.target);
+    if (person.child) return;
+    const SoundGender gender = genderOf(e.target);
+    const auto cry = [&](SoundVoice voice, const char* kind, const char* orElse) {
+        std::string cue = soundRaceCue(db, person.lineage, gender, kind);
+        if (cue.empty()) cue = soundRaceCue(db, person.lineage, gender, orElse);
+        if (!cue.empty()) out.push_back(soundVoiceOn(cue, e.target, voice, e.x, e.y, z, true));
+    };
+    if (e.message == "plead") {
+        cry(SoundVoice::Scream, "Plead", "Fear");
+    } else if (e.message == "defy") {
+        cry(SoundVoice::Scream, "Anger", "Hurt");
+    } else if ((e.count & 4) != 0) {
+        if (!among("mute")) cry(SoundVoice::Scream, "Last", "Death");  // a head that is gone makes no sound
+    } else if ((e.count & 8) == 0 && canSpeak && among("cries")) {
+        // Women are the louder on the whole, and each person is more or less so than another, the same all through.
+        const double own = static_cast<double>(splitMix64(static_cast<uint64_t>(e.target) ^ 0x455845435259ull) >> 11) * 0x1.0p-53;
+        const double chance = rules->number(gender == SoundGender::Female ? "criesFemale" : "criesMale", 0.8) * (0.7 + 0.6 * own);
+        if (soundEventRoll(e, 0x435259ull) < chance) cry(SoundVoice::Scream, "Pain", "Hurt");
+    }
+}
+
 }  // namespace
 
 std::string soundRaceCue(const DefDatabase& db, const std::string& lineage, SoundGender gender, const char* kind) {
@@ -888,6 +938,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             }
             break;
         }
+        case EventType::Execution: soundExecution(db, e, genderOf, personOf, voiced(e.target), out); break;
         case EventType::PawnCaughtFire:
         case EventType::PawnFireOut: {
             SoundPlay p = soundOn(soundSlotOr(soundDefOfEntity(db, defOf, e.thing), "burning", "Pawn_Burning"), e.thing);

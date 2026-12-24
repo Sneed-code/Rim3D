@@ -40,7 +40,7 @@ def killer(segs, root, kind):
     k.off = [(0, {"TwoSlash": -.12, "TwoBlunt": -.24, "Spear": .32}.get(kind, -.1))]; return k
 
 
-def two_blunt_quick(name="TwoBluntQuick", kind="TwoBlunt", bone="Head", off=(.07, 0, .06), back=0., cue="crush"):
+def two_blunt_quick(name="TwoBluntQuick", kind="TwoBlunt", bone="Head", off=(.10, 0, .05), back=0., cue="crush"):
     """A big swing over the head, down on the back of the skull (or, with an axe, the neck)."""
     T, hit, L = 2.2, .9, LEN[kind]
     v = victim([(0, "cmu_140_01", .2, .6, .3), (hit + .02, *LIMP, .25)], fear=[(0, 1), (hit, 1), (hit + .1, 0)], jolts=[(hit, 16, .5)]).run(T)
@@ -72,8 +72,8 @@ def two_blunt_long():
                [(0, (.42, .62, 0)), (.6, (.40, .50, 0)), (1.3, (.42, .46, 0)), (2.3, (.98, .74, -18)), (hit - .4, (.98, .70, -20)), (hit, (.96, .68, -20)), (T, (.98, .72, -18))], "TwoBlunt")
     feet(k, [(-1, -.5, *stand(.55, .58, 5)), (.15, .5, *stand(.54, .42, 0)), (1.5, 1.85, *stand(.74, .58, -5)), (2.1, 2.4, *stand(.80, .62, -25)), (hit - .5, hit - .22, *stand(.74, .46, -25)), (hit + .7, hit + 1.05, *stand(.82, .62, -20))],
          [(-1, -.5, *stand(.28, .72, -20)), (.35, .65, *stand(.25, .55, -15)), (1.7, 2.1, *stand(1.02, .80, -30)), (hit - .75, hit - .5, *stand(1.14, .86, -50))])
-    down = k_way(k, hit, (0, -.93, -.45)); sh = [(q / 30, v.X[q][J["LeftArm"]]) for q in range(0, int(T * 30))]; rest = (*k_at(k, 1, (-.34, .08, .60)), *k_way(k, 1, (-.35, .9, .30)))
-    k.hand = {"L": [(.15, (*at(v, .3, "LeftArm", (0, .03, .07)), 0)), (.6, (*at(v, .6, "LeftArm", (0, .02, .06)), 1)), (.8, (*at(v, .8, "LeftArm", (0, .03, .05)), 1)), (.95, (*at(v, .95, "LeftArm", (0, .04, .05)), 1)), (1.1, (*at(v, 1.1, "LeftArm", (0, .05, .03)), 1)), (1.25, (*at(v, 1.25, "LeftArm", (0, .08, .03)), 1)), (1.55, (*k_at(k, 1.4, (.12, -.3, .7)), 0))]}
+    down = k_way(k, hit, (0, -.93, -.45)); sh = [(q / 30, v.X[q][J["LeftArm"]]) for q in range(0, int(T * 30))]; rest = (*k_at(k, 1, (-.36, .06, .44)), *k_way(k, 1, (-.35, .9, .22)))
+    k.hand = {"L": [(.15, (*at(v, .3, "LeftArm", (0, .03, .07)), 0)), (.6, (*at(v, .6, "LeftArm", (0, .02, .06)), 1)), (.8, (*at(v, .8, "LeftArm", (0, .03, .05)), 1)), (.95, (*at(v, .95, "LeftArm", (0, .04, .05)), 1)), (1.05, (*at(v, 1.05, "LeftArm", (0, .06, .05)), 1)), (1.18, (*at(v, 1.05, "LeftArm", (0, .12, .10)), .3)), (1.55, (*k_at(k, 1.4, (.12, -.3, .7)), 0))]}
     k.two = [(0, 1), (.15, 0), (1.7, 0), (2.1, 1)]; k.grip["L"] = [(0, 1), (.2, .2), (.6, .8), (1.25, .8), (1.5, .2), (2.0, 1)]
     k.spine = [(0, (0, 0, 0)), (.6, (18, 0, 0)), (1.0, (6, 0, 0)), (1.5, (0, 0, 0))]
     k.blade = [(0, (*k_at(k, 0, (.02, -.26, .82)), *k_way(k, 0, (.1, -.75, .6)))), (.5, rest), (1.4, rest), (2.3, (*k_at(k, 2.3, (.0, -.28, .80)), *k_way(k, 2.3, (.1, -.8, .5)))), (hit - 1.1, (*k_at(k, 3, (-.02, -.27, .84)), *k_way(k, 3, (.1, -.72, .65)))),
@@ -87,7 +87,7 @@ def kneel_in(kind, T, up, cut):
     """The way in of both one-hand blade moves: down on the back with the right knee, the head pulled up by the hair."""
     root = [(0, (-.10, .74, 28)), (.75, (.13, .22, 50)), (up, (.13, .22, 50)), (up + .75, (.02, .50, 42)), (T, (-.02, .60, 34))]
     k = killer([(0, ONE, 0, 1, .2), (.08, KNEEL[0], KNEEL[1], 1.1, .3, {"mirror": True, "face": 1.2}), (.95, "LiftWounded", .2, .25, .4, {"mirror": True, "face": 0.}), (up, "StandFromKneel", 1.0, 1.1, .35, {"mirror": True, "face": 0.}), (up + .7, ONE, .5, .5, .6)], root, kind)
-    k.hip = [(.2, (0, 0, 0)), (.8, (0, 0, .03)), (up, (0, 0, .03)), (up + .7, (0, 0, 0))]
+    k.hip = [(.2, (0, 0, 0)), (.55, (0, 0, .09)), (.85, (0, 0, .06)), (up, (0, 0, .06)), (up + .7, (0, 0, 0))]
     feet(k, [(-1, -.5, *stand(.02, .66, 50)), (.30, .66, *stand(.30, .37, 40)), (up + .55, up + .9, *stand(.14, .62, 60))],
          [(-1, -.5, *stand(-.18, .78, 10)), (.05, .30, *stand(-.13, .52, 40)), (.42, .74, (-.07, .24, 50), .085, 62), (up + .15, up + .5, *stand(-.12, .52, 20))])
     return k
@@ -106,7 +106,7 @@ def slash_quick():
     k.blade = [(0, (*k_at(k, 0, (-.25, -.12, .8)), *k_way(k, 0, (0, -.8, .4)))), (.9, (*(throat + [-.04, -.40, .10]), .35, .9, .1)), (cut - .12, (*(throat - way * .20 + [.03, 0, -.02]), *way)), (cut, (*(throat - way * .26), *way)),
                (cut + .2, (*(throat - unit([.1, 1, .3]) * .40 + [0, 0, .03]), .1, 1, .3)), (up + .25, (*k_at(k, up + .2, (-.34, -.16, .55)), *k_way(k, up, (.1, -.9, -.2)))), (T, (*k_at(k, T, (-.25, -.12, .8)), *k_way(k, T, (0, -.8, .4))))]
     k.look = [(0, (.6, 0, .2, .7)), (T - .6, (.6, 0, .2, .7)), (T, (.6, 0, .2, .3))]
-    k.spine = [(.5, (0, 0, 0)), (.95, (22, 0, 0)), (up, (20, 0, 0)), (up + .7, (0, 0, 0))]
+    k.spine = [(.5, (0, 0, 0)), (.95, (15, 0, 0)), (up, (14, 0, 0)), (up + .7, (0, 0, 0))]
     return pack("SlashQuick", k.run(T), v, "Slash", T, [(.72, "knee"), (cut, "throat")])
 
 
@@ -128,7 +128,7 @@ def slash_long():
     k.blade = K + [(off + .35, (*k_at(k, off, (-.30, -.24, .50)), *k_way(k, off, (.3, -.9, -.1)))), (up + .8, (*k_at(k, up + .8, (-.27, -.05, .66)), *k_way(k, up + .8, (.05, -.75, -.6)))), (toss + .3, (*k_at(k, toss, (-.28, -.05, .68)), *k_way(k, toss, (.05, -.8, -.5)))), (T, (*k_at(k, T, (-.25, -.12, .8)), *k_way(k, T, (0, -.8, .4))))]
     f = lift(up + 1, (.10, -.40, 1.16)); far = lift(toss, (.1, -2.2, .4))
     k.look = [(0, (.6, 0, .2, .7)), (off, (.55, 0, .3, .8)), (up + .9, (*f, .9)), (toss - .5, (*f, .9)), (toss + .15, (*far, .8)), (T, (*far, .2))]
-    k.spine = [(.5, (0, 0, 0)), (.95, (22, 0, 0)), (up, (20, 0, 0)), (up + .7, (0, 0, 0)), (toss - .5, (-2, 0, 0)), (toss - .2, (2, 26, 0)), (toss + .15, (10, -20, 0)), (T, (0, 0, 0))]
+    k.spine = [(.5, (0, 0, 0)), (.95, (15, 0, 0)), (up, (14, 0, 0)), (up + .7, (0, 0, 0)), (toss - .5, (-2, 0, 0)), (toss - .2, (2, 26, 0)), (toss + .15, (10, -20, 0)), (T, (0, 0, 0))]
     return pack("SlashLong", k.run(T), v, "Slash", T, [(.72, "knee"), (cut, "throat"), (cut + .8, "saw"), (cut + 1.4, "saw"), (off, "sever"), (toss, "toss")])
 
 
@@ -315,7 +315,7 @@ def fist_quick():
     k.hand = {"L": [(.4, (*(jaw(.6, 0) + [0, .05, .12]), 0)), (.9, (*jaw(.9, 0), 1))] + [(q, (*jaw(q, tw(q)), 1)) for q in ts] + [(snap + .55, (*(jaw(snap + .2, 1) + [0, .16, .14]), 0))],
               "R": [(.4, (*(crown(.6, 0) + [0, .05, .16]), 0)), (.9, (*crown(.9, 0), 1))] + [(q, (*crown(q, tw(q)), 1)) for q in ts] + [(snap + .55, (*(crown(snap + .2, 1) + [0, .16, .16]), 0))]}
     k.grip = {q: [(0, .3), (.9, .45), (snap + .2, .45), (snap + .5, .3)] for q in "LR"}; k.look = [(0, (.6, 0, .2, .7)), (T - .6, (.6, 0, .2, .7)), (T, (.6, 0, .2, .3))]
-    k.spine = [(.5, (0, 0, 0)), (.95, (24, 0, 0)), (snap - .08, (24, 8, 0)), (snap + .06, (22, -14, 0)), (up, (18, 0, 0)), (up + .7, (0, 0, 0))]
+    k.spine = [(.5, (0, 0, 0)), (.95, (17, 0, 0)), (snap - .08, (17, 8, 0)), (snap + .06, (16, -14, 0)), (up, (14, 0, 0)), (up + .7, (0, 0, 0))]
     return pack("FistQuick", k.run(T), v, "Fist", T, [(.72, "knee"), (snap, "snap")])
 
 
@@ -326,7 +326,7 @@ def turned_over(T, dead, more_fear=1.6):
                fear=[(0, 1), (1.5, more_fear), (dead, more_fear), (dead + .1, 0)], roll=[(.75, 0), (1.1, -95), (1.45, -180)]); v.jolts = [(1.45, 5, .3)]; return v
 
 
-def heave(v): return [(.15, (*at(v, .3, "LeftArm", (0, .03, .07)), 0))] + [(q, (*at(v, q, "LeftArm", o), 1)) for q, o in ((.6, (0, .02, .06)), (.8, (0, .03, .05)), (.95, (0, .04, .05)), (1.1, (0, .05, .03)), (1.25, (0, .08, .03)))]
+def heave(v): return [(.15, (*at(v, .3, "LeftArm", (0, .03, .07)), 0))] + [(q, (*at(v, q, "LeftArm", o), 1)) for q, o in ((.6, (0, .02, .06)), (.8, (0, .03, .05)), (.95, (0, .04, .05)), (1.05, (0, .06, .05)))] + [(1.18, (*at(v, 1.05, "LeftArm", (0, .12, .10)), .3))]
 
 
 def fist_long():
@@ -367,7 +367,7 @@ def gun(kind, long):
     k = killer(segs, root, kind); feet(k, *ft); k.two = [(0, 0)]; P, W = lambda q, a: k_at(k, q, a), lambda q, a: k_way(k, q, a); high = (-.10, -.26, 1.02) if rifle else (-.10, -.46, .94); a0 = 2.2 if long else .1
     g = P(hit, high); aim = unit(face - g); up = lambda d: unit(np.array([0, 0, 1.]) - d * d[2] + W(hit, (0, -.35, 0))); low = W(0, (.45, -.55, -.7)) if rifle else W(0, (0, -.35, -.94)); rest = (-.18, -.18, .80) if rifle else (-.24, -.06, .72); rl = W(0, (0, -.4, -.9))
     key = lambda q, p, d: (q, (*p, *d, *up(unit(d)))); kick = unit(aim + [0, 0, .16 if rifle else .30])
-    k.blade = [key(0, P(0, rest), low)] + ([key(.5, P(.5, (-.26, .02, .74)), rl), key(1.4, P(1.4, (-.26, .02, .74)), rl)] if long else []) + [key(a0, P(a0, rest), low), key(a0 + .5, g, aim), key(hit, g, aim), key(hit + .05, g - aim * .035 + [0, 0, .02], kick), key(hit + .28, g, aim), key(hit + .65, g, aim), key(T, P(T, rest), low)]
+    k.blade = [key(0, P(0, rest), low)] + ([key(.5, P(.5, (-.32, .06, .56)), rl), key(1.4, P(1.4, (-.32, .06, .50)), rl)] if long else []) + [key(a0, P(a0, rest), low), key(a0 + .5, g, aim), key(hit, g, aim), key(hit + .05, g - aim * .035 + [0, 0, .02], kick), key(hit + .28, g, aim), key(hit + .65, g, aim), key(T, P(T, rest), low)]
     if rifle:
         side = [(q, x[:3] + unit(x[3:6]) * .24 + np.array([0, 0, -.02])) for q, x in ((q, np.array(x)) for q, x in k.blade)]; k.hand["L"] = [(q, (*p, 0. if long and .4 < q < 1.9 else 1.)) for q, p in side]; k.grip["L"] = [(0, .75)]
         if long: k.hand["L"] = [(0, (*side[0][1], 1))] + heave(v) + [(1.7, (*P(1.7, (.1, -.3, .75)), 0))] + [h for h in k.hand["L"] if h[0] >= a0]
@@ -388,7 +388,7 @@ def drag(walk=True, feet_first=False):
     T, far = 1.2, .85; pace = far / 1.2 if walk else 0.; ts = np.linspace(-T, 2 * T, 60); out = -1 if feet_first else 1  # the way it is pulled, along the body
     v = Actor([(0, "cmu_140_01", .3, 0, .3)], [(q, (out * pace * q, 0, 90)) for q in ts], lying=True); moving = lambda x, y, z, w: [(q, (x + out * pace * q, y, z, w)) for q in ts]
     if feet_first: v.feet = {sd: [(-9, -8, (-.80, y, 90), .34, 62)] + [(q - .001, q, (-.80 - pace * q, y, 90), .34, 62) for q in ts] for sd, y in (("L", .085), ("R", -.085))}; v.hand = {"L": moving(.86, .20, .035, .9), "R": moving(.88, -.17, .035, .9)}
-    else: v.hand = {"L": moving(.93, .10, .36, 1), "R": moving(.93, -.10, .36, 1)}; v.spine = [(0, (-16, 0, 0))]; v.head = moving(.66, 0, .15, .7)
+    else: v.hand = {"L": moving(.93, .10, .36, 1), "R": moving(.93, -.10, .36, 1)}; v.spine = [(0, (-16, 0, 0))]; v.head = moving(.66, 0, .15, .7); v.settles = [(0, .55)]
     v.run(T); x0 = -1.22 if feet_first else 1.36; yaw = 90 if feet_first else -90
     k = Actor([(0, ONE, 0, 0, .3)], [(q, (x0 + out * pace * q, 0, yaw)) for q in ts]); k.blade = [(0, (0, 0, 0, 0, 0, 1))]; k.wmix = [(0, 0)]; k.spine = [(0, (30, 0, 0))]; k.hip = [(0, (0, 0, -.15))]; k.feet = {}
     for sd, y, at0 in (("L", -.10 * out, 0.), ("R", .10 * out, .5)):

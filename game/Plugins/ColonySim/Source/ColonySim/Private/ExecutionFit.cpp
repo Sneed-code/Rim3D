@@ -143,4 +143,54 @@ double slide(const Track& track, const Frame& frame, double reach, double behind
     return std::clamp(want - reach, -0.5 * frame.unit, std::max(0.0, behind - 0.12 * frame.unit));
 }
 
+void clearOf(Weapon& weapon, double reach, double behind, double thick, const std::vector<unclip::Tube>& tubes, double share, double unit) {
+    if (!weapon.on || share <= 0.0) {
+        return;
+    }
+    const double fist = 0.09 * unit;
+    const double give = 0.004 * unit;
+    const auto part = [&](double from, double to, double half) {
+        return unclip::Tube{fitAdd(weapon.grip, fitMul(weapon.way, from)), fitAdd(weapon.grip, fitMul(weapon.way, to)), half, half};
+    };
+    for (int round = 0; round < 24; ++round) {
+        // The deepest place of all: ahead of the fist, behind it, or the fist itself.
+        double worst = 0.0;
+        double at = 0.0;
+        V3 out;
+        for (int side = 0; side < 3; ++side) {
+            const double from = side == 0 ? fist : side == 1 ? -behind : -0.04 * unit;
+            const double to = side == 0 ? reach : side == 1 ? -fist : 0.04 * unit;
+            if (to - from < 0.02 * unit) {
+                continue;
+            }
+            const unclip::Tube mine = part(from, to, side == 2 ? 0.04 * unit : thick);
+            for (const unclip::Tube& t : tubes) {
+                const unclip::Contact c = unclip::contact(mine, t);
+                if (c.depth - give > worst) {
+                    worst = c.depth - give;
+                    at = from + (to - from) * c.onP;
+                    out = c.out;
+                }
+            }
+        }
+        if (worst <= 0.0) {
+            return;
+        }
+        // Near the fist the whole weapon moves; further off it turns about the fist. An end that points into a body also draws back.
+        const double far = std::abs(at);
+        const double turn = std::clamp((far - 0.1 * unit) / (0.35 * unit), 0.0, 1.0);
+        const V3 push = fitMul(out, worst * share * 0.7);
+        const double lengthways = push.x * weapon.way.x + push.y * weapon.way.y + push.z * weapon.way.z;
+        const V3 back = fitMul(weapon.way, lengthways);
+        const V3 sideways = fitSub(push, back);
+        weapon.grip = fitAdd(weapon.grip, fitAdd(back, fitMul(sideways, 1.0 - turn * 0.8)));
+        if (turn > 0.0) {
+            weapon.way = fitUnit(fitAdd(weapon.way, fitMul(sideways, turn / at)));
+        }
+        if (share < 1.0) {  // part of the way only: no use going round and round
+            share *= 0.8;
+        }
+    }
+}
+
 }  // namespace colony::execfit

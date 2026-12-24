@@ -1,5 +1,12 @@
 [
  {"defName": "ExecutionRules", "source": "ours", "note": "Putting someone on the ground to death (sneed 2026-12-24, docs/design/executions.md). RimWorld has nothing like it: every number is ours. Fields: Executions.h.", "enabled": true, "reachM": 2.1, "walkSpeed": 1.5, "turnSpeed": 300, "dragSpeed": 0.85, "grabSeconds": 0.8, "releaseSeconds": 0.35, "dragMaxM": 3.0, "weakPart": 0.5, "giveUpSeconds": 6, "minBodySize": 0.5, "maxBodySize": 1.6, "aiEverySeconds": 0.5, "aiRangeM": 4, "aiSafeM": 9, "aiChance": 0.35, "aiRevengeChance": 0.8, "aiOwnChance": 0.0, "aiOwnRevengeChance": 0.25, "aiSlow": 0.12, "aiRevengeSlow": 0.85, "aiExecutesPlayer": false, "begs": [0.75, 0.5], "defies": [0.13, 0.27], "grab": ["ExecGrab", "ExecGrabFeet"], "drag": ["ExecDrag", "ExecDragFeet"], "dragArm": [1.632, 1.464], "fists": "Fist", "guns": "Gun",
+  "blows": ["throat", "saw", "sever", "stab", "push", "chop", "crush", "crack", "bash"],
+  "cries": ["stab", "push", "deep", "throat", "chop", "bash", "crack", "punch", "heave", "knee", "grab"],
+  "mute": ["sever", "crush", "snap", "shot", "last_punch"],
+  "criesFemale": 0.95, "criesMale": 0.7,
+  "sounds": {"grab": ["Exec_Grab"], "heave": ["Exec_Grab"], "knee": ["Exec_Knee"], "knees": ["Exec_Knee"], "thud": ["Exec_Body"], "stomp": ["Exec_Knee"], "throat": ["Exec_Throat"], "saw": ["Exec_Saw"], "sever": ["Exec_Sever"],
+   "stab": ["Exec_Stab"], "push": ["Exec_Push"], "deep": ["Exec_Push"], "pull": ["Exec_Pull"], "chop": ["Exec_Chop"], "crush": ["Exec_Skull"], "crack": ["Exec_Bone"], "bash": ["Exec_Bone"], "punch": ["Exec_Punch"], "last_punch": ["Exec_Punch", "Exec_Bone"],
+   "snap": ["Exec_Neck"], "shot": ["Exec_Shot"], "toss": ["Exec_Toss"]},
   "kinds": [
    {"name": "Axe", "quick": "AxeQuick", "slow": "AxeLong", "words": ["axe"], "hands": 1},
    {"name": "TwoAxe", "quick": "TwoAxeQuick", "slow": "TwoAxeLong", "words": ["axe", "halberd"], "hands": 2},
