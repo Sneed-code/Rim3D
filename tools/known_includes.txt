@@ -9,6 +9,7 @@ Animation/AnimData/IAnimationDataModel.h
 Animation/AnimInstance.h
 Animation/AnimInstanceProxy.h
 Animation/AnimMontage.h
+Animation/AnimMontageEvaluationState.h
 Animation/AnimNodeBase.h
 Animation/AnimNodeSpaceConversions.h
 Animation/AnimSequence.h

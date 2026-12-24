@@ -2780,8 +2780,6 @@
 1636168	{codex}/Cargo_Sacks/Cargo_Sacks.glb	dprq3q/wagons-pack.tar.gz
 280064	{codex}/Cargo_Timber/Cargo_Timber.glb	dprq3q/wagons-pack.tar.gz
 3884928	{codex}/GoodsCar/GoodsCar.glb	dprq3q/wagons-pack.tar.gz
-310828	{codex}/Harness/Harness.glb	dprq3q/wagons-pack.tar.gz
-851276	{codex}/PackLoad/PackLoad.glb	dprq3q/wagons-pack.tar.gz
 3088368	{codex}/TradeWagon/TradeWagon.glb	dprq3q/wagons-pack.tar.gz
 2068412	{codex}/TruckTrailer/TruckTrailer.glb	dprq3q/wagons-pack.tar.gz
 5747778	{codex}/WG_Textures/T_BO_Brass_BaseColor.png	dprq3q/wagons-pack.tar.gz
@@ -2866,4 +2864,4 @@
 6252931	{codex}/WG_Textures/T_WG_Wheel_BaseColor.png	dprq3q/wagons-pack.tar.gz
 6708077	{codex}/WG_Textures/T_WG_Wheel_Normal.png	dprq3q/wagons-pack.tar.gz
 2477373	{codex}/WG_Textures/T_WG_Wheel_ORM.png	dprq3q/wagons-pack.tar.gz
-4024	{codex}/WG_facts.json	dprq3q/wagons-pack.tar.gz
+2440	{codex}/WG_facts.json	dprq3q/wagons-pack.tar.gz
