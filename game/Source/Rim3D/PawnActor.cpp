@@ -721,7 +721,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
-	HoldGlider();
+	HoldGlider(Bridge, Now, Location, DeltaTime);
 	UpdateUnclip(Bridge, Now);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bTossed || Now.thrown || Now.heldBy != colony::kNoEntity)

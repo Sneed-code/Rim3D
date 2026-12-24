@@ -19,6 +19,7 @@ rapidly - pawns can too and it should be in their ai". Built by thread rzdgv5. S
 
 | | ahead for 1 down | speed | needs | character |
 |---|---|---|---|---|
+| Patched glider | 1.5 | 4.5 m/s | nothing to learn; 30 fabric, 10 wood, by hand at a crafting spot | the same flight, half as strong; sewn from scraps on crooked branches |
 | Cloth glider | 1.5 | 4.5 m/s | Complex clothing; 40 fabric, 15 wood | simple, forgiving |
 | Delta glider | 4 | 12 m/s | Modern gliders; fabric, composite, a component | stiff: hardly feels gusts, turns wide |
 | Wing canopy | 4 | 12 m/s | Modern gliders; 90 fabric, steel | soft: turns tightly, feels every gust |
@@ -61,7 +62,12 @@ Chance 10 to 50% of their raids from 500 to 800 points up.
 ## 6. On screen
 
 - The body hangs by its real motion capture hang (`Traversal/HangingIdle`), hands on the bar, and swings with the turns and gusts.
-- The cloth of the nearest six within 60 m ripples: `data/gliders/<Name>.json` has its points. The others have the still model.
+- **Cloth** (`GlideCloth.h`, on `cloth.md`'s solver; the fabrics `sail` and `parachute` are in `ClothRules.json`). `data/gliders/<Name>.json`
+  has the points, how it is held, its fabric and its battens. A coarse sheet is really simulated and carries the fine one that is drawn.
+  - The nearest three within 30 m are real cloth: they fill as they open, tear where they are shot and flap there, and when their bearer
+    lands the poles close and the cloth gathers (1 s), or the canopy sinks to the ground (about 4 s) and is gathered up.
+  - The nearest six within 60 m only ripple; the others have the still model. Setting `Gfx.Cloth` below 2: ripple only.
+  - Cost: 1.2 to 1.9 ms each at 30 steps a second.
 - The camera goes back to 2.1 times its distance. A line shows speed, height and wind.
 - Sounds `Glide_Open`, `Glide_Air`, `Glide_Cloth`.
 - **Settings:** F10 > Developer options > Gliders and parachutes: eleven sliders, and a button for each kind that puts you 100 m up
@@ -70,4 +76,7 @@ Chance 10 to 50% of their raids from 500 to 800 points up.
 ## 7. Models
 
 `tools/gliders/textures.py` (from CC0 scans), `model.py` (shapes, Unreal's files and the cloth's points), `look.py` (pictures).
+`build/cloth --sail <Name> x.film` writes the game's own cloth opening, tearing and folding; `film.py` makes pictures of it, with
+`--person` a dressed person on the bar (`person.py`, after `tools/mocap/pair/setup.sh`).
+The bar runs along x at the origin, hands at x = 0.25 either side. No loops round the wrists: hands of every size would clip them.
 In the game: `assets/codex_art.json`, step `codex-art`; raw files in the project files, `rzdgv5/glider_pack.zip`.
