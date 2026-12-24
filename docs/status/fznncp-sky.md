@@ -30,8 +30,11 @@ Fixed, each with a test:
 18. In its first second a loaded game took the time to be zero for fires, climbs and aircraft, so it could go its own way from there.
 19. A bed's owner destroyed in the same second as the save made the loaded game look different (the check only).
 20. **A game with anything built where rock had been mined out could not be loaded at all** (the buildings were put back before
-    the rock was opened). Such saves load now, old ones too. Main has the same order of loading.
+    the rock was opened). Such saves load now, old ones too. Main has the same fault; its own small fix is `fznncp-savefix`.
 21. A live torn wire shocked one person, then everyone who came to help, until they died (79 deaths in the 50-people game).
     They keep clear of it now (docs/design/power-wires.md). New numbers in WireRules: throwSpeed, throwUp (ours).
+22. One animal far off sent everybody who came to help the wounded back to the shelter, again and again, until the wounded had bled
+    to death. Helpers and unarmed people turn back only within 20 m of it now (docs/design/raids.md).
+23. A save listed a bed's owner who had died in that very second (harmless; the loaded game wrote another file).
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
