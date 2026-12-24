@@ -15,7 +15,7 @@ inline const TCHAR* const HarpyScaleName = TEXT("M_HarpyScale");
 inline const TCHAR* const HarpyTalonName = TEXT("M_HarpyTalon");
 /** The leg goes through the artificial limbs' pipeline (assets/makehuman_limbs.json), so it is a garment of each body. */
 inline const TCHAR* const HarpyLegGarment = TEXT("Limb_HarpyLeg_");  // + L or R
-/** The option (1 the soft flight, 0 the first one exactly; docs/design/flight.md), kept with the graphics options. */
+/** The option (0 the first flight exactly, 1 the soft one, 2 the fluid one; docs/design/flight.md), kept with the graphics options. */
 inline const TCHAR* const SoftFlightVariable = TEXT("Pawns.SoftFlight");
 /** How far a fully raised ankle lifts the pawn, on the toes alone and with the back claw under the heel, and how far ahead
  *  of it the toes then stand (cm; tools/harpy/legs.py RAISE, PROP_RAISE, FORWARD). */
