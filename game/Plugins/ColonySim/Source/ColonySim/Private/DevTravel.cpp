@@ -22,6 +22,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/TransportPods.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
 
 #include <algorithm>
@@ -302,6 +303,7 @@ void Sim::dropDevMaps() {
             used = used || !site.key.empty() || site.claimed;
         }
         if (!used) {
+            wildlife_->mapDropped(entry.tile);
             otherMaps_.erase(map);
         }
     }

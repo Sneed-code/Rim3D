@@ -49,6 +49,9 @@ struct SkyTreeRecord {
     int damage = 0;
 };
 
+// What may come up by itself in a cell (Plants::setSprouting): nothing, no trees, or anything wild.
+enum class PlantSprout : uint8_t { Nothing, Low, All };
+
 // The plant layer: at most one plant per cell, kept as flat arrays (type, growth, age) because a
 // 1 km map holds hundreds of thousands of them (docs/design/plants.md). Plants are not things.
 //
@@ -89,11 +92,12 @@ public:
     // One game hour has passed, and it began at `hourOfDay` (0..23): every plant gets an hour
     // older, plants past their lifespan die, and in the growing hours the rest grow by
     // 1 / (growDays x 24) of full growth times their fertility rate.
-    void growHour(int hourOfDay) { growHourSlice(hourOfDay, 0, 1); }
+    void growHour(int hourOfDay, int64_t hour = 0) { growHourSlice(hourOfDay, 0, 1, hour); }
     // growHour for one of `slices` equal runs of the cells, in order (`slice` 0 to slices - 1). The sim does a
     // sixtieth of the map in each second of the next hour's first minute, so no one step walks the whole map
     // (task G3: on 1 km that was a 14 ms step, docs/design/sim-cost.md).
-    void growHourSlice(int hourOfDay, int slice, int slices);
+    // `hour` counts the hours of the game, for the chance of what sprouts.
+    void growHourSlice(int hourOfDay, int slice, int slices, int64_t hour = 0);
     // Whether plants grow in the hour that begins at `hourOfDay` (0..23), and the data's growth multiplier.
     bool growsAtHour(int hourOfDay) const { return hourOfDay >= growStartHour_ && hourOfDay < growEndHour_; }
     double growthTuning() const { return growthTuning_; }
@@ -106,6 +110,11 @@ public:
     // A cell whose fertility is not the ground's: a plant pot or hydroponics basin gives its own. The function
     // takes the cell's index and returns the fertility, or a negative number for none. Not saved.
     void setFertilityOverride(std::function<float(size_t)> override) { fertilityOverride_ = std::move(override); }
+
+    // Wild plants come back (docs/design/plants.md "Growing back"): in every hour of growing light, a cell the biome would
+    // have a plant in and that has none may sprout one. `allow` says what may come up in a cell (by its index): Nothing,
+    // Low (no trees) or All. Not saved; without one nothing sprouts.
+    void setSprouting(std::function<PlantSprout(size_t)> allow) { sprouting_ = std::move(allow); }
 
     // Hit points (docs/design/structure-damage.md): a plant has its def's `stats.maxHitPoints` (RimWorld's: 85 for grass,
     // 200 for a tree) and loses them to melee blows, shots and blasts. 0 for an empty cell.
@@ -193,7 +202,12 @@ private:
         double denseTrees = 1.6;
         float cellMetres = 48.0f;
     };
-    void generate(uint64_t seed, double density, const ForestPatches& patches, const TerrainDress* dress);
+    void generate(uint64_t seed, double density, const ForestPatches& patches);
+    // How much heavier (or lighter) trees weigh in the cell than the biome's list says: forest and open ground.
+    double forestAt(int x, int y) const;
+    // The weight of each kind in the cell; returns their sum.
+    double wildWeights(int x, int y, float fertility, double forest, std::vector<double>& weight) const;
+    void sprout(size_t i, int64_t hour);
 
     const Map& map_;
     Map* trunks_ = nullptr;  // the same map, written to (attachTrunks)
@@ -219,6 +233,16 @@ private:
     std::function<double(size_t)> modifier_;
     std::function<bool(size_t)> anytime_;
     std::function<float(size_t)> fertilityOverride_;
+    // Growing back.
+    std::function<PlantSprout(size_t)> sprouting_;
+    uint64_t seed_ = 0;
+    double density_ = 0.0;         // the biome's plantDensity; 0: nothing sprouts
+    ForestPatches patches_;
+    float openBelow_ = 0.0f;       // the forest noise below which ground is open
+    const TerrainDress* dress_ = nullptr;
+    double regrowHours_ = 24.0;    // PlantRules `regrowHours`: how long a bare cell waits for grass, on average
+    double shortestLife_ = 0.0;    // hours the shortest-lived wild kind lives
+    mutable std::vector<double> sproutWeight_;
 };
 
 }  // namespace colony

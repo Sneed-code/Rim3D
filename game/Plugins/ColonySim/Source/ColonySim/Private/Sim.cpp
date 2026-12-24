@@ -131,6 +131,7 @@
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/WorkTools.h"
 #include "ColonySim/WorkFlights.h"
@@ -406,6 +407,25 @@ private:
 };
 
 }  // namespace
+
+// Where wild plants grow back (docs/design/plants.md "Growing back"): open ground nobody uses, in growing weather, and no
+// trees close to buildings.
+PlantSprout Sim::sproutAllowed(CellPos c) const {
+    const float celsius = temperature_->outdoor();
+    if (celsius < 5.0f || celsius > 50.0f || !map_.walkable(c) || map_.roof(c) != Roof::None || map_.buildingAt(c) != kNoEntity ||
+        floors_->at(c).valid() || roads_->drawnAsRoad(c) || farming_->zoneAt(c) != kNoGrowingZone || zones_->zoneAt(c) != kNoZone) {
+        return PlantSprout::Nothing;
+    }
+    for (int y = c.y - 2; y <= c.y + 2; ++y) {
+        for (int x = c.x - 2; x <= c.x + 2; ++x) {
+            const CellPos n{x, y, c.level};
+            if (map_.inBounds(n) && (map_.buildingAt(n) != kNoEntity || floors_->at(n).valid())) {
+                return PlantSprout::Low;
+            }
+        }
+    }
+    return PlantSprout::All;
+}
 
 void Sim::refreshTerrainDress() {
     terrainDress_->refresh(map_);
@@ -702,6 +722,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     plants_->setGrowthModifier([this](size_t cell) { return farming_->growthFactor(cell) * glassHouses_->growthFactorAtIndex(cell); });
     farming_->setPlantSpots(things_.get(), [this](Entity building) { return power_->running(building); });
     plants_->setFertilityOverride([this](size_t cell) { return farming_->spotFertility(cell); });
+    plants_->setSprouting([this](size_t cell) { return sproutAllowed(map_.cellAt(static_cast<int>(cell))); });
     plants_->setGrowsAnytime([this](size_t cell) { return farming_->sunLampLit(cell); });
     zones_->setCellTaken([this](CellPos c) { return farming_->zoneAt(c) != kNoGrowingZone; });
     lights_->setWeather(weather_.get());
@@ -877,9 +898,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setTraits(traits_.get());
     explosives_->setEventLog(&events_);
     fighters_->setEventLog(&events_);
+    wildlife_ = std::make_unique<WildlifeSystem>(*defs_, world_.get(), world_ != nullptr ? settings_.world.startTile : -1, biome_, settings_.wildAnimals);
+    wildlife_->setEventLog(&events_);
     animals_ = std::make_unique<AnimalSystem>(*things_, map_, *plants_, *health_, *defs_, time_,
                                               splitMix64(settings.seed ^ 0x616E696D616C73ULL), biome_);
     animals_->setEventLog(&events_);
+    animals_->setWildlife(wildlife_.get());
+    animals_->setFields(farming_.get());
     animals_->setFire(fire_.get());
     husbandry_ = std::make_unique<Husbandry>(*things_, map_, *animals_, *health_, *defs_, time_, settings.seed);
     husbandry_->setEventLog(&events_);
@@ -887,6 +912,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     breeding_->setEventLog(&events_);
     breeding_->setClimate(temperature_.get());
     jobs_->setBreeding(breeding_.get());
+    animals_->setFemale([this](Entity animal) { return breeding_->female(animal); });
     animals_->setHusbandry(husbandry_.get());
     animals_->setPathfinder(&pathfinder_);
     combat_->setHoldFire([this](Entity shooter, Entity target) { return fighters_ && fighters_->friendInLineNow(shooter, target); });
@@ -4817,7 +4843,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         if (time_.seconds >= kSecondsPerHour && intoHour < kSimPlantSlices) {
             SimLap lap(profile_, "hourly");
             plants_->growHourSlice(static_cast<int>(((time_.seconds - intoHour - 1) % kSecondsPerDay) / kSecondsPerHour), static_cast<int>(intoHour),
-                                   static_cast<int>(kSimPlantSlices));
+                                   static_cast<int>(kSimPlantSlices), (time_.seconds - intoHour) / kSecondsPerHour);
         }
         if (time_.seconds % kSecondsPerHour == 0) {
             SimLap lap(profile_, "hourly");
@@ -7227,6 +7253,7 @@ uint64_t Sim::stateHash() const {
     grime_->hashState(h);
     baseWear_->hashState(h);
     roomStats_->hashState(h);
+    wildlife_->hashState(h);
     animals_->hashState(h);
     husbandry_->hashState(h);
     breeding_->hashState(h);

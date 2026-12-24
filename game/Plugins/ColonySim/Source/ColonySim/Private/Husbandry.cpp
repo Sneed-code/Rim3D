@@ -984,7 +984,7 @@ Husbandry::ButcherYield Husbandry::butcherYield(Entity corpse, double efficiency
     const double share = kind != nullptr && kind->bodySize > 0.0f
                              ? static_cast<double>(animals_.bodySize(corpse)) / static_cast<double>(kind->bodySize)
                              : 1.0;
-    const double scale = std::max(0.0, efficiency) * share;
+    const double scale = std::max(0.0, efficiency) * share * (kind != nullptr ? static_cast<double>(animals_.meatLeft(corpse)) : 1.0);
     if (def.has("race.meatDef")) {
         out.meat = defs_.idOf("Things", def.text("race.meatDef"));
         out.meatCount = out.meat.valid() ? static_cast<int>(std::lround(def.number("race.meatAmount", 0.0) * scale)) : 0;

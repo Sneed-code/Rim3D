@@ -34,7 +34,7 @@ target_include_directories(colonysim SYSTEM PUBLIC ThirdParty)
 add_library(colonysim_thirdparty INTERFACE)
 target_include_directories(colonysim_thirdparty SYSTEM INTERFACE ThirdParty)
 
-add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/DifficultyTable.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/FactionRaids.cpp Tools/simrun/RailMaps.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp)
+add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/DifficultyTable.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/FactionRaids.cpp Tools/simrun/RailMaps.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp Tools/simrun/WildlifeScenario.cpp)
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 add_executable(siteplan Tools/siteplan/main.cpp)

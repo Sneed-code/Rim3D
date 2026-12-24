@@ -289,7 +289,7 @@ TEST_CASE("Animal fights: a hungry wolf hunts a deer, kills it and eats it") {
     CHECK(hunting);
     CHECK(sim->animals().stats().kills == 1);
     CHECK(sim->animals().stats().meals == 1);
-    CHECK_FALSE(sim->things().registry().valid(deer));  // eaten, corpse gone
+    CHECK(sim->animals().meatLeft(deer) < 0.95f);  // a wolf takes what it can hold; the rest lies there (wildlife.md)
     CHECK(fightAnimal(*sim, wolf).food > 0.5f);
     CHECK(fightAnimal(*sim, wolf).temper == AnimalTemper::Calm);  // prey is not the colony's business
     CHECK_FALSE(sim->animals().hostile(wolf));
