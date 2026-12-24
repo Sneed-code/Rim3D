@@ -56,10 +56,10 @@ c_=Counter(tuple(sorted((f[i],f[(i+1)%len(f)]))) for f in gf for i in range(len(
 under=(dd_<.02)&~ed_[nn_]
 for _ in range(2):      # skin a little way in under an edge stays: a strap may stand off it
     e_=np.array([(f[i],f[(i+1)%len(f)]) for f in F for i in range(len(f))]); q_=under.copy(); np.logical_and.at(q_,e_[:,0],under[e_[:,1]]); np.logical_and.at(q_,e_[:,1],under[e_[:,0]]); under=q_
-L_=np.load('g_%s_%s.npz'%(sex,'JeansClassic' if sex.endswith('Female') else 'PantsCargo')); lv_=L_['m0_co'].astype(float); lv_=lv_+follow(lv_,P1,[dP])[0]; ls_=np.r_[0,np.cumsum(L_['m0_ls'])]; lf_=[tuple(map(int,L_['m0_lv'][a:b])) for a,b in zip(ls_[:-1],ls_[1:])]   # always dressed
+L_=np.load('g_%s_%s.npz'%(sex,'JeansClassic')); lv_=L_['m0_co'].astype(float); lv_=lv_+follow(lv_,P1,[dP])[0]; ls_=np.r_[0,np.cumsum(L_['m0_ls'])]; lf_=[tuple(map(int,L_['m0_lv'][a:b])) for a,b in zip(ls_[:-1],ls_[1:])]   # always dressed
 lk_=[lv_[list(f),2].min()<gv[:,2].min()+.03 for f in lf_]; luv_=L_['m0_uv'][np.repeat(lk_,[len(f) for f in lf_])]; lf_=[f for f,k in zip(lf_,lk_) if k]      # what lies under the shirt is not drawn, as in the game
 under|=(P[:,2]<lv_[:,2].max()-.01)&(P[:,2]>lv_[:,2].min()+.05)&(np.abs(P[:,0])<.30); ln_=bpy.data.meshes.new('p'); ln_.from_pydata(lv_.tolist(),[],lf_); lv_=lv_+np.array([v.normal[:] for v in ln_.vertices])*.003
-gn=bpy.data.meshes.new('q'); gn.from_pydata(gv.tolist(),[],gf); gv=gv+np.array([v.normal[:] for v in gn.vertices])*.005
+gn=bpy.data.meshes.new('q'); gn.from_pydata(gv.tolist(),[],gf); gv=gv+np.array([v.normal[:] for v in gn.vertices])*(.0005 if kin in('lizard','snake') else .005)      # over fur a little further
 no=lambda nt,t,**k:[(lambda n:([setattr(n,a,b) for a,b in k.items()],n)[1])(nt.nodes.new(t))][0]
 def tex(nt,p,nc=True,uv=None):
     i=no(nt,'ShaderNodeTexImage'); i.image=bpy.data.images.load(os.path.abspath(p)); 

@@ -5,7 +5,7 @@ B bare, A whose colour bare skin has) and T_KinLizardScales_<sex>.png (R a numbe
 Holds shapes taken from the scan: stays out of Git.    KIN=lizard|snake python3 lizard.py <folder> [CreatorFemale|CreatorMale] [size of the scale sheet]"""
 import numba,os,sys,frill; os.environ.setdefault("KIN","lizard")
 from face import *
-SNAKE=KIN=='snake'; NAME=KIN.capitalize()      # KIN=snake: the Serpentrix (python's head and its own scales, broad belly plates, no crest)
+SNAKE=KIN=='snake'; SLEEK=bool(os.environ.get('SLEEK')); NAME=KIN.capitalize()      # KIN=snake: the Serpentrix (python's head and its own scales, broad belly plates, no crest)
 from paws import FN,claws
 from parts_raster import raster,spread
 from PIL import Image
@@ -233,7 +233,7 @@ def sheet(sex,G,P,T,Z,size,relief,part=1500000):
         if SNAKE:      # the head: the python's own scales, as the CT picture has them
             wh=ss(.15,.7,g(hd)); e_,n_,lw_=np.zeros((3,len(Q))); k_=wh>0
             if k_.any(): e_[k_],n_[k_],cv_,lw_[k_]=relief(Q[k_],NQ[k_]); wh[k_]*=cv_
-            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; own_=(1-lw_)*(high-h*.6)*.9; high=high*(1-wh)+(.075+np.where(e_>0,.05*np.tanh(e_*1.7/.05),e_*1.7)+gr_+own_)*wh;      # small scales of its own on the scan's plates too, and no plate cut off flat
+            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; own_=(1-lw_)*(high-h*.6)*(.30 if SLEEK else .9); high=high*(1-wh)+(.075+np.where(e_>0,.05*np.tanh(e_*1.7/.05),e_*1.7)+gr_+own_)*wh;      # small scales of its own on the scan's plates too, and no plate cut off flat
             light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(1-(1-lw_)*(1-np.clip(light/.9,.45,1.05))*.7)*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
         out[o]=(np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)*255+.5).astype('u1')
     m=np.zeros(size*size,bool); m[on]=True; im=out.reshape(size,size,3); m=m.reshape(size,size); im[~m]=(128,60,130); return spread(im,m,8)
@@ -266,7 +266,7 @@ def scan_scales(G,sex):
         q=Q-G['c']*100; a_=np.arctan2(np.abs(q[:,0]),mid_-q[:,1]); k=np.interp(a_,la,np.arange(len(la))); lz,ls=np.interp(k,np.arange(len(la)),lzs),np.interp(k,np.arange(len(la)),lss); h=q[:,2]-lz; up_=h>0; H_=np.where(up_,1.02,.86)*m_; u=ls/(.98*m_)+np.where(up_,0,.5); i_=np.floor(u); fx=np.abs(u-i_-.5)*2; hh=np.abs(h)/H_; no2=np.mod(np.sin(i_*12.9898+up_*78.2)*43758.5453,1)
         ed=np.maximum(fx**6,np.abs(2*hh-1)**7); pl=.045*(1-np.clip(ed,0,1))-.075*ss(.80,1.,np.maximum(fx,np.abs(2*hh-1)*(hh>.5))); isp=np.where(up_,(i_>=1)&(i_<=4),(i_>=7)&(i_<=11)); pl-=isp*.10*np.exp(-((u-i_-.5+.18*(hh-.56))/.17)**2-((hh-.56)/.20)**2)
         lw=ss(1.10,1.0,hh)*(ls<lss[-1]*1.02)*(q[:,1]<corner_[1]+.6)*(d[:,0]<1.6)
-        cover*=1-ss(.95,1.25,h/m_)*np.maximum(ss(.10,.45,NQ[:,2]),ss(.45,.8,-NQ[:,1]))      # brow, crown and the top of the snout: small raised scales, as in the picture, not its own broad smooth plates
+        if not SLEEK: cover*=1-ss(.95,1.25,h/m_)*np.maximum(ss(.10,.45,NQ[:,2]),ss(.45,.8,-NQ[:,1]))      # brow, crown and the top of the snout: small raised scales, as in the picture, not its own broad smooth plates
         torn=ss(.95,1.10,h/m_)*ss(3.3,2.7,h/m_)*ss(eye_[1]+.7,eye_[1]-.1,q[:,1])*ss(.55,.9,np.abs(q[:,0])); return e_*(1-lw)+pl*lw,np.where(lw>.5,no2,no),np.maximum(cover*(1-torn),lw),lw      # torn: where the picture has a rip
     return f
 # ---- horn: the crest down the nape and tail, spikes behind the jaw, small ones over the eye
@@ -284,11 +284,11 @@ def spikes(G,sex,P,N,T,masks,lines,fan=None):
         i=idx[t.query(at)[1]]; b=P[i]; n=N[i]; n=n if up is None else unit(n+np.array(up)); ln=np.array(lean,float); sd=unit(np.cross(n,ln)); q,f,s=horn(b,n,ln,L,r,flat,sd); m=masks[i].copy(); out.append((q,f,s,i,m))
     if SNAKE:      # no crest: a row of raised scales along each brow, and the nape's last ones lifting a little
         E=G['E'](G['ec'][None])[0]
-        for sd in(1,-1):
+        for sd in(1,-1) if not SLEEK else ():      # SLEEK: a python's own big head plates and a clean brow (a choice shown to sneed)
             for k,al in enumerate(np.linspace(-1.5,3.6,9)):
                 y=E[1]+al; cand=idx[(np.abs(Y[idx,1]-y)<.35)&(Y[idx,0]*sd>1.5)&(Y[idx,2]>E[2]+.6)&(N[idx,2]>.1)]
                 if len(cand): b=cand[np.argmax(Y[cand,0]*sd*.75+Y[cand,2]*.55)]; add(Y[b],size*(.42+.40*np.exp(-((al-.8)/1.6)**2))*rng.uniform(.85,1.15),.42,.55,[sd*.35,1.0,.1])
-        for k in range(70 if w else 90):
+        for k in range(8 if SLEEK else 70 if w else 90):
             y=rng.uniform(7.5,13.5); x=rng.normal(0,3.0); cand=idx[(np.abs(Y[idx,0]-x)<.6)&(Y[idx,1]>5.5)&(N[idx,2]+N[idx,1]>.35)]
             if len(cand): b=cand[np.argmin(np.abs(Y[cand,1]-y)+.25*np.abs(Y[cand,2]-rng.uniform(-10,3)))]; add(Y[b],size*rng.uniform(.34,.60),.34,.60,[0,.95,-1.3])
         return out

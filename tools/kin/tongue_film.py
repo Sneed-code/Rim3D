@@ -77,8 +77,10 @@ def look(v):
     y,p_=math.radians(y),math.radians(p_); q=Vector((math.sin(y)*math.cos(p_),-math.cos(y)*math.cos(p_),math.sin(p_))); cam.location=Vector(at)+q*d; cam.rotation_euler=q.to_track_quat('Z','Y').to_euler()
 s.render.image_settings.file_format='JPEG'; s.render.image_settings.quality=93; s.render.use_persistent_data=True
 PIC={'tank':('Tank','CreatorFemale','Tank_Top_01.png','Tank_Top_01_NRM.png') if sex.endswith('Female') else ('Tank','CreatorMale','toptex1.png',''),'trousers':('JeansClassic','CreatorFemale','tightjeans.png','tightjeans_normals.png') if sex.endswith('Female') else ('PantsCargo','CreatorMale','cargo_pants_diff.png','cargo_pants_norm.png')}
+CS=os.environ.get('CLOTH','/home/user/cloth/')      # a man's: pictures made by cloth_sheet.py
 for n in('tank','trousers'):   # the garment's own pictures; else woven cloth, never a flat colour
     a,m_,c_,n_=PIC[n]; f=tx+f'{sex}/Garments/{a}/{a}.fbm/'
+    if not sex.endswith('Female') and os.path.exists(CS+'tank_m.png'): f=CS; c_,n_=('tank_m.png','tank_m_N.png') if n=='tank' else ('jeans_m.png','jeans_m_N.png')
     if os.path.exists(f+c_):
         nt=O[n].data.materials[0].node_tree; b=nt.nodes['Principled BSDF']; t=tex(nt,f+c_,False); nt.links.new(t.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.85
         if n_: nm=no(nt,'ShaderNodeNormalMap'); nt.links.new(tex(nt,f+n_).outputs[0],nm.inputs[1]); nt.links.new(nm.outputs[0],b.inputs['Normal'])
