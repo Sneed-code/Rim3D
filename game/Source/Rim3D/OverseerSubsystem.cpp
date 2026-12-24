@@ -1,4 +1,6 @@
 #include "OverseerSubsystem.h"
+
+#include "GameClock.h"
 #include "AnimalGizmos.h"
 #include "BuildIntoBar.h"
 
@@ -610,7 +612,7 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 	}
 	// A double click on a thing: every thing of its kind on screen (sneed 2026-12-05). The second click doesn't go round
 	// what is at the spot.
-	const double NowSeconds = FPlatformTime::Seconds();
+	const double NowSeconds = GameClock::Seconds();
 	// Presses in the same frame (scripted clicks going round a spot) are no double click: a real one spans frames.
 	const bool bDouble = LastPressSeconds >= 0.0 && NowSeconds - LastPressSeconds < 0.4 && GFrameCounter > LastPressFrame &&
 		FVector2D::Distance(Screen, LastPressScreen) < 10.0 && Selection.Kind == ESimPickKind::Thing;

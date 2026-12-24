@@ -1,5 +1,7 @@
 #include "LettersSubsystem.h"
 
+#include "GameClock.h"
+
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -139,7 +141,7 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 	Letter.Kind = bAllies ? static_cast<uint8>(Event.amount < 0.0f ? 0 : 2) : static_cast<uint8>(FMath::Clamp(Event.count, 0, 3));
 	Letter.Points = bAllies ? 0.0f : Event.amount;
 	Letter.At = Sim->time().seconds;
-	Letter.ShownAt = FPlatformTime::Seconds();
+	Letter.ShownAt = GameClock::Seconds();
 	// Cell 0, 0 is an event's "no place".
 	Letter.bHasCell = Event.cell.x != 0 || Event.cell.y != 0;
 	Letter.CellX = Event.cell.x;
@@ -219,14 +221,14 @@ void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
 	FFallingPod Pod;
 	Pod.Actor = Actor;
 	Pod.Ground = Ground;
-	Pod.Start = FPlatformTime::Seconds();
+	Pod.Start = GameClock::Seconds();
 	Pod.Seed = HashCombine(GetTypeHash(CellX), GetTypeHash(CellY));
 	Pods.Add(Pod);
 }
 
 void ULettersSubsystem::TickPods(float DeltaTime)
 {
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	UBlastFxSubsystem* Fx = GetWorld() ? GetWorld()->GetSubsystem<UBlastFxSubsystem>() : nullptr;
 	for (int32 Index = Pods.Num() - 1; Index >= 0; --Index)
 	{
@@ -400,7 +402,7 @@ void ULettersSubsystem::Draw(USimSubsystem& Bridge)
 	}
 	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
 	ColonyHud::ApplyFrameStyle(Scale);
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 
 	// The newest letter as a banner across the top for a few seconds, fading out.
 	if (Letters.Num() > 0 && Now - Letters.Last().ShownAt < LettersBannerSeconds)
