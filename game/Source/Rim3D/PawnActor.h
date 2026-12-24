@@ -607,6 +607,7 @@ private:
 	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
 	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1
 	double FlightClock = -1.0;    // the sim's seconds at the last look, for that beat; -1 not in the air
+	colony::FlightFlow FlightFlow;  // the fluid flight's memory, from the leap until the wings are folded again
 	/** The body and wings in the air (PawnHarpy.cpp); true while the flight pose has any of it. */
 	bool UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime);
 	void DestroyHarpy();
