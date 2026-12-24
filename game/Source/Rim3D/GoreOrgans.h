@@ -61,7 +61,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
  * true for the pelvis. False if the meshes' vertices or the spine can't be read. `Count` 0 or less: nothing.
  */
 bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes, const USkinnedMeshComponent* SkinMesh, float BodyScale, int32 Count,
-	int32 Seed, TArray<AGoreGibActor*>& Out, TArray<bool>& OutGenital);
+	int32 Seed, const FLinearColor& SkinColour, TArray<AGoreGibActor*>& Out, TArray<bool>& OutGenital);
 
 /** Knock loose gore (gibs, organs, guts) along a bullet's line: a change of speed growing with `Damage`. */
 void GorePushLine(UWorld* World, const FVector& From, const FVector& To, const FVector& Dir, float Damage);

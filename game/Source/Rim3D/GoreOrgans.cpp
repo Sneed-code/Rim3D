@@ -520,7 +520,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 	TArray<AGoreGibActor*> Slabs;
 	TArray<bool> Genital;
 	const int32 SlabCount = FMath::Clamp(GGoreSlabs.GetValueOnGameThread(), 0, 40);
-	const bool bSliced = SlabCount > 0 && GoreSliceTorso(World, Meshes, SkinMesh, S, SlabCount, Seed, Slabs, Genital);
+	const bool bSliced = SlabCount > 0 && GoreSliceTorso(World, Meshes, SkinMesh, S, SlabCount, Seed, Skin, Slabs, Genital);
 	for (int32 i = 0; i < Slabs.Num(); ++i)
 	{
 		AGoreGibActor* Slab = Slabs[i];

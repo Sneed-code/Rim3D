@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -37,24 +38,40 @@ namespace SkinBloodMaterial
 		return false;
 	}
 
-	/** Takes the blood out again (to make it anew): each property goes back to what fed it before. */
+	/** What fed a blood node before the blood was laid over it (through several, if it was added more than once). */
+	inline void Unwind(FExpressionInput& Input)
+	{
+		for (int32 Guard = 0; Guard < 16; ++Guard)
+		{
+			const auto* Custom = Cast<UMaterialExpressionCustom>(Input.Expression);
+			if (!IsTagged(Custom) || Custom->Inputs.IsEmpty())
+			{
+				return;
+			}
+			const FExpressionInput Before = Custom->Inputs[0].Input;
+			Input.Connect(Before.OutputIndex, Before.Expression);
+		}
+	}
+
+	/** Takes the blood out again (to make it anew): whatever read it, a property or a layer put over it since (a harpy's
+	 *  scales, a kin's fur), reads what fed it before. */
 	inline void Strip(UMaterial* Material)
 	{
 		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
-		FExpressionInput* Properties[] = {&Data->BaseColor, &Data->Roughness, &Data->Normal};
-		bool bChanged = true;
-		while (bChanged)
+		for (FExpressionInput* Property : {static_cast<FExpressionInput*>(&Data->BaseColor), static_cast<FExpressionInput*>(&Data->Roughness), static_cast<FExpressionInput*>(&Data->Normal)})
 		{
-			bChanged = false;
-			for (FExpressionInput* Property : Properties)
+			Unwind(*Property);
+		}
+		for (UMaterialExpression* Expression : Material->GetExpressions())
+		{
+			for (int32 Index = 0; Expression && !IsTagged(Expression); ++Index)
 			{
-				auto* Custom = Cast<UMaterialExpressionCustom>(Property->Expression);
-				if (IsTagged(Custom) && Custom->Inputs.Num() > 0)
+				FExpressionInput* const Input = Expression->GetInput(Index);
+				if (!Input)
 				{
-					const FExpressionInput Before = Custom->Inputs[0].Input;
-					Property->Connect(Before.OutputIndex, Before.Expression);
-					bChanged = true;
+					break;
 				}
+				Unwind(*Input);
 			}
 		}
 		TArray<UMaterialExpression*> Gone;
@@ -135,15 +152,29 @@ namespace SkinBloodMaterial
 				 "if (a <= 0.001) return Base;\n"
 				 "float3 blood = lerp(Dry, Wet, saturate(m.g));\n"
 				 "blood *= 1.0 - 0.8 * saturate(m.b * On);\n"
+				 "blood *= 0.55 + 0.9 * Grain.g;\n"  // soaked fur still shows its hairs (0.5 on bare skin: unchanged)
 				 "float3 stained = Base * lerp(float3(1, 1, 1), float3(0.72, 0.4, 0.38), saturate(m.r * 4.0) * On);\n"
 				 "return lerp(stained, blood, a * 0.96);"),
-			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("Wet"), TEXT("Dry")});
+			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("Wet"), TEXT("Dry"), TEXT("Grain")});
 		Colour->Inputs[0].Input.Connect(Data->BaseColor.OutputIndex, Data->BaseColor.Expression);
 		Colour->Inputs[1].Input.Connect(0, Mask);
 		Colour->Inputs[2].Input.Connect(0, UV);
 		Colour->Inputs[3].Input.Connect(0, On);
 		Colour->Inputs[4].Input.Connect(0, Wet);
 		Colour->Inputs[5].Input.Connect(0, Dry);
+		UMaterialExpression* Hair = nullptr;  // the coat's hairs, where the skin has one (KinMaterials.h)
+		for (UMaterialExpression* Expression : Material->GetExpressions())
+		{
+			const auto* Named = Cast<UMaterialExpressionCustom>(Expression);
+			Hair = Named && Named->Description == TEXT("KinHair") ? Expression : Hair;
+		}
+		if (!Hair)
+		{
+			auto* Even = Node<UMaterialExpressionConstant3Vector>(Material, -200, 4150, TEXT("Even"));
+			Even->Constant = FLinearColor(0.5f, 0.5f, 0.5f);
+			Hair = Even;
+		}
+		Colour->Inputs[6].Input.Connect(0, Hair);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 
 		// Roughness: wet blood glossy, dry matte.
@@ -179,5 +210,16 @@ namespace SkinBloodMaterial
 		Normal->Inputs[5].Input.Connect(0, Bump);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Normal, TEXT(""), MP_Normal);
 		return true;
+	}
+
+	/** Blood lies on whatever covers the skin: scales and fur are added after it, so it is taken out and laid over them. A
+	 *  material without blood stays without. */
+	inline void PutOnTop(UMaterial* Material)
+	{
+		if (Has(Material))
+		{
+			Strip(Material);
+			Add(Material);
+		}
 	}
 }
