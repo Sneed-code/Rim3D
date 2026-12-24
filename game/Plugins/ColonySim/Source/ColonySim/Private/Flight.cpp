@@ -147,6 +147,10 @@ FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, Melee
         num("knockForce", r.knockForce);
         num("dropHeight", r.dropHeight);
         whole("dropSteps", r.dropSteps);
+        whole("gripSteps", r.gripSteps);
+        whole("gripSlowSteps", r.gripSlowSteps);
+        num("gripSlow", r.gripSlow);
+        r.gripSlow = std::clamp(r.gripSlow, 0.05f, 1.0f);
         num("struggle", r.struggle);
         num("letGo", r.letGo);
         num("falterDamage", r.falterDamage);
@@ -206,6 +210,17 @@ bool FlightSystem::aloft(Entity pawn) const { return aloftNow(things_.registry()
 bool FlightSystem::carries(Entity pawn, Entity prey) const {
     const Flight* f = of(pawn);
     return f != nullptr && prey != kNoEntity && f->prey == prey;
+}
+
+bool FlightSystem::open(Entity target) const {
+    const entt::registry& reg = things_.registry();
+    return reg.valid(target) && reg.all_of<Health>(target) &&
+           (health_.incapacitated(target) || reg.any_of<KnockedDown, Stunned>(target) || melee_.exposed(target));
+}
+
+bool FlightSystem::gripping(Entity pawn) const {
+    const Flight* f = of(pawn);
+    return f != nullptr && f->prey != kNoEntity && now() < f->gripUntil;
 }
 
 float FlightSystem::topAt(float x, float y, float under) const {
@@ -270,6 +285,9 @@ bool FlightSystem::canTakeOff(Entity pawn) const {
     if (f != nullptr && (f->phase != FlightPhase::Ground || f->stamina < rules_.tired)) {
         return false;
     }
+    if (f != nullptr && f->prey != kNoEntity && now() + rules_.crouchSteps < f->gripUntil) {
+        return false;  // the crouch is the end of getting its hold
+    }
     const Position& pos = reg.get<Position>(pawn);
     if (pos.level != 0) {
         return underSky(pos);
@@ -309,6 +327,7 @@ bool FlightSystem::takeOff(Entity pawn, float towardX, float towardY) {
     f.target = kNoEntity;
     f.hitPoints = hitPoints(pawn);
     f.falter = 0;
+    f.heavyUntil = f.prey != kNoEntity ? now() + rules_.crouchSteps + rules_.gripSlowSteps : 0;
     ++takeOffs_;
     tell(pawn, kNoEntity, "take off", 0.0f);
     return true;
@@ -413,7 +432,7 @@ bool FlightSystem::dive(Entity pawn, Entity target, FlightAttack attack) {
         reg.get<Health>(target).dead || reg.any_of<Held, Thrown>(target)) {
         return false;
     }
-    if (attack == FlightAttack::Grab && (kgOf(target) > spec->carryKg || reg.any_of<Rider, Animal>(target))) {
+    if (attack == FlightAttack::Grab && (!open(target) || kgOf(target) > spec->carryKg || reg.any_of<Rider, Animal>(target))) {
         return false;
     }
     const Position& pos = reg.get<Position>(pawn);
@@ -506,8 +525,17 @@ bool FlightSystem::take(Entity pawn, Entity body, bool keep) {
     f.gripHurt = 0.0f;
     f.hitPoints = hitPoints(pawn);
     f.dropAt = keep ? 0 : now() + rules_.dropSteps;
+    f.gripUntil = now() + rules_.gripSteps;
+    f.heavyUntil = f.phase != FlightPhase::Ground ? f.gripUntil + rules_.gripSlowSteps : 0;
     ++lifts_;
     return true;
+}
+
+void FlightSystem::keep(Entity pawn) {
+    Flight* f = things_.registry().try_get<Flight>(pawn);
+    if (f != nullptr && f->prey != kNoEntity) {
+        f->dropAt = 0;
+    }
 }
 
 void FlightSystem::letGo(Entity pawn) {
@@ -516,7 +544,7 @@ void FlightSystem::letGo(Entity pawn) {
         return;
     }
     const Entity prey = std::exchange(f->prey, kNoEntity);
-    f->dropAt = 0;
+    f->dropAt = f->gripUntil = f->heavyUntil = 0;
     const float vx = f->vx;
     const float vy = f->vy;
     const float vz = f->vz;
@@ -589,6 +617,46 @@ void FlightSystem::wing(Flight& f, const FlightSpec& spec, float load, const Pos
     f.spread = flightToward(f.spread, 1.0f, 0.08f);
 }
 
+// Over whom it has just taken: it stops, its wings beating, until its feet have their hold.
+void FlightSystem::hold(Flight& f, const Position& pos) const {
+    const float slows = 1.0f - 4.5f * kFlightDt;
+    f.vx *= slows;
+    f.vy *= slows;
+    // Its feet at their shoulders, whoever they stand or lie over.
+    const float over = map_.heightAt(pos.x, pos.y, pos.level) + 0.8f;
+    f.vz = flightToward(f.vz, std::clamp((over - f.z) * 4.0f, -3.0f, 2.0f), 14.0f * kFlightDt);
+    f.bank = flightToward(f.bank, 0.0f, rules_.rollRate * kFlightDt);
+    f.flap += (0.85f - f.flap) * 0.2f;
+    f.spread = flightToward(f.spread, 1.0f, 0.08f);
+}
+
+// Getting away with somebody: up and on at `gripSlow` of what it could do with them, beating all it has, until it has its
+// height or its time is up and it is on the wing again.
+void FlightSystem::haul(Flight& f, const FlightSpec& spec, float load, const Position& pos, float wantX, float wantY, float wantZ) const {
+    const FlightPower p = flightPower(spec, rules_, load);
+    const float dx = wantX - pos.x;
+    const float dy = wantY - pos.y;
+    const float d = flightLen(dx, dy);
+    const bool misses = f.falter > 0;
+    const float strength = rules_.gripSlow * (f.stamina > 0.0f ? 1.0f : rules_.spentShare);
+    const float asked = misses || d < 0.5f ? 0.0f : std::min(p.best * strength, std::sqrt(rules_.accel * d));
+    const float off = d > 0.5f ? flightWrap(std::atan2(dy, dx) - f.yaw) : 0.0f;
+    const float turn = std::clamp(off * 2.0f, -rules_.hoverTurn * rules_.gripSlow, rules_.hoverTurn * rules_.gripSlow);
+    f.yaw = flightWrap(f.yaw + turn * kFlightDt);
+    const float v = flightLen(f.vx, f.vy);
+    const float next = flightToward(v, asked * std::max(0.0f, std::cos(off)), rules_.accel * rules_.gripSlow * kFlightDt);
+    f.vx = next * std::cos(f.yaw);
+    f.vy = next * std::sin(f.yaw);
+    f.bank = flightToward(f.bank, std::atan(turn * next / kFlightG), rules_.rollRate * kFlightDt);
+    const float climb = misses ? -1.0f : std::clamp((wantZ - f.z) * 0.9f, -1.5f, std::max(0.7f, p.climb) * strength);
+    f.vz = flightToward(f.vz, climb, 4.0f * kFlightDt);
+    f.flap += (1.0f - f.flap) * 0.18f;
+    f.spread = flightToward(f.spread, 1.0f, 0.08f);
+    if (f.z >= wantZ - 0.3f) {
+        f.heavyUntil = 0;
+    }
+}
+
 void FlightSystem::leap(Flight& f, const FlightSpec& spec, float load, const Position& pos) {
     const FlightPower p = flightPower(spec, rules_, load);
     f.spread = flightToward(f.spread, 1.0f, 1.2f / static_cast<float>(std::max(1, rules_.crouchSteps)));
@@ -596,11 +664,19 @@ void FlightSystem::leap(Flight& f, const FlightSpec& spec, float load, const Pos
         f.vx = f.vy = f.vz = 0.0f;
         return;
     }
-    const float light = p.climb / std::max(0.1f, spec.climb);
+    const bool heavy = now() < f.heavyUntil;
+    const float light = p.climb / std::max(0.1f, spec.climb) * (heavy ? rules_.gripSlow : 1.0f);
     if (f.step == rules_.crouchSteps) {
-        f.vx = std::cos(f.yaw) * rules_.leapAhead;
-        f.vy = std::sin(f.yaw) * rules_.leapAhead;
+        const float ahead = rules_.leapAhead * (heavy ? rules_.gripSlow : 1.0f);
+        f.vx = std::cos(f.yaw) * ahead;
+        f.vy = std::sin(f.yaw) * ahead;
         f.vz = rules_.leapUp * (0.4f + 0.6f * light);
+        if (heavy) {
+            f.vz *= rules_.gripSlow;
+            f.flap = 1.0f;
+            phase(f, FlightPhase::Fly);  // off the ground: the rest is hauling (haul)
+            return;
+        }
     }
     // The leap carries it off the ground, and all its strength into its wings after that.
     const float v = flightLen(f.vx, f.vy);
@@ -664,7 +740,7 @@ void FlightSystem::diveStep(Entity pawn, Flight& f, const FlightSpec& spec, floa
         if (why != nullptr) {
             tell(pawn, target, why, 0.0f);
         }
-        phase(f, FlightPhase::PullOut);
+        phase(f, f.prey != kNoEntity ? FlightPhase::Fly : FlightPhase::PullOut);
         f.attack = FlightAttack::None;
         f.target = kNoEntity;
         f.readyAt = now() + rules_.cooldown + static_cast<int64_t>(rng.below(static_cast<uint32_t>(rules_.cooldownMore)));
@@ -739,7 +815,10 @@ void FlightSystem::contact(Entity pawn, Flight& f, const FlightSpec& spec, Rng& 
     entt::registry& reg = things_.registry();
     const Entity target = f.target;
     const bool able = !health_.incapacitated(target) && !reg.any_of<KnockedDown, Stunned>(target);
-    if (combat_.rollLocked(target) || (able && rng.unit() < std::clamp(0.02f * static_cast<float>(melee_.meleeSkill(target)), 0.0f, 0.35f))) {
+    if (f.attack == FlightAttack::Grab && !open(target)) {
+        f.attack = f.blow = FlightAttack::Talons;  // back on their feet since she set out: they are struck like anybody else
+    }
+    if (combat_.rollLocked(target) || (able && f.attack != FlightAttack::Grab && rng.unit() < std::clamp(0.02f * static_cast<float>(melee_.meleeSkill(target)), 0.0f, 0.35f))) {
         tell(pawn, target, "dodged", 0.0f);
         return;
     }
@@ -769,6 +848,8 @@ void FlightSystem::contact(Entity pawn, Flight& f, const FlightSpec& spec, Rng& 
             f.prey = target;
             f.gripHurt = 0.0f;
             f.dropAt = now() + rules_.dropSteps;
+            f.gripUntil = now() + rules_.gripSteps;
+            f.heavyUntil = f.gripUntil + rules_.gripSlowSteps;
             ++lifts_;
             tell(pawn, target, "lifted", s);
         }
@@ -855,7 +936,7 @@ void FlightSystem::carry(Entity pawn, Flight& f, const FlightSpec&, Rng& rng) {
     const bool there = reg.valid(prey) && things_.spawned(prey) && reg.all_of<Position, Held>(prey) && reg.get<Held>(prey).by == pawn;
     if (!there) {
         f.prey = kNoEntity;
-        f.dropAt = 0;
+        f.dropAt = f.gripUntil = f.heavyUntil = 0;
         return;
     }
     const Position& pos = reg.get<Position>(pawn);
@@ -970,6 +1051,8 @@ void FlightSystem::move(Entity pawn, Flight& f, const FlightSpec& spec, float lo
         if (f.step > kFlightLandMost) {
             phase(f, FlightPhase::Fly);
         }
+    } else if (f.prey != kNoEntity && now() < f.gripUntil) {
+        hold(f, pos);
     } else {
         float x = f.goalX;
         float y = f.goalY;
@@ -1025,7 +1108,11 @@ void FlightSystem::move(Entity pawn, Flight& f, const FlightSpec& spec, float lo
             }
         }
         z = std::max(z, least + rules_.clear);
-        wing(f, spec, load, pos, x, y, z, speed, slow);
+        if (f.prey != kNoEntity && now() < f.heavyUntil) {
+            haul(f, spec, load, pos, x, y, z);
+        } else {
+            wing(f, spec, load, pos, x, y, z, speed, slow);
+        }
     }
     if (!reg.valid(pawn) || !reg.all_of<Flight>(pawn) || f.phase == FlightPhase::Ground) {
         return;
@@ -1210,6 +1297,8 @@ void FlightSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(f->gripHurt);
     h.add(f->readyAt);
     h.add(f->dropAt);
+    h.add(f->gripUntil);
+    h.add(f->heavyUntil);
     h.add(f->stones);
     h.add(f->falter);
     h.add(static_cast<uint64_t>(f->attacks));

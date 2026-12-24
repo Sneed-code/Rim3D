@@ -250,6 +250,7 @@ struct FighterRules {
     float backpedalRange = 5.0f;      // a gunman backs off from an enemy without a gun this close, between its shots
     float backpedalMetres = 0.8f;     // a step back
     int backpedalSteps = 15;          // over this many steps
+    float rescueMetres = 30.0f;       // an enemy carrying somebody off counts this much nearer (sneed 2026-12-23)
     float meleeThreatMetres = 4.0f;   // a fighter without a gun: an enemy swinging at it, or in reach of it, counts this much nearer
     float focusMetres = 8.0f;         // colonists: each friend already shooting an enemy makes it count this much nearer (focus fire)
     float ambushRange = 6.0f;         // a defending melee fighter waits until an enemy is this close, then charges
