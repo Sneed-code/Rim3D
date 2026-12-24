@@ -490,9 +490,12 @@ void UFilmSubsystem::MakeStage()
 		Made.Pitch = "pose:" + Part.name + ":pitch";
 		Made.Yaw = "pose:" + Part.name + ":yaw";
 		Made.Roll = "pose:" + Part.name + ":roll";
+		Made.Rise = "pose:" + Part.name + ":rise";
+		Made.Out = "pose:" + Part.name + ":out";
+		Made.Rest = Pivot - (bHangs ? FilmToModel(Film.parts[static_cast<size_t>(ParentAt)].pivot) : FVector::ZeroVector);
 		Made.Joint = NewObject<USceneComponent>(Holder);
 		Made.Joint->SetupAttachment(bHangs ? Parts[ParentAt].Joint.Get() : Root);
-		Made.Joint->SetRelativeLocation(Pivot - (bHangs ? FilmToModel(Film.parts[static_cast<size_t>(ParentAt)].pivot) : FVector::ZeroVector));
+		Made.Joint->SetRelativeLocation(Made.Rest);
 		Made.Joint->RegisterComponent();
 		UStaticMeshComponent* Drawn = NewObject<UStaticMeshComponent>(Holder);
 		Drawn->SetStaticMesh(Meshes[I]);
@@ -658,6 +661,11 @@ void UFilmSubsystem::MoveParts()
 		const FQuat Turn(FVector(0.0, 0.0, -1.0), FMath::DegreesToRadians(Yaw));
 		const FQuat Tilt(FVector(0.0, 1.0, 0.0), FMath::DegreesToRadians(Roll));
 		Part.Joint->SetRelativeRotation(Turn * Nod * Tilt);
+		// Lifted, or taken away: towards the player, and off the picture altogether from 50 m on.
+		const float Rise = colony::filmTrack(Film, Part.Rise.c_str(), Seconds);
+		const float Out = colony::filmTrack(Film, Part.Out.c_str(), Seconds);
+		Part.Joint->SetRelativeLocation(Part.Rest + FilmToModel(colony::FilmVec{Out < 50.0f ? Out : 0.0f, 0.0f, Rise}));
+		Part.Joint->SetVisibility(Out < 50.0f, true);
 	}
 	// The machine's light: a beat with every word it says, blue while it is ill, white when it is let be.
 	const float Light = colony::filmTrack(Film, "light", Seconds, 0.0f);

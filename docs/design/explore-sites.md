@@ -119,4 +119,4 @@ can also ask for people held there (`SiteAsk` captives) and change how many guar
 `uses` of a site (story.md, [scenes.md](scenes.md)): `id`, `thing`, `room`. The generator stands the thing against a wall of a room
 with that role, with clear floor in front and to its left, and never mirrors such a plan. The main character walks up and uses
 it (`HandsOnKind::Use`), or a right click sends her; the site sends `SiteThingUsed`. It can't be taken apart, and comes back if it is
-lost.
+lost. `use.becomes` on the thing's def names what stands there 90 game seconds after it was used.

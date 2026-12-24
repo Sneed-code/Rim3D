@@ -4142,6 +4142,19 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
             ar.value("read", log.read);
         });
     }
+    if (ar.sectionVersion() >= 6) {  // 6: the ship's persona
+        ar.group("persona", [&] {
+            ar.text("name", q.persona.name);
+            ar.value("since", q.persona.since);
+            ar.value("quietUntil", q.persona.quietUntil);
+            ar.list("said", q.persona.said, [&](PersonaSaid& s) {
+                ar.text("id", s.id);
+                ar.value("at", s.at);
+                ar.value("heard", s.heard);
+            });
+            ar.list("happened", q.persona.happened, [&](std::string& what) { ar.text(nullptr, what); });
+        });
+    }
 }
 
 // Remnant clusters (docs/design/mech-clusters.md): those on the map and what is still falling.
@@ -4262,6 +4275,9 @@ void saveSites(Ar& ar, SiteState& state) {
                 ar.require(static_cast<int>(u.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
                 ar.value("entity", u.entity);
                 ar.value("used", u.used);
+                if (ar.sectionVersion() >= 4) {  // 4: when, for what stands there afterwards
+                    ar.value("usedAt", u.usedAt);
+                }
             });
         }
     });
@@ -5505,7 +5521,7 @@ void saveSections(Ar& ar, SaveData& d) {
     if (Ar::kReading || !d.towns.empty()) {
         ar.section("towns", 1, [&] { ar.text("brain", d.towns); });
     }
-    ar.section("quests", 5, [&] { saveQuests(ar, d.quests); });
+    ar.section("quests", 6, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
             ar.text("def", i.def);
@@ -6193,7 +6209,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("owners", 1, [&] {  // buildings that aren't the colony's (wreckage, ruins, siege works)
         saveParts(ar, "unowned", e, &SaveEntity::unowned, [&](SaveMark&) {});
     });
-    ar.section("sites", 3, [&] {  // places to explore (docs/design/explore-sites.md)
+    ar.section("sites", 4, [&] {  // places to explore (docs/design/explore-sites.md)
         saveSites(ar, d.sites);
         saveParts(ar, "siteStock", e, &SaveEntity::siteStock, [&](SiteStock& s) { saveCell(ar, s.at); });
         saveParts(ar, "sitePost", e, &SaveEntity::sitePost, [&](SaveMark&) {});

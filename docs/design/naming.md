@@ -129,7 +129,9 @@ Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Se
 | (none: the other six vassal cities) | | Basileia (the exarch's seat), Kyrene, Myra, Sardis, Tarsa, Phocaea | |
 | (none: a governor's seat over a city's Sleeper core) | | the Palatine | |
 | (none: the lessons played to frozen sleepers; sneed's "Ordo") | | the Cold Primer | |
-| Ordo Historia (sneed's word 2026-12-24; may still change) | | the Ordo Historia, the machine that plays the Primer | `OrdoHistoria` |
+| Ordo Historia (sneed's word 2026-12-24) | | the Ordo Historia, a history of the known worlds, read on data pads | `Pad_OrdoHistoria_1..3` |
+| persona core | | persona (the mind), core (the casting it lives in) | `Personas` defs |
+| (ours) | | Dunnage, the persona of the Long Mercy: the packing that keeps cargo from breaking | `Dunnage` |
 | (none: the Concord's secret order that hunts what the Sleepers touch) | | the Vigil | `Vigil` |
 | (none: where the Vigil studies such people) | | the Still House | |
 | (none: the ship the player fell from, a false hospital ship) | | the *Long Mercy* | |

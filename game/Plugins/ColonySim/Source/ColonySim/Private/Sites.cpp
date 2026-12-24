@@ -1306,7 +1306,9 @@ void SiteSystem::watchItems(Site& site) {
 // ---- Things to use ------------------------------------------------------------------------------------------------------
 
 void SiteSystem::standUse(SiteUse& use) {
-    const DefId def = sim_.defs_->idOf("Things", use.thing);
+    const Def* what = sim_.defs_->find("Things", use.thing);
+    const std::string after = what != nullptr && use.used ? what->text("use.becomes") : std::string();
+    const DefId def = sim_.defs_->idOf("Things", after.empty() ? use.thing : after);
     use.entity = def.valid() ? sim_.things_->spawn(def, use.cell, 1, use.rot) : kNoEntity;
     if (use.entity != kNoEntity) {
         sim_.things_->registry().emplace_or_replace<Unowned>(use.entity);
@@ -1317,6 +1319,18 @@ void SiteSystem::watchUses(Site& site) {
     for (SiteUse& use : site.uses) {
         if (!use.used && !sim_.things_->spawned(use.entity)) {
             standUse(use);  // blown up or dug out: what a quest needs can't be lost
+        }
+        // What is left of it stands there a little later: the scene that shows it being used starts from the thing itself.
+        constexpr int64_t kSitesBecomeSeconds = 90;
+        if (use.used && use.usedAt >= 0 && sim_.time_.seconds >= use.usedAt + kSitesBecomeSeconds) {
+            use.usedAt = -1;
+            const Def* what = sim_.defs_->find("Things", use.thing);
+            if (what != nullptr && what->has("use.becomes")) {
+                if (sim_.things_->spawned(use.entity)) {
+                    sim_.things_->destroy(use.entity);
+                }
+                standUse(use);
+            }
         }
     }
 }
@@ -1399,6 +1413,7 @@ bool SiteSystem::use(Entity pawn, Entity thing, std::string& error) {
                 continue;
             }
             use.used = true;
+            use.usedAt = sim_.time_.seconds;
             // Before the middle of its front, an arm's length away, so that whatever is shown of it starts from the same place.
             const Footprint* foot = reg.try_get<Footprint>(thing);
             Position* at = reg.try_get<Position>(pawn);

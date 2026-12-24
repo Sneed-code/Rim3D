@@ -1059,6 +1059,16 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             map.talents_->addXp(pawn, amount, map.events_, error);
         });
     });
+    quests_->setTeacher([this](const std::string& project) {
+        std::string error;
+        if (!research_->isDone(project) && research_->unlock(project, error)) {
+            Event event;
+            event.type = EventType::ResearchDone;
+            event.def = defs_->idOf("Research", project);
+            event.message = project;
+            events_.push_back(std::move(event));
+        }
+    });
     quests_->setPointGiver([toHer](int count) {
         toHer([count](Sim& map, Entity pawn) {
             std::string error;
@@ -4211,8 +4221,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->beginStory(quest->kind, error);
         } else if (quest->action == "advanceStory") {
             ok = quests_->advanceStory(error);
+        } else if (quest->action == "ask") {
+            ok = quests_->askPersona(quest->kind, error);
+        } else if (quest->action == "heard") {
+            quests_->heardPersona();
+            ok = true;
+        } else if (quest->action == "givePersona") {
+            ok = quests_->givePersona(quest->kind);
+            error = "there is no persona '" + quest->kind + "', or one has been found already";
         } else {
-            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, start, choose, abandon, readLog, beginStory or advanceStory)";
+            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, start, choose, abandon, readLog, beginStory, advanceStory, ask, heard or givePersona)";
         }
         if (!ok) {
             commandFailed(id, error);
@@ -4730,6 +4748,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
     stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
+    personaHears();
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
     health_->settlePending();  // a game saved now would walk its first step with these
     refreshTerrainDress();
@@ -5266,6 +5285,51 @@ void Sim::writeQuests(Snapshot& out) const {
     out.storyLogs.clear();
     for (const FoundLog& log : quests_->state().logs) {
         out.storyLogs.push_back(StoryLogView{log.name, log.at, log.read});
+    }
+    out.persona = PersonaView{};
+    if (const Def* persona = quests_->personaDef()) {
+        const PersonaState& state = quests_->state().persona;
+        out.persona.def = persona->id();
+        out.persona.since = state.since;
+        for (const PersonaSaid& s : state.said) {
+            out.persona.said.push_back(PersonaView::Said{s.id, s.at, s.heard});
+            out.persona.unheard += s.heard ? 0 : 1;
+        }
+        out.persona.topics = quests_->personaTopics();
+        out.persona.next = quests_->personaNext(out.persona.nextQuest);
+    }
+}
+
+// What the ship's persona may have something to say about (docs/design/persona.md).
+void Sim::personaHears() {
+    if (quests_->personaDef() == nullptr) {
+        return;
+    }
+    for (const Event& e : events_) {
+        switch (e.type) {
+            case EventType::RaidArrived: quests_->personaNews("raid"); break;
+            case EventType::PawnDied:
+                if (things_->registry().valid(e.thing) && things_->registry().all_of<Colonist>(e.thing) && fighters_->factionOf(e.thing) == kPlayerFaction) {
+                    quests_->personaNews("death");
+                }
+                break;
+            case EventType::SkyFallLanded:
+            case EventType::ClusterWoke: quests_->personaNews("remnant"); break;
+            case EventType::VisitArrived:
+                if (e.amount > 0.5f) {  // a caravan or a ship, not somebody passing by
+                    quests_->personaNews("trader");
+                }
+                break;
+            case EventType::ResearchDone: quests_->personaNews("research"); break;
+            case EventType::PrisonerEnslaved: quests_->personaNews("slave"); break;
+            case EventType::PrisonerExecuted: quests_->personaNews("executed"); break;
+            case EventType::StarshipChanged:
+                if (e.message == "laid down") {
+                    quests_->personaNews("keel");
+                }
+                break;
+            default: break;
+        }
     }
 }
 

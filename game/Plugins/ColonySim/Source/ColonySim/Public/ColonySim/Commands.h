@@ -1038,6 +1038,7 @@ struct RerollColonistCommand {
 // The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
 // chapter `kind` and "advanceStory" does every step of the one under way (dev commands). "start" is the "Start now" of an
 // accepted quest: it is under way from now on and no event comes on top of it.
+// The ship's persona (docs/design/persona.md): "ask" the topic `kind`, "heard" its page has been looked at, "givePersona" `kind` (dev).
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;

@@ -990,6 +990,22 @@ struct StoryLogView {
     bool read = false;
 };
 
+// The ship's persona once the player has it (docs/design/persona.md, Persona.h). Its words are in its def: personaWords(def, id).
+struct PersonaView {
+    DefId def;  // a Personas def; invalid before it is found
+    int64_t since = 0;
+    int unheard = 0;  // said by itself and not looked at yet
+    struct Said {
+        std::string id;
+        int64_t at = 0;
+        bool heard = false;
+    };
+    std::vector<Said> said;           // oldest first
+    std::vector<std::string> topics;  // what it can be asked now
+    std::string next;                 // its words on what to do next
+    uint32_t nextQuest = 0;           // the quest they are about (QuestView::id); 0 for none
+};
+
 // One burrower under the ground now, for the snapshot (Unreal draws the ridge of churned earth over it).
 struct BurrowView {
     Entity id = kNoEntity;
@@ -1553,6 +1569,7 @@ struct Snapshot {
     std::vector<StoryPlaceView> storyPlaces;
     std::vector<KnownPlaceView> knownPlaces;  // every map's, on the colony's snapshot
     std::vector<StoryLogView> storyLogs;   // in the order they were found
+    PersonaView persona;
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView

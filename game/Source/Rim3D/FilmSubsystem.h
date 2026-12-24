@@ -72,6 +72,9 @@ private:
 		std::string Pitch;
 		std::string Yaw;
 		std::string Roll;
+		std::string Rise;
+		std::string Out;
+		FVector Rest = FVector::ZeroVector;  // where the joint sits when nothing moves it
 	};
 
 	void OnSimEvent(const colony::Event& Event);

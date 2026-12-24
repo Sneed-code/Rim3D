@@ -115,7 +115,7 @@ Smoke: `profile` learns Overclock on the page and uses it.
 ## Story talents
 
 **Shut until the story opens them (sneed 2026-12-24).** `unlockedBy` in `TalentRules.json` names a story quest
-(`Story_OrdoHistoria`). Until it is done nothing can be learned (`TalentView.shut`, the page shows `lockedText`); points from levels are
+(`Story_ShipCore`). Until it is done nothing can be learned (`TalentView.shut`, the page shows `lockedText`); points from levels are
 kept. The quest gives one more point (`talentPoints`), so a level 1 character can learn her first talent. Games without a story
 have them open from the start.
 

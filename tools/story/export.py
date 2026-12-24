@@ -19,7 +19,7 @@ import hair  # noqa: E402
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 src = sys.argv[sys.argv.index("--") + 1]
 B = lambda v: Vector((v[1], -v[0], v[2]))  # stage (x forward, y left) to Blender's (nose to -Y)
-scene = json.load(open(os.path.join(ROOT, "data/defs/Scenes/OrdoHistoria.json"), encoding="utf-8"))[0]
+scene = json.load(open(os.path.join(ROOT, "tools/story/OrdoHistoria.scene.json"), encoding="utf-8"))[0]
 parts = {p["part"]: p for p in scene["actor"]["parts"]}
 
 

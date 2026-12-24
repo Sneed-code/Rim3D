@@ -77,8 +77,13 @@ powers and leaves room for our own spells and rituals later.
   one of the people it took.
 - **The Cold Primer.** Lessons played to everyone who crosses between stars frozen, so that nobody wakes ignorant. It is why
   a woman with no memory of herself knows what a Remnant is.
-- **The Ordo Historia.** The machine that plays the Primer on a big ship: records, lessons, manners. It is given a woman's body
-  because sleepers wake calmer to a face. The one on the *Long Mercy* had most of her core pulled out before the crash.
+- **The Ordo Historia.** A history of the known worlds, written to be read by whoever is left ("Written 6609"). It is a file, copied
+  from data pad to data pad; three parts of it lie in the wreck.
+- **Personae.** A mind in a casting that runs a ship between stars, where a crew would need food, water and air for most of a lifetime
+  and something always goes wrong in the nineteenth year. A persona needs none of them, doesn't age, and is somebody: it has a manner,
+  a will and an aim of its own. It is tied to one ship. The one of the *Long Mercy* is **Dunnage** ([persona.md](persona.md)).
+- **Data packs.** What a persona doesn't carry: drawings and how-to for one trade, kept by the people whose trade it was. Nobody
+  crosses between stars without them, so they lie in half the wrecks and cellars of this world, grey, the size of a brick.
 - **Sleeper shards.** Fragments of a Sleeper's mind, found in vaults and ruins. Priceless, a little
   frightening, and needed for the most advanced machines.
 - **The Black Spires.** Things in the deep places that were built by neither people nor Sleepers.

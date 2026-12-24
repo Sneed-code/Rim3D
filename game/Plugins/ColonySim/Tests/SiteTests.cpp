@@ -206,8 +206,8 @@ TEST_CASE("sites: a quest's own thing stands against a wall of its room with cle
     const Def* kind = defs.find("SiteKinds", "CrashedShip");
     SITE_REQUIRE(kind != nullptr);
     SitePlanWants wants;
-    wants.uses.push_back(SitePlanWants::Use{"ordo", "OrdoHistoria", "record"});
-    wants.extraClues = 9;
+    wants.uses.push_back(SitePlanWants::Use{"core", "ShipCore", "record"});
+    wants.extraClues = 12;
     size_t extra = 0;
     for (uint64_t seed = 0; seed < 150; ++seed) {
         CAPTURE(seed);
@@ -218,9 +218,9 @@ TEST_CASE("sites: a quest's own thing stands against a wall of its room with cle
         CHECK(std::count_if(plan.rooms.begin(), plan.rooms.end(), [](const SiteRoom& r) { return r.role == "record"; }) == 1);
         CHECK(plan.extra.size() >= 7);
         extra += plan.extra.size();
-        const auto shown = std::find_if(plan.props.begin(), plan.props.end(), [](const SiteProp& p) { return p.use == "ordo"; });
+        const auto shown = std::find_if(plan.props.begin(), plan.props.end(), [](const SiteProp& p) { return p.use == "core"; });
         SITE_REQUIRE(shown != plan.props.end());
-        CHECK(shown->def == "OrdoHistoria");
+        CHECK(shown->def == "ShipCore");
         const int d = static_cast<int>(shown->rot);
         for (int far = 1; far <= kSiteUseClear; ++far) {
             for (int side = 0; side < 2; ++side) {
@@ -241,7 +241,7 @@ TEST_CASE("sites: a quest's own thing stands against a wall of its room with cle
                    p.cell.y < room->rect.minY + room->rect.sizeY;
         }));
     }
-    MESSAGE("places for a pad, of 9 wanted: " << static_cast<double>(extra) / 150.0);
+    MESSAGE("places for a pad, of 12 wanted: " << static_cast<double>(extra) / 150.0);
 }
 
 TEST_CASE("sites: a thousand plans, every one can be walked into, all through, and out again") {
