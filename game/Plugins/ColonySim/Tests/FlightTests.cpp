@@ -28,6 +28,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -958,6 +959,146 @@ TEST_CASE("flight pose: the soft beat runs out along the wing, slower, and glidi
     }
     CHECK(rounds > 15.0f);  // in ten seconds; the sim's own beats 28 times
     CHECK(rounds < 21.0f);
+}
+
+namespace {
+
+// A whole flight as the sim shows one: up, along, a turn, a kick in passing, someone in her feet and dropped, down again.
+FlightPoseIn flightTestShown(float t) {
+    const auto over = [t](float from, float to) { return std::clamp((t - from) / (to - from), 0.0f, 1.0f); };
+    FlightPoseIn in;
+    in.armed = 1.0f;
+    in.legs = 1.16f;
+    in.beat = std::fmod(t * 2.4f, 1.0f);
+    in.lift = t < 0.8f ? 0.0f : 12.0f * over(0.8f, 5.0f) - 11.88f * over(13.0f, 17.0f);
+    in.spread = over(0.5f, 0.8f);
+    in.flap = t < 0.8f ? 0.0f : t < 5.0f ? 1.0f : t < 8.0f ? 0.0f : t < 14.0f ? 0.7f : 0.8f;
+    in.pitch = 1.2f * over(2.0f, 5.0f) - 1.1f * over(12.0f, 15.0f);
+    in.slope = t > 1.0f && t < 5.0f ? 0.4f : t > 13.0f && t < 17.0f ? -0.5f : 0.0f;
+    in.bank = t > 5.5f && t < 7.5f ? 0.6f : 0.0f;
+    in.carries = t > 9.0f && t < 11.0f ? 1.0f : 0.0f;
+    if (t > 7.5f && t < 9.4f) {
+        in.attack = FlightAttack::Talons;
+        in.blow = t - 8.5f;
+    }
+    in.phase = FlightPhase::Fly;
+    in.seconds = t;
+    if (t < 0.5f || t >= 17.0f) {
+        in = FlightPoseIn{};
+        in.phase = FlightPhase::Ground;
+        in.lift = in.spread = 0.0f;
+        in.armed = 1.0f;
+        in.legs = 1.16f;
+    } else if (t < 2.0f) {
+        in.phase = FlightPhase::TakeOff;
+        in.seconds = t - 0.5f;
+    } else if (t > 13.0f) {
+        in.phase = FlightPhase::Land;
+    }
+    return in;
+}
+
+float flightTestLowestFoot(const FlightPose& pose) { return std::min(pose.foot[0].z, pose.foot[1].z); }
+
+}  // namespace
+
+TEST_CASE("flight pose: in the fluid flight everything eases into the next thing, from the leap to standing with folded wings") {
+    const FlightPoser poser(*flightTestDefs());
+    for (const int rate : {120, 60, 20}) {
+        const float dt = 1.0f / static_cast<float>(rate);
+        FlightFlow flow;
+        FlightFlow twin;
+        flow.start(7);
+        twin.start(7);
+        FlightPose before;
+        float turned = 0.0f;
+        float tip = 0.0f;
+        float sway = 0.0f;
+        float crouched = 9.0f;
+        float bent = 9.0f;
+        for (int i = 0; i <= 19 * rate; ++i) {
+            const float t = static_cast<float>(i) * dt;
+            if (i == 12 * rate) {
+                flow.hit(1.0f, 1.0f);
+                twin.hit(1.0f, 1.0f);
+            }
+            FlightPoseIn in = flightTestShown(t);
+            FlightPoseIn same = in;
+            const float lift = in.lift;
+            const bool blow = in.attack != FlightAttack::None;
+            flow.follow(in, dt);
+            twin.follow(same, dt);
+            FlightPose pose;
+            FlightPose other;
+            poser.pose(in, pose);
+            flow.settle(in, pose, dt);
+            poser.pose(same, other);
+            twin.settle(same, other, dt);
+            CHECK(pose.hips.z == other.hips.z);  // nothing by chance
+            for (size_t b = 0; b < pose.bone.size(); ++b) {
+                CHECK(flightTestTurnLength(pose.bone[b]) == doctest::Approx(1.0f).epsilon(0.001));
+                turned = i > 0 && !blow ? std::max(turned, flightTestApart(before.bone[b], pose.bone[b])) : turned;
+            }
+            for (size_t side = 0; side < 2; ++side) {
+                for (size_t b = 0; b < pose.wing[side].turn.size(); ++b) {
+                    CHECK(flightTestTurnLength(pose.wing[side].turn[b]) == doctest::Approx(1.0f).epsilon(0.001));
+                }
+                const PoseVec& a = before.wing[side].at[kWingBones - 1];
+                const PoseVec& b = pose.wing[side].at[kWingBones - 1];
+                tip = i > 0 ? std::max(tip, std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z))) : tip;
+            }
+            if (t > 0.5f && t < 0.75f) {
+                crouched = std::min(crouched, pose.hips.z);
+                CHECK(flightTestLowestFoot(pose) + lift > -0.01f);
+            }
+            if (t > 17.05f) {
+                bent = std::min(bent, pose.hips.z);
+                CHECK(flightTestLowestFoot(pose) > -0.01f);
+                CHECK(flightTestLowestFoot(pose) < 0.25f);
+            }
+            if (t > 12.0f && t < 12.6f) {
+                const PoseVec side = pose.bone[static_cast<size_t>(PoseBone::Spine3)].turn(PoseVec{1.0f, 0.0f, 0.0f});
+                sway = std::max(sway, std::fabs(side.z));
+            }
+            before = pose;
+        }
+        MESSAGE(rate, " a second: most ", turned, " rad a frame, tips ", tip, " m; hips ", crouched, " crouched, ", bent, " landing, ", before.hips.z, " standing; hit ", sway);
+        CHECK(turned * static_cast<float>(rate) < 25.0f);
+        CHECK(tip * static_cast<float>(rate) < 26.0f);
+        CHECK(crouched < before.hips.z - 0.2f);
+        CHECK(bent < before.hips.z - 0.12f);
+        CHECK(sway > 0.2f);
+        CHECK(flow.landed() > 1.5f);
+        WingPose folded;
+        FlightPoser::foldedWing(0.0f, folded);
+        CHECK(flightTestApart(folded.turn[kWingBones - 1], before.wing[0].turn[kWingBones - 1]) < 0.05f);
+    }
+}
+
+TEST_CASE("flight pose: no two strokes of the fluid flight are quite the same, and two flyers beat each their own way") {
+    std::array<std::vector<float>, 2> took;
+    for (size_t who = 0; who < 2; ++who) {
+        FlightFlow flow;
+        flow.start(static_cast<uint32_t>(11 + who));
+        float beat = 0.0f;
+        int frames = 0;
+        for (int i = 0; i < 120 * 12; ++i) {
+            FlightPoseIn in;
+            in.flap = 0.9f;
+            flow.follow(in, 1.0f / 120.0f);
+            ++frames;
+            if (in.beat < beat) {
+                took[who].push_back(static_cast<float>(frames) / 120.0f);
+                frames = 0;
+            }
+            beat = in.beat;
+        }
+        FLIGHT_REQUIRE(took[who].size() > 12);
+        const auto [least, most] = std::minmax_element(took[who].begin() + 1, took[who].end());
+        CHECK(*most > *least * 1.05f);
+        CHECK(*most < *least * 1.35f);
+    }
+    CHECK(took[0] != took[1]);
 }
 
 TEST_CASE("flight pose: a kick reaches ahead of her, whoever she carries hangs under her, and a shaft points where she goes") {

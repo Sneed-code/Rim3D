@@ -439,12 +439,19 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			bChanged = true;
 		}
 	}
-	// How a harpy flies (docs/design/flight.md "Soft flight"); off is the first flight exactly.
+	// How a harpy flies (docs/design/flight.md "Soft flight", "Fluid flight"); each is kept exactly as it was made.
 	{
-		bool bSoftFlight = GfxGetInt(SoftFlightVariable, 1) != 0;
-		if (ImGui::Checkbox("Softer harpy flight (slower wing beats that roll like a wave; untick for the first version)##Gfx", &bSoftFlight))
+		int32 FlightStyle = FMath::Clamp(GfxGetInt(SoftFlightVariable, 1), 0, 2);
+		ImGui::TextUnformatted("Harpy flight:");
+		ImGui::SameLine();
+		bool bFlightStyle = GfxRadio("First##GfxFlight", FlightStyle, 0);
+		ImGui::SameLine();
+		bFlightStyle |= GfxRadio("Soft##GfxFlight", FlightStyle, 1);
+		ImGui::SameLine();
+		bFlightStyle |= GfxRadio("Most fluid##GfxFlight", FlightStyle, 2);
+		if (bFlightStyle)
 		{
-			GfxSetInt(SoftFlightVariable, bSoftFlight ? 1 : 0);
+			GfxSetInt(SoftFlightVariable, FlightStyle);
 			bChanged = true;
 		}
 	}

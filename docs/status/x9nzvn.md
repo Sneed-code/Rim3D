@@ -17,7 +17,10 @@ Design: `docs/design/harpies.md`, `docs/design/flight.md`.
 - **Film from the sim's own numbers:** `x9nzvn/harpy5_flight.mp4` in the project files; old beside new flight: `x9nzvn/harpy6_old_new.mp4`.
 - **12-24, sneed's wishes after the film:** softer flight (a switch in Settings, the first one kept exactly), abduction only of the downed or those with
   broken poise, a second's hold and a slow climb, others go after the harpy (docs/design/flight.md "Soft flight", harpies.md "Carrying off").
-  Save section `flight` is now 2.All 2,862 sim tests, `check_defs`, `uecheck` and the one-file compile pass; not compiled in Unreal.
+  Save section `flight` is now 2. All 2,862 sim tests, `check_defs`, `uecheck` and the one-file compile pass; not compiled in Unreal.
+- **12-24, one more pass:** a third, most fluid flight beside the other two (flight.md "Fluid flight"), for lift-off, flying, turning, attacks, carrying,
+  dropping, being hit and landing. Settings has a three-way choice; the soft one stays the default until sneed picks. Presentation only: no save or sim
+  change. Film: `x9nzvn/harpy7_soft_fluid.mp4`. Look at first in Unreal: the landing going over into the standing animation.
 - **Never compiled in Unreal; seen only in Blender pictures.** The scraps have not been through the whole garments step.
 - **Needs on the PC:** `assets/raw/harpy` (not in Git; `x9nzvn/harpy_pack.zip` in the project files, unpacked into `assets/raw/`), then the
   art steps creator-bodies, garments-fit, makehuman-bodies, makehuman-garments, harpy-art, harpy-nest, harpy-nest-art and suit-art.
