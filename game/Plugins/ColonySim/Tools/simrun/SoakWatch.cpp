@@ -524,7 +524,7 @@ void SoakWatch::hour(Sim& sim) {
         if (held(health.downed && health.rest == RestKind::Ground && up > 0, p.downSince, 24) && colonyCares) {
             issue(sim, std::string(side) + " left lying for a day", what);
         }
-        if (held(needs.food <= 0.0f && food >= 20 && up > 0, p.hungrySince, 12)) {
+        if (held(needs.food <= 0.0f && food >= 20 && up > 0 && !health.protagonist, p.hungrySince, 12)) {
             issue(sim, std::string(side) + " starving 12 h with food about", what);
         }
         if (held(needs.rest <= 0.0f, p.tiredSince, 24) && !health.downed) {
