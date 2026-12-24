@@ -128,6 +128,8 @@ struct WireRules {
     float shockReachM = 0.6f;
     int waterReach = 4;           // cells
     int stunSteps = 75;
+    float throwSpeed = 3.5f;  // whom a shock knocks out flies clear of the wire: metres a second along the ground
+    float throwUp = 2.0f;     // and upwards
     int shockEverySteps = 90;
     float sparkFireChance = 0.02f;  // every second a live end lies on something dry
     float burnPerSecond = 1.0f;     // hit points a second over a fire, by its size
@@ -221,6 +223,7 @@ public:
         Fire* fire = nullptr;
         HealthSystem* health = nullptr;
         std::function<void(Entity pawn, int steps)> stun;
+        std::function<void(Entity pawn, float vx, float vy, float vz)> fling;  // metres a second
     };
 
     Wires(Map& map, Things& things, const DefDatabase& defs, std::vector<Event>& events);

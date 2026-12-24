@@ -352,6 +352,64 @@ TEST_CASE("Wires: a live torn end burns and stuns who touches it, and reaches fu
     CHECK(f.sim.wires().dangerLayer().empty());
 }
 
+TEST_CASE("Wires: nobody works beside a live torn end by themselves, who stands there steps off, and whom it knocks out lies clear of it") {
+    WireFixture f;
+    const WireLine l = wireLine(f);
+    f.run(2);
+    f.sim.wires().hurt(l.id, 1000.0f, 0.95f, "test");
+    f.run(2);
+    const WireTail tail = f.sim.wires().tail(*f.sim.wires().find(l.id), 0);
+    WIRE_REQUIRE(tail.live);
+    WIRE_REQUIRE(tail.onGround);
+    entt::registry& reg = f.sim.things().registry();
+    const CellPos on{static_cast<int>(std::floor(tail.tip.x)), static_cast<int>(std::floor(tail.tip.y)), 0};
+    // Things to haul, on the wire and well away from it, and two people who would, one of them standing on it.
+    f.sim.things().spawn("Steel", on, 20);
+    const Entity far = f.sim.things().spawn("Steel", CellPos{on.x, on.y + 12, 0}, 20);
+    f.sim.submit(CreateStockpileCommand{CellRect{on.x - 3, on.y + 16, 6, 3, 0}, StoragePriority::Normal});
+    const Entity stands = f.builder(on.x, on.y);
+    const Entity helper = f.builder(on.x + 2, on.y + 8);
+    for (const Entity pawn : {stands, helper}) {
+        f.sim.submit(SetWorkPriorityCommand{pawn, "Construction", 0});  // or they mend it
+    }
+    f.run(1500);
+    CHECK(f.sim.wires().shocks() <= 1);
+    CHECK_FALSE(f.sim.wires().dangerAt(reg.get<Position>(stands).x, reg.get<Position>(stands).y, 0));
+    CHECK((!reg.valid(far) || reg.get<Position>(far).y > static_cast<float>(on.y + 14)));  // the rest of the work goes on
+
+    // Somebody whose legs hardly carry them is knocked out by it: thrown clear, shocked no more, and helped without anybody
+    // else being hurt.
+    const Entity weak = f.builder(on.x, on.y + 6);
+    f.sim.submit(SetWorkPriorityCommand{weak, "Construction", 0});
+    const Health& health = reg.get<Health>(weak);
+    const std::vector<std::string> parts = f.sim.health().partLabels(reg.get<Thing>(weak).def);
+    Rng rng(3);
+    for (const char* leg : {"left leg", "right leg"}) {
+        const auto part = static_cast<int>(std::find(parts.begin(), parts.end(), leg) - parts.begin());
+        for (int n = 0; n < 60 && !health.downed; ++n) {
+            const Health before = health;
+            f.sim.health().applyDamage(weak, f.sim.health().damageTypeId("Blunt"), 1.0f, part, rng);
+            if (health.downed) {
+                reg.get<Health>(weak) = before;  // one blow less
+                break;
+            }
+        }
+    }
+    CHECK_FALSE(health.downed);
+    for (int i = 0; i < 60 && !health.downed && !health.dead; ++i) {
+        reg.get<Position>(weak) = Position{tail.tip.x, tail.tip.y, 0};
+        f.run(95);
+    }
+    f.run(300);
+    const uint64_t after = f.sim.wires().shocks();
+    CHECK(health.downed);
+    CHECK_FALSE(health.dead);
+    CHECK_FALSE(f.sim.wires().dangerAt(reg.get<Position>(weak).x, reg.get<Position>(weak).y, 0));
+    f.run(1500);
+    CHECK(f.sim.wires().shocks() == after);
+    CHECK_FALSE(health.dead);
+}
+
 TEST_CASE("Wires: a wire torn over an upper floor lies on that floor, and not past its edge") {
     WireFixture f;
     for (const int x : {11, 15, 24, 27}) {  // walls that carry it

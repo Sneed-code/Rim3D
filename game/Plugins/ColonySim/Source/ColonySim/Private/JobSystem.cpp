@@ -1838,6 +1838,13 @@ void JobSystem::step() {
             reg.get<Mover>(pawn).hold = true;
             continue;
         }
+        // Beside a live torn wire: off it first (docs/design/power-wires.md).
+        if (liveWire_ && stepOffWire(pawn)) {
+            if (reg.get<Worker>(pawn).job.type != JobType::None) {
+                endJob(pawn, JobEnd::Interrupted, "it steps off a live wire");
+            }
+            continue;
+        }
         // A prisoner sleeps and rests in its cell and does nothing else (PrisonerJobs.cpp).
         if (reg.all_of<Prisoner>(pawn)) {
             stepPrisoner(pawn);
@@ -2024,6 +2031,61 @@ bool JobSystem::workInFarDanger(Entity pawn, const WorkCandidate& c) const {
     return farDanger_(Position{static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y) + 0.5f, cell.level});
 }
 
+namespace {
+
+bool jobsWireJob(JobType type) { return type == JobType::StringWire || type == JobType::WireWork; }  // done with insulated gloves
+
+}  // namespace
+
+bool JobSystem::onLiveWire(const Job& job) const {
+    if (jobsWireJob(job.type)) {
+        return false;
+    }
+    const entt::registry& reg = things_.registry();
+    const Position* at = job.thing != kNoEntity && reg.valid(job.thing) ? reg.try_get<Position>(job.thing) : nullptr;
+    return liveWire_(at != nullptr ? *at : Position{static_cast<float>(job.cell.x) + 0.5f, static_cast<float>(job.cell.y) + 0.5f, job.cell.level});
+}
+
+// Somebody who stands still beside a live wire walks to the nearest ground clear of it. Who only passes goes on: there may be no other way.
+bool JobSystem::stepOffWire(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    const Position& pos = reg.get<Position>(pawn);
+    Mover* mover = reg.try_get<Mover>(pawn);
+    const Job& job = reg.get<Worker>(pawn).job;
+    if (mover == nullptr || jobsWireJob(job.type) || !liveWire_(pos)) {
+        return false;
+    }
+    if (!mover->arrived() && !mover->hold) {
+        return job.type == JobType::None;  // on its way: off the wire, or past it to its job
+    }
+    mover->hold = false;
+    constexpr size_t kMostCells = 200;
+    const CellPos here = cellOf(pos);
+    std::vector<CellPos> open{here};
+    std::vector<size_t> from{0};
+    for (size_t head = 0; head < open.size() && open.size() < kMostCells; ++head) {
+        const CellPos c = open[head];
+        if (head > 0 && !liveWire_(Position{static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level})) {
+            mover->path.clear();
+            for (size_t i = head; i > 0; i = from[i]) {
+                mover->path.push_back(open[i]);
+            }
+            std::reverse(mover->path.begin(), mover->path.end());
+            mover->next = 0;
+            mover->fromX = pos.x;
+            mover->fromY = pos.y;
+            return true;
+        }
+        for (const CellPos& n : {CellPos{c.x + 1, c.y, c.level}, CellPos{c.x - 1, c.y, c.level}, CellPos{c.x, c.y + 1, c.level}, CellPos{c.x, c.y - 1, c.level}}) {
+            if (map_.inBounds(n) && map_.walkable(n) && std::find(open.begin(), open.end(), n) == open.end()) {
+                open.push_back(n);
+                from.push_back(head);
+            }
+        }
+    }
+    return false;
+}
+
 bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered) {
     entt::registry& reg = things_.registry();
     const CellPos at = cellOf(reg.get<Position>(pawn));
@@ -2056,6 +2118,9 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered)
         }
         Job job;
         if (workTypes_[c.workType].givers[c.giver]->makeJob(*this, pawn, c, job)) {
+            if (!ordered && liveWire_ && job.type != JobType::Rescue && onLiveWire(job)) {
+                continue;
+            }
             job.workType = workTypes_[c.workType].def;
             out = std::move(job);
             candidates_.clear();
