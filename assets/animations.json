@@ -1553,6 +1553,20 @@
       "loop": false,
       "comment": "Puts its hands up and goes down on its knees. Cut by tools/mocap/game_prep.py from Surrender 0.0-6.0 s.",
       "source": "project files Mocap/clean/SlaveKneel/SlaveKneel.fbx"
+    },
+    {
+      "name": "WhipStrokes",
+      "fbx": "game/Saved/Mocap/WhipStrokes/WhipStrokes.fbx",
+      "loop": true,
+      "comment": "One overhand stroke with a step, right hand, over and over. Cut by tools/mocap/game_prep.py from WhipStroke 0.0-end s.",
+      "source": "project files Mocap/clean/WhipStrokes/WhipStrokes.fbx"
+    },
+    {
+      "name": "CaneStrokes",
+      "fbx": "game/Saved/Mocap/CaneStrokes/CaneStrokes.fbx",
+      "loop": true,
+      "comment": "One sideways stroke with the right hand, over and over. Cut by tools/mocap/game_prep.py from CaneStroke 0.0-end s.",
+      "source": "project files Mocap/clean/CaneStrokes/CaneStrokes.fbx"
     }
   ],
   "sets": [
