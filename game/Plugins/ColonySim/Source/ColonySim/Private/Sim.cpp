@@ -5178,6 +5178,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     mounds_->dropGone();
     trade_->dropGone();
     health_->settlePending();  // a game saved now would walk its first step with these
+    refreshAllies();  // the same: the next step's commands and jobs ask who is a friend before it is worked out again
     refreshTerrainDress();
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
         checkpoints_.push_back(Checkpoint{time_.steps, stateHash()});
