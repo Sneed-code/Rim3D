@@ -145,6 +145,8 @@ struct FishBodySaved {
     CellPos anchor;
     WaterKind kind = WaterKind::Pond;
     std::vector<std::pair<std::string, double>> stock;  // by def name
+    float meanDepth = -1.0f;  // as measured when the waters were last drawn (below 0: a save from before this was kept)
+    float maxDepth = 0.0f;
 };
 
 struct FishingSaved {
