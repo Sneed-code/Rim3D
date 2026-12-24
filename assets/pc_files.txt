@@ -83,7 +83,6 @@
 534	assets/raw/codex/Tool_Ukulele/Tool_Ukulele_info.json	bc2w0h
 7119424	assets/raw/codex/Tool_Whip/Tool_Whip.glb	j1te75
 699522	assets/raw/codex/Tool_Whip/preview_34.png	j1te75
-0	assets/raw/codex/Tool_Whip/src	j1te75
 -	assets/raw/fab/buffalo-a1/FbxBlender/FbxBlender/Buffalo_A1.Fbx	animal downloads (f103ru.md, 7n9xzd.md)
 -	assets/raw/fab/leopard-hybrid-a2/Leopard.glb	animal downloads (f103ru.md, 7n9xzd.md)
 -	assets/raw/fab/monkey-b1/Blender/Monkey_B1.blend	animal downloads (f103ru.md, 7n9xzd.md)

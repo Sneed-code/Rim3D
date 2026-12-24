@@ -21,6 +21,9 @@ Each has its own note here. Later finished branches join this group.
 
 `python tools/pack_files.py --ref origin/<branch>` names whatever is still missing (list: assets/pc_files.txt).
 
+State 12-24 5:50pm QLD: every file of points 1 and 3 to 6 is on the PC and checked, except the ones that replace a file older groups still use: they wait in
+`C:\Dev\Rim3D-cloudxfer\mks6fz\swap` (22 town pieces, Chemfuel); swap them in right before the test of the group that lists them.
+
 **Joined up here:** who may be with whom has one check, `SocialSystem::romanceAllowed` (from `j1te75`); `rppb7h`'s concubine rules (free adults only) sit on top of it.
 Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 
