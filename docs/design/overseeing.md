@@ -19,15 +19,15 @@ their mood; this upkeep is what they need instead. Code: `Prisoners.h/.cpp` (Ove
 
 | Act | Overseer's clip | Slave's clip | In hand | Real seconds at 1x |
 |---|---|---|---|---|
-| Whipping | BeatOutFire | Cower, turned away | whip | 8 |
-| Caning | SmithAnvil | SlaveBrace (hands on knees), turned away | cane | 8 |
+| Whipping | WhipStrokes | Cower, turned away | whip | 8 |
+| Caning | CaneStrokes, across the shoulders | SlaveBrace (hands on knees), side on | cane | 8 |
 | Made to kneel | TrainAnimal (points down) | SlaveKneel | - | 9 |
 | Dressing-down | PairArgument | PairArgumentB | - | 6 |
 | Punishment drill | TrainAnimal | PushUps | - | 9 |
 
-- **Clips.** All from our own mocap; `SlaveBrace` and `SlaveKneel` are cut by `tools/mocap/game_prep.py` from Vomit and Surrender.
-  All five pairs pass `tools/clipping/check.py pairs` on its seven pairs of bodies. The two strikes are stand-ins. **Still to film:** a whip stroke, a one-handed
-  cane stroke, somebody standing who flinches.
+- **Clips.** All from our own mocap; `SlaveBrace` and `SlaveKneel` are cut by `tools/mocap/game_prep.py` from Vomit and Surrender,
+  `WhipStrokes` and `CaneStrokes` (one stroke made to repeat) from WhipStroke and CaneStroke (branch 58ea81).
+  All five pairs pass `tools/clipping/check.py pairs` on its seven pairs of bodies. **Still to film:** somebody standing who flinches.
 - **Things in hand:** `tools/overseer_tools.py` (own models, scanned leather and rattan); `WorkTools` `motionTools` with `hold` "fist".
 - **No breaks:** `MentalBreakSystem::natural` skips slaves (`slaves.moodBreaks` false), they get no inspirations, and mood no longer
   counts in a rebellion (`rebellionMood` flat). Low suppression still does: neglect them and they rise up.

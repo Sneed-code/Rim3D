@@ -6,6 +6,7 @@
   {"defName": "Billiards", "seconds": 6.4, "loop": true},
   {"defName": "ButcherTable", "seconds": 9.667, "loop": true},
   {"defName": "CampfireSit", "seconds": 6.567, "loop": true},
+  {"defName": "CaneStrokes", "seconds": 1.833, "loop": true},
   {"defName": "Chess", "seconds": 6.2, "loop": true},
   {"defName": "ChopTree", "seconds": 4.267, "loop": true},
   {"defName": "CookStove", "seconds": 4.267, "loop": true},
@@ -61,7 +62,6 @@
   {"defName": "Skygaze", "seconds": 5.067, "loop": true},
   {"defName": "SlaveBrace", "seconds": 6.167, "loop": true},
   {"defName": "SlaveKneel", "seconds": 5.967, "loop": false},
-  {"defName": "SmithAnvil", "seconds": 4.2, "loop": true},
   {"defName": "SmithLong", "seconds": 15.333, "loop": true},
   {"defName": "SofaSit", "seconds": 7.367, "loop": true},
   {"defName": "SofaWatch", "seconds": 9.3, "loop": true},
@@ -74,5 +74,6 @@
   {"defName": "Tantrum", "seconds": 9.967, "loop": false},
   {"defName": "TrainAnimal", "seconds": 8.867, "loop": false},
   {"defName": "Vomit", "seconds": 8.967, "loop": false},
+  {"defName": "WhipStrokes", "seconds": 2.633, "loop": true},
   {"defName": "WorkControls", "seconds": 9.167, "loop": true}
 ]
