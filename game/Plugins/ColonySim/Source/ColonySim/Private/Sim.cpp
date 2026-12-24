@@ -1723,7 +1723,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     mood_->addSituation("wantToSleepWithPartner", [this](Entity pawn) {
         if (const Entity man = social_->haremMan(pawn); man != kNoEntity) {
             // A harem: the man always has a woman beside him; a woman wants her bed in his room (sneed 2026-12-04).
-            if (man == pawn || !things_->spawned(man) || !things_->spawned(pawn) || social_->opinion(pawn, man) <= 0.0f) {
+            if (man == pawn || !social_->romanceAllowed(pawn, man) || !things_->spawned(man) || !things_->spawned(pawn) || social_->opinion(pawn, man) <= 0.0f) {
                 return -1;
             }
             const Entity mine = jobs_->bedOf(pawn);
@@ -1736,7 +1736,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return mine == his || (room != kNoRoom && room == rooms_->roomAt(cellOf(reg.get<Position>(mine)))) ? -1 : 0;
         }
         const Entity partner = social_->partner(pawn);
-        if (partner == kNoEntity || !things_->spawned(partner) || !things_->spawned(pawn) || social_->opinion(pawn, partner) <= 0.0f) {
+        if (partner == kNoEntity || !social_->romanceAllowed(pawn, partner) || !things_->spawned(partner) || !things_->spawned(pawn) || social_->opinion(pawn, partner) <= 0.0f) {
             return -1;
         }
         const Entity bed = jobs_->bedOf(pawn);

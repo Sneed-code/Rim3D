@@ -180,7 +180,7 @@ void SocialSystem::stepLovin(int64_t now, const std::vector<Entity>& pawns) {
         int64_t downA = 0;
         int64_t downB = 0;
         const Entity bed = lovinBed(pawn, downA);
-        const bool still = bed != kNoEntity && bed == lovinBed(other, downB) && things_.spawned(pawn) && things_.spawned(other) &&
+        const bool still = bed != kNoEntity && bed == lovinBed(other, downB) && romanceAllowed(pawn, other) && things_.spawned(pawn) && things_.spawned(other) &&
                            !health_.incapacitated(pawn) && !health_.incapacitated(other) && !reg.all_of<PlayerControl>(pawn) &&
                            !reg.all_of<PlayerControl>(other);
         if (!still) {
@@ -209,7 +209,7 @@ void SocialSystem::stepLovin(int64_t now, const std::vector<Entity>& pawns) {
         for (size_t j = i + 1; j < lying.size(); ++j) {
             const Entity pawn = lying[i].pawn;
             const Entity other = lying[j].pawn;
-            if (lying[i].bed != lying[j].bed || !mates(pawn, other) || !reg.all_of<Social>(other)) {
+            if (lying[i].bed != lying[j].bed || !mates(pawn, other) || !romanceAllowed(pawn, other) || !reg.all_of<Social>(other)) {
                 continue;
             }
             if (now - std::max(lying[i].down, lying[j].down) > window || !lovinReady(pawn, now) || !lovinReady(other, now) ||
@@ -386,7 +386,7 @@ bool SocialSystem::haremJealous(Entity pawn) const {
         return false;
     }
     const Entity man = haremMan(pawn);
-    if (man == kNoEntity || !things_.spawned(man)) {
+    if (man == kNoEntity || !things_.spawned(man) || !romanceAllowed(pawn, man)) {
         return false;
     }
     const entt::registry& reg = things_.registry();
@@ -398,6 +398,11 @@ bool SocialSystem::haremJealous(Entity pawn) const {
 // Whom the pawn beds with tonight. A night runs noon to noon, so a pawn who goes to bed after midnight counts the same
 // night as one who went at ten.
 Entity SocialSystem::bedmateTonight(Entity pawn) const {
+    const Entity mate = bedmateByTurn(pawn);
+    return mate != kNoEntity && romanceAllowed(pawn, mate) ? mate : kNoEntity;
+}
+
+Entity SocialSystem::bedmateByTurn(Entity pawn) const {
     if (!rules_.harems) {
         return partner(pawn);
     }
@@ -407,11 +412,14 @@ Entity SocialSystem::bedmateTonight(Entity pawn) const {
     const auto tonightOf = [&](Entity man) {
         std::vector<Entity> women;
         for (const Entity other : partners(man)) {
-            if (female(other)) {
+            if (female(other) && romanceAllowed(man, other)) {
                 women.push_back(other);
             }
         }
         const size_t n = women.size();
+        if (n == 0) {
+            return kNoEntity;
+        }
         const size_t start = static_cast<size_t>(((night % static_cast<int64_t>(n)) + static_cast<int64_t>(n)) % static_cast<int64_t>(n));
         for (size_t k = 0; k < n; ++k) {
             const Entity woman = women[(start + k) % n];
@@ -555,7 +563,7 @@ void SocialSystem::stepKisses(int64_t now, const std::vector<Entity>& pawns) {
         const KissDate* theirs = reg.valid(other) ? reg.try_get<KissDate>(other) : nullptr;
         const Worker* mine = reg.try_get<Worker>(pawn);
         const Worker* yours = reg.valid(other) ? reg.try_get<Worker>(other) : nullptr;
-        const bool still = theirs != nullptr && theirs->other == pawn && things_.spawned(pawn) && things_.spawned(other) &&
+        const bool still = theirs != nullptr && theirs->other == pawn && romanceAllowed(pawn, other) && things_.spawned(pawn) && things_.spawned(other) &&
                            !health_.incapacitated(pawn) && !health_.incapacitated(other) && mine != nullptr &&
                            yours != nullptr && mine->job.type == JobType::Party && yours->job.type == JobType::Party &&
                            !reg.all_of<PlayerControl>(pawn) && !reg.all_of<PlayerControl>(other);

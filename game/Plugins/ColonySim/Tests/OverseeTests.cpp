@@ -50,8 +50,15 @@ std::shared_ptr<const DefDatabase> ovsDefs() {
     return defs;
 }
 
+// Bare ground in midsummer: nobody has clothes, and in spring they would freeze in ten nights outdoors.
+SimSettings ovsSettings() {
+    SimSettings s{9, 48, 0, 0, true};
+    s.startSecond = 22 * kSecondsPerDay;
+    return s;
+}
+
 struct OvsPlace {
-    Sim sim = Sim(SimSettings{9, 48, 0, 0, true}, ovsDefs());
+    Sim sim = Sim(ovsSettings(), ovsDefs());
     std::vector<Event> events;
 
     // Somebody of the colony: a colonist, or a slave when `slave`.
@@ -63,6 +70,7 @@ struct OvsPlace {
         colonist.female = female;
         entt::registry& reg = sim.things().registry();
         reg.emplace<Colonist>(pawn, std::move(colonist));
+        reg.emplace_or_replace<PawnLooks>(pawn);  // without looks a body plays no motions
         for (int h = 0; h < 24; ++h) {
             sim.submit(SetScheduleCommand{pawn, h, day});
         }
@@ -74,7 +82,11 @@ struct OvsPlace {
         }
         return pawn;
     }
-    void food() { sim.things().spawn("MealSurvivalPack", CellPos{8, 8, 0}, 60); }
+    void food() {
+        for (int i = 0; i < 16; ++i) {
+            sim.things().spawn("MealSurvivalPack", CellPos{8 + i % 8, 8 + i / 8, 0}, 10);
+        }
+    }
     void begin() {
         sim.step();
         entt::registry& reg = sim.things().registry();
@@ -132,7 +144,8 @@ TEST_CASE("Overseeing: sessions vary, both are held together for one, and the sl
         CHECK(p.sim.prisoners().isAct(talk->def));
         CHECK(talk->with == boss);
         CHECK_FALSE(talk->started);
-        // Shown as one motion for the two, and only the overseer holds the tool.
+        // Shown as one motion for the two once the overseer stands still, and only the overseer holds the tool.
+        p.until(5, [] { return false; });
         Snapshot snap;
         p.sim.writeSnapshot(snap);
         const ThingView* a = snap.find(boss);

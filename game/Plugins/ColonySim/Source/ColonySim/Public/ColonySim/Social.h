@@ -273,6 +273,9 @@ public:
     std::vector<Entity> partners(Entity pawn) const;
     // Lovers or spouses of each other.
     bool mates(Entity a, Entity b) const;
+    // Whether anything romantic (a romance attempt, a proposal, a kiss, a shared bed, lovin) may happen between the two: both
+    // of adult age, and both free, or both slaves, or both prisoners in the same room. Bonds from before stay on record.
+    bool romanceAllowed(Entity a, Entity b) const;
     // Harems (SocialRules.harems): a man with two women or more, or one of his women. `haremMan` is a woman's man, or
     // the man himself.
     bool inHarem(Entity pawn) const;
@@ -381,6 +384,7 @@ private:
     void endKiss(Entity a, Entity b);
     bool female(Entity pawn) const;
     bool male(Entity pawn) const;
+    Entity bedmateByTurn(Entity pawn) const;
     Entity maleMate(Entity woman) const;
     int femaleMates(Entity man) const;
     bool cheats(Entity initiator, Entity recipient) const;

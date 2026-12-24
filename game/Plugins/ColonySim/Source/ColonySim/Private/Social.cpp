@@ -13,6 +13,7 @@
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Things.h"
@@ -439,6 +440,27 @@ bool SocialSystem::canTalk(Entity pawn) const {
     return worker == nullptr || !jobIsLyingDown(worker->job);
 }
 
+// The one check of who may have anything romantic with whom (docs/design/lovin.md "Who may"). Nobody who is held can freely
+// say yes to somebody who is not, so a slave or prisoner may only be with another of the same kind, by their own choice.
+bool SocialSystem::romanceAllowed(Entity a, Entity b) const {
+    const entt::registry& reg = things_.registry();
+    if (a == b || !reg.valid(a) || !reg.valid(b) || !isAdult(a) || !isAdult(b) || reg.any_of<Kidnapped, ArrestOrder>(a) ||
+        reg.any_of<Kidnapped, ArrestOrder>(b) || reg.all_of<Slave>(a) != reg.all_of<Slave>(b) ||
+        reg.all_of<Prisoner>(a) != reg.all_of<Prisoner>(b)) {
+        return false;
+    }
+    if (!reg.all_of<Prisoner>(a)) {
+        return true;
+    }
+    if (!things_.spawned(a) || !things_.spawned(b)) {
+        return false;
+    }
+    const Position& pa = reg.get<Position>(a);
+    const Position& pb = reg.get<Position>(b);
+    const RoomId room = rooms_.roomAtLast(cellOf(pa));
+    return pa.level == pb.level && room != kNoRoom && room == rooms_.roomAtLast(cellOf(pb));
+}
+
 // Close enough to hear, and in the same room (or both out in the open).
 bool SocialSystem::inEarshot(Entity a, Entity b, float radius) {
     if (radius < 0.0f) {
@@ -499,6 +521,10 @@ bool SocialSystem::attractedTo(Entity pawn, Entity other) const {
 
 bool SocialSystem::eligible(Entity initiator, Entity recipient, const SocialInteraction& interaction,
                             bool checkOpinion) const {
+    const bool romantic = interaction.bond == "Lover" || interaction.bond == "Spouse" || interaction.defName == rules_.kissInteraction;
+    if (romantic && !romanceAllowed(initiator, recipient)) {
+        return false;
+    }
     if (checkOpinion) {
         const float o = opinion(initiator, recipient);
         if ((interaction.hasMinOpinion && o < interaction.minOpinion) || (interaction.hasMaxOpinion && o > interaction.maxOpinion)) {
@@ -682,7 +708,9 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
                 const bool share = rules_.harems && female(pawn) && inHarem(pawn) && !rules_.marriedHaremThought.empty();
                 thought(pawn, share ? rules_.marriedHaremThought : interaction.acceptedTrigger);
             }
-            weddingParty(initiator, recipient);
+            if (!things_.registry().any_of<Slave, Prisoner>(initiator)) {  // the colony throws no party for those it holds
+                weddingParty(initiator, recipient);
+            }
         } else {
             thought(initiator, interaction.rejectedTrigger);
         }
@@ -737,7 +765,7 @@ bool SocialSystem::interact(Entity initiator, Entity recipient, const std::strin
         return false;
     }
     if (!eligible(initiator, recipient, *def, false)) {
-        error = "that doesn't fit the two of them (they need to be adults, single or lovers)";
+        error = "that doesn't fit the two of them (they need to be adults, single or lovers, and neither held by the other's side)";
         return false;
     }
     perform(initiator, recipient, *def, outcome);
