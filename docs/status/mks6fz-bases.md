@@ -48,3 +48,22 @@ they are in. **Nothing here has been compiled or seen in Unreal.**
 - **`mechs`: the Disruptor lay on its side but read as standing.** The tilt was measured with its bone's own Z axis, which may point
   along the ground: rolling about it changed nothing. It is now measured with what was straight up when the machine died. A wreck
   that still stands gets a fourth push at 6 s.
+
+## Fourth PC run (2026-12-24, 2:44pm): `walls` passes; `newgame`, `mechs` and `parkour` failed, all three fixed
+
+The PC was short of memory, so frames froze for seconds. That showed three places where the picture did not keep up with the sim,
+which can happen to a player too.
+
+- **`newgame`: crash inside the engine's hair code.** A hairstyle was swapped off and unloaded while the engine was still fetching its
+  strands. Grooms now stay loaded for 60 s after a load or a swap (`StrandHairHold`; the same guard as PR 652's 7e000642f, plus the
+  MetaHuman grooms in `SetGroom`). Keep one copy when 652 is merged.
+- **`mechs`, strikes:** the clip ran by the frame's length, so a long frame carried the blade past its blow 0.25 s before the sim's hit.
+  It is now moved by the sim's time to the hit. The smoke compares the clip's time left with the sim's time left.
+- **`mechs`, Disruptor:** three legs gone, its hull still propped on what was left. From the third push on, legs that still carry it
+  tear off, and a hull that itself touches the ground (by its shape, not its bounds) counts as fallen. (Inferred from the log and
+  the picture, not yet seen on the PC; the log line `WreckCollapse` now says how high the hull is.)
+- **`parkour`: a foot 9 cm in the wall.** After a hitch the sim does several steps in one short frame, and the correction that keeps
+  the feet out was eased by that frame's length. It now goes by the climb's own time.
+- **Freezes of 30 to 80 s in six smokes:** the engine complains once a run that a mesh's ray tracing data was evicted (older than this
+  branch: PRs 638, 644, 652 and 665 have it too), then packs a crash report. Smokes now run with `-nocrashreports`; the complaint
+  and its call stack stay in the log.
