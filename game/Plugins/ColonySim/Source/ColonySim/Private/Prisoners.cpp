@@ -22,6 +22,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Social.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -116,10 +117,10 @@ PrisonerRules PrisonerRules::read(const DefDatabase& defs) {
     num("slaves.suppressBelow", r.suppressBelow);
     r.suppressIntervalSeconds = std::max<int64_t>(1, rules->integer("slaves.suppressIntervalSeconds", r.suppressIntervalSeconds));
     r.suppressWorkSeconds = std::max<int64_t>(1, rules->integer("slaves.suppressWorkSeconds", r.suppressWorkSeconds));
-    num("slaves.suppressPowerBase", r.suppressPowerBase);
-    num("slaves.suppressPowerPerLevel", r.suppressPowerPerLevel);
-    curve("slaves.suppressCurve", r.suppressCurve);
+    num("slaves.suppressGain", r.suppressGain);
+    num("slaves.suppressOrderBelow", r.suppressOrderBelow);
     num("slaves.suppressXp", r.suppressXp);
+    r.slaveMoodBreaks = rules->flag("slaves.moodBreaks", r.slaveMoodBreaks);
     num("slaves.rebellionMtbDays", r.rebellionMtbDays);
     curve("slaves.rebellionSuppression", r.rebellionSuppression);
     curve("slaves.rebellionSlaveCount", r.rebellionSlaveCount);
@@ -171,6 +172,19 @@ PrisonerSystem::PrisonerSystem(Things& things, Map& map, CombatSystem& combat, H
       time_(time),
       rng_(rng) {
     rules_ = PrisonerRules::read(defs_);
+    for (const DefId id : defs_.idsOfKind("Interactions")) {
+        const Def& def = defs_.get(id);
+        const float weight = static_cast<float>(def.number("overseeing.weight", 0.0));
+        if (weight > 0.0f) {
+            OverseerAct act;
+            act.def = id;
+            act.name = def.defName();
+            act.weight = weight;
+            act.seconds = std::max<int64_t>(1, static_cast<int64_t>(def.number("showSeconds", static_cast<double>(rules_.suppressWorkSeconds))));
+            act.cowerSeconds = std::max<int64_t>(0, def.integer("overseeing.cowerSeconds", 0));
+            acts_.push_back(std::move(act));
+        }
+    }
 }
 
 int64_t PrisonerSystem::now() const {
@@ -652,25 +666,113 @@ void PrisonerSystem::letFrom(Entity pawn) {
     reg.remove<Prisoner, Slave, WorkSettings, ArrestOrder>(pawn);
 }
 
-bool PrisonerSystem::suppressDue(Entity slave) const {
-    const entt::registry& reg = things_.registry();
-    if (!isSlave(slave) || !things_.spawned(slave) || !reg.all_of<Health, Position>(slave)) {
-        return false;
-    }
-    const Slave& s = reg.get<Slave>(slave);
-    const Health& health = reg.get<Health>(slave);
-    return s.suppression < rules_.suppressBelow && now() >= s.nextSuppress && !health.downed && !health.dead;
+// ---- Overseeing (sneed 2026-12-24, docs/design/overseeing.md) -----------------------------------------
+
+bool PrisonerSystem::isAct(DefId interaction) const {
+    return interaction.valid() && std::any_of(acts_.begin(), acts_.end(), [&](const OverseerAct& a) { return a.def == interaction; });
 }
 
-float PrisonerSystem::suppressAmount(Entity warden, Entity slave) const {
+bool PrisonerSystem::suppressible(Entity slave) const {
+    const entt::registry& reg = things_.registry();
+    if (!isSlave(slave) || !things_.spawned(slave) || !reg.all_of<Health, Position>(slave) || health_.incapacitated(slave) ||
+        reg.any_of<PlayerControl, Fighter, HandCarried, ConcubineVisit, Lovin>(slave)) {
+        return false;
+    }
+    const Worker* worker = reg.try_get<Worker>(slave);
+    return worker == nullptr || !jobIsLyingDown(worker->job);  // nobody is woken for it
+}
+
+bool PrisonerSystem::suppressDue(Entity slave) const {
+    if (!suppressible(slave)) {
+        return false;
+    }
+    const Slave& s = things_.registry().get<Slave>(slave);
+    return s.suppression <= rules_.suppressBelow && now() >= s.nextSuppress;
+}
+
+std::string PrisonerSystem::overseeReason(Entity pawn, Entity slave) const {
     const entt::registry& reg = things_.registry();
     if (!isSlave(slave)) {
-        return 0.0f;
+        return "that pawn is no slave";
     }
-    const int level = jobs_.skillLevel(warden, "Social");
-    const float power = std::max(0.0f, rules_.suppressPowerBase + rules_.suppressPowerPerLevel * static_cast<float>(level)) *
-                        std::max(0.0f, health_.capacityValue(warden, "Talking"));
-    return power * prisonerCurve(rules_.suppressCurve, reg.get<Slave>(slave).suppression);
+    if (pawn == slave || !reg.valid(pawn) || !reg.all_of<Worker, Position, WorkSettings>(pawn) || reg.any_of<Slave, Prisoner, Animal>(pawn) ||
+        fighters_.factionOf(pawn) != kPlayerFaction) {
+        return "only a free colonist can oversee slaves";
+    }
+    std::string why;
+    if (!jobs_.takesOrders(pawn, why)) {
+        return why;
+    }
+    if (!things_.spawned(pawn) || health_.incapacitated(pawn)) {
+        return "they can't walk there";
+    }
+    if (reg.any_of<Fighter, PlayerControl>(pawn)) {
+        return "they are drafted or busy fighting";
+    }
+    if (const Colonist* colonist = reg.try_get<Colonist>(pawn)) {
+        const std::vector<std::string>& off = colonist->disabledWorkTags;
+        if (std::find(off.begin(), off.end(), "Social") != off.end()) {
+            return "they can't do warden work";
+        }
+    }
+    if (!suppressible(slave)) {
+        return "the slave is asleep, down or busy with someone";
+    }
+    if (reg.get<Slave>(slave).suppression >= rules_.suppressOrderBelow) {
+        return "the slave is fully suppressed";
+    }
+    if (!jobs_.canReach(cellOf(reg.get<Position>(pawn)), cellOf(reg.get<Position>(slave)))) {
+        return "they can't reach the slave";
+    }
+    if (jobs_.reservedByOther(JobTarget{slave, CellPos{}}, pawn)) {
+        return "someone is already on the way";
+    }
+    return std::string();
+}
+
+bool PrisonerSystem::orderOversee(Entity pawn, Entity slave, std::string& error) {
+    error = overseeReason(pawn, slave);
+    return error.empty() && jobs_.startOversee(pawn, slave, error);
+}
+
+float PrisonerSystem::suppressAmount(Entity slave) const {
+    return isSlave(slave) ? std::min(rules_.suppressGain, 1.0f - things_.registry().get<Slave>(slave).suppression) : 0.0f;
+}
+
+int64_t PrisonerSystem::beginSession(Entity warden, Entity slave) {
+    entt::registry& reg = things_.registry();
+    Slave& s = reg.get<Slave>(slave);
+    // Another act than last time, by weight. From the second and the two pawns, not the sim's shared random numbers.
+    const bool varied = std::any_of(acts_.begin(), acts_.end(), [&](const OverseerAct& a) { return a.name != s.lastAct; });
+    float total = 0.0f;
+    for (const OverseerAct& a : acts_) {
+        total += varied && a.name == s.lastAct ? 0.0f : a.weight;
+    }
+    Rng roll(splitMix64(static_cast<uint64_t>(now()) ^ (static_cast<uint64_t>(entt::to_integral(warden)) << 32) ^
+                        static_cast<uint64_t>(entt::to_integral(slave)) ^ 0x6F766572736565ULL));
+    float pick = roll.unit() * total;
+    const OverseerAct* act = nullptr;
+    for (const OverseerAct& a : acts_) {
+        if (varied && a.name == s.lastAct) {
+            continue;
+        }
+        act = &a;
+        pick -= a.weight;
+        if (pick < 0.0f) {
+            break;
+        }
+    }
+    const int64_t seconds = act != nullptr ? act->seconds : rules_.suppressWorkSeconds;
+    s.cowerUntil = 0;
+    // The slave drops what it does and stays where it is until it is over (and it has cowered).
+    std::string ignored;
+    jobs_.startParty(slave, cellOf(reg.get<Position>(slave)), now() + seconds + 2 + (act != nullptr ? act->cowerSeconds : 0), 0.0f, ignored);
+    if (act != nullptr) {
+        s.lastAct = act->name;
+        reg.emplace_or_replace<Talking>(warden, Talking{act->def, slave, now() + seconds, true, true});
+        reg.emplace_or_replace<Talking>(slave, Talking{act->def, warden, now() + seconds, false, true});
+    }
+    return seconds;
 }
 
 void PrisonerSystem::suppress(Entity warden, Entity slave) {
@@ -680,8 +782,21 @@ void PrisonerSystem::suppress(Entity warden, Entity slave) {
     }
     Slave& s = reg.get<Slave>(slave);
     s.nextSuppress = now() + rules_.suppressIntervalSeconds;
-    s.suppression = std::min(1.0f, s.suppression + suppressAmount(warden, slave));
-    emit(EventType::SlaveSuppressed, warden, slave, s.suppression, "");
+    s.suppression = std::min(1.0f, s.suppression + suppressAmount(slave));
+    for (const OverseerAct& a : acts_) {
+        if (a.name == s.lastAct && a.cowerSeconds > 0) {
+            s.cowerUntil = now() + a.cowerSeconds;
+        }
+    }
+    emit(EventType::SlaveSuppressed, warden, slave, s.suppression, s.lastAct.c_str());
+}
+
+bool PrisonerSystem::cowering(Entity pawn) const {
+    if (!isSlave(pawn) || now() >= things_.registry().get<Slave>(pawn).cowerUntil) {
+        return false;
+    }
+    const Worker* worker = things_.registry().try_get<Worker>(pawn);
+    return worker != nullptr && worker->job.type == JobType::Party;  // interrupted (an alarm, hurt): it is over
 }
 
 void PrisonerSystem::runOff(Entity pawn, uint32_t side, const char* why) {
@@ -717,6 +832,10 @@ bool PrisonerSystem::slaveOrder(Entity slave, const std::string& order, std::str
         emit(EventType::SlaveEmancipated, slave, kNoEntity, 0.0f, "");
         return true;
     }
+    if (order == "AllowConcubine" || order == "ForbidConcubine") {
+        reg.get<Slave>(slave).concubine = order == "AllowConcubine";
+        return true;
+    }
     if (order == "Release") {
         if (!things_.spawned(slave) || health_.incapacitated(slave)) {
             error = "a slave who can't walk can't be released";
@@ -728,7 +847,7 @@ bool PrisonerSystem::slaveOrder(Entity slave, const std::string& order, std::str
         emit(EventType::PrisonerReleased, slave, kNoEntity, 0.0f, "slave");
         return true;
     }
-    error = "no slave order '" + order + "' (Emancipate or Release)";
+    error = "no slave order '" + order + "' (Emancipate, Release, AllowConcubine or ForbidConcubine)";
     return false;
 }
 
@@ -783,8 +902,8 @@ float PrisonerSystem::workSpeedFactor(Entity pawn) const {
     return isSlave(pawn) ? rules_.slaveWorkSpeed : 1.0f;
 }
 
-int64_t PrisonerSystem::talkSeconds(Entity pawn) const {
-    return isSlave(pawn) ? rules_.suppressWorkSeconds : rules_.chatWorkSeconds;
+int64_t PrisonerSystem::talkSeconds() const {
+    return rules_.chatWorkSeconds;
 }
 
 void PrisonerSystem::stepSlaves(int64_t seconds) {
@@ -1015,6 +1134,10 @@ void PrisonerSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(s->enslavedAt);
         h.add(s->nextSuppress);
         h.add(s->homeFaction);
+        h.add(s->lastAct.data(), s->lastAct.size());
+        h.add(s->cowerUntil);
+        h.add(s->attached);
+        h.add(s->concubine);
     }
     if (const ArrestOrder* order = reg.try_get<ArrestOrder>(e)) {
         h.add(static_cast<uint32_t>(entt::to_integral(order->by)));

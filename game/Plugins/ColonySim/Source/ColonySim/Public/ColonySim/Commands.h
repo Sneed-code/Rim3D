@@ -598,7 +598,7 @@ struct SetMedicalCareCommand {
 // Prisoners (task C22, docs/design/prisoners.md): what wardens do with a prisoner. `mode` is NoInteraction, ReduceResistance,
 // AttemptRecruit, Release, Execute, Enslave or ReduceWill (prisonerModeName). Fails for a pawn that is no prisoner, or a name that
 // isn't one; Release also fails for a prisoner who can't walk. For a slave `mode` is "Emancipate" (it becomes a free colonist)
-// or "Release" (it goes back to its side and walks off the map).
+// or "Release" (it goes back to its side and walks off the map), "AllowConcubine" or "ForbidConcubine".
 struct SetPrisonerModeCommand {
     Entity pawn = kNoEntity;
     std::string mode;
@@ -1302,6 +1302,15 @@ struct GliderCommand {
     std::string key;
 };
 
+// Orders a selected colonist gets about a slave (sneed 2026-12-24, right-click on the slave). Oversee: go and hold a session now
+// (docs/design/overseeing.md). Concubine: take it to bed (docs/design/lovin.md "Concubines"; adults only). Fails with the reason.
+enum class SlaveOrder : uint8_t { Oversee, Concubine };
+struct SlaveCommand {
+    Entity pawn = kNoEntity;
+    Entity slave = kNoEntity;
+    SlaveOrder order = SlaveOrder::Oversee;
+};
+
 // Flying machines (docs/design/aircraft.md). Spawn: a new one of `def` (a Things def with an `aircraft` block) parked
 // at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
 // flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
@@ -1716,7 +1725,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
-                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand>;
+                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
+                             SlaveCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

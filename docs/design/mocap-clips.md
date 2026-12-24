@@ -80,6 +80,9 @@ degrees, tipped up to 18 degrees either way so the float, `lineM` under the tip,
 water's height as `MotionView::seatM`). Models: `tools/fishing_rod.py` (ours, scanned textures) and Poly Haven's
 Ukulele_01 (`assets/polyhaven_models.json`, `neck`).
 
+An overseer's whip, cane and paddle (`tools/overseer_tools.py`, `hold` "fist"): `overseeing.md`. Of a pair only the one who leads
+holds the tool.
+
 ### What a pawn is in, or has in it
 
 - `"when": "carrying"`: LiftWounded, driven by the sim's lift (`MotionView::sync` from `carryShare`), backwards when the
@@ -90,6 +93,8 @@ Ukulele_01 (`assets/polyhaven_models.json`, `neck`).
 - `hediffs` + `fromSeverity` (+ `every`): idle and drunk sways (alcohol from 0.4, "drunk"); food poisoning or a pounding
   hangover is sick for 9 s about every minute and a half. Only to look at: vomiting as a job is not built.
 - `talking` + `older`: chatting on a chair keeps the Mixamo gestures; between talks SofaSit.
+
+"cowering": a slave for a moment after a session with an overseer (`overseeing.md`).
 
 ### Not used, and why
 

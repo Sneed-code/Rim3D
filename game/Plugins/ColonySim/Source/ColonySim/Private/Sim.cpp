@@ -2114,6 +2114,7 @@ void Sim::wireFacilities() {
     health_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
     drugs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
     mood_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
+    mentalBreaks_->setSlavesBreak(prisoners_->rules().slaveMoodBreaks);
     prisoners_->setTerror([this](Entity slave) { return facilities_->terrorFactor(slave); });
     landing_->setBeaconCells([this]() { return facilities_->beaconCells(); });
     mood_->addSituation("friendUnburied", [this](Entity pawn) { return facilities_->friendUnburied(pawn) ? 0 : -1; });
@@ -2540,6 +2541,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         ordered = haul->pawn;
     } else if (const auto* workHere = std::get_if<PrioritizeWorkCommand>(&command)) {
         ordered = workHere->pawn;
+    } else if (const auto* slaveOrder = std::get_if<SlaveCommand>(&command)) {
+        ordered = slaveOrder->pawn;
     } else if (const auto* control = std::get_if<ControlPawnCommand>(&command)) {
         ordered = control->pawn;
     } else if (const auto* hands = std::get_if<HandsOnCommand>(&command)) {
@@ -2876,6 +2879,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             fighters_->standDown(workHere->pawn);
         }
         if (!jobs_->orderWorkHere(workHere->pawn, workHere->cell, error, workHere->task)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
+    if (const auto* slaveOrder = std::get_if<SlaveCommand>(&command)) {
+        const bool done = slaveOrder->order == SlaveOrder::Concubine ? social_->startConcubine(slaveOrder->pawn, slaveOrder->slave, error)
+                                                                     : prisoners_->orderOversee(slaveOrder->pawn, slaveOrder->slave, error);
+        if (!done) {
             commandFailed(id, error);
         }
         return;
@@ -3345,7 +3356,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         PrisonerMode mode = PrisonerMode::NoInteraction;
         std::string why;
         if (prisoners_->isSlave(prisonerMode->pawn)) {
-            // A slave: Emancipate or Release (docs/design/prisoners.md, Slaves).
+            // A slave: Emancipate, Release, AllowConcubine or ForbidConcubine (docs/design/prisoners.md, Slaves).
             if (!prisoners_->slaveOrder(prisonerMode->pawn, prisonerMode->mode, why)) {
                 commandFailed(id, why);
             }
@@ -6442,6 +6453,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (const Slave* slave = reg.try_get<Slave>(entity)) {
             view.slave = true;
             view.suppression = slave->suppression;
+            view.concubineAllowed = slave->concubine;
+            view.concubineCould = social_->concubineSlave(entity);
+            view.slaveAttached = slave->attached == 1;
+            view.cowering = prisoners_->cowering(entity);
         }
         view.prisonBed = reg.all_of<PrisonBed>(entity);
         if (const Visitor* visitor = reg.try_get<Visitor>(entity)) {

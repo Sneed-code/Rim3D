@@ -3,6 +3,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Facilities.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Protagonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
@@ -262,6 +263,9 @@ void MentalBreakSystem::natural(Entity pawn, int64_t now, Rng& rng) {
     if (mood.band == MoodBand::Stable || (now + static_cast<int64_t>(entt::to_integral(pawn))) % rules_.checkEvery != 0 ||
         !eligible(pawn)) {
         return;
+    }
+    if (reg.all_of<Slave>(pawn) && !slavesBreak_) {
+        return;  // a slave's mood breaks nothing; overseers keep it in check instead (docs/design/overseeing.md)
     }
     const MentalBreaker* history = reg.try_get<MentalBreaker>(pawn);
     if (history != nullptr && history->lastEnded >= 0 && now - history->lastEnded < rules_.minSecondsBetween) {

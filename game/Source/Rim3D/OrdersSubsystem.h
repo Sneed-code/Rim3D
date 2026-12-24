@@ -539,8 +539,11 @@ private:
 		colony::Entity Target = colony::kNoEntity;
 		FString Task;  // KindWork: the giver's task (colony::JobSystem::WorkHereOption)
 		colony::CellPos Cell;
+		bool bEnabled = true;  // greyed otherwise: Label says why
 	};
 	static constexpr int32 DraftMenuKindWork = -1;
+	static constexpr int32 DraftMenuKindOversee = -2;    // an undrafted colonist's orders about a slave (colony::SlaveCommand)
+	static constexpr int32 DraftMenuKindConcubine = -3;
 	TArray<FDraftMenuOption> DraftMenu;
 	FVector2D DraftMenuAt = FVector2D::ZeroVector;
 	bool bDraftMenuFresh = false;
@@ -550,6 +553,7 @@ private:
 	/** The menu is for drafted colonists (attack, arrest...) or undrafted ones (Prioritize ...); it closes once none is selected. */
 	bool bDraftMenuForDrafted = true;
 	bool OpenWorkMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, colony::CellPos Cell);
+	bool OpenSlaveMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Slave);
 	void DrawOrderRings(const USimSubsystem& Bridge) const;
 	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */
 	float BuildNavHeight = 0.0f;

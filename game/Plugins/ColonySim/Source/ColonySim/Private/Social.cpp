@@ -14,6 +14,7 @@
 #include "ColonySim/Needs.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -99,7 +100,12 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
     r.stackLimit = std::max(1, static_cast<int>(rules->integer("stackLimit", r.stackLimit)));
     r.kindWordsMoodBelow = socFloat(*rules, "kindWordsMoodBelow", r.kindWordsMoodBelow);
     r.romanceOpinionScale = std::max(1.0f, socFloat(*rules, "romanceOpinionScale", r.romanceOpinionScale));
-    r.adultAge = static_cast<int>(rules->integer("adultAge", r.adultAge));
+    r.adultAge = std::max(18, static_cast<int>(rules->integer("adultAge", r.adultAge)));  // never lower, whatever the data says
+    r.concubineSeekSingle = socFloat(*rules, "concubines.seekAboveSingle", r.concubineSeekSingle);
+    r.concubineSeekPartnered = socFloat(*rules, "concubines.seekAbovePartnered", r.concubineSeekPartnered);
+    r.concubineWaitHours = std::max(0.1f, socFloat(*rules, "concubines.waitHours", r.concubineWaitHours));
+    r.concubineAttachedShare = std::clamp(socFloat(*rules, "concubines.attachedShare", r.concubineAttachedShare), 0.0f, 1.0f);
+    r.concubineThought = socTrigger(defs, rules->text("concubines.slaveThought"));
     r.fightChance = socFloat(*rules, "fightChance", r.fightChance);
     r.fightPain = socFloat(*rules, "fightPain", r.fightPain);
     r.fightBloodLoss = socFloat(*rules, "fightBloodLoss", r.fightBloodLoss);
@@ -1124,7 +1130,13 @@ void SocialSystem::step(int64_t now) {
 
     std::vector<Entity> talkers;
     for (const Entity pawn : pawns) {
-        if (canTalk(pawn) && !reg.all_of<KissDate>(pawn)) {
+        // A slave held for a session, or cowering after one, has no time for small talk; nor has its overseer.
+        const Talking* talk = reg.try_get<Talking>(pawn);
+        const Slave* held = reg.try_get<Slave>(pawn);
+        const bool session = (talk != nullptr && reg.valid(talk->with) && (held != nullptr || reg.all_of<Slave>(talk->with)) &&
+                              defs_.get(talk->def).has("overseeing.weight")) ||
+                             (held != nullptr && now < held->cowerUntil);
+        if (canTalk(pawn) && !session && !reg.any_of<KissDate, ConcubineVisit>(pawn)) {
             talkers.push_back(pawn);
         }
     }
@@ -1187,6 +1199,13 @@ void SocialSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(lovin->startedAt);
         h.add(lovin->until);
         h.add(static_cast<int>(lovin->pose));
+    }
+    if (const ConcubineVisit* visit = reg.try_get<ConcubineVisit>(e)) {
+        h.add(socId(visit->other));
+        h.add(socId(visit->bed));
+        h.add(visit->until);
+        h.add(visit->guest);
+        h.add(visit->slave);
     }
 }
 

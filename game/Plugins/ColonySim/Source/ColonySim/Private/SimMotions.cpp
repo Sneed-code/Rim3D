@@ -8,6 +8,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -93,7 +94,8 @@ void Sim::addMotions(Snapshot& out) const {
     const auto add = [&out, this](ThingView& v, const MotionView& motionView) {
         v.motion = static_cast<int32_t>(out.motions.size());
         const WorkMotion* motion = motionBook_.find(motionView.def);
-        v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty();
+        // Of a pair only the one who leads holds the tool.
+        v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty() && motionView.side != static_cast<uint8_t>(MotionSide::Partner);
         out.motions.push_back(motionView);
     };
     const auto defOf = [&reg](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e) ? reg.get<Thing>(e).def : DefId{}; };
@@ -133,12 +135,24 @@ void Sim::addMotions(Snapshot& out) const {
         const bool working = !rising && jobs_->atItsPlace(entity);
         const bool played = reg.all_of<PlayerControl>(entity);  // the body the player drives is never moved or turned
 
-        // Two who talk, both standing about: one motion for the pair, about the middle between them.
-        if (!working && !rising && !played && v->talkWith != kNoEntity && v->talkSecondsLeft > 0 && !v->mentalBreak.valid()) {
+        // A slave that an overseer has just seen to cowers a moment (docs/design/overseeing.md).
+        if (v->cowering) {
+            if (const WorkMotion* cower = motionBook_.during("cowering")) {
+                MotionView m;
+                m.def = cower->def;
+                add(*v, m);
+                continue;
+            }
+        }
+
+        // Two who talk, both standing about: one motion for the pair, about the middle between them. An overseer's session
+        // is its work, and shown the same way.
+        const bool session = v->talkWith != kNoEntity && prisoners_->isAct(v->talkDef);
+        if ((!working || session) && !rising && !played && v->talkWith != kNoEntity && v->talkSecondsLeft > 0 && !v->mentalBreak.valid()) {
             const Worker* otherWorker = reg.valid(v->talkWith) ? reg.try_get<Worker>(v->talkWith) : nullptr;
             ThingView* o = otherWorker != nullptr && looksOf(v->talkWith) != nullptr ? viewOf(v->talkWith) : nullptr;
             if (o != nullptr && o->motion < 0 && motionFree(*o) && o->level == v->level && o->talkWith == entity && o->talkSecondsLeft > 0 &&
-                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && !jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id)) {
+                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && (session || !jobs_->atItsPlace(o->id)) && !reg.all_of<PlayerControl>(o->id)) {
                 ThingView& lead = v->talkStarted ? *v : *o;
                 ThingView& partner = v->talkStarted ? *o : *v;
                 MotionView a;

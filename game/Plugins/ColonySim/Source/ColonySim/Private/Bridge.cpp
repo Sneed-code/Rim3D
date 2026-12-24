@@ -101,6 +101,8 @@ const char* bridgeLateCommandName() {
         return "Slide";
     } else if constexpr (std::is_same_v<Type, GliderCommand>) {
         return "Glider";
+    } else if constexpr (std::is_same_v<Type, SlaveCommand>) {
+        return "SlaveOrder";
     } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
         return "JetJump";
     } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
