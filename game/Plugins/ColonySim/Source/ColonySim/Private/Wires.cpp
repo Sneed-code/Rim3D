@@ -1032,22 +1032,14 @@ void Wires::cache(size_t i) {
     Cached& c = cached_[i];
     const WireEnd a = end(w, 0);
     const WireEnd b = end(w, 1);
-    // An end that is gone keeps its last place, for the wire that still hangs from the other.
-    if (a.kind != WireEndKind::None) {
-        c.ends[0] = a;
-    } else {
-        c.ends[0].building = kNoEntity;
-        c.ends[0].built = false;
-    }
-    if (b.kind != WireEndKind::None) {
-        c.ends[1] = b;
-    } else {
-        c.ends[1].building = kNoEntity;
-        c.ends[1].built = false;
-    }
+    c.ends[0] = a;
+    c.ends[1] = b;
+    // An end that is gone stays about where it was, for the wire that still hangs from the other: its cell, and no more of what
+    // stood there, as a loaded game knows no more either (the copper of a wire came down a metre further on in one: soak).
     for (int k = 0; k < 2; ++k) {
-        if (c.ends[k].kind == WireEndKind::None) {  // loaded with its end gone
+        if (c.ends[k].kind == WireEndKind::None) {
             const CellPos cell = (k == 0 ? w.a : w.b).cell;
+            c.ends[k] = WireEnd{};
             c.ends[k].rect = CellRect{cell.x, cell.y, 1, 1, cell.level};
             c.ends[k].at = WirePoint{static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y) + 0.5f, 0.0f};
             c.ends[k].foot = map_.heightAt(c.ends[k].at.x, c.ends[k].at.y, cell.level);

@@ -233,6 +233,14 @@ bool OutlandSystem::steer(Entity pawn, float tx, float ty, float speed) {
         mover.vy = 0.0f;
         return true;
     }
+    // Somebody already up against a tree (set down there from a horse, say) squeezes past it: only what its middle would walk into
+    // stops it then. One stood 11 cm from a trunk, 2 m from home, until it starved (soak, jungle 384 seed 603 day 4).
+    const auto clearAt = [&](float x, float y) {
+        const CellPos c = cellOf(Position{x, y, 0});
+        return offMap(map_, x, y) ? map_.outsideOpen(c.x, c.y) : map_.walkable(c);
+    };
+    const bool tight = !swimmerFitsAt(map_, pos.x, pos.y, kPawnRadius, 0);
+    const bool inside = tight && !clearAt(pos.x, pos.y);
     const float base = std::atan2(dy, dx);
     for (const float turn : kOutlandTurns) {
         const float a = base + turn * 3.14159265f / 180.0f;
@@ -241,7 +249,7 @@ bool OutlandSystem::steer(Entity pawn, float tx, float ty, float speed) {
         const float nx = pos.x + mx;
         const float ny = pos.y + my;
         // Out there only the outer land's own rules hold (trees, deep water, the reach); on the map its cells do.
-        if (!swimmerFitsAt(map_, nx, ny, kPawnRadius, 0)) {
+        if (tight ? !inside && !clearAt(nx, ny) : !swimmerFitsAt(map_, nx, ny, kPawnRadius, 0)) {
             continue;
         }
         if (!offMap(map_, nx, ny) && !map_.walkable(cellOf(Position{nx, ny, 0}))) {

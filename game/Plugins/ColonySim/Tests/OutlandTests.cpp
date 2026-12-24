@@ -258,6 +258,46 @@ TEST_CASE("outland: a colonist left out there walks home by itself, and a hungry
     CHECK(o->byItself);
 }
 
+TEST_CASE("outland: somebody set down right against a tree out there gets away from it and comes home") {
+    // One stood 11 cm from a trunk, 2 m from home, until it starved (soak, jungle 384 seed 603 day 4).
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    // A tree a few metres out, with open ground about it.
+    const Map& map = sim.map();
+    CellPos tree{-1, -1, 0};
+    for (int y = -3; y >= -9 && tree.x < 0; --y) {
+        for (int x = 20; x < map.width() - 20 && tree.x < 0; ++x) {
+            bool alone = !map.outsideOpen(x, y);
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    alone = alone && ((dx == 0 && dy == 0) || map.outsideOpen(x + dx, y + dy));
+                }
+            }
+            if (alone) {
+                tree = CellPos{x, y, 0};
+            }
+        }
+    }
+    OUTLAND_REQUIRE(tree.x >= 0);
+    const float x = static_cast<float>(tree.x);
+    const float y = static_cast<float>(tree.y);
+    const Position spots[] = {{x - 0.1f, y + 0.3f, 0}, {x + 1.1f, y + 0.3f, 0}, {x + 0.5f, y - 0.1f, 0}, {x + 0.5f, y + 1.1f, 0}, {x + 0.5f, y + 0.5f, 0}};
+    for (const Position& spot : spots) {
+        CAPTURE(spot.x - x);
+        CAPTURE(spot.y - y);
+        sim.things().registry().get<Position>(pawn) = spot;
+        bool home = false;
+        for (int i = 0; i < 2000 && !home; ++i) {
+            sim.step();
+            const Position& p = sim.things().registry().get<Position>(pawn);
+            home = !OutlandSystem::offMap(map, p.x, p.y) && !sim.things().registry().all_of<Outing>(pawn);
+        }
+        CHECK(home);
+    }
+}
+
 TEST_CASE("outland: the player's colonist walks across the edge, and a save with it out there loads") {
     Sim sim(outlandSettings(), outlandDefs());
     sim.stepMany(5);
