@@ -48,5 +48,9 @@ Fixed, each with a test:
     jungle game). They keep out of its sights now unless the player orders it; behind a wall the wounded are fetched (docs/design/field-care.md).
 30. The game crashed when a gun turret's target got into a vehicle or was carried off while the gun warmed up (1 km game, day 1).
     The main game holds the same fault.
+31. Somebody who had a breakdown out past the map's edge stood still there until it was over, ten hours and more, sick or hurt. They walk
+    home first (docs/design/outland.md).
+32. In a loaded game the wreck of a Concord shuttle had its way in open to shots, so bullets struck elsewhere than in the game it was
+    saved from.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
