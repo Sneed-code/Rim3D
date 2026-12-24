@@ -585,8 +585,8 @@ void soundExecution(const DefDatabase& db, const Event& e, const SoundGenderOf& 
     if (person.child) return;
     const SoundGender gender = genderOf(e.target);
     const auto cry = [&](SoundVoice voice, const char* kind, const char* orElse) {
-        std::string cue = soundRaceCue(db, person.lineage, gender, kind);
-        if (cue.empty()) cue = soundRaceCue(db, person.lineage, gender, orElse);
+        std::string cue = soundRaceCue(db, person.lineage, gender, kind, person.id);
+        if (cue.empty()) cue = soundRaceCue(db, person.lineage, gender, orElse, person.id);
         if (!cue.empty()) out.push_back(soundVoiceOn(cue, e.target, voice, e.x, e.y, z, true));
     };
     if (e.message == "plead") {
