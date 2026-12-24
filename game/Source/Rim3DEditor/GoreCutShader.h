@@ -256,11 +256,15 @@ struct GoreCutFns
 			Fat(P, c2, h2);
 			float vein = 1.0 - smoothstep(0.0, 0.10, abs(Fbm(P * 0.55 + float2(2.0, 6.0))));
 			float pit = 1.0 - smoothstep(0.03, 0.14, Cells(P * 6.0).x);
-			float3 smoothSkin = lerp(VC * (0.8 + 0.4 * Noise(P * 1.1)), float3(0.24, 0.016, 0.014), vein * 0.45);
+			// (The wet membrane of a gut: rings of muscle under it, fine branching vessels, a stipple finer than a millimetre.)
+			float twig = (1.0 - smoothstep(0.0, 0.07, abs(Fbm(P * 1.9 + float2(5.0, 1.0))))) * smoothstep(-0.1, 0.25, Noise(P * 0.8 + float2(9.0, 3.0)));
+			float ring = Noise(float2(P.x * 2.6, P.y * 17.0)) + 0.6 * Noise(float2(P.x * 6.0, P.y * 41.0));
+			float stipple = 1.0 - smoothstep(0.02, 0.30, Cells(P * 13.0).x);
+			float3 smoothSkin = lerp(VC * (0.8 + 0.4 * Noise(P * 1.1)) * (1.0 + 0.10 * ring - 0.10 * stipple), float3(0.24, 0.016, 0.014), max(vein * 0.45, twig * 0.38));
 			Col = lerp(smoothSkin, lerp(VC, c1 * (0.5 + 2.0 * top), 0.85), meaty);
 			Col = lerp(Col, lerp(VC, c2, 0.75), yellow);
 			Col = lerp(Col, VC * (0.95 + 0.25 * Noise(P * 5.0)) * (1.0 - 0.5 * pit), pale);
-			H = lerp(0.03 * Fbm(P * 1.5) - 0.008 * vein, h1, meaty);
+			H = lerp(0.03 * Fbm(P * 1.5) - 0.008 * vein + 0.004 * twig + 0.0035 * ring + 0.003 * stipple, h1, meaty);
 			H = lerp(H, h2, yellow);
 			H = lerp(H, -0.03 * pit, pale);
 			R = 0.34;

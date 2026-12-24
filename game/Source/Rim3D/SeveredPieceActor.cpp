@@ -20,6 +20,7 @@
 
 #include "BloodSubsystem.h"
 #include "FeatherSprayActor.h"
+#include "GoreClothTear.h"
 #include "GoreCut.h"
 #include "GoreGibActor.h"
 #include "GoreOrgans.h"
@@ -596,7 +597,7 @@ namespace
 	 * the vertices can't be read or too few directions found any skin.
 	 */
 	bool SeveredMeasureOutline(const USkinnedMeshComponent& Mesh, const TArray<FMatrix44f>& Skin, const TArray<bool>& InPiece, const FVector& At,
-		const FVector& Out, const FVector& Front, float MinRadius, float MaxRadius, FGoreOutline& Outline, const TCHAR* Label)
+		const FVector& Out, const FVector& Front, float MinRadius, float MaxRadius, FGoreOutline& Outline, const TCHAR* Label, bool bCloth = false)
 	{
 		Outline = FGoreOutline();
 		const USkeletalMesh* Asset = Cast<USkeletalMesh>(Mesh.GetSkinnedAsset());
@@ -622,6 +623,7 @@ namespace
 		constexpr int32 Bins = FGoreOutline::Bins;
 		TArray<FVector2f> Found;  // (radius, height) per candidate, with its bin
 		TArray<int32> FoundBin;
+		std::vector<goreshape::V3> Round;  // (cloth: the same points seen along the cut)
 		float Widest[Bins];
 		for (int32 b = 0; b < Bins; ++b)
 		{
@@ -683,6 +685,10 @@ namespace
 				Widest[Bin] = FMath::Max(Widest[Bin], static_cast<float>(Radial));
 				Found.Add(FVector2f(static_cast<float>(Radial), static_cast<float>(Along)));
 				FoundBin.Add(Bin);
+				if (bCloth)
+				{
+					Round.push_back(goreshape::V3(static_cast<float>(Fx), static_cast<float>(Fy), 0.0f));
+				}
 			}
 		}
 		float Height[Bins];
@@ -755,6 +761,11 @@ namespace
 			}
 			FMemory::Memcpy(Outline.Radius, R2, sizeof(R2));
 			FMemory::Memcpy(Outline.Height, H2, sizeof(H2));
+		}
+		if (bCloth)
+		{
+			// A garment has few points round a limb: its outline runs straight between them, with corners.
+			goreshape::clothOutline(Round, Bins, Outline.Radius);
 		}
 		float Least = 1e9f;
 		float Most = 0.0f;
@@ -921,6 +932,35 @@ namespace
 		return true;
 	}
 
+	/** One garment a cut goes through: its mesh's own end there, and what the torn edge is made of. */
+	struct FSeveredSleeve
+	{
+		FGoreOutline Edge;
+		float OutCm = 0.0f;  // how far its material pushes it out along its normals
+		int32 Tear = 1;      // MakeHumanGarmentTearIndex
+		FLinearColor Colour = FLinearColor(0.2f, 0.19f, 0.18f);
+	};
+
+	/** What a drawn mesh is as a garment at a cut (MakeHumanGarmentTearIndex set by ASimPawnActor::StyleGarment). False: none, or
+	 *  hardly any of it goes past the cut. */
+	bool SeveredSleeveOf(const USkinnedMeshComponent& Mesh, FName Bone, FSeveredSleeve& Out)
+	{
+		const TArray<float>& Custom = Mesh.GetCustomPrimitiveData().Data;
+		const USkeletalMesh* Asset = Cast<USkeletalMesh>(Mesh.GetSkinnedAsset());
+		const int32 Index = Asset ? Asset->GetRefSkeleton().FindBoneIndex(Bone) : INDEX_NONE;
+		if (Index == INDEX_NONE || !Custom.IsValidIndex(MakeHumanGarmentTearIndex) || Custom[MakeHumanGarmentTearIndex] < 0.5f || SeveredSkinnedTo(*Asset, Index) < 0.01f)
+		{
+			return false;
+		}
+		Out.Tear = FMath::RoundToInt32(Custom[MakeHumanGarmentTearIndex]);
+		Out.OutCm = FMath::Clamp(Custom[MakeHumanGarmentPuffIndex], 0.0f, 4.0f) + 0.15f;
+		if (Custom[MakeHumanGarmentTintAmountIndex] > 0.5f)
+		{
+			Out.Colour = FLinearColor(Custom[MakeHumanGarmentTintIndex], Custom[MakeHumanGarmentTintIndex + 1], Custom[MakeHumanGarmentTintIndex + 2]);
+		}
+		return true;
+	}
+
 	/** The body's side of a cut at `Bone` as the sever node will draw it (GoreCut::FlattenCut): per bone, the
 	 *  reference-to-world skinning matrix, and which bones are the piece's (the cut bone and all under it). */
 	bool SeveredBodySkinning(const USkinnedMeshComponent& Mesh, FName Bone, TArray<FMatrix44f>& OutSkin, TArray<bool>& OutInPiece)
@@ -964,6 +1004,29 @@ namespace
 			OutSkin[b] = InvRef[b] * FMatrix44f(World.ToMatrixWithScale());
 		}
 		return true;
+	}
+
+	/** The torn ends of the clothes a cut went through, round what is left of the limb (GoreMakeTornCuff). Empty: a bare limb (or
+	 *  what could not be read, or BloodArt has not made the cloth's material yet): the cut then hangs its soaked rim as before. */
+	void SeveredCuffs(AActor* Owner, USkeletalMeshComponent* Skin, const TArray<USkinnedMeshComponent*>& OverSkin, FName Bone, const FVector& At, const FVector& Along,
+		const FVector& Front, float TableRadius, float Scale, int32 Seed, TArray<UProceduralMeshComponent*>& Out)
+	{
+		for (const USkinnedMeshComponent* Mesh : OverSkin)
+		{
+			FSeveredSleeve Sleeve;
+			TArray<FMatrix44f> Skinning;
+			TArray<bool> InPiece;
+			if (!Mesh || Mesh == Skin || !SeveredDrawn(*Mesh) || !SeveredSleeveOf(*Mesh, Bone, Sleeve) || !SeveredBodySkinning(*Mesh, Bone, Skinning, InPiece) ||
+				!SeveredMeasureOutline(*Mesh, Skinning, InPiece, At, Along, Front, 0.3f * TableRadius, 2.6f * TableRadius, Sleeve.Edge, TEXT("sleeve"), true))
+			{
+				continue;
+			}
+			if (UProceduralMeshComponent* Cuff = GoreMakeTornCuff(Owner, Skin, Skin->GetParentBone(Bone), At, Along, Front, Sleeve.Edge, Sleeve.OutCm, Sleeve.Tear,
+					Sleeve.Colour, Scale, Seed + Out.Num() * 7))
+			{
+				Out.Add(Cuff);
+			}
+		}
 	}
 
 	/** Gives a severed piece's copy the morph target weights its source is drawn with now (the same skeletal mesh).
@@ -1353,6 +1416,16 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 				SeveredSoak(GetWorld(), Skin, EndAt, EndAlong, SeveredCapRadius(Bit) * GetBodyScale() * SeveredGirth(Skin, Bone, SeveredCapRadius(Bit)), Thing);
 				// Its wound torn afresh for this cut (GoreCutShapes.h), on the end's own edge and over its own face: no two cuts
 				// alike. The authored wound, the same on everyone, is then left out; its collar of skin stays.
+				TArray<UProceduralMeshComponent*> Cuffs;
+				if (Bit != colony::kSeveredHead)
+				{
+					SeveredCuffs(this, Skin, OverSkin, Bone, EndAt, EndAlong, EndFront, SeveredCapRadius(Bit) * GetBodyScale() * SeveredGirth(Skin, Bone, SeveredCapRadius(Bit)),
+						GetBodyScale(), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 37u + Bit), Cuffs);
+				}
+				for (UProceduralMeshComponent* Cuff : Cuffs)
+				{
+					SeveredStumps.FindOrAdd(Bit).Add(Cuff);
+				}
 				FGoreOutline Edge;
 				TArray<int32> WoundSlots;
 				if (SeveredReadEnd(*AuthoredEnd, EndAt, EndAlong, EndFront, Edge, WoundSlots))
@@ -1395,9 +1468,19 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 					SeveredMeasureOutline(*Skin, Skinning, InPiece, At, Along, Front, 0.3f * Table, 1.6f * Table, BodyOutline, TEXT("body"));
 				}
 			}
+			TArray<UProceduralMeshComponent*> Cuffs;
+			if (bFrame && Bit != colony::kSeveredHead)
+			{
+				SeveredCuffs(this, Skin, OverSkin, Bone, At, Along, Front, Table, GetBodyScale(),
+					static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 37u + Bit), Cuffs);
+			}
+			for (UProceduralMeshComponent* Cuff : Cuffs)
+			{
+				SeveredStumps.FindOrAdd(Bit).Add(Cuff);
+			}
 			UProceduralMeshComponent* Stump = bFrame ?
 				GoreMakeStump(this, Skin, Skin->GetParentBone(Bone), At, Along, Front, CapRadius, SeveredStumpKind(Bit),
-					GetSkinColour(), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 31u + Bit), SeveredFitCloth(SeveredClothOuter(OverSkin, Skin, Bone, Bit), BodyOpening, CapRadius), BodyDome,
+					GetSkinColour(), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 31u + Bit), Cuffs.Num() > 0 ? 1.0f : SeveredFitCloth(SeveredClothOuter(OverSkin, Skin, Bone, Bit), BodyOpening, CapRadius), BodyDome,
 					&BodyOutline) : nullptr;
 			if (Stump)
 			{
@@ -1787,6 +1870,7 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 	}
 	const float StaleCm = 30.0f * GetBodyScale();
 	FGoreOutline PieceOutline;
+	TArray<FSeveredSleeve> Sleeves;  // the clothes' own torn ends on the piece
 	KeepLimbSizes(Bone);
 	const float GirthTable = SeveredCapRadius(Bit) * GetBodyScale() * SeveredGirth(GetDecalMesh(), Bone, SeveredCapRadius(Bit));
 	TArray<USkinnedMeshComponent*> Skinned;
@@ -1960,7 +2044,9 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 		}
 		// The skin's own end on the piece as it is posed here (the parent flattened, the body's other bones folded, the
 		// piece straight below its cut bone), for the stump to fit flush.
-		if (bCutNow && Source == GetDecalMesh() && !PieceOutline.bValid)
+		FSeveredSleeve Sleeve;
+		const bool bSleeve = Bit != colony::kSeveredHead && OverSkin.Contains(Source) && Source != GetDecalMesh() && SeveredSleeveOf(*Source, Bone, Sleeve);
+		if (bCutNow && ((Source == GetDecalMesh() && !PieceOutline.bValid) || bSleeve))
 		{
 			const TArray<FMatrix44f>& InvRef = Asset->GetRefBasesInvMatrix();
 			if (InvRef.Num() == Skeleton.GetNum())
@@ -1975,7 +2061,14 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 				FVector OutAlong = Middle - Cut;
 				FVector OutFront = GetActorForwardVector();
 				SeveredPieceCutFrame(*Source, Bone, OutAt, OutAlong, OutFront);
-				SeveredMeasureOutline(*Source, Skinning, InPiece, OutAt, -OutAlong.GetSafeNormal(), OutFront, 0.3f * GirthTable, 1.6f * GirthTable, PieceOutline, TEXT("piece"));
+				if (!bSleeve)
+				{
+					SeveredMeasureOutline(*Source, Skinning, InPiece, OutAt, -OutAlong.GetSafeNormal(), OutFront, 0.3f * GirthTable, 1.6f * GirthTable, PieceOutline, TEXT("piece"));
+				}
+				else if (SeveredMeasureOutline(*Source, Skinning, InPiece, OutAt, -OutAlong.GetSafeNormal(), OutFront, 0.3f * GirthTable, 2.6f * GirthTable, Sleeve.Edge, TEXT("piece's sleeve"), true))
+				{
+					Sleeves.Add(Sleeve);
+				}
 			}
 		}
 		Piece->AddMesh(Copy);
@@ -2113,9 +2206,15 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 			PieceRadius = PieceSkin > 0.0f ? FMath::Clamp(PieceSkin * 0.95f, 0.55f * PieceRadiusTable, PieceRadiusTable) : 0.8f * PieceRadiusTable;
 		}
 		UE_LOG(LogTemp, Log, TEXT("Severed piece 0x%x: bulges %.1f cm past the cut (cap radius %.1f cm)"), Bit, PieceDome, PieceRadius);
+		int32 Cuffs = 0;
+		for (const FSeveredSleeve& Each : Sleeves)
+		{
+			Cuffs += GoreMakeTornCuff(Piece, Piece->GetRootComponent(), NAME_None, At, -Along, Front, Each.Edge, Each.OutCm, Each.Tear, Each.Colour, GetBodyScale(),
+				static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 41u + Bit * 3u) + Cuffs) ? 1 : 0;
+		}
 		if (USceneComponent* Stump = GoreMakeStump(Piece, Piece->GetRootComponent(), NAME_None, At, -Along, Front, PieceRadius,
 				SeveredStumpKind(Bit), GetSkinColour(), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 17u + Bit * 7u),
-				SeveredFitCloth(SeveredClothOuter(OverSkin, Skin, Bone, Bit), PieceOpening, PieceRadius), PieceDome, Bit == colony::kSeveredHead ? nullptr : &PieceOutline))
+				Cuffs > 0 ? 1.0f : SeveredFitCloth(SeveredClothOuter(OverSkin, Skin, Bone, Bit), PieceOpening, PieceRadius), PieceDome, Bit == colony::kSeveredHead ? nullptr : &PieceOutline))
 		{
 			Piece->SetCutEnd(Stump);
 		}

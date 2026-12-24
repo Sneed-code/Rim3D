@@ -326,6 +326,9 @@ def check_garment_cuts(defs_by_kind):
         for name, (file, entry) in kind_defs.items():
             visual = entry.get("visual")
             cuts = visual.get("cuts") if isinstance(visual, dict) else None
+            tear = visual.get("tear") if isinstance(visual, dict) else None
+            if tear is not None and tear not in ("Woven", "Knit", "Leather", "Plate"):  # how it tears (PawnTearOf)
+                problems.append(f"{file}: {kind} '{name}' visual.tear must be Woven, Knit, Leather or Plate")
             if cuts is None:
                 continue
             if not isinstance(cuts, list) or not all(isinstance(c, str) and c for c in cuts):

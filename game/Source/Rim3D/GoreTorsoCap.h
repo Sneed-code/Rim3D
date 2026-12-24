@@ -11,10 +11,12 @@
 // (tools/gore_organs_preview.cpp draws caps on a test torso). Sizes in cm of a grown man, scaled by `scale`. Triangles
 // wind so that cross(p1 - p0, p2 - p0) points out of the chunk (GoreTorso.cpp swaps two corners for Unreal).
 
+#include "GoreClothTear.h"
 #include "GoreCutShapes.h"
 #include "GoreOrganShapes.h"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <vector>
 
@@ -642,9 +644,9 @@ namespace goreshape
 			const int middle = rimAt(std::remainder(at, 2.0f * kPi));
 			const int half = std::max(3, static_cast<int>(rand.range(0.018f, 0.05f) * cols));
 			std::vector<V3> foot, away;
-			for (int k = -5; k <= 5; ++k)
+			for (int k = -9; k <= 9; ++k)
 			{
-				const V3 p = cap.rim[static_cast<size_t>((middle + k * half / 5 + cols * 2) % cols)];
+				const V3 p = cap.rim[static_cast<size_t>((middle + k * half / 9 + cols * 2) % cols)];
 				foot.push_back(p + V3(0, 0, -0.1f));
 				away.push_back(normalize(V3(p.x, p.y, 0.0f), V3(1, 0, 0)));
 			}
@@ -993,11 +995,11 @@ namespace goreshape
 		return along + scale * ((noise(p * 0.085f, seed + 301u) - 0.5f) * 9.0f + (noise(p * 0.27f, seed + 302u) - 0.5f) * 4.5f + (noise(p * 0.8f, seed + 303u) - 0.5f) * 1.8f);
 	}
 
-	/** How far back from a cut the cloth over it is ripped away (cm): in places not at all, in others a hand's breadth. */
-	inline float clothRipped(const V3& at, float scale, uint32_t seed)
+	/** The same for the lowest cut, which hardly dips into the hips: a burst leaves the pelvis as one heavy piece (sneed 2026-12-24). */
+	inline float tornAcross(float along, const V3& at, float scale, uint32_t seed, bool hips)
 	{
-		const V3 p = at * (1.0f / std::fmax(scale, 0.3f));
-		return scale * (0.2f + 7.0f * std::fmax(0.0f, noise(p * 0.16f, seed + 311u) - 0.42f) + 2.2f * std::fmax(0.0f, noise(p * 0.6f, seed + 312u) - 0.4f));
+		const float torn = tornAlong(along, at, scale, seed) - along;
+		return along + (hips && torn > 0.0f ? 0.3f * torn : torn);
 	}
 
 	/** How far from its ripped edge the cloth is soaked through with blood (cm). */
@@ -1013,102 +1015,324 @@ namespace goreshape
 		float s[3] = {0.0f, 0.0f, 0.0f};
 	};
 
-	/** The part of a triangle (or of what is left of it) where a value given at its three corners is 0 or more. */
-	inline std::vector<Shares> clipShares(const std::vector<Shares>& poly, const float value[3])
+	/** The body as the tears see it: which way is round it and which along it, and the middles its limbs come off round. World cm. */
+	struct TearFrame
 	{
-		std::vector<Shares> out;
-		const auto at = [&](const Shares& p) { return p.s[0] * value[0] + p.s[1] * value[1] + p.s[2] * value[2]; };
-		for (size_t i = 0; i < poly.size(); ++i)
+		V3 left = V3(0, 1, 0), front = V3(1, 0, 0), up = V3(0, 0, 1);
+		V3 hips;   // the pelvis bone
+		V3 chest;  // the spine between the shoulders
+		float scale = 1.0f;
+		uint32_t seed = 0;
+
+		/** A place with x and y across the trunk and z up it. */
+		V3 across(const V3& p) const
 		{
-			const Shares& a = poly[i];
-			const Shares& b = poly[(i + 1) % poly.size()];
-			const float va = at(a), vb = at(b);
-			if (va >= 0.0f)
-			{
-				out.push_back(a);
-			}
-			if ((va >= 0.0f) != (vb >= 0.0f))
-			{
-				const float k = va / (va - vb);
-				Shares cut;
-				for (int j = 0; j < 3; ++j)
-				{
-					cut.s[j] = a.s[j] + (b.s[j] - a.s[j]) * k;
-				}
-				out.push_back(cut);
-			}
+			const V3 d = p - hips;
+			return V3(dot(d, left), dot(d, front), dot(d, up));
 		}
-		return out;
-	}
+		/** A place round the opening a limb (or the neck) leaves: the same all along the way out from the trunk's middle. */
+		V3 round(const V3& p) const
+		{
+			const V3 low = p - hips, high = p - chest;
+			const V3 d = normalize(dot(low, low) < dot(high, high) ? low : high, V3(0, 0, 1));
+			return V3(dot(d, left) + 0.7f * dot(d, up), dot(d, front) - 0.7f * dot(d, up), 0.0f) * (13.0f * scale);
+		}
+	};
 
 	/**
-	 * Cuts triangles exactly along a chunk's two torn cuts, so its edges are fine ragged lines and not the saw teeth of whole
-	 * triangles. A point of the result is a mix of three of the mesh's own; points on an edge two triangles share are shared.
+	 * Cuts triangles exactly along a chunk's two torn cuts and round where the arms, the legs and the neck came off it, so its edges
+	 * are fine ragged lines and not the saw teeth of whole triangles, nor straight from one side of a triangle to the other: near a
+	 * cut the triangles are split first, down to `cell` cm, and the tear worked out at every new point. A point of the result is a
+	 * mix of three of the mesh's own; points on an edge two triangles share are shared.
 	 */
 	struct BandClip
 	{
+		struct Corner
+		{
+			int v = 0;
+			V3 p;
+			float along = 0.0f;  // cm up the spine's line from the pelvis bone (far below 0: it hangs there and goes with it)
+			float torso = 1.0f;  // the share of its weight on the trunk's bones
+		};
 		struct Point
 		{
 			int v[3] = {0, 0, 0};
 			float s[3] = {1.0f, 0.0f, 0.0f};
+			float inside = 1e4f;  // cm in from the nearest torn edge
+			float lift = 0.0f;    // cm the cloth stands off its place there
 		};
-		float low = -1e9f, high = 1e9f;  // the band's cuts (tornAlong)
+		struct Torn
+		{
+			int a = 0, b = 0;  // points
+			V3 inward;
+		};
+		float low = -1e9f, high = 1e9f;  // the band's cuts (tornAcross)
+		bool lowHips = false, highHips = false;  // which of them is the lowest cut
+		TearKind kind = TearKind::Skin;
+		TearFrame frame;
+		float cell = 0.8f;
 		std::vector<Point> points;
 		std::vector<int> triangles;
-		std::map<std::pair<long long, int>, int> known;
+		std::vector<Torn> torn;  // the edges along the cuts
 
-		/**
-		 * One triangle: `v` its corners' indices, `along` their tornAlong, `back` how far the cut is held back there (cloth). `soak`
-		 * (may be null): only the strip along the cuts that wide at each corner (the blood-soaked hem of ripped cloth).
-		 */
-		void add(const int v[3], const float along[3], const float back[3], const float* soak = nullptr)
+		void add(const Corner corner[3])
 		{
-			if (!soak)
+			known3.clear();
+			on = corner;
+			Fine f[3];
+			float longest = 0.0f;
+			for (int k = 0; k < 3; ++k)
 			{
-				strip(v, along, back, nullptr, 0);
+				longest = std::fmax(longest, length(corner[k].p - corner[(k + 1) % 3].p));
+			}
+			// Far from every cut (no tear reaches further than 20 cm): whole, without working anything out.
+			const float far = 20.0f * frame.scale;
+			bool whole = true;
+			for (int k = 0; k < 3; ++k)
+			{
+				f[k].s.s[k] = 1.0f;
+				whole = whole && corner[k].along - low > far && high - corner[k].along > far && corner[k].torso > 0.995f;
+			}
+			if (whole)
+			{
+				leaf(f[0], f[1], f[2]);
 				return;
 			}
-			strip(v, along, back, soak, 1);
-			strip(v, along, back, soak, 2);
+			for (int k = 0; k < 3; ++k)
+			{
+				measure(f[k]);
+			}
+			split(f[0], f[1], f[2], longest > 0.0f ? 5 : 0);
+		}
+
+		/** The torn edges as a line to hang threads on, at the points' own places (lifted), welded where a seam splits them. */
+		TearLine line(const std::vector<V3>& place, const std::vector<V3>& normal) const
+		{
+			TearLine out;
+			std::map<std::array<int, 3>, int> at;
+			const auto weld = [&](int i)
+			{
+				const V3& p = place[static_cast<size_t>(i)];
+				const std::array<int, 3> key = {static_cast<int>(std::lround(p.x * 25.0f)), static_cast<int>(std::lround(p.y * 25.0f)), static_cast<int>(std::lround(p.z * 25.0f))};
+				const auto [found, fresh] = at.emplace(key, static_cast<int>(out.at.size()));
+				if (fresh)
+				{
+					out.at.push_back(p);
+					out.normal.push_back(normal[static_cast<size_t>(i)]);
+				}
+				return found->second;
+			};
+			for (const Torn& t : torn)
+			{
+				TearEdge e;
+				e.a = weld(t.a);
+				e.b = weld(t.b);
+				e.inward = t.inward;
+				if (e.a != e.b)
+				{
+					out.edges.push_back(e);
+				}
+			}
+			return out;
 		}
 
 	private:
-		void strip(const int v[3], const float along[3], const float back[3], const float* soak, int side)
+		struct Fine
 		{
-			std::vector<Shares> poly(3);
+			Shares s;
+			V3 p;
+			float cut[3] = {1e4f, 1e4f, 1e4f};  // cm inside the lower cut, the upper cut, the limbs' openings
+			unsigned edge = 0;                  // which of them it lies on
+		};
+		const Corner* on = nullptr;
+		std::map<std::pair<long long, int>, int> known;
+		std::map<std::pair<int, int>, int> known3;
+
+		void measure(Fine& f) const
+		{
+			float along = 0.0f, torso = 0.0f;
+			f.p = V3();
 			for (int k = 0; k < 3; ++k)
 			{
-				poly[static_cast<size_t>(k)].s[k] = 1.0f;
+				f.p += on[k].p * f.s.s[k];
+				along += on[k].along * f.s.s[k];
+				torso += on[k].torso * f.s.s[k];
 			}
-			if ((side == 1 && low < -1e8f) || (side == 2 && high > 1e8f))
+			const float s = frame.scale, far = 20.0f * s;
+			const V3 q = frame.across(f.p);
+			const bool lower = low > -1e8f && along - low < far, upper = high < 1e8f && high - along < far;
+			const float back = lower || upper ? clothRipped(q, s, frame.seed, kind) : 0.0f;
+			f.cut[0] = lower ? tornAcross(along, q, s, frame.seed, lowHips) - low - back : (low > -1e8f ? along - low : 1e4f);
+			f.cut[1] = upper ? high - tornAcross(along, q, s, frame.seed, highHips) - back : (high < 1e8f ? high - along : 1e4f);
+			f.cut[2] = 1e4f;
+			if (torso < 0.995f)
 			{
+				// (Weights change over from the trunk to a limb across a hand's breadth or so.)
+				const V3 r = frame.round(f.p);
+				const float wander = 3.2f * (noise(r * (0.22f / s), frame.seed + 305u) - 0.5f) + 1.6f * (noise(r * (0.7f / s), frame.seed + 306u) - 0.5f);
+				f.cut[2] = 12.0f * s * (torso - 0.5f) + s * wander - 0.6f * clothRipped(r, s, frame.seed + 7u, kind);
+			}
+		}
+
+		/** Whether an edge is to be split: longer than a cell, and a cut runs through it or close by. The same from both its sides. */
+		bool splits(const Fine& a, const Fine& b) const
+		{
+			const float l = length(a.p - b.p), reach = 0.7f * l + 0.6f * frame.scale;
+			if (l < cell * 1.4f)
+			{
+				return false;
+			}
+			bool near = false;
+			for (int k = 0; k < 3; ++k)
+			{
+				if (a.cut[k] < -reach && b.cut[k] < -reach)
+				{
+					return false;
+				}
+				near = near || std::fmin(a.cut[k], b.cut[k]) < reach;
+			}
+			return near;
+		}
+
+		Fine middle(const Fine& a, const Fine& b) const
+		{
+			Fine m;
+			for (int k = 0; k < 3; ++k)
+			{
+				m.s.s[k] = 0.5f * (a.s.s[k] + b.s.s[k]);
+			}
+			measure(m);
+			return m;
+		}
+
+		void split(const Fine& a, const Fine& b, const Fine& c, int depth)
+		{
+			const Fine* f[3] = {&a, &b, &c};
+			bool cuts[3] = {false, false, false};
+			int count = 0;
+			for (int k = 0; k < 3 && depth > 0; ++k)
+			{
+				cuts[k] = splits(*f[k], *f[(k + 1) % 3]);
+				count += cuts[k] ? 1 : 0;
+			}
+			if (count == 0)
+			{
+				leaf(a, b, c);
 				return;
 			}
-			const float least = low < -1e8f ? 0.0f : 1.0f, most = high > 1e8f ? 0.0f : 1.0f;
-			float over[3], under[3], strip3[3];
-			for (int k = 0; k < 3; ++k)
+			if (count == 3)
 			{
-				over[k] = along[k] - low - back[k] * least;
-				under[k] = high - along[k] - back[k] * most;
-				strip3[k] = soak ? soak[k] - (side == 1 ? over[k] : under[k]) : 1.0f;
+				const Fine ab = middle(a, b), bc = middle(b, c), ca = middle(c, a);
+				split(a, ab, ca, depth - 1);
+				split(ab, b, bc, depth - 1);
+				split(ca, bc, c, depth - 1);
+				split(ab, bc, ca, depth - 1);
+				return;
 			}
-			poly = clipShares(poly, over);
-			poly = clipShares(poly, under);
-			if (soak)
+			// Turned so that the first side is split and, with two, the second as well.
+			int first = cuts[0] ? 0 : (cuts[1] ? 1 : 2);
+			if (count == 2 && !cuts[(first + 1) % 3])
 			{
-				poly = clipShares(poly, strip3);
+				first = (first + 2) % 3;
+			}
+			const Fine &p = *f[first], &q = *f[(first + 1) % 3], &r = *f[(first + 2) % 3];
+			const Fine pq = middle(p, q);
+			if (count == 1)
+			{
+				split(p, pq, r, depth - 1);
+				split(pq, q, r, depth - 1);
+				return;
+			}
+			const Fine qr = middle(q, r);
+			split(pq, q, qr, depth - 1);
+			split(p, pq, qr, depth - 1);
+			split(p, qr, r, depth - 1);
+		}
+
+		static Fine between(const Fine& a, const Fine& b, int cut)
+		{
+			// (Always worked out the same way round, so that both triangles on an edge get the same point.)
+			const bool turn = b.s.s[0] < a.s.s[0] || (b.s.s[0] == a.s.s[0] && b.s.s[1] < a.s.s[1]);
+			const Fine &x = turn ? b : a, &y = turn ? a : b;
+			const float k = x.cut[cut] / (x.cut[cut] - y.cut[cut]);
+			Fine m;
+			for (int j = 0; j < 3; ++j)
+			{
+				m.s.s[j] = x.s.s[j] + (y.s.s[j] - x.s.s[j]) * k;
+				m.cut[j] = x.cut[j] + (y.cut[j] - x.cut[j]) * k;
+			}
+			m.p = x.p + (y.p - x.p) * k;
+			m.cut[cut] = 0.0f;
+			m.edge = (a.edge & b.edge) | (1u << cut);
+			return m;
+		}
+
+		void leaf(const Fine& a, const Fine& b, const Fine& c)
+		{
+			std::vector<Fine> poly{a, b, c};
+			for (int cut = 0; cut < 3; ++cut)
+			{
+				std::vector<Fine> kept;
+				for (size_t i = 0; i < poly.size(); ++i)
+				{
+					const Fine& p = poly[i];
+					const Fine& q = poly[(i + 1) % poly.size()];
+					const bool in = p.cut[cut] >= 0.0f;
+					if (in)
+					{
+						kept.push_back(p);
+					}
+					if (in != (q.cut[cut] >= 0.0f))
+					{
+						kept.push_back(between(p, q, cut));
+					}
+				}
+				poly.swap(kept);
 			}
 			if (poly.size() < 3)
 			{
 				return;
 			}
 			std::vector<int> ids;
-			for (const Shares& p : poly)
+			std::vector<unsigned> edge;
+			std::vector<V3> spot;
+			V3 mid;
+			for (const Fine& p : poly)
 			{
-				const int id = idOf(v, p);
-				if (ids.empty() || (ids.back() != id && ids.front() != id))
+				mid += p.p * (1.0f / static_cast<float>(poly.size()));
+				const int id = idOf(p);
+				if (!ids.empty() && ids.back() == id)
+				{
+					edge.back() |= p.edge;
+				}
+				else
 				{
 					ids.push_back(id);
+					edge.push_back(p.edge);
+					spot.push_back(p.p);
+				}
+			}
+			while (ids.size() > 1 && ids.front() == ids.back())
+			{
+				edge.front() |= edge.back();
+				ids.pop_back();
+				edge.pop_back();
+				spot.pop_back();
+			}
+			if (ids.size() < 3)
+			{
+				return;
+			}
+			for (size_t k = 0; k < ids.size(); ++k)
+			{
+				const size_t n = (k + 1) % ids.size();
+				if ((edge[k] & edge[n]) != 0)
+				{
+					Torn t;
+					t.a = ids[k];
+					t.b = ids[n];
+					t.inward = mid - (spot[k] + spot[n]) * 0.5f;
+					torn.push_back(t);
 				}
 			}
 			for (size_t k = 1; k + 1 < ids.size(); ++k)
@@ -1119,30 +1343,48 @@ namespace goreshape
 			}
 		}
 
-		int idOf(const int v[3], const Shares& p)
+		int idOf(const Fine& f)
 		{
-			int on[3], count = 0;
+			int with[3], count = 0;
 			for (int k = 0; k < 3; ++k)
 			{
-				if (p.s[k] > 1e-4f)
+				if (f.s.s[k] > 1e-4f)
 				{
-					on[count++] = k;
+					with[count++] = k;
 				}
 			}
 			Point made;
 			for (int k = 0; k < 3; ++k)
 			{
-				made.v[k] = v[k];
-				made.s[k] = p.s[k];
+				made.v[k] = on[k].v;
+				made.s[k] = f.s.s[k];
+			}
+			made.inside = std::fmax(0.0f, std::fmin(f.cut[0], std::fmin(f.cut[1], f.cut[2])));
+			if (kind != TearKind::Skin && made.inside < 9.0f * frame.scale)
+			{
+				made.lift = tornLift(frame.across(f.p), made.inside, frame.scale, frame.seed, kind);
 			}
 			if (count == 3)
 			{
+				// Inside the triangle: known by its place in it.
+				const int x = static_cast<int>(f.s.s[0] * 3000.0f + 0.5f), y = static_cast<int>(f.s.s[1] * 3000.0f + 0.5f);
+				for (int i = -1; i <= 1; ++i)
+				{
+					for (int j = -1; j <= 1; ++j)
+					{
+						if (const auto found = known3.find({x + i, y + j}); found != known3.end())
+						{
+							return found->second;
+						}
+					}
+				}
 				points.push_back(made);
+				known3[{x, y}] = static_cast<int>(points.size()) - 1;
 				return static_cast<int>(points.size()) - 1;
 			}
 			// A corner, or a point along an edge: known by its corners and how far along it lies.
-			int a = v[on[0]], b = count > 1 ? v[on[1]] : a;
-			float share = count > 1 ? p.s[on[1]] : 0.0f;
+			int a = on[with[0]].v, b = count > 1 ? on[with[1]].v : a;
+			float share = count > 1 ? f.s.s[with[1]] : 0.0f;
 			if (a > b)
 			{
 				std::swap(a, b);
@@ -1163,6 +1405,40 @@ namespace goreshape
 			return id;
 		}
 	};
+
+	/** The strip of blood soaked into a chunk's cloth along its torn edges, as M_ClothFray draws it: the cloth again, a hair over
+	 *  itself. `place`, `normal`: each point's (lifted); `flat`: its place in the cloth in cm, two numbers a point. */
+	inline void addSoak(Mesh& m, const BandClip& clip, const std::vector<V3>& place, const std::vector<V3>& normal, const std::vector<float>& flat, const C4& cloth)
+	{
+		std::vector<float> share(clip.points.size());
+		for (size_t i = 0; i < share.size(); ++i)
+		{
+			const float in = clip.points[i].inside;
+			share[i] = in > 12.0f * clip.frame.scale ? -9.0f : clothSoaked(clip.frame.across(place[i]), clip.frame.scale, clip.frame.seed) - in;
+		}
+		std::vector<int> made(share.size(), -1);
+		m.part = fraypart::kSoak + tearMaterial(clip.kind);
+		for (size_t t = 0; t + 2 < clip.triangles.size(); t += 3)
+		{
+			const int v[3] = {clip.triangles[t], clip.triangles[t + 1], clip.triangles[t + 2]};
+			if (std::fmax(share[static_cast<size_t>(v[0])], std::fmax(share[static_cast<size_t>(v[1])], share[static_cast<size_t>(v[2])])) < -0.8f)
+			{
+				continue;
+			}
+			for (const int i : v)
+			{
+				const size_t k = static_cast<size_t>(i);
+				if (made[k] < 0)
+				{
+					m.share = share[k];
+					made[k] = m.add(place[k] + normal[k] * 0.08f, cloth, flat[2 * k], flat[2 * k + 1]);
+				}
+			}
+			m.tri(made[static_cast<size_t>(v[0])], made[static_cast<size_t>(v[1])], made[static_cast<size_t>(v[2])]);
+		}
+		m.part = 0.0f;
+		m.share = 0.0f;
+	}
 
 	/**
 	 * A chunk no longer keeps the trunk's neat round shape: torn loose it is wrung and slumps, flatter from front to back. How far
@@ -1188,11 +1464,10 @@ namespace goreshape
 	 */
 	inline int bandOf(float along, const float cuts[4], const V3& at, float scale, uint32_t seed)
 	{
-		const float a = tornAlong(along, at, scale, seed);
 		int band = 0;
 		for (int k = 0; k < 4; ++k)
 		{
-			band += a >= cuts[k] ? 1 : 0;
+			band += tornAcross(along, at, scale, seed, k == 0) >= cuts[k] ? 1 : 0;
 		}
 		return band;
 	}

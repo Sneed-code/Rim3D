@@ -4,7 +4,12 @@
 
 class AActor;
 class USceneComponent;
+class UMaterialInterface;
 class UProceduralMeshComponent;
+namespace goreshape
+{
+	struct Mesh;
+}
 
 /** What the cut goes through: one big bone (upper arm, thigh), two (forearm, lower leg), or the neck. */
 enum class EGoreStumpKind : uint8
@@ -75,6 +80,22 @@ struct FGoreOutline
 UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, FName Socket, const FVector& At, const FVector& Outward,
 	const FVector& Front, float RadiusCm, EGoreStumpKind Kind, const FLinearColor& Skin, int32 Seed, float ClothOuter = 1.0f, float DomeCm = -1.0f,
 	const FGoreOutline* Outline = nullptr);
+
+/**
+ * The torn end of a sleeve or trouser leg round a cut (GoreClothTear.h makeTornCuff; docs/design/body-health.md "Torn clothes"): a
+ * ragged tube of the cloth over the cut's edge with its threads, or a cracked plate's teeth. `Outline`: the garment's own measured edge
+ * there, `OutCm` how far its material pushes it out; `Tear`: MakeHumanGarmentTearIndex; `Cloth`: its colour. The rest as GoreMakeStump.
+ * Null where BloodArt has not made its material yet. Cosmetic.
+ */
+UProceduralMeshComponent* GoreMakeTornCuff(AActor* Owner, USceneComponent* Parent, FName Socket, const FVector& At, const FVector& Outward, const FVector& Front,
+	const FGoreOutline& Outline, float OutCm, int32 Tear, const FLinearColor& Cloth, float Scale, int32 Seed);
+
+/** M_ClothFray, torn cloth, its threads and the blood in it (GoreFrayShader.h). Null where BloodArt has not made it yet. */
+UMaterialInterface* GoreFrayMaterial();
+
+/** A shape as one mesh section, not attached or registered yet: what M_GoreCut and M_ClothFray read is in its UVs (the plane in cm,
+ *  the tissue, `Skin`). `Material` null: M_GoreCut. */
+UProceduralMeshComponent* GoreShapeComponent(AActor* Owner, const goreshape::Mesh& Shape, const FLinearColor& Skin, UMaterialInterface* Material = nullptr);
 
 /** M_GoreCut, the torn flesh of every cut and chunk (else M_Gore, else M_BloodDrop: whichever BloodArt has made). */
 UMaterialInterface* GoreCutMaterial();

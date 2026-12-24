@@ -276,7 +276,8 @@ namespace goreshape
 			const float t = static_cast<float>(r) / (rows - 1);
 			// Narrower and torn towards its tip, the tip off to one side.
 			const float own = std::pow(clamp01(1.0f - std::pow(std::fabs(u - lop * (1.0f - std::fabs(u))), 3.0f)), 0.6f) *
-				(0.68f + 0.20f * std::sin(u * 3.0f + ragged) + 0.12f * std::sin(u * 7.0f + 2.0f * ragged));
+				(0.68f + 0.20f * std::sin(u * 3.0f + ragged) + 0.12f * std::sin(u * 7.0f + 2.0f * ragged)) *
+				(0.70f + 0.30f * noise(V3(u * wide * 1.6f + 20.0f * ragged, 0.0f, 0.0f), 91u) + 0.25f * noise(V3(u * wide * 4.5f, 20.0f * ragged, 0.0f), 92u));
 			const float reach = t * length * std::fmax(own, 0.03f);
 			const int mid = half / 2;
 			const V3& a = away[static_cast<size_t>(k)];
