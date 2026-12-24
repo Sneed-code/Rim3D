@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from datetime import datetime
 from pathlib import Path
@@ -371,6 +372,39 @@ class PcQueueTest(unittest.TestCase):
         self.assertEqual(r["status"], "ended")
         self.assertNotIn("never run again", r["logTail"])
         self.assertGreaterEqual(self.result(other)["started"], r["finished"])
+
+    def test_adopted_job_keeps_its_exit_code(self):
+        """2026-12-24: the runner updated itself during a game update that worked; it was noted as "ended" and the PR
+        line took that for a failure."""
+        import subprocess as sp
+        import threading
+        procs = {}
+
+        class Watch:  # what Windows gives through the process handle (the runner's selftest checks the real one)
+            def __init__(self, pid):
+                self.pid = pid
+
+            def code(self):
+                return procs[self.pid].wait()
+
+            def close(self):
+                procs[self.pid].closed = True
+
+        for want, status in ((0, "ok"), (3, "failed")):
+            proc = sp.Popen([PY, "-c", f"import sys, time; time.sleep(1); sys.exit({want})"])
+            procs[proc.pid] = proc
+            threading.Thread(target=proc.wait, daemon=True).start()
+            job = self.add(f"update{want}", "print('never run again')")
+            src = self.root / "pending" / f"{job['id']}.json"
+            data = json.loads(src.read_text())
+            data.update(attempts=1, adoptPid=proc.pid)
+            (self.root / "running" / src.name).write_text(json.dumps(data))
+            src.unlink()
+            with mock.patch.object(pcqueue, "PcqExitWatch", Watch):
+                self.run_once()
+            r = self.result(job)
+            self.assertEqual((r["status"], r["exitCode"]), (status, want))
+            self.assertTrue(proc.closed)
 
 
     # ---- watchdog (2026-12-15: one job held the queue for 9.5 hours)
