@@ -86,6 +86,12 @@ bool fightWithin(const entt::registry& reg, const Position* at, Entity other, fl
     return dx * dx + dy * dy <= bound * bound;
 }
 
+bool fightRelentless(const Things& things, Entity pawn) {
+    const entt::registry& reg = things.registry();
+    const Thing* thing = reg.try_get<Thing>(pawn);
+    return thing != nullptr && thing->def.valid() && !reg.all_of<Colonist>(pawn) && things.defs().get(thing->def).flag("race.tireless");
+}
+
 float fightDist(float ax, float ay, float bx, float by) {
     const float dx = ax - bx;
     const float dy = ay - by;
@@ -2501,9 +2507,11 @@ bool FighterSystem::runDown(Entity pawn, Fighter& f) {
     entt::registry& reg = things_.registry();
     const PawnInfo* self = info(pawn);
     const PawnInfo* target = info(f.target);
-    if (melee_ == nullptr || !melee_->soulsOn() || self == nullptr || target == nullptr || !target->able || self->level != target->level ||
+    // `race.tireless` never waits for a plan with its prey in front of it (the Guess, party-line.md).
+    const bool relentless = fightRelentless(things_, pawn);
+    if (melee_ == nullptr || (!melee_->soulsOn() && !relentless) || self == nullptr || target == nullptr || !target->able || self->level != target->level ||
         weaponRange(pawn) > 0.0f || !melee_->charges(pawn) || f.mode != FightMode::Fight || f.fallingBack ||
-        melee_->awaySpeed(pawn, f.target) <= melee_->souls().lungeRunSpeed) {
+        (!relentless && melee_->awaySpeed(pawn, f.target) <= melee_->souls().lungeRunSpeed)) {
         return false;
     }
     const float d = fightDist(target->x, target->y, self->x, self->y);

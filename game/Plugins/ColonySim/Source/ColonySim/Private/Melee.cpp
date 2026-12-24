@@ -363,6 +363,10 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             t.minWindup = unarmedPerson ? rules_.unarmedMinWindup
                                         : std::max(1, static_cast<int>(std::lround(static_cast<float>(rules_.minWindup) * rules_.attackTimeFactor)));
             t.windupShare = unarmedPerson ? rules_.unarmedWindupShare : rules_.windupShare;
+            if (const int own = static_cast<int>(def.integer((base + ".windup").c_str(), 0)); own > 0) {
+                t.minWindup = own;  // its own steps to the hit, whatever the pause after it (the Guess, party-line.md)
+                t.windupShare = 0.0f;
+            }
             if (unarmedPerson) {
                 t.power *= rules_.unarmedPowerFactor;
                 t.gapSteps = rules_.unarmedGapSteps;
@@ -377,7 +381,7 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             }
         }
         set.reach = rules_.bodyReach;
-        if (!weapon && (def.text("race.intelligence") == "Animal" || def.text("race.intelligence") == "Mechanoid")) {
+        if (!weapon && (def.text("race.intelligence") == "Animal" || def.text("race.intelligence") == "Mechanoid" || def.text("race.intelligence") == "Horror")) {
             set.reach = rules_.animalReachBase +
                         rules_.animalReachPerRoot * std::sqrt(static_cast<float>(std::max(0.1, def.number("race.baseBodySize", 1.0))));
             // `race.reach` (ours): a long-necked biter's mouth is far ahead of its middle, further than its size alone says.
@@ -691,7 +695,7 @@ bool MeleeSystem::charges(Entity pawn) const {
         // A machine built to fight hand to hand (the remnant reaper's blades, sneed 2026-12-01): it runs in. It used to
         // stand where it was planned, as nothing armed it for melee.
         const Def& def = things_.defs().get(reg.get<Thing>(pawn).def);
-        if (def.flag("race.mechanical") && def.count("tools") > 0 && def.text("race.weapon").empty()) {
+        if ((def.flag("race.mechanical") || def.text("race.intelligence") == "Horror") && def.count("tools") > 0 && def.text("race.weapon").empty()) {
             return true;
         }
     }

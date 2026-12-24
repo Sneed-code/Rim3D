@@ -1,0 +1,91 @@
+[
+ {
+  "defName": "PartyGuess",
+  "label": "the Guess",
+  "source": "ours",
+  "category": "Pawn",
+  "description": "The Party Line's callers had to picture what was on the other end, and enough of them pictured it for long enough. Four long arms to run on, a fifth that never found out what it was for, and an ear with teeth in it. It crosses a field faster than a dog and doesn't get tired.",
+  "naturalMitigation": {
+   "blunt": 12,
+   "sharp": 20,
+   "elemental": 0
+  },
+  "stats": {
+   "moveSpeed": 0.1746,
+   "marketValue": 0,
+   "mass": 190.0
+  },
+  "race": {
+   "intelligence": "Horror",
+   "unfeeling": true,
+   "tireless": true,
+   "sightless": true,
+   "neverRaids": true,
+   "body": "QuadrupedAnimal",
+   "hitboxes": "GuessHitboxes",
+   "bodyRadiusM": 0.5,
+   "bodyAheadM": 0.8,
+   "bodySideM": 0.6,
+   "baseBodySize": 1.6,
+   "massKg": 190,
+   "reach": 2.0,
+   "baseHealthScale": 3.0,
+   "combatPower": 420
+  },
+  "tools": [
+   {
+    "label": "right front hand",
+    "capacities": [
+     "Cut"
+    ],
+    "power": 11,
+    "cooldownTime": 24,
+    "armorPenetration": 0.25,
+    "windup": 5
+   },
+   {
+    "label": "left front hand",
+    "capacities": [
+     "Cut"
+    ],
+    "power": 11,
+    "cooldownTime": 24,
+    "armorPenetration": 0.25,
+    "windup": 5
+   },
+   {
+    "label": "teeth",
+    "capacities": [
+     "Bite"
+    ],
+    "power": 18,
+    "cooldownTime": 34,
+    "armorPenetration": 0.2,
+    "chanceFactor": 0.35,
+    "windup": 5
+   }
+  ],
+  "pounce": {
+   "minRange": 3.0,
+   "maxRange": 8.0,
+   "speed": 15.0,
+   "cooldown": 5.0
+  },
+  "visual": {
+   "sound": {
+    "idle": ["Guess_Idle", "Animal_Chitinid_Idle"],
+    "hurt": ["Guess_Hurt", "Animal_Chitinid_Hurt"],
+    "downed": ["Guess_Pain", "Animal_Chitinid_Hurt"],
+    "effort": ["Guess_Effort"],
+    "death": ["Guess_Death", "Animal_Chitinid_Death"],
+    "burning": "Pawn_Burning",
+    "flesh": "Hit_Blade_Flesh"
+   }
+  },
+  "unverified": [],
+  "ours": [
+   "everything: the Party Line's one creature (sneed 2026-12-24, docs/design/party-line.md)"
+  ],
+  "notes": "moveSpeed is its trot; charging it goes at the sprint's 2.1 times that, 11 m a real second, and race.tireless keeps it there. race.sightless: the dark doesn't slow it. race.unfeeling: no pain, no blood, never lies there wounded. It strikes often and light, as its clips are short: a rake lands 0.15 s in, so its tools' windup is 5 steps. How it moves: tools/party_line/guess_gait.json."
+ }
+]

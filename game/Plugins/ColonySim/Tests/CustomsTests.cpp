@@ -425,6 +425,69 @@ TEST_CASE("Party Line: they live in a few places off the roads, the first with t
     CHECK(tiles.size() <= 4);
 }
 
+TEST_CASE("Party Line: a Guess follows their biggest raids only, by itself, very fast, and goes when they are gone") {
+    const auto guessIn = [](Sim& sim) {
+        Entity out = kNoEntity;
+        int n = 0;
+        for (const auto [e, thing, health] : sim.things().registry().view<const Thing, const Health>().each()) {
+            if (thing.def == sim.defs().idOf("Things", "PartyGuess") && !health.dead) {
+                out = e;
+                ++n;
+            }
+        }
+        CHECK(n <= 1);
+        return out;
+    };
+    std::string error;
+    {
+        auto small = custSim(3, 23);
+        CUST_REQUIRE(small->raids().startRaid("PartyLine", 1400.0f, 0, RaidStrategy::Assault, -1.0f, error));
+        small->stepMany(1200);
+        CHECK(guessIn(*small) == kNoEntity);
+    }
+    auto sim = custSim(3, 23);
+    CUST_REQUIRE(sim->raids().startRaid("PartyLine", 1600.0f, 0, RaidStrategy::Assault, -1.0f, error));
+    sim->stepMany(600);
+    CHECK(guessIn(*sim) == kNoEntity);  // behind the others
+    Entity guess = kNoEntity;
+    entt::registry& reg = sim->things().registry();
+    float fastest = 0.0f;
+    bool struck = false;
+    for (int i = 0; i < 2400; ++i) {
+        const Position was = guess != kNoEntity ? reg.get<Position>(guess) : Position{};
+        sim->step();
+        if (guess != kNoEntity && !sim->things().spawned(guess)) {
+            break;  // shot, or gone already
+        }
+        if (guess == kNoEntity) {
+            guess = guessIn(*sim);
+            if (guess != kNoEntity) {
+                CHECK(sim->fighters().factionOf(guess) == sim->raids().factionId("PartyLine"));
+                CHECK_FALSE(reg.all_of<Raider>(guess));
+            }
+            continue;
+        }
+        const Position& at = reg.get<Position>(guess);
+        fastest = std::max(fastest, std::hypot(at.x - was.x, at.y - was.y));
+        for (const Event& e : sim->events()) {
+            struck = struck || (e.type == EventType::MeleeHit && e.thing == guess);
+        }
+    }
+    CUST_REQUIRE(guess != kNoEntity);
+    CHECK(fastest > 0.33f);  // 10 m a real second and more
+    CHECK(struck);
+    // The raid is over: it leaves the map.
+    std::vector<Entity> people;
+    for (const auto [e, raider] : reg.view<const Raider>().each()) {
+        people.push_back(e);
+    }
+    for (const Entity e : people) {
+        sim->things().destroy(e);
+    }
+    sim->stepMany(1500);
+    CHECK(guessIn(*sim) == kNoEntity);
+}
+
 TEST_CASE("Party Line: calls and customs run the same after a save") {
     auto sim = custSim(3, 22);
     const std::vector<Entity> people = custPeople(*sim);

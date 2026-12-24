@@ -740,7 +740,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     lights_->setWeather(weather_.get());
     jobs_ = std::make_unique<JobSystem>(map_, *things_, pathfinder_, *zones_, *construction_, *plants_, *mineables_,
                                         *designations_, *defs_, *health_, *needs_, time_, stats_, events_);
-    movement_->setDarkSight([this](Entity pawn) { return talents_->statAdded(pawn, "darkVision") > 0.0; });
+    // `race.sightless`: it goes by ear, day or night (the Guess, party-line.md).
+    movement_->setDarkSight([this](Entity pawn) {
+        const entt::registry& reg = things_->registry();
+        return talents_->statAdded(pawn, "darkVision") > 0.0 ||
+               (reg.all_of<Fighter, Thing>(pawn) && !reg.any_of<Colonist, Animal>(pawn) && defs_->get(reg.get<Thing>(pawn).def).flag("race.sightless"));
+    });
     movement_->setSpeedFactor([this](Entity pawn) { return pawnMoveFactor(pawn); });
     // The race's body size, cached per def (2026-12-21: melee reach asks it per pair every step; the json lookup was
     // a tenth of a big fight's cost).
@@ -8206,7 +8211,12 @@ bool Sim::pawnSprinting(Entity pawn) const {
         return g != nullptr && g->chosen == Gait::Sprint && !spent;  // the player's sprint key (gait.md)
     }
     // An AI pawn that ran its bar out sprinting runs until half of it is back (GaitRules windedRecoverShare).
-    return pawnWantsSprint(pawn) && !spent && (g == nullptr || !g->winded);
+    if (pawnWantsSprint(pawn) && !spent && (g == nullptr || !g->winded)) {
+        return true;
+    }
+    // `race.tireless`: wherever it goes, it goes flat out, and it never runs out of breath (the Guess, party-line.md).
+    const Fighter* fighter = reg.try_get<Fighter>(pawn);
+    return fighter != nullptr && fighter->walk == 2 && !reg.all_of<Colonist>(pawn) && defs_->get(reg.get<Thing>(pawn).def).flag("race.tireless");
 }
 
 Gait Sim::pawnGait(Entity pawn) const {

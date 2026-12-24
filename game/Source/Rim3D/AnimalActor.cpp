@@ -418,7 +418,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	else if (Moving > AnimalTurnSpeed)
 	{
 		const float Wanted = Velocity.Rotation().Yaw;
-		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, AnimalTurnRate * DeltaTime * FMath::Max(Speed, 1));
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, FMath::Max(AnimalTurnRate, Model.Rig.LegCarry.TurnDeg) * DeltaTime * FMath::Max(Speed, 1));
 	}
 	else if (bTeleported && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
@@ -449,7 +449,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			WantYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		}
 		TurnLeftDeg = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaw, WantYaw));
-		Yaw = FMath::FixedTurn(Yaw, WantYaw, MachineTurnInPlaceRate * DeltaTime * FMath::Max(Speed, 1));
+		Yaw = FMath::FixedTurn(Yaw, WantYaw, FMath::Max(MachineTurnInPlaceRate, Model.Rig.LegCarry.TurnDeg) * DeltaTime * FMath::Max(Speed, 1));
 	}
 	// Swimming: the body floats with its back at the surface (docs/design/water.md, W4).
 	SwimLiftCm = WaterDraw::SwimLiftEase(SwimLiftCm, Bridge.GetSim() ? WaterDraw::SwimLiftTargetCm(Now, Bridge.GetSim()->bodyHeightM(Thing)) : 0.0f, DeltaTime, bTeleported);
@@ -513,7 +513,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back. A dead hive
 	// insect the same, its limbs and wings thrown off in ichor.
-	if ((Now.lifeStage < 0 || (InsectState == 1 && Now.dead)) && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	if (((Now.lifeStage < 0 && !Model.Rig.LegCarry.bFlesh) || (InsectState == 1 && Now.dead)) && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
 	{
 		return;
 	}
@@ -572,6 +572,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			// Last frame's clip pose, then the path, the turret and the gun on top of it.
 			// Its last pose, before this frame's clip goes on, is where a new clip fades in from.
 			const int32 Bones = Posed->GetNumBones();
+			const float BlendSeconds = Model.Rig.LegCarry.BlendSeconds > 0.0f ? Model.Rig.LegCarry.BlendSeconds : MachinePoseBlendSeconds;
 			if (bPoseChanged && !bTeleported)
 			{
 				BlendFrom.SetNum(Bones);
@@ -579,14 +580,14 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 				{
 					BlendFrom[B] = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
 				}
-				BlendLeft = MachinePoseBlendSeconds;
+				BlendLeft = BlendSeconds;
 			}
 			bPoseChanged = false;
 			Posed->CopyPoseFromSkeletalComponent(Body);
 			if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
 			{
 				BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
-				const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - BlendLeft / MachinePoseBlendSeconds, 2.0f);
+				const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - FMath::Min(1.0f, BlendLeft / BlendSeconds), 2.0f);
 				TArray<FTransform> Wanted;
 				Wanted.SetNum(Bones);
 				for (int32 B = 0; B < Bones; ++B)
@@ -615,7 +616,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 					// The hive insects step by rule; any other thing on legs keeps its clip's steps, laid on the ground.
 					if (Model.Rig.Legs.Num() > 0)
 					{
-						Feet.Init(Model.Rig.Legs, Model.Rig.Arms, *Model.Mesh, Posed->GetRelativeTransform());
+						Feet.Init(Model.Rig.Legs, Model.Rig.Arms, *Model.Mesh, Posed->GetRelativeTransform(), Model.Rig.LegCarry);
 					}
 					else if (Model.Rig.Segments.Num() == 0)
 					{
@@ -627,14 +628,25 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 					const auto Ground = [&](double X, double Y)
 					{
 						// A foot's own bit of ground: the sim's height field a little to the side of where the creature is.
-						return Bridge.SimToWorld(Now.x + static_cast<float>((X - Location.X) / 100.0), Now.y + static_cast<float>((Y - Location.Y) / 100.0), Now.level).Z;
+						const float SimX = Now.x + static_cast<float>((X - Location.X) / 100.0);
+						const float SimY = Now.y + static_cast<float>((Y - Location.Y) / 100.0);
+						double Top = Bridge.SimToWorld(SimX, SimY, Now.level).Z;
+						const colony::Sim* Sim = Model.Rig.LegCarry.bClimbs ? Bridge.GetSim() : nullptr;
+						const colony::CellPos Cell{FMath::FloorToInt32(SimX), FMath::FloorToInt32(SimY), Now.level};
+						if (Sim && Sim->map().inBounds(Cell))
+						{
+							// Its hands go on top of whatever is low enough to go over: a crate, sandbags, a bench.
+							const uint8 Dm = Sim->map().obstacleDm(Cell);
+							Top += Dm < 20 ? Dm * 10.0 : 0.0;
+						}
+						return Top;
 					};
-					const bool bStrike = bOneShot && (Pose == ESimAnimalPose::Attack || Pose == ESimAnimalPose::Hit);
+					const bool bStrike = bOneShot && (Pose == ESimAnimalPose::Attack || Pose == ESimAnimalPose::Hit || Feet.HasHands());
 					// The weight of its blow (StrikeDrive.h): the body draws back, drives in over its planted feet and gathers
 					// itself, but never into the one it strikes.
 					FTransform Lean(FRotator(JoltAngle.X, 0.0, JoltAngle.Y));
 					const UAnimSingleNodeInstance* Blow = Body ? Body->GetSingleNodeInstance() : nullptr;
-					if (bOneShot && Pose == ESimAnimalPose::Attack && StrikeAtClip > 0.0f && Blow && !Feet.IsFollowing())
+					if (bOneShot && Pose == ESimAnimalPose::Attack && StrikeAtClip > 0.0f && Blow && !Feet.IsFollowing() && !Feet.HasHands())
 					{
 						const float SizeCm = Feet.GetSizeCm();
 						float Room = 0.5f * SizeCm;
@@ -687,7 +699,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 	}
 
-	if (Now.lifeStage < 0)
+	if (Now.lifeStage < 0 && !Model.Rig.LegCarry.bFlesh)
 	{
 		UpdateMachine(Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)), bTeleported);
 	}

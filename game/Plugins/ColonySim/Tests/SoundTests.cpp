@@ -818,6 +818,26 @@ TEST_CASE("sound: people lying downed beg and groan; mechanoids and chitinids ha
     CHECK(soundDownedVoice(*scyther, SoundGender::Unknown).empty());
 }
 
+TEST_CASE("sound: the Guess uses its own voice once it is there, the hive insects' until then") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Def* guess = db.find("Things", "PartyGuess");
+    if (guess == nullptr) { CHECK(false); return; }
+    const bool own = db.find("SoundCues", "Guess_Idle") != nullptr;
+    CHECK(soundSlot(*guess, "idle") == (own ? "Guess_Idle" : "Animal_Chitinid_Idle"));
+    CHECK(soundSlot(*guess, "hurt") == (own ? "Guess_Hurt" : "Animal_Chitinid_Hurt"));
+    CHECK(soundSlot(*guess, "downed") == (own ? "Guess_Pain" : "Animal_Chitinid_Hurt"));
+    CHECK(soundSlot(*guess, "death") == (own ? "Guess_Death" : "Animal_Chitinid_Death"));
+    const DefId guessId = guess->id();
+    const SoundDefOf defOf = [guessId](Entity) { return guessId; };
+    Event swing;
+    swing.type = EventType::MeleeSwing;
+    swing.thing = static_cast<Entity>(5);
+    std::vector<SoundPlay> out;
+    soundForEvent(db, swing, defOf, out);
+    CHECK(std::any_of(out.begin(), out.end(), [](const SoundPlay& p) { return p.cue == "Guess_Effort"; }) == own);
+}
+
 TEST_CASE("sound: the hive queen has a voice of her own, and her call is heard") {
     DefDatabase db;
     if (!soundTestLoad(db)) { CHECK(false); return; }
