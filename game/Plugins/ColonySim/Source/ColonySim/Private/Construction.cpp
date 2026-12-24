@@ -2252,7 +2252,8 @@ bool Construction::afterLoad(std::string& error) {
     siteAt_.clear();
     floorSiteAt_.clear();
     entt::registry& reg = things_.registry();
-    // The vents (Map::geyser) are not saved: under every steam geyser and every geothermal generator, built or planned.
+    // Saves from before the "vents" section: the vents (Map::geyser) are under every steam geyser and every geothermal
+    // generator, built or planned.
     for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
         const Def& d = defs_.get(thing.def);
         if (d.flag("building.geyser") || d.flag("power.needsGeyser")) {

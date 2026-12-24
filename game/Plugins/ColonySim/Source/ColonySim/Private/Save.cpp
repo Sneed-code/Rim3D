@@ -846,6 +846,7 @@ struct SaveData {
     bool oilSaved = false;
     FishingSaved fishing;              // section "waters" (docs/design/fishing.md, boats.md)
     std::vector<BoatSaved> boats;
+    std::vector<CellPos> geyserCells;  // section "vents": where steam vents, also with nothing standing there for a moment
     FloodSaved flood;                  // section "flood": moving water by cell (docs/design/flood.md)
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
@@ -7452,6 +7453,8 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         });
     });
+    // A vent whose generator (or plan) is just gone has no geyser on it yet (Construction::respawnGeysers).
+    ar.section("vents", 1, [&] { ar.list("cells", d.geyserCells, [&](CellPos& c) { saveCell(ar, c); }); });
     // New sections go here, at the end.
 }
 
@@ -9403,6 +9406,13 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.fire = sim.fire_->saved();
     d.gas = sim.gas_->saved();
     d.flood = sim.flood_->saved();
+    for (int y = 0; y < sim.map_.height(); ++y) {
+        for (int x = 0; x < sim.map_.width(); ++x) {
+            if (sim.map_.geyser(CellPos{x, y, 0})) {
+                d.geyserCells.push_back(CellPos{x, y, 0});
+            }
+        }
+    }
     d.oil = sim.oil_->saved();
     d.fishing = sim.fishing_->saved();
     d.boats = sim.boats_->saved();
@@ -10023,6 +10033,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.fire_->layerFrom(d.fire);  // the same for one that goes round a fire
     if (!sim.pathfinder_.loadState(std::move(d.paths), error)) {
         return false;
+    }
+    for (const CellPos& c : d.geyserCells) {
+        if (c.level != 0 || !sim.map_.inBounds(c)) {
+            error = "the save has a steam vent outside the map";
+            return false;
+        }
+        sim.map_.setGeyser(c, true);
     }
     if (!sim.construction_->afterLoad(error)) {
         return false;
