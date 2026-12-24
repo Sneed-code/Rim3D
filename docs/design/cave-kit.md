@@ -18,4 +18,7 @@ Plain rock pieces go on `M_RockPBR`, so they take the map's rock colour (`means`
 
 Preview: `simrun --seed 777 --size 512 --days 0 --dress-json land.json`, then `tools/cavekit/cave_scene.py` in Blender.
 
+Everything here breaks (`insect-lair.md`, "Everything breaks"): dripstone columns are rock of their own (`Rock_CaveColumn`), wall faces,
+ledges and spikes go with the rock cell that holds them.
+
 Not made yet: the `MS_*` Megascans pieces in the list (stains, limestone rocks) have no import step; the game skips them.

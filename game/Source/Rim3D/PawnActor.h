@@ -319,6 +319,12 @@ public:
 	/** Dismemberment (body-health.md part F): the limbs and head the sim says are gone (SeveredBits) are folded away on
 	 *  every mesh, and what hung on them is hidden. Only ever more: a body does not grow them back. */
 	void ApplySevered(uint16 Bits);
+	/** The wings in `Fresh` (SeveredBits) fold away and leave a raw, dripping stump on the back (flight.md "Losing a wing"). */
+	void ApplyTornWings(uint16 Fresh);
+	/** That wing itself, thrown clear with a burst of its feathers. */
+	void ThrowTornWing(uint16 Bit);
+	/** Feathers out of its wings, more for a harder blow. Nothing without wings. */
+	void SprayFeathers(const FVector& At, const FVector& Dir, float Damage, bool bWingOff = false, bool bSharp = true) const;
 	uint16 GetSeveredShown() const { return SeveredShown; }
 	/** Artificial limbs (docs/design/artificial-limbs.md, PawnLimbs.cpp): the limb fitted in each slot (ThingView::limbTiers)
 	 *  drawn as a garment on the body's pose (SK_MHG_<Base>_Limb_<Def>_<L|R>), the natural limb's skin hidden under a
@@ -343,6 +349,18 @@ public:
 	void SetKin(const FKinLook& Look, int32 EarCover = 0);
 	const FKinLook& GetKin() const { return Kin; }
 	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
+	/** A race (docs/design/races.md "The looks", PawnRace.cpp): RaceArt.h's head, hands, feet, skin, horns, claws and tail on this pawn's
+	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. */
+	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0);
+	int32 GetRace() const { return Race; }
+	USkeletalMeshComponent* GetRaceParts() const { return RaceParts; }
+	/** What grows on this body beside its own skin: a kin's ears, teeth, tail and locks, a harpy's scaled legs and wings, and any
+	 *  part a race gets later. The rule: a skinned mesh hung on the body that is not worn, fitted or a stump. Blood, dirt, cuts and
+	 *  bursts treat it as the body's own (docs/design/body-health.md, "Grown parts"), so a new race needs nothing of its own there. */
+	bool IsGrownPart(const USceneComponent* Part) const;
+	void GetGrownParts(TArray<USkeletalMeshComponent*>& Out) const;
+	/** The skin's colour now, linear: a kin's own under its coat, else the pawn's. */
+	FLinearColor GetSkinColour() const;
 	/** How far the animal's head is on now (0 under a closed helmet): its share of a face's units (KinAddFace). */
 	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
@@ -645,6 +663,7 @@ private:
 	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
 	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1
 	double FlightClock = -1.0;    // the sim's seconds at the last look, for that beat; -1 not in the air
+	colony::FlightFlow FlightFlow;  // the fluid flight's memory, from the leap until the wings are folded again
 	// Under a glider (PawnGlider.cpp, docs/design/gliders.md).
 	bool PlaceUnderGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Feet, bool bAtOnce, float DeltaTime);
 	void HoldGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Feet, float DeltaTime);
@@ -701,6 +720,15 @@ private:
 	bool bKinShaped = false;  // the body has a kin's shapes on
 	void DestroyKin();
 	void UpdateKinCover();
+	int32 Race = 0;                               // RaceArt.h's RaceKinds
+	FLinearColor RaceSkin = FLinearColor::Black;  // this person's own skin (linear)
+	TWeakObjectPtr<const USkeletalMesh> RaceBody;
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> RaceSkins;  // the skin's instances that have the race's sheet
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> RaceParts;
+	int32 RaceEarCover = 0;
+	void DestroyRace();
+	void UpdateRaceCover();
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;
@@ -712,6 +740,10 @@ private:
 	 *  so they go again. */
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredStumps;
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredBitParts;
+	/** Each bone's own size against the rest pose's (X, Y, Z its scale, W how much longer the bone leading to it is: a build's long
+	 *  shins, big hands), as the body was drawn when a limb came off: a piece made after the cut folded them away keeps them. */
+	TMap<FName, FVector4f> SeveredLimbSizes;
+	void KeepLimbSizes(FName Bone);
 	/** The authored stump ends drawn at cuts (tools/makehuman/mh_stumps.py): they follow the body's build like garments. */
 	TArray<TWeakObjectPtr<USkeletalMeshComponent>> StumpEnds;
 	/** The body's authored stump end for a severed bit (SK_MHG_<base>_Stump_<Cut>), on the body's pose, its wound in
@@ -732,6 +764,8 @@ private:
 	FString AppliedCreatorLook;
 	/** Whether the new body builds were on when that look was put on (CreatorPeople::BuildsOn): put on again when switched. */
 	bool bAppliedBuilds = true;
+	/** The same for the races' new looks (CreatorPeople::RaceLooksOn). */
+	bool bAppliedRaces = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -826,6 +860,7 @@ private:
 	int32 MeshTickGroup = -1;
 	int32 MeshTickCount = 0;
 	uint16 SeveredShown = 0;
+	bool bWingWhole = false;  // for a moment: a wing already folded away is read whole for the piece that flies off
 	int32 SeveredCaps = 0;
 	int32 StumpEndsMade = 0;
 	int32 SeveredStrandsMoved = 0;
@@ -1186,6 +1221,7 @@ private:
 	bool bClimbMixamoShown = false;     // the move on screen is drawn by UpdateWallClimb
 	FVector ClimbCarry = FVector::ZeroVector;  // cm, actor frame: what the last part left, eased out over the next
 	FVector TraverseStartCarry = FVector::ZeroVector;  // cm, actor frame: the last move's warp still fading when the next began, eased out
+	float ClimbShownTime = 0.0f;  // the climb's own time (s) as drawn last frame
 	float ClimbFaceMove = 0.0f;  // cm along the climb: the hands-and-feet-off-the-face correction as drawn (eased)
 	int32 WallClimbFrames = 0;
 	float WallClimbMaxInside = 0.0f;    // cm: the deepest a hand or foot was drawn inside the face (smoke test)

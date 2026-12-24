@@ -4,7 +4,12 @@
 
 class AActor;
 class USceneComponent;
+class UMaterialInterface;
 class UProceduralMeshComponent;
+namespace goreshape
+{
+	struct Mesh;
+}
 
 /** What the cut goes through: one big bone (upper arm, thigh), two (forearm, lower leg), or the neck. */
 enum class EGoreStumpKind : uint8
@@ -27,6 +32,22 @@ struct FGoreOutline
 	float Radius[Bins] = {};
 	float Height[Bins] = {};
 	bool bValid = false;
+	/** How high the face itself stands inside the edge, ring by ring from the middle (Rings) to the edge, where that was measured. */
+	static constexpr int32 Rings = 9;
+	float Inner[Rings + 1][Bins] = {};
+	bool bInner = false;
+
+	/** The face's height a share `F` of the way out at angle Theta. */
+	float InnerAt(float F, float Theta) const
+	{
+		const float B = FMath::Fmod(Theta / (2.0f * PI) * Bins - 0.5f + 4.0f * Bins, static_cast<float>(Bins));
+		const int32 I0 = FMath::FloorToInt32(B) % Bins;
+		const int32 I1 = (I0 + 1) % Bins;
+		const float T = B - FMath::FloorToFloat(B);
+		const float K = FMath::Clamp(F, 0.0f, 1.0f) * Rings;
+		const int32 R0 = FMath::Min(FMath::FloorToInt32(K), Rings - 1);
+		return FMath::Lerp(FMath::Lerp(Inner[R0][I0], Inner[R0][I1], T), FMath::Lerp(Inner[R0 + 1][I0], Inner[R0 + 1][I1], T), K - R0);
+	}
 
 	/** The edge at angle Theta (radians from the front), between the bins on either side. */
 	void At(float Theta, float& OutRadius, float& OutHeight) const
@@ -60,6 +81,25 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 	const FVector& Front, float RadiusCm, EGoreStumpKind Kind, const FLinearColor& Skin, int32 Seed, float ClothOuter = 1.0f, float DomeCm = -1.0f,
 	const FGoreOutline* Outline = nullptr);
 
+/**
+ * The torn end of a sleeve or trouser leg round a cut (GoreClothTear.h makeTornCuff; docs/design/body-health.md "Torn clothes"): a
+ * ragged tube of the cloth over the cut's edge with its threads, or a cracked plate's teeth. `Outline`: the garment's own measured edge
+ * there, `OutCm` how far its material pushes it out; `Tear`: MakeHumanGarmentTearIndex; `Cloth`: its colour. The rest as GoreMakeStump.
+ * Null where BloodArt has not made its material yet. Cosmetic.
+ */
+UProceduralMeshComponent* GoreMakeTornCuff(AActor* Owner, USceneComponent* Parent, FName Socket, const FVector& At, const FVector& Outward, const FVector& Front,
+	const FGoreOutline& Outline, float OutCm, int32 Tear, const FLinearColor& Cloth, float Scale, int32 Seed);
+
+/** M_ClothFray, torn cloth, its threads and the blood in it (GoreFrayShader.h). Null where BloodArt has not made it yet. */
+UMaterialInterface* GoreFrayMaterial();
+
+/** A shape as one mesh section, not attached or registered yet: what M_GoreCut and M_ClothFray read is in its UVs (the plane in cm,
+ *  the tissue, `Skin`). `Material` null: M_GoreCut. */
+UProceduralMeshComponent* GoreShapeComponent(AActor* Owner, const goreshape::Mesh& Shape, const FLinearColor& Skin, UMaterialInterface* Material = nullptr);
+
+/** M_GoreCut, the torn flesh of every cut and chunk (else M_Gore, else M_BloodDrop: whichever BloodArt has made). */
+UMaterialInterface* GoreCutMaterial();
+
 /** A loose chunk of a body that burst (body-health.md part F, "Trunks burst"). */
 enum class EGoreGibKind : uint8
 {
@@ -70,8 +110,8 @@ enum class EGoreGibKind : uint8
 };
 
 /**
- * One gib: a lumpy closed mesh about `SizeCm` across (a rib or shard that long), centred on its owner's root, in M_Gore
- * vertex colours like the stumps. Attached to `Parent` with no collision (the owner's own sphere does the physics).
+ * One gib: a torn scrap about `SizeCm` across (a rib or shard that long; GoreCutShapes.h makeScrap), centred on its owner's
+ * root, flat side down, in M_GoreCut like the stumps. Attached to `Parent` with no collision (the owner's own sphere does the physics).
  * Faces wound clockwise as seen from outside (Unreal's front). Cosmetic.
  */
 UProceduralMeshComponent* GoreMakeGibChunk(AActor* Owner, USceneComponent* Parent, EGoreGibKind Kind, float SizeCm, const FLinearColor& Skin, int32 Seed);

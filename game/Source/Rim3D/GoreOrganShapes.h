@@ -159,6 +159,12 @@ namespace goreshape
 		std::vector<float> U;
 		std::vector<float> V;
 		std::vector<int> T;
+		/** M_GoreCut's tissue at each point (GoreCutShader.h: which part, and how far out across the cut or how pale), and what
+		 *  the points added from here on get. */
+		std::vector<float> Part;
+		std::vector<float> Share;
+		float part = 6.0f;
+		float share = 0.0f;
 
 		int add(const V3& p, const C4& c, float u = 0.0f, float v = 0.0f)
 		{
@@ -166,6 +172,8 @@ namespace goreshape
 			C.push_back(c);
 			U.push_back(u);
 			V.push_back(v);
+			Part.push_back(part);
+			Share.push_back(share);
 			return static_cast<int>(P.size()) - 1;
 		}
 		void tri(int a, int b, int c)
@@ -197,6 +205,8 @@ namespace goreshape
 			C.insert(C.end(), o.C.begin(), o.C.end());
 			U.insert(U.end(), o.U.begin(), o.U.end());
 			V.insert(V.end(), o.V.begin(), o.V.end());
+			Part.insert(Part.end(), o.Part.begin(), o.Part.end());
+			Share.insert(Share.end(), o.Share.begin(), o.Share.end());
 			for (int t : o.T)
 			{
 				T.push_back(base + t);
@@ -398,7 +408,7 @@ namespace goreshape
 					{
 						const float ang = 2.0f * kPi * k / sides;
 						const V3 dir = side[i] * std::cos(ang) + up[i] * std::sin(ang);
-						m.add(path[i] + dir * (radius(t, ang) * f) + out * (r0 * push), col(t, ang, along[i]));
+						m.add(path[i] + dir * (radius(t, ang) * f) + out * (r0 * push), col(t, ang, along[i]), static_cast<float>(k) / sides, (along[i] + (atStart ? -push : push) * r0) * 0.1f);
 					}
 					for (int k = 0; k < sides; ++k)
 					{
@@ -408,7 +418,7 @@ namespace goreshape
 					}
 					prev = next;
 				}
-				const int tip = m.add(path[i] + out * r0, col(t, 0.0f, along[i]));
+				const int tip = m.add(path[i] + out * r0, col(t, 0.0f, along[i]), 0.0f, (along[i] + (atStart ? -r0 : r0)) * 0.1f);
 				for (int k = 0; k < sides; ++k)
 				{
 					const int a = prev + k, b = prev + (k + 1) % sides;
@@ -423,16 +433,16 @@ namespace goreshape
 			{
 				const float ang = 2.0f * kPi * k / sides;
 				const V3 dir = side[i] * std::cos(ang) + up[i] * std::sin(ang);
-				m.add(path[i] + dir * (radius(t, ang) * 0.72f) + out * (radius(t, ang) * 0.05f), cutWall);
+				m.add(path[i] + dir * (radius(t, ang) * 0.72f) + out * (radius(t, ang) * 0.05f), cutWall, static_cast<float>(k) / sides, along[i] * 0.1f);
 			}
 			const int hole = static_cast<int>(m.P.size());
 			for (int k = 0; k < sides; ++k)
 			{
 				const float ang = 2.0f * kPi * k / sides;
 				const V3 dir = side[i] * std::cos(ang) + up[i] * std::sin(ang);
-				m.add(path[i] + dir * (radius(t, ang) * 0.6f) - out * (radius(t, ang) * 0.5f), kHole);
+				m.add(path[i] + dir * (radius(t, ang) * 0.6f) - out * (radius(t, ang) * 0.5f), kHole, static_cast<float>(k) / sides, along[i] * 0.1f);
 			}
-			const int middle = m.add(path[i] - out * (radius(t, 0.0f) * 0.7f), kHole);
+			const int middle = m.add(path[i] - out * (radius(t, 0.0f) * 0.7f), kHole, 0.0f, along[i] * 0.1f);
 			for (int k = 0; k < sides; ++k)
 			{
 				const int a = ring + k, b = ring + (k + 1) % sides, c = rim + k, d = rim + (k + 1) % sides;

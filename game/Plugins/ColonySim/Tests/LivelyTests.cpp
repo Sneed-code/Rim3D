@@ -445,6 +445,49 @@ TEST_CASE("BodyLife: fright opens the eyes and pupils and wears off; limp and pa
     CHECK(f.pose(me).lidShut < 0.01f);
 }
 
+TEST_CASE("BodyLife: a lizard-kin's frill spreads in anger, fear and surprise and lies flat when calm") {
+    LivelyField f;
+    const size_t i = f.add(20.5f, 20.5f);
+    f.bodies[i].tongue = true;
+    const auto feel = [&f, i](float mood, float angry, float hurt) {
+        f.view(i).mood = mood;
+        f.bodies[i].angry = angry;
+        f.bodies[i].hurt = hurt;
+        f.run(6.0f);
+        return f.pose(i).frill;
+    };
+    CHECK(feel(50.0f, 0.0f, 0.0f) < 0.02f);
+    CHECK(feel(50.0f, 1.0f, 0.0f) > 0.95f);
+    CHECK(feel(50.0f, 0.0f, 1.0f) > 0.8f);
+    CHECK(feel(5.0f, 0.0f, 0.0f) < 0.02f);
+    // Half open it trembles, never jumps and never leaves its reach.
+    feel(50.0f, 0.5f, 0.0f);
+    float least = 1.0f;
+    float most = 0.0f;
+    float last = f.pose(i).frill;
+    for (int k = 0; k < 61 * 4; ++k) {
+        f.run(1.0f / 61.0f);
+        const float now = f.pose(i).frill;
+        CHECK(std::fabs(now - last) < 0.1f);
+        last = now;
+        least = std::min(least, now);
+        most = std::max(most, now);
+    }
+    CHECK(most - least > 0.03f);
+    CHECK(least > 0.35f);
+    CHECK(most < 0.65f);
+    // Asleep it lies flat, whatever it felt before.
+    feel(50.0f, 1.0f, 0.0f);
+    f.view(i).asleep = true;
+    f.run(8.0f);
+    CHECK(f.pose(i).frill < 0.02f);
+    // The same for a made face: cross, afraid, surprised; not sad, not smiling.
+    CHECK(animalFrillFor(0.6f, 0.0f, 0.25f, 0.3f, 0.3f, 0.12f) > 0.7f);
+    CHECK(animalFrillFor(0.25f, 0.4f, 0.0f, 0.0f, 0.85f, 0.6f) > 0.9f);
+    CHECK(animalFrillFor(0.0f, 0.85f, 0.0f, 0.0f, 0.6f, 0.0f) > 0.8f);
+    CHECK(animalFrillFor(0.0f, 0.1f, 0.6f, 0.0f, 0.0f, 0.0f) == doctest::Approx(0.0f));
+}
+
 TEST_CASE("BodyLife: a kin's ears and tail show how it feels") {
     LivelyField f;
     const size_t dog = f.add(20.5f, 20.5f);

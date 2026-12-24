@@ -35,9 +35,9 @@ Leg and arm length (`legLength`, `armLength`) are new sliders for **every** pawn
 ## Toes
 
 Each toe is a chain of joints with a knuckle, a pad and a narrow waist between (`TOES` in `tools/harpy/legs.py`). They bend at those
-joints through three shapes: `HarpyToesOpen` (flat, spread), `HarpyToesGrip` (half closed), `HarpyToesCurl` (closed). In the game a
-foot's toes close as it leaves the ground and open as it lands, whatever clip moves the leg (`UpdateHarpy`); foot attacks can use
-the same three.
+joints through three shapes for each toe: `HarpyToeMiddleOpen` (flat, spread), `...Grip` (half closed), `...Curl` (closed), and the same for
+`Inner`, `Outer` and `Hind`. In the game a foot's toes close as it leaves the ground and open as it lands, whatever clip moves the leg
+(`UpdateHarpy`); in the air, taking off and landing the flight pose has each toe by itself (`FlightPose::toe`, `flight.md` "Fluid flight").
 
 ## Three kinds of foot
 
@@ -106,6 +106,9 @@ The leg is shaped on the man's body only because every artificial limb is (`limb
 `check_follow.py` proves the carry-over: with each body slider at full, the leg must stay on the skin at the scale line and the wing
 roots in the back. Then the art steps `creator-bodies` (ears), `garments-fit` and `makehuman-garments` (legs, the clothing rule),
 `harpy-art` (wings, materials), `harpy-nest`, `harpy-nest-art` and `suit-art`. `assets/raw/harpy` is not in Git.
+
+Gore comes by the shared rules ([body-health.md](body-health.md), Grown parts): scaly legs are cut and bleed like skin; a burst harpy's wings are
+thrown whole. Losing a wing while alive is not in the sim.
 
 ## Taking them to another game
 

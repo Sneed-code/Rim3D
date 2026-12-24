@@ -37,6 +37,9 @@ NF = 24   # columns round a joint end, the cord, the windpipe
 
 EDGE_OUT = 0.002    # the wound's edge this far out past the flat face (m), onto the skin's roll
 LIFT = 0.002        # the collar's height off the skin
+OWN = 0.35          # skin at least this much on the lost limb lifts the wound over it; the rest is the body's and stays in view
+SLOPE = 0.3         # how fast the lift over a point of skin falls off sideways
+LEAN = 1.0          # the steepest the whole wound leans to follow the skin round it (1 = 45 degrees)
 COVER = 0.0015      # the wound this far over any skin under it
 
 # The parts M_GoreCut / M_GoreStump know (UV1.x): 0 the cut face, 1 bone, 2 marrow, 3 cartilage or cord, 5 a hole.
@@ -193,22 +196,38 @@ def _stump(cut, kind, folded_tree, seed):
         bump = sum(np.sin(lump_k[i] * theta + lump_a[i] + 2.5 * t[k] * (i + 1)) for i in range(4)) * 0.25
         z = 0.13 * re * (1.0 - t[k] ** 2) ** 0.6 + 0.035 * re * bump * math.sin(math.pi * t[k]) + 0.0006
         dome[k] = np.stack([cos_t * edge * t[k], sin_t * edge * t[k], z], axis=1)
-    # Skin standing past the plane inside the wound pushes it up smoothly: each such point lifts the face round it in a
-    # gentle cone (no posts or notches), then the heights are smoothed.
+    # Skin standing past the plane inside the wound pushes it up smoothly: the face leans to it, each point still past that
+    # lifts the face round it in a gentle cone (no posts or notches), then the heights are smoothed.
     # (skin the folding moved, and anything else inside the face; skin of the body above that bulges past the plane at
     # the face's edge, like the hamstrings over the back of the knee, is real skin and stays in view, the wound's edge
     # tucked under it)
-    past = (f[:, 2] > 0.0) & (f_rho < float(edge.max()) + 0.01) & ((cut.w_cut > 0.05) | (f_rho < 0.85 * edge[f_bin]))
+    # (skin that mostly stays with the body is the body's: on a big build the belly, breast or other thigh lies against the
+    # joint and stands far past the plane, and lifting the face over it made the stump a log up to 14 cm long)
+    past = (f[:, 2] > 0.0) & (f_rho < 1.05 * edge[f_bin] + 0.003) & ((cut.w_cut > OWN) | (f_rho < 0.5 * edge[f_bin]))
     if past.any():
         px, py, pz = f[past, 0], f[past, 1], f[past, 2] + COVER
         flat_d = dome[:, :, :2].reshape(-1, 2)
-        need = np.full(len(flat_d), -1.0)
-        for start in range(0, len(px), 512):
-            dx = flat_d[:, 0:1] - px[None, start:start + 512]
-            dy = flat_d[:, 1:2] - py[None, start:start + 512]
-            cone = pz[None, start:start + 512] - 0.3 * np.hypot(dx, dy)
-            need = np.maximum(need, cone.max(1))
-        need = need.reshape(NW + 1, NT)
+
+        def lifted(height, slope):
+            need = np.full(len(flat_d), -1.0)
+            for start in range(0, len(px), 512):
+                dx = flat_d[:, 0:1] - px[None, start:start + 512]
+                dy = flat_d[:, 1:2] - py[None, start:start + 512]
+                need = np.maximum(need, (height[None, start:start + 512] - slope * np.hypot(dx, dy)).max(1))
+            return need
+
+        # The whole face leans first, as a flat cut does, towards the side where the skin stands higher; only what still
+        # stands past the leaning face is a cone on it.
+        size = np.repeat(t, NT)  # (each ring's share of the face)
+        ones = np.stack([flat_d[:, 0], flat_d[:, 1], np.ones(len(flat_d))], axis=1) * np.sqrt(size)[:, None]
+        lean = np.linalg.lstsq(ones, np.maximum(lifted(pz, LEAN), 0.0) * np.sqrt(size), rcond=None)[0]
+        steep = math.hypot(lean[0], lean[1])
+        if steep > LEAN:
+            lean[:2] *= LEAN / steep
+        lean[2] = max(lean[2], math.hypot(lean[0], lean[1]) * re)  # (never in under the joint)
+        face = flat_d @ lean[:2] + lean[2]
+        dome[:, :, 2] += face.reshape(NW + 1, NT)
+        need = (np.maximum(lifted(pz - (px * lean[0] + py * lean[1] + lean[2]), SLOPE), -1.0) + face).reshape(NW + 1, NT)
         dome[:, :, 2] = np.maximum(dome[:, :, 2], need)
         for _ in range(2):
             zz = dome[:, :, 2].copy()
@@ -243,10 +262,16 @@ def _stump(cut, kind, folded_tree, seed):
             collar[m, :, c] = _smooth_ring(collar[m, :, c], 1, 1)
 
     def dome_height(px, py):
-        rr = math.hypot(px, py)
-        j = int(_bins(math.atan2(py, px), NT))
-        k = min(NW, int(round(rr / max(edge[j], 1e-6) * NW)))
-        return float(dome[k, j, 2])
+        # The wound's own height there (between its four nearest points: the nearest one alone lay lower on a giant's wide cut,
+        # and the face came up through the joint).
+        v = (math.atan2(py, px) / (2.0 * math.pi) * NT) % NT
+        j, b = int(v) % NT, v - int(v)
+        out = max((1 - b) * edge[j] + b * edge[(j + 1) % NT], 1e-6)
+        u = min(NW - 1e-6, math.hypot(px, py) / out * NW)
+        k, a = int(u), u - int(u)
+        z = dome[:, :, 2]
+        return float((1 - a) * ((1 - b) * z[k, j] + b * z[k, (j + 1) % NT])
+                     + a * ((1 - b) * z[k + 1, j] + b * z[k + 1, (j + 1) % NT]))
 
     verts, tissue, faces, slots = [], [], [], []
 
@@ -334,6 +359,49 @@ def _surface_lookup(cut, folded_tree, tris, uv_tris, weights, pts_world):
     return uvs, out_w
 
 
+def skin_uvs(points, tree, tris, uv_tris, world):
+    """For each point the body's own UV at the nearest skin of the whole, uncut limb: past the cut the folded skin has nothing left,
+    and every point there took the UV of its last edge (long stripes down the collar)."""
+    import numpy as np
+    from mathutils import Vector
+    out = np.zeros((len(world), 2))
+    for i, p in enumerate(world):
+        loc, _, idx, _ = tree.find_nearest(Vector(p), 1.0)
+        if idx is None:
+            continue
+        a, b, c = points[tris[idx]]
+        share = np.linalg.lstsq(np.stack([b - a, c - a], 1), np.array(loc) - a, rcond=None)[0]
+        bw = np.clip([1.0 - share.sum(), share[0], share[1]], 0.0, 1.0)
+        out[i] = bw @ uv_tris[idx] / max(bw.sum(), 1e-9)
+    return out
+
+
+def seam_uvs(points, tree, tris, uv_tris, world, faces, body_uv, wide=0.03):
+    """The body's own UV for the corners of the faces that lie across one of its texture's seams: {face: a UV a corner}. Their
+    corners looked up on their own land on far apart pieces of the texture, and the whole sheet between was drawn as a
+    striped band; here every corner follows on from the one skin face under the middle."""
+    import numpy as np
+    from mathutils import Vector
+    out = {}
+    for f, corners in enumerate(faces):
+        uv = body_uv[list(corners)]
+        if np.ptp(uv, axis=0).max() < wide:
+            continue
+        at = world[list(corners)]
+        _, _, idx, _ = tree.find_nearest(Vector(at.mean(0)), 1.0)
+        if idx is None:
+            continue
+        a, b, c = points[tris[idx]]
+        step = np.stack([b - a, c - a], 1)
+        share = np.linalg.lstsq(step, (at - a).T, rcond=None)[0].T
+        ua, ub, uc = uv_tris[idx]
+        made = ua + share[:, :1] * (ub - ua) + share[:, 1:] * (uc - ua)
+        if np.ptp(made, axis=0).max() >= wide or not np.isfinite(made).all():
+            made = np.repeat(uv_tris[idx].mean(0)[None], len(corners), 0)  # (a sliver of a face: one colour)
+        out[f] = made
+    return out
+
+
 def fit_stumps(rig, body, weights=True, log=print, check=True):
     """Makes the body's stump ends (CUTS, left and right) on this rig. `weights`: skin them and give them the body's UVs
     (the base build; a variant build only needs the points for its morphs). Returns the new objects, named
@@ -352,6 +420,7 @@ def fit_stumps(rig, body, weights=True, log=print, check=True):
     if uv_layer is not None and weights:
         for i, lt in enumerate(mesh_b.loop_triangles):
             uv_tris[i] = [uv_layer.data[li].uv[:] for li in lt.loops]
+    whole_tree = BVHTree.FromPolygons([Vector(p) for p in pts], [tuple(int(v) for v in t) for t in tris], all_triangles=True) if weights else None
     deform = {b.name for b in rig.data.bones if b.use_deform}
     out = []
     for c_index, (cut_name, bone_base, kind) in enumerate(CUTS):
@@ -382,7 +451,8 @@ def fit_stumps(rig, body, weights=True, log=print, check=True):
                 # gathered an MHnn_ prefix per stump until the neck's names lost "StumpSkin" past 63 characters)
                 mesh.materials.append(bpy.data.materials.new(slot_name))
             if weights:
-                body_uv, skin_w = _surface_lookup(cut, folded_tree, tris, uv_tris, wts, world)
+                _, skin_w = _surface_lookup(cut, folded_tree, tris, uv_tris, wts, world)
+                body_uv = skin_uvs(pts, whole_tree, tris, uv_tris, world)
             else:
                 body_uv, skin_w = np.zeros((len(world), 2)), None
             # UV0 the body's own (the collar is drawn in the skin's material); UV1 the tissue; UV2 the cut's plane (cm). (Named
@@ -392,6 +462,11 @@ def fit_stumps(rig, body, weights=True, log=print, check=True):
                 for poly in mesh.polygons:
                     for li in poly.loop_indices:
                         layer.data[li].uv = tuple(values[mesh.loops[li].vertex_index])
+                if weights and values is body_uv:
+                    corner_faces = [tuple(poly.vertices) for poly in mesh.polygons]
+                    for f, made in seam_uvs(pts, whole_tree, tris, uv_tris, world, corner_faces, body_uv).items():
+                        for li, uv in zip(mesh.polygons[f].loop_indices, made):
+                            layer.data[li].uv = tuple(uv)
             mesh.uv_layers.active_index = 0
             obj = bpy.data.objects.new("G_" + label, mesh)
             bpy.context.scene.collection.objects.link(obj)

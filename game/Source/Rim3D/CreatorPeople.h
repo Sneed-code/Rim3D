@@ -32,7 +32,9 @@ namespace CreatorPeople
 	 * where they are signed), hairStyle (index, HairStyleLabel), hairR/G/B, skinR/G/B, irisR/G/B (sRGB 0..1),
 	 * pubic (0 none, 1 natural, 2 trimmed, 3 shaved), legLength, armLength (times the body's own), harpy (1 on a woman:
 	 * wings, bird legs and swept ears) with HarpyArt.h's HarpySliders and HarpyColours,
-	 * kin (0 human, else KinArt.h's Kins) with its KinSliders and KinColours.
+	 * kin (0 human, else KinArt.h's Kins) with its KinSliders and KinColours,
+	 * race (0 human, else RaceArt.h's RaceKinds: its build goes on top of this person's, its colours in place of theirs), cat (1:
+	 * a cat's ears and tail).
 	 */
 	constexpr int32 kDefaultSeed = -1;
 	struct FLook
@@ -59,6 +61,10 @@ namespace CreatorPeople
 	 *  can see before after"): off draws everyone with the old body shapes, clothes fit and skeleton, live. */
 	bool BuildsOn();
 	void SetBuildsOn(bool bOn);
+	/** The tick box "new race looks" (console variable Pawns.RaceLooks, kept with the graphics options; sneed 2026-12-23): off draws
+	 *  drow, orcoids and impids as they were, and the races that had no look of their own as people. Live. */
+	bool RaceLooksOn();
+	void SetRaceLooksOn(bool bOn);
 	/** Face shape sliders (face variety, sneed 2026-11-25): the look's value Key (-1 .. 1, 0 the base's face) and the label
 	 *  to show. Every random person has a face of their own; RandomFace gives the look a new random one. */
 	int32 FaceShapeCount();

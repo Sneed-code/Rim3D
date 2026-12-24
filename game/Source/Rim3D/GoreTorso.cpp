@@ -9,6 +9,7 @@
 #include "Components/SkinnedMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Math/RandomStream.h"
 #include "ProceduralMeshComponent.h"
@@ -16,9 +17,13 @@
 #include "Rendering/SkeletalMeshRenderData.h"
 
 #include "GoreGibActor.h"
+#include "GoreClothTear.h"
 #include "GoreOrgans.h"
 #include "GoreOrganShapes.h"
+#include "GoreStump.h"
 #include "GoreTorsoCap.h"
+#include "HarpyArt.h"
+#include "MakeHumanArt.h"
 
 namespace
 {
@@ -30,8 +35,12 @@ namespace
 		FVector T = FVector::ForwardVector;
 		FVector2D UV0 = FVector2D::ZeroVector;
 		FVector2D UV1 = FVector2D::ZeroVector;
+		FVector2D UV2 = FVector2D::ZeroVector;  // (a grown part's material reads what each piece of it is here)
+		FColor Colour = FColor::White;
+		bool bFlip = false;    // its texture lies mirrored
 		float Torso = 0.0f;    // the share of its weight on the torso's bones
-		float Genital = 0.0f;  // on the genital bone
+		float Hanging = 0.0f;  // on what hangs from the pelvis (GoreTorsoBones)
+		float Tail = 0.0f;     // on a tail (a chain that hangs there)
 		bool bRead = false;
 	};
 
@@ -48,14 +57,20 @@ namespace
 		TArray<FGoreTorsoVertex> Vertices;
 		TArray<FGoreTorsoSection> Sections;
 		bool bSkin = false;
+		bool bWhole = false;  // a part with a skeleton of its own (wings): not cut, thrown whole
 		int32 UVCount = 1;
+		goreshape::TearKind Tear = goreshape::TearKind::Skin;  // a garment: how it tears
+		goreshape::C4 Cloth = goreshape::C4(0.2f, 0.19f, 0.18f, 0.7f);
 	};
 
-	/** The torso's bones: the pelvis and everything under it but the legs, the arms and the neck with the head. */
-	void GoreTorsoBones(const FReferenceSkeleton& Ref, TArray<bool>& Out, int32& OutGenital)
+	/** The torso's bones: the pelvis and everything under it but the legs, the arms and the neck with the head. `OutHanging`: those
+	 *  that hang off the pelvis and stay with it whole, wherever they reach: the genitals and a tail, or any chain of three bones or
+	 *  more that is neither the spine nor a leg. `OutTail`: such a chain. */
+	void GoreTorsoBones(const FReferenceSkeleton& Ref, TArray<bool>& Out, TArray<bool>& OutHanging, TArray<bool>& OutTail)
 	{
 		Out.Init(false, Ref.GetNum());
-		OutGenital = Ref.FindBoneIndex(TEXT("genital"));
+		OutHanging.Init(false, Ref.GetNum());
+		OutTail.Init(false, Ref.GetNum());
 		const int32 Pelvis = Ref.FindBoneIndex(TEXT("pelvis"));
 		if (Pelvis == INDEX_NONE)
 		{
@@ -83,10 +98,32 @@ namespace
 			}
 			Out[i] = !bAway;
 		}
+		const int32 Genital = Ref.FindBoneIndex(TEXT("genital"));
+		const int32 Spine = Ref.FindBoneIndex(TEXT("spine_01"));
+		for (int32 Top = Pelvis + 1; Top < Ref.GetNum(); ++Top)
+		{
+			if (!Out[Top] || Top == Spine || (Top != Genital && Ref.GetParentIndex(Top) != Pelvis))
+			{
+				continue;
+			}
+			TArray<int32> Under;
+			for (int32 i = Top; i < Ref.GetNum(); ++i)
+			{
+				if (i == Top || Ref.BoneIsChildOf(i, Top))
+				{
+					Under.Add(i);
+				}
+			}
+			for (const int32 i : Under)
+			{
+				OutHanging[i] = OutHanging[i] || Top == Genital || Under.Num() >= 3;
+				OutTail[i] = OutTail[i] || (Top != Genital && Under.Num() >= 3);
+			}
+		}
 	}
 
 	/** Reads a mesh as it is drawn now. False if its vertices or triangles keep no copy to read (a cooked build). */
-	bool GoreTorsoRead(const USkinnedMeshComponent& Mesh, bool bAllSections, FGoreTorsoMesh& Out)
+	bool GoreTorsoRead(const USkinnedMeshComponent& Mesh, bool bAllSections, FGoreTorsoMesh& Out, int32 WantLod = 0)
 	{
 		const USkeletalMesh* Asset = Cast<USkeletalMesh>(Mesh.GetSkinnedAsset());
 		FSkeletalMeshRenderData* Data = Asset ? Asset->GetResourceForRendering() : nullptr;
@@ -94,11 +131,14 @@ namespace
 		{
 			return false;
 		}
-		FSkeletalMeshLODRenderData& Lod = Data->LODRenderData[0];
+		const int32 LodIndex = FMath::Min(WantLod, Data->LODRenderData.Num() - 1);
+		FSkeletalMeshLODRenderData& Lod = Data->LODRenderData[LodIndex];
 		const FPositionVertexBuffer& Positions = Lod.StaticVertexBuffers.PositionVertexBuffer;
 		const FStaticMeshVertexBuffer& Surface = Lod.StaticVertexBuffers.StaticMeshVertexBuffer;
 		const FSkinWeightVertexBuffer& Weights = Lod.SkinWeightVertexBuffer;
 		const uint32 Count = Positions.GetNumVertices();
+		const FColorVertexBuffer& Colours = Lod.StaticVertexBuffers.ColorVertexBuffer;
+		const bool bColours = Colours.GetNumVertices() == Count && Colours.GetVertexData() != nullptr;
 		const TArray<FMatrix44f>& InvRef = Asset->GetRefBasesInvMatrix();
 		const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
 		if (Count == 0 || !Positions.GetVertexData() || Weights.GetNumVertices() != Count || Surface.GetNumVertices() != Count ||
@@ -113,8 +153,9 @@ namespace
 			return false;
 		}
 		TArray<bool> TorsoBone;
-		int32 GenitalBone = INDEX_NONE;
-		GoreTorsoBones(Ref, TorsoBone, GenitalBone);
+		TArray<bool> HangingBone;
+		TArray<bool> TailBone;
+		GoreTorsoBones(Ref, TorsoBone, HangingBone, TailBone);
 		// Each bone's skinning matrix as drawn now (a mesh following another's pose reads that pose).
 		TArray<FMatrix44f> Skin;
 		Skin.SetNum(Ref.GetNum());
@@ -134,11 +175,11 @@ namespace
 			for (const TObjectPtr<UMorphTarget>& Morph : Asset->GetMorphTargets())
 			{
 				const float W = Morph ? Skeletal->GetMorphTarget(Morph->GetFName()) : 0.0f;
-				if (FMath::Abs(W) < 0.01f || Morph->GetMorphLODModels().Num() == 0)
+				if (FMath::Abs(W) < 0.01f || !Morph->GetMorphLODModels().IsValidIndex(LodIndex))
 				{
 					continue;
 				}
-				for (const FMorphTargetDelta& Delta : Morph->GetMorphLODModels()[0].Vertices)
+				for (const FMorphTargetDelta& Delta : Morph->GetMorphLODModels()[LodIndex].Vertices)
 				{
 					if (Delta.SourceIdx < Count)
 					{
@@ -153,7 +194,7 @@ namespace
 		const uint32 Influences = Weights.GetMaxBoneInfluences();
 		for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
 		{
-			if (!bAllSections && !const_cast<USkinnedMeshComponent&>(Mesh).IsMaterialSectionShown(Section.MaterialIndex, 0))
+			if (!bAllSections && !const_cast<USkinnedMeshComponent&>(Mesh).IsMaterialSectionShown(Section.MaterialIndex, LodIndex))
 			{
 				continue;
 			}
@@ -164,7 +205,8 @@ namespace
 				FVector3f T = FVector3f::ZeroVector;
 				float Total = 0.0f;
 				float Torso = 0.0f;
-				float Genital = 0.0f;
+				float Hanging = 0.0f;
+				float Tail = 0.0f;
 				const FVector3f RefN = FVector3f(Surface.VertexTangentZ(V));
 				const FVector3f RefT = FVector3f(Surface.VertexTangentX(V));
 				for (uint32 K = 0; K < Influences; ++K)
@@ -185,7 +227,8 @@ namespace
 					T += FVector3f(Skin[Bone].TransformVector(RefT)) * W;
 					Total += W;
 					Torso += TorsoBone.IsValidIndex(Bone) && TorsoBone[Bone] ? W : 0.0f;
-					Genital += Bone == GenitalBone ? W : 0.0f;
+					Hanging += HangingBone.IsValidIndex(Bone) && HangingBone[Bone] ? W : 0.0f;
+					Tail += TailBone.IsValidIndex(Bone) && TailBone[Bone] ? W : 0.0f;
 				}
 				if (Total <= 0.0f)
 				{
@@ -198,8 +241,12 @@ namespace
 				Out1.T = FVector(T).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 				Out1.UV0 = FVector2D(Surface.GetVertexUV(V, 0));
 				Out1.UV1 = Out.UVCount > 1 ? FVector2D(Surface.GetVertexUV(V, 1)) : Out1.UV0;
+				Out1.UV2 = Out.UVCount > 2 ? FVector2D(Surface.GetVertexUV(V, 2)) : FVector2D::ZeroVector;
+				Out1.Colour = bColours ? Colours.VertexColor(V) : FColor::White;
+				Out1.bFlip = Surface.VertexTangentZ(V).W < 0.0f;
 				Out1.Torso = Torso / Total;
-				Out1.Genital = Genital / Total;
+				Out1.Hanging = Hanging / Total;
+				Out1.Tail = Tail / Total;
 				Out1.bRead = true;
 			}
 			FGoreTorsoSection& Kept = Out.Sections.AddDefaulted_GetRef();
@@ -229,6 +276,8 @@ namespace
 		TArray<FProcMeshTangent> T;
 		TArray<FVector2D> UV0;
 		TArray<FVector2D> UV1;
+		TArray<FVector2D> UV2;
+		TArray<FColor> C;
 		TArray<int32> I;
 	};
 
@@ -280,6 +329,26 @@ namespace
 		}
 	};
 
+	/** A shape of threads, torn edges and soaked cloth (GoreClothTear.h) as a component of its own: drawn up close only, `FarCm`. */
+	void GoreSlabFray(AActor* Owner, goreshape::Mesh& Shape, const FVector& Middle, float FarCm)
+	{
+		UMaterialInterface* Material = GoreFrayMaterial();
+		if (Shape.T.empty() || !Material)
+		{
+			return;
+		}
+		for (goreshape::V3& Point : Shape.P)
+		{
+			Point = Point - goreshape::V3(static_cast<float>(Middle.X), static_cast<float>(Middle.Y), static_cast<float>(Middle.Z));
+		}
+		Shape.computeNormals();
+		UProceduralMeshComponent* Made = GoreShapeComponent(Owner, Shape, FLinearColor::White, Material);
+		Made->SetCastShadow(false);
+		Made->SetCullDistance(FarCm);
+		Made->SetupAttachment(Owner->GetRootComponent());
+		Made->RegisterComponent();
+	}
+
 	goreshape::V3 GoreV3(const FVector& P)
 	{
 		return goreshape::V3(static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z));
@@ -313,13 +382,78 @@ namespace
 			const FGoreTorsoVertex& Vertex = Read.Vertices[V];
 			const int32 New = Part.P.Add(Vertex.P);
 			Part.N.Add(Vertex.N);
-			Part.T.Add(FProcMeshTangent(Vertex.T, false));
+			Part.T.Add(FProcMeshTangent(Vertex.T, Vertex.bFlip));
 			Part.UV0.Add(Vertex.UV0);
 			Part.UV1.Add(Vertex.UV1);
+			Part.UV2.Add(Vertex.UV2);
+			Part.C.Add(Vertex.Colour);
 			Part.Remap.Add(V, New);
 			Part.I.Add(New);
 			Slab.Sum += Vertex.P;
 			Slab.Count += 1.0;
+		}
+	}
+
+	/** The raw flesh of a chunk in what M_GoreCut reads (GoreCutShader.h). World space; Unreal's clockwise fronts. */
+	struct FGoreRaw
+	{
+		TArray<FVector> P;
+		TArray<FColor> C;
+		TArray<FVector2D> Plane;   // the cut's own plane, cm
+		TArray<FVector2D> Tissue;  // which part, and how far out or how pale
+		TArray<int32> I;
+
+		int32 Add(const FVector& Point, const FColor& Colour, const FVector2D& At, const FVector2D& Kind)
+		{
+			C.Add(Colour);
+			Plane.Add(At);
+			Tissue.Add(Kind);
+			return P.Add(Point);
+		}
+	};
+
+	/** A point of a clipped triangle as a vertex of its own: a mix of three. */
+	FGoreTorsoVertex GoreTorsoMix(const FGoreTorsoMesh& Read, const goreshape::BandClip::Point& Point)
+	{
+		FGoreTorsoVertex Out = Read.Vertices[Point.v[0]];
+		FLinearColor Colour(0.0f, 0.0f, 0.0f, 0.0f);
+		Out.P = Out.N = Out.T = FVector::ZeroVector;
+		Out.UV0 = Out.UV1 = Out.UV2 = FVector2D::ZeroVector;
+		Out.Torso = Out.Hanging = Out.Tail = 0.0f;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const FGoreTorsoVertex& From = Read.Vertices[Point.v[k]];
+			const double W = Point.s[k];
+			Out.P += From.P * W;
+			Out.N += From.N * W;
+			Out.T += From.T * W;
+			Out.UV0 += From.UV0 * W;
+			Out.UV1 += From.UV1 * W;
+			Out.UV2 += From.UV2 * W;
+			Out.Torso += From.Torso * Point.s[k];
+			Out.Hanging += From.Hanging * Point.s[k];
+			Out.Tail += From.Tail * Point.s[k];
+			Colour += From.Colour.ReinterpretAsLinear() * Point.s[k];
+		}
+		Out.N = Out.N.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		Out.T = Out.T.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		Out.P += Out.N * Point.lift;
+		Out.Colour = Colour.ToFColor(false);
+		return Out;
+	}
+
+	/** The mesh's vertex for each point of a clipped band: its own, or a new one added to it. */
+	void GoreTorsoPoints(FGoreTorsoMesh& Read, const goreshape::BandClip& Clip, TArray<int32>& Out)
+	{
+		Out.Reset(static_cast<int32>(Clip.points.size()));
+		for (const goreshape::BandClip::Point& Point : Clip.points)
+		{
+			int32 Own = INDEX_NONE;
+			for (int32 k = 0; k < 3; ++k)
+			{
+				Own = Point.s[k] > 0.9999f && Point.lift < 0.01f ? Point.v[k] : Own;
+			}
+			Out.Add(Own != INDEX_NONE ? Own : Read.Vertices.Add(GoreTorsoMix(Read, Point)));
 		}
 	}
 
@@ -335,9 +469,15 @@ namespace
 	 * and torn sides with the yellow fat under the skin on any open edge no cap closed. World space; Unreal's clockwise
 	 * fronts. Returns how many caps were made.
 	 */
-	int32 GoreSlabFlesh(const FGoreSlab& Slab, const FGoreTorsoMesh& Skin, float Scale, uint32 Seed, const FGoreTorsoFrame* Frame, TArray<FVector>& P,
-		TArray<FColor>& C, TArray<int32>& I)
+	int32 GoreSlabFlesh(const FGoreSlab& Slab, const FGoreTorsoMesh& Skin, float Scale, uint32 Seed, const FGoreTorsoFrame* Frame, const FLinearColor& SkinColour,
+		float Detail, FGoreRaw& Raw)
 	{
+		TArray<FVector>& P = Raw.P;
+		TArray<int32>& I = Raw.I;
+		const FVector PlaneU = Frame ? Frame->Left + Frame->Front * 0.6 : FVector::RightVector;
+		const FVector PlaneV = Frame ? FVector::CrossProduct(Frame->Left, Frame->Front) : FVector::UpVector;
+		const auto PlaneOf = [&PlaneU, &PlaneV](const FVector& Point) { return FVector2D(FVector::DotProduct(Point, PlaneU), FVector::DotProduct(Point, PlaneV)); };
+		const FVector2D Tinted(goreshape::cutpart::kTinted, 0.0);
 		// The skin's corners welded by place (UV seams split a corner into several vertices).
 		TMap<FIntVector, int32> WeldOf;
 		TArray<FVector> WeldP;
@@ -401,6 +541,8 @@ namespace
 				CapAt.left = GoreV3(Frame->Left);
 				CapAt.spine = GoreV3(SpinePoint);
 				CapAt.scale = Scale;
+				CapAt.skin = goreshape::C4(SkinColour.R, SkinColour.G, SkinColour.B, 0.3f);
+				CapAt.detail = Detail;
 				goreshape::CapKind Kind = goreshape::CapKind::Limb;
 				if (goreshape::loopContains(Points, Normal, CapAt.spine))
 				{
@@ -427,8 +569,7 @@ namespace
 				const int32 Base = P.Num();
 				for (size_t k = 0; k < Cap.P.size(); ++k)
 				{
-					P.Add(FVector(Cap.P[k].x, Cap.P[k].y, Cap.P[k].z));
-					C.Add(GoreSlabColour(Cap.C[k]));
+					Raw.Add(FVector(Cap.P[k].x, Cap.P[k].y, Cap.P[k].z), GoreSlabColour(Cap.C[k]), FVector2D(Cap.U[k], Cap.V[k]), FVector2D(Cap.Part[k], Cap.Share[k]));
 				}
 				for (size_t k = 0; k + 2 < Cap.T.size(); k += 3)
 				{
@@ -445,11 +586,11 @@ namespace
 			const goreshape::V3 At(static_cast<float>(WeldP[w].X), static_cast<float>(WeldP[w].Y), static_cast<float>(WeldP[w].Z));
 			const float Lump = goreshape::noise(At * 0.25f, Seed);
 			const float Depth = ((Slab.bFatty ? 3.4f : 2.0f) + 1.8f * Lump) * Scale;
-			P.Add(WeldP[w] - N * Depth);
 			const float Mottle = goreshape::noise(At * 0.6f, Seed + 3u);
 			goreshape::C4 Col = Slab.bFatty ? goreshape::mix(goreshape::kFat, goreshape::kMuscle, 0.25f * Mottle) : goreshape::mix(goreshape::kMuscle, goreshape::kFat, Mottle > 0.78f ? 0.6f : 0.0f);
 			Col = goreshape::bloodied(goreshape::scaled(Col, 0.8f + 0.4f * Mottle), At, Seed + 9u, 0.45f);
-			C.Add(GoreSlabColour(Col));
+			const FVector Deep = WeldP[w] - N * Depth;
+			Raw.Add(Deep, GoreSlabColour(Col), PlaneOf(Deep), Tinted);
 		}
 		for (int32 i = 0; i + 2 < Corner.Num(); i += 3)
 		{
@@ -486,14 +627,10 @@ namespace
 				// (Copied first: adding an element of the same array to it is not allowed.)
 				const FVector InA = P[Inner + A];
 				const FVector InB = P[Inner + B];
-				const int32 AO = P.Add(WeldP[A]);
-				const int32 BO = P.Add(WeldP[B]);
-				const int32 AI = P.Add(InA);
-				const int32 BI = P.Add(InB);
-				C.Add(GoreSlabColour(Top));
-				C.Add(GoreSlabColour(Top));
-				C.Add(GoreSlabColour(Low));
-				C.Add(GoreSlabColour(Low));
+				const int32 AO = Raw.Add(WeldP[A], GoreSlabColour(Top), PlaneOf(WeldP[A]), Tinted);
+				const int32 BO = Raw.Add(WeldP[B], GoreSlabColour(Top), PlaneOf(WeldP[B]), Tinted);
+				const int32 AI = Raw.Add(InA, GoreSlabColour(Low), PlaneOf(InA), Tinted);
+				const int32 BI = Raw.Add(InB, GoreSlabColour(Low), PlaneOf(InB), Tinted);
 				I.Append({AO, BI, BO, AO, AI, BI});
 			}
 		}
@@ -529,10 +666,242 @@ namespace
 		Mesh->RegisterComponent();
 		return Mesh;
 	}
+
+	/** A part's material on a chunk. What a grown part's own material wears by height and place on the body (GrownMaterials.h) means
+	 *  nothing on a loose chunk, whose points are measured from its own middle: off there. */
+	UMaterialInterface* GoreSlabMaterial(const USkinnedMeshComponent* Source, int32 Index, UObject* Outer)
+	{
+		UMaterialInterface* Material = Source ? Source->GetMaterial(Index) : nullptr;
+		float Dirt = 0.0f;
+		if (!Material || !Material->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("DirtLegs")), Dirt))
+		{
+			return Material;
+		}
+		UMaterialInstanceDynamic* Worn = Cast<UMaterialInstanceDynamic>(Material);
+		UMaterialInstanceDynamic* Own = UMaterialInstanceDynamic::Create(Worn && Worn->Parent ? Worn->Parent.Get() : Material, Outer);
+		if (Worn)
+		{
+			Own->CopyParameterOverrides(Worn);
+		}
+		Own->SetScalarParameterValue(TEXT("DirtLegs"), 0.0f);
+		for (const TCHAR* Name : {TEXT("SpotAmountA"), TEXT("SpotAmountB")})
+		{
+			Own->SetVectorParameterValue(Name, FLinearColor::Transparent);
+		}
+		return Own;
+	}
+
+	/** One mesh's share of a chunk, as a component of its gib round `Middle`. Returns how many sections it has. */
+	int32 GoreSlabSections(UProceduralMeshComponent& Mesh, const FGoreTorsoMesh& Read, TArray<FGoreSlabPart>& Parts, const FVector& Middle)
+	{
+		int32 Section = 0;
+		for (FGoreSlabPart& Part : Parts)
+		{
+			for (FVector& Point : Part.P)
+			{
+				Point -= Middle;
+			}
+			Mesh.CreateMeshSection(Section, Part.P, Part.I, Part.N, Part.UV0, Part.UV1, Part.UV2, TArray<FVector2D>(), Part.C, Part.T, false);
+			Mesh.SetMaterial(Section, GoreSlabMaterial(Read.Mesh, Part.Material, &Mesh));
+			++Section;
+		}
+		if (Read.Mesh)
+		{
+			const TArray<float>& Custom = Read.Mesh->GetCustomPrimitiveData().Data;
+			for (int32 i = 0; i < Custom.Num(); ++i)
+			{
+				// The harpy's scale line cuts by height on the body too: on a chunk it would hide all of the skin and the clothes.
+				const bool bLine = !Read.bWhole && i == (Read.bSkin ? HarpyBodyLineIndex : HarpyWornLineIndex);
+				Mesh.SetCustomPrimitiveDataFloat(i, bLine ? 0.0f : Custom[i]);
+			}
+		}
+		return Section;
+	}
+
+	/** A tail goes limp when the trunk bursts: held stiffly out behind it stood up from the chunk like a pole. From its root it bends
+	 *  over towards the legs, so with the chunk on its belly it hangs down over the back onto the ground. False: no tail. */
+	bool GoreLimpTail(TArray<FGoreTorsoMesh>& Reads, const FGoreTorsoFrame& Frame, float Scale)
+	{
+		FVector Root = FVector::ZeroVector;
+		FVector Sum = FVector::ZeroVector;
+		double Nearest = TNumericLimits<double>::Max();
+		int32 Count = 0;
+		for (const FGoreTorsoMesh& Read : Reads)
+		{
+			for (const FGoreTorsoVertex& Vertex : Read.Vertices)
+			{
+				if (Vertex.bRead && Vertex.Tail >= 0.3f)
+				{
+					Sum += Vertex.P;
+					++Count;
+					if (const double Far = FVector::DistSquared(Vertex.P, Frame.Line[0]); Far < Nearest)
+					{
+						Nearest = Far;
+						Root = Vertex.P;
+					}
+				}
+			}
+		}
+		const FVector Along = Count > 0 ? (Sum / Count - Root).GetSafeNormal() : FVector::ZeroVector;
+		if (Along.IsNearlyZero() || FVector::DotProduct(Sum / Count - Root, -Frame.Front) < 6.0 * Scale)
+		{
+			return Count > 0;  // it hangs down already
+		}
+		const FVector Legs = FVector::VectorPlaneProject((Frame.Line[0] - Frame.Line.Last()).GetSafeNormal(), Along).GetSafeNormal();
+		if (Legs.IsNearlyZero())
+		{
+			return true;
+		}
+		const FVector Axis = FVector::CrossProduct(Along, Legs);
+		const double Bend = 9.0 * Scale;  // cm: how tightly it goes over
+		constexpr double Most = 2.2;      // radians: past level, so its end comes down
+		for (FGoreTorsoMesh& Read : Reads)
+		{
+			for (FGoreTorsoVertex& Vertex : Read.Vertices)
+			{
+				const double Out = FVector::DotProduct(Vertex.P - Root, Along);
+				if (!Vertex.bRead || Vertex.Tail < 0.3f || Out <= 0.0)
+				{
+					continue;
+				}
+				const double Angle = FMath::Min(Out / Bend, Most);
+				const double Rest = Out - Angle * Bend;
+				const FVector Line = Root + Along * (FMath::Sin(Angle) * Bend + FMath::Cos(Angle) * Rest) + Legs * ((1.0 - FMath::Cos(Angle)) * Bend + FMath::Sin(Angle) * Rest);
+				const FQuat Turn(Axis, Angle);
+				Vertex.P = Line + Turn.RotateVector(Vertex.P - Root - Along * Out);
+				Vertex.N = Turn.RotateVector(Vertex.N);
+				Vertex.T = Turn.RotateVector(Vertex.T);
+			}
+		}
+		return true;
+	}
+
+	/** The trunk's line and which way it faces. False for a body with no spine to speak of. */
+	bool GoreTorsoLine(const USkinnedMeshComponent& SkinMesh, float S, FGoreTorsoFrame& Frame)
+	{
+		// The trunk's line: the pelvis bone, the spine's bones and the neck's base, as the body lies now (bent or not).
+		for (const TCHAR* Name : {TEXT("pelvis"), TEXT("spine_01"), TEXT("spine_02"), TEXT("spine_03"), TEXT("spine_04"), TEXT("spine_05"), TEXT("neck_01")})
+		{
+			if (SkinMesh.GetBoneIndex(Name) != INDEX_NONE)
+			{
+				const FVector At = SkinMesh.GetBoneLocation(Name, EBoneSpaces::WorldSpace);
+				if (Frame.Line.Num() > 0 && FVector::Dist(At, Frame.Line.Last()) < 0.5)
+				{
+					continue;
+				}
+				Frame.Along.Add(Frame.Line.Num() > 0 ? Frame.Along.Last() + static_cast<float>(FVector::Dist(At, Frame.Line.Last())) : 0.0f);
+				Frame.Line.Add(At);
+			}
+		}
+		if (Frame.Line.Num() < 3 || Frame.Along.Last() < 20.0f * S)
+		{
+			UE_LOG(LogTemp, Log, TEXT("Gibs: the body has no spine to cut along (%d bones); no torso chunks"), Frame.Line.Num());
+			return false;
+		}
+		// Its left (from the hips, else the shoulders) and its front.
+		const FVector Up = (Frame.Line.Last() - Frame.Line[0]).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		for (const TPair<const TCHAR*, const TCHAR*>& Pair : {TPair<const TCHAR*, const TCHAR*>(TEXT("thigh_l"), TEXT("thigh_r")),
+				 TPair<const TCHAR*, const TCHAR*>(TEXT("clavicle_l"), TEXT("clavicle_r")), TPair<const TCHAR*, const TCHAR*>(TEXT("upperarm_l"), TEXT("upperarm_r"))})
+		{
+			if (SkinMesh.GetBoneIndex(Pair.Key) != INDEX_NONE && SkinMesh.GetBoneIndex(Pair.Value) != INDEX_NONE)
+			{
+				const FVector Across = FVector::VectorPlaneProject(
+					SkinMesh.GetBoneLocation(Pair.Key, EBoneSpaces::WorldSpace) - SkinMesh.GetBoneLocation(Pair.Value, EBoneSpaces::WorldSpace), Up);
+				if (Across.Size() > 4.0)
+				{
+					Frame.Left = Across.GetSafeNormal();
+					break;
+				}
+			}
+		}
+		Frame.Front = FVector::CrossProduct(Up, Frame.Left).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		// (Checked against the belly, if the body has that bone: it is in front of the spine.)
+		if (SkinMesh.GetBoneIndex(TEXT("belly")) != INDEX_NONE)
+		{
+			const FVector Belly = SkinMesh.GetBoneLocation(TEXT("belly"), EBoneSpaces::WorldSpace);
+			FVector OnLine;
+			Frame.AlongOf(Belly, OnLine);
+			if (FVector::DotProduct(Belly - OnLine, Frame.Front) < 0.0)
+			{
+				Frame.Front = -Frame.Front;
+			}
+		}
+		return true;
+	}
+
+	/** A part with a skeleton of its own (wings, whatever a race has there): torn off the back when the trunk bursts, one piece from
+	 *  each side of the body, as it was held, with raw meat where it sat. */
+	void GoreThrowWhole(UWorld& World, const FGoreTorsoMesh& Read, const FGoreTorsoFrame& Frame, float Scale, const FLinearColor& Skin, int32 Seed, TArray<AGoreGibActor*>& Out,
+		double Only = 0.0)
+	{
+		for (const double Side : {1.0, -1.0})
+		{
+			if (Side * Only < 0.0)
+			{
+				continue;  // (one wing: 1 the left, -1 the right)
+			}
+			FGoreSlab Half;
+			Half.Parts.SetNum(1);
+			FVector Root = FVector::ZeroVector;
+			double Nearest = TNumericLimits<double>::Max();
+			FBox Box(ForceInit);  // along the body's front, left and up
+			const FVector Up = FVector::CrossProduct(Frame.Left, Frame.Front);
+			for (const FGoreTorsoSection& Section : Read.Sections)
+			{
+				for (int32 t = 0; t + 2 < Section.Triangles.Num(); t += 3)
+				{
+					const int32 V[3] = {Section.Triangles[t], Section.Triangles[t + 1], Section.Triangles[t + 2]};
+					if (!Read.Vertices[V[0]].bRead || !Read.Vertices[V[1]].bRead || !Read.Vertices[V[2]].bRead)
+					{
+						continue;
+					}
+					const FVector Middle = (Read.Vertices[V[0]].P + Read.Vertices[V[1]].P + Read.Vertices[V[2]].P) / 3.0;
+					FVector OnLine;
+					Frame.AlongOf(Middle, OnLine);
+					const FVector Off = Middle - OnLine;
+					if (FVector::DotProduct(Off, Frame.Left) * Side <= 0.0)
+					{
+						continue;
+					}
+					GoreSlabAddTriangle(Half, GoreSlabPartFor(Half, 0, Section.Material), Read, V);
+					Box += FVector(FVector::DotProduct(Off, Frame.Front), FVector::DotProduct(Off, Frame.Left), FVector::DotProduct(Off, Up));
+					if (Off.SizeSquared() < Nearest)
+					{
+						Nearest = Off.SizeSquared();
+						Root = Middle;
+					}
+				}
+			}
+			if (Half.Count < 12.0 || Box.GetSize().GetMax() < 12.0 * Scale)  // (a wing torn off before is folded to a point)
+			{
+				continue;
+			}
+			const FVector Centre = Half.Sum / Half.Count;
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AGoreGibActor* Gib = World.SpawnActor<AGoreGibActor>(AGoreGibActor::StaticClass(), FTransform(FQuat::Identity, Centre), Params);
+			if (!Gib)
+			{
+				continue;
+			}
+			UProceduralMeshComponent* Mesh = GoreSlabComponent(Gib);
+			GoreSlabSections(*Mesh, Read, Half.Parts[0], Centre);
+			Gib->SetChunk(Mesh);
+			if (UProceduralMeshComponent* Meat = GoreMakeGibChunk(Gib, Gib->GetRootComponent(), EGoreGibKind::Meat, 9.0f * Scale, Skin, Seed + (Side > 0.0 ? 3 : 4)))
+			{
+				Meat->SetRelativeLocation(Root - Centre);
+			}
+			// It comes to rest on its flat side.
+			const FVector Size = Box.GetSize();
+			Gib->SetRestAxis(Size.X <= Size.Y && Size.X <= Size.Z ? Frame.Front : (Size.Y <= Size.Z ? Frame.Left : Up));
+			Gib->SetRestHeight(FMath::Clamp(0.4f * static_cast<float>(Size.GetMin()), 3.0f * Scale, 14.0f * Scale));
+			Out.Add(Gib);
+		}
+	}
 }
 
 bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes, const USkinnedMeshComponent* SkinMesh, float BodyScale, int32 Count,
-	int32 Seed, TArray<AGoreGibActor*>& Out, TArray<bool>& OutGenital)
+	int32 Seed, const FLinearColor& SkinColour, TArray<AGoreGibActor*>& Out, TArray<bool>& OutGenital, float Detail)
 {
 	if (!World || !SkinMesh || Count <= 0)
 	{
@@ -557,20 +926,30 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 			continue;
 		}
 		FGoreTorsoMesh Read;
-		if (GoreTorsoRead(*Mesh, false, Read))
+		Read.bWhole = Mesh->GetBoneIndex(TEXT("pelvis")) == INDEX_NONE;
+		if (GoreTorsoRead(*Mesh, false, Read, Read.bWhole ? 1 : 0))
 		{
+			const TArray<float>& Custom = Mesh->GetCustomPrimitiveData().Data;
+			if (Custom.IsValidIndex(MakeHumanGarmentTearIndex) && Custom[MakeHumanGarmentTearIndex] > 0.5f)
+			{
+				Read.Tear = static_cast<goreshape::TearKind>(FMath::Clamp(FMath::RoundToInt32(Custom[MakeHumanGarmentTearIndex]), 1, 4));
+				if (Custom[MakeHumanGarmentTintAmountIndex] > 0.5f)
+				{
+					Read.Cloth = goreshape::C4(Custom[MakeHumanGarmentTintIndex], Custom[MakeHumanGarmentTintIndex + 1], Custom[MakeHumanGarmentTintIndex + 2], 0.7f);
+				}
+			}
 			Reads.Add(MoveTemp(Read));
 		}
 	}
-	// Which triangles are the torso's: all three corners mostly on its bones, none stretched far (a stitch triangle of
-	// a body proxy reaches across the thighs).
+	// Which triangles are the torso's: some of it on its bones (BandClip tears the rest off, round the arms, the legs and the
+	// neck), none stretched far (a stitch triangle of a body proxy reaches across the thighs).
 	const float Longest = 18.0f * S;
 	const auto IsTorso = [Longest](const FGoreTorsoMesh& Read, const int32 V[3])
 	{
 		const FGoreTorsoVertex& A = Read.Vertices[V[0]];
 		const FGoreTorsoVertex& B = Read.Vertices[V[1]];
 		const FGoreTorsoVertex& C = Read.Vertices[V[2]];
-		if (!A.bRead || !B.bRead || !C.bRead || A.Torso < 0.5f || B.Torso < 0.5f || C.Torso < 0.5f)
+		if (!A.bRead || !B.bRead || !C.bRead || FMath::Max3(A.Torso, B.Torso, C.Torso) < 0.2f)
 		{
 			return false;
 		}
@@ -580,58 +959,16 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 		}
 		return FVector::CrossProduct(B.P - A.P, C.P - A.P).SizeSquared() > 1e-4;
 	};
-	// The trunk's line: the pelvis bone, the spine's bones and the neck's base, as the body lies now (bent or not).
 	FGoreTorsoFrame Frame;
-	for (const TCHAR* Name : {TEXT("pelvis"), TEXT("spine_01"), TEXT("spine_02"), TEXT("spine_03"), TEXT("spine_04"), TEXT("spine_05"), TEXT("neck_01")})
+	if (!GoreTorsoLine(*SkinMesh, S, Frame))
 	{
-		if (SkinMesh->GetBoneIndex(Name) != INDEX_NONE)
-		{
-			const FVector At = SkinMesh->GetBoneLocation(Name, EBoneSpaces::WorldSpace);
-			if (Frame.Line.Num() > 0 && FVector::Dist(At, Frame.Line.Last()) < 0.5)
-			{
-				continue;
-			}
-			Frame.Along.Add(Frame.Line.Num() > 0 ? Frame.Along.Last() + static_cast<float>(FVector::Dist(At, Frame.Line.Last())) : 0.0f);
-			Frame.Line.Add(At);
-		}
-	}
-	if (Frame.Line.Num() < 3 || Frame.Along.Last() < 20.0f * S)
-	{
-		UE_LOG(LogTemp, Log, TEXT("Gibs: the body has no spine to cut along (%d bones); no torso chunks"), Frame.Line.Num());
 		return false;
 	}
-	// Its left (from the hips, else the shoulders) and its front.
-	const FVector Up = (Frame.Line.Last() - Frame.Line[0]).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-	for (const TPair<const TCHAR*, const TCHAR*>& Pair : {TPair<const TCHAR*, const TCHAR*>(TEXT("thigh_l"), TEXT("thigh_r")),
-			 TPair<const TCHAR*, const TCHAR*>(TEXT("clavicle_l"), TEXT("clavicle_r")), TPair<const TCHAR*, const TCHAR*>(TEXT("upperarm_l"), TEXT("upperarm_r"))})
-	{
-		if (SkinMesh->GetBoneIndex(Pair.Key) != INDEX_NONE && SkinMesh->GetBoneIndex(Pair.Value) != INDEX_NONE)
-		{
-			const FVector Across = FVector::VectorPlaneProject(
-				SkinMesh->GetBoneLocation(Pair.Key, EBoneSpaces::WorldSpace) - SkinMesh->GetBoneLocation(Pair.Value, EBoneSpaces::WorldSpace), Up);
-			if (Across.Size() > 4.0)
-			{
-				Frame.Left = Across.GetSafeNormal();
-				break;
-			}
-		}
-	}
-	Frame.Front = FVector::CrossProduct(Up, Frame.Left).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
-	// (Checked against the belly, if the body has that bone: it is in front of the spine.)
-	if (SkinMesh->GetBoneIndex(TEXT("belly")) != INDEX_NONE)
-	{
-		const FVector Belly = SkinMesh->GetBoneLocation(TEXT("belly"), EBoneSpaces::WorldSpace);
-		FVector OnLine;
-		Frame.AlongOf(Belly, OnLine);
-		if (FVector::DotProduct(Belly - OnLine, Frame.Front) < 0.0)
-		{
-			Frame.Front = -Frame.Front;
-		}
-	}
-	// The four cuts: the pelvis's top at the hip bones' crests (a fifth of the way from the pelvis bone to the neck), the
+	// The four cuts: the pelvis's top over the hip bones' crests (a quarter of the way from the pelvis bone to the neck; sneed
+	// 2026-12-24: "i assume pelvis is preserved overall when it gibs as a chunk or most of it"), the
 	// chest's bottom under the breasts, three even bands of belly between them.
 	const float Length = Frame.Along.Last();
-	const float PelvisTop = 0.2f * Length;
+	const float PelvisTop = 0.25f * Length;
 	float ChestBottom = 0.58f * Length;
 	if (SkinMesh->GetBoneIndex(TEXT("breast_l")) != INDEX_NONE && SkinMesh->GetBoneIndex(TEXT("breast_r")) != INDEX_NONE)
 	{
@@ -644,6 +981,8 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 		Frame.Cuts[k] = FMath::Lerp(PelvisTop, ChestBottom, k / 3.0f);
 	}
 
+	const bool bTail = GoreLimpTail(Reads, Frame, S);
+
 	TArray<FGoreSlab> Slabs;
 	Slabs.SetNum(5);
 	for (int32 c = 0; c < Slabs.Num(); ++c)
@@ -653,12 +992,49 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 		Slabs[c].bFatty = c == 0 || c == 4;  // the buttocks, the breasts
 		Slabs[c].bGenital = c == 0;
 	}
-	// Every torso triangle to its band by how far up the spine it lies, the cuts torn (they wander a few cm with the place,
-	// the same for the skin and the clothes over it); the genitals always with the pelvis.
+	// The trunk torn along four ragged cuts (GoreTorsoCap.h tornAlong: they run up and down by several cm with the place, the
+	// same for the skin and the clothes over it), each triangle on a cut split along it; over the cuts the clothes are torn
+	// back by what they are made of, frayed or cracked, and soaked with blood. The genitals and a tail always go with the pelvis, whole.
+	const uint32 TearSeed = static_cast<uint32>(Seed);
+	TArray<FGoreRaw> Raws;
+	Raws.SetNum(Slabs.Num());
+	const FVector Up = (Frame.Line.Last() - Frame.Line[0]).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	goreshape::TearFrame Tears;
+	Tears.left = GoreV3(Frame.Left);
+	Tears.front = GoreV3(Frame.Front);
+	Tears.up = GoreV3(Up);
+	Tears.hips = GoreV3(Frame.Line[0]);
+	Tears.chest = GoreV3(FMath::Lerp(Frame.Line[0], Frame.Line.Last(), 0.75));
+	Tears.scale = S;
+	Tears.seed = TearSeed;
+	std::vector<goreshape::Mesh> Soaks(static_cast<size_t>(Slabs.Num()));  // blood in the cloth along its torn edges
+	std::vector<goreshape::Mesh> Frays(static_cast<size_t>(Slabs.Num()));  // what stands and hangs on those edges
 	int32 SkinTriangles = 0;
 	for (int32 m = 0; m < Reads.Num(); ++m)
 	{
-		const FGoreTorsoMesh& Read = Reads[m];
+		FGoreTorsoMesh& Read = Reads[m];
+		if (Read.bWhole)
+		{
+			continue;
+		}
+		// How far up the trunk's line each vertex lies, worked out for those the triangles below ask for.
+		TArray<float> Along;
+		Along.Init(TNumericLimits<float>::Max(), Read.Vertices.Num());
+		std::vector<goreshape::BandClip> Clips(static_cast<size_t>(Slabs.Num()));
+		TArray<TArray<int32>> Materials;  // the material of each triangle of each band
+		Materials.SetNum(Slabs.Num());
+		for (int32 c = 0; c < Slabs.Num(); ++c)
+		{
+			goreshape::BandClip& Clip = Clips[static_cast<size_t>(c)];
+			Clip.low = c > 0 ? Frame.Cuts[c - 1] : -1e9f;
+			Clip.high = c < 4 ? Frame.Cuts[c] : 1e9f;
+			Clip.lowHips = c == 1;
+			Clip.highHips = c == 0;
+			Clip.kind = Read.Tear;
+			Clip.frame = Tears;
+			// (Coarser where many burst at once.)
+			Clip.cell = (Read.Tear == goreshape::TearKind::Skin ? 0.8f : 0.55f) * S / FMath::Sqrt(FMath::Clamp(Detail, 0.15f, 1.0f));
+		}
 		for (const FGoreTorsoSection& Section : Read.Sections)
 		{
 			for (int32 t = 0; t + 2 < Section.Triangles.Num(); t += 3)
@@ -668,15 +1044,52 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 				{
 					continue;
 				}
-				int32 Cell = 0;
-				if (!(Read.bSkin && (Read.Vertices[V[0]].Genital >= 0.3f || Read.Vertices[V[1]].Genital >= 0.3f || Read.Vertices[V[2]].Genital >= 0.3f)))
+				const bool bHangs = Read.Vertices[V[0]].Hanging >= 0.3f || Read.Vertices[V[1]].Hanging >= 0.3f || Read.Vertices[V[2]].Hanging >= 0.3f;
+				goreshape::BandClip::Corner Corners[3];
+				for (int32 k = 0; k < 3; ++k)
 				{
-					const FVector Middle = (Read.Vertices[V[0]].P + Read.Vertices[V[1]].P + Read.Vertices[V[2]].P) / 3.0;
-					FVector OnLine;
-					Cell = goreshape::bandOf(Frame.AlongOf(Middle, OnLine), Frame.Cuts, GoreV3(Middle), S, static_cast<uint32>(Seed));
+					const FGoreTorsoVertex& Vertex = Read.Vertices[V[k]];
+					if (Along[V[k]] == TNumericLimits<float>::Max())
+					{
+						FVector OnLine;
+						Along[V[k]] = Frame.AlongOf(Vertex.P, OnLine);
+					}
+					Corners[k].v = V[k];
+					Corners[k].p = GoreV3(Vertex.P);
+					Corners[k].along = bHangs ? -1e4f : Along[V[k]];
+					Corners[k].torso = Vertex.Torso;
 				}
-				FGoreSlab& Slab = Slabs[Cell];
-				GoreSlabAddTriangle(Slab, GoreSlabPartFor(Slab, m, Section.Material), Read, V);
+				const float Least = FMath::Min3(Corners[0].along, Corners[1].along, Corners[2].along);
+				const float Most = FMath::Max3(Corners[0].along, Corners[1].along, Corners[2].along);
+				// (No cut wanders further than this from its height.)
+				const float Wander = 9.0f * S;
+				for (int32 c = 0; c < Slabs.Num(); ++c)
+				{
+					goreshape::BandClip& Clip = Clips[static_cast<size_t>(c)];
+					if (Most < Clip.low - Wander || Least > Clip.high + Wander)
+					{
+						continue;
+					}
+					Clip.add(Corners);
+					Materials[c].SetNumZeroed(static_cast<int32>(Clip.triangles.size() / 3));
+					for (int32 k = Materials[c].Num() - 1; k >= 0 && Materials[c][k] == 0; --k)
+					{
+						Materials[c][k] = Section.Material + 1;
+					}
+				}
+			}
+		}
+		for (int32 c = 0; c < Slabs.Num(); ++c)
+		{
+			FGoreSlab& Slab = Slabs[c];
+			const goreshape::BandClip& Clip = Clips[static_cast<size_t>(c)];
+			TArray<int32> VertexOf;
+			GoreTorsoPoints(Read, Clip, VertexOf);
+			for (int32 k = 0; k < Materials[c].Num(); ++k)
+			{
+				const int32 V[3] = {VertexOf[Clip.triangles[static_cast<size_t>(k * 3)]], VertexOf[Clip.triangles[static_cast<size_t>(k * 3 + 1)]],
+					VertexOf[Clip.triangles[static_cast<size_t>(k * 3 + 2)]]};
+				GoreSlabAddTriangle(Slab, GoreSlabPartFor(Slab, m, Materials[c][k] - 1), Read, V);
 				if (Read.bSkin)
 				{
 					++SkinTriangles;
@@ -684,6 +1097,28 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 					Slab.NormalSum += Read.Vertices[V[0]].N + Read.Vertices[V[1]].N + Read.Vertices[V[2]].N;
 				}
 			}
+			if (Read.Tear == goreshape::TearKind::Skin || Clip.points.empty())
+			{
+				continue;
+			}
+			// The cloth's torn edges: soaked with blood, and with what its stuff leaves standing on them (GoreClothTear.h).
+			std::vector<goreshape::V3> Place;
+			std::vector<goreshape::V3> Normal;
+			std::vector<float> Flat;
+			Place.reserve(Clip.points.size());
+			Normal.reserve(Clip.points.size());
+			Flat.reserve(Clip.points.size() * 2);
+			for (const int32 V : VertexOf)
+			{
+				const FGoreTorsoVertex& Vertex = Read.Vertices[V];
+				Place.push_back(GoreV3(Vertex.P));
+				Normal.push_back(GoreV3(Vertex.N));
+				const FVector Off = Vertex.P - Frame.Line[0];
+				Flat.push_back(static_cast<float>(FMath::Atan2(FVector::DotProduct(Off, Frame.Left), FVector::DotProduct(Off, Frame.Front)) * 14.0));
+				Flat.push_back(static_cast<float>(FVector::DotProduct(Off, Up)));
+			}
+			goreshape::addSoak(Soaks[static_cast<size_t>(c)], Clip, Place, Normal, Flat, Read.Cloth);
+			goreshape::addTearTrim(Frays[static_cast<size_t>(c)], Clip.line(Place, Normal), Read.Tear, Read.Cloth, S, TearSeed + static_cast<uint32>(m * 31 + c), Detail);
 		}
 	}
 	if (SkinTriangles < 200)
@@ -710,6 +1145,16 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 			continue;
 		}
 		UProceduralMeshComponent* SkinPart = nullptr;
+		float RestHeight = 0.0f;
+		// Torn loose it is wrung out of its neat shape: skin, clothes and flesh move together (GoreTorsoCap.h slumped).
+		const auto Slump = [&](TArray<FVector>& Points)
+		{
+			for (FVector& Point : Points)
+			{
+				const goreshape::V3 Move = goreshape::slumped(GoreV3(Point), GoreV3(Middle), GoreV3(Frame.Front), GoreV3(Up), S, TearSeed + static_cast<uint32>(c));
+				Point += FVector(Move.x, Move.y, Move.z);
+			}
+		};
 		for (int32 m = 0; m < Reads.Num(); ++m)
 		{
 			TArray<FGoreSlabPart>& Parts = Slab.Parts[m];
@@ -719,43 +1164,42 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 				continue;
 			}
 			UProceduralMeshComponent* Mesh = GoreSlabComponent(Gib);
-			const USkinnedMeshComponent* Source = Reads[m].Mesh;
-			int32 Section = 0;
-			for (FGoreSlabPart& Part : Parts)
-			{
-				for (FVector& Point : Part.P)
-				{
-					Point -= Middle;
-				}
-				Mesh->CreateMeshSection(Section, Part.P, Part.I, Part.N, Part.UV0, Part.UV1, TArray<FVector2D>(), TArray<FVector2D>(), TArray<FColor>(), Part.T, false);
-				Mesh->SetMaterial(Section, Source ? Source->GetMaterial(Part.Material) : nullptr);
-				++Section;
-			}
+			FGoreRaw& Raw = Raws[c];
 			if (bFlesh)
 			{
-				TArray<FVector> P;
-				TArray<FColor> C;
-				TArray<int32> I;
-				CapsMade += GoreSlabFlesh(Slab, Reads[m], S, static_cast<uint32>(Seed * 29 + c), &Frame, P, C, I);
-				for (FVector& Point : P)
+				CapsMade += GoreSlabFlesh(Slab, Reads[m], S, static_cast<uint32>(Seed * 29 + c), &Frame, SkinColour, Detail, Raw);
+			}
+			double Front0 = TNumericLimits<double>::Max();
+			double Front1 = TNumericLimits<double>::Lowest();
+			for (FGoreSlabPart& Part : Parts)
+			{
+				Slump(Part.P);
+				for (const FVector& Point : Part.P)
+				{
+					const double Ahead = FVector::DotProduct(Point, Frame.Front);
+					Front0 = FMath::Min(Front0, Ahead);
+					Front1 = FMath::Max(Front1, Ahead);
+				}
+			}
+			const int32 Section = GoreSlabSections(*Mesh, Reads[m], Parts, Middle);
+			if (bFlesh)
+			{
+				Slump(Raw.P);
+				for (FVector& Point : Raw.P)
 				{
 					Point -= Middle;
 				}
+				// (Its own thickness, not what hangs out of it. The tail of the pelvis is on its back: not counted.)
+				RestHeight = Front1 > Front0 ? FMath::Clamp(static_cast<float>(Front1 - Front0) * 0.42f, 6.0f * S, 16.0f * S) : 10.0f * S;
 				TArray<FVector> N;
-				GoreSlabNormals(P, I, N);
-				TArray<FVector2D> UV;
-				UV.Init(FVector2D::ZeroVector, P.Num());
-				Mesh->CreateMeshSection(Section, P, I, N, UV, C, TArray<FProcMeshTangent>(), false);
-				Mesh->SetMaterial(Section, GoreFleshMaterial());
+				GoreSlabNormals(Raw.P, Raw.I, N);
+				TArray<FVector2D> SkinRG;
+				TArray<FVector2D> SkinB;
+				SkinRG.Init(FVector2D(SkinColour.R, SkinColour.G), Raw.P.Num());
+				SkinB.Init(FVector2D(SkinColour.B, 0.0f), Raw.P.Num());
+				Mesh->CreateMeshSection(Section, Raw.P, Raw.I, N, Raw.Plane, Raw.Tissue, SkinRG, SkinB, Raw.C, TArray<FProcMeshTangent>(), false);
+				Mesh->SetMaterial(Section, GoreCutMaterial());
 				SkinPart = Mesh;
-			}
-			if (Source)
-			{
-				const TArray<float>& Custom = Source->GetCustomPrimitiveData().Data;
-				for (int32 i = 0; i < Custom.Num(); ++i)
-				{
-					Mesh->SetCustomPrimitiveDataFloat(i, Custom[i]);
-				}
 			}
 			if (!SkinPart)
 			{
@@ -768,12 +1212,46 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 			continue;
 		}
 		Gib->SetChunk(SkinPart);
+		for (goreshape::Mesh* Cloth : {&Soaks[static_cast<size_t>(c)], &Frays[static_cast<size_t>(c)]})
+		{
+			for (goreshape::V3& Point : Cloth->P)
+			{
+				Point += goreshape::slumped(Point, GoreV3(Middle), GoreV3(Frame.Front), GoreV3(Up), S, TearSeed + static_cast<uint32>(c));
+			}
+			GoreSlabFray(Gib, *Cloth, Middle, Cloth == &Frays[static_cast<size_t>(c)] ? 1500.0f : 6000.0f);
+		}
 		// A band of trunk comes to rest on its back or its belly, not stood on a cut.
-		Gib->SetRestAxis(Frame.Front);
+		// (With a tail always on its belly, the tail on top.)
+		Gib->SetRestAxis(bTail && c == 0 ? -Frame.Front : Frame.Front, bTail && c == 0);
+		Gib->SetRestHeight(RestHeight);
 		Out.Add(Gib);
 		OutGenital.Add(Slab.bGenital);
 	}
-	UE_LOG(LogTemp, Log, TEXT("Gibs: torso cut into %d chunks from %d meshes (%d torso triangles of skin, %d cut faces capped; cuts at %.0f %.0f %.0f %.0f of %.0f cm)"),
-		Out.Num(), Reads.Num(), SkinTriangles, CapsMade, Frame.Cuts[0], Frame.Cuts[1], Frame.Cuts[2], Frame.Cuts[3], Length);
+	const int32 Chunks = Out.Num();
+	for (const FGoreTorsoMesh& Read : Reads)
+	{
+		if (Read.bWhole)
+		{
+			GoreThrowWhole(*World, Read, Frame, S, SkinColour, Seed, Out);
+		}
+	}
+	OutGenital.SetNumZeroed(Out.Num());
+	UE_LOG(LogTemp, Log, TEXT("Gibs: torso cut into %d chunks and %d whole parts from %d meshes (%d torso triangles of skin, %d cut faces capped; cuts at %.0f %.0f %.0f %.0f of %.0f cm)"),
+		Chunks, Out.Num() - Chunks, Reads.Num(), SkinTriangles, CapsMade, Frame.Cuts[0], Frame.Cuts[1], Frame.Cuts[2], Frame.Cuts[3], Length);
 	return Out.Num() > 0;
+}
+
+AGoreGibActor* GoreTearWing(UWorld* World, const USkinnedMeshComponent& Wings, const USkinnedMeshComponent& Skin, bool bLeft, float BodyScale, const FLinearColor& SkinColour, int32 Seed)
+{
+	const float S = FMath::Clamp(BodyScale, 0.5f, 1.5f);
+	FGoreTorsoFrame Frame;
+	FGoreTorsoMesh Read;
+	Read.bWhole = true;
+	if (!World || !GoreTorsoLine(Skin, S, Frame) || !GoreTorsoRead(Wings, false, Read, 1))
+	{
+		return nullptr;
+	}
+	TArray<AGoreGibActor*> Out;
+	GoreThrowWhole(*World, Read, Frame, S, SkinColour, Seed, Out, bLeft ? 1.0 : -1.0);
+	return Out.Num() > 0 ? Out[0] : nullptr;
 }

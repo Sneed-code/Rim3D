@@ -38,7 +38,8 @@ class Builds(unittest.TestCase):
     def test_every_build_has_its_shape_and_the_game_knows_it(self):
         known = set(re.findall(r'\{"(\w+)", ', self.header))
         for base in self.bases.values():
-            self.assertEqual(list(base["morphs"])[-len(BUILDS):], BUILDS)    # last: the older morphs keep their places
+            mine = [m for m in base["morphs"] if not m.startswith("Race")]    # the races came after
+            self.assertEqual(mine[-len(BUILDS):], BUILDS)    # last: the older morphs keep their places
             for m in BUILDS:
                 self.assertIn(m, known)
                 files = [t for t in json.dumps(base["morphs"][m]).split('"') if t.startswith("{builds}")]

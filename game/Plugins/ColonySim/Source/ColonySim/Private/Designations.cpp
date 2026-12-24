@@ -20,15 +20,15 @@ const char* designationKindName(DesignationKind kind) {
 }
 
 int Designations::indexOf(CellPos c) const {
-    if (c.level == Map::kSkyLevel && map_.inBounds(c)) {
-        return map_.width() * map_.height() + map_.index(c);
+    if ((c.level == Map::kSkyLevel || c.level == Map::kDeepLevel) && map_.inBounds(c)) {
+        return map_.width() * map_.height() * (c.level == Map::kDeepLevel ? 2 : 1) + map_.index(c);
     }
     return map_.onGround(c) ? map_.index(c) : -1;
 }
 
 CellPos Designations::cellOf(int index) const {
     const int ground = map_.width() * map_.height();
-    return index < ground ? map_.cellAt(index) : map_.cellAt(index - ground, Map::kSkyLevel);
+    return index < ground ? map_.cellAt(index) : map_.cellAt(index % ground, index < 2 * ground ? Map::kSkyLevel : Map::kDeepLevel);
 }
 
 DesignationKind Designations::at(CellPos c) const {
@@ -72,7 +72,7 @@ void Designations::hashState(StateHasher& h) const {
 bool Designations::restore(const std::vector<std::pair<int, DesignationKind>>& marks) {
     marks_.clear();
     for (const auto& [cell, kind] : marks) {
-        if (kind == DesignationKind::None || cell < 0 || cell >= map_.width() * map_.height() * (map_.hasSkyLevel() ? 2 : 1)) {
+        if (kind == DesignationKind::None || cell < 0 || !map_.inBounds(cellOf(cell)) || indexOf(cellOf(cell)) != cell) {
             marks_.clear();
             return false;
         }

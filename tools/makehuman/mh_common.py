@@ -858,11 +858,12 @@ def add_horns(rig, body, length=0.11, radius=0.017, curl=1.0, color=(0.05, 0.04,
     return objs
 
 
-def add_tail(rig, body, length=0.75, radius=0.03, bones=7, name="Tail", taper=0.85, log=print):
+def add_tail(rig, body, length=0.75, radius=0.03, bones=7, name="Tail", taper=0.85, rise=None, log=print):
     """A tail from the base of the spine for any MakeHuman body: a chain of bones tail_01... under the pelvis (the game
     swings it like hair) and a tapered tube skinned along them, out and down from the lower back and up at the tip.
     Returns the tail object (the imp's material is skin). Called again with another name (the Beast-Strain's furred
-    CatTail, thicker and hardly tapering), the tube goes on the same bones."""
+    CatTail, thicker and hardly tapering), the tube goes on the same bones. rise: how far over the pelvis joint it starts
+    (metres); left to the backmost point, a flat thin back had it start 3 cm lower than everyone else's."""
     from mathutils import Vector
     to_rig = rig.matrix_world.inverted() @ body.matrix_world
     pelvis = rig.data.bones.get("pelvis")
@@ -872,6 +873,8 @@ def add_tail(rig, body, length=0.75, radius=0.03, bones=7, name="Tail", taper=0.
     pz = pelvis.head_local.z
     pts = [to_rig @ v.co for v in body.data.vertices]
     back = [p for p in pts if abs(p.x - pelvis.head_local.x) < 0.02 and pz - 0.02 < p.z < pz + 0.08]
+    if rise is not None:
+        back = [p for p in back if abs(p.z - pz - rise) < 0.008] or back
     if not back:
         return None
     root = max(back, key=lambda p: p.y) + Vector((0.0, -0.02, 0.0))   # just under the skin of the lower back

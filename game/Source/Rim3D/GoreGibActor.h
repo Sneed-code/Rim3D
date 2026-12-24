@@ -35,8 +35,15 @@ public:
 	void Push(const FVector& DeltaVelocity);
 	void SetChunk(UProceduralMeshComponent* InChunk) { Chunk = InChunk; }
 	/** The axis (actor space) that ends up pointing up or down when it comes to rest: a slab of flesh lies on its skin or
-	 *  its raw side, an organ on its flattest side, not balanced on an edge. Zero: wherever it stops. */
-	void SetRestAxis(const FVector& InAxis) { RestAxis = InAxis.GetSafeNormal(); }
+	 *  its raw side, an organ on its flattest side, not balanced on an edge. Zero: wherever it stops. `bUp`: only up (what
+	 *  sticks out on the other side, a tail, would be under the ground). */
+	void SetRestAxis(const FVector& InAxis, bool bUp = false) { RestAxis = InAxis.GetSafeNormal(); bRestUp = bUp; }
+	/** How high its middle lies when it rests on that side, cm, where that was measured (0: not): a giant's trunk is twice as deep
+	 *  as a slight one's, a wing hardly anything. */
+	void SetRestHeight(float InHeight) { RestHeight = InHeight; }
+	float GetRestHeight() const { return RestHeight; }
+	/** Heavy, soft and wet: it slaps down and slides to a stop instead of bouncing, smearing blood as it goes. */
+	void SetWet(bool bSmears) { bSoft = true; Smears = bSmears ? 5 : 0; }
 	bool IsAtRest() const { return bAtRest; }
 	/** Roughly how far it reaches from its middle, cm (a bullet passing this close knocks it). */
 	float GetReachCm() const { return FMath::Max(Radius * 2.5f, 8.0f); }
@@ -68,9 +75,14 @@ private:
 	FVector Velocity = FVector::ZeroVector;
 	FRotator Spin = FRotator::ZeroRotator;
 	FVector RestAxis = FVector::ZeroVector;
+	float RestHeight = 0.0f;
+	bool bRestUp = false;
 	float Radius = 4.0f;
 	float Age = 0.0f;
 	bool bAtRest = false;
 	bool bLanded = false;
 	bool bSplat = false;
+	bool bSoft = false;
+	int32 Smears = 0;               // smears of blood it has left to leave
+	FVector Smeared = FVector::ZeroVector;  // where the last one was
 };

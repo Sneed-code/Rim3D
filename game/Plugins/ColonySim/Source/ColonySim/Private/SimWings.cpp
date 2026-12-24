@@ -138,6 +138,7 @@ void Sim::setUpFlight() {
     };
     flight_->setTrees(trees);
     glide_->setTrees(trees);
+    health_->setWings([this](Entity pawn) { return flight_->wingShare(pawn); });
     fighters_->setFlight(flight_.get(), &rng_);
     jobs_->addWay(flight_.get());
     glideWay_ = std::make_unique<GlideWay>(*things_, map_, *glide_);

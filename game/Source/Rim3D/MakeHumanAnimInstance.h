@@ -382,6 +382,8 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	// as both legs allow and the knees take up the rest. A harpy's foot (docs/design/harpies.md) stands on its toes, the heel
 	// Suit.sole up; its toes and back claw are longer than a human foot, so they are kept from dipping into the ground.
 	FBoneReference Ball[2];
+	// A race's longer fingers (colony::BodyPose::finger): each joint past the knuckle further along its bone. By side, finger and joint.
+	FBoneReference Fingers[2][4][3];
 	bool bHarpyFeet = false;
 	float ToesForwardCm = 0.0f;  // how much further ahead of the ankle than a human's the raised foot's toes stand
 	float ClawBehindCm = 1.0f;   // how far behind the ankle the back claw meets the ground

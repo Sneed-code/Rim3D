@@ -563,6 +563,7 @@ struct SaveEntity {
     std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
     std::optional<CraftFare> fare;          // section "workFlights"
     std::optional<Stranded> stranded;       // section "workFlights"
+    std::optional<Wings> wings;             // section "wings"
     std::optional<RunDown> runDown;         // section "thrown"
     std::optional<Checked> checked;         // section "thrown"
     std::optional<Perch> perch;             // section "parkour"
@@ -660,6 +661,8 @@ struct SavePlants {
 // The rock layer as parallel lists, one entry per rock or ore cell in cell order (format 10 on).
 // Rock cells missing from it were mined.
 struct SaveMineables {
+    bool cavesKept = false;         // section "caves": with the lair's walls and what stands in caves, and their scars
+    std::map<int, uint8_t> scars;
     std::vector<std::string> defs;  // defNames of the rock and ore Things defs, in the order first met
     std::vector<uint32_t> cells;    // cell index in the map
     std::vector<uint32_t> defIndex;  // into `defs`
@@ -5739,7 +5742,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("y", p.y);
             ar.value("level", p.level);
             ar.value("at", p.at);
-            ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && p.bit <= kSeveredHead, "the save file has an impossible severed piece");
+            ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && (p.bit <= kSeveredHead || (p.bit & kSeveredWings) != 0), "the save file has an impossible severed piece");
         });
     });
     ar.section("godMode", 2, [&] {  // god mode for testing (docs/design/god-mode.md)
@@ -6156,6 +6159,18 @@ void saveSections(Ar& ar, SaveData& d) {
                            std::isfinite(g.z + g.lift + g.vx + g.vy + g.vz + g.air + g.sink + g.yaw + g.bank + g.lean + g.open) &&
                            std::isfinite(g.wantX + g.wantY + g.wantLean + g.goalX + g.goalY + g.goalZ + g.openBelow),
                        "the save file has a bad glider");
+        });
+    });
+
+    ar.section("wings", 1, [&] {  // wings hurt or torn off (docs/design/flight.md "Losing a wing")
+        saveParts(ar, "wings", e, &SaveEntity::wings, [&](Wings& w) {
+            ar.value("leftHurt", w.hurt[0]);
+            ar.value("rightHurt", w.hurt[1]);
+            ar.value("leftLost", w.lost[0]);
+            ar.value("rightLost", w.lost[1]);
+            ar.value("hurtAt", w.hurtAt);
+            ar.value("hits", w.hits);
+            ar.require(std::isfinite(w.hurt[0]) && std::isfinite(w.hurt[1]) && w.hurt[0] >= 0.0f && w.hurt[1] >= 0.0f, "the save file has bad wings");
         });
     });
     ar.section("nests", 1, [&] {  // nests of a people that lives on the map (docs/design/harpies.md)
@@ -6617,6 +6632,23 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("nextHatch", s.nextHatch);
         ar.value("nextCall", s.nextCall);
         ar.list("brood", s.brood, [&](Entity& member) { ar.value(nullptr, member); });
+    });
+    ar.section("caves", 1, [&] {  // what blasts and picks did underground (docs/design/insect-lair.md "Everything breaks")
+        std::vector<int> cells;
+        std::vector<int> amounts;
+        for (const auto& [cell, amount] : d.mineables.scars) {
+            cells.push_back(cell);
+            amounts.push_back(amount);
+        }
+        ar.value("kept", d.mineables.cavesKept);
+        ar.list("cells", cells, [&](int& v) { ar.value(nullptr, v); });
+        ar.list("scars", amounts, [&](int& v) { ar.value(nullptr, v); });
+        ar.require(cells.size() == amounts.size(), "the save file's cave scars don't match");
+        d.mineables.scars.clear();
+        for (size_t i = 0; i < std::min(cells.size(), amounts.size()); ++i) {
+            ar.require(amounts[i] > 0 && amounts[i] <= 255, "the save file has a bad cave scar");
+            d.mineables.scars[cells[i]] = static_cast<uint8_t>(std::clamp(amounts[i], 0, 255));
+        }
     });
     ar.section("danger", 1, [&] {  // each side's danger map (docs/design/danger-paths.md)
         ar.value("changes", d.danger.changes);
@@ -7346,6 +7378,10 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Stranded* stranded = reg.try_get<Stranded>(e)) {
         out.stranded = *stranded;
+    }
+
+    if (const Wings* wings = reg.try_get<Wings>(e)) {
+        out.wings = *wings;
     }
     if (const RunDown* runDown = reg.try_get<RunDown>(e)) {
         out.runDown = *runDown;
@@ -8194,6 +8230,10 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.stranded) {
         reg.emplace<Stranded>(entity, *e.stranded);
     }
+
+    if (e.wings) {
+        reg.emplace<Wings>(entity, *e.wings);
+    }
     if (e.runDown) {
         reg.emplace<RunDown>(entity, *e.runDown);
     }
@@ -8601,6 +8641,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.plants.ageHours.push_back(r.ageHours);
         d.plants.damage.push_back(r.damage);
     }
+    d.mineables.cavesKept = true;
+    d.mineables.scars = sim.map_.scars();
     std::vector<uint32_t> rockIndexOf(sim.defs_->size(), UINT32_MAX);
     for (const MineableRecord& r : sim.mineables_->records()) {
         if (rockIndexOf[r.def.value] == UINT32_MAX) {
@@ -8937,8 +8979,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             const DefId def = sim.defs_->idOf("Things", d.mineables.defs[d.mineables.defIndex[i]]);
             records.push_back(MineableRecord{static_cast<int>(d.mineables.cells[i]), def, static_cast<uint16_t>(d.mineables.hitPoints[i])});
         }
-        if (!sim.mineables_->restore(records)) {
+        if (!sim.mineables_->restore(records, d.mineables.cavesKept)) {
             error = "the save has rock the data files can't place";
+            return false;
+        }
+        if (!sim.map_.restoreScars(d.mineables.scars)) {
+            error = "the save has a cave scar off the map";
             return false;
         }
     }

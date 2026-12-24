@@ -65,7 +65,7 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
 		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"),
 	};
 
@@ -410,6 +410,16 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// The races' own bodies (docs/design/races.md; sneed 2026-12-23: a tick box, to compare with the old looks): at once.
+	{
+		bool bRaces = GfxGetInt(TEXT("Pawns.RaceLooks"), 1) != 0;
+		if (ImGui::Checkbox("New race looks: drow, orcoid, impid and the rest (untick for the old ones)##Gfx", &bRaces))
+		{
+			GfxSetInt(TEXT("Pawns.RaceLooks"), bRaces ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
 	// Faraway bodies (docs/design/crowd-fps.md): off unless ticked, because a far body then moves in small steps.
 	{
 		bool bFarBodies = GfxGetInt(TEXT("Pawns.FarBodiesSlow"), 0) != 0;
@@ -428,12 +438,19 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			bChanged = true;
 		}
 	}
-	// How a harpy flies (docs/design/flight.md "Soft flight"); off is the first flight exactly.
+	// How a harpy flies (docs/design/flight.md "Soft flight", "Fluid flight"); each is kept exactly as it was made.
 	{
-		bool bSoftFlight = GfxGetInt(SoftFlightVariable, 1) != 0;
-		if (ImGui::Checkbox("Softer harpy flight (slower wing beats that roll like a wave; untick for the first version)##Gfx", &bSoftFlight))
+		int32 FlightStyle = FMath::Clamp(GfxGetInt(SoftFlightVariable, 2), 0, 2);
+		ImGui::TextUnformatted("Harpy flight:");
+		ImGui::SameLine();
+		bool bFlightStyle = GfxRadio("First##GfxFlight", FlightStyle, 0);
+		ImGui::SameLine();
+		bFlightStyle |= GfxRadio("Soft##GfxFlight", FlightStyle, 1);
+		ImGui::SameLine();
+		bFlightStyle |= GfxRadio("Most fluid##GfxFlight", FlightStyle, 2);
+		if (bFlightStyle)
 		{
-			GfxSetInt(SoftFlightVariable, bSoftFlight ? 1 : 0);
+			GfxSetInt(SoftFlightVariable, FlightStyle);
 			bChanged = true;
 		}
 	}
@@ -466,7 +483,8 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
 		GfxSetInt(SkinDetailVariable, 1);
 		GfxSetInt(TEXT("Pawns.BodyBuilds"), 1);
-		GfxSetInt(SoftFlightVariable, 1);
+		GfxSetInt(SoftFlightVariable, 2);
+		GfxSetInt(TEXT("Pawns.RaceLooks"), 1);
 		for (const FGfxGroundPart& Part : GfxGroundParts)
 		{
 			GfxSetInt(Part.Variable, Part.Default);
