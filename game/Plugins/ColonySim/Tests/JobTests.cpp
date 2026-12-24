@@ -88,7 +88,7 @@ TEST_CASE("Jobs: work types come from the data in Work tab order, and new worker
     JOBS_REQUIRE(DefDatabase::loadDirectory(COLONY_DATA_DIR, *defs, errors));
     Sim sim(SimSettings{5, 32, 0, 0, true}, defs);
     const auto& types = sim.jobs().workTypes();
-    JOBS_REQUIRE(types.size() == 20);
+    JOBS_REQUIRE(types.size() == 21);
     CHECK(types.front().defName == "Firefighter");
     CHECK(types.back().defName == "Research");
     for (size_t i = 1; i < types.size(); ++i) {

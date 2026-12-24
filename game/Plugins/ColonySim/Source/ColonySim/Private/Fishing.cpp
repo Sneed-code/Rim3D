@@ -854,8 +854,11 @@ bool FishingSystem::restore(const FishingSaved& saved, std::string& error) {
         }
     }
     filled_ = false;
-    fill();  // a game from before there was fishing: its waters are full
-    if (saved.labels.empty() || !filled_) {
+    if (saved.labels.empty()) {
+        return true;  // a new game's first moment, or a game from before there was fishing: the first step fills its waters
+    }
+    fill();
+    if (!filled_) {
         return true;
     }
     // The waters as they were drawn that day, which the ground may have left behind since (they are drawn again at midnight).
