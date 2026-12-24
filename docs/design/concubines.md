@@ -91,18 +91,40 @@ Those at work go on working while she plays or pours. Save section `attendants` 
   2.2% of frames over, limit 2%), and the hands' reach starts with a jerk. Not seen in Unreal.
 - **Music: the ukulele, seated** (`PlayForThem`, the `Guitar` clip and the `Ukulele` tool, both already in the game). She takes a free
   chair or stool within `sitRange` (7 m); without one she stands and no clip plays. A clip of playing it standing is on the filming list.
-- **Lying down needs its clips**: a back massage and a calf massage on the table, getting on and off it. The motion capture thread has
-  the list. The client stays covered by the sheet; she works over cloth.
+- **At a chair with a back** (dining chair) whoever gives it stands behind the back; at a stool on any side.
+- **On a bed**: `Motions` `BackRubBed`, `LegRubBed` (on the front), `ArmStretchBed`, `LegStretchBed` (on the back). See below.
+
+### Massage for everyone
+
+sneed 2026-12-24: anybody may give one, on a chair by chance or on a bed; the two need not be lovers. Plain and non-sexual: the
+client is covered, the other is dressed, hands stay off private areas.
+
+- `Interactions` `FriendlyMassage`: comes up like small talk between two **free adults** who both think at least 20 of each other,
+  both idle, with a place for it within 15 m. Seldom (weight 0.03, and only once the last lift has worn off).
+- It gives the same **10% faster work for 7 days**, but its mood and rest are weaker: `quality` 0.6 of a trained hand's. Whoever
+  holds the concubine role gives none by chance: it is part of that work, longer and better.
+- Never slaves, prisoners, guests or anyone under 18. Service `casual` in `Rules/AttendantRules.json`, last in the list because saves
+  hold its number.
+- **Places** (`seats`, best first): the role uses the table, the client's own bed, a stool, a dining chair; friends a stool or a
+  chair first. `ownBed` is a bed they own, 0.35 to 0.75 m high, no bunk, nobody else asleep in it.
+- **Front or back** goes by the side: the other is always at the client's own left, so at the bed's local +x side they lie on the
+  front, at -x on the back. With room on both sides it changes from day to day. No mirrored clips needed.
+- On a bed the other **kneels on the mattress beside** the client (`leadKneels`); at the table they stand. Several motions for the same
+  place are taken in turn, 10 real seconds each at 1x.
+- **Beds and the table switch themselves on**: a place counts only once there is a motion for it. The takes stand in `MotionTakes`
+  with 0 seconds, which means "still to be filmed". `game_prep.py --register` gives them their length; then put the measured
+  `apart`, `alongHead` and the turns into `Motions.json`. `ConcubineTests` plays them all with made-up lengths.
+- Clips, giver A and client B: `PairBackRubBed`, `PairLegRubBed`, `PairArmStretchBed`, `PairLegStretchBed`, `PairBackRubTable`, `PairShouldersTable`.
+- Job titles (branch xsjp30) must not count a friend's massage as work of the concubine role.
 
 ### The massage table
 
 `MassageTable` (Things/Massage.json), 1 x 2 cells: 1.90 x 0.70 m, the padding 0.72 m high, head end to the north, face rest there.
 Our own model (`tools/massage_table/table.py`, painted by `tools/lab_grave/make.py`; `solids.py` measures its shape, `look.py`
-renders it). **It is not in the build menu**, and no massage uses it, until the lying clips are there. Then:
+renders it). **It is not in the build menu** until its clips are there. Then:
 
-1. `designationCategory` `Furniture` on the def, and its line out of `tools/check_sources.py` EXCEPTIONS;
-2. `"seats": ["MassageTable", "Stool"]` on the massage in `Rules/AttendantRules.json` (the code already finds her place beside it);
-3. a `Motions` def like `ShoulderRub` with `anchor` `bed` and `at` `MassageTable`, and the takes registered with `game_prep.py --register`.
+1. register the takes (above); the massage uses it by itself;
+2. give the def its `designationCategory` and take its line out of `tools/check_sources.py`.
 
 ## Save
 

@@ -23,8 +23,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace colony;
@@ -52,9 +56,44 @@ std::shared_ptr<const DefDatabase> concDefs() {
     return defs;
 }
 
+// The same, as if the clips still to be filmed (MotionTakes of 0 seconds) were in: the bed and table massages need no code then.
+std::shared_ptr<const DefDatabase> concFilmedDefs() {
+    static const std::shared_ptr<const DefDatabase> defs = [] {
+        namespace fs = std::filesystem;
+        const auto textOf = [](const fs::path& file) {
+            std::ifstream in(file, std::ios::binary);
+            std::stringstream text;
+            text << in.rdbuf();
+            return text.str();
+        };
+        const fs::path root = fs::path(COLONY_DATA_DIR);
+        std::vector<fs::path> files;
+        for (const auto& entry : fs::recursive_directory_iterator(root / "defs")) {
+            if (entry.is_regular_file() && entry.path().extension() == ".json") {
+                files.push_back(entry.path());
+            }
+        }
+        std::sort(files.begin(), files.end());
+        std::vector<DefSource> sources;
+        for (const fs::path& file : files) {
+            std::string body = textOf(file);
+            const std::string unfilmed = "\"seconds\": 0,";
+            for (size_t at = body.find(unfilmed); file.filename() == "MotionTakes.json" && at != std::string::npos; at = body.find(unfilmed)) {
+                body.replace(at, unfilmed.size(), "\"seconds\": 8,");
+            }
+            sources.push_back(DefSource{file.parent_path().filename().string(), file.filename().string(), body});
+        }
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::build(sources, textOf(root / "tuning.json"), *db, errors);
+        return std::shared_ptr<const DefDatabase>(db);
+    }();
+    return defs;
+}
+
 // A man and two women side by side, awake, who chat only when a test says so.
 struct ConcWorld {
-    Sim sim{SimSettings{5, 48, 0, 0, true}, concDefs()};
+    Sim sim;
     Entity man = kNoEntity, woman = kNoEntity, second = kNoEntity;
 
     Entity add(CellPos cell, bool female, int age = 25) {
@@ -69,7 +108,7 @@ struct ConcWorld {
         }
         return pawn;
     }
-    explicit ConcWorld(int herAge = 25) {
+    explicit ConcWorld(int herAge = 25, std::shared_ptr<const DefDatabase> defs = concDefs()) : sim(SimSettings{5, 48, 0, 0, true}, std::move(defs)) {
         man = add(CellPos{20, 20, 0}, false);
         woman = add(CellPos{21, 20, 0}, true, herAge);
         second = add(CellPos{22, 20, 0}, true);
@@ -486,4 +525,249 @@ TEST_CASE("Concubine role: she plays the ukulele on a free chair nearby") {
         }
     }
     CHECK(played);
+}
+
+namespace {
+
+// The world stepped until `giver` shows the motion for two; then what each of them shows.
+bool concMassageShows(ConcWorld& w, Entity giver, MotionView& lead, MotionView& on, int steps = 1500) {
+    Snapshot snap;
+    for (int i = 0; i < steps; ++i) {
+        w.sim.step();
+        w.sim.writeSnapshot(snap);
+        const ThingView* hers = snap.find(giver);
+        if (hers == nullptr || hers->motion < 0) {
+            continue;
+        }
+        lead = snap.motions[static_cast<size_t>(hers->motion)];
+        const ThingView* his = lead.with != kNoEntity && lead.def.valid() ? snap.find(lead.with) : nullptr;
+        if (his != nullptr && his->motion >= 0) {
+            on = snap.motions[static_cast<size_t>(his->motion)];
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+TEST_CASE("Massage: two free friends, no role and no romance, on a stool") {
+    ConcWorld w;
+    AttendantSystem& a = w.sim.attendants();
+    entt::registry& reg = w.sim.things().registry();
+    for (const Entity pawn : {w.man, w.woman, w.second}) {
+        reg.emplace_or_replace<PawnLooks>(pawn);
+    }
+    std::string error;
+    CHECK_FALSE(w.sim.social().interact(w.man, w.woman, "FriendlyMassage", -1, error));  // nowhere to sit
+    w.sim.things().spawn("Stool", CellPos{24, 22, 0});
+    CONC_REQUIRE(w.sim.social().interact(w.man, w.woman, "FriendlyMassage", -1, error));  // a man may give one as well
+    CHECK(reg.get<Worker>(w.man).job.type == JobType::Attend);
+    MotionView lead;
+    MotionView on;
+    CONC_REQUIRE(concMassageShows(w, w.man, lead, on));
+    CHECK(lead.def == concDefs()->idOf("Motions", "ShoulderRub"));
+    const float began = lead.sync;
+    w.sim.stepMany(60);
+    CONC_REQUIRE(concMassageShows(w, w.man, lead, on));
+    CHECK(lead.sync > began + 1.5f);  // the hands move all through it
+    const SaveLoadResult result = loadSim(saveSim(w.sim), concDefs());
+    CONC_REQUIRE(result.sim != nullptr);
+    CHECK(result.sim->stateHash() == w.sim.stateHash());
+    for (int i = 0; i < 2000 && a.workSpeedFactor(w.woman) <= 1.0f; ++i) {
+        w.sim.step();
+    }
+    CHECK(a.workSpeedFactor(w.woman) == doctest::Approx(1.1f));
+    CHECK(reg.get<Attended>(w.woman).until - w.sim.time().seconds > 7 * kSecondsPerDay - 60);
+    CHECK(w.sim.social().partners(w.woman).empty());
+    // Not again while it lasts, from nobody.
+    w.sim.stepMany(5);
+    CHECK_FALSE(w.sim.jobs().massageFits(w.man, w.woman));
+    CHECK_FALSE(w.sim.jobs().massageFits(w.second, w.woman));
+    CHECK(a.workSpeedFactor(w.man) == doctest::Approx(1.0f));
+}
+
+TEST_CASE("Massage: free adults who get on, nobody else") {
+    ConcWorld w;
+    entt::registry& reg = w.sim.things().registry();
+    w.sim.things().spawn("Stool", CellPos{24, 22, 0});
+    const auto fits = [&w] { return w.sim.jobs().massageFits(w.man, w.woman) || w.sim.jobs().massageFits(w.woman, w.man); };
+    CHECK(fits());
+    reg.emplace<Slave>(w.woman);
+    CHECK_FALSE(fits());
+    reg.remove<Slave>(w.woman);
+    reg.emplace<Prisoner>(w.woman);
+    CHECK_FALSE(fits());
+    reg.remove<Prisoner>(w.woman);
+    reg.get<Colonist>(w.woman).age = 17;
+    CHECK_FALSE(fits());
+    reg.get<Colonist>(w.woman).age = 25;
+    CHECK(fits());
+    w.of(w.woman).memories.clear();
+    w.of(w.woman).memories.push_back(OpinionMemory{w.man, "test", -30.0f, w.sim.time().seconds + kSecondsPerDay});
+    CHECK_FALSE(fits());  // one of them would rather not
+    CHECK(w.sim.jobs().massageFits(w.man, w.second));
+    reg.emplace<ConcubineRole>(w.second);
+    CHECK_FALSE(w.sim.jobs().massageFits(w.second, w.man));  // that is her work, and better there
+    CHECK(w.sim.jobs().massageFits(w.man, w.second));
+}
+
+TEST_CASE("Massage: whoever does it as their work does it better than a friend") {
+    ConcWorld w;
+    const AttendantRules& rules = w.sim.attendants().rules();
+    const AttendantService* work = nullptr;
+    const AttendantService* friendly = nullptr;
+    for (const AttendantService& s : rules.services) {
+        work = s.name == "ServeMassage" ? &s : work;
+        friendly = s.name == "FriendlyMassage" ? &s : friendly;
+    }
+    CONC_REQUIRE(work != nullptr && friendly != nullptr);
+    CHECK(friendly->casual);
+    CHECK_FALSE(work->casual);
+    CHECK(friendly->quality < work->quality);
+    CHECK(friendly->rest < work->rest);
+    CHECK(friendly->workSpeed == work->workSpeed);
+    CHECK(friendly->liftHours == 168.0f);
+    // Beds and the table wait for their clips.
+    for (const AttendantService* s : {work, friendly}) {
+        CHECK(s->seats.size() == 2);
+        CHECK(std::all_of(s->seats.begin(), s->seats.end(), [](const AttendantSeat& seat) { return seat.kind.valid(); }));
+    }
+}
+
+TEST_CASE("Massage: at a chair with a back the other stands behind it") {
+    for (const int turned : {0, 1, 2, 3}) {
+        ConcWorld w;
+        for (const Entity pawn : {w.man, w.woman}) {
+            w.sim.things().registry().emplace_or_replace<PawnLooks>(pawn);
+        }
+        const Entity chair = w.sim.things().spawn("DiningChair", CellPos{24, 22, 0}, 1, static_cast<Rot4>(turned));
+        CONC_REQUIRE(chair != kNoEntity);
+        CONC_REQUIRE(w.sim.jobs().startMassage(w.woman, w.man));
+        MotionView lead;
+        MotionView on;
+        CONC_REQUIRE(concMassageShows(w, w.woman, lead, on));
+        CHECK(lead.def == concDefs()->idOf("Motions", "ShoulderRub"));
+        const Footprint& f = w.sim.things().registry().get<Footprint>(chair);
+        float x = 0.0f;
+        float y = 0.0f;
+        footprintPoint(f.rect(), 1, 1, f.rotation, 0.5f, -0.5f, x, y);
+        CHECK((x - on.x) * (lead.x - on.x) + (y - on.y) * (lead.y - on.y) > 0.4f);
+        CHECK(lead.faceX * on.faceX + lead.faceY * on.faceY > 0.95f);
+    }
+}
+
+TEST_CASE("Massage: on their own bed or the table, front or back, as soon as the clips are there") {
+    const std::shared_ptr<const DefDatabase> defs = concFilmedDefs();
+    const MotionBook book = MotionBook::read(*defs);
+    for (const char* kind : {"Bed", "DoubleBed", "MassageTable"}) {
+        for (int turned = 0; turned < 4; ++turned) {
+            for (const bool front : {true, false}) {
+                CAPTURE(kind);
+                CAPTURE(turned);
+                CAPTURE(front);
+                ConcWorld w(25, defs);
+                entt::registry& reg = w.sim.things().registry();
+                for (const Entity pawn : {w.man, w.woman, w.second}) {
+                    reg.emplace_or_replace<PawnLooks>(pawn);
+                }
+                const Entity bed = w.sim.things().spawn(kind, CellPos{25, 24, 0}, 1, static_cast<Rot4>(turned));
+                CONC_REQUIRE(bed != kNoEntity);
+                const Footprint f = reg.get<Footprint>(bed);
+                if (reg.all_of<Bed>(bed)) {
+                    if (f.sizeX == 2 && front) {
+                        w.sim.submit(AssignBedCommand{bed, w.second});  // his place is then the other one
+                    }
+                    w.sim.submit(AssignBedCommand{bed, w.man});
+                    w.sim.step();
+                }
+                // A wall along the side that would show the other of the two.
+                for (int k = 0; k < f.sizeY; ++k) {
+                    float x = 0.0f;
+                    float y = 0.0f;
+                    footprintPoint(f.rect(), f.sizeX, f.sizeY, f.rotation, front ? -0.5f : static_cast<float>(f.sizeX) + 0.5f,
+                                   static_cast<float>(k) + 0.5f, x, y);
+                    w.sim.things().spawn("Wall", CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0});
+                }
+                CAPTURE(jobTypeName(reg.get<Worker>(w.man).job.type));
+                CAPTURE(jobTypeName(reg.get<Worker>(w.woman).job.type));
+                CAPTURE(w.sim.attendants().casualFor(w.woman, w.man));
+                CAPTURE(reg.get<Position>(w.man).x);
+                CAPTURE(reg.get<Position>(w.man).y);
+                CONC_REQUIRE(w.sim.jobs().startMassage(w.woman, w.man));
+                MotionView lead;
+                MotionView on;
+                CONC_REQUIRE(concMassageShows(w, w.woman, lead, on));
+                const WorkMotion* motion = book.find(lead.def);
+                CONC_REQUIRE(motion != nullptr);
+                CHECK(motion->side == (front ? 1 : -1));
+                CHECK(on.def == lead.def);
+                const bool table = kind == std::string("MassageTable");
+                CHECK(motion->leadStands == table);
+                CHECK(motion->leadKneels != table);
+                CHECK(on.seatM > 0.3f);
+                CHECK(lead.seatM == doctest::Approx(table ? 0.0f : on.seatM));
+                float hx = 0.0f;
+                float hy = 0.0f;
+                float mx = 0.0f;
+                float my = 0.0f;
+                footprintPoint(f.rect(), f.sizeX, f.sizeY, f.rotation, 0.5f, static_cast<float>(f.sizeY), hx, hy);
+                footprintPoint(f.rect(), f.sizeX, f.sizeY, f.rotation, 0.5f, 0.0f, mx, my);
+                const float headX = (hx - mx) / static_cast<float>(f.sizeY);
+                const float headY = (hy - my) / static_cast<float>(f.sizeY);
+                // Their hips are turned as a sleeper's are, to the foot of the bed; the other is at their own left.
+                CHECK(on.faceX * headX + on.faceY * headY < -0.95f);
+                const float toX = lead.x - on.x;
+                const float toY = lead.y - on.y;
+                const float across = headX * toY - headY * toX;
+                CHECK(std::fabs(across) == doctest::Approx(motion->apart).epsilon(0.05));
+                CHECK((across < 0.0f) == front);
+                CHECK(w.sim.map().inBounds(CellPos{static_cast<int>(lead.x), static_cast<int>(lead.y), 0}));
+                // Another part of the body after a while, still the same side up.
+                if (!table) {
+                    const DefId first = lead.def;
+                    w.sim.stepMany(330);
+                    CONC_REQUIRE(concMassageShows(w, w.woman, lead, on));
+                    CHECK(lead.def != first);
+                    CHECK(book.find(lead.def)->side == (front ? 1 : -1));
+                }
+                for (int i = 0; i < 2000 && w.sim.attendants().workSpeedFactor(w.man) <= 1.0f; ++i) {
+                    w.sim.step();
+                }
+                CHECK(w.sim.attendants().workSpeedFactor(w.man) == doctest::Approx(1.1f));
+            }
+        }
+    }
+}
+
+TEST_CASE("Massage: waiting for it they lie down on the bed") {
+    const std::shared_ptr<const DefDatabase> defs = concFilmedDefs();
+    ConcWorld w(25, defs);
+    entt::registry& reg = w.sim.things().registry();
+    for (const Entity pawn : {w.man, w.woman}) {
+        reg.emplace_or_replace<PawnLooks>(pawn);
+    }
+    const Entity bed = w.sim.things().spawn("Bed", CellPos{21, 23, 0});
+    w.sim.submit(AssignBedCommand{bed, w.man});
+    w.sim.step();
+    CONC_REQUIRE(w.sim.jobs().startMassage(w.woman, w.man));
+    const DefId waits = defs->idOf("Motions", "LieAndWait");
+    Snapshot snap;
+    bool lay = false;
+    for (int i = 0; i < 300 && !lay; ++i) {
+        w.sim.step();
+        if (reg.get<Worker>(w.woman).job.walk == 0) {
+            reg.get<Worker>(w.woman).job.progress = 0.0f;
+        }
+        w.sim.writeSnapshot(snap);
+        const ThingView* his = snap.find(w.man);
+        lay = his != nullptr && his->motion >= 0 && snap.motions[static_cast<size_t>(his->motion)].def == waits;
+    }
+    CHECK(lay);
+    // Not in a bed someone sleeps in, nor a bedroll on the floor.
+    ConcWorld low(25, defs);
+    const Entity roll = low.sim.things().spawn("Bedroll", CellPos{25, 24, 0});
+    low.sim.submit(AssignBedCommand{roll, low.man});
+    low.sim.step();
+    CHECK_FALSE(low.sim.jobs().massageFits(low.woman, low.man));
 }

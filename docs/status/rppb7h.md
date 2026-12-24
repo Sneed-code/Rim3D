@@ -18,6 +18,10 @@ type: massage (10% faster work for 7 days), company, music, drinks, calming. Sim
 client, a chair for herself. The **massage table** is modelled and in the data, but not in the build menu until the clips of lying
 on it are filmed; what to do then is in the design doc, "The massage table".
 
+**Massage for everyone** (sneed 2026-12-24): two free adults who get on may give one another a massage by chance, on a stool or dining
+chair. The full-body massage on a bed or the table is built and tested with made-up clip lengths; it starts by itself when the six
+clips are registered. New anchor `OnBed` (kneels on the mattress) in `PawnActor.cpp`. Fixed: the massage's hands stood still for most of it.
+
 Before its PC test: copy Mocap/clean/PairShoulderRubA and B to `game\Saved\Mocap`, and the project files' `rppb7h/models/MassageTable`
 to `Rim3D_Codex`. To look at in Unreal: her hands on the shoulders, the seat's height, the ukulele in her hands.
 
