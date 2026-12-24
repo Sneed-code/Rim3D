@@ -143,7 +143,7 @@ class Lessons:
             for m in re.finditer(r"\b(class|struct)\s+(COLONY_API\s+)?(?:alignas\([^)]*\)\s*)?([A-Z]\w*)\s*(?:final\s*)?(?::[^;{]*)?\{", text):
                 end = bodyEnd(text, m.end() - 1)
                 inside.append((m.start(), end))
-                for d in re.finditer(r"(?:^|[;{}:])\s*((?:\[\[\w+\]\]\s*)?[\w:<>,&*\s]*?[\s&*])(\w+)\s*\([^;{}]*\)[^;{}()]*;", text[m.end():end]):
+                for d in re.finditer(r"(?:^|(?<=[;{}])|(?<=[^:]:)(?!:))\s*((?:\[\[\w+\]\]\s*)?[\w:<>,&*\s]*?[\s&*])(\w+)\s*\([^;{}]*\)[^;{}()]*;", text[m.end():end]):
                     name = d.group(2)
                     count.setdefault(name, set()).add(m.group(3))
                     if not m.group(2) and "COLONY_API" not in d.group(1) and (m.group(3), name) in defined:
