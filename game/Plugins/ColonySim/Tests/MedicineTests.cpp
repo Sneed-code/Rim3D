@@ -902,9 +902,10 @@ TEST_CASE("Medicine: somebody starving with bruises eats before tending itself, 
         CAPTURE(bleeds);
         Sim sim = medSim();
         const Entity pawn = medColonist(sim, CellPos{10, 10, 0});
+        sim.things().registry().get_or_emplace<Colonist>(pawn);  // only colonists tend themselves
         sim.things().spawn("MealSimple", CellPos{16, 10, 0}, 1);
         sim.step();
-        medHit(sim, pawn, bleeds ? "Cut" : "Blunt", bleeds ? 15.0f : 6.0f, "right arm");  // 70% of the arm: it bleeds
+        medHit(sim, pawn, bleeds ? "Cut" : "Blunt", bleeds ? 25.0f : 6.0f, "torso");
         sim.health().refresh(pawn);
         sim.things().registry().get<Needs>(pawn).food = 0.02f;
         const auto doing = [&](JobType type) { return sim.things().registry().get<Worker>(pawn).job.type == type; };
