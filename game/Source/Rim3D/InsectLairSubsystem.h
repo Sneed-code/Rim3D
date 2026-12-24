@@ -13,7 +13,7 @@ class UPointLightComponent;
 class UProceduralMeshComponent;
 class USimSubsystem;
 class UStaticMesh;
-namespace colony { class InsectLair; class Sim; }
+namespace colony { class InsectLair; class Map; class Sim; }
 struct FLairBlockBuild;
 
 /** What the insect lair has drawn (smoke test `insectlair`). */
