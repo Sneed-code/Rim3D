@@ -2335,6 +2335,9 @@ void saveColonist(Ar& ar, Colonist& c) {
     ar.text("lastName", c.lastName);
     ar.value("female", c.female);
     ar.value("age", c.age);
+    if constexpr (Ar::kReading) {
+        c.age = std::max(kAdultAge, c.age);
+    }
     ar.text("childhood", c.childhood);
     ar.text("adulthood", c.adulthood);
     ar.list("traits", c.traits, [&](TraitRecord& t) {

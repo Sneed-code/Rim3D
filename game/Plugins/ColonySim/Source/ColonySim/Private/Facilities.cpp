@@ -670,7 +670,7 @@ bool Facilities::canUse(Entity building, Entity pawn, std::string& why) const {
                 why = "choose a cycle first";
                 return false;
             }
-            if (f.mode == "age" && (colonist == nullptr || colonist->age <= static_cast<int>(num(building, "youngest", 21.0)))) {
+            if (f.mode == "age" && (colonist == nullptr || colonist->age <= std::max(kAdultAge, static_cast<int>(num(building, "youngest", 21.0))))) {
                 why = "as young as the pod can make them";
                 return false;
             }
@@ -1218,7 +1218,7 @@ void Facilities::sculpt(Entity building, Entity pawn, const std::string& mode) {
         }
     } else if (mode == "age") {
         if (Colonist* c = reg.try_get<Colonist>(pawn)) {
-            c->age = std::max(static_cast<int>(num(building, "youngest", 21.0)), c->age - 1);
+            c->age = std::max({kAdultAge, static_cast<int>(num(building, "youngest", 21.0)), c->age - 1});
         }
     } else if (mode == "pleasure" && links_.mood != nullptr) {
         links_.mood->remember(pawn, "BiosculpterPleasure", time_.seconds);

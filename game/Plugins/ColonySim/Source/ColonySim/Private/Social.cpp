@@ -103,7 +103,7 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
     r.stackLimit = std::max(1, static_cast<int>(rules->integer("stackLimit", r.stackLimit)));
     r.kindWordsMoodBelow = socFloat(*rules, "kindWordsMoodBelow", r.kindWordsMoodBelow);
     r.romanceOpinionScale = std::max(1.0f, socFloat(*rules, "romanceOpinionScale", r.romanceOpinionScale));
-    r.adultAge = static_cast<int>(rules->integer("adultAge", r.adultAge));
+    r.adultAge = std::max(kAdultAge, static_cast<int>(rules->integer("adultAge", r.adultAge)));
     r.fightChance = socFloat(*rules, "fightChance", r.fightChance);
     r.fightPain = socFloat(*rules, "fightPain", r.fightPain);
     r.fightBloodLoss = socFloat(*rules, "fightBloodLoss", r.fightBloodLoss);

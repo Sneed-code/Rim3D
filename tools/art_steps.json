@@ -472,6 +472,14 @@
       "run": [{"commandlet": "BirdArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "child-art", "cacheDirs": ["game/Content/Rim3D/Generated/Children"],
+      "what": "The four children of Thalassa with their movements (docs/design/town-children.md)",
+      "inputs": ["assets/town_children.json", "game/Source/Rim3DEditor/ChildArtCommandlet.cpp"],
+      "raw": ["assets/raw/children"],
+      "makes": ["game/Content/Rim3D/Generated/Children"],
+      "run": [{"commandlet": "ChildArt", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "pawn-looks",
       "what": "MetaHuman body looks",
       "run": [{"commandlet": "PawnLooks", "args": ["-nullrhi"]}]

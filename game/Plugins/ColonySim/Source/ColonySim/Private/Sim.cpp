@@ -18,6 +18,7 @@
 #include "ColonySim/Sites.h"
 #include "ColonySim/Arena.h"
 #include "ColonySim/CityGround.h"
+#include "ColonySim/TownChildren.h"
 #include "ColonySim/TransportPods.h"
 
 #include "ColonySim/Animals.h"
@@ -1371,6 +1372,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     arena_ = std::make_unique<ArenaSystem>(*things_, map_, *trade_, *fighters_, *health_, *melee_, *defs_, time_);
     if (city_) {
         arena_->setSpots(city_->arena);
+        children_ = std::make_unique<TownChildren>(*things_, map_, *trade_, *defs_, time_, splitMix64(settings.seed ^ 0x6368696C64ULL));
+        children_->setCity(*city_);
     }
     melee_->setPulled([this](Entity attacker, Entity victim) { return arena_->bout(attacker, victim); });
     melee_->setEventLog(&events_);
@@ -4880,6 +4883,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         oil_->stepBlasts((static_cast<uint64_t>(rng_.next()) << 32) | rng_.next());  // drums, tanks and gas pipes that were hit
     }
     { SimLap lap(profile_, "arena"); arena_->step(events_, eventsBefore); }  // the pit counts this step's blows
+    if (children_) {
+        SimLap lap(profile_, "townChildren");
+        children_->step(events_, eventsBefore);
+    }
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     if (fire_->count() > 0 && time_.steps % 15 == 0) {
         animals_->fearFire(fire_->all());  // and flames (animal-ways.md)
@@ -6954,6 +6961,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.visits.push_back(std::move(view));
     }
     arena_->view(out.arena);
+    if (children_) {
+        children_->view(out.children);
+    } else {
+        out.children.clear();
+    }
     out.severedPieces.clear();
     for (const SeveredPiece& p : health_->severedPieces()) {
         SeveredPieceView view;
