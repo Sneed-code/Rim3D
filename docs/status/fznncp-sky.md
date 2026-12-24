@@ -27,5 +27,7 @@ Fixed, each with a test:
 15. A road or railway cut through a mountain got its rock roof back after loading.
 16. What the player set by hand for the main character's work was forgotten when saving while they were on another map.
 17. The old holders of a claimed place came to take it back in the middle of another attack.
+18. In its first second a loaded game took the time to be zero for fires, climbs and aircraft, so it could go its own way from there.
+19. A bed's owner destroyed in the same second as the save made the loaded game look different (the check only).
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
