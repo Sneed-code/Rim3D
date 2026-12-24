@@ -886,6 +886,7 @@ struct SaveData {
     AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
     FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
+    std::vector<std::pair<int, float>> decks;  // section "decks": bridge cells and the height each deck lies at (roads-bridges.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -6723,6 +6724,13 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad fast travel point");
         });
     });
+    ar.section("decks", 1, [&] {  // a bridge stays as high as it was built, whatever was dug or drained round it since (roads-bridges.md)
+        ar.list("decks", d.decks, [&](std::pair<int, float>& k) {
+            ar.value("cell", k.first);
+            ar.value("height", k.second);
+            ar.require(k.first >= 0 && std::isfinite(k.second), "the save file has a bad bridge deck");
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -8718,6 +8726,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     std::sort(d.devSpawned.begin(), d.devSpawned.end());
     d.dev = sim.dev_;
     d.fastTravel = sim.fastTravel_;
+    d.decks = sim.map_.decks();
     d.roads = sim.roads_->save();
     for (const auto [e, part] : sim.things_->registry().view<const PowerPart>().each()) {
         if (part.watts != 0.0) {
@@ -9018,6 +9027,14 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             const CellPos at = cellOf(*e.position);
             error = "the save has a building that no longer fits on the map: " + (e.thing ? e.thing->def : std::string("?")) + " at " +
                     std::to_string(at.x) + ", " + std::to_string(at.y) + ", level " + std::to_string(at.level);
+            return false;
+        }
+    }
+
+    // The bridges lie again: each deck at the height it had, not at the one it would be built at today.
+    for (const auto& [cell, height] : d.decks) {
+        if (!sim.map_.restoreDeck(cell, height)) {
+            error = "the save has a bridge deck off the map";
             return false;
         }
     }

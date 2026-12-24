@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -621,6 +622,10 @@ public:
     // (Railway.cpp). Set again when a game loads, before its bridges are.
     void setDeckHeight(CellPos c, float metres);
     void clearDeck(CellPos c);
+    // Every deck (ground cell by index, height in metres) for a save, and one put back at its height once its bridge stands
+    // again. A deck keeps the height it was built at when the ground or the water beside it changes later. False off the map.
+    std::vector<std::pair<int, float>> decks() const;
+    bool restoreDeck(int cell, float metres);
     // Ground cells (by index) whose deck went since the last call, in order; the sim drops what stood on them.
     std::vector<uint32_t> takeLostDecks();
     size_t deckCount() const { return deckCount_; }
