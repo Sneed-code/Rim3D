@@ -175,6 +175,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
 
     // Its herd mates run.
     if (a.herd != 0) {
+        std::vector<Entity> mates;
         for (const auto [mate, ma, mp] : reg.view<Animal, const Position>().each()) {
             if (mate == victim || reg.all_of<Mount>(mate) || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
                 ma.mode == AnimalMode::Chase || ma.mode == AnimalMode::Fight || fightDead(reg, mate) ||
@@ -183,8 +184,12 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
             }
             const Kind* mk = kindOf(mate);
             if (mk != nullptr && ma.started && !mk->predator) {
-                startFlee(mate, ma, *mk, ax, ay, rng);
+                mates.push_back(mate);
             }
+        }
+        std::sort(mates.begin(), mates.end());  // they roll the same dice one after another
+        for (const Entity mate : mates) {
+            startFlee(mate, reg.get<Animal>(mate), *kindOf(mate), ax, ay, rng);
         }
     }
 
@@ -905,6 +910,7 @@ bool AnimalSystem::feastStep(Entity e, Animal& a, const Kind& kind, int64_t now)
                 }
             }
         }
+        std::sort(mates.begin(), mates.end());  // with too little for all, who eats must not hang on the order they are kept in
         // Each eats what it can hold; what is left stays there for the next (wildlife.md).
         const float all = meatNutritionOf(corpse);
         Animal& body = reg.get<Animal>(corpse);
