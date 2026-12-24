@@ -450,6 +450,11 @@ bool OutlandSystem::guide(Entity pawn, Outing& o, float tx, float ty, float spee
     if (d < 1.0e-4f || stepLen <= 0.0f) {
         return true;
     }
+    if (!free(pos.x, pos.y)) {
+        // Set down right against something: nothing is open from there, it squeezes out first.
+        o.follow = 0;
+        return steer(pawn, tx, ty, speed);
+    }
     const auto open = [&](float angle) {
         const float probe = std::max(stepLen, std::min(kOutlandProbeM, d));
         return free(pos.x + std::cos(angle) * stepLen, pos.y + std::sin(angle) * stepLen) &&
@@ -463,6 +468,19 @@ bool OutlandSystem::guide(Entity pawn, Outing& o, float tx, float ty, float spee
         return true;
     };
     const float base = std::atan2(dy, dx);
+    if (o.follow == 0) {
+        // What stands near by it goes round the shortest way, cell by cell. Only from a place with no way nearer to where it is
+        // going (a long wall, a lake, a bay in the rock) does it follow the thing's side, below.
+        bool clear = true;
+        for (float at = kOutlandLookStepM; at <= std::min(d, kOutlandLookM) && clear; at += kOutlandLookStepM) {
+            clear = free(pos.x + dx / d * at, pos.y + dy / d * at);
+        }
+        float ax = tx;
+        float ay = ty;
+        if (!clear && outlandWayRound(map_, pos, tx, ty, ax, ay)) {
+            return steer(pawn, tx, ty, speed);
+        }
+    }
     if (open(base) && (o.follow == 0 || d < o.hitM - 0.3f)) {
         o.follow = 0;
         o.turns = 0;
