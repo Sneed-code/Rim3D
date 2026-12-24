@@ -453,10 +453,6 @@ struct ThingView {
     uint8_t executionTemper = 0;     // ExecutionTemper: 0 begs, 1 defies, 2 says nothing
     bool executionLong = false;
     bool executionDone = false;
-    float executionX = 0.0f;         // on the killer: the spot the move is laid out from, and the way the victim's head points
-    float executionY = 0.0f;
-    float executionHeadX = 0.0f;     // 0, 0: still walking up to it
-    float executionHeadY = 0.0f;
     bool carryBedNear = false;
     // Humanlike pawns: their looks, Snapshot::looks[looks]; -1 for other things.
     int32_t looks = -1;

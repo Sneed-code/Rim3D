@@ -434,7 +434,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         // Working standing still, knocked down by a blast or stunned: it stays where it is. Others still steer around it.
         const float ride = ridePace_ ? ridePace_(a.entity) : -1.0f;  // on a mount: its pace
         const bool rides = ride >= 0.0f;
-        bool stays = rides ? mover.hold : mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse, OffPole, ExecutionVictim>(a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
+        bool stays = rides ? mover.hold : mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse, OffPole>(a.entity) || executionHolds(reg, a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
         float base = 0.0f;
         if (rides) {
             base = ride;

@@ -3344,12 +3344,6 @@ void UFightSubsystem::SpawnExecutionFx(colony::Entity Killer, colony::Entity Vic
 	FlashLight(At, FLinearColor(1.0f, 0.42f, 0.12f), FightLightIntensity * 0.8f, 350.0f);
 }
 
-void UFightSubsystem::SpawnExecutionShot(const FVector& Muzzle, const FVector& Direction)
-{
-	SpawnFlash(Muzzle, Direction, 22.0f, FLinearColor(1.0f, 0.72f, 0.38f));
-	FlashLight(Muzzle, FLinearColor(1.0f, 0.72f, 0.38f), FightLightIntensity);
-}
-
 void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Ground, const FVector& Direction)
 {
 	++GroundSlams;
@@ -3471,12 +3465,6 @@ void UFightSubsystem::SyncPawns()
 		// A pawn downed by its torso and awake crawls instead of going limp (body-health.md parts D and E).
 		// Carried (rescue, capture, X), even one that was crawling, it goes limp so it can ride over the shoulder
 		// (sneed 2026-12-07: carried pawns stayed glued in the crawl clip, spinning like a pinata).
-		// One that is being executed is held in the captured motion, dead or not, until its killer lets go: it eases out of the
-		// ragdoll itself, over the moment it is taken hold of (docs/design/executions.md).
-		if (View.executedBy != colony::kNoEntity && UExecutionSubsystem::IsPlaying(View))
-		{
-			continue;
-		}
 		const bool bDown = (View.downed && (!View.crawling || View.carriedBy != colony::kNoEntity)) || View.dead;
 		if (bDown && Actor->IsPunted())
 		{
@@ -3532,16 +3520,12 @@ void UFightSubsystem::SyncPawns()
 			{
 				Fling = Flung->Key * FightExecuteHeadSpeed + FVector(0.0, 0.0, FightExecuteHeadUp);
 			}
-			UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
+			const UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
 			if (Executions && Fling.IsNearlyZero())
 			{
 				Executions->GetFling(Piece.from, Fling);  // one put to death on the ground: the head drops, it isn't knocked off
 			}
 			ASeveredPieceActor* Thrown = From->SpawnSeveredPiece(Piece.bit, Fling.IsNearlyZero() ? nullptr : &Fling);
-			if (Thrown && Executions)
-			{
-				Executions->TakePiece(*Thrown, *From, Piece.from, Piece.bit);
-			}
 			SeveredPieces.Add(Piece.id, Thrown);
 			SeveredPiecesThrown += Thrown ? 1 : 0;
 		}

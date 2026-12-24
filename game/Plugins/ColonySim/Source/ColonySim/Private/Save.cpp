@@ -1801,6 +1801,9 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("headX", c.headX);
             ar.value("headY", c.headY);
             ar.value("onBack", c.onBack);
+            ar.value("ahead", c.ahead);
+            ar.value("right", c.right);
+            ar.value("height", c.height);
         } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
             ar.value("pawn", c.pawn);
             ar.value("aiming", c.aiming);
@@ -6952,24 +6955,21 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("steps", x.steps);
             ar.value("beat", x.beat);
             ar.value("killed", x.killed);
-            ar.value("dragged", x.dragged);
-            ar.value("feet", x.feet);
-            ar.value("bodyX", x.bodyX);
-            ar.value("bodyY", x.bodyY);
-            ar.value("headX", x.headX);
-            ar.value("headY", x.headY);
-            ar.value("dragX", x.dragX);
-            ar.value("dragY", x.dragY);
-            ar.value("grabX", x.grabX);
-            ar.value("grabY", x.grabY);
+            ar.value("standX", x.standX);
+            ar.value("standY", x.standY);
+            ar.value("faceX", x.faceX);
+            ar.value("faceY", x.faceY);
+            ar.value("hit", x.hit);
+            ar.value("speed", x.speed);
             ar.value("hurt", x.hurt);
             ar.require(static_cast<int>(x.phase) <= static_cast<int>(ExecutionPhase::Strike) && x.steps >= 0 && x.beat >= 0 && x.move >= -1 &&
-                           std::isfinite(x.bodyX) && std::isfinite(x.bodyY),
+                           std::isfinite(x.standX) && std::isfinite(x.standY) && std::isfinite(x.hit) && std::isfinite(x.speed),
                        "the save file has a bad execution");
         });
         saveParts(ar, "victim", e, &SaveEntity::executionVictim, [&](ExecutionVictim& x) {
             ar.value("by", x.by);
             ar.value("temper", x.temper);
+            ar.value("struck", x.struck);
             ar.require(static_cast<int>(x.temper) <= static_cast<int>(ExecutionTemper::Silent), "the save file has a bad execution");
         });
         saveParts(ar, "grudges", e, &SaveEntity::grudges, [&](Grudges& g) {
@@ -6982,6 +6982,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("headX", b.headX);
             ar.value("headY", b.headY);
             ar.value("onBack", b.onBack);
+            ar.value("ahead", b.ahead);
+            ar.value("right", b.right);
+            ar.value("height", b.height);
         });
     });
     ar.section("gearChoice", 1, [&] {  // weapon locks and kinds, self-tending, clothes' hidden owners (docs/design/gear-choice.md)

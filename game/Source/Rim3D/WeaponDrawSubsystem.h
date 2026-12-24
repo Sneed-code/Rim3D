@@ -465,10 +465,6 @@ private:
 	float ImpaleMiss = -1.0f;
 	bool FinisherPose(const ASimPawnActor& Actor, const colony::ThingView& View, const HoldDraw::FPoints& Points, float Size, FTransform& OutDrawn,
 					  FTransform& OutPinned, float& OutWeight);
-	/** The same through an execution (WeaponDrawExecution.cpp), and how much the other hand is on the weapon. */
-	bool ExecutionPose(const ASimPawnActor& Actor, const colony::ThingView& View, const HoldDraw::FPoints& Points, float Size, FTransform& OutDrawn,
-					   FTransform& OutPinned, float& OutWeight);
-	float ExecutionTwo = 0.0f;
 
 	void OnSimEvent(const colony::Event& Event);
 	void OnMeleeSwing(const colony::Event& Event);

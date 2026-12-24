@@ -1,5 +1,4 @@
 // The game's own no-clipping rule (Unclip.cpp) for check.py: bodies in, poses in, poses out.
-#include <cstdlib>
 #include <cmath>
 #include <vector>
 
@@ -12,8 +11,6 @@ struct Body {
     std::vector<Frame> rest;
     Rig rig;
     Solver solver;
-    unsigned fixed = 0;
-    double speed = 0.0;
 };
 Frame frameOf(const double* m) {  // 12 numbers: at, x, y, z
     return Frame{{m[0], m[1], m[2]}, {m[3], m[4], m[5]}, {m[6], m[7], m[8]}, {m[9], m[10], m[11]}};
@@ -69,22 +66,10 @@ int uc_tubes(const Body* b, int* bone, int* limb, double* tubes) {
     return n;
 }
 void uc_reset(Body* b) { b->solver.reset(); }
-// limbs: one bit a limb, its end stays where it is. speed: the fastest a joint is moved (m/s), 0 for the usual.
-void uc_fixed(Body* b, unsigned limbs, double speed) {
-    b->fixed = limbs;
-    b->speed = speed;
-}
 // jaws: 1 when held by some; lane: their way across, the gap, the way they open (3 each), the lips' distance.
 // pose: bones x 12, changed in place. others: n x 8. floor: 1 for the ground at z 0. out: before, after, moved, tests.
 void uc_step(Body* b, double* pose, const double* others, const unsigned char* trunk, int n, double share, int floor, double seconds, double* out, int jaws, const double* lane) {
     Tuning tuning;
-    tuning.fixed = b->fixed;
-    if (b->speed > 0.0) {
-        struggle(tuning);
-        if (const char* m = std::getenv("MARGIN")) {
-            tuning.margin = std::atof(m);
-        }
-    }
     tuning.gripped = jaws ? (lane[9] > 0.0 ? 0.985 : 0.96) : 0.0;
     tuning.lane = {lane[0], lane[1], lane[2]};
     tuning.gap = {lane[3], lane[4], lane[5]};

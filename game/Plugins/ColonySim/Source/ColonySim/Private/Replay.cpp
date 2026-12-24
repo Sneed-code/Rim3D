@@ -460,6 +460,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["headX"] = lies->headX;
         j["headY"] = lies->headY;
         j["onBack"] = lies->onBack;
+        j["ahead"] = lies->ahead;
+        j["right"] = lies->right;
+        j["height"] = lies->height;
         return j;
     }
     if (const auto* gait = std::get_if<SetGaitCommand>(&logged.command)) {
@@ -2580,7 +2583,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             BodyLiesCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
             if (!r.integer(j, "pawn", pawn, where) || !r.number(j, "headX", c.headX, where) || !r.number(j, "headY", c.headY, where) ||
-                !r.flag(j, "onBack", c.onBack, where)) {
+                !r.flag(j, "onBack", c.onBack, where) || !r.number(j, "ahead", c.ahead, where) ||
+                !r.number(j, "right", c.right, where) || !r.number(j, "height", c.height, where)) {
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);

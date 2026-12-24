@@ -18,7 +18,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | T | **jump** (sneed 2026-11-29, was Space) |
 | Mouse wheel click | the melee **thrust** (sneed 2026-11-29, its own thread) |
 | F (hold) | **interact**: pick up, mine, chop, harvest, build, sleep in a bed, and take a weapon lying in reach into your hands. Work reaches two cells; held on, it goes on to the next of the same kind in reach ([handson.md](handson.md)) |
-| X | beside a downed enemy: tap for a quick execution, hold for the long one. Anywhere else: put down what you hold |
+| X | beside a downed enemy with a two-handed sword: execute. Anywhere else: put down what you hold |
 | E | take the nearest weapon (within 8 m) |
 | Q | switch weapon |
 | R | reload |

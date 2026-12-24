@@ -4,34 +4,19 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Entity.h"
-#include "ColonySim/ExecutionFit.h"
-#include "ColonySim/Unclip.h"
-
-#include <vector>
 
 #include "ExecutionSubsystem.generated.h"
 
 class APlayerController;
-class ASeveredPieceActor;
 class ASimPawnActor;
 class USimSubsystem;
-namespace colony { struct Event; struct MotionView; struct ThingView; }
-
-/** Where one of the two is at this frame, between the sim's last two steps. */
-struct FExecutionPlace
-{
-	bool bKiller = false;
-	colony::Entity With = colony::kNoEntity;
-	const colony::MotionView* Motion = nullptr;
-	float Seconds = 0.0f;  // into the motion
-	float Yaw = 0.0f;
-};
+namespace colony { struct Event; struct ThingView; }
 
 /**
- * Executions on screen (sneed 2026-12-24, docs/design/executions.md): the sim says who kills whom, where both stand and how far
- * the move is (colony::Executions); the bodies play the captured pair of motions (ASimPawnActor), and this has what is between
- * them: the weapon's path through the victim (colony::execfit, the code the previews run), the blood, sparks and glow of each
- * moment, the head held up and tossed, the player's X key (a tap or a hold) and the camera that looks for a clear view.
+ * Executions on screen (sneed 2026-12-24, docs/design/executions.md): the sim says who kills whom and moves the killer to the spot
+ * where a whole recorded blow lands by itself (colony::Executions). Both bodies are drawn as always: the killer plays the blow as in
+ * any fight, the victim lies limp or crawls, and is physics' from the moment it dies. This tells the sim how the drawn bodies lie,
+ * and has the blood and the jolt as the blade lands, the player's X key (a tap or a hold) and the camera that looks for a clear view.
  *
  * Console: Execution.Camera 0 keeps the usual camera.
  */
@@ -47,19 +32,6 @@ public:
 	virtual TStatId GetStatId() const override;
 
 	static UExecutionSubsystem* Get(const UWorld* World);
-	/** The two are held together and their motion plays: from the moment the killer takes hold. */
-	static bool IsPlaying(const colony::ThingView& View);
-	static bool GetPlace(const USimSubsystem& Bridge, const colony::ThingView& View, FExecutionPlace& Out);
-
-	/** The weapon in the killer's fist: `ReachCm` from the grip to its far end, `BehindCm` behind the grip. `OutSlid`: how far back along
-	 *  it the fists hold it, `OutWeight` its way into and out of the move. False: this motion moves none. */
-	bool GetWeapon(const ASimPawnActor& Killer, const colony::ThingView& View, float ReachCm, float BehindCm, colony::execfit::Weapon& Out, float& OutSlid, float& OutWeight);
-	/** Both hands are on the victim (dragged clear, or no weapon in the move): what it holds is put away meanwhile. */
-	bool HandsFull(const colony::ThingView& View) const;
-	/** What the other hand holds the victim by (side 0 left, 1 right): the wrist's place and how much; 0: nothing. */
-	float GetHand(const ASimPawnActor& Killer, const colony::ThingView& View, int32 Side, FVector& OutWrist) const;
-	/** The weapon as drawn last, as solids for the no-clipping rule of the killer (`bKiller`) or of the victim. */
-	void GetWeaponTubes(colony::Entity Killer, bool bKiller, std::vector<colony::unclip::Tube>& Out) const;
 
 	/** The X key beside someone who can be executed: true while it is this one's (a tap is quick, a hold is long). */
 	bool HandleKey(APlayerController& PC);
@@ -70,71 +42,55 @@ public:
 	/** The camera of the player's own execution, laid over the usual one: false when it has nothing to say. */
 	bool BlendCamera(FVector& Location, FRotator& Rotation, float& Fov, float DeltaTime);
 
-	/** A piece that just came off: the head is taken in the fist, or is no more. True if this one has it. */
-	bool TakePiece(ASeveredPieceActor& Piece, ASimPawnActor& From, colony::Entity Victim, uint16 Bit);
-	/** How a head that is not held is let fall; false: not from an execution. */
+	/** How the head falls that an execution took off; false: not from an execution. */
 	bool GetFling(colony::Entity Victim, FVector& Out) const;
 
 	// For the smoke test.
 	int32 GetBeats() const { return Beats; }
-	int32 GetHeadsHeld() const { return HeadsHeld; }
-	int32 GetHeadsTossed() const { return HeadsTossed; }
+	int32 GetJolts() const { return Jolts; }
+	/** How near the outer half of the drawn blade came to the drawn neck as it landed last, cm; -1: never. */
+	float GetMissCm() const { return MissCm; }
 	int32 GetCameraFrames() const { return CameraFrames; }
 	int32 GetBlockedFrames() const { return BlockedFrames; }
-	int32 GetWeaponFrames() const { return WeaponFrames; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
-	struct FWeaponShown
+	/** A blow the body still has to feel: it goes limp a frame or two after it dies. */
+	struct FJolt
 	{
-		FVector Grip = FVector::ZeroVector;
-		FVector Way = FVector::ForwardVector;
-		float Reach = 0.0f;
-		float Behind = 0.0f;
-		float Off = 0.0f;       // from the right fist to the left, along it; 0: one hand
-		bool bHeavyHead = false;
-		float Touching = 0.0f;
-		int64 Step = -1;
+		FVector At = FVector::ZeroVector;
+		FVector Push = FVector::ZeroVector;
+		float Left = 0.4f;
 	};
-	struct FHeldHead
+	/** How the sim was last told a body lies. */
+	struct FTold
 	{
-		TWeakObjectPtr<ASeveredPieceActor> Piece;
-		FVector Up = FVector::UpVector;       // in the piece's own space
-		FVector Face = FVector::ForwardVector;
-		float CrownCm = 12.0f;                // from its middle to where the fist has the hair
-		float Seconds = 0.0f;
-		float Scale = 1.0f;
+		FVector2D Head = FVector2D::ZeroVector;
+		FVector Neck = FVector::ZeroVector;
+		bool bOnBack = false;
 	};
 	struct FLast
 	{
-		FString Cue;
 		int64 Step = -1;
 		FVector Along = FVector::ForwardVector;  // the way the blow went, level
-		colony::Entity Killer = colony::kNoEntity;
 	};
 
 	void OnSimEvent(const colony::Event& Event);
 	void Beat(const colony::Event& Event);
 	void TellHowBodiesLie(const USimSubsystem& Bridge);
-	void UpdateHeads(float DeltaTime);
-	void DropHead(colony::Entity Killer, bool bToss);
-	const colony::execfit::Book& GetBook() const;
-	bool FrameOf(const ASimPawnActor& Killer, const colony::ThingView& View, FExecutionPlace& Place, const colony::execfit::Track*& Track,
-		colony::execfit::Frame& Out, std::vector<colony::execfit::V3>& Joints) const;
+	void UpdateJolts(float DeltaTime);
+	void MeasureMiss(float DeltaTime);
 	bool PickView(const ASimPawnActor& Killer, const ASimPawnActor& Victim, const FVector& Usual, const FVector& Middle);
 	float ViewClear(const FVector& Eye, const ASimPawnActor& Killer, const ASimPawnActor& Victim) const;
 
 	TWeakObjectPtr<USimSubsystem> BridgeSource;
 	FDelegateHandle EventHandle;
-	mutable colony::execfit::Book Book;
-	mutable const void* BookFor = nullptr;
 
-	TMap<uint32, FWeaponShown> Shown;   // by killer
-	TMap<uint32, FHeldHead> Heads;      // by killer
+	TMap<uint32, FJolt> Pending;        // by victim
 	TMap<uint32, FLast> LastBeat;       // by victim
-	TMap<uint32, FVector> Told;         // how a body was last said to lie: head x, y; z 1 on its back
+	TMap<uint32, FTold> Told;
 
 	double KeyDownAt = -1.0;
 	bool bKeyTaken = false;
@@ -155,9 +111,15 @@ private:
 	FVector CameraMiddle = FVector::ZeroVector;
 
 	int32 Beats = 0;
-	int32 HeadsHeld = 0;
-	int32 HeadsTossed = 0;
+	int32 Jolts = 0;
+	float MissCm = -1.0f;
+	float MissSeconds = 0.0f;
+	colony::Entity MissBy = colony::kNoEntity;
+	colony::Entity MissOf = colony::kNoEntity;
+	FVector MissAt = FVector::ZeroVector;
+	FVector MissMiddle = FVector::ZeroVector;
+	FVector MissTip = FVector::ZeroVector;
+	bool bMissSwept = false;
 	int32 CameraFrames = 0;
 	int32 BlockedFrames = 0;
-	int32 WeaponFrames = 0;
 };

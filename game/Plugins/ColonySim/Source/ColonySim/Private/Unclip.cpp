@@ -511,7 +511,7 @@ double clipping(const Rig& rig, const std::vector<Tube>& own, const std::vector<
 
 bool Solver::idle() const {
     const auto still = [](const V3& o) { return dot(o, o) < 1e-12; };
-    return lift_ < 1e-6 && still(shift_) && std::all_of(lay_.begin(), lay_.end(), still) && std::all_of(offset_.begin(), offset_.end(), still);
+    return still(shift_) && std::all_of(lay_.begin(), lay_.end(), still) && std::all_of(offset_.begin(), offset_.end(), still);
 }
 
 Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<Frame>& pose, const std::vector<Other>& others, const Floor& floor,
@@ -522,44 +522,14 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
     const double keep = std::exp(-std::max(0.0, seconds) / tuning.back);
     const bool known = !offset_.empty();
     const double step = seconds > 0.0 && known ? tuning.speed * tuning.unit * seconds : kNever;
-    const double margin = tuning.margin * tuning.unit;
-    // A thick body lies and kneels higher than the slim one whose motion it plays: up by what it is
-    // in the ground. (Feet and hands find the floor by themselves.)
-    if (tuning.lift > 0.0 && dot(floor.n, floor.n) > 0.5) {
-        double want = 0.0;
-        for (size_t i = 0; i < rig.tubes().size(); ++i) {
-            const int limb = rig.limbOf(static_cast<int>(i));
-            const Limb* l = limb >= 0 ? &limbs[static_cast<size_t>(limb)] : nullptr;
-            // Its own trunk, its legs without the feet, and the shoulders (someone rolled over goes over one): what grows out of
-            // the body and can't leave the ground without it.
-            const bool leg = l && l->folds && l->bones.size() > 2 && rig.linkOf(static_cast<int>(i)) + 1 < static_cast<int>(l->bones.size());
-            const bool shoulder = l && !l->folds && l->turns && rig.linkOf(static_cast<int>(i)) == 0;
-            if (l && !leg && !shoulder) {
-                continue;
-            }
-            double along = 0.0;
-            want = std::max(want, unclipFloorDepth(unclipPlace(rig.tubes()[i].tube, pose[static_cast<size_t>(rig.tubes()[i].bone)]), floor, along) - tuning.squash * tuning.unit);
-        }
-        want = std::min(want, tuning.lift * tuning.unit);
-        lift_ += unclipClamp(want - lift_, -0.25 * step, 0.25 * step);
-        for (Frame& f : pose) {
-            f.at = add(f.at, mul(floor.n, lift_));
-        }
-        report.shift = mul(floor.n, lift_);
-    }
     // The whole body first: two chests in one place part, level, the feet with them.
     if (tuning.shift > 0.0 && (!others.empty() || dot(shift_, shift_) > 0.0)) {
-        // (One who gives no way any more, the dead, stays where it was pushed to.)
-        const bool limp = !others.empty() && std::all_of(others.begin(), others.end(), [](const Other& o) { return o.share <= 0.0; });
-        V3 by = mul(shift_, wedged_ || limp ? 1.0 : keep);
+        V3 by = mul(shift_, wedged_ ? 1.0 : keep);
         const auto trunkOut = [&] {
             V3 best;
             double most = 0.0;
             for (size_t i = 0; i < rig.tubes().size(); ++i) {
-                // (In a struggle a leg that stands in the other one steps back with the whole body as well.)
-                const int limb = rig.limbOf(static_cast<int>(i));
-                if (limb >= 0 && (tuning.margin <= 0.0 || limbs[static_cast<size_t>(limb)].bones.size() < 3 || limbs[static_cast<size_t>(limb)].turns ||
-                                  rig.linkOf(static_cast<int>(i)) == 0)) {
+                if (rig.limbOf(static_cast<int>(i)) >= 0) {
                     continue;
                 }
                 Tube t = unclipPlace(rig.tubes()[i].tube, pose[static_cast<size_t>(rig.tubes()[i].bone)]);
@@ -574,8 +544,8 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
                         ++report.tests;
                         const V3 level = sub(c.out, mul(tuning.up, dot(c.out, tuning.up)));
                         const double way = length(level);
-                        if (c.depth - skin + margin > most && way > (limb >= 0 ? 0.93 : 0.5)) {
-                            most = c.depth - skin + margin;
+                        if (c.depth - skin > most && way > 0.5) {
+                            most = c.depth - skin;
                             best = mul(level, most * o.share / (way * way));
                         }
                     }
@@ -595,7 +565,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         by = fast > 0.25 * step ? add(shift_, mul(change, 0.25 * step / fast)) : by;
         const double far = length(by);
         shift_ = far > tuning.shift * tuning.unit ? mul(by, tuning.shift * tuning.unit / far) : (far < 1e-5 * tuning.unit ? V3{} : by);
-        report.shift = add(report.shift, shift_);
+        report.shift = shift_;
         for (Frame& f : pose) {
             f.at = add(f.at, shift_);
         }
@@ -660,9 +630,6 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             reach[l] += k ? length(sub(at[j], at[j - 1])) : 0.0;
             const V3& o = offset_[j];
             now[j] = k ? add(at[j], mul(add(mul(root.x, o.x), add(mul(root.y, o.y), mul(root.z, o.z))), keep)) : at[j];
-        }
-        if (isFixed(l) && b.size() > 1) {  // the body may have stepped back or been raised: what it holds has not
-            now[static_cast<size_t>(first[l + 1]) - 1] = sub(at[static_cast<size_t>(first[l + 1]) - 1], report.shift);
         }
         give[static_cast<size_t>(first[l])] = 0.0;
         give[static_cast<size_t>(first[l + 1]) - 1] = isFixed(l) ? 0.0 : limbs[l].loose;
@@ -822,7 +789,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
                 if (near(p.at, o.tubes[j], net)) {
                     // A limb goes all the way round a trunk; two limbs meet half way.
                     const bool body = o.trunk && o.trunk[j];
-                    pairs.push_back(Pair{i, -1, &o.tubes[j], skin - margin, body ? 1.0 : o.share, o.share, body ? &columns[k + 1] : nullptr, columns[k + 1].on ? &columns[k + 1] : nullptr});
+                    pairs.push_back(Pair{i, -1, &o.tubes[j], skin, body ? 1.0 : o.share, o.share, body ? &columns[k + 1] : nullptr, columns[k + 1].on ? &columns[k + 1] : nullptr});
                 }
             }
         }
@@ -906,11 +873,6 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
                 const double went = length(before);
                 if (went > 0.005 * tuning.unit) {
                     way = normal(add(mul(way, t.full - t.depth), mul(before, 0.5 * t.full * std::min(1.0, went / (0.08 * tuning.unit)) / went)));
-                    far = farOut();
-                }
-                // Off someone on the ground is up: a foot or a knee set on a back stands higher on a thick one, it doesn't slide off.
-                if (tuning.margin > 0.0 && t.pair->q < 0 && dot(t.out, tuning.up) > 0.3) {
-                    way = tuning.up;
                     far = farOut();
                 }
                 // Two limbs share the way by their thickness: a hand gives way to a head, not the head to the hand.

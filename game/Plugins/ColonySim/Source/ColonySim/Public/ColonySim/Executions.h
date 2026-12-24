@@ -22,25 +22,26 @@ class Things;
 struct Event;
 
 // Putting someone on the ground to death (sneed 2026-12-24, docs/design/executions.md): the player's colonist presses X beside
-// a downed enemy, a tap for a quick kill and a hold for a long one; AI fighters do it by themselves. The killer walks round the
-// body to its place, drags the body clear first if a wall is in the way, and then the two play one captured motion together.
-// The rules are data (Rules/ExecutionRules, and ExecutionMoves written by tools/executions/export.py): a kind of weapon has a
-// quick and a long move, so a new weapon gets both from the way it is held.
+// a downed enemy, a tap or a hold; AI fighters do it by themselves. The killer walks round to the one spot from which a whole
+// recorded blow of its weapon comes down on the neck by itself, and gives that blow just as it does in a fight (BodyMotion).
+// Nothing bends its arms to reach anything. The victim plays no part: out cold it lies there, awake it goes on crawling, and
+// when the blade lands it dies of it as of any wound; Unreal's physics has the body from then on.
+// The rules are data (Rules/ExecutionRules, and ExecutionMoves measured by tools/executions/blow.py).
 //
 // Adults only: nobody younger than kAdultAge can be executed or execute, by the player or by the AI (`adults`).
 
-// Where a body is during a move, `t` seconds into it: metres ahead of and to the right of the victim's hips as it first lies,
-// seen towards its head, for people 1.80 m tall, and which way it faces from there (degrees to the right).
-struct ExecutionKey {
-    float t = 0.0f;
+// Where the outer third of the blade comes down on a neck this high: metres ahead and to the right of where the clip begins, seen the way it
+// faces then, for someone 1.80 m tall.
+struct ExecutionLanding {
+    float height = 0.0f;
+    float at = 0.0f;     // seconds
     float ahead = 0.0f;
     float right = 0.0f;
-    float turn = 0.0f;
 };
 
-// Something that happens in a move. `cue` is its name for the sounds and the gore ("throat", "sever", "stab"...).
+// Something that happens, `after` the blade lands (before it: less than 0). `cue` is its name for the sounds and the gore.
 struct ExecutionBeat {
-    float at = 0.0f;
+    float after = 0.0f;
     std::string cue;
     bool kill = false;   // it dies now
     bool sever = false;  // and the head comes off
@@ -52,23 +53,27 @@ struct ExecutionPoint {
 };
 
 struct ExecutionMove {
-    std::string name;       // "SlashQuick"
-    DefId motion;           // Motions def: the two clips
-    float seconds = 1.0f;
-    std::vector<ExecutionKey> killer;
-    std::vector<ExecutionKey> victim;
+    std::string name;    // "SwordBlow"
+    DefId clip;          // MotionClips def
+    float end = 1.0f;     // seconds into the clip: the blade is through and low, and the killer stays bent over the body like that...
+    float linger = 0.4f;  // ...this long (the clip only creeps on), then straightens into its stance: no turning away from it
+    std::vector<ExecutionLanding> landings;  // by height
+    // Which way the body may lie from its neck, degrees to the right of the way the killer faces (from, to), for a neck this high
+    // (above, up to): the other ways the blade meets a shoulder first, or its feet the body.
+    std::vector<std::array<float, 4>> turns;
     std::vector<ExecutionBeat> beats;  // by time
-    std::vector<ExecutionPoint> room;  // where the weapon swings low enough to strike a wall
+    std::vector<ExecutionPoint> room;  // where the blade comes down: no wall may be there
+    std::vector<ExecutionPoint> sweep;  // where it passes at all, drawn back too: kept clear if there is a way
 };
 
 struct ExecutionKind {
-    std::string name;       // "Slash"
+    std::string name;       // "Sword"
     int quick = -1;         // indices into `moves`
     int slow = -1;
-    // Which weapons it is for, so a new one has its moves without anyone naming it: by a word its label ends in ("breach axe",
-    // "zeushammer"), else by its HoldStyles. `hands` 1 or 2 and `edge` 0 (blunt) or 1 narrow both down, -1 no matter.
-    std::vector<std::string> words;
+    // Which weapons it is for, so a new one has its moves without anyone naming it: by its HoldStyles, not when its label ends in
+    // one of `without`. `hands` 1 or 2 and `edge` 0 (blunt) or 1 narrow both down, -1 no matter.
     std::vector<std::string> styles;
+    std::vector<std::string> without;
     int hands = -1;
     int edge = -1;
 };
@@ -78,10 +83,6 @@ struct ExecutionRules {
     float reachM = 2.1f;          // the player's colonist this near to the body's middle, or its head or feet
     float walkSpeed = 1.5f;       // metres per real second, round the body to the place
     float turnSpeed = 300.0f;     // degrees per real second
-    float dragSpeed = 0.85f;
-    float grabSeconds = 0.8f;     // bending down and taking hold (one that lies on its back is rolled over by the arm)
-    float releaseSeconds = 0.35f;
-    float dragMaxM = 3.0f;
     float weakPart = 0.5f;        // someone only knocked down or stunned: one body part at most this whole
     float giveUpSeconds = 6.0f;   // the walk round the body takes longer: it lets it be
     float maxBodySize = 1.6f;
@@ -102,20 +103,13 @@ struct ExecutionRules {
     std::array<float, 2> defies = {0.13f, 0.27f};
     std::vector<ExecutionMove> moves;
     std::vector<ExecutionKind> kinds;
-    int fists = -1;
-    int guns = -1;
-    // Taking hold of a body and going backwards with it (Motions defs): by the wrists, by the ankles; and how far its middle is
-    // from the killer's meanwhile, for people 1.80 m tall.
-    std::array<DefId, 2> grab;
-    std::array<DefId, 2> drag;
-    std::array<float, 2> dragArm = {1.63f, 1.46f};
 
-    // A weapon's own `execution` (a kind's name) wins over all of that. Null: bare hands. -1 none.
-    int kindOf(const Def* weapon, bool gun) const;
+    // A weapon's own `execution` (a kind's name) wins over all of that. -1: it has none, like bare hands and guns.
+    int kindOf(const Def* weapon) const;
 };
 COLONY_API ExecutionRules executionRulesFrom(const DefDatabase& defs);
 
-enum class ExecutionPhase : uint8_t { Walk, Grab, Drag, Release, Strike };
+enum class ExecutionPhase : uint8_t { Walk, Strike };
 enum class ExecutionTemper : uint8_t { Begs, Defies, Silent };
 
 // On the killer.
@@ -128,12 +122,10 @@ struct Executioner {
     int steps = 0;               // into the phase
     int beat = 0;                // the next one of the move
     bool killed = false;
-    bool dragged = false;        // the body has been brought to its place
-    bool feet = false;           // held by the ankles, not the wrists
-    float bodyX = 0.0f, bodyY = 0.0f;  // where its hips will be and which way its head
-    float headX = 1.0f, headY = 0.0f;
-    float dragX = 0.0f, dragY = 0.0f;  // where the killer lets go of it
-    float grabX = 0.0f, grabY = 0.0f;  // where it takes hold
+    float standX = 0.0f, standY = 0.0f;  // where it gives the blow from, and the way it faces then
+    float faceX = 1.0f, faceY = 0.0f;
+    float hit = 1.0f;            // the blade lands this far into the clip (seconds)
+    float speed = 0.0f;          // the victim's while the blow falls: a crawler crawls straight on (metres a step)
     float hurt = 0.0f;           // its hit points when it began: any less and it is broken off
 };
 
@@ -141,26 +133,24 @@ struct Executioner {
 struct ExecutionVictim {
     Entity by = kNoEntity;
     ExecutionTemper temper = ExecutionTemper::Silent;
+    bool struck = false;         // the blow is on its way: it moves only straight on (Executions moves it)
 };
+
+// The blow is falling on it: Executions alone moves it.
+bool executionHolds(const entt::registry& reg, Entity e);
 
 // Who hurt it lately (the last four), for revenge.
 struct Grudges {
     std::array<Entity, 4> by = {kNoEntity, kNoEntity, kNoEntity, kNoEntity};
 };
 
-// How a body on the ground really lies: the drawn one falls by Unreal's physics, and Unreal tells the sim once it is still
-// (BodyLiesCommand). Without it: the way it faces, on its front.
+// How a body on the ground really lies: the drawn one falls by Unreal's physics or crawls its own way, and Unreal tells the sim
+// (BodyLiesCommand). `ahead`, `right` (metres, seen towards its head) and `height` above the ground: the middle of its neck
+// from where the sim has it. Without it: the way it faces, on its front.
 struct BodyLies {
     float headX = 1.0f, headY = 0.0f;
     bool onBack = false;
-};
-
-// Where the two stand now, for drawing.
-struct ExecutionView {
-    DefId motion;
-    float seconds = 0.0f;
-    float killerX = 0.0f, killerY = 0.0f, killerFaceX = 1.0f, killerFaceY = 0.0f;
-    float victimX = 0.0f, victimY = 0.0f, victimFaceX = 1.0f, victimFaceY = 0.0f;
+    float ahead = 0.55f, right = 0.0f, height = 0.15f;
 };
 
 class COLONY_API Executions {
@@ -190,7 +180,6 @@ public:
 
     const Executioner* of(Entity killer) const;
     bool busy(Entity pawn) const;    // killer or victim
-    bool view(Entity killer, ExecutionView& out) const;
     void noteHurt(Entity victim, Entity attacker);
     bool hasGrudge(Entity pawn, Entity against) const;
     ExecutionTemper temperOf(Entity victim) const;
@@ -200,18 +189,22 @@ public:
     void hash(StateHasher& h) const;
 
 private:
-    struct Plan {
-        bool drag = false;
-        bool feet = false;
-        float bodyX = 0.0f, bodyY = 0.0f, headX = 1.0f, headY = 0.0f;
-        float grabX = 0.0f, grabY = 0.0f, letX = 0.0f, letY = 0.0f;
+    struct Neck {
+        float x = 0.0f, y = 0.0f, height = 0.0f;
+        float headX = 1.0f, headY = 0.0f;
     };
-    bool planFor(Entity killer, Entity victim, const ExecutionMove& move, Plan& out) const;
-    bool roomFor(const ExecutionMove& move, float scale, float bodyX, float bodyY, float headX, float headY, int level) const;
-    float scaleOf(Entity killer, Entity victim) const;
+    struct Plan {
+        float x = 0.0f, y = 0.0f, faceX = 1.0f, faceY = 0.0f, hit = 1.0f;
+    };
+    // The middle of its neck and the way its head points, now.
+    Neck neckOf(Entity victim) const;
+    float crawlSpeed(Entity victim) const;  // metres a step, along the way it faces
+    int moveOf(Entity killer, bool slow) const;
+    // `held`: the way faced until now, kept while it is about as good as the best.
+    bool planFor(Entity killer, Entity victim, const ExecutionMove& move, const Plan* held, Plan& out) const;
     float hitPoints(Entity pawn) const;
     void hold(Entity killer, Entity victim);
-    bool walkTo(Entity killer, Executioner& e, float x, float y, float faceX, float faceY);
+    bool walkTo(Entity killer, const Executioner& e);
     void strike(Entity killer, Executioner& e, const ExecutionBeat& beat);
     void end(Entity killer);
     void tell(const char* cue, Entity killer, Entity victim, float x, float y, float amount, int more = 0) const;

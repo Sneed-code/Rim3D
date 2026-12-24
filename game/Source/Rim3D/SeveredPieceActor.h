@@ -27,8 +27,6 @@ public:
 
 	/** Thrown: a speed in cm/s and a spin in degrees a second. `Radius`: how far its middle rests over the ground, cm. */
 	void Throw(const FVector& InVelocity, const FRotator& InSpin, float InRadius);
-	/** In somebody's fist (an execution holds the head up): no rule moves it until it is thrown again. */
-	void Hold();
 	/** Knocked by a bullet, a blow or a blast (sneed, 2026-11-22: severed parts must obey physics): a change of speed in
 	 *  cm/s, applied at `At` (world) so an off-centre hit sets it spinning; a piece at rest wakes and flies again. */
 	void Push(const FVector& DeltaVelocity, const FVector& At);
@@ -96,7 +94,6 @@ private:
 	uint16 Bit = 0;
 	bool bAtRest = false;
 	bool bLanded = false;
-	bool bHeld = false;
 	int32 Pushes = 0;
 	uint32 LooseId = 0;
 	TArray<FBone> LimpBones;

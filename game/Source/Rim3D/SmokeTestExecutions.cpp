@@ -1,19 +1,24 @@
-// Smoke test `executions` (docs/design/executions.md; sneed 2026-12-24): the main character on a flat map puts downed raiders
-// to death, one weapon kind after the other, quick and long. Seen: both bodies in
-// their captured motion, the weapon's path, the moments (blood, sparks), the head held up and tossed, the player's camera.
+// Smoke test `executions` (docs/design/executions.md; sneed 2026-12-24): the main character, a longsword in hand on a flat map, puts two
+// downed raiders to death: one out cold (limp, Unreal's physics) and one awake who crawls off. Every frame from the walk up to two
+// seconds after the blow is saved at a steady 30 a second (executions/rec_out_0000.png, rec_crawl_0000.png ...), so that sneed can watch
+// it as a film: `ffmpeg -framerate 30 -i rec_out_%04d.png -pix_fmt yuv420p out.mp4`.
 // Each phase waits for what the sim says has happened, never for a number of frames.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
 
 #include "ExecutionSubsystem.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
-#include "ColonySim/Executions.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Random.h"
@@ -29,71 +34,53 @@ namespace
 {
 	const FVector ExecSmokeOrigin(-2150000.0, 0.0, 0.0);
 	constexpr colony::FactionId kExecSmokeFoes = 77;
+	constexpr int64 ExecSmokeAfterSteps = 60;  // the film goes on this long after the blow has swung out
 
 	struct FExecSmokeState
 	{
 		colony::Entity Me = colony::kNoEntity;
 		colony::Entity Foe = colony::kNoEntity;
-		int32 Turn = 0;  // each victim lies on another side of the player
+		int32 Blows = 0;
 		int32 Beats = 0;
-		int32 Held = 0;
-		int32 Tossed = 0;
+		int32 Jolts = 0;
 		int32 Camera = 0;
-		int32 Weapon = 0;
-		bool bOffered = false;
+		int32 Recorded = 0;
+		int64 LastBlow = 0;
+		int64 EndedAt = -1;
+		bool bLies = false;     // out cold and limp, or crawling, as it should be
 		bool bSent = false;
-		bool bMotion = false;
-		bool bLong = false;
-		bool bDone = false;
+		bool bStruck = false;   // the recorded blow plays on the killer
+		bool bCrawled = false;  // it was still crawling while the killer came
 		bool bDead = false;
+		bool bLimp = false;     // and Unreal's physics has the body
+		bool bLostStep = false;
 	};
 
-	struct FExecSmokeMove
+	int32 ExecSmokePart(const colony::Sim& Sim, colony::Entity Pawn, const char* Name)
 	{
-		const TCHAR* Phase;
-		const char* Weapon;  // empty: bare hands
-		bool bLong;
-		bool bHead;    // the head comes off and is held up
-	};
+		const std::vector<std::string> Labels = Sim.health().partLabels(Sim.things().registry().get<colony::Thing>(Pawn).def);
+		const auto It = std::find(Labels.begin(), Labels.end(), std::string(Name));
+		return It != Labels.end() ? static_cast<int32>(It - Labels.begin()) : 0;
+	}
 
-	const FExecSmokeMove ExecSmokeMoves[] = {
-		{TEXT("exec_knife_quick"), "Melee_Knife", false, false},
-		{TEXT("exec_knife_long"), "Melee_Knife", true, true},
-		{TEXT("exec_longsword_quick"), "Melee_Longsword", false, false},
-		{TEXT("exec_longsword_long"), "Melee_Longsword", true, false},
-		{TEXT("exec_hammer_long"), "Melee_Zeushammer", true, false},
-		{TEXT("exec_mace_quick"), "Melee_Mace", false, false},
-		{TEXT("exec_spear_long"), "Melee_Spear", true, false},
-		{TEXT("exec_axe_long"), "Melee_Axe", true, false},
-		{TEXT("exec_fists_quick"), "", false, false},
-		{TEXT("exec_pistol_long"), "Gun_Revolver", true, false},
-	};
-
-	/** A grown raider lying downed beside the player, hurt but alive. */
 	colony::Entity ExecSmokeFoe(colony::Sim& Sim, const colony::CellPos& Cell)
 	{
 		const colony::Entity Pawn = Sim.things().spawn(std::string("Human"), Cell);
-		if (Pawn == colony::kNoEntity)
+		if (Pawn != colony::kNoEntity)
 		{
-			return Pawn;
-		}
-		colony::Colonist Who;
-		Who.age = 30;
-		Sim.things().registry().emplace_or_replace<colony::Colonist>(Pawn, Who);
-		std::string Why;
-		Sim.fighters().setFaction(Pawn, kExecSmokeFoes, Why);
-		colony::Rng Dice(5);
-		const std::vector<std::string> Labels = Sim.health().partLabels(Sim.things().registry().get<colony::Thing>(Pawn).def);
-		for (const char* Part : {"torso", "left leg", "right leg", "left arm"})
-		{
-			const auto It = std::find(Labels.begin(), Labels.end(), std::string(Part));
-			if (It != Labels.end())
-			{
-				Sim.health().applyDamage(Pawn, Sim.health().damageTypeId("Blunt"), std::string(Part) == "left leg" ? 60.0f : 20.0f,
-										 static_cast<int>(It - Labels.begin()), Dice);
-			}
+			colony::Colonist Who;
+			Who.age = 30;
+			Sim.things().registry().emplace_or_replace<colony::Colonist>(Pawn, Who);
+			std::string Why;
+			Sim.fighters().setFaction(Pawn, kExecSmokeFoes, Why);
 		}
 		return Pawn;
+	}
+
+	void ExecSmokeSteady(bool bOn)
+	{
+		FApp::SetUseFixedTimeStep(bOn);
+		FApp::SetFixedDeltaTime(1.0 / 30.0);
 	}
 }
 
@@ -101,8 +88,14 @@ void USmokeTestSubsystem::BuildExecutionsPhases()
 {
 	MaxPhaseStep = 0.1f;
 	const TSharedRef<FExecSmokeState> State = MakeShared<FExecSmokeState>();
+	const bool bWasSteady = FApp::UseFixedTimeStep();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Exec = [this]() { return GetWorld()->GetSubsystem<UExecutionSubsystem>(); };
+	const auto Actor = [this](colony::Entity Who)
+	{
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		return Pawns ? Pawns->FindPawn(Who) : nullptr;
+	};
 
 	FPhase Setup;
 	Setup.Name = TEXT("exec_setup");
@@ -135,130 +128,167 @@ void USmokeTestSubsystem::BuildExecutionsPhases()
 		B->SetSpeed(1);
 		State->Me = P->FindProtagonist();
 		B->StepOnce();
+		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetSim());
+		std::string Why;
 		if (State->Me == colony::kNoEntity || !P->EnterDirectMode(State->Me))
 		{
 			Fail(TEXT("could not take control of the protagonist"));
 		}
+		else if (!Sim || !Sim->combat().equip(State->Me, Sim->things().make(Sim->defs().idOf("Things", "Melee_Longsword")), &Why))
+		{
+			Fail(FString::Printf(TEXT("could not take the longsword: %s"), UTF8_TO_TCHAR(Why.c_str())));
+		}
 	};
 	Phases.Add(MoveTemp(Setup));
 
-	for (const FExecSmokeMove& Move : ExecSmokeMoves)
+	for (const bool bCrawls : {false, true})
 	{
-		const std::string Weapon = Move.Weapon;
-		const bool bLong = Move.bLong;
-		const bool bHead = Move.bHead;
-		const FString PhaseName = Move.Phase;
-		FPhase Phase;
-		Phase.Name = PhaseName;
-		Phase.WarmupSeconds = 1.0f;
-		Phase.MeasureSeconds = 1.5f;
-		Phase.ScreenshotAt = 0.05f;
-		// The weapon is put in the hand and the last victim's body taken away between two frames; the move itself is guarded.
-		Phase.Setup = [=, this]()
+		const FString Kind = bCrawls ? TEXT("crawl") : TEXT("out");
+
+		// One raider is struck down beside the player, until it is out cold (blows to the head) or can only crawl (to the body).
+		FPhase Down;
+		Down.Name = TEXT("exec_down_") + Kind;
+		Down.WarmupSeconds = 1.0f;
+		Down.MeasureSeconds = 0.5f;
+		Down.Setup = [=, this]()
 		{
 			USimSubsystem* B = Bridge();
-			colony::Sim* Sim = B && B->GetSim() ? const_cast<colony::Sim*>(B->GetSim()) : nullptr;
+			colony::Sim* Sim = B ? const_cast<colony::Sim*>(B->GetSim()) : nullptr;
 			const colony::ThingView* Me = B ? B->GetCurrentSnapshot().find(State->Me) : nullptr;
-			if (!Sim || !Me || !Exec())
-			{
-				Fail(FString::Printf(TEXT("%s: no player to do it"), *PhaseName));
-				State->bDone = true;
-				return;
-			}
-			const int32 Turn = State->Turn + 1;
 			const colony::Entity Player = State->Me;
 			*State = FExecSmokeState();
 			State->Me = Player;
-			State->Turn = Turn;
-			State->bLong = bLong;
+			if (!Sim || !Me || !Exec())
+			{
+				Fail(TEXT("no player to do it"));
+				return;
+			}
 			const colony::CellPos Here{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), Me->level};
-			std::string Why;
-			if (Weapon.empty())
-			{
-				const colony::Gear* Held = Sim->things().registry().try_get<colony::Gear>(Player);
-				const colony::Entity Old = Held ? Held->weapon : colony::kNoEntity;
-				if (Old != colony::kNoEntity)
-				{
-					Sim->combat().unequip(Player, Old);
-				}
-			}
-			else if (!Sim->combat().equip(Player, Sim->things().make(Sim->defs().idOf("Things", Weapon)), &Why))
-			{
-				Fail(FString::Printf(TEXT("%s: could not take the weapon: %s"), *PhaseName, UTF8_TO_TCHAR(Why.c_str())));
-			}
-			static const int32 AsideX[] = {1, 0, -1, 0};
-			static const int32 AsideY[] = {0, 1, 0, -1};
-			State->Foe = ExecSmokeFoe(*Sim, colony::CellPos{Here.x + AsideX[Turn % 4], Here.y + AsideY[Turn % 4], Here.level});
+			State->Foe = ExecSmokeFoe(*Sim, colony::CellPos{Here.x + (bCrawls ? 0 : 1), Here.y + (bCrawls ? 1 : 0), Here.level});
 			State->Beats = Exec()->GetBeats();
-			State->Held = Exec()->GetHeadsHeld();
-			State->Tossed = Exec()->GetHeadsTossed();
+			State->Jolts = Exec()->GetJolts();
 			State->Camera = Exec()->GetCameraFrames();
-			State->Weapon = Exec()->GetWeaponFrames();
 		};
-		Phase.OnFrame = [=, this]()
+		Down.OnFrame = [=]()
+		{
+			USimSubsystem* B = Bridge();
+			colony::Sim* Sim = B ? const_cast<colony::Sim*>(B->GetSim()) : nullptr;
+			const colony::ThingView* Foe = B ? B->GetCurrentSnapshot().find(State->Foe) : nullptr;
+			const ASimPawnActor* Body = Actor(State->Foe);
+			if (!Sim || !Foe || !Body)
+			{
+				return;
+			}
+			State->bLies = Foe->downed && !Foe->dead && (bCrawls ? Foe->crawling && !Body->IsRagdoll() : !Foe->crawling && Body->IsRagdollAsleep());
+			if (!Foe->dead && !(Foe->downed && Foe->crawling == bCrawls) && State->Blows < 40 && B->GetSteps() - State->LastBlow >= 6)
+			{
+				State->LastBlow = B->GetSteps();
+				Sim->things().registry().emplace_or_replace<colony::Stunned>(State->Foe, colony::Stunned{12});  // it stays where it is meanwhile
+				++State->Blows;
+				colony::Rng Dice(static_cast<uint64>(State->Blows));
+				Sim->health().applyDamage(State->Foe, Sim->health().damageTypeId("Blunt"), bCrawls ? 12.0f : 2.0f, ExecSmokePart(*Sim, State->Foe, bCrawls ? "torso" : "head"), Dice);
+			}
+		};
+		Down.Ready = [=]() { return State->bLies; };
+		Down.Verify = [=, this]()
+		{
+			PhaseNumbers.Add(TEXT("blows"), State->Blows);
+			if (!State->bLies)
+			{
+				Fail(FString::Printf(TEXT("the raider never lay there %s"), bCrawls ? TEXT("crawling") : TEXT("out cold and limp")));
+			}
+		};
+		Phases.Add(MoveTemp(Down));
+
+		// The order, the walk to the spot, the blow, and what the body does then: all of it saved as pictures.
+		FPhase Walk;
+		Walk.Name = TEXT("exec_walk_") + Kind;
+		Walk.WarmupSeconds = 0.1f;
+		Walk.MeasureSeconds = 0.05f;
+		const auto Watch = [=, this]()
 		{
 			USimSubsystem* B = Bridge();
 			const colony::ThingView* Me = B ? B->GetCurrentSnapshot().find(State->Me) : nullptr;
-			if (!Me || State->bDone || State->Foe == colony::kNoEntity)
+			const colony::ThingView* Foe = B ? B->GetCurrentSnapshot().find(State->Foe) : nullptr;
+			if (!Me || !Exec())
 			{
 				return;
 			}
 			if (!State->bSent && Me->executable == State->Foe)
 			{
-				State->bOffered = State->bSent = true;
+				State->bSent = true;
 				colony::ExecuteCommand Order;
 				Order.pawn = State->Me;
 				Order.target = State->Foe;
-				Order.mode = bLong ? colony::ExecuteMode::Long : colony::ExecuteMode::Quick;
 				B->Submit(Order);
 				return;
 			}
-			const colony::ThingView* Foe = B->GetCurrentSnapshot().find(State->Foe);
+			const ASimPawnActor* Body = Actor(State->Foe);
+			const bool bAtIt = Me->executing != colony::kNoEntity;
+			State->bStruck = State->bStruck || (bAtIt && Me->motionClip.valid());
+			State->bCrawled = State->bCrawled || (bAtIt && Foe && Foe->crawling && !Foe->dead && Body && !Body->IsRagdoll());
 			State->bDead = State->bDead || (Foe && Foe->dead);
-			State->bMotion = State->bMotion || (UExecutionSubsystem::IsPlaying(*Me) && Foe && UExecutionSubsystem::IsPlaying(*Foe));
-			State->bDone = State->bMotion && Me->executing == colony::kNoEntity;
+			State->bLimp = State->bLimp || (State->bDead && Body && Body->IsRagdoll());
+			State->bLostStep = State->bLostStep || (State->bSent && !State->bStruck && State->EndedAt < 0 && Foe && Foe->dead);
+			if (State->bStruck && !bAtIt && State->EndedAt < 0)
+			{
+				State->EndedAt = B->GetSteps();
+			}
+			if (State->bSent)
+			{
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Smoke/executions") / FString::Printf(TEXT("rec_%s_%04d.png"), *Kind, State->Recorded++), false, false);
+			}
 		};
-		Phase.Ready = [=]() { return State->bDone; };
-		Phase.Verify = [=, this]()
+		Walk.Setup = []() { ExecSmokeSteady(true); };
+		Walk.OnFrame = Watch;
+		Walk.Ready = [=]() { return State->bStruck; };
+		Walk.Verify = [=, this]()
 		{
+			if (!State->bSent || !State->bStruck)
+			{
+				Fail(State->bSent ? TEXT("the killer never came to the blow") : TEXT("the downed raider was never offered"));
+			}
+			if (bCrawls && !State->bCrawled)
+			{
+				Fail(TEXT("the raider stopped crawling when the killer came"));
+			}
+		};
+		Phases.Add(MoveTemp(Walk));
+
+		FPhase Blow;
+		Blow.Name = TEXT("exec_blow_") + Kind;
+		Blow.WarmupSeconds = 0.1f;
+		Blow.MeasureSeconds = 0.05f;
+		Blow.OnFrame = Watch;
+		Blow.Ready = [=]() { return State->EndedAt >= 0 && Bridge() && Bridge()->GetSteps() - State->EndedAt >= ExecSmokeAfterSteps; };
+		Blow.Verify = [=, this]()
+		{
+			ExecSmokeSteady(bWasSteady);
 			if (!Exec())
 			{
 				return;
 			}
-			PhaseNumbers.Add(TEXT("beats"), Exec()->GetBeats() - State->Beats);
+			PhaseNumbers.Add(TEXT("pictures"), State->Recorded);
+			PhaseNumbers.Add(TEXT("missCm"), Exec()->GetMissCm());
+			PhaseNumbers.Add(TEXT("jolts"), Exec()->GetJolts() - State->Jolts);
 			PhaseNumbers.Add(TEXT("cameraFrames"), Exec()->GetCameraFrames() - State->Camera);
-			PhaseNumbers.Add(TEXT("blockedFrames"), Exec()->GetBlockedFrames());
-			PhaseNumbers.Add(TEXT("weaponFrames"), Exec()->GetWeaponFrames() - State->Weapon);
-			if (!State->bOffered)
+			if (State->EndedAt < 0 || !State->bDead || State->bLostStep)
 			{
-				Fail(FString::Printf(TEXT("%s: the downed raider was never offered"), *PhaseName));
+				Fail(FString::Printf(TEXT("%s: ended %d, dead %d, dead before the blow %d"), *Kind, State->EndedAt >= 0 ? 1 : 0, State->bDead ? 1 : 0, State->bLostStep ? 1 : 0));
 			}
-			else if (!State->bMotion)
+			else if (!State->bLimp || Exec()->GetJolts() == State->Jolts)
 			{
-				Fail(FString::Printf(TEXT("%s: the pair of motions never played"), *PhaseName));
+				Fail(FString::Printf(TEXT("%s: the body went limp %d, felt the blade %d times"), *Kind, State->bLimp ? 1 : 0, Exec()->GetJolts() - State->Jolts));
 			}
-			else if (!State->bDone || !State->bDead)
+			else if (Exec()->GetMissCm() < 0.0f || Exec()->GetMissCm() > 20.0f)
 			{
-				Fail(FString::Printf(TEXT("%s: ended %d, dead %d"), *PhaseName, State->bDone ? 1 : 0, State->bDead ? 1 : 0));
-			}
-			else if (Exec()->GetBeats() == State->Beats)
-			{
-				Fail(FString::Printf(TEXT("%s: no moment of it was drawn"), *PhaseName));
+				Fail(FString::Printf(TEXT("%s: the blade came down %.0f cm from the neck as drawn"), *Kind, Exec()->GetMissCm()));
 			}
 			else if (Exec()->GetCameraFrames() == State->Camera)
 			{
-				Fail(FString::Printf(TEXT("%s: the camera never looked"), *PhaseName));
-			}
-			else if (!Weapon.empty() && Exec()->GetWeaponFrames() == State->Weapon)
-			{
-				Fail(FString::Printf(TEXT("%s: the weapon never followed its path"), *PhaseName));
-			}
-			else if (bHead && (Exec()->GetHeadsHeld() == State->Held || Exec()->GetHeadsTossed() == State->Tossed))
-			{
-				Fail(FString::Printf(TEXT("%s: the head was held %d and tossed %d times"), *PhaseName, Exec()->GetHeadsHeld() - State->Held,
-									 Exec()->GetHeadsTossed() - State->Tossed));
+				Fail(FString::Printf(TEXT("%s: the camera never looked"), *Kind));
 			}
 		};
-		Phases.Add(MoveTemp(Phase));
+		Phases.Add(MoveTemp(Blow));
 	}
 }

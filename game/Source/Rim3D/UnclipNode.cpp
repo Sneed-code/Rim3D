@@ -61,14 +61,8 @@ void FUnclipNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& 
 	Tune.unit = Unit;
 	Tune.up = BodyTubes::V(Up);
 	Tune.fixed = Input.Fixed;
-	Floor Ground;
-	if (Input.bStruggle)
-	{
-		struggle(Tune);
-		Ground = Floor{BodyTubes::V(Input.Ground), Tune.up};
-	}
 	Tune.shift = Input.bMayShift ? Tune.shift : 0.0;
-	const Report Done = Solver.step(Body.Rig, Body.Parent, Pose, Others, Ground, FMath::Max(Seconds, 0.0f), Tune);
+	const Report Done = Solver.step(Body.Rig, Body.Parent, Pose, Others, Floor{}, FMath::Max(Seconds, 0.0f), Tune);
 	LastBefore = Done.before;
 	LastAfter = Done.after;
 	for (int32 I = 0; I < Count && (Done.moved > 0.0 || colony::arm::dot(Done.shift, Done.shift) > 0.0); ++I)

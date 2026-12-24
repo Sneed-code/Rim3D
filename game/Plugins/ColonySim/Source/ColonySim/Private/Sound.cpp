@@ -572,10 +572,14 @@ void soundExecution(const DefDatabase& db, const Event& e, const SoundGenderOf& 
         return false;
     };
     const Def* weapon = soundDef(db, e.def);
+    if (weapon != nullptr && e.message == "swing") {
+        const std::string cue = soundSlot(*weapon, "swing");
+        if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, z));
+    }
     const bool blow = among("blows");
-    if (weapon != nullptr && (blow || e.message == "shot")) {
+    if (weapon != nullptr && blow) {
         const bool kills = (e.count & 4) != 0;
-        for (const char* slot : {e.message == "shot" ? "shot" : "hit", kills ? "execute" : "hitExtra"}) {
+        for (const char* slot : {"hit", kills ? "execute" : "hitExtra"}) {
             const std::string cue = soundSlot(*weapon, slot);
             if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, z));
         }

@@ -2779,8 +2779,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* lies = std::get_if<BodyLiesCommand>(&command)) {
         entt::registry& reg = things_->registry();
         const float l = std::hypot(lies->headX, lies->headY);
-        if (things_->spawned(lies->pawn) && reg.all_of<Health>(lies->pawn) && l > 0.01f && std::isfinite(l) && !executions_->busy(lies->pawn)) {
-            reg.emplace_or_replace<BodyLies>(lies->pawn, BodyLies{lies->headX / l, lies->headY / l, lies->onBack});
+        if (things_->spawned(lies->pawn) && reg.all_of<Health>(lies->pawn) && l > 0.01f && std::isfinite(l) &&
+            std::hypot(lies->ahead, lies->right, lies->height) < 3.0f) {
+            reg.emplace_or_replace<BodyLies>(lies->pawn, BodyLies{lies->headX / l, lies->headY / l, lies->onBack, lies->ahead, lies->right, lies->height});
         }
         return;
     }
@@ -7522,6 +7523,24 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     out.gathering = GatheringView{};
     gatherings_->view(out.gathering);
+    // Executions (executions.md): the two of them, from the moment the killer sets out.
+    for (const auto [killer, e] : reg.view<const Executioner>().each()) {
+        const auto viewOf = [&out](Entity who) -> ThingView* {
+            const auto it = std::lower_bound(out.things.begin(), out.things.end(), who, [](const ThingView& one, Entity value) { return one.id < value; });
+            return it != out.things.end() && it->id == who ? &*it : nullptr;
+        };
+        ThingView* k = viewOf(killer);
+        ThingView* v = viewOf(e.victim);
+        if (k == nullptr || v == nullptr) {
+            continue;
+        }
+        const ExecutionVictim* victim = reg.try_get<ExecutionVictim>(e.victim);
+        k->executing = e.victim;
+        v->executedBy = killer;
+        k->executionLong = v->executionLong = e.slow;
+        k->executionDone = v->executionDone = e.killed;
+        v->executionTemper = static_cast<uint8_t>(victim != nullptr ? victim->temper : ExecutionTemper::Silent);
+    }
     addMotions(out);
 }
 

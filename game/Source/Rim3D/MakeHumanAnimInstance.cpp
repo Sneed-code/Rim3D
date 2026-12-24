@@ -3046,7 +3046,6 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 			Unclip.Input = Wants->UnclipInput;
 		}
 		Unclip.Input.Body = Wants->UnclipInput.Body;
-		Unclip.Input.Ground = C.InverseTransformPosition(Unclip.Input.Ground);
 		for (FUnclipInput::FOther& Other : Unclip.Input.Others)
 		{
 			for (colony::unclip::Tube& One : Other.Tubes)

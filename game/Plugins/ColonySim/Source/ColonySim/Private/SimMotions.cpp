@@ -2,7 +2,6 @@
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
 #include "ColonySim/Animals.h"
-#include "ColonySim/Executions.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Gatherings.h"
 #include "ColonySim/Grid.h"
@@ -120,53 +119,6 @@ void Sim::addMotions(Snapshot& out) const {
         out.motions.push_back(motionView);
     };
     const auto defOf = [&reg](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e) ? reg.get<Thing>(e).def : DefId{}; };
-
-    // Executions (executions.md): both held to one clock, from the moment the killer takes hold.
-    for (const auto [killer, e] : reg.view<const Executioner>().each()) {
-        ThingView* k = viewOf(killer);
-        ThingView* v = viewOf(e.victim);
-        if (k == nullptr || v == nullptr) {
-            continue;
-        }
-        const ExecutionVictim* victim = reg.try_get<ExecutionVictim>(e.victim);
-        k->executing = e.victim;
-        v->executedBy = killer;
-        // Both hands are needed: what the left one carries is on the back or the hip until it is over.
-        k->shieldSlung = k->shieldSlung || k->shield.valid();
-        k->offhand = DefId{};
-        k->offhandItem = kNoEntity;
-        k->executionLong = v->executionLong = e.slow;
-        k->executionDone = v->executionDone = e.killed;
-        v->executionTemper = static_cast<uint8_t>(victim != nullptr ? victim->temper : ExecutionTemper::Silent);
-        ExecutionView at;
-        if (!executions_->view(killer, at) || !at.motion.valid()) {
-            continue;
-        }
-        const bool striking = e.phase == ExecutionPhase::Strike;
-        k->executionX = striking ? e.bodyX : at.victimX;
-        k->executionY = striking ? e.bodyY : at.victimY;
-        k->executionHeadX = striking ? e.headX : at.victimFaceX;
-        k->executionHeadY = striking ? e.headY : at.victimFaceY;
-        MotionView a;
-        a.def = at.motion;
-        a.with = e.victim;
-        a.side = static_cast<uint8_t>(MotionSide::Lead);
-        a.placed = true;
-        a.x = at.killerX;
-        a.y = at.killerY;
-        a.faceX = at.killerFaceX;
-        a.faceY = at.killerFaceY;
-        a.sync = at.seconds;
-        MotionView b = a;
-        b.with = killer;
-        b.side = static_cast<uint8_t>(MotionSide::Partner);
-        b.x = at.victimX;
-        b.y = at.victimY;
-        b.faceX = at.victimFaceX;
-        b.faceY = at.victimFaceY;
-        add(*k, a);
-        add(*v, b);
-    }
 
     // Who has an animal beside them that wants to be petted.
     std::vector<std::pair<Entity, Entity>> petting;

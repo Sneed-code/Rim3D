@@ -253,8 +253,6 @@ public:
 	void SpawnMachineDebris(const FVector& At);
 	/** An execution's blow (docs/design/executions.md): the weapon's own electricity, or (`bBurns`) the cut glowing and searing shut. */
 	void SpawnExecutionFx(colony::Entity Killer, colony::Entity Victim, const FVector& At, const FVector& Direction, bool bBurns);
-	/** The one shot of an execution: flash, light and smoke at the muzzle. */
-	void SpawnExecutionShot(const FVector& Muzzle, const FVector& Direction);
 	/** How a machine was struck (sneed 2026-12-03: "sparks, clunks etc matching what hits them"). */
 	enum class EMachineHit : uint8 { Bullet, Sharp, Blunt };
 	/** A blow or shot on a machine's plate: a bullet a tight bright spray and a fleck of paint; a blade a long screeching

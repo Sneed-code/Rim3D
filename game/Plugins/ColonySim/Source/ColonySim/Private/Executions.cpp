@@ -27,6 +27,7 @@ constexpr float kExecPi = 3.14159265f;
 constexpr float kExecHead = 0.62f;     // a lying body's middle to its head and shoulders, 1.80 m tall
 constexpr float kExecFeet = 0.85f;
 constexpr float kExecBeside = 0.55f;   // the killer's middle from the line of a body it walks round
+constexpr float kExecCreep = 0.1f;     // how fast the clip goes on while the killer lingers
 constexpr int kExecHeld = 3;           // steps a hold lasts: renewed every step, gone soon after
 
 float execLength(float x, float y) { return std::sqrt(x * x + y * y); }
@@ -52,25 +53,23 @@ float execWalkClear(float sx, float sy, float gx, float gy, float ax, float ay, 
     return best;
 }
 
-ExecutionKey execAt(const std::vector<ExecutionKey>& keys, float t) {
-    if (keys.empty()) {
-        return {};
+// Where the blade lands on a neck this high (someone 1.80 m tall gives the blow).
+ExecutionLanding execLanding(const std::vector<ExecutionLanding>& all, float height) {
+    if (all.empty() || height <= all.front().height) {
+        return all.empty() ? ExecutionLanding{} : all.front();
     }
-    if (t <= keys.front().t) {
-        return keys.front();
-    }
-    for (size_t i = 1; i < keys.size(); ++i) {
-        if (t <= keys[i].t) {
-            const ExecutionKey& a = keys[i - 1];
-            const ExecutionKey& b = keys[i];
-            const float w = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1.0f;
-            return {t, a.ahead + (b.ahead - a.ahead) * w, a.right + (b.right - a.right) * w, a.turn + (b.turn - a.turn) * w};
+    for (size_t i = 1; i < all.size(); ++i) {
+        if (height <= all[i].height) {
+            const ExecutionLanding& a = all[i - 1];
+            const ExecutionLanding& b = all[i];
+            const float w = (height - a.height) / std::max(1.0e-4f, b.height - a.height);
+            return {height, a.at + (b.at - a.at) * w, a.ahead + (b.ahead - a.ahead) * w, a.right + (b.right - a.right) * w};
         }
     }
-    return keys.back();
+    return all.back();
 }
 
-// A place given beside the body (ahead towards its head, right of it) on the map.
+// A place given from another (ahead the way it faces, right of it) on the map.
 void execPlace(float bodyX, float bodyY, float headX, float headY, float ahead, float right, float& x, float& y) {
     x = bodyX + headX * ahead - headY * right;
     y = bodyY + headY * ahead + headX * right;
@@ -94,24 +93,19 @@ bool execPerson(const Things& things, const entt::registry& reg, Entity e) {
            things.defs().get(thing->def).text("race.intelligence") == "Humanlike" && !things.defs().get(thing->def).flag("race.mechanical");
 }
 
-void execKeys(const Def& def, const std::string& path, std::vector<ExecutionKey>& out) {
-    const size_t n = def.count(path.c_str());  // t, ahead, right, turn, and again
-    for (size_t i = 0; i + 3 < n; i += 4) {
-        const auto at = [&](size_t k) { return static_cast<float>(def.numberAt(path.c_str(), i + k)); };
-        out.push_back({at(0), at(1), at(2), at(3)});
-    }
-}
-
 }  // namespace
 
-int ExecutionRules::kindOf(const Def* weapon, bool gun) const {
+int ExecutionRules::kindOf(const Def* weapon) const {
     if (weapon == nullptr) {
-        return fists;
+        return -1;
     }
     const std::string own = weapon->text("execution");
     const std::string style = weapon->text("hold.style");
-    const std::string blow = weapon->textAt("tools.0.capacities", 0);
-    const int edge = blow == "Blunt" || blow.empty() ? 0 : 1;
+    int edge = 0;  // a handle or a pommel comes first in some
+    for (size_t i = 0; i < weapon->count("tools"); ++i) {
+        const std::string blow = weapon->textAt(("tools." + std::to_string(i) + ".capacities").c_str(), 0);
+        edge = blow.empty() || blow == "Blunt" ? edge : 1;
+    }
     const int hands = weapon->flag("twoHanded") || style == "Hold_TwoHandBlade" || style == "Hold_Spear" ? 2 : 1;
     std::string label = weapon->label();
     for (char& c : label) {
@@ -127,16 +121,12 @@ int ExecutionRules::kindOf(const Def* weapon, bool gun) const {
         }
     }
     for (size_t i = 0; i < kinds.size(); ++i) {
-        if (fits(kinds[i]) && std::any_of(kinds[i].words.begin(), kinds[i].words.end(), ends)) {
+        if (fits(kinds[i]) && std::find(kinds[i].styles.begin(), kinds[i].styles.end(), style) != kinds[i].styles.end() &&
+            std::none_of(kinds[i].without.begin(), kinds[i].without.end(), ends)) {
             return static_cast<int>(i);
         }
     }
-    for (size_t i = 0; i < kinds.size(); ++i) {
-        if (fits(kinds[i]) && std::find(kinds[i].styles.begin(), kinds[i].styles.end(), style) != kinds[i].styles.end()) {
-            return static_cast<int>(i);
-        }
-    }
-    return gun ? guns : -1;
+    return -1;
 }
 
 ExecutionRules executionRulesFrom(const DefDatabase& defs) {
@@ -152,10 +142,6 @@ ExecutionRules executionRulesFrom(const DefDatabase& defs) {
     num("reachM", r.reachM);
     num("walkSpeed", r.walkSpeed);
     num("turnSpeed", r.turnSpeed);
-    num("dragSpeed", r.dragSpeed);
-    num("grabSeconds", r.grabSeconds);
-    num("releaseSeconds", r.releaseSeconds);
-    num("dragMaxM", r.dragMaxM);
     num("weakPart", r.weakPart);
     num("giveUpSeconds", r.giveUpSeconds);
     num("maxBodySize", r.maxBodySize);
@@ -175,48 +161,37 @@ ExecutionRules executionRulesFrom(const DefDatabase& defs) {
         r.defies[i] = static_cast<float>(def->numberAt("defies", i, static_cast<double>(r.defies[i])));
     }
     r.walkSpeed = std::max(0.3f, r.walkSpeed);
-    r.dragSpeed = std::max(0.2f, r.dragSpeed);
     r.turnSpeed = std::max(30.0f, r.turnSpeed);
     r.aiEverySeconds = std::max(kExecStep, r.aiEverySeconds);
-    for (size_t i = 0; i < 2; ++i) {
-        r.grab[i] = defs.idOf("Motions", def->textAt("grab", i));
-        r.drag[i] = defs.idOf("Motions", def->textAt("drag", i));
-        r.dragArm[i] = static_cast<float>(def->numberAt("dragArm", i, static_cast<double>(r.dragArm[i])));
-    }
 
     const size_t moveCount = moves->count("moves");
     for (size_t i = 0; i < moveCount; ++i) {
         const std::string at = "moves." + std::to_string(i);
         ExecutionMove m;
         m.name = moves->text((at + ".name").c_str());
-        m.motion = defs.idOf("Motions", moves->text((at + ".motion").c_str()));
-        m.seconds = std::max(0.1f, static_cast<float>(moves->number((at + ".seconds").c_str(), 1.0)));
-        execKeys(*moves, at + ".killer", m.killer);
-        execKeys(*moves, at + ".victim", m.victim);
+        m.clip = defs.idOf("MotionClips", moves->text((at + ".clip").c_str()));
+        m.end = std::max(0.1f, static_cast<float>(moves->number((at + ".end").c_str(), 1.0)));
+        m.linger = std::max(0.0f, static_cast<float>(moves->number((at + ".linger").c_str(), 0.4)));
+        const auto rows = [&](const std::string& path, size_t wide, const auto& put) {
+            for (size_t k = 0; k + wide <= moves->count(path.c_str()); k += wide) {
+                put([&](size_t n) { return static_cast<float>(moves->numberAt(path.c_str(), k + n)); });
+            }
+        };
+        rows(at + ".landings", 4, [&](const auto& n) { m.landings.push_back({n(0), n(1), n(2), n(3)}); });
+        rows(at + ".turns", 4, [&](const auto& n) { m.turns.push_back({n(0), n(1), n(2), n(3)}); });
+        rows(at + ".room", 2, [&](const auto& n) { m.room.push_back({n(0), n(1)}); });
+        rows(at + ".sweep", 2, [&](const auto& n) { m.sweep.push_back({n(0), n(1)}); });
         const size_t beats = moves->count((at + ".beats").c_str());
         for (size_t b = 0; b < beats; ++b) {
             const std::string one = at + ".beats." + std::to_string(b);
-            m.beats.push_back({static_cast<float>(moves->number((one + ".at").c_str())), moves->text((one + ".cue").c_str()),
+            m.beats.push_back({static_cast<float>(moves->number((one + ".after").c_str())), moves->text((one + ".cue").c_str()),
                                moves->flag((one + ".kill").c_str()), moves->flag((one + ".sever").c_str())});
-        }
-        const std::string room = at + ".room";
-        const size_t points = moves->count(room.c_str());
-        for (size_t p = 0; p + 1 < points; p += 2) {
-            m.room.push_back({static_cast<float>(moves->numberAt(room.c_str(), p)), static_cast<float>(moves->numberAt(room.c_str(), p + 1))});
         }
         r.moves.push_back(std::move(m));
     }
     const auto moveNamed = [&r](const std::string& name) {
         for (size_t i = 0; i < r.moves.size(); ++i) {
             if (r.moves[i].name == name) {
-                return static_cast<int>(i);
-            }
-        }
-        return -1;
-    };
-    const auto kindNamed = [&r](const std::string& name) {
-        for (size_t i = 0; i < r.kinds.size(); ++i) {
-            if (r.kinds[i].name == name) {
                 return static_cast<int>(i);
             }
         }
@@ -233,17 +208,20 @@ ExecutionRules executionRulesFrom(const DefDatabase& defs) {
         for (size_t s = 0; s < def->count(styles.c_str()); ++s) {
             k.styles.push_back(def->textAt(styles.c_str(), s));
         }
-        const std::string words = at + ".words";
+        const std::string words = at + ".without";
         for (size_t s = 0; s < def->count(words.c_str()); ++s) {
-            k.words.push_back(def->textAt(words.c_str(), s));
+            k.without.push_back(def->textAt(words.c_str(), s));
         }
         k.hands = static_cast<int>(def->integer((at + ".hands").c_str(), -1));
         k.edge = static_cast<int>(def->integer((at + ".edge").c_str(), -1));
         r.kinds.push_back(std::move(k));
     }
-    r.fists = kindNamed(def->text("fists"));
-    r.guns = kindNamed(def->text("guns"));
     return r;
+}
+
+bool executionHolds(const entt::registry& reg, Entity e) {
+    const ExecutionVictim* v = reg.try_get<ExecutionVictim>(e);
+    return v != nullptr && v->struck;
 }
 
 Executions::Executions(Map& map, Things& things, HealthSystem& health, CombatSystem& combat)
@@ -261,10 +239,6 @@ bool Executions::adults(Entity killer, Entity victim) const {
         }
     }
     return true;
-}
-
-float Executions::scaleOf(Entity killer, Entity victim) const {
-    return (combat_.motion().sizeScale(killer) + combat_.motion().sizeScale(victim)) * 0.5f;
 }
 
 float Executions::hitPoints(Entity pawn) const {
@@ -302,8 +276,9 @@ bool Executions::can(Entity killer, Entity victim, std::string& error) const {
         return false;
     }
     if (!health.downed) {
-        // Only knocked off its feet or stunned: fair game once a part of it is badly hurt.
-        if (!reg.any_of<KnockedDown, Stunned>(victim)) {
+        // Only knocked off its feet: fair game once a part of it is badly hurt.
+        const KnockedDown* down = reg.try_get<KnockedDown>(victim);
+        if (down == nullptr || down->gettingUp) {
             error = "only someone on the ground can be executed";
             return false;
         }
@@ -341,14 +316,25 @@ bool Executions::can(Entity killer, Entity victim, std::string& error) const {
 
 namespace {
 
+// The way its head points: a crawler's is the way it goes, anyone else's the way the body really lies.
+void execHeading(const entt::registry& reg, Entity body, float& hx, float& hy) {
+    const Health& health = reg.get<Health>(body);
+    const BodyLies* lies = health.downed && health.crawls ? nullptr : reg.try_get<BodyLies>(body);
+    const Posture& posture = reg.get<Posture>(body);
+    hx = lies != nullptr ? lies->headX : posture.facingX;
+    hy = lies != nullptr ? lies->headY : posture.facingY;
+    const float l = execLength(hx, hy);
+    hx = l > 1.0e-3f ? hx / l : 1.0f;
+    hy = l > 1.0e-3f ? hy / l : 0.0f;
+}
+
 // How far a pawn's middle is from a body on the ground: from its nearest part.
 float execReach(const entt::registry& reg, Entity pawn, Entity body) {
     const Position& p = reg.get<Position>(pawn);
     const Position& b = reg.get<Position>(body);
-    const BodyLies* lies = reg.try_get<BodyLies>(body);
-    const Posture& posture = reg.get<Posture>(body);
-    const float hx = lies != nullptr ? lies->headX : posture.facingX;
-    const float hy = lies != nullptr ? lies->headY : posture.facingY;
+    float hx = 1.0f;
+    float hy = 0.0f;
+    execHeading(reg, body, hx, hy);
     return execToSegment(p.x, p.y, b.x + hx * kExecHead, b.y + hy * kExecHead, b.x - hx * kExecFeet, b.y - hy * kExecFeet);
 }
 
@@ -356,14 +342,14 @@ float execReach(const entt::registry& reg, Entity pawn, Entity body) {
 
 Entity Executions::executable(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    if (!rules_.enabled || !things_.spawned(pawn) || !reg.all_of<Position>(pawn) || busy(pawn)) {
+    if (!rules_.enabled || !things_.spawned(pawn) || !reg.all_of<Position>(pawn) || busy(pawn) || moveOf(pawn, false) < 0) {
         return kNoEntity;
     }
     const Position& at = reg.get<Position>(pawn);
     std::vector<std::pair<float, Entity>> near;
     for (const auto [other, health, pos, posture] : reg.view<const Health, const Position, const Posture>().each()) {
         if (other != pawn && !health.dead && pos.level == at.level && execLength(pos.x - at.x, pos.y - at.y) < rules_.reachM + 1.0f &&
-            (health.downed || reg.any_of<KnockedDown, Stunned>(other))) {
+            (health.downed || reg.all_of<KnockedDown>(other))) {
             const float d = execReach(reg, pawn, other);
             if (d <= rules_.reachM) {
                 near.emplace_back(d, other);
@@ -380,54 +366,67 @@ Entity Executions::executable(Entity pawn) const {
     return kNoEntity;
 }
 
-bool Executions::roomFor(const ExecutionMove& move, float scale, float bodyX, float bodyY, float headX, float headY, int level) const {
-    const auto clear = [&](float ahead, float right, float radius) {
-        float x = 0.0f;
-        float y = 0.0f;
-        execPlace(bodyX, bodyY, headX, headY, ahead * scale, right * scale, x, y);
-        return pawnFitsAt(map_, x, y, radius, level);
-    };
-    for (const float along : {kExecHead + 0.25f, kExecHead * 0.5f, 0.0f, -kExecFeet * 0.5f, -kExecFeet}) {
-        if (!clear(along, 0.0f, 0.18f)) {
-            return false;
-        }
+Executions::Neck Executions::neckOf(Entity victim) const {
+    const entt::registry& reg = things_.registry();
+    const Position& at = reg.get<Position>(victim);
+    const float scale = combat_.motion().sizeScale(victim);
+    const BodyLies* told = reg.try_get<BodyLies>(victim);
+    const Health& health = reg.get<Health>(victim);
+    Neck n;
+    execHeading(reg, victim, n.headX, n.headY);
+    BodyLies rough;
+    if (health.downed && health.crawls) {
+        rough.height = 0.35f;  // on its elbows, the neck is higher
     }
-    for (const ExecutionKey& k : move.killer) {
-        if (!clear(k.ahead, k.right, kPawnRadius) || !clear(k.ahead * 0.5f, k.right * 0.5f, 0.1f)) {
-            return false;  // it stands there, with nothing between it and the body
-        }
-    }
-    for (const ExecutionKey& k : move.victim) {
-        if (!clear(k.ahead, k.right, 0.18f)) {
-            return false;
-        }
-    }
-    for (const ExecutionPoint& p : move.room) {
-        if (!clear(p.ahead, p.right, 0.06f)) {
-            return false;
-        }
-    }
-    return true;
+    const float unit = told != nullptr ? 1.0f : scale;
+    const BodyLies& lies = told != nullptr ? *told : rough;
+    execPlace(at.x, at.y, n.headX, n.headY, lies.ahead * unit, lies.right * unit, n.x, n.y);
+    n.height = lies.height * unit;
+    return n;
 }
 
-bool Executions::planFor(Entity killer, Entity victim, const ExecutionMove& move, Plan& out) const {
+float Executions::crawlSpeed(Entity victim) const {
+    const entt::registry& reg = things_.registry();
+    const Health& health = reg.get<Health>(victim);
+    const Mover* mover = reg.try_get<Mover>(victim);
+    const Posture& posture = reg.get<Posture>(victim);
+    if (mover == nullptr || !health.downed || !health.crawls || mover->arrived()) {
+        return 0.0f;
+    }
+    return std::max(0.0f, mover->vx * posture.facingX + mover->vy * posture.facingY);
+}
+
+int Executions::moveOf(Entity killer, bool slow) const {
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.try_get<Gear>(killer);
+    const Entity weapon = gear != nullptr ? gear->weapon : kNoEntity;
+    const int kind = weapon != kNoEntity && reg.valid(weapon) ? rules_.kindOf(&things_.defs().get(reg.get<Thing>(weapon).def)) : -1;
+    if (kind < 0) {
+        return -1;
+    }
+    const ExecutionKind& k = rules_.kinds[static_cast<size_t>(kind)];
+    return slow && k.slow >= 0 ? k.slow : k.quick >= 0 ? k.quick : k.slow;
+}
+
+// The clip's own hit point laid on the neck, for every way round the body the feet leave free: the spot soonest reached wins.
+bool Executions::planFor(Entity killer, Entity victim, const ExecutionMove& move, const Plan* held, Plan& out) const {
     const entt::registry& reg = things_.registry();
     const Position& me = reg.get<Position>(killer);
-    const Position& it = reg.get<Position>(victim);
-    const BodyLies* lies = reg.try_get<BodyLies>(victim);
-    float hx = lies != nullptr ? lies->headX : reg.get<Posture>(victim).facingX;
-    float hy = lies != nullptr ? lies->headY : reg.get<Posture>(victim).facingY;
-    const float hl = execLength(hx, hy);
-    if (hl < 1.0e-3f) {
-        hx = 1.0f;
-        hy = 0.0f;
-    } else {
-        hx /= hl;
-        hy /= hl;
+    const Posture& stands = reg.get<Posture>(killer);
+    const MotionClip* clip = combat_.motion().clip(move.clip);
+    if (clip == nullptr || move.landings.empty() || move.turns.empty()) {
+        return false;
     }
-    const float scale = scaleOf(killer, victim);
-    const auto straight = [&](float ax, float ay, float bx, float by) {
-        const int n = std::max(1, static_cast<int>(std::ceil(execLength(bx - ax, by - ay) / 0.15f)));
+    const float size = combat_.motion().sizeScale(killer);
+    const Neck neck = neckOf(victim);
+    const float high = neck.height / std::max(0.1f, size);
+    const ExecutionLanding land = execLanding(move.landings, high);
+    const float lead = crawlSpeed(victim) * land.at / kExecStep;  // a crawler will have got this much further
+    const float nx = neck.x + neck.headX * lead;
+    const float ny = neck.y + neck.headY * lead;
+    const float down = std::atan2(-neck.headY, -neck.headX) * 180.0f / kExecPi;  // from the neck to the feet
+    const auto open = [&](float ax, float ay, float bx, float by) {
+        const int n = std::max(1, static_cast<int>(std::ceil(execLength(bx - ax, by - ay) / 0.2f)));
         for (int i = 1; i <= n; ++i) {
             const float t = static_cast<float>(i) / static_cast<float>(n);
             if (!pawnFitsAt(map_, ax + (bx - ax) * t, ay + (by - ay) * t, kPawnRadius * 0.9f, me.level)) {
@@ -436,115 +435,95 @@ bool Executions::planFor(Entity killer, Entity victim, const ExecutionMove& move
         }
         return true;
     };
-    const auto reached = [&](float fromX, float fromY, float bx, float by, float headX, float headY) {
-        float gx = 0.0f;
-        float gy = 0.0f;
-        const ExecutionKey first = execAt(move.killer, 0.0f);
-        execPlace(bx, by, headX, headY, first.ahead * scale, first.right * scale, gx, gy);
-        return straight(fromX, fromY, gx, gy);
+    bool wide = true;
+    const auto fits = [&](const Plan& p) {
+        float x = 0.0f;
+        float y = 0.0f;
+        for (int i = 0; i <= 4; ++i) {  // where the clip carries it
+            float f = 0.0f;
+            float r = 0.0f;
+            float turn = 0.0f;
+            clip->sample(move.end * static_cast<float>(i) / 4.0f, f, r, turn);
+            execPlace(p.x, p.y, p.faceX, p.faceY, f * size, r * size, x, y);
+            if (!pawnFitsAt(map_, x, y, kPawnRadius, me.level)) {
+                return false;
+            }
+        }
+        for (const ExecutionPoint& w : wide ? move.sweep : move.room) {
+            execPlace(p.x, p.y, p.faceX, p.faceY, w.ahead * size, w.right * size, x, y);
+            if (!pawnFitsAt(map_, x, y, 0.05f, me.level)) {
+                return false;
+            }
+        }
+        // Straight there, or round by its feet or past its head.
+        if (open(me.x, me.y, p.x, p.y)) {
+            return true;
+        }
+        const Position& body = reg.get<Position>(victim);
+        for (const float along : {kExecHead + 0.6f, -(kExecFeet + 0.5f)}) {
+            const float cx = body.x + neck.headX * along;
+            const float cy = body.y + neck.headY * along;
+            if (open(me.x, me.y, cx, cy) && open(cx, cy, p.x, p.y)) {
+                return true;
+            }
+        }
+        return false;
     };
-    out.bodyX = it.x;
-    out.bodyY = it.y;
-    out.headX = hx;
-    out.headY = hy;
-    out.drag = false;
-    out.feet = false;
-    const bool turned = lies != nullptr && lies->onBack;  // it lies on its back: rolled over by the shoulder first
-    if (roomFor(move, scale, it.x, it.y, hx, hy, me.level) && reached(me.x, me.y, it.x, it.y, hx, hy)) {
-        if (turned) {  // there is room: by the arm if its head can be got at, else its own first moments bring it over
-            execPlace(it.x, it.y, hx, hy, rules_.dragArm[0] * scale, 0.0f, out.grabX, out.grabY);
-            out.drag = pawnFitsAt(map_, out.grabX, out.grabY, kPawnRadius * 0.9f, me.level) && straight(me.x, me.y, out.grabX, out.grabY);
-        }
-        out.letX = out.grabX;
-        out.letY = out.grabY;
-        return true;
-    }
-    // A wall is in the way of the blow or of where the killer would stand. So the body comes to where there is room: held by the
-    // wrists, or by the ankles when only its feet can be got at, it swings in behind like a trailer.
     float best = 1.0e9f;
-    for (const bool feet : {false, true}) {
-        const float arm = rules_.dragArm[feet ? 1 : 0] * scale;
-        const float sign = feet ? -1.0f : 1.0f;
-        float gx = 0.0f;
-        float gy = 0.0f;
-        execPlace(it.x, it.y, hx, hy, sign * arm, 0.0f, gx, gy);
-        if (!pawnFitsAt(map_, gx, gy, kPawnRadius * 0.9f, me.level) || !straight(me.x, me.y, gx, gy)) {
-            continue;
+    const auto weigh = [&](float turn, float less) {
+        const float a = (down - turn) * kExecPi / 180.0f;
+        Plan p;
+        p.faceX = std::cos(a);
+        p.faceY = std::sin(a);
+        p.hit = land.at;
+        execPlace(nx, ny, p.faceX, p.faceY, -land.ahead * size, -land.right * size, p.x, p.y);
+        const float d = execLength(p.x - me.x, p.y - me.y);
+        const float cost = d + 0.25f * (1.0f - (p.faceX * stands.facingX + p.faceY * stands.facingY)) - less;
+        if (cost < best && fits(p)) {
+            best = cost;
+            out = p;
         }
-        constexpr int kWays = 24;
-        for (int w = 0; w < kWays; ++w) {
-            const float a = 2.0f * kExecPi * static_cast<float>(w) / static_cast<float>(kWays);
-            const float dx = std::cos(a);
-            const float dy = std::sin(a);
-            float bx = it.x;
-            float by = it.y;
-            float kx = gx;
-            float ky = gy;
-            if (dx * sign * hx + dy * sign * hy < -0.1f) {
-                continue;  // it pulls, it doesn't walk over the body
+    };
+    // First where a wall is out of the way of the whole swing, else at least of the blade coming down.
+    for (wide = true;; wide = false) {
+        if (held != nullptr) {
+            const float was = std::remainder(down - std::atan2(held->faceY, held->faceX) * 180.0f / kExecPi, 360.0f);
+            for (const std::array<float, 4>& range : move.turns) {
+                if (high > range[2] && high <= range[3] && was >= range[0] - 1.0f && was <= range[1] + 1.0f) {
+                    weigh(was, 0.4f);
+                }
             }
-            constexpr float kPull = 0.1f;
-            for (float gone = kPull; gone <= rules_.dragMaxM; gone += kPull) {
-                kx += dx * kPull;
-                ky += dy * kPull;
-                if (!pawnFitsAt(map_, kx, ky, kPawnRadius * 0.9f, me.level)) {
-                    break;
-                }
-                const float rx = kx - bx;
-                const float ry = ky - by;
-                const float r = std::max(0.05f, execLength(rx, ry));
-                if (r > arm) {
-                    bx += rx * (1.0f - arm / r);
-                    by += ry * (1.0f - arm / r);
-                }
-                const float fx = sign * rx / r;
-                const float fy = sign * ry / r;
-                if (!pawnFitsAt(map_, bx, by, 0.15f, me.level)) {
-                    break;
-                }
-                // Both ways round it may be done, by the ankles a little less gladly.
-                const float cost = gone + (feet ? 0.5f : 0.0f);
-                if (gone < 0.35f || cost >= best || !roomFor(move, scale, bx, by, fx, fy, me.level) || !reached(kx, ky, bx, by, fx, fy)) {
-                    continue;
-                }
-                best = cost;
-                out.drag = true;
-                out.feet = feet;
-                out.bodyX = bx;
-                out.bodyY = by;
-                out.headX = fx;
-                out.headY = fy;
-                out.grabX = gx;
-                out.grabY = gy;
-                out.letX = kx;
-                out.letY = ky;
-                break;
+        }
+        for (const std::array<float, 4>& range : move.turns) {
+            if (high <= range[2] || high > range[3]) {
+                continue;
             }
+            const int n = std::max(1, static_cast<int>(std::ceil((range[1] - range[0]) / 7.0f)));
+            for (int i = 0; i <= n; ++i) {
+                weigh(range[0] + (range[1] - range[0]) * static_cast<float>(i) / static_cast<float>(n), 0.0f);
+            }
+        }
+        if (best < 1.0e8f || !wide) {
+            break;
         }
     }
     return best < 1.0e8f;
 }
 
+// The killer does nothing else meanwhile, and one only knocked down stays down. The victim's own crawl goes on until the blow.
 void Executions::hold(Entity killer, Entity victim) {
     entt::registry& reg = things_.registry();
-    for (const Entity e : {killer, victim}) {
-        if (!reg.valid(e) || health_.incapacitated(e)) {
-            continue;
-        }
-        Stunned& held = reg.get_or_emplace<Stunned>(e);
-        held.stepsLeft = std::max(held.stepsLeft, kExecHeld);
-        if (KnockedDown* down = e == victim ? reg.try_get<KnockedDown>(e) : nullptr) {
-            down->stepsLeft = std::max(down->stepsLeft, kExecHeld);  // held down
-            down->gettingUp = false;
-        }
+    Stunned& held = reg.get_or_emplace<Stunned>(killer);
+    held.stepsLeft = std::max(held.stepsLeft, kExecHeld);
+    if (Mover* mover = reg.try_get<Mover>(killer)) {
+        mover->path.clear();
+        mover->next = 0;
+        mover->vx = 0.0f;
+        mover->vy = 0.0f;
     }
-    for (const Entity e : {killer, victim}) {
-        if (Mover* mover = reg.valid(e) ? reg.try_get<Mover>(e) : nullptr) {
-            mover->path.clear();
-            mover->next = 0;
-            mover->vx = 0.0f;
-            mover->vy = 0.0f;
-        }
+    if (KnockedDown* down = reg.valid(victim) ? reg.try_get<KnockedDown>(victim) : nullptr) {
+        down->stepsLeft = std::max(down->stepsLeft, kExecHeld);
+        down->gettingUp = false;
     }
 }
 
@@ -557,25 +536,13 @@ bool Executions::begin(Entity killer, Entity victim, bool slow, std::string& err
         error = "too far away";
         return false;
     }
-    const Gear* gear = reg.try_get<Gear>(killer);
-    const Entity weapon = gear != nullptr ? gear->weapon : kNoEntity;
-    const Def* weaponDef = weapon != kNoEntity && reg.valid(weapon) ? &things_.defs().get(reg.get<Thing>(weapon).def) : nullptr;
-    const int kind = rules_.kindOf(weaponDef, weaponDef != nullptr && combat_.isGun(weaponDef->id()));
-    if (kind < 0) {
+    const int chosen = moveOf(killer, slow);
+    if (chosen < 0) {
         error = "not with that weapon";
         return false;
     }
-    const ExecutionKind& k = rules_.kinds[static_cast<size_t>(kind)];
-    // A long one that doesn't fit where they are is done quickly, sooner than not at all.
     Plan plan;
-    int chosen = -1;
-    for (const int one : {slow ? k.slow : k.quick, slow ? k.quick : k.slow}) {
-        if (one >= 0 && planFor(killer, victim, rules_.moves[static_cast<size_t>(one)], plan)) {
-            chosen = one;
-            break;
-        }
-    }
-    if (chosen < 0) {
+    if (!planFor(killer, victim, rules_.moves[static_cast<size_t>(chosen)], nullptr, plan)) {
         error = "there is no room for it here";
         return false;
     }
@@ -584,22 +551,17 @@ bool Executions::begin(Entity killer, Entity victim, bool slow, std::string& err
     Executioner e;
     e.victim = victim;
     e.move = chosen;
-    e.slow = chosen == k.slow;
+    e.slow = slow;
     e.revenge = hasGrudge(killer, victim);
-    e.bodyX = plan.bodyX;
-    e.bodyY = plan.bodyY;
-    e.headX = plan.headX;
-    e.headY = plan.headY;
-    e.grabX = plan.grabX;
-    e.grabY = plan.grabY;
-    e.dragX = plan.letX;
-    e.dragY = plan.letY;
-    e.dragged = !plan.drag;
-    e.feet = plan.feet;
+    e.standX = plan.x;
+    e.standY = plan.y;
+    e.faceX = plan.faceX;
+    e.faceY = plan.faceY;
+    e.hit = plan.hit;
     e.hurt = hitPoints(killer);
     const ExecutionTemper temper = temperOf(victim);
     reg.emplace_or_replace<Executioner>(killer, e);
-    reg.emplace_or_replace<ExecutionVictim>(victim, ExecutionVictim{killer, temper});
+    reg.emplace_or_replace<ExecutionVictim>(victim, ExecutionVictim{killer, temper, false});
     hold(killer, victim);
     const Position& at = reg.get<Position>(victim);
     tell("begin", killer, victim, at.x, at.y, 0.0f);
@@ -632,9 +594,6 @@ void Executions::end(Entity killer) {
     const Entity victim = e->victim;
     if (reg.valid(victim)) {
         reg.remove<ExecutionVictim>(victim);
-        if (Posture* posture = reg.try_get<Posture>(victim); posture != nullptr && e->dragged) {
-            reg.emplace_or_replace<BodyLies>(victim, BodyLies{posture->facingX, posture->facingY, false});
-        }
     }
     reg.remove<Executioner>(killer);
 }
@@ -645,6 +604,9 @@ void Executions::stop(Entity killer) {
         return;
     }
     const Position* at = things_.registry().try_get<Position>(killer);
+    if (e->phase == ExecutionPhase::Strike) {
+        combat_.motion().stop(killer);
+    }
     tell(e->killed ? "cut" : "broken", killer, e->victim, at != nullptr ? at->x : 0.0f, at != nullptr ? at->y : 0.0f, 0.0f);
     end(killer);
 }
@@ -701,32 +663,36 @@ void Executions::tell(const char* cue, Entity killer, Entity victim, float x, fl
     events_->push_back(std::move(e));
 }
 
-bool Executions::walkTo(Entity killer, Executioner& e, float x, float y, float faceX, float faceY) {
+bool Executions::walkTo(Entity killer, const Executioner& e) {
     entt::registry& reg = things_.registry();
     Position& at = reg.get<Position>(killer);
     Posture& posture = reg.get<Posture>(killer);
     Mover& mover = reg.get<Mover>(killer);
     const Position& body = reg.get<Position>(e.victim);
-    const Posture& lies = reg.get<Posture>(e.victim);
-    const float ax = body.x + lies.facingX * kExecHead;
-    const float ay = body.y + lies.facingY * kExecHead;
-    const float bx = body.x - lies.facingX * kExecFeet;
-    const float by = body.y - lies.facingY * kExecFeet;
+    float hx = 1.0f;
+    float hy = 0.0f;
+    execHeading(reg, e.victim, hx, hy);
+    const float x = e.standX;
+    const float y = e.standY;
+    const float ax = body.x + hx * kExecHead;
+    const float ay = body.y + hy * kExecHead;
+    const float bx = body.x - hx * kExecFeet;
+    const float by = body.y - hy * kExecFeet;
     float gx = x;
     float gy = y;
     // Round the body, past its head or its feet, instead of over it.
     if (execWalkClear(at.x, at.y, x, y, ax, ay, bx, by) < kExecBeside * 0.6f &&
         std::min(execToSegment(at.x, at.y, ax, ay, bx, by), execToSegment(x, y, ax, ay, bx, by)) > 0.12f) {
-        const float side = -(at.x - body.x) * lies.facingY + (at.y - body.y) * lies.facingX;
-        const float goal = -(x - body.x) * lies.facingY + (y - body.y) * lies.facingX;
-        const float along = (at.x - body.x) * lies.facingX + (at.y - body.y) * lies.facingY;
+        const float side = -(at.x - body.x) * hy + (at.y - body.y) * hx;
+        const float goal = -(x - body.x) * hy + (y - body.y) * hx;
+        const float along = (at.x - body.x) * hx + (at.y - body.y) * hy;
         if (side * goal < 0.0f) {
             float best = 1.0e9f;
             for (const float past : {kExecHead + 0.55f, -(kExecFeet + 0.45f)}) {
                 const bool there = past > 0.0f ? along >= past - 0.12f : along <= past + 0.12f;
                 float cx = 0.0f;
                 float cy = 0.0f;
-                execPlace(body.x, body.y, lies.facingX, lies.facingY, past, there ? goal : side, cx, cy);
+                execPlace(body.x, body.y, hx, hy, past, there ? goal : side, cx, cy);
                 const float far = execLength(cx - at.x, cy - at.y) + execLength(x - cx, y - cy);
                 if (far < best && pawnFitsAt(map_, cx, cy, kPawnRadius * 0.9f, at.level) &&
                     pawnFitsAt(map_, (cx + at.x) * 0.5f, (cy + at.y) * 0.5f, kPawnRadius * 0.9f, at.level)) {
@@ -755,8 +721,8 @@ bool Executions::walkTo(Entity killer, Executioner& e, float x, float y, float f
     }
     // It looks where it walks, and turns to its work over the last steps.
     const bool near = left < 0.5f;
-    const float wantX = near || d < 1.0e-3f ? faceX : dx / d;
-    const float wantY = near || d < 1.0e-3f ? faceY : dy / d;
+    const float wantX = near || d < 1.0e-3f ? e.faceX : dx / d;
+    const float wantY = near || d < 1.0e-3f ? e.faceY : dy / d;
     const float cross = posture.facingX * wantY - posture.facingY * wantX;
     const float dot = posture.facingX * wantX + posture.facingY * wantY;
     const float off = std::atan2(cross, dot) * 180.0f / kExecPi;
@@ -766,14 +732,17 @@ bool Executions::walkTo(Entity killer, Executioner& e, float x, float y, float f
     execTurned(posture.facingX, posture.facingY, std::clamp(off, -most, most), fx, fy);
     posture.facingX = fx;
     posture.facingY = fy;
-    return left < 0.02f && std::fabs(off) < 6.0f;
+    return left < 0.03f && std::fabs(off) < 6.0f;
 }
 
 void Executions::strike(Entity killer, Executioner& e, const ExecutionBeat& beat) {
     entt::registry& reg = things_.registry();
     const Entity victim = e.victim;
+    if (!reg.valid(victim) || !reg.all_of<Position, Posture, Health>(victim)) {
+        return;
+    }
     const Position at = reg.get<Position>(victim);
-    const Posture lies = reg.get<Posture>(victim);
+    const Neck neck = neckOf(victim);
     if (beat.kill && !e.killed) {
         combat_.noteHurt(victim, killer);  // the kill is the killer's
         const std::vector<BodyPartInfo> parts = health_.bodyParts(reg.get<Thing>(victim).def);
@@ -790,7 +759,7 @@ void Executions::strike(Entity killer, Executioner& e, const ExecutionBeat& beat
             tell("died", killer, victim, at.x, at.y, 0.0f);
         }
     }
-    tell(beat.cue.c_str(), killer, victim, at.x + lies.facingX * kExecHead, at.y + lies.facingY * kExecHead, beat.at, beat.kill ? 4 : e.killed ? 8 : 0);
+    tell(beat.cue.c_str(), killer, victim, neck.x, neck.y, beat.after, beat.kill ? 4 : e.killed ? 8 : 0);
 }
 
 void Executions::step(int64_t steps) {
@@ -805,133 +774,76 @@ void Executions::step(int64_t steps) {
     std::sort(all.begin(), all.end());
     for (const Entity killer : all) {
         Executioner& e = reg.get<Executioner>(killer);
-        const bool there = things_.spawned(killer) && reg.valid(e.victim) && things_.spawned(e.victim) && reg.all_of<ExecutionVictim>(e.victim);
-        const float now = there ? hitPoints(killer) : 0.0f;
-        const bool hurt = there && now < e.hurt - 0.05f;
-        if (!there || hurt || health_.incapacitated(killer) || reg.all_of<KnockedDown>(killer) || combat_.staggeredFor(killer) > 0 ||
-            (reg.get<Health>(e.victim).dead && !e.killed) || e.move < 0 || static_cast<size_t>(e.move) >= rules_.moves.size()) {
-            stop(killer);  // hit, felled, or the victim died of something else: broken off, and the player has its body back at once
+        const bool alone = !things_.spawned(killer) || health_.incapacitated(killer) || reg.all_of<KnockedDown>(killer) || combat_.staggeredFor(killer) > 0;
+        const bool there = reg.valid(e.victim) && things_.spawned(e.victim) && reg.all_of<ExecutionVictim, Health>(e.victim);
+        const float now = alone ? 0.0f : hitPoints(killer);
+        const bool known = e.move >= 0 && static_cast<size_t>(e.move) < rules_.moves.size();
+        // Hit, felled, or the victim gone or dead of something else: broken off, and the player has its body back at once. Once
+        // it has killed, the blow swings out whatever becomes of the body.
+        if (alone || !known || now < e.hurt - 0.05f || (!e.killed && (!there || reg.get<Health>(e.victim).dead))) {
+            stop(killer);
             continue;
         }
         e.hurt = now;
         const ExecutionMove& move = rules_.moves[static_cast<size_t>(e.move)];
-        const float scale = scaleOf(killer, e.victim);
         hold(killer, e.victim);
-        Position& at = reg.get<Position>(killer);
-        Posture& posture = reg.get<Posture>(killer);
-        Position& body = reg.get<Position>(e.victim);
-        Posture& lies = reg.get<Posture>(e.victim);
         ++e.steps;
         const float t = static_cast<float>(e.steps) * kExecStep;
-        const auto next = [&e](ExecutionPhase phase) {
-            e.phase = phase;
-            e.steps = 0;
-        };
-        switch (e.phase) {
-            case ExecutionPhase::Walk: {
-                if (t > rules_.giveUpSeconds) {
-                    stop(killer);
-                    continue;
-                }
-                if (e.steps == 1 && !e.dragged) {
-                    if (const BodyLies* real = reg.try_get<BodyLies>(e.victim)) {
-                        lies.facingX = real->headX;
-                        lies.facingY = real->headY;
-                    }
-                } else if (e.steps == 1) {
-                    lies.facingX = e.headX;
-                    lies.facingY = e.headY;
-                }
-                if (!e.dragged) {
-                    const float dx = body.x - e.grabX;
-                    const float dy = body.y - e.grabY;
-                    const float d = std::max(0.01f, execLength(dx, dy));
-                    if (walkTo(killer, e, e.grabX, e.grabY, dx / d, dy / d)) {
-                        next(ExecutionPhase::Grab);
-                        tell("grab", killer, e.victim, body.x, body.y, 0.0f);
-                    }
-                    break;
-                }
-                const ExecutionKey first = execAt(move.killer, 0.0f);
-                float gx = 0.0f;
-                float gy = 0.0f;
-                float fx = 0.0f;
-                float fy = 0.0f;
-                execPlace(e.bodyX, e.bodyY, e.headX, e.headY, first.ahead * scale, first.right * scale, gx, gy);
-                execTurned(e.headX, e.headY, first.turn, fx, fy);
-                if (walkTo(killer, e, gx, gy, fx, fy)) {
-                    next(ExecutionPhase::Strike);
-                }
-                break;
+        if (e.phase == ExecutionPhase::Walk) {
+            Plan held;
+            held.faceX = e.faceX;
+            held.faceY = e.faceY;
+            Plan plan;
+            if (t > rules_.giveUpSeconds || !planFor(killer, e.victim, move, &held, plan)) {
+                stop(killer);
+                continue;
             }
-            case ExecutionPhase::Grab:
-                if (t >= rules_.grabSeconds) {
-                    next(execLength(e.dragX - e.grabX, e.dragY - e.grabY) > 0.05f ? ExecutionPhase::Drag : ExecutionPhase::Release);
-                }
-                break;
-            case ExecutionPhase::Drag: {
-                const float dx = e.dragX - at.x;
-                const float dy = e.dragY - at.y;
-                const float d = execLength(dx, dy);
-                const float go = std::min(d, rules_.dragSpeed * kExecStep * std::min(1.0f, t / 0.4f));
-                const float rope = rules_.dragArm[e.feet ? 1 : 0] * scale;
-                if (d > 1.0e-4f) {
-                    at.x += dx / d * go;
-                    at.y += dy / d * go;
-                }
-                const float rx = at.x - body.x;
-                const float ry = at.y - body.y;
-                const float r = std::max(0.05f, execLength(rx, ry));
-                if (r > rope) {
-                    body.x += rx * (1.0f - rope / r);
-                    body.y += ry * (1.0f - rope / r);
-                }
-                // The end it is held by comes round to the one who pulls.
-                const float sign = e.feet ? -1.0f : 1.0f;
-                const float off = std::atan2((lies.facingX * ry - lies.facingY * rx) * sign, (lies.facingX * rx + lies.facingY * ry) * sign) * 180.0f / kExecPi;
-                const float turn = std::clamp(off, -120.0f * kExecStep, 120.0f * kExecStep);
-                float hx = 0.0f;
-                float hy = 0.0f;
-                execTurned(lies.facingX, lies.facingY, turn, hx, hy);
-                lies.facingX = hx;
-                lies.facingY = hy;
-                posture.facingX = -rx / r;
-                posture.facingY = -ry / r;
-                if (d <= go + 1.0e-4f) {
-                    e.bodyX = body.x;
-                    e.bodyY = body.y;
-                    e.headX = lies.facingX;
-                    e.headY = lies.facingY;
-                    next(ExecutionPhase::Release);
-                }
-                break;
+            e.standX = plan.x;
+            e.standY = plan.y;
+            e.faceX = plan.faceX;
+            e.faceY = plan.faceY;
+            e.hit = plan.hit;
+            if (walkTo(killer, e) && combat_.motion().play(killer, move.clip, e.faceX, e.faceY)) {
+                Posture& posture = reg.get<Posture>(killer);
+                posture.facingX = e.faceX;
+                posture.facingY = e.faceY;
+                e.speed = crawlSpeed(e.victim);
+                e.phase = ExecutionPhase::Strike;
+                e.steps = 0;
+                reg.get<ExecutionVictim>(e.victim).struck = true;
             }
-            case ExecutionPhase::Release:
-                if (t >= rules_.releaseSeconds) {
-                    e.dragged = true;
-                    next(ExecutionPhase::Walk);
-                    if (BodyLies* real = reg.try_get<BodyLies>(e.victim)) {
-                        *real = BodyLies{lies.facingX, lies.facingY, false};
-                    }
-                }
-                break;
-            case ExecutionPhase::Strike: {
-                const ExecutionKey k = execAt(move.killer, t);
-                const ExecutionKey v = execAt(move.victim, t);
-                execPlace(e.bodyX, e.bodyY, e.headX, e.headY, k.ahead * scale, k.right * scale, at.x, at.y);
-                execTurned(e.headX, e.headY, k.turn, posture.facingX, posture.facingY);
-                execPlace(e.bodyX, e.bodyY, e.headX, e.headY, v.ahead * scale, v.right * scale, body.x, body.y);
-                execTurned(e.headX, e.headY, v.turn, lies.facingX, lies.facingY);
-                while (static_cast<size_t>(e.beat) < move.beats.size() && move.beats[static_cast<size_t>(e.beat)].at <= t) {
-                    strike(killer, e, move.beats[static_cast<size_t>(e.beat)]);
-                    ++e.beat;
-                }
-                if (t >= move.seconds) {
-                    tell("done", killer, e.victim, body.x, body.y, 0.0f);
-                    end(killer);
-                }
-                break;
+            continue;
+        }
+        if (!e.killed) {
+            // Out cold it lies there; a crawler goes straight on at its pace, as the blow was aimed.
+            Position& body = reg.get<Position>(e.victim);
+            const Posture& lies = reg.get<Posture>(e.victim);
+            const float bx = body.x + lies.facingX * e.speed;
+            const float by = body.y + lies.facingY * e.speed;
+            const bool goes = e.speed > 0.0f && pawnFitsAt(map_, bx, by, kPawnRadius * 0.8f, body.level);
+            if (goes) {
+                body.x = bx;
+                body.y = by;
             }
+            if (Mover* mover = reg.try_get<Mover>(e.victim)) {
+                mover->path.clear();
+                mover->next = 0;
+                mover->vx = goes ? lies.facingX * e.speed : 0.0f;
+                mover->vy = goes ? lies.facingY * e.speed : 0.0f;
+            }
+        }
+        while (static_cast<size_t>(e.beat) < move.beats.size() && e.hit + move.beats[static_cast<size_t>(e.beat)].after <= t + kExecStep * 0.5f) {
+            strike(killer, e, move.beats[static_cast<size_t>(e.beat)]);
+            ++e.beat;
+        }
+        if (BodyMotion* blow = reg.try_get<BodyMotion>(killer); blow != nullptr && blow->time >= move.end - 1.0e-4f) {
+            blow->rate = std::max(kExecCreep, blow->rate - 0.3f);  // it comes to rest over the body, never stock still
+        }
+        if (t >= move.end + move.linger) {
+            combat_.motion().stop(killer);
+            const Position& at = reg.get<Position>(killer);
+            tell("done", killer, e.victim, at.x, at.y, 0.0f);
+            end(killer);
         }
     }
     aiStep(steps);
@@ -976,7 +888,7 @@ void Executions::aiStep(int64_t steps) {
             const float chance = own_(killer) ? (revenge ? rules_.aiOwnRevengeChance : rules_.aiOwnChance)
                                               : (revenge ? rules_.aiRevengeChance : rules_.aiChance);
             std::string why;
-            if (execShare(seed_, killer, victim, 0xE8ECULL) >= chance || !can(killer, victim, why) || !idle_(killer, rules_.aiSafeM)) {
+            if (moveOf(killer, false) < 0 || execShare(seed_, killer, victim, 0xE8ECULL) >= chance || !can(killer, victim, why) || !idle_(killer, rules_.aiSafeM)) {
                 continue;
             }
             const bool slow = execShare(seed_, killer, victim, 0x510ULL) < (revenge ? rules_.aiRevengeSlow : rules_.aiSlow);
@@ -985,31 +897,6 @@ void Executions::aiStep(int64_t steps) {
             }
         }
     }
-}
-
-bool Executions::view(Entity killer, ExecutionView& out) const {
-    const Executioner* e = of(killer);
-    const entt::registry& reg = things_.registry();
-    if (e == nullptr || e->phase == ExecutionPhase::Walk || !reg.valid(e->victim) || !reg.all_of<Position, Posture>(e->victim) || e->move < 0 ||
-        static_cast<size_t>(e->move) >= rules_.moves.size()) {
-        return false;
-    }
-    const Position& at = reg.get<Position>(killer);
-    const Posture& posture = reg.get<Posture>(killer);
-    const Position& body = reg.get<Position>(e->victim);
-    const Posture& lies = reg.get<Posture>(e->victim);
-    out.motion = e->phase == ExecutionPhase::Strike ? rules_.moves[static_cast<size_t>(e->move)].motion
-                 : (e->phase == ExecutionPhase::Drag ? rules_.drag : rules_.grab)[e->feet ? 1 : 0];
-    out.seconds = static_cast<float>(e->steps) * kExecStep;
-    out.killerX = at.x;
-    out.killerY = at.y;
-    out.killerFaceX = posture.facingX;
-    out.killerFaceY = posture.facingY;
-    out.victimX = body.x;
-    out.victimY = body.y;
-    out.victimFaceX = lies.facingX;
-    out.victimFaceY = lies.facingY;
-    return true;
 }
 
 void Executions::hash(StateHasher& h) const {
@@ -1028,8 +915,8 @@ void Executions::hash(StateHasher& h) const {
         h.add(e.steps);
         h.add(e.beat);
         h.add(e.killed);
-        h.add(e.bodyX);
-        h.add(e.bodyY);
+        h.add(e.standX);
+        h.add(e.standY);
     }
 }
 

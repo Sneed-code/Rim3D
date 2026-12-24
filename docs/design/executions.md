@@ -1,7 +1,7 @@
 # Executions: putting someone on the ground to death
 
 sneed 2026-12-24. Rules in `data/defs/Rules/ExecutionRules.json`, code in `ColonySim/Executions.h`, drawing in
-`ExecutionSubsystem`, moves made by `tools/executions/`.
+`ExecutionSubsystem`, blows measured by `tools/executions/blow.py`.
 
 ## Fixed limits (sneed and the coordinator; never loosen)
 
@@ -12,52 +12,45 @@ sneed 2026-12-24. Rules in `data/defs/Rules/ExecutionRules.json`, code in `Colon
 
 ## Who and when
 
-- Victims: people who are downed or unconscious, or knocked down or stunned with a body part at half its hit points or less. An
+- Victims: people who are downed, out cold or crawling, or knocked down with a body part at half its hit points or less. An
   enemy, never a friend, guest or prisoner (prisoners have their own system).
-- Player: X beside them. A tap is the quick move, holding it (0.3 s) the long one. Elsewhere X puts down what is held, as before. X
+- Player: X beside them. A tap or a hold (0.3 s): the same blow until there is a longer one. Elsewhere, or with a weapon that has no
+  execution, X does what it always did. X
   during the move breaks it off (before the killing blow) and gives the camera back.
 - AI: enemies and allies, only with no danger near. Whoever was hurt by the victim nearly always takes the long way, others
   rarely (`aiRevengeSlow`, `aiSlow`). Your own people do it on their own only out of revenge, and not often
   (`aiOwnRevengeChance`; 0 turns it off). Revenge gives +8 mood for 3 days (`TookRevenge`), to player and AI alike.
 - A hit that hurts the killer breaks it off; both are free again at once.
 
-## Moves
+## The way it is done (second try; sneed rejected the first film, 2026-12-24)
 
-A weapon gets its set by kind (`kinds`: words in its name, how it is held, how many hands), so new weapons need nothing.
+The first try cut two bodies' motions together and bent hands and feet to meet: "janky and awful", arms deformed, no physics.
+A clipping check says nothing about whether a move looks human. So now:
 
-| Kind | Quick | Long |
-|---|---|---|
-| One-handed blade | kneel, slash the throat | head pulled up by the hair, cut off, held up, tossed |
-| Two-handed blade | thrust down through the back | hauled to the knees, head struck off |
-| One-handed blunt | one strong sweep to the side of the head | bashed over and over |
-| Two-handed blunt | overhead blow on the back of the head | thrown on the back, skull crushed through raised hands |
-| Spear, pila, ikwa, polearm | plunged into the back | pinned under a foot, driven slowly up through the chest, pulled out |
-| Axe | one chop to the neck | foot on the back, chops until the head is off |
-| Two-handed axe, breach axe | two-handed chop | hauled to the knees, one overhead chop |
-| Bare hands | neck snapped | kneels on them and punches until they lie still |
-| Guns | one shot to the head | rolled over, begs, shot |
+1. **The killer** gives one whole recorded blow of its weapon, the very clip of normal melee, played by `BodyMotion`. Nothing is
+   corrected. `blow.py` measures from the clip where the outer third of the blade comes down for a neck at each height; the
+   killer walks to the one spot from which it lands, for the best of the directions in `turns` that has room for feet and blade.
+   The clip is cut at `end`, the blade low and through, and the killer lingers bent over the body before it straightens.
+2. **The victim** plays no part. Out cold it lies limp (Unreal's physics); awake and hurt in the body or a leg it goes on
+   crawling away, and the blow leads it by the little it will have crawled. When the blade lands the sim kills it as any wound does,
+   the head comes off by the usual rule, and physics has the body, with a shove along the blade.
+3. **Unreal tells the sim** where a drawn neck really is (`BodyLiesCommand`), since a limp body falls its own way.
 
-A plasma blade glows and burns the cut shut (little blood); the zeus hammer jolts.
+No room for the blade beside a wall: "there is no room for it here". Nobody is dragged, turned or slid.
 
-## Placement: one rule
+## Weapons
 
-The killer's spot is known to be free, so the victim comes to the killer: taken by the wrists or ankles and dragged clear at walking
-speed, turned by that pull alone. No body turns or slides by itself and nobody goes through a wall. If there is no room
-within `dragMaxM` the order is refused. The killer walks to its place. While it lasts nobody crawls, is carried or rescued.
+Two-handed swords only (`Motion_TwoHand_ComboA1`, first cut of the longsword's string), until sneed has judged that one in the game. **No gun
+executions** (sneed: "we dont need those"). A weapon gets its blow by kind (`kinds`), so a new two-handed sword needs nothing.
+
+To add a kind: pick a whole melee clip that ends low, add it to `ExecutionMoves.json` (`clip`, `reach`, `length`, `end`, `linger`, `turns`, `beats`), run
+`python3 tools/executions/blow.py --write`, then look at it with `blender -b -P tools/executions/blowfilm.py -- <folder> --victim out|crawl`, from the
+side at the moment of contact too. If it lands badly pick another clip or spot; never bend an arm.
 
 ## Drawing
 
-- Both bodies play one pair of clips to the sim's clock. The weapon and hands follow `ExecutionFit` from the victim's
-  joints *as drawn*, for any body and weapon length; the same code runs in the previews.
-- No clipping: `unclip::struggle` (Unclip.h): bodies count a little thicker, a thick body lies and kneels higher, a foot set on a back
-  stands on top of it, the body steps back while its hands stay on what they hold.
-- Shield and off-hand item are put away for the move and come back after it.
-- The victim's face shows fear and its voice begs, defies or stays silent, by person (`begs`, `defies`: women, men). Cries are
-  wordless and in the voice of its race; women louder on average, each person differently.
+- `ExecutionSubsystem`: blood, a pool and a shake as the blade lands, the shove (`PushRagdollAt`), the head let drop, camera, X key.
+- The victim's face shows fear and its voice begs, defies or stays silent, by person (`begs`, `defies`: women, men), wordless, in
+  the voice of its race.
 - Camera (player's own only): picks the clearest of 48 views, cuts to another if something gets in the way. `Execution.Camera 0` turns it off.
-
-## Changing a move
-
-Edit `tools/executions/moves.py`, then `python3 tools/executions/export.py`, `python3 tools/executions/check.py` (clipping, all body
-sizes) and `blender -b -P tools/executions/film.py -- <Move> <folder>`. Last, `export.py` under Blender writes the clips.
-All takes are captured motion (CMU, Mixamo, our own video mocap) cut together; hands and feet are placed on top.
+- Smoke `executions`: one out cold, one crawling, every frame saved so that sneed can watch it as a film.

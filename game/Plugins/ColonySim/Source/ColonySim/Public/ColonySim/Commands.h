@@ -1410,13 +1410,16 @@ struct ExecuteCommand {
     ExecuteMode mode = ExecuteMode::Quick;
 };
 
-// Unreal tells how a downed person's body came to rest (they fall by its physics): which way the head points and whether it lies
-// on its back. Only executions read it.
+// Unreal tells how a downed person's body really lies (they fall by its physics, or crawl): which way the head points, whether it
+// lies on its back, and the middle of its neck from where the sim has it (metres ahead, right, up). Only executions read it.
 struct BodyLiesCommand {
     Entity pawn = kNoEntity;
     float headX = 1.0f;
     float headY = 0.0f;
     bool onBack = false;
+    float ahead = 0.55f;
+    float right = 0.0f;
+    float height = 0.15f;
 };
 
 struct CoverCommand {
