@@ -896,3 +896,19 @@ TEST_CASE("Medicine: at bedtime a tired doctor tends a bleeding colonist before 
     CHECK(firstJob(false) == JobType::LayDown);
     CHECK(firstJob(true) == JobType::TendPatient);
 }
+
+TEST_CASE("Medicine: somebody starving with bruises eats before tending itself, but stops a bleeding first") {
+    for (const bool bleeds : {false, true}) {
+        CAPTURE(bleeds);
+        Sim sim = medSim();
+        const Entity pawn = medColonist(sim, CellPos{10, 10, 0});
+        sim.things().spawn("MealSimple", CellPos{16, 10, 0}, 1);
+        sim.step();
+        medHit(sim, pawn, bleeds ? "Cut" : "Blunt", bleeds ? 15.0f : 6.0f, "right arm");  // 70% of the arm: it bleeds
+        sim.things().registry().get<Needs>(pawn).food = 0.02f;
+        const auto doing = [&](JobType type) { return sim.things().registry().get<Worker>(pawn).job.type == type; };
+        MedLog log;
+        MED_REQUIRE(medRunUntil(sim, log, 200, [&] { return doing(JobType::Ingest) || doing(JobType::TendPatient); }));
+        CHECK(doing(bleeds ? JobType::TendPatient : JobType::Ingest));
+    }
+}

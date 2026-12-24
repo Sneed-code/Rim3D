@@ -9,6 +9,8 @@ mks6fz-more adee4b14 with all fixes of `fznncp-sky.md` (1 to 45), their clashes 
 50. Somebody walking home from past the map's edge took the nearest open edge cell, also one in a small gap that rock shuts off from
     the rest, and starved there (jungle 400 m, day 1). They come in now where the others can be reached. Somebody hungry or tired already
     shut in at the edge walks out over it and round (`OutlandSystem::leavePockets`).
+51. Somebody starving with bruises (nothing bleeding) tended all of them first, twenty minutes and more of game time a go, and starved
+    over it with a meal in the bag. Eats first now; a bleeding wound still comes before food.
 
 Checked besides: all events of the developer menu in random mixes, each followed by save, load and compare (27 mixes clean); 160
 rounds of 25 random things and people removed at once, each followed by the same (clean after 46 and 47).

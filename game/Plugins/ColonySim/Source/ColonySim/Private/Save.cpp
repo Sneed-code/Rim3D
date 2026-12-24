@@ -7380,6 +7380,30 @@ void saveSections(Ar& ar, SaveData& d) {
         });
     });
     ar.section("convoys", 1, [&] { saveConvoys(ar, d.convoys); });  // goods of the towns on this map (docs/design/convoys.md)
+    ar.section("decks", 1, [&] {  // a bridge stays as high as it was built, whatever was dug or drained round it since (roads-bridges.md)
+        ar.list("decks", d.decks, [&](std::pair<int, float>& k) {
+            ar.value("cell", k.first);
+            ar.value("height", k.second);
+            ar.require(k.first >= 0 && std::isfinite(k.second), "the save file has a bad bridge deck");
+        });
+    });
+    ar.section("trains", 1, [&] {  // the trains as they last stood on the map (docs/design/railway.md)
+        ar.optional("trains", d.trains, [&](TrainSystem::Saved& t) {
+            ar.value("lookedAt", t.lookedAt);
+            ar.value("checked", t.checked);
+            ar.value("blocked", t.blocked);
+            ar.list("told", t.told, [&](int& id) { ar.value(nullptr, id); });
+            ar.list("blocks", t.blocks, [&](std::pair<float, float>& b) {
+                ar.value("from", b.first);
+                ar.value("to", b.second);
+            });
+        });
+    });
+    // A vent whose generator (or plan) is just gone has no geyser on it yet (Construction::respawnGeysers).
+    ar.section("vents", 1, [&] {
+        d.ventsSaved = true;
+        ar.list("cells", d.geyserCells, [&](CellPos& c) { saveCell(ar, c); });
+    });
     // New sections go here, at the end.
 }
 
