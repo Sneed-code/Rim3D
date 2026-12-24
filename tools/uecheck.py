@@ -12,6 +12,7 @@ The cloud can't run Unreal's compiler, so this reads the code with a C++ parser 
   C2065                  a name a function or lambda uses but only another function or lambda of the file declares
                          (a merge moved the local; 667);
   braces                 unbalanced { } ( ) [ ] in a file.
+It also runs tools/check_lessons.py: mistakes that failed a PC test once (its own list says which).
 
 Usage:
     python3 tools/uecheck.py                 # every file under game/Source; exit 1 on any finding
@@ -29,6 +30,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_lessons  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "game" / "Source"
@@ -848,6 +852,7 @@ def main(argv=None):
         return 0
     only = ucChangedFiles(a.base) if a.base else None
     found = ucRun(only=only)
+    found += [f for f in check_lessons.Lessons(ROOT).run() if only is None or str((ROOT / f[0]).resolve()) in only]
     for path, line, code, msg in found:
         print(f"{path}({line}): error {code}: {msg}")
     print(f"uecheck: {len(found)} problem(s)" + (f" in files changed since {a.base}" if a.base else ""))
