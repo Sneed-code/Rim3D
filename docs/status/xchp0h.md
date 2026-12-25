@@ -12,6 +12,14 @@ didn't work." The METAHUMAN MESH box in the creator switched to another person's
 - Seen in cloud pictures made with the game's own bodies (women and men; young, old, African, Asian, elf, orc, heavy;
   blink, smile, open mouth, anger, pucker; extreme sliders). **Not yet seen in Unreal.** Not in those pictures: the
   game's strand hair, the full face rig's own shapes (carried the same way as the others).
+- **The other MetaHuman boxes** (eyes, expressions, face shapes, full rig), alone and with the mesh: the mesh holds with
+  all of them. Two flaws came out that were on the normal head as well, since face shapes are on by default, and are
+  fixed: a red patch under the lower lip in a wide smile, and teeth drawn out into white slabs when the mouth opens
+  (`tools/makehuman/mh_mouth.py`, all targets in `assets/mh_faceshapes` and `assets/mh_facerig` written again, and
+  `carry_teeth` in the body build; `docs/design/faces-mocap.md`).
+- **Only the game can show:** the MetaHuman eyes' own shading behind the new lids, the strand hair on the new head, and
+  the expressions in motion. `newgame_mhmesh_<woman|man>_all_<ours|mh>` (new, about 13 s more) has every box ticked with
+  the mouth wide open; look at those four pictures and the `newgame_mhmesh_*` ones.
 - **PC needs:** art steps `creator-bodies` (38 to 55 min) and `makehuman-bodies` again, then smoke `newgame`. Until they
   have run, the box shows the older mesh without the other person's face.
 - `MI_MH_<base>_Skin4KMH` (the second face bake) is no longer used by the game; its steps are left alone for now.
