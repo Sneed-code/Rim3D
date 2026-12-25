@@ -54,3 +54,7 @@ Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 - No town belongs to a people without pawn kinds any more (the sleepers in sealed pods owned some: they stood empty). Their places go to the next people.
 - Goods trucks take no climb steeper than they can step up (`ConvoySystem::plan`): they backed off and tried again for hours. No gentle road: they come with animals.
 - Robbers whose truck got away go home.
+
+Added 2026-12-25, evening: `65ojmo` d6803f0bf (loose heads and limbs, jaw and tongue; no new files) and `4b78f7` e79d0f765 (softer carry in both arms, with the
+tails of `zapxou` f05642ed). Art steps `kin-parts`, `kin-art` and `creator-bodies` run again; smokes `gore` and `flight`. The towns' 69 surface sheets are in project files
+`mks6fz-later/town-sheets` and go into `Rim3D_Codex\TN_Textures` right before this pack's test.
