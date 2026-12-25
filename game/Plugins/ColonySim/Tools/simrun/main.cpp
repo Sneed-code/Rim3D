@@ -1642,7 +1642,7 @@ int main(int argc, char** argv) {
                         const colony::Def& def = there->defs().get(thing.def);
                         ++trip.buildings;
                         trip.beds += def.flag("building.bed") ? 1 : 0;  // each style of town has beds and doors of its own
-                        trip.doors += def.defName().find("Door") != std::string::npos ? 1 : 0;
+                        trip.doors += def.text("thingClass") == "Building_Door" ? 1 : 0;
                     }
                 }
                 colony::Entity negotiator = colony::kNoEntity;
