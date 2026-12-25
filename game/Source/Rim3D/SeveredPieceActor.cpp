@@ -1459,7 +1459,8 @@ FLinearColor ASimPawnActor::GetSkinColour() const
 {
 	if (Kin.Kin > 0)
 	{
-		return FLinearColor::FromSRGBColor(Kin.Skin.ToFColor(false));  // (the kin's colours are kept as seen)
+		// (the kin's colours are kept as seen; scales tear off with the skin they are, under fur it is the skin itself)
+		return FLinearColor::FromSRGBColor((Kins[Kin.Kin].bScales ? Kin.Base : Kin.Skin).ToFColor(false));
 	}
 	if (Race > 0)
 	{
