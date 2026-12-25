@@ -650,6 +650,10 @@ void UTerrainSubsystem::Deinitialize()
 	// The world is going away and takes the actor and its components with it.
 	TerrainActor = nullptr;
 	Chunks.Reset();
+	// Whoever closes after this one (the fire's burnt trees) may still ask for a chunk: there are none.
+	bBuilt = false;
+	BuiltSim = nullptr;
+	SuppressedPlants.Reset();
 	Super::Deinitialize();
 }
 
