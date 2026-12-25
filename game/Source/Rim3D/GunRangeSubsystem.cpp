@@ -1407,13 +1407,13 @@ void UGunRangeSubsystem::UpdateHeldView(float Dt, ASimPawnActor& Player, const c
 		{
 			FTransform Frame;
 			UStaticMesh* ShieldMeshNow = Weapons->GetShieldMesh(Me.shield, Me.shieldStuff);
-			if (ShieldMeshNow && HoldDraw::ShieldFrame(Arms, Frame))
+			if (ShieldMeshNow && HoldDraw::ShieldOnArm(Arms, ShieldMeshNow, Size, 0.0f, Frame))
 			{
 				if (HeldShield->GetStaticMesh() != ShieldMeshNow)
 				{
 					HeldShield->SetStaticMesh(ShieldMeshNow);
 				}
-				HeldShield->SetWorldTransform(HoldDraw::WeaponWorld(Frame, ShieldHold, Size));
+				HeldShield->SetWorldTransform(Frame);
 				bShieldShown = true;
 			}
 			const FTransform CamW = Camera->GetComponentTransform();
@@ -1518,13 +1518,13 @@ void UGunRangeSubsystem::UpdateHeldView(float Dt, ASimPawnActor& Player, const c
 		{
 			FTransform Frame;
 			UStaticMesh* Mesh = Weapons->GetShieldMesh(Me.shield, Me.shieldStuff);
-			if (Mesh && HoldDraw::ShieldFrame(Arms, Frame))
+			if (Mesh && HoldDraw::ShieldOnArm(Arms, Mesh, Size, 0.0f, Frame))
 			{
 				if (HeldShield->GetStaticMesh() != Mesh)
 				{
 					HeldShield->SetStaticMesh(Mesh);
 				}
-				HeldShield->SetWorldTransform(HoldDraw::WeaponWorld(Frame, ShieldHold, Size));
+				HeldShield->SetWorldTransform(Frame);
 				bShieldShown = true;
 			}
 		}
