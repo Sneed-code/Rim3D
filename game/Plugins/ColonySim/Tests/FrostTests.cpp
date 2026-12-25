@@ -287,7 +287,10 @@ TEST_CASE("Cone of cold: puts out fires and burning people, and sweeps light thi
     }
     CHECK(s.sim->fire().burning(CellPos{45, 52, 0}));
     CHECK_FALSE(s.sim->fire().pawnBurning(foe));
-    s.steps(60);
+    for (int i = 0; i < 150 && s.sim->flung().find(light) != nullptr; ++i) {
+        s.steps(1);  // it slides and tumbles on for a good while
+    }
+    FROST_REQUIRE(s.reg().all_of<Position>(light));
     CHECK(s.reg().get<Position>(light).x > 46.5f);
 }
 

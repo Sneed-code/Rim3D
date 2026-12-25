@@ -192,7 +192,7 @@ def stage(i):
     for o, x, y, m_, z, ph in BENT:
         far = math.hypot(x, max(0, y - 6.2) * .5); u = t - max(0, y - .5) / 36; hard = math.exp(-(far / 1.15) ** 2) * math.exp(-max(0, y - 6) / 1.2); b_ = 0 if u < 0 else (min(1, u / .05) if u < .45 else .22 + .78 * math.exp(-(u - .45) / .16) * math.cos((u - .45) * 13)); an = hard * b_ * (1.25 + .16 * math.sin(u * 61 + ph) * (u < .45)); sw = .03 * math.sin(i * .11 + ph)
         o.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(-an + sw, 4, 'X') @ m_ @ Matrix.Scale(z, 4)
-    heat = HEAT.get(i + AHEAD, 0); la.energy = 55 * heat; la.use_shadow = True; GLOW.inputs[4].default_value = 5.5 * (1 if t < .06 else max(0, math.exp(-(t - .06) / .09) - .02))
+    heat = HEAT.get(i + AHEAD, 0); la.energy = 7 * heat; la.use_shadow = True; GLOW.inputs[4].default_value = 5.5 * (1 if t < .06 else max(0, math.exp(-(t - .06) / .09) - .02))
     for k, (p, m0) in enumerate(zip(PROPS, REST)):
         c = LI[(LI[:, 0] == max(0, i)) & (LI[:, 1] == k)][0]; M = Matrix.Translation(c[2:5]) @ Quaternion((c[8], c[5], c[6], c[7])).to_matrix().to_4x4() if i >= 0 else Matrix()
         for o, m_ in zip(p, m0): o.matrix_world = M @ m_

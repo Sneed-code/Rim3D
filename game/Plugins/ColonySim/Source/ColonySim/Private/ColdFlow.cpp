@@ -37,7 +37,7 @@ Stream::Stream(const Numbers& numbers, const Vec& mouth, const Vec& way, uint64_
 void Stream::restore(const Numbers& numbers, const Saved& saved) {
     numbers_ = numbers;
     start_ = saved.start;
-    way_ = coldUnit(saved.way);
+    way_ = saved.way;  // as it was: made a unit again it would come out a hair different
     seed_ = saved.seed;
     age_ = saved.age;
     out_ = saved.out;
