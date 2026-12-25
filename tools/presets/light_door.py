@@ -11,8 +11,8 @@ DAYLIGHT = {"WS_F_Skylight": 0.8, "WS_W_OfficeGlazed": 0.8, "WS_W_Louvre": 0.35,
 LAMPS = {"WS_F_RoofLamp", "RF_R_S2_Lamp"}
 LAMP = {"radius": 7.5, "color": [1.0, 0.93, 0.8]}
 
-# Lamps hung in a finished building: (def, x, y) in the blueprint's cells.
-HUNG = {"StarPort": [("CeilingLamp", 20, 4), ("CeilingLamp", 21, 10)]}
+# Lamps stood in a finished building: (def, x, y) in the blueprint's cells.
+HUNG = {"StarPort": [("StandingLamp", 22, 5), ("StandingLamp", 19, 11)]}
 
 
 def with_extras(d):

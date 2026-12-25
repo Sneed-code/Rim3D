@@ -28,10 +28,10 @@ def glass_house(name, width, depth, irrigators=1):
     for i in range(irrigators):
         # Standing on its side along the wall (East: 1 wide, 2 long), its outlet toward the wall.
         parts.append({"def": "Irrigator", "x": width + 1, "y": 1 + 3 * i, "rot": "E", "sizeX": 1, "sizeY": 2})
-    # Lamps for the night, hung under the glass (sneed 2026-12-25: premade buildings have their own).
+    # Standing lamps for the night: a hanging one could not be planned before there is a roof (sneed 2026-12-25: premade buildings have their own).
     lamps = [(width // 2 - 1, depth // 2)] if width <= 12 else [(width // 4, depth // 2), (width - 1 - width // 4, depth // 2)]
     for x, y in lamps:
-        parts.append({"def": "CeilingLamp", "x": x, "y": y, "rot": "N", "sizeX": 1, "sizeY": 1})
+        parts.append({"def": "StandingLamp", "x": x, "y": y, "rot": "N", "sizeX": 1, "sizeY": 1})
     return {"format": "rim3d-blueprint", "version": 1, "name": name, "sizeX": width + 2, "sizeY": depth, "parts": parts}
 
 

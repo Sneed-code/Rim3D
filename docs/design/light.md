@@ -74,7 +74,7 @@ only looks: the sim counted their rooms as dark and Unreal gave them no light.
 - `glower` on a floor style (`WS_F_RoofLamp`, `RF_R_S2_Lamp`): lamps built into a ceiling. Tiles side by side (up to 4 x 4) are
   one `LightSource` with no building (`building` is `kNoEntity`, `def` says which). They need no wire: the hall's own roof
   panels feed them. **Anything that reads `lights().sources()` must allow for a source without a building.**
-- The star port and the glass houses have ceiling lamps as parts of their blueprints (they need power like any lamp).
+- The star port and the glass houses have standing lamps as parts of their blueprints (they need power like any lamp).
 - What the kits' generators add by name is in `tools/presets/light_door.py`.
 
 ## What lights the game, and why a room was black by day

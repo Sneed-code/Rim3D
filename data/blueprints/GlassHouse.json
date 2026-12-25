@@ -278,7 +278,7 @@
    "sizeY": 2
   },
   {
-   "def": "CeilingLamp",
+   "def": "StandingLamp",
    "x": 5,
    "y": 3,
    "rot": "N",

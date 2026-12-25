@@ -729,5 +729,5 @@
  {"def": "SP_P_Radar", "x": 19, "y": 3, "level": 1, "rot": "E", "sizeX": 2, "sizeY": 2},
  {"def": "SP_P_Dish", "x": 21, "y": 1, "level": 1, "rot": "E", "sizeX": 2, "sizeY": 2},
  {"def": "SP_P_Beacon", "x": 23, "y": 1, "level": 1, "rot": "N", "sizeX": 1, "sizeY": 1},
- {"def": "CeilingLamp", "x": 20, "y": 4, "level": 0, "rot": "N", "sizeX": 1, "sizeY": 1},
- {"def": "CeilingLamp", "x": 21, "y": 10, "level": 0, "rot": "N", "sizeX": 1, "sizeY": 1}]}
+ {"def": "StandingLamp", "x": 22, "y": 5, "level": 0, "rot": "N", "sizeX": 1, "sizeY": 1},
+ {"def": "StandingLamp", "x": 19, "y": 11, "level": 0, "rot": "N", "sizeX": 1, "sizeY": 1}]}
