@@ -225,9 +225,9 @@ def seeds(P,T,Z,rng,rounds=12):
     return k[at][keep],b[at][keep],fac[keep]
 def sheet(sex,G,P,T,Z,size,relief,part=1500000):
     D=G['D']; uv=D['body_uv'].astype(float); tr,own,B=raster(uv,D['body_ls'],size); on=np.flatnonzero(own.ravel()>=0); tv=D['body_lv'][tr]; rng=np.random.default_rng(21); f=lambda q,k,b:(q[T[k]]*(b[...,None] if q.ndim>1 else b)).sum(1); *kb,fac=seeds(P,T,Z,rng); L=Laid(P,T,Z,*kb,fac); C=L.C; print(sex,len(C),'scales on',len(on),'texels',flush=True)
-    num=rng.random(len(C)).astype('f4'); tilt=rng.normal(0,1,(len(C),2)).astype('f4'); out=np.zeros((size*size,3),'u1'); H=Z['H']; K=Z['keel']; S=Z['S']; hd=Z['head']
-    for i in range(0,len(on),part):
-        o=on[i:i+part]; t=tv[own.ravel()[o]]; w=B.reshape(-1,3)[o].astype(float); g=lambda q:(q[t]*(w[...,None] if q.ndim>1 else w)).sum(1); Q=g(P); NQ=unit(g(Z['N'])); kl=g(K); tiled=(kl>.30).astype('f4'); j,O=L.at(Q,NQ,tiled,16); big=fac[j]; fh,fl=folds(Q,g(Z['nk']),g(Z['jn']),g(Z['lz']),g(Z['er']),g(hd)); a,c,e,sh=O.T; h=g(H)*np.clip(big,.8,1.7)**.8; sz=g(S)
+    num=rng.random(len(C)).astype('f4'); tilt=rng.normal(0,1,(len(C),2)).astype('f4'); out=np.zeros((size*size,3),'u1'); pack=lambda v:(v*255+.5).astype('u1'); H=Z['H']; K=Z['keel']; S=Z['S']; hd=Z['head']
+    def look(o,ow,bw):
+        t=tv[ow[o]]; w=bw[o].astype(float); g=lambda q:(q[t]*(w[...,None] if q.ndim>1 else w)).sum(1); Q=g(P); NQ=unit(g(Z['N'])); kl=g(K); tiled=(kl>.30).astype('f4'); j,O=L.at(Q,NQ,tiled,16); big=fac[j]; fh,fl=folds(Q,g(Z['nk']),g(Z['jn']),g(Z['lz']),g(Z['er']),g(hd)); a,c,e,sh=O.T; h=g(H)*np.clip(big,.8,1.7)**.8; sz=g(S)
         ridge=(kl if not SNAKE else np.maximum(kl-.40,0)*1.6)*np.exp(-(c/.16)**2)*ss(-.9,.5,a); fine=noise(Q,.06,5)-.5; grow=np.sin((np.hypot(a,c)*2.6+noise(Q,.4,8)*.6)*2*np.pi)
         flat=ss(.0,.45,e)*(.62+.38*np.sqrt(np.clip(1-.8*(a*a+c*c),.05,1))+.10*(tilt[j,0]*a+tilt[j,1]*c)); tile=(.45+.42*np.clip(a,-1,1.3)+.42*ridge)*(.72+.28*ss(0,.16,e))+.06*(tilt[j,0]*c); high=h*(np.where(tiled>0,tile,flat)+fine*.10+grow*.025)+(tiled<1)*(big>1.5)*h*.35*np.clip(1-a*a-c*c,0,1)+(0 if SNAKE else on_head(relief,Q,NQ,g(hd)))+fh
         light=np.where(tiled>0,(1-.68*sh)*(.80+.16*np.clip(a,-1,1.3))*(1+.22*ridge)*(.86+.14*ss(0,.10,e)),.50+.14*(1-g(hd))+(.50-.14*(1-g(hd)))*ss(.0,.30,e))*(.45+.55*ss(.0,.14,e))*(.84+.32*noise(Q,1.7,9))*(.90+.20*noise(Q,.12,10))*fl*(1+.10*(big>1.5))
@@ -237,8 +237,23 @@ def sheet(sex,G,P,T,Z,size,relief,part=1500000):
             if k_.any(): e_[k_],n_[k_],cv_,lw_[k_]=relief(Q[k_],NQ[k_]); wh[k_]*=cv_
             gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; own_=(1-lw_)*(high-h*.6)*.30; high=high*(1-wh)+(.075+np.where(e_>0,.05*np.tanh(e_*1.7/.05),e_*1.7)+gr_+own_)*wh;      # small scales of its own on the scan's plates too, and no plate cut off flat
             light=light*(1-wh)+wh*(.64+3.2*np.clip(e_,-.07,.03))*(1-(1-lw_)*(1-np.clip(light/.9,.45,1.05))*.7)*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
-        out[o]=(np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)*255+.5).astype('u1')
+        return np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)
+    for i in range(0,len(on),part): o=on[i:i+part]; out[o]=pack(look(o,own.ravel(),B.reshape(-1,3)))
+    # Where one texel covers much skin (the human mouth drawn out into a snout) it is the mean of what lies in it, or every slanting edge is a saw.
+    q=uv[tr]*size; X_=P[tv]; e1,e2,E1,E2=q[:,1]-q[:,0],q[:,2]-q[:,0],X_[:,1]-X_[:,0],X_[:,2]-X_[:,0]; dt=e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]; dt=np.where(np.abs(dt)<1e-9,1e-9,dt)[:,None]; wide=np.maximum(np.linalg.norm((E1*e2[:,1:]-E2*e1[:,1:])/dt,axis=1),np.linalg.norm((E2*e1[:,:1]-E1*e2[:,:1])/dt,axis=1))
+    co=on[(wide[own.ravel()[on]]>.022)&(hd[tv[own.ravel()[on]]].mean(1)>.05)&SNAKE]; su=np.zeros((len(co),3)); n_=np.zeros(len(co)); print(len(co),'coarse texels')
+    for a in range(9):
+        _,ow,bw=raster(uv+(np.array([a%3-1,a//3-1])/3)/size,D['body_ls'],size); ow=ow.ravel(); k=ow[co]>=0
+        for i in range(0,len(co),part): c=slice(i,i+part); h=np.flatnonzero(k[c])+i; su[h]+=look(co[h],ow,bw.reshape(-1,3)); n_[h]+=1
+    h=n_>0; out[co[h]]=pack(su[h]/n_[h,None])
+    out[co]=pack(evened(out[co]/255.,(P[tv[own.ravel()[co]]]*B.reshape(-1,3)[co][...,None]).sum(1),wide[own.ravel()[co]]))
     m=np.zeros(size*size,bool); m[on]=True; im=out.reshape(size,size,3); m=m.reshape(size,size); im[~m]=(128,60,130); return spread(im,m,8)
+def evened(c,X,wide,k=28):
+    "texels that are long one way and short the other: no finer the short way than they can be the long way, or slanting edges come out as teeth"
+    from scipy.spatial import cKDTree as KD
+    o=c.copy(); go=np.flatnonzero(wide>.03); t=KD(X)
+    for i in range(0,len(go),200000): g=go[i:i+200000]; d,j=t.query(X[g],k=k,workers=-1); w=np.exp(-(d/(.55*np.minimum(wide[g],.14)[:,None]))**2); o[g]=(c[j]*w[...,None]).sum(1)/w.sum(1,keepdims=True)
+    return o
 def on_head(f,Q,NQ,w):
     o=np.zeros(len(Q)); k=w>.01
     if f and k.any(): o[k]=f(Q[k],NQ[k])*w[k]
