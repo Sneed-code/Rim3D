@@ -786,6 +786,10 @@ void UTerrainSubsystem::Deinitialize()
 	TerrainActor = nullptr;
 	Chunks.Reset();
 	Pictures.Reset();
+	// Whoever closes after this one (the fire's burnt trees) may still ask for a chunk: there are none.
+	bBuilt = false;
+	BuiltSim = nullptr;
+	SuppressedPlants.Reset();
 	Super::Deinitialize();
 }
 
