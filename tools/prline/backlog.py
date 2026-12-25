@@ -35,7 +35,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 9  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 10  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -672,6 +672,12 @@ def missingFiles(sha, branch, root, tag):
     return news[:40] + ([f"MISSING: {len(news) - 40} more files"] if len(news) > 40 else [])
 
 
+def smokeHub(sha):
+    """The commit's SmokeTest.cpp, which knows every smoke's name; "" when it can't be read."""
+    r = prtest.git(GAME, "show", f"{sha}:game/Source/Rim3D/SmokeTest.cpp", check=False)
+    return r.stdout if r.returncode == 0 else ""
+
+
 def one(pr):
     pr = int(pr)
     e = next(x for x in readTodo() if x["pr"] == pr)
@@ -737,6 +743,9 @@ def one(pr):
     missing = missingFiles(sha, branch, copy if setup.exists() else artSource(), tag)
     if missing:
         return fail("files missing on the PC, nothing was built", sha=sha, errors=missing)
+    wrong = prtest.ptBadSmokes(e.get("smokes") or [], smokeHub(sha))
+    if wrong:
+        return fail("the smoke list is wrong, nothing was built: `backlog.py add` it again with the right names", sha=sha, errors=wrong)
     if any(m.exists() and m.read_text().strip() == sha for m in (setup, marker)):
         before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
         if onNewestMain(warm, sha):
@@ -1053,6 +1062,12 @@ def add(pr, smokes):
     if p.get("state") != "open":
         print(f"PR {pr} is not open: not added")
         return 1
+    if smokes:
+        prtest.git(GAME, "fetch", "--quiet", "origin", p["head"]["ref"], check=False)
+        wrong = prtest.ptBadSmokes(smokes, smokeHub(p["head"]["sha"]))
+        if wrong:
+            print(f"PR {pr} not added: " + "; ".join(wrong))
+            return 1
     with Lock("todo"):
         todo = readTodo()
         e = next((x for x in todo if x["pr"] == pr), None)
