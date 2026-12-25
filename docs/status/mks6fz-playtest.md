@@ -4,9 +4,10 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
 
 - **Holds:** `ekemkj` b6274219 (the colony view's frame rate: every panel in the game's one window; smoke `colonyview`), `lsm3rl` ea4dfc01 (god mode: growing zones stand
   full grown at once), `xchp0h` 4f702779 (the person's own face and skin on the MetaHuman mesh), `xwjtwz` 57a22234f (no
-  more white tree trunks), `ufutwf` e6b984c84 (shutter doors as one piece, light in the premade buildings, plants out of floors). Each has its own note here.
-- **Still to come:** build menu and roads crash, roofs and seeing inside, big animals, gunfire light.
-- **Smokes to add by hand:** `hud orders_world newgame glasshouse starport`.
+  more white tree trunks), `ufutwf` e6b984c84 (shutter doors as one piece, light in the premade buildings, plants out of floors), `7nctnj` cf52336e (build menu, roads crash, premade
+  buildings lock onto a damaged one). Each has its own note here.
+- **Still to come:** roofs and seeing inside, big animals, gunfire light.
+- **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders`.
 - **`xwjtwz` fails any smoke with a map** where a plant or rock stands without its colour picture. Checked against the files on the PC, 12-25: every plant and tree material made
   by `placeholder-art` and `tree-art` has its picture under the name the check looks for. A line "plant drawn plain" goes to that thread.
 - **Art steps, long:** creator-bodies (38 to 55 minutes), makehuman-bodies.
@@ -15,3 +16,4 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   `tools/makehuman/mh_mouth.py`.
 - **Changed while packing:** `colonyview` fails on its time budget only when three of its five views are over it: another program can slow down one, our own fault slows down all.
 - **`ufutwf` clashes with every later pack** (2 files in progress up to 14 in world): traps in its note, a finished merge into world in project files `ufutwf/merge-into-world/`.
+- **Joined by hand, `7nctnj` with `ekemkj`:** the place a held building locks onto is looked for only when it moves or twice a second; it would have been every frame. `hud` got `MaxPhaseStep`.

@@ -12,6 +12,7 @@
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
+#include "RoadSubsystem.h"
 #include "SimSubsystem.h"
 #include "TradePanelSubsystem.h"
 
@@ -21,6 +22,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Prisoners.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -34,6 +36,7 @@ namespace
 	struct FHudSmokeState
 	{
 		TArray<colony::Entity> Colonists;
+		int32 RoadStripBefore = 0;
 		int32 TabFramesBefore = 0;
 		/** The tame cow, prisoner and slave the bar phase made (3 when all went in). */
 		int32 SmokeExtras = 0;
@@ -92,6 +95,7 @@ namespace
 
 void USmokeTestSubsystem::BuildHudPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FHudSmokeState> State = MakeShared<FHudSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Hud = [this]() { return GetWorld()->GetSubsystem<UColonyHudSubsystem>(); };
@@ -238,6 +242,77 @@ void USmokeTestSubsystem::BuildHudPhases()
 		Hud()->CloseTabs();
 	};
 	Phases.Add(MoveTemp(Structure));
+
+	// 3a. The menu is as high as its six rows of category buttons whatever is open (sneed 2026-12-25), and has no category for
+	// roads, street things or the pieces of pre-made buildings.
+	for (const TCHAR* Category : {TEXT("Orders"), TEXT("Structure"), TEXT("Misc"), TEXT("Furniture")})
+	{
+		FPhase Height;
+		Height.Name = FString::Printf(TEXT("hud_build_height_%s"), *FString(Category).ToLower());
+		Height.WarmupSeconds = 0.6f;
+		Height.MeasureSeconds = 0.3f;
+		Height.Setup = [=, this]()
+		{
+			Hud()->OpenTab(EHudTab::Build);
+			Orders()->SetOpenCategory(Category);
+		};
+		Height.Verify = [=, this]()
+		{
+			const FVector Drawn = Orders()->GetBuildMenuHeights();
+			if (Drawn.X <= 0.0 || FMath::Abs(Drawn.Y - Drawn.X) > 1.5 || FMath::Abs(Drawn.Z - Drawn.X) > 1.5)
+			{
+				Fail(FString::Printf(TEXT("hud_build_height_%s: six rows take %.0f, the categories box is %.0f high and the tiles box %.0f"), Category, Drawn.X, Drawn.Y, Drawn.Z));
+			}
+			FBox2D Found;
+			for (const TCHAR* Unwanted : {TEXT("Roads"), TEXT("Street"), TEXT("Robotics"), TEXT("StarPort"), TEXT("Workshop")})
+			{
+				// In Structure the road kind "Street" is a tile; anywhere else a "Street" could only be a category.
+				const bool bRoadTile = FCString::Stricmp(Category, TEXT("Structure")) == 0 && FCString::Stricmp(Unwanted, TEXT("Street")) == 0;
+				if (!bRoadTile && Orders()->GetButtonRect(Unwanted, Found))
+				{
+					Fail(FString::Printf(TEXT("hud_build_height_%s: %s is in the Build menu"), Category, Unwanted));
+				}
+			}
+			Hud()->CloseTabs();
+		};
+		Phases.Add(MoveTemp(Height));
+	}
+
+	// 3a2. Every road kind in hand with the menu open, so that its strip is drawn: the track has no pavement, and looking its
+	// default one up crashed the game (sneed's playtest 2026-12-25).
+	for (const TCHAR* RoadKind : {TEXT("Track"), TEXT("Street"), TEXT("Road"), TEXT("Avenue"), TEXT("Footpath")})
+	{
+		FPhase Strip;
+		Strip.Name = FString::Printf(TEXT("hud_build_road_%s"), *FString(RoadKind).ToLower());
+		Strip.WarmupSeconds = 0.6f;
+		Strip.MeasureSeconds = 0.3f;
+		Strip.Setup = [=, this]()
+		{
+			State->RoadStripBefore = GetWorld()->GetSubsystem<URoadSubsystem>()->GetToolFrames();
+			Hud()->OpenTab(EHudTab::Build);
+			Orders()->SetOpenCategory(TEXT("Structure"));
+			URoadSubsystem* RoadTool = GetWorld()->GetSubsystem<URoadSubsystem>();
+			RoadTool->SetMode(ERoadToolMode::Draw);
+			RoadTool->SetKind(RoadKind);
+			Orders()->SetTool(EOrderTool::Road);
+		};
+		Strip.Verify = [=, this]()
+		{
+			if (GetWorld()->GetSubsystem<URoadSubsystem>()->GetToolFrames() == State->RoadStripBefore)
+			{
+				Fail(FString::Printf(TEXT("hud_build_road_%s: the road tool's strip was never drawn"), RoadKind));
+			}
+			FBox2D Found;
+			const colony::Sim* Sim = GetWorld()->GetSubsystem<USimSubsystem>()->GetSim();
+			if (!Orders()->GetButtonRect(TEXT("Zebra crossing"), Found) || (Sim && Sim->roads().kinds().size() != 5))
+			{
+				Fail(FString::Printf(TEXT("hud_build_road_%s: the roads are not all in Structure, or there is a new kind this test should try"), RoadKind));
+			}
+			Orders()->CancelTool();
+			Hud()->CloseTabs();
+		};
+		Phases.Add(MoveTemp(Strip));
+	}
 
 	// 3b. Build > Production with the tile pictures lit by the world (Orders.TileIconsLit 1), to compare with the unlit ones.
 	FPhase Lit;
