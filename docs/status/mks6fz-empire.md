@@ -90,3 +90,10 @@ then on for every test by `SmokeSwitches.json`. `bigbase` keeps real time: it me
 - The dead doe again: the deer, doe and bear models are a centimetre long and their clips blow them up a hundred times, so the ragdoll's joints (made for the small
   mesh) tear the body apart. Animals like that fall by their own death clip now. A carcass's parts are measured against its own size when it went limp, not against the
   mesh's (which is 1 cm there, so the first guard never fired).
+
+## Fourth PC test, 12-25: 1 smoke failed (`fire`, a crash)
+
+- Something still burned when a new game started. The fire asked the terrain for a burnt tree's look before the terrain had noticed the new game, and the terrain read
+  the old game's freed map. Older than this group, and it only crashed when the freed memory happened to be gone; loading a save during a fire could do it too.
+- The replaced game now stays in memory for two frames more (`USimSubsystem::RetireSim`), and the terrain and the buildings answer only for the map that is shown
+  (`BuiltSimIsShown`). New check: `stale-sim` in `check_lessons.py`.
