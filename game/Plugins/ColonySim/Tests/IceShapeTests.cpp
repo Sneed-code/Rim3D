@@ -4,6 +4,16 @@
 
 #include <cmath>
 
+// Exceptions are off, so a failed step ends the test case.
+#define ICE_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool frostOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(frostOk, #__VA_ARGS__);                \
+        if (!frostOk) {                                      \
+            return;                                          \
+        }                                                    \
+    } while (0)
+
 using namespace colony;
 using namespace colony::ice;
 
@@ -62,7 +72,7 @@ TEST_CASE("ice: on a crate it lies outside it, and breaks into closed pieces") {
     site.blocks.push_back(iceTestCrate());
     const std::vector<Hit> hits = iceTestHits();
     const Mesh all = onSite(worldNumbers(3), site, hits);
-    REQUIRE(all.triangles.size() > 300);
+    ICE_REQUIRE(all.triangles.size() > 300);
     int outside = 0;
     for (const Vertex& v : all.vertices) {
         outside += distance(site, v.at) > 0.0f ? 1 : 0;  // (the rest closes it inside the crate, where nobody sees it)
@@ -72,7 +82,7 @@ TEST_CASE("ice: on a crate it lies outside it, and breaks into closed pieces") {
     CHECK(outside > 200);
     const Shape piece = pieceOf(worldNumbers(3), site, hits);
     const std::vector<Chunk> chunks = piece.shatter(V3{1.0f, 1.3f, 0.5f});
-    REQUIRE(chunks.size() >= 4);
+    ICE_REQUIRE(chunks.size() >= 4);
     for (const Chunk& c : chunks) {
         CHECK(iceTestLitres(c.mesh) > 0.0f);
         CHECK(c.litres > 0.0f);
@@ -95,7 +105,7 @@ TEST_CASE("ice: round a body, spikes along the wind") {
         hits.push_back(Hit{V3{-0.17f, 0.08f - 0.004f * static_cast<float>(i), 0.04f * static_cast<float>(i)}, V3{1.0f, 0.0f, 0.0f}, 1.0f, 0.0f});
     }
     const Shape shape = Shape::onBody(Numbers{}, skin, hits, V3{1.0f, 0.0f, 0.0f});
-    REQUIRE_FALSE(shape.empty());
+    ICE_REQUIRE(!shape.empty());
     const Mesh mesh = shape.mesh();
     float ahead = 0.0f, behind = 0.0f;
     for (const Vertex& v : mesh.vertices) {
