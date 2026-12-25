@@ -51,10 +51,11 @@ def main():
     known = rows(a.borrowed)
     for detail in ("low", "medium", "high", "ultra"):
         with tempfile.NamedTemporaryFile(suffix=".json") as f:
-            subprocess.run([a.tool, "--scene", a.scene, "--detail", detail, "--reach", a.reach, "--out", f.name], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([a.tool, "--scene", a.scene, "--districts", os.path.join(DATA, "districts.json"), "--detail", detail, "--reach", a.reach, "--out", f.name], check=True, stdout=subprocess.DEVNULL)
             d = json.load(open(f.name))
-        c = next(q for q in d["commons"] if q["ringway"])
-        for eye in a.eye or ["%f,%f,1.62" % (c["x"], c["y"])]:
+        c = next((q for q in d.get("commons", ()) if q["ringway"]), None)
+        x, y = (c["x"], c["y"]) if c else json.load(open(a.scene))["focus"]
+        for eye in a.eye or ["%f,%f,1.62" % (x, y)]:
             ex, ey, ez = (float(v) for v in eye.split(","))
             tris, drawn, full, plants = collections.Counter(), 0, 0, 0
             unknown = collections.Counter()

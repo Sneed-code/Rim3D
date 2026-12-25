@@ -151,6 +151,7 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
             g.deep = r.value("deep", g.deep);
             g.faces = readChoices(r, "faces");
             g.corner = r.value("corner", std::string());
+            g.turn = r.value("turn", std::string());
             g.rims = readChoices(r, "rims");
             b.rings.push_back(g);
         }
@@ -160,14 +161,77 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
 
 }  // namespace
 
+static std::vector<Thing> readThings(const nlohmann::json& j, const char* key) {
+    std::vector<Thing> out;
+    if (!j.contains(key) || !j[key].is_array()) {
+        return out;
+    }
+    const auto pair = [](const nlohmann::json& q, const char* name, double& a, double& b) {
+        if (!q.contains(name)) {
+            return;
+        }
+        const nlohmann::json& v = q[name];
+        a = v.is_array() && v.size() > 1 ? v[0].get<double>() : v.is_number() ? v.get<double>() : a;
+        b = v.is_array() && v.size() > 1 ? std::max(a, v[1].get<double>()) : a;
+    };
+    for (const nlohmann::json& q : j[key]) {
+        Thing t;
+        t.what = readChoices(q, "what");
+        pair(q, "every", t.least, t.most);
+        t.least = std::max(t.least, 0.3);
+        t.most = std::max(t.most, t.least);
+        pair(q, "size", t.small, t.large);
+        t.from = q.value("from", t.from);
+        t.at = q.value("at", t.at);
+        t.x = q.value("x", t.x);
+        t.y = q.value("y", t.y);
+        t.z = q.value("z", t.z);
+        t.room = q.value("room", t.room);
+        t.turn = q.value("turn", t.turn);
+        t.spin = q.value("spin", t.spin);
+        t.share = q.value("share", t.share);
+        t.narrowest = q.value("narrowest", t.narrowest);
+        t.widest = q.value("widest", t.widest);
+        t.reach = q.value("reach", t.reach);
+        t.lit = q.value("lit", t.lit);
+        t.light = q.value("light", t.light);
+        t.lightZ = q.value("lightZ", t.lightZ);
+        t.lightOut = q.value("lightOut", t.lightOut);
+        t.kelvin = q.value("kelvin", t.kelvin);
+        t.watts = q.value("watts", t.watts);
+        t.people = readNames(q, "people");
+        out.push_back(t);
+    }
+    return out;
+}
+
 bool readDistricts(const std::string& text, Rules& rules) {
     const nlohmann::json j = nlohmann::json::parse(text, nullptr, false);
     if (!j.is_object() || !j.contains("characters") || !j.contains("buildings")) {
-        return false;
+        return j.is_object() && rules.character.id.empty();
     }
     rules.buildings.clear();
     for (const auto& [id, b] : j["buildings"].items()) {
         rules.buildings[id] = readBuilding(id, b);
+    }
+    rules.looks.clear();
+    if (j.contains("looks")) {
+        const auto rows = [](const nlohmann::json& q, const char* key) {
+            std::vector<int> list;
+            for (const nlohmann::json& v : q.value(key, nlohmann::json::array())) {
+                list.push_back(std::clamp(v.is_number_integer() ? v.get<int>() : 0, 0, 7));
+            }
+            return list;
+        };
+        for (const auto& [part, q] : j["looks"].items()) {
+            FarLook look;
+            look.square = rows(q, "square");
+            look.round = rows(q, "round");
+            look.roundChance = q.value("roundChance", 0.0);
+            if (!look.square.empty()) {
+                rules.looks[part] = look;
+            }
+        }
     }
     Character& c = rules.character;
     if (c.id.empty()) {
@@ -189,7 +253,27 @@ bool readDistricts(const std::string& text, Rules& rules) {
     c.pavement = q.value("pavement", c.pavement);
     c.alleyChance = q.value("alleyChance", c.alleyChance);
     c.street = q.value("street", c.street);
+    c.road = q.value("road", c.road);
     c.trees = readNames(q, "trees");
+    c.things = readThings(q, "things");
+    c.cars = readChoices(q, "cars");
+    c.traffic = q.value("traffic", c.traffic);
+    c.rowShare = q.value("rowShare", c.rowShare);
+    c.folk = q.value("folk", c.folk);
+    c.bridge = q.value("bridge", c.bridge);
+    if (j.contains("grounds")) {
+        for (const auto& [name, g] : j["grounds"].items()) {
+            GroundRule ground;
+            ground.floor = g.value("floor", ground.floor);
+            ground.inset = g.value("inset", ground.inset);
+            ground.gate = g.value("gate", ground.gate);
+            ground.set = readThings(g, "set");
+            ground.edge = readThings(g, "edge");
+            ground.fill = readThings(g, "fill");
+            ground.folk = g.value("folk", ground.folk);
+            c.grounds[name] = ground;
+        }
+    }
     if (c.pavement > 0.0) {
         rules.pavement = c.pavement;
     }
@@ -215,6 +299,31 @@ bool readScene(const std::string& text, Input& in, Rules& rules, std::uint64_t& 
     rules.character = Character{};
     rules.character.id = j.value("character", std::string());
     return true;
+}
+
+// The train that stands at a stop of the elevated line: one car on every length of beam beside a platform, an end car at both ends.
+static void parkTrain(Output& out) {
+    const auto platforms = out.pieces.find("CT_X_MagPlatform");
+    const auto beams = out.pieces.find("CT_X_MagTrack");
+    if (platforms == out.pieces.end() || beams == out.pieces.end()) {
+        return;
+    }
+    std::vector<Instance> cars;
+    for (const Instance& b : beams->second) {
+        if (std::any_of(platforms->second.begin(), platforms->second.end(), [&](const Instance& p) { return std::hypot(p.x - b.x, p.y - b.y) < 5.5f; })) {
+            cars.push_back(b);
+        }
+    }
+    for (std::size_t k = 0; k < cars.size(); ++k) {
+        Instance car = cars[k];
+        const bool first = k == 0;
+        if (first && cars.size() > 1) {  // the end car looks along its +X: the first one is turned about
+            car.yaw += 180.0f;
+            car.pitch = -car.pitch;
+            car.roll = -car.roll;
+        }
+        out.pieces[first || k + 1 == cars.size() ? "CC_MagNose" : "CC_MagCar"].push_back(car);
+    }
 }
 
 bool placeHighway(const std::string& text, std::uint64_t seed, Output& out) {
@@ -293,6 +402,7 @@ bool placeHighway(const std::string& text, std::uint64_t seed, Output& out) {
         car.style = static_cast<float>(rng.below(5));
         out.pieces["TR_Car"].push_back(car);
     }
+    parkTrain(out);
     return true;
 }
 

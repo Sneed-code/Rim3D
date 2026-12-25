@@ -178,12 +178,21 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
             for (int b = 0; b < bays; ++b) {
                 column.push_back(choose(ring.faces, rng));
             }
+            // Where a covered walk meets the one of the next street it goes round the corner.
+            const bool turns = !ring.turn.empty() && ring.cut <= 0.01 && s.of >= 0 && bays > 1;
+            const bool turnsLeft = turns && site.hidden[(s.of + 3) % 4] <= z;
+            const bool turnsRight = turns && site.hidden[(s.of + 1) % 4] <= z;
             for (int c = 0; c < courses; ++c) {
                 const double foot = z + ring.high * c;
                 const bool covered = s.of >= 0 && foot + ring.high <= site.hidden[s.of] + 0.1;
                 for (int b = 0; b < bays && !covered; ++b) {
                     // A bay keeps its kind from bottom to top; here and there somebody built it otherwise.
-                    const std::string kind = chance(rng, 0.8) ? column[static_cast<std::size_t>(b)] : choose(ring.faces, rng);
+                    std::string kind = chance(rng, 0.8) ? column[static_cast<std::size_t>(b)] : choose(ring.faces, rng);
+                    if (b == 0 && turnsLeft) {
+                        kind = ring.turn + "0";
+                    } else if (b + 1 == bays && turnsRight) {
+                        kind = ring.turn + "1";
+                    }
                     if (kind.empty()) {
                         continue;
                     }

@@ -279,10 +279,11 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 		};
 		Strips(TEXT("MI_YARD"), {FTransform(FQuat::Identity, FVector(0.0, 0.0, -2.0), FVector(3000.0, 3000.0, 1.0))});
 		TArray<FTransform> Paved;
-		TArray<FTransform> Asphalt;
+		TMap<FString, TArray<FTransform>> Roads;  // by surface: asphalt, or what the district's own streets are laid with
 		for (const district::Ribbon& R : Out.ribbons)
 		{
-			const bool bPaved = R.material != "asphalt";
+			const bool bPaved = R.material == "paving" || R.material == "commons";
+			const FString Surface = R.material == "asphalt" ? FString(TEXT("ASPHALT")) : FString(UTF8_TO_TCHAR(R.material.c_str()));
 			for (std::size_t I = 1; I < R.points.size(); ++I)
 			{
 				const FVector A((R.points[I - 1].x - Rules.focus.x) * 100.0, (R.points[I - 1].y - Rules.focus.y) * 100.0, 0.0);
@@ -290,11 +291,14 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 				const double Length = FVector::Dist(A, B) + (bPaved ? 0.0 : R.width * 100.0);  // asphalt runs on round its corners
 				FVector Middle = (A + B) * 0.5;
 				Middle.Z = 0.1 + 0.03 * R.order + (bPaved ? 1.5 : 0.0);
-				(bPaved ? Paved : Asphalt).Emplace(FQuat(FVector::ZAxisVector, FMath::Atan2(B.Y - A.Y, B.X - A.X)), Middle, FVector(Length / 100.0, R.width, 1.0));
+				(bPaved ? Paved : Roads.FindOrAdd(Surface)).Emplace(FQuat(FVector::ZAxisVector, FMath::Atan2(B.Y - A.Y, B.X - A.X)), Middle, FVector(Length / 100.0, R.width, 1.0));
 			}
 		}
 		Strips(TEXT("MI_LANE"), Paved);
-		Strips(TEXT("MI_ASPHALT"), Asphalt);
+		for (const TPair<FString, TArray<FTransform>>& Road : Roads)
+		{
+			Strips(*(TEXT("MI_") + Road.Key), Road.Value);
+		}
 	}
 
 	// Cables hang in a parabola, a few straight parts each.

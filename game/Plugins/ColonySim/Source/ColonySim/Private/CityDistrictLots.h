@@ -48,6 +48,8 @@ private:
 
 Box lotBox(const Lot& l);
 
+inline constexpr double kArcadeDeep = 3.0;  // the covered walk at the foot of a building, street to shopfront (core_kit.py arcade)
+
 // A plot of the city plan that gets a building of its own (CityDistrictEstates.cpp).
 struct Site {
     std::string id;

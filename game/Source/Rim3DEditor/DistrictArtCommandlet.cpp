@@ -438,7 +438,7 @@ namespace
 		"int pickAt = (int)fmod(round(Style), max(Colours, 1.0));\n"
 		"float3 paints[10] = {Paint0.rgb, Paint1.rgb, Paint2.rgb, Paint3.rgb, Paint4.rgb, Paint5.rgb, Paint6.rgb, Paint7.rgb, Paint8.rgb, Paint9.rgb};\n"
 		"float3 c = scan * Tint.rgb * Vertex.rgb;\n"
-		"float chips = smoothstep(0.52, 0.62, Noise.Rough(p * 2.2));\n"
+		"float chips = smoothstep(Worn + 0.02, Worn + 0.12, Noise.Rough(p * 2.2));\n"
 		"c = lerp(c, lerp(paints[pickAt] * Vertex.rgb * (0.55 + 0.9 * dot(scan, 0.333)), c, chips), Painted);\n"
 		"c *= 0.86 + 0.28 * frac(Seed * 7.31);\n"
 		// Where the top layer is gone, the second scan shows.
@@ -564,6 +564,7 @@ namespace
 			Code.Vector(*FString::Printf(TEXT("Paint%d"), I), FLinearColor::White);
 		}
 		Code.Scalar(TEXT("Colours"), 1.0f);
+		Code.Scalar(TEXT("Worn"), 0.5f);  // how little of the paint is gone: 1 none
 		Code.Scalar(TEXT("Painted"), 0.0f);
 		Code.Scalar(TEXT("Tile"), 2.0f);
 		Code.Scalar(TEXT("Fine"), 1.0f);
@@ -1239,6 +1240,7 @@ namespace
 			}
 			Set(TEXT("Colours"), static_cast<float>(Count));
 			Set(TEXT("Painted"), 1.0f);
+			Set(TEXT("Worn"), DistrictArtNumberField(Row, TEXT("worn"), 0.5f));
 		}
 		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
 		Look.Failures += DistrictArtSave(Out) ? 0 : 1;

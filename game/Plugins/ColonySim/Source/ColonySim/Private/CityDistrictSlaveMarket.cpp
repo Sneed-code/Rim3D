@@ -108,7 +108,7 @@ void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed) {
         l.storeys = storeys;
         l.finish = finish % kFinishes;
         l.joinLeft = l.joinRight = true;
-        composeFacade(l, out, seed);
+        composeFacade(l, Rules{}, out, seed);
         out.lots.push_back(l);
     };
     const int wing = static_cast<int>(kMid - kGateHalf);

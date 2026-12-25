@@ -388,6 +388,21 @@
   "kind": "plaster",
   "name": "FINISH@1"
  },
+ "FINISH@10": {
+  "i": 10,
+  "kind": "plaster",
+  "name": "FINISH@10"
+ },
+ "FINISH@11": {
+  "i": 11,
+  "kind": "plaster",
+  "name": "FINISH@11"
+ },
+ "FINISH@12": {
+  "i": 12,
+  "kind": "plaster",
+  "name": "FINISH@12"
+ },
  "FINISH@2": {
   "i": 2,
   "kind": "plaster",
@@ -417,6 +432,16 @@
   "i": 7,
   "kind": "plaster",
   "name": "FINISH@7"
+ },
+ "FINISH@8": {
+  "i": 8,
+  "kind": "plaster",
+  "name": "FINISH@8"
+ },
+ "FINISH@9": {
+  "i": 9,
+  "kind": "plaster",
+  "name": "FINISH@9"
  },
  "FISH": {
   "kind": "fish",
@@ -2522,6 +2547,56 @@
     0.97,
     0.88
    ]
+  ],
+  [
+   "concrete_wall_007",
+   "concrete_wall_008",
+   [
+    3.0,
+    2.84,
+    2.5
+   ],
+   0.22
+  ],
+  [
+   "grey_plaster_03",
+   "concrete_wall_007",
+   [
+    2.15,
+    2.12,
+    2.0
+   ],
+   0.2
+  ],
+  [
+   "concrete_wall_005",
+   "concrete_wall_008",
+   [
+    1.75,
+    1.77,
+    1.8
+   ],
+   0.3
+  ],
+  [
+   "concrete_layers_02",
+   "concrete_wall_007",
+   [
+    2.35,
+    2.08,
+    1.68
+   ],
+   0.28
+  ],
+  [
+   "painted_concrete_02",
+   "concrete_wall_008",
+   [
+    1.65,
+    2.05,
+    1.88
+   ],
+   0.3
   ]
  ]
 }

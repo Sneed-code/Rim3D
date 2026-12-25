@@ -111,6 +111,9 @@ class Mesh:
         self.smooth += part.smooth
 
     def build(self, name):
+        if name.startswith(("CC_", "AV_", "CT_X_Mag")):
+            import mend
+            mend.mend(self)
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
         me.materials.clear()
@@ -1157,6 +1160,8 @@ def unit(mat, base=True):
 def all_pieces():
     import commons_kit  # these use this module's Mesh
     import core_kit
+    import estate_far
+    import street_kit
     import landmarks
     import slave_market
     import venue_garrison
@@ -1203,6 +1208,11 @@ def all_pieces():
     p.update(green_kit.pieces(Mesh))
     p.update(commons_kit.PIECES)
     p.update(core_kit.PIECES)
+    LEVELLED.update(core_kit.PIECES)
+    p.update(estate_far.pieces(Mesh))
+    LEVELLED.update(estate_far.pieces(Mesh))
+    p.update(street_kit.PIECES)
+    LEVELLED.update(street_kit.PIECES)
     p.update(slave_market.PIECES)
     for place in (venue_stadium, venue_garrison, venue_station, rail_kit):
         for name, make in place.PIECES.items():

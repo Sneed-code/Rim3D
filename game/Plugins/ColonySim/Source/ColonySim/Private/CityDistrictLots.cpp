@@ -117,7 +117,7 @@ Box lotBox(const Lot& l) {
     return Box::fromCentre(c.x, c.y, l.yaw, l.w * 0.5, l.d * 0.5);
 }
 
-bool lotsOverlap(const Lot& a, const Lot& b) { return lotBox(a).overlaps(lotBox(b), 0.05); }
+bool lotsOverlap(const Lot& a, const Lot& b, double slack) { return lotBox(a).overlaps(lotBox(b), slack); }
 
 double Packer::halfRoad(const Street& s) const {
     return s.kind == "Market" ? s.width * 0.5 : s.width * 0.5 + rules_.pavement;
@@ -388,6 +388,10 @@ void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide,
             pos += 1.0;
             continue;
         }
+        if (estate && rules_.character.rowShare < 1.0 && rng.unit() >= static_cast<float>(rules_.character.rowShare)) {
+            pos += l.w;
+            continue;
+        }
         l.id = side + "." + std::to_string(order);
         l.order = order++;
         const Frame f(l.x, l.y, l.yaw);
@@ -405,6 +409,8 @@ void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide,
             l.kind = LotKind::Estate;
             l.storeys = c.rowLeast + static_cast<int>(rng.below(static_cast<std::uint32_t>(c.rowMost - c.rowLeast + 1)));
             l.building = choose(c.rows, rng);
+            const auto rule = rules_.buildings.find(l.building);
+            l.walk = rule != rules_.buildings.end() && !rule->second.rings.empty() && !rule->second.rings[0].turn.empty() ? kArcadeDeep : 0.0;
         }
         if (std::hypot(mid.x - rules_.focus.x, mid.y - rules_.focus.y) > rules_.detailRadius) {
             l.kind = LotKind::Far;
@@ -447,7 +453,7 @@ std::vector<Lot> Packer::pack() {
             continue;
         }
         for (std::size_t k = 1; k < s.points.size(); ++k) {
-            if (std::hypot(s.points[k].x - s.points[k - 1].x, s.points[k].y - s.points[k - 1].y) < rules_.lotMin) {
+            if (std::hypot(s.points[k].x - s.points[k - 1].x, s.points[k].y - s.points[k - 1].y) < rules_.lotMin || rules_.character.rowShare <= 0.0) {
                 continue;
             }
             for (const bool right : {false, true}) {

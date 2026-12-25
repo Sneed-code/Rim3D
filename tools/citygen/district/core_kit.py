@@ -32,12 +32,12 @@ def tint(r):
 
 
 def share(n):
-    return max(2, int(n * (1, .45, .14, .05)[detail.LOD]))
+    return max(2, int(n * (1, .3, .09, .03)[detail.LOD]))
 
 
 def grown(s):
     """Fewer leaves far off are bigger ones, so a hedge keeps its body."""
-    return s * (1, 1.45, 2.4, 3.6)[detail.LOD]
+    return s * (1, 1.75, 3.0, 4.6)[detail.LOD]
 
 
 def bush(m, r, x, y, z, rx, ry, rz, n, s=.2):
@@ -52,7 +52,7 @@ def bush(m, r, x, y, z, rx, ry, rz, n, s=.2):
 
 def trail(m, r, x, y, z, length, s=.13):
     """A strand of creeper hanging over an edge."""
-    t, step = 0.0, .075 * (1, 1.9, 4.5, 9)[detail.LOD]
+    t, step = 0.0, .075 * (1, 2.8, 7, 14)[detail.LOD]
     lean, sway = r.uniform(-.1, .1), r.uniform(0, 6)
     while t < length:
         px, py = x + lean * t + .05 * math.sin(t * 3 + sway), y - .06 - .05 * math.sin(t * 2.2 + sway)
@@ -98,7 +98,7 @@ def glazing(m, x0, x1, z0, z1, y, room, panes=2, frame="VN_DARKM", transom=0.0):
     """One storey's window: a real frame with sashes, and its own room (materials.lit_window: 8 m of UV to a room)."""
     mid = (x0 + x1) / 2
     b = len(m.uv)
-    detail.window(m, x0, x1, z0, z1, y, panes, r=.03, frame=frame, transom=transom, shift=mid)
+    detail.window(m, x0, x1, z0, z1, y, panes, r=.055, frame=frame, transom=transom, shift=mid)
     k = m.mats.index("LITWIN") if "LITWIN" in m.mats else -1
     for i in range(b, len(m.uv)):
         if m.m[i] == k:  # up from this floor, not from the piece's foot
@@ -362,15 +362,65 @@ def column(m, x, y=.0, H=6.0, r0=.42):
         detail.ring(m, x, y, 3.35, r0 * .99, .018, "VN_GOLD", 24, 5)
 
 
+def arcade_hulls(back, a, b):
+    """Its column and what lies behind the shopfront; the walk between them stays free (a measured shape would close it)."""
+    box = lambda x0, x1, y0, y1, z1: [round(c, 2) for z in (0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) for c in (x, y, z)]
+    return [box(-3.45, -2.55, .1, 1.0, 5.3), box(a, b, back - .1, back + 3.2, 5.9)]
+
+
+def arcade_turn(m, r, back, s):
+    """The bay where the walk goes round a corner of the block (s: -1 the corner is at its left end): only the half away from it has a shop,
+    its corner pier faces both streets."""
+    at = lambda a, b: (min(s * a, s * b), max(s * a, s * b))  # a and b count from the bay's middle towards the corner
+    far = -3.0
+    lo, hi = at(-.02, far)
+    m.hulls = arcade_hulls(back, lo, hi)
+    m.box(lo, hi, back - .02, back + .2, 4.9, 5.7, "FINISH")
+    a, b = at(-.02, -.5)
+    detail.bevel_box(m, a, b, back - .1, back + .42, 0, 5.62, "FINISH", .03)
+    detail.bevel_box(m, a - .05, b + .05, back - .16, back + .48, 0, .5, "VN_BONE", .025)
+    m.box(a - .02, b + .02, back - .12, back + .44, 4.86, 4.92, "VN_GOLD")
+    a, b = at(-2.72, far)
+    m.box(a, b, back - .06, back + .25, 0, 4.9, "FINISH")
+    a, b = at(-.5, -2.72)
+    detail.bevel_box(m, a, b, back - .12, back + .2, 0, .55, "VN_BONE", .02)
+    n = 10 if detail.LOD < 2 else 2
+    m.grid(lambda u, v: (a + (b - a) * u, back - .02 - .03 * math.sin(math.pi * u), .57 + 3.5 * v), n, 1, "VN_ROOFGLASS")
+    for z in (.56, 3.1, 4.06):
+        m.box(a, b, back - .07, back + .03, z, z + .06, "BRONZE")
+    for x in (a, (a + b) / 2 - .03, b - .06):
+        m.box(x, x + .06, back - .07, back + .03, .56, 4.1, "BRONZE", skip="+z-z")
+    panel(m, a, b, 4.1, 4.88, back - .06, "VN_NAVY", False, .0, .08)
+    detail.sweep(m, [(a + .1, 4.2), (b - .1, 4.2), (b - .1, 4.78), (a + .1, 4.78)], [(0, 0), (.02, .03), (.05, .03), (.06, 0)], back - .14, "VN_GOLD")
+    # The window's own small room.
+    m.box(a, b, back + .2, back + 1.7, .5, .55, "DARKWOOD")
+    m.box(a, b, back + 1.7, back + 1.76, .5, 4.9, "INTERIOR")
+    m.box(a, a + .04, back + .2, back + 1.7, .55, 4.9, "INTERIOR")
+    m.box(b - .04, b, back + .2, back + 1.7, .55, 4.9, "INTERIOR")
+    m.box(a, b, back + .2, back + 1.7, 4.2, 4.26, "INTERIOR")
+    pal = [(.5, .12, .08), (.6, .42, .16), (.14, .26, .2), (.62, .58, .48), (.7, .66, .58)]
+    x = a + .3
+    while x < b - .25:
+        h = r.uniform(.4, 1.3)
+        m.tube([(x, back + .9, .55), (x, back + .9, .55 + h * .3), (x, back + .9, .55 + h * .8), (x, back + .9, .55 + h)], [.13, .18, .11, .06], "GOODS", 12, r.choice(pal))
+        x += r.uniform(.35, .6)
+    for x in (a + .6, b - .6):
+        m.tube([(x, back + .8, 4.2), (x, back + .8, 3.5)], .008, "CABLE", 4)
+        detail.shade(m, x, back + .8, 3.3, .18, .16, "BRONZE")
+        detail.bulb(m, x, back + .8, 3.38, .045, .11, 12)
+    return m
+
+
 def arcade(kind):
     """Six metres of covered walk with what lies behind it: a shop, a glazed lobby, a cafe, a counting house's blind wall."""
-    r = random.Random(420 + ("shop", "lobby", "cafe", "wall", "shop2").index(kind))
+    r = random.Random(420 + ("shop", "lobby", "cafe", "wall", "shop2", "turn0", "turn1").index(kind))
     m = Mesh()
     column(m, -3.0, .55)
     # The front beam: two steps, a gold line, a rolled soffit edge; behind it a coffered ceiling with lamps.
     run(m, -3, 3, [(1.1, 6.0), (-.1, 6.0), (-.14, 5.96), (-.14, 5.7), (-.06, 5.66), (-.06, 5.42), (-.02, 5.36), (1.1, 5.36)], "FINISH", False)
     m.box(-3, 3, -.155, -.135, 5.68, 5.72, "VN_GOLD", skip="+y")
-    m.box(-3, 3, 1.0, 3.2, 5.62, 5.7, "FINISH")
+    q = .004 if kind == "turn1" else 0  # two bays cross at a corner: never two faces in one plane
+    m.box(-3, 3, 1.0, 3.2, 5.62 - q, 5.7 + q, "FINISH")
     for x in (-2.0, 0.0, 2.0):
         if detail.LOD < 3:
             m.box(x - .09, x + .09, 1.0, 3.1, 5.42, 5.62, "FINISH", skip="+z")
@@ -379,9 +429,12 @@ def arcade(kind):
         detail.turned(m, x, 1.5, 5.62, [(.17, 0), (.17, -.05), (.14, -.07), (0, -.075)], "LAMPGLASS", 16)
         if detail.LOD < 2:
             detail.ring(m, x, 1.5, 5.57, .18, .018, "VN_DARKM", 18, 5)
-    m.box(-3, 3, .0, 3.05, -.02, .015, "VN_TREAD")
-    m.box(-3, 3, .0, .3, .01, .02, "VN_DARKM")
+    m.box(-3, 3, .0, 3.05, -.02, .015 + q, "VN_TREAD")
+    m.box(-3, 3, .0, .3, .01, .024 + q, "VN_DARKM")
     back = 3.05
+    if kind.startswith("turn"):
+        return arcade_turn(m, r, back, -1 if kind == "turn0" else 1)
+    m.hulls = arcade_hulls(back, -3, 3)
     m.box(-3, 3, back - .02, back + .2, 4.9, 5.7, "FINISH")
     if kind in ("shop", "shop2", "cafe"):
         # Shopfront: stone stall-riser, bronze frame, big slightly bowed panes, door set back, sign board without letters.
@@ -820,17 +873,144 @@ def mag_pier():
     return m
 
 
+def mag_platform():
+    """8 m of the elevated line's platform, 6 m deep, its edge to the front. z = 0 is where one stands; a blade pier under it reaches the street."""
+    r = random.Random(77)
+    m = Mesh()
+    L = 4.0
+    run(m, -L, L, [(3.0, 0), (-2.86, 0), (-3.0, -.03), (-3.0, -.2), (-2.8, -.34), (-1.2, -.62), (1.2, -.62), (2.8, -.34), (3.0, -.2), (3.0, 0)], "VN_BONE", True)
+    m.box(-L, L, -2.2, 2.7, 0, .012, "VN_TREAD", skip="-z")
+    m.box(-L, L, -2.98, -2.72, 0, .014, "VN_WHITE", skip="-z")
+    for k in range((40, 20, 8, 0)[detail.LOD]):  # studs a blind foot finds
+        x = -L + 8.0 * (k + .5) / (40, 20, 8, 1)[detail.LOD]
+        for y in (-2.62, -2.5, -2.38):
+            m.box(x - .05, x + .05, y - .035, y + .035, 0, .02, "VN_GOLD", skip="-z")
+    for x in (-3, -1, 1, 3):
+        run(m, x - .11, x + .11, [(2.86, -.3), (-2.86, -.3), (-1.2, -.86), (1.2, -.86), (2.86, -.3)], "VN_BONE", True)
+    for y in (-2.4, 2.4):
+        m.tube([(-L, y, -.5), (L, y, -.5)], .05, "VN_GREY", 8)
+    n = (24, 14, 8, 6)[detail.LOD]
+    bend = lambda q, e: math.copysign(abs(q) ** e, q)
+    prof = [(-9.7, .62, .9), (-9.2, .62, .9), (-9.15, .5, .78), (-6, .42, .6), (-2.4, .42, .75), (-1.3, .5, 1.3), (-.8, .56, 1.7)]
+    m.grid(lambda u, v: (prof[round(v * 6)][1] * bend(math.cos(TAU * u), .6), prof[round(v * 6)][2] * bend(math.sin(TAU * u), .6), prof[round(v * 6)][0]), n, 6, "VN_BONE")
+    # the back: a parapet of glass between bronze posts, planted trough behind
+    detail.bevel_box(m, -L, L, 2.72, 3.0, 0, .42, "VN_BONE", .02)
+    for x in (-3.9, -2, 0, 2, 3.9):
+        detail.bevel_box(m, x - .03, x + .03, 2.8, 2.88, .42, 1.3, "BRONZE", .006)
+    m.box(-L, L, 2.835, 2.85, .46, 1.22, "VN_ROOFGLASS")
+    m.tube([(-L, 2.84, 1.3), (L, 2.84, 1.3)], .035, "BRONZE", 8)
+    # a bench, a bin, a case with the timetable
+    for k in range(6):
+        detail.bevel_box(m, -2.6, .1, 1.5 + .078 * k, 1.566 + .078 * k, .44, .48, "WOOD", .008)
+    for k in range(3):
+        detail.bevel_box(m, -2.6, .1, 1.99 + .02 * k, 2.02 + .02 * k, .6 + .12 * k, .69 + .12 * k, "WOOD", .008)
+    for x in (-2.4, -1.25, -.1):
+        m.tube([(x, 1.55, 0), (x, 1.62, .42), (x, 1.96, .42), (x, 2.05, .95)], .026, "BRONZE", 6)
+    detail.turned(m, 1.0, 2.1, 0, [(.2, 0), (.2, .04), (.17, .06), (.17, .82), (.2, .85), (.2, .93), (.12, .95)], "VN_DARKM", 18)
+    detail.bevel_box(m, 1.7, 2.9, 2.2, 2.32, .5, 2.05, "VN_DARKM", .015)
+    m.box(1.78, 2.82, 2.185, 2.2, .6, 1.95, "VN_PAPER")
+    for x in (1.78, 2.82):
+        m.tube([(x, 2.26, 0), (x, 2.26, .5)], .035, "BRONZE", 8)
+    return m
+
+
+def mag_canopy():
+    """The roof over it: two bronze trees a piece, a wing of white ribs and glass that lifts towards the train, lamps along its spine."""
+    m = Mesh()
+    L = 4.0
+    wing = [(-3.9, 4.75), (-3.0, 4.5), (-1.6, 4.2), (0, 4.02), (1.2, 4.0), (2.4, 4.1), (3.2, 4.26)]
+    for x in (-2, 2):
+        detail.turned(m, x, 1.05, 0, [(.24, 0), (.24, .05), (.17, .1), (.15, .16), (.13, .6), (.105, 2.4), (.12, 2.9)], "VN_DARKM", 16)
+        detail.turned(m, x, 1.05, 2.3, [(.135, 0), (.15, .03), (.15, .09), (.135, .12)], "VN_GOLD", 16)
+        for dx, y in ((-1.2, -1.6), (1.2, -1.6), (-1.0, 2.4), (1.0, 2.4)):
+            z = 4.2 if y < 0 else 4.1
+            m.tube([(x, 1.05, 2.7), (x + dx * .25, 1.05 + (y - 1.05) * .2, 3.35), (x + dx, y, z - .06)], [.085, .065, .035], "BRONZE", 10)
+    n = (8, 8, 4, 2)[detail.LOD]
+    for k in range(n + 1):
+        x = -L + 8.0 * k / n
+        run(m, x - .035, x + .035, [(y, z) for y, z in wing] + [(y, z + .13) for y, z in reversed(wing)] + [wing[0]], "VN_WHITE", True)
+    for (ya, za), (yb, zb) in zip(wing, wing[1:]):
+        mat = "VN_WHITE" if ya == 0 else "VN_ROOFGLASS"
+        m.face([(-L, ya, za + .1), (L, ya, za + .1), (L, yb, zb + .1), (-L, yb, zb + .1)], mat)
+        m.face([(L, ya, za + .085), (-L, ya, za + .085), (-L, yb, zb + .085), (L, yb, zb + .085)], mat)
+    for y, z in (wing[0], wing[-1]):
+        m.tube([(-L, y, z + .07), (L, y, z + .07)], .075, "VN_WHITE", 10)
+    run(m, -L, L, [(.3, 3.98), (.3, 3.86), (.45, 3.8), (.75, 3.8), (.9, 3.86), (.9, 3.98)], "BRONZE")
+    for k in range((6, 6, 3, 2)[detail.LOD]):
+        x = -L + 8.0 * (k + .5) / (6, 6, 3, 2)[detail.LOD]
+        m.box(x - .3, x + .3, .5, .7, 3.785, 3.8, "LAMPGLASS")
+    detail.bevel_box(m, -.9, .9, -.62, -.5, 2.95, 3.4, "VN_NAVY", .015)  # which train, where to
+    m.box(-.82, .82, -.632, -.62, 3.02, 3.33, "VN_PAPER")
+    for x in (-.75, .75):
+        m.tube([(x, -.56, 3.4), (x, -.56, 4.1)], .014, "VN_DARKM", 6)
+    return m
+
+
+def mag_car(nose):
+    """8 m of the train on it: a white shell with a dark band of windows and a gold line, skirts over the guide rails. z = 0 is the beam's top; `nose`: the end car."""
+    m = Mesh()
+    L = 4.0
+    sec = [(-1.5, .12), (-1.6, .5), (-1.62, 1.2), (-1.6, 1.62), (-1.52, 2.62), (-1.36, 3.05), (-.95, 3.34), (0, 3.44), (.95, 3.34), (1.36, 3.05), (1.52, 2.62), (1.6, 1.62), (1.62, 1.2), (1.6, .5), (1.5, .12), (-1.5, .12)]
+    n = (24, 14, 8, 5)[detail.LOD] if nose else 1
+
+    def ring(t):  # the nose: lower and slimmer towards its end
+        f = max(0.0, (t - .2) / .8) if nose else 0.0
+        w, h = math.sqrt(max(0.0, 1 - f ** 2.3)) * .93 + .07, 1 - .68 * f ** 1.9
+        return [(y * w, .12 + (z - .12) * h) for y, z in sec]
+    for i in range(n):
+        a, b = i / n, (i + 1) / n
+        xa, xb = -L + 8 * a, -L + 8 * b
+        ra, rb = ring(a), ring(b)
+        for k in range(len(sec) - 1):
+            glass = k in (3, 10)
+            if nose and k in (4, 5, 6, 7, 8, 9) and .5 < a < .84:
+                glass = True
+            m.face([(xa, *ra[k]), (xa, *ra[k + 1]), (xb, *rb[k + 1]), (xb, *rb[k])] if False else [(xb, *rb[k]), (xb, *rb[k + 1]), (xa, *ra[k + 1]), (xa, *ra[k])], "TOWERGLASS" if k in (3, 10) else "VN_DARKM" if glass else "VN_ENAMEL" if k not in (0, 13, 14) else "VN_DARKM")
+    if not nose:
+        for s in (-1, 1):
+            m.box(-L, L, s * 1.625 - .012, s * 1.625 + .012, 1.24, 1.32, "VN_GOLD", skip="+x-x")
+            for x in (-2.35, 2.35):  # doors: two leaves in a frame
+                for q in (-.68, 0, .68):
+                    m.tube([(x + q, s * 1.615, .36), (x + q, s * 1.64, 1.25), (x + q, s * 1.545, 2.62)], .016, "VN_DARKM", 5)
+                m.tube([(x - .68, s * 1.545, 2.63), (x + .68, s * 1.545, 2.63)], .018, "VN_DARKM", 5)
+            for x in (-3.4, -1.2, 0, 1.2, 3.4):
+                m.tube([(x, s * 1.61, 1.62), (x, s * 1.53, 2.62)], .02, "VN_DARKM", 5)
+        for x in (-2.6, 0, 2.6):
+            detail.bevel_box(m, x - .8, x + .8, -.62, .62, 3.36, 3.58, "VN_GREY", .04)
+            for q in range((7, 4, 0, 0)[detail.LOD]):
+                m.box(x - .66 + .2 * q, x - .58 + .2 * q, -.5, .5, 3.58, 3.6, "VN_DARKM")
+        for x in (-L, L - .1):
+            run(m, x, x + .1, [(y * 1.012, z * 1.004) for y, z in sec], "VN_DARKM", True)
+    else:
+        for s in (-1, 1):
+            detail.bevel_box(m, 2.3, 2.62, s * 1.0 - .22, s * 1.0 + .22, .72, .82, "LAMPGLASS", .03)
+    for s in (-1, 1):
+        detail.bevel_box(m, -L + .05, 2.2 if nose else L - .05, s * 1.36 - .1, s * 1.36 + .1, -.18, .3, "VN_DARKM", .02)
+    return m
+
+
+def blocked(make, *box):
+    """The piece with one oblong as its solid shape: enough for a wall."""
+    def made():
+        m = make()
+        x0, x1, y0, y1, z0, z1 = box
+        m.hulls = [[c for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) for c in (x, y, z)]]
+        return m
+    return made
+
+
 PIECES = {}
 for _k in range(3):
-    PIECES["CC_FaceFin%d" % _k] = lambda k=_k: face_fin(k)
-    PIECES["CC_FaceTray%d" % _k] = lambda k=_k: face_tray(k)
-    PIECES["CC_FaceGrid%d" % _k] = lambda k=_k: face_grid(k)
-    PIECES["CC_Edge%d" % _k] = lambda k=_k: edge(k)
+    PIECES["CC_FaceFin%d" % _k] = blocked(lambda k=_k: face_fin(k), -3, 3, -.05, .5, 0, 12)
+    PIECES["CC_FaceTray%d" % _k] = blocked(lambda k=_k: face_tray(k), -3, 3, .0, 1.4, 0, 12)
+    PIECES["CC_FaceGrid%d" % _k] = blocked(lambda k=_k: face_grid(k), -3, 3, -.3, 1.4, 0, 12)
+    PIECES["CC_Edge%d" % _k] = blocked(lambda k=_k: edge(k), -3, 3, -.26, .16, -.3, 1.02)
 for _k in range(2):
-    PIECES["CC_FaceShaft%d" % _k] = lambda k=_k: face_shaft(k)
+    PIECES["CC_FaceShaft%d" % _k] = blocked(lambda k=_k: face_shaft(k), -3, 3, -.05, .4, 0, 12)
     PIECES["CC_Machines%d" % _k] = lambda k=_k: machines(k)
     PIECES["CC_Tub%d" % _k] = lambda k=_k: tub(k)
-for _n, _k in (("Shop0", "shop"), ("Shop1", "shop2"), ("Cafe", "cafe"), ("Lobby", "lobby"), ("Wall", "wall")):
+for _n, _k in (("Shop0", "shop"), ("Shop1", "shop2"), ("Cafe", "cafe"), ("Lobby", "lobby"), ("Wall", "wall"), ("Turn0", "turn0"), ("Turn1", "turn1")):
     PIECES["CC_Arcade" + _n] = lambda k=_k: arcade(k)
-PIECES.update({"CC_Screen": screen, "CC_Mast": mast, "CC_Post": post, "CC_TreeGrate": tree_grate, "CC_Totem": totem, "CC_Shelter": shelter, "CC_Bollard": bollard,
-               "CC_Lamp": lamp, "CC_Banner": street_banner, "CC_Kiosk": kiosk, "CT_X_MagTrack": mag_track, "CT_X_MagPier": mag_pier})
+PIECES.update({"CC_Screen": blocked(screen, -3, 3, -.1, .2, 0, 3.4), "CC_Mast": mast, "CC_Post": post, "CC_TreeGrate": tree_grate, "CC_Totem": totem, "CC_Shelter": shelter, "CC_Bollard": bollard,
+               "CC_Lamp": lamp, "CC_Banner": street_banner, "CC_Kiosk": kiosk, "CT_X_MagTrack": mag_track, "CT_X_MagPier": mag_pier, "CT_X_MagPlatform": mag_platform, "CT_X_MagCanopy": mag_canopy,
+               "CC_MagCar": lambda: mag_car(False), "CC_MagNose": lambda: mag_car(True)})

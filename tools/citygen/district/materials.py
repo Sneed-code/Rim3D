@@ -18,10 +18,11 @@ FINISHES = [("concrete_wall_005", "concrete_wall_007", (1.05, 1.0, .9)), ("worn_
             ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88)),
             # The Concord's own building stone, dealt out by data/city/districts.json: ivory, white, ash grey, sand, sea green. The last
             # number is how much of the years' dirt it still shows: somebody washes these.
-            ("concrete_wall_007", "concrete_wall_008", (3.0, 2.84, 2.5), .22), ("grey_plaster_03", "concrete_wall_007", (2.15, 2.12, 2.0), .2),
+            ("concrete_wall_007", "concrete_wall_008", (2.45, 2.36, 2.16), .22), ("grey_plaster_03", "concrete_wall_007", (2.15, 2.12, 2.0), .2),
             ("concrete_wall_005", "concrete_wall_008", (1.75, 1.77, 1.8), .3), ("concrete_layers_02", "concrete_wall_007", (2.35, 2.08, 1.68), .28),
             ("painted_concrete_02", "concrete_wall_008", (1.65, 2.05, 1.88), .3)]
 
+CARS = [(.62, .6, .55), (.09, .1, .11), (.3, .06, .05), (.09, .15, .24), (.35, .38, .36), (.5, .44, .3), (.12, .2, .16)]  # stone white, black, wine, harbour blue, grey, sand, bottle green
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
 SHIRTS = [(.66, .6, .48), (.5, .5, .34), (.62, .55, .44), (.26, .05, .05), (.7, .66, .56), (.2, .34, .42), (.62, .5, .2), (.18, .28, .2), (.6, .57, .5), (.3, .1, .22)]  # sun-bleached linen, olive, wine, sea colours; nothing near a skin tone, or people look undressed
 TARPS = [(.5, .06, .04), (.62, .33, .06), (.05, .14, .36), (.05, .2, .22), (.6, .26, .05)]
@@ -288,12 +289,12 @@ def plaster(name, i):
     n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03, relief), spec=.35)
 
 
-def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, palette=None, strength=.5, base=False, spec=.4):
+def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, palette=None, strength=.5, base=False, spec=.4, worn=.5):
     n = Nodes(name)
     col, r = n.scan(sid, tile)
     if palette:
         paint = n.palette(palette)
-        wear = n.ramp(n.noise(n.pos(), 2.2, 6, .7), .5, .62)
+        wear = n.ramp(n.noise(n.pos(), 2.2, 6, .7), worn, worn + .12)
         painted = n.mix(.8, col, paint, "MULTIPLY")
         painted = n.mix(.55, painted, paint)
         col = n.mix(wear, painted, col)
@@ -1311,6 +1312,7 @@ def build_all(night=1.0, wet=.6):
     glow("VN_BOARD", (1.0, .52, .16), 3.2 * e)
     # The arena's feed (venue_broadcast.py), lamp by lamp; the emissive picture is the slot's own, a video can take its place.
     picture_mat("WALLSHEET", "T_WallSheet_diff.jpg", "T_WallSheet_orm.jpg", "T_WallSheet_nor.jpg", False, None, .55 * night, .35, True)
+    picture_mat("ESTATESHEET", "T_EstateSheet_diff.jpg", "T_EstateSheet_orm.jpg", "T_EstateSheet_nor.jpg", False, None, .55 * night, .35, True)
     picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2, live=True)
     glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
     scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)
@@ -1342,4 +1344,9 @@ def build_all(night=1.0, wet=.6):
     simple("CERAMIC", (.4, .32, .24), .25)
     simple("NOISEGLASS", (.25, .4, .4), .15, trans=.6)
     simple("TOWERFRAME", (.12, .11, .1), .6)
+    # Paint that somebody washes, a colour to each car; glass one can't see into; rubber.
+    scan_mat("AV_PAINT", "painted_concrete_02", 1.7, (1.15, 1.13, 1.1), rough=.34, metal=.25, grime=.22, palette=CARS, strength=.12, worn=.74)
+    simple("AV_GLASS", (.012, .016, .018), .07, metal=.2, spec=.8)
+    simple("AV_TYRE", (.022, .021, .02), .82)
+    ground("SETTS", "patterned_cobblestone", 2.6, wet * .45, dark=.6, grime=.35)
     simple("WATER", (.012, .02, .022), .06, spec=.8)

@@ -34,8 +34,12 @@ bool cityGroundRead(const std::string& path, std::string& text) {
 bool cityGroundLotPlate(const district::Lot& lot, double ox, double oy, SolidPlate& plate) {
     const double c = std::cos(lot.yaw / kCityGroundDeg);
     const double s = std::sin(lot.yaw / kCityGroundDeg);
-    const double corners[4][2] = {{0.0, 0.0}, {static_cast<double>(lot.w), 0.0}, {static_cast<double>(lot.w), static_cast<double>(lot.d)},
-                                  {0.0, static_cast<double>(lot.d)}};
+    const double walk = lot.kind == district::LotKind::Estate ? lot.walk : 0.0;  // one can go along under its front
+    const double x0 = lot.joinLeft ? 0.0 : walk;
+    const double x1 = lot.w - (lot.joinRight ? 0.0 : walk);
+    const double y0 = walk;
+    const double y1 = lot.d - walk;
+    const double corners[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
     std::vector<float> points;
     for (const double z : {0.0, lot.height()}) {
         for (const auto& p : corners) {

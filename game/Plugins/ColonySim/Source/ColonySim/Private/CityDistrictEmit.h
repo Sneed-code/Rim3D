@@ -69,9 +69,9 @@ inline float roomLight(Rng& rng) {
 }
 
 // The far city (CityDistrictFar.cpp): a house for a lot, and slabs for a tall plot, out of whole models.
-void farLot(const Lot& lot, Emit& e, Rng& rng);
-void farPlot(const Plot& plot, int storeys, Output& out, std::uint64_t seed);
-void composeFacade(const Lot& lot, Output& out, std::uint64_t seed);
+void farLot(const Lot& lot, const Rules& rules, Emit& e, Rng& rng);
+void farPlot(const Plot& plot, int storeys, const Rules& rules, Output& out, std::uint64_t seed);
+void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_t seed);
 void dressMarket(const Street& lane, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
 // Everything of the slave market on its plot; its houses join the lots.
@@ -81,6 +81,10 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
 std::vector<Site> rowSites(const std::vector<Lot>& lots, const Rules& rules);
 // Streets of a grand district, and its open plots (CityDistrictAvenue.cpp).
 void dressAvenue(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
+void dressThings(const Street& street, std::size_t k, const std::vector<Thing>& things, const Rules& rules, const Packer& packer, int tag, Output& out,
+                 std::uint64_t seed);
+void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, const Rules& rules, Output& out, std::uint64_t seed, int& order);
+void bridgeSites(const std::vector<Site>& sites, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 void dressSquare(const Plot& plot, const std::string& kind, const Rules& rules, Output& out, std::uint64_t seed, int& order);
 void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);
 void dressRingway(const Commons& ground, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);

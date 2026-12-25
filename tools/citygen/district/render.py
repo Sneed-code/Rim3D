@@ -263,7 +263,7 @@ def ribbons(d, origin, scene):
             if r["material"] in names:
                 ex = ey = 0
             flat("road", [(a[0] - ex - nx, a[1] - ey - ny), (b[0] + ex - nx, b[1] + ey - ny), (b[0] + ex + nx, b[1] + ey + ny), (a[0] - ex + nx, a[1] - ey + ny)],
-                 .001 + .00012 * r["order"] + (.03 if r["material"] in names else 0), names.get(r["material"], "ASPHALT"))
+                 .001 + .00012 * r["order"] + (.03 if r["material"] in names else 0), names.get(r["material"], r["material"] if r["material"] in bpy.data.materials else "ASPHALT"))
 
 
 def cables(d, origin, scene):
