@@ -285,11 +285,13 @@ constexpr uint8_t kMapSkyTreeDm = 25;  // how tall a trunk on a floating top is 
 // The floating rocks, last of all, over the finished land; their tops become the sky level.
 void Map::raiseSkyRocks(const MapSettings& settings) {
     const float share = plan_ != nullptr && plan_->skyRocks >= 0.0f ? plan_->skyRocks : settings.skyRocks;
-    if (settings.skyRules == nullptr || !(share > 0.0f) || mapGenLattice(seed_, 0, 0, 140) >= share) {
+    const bool town = settings.skyTown > 0.0f;
+    if (settings.skyRules == nullptr || (!town && (!(share > 0.0f) || mapGenLattice(seed_, 0, 0, 140) >= share))) {
         return;
     }
     SkyRocks::Tops tops;
     SkyRockPlan plan;
+    plan.townRadius = settings.skyTown;
     if (plan_ != nullptr) {
         plan.keepClear = [this](float x, float y) { return plan_->keepClear(x, y); };
         plan.hasMain = plan_->skyRockX >= 0.0f;

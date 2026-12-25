@@ -79,4 +79,4 @@ flying for good ([flight.md](flight.md), "A hurt wing").
 
 ## Not yet
 
-Towns on their floating islands and names for their peoples ([race-towns.md](race-towns.md), another branch).
+Never seen in Unreal. Their people is the Pantiles, on mountain islands in the air ([sky-towns.md](sky-towns.md)).

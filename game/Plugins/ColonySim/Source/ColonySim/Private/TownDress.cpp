@@ -142,6 +142,7 @@ public:
         base_ = kTownWallTop;
         steep_ = 1.0f;
         rampart();
+        landings();
         ground();
         return std::move(out_);
     }
@@ -615,6 +616,7 @@ private:
         const TownDressJson& look = townDressPick(own.is_array() ? own : townDressFor(townDressAt(dress_, "crown"), h.kind), townDressHash(plan_.seed, h.id, 0x63726F77ULL));
         const std::string name = townDressName(townDressAt(look, "pieces"), townDressHash(plan_.seed, h.id, 0x6E616D65ULL));
         if (name.empty() || std::min(r.sizeX, r.sizeY) < static_cast<int>(townDressNum(look, "room", 5.0f))) return;
+        if (const std::string on = townDressText(look, "on"); !on.empty() && on != townDressText(look_, "kind")) return;  // a bed lies on a flat roof only
         const uint64_t roll = townDressHash(plan_.seed, h.id, 0x7369646555ULL);
         const bool alongX = r.sizeX >= r.sizeY;
         const float off = static_cast<float>(std::abs(r.sizeX - r.sizeY)) * 0.5f * (roll % 2 == 0 ? 0.6f : -0.6f);
@@ -853,6 +855,17 @@ private:
         }
     }
 
+    // ---- the landing places of a town in the air: one large flat piece each, a different one of `pieces` every time ----
+    void landings() {
+        const TownDressJson& pieces = townDressAt(townDressAt(dress_, "landing"), "pieces");
+        if (!pieces.is_array() || pieces.empty()) return;
+        for (size_t i = 0; i < plan_.landings.size(); ++i) {
+            const CellRect& r = plan_.landings[i];
+            put(pieces[i % pieces.size()].get<std::string>(), static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f,
+                static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f, 0.0f, 90.0f * static_cast<float>((plan_.seed >> i) % 4));
+        }
+    }
+
     // ---- the town wall ----
     void rampart() {
         const TownDressJson& ramp = townDressAt(dress_, "rampart");
@@ -941,19 +954,21 @@ std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& town) {
     TownDressPlan plan;
     plan.style = town.style;
     plan.seed = town.styleSeed;
-    plan.wall = CellRect{town.mapX + town.wallX, town.mapY + town.wallY, town.wallW, town.wallH, 0};
+    plan.wall = CellRect{town.mapX + town.wallX, town.mapY + town.wallY, town.wallW, town.wallH, town.mapLevel};
     for (const TownSite& s : town.sites) {
-        const CellRect r{town.mapX + s.x, town.mapY + s.y, s.w, s.h, 0};
+        const CellRect r{town.mapX + s.x, town.mapY + s.y, s.w, s.h, town.mapLevel};
         if (s.kind == TownSiteKind::Gate) {
             plan.gate = r;
-        } else if (s.kind != TownSiteKind::Field && s.kind != TownSiteKind::Square && s.kind != TownSiteKind::Yard && s.kind != TownSiteKind::Tower) {
+        } else if (s.kind == TownSiteKind::Landing) {
+            plan.landings.push_back(r);
+        } else if (s.kind != TownSiteKind::Field && s.kind != TownSiteKind::Square && s.kind != TownSiteKind::Yard && s.kind != TownSiteKind::Tower && s.kind != TownSiteKind::Landing) {
             plan.houses.push_back(TownDressHouse{s.plot, townSiteKindName(s.kind), r, s.facing.empty() ? 'S' : s.facing[0], townPurposeOf(s.preset)});
         }
     }
     const Map& map = sim.map();
     const auto& reg = sim.things().registry();
     const auto is = [&](int x, int y, bool door) {
-        const CellPos c{x, y, 0};
+        const CellPos c{x, y, town.mapLevel};
         const Entity e = map.inBounds(c) ? map.buildingAt(c) : kNoEntity;
         const Thing* thing = e != kNoEntity ? reg.try_get<Thing>(e) : nullptr;
         if (thing == nullptr) {
@@ -965,11 +980,11 @@ std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& town) {
     TownDressSight sight;
     sight.door = [is](int x, int y) { return is(x, y, true); };
     sight.wall = [is](int x, int y) { return is(x, y, false); };
-    sight.roofed = [&sim](int x, int y) { return sim.map().inBounds(CellPos{x, y, 0}) && sim.map().roof(CellPos{x, y, 0}) != Roof::None; };
+    sight.roofed = [&sim, &town](int x, int y) { return sim.map().inBounds(CellPos{x, y, town.mapLevel}) && sim.map().roof(CellPos{x, y, town.mapLevel}) != Roof::None; };
     // Fields are ploughed, not strewn with stones; a laid floor is a lane, or the square where the plan has it.
     std::vector<CellRect> fields, squares;
     for (const TownSite& s : town.sites) {
-        const CellRect r{town.mapX + s.x, town.mapY + s.y, s.w, s.h, 0};
+        const CellRect r{town.mapX + s.x, town.mapY + s.y, s.w, s.h, town.mapLevel};
         if (s.kind == TownSiteKind::Field) fields.push_back(r);
         if (s.kind == TownSiteKind::Square) squares.push_back(r);
     }
@@ -977,7 +992,7 @@ std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& town) {
         return std::any_of(list.begin(), list.end(), [c](const CellRect& r) { return r.contains(c); });
     };
     sight.ground = [&](int x, int y) {
-        const CellPos c{x, y, 0};
+        const CellPos c{x, y, town.mapLevel};
         if (!map.inBounds(c) || map.buildingAt(c) != kNoEntity || map.roof(c) != Roof::None || !map.groundWalkable(c) || among(fields, c)) {
             return TownGround::None;
         }

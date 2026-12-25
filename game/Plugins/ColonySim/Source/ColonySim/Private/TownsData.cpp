@@ -211,6 +211,7 @@ std::string TownBrain::saveText() const {
         j["onMap"] = t.onMap;
         j["mapX"] = t.mapX;
         j["mapY"] = t.mapY;
+        if (t.mapLevel != 0) j["mapLevel"] = t.mapLevel;
         j["mapW"] = t.mapW;
         j["mapH"] = t.mapH;
         j["visit"] = t.visit;
@@ -323,6 +324,7 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
         t.onMap = townBool(j, "onMap");
         t.mapX = static_cast<int>(townInt(j, "mapX"));
         t.mapY = static_cast<int>(townInt(j, "mapY"));
+        t.mapLevel = static_cast<int>(townInt(j, "mapLevel"));
         t.mapW = static_cast<int>(townInt(j, "mapW"));
         t.mapH = static_cast<int>(townInt(j, "mapH"));
         t.visit = static_cast<uint32_t>(townInt(j, "visit"));
@@ -498,6 +500,8 @@ TownSpec TownBrain::specFromLayout(const std::string& layoutText, uint64_t seed,
             s.kind = TownSiteKind::Square;
         } else if (kind == "yard") {
             s.kind = TownSiteKind::Yard;
+        } else if (kind == "landing") {
+            s.kind = TownSiteKind::Landing;
         } else {
             continue;
         }

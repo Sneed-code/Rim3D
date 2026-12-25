@@ -5,6 +5,7 @@ Design: [race-towns.md](../design/race-towns.md).
 
 - **Eight peoples**, one a race: Third Shift (drow), Ninth Dock (orcoids), Stokehold (impids), Ropewalk (cats), Gamekeepers (panther-kin), Overland Post (wolf-kin), Sixpenny Fair
   (fox-kin), Sluice Board (lizard-kin). 38 pawn kinds, own customs and holidays. Friend or enemy is rolled per game; raids by their own weights and hours. Harpies keep their nests.
+- **Found on the way**: a town plan drawn again lets the largest buildings choose first (960 plans of 16 styles, none lacks anything); a town opens with goods for a few of its own walls; a suggested start is never an islet with nobody to walk to.
 - **Towns**: one full town of 60 houses each, the first within 40 tiles of the start on the home world, and two or three outposts. Eight new styles, about 250 new `RT_*` pieces, 17 new things.
 - **`lineage` on a faction**: raiders, guests, traders, guards and townspeople are of that race.
 - **Hit boxes**: `visual.size` of a lineage now scales height in the sim, so impids and delvers are as small to hit as they look (also reach, eye height, swimming depth).
@@ -22,5 +23,9 @@ Design: [race-towns.md](../design/race-towns.md).
   of its line never loaded goods for the way back (both `dprq3q`'s).
 - Existing worlds of the newest kind get the new places when they are made again from their seed: a save from an earlier cloud build could show new towns. Nothing of it was ever merged.
 
+- **Towns in the air** ([sky-towns.md](../design/sky-towns.md)), on `4b78f7`: the Pantiles (Serpentrix) and the Weather Office (Buteos) live on mountain islands with a flat top, about 100 m
+  up, 60 houses a full town, four landing places instead of a wall, gate and roads. One more kind of floating rock on the level the tops already have. 89 new pieces (`RT_Ser_*`, `RT_But_*`), 8 new things,
+  10 pawn kinds, 6 chores. No road and no railway stops there. Harpies keep their nests.
+
 **Before the PC test**: unpack `5vezlm/town-kit.tar.gz` (project files; replaces iytdq6's pack, same content plus these) into `Rim3D_Codex`, then codex-models and codex-art.
-Smokes: buildings, sites, load, trade_gift, hud. Debug scenes: `townthirdshift` and the seven others. Look at first: roofs and corners turned the right way, frame time in a whole town.
+Smokes: buildings, sites, load, trade_gift, hud. Debug scenes: `townthirdshift` and the others, `townpantiles` and `townweatheroffice` for the towns in the air (you start on a landing place). Look at first: roofs and corners turned the right way, frame time in a whole town.

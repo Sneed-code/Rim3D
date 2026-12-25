@@ -59,17 +59,17 @@ ChorePlace townLifePlace(const std::string& name) {
 }
 
 CellRect townLifeRect(const Town& t, const TownSite& s, int more = 0) {
-    return CellRect{t.mapX + s.x - more, t.mapY + s.y - more, s.w + 2 * more, s.h + 2 * more, 0};
+    return CellRect{t.mapX + s.x - more, t.mapY + s.y - more, s.w + 2 * more, s.h + 2 * more, t.mapLevel};
 }
 
 // The cell `out` metres in front of a building's door (as Sim::stampTown puts it).
 CellPos townLifeDoorstep(const Town& t, const TownSite& s, int out) {
     const CellRect r = townLifeRect(t, s);
     switch (s.facing.empty() ? 'S' : s.facing[0]) {
-        case 'S': return CellPos{r.minX + r.sizeX / 2, r.minY - out, 0};
-        case 'N': return CellPos{r.minX + r.sizeX / 2, r.minY + r.sizeY - 1 + out, 0};
-        case 'W': return CellPos{r.minX - out, r.minY + r.sizeY / 2, 0};
-        default: return CellPos{r.minX + r.sizeX - 1 + out, r.minY + r.sizeY / 2, 0};
+        case 'S': return CellPos{r.minX + r.sizeX / 2, r.minY - out, r.level};
+        case 'N': return CellPos{r.minX + r.sizeX / 2, r.minY + r.sizeY - 1 + out, r.level};
+        case 'W': return CellPos{r.minX - out, r.minY + r.sizeY / 2, r.level};
+        default: return CellPos{r.minX + r.sizeX - 1 + out, r.minY + r.sizeY / 2, r.level};
     }
 }
 
@@ -310,7 +310,7 @@ const TownLife::Places& TownLife::placesOf(const Town& t) {
         const TownSite* site = nullptr;
         for (const int more : {0, kTownLifeYard}) {
             for (const TownSite& s : t.sites) {
-                if (site == nullptr && townLifeRect(t, s, more).contains(CellPos{at.minX, at.minY, 0})) {
+                if (site == nullptr && townLifeRect(t, s, more).contains(CellPos{at.minX, at.minY, t.mapLevel})) {
                     site = &s;
                 }
             }
@@ -519,12 +519,12 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
             const bool field = c.place == ChorePlace::Field;
             const bool centre = c.act == "Speak";
             const CellRect rect = townLifeRect(t, s, field || c.home ? 0 : 3);
-            const CellPos middle{rect.minX + rect.sizeX / 2, rect.minY + rect.sizeY / 2, 0};
+            const CellPos middle{rect.minX + rect.sizeX / 2, rect.minY + rect.sizeY / 2, rect.level};
             CellPos best;
             int bestOff = -1;
             for (uint64_t k = 0; k < 30; ++k) {
                 const CellPos cell{rect.minX + static_cast<int>(splitMix64(salt + 100 + 2 * k) % static_cast<uint64_t>(rect.sizeX)),
-                                   rect.minY + static_cast<int>(splitMix64(salt + 101 + 2 * k) % static_cast<uint64_t>(rect.sizeY)), 0};
+                                   rect.minY + static_cast<int>(splitMix64(salt + 101 + 2 * k) % static_cast<uint64_t>(rect.sizeY)), rect.level};
                 if (!standable(pawn, at, cell) || rooms_.indoors(cell) != c.home || wet(cell)) {
                     continue;
                 }
@@ -571,7 +571,7 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
             const float my = static_cast<float>(t.mapY) + static_cast<float>(t.mapH) * 0.5f;
             for (uint64_t k = 0; k < 24; ++k) {
                 const CellPos cell{rect.minX + static_cast<int>(splitMix64(salt + 2 * k) % static_cast<uint64_t>(rect.sizeX)),
-                                   rect.minY + static_cast<int>(splitMix64(salt + 2 * k + 1) % static_cast<uint64_t>(rect.sizeY)), 0};
+                                   rect.minY + static_cast<int>(splitMix64(salt + 2 * k + 1) % static_cast<uint64_t>(rect.sizeY)), rect.level};
                 const CellPos step = townLifeDoorstep(t, *s, 1);
                 if (cell == step || !standable(pawn, at, cell)) {
                     continue;  // not in the doorway

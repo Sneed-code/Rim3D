@@ -14,6 +14,7 @@ her own feet, ears, face and clothes. Everything about the wings is [harpies.md]
 - **Her feet land like a person's** ([serpentrix.md](serpentrix.md) "Landing").
 - **Looks**: `HarpyArt.h` marks each slider and colour with the part it belongs to (`EHarpyPart`), so the creator shows a Buteos no leg,
   talon or ear settings. Colourings are buzzards' (`ButeosRandomLook`): brown, rusty tail, dark, pale, grey.
+- **Their people** is the Weather Office, on mountain islands in the air ([sky-towns.md](sky-towns.md)).
 
 ## Wounds
 

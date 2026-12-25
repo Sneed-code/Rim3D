@@ -605,6 +605,8 @@
    "OverlandPost": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineHerbal", "keep": 15}, {"thing": "WoodLog", "keep": 300}],
    "SixpennyFair": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
    "SluiceBoard": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineHerbal", "keep": 15}, {"thing": "WoodLog", "keep": 300}],
+   "Pantiles": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
+   "WeatherOffice": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
    "modern_town_a": [
     {
      "thing": "MealSimple",
@@ -747,6 +749,8 @@
    "OverlandPost": {"MealSimple": 40, "RawCorn": 350, "RawRice": 250, "MedicineHerbal": 25, "WoodLog": 500, "Leather_Plain": 120, "Cloth": 60, "Silver": 900, "Pemmican": 200, "MealSurvivalPack": 20},
    "SixpennyFair": {"MealSimple": 60, "RawPotatoes": 900, "RawRice": 500, "MedicineIndustrial": 10, "Steel": 500, "ComponentIndustrial": 10, "Chemfuel": 150, "Silver": 2600, "Cloth": 80, "Beer": 80, "WoodLog": 300, "Chocolate": 40},
    "SluiceBoard": {"MealSimple": 40, "RawCorn": 350, "RawRice": 900, "MedicineHerbal": 25, "WoodLog": 500, "Leather_Plain": 120, "Cloth": 60, "Silver": 800, "BlocksSandstone": 200},
+   "Pantiles": {"MealSimple": 60, "RawPotatoes": 900, "RawRice": 700, "MedicineIndustrial": 10, "Steel": 400, "ComponentIndustrial": 8, "Chemfuel": 200, "Silver": 1600, "Cloth": 80, "Beer": 40, "WoodLog": 500, "BlocksSlate": 200},
+   "WeatherOffice": {"MealSimple": 60, "RawPotatoes": 700, "RawCorn": 600, "MedicineIndustrial": 12, "Steel": 500, "ComponentIndustrial": 14, "Chemfuel": 150, "Silver": 1500, "Cloth": 250, "MealSurvivalPack": 30, "WoodLog": 600},
    "modern_town_a": {
     "MealSimple": 60,
     "RawRice": 400,

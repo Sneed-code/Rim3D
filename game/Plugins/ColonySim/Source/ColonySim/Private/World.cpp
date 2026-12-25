@@ -706,7 +706,16 @@ struct WorldBuilder {
         std::set<std::pair<int, int>> linked;
         std::vector<int> dist(static_cast<size_t>(n));
         std::vector<int> parent(static_cast<size_t>(n));
+        const auto hangs = [&](const WorldSettlement& s) {  // a town in the air: no road leads there (docs/design/sky-towns.md)
+            const Def* f = defs.find("Factions", s.faction);
+            return f != nullptr && f->flag("homes.air");
+        };
+        std::set<int> under;  // nor past the foot of its rock
+        for (const WorldSettlement& s : w.settlements_) {
+            if (hangs(s)) under.insert(s.tile);
+        }
         for (size_t si = 0; si < w.settlements_.size(); ++si) {
+            if (hangs(w.settlements_[si])) continue;
             std::fill(dist.begin(), dist.end(), INT32_MAX);
             std::fill(parent.begin(), parent.end(), -1);
             using Node = std::pair<int, int>;  // cost, tile
@@ -727,7 +736,7 @@ struct WorldBuilder {
                         continue;
                     }
                     const int step = worldRoadStepCost(w.tiles_[static_cast<size_t>(to)]);
-                    if (step < 0 || to == w.homeTile_) {  // no road over the home world's start: it is wild land
+                    if (step < 0 || to == w.homeTile_ || under.count(to) != 0) {  // no road over the home world's start: it is wild land
                         continue;
                     }
                     const int total = cost + ((d % 2 == 1 && !planet) ? step * 14 / 10 : step);
@@ -741,7 +750,7 @@ struct WorldBuilder {
             std::vector<std::pair<int, size_t>> reached;  // cost, settlement
             for (size_t sj = 0; sj < w.settlements_.size(); ++sj) {
                 const int c = dist[static_cast<size_t>(w.settlements_[sj].tile)];
-                if (sj != si && c != INT32_MAX && c <= limit) {
+                if (sj != si && c != INT32_MAX && c <= limit && !hangs(w.settlements_[sj])) {
                     reached.push_back({c, sj});
                 }
             }
@@ -913,8 +922,27 @@ int World::suggestStartTile(const StartCriteria& c) const {
     if (matches.empty()) {
         return -1;
     }
+    // Not on an islet with nobody to walk to, unless there is nothing else.
+    const auto company = [this](int from) {
+        std::vector<uint8_t> seen(tiles_.size(), 0);
+        std::vector<int> open{from};
+        seen[static_cast<size_t>(from)] = 1;
+        for (size_t k = 0; k < open.size(); ++k) {
+            if (tiles_[static_cast<size_t>(open[k])].settlement != kNoSettlement) return true;
+            for (int d = 0; d < 8; ++d) {  // as a caravan walks
+                const int to = neighbour(open[k], d);
+                if (to < 0 || seen[static_cast<size_t>(to)] != 0 || !canVisit(to)) continue;
+                seen[static_cast<size_t>(to)] = 1;
+                open.push_back(to);
+            }
+        }
+        return false;
+    };
     Rng rng(c.seed, 12);
-    return matches[rng.below(static_cast<uint32_t>(matches.size()))];
+    const int first = matches[rng.below(static_cast<uint32_t>(matches.size()))];
+    int pick = first;
+    for (int tries = 0; tries < 40 && !company(pick); ++tries) pick = matches[rng.below(static_cast<uint32_t>(matches.size()))];
+    return company(pick) ? pick : first;
 }
 
 WorldSite World::siteFor(int index) const {

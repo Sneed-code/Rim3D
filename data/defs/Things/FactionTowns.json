@@ -3450,5 +3450,272 @@
    "everything"
   ],
   "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallLime",
+  "visual": {
+   "surface": "wall_town_lime",
+   "link": {
+    "thickness": 0.32
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.72,
+      0.69,
+      0.6
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "limewashed wall",
+  "description": "Clay and chopped straw under a dozen coats of limewash. It is done again every spring.",
+  "source": "ours (docs/design/sky-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallShingle",
+  "visual": {
+   "surface": "wall_town_shingle",
+   "link": {
+    "thickness": 0.32
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.45,
+      0.43,
+      0.4
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "shingle wall",
+  "description": "Split shingles over tarred boards. They swell in the rain and the wind stays outside.",
+  "source": "ours (docs/design/sky-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 0.8
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_CoilTower",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_CoilTower/SM_TW_CoilTower.SM_TW_CoilTower",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "coil tower",
+  "description": "A round tower with a glazed snake up the outside. The ring on top is for landing, the door is for everyone else.",
+  "source": "ours (docs/design/sky-towns.md)",
+  "size": [
+   5,
+   5
+  ],
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 1500,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_FireBowl",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_FireBowl/SM_TW_FireBowl.SM_TW_FireBowl",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "fire bowl",
+  "description": "A bowl of coals on a clay coil. It shows the way in at night, and people stand round it with their wings open.",
+  "source": "ours (docs/design/sky-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else.",
+  "glower": {
+   "radius": 9.0,
+   "lift": 2.0,
+   "color": [
+    0.95,
+    0.55,
+    0.22
+   ]
+  }
+ },
+ {
+  "defName": "TW_WeatherMast",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_WeatherMast/SM_TW_WeatherMast.SM_TW_WeatherMast",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "weather mast",
+  "description": "Four legs, a room with louvres and a view of tomorrow. One cone is wind, two are more wind, three are your own problem.",
+  "source": "ours (docs/design/sky-towns.md)",
+  "size": [
+   4,
+   4
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 900,
+   "flammability": 0.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WeatherScreen",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_WeatherScreen/SM_TW_WeatherScreen.SM_TW_WeatherScreen",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "weather screen",
+  "description": "A white louvred box on legs with two thermometers in it. Read at six, noon and six.",
+  "source": "ours (docs/design/sky-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 90,
+   "flammability": 0.8
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Windsock",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Windsock/SM_TW_Windsock.SM_TW_Windsock",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "windsock",
+  "description": "A sleeve of red and white cloth on a mast. Look at it before you land, not after.",
+  "source": "ours (docs/design/sky-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 80,
+   "flammability": 0.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_RaisedBed",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_RaisedBed/SM_TP_RaisedBed.SM_TP_RaisedBed",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "raised bed",
+  "description": "Greens in a trough of boards, where the ground is a foot of soil on rock.",
+  "source": "ours (docs/design/sky-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 90,
+   "flammability": 0.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
  }
 ]

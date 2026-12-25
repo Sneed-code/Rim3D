@@ -1044,6 +1044,9 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         found = true;
     } else {
         found = pickWayIn(faction, std::max(edge, -1), target, entry);
+        if (const Def* from = defs_.find("Factions", faction); !found && from != nullptr && from->flag("homes.air")) {
+            found = pickEntry(edge, target, false, entry);  // all of them fly (docs/design/sky-towns.md): no way on foot is no matter
+        }
         if (!found && (strategy == RaidStrategy::Sappers || strategy == RaidStrategy::Siege || strategy == RaidStrategy::Saboteurs ||
                        strategy == RaidStrategy::Frenzy || strategy == RaidStrategy::Scouts)) {
             found = pickEntry(edge, target, false, entry);

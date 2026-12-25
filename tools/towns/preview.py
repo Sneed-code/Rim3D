@@ -37,14 +37,15 @@ P.add_argument("--plants", type=float, default=1.0)
 P.add_argument("--person", nargs=4, action="append", default=[], metavar=("BLEND", "X", "Y", "YAW"), help="somebody for size, from a .blend with a figure standing at 0")
 P.add_argument("--near", type=float, default=1e9, help="leaves out what is further from the eye than this (a room needs no town)")
 P.add_argument("--fill", type=float, default=0, help="watts of soft light above the eye's room, for the light that comes in at its windows and door")
+P.add_argument("--island", help="the mountain under a town in the air: townplan's --island file")
 A = P.parse_args()
 D = json.load(open(A.plan))
 N = D["size"][0]
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "defs", "Rules", "TownStyles.json"), encoding="utf-8") as f:
     STYLES = json.load(f)[0]["styles"]
     STYLE = {**STYLES.get(STYLES.get(D["style"], {}).get("base", ""), {}), **STYLES.get(D["style"], {})}
-RACE = D["style"] in ("ThirdShift", "NinthDock", "Stokehold", "Ropewalk", "Gamekeepers", "OverlandPost", "SixpennyFair", "SluiceBoard")
-CLAN = D["style"].startswith("Clan") or RACE and D["style"] not in ("ThirdShift", "NinthDock", "Stokehold", "SixpennyFair")  # things grow between the houses
+RACE = D["style"] in ("ThirdShift", "NinthDock", "Stokehold", "Ropewalk", "Gamekeepers", "OverlandPost", "SixpennyFair", "SluiceBoard", "Pantiles", "WeatherOffice")
+CLAN = D["style"].startswith("Clan") or RACE and D["style"] not in ("ThirdShift", "NinthDock", "Stokehold", "SixpennyFair", "Pantiles")  # things grow between the houses
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 COL = SC.collection
@@ -261,7 +262,7 @@ WALLS = {"TW_WallMud": "TN_Mud", "TW_WallMat": "TN_Mat", "TW_WallBamboo": "TN_Ca
          "TW_WallTar": "TN_Tar", "TW_WallTile": "TN_Tile", "TW_RampartLine": "TN_Concrete",
          "TW_WallRubble": "TN_Rubble", "TW_WallLogs": "TN_Bark", "TW_WallBrick": "TN_Brick", "TW_WallFramed": "TN_Lime", "TW_WallBoards": "TN_Silver", "TW_WallShow": "TN_PaintRed",
          "TW_WallSilt": "TN_Silt", "TW_RampartRubble": "TN_Rubble", "TW_RampartLogs": "TN_Bark", "TW_RampartBrick": "TN_Brick", "TW_RampartPark": "TN_Beam", "TW_RampartShow": "TN_Wood",
-         "TW_RampartDyke": "TN_Field"}
+         "TW_RampartDyke": "TN_Field", "TW_WallLime": "TN_Lime", "TW_WallShingle": "TN_Silver"}
 
 
 def cell(x, y):
@@ -389,8 +390,9 @@ def ground_material():
 R = 260
 me = bpy.data.meshes.new("ground")
 me.from_pydata([(-N / 2 - R, N / 2 - R, 0), (-N / 2 + R, N / 2 - R, 0), (-N / 2 + R, N / 2 + R, 0), (-N / 2 - R, N / 2 + R, 0)], [], [(0, 1, 2, 3)])
-me.materials.append(ground_material())
-COL.objects.link(bpy.data.objects.new("ground", me))
+if not A.island:
+    me.materials.append(ground_material())
+    COL.objects.link(bpy.data.objects.new("ground", me))
 
 
 # ---- plants ----
@@ -425,7 +427,13 @@ def free(x, y, room):
     return not (abs(x - gate[0] - 2.5) < 3 + room and y < 4)
 
 
-if A.plants > 0:
+if A.island:
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import island
+    island.build(A.island, A.scans, N, ground_material(), haven, free, A.eye, COL,
+                 [(z["rect"][0] + z["rect"][2] / 2, z["rect"][1] + z["rect"][3] / 2) for z in D["zones"] if z["kind"] == "landing"])
+elif A.plants > 0:
     eye = A.eye
     kinds = [("grass_medium_01", 7000, 0, (0.7, 1.2)), ("fern_02", 700 if CLAN else 60, 0, (0.8, 1.6)), ("shrub_02", 260 if CLAN else 120, 1, (0.6, 1.3)), ("anthurium_botany_01", 260 if CLAN else 0, 0, (0.9, 1.6))]
     wall = D["wall"]["rect"]
@@ -689,7 +697,7 @@ t.links.new(co.outputs["Generated"], mp.inputs[0])
 t.links.new(mp.outputs[0], env.inputs[0])
 t.links.new(env.outputs[0], bg.inputs[0])
 cam = bpy.data.cameras.new("Cam")
-cam.lens, cam.clip_end, cam.clip_start = A.lens, 2000, 0.05
+cam.lens, cam.clip_end, cam.clip_start = A.lens, 9000 if A.island else 2000, 0.05
 o = bpy.data.objects.new("Cam", cam)
 a, b = (Vector((-v[0], v[1], v[2])) for v in (A.eye, A.look))
 o.location = a
@@ -700,4 +708,8 @@ SC.render.image_settings.file_format = "JPEG"
 SC.render.image_settings.quality = 92
 SC.render.filepath = os.path.abspath(A.out)
 print("objects", len(bpy.data.objects), flush=True)
+if A.island:
+    SC.view_layers[0].use_pass_z = True
 bpy.ops.render.render(write_still=True)
+if A.island:
+    island.haze(SC, os.path.abspath(A.out))
