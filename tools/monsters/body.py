@@ -81,10 +81,11 @@ lowP, lowF = arrays(high)
 high.modifiers.remove(mod)
 print("skin", len(G["F"]), "->", len(lowF), "triangles")
 hards = [made(k, stood(G[f"H_{k}_P"]), G[f"H_{k}_F"], look.hard(k)) for k in KINDS]
+GROWS = ("moss", "weed", "shell", "mussel", "cord", "float")   # sits on the skin and goes with the very spot it sits on
 hp, hf, hb, hn, n, parts = [], [], [], [], 0, 0
 for k, o in zip(KINDS, hards):
     p, f = arrays(o)
-    hp.append(p), hf.append(f + n), hb.append(G[f"H_{k}_B"]), hn.append(G[f"H_{k}_N"] + parts)
+    hp.append(p), hf.append(f + n), hb.append(G[f"H_{k}_B"] * 0 - 1 if k in GROWS else G[f"H_{k}_B"]), hn.append(G[f"H_{k}_N"] + parts)
     n += len(p)
     parts += int(G[f"H_{k}_N"].max()) + 1
 hardP, hardF, hardB, hardN = (np.concatenate(q) for q in (hp, hf, hb, hn))
@@ -129,7 +130,12 @@ def weigh(p, f):
         s = coo_matrix((np.ones(same.sum()), (e[same, 0], e[same, 1])), shape=(n, n))
         _, part = connected_components(s, directed=False)
         many = np.bincount(part)
-        stray = (many < 60)[part]
+        bone = np.zeros(len(many), int)
+        bone[part] = own
+        main = np.zeros(len(NAME), int)                     # each bone's biggest patch is its own, however small: a finger's end has few points
+        np.maximum.at(main, bone, many)
+        main[[i for i, k in enumerate(NAME) if k.startswith("Bell")]] = n + 1   # what hangs on the skin has none of its own
+        stray = ((many < 60) & ((many < main[bone]) | (many < 6)))[part]
         if not stray.any():
             break
         ring = both(np.ones(len(e)))
@@ -166,14 +172,17 @@ def four(w):
 W = weigh(lowP.astype(float), lowF)
 KW = np.zeros((len(hardP), len(NAME)))
 tree = cKDTree(lowP)
-for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends; long soft things go with the skin they hang on
+PARENT = G["parents"]
+for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger
     at = np.nonzero(hardN == q)[0]
-    b = hardB[at[0]]
-    if b >= 0:
-        KW[at, b] = 1
+    b = int(hardB[at[0]])
+    far, i = tree.query(hardP[at])
+    bed = W[i[far.argmin()]]
+    on = int(bed.argmax())
+    if b < 0 or not NAME[b].startswith("Bell") and (on == b or PARENT[on] == b or PARENT[b] == on):
+        KW[at] = bed
     else:
-        far, i = tree.query(hardP[at])
-        KW[at] = W[i[far.argmin()]]
+        KW[at, b] = 1
 I0, V0 = four(W)
 I1, V1 = four(KW)
 np.savez_compressed(A.folder + "/Body.npz", names=NAME, parents=G["parents"], head=HEAD.astype(np.float32), tail=TAIL.astype(np.float32), size=SIZE.astype(np.float32), legs=G["legs"],

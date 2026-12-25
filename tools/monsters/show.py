@@ -140,13 +140,14 @@ def plant(name, x, y, z=0.0, yaw=0.0, scale=1.0, lod=0):
     return plants.place(PLANT[name, lod], x, y, z, yaw, scale, name)
 
 
-def jungle(who, at_eye):
+def jungle(at_eye, clear=(), wide=0.0):
+    """`wide`: so far before the eye there is nothing but the floor. `clear`: more places nothing grows, x, y and how far round."""
     r = random.Random(5)
 
     def z(x, y):
         return 0.10 * np.sin(x * 0.7 + 1) * np.cos(y * 0.5) + 0.05 * np.sin(x * 1.9 + y * 1.3)
     ground("brown_mud_leaves_01", 2.2, (0.75, 0.74, 0.70), lambda x, y: z(x, y) * np.clip(np.hypot(x - 0.5, y + 0.5) / 3 - 0.4, 0, 1), wet=lambda m: m.ramp(m.noise(0.9, 5, 0.6), (0.46, 0.0), (0.60, 0.9)))
-    kept = [(0, 0, 1.3), (1.5, -1.6, 0.8)]
+    kept = [(0, 0, 1.3), (1.5, -1.6, 0.8), *clear]
     e = Vector(at_eye)
 
     def free(x, y, room):
@@ -154,7 +155,7 @@ def jungle(who, at_eye):
         d = -a.normalized()
         p = Vector((x, y)) - a
         along = p.dot(d)
-        return all(math.dist((x, y), q[:2]) > q[2] + room for q in kept) and not (-1 < along < a.length + 0.6 and abs(p.x * d.y - p.y * d.x) < 0.75 + along * 0.17 + room * 0.4)
+        return all(math.dist((x, y), q[:2]) > q[2] + room for q in kept) and not (-1 < along < a.length + 0.6 and abs(p.x * d.y - p.y * d.x) < 0.75 + along * 0.17 + room * 0.4 or wide and -1 < along < wide and abs(p.x * d.y - p.y * d.x) < 1.2 + along * 0.75)
     trees = ["Kapok_grown_0", "CanopyHardwood_old_1", "StranglerFig_grown_1", "RainTree_grown_1", "CanopyHardwood_grown_1", "Cecropia_grown_0"]
     low = ["ThicketShrub_grown_0", "ShrubRoundleaf_grown_1", "UnderstoreySapling_grown_1", "UnderstoreySapling_young_0", "ThicketShrub_old_0"]
     have = {f[3:-9] for f in os.listdir(f"{PLANTS}/meshes")}
@@ -207,7 +208,7 @@ def main():
     lit = "--unlit" not in sys.argv
     exposure = 0.0
     if who == "PorchLight":
-        jungle(who, eye)
+        jungle(eye)
         root = creature(who, shape, 1.0 if lit else 0.0)
         if lit:
             for k in range(6):                                                        # round the lantern: the panes let it through in the game
@@ -248,4 +249,5 @@ def main():
     bpy.ops.render.render(write_still=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

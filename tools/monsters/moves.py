@@ -147,7 +147,20 @@ def give_way(rig, frames, round_):
     return [(g[f], j[f], *frames[f][2:]) for f in range(count)]
 
 
+def fixed(rig):
+    """Nails, claws and teeth: their points that sit in the skin at rest, and the skin each sits in."""
+    from scipy.spatial import cKDTree
+    hard, skin = (np.unique(rig.F[rig.d["slot"] == k]) for k in (1, 0))
+    far, at = cKDTree(rig.P[skin]).query(rig.P[hard])
+    a, b = rig.I[hard, 0], rig.I[skin[at], 0]
+    kin = (a == b) | (rig.parent[a] == b) | (rig.parent[b] == a)   # not a tooth beside an arm that lies there
+    held = np.nonzero((far < 0.004) & kin & np.isin(a, [i for i, n in enumerate(rig.names) if "_F" in n and "_Fore" not in n or n.startswith("Jaw")]))[0]
+    return hard[held], skin[at[held]]
+
+
 def look(rig, name, frames):
+    nail, bed = fixed(rig)
+    loose = (0.0, "")
     keep, t, rad, apart = solids(rig)
     hands = {}
     for leg in rig.legs:
@@ -159,6 +172,11 @@ def look(rig, name, frames):
     skin = np.nonzero(np.arange(len(rig.P)) % 3 == 0)[0]
     for f, (G, J, stands, pace, missed) in enumerate(frames):
         p = rig.skin(G, J, skin)
+        if f % 4 == 0:
+            off = np.linalg.norm(rig.skin(G, J, nail) - rig.skin(G, J, bed), axis=1)
+            i = int(off.argmax())
+            if off[i] > loose[0]:
+                loose = (off[i], f"{rig.names[rig.I[nail[i], 0]]} frame {f}")
         low = int(np.argmin(p[:, 2]))
         if -p[low, 2] > sunk[0]:
             sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
@@ -183,8 +201,8 @@ def look(rig, name, frames):
         w = np.unravel_index(deep.argmax(), deep.shape)
         if deep[w] > clip[0]:
             clip = (deep[w], f"{rig.names[keep[w[0]]]} in {rig.names[keep[w[1]]]} frame {f}")
-    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03
-    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]}", flush=True)
+    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025
+    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]}", flush=True)
     return good
 
 
