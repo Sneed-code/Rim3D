@@ -48,18 +48,19 @@ def mixed(a, b, k):
 
 class Shot:
     """`ways`: from when on it goes where, how fast, facing what (degrees; None: the way it goes). `does`: from when on which of its clips.
-    `eye`, `to`, `lens`: the picture. `lit`: from when on its lamp burns or not. `cries`: when it makes which of its cries."""
+    `eye`, `to`, `lens`: the picture. `lit`: from when on its lamp burns or not. `cries`: when it makes which of its cries.
+    `lift`: the finished picture's dark parts this much brighter (a gamma)."""
 
-    def __init__(self, seconds, start, ways, does, eye, to, lens, lit=(), cries=(), man=None):
+    def __init__(self, seconds, start, ways, does, eye, to, lens, lit=(), cries=(), man=None, lift=1.0):
         self.seconds, self.start, self.ways, self.does, self.eye, self.to, self.lens = seconds, start, ways, does, eye, to, lens
-        self.lit, self.cries, self.man = lit, cries, man
+        self.lit, self.cries, self.man, self.lift = lit, cries, man, lift
 
 
 SHOTS = {
     "PorchLight": {
         "knock": Shot(4.3, (0, 0, -78), [(0, (0, 0), 0, -78)], [(0.0, "Idle"), (0.7, "Call"), (3.7, "Idle")], (-2.9, -7.0, 1.5), (0.45, -0.6, 1.95), 27, lit=[(0, 1), (3.95, 0.3), (4.02, 1), (4.10, 0)], cries=[(0.05, "Idle")], man=(1.7, -1.9, 150)),
         "run": Shot(4.9, (0, 7.5, -90), [(0, (0, 7.5), 0, -90), (0.15, (-0.2, -1.2), 7, None), (1.65, (-0.2, -1.2), 0, -100)], [(0.0, None), (1.42, "Attack"), (2.25, "AttackL"), (3.0, "Roar")], (-2.6, -8.3, 1.45), (-0.15, -0.6, 2.35), 23,
-                    lit=[(0, 0), (3.12, 0.4)], cries=[(1.42, "Effort"), (2.27, "Effort")]),
+                    lit=[(0, 0), (3.12, 0.4)], cries=[(1.42, "Effort"), (2.27, "Effort")], lift=1.4),
     },
     "Cradle": {
         "run": Shot(6.9, (-9.5, 1.0, -10), [(0, (0.35, -1.0), 6.2, None), (1.45, (0.35, -1.0), 6.2, -128)],
@@ -289,6 +290,7 @@ def shoot(who, folder, name, frames, out, size=SIZE, samples=SAMPLES):
 def cut(out, folders):
     """The pictures one after another, with the sounds the game plays at those moments."""
     import soundfile as sf
+    from PIL import Image
     root = os.path.join(HERE, "../..")
     cues = {}
 
@@ -311,7 +313,13 @@ def cut(out, folders):
             F = np.load(folder + "/Film.npz")
             stands = F[name + "_S"]
             count = len(range(0, len(stands), EACH))
-            lines += [f"file '{folder}/film/{name}_{f:04d}.jpg'\nduration {EACH / FPS:.6f}" for f in range(0, len(stands), EACH)]
+            for f in range(0, len(stands), EACH):
+                file = f"{folder}/film/{name}_{f:04d}.jpg"
+                if s.lift != 1:
+                    bright = file.replace(".jpg", ".bright.jpg")
+                    Image.open(file).point([round(255 * (i / 255) ** (1 / s.lift)) for i in range(256)] * 3).save(bright, quality=95)
+                    file = bright
+                lines.append(f"file '{file}'\nduration {EACH / FPS:.6f}")
             events += [(at + t, f"{who}_{cry}", 1.0) for t, cry in s.cries]
             for i, (t0, clip) in enumerate(s.does):
                 end = s.does[i + 1][0] if i + 1 < len(s.does) else s.seconds
