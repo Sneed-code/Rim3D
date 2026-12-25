@@ -1,4 +1,4 @@
-# Sabine, the ship's persona
+# Tamsin, the ship's persona
 
 sneed 2026-12-24: the ship's AI is a persona in the ship's core. The player finds her, talks to her and takes her along **for good**: no
 item in the bag, a page of her own on the character screen, like the talents. She is on the player's side, honest, damaged, has a will

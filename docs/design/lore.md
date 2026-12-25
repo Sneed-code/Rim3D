@@ -81,7 +81,7 @@ powers and leaves room for our own spells and rituals later.
   from data pad to data pad; three parts of it lie in the wreck.
 - **Personae.** A mind in a casting that runs a ship between stars, where a crew would need food, water and air for most of a lifetime
   and something always goes wrong in the nineteenth year. A persona needs none of them, doesn't age, and is somebody: it has a manner,
-  a will and an aim of its own. It is tied to one ship. The one of the *Long Mercy* is **Sabine** ([persona.md](persona.md)).
+  a will and an aim of its own. It is tied to one ship. The one of the *Long Mercy* is **Tamsin** ([persona.md](persona.md)).
 - **Data packs.** What a persona doesn't carry: drawings and how-to for one trade, kept by the people whose trade it was. Nobody
   crosses between stars without them, so they lie in half the wrecks and cellars of this world, grey, the size of a brick.
 - **Sleeper shards.** Fragments of a Sleeper's mind, found in vaults and ruins. Priceless, a little

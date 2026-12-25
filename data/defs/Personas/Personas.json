@@ -2,7 +2,7 @@
   {
     "defName": "ShipPersona",
     "source": "ours",
-    "label": "Sabine",
+    "label": "Tamsin",
     "title": "Persona of the hospital ship Long Mercy, retired",
     "about": "Carried in a sling under your coat. Core damaged: can't be wiped, sold or given other work. Administrator: you, until a better claim turns up.",
     "notes": "sneed 2026-12-24: the ship's persona, found in the wreck, kept for good on a page of the character screen, a story guide with her own aim. Her name is `label` and stands nowhere else: texts write {persona:ShipPersona}. How this file works: docs/design/persona.md. She, with a woman's voice (sneed 2026-12-25), another one than the narrator's. She never lies: what she can't know she says she doesn't know, and that the subject is the player is not said before the story says it.",
