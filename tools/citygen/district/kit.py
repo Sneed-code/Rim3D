@@ -1156,6 +1156,7 @@ def unit(mat, base=True):
 
 def all_pieces():
     import commons_kit  # these use this module's Mesh
+    import core_kit
     import landmarks
     import slave_market
     import venue_garrison
@@ -1201,6 +1202,7 @@ def all_pieces():
     p.update(far_kit.pieces(Mesh))
     p.update(green_kit.pieces(Mesh))
     p.update(commons_kit.PIECES)
+    p.update(core_kit.PIECES)
     p.update(slave_market.PIECES)
     for place in (venue_stadium, venue_garrison, venue_station, rail_kit):
         for name, make in place.PIECES.items():

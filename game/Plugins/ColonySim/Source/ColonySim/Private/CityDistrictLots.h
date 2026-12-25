@@ -17,6 +17,9 @@ inline constexpr int kFinishes = 8;
 
 std::uint64_t seedFor(std::uint64_t seed, const std::string& id);
 
+// One of several, by weight; empty when there is nothing to choose from.
+std::string choose(const std::vector<Choice>& from, Rng& rng);
+
 struct Frame {
     double x, y, yaw, c, s;
     Frame(double ox, double oy, double yawDeg);
@@ -45,6 +48,20 @@ private:
 
 Box lotBox(const Lot& l);
 
+// A plot of the city plan that gets a building of its own (CityDistrictEstates.cpp).
+struct Site {
+    std::string id;
+    const BuildingRule* rule = nullptr;
+    double x = 0.0;  // the middle
+    double y = 0.0;
+    double yaw = 0.0;
+    double w = 0.0;
+    double d = 0.0;
+    int storeys = 0;
+    int finish = 0;
+    double hidden[4] = {};  // metres of its front, right, back and left side that a neighbour covers
+};
+
 class Packer {
 public:
     Packer(const Input& in, const Rules& rules, std::uint64_t seed);
@@ -52,6 +69,8 @@ public:
     // still fit between it and any square. It keeps that ground, and the pavement before `gate` metres of its middle clear.
     bool claim(double w, double d, double gate, Vec2 from, double nearest, double furthest, Lot& out);
     std::vector<Lot> pack();
+    // The plots the district's character gives a building, grown out to their streets; before pack(), which leaves them alone.
+    std::vector<Site> estates();
     // Houses along the streets between the packed city and the ring's edge (CityDistrictFar.cpp); after pack().
     void ring(std::vector<Lot>& lots);
     const BoxField& streets() const { return streets_; }

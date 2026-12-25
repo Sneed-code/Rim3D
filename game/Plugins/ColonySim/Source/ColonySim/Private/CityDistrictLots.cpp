@@ -157,7 +157,21 @@ Packer::Packer(const Input& in, const Rules& rules, std::uint64_t seed) : in_(in
             blocked_.add(Box::fromCentre(v.x, v.y, v.yaw, info->halfWidth, info->halfDepth), 0);
         }
     }
+    if (!rules.character.id.empty()) {
+        for (const DeckSpan& d : in.tracks) {
+            blocked_.add(Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5 + 1.0, d.width * 0.5 + 2.5), 0);
+        }
+    }
     for (const Plot& p : in.plots) {
+        const auto own = rules.character.plots.find(p.type);
+        if (own != rules.character.plots.end() && own->second.rfind("ground:", 0) == 0) {
+            blocked_.add(Box::fromCentre(p.x, p.y, p.yaw, p.w * 0.5, p.d * 0.5), 0);
+            continue;
+        }
+        if (!rules.character.id.empty() && p.storeys >= 60) {  // a spire stands on its own ground
+            blocked_.add(Box::fromCentre(p.x, p.y, p.yaw, p.w * 0.5, p.d * 0.5), 0);
+            continue;
+        }
         // Landmarks and open plots keep their ground; the market plot itself is re-cut by the lane.
         if (p.type == "FishMarket" || p.type == "Yard" || p.type == "Park" || p.type == "Commons") {
             blocked_.add(Box::fromCentre(p.x, p.y, p.yaw, p.w * 0.5, p.d * 0.5), 0);
@@ -350,6 +364,10 @@ void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide,
         if (away > rules_.detailRadius * 1.6) {
             w += 5;
         }
+        const bool estate = !rules_.character.rows.empty();
+        if (estate) {
+            w = 6 * (2 + static_cast<int>(rng.below(4)));  // two to five bays
+        }
         Lot l;
         l.street = s.id;
         l.yaw = yaw;
@@ -357,6 +375,10 @@ void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide,
         for (int attempt = 0; attempt < 4 && !ok; ++attempt) {
             l.w = attempt < 2 ? w : rules_.lotMin;
             l.d = (attempt % 2 == 0) ? 12 : 8;
+            if (estate) {
+                l.w = std::max(12, w - 6 * attempt);
+                l.d = rules_.character.rowDeep;
+            }
             const double corner = rightSide ? pos + l.w : pos;
             l.x = a.x + ux * corner + (rightSide ? uy : -uy) * half;
             l.y = a.y + uy * corner + (rightSide ? -ux : ux) * half;
@@ -378,6 +400,12 @@ void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide,
         l.storeys = std::min(l.storeys, cap);
         l.finish = static_cast<int>(rng.below(kFinishes));
         l.kind = market ? LotKind::Market : (l.storeys >= 5 || rng.unit() < 0.35f) ? LotKind::Frame : LotKind::Walkup;
+        if (estate) {
+            const Character& c = rules_.character;
+            l.kind = LotKind::Estate;
+            l.storeys = c.rowLeast + static_cast<int>(rng.below(static_cast<std::uint32_t>(c.rowMost - c.rowLeast + 1)));
+            l.building = choose(c.rows, rng);
+        }
         if (std::hypot(mid.x - rules_.focus.x, mid.y - rules_.focus.y) > rules_.detailRadius) {
             l.kind = LotKind::Far;
         }
@@ -449,7 +477,7 @@ void Packer::fillBlocks(std::vector<Lot>& lots) {
             const Vec2 mid = Frame(l.x, l.y, l.yaw).at(l.w * 0.5, l.d * 0.5);
             l.storeys = std::max(2, std::min(base.storeys, sightCap(mid.x, mid.y)) - static_cast<int>(rng.below(4)));
             l.finish = static_cast<int>(rng.below(kFinishes));
-            l.kind = std::hypot(mid.x - rules_.focus.x, mid.y - rules_.focus.y) > rules_.detailRadius ? LotKind::Far : LotKind::Frame;
+            l.kind = std::hypot(mid.x - rules_.focus.x, mid.y - rules_.focus.y) > rules_.detailRadius ? LotKind::Far : base.building.empty() ? LotKind::Frame : LotKind::Estate;
             if (rng.unit() < 0.8f && fits(l, -1)) {
                 taken_.add(lotBox(l), static_cast<int>(lots.size()));
                 lots.push_back(l);

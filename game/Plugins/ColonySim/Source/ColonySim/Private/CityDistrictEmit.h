@@ -76,6 +76,12 @@ void dressMarket(const Street& lane, const Input& in, const Rules& rules, const 
                  std::uint64_t seed);
 // Everything of the slave market on its plot; its houses join the lots.
 void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed);
+// Buildings by rule (CityDistrictEstates.cpp).
+void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
+std::vector<Site> rowSites(const std::vector<Lot>& lots, const Rules& rules);
+// Streets of a grand district, and its open plots (CityDistrictAvenue.cpp).
+void dressAvenue(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
+void dressSquare(const Plot& plot, const std::string& kind, const Rules& rules, Output& out, std::uint64_t seed, int& order);
 void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);
 void dressRingway(const Commons& ground, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 void marketStall(Emit& e, double width, double depth, int index, Rng& rng);

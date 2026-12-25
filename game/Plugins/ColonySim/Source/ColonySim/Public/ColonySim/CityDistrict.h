@@ -94,8 +94,56 @@ struct Input {
     std::vector<Venue> venues;
     std::vector<Plot> plots;
     std::vector<DeckSpan> decks;
+    std::vector<DeckSpan> tracks;  // the maglev's beam: houses keep clear of it, the road rules don't count it
     std::vector<Vec2> piers;
     std::vector<std::vector<Vec2>> water;
+};
+
+// ---- what a district builds (data/city/districts.json, docs/design/city-estates.md) ----
+
+struct Choice {                // one of several, by weight
+    std::string name;
+    double weight = 1.0;
+};
+
+// A tall building is a stack of rings. Every side of a ring is a row of bay pieces, in courses one above the other.
+struct BuildingRing {
+    double high = 12.0;            // one course, metres
+    int least = 1;                 // courses; `most` 0 means as many as the plot's storeys still ask for
+    int most = 1;
+    double inset = 0.0;            // steps back this far from the ring below
+    double side = 0.0;             // never wider or deeper than this; 0 as the ring below
+    double cut = 0.0;              // corners: cut off by this much, in so many steps (half a side in 3 steps makes it round)
+    int cutSteps = 1;
+    double deep = 0.4;             // how far its pieces reach back; the solid core starts there
+    std::vector<Choice> faces;
+    std::string corner;            // stands at every corner, 3 m high, stretched
+    std::vector<Choice> rims;      // along its top, where the building steps back or ends
+};
+
+struct BuildingRule {
+    std::string id;
+    double bay = 6.0;              // metres
+    double storey = 4.0;
+    double grow = 0.0;             // its plot grows towards the streets by up to this much on each side
+    std::vector<int> finishes;
+    std::vector<BuildingRing> rings;
+    std::vector<Choice> roof;      // what stands on top, in the middle
+    std::vector<std::string> roofGreen;  // shrubs and small trees between it
+};
+
+// What makes one district unlike another. An empty one (Harbourside) means the packed, patched houses of the first rules.
+struct Character {
+    std::string id;
+    std::map<std::string, std::string> plots;  // plot type to building; types not named here stay with the packed houses
+    std::vector<Choice> rows;      // buildings that close the streets between the plots
+    int rowLeast = 6;              // storeys of those
+    int rowMost = 9;
+    int rowDeep = 12;
+    double pavement = 0.0;         // width; 0 keeps the rules' own
+    double alleyChance = -1.0;
+    std::string street;            // "avenue": trees, lamps, beds; empty: poles, wires and clutter
+    std::vector<std::string> trees;
 };
 
 // ---- rules (defaults follow docs/design/city-district-rules.md) ----
@@ -120,11 +168,13 @@ struct Rules {
     double slaveMarketFar = 130.0;
     int lotMin = 6;
     int lotMax = 13;
+    Character character;
+    std::map<std::string, BuildingRule> buildings;
 };
 
 // ---- output ----
 
-enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far, Office };  // Office: no shops on the ground floor
+enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far, Office, Estate };  // Office: no shops on the ground floor; Estate: by a BuildingRule
 
 struct Lot {
     std::string id;
@@ -140,6 +190,7 @@ struct Lot {
     bool joinLeft = false;         // shares a wall with the next lot on that side
     bool joinRight = false;
     int order = 0;
+    std::string building;          // Estate: which rule
     double height() const;
 };
 
@@ -218,6 +269,9 @@ COLONY_API bool readHighway(const std::string& json, Input& in);
 
 // A scene file (tools/citygen/district/scene.py): tile and highway in one, with where to look and the seed.
 COLONY_API bool readScene(const std::string& json, Input& in, Rules& rules, std::uint64_t& seed);
+// The character the scene asks for and all buildings, from data/city/districts.json; call it after readScene. True when the
+// scene asks for none. False when the text is damaged or lacks what is asked for.
+COLONY_API bool readDistricts(const std::string& json, Rules& rules);
 
 COLONY_API Output build(const Input& in, const Rules& rules, std::uint64_t seed);
 

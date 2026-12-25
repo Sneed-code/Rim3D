@@ -158,6 +158,15 @@ CityRules CityRules::read(const DefDatabase& defs) {
     }
     r.mapSize = std::clamp(static_cast<int>(rules->integer("mapSize", r.mapSize)), 256, 1024);
     r.people = std::clamp(static_cast<int>(rules->integer("people", r.people)), 1, 400);
+    for (const std::string& scene : rules->keys("districts")) {
+        const std::string at = "districts." + scene + ".";
+        CityRules::District d;
+        d.scene = scene;
+        d.name = rules->text((at + "name").c_str(), scene);
+        d.east = static_cast<int>(rules->integer((at + "east").c_str(), 0));
+        d.south = static_cast<int>(rules->integer((at + "south").c_str(), 0));
+        r.districts.push_back(std::move(d));
+    }
     return r;
 }
 
@@ -192,11 +201,36 @@ int cityTile(const World& world, const DefDatabase& defs) {
     return best;
 }
 
-bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& error) {
+CityDistrictSpot cityDistrictAt(const World& world, const DefDatabase& defs, int tile) {
+    const int home = tile >= 0 && tile < world.tileCount() ? cityTile(world, defs) : -1;
+    if (home < 0) {
+        return {};
+    }
     const CityRules rules = CityRules::read(defs);
+    if (tile == home) {
+        return {rules.scene, rules.name};
+    }
+    if (world.tile(tile).settlement != kNoSettlement || world.tile(tile).water) {
+        return {};  // somebody else's town, or the sea: worlds differ, and the city takes only land that is free
+    }
+    const int width = world.width();
+    for (const CityRules::District& d : rules.districts) {
+        const int x = ((world.tileX(home) + d.east) % width + width) % width;
+        if (world.tileX(tile) == x && world.tileY(tile) == world.tileY(home) + d.south) {
+            return {d.scene, d.name};
+        }
+    }
+    return {};
+}
+
+bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& error, const std::string& scene) {
+    const CityRules rules = CityRules::read(defs);
+    const std::string named = scene.empty() ? rules.scene : scene;
     std::string sceneText;
     std::string bookText;
-    if (rules.scene.empty() || !cityGroundRead(defs.dataRoot() + "/city/scenes/" + rules.scene + ".json", sceneText) ||
+    std::string districtText;
+    if (named.empty() || !cityGroundRead(defs.dataRoot() + "/city/scenes/" + named + ".json", sceneText) ||
+        !cityGroundRead(defs.dataRoot() + "/city/districts.json", districtText) ||
         !cityGroundRead(defs.dataRoot() + "/city/district_pieces.json", bookText)) {
         error = "the city's files can't be read (data/city)";
         return false;
@@ -205,7 +239,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     district::Rules how;
     std::uint64_t seed = 0;
     district::PieceBook book;
-    if (!district::readScene(sceneText, in, how, seed) || !district::readPieceBook(bookText, book)) {
+    if (!district::readScene(sceneText, in, how, seed) || !district::readDistricts(districtText, how) || !district::readPieceBook(bookText, book)) {
         error = "the city's files are damaged (data/city)";
         return false;
     }
@@ -217,7 +251,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     const double ox = w * 0.5 - how.focus.x;
     const double oy = h * 0.5 - how.focus.y;
     out = CityGround{};
-    out.scene = rules.scene;
+    out.scene = named;
     out.originX = static_cast<float>(ox);
     out.originY = static_cast<float>(oy);
 

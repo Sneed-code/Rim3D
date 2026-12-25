@@ -61,6 +61,11 @@ int main(int argc, char** argv) {
             if (!load(v, scene) || !readScene(scene, in, rules, seed)) {
                 return 1;
             }
+        } else if (a == "--districts") {  // after --scene
+            if (!load(v, text) || !readDistricts(text, rules)) {
+                std::fprintf(stderr, "%s lacks the scene's character, or a building it names\n", v);
+                return 1;
+            }
         } else if (a == "--walls") {
             walls = true;
             seed = std::strtoull(v, nullptr, 10);

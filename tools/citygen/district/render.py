@@ -271,7 +271,7 @@ def cables(d, origin, scene):
     cu.dimensions = "3D"
     cu.bevel_depth = 1.0
     cu.bevel_resolution = 1
-    for ax, ay, az, bx, by, bz, sag, r in d["cables"]:
+    for ax, ay, az, bx, by, bz, sag, r in d.get("cables", []):
         s = cu.splines.new("POLY")
         n = 14
         s.points.add(n - 1)
@@ -290,7 +290,7 @@ def kelvin(k):
 def lights(d, origin, scene, eye, reach, night):
     cache = {}
     n = 0
-    for x, y, z, k, w, kind in d["lights"]:
+    for x, y, z, k, w, kind in d.get("lights", []):
         if math.hypot(x - eye[0], y - eye[1]) > reach:
             continue
         key = (kind, k)
@@ -318,7 +318,7 @@ def people_rows(d, lib, eye):
              "walk": ["walk"], "sit": ["sit"], "captive": ["stand"], "dealer": ["vendor", "stand"], "warden": ["guard", "stand"]}
     out, turn = {}, {}
     for x, y, z, yaw, action, seed in d.get("people", []):
-        if math.hypot(x - eye[0], y - eye[1]) < 4.6 and abs(z - eye[2]) < 2.5:
+        if math.hypot(x - eye[0], y - eye[1]) < 6.5 and abs(z - eye[2]) < 2.5:
             continue  # nobody stands in front of the lens
         for a in alias.get(action, [action]):
             pool = [n for n in names if n.startswith("P_%s_" % a)]
