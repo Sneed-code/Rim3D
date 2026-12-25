@@ -265,7 +265,7 @@ TEST_CASE("Pawn carry: a friend is carried in both arms in peace, on the back in
     capture.type = JobType::CapturePrisoner;
     CHECK(sim.jobs().carriesInFront(doctor, rescue));
     CHECK_FALSE(sim.jobs().carriesInFront(doctor, capture));
-    sim.jobs().setDangerNear([](float, float) { return true; });
+    sim.jobs().setDangerNear([](const Position&) { return true; });
     CHECK_FALSE(sim.jobs().carriesInFront(doctor, rescue));
     sim.jobs().setFrontCarry(78, 48, true, true, true);
     CHECK(sim.jobs().carriesInFront(doctor, rescue));
