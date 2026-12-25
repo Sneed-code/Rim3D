@@ -27,7 +27,20 @@ TREMBLE = [(0, 0), (1.5, 0), (1.7, 1.), (2.1, 1.), (2.3, 0), (2.9, 0), (3.05, .8
 LIFT, PALM, ANKLE = .035, .028, .055     # the recorded man lay in the floor by so much; a wrist, an ankle over the ground
 
 
+MADE = "KimodoStruggle"            # the same part made by NVIDIA's Kimodo from a sentence and a few of the poses of recorded() (kimodo.py): livelier, both legs kick
+LIMP = 6.2                         # of it, in its own seconds: from here he lies as he is
+
+
 def build():
+    """Kimodo's struggle, laid on the ground. recorded() is what it was made from."""
+    from roll import grounded
+    m = smooth(Man(MADE), 1.5); n = int(round((END - FROM) * FPS)) + 1; Z = np.eye(3); P, Rs = [], []; o = m.P[0, 0] * [1, 1, 0]
+    for f in range(n):
+        t = f / FPS; t = t if t < LIMP - .5 else LIMP - .5 + .5 * (1 - np.exp(-(t - LIMP + .5) / .5)); R, hip = m.at(t); Rs.append(R); P.append((hip - o) * [.35, .35, 1])   # pinned: he gets nowhere
+    X, moved = grounded(m, Rs, P); return m, X, np.array(Rs), dict(hand=moved)
+
+
+def recorded():
     m = Man(SOURCE); n = int(round((END - FROM) * FPS)) + 1; Z = about((0, 0, 1), -90); P, Rs, said = [], [], dict(hand=0.); o = m.at(1.5)[1] * [1, 1, 0]
     pose = lambda s: (lambda R, h: (np.array([Z @ r for r in R]), Z @ (h - o) + [0, 0, LIFT]))(*m.at(s))
     for f in range(n):
@@ -59,7 +72,7 @@ def moved(P, m, bone="Spine2"):
 
 
 if __name__ == "__main__":
-    m, P, R, said = build(); keep(m, P, R, NAME)
+    m, P, R, said = recorded() if "--recorded" in sys.argv else build(); keep(m, P, R, "VictimRecorded" if "--recorded" in sys.argv else NAME)      # recorded: what kimodo.py takes its poses from
     if "--write" in sys.argv: write(P, m, CLIP, NAME, 1., f"tools/executions/victim.py: the whole {SOURCE} recording at the pace of the scene.", down=True)
     print(f"{len(P) / FPS:.2f} s; a hand moved at most {said['hand'] * 120:.0f} cm; lowest joint {P[:, [i for i, k in enumerate(m.names) if not any(z in k for z in ('Hand', 'Toe'))], 2].min() * 120:.0f} cm"); print(hardest(m, P)); t, d = moved(P, m)
     for i in range(0, len(t), 6): print(f"{t[i]:.1f}:{np.round(d[i] * 120).astype(int)}", end=" ")

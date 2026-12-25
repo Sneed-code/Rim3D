@@ -77,6 +77,33 @@ class Man:
         return far
 
 
+def smooth(m, wide=1.1):
+    """A made clip without its small jitter (a Gaussian, `wide` frames)."""
+    k = np.exp(-.5 * (np.arange(-4, 5) / wide) ** 2); k /= k.sum(); run = lambda a: np.apply_along_axis(lambda c: np.convolve(np.pad(c, 4, "edge"), k, "valid"), 0, a.reshape(len(a), -1)).reshape(a.shape)
+    m.R = np.array([[ortho(b) for b in f] for f in run(m.R)]); hips = run(m.P[:, m.i["Hips"]]); m.P = np.array([m.fk(r, h) for r, h in zip(m.R, hips)]); return m
+
+
+def planted(m, low=.07, slow=.45, least=4):
+    """A made clip whose standing feet stay where they are put: each time a foot is down it keeps one place, between two of them it is carried over.
+    The first and the last place are the clip's own, so that it still begins and ends where it did. Says the furthest a foot was moved."""
+    X, n, most = m.P.copy(), len(m.P), 0.; hips = X[:, m.i["Hips"]]
+    for S in ("Left", "Right"):
+        a = X[:, m.i[S + "Foot"]]; v = np.linalg.norm(np.gradient(a[:, :2], axis=0), axis=1) * FPS; down = (a[:, 2] < low) & (v < slow); runs, f = [], 0
+        while f < n:
+            g = f
+            while g < n and down[g]: g += 1
+            if g - f >= least: runs.append((f, g - 1))
+            f = max(g, f + 1)
+        t, d = [], []
+        for q, r in runs:
+            spot = a[0, :2] if q == 0 else a[-1, :2] if r == n - 1 else a[q:r + 1, :2].mean(0)
+            for k in range(q, r + 1): t.append(k); d.append(spot - a[k, :2])
+        if not t: continue
+        off = np.array([np.interp(np.arange(n), t, [x[k] for x in d]) for k in (0, 1)]).T; k = np.exp(-.5 * (np.arange(-4, 5) / 1.3) ** 2); k /= k.sum(); off = np.array([np.convolve(np.pad(c, 4, "edge"), k, "valid") for c in off.T]).T; most = max(most, np.linalg.norm(off, axis=1).max())
+        for f in range(n): m.limb(m.R[f], m.fk(m.R[f], hips[f]), (S + "UpLeg", S + "Leg", S + "Foot"), a[f] + [*off[f], 0.])
+    m.P = np.array([m.fk(r, h) for r, h in zip(m.R, hips)]); return most
+
+
 def keep(m, P, R, name): np.savez(f"{WORK}/clips/{name}.npz", names=m.names, P=P.astype("f4"), R=R.astype("f4"), R0=m.R0, H0=m.H0)
 
 

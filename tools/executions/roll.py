@@ -49,26 +49,33 @@ def mirrored(m):
 def way(m, R): d = R[m.i["Hips"]] @ m.R0[m.i["Hips"]].T @ (m.H0[m.i["Neck"]] - m.H0[m.i["Hips"]]); return np.arctan2(d[1], d[0])
 
 
+def grounded(m, Rs, P, share=1.):
+    """Nobody lies in the ground: the body is lifted onto it, then hands and feet, elbows and knees. As much as is needed, softly in and out."""
+    n = len(Rs); soft = np.exp(-.5 * (np.arange(-6, 7) / 2.5) ** 2); soft /= soft.sum(); most = lambda x: np.convolve(np.pad([max(x[max(0, i - 3):i + 4]) for i in range(len(x))], 6, "edge"), soft, "valid")
+    X = [m.fk(R, h) for R, h in zip(Rs, P)]; up = most([max([0.] + [LOW[k] - x[m.i[k]][2] for k in ("Hips", "Spine2", "Head")]) for x in X]) * share; P = [h + [0, 0, u] for h, u in zip(P, up)]; moved = 0.
+    for S in ("Left", "Right"):
+        for c, low in (((S + "Arm", S + "ForeArm", S + "Hand"), LOW["Hand"]), ((S + "UpLeg", S + "Leg", S + "Foot"), LOW["Foot"])):
+            X = [m.fk(R, h) for R, h in zip(Rs, P)]; lift = most([max(0., low - x[m.i[c[2]]][2]) for x in X]); rise = most([max(0., LOW[c[1][len(S):]] - x[m.i[c[1]]][2]) for x in X])
+            for R, h, x, u, k in zip(Rs, P, X, lift, rise):
+                if u + k > 1e-3: moved = max(moved, m.limb(R, x, c, x[m.i[c[2]]] + [0, 0, u], pole=x[m.i[c[1]]] - x[m.i[c[0]]] + [0, 0, 2 * k]))
+    return np.array([m.fk(R, h) for R, h in zip(Rs, P)]), moved
+
+
 def build(name):
     clip, end, pace, (a, b) = MOVES[name]; m = mirrored(Man(SOURCE)); v, vP, vR, _ = victim.build(); last, lie = vR[0], vP[0][v.i["Hips"]]
-    R, h = m.at(paced(pace, b)); Z = about((0, 0, 1), np.degrees(way(m, last) - way(m, R))); P, Rs, up = [], [], []; n = int(round(end * FPS)) + 1; goal = local(m, last); bent = local(m, m.at(paced(pace, a - .30))[0]); z1 = Z @ h
+    R, h = m.at(paced(pace, b)); Z = about((0, 0, 1), np.degrees(way(m, last) - way(m, R))); P, Rs = [], []; n = int(round(end * FPS)) + 1; goal = local(m, last); bent = local(m, m.at(paced(pace, a - .30))[0]); z1 = Z @ h
     for f in range(n):
         t = f / FPS; R, hip = m.at(paced(pace, t)); R = np.array([Z @ r for r in R]); hip = Z @ hip - z1 * [1, 1, 0]; w = float(ease(a, b, t))
         # the chest and hips keep rolling the same way round; the limbs settle a little after them
         L = local(m, R); M = lerp(L, goal, float(ease(a + .06, b + .1, t))); r = m.i["Hips"]; M[r] = lerp(L[[r]], goal[[r]], w)[0]
         for k in ("Spine", "Spine1", "Spine2"): M[m.i[k]] = lerp(L[[m.i[k]]], goal[[m.i[k]]], w)[0]
+        early = local(m, m.at(max(8.62, paced(pace, t)))[0])   # the arm on the killer's side lies over the chest, not where they stand
+        if t < a:
+            for k in m.kids[m.i["LeftShoulder"]]: M[k] = early[k]
         under = float(ease(a - .30, b - .1, t))   # the leg he rolls over trails: it is straight before the weight is on it
         for k in m.kids[m.i["RightUpLeg"]]: M[k] = lerp((bent if under > 0 else L)[[k]], goal[[k]], under)[0]
-        R = world(m, M); hip = hip + lie * [1, 1, 0]; hip[2] = hip[2] * (1 - w) + lie[2] * w; X = m.fk(R, hip)
-        up.append(max([0.] + [low - X[i][2] for i, k in enumerate(m.names) for s, low in LOW.items() if k.replace("Left", "").replace("Right", "") == s and s in ("Hips", "Spine2", "Head")])); Rs.append(R); P.append(hip)
-    soft = np.exp(-.5 * (np.arange(-6, 7) / 2.5) ** 2); soft /= soft.sum(); most = lambda x: np.convolve(np.pad([max(x[max(0, i - 3):i + 4]) for i in range(len(x))], 6, "edge"), soft, "valid")   # as much as is needed, softly in and out
-    up = most(up) * (1 - ease(b - .3, b, np.arange(n) / FPS)); P = [h + [0, 0, u] for h, u in zip(P, up)]; moved = 0.
-    for S in ("Left", "Right"):   # no limb in the ground
-        for c, low in (((S + "Arm", S + "ForeArm", S + "Hand"), LOW["Hand"]), ((S + "UpLeg", S + "Leg", S + "Foot"), LOW["Foot"])):
-            X = [m.fk(R, h) for R, h in zip(Rs, P)]; lift = most([max(0., low - x[m.i[c[2]]][2]) for x in X]); rise = most([max(0., LOW[c[1][len(S):]] - x[m.i[c[1]]][2]) for x in X])
-            for R, h, x, u, k in zip(Rs, P, X, lift, rise):
-                if u + k > 1e-3: moved = max(moved, m.limb(R, x, c, x[m.i[c[2]]] + [0, 0, u], pole=x[m.i[c[1]]] - x[m.i[c[0]]] + [0, 0, 2 * k]))
-    out = [m.fk(R, h) for R, h in zip(Rs, P)]
+        R = world(m, M); hip = hip + lie * [1, 1, 0]; hip[2] = hip[2] * (1 - w) + lie[2] * w; Rs.append(R); P.append(hip)
+    out, moved = grounded(m, Rs, P, 1 - ease(b - .3, b, np.arange(n) / FPS))
     return m, np.array(out), np.array(Rs), moved
 
 

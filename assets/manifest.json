@@ -639,6 +639,15 @@
       "installedTo": "Rim3D_Codex/<TradeWagon, GoodsCar, TruckTrailer, PackLoad, Harness, Cargo_*, WG_Textures>, then the codex-models and codex-art steps",
       "usedFor": "docs/design/convoys.md",
       "reinstall": "unpack project files dprq3q/wagons-pack.tar.gz into Rim3D_Codex, or run the scripts again"
+    },
+    {
+      "name": "NVIDIA Kimodo (tool; only the motion made with it is ours to use)",
+      "source": "github.com/nv-tlabs/kimodo; huggingface.co nvidia/Kimodo-SOMA-RP-v1.2, ubaada/kimodo-qwen3-0.6b-adapter, Qwen/Qwen3-Embedding-0.6B",
+      "licence": "code, adapter and Qwen Apache-2.0; model NVIDIA Open Model License (commercial use allowed, NVIDIA claims no ownership of what it makes)",
+      "version": "2026-12-25",
+      "installedTo": "cloud only; the motions in project files 0xse71/kimodo",
+      "usedFor": "docs/design/executions.md (trial of the long spear)",
+      "reinstall": "head of tools/executions/kimodo.py"
     }
   ]
 }

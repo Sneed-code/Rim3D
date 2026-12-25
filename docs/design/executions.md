@@ -52,6 +52,25 @@ It costs what two people in a melee fight cost: two clips, then one limp body.
 
 No room for the blade beside a wall: "there is no room for it here". Nobody is dragged, turned or slid.
 
+## The long spear made with Kimodo (trial, sneed 2026-12-25; NOT in the game yet, waits for sneed's word)
+
+sneed: no short ones, X does only the long one; no filming for these; "the killer positions themselves walking normally, then a fluid motion
+[to turn the victim], then the execution, body first, then the weapon to the point, on any body size". So three clips each, one after another:
+
+| | killer | the one on the ground |
+|---|---|---|
+| walk up | the game's own walk and spear hold, untouched | lies or crawls as the game has it |
+| turn over (only face up or on the side) | `ExecTurnBack`, `ExecTurnSide`: pushes them over with the foot, steps round | `ExecRollBack`, `ExecRollSide`: rolls away from the foot |
+| the execution | `ExecSpearHeld` | `ExecSpearHeldVictim` |
+
+- The bodies are made by NVIDIA's Kimodo (`tools/executions/kimodo.py`: set-up, licences, sentences, poses). It gets a few poses of our recorded
+  version and fills in the rest, so the staging stays and the body moves as a whole. Runs in the cloud, 35 to 40 s a try. Take several, keep the best.
+- What it doesn't know, our tools add: hands on the shaft and the shaft through its spot (`spear.py`), nobody in the ground (`roll.py`), standing feet
+  that don't slide (`man.planted`), a foot lifted over an arm in the way (`turn.py`).
+- Every clip begins on the last pose of the one before. `scene.py` strings them together; `blowfilm.py --scene back|side|front --who killer,victim`
+  films it, with `--clear` it measures how near the bodies come. Run that for a slight and a huge one, and look at the foot on the back from the
+  killer's side: measured alone, "no clipping" was also true while foot and spear came down beside the body.
+
 ## Weapons
 
 - **Two-handed swords** (`Motion_Exec_Sword`, made by `tools/executions/sword.py`): the first cut of the longsword's string. sneed found the
