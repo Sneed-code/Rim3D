@@ -20,7 +20,7 @@ from moves import FPS, give_way, look  # noqa: E402
 from rig import Act, Rig, Runner, blend  # noqa: E402
 
 STOPS = {"PorchLight": (12, 30, 0.45, 18), "Cradle": (8, 14, 0.35, 12), "Undertow": (6, 14, 0.25, 8),
-         "Clatter": (22, 30, 0.6, 30), "WidowFig": (4, 6, 0.5, 5), "Tollgate": (3, 5, 1.0, 3)}   # how hard it stops and sets off (m/s2), its turning
+         "Clatter": (22, 30, 0.6, 30), "WidowFig": (4, 6, 0.5, 5)}   # how hard it stops and sets off (m/s2), its turning
 EACH, SIZE, SAMPLES = 2, (960, 540), 18                   # every second frame of the plan is drawn
 
 
@@ -78,9 +78,6 @@ SHOTS = {
     },
     "WidowFig": {
         "run": Shot(9.0, (-9, 2, -10), [(0, (-9, 2), 0, -10), (0.4, (0, 0), 4.5, None), (3.2, (0, 0), 4.5, -110), (7.2, (1, -4), 1.3, None)], [(0.0, "Idle"), (0.4, None), (4.0, "Idle"), (5.4, "Attack"), (7.0, None)], (0, -9, 2), (0, 0, 2), 27),
-    },
-    "Tollgate": {
-        "run": Shot(9.0, (-8, 2, -10), [(0, (-8, 2), 0, -10), (0.4, (0, 0), 4.0, None), (3.6, (0, 0), 4.0, -100), (7.6, (1, -4), 1.0, None)], [(0.0, "Idle"), (0.4, None), (4.2, "Idle"), (5.8, "Attack"), (7.4, None)], (0, -9, 2), (0, 0, 2), 27),
     },
 }
 

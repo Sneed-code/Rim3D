@@ -671,7 +671,7 @@ void UBloodSubsystem::DrawHit(const FBloodHit& Hit)
 	{
 		return;  // burns char; they do not bleed
 	}
-	// A body of china or stone chips; one of wood splinters and lets a little sap (monsters.md "China, wood and stone").
+	// A body of china chips; one of wood splinters and lets a little sap (monsters.md "China and wood").
 	const EHardStuff Stuff = View && View->def.valid() ? HardBreak::Of(Sim->defs().get(View->def)) : EHardStuff::None;
 	if (Stuff != EHardStuff::None && GetWorld())
 	{

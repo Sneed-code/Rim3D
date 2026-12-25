@@ -268,7 +268,7 @@ bool HauntSystem::waitingPlace(const Def& monster, CellPos near, uint64_t pick, 
             if (!fits || high - low > 0.8f || !map_.regions().canReach(c, near)) {
                 continue;
             }
-            // Among trees, the thicker the better; across a track, or else wherever is nearest their way out.
+            // Among trees, the thicker the better; in the open, on firm ground or else wherever is nearest their way out.
             const float d = std::hypot(static_cast<float>(dx), static_cast<float>(dy));
             const float worth = trees ? static_cast<float>(std::min(trunks, 9)) * 6.0f - 0.2f * d : (map_.firm(c) ? 60.0f : 0.0f) - d;
             if (!trees || trunks >= 2) {

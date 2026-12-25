@@ -39,7 +39,7 @@ bool setLegRule(LegGaitRules& rules, std::string_view name, float value) {
         {"footShare", &LegGaitRules::footShare}, {"armShare", &LegGaitRules::armShare},
         {"girthShare", &LegGaitRules::girthShare}, {"reachFast", &LegGaitRules::reachFast},
         {"paceFast", &LegGaitRules::paceFast}, {"crouchShare", &LegGaitRules::crouchShare},
-        {"overlapFrom", &LegGaitRules::overlapFrom}, {"footTiltDeg", &LegGaitRules::footTiltDeg}, {"roomShare", &LegGaitRules::roomShare}, {"twistMost", &LegGaitRules::twistMost},
+        {"overlapFrom", &LegGaitRules::overlapFrom}, {"footTiltDeg", &LegGaitRules::footTiltDeg}, {"roomShare", &LegGaitRules::roomShare},
         {"stretchMost", &LegGaitRules::stretchMost},
         {"lookAhead", &LegGaitRules::lookAhead}, {"clearMost", &LegGaitRules::clearMost},
         {"surgeRate", &LegGaitRules::surgeRate}, {"surgeDamp", &LegGaitRules::surgeDamp},
@@ -373,7 +373,7 @@ void LegGait::step(float seconds, const LegFrame& body, const Ground& ground, bo
             if (rules_.flatFoot) {
                 // A hand that has been turned over too far takes a step for that alone.
                 const float twist = std::acos(std::clamp(legDot(f.ahead, now.forward), -1.0f, 1.0f));
-                wanting = std::max(wanting, twist > rules_.twistMost ? reach * twist / rules_.twistMost : 0.0f);
+                wanting = std::max(wanting, twist > 0.6f ? reach * twist / 0.6f : 0.0f);
                 // And one its arm can hardly reach any more (the body went up over something) comes along at once.
                 const std::vector<LegVec>& bones = legs_[i].rest;
                 float whole = 0.0f;

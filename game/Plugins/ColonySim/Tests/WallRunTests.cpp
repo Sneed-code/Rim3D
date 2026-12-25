@@ -319,7 +319,7 @@ TEST_CASE("Haunts: the Clatter comes in a pack") {
 }
 
 TEST_CASE("Haunts: one that lies in wait stands still until somebody comes near, or until it is hurt") {
-    for (const char* def : {"WidowFig", "Tollgate"}) {
+    for (const char* def : {"WidowFig"}) {
         CAPTURE(def);
         WallWorld w(12.0f);
         for (int i = 0; i < 60; ++i) {

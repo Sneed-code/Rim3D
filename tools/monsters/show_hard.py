@@ -1,7 +1,7 @@
 """Pictures of the three that aren't flesh where one would meet them, a person beside each for size: the Clatter on a wall in a back
-street, the Widow Fig among jungle trees, the Tollgate across a track.
+street, the Widow Fig among jungle trees.
 
-  python3 tools/monsters/show_hard.py <Clatter|WidowFig|Tollgate> <shape.npz> <out.jpg> "eye" "look" lens WxH samples
+  python3 tools/monsters/show_hard.py <Clatter|WidowFig> <shape.npz> <out.jpg> "eye" "look" lens WxH samples
 Folders as in show.py. A shape is shown as it stands; film_hard.py shows the moving body."""
 import math
 import os
@@ -113,20 +113,16 @@ def alley(root):
     return 0.9
 
 
-def fig(root, eye):
+def fig(root, eye, alone=False):
     """A clearing: jungle behind and at both sides, the view kept open."""
-    return track(root, eye, open_=True)
-
-
-def track(root, eye, open_=False, alone=False):
     r = random.Random(8)
-    way = (lambda x, y: np.maximum(np.hypot(x, y) - 1.4, 0) * (0.6 + 0.4 * (y > 0)) if np.ndim(x) == 0 and y > -1.5 else np.abs(x) * 0.62) if open_ else lambda x, y: np.abs(x - 0.35 * np.sin(y * 0.22))
+
+    def way(x, y):
+        return max(math.hypot(x, y) - 1.4, 0) * (0.6 + 0.4 * (y > 0)) if y > -1.5 else abs(x) * 0.62
 
     def z(x, y):
-        return 0.16 * np.clip(way(x, y) - 1.7, 0, 1.4) ** 1.5 + 0.05 * np.sin(x * 1.3 + y) * np.clip(way(x, y) - 1.5, 0, 1) - 0.035 * np.exp(-((way(x, y) - 0.72) / 0.20) ** 2)
-    if open_:
-        z = lambda x, y: 0.05 * np.sin(x * 0.9 + y * 0.4) * np.clip(np.hypot(x, y) / 3 - 0.8, 0, 1)
-    ground("brown_mud_leaves_01" if open_ else "brown_mud_dry", 2.6, (0.80, 0.74, 0.66), z, wet=lambda m: m.ramp(m.noise(0.8, 5, 0.6), (0.50, 0.0), (0.62, 0.8)))
+        return 0.05 * np.sin(x * 0.9 + y * 0.4) * np.clip(np.hypot(x, y) / 3 - 0.8, 0, 1)
+    ground("brown_mud_leaves_01", 2.6, (0.80, 0.74, 0.66), z, wet=lambda m: m.ramp(m.noise(0.8, 5, 0.6), (0.50, 0.0), (0.62, 0.8)))
     have = {f[3:-9] for f in os.listdir(show.PLANTS + "/meshes")}
     sets = ([t for t in ("Kapok_grown_0", "CanopyHardwood_grown_1", "RainTree_grown_1", "CanopyHardwood_old_1", "Cecropia_grown_0") if t in have], 34, 26, 4.2, 0.8, 1.2), \
         ([t for t in ("ThicketShrub_grown_0", "ShrubRoundleaf_grown_1", "UnderstoreySapling_grown_1", "ThicketShrub_old_0") if t in have], 120, 18, 2.7, 0.6, 1.2), \
@@ -138,17 +134,11 @@ def track(root, eye, open_=False, alone=False):
                 continue
             away = math.dist((x, y), eye[:2])
             plant(r.choice(names), x, y, float(z(np.float64(x), np.float64(y))) - 0.03, r.uniform(0, 6.283), r.uniform(lo, hi), 0 if away < 5 else 1 if away < 12 else 2)
-    if open_:
-        if not alone:
-            person((1.95, -2.4, 0), 140)
-        sky("kloofendal_48d_partly_cloudy_puresky", 0.75, 60, (0.85, 0.95, 0.92))
-        light("SUN", (-6, -9, 9), (0, 0, 1.5), 4.4, (1.0, 0.89, 0.72), 0.012)
-        return 0.5
     if not alone:
-        person((0.45, -2.7, 0), 170)
-    sky("belfast_sunset_puresky", 0.8, 200, (0.95, 0.95, 1.0))
-    light("SUN", (-8, -6, 6), (0, 0, 1), 3.4, (1.0, 0.80, 0.56), 0.012)
-    return 0.45
+        person((1.95, -2.4, 0), 140)
+    sky("kloofendal_48d_partly_cloudy_puresky", 0.75, 60, (0.85, 0.95, 0.92))
+    light("SUN", (-6, -9, 9), (0, 0, 1.5), 4.4, (1.0, 0.89, 0.72), 0.012)
+    return 0.5
 
 
 def main():
@@ -157,7 +147,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     root = body(who, shape)
-    exposure = alley(root) if who == "Clatter" else fig(root, eye) if who == "WidowFig" else track(root, eye)
+    exposure = alley(root) if who == "Clatter" else fig(root, eye)
     cam = bpy.data.cameras.new("c")
     c = town_set.link("c", cam)
     cam.lens = float(sys.argv[6])

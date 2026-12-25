@@ -1,4 +1,4 @@
-"""What bodies of hard pieces are made of (pieces.py), as Blender materials: glazed china, gold, dressed stone, root and bark, leaves.
+"""What bodies of hard pieces are made of (pieces.py), as Blender materials: glazed china, gold, root and bark, leaves.
 body.py bakes them, show.py and view.py show them. The paint reads where a point is on its own pot, not in the world, so a pattern runs
 round a plate as a painter put it there, and stops where the plate is broken."""
 import os
@@ -95,46 +95,6 @@ def up(n):
     return n.new("ShaderNodeSeparateXYZ", Vector=n.new("ShaderNodeNewGeometry").outputs["Normal"]).outputs[2]
 
 
-def gate_stone():
-    """Grey volcanic stone that has stood in rain for longer than there has been anybody to say how long: each block its own tone, black
-    where water runs, lichen in rounds on the sunny faces, moss on the ledges, worn pale and smooth where hands and shoulders pass."""
-    n = N("skin")
-    tone = n.attr("M_tone")
-    base = n.ramp(n.noise(2.6, 6, 0.66), (0.34, (0.105, 0.100, 0.090)), (0.50, (0.205, 0.195, 0.175)), (0.66, (0.315, 0.295, 0.255)))
-    base = n.mix(0.55, base, n.mix(tone, (0.115, 0.110, 0.105), (0.330, 0.290, 0.225)))
-    grain = n.noise(95, 5, 0.75)
-    base = n.mix(n.ramp(grain, (0.36, 0.75), (0.52, 0.0)), base, (0.045, 0.042, 0.038))
-    base = n.mix(n.ramp(n.cells(130, "F1"), (0.0, 0.55), (0.16, 0.0)), base, (0.44, 0.42, 0.37))                       # crystals in it
-    runs = n.ramp(n.noise(5.5, 5, 0.62, (1.6, 1.6, 0.16)), (0.47, 0.0), (0.66, 0.85))                                  # rain runs down from the ledges
-    base = n.mix(runs, base, (0.036, 0.036, 0.033))
-    base = n.mix(n.math("MULTIPLY", n.ramp(n.attr("M_hollow"), (0.15, 0.0), (0.75, 0.9)), 1.0), base, (0.026, 0.024, 0.020))
-    base = n.mix(n.math("MULTIPLY", n.ramp(n.attr("M_edge"), (0.25, 0.0), (0.9, 0.65)), n.noise(17, 5)), base, (0.46, 0.43, 0.37))
-    blot = n.math("ADD", n.cells(4.2, "F1"), n.math("MULTIPLY", n.noise(15, 6, 0.75), 0.55))                            # rounds that have grown into one another
-    where = n.noise(1.3, 3)
-    lichen = n.math("MULTIPLY", n.ramp(blot, (0.46, 1.0), (0.50, 0.0)), n.ramp(where, (0.47, 0.0), (0.56, 0.9)))
-    small = n.math("MULTIPLY", n.ramp(n.math("ADD", n.cells(15, "F1"), n.math("MULTIPLY", n.noise(55, 5, 0.7), 0.40)), (0.36, 0.9), (0.41, 0.0)), n.ramp(where, (0.43, 0.0), (0.58, 0.8)))
-    lichen = n.math("MAXIMUM", lichen, small)
-    base = n.mix(lichen, base, n.mix(n.noise(70, 5, 0.75), (0.27, 0.285, 0.215), (0.52, 0.53, 0.44)))
-    rust = n.math("MULTIPLY", n.ramp(n.math("ADD", n.cells(6.5, "F1"), n.math("MULTIPLY", n.noise(26, 6, 0.75), 0.50)), (0.42, 1.0), (0.46, 0.0)), n.ramp(n.noise(2.7, 3), (0.57, 0.0), (0.62, 1.0)))
-    base = n.mix(rust, base, (0.52, 0.225, 0.045))                                                                       # orange lichen, a little
-    mossy = n.math("ADD", n.math("MULTIPLY", up(n), 0.70), n.math("ADD", n.math("MULTIPLY", n.noise(6.5, 6, 0.7), 0.95), n.math("MULTIPLY", n.attr("M_hollow"), 0.25)))
-    mossy = n.ramp(n.math("SUBTRACT", mossy, 0.35), (0.45, 0.0), (0.66, 1.0))
-    base = n.mix(mossy, base, n.ramp(n.noise(55, 5, 0.7), (0.34, (0.018, 0.030, 0.008)), (0.55, (0.060, 0.085, 0.020)), (0.70, (0.150, 0.165, 0.050))))
-    worn = n.ramp(n.attr("M_worn"), (0.2, 0.0), (0.8, 0.8))
-    base = n.mix(worn, base, n.mix(n.noise(12, 5), (0.27, 0.235, 0.185), (0.40, 0.355, 0.285)))
-    mud = n.ramp(n.math("SUBTRACT", n.math("ADD", 0.55, n.math("MULTIPLY", n.noise(11, 6), 0.55)), n.math("MULTIPLY", height(n), 1.7)), (0.20, 0.0), (0.60, 0.9))
-    base = n.mix(mud, base, (0.090, 0.062, 0.040))
-    crack = n.math("MULTIPLY", n.ramp(n.math("ADD", n.cells(2.3), n.math("MULTIPLY", n.math("SUBTRACT", n.noise(9, 5), 0.5), 0.10)), (0.0, 1.0), (0.012, 0.0)), n.ramp(n.noise(1.7, 2), (0.48, 0.0), (0.54, 1.0)))
-    base = n.mix(crack, base, (0.018, 0.016, 0.014))
-    fine = n.bump(grain, 0.0045, 0.8)
-    fine = n.bump(n.noise(26, 6, 0.7), 0.014, 0.6, fine)
-    fine = n.bump(crack, 0.0120, -1.0, fine)
-    fine = n.bump(lichen, 0.0022, 0.7, fine)
-    fine = n.bump(n.math("MULTIPLY", mossy, n.noise(210, 4, 0.7)), 0.0100, 0.9, fine)
-    rough = n.math("SUBTRACT", n.math("ADD", 0.74, n.math("MULTIPLY", grain, 0.2)), n.math("ADD", n.math("MULTIPLY", worn, 0.32), n.math("MULTIPLY", runs, 0.18)))
-    return n.set(Base_Color=base, Roughness=rough, Normal=fine)
-
-
 def fig_root():
     """Strangler fig: smooth pale grey skin with rings of old breathing pores, green where rain runs, pink new tips, brown where it was torn."""
     n = N("skin")
@@ -202,6 +162,6 @@ def rootlet():
     return n.set(Base_Color=n.mix(n.noise(40, 5, 0.7), (0.045, 0.030, 0.020), (0.200, 0.140, 0.092)), Roughness=0.85, Normal=n.bump(n.noise(170, 4), 0.0012, 0.7))
 
 
-SKIN = {"Tollgate": gate_stone, "WidowFig": fig_root}
+SKIN = {"WidowFig": fig_root}
 HARD = {"china": china, "gold": gold, "dust": dust, "leaf": leaf, "fig": fig, "wood": old_wood, "bronze": bronze, "rootlet": rootlet}
-WHO = ("Clatter", "WidowFig", "Tollgate")
+WHO = ("Clatter", "WidowFig")

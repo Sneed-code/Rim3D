@@ -73,7 +73,6 @@ struct LegGaitRules {
     bool flatFoot = false;        // its feet are hands or paws: they keep their whole lie on the ground while planted (`footFrame`)
     float stretchMost = 0.86f;    // a leg stretched to this share of its length lets go of the ground (`flatFoot` only)
     float roomShare = 0.0f;       // a foot lands at least this far behind the one before it on its side, and before the one behind (0: wherever)
-    float twistMost = 0.6f;       // radians: a planted foot the body has turned this far over takes a step for that alone (`flatFoot` only)
     float footTiltDeg = 0.0f;     // and hang by this much in the middle of a step
     float lookAhead = 0.0f;       // seconds: the body starts to rise for what it is about to run over
     float clearMost = 0.35f;      // how far the belly lifts over what is under it, in sizes

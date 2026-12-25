@@ -1,7 +1,7 @@
 """Films of the three that aren't flesh (docs/design/monster-making.md): the game's own bodies and pictures, moved by their own clips and the game's own
 foot rule. The Clatter's way over the walls comes out of the sim (film_walls.cpp).
 
-  python3 tools/monsters/film_hard.py <Clatter|ClatterBreak|WidowFig|WidowFigBreak|Tollgate|TollgateBreak> <body folder> <frames folder> [--walk file]
+  python3 tools/monsters/film_hard.py <Clatter|ClatterBreak|WidowFig|WidowFigBreak> <body folder> <frames folder> [--walk file]
       [--size 960x540] [--samples 8] [--only 3,40]
   python3 tools/monsters/film_hard.py sound <frames folder> <out.mp4> <shot> <shot> ...
 
@@ -540,7 +540,7 @@ def falls(scene, eye_at, lens, breaks, seconds, height, bed, lead=0.35):
     exposure = scene(at)
     body, state = Body(), {"t": 0.0, "bits": [], "gone": set()}
     heard("Death", lead, 0, lead + seconds, lambda t: np.zeros(3), at)
-    SOUNDS.append((lead, f"{WHAT}_Death", 5.0, 0.0)), SOUNDS.append((lead - 0.03, {"WidowFig": "Hit_Wood", "Tollgate": "Hit_Stone"}[WHAT], 3.0, 0.0))
+    SOUNDS.append((lead, f"{WHAT}_Death", 5.0, 0.0)), SOUNDS.append((lead - 0.03, "Hit_Wood", 3.0, 0.0))
 
     def frame(k):
         t = k / FPS
@@ -572,15 +572,12 @@ def falls(scene, eye_at, lens, breaks, seconds, height, bed, lead=0.35):
     return exposure, round((lead + seconds) * FPS), frame, bed
 
 
-CLEARING = lambda eye: scenes.track(None, eye, open_=True, alone=True)
-TRACK = lambda eye: scenes.track(None, eye, alone=True)
+CLEARING = lambda eye: scenes.fig(None, eye, alone=True)
 SHOTS = {
     "Clatter": clatter_run,
     "ClatterBreak": clatter_break,
     "WidowFig": lambda: stands_up(CLEARING, [("Still", 1.0, 0), ("Roar", 2.2, 0), ("Run", 0.9, 4.5), ("Attack", 0.95, 0)], (0.7, -8.4, 1.6), 26, 2.3, "Amb_Tropical_Day"),
     "WidowFigBreak": lambda: falls(CLEARING, (3.6, -5.6, 1.6), 24, [(1.15, lambda n: n.startswith(("Bough", "Arm")), 0.8, 2.6, 1.6, 90, 0.07)], 2.9, 2.2, "Amb_Tropical_Day"),
-    "Tollgate": lambda: stands_up(TRACK, [("Still", 0.8, 0), ("Roar", 2.35, 0), ("Walk", 1.45, 1.6), ("Attack", 1.1, 0)], (0.35, -6.3, 1.6), 24, 1.95, "Amb_WindTrees"),
-    "TollgateBreak": lambda: falls(TRACK, (3.4, -5.9, 1.6), 24, [(0.95, lambda n: n.startswith(("Door", "Leaf", "Ring")), 0.6, 1.8, 1.2, 30, 0.06), (1.42, lambda n: True, 0.6, 2.4, 1.4, 120, 0.10)], 2.7, 1.9, "Amb_WindTrees"),
 }
 
 

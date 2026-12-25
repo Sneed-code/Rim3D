@@ -14,7 +14,6 @@ from sculpt import V, bend, unit
 
 PIECES = []               # (kind, points, faces, bones of each point (n,4), weights (n,4) by name, {mark: values}): each one stiff unless it has two bones
 BONES = []
-STONE = []                # the same for what gets its small shape baked into a picture: (points, triangles, bone, {mark: values})
 
 
 def bone(name, parent, head, tail, r0, r1, soft=0.004):
@@ -224,70 +223,6 @@ def splinter(base, way, side, long, wide, thick, bone_, rng, make=0, hook=0.0, k
     put(kind, pts, faces, bone_, {"px": px, "py": py, "edge": edge, "make": make, "back": 0})
 
 
-# ------------------------------------------------------------------ stone: shaped as a field of its own, small enough to be fine
-def noise3(shape, step, size, rng, octaves=3):
-    """Smooth noise -1..1 over a grid, `size` metres to a lump."""
-    out = np.zeros(shape, np.float32)
-    amp = 1.0
-    for _ in range(octaves):
-        n = [max(4, int(s * step / size) + 4) for s in shape]
-        g = rng.normal(0, 1, n).astype(np.float32)
-        z = [np.linspace(1, m - 2.001, s) for m, s in zip(n, shape)]
-        for ax in range(3):
-            i = z[ax].astype(int)
-            f = (z[ax] - i).astype(np.float32)
-            f = f * f * (3 - 2 * f)
-            f = f.reshape([-1 if k == ax else 1 for k in range(3)])
-            g = np.take(g, i, ax) * (1 - f) + np.take(g, i + 1, ax) * f
-        out += g * amp
-        amp, size = amp * 0.5, size * 0.47
-    return out / 1.75
-
-
-def stone(bone_, centre, half, rng, turn=None, step=0.007, round_=0.03, rough=0.006, chips=6, shape=None, chip=0.10, marks=None):
-    """One dressed block, weathered: its corners worn round, bites out of its edges, pits, and whatever `shape(p, d)` carves in it (p in the
-    block's own metres, d its distance so far; gives the new distance, and may fill marks). Marks kept: hollow (where dirt sits), edge (where it is rubbed)."""
-    half = V(half, float)
-    pad = 0.05
-    n = [int(2 * (h + pad) / step) + 1 for h in half]
-    ax = [np.linspace(-h - pad, h + pad, m, dtype=np.float32) for h, m in zip(half, n)]
-    p = np.stack(np.meshgrid(*ax, indexing="ij"), -1)
-    q = np.abs(p) - (half - round_)
-    d = np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0) - round_
-    if shape:
-        d = shape(p, d)
-    big = noise3(n, step, 0.30, rng, 4)
-    d = d + big * rough
-    for _ in range(chips):                                      # bites: a rough ball out of an edge
-        s = rng.choice([-1, 1], 3) * half
-        k = rng.integers(3)
-        s[k] = rng.uniform(-1, 1) * half[k]
-        r = chip * rng.uniform(0.4, 1.0)
-        c = s + rng.normal(0, 0.25, 3) * r
-        c += np.sign(s) * r * 0.45 * (np.arange(3) != k)
-        near = np.linalg.norm(p - c, axis=-1) - r - big * r * 0.35
-        d = np.maximum(d, -near)
-    pit = noise3(n, step, 0.045, rng, 2)
-    d = d + np.clip(pit - 0.55, 0, 1) * 0.012 + noise3(n, step, 0.02, rng, 2) * 0.0012
-    from skimage.measure import marching_cubes
-    f = ndimage.gaussian_filter(d.astype(np.float32), 0.6)
-    wide = ndimage.gaussian_filter(f, 0.030 / step)
-    P, F, _, _ = marching_cubes(f, 0.0, spacing=(step,) * 3)
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-    _, lab = connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(P),) * 2), directed=False)
-    keep = lab == np.bincount(lab).argmax()
-    F = (np.cumsum(keep) - 1)[F[keep[F].all(1)]]
-    P = P[keep]
-    bent = ndimage.map_coordinates(wide, (P / step).T, order=1, mode="nearest")   # below 0: in a hollow; above: on an edge
-    local = P - (half + pad)
-    T = np.eye(3) if turn is None else turn
-    m = {"hollow": np.clip(-bent / 0.010, 0, 1), "edge": np.clip(bent / 0.010, 0, 1), "tone": np.full(len(P), rng.uniform(0, 1))}
-    for k, fn in (marks or {}).items():
-        m[k] = np.clip(fn(local), 0, 1)
-    STONE.append(((V(centre) + local @ T.T).astype(np.float32), F.astype(np.int32), bone_, {k: v.astype(np.float32) for k, v in m.items()}))
-
-
 def packed(names):
     """What `put` was given, as the arrays body.py reads."""
     out = {}
@@ -335,18 +270,9 @@ def save(path, legs, **more):
         left = [b for b in left if b[0] not in done]
     names = [b[0] for b in order]
     out = {}
-    if STONE:
-        n, ps, fs, bs = 0, [], [], []
-        for p, f, b, _ in STONE:
-            ps.append(p), fs.append(f + n), bs.append(np.full(len(p), names.index(b)))
-            n += len(p)
-        marks = sorted({k for s in STONE for k in s[3]})
-        out.update(P=np.concatenate(ps), F=np.concatenate(fs), B=np.concatenate(bs), marks=marks)
-        out.update({f"M_{k}": np.concatenate([s[3].get(k, np.zeros(len(s[0]), np.float32)) for s in STONE]) for k in marks})
-    else:
-        out["marks"] = np.zeros(0, "U1")
+    out["marks"] = np.zeros(0, "U1")
     kinds, more_ = packed(names)
     out.update(more_)
     np.savez_compressed(path, kinds=kinds, names=names, parents=[names.index(b[1]) if b[1] else -1 for b in order], head=V([b[2] for b in order], np.float32), tail=V([b[3] for b in order], np.float32),
                         size=V([(b[4], b[5]) for b in order], np.float32), soft=V([b[6] for b in order], np.float32), legs=legs, **out, **more)
-    print("PIECES", path, len(names), "bones,", len(STONE), "blocks", {k: (int((out[f"H_{k}_F"][:, 0] >= 0).sum()), int(out[f"H_{k}_N"].max()) + 1) for k in kinds}, "stone faces", len(out.get("F", [])), flush=True)
+    print("PIECES", path, len(names), "bones,", {k: (int((out[f"H_{k}_F"][:, 0] >= 0).sum()), int(out[f"H_{k}_N"].max()) + 1) for k in kinds}, flush=True)

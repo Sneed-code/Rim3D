@@ -1759,23 +1759,6 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 			All([](const FString& Bone) { return Bone.StartsWith(TEXT("Arm")) && Bone.EndsWith(TEXT("_3")); }, 80.0f, 200.0f, 120.0f, 10);
 			HardBreak::Spill(*GetWorld(), Stuff, Posed->GetBoneLocationByName(FName(TEXT("Crown")), EBoneSpaces::WorldSpace), 45);
 		}
-		else if (HardStage == 1 && Stuff == EHardStuff::Stone && HardAge >= 0.95f)
-		{
-			// Past the point of falling: its doors let go of it.
-			HardStage = 2;
-			All([](const FString& Bone) { return Bone.StartsWith(TEXT("Door")); }, 60.0f, 160.0f, 60.0f, 6);
-			HardBreak::Spill(*GetWorld(), Stuff, Posed->GetBoneLocationByName(FName(TEXT("Beam")), EBoneSpaces::WorldSpace), 26);
-		}
-		else if (HardStage == 2 && HardAge >= 1.42f)
-		{
-			// Down, and no two blocks of it are on speaking terms.
-			HardStage = 3;
-			All(Whole, 20.0f, 110.0f, 90.0f, 5);
-			if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
-			{
-				Blast->SpawnLanding(FVector(Middle.X, Middle.Y, GetActorLocation().Z), 3.0f, -GetActorForwardVector(), EImpactDust::Stone, 0.0f);
-			}
-		}
 	}
 	// The clip's pose came back whole: what has gone is gone.
 	if (Wreck.IsReady())

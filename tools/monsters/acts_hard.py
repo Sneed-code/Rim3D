@@ -1,5 +1,5 @@
-"""What the three hard ones do with their bodies (docs/design/monster-making.md): the Clatter, the Widow Fig, the Tollgate. As acts.py, but each piece
-of them is stiff: china ticks from one hold to the next, wood creaks and comes round late, stone grinds and stops dead."""
+"""What the two hard ones do with their bodies (docs/design/monster-making.md): the Clatter and the Widow Fig. As acts.py, but each piece
+of them is stiff: china ticks from one hold to the next, wood creaks and comes round late."""
 import math
 
 import numpy as np
@@ -296,99 +296,10 @@ def fig_die(rig, t):
     return a
 
 
-# ---------------------------------------------------------------- the Tollgate
-def doors(a, left, right=None, ring=0.0):
-    """Degrees each is open, to the front. `ring`: how far the rings swing off them."""
-    right = left if right is None else right
-    a.body(up=-0.03)                                      # its joints a little unlocked, or nothing of it could give
-    a.turn("DoorL", "Z", left), a.turn("DoorR", "Z", -right)
-    a.turn("RingL", "X", ring), a.turn("RingR", "X", ring)
-
-
-def gate_idle(rig, t):
-    """It waits as only stone can. Now and then a door comes open a hand's width, as if somebody were looking out, and shuts."""
-    a = Act(rig)
-    look = key(t, (0, 0), (1.0, 0), (1.5, 9), (2.4, 10), (2.62, 0), (6.0, 0))
-    other = key(t, (0, 0), (3.6, 0), (4.0, 6), (4.6, 6), (4.75, 0), (6.0, 0))
-    doors(a, look, other, 5 * math.sin(TAU * t) * key(t, (0, 0), (2.6, 0), (2.7, 1), (3.6, 0.1), (4.7, 0.1), (4.8, 1), (5.8, 0), (6.0, 0)))
-    a.body(roll=0.35 * math.sin(TAU * t / 6))
-    return a
-
-
-def gate_go(rig, u, fast):
-    """All its weight goes over one post while the other swings, as anybody walks a wardrobe across a room. The doors stay shut until it has somebody."""
-    a = Act(rig)
-    s = math.sin(TAU * u)
-    a.body(roll=1.5 * s, left=0.095 * s, yaw=(1.4 + 0.6 * fast) * math.cos(TAU * u), up=-0.05 - 0.02 * fast + 0.02 * math.cos(2 * TAU * u), pitch=-(1 + 4 * fast))
-    doors(a, 7 + 3 * fast + 6 * math.sin(TAU * u - 0.5), 7 + 3 * fast - 6 * math.sin(TAU * u - 0.5), 12 * math.sin(2 * TAU * u))
-    a.turn("Crown", "Y", -0.8 * s)
-    return a
-
-
-def gate_clap(rig, t):
-    """Both doors come open, it leans over somebody, and shuts. They meet at 0.40 s, 1.4 long."""
-    a = Act(rig)
-    d = key(t, (0, 0), (0.24, 85), (0.29, 83), (0.40, 16), (0.44, 21), (0.60, 18), (1.0, 30), (1.4, 0))
-    doors(a, d, d, key(t, (0, 0), (0.24, -30), (0.42, 40), (0.6, -14), (0.8, 6), (1.4, 0)))
-    a.body(ahead=key(t, (0, 0), (0.18, -0.16), (0.38, 0.58), (0.7, 0.50), (1.4, 0)), pitch=key(t, (0, 0), (0.18, 4), (0.39, -11), (0.7, -9), (1.4, 0)), up=key(t, (0, 0), (0.39, -0.14), (0.7, -0.12), (1.4, 0)))
-    return a
-
-
-def gate_swat(rig, t):
-    """One door, thrown open in somebody's face. Lands at 0.30 s, 1.1 long."""
-    a = Act(rig)
-    doors(a, key(t, (0, 0), (0.12, -7), (0.30, 80), (0.36, 87), (0.55, 80), (0.9, 8), (1.1, 0)), key(t, (0, 0), (0.12, 0), (0.30, 9), (0.7, 3), (1.1, 0)), key(t, (0, 0), (0.2, 28), (0.36, -40), (0.6, 14), (1.1, 0)))
-    a.body(yaw=key(t, (0, 0), (0.13, 4), (0.30, -6), (0.55, -4), (1.1, 0)), ahead=key(t, (0, 0), (0.13, -0.08), (0.30, 0.26), (0.6, 0.20), (1.1, 0)), pitch=key(t, (0, 0), (0.30, -4), (1.1, 0)), up=key(t, (0, 0), (0.13, -0.08), (0.30, -0.15), (0.6, -0.12), (1.1, 0)))
-    return a
-
-
-def gate_stamp(rig, t):
-    """A post comes up off the ground, paw and all, and goes down on something. Lands at 0.33 s, 1.2 long."""
-    a = Act(rig)
-    h = foot(rig, "R")
-    m = key(t, (0, 0), (0.05, 1), (0.70, 1), (1.2, 0))
-    spot = key(t, (0, h), (0.20, h + (-0.06, -0.55, 0.72)), (0.26, h + (-0.05, -0.80, 0.58)), (0.33, h + (-0.02, -0.90, 0.0)), (0.62, h + (-0.02, -0.90, 0.0)), (0.9, h + (-0.04, -0.45, 0.16)), (1.2, h))
-    a.own["R"] = (m, spot, rot("X", key(t, (0, 0), (0.20, -24), (0.33, 0), (1.2, 0))), key(t, (0, 0), (0.2, -0.6), (0.31, 0), (1.2, 0)))
-    a.body(left=key(t, (0, 0), (0.16, 0.03), (0.7, 0.02), (1.2, 0)), roll=key(t, (0, 0), (0.18, 1.5), (0.33, 0), (0.5, 1), (1.2, 0)), ahead=key(t, (0, 0), (0.20, -0.10), (0.33, 0.34), (0.7, 0.30), (1.2, 0)), pitch=key(t, (0, 0), (0.20, 4), (0.33, -7), (0.7, -5), (1.2, 0)), up=key(t, (0, 0), (0.33, -0.13), (0.7, -0.10), (1.2, 0)))
-    d = key(t, (0, 0), (0.24, 0), (0.36, 9), (0.6, 4), (1.2, 0))
-    doors(a, d, d * 0.7, key(t, (0, 0), (0.33, -16), (0.45, 22), (0.7, -8), (1.2, 0)))
-    return a
-
-
-def gate_hit(rig, t):
-    a = Act(rig)
-    k = key(t, (0, 0), (0.05, 1), (0.16, -0.25), (0.35, 0))
-    a.body(ahead=-0.03 * k, pitch=1.0 * k, up=-0.05 * abs(k)), doors(a, 10 * max(k, 0), 5 * max(k, 0), 22 * k)
-    return a
-
-
-def gate_roar(rig, t):
-    """It knocks: both rings, three times, then the doors open all the way, and there is nothing behind them but the road."""
-    a = Act(rig)
-    k = sum(max(0.0, 1 - abs(t - at) / 0.14) for at in (0.30, 0.62, 0.94))
-    d = key(t, (0, 0), (1.15, 0), (1.55, 87), (1.62, 82), (1.95, 84), (2.18, 0), (2.4, 0))
-    doors(a, d, d, -52 * k + key(t, (0, 0), (2.15, 0), (2.22, 30), (2.4, 0)))
-    a.body(pitch=key(t, (0, 0), (1.2, 0), (1.55, 2.5), (1.95, 2), (2.18, -2), (2.4, 0)), up=key(t, (0, 0), (1.2, 0), (1.5, -0.05), (2.0, -0.05), (2.4, 0)))
-    return a
-
-
-def gate_die(rig, t):
-    """It goes over backward, all of a piece, the way a wall does (the game takes it apart on the way down)."""
-    a = Act(rig)
-    lean = key(t, (0, 0), (0.30, 0), (0.62, 3), (0.95, 18), (1.22, 48), (1.42, 87.5), (1.52, 84.5), (1.62, 87.5), (2.8, 87.5))
-    go = tilt(a, rot("X", -lean), np.array((0.0, 0.62, 0.0)))
-    m = key(t, (0, 0), (0.12, 1), (2.8, 1))
-    for leg in rig.legs:
-        a.own[leg] = (m, go(foot(rig, leg)), rot("X", -lean), 0)
-    doors(a, key(t, (0, 0), (0.6, 5), (1.2, 30), (1.42, 2), (1.55, 14), (1.75, 0), (2.8, 0)), key(t, (0, 0), (0.6, 9), (1.2, 44), (1.46, 3), (1.6, 18), (1.84, 0), (2.8, 0)), 0)
-    return a
-
-
 # name: act, seconds, where the blow lands. `Leap` is stretched over the time a leap takes.
 CLIPS = {
     "Clatter": {"Idle": (clatter_idle, 6.0), "Attack": (clatter_bite, 0.5, 0.17), "AttackL": (clatter_rake, 0.6, 0.17), "AttackBite": (clatter_whip, 0.65, 0.23), "Leap": (clatter_leap, 1.0), "Hit": (clatter_hit, 0.32), "Roar": (clatter_roar, 1.5),
                 "Death": (clatter_die, 1.4)},
     "WidowFig": {"Idle": (fig_idle, 6.0), "Attack": (lambda r, t: fig_lash(r, t, "L"), 1.15, 0.30), "AttackL": (lambda r, t: fig_lash(r, t, "R"), 1.15, 0.30), "AttackBite": (fig_slam, 1.5, 0.47), "Hit": (fig_hit, 0.55), "Roar": (fig_roar, 2.4), "Death": (fig_die, 3.0)},
-    "Tollgate": {"Idle": (gate_idle, 6.0), "Attack": (gate_clap, 1.4, 0.40), "AttackL": (gate_swat, 1.1, 0.30), "AttackBite": (gate_stamp, 1.2, 0.33), "Hit": (gate_hit, 0.35), "Roar": (gate_roar, 2.4), "Death": (gate_die, 2.8)},
 }
-GO = {"Clatter": clatter_go, "WidowFig": fig_go, "Tollgate": gate_go}
+GO = {"Clatter": clatter_go, "WidowFig": fig_go}

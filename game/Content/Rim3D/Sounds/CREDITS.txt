@@ -424,8 +424,8 @@ Fire Torch_whoosh 1 (medium speed).wav | kev_durr | CC BY 3.0 | https://freesoun
 Fire Torch_Whoosh 2(medium speed).wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426209/
 heavy impact 1.wav | aropson | CC BY 3.0 | https://freesound.org/s/429169/
 
-== The Clatter, the Widow Fig and the Tollgate (made by tools/sounds/monsters_hard.py from assets/sound_monsters_hard.json) ==
-cues/Clatter_*/*.wav, cues/WidowFig_*/*.wav, cues/Tollgate_*/*.wav, cues/Hit_China|Hit_Wood|Hit_Stone/*.wav | cut, slowed and layered from the recordings
+== The Clatter and the Widow Fig (made by tools/sounds/monsters_hard.py from assets/sound_monsters_hard.json) ==
+cues/Clatter_*/*.wav, cues/WidowFig_*/*.wav, cues/Hit_China|Hit_Wood/*.wav | cut, slowed and layered from the recordings
 below (Freesound, through the FSD50K data set, E. Fonseca et al., https://zenodo.org/records/4060432) and from those of the three other monsters above
 Breaking saucer | jorickhoofd | CC BY 3.0 | https://freesound.org/s/179249/
 Breaking plate 2 | jorickhoofd | CC BY 3.0 | https://freesound.org/s/179250/
@@ -454,29 +454,10 @@ pottery-cacharros.wav | suzenako | CC BY 3.0 | https://freesound.org/s/320909/
 tea_cup06-rattle.wav | andre.rocha.nascimento | CC BY 3.0 | https://freesound.org/s/50117/
 Plates 2 | Aiwha | CC BY 3.0 | https://freesound.org/s/417449/
 steel knife scraped on a ceramic bowl 2 | ChrisReierson | CC BY 3.0 | https://freesound.org/s/396592/
-RockScrape03.wav | nickyg11p | CC0 | https://freesound.org/s/390858/
-Prison Locks and Doors 29 Dragging door and slam.wav | Dizzy Banjo | CC BY 3.0 | https://freesound.org/s/151125/
 Rocks in a bucket.wav | Hortilux | CC0 | https://freesound.org/s/204110/
 Concrete and Glass breaking in dumpster | rodincoil | CC0 | https://freesound.org/s/321143/
 WoodSmashAndFall_04.wav | zimbot | CC BY 3.0 | https://freesound.org/s/89391/
 Tiny Hammer on Stone.wav | meggiepie | CC0 | https://freesound.org/s/389692/
-Door-Wooden-Heavy-Close-03.wav | D W | CC BY 3.0 | https://freesound.org/s/151985/
-LargeWoodDoorCloseScrape.wav | chewiesmissus | CC0 | https://freesound.org/s/213392/
-big-gate-close.wav | newagesoup | CC BY 3.0 | https://freesound.org/s/339369/
-Reverberant Door Slamming | FairhavenCollection | CC0 | https://freesound.org/s/372901/
-Door Smash 3 | qubodup | CC BY 3.0 | https://freesound.org/s/218888/
-Door Smash 2 | qubodup | CC BY 3.0 | https://freesound.org/s/218889/
-Door, Wooden, Close, A (H4n).wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/411790/
-Creaking Wooden Door - 0002 | D W | CC BY 3.0 | https://freesound.org/s/137143/
-Creaking Wooden Door - 0005 | D W | CC BY 3.0 | https://freesound.org/s/137146/
-Creaking Wooden Door - 0003 | D W | CC BY 3.0 | https://freesound.org/s/137142/
-The Big Squeak (2) The Door/open | Fantozzi | CC0 | https://freesound.org/s/214872/
-spilled coins | Loremonger | CC0 | https://freesound.org/s/395824/
-dropping coins | ssierra1202 | CC0 | https://freesound.org/s/391942/
-Japan_Kashiwa_Shrine_Dropping_Coins_in_Donation_Box.wav | RutgerMuller | CC0 | https://freesound.org/s/364848/
-Coins.mp3 | LittleRainySeasons | CC0 | https://freesound.org/s/418860/
-door knocker.WAV | buzzatsea | CC0 | https://freesound.org/s/427111/
-Heavy Knock on Door.wav | krnash | CC0 | https://freesound.org/s/389798/
 leafpilehit.wav | j1987 | CC0 | https://freesound.org/s/106130/
 Crumpling Leaves | Hjkloom11 | CC0 | https://freesound.org/s/411070/
 Walking through leaves | markbolden | CC0 | https://freesound.org/s/421791/

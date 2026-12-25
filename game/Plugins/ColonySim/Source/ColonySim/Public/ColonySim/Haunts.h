@@ -54,7 +54,7 @@ private:
     // Water it can stand in, near `at` and reachable from there, the nearest to `at` at least `clear` metres from every colonist.
     bool waterNear(CellPos at, float reach, float clear, uint64_t pick, CellPos& out) const;
     bool edge(CellPos to, uint64_t pick, int side, CellPos& out) const;
-    // Where one lies in wait: among trees (`race.ambush.where` "trees"), or out on open ground people cross ("track").
+    // Where one lies in wait: among trees (`race.ambush.where` "trees"), or else on open ground.
     bool waitingPlace(const Def& monster, CellPos near, uint64_t pick, CellPos& out) const;
     void rouse(Entity made, FactionId side, CellPos goal);
     void lookAbout();

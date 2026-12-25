@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Makes the sounds of the Clatter, the Widow Fig and the Tollgate, and of blows on china, wood and stone (docs/design/voices.md "Things
+"""Makes the sounds of the Clatter and the Widow Fig, and of blows on china and wood (docs/design/voices.md "Things
 that have no throat") into game/Content/Rim3D/Sounds/cues/<Name>_<Kind>/<n>.wav, from free recordings of real things. None of the three
 has a voice: everything they say is said with what they are made of.
 
-  python tools/sounds/monsters_hard.py --raw FOLDER [--only Clatter,Tollgate_Roar]
+  python tools/sounds/monsters_hard.py --raw FOLDER [--only Clatter,WidowFig_Roar]
 
 assets/sound_monsters_hard.json lists the recordings and pieces used, beside those of assets/sound_monsters.json. Laid together by
 monsters.py's Mix, in time with tools/monsters/acts_hard.py. Needs ffmpeg, numpy and scipy. Same input, same files."""
@@ -24,7 +24,7 @@ from voices import RATE, envelope  # noqa: E402
 
 LIST = v.ROOT / "assets" / "sound_monsters_hard.json"
 CUES = v.ROOT / "data" / "defs" / "SoundCues" / "MonstersHard.json"
-HEAD = "== The Clatter, the Widow Fig and the Tollgate (made by tools/sounds/monsters_hard.py from assets/sound_monsters_hard.json) =="
+HEAD = "== The Clatter and the Widow Fig (made by tools/sounds/monsters_hard.py from assets/sound_monsters_hard.json) =="
 
 SHARED = ("knock", "creak", "groan", "crack", "thud", "swoosh", "fall")  # groups of assets/sound_monsters.json used here too
 
@@ -49,20 +49,8 @@ KINDS = {
     "WidowFig_Roar": (cue("the Widow Fig pulls itself up", 0.95, 250, 4, 0), 3, 2.7, -12.5),
     "WidowFig_Death": (cue("the Widow Fig comes down", 0.95, 250, 4, 0), 3, 4.6, -13.0),
     "WidowFig_Step": (cue("a root takes hold", 0.5, 60, 2.5, 2), 7, 0.5, -18.0),
-    "Tollgate_Idle": (cue("the Tollgate settles", 0.45, 45, 3), 4, 4.0, -22.0),
-    "Tollgate_Hurt": (cue("the Tollgate is chipped", 0.8, 80, 3), 5, 0.7, -13.5),
-    "Tollgate_Effort": (cue("stone on stone", 0.7, 70, 3), 4, 1.0, -15.0),
-    "Tollgate_Knock": (cue("the Tollgate knocks", 0.85, 160, 3.5, 0), 4, 0.8, -13.0),
-    "Tollgate_Open": (cue("its doors open", 0.75, 80, 3), 4, 1.1, -15.5),
-    "Tollgate_Shut": (cue("one of its doors shuts", 0.6, 60, 3), 4, 0.6, -17.0),
-    "Tollgate_Clap": (cue("its doors shut on somebody", 1.0, 200, 4, 0), 4, 1.3, -11.0),
-    "Tollgate_Stamp": (cue("a stone paw comes down", 0.95, 140, 4), 4, 0.9, -11.5),
-    "Tollgate_Fall": (cue("a gateway goes over", 1.0, 350, 5, 0), 3, 3.4, -10.5),
-    "Tollgate_Death": (cue("the Tollgate loses its balance", 0.9, 200, 4, 0), 3, 1.6, -14.0),
-    "Tollgate_Step": (cue("the Tollgate steps", 0.7, 110, 3.5, 1), 7, 0.8, -15.0),
     "Hit_China": (cue("a blow on china", 0.8, 70, 2.5), 6, 0.5, -13.5),
     "Hit_Wood": (cue("a blow on green wood", 0.8, 70, 2.5), 6, 0.5, -13.5),
-    "Hit_Stone": (cue("a blow on stone", 0.8, 70, 2.5), 6, 0.4, -13.5),
 }
 
 
@@ -182,65 +170,6 @@ def widow_fig(m, kind):
         m.put(m.one("leaves"), 0.0, -16, 0.8, longest=0.3)
 
 
-def tollgate(m, kind):
-    r = m.rng
-    if kind == "Idle":
-        m.put(m.one("grind"), 0.2, -4, 2.4, hi=1500, longest=2.2, swell=0.5)
-        for k in range(3):
-            m.put(m.one("chip"), r.uniform(0.5, 3.2), -12, 1.6, longest=0.15)
-        m.put(m.one("coins"), r.uniform(1.0, 2.6), -16, 1.1, longest=0.5)
-    elif kind == "Hurt":
-        m.put(m.one("chip"), 0.0, 0, 1.3, longest=0.25)
-        m.put(m.one("thud"), 0.0, -5, 0.9, longest=0.2)
-        m.put(m.one("rubble"), 0.03, -6, 1.0, longest=0.6)
-        m.put(m.one("coins"), 0.08, -13, 1.0, longest=0.4)
-    elif kind == "Effort":
-        m.put(m.one("grind"), 0.0, 0, 1.7, longest=0.8, swell=0.03)
-        m.put(m.one("hinge"), 0.05, -8, 1.3, longest=0.7)
-    elif kind == "Knock":  # an iron ring on two inches of oak, with a road's worth of room behind it
-        m.put(m.one("knocker"), 0.0, 0, 1.35, longest=0.4)
-        m.put(m.one("knock"), 0.0, -3, 1.6, hi=1800, longest=0.4)
-        m.put(m.one("slam"), 0.0, -8, 1.6, hi=500, longest=0.6)
-    elif kind == "Open":
-        m.put(m.one("hinge"), 0.0, 0, r.uniform(0.9, 1.2), longest=0.9, swell=0.03)
-        m.put(m.one("swoosh"), 0.05, -10, 2.0)
-        m.put(m.one("knocker"), 0.1, -13, 1.2, longest=0.2)
-    elif kind == "Shut":
-        m.put(m.one("slam"), 0.0, 0, 1.15, longest=0.5)
-        m.put(m.one("knocker"), 0.06, -9, 1.2, longest=0.2)
-    elif kind == "Clap":  # both, and whatever was between them
-        for k in range(2):
-            m.put(m.one("slam"), 0.012 * k, -1.5 * k, 1.35 + 0.15 * k, longest=1.0)
-        m.put(m.one("thud"), 0.0, 0, 1.5, longest=0.4)
-        m.put(m.one("chip"), 0.0, -7, 1.6, longest=0.15)
-        m.put(m.one("knocker"), 0.09, -9, 1.2, longest=0.3)
-        m.put(m.one("coins"), 0.12, -14, 1.0, longest=0.7)
-    elif kind == "Stamp":
-        m.put(m.one("thud"), 0.0, 0, 2.0, longest=0.6)
-        m.put(m.one("slam"), 0.0, -4, 2.2, hi=400, longest=0.7)
-        m.put(m.one("rubble"), 0.02, -6, 1.2, longest=0.7)
-    elif kind == "Fall":  # three tons lying down at once
-        for k in range(3):
-            m.put(m.one("thud"), 0.02 * k, 0 - k, 2.3 - 0.2 * k, longest=0.9)
-        m.put(m.one("fall"), 0.0, -1, 2.0, hi=2500, longest=1.6)
-        for k in range(5):
-            m.put(m.one("rubble"), 0.02 + 0.22 * k, -2 - 2 * k, 1.5 - 0.1 * k, longest=1.3)
-        for k in range(2):
-            m.put(m.one("slam"), 0.05 + 0.14 * k, -4, 1.4, longest=0.8)
-        for k in range(3):
-            m.put(m.one("coins"), 0.35 + 0.5 * k, -9 - 2 * k, 1.0, longest=1.2)
-        for k in range(8):
-            m.put(m.one("chip"), 0.6 + 2.0 * r.uniform() ** 1.6, -13 - 4 * r.uniform(), 1.6, longest=0.15)
-    elif kind == "Death":  # the grind of it before that
-        m.put(m.one("grind"), 0.0, 0, 2.2, longest=1.5, swell=0.2)
-        m.put(m.one("rubble"), 0.35, -7, 1.3, longest=1.0, swell=0.1)
-        m.put(m.one("hinge"), 0.5, -5, 1.2, longest=1.0, swell=0.1)
-    elif kind == "Step":
-        m.put(m.one("thud"), 0.0, 0, 1.8, longest=0.5)
-        m.put(m.one("grind"), 0.05, -9, 1.8, longest=0.6)
-        m.put(m.one("rubble"), 0.0, -12, 1.3, longest=0.35)
-
-
 def hit(m, kind):
     r = m.rng
     if kind == "China":
@@ -251,13 +180,9 @@ def hit(m, kind):
         m.put(m.one("knock"), 0.0, -2, 1.2, longest=0.2)
         m.put(m.one("crack"), 0.0, 0, 1.1, longest=0.35)
         m.put(m.one("thud"), 0.0, -6, 0.9, longest=0.2)
-    elif kind == "Stone":
-        m.put(m.one("chip"), 0.0, 0, 1.15, longest=0.2)
-        m.put(m.one("thud"), 0.0, -7, 0.8, longest=0.15)
-        m.put(m.one("rubble"), 0.02, -9, 0.9, longest=0.3)
 
 
-MAKE = {"Clatter": clatter, "WidowFig": widow_fig, "Tollgate": tollgate, "Hit": hit}
+MAKE = {"Clatter": clatter, "WidowFig": widow_fig, "Hit": hit}
 
 
 def takes():
@@ -283,7 +208,7 @@ def make(raw, name, number):
     x = m.out[:min(np.nonzero(e > e.max() * 0.004)[0][-1] + 1, int(seconds * RATE))]
     x = v.settle(x, v.db(envelope(x, 25)[-1] / envelope(x, 25).max()))
     if kind != "Step" and who != "Hit":
-        x = v.room(x, m.rng, wet=0.22 if who == "Tollgate" else 0.10)
+        x = v.room(x, m.rng, wet=0.10)
     x = v.warm(x, 4.0 if "Clatter" in name or "China" in name else -2.0)
     tail = len(x) // 3  # a cup rings on for longer than anybody listens
     x[-tail:] *= np.linspace(1, 0, tail) ** 1.5
@@ -318,7 +243,7 @@ def main():
     page = v.SOUNDS / "CREDITS.txt"
     before, _, after = page.read_text(encoding="utf-8").partition(HEAD)
     _, _, after = after.partition("\n== ")
-    lines = [HEAD, "cues/Clatter_*/*.wav, cues/WidowFig_*/*.wav, cues/Tollgate_*/*.wav, cues/Hit_China|Hit_Wood|Hit_Stone/*.wav | cut, slowed and layered from the recordings",
+    lines = [HEAD, "cues/Clatter_*/*.wav, cues/WidowFig_*/*.wav, cues/Hit_China|Hit_Wood/*.wav | cut, slowed and layered from the recordings",
              "below (Freesound, through the FSD50K data set, E. Fonseca et al., https://zenodo.org/records/4060432) and from those of the three other monsters above"]
     lines += ["%s | %s | %s | %s" % (q["what"], q["author"], q["licence"], q["page"]) for q in json.loads(LIST.read_text(encoding="utf-8"))["recordings"].values()]
     page.write_text(before.rstrip() + "\n\n" + "\n".join(lines) + "\n" + ("\n== " + after if after else ""), encoding="utf-8")

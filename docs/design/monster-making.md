@@ -30,6 +30,6 @@ light on that bone, and `ASimAnimalActor::DrawLamp` turns both out while it stri
 
 ## Hard ones
 
-The Clatter, the Widow Fig and the Tollgate: `pieces.py` builds a body from pieces that never bend, `made_of.py` is its glazes, bark and stone, `acts_hard.py` its movements, `show_hard.py` its
+The Clatter and the Widow Fig: `pieces.py` builds a body from pieces that never bend, `made_of.py` is its glazes and bark, `acts_hard.py` its movements, `show_hard.py` its
 pictures. Differences: each piece hangs on one bone, whole (`body.py` does this by itself when a shape has no flesh); movement has the stuff in it, so china ticks from hold to hold, wood comes
-round late, stone stops dead. A door between two walking legs needs its clearance measured on the triangles, bones alone are too thin.
+round late.

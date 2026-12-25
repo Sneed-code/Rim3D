@@ -22,16 +22,15 @@ Nothing is saved for this: whether it should be here follows from the clock, and
 | the Undertow | 12 | 400 | 12 | 21 to 5, out of the water |
 | the Clatter | 8 | 250 | 12 | 20 to 4, from the edge, three to five |
 | the Widow Fig | 14 | 420 | 18 | any, lies in wait among trees |
-| the Tollgate | 16 | 500 | 18 | any, lies in wait across a track or open ground |
 
 `haunt.count` ([3, 5]) and `haunt.pointsEach`: a pack, bigger with the colony's points.
 
 ## Lying in wait (`race.ambush`)
 
-`{"where": "trees" or "track", "range": 4.2, "seconds": 0.5, "room": 2, "nearest": 22, "furthest": 70, "days": 3}`
+`{"where": "trees" or "open", "range": 4.2, "seconds": 0.5, "room": 2, "nearest": 22, "furthest": 70, "days": 3}`
 
 - It is put `nearest` to `furthest` metres from everyone, with `room` free cells round it, where one can walk to. `trees`: with trunks round it, the more the better.
-  `track`: on firm ground (a road, a floor) if there is any, else as near as may be. With no such place it does not come.
+  `open`: on firm ground (a road, a floor) if there is any, else as near as may be. With no such place it does not come.
 - It stands dead still (`Lurker`; drawn as the first picture of its Idle) and nobody shoots at it. Whoever comes within `range`, a raider or trader as soon as a colonist, wakes it
   after `seconds`; so does any wound. From then on it hunts as others do.
 - Not found for `days`, and nobody within 45 m, it goes.
