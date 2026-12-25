@@ -547,6 +547,25 @@ struct ThingView {
         float held = 0.0f;      // ...and this far up from the ground into them, 0 to 1
     };
     Flying flying;
+    // Running on walls and roofs (docs/design/wall-running.md); z is where its feet are.
+    struct OnWall {
+        uint8_t move = 0;       // WallMove: 0 on the ground like anybody else, 1 running, 2 leaping
+        int step = 0;           // steps in it, of...
+        int steps = 0;          // ...a leap's length
+        bool strikes = false;   // the leap is at somebody
+        float upX = 0.0f;       // away from what it runs on
+        float upY = 0.0f;
+        float upZ = 1.0f;
+        float aheadX = 1.0f;    // where its nose points
+        float aheadY = 0.0f;
+        float aheadZ = 0.0f;
+        float vx = 0.0f;        // metres a second
+        float vy = 0.0f;
+        float vz = 0.0f;
+        int sinceStrike = -1;   // steps since it came down on somebody; -1 when that is long ago
+    };
+    OnWall wall;
+    bool lurks = false;  // a monster that stands in wait, dead still (docs/design/haunts.md)
     // Under a glider or a parachute, or falling before it opens (docs/design/gliders.md); z is where its feet are.
     struct Gliding {
         bool on = false;

@@ -56,6 +56,7 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/WallRun.h"
 #include "ColonySim/Airdrop.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/GlideWay.h"
@@ -5054,6 +5055,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         convoys_->follow();  // pack animals and wagons behind whoever leads them
     }
     { SimLap lap(profile_, "flight"); flight_->step(rng_); }  // creatures on their own wings (flight.md)
+    { SimLap lap(profile_, "wallRun"); walls_->step(rng_); }  // creatures on walls and roofs (wall-running.md)
     airdrop_->step();  // troops out of the craft overhead
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
@@ -6227,6 +6229,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.z = glide->z;
             } else if (flight_->aloft(entity)) {
                 view.z = reg.get<Flight>(entity).z;
+            } else if (walls_->running(entity)) {
+                view.z = reg.get<WallRunner>(entity).at.z;
             } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
                 view.perched = true;
                 view.z = perch->z;
@@ -6993,6 +6997,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
             }
         }
         showFlight(entity, view);
+        showWallRun(entity, view);
+        view.lurks = haunts_->lurks(entity);
         showGlide(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
             view.grabStep = thrown_->aboard(entity) != kNoEntity ? 0 : grab->step;  // with them aboard its grab is over: it runs
@@ -8248,6 +8254,8 @@ uint64_t Sim::stateHash() const {
         riding_->hashThing(e, h);
         thrown_->hashThing(e, h);
         flight_->hashThing(e, h);
+        walls_->hashThing(e, h);
+        haunts_->hashThing(e, h);
         glide_->hashThing(e, h);
         workFlights_->hashThing(e, h);
         health_->hashWings(e, h);

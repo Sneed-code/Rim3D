@@ -4,8 +4,10 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Hunter.h"
 #include "ColonySim/Map.h"
@@ -152,21 +154,69 @@ bool HauntSystem::come(const Def& incident, IncidentFiring& f) {
     if (wish != nullptr && wish->hasCell && map_.inBounds(wish->cell) && map_.walkable(wish->cell)) {
         from = wish->cell;
         found = true;
+    } else if (monster.has("race.ambush")) {
+        found = waitingPlace(monster, goal, pick, from);
     } else if (monster.text("race.haunt.from") == "water") {
         found = waterNear(goal, kHauntWaterReach, kHauntWaterClear, pick, from);
     } else {
         found = edge(goal, pick, wish != nullptr ? wish->edge : -1, from);
     }
     if (!found) {
-        f.error = monster.text("race.haunt.from") == "water" ? "there is no water near the colony for it to come out of" : "it finds no way in";
+        f.error = monster.text("race.haunt.from") == "water" ? "there is no water near the colony for it to come out of" : "it finds no way in, or no place to wait";
         return false;
     }
-    const Entity made = things_.spawn(id, from);
-    if (made == kNoEntity) {
+    // Several come together: more of them the bigger the colony (`haunt.count`, `haunt.pointsEach`).
+    int many = 1;
+    if (incident.count("haunt.count") >= 2) {
+        const int least1 = static_cast<int>(incident.numberAt("haunt.count", 0, 1.0));
+        const int most = static_cast<int>(incident.numberAt("haunt.count", 1, 1.0));
+        many = std::clamp(static_cast<int>(f.points / std::max(1.0f, static_cast<float>(incident.number("haunt.pointsEach", 150.0)))), least1, std::max(least1, most));
+    }
+    const FactionId side = raids_.factionId(incident.text("faction"));
+    int came = 0;
+    for (int ring = 0; ring <= 4 && came < many; ++ring) {
+        for (int dy = -ring; dy <= ring && came < many; ++dy) {
+            for (int dx = -ring; dx <= ring && came < many; ++dx) {
+                const CellPos c{from.x + dx, from.y + dy, 0};
+                if (std::max(std::abs(dx), std::abs(dy)) != ring || !map_.inBounds(c) || !map_.walkable(c) || (ring > 0 && !map_.regions().canReach(c, from))) {
+                    continue;
+                }
+                const Entity made = things_.spawn(id, c);
+                if (made == kNoEntity) {
+                    continue;
+                }
+                ++came;
+                if (monster.has("race.ambush")) {
+                    Lurker lurker;
+                    lurker.until = time_.seconds + static_cast<int64_t>(monster.number("race.ambush.days", 2.0) * static_cast<double>(kSecondsPerDay));
+                    lurker.side = side;
+                    reg.emplace_or_replace<Lurker>(made, lurker);
+                    if (Posture* posture = reg.try_get<Posture>(made)) {  // it faces the way they will come
+                        const float gx = hauntMiddle(goal.x) - hauntMiddle(c.x);
+                        const float gy = hauntMiddle(goal.y) - hauntMiddle(c.y);
+                        const float n = std::max(0.01f, std::hypot(gx, gy));
+                        posture->facingX = gx / n;
+                        posture->facingY = gy / n;
+                    }
+                } else {
+                    rouse(made, side, goal);
+                }
+            }
+        }
+    }
+    if (came == 0) {
         f.error = "there is no room for it";
         return false;
     }
-    reg.emplace_or_replace<Faction>(made, Faction{raids_.factionId(incident.text("faction"))});
+    f.text = incident.text("text");
+    f.hasCell = incident.flag("haunt.seen");  // some let themselves be seen coming
+    f.cell = from;
+    return true;
+}
+
+void HauntSystem::rouse(Entity made, FactionId side, CellPos goal) {
+    entt::registry& reg = things_.registry();
+    reg.emplace_or_replace<Faction>(made, Faction{side});
     Fighter& fighter = fighters_.enlist(made, "hunting");
     fighter.advances = true;
     fighter.hasGoal = true;
@@ -174,13 +224,136 @@ bool HauntSystem::come(const Def& incident, IncidentFiring& f) {
     Hunter hunter;
     hunter.aloneSince = std::max<int64_t>(1, time_.seconds);
     reg.emplace_or_replace<Hunter>(made, hunter);
-    f.text = incident.text("text");
-    f.hasCell = incident.flag("haunt.seen");  // some let themselves be seen coming
-    f.cell = from;
+}
+
+bool HauntSystem::waitingPlace(const Def& monster, CellPos near, uint64_t pick, CellPos& out) const {
+    const std::vector<std::pair<float, float>> people = hauntPeople(things_.registry(), fighters_);
+    const bool trees = monster.text("race.ambush.where") == "trees";
+    const int room = static_cast<int>(std::ceil(monster.number("race.ambush.room", 2.0)));
+    const float least = static_cast<float>(monster.number("race.ambush.nearest", 24.0));
+    const int most = static_cast<int>(monster.number("race.ambush.furthest", 60.0));
+    std::vector<std::pair<float, CellPos>> spots;
+    for (int dy = -most; dy <= most; dy += 3) {
+        for (int dx = -most; dx <= most; dx += 3) {
+            const CellPos c{near.x + dx, near.y + dy, 0};
+            if (dx * dx + dy * dy > most * most || !map_.inBounds(c)) {
+                continue;
+            }
+            const bool clear = std::none_of(people.begin(), people.end(), [&](const std::pair<float, float>& p) {
+                return std::hypot(p.first - hauntMiddle(c.x), p.second - hauntMiddle(c.y)) < least;
+            });
+            if (!clear) {
+                continue;
+            }
+            bool fits = true;
+            float low = 1.0e9f;
+            float high = -1.0e9f;
+            int trunks = 0;
+            const int look = trees ? 8 : room;
+            for (int qy = -look; qy <= look && fits; ++qy) {
+                for (int qx = -look; qx <= look && fits; ++qx) {
+                    const CellPos q{c.x + qx, c.y + qy, 0};
+                    if (!map_.inBounds(q)) {
+                        fits = false;
+                    } else if (std::max(std::abs(qx), std::abs(qy)) <= room) {
+                        fits = map_.walkable(q) && map_.obstacleDm(q) == 0 && !map_.hasTrunk(q) && map_.roof(q) == Roof::None &&
+                               map_.buildingAt(q) == kNoEntity && map_.waterDepthAt(hauntMiddle(q.x), hauntMiddle(q.y)) < 0.05f;
+                        low = std::min(low, map_.groundHeight(q));
+                        high = std::max(high, map_.groundHeight(q));
+                    } else {
+                        trunks += map_.hasTrunk(q) ? 1 : 0;
+                    }
+                }
+            }
+            if (!fits || high - low > 0.8f || !map_.regions().canReach(c, near)) {
+                continue;
+            }
+            // Among trees, the thicker the better; across a track, or else wherever is nearest their way out.
+            const float d = std::hypot(static_cast<float>(dx), static_cast<float>(dy));
+            const float worth = trees ? static_cast<float>(std::min(trunks, 9)) * 6.0f - 0.2f * d : (map_.firm(c) ? 60.0f : 0.0f) - d;
+            if (!trees || trunks >= 2) {
+                spots.emplace_back(-worth, c);
+            }
+        }
+    }
+    if (spots.empty()) {
+        return false;
+    }
+    std::stable_sort(spots.begin(), spots.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    out = spots[pick % std::min<size_t>(spots.size(), 10)].second;
     return true;
 }
 
+bool HauntSystem::lurks(Entity e) const {
+    return things_.registry().valid(e) && things_.registry().all_of<Lurker>(e);
+}
+
+void HauntSystem::wake(Entity e) {
+    entt::registry& reg = things_.registry();
+    if (!lurks(e) || !reg.all_of<Position>(e)) {
+        return;
+    }
+    const FactionId side = reg.get<Lurker>(e).side;
+    reg.remove<Lurker>(e);
+    rouse(e, side, cellOf(reg.get<Position>(e)));
+    fighters_.replan(e);
+}
+
+// Those that wait: whoever comes within `race.ambush.range` wakes one, and so does a wound.
+void HauntSystem::lookAbout() {
+    entt::registry& reg = things_.registry();
+    std::vector<Entity> waiting;
+    for (const auto [e, lurker] : reg.view<Lurker>().each()) {
+        (void)lurker;
+        waiting.push_back(e);
+    }
+    std::sort(waiting.begin(), waiting.end());
+    for (const Entity e : waiting) {
+        if (!things_.spawned(e) || !reg.all_of<Health, Position, Thing>(e) || reg.get<Health>(e).dead) {
+            reg.remove<Lurker>(e);
+            continue;
+        }
+        Lurker& lurker = reg.get<Lurker>(e);
+        if (!reg.get<Health>(e).injuries.empty()) {
+            wake(e);
+            continue;
+        }
+        if (lurker.wakes != 0) {
+            if (time_.seconds >= lurker.wakes) {
+                wake(e);
+            }
+            continue;
+        }
+        const Def& def = defs_.get(reg.get<Thing>(e).def);
+        const Position at = reg.get<Position>(e);
+        const float range = static_cast<float>(def.number("race.ambush.range", 4.0));
+        float nearest = 1.0e9f;
+        for (const auto [other, thing, pos] : reg.view<const Thing, const Position>().each()) {
+            // Anybody at all: a raider or a trader as soon as one of the colony. Animals know better than to come near.
+            if (other != e && thing.category == ThingCategory::Pawn && pos.level == 0 && !reg.any_of<Animal, Lurker>(other) && things_.spawned(other) &&
+                !health_.incapacitated(other) && fighters_.factionOf(other) != lurker.side) {
+                nearest = std::min(nearest, std::hypot(pos.x - at.x, pos.y - at.y));
+            }
+        }
+        if (nearest <= range) {
+            lurker.wakes = time_.seconds + std::max<int64_t>(1, std::lround(def.number("race.ambush.seconds", 0.4) * static_cast<double>(kStepsPerRealSecondAt1x)));
+        } else if (time_.seconds > lurker.until && nearest > 45.0f) {
+            raids_.leaveMap(e);
+        }
+    }
+}
+
+void HauntSystem::hashThing(Entity e, StateHasher& h) const {
+    if (const Lurker* lurker = things_.registry().try_get<Lurker>(e)) {
+        h.add(lurker->until);
+        h.add(lurker->wakes);
+    }
+}
+
 void HauntSystem::step() {
+    if (time_.seconds % 5 == 0) {
+        lookAbout();
+    }
     if (time_.seconds % kHauntEvery != 0) {
         return;
     }

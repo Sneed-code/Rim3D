@@ -7,6 +7,7 @@
 #include "ColonySim/Falls.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/WallRun.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/GlideWay.h"
 #include "ColonySim/Health.h"
@@ -140,6 +141,11 @@ void Sim::setUpFlight() {
     glide_->setTrees(trees);
     health_->setWings([this](Entity pawn) { return flight_->wingShare(pawn); });
     fighters_->setFlight(flight_.get(), &rng_);
+    walls_ = std::make_unique<WallRunSystem>(*things_, map_, *combat_, *health_, *parkour_, *plants_, *thrown_, *defs_, time_);
+    walls_->setEventLog(&events_);
+    walls_->setPitchedRoofs(pitchedRoofs_.get());
+    walls_->setLanded([this](Entity pawn, Entity prey) { fighters_->landedOn(pawn, prey); });
+    fighters_->setWallRun(walls_.get());
     jobs_->addWay(flight_.get());
     glideWay_ = std::make_unique<GlideWay>(*things_, map_, *glide_);
     jobs_->addWay(glideWay_.get());
@@ -253,6 +259,32 @@ void Sim::showFlight(Entity entity, ThingView& view) const {
     fly.blow = static_cast<uint8_t>(wing->blow);
     const int64_t since = time_.steps - wing->blowAt;
     fly.sinceBlow = wing->blowAt >= 0 && since < 60 ? static_cast<int>(since) : -1;
+}
+
+void Sim::showWallRun(Entity entity, ThingView& view) const {
+    const WallRunner* w = walls_->of(entity);
+    if (w == nullptr) {
+        return;
+    }
+    ThingView::OnWall& wall = view.wall;
+    const int64_t since = time_.steps - w->landedAt;
+    wall.sinceStrike = w->landedAt >= 0 && since < 60 ? static_cast<int>(since) : -1;
+    if (w->move == WallMove::Ground) {
+        return;
+    }
+    wall.move = static_cast<uint8_t>(w->move);
+    wall.step = w->step;
+    wall.steps = w->move == WallMove::Leap ? w->leapSteps : 0;
+    wall.strikes = w->move == WallMove::Leap && w->strikes;
+    wall.upX = w->at.nx;
+    wall.upY = w->at.ny;
+    wall.upZ = w->at.nz;
+    wall.aheadX = w->fx;
+    wall.aheadY = w->fy;
+    wall.aheadZ = w->fz;
+    wall.vx = w->vx;
+    wall.vy = w->vy;
+    wall.vz = w->vz;
 }
 
 void Sim::applyGliderCommand(const GliderCommand& command, uint64_t id) {

@@ -458,3 +458,9 @@ CLIPS = {
                  "Roar": (tow_roar, 2.2), "Death": (tow_die, 2.8)},
 }
 GO = {"PorchLight": porch_go, "Cradle": cradle_go, "Undertow": tow_go}
+
+import acts_hard  # noqa: E402
+
+acts_hard.key, acts_hard.jerk = key, jerk
+CLIPS.update(acts_hard.CLIPS)
+GO.update(acts_hard.GO)

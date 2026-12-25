@@ -784,6 +784,9 @@ void FighterSystem::step() {
         if (flight_ != nullptr && flyStep(pawn, f)) {
             continue;  // on the wing, or about to be (flight.md)
         }
+        if (walls_ != nullptr && wallStep(pawn, f)) {
+            continue;  // running up something, or over it (wall-running.md)
+        }
         if (reg.all_of<Rider>(pawn) && rideStep(pawn, f)) {
             continue;  // from the saddle, the wheel or a seat (riding.md)
         }

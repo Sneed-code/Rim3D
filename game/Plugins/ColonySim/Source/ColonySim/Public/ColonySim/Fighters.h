@@ -40,6 +40,7 @@ struct Flight;
 struct FlightSpec;
 class StateHasher;
 class Things;
+class WallRunSystem;
 class Weather;
 struct GameTime;
 
@@ -384,6 +385,11 @@ public:
         flight_ = flight;
         flyRng_ = rng;
     }
+    // Wall running (docs/design/wall-running.md, FighterWalls.cpp): a fighter that runs on walls comes over them.
+    void setWallRun(WallRunSystem* walls) { walls_ = walls; }
+    uint64_t wallRunCount() const { return wallRuns_; }
+    // Whether somebody a pawn comes down on goes down under it (def `pounce`).
+    void landedOn(Entity pawn, Entity target) { landPounce(pawn, target); }
     // The world seed, for each fighter's own roll of how bold it is (team play).
     void setSeed(uint64_t seed) { seed_ = seed; }
     // How bold `pawn` is, 0 to 1 (team play): side, traits, skill and its own roll.
@@ -596,6 +602,8 @@ private:
     // FighterRiding.cpp: a fighter on a mount. False when it is on foot (or has just got off): the plan on foot goes on.
     // On its own wings (FighterFlight.cpp): a step of a flyer's fight; false for one that is on its feet and stays there.
     bool flyStep(Entity pawn, Fighter& f);
+    // Off its feet on the walls (FighterWalls.cpp): true while they have it.
+    bool wallStep(Entity pawn, Fighter& f);
     void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
     bool flyRest(Entity pawn);
     bool flyArmed(Entity pawn, const FlightSpec& spec) const;
@@ -687,6 +695,8 @@ private:
     MeleeSystem* melee_ = nullptr;
     RidingSystem* riding_ = nullptr;
     FlightSystem* flight_ = nullptr;
+    WallRunSystem* walls_ = nullptr;
+    uint64_t wallRuns_ = 0;
     Rng* flyRng_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     DangerMaps* danger_ = nullptr;

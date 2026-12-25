@@ -1,9 +1,10 @@
 """Makes the game's body out of a shape (docs/design/monster-making.md): a light mesh, one picture sheet for the skin and one for the
 hard parts, its skeleton and skin weights.
 
-  python3 tools/monsters/body.py <PorchLight|Cradle|Undertow> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--no-bake]
+  python3 tools/monsters/body.py <who> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--hard-sheet 2048] [--hard-tris 0] [--no-bake]
 
-Writes Body.npz and T_<name>_*.png beside it. The skeleton comes with the shape (sculpt.py), so any new monster goes through here as it is."""
+Writes Body.npz and T_<name>_*.png beside it. The skeleton comes with the shape (sculpt.py), so any new monster goes through here as it is.
+One made of hard pieces (pieces.py) is stiff where they are: each point goes with the bone its piece hangs on. Without a skin, its most common piece stands in for one."""
 import argparse
 import os
 import sys
@@ -17,16 +18,29 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import look  # noqa: E402
+import made_of  # noqa: E402
 
 P = argparse.ArgumentParser()
 P.add_argument("who"), P.add_argument("folder"), P.add_argument("--sheet", type=int, default=4096), P.add_argument("--tris", type=int, default=60000)
-P.add_argument("--no-bake", action="store_true")
+P.add_argument("--no-bake", action="store_true"), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
 A = P.parse_args()
 G = np.load(A.folder + "/Shape.npz")
 NAME = [str(n) for n in G["names"]]
 HEAD, TAIL, SIZE, SOFT = G["head"].astype(float), G["tail"].astype(float), G["size"].astype(float), G["soft"].astype(float)
 KINDS = [str(k) for k in G["kinds"]]
 MARKS = ["M_" + str(m) for m in G["marks"]]
+STIFF = A.who in made_of.SKIN and "B" in G.files or "P" not in G.files      # hard pieces, not flesh
+G = {k: G[k] for k in G.files}
+MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else look.hard(k)
+if "P" not in G:
+    top = max(KINDS, key=lambda k: len(G[f"H_{k}_F"]))
+    KINDS.remove(top)
+    G["P"], G["F"], MARKS = G[f"H_{top}_P"], G[f"H_{top}_F"], [k[len(f"H_{top}_"):] for k in G if k.startswith(f"H_{top}_M_")]
+    G.update({k: G[f"H_{top}_{k}"] for k in MARKS})
+    G["PI"], G["PW"] = G[f"H_{top}_I"], G[f"H_{top}_W"]
+    SKIN = made_of.HARD[top]
+else:
+    SKIN = made_of.SKIN.get(A.who) or look.SKIN[A.who]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 
@@ -39,12 +53,12 @@ def stood(p):
     return q
 
 
-def made(name, p, f, mat, marks=()):
+def made(name, p, f, mat, marks=(), of=""):
     me = bpy.data.meshes.new(name)
     me.from_pydata(p.tolist(), [], [[int(i) for i in q if i >= 0] for q in f])
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     for k in marks:
-        me.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", G[k].astype(np.float32))
+        me.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", G[of + k].astype(np.float32))
     me.materials.append(mat)
     o = bpy.data.objects.new(name, me)
     SC.collection.objects.link(o)
@@ -63,12 +77,12 @@ def arrays(o):
 
 # ---- a lighter mesh: the triangles go where things are thin ----
 HP = stood(G["P"])
-high = made("high", HP, G["F"], look.SKIN[A.who](), MARKS)
+high = made("high", HP, G["F"], SKIN(), MARKS)
 thin = [i for i in range(len(NAME)) if SIZE[i].min() < 0.024]
 spots = np.concatenate([HEAD[thin] * (1 - t) + TAIL[thin] * t for t in np.linspace(0, 1, 5)])
 keep = np.clip(1.2 - cKDTree(spots).query(HP)[0] / 0.05, 0, 1) * 0.6 + 0.15
 for k in ("M_lips", "M_lip", "M_gum", "M_tongue", "M_fungus", "M_pane"):
-    if k in G.files:
+    if k in G:
         keep = np.maximum(keep, 0.15 + 0.35 * np.clip(G[k], 0, 1))
 less = high.vertex_groups.new(name="keep")
 for lvl in range(1, 21):
@@ -76,18 +90,31 @@ for lvl in range(1, 21):
     if len(sel):
         less.add(sel.tolist(), lvl / 20, "REPLACE")
 mod = high.modifiers.new("less", "DECIMATE")
-mod.ratio, mod.vertex_group, mod.vertex_group_factor, mod.use_collapse_triangulate = A.tris / len(G["F"]), "keep", 2.0, True
+mod.ratio, mod.vertex_group, mod.vertex_group_factor, mod.use_collapse_triangulate = min(1.0, A.tris / (len(G["F"]) if G["F"].shape[1] == 3 else int((G["F"] >= 0).sum()) - 2 * len(G["F"]))), "keep", 2.0, True
 lowP, lowF = arrays(high)
 high.modifiers.remove(mod)
 print("skin", len(G["F"]), "->", len(lowF), "triangles")
-hards = [made(k, stood(G[f"H_{k}_P"]), G[f"H_{k}_F"], look.hard(k)) for k in KINDS]
-hp, hf, hb, hn, n, parts = [], [], [], [], 0, 0
+hards = [made(k, stood(G[f"H_{k}_P"]), G[f"H_{k}_F"], MADE(k), [m[len(f"H_{k}_"):] for m in G if m.startswith(f"H_{k}_M_")], f"H_{k}_") for k in KINDS]
+hp, hf, hb, hn, hw, n, parts = [], [], [], [], [], 0, 0
 for k, o in zip(KINDS, hards):
     p, f = arrays(o)
-    hp.append(p), hf.append(f + n), hb.append(G[f"H_{k}_B"]), hn.append(G[f"H_{k}_N"] + parts)
+    b, own, hold = G[f"H_{k}_B"], G[f"H_{k}_N"], np.zeros((len(p), len(NAME)), np.float32)
+    if f"H_{k}_W" in G:                                    # it says itself how it hangs
+        for q in range(4):
+            np.add.at(hold, (np.arange(len(p)), G[f"H_{k}_I"][:, q].astype(int)), G[f"H_{k}_W"][:, q])
+    if A.hard_tris and len(f) > 3000:                       # small things there are thousands of
+        all_ = sum(int((G[f"H_{i}_F"] >= 0).sum()) - 2 * len(G[f"H_{i}_F"]) for i in KINDS)
+        fewer = o.modifiers.new("less", "DECIMATE")
+        fewer.ratio, fewer.use_collapse_triangulate = min(1.0, A.hard_tris / all_), True
+        q, f = arrays(o)
+        o.modifiers.remove(fewer)
+        near = cKDTree(p).query(q)[1]
+        p, b, own, hold = q, b[near], own[near], hold[near]
+    hp.append(p), hf.append(f + n), hb.append(b), hn.append(own + parts), hw.append(hold)
     n += len(p)
     parts += int(G[f"H_{k}_N"].max()) + 1
-hardP, hardF, hardB, hardN = (np.concatenate(q) for q in (hp, hf, hb, hn))
+hardP, hardF, hardB, hardN, hardW = (np.concatenate(q) for q in (hp, hf, hb, hn, hw))
+HARD_SHEET = A.hard_sheet or A.sheet // 2
 
 
 def unwrap(p, f, size, pad):
@@ -104,7 +131,7 @@ def unwrap(p, f, size, pad):
 
 
 sm, sf, suv = unwrap(lowP, lowF, A.sheet, 6)
-km, kf, kuv = unwrap(hardP, hardF, A.sheet // 2, 3)
+km, kf, kuv = unwrap(hardP, hardF, HARD_SHEET, 3)
 
 
 # ---- weights: nearest bone, then let run over the skin as far as the joint there is soft ----
@@ -163,13 +190,25 @@ def four(w):
     return order.astype(np.int32), (v / v.sum(1, keepdims=True)).astype(np.float32)
 
 
-W = weigh(lowP.astype(float), lowF)
+if STIFF:
+    near = cKDTree(HP).query(lowP)[1]
+    W = np.zeros((len(lowP), len(NAME)))
+    if "PW" in G:
+        for q in range(4):
+            np.add.at(W, (np.arange(len(lowP)), G["PI"][near, q].astype(int)), G["PW"][near, q])
+    else:
+        # A triangle goes with one block, so no point is shared by two.
+        W[np.arange(len(lowP)), G["B"][near]] = 1
+else:
+    W = weigh(lowP.astype(float), lowF)
 KW = np.zeros((len(hardP), len(NAME)))
 tree = cKDTree(lowP)
 for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends; long soft things go with the skin they hang on
     at = np.nonzero(hardN == q)[0]
     b = hardB[at[0]]
-    if b >= 0:
+    if hardW[at[0]].any():
+        KW[at] = hardW[at]
+    elif b >= 0:
         KW[at, b] = 1
     else:
         far, i = tree.query(hardP[at])
@@ -178,7 +217,7 @@ I0, V0 = four(W)
 I1, V1 = four(KW)
 np.savez_compressed(A.folder + "/Body.npz", names=NAME, parents=G["parents"], head=HEAD.astype(np.float32), tail=TAIL.astype(np.float32), size=SIZE.astype(np.float32), legs=G["legs"],
                     P=np.concatenate([lowP[sm], hardP[km]]), F=np.concatenate([sf, kf + len(sm)]), UV=np.concatenate([suv, kuv]).astype(np.float32), slot=np.r_[np.zeros(len(sf), np.int32), np.ones(len(kf), np.int32)],
-                    I=np.concatenate([I0[sm], I1[km]]), W=np.concatenate([V0[sm], V1[km]]), **{k: G[k] for k in G.files if k.endswith("_at")})
+                    I=np.concatenate([I0[sm], I1[km]]), W=np.concatenate([V0[sm], V1[km]]), **{k: G[k] for k in G if k.endswith("_at")})
 print(len(NAME), "bones,", len(sf), "+", len(kf), "triangles", flush=True)
 if A.no_bake:
     sys.exit()
@@ -213,7 +252,7 @@ def bake(srcs, low, node, tag, size, far):
     bpy.context.view_layer.objects.active = low
     glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
-        if what == "Metal" and "brass" not in [s.name for s in srcs] or what == "Glow" and not glows:
+        if what == "Metal" and not {"brass", "gold", "bronze"} & {s.name for s in srcs} or what == "Glow" and not glows:
             continue
         side = size // 2 if what in ("AO", "Glow") else size
         im = bpy.data.images.new(f"{tag}_{what}", side, side, float_buffer=what == "Normal")
@@ -254,4 +293,4 @@ low, node = flat("Low_Skin", lowP[sm], sf, suv)
 bake([high], low, node, "Skin", A.sheet, 0.008)
 low.hide_render = True
 kit, node = flat("Low_Hard", hardP[km], kf, kuv)
-bake(hards, kit, node, "Hard", A.sheet // 2, 0.0006)
+bake(hards, kit, node, "Hard", HARD_SHEET, 0.0006)

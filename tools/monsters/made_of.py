@@ -204,3 +204,4 @@ def rootlet():
 
 SKIN = {"Tollgate": gate_stone, "WidowFig": fig_root}
 HARD = {"china": china, "gold": gold, "dust": dust, "leaf": leaf, "fig": fig, "wood": old_wood, "bronze": bronze, "rootlet": rootlet}
+WHO = ("Clatter", "WidowFig", "Tollgate")

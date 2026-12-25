@@ -182,23 +182,23 @@ def leaf(at, way, face, long, bone_, old):
     x = unit(np.cross(d, face))
     n = np.cross(x, d)
     pts, px, py = [], [], []
-    for i, (t, w) in enumerate(((0.0, 0.02), (0.16, 0.02), (0.36, 0.23), (0.62, 0.27), (0.86, 0.15), (1.05, 0.0))):
+    for i, (t, w) in enumerate(((0.0, 0.015), (0.30, 0.20), (0.68, 0.25), (1.05, 0.0))):
         for q in (-1, 0, 1):
             pts.append(V(at) + d * long * t + x * q * w * long + n * long * (0.10 * abs(q) * (w > 0.1) - 0.24 * t * t))
             px.append(q), py.append(t)
-    f = [(i * 3 + j, i * 3 + j + 1, i * 3 + j + 4, i * 3 + j + 3) for i in range(5) for j in range(2)]
+    f = [(i * 3 + j, i * 3 + j + 1, i * 3 + j + 4, i * 3 + j + 3) for i in range(3) for j in range(2)]
     K.put("leaf", pts, f, bone_, {"px": px, "py": py, "make": old})
 
 
 for at, d, b in ENDS:
-    for _ in range(4 if R.random() < 0.6 else 3):
+    for _ in range(3):
         g = R.uniform(0, TAU)
         out = unit(d * 0.7 + V((math.cos(g), math.sin(g), R.uniform(-0.45, 0.5))))
         leaf(at, out, unit(V((R.gauss(0, 0.35), R.gauss(0, 0.35), 1))), R.uniform(0.13, 0.225), b, R.random())
     if R.random() < 0.30:
         c = at + V((R.uniform(-0.02, 0.02), R.uniform(-0.02, 0.02), -0.022))
         r = R.uniform(0.011, 0.017)
-        K.turned_piece("fig", c + V((0, 0, r)), c - V((0, 0, r * 1.1)), [(0, 0.0), (0.08, r * 0.45), (0.3, r * 0.92), (0.6, r), (0.85, r * 0.62), (1, 0.0)], b, 8)
+        K.turned_piece("fig", c + V((0, 0, r)), c - V((0, 0, r * 1.1)), [(0, 0.0), (0.08, r * 0.45), (0.3, r * 0.92), (0.6, r), (0.85, r * 0.62), (1, 0.0)], b, 6)
 rng = np.random.default_rng(3)
 for i in range(34):                                                         # roots that have not reached the ground yet
     at, d, b = ENDS[R.randrange(len(ENDS))]

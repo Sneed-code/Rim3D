@@ -25,6 +25,7 @@
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/WorkFlights.h"
+#include "ColonySim/WallRun.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -180,6 +181,9 @@ float rideLift(const entt::registry& reg, Entity pawn) {
     }
     if (const Flight* flight = reg.try_get<Flight>(pawn); flight != nullptr && flight->phase != FlightPhase::Ground) {
         return flight->lift;  // on the wing (flight.md)
+    }
+    if (const WallRunner* w = reg.try_get<WallRunner>(pawn); w != nullptr && w->move != WallMove::Ground) {
+        return w->lift;  // on a wall (wall-running.md)
     }
     if (const Gliding* glide = reg.try_get<Gliding>(pawn)) {
         return glide->lift;  // under a glider (gliders.md)
