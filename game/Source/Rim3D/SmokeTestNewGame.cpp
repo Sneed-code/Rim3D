@@ -696,6 +696,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		const TCHAR* Name;
 		bool bFemale;
 		float Orbit;
+		const TCHAR* Face = nullptr;  // a face from the list, with every MetaHuman box ticked besides
 	};
 	static const FMhMeshShot MhMeshShots[] = {
 		{TEXT("woman_front"), true, 0.0f},
@@ -704,6 +705,10 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{TEXT("man_front"), false, 0.0f},
 		{TEXT("man_three"), false, 40.0f},
 		{TEXT("man_side"), false, 80.0f},
+		// Every MetaHuman box at once with the mouth wide open (sneed 2026-12-25): the teeth stay in their jaws, no lining
+		// comes through the lips, and the eyes and hair sit right, on our own mesh and on the MetaHuman's.
+		{TEXT("woman_all"), true, 20.0f, TEXT("Astonished (MetaHuman)")},
+		{TEXT("man_all"), false, 20.0f, TEXT("Astonished (MetaHuman)")},
 	};
 	for (const FMhMeshShot& Shot : MhMeshShots)
 	{
@@ -737,10 +742,25 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Look.bFemale = Shot.bFemale;
 				Look.Values.Add(TEXT("mhEyes"), 1.0f);
 				Look.Values.Add(TEXT("mhMesh"), Mh ? 1.0f : 0.0f);
+				int32 Pick = INDEX_NONE;
+				if (Shot.Face)
+				{
+					Look.Values.Add(TEXT("mhFace"), 1.0f);
+					Look.Values.Add(TEXT("mhShapes"), 1.0f);
+					Look.Values.Add(TEXT("mhRig"), 1.0f);
+					for (int32 e = 0; e < CreatorPeople::ExpressionCount() && Pick == INDEX_NONE; ++e)
+					{
+						Pick = CreatorPeople::ExpressionLabel(e).Contains(Shot.Face) ? e : INDEX_NONE;
+					}
+					if (Pick == INDEX_NONE)
+					{
+						Fail(FString::Printf(TEXT("%s: no face \"%s\" in the list"), *PhaseName, Shot.Face));
+					}
+				}
 				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
 				Hud()->SetPeopleDistanceForTest(60.0f);
 				Hud()->SetPeopleOrbitForTest(Shot.Orbit);
-				Hud()->SetPeopleExpressionForTest(0, false);
+				Hud()->SetPeopleExpressionForTest(FMath::Max(Pick, 0), Pick != INDEX_NONE);
 			};
 			Phase.OnFrame = [=, this]()
 			{
@@ -797,6 +817,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 					Fail(FString::Printf(TEXT("%s: the MetaHuman body form should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
 				}
 				Hud()->SetPeopleOrbitForTest(0.0f);
+				Hud()->SetPeopleExpressionForTest(0, false);
 			};
 			Phases.Add(MoveTemp(Phase));
 		}

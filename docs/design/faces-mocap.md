@@ -44,6 +44,11 @@ and MetaHuman expressions; any mix of the three works.
 - **What**: each ARKit shape as MetaHuman's own face rig makes it, copied onto our MakeHuman head: `Face_MH_<curve>` on both
   creator bases (51 of the 52; MetaHuman's ARKit mapping has no `mouthClose`, which keeps the faceunits shape). The head
   mesh is still ours, so it always fits the skull, hair, gore, clothes and races; only how it moves changes.
+- **The mouth** (`tools/makehuman/mh_mouth.py`, 2026-12-25; run it after either generator below, on the shapes and the rig):
+  a fifth of our lower teeth had taken the MetaHuman's upper teeth's move, and the lining behind the lower lip came out
+  through the skin in a wide smile (a red patch, on the normal head too). Tooth rows now move as hard pieces and the
+  lining follows the skin in front of it. In the body build `carry_teeth` also undoes MakeHuman's own teeth fitting, which
+  made every tooth up to 14 mm longer with the jaw open, in all three sets of face shapes.
 - **How** (`tools/makehuman/mh_faceshapes.py`, run once in the cloud, output in Git as `assets/mh_faceshapes/<curve>.target`):
   MetaHuman's rig is read from one of Epic's MetaHuman DNA files (Ada, from the public MetaHuman-DNA-Calibration
   repository; `mh_dna.py` reads the file and evaluates the rig: controls, corrective expressions, 800+ joints, blend
