@@ -284,6 +284,7 @@ void ASimAnimalActor::FitToPose(float InArtScale)
 	// The mesh's bounds are in the file's other unit: grow them to the posed size so the body is not culled.
 	const double MeshSpan = FMath::Max(Model.Extent.X, Model.Extent.Y) * 2.0;
 	Body->SetBoundsScale(static_cast<float>(FMath::Clamp(MeshSpan > 0.01 ? Span / MeshSpan : 1.0, 1.0, 1000.0)));
+	bMeshInOtherUnits = MeshSpan > 0.01 && Span > 3.0 * MeshSpan;
 	static TSet<FName> Logged;
 	if (!Logged.Contains(Model.Mesh->GetFName()))
 	{
@@ -2666,6 +2667,13 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 	{
 		return false;
 	}
+	if (!bCarcassTried && bMeshInOtherUnits && Model.bHasDeath && Model.Death)
+	{
+		// The deer, the doe and the bear: a mesh a centimetre long that its clips blow up a hundred times. The physics asset's joints are made for the
+		// small one, so they tear the limp body apart (a doe's leg 77 m off, PR 730). It falls by its own death clip.
+		bCarcassNoRagdoll = true;
+		return false;
+	}
 	if (!bCarcassTried)
 	{
 		bCarcassTried = true;
@@ -2689,6 +2697,8 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 			bCarcass = false;
 			return false;
 		}
+		const FBox Whole = GetCarcassBoneBox();
+		CarcassStartSpan = Whole.IsValid ? Whole.GetSize().GetMax() : 0.0;
 	}
 	if (bCarcassFrozen)
 	{
@@ -2715,12 +2725,11 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 			}
 		}
 	}
-	// Fallen through the ground (the slab missed it), or a part thrown clear of it (a deer's went 76 m up, PR 730): give up the
+	// Fallen through the ground (the slab missed it), or a part thrown clear of it: give up the
 	// ragdoll, it lies in its dead pose where the sim has it.
 	const FBox Bones = GetCarcassBoneBox();
 	const double GroundZ = Bridge.SimToWorld(Now.x, Now.y, Now.level).Z;
-	const double Whole = Body->GetSkeletalMeshAsset() ? Body->GetSkeletalMeshAsset()->GetBounds().SphereRadius * Body->GetComponentScale().GetAbsMax() : 0.0;
-	const bool bTornApart = Bones.IsValid && Whole > 1.0 && Bones.GetSize().GetMax() > FMath::Max(6.0 * Whole, 300.0);
+	const bool bTornApart = Bones.IsValid && CarcassStartSpan > 1.0 && Bones.GetSize().GetMax() > FMath::Max(2.0 * CarcassStartSpan, CarcassStartSpan + 150.0);
 	if (Bones.IsValid && (Bones.Max.Z < GroundZ - 30.0 || bTornApart))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("CarcassFellThrough %s after %.1f s: %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckRagdollSeconds, *DescribeWreck());

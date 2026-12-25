@@ -399,6 +399,8 @@ private:
 	bool bCarcassFrozen = false;
 	/** Its ragdoll fell through the slab (seen 2026-12-11 for the deer and donkey models): it lies in its dead pose instead. */
 	bool bCarcassNoRagdoll = false;
+	double CarcassStartSpan = 0.0;    // how long its bones were when it went limp (cm)
+	bool bMeshInOtherUnits = false;   // its clips blow the mesh up from another unit (fitted on its pose): its joints can't hold
 	FBox CarcassFrozenBox = FBox(ForceInit);
 public:
 	/** Whether a dead animal fell as a ragdoll (still falling or frozen where it settled; smoke tests). */
