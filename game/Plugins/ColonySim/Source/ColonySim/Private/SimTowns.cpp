@@ -55,6 +55,7 @@
 namespace colony {
 
 namespace {
+constexpr float kSimTownOverWaterM = 0.5f;  // how far a town's ground stays above the rivers and lakes beside it
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 using SimTownJson = nlohmann::json;
@@ -703,7 +704,8 @@ void Sim::clearForTown(const std::string& layoutText, CellPos origin) {
     }
     if (const auto wall = layout.find("wall"); origin.level == 0 && wall != layout.end()) {  // an island is flat already
         const SimTownJson& r = (*wall)["rect"];
-        map_.levelGround(CellRect{origin.x + simTownNum(r, 0), origin.y + simTownNum(r, 1), simTownNum(r, 2), simTownNum(r, 3), 0});
+        map_.levelGround(CellRect{origin.x + simTownNum(r, 0), origin.y + simTownNum(r, 1), simTownNum(r, 2), simTownNum(r, 3), 0},
+                         map_.waterTable() + kSimTownOverWaterM);  // or the river beside it fills the whole town (NaN without one)
     }
 }
 
