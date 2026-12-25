@@ -236,7 +236,7 @@ def sheet(sex,G,P,T,Z,size,relief,part=1500000):
             wh=ss(.15,.7,g(hd)); e_,n_,lw_=np.zeros((3,len(Q))); k_=wh>0
             if k_.any(): e_[k_],n_[k_],cv_,lw_[k_]=relief(Q[k_],NQ[k_]); wh[k_]*=cv_
             gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; own_=(1-lw_)*(high-h*.6)*.30; high=high*(1-wh)+(.075+np.where(e_>0,.05*np.tanh(e_*1.7/.05),e_*1.7)+gr_+own_)*wh;      # small scales of its own on the scan's plates too, and no plate cut off flat
-            light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(1-(1-lw_)*(1-np.clip(light/.9,.45,1.05))*.7)*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
+            light=light*(1-wh)+wh*(.64+3.2*np.clip(e_,-.07,.03))*(1-(1-lw_)*(1-np.clip(light/.9,.45,1.05))*.7)*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
         out[o]=(np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)*255+.5).astype('u1')
     m=np.zeros(size*size,bool); m[on]=True; im=out.reshape(size,size,3); m=m.reshape(size,size); im[~m]=(128,60,130); return spread(im,m,8)
 def on_head(f,Q,NQ,w):
@@ -259,7 +259,7 @@ def scan_relief(G,sex):
 def scan_scales(G,sex):
     "the python's own scales: how high each point of its head lies over its smooth shape (cm), and a number for each scale. cached"
     import lizd; S=G['S']; Z=np.load('snkfine.npz'); p=lizd.worn(Z['p']*100.,S); t=Z['t']; n=vnorm(p,t); sub=np.random.default_rng(1).permutation(len(p))[:14000]; T1=cKDTree(p[sub]); d,j=T1.query(p,k=64,workers=-1); w=np.exp(-(d/.75)**2)*((n[sub][j]*n[:,None]).sum(2)>.3); e=-(((p[sub][j]-p[:,None])*n[:,None]).sum(2)*w).sum(1)/np.maximum(w.sum(1),1e-6)
-    d,j=T1.query(p,k=64,workers=-1); w=np.exp(-(d/1.1)**2); e-=(np.clip(e[sub][j],-.05,.05)*w).sum(1)/w.sum(1); _,A=lap(len(p),t); core=e>.004; B=A[core][:,core]; nc,l=sp.csgraph.connected_components(B,False); lab=-np.ones(len(p),int); ci=np.where(core)[0]; lab[ci]=l; big=np.bincount(l)>12; ok=ci[big[l]]; q=cKDTree(p[ok]).query(p)[1]; lab=lab[ok][q]; num=np.random.default_rng(5).random(nc)[lab]; e=np.clip(e,-.10,.06); T2=cKDTree(p+G['c']*100); w=np.exp(-(d/.9)**2); rich=(np.abs(e[sub][j])*w).sum(1)/w.sum(1)
+    d,j=T1.query(p,k=64,workers=-1); w=np.exp(-(d/1.1)**2); e-=(np.clip(e[sub][j],-.05,.05)*w).sum(1)/w.sum(1); _,A=lap(len(p),t); core=e>.004; B=A[core][:,core]; nc,l=sp.csgraph.connected_components(B,False); lab=-np.ones(len(p),int); ci=np.where(core)[0]; lab[ci]=l; big=np.bincount(l)>12; ok=ci[big[l]]; q=cKDTree(p[ok]).query(p)[1]; lab=lab[ok][q]; num=np.random.default_rng(5).random(nc)[lab]; e=np.clip(e,-.062,.05); T2=cKDTree(p+G['c']*100); w=np.exp(-(d/.9)**2); rich=(np.abs(e[sub][j])*w).sum(1)/w.sum(1)
     q=G['Y'][G['seal'][1]]; mid_=np.abs(q[:,1]).max()*0+q[:,1].max(); o=np.argsort(np.arctan2(np.abs(q[:,0]),mid_-q[:,1])); q=np.abs(q[o])*[1,0,0]+q[o]*[0,1,1]; la=np.arctan2(q[:,0],mid_-q[:,1]); la,u=np.unique(la.round(3),return_index=True); q=q[u]; q=np.array([q[np.abs(la-a)<.05].mean(0) for a in la]); lzs=q[:,2]; lss=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; m_=1. if sex=='CreatorFemale' else 1.18; corner_=G['corner']; eye_=G['E'](G['ec'][None])[0]; print('scales on the head',len(np.unique(lab)))
     def f(Q,NQ):
         d,j=T2.query(Q,k=5,workers=-1); w=1/np.maximum(d,.012)**2; s=w.sum(1); far=ss(1.0,.45,d[:,0]); e_=(e[j]*w).sum(1)/s; no=num[j[:,0]].copy()

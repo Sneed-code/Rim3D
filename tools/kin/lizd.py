@@ -16,8 +16,8 @@ SKIN='lizskin.npz'
 if KIN=='snake':      # the python's (snkn.py): a long flat wedge with a deep jaw, its eyes high on the sides
     SKIN='snkskin.npz'
     # no hood over the eye: a long flat wedge, broad at the jaws, tapering to the snout; round lidless eyes looking out sideways
-    STY={'CreatorFemale':dict(muzzle=1.0,wide=1.0,tall=1.22,eye=1.10,emv=(.44,.12,-.30),yaw=57,neck=.36,nape=1.7,dew=1.2,jaw=1.3,crown=2.6,brow=0.,taper=.08,low=0.,lids=1.8),
-         'CreatorMale':dict(muzzle=1.18,wide=1.12,tall=1.40,eye=1.10,emv=(.85,.12,-.18),yaw=58,neck=.52,nape=1.5,dew=1.5,jaw=1.15,crown=2.9,brow=0.,taper=.06,low=0.,lids=2.3)}
+    STY={'CreatorFemale':dict(muzzle=1.02,wide=.93,tall=1.17,eye=1.14,emv=(.30,.16,-.48),yaw=54,neck=.17,nape=1.0,dew=.5,jaw=.55,crown=2.35,brow=0.,taper=.13,low=.05,lids=1.7,dome=.42,soft=22),
+         'CreatorMale':dict(muzzle=1.18,wide=1.12,tall=1.40,eye=1.10,emv=(.80,.18,-.36),yaw=58,neck=.52,nape=1.5,dew=1.5,jaw=1.0,crown=2.6,brow=0.,taper=.08,low=0.,lids=2.1,dome=.36,soft=18)}
     PAIRS=[(a[0],b) for a,b in zip(PAIRS,[(0,-2.7,.4),(0,-4.9,-.2),(0,-8.0,-1.2),(0,-8.7,-2.4),(0,-8.75,-3.5),(0,-8.6,-4.4),(0,-8.2,-4.95),(0,-8.1,-5.05),(0,-7.7,-5.5),(0,-6.8,-6.0),(0,-5.6,-6.3),(0,-2.5,-6.4),(0,2.,-6.4),
         (0,-.9,1.3),(0,.8,1.9),(0,3.6,3.2),(0,7.,4.1),(0,9.2,4.2),(0,11.,4.0),(2.3,-7.2,-2.6),(1.3,-8.2,-3.),(1.9,-7.3,-1.5),(5.5,2.8,-3.3),(2.9,-6.6,-4.5),(2.85,-6.5,-4.65),(3.5,-5.6,-3.2),(3.,-4.6,-6.),
         (1.8,-1.7,.9),(3.7,-.6,1.5),(4.7,1.2,1.6),(5.2,1.4,-1.4),(5.9,3.6,-4.2),(5.4,4.2,2.2),(6.6,6.5,-3.4),(4.6,4.5,-6.),(5.4,10.,2.)])]
@@ -31,6 +31,7 @@ def worn(q,S):
     q[:,0]+=np.sign(q[:,0])*S['jaw']*np.exp(-((y-7)/4.)**2)*ss(1.5,5.,np.abs(q[:,0]))*ss(2.,-2.,q[:,2])
     if 'taper' in S: f=ss(1.,-8.5*S['muzzle'],q[:,1]); q[:,0]*=1-S['taper']*f; q[:,2]=np.where(q[:,2]>-4.*S['tall'],q[:,2]-(q[:,2]+4.*S['tall'])*S['low']*f,q[:,2])      # narrower and flatter to the snout's tip
     if 'crown' in S: h=np.maximum(q[:,2]-.6,0); q[:,2]-=ss(-3.,3.,q[:,1])*(h-S['crown']*(1-np.exp(-h/S['crown'])))      # the jaw muscles' two humps lie low and round on a head that is carried upright
+    if 'dome' in S: q[:,2]+=S['dome']*(1-(q[:,0]/3.6)**2).clip(-1.6)*ss(-1.,3.,q[:,1])*ss(14.,9.,q[:,1])*ss(-1.,2.,q[:,2])      # and between them the crown is round, not a table
     return q
 def even(p,t):
     m=cKDTree(p).query(p*[-1,1,1],k=4)[1]; q=(p+p[m].mean(1)*[-1,1,1])/2; return q
@@ -117,6 +118,13 @@ def design(sex,**over):
     q=np.where(jw_)[0]; i=np.where((inside|(vis<.15))&near&(np.abs(Y[:,0])<6)&(Y[:,2]<lipz_(Y,fixl)+.2)&(Y[:,2]>-12))[0]; d,j=cKDTree(Y[q][:,:2]).query(Y[i][:,:2],k=6); fl=Y[q][j,2].max(1)+.30; Y[i,2]=np.where(d[:,0]<.8,np.maximum(Y[i,2],fl),Y[i,2])
     # what was the inside of the pawn's nose sinks out of sight, or it would show through the new nostrils
     deep=near&inside&(np.abs(Y[:,0])<2.6)&(y<2)&(z>-3.9+dz)&(z<-1+dz); Y[deep]+=[0,1.1,-.25]
+    if 'soft' in S:      # corners run over into each other: broad smoothing that keeps the size (in and out by turns), not at the eyes and the lips' line
+        lz_=np.interp(np.abs(Y[:,0]),*(lambda o:(np.abs(Y[fixl,0])[o],Y[fixl,2][o]))(np.argsort(np.abs(Y[fixl,0])))); keep_=ss(.12,.75,np.abs(Y[:,2]-lz_)+3*ss(cp[1]+.3,cp[1]+1.6,Y[:,1]))
+        sm=near*~inside*(vis>.1)*ss(1.5,2.3,er)*ss(-19,-14,z)*ss(15.,12.,Y[:,1])*keep_; hold=Y.copy()
+        for _ in range(S['soft']): Y=Y+(sm*.62)[:,None]*(Wd@Y-Y); Y=Y-(sm*.635)[:,None]*(Wd@Y-Y)
+        Y=hold+np.clip(Y-hold,-.45,.45); Y=(Y+Y[m]*[-1,1,1])/2
+        for b,R in B_:
+            v=Y-b; d=np.linalg.norm(v,axis=1); g=near&(vis>.10)&(d<R+U)&(d>1e-6); Y[g]=b+v[g]/d[g,None]*(R+U[g])[:,None]
     # nostrils: two small oval pits high on the snout's sides
     tip=Y[(ax<.15)&(z<-1.5)&(z>-5)&near&~inside,1].min(); lipz=np.median(Y[fixl[np.abs(Y[fixl,0])<.6],2]); pn_=Y[(np.abs(np.abs(Y[:,0])-1.35)<.6)&near&out_&(Y[:,1]<tip+3.2)&(Y[:,2]>lipz+.7)]; nc=np.array([1.30*S['wide'],tip+1.15*S['muzzle'],0]); q=np.where(nose&(Y[:,0]>0)&(np.abs(Y[:,1]-nc[1])<.5))[0]; j=q[np.argmin(np.abs(Y[q,2]-(Y[(ax<.2)&near&~inside&(np.abs(Y[:,1]-nc[1])<.4)&(Y[:,2]>lipz),2].max()-.62*S['tall']))+np.abs(Y[q,1]-nc[1]))]; nc=Y[j].copy()
     # the front of the upper lip: let loose and drawn smooth, so no fold is left where the pawn's nose was

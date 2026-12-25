@@ -133,8 +133,8 @@ void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& h
         const PoseVec restUpper = FlightPoser::jointAtRest(static_cast<int>(arm) + 1) - FlightPoser::jointAtRest(static_cast<int>(arm));
         const PoseVec restFore = FlightPoser::jointAtRest(static_cast<int>(arm) + 2) - FlightPoser::jointAtRest(static_cast<int>(arm) + 1);
         // The arm next to the chest that carries lies over the belly, or it would be squeezed between the two.
-        const PoseVec upperLies = side == 0 ? PoseVec{0.16f, -0.36f, -0.92f} : PoseVec{0.22f, -0.55f, -0.81f};
-        const PoseVec foreLies{way * -0.72f, -0.40f - 0.10f * way, 0.10f + 0.22f * way};
+        const PoseVec upperLies = side == 0 ? PoseVec{0.16f, -0.36f, -0.92f} : PoseVec{0.20f, -0.46f, -0.86f};
+        const PoseVec foreLies{way * -0.72f, -0.17f - 0.10f * way, 0.02f + 0.16f * way};
         const PoseVec upperFlat{way * 0.30f, 0.0f, -0.95f};
         const PoseVec foreFlat{way * 0.12f, -0.12f, -0.98f};
         const PoseTurn upperTurn = poseSwing(restUpper, poseUnit(upperFlat + (upperLies - upperFlat) * bent));

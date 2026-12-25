@@ -13,6 +13,8 @@ reads them through `GeneEffects` (`ColonySim/Genes.h`). Data: `data/defs/Lineage
 | Drow | `Drow` | shots +10% damage; dark vision (no slower working or walking in the dark); works 10% faster in the dark (light under 0.3); never feels cooped up indoors (like an undergrounder); nocturnal schedule by default | sunlight sensitivity: outdoors while the sun is up, aim and work 10% worse |
 | Harpy | `Harpy` | wings, bird shins and talons, long swept ears ([harpies.md](harpies.md)), and flies ([flight.md](flight.md)); women only (`womenOnly`: a man who would be one is a Baseline human) | none yet |
 | Panther-kin, wolf-kin, fox-kin, lizard-kin | `PantherKin`, `WolfKin`, `FoxKin`, `LizardKin` | an animal's head, paws or claws, coat or scales and tail (look only for now, [kin.md](kin.md)); women and men | none yet |
+| Serpentrix | `Serpentrix` | a great snake's head, scales, tail, scaled leather wings, ordinary feet ([serpentrix.md](serpentrix.md)); flies; women and men | sees in the dark, poison does half the harm; feels cold 10 C sooner, 10% fewer hit points; nothing on the back |
+| Buteos | `Buteos` | a buzzard's feathered wings on an ordinary woman ([buteos.md](buteos.md)); flies; women only | aims 10% better; 10% slower in the dark, 10% fewer hit points; nothing on the back |
 | Cat-strain (beast-strain) | `CatStrain` | jumps twice as high; climbs walls twice as fast ([climbing.md](climbing.md)); 20% less fall and collapse damage | every penalty a third worse (below) |
 
 ## How each is read

@@ -58,6 +58,24 @@ RimWorld has no wings to lose, so these numbers are ours. On screen: `ASimPawnAc
 
 `FighterFlight.cpp` picks among them, circles between dives, breaks off to rest when tired, and comes down to fight on foot under a roof.
 
+### In its arms
+
+sneed 2026-12-24: "when they capture people its with arms". A flyer whose `flight` block has `arms` instead of `talons` (Serpentrix, Buteos)
+comes down beside whom it wants (`FlightSystem::fetch`), kneels and gathers them up for the same 1 s (`gripSteps`), leaps, climbs as slowly as a harpy with
+a load, and lays them down gently over `laySteps`. Who can be taken, how they are freed and what makes it let go are the harpy's rules. Its hands are full:
+no blows, no stones. A faction's `takes` says whom its raiders carry off: "men" (harpies), anything else means anyone but the protagonist.
+
+`ArmsHold.cpp` works out the hold from both bodies: one arm under the back, the near one under the knees, the held one against the belly, their
+near arm across their own belly. Size and girth of both move them out, so nobody goes through anybody from the smallest to the largest
+(`WingRaceTests.cpp` "held in both arms": six pairs, every frame). Drawn by `BodyCarryArms.cpp`; the smoke phase is `flight_arms`. Anybody with
+wings carries this way on foot too, as there is no room on the back ([pawn-carry.md](pawn-carry.md)).
+
+### Nothing on the back
+
+sneed 2026-12-24: winged people "dont wear backpacks / jetpacks etc cos of wings". One rule for every pawn with a gene's `flight`: apparel worn on the back
+(packs, jump packs, gliders, parachutes: `CombatSystem::onBack`) can't be put on, is never handed out with a spawned pawn, raider or trader, and comes
+off if wings are gained. Long weapons ride on the hips and no shield is slung.
+
 ## The body in the air (`FlightPose.h`)
 
 One function from the flight's numbers to a whole pose: speed lays the body down, hovering stands it up, turns bank it, each stroke lifts and drops
@@ -72,7 +90,7 @@ The preview films use the same C++.
 ### Leather wings, a person's feet, tails
 
 `FlightPoseIn::wings` picks feathers or leather, `human` a person's feet instead of a bird's, and `FlightTail` moves any tail in the air
-([serpentrix.md](serpentrix.md)). A gene's `flight` without `talons` flies without grabs and kicks ([buteos.md](buteos.md)).
+([serpentrix.md](serpentrix.md)). A gene's `flight` without `talons` flies without diving grabs and kicks ([buteos.md](buteos.md)).
 
 ### Soft flight
 

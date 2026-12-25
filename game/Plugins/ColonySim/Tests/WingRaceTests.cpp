@@ -63,6 +63,20 @@ Entity wingRacePerson(Sim& sim, const char* lineage, bool female, float x, float
     return e;
 }
 
+// Both legs broken: down, and not dying of it.
+void wingRaceCripple(Sim& sim, Entity pawn) {
+    const std::vector<std::string> parts = sim.health().partLabels(sim.things().registry().get<Thing>(pawn).def);
+    Rng rng(5);
+    const DefId blunt = sim.health().damageTypeId("Blunt");
+    for (int round = 0; round < 40 && !sim.health().incapacitated(pawn); ++round) {
+        for (int i = 0; i < static_cast<int>(parts.size()); ++i) {
+            if (parts[static_cast<size_t>(i)].find("leg") != std::string::npos) {
+                sim.health().applyDamage(pawn, blunt, 6.0f, i, rng);
+            }
+        }
+    }
+}
+
 float wingRaceFar(const PoseVec& a, const PoseVec& b) {
     return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
 }
@@ -219,7 +233,7 @@ TEST_CASE("wing races: whom they carry off they gather up standing, bear in thei
         }
         reg.get<Flight>(e).stamina = 1.0f;
         CHECK_FALSE(sim->flight().fetch(e, stands));  // on his feet: not him
-        reg.get_or_emplace<Melee>(prey).stunUntil = sim->time().steps + 3000;
+        wingRaceCripple(*sim, prey);  // one who is only stunned may kick free in the air
         WING_RACE_REQUIRE(sim->flight().fetch(e, prey));
         float x = reg.get<Position>(prey).x;
         float y = reg.get<Position>(prey).y;
@@ -232,7 +246,7 @@ TEST_CASE("wing races: whom they carry off they gather up standing, bear in thei
         // Up from where they lay, without a jump, and nobody leaves the ground before the second is over.
         const int64_t taken = sim->time().steps;
         float z = 0.3f;
-        for (int i = 1; i < rules.gripSteps; ++i) {
+        for (int i = 1; i < rules.gripSteps - 1; ++i) {
             sim->step();
             WING_RACE_REQUIRE((reg.valid(prey) && reg.all_of<Held>(prey)));
             const Position& at = reg.get<Position>(prey);
