@@ -73,3 +73,8 @@ tails of `zapxou` f05642ed). Art steps `kin-parts`, `kin-art` and `creator-bodie
 - Pointers freed while in use, bones' axes, easing by the frame, clock checks, absolute paths: nothing new. Ragdolls: one new line in `AnimalActor.cpp`, the
   carcass that already falls by its clip when its model is in other units.
 - Art steps: `child-art`, `mind-art`, `spell-art`, `convoy-packs`, `eggs`: every file they stop on is in Git, made by a step before, or on `assets/pc_files.txt`.
+
+12-25, night: `qimiaf` 861f3339a (face sliders of their own for the animal races, feather patterns). Art steps `creator-bodies`, `garments-fit`, `stumps-fit`, `kin-parts`, `kin-art`
+and `harpy-art` run again, once for all the races' branches here. Smoke `rest`; `creator` is a play mode without an end, never in the line.
+Two faults of the game found by a caravan's visit to a town (seed 42) and fixed: the town fell asleep round its visitors after an hour, so they could never leave (most colonists carry
+no side, the check looked only for those with one); and a town beside a river was levelled lower than its water and flooded (fixed in the pack progress).
