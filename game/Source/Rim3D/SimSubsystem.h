@@ -382,6 +382,16 @@ private:
 	void DrawDebug() const;
 
 	std::unique_ptr<colony::Sim> Sim;
+	/** Sims that were replaced (a new game, a loaded save), kept for two frames more: the terrain, the buildings and others
+	 *  hold a pointer to the sim they were built from until their own next tick, and may be asked before it. */
+	struct FRetiredSim
+	{
+		std::unique_ptr<colony::Sim> Sim;
+		uint64 Frame = 0;
+	};
+	std::vector<FRetiredSim> Retired;
+	/** Call before Sim gets another one. */
+	void RetireSim();
 	std::shared_ptr<const colony::DefDatabase> Defs;
 	FSimStartOptions StartOptions;
 	bool bTitleRunning = false;  // the running sim was started as the title's backdrop
