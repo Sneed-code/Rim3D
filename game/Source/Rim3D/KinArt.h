@@ -25,6 +25,8 @@ struct FKinKind
 	float PupilWidth;    // by day; the same as the height is round, narrower a slit (a fox)
 	float PupilNight;    // its width in the dark
 	bool bScales;        // scales instead of fur: a sheet of its own for each body (KinScalesName), no hairs
+	int32 Like = 0;      // another face of this earlier kin: it has that one's colourings, hands and feet. 0 a kind of its own
+	bool bPersonFace = false;  // the pawn's own face reshaped: no muzzle, some white in the eyes
 };
 inline constexpr FKinKind Kins[] = {
 	{TEXT(""), TEXT(""), TEXT("Human"), false, 0.34f, 0.34f, 0.60f, false},
@@ -32,14 +34,18 @@ inline constexpr FKinKind Kins[] = {
 	{TEXT("Wolf"), TEXT("wolf"), TEXT("Wolf-kin"), true, 0.33f, 0.31f, 0.58f, false},
 	{TEXT("Fox"), TEXT("fox"), TEXT("Fox-kin"), true, 0.66f, 0.16f, 0.55f, false},
 	{TEXT("Lizard"), TEXT("lizard"), TEXT("Lizard-kin"), true, 0.74f, 0.13f, 0.50f, true},
+	{TEXT("Skink"), TEXT("skink"), TEXT("Lizard-kin, human-like face"), true, 0.74f, 0.13f, 0.50f, true, 4, true},
 };
 inline constexpr int32 KinCount = UE_ARRAY_COUNT(Kins);
+
+/** The kin whose colourings, hands and feet this one has. */
+inline constexpr int32 KinLike(int32 Kin) { return Kins[Kin].Like > 0 ? Kins[Kin].Like : Kin; }
 
 inline FString KinPartsName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("SK_Kin%s_%s"), Kins[Kin].Name, *Base); }
 inline FString KinCoatName(int32 Kin) { return FString::Printf(TEXT("T_Kin%sCoat"), Kins[Kin].Name); }
 inline FString KinFurMapName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("T_Kin%sFur_%s"), Kins[Kin].Name, *Base); }
 /** The body's shape for a kin's hands or feet ("Hands", "Feet"): one pair for all furred kin, their own for those with scales. */
-inline FString KinPawMorph(int32 Kin, const TCHAR* Part) { return Kins[Kin].bScales ? FString::Printf(TEXT("Kin%s%s"), Kins[Kin].Name, Part) : FString::Printf(TEXT("Kin%s"), Part); }
+inline FString KinPawMorph(int32 Kin, const TCHAR* Part) { return Kins[Kin].bScales ? FString::Printf(TEXT("Kin%s%s"), Kins[KinLike(Kin)].Name, Part) : FString::Printf(TEXT("Kin%s"), Part); }
 /** Every scale of one body (R its own number, G its height, B its light), for a kin with scales. */
 inline FString KinScalesName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("T_Kin%sScales_%s"), Kins[Kin].Name, *Base); }
 

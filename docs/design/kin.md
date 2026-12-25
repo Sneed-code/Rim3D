@@ -74,7 +74,7 @@ sneed, 2026-12-24: "make a lizard-kin model", "both genders", the scales "go ove
 - **Horn** (part kind 8): crest from crown to nape, spikes behind the jaw, a comb down the tail, in the colour of the scales they stand on.
 - **Tail:** heavy at the root, on the tail bones all kin use, with the tile `KinScales.png` (made by `build_parts.py`).
 - **Tongue:** dark, narrow and forked, same poses and rules. Teeth: small, and none may poke through the closed lips (`within`).
-- **Colours:** green, sand, black (red eyes), rainbow agama (slate blue with a rust head) and gold. Pupil: a tall slit that opens in the dark.
+- **Colours:** green, sand, black (red eyes), rainbow agama (slate blue with a rust head), gold and bronze. Pupil: a tall slit that opens in the dark.
 - Make the raw files: `KIN=lizard python3 lizard.py <folder>` (about a minute a body), then `preview.sh` as for every kin.
 
 ### Frill (women)
@@ -89,12 +89,18 @@ A short frill stands round a lizard-kin woman's head from jaw to jaw over the cr
 - **Clearance:** no point goes under the skin folded, half or open with the head turned 60 degrees, down 35, up 40 or tilted 30.
 - Five raised lines with small spines run over the forehead of both sexes to where the frill starts.
 
-### Two faces (on trial, women first)
+### Two faces
 
-`lizh.py` makes a second lizard-kin face close to a person's, after sneed's reference picture: the pawn's own head reshaped by rule (big wide-set slit eyes with
-some white, a low flat nose with the nostrils turned to the front, full lips, small chin, heavy brows, no ears), with the same scales, ridges and frill. Dark spines
-on the upper lids stand in for lashes. Make it with `FACE=human` in the environment for `lizard.py`, `gameview.py` and `tongue_film.py`, into a folder of its own.
-It is a picture so far: the game has no second face until sneed has chosen.
+A lizard-kin, woman or man, has a lizard's head (`Lizard`) or a face close to a person's (`Skink`, after sneed's reference picture, 12-25). In the game the second is a
+row of its own in `Kins` (`KinArt.h`) that is `Like` the first: the same colourings, hands, feet, body and rules. The player picks either under "Animal kin"; people of
+the `LizardKin` lineage have both in equal parts.
+
+- **Shape** (`lizh.py`, no scan): the pawn's own head reshaped by rule: big slit eyes set wide, a low flat nose with the nostrils turned to the front, full lips, heavy
+  brows, no ears; a small chin on women, a broad jaw on men. `bPersonFace`: no muzzle, and the pawn's own face moves in full (`SHARE` is for muzzles).
+- **Eyes:** the kin's iris, smaller, with some white round it (`KinEyeWhite`, `IrisSize` 1.24). `close()` lays the lids on the ball into both corners.
+- **Ridges and lids:** five keels of thin plates up the forehead; dark spines on the women's upper lids stand in for lashes. Lips have fine scales and the coat's
+  warm colour, redder (the same rule in `PawnKin.cpp` and `body.py`).
+- **Make it:** `FACE=human KIN=lizard python3 lizard.py <folder>` writes the `skink` files; previews take the kin name `skink`.
 
 ## Emotes
 

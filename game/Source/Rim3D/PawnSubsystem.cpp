@@ -903,13 +903,20 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 		if (const colony::Def* Gene = Kind ? colony::lineageGeneWith(*Defs, *Kind, "visual.kin") : nullptr)
 		{
 			const FString Name = UTF8_TO_TCHAR(Gene->text("visual.kin").c_str());
+			// Where a kin has more than one face, its people have them in equal parts.
+			TArray<int32, TInlineAllocator<4>> Faces;
 			for (int32 Animal = 1; Animal < KinCount; ++Animal)
 			{
-				if (Name == Kins[Animal].Name)
+				if (Name == Kins[KinLike(Animal)].Name)
 				{
-					Look.Values.Add(TEXT("kin"), static_cast<float>(Animal));
-					Out.CreatorText = CreatorPeople::Encode(Look);
+					Faces.Add(Animal);
 				}
+			}
+			if (!Faces.IsEmpty())
+			{
+				const uint32 Pick = HashCombine(GetTypeHash(Look.Seed), 0x51acu) % static_cast<uint32>(Faces.Num());
+				Look.Values.Add(TEXT("kin"), static_cast<float>(Faces[static_cast<int32>(Pick)]));
+				Out.CreatorText = CreatorPeople::Encode(Look);
 			}
 		}
 		// What the colony's food and work have made of them (docs/design/body-builds.md), on top of their own build.

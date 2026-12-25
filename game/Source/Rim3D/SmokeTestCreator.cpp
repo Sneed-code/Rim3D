@@ -1555,9 +1555,10 @@ namespace
 				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
 				const float KinInner[3] = {P.Kin.EyesInner.R, P.Kin.EyesInner.G, P.Kin.EyesInner.B};
 				Dynamic->SetScalarParameterValue(TEXT("KinEye"), bKin ? 1.0f : 0.0f);
-				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), bKin ? 1.95f : 1.0f);
+				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), !bKin ? 1.0f : Animal.bPersonFace ? 1.24f : 1.95f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeDepth"), bKin ? 0.25f : 0.6f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeBulge"), bKin ? 0.2f : 0.35f);
+				Dynamic->SetScalarParameterValue(TEXT("KinEyeWhite"), bKin && Animal.bPersonFace ? 1.0f : 0.0f);
 				Dynamic->SetScalarParameterValue(TEXT("KinEyeLean"), bKin ? 0.10f : 0.0f);
 				Dynamic->SetVectorParameterValue(TEXT("KinEyesInner"), Linear(KinInner));
 				Dynamic->SetVectorParameterValue(TEXT("KinPupil"), FLinearColor(Animal.PupilHeight, Animal.PupilWidth, Animal.PupilNight));

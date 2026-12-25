@@ -1500,6 +1500,7 @@ namespace
 		auto* KinInner = Vector(TEXT("KinEyesInner"), FLinearColor(0.45f, 0.28f, 0.05f), 360);
 		auto* KinPupil = Vector(TEXT("KinPupil"), FLinearColor(0.34f, 0.30f, 0.60f), 380);
 		auto* KinLean = Scalar(TEXT("KinEyeLean"), 0.0f, 390);
+		auto* KinWhite = Scalar(TEXT("KinEyeWhite"), 0.0f, 400);
 
 		// Where the bent view ray meets the iris plane: (x, y) in iris radii from the iris's centre, z how far out this
 		// pixel is from it (also in iris radii, before bending).
@@ -1533,6 +1534,7 @@ namespace
 			"  float lean = UV.x < 0.5 ? Lean : -Lean; float2 k = float2(q.x * cos(lean) + q.y * sin(lean), q.x * sin(lean) - q.y * cos(lean));\n"
 			"  float wide = lerp(KinPupil.y, KinPupil.z, night);\n"
 			"  float3 white = lerp(float3(0.02, 0.013, 0.009), float3(0.13, 0.075, 0.055), smoothstep(1.0, 1.6, r));\n"   // brown round the iris, as on real animals
+			"  float edge = (r - 1.0) / 0.10; white = lerp(white, float3(0.36, 0.28, 0.19) * (1.0 - 0.75 * exp(-edge * edge)), KinWhite);\n"   // a face close to a person's
 			"  return lerp(white, E.iris(k, KinInner, IrisColour, float2(max(KinPupil.x, wide), wide)), (1.0 - smoothstep(0.985, 1.02, rr)) * (1.0 - smoothstep(1.0, 1.05, r)));\n"
 			"}\n"
 			// The base's own iris colour: its texture averaged round the iris.
@@ -1596,7 +1598,7 @@ namespace
 				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), PupilNow, 0},
 				{TEXT("Veins"), Veins, 0}, {TEXT("Limbus"), Limbus, 0}, {TEXT("Corner"), Corner, 0}, {TEXT("PatternAmount"), Pattern, 0},
 				{TEXT("Exposure"), Exposure, 0}, {TEXT("PupilDay"), PupilDay, 0}, {TEXT("PupilNight"), PupilNight, 0}, {TEXT("Caustic"), Caustic, 0},
-				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupilNow, 0}, {TEXT("Lean"), KinLean, 0}},
+				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupilNow, 0}, {TEXT("Lean"), KinLean, 0}, {TEXT("KinWhite"), KinWhite, 0}},
 			-600, -300);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 

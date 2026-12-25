@@ -2093,7 +2093,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		};
 		for (int32 Kind = 0; Kind < KinCount; ++Kind)
 		{
-			if (Kind > 0)
+			if (Kind % 3 != 0)  // three to a line: the names are long
 			{
 				ImGui::SameLine();
 			}
@@ -2112,7 +2112,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		{
 			for (int32 Coat = 0; Coat < KinColouringCount(Now); ++Coat)
 			{
-				if (Coat > 0)
+				if (Coat % 4 != 0)
 				{
 					ImGui::SameLine();
 				}

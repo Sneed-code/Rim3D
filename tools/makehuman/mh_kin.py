@@ -16,8 +16,9 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "..", "..", "assets", "raw", "kin")
-KINS = ("panther", "wolf", "fox", "lizard")
+KINS = ("panther", "wolf", "fox", "lizard", "skink")
 OWN_PAWS = ("lizard",)  # those with bScales in KinArt.h
+LIKE = {"skink": "lizard"}  # another face of the same kin (FKinKind::Like): its hands and feet are that one's
 NEAR = 4e-4  # metres: a point further from its partner than this is another point
 
 
@@ -192,6 +193,8 @@ def add(plain_npz, morphs, base, folder, log=print):
             continue
         with np.load(path) as kin:
             for part, data in shapes(plain, kin, log).items():
+                if part in ("Hands", "Feet") and name in LIKE:
+                    continue
                 morph = "Kin" + part if part in ("Hands", "Feet") and name not in OWN_PAWS else "Kin" + name.capitalize() + part
                 if morph in made:
                     continue

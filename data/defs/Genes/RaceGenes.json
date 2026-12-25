@@ -81,6 +81,6 @@
     "visual": { "kin": "Fox" } },
 
   { "defName": "LizardKinBody", "parent": "RaceGeneBase", "label": "lizard-kin body", "category": "Cosmetic",
-    "description": "A lizard's head, slit eyes, claws, horned crest and heavy tail on a human build, with scales all over: broad plates on the back, fine ones on the face and belly.",
+    "description": "A lizard's head or a face close to a human's, slit eyes, claws, horned crest and heavy tail on a human build, with scales all over: broad plates on the back, fine ones on the face and belly.",
     "visual": { "kin": "Lizard" } }
 ]

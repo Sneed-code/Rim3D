@@ -3,7 +3,7 @@ a low flat nose with open nostrils, a small chin, heavy brows, a broad crown, no
 import sys
 from lizd import *
 STY={'CreatorFemale':dict(muzzle=1.,wide=1.,tall=1.,eye=1.36,emv=(.50,-.10,.10),yaw=9,neck=.02,nape=.4,dew=0.,jaw=0.,open=.42),
-     'CreatorMale':dict(muzzle=1.,wide=1.08,tall=1.,eye=1.22,emv=(.42,-.05,.10),yaw=9,neck=.10,nape=1.0,dew=.2,jaw=.3,open=.40)}
+     'CreatorMale':dict(muzzle=1.,wide=1.08,tall=1.,eye=1.22,emv=(.42,-.05,.10),yaw=9,neck=.22,nape=1.6,dew=.3,jaw=.3,open=.45)}
 # spots on the pawn's head (woman's, cm from between the eyes) and where they go
 PAIRS=[((0,-2.55,.3),(0,-2.4,.35)),((0,-3.1,-1.1),(0,-2.85,-.85)),((0,-4.12,-2.45),(0,-3.75,-1.9)),((0,-4.05,-3.0),(0,-3.9,-2.6)),((0,-3.35,-3.75),(0,-3.8,-3.5)),((0,-2.45,2),(0,-2.6,2.1)),((0,-2.05,4),(0,-2.35,4.5)),((0,0,8.),(0,-.3,8.2)),((0,5,10.2),(0,5.2,10.1)),((0,12,8.8),(0,12,8.6)),((0,15.6,4.),(0,14.6,3.6)),
 ((0,-2.85,-4.2),(0,-3.2,-4.3)),((0,-3.05,-5.2),(0,-3.35,-5.35)),((0,-2.4,-6.7),(0,-2.75,-6.95)),((0,-1.85,-7.5),(0,-2.0,-7.8)),((0,-1.85,-8.3),(0,-1.9,-8.5)),((0,-.8,-9.8),(0,-.4,-9.6)),((0,2,-9.8),(0,2.4,-9.4)),
@@ -40,7 +40,7 @@ def design(sex,**over):
     bump(0,-1.2+dz,1.45,1.8,(0,-.30*sc,0)); bump(0,nz-1.5,2.1,.8,(0,-.15,0))
     # heavy brows: a ridge from the nose's root, over the eye and down its outer side; cheekbones
     for t in np.linspace(0,1,9):
-        an=np.radians(158-(158+12)*t); R_=1.95*S['eye']; bump(e2[0]+R_*1.02*np.cos(an),e2[2]+.25+R_*.80*np.sin(an),.62,.36,(0,-.33-.16*np.sin(np.pi*t),.05),tilt=an+np.pi/2,sel=lid)
+        an=np.radians(158-(158+12)*t); R_=1.95*S['eye']; bump(e2[0]+R_*1.02*np.cos(an),e2[2]+.25+R_*.80*np.sin(an),.62,.36,(0,-.46-.24*np.sin(np.pi*t),.10*np.sin(np.pi*t)) if w else (0,-.26-.12*np.sin(np.pi*t),.10),tilt=an+np.pi/2,sel=lid)
     bump(4.6,-2.9,1.5,1.1,(.18,-.30,0),tilt=.5,sel=lid); bump(3.3,-5.0,1.2,1.3,(-.10,.22,0),sel=lid)
     # fuller lips
     lz=-6.05+dz*1.2; bump(0,lz+.45,1.45,.36,(0,-.10,.03)); bump(0,lz-.62,1.30,.42,(0,-.26,-.04))
@@ -58,8 +58,15 @@ def design(sex,**over):
     for _ in range(3):
         for b,R in B_:
             v=Y-b; d=np.linalg.norm(v,axis=1); g=near&(vis>.10)&(d<R+U)&(d>1e-6); Y[g]=b+v[g]/d[g,None]*(R+U[g])[:,None]
+    Y=close(Y,V,ec,Rz,B_,er,near,vis)
     tip=Y[(ax<.5)&(np.abs(Y[:,2]-nz)<.8)&near&~inside,1].min(); lipz=np.median(Y[fixl[np.abs(Y[fixl,0])<.6],2]); hole=near&(np.abs(ax-.85)<.32)&(y<-2.3)&(z<-3.1+dz)&(z>-3.75+dz)&(vis<.62); nc=np.r_[ax[hole]*0+np.abs(Y[hole,0]),Y[hole,1],Y[hole,2]].reshape(3,-1).mean(1); nst=hole*1.
     return dict(vis=vis,Xfull=X,D=D,c=c,F=F,T=T,V=V,Y=Y,near=near,m=m,E=E,ec=ec,ins=inside,ye=ye,A=A,er=er,nz=nc[2],ny=tip,lipz=lipz,S=S,ear=earz,mv=mv,style=lambda q:q,corner=cp,seal=seal,nostril=nst,noseat=nc,balls=B_,Rz=Rz,human=True)
+def close(Y,V,ec,Rz,balls,er,near,vis,gap=.075):
+    "the lids' edge lies on the eyeball all the way into both corners: no slit between them"
+    Y=Y.copy()
+    for sg,(m,R) in zip((1,-1),balls):
+        Q=Rz if sg>0 else np.diag([-1.,1,1])@Rz@np.diag([-1.,1,1]); r=np.array([R,R*.86,R]); p=((Y-m)@Q)/r; rho=np.linalg.norm(p,axis=1); lim=1+gap/R; w=ss(1.32,1.02,er)*near*(vis>.03)*(V[:,0]*sg>0)*(rho>lim); to=m+(p/np.maximum(rho,1e-6)[:,None]*lim*r)@Q.T; Y+=w[:,None]*(to-Y)
+    return Y
 if __name__=='__main__':
     ims=[]
     for s in(sys.argv[1:] or ['CreatorFemale']):

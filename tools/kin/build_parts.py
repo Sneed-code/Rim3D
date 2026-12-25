@@ -491,7 +491,7 @@ def assemble(body, kin, coat, name, share):
     def head_only(n):
         return [[("head", 1.0)]] * n
 
-    furred = name != "lizard"
+    furred = name not in ("lizard", "skink")
     if furred:
         # The locks on the body.
         lines, roots, share_of = kin["lock"].astype(np.float64), kin["lock_tri"], kin["lock_bary"].astype(np.float64)
@@ -763,7 +763,7 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     source, raw, folder = args[:3]
     base = os.path.splitext(os.path.basename(source))[0]
-    kins = args[3:] or [k for k in ("panther", "wolf", "fox", "lizard") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
+    kins = args[3:] or [k for k in ("panther", "wolf", "fox", "lizard", "skink") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
     if not kins:
         raise SystemExit(f"kin: no kin_*_{base}.npz in {raw} (docs/design/kin.md)")
     os.makedirs(folder, exist_ok=True)
