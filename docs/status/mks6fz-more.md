@@ -43,3 +43,8 @@ Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 "Smooth ground" Off, Low and High, stutter while sprinting and driving; the forest's edge from 2 m and 10 m.
 
 12-25: `fznncp-more` 1a2f1611d (47 fixes from long games). Blasts reach cloth by the wind only (`UWindSubsystem::Blow`); `UClothSubsystem::Blast` is gone, it would have pushed twice.
+
+## 12-25: wounds of the winged races
+
+- 65ojmo d1024323c is in: holes and rips in hurt wings, a torn neck edge, a wing mends by itself. The art step harpy-art runs again; smokes gore, flight.
+- Every Blender art step now fails when its script crashes (tools/update.py). Before, it counted as done and the next step failed.
