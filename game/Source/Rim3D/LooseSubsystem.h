@@ -6,6 +6,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Loose.h"
 
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -58,6 +59,12 @@ public:
 		const FRotator& Spin, TArray<int32>& OutPartOf);
 	/** How a part has moved against the first one since it was taken in, in the actor's own space (cm). */
 	bool GetPartMove(uint32 Id, int32 Part, FTransform& Out) const;
+	/** What hangs limp on it from now on: its jaw, its tongue, its ears (colony::loose::readHangs). */
+	void Hang(uint32 Id, const colony::loose::Hangs& What);
+	/** How far one of them is on now (`Of`: from Hangs::of), else `Without`. */
+	float GetHung(uint32 Id, const std::array<int, 2>& Of, float Without) const;
+	/** A component with this tag hangs on its actor and is no part of the shape it lies on. */
+	static const FName HangsTag;
 	/**
 	 * A body that lies limp on Unreal's physics bodies (the dead and the downed, animals, machine wrecks), taken over in the pose it
 	 * has: from now on the rule moves those physics bodies, until it has lain still for a while and is handed back. A wheel, a boot

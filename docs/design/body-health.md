@@ -465,6 +465,8 @@ Fur, scaly legs, wings, tails, animal heads, manes and claws take the same gore 
 **A new race** needs one thing: its materials call `GrownMaterials::AddGore` in its art commandlet. Shapes that change the skin go in as kin
 shapes do (`mh_kin.py`), and the stump ends pick them up. A wing can be lost by a living pawn ([flight.md](flight.md), Losing a wing); a tail cannot.
 
+Severed heads lie with a slack open jaw and a loose tongue: [loose-things.md](loose-things.md), "What hangs".
+
 ## Later (sneed, 2026-11-16)
 
 - **Ragdolls**: unconscious pawns, corpses and severed limbs are physics ragdolls in Unreal (cosmetic: the sim keeps

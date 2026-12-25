@@ -47,6 +47,15 @@ AGoreGibActor::AGoreGibActor()
 	SetRootComponent(Root);
 }
 
+void AGoreGibActor::SetSlack(TUniquePtr<FGoreSlack> InSlack)
+{
+	Slack = MoveTemp(InSlack);
+	if (Slack && Chunk)
+	{
+		Slack->Lay(*Chunk);
+	}
+}
+
 void AGoreGibActor::Throw(const FVector& InVelocity, const FRotator& InSpin, float InRadius, bool bInSplat)
 {
 	Velocity = InVelocity;
@@ -172,7 +181,15 @@ bool AGoreGibActor::FollowLoose()
 		}
 		if (!bAtRest)
 		{
+			if (Slack && Chunk)
+			{
+				Slack->Lay(*Chunk);
+			}
 			LooseId = Loose->Take(this, MadeOf, Kg, Velocity, Spin);
+			if (Slack && LooseId != 0)
+			{
+				Slack->Hang(*Loose, LooseId);
+			}
 		}
 		if (LooseId == 0)
 		{
@@ -195,6 +212,10 @@ bool AGoreGibActor::FollowLoose()
 		}
 	}
 	bAtRest = Loose->IsStill(LooseId);
+	if (Slack && Chunk)
+	{
+		Slack->Follow(*Loose, LooseId, *Chunk);
+	}
 	return true;
 }
 

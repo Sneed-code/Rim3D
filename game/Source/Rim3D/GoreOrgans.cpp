@@ -135,6 +135,36 @@ UMaterialInterface* GoreOrganMaterial()
 	return Found ? Found : GoreFleshMaterial();
 }
 
+namespace
+{
+	UProceduralMeshComponent* GoreTissueMesh(AActor* Owner, USceneComponent* Parent, const goreshape::Mesh& M, float Scale, float Tissue, float Shift)
+	{
+		TArray<FVector> P;
+		TArray<FVector> N;
+		TArray<FVector2D> UV;
+		TArray<FColor> C;
+		TArray<int32> T;
+		GoreShapeArrays(M, Scale, P, N, UV, C, &T, true);
+		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Owner);
+		Mesh->bUseAsyncCooking = false;
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCanEverAffectNavigation(false);
+		Mesh->bReceivesDecals = false;
+		Mesh->SetCastShadow(true);
+		TArray<FVector2D> RestXY;
+		TArray<FVector2D> RestZK;
+		GoreRestArrays(M, Tissue, 0.0f, Shift, RestXY, RestZK);
+		Mesh->CreateMeshSection(0, P, T, N, UV, RestXY, RestZK, TArray<FVector2D>(), C, TArray<FProcMeshTangent>(), false);
+		if (UMaterialInterface* Material = GoreOrganMaterial())
+		{
+			Mesh->SetMaterial(0, Material);
+		}
+		Mesh->SetupAttachment(Parent);
+		Mesh->RegisterComponent();
+		return Mesh;
+	}
+}
+
 UProceduralMeshComponent* GoreMakeOrganMesh(AActor* Owner, USceneComponent* Parent, EGoreOrgan Kind, float Scale, int32 Seed, float& OutRest, FVector& OutRestAxis)
 {
 	OutRest = 4.0f;
@@ -173,29 +203,12 @@ UProceduralMeshComponent* GoreMakeOrganMesh(AActor* Owner, USceneComponent* Pare
 	OutRestAxis = Size.X <= Size.Y && Size.X <= Size.Z ? FVector::XAxisVector : (Size.Y <= Size.Z ? FVector::YAxisVector : FVector::ZAxisVector);
 	OutRest = FMath::Max(0.5f * static_cast<float>(Size.GetMin()) * Scale, 0.6f);
 
-	TArray<FVector> P;
-	TArray<FVector> N;
-	TArray<FVector2D> UV;
-	TArray<FColor> C;
-	TArray<int32> T;
-	GoreShapeArrays(M, Scale, P, N, UV, C, &T, true);
-	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Owner);
-	Mesh->bUseAsyncCooking = false;
-	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetCanEverAffectNavigation(false);
-	Mesh->bReceivesDecals = false;
-	Mesh->SetCastShadow(true);
-	TArray<FVector2D> RestXY;
-	TArray<FVector2D> RestZK;
-	GoreRestArrays(M, GoreOrganTissue(Kind), 0.0f, static_cast<float>(S % 41u), RestXY, RestZK);
-	Mesh->CreateMeshSection(0, P, T, N, UV, RestXY, RestZK, TArray<FVector2D>(), C, TArray<FProcMeshTangent>(), false);
-	if (UMaterialInterface* Material = GoreOrganMaterial())
-	{
-		Mesh->SetMaterial(0, Material);
-	}
-	Mesh->SetupAttachment(Parent);
-	Mesh->RegisterComponent();
-	return Mesh;
+	return GoreTissueMesh(Owner, Parent, M, Scale, GoreOrganTissue(Kind), static_cast<float>(S % 41u));
+}
+
+UProceduralMeshComponent* GoreMakeTissueMesh(AActor* Owner, USceneComponent* Parent, const goreshape::Mesh& Shape, float Tissue, int32 Seed)
+{
+	return Owner && Parent && !Shape.P.empty() ? GoreTissueMesh(Owner, Parent, Shape, 1.0f, Tissue, static_cast<float>(static_cast<uint32>(Seed) % 41u)) : nullptr;
 }
 
 // ---------------------------------------------------------------------------
