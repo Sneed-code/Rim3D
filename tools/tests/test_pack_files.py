@@ -42,6 +42,12 @@ class PackFilesTest(unittest.TestCase):
         self.assertEqual(pack_files.rawFolders(steps, self.root, self.codex), [("a", "{codex}/Gone"), ("a", "assets/raw/empty"),
                                                                              ("d", "{codex}/Maps")])
 
+    def test_named_files(self):
+        self.put("assets/raw/pets/a.glb")
+        steps = [dict(name="pets", inputs=["rigs.json", "x.py"], makes=["assets/raw/clean"]), dict(name="b", inputs=["b.json"])]
+        text = {"rigs.json": '{"a": "assets/raw/pets/a.glb", "z": "assets/raw/pets/d.zip!In/A.glb", "out": "assets/raw/clean/a.glb", "t": "assets/raw/pets"}'}
+        self.assertEqual(pack_files.namedFiles(steps, self.root, text.get), [("pets", "assets/raw/pets/d.zip")])
+
     def test_sums(self):
         self.put("p/a.bin", "a")
         self.put("p/b c.bin", "old")

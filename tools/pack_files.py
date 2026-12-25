@@ -4,7 +4,7 @@
 
 It reads the branch out of Git (nothing is checked out, copied or changed) and looks for
 - the source model or effect pictures of every entry in assets/codex_art.json in Rim3D_Codex,
-- every raw folder an art step reads,
+- every raw folder an art step reads, and every file under assets/raw that a step's own JSON list names,
 - every file in the branch's own list, assets/pc_files.txt (size, place, pack), and of the city district's list, by size, and
 - with --sums, every file of a pack's `sha256  ./path` list, compared by content, under that folder.
 
@@ -88,6 +88,22 @@ def rawFolders(steps, root, codex):
     return out
 
 
+def namedFiles(steps, root, read):
+    """[(step, file)] a step's own JSON lists name under assets/raw that isn't there and no step makes. A look at the folders wasn't
+    enough: the dogs' movements lay in a zip only pet_rigs.json names, and PR 730's test found out (12-25). `read` gives a file's text."""
+    made = [m.replace("\\", "/").rstrip("/") for s in steps for m in s.get("makes", [])]
+    out = []
+    for step in steps:
+        for path in step.get("inputs", []):
+            text = read(path) if path.endswith(".json") else ""
+            for rel in dict.fromkeys(re.findall(r'"(assets/raw/[^"!*{]+\.\w{2,5})(?=["!])', text or "")):
+                if rel.startswith("assets/raw/codex") or any(rel == m or rel.startswith(m + "/") or m.startswith(rel.rsplit("/", 1)[0] + "/") for m in made):
+                    continue
+                if not (root / rel).is_file() and (step["name"], rel) not in out:
+                    out.append((step["name"], rel))
+    return out
+
+
 def listed(text, codex, roots):
     """[(path, why, pack)] of assets/pc_files.txt: `bytes<TAB>place<TAB>pack`. Bytes "-" is any size, * in a place is anything. Clips
     in game/Saved count in any of `roots` (the line copies them from the game folder), the rest only in the first."""
@@ -160,6 +176,9 @@ def main(argv=None):
     for step, rel in rawFolders(steps, root, codex):
         missing += 1
         print(f"MISSING: {rel} (art step {step})")
+    for step, rel in namedFiles(steps, root, lambda p: git(clone, "show", f"{a.ref}:{p}").stdout):
+        missing += 1
+        print(f"MISSING: {rel} (named by art step {step})")
     bad = listed(text, codex, [root, Path(a.play or a.root)])
     missing += len(bad)
     most = len(bad) if a.all else 40
