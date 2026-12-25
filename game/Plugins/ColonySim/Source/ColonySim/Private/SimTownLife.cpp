@@ -424,15 +424,21 @@ void Sim::townWatchEmpty(Town& t) {
                 !convoys_->state().convoys.empty() || !convoys_->state().trains.empty() || !caravans_->caravans().empty() ||
                 !landing_->shuttles().empty() || !pending_.empty();
     if (!busy) {
-        for (const auto [e, side, pos] : reg.view<const Faction, const Position>().each()) {
+        // Whoever has no side is the colony's (FighterSystem::factionOf): most colonists have none. Looking only for those with one,
+        // the town fell asleep around its visitors after an hour, and nobody could set out for home any more.
+        const auto here = [&](Entity e) {
+            const Health* h = reg.try_get<Health>(e);
+            return fighters_->factionOf(e) == kPlayerFaction && things_->spawned(e) && (h == nullptr || !h->dead);
+        };
+        for (const auto [e, who, pos] : reg.view<const Colonist, const Position>().each()) {
+            (void)who;
             (void)pos;
-            if (side.id == kPlayerFaction && things_->spawned(e)) {
-                const Health* h = reg.try_get<Health>(e);
-                if (h == nullptr || !h->dead) {
-                    busy = true;
-                    break;
-                }
-            }
+            busy = busy || here(e);
+        }
+        for (const auto [e, side, pos] : reg.view<const Faction, const Position>().each()) {
+            (void)side;
+            (void)pos;
+            busy = busy || here(e);
         }
     }
     if (busy) {
