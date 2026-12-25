@@ -64,6 +64,7 @@ void USmokeTestSubsystem::BuildConvoysPhases()
 		Options.Seed = 42;
 		Options.MapSize = 256;
 		Options.Scenario = TEXT("Crashlanded");
+		Options.bWorld = true;  // goods are only on the road between the towns of a world
 		B->SetWorldOrigin(ConvoysSmokeOrigin);
 		if (!B->StartSim(Options))
 		{
