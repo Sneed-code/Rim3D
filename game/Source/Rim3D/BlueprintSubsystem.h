@@ -91,7 +91,8 @@ private:
 	void DrawPanel();
 	void DrawNaming(float Scale);
 	void DrawGhost(USimSubsystem& Bridge);
-	/** The pasted blueprint's lowest corner when its middle is on `Cell`. */
+	/** The pasted blueprint's lowest corner when its middle is on `Cell`. A pre-made building held near one of its kind that
+	 *  stands already locks onto it, so placing it again brings back only what is missing (sneed 2026-12-25). */
 	colony::CellPos PasteCorner(colony::CellPos Cell) const;
 	/** Fills the stuff of parts saved without one (a laid floor) with one they can be made of. */
 	void FillMissingStuff(const USimSubsystem& Bridge, colony::SavedBlueprint& Blueprint) const;
@@ -113,6 +114,10 @@ private:
 	int32 PasteIndex = INDEX_NONE;
 	int32 PasteTurns = 0;
 	colony::SavedBlueprint PasteShape;
+	/** The corner found last for the ghost: looked for again when the mouse moves to another cell, and twice a second. */
+	colony::CellPos GhostCell;
+	colony::CellPos GhostCorner;
+	double GhostCornerUntil = 0.0;
 	/** Right click on a saved button: a second one within a few seconds deletes it. */
 	int32 DeleteArmed = INDEX_NONE;
 	double DeleteArmedUntil = 0.0;

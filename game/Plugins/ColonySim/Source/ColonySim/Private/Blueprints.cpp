@@ -1,11 +1,17 @@
 #include "ColonySim/Blueprints.h"
 
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Floors.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <cstdlib>
 #include <set>
 #include <utility>
 
@@ -211,6 +217,72 @@ std::vector<PlaceBlueprintCommand> blueprintCommands(const SavedBlueprint& bluep
                                             part.floor ? Rot4::North : part.rot});
     }
     return out;
+}
+
+bool blueprintPartStands(const Sim& sim, const BlueprintPart& part, CellPos corner) {
+    const CellPos cell{corner.x + part.x, corner.y + part.y, corner.level + part.level};
+    const Map& map = sim.map();
+    if (!map.inBounds(cell)) {
+        return false;
+    }
+    const DefDatabase& defs = sim.defs();
+    const Construction& construction = sim.construction();
+    const entt::registry& reg = sim.things().registry();
+    if (part.floor) {
+        const DefId floor = defs.idOf("Terrain", part.def);
+        if (!floor.valid()) {
+            return false;
+        }
+        const Entity plan = construction.floorSiteAt(cell);
+        return sim.floors().at(cell) == floor || (plan != kNoEntity && reg.get<ConstructionSite>(plan).floor == floor);
+    }
+    const DefId def = defs.idOf("Things", part.def);
+    if (!def.valid()) {
+        return false;
+    }
+    if (construction.isUpperFloor(def) && map.upperFloor(cell)) {
+        return true;
+    }
+    for (const Entity there : {map.buildingAt(cell), construction.buildingSiteAt(cell)}) {
+        if (there != kNoEntity && reg.valid(there) && reg.all_of<Thing>(there) && reg.get<Thing>(there).def == def) {
+            return true;
+        }
+    }
+    for (const Construction::DeferredPlan& plan : construction.deferredPlans()) {
+        if (plan.cell == cell && plan.def == def) {
+            return true;  // waiting for the floor under it
+        }
+    }
+    return false;
+}
+
+CellPos blueprintSnap(const Sim& sim, const SavedBlueprint& blueprint, CellPos corner, int reach) {
+    std::vector<const BlueprintPart*> ground;
+    for (const BlueprintPart& part : blueprint.parts) {
+        if (part.level == 0 && !part.floor) {
+            ground.push_back(&part);
+        }
+    }
+    const int needed = std::max(4, static_cast<int>(ground.size() * 2 + 4) / 5);
+    CellPos best = corner;
+    int bestCount = 0;
+    int bestAway = 0;
+    for (int dy = -reach; dy <= reach; ++dy) {
+        for (int dx = -reach; dx <= reach; ++dx) {
+            const CellPos at{corner.x + dx, corner.y + dy, corner.level};
+            int count = 0;
+            for (const BlueprintPart* part : ground) {
+                count += blueprintPartStands(sim, *part, at) ? 1 : 0;
+            }
+            const int away = std::abs(dx) + std::abs(dy);
+            if (count >= needed && (count > bestCount || (count == bestCount && away < bestAway))) {
+                best = at;
+                bestCount = count;
+                bestAway = away;
+            }
+        }
+    }
+    return best;
 }
 
 std::string blueprintToJson(const SavedBlueprint& blueprint) {

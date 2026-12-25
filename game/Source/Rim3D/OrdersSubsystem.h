@@ -188,6 +188,8 @@ public:
 	/** The open category's label ("Orders", "Zone", "Structure", ...), empty for none. */
 	const FString& GetOpenCategory() const { return OpenCategory; }
 	void SetOpenCategory(const FString& Category) { OpenCategory = Category; }
+	/** Heights last frame: what the six rows of category buttons take, and the two boxes as drawn (smoke `hud`). */
+	FVector GetBuildMenuHeights() const { return FVector(BuildPanelHeight, BuildNavHeight, BuildTilesHeight); }
 	/** The Build menu's rectangle last frame (ImGui pixels), so the selected panel can sit above it. */
 	bool GetBuildMenuRect(FBox2D& Out) const
 	{
@@ -415,6 +417,9 @@ private:
 		bool bTool = false;
 		/** The research it still needs, in plain words; empty if it can be planned. */
 		FString Locked;
+		/** A piece of a pre-made building: never on the menu, only in Blueprints (BuildPlanner::blueprintOnly). Here so that
+		 *  "Build copy" of one that stands can hold it. */
+		bool bBlueprintOnly = false;
 		colony::DragShape Drag = colony::DragShape::Single;
 		int32 SizeX = 1;
 		int32 SizeY = 1;
@@ -547,9 +552,13 @@ private:
 	bool bDraftMenuForDrafted = true;
 	bool OpenWorkMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, colony::CellPos Cell);
 	void DrawOrderRings(const USimSubsystem& Bridge) const;
-	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */
+	/** The Build menu's height last frame as asked for (six rows of category buttons, sneed 2026-12-25) and as its two boxes
+	 *  were drawn. */
+	float BuildPanelHeight = 0.0f;
 	float BuildNavHeight = 0.0f;
 	float BuildTilesHeight = 0.0f;
+	/** The list the tiles box showed last (its scrolling starts at the top again when it changes). */
+	FString BuildTilesShown;
 	void DrawPanels(USimSubsystem& Bridge);
 	/** The Build menu: categories, tiles, and the strip about the thing in hand. */
 	void DrawBuildMenu(USimSubsystem& Bridge, float Scale);
@@ -661,6 +670,9 @@ private:
 	TObjectPtr<USceneCaptureComponent2D> IconCapture;
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> IconMesh;
+	/** A sheet of the tile's own colour behind the building, so its picture stands in no black box. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> IconBack;
 
 	// The overlay: marks, zone tiles, ghost.
 	UPROPERTY()
