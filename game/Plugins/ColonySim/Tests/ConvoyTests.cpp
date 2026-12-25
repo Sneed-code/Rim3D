@@ -509,7 +509,7 @@ TEST_CASE("Convoys: badly outnumbered they hand it over, else they fight") {
 }
 
 TEST_CASE("Convoys: robbers come for it, and its people fight on the colony's side") {
-    ConvoyScene scene = convoyScene("");
+    ConvoyScene scene = convoyScene("Neolithic");
     CONVOY_NEED(scene.sim != nullptr && scene.people.size() >= 2);
     Sim& sim = *scene.sim;
     const uint32_t id = convoyBring(scene);
@@ -549,6 +549,24 @@ TEST_CASE("Convoys: robbers come for it, and its people fight on the colony's si
     CHECK(fought);
     CHECK(steps < 60000);
     CHECK_FALSE(sim.convoys().beside(faction));
+}
+
+TEST_CASE("Convoys: robbers who can't catch a truck go home") {
+    ConvoyScene scene = convoyScene("Spacer");
+    CONVOY_NEED(scene.sim != nullptr);
+    Sim& sim = *scene.sim;
+    const uint32_t id = convoyBring(scene);
+    CONVOY_NEED(id != 0);
+    MESSAGE("way " << static_cast<int>(sim.convoys().find(id)->way));
+    sim.stepMany(400);
+    std::string error;
+    CONVOY_NEED(sim.convoys().ambush(id, error));
+    int steps = 0;
+    while (steps < 30000 && sim.convoys().find(id) != nullptr) {
+        sim.step();
+        ++steps;
+    }
+    CHECK(steps < 30000);  // it is off the map with its goods, or robbed, and nobody waits for it for good
 }
 
 TEST_CASE("Convoys: a save on the road goes on step for step, and a map that is gone lets its load go") {

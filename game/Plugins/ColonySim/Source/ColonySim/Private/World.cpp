@@ -521,6 +521,7 @@ struct WorldBuilder {
             std::string name;
             float weight = 1.0f;
             int home = 0;
+            bool people = true;  // false for the sleepers in sealed pods: they have nobody to live in a town
         };
         std::vector<Slot> slots;
         for (const DefId id : defs.idsOfKind("Factions")) {
@@ -531,7 +532,7 @@ struct WorldBuilder {
                 }
             } else if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
                 slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f)
-                                                                              : static_cast<float>(f.number("settlementWeight", 1.0)), 0});
+                                                                              : static_cast<float>(f.number("settlementWeight", 1.0)), 0, f.count("pawnKinds") > 0});
             }
         }
         const int minTemp = static_cast<int>(num("settlements.minTemperature", -10));
@@ -601,7 +602,7 @@ struct WorldBuilder {
             float bestScore = 1e30f;
             for (size_t k = 0; k < slots.size(); ++k) {
                 const float score = static_cast<float>(distance(c, slots[k].home) + 1) * (0.6f + 0.8f * rng.unit()) / slots[k].weight;
-                if (score < bestScore) {
+                if (slots[k].people && score < bestScore) {
                     bestScore = score;
                     best = k;
                 }

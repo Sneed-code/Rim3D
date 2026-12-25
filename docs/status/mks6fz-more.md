@@ -48,3 +48,9 @@ Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 
 - 65ojmo d1024323c is in: holes and rips in hurt wings, a torn neck edge, a wing mends by itself. The art step harpy-art runs again; smokes gore, flight.
 - Every Blender art step now fails when its script crashes (tools/update.py). Before, it counted as done and the next step failed.
+
+- 5vezlm 3d486f3a (towns on floating islands; town-kit.tar.gz 873 pieces, remade 12-25), rppb7h 8a494c980 (massage table, clips PairBackRubTableA and BackRubTableLie),
+  t608v0 e5f6cb10 (casting motion; spell-art runs again; smokes spells, mind).
+- No town belongs to a people without pawn kinds any more (the sleepers in sealed pods owned some: they stood empty). Their places go to the next people.
+- Goods trucks take no climb steeper than they can step up (`ConvoySystem::plan`): they backed off and tried again for hours. No gentle road: they come with animals.
+- Robbers whose truck got away go home.

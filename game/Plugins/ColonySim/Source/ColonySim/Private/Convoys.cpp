@@ -45,6 +45,8 @@ constexpr float kConvoyBeastFirstM = 2.6f;   // the first animal behind the lead
 constexpr float kConvoyBeastGapM = 3.0f;
 constexpr float kConvoyWagonGapM = 9.0f;     // from one drawn wagon to the next
 constexpr float kConvoyTruckGapM = 11.0f;
+constexpr float kConvoyGotAwayM = 40.0f;  // past the edge, a convoy is out of its robbers' reach
+constexpr float kConvoyClimbShare = 0.8f;  // of the step a truck can take
 constexpr float kConvoyLeaderPace = 0.72f;   // of its own: the guards on foot have to keep up
 constexpr float kConvoyOutM = 0.1f;          // metres a step the column goes on past the edge
 constexpr float kConvoyEdgeM = 3.0f;         // this near the edge of the map somebody is off it
@@ -708,7 +710,7 @@ std::vector<TradeLine> ConvoySystem::goodsOf(const EconomyFreight& f, float& wor
 
 // Its way over the map: along the roads where there are some, in from one side and out by the other. `wide`: a wagon has to get
 // through. `road`: most of it is one.
-bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, std::vector<CellPos>& path, int& callAt, bool& road) const {
+bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, const AircraftSpec* truck, std::vector<CellPos>& path, int& callAt, bool& road) const {
     const int nx = map_.width() / kConvoyNode;
     const int ny = map_.height() / kConvoyNode;
     if (nx < 8 || ny < 8) {
@@ -752,6 +754,27 @@ bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, std::vector<CellPos>&
             cost[i] = static_cast<uint8_t>((street ? 4 : 10) + (street ? 0 : 3 * std::min(4, trees)) + 2 * (street ? stands : shut));
         }
     }
+    // A truck stops at a rise it can't step up (AircraftSystem::drive), and stood backing off and trying again for hours: its road
+    // has no steeper climb than most of that, from block to block. Down is no matter.
+    const auto tooSteep = [&](int fromX, int fromY, int toX, int toY) {
+        if (truck == nullptr) {
+            return false;
+        }
+        const float x0 = static_cast<float>(fromX * kConvoyNode) + 2.0f;
+        const float y0 = static_cast<float>(fromY * kConvoyNode) + 2.0f;
+        const float x1 = static_cast<float>(toX * kConvoyNode) + 2.0f;
+        const float y1 = static_cast<float>(toY * kConvoyNode) + 2.0f;
+        const float len = convoyDist(x0, y0, x1, y1);
+        const float nose = truck->wheelBase * 0.5f;
+        for (float m = 0.0f; m < len; m += 1.0f) {
+            const float x = x0 + (x1 - x0) * m / len;
+            const float y = y0 + (y1 - y0) * m / len;
+            if (map_.heightAt(x + (x1 - x0) * nose / len, y + (y1 - y0) * nose / len) - map_.heightAt(x, y) > kConvoyClimbShare * truck->stepUp) {
+                return true;
+            }
+        }
+        return false;
+    };
     const auto side = [&](int dir, std::vector<std::pair<int, int>>& out) {  // node, what it costs to begin there
         const int dx = World::kNeighbourDx[dir];
         const int dy = World::kNeighbourDy[dir];
@@ -842,7 +865,7 @@ bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, std::vector<CellPos>&
                     continue;
                 }
                 const int total = c + cost[t] * (slant ? 14 : 10) / 10;
-                if (best[t] < 0 || total < best[t]) {
+                if ((best[t] < 0 || total < best[t]) && !tooSteep(x, y, tx, ty)) {
                     best[t] = total;
                     came[t] = i;
                     open.push({total, static_cast<int>(t)});
@@ -978,10 +1001,10 @@ bool ConvoySystem::come(const EconomyFreight& f, const ConvoyPassage& p, std::st
     const auto way = rules_.wayByTech.find(faction->text("techLevel"));
     c.way = way != rules_.wayByTech.end() ? way->second : ConvoyWay::Pack;
     bool road = false;
-    if (c.way != ConvoyWay::Pack && (!plan(p, true, c.path, c.callAt, road) || !road)) {
+    if (c.way != ConvoyWay::Pack && (!plan(p, true, c.way == ConvoyWay::Truck ? aircraft_.spec(defs_.idOf("Things", rules_.truck)) : nullptr, c.path, c.callAt, road) || !road)) {
         c.way = ConvoyWay::Pack;  // no road for wheels
     }
-    if (c.way == ConvoyWay::Pack && !plan(p, false, c.path, c.callAt, road)) {
+    if (c.way == ConvoyWay::Pack && !plan(p, false, nullptr, c.path, c.callAt, road)) {
         error = "there is no way over this ground";
         return false;
     }
@@ -2171,7 +2194,8 @@ void ConvoySystem::think(Convoy& c) {
             std::erase(c.gang, e);
             raids_.leaveMap(e);
         }
-        if (up > 0 && (static_cast<float>(up) <= rules_.gangShare * static_cast<float>(c.gangSize) || (c.phase == ConvoyPhase::Lost && c.spoils.empty()))) {
+        if (up > 0 && (static_cast<float>(up) <= rules_.gangShare * static_cast<float>(c.gangSize) || (c.phase == ConvoyPhase::Lost && c.spoils.empty()) ||
+                       (c.phase == ConvoyPhase::Rolling && c.out > kConvoyGotAwayM))) {  // it drove off: they stood at the map's edge for good
             gangRuns(c);
         }
         if (c.lootSince > 0 && up > 0) {

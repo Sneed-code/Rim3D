@@ -26,6 +26,7 @@
 namespace colony {
 
 class AircraftSystem;
+struct AircraftSpec;
 class AnimalSystem;
 class DefDatabase;
 class Economy;
@@ -249,7 +250,7 @@ private:
     bool passes(const EconomyFreight& f, bool anyTime, ConvoyPassage& p) const;
     bool come(const EconomyFreight& f, const ConvoyPassage& p, std::string& error);
     bool comeByTrain(const EconomyFreight& f, const TrainPass& pass, std::string& error);
-    bool plan(const ConvoyPassage& p, bool wide, std::vector<CellPos>& path, int& callAt, bool& road) const;
+    bool plan(const ConvoyPassage& p, bool wide, const AircraftSpec* truck, std::vector<CellPos>& path, int& callAt, bool& road) const;
     std::vector<TradeLine> goodsOf(const EconomyFreight& f, float& worth);
     void think(Convoy& c);
     bool stepTrain(Convoy& c);   // false: it has gone

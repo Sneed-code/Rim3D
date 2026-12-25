@@ -419,3 +419,17 @@ TEST_CASE("tropicsExtraTiles widens the hot, wet belt around the equator") {
     const int eq = a.height() / 2;
     CHECK(a.tile(a.index(5, eq)).temperature == doctest::Approx(b.tile(b.index(5, eq)).temperature).epsilon(0.5));
 }
+
+TEST_CASE("World: every town belongs to somebody who can live in it") {
+    for (const uint64_t seed : {7ULL, 42ULL, 45ULL}) {
+        const World w = World::generate(worldTestDefs(), seed);
+        CHECK(w.settlements().size() > 10);
+        for (const WorldSettlement& s : w.settlements()) {
+            CAPTURE(seed);
+            CAPTURE(s.name);
+            CAPTURE(s.faction);
+            const Def* f = worldTestDefs().find("Factions", s.faction);
+            CHECK((f != nullptr && f->count("pawnKinds") > 0));  // the sleepers in sealed pods have no towns
+        }
+    }
+}
