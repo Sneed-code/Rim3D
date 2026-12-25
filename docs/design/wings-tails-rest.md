@@ -37,6 +37,8 @@ radians a second. The tip moves a little while its owner is awake.
 
 Someone with a thick tail, or wings and a chair back, sits up to 9 cm further forward (`seatForward`).
 
+**Squatting** (`WingRoom::squats`, egg-laying.md): packed, and the lower ends held out behind (`squatSwing`, 0.40 radians), so that no feather goes into the ground.
+
 ## In the game
 
 - `PawnRest.cpp`: finds the seat (`FindRestSeat`), reads its shape once off its model (`SeatShape`: how high it is every 2.5 cm, so new

@@ -117,6 +117,10 @@ public:
 	 *  torso burst open, sneed 2026-11-24). Victim gives its fluid (red without one). */
 	void AddBurstPool(const FVector& Centre, colony::Entity Victim, float RadiusCm, AActor* Ignore = nullptr);
 
+	/** A small damp patch, clear water rather than blood, on what lies at `At` (bedding, a floor, the ground): a darker, shiny spot that
+	 *  spreads in a moment, dries from there on and is gone in a few hours. Rain and cleaning take it like any stain. */
+	void AddDamp(const FVector& At, float RadiusCm, AActor* Ignore = nullptr);
+
 	/** The skin round a cut end, soaked all the way round and running down (a limb or wing just gone): `Along` out of the end, `RadiusCm` of
 	 *  it. `Victim` gives its fluid. Bodies that take no blood in their skin are left as they are. */
 	void SoakCut(USkeletalMeshComponent* Mesh, const FVector& At, const FVector& Along, float RadiusCm, colony::Entity Victim);
@@ -241,7 +245,10 @@ private:
 		bool bPool = false;
 		bool bGoing = false;        // being cleaned or washed off: fades out
 		float LastColorAge = -100.0f;
+		float DampSeconds = 0.0f;   // above 0: only damp (AddDamp), dry after so many game-speed seconds
 	};
+	/** What a stain on the world looks like `Age` seconds after it was last wet, with so much of it left. */
+	FLinearColor StainColor(const FStain& Stain, float Age, float Left) const;
 
 	/** A stain on a body: a wound, a splash, a run. */
 	struct FBodyStain

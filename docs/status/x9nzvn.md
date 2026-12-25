@@ -31,6 +31,12 @@ Design: `docs/design/harpies.md`, `docs/design/flight.md`.
   All 3,451 sim tests ran: one failure, not ours (StoryTests.cpp:479, there before). `check_defs`, `uecheck` and the tool tests pass; not compiled in
   Unreal. Film: `x9nzvn/harpy-egg-rough.mp4`.
   Look at first in Unreal: trousers off and on again without a hitch, the egg's fall, the squat of big and small bodies.
+- **12-25, eggs on the bed (sneed):** always on her own bed, on the ground only if she has none; only on waking or going to sleep; held for as long as needed.
+  She steps up onto the bed; feet and egg lie on the bedding as its model has it; the egg comes out wet and leaves a damp patch that dries. New: `eggStepPose`,
+  `UBuildingSubsystem::GetBedding`/`GetShapeFromAbove`, `UBloodSubsystem::AddDamp`, `WetnessShared::OwnDataIndex` (the art step `wet-look` must run again
+  for all materials), `mattressTop`. Fixed on the way: feather ends and talons went into the ground while squatting. Film: `x9nzvn/harpy-egg-bed-rough.mp4`.
+  All sim tests ran: the same one old failure (StoryTests.cpp:479). `check_defs`, `uecheck`, the one-file compile and the tool tests pass; not compiled in Unreal.
+  Look at first in Unreal: the step up onto the bed, the height of her feet on real bedding, the royal bed's canopy, the damp patch on a duvet.
 - **Never compiled in Unreal; seen only in Blender pictures.** The scraps have not been through the whole garments step.
 - **Needs on the PC:** `assets/raw/harpy` (not in Git; `x9nzvn/harpy_pack.zip` in the project files, unpacked into `assets/raw/`), then the
   art steps creator-bodies, garments-fit, makehuman-bodies, makehuman-garments, harpy-art, harpy-nest, harpy-nest-art and suit-art.

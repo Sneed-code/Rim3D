@@ -134,6 +134,31 @@ TEST_CASE("rest pose: a wing packs into less room on a chair and keeps off the s
     CHECK_FALSE(rest.step(restChairRoom(), rules, kRestFrame));
 }
 
+TEST_CASE("rest pose: squatting, the wings' ends go out behind and stay off the ground") {
+    const RestPoseRules rules;
+    WingRoom room;
+    room.packs = true;
+    room.below = 0.50f;
+    float low[2];
+    float behind[2];
+    for (int k = 0; k < 2; ++k) {
+        room.squats = k == 1;
+        WingRest rest;
+        rest.start(room, rules);
+        WingPose wing;
+        rest.pose(wing);
+        low[k] = 0.0f;
+        behind[k] = 0.0f;
+        for (int g = 0; g < 8; ++g) {
+            low[k] = std::min(low[k], restQuillEnd(wing, g).z);
+            behind[k] = std::max(behind[k], restQuillEnd(wing, g).y);
+        }
+    }
+    CHECK(low[1] > low[0] + 0.03f);
+    CHECK(behind[1] > behind[0] + 0.1f);
+    CHECK(behind[1] < 0.6f);  // no wider than the free space behind a bed's foot end
+}
+
 TEST_CASE("rest pose: wings open and close without a jump, and end as they began") {
     const RestPoseRules rules;
     WingRest rest;

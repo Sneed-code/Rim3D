@@ -40,6 +40,7 @@ struct COLONY_API RestPoseRules {
     float lieAcross = 0.66f;      // how wide it is on somebody lying down
     float lieLength = 0.62f;      // and how much of its feathers shows: down to the hips
     float wingForwardM = 0.05f;   // somebody with wings sits this much further forward before a chair's back
+    float squatSwing = 0.40f;     // radians the lower ends are held out behind somebody who squats
     // Tails
     float thinM = 0.034f;         // a tail with a root up to this thick (half across) bows closely round somebody on the ground...
     float thickM = 0.058f;        // ...and one this thick more widely
@@ -61,6 +62,7 @@ struct COLONY_API RestPoseRules {
 struct WingRoom {
     bool packs = false;         // its owner sits, lies, rides, carries somebody or is carried: folded away altogether
     bool lies = false;          // lying down: nothing under the wing's lower end, little beside it
+    bool squats = false;        // squatting low with nothing behind: the ends go out behind instead of into the ground
     float below = 9.0f;         // from the wing's root down to the seat or the floor, the way the wing hangs
     bool backed = false;        // a chair's back (or a wall) right behind
     float wide = 9.0f;          // how wide the way is that its owner is on or about to go through
@@ -98,10 +100,12 @@ private:
     Part flat_{1.0f, 0.0f};
     Part across_{1.0f, 0.0f};
     Part rise_{1.0f, 0.0f};
+    Part swing_;
     float lengthAim_ = 1.0f;
     float flatAim_ = 1.0f;
     float acrossAim_ = 1.0f;
     float riseAim_ = 1.0f;
+    float swingAim_ = 0.0f;
     Aim aim_ = Aim::Loose;
     float since_ = 100.0f;  // seconds since it last changed its mind
     bool narrow_ = false;
@@ -141,6 +145,10 @@ public:
     void triangle(const PoseVec& a, const PoseVec& b, const PoseVec& c);
     bool empty() const { return high_.empty(); }
     float heightAt(float x, float y) const;
+    // What one lies or stands on there: the middle height round that point (its bedding and folds, not a post or a rail);
+    // 0: nothing. And the lowest thing over it (a canopy); 0: open above.
+    float lyingAt(float x, float y, float radius) const;
+    float roofAt(float x, float y, float radius) const;
     // The seat for somebody who sits at x, y with their back towards `behind` (unit, level), its top this high. In their own
     // axes, from that point: x to their left, y behind them.
     RestSeat seatAt(float x, float y, const PoseVec& behind, float top) const;
@@ -151,6 +159,8 @@ private:
     int wide_ = 0;
     int deep_ = 0;
     std::vector<float> high_;
+    std::vector<float> lying_;  // the highest below what stands over a bed, and the lowest of that
+    std::vector<float> roof_;
 };
 
 // How wide the way is (metres) for somebody at x, y who goes along dirX, dirY (unit; 0, 0 standing still): the narrowest of

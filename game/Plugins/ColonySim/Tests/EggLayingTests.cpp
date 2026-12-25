@@ -7,10 +7,12 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/EggLaying.h"
 #include "ColonySim/EggPose.h"
+#include "ColonySim/Grid.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/RestPose.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -142,7 +144,7 @@ TEST_CASE("eggs: an egg feeds as much as twelve hen's eggs, and only grown women
     CHECK(eggs.specOf(harpy) == nullptr);
 }
 
-TEST_CASE("eggs: before going to bed she lays one beside it, looks, and carries it to the food store herself") {
+TEST_CASE("eggs: before going to sleep she lays one on her bed, looks, and carries it to the food store herself") {
     for (const char* lineage : {"Harpy", "Serpentrix", "LizardKin"}) {
         Sim sim = eggsSim();
         sim.submit(CreateStockpileCommand{CellRect{30, 30, 2, 2, 0}});
@@ -151,7 +153,9 @@ TEST_CASE("eggs: before going to bed she lays one beside it, looks, and carries 
         reg.get<Needs>(who).rest = 0.2f;
         EGGS_REQUIRE(eggsUntil(sim, 200, [&] { return eggsJob(sim, who) == JobType::LayEgg; }));
         const CellPos at = reg.get<Worker>(who).job.cell;
-        CHECK(std::max(std::abs(at.x - kEggsBed.x), std::abs(at.y - kEggsBed.y)) <= 2);
+        const Entity bed = sim.jobs().bedOf(who);
+        CHECK(reg.get<Worker>(who).job.site == bed);
+        CHECK(sim.map().buildingAt(at) == bed);
 
         // The parts come in order, and the egg is there from the drop on, not before.
         Snapshot shot;
@@ -166,6 +170,9 @@ TEST_CASE("eggs: before going to bed she lays one beside it, looks, and carries 
                 pushes += e.type == EventType::EggStrain && e.thing == who ? 1 : 0;
             }
             for (const ThingView& v : shot.things) {
+                if (sim.defs().get(v.def).defName() == "Egg" + std::string(lineage) && cellOf(reg.get<Position>(v.id)) == at) {
+                    CHECK(v.z == doctest::Approx(sim.map().heightAt(v.x, v.y, 0) + 0.45f));  // on the mattress
+                }
                 if (v.id == who && v.eggPhase != 0) {
                     ordered = ordered && (v.eggPhase == last || v.eggPhase == last + 1);
                     last = v.eggPhase;
@@ -175,6 +182,8 @@ TEST_CASE("eggs: before going to bed she lays one beside it, looks, and carries 
                     bareInTime = bareInTime && !v.eggBare;
                 }
                 if (v.id == who && v.eggPhase != 0) {
+                    CHECK(v.eggBed == bed);
+                    CHECK(std::fabs(v.facingX) + std::fabs(v.facingY) == doctest::Approx(1.0f));
                     if (v.eggShare > 0.02f) {
                         eggInTime = eggInTime && (v.egg != kNoEntity) == (v.eggPhase >= static_cast<uint8_t>(EggPhase::Drop));
                     }
@@ -204,7 +213,7 @@ TEST_CASE("eggs: before going to bed she lays one beside it, looks, and carries 
     }
 }
 
-TEST_CASE("eggs: after waking she lays it, and with no store it stays where it is") {
+TEST_CASE("eggs: after waking she lays it, and with no store it goes on the floor beside the bed") {
     Sim sim = eggsSim();
     const Entity who = eggsMother(sim, "Harpy");
     entt::registry& reg = sim.things().registry();
@@ -216,13 +225,85 @@ TEST_CASE("eggs: after waking she lays it, and with no store it stays where it i
     EGGS_REQUIRE(eggsUntil(sim, 2000, [&] { return eggsJob(sim, who) != JobType::LayEgg; }));
     const Entity egg = eggsFind(sim, "EggHarpy");
     EGGS_REQUIRE(egg != kNoEntity);
+    EGGS_REQUIRE(eggsUntil(sim, 300, [&] { return reg.all_of<Position>(egg) && sim.map().buildingAt(cellOf(reg.get<Position>(egg))) == kNoEntity; }));
     const CellPos lies = cellOf(reg.get<Position>(egg));
+    CHECK(std::max(std::abs(lies.x - kEggsBed.x), std::abs(lies.y - kEggsBed.y)) <= 2);
     sim.stepMany(300);
     CHECK(lies == cellOf(reg.get<Position>(egg)));
     CHECK(eggsJob(sim, who) != JobType::LayEgg);
+    CHECK(sim.stats().failedJobs == 0);
 }
 
-TEST_CASE("eggs: called away before it is out there is none, and she tries again; after it, the egg is there") {
+TEST_CASE("eggs: a due egg is held for days without harm, through work and a fight, until she wakes or goes to sleep") {
+    Sim sim = eggsSim();
+    const Entity who = eggsMother(sim, "Harpy");
+    entt::registry& reg = sim.things().registry();
+    reg.get<EggClock>(who).laidAt = sim.time().seconds - 30 * kSecondsPerDay;
+    const size_t thoughts = sim.mood().thoughts(who, sim.time().seconds).size();
+    bool laid = false;
+    // Ten hours of the day awake.
+    for (int i = 0; i < 10 * 60; ++i) {
+        reg.get<Needs>(who).rest = 0.9f;
+        reg.get<Needs>(who).food = 0.9f;
+        sim.stepMany(60);
+        laid = laid || eggsJob(sim, who) == JobType::LayEgg;
+    }
+    CHECK_FALSE(laid);
+    CHECK(sim.mood().thoughts(who, sim.time().seconds).size() <= thoughts + 3);
+    // Woken by a call to arms: not then, and not when the fight is over, but at the next bedtime.
+    reg.get<EggClock>(who).wokeAt = sim.time().seconds;
+    sim.submit(DraftCommand{who, true});
+    for (int i = 0; i < 60; ++i) {
+        reg.get<Needs>(who).rest = 0.9f;
+        sim.stepMany(60);
+        laid = laid || eggsJob(sim, who) == JobType::LayEgg;
+    }
+    sim.submit(DraftCommand{who, false});
+    sim.stepMany(300);
+    CHECK_FALSE(laid);
+    CHECK(eggsJob(sim, who) != JobType::LayEgg);
+    CHECK(sim.eggLaying().due(who));
+    reg.get<Needs>(who).rest = 0.1f;
+    CHECK(eggsUntil(sim, 600, [&] { return eggsJob(sim, who) == JobType::LayEgg; }));
+}
+
+TEST_CASE("eggs: on every bed and either way round she squats at the foot of her own side; a bunk or a fallen bed is no place for it") {
+    for (const char* def : {"Bed", "DoubleBed", "RoyalBed", "HospitalBed", "Bedroll", "DoubleBedroll", "TW_BedClan", "SS_MedBed", "SS_Berth"}) {
+        for (const Rot4 turned : {Rot4::North, Rot4::East, Rot4::South, Rot4::West}) {
+            CAPTURE(def);
+            CAPTURE(static_cast<int>(turned));
+            Sim sim = eggsSim();
+            entt::registry& reg = sim.things().registry();
+            const Entity bed = sim.things().spawn(def, kEggsBed, 1, turned);
+            const Entity who = eggsPerson(sim, "Harpy", true, CellPos{24, 24, 0});
+            std::string error;
+            EGGS_REQUIRE(bed != kNoEntity && sim.jobs().assignBed(bed, who, error));
+            EggClock clock;
+            clock.laidAt = sim.time().seconds - 6 * kSecondsPerDay;
+            clock.wokeAt = sim.time().seconds;
+            reg.emplace_or_replace<EggClock>(who, clock);
+            EGGS_REQUIRE(eggsUntil(sim, 60, [&] { return eggsJob(sim, who) == JobType::LayEgg; }));
+            const Job& job = reg.get<Worker>(who).job;
+            const bool bunk = std::string(def) == "SS_Berth";
+            CHECK((job.site == bed) == !bunk);
+            CHECK((sim.map().buildingAt(job.cell) == bed) == !bunk);
+            float x = 0.0f;
+            float y = 0.0f;
+            CHECK(sim.eggLaying().faces(job, x, y) == !bunk);
+            if (!bunk) {
+                const Footprint& foot = reg.get<Footprint>(bed);
+                float across = 0.0f;
+                float along = 0.0f;
+                footprintLocal(foot.rect(), foot.sizeX, foot.sizeY, foot.rotation, static_cast<float>(job.cell.x) + 0.5f, static_cast<float>(job.cell.y) + 0.5f, across, along);
+                CHECK(along == doctest::Approx(1.5f));  // the pillow is at y 0
+                // The way she faces is up the bed: the next cell that way is still on it.
+                CHECK(foot.rect().contains(CellPos{job.cell.x + static_cast<int>(std::lround(x)), job.cell.y + static_cast<int>(std::lround(y)), 0}));
+            }
+        }
+    }
+}
+
+TEST_CASE("eggs: called away before it is out there is none, and she holds it till the next waking; after it, the egg is there") {
     for (const EggPhase when : {EggPhase::Strain, EggPhase::Look}) {
         Sim sim = eggsSim();
         const Entity who = eggsMother(sim, "Harpy");
@@ -240,8 +321,8 @@ TEST_CASE("eggs: called away before it is out there is none, and she tries again
         sim.submit(DraftCommand{who, false});
         sim.stepMany(5);
         if (when == EggPhase::Strain) {
-            CHECK(eggsJob(sim, who) != JobType::LayEgg);  // not at once
             sim.stepMany(3600);
+            CHECK(eggsFind(sim, "EggHarpy") == kNoEntity);  // she holds it
             reg.get<EggClock>(who).wokeAt = sim.time().seconds;
             CHECK(eggsUntil(sim, 2000, [&] { return eggsFind(sim, "EggHarpy") != kNoEntity; }));
         }
@@ -337,5 +418,135 @@ TEST_CASE("eggs: her body moves without a jump from the first bend to the last, 
         eggStart(in, at, speed);
         CHECK(at.z > 0.08f);
         CHECK(at.z < 0.35f);
+    }
+}
+
+TEST_CASE("eggs: under a canopy she stays bent below it, and a bed's model says how high its bedding is and what hangs over it") {
+    EggPoseIn in;
+    in.legs = 1.16f;
+    in.shin = 1.109f;
+    const auto headTop = [&in](const FlightPose& pose) {
+        PoseVec at = pose.hips;
+        for (int i = 1; i <= 5; ++i) {
+            const PoseTurn& t = pose.bone[static_cast<size_t>(i - 1)];
+            const PoseVec& up = FlightPoser::jointAtRest(i);
+            const PoseVec& low = FlightPoser::jointAtRest(i - 1);
+            at.z += t.turn(PoseVec{up.x - low.x, up.y - low.y, up.z - low.z}).z;
+        }
+        return at.z + pose.bone[5].turn(PoseVec{0.0f, 0.0f, 0.19f}).z;
+    };
+    for (const float room : {1.9f, 1.5f, 1.35f, 1.25f}) {
+        in.room = room;
+        float highest = 0.0f;
+        for (size_t p = 1; p < kEggPhases; ++p) {
+            for (float share = 0.0f; share < 1.0f; share += 0.02f) {
+                FlightPose pose;
+                EggLook look;
+                in.phase = static_cast<EggPhase>(p);
+                in.share = share;
+                eggPose(in, pose, look);
+                highest = std::max(highest, headTop(pose));
+            }
+        }
+        CAPTURE(room);
+        CHECK(highest < room + 0.02f);
+        if (room >= 1.9f) {
+            CHECK(highest > 1.6f);  // room enough: upright
+        }
+    }
+
+    SeatShape bed;
+    bed.start(-0.5f, -1.0f, 0.5f, 1.0f);
+    const auto sheet = [&bed](float z) {
+        bed.triangle(PoseVec{-0.5f, -1.0f, z}, PoseVec{0.5f, -1.0f, z}, PoseVec{0.5f, 1.0f, z});
+        bed.triangle(PoseVec{-0.5f, -1.0f, z}, PoseVec{0.5f, 1.0f, z}, PoseVec{-0.5f, 1.0f, z});
+    };
+    sheet(0.3f);
+    CHECK(bed.roofAt(0.1f, 0.4f, 0.2f) == 0.0f);
+    sheet(0.55f);
+    sheet(1.8f);
+    bed.triangle(PoseVec{0.1f, 0.4f, 0.0f}, PoseVec{0.1f, 0.4f, 1.05f}, PoseVec{0.12f, 0.4f, 1.05f});  // a post
+    CHECK(bed.lyingAt(0.1f, 0.4f, 0.08f) == doctest::Approx(0.55f));
+    CHECK(bed.roofAt(0.1f, 0.4f, 0.2f) == doctest::Approx(1.8f));
+    CHECK(bed.lyingAt(3.0f, 0.4f, 0.08f) == 0.0f);
+}
+
+TEST_CASE("eggs: on a bed a bird's feet point straight on, a person's stay as they are") {
+    EggPoseIn in;
+    in.phase = EggPhase::Strain;
+    in.share = 0.5f;
+    in.legs = 1.16f;
+    in.shin = 1.109f;
+    for (const bool human : {false, true}) {
+        FlightPose ground;
+        FlightPose bed;
+        EggLook look;
+        in.human = human;
+        in.onBed = false;
+        eggPose(in, ground, look);
+        in.onBed = true;
+        eggPose(in, bed, look);
+        for (const PoseBone foot : {PoseBone::ThighL, PoseBone::ThighR}) {
+            const size_t f = static_cast<size_t>(foot) + 2;
+            const float turned = std::fabs(bed.bone[f].turn(PoseVec{0.0f, -1.0f, 0.0f}).x);
+            const float before = std::fabs(ground.bone[f].turn(PoseVec{0.0f, -1.0f, 0.0f}).x);
+            CHECK(before > 0.3f);
+            CHECK(turned == doctest::Approx(human ? before : 0.042f).epsilon(0.05));
+        }
+        CHECK(bed.hips.z == ground.hips.z);
+    }
+}
+
+TEST_CASE("eggs: stepping onto a bed of any height and off it, the feet stay out of it and the body doesn't jump") {
+    for (const float rise : {0.08f, 0.36f, 0.45f, 0.65f, 0.76f}) {
+        for (const bool down : {false, true}) {
+            for (const float legs : {0.9f, 1.0f, 1.16f}) {
+                CAPTURE(rise);
+                CAPTURE(down);
+                CAPTURE(legs);
+                EggPoseIn in;
+                in.legs = legs;
+                in.shin = legs > 1.1f ? 1.109f : 1.0f;
+                in.human = legs <= 1.0f;
+                EggStep step;
+                step.rise = rise;
+                step.down = down;
+                FlightPose pose;
+                FlightPose before;
+                float turned = 0.0f;
+                float through = 0.0f;
+                float liftBefore = 0.0f;
+                float rose = 0.0f;
+                constexpr float kWay = 1.2f / 60.0f;  // metres a frame at a walk
+                bool first = true;
+                for (float at = -eggStepBefore(rise); at <= kEggStepReach; at += kWay) {
+                    step.at = at;
+                    eggStepPose(in, step, pose);
+                    const float lift = eggStepLift(step);
+                    for (const PoseVec& foot : pose.foot) {
+                        // The sole reaches 6 cm behind the ankle and 18 cm before it.
+                        const float over = at - (foot.y + 0.0271f) * (down ? -1.0f : 1.0f);
+                        const float inmost = over + (down ? 0.06f : 0.18f);
+                        const float sole = foot.z - 0.0668f + lift;
+                        through = std::max(through, (inmost > 0.0f ? rise : 0.0f) - sole);
+                    }
+                    if (!first) {
+                        rose = std::max(rose, std::fabs(lift - liftBefore));
+                        for (size_t b = 0; b < pose.bone.size(); ++b) {
+                            const PoseTurn& m = pose.bone[b];
+                            const PoseTurn& n = before.bone[b];
+                            turned = std::max(turned, 2.0f * std::acos(std::min(1.0f, std::fabs(m.x * n.x + m.y * n.y + m.z * n.z + m.w * n.w))));
+                        }
+                    }
+                    first = false;
+                    before = pose;
+                    liftBefore = lift;
+                }
+                CHECK(eggStepLift(step) == doctest::Approx(rise));
+                CHECK(through < 0.03f);
+                CHECK(turned < 0.32f);
+                CHECK(rose < 0.08f);
+            }
+        }
     }
 }

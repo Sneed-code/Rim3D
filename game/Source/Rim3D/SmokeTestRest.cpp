@@ -41,6 +41,7 @@ namespace
 		TMap<int32, FVector> Hips;  // against the actor, a frame ago
 		float EggFastest = 0.0f;    // cm a second
 		int32 EggFrames = 0;        // squatting, drawn so
+		int32 EggOnBed = 0;         // of them up on her own bed's mattress
 		int32 EggBare = 0;          // of them with the sim's word that the trousers are off
 		int32 Eggs = 0;
 	};
@@ -316,6 +317,7 @@ void USmokeTestSubsystem::BuildRestPhases()
 			}
 			State->EggFrames += Actor->GetEggWeight() > 0.95f ? 1 : 0;
 			State->EggBare += View->eggBare ? 1 : 0;
+			State->EggOnBed += Actor->GetEggWeight() > 0.95f && View->eggBed != colony::kNoEntity && Actor->GetEggLift() > 30.0f ? 1 : 0;
 			const FVector Hips = Body->GetBoneLocation(TEXT("pelvis")) - Actor->GetActorLocation();
 			if (const FVector* Last = State->Hips.Find(I); Last && Seconds > 0.004f && Seconds < 0.1f)
 			{
@@ -329,10 +331,15 @@ void USmokeTestSubsystem::BuildRestPhases()
 	{
 		PhaseNumbers.Add(TEXT("eggFrames"), State->EggFrames);
 		PhaseNumbers.Add(TEXT("eggs"), State->Eggs);
+		PhaseNumbers.Add(TEXT("eggOnBedFrames"), State->EggOnBed);
 		PhaseNumbers.Add(TEXT("hipsFastestCmS"), State->EggFastest);
 		if (State->bReady && (State->EggFrames == 0 || State->EggBare == 0 || State->Eggs < 2))
 		{
 			Fail(FString::Printf(TEXT("rest_egg: seen squatting in %d frames, undressed in %d, %d eggs"), State->EggFrames, State->EggBare, State->Eggs));
+		}
+		if (State->bReady && State->EggFrames > 0 && State->EggOnBed == 0)
+		{
+			Fail(TEXT("rest_egg: nobody squatted up on her bed"));
 		}
 		if (State->EggFastest > 260.0f)
 		{

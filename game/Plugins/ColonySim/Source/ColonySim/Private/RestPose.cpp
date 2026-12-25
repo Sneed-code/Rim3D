@@ -18,6 +18,7 @@ constexpr float kRestLongestStep = 0.05f;
 constexpr float kRestFastest = 4.0f;  // radians a second any part of it turns
 constexpr float kSeatCell = 0.025f;    // SeatShape's own grid
 constexpr float kSeatHighest = 1.7f;
+constexpr float kLyingHighest = 1.1f;  // over this it is a canopy, not something to lie on
 constexpr float kSeatLook = 0.62f;     // no wider than this to a side: a bench goes on, its sitter's place doesn't
 constexpr float kWayOpen = 9.0f;
 constexpr float kRestWeight = 0.06f;  // how far under its place its own weight takes it, where nothing is there to lie on
@@ -226,6 +227,7 @@ RestPoseRules RestPoseRules::read(const DefDatabase& defs) {
     num("wings.lieAcross", r.lieAcross);
     num("wings.lieLength", r.lieLength);
     num("wings.seatForwardM", r.wingForwardM);
+    num("wings.squatSwing", r.squatSwing);
     num("tails.thinM", r.thinM);
     num("tails.thickM", r.thickM);
     num("tails.furGives", r.furGives);
@@ -249,6 +251,7 @@ void WingRest::aimAt(const WingRoom& room, const RestPoseRules& rules) {
         since_ = 0.0f;
     }
     lengthAim_ = flatAim_ = acrossAim_ = riseAim_ = 1.0f;
+    swingAim_ = room.squats && !room.backed ? rules.squatSwing : 0.0f;
     if (want != Aim::Packed) {
         return;
     }
@@ -290,6 +293,7 @@ void WingRest::start(const WingRoom& room, const RestPoseRules& rules) {
     flat_ = Part{flatAim_, 0.0f};
     across_ = Part{acrossAim_, 0.0f};
     rise_ = Part{riseAim_, 0.0f};
+    swing_ = Part{swingAim_, 0.0f};
     since_ = 100.0f;
 }
 
@@ -327,6 +331,7 @@ bool WingRest::step(const WingRoom& room, const RestPoseRules& rules, float dt) 
         off = std::max(off, restSpring(flat_.at, flat_.speed, waits ? flat_.at : flatAim_, slide, 1.0f, h));
         off = std::max(off, restSpring(across_.at, across_.speed, waits ? across_.at : acrossAim_, slide, 1.0f, h));
         off = std::max(off, restSpring(rise_.at, rise_.speed, waits ? rise_.at : riseAim_, slide, 1.0f, h));
+        off = std::max(off, restSpring(swing_.at, swing_.speed, waits ? swing_.at : swingAim_, slide, 1.0f, h));
         if (done < 0.75f) {
             off = 1.0f;
         }
@@ -350,6 +355,13 @@ void WingRest::pose(WingPose& out) const {
     pack.across = across_.at;
     pack.rise = rise_.at;
     FlightPoser::packWing(pack, out);
+    if (swing_.at > 0.0005f) {
+        const PoseTurn back = poseX(swing_.at);
+        for (size_t i = 0; i < kWingBones; ++i) {
+            out.at[i] = back.turn(out.at[i]);
+            out.turn[i] = back * out.turn[i];
+        }
+    }
 }
 
 bool WingRest::over(WingPose& wing) const {
@@ -656,6 +668,43 @@ void SeatShape::start(float lowX, float lowY, float highX, float highY) {
     wide_ = std::clamp(static_cast<int>(std::ceil((highX - lowX) / kSeatCell)), 1, 400);
     deep_ = std::clamp(static_cast<int>(std::ceil((highY - lowY) / kSeatCell)), 1, 400);
     high_.assign(static_cast<size_t>(wide_) * static_cast<size_t>(deep_), 0.0f);
+    lying_ = high_;
+    roof_ = high_;
+}
+
+float SeatShape::lyingAt(float x, float y, float radius) const {
+    std::vector<float> found;
+    for (float dy = -radius; dy <= radius + 0.001f; dy += kSeatCell) {
+        for (float dx = -radius; dx <= radius + 0.001f; dx += kSeatCell) {
+            const int cx = static_cast<int>(std::floor((x + dx - lowX_) / kSeatCell));
+            const int cy = static_cast<int>(std::floor((y + dy - lowY_) / kSeatCell));
+            if (dx * dx + dy * dy <= radius * radius + 0.0001f && cx >= 0 && cy >= 0 && cx < wide_ && cy < deep_) {
+                if (const float high = lying_[static_cast<size_t>(cy) * static_cast<size_t>(wide_) + static_cast<size_t>(cx)]; high > 0.0f) {
+                    found.push_back(high);
+                }
+            }
+        }
+    }
+    if (found.empty()) {
+        return 0.0f;
+    }
+    const auto middle = found.begin() + static_cast<std::ptrdiff_t>(found.size() / 2);
+    std::nth_element(found.begin(), middle, found.end());
+    return *middle;
+}
+
+float SeatShape::roofAt(float x, float y, float radius) const {
+    float lowest = 0.0f;
+    const int reach = static_cast<int>(std::ceil(radius / kSeatCell));
+    const int midX = static_cast<int>(std::floor((x - lowX_) / kSeatCell));
+    const int midY = static_cast<int>(std::floor((y - lowY_) / kSeatCell));
+    for (int cy = std::max(0, midY - reach); cy <= std::min(deep_ - 1, midY + reach); ++cy) {
+        for (int cx = std::max(0, midX - reach); cx <= std::min(wide_ - 1, midX + reach); ++cx) {
+            const float over = roof_[static_cast<size_t>(cy) * static_cast<size_t>(wide_) + static_cast<size_t>(cx)];
+            lowest = over > 0.0f && (lowest <= 0.0f || over < lowest) ? over : lowest;
+        }
+    }
+    return lowest;
 }
 
 float SeatShape::heightAt(float x, float y) const {
@@ -665,8 +714,8 @@ float SeatShape::heightAt(float x, float y) const {
 }
 
 void SeatShape::triangle(const PoseVec& a, const PoseVec& b, const PoseVec& c) {
-    if (high_.empty() || std::min({a.z, b.z, c.z}) > kSeatHighest) {
-        return;  // a roof or an umbrella over it
+    if (high_.empty()) {
+        return;
     }
     const PoseVec ab = b - a;
     const PoseVec ac = c - a;
@@ -677,9 +726,17 @@ void SeatShape::triangle(const PoseVec& a, const PoseVec& b, const PoseVec& c) {
             const PoseVec p = a + ab * (static_cast<float>(i) / static_cast<float>(steps)) + ac * (static_cast<float>(j) / static_cast<float>(steps));
             const int cx = static_cast<int>(std::floor((p.x - lowX_) / kSeatCell));
             const int cy = static_cast<int>(std::floor((p.y - lowY_) / kSeatCell));
-            if (cx >= 0 && cy >= 0 && cx < wide_ && cy < deep_ && p.z <= kSeatHighest) {
-                float& high = high_[static_cast<size_t>(cy) * static_cast<size_t>(wide_) + static_cast<size_t>(cx)];
-                high = std::max(high, p.z);
+            if (cx < 0 || cy < 0 || cx >= wide_ || cy >= deep_) {
+                continue;
+            }
+            const size_t at = static_cast<size_t>(cy) * static_cast<size_t>(wide_) + static_cast<size_t>(cx);
+            if (p.z <= kSeatHighest) {  // (over that a roof or an umbrella)
+                high_[at] = std::max(high_[at], p.z);
+            }
+            if (p.z <= kLyingHighest) {
+                lying_[at] = std::max(lying_[at], p.z);
+            } else {
+                roof_[at] = roof_[at] > 0.0f ? std::min(roof_[at], p.z) : p.z;
             }
         }
     }
