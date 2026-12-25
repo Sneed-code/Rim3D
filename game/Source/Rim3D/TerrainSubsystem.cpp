@@ -923,6 +923,7 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 				Parts.Add(Cone);
 			}
 			Visual.Mesh = VisualMesh::MakeMesh(this, PlantMaterial, Parts, VisualMesh::EPartSet::All, nullptr, true);
+			Visual.bShapes = true;
 		}
 		if (!Visual.Mesh)
 		{
@@ -930,7 +931,8 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 		}
 		// Plants made from shapes (pine, cactus, agave) sway too: M_PlantShapes draws the vertex colours and bends with the
 		// wind (docs/design/weather.md "Wind"), told how tall this one is. Without it, the plain vertex colour, still.
-		if (Visual.Materials.IsEmpty())
+		// Never on a model: it has no vertex colours, and its bark (the first material) came out plain white (12-25).
+		if (Visual.bShapes)
 		{
 			static const TCHAR* const ShapesPath = TEXT("/Game/Rim3D/Generated/Foliage/M_PlantShapes.M_PlantShapes");
 			if (UMaterialInterface* Shapes = LoadObject<UMaterialInterface>(nullptr, ShapesPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
@@ -957,6 +959,52 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 	LoadGroundCover(Source ? Source->GetDataRoot() / TEXT("look.json") : FString());
 	LoadRockScatter(Source ? Source->GetDataRoot() / TEXT("look.json") : FString());
 	Stats.PlantKinds = PlantVisuals.Num();
+	CheckPlantPictures();
+}
+
+void UTerrainSubsystem::CheckPlantPictures()
+{
+	// The colour picture's name in each family of plant and rock materials (FoliageMaterials and PlantArt; PlaceholderArt).
+	static const TCHAR* const PictureNames[] = {TEXT("Albedo"), TEXT("BaseColorTexture")};
+	const auto HasPicture = [](const UMaterialInterface* Material)
+	{
+		for (const TCHAR* Name : PictureNames)
+		{
+			// The engine's own pictures are the plain stand-ins a master starts with.
+			UTexture* Picture = nullptr;
+			if (Material->GetTextureParameterValue(FHashedMaterialParameterInfo(Name), Picture) && Picture && !Picture->GetPathName().StartsWith(TEXT("/Engine/")))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	Stats.PlainPlants.Reset();
+	for (const FPlantVisual& Visual : PlantVisuals)
+	{
+		if (Visual.bShapes || !Visual.Mesh)
+		{
+			continue;  // drawn in its vertex colours
+		}
+		for (int32 Slot = 0; Slot < Visual.Mesh->GetStaticMaterials().Num(); ++Slot)
+		{
+			const UMaterialInterface* Mine = Visual.Materials.IsValidIndex(Slot) ? Visual.Materials[Slot] : nullptr;
+			const UMaterialInterface* Drawn = Mine ? Mine : Visual.Mesh->GetMaterial(Slot);
+			if (Drawn && HasPicture(Drawn))
+			{
+				continue;
+			}
+			const FString What = FString::Printf(TEXT("%s, material %d (%s)"), *Visual.Mesh->GetName(), Slot, Drawn ? *Drawn->GetPathName() : TEXT("none"));
+			if (Drawn && !Mine && !Drawn->GetPathName().StartsWith(TEXT("/Game/Rim3D/")))
+			{
+				// A bought plant's own material, whose picture may go by another name.
+				UE_LOG(LogSimTerrain, Warning, TEXT("Plant picture not known: %s"), *What);
+				continue;
+			}
+			UE_LOG(LogSimTerrain, Error, TEXT("Plant drawn plain, without its picture: %s"), *What);
+			Stats.PlainPlants.AddUnique(What);
+		}
+	}
 }
 
 void UTerrainSubsystem::LoadPlantLibrary(const colony::Sim& Sim)

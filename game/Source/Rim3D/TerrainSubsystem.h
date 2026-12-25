@@ -49,6 +49,8 @@ struct FTerrainStats
 	int32 PlantComponents = 0;
 	/** Plant kinds that have a mesh. */
 	int32 PlantKinds = 0;
+	/** Plant and rock materials drawn without their picture (white bark): any here fails every smoke test. */
+	TArray<FString> PlainPlants;
 	/** Chunk meshes and chunk plant sets rebuilt since the last full build. */
 	int64 ChunkRebuilds = 0;
 	int64 PlantRebuilds = 0;
@@ -173,7 +175,7 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
-	struct FPlantVisual { int32 DefValue = -1; UStaticMesh* Mesh = nullptr; float CullDistanceCm = 0.0f; float Scale = 1.0f; float Jitter = 0.15f; bool bCastShadow = true; float WindOffCm = 0.0f; float HeightCm = 0.0f; TArray<UMaterialInterface*> Materials; };
+	struct FPlantVisual { int32 DefValue = -1; UStaticMesh* Mesh = nullptr; float CullDistanceCm = 0.0f; float Scale = 1.0f; float Jitter = 0.15f; bool bCastShadow = true; float WindOffCm = 0.0f; float HeightCm = 0.0f; TArray<UMaterialInterface*> Materials; bool bShapes = false; };
 	/** The cosmetic ground cover (data/look.json "groundCover", L2): kinds at the end of PlantVisuals, never sim plants. */
 	struct FGroundCover
 	{
@@ -243,6 +245,8 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInterface>> FoliageMaterials;
 	TArray<UMaterialInterface*> FoliageFor(UStaticMesh* Mesh);
+	/** Lists every plant material that would be drawn without its picture in Stats.PlainPlants, and logs it. */
+	void CheckPlantPictures();
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> GroundMaterial;
