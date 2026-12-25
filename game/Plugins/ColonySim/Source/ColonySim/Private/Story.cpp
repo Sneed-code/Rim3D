@@ -344,8 +344,8 @@ void QuestSystem::stepStory(Quest& quest) {
         const auto soonest = quest.stepAt + static_cast<int64_t>(def->number(storyStepPath(i, "afterHours").c_str(), 0.0) * static_cast<double>(kSecondsPerHour));
         if (quest.stepsDone[i] == 0 && quest.stepsHave[i] >= stepNeed(*def, i) && now() >= soonest) {
             completeStep(quest, *def, i);
-            if (inOrder) {
-                break;  // the next one opens at the next look, so that what is said comes one thing at a time
+            if (inOrder && (def->has(storyStepPath(i, "logs").c_str()) || def->has(storyStepPath(i, "doneText").c_str()))) {
+                break;  // something is said: the next one opens at the next look, so that it comes one thing at a time
             }
         }
         if (inOrder && quest.stepsDone[i] == 0) {

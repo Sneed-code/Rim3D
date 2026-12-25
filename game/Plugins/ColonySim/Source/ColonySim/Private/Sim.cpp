@@ -5880,7 +5880,7 @@ bool Sim::startScene(uint32_t quest, std::string& error) {
             }
             e.def = defs_->idOf("Scenes", scene);
             e.message = scene;
-            map->events_.push_back(std::move(e));
+            events_.push_back(std::move(e));  // with the colony's, wherever she is: another map clears its own when it steps, after this
             return true;
         }
     }

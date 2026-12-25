@@ -24,3 +24,4 @@ compiled in Unreal**. No PR until the line is clear. Design: `docs/design/story.
   body; the head's picture in the bag; a call on the screen beside the health and weapon boxes; the village on the world map.
 - Voices: each line can name a sound with `voice`; the stranger's needs a mask that hides man or woman.
 - Not yet: Longnoon's own head on Longnoon's body is a lizard-kin head like others, not this very model.
+- Cloud check 2026-12-25: all 3,557 unit tests and the 48 other checks pass, `check_defs.py` and `uecheck.py` clean.

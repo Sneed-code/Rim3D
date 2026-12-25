@@ -544,14 +544,18 @@ TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the 
         STORY_REQUIRE(sim.quests().personaDef() != nullptr);
         CHECK(sim.quests().personaDef()->defName() == "ShipPersona");
 
-        // The far half: another tile, a few steps off, whose map is not made before somebody goes.
+        // The far half, once the stranger has had their say (StrangerTests.cpp): another tile, a few steps off, whose map is not
+        // made before somebody goes.
+        CHECK_FALSE(sim.siteByKey("story.cold_deck").has_value());
+        STORY_REQUIRE(storyAdvance(sim));
+        storyRun(sim, 12);
         const std::optional<SiteStatus> deck = sim.siteByKey("story.cold_deck");
         STORY_REQUIRE(deck.has_value());
         CHECK_FALSE(deck->mapExists);
         CHECK(deck->tile >= 0);
         CHECK(deck->tile != sim.world()->startTile());
         sim.writeSnapshot(snapshot);
-        const auto view = std::find_if(snapshot.quests.begin(), snapshot.quests.end(), [](const QuestView& q) { return q.chapter == 4; });
+        const auto view = std::find_if(snapshot.quests.begin(), snapshot.quests.end(), [](const QuestView& q) { return q.chapter == 5; });
         STORY_REQUIRE(view != snapshot.quests.end());
         CHECK(view->siteTile == deck->tile);
         CHECK_FALSE(view->siteHome);

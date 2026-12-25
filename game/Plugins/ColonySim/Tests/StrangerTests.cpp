@@ -1,5 +1,6 @@
 // The main story's fourth chapter, "somebody who knows the ship" (docs/design/story.md): the call, the nine people, the village
 // that comes up on the world map, its chief and the head, and the rule for the story's things.
+#include "ColonySim/Caravans.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -55,13 +56,16 @@ struct StrangerGame {
     StorySiteState wreck;
     std::vector<Event> seen;
 
-    explicit StrangerGame(uint64_t seed = 42) {
+    explicit StrangerGame(uint64_t seed = 42, int generator = 0) {
         SimSettings settings;
         settings.seed = seed;
         settings.mapSize = 96;
         settings.flatMap = true;
         settings.scenario = "CrashLanded";
         settings.world.enabled = true;
+        if (generator != 0) {
+            settings.world.generator = generator;
+        }
         sim = std::make_unique<Sim>(settings, strangerDefs());
         wreck.home = wreck.placed = true;
         wreck.tile = sim->world()->startTile();
@@ -277,6 +281,14 @@ TEST_CASE("stranger: the village comes up near home, on any world, and is there 
     }
 }
 
+TEST_CASE("stranger: on our own world the village stands on the tile kept for it") {
+    StrangerGame game(42, World::kHomeGenerator);
+    game.toVillage();
+    const StoryVillage* village = game.sim->quests().village(kStranger);
+    STRANGER_REQUIRE(village != nullptr);
+    CHECK(village->tile == game.sim->world()->index(76, 30));  // `village.prefer`
+}
+
 TEST_CASE("stranger: into the village, the chief falls, the head is taken, the call is answered") {
     StrangerGame game;
     game.toVillage();
@@ -292,15 +304,17 @@ TEST_CASE("stranger: into the village, the chief falls, the head is taken, the c
     // Tribal lizard-kin, grown up, with one who leads them.
     const Entity chief = strangerChief(*there);
     STRANGER_REQUIRE(chief != kNoEntity);
-    CHECK(there->things().registry().get<Colonist>(chief).nickname == "Longnoon");
+    CHECK(there->things().registry().get<Colonist>(chief).nickName == "Longnoon");
     int villagers = 0;
     for (const auto [pawn, person] : there->things().registry().view<const Colonist>().each()) {
         if (there->fighters().factionOf(pawn) == kPlayerFaction) {
             continue;
         }
         ++villagers;
-        CHECK(person.lineage == "LizardKin");
-        CHECK(person.ageYears >= 18);
+        const PawnLooks* looks = there->looksOf(pawn);
+        STRANGER_REQUIRE(looks != nullptr);
+        CHECK(looks->lineage == "LizardKin");
+        CHECK(person.age >= 18);
     }
     CHECK(villagers >= 6);
 
@@ -340,7 +354,7 @@ TEST_CASE("stranger: into the village, the chief falls, the head is taken, the c
     there->things().registry().patch<Position>(her, [&](Position& p) {
         p.x = lies.x + 0.6f;
         p.y = lies.y;
-        p.z = lies.z;
+        p.level = lies.level;
     });
     there->submit(ControlPawnCommand{her});
     game.run(1);
@@ -356,9 +370,11 @@ TEST_CASE("stranger: into the village, the chief falls, the head is taken, the c
     CHECK(game.sim->quests().sceneOf(*game.chapter(), label) == "TheChip");
     CHECK(label == "Answer the call");
     CHECK(game.saw(EventType::StoryScene) == 0);
+    const size_t before = game.seen.size();
     game.quest("scene", "", game.chapter()->id);
     int played = 0;
-    for (const Event& e : there->events()) {
+    for (size_t i = before; i < game.seen.size(); ++i) {
+        const Event& e = game.seen[i];
         played += e.type == EventType::StoryScene && e.message == "TheChip" && e.thing == her ? 1 : 0;
     }
     CHECK(played == 1);
@@ -368,8 +384,9 @@ TEST_CASE("stranger: into the village, the chief falls, the head is taken, the c
     CHECK_FALSE(game.sim->quests().hasItem("LongnoonHead"));
     CHECK(game.log("Call_Stranger_4"));
     CHECK(game.sim->quests().storyQuest()->kind == "Story_ColdDeck");
+    const int failed = game.saw(EventType::CommandFailed);
     game.quest("scene", "", game.chapter()->id);  // too late
-    CHECK(game.saw(EventType::CommandFailed) == 1);
+    CHECK(game.saw(EventType::CommandFailed) == failed + 1);
     game.sim->writeSnapshot(snapshot);
     CHECK(snapshot.questItems.size() == 1);
 }
