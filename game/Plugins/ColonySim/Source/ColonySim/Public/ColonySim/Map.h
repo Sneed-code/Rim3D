@@ -576,7 +576,8 @@ public:
     // The base a levelled ground cell was dug to; NaN if it was never levelled.
     float levelBase(CellPos c) const;
     // Levels a footprint on the ground (nothing above it) and returns its base, NaN off the ground.
-    float levelGround(CellRect rect);
+    // `atLeast` (NaN: none) is the lowest base it may take: a town beside a river stays over the water table.
+    float levelGround(CellRect rect, float atLeast = std::numeric_limits<float>::quiet_NaN());
     // Levels the given ground cells to `base`.
     void levelCells(const std::vector<CellPos>& cells, float base);
     // Earthworks (docs/design/earthworks.md): planning ground sets the cells' bases at once (so later plans
