@@ -58,3 +58,6 @@ Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 Added 2026-12-25, evening: `65ojmo` d6803f0bf (loose heads and limbs, jaw and tongue; no new files) and `4b78f7` e79d0f765 (softer carry in both arms, with the
 tails of `zapxou` f05642ed). Art steps `kin-parts`, `kin-art` and `creator-bodies` run again; smokes `gore` and `flight`. The towns' 69 surface sheets are in project files
 `mks6fz-later/town-sheets` and go into `Rim3D_Codex\TN_Textures` right before this pack's test.
+
+12-25, night: `4h55sp` c2732e0e2 (cone of cold on key 7, casting as a push of the whole body; the one branch for all spells). Art steps `spell-art` and `mind-art` run again. Smokes
+`spells`, `mind`, `profile`, `feel`, `gore`. To measure: the GPU stat `LiveGas` while the cold wind blows, `worstShowMs` in the log of `spells`; first look at the ice in the engine's light.
