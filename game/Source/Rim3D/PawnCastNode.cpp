@@ -1,4 +1,4 @@
-#include "CastNode.h"
+#include "PawnCastNode.h"
 
 #include "Animation/AnimNodeBase.h"
 #include "BoneContainer.h"
@@ -8,7 +8,7 @@
 
 #include <string>
 
-bool FCastNode::Setup(const FReferenceSkeleton& Skeleton)
+bool FPawnCastNode::Setup(const FReferenceSkeleton& Skeleton)
 {
 	using colony::unclip::Frame;
 	const int32 Count = Skeleton.GetNum();
@@ -30,12 +30,12 @@ bool FCastNode::Setup(const FReferenceSkeleton& Skeleton)
 	return Rig.build(Names, Parent, Rest);
 }
 
-bool FCastNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+bool FPawnCastNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
 	return Rig.ready() && Pose.any() && static_cast<int32>(Parent.size()) == RequiredBones.GetReferenceSkeleton().GetNum();
 }
 
-void FCastNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+void FPawnCastNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
 {
 	using colony::unclip::Frame;
 	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();

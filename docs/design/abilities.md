@@ -103,7 +103,7 @@ system does it for every spell there is or will be: `ColonySim/CastMotion.h`, pl
   overshoot, so it can be broken off, turned or begun again at any moment without a jerk. It is only followed through if it really went off.
 - `Rig` lays that over the animation: hips, back, neck and head share it, the feet stay where the animation has them, the arms are solved last. Any body with a trunk, arms and legs.
 - In the game: whoever draws an ability calls `USpellSubsystem::CastWith(caster, input)` each frame while it is cast and simply stops calling at the end.
-  It runs on the sim's time and is laid on by `FCastNode`, after the hands' other goals and before the no-clipping rule.
+  It runs on the sim's time and is laid on by `FPawnCastNode`, after the hands' other goals and before the no-clipping rule.
 - A new spell: add a `Kind` and one function that says where the hands and trunk go. Then `python3 tools/spellfx/casting.py check` (every spell, standing, walking and running, seven bodies,
   broken off at several moments: feet, clipping, jerks, what is left at the end) and `Tests/CastMotionTests.cpp`.
 

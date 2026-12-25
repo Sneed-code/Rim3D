@@ -9,7 +9,7 @@
 
 #include <vector>
 
-#include "CastNode.generated.h"
+#include "PawnCastNode.generated.h"
 
 struct FReferenceSkeleton;
 
@@ -19,7 +19,7 @@ struct FReferenceSkeleton;
  * the arms' own goals and before the no-clipping rule, and only while there is a pose.
  */
 USTRUCT()
-struct FCastNode : public FAnimNode_SkeletalControlBase
+struct FPawnCastNode : public FAnimNode_SkeletalControlBase
 {
 	GENERATED_BODY()
 

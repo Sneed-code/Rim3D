@@ -13,7 +13,7 @@
 #include "ColonySim/BodyBuild.h"
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
-#include "CastNode.h"
+#include "PawnCastNode.h"
 #include "UnclipNode.h"
 
 #include "PawnFlightNode.h"
@@ -516,7 +516,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanFeetNode Feet;         // feet on a ladder's treads or the stones by a pool (never while in a seat)
 	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
-	FCastNode Casting;                 // casting: arms, back, hips and head over all of that (docs/design/abilities.md "The body in it")
+	FPawnCastNode Casting;                 // casting: arms, back, hips and head over all of that (docs/design/abilities.md "The body in it")
 	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
