@@ -9,5 +9,8 @@ Branch `claude/project-thread-uvqf7f`, on top of 4b78f7 (Serpentrix); no PR unti
 **Not wired into Unreal**: no commandlet, no material, no command or job in the game yet. The egg starts in the jaws; no hands hold it.
 **Next, only if sneed wants more**: other creatures (big monsters, things under a hide, insects). Never human-like people's birth canal or genitals.
 
-Tests in the cloud (12-25): full build, all unit tests and 48 `ctest` runs, `check_defs.py`, `uecheck.py`. Two fail, neither touches this work (no other code uses it):
-"story: the real wreck lies on the home map" (known since 4b78f7) and **`simrun_visit`, seed 42: "that colonist can't walk", so the caravan never comes home**; look at it before the pack gets a PR.
+Tests in the cloud (12-25): full build, all unit tests and 48 other `ctest` runs, `check_defs.py`, `uecheck.py`. Three fail. No other code uses this work, so
+they come from the branch below (not checked by running that branch alone); **look at the last two before the pack gets a PR**:
+- "story: the real wreck lies on the home map" (known since 4b78f7).
+- `simrun_visit`, seed 42: "that colonist can't walk", so the caravan never comes home.
+- `townplan_sound`: 2 of 840 towns are not sound: PartyLine size 3, seeds 24 and 44, no room for `tp_machine_shop`.
