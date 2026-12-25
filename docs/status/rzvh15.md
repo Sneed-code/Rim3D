@@ -13,6 +13,11 @@ herds stand by kind (elephants a loose family round the calves, sheep and musk o
 - The heavy walk on another, real elephant model in Blender (a free one for private use, not in Git). **The game's own
   elephant and anything here inside Unreal: not seen yet.**
 
+- The whole sim test set passes (292 test files, cloud). It found two mistakes, fixed: people kept further from trunks, ridden
+  horses braked for trees beside their way (a ridden horse keeps the old rule there).
+- Elephant family film (stand-in model, real herd traces from the sim): 150 of 150 frames without two bodies touching.
+- Known limits: fighters still overlap a little when they bite; people tending a big animal stand about 1 m from its middle.
+
 ## On the PC
 
 1. Compile (new commandlet `HeavyWalk`, first use of `RemoveAllBoneTracks`/`AddBoneCurve`/`SetNumberOfFrames` on a duplicated clip here).
@@ -24,6 +29,8 @@ herds stand by kind (elephants a loose family round the calves, sheep and musk o
 
 - `mks6fz-more` has a body-room system for hive insects with the same names (`BodySpan`, `setFootprint`, `bodyTowards`, `kMoveBig*`). Keep
   THIS side of `MovementSystem.{h,cpp}` and give its `setFootprint` callback in `Sim.cpp` both: the insect's span (with `calm = false`), else the animal's.
+- `python3 /mnt/project-files/rzvh15/merge/resolve_more.py` in the middle of the merge with `mks6fz-more` does all of this (`--swapped` when this branch is merged into `more`).
+- `mks6fz-progress`: only `Sim.cpp`, keep both. `mks6fz-sky`: `MovementSystem.{h,cpp}`, `Sim.cpp`, `Animals.h`.
 - `mks6fz-sky` (`h4cfdf`, herds that walk in and out) calls `walkPace`/`herdPlace`: they moved to `AnimalBodies.cpp`; `herdPlace` now returns how many are in the herd.
 - `mks6fz-more` (`ise5x4`) gives more animals their own bodies: run `tools/animal_paces.py` after merging; a changed `walkCm` is all it needs.
 

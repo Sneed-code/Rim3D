@@ -63,7 +63,10 @@ TEST_CASE("Heavy walk: a standing foot stays in its print and two feet or more a
     const std::vector<WalkBone> bones = stickElephant();
     const HeavyWalk walk = makeHeavyWalk(bones, {0, 0, 1}, {1, 0, 0}, 100.0);
     CAPTURE(walk.why);
-    REQUIRE(walk.ok);
+    CHECK(walk.ok);
+    if (!walk.ok) {
+        return;
+    }
     CHECK(walk.worstSlideM < 0.02);
     CHECK(walk.worstReachM < 0.03);
     CHECK(walk.metresPerSecond > 0.9);
@@ -95,7 +98,10 @@ TEST_CASE("Heavy walk: a standing foot stays in its print and two feet or more a
 TEST_CASE("Heavy walk: the feet follow one another, hind before fore on each side, never two at a time as in a trot") {
     const std::vector<WalkBone> bones = stickElephant();
     const HeavyWalk walk = makeHeavyWalk(bones, {0, 0, 1}, {1, 0, 0}, 100.0);
-    REQUIRE(walk.ok);
+    CHECK(walk.ok);
+    if (!walk.ok) {
+        return;
+    }
     const int cycle = static_cast<int>(walk.turns.front().size()) - 1;
     std::array<int, 4> swings{0, 0, 0, 0};  // the key a foot is highest above the ground
     for (size_t leg = 0; leg < 4; ++leg) {
@@ -122,7 +128,10 @@ TEST_CASE("Heavy walk: it closes on itself, sways the trunk, and takes the speed
     HeavyWalkRules rules;
     rules.metresPerSecond = 1.25;
     const HeavyWalk walk = makeHeavyWalk(bones, {0, 0, 1}, {1, 0, 0}, 100.0, rules);
-    REQUIRE(walk.ok);
+    CHECK(walk.ok);
+    if (!walk.ok) {
+        return;
+    }
     CHECK(walk.metresPerSecond == doctest::Approx(1.25));
     CHECK(walk.strideM / walk.seconds == doctest::Approx(1.25).epsilon(0.02));
     CHECK(walk.trunk.size() >= 6);

@@ -1059,8 +1059,9 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                    (!solidsHere || solidsClearFrom(map, a.x, a.y, tx, ty, kPawnRadius, a.level, passA, passB));
         };
 
-        // A broad body keeps its flanks off the walls where there is room for them.
-        const float chest = std::max(kPawnRadius, kMoveBigChest * a.body.side);
+        // A broad body keeps its flanks off the walls where there is room for them. (Not at a gallop under a rider: it braked for
+        // every tree beside its way, RidingTests.)
+        const float chest = rides ? kPawnRadius : std::max(kPawnRadius, kMoveBigChest * a.body.side);
         const bool wideFree = chest > kPawnRadius && pawnFitsCells(map, a.x, a.y, chest, a.level);
 
         // The cost of a candidate is its distance from the wanted velocity plus penalties that are never
@@ -1166,7 +1167,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             // past some trunk, and a walker that paid for being near one would rather stand still.
             for (int k = 0; k < trunkCount; ++k) {
                 const MoveTrunk& post = trunks[k];
-                const float trunkReach = std::max(kTrunkBodyRadius, chest) + post.radius + kTrunkMargin;
+                const float trunkReach = (chest > kPawnRadius ? chest : kTrunkBodyRadius) + post.radius + kTrunkMargin;
                 const float now = std::sqrt(post.px * post.px + post.py * post.py);
                 // Already that close (spawned or pushed against it, or a tree grew there): every step but standing still
                 // would "meet" it at once, and the pawn froze there for good. It walks off along the bark instead.
