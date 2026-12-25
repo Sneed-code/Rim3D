@@ -1,0 +1,52 @@
+{
+ "comment": "The eggs of harpies, Serpentrix and lizard-kin women (docs/design/egg-laying.md), made by tools/eggs/eggs.py from seeds. 'prep' is read by tools/codex_prep.py, 'buildings' by the GunArt commandlet (-List=assets/eggs_art.json).",
+ "prep": {
+  "EggHarpy": {
+   "kind": "item",
+   "keepOrigin": true
+  },
+  "EggSerpentrix": {
+   "kind": "item",
+   "keepOrigin": true
+  },
+  "EggLizardKin": {
+   "kind": "item",
+   "keepOrigin": true
+  }
+ },
+ "buildings": [
+  {
+   "def": "EggHarpy",
+   "credit": "Claude Opus 5.6 (our own model)",
+   "art": {
+    "name": "EggHarpy",
+    "fbx": "assets/raw/codex/EggHarpy/EggHarpy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/EggHarpy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "EggSerpentrix",
+   "credit": "Claude Opus 5.6 (our own model)",
+   "art": {
+    "name": "EggSerpentrix",
+    "fbx": "assets/raw/codex/EggSerpentrix/EggSerpentrix_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/EggSerpentrix",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "EggLizardKin",
+   "credit": "Claude Opus 5.6 (our own model)",
+   "art": {
+    "name": "EggLizardKin",
+    "fbx": "assets/raw/codex/EggLizardKin/EggLizardKin_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/EggLizardKin",
+    "normalOpenGL": true
+   }
+  }
+ ]
+}

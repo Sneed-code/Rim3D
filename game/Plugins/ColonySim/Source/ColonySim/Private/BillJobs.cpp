@@ -170,7 +170,7 @@ JobSystem::StepResult JobSystem::billWork(Entity pawn, Job& job, std::string& wh
     if (recipe->work > 0.0f && !recipe->skill.empty()) {
         learnSkill(pawn, recipe->skill.c_str(), static_cast<double>(recipe->skillXp) / static_cast<double>(recipe->work) * gather_.craftingSpeed);
     }
-    return job.progress < recipe->work ? StepResult::Running : StepResult::Next;
+    return job.progress < recipe->work * static_cast<float>(bills_->batches(*recipe, job.used)) ? StepResult::Running : StepResult::Next;
 }
 
 void JobSystem::dropNewItems(Entity pawn, DefId def, int count, const std::vector<BillUsed>* madeFrom, const Recipe* recipe,
@@ -220,9 +220,10 @@ JobSystem::StepResult JobSystem::billFinish(Entity pawn, Job& job, std::string& 
             made += metal.count;
         }
     }
+    const int batches = bills_->batches(*recipe, used);
     for (const RecipeProduct& product : recipe->products) {
-        dropNewItems(pawn, product.item, product.count, &used, recipe, storeZone);
-        made += product.count;
+        dropNewItems(pawn, product.item, product.count * batches, &used, recipe, storeZone);
+        made += product.count * batches;
     }
     bills_->finished(job.site, *recipe);  // a flying machine made or mended on the star port's pad
     const DefId recipeDef = recipe->def;

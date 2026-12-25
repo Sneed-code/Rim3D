@@ -91,6 +91,8 @@ a model: an entry with `rule` in `assets/makehuman_garments.json` is made on eac
 `make_rule_garments` in `mh_common.py`) which measures the body, lays the pieces round it and hangs the loose ends, so it fits any build. After
 that it goes through the garment steps like the rest. Any other clothes fit harpies too, cut at the scale line. No power armour is planned.
 
+She lays an egg every few days: egg-laying.md.
+
 ## Making the art
 
 All procedural; no third-party model. Blender, in the cloud:

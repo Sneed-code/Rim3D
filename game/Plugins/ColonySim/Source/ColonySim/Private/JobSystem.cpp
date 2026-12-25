@@ -38,6 +38,7 @@
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Pools.h"
 #include "ColonySim/TownLife.h"
+#include "ColonySim/EggLaying.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/TransportPods.h"
@@ -145,6 +146,7 @@ enum class JobStepKind : uint8_t {
     PoolScoop,        // fill the buckets at the bank (PoolJobs.cpp, pools.md)
     PoolCarry,        // to the pool's edge with them
     PoolPour,         // and empty them into it
+    EggWork,          // off with the trousers, squat, and an egg (EggLaying.cpp)
     ChoreWork,        // a town's people at a chore of theirs (TownLife.cpp)
     SpecialStep       // use the item, raise or mend the machine, meditate (SpecialWork.cpp)
 };
@@ -230,6 +232,7 @@ constexpr JobStepKind kJobsStringWireSteps[] = {JobStepKind::GotoThing, JobStepK
 static_assert(kWireFirstEndStep == 3, "the StringWire steps moved");
 constexpr JobStepKind kJobsFillPoolSteps[] = {JobStepKind::GotoCell, JobStepKind::PoolScoop, JobStepKind::PoolCarry, JobStepKind::PoolPour};
 constexpr JobStepKind kJobsTownChoreSteps[] = {JobStepKind::WalkToSpot, JobStepKind::ChoreWork};
+constexpr JobStepKind kJobsLayEggSteps[] = {JobStepKind::WalkToSpot, JobStepKind::EggWork};
 constexpr JobStepKind kJobsWireWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
 constexpr JobStepKind kJobsFishSteps[] = {JobStepKind::GotoCell, JobStepKind::FishWork};
 constexpr JobStepKind kJobsCrewBoatSteps[] = {JobStepKind::GotoCell, JobStepKind::BoardBoat};
@@ -327,6 +330,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::StringWire: return {kJobsStringWireSteps, static_cast<int>(std::size(kJobsStringWireSteps))};
         case JobType::FillPool: return {kJobsFillPoolSteps, static_cast<int>(std::size(kJobsFillPoolSteps))};
         case JobType::TownChore: return {kJobsTownChoreSteps, static_cast<int>(std::size(kJobsTownChoreSteps))};
+        case JobType::LayEgg: return {kJobsLayEggSteps, static_cast<int>(std::size(kJobsLayEggSteps))};
         case JobType::WireWork: return {kJobsWireWorkSteps, static_cast<int>(std::size(kJobsWireWorkSteps))};
         case JobType::Fish: return {kJobsFishSteps, static_cast<int>(std::size(kJobsFishSteps))};
         case JobType::CrewBoat: return {kJobsCrewBoatSteps, static_cast<int>(std::size(kJobsCrewBoatSteps))};
@@ -396,6 +400,7 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::FishWork:
         case JobStepKind::StowInBoat:
         case JobStepKind::ChoreWork:
+        case JobStepKind::EggWork:
         case JobStepKind::PoolScoop:
         case JobStepKind::PoolPour:
         case JobStepKind::FuneralStand:
@@ -515,6 +520,7 @@ const char* jobTypeName(JobType type) {
         case JobType::WardenInteract: return "WardenInteract";
         case JobType::Attend: return "Attend";
         case JobType::TownChore: return "TownChore";
+        case JobType::LayEgg: return "LayEgg";
         case JobType::StandBy: return "StandBy";
         case JobType::Refuel: return "Refuel";
         case JobType::RepairGear: return "RepairGear";
@@ -945,6 +951,13 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::Fish:
             out[0] = job.site != kNoEntity ? keyOf(JobTarget{job.site, CellPos{}}) : keyOf(JobTarget{kNoEntity, job.cell});
             return 1;
+        case JobType::LayEgg:
+            out[0] = keyOf(JobTarget{kNoEntity, job.cell});
+            if (job.thing == kNoEntity) {
+                return 1;
+            }
+            out[1] = keyOf(JobTarget{job.thing, CellPos{}});  // the egg, until she has picked it up
+            return 2;
         case JobType::TownChore:  // the place one stands or sits at
         case JobType::CrewBoat:
             out[0] = keyOf(JobTarget{kNoEntity, job.cell});
@@ -1828,7 +1841,7 @@ void JobSystem::step() {
     // The think list, in order. Later tasks put theirs in place: emergencies first (downed, on
     // fire: F1 and later), then the defense plan (F6), urgent needs and the schedule (C6), work
     // and finally idling. Player orders don't wait for a think: the command starts them.
-    static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
+    static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkEggs, &JobSystem::thinkNeeds, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
                                                &JobSystem::thinkTownFirst, &JobSystem::thinkSchedule, &JobSystem::thinkApparel, &JobSystem::thinkFacility, &JobSystem::thinkSpecial,
                                                &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkTownAfter, &JobSystem::thinkHome, &JobSystem::thinkIdle};
 
@@ -2529,6 +2542,11 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::TownChore) {
         return townLife_ != nullptr && townLife_->fits(pawn, job, why);
     }
+    if (job.type == JobType::LayEgg) {
+        const Position& stands = things_.registry().get<Position>(pawn);
+        why = "danger near";
+        return eggs_ != nullptr && !dangerAt(stands.x, stands.y);
+    }
     if (job.type == JobType::Attend) {
         return failCheckAttend(pawn, job, why);
     }
@@ -2847,6 +2865,8 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return chatWork(pawn, job, why);
         case JobStepKind::ChoreWork:
             return townChoreWork(pawn, job);
+        case JobStepKind::EggWork:
+            return eggWork(pawn, job);
         case JobStepKind::AttendInvite:
             return attendInvite(pawn, job, why);
         case JobStepKind::AttendWork:

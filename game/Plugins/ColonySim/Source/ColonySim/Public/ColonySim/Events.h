@@ -69,7 +69,7 @@ enum class EventType : uint8_t {
     TalentMoveUsed,  // she used a talent move: `def` the Talents def, `amount` its reach in metres (0 for none), `count` steps it lasts
     AnimalMated,     // a male mated with a female (docs/design/breeding.md)
     AnimalBorn,      // a tame animal was born to a mother, or hatched
-    EggLaid,         // a hen laid an egg
+    EggLaid,         // a hen, or a woman of a race that does, laid an egg
     EggHatched,      // a fertilized egg hatched into a young animal
     AnimalGathered,  // a colonist milked or sheared an animal
     TrapSprung,      // a pawn set off a trap (docs/design/defense.md)
@@ -318,6 +318,7 @@ enum class EventType : uint8_t {
     Spell,           // a spell at work (docs/design/abilities.md "Spells"): `thing` who, `def` the ability, (x, y, z) where, `message` "cast" (`amount`
                      // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
                      // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "out" (thought better of it) or "broken" (concentration lost)
+    EggStrain,  // `thing` bears down on an egg at `cell`, for the `amount`th time (docs/design/egg-laying.md)
 };
 
 // What stopped a projectile (ProjectileHit).

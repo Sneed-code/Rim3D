@@ -109,6 +109,7 @@
 #include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/EggLaying.h"
 #include "ColonySim/TownLife.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
@@ -1829,6 +1830,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     attendants_->setEventLog(&events_);
     jobs_->setAttendants(attendants_.get());
     wireTownLife(settings.seed);
+    eggLaying_ = std::make_unique<EggLaying>(*things_, map_, *jobs_, *mood_, *rooms_, *defs_, time_, splitMix64(settings.seed ^ 0x65676773ULL));
+    eggLaying_->setEventLog(&events_);
+    jobs_->setEggLaying(eggLaying_.get());
     // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
     jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
     jobs_->setBeforeFindBed([this](Entity pawn) { social_->rotateHaremBeds(pawn); });
@@ -6524,6 +6528,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
                        job.step + 1 == jobStepCount(job.type)) {
                 view.posture = PawnPosture::Sit;
                 view.seat = job.chair;
+            } else if (job.type == JobType::LayEgg) {
+                view.eggPhase = static_cast<uint8_t>(eggLaying_->phase(job, view.eggShare));
+                view.eggBare = eggBare(static_cast<EggPhase>(view.eggPhase), view.eggShare);
+                view.egg = job.thing;
             }
         }
         if (const Talking* talk = social_->talking(entity)) {
@@ -8131,6 +8139,7 @@ uint64_t Sim::stateHash() const {
         trade_->hashThing(e, h);
         husbandry_->hashThing(e, h);
         breeding_->hashThing(e, h);
+        eggLaying_->hashThing(e, h);
         fire_->hashThing(e, h);
         melee_->hashThing(e, h);
         social_->hashThing(e, h);

@@ -22,6 +22,7 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/EggLaying.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/RestPose.h"
@@ -40,6 +41,8 @@ namespace
 	constexpr double PawnRestNearCm = 95.0;
 	/** The hips' joints over a seat (cm, at height 1), as the sitting clips are placed (PawnHipsOverSeatCm). */
 	constexpr float PawnRestHipsCm = 10.0f;
+	/** And over the ground in a deep squat (EggPose.h). */
+	constexpr float PawnRestSquatCm = 30.0f;
 	/** A tail shorter than this (cm) stays as it is: it has nothing to lay down. */
 	constexpr float PawnRestShortestCm = 14.0f;
 
@@ -346,6 +349,7 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 	const colony::RestPoseRules& Rules = PawnRestRules(Bridge.GetDefs());
 	const bool bLimp = bRagdoll || Now.dead;
 	const bool bLies = Now.posture == colony::PawnPosture::Lie;
+	const bool bSquats = Now.eggPhase >= static_cast<uint8>(colony::EggPhase::Squat) && Now.eggPhase <= static_cast<uint8>(colony::EggPhase::Look);
 	const bool bGround = !bSeated && !bFlies && !bLimp && !Now.swimming && Now.climbing == 0 && Now.carriedBy == colony::kNoEntity;
 	bool bSeat = bGround && !Now.downed && FindRestSeat(Bridge, Now);
 	if (!bSeat && bGround && RestSeat.kind == colony::RestSeat::Kind::Seat && RestSeatId != colony::kNoEntity)
@@ -450,7 +454,7 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 		const int32 BackBone = BodyMesh ? BodyMesh->GetRefSkeleton().FindBoneIndex(HarpyWingBone) : INDEX_NONE;
 		colony::WingRoom Room;
 		Room.lies = bLies || Now.downed || bLimp;
-		Room.packs = Room.lies || bSeated || Now.posture == colony::PawnPosture::Sit || Now.carriedBy != colony::kNoEntity;
+		Room.packs = Room.lies || bSeated || Now.eggPhase != 0 || Now.posture == colony::PawnPosture::Sit || Now.carriedBy != colony::kNoEntity;
 		Room.backed = bBacked;
 		Room.wide = RestWideM;
 		Room.nearest = RestNearM;
@@ -460,7 +464,7 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 			const FReferenceSkeleton& Ref = BodyMesh->GetRefSkeleton();
 			const FTransform Back = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, BackBone);
 			const double WingRoot = (HarpyWings->GetRelativeTransform() * Back).GetLocation().Z - FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, HipBone).GetLocation().Z;
-			Room.below = static_cast<float>(WingRoot + PawnRestHipsCm) * 0.01f / FMath::Max(Harpy.WingSize, 0.1f);
+			Room.below = static_cast<float>(WingRoot + (Now.eggPhase != 0 ? PawnRestSquatCm : PawnRestHipsCm)) * 0.01f / FMath::Max(Harpy.WingSize, 0.1f);
 		}
 		if (bFlies)
 		{
@@ -489,7 +493,7 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 	FTailRestInput In;
 	In.bOn = true;
 	In.bFixed = bSeat;
-	In.bRests = !bLimp && !bFlies && (bSeat || bSeated || bLies || (Now.downed && !Now.crawling));
+	In.bRests = !bLimp && !bFlies && (bSquats || bSeat || bSeated || bLies || (Now.downed && !Now.crawling));
 	In.bMay = bGround && !Now.crawling && GroundSpeed < 40.0f && Now.stance != colony::Stance::Prone;
 	In.bAsleep = Now.asleep || Now.downed;
 	In.Frame = RestFrame;
