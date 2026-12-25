@@ -148,7 +148,7 @@ class PrLineTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(backlog.fastLane(7), fast)
 
-    def runOne(self, ci, fast=False, missing=()):
+    def runOne(self, ci, fast=False, missing=(), smokes=()):
         """one() up to the compile, with GitHub's checks in state `ci`; returns (what happened, the PR's entry)."""
         seen = []
         gh = dict(state="open", head=dict(ref="b", sha="abc"))
@@ -169,7 +169,8 @@ class PrLineTest(unittest.TestCase):
 
         fakes = dict(warmCfg=lambda _q: dict(repo="r", game=str(self.home / "game")), Warm=Warm,
                      ghJson=lambda *_a: gh, ciState=lambda *_a: ci, noChecks=lambda *_a: False,
-                     git=lambda *_a, **_kw: types.SimpleNamespace(returncode=0), gitOut=lambda *_a: "base",
+                     git=lambda *_a, **_kw: types.SimpleNamespace(returncode=0, stdout=""), gitOut=lambda *_a: "base",
+                     ptBadSmokes=lambda specs, _hub: [x for x in specs if x == "sites"],
                      errorLines=lambda _l: [], mergePr=lambda *_a, **_kw: seen.append("merge") or (False, "red"))
         old = backlog.prtest
         self.addCleanup(setattr, backlog, "prtest", old)
@@ -182,7 +183,7 @@ class PrLineTest(unittest.TestCase):
         env = {k: os.environ.get(k) for k in ("TMP", "TEMP")}
         self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
                                  for k, v in env.items()])
-        backlog.writeTodo([dict(pr=1, status="running")])
+        backlog.writeTodo([dict(pr=1, status="running", smokes=list(smokes))])
         with redirect_stdout(io.StringIO()):
             backlog.one(1)
         return seen, backlog.readTodo()[0]
@@ -362,6 +363,10 @@ class PrLineTest(unittest.TestCase):
         self.assertEqual(backlog.missingFiles("abc", "b", self.home, "pr1"), ["MISSING: x: not there (from p)"])
         files.pop("tools/pack_files.py")
         self.assertEqual(backlog.missingFiles("abc", "b", self.home, "pr1"), [])
+
+    def test_a_wrong_smoke_name_fails_before_the_compile(self):
+        seen, e = self.runOne("green", smokes=["sites"])
+        self.assertEqual((seen, e["status"]), (["comment"], "failed"))
 
     def test_a_red_github_check_fails_the_pr_without_a_compile(self):
         seen, e = self.runOne("red")
