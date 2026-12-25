@@ -15,6 +15,7 @@ def plate(i):
     if i not in _c:
         f = OpenEXR.File(f'{WHERE}/{i:04d}.exr'); ch = {n: c.pixels for p in f.parts for n, c in p.channels.items()}
         c = next(v for n, v in ch.items() if n.endswith('Combined'))[..., :3].astype('f4'); z = next(v for n, v in ch.items() if n.endswith('Z')); z = (z if z.ndim == 2 else z[..., 0]).astype('f4'); h, w = z.shape
+        from scipy.ndimage import median_filter, uniform_filter; m = median_filter(np.minimum(z, 900), 5); q = uniform_filter(m, 7); o = np.abs(np.minimum(z, 900) - m); z = np.where((uniform_filter(o, 7) > .02) & (np.abs(q - m) < .1 * m), q, np.where(o > .1 * m, m, z))  # a grass tuft's lone specks of depth would stay dark in the wind
         x = ((np.arange(w) + .5) / w * 2 - 1) * K; y = (1 - (np.arange(h) + .5) / h * 2) * K * h / w; _c[i] = c, np.minimum(z, 900) * np.sqrt(1 + x[None] ** 2 + y[:, None] ** 2)
     return _c[i]
 

@@ -99,10 +99,10 @@ float IceRough(float3 P, float White, float Melt)
 	return lerp(lerp(0.09, 0.03, Melt), lerp(0.55, 0.20, Melt), frost);
 }
 
-// It grows out of the place it stands on, fast at first, and melts back into it. Out: from there to where it ends up (its own length).
+// It grows out of the place it stands on, without a jump at either end, and melts back into it. Out: from there to where it ends up (its own length).
 float3 IceGrow(float3 Out, float When, float Clock, float Melt)
 {
-	float g = saturate((Clock - When) / 0.30);
-	g = 1.0 - (1.0 - g) * (1.0 - g) * (1.0 - g);
+	float g = saturate((Clock - When) / 0.42);
+	g = g * g * (3.0 - 2.0 * g);
 	return Out * (g * (1.0 - Melt * Melt) - 1.0);
 }

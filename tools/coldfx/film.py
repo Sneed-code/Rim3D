@@ -134,7 +134,7 @@ for k in ('woman', 'man'):
 # ---- Ice.
 def icemat(milky=0.):
     m = bpy.data.materials.new('ice'); m.use_nodes = True; N = m.node_tree; L = N.links.new; out = next(x for x in N.nodes if x.type == 'OUTPUT_MATERIAL'); clear = next(x for x in N.nodes if x.type == 'BSDF_PRINCIPLED')
-    clear.inputs['Base Color'].default_value = (.80, .93, .98, 1); clear.inputs['Transmission Weight'].default_value = 1; clear.inputs['IOR'].default_value = 1.31; clear.inputs['Roughness'].default_value = .035
+    clear.inputs['Base Color'].default_value = (.95, .985, 1, 1); clear.inputs['Transmission Weight'].default_value = 1; clear.inputs['IOR'].default_value = 1.31; clear.inputs['Roughness'].default_value = .035
     va = N.nodes.new('ShaderNodeVolumeAbsorption'); va.inputs['Color'].default_value = (.34, .70, .86, 1); va.inputs['Density'].default_value = 3.2; L(va.outputs[0], out.inputs['Volume'])
     white = N.nodes.new('ShaderNodeBsdfPrincipled'); white.inputs['Base Color'].default_value = (.80, .90, .97, 1); white.inputs['Roughness'].default_value = .42; white.inputs['Subsurface Weight'].default_value = .8; white.inputs['Subsurface Radius'].default_value = (.5, .8, 1.); white.inputs['Subsurface Scale'].default_value = .05
     co = N.nodes.new('ShaderNodeTexCoord'); n1 = N.nodes.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 26; n1.inputs['Detail'].default_value = 9; n1.inputs['Roughness'].default_value = .68; L(co.outputs['Object'], n1.inputs[0]); sheets = []  # flat cracks: thin sheets where a wandering value goes through its middle, here and there
@@ -151,8 +151,8 @@ def icemat(milky=0.):
     r3 = N.nodes.new('ShaderNodeMapRange'); r3.inputs[1].default_value = .53; r3.inputs[2].default_value = .63; L(n3.outputs[0], r3.inputs[0]); r4 = N.nodes.new('ShaderNodeMapRange'); r4.inputs[1].default_value = .15; r4.inputs[2].default_value = .62; r4.inputs[3].default_value = .85; r4.inputs[4].default_value = 0; L(vo.outputs['Distance'], r4.inputs[0]); fe = N.nodes.new('ShaderNodeMath'); fe.operation = 'MULTIPLY'; L(r3.outputs[0], fe.inputs[0]); L(r4.outputs[0], fe.inputs[1]); mx3 = N.nodes.new('ShaderNodeMath'); mx3.operation = 'MAXIMUM'; L(mxx.outputs[0], mx3.inputs[0]); L(fe.outputs[0], mx3.inputs[1]); mxx = mx3
     bu = N.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = .30; bu.inputs['Distance'].default_value = .008; L(n1.outputs[0], bu.inputs['Height']); L(bu.outputs[0], clear.inputs['Normal']); L(bu.outputs[0], white.inputs['Normal'])
     mk = N.nodes.new('ShaderNodeMath'); mk.operation = 'MAXIMUM'; mk.inputs[1].default_value = milky; L(mxx.outputs[0], mk.inputs[0]); mx = N.nodes.new('ShaderNodeMixShader'); L(mk.outputs[0], mx.inputs[0]); L(clear.outputs[0], mx.inputs[1]); L(white.outputs[0], mx.inputs[2])
-    # light goes through it: no black shadows
-    lp = N.nodes.new('ShaderNodeLightPath'); tr = N.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (.88, .93, .96, 1); m2 = N.nodes.new('ShaderNodeMixShader'); L(lp.outputs['Is Shadow Ray'], m2.inputs[0]); L(mx.outputs[0], m2.inputs[1]); L(tr.outputs[0], m2.inputs[2]); L(m2.outputs[0], out.inputs[0]); return m
+    # light goes through it: no black shadows, and what lies in it still gets the sky
+    lp = N.nodes.new('ShaderNodeLightPath'); tr = N.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (.88, .93, .96, 1); m2 = N.nodes.new('ShaderNodeMixShader'); th = N.nodes.new('ShaderNodeMath'); th.operation = 'MAXIMUM'; L(lp.outputs['Is Shadow Ray'], th.inputs[0]); L(lp.outputs['Is Diffuse Ray'], th.inputs[1]); L(th.outputs[0], m2.inputs[0]); L(mx.outputs[0], m2.inputs[1]); L(tr.outputs[0], m2.inputs[2]); L(m2.outputs[0], out.inputs[0]); return m
 
 
 ICE, LUMP = icemat(), icemat(.72)  # what flew was torn loose and shaken: clouded all through
@@ -166,7 +166,7 @@ class Ice:
         # sharp where it is broken, soft where it is rounded
         me.polygons.foreach_set('use_smooth', [True] * nt_); me.set_sharp_from_angle(angle=math.radians(34)); q.last = None
     def grow(q, t):
-        g = np.clip((t - q.v[:, 11] - .02) / .30, 0, 1); g = 1 - (1 - g) ** 3; key = round(float(g.sum()), 2)
+        g = np.clip((t - q.v[:, 11] - .02) / .42, 0, 1); g = g * g * (3 - 2 * g); key = round(float(g.sum()), 2)
         if key == q.last: return
         q.last = key; q.o.data.vertices.foreach_set('co', (q.v[:, 6:9] + (q.v[:, :3] - q.v[:, 6:9]) * g[:, None]).astype('f4').ravel()); q.o.data.update(); q.o.hide_render = float(g.max()) <= 0
 
