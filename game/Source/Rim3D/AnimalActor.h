@@ -140,6 +140,9 @@ private:
 
 	FSimAnimalModel Model;
 	colony::Entity Thing = colony::kNoEntity;
+	TSharedPtr<colony::ThingView> DrawnView;  // the sim's view of it as last drawn: what began since then is seen from this
+	void DrawFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, float DeltaTime, int32 Speed);
+	int64 DrawnHitStep = 0;                   // the sim's step its blow was to land on then
 	/** A wreck's share of a push sized for a 240 kg machine (240 / its weight), set when it goes limp. */
 	float WreckMassShare = 1.0f;
 	ESimAnimalDetail Detail = ESimAnimalDetail::Near;
@@ -199,7 +202,7 @@ private:
 	/** Plays a one-shot clip over the usual pose. */
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
 	/** A living animal's own moments: lying down and getting up, its roar, a sniff or a call as it stands about. */
-	void UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta);
+	void UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Since, float Moving, float GameDelta);
 	/** How fast the leap's clip plays so that it comes down as the sim's spring does. */
 	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
 	float PounceRate = 1.0f;
@@ -233,7 +236,7 @@ private:
 	FName WorkRole(const colony::ThingView& Now, float Moving) const;
 	FName CarryRole(const colony::ThingView& Now, const TCHAR* ClipRole) const;
 	float GallopFrom() const;
-	void UpdateWorker(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float DeltaTime);
+	void UpdateWorker(const colony::ThingView& Now, const colony::ThingView* Since, float Moving, float DeltaTime);
 	void UpdateLoad(const colony::ThingView& Now);
 	/** Broken down or destroyed: no load, no weld light. */
 	void EndWork();
@@ -252,7 +255,7 @@ private:
 	 *  shots, impacts, each from its bone. */
 	void UpdateClipSounds();
 	/** The dome, the hack beam, the EMP pulse clip, stun and its recovery, alert, aggro (MechWarfare.h). */
-	void UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
+	void UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Since,
 		const FVector& Location, float DeltaTime);
 	/**
 	 * The Astra machines' looping sounds (sneed 2026-12-20, "the mechs' hum and spark sounds still don't play"): the hum

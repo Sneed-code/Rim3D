@@ -405,6 +405,21 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
 	float DeltaTime, int32 Speed)
 {
+	DrawFromSim(Bridge, Now, Before, DeltaTime, Speed);
+	DrawnHitStep = Bridge.GetCurrentSnapshot().steps + Now.meleeStepsLeft;  // the same all through one wind-up
+	if (DrawnView.IsValid())
+	{
+		*DrawnView = Now;
+	}
+	else
+	{
+		DrawnView = MakeShared<colony::ThingView>(Now);
+	}
+}
+
+void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
+	float DeltaTime, int32 Speed)
+{
 	FVector Location;
 	if (!Bridge.GetBlendedLocation(Thing, Location))
 	{
@@ -425,6 +440,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	const bool bTeleported = !bPlaced || FVector::Dist(Location, GetActorLocation()) > AnimalTeleportDistance;
 	bPlaced = true;
+	// What it began to do (a blow, a leap, a flinch, a shot) is told from the last view this body was drawn from. Before is
+	// one step back: a frame of several steps (a slow PC, a stall, triple speed) hid the beginning, and the old clip went
+	// on through the new blow (mechs smoke, 2026-12-25); a frame of none began the clip again.
+	const colony::ThingView* Since = DrawnView.IsValid() && DrawnView->id == Now.id ? DrawnView.Get() : Before;
 
 	const float Alpha = Bridge.GetBlendAlpha();
 	const float Vx = Before ? FMath::Lerp(Before->vx, Now.vx, Alpha) : Now.vx;
@@ -585,7 +604,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	// On rough ground it takes shorter steps, so more of them for the same pace.
 	Body->GlobalAnimRateScale = static_cast<float>(Speed) * (Pose == ESimAnimalPose::Walk || Pose == ESimAnimalPose::Gallop ? Feet.GetStepRate() : 1.0f);
 
-	const bool bFired = Before && !Now.dead && Now.shotReadyIn > Before->shotReadyIn;
+	const bool bFired = Since && !Now.dead && Now.shotReadyIn > Since->shotReadyIn;
 	if (Posed && RigState.IsReady())
 	{
 		Posed->SetRelativeTransform(Body->GetRelativeTransform());
@@ -738,7 +757,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		// The Astra machines (sneed 2026-12-15): their dome, hack beam, EMP pulse, stun, alert and aggro, and the sounds
 		// keyed to their clips' frames.
-		UpdateMechWarfare(Bridge, Now, Before, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+		UpdateMechWarfare(Bridge, Now, Since, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
 		UpdateMechLoops(Bridge, Now, Location);
 		if (Speed > 0 && Detail != ESimAnimalDetail::Far && Detail != ESimAnimalDetail::Hidden)
 		{
@@ -748,7 +767,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 
 	if (Now.lifeStage >= 0)
 	{
-		UpdateAnimalMoments(Now, Before, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+		UpdateAnimalMoments(Now, Since, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
 		if (Speed > 0 && !Model.Sounds.IsEmpty() && Detail != ESimAnimalDetail::Far && Detail != ESimAnimalDetail::Hidden)
 		{
 			UpdateClipSounds();  // its roar comes as its jaws open
@@ -760,7 +779,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance();
 	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): its Burrow or Emerge clip plays through,
 	// timed to the sim's phase (a creature that just came up is a new actor, so no earlier view is needed for Emerge).
-	if (!Now.dead && !Now.downed && (Now.burrowPhase == 1 || Now.burrowPhase == 3) && (!Before || Before->burrowPhase != Now.burrowPhase))
+	if (!Now.dead && !Now.downed && (Now.burrowPhase == 1 || Now.burrowPhase == 3) && (!Since || Since->burrowPhase != Now.burrowPhase))
 	{
 		if (UAnimSequence* BurrowClip = Now.burrowPhase == 1 ? Model.Burrow.Get() : Model.Emerge.Get())
 		{
@@ -805,14 +824,14 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		bOneShot = false;  // over, or cut short: back to what it was doing
 	}
 	// A machine let out of a matriarch just now climbs up out of the dust (a new actor of a kind that has no burrow).
-	if (!Now.dead && !Now.downed && !Before && Now.lifeStage < 0 && Now.burrowPhase == 0 && Model.Emerge && !Model.Burrow && !Model.Extra.IsEmpty())
+	if (!Now.dead && !Now.downed && !Since && Now.lifeStage < 0 && Now.burrowPhase == 0 && Model.Emerge && !Model.Burrow && !Model.Extra.IsEmpty())
 	{
 		StrikeAtClip = -1.0f;
 		PlayOneShot(Model.Emerge, ESimAnimalPose::Attack);
 	}
 	// A war machine's own move (docs/design/mech-moves.md): its clip from the first frame, whatever it was doing. The sim
 	// times the blow to the clip and carries the body, so nothing here moves it.
-	if (!Now.dead && !Now.downed && !Now.stunned && !Now.mechMove.empty() && (!Before || Before->mechMoveSerial != Now.mechMoveSerial))
+	if (!Now.dead && !Now.downed && !Now.stunned && !Now.mechMove.empty() && (!Since || Since->mechMoveSerial != Now.mechMoveSerial))
 	{
 		const FString MoveRole = UTF8_TO_TCHAR(Now.mechMove.c_str());
 		UAnimSequence* MoveClip = ExtraClip(*MoveRole);
@@ -843,14 +862,15 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		MechMoveFollow.Reset();
 	}
 	const bool bOwnMove = !Now.mechMove.empty() && bOneShot;
-	if (!Now.dead && !Now.downed && Before && !bOwnMove)
+	if (!Now.dead && !Now.downed && Since && !bOwnMove)
 	{
-		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;
+		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup &&
+			(Since->meleePhase != colony::MeleePhase::Windup || (Since == DrawnView.Get() && Bridge.GetCurrentSnapshot().steps + Now.meleeStepsLeft != DrawnHitStep));  // or the next blow already
 		const bool bShot = Model.Shoot && Model.Rig.bShootClip && bFired;
 		// The reaper's pounce: its leap plays as it springs (the sim carries the body), and its strike as it lands.
-		const bool bPounce = Model.Charge && Now.pouncing && !Before->pouncing;
+		const bool bPounce = Model.Charge && Now.pouncing && !Since->pouncing;
 		// Struck: a flinch, unless it is striking, leaping or shooting (a machine doesn't stop its blow for a scratch).
-		const bool bHurt = Model.Hit && Now.wholeHealth < Before->wholeHealth - 0.003f && Moving <= 60.0f &&
+		const bool bHurt = Model.Hit && Now.wholeHealth < Since->wholeHealth - 0.003f && Moving <= 60.0f &&
 			!(Now.lifeStage >= 0 && AnimalPoseLies(Pose));  // one hit in its sleep gets up, it doesn't flinch standing
 		if (bPounce)
 		{
@@ -904,7 +924,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 				const float Rel = FMath::FindDeltaAngleDegrees(Yaw, (From - GetActorLocation()).Rotation().Yaw);
 				const bool bFront = FMath::Abs(Rel) <= 60.0f;
 				const bool bBack = FMath::Abs(Rel) >= 120.0f;
-				const bool bHeavy = Before->wholeHealth - Now.wholeHealth >= 0.06f;
+				const bool bHeavy = Since->wholeHealth - Now.wholeHealth >= 0.06f;
 				const TCHAR* FlinchRole = bHeavy ? (bBack ? TEXT("Stagger_Back") : TEXT("Stagger_Front"))
 					: bFront ? TEXT("Hit_Front") : bBack ? TEXT("Hit_Back") : Rel < 0.0f ? TEXT("Hit_Right") : TEXT("Hit_Left");
 				if (UAnimSequence* Picked = ExtraClip(FlinchRole))
@@ -921,7 +941,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	if (Now.lifeStage < 0 && !Model.Extra.IsEmpty())
 	{
-		UpdateWorker(Now, Before, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
+		UpdateWorker(Now, Since, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
 	}
 	if (bOneShot && Single && !Now.dead && (!Now.downed || (Now.lifeStage >= 0 && Pose == ESimAnimalPose::LieDown)))
 	{
@@ -2860,7 +2880,7 @@ float ASimAnimalActor::GallopFrom() const
 	return ExtraClip(TEXT("Work")) ? FMath::Sqrt(Model.WalkClipSpeed * Model.GallopClipSpeed) * DrawScale : Model.GallopFrom;
 }
 
-void ASimAnimalActor::UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta)
+void ASimAnimalActor::UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Since, float Moving, float GameDelta)
 {
 	if (GameDelta <= 0.0f || Model.Extra.IsEmpty() || !bPoseSet || Now.dead || Now.meleePhase == colony::MeleePhase::Windup)
 	{
@@ -2882,7 +2902,7 @@ void ASimAnimalActor::UpdateAnimalMoments(const colony::ThingView& Now, const co
 		PlayRole(bLies ? TEXT("LieDown") : TEXT("WakeUp"), bLies ? ESimAnimalPose::LieDown : ESimAnimalPose::WakeUp);
 		return;
 	}
-	if (InMode(colony::AnimalMode::Roar) && Before && Before->animalMode != Now.animalMode)
+	if (InMode(colony::AnimalMode::Roar) && Since && Since->animalMode != Now.animalMode)
 	{
 		PlayRole(TEXT("Roar"), ESimAnimalPose::Roar);
 		return;
@@ -3054,7 +3074,7 @@ void ASimAnimalActor::UpdateMechLoops(const USimSubsystem& Bridge, const colony:
 	}
 }
 
-void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
+void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Since,
 	const FVector& Location, float DeltaTime)
 {
 	UBlastFxSubsystem* Fx = GetWorld() ? GetWorld()->GetSubsystem<UBlastFxSubsystem>() : nullptr;
@@ -3128,24 +3148,24 @@ void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colon
 			Fx->SpawnFx(UBlastFxSubsystem::EFx::PlasmaImpact, From, 70.0f, 0.3f, FLinearColor(1.0f, 0.2f, 0.15f), 2.0f);
 		}
 	}
-	if (!Before)
+	if (!Since)
 	{
 		return;
 	}
 	const bool bBusy = bOneShot && (Pose == ESimAnimalPose::Attack || Pose == ESimAnimalPose::Shoot);
 	// The disruptor's EMP: its pulse clip (the Shoot role) as the sim pulses (its wait jumps back up).
-	if (Now.pulseWait > Before->pulseWait + 1 && Model.Shoot)
+	if (Now.pulseWait > Since->pulseWait + 1 && Model.Shoot)
 	{
 		StrikeAtClip = -1.0f;
 		PlayOneShot(Model.Shoot, ESimAnimalPose::Shoot);
 	}
 	// A hack locking on: the beam clip.
-	else if (Now.hackTarget != colony::kNoEntity && Now.hackTarget != Before->hackTarget && !bBusy)
+	else if (Now.hackTarget != colony::kNoEntity && Now.hackTarget != Since->hackTarget && !bBusy)
 	{
 		PlayRole(TEXT("Hack_Beam"), ESimAnimalPose::Shoot);
 	}
 	// The dome going down and coming back: the projector's break and raise.
-	else if (Now.domeRadius > 0.0f && Before->domeUp != Now.domeUp && !bBusy)
+	else if (Now.domeRadius > 0.0f && Since->domeUp != Now.domeUp && !bBusy)
 	{
 		if (Now.domeUp)
 		{
@@ -3163,24 +3183,24 @@ void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colon
 		}
 	}
 	// Shut down by an EMP or a hack: a short circuit as it drops; coming back, its reboot.
-	if (Now.stunned && !Before->stunned)
+	if (Now.stunned && !Since->stunned)
 	{
 		bOneShot = false;  // whatever it was doing stops
 		PlayMechCue(TEXT("shortCircuit"));
 	}
-	else if (!Now.stunned && Before->stunned)
+	else if (!Now.stunned && Since->stunned)
 	{
 		if (!PlayRole(TEXT("Stunned_Recover"), ESimAnimalPose::Hit))
 		{
 			PlayMechCue(TEXT("reboot"));
 		}
 	}
-	if (Before->clusterAsleep && !Now.clusterAsleep && !Now.stunned && !PlayRole(TEXT("Stunned_Recover"), ESimAnimalPose::Hit))
+	if (Since->clusterAsleep && !Now.clusterAsleep && !Now.stunned && !PlayRole(TEXT("Stunned_Recover"), ESimAnimalPose::Hit))
 	{
 		PlayMechCue(TEXT("reboot"));  // its cluster woke
 	}
 	// It finds something to fight: its aggro (the clip carries its own roar at its first frame).
-	else if (Now.fightTarget != colony::kNoEntity && Before->fightTarget == colony::kNoEntity && !bOneShot && !Now.stunned)
+	else if (Now.fightTarget != colony::kNoEntity && Since->fightTarget == colony::kNoEntity && !bOneShot && !Now.stunned)
 	{
 		if (!PlayRole(TEXT("Aggro"), ESimAnimalPose::Hit))
 		{
