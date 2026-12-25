@@ -95,6 +95,7 @@ struct CombatModel {
         std::vector<std::string> groups;
         std::vector<std::string> layers;
         int outerness = 0;  // its outermost layer's position in apparelLayersOuterFirst
+        bool onBack = false;  // a pack, a jet, a rack: it sits where wings grow
     };
     struct Bullet {
         bool valid = false;
@@ -645,6 +646,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 a.groups.push_back(def.textAt("apparel.bodyPartGroups", i));
             }
             a.outerness = static_cast<int>(layerOrder.size());
+            a.onBack = def.flag("apparel.onBack") || def.has("visual.backProp");
             for (size_t i = 0; i < def.count("apparel.layers"); ++i) {
                 a.layers.push_back(def.textAt("apparel.layers", i));
                 const auto at = std::find(layerOrder.begin(), layerOrder.end(), a.layers.back());
@@ -4787,6 +4789,24 @@ void CombatSystem::biocodeTo(Entity pawn, Entity item) {
     }
 }
 
+bool CombatSystem::onBack(DefId item) const {
+    const CombatModel::Apparel* wear = model_->wear(item);
+    return wear != nullptr && wear->onBack;
+}
+
+void CombatSystem::shedFromWings(Entity pawn) {
+    const Gear* gear = things_.registry().try_get<Gear>(pawn);
+    if (gear == nullptr || !winged(pawn)) {
+        return;
+    }
+    const std::vector<Entity> wearing = gear->apparel;
+    for (const Entity item : wearing) {
+        if (things_.registry().valid(item) && onBack(things_.registry().get<Thing>(item).def)) {
+            drop(pawn, item);
+        }
+    }
+}
+
 bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
     entt::registry& reg = things_.registry();
     const auto fail = [why](const char* message) {
@@ -4818,6 +4838,9 @@ bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
     }
     if (weapon && needsBothHands(def) && oneArmed(pawn)) {
         return fail("one arm can't hold a two-handed weapon");
+    }
+    if (!weapon && wear->onBack && winged(pawn)) {
+        return fail("nothing goes on a back with wings");
     }
     Gear& gear = reg.get_or_emplace<Gear>(pawn);
     if (weapon) {

@@ -1011,7 +1011,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		View.traverse.kind == colony::TraverseKind::HangUp || View.traverse.kind == colony::TraverseKind::HangDown ||
 		View.traverse.kind == colony::TraverseKind::DownFace;
 	// Casting takes free hands (docs/design/abilities.md "Free hands"): put away as it begins, drawn again after by a switch.
-	const bool bCarrying = View.hands != 0 || View.carryingPawn != colony::kNoEntity || View.climbing != 0 || (RideDraw::Rides(View) && !(Bridge && RideDraw::HasGunUp(*GetWorld(), *Bridge, View))) || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
+	const bool bCarrying = View.hands != 0 || View.carryingPawn != colony::kNoEntity || (View.flying.arms && View.flying.prey != colony::kNoEntity) || View.climbing != 0 || (RideDraw::Rides(View) && !(Bridge && RideDraw::HasGunUp(*GetWorld(), *Bridge, View))) || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	// At rest a two-handed melee weapon is held in the main hand only (sneed 2026-12-01: "2 hand weapons at idle are held
@@ -1247,7 +1247,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			const FBox Local = Shown.Component->GetStaticMesh()->GetBoundingBox();
 			WeaponHolster::EPlace Where = WeaponHolster::EPlace::HipRight;
 			float Extra = 0.0f;
-			if (WeaponHolster::IsBackWeapon(Hold, Local, Size))
+			// Nothing goes on a back with wings: long ones hang slanted from the hips instead (flight.md "Nothing on the back").
+			if (!Actor.GetHarpy().bOn && WeaponHolster::IsBackWeapon(Hold, Local, Size))
 			{
 				Where = HolsterBacks == 0 ? WeaponHolster::EPlace::Back : WeaponHolster::EPlace::BackCross;
 				Extra = HolsterShieldOut + (HolsterBacks == 0 ? 0.0f : HolsterFirstBackThick + 0.5f);
@@ -2507,7 +2508,8 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	Pawn.Notes.StanceWeight = Anim->GetUpperWeight();
 	// A body on the back: bent forward under it (docs/design/weapon-hold.md, "Carrying a body").
 	// Deep over the lift and the lay, a steady lean between (pawn-carry.md).
-	float Bend = UBodyCarrySubsystem::CarrierBend(View);
+	// In the arms before the chest instead, nobody leans under it.
+	float Bend = Actor.GetHarpy().bOn ? 0.0f : UBodyCarrySubsystem::CarrierBend(View);
 	if (View.carryingPawn != colony::kNoEntity && View.motion >= 0 && Actor.GetMotionTrack().atMain())
 	{
 		// The captured lift bends the body itself: only the lean under the weight goes on top, more the higher the load is.
@@ -2627,10 +2629,10 @@ void UWeaponDrawSubsystem::UpdateShield(ASimPawnActor& Actor, const colony::Thin
 		Pawn.ShieldKey = Key;
 		// A new shield starts where it should be, not swinging in from the arm.
 		Pawn.ShieldRaise = View.shieldUp ? 1.0f : 0.0f;
-		Pawn.ShieldSlung = View.shieldSlung ? 1.0f : 0.0f;
+		Pawn.ShieldSlung = View.shieldSlung && !Actor.GetHarpy().bOn ? 1.0f : 0.0f;
 	}
 	Pawn.ShieldRaise = FMath::FInterpConstantTo(Pawn.ShieldRaise, View.shieldUp ? 1.0f : 0.0f, FrameDelta, WeaponShieldRaiseRate);
-	Pawn.ShieldSlung = FMath::FInterpConstantTo(Pawn.ShieldSlung, View.shieldSlung ? 1.0f : 0.0f, FrameDelta, WeaponShieldSlingRate);
+	Pawn.ShieldSlung = FMath::FInterpConstantTo(Pawn.ShieldSlung, View.shieldSlung && !Actor.GetHarpy().bOn ? 1.0f : 0.0f, FrameDelta, WeaponShieldSlingRate);
 
 	const float Raise = MeleePose::EaseInOut(Pawn.ShieldRaise);
 	const float Slung = MeleePose::EaseInOut(Pawn.ShieldSlung);

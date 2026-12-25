@@ -450,7 +450,9 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 		const int32 BackBone = BodyMesh ? BodyMesh->GetRefSkeleton().FindBoneIndex(HarpyWingBone) : INDEX_NONE;
 		colony::WingRoom Room;
 		Room.lies = bLies || Now.downed || bLimp;
-		Room.packs = Room.lies || bSeated || Now.posture == colony::PawnPosture::Sit || Now.carriedBy != colony::kNoEntity;
+		// At a seat as well, on the way down to it and up from it: open wings reach through the chair behind her.
+		const bool bAtSeat = bSeat && RestSeat.kind == colony::RestSeat::Kind::Seat;
+		Room.packs = Room.lies || bSeated || bAtSeat || Now.posture == colony::PawnPosture::Sit || Now.carriedBy != colony::kNoEntity;
 		Room.backed = bBacked;
 		Room.wide = RestWideM;
 		Room.nearest = RestNearM;
@@ -490,6 +492,7 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 	In.bOn = true;
 	In.bFixed = bSeat;
 	In.bRests = !bLimp && !bFlies && (bSeat || bSeated || bLies || (Now.downed && !Now.crawling));
+	In.bHangs = bGround && !bLimp && !bFlies && !bLies && !Now.downed && !Now.crawling && Now.stance != colony::Stance::Prone;
 	In.bMay = bGround && !Now.crawling && GroundSpeed < 40.0f && Now.stance != colony::Stance::Prone;
 	In.bAsleep = Now.asleep || Now.downed;
 	In.Frame = RestFrame;

@@ -3,6 +3,7 @@
 
 #include "PoseMath.h"
 
+#include "ColonySim/ArmsHold.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
@@ -316,6 +317,7 @@ constexpr float kSoftLean = 0.157f;
 constexpr float kSoftBehind = 1.45f;
 constexpr float kSoftRoot = 0.48f;
 constexpr float kSoftTip = 1.12f;
+constexpr float kSkinOverTail = 0.18f;  // radians over level the inner hind edge of a leather wing keeps with a tail under it
 // The stroke goes further up than down, so that the feathers clear her arms, her legs and what she holds.
 constexpr float kSoftHigh = 0.24f;
 // Where each of the arm's three parts is on the way out to the tip.
@@ -493,23 +495,35 @@ float wingHandLength(const WingPose& wing) { return poseLen(wing.at[2 + kWingGui
 void FlightPoser::packWing(const WingPack& pack, WingPose& wing) {
     const float length = poseClamp(pack.length, 0.05f, 1.0f);
     const auto drop = [&pack](PoseVec v) { return PoseVec{v.x, v.y, v.z > 0.0f ? v.z * pack.rise : v.z}; };
-    // The arm's bones keep on reaching each other's joints.
+    // The arm's bones keep on reaching each other's joints. The elbow comes in to the back, or it stands out as a stub.
     const PoseVec hand = wing.at[2] + wing.turn[2].turn(PoseVec{0.0f, wingHandLength(wing), 0.0f});
     const std::array<PoseVec, 4> joint{wing.at[0], wing.at[1], wing.at[2], hand};
+    std::array<PoseVec, 4> to;
+    for (size_t i = 0; i < 4; ++i) {
+        to[i] = drop(i == 1 ? joint[0] + (joint[1] - joint[0]) * pack.elbow : joint[i]);
+    }
+    constexpr std::array<float, 3> kThin{1.0f, 0.65f, 0.25f};
     for (size_t i = 0; i < 3; ++i) {
         const PoseVec was = joint[i + 1] - joint[i];
-        const PoseVec now = drop(joint[i + 1]) - drop(joint[i]);
+        const PoseVec now = to[i + 1] - to[i];
         wing.turn[i] = poseSwing(was, now) * wing.turn[i];
         wing.drawn[i] = 1.0f - poseLen(now) / std::max(1.0e-4f, poseLen(was));
-        wing.at[i] = drop(joint[i]);
+        wing.thin[i] = pack.thin * kThin[i];
+        wing.at[i] = to[i];
     }
     for (size_t g = 0; g < kWingGuides; ++g) {
         const size_t quill = 3 + g;
         const size_t tip = quill + kWingGuides;
-        const PoseVec along = (wing.at[tip] - wing.at[quill]) * length;
-        wing.at[quill] = drop(wing.at[quill]);
+        const float mine = poseMix(1.0f, length, poseClamp(pack.slid[g], 0.0f, 1.0f));
+        // The outer half goes up under the inner one, so that a feather gets shorter without looking squashed; the end is where it
+        // would be anyway.
+        const float shown = poseMix(1.0f, mine, pack.squash);
+        const float slide = std::max(0.0f, 2.0f * mine - shown);
+        const PoseVec along = (wing.at[tip] - wing.at[quill]) * slide;
+        const auto arm = static_cast<size_t>(kWingSeats[g].arm);
+        wing.at[quill] = to[arm] + (to[arm + 1] - to[arm]) * kWingSeats[g].along;
         wing.at[tip] = wing.at[quill] + along;
-        wing.drawn[quill] = wing.drawn[tip] = 1.0f - length;
+        wing.drawn[quill] = wing.drawn[tip] = 1.0f - std::min(shown, 2.0f * mine);
     }
     for (size_t i = 0; i < kWingBones; ++i) {
         wing.at[i] = PoseVec{wing.at[i].x * pack.across, wing.at[i].y * pack.flat, wing.at[i].z};
@@ -557,6 +571,10 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     const float crouch = swing.on ? swing.crouch : leaping ? poseEase(in.seconds, 0.0f, 0.22f) * (1.0f - poseEase(in.seconds, 0.24f, 0.38f)) : 0.0f;
     const float thrust = swing.on ? swing.thrust : leaping ? poseEase(in.seconds, 0.24f, 0.36f) * (1.0f - poseEase(in.seconds, 0.50f, 0.95f)) : 0.0f;
     const float carries = poseClamp(in.carries, 0.0f, 1.0f);
+    // Somebody in its arms: it goes down on its knees for them, and flies more upright with them against its chest.
+    const float holds = poseClamp(in.holds, 0.0f, 1.0f);
+    const float hugs = poseEase(holds, 0.0f, 0.30f);
+    const float stoops = poseEase(holds, 0.0f, kHoldTouch + 0.04f) * (1.0f - poseEase(holds, kHoldRises, 1.0f));
 
     // The beat: down in a little over half of it, up in the rest with the hand drawn in.
     const float b = in.beat - std::floor(in.beat);
@@ -577,12 +595,15 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     lean = poseMix(lean, swing.on ? 0.14f - 0.26f * (1.0f - grounded) : 0.10f, landing);  // fluid: it leans back into the brake, then comes up over its feet
     lean = poseMix(lean, blade ? 0.95f : (in.attack == FlightAttack::Grab ? 0.36f : 0.40f), strike);
     lean = poseMix(lean, std::min(lean, 1.05f), carries);
-    lean = poseMix(lean, 0.03f, swing.stand);
+    lean = poseMix(lean, std::min(lean, 0.62f), hugs);
+    lean = poseMix(lean, 0.03f, swing.stand * (1.0f - hugs));
+    lean = poseMix(lean, -0.05f, 0.6f * hugs * grounded);  // the weight in front of it leans it back a little
+    lean += 0.95f * stoops;
     lean = lean + 0.62f * crouch - 0.10f * thrust + 0.38f * swing.touch;
     const auto take = [&](const Take& t, PoseBone bone, float share) { return poseBlend(PoseTurn{}, t.at(poseAt(bone), in.blow), share * strike); };
     const Take& clip = blade ? *swing_ : *kick_;
     std::array<PoseTurn, kPoseBones> local{};
-    local[0] = poseY(-in.bank) * poseX(lean) * take(clip, PoseBone::Pelvis, blade ? 0.35f : 0.8f);
+    local[0] = poseY(-in.bank + swing.tilt) * poseX(lean) * take(clip, PoseBone::Pelvis, blade ? 0.35f : 0.8f);
     const float arch = -0.10f * prone + 0.045f * (down - rise) + 0.12f * crouch + 0.05f * landing;
     // Loose, each beat runs down the back from the wings, and the hips swing out of a turn under the chest.
     const float outside = 0.30f * poseClamp(in.swing.on ? in.swing.bank : in.bank, -0.9f, 0.9f) * loose;
@@ -599,17 +620,18 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         behind -= 0.45f;
         local[static_cast<size_t>(bone)] = poseX(bent * (1.0f - strike)) * take(clip, bone, blade ? 1.0f : 0.7f);
         if (in.soft) {
-            local[static_cast<size_t>(bone)] = poseY(outside / 3.0f + 0.12f * swing.knocked) * local[static_cast<size_t>(bone)] * poseX(0.10f * swing.touch);
+            local[static_cast<size_t>(bone)] = poseY(outside / 3.0f + 0.12f * swing.knocked) * local[static_cast<size_t>(bone)] * poseZ(swing.twist / 3.0f) * poseX(swing.bow / 3.0f);
         }
     }
     // It looks where it goes; before a blow, at whom it is for.
     const PoseTurn chest = local[0] * local[1] * local[2] * local[3];
     const PoseVec faced = poseY(-in.bank).back().turn(chest.turn(PoseVec{0.0f, -1.0f, 0.0f}));
     const float chestLean = std::atan2(-faced.z, -faced.y);
-    const float look = poseMix(0.12f - in.slope * 0.75f, 0.55f, strike);
-    const float nod = poseClamp(look - chestLean, -1.25f, 0.45f);
-    local[4] = poseX(nod * 0.45f);
-    local[5] = poseX(nod * 0.55f);
+    const float look = poseMix(poseMix(0.12f - in.slope * 0.75f, swing.look, swing.sees), 0.55f, strike);
+    const float nod = poseClamp(look - chestLean, -1.25f, 0.45f + 0.20f * swing.sees);
+    // The head keeps still while the shoulders turn and the hips tip under it.
+    local[4] = poseZ(-0.45f * swing.twist) * poseY(-0.4f * swing.tilt) * poseX(nod * 0.45f);
+    local[5] = poseZ(-0.45f * swing.twist) * poseY(-0.4f * swing.tilt) * poseX(nod * 0.55f);
 
     // What the toes do: closed in flight, wide open before a blow, shut on whom it holds; the fluid flight has them by themselves
     // near the ground.
@@ -630,6 +652,7 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         }
     }
 
+    const float tailed = poseClamp(in.tail, 0.0f, 1.0f);
     // ---- The legs: trailing, hanging, reaching for the ground, or kicking as somebody really did ----
     std::array<float, 2> pitched{};  // how far each heel is over its toes
     for (int side = 0; side < 2; ++side) {
@@ -646,10 +669,10 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             const float hipLoose = poseMix(-0.34f + 0.13f * way, -0.27f + 0.05f * way, prone) + 0.09f * soft.behind(1.9f + later).push() + 0.035f * drift(0.9f, 1.3f * way);
             const float kneeLoose = poseMix(0.92f - 0.16f * way, 0.32f + 0.06f * way, prone) + 0.10f * soft.behind(2.8f + later).push() + 0.05f * drift(0.7f, 2.0f + way);
             const float ankleLoose = poseMix(0.55f, 0.82f, prone) + 0.12f * soft.behind(3.6f + later).push() + 0.05f * drift(1.1f, 0.6f * way);
-            hip = poseMix(hip, hipLoose + in.swing.legs, loose);
+            hip = poseMix(hip, hipLoose + in.swing.legs - tailed * (0.24f * prone + 0.25f * poseEase(in.pitch, 0.80f, 1.25f)), loose);  // the tail lies over and between them
             knee = poseMix(knee, kneeLoose - 0.4f * in.swing.legs, loose);
             ankle = poseMix(ankle, ankleLoose, loose);
-            wide = poseMix(wide, 0.045f + 0.03f * (1.0f - prone) + 0.012f * drift(0.6f, way), loose);
+            wide = poseMix(wide, 0.045f + 0.03f * (1.0f - prone) + 0.09f * tailed * prone + 0.012f * drift(0.6f, way), loose);
         }
         const auto toward = [&](float h, float k, float a, float w, float t) {
             hip = poseMix(hip, h, t);
@@ -663,13 +686,14 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             const float ahead = 1.0f - grounded;
             toward(poseMix(-0.40f, -0.95f, ahead) + 0.09f * way * ahead, poseMix(0.72f, 0.58f, ahead), poseMix(0.0f, 0.12f, ahead), 0.07f, landing);
             toward(-0.04f, 0.08f, 0.0f, 0.03f, swing.stand);
-            toward(-0.88f - 0.04f * way, 1.38f, 0.0f, 0.08f, swing.touch);
+            toward(-0.88f - 0.04f * way, 1.38f, 0.0f, 0.08f + 0.06f * tailed, swing.touch);
             hip -= 0.30f * std::fabs(swing.knocked);
             knee += 0.55f * std::fabs(swing.knocked) + poseClamp(-2.0f * swing.bob, -0.1f, 0.25f) * carries;
         } else {
             toward(-0.85f + 0.06f * way, 0.62f, 0.05f, 0.07f, landing);
         }
         toward(-1.25f, 1.85f, 0.0f, 0.10f, crouch);
+        toward(-1.55f - 0.10f * way, 2.05f, 0.0f, 0.16f, stoops);
         if (crouch > 0.0f) {
             ankle = poseMix(ankle, 1.25f - 1.85f - lean, crouch);  // the soles flat on the ground
         }
@@ -697,6 +721,8 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         const size_t clavicle = side == 0 ? 6 : 14;
         const float armed = side == 1 ? poseClamp(in.armed, 0.0f, 1.0f) : 0.0f;
         const float lifted = 0.06f * push;
+        float shrug = 0.0f;  // radians the shoulder goes up with the arm
+        float flex = 0.0f;   // and the wrist hangs back behind it
         const auto between = [&](const PoseVec& p, const PoseVec& q, float t) { return poseUnit(p + (q - p) * t); };
         PoseVec upper = between(PoseVec{0.55f, 0.10f, -0.83f}, PoseVec{0.40f, 0.34f, -0.85f}, prone);
         PoseVec lower = between(PoseVec{0.40f, -0.38f, -0.83f}, PoseVec{0.22f, 0.02f, -0.97f}, prone);
@@ -717,13 +743,26 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             lower = between(lower, PoseVec{-held.x, held.y, held.z}, armed * upright);
         }
         if (swing.on) {
-            // Standing they hang; the leap swings them forward and up, a landing lifts them aside for balance.
+            // Standing they hang. In a leap and a landing they swing by FlightFlow's springs: back, up ahead, out for balance.
+            // A hand with a weapon does it too, but less, and one that holds somebody hardly.
+            const auto arm = static_cast<size_t>(side);
             upper = between(upper, PoseVec{0.26f, 0.05f, -0.96f}, swing.stand * (1.0f - armed));
             lower = between(lower, PoseVec{0.14f, -0.16f, -0.97f}, swing.stand * (1.0f - armed));
-            upper = between(upper, PoseVec{0.55f, -0.38f, -0.74f}, 0.8f * thrust * (1.0f - armed));
-            upper = between(upper, PoseVec{0.66f, -0.02f, -0.75f}, 0.7f * landing * (1.0f - armed));
+            // Along the arc, not straight through the joint: from far behind to far ahead that would snap over.
+            const auto swung = [](const PoseVec& p, const PoseVec& q, float t) { return poseBlend(PoseTurn{}, poseSwing(p, q), t).turn(poseUnit(p)); };
+            const float share = (1.0f - 0.7f * armed) * (1.0f - 0.8f * carries) * (1.0f - strike) * (1.0f - hugs);
+            const float beaten = 0.10f * push * swing.aside[arm];  // the strokes that brake are felt in the arms
+            upper = swung(upper, PoseVec{0.50f, 0.66f, -0.56f}, swing.back[arm] * share);
+            lower = swung(lower, PoseVec{0.26f, 0.42f, -0.87f}, swing.back[arm] * share * (1.0f - armed));
+            upper = swung(upper, PoseVec{0.44f, -0.86f, -0.10f}, swing.fore[arm] * share);
+            lower = swung(lower, PoseVec{0.16f, -0.92f, 0.36f}, swing.fore[arm] * share * (1.0f - armed));
+            upper = swung(upper, PoseVec{0.88f, -0.16f, -0.44f + beaten}, swing.aside[arm] * share);
+            lower = swung(lower, PoseVec{0.62f, -0.64f, -0.44f - beaten}, swing.aside[arm] * share * (1.0f - armed));
+            shrug = (0.16f * swing.fore[arm] + 0.10f * swing.aside[arm]) * share;
+            flex = swing.drag[arm] * share * (1.0f - armed);
+        } else {
+            upper = between(upper, PoseVec{0.60f, 0.55f, -0.58f}, crouch);
         }
-        upper = between(upper, PoseVec{0.60f, 0.55f, -0.58f}, crouch);
         const float aside = feet ? armed * strike : 0.0f;  // the shaft passes beside whoever the feet are for
         upper = between(upper, PoseVec{0.92f, 0.12f, -0.36f}, aside);
         upper.z += lifted;
@@ -747,7 +786,11 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             const float share = armed * std::min(1.0f, kPoseWrist / std::max(apart, 0.01f));
             hand = arm.back() * poseSwing(shaft, between(shaft, go, share)) * arm;
         }
-        const PoseTurn rule[4] = {PoseTurn{}, up, up.back() * fore, hand};
+        if (flex != 0.0f) {
+            hand = fore.back() * poseX(flex) * fore;
+        }
+        const PoseTurn shoulder = poseY(-way * shrug);
+        const PoseTurn rule[4] = {shoulder, shoulder.back() * up, up.back() * fore, hand};
         for (size_t i = 0; i < 4; ++i) {
             local[clavicle + i] = poseBlend(rule[i], clip.at(static_cast<int>(clavicle + i), in.blow), strike * (blade ? 1.0f : 0.55f * (1.0f - armed)));
         }
@@ -820,6 +863,29 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     out.foot[0] = hips + ankleAt[0];
     out.foot[1] = hips + ankleAt[1];
 
+    // ---- Both arms round whom it holds ----
+    if (hugs > 0.0f) {
+        HoldChest breast;
+        breast.turn = out.bone[3];
+        breast.at = hips;
+        for (size_t i = 1; i <= 3; ++i) {
+            breast.at = breast.at + out.bone[i - 1].turn(kPoseRig[i].at - kPoseRig[i - 1].at);
+        }
+        ArmsHold hold;
+        armsHold(breast, in.self, in.held, holds, -in.lift, in.time, 1.0f, hold);
+        for (int side = 0; side < 2; ++side) {
+            const size_t clavicle = side == 0 ? 6 : 14;
+            const PoseVec shoulder = breast.at + out.bone[3].turn(kPoseRig[clavicle].at - kPoseRig[3].at) +
+                                     out.bone[clavicle].turn(kPoseRig[clavicle + 1].at - kPoseRig[clavicle].at);
+            std::array<PoseTurn, 3> arm;
+            const auto n = static_cast<size_t>(side);
+            armsReach(side, shoulder, hold.wrist[n], hold.elbow[n], PoseVec{0.0f, 0.0f, 1.0f}, arm[0], arm[1], arm[2]);
+            for (size_t i = 0; i < 3; ++i) {
+                out.bone[clavicle + 1 + i] = poseBlend(out.bone[clavicle + 1 + i], arm[i], hugs);
+            }
+        }
+    }
+
     // ---- The wings: level with the air it moves through, however the body hangs under them ----
     const PoseTurn& back = out.bone[static_cast<size_t>(PoseBone::Spine3)];
     const PoseVec backFaced = poseY(-in.bank).back().turn(back.turn(PoseVec{0.0f, -1.0f, 0.0f}));
@@ -884,7 +950,25 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         }
         // From folded on its back to open, and home again.
         const float folded = (1.0f - poseEase(in.spread, 0.02f, swing.on ? poseMix(0.34f, 0.90f, grounded) : 0.34f)) * (1.0f - strike);
-        wingBones(folded > 0.0f ? wingMix(s, leather ? kLeatherFolded : kWingFolded, folded) : s, out.wing[static_cast<size_t>(side)]);
+        WingPose& made = out.wing[static_cast<size_t>(side)];
+        wingBones(folded > 0.0f ? wingMix(s, leather ? kLeatherFolded : kWingFolded, folded) : s, made);
+        if (tailed > 0.0f && folded < 1.0f) {
+            // The skin next to the body stays over the tail: its hind edge never dips to where the tail comes out.
+            const PoseVec rib = back.turn(made.at[3 + kWingGuides] - made.at[3]);
+            const float dips = kSkinOverTail - in.slope - std::atan2(rib.z, std::max(0.05f, rib.y));
+            const float lifts = 0.5f * (dips + std::sqrt(dips * dips + 0.02f)) * tailed * (1.0f - folded);
+            const PoseTurn over = poseX(poseClamp(lifts, 0.0f, 0.9f));
+            made.at[3 + kWingGuides] = made.at[3] + over.turn(made.at[3 + kWingGuides] - made.at[3]);
+            made.turn[3] = over * made.turn[3];
+            made.turn[3 + kWingGuides] = over * made.turn[3 + kWingGuides];
+        }
+        const float parted = in.tail * std::max(folded, 1.0f - poseEase(in.lift, 0.3f, 1.2f));
+        if (parted > 0.0f) {
+            // Folded, and as they open off the ground, the two are a hand further apart, with the tail coming out between them.
+            for (size_t i = 1; i < kWingBones; ++i) {
+                made.at[i].x += 0.063f * parted * (i < 3 ? 0.5f : 1.0f);
+            }
+        }
     }
 }
 
@@ -978,7 +1062,9 @@ void FlightFlow::hit(float hard, float toLeft) {
 
 void FlightFlow::follow(FlightPoseIn& in, float seconds) {
     const float effort = std::pow(poseClamp(in.flap, 0.0f, 1.0f), kFlowEffortBends);
+    bool fresh = false;
     if (!started_ || seconds > kFlowLongest) {
+        fresh = true;
         const uint32_t who = who_;
         const float winded = winded_;
         start(who);
@@ -1064,6 +1150,75 @@ void FlightFlow::follow(FlightPoseIn& in, float seconds) {
     swing.behind = 1.12f + 0.14f * stroke(2U);
     swing.bank = hangs_.at;
     swing.legs = poseClamp((slope_.at - 0.35f * pitch_.at - trails_.at) * 0.5f, -0.20f, 0.20f);
+    // The whole body leaps and lands, for every flyer alike. What drives it are goals along the leap, the way down and the time
+    // since the touch; springs a little too soft for them make it flow, swing past and come to rest.
+    float back = 0.0f;
+    float fore = 0.0f;
+    float aside = 0.0f;
+    float bow = 0.0f;
+    float twist = 0.0f;
+    float tilt = 0.0f;
+    float look = 0.0f;
+    if (leaping) {
+        // The arms go back as the knees bend, are thrown up ahead with the push, and come down and out with the first stroke.
+        back = poseEase(leap_, 0.0f, 0.12f) * (1.0f - poseEase(leap_, 0.15f, 0.27f));
+        fore = poseEase(leap_, 0.15f, 0.34f) * (1.0f - poseEase(leap_, 0.42f, 0.85f));
+        aside = 0.55f * poseEase(leap_, 0.45f, 0.75f) * (1.0f - poseEase(leap_, 0.80f, 1.40f));
+        bow = 0.16f * back - 0.42f * fore;
+        twist = 0.10f * poseEase(leap_, 0.20f, 0.35f) * (1.0f - poseEase(leap_, 0.40f, 0.90f));
+        look = -0.30f - 0.15f * fore;  // up, where it is going
+        swing.sees = poseEase(leap_, 0.0f, 0.12f) * (1.0f - poseEase(leap_, 0.60f, 1.30f));
+    } else if (landed_ < 0.0f) {
+        // Out for balance as it brakes, then the hands reach down ahead for the ground its eyes are on.
+        const float close = swing.landing > 0.0f ? 1.0f - poseEase(height_, 0.10f, 1.60f) : 0.0f;
+        aside = swing.landing * (0.85f - 0.25f * close);
+        fore = 0.50f * close * swing.landing;
+        bow = swing.landing * (0.24f * close - 0.12f);
+        look = 0.50f + 0.22f * close;
+        swing.sees = swing.landing;
+    } else {
+        // The body goes on when the feet have stopped: the arms swing forward and down, out again as the knees catch it, and
+        // sink to its sides one after the other; the back rounds and comes up last of all with the head.
+        const float caught = poseEase(landed_, 0.04f, 0.20f);
+        const float sinks = 1.0f - poseEase(landed_, 0.26f, 0.80f);
+        fore = 0.62f * (1.0f - poseEase(landed_, 0.10f, 0.42f));
+        aside = (0.60f + 0.22f * caught) * sinks;
+        back = 0.16f * poseEase(landed_, 0.38f, 0.60f) * (1.0f - poseEase(landed_, 0.60f, 0.90f));
+        bow = 0.12f * (1.0f - caught) + 0.36f * caught * (1.0f - poseEase(landed_, 0.20f, 0.62f));
+        const float shifts = in.human ? 1.0f : 0.5f;  // the first foot takes it all for a moment, the second comes up beside it
+        twist = 0.16f * shifts * poseEase(landed_, 0.0f, 0.14f) * (1.0f - poseEase(landed_, 0.18f, 0.55f));
+        tilt = 0.06f * shifts * poseEase(landed_, 0.0f, 0.10f) * (1.0f - poseEase(landed_, 0.14f, 0.46f));
+        look = poseMix(0.72f, 0.03f, poseEase(landed_, 0.22f, 0.75f));
+        swing.sees = 1.0f - poseEase(landed_, 0.70f, 1.10f);
+    }
+    if (fresh) {
+        back_ = fore_ = aside_ = std::array<Spring, 2>{};
+        back_[0].at = back_[1].at = back;
+        fore_[0].at = fore_[1].at = fore;
+        aside_[0].at = aside_[1].at = aside;
+        bow_.at = bow;
+        twist_.at = twist;
+        tilt_.at = tilt;
+        look_.at = look;
+    }
+    for (size_t side = 0; side < 2; ++side) {
+        const float quick = (side == 0 ? 15.0f : 13.0f) * (1.0f + 0.06f * stroke(6U + static_cast<uint32_t>(side)));  // no two arms are quite together
+        back_[side].toward(back, quick, 0.62f, seconds);
+        fore_[side].toward(fore, quick, 0.58f, seconds);
+        aside_[side].toward(aside, 0.85f * quick, 0.60f, seconds);
+        swing.back[side] = poseClamp(back_[side].at, -0.2f, 1.1f);
+        swing.fore[side] = poseClamp(fore_[side].at, -0.2f, 1.1f);
+        swing.aside[side] = poseClamp(aside_[side].at, -0.1f, 1.0f);
+        swing.drag[side] = poseClamp(0.075f * (fore_[side].speed - back_[side].speed) - 0.05f * aside_[side].speed, -0.45f, 0.45f);
+    }
+    bow_.toward(bow, 13.0f, 0.60f, seconds);
+    twist_.toward(twist, 12.0f, 0.65f, seconds);
+    tilt_.toward(tilt, 14.0f, 0.75f, seconds);
+    look_.toward(look, 11.0f, 0.90f, seconds);
+    swing.bow = bow_.at;
+    swing.twist = twist_.at;
+    swing.tilt = tilt_.at;
+    swing.look = look_.at;
     // The feet hang with the toes curled down. The toes open a little for the ground, touch it first, and lie down one after
     // another while the heel comes down behind them; for a leap the heel goes first and the middle toe last.
     swing.toes = leaping || ground || in.phase == FlightPhase::Land;
@@ -1159,16 +1314,89 @@ void FlightFlow::settle(const FlightPoseIn& in, FlightPose& pose, float seconds)
 namespace {
 
 constexpr float kTailSwimHz = 0.42f;       // the wave's beat gliding...
-constexpr float kTailSwimMore = 0.36f;     // ...and what full strength adds
-constexpr float kTailWave = 0.85f;         // radians the wave is behind from one part to the next (of seven)
-constexpr float kTailSwim = 0.17f;         // radians it swings out at the root, and three times that at the tip
-constexpr float kTailRudder = 0.75f;       // of the bank, how far the tail lies into the turn
-constexpr float kTailHeave = 0.10f;        // radians it is lifted and dropped by the beat
-constexpr float kTailQuickRoot = 9.0f;     // how quickly each part follows what is before it
-constexpr float kTailQuickTip = 4.2f;
-constexpr float kTailDamping = 0.55f;
+constexpr float kTailSwimMore = 0.30f;     // ...and what full strength adds
+constexpr float kTailWave = 0.80f;         // radians the wave is behind from one part to the next (of seven)
+constexpr float kTailSwim = 0.19f;         // radians it swings out at the root, and three times that at the tip
+constexpr float kTailStands = -1.40f;  // radians its root hangs on one who stands
+constexpr float kTailRudder = 0.55f;       // of the bank, how far the tail lies into the turn
+constexpr float kTailCounter = 0.55f;      // radians it is thrown the other way for each radian a second it rolls
+constexpr float kTailHeave = 0.27f;        // radians it is lifted and dropped by the beat
+constexpr float kTailPull = 0.10f;         // radians for each metre a second its owner's climb has just changed by
+constexpr float kTailQuickRoot = 9.5f;     // how quickly each part follows what is before it
+constexpr float kTailQuickTip = 4.6f;
+constexpr float kTailDamping = 0.42f;
+constexpr float kTailPass = 0.70f;         // of what the part before it is out of its place, a part goes along with
+constexpr float kTailLength = 1.25f;       // metres, a full grown snake's
+constexpr float kTailClear = 0.045f;       // metres it keeps under the wings
+constexpr int kTailStations = 5;           // points along each half of a guide the wing is felt at
+
+// How steeply each part of it goes down when it is flown (radians), root to tip: over the hips, down behind the legs, and out.
+float tailHangs(float along) {
+    constexpr std::array<float, 8> kDown{0.10f, -0.52f, -0.74f, -0.84f, -0.84f, -0.72f, -0.50f, -0.34f};
+    const float at = poseClamp(along, 0.0f, 1.0f) * 7.0f;
+    const size_t n = std::min<size_t>(6, static_cast<size_t>(at));
+    return poseMix(kDown[n], kDown[n + 1], poseEase(at - static_cast<float>(n), 0.0f, 1.0f));
+}
+
+// Points all over both wings' skins or feathers, in the pose's frame.
+struct TailWings {
+    std::array<PoseVec, 2 * (2 * kWingGuides - 1) * 2 * kTailStations> at{};
+    size_t count = 0;
+};
+
+void tailWings(const FlightPoseIn& in, const FlightPose& pose, TailWings& out) {
+    // Where the back is, by the bones the pose has turned.
+    PoseVec chest = pose.hips;
+    for (size_t i = 1; i <= 3; ++i) {
+        chest = chest + pose.bone[i - 1].turn(kPoseRig[i].at - kPoseRig[i - 1].at);
+    }
+    const PoseTurn& back = pose.bone[3];
+    const WingPose& rest = FlightPoser::wingAtRest(in.wings);
+    for (size_t side = 0; side < 2; ++side) {
+        const WingPose& wing = pose.wing[side];
+        std::array<std::array<PoseVec, 2 * kTailStations>, kWingGuides> lines;
+        for (size_t g = 0; g < kWingGuides; ++g) {
+            const size_t quill = 3 + g;
+            const size_t tip = quill + kWingGuides;
+            const float half = FlightPoser::guideLength(static_cast<int>(g), in.wings) - poseLen(rest.at[tip] - rest.at[quill]);
+            const PoseVec end = wing.at[tip] + wing.turn[tip].turn(PoseVec{0.0f, half * (1.0f - wing.drawn[tip]), 0.0f});
+            for (size_t k = 0; k < kTailStations; ++k) {
+                const float t = static_cast<float>(k + 1) / static_cast<float>(kTailStations);
+                lines[g][k] = wing.at[quill] + (wing.at[tip] - wing.at[quill]) * t;
+                lines[g][kTailStations + k] = wing.at[tip] + (end - wing.at[tip]) * t;
+            }
+        }
+        const float way = side == 0 ? 1.0f : -1.0f;
+        for (size_t g = 0; g + 1 < 2 * kWingGuides; ++g) {
+            for (size_t k = 0; k < 2 * kTailStations; ++k) {
+                PoseVec p = g % 2 == 0 ? lines[g / 2][k] : (lines[g / 2][k] + lines[g / 2 + 1][k]) * 0.5f;
+                p = PoseVec{(p.x + 0.055f) * way, p.y + 0.105f, p.z + 0.115f};  // the wing's root on the back
+                out.at[out.count++] = chest + back.turn(p);
+            }
+        }
+    }
+}
 
 }  // namespace
+
+float FlightTail::thickness(float along) {
+    constexpr std::array<float, 8> kAt{0.0f, 0.05f, 0.12f, 0.25f, 0.45f, 0.70f, 0.90f, 1.0f};
+    constexpr std::array<float, 8> kThick{0.082f, 0.078f, 0.071f, 0.060f, 0.046f, 0.028f, 0.014f, 0.004f};
+    for (size_t i = 1; i < kAt.size(); ++i) {
+        if (along <= kAt[i]) {
+            return poseMix(kThick[i - 1], kThick[i], (along - kAt[i - 1]) / (kAt[i] - kAt[i - 1]));
+        }
+    }
+    return kThick.back();
+}
+
+// The rig's seven parts grow longer to the tip, whose end sticks out past the last joint.
+float FlightTail::linkLength(int link, int links) {
+    constexpr std::array<float, 7> kLong{0.105f, 0.134f, 0.094f, 0.089f, 0.089f, 0.141f, 0.598f};
+    return links == 7 ? kLong[static_cast<size_t>(std::clamp(link, 0, 6))] : kTailLength / static_cast<float>(std::max(1, links));
+}
+
+PoseVec FlightTail::root(const FlightPose& pose) { return pose.hips + pose.bone[0].turn(PoseVec{0.0f, 0.081f, 0.003f}); }
 
 void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links, float seconds) {
     const int count = std::clamp(links, 1, kFlightTailLinks);
@@ -1177,27 +1405,55 @@ void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links,
     const float landing = poseClamp(in.swing.on ? in.swing.landing : 0.0f, 0.0f, 1.0f);
     const float fast = poseEase(in.pitch, 0.35f, 1.15f);  // flat out: the wind has the tail; hanging upright it falls
     phase_ = std::fmod(phase_ + seconds * (kTailSwimHz + kTailSwimMore * effort) * (1.0f - 0.5f * landing), 1.0f);
+    // What its owner has just done: rolled, or been lifted or dropped. The tail stays behind it a moment.
+    if (!started_) {
+        bank_ = in.bank;
+        height_ = in.lift;
+    }
+    if (seconds > 1.0e-4f) {
+        rolls_ += (poseClamp((in.bank - bank_) / seconds, -3.0f, 3.0f) - rolls_) * flowShare(0.10f, seconds);
+        rises_ += (poseClamp((in.lift - height_) / seconds, -6.0f, 6.0f) - rises_) * flowShare(0.08f, seconds);
+        heaved_ += (rises_ - heaved_) * flowShare(0.35f, seconds);
+    }
+    bank_ = in.bank;
+    height_ = in.lift;
+    const float stands = 1.0f - poseEase(in.lift, 0.02f, 0.45f);
+    const float pulled = poseClamp(rises_ - heaved_, -4.0f, 4.0f);
+    TailWings wings;
+    tailWings(in, pose, wings);
     // The root goes on from the hips; the wind blows straight along the way it goes.
     const PoseVec behind = pose.bone[0].turn(PoseVec{0.0f, 1.0f, 0.0f});
     const float hips = std::atan2(behind.z, std::max(0.05f, std::fabs(behind.y)));
-    const float wind = -in.slope - 0.12f;
-    const float hangs = -1.05f;
+    PoseVec joint = root(pose);
+    float gone = 0.0f;
+    float whole = 0.0f;
+    for (int i = 0; i < count; ++i) {
+        whole += linkLength(i, count);
+    }
+    float sideOff = 0.0f;  // how far the part before is out of its place
+    float upOff = 0.0f;
     for (int i = 0; i < count; ++i) {
         const auto n = static_cast<size_t>(i);
         const float along = (static_cast<float>(i) + 0.5f) / static_cast<float>(count);  // the same tail however many parts it has
         const float down = 2.0f * kPosePi * (phase_ - along * 7.0f * kTailWave / (2.0f * kPosePi));
-        const float swim = kTailSwim * (0.45f + 0.35f * effort + 0.25f * landing) * (0.35f + 2.6f * along) * std::sin(down);
-        // A turn to the right (right wing down) puts the tail's end out to the right, the tip last and furthest.
-        const float rudder = -kTailRudder * poseClamp(in.bank, -0.9f, 0.9f) * (0.30f + 1.15f * along);
-        const float beats = kTailHeave * effort * std::sin(2.0f * kPosePi * in.beat - 2.4f * along) * (0.5f + along);
-        const float flown = poseMix(hangs + 0.40f * along, wind + 0.10f * along, fast);
-        float lift = poseMix(poseClamp(hips, -1.2f, 0.5f), flown, poseEase(along, 0.0f, 0.45f)) + beats;
-        // Coming down it drops under her as she leans back, and its end curls up clear of the ground.
+        const float swim = kTailSwim * (0.45f + 0.35f * effort + 0.35f * landing) * (0.35f + 2.6f * along) * std::sin(down);
+        // A roll throws it the other way; then it lies into the turn: to the right with the right wing down, the tip last and furthest.
+        const float rudder = -kTailRudder * poseClamp(in.bank, -0.9f, 0.9f) * (0.25f + 1.15f * along);
+        const float counter = kTailCounter * rolls_ * (0.35f + 0.85f * along);
+        const float beats = kTailHeave * effort * std::sin(2.0f * kPosePi * in.beat - 2.4f * along) * (0.35f + along) - kTailPull * pulled * (0.4f + along);
+        const float flown = poseMix(-1.10f + 0.30f * along, tailHangs(along) - 0.75f * in.slope, fast);
+        float lift = poseMix(poseClamp(hips, -1.2f, 0.35f), flown, poseEase(along, -0.05f, 0.25f)) + beats;
+        // Bent for the leap the tail goes up behind to balance the chest, is left behind by it, and coming down it drops under
+        // her as she leans back, its end curled up clear of the ground.
+        lift += 0.45f * in.swing.crouch * (0.4f + along) - 0.30f * in.swing.thrust * along + 0.40f * in.swing.touch * (0.3f + along);
         lift = poseMix(lift, -1.15f + 1.35f * along * along, 0.85f * landing);
-        const float sideAim = swim + rudder;
+        // Once down it hangs from the root on: the wings fold over it there, and must find it out of their way already.
+        lift = poseMix(lift, kTailStands + 0.9f * along * along * along, stands);
+        const float sideAim = swim + rudder + counter + kTailPass * sideOff;
+        const float upAim = lift + kTailPass * upOff;
         if (!started_) {
             side_[n] = sideAim;
-            up_[n] = lift;
+            up_[n] = upAim;
             sideSpeed_[n] = upSpeed_[n] = 0.0f;
         }
         const float quick = poseMix(kTailQuickRoot, kTailQuickTip, along);
@@ -1206,11 +1462,53 @@ void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links,
             left -= h;
             sideSpeed_[n] += ((sideAim - side_[n]) * quick * quick - 2.0f * kTailDamping * quick * sideSpeed_[n]) * h;
             side_[n] += sideSpeed_[n] * h;
-            upSpeed_[n] += ((lift - up_[n]) * quick * quick - 2.0f * kTailDamping * quick * upSpeed_[n]) * h;
+            upSpeed_[n] += ((upAim - up_[n]) * quick * quick - 2.0f * kTailDamping * quick * upSpeed_[n]) * h;
             up_[n] += upSpeed_[n] * h;
         }
-        const float level = std::cos(up_[n]);
-        way_[n] = PoseVec{std::sin(side_[n]) * level, std::cos(side_[n]) * level, std::sin(up_[n])};
+        up_[n] = poseClamp(up_[n], -1.45f, 0.9f);
+        sideOff = side_[n] - (swim + rudder + counter);
+        upOff = up_[n] - lift;
+        // Never up into a wing: wherever one comes down on it, this part gives way under it.
+        const float reach = linkLength(i, count);
+        const auto shape = [&](float up) { return PoseVec{std::sin(side_[n]) * std::cos(up), std::cos(side_[n]) * std::cos(up), std::sin(up)}; };
+        float up = up_[n];
+        for (int pass = 0; pass < 4; ++pass) {
+            float deepest = 0.0f;
+            const PoseVec way = shape(up);
+            for (int k = 1; k <= 4; ++k) {
+                const float t = static_cast<float>(k) / 4.0f;
+                const PoseVec p = joint + way * (reach * t);
+                const float wide = thickness((gone + reach * t) / whole) + kTailClear + 0.03f;
+                for (size_t w = 0; w < wings.count; ++w) {
+                    const PoseVec& c = wings.at[w];
+                    const float apart = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
+                    if (apart < wide * wide) {
+                        const float over = p.z - (c.z - std::sqrt(wide * wide - apart));
+                        // Only from under it: what is far above the tail's end or already past it leaves it be.
+                        if (over > 0.0f && over < 0.45f) {
+                            deepest = std::max(deepest, over / (reach * t));
+                        }
+                    }
+                }
+            }
+            if (deepest <= 1.0e-3f) {
+                break;
+            }
+            up = std::max(-1.45f, up - std::min(0.6f, deepest));
+        }
+        if (up < up_[n]) {
+            up_[n] = up;
+            upSpeed_[n] = std::min(upSpeed_[n], 0.0f);
+        }
+        // Nor into the ground.
+        const float low = thickness((gone + reach) / whole) + 0.02f - in.lift;
+        if (const float least = std::asin(poseClamp((low - joint.z) / reach, -1.0f, 0.6f)); up_[n] < least) {
+            up_[n] = least;
+            upSpeed_[n] = std::max(upSpeed_[n], 0.0f);
+        }
+        way_[n] = shape(up_[n]);
+        joint = joint + way_[n] * reach;
+        gone += reach;
     }
     started_ = true;
 }
@@ -1235,13 +1533,16 @@ FlightPoseIn flightPoseIn(const ThingView& view) {
         in.attack = static_cast<FlightAttack>(fly.blow);
         in.blow = static_cast<float>(fly.sinceBlow) / 30.0f;
     }
-    in.carries = fly.prey != kNoEntity ? 1.0f : 0.0f;
+    in.carries = fly.prey != kNoEntity && !fly.arms ? 1.0f : 0.0f;
+    in.holds = fly.prey != kNoEntity && fly.arms ? std::max(0.001f, fly.held) : 0.0f;
     return in;
 }
 
 FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, float t) {
     const FlightPoseIn b = flightPoseIn(now);
-    if (!before.flying.on || !now.flying.on) {
+    // On its feet too, with somebody half way up into its arms.
+    const auto shown = [](const ThingView::Flying& fly) { return fly.on || (fly.arms && fly.prey != kNoEntity); };
+    if (!shown(before.flying) || !shown(now.flying)) {
         return b;
     }
     const FlightPoseIn a = flightPoseIn(before);
@@ -1252,6 +1553,7 @@ FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, fl
     out.pitch = poseMix(a.pitch, b.pitch, t);
     out.flap = poseMix(a.flap, b.flap, t);
     out.spread = poseMix(a.spread, b.spread, t);
+    out.holds = poseMix(a.holds, b.holds, t);
     const float beat = poseMix(a.beat, b.beat < a.beat - 0.4f ? b.beat + 1.0f : b.beat, t);  // round to the next stroke
     out.beat = beat >= 1.0f ? beat - 1.0f : beat;
     if (a.phase == b.phase) {

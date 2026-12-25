@@ -1011,6 +1011,12 @@ bool ApparelSystem::wearableBy(Entity pawn, Entity item, std::string* why) const
         }
         return false;
     }
+    if (const Thing* thing = reg.try_get<Thing>(item); thing != nullptr && combat_.onBack(thing->def) && combat_.winged(pawn)) {
+        if (why != nullptr) {
+            *why = "nothing goes on a back with wings";
+        }
+        return false;
+    }
     const ApparelOwner* owner = reg.try_get<ApparelOwner>(item);
     if (owner == nullptr || owner->pawn == pawn || !reg.valid(owner->pawn) || ownSide(owner->pawn) ||
         (health_.tracks(owner->pawn) && reg.get<Health>(owner->pawn).dead)) {

@@ -90,7 +90,7 @@ if KIN=='snake': COATS=dict(   # spot: diamonds; warm: their rims and the flanks
  ivory=dict(base=(.66,.56,.38),spot=(.62,.33,.075),warm=(.78,.70,.52),pale=(.84,.80,.70),mark=(.52,.26,.07),skin=(.52,.30,.24),nose=(.40,.20,.16),pattern='scales'),
  coral=dict(base=(.30,.026,.014),spot=(.012,.010,.011),warm=(.62,.42,.10),pale=(.60,.40,.24),mark=(.010,.008,.008),skin=(.06,.02,.016),nose=(.03,.014,.012),pattern='scales'),
  azure=dict(base=(.022,.105,.165),spot=(.006,.018,.042),warm=(.075,.235,.235),pale=(.38,.44,.40),mark=(.006,.012,.026),skin=(.022,.040,.052),nose=(.016,.022,.028),pattern='scales'))
-if KIN=='snake': IRIS=dict(emerald=((.88,.50,.05),(.62,.19,.012)),copper=((.80,.46,.08),(.46,.17,.02)),mamba=((.62,.62,.50),(.30,.31,.24)),ivory=((.82,.30,.16),(.55,.08,.04)),coral=((.85,.56,.08),(.60,.26,.02)),azure=((.88,.72,.20),(.60,.36,.04)))
+if KIN=='snake': IRIS=dict(emerald=((.95,.70,.10),(.70,.10,.010)),copper=((.80,.46,.08),(.46,.17,.02)),mamba=((.62,.62,.50),(.30,.31,.24)),ivory=((.82,.30,.16),(.55,.08,.04)),coral=((.85,.56,.08),(.60,.26,.02)),azure=((.88,.72,.20),(.60,.36,.04)))
 def centres(P,sp_,rng):
     "points over the skin, further apart where the marks are bigger"
     i=rng.permutation(len(P)); T_=cKDTree(P); free=np.ones(len(P),bool); out=[]

@@ -5,7 +5,7 @@ B bare, A whose colour bare skin has) and T_KinLizardScales_<sex>.png (R a numbe
 Holds shapes taken from the scan: stays out of Git.    KIN=lizard|snake python3 lizard.py <folder> [CreatorFemale|CreatorMale] [size of the scale sheet]"""
 import numba,os,sys,frill; os.environ.setdefault("KIN","lizard")
 from face import *
-SNAKE=KIN=='snake'; SLEEK=bool(os.environ.get('SLEEK')); NAME=KIN.capitalize()      # KIN=snake: the Serpentrix (python's head and its own scales, broad belly plates, no crest)
+SNAKE=KIN=='snake'; NAME=KIN.capitalize()      # KIN=snake: the Serpentrix (python's head and its own scales and head plates, broad belly plates, no crest)
 from paws import FN,claws
 from parts_raster import raster,spread
 from PIL import Image
@@ -152,7 +152,7 @@ def zones(sex,G,P,N,tw):
     if SNAKE:      # even rows of long smooth scales, broad plates across the belly, joints finer; the head's are the python's own (sheet)
         S[:]=.55; H[:]=.05; as_[:]=.72; put(trunk,.56+.30*back,.050+.045*back,.72); put(np.clip(arm+thigh,0,1),.40+.22*outer,.040+.035*outer,.74); put(np.clip(fore+calf,0,1),.36+.20*outer,.036+.035*outer,.76)
         put(np.clip(hand+foot,0,1),.24+.14*ss(-.1,.5,nz),.024+.02*ss(-.1,.5,nz),.85); put(np.clip(fing,0,1),.20+.10*outer,.020+.02*outer,1.1); put(nk,.50+.14*back,.045+.03*back,.72); put(jn*.75,.28,.028,.85)
-        sc_=np.clip(trunk*ss(.5,.2,ix('breast'))+nk,0,1)*front*ss(8. if w else 9.,5.5 if w else 6.5,ax); put(sc_,.80,.050,2.6); put(trunk*front*np.clip(ix('breast')*1.4,0,1),.36,.028,.8); put(groin,.32,.022,.8); put(hd,.36+.16*back,.085+.02*back,.95); S*=k*.60; H*=1.05*quiet; keel=(.34+.26*back*np.clip(trunk+nk,0,1)+.12*outer*np.clip(arm+thigh,0,1))*(1-hd)
+        sc_=np.clip(trunk*ss(.5,.2,ix('breast'))+nk,0,1)*front*ss(8. if w else 9.,5.5 if w else 6.5,ax); put(sc_,.80,.050,2.6); put(trunk*front*np.clip(ix('breast')*1.4,0,1),.36,.028,.8); put(groin,.32,.022,.8); side_=ss(.5,-1.5,v[:,1])*ss(.9,.3,nz); put(hd,.36+.16*back+.24*side_,.085+.02*back,.95); S*=k*.60; H*=1.05*quiet; keel=(.34+.26*back*np.clip(trunk+nk,0,1)+.12*outer*np.clip(arm+thigh,0,1))*(1-hd)
     # colour masks: R dark bars, each scale one colour or the other; G the second colour; B pale; A marks
     n1,n2,n3=noise(P,9,1),noise(P,4,2),noise(P,17,3); sidey=ss(.75,.2,np.abs(ny))
     bars=np.clip(ss(.10,.75,np.sin(z*2*np.pi/11.5+2.2*(n1-.5)*2+1.4*np.cos(x*.22))*.5+.5+(n2-.5)*.9),0,1)*back*trunk; saddle=np.exp(-(x/4.2)**2)*back*trunk*.55
@@ -166,8 +166,10 @@ def zones(sex,G,P,N,tw):
         R=np.clip(np.maximum(dia*back*np.clip(trunk+nk,0,1),small*np.clip(arm+fore+thigh+calf+.4*trunk*sidey,0,1)*.85),0,1); wm=np.clip(np.maximum(wm*.45,rim(dia)*back*trunk*.9)+.25*hd*n2+.35*trunk*sidey*ss(.4,.7,n3),0,.95)
         pale=np.clip(np.maximum(under*(.86+.25*(n2-.5)),.35*palm),0,1); wm=wm*(1-.75*pale); h_=G['Y']; e_=G['E'](G['ec'][None])[0]; ha=np.abs(h_[:,0]); cy=np.clip(h_[:,1]-e_[1],-3,14); spear=np.exp(-(ha/(.55+.42*np.clip(cy+2.5,0,9)))**4)*ss(-2.2,.5,cy)*ss(e_[2]-1.,e_[2]+1.2,h_[:,2]); edge=np.exp(-((ha/(.55+.42*np.clip(cy+2.5,0,9))-1.18)/.20)**2)*ss(-2.,1.,cy)*ss(e_[2]-1.,e_[2]+1.2,h_[:,2])
         cq=G['corner']; f_=(h_[:,1]-e_[1])/(cq[1]+2.5-e_[1]); zl=e_[2]+(cq[2]+.9-e_[2])*np.clip(f_,-.6,1.5); st=np.exp(-((h_[:,2]-zl)/(.42+.50*np.clip(f_,0,1.3)))**4)*(ha>1.2)*ss(-.55,-.2,f_)*ss(1.7,1.2,f_); stl=np.exp(-((h_[:,2]-zl-1.05-.5*np.clip(f_,0,1.3))/.35)**2)*(ha>1.2)*ss(.0,.3,f_)*ss(1.7,1.2,f_)
-        R=np.maximum(R,G['near']*np.maximum(spear*(.75+.5*(n2-.5)),st*(.95+.3*(n2-.5)))); wm=np.maximum(wm,G['near']*np.maximum(edge,stl)*.85*(1-R))
-    r=v; stripe=hd*np.exp(-((r[:,2]-(-.2+.02*r[:,1]))/.62)**2)*ss(.8,2.,r[:,1])*ss(10.5,8.,r[:,1])*(er>1.0); lipbar=hd*ss(1.5,.5,dl)*ss(.35,.65,np.sin(r[:,1]*2*np.pi/1.55)*.5+.5)*.55*ss(3.5,2.,r[:,1])*(np.abs(r[:,0])>.9); eyer=hd*ss(1.40,1.12,er)*.8; mark=np.clip(np.maximum.reduce([stripe,lipbar,eyer]),0,1)
+        R=np.maximum(R,G['near']*np.maximum(spear*(.75+.5*(n2-.5)),st*(.95+.3*(n2-.5)))); wm=np.maximum(wm,G['near']*np.maximum(edge,stl)*.85*(1-R)); pale=pale*(1-.85*G['near']*np.maximum(st,.6*spear))
+    r=v; stripe=hd*np.exp(-((r[:,2]-(-.2+.02*r[:,1]))/.62)**2)*ss(.8,2.,r[:,1])*ss(10.5,8.,r[:,1])*(er>1.0); lipbar=hd*ss(1.5,.5,dl)*ss(.35,.65,np.sin(r[:,1]*2*np.pi/1.55)*.5+.5)*.55*ss(3.5,2.,r[:,1])*(np.abs(r[:,0])>.9); eyer=hd*ss(1.40,1.12,er)*.8
+    if SNAKE: stripe,lipbar,eyer=stripe*0,lipbar*0,eyer*.45      # its band runs through the eye (above), its lips are plain, and no painted lids
+    mark=np.clip(np.maximum.reduce([stripe,lipbar,eyer]),0,1)
     vis=G['vis']; inn=(vis<.10)&(np.abs(V[:,0])<4.)&(V[:,2]<-4.4)&near; dark=inn*1.; lid=near*ss(.86,.74,er/G['S']['eye']*1.06)*(np.abs(V[:,2])<2.6); bare=np.maximum.reduce([dark,lid])
     return dict(S=S,H=H,asp=as_,keel=keel,d=d,masks=np.c_[R*(1-pale*.75),wm,pale,mark],bare=bare,shade=np.clip((1-dark)*(1-lid)+.16*lid,0,1),head=hd*quiet,nk=nk*ss(-1.,.3,front+.6*(1-back)),jn=jn*(1-.6*outer)*(1-hd),lz=lz,er=np.where(near,er,9.))
 # ---- the scales themselves: seeds spread over the skin by size, pushed apart, then every texel told which one it is on
@@ -223,9 +225,9 @@ def seeds(P,T,Z,rng,rounds=12):
     return k[at][keep],b[at][keep],fac[keep]
 def sheet(sex,G,P,T,Z,size,relief,part=1500000):
     D=G['D']; uv=D['body_uv'].astype(float); tr,own,B=raster(uv,D['body_ls'],size); on=np.flatnonzero(own.ravel()>=0); tv=D['body_lv'][tr]; rng=np.random.default_rng(21); f=lambda q,k,b:(q[T[k]]*(b[...,None] if q.ndim>1 else b)).sum(1); *kb,fac=seeds(P,T,Z,rng); L=Laid(P,T,Z,*kb,fac); C=L.C; print(sex,len(C),'scales on',len(on),'texels',flush=True)
-    num=rng.random(len(C)).astype('f4'); tilt=rng.normal(0,1,(len(C),2)).astype('f4'); out=np.zeros((size*size,3),'u1'); H=Z['H']; K=Z['keel']; S=Z['S']; hd=Z['head']
-    for i in range(0,len(on),part):
-        o=on[i:i+part]; t=tv[own.ravel()[o]]; w=B.reshape(-1,3)[o].astype(float); g=lambda q:(q[t]*(w[...,None] if q.ndim>1 else w)).sum(1); Q=g(P); NQ=unit(g(Z['N'])); kl=g(K); tiled=(kl>.30).astype('f4'); j,O=L.at(Q,NQ,tiled,16); big=fac[j]; fh,fl=folds(Q,g(Z['nk']),g(Z['jn']),g(Z['lz']),g(Z['er']),g(hd)); a,c,e,sh=O.T; h=g(H)*np.clip(big,.8,1.7)**.8; sz=g(S)
+    num=rng.random(len(C)).astype('f4'); tilt=rng.normal(0,1,(len(C),2)).astype('f4'); out=np.zeros((size*size,3),'u1'); pack=lambda v:(v*255+.5).astype('u1'); H=Z['H']; K=Z['keel']; S=Z['S']; hd=Z['head']
+    def look(o,ow,bw):
+        t=tv[ow[o]]; w=bw[o].astype(float); g=lambda q:(q[t]*(w[...,None] if q.ndim>1 else w)).sum(1); Q=g(P); NQ=unit(g(Z['N'])); kl=g(K); tiled=(kl>.30).astype('f4'); j,O=L.at(Q,NQ,tiled,16); big=fac[j]; fh,fl=folds(Q,g(Z['nk']),g(Z['jn']),g(Z['lz']),g(Z['er']),g(hd)); a,c,e,sh=O.T; h=g(H)*np.clip(big,.8,1.7)**.8; sz=g(S)
         ridge=(kl if not SNAKE else np.maximum(kl-.40,0)*1.6)*np.exp(-(c/.16)**2)*ss(-.9,.5,a); fine=noise(Q,.06,5)-.5; grow=np.sin((np.hypot(a,c)*2.6+noise(Q,.4,8)*.6)*2*np.pi)
         flat=ss(.0,.45,e)*(.62+.38*np.sqrt(np.clip(1-.8*(a*a+c*c),.05,1))+.10*(tilt[j,0]*a+tilt[j,1]*c)); tile=(.45+.42*np.clip(a,-1,1.3)+.42*ridge)*(.72+.28*ss(0,.16,e))+.06*(tilt[j,0]*c); high=h*(np.where(tiled>0,tile,flat)+fine*.10+grow*.025)+(tiled<1)*(big>1.5)*h*.35*np.clip(1-a*a-c*c,0,1)+(0 if SNAKE else on_head(relief,Q,NQ,g(hd)))+fh
         light=np.where(tiled>0,(1-.68*sh)*(.80+.16*np.clip(a,-1,1.3))*(1+.22*ridge)*(.86+.14*ss(0,.10,e)),.50+.14*(1-g(hd))+(.50-.14*(1-g(hd)))*ss(.0,.30,e))*(.45+.55*ss(.0,.14,e))*(.84+.32*noise(Q,1.7,9))*(.90+.20*noise(Q,.12,10))*fl*(1+.10*(big>1.5))
@@ -233,10 +235,25 @@ def sheet(sex,G,P,T,Z,size,relief,part=1500000):
         if SNAKE:      # the head: the python's own scales, as the CT picture has them
             wh=ss(.15,.7,g(hd)); e_,n_,lw_=np.zeros((3,len(Q))); k_=wh>0
             if k_.any(): e_[k_],n_[k_],cv_,lw_[k_]=relief(Q[k_],NQ[k_]); wh[k_]*=cv_
-            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; own_=(1-lw_)*(high-h*.6)*(.30 if SLEEK else .9); high=high*(1-wh)+(.075+np.where(e_>0,.05*np.tanh(e_*1.7/.05),e_*1.7)+gr_+own_)*wh;      # small scales of its own on the scan's plates too, and no plate cut off flat
-            light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(1-(1-lw_)*(1-np.clip(light/.9,.45,1.05))*.7)*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
-        out[o]=(np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)*255+.5).astype('u1')
+            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; own_=(1-lw_)*(high-h*.6)*.30; high=high*(1-wh)+(.075+np.where(e_>0,.05*np.tanh(e_*1.7/.05),e_*1.7)+gr_+own_)*wh;      # small scales of its own on the scan's plates too, and no plate cut off flat
+            light=light*(1-wh)+wh*(.64+3.2*np.clip(e_,-.07,.03))*(1-(1-lw_)*(1-np.clip(light/.9,.45,1.05))*.7)*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
+        return np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)
+    for i in range(0,len(on),part): o=on[i:i+part]; out[o]=pack(look(o,own.ravel(),B.reshape(-1,3)))
+    # Where one texel covers much skin (the human mouth drawn out into a snout) it is the mean of what lies in it, or every slanting edge is a saw.
+    q=uv[tr]*size; X_=P[tv]; e1,e2,E1,E2=q[:,1]-q[:,0],q[:,2]-q[:,0],X_[:,1]-X_[:,0],X_[:,2]-X_[:,0]; dt=e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]; dt=np.where(np.abs(dt)<1e-9,1e-9,dt)[:,None]; wide=np.maximum(np.linalg.norm((E1*e2[:,1:]-E2*e1[:,1:])/dt,axis=1),np.linalg.norm((E2*e1[:,:1]-E1*e2[:,:1])/dt,axis=1))
+    co=on[(wide[own.ravel()[on]]>.022)&(hd[tv[own.ravel()[on]]].mean(1)>.05)&SNAKE]; su=np.zeros((len(co),3)); n_=np.zeros(len(co)); print(len(co),'coarse texels')
+    for a in range(9):
+        _,ow,bw=raster(uv+(np.array([a%3-1,a//3-1])/3)/size,D['body_ls'],size); ow=ow.ravel(); k=ow[co]>=0
+        for i in range(0,len(co),part): c=slice(i,i+part); h=np.flatnonzero(k[c])+i; su[h]+=look(co[h],ow,bw.reshape(-1,3)); n_[h]+=1
+    h=n_>0; out[co[h]]=pack(su[h]/n_[h,None])
+    out[co]=pack(evened(out[co]/255.,(P[tv[own.ravel()[co]]]*B.reshape(-1,3)[co][...,None]).sum(1),wide[own.ravel()[co]]))
     m=np.zeros(size*size,bool); m[on]=True; im=out.reshape(size,size,3); m=m.reshape(size,size); im[~m]=(128,60,130); return spread(im,m,8)
+def evened(c,X,wide,k=28):
+    "texels that are long one way and short the other: no finer the short way than they can be the long way, or slanting edges come out as teeth"
+    from scipy.spatial import cKDTree as KD
+    o=c.copy(); go=np.flatnonzero(wide>.03); t=KD(X)
+    for i in range(0,len(go),200000): g=go[i:i+200000]; d,j=t.query(X[g],k=k,workers=-1); w=np.exp(-(d/(.55*np.minimum(wide[g],.14)[:,None]))**2); o[g]=(c[j]*w[...,None]).sum(1)/w.sum(1,keepdims=True)
+    return o
 def on_head(f,Q,NQ,w):
     o=np.zeros(len(Q)); k=w>.01
     if f and k.any(): o[k]=f(Q[k],NQ[k])*w[k]
@@ -257,16 +274,15 @@ def scan_relief(G,sex):
 def scan_scales(G,sex):
     "the python's own scales: how high each point of its head lies over its smooth shape (cm), and a number for each scale. cached"
     import lizd; S=G['S']; Z=np.load('snkfine.npz'); p=lizd.worn(Z['p']*100.,S); t=Z['t']; n=vnorm(p,t); sub=np.random.default_rng(1).permutation(len(p))[:14000]; T1=cKDTree(p[sub]); d,j=T1.query(p,k=64,workers=-1); w=np.exp(-(d/.75)**2)*((n[sub][j]*n[:,None]).sum(2)>.3); e=-(((p[sub][j]-p[:,None])*n[:,None]).sum(2)*w).sum(1)/np.maximum(w.sum(1),1e-6)
-    d,j=T1.query(p,k=64,workers=-1); w=np.exp(-(d/1.1)**2); e-=(np.clip(e[sub][j],-.05,.05)*w).sum(1)/w.sum(1); _,A=lap(len(p),t); core=e>.004; B=A[core][:,core]; nc,l=sp.csgraph.connected_components(B,False); lab=-np.ones(len(p),int); ci=np.where(core)[0]; lab[ci]=l; big=np.bincount(l)>12; ok=ci[big[l]]; q=cKDTree(p[ok]).query(p)[1]; lab=lab[ok][q]; num=np.random.default_rng(5).random(nc)[lab]; e=np.clip(e,-.10,.06); T2=cKDTree(p+G['c']*100); w=np.exp(-(d/.9)**2); rich=(np.abs(e[sub][j])*w).sum(1)/w.sum(1)
+    d,j=T1.query(p,k=64,workers=-1); w=np.exp(-(d/1.1)**2); e-=(np.clip(e[sub][j],-.05,.05)*w).sum(1)/w.sum(1); _,A=lap(len(p),t); core=e>.004; B=A[core][:,core]; nc,l=sp.csgraph.connected_components(B,False); lab=-np.ones(len(p),int); ci=np.where(core)[0]; lab[ci]=l; big=np.bincount(l)>12; ok=ci[big[l]]; q=cKDTree(p[ok]).query(p)[1]; lab=lab[ok][q]; num=np.random.default_rng(5).random(nc)[lab]; e=np.clip(e,-.062,.05); T2=cKDTree(p+G['c']*100); w=np.exp(-(d/.9)**2); rich=(np.abs(e[sub][j])*w).sum(1)/w.sum(1)
     q=G['Y'][G['seal'][1]]; mid_=np.abs(q[:,1]).max()*0+q[:,1].max(); o=np.argsort(np.arctan2(np.abs(q[:,0]),mid_-q[:,1])); q=np.abs(q[o])*[1,0,0]+q[o]*[0,1,1]; la=np.arctan2(q[:,0],mid_-q[:,1]); la,u=np.unique(la.round(3),return_index=True); q=q[u]; q=np.array([q[np.abs(la-a)<.05].mean(0) for a in la]); lzs=q[:,2]; lss=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; m_=1. if sex=='CreatorFemale' else 1.18; corner_=G['corner']; eye_=G['E'](G['ec'][None])[0]; print('scales on the head',len(np.unique(lab)))
     def f(Q,NQ):
         d,j=T2.query(Q,k=5,workers=-1); w=1/np.maximum(d,.012)**2; s=w.sum(1); far=ss(1.0,.45,d[:,0]); e_=(e[j]*w).sum(1)/s; no=num[j[:,0]].copy()
-        cover=far*ss(.018,.028,(rich[j]*w).sum(1)/s)
+        cover=far*ss(.023,.034,(rich[j]*w).sum(1)/s)
         # both lips: one row of tall plates, with the python's heat pits in the front of the upper row and the back of the lower
         q=Q-G['c']*100; a_=np.arctan2(np.abs(q[:,0]),mid_-q[:,1]); k=np.interp(a_,la,np.arange(len(la))); lz,ls=np.interp(k,np.arange(len(la)),lzs),np.interp(k,np.arange(len(la)),lss); h=q[:,2]-lz; up_=h>0; H_=np.where(up_,1.02,.86)*m_; u=ls/(.98*m_)+np.where(up_,0,.5); i_=np.floor(u); fx=np.abs(u-i_-.5)*2; hh=np.abs(h)/H_; no2=np.mod(np.sin(i_*12.9898+up_*78.2)*43758.5453,1)
         ed=np.maximum(fx**6,np.abs(2*hh-1)**7); pl=.045*(1-np.clip(ed,0,1))-.075*ss(.80,1.,np.maximum(fx,np.abs(2*hh-1)*(hh>.5))); isp=np.where(up_,(i_>=1)&(i_<=4),(i_>=7)&(i_<=11)); pl-=isp*.10*np.exp(-((u-i_-.5+.18*(hh-.56))/.17)**2-((hh-.56)/.20)**2)
         lw=ss(1.10,1.0,hh)*(ls<lss[-1]*1.02)*(q[:,1]<corner_[1]+.6)*(d[:,0]<1.6)
-        if not SLEEK: cover*=1-ss(.95,1.25,h/m_)*np.maximum(ss(.10,.45,NQ[:,2]),ss(.45,.8,-NQ[:,1]))      # brow, crown and the top of the snout: small raised scales, as in the picture, not its own broad smooth plates
         torn=ss(.95,1.10,h/m_)*ss(3.3,2.7,h/m_)*ss(eye_[1]+.7,eye_[1]-.1,q[:,1])*ss(.55,.9,np.abs(q[:,0])); return e_*(1-lw)+pl*lw,np.where(lw>.5,no2,no),np.maximum(cover*(1-torn),lw),lw      # torn: where the picture has a rip
     return f
 # ---- horn: the crest down the nape and tail, spikes behind the jaw, small ones over the eye
@@ -282,15 +298,10 @@ def spikes(G,sex,P,N,T,masks,lines,fan=None):
     idx=np.where(near&~G['ins'])[0]; t=K(Y[idx]); size=.92 if w else 1.25
     def add(at,L,r,flat,lean,up=None,back=True):
         i=idx[t.query(at)[1]]; b=P[i]; n=N[i]; n=n if up is None else unit(n+np.array(up)); ln=np.array(lean,float); sd=unit(np.cross(n,ln)); q,f,s=horn(b,n,ln,L,r,flat,sd); m=masks[i].copy(); out.append((q,f,s,i,m))
-    if SNAKE:      # no crest: a row of raised scales along each brow, and the nape's last ones lifting a little
-        E=G['E'](G['ec'][None])[0]
-        for sd in(1,-1) if not SLEEK else ():      # SLEEK: a python's own big head plates and a clean brow (a choice shown to sneed)
-            for k,al in enumerate(np.linspace(-1.5,3.6,9)):
-                y=E[1]+al; cand=idx[(np.abs(Y[idx,1]-y)<.35)&(Y[idx,0]*sd>1.5)&(Y[idx,2]>E[2]+.6)&(N[idx,2]>.1)]
-                if len(cand): b=cand[np.argmax(Y[cand,0]*sd*.75+Y[cand,2]*.55)]; add(Y[b],size*(.42+.40*np.exp(-((al-.8)/1.6)**2))*rng.uniform(.85,1.15),.42,.55,[sd*.35,1.0,.1])
-        for k in range(8 if SLEEK else 70 if w else 90):
-            y=rng.uniform(7.5,13.5); x=rng.normal(0,3.0); cand=idx[(np.abs(Y[idx,0]-x)<.6)&(Y[idx,1]>5.5)&(N[idx,2]+N[idx,1]>.35)]
-            if len(cand): b=cand[np.argmin(np.abs(Y[cand,1]-y)+.25*np.abs(Y[cand,2]-rng.uniform(-10,3)))]; add(Y[b],size*rng.uniform(.34,.60),.34,.60,[0,.95,-1.3])
+    if SNAKE:      # no crest, no frill, no horn on brow or jaw (sneed: never to be taken for a lizard-kin): only the nape's last scales lift a little
+        for k in range(8):
+            y=rng.uniform(7.5,13.5); x=rng.normal(0,3.0); cand=idx[(np.abs(Y[idx,0]-x)<.6)&(Y[idx,1]>5.5)&(Y[idx,2]<-4.5)&(N[idx,1]>.35)]
+            if len(cand): b=cand[np.argmin(np.abs(Y[cand,1]-y)+.25*np.abs(Y[cand,2]-rng.uniform(-13,-5)))]; add(Y[b],size*rng.uniform(.30,.45),.34,.60,[0,.95,-1.3])
         return out
     # crest: from the crown down the middle of the nape
     mid=np.where(near&~G['ins']&(np.abs(Y[:,0])<.7)&(Y[:,1]>5)&(N[:,1]>-.2)&(P[:,2]>c[2]-(17 if w else 20)))[0]; path=Y[mid]; o=np.argsort(np.arctan2(path[:,2]+4,path[:,1]-3)*-1); path=path[o]*[0,1,1]; ln=np.r_[0,np.cumsum(np.linalg.norm(np.diff(path,axis=0),axis=1))]; from scipy.ndimage import gaussian_filter1d as gf; path=gf(path,3,axis=0,mode='nearest'); ln=np.r_[0,np.cumsum(np.linalg.norm(np.diff(path,axis=0),axis=1))]; x=.5

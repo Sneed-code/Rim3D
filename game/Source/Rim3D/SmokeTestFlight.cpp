@@ -1,7 +1,8 @@
 // Smoke test `flight` (docs/design/flight.md): a jungle colony under floating rocks; a harpies' nest on one of them, then a raid
-// of theirs in the air (bodies in the flight pose, wings open), and their attack from it.
+// of theirs in the air (bodies in the flight pose, wings open), their attack from it, and a Serpentrix carrying somebody in its arms.
 #include "SmokeTest.h"
 
+#include "Components/SkeletalMeshComponent.h"
 #include "NestSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -13,9 +14,11 @@
 #include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 namespace
 {
@@ -29,6 +32,23 @@ namespace
 		int32 Held = 0;
 		TSet<uint32> Winged;
 		TSet<uint32> Drawn;
+	};
+
+	/** Phase 4: somebody carried off in both arms. */
+	struct FFlightArmsState
+	{
+		colony::Entity Carrier = colony::kNoEntity;
+		colony::Entity Prey = colony::kNoEntity;
+		int32 Stage = 0;        // 0 on its way to them, 1 has them and is on the ground or in the air, 2 laying them down, 3 done
+		float Clock = 0.0f;     // in the stage
+		float NextBlow = 0.0f;
+		int32 HeldFrames = 0;
+		int32 AloftFrames = 0;
+		float Highest = 0.0f;
+		float WorstJump = 0.0f; // cm over what the frame's time allows, of the held hips against the carrier's
+		float Farthest = 0.0f;  // held hips from the carrier's chest while in the air, cm
+		FVector LastApart = FVector::ZeroVector;
+		bool bLast = false;
 	};
 }
 
@@ -199,4 +219,176 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		}
 	};
 	Phases.Add(Attack);
+
+	// 4. A Serpentrix gathers somebody up in both arms, flies off with them, lands and lays them down (docs/design/flight.md
+	// "In its arms"): the held body stays before the chest and never jumps (the no-pop rule).
+	const TSharedRef<FFlightArmsState> Arms = MakeShared<FFlightArmsState>();
+	const auto SimOf = [=]() -> colony::Sim* { return Bridge() ? const_cast<colony::Sim*>(Bridge()->GetSim()) : nullptr; };
+	FPhase Carry;
+	Carry.Name = TEXT("flight_arms");
+	Carry.WarmupSeconds = 4.0f;
+	Carry.MeasureSeconds = 22.0f;
+	Carry.ScreenshotAt = 4.0f;
+	Carry.Ready = [=]() { return Arms->HeldFrames > 0; };
+	Carry.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		FSimStartOptions Options;
+		Options.Seed = 42;
+		Options.MapSize = 128;
+		Options.bFlatMap = true;
+		Options.Scenario = TEXT("Crashlanded");
+		if (!B->StartSim(Options))
+		{
+			Fail(TEXT("The game's data did not load"));
+			return;
+		}
+		B->SetSpeed(1);
+		colony::Sim* Sim = SimOf();
+		for (int32 X = 0; X < Options.MapSize; ++X)
+		{
+			for (int32 Y = 0; Y < Options.MapSize; ++Y)
+			{
+				Sim->plants().remove(colony::CellPos{X, Y, 0});
+			}
+		}
+		Arms->Carrier = Sim->things().spawn("Human", colony::CellPos{44, 64, 0});
+		Arms->Prey = Sim->things().spawn("Human", colony::CellPos{70, 64, 0});
+		if (Arms->Carrier == colony::kNoEntity || Arms->Prey == colony::kNoEntity)
+		{
+			Fail(TEXT("flight_arms: nobody to carry or be carried"));
+			return;
+		}
+		B->Submit(colony::SetLineageCommand{Arms->Carrier, "Serpentrix"});
+	};
+	Carry.OnFrame = [=, this]()
+	{
+		colony::Sim* Sim = SimOf();
+		if (!Sim || !Sim->things().spawned(Arms->Carrier) || !Sim->things().spawned(Arms->Prey))
+		{
+			return;
+		}
+		const float Passed = GetWorld()->GetDeltaSeconds();
+		Arms->Clock += Passed;
+		colony::FlightSystem& Air = Sim->flight();
+		const colony::ThingView* Prey = Bridge()->GetCurrentSnapshot().find(Arms->Prey);
+		const bool bHas = Air.carries(Arms->Carrier, Arms->Prey);
+		const auto Next = [Arms](int32 Stage)
+		{
+			Arms->Stage = Stage;
+			Arms->Clock = 0.0f;
+		};
+		if (Arms->Stage == 0)
+		{
+			if (bHas)
+			{
+				// Long enough in its arms for the whole flight: by itself it lets go after 13 s, or higher than 7 m.
+				Sim->things().registry().get<colony::Flight>(Arms->Carrier).dropAt = Sim->time().steps + 100000;
+				Next(1);
+			}
+			else if (Prey && !Prey->downed && !Prey->dead && Arms->Clock > Arms->NextBlow)
+			{
+				Bridge()->Submit(colony::DamagePawnCommand{Arms->Prey, "Blunt", 7.0f, -1});
+				Arms->NextBlow = Arms->Clock + 0.2f;
+			}
+			else if (Prey && Prey->downed)
+			{
+				// Up first, then down beside them; asked again until it is on its way.
+				if (Air.aloft(Arms->Carrier))
+				{
+					Air.fetch(Arms->Carrier, Arms->Prey);
+				}
+				else
+				{
+					Air.takeOff(Arms->Carrier, 70.0f, 64.0f);
+				}
+			}
+		}
+		else if (Arms->Stage == 1)
+		{
+			if (Air.aloft(Arms->Carrier))
+			{
+				if (Arms->Clock < 9.0f)
+				{
+					Air.flyTo(Arms->Carrier, 95.0f, 64.0f, 4.0f);
+				}
+				else
+				{
+					Air.land(Arms->Carrier, 90.0f, 70.0f);
+				}
+			}
+			else if (!Air.gripping(Arms->Carrier))
+			{
+				if (Arms->Clock < 6.0f)
+				{
+					Air.takeOff(Arms->Carrier, 95.0f, 64.0f);
+				}
+				else
+				{
+					Air.putDown(Arms->Carrier);
+					Next(2);
+				}
+			}
+		}
+		else if (Arms->Stage == 2 && !bHas)
+		{
+			Next(3);
+		}
+
+		// What is seen of it: from ahead and beside.
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Bearer = Pawns ? Pawns->FindPawn(Arms->Carrier) : nullptr;
+		const ASimPawnActor* Borne = Pawns ? Pawns->FindPawn(Arms->Prey) : nullptr;
+		if (!Bearer || !Borne || !Bearer->GetBody() || !Borne->GetBody())
+		{
+			return;
+		}
+		const FVector Chest = Bearer->GetBody()->GetSocketLocation(TEXT("spine_03"));
+		const FVector Hips = Borne->GetBody()->GetSocketLocation(TEXT("pelvis"));
+		const FVector Ahead = Bearer->GetActorForwardVector().GetSafeNormal2D();
+		const FVector Eye = Chest + Ahead * 330.0 + FVector(-Ahead.Y, Ahead.X, 0.0) * 260.0 + FVector(0.0, 0.0, 60.0);
+		ViewFrom(Eye, Look(Eye, Chest - FVector(0.0, 0.0, 25.0)));
+		const FVector Apart = Hips - Bearer->GetBody()->GetSocketLocation(TEXT("pelvis"));
+		if (!bHas)
+		{
+			Arms->bLast = false;
+			return;
+		}
+		++Arms->HeldFrames;
+		if (Arms->bLast)
+		{
+			// They are gathered up in under a second, and swing round with the carrier as it turns.
+			const float Allowed = 12.0f + 450.0f * Passed;
+			Arms->WorstJump = FMath::Max(Arms->WorstJump, static_cast<float>(FVector::Dist(Apart, Arms->LastApart)) - Allowed);
+		}
+		Arms->LastApart = Apart;
+		Arms->bLast = true;
+		if (Air.aloft(Arms->Carrier))
+		{
+			++Arms->AloftFrames;
+			Arms->Highest = FMath::Max(Arms->Highest, Air.of(Arms->Carrier)->lift);
+			Arms->Farthest = FMath::Max(Arms->Farthest, static_cast<float>(FVector::Dist(Hips, Chest)));
+		}
+	};
+	Carry.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("armsFrames"), Arms->HeldFrames);
+		PhaseNumbers.Add(TEXT("armsAloft"), Arms->AloftFrames);
+		PhaseNumbers.Add(TEXT("armsHighestM"), Arms->Highest);
+		PhaseNumbers.Add(TEXT("armsFarthestCm"), Arms->Farthest);
+		PhaseNumbers.Add(TEXT("armsWorstJumpCm"), Arms->WorstJump);
+		if (Arms->HeldFrames == 0 || Arms->AloftFrames == 0)
+		{
+			Fail(FString::Printf(TEXT("flight_arms: held for %d frames, %d of them in the air"), Arms->HeldFrames, Arms->AloftFrames));
+		}
+		if (Arms->Farthest > 75.0f)
+		{
+			Fail(FString::Printf(TEXT("flight_arms: whom it carries was %.0f cm from its chest"), Arms->Farthest));
+		}
+		if (Arms->WorstJump > 0.0f)
+		{
+			Fail(FString::Printf(TEXT("flight_arms: whom it carries jumped %.0f cm more in a frame than it may"), Arms->WorstJump));
+		}
+	};
+	Phases.Add(Carry);
 }

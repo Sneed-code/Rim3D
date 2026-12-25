@@ -58,6 +58,24 @@ RimWorld has no wings to lose, so these numbers are ours. On screen: `ASimPawnAc
 
 `FighterFlight.cpp` picks among them, circles between dives, breaks off to rest when tired, and comes down to fight on foot under a roof.
 
+### In its arms
+
+sneed 2026-12-24: "when they capture people its with arms". A flyer whose `flight` block has `arms` instead of `talons` (Serpentrix, Buteos)
+comes down beside whom it wants (`FlightSystem::fetch`), kneels and gathers them up for the same 1 s (`gripSteps`), leaps, climbs as slowly as a harpy with
+a load, and lays them down gently over `laySteps`. Who can be taken, how they are freed and what makes it let go are the harpy's rules. Its hands are full:
+no blows, no stones. A faction's `takes` says whom its raiders carry off: "men" (harpies), anything else means anyone but the protagonist.
+
+`ArmsHold.cpp` works out the hold from both bodies: one arm under the back, the near one under the knees, the held one against the belly, their
+near arm across their own belly. Size and girth of both move them out, so nobody goes through anybody from the smallest to the largest
+(`WingRaceTests.cpp` "held in both arms": six pairs, every frame). Drawn by `BodyCarryArms.cpp`; the smoke phase is `flight_arms`. Anybody with
+wings carries this way on foot too, as there is no room on the back ([pawn-carry.md](pawn-carry.md)).
+
+### Nothing on the back
+
+sneed 2026-12-24: winged people "dont wear backpacks / jetpacks etc cos of wings". One rule for every pawn with a gene's `flight`: apparel worn on the back
+(packs, jump packs, gliders, parachutes: `CombatSystem::onBack`) can't be put on, is never handed out with a spawned pawn, raider or trader, and comes
+off if wings are gained. Long weapons ride on the hips and no shield is slung.
+
 ## The body in the air (`FlightPose.h`)
 
 One function from the flight's numbers to a whole pose: speed lays the body down, hovering stands it up, turns bank it, each stroke lifts and drops
@@ -72,7 +90,7 @@ The preview films use the same C++.
 ### Leather wings, a person's feet, tails
 
 `FlightPoseIn::wings` picks feathers or leather, `human` a person's feet instead of a bird's, and `FlightTail` moves any tail in the air
-([serpentrix.md](serpentrix.md)). A gene's `flight` without `talons` flies without grabs and kicks ([buteos.md](buteos.md)).
+([serpentrix.md](serpentrix.md)). A gene's `flight` without `talons` flies without diving grabs and kicks ([buteos.md](buteos.md)).
 
 ### Soft flight
 
@@ -93,7 +111,7 @@ its own. The soft flight above is kept to the last bit. Here the drawer keeps a 
 - `settle` lets the finished pose come after itself by a few hundredths of a second, most at the feather ends; not on the ground or at a blow.
 - Lift-off (`FlightSwing::crouch`, `thrust`): the knees bend while the wings go up, the legs push off as the first big stroke comes down, then trail.
 - Landing (`landing`, `touch`, `stand`): it leans back into the brake with its legs ahead, sets its feet under itself, the knees give, it stands up and
-  the wings fold. A shaft in the hand is stood upright meanwhile, clear of the wings (`upright`). In the game this has the body for half a second
+  the wings fold. A shaft in the hand is stood upright meanwhile, clear of the wings (`upright`). In the game this has the body for 0.9 seconds
   unless the pawn does something else (`PawnFluidStandSeconds`).
 - The feet (sneed 2026-12-24: "when it lands the toes curl down and naturally fluidly go flat ... rather than being locked like they're walking already"): in
   the air they hang from the ankles with the toes curled. The toes open a little for the ground, the claws touch first with the heel still up, then
@@ -106,6 +124,21 @@ its own. The soft flight above is kept to the last bit. Here the drawer keeps a 
 - A weight taken pulls the body down and one let go sends it up (`bob`); a hit throws it over, one wing gives and a stroke is missed (`hit`, called by
   `ASimPawnActor::PlayHitReaction`).
 - To look at it for another creature or game: `FlightTests.cpp` "in the fluid flight everything eases" plays a whole flight without a sim.
+
+### The whole body leaps and lands
+
+sneed 2026-12-24: "for all fliers (do the same thing) their arms are involved in the landing take off fluid motion etc not just stiff, rigid, same with head
+torso subtle movements". One rule in `FlightFlow::follow`, for harpies, Buteos, Serpentrix and whatever flies next; the wings, the feet and the flight itself
+are as they were.
+- Leap: the arms go back as the knees bend, are thrown up ahead with the push while the back arches and the eyes go up, and come down and out with the
+  first stroke.
+- Way down: arms out for balance, feeling each braking stroke, then hands and eyes to the spot where it lands.
+- Touch: the arms swing on ahead, out again as the knees catch the body, then to the sides. The back rounds, chest and hips give to the foot that
+  takes the weight first, the head stays level over them and comes up last.
+- These are only goals. A spring for each arm, the chest, the hips and the eyes follows them (`FlightSwing::back`, `fore`, `aside`, `drag`, `bow`, `twist`,
+  `tilt`, `look`), so they swing a little past and come to rest, the two arms never quite together. Arms go along the arc (`swung`), never through the shoulder.
+- A hand with a weapon does a third of it, arms over a load a fifth, and a blow has them to itself.
+- Test: `FlightTests.cpp` "arms, chest and head leap and land", for both kinds of wings, both kinds of feet, armed and not.
 
 ## Giving another creature wings
 

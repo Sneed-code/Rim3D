@@ -7561,6 +7561,12 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 	}
 	TossSeconds += DeltaTime;
 	RagdollSeconds += DeltaTime;
+	if (bRagdollGlued)
+	{
+		// In the arms of one that flies (UBodyCarrySubsystem): the hold alone moves it, and it goes limp again when let go.
+		TossLed = FVector::ZeroVector;
+		return;
+	}
 	if (bLed && Speed > 0.0f)
 	{
 		if (bHeld && Now.mindHeld)
