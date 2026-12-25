@@ -82,14 +82,17 @@ lies = lambda t: V.fk(*V.at(LIES[0], LIES[1] + t * LIES[2]))
 if HELDON:
     # Crawling away until the foot comes down, then its own part (victim.py), laid over in the time a clip takes to come in.
     from victim import FROM, NAME as PART
-    first = [i for i in range(N) if PAR[i] < 0]
+    first = I["pelvis"]
     def turned(q, ang): M = quat_mats(q); M[first] = np.array([[math.cos(ang), -math.sin(ang), 0], [math.sin(ang), math.cos(ang), 0], [0, 0, 1]]) @ M[first]; return mats_to_quats(M)
-    q1, h1 = V.at(PART, 0.); q0, h0 = V.at("cmu_111_03", 6.9); way = lambda q, h: (lambda X: math.atan2(*(X[I["neck_01"]] - X[I["pelvis"]])[[1, 0]]))(V.fk(q, h)[1]); off = way(q1, h1) - way(q0, h0); c0, s0 = math.cos(off), math.sin(off); RZ = np.array([[c0, -s0, 0], [s0, c0, 0], [0, 0, 1]]); IN_ = .30
+    q1, h1 = V.at(PART, 0.); q0, h0 = V.at("cmu_111_03", 8.0); way = lambda q, h: (lambda X: math.atan2(*(X[I["neck_01"]] - X[I["pelvis"]])[[1, 0]]))(V.fk(q, h)[1]); off = way(q1, h1) - way(q0, h0); c0, s0 = math.cos(off), math.sin(off); RZ = np.array([[c0, -s0, 0], [s0, c0, 0], [0, 0, 1]]); IN_ = .30
     def lies(t):
-        q, h = V.at("cmu_111_03", 6.9 + min(t - FROM, IN_) * .8); q = turned(q, off); h = RZ @ (h - h0 * [1, 1, 0]) + h1 * [1, 1, 0] + [0, 0, .035]
+        q, h = V.at("cmu_111_03", 8.0 + min(t - FROM, IN_)); q = turned(q, off); h = RZ @ (h - h0 * [1, 1, 0]) + h1 * [1, 1, 0] + [0, 0, .035]
         if t <= FROM: return V.fk(q, h)
         p, g = V.at(PART, t - FROM); w = min(1., (t - FROM) / IN_); w = w * w * (3 - 2 * w); sg = np.sign((q * p).sum(-1, keepdims=True)); sg[sg == 0] = 1; m = p * w + q * sg * (1 - w); return V.fk(m / np.linalg.norm(m, axis=-1, keepdims=True), g * w + h * (1 - w))
-size = K.k / Body2("man").k; BEFORE = 1.8 if HELDON else .6; COME = (lambda t: (-.35 * min(1, max(0, -t - .1)) ** 1, -1.35 * max(0, -t - .1))) if HELDON else None; out = played(K, a.clip, "Spear" if SPEAR else "Longsword", BEFORE, end=a.end, linger=a.linger, come=COME)[0]
+size = K.k / Body2("man").k
+if SPEAR:   # it walks up with the spear as the clip begins with it (the game has its own low guard, point forward, much the same)
+    import stage; z = np.load(f"{stage.WORK}/clips/{'ExecSpearHeld' if HELDON else 'ExecSpear'}.npz"); still = lambda x: np.repeat(x[:1], 40, 0); np.savez(f"{stage.WORK}/clips/SpearGuard.npz", names=z["names"], P=still(z["P"]), R=still(z["R"]), R0=z["R0"], H0=z["H0"]); stage.IDLE["two"] = "SpearGuard"
+BEFORE = 1.8 if HELDON else .6; COME = (lambda t: (-.35 * min(1, max(0, -t - .1)) ** 1, -1.35 * max(0, -t - .1))) if HELDON else None; out = played(K, a.clip, "Spear" if SPEAR else "Longsword", BEFORE, end=a.end, linger=a.linger, come=COME)[0]
 if SPEAR:
     import spear
     from spear import LENGTH, palm, place, shaft, unit
@@ -107,7 +110,7 @@ if a.clear:
     ROD = dict(upperarm=("lowerarm", .05), lowerarm=("hand", .04), hand=("middle_01", .025), thigh=("calf", .075), calf=("foot", .05), foot=("ball", .035)); near = {}
     def gap(p, q, u, v): s = np.linspace(0, 1, 13)[:, None]; A, B = p + (q - p) * s, u + (v - u) * s; return np.linalg.norm(A[:, None] - B[None], axis=2).min()
     for i in range(int((BEFORE - .6) * FPS), len(out), 2):
-        t = i / FPS - BEFORE; o = out[i]["X"]; _, X = lies(t if HELDON else min(t, HIT)); X = X @ Rz.T + at; hold = palm(o, "r"); w = min(1., max(0., t / .35)) if HELDON else 1.; go = grip(o)[1] * (1 - w) + shaft(o) * w; go /= np.linalg.norm(go)
+        t = i / FPS - BEFORE; o = out[i]["X"]; _, X = lies(t if HELDON else min(t, HIT)); X = X @ Rz.T + at; hold = palm(o, "r"); go = shaft(o)
         theirs = {f"{b}_{d}": (X[I[f"{b}_{d}"]], X[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr"} | dict(head=(X[I["head"]], X[I["head"]] + unit(X[I["head"]] - X[I["neck_01"]]) * .1, .09), back=(X[I["pelvis"]], X[I["spine_03"]], .11), chest=(X[I["spine_03"]], X[I["neck_01"]], .10))
         mine = {f"{b}_{d}": (o[I[f"{b}_{d}"]], o[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr" if b in ("thigh", "calf", "foot")} | dict(spear=(hold - go * .6, hold + go * LENGTH, .015))
         for m_, (p, q, r) in mine.items():
@@ -122,8 +125,7 @@ for k, t in enumerate(when):
     if k % pn != pi: continue
     o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; figs[0].set(o["D"], o["X"]); D, X = lies(t if HELDON else min(t, HIT)); figs[1].set(Rz @ D, X @ Rz.T + at)
     p, x = grip(o["X"]); z = o["X"][I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)  # the edge leads the knuckles
-    if SPEAR:
-        w = min(1., max(0., t / .35)) if HELDON else 1.; x = x * (1 - w) + shaft(o["X"]) * w; x /= np.linalg.norm(x); p = palm(o["X"], "r") + x * (LENGTH - L); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
+    if SPEAR: x = shaft(o["X"]); p = palm(o["X"], "r") + x * (LENGTH - L); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
     for m in arm: m.matrix_world = Matrix(((x[0], -z[0], -y[0], p[0]), (x[1], -z[1], -y[1], p[1]), (x[2], -z[2], -y[2], p[2]), (0, 0, 0, 1)))
     R.shot(f"{a.out}/{k:04d}.jpg")
 print("FILMED", len(when))

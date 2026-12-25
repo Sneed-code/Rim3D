@@ -606,6 +606,7 @@ TEST_CASE("Executions: every moment is heard, the victim begs or defies in its o
     for (const SoundGender g : {SoundGender::Female, SoundGender::Male}) {
         CHECK(voices(played("plead", 0, g)) == 1);
         CHECK(voices(played("defy", 0, g)) == 1);
+        CHECK(voices(played("wake", 0, g)) == 1);
         CHECK(voices(played("pull", 8, g)) == 0);
         CHECK(voices(played("sever", 4, g)) == 0);
         CHECK(voices(played("plead", 0, g, true)) == 0);
