@@ -164,6 +164,7 @@
 -	assets/raw/sketchfab/rim3d-animals-3/pets/Rim3D_pet_OrangeTabby.glb	animal downloads (f103ru.md, 7n9xzd.md)
 -	assets/raw/sketchfab/rim3d-animals-3/pets/Rim3D_pet_PoliceDog.glb	animal downloads (f103ru.md, 7n9xzd.md)
 -	assets/raw/sketchfab/rim3d-animals-3/pets/Rim3D_pet_Shiba.glb	animal downloads (f103ru.md, 7n9xzd.md)
+12240837	assets/raw/sketchfab/rim3d-animals-3/pets/labrador_glb.zip	the game folder (FeralMotion's Labrador, free on Fab)
 -	assets/raw/sketchfab/tyrannosaurus-rex-animated-science-based/source/Tirannosaurus_Rex_v5_Sketchfab.glb	animal downloads (f103ru.md, 7n9xzd.md)
 2773532	game/Saved/Mocap/BeatOutFire/BeatOutFire.fbx	Mocap/clean
 3321468	game/Saved/Mocap/BedGetUp/BedGetUp.fbx	Mocap/clean
