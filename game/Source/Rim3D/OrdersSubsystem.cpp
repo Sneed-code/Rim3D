@@ -2066,6 +2066,27 @@ int32 UOrdersSubsystem::ToggleRepair(const USimSubsystem& Bridge, const TArray<c
 	return CommandsSent - SentBefore;
 }
 
+void UOrdersSubsystem::OrderDoors(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things, colony::ThingMark Mark)
+{
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	TSet<uint32> Told;  // once for each wide door: the sim tells the whole row
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (!View || View->doorFirst == colony::kNoEntity || View->unowned || View->stage != colony::ConstructionStage::Built)
+		{
+			continue;
+		}
+		bool bAlready = false;
+		Told.Add(static_cast<uint32>(entt::to_integral(View->doorFirst)), &bAlready);
+		if (!bAlready)
+		{
+			Submit(colony::ThingMarkCommand{View->id, Mark, true});
+		}
+	}
+	FlushIfPaused();
+}
+
 int32 UOrdersSubsystem::ToggleUpright(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
 {
 	// U: every selected knocked-over building marked to be stood up, or the marks off when all have them.
@@ -2129,6 +2150,9 @@ namespace
 		int32 RepairOn = 0;
 		int32 Toppled = 0;     // knocked over (solids.md)
 		int32 UprightOn = 0;   // ...and marked to be stood up
+		int32 Doors = 0;       // the colony's doors (doors.md), and how many are told to stay open or shut
+		int32 DoorsOpen = 0;
+		int32 DoorsShut = 0;
 		bool bMovable = false;
 		bool bColonist = false;
 	};
@@ -2192,6 +2216,12 @@ namespace
 				Out.Marked += View->markedForDeconstruct ? 1 : 0;
 				Out.Toppled += View->toppled ? 1 : 0;
 				Out.UprightOn += View->toppled && View->uprightMarked ? 1 : 0;
+				if (View->doorFirst != colony::kNoEntity && !View->unowned)
+				{
+					++Out.Doors;
+					Out.DoorsOpen += View->doorOrder == colony::DoorOrder::StayOpen ? 1 : 0;
+					Out.DoorsShut += View->doorOrder == colony::DoorOrder::StayShut ? 1 : 0;
+				}
 				if (View->maxHitPoints > 0 && !View->unowned)  // wreckage, ruins and the like aren't the colony's to mend
 				{
 					++Out.Repairable;
@@ -2360,6 +2390,42 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 			ToggleUpright(Bridge, Things);
 		}
 	}
+	if (Counts.Doors > 0)
+	{
+		// A door, all of a wide one together (docs/design/doors.md): kept open, kept shut, or by itself again.
+		const bool bAllOpen = Counts.DoorsOpen == Counts.Doors;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "seldooropen";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_allow"), Size);
+		Gizmo.Label = TEXT("Stay open");
+		if (bAllOpen)
+		{
+			Gizmo.Badge = BuildIntoBar::EBadge::Tick;
+		}
+		const bool bOpenClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllOpen ? FString(TEXT("Told to stay open. Click to let it open and shut by itself again"))
+			: FString(TEXT("Stay open: opens now and stays open. Left alone, it opens for whoever comes and shuts once they are through")));
+		if (bOpenClicked)
+		{
+			OrderDoors(Bridge, Things, bAllOpen ? colony::ThingMark::DoorAuto : colony::ThingMark::DoorStayOpen);
+		}
+		const bool bAllShut = Counts.DoorsShut == Counts.Doors;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "seldoorshut";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_forbid"), Size);
+		Gizmo.Label = TEXT("Stay shut");
+		if (bAllShut)
+		{
+			Gizmo.Badge = BuildIntoBar::EBadge::Tick;
+		}
+		const bool bShutClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllShut ? FString(TEXT("Told to stay shut. Click to let it open and shut by itself again"))
+			: FString(TEXT("Stay shut: shuts as soon as nobody and nothing is in it, and nobody gets through until you say so")));
+		if (bShutClicked)
+		{
+			OrderDoors(Bridge, Things, bAllShut ? colony::ThingMark::DoorAuto : colony::ThingMark::DoorStayShut);
+		}
+	}
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
 	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
 	{
@@ -2486,6 +2552,23 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		}
 		ColonyHud::Tip(bAllMarked ? FString(TEXT("A builder will stand it up where it was. U again leaves it lying"))
 			: FString(TEXT("Knocked over: it doesn't work lying down. A builder stands it up where it was")));
+	}
+	if (Counts.Doors > 0)
+	{
+		const bool bAllOpen = Counts.DoorsOpen == Counts.Doors;
+		const bool bAllShut = Counts.DoorsShut == Counts.Doors;
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Stay open##SelDoorOpen"), bAllOpen, Size))
+		{
+			OrderDoors(Bridge, Things, bAllOpen ? colony::ThingMark::DoorAuto : colony::ThingMark::DoorStayOpen);
+		}
+		ColonyHud::Tip(TEXT("Opens now and stays open; again lets it open and shut by itself"));
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Stay shut##SelDoorShut"), bAllShut, Size))
+		{
+			OrderDoors(Bridge, Things, bAllShut ? colony::ThingMark::DoorAuto : colony::ThingMark::DoorStayShut);
+		}
+		ColonyHud::Tip(TEXT("Shuts once nobody is in it and lets nobody through; again lets it open and shut by itself"));
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;

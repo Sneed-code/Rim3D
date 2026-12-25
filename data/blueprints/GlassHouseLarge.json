@@ -428,6 +428,22 @@
    "rot": "E",
    "sizeX": 1,
    "sizeY": 2
+  },
+  {
+   "def": "CeilingLamp",
+   "x": 4,
+   "y": 5,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "CeilingLamp",
+   "x": 13,
+   "y": 5,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
   }
  ]
 }

@@ -1624,7 +1624,7 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("thing", c.thing);
             ar.value("mark", c.mark);
             ar.value("on", c.on);
-            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::GlassRoofDome), "the save file has a bad thing mark");
+            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::DoorStayShut), "the save file has a bad thing mark");
         } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
             ar.value("thing", c.thing);
             ar.value("repair", c.repair);
@@ -3112,7 +3112,10 @@ void saveDoorPart(Ar& ar, Door& d) {
     ar.value("progress", d.progress);
     ar.value("hold", d.hold);
     ar.value("open", d.open);
-
+    if (ar.sectionVersion() >= 2) {  // told to stay open or shut (sneed 2026-12-25)
+        ar.value("order", d.order);
+        ar.require(static_cast<int>(d.order) <= static_cast<int>(DoorOrder::StayShut), "the save file has a bad door order");
+    }
 }
 
 template <typename Ar>
@@ -4754,7 +4757,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("punted", 1, [&] {  // crawlers a blast threw, lying still a moment
         saveParts(ar, "punted", e, &SaveEntity::punted, [&](BlastPunted& p) { savePuntedPart(ar, p); });
     });
-    ar.section("doors", 1, [&] {
+    ar.section("doors", 2, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
     });
     ar.section("fighters", 10, [&] {
@@ -8668,6 +8671,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     for (const auto [entity, door, footprint] : reg.view<const Door, const Footprint>().each()) {
         if (door.open) {
             setDoorSight(sim.map_, footprint, true);
+        } else if (door.order == DoorOrder::StayShut && door.progress == 0) {
+            setDoorPassage(sim.map_, entity, footprint, Passage::Blocked);
         }
     }
     sim.map_.restoreDried(d.driedCells);

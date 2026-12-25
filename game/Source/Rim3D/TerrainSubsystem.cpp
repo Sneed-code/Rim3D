@@ -876,7 +876,15 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 			const float HeightCm = Mesh->GetBounds().GetBox().Max.Z;
 			if (FitHeightCm > 0.0f && HeightCm > 1.0f)
 			{
-				Variant.Scale *= FMath::Clamp(FitHeightCm / HeightCm, 0.3f, 4.0f);
+				float Fit = FMath::Clamp(FitHeightCm / HeightCm, 0.3f, 4.0f);
+				// visual.maxWidth (metres): a low flat scan made tall enough would have flowers as wide as plates (sneed
+				// 2026-12-25: white blobs among the plants), so it stops growing at this width.
+				if (const float MostCm = static_cast<float>(Def.number("visual.maxWidth", 0.0) * 100.0); MostCm > 0.0f)
+				{
+					const FVector Extent = Mesh->GetBounds().BoxExtent;
+					Fit = FMath::Min(Fit, MostCm / FMath::Max(2.0f * static_cast<float>(FMath::Max(Extent.X, Extent.Y)), 1.0f));
+				}
+				Variant.Scale *= Fit;
 			}
 			Variant.bCastShadow = HeightCm * Variant.Scale >= 150.0f;
 			PlantMeshes.Add(Mesh);

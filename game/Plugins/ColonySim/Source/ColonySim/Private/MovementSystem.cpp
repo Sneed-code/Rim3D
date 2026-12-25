@@ -5,6 +5,7 @@
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -89,6 +90,10 @@ constexpr int kMoveShoreRadius = 24;             // metres a swimmer looks for t
 constexpr float kMoveFlowPerStep = 1.0f / static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kMoveCurrentFloor = 0.25f;        // against the current a wader keeps at least this share of its pace (ours)
 constexpr float kMoveCurrentLeast = 0.06f;        // nor does the current alone take it below this share of its pace on dry level ground (ours)
+constexpr float kMoveDoorHalfCell = 0.5f;         // a door's leaf stands this far inside its cells
+constexpr float kMoveDoorBodyMax = 6.0f;          // no body reaches further round its middle
+constexpr float kMoveDoorCraftAheadS = 1.5f;      // seconds of driving a vehicle opens a motor door ahead
+constexpr uint16_t kMoveDoorLookAgain = 15;       // steps until a door with something in it looks again
 constexpr float kMoveDoorLookAhead = 8.0f;        // steps ahead the pawn the player walks asks a door to open
 constexpr float kMoveTrunkHorizon = 10.0f;        // steps ahead a meeting with a tree trunk is looked for
 constexpr float kMoveTrunkWeight = 0.6f;
@@ -211,40 +216,272 @@ void MovementSystem::step(entt::registry& reg, Map& map) {
     updateDoors(reg, map);
 }
 
-// Each door opens while some pawn needs it, starts to close `closeDelaySteps` after the last one did and swings (or, a
-// powered autodoor, slides slowly) shut; needed again while closing, it opens again from where it is.
+// The rows of doors that are one door (Doors.h): doors of one def whose cells follow each other along x or along y,
+// whichever run is longer at each of them. Found again whenever a building came or went.
+std::vector<Entity> MovementSystem::doorRow(const entt::registry& reg, const Map& map, Entity door) const {
+    const auto next = [&](Entity from, int dx, int dy) {
+        const Footprint* f = reg.try_get<Footprint>(from);
+        if (f == nullptr) {
+            return kNoEntity;
+        }
+        const CellRect r = f->rect();
+        const CellPos c{dx > 0 ? r.minX + r.sizeX : r.minX + std::min(dx, 0), dy > 0 ? r.minY + r.sizeY : r.minY + std::min(dy, 0), r.level};
+        const Entity to = map.inBounds(c) ? map.buildingAt(c) : kNoEntity;
+        if (to == kNoEntity || to == from || !reg.valid(to) || !reg.all_of<Door, Thing, Footprint>(to) || reg.all_of<ConstructionSite>(to) ||
+             reg.get<Thing>(to).def != reg.get<Thing>(from).def) {
+            return kNoEntity;
+        }
+        // Squarely beside it, not a step to the side.
+        const CellRect o = reg.get<Footprint>(to).rect();
+        const bool square = dx != 0 ? o.minY == r.minY && o.sizeY == r.sizeY : o.minX == r.minX && o.sizeX == r.sizeX;
+        return square ? to : kNoEntity;
+    };
+    const auto run = [&](Entity at, bool alongX) {
+        std::vector<Entity> out;
+        for (Entity e = at; e != kNoEntity; e = next(e, alongX ? -1 : 0, alongX ? 0 : -1)) {
+            out.push_back(e);
+        }
+        std::reverse(out.begin(), out.end());
+        for (Entity e = next(at, alongX ? 1 : 0, alongX ? 0 : 1); e != kNoEntity; e = next(e, alongX ? 1 : 0, alongX ? 0 : 1)) {
+            out.push_back(e);
+        }
+        return out;
+    };
+    if (!reg.valid(door) || !reg.all_of<Door, Thing, Footprint>(door)) {
+        return {door};
+    }
+    std::vector<Entity> x = run(door, true);
+    const std::vector<Entity> y = run(door, false);
+    if (x.size() < y.size()) {
+        x = y;
+    }
+    return x;
+}
+
+void MovementSystem::findDoorRows(const entt::registry& reg, const Map& map) {
+    const size_t doors = reg.view<const Door>().size();
+    if (doorRowsFound_ && doorRowsAt_ == map.buildingChanges() && doorCount_ == doors) {
+        return;
+    }
+    doorRowsFound_ = true;
+    doorRowsAt_ = map.buildingChanges();
+    doorCount_ = doors;
+    doorRows_.clear();
+    doorRowAt_.clear();
+    std::vector<Entity> all;
+    all.reserve(doors);
+    for (const auto [e, door, f] : reg.view<const Door, const Footprint>().each()) {
+        // Standing in the map as a finished door, not a plan or one taken up.
+        const CellRect r = f.rect();
+        const CellPos c{r.minX, r.minY, r.level};
+        if (map.inBounds(c) && map.buildingAt(c) == e && !reg.all_of<ConstructionSite>(e)) {
+            all.push_back(e);
+        }
+    }
+    std::sort(all.begin(), all.end());
+    std::vector<Entity> taken;  // sorted: doors already in a row
+    for (const Entity e : all) {
+        if (std::binary_search(taken.begin(), taken.end(), e)) {
+            continue;
+        }
+        std::vector<Entity> row = doorRow(reg, map, e);
+        // Where rows cross (a corner of doors) the first one found keeps the door.
+        row.erase(std::remove_if(row.begin(), row.end(), [&](Entity d) { return std::binary_search(taken.begin(), taken.end(), d); }), row.end());
+        const uint32_t index = static_cast<uint32_t>(doorRows_.size());
+        for (const Entity d : row) {
+            taken.insert(std::lower_bound(taken.begin(), taken.end(), d), d);
+            doorRowAt_.emplace_back(d, index);
+        }
+        doorRows_.push_back(std::move(row));
+    }
+    std::sort(doorRowAt_.begin(), doorRowAt_.end());
+}
+
+void MovementSystem::doorRowOf(Entity door, Entity& first, int& count) const {
+    first = door;
+    count = 1;
+    const auto at = std::lower_bound(doorRowAt_.begin(), doorRowAt_.end(), std::pair<Entity, uint32_t>{door, 0});
+    if (at != doorRowAt_.end() && at->first == door) {
+        const std::vector<Entity>& row = doorRows_[at->second];
+        first = row.front();
+        count = static_cast<int>(row.size());
+    }
+}
+
+void MovementSystem::orderDoor(entt::registry& reg, const Map& map, Entity door, DoorOrder order) {
+    for (const Entity e : doorRow(reg, map, door)) {
+        if (Door* d = reg.try_get<Door>(e)) {
+            d->order = order;
+        }
+    }
+}
+
+// Nobody and nothing in the doorway: no body reaching into it (a rider's animal, a machine, a vehicle; the leaf comes down
+// in the middle of the cells, so a person beside it is clear), no one lying in it, no item.
+bool MovementSystem::doorClear(const entt::registry& reg, const std::vector<Entity>& row) const {
+    CellRect all = reg.get<Footprint>(row.front()).rect();
+    for (const Entity e : row) {
+        const CellRect r = reg.get<Footprint>(e).rect();
+        const int maxX = std::max(all.minX + all.sizeX, r.minX + r.sizeX);
+        const int maxY = std::max(all.minY + all.sizeY, r.minY + r.sizeY);
+        all.minX = std::min(all.minX, r.minX);
+        all.minY = std::min(all.minY, r.minY);
+        all.sizeX = maxX - all.minX;
+        all.sizeY = maxY - all.minY;
+    }
+    if (doorLitter_) {
+        for (int y = all.minY; y < all.minY + all.sizeY; ++y) {
+            for (int x = all.minX; x < all.minX + all.sizeX; ++x) {
+                if (doorLitter_(CellPos{x, y, all.level})) {
+                    return false;
+                }
+            }
+        }
+    }
+    const float x0 = static_cast<float>(all.minX);
+    const float y0 = static_cast<float>(all.minY);
+    const float x1 = static_cast<float>(all.minX + all.sizeX);
+    const float y1 = static_cast<float>(all.minY + all.sizeY);
+    const auto reaches = [&](float x, float y, float radius) {
+        const float dx = std::max({x0 - x, 0.0f, x - x1});
+        const float dy = std::max({y0 - y, 0.0f, y - y1});
+        const float r = std::max(0.0f, radius - kMoveDoorHalfCell);
+        return dx * dx + dy * dy <= r * r;
+    };
+    for (const DoorCraft& c : craftNow_) {
+        if (all.level == 0 && reaches(c.x, c.y, c.radius)) {
+            return false;
+        }
+    }
+    for (const auto [entity, pos, thing] : reg.view<const Position, const Thing>().each()) {
+        if (thing.category != ThingCategory::Pawn || pos.level != all.level || pos.x < x0 - kMoveDoorBodyMax || pos.x > x1 + kMoveDoorBodyMax ||
+            pos.y < y0 - kMoveDoorBodyMax || pos.y > y1 + kMoveDoorBodyMax) {
+            continue;
+        }
+        if (reaches(pos.x, pos.y, doorBody_ ? doorBody_(entity) : kPawnRadius)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Each door (a row of them is one door) opens while someone needs it, starts to shut a while after the last one did and
+// swings, rolls or slides shut; needed again, or with someone still under it, it opens again from where it is.
 void MovementSystem::updateDoors(entt::registry& reg, Map& map) {
+    findDoorRows(reg, map);
+    if (doorRows_.empty()) {
+        return;
+    }
+    craftNow_.clear();
+    if (doorCraft_) {
+        doorCraft_(craftNow_);
+        for (const DoorCraft& c : craftNow_) {
+            const float v = std::sqrt(c.vx * c.vx + c.vy * c.vy);
+            if (v < 0.05f) {
+                continue;
+            }
+            // Its nose at any door, further ahead at one that opens by itself (as far as it goes while that opens).
+            const float dx = c.vx / v;
+            const float dy = c.vy / v;
+            requestDoorsAlong(c.x, c.y, dx, dy, c.radius + 1.0f, 0, kNoEntity, map);
+            if (c.friendly) {
+                const float far = c.radius + std::max(doors_.autoOpenReach, v * kMoveDoorCraftAheadS);
+                for (float at = 0.0f; at <= far; at += 0.5f) {
+                    const CellPos cell{static_cast<int>(std::floor(c.x + dx * at)), static_cast<int>(std::floor(c.y + dy * at)), 0};
+                    if (map.inBounds(cell) && map.passage(cell) == Passage::Door && doorDrive_ && doorDrive_(map.buildingAt(cell)).motor) {
+                        requestDoor(map.buildingAt(cell));
+                    }
+                }
+            }
+        }
+    }
     std::sort(doorRequests_.begin(), doorRequests_.end());
     const int full = doors_.openSteps * Door::kUnits;
-    for (const auto [entity, door] : reg.view<Door>().each()) {
-        const bool wasOpen = door.open;
-        const int speed = std::max(1, doorSpeed_ ? doorSpeed_(entity) : 1);
-        if (std::binary_search(doorRequests_.begin(), doorRequests_.end(), entity)) {
-            if (door.open) {
-                door.hold = static_cast<uint16_t>(doors_.closeDelaySteps);
-            } else {
-                const int now = std::min(full, static_cast<int>(door.progress) + Door::kUnits * speed);
+    for (const std::vector<Entity>& row : doorRows_) {
+        // A row that was just joined together takes the most open of its doors, and an order any of them has.
+        Door door;
+        bool wanted = false;
+        for (const Entity e : row) {
+            const Door& d = reg.get<Door>(e);
+            door.progress = std::max(door.progress, d.open ? static_cast<uint16_t>(full) : d.progress);
+            door.hold = std::max(door.hold, d.hold);
+            door.open = door.open || d.open;
+            door.order = door.order == DoorOrder::Auto ? d.order : door.order;
+            wanted = wanted || std::binary_search(doorRequests_.begin(), doorRequests_.end(), e);
+        }
+        if (door.order == DoorOrder::StayShut) {
+            wanted = false;  // who stands in it holds it open below
+        } else if (door.order == DoorOrder::StayOpen) {
+            wanted = true;
+        }
+        const bool moving = wanted || door.open || door.progress > 0;
+        if (moving) {
+            const DoorDrive drive = doorDrive_ ? doorDrive_(row.front()) : DoorDrive{};
+            const uint16_t hold = static_cast<uint16_t>(std::clamp(drive.holdSteps > 0 ? drive.holdSteps : doors_.closeDelaySteps, 1, 60000));
+            const int units = std::max(1, static_cast<int>(std::lround(static_cast<float>(Door::kUnits) * drive.speed)));
+            const auto openOn = [&] {
+                const int now = std::min(full, static_cast<int>(door.progress) + units);
                 door.progress = static_cast<uint16_t>(now);
                 if (now >= full) {
                     door.open = true;
-                    door.hold = static_cast<uint16_t>(doors_.closeDelaySteps);
+                    door.hold = hold;
                 }
+            };
+            if (wanted) {
+                if (door.open) {
+                    door.hold = hold;
+                } else {
+                    openOn();
+                }
+            } else if (door.open) {
+                if (door.hold > 0) {
+                    --door.hold;
+                }
+                if (door.hold == 0) {
+                    if (doorClear(reg, row)) {
+                        door.open = false;  // shut to pawns at once; the leaf closes over the next steps
+                        door.progress = static_cast<uint16_t>(full);
+                    } else {
+                        door.hold = kMoveDoorLookAgain;
+                    }
+                }
+            } else if (doorClear(reg, row)) {
+                const int steps = drive.motor ? doors_.autoCloseSteps : doors_.closeSteps;
+                const int fall = std::max(1, (full + steps - 1) / std::max(1, steps));
+                door.progress = static_cast<uint16_t>(std::max(0, static_cast<int>(door.progress) - fall));
+            } else {
+                openOn();
             }
-        } else if (door.open) {
-            if (door.hold > 0) {
-                --door.hold;
-            }
-            if (door.hold == 0) {
-                door.open = false;  // shut to pawns at once; the leaf closes over the next steps
-                door.progress = static_cast<uint16_t>(full);
-            }
-        } else if (door.progress > 0) {
-            const int steps = speed > 1 ? doors_.autoCloseSteps : doors_.closeSteps;
-            const int fall = std::max(1, (full + steps - 1) / std::max(1, steps));
-            door.progress = static_cast<uint16_t>(std::max(0, static_cast<int>(door.progress) - fall));
         }
-        if (door.open != wasOpen) {
-            setDoorSight(map, reg.get<Footprint>(entity), door.open);
+        const Passage passage = door.order == DoorOrder::StayShut && !door.open && door.progress == 0 ? Passage::Blocked : Passage::Door;
+        for (const Entity e : row) {
+            Door& d = reg.get<Door>(e);
+            const bool wasOpen = d.open;
+            d = door;
+            if (!door.open && door.progress == 0) {
+                d.hold = 0;
+            }
+            const Footprint& f = reg.get<Footprint>(e);
+            if (d.open != wasOpen) {
+                setDoorSight(map, f, d.open);
+            }
+            setDoorPassage(map, e, f, passage);
+        }
+    }
+}
+
+// Doors on the straight way from (x, y), `far` metres; those that open ahead for `pawn` only, or any (no pawn).
+void MovementSystem::requestDoorsAlong(float x, float y, float dx, float dy, float far, int level, Entity pawn, const Map& map) {
+    Entity last = kNoEntity;
+    for (float at = 0.0f; at <= far; at += 0.5f) {
+        const CellPos c{static_cast<int>(std::floor(x + dx * at)), static_cast<int>(std::floor(y + dy * at)), level};
+        if (!map.inBounds(c) || map.passage(c) != Passage::Door) {
+            continue;
+        }
+        const Entity door = map.buildingAt(c);
+        if (door != kNoEntity && door != last && (pawn == kNoEntity || (doorOpensAhead_ && doorOpensAhead_(door, pawn)))) {
+            requestDoor(door);
+            last = door;
         }
     }
 }
@@ -343,6 +580,10 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                                 static_cast<int>(std::floor(a.y + a.vy * kMoveDoorLookAhead)), a.level};
             if (map.inBounds(ahead) && map.passage(ahead) == Passage::Door) {
                 requestDoor(map.buildingAt(ahead));
+            }
+            const float pace = std::sqrt(a.vx * a.vx + a.vy * a.vy);
+            if (doorOpensAhead_ && pace > 1.0e-4f) {
+                requestDoorsAlong(a.x, a.y, a.vx / pace, a.vy / pace, doors_.autoOpenReach, a.level, a.entity, map);
             }
             a.newVx = a.vx;
             a.newVy = a.vy;

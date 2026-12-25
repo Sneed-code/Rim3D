@@ -152,6 +152,13 @@ namespace
 		return View.rotation == colony::Rot4::East || View.rotation == colony::Rot4::West;
 	}
 
+	/** Whether a wall stands on the storey over a door, for its shutter to go up behind. */
+	bool BldWallOver(const colony::Map& Map, const colony::CellPos& Door)
+	{
+		const colony::CellPos Over{Door.x, Door.y, Door.level + 1};
+		return Over.level < colony::Map::kLevels && Map.inBounds(Over) && Map.passage(Over) == colony::Passage::Blocked;
+	}
+
 	/**
 	 * A plan or frame standing over a finished building it will replace (a door planned over a wall, RimWorld's
 	 * canPlaceOverWall; docs/design/construction.md "Doors over walls"). The sim lets a site share a cell with a building
@@ -1635,7 +1642,10 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 	LitLamps.Reset();
 	for (const colony::LightSource& Light : BuiltSim->lights().sources())
 	{
-		LitLamps.Add(static_cast<uint32>(entt::to_integral(Light.building)));
+		if (Light.building != colony::kNoEntity)  // a lamp in a ceiling tile is no building
+		{
+			LitLamps.Add(static_cast<uint32>(entt::to_integral(Light.building)));
+		}
 	}
 	for (int32 I = 0; I < static_cast<int32>(Snapshot.things.size()); ++I)
 	{
@@ -1835,6 +1845,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		float HingeCm;
 		float HingeYCm = 0.0f;
 		float TiltCm = 0.0f;
+		bool bLift = false;
+		colony::CellPos Cell;
 	};
 	TArray<FPendingDoor> Pending;
 	struct FPendingRotor
@@ -2169,7 +2181,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					Batches.FindOrAdd(LookId * BldVariants + BldSliding).Override = Look.SlidingMaterial;
 					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed,
 						DefLook->bLiftDoor ? FVector::UpVector : FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm,
-						DefLook->bHingedDoor, DefLook->HingeCm, DefLook->HingeYCm, DefLook->TiltCm});
+						DefLook->bHingedDoor, DefLook->HingeCm, DefLook->HingeYCm, DefLook->TiltCm, DefLook->bLiftDoor,
+						colony::CellPos{FMath::FloorToInt32(View.x), FMath::FloorToInt32(View.y), View.level}});
 				}
 				if (DefLook->RotorMesh && Look.Fixed == DefLook->ArtMesh)
 				{
@@ -2409,6 +2422,12 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Slot.HingeCm = Door.HingeCm;
 		Slot.HingeYCm = Door.HingeYCm;
 		Slot.TiltCm = Door.TiltCm;
+		Slot.bLift = Door.bLift;
+		Slot.Cell = Door.Cell;
+		if (Slot.Component && Slot.Component->GetStaticMesh())
+		{
+			Slot.TopCm = static_cast<float>(Slot.Component->GetStaticMesh()->GetBounds().GetBox().Max.Z);
+		}
 		const float* Stood = KeptWhole.Contains(Door.Key) ? OldDoors.Find(Door.Id) : nullptr;
 		Slot.Shown = Stood ? *Stood : 0.0f;
 		DoorSlots.Add(Door.Id, Slot);
@@ -2472,7 +2491,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 void UBuildingSubsystem::AnimateDoors()
 {
 	USimSubsystem* Sim = Bridge.Get();
-	if (!Sim || DoorSlots.IsEmpty())
+	if (!Sim || !Sim->GetSim() || DoorSlots.IsEmpty())
 	{
 		return;
 	}
@@ -2491,11 +2510,14 @@ void UBuildingSubsystem::AnimateDoors()
 		}
 		const colony::ThingView* Before = Previous.find(Id);
 		const float Open = FMath::Clamp(Before ? FMath::Lerp(Before->doorOpen, Now->doorOpen, Alpha) : Now->doorOpen, 0.0f, 1.0f);
-		if (FMath::Abs(Open - Slot.Shown) < 0.002f)
+		// A shutter goes up behind the wall of the storey over it while that is drawn; else it rolls up under its own top edge.
+		const bool bRolls = Slot.bLift && Slot.TopCm > 1.0f && (Slot.Cell.level + 1 > ShownTop || !BldWallOver(Sim->GetSim()->map(), Slot.Cell));
+		if (FMath::Abs(Open - Slot.Shown) < 0.002f && (bRolls == Slot.bRolls || Open < 0.002f))
 		{
 			continue;
 		}
 		Slot.Shown = Open;
+		Slot.bRolls = bRolls;
 		FTransform Moved = Slot.Base;
 		if (Slot.bHinged)
 		{
@@ -2512,6 +2534,13 @@ void UBuildingSubsystem::AnimateDoors()
 			const FQuat Tilt(FVector::ForwardVector, FMath::DegreesToRadians(-90.0f * Eased));
 			const FVector Hinge(0.0, Slot.HingeYCm, Slot.TiltCm);
 			Moved = FTransform(Tilt, Hinge - Tilt.RotateVector(Hinge)) * Slot.Base;
+		}
+		else if (bRolls)
+		{
+			// Going up it would stand out over a one-storey hangar's roof, or in the air where the storey over it is cut away.
+			// The slats draw together towards the box until only the roll is left.
+			const double Left = FMath::Lerp(1.0, 0.08, static_cast<double>(Open));
+			Moved = FTransform(FQuat::Identity, FVector(0.0, 0.0, Slot.TopCm * (1.0 - Left)), FVector(1.0, 1.0, Left)) * Slot.Base;
 		}
 		else
 		{

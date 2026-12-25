@@ -613,6 +613,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     plants_->setGrowthModifier([this](size_t cell) { return farming_->growthFactor(cell) * glassHouses_->growthFactorAtIndex(cell); });
     farming_->setPlantSpots(things_.get(), [this](Entity building) { return power_->running(building); });
     plants_->setFertilityOverride([this](size_t cell) { return farming_->spotFertility(cell); });
+    plants_->setFloored([this](size_t cell) { return floors_->at(map_.cellAt(static_cast<int>(cell))).valid(); });
     plants_->setGrowsAnytime([this](size_t cell) { return farming_->sunLampLit(cell); });
     zones_->setCellTaken([this](CellPos c) { return farming_->zoneAt(c) != kNoGrowingZone; });
     lights_->setWeather(weather_.get());
@@ -638,15 +639,46 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
-    movement_->setDoorSpeed([this](Entity door) {
-        const int factor = static_cast<int>(defs_->get(things_->registry().get<Thing>(door).def).integer("door.openSpeedFactor", 1));
-        return factor > 1 && !power_->running(door) ? 1 : factor;
+    // How doors move (Doors.h DoorDrive): an autodoor needs power for its speed; a roller door's own motor (`door.motor`) runs
+    // on what the building has.
+    movement_->setDoorDrive([this](Entity door) {
+        const Def& def = defs_->get(things_->registry().get<Thing>(door).def);
+        DoorDrive drive;
+        drive.speed = std::clamp(static_cast<float>(def.number("door.openSpeedFactor", 1.0)), 0.1f, 20.0f);
+        drive.motor = (def.flag("door.motor") || drive.speed > 1.0f) && power_->running(door);
+        if (!drive.motor) {
+            drive.speed = std::min(drive.speed, 1.0f);
+        }
+        drive.holdSteps = static_cast<int>(std::ceil(def.number("door.closeDelayTicks", 0.0) * 0.5));
+        return drive;
     });
-    // A powered autodoor opens ahead for friends only (sneed 2026-12-06): the colony's own pawns and animals, and visitors;
+    movement_->setDoorBody([this](Entity pawn) { return combat_->motion().bodyRadius(pawn); });
+    movement_->setDoorLitter([this](CellPos c) { return !things_->itemsAt(c).empty(); });
+    movement_->setDoorCraft([this](std::vector<DoorCraft>& out) {
+        for (const Aircraft& a : aircraft_->all()) {
+            const AircraftSpec* spec = aircraft_->spec(a.def);
+            if (spec == nullptr || a.z - map_.heightAt(a.x, a.y) > Map::kLevelHeightM) {
+                continue;
+            }
+            const bool friendly = a.faction == kPlayerFaction || fighters_->alliedWithPlayer(static_cast<FactionId>(a.faction));
+            for (size_t i = 0; i + 3 < spec->hitSpheres.size(); i += 4) {
+                DoorCraft part;
+                float z = 0.0f;
+                aircraft_->bodyPoint(a, spec->hitSpheres[i], spec->hitSpheres[i + 1], spec->hitSpheres[i + 2], part.x, part.y, z);
+                part.radius = spec->hitSpheres[i + 3];
+                part.vx = a.vx;
+                part.vy = a.vy;
+                part.friendly = friendly;
+                out.push_back(part);
+            }
+        }
+    });
+    // A door with a motor opens ahead for friends only (sneed 2026-12-06): the colony's own pawns and animals, and visitors;
     // not prisoners, raiders or wild animals. Asleep, seated or downed pawns don't walk, so never ask.
     movement_->setDoorOpensAhead([this](Entity door, Entity pawn) {
         const entt::registry& reg = things_->registry();
-        if (defs_->get(reg.get<Thing>(door).def).integer("door.openSpeedFactor", 1) <= 1 || !power_->running(door)) {
+        const Def& def = defs_->get(reg.get<Thing>(door).def);
+        if ((def.number("door.openSpeedFactor", 1.0) <= 1.0 && !def.flag("door.motor")) || !power_->running(door)) {
             return false;
         }
         if (reg.all_of<Prisoner>(pawn)) {
@@ -851,6 +883,35 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return map_.outerLand() != nullptr ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;  // the land past the edge (outland.md)
         }
         return map_.heightAt(x, y) + Map::kLevelHeightM;
+    });
+    // Wheels and tracks (doors.md): in at a door and about on the floor inside, whatever roof is over it. A door that isn't
+    // open yet stops it like the wall beside it.
+    const auto topAt = [this](float x, float y) {
+        int level = 0;
+        float z = 0.0f;
+        bool floor = true;
+        return parkour_->surfaceBelow(x, y, 1.0e6f, level, z, floor) ? z : map_.heightAt(x, y) + Map::kLevelHeightM;
+    };
+    aircraft_->setRollGround([this, topAt](float x, float y, float z, bool doorsOpen) {
+        const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
+        if (!map_.inBounds(c)) {
+            return map_.outerLand() != nullptr ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;
+        }
+        const float land = map_.heightAt(x, y);
+        if (z > land + 0.6f * Map::kLevelHeightM) {
+            return topAt(x, y);  // up on something
+        }
+        if (!map_.walkable(c)) {
+            return std::max(topAt(x, y), land);
+        }
+        if (!doorsOpen && map_.passage(c) == Passage::Door) {
+            const entt::registry& reg = things_->registry();
+            const Door* door = reg.try_get<Door>(map_.buildingAt(c));
+            if (door != nullptr && !door->open && door->openFraction(doorNumbers_) < 0.8f) {
+                return land + Map::kLevelHeightM;
+            }
+        }
+        return land;
     });
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
@@ -2482,6 +2543,17 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             if (footprint == nullptr || !glassHouses_->setStyle(footprint->origin, style)) {
                 commandFailed(id, "only a glass house's wall or door can choose its roof");
             }
+            return;
+        }
+        if (mark->mark == ThingMark::DoorAuto || mark->mark == ThingMark::DoorStayOpen || mark->mark == ThingMark::DoorStayShut) {
+            if (!things_->spawned(thing) || !reg.all_of<Door>(thing) || reg.all_of<Unowned>(thing)) {
+                commandFailed(id, "only one of the colony's doors can be told to stay open or shut");
+                return;
+            }
+            const DoorOrder order = mark->mark == ThingMark::DoorAuto || !mark->on ? DoorOrder::Auto
+                                    : mark->mark == ThingMark::DoorStayOpen        ? DoorOrder::StayOpen
+                                                                                   : DoorOrder::StayShut;
+            movement_->orderDoor(reg, map_, thing, order);
             return;
         }
         if (mark->mark == ThingMark::Upright) {
@@ -5117,6 +5189,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
             }
             if (const Door* door = reg.try_get<Door>(entity)) {
                 view.doorOpen = door->openFraction(doorNumbers_);
+                view.doorOrder = door->order;
+                int doorCells = 1;
+                movement_->doorRowOf(entity, view.doorFirst, doorCells);
+                view.doorCount = static_cast<uint16_t>(std::min(doorCells, 65535));
             }
             if (const Window* window = reg.try_get<Window>(entity)) {
                 view.window = window->broken ? WindowState::Broken : WindowState::Glass;
@@ -6690,6 +6766,7 @@ uint64_t Sim::stateHash() const {
             h.add(static_cast<uint64_t>(door->progress));
             h.add(static_cast<uint64_t>(door->hold));
             h.add(door->open);
+            h.add(static_cast<int>(door->order));
         }
         if (reg.all_of<Forbidden>(e)) {
             h.add(std::string_view("forbidden").size());
