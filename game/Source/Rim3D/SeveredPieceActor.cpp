@@ -2026,7 +2026,9 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 	// wider than the head. The body is still cut at the root, so the lower half of the neck is destroyed: the body ends
 	// flat on its shoulders and the head keeps at most a short, neck-wide stub under the jaw.
 	// (The MakeHuman bodies have one neck bone: those are cut at the skull's root, the neck's skin flattened under it.)
-	if (Bit == colony::kSeveredHead)
+	// An animal's head runs on into its neck, as thick as the skull or thicker (a snake, a wolf's ruff): cut under the skull it was
+	// a hollow shell with the ruff loose behind it. It takes its neck along; the cap's width is the neck's own (below).
+	if (Bit == colony::kSeveredHead && Kin.Kin == 0)
 	{
 		const USkeletalMeshComponent* Drawn = GetDecalMesh();
 		for (const TCHAR* Upper : {TEXT("neck_02"), TEXT("head")})

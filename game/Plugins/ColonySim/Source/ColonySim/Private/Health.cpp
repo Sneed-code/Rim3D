@@ -3461,10 +3461,15 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
         const int64_t life = static_cast<int64_t>(model_->pieceDecayDays * static_cast<float>(kSecondsPerDay));
         std::erase_if(severedPieces_.pieces, [&](const SeveredPiece& p) { return seconds - p.at >= life; });
     }
+    // A hurt wing mends by itself, whether or not anything else is wrong.
+    const auto mendingWing = [&](Entity pawn) {
+        const Wings* const wings = wingShare_ ? reg.try_get<Wings>(pawn) : nullptr;
+        return wings != nullptr && ((!wings->lost[0] && wings->hurt[0] > 0.0f) || (!wings->lost[1] && wings->hurt[1] > 0.0f));
+    };
     active_.clear();
     for (const auto [entity, health] : reg.view<Health>().each()) {
         if (!health.dead && (health.dirty || !health.injuries.empty() || !health.missing.empty() || health.bloodLoss > 0.0f ||
-                             !health.diseases.empty())) {
+                             !health.diseases.empty() || mendingWing(entity))) {
             active_.push_back(entity);
         }
     }

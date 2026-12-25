@@ -39,7 +39,7 @@ beside the rock, kept until it is below it (`rockUnder`). Out of breath over a r
 `HealthSystem::setWings` gives any flyer two wings that can be hurt (`zones.wing` in `Rules.json`). A blow at the trunk or an arm meets a wing instead now
 and then: seldom while they are folded, over half the time while they are spread (`wingShareFolded`, `wingShareSpread` in `FlightRules.json`).
 
-- A wing has 30 hit points; the body feels 40% of what the wing takes. Past zero it is broken: no flying until it mends.
+- A wing has 30 hit points; the body feels 40% of what the wing takes. Past zero it is broken: no flying until it mends, which it does by itself like any body zone.
 - An edge or a bullet that goes well past that (a quarter more) takes it off. The wound bleeds and hurts, but losing the wing never kills by
   itself. It does not grow back, and `Flight.h` `canFly` is false for good: she walks, and fights on foot.
 - In the air she drops as a thrown body, by the same rule as any other flyer that is shot down.

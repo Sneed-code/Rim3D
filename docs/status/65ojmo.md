@@ -18,7 +18,10 @@ Branch on top of `claude/project-thread-mks6fz-bodies` (49b91b59); no PR until t
   **Fixed a build stopper** in the second pass (5157a0ad): `GoreSliceTorso` used an undeclared `Up`.
 - **Fourth pass** (2026-12-25, sneed: "buteos, serptentrix etc ... both have gore etc same deal"): now on top of `claude/project-thread-4b78f7`. Scales, snake head,
   tail and both kinds of wing follow the shared rules already. New for all winged races: a hurt wing shows it (holes and rips in leather, gaps shot in feathers), and
-  mends ([flight.md](../design/flight.md), "A hurt wing"). The Serpentrix head is being remade in its own thread: look at its cut again when it is in.
+  mends ([flight.md](../design/flight.md), "A hurt wing"). Checked with the remade
+  Serpentrix head. Fixed: a broken wing never mended once all other wounds had closed; severed kin heads were hollow (now cut with their neck).
+  Two CTest runs fail: `simrun_visit` ("the caravan never came home"; the same hash with this pass's sim change taken out) and `townplan_sound` (two PartyLine
+  size 3 towns have no room for a machine shop; this pass touches no town code).
 - **Checked:** pictures drawn in Blender with the game's own shader code and cut maths; `uecheck`, defs and tool tests. **Never compiled in Unreal.**
 - **Needs on the PC:** art steps `stumps-fit` (needs `assets/raw/kin`), makehuman-bodies, makehuman-garments, kin-art, harpy-art, blood-art; run them
   with the bodies group's own art run. Smokes: `gore`, `flight`, `clothes`.

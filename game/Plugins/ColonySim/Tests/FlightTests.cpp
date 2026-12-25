@@ -1428,7 +1428,7 @@ TEST_CASE("flight: a wing hacked off is a wound she lives with, but she never fl
     CHECK(before >= 50);
     CHECK(before <= 100);
     CHECK(std::max(shown(one, 0), shown(one, 1)) == 100);
-    for (int i = 0; i < 9000; ++i) {
+    for (int i = 0; i < 24000 && shown(h, side) >= before; ++i) {  // (a broken one is a little past its hit points at first)
         sim->step();
         if (i % 100 == 0) {
             sim->health().patchUp(h);
