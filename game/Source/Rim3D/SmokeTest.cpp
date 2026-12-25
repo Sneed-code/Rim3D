@@ -40,6 +40,8 @@
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "ProtagonistSubsystem.h"
+#include "SmokePopMeter.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
 #include "SteadyClockPlan.h"
@@ -53,6 +55,123 @@
 #include "ColonySim/Sim.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSmoke, Log, All);
+
+/** Follows both feet of each reacting pawn. A planted forefoot is low and stays low. Do not gate on
+ *  horizontal speed: that would discard exactly the slides we want to catch. Distances are world cm. */
+struct FSmokeReactionMeter
+{
+	struct FFoot
+	{
+		FVector Start = FVector::ZeroVector;
+		FVector Last = FVector::ZeroVector;
+		double Age = 0.0;
+		bool bDown = false;
+	};
+	struct FTrack
+	{
+		FSmokePopMeter Pop;
+		FFoot Feet[2];
+		FVector Last = FVector::ZeroVector;
+		float Left = 0.0f;
+		int32 Kicks = -1;
+		int32 LastFrame = -1;
+	};
+	TMap<uint32, FTrack> Tracks;
+	int32 Frame = 0;
+	int32 Samples = 0;
+	int32 Plants = 0;
+	double PeakSpeed = 0.0;
+	double WorstDrift = 0.0;
+	double WorstPop = 0.0;
+	FString PopDetail;
+	FString SlideDetail;
+
+	void Add(uint32 Id, const ASimPawnActor& Pawn, bool bMovingClip, bool bWork, float At, float Dt)
+	{
+		const USkeletalMeshComponent* Mesh = Pawn.GetBody();
+		if (!Mesh || Pawn.IsHidden() || Pawn.IsRagdoll())
+		{
+			return;
+		}
+		FTrack& Track = Tracks.FindOrAdd(Id);
+		const FVector Here = Pawn.GetActorLocation();
+		const bool bGap = Track.LastFrame != Frame - 1 || FVector::Dist(Here, Track.Last) > 150.0;
+		Track.LastFrame = Frame;
+		Track.Last = Here;
+		if (bMovingClip || Pawn.IsReacting() || (Track.Kicks >= 0 && Pawn.GetZoneKicks() != Track.Kicks) || bWork)
+		{
+			Track.Left = 0.6f;
+		}
+		Track.Kicks = Pawn.GetZoneKicks();
+		if (bGap || Dt <= 0.0f || Dt > 0.05f)
+		{
+			Track.Pop.Break();
+			for (FFoot& Foot : Track.Feet)
+			{
+				Foot.bDown = false;
+			}
+			return;
+		}
+		// Keep the lead-in, so a pop on the very first frame of contact counts too.
+		const double Miss = Track.Pop.AddTimed(Mesh, At, Dt);
+		const bool bMeasuring = Track.Left > 0.0f;
+		if (bMeasuring)
+		{
+			Track.Left -= Dt;
+			++Samples;
+			const double Share = Miss / FSmokePopMeter::Allowed(Dt);
+			if (Share > WorstPop)
+			{
+				WorstPop = Share;
+				PopDetail = FString::Printf(TEXT("pawn %u at %.3f s jumped %.1f cm"), Id, At, Miss);
+			}
+		}
+		static const FName Balls[] = {TEXT("ball_l"), TEXT("ball_r")};
+		static const FName Ankles[] = {TEXT("foot_l"), TEXT("foot_r")};
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			FFoot& Foot = Track.Feet[Side];
+			if (!bMeasuring || Mesh->GetBoneIndex(Balls[Side]) == INDEX_NONE || Mesh->GetBoneIndex(Ankles[Side]) == INDEX_NONE)
+			{
+				Foot.bDown = false;
+				continue;
+			}
+			const FVector Ball = Mesh->GetSocketLocation(Balls[Side]);
+			const FVector Ankle = Mesh->GetSocketLocation(Ankles[Side]);
+			const bool bLow = FMath::Abs(Ball.Z - Here.Z) < 7.0 * Pawn.GetBodyScale() && FMath::Abs(Ankle.Z - Here.Z) < 13.0 * Pawn.GetBodyScale();
+			if (!bLow || !Foot.bDown || FMath::Abs(Ball.Z - Foot.Last.Z) > 25.0 * Dt)
+			{
+				Foot.Start = Ball;
+				Foot.Age = 0.0;
+			}
+			else
+			{
+				Foot.Age += Dt;
+				// Sustained low contact separates a plant from the passing foot or a toe rolling off.
+				if (Foot.Age >= 0.1)
+				{
+					++Plants;
+					const double Drift = FVector::Dist2D(Foot.Start, Ball);
+					const double Speed = Drift / Foot.Age;
+					PeakSpeed = FMath::Max(PeakSpeed, Speed);
+					if (Speed > 45.0 && Drift > WorstDrift)
+					{
+						WorstDrift = Drift;
+						SlideDetail = FString::Printf(TEXT("pawn %u %s at %.3f s moved %.1f cm at %.1f cm/s"), Id,
+							*Balls[Side].ToString(), At, Drift, Speed);
+					}
+					if (Foot.Age >= 0.2)
+					{
+						Foot.Start = Ball;
+						Foot.Age = 0.0;
+					}
+				}
+			}
+			Foot.Last = Ball;
+			Foot.bDown = bLow;
+		}
+	}
+};
 
 namespace
 {
@@ -296,6 +415,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildHorizonPhases();
 	}
+	else if (TestName == TEXT("rest"))
+	{
+		BuildRestPhases();
+	}
 	else if (TestName == TEXT("flight"))
 	{
 		BuildFlightPhases();
@@ -331,6 +454,26 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("oil"))
 	{
 		BuildOilPhases();
+	}
+	else if (TestName == TEXT("pool"))
+	{
+		BuildPoolPhases();
+	}
+	else if (TestName == TEXT("boats"))
+	{
+		BuildBoatsPhases();
+	}
+	else if (TestName == TEXT("feasts"))
+	{
+		BuildFeastsPhases();
+	}
+	else if (TestName == TEXT("scenes"))
+	{
+		BuildScenesPhases();
+	}
+	else if (TestName == TEXT("insectlair"))
+	{
+		BuildInsectLairPhases();
 	}
 	else if (TestName == TEXT("roads"))
 	{
@@ -404,6 +547,14 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildProfilePhases();
 	}
+	else if (TestName == TEXT("mind"))
+	{
+		BuildMindPhases();
+	}
+	else if (TestName == TEXT("spells"))
+	{
+		BuildSpellsPhases();
+	}
 	else if (TestName == TEXT("parkour"))
 	{
 		BuildParkourPhases();
@@ -455,6 +606,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("landers"))
 	{
 		BuildLandersPhases();
+	}
+	else if (TestName == TEXT("convoys"))
+	{
+		BuildConvoysPhases();
 	}
 	else if (TestName == TEXT("allies"))
 	{
@@ -1477,6 +1632,18 @@ void USmokeTestSubsystem::StartPhase(int32 Index)
 	PhaseFrameCount = 0;
 	bScreenshotTaken = false;
 	Samples.Reset();
+	if (!PopGuard.IsValid())
+	{
+		PopGuard = MakeShared<FSmokePopMeter>();
+	}
+	PopGuard->Reset();
+	ReactionMeter.Reset();
+	if (TestName == TEXT("hurt") || TestName == TEXT("fights") || TestName == TEXT("duel") ||
+		TestName == TEXT("melee") || TestName == TEXT("motion") || TestName == TEXT("handson"))
+	{
+		ReactionMeter = MakeShared<FSmokeReactionMeter>();
+	}
+	bPopGuardActorKnown = false;
 	if (TestName == TEXT("crowd"))
 	{
 		ClearSpawned();
@@ -1554,6 +1721,10 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		}
 		bPhaseReady = true;
 	}
+	if (PhaseTime >= Phase.WarmupSeconds)
+	{
+		PopGuardFrame(DeltaTime);
+	}
 	if (PhaseTime < Phase.WarmupSeconds)
 	{
 		if (Phase.bScreenshotInWarmup && !bScreenshotTaken && PhaseTime >= Phase.WarmupSeconds - 0.5f)
@@ -1571,7 +1742,7 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		bScreenshotTaken = true;
 		const FString Path = FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / (Phase.Name + TEXT(".png"));
 		// The sim tests show the on-screen sim timings and the overseer its ImGui panels, which count as UI.
-		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("binders") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("screens") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
+		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("binders") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("screens") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("boats") || TestName == TEXT("feasts") || TestName == TEXT("scenes") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
 	}
 	if (PhaseTime >= Phase.WarmupSeconds + Phase.MeasureSeconds)
 	{
@@ -1745,8 +1916,102 @@ bool USmokeTestSubsystem::SmokeSwitch(const TCHAR* Key) const
 	return On == nullptr || *On;
 }
 
+void USmokeTestSubsystem::PopGuardFrame(float FrameSeconds)
+{
+	// The pose read here was drawn in the frame before, over that frame's length.
+	const float DeltaTime = PopGuardLastDelta;
+	PopGuardLastDelta = FrameSeconds;
+	const FPhase& Phase = Phases[PhaseIndex];
+	if (!PopGuard.IsValid() || !Phase.PopGuardOff.IsEmpty())
+	{
+		return;
+	}
+	// The controlled colonist's drawn body, if any (only phases in direct control have one).
+	const UWorld* World = GetWorld();
+	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	const USimPawnSubsystem* Pawns = World ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	if (ReactionMeter && Pawns)
+	{
+		++ReactionMeter->Frame;
+		if (const USimSubsystem* SimBridge = World->GetSubsystem<USimSubsystem>(); SimBridge && SimBridge->GetSpeed() > 0)
+		{
+			for (const colony::ThingView& View : SimBridge->GetCurrentSnapshot().things)
+			{
+				if (const ASimPawnActor* BodyPawn = Pawns->FindPawn(View.id))
+				{
+					const bool bWork = TestName == TEXT("handson") && Prot && Prot->GetControlled() == View.id;
+					ReactionMeter->Add(static_cast<uint32>(View.id), *BodyPawn, View.motionPush || View.staggeredFor > 0 ||
+						View.motionUpper || BodyPawn->IsMotionReaction() || View.knockedDown || (TestName == TEXT("motion") && Phase.Name.StartsWith(TEXT("Motion_Stagger"))),
+						bWork, PhaseTime - Phase.WarmupSeconds, DeltaTime);
+				}
+			}
+		}
+	}
+	const ASimPawnActor* Actor = Prot && Pawns && Prot->IsDirectMode() ? Pawns->FindPawn(Prot->GetControlled()) : nullptr;
+	if (!Actor || !Actor->GetBody() || Actor->IsHidden() || Actor->IsRagdoll())
+	{
+		PopGuard->Break();
+		bPopGuardActorKnown = false;
+		return;
+	}
+	// A long frame (a screenshot, a hitch) measures nothing, and nor does a teleport (the actor itself 1.5 m off in a frame:
+	// a test moving the body, a load); the lines start again after them.
+	const FVector At = Actor->GetActorLocation();
+	const bool bTeleport = bPopGuardActorKnown && FVector::Dist(At, PopGuardActorLast) > 150.0;
+	PopGuardActorLast = At;
+	bPopGuardActorKnown = true;
+	if (DeltaTime > 0.05f || DeltaTime <= 0.0f || bTeleport)
+	{
+		PopGuard->Break();
+		return;
+	}
+	PopGuard->AddTimed(Actor->GetBody(), PhaseTime - Phase.WarmupSeconds, DeltaTime);
+}
+
+void USmokeTestSubsystem::PopGuardVerify()
+{
+	const FPhase& Phase = Phases[PhaseIndex];
+	if (!PopGuard.IsValid() || !Phase.PopGuardOff.IsEmpty() || PopGuard->Frames < 3)
+	{
+		return;
+	}
+	PhaseNumbers.Add(TEXT("popWorstCm"), PopGuard->WorstMiss);
+	PhaseNumbers.Add(TEXT("popWorstShare"), PopGuard->WorstShare);
+	if (PopGuard->Broken())
+	{
+		Fail(FString::Printf(TEXT("%s: the no-pop rule: the controlled colonist's %s jumped %.1f cm off its line in one frame at %.2f s "
+								  "(%.0f%% of what that frame allows; docs/design/body-motion.md)"),
+			*Phase.Name, *PopGuard->WorstBone.ToString(), PopGuard->WorstMiss, PopGuard->WorstAt, PopGuard->WorstShare * 100.0));
+	}
+}
+
 void USmokeTestSubsystem::FinishPhase()
 {
+	PopGuardVerify();
+	if (ReactionMeter)
+	{
+		const FString& PhaseLabel = Phases[PhaseIndex].Name;
+		PhaseNumbers.Add(TEXT("reactionFrames"), ReactionMeter->Samples);
+		PhaseNumbers.Add(TEXT("reactionPopShare"), ReactionMeter->WorstPop);
+		PhaseNumbers.Add(TEXT("plantedSamples"), ReactionMeter->Plants);
+		PhaseNumbers.Add(TEXT("plantedPeakCmPerSec"), ReactionMeter->PeakSpeed);
+		PhaseNumbers.Add(TEXT("fastPlantDriftCm"), ReactionMeter->WorstDrift);
+		// The reaction/slide meters on other bodies are new (Astra 2026-12-14) and not yet tuned on the PC: they report in
+		// the notes and numbers only. The controlled colonist's PopGuard above still fails the test.
+		if (ReactionMeter->WorstPop > 1.0)
+		{
+			Notes.Add(TEXT("REACTION CHECK (advisory): ") + PhaseLabel + TEXT(": reacting ") + ReactionMeter->PopDetail);
+		}
+		if (ReactionMeter->WorstDrift > 7.0)
+		{
+			Notes.Add(TEXT("REACTION CHECK (advisory): ") + PhaseLabel + TEXT(": planted foot slid, ") + ReactionMeter->SlideDetail);
+		}
+		if ((PhaseLabel == TEXT("wobble") || PhaseLabel == TEXT("fire_at_pawn") || PhaseLabel == TEXT("swing_follow")) &&
+			ReactionMeter->Plants == 0)
+		{
+			Notes.Add(TEXT("REACTION CHECK (advisory): ") + PhaseLabel + TEXT(": no planted foot samples during the reaction"));
+		}
+	}
 	if (Phases[PhaseIndex].Verify)
 	{
 		Phases[PhaseIndex].Verify();

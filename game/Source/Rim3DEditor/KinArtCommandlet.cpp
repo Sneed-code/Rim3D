@@ -155,8 +155,8 @@ namespace
 			"else if (kind < 4.0) c = Vert * lerp(0.8, 1.05, n);\n"
 			"else if (kind < 5.0) c = float3(0.62, 0.60, 0.56);\n"
 			// Horn: the colour of the scales it stands on, darker to its tip.
-			// Webbed skin: the scales' second colour, darker at its edge and along the veins.
-			"else if (kind >= 9.0) { c = lerp(K.colour(m, 0.5, Guard, Amount, Base, Spot, Fill, Light, Mark), Fill, 0.55); c = lerp(c, Spot, 0.55 * smoothstep(0.80, 1.0, What.y)); c = lerp(c, Fill * float3(0.26, 0.085, 0.07), 0.85 * Web.r) * (0.28 + 1.30 * Web.b); }\n"
+			// Webbed skin: the scales' own hue, brighter, with a little of their second colour; darker at its edge and along the veins.
+			"else if (kind >= 9.0) { float3 thin = lerp(Base * 1.5, Fill, 0.3); c = lerp(K.colour(m, 0.5, Guard, Amount, Base, Spot, Fill, Light, Mark), thin, 0.55); c = lerp(c, Spot, 0.55 * smoothstep(0.80, 1.0, What.y)); c = lerp(c, thin * float3(0.26, 0.085, 0.07), 0.85 * Web.r) * (0.28 + 1.30 * Web.b); }\n"
 			"else if (kind >= 8.0) c = K.colour(m, 0.5, Guard, Amount, Base, Spot, Fill, Light, Mark) * lerp(0.92, 0.30, What.y) * lerp(0.8, 1.1, n);\n"
 			// The tongue: small buds, paler than what lies between them, blotched and wet.
 			"else { float2 q = Skinny * float2(19.0, 135.0); float2 b = frac(q + float2(0.5 * fmod(floor(q.y), 2.0), 0.0)) - 0.5; c = Vert * lerp(0.95, 1.07, smoothstep(0.45, 0.15, length(b))) * lerp(0.70, 1.14, n); }\n"
@@ -184,8 +184,8 @@ namespace
 		// Light from behind shows through the web where it is thin, warmer than its skin; nothing else lets any through.
 		Material->SetShadingModel(MSM_TwoSidedFoliage);
 		Connect(Custom(Material, TEXT("KinSolidThrough"), TEXT(
-			"return fmod(What.x + 0.5, 10.0) >= 9.0 ? lerp(Fill, float3(0.80, 0.26, 0.10), 0.35) * saturate(0.95 - 0.70 * Web.b) * lerp(1.0, 0.45, Web.r) : float3(0.0, 0.0, 0.0);"),
-			CMOT_Float3, -500, 700, {{TEXT("What"), What}, {TEXT("Web"), Thin}, {TEXT("Fill"), KinMaterials::Tone(Material, TEXT("KinFill"), -1400, 700)}}), MP_SubsurfaceColor);
+			"return fmod(What.x + 0.5, 10.0) >= 9.0 ? lerp(lerp(Base * 1.5, Fill, 0.3), float3(0.80, 0.26, 0.10), 0.20) * saturate(0.95 - 0.70 * Web.b) * lerp(1.0, 0.45, Web.r) : float3(0.0, 0.0, 0.0);"),
+			CMOT_Float3, -500, 700, {{TEXT("What"), What}, {TEXT("Web"), Thin}, {TEXT("Fill"), KinMaterials::Tone(Material, TEXT("KinFill"), -1400, 700)}, {TEXT("Base"), KinMaterials::Tone(Material, TEXT("KinBase"), -1400, 750)}}), MP_SubsurfaceColor);
 		Connect(KinArtShown(Material, What), MP_OpacityMask);
 		Material->TwoSided = true;  // a whisker is one strip, an ear one sheet at a distance
 		GrownMaterials::AddGore(Material, nullptr);

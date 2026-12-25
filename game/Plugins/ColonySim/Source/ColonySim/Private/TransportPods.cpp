@@ -18,6 +18,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/World.h"
 
@@ -757,14 +758,17 @@ CellPos TransportPodSystem::landHere(const std::vector<Entity>& pawns, const std
     CellPos at = cell;
     if (at.x < 0 || !map_.inBounds(at)) {
         at = CellPos{map_.width() / 2, map_.height() / 2, 0};
+        if (const SkyRock* island = map_.skyRocks().townIsland()) {  // a town in the air is what one flew here for
+            at = CellPos{static_cast<int>(island->x), static_cast<int>(island->y), Map::kSkyLevel};
+        }
     }
-    at.level = 0;
+    at.level = at.level == Map::kSkyLevel && map_.hasSkyLevel() ? Map::kSkyLevel : 0;
     // The nearest walkable cell (pods come down on open ground).
     bool found = map_.walkable(at);
     for (int ring = 1; ring < 32 && !found; ++ring) {
         for (int y = at.y - ring; y <= at.y + ring && !found; ++y) {
             for (int x = at.x - ring; x <= at.x + ring && !found; ++x) {
-                const CellPos c{x, y, 0};
+                const CellPos c{x, y, at.level};
                 if (std::max(std::abs(x - at.x), std::abs(y - at.y)) == ring && map_.inBounds(c) && map_.walkable(c)) {
                     at = c;
                     found = true;
@@ -790,7 +794,7 @@ CellPos TransportPodSystem::landHere(const std::vector<Entity>& pawns, const std
     for (int ring = 0; ring < 12 && next < items.size(); ++ring) {
         for (int y = at.y - ring; y <= at.y + ring && next < items.size(); ++y) {
             for (int x = at.x - ring; x <= at.x + ring && next < items.size(); ++x) {
-                const CellPos c{x, y, 0};
+                const CellPos c{x, y, at.level};
                 if (std::max(std::abs(x - at.x), std::abs(y - at.y)) != ring || !map_.inBounds(c) || !map_.walkable(c) ||
                     !things_.itemsAt(c).empty()) {
                     continue;

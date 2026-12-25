@@ -348,6 +348,18 @@ public:
     void standDown();
     void setFire(Fire* fire) { fire_ = fire; }  // one that is alight runs about instead of fighting
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }
+    // Something flying that is no bullet: a crate, a rock, a person.
+    struct FlyingThing {
+        Entity thing = kNoEntity;
+        Entity by = kNoEntity;
+        float x = 0.0f, y = 0.0f, z = 0.0f, vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a step
+        int level = 0;
+        int age = 0;
+        float half = 0.0f;  // half its size
+    };
+    // One rule for every attack that can be seen coming (docs/design/abilities.md "Getting clear"): whoever makes one adds
+    // it here each step, and everybody who can see it, friend or foe, tries to be somewhere else.
+    void setWarnings(std::function<void(std::vector<GrenadeDanger>&, std::vector<FlyingThing>&)> hook) { warnings_ = std::move(hook); }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
     void setDefense(const DefenseSystem* defense) { defense_ = defense; }
@@ -510,6 +522,7 @@ private:
         float x, y, z, vx, vy, vz;
         int level;
         int age;
+        float half = 0.0f;  // half its size: nothing for a bullet
     };
 
     void plan(Entity pawn, Fighter& f);
@@ -519,6 +532,14 @@ private:
     // Skill tiers (sneed 2026-12-04): a skilled melee fighter closing on a gunman steps aside as the gun is aimed at it.
     bool jukeAim(Entity pawn, Fighter& f);
     bool dive(Entity pawn, Fighter& f);
+    // The nearest danger this one knows of and stands in, null if none.
+    const GrenadeDanger* dangerAt(Entity pawn, int reaction, bool blows) const;
+    bool seesCharge(Entity pawn, const GrenadeDanger& danger) const;
+    // The nearest place clear of every danger that it can run straight to. `inTime` false: not before this one goes off.
+    bool wayOut(Entity pawn, const GrenadeDanger& threat, float speed, CellPos& best, float& distance, bool& inTime) const;
+    bool behindWall(const GrenadeDanger& danger, float x, float y, int level) const;
+    void runTo(Entity pawn, CellPos cell, float distance);
+    void clearBystanders();
     bool considerThrow(Entity pawn, const Fighter& f);
     void tacticalReload(Entity pawn, const Fighter& f, bool canShoot);
     bool friendReloading(Entity pawn) const;
@@ -549,6 +570,13 @@ private:
     int64_t now() const;
     void planCharge(Entity pawn, Fighter& f, CellPos goal);
     bool meleeAct(Entity pawn, Fighter& f);
+    // A hunting monster (Hunter.h, FighterHunt.cpp): its choice of prey, its plan (false: none, it plans like anyone), and
+    // whether it is in no mood for a fight just now (stalking or hiding, with nothing at its throat).
+    float huntMetres(Entity pawn, const KnownEnemy& known, const PawnInfo& enemy, const PawnInfo& self) const;
+    bool huntPlan(Entity pawn, Fighter& f, const PawnInfo& self);
+    bool huntHolds(Entity pawn, Fighter& f);
+    float huntWhole(Entity pawn) const;
+    bool fireBetween(const PawnInfo& self, float x, float y) const;
     // The player's attack order on a building (Fighter::forcedBuilding): walks up and hits it, or shoots it. False once the
     // building is gone (the order ends and the fighter plans as usual).
     bool attackBuilding(Entity pawn, Fighter& f);
@@ -567,6 +595,7 @@ private:
     bool flyStep(Entity pawn, Fighter& f);
     void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
     bool flyRest(Entity pawn);
+    bool flyArmed(Entity pawn, const FlightSpec& spec) const;
     void flyShoot(Entity pawn, Fighter& f, const PawnInfo& target);
     bool rideStep(Entity pawn, Fighter& f);
     void ridePlan(Entity pawn, Fighter& f);
@@ -647,6 +676,8 @@ private:
     std::vector<Incoming> incoming_;     // scratch: projectiles in flight this step, by id
     ExplosiveSystem* explosives_ = nullptr;
     Fire* fire_ = nullptr;
+    std::vector<FlyingThing> flying_;    // scratch
+    std::function<void(std::vector<GrenadeDanger>&, std::vector<FlyingThing>&)> warnings_;
     std::vector<GrenadeDanger> blasts_;  // scratch: grenades about to go off this step, by id
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;

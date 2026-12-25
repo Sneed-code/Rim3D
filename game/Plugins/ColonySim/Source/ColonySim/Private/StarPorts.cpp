@@ -174,6 +174,35 @@ bool StarPortSystem::robotOutput(Entity bench, float& x, float& y, float& yaw) c
     return true;
 }
 
+// A slipway's foot (docs/design/boats.md): its def's `slipway.output` metres out over the water, where a new boat goes in and a
+// damaged one is hauled up to be mended.
+bool StarPortSystem::slipway(Entity bench, float& x, float& y, float& yaw) const {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(bench) || !reg.all_of<Thing, Position, Footprint>(bench)) {
+        return false;
+    }
+    const Def& def = defs_.get(reg.get<Thing>(bench).def);
+    if (!def.has("slipway")) {
+        return false;
+    }
+    const float out = static_cast<float>(def.number("slipway.output", 6.0));
+    yaw = 1.5707964f - 1.5707964f * static_cast<float>(static_cast<int>(reg.get<Footprint>(bench).rotation));
+    const CellRect r = reg.get<Footprint>(bench).rect();
+    x = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f + std::cos(yaw) * out;
+    y = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f + std::sin(yaw) * out;
+    return true;
+}
+
+const Aircraft* StarPortSystem::boatAt(float x, float y) const {
+    for (const Aircraft& a : aircraft_.all()) {
+        const AircraftSpec* s = aircraft_.spec(a.def);
+        if (s != nullptr && s->boat && a.faction == kPlayerFaction && a.phase == AircraftPhase::Parked && aircraft_.hullGap(a, x, y) < 5.0f) {
+            return &a;
+        }
+    }
+    return nullptr;
+}
+
 // Where a new robot goes to stand guard: the first free place in rows of four before the output.
 void StarPortSystem::robotPost(Entity bench, float& x, float& y, float yaw) const {
     const entt::registry& reg = things_.registry();
@@ -201,6 +230,23 @@ void StarPortSystem::robotPost(Entity bench, float& x, float& y, float yaw) cons
 }
 
 bool StarPortSystem::canWork(Entity bench, const Recipe& recipe, std::string* why) const {
+    if (float wx = 0.0f, wy = 0.0f, wyaw = 0.0f; (recipe.aircraft.valid() || recipe.repairAircraft > 0.0f) && slipway(bench, wx, wy, wyaw)) {
+        const Aircraft* moored = boatAt(wx, wy);
+        if (recipe.aircraft.valid()) {
+            const AircraftSpec* hull = aircraft_.spec(recipe.aircraft);
+            const bool room = hull != nullptr && moored == nullptr && (aircraft_.boatFits(*hull, wx, wy, wyaw) || aircraft_.boatRoom(*hull, wx, wy, wyaw));
+            if (!room && why != nullptr) {
+                *why = moored != nullptr ? "a boat lies at the foot of the slipway" : "the water at its foot is too shallow or too narrow for that boat";
+            }
+            return room;
+        }
+        const AircraftSpec* hull = moored != nullptr ? aircraft_.spec(moored->def) : nullptr;
+        const bool hurt = hull != nullptr && moored->rider == kNoEntity && (moored->hp < hull->maxHp - 0.01f || moored->tilt > 0.01f);
+        if (!hurt && why != nullptr) {
+            *why = "no damaged boat lies at the foot of the slipway";
+        }
+        return hurt;
+    }
     if (!recipe.aircraft.valid() && recipe.repairAircraft <= 0.0f) {
         return true;
     }
@@ -251,6 +297,21 @@ bool StarPortSystem::finish(Entity bench, const Recipe& recipe, std::string& err
         return false;
     }
     if (!recipe.aircraft.valid() && recipe.repairAircraft <= 0.0f) {
+        return true;
+    }
+    if (float wx = 0.0f, wy = 0.0f, wyaw = 0.0f; slipway(bench, wx, wy, wyaw)) {
+        if (recipe.aircraft.valid()) {
+            uint32_t id = 0;
+            if (!aircraft_.launch(recipe.aircraft, wx, wy, wyaw, kPlayerFaction, id, error)) {
+                return false;
+            }
+            ++made_;
+            return true;
+        }
+        const Aircraft* moored = boatAt(wx, wy);
+        aircraft_.repair(moored->id, aircraft_.spec(moored->def)->maxHp * recipe.repairAircraft);
+        aircraft_.pumpOut(moored->id);
+        ++mended_;
         return true;
     }
     if (float x = 0.0f, y = 0.0f, yaw = 0.0f; recipe.aircraft.valid() && robotOutput(bench, x, y, yaw)) {

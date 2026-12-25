@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/BlastAir.h"
 #include "ColonySim/Cloth.h"
 
 #include <cstdint>
@@ -49,6 +50,7 @@ struct WeatherNow {
     float gustPhase = 0.0f;
     float clock = 0.0f;        // seconds
     float wet = 0.0f;
+    BlastAirs blasts;          // only cloth near the eye feels them
 };
 
 // One piece as it stands in the world.
@@ -93,7 +95,8 @@ public:
     using Spread = std::function<void(int count, const std::function<void(int)>& work)>;
     void start(const Rules& rules, const Motion& motion, int slots);
     // `wants` nearest first; capsules are in the world. Pieces past the slots stay on the film.
-    void update(const std::vector<Want>& wants, const std::vector<Capsule>& bodies, const WeatherNow& weather, float seconds, int substeps, const Spread& spread = {});
+    void update(const std::vector<Want>& wants, const std::vector<Capsule>& bodies, const WeatherNow& weather, float seconds, int substeps, const Spread& spread = {},
+                const Stir& stir = {});
     void clear();
     const std::vector<Slot>& slots() const { return slots_; }
 

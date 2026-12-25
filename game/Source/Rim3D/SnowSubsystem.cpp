@@ -9,6 +9,7 @@
 
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
+#include "TerrainSubsystem.h"
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
@@ -141,10 +142,14 @@ bool USnowSubsystem::CheckChunk(const colony::Sim& Sim, int32 ChunkX, int32 Chun
 			Hash = (Hash ^ static_cast<uint64>(FMath::RoundToInt(D * 4.0f))) * 1099511628211ULL;
 		}
 	}
+	const UTerrainSubsystem* Terrain = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;
+	const int32 Split = Terrain ? FMath::Max(Terrain->GetChunkSplit(ChunkX, ChunkY), 1) : 1;
+	Hash = (Hash ^ static_cast<uint64>(Split)) * 1099511628211ULL;
 	if (!bAny)
 	{
 		Hash = 0;
 	}
+	Chunk.Split = Split;
 	if (Hash == Chunk.Hash)
 	{
 		return false;
@@ -170,25 +175,21 @@ bool USnowSubsystem::CheckChunk(const colony::Sim& Sim, int32 ChunkX, int32 Chun
 		return true;
 	}
 
-	const auto Height = [&Map, MapW, MapH](int32 X, int32 Y)
-	{
-		return static_cast<double>(Map.groundHeight(FMath::Clamp(X, 0, MapW - 1), FMath::Clamp(Y, 0, MapH - 1))) * 100.0;
-	};
 	// The depth in the (cell) grid with the ring: cell (CX, CY) of the map is at (CX - X0 + 1, CY - Y0 + 1).
 	const auto DepthAt = [&](int32 CX, int32 CY)
 	{
 		return Depth[(CY - Y0 + 1) * Side + (CX - X0 + 1)];
 	};
-	// Where the skin is at a cell corner: the ground there and a lift by the depth round it.
-	const auto Corner = [&](int32 VX, int32 VY)
+	// The lift at a cell corner, by the depth round it.
+	const auto Lift = [&](int32 VX, int32 VY)
 	{
 		const float Mean = (DepthAt(VX - 1, VY - 1) + DepthAt(VX, VY - 1) + DepthAt(VX - 1, VY) + DepthAt(VX, VY)) * 0.25f;
-		return FVector(VX * 100.0, VY * 100.0, Height(VX, VY) + SnowBaseCm + SnowCmPerPercent * Mean);
+		return SnowBaseCm + SnowCmPerPercent * Mean;
 	};
 	const auto Shade = [](int32 VX, int32 VY)
 	{
 		const float Variation = static_cast<float>(SnowHash(VX, VY) & 255u) / 255.0f;
-		return (SnowColor * (0.93f + 0.07f * Variation)).ToFColor(false);
+		return 0.93f + 0.07f * Variation;
 	};
 
 	TArray<FVector> Positions;
@@ -198,6 +199,33 @@ bool USnowSubsystem::CheckChunk(const colony::Sim& Sim, int32 ChunkX, int32 Chun
 	TArray<int32> Triangles;
 	int32 Cells = 0;
 	float Deepest = 0.0f;
+	// The skin lies on the ground as it is drawn: the land's curve, with as many pieces to a metre as the terrain has here.
+	const double Step = 1.0 / Split;
+	const int32 FineSide = Nx * Split + 1;
+	TArray<int32> Slots;
+	Slots.Init(INDEX_NONE, FineSide * (Ny * Split + 1));
+	const auto Vertex = [&](int32 VX, int32 VY)
+	{
+		int32& Slot = Slots[VY * FineSide + VX];
+		if (Slot != INDEX_NONE)
+		{
+			return Slot;
+		}
+		const int32 CX = X0 + FMath::Min(VX / Split, Nx - 1);
+		const int32 CY = Y0 + FMath::Min(VY / Split, Ny - 1);
+		const double X = X0 + VX * Step;
+		const double Y = Y0 + VY * Step;
+		const float FX = static_cast<float>(X - CX);
+		const float FY = static_cast<float>(Y - CY);
+		const auto Mix = [FX, FY](float A, float B, float C, float D) { return FMath::Lerp(FMath::Lerp(A, B, FX), FMath::Lerp(C, D, FX), FY); };
+		const float Up = Mix(Lift(CX, CY), Lift(CX + 1, CY), Lift(CX, CY + 1), Lift(CX + 1, CY + 1));
+		const float Tone = Mix(Shade(CX, CY), Shade(CX + 1, CY), Shade(CX, CY + 1), Shade(CX + 1, CY + 1));
+		Slot = Positions.Add(FVector(X * 100.0, Y * 100.0, Map.landHeight(static_cast<float>(X), static_cast<float>(Y)) * 100.0 + Up));
+		Normals.Add(TerrainDraw::LandNormal(Map, X, Y));
+		UVs.Add(FVector2D(X, Y));
+		Colors.Add((SnowColor * Tone).ToFColor(false));
+		return Slot;
+	};
 	for (int32 CY = Y0; CY < Y0 + Ny; ++CY)
 	{
 		for (int32 CX = X0; CX < X0 + Nx; ++CX)
@@ -209,39 +237,18 @@ bool USnowSubsystem::CheckChunk(const colony::Sim& Sim, int32 ChunkX, int32 Chun
 			}
 			++Cells;
 			Deepest = FMath::Max(Deepest, D);
-			const FVector A = Corner(CX, CY);
-			const FVector B = Corner(CX + 1, CY);
-			const FVector C = Corner(CX + 1, CY + 1);
-			const FVector E = Corner(CX, CY + 1);
-			const FColor Ca = Shade(CX, CY);
-			const FColor Cb = Shade(CX + 1, CY);
-			const FColor Cc = Shade(CX + 1, CY + 1);
-			const FColor Ce = Shade(CX, CY + 1);
-			// The ground's diagonal runs from (x + 1, y) to (x, y + 1); the skin's follows it.
-			const auto AddTriangle = [&](const FVector& P, const FVector& Q, const FVector& R, const FColor& CP, const FColor& CQ, const FColor& CR)
+			// Split like the ground, along the same diagonals: from (x + 1, y) to (x, y + 1).
+			for (int32 VY = (CY - Y0) * Split; VY < (CY - Y0 + 1) * Split; ++VY)
 			{
-				FVector Normal = FVector::CrossProduct(R - P, Q - P).GetSafeNormal();
-				if (Normal.Z < 0.0)
+				for (int32 VX = (CX - X0) * Split; VX < (CX - X0 + 1) * Split; ++VX)
 				{
-					Normal = -Normal;
+					const int32 A = Vertex(VX, VY);
+					const int32 B = Vertex(VX + 1, VY);
+					const int32 C = Vertex(VX + 1, VY + 1);
+					const int32 E = Vertex(VX, VY + 1);
+					Triangles.Append({A, E, B, B, E, C});
 				}
-				const int32 First = Positions.Num();
-				Positions.Add(P);
-				Positions.Add(Q);
-				Positions.Add(R);
-				Normals.Add(Normal);
-				Normals.Add(Normal);
-				Normals.Add(Normal);
-				UVs.Add(FVector2D(P.X * 0.01, P.Y * 0.01));
-				UVs.Add(FVector2D(Q.X * 0.01, Q.Y * 0.01));
-				UVs.Add(FVector2D(R.X * 0.01, R.Y * 0.01));
-				Colors.Add(CP);
-				Colors.Add(CQ);
-				Colors.Add(CR);
-				Triangles.Append({First, First + 1, First + 2});
-			};
-			AddTriangle(A, E, B, Ca, Ce, Cb);
-			AddTriangle(B, E, C, Cb, Ce, Cc);
+			}
 		}
 	}
 
@@ -351,6 +358,17 @@ void USnowSubsystem::Tick(float DeltaTime)
 	{
 		SeenChanges = Changes;
 		StartChecking(Sim);
+	}
+	// Snow lies on the ground as it is drawn: where the terrain is split finer or coarser now, so is the snow.
+	if (const UTerrainSubsystem* Terrain = ChunksWithSnow > 0 ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr)
+	{
+		for (int32 Index = 0; Index < Chunks.Num(); ++Index)
+		{
+			if (Chunks[Index].Cells > 0 && Chunks[Index].Split != FMath::Max(Terrain->GetChunkSplit(Index % ChunksX, Index / ChunksX), 1))
+			{
+				CheckChunk(Sim, Index % ChunksX, Index / ChunksX);
+			}
+		}
 	}
 	if (!bChecking)
 	{

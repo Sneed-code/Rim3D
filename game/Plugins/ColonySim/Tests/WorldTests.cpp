@@ -226,6 +226,36 @@ TEST_CASE("choosing a start tile") {
     CHECK(w.suggestStartTile(c) == -1);
 }
 
+TEST_CASE("a suggested start is on land with somebody to walk to") {
+    for (const uint64_t seed : {42ULL, 43ULL, 44ULL, 45ULL, 46ULL, 47ULL}) {
+        INFO(seed);
+        const World w = World::generate(worldTestDefs(), seed);
+        StartCriteria c;
+        c.biome = "TemperateForest";
+        c.seed = seed;
+        const int start = w.suggestStartTile(c);
+        CHECK(start >= 0);
+        if (start < 0) {
+            continue;
+        }
+        std::vector<int> open{start};
+        std::vector<uint8_t> seen(static_cast<size_t>(w.tileCount()), 0);
+        seen[static_cast<size_t>(start)] = 1;
+        int met = 0;
+        for (size_t k = 0; k < open.size(); ++k) {
+            met += w.tile(open[k]).settlement != kNoSettlement ? 1 : 0;
+            for (int d = 0; d < 8; ++d) {
+                const int to = w.neighbour(open[k], d);
+                if (to >= 0 && seen[static_cast<size_t>(to)] == 0 && w.canVisit(to)) {
+                    seen[static_cast<size_t>(to)] = 1;
+                    open.push_back(to);
+                }
+            }
+        }
+        CHECK(met > 0);
+    }
+}
+
 TEST_CASE("a site tells the map generator where it is, and its seed depends on world and tile") {
     const World a = World::generate(worldTestDefs(), 42);
     const World b = World::generate(worldTestDefs(), 43);
@@ -388,4 +418,18 @@ TEST_CASE("tropicsExtraTiles widens the hot, wet belt around the equator") {
     // On the equator rows nothing changes.
     const int eq = a.height() / 2;
     CHECK(a.tile(a.index(5, eq)).temperature == doctest::Approx(b.tile(b.index(5, eq)).temperature).epsilon(0.5));
+}
+
+TEST_CASE("World: every town belongs to somebody who can live in it") {
+    for (const uint64_t seed : {7ULL, 42ULL, 45ULL}) {
+        const World w = World::generate(worldTestDefs(), seed);
+        CHECK(w.settlements().size() > 10);
+        for (const WorldSettlement& s : w.settlements()) {
+            CAPTURE(seed);
+            CAPTURE(s.name);
+            CAPTURE(s.faction);
+            const Def* f = worldTestDefs().find("Factions", s.faction);
+            CHECK((f != nullptr && f->count("pawnKinds") > 0));  // the sleepers in sealed pods have no towns
+        }
+    }
 }

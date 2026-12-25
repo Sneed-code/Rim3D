@@ -7,6 +7,7 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -20,6 +21,7 @@ class Floors;
 class Things;
 class UpperFloors;
 class OilSystem;
+class FishingSystem;
 class PitchedRoofs;
 
 // Building: blueprints, frames, materials, finished buildings and taking them down. See
@@ -135,6 +137,7 @@ public:
     void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }
     // Pitched roofs (docs/design/pitched-roofs.md): told when a roof tile is planned, cancelled or taken down.
     void setPitchedRoofs(PitchedRoofs* roofs) { pitchedRoofs_ = roofs; }
+    void setFishing(const FishingSystem* fishing) { fishing_ = fishing; }  // traps and set nets go in water (Fishing.h)
     void setOil(const OilSystem* oil) { oil_ = oil; }  // tar patches and water pumps (Oil.h)
     bool isUpperFloor(DefId def) const;
     // The material a ceiling planned under a roof or at the head of stairs is made of: theirs if a ceiling can be, else wood.
@@ -253,6 +256,10 @@ public:
     // ground; a building marked for deconstruction is unmarked. False, with `error`, if `thing`
     // is none of these.
     bool cancel(Entity thing, std::string& error);
+    // A town's people plan a piece of theirs again (SimTownLife.cpp), also one nobody else can build (a palisade, a
+    // totem): that one takes `costs` and `work`, any other what it costs everybody.
+    Entity placeTheirs(DefId def, DefId stuff, CellPos cell, Rot4 rot, const std::vector<Cost>& costs, float work, std::string& error);
+    void setTownBuilt(std::function<void(Entity building)> built) { townBuilt_ = std::move(built); }  // one of those stands
     // Marks a finished building to be taken down. False if it isn't one, or it is marked already.
     bool markDeconstruct(Entity building, std::string& error);
 
@@ -410,11 +417,14 @@ private:
     bool ceilingComing(CellPos c) const;
     PitchedRoofs* pitchedRoofs_ = nullptr;
     const OilSystem* oil_ = nullptr;
+    const FishingSystem* fishing_ = nullptr;
     Floors* floors_ = nullptr;
     std::unordered_map<uint64_t, Entity> siteAt_;  // buildings' plans by packed cell; looked up only, never iterated
     std::unordered_map<uint64_t, Entity> floorSiteAt_;  // floor plans by packed cell
     std::vector<CellPos> geyserVents_;  // the bottom-left cell of each 2x2 vent, in cell order
     bool geyserVentsFound_ = false;
+    bool theirs_ = false;           // placeTheirs: every building def can be planned
+    std::function<void(Entity)> townBuilt_;
     bool ceilingAnywhere_ = false;  // the landing planned with stairs needn't be over walls
     uint64_t siteChanges_ = 0;
     // ceilingOverWalls answers, by packed cell, while nothing was built, planned or dug since (enclosedStamp_).

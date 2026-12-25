@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string_view>
 #include <vector>
 
 namespace colony {
@@ -64,7 +65,24 @@ struct LegGaitRules {
     float footShare = 0.10f;      // how far a foot's toes or claws reach round its tip
     float armShare = 0.10f;       // how thick a striking arm or its claw is, the same way
     float girthShare = 0.06f;     // how thick a leg is by the foot: this much room between its middle and the ground, 1.6 times that higher up
+    // A thing that runs faster than anything should (docs/design/party-line.md "How it moves"). All off for everything else.
+    float reachFast = 0.0f;       // the reach at `paceFast` and over, growing from `reachShare`: long steps instead of a blur (0: the same at any pace)
+    float paceFast = 8.0f;        // sizes a second
+    float crouchShare = 0.0f;     // how much lower the body rides at that pace
+    float overlapFrom = 2.0f;     // a foot lifts once the one beside it is this far through its step; 1 and over: once it stands
+    bool flatFoot = false;        // its feet are hands or paws: they keep their whole lie on the ground while planted (`footFrame`)
+    float footTiltDeg = 0.0f;     // and hang by this much in the middle of a step
+    float lookAhead = 0.0f;       // seconds: the body starts to rise for what it is about to run over
+    float clearMost = 0.35f;      // how far the belly lifts over what is under it, in sizes
+    float surgeRate = 0.0f;       // its weight: a sudden start, stop or turn swings the body, which settles at this rate a second (0: stiff)
+    float surgeDamp = 0.55f;      // 1: it comes to rest without swinging past
+    float surgePitchDeg = 0.0f;   // nose up for each size a second it speeds up at once, down as it stops
+    float leanDeg = 0.0f;         // most it leans into a turn
 };
+
+// Sets one rule by the name it has above, as a creature's entry in assets/animal_art.json gives it (`rig.gait`; a yes or no is
+// 1 or 0). False: no such rule.
+COLONY_API bool setLegRule(LegGaitRules& rules, std::string_view name, float value);
 
 // One leg, front pair first. `rest`: its joints from the hip to the tip of the foot in the body's space, as it stands.
 struct LegChain {
@@ -82,6 +100,8 @@ struct LegFoot {
     LegVec hold;                  // how far from its place it goes for a better hold (world)
     LegVec slide;                 // slipping on a bad hold: this much more to go
     int steps = 0;                // taken so far
+    LegVec ahead{1.0f, 0.0f, 0.0f};   // which way the foot points (world, level); kept while it stands
+    LegVec aheadFrom, aheadTo;    // over a step
 };
 
 class COLONY_API LegGait {
@@ -119,6 +139,22 @@ public:
     // The hip stays, lengths stay, and it bends the way the clip had it.
     // With `ground` the leg keeps out of it: the foot lies to the slope it stands on and no part of the leg goes through a hump.
     void bend(size_t leg, std::vector<LegVec>& joints, const Ground* ground = nullptr) const;
+    // For `flatFoot`: how the foot lies now, at its place on the ground, laid to the slope while it stands and hanging in a
+    // step. The caller puts the foot's own bone there as it lies at rest, then bends the rest of the leg to its ankle.
+    LegFrame footFrame(size_t leg, const Ground& ground) const;
+    // Bends `joints` (world, hip to ankle) so the last one is at `ankle`: the hip and all lengths stay, it bends the way it did.
+    void bendTo(std::vector<LegVec>& joints, LegVec ankle, const Ground* ground = nullptr) const;
+    // Keeps a bent leg out of a part of its own body (its neck, from `a` to `b`): turns its joints about the way from hip to
+    // ankle, which both stay, as little as leaves `room` between their middles.
+    static void turnClear(std::vector<LegVec>& joints, LegVec a, LegVec b, float room);
+    // What the fingers or toes of a foot do: 0 as it stands, to 1 gathered in as it leaves the ground, to -1 thrown wide to land.
+    float toes(size_t leg) const;
+    // How far the body's heading trails behind the way it goes, radians, left positive: its spine bends by it, front first.
+    float bow() const { return bow_; }
+    // How far its pace makes the body crouch now, in the unit of its joints (`crouchShare`).
+    float crouch() const { return crouch_ * size_; }
+    // How hard its speed throws the body about now, -1 to 1, ahead positive: a neck or a tail swings the other way.
+    float throwAhead() const { return surgeSpeed_.x * -0.25f / (size_ > 0.0f ? size_ : 1.0f); }
     // Keeps any other limb (a striking arm, jaws) over the ground: `joints` from its root to its end, in the world. It swings up
     // about its root first and keeps the shape of its blow, so a claw that would go through the floor skims over it.
     void keepUp(std::vector<LegVec>& joints, const Ground& ground) const;
@@ -130,6 +166,9 @@ private:
     // How the foot of a bent leg lies on the ground: moves its tip up where its toes would sink, returns the way to the ankle.
     LegVec layFoot(size_t leg, LegVec ankleWay, float ankle, LegVec& tip, const Ground& ground) const;
     LegVec findHold(LegVec at, const LegFrame& now, const Ground& ground) const;
+    LegVec findRoom(LegVec at, const LegFrame& now, const Ground& ground) const;
+    float stepCrest(const LegFoot& f, const LegFrame& now, const Ground& ground) const;
+    void swingBody(const LegFrame& now, LegVec moved, float turned, float dt);
     void feelGround(float unevenness, float slope, float dt);
     void layBody(const LegFrame& now, const Ground& ground, const std::vector<LegVec>& stand, const std::vector<bool>& down, float tilt, float dt);
 
@@ -138,6 +177,8 @@ private:
     LegGaitRules rules_;
     LegFrame last_;
     LegFrame drawn_;
+    LegVec surge_, surgeSpeed_, wasMoving_;   // the body's swing about its place, in the body's own space
+    float bow_ = 0.0f, bowSpeed_ = 0.0f, lean_ = 0.0f, crouch_ = 0.0f, nose_ = 0.0f, noseSpeed_ = 0.0f;
     bool placed_ = false;
     float size_ = 1.0f;
     float pitch_ = 0.0f, roll_ = 0.0f, height_ = 0.0f;  // the body's slope (radians) and lift over the origin

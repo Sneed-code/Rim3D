@@ -1,4 +1,5 @@
 #include "ColonySim/Animals.h"
+#include "ColonySim/Towns.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -32,6 +33,7 @@ constexpr int kWaysWalkCheck = 5;       // steps between looks at an animal on i
 constexpr int kWaysFireBlock = 8;       // flames are gathered into squares of this many metres
 constexpr float kWaysCallRange = 30.0f; // metres a leader's herd hears it move off within
 constexpr float kWaysPetReach = 1.6f;   // metres between an animal and the one who pets it
+constexpr float kWaysPetNear = 1.1f;    // ...near enough to stop there, before the end of its walk
 constexpr int kWaysPackMost = 5;        // no more of a pack than this count towards bigger prey
 
 float waysDist2(float ax, float ay, float bx, float by) { return (ax - bx) * (ax - bx) + (ay - by) * (ay - by); }
@@ -67,7 +69,8 @@ bool waysAtEase(AnimalMode mode) {
         case AnimalMode::Rest:
         case AnimalMode::Alert:
         case AnimalMode::Nuzzle:
-        case AnimalMode::Petted: return true;
+        case AnimalMode::Petted:
+        case AnimalMode::Trek: return true;
         default: return false;
     }
 }
@@ -189,6 +192,11 @@ bool AnimalSystem::startDrink(Entity e, Animal& a, const Kind& kind, Rng& rng) {
     if (things_.registry().get<Position>(e).level != 0 || !searchNear(e, rules_.drinkRadius, bank, route)) {
         // None near: it looks again when it has moved on (a follower waits longer than its leader anyway).
         a.drinkAt = now + rules_.drinkRetry + static_cast<int64_t>(rng.below(3600));
+        CellPos far;
+        const bool leads = a.herd == 0 || leaders_.find(a.herd) == leaders_.end() || leaders_.at(a.herd) == e;
+        if (wildlife_ != nullptr && a.wild && leads && a.trek == TrekWhy::None && farWater(e, rng, far)) {
+            startTrek(e, far, TrekWhy::Water);  // trekStep takes it from here
+        }
         return false;
     }
     a.feeding = false;
@@ -279,8 +287,10 @@ bool AnimalSystem::walkToFriend(Entity e, Animal& a, const Kind& kind) {
     const auto beside = [&](CellPos c) {
         return std::max(std::abs(c.x - there.x), std::abs(c.y - there.y)) == 1 && map_.walkable(c) && tamedMayStand(care, c);
     };
+    // Right before, behind or beside them rather than at a corner: within an arm's reach.
+    const auto near = [&](CellPos c) { return (c.x == there.x || c.y == there.y) && beside(c); };
     std::vector<CellPos> route;
-    if (!searchNear(e, rules_.nuzzleRange + 2, beside, route)) {
+    if (!searchNear(e, rules_.nuzzleRange + 2, near, route) && !searchNear(e, rules_.nuzzleRange + 2, beside, route)) {
         return false;
     }
     walkRoute(e, a, kind, std::move(route), kind.topSpeed * rules_.wanderSpeed, AnimalMode::Nuzzle);
@@ -310,6 +320,16 @@ bool AnimalSystem::startNuzzle(Entity e, Animal& a, const Kind& kind, Rng& rng) 
     return true;
 }
 
+// Its side turned to the one who pets it, whichever side is nearer.
+void AnimalSystem::standSideOn(Entity e, float x, float y) {
+    const Position& p = things_.registry().get<Position>(e);
+    const float dx = x - p.x;
+    const float dy = y - p.y;
+    const Posture* posture = things_.registry().try_get<Posture>(e);
+    const float way = posture != nullptr && posture->facingX * -dy + posture->facingY * dx < 0.0f ? -1.0f : 1.0f;
+    faceToward(e, p.x - dy * way, p.y + dx * way);
+}
+
 bool AnimalSystem::nuzzleStep(Entity e, Animal& a, const Kind& kind, int64_t now) {
     entt::registry& reg = things_.registry();
     Mover& mover = reg.get<Mover>(e);
@@ -323,15 +343,19 @@ bool AnimalSystem::nuzzleStep(Entity e, Animal& a, const Kind& kind, int64_t now
         if (a.mode == AnimalMode::Petted) {
             // It stays while its friend does.
             if (d2 <= 4.0f * kWaysPetReach * kWaysPetReach) {
-                faceToward(e, q.x, q.y);
+                standSideOn(e, q.x, q.y);
                 a.nextThink = std::min(a.until, now + kWaysWalkCheck);
                 return true;
             }
-        } else if (d2 <= kWaysPetReach * kWaysPetReach) {
+        } else if (d2 <= kWaysPetReach * kWaysPetReach && (d2 <= kWaysPetNear * kWaysPetNear || mover.gaveUp || mover.arrived())) {
             waysStop(mover);
-            faceToward(e, q.x, q.y);
+            standSideOn(e, q.x, q.y);
             a.mode = AnimalMode::Petted;
             a.until = now + rules_.pettedSeconds;
+            // One with nothing to do stays for it.
+            if (Worker* worker = reg.try_get<Worker>(who); worker != nullptr && worker->job.type == JobType::Wait) {
+                worker->job.until = std::max(worker->job.until, a.until);
+            }
             a.nextThink = now + kWaysWalkCheck;
             if (events_ != nullptr) {
                 Event event;
@@ -399,7 +423,7 @@ void AnimalSystem::notice() {
             continue;
         }
         const Kind* kind = kindOf(e);
-        if (kind == nullptr || !a->started || !a->wild || reg.all_of<Mount>(e)) {
+        if (kind == nullptr || !a->started || !a->wild || reg.any_of<Mount, TownOwned>(e)) {
             continue;
         }
         if (kind->predator) {

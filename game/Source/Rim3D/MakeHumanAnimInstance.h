@@ -13,6 +13,8 @@
 #include "ColonySim/BodyBuild.h"
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/RestPose.h"
+#include "PawnCastNode.h"
 #include "UnclipNode.h"
 
 #include "PawnFlightNode.h"
@@ -77,6 +79,25 @@ struct FMakeHumanJiggleNode : public FAnimNode_SkeletalControlBase
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
 };
 
+/** What a tail needs to know to lie out of its owner's way (docs/design/wings-tails-rest.md); ASimPawnActor::UpdateRestPose fills it. */
+struct FTailRestInput
+{
+	bool bOn = false;           // there is a tail long enough for the rule
+	bool bRests = false;        // its owner sits, lies, or stands at a seat
+	bool bHangs = false;        // on its owner's feet: it hangs down behind them and sways with the steps
+	bool bMay = false;          // may rest by the look of its bones alone (squatting, sitting on the ground)
+	bool bAsleep = false;
+	bool bFixed = false;        // Frame stands still in the world (a chair, a bed); else it goes with the body or its mount
+	FTransform Frame;           // world, no scale: x the way a sitter faces, z up from the floor
+	colony::RestSeat Seat;      // in that frame
+	colony::TailShape Shape;    // metres, as drawn
+	FVector End = FVector::ZeroVector;  // the tail's end in its last bone's space
+	colony::TailGround Ground;  // under and behind its owner, in that frame
+	float Room[2] = {9.0f, 9.0f};       // metres free to the left and right
+	uint32 Seed = 0;
+	colony::RestPoseRules Rules;
+};
+
 /**
  * A tail's motion (the tail_01 ... chain): an idle swish from side to side, quicker and wider when moving, and a swing
  * the other way when the body turns, bent a little more at each bone towards the tip. No physics: a tail is muscle.
@@ -101,11 +122,30 @@ struct FMakeHumanTailNode : public FAnimNode_SkeletalControlBase
 	/** An animal's mood in its tail, 0 to 1 (colony::BodyLifePose): wagging quick and wide, and hanging down between the legs. */
 	float Wag = 0.0f;
 	float Low = 0.0f;
+	/** In the air (colony::FlightTail): which way each bone points, component space, and how far that has the tail. */
+	FVector FlightWay[colony::kFlightTailLinks];
+	float Flight = 0.0f;
+	/** Out of the way when its owner rests, over that swish. */
+	FTailRestInput Rest;
+	/** The tail bones as the mesh that shows the tail was bound to them (a kin's parts: evenly along its own tail), from the first one
+	 *  as this body has it. Empty: this body's own. */
+	TArray<FTransform> Bind;
+	const FUnclipInput* Bodies = nullptr;  // its owner's own tubes and whatever else is close, component space (null: far off)
+	bool bLaid = false;  // the rule had it in the last frame (tests)
 
 	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+
+private:
+	void LayDown(FComponentSpacePoseContext& Output, const FTransform& Component, float Dt, TArray<FBoneTransform>& Tail);
+	colony::TailRest Laid;
+	colony::TailSway Sway;
+	bool bLaidStarted = false;
+	FTransform LastFrame;
+	bool bLastFixed = false;
+	std::vector<colony::unclip::Frame> BodyPose;
 };
 
 /**
@@ -234,6 +274,12 @@ struct FMakeHumanNeckNode : public FAnimNode_SkeletalControlBase
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
 };
+/** The component tag that makes a worn rigid thing (a jump pack) something the arms keep out of. */
+inline FName MakeHumanBodySolidTag()
+{
+	static const FName Tag(TEXT("BodySolid"));
+	return Tag;
+}
 
 /** Where a hand's goal is given (FMakeHumanHandGoal). */
 enum class EMakeHumanGoalSpace : uint8
@@ -277,11 +323,15 @@ struct FMakeHumanHandGoal
 	FTransform Target;                  // the hand bone's goal (its location and, with bRotation, its rotation)
 	bool bRotation = false;             // false: the hand keeps its animated rotation (still within the wrist's range)
 	bool bCurl = false;                 // close the fingers round a grip (only adds curl the animation lacks)
+	bool bFlatHand = false;             // the fingers straight, as they lie flat on somebody (bCurl closes them)
 	float CurlWrap = 1.0f;              // how far round: 1 a pistol or hilt grip, more for a hand wrapped round a fore-end
 	float RollFree = 0.0f;              // with bRotation: degrees the hand may turn about a round shaft either way to fit the wrist
 	FVector RollAxis = FVector::ZeroVector;   // the shaft's axis in the hand goal's own space
 	FVector RollPoint = FVector::ZeroVector;  // a point on the shaft in the hand goal's own space
 	FVector Pole = FVector::ZeroVector; // component-space direction the elbow points; zero: naturally down and out
+	bool bWeaponGrip = false;           // a hand pinned by HoldDraw, with continuous chest and elbow turns
+	bool bFixedGrip = false;            // a cup or a side handle cannot slide along a fore-end
+	float TuckWeight = 0.0f;           // blend the natural pole towards ElbowPoint, keeping wrist and obstacle checks
 	bool bElbowPoint = false;           // instead, a component-space point the elbow bends towards
 	FVector ElbowPoint = FVector::ZeroVector;
 	/** The held weapon's shape in this goal's own frame (the hand bone's goal), so both arms' elbows swing round it
@@ -316,6 +366,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 		double NeutralDeviation = 0.0;
 		double LastSwivel = 0.0;        // last solve's elbow swing and turn round a shaft (degrees): kept unless clearly better
 		float LastRoll = 0.0f;
+		bool bHeldLastFrame = false;
 		bool bValid = false;
 	};
 	FArm Arms[2];                        // 0 left, 1 right
@@ -324,6 +375,22 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	FBoneReference BreastL, BreastR;     // optional: the breasts the arms keep out of too (sneed 2026-12-02)
 	float BreastMass = 1.0f;             // the breasts' size against the default body's (UMakeHumanAnimInstance::SetBreastSize)
 	FMakeHumanHandGoal Goals[2];
+	/** Arms clear of their own body, every pose (sneed 2026-12-10, docs/design/weapon-hold.md "Arms clear of the body"):
+	 *  the torso, neck, skull, hips, thighs, breasts and anything rigid worn on the body (BodyProps, a jump pack) are
+	 *  obstacles to every arm, a gripping arm's elbow swings round them, and an arm with no goal that sinks into them has
+	 *  its elbow swung (the hand where the clip put it) or, failing that, its hand moved out. Pawns.BodyClear. */
+	bool bBodyClear = true;
+	FBoneReference Head, ThighL, ThighR, CalfL, CalfR;
+	struct FBodyProp
+	{
+		FName Bone;
+		FMakeHumanCapsule Local;  // in the bone's space (cm, unscaled)
+	};
+	TArray<FBodyProp> BodyProps;
+	float BodySwivel[2] = {0.0f, 0.0f};        // degrees a free arm's elbow was swung off its clip's (eased back over frames)
+	float BodyClipAnimated[2] = {0.0f, 0.0f};  // cm each arm sank into the body as animated, before any fix (tests, smoke)
+	float BodyClipFinal[2] = {0.0f, 0.0f};     // ...and as drawn after the solve and the fix
+	float BodyPushed[2] = {0.0f, 0.0f};        // cm a free hand was moved out of the body
 	/** The body's axes in component space (up, forward, right), from the owner each update unless overridden. */
 	FVector Up = FVector::UpVector;
 	FVector Forward = FVector(0.0, 1.0, 0.0);
@@ -342,6 +409,7 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	/** The goal each hand was solved to (component space) and how far the shoulder was brought forward for it (cm). */
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
+	float GripDelta = 0.0f;              // seconds since the last update
 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
 	float BowAngle = 0.0f;               // degrees the torso bowed from the waist for the last solve (a goal with bBow)
 	float Clip[2] = {0.0f, 0.0f};        // cm each arm still sank into the held weapon after the last solve (tests)
@@ -442,6 +510,27 @@ struct FMakeHumanSeatNode : public FAnimNode_SkeletalControlBase
 };
 
 /**
+ * Feet that belong somewhere (a pool ladder's treads, the stones round it: docs/design/pools.md "In and out"): each leg is
+ * bent as two bones so that its ankle comes there, by its own weight. The foot keeps the way it points; the knee goes to
+ * the side asked for, or stays on the one it is on.
+ */
+USTRUCT()
+struct FMakeHumanFeetNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	FBoneReference Thigh[2], Calf[2], Foot[2];  // 0 left, 1 right
+	float Weight[2] = {0.0f, 0.0f};
+	FVector Sole[2] = {FVector::ZeroVector, FVector::ZeroVector};  // component space: under the ankle, where the foot stands
+	FVector Knee = FVector::ZeroVector;         // component space, zero to keep the knee's own side
+	float AnkleCm = 8.0f;                       // the ankle bone over the sole (this skeleton's rest pose)
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+};
+
+/**
  * The pose of the mesh this one is attached to (the pawn's hidden mannequin), retargeted; then, where the skeleton
  * has them, soft-body jiggle on the soft-tissue bones, a tail's swish and long hair's strands.
  */
@@ -464,8 +553,10 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FPawnFlightNode Flight;          // flying on its own wings: the pose of the air over the animation (before the suit)
 	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first after it: everything after solves on them)
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
+	FMakeHumanFeetNode Feet;         // feet on a ladder's treads or the stones by a pool (never while in a seat)
 	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
+	FPawnCastNode Casting;                 // casting: arms, back, hips and head over all of that (docs/design/abilities.md "The body in it")
 	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
@@ -523,8 +614,18 @@ public:
 	static void ButtSpringFor(float Mass, float BaseStiffness, float BaseRoom, float& OutStiffness, float& OutRoom);
 	/** How much tail the body shows (0 none, the default: the tail bones stay still .. 1 a full tail that swishes). */
 	void SetTailAmount(float Amount);
+	float GetTailAmount() const;
 	/** An animal's tail by its mood, 0 to 1 each (colony::BodyLifePose): wagging, and hanging down. */
 	void SetTailMood(float Wag, float Low);
+	/** In the air: how far (0 to 1) the tail goes by colony::FlightTail instead of its own swish. */
+	void SetTailFlight(float Weight, const colony::FlightTail& Way);
+	int32 GetTailBones() const;
+	/** Where a tail goes while its owner rests (docs/design/wings-tails-rest.md). */
+	void SetTailRest(const FTailRestInput& InRest);
+	/** Where a mesh of its own has the tail's bones, each from the first bone of this body (FMakeHumanTailNode::Bind). */
+	void SetTailBind(const TArray<FTransform>& InBind);
+	/** The tail's joints as drawn last, world space, and whether the rule has it (tests). */
+	bool GetTailRest(TArray<FVector>& OutJoints) const;
 	/** How soft the body's flesh is, from the creator's sliders (Weight -1 thin .. 1 heavy, Muscle -1 soft .. 1
 	 *  muscular; older is a little looser): a heavy soft body's belly, thighs, arms and buttocks wobble more and
 	 *  slower, a lean muscular one's hardly at all. */
@@ -575,7 +676,7 @@ public:
 	 *  fingers and the palm look and the way the elbow points. Used instead of the hand's own goal, but free hand mode
 	 *  wins; Alpha 0 lets it go. */
 	void SetPairHand(bool bRight, float Alpha, const FVector& Wrist = FVector::ZeroVector, const FVector& Fingers = FVector::ZeroVector,
-					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector);
+					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector, bool bFlatHand = false);
 	/** Degrees the head tips down and to its own right (FMakeHumanNeckNode). */
 	void SetHeadTip(float InNod, float InAside)
 	{
@@ -586,6 +687,9 @@ public:
 	float HeadNod = 0.0f;
 	float HeadAside = 0.0f;
 	/** What to keep out of from now on (docs/design/no-clipping.md), world space; an empty one lets the rule go. */
+	/** How the body casts right now (USpellSubsystem, for every ability); an empty pose lets it go. */
+	void SetCastPose(const colony::cast::Pose& InPose) { CastPose = InPose; }
+	colony::cast::Pose CastPose;
 	void SetUnclip(FUnclipInput&& InInput) { UnclipInput = MoveTemp(InInput); }
 	const FUnclipInput& GetUnclip() const { return UnclipInput; }
 	/** Whether a body there is near enough to the camera for the rule. */
@@ -613,6 +717,12 @@ public:
 	/** The goal the arm was last solved to, in world space (tests: compared with where the hand is drawn), and how far
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;
+	/** How deep (cm) an arm sank into its own body (torso, head, hips, thighs, breasts, pack) as animated and as drawn
+	 *  after the body-clear fix, the elbow's swing (degrees) and how far the hand was moved (cm); false before a solve. */
+	bool GetBodyClip(bool bRight, float& OutAnimated, float& OutFinal, float& OutSwivel, float& OutPushed) const;
+	/** Rigid things worn on the body (a jump pack): tubes in a bone's space the arms keep out of (FMakeHumanArmsNode::BodyProps). */
+	void SetBodyProps(const TArray<FMakeHumanArmsNode::FBodyProp>& Props) { BodyProps = Props; }
+	TArray<FMakeHumanArmsNode::FBodyProp> BodyProps;
 	/** How deep (cm) an arm still went into its held weapon after the last solve, and with its elbow the natural way. */
 	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder, FVector& OutFirstTube) const;
 	/** The worn suit's body (FMakeHumanSuitNode), from the next animation update on; a default SuitBody is no suit. */
@@ -668,6 +778,17 @@ public:
 		SeatWeight = InWeight;
 	}
 	bool IsSeated() const { return bSeat; }
+	/** Where a foot stands (FMakeHumanFeetNode), world space: the spot under its ankle, and the way the knees go (zero: their
+	 *  own). Weight 0 lets it go. */
+	void SetFootGoal(bool bRight, float InWeight, const FVector& InSole = FVector::ZeroVector, const FVector& InKnee = FVector::ZeroVector)
+	{
+		FootGoalWeight[bRight ? 1 : 0] = InWeight;
+		FootGoalSole[bRight ? 1 : 0] = InSole;
+		FootGoalKnee = InKnee;
+	}
+	float FootGoalWeight[2] = {0.0f, 0.0f};  // 0 left, 1 right
+	FVector FootGoalSole[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	FVector FootGoalKnee = FVector::ZeroVector;
 	bool bSeat = false;
 	bool bSeatHands = true;  // both hands on the grips or the reins; false: they stay on the gun it shoots
 	float SeatWeight = 1.0f;  // how far into the seat it is: part of the way while climbing on or off (its clip shows the rest)

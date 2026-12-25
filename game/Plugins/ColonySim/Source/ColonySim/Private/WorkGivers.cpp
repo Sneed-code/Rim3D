@@ -30,6 +30,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Repair.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Things.h"
@@ -175,7 +176,7 @@ public:
             // A door planned over a wall gets nothing until the wall is down (RimWorld's blocking thing).
             if (s.hasAllMaterials() || jobs.deliveryReservedByOther(site, pawn) || jobs.construction().replacing(site) != kNoEntity ||
                 jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site) ||
-                !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def)) {  // RimWorld's constructionSkillPrerequisite
+                (!reg.all_of<TownOwned>(site) && !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def))) {  // RimWorld's constructionSkillPrerequisite; a town knows its own things
                 return;
             }
             CellPos stand;
@@ -250,7 +251,7 @@ public:
             if (!jobs.construction().canWork(s, reg.get<Thing>(site).def) ||
                 jobs.construction().isArt(reg.get<Thing>(site).def) != wantsArt() || jobs.construction().replacing(site) != kNoEntity ||
                 jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site) ||
-                !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def)) {  // RimWorld's constructionSkillPrerequisite
+                (!reg.all_of<TownOwned>(site) && !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def))) {  // RimWorld's constructionSkillPrerequisite; a town knows its own things
                 return;
             }
             CellPos stand;
@@ -653,8 +654,10 @@ private:
     }
 
     // Takes stacks nearest first to cover `left` (nutrition or count). False if they don't.
+    // `whole`: this ingredient is all the recipe takes, so one item far too big for it is cooked up whole (BillSystem::batches);
+    // else it would be wasted, and is left alone.
     static bool cover(JobSystem& jobs, Entity pawn, const RecipeIngredient& ingredient, const std::vector<Stack>& stacks,
-                      std::vector<BillPick>& picks) {
+                      std::vector<BillPick>& picks, bool whole) {
         const entt::registry& reg = jobs.things().registry();
         const BillSystem& bills = jobs.bills();
         double left = ingredient.amount;
@@ -664,6 +667,9 @@ private:
             }
             const DefId def = reg.get<Thing>(stack.item).def;
             const double unit = ingredient.byNutrition ? bills.nutritionOf(def) : 1.0;
+            if (ingredient.byNutrition && !whole && unit >= 2.0 * ingredient.amount) {
+                continue;
+            }
             const int wanted = ingredient.byNutrition ? static_cast<int>(std::ceil(left / unit - 1.0e-6))
                                                       : static_cast<int>(std::lround(left));
             const int take = std::min({wanted, reg.get<StackCount>(stack.item).count, jobs.carryLimit(pawn, def)});
@@ -718,7 +724,7 @@ private:
             });
             const size_t before = picks.size();
             if (!recipe.stuffFromIngredient || ingredient.byNutrition) {
-                if (!cover(jobs, pawn, ingredient, stacks, picks)) {
+                if (!cover(jobs, pawn, ingredient, stacks, picks, recipe.ingredients.size() == 1)) {
                     return false;
                 }
                 continue;
@@ -740,7 +746,7 @@ private:
                     }
                 }
                 picks.resize(before);
-                if (cover(jobs, pawn, ingredient, ofDef, picks)) {
+                if (cover(jobs, pawn, ingredient, ofDef, picks, recipe.ingredients.size() == 1)) {
                     covered = true;
                     break;
                 }
@@ -1582,13 +1588,17 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     addHusbandryWorkGivers(givers);
     addHuntWorkGivers(givers);
     addPrisonerWorkGivers(givers);
+    addAttendantWorkGivers(givers);
     givers.push_back(std::make_unique<RefuelGiver>());
     addPodWorkGivers(givers);
     addEarthWorkGivers(givers);
     addRoofWorkGivers(givers);
     addFacilityWorkGivers(givers);
     addBurialWorkGivers(givers);
+    addGatherPrepGivers(givers);
     addWireWorkGivers(givers);
+    addWaterWorkGivers(givers);
+    addPoolWorkGivers(givers);
     givers.push_back(std::make_unique<RepairGearGiver>("RepairWeapons", "Weapons"));
     givers.push_back(std::make_unique<RepairGearGiver>("RepairApparel", "Apparel"));
     return givers;

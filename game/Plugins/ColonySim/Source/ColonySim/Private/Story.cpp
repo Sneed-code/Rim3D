@@ -54,7 +54,7 @@ bool QuestSystem::storyDone(const std::string& kind) const {
 const Quest* QuestSystem::storyQuest() const {
     for (const Quest& q : state_.quests) {
         const Def* def = defs_.find("Quests", q.kind);
-        if (q.state == QuestState::Active && storyIsChapter(def) && !def->has("whenFound")) {
+        if (q.state == QuestState::Active && storyIsChapter(def) && !def->has("whenFound") && !def->flag("side")) {
             return &q;
         }
     }
@@ -77,8 +77,17 @@ bool QuestSystem::askSites(const Def& def, bool onlyFromStart) const {
         }
         StorySiteAsk ask;
         ask.key = text("key");
+        std::vector<StorySiteAsk::Use> uses;
+        for (size_t n = 0; n < def.count((base + "uses").c_str()); ++n) {
+            const std::string use = base + "uses." + std::to_string(n) + ".";
+            uses.push_back(StorySiteAsk::Use{def.text((use + "id").c_str()), def.text((use + "thing").c_str()), def.text((use + "room").c_str())});
+        }
         StorySiteState known;
-        if ((siteReader_ && siteReader_(ask.key, known)) || def.flag((base + "ofTheMap").c_str())) {
+        // A place from before the quest had something to use there is asked for again, which puts it in (Sim::askSite).
+        const bool there = siteReader_ && siteReader_(ask.key, known) && (!known.placed || std::all_of(uses.begin(), uses.end(), [&](const StorySiteAsk::Use& u) {
+                                                                                 return storyHas(known.uses, u.id);
+                                                                             }));
+        if (there || def.flag((base + "ofTheMap").c_str())) {
             continue;  // there already, or not a place that can be asked for
         }
         ask.kind = text("kind");
@@ -102,9 +111,12 @@ bool QuestSystem::askSites(const Def& def, bool onlyFromStart) const {
         for (size_t n = 0; n < def.count((base + "clues").c_str()); ++n) {
             const std::string name = def.textAt((base + "clues").c_str(), n);
             if (const Def* log = defs_.find("StoryLogs", name)) {
-                ask.clues.push_back(StorySiteAsk::Clue{name, log->label(), log->text("text")});
+                // A pad is only told of when it is picked up, and read in the log book by those who care to.
+                const bool pad = log->text("kind") == "pad";
+                ask.clues.push_back(StorySiteAsk::Clue{name, log->label(), pad ? std::string("It is in your log book now.") : log->text("text"), pad});
             }
         }
+        ask.uses = std::move(uses);
         std::string error;
         all = siteMaker_(ask, error) && all;
     }
@@ -157,7 +169,10 @@ void QuestSystem::setStory(std::string first) {
         const Def& def = defs_.get(id);
         for (size_t i = 0; storyIsChapter(&def) && i < def.count("sites"); ++i) {
             const std::string base = "sites." + std::to_string(i) + ".";
-            storyPlaceNames_.emplace_back(def.text((base + "key").c_str()), def.text((base + "label").c_str()));
+            const std::string key = def.text((base + "key").c_str());
+            if (storyPlaceName(key).empty()) {  // two chapters may use the same place
+                storyPlaceNames_.emplace_back(key, def.text((base + "label").c_str()));
+            }
         }
     }
 }
@@ -234,6 +249,9 @@ int QuestSystem::stepHave(const Def& def, size_t step) const {
     if (goal == "Enter") {
         return site.entered || !site.cluesRead.empty() ? 1 : 0;
     }
+    if (goal == "Use") {
+        return storyHas(site.used, def.text(storyStepPath(step, "use").c_str())) ? 1 : 0;
+    }
     if (goal == "Clear") {
         return site.cleared ? 1 : 0;
     }
@@ -277,19 +295,6 @@ void QuestSystem::stepStory(Quest& quest) {
     if (now() % kStoryAskAgainSeconds == 0) {
         askSites(*def, false);
     }
-    // What has been read at its places goes into the log book, whichever step is open.
-    for (size_t i = 0; siteReader_ && i < def->count("sites"); ++i) {
-        const std::string base = "sites." + std::to_string(i) + ".";
-        StorySiteState site;
-        if (siteReader_(def->text((base + "key").c_str()), site)) {
-            for (size_t n = 0; n < def->count((base + "clues").c_str()); ++n) {
-                const std::string name = def->textAt((base + "clues").c_str(), n);
-                if (storyHas(site.cluesRead, name)) {
-                    giveLog(name);
-                }
-            }
-        }
-    }
     const bool inOrder = def->flag("inOrder");
     quest.stepsDone.resize(def->count("steps"), 0);  // a save from before the chapter's steps changed
     quest.stepsHave.resize(quest.stepsDone.size(), 0);
@@ -317,6 +322,28 @@ void QuestSystem::stepStory(Quest& quest) {
 }
 
 // ---- Logs and letters -------------------------------------------------------------------------
+
+// What has been read at the story's places goes into the log book, whichever chapter is open.
+void QuestSystem::gatherLogs() {
+    if (!siteReader_) {
+        return;
+    }
+    for (const DefId id : defs_.idsOfKind("Quests")) {
+        const Def& def = defs_.get(id);
+        for (size_t i = 0; storyIsChapter(&def) && i < def.count("sites"); ++i) {
+            const std::string base = "sites." + std::to_string(i) + ".";
+            StorySiteState site;
+            if (!siteReader_(def.text((base + "key").c_str()), site) || site.cluesRead.empty()) {
+                continue;
+            }
+            for (size_t n = 0; n < def.count((base + "clues").c_str()); ++n) {
+                if (const std::string name = def.textAt((base + "clues").c_str(), n); storyHas(site.cluesRead, name)) {
+                    giveLog(name);
+                }
+            }
+        }
+    }
+}
 
 void QuestSystem::giveLog(const std::string& name) {
     const Def* def = defs_.find("StoryLogs", name);
@@ -428,6 +455,7 @@ void QuestSystem::foundPlaces() {
             beginStory(def.defName(), error);
         }
     }
+    beginNext();
 }
 
 void QuestSystem::finishStory(uint32_t id) {
@@ -439,18 +467,54 @@ void QuestSystem::finishStory(uint32_t id) {
     const std::string kind = quest->kind;
     pay(*quest);
     finish(*quest, QuestState::Completed, "done");
+    if (const int points = static_cast<int>(def->integer("talentPoints", 0)); points > 0 && pointGiver_) {
+        pointGiver_(points);
+    }
     giveLogs(*def, "doneLogs");
+    for (size_t i = 0; teacher_ && researchDone_ && i < def->count("teaches"); ++i) {
+        if (const std::string project = def->textAt("teaches", i); !researchDone_(project)) {
+            teacher_(project);
+            break;
+        }
+    }
+    if (const std::string persona = def->text("persona"); !persona.empty()) {
+        givePersona(persona);
+    }
     letter(*def, def->text("doneText"), static_cast<int>(LetterKind::PositiveEvent), nullptr);
     // `quest` may move from here on: the list grows.
     for (size_t i = 0; i < def->count("then"); ++i) {
         startFollowUp(def->textAt("then", i));
     }
+    beginNext();
+}
+
+// Every chapter whose turn has come. Also looked at now and then by itself: a save from before a chapter was put in between
+// two others gets it as well.
+void QuestSystem::beginNext() {
     for (const DefId next : defs_.idsOfKind("Quests")) {
-        if (defs_.get(next).text("after") == kind) {
+        const Def& def = defs_.get(next);
+        const std::string after = def.text("after");
+        if (!after.empty() && storyIsChapter(&def) && storyDone(after) &&
+            std::none_of(state_.quests.begin(), state_.quests.end(), [&](const Quest& q) { return q.kind == def.defName(); })) {
             std::string error;
-            beginStory(defs_.get(next).defName(), error);
+            beginStory(def.defName(), error);
         }
     }
+}
+
+std::string QuestSystem::whyNotUse(const std::string& site, const std::string& use) const {
+    for (const DefId id : defs_.idsOfKind("Quests")) {
+        const Def& def = defs_.get(id);
+        for (size_t i = 0; storyIsChapter(&def) && i < def.count("steps"); ++i) {
+            if (def.text(storyStepPath(i, "goal").c_str()) != "Use" || def.text(storyStepPath(i, "site").c_str()) != site ||
+                def.text(storyStepPath(i, "use").c_str()) != use) {
+                continue;
+            }
+            const bool begun = std::any_of(state_.quests.begin(), state_.quests.end(), [&](const Quest& q) { return q.kind == def.defName(); });
+            return begun ? std::string() : def.text(storyStepPath(i, "notYet").c_str(), "it does nothing yet");
+        }
+    }
+    return std::string();
 }
 
 void QuestSystem::startFollowUp(const std::string& kind) {

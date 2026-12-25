@@ -7,6 +7,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Mood.h"
+#include "ColonySim/Repair.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -340,6 +341,62 @@ TEST_CASE("Apparel: hits wear a worn piece's durability, not its hit points; onl
     CHECK(apparelWearing(*sim, target, vest));
     CHECK(apparelHitPoints(*sim, vest) == vestMax);
     CHECK(apparelDurability(*sim, vest) < 0.9f);
+}
+
+TEST_CASE("Apparel: hits leave their own marks in what they went through, saved with it and gone when it is mended") {
+    auto sim = apparelTestSim();
+    const Entity target = apparelColonist(*sim, 18, 30);
+    const Entity shirt = apparelWear(*sim, target, "Apparel_TShirt");
+    const Entity pants = apparelWear(*sim, target, "Apparel_Pants");
+    const Entity hat = apparelWear(*sim, target, "Apparel_CowboyHat");
+    CombatSystem& combat = sim->combat();
+    entt::registry& reg = sim->things().registry();
+    const std::vector<BodyPartInfo> parts = sim->health().bodyParts(reg.get<Thing>(target).def);
+    const auto hit = [&](const char* label, const char* type, float amount, bool deflected) {
+        PawnHitResult result;
+        for (size_t n = 0; n < parts.size(); ++n) {
+            result.part = parts[n].label == label ? static_cast<int>(n) : result.part;
+        }
+        APPAREL_REQUIRE(result.part >= 0);
+        result.damageType = sim->things().defs().idOf("DamageTypes", type);
+        result.amount = amount;
+        result.deflected = deflected;
+        combat.tearClothes(target, result);
+    };
+    hit("left leg", "Bullet", 11.0f, false);
+    APPAREL_REQUIRE(reg.all_of<ClothMarks>(pants));
+    CHECK(!reg.all_of<ClothMarks>(shirt));
+    CHECK(reg.get<ClothMarks>(pants).marks.size() == 1);
+    CHECK(reg.get<ClothMarks>(pants).marks[0].kind == ClothMarkKind::Hole);
+    CHECK(reg.get<ClothMarks>(pants).marks[0].place == ClothPlace::LeftLeg);
+    hit("left leg", "Blunt", 20.0f, false);  // a club tears nothing
+    CHECK(reg.get<ClothMarks>(pants).marks.size() == 1);
+    CHECK(!reg.all_of<ClothMarks>(hat));
+
+    // Fire eats one patch wider instead of making many; the eighth mark is the last there is room for.
+    hit("right leg", "Burn", 3.0f, false);
+    const uint8_t small = reg.get<ClothMarks>(pants).marks[1].size;
+    hit("right leg", "Burn", 3.0f, false);
+    CHECK(reg.get<ClothMarks>(pants).marks.size() == 2);
+    CHECK(reg.get<ClothMarks>(pants).marks[1].size > small);
+    for (int n = 0; n < 12; ++n) {
+        hit("left leg", "Slash", 9.0f + static_cast<float>(n), false);
+    }
+    CHECK(reg.get<ClothMarks>(pants).marks.size() == kClothMarksMost);
+    CHECK(reg.get<ClothMarks>(pants).marks[0].kind == ClothMarkKind::Burn);  // the other leg's stays
+
+    const std::vector<uint8_t> bytes = saveSim(*sim);
+    SaveLoadResult loaded = loadSim(bytes, apparelTestDefs());
+    APPAREL_REQUIRE(loaded.error.empty());
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    CHECK(loaded.sim->things().registry().get<ClothMarks>(pants).marks == reg.get<ClothMarks>(pants).marks);
+    Snapshot seen;
+    sim->writeSnapshot(seen);
+    CHECK(seen.clothMarks.size() == kClothMarksMost);
+
+    apparelSetDurability(*sim, pants, 0.5f);
+    sim->repair().finishRepair(pants);
+    CHECK(!reg.all_of<ClothMarks>(pants));
 }
 
 TEST_CASE("Apparel: durability is capped by hit points, and a tattered piece gives 67% of its mitigation and 80% of its warmth") {

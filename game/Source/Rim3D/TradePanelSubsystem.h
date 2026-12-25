@@ -34,6 +34,9 @@ struct FTradePanelQuote
 	bool bAnything = false;
 	/** Why the deal can't be made, in plain words; empty when it can. */
 	FString Problem;
+	/** What each chosen thing comes to in silver, by def name. */
+	TMap<FString, double> BuyLines;
+	TMap<FString, double> SellLines;
 };
 
 /** What the trade panel drew and did (smoke test `trade`). */
@@ -156,6 +159,8 @@ private:
 	colony::Entity Negotiator = colony::kNoEntity;
 	// The trader kind picked for each faction's caravan call (empty: any of theirs).
 	TMap<FString, FString> RequestKinds;
+	/** Factions whose customs are unfolded in the factions window. */
+	TSet<FString> OpenCustoms;
 	/** The group size chosen for each faction's fighters: 0 a few, 1 a group, 2 many. */
 	TMap<FString, int32> HelpSizes;
 	void DrawHelp(const colony::Sim& There, int32 Tile, const std::string& FactionName, float Scale);

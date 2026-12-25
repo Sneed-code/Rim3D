@@ -45,6 +45,14 @@ CLIPS = {
                   "comment": "Hammers at the anvil and now and then cools the metal."},
     "LiftWounded": {"parts": [("PairRescueCarry", 1.9, 5.6, False)], "origin": "end", "along": -0.15,
                     "comment": "Down on a knee beside the wounded, takes hold and stands up with them."},
+    "SlaveBrace": {"parts": [("Vomit", 1.9, 5.3, False), ("Vomit", 5.3, 1.9, True)], "origin": "start", "loop": True, "close": True,
+                   "comment": "Bent over with the hands on the knees, holding still."},
+    "SlaveKneel": {"parts": [("Surrender", 0.0, 6.0, False)], "origin": "start",
+                   "comment": "Puts its hands up and goes down on its knees."},
+    "WhipStrokes": {"parts": [("WhipStroke", 0.0, None, False)], "origin": "start", "loop": True, "close": True,
+                    "comment": "One overhand stroke with a step, right hand, over and over."},
+    "CaneStrokes": {"parts": [("CaneStroke", 0.0, None, False)], "origin": "start", "loop": True, "close": True,
+                    "comment": "One sideways stroke with the right hand, over and over."},
     "PairCuddleB": {"parts": [("PairCuddlePartner", 0.0, None, False)], "own": True, "pair": "PairCuddle", "loop": True},
     "PairChitchatB": {"parts": [("PairChitchatPartner", 0.0, None, False)], "own": True, "pair": "PairChitchat", "loop": True},
     "PairArgumentB": {"parts": [("PairArgumentPartner", 0.0, 6.0, False)], "own": True, "pair": "PairArgument"},
@@ -53,8 +61,14 @@ CLIPS = {
                  "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
     "PairHugB": {"parts": [("PairHugPartner", 0.3, 1.5, False), ("PairHugPartner", 2.7, 4.4, False), ("PairHugPartner", 4.4, 3.2, True), ("PairHugPartner", 1.5, 0.6, True)],
                  "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
+    "BackRubTableLie": {"parts": [("PairBackRubTableB", 0.0, None, False)], "head": "start", "origin": "start", "loop": True,
+                        "comment": "Lies on the front on a massage table; its other is PairBackRubTableA."},
+    "PairShoulderRubA": {"parts": [("PairShoulderRub", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,
+                         "comment": "Massages the shoulders and upper back of somebody sitting in front (CMU 22_09, tools/mocap/cmu_pair.py)."},
+    "PairShoulderRubB": {"parts": [("PairShoulderRubPartner", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,
+                         "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py)."},
 }
-PAIRS = {"PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None)}
+PAIRS = {"PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None)}
 BLEND = 0.35
 
 
@@ -279,6 +293,9 @@ def register(out):
     seconds = json.loads(Path(os.environ["MOCAP_SECONDS"]).read_text()) if os.environ.get("MOCAP_SECONDS") else {}
     lines = []
     for name in sorted(used):
+        if name not in rows and takes.get(name, {}).get("seconds") == 0:
+            lines.append(json.dumps(takes[name]))  # still to be filmed: the game leaves its motion out until then
+            continue
         if name not in rows:
             raise SystemExit(f"{name}: not in assets/animations.json")
         length = report["clips"].get(name, {}).get("seconds") or seconds.get(name) or takes.get(name, {}).get("seconds")

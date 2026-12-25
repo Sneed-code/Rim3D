@@ -207,6 +207,9 @@ TEST_CASE("Departments: one press sets up what a colony of its size needs and pl
     }
     // Every work type is somebody's, and everyone fights fires and goes to bed when ill.
     for (const JobSystem::WorkType& type : sim->jobs().workTypes()) {
+        if (type.needsRole) {
+            continue;  // the concubine role's work, hers alone
+        }
         const std::vector<Entity> people = d.people();
         INFO(type.defName);
         CHECK(std::any_of(people.begin(), people.end(), [&](Entity p) { return deptPriority(*sim, p, type.defName.c_str()) > 0; }));

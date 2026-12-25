@@ -1,0 +1,121 @@
+// The kernels of LiveGasKernels.ush as compute shaders, one a permutation (ELiveGasKernel in LiveGasFire.cpp, in the same order).
+#include "/Engine/Public/Platform.ush"
+
+int3 Size;
+int Bodies;
+int Chunks;
+int Turn;
+int Seed;
+float Cell;
+float Dt;
+float OldCell;
+float Ball;
+float Blow;
+float Way;
+float Whirl;
+float Rough;
+float Quick;
+float Dusty;
+float Scale;
+float Clock;
+float3 Low;
+float3 OldLow;
+float3 Heart;
+float3 Ring;
+float3 Wind;
+float3 Sun;
+float4 JetAt;
+float4 JetWay;
+float4 BodyRows[72];
+float4 ChunkRows[32];
+
+Texture3D<float4> Walls;
+Texture3D<float4> OpenIn;
+Texture3D<float4> VelIn;
+Texture3D<float4> GasIn;
+Texture3D<float4> VelFrom;
+Texture3D<float4> GasFrom;
+Texture3D<float4> VelOn;
+Texture3D<float4> GasOn;
+Texture3D<float4> VelBack;
+Texture3D<float4> GasBack;
+Texture3D<float4> CurlIn;
+Texture3D<float4> WantIn;
+Texture3D<float4> LampIn;
+StructuredBuffer<uint> WallBytes;
+SamplerState Between;
+RWTexture3D<float4> OutA;
+RWTexture3D<float4> OutB;
+RWTexture3D<float> OutR;
+RWTexture3D<float> Press;
+
+#define BodyA(i) BodyRows[(i) * 3]
+#define BodyB(i) BodyRows[(i) * 3 + 1]
+#define BodyC(i) BodyRows[(i) * 3 + 2]
+#define ChunkA(i) ChunkRows[(i) * 2]
+#define ChunkB(i) ChunkRows[(i) * 2 + 1]
+#define GET(t, p) t[p]
+#define TAP(t, q) t.SampleLevel(Between, ((q) + 0.5) / LIVEGAS_CELLS, 0)
+#define TAPL(t, q) t.SampleLevel(Between, ((q) + 0.5) / (LIVEGAS_CELLS / 4.0), 0)
+#define PUT(t, p, v) t[p] = (v)
+#define GETP(p) Press[p]
+#define PUTP(p, v) Press[p] = (v)
+#define OUT(t) out t
+
+#include "/Plugin/LiveGas/Private/LiveGasKernels.ush"
+
+// What the game says is solid, a byte a cell, as a texture.
+void KWalls(int3 p)
+{
+	uint i = uint(p.x + Size.x * (p.y + Size.y * p.z));
+	uint b = (WallBytes[i >> 2u] >> ((i & 3u) * 8u)) & 255u;
+	OutR[p] = b > 127u ? 1.0 : 0.0;
+}
+
+#if LIVEGAS_WHICH == 0
+#define LIVEGAS_KERNEL KOpen
+#elif LIVEGAS_WHICH == 1
+#define LIVEGAS_KERNEL KOpenDown
+#elif LIVEGAS_WHICH == 2
+#define LIVEGAS_KERNEL KLight
+#elif LIVEGAS_WHICH == 3
+#define LIVEGAS_KERNEL KAgain
+#elif LIVEGAS_WHICH == 4
+#define LIVEGAS_KERNEL KCarry
+#elif LIVEGAS_WHICH == 5
+#define LIVEGAS_KERNEL KPutRight
+#elif LIVEGAS_WHICH == 6
+#define LIVEGAS_KERNEL KCurl
+#elif LIVEGAS_WHICH == 7
+#define LIVEGAS_KERNEL KBurn
+#elif LIVEGAS_WHICH == 8
+#define LIVEGAS_KERNEL KWant
+#elif LIVEGAS_WHICH == 9
+#define LIVEGAS_KERNEL KSmooth
+#elif LIVEGAS_WHICH == 10
+#define LIVEGAS_KERNEL KLeft
+#elif LIVEGAS_WHICH == 11
+#define LIVEGAS_KERNEL KDown
+#elif LIVEGAS_WHICH == 12
+#define LIVEGAS_KERNEL KUp
+#elif LIVEGAS_WHICH == 13
+#define LIVEGAS_KERNEL KSettle
+#elif LIVEGAS_WHICH == 14
+#define LIVEGAS_KERNEL KLamp
+#elif LIVEGAS_WHICH == 15
+#define LIVEGAS_KERNEL KGlow
+#elif LIVEGAS_WHICH == 16
+#define LIVEGAS_KERNEL KShow
+#elif LIVEGAS_WHICH == 17
+#define LIVEGAS_KERNEL KWalls
+#elif LIVEGAS_WHICH == 18
+#define LIVEGAS_KERNEL KStill
+#elif LIVEGAS_WHICH == 19
+#define LIVEGAS_KERNEL KCold
+#endif
+
+[numthreads(8, 8, 4)]
+void MainCS(uint3 Id : SV_DispatchThreadID)
+{
+	LIVEGAS_KERNEL(int3(Id));
+}

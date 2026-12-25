@@ -4,8 +4,10 @@
 
 #include "AnimationRuntime.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
@@ -25,6 +27,8 @@ namespace
 		TEXT("1 draws the body's hair collision capsules (green) and the hair strands (yellow) on MakeHuman characters."), ECVF_Default);
 	TAutoConsoleVariable<int32> GMakeHumanHandIK(TEXT("Pawns.MakeHumanHandIK"), 1,
 		TEXT("1 lets the creator's weapons put the left hand on a two-handed hilt (two-bone IK, off until asked for); read when a character's animation starts."), ECVF_Default);
+	TAutoConsoleVariable<int32> GMakeHumanBodyClear(TEXT("Pawns.BodyClear"), 1,
+		TEXT("1: every arm is kept out of its own body (torso, head, hips, thighs, breasts, a worn pack) after its animation (sneed 2026-12-10). 0 off."));
 	TAutoConsoleVariable<int32> GMakeHumanArmLimits(TEXT("Pawns.ArmLimits"), 1,
 		TEXT("1 keeps every solved arm inside human joint limits (forearm twist, wrist bend); 0 lets the hand take any turn its goal asks."), ECVF_Default);
 	TAutoConsoleVariable<int32> GMakeHumanUnclip(TEXT("Pawns.Unclip"), 1,
@@ -250,6 +254,15 @@ void FMakeHumanTailNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		Index.Add(Bone.GetCompactPoseIndex(Container));
 		Original.Add(Output.Pose.GetComponentSpaceTransform(Index.Last()));
 	}
+	if (Bind.Num() == Original.Num())
+	{
+		// A kin's tail is longer than this body's bones reach: they go where its own mesh has them.
+		const FTransform First = Original[0];
+		for (int32 i = 0; i < Original.Num(); ++i)
+		{
+			Original[i] = Bind[i] * First;
+		}
+	}
 	// Each joint turns about the component's up axis: a wave running down the tail, plus the turn's swing.
 	FQuat Total = FQuat::Identity;
 	FVector Joint = Original.IsEmpty() ? FVector::ZeroVector : Original[0].GetLocation();
@@ -268,12 +281,159 @@ void FMakeHumanTailNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		// Down behind the legs when it is low or afraid, held higher while it wags; most in the first half.
 		const float Down = (Low * 13.0f - Wag * 3.0f) * FMath::Clamp(1.5f - Along, 0.0f, 1.0f) * FMath::Clamp(Amount, 0.0f, 1.0f);
 		Total = FQuat(FVector::UpVector, FMath::DegreesToRadians(Angle)) * Total * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Down));
+		if (Flight > 0.0f && i < colony::kFlightTailLinks && Index.Num() > 1)
+		{
+			// The way this bone lies in the clip, turned onto the way it streams.
+			const int32 From = FMath::Min(i, Index.Num() - 2);
+			const FVector Lies = (Original[From + 1].GetLocation() - Original[From].GetLocation()).GetSafeNormal();
+			Total = FQuat::Slerp(Total, FQuat::FindBetweenNormals(Lies, FlightWay[i]), Flight).GetNormalized();
+		}
 		FTransform Moved = Original[i];
 		Moved.SetLocation(Joint);
 		Moved.SetRotation((Total * Original[i].GetRotation()).GetNormalized());
 		OutBoneTransforms.Add(FBoneTransform(Index[i], Moved));
 	}
 	LargestAngle = FMath::Max(LargestAngle, FMath::Abs(TipAngle));
+	LayDown(Output, Component, Dt, OutBoneTransforms);
+}
+
+void FMakeHumanTailNode::LayDown(FComponentSpacePoseContext& Output, const FTransform& Component, float Dt, TArray<FBoneTransform>& Tail)
+{
+	bLaid = false;
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	const FReferenceSkeleton& Ref = Container.GetReferenceSkeleton();
+	const auto Joint = [&](const TCHAR* Name, FVector& Out)
+	{
+		const int32 Bone = Ref.FindBoneIndex(FName(Name));
+		const FCompactPoseBoneIndex Compact = Bone == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Bone));
+		if (!Compact.IsValid())
+		{
+			return false;
+		}
+		Out = Output.Pose.GetComponentSpaceTransform(Compact).GetLocation();
+		return true;
+	};
+	FVector Pelvis, Chest, Hip[2], Knee[2], Ankle[2];
+	if (!Rest.bOn || Tail.Num() != colony::kTailBones || !Joint(TEXT("pelvis"), Pelvis) || !Joint(TEXT("spine_03"), Chest) || !Joint(TEXT("thigh_l"), Hip[0]) ||
+		!Joint(TEXT("thigh_r"), Hip[1]) || !Joint(TEXT("calf_l"), Knee[0]) || !Joint(TEXT("calf_r"), Knee[1]) || !Joint(TEXT("foot_l"), Ankle[0]) || !Joint(TEXT("foot_r"), Ankle[1]))
+	{
+		bLaidStarted = false;
+		return;
+	}
+	// The rule's frame (RestPose.h): x to a sitter's left, y behind, z up, metres.
+	const auto Into = [&](const FVector& P)
+	{
+		const FVector L = Rest.Frame.InverseTransformPositionNoScale(Component.TransformPosition(P));
+		return colony::PoseVec{static_cast<float>(-L.Y * 0.01), static_cast<float>(-L.X * 0.01), static_cast<float>(L.Z * 0.01)};
+	};
+	const auto Back = [&](const colony::PoseVec& P)
+	{
+		return Component.InverseTransformPosition(Rest.Frame.TransformPositionNoScale(FVector(-P.y, -P.x, P.z) * 100.0));
+	};
+	if (!bLaidStarted)
+	{
+		Laid.start(Rest.Seed);
+		Sway.start(Rest.Seed);
+		bLaidStarted = true;
+	}
+	else if (!Rest.Frame.Equals(LastFrame, 0.01))
+	{
+		// The tail stays where it is in the world: what lies on the ground as its owner walks and turns, all of it with another chair, or
+		// none any more.
+		const FVector Left = Rest.Frame.InverseTransformVectorNoScale(LastFrame.TransformVectorNoScale(FVector(0.0, -1.0, 0.0)));
+		const float Half = 0.5f * static_cast<float>(FMath::Atan2(-Left.X, -Left.Y));
+		const FVector Was = Rest.Frame.InverseTransformPositionNoScale(LastFrame.GetLocation()) * 0.01;
+		const colony::PoseTurn Turned{0.0f, 0.0f, FMath::Sin(Half), FMath::Cos(Half)};
+		const colony::PoseVec Moved{static_cast<float>(-Was.Y), static_cast<float>(-Was.X), static_cast<float>(Was.Z)};
+		Sway.carry(Turned, Moved);
+		if (Rest.bFixed || bLastFixed)
+		{
+			Laid.carry(Turned, Moved);
+		}
+	}
+	LastFrame = Rest.Frame;
+	bLastFixed = Rest.bFixed;
+	colony::TailBody Body;
+	Body.pelvis = Into(Pelvis);
+	Body.chest = Into(Chest);
+	for (size_t Side = 0; Side < 2; ++Side)
+	{
+		Body.hip[Side] = Into(Hip[Side]);
+		Body.knee[Side] = Into(Knee[Side]);
+		Body.ankle[Side] = Into(Ankle[Side]);
+	}
+	std::array<FVector, colony::kTailPoints> Before;
+	for (int32 I = 0; I < colony::kTailPoints; ++I)
+	{
+		const auto Slot = static_cast<size_t>(I);
+		Before[Slot] = I < colony::kTailBones ? Tail[I].Transform.GetLocation() : Tail.Last().Transform.TransformPosition(Rest.End);
+		Body.tail[Slot] = Into(Before[Slot]);
+	}
+	Body.ground = Rest.Ground;
+	// On its owner's feet it hangs and sways with the steps; from there it goes to a seat, and comes back.
+	colony::TailGait Gait;
+	Gait.hangs = Rest.bHangs;
+	Gait.speed = Speed * 0.01f;
+	Gait.wag = Wag;
+	Gait.low = Low;
+	Sway.step(Gait, Rest.Shape, Rest.Rules, Dt, Body);
+	const bool bRests = Rest.bRests || (Rest.bMay && colony::TailRest::resting(Body));
+	const BodyTubes::FBody* Own = Bodies ? Bodies->Body : nullptr;
+	if (Own && (bRests || Laid.weight() > 0.0f) && static_cast<int32>(Own->Parent.size()) == Ref.GetNum())
+	{
+		const double Metres = 0.01 * Component.GetScale3D().GetAbsMax();
+		const auto Add = [&](const FVector& A, const FVector& B, double Ra, double Rb, bool bRoot)
+		{
+			const colony::PoseVec P = Into(A);
+			const colony::PoseVec Q = Into(B);
+			colony::TailBody::Part Part;
+			Part.tube = colony::unclip::Tube{{P.x, P.y, P.z}, {Q.x, Q.y, Q.z}, Ra * Metres, Rb * Metres};
+			Part.root = bRoot;
+			Body.parts.push_back(Part);
+		};
+		const std::vector<colony::unclip::BoneTube>& Tubes = Own->Rig.tubes();
+		for (size_t I = 0; I < Tubes.size(); ++I)
+		{
+			const FCompactPoseBoneIndex Compact = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Tubes[I].bone));
+			if (!Compact.IsValid())
+			{
+				continue;  // left out at this level of detail: a finger
+			}
+			const FString Name = Ref.GetBoneName(Tubes[I].bone).ToString();
+			const colony::unclip::Frame Bone = BodyTubes::FrameOf(Output.Pose.GetComponentSpaceTransform(Compact));
+			Add(BodyTubes::F(colony::unclip::toWorld(Bone, Tubes[I].tube.a)), BodyTubes::F(colony::unclip::toWorld(Bone, Tubes[I].tube.b)), Tubes[I].tube.ra, Tubes[I].tube.rb,
+				Name == TEXT("pelvis") || Name == TEXT("spine_01") || Name == TEXT("spine_02"));
+		}
+		for (const FUnclipInput::FOther& One : Bodies->Others)
+		{
+			for (const colony::unclip::Tube& Tube : One.Tubes)
+			{
+				Add(BodyTubes::F(Tube.a), BodyTubes::F(Tube.b), Tube.ra, Tube.rb, false);
+			}
+		}
+	}
+	std::array<colony::PoseVec, colony::kTailPoints> At;
+	bLaid = Laid.step(Body, Rest.Shape, Rest.Seat, bRests, Rest.bAsleep, {Rest.Room[0], Rest.Room[1]}, Rest.Rules, Dt, At);
+	if (!bLaid)
+	{
+		if (!Sway.hanging())
+		{
+			return;
+		}
+		At = Body.tail;
+	}
+	FQuat Turn = FQuat::Identity;
+	FVector From = Before[0];
+	for (int32 I = 0; I < colony::kTailBones; ++I)
+	{
+		const auto Slot = static_cast<size_t>(I);
+		const FVector Next = Back(At[Slot + 1]);
+		const FVector Was = Turn.RotateVector(Before[Slot + 1] - Before[Slot]);
+		Turn = (FQuat::FindBetweenVectors(Was, Next - From) * Turn).GetNormalized();
+		Tail[I].Transform.SetLocation(From);
+		Tail[I].Transform.SetRotation((Turn * Tail[I].Transform.GetRotation()).GetNormalized());
+		From = Next;
+	}
 }
 
 void FMakeHumanHairNode::UpdateInternal(const FAnimationUpdateContext& Context)
@@ -1167,6 +1327,10 @@ namespace
 	constexpr double MhArmOffHandFree = 0.3;
 	constexpr double MhArmShoulderFree = 0.2;
 	constexpr double MhArmSkin = 1.0;
+	// Against its own body (sneed 2026-12-10): the hand as a ball at the wrist (a share of the forearm's length, about
+	// 4 cm), and a clip only counts past this many cm (a touch is not a clip, and the fix never fights a resting arm).
+	constexpr double MhBodyHandBall = 0.15;
+	constexpr double MhBodyDeadband = 1.5;
 
 	// A bone's rest-pose transform in component space (its local rest transforms up the chain).
 	FTransform MhRefComponent(const FBoneContainer& Container, FCompactPoseBoneIndex Index)
@@ -1210,7 +1374,7 @@ namespace
 	// never past a natural fist (index 50/60 at its first two joints, the little finger 65/65), the last joint a third
 	// as much. The thumb is left as animated.
 	float MhCurlFingers(FComponentSpacePoseContext& Output, const FBoneContainer& Container, const FMakeHumanArmsNode::FArm& Arm,
-					   const FTransform& HandAnimated, const FTransform& HandSolved, const FVector& Fingers0, const FVector& Palm0, float CurlAlpha, float CurlWrap,
+					   const FTransform& HandAnimated, const FTransform& HandSolved, const FVector& Fingers0, const FVector& Palm0, float CurlAlpha, float CurlWrap, bool bFlat,
 					   TArray<FBoneTransform>& OutBoneTransforms)
 	{
 		static const double MhCurlWant[4][2] = {{50.0, 60.0}, {55.0, 65.0}, {60.0, 65.0}, {65.0, 65.0}};
@@ -1253,14 +1417,15 @@ namespace
 						continue;
 					}
 					const double Now = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(FVector::CrossProduct(From, Seg), CurlAxis), FVector::DotProduct(From, Seg)));
-					Turn = FMath::Max(0.0, FMath::Min(MhCurlWant[F][J] * CurlWrap, 85.0) - Now);
+					// Flat: straight but for the little a relaxed finger bends, whichever way it was.
+					Turn = bFlat ? (J == 0 ? 5.0 : 8.0) - Now : FMath::Max(0.0, FMath::Min(MhCurlWant[F][J] * CurlWrap, 85.0) - Now);
 				}
 				else
 				{
-					Turn = FMath::Min(Added / 3.0, 30.0);
+					Turn = FMath::Clamp(Added / 3.0, -30.0, 30.0);
 				}
 				Turn *= CurlAlpha;
-				if (Turn <= 0.01)
+				if (FMath::Abs(Turn) <= 0.01)
 				{
 					continue;
 				}
@@ -1274,7 +1439,7 @@ namespace
 				}
 			}
 			AllAdded += Added;
-			if (Added <= 0.0)
+			if (Added == 0.0)
 			{
 				continue;
 			}
@@ -1424,12 +1589,83 @@ void FMakeHumanSeatNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
 
+bool FMakeHumanFeetNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	bool bAny = false;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (!Thigh[Side].IsValidToEvaluate(RequiredBones) || !Calf[Side].IsValidToEvaluate(RequiredBones) || !Foot[Side].IsValidToEvaluate(RequiredBones))
+		{
+			return false;
+		}
+		bAny = bAny || Weight[Side] > 0.0f;
+	}
+	return bAny;
+}
+
+void FMakeHumanFeetNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Thigh[Side].Initialize(RequiredBones);
+		Calf[Side].Initialize(RequiredBones);
+		Foot[Side].Initialize(RequiredBones);
+	}
+}
+
+void FMakeHumanFeetNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Bones = Output.Pose.GetPose().GetBoneContainer();
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (Weight[Side] <= 0.0f)
+		{
+			continue;
+		}
+		const FCompactPoseBoneIndex ThighIndex = Thigh[Side].GetCompactPoseIndex(Bones);
+		const FCompactPoseBoneIndex CalfIndex = Calf[Side].GetCompactPoseIndex(Bones);
+		const FCompactPoseBoneIndex FootIndex = Foot[Side].GetCompactPoseIndex(Bones);
+		FTransform ThighT = Output.Pose.GetComponentSpaceTransform(ThighIndex);
+		FTransform CalfT = Output.Pose.GetComponentSpaceTransform(CalfIndex);
+		FTransform FootT = Output.Pose.GetComponentSpaceTransform(FootIndex);
+		const FVector Root = ThighT.GetLocation();
+		const FVector Joint = CalfT.GetLocation();
+		const FVector End = FootT.GetLocation();
+		const double Upper = FVector::Dist(Root, Joint);
+		const double Lower = FVector::Dist(Joint, End);
+		if (Upper < 1.0 || Lower < 1.0)
+		{
+			continue;
+		}
+		const FVector Goal = FMath::Lerp(End, Sole[Side] + FVector(0.0, 0.0, AnkleCm), static_cast<double>(FMath::Min(Weight[Side], 1.0f)));
+		const FVector Dir = (Goal - Root).GetSafeNormal(UE_SMALL_NUMBER, -FVector::UpVector);
+		const double Reach = FMath::Clamp(FVector::Dist(Goal, Root), FMath::Abs(Upper - Lower) + 1.0, (Upper + Lower) * 0.998);
+		FVector Pole = Knee.IsNearlyZero() ? Joint - Root : Knee;
+		Pole = Pole - Dir * FVector::DotProduct(Pole, Dir);
+		// A straight leg has no side of its own: the way its foot points.
+		Pole = Pole.GetSafeNormal(UE_SMALL_NUMBER, FVector(0.0, 1.0, 0.0));
+		const double CosA = FMath::Clamp((Upper * Upper + Reach * Reach - Lower * Lower) / (2.0 * Upper * Reach), -1.0, 1.0);
+		const FVector NewJoint = Root + Dir * (Upper * CosA) + Pole * (Upper * FMath::Sqrt(1.0 - CosA * CosA));
+		const FVector NewEnd = Root + Dir * Reach;
+		const FQuat ThighTurn = FQuat::FindBetweenNormals((Joint - Root).GetSafeNormal(), (NewJoint - Root).GetSafeNormal());
+		const FQuat CalfTurn = FQuat::FindBetweenNormals(ThighTurn.RotateVector((End - Joint).GetSafeNormal()), (NewEnd - NewJoint).GetSafeNormal());
+		ThighT.SetRotation((ThighTurn * ThighT.GetRotation()).GetNormalized());
+		CalfT.SetLocation(NewJoint);
+		CalfT.SetRotation((CalfTurn * ThighTurn * CalfT.GetRotation()).GetNormalized());
+		FootT.SetLocation(NewEnd);
+		OutBoneTransforms.Add(FBoneTransform(ThighIndex, ThighT));
+		OutBoneTransforms.Add(FBoneTransform(CalfIndex, CalfT));
+		OutBoneTransforms.Add(FBoneTransform(FootIndex, FootT));
+	}
+	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
 bool FMakeHumanArmsNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
 	bool bAny = false;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		bAny = bAny || (Arms[Side].bValid && Goals[Side].Alpha > 0.0f);
+		bAny = bAny || (Arms[Side].bValid && (Goals[Side].Alpha > 0.0f || bBodyClear));
 	}
 	return bAny;
 }
@@ -1439,6 +1675,11 @@ void FMakeHumanArmsNode::InitializeBoneReferences(const FBoneContainer& Required
 	Spine.Initialize(RequiredBones);
 	Neck.Initialize(RequiredBones);
 	Waist.Initialize(RequiredBones);
+	Head.Initialize(RequiredBones);
+	ThighL.Initialize(RequiredBones);
+	ThighR.Initialize(RequiredBones);
+	CalfL.Initialize(RequiredBones);
+	CalfR.Initialize(RequiredBones);
 	BreastL.Initialize(RequiredBones);
 	BreastR.Initialize(RequiredBones);
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -1553,6 +1794,100 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		}
 		return G.Space != EMakeHumanGoalSpace::OtherHand;
 	};
+	// The body's own tubes (torso, neck, skull, hips, thighs, breasts, worn packs) from this pose, for every arm
+	// (docs/design/weapon-hold.md "Arms clear of the body"; sneed 2026-12-10): BodyTubes[0..1] are the chest's, the
+	// breasts' come next to last, the packs' last.
+	TArray<Capsule> BodyTubes;
+	int32 BodyChestTubes = 0;
+	int32 BodyBreastFirst = INDEX_NONE;
+	BodyClipAnimated[0] = BodyClipAnimated[1] = 0.0f;
+	BodyClipFinal[0] = BodyClipFinal[1] = 0.0f;
+	BodyPushed[0] = BodyPushed[1] = 0.0f;
+	// On the short chain spine_03 is the pivot near the waist. The ribcage still goes up to the shoulders.
+	V3 ChestTop;
+	if (Spine.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
+	{
+		ChestTop = MhV(Output.Pose.GetComponentSpaceTransform(Spine.GetCompactPoseIndex(Container)).GetLocation());
+		if (Spine.BoneName == FName(TEXT("spine_03")))
+		{
+			ChestTop = mul(add(MhV(Output.Pose.GetComponentSpaceTransform(Arms[0].Upper.GetCompactPoseIndex(Container)).GetLocation()),
+				MhV(Output.Pose.GetComponentSpaceTransform(Arms[1].Upper.GetCompactPoseIndex(Container)).GetLocation())), 0.5);
+		}
+	}
+	if (bBodyClear && Arms[0].bValid && Arms[1].bValid && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) &&
+		Neck.IsValidToEvaluate(Container) && Head.IsValidToEvaluate(Container))
+	{
+		const auto At = [&Output, &Container](const FBoneReference& B) { return MhV(Output.Pose.GetComponentSpaceTransform(B.GetCompactPoseIndex(Container)).GetLocation()); };
+		BodyBones Bones;
+		Bones.waist = At(Waist);
+		Bones.chest = ChestTop;
+		Bones.neck = At(Neck);
+		Bones.head = At(Head);
+		Bones.shoulderL = At(Arms[0].Upper);
+		Bones.shoulderR = At(Arms[1].Upper);
+		Bones.bLegs = ThighL.IsValidToEvaluate(Container) && ThighR.IsValidToEvaluate(Container) && CalfL.IsValidToEvaluate(Container) &&
+			CalfR.IsValidToEvaluate(Container);
+		if (Bones.bLegs)
+		{
+			Bones.hipL = At(ThighL);
+			Bones.hipR = At(ThighR);
+			Bones.kneeL = At(CalfL);
+			Bones.kneeR = At(CalfR);
+		}
+		const double Width = length(sub(Bones.shoulderR, Bones.shoulderL));
+		const FVector Ahead = Forward.GetSafeNormal();
+		if (BreastL.IsValidToEvaluate(Container) && BreastR.IsValidToEvaluate(Container) && !Ahead.IsNearlyZero())
+		{
+			// As the gun torso's breast balls (below): sized by the shoulder width and the breasts' size, a little ahead.
+			Bones.breastRadius = 0.2 * Width * FMath::Pow(FMath::Clamp(static_cast<double>(BreastMass), 0.2, 3.0), 1.0 / 3.0);
+			Bones.breastL = add(At(BreastL), MhV(Ahead * (0.5 * Bones.breastRadius)));
+			Bones.breastR = add(At(BreastR), MhV(Ahead * (0.5 * Bones.breastRadius)));
+		}
+		Capsule Tubes[kBodyMaxCapsules];
+		const int32 Count = bodyCapsules(Bones, Tubes, kBodyMaxCapsules);
+		BodyTubes.Append(Tubes, Count);
+		BodyChestTubes = FMath::Min(2, Count);
+		if (Bones.breastRadius > 0.0 && Count >= 2)
+		{
+			BodyBreastFirst = Count - 2;
+		}
+		for (const FBodyProp& Prop : BodyProps)
+		{
+			FBoneReference PropBone;
+			PropBone.BoneName = Prop.Bone;
+			if (PropBone.Initialize(Container) && PropBone.IsValidToEvaluate(Container))
+			{
+				FTransform BoneCS = Output.Pose.GetComponentSpaceTransform(PropBone.GetCompactPoseIndex(Container));
+				BoneCS.SetScale3D(FVector::OneVector);
+				BodyTubes.Add(Capsule{MhV(BoneCS.TransformPosition(Prop.Local.A)), MhV(BoneCS.TransformPosition(Prop.Local.B)), static_cast<double>(Prop.Local.Radius)});
+			}
+		}
+	}
+	// The body's tubes against one arm (its own thickness from its bones' lengths, as against a weapon below).
+	const auto BodyObstaclesFor = [&BodyTubes](double UpperLen, double LowerLen, bool bRight)
+	{
+		ArmObstacles Body;
+		Body.items = BodyTubes.GetData();
+		Body.count = BodyTubes.Num();
+		Body.upperRadius = UpperLen * MhArmUpperThick;
+		Body.lowerRadius = LowerLen * MhArmLowerThick;
+		Body.handFree = LowerLen * (bRight ? MhArmMainHandFree : MhArmOffHandFree);
+		Body.shoulderFree = UpperLen * MhArmShoulderFree;
+		Body.skin = MhArmSkin;
+		return Body;
+	};
+	const auto BodyHandBall = [](double LowerLen) { return LowerLen * MhBodyHandBall; };
+	FVector BodyAnimS[2], BodyAnimE[2], BodyAnimW[2];
+	for (int32 Side = 0; Side < 2 && BodyTubes.Num() > 0; ++Side)
+	{
+		const FArm& A = Arms[Side];
+		BodyAnimS[Side] = Output.Pose.GetComponentSpaceTransform(A.Upper.GetCompactPoseIndex(Container)).GetLocation();
+		BodyAnimE[Side] = Output.Pose.GetComponentSpaceTransform(A.Lower.GetCompactPoseIndex(Container)).GetLocation();
+		BodyAnimW[Side] = Output.Pose.GetComponentSpaceTransform(A.Hand.GetCompactPoseIndex(Container)).GetLocation();
+		const double U = FVector::Dist(BodyAnimS[Side], BodyAnimE[Side]), L = FVector::Dist(BodyAnimE[Side], BodyAnimW[Side]);
+		BodyClipAnimated[Side] = static_cast<float>(bodyClip(MhV(BodyAnimS[Side]), MhV(BodyAnimE[Side]), MhV(BodyAnimW[Side]),
+			BodyObstaclesFor(U, L, Side == 1), BodyHandBall(L)));
+	}
 	// The held weapon's shape in component space (from the goal that carries it, the main hand's), so both elbows swing
 	// round it rather than through it (docs/design/weapon-hold.md, "Arms clear of the gun"; sneed 2026-11-30).
 	TArray<Capsule> WeaponShape;
@@ -1585,7 +1920,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	const bool bClearAny = (Goals[0].bClearTorso && Goals[0].Alpha > 0.0f) || (Goals[1].bClearTorso && Goals[1].Alpha > 0.0f);
 	if ((WeaponShape.Num() > 0 || bClearAny) && Spine.IsValidToEvaluate(Container) && Waist.IsValidToEvaluate(Container) && Arms[0].bValid && Arms[1].bValid)
 	{
-		const FVector Top = Output.Pose.GetComponentSpaceTransform(Spine.GetCompactPoseIndex(Container)).GetLocation();
+		const FVector Top = MhF(ChestTop);
 		const FVector Bottom = Output.Pose.GetComponentSpaceTransform(Waist.GetCompactPoseIndex(Container)).GetLocation();
 		const FVector ShoulderL = Output.Pose.GetComponentSpaceTransform(Arms[0].Upper.GetCompactPoseIndex(Container)).GetLocation();
 		const FVector ShoulderR = Output.Pose.GetComponentSpaceTransform(Arms[1].Upper.GetCompactPoseIndex(Container)).GetLocation();
@@ -1687,6 +2022,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	};
 	FQuat ChestQuat = FQuat::Identity;
 	FVector ChestPivot = FVector::ZeroVector;
+	const float PreviousChest = ChestTurn;
 	ChestTurn = 0.0f;
 	const FVector UpAxis = Up.GetSafeNormal();
 	if (Spine.IsValidToEvaluate(Container) && !UpAxis.IsNearlyZero())
@@ -1728,7 +2064,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 				if (bChestUse[Side])
 				{
 					const double D = FVector::Dist(ChestPivot + Q.RotateVector(ChestShoulder[Side] - ChestPivot), ChestGoal[Side]);
-					Cost += FMath::Max(0.0, D - ChestReach[Side]) + FMath::Max(0.0, ChestNear[Side] - D);
+					const double ReachWeight = Goals[Side].bWeaponGrip ? Goals[Side].Alpha : 1.0;
+					Cost += ReachWeight * (FMath::Max(0.0, D - ChestReach[Side]) + FMath::Max(0.0, ChestNear[Side] - D));
 				}
 			}
 			return Cost;
@@ -1746,10 +2083,16 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 					BestCost = Cost;
 				}
 			}
-			if (FMath::Abs(Best) > 1e-4)
+			// A shallow minimum can switch sides while raising a pole. Turn towards it, even on the
+			// way back to zero. A loose arm or an unrelated reach never inherits this turn.
+			ChestTurn = static_cast<float>(FMath::RadiansToDegrees(Best * ChestAlpha));
+			if ((Goals[0].bWeaponGrip && Goals[0].Alpha > 0.0f) || (Goals[1].bWeaponGrip && Goals[1].Alpha > 0.0f))
 			{
-				ChestQuat = FQuat(UpAxis, Best * ChestAlpha);
-				ChestTurn = static_cast<float>(FMath::RadiansToDegrees(Best * ChestAlpha));
+				ChestTurn = FMath::FInterpConstantTo(PreviousChest, ChestTurn, GripDelta, 300.0f);
+			}
+			if (FMath::Abs(ChestTurn) > 0.001f)
+			{
+				ChestQuat = FQuat(UpAxis, FMath::DegreesToRadians(ChestTurn));
 				OutBoneTransforms.Add(FBoneTransform(SpineI, FTransform((ChestQuat * SpineT.GetRotation()).GetNormalized(), ChestPivot, SpineT.GetScale3D())));
 				if (Neck.IsValidToEvaluate(Container))
 				{
@@ -1774,6 +2117,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		const FMakeHumanHandGoal& Goal = Goals[Side];
 		FArm& Arm = Arms[Side];
 		const float GoalAlpha = FMath::Clamp(Goal.Alpha, 0.0f, 1.0f);
+		const bool bContinueGrip = Arm.bHeldLastFrame && Goal.bWeaponGrip;
+		Arm.bHeldLastFrame = Arm.bValid && GoalAlpha > 0.0f && Goal.bWeaponGrip;
 		if (!Arm.bValid || GoalAlpha <= 0.0f)
 		{
 			continue;
@@ -1902,7 +2247,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			const double Over = FVector::Dist(UpperT.GetLocation(), Target.GetLocation()) - MaxReach;
 			FTransform OtherGoal;
 			const int32 Other = 1 - Side;
-			if (Side == Order[1] && Over > 0.0 && Arms[Other].bValid && Goals[Other].Alpha > 0.0f && GoalInComponent(Goals[Other], OtherGoal))
+			if (!Goal.bFixedGrip && Side == Order[1] && Over > 0.0 && Arms[Other].bValid && Goals[Other].Alpha > 0.0f && GoalInComponent(Goals[Other], OtherGoal))
 			{
 				const FVector Along = OtherGoal.GetLocation() - Target.GetLocation();
 				const FVector Way = Along.GetSafeNormal();
@@ -1944,13 +2289,33 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		// The arm's flesh against the weapon: the upper arm's and forearm's thickness from their lengths; the forearm's
 		// end at the wrist rests on the grip it holds, and the top of the upper arm is the shoulder's ball, which a butt
 		// in the shoulder pocket touches.
+		// With the body's own tubes (each its own group when the weapon's come in groups): the chest and breasts only where
+		// the gun torso isn't there already (its round tube is tuned for the holds).
+		TArray<Capsule> ArmTubes = WeaponShape;
+		TArray<ObstacleGroup> ArmGroups = WeaponGroups;
+		{
+			const bool bGunTorso = ClearRadius > 1.0 && WeaponShape.Num() > 0;
+			for (int32 i = 0; i < BodyTubes.Num(); ++i)
+			{
+				const bool bChestOrBreast = i < BodyChestTubes || (BodyBreastFirst != INDEX_NONE && i >= BodyBreastFirst && i < BodyBreastFirst + 2);
+				if (bGunTorso && bChestOrBreast)
+				{
+					continue;
+				}
+				if (ArmGroups.Num() > 0)
+				{
+					ArmGroups.Add(ObstacleGroup{BodyTubes[i], ArmTubes.Num(), 1});
+				}
+				ArmTubes.Add(BodyTubes[i]);
+			}
+		}
 		ArmObstacles Shape;
-		Shape.items = WeaponShape.GetData();
-		Shape.count = WeaponShape.Num();
-		Shape.groups = WeaponGroups.GetData();
-		Shape.groupCount = WeaponGroups.Num();
+		Shape.items = ArmTubes.GetData();
+		Shape.count = ArmTubes.Num();
+		Shape.groups = ArmGroups.GetData();
+		Shape.groupCount = ArmGroups.Num();
 		ClipTubes[Side] = Shape.count;
-		if (Shape.count > 0)
+		if (WeaponShape.Num() > 0)
 		{
 			ClipFirstTube = MhF(WeaponShape[0].a);
 		}
@@ -1973,7 +2338,17 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		}
 		else
 		{
-			Pole = naturalPole(MhV(S), MhV(Target.GetLocation()), BodyUp, BodyForward, BodyRight, bRight);
+			const auto GripPole = [&](const FVector& Wrist)
+			{
+				const V3 Natural = naturalPole(MhV(S), MhV(Wrist), BodyUp, BodyForward, BodyRight, bRight);
+				if (Goal.TuckWeight <= 0.0f)
+				{
+					return Natural;
+				}
+				const V3 Tucked = normal(MhV(Goal.ElbowPoint - (S + Wrist) * 0.5));
+				return normal(add(mul(Natural, 1.0 - Goal.TuckWeight), mul(Tucked, Goal.TuckWeight)));
+			};
+			Pole = GripPole(Target.GetLocation());
 			// A grip that sets the hand's turn swings the elbow round to where the wrist can take it (a rifle's grip
 			// hand lifts its elbow out to the side) rather than bending the wrist past its range.
 			// A hand round a round shaft (a support hand under a fore-end, on a spear's shaft) may also turn about it, up
@@ -2002,7 +2377,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 					}
 					const FQuat RolledRot = Rolled.GetRotation();
 					const SwivelChoice Swing = chooseSwivel(MhV(S), UpperLen, LowerLen, MhV(Rolled.GetLocation()),
-						naturalPole(MhV(S), MhV(Rolled.GetLocation()), BodyUp, BodyForward, BodyRight, bRight),
+						GripPole(Rolled.GetLocation()),
 						HandFrame{MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Fingers0))), MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Palm0)))},
 						BodyUp, BodyForward, BodyRight, bRight, Human, Arm.NeutralFlex, Arm.NeutralDeviation, 100.0, Arm.LastSwivel, Shape);
 					const double Cost = Swing.excess * 4.0 + Swing.clip * kArmClipCost + FMath::Abs(Swing.swivel) * 0.1 +
@@ -2022,6 +2397,15 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 					FingersWant = WantRot.RotateVector(AnimatedInv.RotateVector(Fingers0));
 					PalmWant = WantRot.RotateVector(AnimatedInv.RotateVector(Palm0));
 					GoalCS[Side] = Target;
+				}
+				// Two clear bend planes can trade places in a single frame. Travel around the
+				// shoulder-wrist line to the new one, so the wrist stays on the moving grip.
+				if (bContinueGrip)
+				{
+					const double TurnStep = 600.0 * GripDelta;
+					Best.swivel = FMath::Clamp(Best.swivel, Arm.LastSwivel - TurnStep, Arm.LastSwivel + TurnStep);
+					const V3 GripAxis = normal(sub(MhV(Target.GetLocation()), MhV(S)));
+					Best.pole = rotate(GripPole(Target.GetLocation()), GripAxis, Best.swivel);
 				}
 				Pole = Best.pole;
 				Swivel[Side] = static_cast<float>(Best.swivel);
@@ -2163,14 +2547,90 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		OutBoneTransforms.Add(FBoneTransform(HandI, FTransform(HandB, WB, HandT.GetScale3D())));
 		FinalHand[Side] = FTransform(HandB, WB);
 		CurlAdded[Side] = 0.0f;
-		if (Goal.bCurl && bHandFrame)
+		if ((Goal.bCurl || Goal.bFlatHand) && bHandFrame)
 		{
-			CurlAdded[Side] = MhCurlFingers(Output, Container, Arm, HandAnimated, FTransform(HandB, WB, HandT.GetScale3D()), Fingers0, Palm0, GoalAlpha, Goal.CurlWrap, OutBoneTransforms);
+			CurlAdded[Side] = MhCurlFingers(Output, Container, Arm, HandAnimated, FTransform(HandB, WB, HandT.GetScale3D()), Fingers0, Palm0, GoalAlpha, Goal.CurlWrap, Goal.bFlatHand, OutBoneTransforms);
 		}
 		bFinal[Side] = true;
 		ShortBy[Side] = static_cast<float>(Solve.shortBy);
 		bSolved[Side] = true;
 		SolvedAlpha[Side] = GoalAlpha;
+		if (BodyTubes.Num() > 0)
+		{
+			BodyClipFinal[Side] = static_cast<float>(bodyClip(MhV(S), MhV(EB), MhV(WB), BodyObstaclesFor(UpperLen, LowerLen, bRight), BodyHandBall(LowerLen)));
+		}
+	}
+	// Arms with no goal this pose (most clips' arms): kept out of the body as animated (docs/design/weapon-hold.md "Arms
+	// clear of the body"). Left exactly as the clip has them unless they sink in past the deadband; then the elbow swings
+	// round the shoulder-wrist line (the hand, and anything in it, stays where the clip put it), or failing that the hand
+	// comes out. The swing eases back over frames once the clip clears.
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		FArm& Arm = Arms[Side];
+		if (bSolved[Side] || !Arm.bValid || BodyTubes.Num() == 0)
+		{
+			if (!bSolved[Side])
+			{
+				BodySwivel[Side] = 0.0f;
+			}
+			continue;
+		}
+		const bool bRight = Side == 1;
+		const FCompactPoseBoneIndex UpperI = Arm.Upper.GetCompactPoseIndex(Container);
+		const FCompactPoseBoneIndex LowerI = Arm.Lower.GetCompactPoseIndex(Container);
+		const FCompactPoseBoneIndex HandI = Arm.Hand.GetCompactPoseIndex(Container);
+		FTransform UpperT = Output.Pose.GetComponentSpaceTransform(UpperI);
+		FTransform LowerT = Output.Pose.GetComponentSpaceTransform(LowerI);
+		FTransform HandT = Output.Pose.GetComponentSpaceTransform(HandI);
+		ChestCarry(UpperT);
+		ChestCarry(LowerT);
+		ChestCarry(HandT);
+		const FVector S = UpperT.GetLocation(), E0 = LowerT.GetLocation(), W0 = HandT.GetLocation();
+		const double UpperLen = FVector::Dist(S, E0), LowerLen = FVector::Dist(E0, W0);
+		if (UpperLen < 1.0 || LowerLen < 1.0)
+		{
+			continue;
+		}
+		const BodyClear Fix = clearArmOfBody(MhV(S), MhV(E0), MhV(W0), BodyObstaclesFor(UpperLen, LowerLen, bRight), BodySwivel[Side],
+			BodyHandBall(LowerLen), MhBodyDeadband);
+		BodySwivel[Side] = static_cast<float>(Fix.swivel);
+		BodyClipFinal[Side] = static_cast<float>(Fix.clipAfter);
+		BodyPushed[Side] = static_cast<float>(Fix.pushed);
+		if (!Fix.changed)
+		{
+			continue;
+		}
+		const FVector E1 = MhF(Fix.elbow), W1 = MhF(Fix.wrist);
+		FQuat UpperRot, LowerRot;
+		if (Fix.pushed <= 1e-3)
+		{
+			// A pure swing: the whole arm turns rigidly about the shoulder-wrist line (the forearm's twist unchanged).
+			const FVector Axis = (W0 - S).GetSafeNormal();
+			const FVector From = (E0 - S) - Axis * FVector::DotProduct(E0 - S, Axis);
+			const FVector To = (E1 - S) - Axis * FVector::DotProduct(E1 - S, Axis);
+			if (Axis.IsNearlyZero() || From.IsNearlyZero() || To.IsNearlyZero())
+			{
+				continue;
+			}
+			const double Angle = FMath::Atan2(FVector::DotProduct(FVector::CrossProduct(From, To), Axis), FVector::DotProduct(From, To));
+			const FQuat Q(Axis, Angle);
+			UpperRot = (Q * UpperT.GetRotation()).GetNormalized();
+			LowerRot = (Q * LowerT.GetRotation()).GetNormalized();
+		}
+		else
+		{
+			const FVector U0 = (E0 - S).GetSafeNormal(), L0 = (W0 - E0).GetSafeNormal();
+			const FVector U1 = (E1 - S).GetSafeNormal(), L1 = (W1 - E1).GetSafeNormal();
+			const FQuat R1 = FQuat::FindBetweenNormals(U0, U1);
+			UpperRot = (R1 * UpperT.GetRotation()).GetNormalized();
+			LowerRot = (FQuat::FindBetweenNormals(R1.RotateVector(L0).GetSafeNormal(), L1) * R1 * LowerT.GetRotation()).GetNormalized();
+		}
+		// Rebuilt down the chain so the bones keep their lengths; the hand keeps its turn (a weapon in it doesn't swing).
+		const FVector EB = S + UpperRot.RotateVector(UpperT.GetRotation().UnrotateVector(E0 - S));
+		const FVector WB = EB + LowerRot.RotateVector(LowerT.GetRotation().UnrotateVector(W0 - E0));
+		OutBoneTransforms.Add(FBoneTransform(UpperI, FTransform(UpperRot, S, UpperT.GetScale3D())));
+		OutBoneTransforms.Add(FBoneTransform(LowerI, FTransform(LowerRot, EB, LowerT.GetScale3D())));
+		OutBoneTransforms.Add(FBoneTransform(HandI, FTransform(HandT.GetRotation(), WB, HandT.GetScale3D())));
 	}
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
@@ -2211,7 +2671,7 @@ void UMakeHumanAnimInstance::SetRightHandReach(float Alpha, const FVector& InTar
 	HandGoals[1] = Goal;
 }
 
-void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow)
+void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow, bool bFlatHand)
 {
 	FMakeHumanHandGoal& Goal = PairHandGoals[bRight ? 1 : 0];
 	Goal = FMakeHumanHandGoal();
@@ -2239,6 +2699,7 @@ void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector
 	Goal.Target = FTransform(C.InverseTransformRotation(Hand).GetNormalized(), C.InverseTransformPosition(Wrist));
 	Goal.bRotation = true;
 	Goal.Pole = C.InverseTransformVectorNoScale(Elbow).GetSafeNormal();
+	Goal.bFlatHand = bFlatHand;
 }
 
 void UMakeHumanAnimInstance::SetRightHandClear(float Alpha)
@@ -2298,6 +2759,17 @@ bool UMakeHumanAnimInstance::GetArmClip(bool bRight, float& OutClip, float& OutN
 float UMakeHumanAnimInstance::GetSolvedAlpha(bool bRight) const
 {
 	return GetProxyOnGameThread<FMakeHumanAnimProxy>().ArmsIK.SolvedAlpha[bRight ? 1 : 0];
+}
+
+bool UMakeHumanAnimInstance::GetBodyClip(bool bRight, float& OutAnimated, float& OutFinal, float& OutSwivel, float& OutPushed) const
+{
+	const FMakeHumanArmsNode& Node = GetProxyOnGameThread<FMakeHumanAnimProxy>().ArmsIK;
+	const int32 Side = bRight ? 1 : 0;
+	OutAnimated = Node.BodyClipAnimated[Side];
+	OutFinal = Node.BodyClipFinal[Side];
+	OutSwivel = Node.BodySwivel[Side];
+	OutPushed = Node.BodyPushed[Side];
+	return Node.bBodyClear;
 }
 
 bool UMakeHumanAnimInstance::GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const
@@ -2392,9 +2864,15 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 				}
 			}
 		}
-		ArmsIK.Spine.BoneName = FName(TEXT("spine_05"));
+		// The creator bodies end at spine_03. Without a chest, the reach turn and body obstacles both switch off.
+		ArmsIK.Spine.BoneName = Asset->GetRefSkeleton().FindBoneIndex(TEXT("spine_05")) != INDEX_NONE ? FName(TEXT("spine_05")) : FName(TEXT("spine_03"));
 		ArmsIK.Waist.BoneName = FName(TEXT("spine_01"));
 		ArmsIK.Neck.BoneName = FName(TEXT("neck_01"));
+		ArmsIK.Head.BoneName = FName(TEXT("head"));
+		ArmsIK.ThighL.BoneName = FName(TEXT("thigh_l"));
+		ArmsIK.ThighR.BoneName = FName(TEXT("thigh_r"));
+		ArmsIK.CalfL.BoneName = FName(TEXT("calf_l"));
+		ArmsIK.CalfR.BoneName = FName(TEXT("calf_r"));
 		ArmsIK.BreastL.BoneName = FName(TEXT("breast_l"));
 		ArmsIK.BreastR.BoneName = FName(TEXT("breast_r"));
 		ArmsIK.Alpha = 1.0f;
@@ -2456,6 +2934,9 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			Seat.Thigh[Side].BoneName = FName(*FString::Printf(TEXT("thigh_%s"), S));
 			Seat.Calf[Side].BoneName = FName(*FString::Printf(TEXT("calf_%s"), S));
 			Seat.Foot[Side].BoneName = FName(*FString::Printf(TEXT("foot_%s"), S));
+			Feet.Thigh[Side].BoneName = Seat.Thigh[Side].BoneName;
+			Feet.Calf[Side].BoneName = Seat.Calf[Side].BoneName;
+			Feet.Foot[Side].BoneName = Seat.Foot[Side].BoneName;
 		}
 		const auto RefCS = [&Ref](FName Bone) -> FVector
 		{
@@ -2471,6 +2952,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		Seat.AnkleCm = static_cast<float>(FMath::Clamp(Ankle, 3.0, 20.0));
 		Seat.HipAboveCm = static_cast<float>(FMath::Clamp((HipZ - Ankle) * 0.11, 5.0, 14.0));
 		Seat.Alpha = 1.0f;
+		Feet.AnkleCm = Seat.AnkleCm;
+		Feet.Alpha = 1.0f;
 	}
 	// The head's tip towards a partner (FMakeHumanNeckNode): off until one is near.
 	const bool bNeckBones = Asset && Asset->GetRefSkeleton().FindBoneIndex(TEXT("neck_01")) != INDEX_NONE && Asset->GetRefSkeleton().FindBoneIndex(TEXT("head")) != INDEX_NONE;
@@ -2503,6 +2986,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		{
 			Seat.ComponentPose.SetLinkNode(Previous);
 			Previous = &Seat;
+			Feet.ComponentPose.SetLinkNode(Previous);
+			Previous = &Feet;
 		}
 		if (bNeckBones)
 		{
@@ -2513,6 +2998,12 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		{
 			ArmsIK.ComponentPose.SetLinkNode(Previous);
 			Previous = &ArmsIK;
+		}
+		if (Asset && Casting.Setup(Asset->GetRefSkeleton()))
+		{
+			Casting.Alpha = 1.0f;
+			Casting.ComponentPose.SetLinkNode(Previous);
+			Previous = &Casting;
 		}
 		if (bHandIK && bSeatBones)
 		{
@@ -2594,6 +3085,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		Suit.ClawBehindCm = MakeHuman->ClawBehindCm;
 		Seat.SoleCm = 100.0f * Suit.Suit.sole;
 		ArmsIK.SolvedAlpha[0] = ArmsIK.SolvedAlpha[1] = 0.0f;  // the node isn't run at all without a goal
+		ArmsIK.GripDelta = FMath::Clamp(DeltaSeconds, 0.0f, 0.05f);
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		for (int32 Side = 0; Side < 2; ++Side)
@@ -2615,6 +3107,17 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 			Flight.Pose = MakeHuman->FlightPose;
 			ArmsIK.Goals[0].Alpha *= 1.0f - Flight.Alpha;
 			ArmsIK.Goals[1].Alpha *= 1.0f - Flight.Alpha;
+		}
+		// Feet that belong somewhere: the spots into component space.
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const USkeletalMeshComponent* FeetBody = MakeHuman->bSeat ? nullptr : MakeHuman->GetSkelMeshComponent();
+			Feet.Weight[Side] = FeetBody ? MakeHuman->FootGoalWeight[Side] : 0.0f;
+			if (Feet.Weight[Side] > 0.0f)
+			{
+				Feet.Sole[Side] = FeetBody->GetComponentTransform().InverseTransformPosition(MakeHuman->FootGoalSole[Side]);
+				Feet.Knee = FeetBody->GetComponentTransform().InverseTransformVectorNoScale(MakeHuman->FootGoalKnee).GetSafeNormal();
+			}
 		}
 		// Astride a seat: the saddle and pads into component space, and both hands on the grips (the torso bows to reach).
 		Seat.bOn = false;
@@ -2645,7 +3148,18 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 			}
 		}
 		ArmsIK.bLimits = GMakeHumanArmLimits.GetValueOnGameThread() != 0;
+		ArmsIK.bBodyClear = GMakeHumanBodyClear.GetValueOnGameThread() != 0 && !MakeHuman->IsHeadHidden();
+		ArmsIK.BodyProps = MakeHuman->BodyProps;
 		ArmsIK.BreastMass = MakeHuman->GetBreastMass();
+		Casting.Pose = MakeHuman->CastPose;
+		if (MakeHuman->bSeat || Flight.Alpha > 0.0f)
+		{
+			Casting.Pose.sink = 0.0f;  // nothing to stand on
+		}
+		for (colony::cast::ArmPose& Arm : Casting.Pose.arm)
+		{
+			Arm.weight *= 1.0f - Flight.Alpha;
+		}
 		NeckTip.Nod = MakeHuman->HeadNod;
 		NeckTip.Aside = MakeHuman->HeadAside;
 		// The body's axes in component space: the owner actor's (or the override's, the first-person arms' view).
@@ -2664,6 +3178,9 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 				NeckTip.Up = ArmsIK.Up;
 				NeckTip.Forward = ArmsIK.Forward;
 				NeckTip.Right = ArmsIK.Right;
+				Casting.Up = ArmsIK.Up;
+				Casting.Forward = ArmsIK.Forward;
+				Casting.Right = ArmsIK.Right;
 			}
 		}
 		// Hits and blasts since the last update; the node uses them on its next evaluation.
@@ -2725,13 +3242,15 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const bool bOnPartner = Wants->PairHandGoals[Side].Alpha > 0.0f && Wants->FreeHandGoals[Side].Alpha <= 0.0f;
-			Unclip.Input.Fixed |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner ? 1u << Side : 0u;
+			const bool bCasts = Casting.Pose.arm[Side].weight > 0.5f;
+			Unclip.Input.Fixed |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner && !bCasts ? 1u << Side : 0u;
 		}
 	}
 	else
 	{
 		Unclip.Forget();
 	}
+	Tail.Bodies = Unclip.Input.Body ? &Unclip.Input : nullptr;
 	// Long hair: fully simulated near the camera, only pushed out of the body further off, as animated beyond that.
 	int32 HairMode = FMath::Clamp(GMakeHumanHair.GetValueOnGameThread(), 0, 2);
 	if (HairMode == 2 && HairDistance > GMakeHumanHairSimFar.GetValueOnGameThread())
@@ -2792,11 +3311,61 @@ void UMakeHumanAnimInstance::SetTailAmount(float Amount)
 	GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Amount = FMath::Clamp(Amount, 0.0f, 1.0f);
 }
 
+float UMakeHumanAnimInstance::GetTailAmount() const
+{
+	return GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Amount;
+}
+
+void UMakeHumanAnimInstance::SetTailFlight(float Weight, const colony::FlightTail& Way)
+{
+	FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
+	Tail.Flight = FMath::Clamp(Weight, 0.0f, 1.0f);
+	for (int32 I = 0; I < colony::kFlightTailLinks; ++I)
+	{
+		const colony::PoseVec& Part = Way.way(I);  // x to the left, y behind: this space faces +y (PawnFlightNode.cpp)
+		Tail.FlightWay[I] = FVector(Part.x, -Part.y, Part.z).GetSafeNormal(UE_SMALL_NUMBER, FVector(0.0, -1.0, 0.0));
+	}
+}
+
+int32 UMakeHumanAnimInstance::GetTailBones() const
+{
+	return GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Bones.Num();
+}
+
 void UMakeHumanAnimInstance::SetTailMood(float Wag, float Low)
 {
 	FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
 	Tail.Wag = FMath::Clamp(Wag, 0.0f, 1.0f);
 	Tail.Low = FMath::Clamp(Low, 0.0f, 1.0f);
+}
+
+void UMakeHumanAnimInstance::SetTailBind(const TArray<FTransform>& InBind)
+{
+	FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
+	if (Tail.Bind.Num() != InBind.Num() || (!InBind.IsEmpty() && !Tail.Bind.Last().Equals(InBind.Last())))
+	{
+		Tail.Bind = InBind;
+	}
+}
+
+void UMakeHumanAnimInstance::SetTailRest(const FTailRestInput& InRest)
+{
+	GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Rest = InRest;
+}
+
+bool UMakeHumanAnimInstance::GetTailRest(TArray<FVector>& OutJoints) const
+{
+	OutJoints.Reset();
+	const FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	for (const FBoneReference& Bone : Tail.Bones)
+	{
+		if (Mesh)
+		{
+			OutJoints.Add(Mesh->GetBoneLocation(Bone.BoneName, EBoneSpaces::WorldSpace));
+		}
+	}
+	return Tail.bLaid;
 }
 
 void UMakeHumanAnimInstance::SetBreastJiggle(float Amount)
@@ -2944,6 +3513,32 @@ void UMakeHumanAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	if (!Mesh)
 	{
 		return;
+	}
+	// Rigid things worn on the body (a jump pack, tagged BodySolid by ASimPawnActor::MakeBackProp): a tube from each
+	// one's model box in its bone's space, for the arms to keep out of (FMakeHumanArmsNode::BodyProps).
+	BodyProps.Reset();
+	for (const USceneComponent* Child : Mesh->GetAttachChildren())
+	{
+		const UStaticMeshComponent* Solid = Cast<UStaticMeshComponent>(Child);
+		if (!Solid || !Solid->ComponentHasTag(MakeHumanBodySolidTag()) || !Solid->GetStaticMesh() || !Solid->IsVisible())
+		{
+			continue;
+		}
+		const FBox Box = Solid->GetStaticMesh()->GetBoundingBox();
+		const FVector Half = Box.GetExtent();
+		const FVector Centre = Box.GetCenter();
+		// Along the box's longest side, as thick as the mean of the other two (a little inside: the model's box is its outermost).
+		const int32 Long = Half.X >= Half.Y && Half.X >= Half.Z ? 0 : (Half.Y >= Half.Z ? 1 : 2);
+		const double Radius = 0.85 * 0.5 * (Half[(Long + 1) % 3] + Half[(Long + 2) % 3]);
+		FVector Axis = FVector::ZeroVector;
+		Axis[Long] = FMath::Max(0.0, Half[Long] - Radius);
+		const FTransform Rel = Solid->GetRelativeTransform();
+		FMakeHumanArmsNode::FBodyProp Prop;
+		Prop.Bone = Solid->GetAttachSocketName();
+		Prop.Local.A = Rel.TransformPosition(Centre - Axis);
+		Prop.Local.B = Rel.TransformPosition(Centre + Axis);
+		Prop.Local.Radius = static_cast<float>(Radius * Rel.GetScale3D().GetAbsMax());
+		BodyProps.Add(Prop);
 	}
 	const float Fade = GetProxyOnGameThread<FMakeHumanAnimProxy>().Jiggle.Fade;
 	bool bAny = false;

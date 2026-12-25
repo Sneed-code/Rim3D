@@ -3,6 +3,21 @@
 Every Unreal-side task (the U and A rows in the Stage 1 plan) proves itself with a smoke test:
 the game starts, does something visible, saves screenshots and timings, and quits by itself.
 
+## Attack motion in the duel recorder (2026-12-14)
+
+Run `duel` with `-DuelClips` and separately with `-DuelLunges`, both with `-BENCHMARK -FPS=30`.
+The recorder enables the normally disabled off hand for its dual set and restores the flag afterwards.
+The third light input waits for the second blow, since the sim only buffers one press. The lunge run
+also tries the spear and bare hands. The normal PopGuard remains active.
+
+In `Saved/Smoke/duel/rec/frames.csv`, `plant_l_cm` and `plant_r_cm` measure world drift from the start
+of a low, level plant on the driver. A negative value means no sustained contact. The ankle and ball
+must both stay low and within 1.5 cm of their starting heights for 0.12 s. Count the smaller horizontal
+displacement so a shoe pivoting about one end can stay planted. Review the worst frame and its neighbours
+in the JPEGs. A slide of 18 cm, no measurable plants or no dual attack fails either run. The clips run
+also requires a third light blow. This measures the final movement through a step or a blend, including
+travel beyond the capture. A low moving foot can still be a scuff, so inspect the recording too.
+
 ## Run one (sneed's PC, only while it is free)
 
 ```
@@ -56,7 +71,7 @@ subsystem is missing, it runs past `-SmokeTimeout` (default 300 s), or the game 
 | `fights` | Fights on screen (U11, [fights.md](fights.md)): E picks up a gun and the placeholder gun shows at the chest, C crouches; the crosshair finds a pawn's chest through the sim's own trace; the trigger is held for 14 s on a pawn 12 m away: every shot has a muzzle flash and a tracer, bullets make impacts, one hits and the pawn flinches and gets a wound decal and blood on the ground, the player sees a hit marker, R reloads, and every hit lies within 5 cm of the pawn's hitboxes; a shot frozen with its tracer in the air and a hit frozen with blood in the air (screenshots); the hitbox debug view over the pawns, checked against the drawn body; a pawn with 400 damage to the torso becomes a ragdoll and lies low near where it fell, and downed pawns are limp while pawns that are up are not; a firefight of four colonists against four raiders in the open. Needs the decal material the `FightMaterials` commandlet makes (below). About 90 s. |
 | `perf` | Performance check (G3, [perf-check.md](perf-check.md)), meant for `-Packaged`: the `simrun --perf` colony on a 1 km map (30 colonists, 300 tame and about 280 wild animals) run ahead to 07:00, then at 3x from the overseer camera at 2560 x 1440 (offscreen, set by `r.SetRes`): the usual view, close up, zoomed right out, a grass fire, rain, about 40 pirates walking in, and the fight against the armed colonists. Each phase adds p99 and worst frame, frames over 33 ms, the sim's ms a step and a frame, its dearest systems and the frames that ran the hourly plant pass; a frame profile goes to `Saved/Profiling/CSV`. Fails if the fire or the raid does not happen. Screenshots are taken in the warm-up (a 1440p one costs a 400 ms frame). About 5 minutes. |
 | `levels` | Upper floors on screen (U17, [levels-draw.md](levels-draw.md)): a flat Crashlanded map run on to 10:00; a walled house with a door and stairs north of the protagonist, then an upper floor and landing (86 cells: none over the stairs, which poke a hole in the ceiling), a wall, wood, a ladder and a colonist upstairs; the floor mesh's top at the sim's floor height, the level 1 instances, the ladder's link; the overseer looking at level 1 (a click lands on the floor's cell) and, after Page Down, at the ground (level 1's floor, buildings and colonist hidden, the click lands on the ground); direct mode: the protagonist walks to the foot of the stairs and into them, is paused halfway (drawn 60 to 270 cm up), arrives at the head on level 1, climbs back down, and a view of the ceiling from inside. About 45 s. |
-| `melee` | Melee and weapon switching on screen (U22, [melee-draw.md](melee-draw.md)): a rifle, revolver and gladius given to the protagonist are drawn (rifle in the hands, the others holstered on the back and the hips); Q switches weapons and both weapons move on the way (one of them stopped at three quarters); the swing key does nothing with a gun in the hands and the fire button nothing with a blade; an enemy one metre ahead is picked as the swing's target, the game stopped near the top of the wind-up (blade raised, body leaning back) and just after the hit moment (blade low, body leaning forward, hit-stop on both pawns, blood, flinch); nine seconds of swings land every blow on the picture within 2.5 steps of the sim's hit moment; the right mouse button holds the blade across the chest; two Melee 20 fighters duel at 3x speed with sidesteps and blocks played on screen. About 70 s. |
+| `melee` | Melee and weapon switching on screen (U22, [melee-draw.md](melee-draw.md)): a rifle, revolver and gladius given to the protagonist are drawn (rifle in the hands, the others holstered on the back and the hips); Q switches weapons and both weapons move on the way (one of them stopped at three quarters); the swing key does nothing with a gun in the hands and the fire button nothing with a blade; an enemy one metre ahead is picked as the swing's target, the game stopped near the top of the wind-up (blade raised, body leaning back) and just after the hit moment (blade low, body leaning forward, blood and a flinch, neither pawn frozen); nine seconds of swings land every blow on the picture within 2.5 steps of the sim's hit moment; the right mouse button holds the blade across the chest; two Melee 20 fighters duel at 3x speed with sidesteps and blocks played on screen. About 70 s. |
 
 | `water` | The water surface (W1, [water.md](water.md)): a seed-42 512 m rainforest map at 10:30, the camera low on the bank of a wide river reach with low banks (plants on the line of sight cleared), then at a lake (the river when the map has none) and from above; each with `Water.Enable 0` (the old flat colour) and 1 for the frame cost; the water subsystem must have built chunks and triangles, and none with `Water.Enable 0`. Then `shallows` (looking down at the bank, the bed must show) and `river_ripples3`; W2: two colonists walk to the river at 3x, one wades back and forth between cells 1 m deep and the other (controlled) swims circles in 3 m; both must be seen wading and swimming, bodies must push the wave simulation and its height field must be non-zero when read back; then `Water.Ripples 0` and `Water.Enable 0` for the cost. Needs `M_Water` and `M_WaterWaveStep` from the WaterArt commandlet. About 105 s. |
 
@@ -91,3 +106,15 @@ setup function that spawns things and places the camera, a warm-up and a measuri
 branch in `OnWorldBeginPlay`, and report problems with `Fail("...")`. Add a row above. The
 harness handles screenshots, timings, the JSON, the timeout and the exit code.
 
+
+
+## Reaction and slide checks (2026-12-14)
+
+The hurt, fights, duel, motion, melee and handson runs also measure reacting bodies, including opponents.
+The same no-pop limit applies through contact and the next 0.6 s. The foot check follows each forefoot in
+world space while the ankle and ball stay low, with little vertical travel. It never rejects a sample for
+moving fast sideways. A contact of 0.10?0.20 s that drifts over 7 cm at over 45 cm/s fails. The JSON records
+reactionFrames, reactionPopShare, plantedSamples, plantedPeakCmPerSec and fastPlantDriftCm.
+The wobble, fire_at_pawn and swing_follow phases require a measurable plant. Run melee from the beginning.
+After swing_blow, swing_follow resumes that hit with no new input and checks the drawn attack for a rewind,
+a freeze or an early end. Motion covers all four stagger and knockdown directions, plus the existing wake check.

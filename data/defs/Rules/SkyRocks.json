@@ -5,6 +5,7 @@
    "minMapM": 256,
    "clearM": 58,
    "main": {"radiusPerMapM": 0.125, "radiusMinM": 36, "radiusMaxM": 80, "clearMinM": 62, "clearMaxM": 84, "awayMinM": 150, "awayMaxM": 260, "nests": 4, "falls": 3},
+   "town": {"about": "The island under a town in the air (docs/design/sky-towns.md), instead of main. height: times its radius.", "rimM": 9, "heightMin": 1.15, "heightMax": 1.35, "clearMinM": 85, "clearMaxM": 115, "awayM": 40, "falls": 3, "crags": 2},
    "isles": {"nearMin": 2, "nearMax": 4, "loosePer100Ha": 4, "radiusMinM": 9, "radiusMaxM": 23, "gapMinM": 7, "gapMaxM": 26, "looseTopMaxM": 230},
    "fragments": {"min": 24, "per100Ha": 22, "max": 52, "radiusMinM": 1.4, "radiusMaxM": 9},
    "distant": {"count": 20, "nearM": 1500, "farM": 11000, "radiusMinM": 130, "radiusMaxM": 700, "lowM": 170, "highM": 900},

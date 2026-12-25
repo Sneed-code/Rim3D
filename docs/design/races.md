@@ -13,6 +13,8 @@ reads them through `GeneEffects` (`ColonySim/Genes.h`). Data: `data/defs/Lineage
 | Drow | `Drow` | shots +10% damage; dark vision (no slower working or walking in the dark); works 10% faster in the dark (light under 0.3); never feels cooped up indoors (like an undergrounder); nocturnal schedule by default | sunlight sensitivity: outdoors while the sun is up, aim and work 10% worse |
 | Harpy | `Harpy` | wings, bird shins and talons, long swept ears ([harpies.md](harpies.md)), and flies ([flight.md](flight.md)); women only (`womenOnly`: a man who would be one is a Baseline human) | none yet |
 | Panther-kin, wolf-kin, fox-kin, lizard-kin | `PantherKin`, `WolfKin`, `FoxKin`, `LizardKin` | an animal's head, paws or claws, coat or scales and tail (look only for now, [kin.md](kin.md)); women and men | none yet |
+| Serpentrix | `Serpentrix` | a great snake's head, scales, tail, scaled leather wings, ordinary feet ([serpentrix.md](serpentrix.md)); flies; women and men | sees in the dark, poison does half the harm; feels cold 10 C sooner, 10% fewer hit points; nothing on the back |
+| Buteos | `Buteos` | a buzzard's feathered wings on an ordinary woman ([buteos.md](buteos.md)); flies; women only | aims 10% better; 10% slower in the dark, 10% fewer hit points; nothing on the back |
 | Cat-strain (beast-strain) | `CatStrain` | jumps twice as high; climbs walls twice as fast ([climbing.md](climbing.md)); 20% less fall and collapse damage | every penalty a third worse (below) |
 
 ## How each is read
@@ -44,7 +46,8 @@ Dark thought's `lightBelow` condition has no code); when it is, dark vision shou
 
 The player's colonist and the starting colonists are always baseline humans (sneed). Joiners (wanderers, refugees) and
 raiders roll their race from `GeneRules.joinerLineageWeights` (baseline 60, Impid 10, Orcoid 10, drow 10, cat-strain 10;
-ours), with a random stream of their own from their seed so nothing else in the game changes. Traders stay baseline.
+ours), with a random stream of their own from their seed so nothing else in the game changes. Traders stay baseline, unless their faction
+is a people of one race (`lineage`, [race-towns.md](race-towns.md)): then everybody of theirs is.
 `CrashlandedMixed` (a test scenario) still rolls RimWorld's lineages for its starting colonists.
 
 ## Drow at night (sneed's question)
@@ -93,5 +96,5 @@ variable `Pawns.RaceLooks`. Off draws the old tint, tubes and tail, and the four
 **Cover:** a closed helmet hides head parts and presses the ears flat, a hat hides horns and lays long ears back, gloves and shoes hide
 hands' and feet's own shapes with their claws (`UpdateRaceCover`).
 
-Not in it: voices, face expressions of their own (they use the human ones on their own faces), and hit boxes: a small impid is hit as
-any pawn is. Cloth for these bodies is fitted by the same `Build`/`Race` shapes; tails come out over trousers, not through a hole in them.
+Not in it: voices, and face expressions of their own (they use the human ones on their own faces). Hit boxes, reach and eye height follow the drawn
+size (`visual.size` of the lineage, [race-towns.md](race-towns.md)). Cloth for these bodies is fitted by the same `Build`/`Race` shapes; tails come out over trousers, not through a hole in them.

@@ -38,6 +38,7 @@ namespace {
 constexpr float kRideStepsPerSecond = static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kRidePi = 3.14159265f;
 constexpr float kRideGravity = 9.81f;
+constexpr float kRideConvoySpeed = 4.4f;     // m/s: a truck with the towns' goods (Convoys.h)
 constexpr int kRideInputSteps = 6;        // the player's hands count for this many steps after the last PilotCommand
 constexpr int kRideMountUpSteps = 1800;   // a pawn on its way to a mount forgets it after this long
 constexpr int kRideStuckSteps = 60;       // a driver held up this long backs off...
@@ -555,7 +556,13 @@ bool RidingSystem::orderMount(Entity pawn, Entity animal, uint32_t craft, int se
         error = "draft that pawn first";
         return false;
     }
-    if (!fighters_.orderMove(pawn, CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}, error)) {
+    CellPos stand{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
+    if (const Aircraft* boat = animal == kNoEntity ? aircraft_.find(craft) : nullptr;
+        boat != nullptr && aircraft_.spec(boat->def)->boat && !aircraft_.boatLanding(*boat, pos.x, pos.y, stand)) {
+        error = "it lies too far from land: swim to it, or have it brought in";
+        return false;
+    }
+    if (!fighters_.orderMove(pawn, stand, error)) {
         return false;
     }
     reg.emplace_or_replace<MountUp>(pawn, MountUp{animal, craft, take, false, now() + kRideMountUpSteps});
@@ -693,7 +700,9 @@ void RidingSystem::throwOff(Entity pawn) {
         return;
     }
     const Rider r = *on;
-    if (health_.incapacitated(pawn) || reg.all_of<KnockedDown>(pawn) || !throw_) {
+    const Aircraft* from = r.craft != 0 ? aircraft_.find(r.craft) : nullptr;
+    const AircraftSpec* fromSpec = from != nullptr ? aircraft_.spec(from->def) : nullptr;
+    if (health_.incapacitated(pawn) || reg.all_of<KnockedDown>(pawn) || !throw_ || (fromSpec != nullptr && fromSpec->boat)) {
         std::string ignored;
         dismount(pawn, ignored);  // it slides off as it is
         ++throws_;
@@ -923,7 +932,7 @@ void RidingSystem::lookForTrips() {
             std::sort(offers.begin(), offers.end(), [](const Offer& a, const Offer& b) { return a.animal < b.animal; });
             for (const Aircraft& a : aircraft_.all()) {
                 const AircraftSpec* s = aircraft_.spec(a.def);
-                if (s != nullptr && s->ground && s->rideable && !s->groundGun && a.rider == kNoEntity && a.phase == AircraftPhase::Parked &&
+                if (s != nullptr && s->ground && !s->boat && s->rideable && !s->groundGun && a.rider == kNoEntity && a.phase == AircraftPhase::Parked &&
                     a.faction == kPlayerFaction && a.id != saved_.playersCraft && a.hp > 0.4f * s->maxHp) {
                     offers.push_back(Offer{kNoEntity, a.id, a.x, a.y});
                 }
@@ -1005,7 +1014,7 @@ void RidingSystem::prepare() {
         lookForTrips();
     }
     order_.clear();
-    for (const auto [e, m] : reg.view<const Mount>().each()) {
+    for (const auto [e, m] : reg.view<const Mount>(entt::exclude<Led>).each()) {
         const Rider* up = of(m.rider);
         if (up == nullptr || up->mount != e) {
             order_.push_back(e);  // its rider is gone from the game (destroyed, not killed)
@@ -1284,6 +1293,9 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
     }
     const Aircraft& a = *aircraft_.find(r.craft);
     const AircraftSpec& s = *aircraft_.spec(a.def);
+    if (s.boat) {
+        return;  // steered over the water by BoatSystem
+    }
     Mover& mover = reg.get<Mover>(pawn);
     const float noseX = std::cos(a.yaw);
     const float noseY = std::sin(a.yaw);
@@ -1338,6 +1350,9 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
         const float dist = std::max(0.1f, std::sqrt(dx * dx + dy * dy));
         const bool flat = f != nullptr && (f->fallingBack || f->mode == FightMode::Flee);
         want = flat && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
+        if (reg.all_of<Visitor>(pawn)) {
+            want = std::min(want, kRideConvoySpeed);  // goods on the road, with others behind
+        }
         const float brake = 0.6f * s.brake;
         const float off = std::fabs(rideAngleTo(a.yaw, std::atan2(dy, dx)));
         if (off > 0.15f) {

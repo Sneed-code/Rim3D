@@ -74,6 +74,16 @@ enum class JobType : uint8_t {
     GoOver,            // go over to a place between the ground and a floating top: home, or up to fetch somebody (docs/design/sky-rocks.md)
     StringWire,        // fetch copper, fasten a hanging wire at one end and pull it tight at the other (docs/design/power-wires.md)
     WireWork,          // mend, finish or take down a hanging wire
+    Fish,              // fish from a bank or a jetty, or empty a fish trap or a set net (docs/design/fishing.md)
+    CrewBoat,          // walk to a boat and take it out fishing (docs/design/boats.md)
+    LoadBoat,          // carry goods the player named into a boat's hold
+    LayTable,          // carry meals or drink to the table of a gathering (docs/design/gatherings.md)
+    HangBunting,       // put up one of its poles
+    Attend,            // walk to somebody and look after them for a while (docs/design/concubines.md "The role")
+    FillPool,          // carry water by hand from a river or lake to a pool (docs/design/pools.md)
+    TownChore,         // one of a town's people at something of their own: the anvil, the doorstep, a talk (docs/design/town-ai.md)
+    LayEgg,            // squat by the bed and lay an egg (docs/design/egg-laying.md)
+    Last = LayEgg      // the newest (saves and defs check against it): move it when one is added
 };
 
 COLONY_API const char* jobTypeName(JobType type);

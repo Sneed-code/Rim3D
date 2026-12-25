@@ -1,0 +1,45 @@
+[
+  {
+    "defName": "GatheringRules",
+    "source": "RimWorld wiki (Rituals): outcome chances 5/15/60/20 with the good ones scaled by quality; a party lasts about 2 to 3 hours and is off while there is danger. The rest is ours, docs/design/gatherings.md.",
+    "prepareHours": 6,
+    "guestHours": 3,
+    "latestStartHour": 21,
+    "giveUpDays": 2,
+    "feastGapDays": 5,
+    "clearHours": 8,
+    "gatherMinutes": 25,
+    "harvest": {"gapDays": 20, "picked": 60, "perPerson": 10},
+    "larderPerPerson": 1,
+    "reachM": 120,
+    "mostPeople": 60,
+    "hangSeconds": 90,
+    "laySeconds": 20,
+    "joyPerHour": 0.4,
+    "poles": 6,
+    "quality": {"food": 0.35, "came": 0.2, "place": 0.2, "music": 0.15, "drink": 0.1, "toast": 0.1, "guests": 0.05, "rain": -0.25},
+    "weights": {"sour": 5, "flat": 15, "good": 60, "great": 20},
+    "mishapChance": 0.25,
+    "mishaps": {
+      "brawl": {"weight": 3, "quality": -0.15, "says": ["{a} said something to {b} about the seating, and it went to fists.", "{a} took the chair {b} had been saving. They sorted it out on the ground."]},
+      "badpot": {"weight": 2, "quality": -0.2, "says": ["One pot had turned. {a} found out first.", "The stew sat too long in the heat. {a} had seconds."]},
+      "table": {"weight": 2, "quality": -0.1, "says": ["The end of the table went over and took {lost} meals with it.", "A table leg gave out. {lost} meals on the ground, and the best plate in two halves."]},
+      "cups": {"weight": 3, "quality": -0.05, "says": ["{a} got into the beer early and had to be steered to a chair.", "{a} started before everybody else and was asleep against a post by the second song."]},
+      "ex": {"weight": 3, "quality": -0.1, "says": ["{a} stood up during the meal and told everybody what {b} was like to live with.", "{a} asked, loudly, whether {b} still snores."]},
+      "insult": {"weight": 2, "quality": -0.1, "says": "{a} did an impression of the guests' accent. The guests heard it."},
+      "coldfeet": {"weight": 0, "quality": -0.4, "says": "{a} got as far as the second line, put the label down and walked off. There was no wedding."}
+    },
+    "endings": {
+      "sour": ["It never got going. By the end people were looking for reasons to go and check on the fire.", "Half of them went home while the other half were still pretending."],
+      "flat": ["It was fine. Nobody will remember which day it was.", "They stayed about as long as was polite."],
+      "good": ["They were still talking when the lanterns ran low.", "Nobody wanted to be the first to leave, so nobody did for an hour.", "There were no leftovers and only one broken cup."],
+      "great": ["It went on so long that somebody started on breakfast.", "Three people lost their voices and nobody has found the other boot.", "The bunting got pulled down for a skipping rope. It was that sort of night."]
+    },
+    "coldFeet": {"below": 55, "chance": 0.25},
+    "together": {"opinion": 6, "days": 20},
+    "peace": {"opinion": 25, "days": 40, "chance": 0.4},
+    "goodwill": {"sour": -4, "flat": 0, "good": 3, "great": 6, "insult": -4, "ownHoliday": 4},
+    "inviteFrom": 10,
+    "gifts": {"Beer": 6, "MealFine": 4, "Cloth": 30, "MedicineHerbal": 5}
+  }
+]

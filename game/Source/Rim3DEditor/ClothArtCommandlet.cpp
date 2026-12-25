@@ -19,10 +19,12 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionAdd.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
+#include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionConstant4Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionPreSkinnedPosition.h"
 #include "Materials/MaterialExpressionPreviousFrameSwitch.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
@@ -163,8 +165,11 @@ namespace
 
 		// The live picture: empty here, written by the game every frame.
 		TArray<FLinearColor> Empty;
-		Empty.Init(FLinearColor(0.0f, 0.0f, 0.0f, 0.0f), Shape.cols * 2 * (ClothRule::kLiveTop + ClothRule::kLiveSlots * Shape.rows));
-		bGood &= ClothArtPicture(ClothShared::LiveName, Shape.cols * 2, ClothRule::kLiveTop + ClothRule::kLiveSlots * Shape.rows, TSF_RGBA32F, TC_HDR_F32, Empty.GetData(), false) != nullptr;
+		Empty.Init(FLinearColor(0.0f, 0.0f, 0.0f, 0.0f), Shape.cols * ClothRule::kLiveSides * (ClothRule::kLiveTop + ClothRule::kLiveSlots * Shape.rows));
+		bGood &= ClothArtPicture(ClothShared::LiveName, Shape.cols * ClothRule::kLiveSides, ClothRule::kLiveTop + ClothRule::kLiveSlots * Shape.rows, TSF_RGBA32F, TC_HDR_F32, Empty.GetData(), false) != nullptr;
+		// And what tore the garments near the camera, a row each.
+		Empty.Init(FLinearColor(0.0f, 0.0f, 0.0f, 0.0f), ClothRule::kDamageMarks * 2 * ClothRule::kMarkRows);
+		bGood &= ClothArtPicture(ClothShared::MarksName, ClothRule::kDamageMarks * 2, ClothRule::kMarkRows, TSF_RGBA32F, TC_HDR_F32, Empty.GetData(), false) != nullptr;
 
 		constexpr int32 CreaseSize = 512;
 		const std::vector<float> Tile = ClothRule::creaseTile(CreaseSize, 5U);
@@ -182,6 +187,7 @@ namespace
 		UTexture2D* Film = nullptr;
 		UTexture2D* Live = nullptr;
 		UTexture2D* Crease = nullptr;
+		UTexture2D* Marks = nullptr;
 		UTexture2D* Cover = nullptr;
 		UMaterialParameterCollection* Wind = nullptr;
 		UMaterialParameterCollection* Weather = nullptr;
@@ -505,72 +511,160 @@ namespace
 		return Out;
 	}
 
-	/** Lets a garments' master material (skeletal) move its loose part with the wearer's shell (ColonySim/ClothWorn.h). Does
-	 *  nothing on what is not loose: the slot in its custom primitive data is 0. False if it has it already. */
-	bool ClothArtGarments(UMaterial* Material, const FString& Code, UTexture2D* Live)
+	/** What the garments' materials get: the texts of their three nodes. */
+	struct FClothArtWorn
 	{
-		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
-		UMaterialExpressionCustom* Points = nullptr;
+		FString Points;    // moves them with the wearer's shells (ClothWorn.hlsl)
+		FString Wrinkles;  // the surface's direction, with the fine folds (ClothWrinkle.hlsl)
+		FString Damage;    // holes, slashes, burns, thin knees and frayed hems (ClothDamage.hlsl)
+	};
+
+	UMaterialExpressionCustom* ClothArtFind(UMaterial* Material, const TCHAR* Name)
+	{
 		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
 		{
-			UMaterialExpressionCustom* Custom = Cast<UMaterialExpressionCustom>(Expression.Get());
-			if (Custom && Custom->Description == TEXT("ClothWorn"))
+			UMaterialExpressionCustom* const Custom = Cast<UMaterialExpressionCustom>(Expression.Get());
+			if (Custom && Custom->Description == Name)
 			{
-				Points = Custom;
+				return Custom;
 			}
 		}
-		if (!Data || (Points && Points->Code == Code))
+		return nullptr;
+	}
+
+	/** Lets a garments' master material (skeletal) move its cloth with the wearer's shells (ColonySim/ClothWorn.h), wrinkle, and show
+	 *  what tore and wore it. Does nothing on a garment whose number in the custom primitive data is 0. False if it has all of it already. */
+	bool ClothArtGarments(UMaterial* Material, const FClothArtWorn& Texts, const FClothArtLook& Look)
+	{
+		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
+		if (!Data)
 		{
 			return false;
 		}
-		if (Points)
+		bool bChanged = false;
+		const auto Said = [Material, &bChanged](const TCHAR* Name, const FString& Code)
 		{
-			Points->Code = Code;
-			return true;
+			UMaterialExpressionCustom* const Node = ClothArtFind(Material, Name);
+			if (Node && Node->Code != Code)
+			{
+				Node->Code = Code;
+				bChanged = true;
+			}
+			return Node;
+		};
+		UMaterialExpressionCustom* Points = Said(TEXT("ClothWorn"), Texts.Points);
+		UMaterialExpressionCustom* const Wrinkles = Said(TEXT("ClothWrinkle"), Texts.Wrinkles);
+		UMaterialExpressionCustom* const Damage = Said(TEXT("ClothDamage"), Texts.Damage);
+		if (Points && Wrinkles && Damage)
+		{
+			return bChanged;
 		}
-		Points = ClothArtCustom(Material, TEXT("ClothWorn"), Code, TEXT("Turn"), -1700, 3000);
-		auto* Slot = ClothArtNode<UMaterialExpressionScalarParameter>(Material, -2100, 3000);
-		Slot->ParameterName = TEXT("ClothSlot");
-		Slot->DefaultValue = 0.0f;
-		Slot->bUseCustomPrimitiveData = true;
-		Slot->PrimitiveDataIndex = ClothShared::WornSlotDataIndex;
-		ClothArtInput(Points, TEXT("Slot"), Slot);
-		ClothArtInput(Points, TEXT("Rest"), ClothArtNode<UMaterialExpressionPreSkinnedPosition>(Material, -2100, 3080));
-		auto* Now = ClothArtNode<UMaterialExpressionConstant>(Material, -2400, 3160);
-		Now->R = 0.0f;
-		auto* Before = ClothArtNode<UMaterialExpressionConstant>(Material, -2400, 3220);
-		Before->R = 1.0f;
-		auto* Past = ClothArtNode<UMaterialExpressionPreviousFrameSwitch>(Material, -2100, 3160);
-		Past->CurrentFrame.Connect(0, Now);
-		Past->PreviousFrame.Connect(0, Before);
-		ClothArtInput(Points, TEXT("Past"), Past);
-		ClothArtInput(Points, TEXT("Near"), ClothArtTexture(Material, Live, -2100, 3240));
-		Points->RebuildOutputs();
-		if (Data->WorldPositionOffset.Expression)
+		const auto Slot = [Material](int32 Y)
 		{
-			auto* Both = ClothArtNode<UMaterialExpressionAdd>(Material, -1300, 2900);
-			Both->A.Connect(Data->WorldPositionOffset.OutputIndex, Data->WorldPositionOffset.Expression);
-			Both->B.Connect(0, Points);
-			Data->WorldPositionOffset.Connect(0, Both);
+			auto* const Node = ClothArtNode<UMaterialExpressionScalarParameter>(Material, -2100, Y);
+			Node->ParameterName = TEXT("ClothSlot");
+			Node->DefaultValue = 0.0f;
+			Node->bUseCustomPrimitiveData = true;
+			Node->PrimitiveDataIndex = ClothShared::WornSlotDataIndex;
+			return Node;
+		};
+		if (!Points)
+		{
+			Points = ClothArtCustom(Material, TEXT("ClothWorn"), Texts.Points, TEXT("Turn"), -1700, 3000);
+			ClothArtInput(Points, TEXT("Slot"), Slot(3000));
+			ClothArtInput(Points, TEXT("Rest"), ClothArtNode<UMaterialExpressionPreSkinnedPosition>(Material, -2100, 3080));
+			auto* Now = ClothArtNode<UMaterialExpressionConstant>(Material, -2400, 3160);
+			Now->R = 0.0f;
+			auto* Before = ClothArtNode<UMaterialExpressionConstant>(Material, -2400, 3220);
+			Before->R = 1.0f;
+			auto* Past = ClothArtNode<UMaterialExpressionPreviousFrameSwitch>(Material, -2100, 3160);
+			Past->CurrentFrame.Connect(0, Now);
+			Past->PreviousFrame.Connect(0, Before);
+			ClothArtInput(Points, TEXT("Past"), Past);
+			ClothArtInput(Points, TEXT("Near"), ClothArtTexture(Material, Look.Live, -2100, 3240));
+			Points->RebuildOutputs();
+			if (Data->WorldPositionOffset.Expression)
+			{
+				auto* Both = ClothArtNode<UMaterialExpressionAdd>(Material, -1300, 2900);
+				Both->A.Connect(Data->WorldPositionOffset.OutputIndex, Data->WorldPositionOffset.Expression);
+				Both->B.Connect(0, Points);
+				Data->WorldPositionOffset.Connect(0, Both);
+			}
+			else
+			{
+				Data->WorldPositionOffset.Connect(0, Points);
+			}
 		}
-		else
+		// The unworn place of each pixel, which no pose changes.
+		auto* const Rest = ClothArtNode<UMaterialExpressionVertexInterpolator>(Material, -1500, 3400);
+		Rest->Input.Connect(0, ClothArtNode<UMaterialExpressionPreSkinnedPosition>(Material, -1800, 3400));
+		if (!Damage && Data->BaseColor.Expression)
 		{
-			Data->WorldPositionOffset.Connect(0, Points);
+			auto* const Tears = ClothArtCustom(Material, TEXT("ClothDamage"), Texts.Damage, TEXT("Unused"), -900, 3500);
+			Tears->AdditionalOutputs.Reset();
+			Tears->OutputType = CMOT_Float4;
+			ClothArtInput(Tears, TEXT("Slot"), Slot(3500));
+			ClothArtInput(Tears, TEXT("Rest"), Rest);
+			ClothArtInput(Tears, TEXT("Base"), Data->BaseColor.Expression, Data->BaseColor.OutputIndex);
+			UMaterialExpression* Rough = Data->Roughness.Expression;
+			int32 RoughOutput = Data->Roughness.OutputIndex;
+			if (!Rough)
+			{
+				auto* const Plain = ClothArtNode<UMaterialExpressionConstant>(Material, -1300, 3650);
+				Plain->R = 0.5f;
+				Rough = Plain;
+				RoughOutput = 0;
+			}
+			ClothArtInput(Tears, TEXT("Rough"), Rough, RoughOutput);
+			auto* const Kind = ClothArtNode<UMaterialExpressionScalarParameter>(Material, -1300, 3720);
+			Kind->ParameterName = TEXT("ClothTear");
+			Kind->DefaultValue = 1.0f;
+			Kind->bUseCustomPrimitiveData = true;
+			Kind->PrimitiveDataIndex = MakeHumanGarmentTearIndex;
+			ClothArtInput(Tears, TEXT("Tear"), Kind);
+			ClothArtInput(Tears, TEXT("Marks"), ClothArtTexture(Material, Look.Marks, -1300, 3790));
+			Tears->RebuildOutputs();
+			auto* const Colour = ClothArtNode<UMaterialExpressionComponentMask>(Material, -600, 3500);
+			Colour->R = Colour->G = Colour->B = 1;
+			Colour->A = 0;
+			Colour->Input.Connect(0, Tears);
+			auto* const Matt = ClothArtNode<UMaterialExpressionComponentMask>(Material, -600, 3600);
+			Matt->R = Matt->G = Matt->B = 0;
+			Matt->A = 1;
+			Matt->Input.Connect(0, Tears);
+			Data->BaseColor.Connect(0, Colour);
+			Data->Roughness.Connect(0, Matt);
 		}
-		if (Data->Normal.Expression && Material->bTangentSpaceNormal)
+		if (!Wrinkles && Data->Normal.Expression && Material->bTangentSpaceNormal)
 		{
-			auto* Turn = ClothArtNode<UMaterialExpressionVertexInterpolator>(Material, -1300, 3100);
+			// (An older run's node turned the normal and nothing else: it gives way.)
+			UMaterialExpressionCustom* const Older = ClothArtFind(Material, TEXT("ClothWornNormal"));
+			UMaterialExpression* Normal = Data->Normal.Expression;
+			int32 NormalOutput = Data->Normal.OutputIndex;
+			if (Older && Normal == Older && Older->Inputs.Num() > 0 && Older->Inputs[0].Input.Expression)
+			{
+				Normal = Older->Inputs[0].Input.Expression;
+				NormalOutput = Older->Inputs[0].Input.OutputIndex;
+			}
+			auto* const Turn = ClothArtNode<UMaterialExpressionVertexInterpolator>(Material, -1300, 3100);
 			Turn->Input.Connect(1, Points);
-			auto* Facing = ClothArtNode<UMaterialExpressionCustom>(Material, -1000, 3100);
-			Facing->Description = TEXT("ClothWornNormal");
-			Facing->OutputType = CMOT_Float3;
-			Facing->Code = TEXT("return dot(Turn, Turn) < 0.000001 ? Nrm : normalize(mul(Parameters.TangentToWorld, mul(Nrm, Parameters.TangentToWorld) + Turn));");
-			Facing->Inputs.Reset();
-			FCustomInput& Nrm = Facing->Inputs.AddDefaulted_GetRef();
-			Nrm.InputName = TEXT("Nrm");
-			Nrm.Input = Data->Normal;
-			ClothArtInput(Facing, TEXT("Turn"), Turn);
-			Data->Normal.Connect(0, Facing);
+			auto* const Folds = ClothArtCustom(Material, TEXT("ClothWrinkle"), Texts.Wrinkles, TEXT("Shade"), -900, 3100);
+			Folds->AdditionalOutputs[0].OutputType = CMOT_Float1;
+			ClothArtInput(Folds, TEXT("Slot"), Slot(3300));
+			ClothArtInput(Folds, TEXT("Rest"), Rest);
+			ClothArtInput(Folds, TEXT("P"), ClothArtNode<UMaterialExpressionWorldPosition>(Material, -1300, 3180));
+			ClothArtInput(Folds, TEXT("Nrm"), Normal, NormalOutput);
+			ClothArtInput(Folds, TEXT("Turn"), Turn);
+			ClothArtInput(Folds, TEXT("Near"), ClothArtTexture(Material, Look.Live, -1300, 3250));
+			Folds->RebuildOutputs();
+			Data->Normal.Connect(0, Folds);
+			if (Data->BaseColor.Expression)
+			{
+				auto* const Shaded = ClothArtNode<UMaterialExpressionMultiply>(Material, -300, 3300);
+				Shaded->A.Connect(Data->BaseColor.OutputIndex, Data->BaseColor.Expression);
+				Shaded->B.Connect(1, Folds);
+				Data->BaseColor.Connect(0, Shaded);
+			}
 		}
 		return true;
 	}
@@ -817,12 +911,16 @@ int32 UClothArtCommandlet::Main(const FString& Params)
 	const FString PointBody = ClothArtText(Shaders / TEXT("ClothVertex.hlsl"));
 	const FString SurfaceBody = ClothArtText(Shaders / TEXT("ClothPixel.hlsl"));
 	const FString WornBody = ClothArtText(Shaders / TEXT("ClothWorn.hlsl"));
+	const FString WrinkleBody = ClothArtText(Shaders / TEXT("ClothWrinkle.hlsl"));
+	const FString FoldsBody = ClothArtText(Shaders / TEXT("ClothFolds.hlsl"));
+	const FString DamageBody = ClothArtText(Shaders / TEXT("ClothDamage.hlsl"));
 	ClothRule::Rules Rules;
 	ClothRule::MotionShape Shape;
 	std::vector<ClothRule::PieceRule> Pieces;
 	std::string Error;
 	if (!ClothRule::readRules(ClothArtUtf8(RulesText), Rules, Error) || !ClothRule::readMotionShape(ClothArtUtf8(RulesText), Shape) ||
-		!ClothRule::readPieceRules(ClothArtUtf8(PiecesText), Pieces, Error) || Shader.IsEmpty() || PointBody.IsEmpty() || SurfaceBody.IsEmpty() || WornBody.IsEmpty())
+		!ClothRule::readPieceRules(ClothArtUtf8(PiecesText), Pieces, Error) || Shader.IsEmpty() || PointBody.IsEmpty() || SurfaceBody.IsEmpty() || WornBody.IsEmpty() ||
+		WrinkleBody.IsEmpty() || FoldsBody.IsEmpty() || DamageBody.IsEmpty())
 	{
 		UE_LOG(LogClothArt, Error, TEXT("The cloth rules, the list of pieces or the shader text cannot be read: %s"), UTF8_TO_TCHAR(Error.c_str()));
 		return 1;
@@ -846,12 +944,14 @@ int32 UClothArtCommandlet::Main(const FString& Params)
 	FClothArtLook Look;
 	Look.PointCode = UTF8_TO_TCHAR(ClothRule::vertexCode(Rules, Shape, ClothArtUtf8(Shader), ClothArtUtf8(PointBody)).c_str());
 	Look.SurfaceCode = SurfaceBody;
-	const auto Pictures = [&Look]()
+	const auto Pictures = [&Look, &Shape]()
 	{
 		Look.Film = LoadObject<UTexture2D>(nullptr, ClothShared::FilmPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		Look.Live = LoadObject<UTexture2D>(nullptr, ClothShared::LivePath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		Look.Crease = LoadObject<UTexture2D>(nullptr, ClothShared::CreasePath, nullptr, LOAD_NoWarn | LOAD_Quiet);
-		return Look.Film && Look.Live && Look.Crease;
+		Look.Marks = LoadObject<UTexture2D>(nullptr, ClothShared::MarksPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		return Look.Film && Look.Live && Look.Crease && Look.Marks && Look.Live->Source.GetSizeX() == Shape.cols * ClothRule::kLiveSides &&
+			Look.Live->Source.GetSizeY() == ClothRule::kLiveTop + ClothRule::kLiveSlots * Shape.rows;
 	};
 	const bool bFilmFile = IFileManager::Get().FileExists(*FPaths::Combine(FPaths::ProjectContentDir(), ClothShared::FilmFile));
 	if ((!bFilmKept || !bFilmFile || !Pictures()) && (!ClothArtPictures(Rules, Shape) || !Pictures()))
@@ -928,15 +1028,18 @@ int32 UClothArtCommandlet::Main(const FString& Params)
 	}
 
 	// What people wear: only the masters, so no garment is made again.
-	const FString WornCode = UTF8_TO_TCHAR(ClothRule::wornCode(Shape, ClothArtUtf8(WornBody)).c_str());
+	FClothArtWorn Worn;
+	Worn.Points = UTF8_TO_TCHAR(ClothRule::wornCode(Shape, ClothArtUtf8(WornBody)).c_str());
+	Worn.Wrinkles = UTF8_TO_TCHAR(ClothRule::wrinkleCode(Shape, ClothArtUtf8(DamageBody), ClothArtUtf8(FoldsBody), ClothArtUtf8(WrinkleBody)).c_str());
+	Worn.Damage = UTF8_TO_TCHAR(ClothRule::damageCode(ClothArtUtf8(DamageBody)).c_str());
 	for (const FString& Path : {FString(MakeHumanGarmentFolder) / TEXT("M_MH_Garment.M_MH_Garment"), FString(MakeHumanSuitFolder) / TEXT("M_SuitPlate.M_SuitPlate")})
 	{
 		UMaterial* const Master = LoadObject<UMaterial>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (Master && ClothArtGarments(Master, WornCode, Look.Live))
+		if (Master && ClothArtGarments(Master, Worn, Look))
 		{
 			UMaterialEditingLibrary::RecompileMaterial(Master);
 			Look.Failures += ClothArtSave(Master) ? 0 : 1;
-			UE_LOG(LogClothArt, Display, TEXT("%s: its loose clothes can move"), *Path);
+			UE_LOG(LogClothArt, Display, TEXT("%s: its clothes can move, wrinkle and tear"), *Path);
 		}
 	}
 

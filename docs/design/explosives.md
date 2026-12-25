@@ -130,10 +130,9 @@ command log, replay files and saves by name. No format number changes (S7).
   `flame` (a molotov's burning rag, the incendiary shell), `puff` (the frag shell).
 - **The player's throw** (Unreal, `UFightSubsystem`): R picks the kind on the belt (`ExplosiveSystem::stacks`). In third
   person while locked on, G throws at the target at once (`ThrowCommand` with the target; the sim aims at the ground under
-  it). Otherwise G held draws the arc (`planThrow`, from `ThrowPlan::start*` to `land*`) and the blast ring, yellow when it
-  gets there and red when something is in the way; letting go throws at the crosshair's point, pulled in to the arm's range.
-- Blasts keep RimWorld's damage: tuning's ranged x0.5 is on bullets (`projectile.damageAmountBase`), not explosions.
-
+- **The player's throw** (Unreal, `UFightSubsystem`): G held shows the way it will go and letting go throws, at the locked-on enemy in
+  third person, else at the crosshair, no farther than the arm throws; R picks the kind on the belt (`ExplosiveSystem::stacks`), right
+  click puts it away. The grenade launchers do the same with the trigger. One rule: abilities.md, "Grenades".
 ## Not done yet
 
 - Unreal: throw and dive animations, the grenade mesh in flight (`Proj_GrenadeFrag.visual`), the

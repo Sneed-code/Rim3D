@@ -122,6 +122,7 @@ struct BurialLinks {
     std::function<void(Entity)> strip;         // lays a body's clothes and weapons beside it
     std::function<void(CellPos, int)> ash;     // ash on the ground
     std::function<void(Entity)> clear;         // takes a body off the map with all it carries
+    std::function<void(Entity, Entity)> laid;  // a body has been laid in a burial place (Customs.h)
     std::function<bool()> danger;              // enemies are about: no funeral now
 };
 

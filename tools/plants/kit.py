@@ -100,11 +100,11 @@ class Builder:
     # ---- pieces
 
     def leaf(self, atlas, k, pos, direction, length, droop=0.5, fold=0.2, roll=0.0, rows=8, curl=0.0, petiole=0.0,
-             pet_r=0.006, pet_piece=None, tint="", wave=0.0, width=1.0, sag=0.0, always=False, facing=None):
+             pet_r=0.006, pet_piece=None, tint="", wave=0.0, width=1.0, sag=0.0, always=False, facing=None, cols=None):
         """
         One scanned piece. length: from its stalk to its tip. droop: radians it bends down over its length. fold: how far the
         halves lift like a book. roll: turned about its midrib. petiole: length of the stalk that carries it from pos.
-        facing: which way the upper side looks (default: up). Returns where the blade begins.
+        facing: which way the upper side looks (default: up). cols: at most this many points across. Returns where the blade begins.
         """
         if not always and not self.kept():
             return None
@@ -129,7 +129,7 @@ class Builder:
         side = unit(side) if np.linalg.norm(side) > 0.05 else unit(np.cross(d, v3(1, 0.3, 0)))
         side = spin(side, d, roll)
         r = max(2, int(round(rows * L.rows))) + 1
-        cols = L.cols
+        cols = min(cols or L.cols, L.cols)
         lo, hi = np.array(q["lo"]), np.array(q["hi"])
         joint = q.get("joint", 0.0)
         scale = length / (q["len"] * (1 - joint))
@@ -436,8 +436,8 @@ def limbs(b, nodes, parent, r_tip, r_base, trunk_n, mat, rnd, segs=12, power=2.4
     return [i for i in range(n) if not kids[i]], rad, kids
 
 
-def twigs(b, rnd, nodes, parent, tips, centre, protos, size, per_tip, spread, up=0.55, puff=0.55, back=4):
-    """Twig sprays at the branch tips and a little way back along them, facing the light."""
+def twigs(b, rnd, nodes, parent, tips, centre, protos, size, per_tip, spread, up=0.55, puff=0.55, back=4, wild=1.5):
+    """Twig sprays at the branch tips and a little way back along them, facing the light. wild: how far they stray from that."""
     centre = np.asarray(centre, float)
     groups = [[] for _ in protos]
     for t in tips:
@@ -451,7 +451,7 @@ def twigs(b, rnd, nodes, parent, tips, centre, protos, size, per_tip, spread, up
             r = [rnd.random() for _ in range(12)]
             i = chain[min(len(chain) - 1, int(r[0] ** 1.6 * len(chain)))]
             out = unit(nodes[i] - centre)
-            d = out * (0.3 + 0.7 * r[1]) + UP * up + (v3(r[2], r[3], r[4]) - 0.5) * 1.5
+            d = out * (0.3 + 0.7 * r[1]) + UP * up + (v3(r[2], r[3], r[4]) - 0.5) * wild
             q = nodes[i] + (v3(r[5], r[6], r[7]) - 0.5) * 2 * spread
             if b.kept():
                 groups[int(r[8] * len(protos))].append(matrix(q, d, r[9] * 6.28, size * (0.7 + 0.55 * r[10]) * b.lod.grow))

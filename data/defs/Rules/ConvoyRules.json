@@ -1,0 +1,44 @@
+[
+  {
+    "defName": "ConvoyRules",
+    "source": "ours",
+    "note": "Goods wagons and goods trains you can meet, guard and rob (docs/design/convoys.md; sneed 2026-12-24). RimWorld has nothing like it, so every number is ours. Silver is market value, distances are metres, hours are the calendar's.",
+    "lookEverySeconds": 60, "most": 2,
+    "callEveryHours": 30, "detourTiles": 24, "detourEveryHours": 108, "callHours": 2.5, "hailHours": 1, "hailReach": 40, "takeReach": 5,
+    "worthEachWagon": 420, "worthEachBeast": 260, "worthEachTruck": 900, "mostWagons": 4, "mostBeasts": 6, "mostTrucks": 3,
+    "guardsMin": 2, "guardsMax": 6, "worthEachGuard": 450, "silverMin": 250, "silverMax": 800,
+    "payBase": 30, "payShare": 0.05, "payFought": 0.1, "watchReach": 45, "watchedLeast": 0.5,
+    "guardGoodwill": 2, "helpGoodwill": 6, "robGoodwill": -12, "robGoodwillOther": -5, "demandGoodwill": -15, "demandOdds": 2,
+    "ambushChance": 0.3, "ambushPerWorth": 0.00006, "trainAmbushChance": 0.12, "gangPerGuard": 1.3, "gangMost": 12, "gangShare": 0.4,
+    "lostShare": 0.34, "lootSeconds": 240, "spilled": 0.25, "sightM": 28, "standsHours": 8,
+    "traderKind": "RoadConvoy",
+    "wayByTech": {"Neolithic": "Pack", "Medieval": "Wagon", "Industrial": "Wagon", "Modern": "Truck", "Spacer": "Truck"},
+    "beasts": ["Horse", "Yak"], "beastsHot": ["Dromedary", "Dromedary", "Elephant"], "beastsCold": ["Muffalo", "Yak"], "draught": ["Horse"],
+    "cargo": {
+      "food": ["Cargo_Sacks", "Cargo_Sacks", "Cargo_Barrels"], "cloth": ["Cargo_Bales"], "timber": ["Cargo_Timber"], "stone": ["Cargo_Crates", "Cargo_Sacks"],
+      "precious": ["Cargo_Metal", "Cargo_Crates"], "metal": ["Cargo_Metal"], "parts": ["Cargo_Crates"], "fuel": ["Cargo_Barrels"], "medicine": ["Cargo_Crates"],
+      "drugs": ["Cargo_Barrels", "Cargo_Crates"], "limbs": ["Cargo_Crates"], "clothes": ["Cargo_Bales"], "arms": ["Cargo_Crates"], "sundries": ["Cargo_Crates", "Cargo_Bales"]
+    },
+    "truck": "Vehicle_Technical",
+    "say": {
+      "comes": "{Faction} are coming through with {goods} from {from} for {to}.",
+      "train": "The goods train from {from} is standing here. {goods} for {to} aboard, and a crew that watches it.",
+      "calls": "{Faction} have stopped with {goods} meant for {to}. You can deal with them while they water the animals.",
+      "arrives": "The goods from {from} are in: {goods}.",
+      "hired": "They'll take you on. {silver} silver if you stay close until they are off this ground.",
+      "paid": "{Faction} counted {silver} silver onto the road for you and went on to {to}.",
+      "unpaid": "{Faction} went on without paying. You were hardly ever near the wagons.",
+      "robbersSeen": "{Robbers} are heading for the goods bound for {to}.",
+      "saved": "{Robbers} have had enough. The goods for {to} are safe, and {faction} saw who helped.",
+      "heldAlone": "{Faction} beat {robbers} off by themselves.",
+      "lost": "{Robbers} have the goods for {to}. They need a few minutes to carry them away.",
+      "carriedOff": "{Robbers} are gone with most of it. What they couldn't carry is on the ground.",
+      "robbed": "Nobody is left to stop you. {Goods} for {to} are yours to unload, and {faction} won't forget it.",
+      "gives": "They looked at your guns, then at each other, and put everything on the ground.",
+      "refuses": "They won't give it up, and they are reaching for their weapons.",
+      "nobodys": "Nobody is with the goods for {to} any more.",
+      "newsRobbed": "The goods for {town} were taken on the road",
+      "newsYou": "Word is out that your people took the goods meant for {town}"
+    }
+  }
+]

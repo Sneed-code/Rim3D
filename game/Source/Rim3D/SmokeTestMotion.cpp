@@ -14,11 +14,14 @@
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
+#include "SmokePopMeter.h"
 
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
 
 namespace
 {
@@ -59,6 +62,12 @@ namespace
 		bool bStallBefore2 = false;
 		FVector2D StillHips = FVector2D::ZeroVector;  // the hips against the actor summed over the still frames before the clip
 		int32 StillHipsSamples = 0;
+		// The settle layer (body-motion.md "Settling"): hips, head and feet followed for pops while the clip plays and in the
+		// 0.6 s after it ends, and the layer's own counts when the clip started.
+		FSmokePopMeter Pops;
+		double PopAfter = 0.0;
+		int32 SettlesBefore = 0;
+		int32 PopsCaughtBefore = 0;
 	};
 
 	/** The hips and the actor as drawn, read at the end of the last frame (FWorldDelegates::OnWorldTickStart, before the next frame moves anything). */
@@ -220,8 +229,13 @@ void USmokeTestSubsystem::BuildMotionPhases()
 		Phases.Add(MoveTemp(Phase));
 	}
 
-	const TCHAR* const MotionSmokeClips[] = {TEXT("Motion_Roll"), TEXT("Motion_StaggerBack"), TEXT("Motion_StaggerLeft"), TEXT("Motion_SidestepRight"),
-		TEXT("Motion_KnockdownForward"), TEXT("Motion_Unarmed_Jab"), TEXT("Motion_Unarmed_Cross"), TEXT("Motion_Unarmed_Hook")};
+	// Every kind of clip ending (sneed 2026-12-10, the settle layer): a roll, staggers, a sidestep and a dodge, knockdowns,
+	// punches and a whole-body weapon blow.
+	const TCHAR* const MotionSmokeClips[] = {TEXT("Motion_Roll"), TEXT("Motion_StaggerBack"), TEXT("Motion_StaggerLeft"),
+		TEXT("Motion_StaggerRight"), TEXT("Motion_StaggerForward"), TEXT("Motion_SidestepRight"),
+		TEXT("Motion_KnockdownLeft"), TEXT("Motion_KnockdownRight"),
+		TEXT("Motion_DodgeBack"), TEXT("Motion_KnockdownForward"), TEXT("Motion_KnockdownBack"), TEXT("Motion_Club_Downward"), TEXT("Motion_Unarmed_Jab"),
+		TEXT("Motion_Unarmed_Cross"), TEXT("Motion_Unarmed_Hook")};
 	for (const TCHAR* ClipName : MotionSmokeClips)
 	{
 		const FString Name = ClipName;
@@ -277,8 +291,8 @@ void USmokeTestSubsystem::BuildMotionPhases()
 				{
 					Fail(FString::Printf(TEXT("%s: the sim would not play it"), *Name));
 				}
-				// A stagger is drawn on the upper body over walking legs, as a blow's stagger is (BodyMotionSystem::throwBody).
-				if (Name.Contains(TEXT("Stagger")))
+				// Exercise both paths: the legacy upper-body stumble and the full-body poise break.
+				if (Name == TEXT("Motion_StaggerBack") || Name == TEXT("Motion_StaggerLeft"))
 				{
 					Sim.combat().motion().setLayers(State->Pawn, true, false);
 				}
@@ -288,6 +302,12 @@ void USmokeTestSubsystem::BuildMotionPhases()
 				}
 				State->bStarted = true;
 				State->bFroze = false;
+				if (const USimPawnAnimInstance* Anim = Actor->GetAnim())
+				{
+					const FSimPawnAnimStats& St = Anim->GetStats();
+					State->SettlesBefore = St.SettlesEnded + St.SettlesStarted + St.SettlesAsked;
+					State->PopsCaughtBefore = St.SettlePosePops + St.SettlePlacePops;
+				}
 				State->Start = Actor->GetActorLocation();
 				State->StartYaw = Actor->GetActorRotation().Yaw;
 				return;
@@ -329,6 +349,15 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			if (bSkip)
 			{
 				++State->Skipped;
+				State->Pops.Break();
+			}
+			else
+			{
+				const double Pop = State->Pops.Add(Actor->GetBody(), PhaseTime);
+				if (State->bEnded && PhaseTime - State->EndedAt < 0.6f)
+				{
+					State->PopAfter = FMath::Max(State->PopAfter, Pop);
+				}
 			}
 			if (bInClip)
 			{
@@ -399,7 +428,7 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			{
 				Fail(FString::Printf(TEXT("%s: the hips left the sim's position by %.1f cm"), *Name, FMath::Max(State->MaxOff, State->MaxOffAfter)));
 			}
-			if (Name.Contains(TEXT("Stagger")))
+			if (Name == TEXT("Motion_StaggerBack") || Name == TEXT("Motion_StaggerLeft"))
 			{
 				PhaseNumbers.Add(TEXT("upperFrames"), State->UpperFrames);
 				PhaseNumbers.Add(TEXT("walkingLegFrames"), State->LegFrames);
@@ -413,9 +442,122 @@ void USmokeTestSubsystem::BuildMotionPhases()
 						State->LegFrames, State->UpperFrames));
 				}
 			}
+			else if (Name == TEXT("Motion_StaggerRight") || Name == TEXT("Motion_StaggerForward"))
+			{
+				if (State->UpperFrames != 0 || State->Travel < 50.0)
+				{
+					Fail(Name + TEXT(": expected a travelling full-body stagger"));
+				}
+			}
 			if (State->MaxJumpAfter > 8.0)
 			{
 				Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one frame after the clip"), *Name, State->MaxJumpAfter));
+			}
+			// The settle layer: nothing pops, playing or after.
+			int32 Settles = 0;
+			int32 Caught = 0;
+			if (const ASimPawnActor* Actor = ActorOf(); Actor && Actor->GetAnim())
+			{
+				const FSimPawnAnimStats& St = Actor->GetAnim()->GetStats();
+				Settles = St.SettlesEnded + St.SettlesStarted + St.SettlesAsked - State->SettlesBefore;
+				Caught = St.SettlePosePops + St.SettlePlacePops - State->PopsCaughtBefore;
+			}
+			PhaseNumbers.Add(TEXT("popMaxCm"), State->Pops.Most);
+			PhaseNumbers.Add(TEXT("popAfterCm"), State->PopAfter);
+			PhaseNumbers.Add(TEXT("settles"), Settles);
+			PhaseNumbers.Add(TEXT("popsCaught"), Caught);
+			Notes.Add(FString::Printf(TEXT("%s: %s, %.1f cm in the 0.6 s after; %d settles, %d jumps caught by the settle layer"), *Name,
+				*State->Pops.Describe(), State->PopAfter, Settles, Caught));
+			if (State->PopAfter > 8.0)
+			{
+				Fail(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame as the clip ended (a reset)"), *Name, State->PopAfter));
+			}
+			else if (State->Pops.Most > 15.0)
+			{
+				Fail(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame during the clip (%s)"), *Name, State->Pops.Most, *State->Pops.MostBone.ToString()));
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	// Knocked out and coming round (sneed 2026-12-10: "what if they are ... knocked over, getting up?"): the colonist goes
+	// limp (a ragdoll), comes round, and gets up from the way it really lies, with no pop from the moment the ragdoll ends.
+	{
+		const TSharedRef<FSmokePopMeter> Pops = MakeShared<FSmokePopMeter>();
+		const TSharedRef<int32> Stage = MakeShared<int32>(0);
+		const TSharedRef<int32> RecoveriesBefore = MakeShared<int32>(0);
+		const TSharedRef<int32> MatchedBefore = MakeShared<int32>(0);
+		FPhase Phase;
+		Phase.Name = TEXT("wake");
+		Phase.WarmupSeconds = 0.0f;
+		Phase.MeasureSeconds = 10.0f;
+		Phase.Setup = [=]()
+		{
+			Pops->Reset();
+			*Stage = 0;
+			if (const ASimPawnActor* Actor = ActorOf())
+			{
+				*RecoveriesBefore = Actor->GetRagdollRecoveries();
+				*MatchedBefore = Actor->GetGetUpsMatched();
+			}
+		};
+		Phase.OnFrame = [=, this]()
+		{
+			View();
+			USimSubsystem* B = Bridge();
+			ASimPawnActor* Actor = ActorOf();
+			if (!B || !B->GetSim() || !Actor)
+			{
+				return;
+			}
+			colony::Sim& Sim = *const_cast<colony::Sim*>(B->GetSim());
+			if (*Stage == 0 && PhaseTime > 0.5f)
+			{
+				if (colony::Health* Out = Sim.things().registry().try_get<colony::Health>(State->Pawn))
+				{
+					Out->downed = true;  // out cold, no wound: the next refresh brings it round
+				}
+				*Stage = 1;
+			}
+			else if (*Stage == 1 && PhaseTime > 3.5f)
+			{
+				Sim.health().refresh(State->Pawn);
+				*Stage = 2;
+			}
+			if (*Stage == 2 && !Actor->IsRagdoll())
+			{
+				if (GetWorld()->GetDeltaSeconds() > 0.05f)
+				{
+					Pops->Break();
+				}
+				else
+				{
+					Pops->Add(Actor->GetBody(), PhaseTime);
+				}
+			}
+		};
+		Phase.Verify = [=, this]()
+		{
+			const ASimPawnActor* Actor = ActorOf();
+			const int32 Recovered = Actor ? Actor->GetRagdollRecoveries() - *RecoveriesBefore : 0;
+			const int32 Matched = Actor ? Actor->GetGetUpsMatched() - *MatchedBefore : 0;
+			PhaseNumbers.Add(TEXT("ragdollRecoveries"), Recovered);
+			PhaseNumbers.Add(TEXT("getUpsMatched"), Matched);
+			if (Recovered > 0 && Actor && Actor->GetLyingSide() >= 0 && Matched == 0)
+			{
+				Fail(TEXT("wake: recovered without the get-up for the side the ragdoll lay on"));
+			}
+			PhaseNumbers.Add(TEXT("lyingSide"), Actor ? Actor->GetLyingSide() : -1);
+			PhaseNumbers.Add(TEXT("popMaxCm"), Pops->Most);
+			Notes.Add(FString::Printf(TEXT("wake: %d ragdoll recoveries, %d get-ups matched to the side it lay on (side %d); after the ragdoll %s"), Recovered,
+				Matched, Actor ? Actor->GetLyingSide() : -1, *Pops->Describe()));
+			if (Recovered == 0)
+			{
+				Fail(TEXT("wake: the colonist never came out of its ragdoll through the eased recovery"));
+			}
+			if (Pops->Most > 10.0)
+			{
+				Fail(FString::Printf(TEXT("wake: the body popped %.1f cm in one frame getting up (%s at %.2f s)"), Pops->Most, *Pops->MostBone.ToString(), Pops->MostAt));
 			}
 		};
 		Phases.Add(MoveTemp(Phase));

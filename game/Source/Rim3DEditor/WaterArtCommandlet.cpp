@@ -87,6 +87,21 @@ namespace
 		"}\n"
 		"return normalize(float3(n * strength + wave, 1.0));\n");
 
+	// The swell (docs/design/boats.md): the same three waves the sim floats its boats on (boatWave in AircraftBoats.cpp), so a
+	// hull and the water round it go up and down together. Swell is wind strength (x) and the sim's time in seconds (y); the
+	// vertex colour's red says sea (some swell always) or fresh water; dead calm at the bank's line.
+	const TCHAR* const WaterArtSwellCommon = TEXT(
+		"float high = lerp(0.05 * Swell.x, 0.10 + 0.16 * Swell.x, Sea) * clamp(Depth / 2.0, 0.2, 1.0) * saturate(Depth / 0.3) * SwellScale;\n"
+		"float ta = 0.42 * UV.x + 0.17 * UV.y - 1.25 * Swell.y;\n"
+		"float tb = -0.23 * UV.x + 0.51 * UV.y - 1.61 * Swell.y + 1.3;\n"
+		"float tc = 1.13 * UV.x - 0.87 * UV.y - 3.1 * Swell.y + 0.4;\n");
+	const TCHAR* const WaterArtSwellCode = TEXT(
+		"return float3(0.0, 0.0, 100.0 * high * (0.5 * sin(ta) + 0.35 * sin(tb) + 0.15 * sin(tc)));\n");
+	// Its slope, for the light on it.
+	const TCHAR* const WaterArtSwellTiltCode = TEXT(
+		"float2 slope = high * (0.5 * cos(ta) * float2(0.42, 0.17) + 0.35 * cos(tb) * float2(-0.23, 0.51) + 0.15 * cos(tc) * float2(1.13, -0.87));\n"
+		"return normalize(float3(Normal.xy / max(Normal.z, 0.05) - slope, 1.0));\n");
+
 	// W2's wave simulation step, drawn into a 256 x 256 half-float render target that follows the camera (USimWaterSubsystem):
 	// the wave equation with damping, the area shifted by whole texels when the camera moves (Shift, in UV), waves only
 	// over open water (WaveMask, the map's open water cells), and the bodies' pushes (Imp0..Imp15: map metres x, y,
@@ -280,7 +295,28 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(WaterArtRgb(Material, FoamColor, 800), TEXT(""), MP_BaseColor);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Foam, TEXT(""), MP_Opacity);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		UMaterialEditingLibrary::ConnectMaterialProperty(NormalNode, TEXT(""), MP_Normal);
+		// The swell lifts the surface in the vertex shader and tilts the ripples' normal in the pixel shader.
+		auto* SwellNow = WaterArtMask(Material, WaterArtVector(Material, TEXT("Swell"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f), 1700), true, true, 1700);
+		auto* SwellScale = WaterArtScalar(Material, TEXT("SwellScale"), 1.0f, 1760);
+		auto* SwellSea = WaterArtNode(Material, UMaterialExpressionVertexColor::StaticClass(), -1400, 1820);
+		const auto SwellNode = [&](const TCHAR* Description, const TCHAR* Body, int32 AtY)
+		{
+			auto* Custom = Cast<UMaterialExpressionCustom>(WaterArtNode(Material, UMaterialExpressionCustom::StaticClass(), -100, AtY));
+			Custom->Description = Description;
+			Custom->OutputType = CMOT_Float3;
+			Custom->Code = FString(WaterArtSwellCommon) + Body;
+			Custom->Inputs.Reset();
+			WaterArtInput(Custom, TEXT("UV"), Position);
+			WaterArtInput(Custom, TEXT("Depth"), DepthX);
+			WaterArtInput(Custom, TEXT("Swell"), SwellNow);
+			WaterArtInput(Custom, TEXT("SwellScale"), SwellScale);
+			WaterArtInput(Custom, TEXT("Sea"), SwellSea, 1);  // red
+			return Custom;
+		};
+		auto* SwellTilt = SwellNode(TEXT("WaterSwellTilt"), WaterArtSwellTiltCode, 1700);
+		WaterArtInput(SwellTilt, TEXT("Normal"), NormalNode);
+		UMaterialEditingLibrary::ConnectMaterialProperty(SwellTilt, TEXT(""), MP_Normal);
+		UMaterialEditingLibrary::ConnectMaterialProperty(SwellNode(TEXT("WaterSwell"), WaterArtSwellCode, 1900), TEXT(""), MP_WorldPositionOffset);
 		UMaterialEditingLibrary::ConnectMaterialProperty(WaterArtScalar(Material, TEXT("Specular"), 0.255f, 1000), TEXT(""), MP_Specular);
 		UMaterialEditingLibrary::ConnectMaterialProperty(WaterArtScalar(Material, TEXT("RefractionIndex"), 1.33f, 1060), TEXT(""), MP_Refraction);
 

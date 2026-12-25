@@ -11,6 +11,7 @@ An optional argument checks another folder instead of data/defs (the importer's 
 with --no-references because their small samples leave references dangling).
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +25,15 @@ ROOT = Path(ARGS[0]) if ARGS else Path(__file__).resolve().parent.parent / "data
 # of list x, "x{}" takes the keys of object x, and "**" is the node plus every node nested in its
 # "parts" lists (the body tree).
 REFERENCES = [
+    ("Rules", "raids.by[].faction", "Factions"),
+    ("Customs", "defName", "Factions"),
+    ("Customs", "brings[].thing", "Things"),
+    ("Customs", "minds[].things[]", "Things"),
+    ("Customs", "dress[].thing", "Things"),
+    ("Customs", "dress[].stuff", "Things"),
+    ("Customs", "holidays[].dress[].thing", "Things"),
+    ("Customs", "holidays[].dress[].stuff", "Things"),
+    ("Customs", "dead.things[]", "Things"),
     ("Things", "plant.harvestedThingDef", "Things"),
     ("Things", "hold.style", "HoldStyles"),
     ("Things", "mineable.dropDef", "Things"),
@@ -35,6 +45,7 @@ REFERENCES = [
     ("Things", "race.milk.thing", "Things"),
     ("Things", "race.wool.thing", "Things"),
     ("Things", "race.eggs.unfertilizedThing", "Things"),
+    ("Genes", "eggs.thing", "Things"),
     ("Things", "race.eggs.fertilizedThing", "Things"),
     ("Things", "hatches.into", "Things"),
     ("Things", "verbs[].defaultProjectile", "Projectiles"),
@@ -112,6 +123,11 @@ REFERENCES = [
     ("Incidents", "leaves", "Things"),
     ("Incidents", "animals[]", "Things"),
     ("Quests", "after", "Quests"),
+    ("Quests", "persona", "Personas"),
+    ("Quests", "teaches[]", "Research"),
+    ("Personas", "topics[].starts", "Quests"),
+    ("Personas", "guide[].quest", "Quests"),
+    ("Things", "use.becomes", "Things"),
     ("Quests", "foes[]", "Factions"),
     ("Quests", "places[]", "SiteKinds"),
     ("Quests", "cargo[].thing", "Things"),
@@ -126,6 +142,12 @@ REFERENCES = [
     ("Quests", "steps[].clues[]", "StoryLogs"),
     ("Quests", "sites[].clues[]", "StoryLogs"),
     ("Quests", "sites[].items[].thing", "Things"),
+    ("Quests", "sites[].uses[].thing", "Things"),
+    ("Things", "use.scene", "Scenes"),
+    ("Scenes", "shots[].lines[].voice", "SoundCues"),
+    ("Scenes", "sounds[].cue", "SoundCues"),
+    ("Scenes", "shots[].cues[].sound", "SoundCues"),
+    ("Rules", "unlockedBy", "Quests"),
     ("Scenarios", "story", "Quests"),
     ("Incidents", "hediff", "Hediffs"),
     ("Incidents", "faction", "Factions"),
@@ -236,6 +258,13 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
+    "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
+    # Fireball, Thunderbolt and Cone of cold (USpellSubsystem and UFrostSubsystem play these, docs/design/abilities.md); lightning by the sim (Sound.cpp)
+    "Spell_FireCharge", "Spell_FireFull", "Spell_FireHold", "Spell_FireThrow", "Spell_FireFly", "Spell_BoltCall", "Spell_BoltHold",
+    "Spell_BoltAir", "Spell_Fizzle", "Spell_ColdBreath", "Spell_ColdBlast", "Spell_IceForm", "Spell_IceBreak", "Spell_IceCrack", "Lightning_Strike",
+    # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
+    "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
     "Shot_Rifle", "Shot_Pistol",
     # glass houses (UGlassHouseSubsystem plays these, docs/design/glass-houses.md)
@@ -394,6 +423,12 @@ def check_sound_cues(defs_by_kind):
                     continue
                 if cue == "":  # an empty slot clears what the parent gives (a bow throws no spent case)
                     continue
+                if isinstance(cue, list):  # best first: the first that exists plays, so some may be missing
+                    known = [c for c in cue if isinstance(c, str) and c in cues]
+                    used.update(known)
+                    if not all(isinstance(c, str) for c in cue) or not known and slot != "effort":
+                        problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} lists no SoundCues def that exists")
+                    continue
                 if not isinstance(cue, str) or cue not in cues:
                     problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} names unknown SoundCues def '{cue}'")
                 else:
@@ -425,6 +460,23 @@ def check_sound_cues(defs_by_kind):
                 problems.append(f"{file}: Soundscape '{rule.get('id')}' names unknown SoundCues def '{rule.get('cue')}'")
             else:
                 used.add(rule["cue"])
+    # The voices of the races (docs/design/voices.md, soundRaceCue): a Voices def has its lineage's name, and its cues follow
+    # from both. The Guess's cues wait for the Guess (docs/design/party-line.md).
+    lineages = defs_by_kind.get("Lineages", {})
+    voices = defs_by_kind.get("Voices", {})
+    variants = {v for _, entry in voices.values() for v in entry.get("variants", [])}
+    for v in sorted(variants - set(voices)):
+        problems.append(f"Voices: variants name unknown Voices def '{v}'")
+    for name, (file, entry) in voices.items():
+        if entry.get("abstract"):
+            continue
+        if name not in lineages and name not in variants:
+            problems.append(f"{file}: Voices '{name}' is neither the name of a Lineages def nor a variant of one that is")
+        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Anger|Fear|Attack|Strong|Vicious|Block|Plead|Last|Strain|Relief)", cue))
+    for name, (file, entry) in lineages.items():
+        if entry.get("voice") is not None and entry["voice"] not in defs_by_kind.get("Voices", {}):
+            problems.append(f"{file}: Lineages '{name}' voice names unknown Voices def '{entry['voice']}'")
+    used.update(cue for cue in cues if cue.startswith("Guess_"))
     for name, (file, entry) in cues.items():
         far = entry.get("far")
         if far is not None:  # the distant layer a shot or a blast turns into (sound.md "Distance layers")
@@ -637,6 +689,9 @@ def main() -> int:
         reload_problems, reload_cues = check_gun_reloads(defs_by_kind)
         problems.extend(reload_problems)
         used = used | reload_cues
+        for _, scene in defs_by_kind.get("Scenes", {}).values():  # filmed scenes (docs/design/scenes.md)
+            for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice"):
+                used = used | set(walk(scene, path.split(".")))
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
 

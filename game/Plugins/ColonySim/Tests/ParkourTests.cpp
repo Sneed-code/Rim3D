@@ -556,3 +556,33 @@ TEST_CASE("Parkour: a climb begun in the first step after loading is the same as
     CHECK(loaded.sim->stateHash() == sim->stateHash());
     CHECK(loaded.sim->things().registry().get<Traverse>(pawn).started == sim->things().registry().get<Traverse>(pawn).started);
 }
+
+TEST_CASE("Parkour: every landing from a fall: light, crouched, rolled on at a run, flat from high (sneed 2026-12-14)") {
+    struct Case {
+        float height;
+        float mps;
+        LandingKind want;
+    };
+    const Case cases[] = {
+        {1.0f, 0.0f, LandingKind::Light},
+        {3.0f, 0.0f, LandingKind::Crouch},
+        {3.0f, 4.0f, LandingKind::Roll},
+        {3.0f, 6.5f, LandingKind::Roll},
+    };
+    for (const Case& c : cases) {
+        auto sim = parkourSim();
+        const Entity pawn = parkourPlayer(*sim, CellPos{10, 10, 0});
+        entt::registry& reg = sim->things().registry();
+        const Position at = reg.get<Position>(pawn);
+        const float ground = sim->map().heightAt(at.x, at.y);
+        PARKOUR_REQUIRE(sim->parkour().runOffFrom(pawn, at.x, at.y, ground + c.height, 1.0f, 0.0f, c.mps, sim->time().steps));
+        PARKOUR_REQUIRE(reg.all_of<Traverse>(pawn));
+        CHECK(reg.get<Traverse>(pawn).landing == c.want);
+        // Down and done within a few seconds, unhurt.
+        for (int i = 0; i < 300 && reg.all_of<Traverse>(pawn); ++i) {
+            sim->step();
+        }
+        CHECK_FALSE(reg.all_of<Traverse>(pawn));
+        CHECK(reg.get<Health>(pawn).injuries.empty());
+    }
+}

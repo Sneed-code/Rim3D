@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -60,7 +61,7 @@ COLONY_API GroundFit groundFitOf(const Def& d);
 // Bridges (docs/design/roads-bridges.md), the def's `building.bridge`: Light (a wooden bridge: shallow water,
 // marsh, mud), Heavy (a steel heavy bridge: those and a river's deep water) or Ancient (the old bridges map
 // generation lays where a road crosses water: any water). A bridge lays a deck its cell can be walked on.
-enum class BridgeKind : uint8_t { None, Light, Heavy, Ancient };
+enum class BridgeKind : uint8_t { None, Light, Heavy, Ancient, Jetty };
 COLONY_API BridgeKind bridgeKindOf(const Def& d);
 // The building stands on water (a watermill or a bridge), so its ground is never levelled.
 COLONY_API bool standsOnWater(const Def& d);
@@ -225,7 +226,7 @@ public:
 
     // Items lying in a cell, in entity id order. Usually none or one (one stack per cell is the
     // storage rule), but spawning can put more in one cell.
-    const std::vector<Entity>& itemsAt(CellPos cell) const;
+    COLONY_API const std::vector<Entity>& itemsAt(CellPos cell) const;
     // Goes up whenever an item is put on the map or taken off it, so a system that reads what lies
     // in cells can tell its picture is stale (RoomStats).
     uint64_t itemChanges() const { return itemChanges_; }
@@ -257,6 +258,8 @@ public:
     // Where spawn, despawn and destroy report ThingSpawned, ThingDespawned and ThingDestroyed
     // events; null (the default) reports nothing. The sim points it at its event list.
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Told of a town's own thing just before it is destroyed (SimTownLife.cpp).
+    void setTownsLoss(std::function<void(Entity)> loss) { townsLoss_ = std::move(loss); }
 
     // Puts a spawned building's solid shape on the map's solid layer as it stands now (docs/design/solids.md), or lying
     // where it fell when it is Toppled; takes it off when the def has none. Spawning and relinking do this; the topple
@@ -282,6 +285,7 @@ private:
     std::shared_ptr<const DefDatabase> defs_;
     entt::registry registry_;
     std::vector<Event>* events_ = nullptr;
+    std::function<void(Entity)> townsLoss_;
     // Items per cell, by packed cell key. Looked up only, never iterated (its order is not fixed).
     std::unordered_map<uint64_t, std::vector<Entity>> itemsAt_;
     uint64_t itemChanges_ = 0;

@@ -173,7 +173,7 @@ public:
 	int32 GetBowLetDowns() const { return BowLetDowns; }
 	/** The player's body turning round to face the crosshair before a shot goes (sneed 2026-12-03: "I turn around and
 	 *  shoot them instead"), or drawing a bow: the drawn body faces the view (PawnActor). */
-	bool IsTurningToShoot() const { return TurnToShootLeft > 0.0f || ChargeHeld >= 0.0f; }
+	bool IsTurningToShoot() const { return TurnToShootLeft > 0.0f || ChargeHeld >= 0.0f || bAimingLob; }
 	int32 GetShotsAfterTurn() const { return ShotsAfterTurn; }
 	/** Tests: arrows that left from a drawn bow's nocked arrow (docs/design/bows.md). */
 	int32 GetArrowsFromBow() const { return ArrowsFromBow; }
@@ -205,14 +205,19 @@ public:
 	/** The aim key's state last sent to the sim for cover (CoverAimCommand): it leans out round the side while held. */
 	bool bCoverAimSent = false;
 	/** Throws the chosen grenade (R picks; the first on the belt if none): at the locked-on enemy in third person, else at
-	 *  the crosshair's point (F9's ThrowCommand with `player`). G held shows the arc first (DrawGrenadeArc); letting go throws. */
+	 *  the crosshair's point (F9's ThrowCommand with `player`). G held shows the way it will go (DrawThrowPath); letting go throws. */
 	bool ThrowGrenade();
 	/** R: the next kind of grenade on the belt. False if the belt holds one kind or none. */
 	bool NextGrenade();
 	/** The grenade G throws now (a Things def), invalid with an empty belt. */
 	colony::DefId GetGrenadeChoice() const;
-	/** G is held: the throw's arc and landing ring are drawn. */
+	/** G is held: the way of the throw is drawn. */
 	bool IsAimingGrenade() const { return bAimingGrenade; }
+	/** The same for a grenade launcher with its trigger held (any gun whose shell falls and bursts, CombatSystem::lobs). */
+	bool IsAimingLob() const { return bAimingLob; }
+	bool HoldsLobber() const;
+	/** Holds or drops a grenade as G does, without a throw (smoke tests). */
+	void SetAimingGrenade(bool bAiming) { bAimingGrenade = bAimingForTest = bAiming; }
 	/** Frames the aim arc was drawn (smoke tests). */
 	int32 GetGrenadeArcFrames() const { return GrenadeArcFrames; }
 	/** Where the crosshair points, in Unreal world units: the nearest of the sim's ground, rock and buildings and the
@@ -496,9 +501,9 @@ private:
 	/** A laser bolt's model (visual.laser) drawn as light of one colour: green for friends, red for the rest. */
 	int32 FindLaserModel(const std::string& Path, bool bFriendly);
 
-	void DrawGrenadeArc(USimSubsystem& Bridge, colony::Entity Pawn);
+	void DrawThrowPath();
 	/** The world point a throw goes to now: the crosshair's, pulled in to the arm's range. False with no aim. */
-	bool GrenadeAimSim(USimSubsystem& Bridge, colony::Entity Pawn, colony::DefId Item, float& OutX, float& OutY) const;
+	bool GrenadeAimSim(USimSubsystem& Bridge, colony::Entity Pawn, float& OutX, float& OutY) const;
 	bool EffectsOn() const;
 
 	UPROPERTY()
@@ -645,6 +650,10 @@ private:
 	int32 ChargeFxFrames = 0;
 	colony::DefId GrenadeChoice;
 	bool bAimingGrenade = false;
+	bool bAimingForTest = false;
+	/** The trigger of a grenade launcher is held: the shell's path shows; and for how long yet a shot let go waits for the gun. */
+	bool bAimingLob = false;
+	float LobShotLeft = 0.0f;
 	int32 GrenadeArcFrames = 0;
 	bool bHaveKeyState = false;
 	bool bNoGunMessage = false;

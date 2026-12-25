@@ -31,6 +31,14 @@ struct PawnCarryRules {
     float reachM = 1.8f;       // the downed body's middle at most this far from the carrier's to pick it up
     float bedReachM = 2.6f;    // a bed's slot this close when X sets it down: it goes into that bed
     float moveFactor = 0.6f;   // the carrier's pace with a body on its back
+    // Who carries in both arms before the chest instead of on the back (sneed 2026-12-25; whoever has wings always does): a
+    // rescuer with no enemy near, one in the middle of a fight, whoever makes a captive or an arrest, and the player's colonist.
+    bool frontRescue = true;
+    bool frontInDanger = false;
+    bool frontCapture = false;
+    bool frontPlayer = false;
+    float frontLiftSeconds = 2.6f;  // kneel, ease them flat, take them up...
+    float frontLaySeconds = 1.6f;   // ...and lay them down
 };
 
 COLONY_API PawnCarryRules pawnCarryRulesFrom(const DefDatabase& defs);
@@ -58,6 +66,7 @@ struct CarryView {
     float toX = 0.0f;    // laying: where the body goes (metres)
     float toY = 0.0f;
     bool toBed = false;
+    bool front = false;  // in both arms before the chest, not on the back
 };
 
 // A dead machine whose core has been taken (sneed 2026-12-10: "we no longer haul mechanoids ... you access their core
@@ -107,8 +116,8 @@ public:
     void hash(StateHasher& h) const;
 
     // Steps for a lift or lay (AI jobs use them too).
-    int liftSteps() const;
-    int laySteps() const;
+    int liftSteps(bool front = false) const;
+    int laySteps(bool front = false) const;
 
 private:
     bool canCarry(Entity pawn, Entity target, std::string& error) const;

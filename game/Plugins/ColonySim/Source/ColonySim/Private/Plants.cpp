@@ -17,6 +17,7 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr float kPlantsNoiseCell = 40.0f;   // metres between soil patches
 constexpr float kPlantsForestCell = 48.0f;  // metres between forest and meadow patches
+constexpr uint64_t kPlantsForestSalt = 0x666F72657374ULL;
 constexpr float kPlantsGravelBelow = 0.28f;
 constexpr float kPlantsRichAbove = 0.78f;
 
@@ -66,6 +67,7 @@ Plants::Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std
     if (const Def* rules = defs.find("Rules", "PlantRules")) {
         growStartHour_ = static_cast<int>(rules->numberAt("growHours", 0, growStartHour_));
         growEndHour_ = static_cast<int>(rules->numberAt("growHours", 1, growEndHour_));
+        regrowHours_ = std::max(1.0, rules->number("regrowHours", regrowHours_));
     }
     const Def* biomeDef = defs.find("Biomes", biome);
     kindOfDef_.assign(defs.size(), -1);
@@ -138,7 +140,17 @@ Plants::Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std
             patches.denseTrees = biomeDef->number("forestPatches.denseTrees", patches.denseTrees);
             patches.cellMetres = static_cast<float>(std::max(1.0, biomeDef->number("forestPatches.cellMetres", patches.cellMetres)));
         }
-        generate(seed, biomeDef->number("plantDensity", 0.0), patches, dress);
+        seed_ = seed;
+        density_ = biomeDef->number("plantDensity", 0.0);
+        patches_ = patches;
+        dress_ = dress;
+        for (const Kind& k : kinds_) {
+            if (k.commonality > 0.0) {
+                const double life = static_cast<double>(k.lifespanHours);
+                shortestLife_ = shortestLife_ > 0.0 ? std::min(shortestLife_, life) : life;
+            }
+        }
+        generate(seed, density_, patches);
     }
 }
 
@@ -474,7 +486,7 @@ size_t Plants::countOf(DefId def) const {
     return k < 0 ? 0 : static_cast<size_t>(std::count(kind_.begin(), kind_.end(), static_cast<uint16_t>(k + 1)));
 }
 
-void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
+void Plants::growHourSlice(int hourOfDay, int slice, int slices, int64_t hour) {
     const bool growing = hourOfDay >= growStartHour_ && hourOfDay < growEndHour_;
     const size_t begin = kind_.size() * static_cast<size_t>(slice) / static_cast<size_t>(slices);
     const size_t end = kind_.size() * static_cast<size_t>(slice + 1) / static_cast<size_t>(slices);
@@ -491,8 +503,12 @@ void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
         }
     }
     growing_ = true;
+    const bool sprouts = growing && sprouting_ && density_ > 0.0 && shortestLife_ > 0.0;
     for (size_t i = begin; i < end; ++i) {
         if (kind_[i] == 0) {
+            if (sprouts && fertility_[i] > 0.0f) {
+                sprout(i, hour);
+            }
             continue;
         }
         // No light under an upper floor: whatever was there dies.
@@ -636,9 +652,80 @@ bool Plants::restoreChanges(const PlantChanges& in, bool& sameLand) {
     return done(true);
 }
 
-void Plants::generate(uint64_t seed, double density, const ForestPatches& patches, const TerrainDress* dress) {
+double Plants::forestAt(int x, int y) const {
+    // Trees come in forests and meadows: the share of trees swings between 0.2 and 1.8
+    // times the biome's. A biome with `forestPatches` has open ground (few trees, the bushes and
+    // grass stay) and dense forest instead, with a 6 m edge between them.
+    const uint64_t forestSeed = splitMix64(seed_ ^ kPlantsForestSalt);
+    if (!patches_.set) {
+        return 0.2 + 1.6 * static_cast<double>(plantsNoise(forestSeed, x, y, kPlantsForestCell));
+    }
+    const float n = plantsNoise(forestSeed, x, y, patches_.cellMetres);
+    const float edge = 6.0f / patches_.cellMetres * 0.25f;  // noise change across about 6 m
+    const float t = std::clamp((n - openBelow_) / (2.0f * edge) + 0.5f, 0.0f, 1.0f);
+    return patches_.openTrees + (patches_.denseTrees - patches_.openTrees) * static_cast<double>(t);
+}
+
+double Plants::wildWeights(int x, int y, float fertility, double forest, std::vector<double>& weight) const {
+    const CellCover cover = dress_ ? dress_->cover({x, y}) : CellCover{};
+    weight.resize(kinds_.size());
+    double total = 0.0;
+    for (size_t k = 0; k < kinds_.size(); ++k) {
+        const Kind& kind = kinds_[k];
+        weight[k] = fertility >= kind.fertilityMin ? kind.commonality * (kind.isTree ? forest : 1.0) : 0.0;
+        if (kind.habitat >= 0 && weight[k] > 0.0) {
+            weight[k] *= dress_->commonality(kind.habitat, cover);
+        }
+        total += weight[k];
+    }
+    return total;
+}
+
+// A bare cell in growing light. Which cells carry a plant is fixed by the seed (`density` of them), so ground that was
+// always bare stays bare. A kind comes up the seldomer the longer it lives, so that in the long run each has the share of
+// the ground that the biome's list gives it.
+void Plants::sprout(size_t i, int64_t hour) {
+    const uint64_t own = splitMix64(splitMix64(seed_ ^ 0x7370726F7574ULL) ^ static_cast<uint64_t>(i));
+    const double carries = density_ * std::min(1.0, static_cast<double>(fertility_[i]));
+    if (static_cast<double>(own >> 32) >= carries * 4294967296.0) {
+        return;
+    }
+    // Growing hours only: the wait is counted over the whole day.
+    const double share = static_cast<double>(std::max(1, growEndHour_ - growStartHour_)) / 24.0;
+    const uint64_t roll = splitMix64(own ^ (static_cast<uint64_t>(hour) * 0x9E3779B97F4A7C15ULL));
+    if (static_cast<double>(roll >> 32) * regrowHours_ * share >= 4294967296.0) {
+        return;
+    }
+    const int width = map_.width();
+    const int x = static_cast<int>(i % static_cast<size_t>(width));
+    const int y = static_cast<int>(i / static_cast<size_t>(width));
+    const PlantSprout allowed = sprouting_(i);
+    if (allowed == PlantSprout::Nothing || underUpperFloor(CellPos{x, y, 0})) {
+        return;
+    }
+    const double total = wildWeights(x, y, fertility_[i], forestAt(x, y), sproutWeight_);
+    if (total <= 0.0) {
+        return;
+    }
+    double pick = static_cast<double>(roll & 0xFFFFFFFFULL) / 4294967296.0 * total;
+    for (size_t k = 0; k < kinds_.size(); ++k) {
+        const double rate = sproutWeight_[k] * shortestLife_ / static_cast<double>(kinds_[k].lifespanHours);
+        if (rate > 0.0 && pick < rate) {
+            if (allowed == PlantSprout::All || !kinds_[k].isTree) {
+                if (natural_) {
+                    touched_[i] = true;  // not one the seed put there: saved by itself
+                }
+                set(i, static_cast<uint16_t>(k + 1), kPlantFullGrowth / 20, 0);
+            }
+            return;
+        }
+        pick -= rate;
+    }
+}
+
+void Plants::generate(uint64_t seed, double density, const ForestPatches& patches) {
     Rng rng(splitMix64(seed ^ 0x706C616E74ULL), 7);
-    const uint64_t forestSeed = splitMix64(seed ^ 0x666F72657374ULL);
+    const uint64_t forestSeed = splitMix64(seed ^ kPlantsForestSalt);
     // Forest patches: the noise value below which ground is open, taken from this map's own noise so the
     // open share is what the biome asks for.
     float openBelow = 0.0f;
@@ -660,6 +747,7 @@ void Plants::generate(uint64_t seed, double density, const ForestPatches& patche
             openBelow = *nth;
         }
     }
+    openBelow_ = openBelow;
     std::vector<double> weight(kinds_.size());
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
@@ -674,28 +762,7 @@ void Plants::generate(uint64_t seed, double density, const ForestPatches& patche
             if (static_cast<double>(rng.next()) >= chance * 4294967296.0) {
                 continue;
             }
-            // Trees come in forests and meadows: the share of trees swings between 0.2 and 1.8
-            // times the biome's. A biome with `forestPatches` has open ground (few trees, the bushes and
-            // grass stay) and dense forest instead, with a 6 m edge between them.
-            double forest = 0.0;
-            if (patches.set) {
-                const float n = plantsNoise(forestSeed, x, y, patches.cellMetres);
-                const float edge = 6.0f / patches.cellMetres * 0.25f;  // noise change across about 6 m
-                const float t = std::clamp((n - openBelow) / (2.0f * edge) + 0.5f, 0.0f, 1.0f);
-                forest = patches.openTrees + (patches.denseTrees - patches.openTrees) * static_cast<double>(t);
-            } else {
-                forest = 0.2 + 1.6 * static_cast<double>(plantsNoise(forestSeed, x, y, kPlantsForestCell));
-            }
-            const CellCover weights = dress ? dress->cover({x, y}) : CellCover{};
-            double total = 0.0;
-            for (size_t k = 0; k < kinds_.size(); ++k) {
-                const Kind& kind = kinds_[k];
-                weight[k] = fertility >= kind.fertilityMin ? kind.commonality * (kind.isTree ? forest : 1.0) : 0.0;
-                if (kind.habitat >= 0 && weight[k] > 0.0) {
-                    weight[k] *= dress->commonality(kind.habitat, weights);
-                }
-                total += weight[k];
-            }
+            const double total = wildWeights(x, y, fertility, forestAt(x, y), weight);
             if (total <= 0.0) {
                 continue;
             }

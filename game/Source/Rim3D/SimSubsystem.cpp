@@ -127,8 +127,8 @@ namespace
 		return std::string(TCHAR_TO_UTF8(*Text));
 	}
 
-	// Ground height in metres at a point, interpolated between the cell corners the way the
-	// terrain mesh is (a vertex per cell corner), so things stand on the mesh.
+	// Ground height in metres at a point: the sim's own curve (docs/design/smooth-ground.md), which the terrain mesh is drawn
+	// from, so things stand on the mesh.
 	float SimBridgeGroundHeight(const colony::Map& Map, float X, float Y)
 	{
 		// Off the map: the land past the edge (docs/design/outland.md), the same ground the horizon draws and the sim walks.
@@ -136,19 +136,7 @@ namespace
 		{
 			return Map.heightAt(X, Y);
 		}
-		const auto Corner = [&Map](int32 CX, int32 CY)
-		{
-			CX = FMath::Clamp(CX, 0, Map.width() - 1);
-			CY = FMath::Clamp(CY, 0, Map.height() - 1);
-			return Map.groundHeight(CX, CY);
-		};
-		const int32 X0 = FMath::FloorToInt(X);
-		const int32 Y0 = FMath::FloorToInt(Y);
-		const float FX = X - static_cast<float>(X0);
-		const float FY = Y - static_cast<float>(Y0);
-		const float Low = FMath::Lerp(Corner(X0, Y0), Corner(X0 + 1, Y0), FX);
-		const float High = FMath::Lerp(Corner(X0, Y0 + 1), Corner(X0 + 1, Y0 + 1), FX);
-		return FMath::Lerp(Low, High, FY);
+		return Map.landHeight(X, Y);
 	}
 
 	// How far a finished pavement stands over the ground at a point (docs/design/roads.md), between the cell middles so a
@@ -1020,7 +1008,7 @@ void USimSubsystem::HandleEvents()
 		{
 			// What happens at a place to explore comes with the colony's events too (Sites.h): once is enough.
 			const bool bTold = Event.type == colony::EventType::SiteEntered || Event.type == colony::EventType::SiteClueRead ||
-				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteCleared || Event.type == colony::EventType::SiteClaimed ||
+				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteThingUsed || Event.type == colony::EventType::SiteCleared || Event.type == colony::EventType::SiteClaimed ||
 				(Event.type == colony::EventType::Letter && Record.valid() && Event.def == Record);
 			if (!bTold)
 			{

@@ -5,14 +5,17 @@
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Convoys.h"
 #include "ColonySim/Defs.h"
-#include "ColonySim/Fighters.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Farming.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Floors.h"
@@ -32,11 +35,12 @@
 #include "ColonySim/Roads.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sites.h"
-#include "ColonySim/Things.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/Weather.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
 
@@ -385,7 +389,12 @@ void Sim::sleepMaps(const std::vector<int>& near) {
         // Nothing may reach back into the colony from the worker thread.
         p->sim->trade_->setGoodwillOwner(nullptr);
         p->sim->allies_->setOwner(nullptr);
+        p->sim->trade_->setEconomy(nullptr, p->map.tile);
+        p->sim->convoys_->setEconomy(nullptr, nullptr, p->map.tile, false);
+        p->sim->caller_->setOwner(nullptr);
+        p->sim->wildlife_->setOwner(nullptr);
         p->sim->talents_->setStoryGate({});
+        p->sim->sites_->setUseGate({});
         JoinedPacking* const job = p.get();
         p->thread = std::thread([job] {
             job->map.hash = job->sim->stateHash();

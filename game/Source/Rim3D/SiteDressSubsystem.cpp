@@ -56,10 +56,11 @@ namespace
 		return static_cast<float>(FMath::Sqrt(DX * DX + DY * DY + P.Z * P.Z * 0.25));
 	}
 
-	// The building pieces of the factions' towns: clan, raider and Concord (docs/design/faction-towns.md).
+	// The building pieces of the factions' towns: clan, raider, Concord, Party Line, the races' and what they share (docs/design/faction-towns.md).
 	bool SiteDressIsTown(const FString& Name)
 	{
-		return Name.StartsWith(TEXT("TR_")) || Name.StartsWith(TEXT("PR_")) || Name.StartsWith(TEXT("CR_"));
+		return Name.StartsWith(TEXT("TR_")) || Name.StartsWith(TEXT("PR_")) || Name.StartsWith(TEXT("CR_")) || Name.StartsWith(TEXT("LR_"))
+			|| Name.StartsWith(TEXT("RT_")) || Name.StartsWith(TEXT("TP_"));
 	}
 
 	bool SiteDressIsAnyOf(const FString& Name, TConstArrayView<const TCHAR*> Kinds)
@@ -230,6 +231,7 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 		const std::vector<colony::SiteDressPiece> Laid = I >= 0
 			? colony::dressSite(Core, Core.sites().sites()[static_cast<size_t>(I)])
 			: colony::dressTown(Core, Core.towns()->towns()[static_cast<size_t>(-1 - I)]);
+		const int32 Level = I >= 0 ? 0 : Core.towns()->towns()[static_cast<size_t>(-1 - I)].mapLevel;  // a town may stand on a floating mountain
 		for (const colony::SiteDressPiece& Piece : Laid)
 		{
 			// The floor it lies on or hangs over: a laid floor's tile is level, at its cell's highest corner.
@@ -240,7 +242,7 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 			{
 				for (int32 X = CellX; X <= CellX + 1; ++X)
 				{
-					Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Min(X, Map.width() - 1), FMath::Min(Y, Map.height() - 1), 0}));
+					Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Min(X, Map.width() - 1), FMath::Min(Y, Map.height() - 1), Level}));
 				}
 			}
 			// The models' backs come in to the south (the import turns Blender's +Y into Unreal's -Y): half a turn puts them north.

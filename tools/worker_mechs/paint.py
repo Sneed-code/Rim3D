@@ -98,6 +98,9 @@ bpy.ops.uv.average_islands_scale()
 if getattr(M, "layered", False):  # what lies buried or face to face with a neighbour gets a third of the pixels: the rest is for what one sees
     bpy.ops.object.mode_set(mode="OBJECT")
     shrink_buried(B, 0.022)
+    for n_, k_ in getattr(M, "focus", {}).items():  # parts the camera goes right up to get this many times the pixels each way
+        uv_ = uniq[n_][0].data.uv_layers[0].data
+        a_ = np.empty(len(uv_) * 2, np.float32); uv_.foreach_get("uv", a_); uv_.foreach_set("uv", a_ * k_)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.select_all(action="SELECT")
 bpy.ops.uv.pack_islands(rotate=True, rotate_method="AXIS_ALIGNED", scale=True, margin_method="FRACTION", margin=(1.0 if getattr(M, "layered", False) else 3.2) / N, shape_method="CONVEX" if getattr(M, "layered", False) else "AABB")

@@ -34,7 +34,7 @@ target_include_directories(colonysim SYSTEM PUBLIC ThirdParty)
 add_library(colonysim_thirdparty INTERFACE)
 target_include_directories(colonysim_thirdparty SYSTEM INTERFACE ThirdParty)
 
-add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/DifficultyTable.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/FactionRaids.cpp Tools/simrun/RailMaps.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp Tools/simrun/JoinedScenario.cpp)
+add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/DifficultyTable.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/FactionRaids.cpp Tools/simrun/RailMaps.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp Tools/simrun/EconomyRun.cpp Tools/simrun/WildlifeScenario.cpp Tools/simrun/JoinedScenario.cpp)
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 add_executable(siteplan Tools/siteplan/main.cpp)
@@ -55,9 +55,14 @@ target_compile_definitions(soundscape PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_S
 add_executable(district Tools/district/main.cpp)
 target_link_libraries(district PRIVATE colonysim colonysim_thirdparty)
 
+# Plays melee moves through the sim and writes every step, for the films and the measuring (docs/design/melee-film.md).
+add_executable(duel Tools/duel/main.cpp)
+target_link_libraries(duel PRIVATE colonysim colonysim_thirdparty)
+target_compile_definitions(duel PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
 # The cloth rule: checks every hang, makes the films and the poses for pictures (docs/design/cloth.md).
 find_package(Threads REQUIRED)
-add_executable(cloth Tools/cloth/main.cpp)
+add_executable(cloth Tools/cloth/main.cpp Tools/cloth/worn.cpp)
 target_link_libraries(cloth PRIVATE colonysim colonysim_thirdparty Threads::Threads)
 target_compile_definitions(cloth PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
@@ -108,6 +113,10 @@ add_test(NAME simrun_big_battle COMMAND simrun --battle 100 --commanded --steps 
 
 # One connected world: a colonist walks into the next tile and home again (docs/design/joined-world.md).
 add_test(NAME simrun_joined COMMAND simrun --joined-walk --size 500 --budget 33)
+# The towns' trade alone over four years on three worlds (docs/design/economy.md): fails when a town starves or runs dry, when
+# goods pile up without end, or when somebody can live off trading in circles.
+add_test(NAME simrun_economy COMMAND simrun --seed 1 --economy 240)
+
 # The world map (docs/design/world-map.md): a planet of tiles with biomes, rivers, roads and settlements; the picture is the check.
 add_test(NAME simrun_world COMMAND simrun --seed 42 --world ${CMAKE_BINARY_DIR}/world.png --check)
 add_test(NAME simrun_rail COMMAND simrun --seed 42 --rail ${CMAKE_BINARY_DIR} --check)

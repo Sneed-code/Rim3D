@@ -1,0 +1,46 @@
+[
+  {
+    "defName": "LooseRules", "source": "ours (docs/design/loose-things.md; RimWorld's things don't move)",
+    "kinds": {
+      "hard":  { "friction": 0.55, "bounce": 0.18, "rolls": 1.4, "density": 700 },
+      "wood":  { "friction": 0.55, "bounce": 0.24, "rolls": 1.4, "density": 420 },
+      "metal": { "friction": 0.48, "bounce": 0.16, "rolls": 1.2, "density": 2600 },
+      "stone": { "friction": 0.70, "bounce": 0.12, "rolls": 2.0, "density": 2300 },
+      "glass": { "friction": 0.42, "bounce": 0.12, "rolls": 1.4, "density": 2500 },
+      "flesh": { "friction": 0.75, "bounce": 0.07, "rolls": 2.6, "grips": 0.35, "density": 1000, "squash": 0.075, "wobbleHz": 7.5, "wobbleFade": 6.5, "flop": 0.32 },
+      "cloth": { "friction": 0.80, "bounce": 0.02, "rolls": 5.0, "grips": 0.6, "density": 200, "squash": 0.12, "wobbleHz": 4.5, "wobbleFade": 9.0, "flop": 0.45 }
+    },
+    "fullAwake": 24, "maxAwake": 64, "maxThings": 900,
+    "fullMetres": 14, "nearMetres": 45, "maxSpeed": 14,
+    "shotNs": 0.55, "shotMaxNs": 40, "blowNs": 1.6, "kickNs": 14, "blastNs": 1300,
+    "footForce": 260, "leash": 0.36,
+    "jointedFull": 48, "jointedAwake": 120, "sink": 0.2,
+    "joints": [
+      { "words": ["twist", "roll", "corrective", "helper", "metacarpal", "ik", "eye", "tongue", "root", "nub"], "way": "fixed" },
+      { "words": ["finger", "thumb", "index", "middle", "ring", "pinky", "pinkie", "toe", "toes", "ball", "digit", "claw"], "way": "finger", "bend": 95 },
+      { "words": ["forearm", "lowerarm", "elbow", "radius", "ulna"], "way": "hinge", "bend": 145 },
+      { "words": ["calf", "shin", "knee", "lowerleg", "tibia", "hock", "cannon"], "way": "hinge", "bend": 140 },
+      { "words": ["hand", "wrist", "paw"], "bend": 65, "twist": 70 },
+      { "words": ["foot", "ankle", "hoof", "fetlock"], "bend": 38, "twist": 12 },
+      { "words": ["clavicle", "shoulder", "scapula", "collar"], "bend": 18, "twist": 8 },
+      { "words": ["upperarm", "humerus", "arm"], "bend": 85, "twist": 45 },
+      { "words": ["thigh", "upperleg", "upleg", "femur", "hip"], "bend": 65, "twist": 25 },
+      { "words": ["leg"], "bend": 60, "twist": 20 },
+      { "words": ["neck", "head"], "bend": 38, "twist": 38 },
+      { "words": ["jaw", "mouth"], "way": "hinge", "bend": 32 },
+      { "words": ["spine", "chest", "back", "torso", "pelvis", "hips", "belly", "body"], "bend": 18, "twist": 12 },
+      { "words": ["tail"], "bend": 38, "twist": 12 },
+      { "words": ["wing", "feather"], "bend": 60, "twist": 30 },
+      { "words": ["ear", "ears", "trunk", "antenna", "tentacle", "strap", "hair"], "bend": 45, "twist": 15 },
+      { "words": ["piston", "strut", "ram"], "bend": 8, "twist": 4 }
+    ],
+    "hangs": [
+      { "name": "jaw", "ways": [ { "words": ["jawopen"], "low": 0.55, "high": 0.92, "rest": 0.68, "hold": 2.6, "fade": 5 } ] },
+      { "name": "tongue", "on": "jaw", "ways": [
+        { "words": ["tonguehang"], "low": 0.3, "high": 1, "rest": 0.6, "hold": 1.7, "fade": 4, "needs": 0.6 },
+        { "words": ["tongueside"], "low": -1, "high": 1, "hold": 3, "fade": 3.5 } ] },
+      { "name": "ear", "ways": [ { "words": ["earbackl"], "low": -0.5, "high": 1, "rest": 0.35, "hold": 3, "fade": 5 } ] },
+      { "name": "other ear", "ways": [ { "words": ["earbackr"], "low": -0.5, "high": 1, "rest": 0.35, "hold": 3, "fade": 5 } ] }
+    ]
+  }
+]

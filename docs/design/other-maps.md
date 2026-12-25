@@ -32,6 +32,9 @@ it, and each map has its own biome, weather, plants, animals and things.
 Transport pods can land on a map that exists already (not a settlement's), and pods sent to a tile with
 `Caravan` arrival make a caravan there that can visit it ([transport-pods.md](transport-pods.md)).
 
+A settlement's map with nobody of the colony on it stops after an hour and is brought up to date when somebody comes
+([town-ai.md](town-ai.md) "While you are away").
+
 ## Moving pawns between sims
 
 Things of one sim can't be named in another (entity ids are per sim). `moveOffMapThings` moves

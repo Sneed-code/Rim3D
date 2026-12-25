@@ -5,7 +5,13 @@
 
 namespace colony {
 
-Floors::Floors(const Map& map, const DefDatabase& defs) : map_(map), defs_(defs) {}
+Floors::Floors(Map& map, const DefDatabase& defs) : map_(map), defs_(defs) {}
+
+void Floors::tellGround(int index, DefId floor) {
+    if (index < map_.width() * map_.height()) {  // ground cells come first (Map::surfaceIndex)
+        map_.setFirm(map_.cellAt(index), Map::kFirmFloor, floor.valid() && !defs_.get(floor).flag("visual.noTile"));
+    }
+}
 
 DefId Floors::at(CellPos c) const {
     if (!map_.surface(c)) {
@@ -36,6 +42,7 @@ bool Floors::set(CellPos c, DefId floor, DefId stuff) {
     if (!floor.valid()) {
         stuff_.erase(index);
         if (floors_.erase(index) > 0) {
+            tellGround(index, DefId{});
             ++changes_;
         }
         return true;
@@ -48,6 +55,7 @@ bool Floors::set(CellPos c, DefId floor, DefId stuff) {
     const DefId oldStuff = old == stuff_.end() ? DefId{} : old->second;
     if (it == floors_.end() || it->second != floor || oldStuff != stuff) {
         floors_[index] = floor;
+        tellGround(index, floor);
         if (stuff.valid()) {
             stuff_[index] = stuff;
         } else {
@@ -75,6 +83,9 @@ void Floors::hashState(StateHasher& h) const {
 }
 
 bool Floors::restore(const std::vector<std::pair<int, DefId>>& floors) {
+    for (const auto& [index, def] : floors_) {
+        tellGround(index, DefId{});
+    }
     floors_.clear();
     stuff_.clear();
     ++changes_;
@@ -84,6 +95,7 @@ bool Floors::restore(const std::vector<std::pair<int, DefId>>& floors) {
             return false;
         }
         floors_[index] = def;
+        tellGround(index, def);
     }
     return true;
 }

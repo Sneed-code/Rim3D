@@ -66,7 +66,8 @@ struct TopsStage {
     const Map* map = nullptr;
 
     TopsStage() {
-        for (uint64_t seed = 3; seed < 12; ++seed) {
+        // Seed 20: warm, and its tops are within a flight of the ground, which not every map has.
+        for (uint64_t seed = 20; seed < 32; ++seed) {
             SimSettings s{seed, 384, 0, 0, false};
             s.scenario = "TitleBackdrop";
             s.world.enabled = true;

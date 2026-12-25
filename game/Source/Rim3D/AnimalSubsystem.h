@@ -119,6 +119,9 @@ struct FSimAnimalModel
 	TObjectPtr<USkeletalMesh> Tack[3];
 	TObjectPtr<USkeletalMesh> ReinsHeld;
 	TObjectPtr<USkeletalMesh> ReinsRest;
+	/** What it carries or draws in a goods convoy (`packs` in the art table, tools/wagon/fit_packs.py). Null for one without. */
+	TObjectPtr<USkeletalMesh> PackLoad;
+	TObjectPtr<USkeletalMesh> Harness;
 	/** Speeds (cm/s) it breaks into a trot (a `Trot` clip, `trotFrom`, `trotCm`) and a gallop (`gallopFrom`). */
 	float TrotFrom = 0.0f;
 	float TrotClipSpeed = 300.0f;
@@ -232,6 +235,7 @@ private:
 	TMap<FName, FSimAnimalModel> ImportRides;
 	/** Models with `tack`. */
 	TSet<FName> ImportTacks;
+	TSet<FName> ImportPacks;
 	/** `sizeFix` by model. */
 	TMap<FName, float> SizeFixes;
 	/** Models already in Unreal's format (Fab packs): `assets` (mesh and clip object paths by role) and `parts`. */

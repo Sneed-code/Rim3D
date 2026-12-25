@@ -1,5 +1,38 @@
 # Holding weapons and shields
 
+## How holds move now (2026-12-14)
+
+The exported creator bodies have three spine bones. Asking only for `spine_05` disabled the chest turn and torso
+obstacles on those bodies. The arms now use `spine_03` as the pivot when needed, with the ribcage reaching the midpoint
+of the shoulders. Bodies with five spine bones keep their own upper chest. The joint limits stay the same.
+
+- The rifle's tucked elbow eases towards its natural direction as the gun rises. The solver checks the wrist and
+  searches for room around the gun throughout. Two good elbow positions could trade places in one frame. While
+  holding, the elbow now turns around the line to the wrist at up to 600 degrees a second and the chest at up to
+  300. The same hold rides over the walk, run and sprint. The end of the cooldown used to copy a lowered camera
+  straight into a fully raised gun. The gun now travels back through the same blend.
+- The pistol rests farther forward so both hands can reach without folding the rear wrist. A shield or missing arm
+  still frees the second hand. A pistol's supporting palm, the minigun's side handle and the two magnet cuffs have
+  fixed grips. Only a sliding grip can move back along a gun to help a short arm reach. The model's `grip` and
+  `offHand` in `assets/guns.json` take precedence over fallback points. Both cuffs now use the same palm frame and
+  allow the arms inside them. The minigun has its own low carry and a wider shoulder camera. The three grenade
+  launcher variants share the same model and aimed place. The two large launchers ride farther out to clear the neck.
+- The spear clears the hip. Broadly spaced grips on the breach axe and zeushammer need the lower hand on the left
+  when blocking. Their own places turn the haft the other way from a short sword hilt. The off hand lets go before
+  the rest stance takes over. With a shield, clubs use the same outside guard as one-handed blades and keep the
+  shield arm free. Bows and thrown pila still follow their own clips.
+- `WeaponHolster::FDrawPath` takes the weapon round the carrying side on the existing switch clock. A second turn
+  guides long blades, poles and bulky models so the tip can clear the torso too. The hands reach for that moving
+  pose, the nearer hand first. If a work tool takes the hands, the previous held pose rides with the actor until
+  the weapon is stowed. Holster endpoints, clip timing and the place where the pawn stands do not change.
+
+The [gun range checks](gun-range.md) compare fixed grips against the model and record elbow movement. Use the
+holster, melee and duel smokes too. The holster smoke drafts eight people for a moment and checks that every
+primary weapon passes through intermediate draw and stow frames. Static measurements cannot show how a coat,
+hair or the animated spine moves.
+
+## Original design
+
 sneed (2026-11-17): "how hard is it to create a system to make each weapon / shield etc animation work? ... does it
 only need to be done once?" Yes: this is that system, built once. Every weapon and shield says how it is held (a hold
 style and its grip points), the hands close on those points, and each style has one set of clips. A new weapon adds
@@ -60,7 +93,7 @@ spot in the hips' frame tilted 62 degrees nose forward, so a rifle's muzzle came
 (`WeaponHolster.h`, `Weapons.BoneHolsters` 1) every carried weapon not in the hands is placed from the body's own bones
 every frame:
 
-- **Back**: rifles, launchers, bows and anything held in two hands (the style's `hands` 2) or longer than 72 cm, slung
+- **Back**: rifles, launchers, bows and anything held in two hands (the style's `hands` 2) or longer than 125 cm, slung
   diagonally (28 degrees off upright) with the muzzle (a gun), the point (a pole of 150 cm or more) or the hilt (a blade)
   over the right shoulder. A second long weapon crosses it over the left shoulder, further out. A slung shield lies under
   them. The lower end never hangs more than 22 cm below the pelvis.
@@ -263,6 +296,33 @@ no longer crouches in cover between blows like a rifleman (`FighterSystem::act`)
 `"anchor": "Shoulder"` places a point at the right upper arm with the aim frame (as `Head`). Rifles (Hold_Rifle,
 sniper, bolt action) put the stock there, cheek on it (sneed's reference picture); the LMG, heavy SMG, minigun and both
 shotguns override their `places.aim` with the stock lower on the shoulder, clear of the face.
+
+## Arms clear of the body (sneed, 2026-12-10)
+
+"Whenever I do a strong attack with the hammer the left arm disappears ... make it so the body never clips the body ... as
+a universal rule." The zeushammer's strong attack (HammerSledgeSlam) had the left arm 13 cm inside the head and chest in
+its wind-up: the left hand rides the haft behind the right shoulder and its elbow was aimed out and down, so the forearm
+crossed through the skull, hidden by the head and hair.
+
+Two layers, the same tubes and the same maths in both:
+
+- **In the clips** (`tools/makehuman/melee_clips.py`, art step `melee-clips`): every hand-keyed clip's arms are kept out
+  of the chest, neck and skull frame by frame when the clip is made: the elbow swings round the shoulder-grip line to
+  the least swing that clears, and a grip keyed inside the body (or that no swing clears, an arm raised over the head
+  with the hands behind it) moves a few cm the way that clears best, both hands together on a two-handed weapon. The
+  script prints what it fixed. Arms that were clear keep their keys exactly; the root paths don't change. Mocap clips are
+  recorded on real bodies and are clean at the source except where our body or gear differs, which the live layer covers.
+- **Live, every pose of every person** (`FMakeHumanArmsNode`, `colony::arm::clearArmOfBody`, Pawns.BodyClear 1): the
+  body's tubes from that pose's bones (`colony::arm::bodyCapsules`: two chest tubes side by side, neck, skull above the
+  head bone, hips, thighs, breasts, and every worn rigid thing tagged `BodySolid`, so far the jump pack) are obstacles to
+  every arm. A gripping arm's elbow swings round them as round a gun. An arm with no goal is left exactly as animated
+  unless it sinks in past 1.5 cm; then its elbow swings (the hand, and the weapon in it, stays where the clip put it), and
+  only an arm no swing clears has its hand moved out. The swing eases back at most 12 degrees a frame once clear, so it
+  never snaps. Cost: a few capsule tests per arm, a search only on frames that clip.
+
+Not covered yet: legs against legs, a held weapon's blade through its own body, arms against walls (the object
+collision work). Smoke `duel -DuelClips` films every weapon's light combo, strong attack and thrust with a jump pack on,
+with per-arm columns body_anim / body_final (cm in the body as animated / as drawn), body_swivel, body_pushed.
 
 ## Arms clear of the gun (sneed, 2026-11-30)
 

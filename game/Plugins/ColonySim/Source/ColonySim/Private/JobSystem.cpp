@@ -35,6 +35,10 @@
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Wires.h"
+#include "ColonySim/Husbandry.h"
+#include "ColonySim/Pools.h"
+#include "ColonySim/TownLife.h"
+#include "ColonySim/EggLaying.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/TransportPods.h"
@@ -98,6 +102,8 @@ enum class JobStepKind : uint8_t {
     ApproachPrisoner,  // walk up to the job's prisoner (`site`) (PrisonerJobs.cpp)
     FeedWork,          // hand the carried food over
     ChatWork,          // talk to it
+    AttendInvite,      // ask them along to a seat, or pick a chair of her own (AttendantJobs.cpp)
+    AttendWork,        // look after somebody (the concubine role)
     RefuelWork,
     GearWork,          // mend the carried gear or fit a part to it, beside the bench (GearJobs.cpp)
     HuntWork,       // walk up to the job's animal and shoot it dead (HuntJobs.cpp)
@@ -132,6 +138,16 @@ enum class JobStepKind : uint8_t {
     FuneralStand,     // stand at the graveside
     WireAtEnd,        // up a wire's end, fasten it, down again (WireJobs.cpp)
     WireGoTo,         // to its other end, paying it out
+    FishWork,         // line in the water, or the trap up and emptied (WaterJobs.cpp)
+    BoardBoat,        // into the boat and off
+    StowInBoat,       // the carried stack into the hold
+    LayTableWork,     // set the carried food on the table of a gathering (GatherPrepJobs.cpp)
+    HangBuntingWork,  // put a pole of bunting up
+    PoolScoop,        // fill the buckets at the bank (PoolJobs.cpp, pools.md)
+    PoolCarry,        // to the pool's edge with them
+    PoolPour,         // and empty them into it
+    EggWork,          // off with the trousers, squat, and an egg (EggLaying.cpp)
+    ChoreWork,        // a town's people at a chore of theirs (TownLife.cpp)
     SpecialStep       // use the item, raise or mend the machine, meditate (SpecialWork.cpp)
 };
 
@@ -189,6 +205,8 @@ constexpr JobStepKind kJobsMoveSteps[] = {JobStepKind::GotoCell, JobStepKind::Un
 constexpr JobStepKind kJobsFeedPrisonerSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::ApproachPrisoner,
                                                   JobStepKind::FeedWork};
 constexpr JobStepKind kJobsChatSteps[] = {JobStepKind::ApproachPrisoner, JobStepKind::ChatWork};
+constexpr JobStepKind kJobsAttendSteps[] = {JobStepKind::ApproachPrisoner, JobStepKind::AttendInvite, JobStepKind::GotoCell,
+                                            JobStepKind::AttendWork};
 constexpr JobStepKind kJobsStandBySteps[] = {JobStepKind::WalkToSpot, JobStepKind::Wait};
 constexpr JobStepKind kJobsManSteps[] = {JobStepKind::GotoCell, JobStepKind::ManWork};
 static_assert(kManArtilleryPostStep == 1, "the ManArtillery steps moved");
@@ -212,8 +230,19 @@ constexpr JobStepKind kJobsUseFacilitySteps[] = {JobStepKind::GotoCell, JobStepK
 constexpr JobStepKind kJobsStringWireSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::CarryToCell,
                                                 JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
 static_assert(kWireFirstEndStep == 3, "the StringWire steps moved");
+constexpr JobStepKind kJobsFillPoolSteps[] = {JobStepKind::GotoCell, JobStepKind::PoolScoop, JobStepKind::PoolCarry, JobStepKind::PoolPour};
+constexpr JobStepKind kJobsTownChoreSteps[] = {JobStepKind::WalkToSpot, JobStepKind::ChoreWork};
+constexpr JobStepKind kJobsLayEggSteps[] = {JobStepKind::WalkToSpot, JobStepKind::EggWork};
 constexpr JobStepKind kJobsWireWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
+constexpr JobStepKind kJobsFishSteps[] = {JobStepKind::GotoCell, JobStepKind::FishWork};
+constexpr JobStepKind kJobsCrewBoatSteps[] = {JobStepKind::GotoCell, JobStepKind::BoardBoat};
+constexpr JobStepKind kJobsLoadBoatSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::CarryToCell,
+                                              JobStepKind::StowInBoat};
+static_assert(kLoadBoatPickUpStep == 1, "the LoadBoat steps moved");
 constexpr JobStepKind kJobsGraveWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::GraveDig};
+constexpr JobStepKind kJobsLayTableSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::CarryToCell,
+                                              JobStepKind::LayTableWork};
+constexpr JobStepKind kJobsHangBuntingSteps[] = {JobStepKind::GotoCell, JobStepKind::HangBuntingWork};
 constexpr JobStepKind kJobsFuneralSteps[] = {JobStepKind::WalkToSpot, JobStepKind::FuneralStand};
 constexpr JobStepKind kJobsCarryToFacilitySteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
                                                      JobStepKind::FacilityPut};
@@ -287,6 +316,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::FeedPatient:
         case JobType::FeedPrisoner: return {kJobsFeedPrisonerSteps, static_cast<int>(std::size(kJobsFeedPrisonerSteps))};
         case JobType::WardenInteract: return {kJobsChatSteps, static_cast<int>(std::size(kJobsChatSteps))};
+        case JobType::Attend: return {kJobsAttendSteps, static_cast<int>(std::size(kJobsAttendSteps))};
         case JobType::StandBy: return {kJobsStandBySteps, static_cast<int>(std::size(kJobsStandBySteps))};
         case JobType::Refuel: return {kJobsRefuelSteps, static_cast<int>(std::size(kJobsRefuelSteps))};
         case JobType::LoadPod: return {kJobsLoadPodSteps, static_cast<int>(std::size(kJobsLoadPodSteps))};
@@ -298,7 +328,15 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::GoOver: return {kJobsGoOverSteps, static_cast<int>(std::size(kJobsGoOverSteps))};
         case JobType::UseFacility: return {kJobsUseFacilitySteps, static_cast<int>(std::size(kJobsUseFacilitySteps))};
         case JobType::StringWire: return {kJobsStringWireSteps, static_cast<int>(std::size(kJobsStringWireSteps))};
+        case JobType::FillPool: return {kJobsFillPoolSteps, static_cast<int>(std::size(kJobsFillPoolSteps))};
+        case JobType::TownChore: return {kJobsTownChoreSteps, static_cast<int>(std::size(kJobsTownChoreSteps))};
+        case JobType::LayEgg: return {kJobsLayEggSteps, static_cast<int>(std::size(kJobsLayEggSteps))};
         case JobType::WireWork: return {kJobsWireWorkSteps, static_cast<int>(std::size(kJobsWireWorkSteps))};
+        case JobType::Fish: return {kJobsFishSteps, static_cast<int>(std::size(kJobsFishSteps))};
+        case JobType::CrewBoat: return {kJobsCrewBoatSteps, static_cast<int>(std::size(kJobsCrewBoatSteps))};
+        case JobType::LoadBoat: return {kJobsLoadBoatSteps, static_cast<int>(std::size(kJobsLoadBoatSteps))};
+        case JobType::LayTable: return {kJobsLayTableSteps, static_cast<int>(std::size(kJobsLayTableSteps))};
+        case JobType::HangBunting: return {kJobsHangBuntingSteps, static_cast<int>(std::size(kJobsHangBuntingSteps))};
         case JobType::GraveWork: return {kJobsGraveWorkSteps, static_cast<int>(std::size(kJobsGraveWorkSteps))};
         case JobType::Funeral: return {kJobsFuneralSteps, static_cast<int>(std::size(kJobsFuneralSteps))};
         case JobType::CarryToFacility: return {kJobsCarryToFacilitySteps, static_cast<int>(std::size(kJobsCarryToFacilitySteps))};
@@ -345,6 +383,7 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::HandleWork:
         case JobStepKind::FeedWork:
         case JobStepKind::ChatWork:
+        case JobStepKind::AttendWork:
         case JobStepKind::RefuelWork:
         case JobStepKind::GearWork:
         case JobStepKind::ButcherWork:
@@ -355,7 +394,15 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::UninstallWork:
         case JobStepKind::InstallWork:
         case JobStepKind::GraveDig:
+        case JobStepKind::LayTableWork:
+        case JobStepKind::HangBuntingWork:
         case JobStepKind::WireAtEnd:
+        case JobStepKind::FishWork:
+        case JobStepKind::StowInBoat:
+        case JobStepKind::ChoreWork:
+        case JobStepKind::EggWork:
+        case JobStepKind::PoolScoop:
+        case JobStepKind::PoolPour:
         case JobStepKind::FuneralStand:
         case JobStepKind::PartyWork:
         case JobStepKind::SpecialStep:
@@ -438,8 +485,14 @@ const char* jobTypeName(JobType type) {
         case JobType::GoOver: return "GoOver";
         case JobType::CarryToFacility: return "CarryToFacility";
         case JobType::GraveWork: return "GraveWork";
+        case JobType::LayTable: return "LayTable";
+        case JobType::HangBunting: return "HangBunting";
         case JobType::StringWire: return "StringWire";
         case JobType::WireWork: return "WireWork";
+        case JobType::Fish: return "Fish";
+        case JobType::CrewBoat: return "CrewBoat";
+        case JobType::LoadBoat: return "LoadBoat";
+        case JobType::FillPool: return "FillPool";
         case JobType::Funeral: return "Funeral";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
@@ -465,6 +518,9 @@ const char* jobTypeName(JobType type) {
         case JobType::FeedPrisoner: return "FeedPrisoner";
         case JobType::FeedPatient: return "FeedPatient";
         case JobType::WardenInteract: return "WardenInteract";
+        case JobType::Attend: return "Attend";
+        case JobType::TownChore: return "TownChore";
+        case JobType::LayEgg: return "LayEgg";
         case JobType::StandBy: return "StandBy";
         case JobType::Refuel: return "Refuel";
         case JobType::RepairGear: return "RepairGear";
@@ -516,6 +572,7 @@ JobSystem::JobSystem(Map& map, Things& things, Pathfinder& pathfinder, Zones& zo
         type.def = id;
         type.defName = def.defName();
         type.naturalPriority = static_cast<int>(def.integer("naturalPriority"));
+        type.needsRole = def.flag("needsRole");
         for (size_t i = 0; i < def.count("workTags"); ++i) {
             type.workTags.push_back(def.textAt("workTags", i));
         }
@@ -625,7 +682,7 @@ int JobSystem::workTypeIndex(DefId def) const {
 WorkSettings JobSystem::defaultWorkSettings(const std::vector<std::string>& disabledWorkTags) const {
     WorkSettings settings;
     for (const WorkType& type : workTypes_) {
-        const bool disabled = std::any_of(type.workTags.begin(), type.workTags.end(), [&](const std::string& tag) {
+        const bool disabled = type.needsRole || std::any_of(type.workTags.begin(), type.workTags.end(), [&](const std::string& tag) {
             return std::find(disabledWorkTags.begin(), disabledWorkTags.end(), tag) != disabledWorkTags.end();
         });
         settings.entries.push_back(WorkPriority{type.def, disabled ? uint8_t{0} : defaultPriority_, disabled});
@@ -710,6 +767,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[1] = keyOf(JobTarget{kNoEntity, job.cell});
             return 2;
         case JobType::LoadPod:
+        case JobType::LoadBoat:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::Ingest:
@@ -818,6 +876,13 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             }
             return n;
         }
+        case JobType::Attend:
+            out[0] = keyOf(JobTarget{job.site, CellPos{}});
+            if (job.chair == kNoEntity) {
+                return 1;
+            }
+            out[1] = keyOf(JobTarget{kNoEntity, job.cell});  // the chair she plays on
+            return 2;
         case JobType::WardenInteract:
             out[0] = keyOf(JobTarget{job.site, CellPos{}});
             return 1;
@@ -880,6 +945,21 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::UnloadBag:
+        case JobType::HangBunting:
+            out[0] = keyOf(JobTarget{kNoEntity, job.cell});
+            return 1;
+        case JobType::Fish:
+            out[0] = job.site != kNoEntity ? keyOf(JobTarget{job.site, CellPos{}}) : keyOf(JobTarget{kNoEntity, job.cell});
+            return 1;
+        case JobType::LayEgg:
+            out[0] = keyOf(JobTarget{kNoEntity, job.cell});
+            if (job.thing == kNoEntity) {
+                return 1;
+            }
+            out[1] = keyOf(JobTarget{job.thing, CellPos{}});  // the egg, until she has picked it up
+            return 2;
+        case JobType::TownChore:  // the place one stands or sits at
+        case JobType::CrewBoat:
             out[0] = keyOf(JobTarget{kNoEntity, job.cell});
             return 1;
         case JobType::StringWire:
@@ -896,19 +976,26 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::UprightBuilding:
         case JobType::MoveBuilding:
         case JobType::GraveWork:
+        case JobType::LayTable:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::ManArtillery:  // the gun's crew post: a refueller may still bring it ammunition
             out[0] = keyOf(JobTarget{job.site, CellPos{}}, 2);
             return 1;
+        case JobType::Party:  // a party spot is open ground, not reserved, but a seat kept for it is
+            if (job.chair == kNoEntity) {
+                return 0;
+            }
+            out[0] = keyOf(JobTarget{kNoEntity, job.cell});
+            return 1;
         case JobType::None:
         case JobType::Wait:
-        case JobType::Party:  // a party spot is open ground, not reserved
         case JobType::Funeral:
         case JobType::GoOver:
         case JobType::SeekShelter:
         case JobType::ExtinguishFire:  // colonists fight a fire together: nothing is reserved
         case JobType::StandBy:
+        case JobType::FillPool:  // several carry to one pool (PoolJobs.cpp)
             return 0;
     }
     return 0;
@@ -1039,12 +1126,21 @@ bool JobSystem::avoiding(Entity pawn, const JobTarget& target, bool wires) const
     // A town's building, bed or furniture (docs/design/town-ai.md T0): the colony's pawns leave it alone, and so do
     // other towns' workers. Anything inside a town is the town's; a town's workers keep to their own town.
     const TownWorker* townWorker = things_.registry().try_get<TownWorker>(pawn);
+    // A town's beast the player ordered tamed or hunted: stealing it is the player's to decide, and the town minds (Sim.cpp).
+    if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<TownOwned, AnimalCare>(target.thing)) {
+        const AnimalCare& care = things_.registry().get<AnimalCare>(target.thing);
+        return townWorker != nullptr || !(care.markTame || care.markHunt);
+    }
     if (target.thing != kNoEntity && things_.registry().valid(target.thing)) {
         if (const TownOwned* owned = things_.registry().try_get<TownOwned>(target.thing)) {
             if (townWorker == nullptr || townWorker->town != owned->town) {
                 return true;
             }
         }
+    }
+    if (townWorker != nullptr && target.thing != kNoEntity && things_.registry().valid(target.thing) &&
+        things_.registry().all_of<ConstructionSite>(target.thing) && !things_.registry().all_of<TownOwned>(target.thing)) {
+        return true;  // somebody else's plans inside the town
     }
     if (townWorker != nullptr || !townAreas_.empty()) {
         CellPos at = target.cell;
@@ -1748,9 +1844,9 @@ void JobSystem::step() {
     // The think list, in order. Later tasks put theirs in place: emergencies first (downed, on
     // fire: F1 and later), then the defense plan (F6), urgent needs and the schedule (C6), work
     // and finally idling. Player orders don't wait for a think: the command starts them.
-    static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkComeDown, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
-                                               &JobSystem::thinkSchedule, &JobSystem::thinkApparel, &JobSystem::thinkFacility, &JobSystem::thinkSpecial,
-                                               &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkHome, &JobSystem::thinkIdle};
+    static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkEggs, &JobSystem::thinkNeeds, &JobSystem::thinkComeDown, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
+                                               &JobSystem::thinkTownFirst, &JobSystem::thinkSchedule, &JobSystem::thinkApparel, &JobSystem::thinkFacility, &JobSystem::thinkSpecial,
+                                               &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkTownAfter, &JobSystem::thinkHome, &JobSystem::thinkIdle};
 
     for (const Entity pawn : order_) {
         // An earlier pawn's job this step may have taken this one off the map or destroyed it (a corpse lifted or butchered).
@@ -2540,6 +2636,17 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
         job.type == JobType::FeedPatient) {
         return failCheckPrisoner(pawn, job, why);
     }
+    if (job.type == JobType::TownChore) {
+        return townLife_ != nullptr && townLife_->fits(pawn, job, why);
+    }
+    if (job.type == JobType::LayEgg) {
+        const Position& stands = things_.registry().get<Position>(pawn);
+        why = "danger near";
+        return eggs_ != nullptr && !dangerAt(stands);
+    }
+    if (job.type == JobType::Attend) {
+        return failCheckAttend(pawn, job, why);
+    }
     if (job.type == JobType::BedRest) {
         return failCheckBedRest(pawn, job, why);
     }
@@ -2579,8 +2686,18 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::UseFacility || job.type == JobType::CarryToFacility) {
         return failCheckFacility(pawn, job, why);
     }
+    if (job.type == JobType::Fish || job.type == JobType::CrewBoat || job.type == JobType::LoadBoat) {
+        return failCheckWater(pawn, job, why);
+    }
     if (job.type == JobType::StringWire || job.type == JobType::WireWork) {
         return failCheckWire(pawn, job, why);
+    }
+    if (job.type == JobType::LayTable || job.type == JobType::HangBunting) {
+        return failCheckGatherPrep(pawn, job, why);
+    }
+
+    if (job.type == JobType::FillPool) {
+        return failCheckFillPool(pawn, job, why);
     }
     if (job.type == JobType::GraveWork) {
         return failCheckGrave(pawn, job, why);
@@ -2672,7 +2789,7 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
             return false;
         }
         const DefId def = reg.get<Thing>(job.thing).def;
-        if (!storageCellTakes(job.cell, def) || roomFor(def, job.cell) <= 0) {
+        if ((job.site == kNoEntity && !storageCellTakes(job.cell, def)) || roomFor(def, job.cell) <= 0) {  // (`site`: only off that bed, EggLaying::clearBed)
             why = "the stockpile can't take it any more";
             return false;
         }
@@ -2684,7 +2801,7 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
         return false;
     }
     const DefId def = reg.get<Thing>(job.thing).def;
-    if ((!storageCellTakes(job.cell, def) || roomFor(def, job.cell) <= 0) && !retargetStorage(pawn, job)) {
+    if (((job.site == kNoEntity && !storageCellTakes(job.cell, def)) || roomFor(def, job.cell) <= 0) && !retargetStorage(pawn, job)) {
         why = "no stockpile can take it any more";
         return false;
     }
@@ -2765,6 +2882,12 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return billWork(pawn, job, why);
         case JobStepKind::RefuelWork:
             return refuelWork(pawn, job, why);
+        case JobStepKind::FishWork:
+            return fishWork(pawn, job, why);
+        case JobStepKind::BoardBoat:
+            return boardBoat(pawn, job, why);
+        case JobStepKind::StowInBoat:
+            return stowInBoat(pawn, job, why);
         case JobStepKind::LoadPodWork:
             return loadPodWork(pawn, job, why);
         case JobStepKind::GearWork:
@@ -2837,6 +2960,14 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return feedPrisonerWork(pawn, job, why);
         case JobStepKind::ChatWork:
             return chatWork(pawn, job, why);
+        case JobStepKind::ChoreWork:
+            return townChoreWork(pawn, job);
+        case JobStepKind::EggWork:
+            return eggWork(pawn, job);
+        case JobStepKind::AttendInvite:
+            return attendInvite(pawn, job, why);
+        case JobStepKind::AttendWork:
+            return attendWork(pawn, job, why);
         case JobStepKind::HuntWork:
             return huntWork(pawn, job, why);
         case JobStepKind::DropCorpse:
@@ -2861,6 +2992,15 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return wireWork(pawn, job, why);
         case JobStepKind::WireGoTo:
             return wireGoTo(pawn, job, why);
+        case JobStepKind::LayTableWork:
+            return layTableWork(pawn, job, why);
+        case JobStepKind::HangBuntingWork:
+            return hangBuntingWork(pawn, job, why);
+        case JobStepKind::PoolScoop:
+        case JobStepKind::PoolPour:
+            return poolBuckets(job, steps.steps[job.step] == JobStepKind::PoolPour);
+        case JobStepKind::PoolCarry:
+            return poolCarry(pawn, job, why);
         case JobStepKind::GraveDig:
             return graveWork(pawn, job, why);
         case JobStepKind::FuneralStand:
@@ -3406,6 +3546,7 @@ void JobSystem::endJob(Entity pawn, JobEnd end, const std::string& why) {
         mover.next = 0;
     }
     dropCarried(pawn);
+    reg.remove<Swim>(pawn);  // called out of the water: it walks or swims off as anyone does
     if ((job.type == JobType::DoBill || job.type == JobType::Operate) && end != JobEnd::Done) {
         returnIngredients(pawn, job);
     }
@@ -3647,13 +3788,14 @@ bool JobSystem::afterLoad(std::string& error) {
             }
         }
         if (job.type == JobType::HaulToCell || job.type == JobType::DeliverResources || job.type == JobType::Refuel ||
-            job.type == JobType::RepairGear || job.type == JobType::LoadPod) {
+            job.type == JobType::RepairGear || job.type == JobType::LoadPod || job.type == JobType::LoadBoat || job.type == JobType::LayTable) {
             const Carrying* carrying = reg.try_get<Carrying>(pawn);
             const bool carries = carrying != nullptr && carrying->thing == job.thing;
             const uint8_t pickUpStep = job.type == JobType::HaulToCell        ? kJobsHaulPickUpStep
                                        : job.type == JobType::DeliverResources ? kJobsDeliverPickUpStep
-                                                                               : job.type == JobType::Refuel ? kRefuelPickUpStep
+                                                                               : job.type == JobType::Refuel || job.type == JobType::LayTable ? kRefuelPickUpStep
                                                                                : job.type == JobType::LoadPod ? kLoadPodPickUpStep
+                                                                               : job.type == JobType::LoadBoat ? kLoadBoatPickUpStep
                                                                                                               : kGearPickUpStep;
             if (job.thing == kNoEntity || (job.step > pickUpStep) != carries) {
                 error = "the save has a carrying job that doesn't match what the pawn carries";
@@ -3674,7 +3816,7 @@ bool JobSystem::afterLoad(std::string& error) {
             return false;
         }
         if ((job.type == JobType::DeliverResources || job.type == JobType::Refuel || job.type == JobType::RepairGear ||
-             job.type == JobType::MendWorn) &&
+             job.type == JobType::MendWorn || job.type == JobType::LayTable) &&
             job.site == kNoEntity) {
             error = "the save has a delivery with nowhere to deliver";
             return false;
@@ -3718,12 +3860,13 @@ CarryView JobSystem::carryView(Entity pawn) const {
     }
     const Job& job = things_.registry().get<Worker>(pawn).job;
     const JobStepKind kind = jobsStepsOf(job.type).steps[job.step];
+    v.front = job.count == 1 && (job.type == JobType::Rescue || job.type == JobType::CapturePrisoner);
     if (kind == JobStepKind::LiftPawn) {
         v.phase = CarryPhase::Lift;
-        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, liftSteps_)), 0.0f, 1.0f);
+        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, v.front ? frontLiftSteps_ : liftSteps_)), 0.0f, 1.0f);
     } else if (kind == JobStepKind::LayPawn) {
         v.phase = CarryPhase::Lay;
-        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, laySteps_)), 0.0f, 1.0f);
+        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, v.front ? frontLaySteps_ : laySteps_)), 0.0f, 1.0f);
         v.toX = static_cast<float>(job.cell.x) + 0.5f;
         v.toY = static_cast<float>(job.cell.y) + 0.5f;
         v.toBed = things_.spawned(job.chair);

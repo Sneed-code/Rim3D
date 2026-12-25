@@ -55,6 +55,11 @@ namespace colony { class Map; }
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
  * bigbase (sneed 2026-12-22: 100 furnished rooms drawn the old way and the new way; frame, GPU and wall-change cost).
+ * boats (2026-12-24: three boats on a lake, every button of the boat panel while paused, one sails, a line and a net with F).
+ * feasts (2026-12-24: every button of the Feasts page while paused, then a feast with poles, bunting, lanterns and plates).
+ * scenes (2026-12-24: the story scenes' player, whatever scene there is: it starts, waits under the menu, is skipped, ends).
+ * insectlair (2026-12-24: the great lair drawn whole, looked into from above, dug and broken, and the ground back).
+ * rest (2026-12-24: a harpy, a lizard-kin and a panther-kin on a chair, an armchair and a stool, then in bed).
  * Optional: -SteadyClock (docs/setup/steady-clock.md): a slow PC plays the test slower instead of in big jumps.
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
@@ -94,6 +99,11 @@ private:
 		/** Optional: the warmup lasts until this is true, for at most kReadyWait more real seconds (then Verify says what
 		 *  is missing). For something made some frames later, such as a picture. */
 		TFunction<bool()> Ready;
+		/** The no-pop rule (docs/design/body-motion.md, sneed 2026-12-14: "fluid motion, no resets ... make a rule that
+		 *  forces this"): every frame of the measuring, the controlled colonist's drawn hips, head and feet are checked
+		 *  for a one-frame pop (FSmokePopMeter::Allowed), in every smoke test; a pop fails the phase. A phase that moves
+		 *  the body on purpose (a test teleport, a ragdoll shot) turns it off with the reason in PopGuardOff. */
+		FString PopGuardOff;
 	};
 	static constexpr double kReadyWait = 60.0;
 
@@ -156,6 +166,8 @@ private:
 	void BuildImperialPhases();     // SmokeTestImperial.cpp (the imperial cruiser: looks, engines, guns, parts shot off, rooms)
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
 	void BuildProfilePhases();      // SmokeTestProfile.cpp
+	void BuildMindPhases();         // SmokeTestMind.cpp
+	void BuildSpellsPhases();       // SmokeTestSpells.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
 	void BuildMovesPhases();        // SmokeTestMoves.cpp
 	void BuildFirePhases();         // SmokeTestFire.cpp
@@ -170,6 +182,7 @@ private:
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
 	void BuildDevEventPhases();     // SmokeTestDevEvents.cpp (docs/design/dev-events.md)
 	void BuildLandersPhases();      // SmokeTestLanders.cpp (docs/design/concord-shuttle.md)
+	void BuildConvoysPhases();      // SmokeTestConvoys.cpp (docs/design/convoys.md)
 	void BuildAlliesPhases();       // SmokeTestAllies.cpp (docs/design/allies.md)
 	void BuildClustersPhases();     // SmokeTestClusters.cpp (docs/design/mech-clusters.md)
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
@@ -186,10 +199,16 @@ private:
 	void BuildPowerPhases();        // SmokeTestPower.cpp
 	void BuildWiresPhases();        // SmokeTestWires.cpp (hanging power wires, docs/design/power-wires.md)
 	void BuildOilPhases();          // SmokeTestOil.cpp
+	void BuildPoolPhases();         // SmokeTestPool.cpp
+	void BuildBoatsPhases();        // SmokeTestBoats.cpp
+	void BuildFeastsPhases();       // SmokeTestFeasts.cpp
+	void BuildScenesPhases();       // SmokeTestScenes.cpp
+	void BuildInsectLairPhases();   // SmokeTestInsectLair.cpp
 	void BuildRoadsPhases();        // SmokeTestRoads.cpp (city roads and pavements, docs/design/roads.md)
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
+	void BuildRestPhases();         // SmokeTestRest.cpp (wings and tails out of the way on seats and in beds, docs/design/wings-tails-rest.md)
 	void BuildFlightPhases();       // SmokeTestFlight.cpp (harpies in the air and their nests, docs/design/flight.md)
 	void BuildGliderPhases();       // SmokeTestGliders.cpp (gliders, parachutes and paratroopers, docs/design/gliders.md)
 	void BuildSkyRocksPhases();     // SmokeTestSkyRocks.cpp (floating rocks over the tropics, docs/design/sky-rocks.md)
@@ -252,6 +271,15 @@ private:
 	TArray<TSharedPtr<FJsonValue>> Results;
 	/** Extra numbers a phase's Verify reports; written into that phase's result, then cleared. */
 	TMap<FString, double> PhaseNumbers;
+	/** The no-pop rule's meter for the controlled colonist (FPhase::PopGuardOff), per phase. */
+	TSharedPtr<struct FSmokePopMeter> PopGuard;
+	TSharedPtr<struct FSmokeReactionMeter> ReactionMeter;
+	FVector PopGuardActorLast = FVector::ZeroVector;
+	/** The frame before's length: a smoke ticks before the frame's pose is made, so the step it reads was made in that one. */
+	float PopGuardLastDelta = 0.0f;
+	bool bPopGuardActorKnown = false;
+	void PopGuardFrame(float DeltaTime);
+	void PopGuardVerify();
 	TArray<FString> Notes;
 	TArray<FString> Errors;
 	double StartSeconds = 0.0;

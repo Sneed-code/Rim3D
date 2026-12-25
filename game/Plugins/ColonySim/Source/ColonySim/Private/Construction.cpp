@@ -5,6 +5,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/Oil.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
@@ -12,6 +13,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/UpperFloors.h"
 
 #include <algorithm>
@@ -182,7 +184,7 @@ bool Construction::buildable(DefId def) const {
         return false;
     }
     const Def& d = defs_.get(def);
-    return d.kind() == "Things" && d.text("category") == "Building" && d.has("stats.workToBuild");
+    return d.kind() == "Things" && d.text("category") == "Building" && (theirs_ || d.has("stats.workToBuild"));
 }
 
 bool Construction::stuffFits(DefId def, DefId stuff) const {
@@ -956,6 +958,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 }
             } else if (!buildingFitsCell(map_, d, c) && !(assumeFloors_ && ceilingComing(c))) {
                 return bridgeKindOf(d) == BridgeKind::Light   ? "a bridge goes on shallow water, marsh or mud, not " + constructionCellText(c)
+                       : bridgeKindOf(d) == BridgeKind::Jetty ? "a jetty goes over water up to 5 metres deep, not " + constructionCellText(c)
                        : bridgeKindOf(d) != BridgeKind::None ? "a heavy bridge goes on shallow water, marsh, mud or a river, not " + constructionCellText(c)
                                                              : "can't build on " + constructionCellText(c);
             }
@@ -986,6 +989,11 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     }
     if (const std::string why = whyNotMounted(d, rect, rot); !why.empty()) {
         return why;
+    }
+    if (fishing_ != nullptr) {
+        if (const std::string why = fishing_->whyNotTrap(def, rect); !why.empty()) {
+            return why;
+        }
     }
     if (oil_ != nullptr && !upperFloor) {
         if (const std::string why = oil_->whyNotBuild(def, rect, rot); !why.empty()) {
@@ -1221,6 +1229,22 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     return e;
 }
 
+Entity Construction::placeTheirs(DefId def, DefId stuff, CellPos cell, Rot4 rot, const std::vector<Cost>& costs, float work, std::string& error) {
+    const bool own = !buildable(def);
+    theirs_ = true;
+    const Entity site = placeBlueprint(def, stuff, cell, rot, error);
+    theirs_ = false;
+    ConstructionSite* s = things_.registry().valid(site) ? things_.registry().try_get<ConstructionSite>(site) : nullptr;
+    if (s != nullptr && own) {
+        s->materials.clear();
+        for (const Cost& cost : costs) {
+            s->materials.push_back(MaterialCount{cost.item, cost.count, 0});
+        }
+        s->workTotal = work;
+    }
+    return s != nullptr ? site : kNoEntity;
+}
+
 Entity Construction::companionOf(Entity thing) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(thing) || !reg.all_of<Thing>(thing)) {
@@ -1301,6 +1325,10 @@ bool Construction::markDeconstruct(Entity building, std::string& error) {
     entt::registry& reg = things_.registry();
     if (!things_.spawned(building) || !reg.all_of<Thing, Footprint>(building) || reg.all_of<ConstructionSite>(building)) {
         error = "that isn't a building";
+        return false;
+    }
+    if (defs_.get(reg.get<Thing>(building).def).has("use")) {
+        error = "that can't be taken apart";
         return false;
     }
     if (reg.all_of<MarkedForDeconstruct>(building)) {
@@ -1502,6 +1530,8 @@ Entity Construction::complete(Entity frame) {
     const DefId def = reg.get<Thing>(frame).def;
     const Def& d = defs_.get(def);
     const CellRect rect = site.rect();
+    const TownOwned* owner = reg.try_get<TownOwned>(frame);
+    const uint32_t town = owner != nullptr ? owner->town : 0;
     if (site.floor.valid()) {
         // A floor plan becomes the floor on its cell (the plan itself is no building).
         indexSite(frame, false);
@@ -1562,6 +1592,12 @@ Entity Construction::complete(Entity frame) {
     }
     if (site.stuff.valid()) {
         reg.emplace<BuiltOf>(building, BuiltOf{site.stuff});
+    }
+    if (town != 0) {
+        reg.emplace_or_replace<TownOwned>(building, TownOwned{town});
+        if (townBuilt_) {
+            townBuilt_(building);
+        }
     }
     if (d.has("building.climb") && rect.level + 1 < Map::kLevels) {
         // Stairs poke a hole in the ceiling over them (sneed 2026-12-07): plans for it are dropped, a laid one taken up.
@@ -2216,7 +2252,8 @@ bool Construction::afterLoad(std::string& error) {
     siteAt_.clear();
     floorSiteAt_.clear();
     entt::registry& reg = things_.registry();
-    // The vents (Map::geyser) are not saved: under every steam geyser and every geothermal generator, built or planned.
+    // Saves from before the "vents" section: the vents (Map::geyser) are under every steam geyser and every geothermal
+    // generator, built or planned.
     for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
         const Def& d = defs_.get(thing.def);
         if (d.flag("building.geyser") || d.flag("power.needsGeyser")) {

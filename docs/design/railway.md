@@ -64,6 +64,12 @@ exported by `export_kit.py`, made in Unreal by the art step `district-art`. Look
 `railway`. Written in the cloud, never compiled or run yet. What to look at first: whether the drawn track lies on the drawn ground, pitch of the
 panels on slopes, and that trains glide between steps.
 
+## Freight
+
+Trains carry goods between their towns as numbers ([economy.md](economy.md)): more than a caravan takes, sooner. One
+that stops on a visited map can be met, held up and robbed; its two middle cars are open goods cars ([convoys.md](convoys.md)).
+While the line is blocked on a visited map none run, and prices in the railway towns show it.
+
 ## Not done
 
-Carriages from the inside, tickets, freight, sounds of the train, strangers getting on and off, colonists taking trains by themselves, driving on the roads across maps.
+Carriages from the inside, tickets, sounds of the train, strangers getting on and off, colonists taking trains by themselves, driving on the roads across maps.

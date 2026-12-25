@@ -135,6 +135,36 @@ UMaterialInterface* GoreOrganMaterial()
 	return Found ? Found : GoreFleshMaterial();
 }
 
+namespace
+{
+	UProceduralMeshComponent* GoreTissueMesh(AActor* Owner, USceneComponent* Parent, const goreshape::Mesh& M, float Scale, float Tissue, float Shift)
+	{
+		TArray<FVector> P;
+		TArray<FVector> N;
+		TArray<FVector2D> UV;
+		TArray<FColor> C;
+		TArray<int32> T;
+		GoreShapeArrays(M, Scale, P, N, UV, C, &T, true);
+		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Owner);
+		Mesh->bUseAsyncCooking = false;
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCanEverAffectNavigation(false);
+		Mesh->bReceivesDecals = false;
+		Mesh->SetCastShadow(true);
+		TArray<FVector2D> RestXY;
+		TArray<FVector2D> RestZK;
+		GoreRestArrays(M, Tissue, 0.0f, Shift, RestXY, RestZK);
+		Mesh->CreateMeshSection(0, P, T, N, UV, RestXY, RestZK, TArray<FVector2D>(), C, TArray<FProcMeshTangent>(), false);
+		if (UMaterialInterface* Material = GoreOrganMaterial())
+		{
+			Mesh->SetMaterial(0, Material);
+		}
+		Mesh->SetupAttachment(Parent);
+		Mesh->RegisterComponent();
+		return Mesh;
+	}
+}
+
 UProceduralMeshComponent* GoreMakeOrganMesh(AActor* Owner, USceneComponent* Parent, EGoreOrgan Kind, float Scale, int32 Seed, float& OutRest, FVector& OutRestAxis)
 {
 	OutRest = 4.0f;
@@ -173,29 +203,12 @@ UProceduralMeshComponent* GoreMakeOrganMesh(AActor* Owner, USceneComponent* Pare
 	OutRestAxis = Size.X <= Size.Y && Size.X <= Size.Z ? FVector::XAxisVector : (Size.Y <= Size.Z ? FVector::YAxisVector : FVector::ZAxisVector);
 	OutRest = FMath::Max(0.5f * static_cast<float>(Size.GetMin()) * Scale, 0.6f);
 
-	TArray<FVector> P;
-	TArray<FVector> N;
-	TArray<FVector2D> UV;
-	TArray<FColor> C;
-	TArray<int32> T;
-	GoreShapeArrays(M, Scale, P, N, UV, C, &T, true);
-	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Owner);
-	Mesh->bUseAsyncCooking = false;
-	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetCanEverAffectNavigation(false);
-	Mesh->bReceivesDecals = false;
-	Mesh->SetCastShadow(true);
-	TArray<FVector2D> RestXY;
-	TArray<FVector2D> RestZK;
-	GoreRestArrays(M, GoreOrganTissue(Kind), 0.0f, static_cast<float>(S % 41u), RestXY, RestZK);
-	Mesh->CreateMeshSection(0, P, T, N, UV, RestXY, RestZK, TArray<FVector2D>(), C, TArray<FProcMeshTangent>(), false);
-	if (UMaterialInterface* Material = GoreOrganMaterial())
-	{
-		Mesh->SetMaterial(0, Material);
-	}
-	Mesh->SetupAttachment(Parent);
-	Mesh->RegisterComponent();
-	return Mesh;
+	return GoreTissueMesh(Owner, Parent, M, Scale, GoreOrganTissue(Kind), static_cast<float>(S % 41u));
+}
+
+UProceduralMeshComponent* GoreMakeTissueMesh(AActor* Owner, USceneComponent* Parent, const goreshape::Mesh& Shape, float Tissue, int32 Seed)
+{
+	return Owner && Parent && !Shape.P.empty() ? GoreTissueMesh(Owner, Parent, Shape, 1.0f, Tissue, static_cast<float>(static_cast<uint32>(Seed) % 41u)) : nullptr;
 }
 
 // ---------------------------------------------------------------------------
@@ -468,7 +481,7 @@ void GorePushLine(UWorld* World, const FVector& From, const FVector& To, const F
 	{
 		const FVector Middle = Gib->GetActorLocation();
 		const FVector Closest = FMath::ClosestPointOnSegment(Middle, From, To);
-		if (FVector::Dist(Closest, Middle) <= Gib->GetReachCm())
+		if (!Gib->IsLoose() && FVector::Dist(Closest, Middle) <= Gib->GetReachCm())  // (a loose one is shot by its own shape: ULooseSubsystem::Shot)
 		{
 			Gib->Push(Dir.GetSafeNormal() * Speed + FVector(0.0, 0.0, Speed * 0.35f));
 		}
@@ -498,7 +511,7 @@ void GorePushRadial(UWorld* World, const FVector& At, float RadiusCm, float Spee
 	{
 		const FVector Offset = Gib->GetActorLocation() - At;
 		const float Away = static_cast<float>(Offset.Size());
-		if (Away < RadiusCm)
+		if (Away < RadiusCm && !Gib->IsLoose())  // (a loose one takes the blast or the blow by its weight: ULooseSubsystem)
 		{
 			const float Falloff = 1.0f - Away / RadiusCm;
 			Gib->Push((Offset.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector) + FVector(0.0, 0.0, 0.5)).GetSafeNormal() * Speed * Falloff + Bias * Falloff);

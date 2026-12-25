@@ -5,19 +5,26 @@ from animal models). Here they become ordinary morph files on the base just buil
 
   Kin<Kin>Head, Kin<Kin>Body, KinHands, KinFeet   the shapes (hands and feet are the same for every furred kin;
                                        OWN_PAWS have theirs: KinLizardHands. A kin whose body is the pawn's own has no Body)
+  Kin<Kin>Look<slider>                 what tells two of that kin apart (mh_kin_faces.py), -1 to 1; worn things but hats go along
   Kin<Kin>_<unit>                      what an ARKit face unit does differently on that head; the game gives it the kin's
                                        weight times the unit's, so the pawn's own face system moves the animal's face
 
 Points are matched by where they are on the plain body, so a change in the order of the points does no harm; a changed base
 body is reported and its kin left out."""
 import os
+import sys
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import mh_kin_faces  # noqa: E402
+
 RAW = os.path.join(HERE, "..", "..", "assets", "raw", "kin")
-KINS = ("panther", "wolf", "fox", "lizard")
-OWN_PAWS = ("lizard",)  # those with bScales in KinArt.h
+KINS = ("panther", "wolf", "fox", "lizard", "snake", "skink")
+OWN_PAWS = ("lizard", "snake")  # those with bScales in KinArt.h
+LIKE = {"skink": "lizard"}  # another face of the same kin (FKinKind::Like): its hands and feet are that one's
 NEAR = 4e-4  # metres: a point further from its partner than this is another point
 
 
@@ -49,7 +56,7 @@ def part_of(name):
     return ""
 
 
-def shapes(plain, kin, log=print):
+def shapes(plain, kin, name, log=print):
     """The morph files' contents by morph name, on the plain body `plain` (mesh name: positions in metres, flat)."""
     body = max((n for n in plain if part_of(n) == "body"), key=lambda n: len(plain[n]), default="")
     if not body:
@@ -75,20 +82,35 @@ def shapes(plain, kin, log=print):
         return ((skin + d - shift) / size).astype(np.float32).ravel()
 
     head = {body: moved("KinHead")}
-    for name, flat in plain.items():
-        part = part_of(name)
+    face = mh_kin_faces.Face(name, kin)
+    looks = {}
+    for mesh, flat in plain.items():
+        part = part_of(mesh)
         p = np.asarray(flat, dtype=np.float64).reshape(-1, 3) * size + shift
         if part == "eyes":
             i, _ = nearest(p, np.asarray(kin["eyes"], dtype=np.float64))
-            head[name] = ((p + kin["eyes_d"][i] - shift) / size).astype(np.float32).ravel()
+            head[mesh] = ((p + kin["eyes_d"][i] - shift) / size).astype(np.float32).ravel()
+            for slider in mh_kin_faces.SLIDERS:
+                if slider != "EyeTilt":     # the lids turn round the eyeball, or its slit would turn too
+                    looks.setdefault(slider, {})[mesh] = ((p + face.move(slider, p + kin["eyes_d"][i]) - shift) / size).astype(np.float32).ravel()
         elif part == "hide":
             # The animal has teeth of its own and no lashes or brows: the pawn's are drawn together inside the head.
-            head[name] = np.repeat(((kin["c"] + np.array([0.0, 0.06, 0.0]) - shift) / size)[None], len(p), 0).astype(np.float32).ravel()
+            head[mesh] = np.repeat(((kin["c"] + np.array([0.0, 0.06, 0.0]) - shift) / size)[None], len(p), 0).astype(np.float32).ravel()
     out = {"Head": head, "Hands": {body: moved("KinHands")}, "Feet": {body: moved("KinFeet")}}
     if "KinBody_i" in kin and len(kin["KinBody_i"]):
         out["Body"] = {body: moved("KinBody")}
     for unit in kin["faces"]:
         out["_" + str(unit)] = {body: moved("Face_" + str(unit))}
+    # The sliders of its face: on the head as it is with KinHead on, written as a move of the plain one, as the units are.
+    there = np.zeros_like(kin["body"], dtype=np.float64)
+    there[kin["KinHead_i"]] = kin["KinHead_d"]
+    there = skin + there[source]
+    near = np.linalg.norm(there - kin["c"], axis=1) < 0.30
+    for slider in mh_kin_faces.SLIDERS:
+        d = np.zeros_like(skin)
+        d[near] = face.move(slider, there[near])
+        d[lost | (np.abs(d).max(1) < 2e-6)] = 0.0
+        out["Look" + slider] = {body: ((skin + d - shift) / size).astype(np.float32).ravel(), **looks.get(slider, {})}
     return out
 
 
@@ -105,6 +127,29 @@ def follow(points, skin, moves, several=8):
         w /= w.sum(1, keepdims=True)
         for o, m in zip(out, moves):
             o[a:a + 400] = (m[i] * w[..., None]).sum(1)
+    return out
+
+
+def settled(points, step, skin, least=0.005, grown=0.0008, soft=0.012):
+    """Where a kin's neck and shoulders have grown, a strap or collar lies down on the new skin instead of standing off it as
+    it did off the pawn's own, `least` over it. Points within `soft` of each other go down together, so no hem is crumpled.
+    `skin` is the changed body. Metres; returns the step of each point."""
+    out = step.copy()
+    moved = np.linalg.norm(step, axis=1)
+    near = np.flatnonzero(moved > grown)
+    for _ in range(4):
+        new = points + out
+        pull = np.zeros_like(out)
+        for i in near:
+            way = skin - new[i]
+            way = way[int((way ** 2).sum(1).argmin())]
+            far = np.linalg.norm(way)
+            if far > least:
+                share = min((moved[i] - grown) / 0.004, 1.0) * min((0.045 - far) / 0.02, 1.0)
+                pull[i] = way * ((far - least) / far) * max(share, 0.0)
+        for i in near:
+            w = np.exp(-((new - new[i]) ** 2).sum(1) / (2 * soft * soft))
+            out[i] += (pull * w[:, None]).sum(0) / w.sum()
     return out
 
 
@@ -150,8 +195,8 @@ def add_worn(plain_npz, morphs, base, folder, log=print):
         path = os.path.join(RAW, "kin_%s_%s.npz" % (name, base))
         if body and os.path.exists(path):
             with np.load(path) as kin:
-                for part, moved in shapes(plain, kin, log).items():
-                    if part in ("Head", "Body"):
+                for part, moved in shapes(plain, kin, name, log).items():
+                    if part in ("Head", "Body") or part.startswith("Look"):
                         data["Kin" + name.capitalize() + part] = moved
     if data:
         moves = [np.asarray(d[body], dtype=np.float64).reshape(-1, 3) - own for d in data.values()]
@@ -160,9 +205,15 @@ def add_worn(plain_npz, morphs, base, folder, log=print):
                 continue
             p = np.asarray(flat, dtype=np.float64).reshape(-1, 3)
             hat = body and on_crown(p, own)
-            for d, move, step in zip(data.values(), moves, follow(p, own, moves)):
-                if hat and np.abs(step).max() > 1e-6:
+            for (morph, d), move, step in zip(data.items(), moves, follow(p, own, moves)):
+                if "Look" in morph:
+                    # A mask or a pair of glasses goes with the face; a hat stays as it is, and most things are nowhere near.
+                    if hat or np.abs(step).max() < 2e-5:
+                        continue
+                elif hat and np.abs(step).max() > 1e-6:
                     step = fitted(p, step, own + move)
+                elif any(morph.startswith("Kin" + k.capitalize()) for k in OWN_PAWS):
+                    step = settled(p, step, own + move)
                 d[worn] = (p + step).astype(np.float32).ravel()
     for morph, d in data.items():
         made[morph] = os.path.join(folder, morph + ".npz")
@@ -176,7 +227,8 @@ def files(base):
     if not os.path.isdir(RAW):
         return []
     import hashlib
-    return [[f, hashlib.sha256(open(os.path.join(RAW, f), "rb").read()).hexdigest()] for f in sorted(os.listdir(RAW)) if f.endswith("_%s.npz" % base)]
+    faces = hashlib.sha256(open(mh_kin_faces.__file__, "rb").read()).hexdigest()
+    return [["mh_kin_faces.py", faces]] + [[f, hashlib.sha256(open(os.path.join(RAW, f), "rb").read()).hexdigest()] for f in sorted(os.listdir(RAW)) if f.endswith("_%s.npz" % base)]
 
 
 def add(plain_npz, morphs, base, folder, log=print):
@@ -191,7 +243,9 @@ def add(plain_npz, morphs, base, folder, log=print):
             log("kin: no", os.path.relpath(path, os.path.join(HERE, "..", "..")), "(docs/design/kin.md); left out")
             continue
         with np.load(path) as kin:
-            for part, data in shapes(plain, kin, log).items():
+            for part, data in shapes(plain, kin, name, log).items():
+                if part in ("Hands", "Feet") and name in LIKE:
+                    continue
                 morph = "Kin" + part if part in ("Hands", "Feet") and name not in OWN_PAWS else "Kin" + name.capitalize() + part
                 if morph in made:
                     continue

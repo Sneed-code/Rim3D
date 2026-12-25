@@ -1,12 +1,16 @@
 #pragma once
 
+#include "ColonySim/Boats.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/AnimalLook.h"
 #include "ColonySim/Arena.h"
+#include "ColonySim/TownChildren.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/BillMode.h"
+#include "ColonySim/ClothMarks.h"
 #include "ColonySim/CorpseStage.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
@@ -312,6 +316,13 @@ struct ThingView {
     // then is Unreal's to add). No nudity and no sex animation.
     bool lovin = false;
     int lovinPose = 0;          // 3: self-lovin, alone under the covers
+    // Laying an egg (docs/design/egg-laying.md): an EggPhase (0: not at it), how far through it (0 to 1), and the egg once it is
+    // out. `eggBare`: what she wears on her legs alone isn't drawn just then, as if she had it off; it stays hers and worn.
+    uint8_t eggPhase = 0;
+    bool eggBare = false;
+    float eggShare = 0.0f;
+    Entity egg = kNoEntity;
+    Entity eggBed = kNoEntity;  // the bed she lays it on, from the walk there on; kNoEntity: on the ground
     // Libido, 0 to 1 (sneed 2026-12-04, docs/design/lovin.md "Libido"); below 0: this pawn has none.
     float libido = -1.0f;
     // Recreation, comfort and outdoors needs (docs/design/recreation.md): 0 empty to 1 full, else -1.
@@ -376,6 +387,8 @@ struct ThingView {
     int carriedQuality[3] = {-1, -1, -1};
     uint8_t switchSlot = 255;
     int switchStepsLeft = 0;
+    uint8_t hands = 0;            // for casting (abilities.md "Free hands"): 1 the weapon is being put away, 2 the hands are free
+    int handsStepsLeft = 0;       // of putting it away
     // Pawns (docs/design/explosives.md): grenades on the belt, steps until the next throw can start
     // (0: ready), and whether a blast has thrown the pawn to the ground (it lies prone meanwhile).
     int grenades = 0;
@@ -418,6 +431,7 @@ struct ThingView {
     bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
     bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
+    bool cowering = false;          // after a session with an overseer (docs/design/overseeing.md)
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;
     uint8_t visitRole = 0;
@@ -438,6 +452,7 @@ struct ThingView {
     float carryToX = 0.0f;
     float carryToY = 0.0f;
     bool carryToBed = false;
+    bool carryFront = false;  // in both arms before the chest, not on the back
     Entity carryPickable = kNoEntity;
     // The player's colonist: the dead machine whose core F would take now (sneed 2026-12-10), or kNoEntity.
     Entity coreLootable = kNoEntity;
@@ -504,6 +519,7 @@ struct ThingView {
     float thrownVz = 0.0f;
     int thrownSteps = 0;
     Entity heldBy = kNoEntity;
+    bool mindHeld = false;  // `heldBy` holds it with the mind (abilities.md): it hangs free in the air, going thrownV
     int grabStep = 0;
     Entity grabPrey = kNoEntity;
     // On its own wings (docs/design/flight.md), from the crouch before the leap to the touch-down; z is where its feet are.
@@ -527,6 +543,8 @@ struct ThingView {
         uint8_t blow = 0;       // FlightAttack: its last blow...
         int sinceBlow = -1;     // ...and the steps since; -1 when that is long ago
         Entity prey = kNoEntity;
+        bool arms = false;      // whom it carries is in its arms, not its feet...
+        float held = 0.0f;      // ...and this far up from the ground into them, 0 to 1
     };
     Flying flying;
     // Under a glider or a parachute, or falling before it opens (docs/design/gliders.md); z is where its feet are.
@@ -572,6 +590,7 @@ struct ThingView {
     float mechMoveX = 0.0f;
     float mechMoveY = 0.0f;
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
+    uint8_t wingHurt[2] = {0, 0};  // how hurt its left and right wing are, 0 whole to 100 broken or gone (Health.h Wings)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
     // Artificial limbs (docs/design/artificial-limbs.md): the LimbTier fitted in each LimbSlot (Health.h; 0 for flesh or none),
     // and a bit per slot (1 << slot) for one broken at 0 hit points: Unreal draws the fitted limb, and a broken one hangs limp.
@@ -610,6 +629,10 @@ struct ThingView {
     // and whether it is past their shoulders, so they swim (a swim animation, the body floating at the surface).
     float waterDepth = 0.0f;
     bool swimming = false;
+    // Swimming for fun (docs/design/pools.md): what it does in the water (SwimStroke in Pools.h, 0 none), and whether it has
+    // its swimwear on instead of its clothes (from the edge until it is out again).
+    uint8_t swimStroke = 0;
+    bool swimwear = false;
     // Pawns: dirt and blood on the body, its clothes and its melee weapon (docs/design/grime.md), each 0 clean to 1.
     // The blood is the Filth def `bloodFilth` (its `look` has the wet and dry colours) and `bloodAge` game seconds old
     // (it dries from wet to dry over Blood.DryMinutes); the weapon's likewise. A def that is not valid: no blood.
@@ -751,6 +774,8 @@ struct ApparelView {
     float hitPointShare = 1.0f;  // 0 to 1
     float durability = 1.0f;     // 0 to 1, capped by hitPointShare; 0 is tattered (docs/design/apparel-durability.md)
     bool tainted = false;
+    uint32_t firstMark = 0;  // its holes, slashes and burns in Snapshot::clothMarks
+    uint32_t markCount = 0;
 };
 
 // One item in a pawn's bag (docs/design/inventory.md).
@@ -858,6 +883,43 @@ struct VisitView {
     std::vector<PersonForSaleView> people;
 };
 
+// Goods of the towns on their way over this map (docs/design/convoys.md, Convoys.h). Its people and goods are the visit `visit`.
+// Unreal draws the wagons (a pack animal and a truck are drawn as what they are) and the packs from `load`.
+struct ConvoyCarrierView {
+    uint8_t kind = 0;           // 0 a pack animal, 1 a drawn wagon, 2 a truck, 3 a car of a goods train, 255 not on the map
+    Entity beast = kNoEntity;
+    uint32_t craft = 0;
+    int car = -1;
+    float x = 0.0f;             // metres; of a wagon, its middle
+    float y = 0.0f;
+    float dirX = 1.0f;
+    float dirY = 0.0f;
+    float rolled = 0.0f;        // metres its wheels have turned
+    bool loaded = false;
+};
+struct ConvoyView {
+    uint32_t visit = 0;
+    uint8_t way = 0;            // ConvoyWay
+    uint8_t phase = 0;          // ConvoyPhase
+    std::string faction;
+    std::string from;           // the towns' names
+    std::string to;
+    float x = 0.0f;             // who walks in front, or where that one was last
+    float y = 0.0f;
+    Entity trader = kNoEntity;  // whom to talk to
+    int guards = 0;             // able people with it
+    float worth = 0.0f;
+    int pay = 0;                // for guarding it
+    bool hired = false;
+    bool hostile = false;
+    bool gives = false;         // they would hand the goods over now
+    bool robbers = false;       // some are on the map
+    std::string held;           // why it can't be unloaded, empty when it can
+    int64_t goesAt = 0;         // game second it goes on; 0: it isn't standing
+    std::vector<std::string> load;  // Things, the most worth first
+    std::vector<ConvoyCarrierView> carriers;
+};
+
 // A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending, 3 crashing, 4 wreck) and `progress` runs 0 to
 // 1 through it (1 while landed). (x, y) is the footprint's middle in metres and `ground` the ground height there; `rot` is the
 // Rot4 (0 North: the nose points to +y, the door is on the -x side). `building` is the impassable Things building it stands
@@ -879,6 +941,57 @@ struct SeveredPieceView {
 // points (`yaw` radians, along (cos, sin) on the map), its pitch and roll (degrees), the fan rings' tilt (0 level to 1
 // cruise), the gear (1 down), the fans' spin (0 to 1), the turret's yaw off the nose and the gun's pitch (radians),
 // whether its gun fired this step, its phase (an AircraftPhase), hit points left (0 to 1), its rider and side.
+// Fishing and boats (docs/design/fishing.md, boats.md).
+struct FishingGroundView {
+    uint32_t id = 0;
+    CellRect rect;
+    bool on = true;
+    float keep = 0.5f;           // stops at this share of the most
+    float full = 0.0f;           // the water's fish now, of the most
+    WaterKind water = WaterKind::Pond;
+    std::vector<DefId> kinds;    // the commonest first, up to five
+};
+struct FishingLineView {
+    Entity pawn = kNoEntity;
+    float x = 0.0f;              // the float
+    float y = 0.0f;
+    bool bite = false;           // strike now
+    int steps = 0;               // since it was cast
+};
+struct ShoalView {
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+};
+struct FishTrapView {
+    Entity trap = kNoEntity;
+    int held = 0;
+    int holds = 0;
+};
+struct BoatView {                // with its AircraftView of the same id
+    uint32_t craft = 0;
+    BoatTask task = BoatTask::None;
+    bool work = true;
+    float water = 0.0f;          // aboard: 1 sinks it
+    float surface = 0.0f;        // still water's height here
+    float waves = 0.0f;          // their height (boatWave)
+    float holdKg = 0.0f;
+    float holdMost = 0.0f;
+    BoatGoods hold;
+    BoatGoods wanted;
+    float goalX = 0.0f;
+    float goalY = 0.0f;
+};
+struct WatersView {
+    std::vector<FishingGroundView> grounds;
+    std::vector<FishingLineView> lines;
+    std::vector<ShoalView> shoals;
+    std::vector<FishTrapView> traps;
+    std::vector<BoatView> boats;
+    float windX = 0.0f;
+    float windY = 0.0f;
+};
+
 struct AircraftView {
     float fuel = -1.0f;   // 0 to 1 of its chemfuel tank, -1 for a machine that needs none
     uint32_t id = 0;
@@ -1050,6 +1163,22 @@ struct StoryLogView {
     std::string name;
     int64_t at = 0;
     bool read = false;
+};
+
+// The ship's persona once the player has it (docs/design/persona.md, Persona.h). Its words are in its def: personaWords(def, id).
+struct PersonaView {
+    DefId def;  // a Personas def; invalid before it is found
+    int64_t since = 0;
+    int unheard = 0;  // said by itself and not looked at yet
+    struct Said {
+        std::string id;
+        int64_t at = 0;
+        bool heard = false;
+    };
+    std::vector<Said> said;           // oldest first
+    std::vector<std::string> topics;  // what it can be asked now
+    std::string next;                 // its words on what to do next
+    uint32_t nextQuest = 0;           // the quest they are about (QuestView::id); 0 for none
 };
 
 // One burrower under the ground now, for the snapshot (Unreal draws the ridge of churned earth over it).
@@ -1428,6 +1557,120 @@ struct TalentMoveView {
 };
 
 // The protagonist's talent progress. One entry per pawn that has talents, in id order.
+// A loose thing in the air or held up by a mind (docs/design/abilities.md). It has no ThingView meanwhile.
+struct FlungView {
+    Entity thing = kNoEntity;
+    DefId def;
+    DefId stuff;             // what it is made of, invalid for none
+    int count = 1;
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // its middle, metres, z above sea level
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float qw = 1.0f, qx = 0.0f, qy = 0.0f, qz = 0.0f;  // from how it stands facing North
+    float wx = 0.0f, wy = 0.0f, wz = 0.0f;  // radians a second
+    float hx = 0.0f, hy = 0.0f, hz = 0.0f;  // half its size
+    float kg = 0.0f;
+    bool held = false;
+};
+
+// Somebody holding something with the mind now.
+struct MindGripView {
+    Entity caster = kNoEntity;
+    Entity what = kNoEntity;
+    DefId ability;
+    bool person = false;
+    uint8_t phase = 0;       // GripPhase: 0 straining to come loose, 1 held, 2 drawn back, 3 being set down
+    float phaseT = 0.0f;     // 0 to 1 through the strain or the draw
+    float holdLeft = 0.0f;   // real seconds at 1x
+    float holdMost = 0.0f;
+    float kg = 0.0f;
+    float half = 0.35f;      // about half its size, metres
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // its middle
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float throwSpeed = 0.0f;
+    bool drag = false;       // dragged slowly through the air, not following the aim
+    bool placed = false;     // dragged there, and staying there
+    float dragSpeed = 0.0f;  // how fast it can be dragged, metres a second
+};
+
+// Somebody casting a spell now (docs/design/abilities.md "Spells").
+struct SpellCastView {
+    Entity caster = kNoEntity;
+    DefId ability;
+    uint8_t kind = 0;        // AbilityKind: 1 fireball, 2 thunderbolt, 3 cone of cold
+    uint8_t phase = 0;       // SpellPhase: 0 hands not free yet, 1 swelling (or calling), 2 full, 3 the arm swings
+    float phaseT = 0.0f;     // 0 to 1 through the phase
+    float power = 0.0f;      // 0 to 1: a fireball's size, how near the lightning is
+    float secondsLeft = 0.0f;  // until it is full, goes by itself, or strikes
+    float ball = 0.0f;       // metres, half as wide as the fire in the hand
+    float radius = 0.0f;     // metres it would burst or strike over
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // the hand
+    float spotX = 0.0f, spotY = 0.0f, spotZ = 0.0f;  // where the lightning comes down
+};
+
+// A fireball in the air.
+struct SpellBallView {
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float power = 0.0f;
+    float ball = 0.0f;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float age = 0.0f;                       // real seconds at 1x
+};
+
+// A blast of icy wind (docs/design/abilities.md "Cone of cold"), from when it goes until a while after it is spent. Where its parcels
+// struck is where ice grows; the list only gets longer.
+struct ColdBlastView {
+    struct Strike {
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        float nx = 0.0f, ny = 0.0f, nz = 1.0f;  // the way the surface faces
+        float wx = 1.0f, wy = 0.0f, wz = 0.0f;  // the way the wind came
+        float cold = 0.0f;                      // 0 to 1
+        float hard = 0.0f;                      // m/s into it
+        Entity thing = kNoEntity;
+        bool pawn = false;
+    };
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float age = 0.0f;  // real seconds at 1x
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // the hands now...
+    float dx = 1.0f, dy = 0.0f, dz = 0.0f;  // ...and the way it goes
+    float reach = 0.0f, mouth = 0.0f, wide = 0.0f, speed = 0.0f, seconds = 0.0f;
+    bool blowing = false;
+    std::vector<Strike> strikes;
+};
+
+// Something shut in ice (Frost.h).
+struct FrozenView {
+    Entity thing = kNoEntity;
+    float left = 0.0f, most = 0.0f;  // real seconds at 1x
+    float wx = 1.0f, wy = 0.0f, wz = 0.0f;  // the wind that did it
+    uint32_t seed = 0;
+};
+
+// What a person can do with a key (docs/design/abilities.md), for the bar.
+struct AbilityView {
+    struct One {
+        DefId def;
+        std::string name;
+        std::string label;
+        std::string description;
+        int slot = 0;
+        float psy = 0.0f;
+        float range = 0.0f;
+        float cooldownLeft = 0.0f;  // real seconds at 1x
+        float cooldownFrom = 0.0f;
+        bool ready = false;         // no wait and enough psy
+    };
+    Entity pawn = kNoEntity;
+    float psy = 0.0f;
+    float psyMost = 100.0f;
+    std::vector<One> known;
+    std::vector<std::string> granted;  // the developer's ticks: "ability:X", "talent:X", "power:X"
+};
+
 struct TalentView {
     Entity pawn = kNoEntity;
     int64_t xp = 0;
@@ -1442,6 +1685,7 @@ struct TalentView {
     float barrier = 0.0f;               // damage the barrier still swallows, and what it held at first
     float barrierFull = 0.0f;
     bool killStreak = false;            // the moment after a kill in which some talents count
+    bool shut = false;                  // no point can be spent before the story opens the talents (TalentRules unlockedBy)
     int traitPoints = 0;                // one a level, only counted so far
     float hpFactor = 1.0f;              // times her base hit points at this level
     float chargedJump = 1.0f;           // how many times its usual height a fully charged jump goes (1: no charging)
@@ -1533,8 +1777,32 @@ struct WireHandView {
     WirePose pose;
 };
 
+// A feast, wedding or holiday being made ready, held or cleared away (docs/design/gatherings.md): what Unreal puts round it.
+struct GatherPoleView {
+    CellPos cell;
+    bool up = false;
+    int32_t next = -1;  // the pole its bunting runs to, an index here; -1 none
+};
+struct GatherPlateView {
+    CellPos cell;  // of a table
+    DefId def;
+    int32_t nth = 0;  // the how manieth on this cell
+};
+struct GatheringView {
+    uint32_t id = 0;  // 0: none
+    DefId def;        // Gatherings def
+    uint8_t state = 0;  // GatherState
+    uint8_t act = 0;    // GatherAct, while `underway`
+    bool underway = false;
+    bool evening = false;  // the lanterns are lit
+    CellPos floor;
+    std::vector<GatherPoleView> poles;
+    std::vector<GatherPlateView> plates;
+};
+
 struct Snapshot {
     BinderView binders;
+    GatheringView gathering;
     std::vector<NestView> nests;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
     // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has
@@ -1585,6 +1853,15 @@ struct Snapshot {
     std::vector<PowerNetView> powerNets;   // by id - 1, see ThingView::powerNet
     std::vector<ResearchView> research;    // every project, in def order
     std::vector<TalentView> talents;       // see TalentView
+    std::vector<AbilityView> abilities;    // everyone with an ability or a developer's tick
+    std::vector<SpellCastView> spellCasts;
+    std::vector<SpellBallView> spellBalls;
+    std::vector<ColdBlastView> coldBlasts;
+    std::vector<FrozenView> frozen;        // by thing
+    std::vector<FlungView> flung;          // loose things in the air
+    std::vector<MindGripView> grips;       // held by a mind
+    bool freePsy = false;                  // developer: abilities cost nothing...
+    bool noAbilityWait = false;            // ...and need no waiting
     // Floors and filth, in cell order. Rewritten only when `floorChanges` / `filthChanges` goes up.
     std::vector<FloorView> floors;
     uint64_t floorChanges = ~0ULL;
@@ -1611,6 +1888,7 @@ struct Snapshot {
     std::vector<AirdropView> airdrops;
     std::vector<OilLeak> oilLeaks;        // broken pipes and open ends that pour now
     std::vector<TarPatch> tar;            // the oil field's pools (docs/design/oil.md)
+    WatersView waters;
     std::vector<AircraftView> aircraft;  // flying machines, by id (docs/design/aircraft.md)
     std::vector<SeveredPieceView> severedPieces;  // by id
     // The colony alarm (docs/design/raids.md): on, and whether the player sounded it (only the
@@ -1624,14 +1902,18 @@ struct Snapshot {
     std::vector<CommandSquadView> commandSquads;  // not those of another side's commander
     std::vector<ArmyView> armies;
     std::vector<std::vector<Entity>> controlGroups;
+    std::vector<TownChildView> children;   // the city's children out of doors: no pawns, only drawn (docs/design/town-children.md)
     ArenaView arena;                       // the city's bout on now (docs/design/arena.md); `open` false without one
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
+    std::vector<ConvoyView> convoys;       // goods wagons and goods trains here now (docs/design/convoys.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id
     std::vector<StoryPlaceView> storyPlaces;
     std::vector<KnownPlaceView> knownPlaces;  // every map's, on the colony's snapshot
     std::vector<StoryLogView> storyLogs;   // in the order they were found
+    PersonaView persona;
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
+    std::vector<ClothMark> clothMarks;     // see ApparelView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView
     std::vector<OutfitView> outfits;       // the outfit policies, by id

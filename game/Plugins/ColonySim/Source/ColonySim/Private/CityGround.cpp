@@ -399,6 +399,20 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
             out.places.push_back(std::move(place));
         }
     }
+    for (const auto& [piece, placed] : city.pieces) {
+        if (piece.rfind("DX_Entry3", 0) != 0) {
+            continue;  // the street doors of the houses, in whatever finish
+        }
+        for (const district::Instance& entry : placed) {
+            const double a = entry.yaw / kCityGroundDeg;
+            const double px = entry.x + ox + std::sin(a) * 1.3;  // the street is on its -Y side
+            const double py = entry.y + oy - std::cos(a) * 1.3;
+            const CellPos c{static_cast<int>(std::floor(px)), static_cast<int>(std::floor(py)), 0};
+            if (entry.z < 1.0f && map.inBounds(c) && map.walkable(c) && map.solids().cellState(c) != SolidCell::Full && regions.canReach(out.arrival, c)) {
+                out.doors.push_back(c);
+            }
+        }
+    }
     if (ring.size() >= 2) {
         out.arena.centre = ring[0];
         for (const CellPos& c : corners) {

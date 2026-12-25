@@ -151,6 +151,10 @@ enum SeveredBit : uint16_t {
     // The wings of a body that has them (Wings). They lie about like a limb.
     kSeveredLeftWing = 1u << 10,
     kSeveredRightWing = 1u << 11,
+    // A monster's body (race.monster), only once it is dead: its trunk is torn open where the killing blow went in, and what
+    // came off was crushed or blown to bits, so no whole piece of it lies about.
+    kSeveredTorn = 1u << 12,
+    kSeveredBurst = 1u << 13,
 };
 inline constexpr uint16_t kSeveredWings = kSeveredLeftWing | kSeveredRightWing;
 
@@ -349,6 +353,8 @@ public:
     bool wingsWhole(Entity pawn) const;
     // Hit points of its two wings together.
     float wingHitPoints(Entity pawn) const;
+    // How hurt one wing is (0 the left, 1 the right), 0 whole to 1 broken or gone. For drawing.
+    float wingHurt(Entity pawn, int side) const;
     void hashWings(Entity pawn, StateHasher& h) const;
     bool takesCorpseHits(Entity pawn) const;
     // Takes off the piece body part `part` is on, as dismemberment would (the head for a part of the head; an arm or a
@@ -617,7 +623,7 @@ private:
 
     // Works out pain, bleeding, capacities and what they mean (the death cause and whether the
     // pawn should be downed) into `health`'s derived fields. Changes nothing else.
-    void derive(int body, float healthScale, bool mechanical, const HealthMods& mods, Health& health, DeathCause& cause,
+    void derive(int body, float healthScale, bool mechanical, bool monster, const HealthMods& mods, Health& health, DeathCause& cause,
                 bool& shouldBeDown, float painShockOffset = 0.0f) const;
     void recompute(Entity pawn, Health& health, bool announce);
     void emit(EventType type, Entity pawn, DefId def = DefId{}, int part = -1, float amount = 0.0f,
@@ -631,6 +637,8 @@ private:
     bool damagePart(Entity pawn, Health& health, int part, DefId hediff, float amount);
     void destroyPart(Entity pawn, Health& health, int part, float amount);
     void dismember(Entity pawn, Health& health, int zone, int struck, float overkill);
+    // A monster (race.monster) just died of this blow: the part it struck is torn off, crushed or laid open.
+    void tearDead(Entity pawn, Health& health, DefId damageType, float amount, int struck);
     // The artificial whole limb fitted in a zone (its body part), -1 for none.
     int zoneArtificialLimb(Entity pawn, const Health& health, int zone) const;
     // A body that piles damage past 0 and comes apart (zones, not the protagonist, dismemberment on).

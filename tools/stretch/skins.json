@@ -1,0 +1,5 @@
+{
+  "Scales": {"spread": 0.042, "keep": 0.92, "push": 0.030, "hertz": 2.4, "damping": 0.32, "ripple": 0.10, "squeeze": 0.30, "drag": 0.40, "most": 2.4},
+  "Hide": {"spread": 0.075, "keep": 0.85, "push": 0.045, "hertz": 1.8, "damping": 0.45, "ripple": 0.12, "squeeze": 0.22, "drag": 0.35, "most": 1.8},
+  "Membrane": {"spread": 0.055, "keep": 0.60, "push": 0.025, "hertz": 1.5, "damping": 0.20, "ripple": 0.25, "squeeze": 0.35, "drag": 0.55, "most": 3.0}
+}

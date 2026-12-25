@@ -7,6 +7,7 @@
 #include "HudIcons.h"
 #include "ItemIconTile.h"
 #include "ItemTooltip.h"
+#include "JobTitleText.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -29,6 +30,7 @@
 
 #include "BuildingSubsystem.h"
 #include "FacilityPanel.h"
+#include "FilmSubsystem.h"
 #include "FlyModeSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
@@ -158,7 +160,7 @@ namespace
 				}
 				if (!Name.empty())
 				{
-					return Name;
+					return Name + TCHAR_TO_UTF8(*JobTitleText::After(*Sim, View.id));
 				}
 			}
 		}
@@ -218,7 +220,7 @@ AOverseerPawn* UOverseerSubsystem::GetOverseerPawn() const
 
 bool UOverseerSubsystem::IsOverseerActive() const
 {
-	return (bActive || bUiOverDirect) && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld());
+	return (bActive || bUiOverDirect) && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UOverseerSubsystem::IsUiOverDirectView() const
@@ -228,7 +230,7 @@ bool UOverseerSubsystem::IsUiOverDirectView() const
 
 bool UOverseerSubsystem::IsOverseerCamera() const
 {
-	return bActive && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld());
+	return bActive && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UOverseerSubsystem::MakeCameraPawn()

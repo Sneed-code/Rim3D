@@ -24,6 +24,8 @@ constexpr float kTrainTopM = 3.9f;       // its roof over the rails
 constexpr float kTrainSeatM = 1.07f;     // a seat's top over the rails: the floor is at the doors' sills, 0.62
 constexpr float kTrainBogieM = 0.35f;    // of a car's length: how far from its middle each bogie runs
 constexpr float kTrainCrossM = 60.0f;    // a crossover between the two tracks is this long
+constexpr float kTrainBrake = 1.1f;      // a driver who sees something on the line, metres a second a second
+constexpr float kTrainShortM = 22.0f;    // and stops so far short of it
 constexpr int64_t kTrainLookEvery = 300; // steps between two looks at whether the line is whole
 
 Entity trainSolid(int i) { return static_cast<Entity>(kTrainSolids - static_cast<uint32_t>(i)); }
@@ -324,53 +326,143 @@ uint32_t TrainSystem::standingBy(float x, float y, float reach, int& seat) const
     return best;
 }
 
+void TrainSystem::show(int line, int number, bool outward, bool standing, float s, float speed) {
+    const int r = routeOf(line);
+    const RailRoute& route = layout_.routes[static_cast<size_t>(r)];
+    const float train = rules_.trainM();
+    if (s < -train || s > route.length() + train) {
+        return;
+    }
+    TrainView v;
+    v.s = s;
+    v.line = line;
+    v.number = number;
+    v.route = r;
+    v.outward = outward;
+    v.standing = standing;
+    v.speed = speed;
+    for (int k = 0; k < rules_.cars; ++k) {
+        const float at = v.s + (static_cast<float>(k) - 0.5f * static_cast<float>(rules_.cars - 1)) * rules_.carM;
+        const float bogie = rules_.carM * kTrainBogieM;
+        const RailPose a = route.at(at - bogie, sideOf(route, at - bogie, outward));
+        const RailPose b = route.at(at + bogie, sideOf(route, at + bogie, outward));
+        TrainCar car;
+        car.pose.x = 0.5f * (a.x + b.x);
+        car.pose.y = 0.5f * (a.y + b.y);
+        car.pose.z = 0.5f * (a.z + b.z);
+        const float dx = b.x - a.x;
+        const float dy = b.y - a.y;
+        const float len = std::max(0.01f, std::sqrt(dx * dx + dy * dy));
+        car.pose.dirX = dx / len;
+        car.pose.dirY = dy / len;
+        car.pose.slope = (b.z - a.z) / len;
+        car.head = k == 0 || k + 1 == rules_.cars;
+        car.flipped = k == 0;
+        v.cars.push_back(car);
+    }
+    trains_.push_back(std::move(v));
+}
+
 void TrainSystem::look(int64_t steps) {
     lookedAt_ = steps;
     trains_.clear();
-    if (blocked_ || !layout_.any()) {
+    if (!layout_.any()) {
         return;
     }
-    const float train = rules_.trainM();
-    timetable_.near(tile_, steps, rules_.tileM * 0.5f + train + 400.0f, passes_);
-    for (const TrainPass& p : passes_) {
-        const int r = p.line < static_cast<int>(routeOfLine_.size()) ? routeOfLine_[static_cast<size_t>(p.line)] : -1;
-        if (r < 0) {
-            continue;
+    if (!blocked_) {
+        due(passes_, steps);
+        for (const TrainPass& p : passes_) {
+            if (heldTrain(p.line, p.number) == nullptr) {
+                float pace = 1.0f;
+                const float s = along(layout_.routes[static_cast<size_t>(routeOf(p.line))], p.s, pace);
+                show(p.line, p.number, p.outward, p.standing, s, std::fabs(p.speed) * pace);
+            }
         }
-        const RailRoute& route = layout_.routes[static_cast<size_t>(r)];
-        float pace = 1.0f;
-        TrainView v;
-        v.s = along(route, p.s, pace);
-        if (v.s < -train || v.s > route.length() + train) {
-            continue;
-        }
-        v.line = p.line;
-        v.number = p.number;
-        v.route = r;
-        v.outward = p.outward;
-        v.standing = p.standing;
-        v.speed = std::fabs(p.speed) * pace;
-        for (int k = 0; k < rules_.cars; ++k) {
-            const float at = v.s + (static_cast<float>(k) - 0.5f * static_cast<float>(rules_.cars - 1)) * rules_.carM;
-            const float bogie = rules_.carM * kTrainBogieM;
-            const RailPose a = route.at(at - bogie, sideOf(route, at - bogie, p.outward));
-            const RailPose b = route.at(at + bogie, sideOf(route, at + bogie, p.outward));
-            TrainCar car;
-            car.pose.x = 0.5f * (a.x + b.x);
-            car.pose.y = 0.5f * (a.y + b.y);
-            car.pose.z = 0.5f * (a.z + b.z);
-            const float dx = b.x - a.x;
-            const float dy = b.y - a.y;
-            const float len = std::max(0.01f, std::sqrt(dx * dx + dy * dy));
-            car.pose.dirX = dx / len;
-            car.pose.dirY = dy / len;
-            car.pose.slope = (b.z - a.z) / len;
-            car.head = k == 0 || k + 1 == rules_.cars;
-            car.flipped = k == 0;
-            v.cars.push_back(car);
-        }
-        trains_.push_back(std::move(v));
     }
+    for (const HeldTrain& h : held_) {
+        show(h.line, h.number, h.outward, h.speed <= 0.0f && h.going == 0, h.s, h.speed);
+    }
+}
+
+void TrainSystem::due(std::vector<TrainPass>& out) const {
+    due(out, time_.steps);
+}
+
+void TrainSystem::due(std::vector<TrainPass>& out, int64_t steps) const {
+    timetable_.near(tile_, steps, rules_.tileM * 0.5f + rules_.trainM() + 400.0f, out);
+    std::erase_if(out, [this](const TrainPass& p) { return routeOf(p.line) < 0; });
+}
+
+float TrainSystem::along(const TrainPass& pass) const {
+    const RailRoute& route = layout_.routes[static_cast<size_t>(routeOf(pass.line))];
+    float pace = 1.0f;
+    return along(route, pass.s, pace);
+}
+
+bool TrainSystem::stopShort(int line, bool outward, float& s) const {
+    const int r = routeOf(line);
+    if (r < 0 || r >= static_cast<int>(blocks_.size()) || blocks_[static_cast<size_t>(r)].from > blocks_[static_cast<size_t>(r)].to) {
+        return false;
+    }
+    const float room = rules_.trainM() * 0.5f + kTrainShortM;
+    s = outward ? blocks_[static_cast<size_t>(r)].from - room : blocks_[static_cast<size_t>(r)].to + room;
+    return true;
+}
+
+const HeldTrain* TrainSystem::heldTrain(int line, int number) const {
+    const auto it = std::find_if(held_.begin(), held_.end(), [&](const HeldTrain& h) { return h.line == line && h.number == number; });
+    return it != held_.end() ? &*it : nullptr;
+}
+
+const TrainView* TrainSystem::train(int line, int number) const {
+    const auto it = std::find_if(trains_.begin(), trains_.end(), [&](const TrainView& v) { return v.line == line && v.number == number; });
+    return it != trains_.end() ? &*it : nullptr;
+}
+
+bool TrainSystem::hold(int line, int number, bool outward, float s, float speed, float stopAt) {
+    if (routeOf(line) < 0 || layout_.viaduct) {
+        return false;
+    }
+    for (HeldTrain& h : held_) {
+        if (h.line == line && h.number == number) {
+            h.going = 0;
+            h.stopAt = stopAt;
+            return true;
+        }
+    }
+    held_.push_back(HeldTrain{line, number, outward, s, std::fabs(speed), stopAt, 0});
+    return true;
+}
+
+void TrainSystem::letGo(int line, int number, bool back) {
+    for (HeldTrain& h : held_) {
+        if (h.line == line && h.number == number) {
+            h.going = back ? int8_t{-1} : int8_t{1};
+        }
+    }
+}
+
+void TrainSystem::stepHeld() {
+    constexpr float kStep = 1.0f / static_cast<float>(kStepsPerRealSecondAt1x);
+    for (HeldTrain& h : held_) {
+        const float way = h.outward ? 1.0f : -1.0f;
+        if (h.going == 0) {
+            const float left = (h.stopAt - h.s) * way;
+            const float most = left > 0.05f ? std::sqrt(2.0f * kTrainBrake * left) : 0.0f;
+            h.speed = std::min(h.speed, most);
+            if (h.speed < 0.15f) {
+                h.speed = 0.0f;
+            }
+            h.s += way * h.speed * kStep;
+            continue;
+        }
+        h.speed = std::min(rules_.speed, h.speed + rules_.accel * kStep);
+        h.s += way * static_cast<float>(h.going) * h.speed * kStep;
+    }
+    std::erase_if(held_, [this](const HeldTrain& h) {
+        const float length = layout_.routes[static_cast<size_t>(routeOf(h.line))].length();
+        return h.going != 0 && (h.s < -rules_.trainM() || h.s > length + rules_.trainM());
+    });
 }
 
 void TrainSystem::lineClear() {
@@ -379,27 +471,31 @@ void TrainSystem::lineClear() {
     }
     checked_ = time_.steps;
     blocked_ = false;
+    blocks_.assign(layout_.routes.size(), Block{1.0f, 0.0f});
     if (layout_.viaduct || layout_.ground.empty()) {
         return;
     }
-    for (const CellPos c : layout_.bridges) {
-        if (layout_.groundAt(c) == RailGround::Bed && !map_.hasDeck(c)) {
-            blocked_ = true;
-            return;
-        }
-    }
     // Only where the trains themselves pass: a station's own posts stand right beside them.
-    for (const RailRoute& route : layout_.routes) {
-        for (float at = 0.0f; at <= route.length() && !blocked_; at += 1.0f) {
+    for (size_t r = 0; r < layout_.routes.size(); ++r) {
+        const RailRoute& route = layout_.routes[r];
+        Block& block = blocks_[r];
+        for (float at = 0.0f; at <= route.length(); at += 1.0f) {
             for (const float side : {-3.3f, -kRailTrackM, -0.9f, 0.9f, kRailTrackM, 3.3f}) {
                 const RailPose pose = route.at(at, side);
                 const CellPos c{static_cast<int>(std::floor(pose.x)), static_cast<int>(std::floor(pose.y)), 0};
                 if (map_.inBounds(c) && layout_.groundAt(c) == RailGround::Bed &&
-                    (map_.passage(c) == Passage::Blocked || map_.terrain(c) == Terrain::Rock)) {
+                    (map_.passage(c) == Passage::Blocked || map_.terrain(c) == Terrain::Rock || (map_.terrain(c) == Terrain::Water && !map_.hasDeck(c)))) {
+                    block.from = block.from <= block.to ? block.from : at;
+                    block.to = at;
                     blocked_ = true;
                     break;
                 }
             }
+        }
+    }
+    for (const CellPos c : layout_.bridges) {
+        if (layout_.groundAt(c) == RailGround::Bed && !map_.hasDeck(c)) {
+            blocked_ = true;
         }
     }
 }
@@ -478,10 +574,24 @@ float TrainSystem::comingTo(float x, float y, float within) const {
     return best;
 }
 
+TrainSystem::Saved TrainSystem::save() const {
+    Saved out{lookedAt_, checked_, blocked_, told_, {}};
+    for (const Block& b : blocks_) {
+        out.blocks.emplace_back(b.from, b.to);
+    }
+    return out;
+}
+
 void TrainSystem::restore(const Saved& saved) {
     checked_ = saved.checked;
     blocked_ = saved.blocked;
     told_ = saved.told;
+    blocks_.clear();
+    if (saved.blocks.size() == layout_.routes.size()) {
+        for (const auto& [from, to] : saved.blocks) {
+            blocks_.push_back(Block{from, to});
+        }
+    }
     if (saved.lookedAt >= 0 && layout_.any()) {
         look(saved.lookedAt);
         solids();
@@ -493,6 +603,7 @@ void TrainSystem::step(ThrowSystem& thrown, Rng& rng) {
         return;
     }
     lineClear();
+    stepHeld();
     look(time_.steps);
     solids();
     std::vector<int> here;

@@ -452,6 +452,8 @@ Fur, scaly legs, wings, tails, animal heads, manes and claws take the same gore 
 - **What counts:** `ASimPawnActor::IsGrownPart` says which drawn pieces grow on the body (not clothes, not gear); `GetGrownParts` lists them.
 - **Cutting:** a cut goes through the skin and everything grown on it. A severed piece keeps its own bones' sizes (`KeepLimbSizes`), its girth
   (`SeveredGirth`: a giant's stump is a giant's) and the skin colour under the fur (`GetSkinColour`). A severed head keeps ears, teeth, whiskers and mane.
+  A kin's head is cut at the root of its neck, not under the skull like a person's: its neck is as thick as the head, and without it the head was a
+  hollow shell. Torn skin of a scaled kin has the scales' colour outside.
 - **Stump ends** follow every body shape a slider can make: `mh_stumps_fit.py` gives them the builds' and the grown races' shapes.
 - **Wounds on big builds:** only skin that goes with the lost limb lifts the wound's face; the body's own belly, breast or other thigh beside the
   joint does not (it made shoulder and hip stumps stand out up to 14 cm like a log). The face leans to the skin round it, up to 45 degrees
@@ -462,6 +464,8 @@ Fur, scaly legs, wings, tails, animal heads, manes and claws take the same gore 
 
 **A new race** needs one thing: its materials call `GrownMaterials::AddGore` in its art commandlet. Shapes that change the skin go in as kin
 shapes do (`mh_kin.py`), and the stump ends pick them up. A wing can be lost by a living pawn ([flight.md](flight.md), Losing a wing); a tail cannot.
+
+Severed heads lie with a slack open jaw and a loose tongue: [loose-things.md](loose-things.md), "What hangs".
 
 ## Later (sneed, 2026-11-16)
 

@@ -77,6 +77,8 @@ struct COLONY_API TalentRules {
     int maxPoints = 99;             // the top level is one more
     double hpPerLevel = 0.02;       // share of her base hit points every level after the first adds, not compounding
     int traitPointsPerLevel = 1;    // counted and shown, nothing spends them yet
+    std::string unlockedBy;         // the story quest that opens the whole page, in a game that has a story; "" for open from the start
+    std::string lockedText;         // what the page says until then
     double minFactor = 0.1;         // a stat factor never goes below this
     int killSteps = 180;            // how long `when: kill` holds
     int stillSteps = 30;            // how long she stands still before `when: still` counts
@@ -95,6 +97,7 @@ struct TalentMoveState {
 // One pawn's talents: the saved state.
 struct TalentState {
     int64_t xp = 0;
+    int bonusPoints = 0;               // points the story gave, over those her levels earned
     std::map<std::string, int> ranks;  // talent defName -> rank, only ranks above 0
     std::map<std::string, TalentMoveState> moves;  // only those active or cooling down
     float barrier = 0.0f;              // damage the barrier still swallows
@@ -124,7 +127,8 @@ public:
     int64_t xpForPoints(int n) const;
     int pointsEarned(Entity pawn) const;
     int pointsSpent(Entity pawn) const;
-    int pointsFree(Entity pawn) const { return pointsEarned(pawn) - pointsSpent(pawn); }
+    int pointsFree(Entity pawn) const { return pointsEarned(pawn) + bonusPoints(pawn) - pointsSpent(pawn); }
+    int bonusPoints(Entity pawn) const;
     int level(Entity pawn) const { return pointsEarned(pawn) + 1; }  // 1 for anyone without XP
     int traitPoints(Entity pawn) const { return pointsEarned(pawn) * rules_.traitPointsPerLevel; }
     // Times her base hit points at her level (1 at level 1).
@@ -137,7 +141,13 @@ public:
 
     // Says whether a story quest (its defName) is done. The sim's owner of the story sets it; with none set every
     // talent with a `story` stays locked. Not saved: whoever sets it sets it again after a load.
-    void setStoryGate(std::function<bool(const std::string&)> gate) { storyGate_ = std::move(gate); }
+    // `told` says whether this game has a story at all: without one nothing waits for `unlockedBy`.
+    void setStoryGate(std::function<bool(const std::string&)> gate, std::function<bool()> told = {}) {
+        storyGate_ = std::move(gate);
+        storyTold_ = std::move(told);
+    }
+    // True until the story has opened the talents (TalentRules::unlockedBy): no point can be spent. Points are counted anyway.
+    bool shut() const { return !rules_.unlockedBy.empty() && storyTold_ && storyTold_() && !(storyGate_ && storyGate_(rules_.unlockedBy)); }
     // True while a talent waits for its story quest.
     bool storyLocked(const TalentDef& talent) const { return !talent.story.empty() && !(storyGate_ && storyGate_(talent.story)); }
 
@@ -145,6 +155,8 @@ public:
     // Adds XP to the protagonist; a TalentPoint event comes for each point it earns. Fails for a pawn
     // that has no talents or an amount that is not positive.
     bool addXp(Entity pawn, int64_t amount, std::vector<Event>& events, std::string& error);
+    // Points that come from the story, not from a level. A TalentPoint event comes for each.
+    bool addPoints(Entity pawn, int count, std::vector<Event>& events, std::string& error);
     // Spends points on one more rank. Fails for a talent that doesn't exist, is at its top rank,
     // has a requirement missing or costs more than the free points.
     bool spend(Entity pawn, const std::string& talent, std::string& error);
@@ -187,6 +199,7 @@ private:
     std::vector<TalentDef> talents_;
     std::map<Entity, TalentState> states_;
     std::function<bool(const std::string&)> storyGate_;
+    std::function<bool()> storyTold_;
     std::function<void(Entity, const MoveEffect&)> moveHook_;
 
     bool counts(const TalentState& s, TalentWhen when) const;

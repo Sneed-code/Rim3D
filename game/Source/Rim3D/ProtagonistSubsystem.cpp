@@ -21,9 +21,11 @@
 #include "ColonyHudStyle.h"
 
 #include "ColonyHudSubsystem.h"
+#include "ConvoySubsystem.h"
 #include "DebugScenes.h"
 #include "AircraftSubsystem.h"
 #include "FightSubsystem.h"
+#include "FilmSubsystem.h"
 #include "FlyModeSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
@@ -203,7 +205,7 @@ AProtagonistPawn* UProtagonistSubsystem::GetBody() const
 
 bool UProtagonistSubsystem::IsDirectMode() const
 {
-	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld());
+	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UProtagonistSubsystem::HasBodyInHand() const
@@ -973,7 +975,8 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		}
 	}
 	// The camera flies free (docs/design/fly-mode.md): the colonist stands where it is, its keys and its HUD wait.
-	if (UFlyModeSubsystem::IsFlying(GetWorld()))
+	// So it does while a scene is played (docs/design/scenes.md).
+	if (UFlyModeSubsystem::IsFlying(GetWorld()) || UFilmSubsystem::IsFilming(GetWorld()))
 	{
 		return;
 	}
@@ -1011,10 +1014,12 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
 			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
 			const UPowersPanelSubsystem* EscPowers = GetWorld()->GetSubsystem<UPowersPanelSubsystem>();
+			const UConvoySubsystem* EscConvoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
 			const UGunRangeSubsystem* EscRange = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 			if (EscHud && !EscHud->IsMainMenuOpen() && !EscHud->IsGameMenuBusy() && !(EscOrders && EscOrders->IsDirectBuilding()) &&
 				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()) &&
-				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()))
+				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()) &&
+				!(EscConvoys && EscConvoys->TakesEscape()))
 			{
 				// The game menu (the same one F10 opens, sneed 2026-12-03), in the middle of the screen, the game paused.
 				EscHud->SetGameMenuOpen(true);

@@ -254,7 +254,8 @@ void Live::enter(Slot& slot, const Want& want, const WeatherNow& weather) {
     slot.off.assign(count, {});
 }
 
-void Live::update(const std::vector<Want>& wants, const std::vector<Capsule>& bodies, const WeatherNow& weather, float seconds, int substeps, const Spread& spread) {
+void Live::update(const std::vector<Want>& wants, const std::vector<Capsule>& bodies, const WeatherNow& weather, float seconds, int substeps, const Spread& spread,
+                  const Stir& stir) {
     if (!rules_ || !motion_ || slots_.empty()) {
         return;
     }
@@ -313,8 +314,23 @@ void Live::update(const std::vector<Want>& wants, const std::vector<Capsule>& bo
         const float speed = weather.strength * gust * kWindMetres;
         wind.velocity = {speed * (weather.dirX * c + weather.dirY * s), speed * (-weather.dirX * s + weather.dirY * c),
                          hang.lie == Lie::Out ? 0.12f * speed : 0.0f};
+        const Vec blast = weather.blasts.airAt(piece.origin, piece.open);
+        wind.velocity = wind.velocity + Vec{blast.x * c + blast.y * s, -blast.x * s + blast.y * c, blast.z};
         wind.period = motion_->shape.period;
         wind.seed = 11U + static_cast<uint32_t>(piece.hang) * 7U;
+        const auto turned = [c, s](const Vec& way) { return Vec{way.x * c + way.y * s, -way.x * s + way.y * c, way.z}; };
+        const float size = std::max(piece.width, piece.height) * real;
+        for (const Gust& own : stir.gusts) {
+            Gust gone = own;
+            gone.at = into(own.at);
+            gone.along = turned(own.along);
+            if (length(gone.at) < size + gone.radius) {
+                wind.gusts.push_back(gone);
+            }
+        }
+        for (const Blow& blow : stir.blows) {
+            slot.sheet.knock(into(blow.at), turned(blow.speed), blow.radius);
+        }
         const float clock = motionFrac(weather.clock / motion_->shape.period + motionPhase(piece)) * motion_->shape.period;
         const int steps = std::max(1, static_cast<int>(std::ceil(dt / kMotionStep - 0.01f)));
         for (int k = 0; k < steps; ++k) {

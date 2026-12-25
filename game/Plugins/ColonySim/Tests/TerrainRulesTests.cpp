@@ -190,38 +190,8 @@ bool terrainRulesIsRock(const Map& m, int x, int y) {
     return m.onGround({x, y}) && m.terrain(x, y) == Terrain::Rock;
 }
 
-float terrainRulesRockCorner(const Map& m, int x, int y) {
-    float total = 0.0f;
-    int count = 0;
-    for (int v : {y - 1, y}) {
-        for (int u : {x - 1, x}) {
-            if (terrainRulesIsRock(m, u, v)) {
-                total += m.groundHeight(u, v) + m.rockHeight({u, v});
-                ++count;
-            }
-        }
-    }
-    return count > 0 ? total / static_cast<float>(count) : 0.0f;
-}
-
-float terrainRulesQuadMin(float h00, float h10, float h01, float h11, float fx, float fy) {
-    const float triA =
-        fx >= fy ? h00 + (h10 - h00) * fx + (h11 - h10) * fy : h00 + (h11 - h01) * fx + (h01 - h00) * fy;
-    const float triB = fx + fy <= 1.0f ? h00 + (h10 - h00) * fx + (h01 - h00) * fy
-                                       : h11 + (h01 - h11) * (1.0f - fx) + (h10 - h11) * (1.0f - fy);
-    return std::min(triA, triB);
-}
-
-float terrainRulesGroundMinAt(const Map& m, float x, float y) {
-    const float cx = std::clamp(x, 0.0f, static_cast<float>(m.width() - 1));
-    const float cy = std::clamp(y, 0.0f, static_cast<float>(m.height() - 1));
-    const int x0 = static_cast<int>(cx);
-    const int y0 = static_cast<int>(cy);
-    const int x1 = std::min(x0 + 1, m.width() - 1);
-    const int y1 = std::min(y0 + 1, m.height() - 1);
-    return terrainRulesQuadMin(m.groundHeight(x0, y0), m.groundHeight(x1, y0), m.groundHeight(x0, y1), m.groundHeight(x1, y1),
-                               cx - static_cast<float>(x0), cy - static_cast<float>(y0));
-}
+// The ground and the rock's top as they are drawn (docs/design/smooth-ground.md).
+float terrainRulesGroundMinAt(const Map& m, float x, float y) { return m.landHeight(x, y); }
 
 bool terrainRulesRockTopMinAt(const Map& m, float x, float y, float& outHeight) {
     if (x < 0.0f || y < 0.0f || x >= static_cast<float>(m.width()) || y >= static_cast<float>(m.height())) {
@@ -232,10 +202,8 @@ bool terrainRulesRockTopMinAt(const Map& m, float x, float y, float& outHeight) 
     if (!terrainRulesIsRock(m, x0, y0)) {
         return false;
     }
-    const float fx = std::clamp(x - static_cast<float>(x0), 0.0f, 1.0f);
-    const float fy = std::clamp(y - static_cast<float>(y0), 0.0f, 1.0f);
-    outHeight = terrainRulesQuadMin(terrainRulesRockCorner(m, x0, y0), terrainRulesRockCorner(m, x0 + 1, y0),
-                                    terrainRulesRockCorner(m, x0, y0 + 1), terrainRulesRockCorner(m, x0 + 1, y0 + 1), fx, fy);
+    static const TerrainDress plain;
+    outHeight = plain.rockTop(m, x, y);
     return true;
 }
 
@@ -347,8 +315,9 @@ TEST_CASE("Terrain rules: dry plots, unchanged plain and hill grades at 1 km") {
         CHECK(b >= a - 1);
         CHECK(ms(t2 - t1) - ms(t1 - t0) < 4500);
         double dressing = ms(t3 - t2);
-        // 1.6 s, or on a slow machine about three times what that machine takes for the plain map.
-        const double limit = std::max(1600.0, 3.2 * ms(t1 - t0));
+        // 2 s, or on a slow machine about four times what that machine takes for the plain map (a fifth of it is seating the
+        // pieces on the ground's curve, smooth-ground.md).
+        const double limit = std::max(2000.0, 3.9 * ms(t1 - t0));
         if (dressing >= limit) {  // a busy machine: the time that counts is the undisturbed one
             const auto again = Clock::now();
             TerrainDress second;
@@ -540,7 +509,7 @@ TEST_CASE("Terrain rules: kit bounds, continuous courses, seam covers, and no id
                 for (int y = static_cast<int>(std::floor(ylo + 0.0001f)); y < static_cast<int>(std::ceil(yhi - 0.0001f)); ++y) {
                     for (int x = static_cast<int>(std::floor(xlo + 0.0001f)); x < static_cast<int>(std::ceil(xhi - 0.0001f)); ++x) {
                         if (m.onGround({x, y}) && m.groundWalkable({x, y})) {
-                            clipping += topZ > m.groundHeight(x, y) + 0.1501f;
+                            clipping += topZ > m.landHeight(static_cast<float>(x), static_cast<float>(y)) + 0.1501f;
                         }
                     }
                 }
@@ -678,7 +647,7 @@ TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no c
                     for (int y = static_cast<int>(std::floor(ylo + 0.0001f)); y < static_cast<int>(std::ceil(yhi - 0.0001f)); ++y) {
                         for (int x = static_cast<int>(std::floor(xlo + 0.0001f)); x < static_cast<int>(std::ceil(xhi - 0.0001f)); ++x) {
                             if (m.onGround({x, y}) && m.groundWalkable({x, y})) {
-                                clipping += topZ > m.groundHeight(x, y) + 0.1501f;
+                                clipping += topZ > m.landHeight(static_cast<float>(x), static_cast<float>(y)) + 0.1501f;
                             }
                         }
                     }

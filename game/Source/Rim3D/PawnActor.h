@@ -5,17 +5,22 @@
 
 #include "DrawnHit.h"
 #include "HarpyArt.h"
+#include "IceHold.h"
 #include "KinArt.h"
 #include "MeleePose.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
 #include "PawnFaceMocap.h"
 
+#include "ColonySim/EggPose.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/PairFit.h"
+#include "ColonySim/PoolMoves.h"
+#include "ColonySim/Pools.h"
+#include "ColonySim/RestPose.h"
 #include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -26,6 +31,7 @@
 class UAnimSequence;
 class USimPawnSubsystem;
 class USimSubsystem;
+class UInstancedStaticMeshComponent;
 class USkeletalMeshComponent;
 class UMeshComponent;
 class UStaticMeshComponent;
@@ -97,6 +103,10 @@ public:
 	FString GetLastJumpTiming() const { return LastJumpTiming; }
 	bool IsJumpLanding() const { return bJumpLanding || JumpLandLegsLeft > 0.0f; }
 	/** How fast the pawn moves over the ground now (the sim's, blended), cm per second at 1x. */
+	/** Wings and tails at rest, for tests: how far the wings are packed (0 without any), and the tail's joints from the hips (cm) and
+	 *  how deep they are in the seat or bed; false while the rule doesn't have the tail. */
+	float GetWingsPacked() const { return HarpyWings ? WingsAtRest.packed() : 0.0f; }
+	bool GetTailAtRest(TArray<FVector>& OutJoints, float& OutIntoCm) const;
 	float GetGroundSpeed() const { return GroundSpeed; }
 	static constexpr float kJumpHeight = 45.0f;
 	static constexpr float kJumpSeconds = 0.62f;
@@ -263,6 +273,9 @@ public:
 	void EndPuntLimp() { bPunt = false; }
 	int32 GetPuntsPlayed() const { return PuntsPlayed; }
 	int32 GetPuntRecoveries() const { return PuntRecoveries; }
+	int32 GetRagdollRecoveries() const { return RagdollRecoveries; }
+	int32 GetLyingSide() const { return LyingSide; }
+	int32 GetGetUpsMatched() const { return GetUpsMatched; }
 	/** A bullet or blow on a ragdoll (a corpse, the knocked out): a velocity change `Impulse` (cm/s) on the bone
 	 *  nearest `At`, and a little of it on the whole body, waking it if it slept. */
 	void PushRagdollAt(const FVector& At, const FVector& Impulse);
@@ -342,6 +355,8 @@ public:
 	}
 	float GetBodyGirth() const { return BodyGirth.Get(bHasLooks ? Looks.Weight : 0.0f); }
 	const FHarpyLook& GetHarpy() const { return Harpy; }
+	/** How big this body is for being held in somebody's arms, or holding somebody (colony::armsHold). */
+	colony::HoldBody GetHoldBody() const;
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
 	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
 	/** An animal kin (docs/design/kin.md, PawnKin.cpp): the animal's head, paws, coat, ears and tail on this pawn's own body.
@@ -365,6 +380,10 @@ public:
 	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
 	float GetFlightWeight() const { return FlightBody; }
+	/** How much of the body the egg-laying pose has, 0 to 1 (docs/design/egg-laying.md). */
+	float GetEggWeight() const { return EggWeight; }
+	/** How high the bed she lays on carries her now (cm). */
+	float GetEggLift() const { return EggLiftCm; }
 	/** How much it hangs from its glider now (0 to 1), and whether that has its model and its moving cloth. */
 	float GetGliderWeight() const { return GliderWeight; }
 	bool HasGliderModel() const { return GliderFrame && GliderSailStill; }
@@ -439,6 +458,7 @@ public:
 	bool IsInMotionClip() const { return MotionClipDef != MAX_uint32; }
 	/** A sim clip on the whole body (an attack, a stagger, a get-up, a roll): small hit flinches stay off it. */
 	bool IsInWholeBodyClip() const { return IsInMotionClip() && !bMotionUpper; }
+	bool IsMotionReaction() const { return IsInMotionClip() && bMotionReaction; }
 	bool IsMotionClipUpper() const { return IsInMotionClip() && bMotionUpper; }
 	FVector GetMotionOffset() const { return MotionOffset; }
 	float GetLegsClipWeight() const { return LegsClipWeight; }
@@ -658,10 +678,28 @@ private:
 	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> HarpyWings;
-	float HarpyWingFold = -1.0f;  // HarpyArt.h: spread, folded, pulled in tight; -1 not posed yet
+	// Wings and tails out of the way (PawnRest.cpp, docs/design/wings-tails-rest.md).
+	colony::WingRest WingsAtRest;
+	bool bRestWings = false;      // ...and they have been folded once
+	TWeakObjectPtr<const USkeletalMesh> TailBindFrom;  // the mesh whose tail the pose moves, and the body it is on...
+	TWeakObjectPtr<const USkeletalMesh> TailBindBody;
+	TArray<FTransform> TailBind;  // ...and that mesh's own tail joints, from the body's first one
+	colony::TailGround RestGround;  // how the ground lies behind it, for a tail; and where it stood when that was looked at
+	FTransform RestGroundAt;
+	bool bRestGround = false;
+	bool bRestTail = false;       // it has a tail long enough to lay down
+	colony::RestSeat RestSeat;    // what it sits or lies on, or stands before, in RestFrame
+	FTransform RestFrame;
+	colony::Entity RestSeatId = colony::kNoEntity;
+	float RestForwardCm = 0.0f;   // it sits this much further forward, for room before the chair's back
+	float RestLookIn = 0.0f;      // seconds to the next look round: how wide the way is, who is near, the room to either side
+	float RestWideM = 9.0f;
+	float RestNearM = 9.0f;
+	float RestRoomM[2] = {9.0f, 9.0f};
 	float FlightWeight = 0.0f;    // how much of the wings the flight pose has now (docs/design/flight.md)
 	float FlightBody = 0.0f;      // ...and of the body, which is back in the ground's animation sooner
 	colony::FlightPoseIn FlightLast;
+	colony::FlightTail FlightTail;
 	colony::FlightPose FlightPose;
 	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
 	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1
@@ -710,7 +748,34 @@ private:
 	bool UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime);
 	void DestroyHarpy();
 	void SeatHarpyWings();
-	void PoseHarpyWings(float Fold);
+	void PoseHarpyWings();
+	/** Holes, rips and broken feathers: how hurt each wing is, left then right, 0 to 1. */
+	void SetWingsHurt(float Left, float Right);
+	/** Tells the wings and the tail how much room they have this frame, and moves the wings. */
+	void UpdateRestPose(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
+	// Laying an egg (PawnEgg.cpp, docs/design/egg-laying.md).
+	void UpdateEggLaying(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bFlies, float DeltaTime);
+	/** The egg under the skin of her belly, until it is out (EggBelly.h, USkinStretchSubsystem). */
+	void ShowEggBelly(bool bLays);
+	float EggWeight = 0.0f;       // how much of the body the egg pose has, eased
+	colony::EggPoseIn EggLast;
+	colony::EggLook EggFace;
+	uint32 EggSeen = 0;           // the egg let go of already
+	/** On her bed for it: how high the mattress carries her, and the step up and down over its edge. */
+	void UpdateEggBed(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bOff, float DeltaTime);
+	/** The egg is wet when it comes and dries as it lies there. */
+	void DryEgg(float DeltaTime);
+	colony::Entity EggBed = colony::kNoEntity;  // kept until she is off it again
+	FBox2f EggBedPlan = FBox2f(ForceInit);      // its plan, sim metres
+	float EggBedTopCm = 0.0f;
+	float EggBedShare = 0.0f;     // eased in when she is on it already as it begins
+	float EggLiftCm = 0.0f;
+	float EggStepWeight = 0.0f;
+	colony::EggStep EggStepNow;
+	TWeakObjectPtr<UInstancedStaticMeshComponent> EggFilm;
+	float EggFilmLeft = 0.0f;     // 1 wet, 0 dry
+	bool FindRestSeat(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	static float GetSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void SetHarpyLine(UMeshComponent* Mesh) const;
 	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
 	FKinLook Kin;
@@ -811,13 +876,24 @@ private:
 	bool bPunt = false;
 	float PuntSeconds = 0.0f;
 	float RecoverAge = -1.0f;
+	/** How long the ease back takes (a punt's slow gather, a ragdoll's wake). */
+	float RecoverSeconds = 1.3f;
+	/** Ragdolls eased back into the animation from the pose they lay in (StopRagdoll). */
+	int32 RagdollRecoveries = 0;
+	/** The way the body lay when its ragdoll ended (PawnLyingSide: 0 back, 1 front, 2 left, 3 right; -1 unknown) and
+	 *  seconds since (below 0: never): the get-up the sim plays next is the one for that side. */
+	int32 LyingSide = -1;
+	float LyingSideAge = -1.0f;
+	int32 MotionGetUpSide = INDEX_NONE;
+	FVector GetUpPlantOffset = FVector::ZeroVector;
+	/** Get-ups drawn with the clip for the side the body really lay on instead of the sim's. */
+	int32 GetUpsMatched = 0;
 	int32 PuntsPlayed = 0;
 	int32 PuntRecoveries = 0;
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
 	/** Out of a ragdoll and into the animation: from the pose it lies in, eased over `Seconds`. */
 	void EaseOutOfRagdoll(float Seconds);
-	float RecoverSeconds = 1.3f;
 	/** Thrown bodies (docs/design/thrown-bodies.md): the physics body hangs from the jaws or follows the sim's flight, its
 	 *  limbs kicking and bracing while it lives, and gets up from the way it came to lie. */
 	void UpdateTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
@@ -978,6 +1054,8 @@ private:
 	bool bMotionUpper = false;
 	/** The sim's clip now is a stagger or flinch (it leaves the arms be, like a hit react). */
 	bool bMotionReaction = false;
+	/** That clip keeps to its feet (a blow, a stagger, a dodge): they hold and step (docs/design/melee-feet.md). */
+	bool bMotionOnFeet = false;
 	/** How much the upper-body slot leaves the arms as they are (FSimPawnAnimInputs::UpperArmsKept). */
 	float UpperArmsKept = 0.0f;
 	/** The last stagger or flinch played on the upper body, kept while it fades out (its arms stay kept till it is gone). */
@@ -1005,6 +1083,21 @@ private:
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
+	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
+	struct FPoolHold
+	{
+		colony::SwimStroke Move = colony::SwimStroke::None;  // the move it is at now
+		colony::PoolMove Rule;                               // the last one, kept: the sim it came from may go
+		FVector Origin = FVector::ZeroVector;                // the edge stones' top
+		FVector Ahead = FVector::ForwardVector;              // the way the clip faces
+		double Seconds = 0.0;
+		double Size = 1.0;
+		float Shown = 0.0f;   // the clip's weight
+		float Weight = 0.0f;
+	};
+	FPoolHold PoolHold;
+	FVector PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm);
+	void HoldPoolEdge(float GameDelta);
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
@@ -1261,9 +1354,14 @@ private:
 	float LegsClipWeight = 0.0f;
 	FVector MotionSetBack(double Ahead) const;
 	float SwimLiftCm = 0.0f;
+	float SwimHipsCm = 0.0f;       // the hips' height in the swimming clip that shows, 0 with none
+	float LastGroundCm = 0.0f;     // the ground it was drawn on last frame, and whether that was a dug pool
+	bool bLastInPool = false;
 	bool bPlaced = false;
+	FIceHold IceHold;  // shut in ice
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;
+	bool bBedApproach = false;
 	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
 	bool bCutAway = false;

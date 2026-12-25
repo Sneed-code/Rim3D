@@ -73,6 +73,7 @@
 #include "GarmentCoverData.h"
 #include "PawnLooks.h"
 #include "SkinBloodMaterial.h"
+#include "StretchMaterials.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMakeHumanArt, Log, All);
 
@@ -1350,6 +1351,10 @@ namespace
 		"    float g = (t - 0.30 - 0.16 * (f3 - 0.5)) / 0.07; c *= 1.0 + 0.45 * exp(-g * g) * f1;\n"
 		"    c *= 1.0 - 0.55 * (1.0 - smoothstep(0.14, 0.36, fibre(a, t, 19.0, 3.1))) * smoothstep(0.22, 0.36, t) * (1.0 - smoothstep(0.55, 0.80, t));\n"
 		"    c *= 0.25 + 0.75 * smoothstep(0.0, 0.10, t); c *= 1.0 - 0.93 * pow(smoothstep(0.74 + 0.05 * (f1 - 0.5), 1.0, r), 1.3);\n"
+		"    if (pupil.x > 0.77) {\n"  // a snake's (the longest slit): fine metal grains, palest round the pupil, one dark line at the rim
+		"      float m = fibre(a, t, 90.0, 12.0) * 0.55 + fibre(a, t, 190.0, 27.0) * 0.45;\n"
+		"      c = lerp(inner, outer, smoothstep(0.12, 0.95, t + (f3 - 0.5) * 0.18)) * (0.50 + 0.95 * smoothstep(0.15, 0.85, m)) * (1.0 + 0.55 * (1.0 - smoothstep(0.0, 0.16, t))) * (1.0 - 0.92 * smoothstep(0.86, 1.0, r));\n"
+		"    }\n"
 		"    return c * float3(0.80, 0.76, 0.72) * smoothstep(p - 0.012, p + 0.018, r) + 0.0012;\n"
 		"  }\n"
 		"} E;\n");
@@ -1501,6 +1506,7 @@ namespace
 		auto* KinInner = Vector(TEXT("KinEyesInner"), FLinearColor(0.45f, 0.28f, 0.05f), 360);
 		auto* KinPupil = Vector(TEXT("KinPupil"), FLinearColor(0.34f, 0.30f, 0.60f), 380);
 		auto* KinLean = Scalar(TEXT("KinEyeLean"), 0.0f, 390);
+		auto* KinWhite = Scalar(TEXT("KinEyeWhite"), 0.0f, 400);
 
 		// Where the bent view ray meets the iris plane: (x, y) in iris radii from the iris's centre, z how far out this
 		// pixel is from it (also in iris radii, before bending).
@@ -1534,6 +1540,7 @@ namespace
 			"  float lean = UV.x < 0.5 ? Lean : -Lean; float2 k = float2(q.x * cos(lean) + q.y * sin(lean), q.x * sin(lean) - q.y * cos(lean));\n"
 			"  float wide = lerp(KinPupil.y, KinPupil.z, night);\n"
 			"  float3 white = lerp(float3(0.02, 0.013, 0.009), float3(0.13, 0.075, 0.055), smoothstep(1.0, 1.6, r));\n"   // brown round the iris, as on real animals
+			"  float edge = (r - 1.0) / 0.10; white = lerp(white, float3(0.36, 0.28, 0.19) * (1.0 - 0.75 * exp(-edge * edge)), KinWhite);\n"   // a face close to a person's
 			"  return lerp(white, E.iris(k, KinInner, IrisColour, float2(max(KinPupil.x, wide), wide)), (1.0 - smoothstep(0.985, 1.02, rr)) * (1.0 - smoothstep(1.0, 1.05, r)));\n"
 			"}\n"
 			// The base's own iris colour: its texture averaged round the iris.
@@ -1597,7 +1604,7 @@ namespace
 				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), PupilNow, 0},
 				{TEXT("Veins"), Veins, 0}, {TEXT("Limbus"), Limbus, 0}, {TEXT("Corner"), Corner, 0}, {TEXT("PatternAmount"), Pattern, 0},
 				{TEXT("Exposure"), Exposure, 0}, {TEXT("PupilDay"), PupilDay, 0}, {TEXT("PupilNight"), PupilNight, 0}, {TEXT("Caustic"), Caustic, 0},
-				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupilNow, 0}, {TEXT("Lean"), KinLean, 0}},
+				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupilNow, 0}, {TEXT("Lean"), KinLean, 0}, {TEXT("KinWhite"), KinWhite, 0}},
 			-600, -300);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 
@@ -2842,7 +2849,8 @@ namespace
 			}
 			const bool bRace = RaceMaterials::AddSkin(Material);
 			const bool bFur = KinMaterials::AddFur(Material);
-			if (!Old && !bFur && !bRace)
+			const bool bStretch = StretchMaterials::Add(Material);
+			if (!Old && !bFur && !bRace && !bStretch)
 			{
 				return false;
 			}
@@ -2883,6 +2891,7 @@ namespace
 		HarpyMaterials::AddSkin(Material);
 		RaceMaterials::AddSkin(Material);
 		KinMaterials::AddFur(Material);
+		StretchMaterials::Add(Material);
 		SkinBloodMaterial::PutOnTop(Material);
 		UMaterialExpression* Result = Cut;
 		if (UMaterialExpression* Existing = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask))
@@ -2904,8 +2913,8 @@ namespace
 	}
 
 	// Garments (docs/design/clothes-draw.md "MakeHuman bodies"): the garment's own colour map, tinted towards the stuff it is
-	// made of (custom primitive data, so one instance per garment serves every pawn) with its shading kept, holes for wear
-	// like M_Garment's, and wet like the skin.
+	// made of (custom primitive data, so one instance per garment serves every pawn) with its shading kept, faded
+	// with wear, and wet like the skin.
 	UMaterial* MhGarmentMaterial(IAssetTools& Tools)
 	{
 		const FString Name = TEXT("M_MH_Garment");
@@ -2962,25 +2971,12 @@ namespace
 			// The stuff's colour, shaded by the texture's own light and dark (folds, seams, weave) about its average.
 			"float shade = clamp(lum / max(Average, 0.002), 0.0, 1.4);\n"  // bright prints and stripes stay cloth, not pale patches
 			"float3 col = lerp(Tex.rgb, Tint * shade, saturate(Amount));\n"
-			"float2 q = UV * 9.0;\n"
-			"float n = 0.0; float amp = 0.5;\n"
-			"for (int i = 0; i < 3; i++) {\n"
-			"  float2 id = floor(q); float2 f = frac(q); f = f * f * (3.0 - 2.0 * f);\n"
-			"  float a = frac(sin(dot(id, float2(12.9898, 78.233))) * 43758.5453);\n"
-			"  float b = frac(sin(dot(id + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453);\n"
-			"  float c = frac(sin(dot(id + float2(0, 1), float2(12.9898, 78.233))) * 43758.5453);\n"
-			"  float d = frac(sin(dot(id + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);\n"
-			"  n += amp * lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);\n"
-			"  amp *= 0.5; q *= 2.3;\n"
-			"}\n"
-			"n /= 0.875;\n"
-			"float w = saturate(Wear);\n"
-			"float hole = step(n, w * 0.55);\n"
-			"float rim = smoothstep(w * 0.55, w * 0.55 + 0.1, n);\n"
-			"col *= lerp(1.0, 0.7, w) * lerp(0.5, 1.0, w > 0.001 ? rim : 1.0);\n"
+			// Old clothes are faded; their holes, thin knees and frayed hems are drawn on them (ClothArt, ColonySim/ClothDamage.hlsl),
+			// never cut through: the skin under clothes is not there.
+			"col *= lerp(1.0, 0.7, saturate(Wear));\n"
 			// Tucked in (custom primitive data 7, MakeHumanGarmentTuckIndex): nothing below the trousers' top edge.
 			"float tucked = RestZ < Tuck ? 0.0 : 1.0;\n"
-			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * (1.0 - hole) * tucked);\n");
+			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * tucked);\n");
 		Look->Inputs.Reset();
 		const auto In = [Look](const TCHAR* InputName, UMaterialExpression* From, int32 Output)
 		{
@@ -2989,7 +2985,6 @@ namespace
 			Input.Input.Connect(Output, From);
 		};
 		In(TEXT("Tex"), Color, 5);  // output 5 is RGBA (0 is RGB only: Tex.a would not compile)
-		In(TEXT("UV"), Coord, 0);
 		In(TEXT("Average"), Average, 0);
 		In(TEXT("Tint"), Tint, 0);
 		In(TEXT("Wear"), Wear, 0);
@@ -3079,6 +3074,7 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(PuffOffset, TEXT(""), MP_WorldPositionOffset);
 		MhAddWetness(Material, 0.45f, 0.35f);
 		HarpyMaterials::AddWornCut(Material);  // on a harpy, nothing worn goes below the scales
+		StretchMaterials::Add(Material);  // and what moves under her skin moves her clothes
 		Material->PostEditChange();
 		MhSave(Material);
 		return Material;

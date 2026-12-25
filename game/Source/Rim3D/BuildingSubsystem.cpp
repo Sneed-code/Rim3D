@@ -9,6 +9,9 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformProperties.h"
+#include "StaticMeshResources.h"
+#include "UObject/ObjectKey.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
@@ -16,6 +19,7 @@
 #include "IsmDiff.h"
 #include "LampShared.h"
 #include "LevelsSubsystem.h"
+#include "LooseSubsystem.h"
 #include "PropAnims.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -23,11 +27,16 @@
 #include "ColonySim/BuildStages.h"
 #include "ColonySim/Roads.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/DrawBudget.h"
 #include "ColonySim/Lights.h"
+#include "ColonySim/Grid.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Needs.h"
+#include "ColonySim/RestPose.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
@@ -740,6 +749,155 @@ UStaticMesh* UBuildingSubsystem::GetItemMesh(colony::DefId Def)
 		return nullptr;
 	}
 	return Looks[LookId].Fixed ? Looks[LookId].Fixed : Looks[LookId].All;
+}
+
+const colony::SeatShape& UBuildingSubsystem::GetShapeFromAbove(colony::DefId Def, colony::DefId Stuff)
+{
+	static TMap<FObjectKey, colony::SeatShape> Known;
+	static const colony::SeatShape Nothing;
+	const UStaticMesh* Mesh = GetDrawnMesh(Def, Stuff);
+	const FStaticMeshRenderData* Data = Mesh ? Mesh->GetRenderData() : nullptr;
+	if (!Data || Data->LODResources.Num() == 0 || FPlatformProperties::RequiresCookedData())
+	{
+		return Nothing;
+	}
+	if (const colony::SeatShape* Found = Known.Find(FObjectKey(Mesh)))
+	{
+		return *Found;
+	}
+	colony::SeatShape& Made = Known.Add(FObjectKey(Mesh));
+	const FStaticMeshLODResources& Lod = Data->LODResources[0];
+	const FPositionVertexBuffer& Positions = Lod.VertexBuffers.PositionVertexBuffer;
+	if (!Positions.GetVertexData() || Positions.GetNumVertices() == 0)
+	{
+		return Made;
+	}
+	const FTransform Art = GetArtOffset(Def);
+	const double Scale = GetArtScale(Def);
+	const auto At = [&](uint32 V)
+	{
+		const FVector P = Art.TransformPosition(FVector(Positions.VertexPosition(V)) * Scale) * 0.01;
+		return colony::PoseVec{static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z)};
+	};
+	FBox Bounds(ForceInit);
+	for (uint32 V = 0; V < Positions.GetNumVertices(); ++V)
+	{
+		const colony::PoseVec P = At(V);
+		Bounds += FVector(P.x, P.y, P.z);
+	}
+	Made.start(static_cast<float>(Bounds.Min.X), static_cast<float>(Bounds.Min.Y), static_cast<float>(Bounds.Max.X), static_cast<float>(Bounds.Max.Y));
+	const FIndexArrayView Corners = Lod.IndexBuffer.GetArrayView();
+	for (int32 I = 0; I + 2 < Corners.Num(); I += 3)
+	{
+		Made.triangle(At(Corners[I]), At(Corners[I + 1]), At(Corners[I + 2]));
+	}
+	return Made;
+}
+
+bool UBuildingSubsystem::GetBedding(colony::Entity Building, float X, float Y, float RadiusM, float& OutTopM, float& OutRoofM)
+{
+	OutTopM = 0.0f;
+	OutRoofM = 0.0f;
+	const entt::registry* Things = BuiltSim ? &BuiltSim->things().registry() : nullptr;
+	if (!Things || Building == colony::kNoEntity || !Things->valid(Building) || !Things->all_of<colony::Bed, colony::Footprint, colony::Thing>(Building) ||
+		Things->all_of<colony::Toppled>(Building))
+	{
+		return false;
+	}
+	const colony::DefId Def = Things->get<colony::Thing>(Building).def;
+	const colony::Footprint& Foot = Things->get<colony::Footprint>(Building);
+	const colony::BuiltOf* Of = Things->try_get<colony::BuiltOf>(Building);
+	OutTopM = colony::mattressTop(BuiltSim->defs().get(Def));
+	const colony::SeatShape& Shape = GetShapeFromAbove(Def, Of ? Of->stuff : colony::DefId());
+	if (Shape.empty())
+	{
+		return true;
+	}
+	// Its own frame: x and y from the middle of its place, unturned.
+	float Lx = 0.0f;
+	float Ly = 0.0f;
+	colony::footprintLocal(Foot.rect(), Foot.sizeX, Foot.sizeY, Foot.rotation, X, Y, Lx, Ly);
+	Lx -= 0.5f * static_cast<float>(Foot.sizeX);
+	Ly -= 0.5f * static_cast<float>(Foot.sizeY);
+	if (const float Top = Shape.lyingAt(Lx, Ly, RadiusM); Top > 0.0f)
+	{
+		OutTopM = Top;
+	}
+	OutRoofM = Shape.roofAt(Lx, Ly, 0.25f);
+	return true;
+}
+
+UStaticMesh* UBuildingSubsystem::LayItem(const colony::ThingView& View, TArray<FTransform>& Out)
+{
+	Out.Reset();
+	const FDefLook* DefLook = LookOfDef(View.def);
+	const int32 LookId = DefLook && DefLook->bItem && View.storeOn == colony::kNoEntity ? GetLook(View.def, colony::DefId()) : -1;
+	if (LookId < 0 || !Looks[LookId].Fixed || !BuiltSimIsShown())
+	{
+		return nullptr;
+	}
+	const ULooseSubsystem* Loose = GetWorld()->GetSubsystem<ULooseSubsystem>();
+	const colony::Map& Map = BuiltSim->map();
+	const auto GroundAt = [&Map, &View](float Xm, float Ym) { return Map.heightAt(Xm, Ym, View.level); };
+	const float Under = GroundAt(View.x, View.y);
+	const colony::CellPos InCell{FMath::FloorToInt32(View.x), FMath::FloorToInt32(View.y), View.level};
+	const colony::Entity OnBed = Map.inBounds(InCell) ? Map.buildingAt(InCell) : colony::kNoEntity;
+	const int32 Pieces = BldPieces(DefLook->MaxPieces, DefLook->StackLimit, View.stackCount);
+	const uint64 Seed = BldMix(static_cast<uint64>(static_cast<uint32>(View.id)) + 0x51ED27ULL);
+	for (int32 P = 0; P < Pieces; ++P)
+	{
+		// Shot, kicked or blown about: it lies as it came to rest (docs/design/loose-things.md).
+		if (FTransform Lies; Loose && Loose->GetItemPose(View.id, P, View.x, View.y, Lies))
+		{
+			Out.Add(Lies);
+			continue;
+		}
+		const uint64 H = BldMix(Seed + static_cast<uint64>(P) * 7919ULL);
+		const float J1 = (static_cast<float>(H & 0xFFFF) / 65535.0f - 0.5f) * 10.0f;
+		const float J2 = (static_cast<float>((H >> 16) & 0xFFFF) / 65535.0f - 0.5f) * 10.0f;
+		const float Yaw = static_cast<float>((H >> 32) & 0xFFFF) / 65535.0f * 360.0f;
+		// Pieces sit in a 2 x 2 square, then pile on top of it.
+		const int32 Slot = P % 4;
+		const float OffsetX = Pieces > 1 ? ((Slot & 1) ? 17.0f : -17.0f) : 0.0f;
+		const float OffsetY = Pieces > 1 ? ((Slot & 2) ? 15.0f : -15.0f) : 0.0f;
+		const float Lift = static_cast<float>(P / 4) * DefLook->LayerCm;
+		FVector Location(View.x * 100.0f + OffsetX + J1, View.y * 100.0f + OffsetY + J2, View.z * 100.0f + Lift);
+		if (float Top = 0.0f, Roof = 0.0f; OnBed != colony::kNoEntity &&
+			GetBedding(OnBed, static_cast<float>(Location.X) * 0.01f, static_cast<float>(Location.Y) * 0.01f, 0.06f, Top, Roof))
+		{
+			Location.Z = (Under + Top) * 100.0f + Lift;  // on the bedding as it is drawn
+			Out.Add(FTransform(FQuat(FVector::UpVector, FMath::DegreesToRadians(static_cast<double>(Yaw))), Location));
+			continue;
+		}
+		FQuat Turned(FVector::UpVector, FMath::DegreesToRadians(static_cast<double>(Yaw)));
+		// On a slope it lies along the slope, on the ground under its own place, not level in the air. (A step or an edge is
+		// no slope.)
+		const float Xm = static_cast<float>(Location.X) * 0.01f;
+		const float Ym = static_cast<float>(Location.Y) * 0.01f;
+		const float Here = GroundAt(Xm, Ym) - Under;
+		const float SlopeX = (GroundAt(Xm + 0.15f, Ym) - GroundAt(Xm - 0.15f, Ym)) / 0.3f;
+		const float SlopeY = (GroundAt(Xm, Ym + 0.15f) - GroundAt(Xm, Ym - 0.15f)) / 0.3f;
+		if (FMath::IsFinite(Here) && FMath::Abs(Here) < 0.35f && FMath::Abs(SlopeX) < 0.9f && FMath::Abs(SlopeY) < 0.9f)
+		{
+			Location.Z += Here * 100.0f;
+			Turned = FQuat::FindBetweenNormals(FVector::UpVector, FVector(-SlopeX, -SlopeY, 1.0).GetSafeNormal()) * Turned;
+		}
+		Out.Add(FTransform(Turned, Location));
+	}
+	return Looks[LookId].Fixed;
+}
+
+UInstancedStaticMeshComponent* UBuildingSubsystem::GetItemComponent(const colony::ThingView& View)
+{
+	const int32 LookId = bBuilt && LookOfDef(View.def) && !HiddenThings.Contains(static_cast<uint32>(entt::to_integral(View.id))) ? GetLook(View.def, colony::DefId()) : -1;
+	const int32 ChunkX = BldChunkOf(View.x);
+	const int32 ChunkY = BldChunkOf(View.y);
+	if (LookId < 0 || ChunkX < 0 || ChunkY < 0 || ChunkX >= ChunksX || ChunkY >= ChunksY || !Chunks.IsValidIndex(ChunkIndex(View.level, ChunkX, ChunkY)))
+	{
+		return nullptr;
+	}
+	UInstancedStaticMeshComponent* const* Found = Chunks[ChunkIndex(View.level, ChunkX, ChunkY)].Components.Find(LookId * BldVariants + BldFixed);
+	return Found ? *Found : nullptr;
 }
 
 void UBuildingSubsystem::FindDrawn(const colony::ThingView& View, TArray<TPair<UInstancedStaticMeshComponent*, int32>>& Out)
@@ -1936,21 +2094,11 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					continue;
 				}
 			}
-			const int32 Pieces = BldPieces(DefLook->MaxPieces, DefLook->StackLimit, View.stackCount);
-			const uint64 Seed = BldMix(static_cast<uint64>(static_cast<uint32>(View.id)) + 0x51ED27ULL);
-			for (int32 P = 0; P < Pieces; ++P)
+			TArray<FTransform> Laid;
+			LayItem(View, Laid);
+			for (const FTransform& At : Laid)
 			{
-				const uint64 H = BldMix(Seed + static_cast<uint64>(P) * 7919ULL);
-				const float J1 = (static_cast<float>(H & 0xFFFF) / 65535.0f - 0.5f) * 10.0f;
-				const float J2 = (static_cast<float>((H >> 16) & 0xFFFF) / 65535.0f - 0.5f) * 10.0f;
-				const float Yaw = static_cast<float>((H >> 32) & 0xFFFF) / 65535.0f * 360.0f;
-				// Pieces sit in a 2 x 2 square, then pile on top of it.
-				const int32 Slot = P % 4;
-				const float OffsetX = Pieces > 1 ? ((Slot & 1) ? 17.0f : -17.0f) : 0.0f;
-				const float OffsetY = Pieces > 1 ? ((Slot & 2) ? 15.0f : -15.0f) : 0.0f;
-				const float Lift = static_cast<float>(P / 4) * DefLook->LayerCm;
-				const FVector Location(View.x * 100.0f + OffsetX + J1, View.y * 100.0f + OffsetY + J2, View.z * 100.0f + Lift);
-				Add(ItemLook, BldFixed, Mesh, false, true, false, FTransform(FRotator(0.0, Yaw, 0.0), Location));
+				Add(ItemLook, BldFixed, Mesh, false, true, false, At);
 			}
 			continue;
 		}

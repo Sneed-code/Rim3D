@@ -3,6 +3,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Genes.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Zones.h"
 
@@ -173,6 +174,17 @@ const Recipe* BillSystem::recipe(DefId def) const {
         }
     }
     return nullptr;
+}
+
+int BillSystem::batches(const Recipe& recipe, const std::vector<BillUsed>& used) const {
+    if (recipe.ingredients.size() != 1 || !recipe.ingredients.front().byNutrition || recipe.products.empty() || recipe.ingredients.front().amount <= 0.0) {
+        return 1;
+    }
+    double in = 0.0;
+    for (const BillUsed& u : used) {
+        in += nutritionOf(u.def) * u.count;
+    }
+    return std::max(1, static_cast<int>(in / recipe.ingredients.front().amount + 1.0e-6));
 }
 
 double BillSystem::nutritionOf(DefId item) const {

@@ -20,7 +20,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class USimSubsystem;
 class UStaticMesh;
-namespace colony { class Sim; }
+namespace colony { class SeatShape; class Sim; }
 
 /** What the building subsystem draws and what it cost (smoke test `buildings`, docs/design/building-draw.md). */
 struct FBuildingStats
@@ -147,12 +147,22 @@ public:
 	/** The mesh a lying item of this def is drawn with (its model, or the stand-in made from its parts); null for none or before
 	 *  the subsystem is built. The inventory window's item pictures. */
 	UStaticMesh* GetItemMesh(colony::DefId Def);
+	/** How each piece of an item lying on the ground or a floor is drawn now (the space of GetDrawActor), and its model; null
+	 *  when it isn't drawn so. On a slope it lies along it; what was knocked about lies as it came to rest. */
+	UStaticMesh* LayItem(const colony::ThingView& View, TArray<FTransform>& Out);
+	/** The instances that item is drawn among; null when it isn't drawn. */
+	UInstancedStaticMeshComponent* GetItemComponent(const colony::ThingView& View);
 	/** Where a building of this def is drawn when its footprint starts at `Cell` and faces `Rot`: where a built one stands (on the lowest
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	/** Where the def's own model sits from its footprint's middle (visual.meshAt, visual.meshYaw), to put before the placed one. */
 	FTransform GetArtOffset(colony::DefId Def) const;
 	/** How much bigger than its file the def's own model is drawn (visual.scale; 1 without a model). */
 	float GetArtScale(colony::DefId Def) const;
+	/** A building's model from above, in the frame it is placed in (metres). Read once a model; empty without one. */
+	const colony::SeatShape& GetShapeFromAbove(colony::DefId Def, colony::DefId Stuff);
+	/** The bedding of a bed at a place on the map (sim metres), as its model has it: how high over the floor, and what hangs over it
+	 *  (0: nothing). False: that isn't a bed that stands. */
+	bool GetBedding(colony::Entity Building, float X, float Y, float RadiusM, float& OutTopM, float& OutRoofM);
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;
 	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
 	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */

@@ -53,6 +53,8 @@ private:
 	void Show();
 	void MoveTrains();
 	void TurnLights();
+	/** One of a pool's cars, made when it is first needed. */
+	UStaticMeshComponent* PoolCar(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32 Index, UStaticMesh* Model);
 	UStaticMesh* Piece(const FString& Name);
 	UMaterialInterface* Grounded(UMaterialInterface* Material, float GroundZ);
 
@@ -66,6 +68,10 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> HeadCars;
 	int32 BuiltGeneration = -1;  // USimSubsystem::GetSimGeneration of what is drawn
+
+	/** The two open cars in the middle of every train, for the towns' goods (docs/design/convoys.md). */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> GoodsCars;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Lights;

@@ -1451,6 +1451,11 @@ void UBodyCarrySubsystem::Hold(FCarry& Carry, const colony::ThingView& CarrierVi
 	{
 		return;
 	}
+	if (Carry.bArms)
+	{
+		HoldInArms(Carry, CarrierView, DeltaTime, RealDelta);
+		return;
+	}
 	const float Scale = Carrier->GetBodyScale();
 	const float Follow = FMath::Clamp(DeltaTime * BodyCarryFollowRate, 0.0f, 1.0f);
 
@@ -1555,6 +1560,10 @@ void UBodyCarrySubsystem::Hold(FCarry& Carry, const colony::ThingView& CarrierVi
 
 void UBodyCarrySubsystem::End(FCarry& Carry)
 {
+	if (Carry.bArms)
+	{
+		LetGoHands(Carry);
+	}
 	Unglue(Carry);
 	if (UPhysicsConstraintComponent* Joint = Carry.Joint.Get())
 	{
@@ -1607,13 +1616,20 @@ void UBodyCarrySubsystem::Tick(float DeltaTime)
 		const float GameDelta = DeltaTime * static_cast<float>(FMath::Max(0, Bridge->GetSpeed()));
 		for (const colony::ThingView& View : Snapshot.things)
 		{
-			if (View.carriedBy == colony::kNoEntity)
+			// On somebody's back, or in the arms of one that flies off with them.
+			const bool bFlown = View.carriedBy == colony::kNoEntity && View.heldBy != colony::kNoEntity && !View.mindHeld;
+			const colony::Entity By = bFlown ? View.heldBy : View.carriedBy;
+			if (By == colony::kNoEntity)
 			{
 				continue;
 			}
-			const colony::ThingView* CarrierView = Snapshot.find(View.carriedBy);
+			const colony::ThingView* CarrierView = Snapshot.find(By);
+			if (bFlown && (!CarrierView || !CarrierView->flying.arms || CarrierView->flying.prey != View.id))
+			{
+				continue;
+			}
 			ASimPawnActor* Carried = Pawns->FindPawn(View.id);
-			ASimPawnActor* Carrier = Pawns->FindPawn(View.carriedBy);
+			ASimPawnActor* Carrier = Pawns->FindPawn(By);
 			if (!CarrierView || !Carried || !Carrier || !Carried->IsRagdoll())
 			{
 				continue;  // not limp yet (the ragdoll starts with the fight effects); tried again next frame
@@ -1631,6 +1647,7 @@ void UBodyCarrySubsystem::Tick(float DeltaTime)
 				FCarry Made;
 				Made.Carrier = Carrier;
 				Made.Carried = Carried;
+				Made.bArms = bFlown || Carrier->GetHarpy().bOn || CarrierView->carryFront;
 				if (!Begin(Made))
 				{
 					continue;

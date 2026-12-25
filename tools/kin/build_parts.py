@@ -15,6 +15,9 @@ import sys
 import bpy
 import numpy as np
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "makehuman"))
+import mh_kin_faces  # noqa: E402
+
 KIND = {"coat": 0.0, "ear": 1.0, "claw": 2.0, "mouth": 3.0, "whisker": 4.0, "lock": 5.0, "wisp": 6.0, "tongue": 7.0, "horn": 8.0, "web": 9.0}
 # Added to the kind: where on the pawn a piece is, for what is worn over it (a closed helmet, gloves, boots, a bulky suit).
 PLACE = {"body": 0.0, "head": 10.0, "tail": 20.0, "hands": 30.0, "feet": 40.0}
@@ -25,6 +28,8 @@ WIDTH = 0.0052          # of a lock, metres, at the first level
 EAR_FOOT_LOCKS = 850    # short locks over the foot of each ear
 STILL = 0.0006          # metres: a slider that moves nothing further than this is left out
 STILL_FACE = 0.0002
+EAR_SIZE = 0.30         # KinEarSize at 1: that much larger
+EAR_SPREAD = 15.0       # KinEarSpread at 1: degrees its tip leans out
 
 
 def triangles(faces):
@@ -387,7 +392,7 @@ def collar(skull, ear):
 COARSE = (0.0, 0.0, 0.006, 0.012)
 
 
-def mouth(out, kin, point, head_only, c, share):
+def mouth(out, kin, point, head_only, c, share, name):
     # Teeth: the lower ones swing with the jaw.
     if share > LODS[2]:
         def jaw_too(what):
@@ -400,15 +405,21 @@ def mouth(out, kin, point, head_only, c, share):
             units = [u for u in ("jawForward", "jawLeft", "jawRight") if f"{what}_{u}" in kin]
             return {f"Face_AK_{u}": kin[f"{what}_{u}"].astype(np.float64) for u in units}
 
+        face, looks = mh_kin_faces.Face(name, kin), mh_kin_faces.names(name)
+
+        def own_face(p):
+            """What stands inside the mouth goes with the sliders of the face where it stands itself, not with one bit of lip."""
+            return {looks[s]: face.move(s, p) for s in looks}
+
         teeth = kin["teeth"].astype(np.float64)
         out.add(teeth, kin["teeth_t"], 0, seat[:1], one[:1], (0.5, 0.5), NOWHERE, "mouth", 0.0, np.c_[kin["teeth_c"], np.ones(len(teeth))], bones=head_only(len(teeth)), place="head",
-                extra={"Face_AK_jawOpen": kin["teeth_open"].astype(np.float64), **jaw_too("teeth")})
+                extra={"Face_AK_jawOpen": kin["teeth_open"].astype(np.float64), **jaw_too("teeth"), **own_face(teeth)})
         # The tongue: at rest on the floor of the mouth, and its poses as shapes of its own (tools/kin/tongue.py).
         tongue = kin["tongue"].astype(np.float64)
         quads = [tuple(f) for f in kin["tongue_f"]] + [tuple(f) for f in kin["tongue_ends"]]
         moves = {"KinTongue" + k: kin["tongue_" + k].astype(np.float64) for k in ("Reach", "Hang", "Up", "Side")}
         out.add(tongue, quads, 0, seat[:1], one[:1], np.c_[kin["tongue_x"], kin["tongue_t"]], NOWHERE, "tongue", kin["tongue_t"], np.c_[kin["tongue_c"], np.ones(len(tongue))],
-                bones=head_only(len(tongue)), place="head", extra={"Face_AK_jawOpen": kin["tongue_open"].astype(np.float64), **jaw_too("tongue"), **moves})
+                bones=head_only(len(tongue)), place="head", extra={"Face_AK_jawOpen": kin["tongue_open"].astype(np.float64), **jaw_too("tongue"), **moves, **own_face(tongue)})
 
 
 def claws(out, kin, skin, share, coarse):
@@ -497,7 +508,7 @@ def assemble(body, kin, coat, name, share):
     def head_only(n):
         return [[("head", 1.0)]] * n
 
-    furred = name != "lizard"
+    furred = name not in ("lizard", "snake", "skink")
     if furred:
         # The locks on the body.
         lines, roots, share_of = kin["lock"].astype(np.float64), kin["lock_tri"], kin["lock_bary"].astype(np.float64)
@@ -510,7 +521,7 @@ def assemble(body, kin, coat, name, share):
         p, faces, uv, along, up = cards(lines[order], face_up, wide, share)
         out.add(p, faces, 1, np.repeat(roots[order], 8, 0), np.repeat(share_of[order], 8, 0), uv, np.repeat(kin["lock_uv"][order], 8, 0), "lock", along,
                 np.repeat(look_up(coat, kin["lock_uv"][order]), 8, 0), up, place=np.repeat(np.where(lines[order][:, 0, 2] > c[2] - 0.11, PLACE["head"], 0.0), 8))
-    # The tail, on the pawn's own tail bones; its root goes with the skin there.
+    # The tail, on the pawn's own tail bones, spread along it (even_tail); its root goes with the skin there.
     joints = kin["tail_bones"].astype(np.float64)
     ends = np.r_[0, np.cumsum(np.linalg.norm(np.diff(joints, axis=0), axis=1))]
     bones = len(joints) - 1
@@ -544,7 +555,7 @@ def assemble(body, kin, coat, name, share):
     if not furred:
         horn(out, kin, tail_weights, share)
         frill(out, kin, share)
-        mouth(out, kin, point, head_only, c, share)
+        mouth(out, kin, point, head_only, c, share, name)
         claws(out, kin, skin, share, coarse)
         return out
     lines = kin["tail_lock"].astype(np.float64)
@@ -599,8 +610,18 @@ def assemble(body, kin, coat, name, share):
             v = np.c_[v[:, 0] * np.cos(b) + v[:, 2] * np.sin(b), v[:, 1], v[:, 2] * np.cos(b) - v[:, 0] * np.sin(b)]
             return (base + v - q) * own
 
+        def larger(q, own=1.0):
+            return (q - base) * (EAR_SIZE * own * ease(0.02, 0.45, kin["ear_v"][mine][match(q, ear[mine])[0]])[:, None])
+
+        def spread(q, own=1.0):
+            """Leaning out to its side over its lower half; the foot stays in the skull's coat."""
+            own = own * ease(0.10, 0.60, kin["ear_v"][mine][match(q, ear[mine])[0]])[:, None]
+            b = np.radians(EAR_SPREAD) * side
+            v = q - base
+            return (np.c_[v[:, 0] * np.cos(b) + v[:, 2] * np.sin(b), v[:, 1], v[:, 2] * np.cos(b) - v[:, 0] * np.sin(b)] - v) * own
+
         def moods(q, own=1.0):
-            return {"KinEarsFlat": flat(q) * own, "KinEarBackL" if side > 0 else "KinEarBackR": leant(q, own)}
+            return {"KinEarSize": larger(q, own), "KinEarSpread": spread(q, own), "KinEarsFlat": flat(q) * own, "KinEarBackL" if side > 0 else "KinEarBackR": leant(q, own)}
 
         v = kin["ear_v"][mine]
         # The fur goes round the cup's edge and a little way in.
@@ -662,7 +683,7 @@ def assemble(body, kin, coat, name, share):
         tone = np.where(wisp[:, None] > 0.5, np.array([0.4, 0, 1, 0]), tone)
         out.add(p, faces, 1, rng_root, 1 / 3, uv, NOWHERE, "lock", along, tone, up, bones=head_only(len(p)), place="head", extra=moods(p))
         out.uv[n0][:, 4] = np.where(wisp > 0.5, KIND["wisp"], KIND["lock"]) + PLACE["head"]
-    mouth(out, kin, point, head_only, c, share)
+    mouth(out, kin, point, head_only, c, share, name)
     claws(out, kin, skin, share, coarse)
     if share > LODS[2]:
         lines = kin["whiskers"].astype(np.float64)
@@ -677,8 +698,9 @@ def assemble(body, kin, coat, name, share):
     return out
 
 
-def write(body, kin, pieces, name, path, slots=("KinSolid", "KinFur")):
-    """The mesh on the body's skeleton with the body's own morphs, as FBX in centimetres."""
+def write(body, kin, pieces, name, path, looks=(), slots=("KinSolid", "KinFur")):
+    """The mesh on the body's skeleton with the body's own morphs, as FBX in centimetres. `looks` are the kin's own among them that
+    everything goes along with (the sliders of its face)."""
     d = pieces.joined()
     n = pieces.n
     mesh = bpy.data.meshes.new(name)
@@ -733,7 +755,7 @@ def write(body, kin, pieces, name, path, slots=("KinSolid", "KinFur")):
     extras.add("KinSofter")
     inside = np.isin(np.round(d["uv"][:, 4] % 10), (KIND["mouth"], KIND["tongue"]))
     for key in list(body.keys) + sorted(extras - set(body.keys)):
-        if key.startswith(("Kin", "Pubic", "Genital", "Labia")) and key not in extras:
+        if key.startswith(("Kin", "Pubic", "Genital", "Labia")) and key not in extras and key not in looks:
             continue
         move = np.zeros_like(body.co) if key not in body.keys else body.keys[key].astype(np.float64)
         if key.startswith("Face_AK_") and key[8:] in faces:
@@ -756,6 +778,28 @@ def write(body, kin, pieces, name, path, slots=("KinSolid", "KinFur")):
     return obj, made
 
 
+def even_tail(rig, kin):
+    """Puts the seven tail bones evenly along this kin's own tail. The body's end at 0.8 m, and what is longer hung on the last one: up to
+    60 cm of a snake's tail in one stiff piece. The game takes the joints from this mesh (FMakeHumanTailNode::Bind)."""
+    t = kin["tail_t"].astype(np.float64)
+    at = np.unique(t)
+    line = np.array([kin["tail"][t == x].astype(np.float64).mean(0) for x in at])
+    bones = len(kin["tail_bones"]) - 1
+    joints = np.stack([np.interp(np.linspace(0, 1, bones + 1), at, line[:, a]) for a in range(3)], 1)
+    joints[0] = kin["tail_bones"][0]
+    kin["tail_bones"] = joints
+    kin["tail_len"] = np.linalg.norm(np.diff(joints, axis=0), axis=1).sum()
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit = rig.data.edit_bones
+    names = [f"tail_{i + 1:02d}" for i in range(bones)]
+    for name in names:
+        edit[name].use_connect = False
+    for i, name in enumerate(names):
+        edit[name].head, edit[name].tail = (joints[i] * 100).tolist(), (joints[i + 1] * 100).tolist()
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
 def export(rig, obj, path):
     bpy.ops.object.select_all(action="DESELECT")
     for o in (rig, obj):
@@ -769,7 +813,7 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     source, raw, folder = args[:3]
     base = os.path.splitext(os.path.basename(source))[0]
-    kins = args[3:] or [k for k in ("panther", "wolf", "fox", "lizard") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
+    kins = args[3:] or [k for k in ("panther", "wolf", "fox", "lizard", "snake", "skink") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
     if not kins:
         raise SystemExit(f"kin: no kin_*_{base}.npz in {raw} (docs/design/kin.md)")
     os.makedirs(folder, exist_ok=True)
@@ -791,11 +835,12 @@ def main():
             kin = {k: data[k] for k in data.files}
         if "ear" in kin:
             kin = both_ears(kin)
+        even_tail(rig, kin)
         coat = picture(os.path.join(raw, f"T_Kin{name.capitalize()}Coat.png"))
         for level, share in enumerate(LODS):
             title = f"KinParts_{name}_{base}" + (f"_LOD{level}" if level else "")
             pieces = assemble(body, kin, coat, name, share)
-            obj, morphs = write(body, kin, pieces, title, folder)
+            obj, morphs = write(body, kin, pieces, title, folder, tuple(mh_kin_faces.names(name).values()))
             obj.parent = rig
             obj.modifiers.new("Armature", "ARMATURE").object = rig
             export(rig, obj, os.path.join(folder, title + ".fbx"))

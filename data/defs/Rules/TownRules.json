@@ -299,6 +299,17 @@
      "WoodLog": 190
     }
    },
+   "pl_exchange": {"kind": "Seat", "beds": 4, "guardPosts": 1, "buildWork": 26000, "buildCost": {"Steel": 320, "WoodLog": 140, "ComponentIndustrial": 6}},
+   "pl_relay": {"kind": "Power", "buildWork": 6000, "buildCost": {"Steel": 120, "ComponentIndustrial": 2}},
+   "pl_canteen": {"kind": "Mess", "buildWork": 9000, "buildCost": {"Steel": 80, "WoodLog": 100}},
+   "pl_spares": {"kind": "Storage", "buildWork": 10000, "buildCost": {"Steel": 60, "WoodLog": 140}},
+   "pl_joiners": {"kind": "Workshop", "buildWork": 14000, "buildCost": {"Steel": 200, "WoodLog": 60, "ComponentIndustrial": 2}},
+   "pl_sealing": {"kind": "Clinic", "buildWork": 8000, "buildCost": {"Steel": 60, "WoodLog": 80}},
+   "pl_booths": {"kind": "Recreation", "buildWork": 9000, "buildCost": {"Steel": 60, "WoodLog": 140}},
+   "pl_waiting": {"kind": "Barracks", "buildWork": 8000, "buildCost": {"Steel": 140, "WoodLog": 60}},
+   "pl_bunk": {"kind": "Barracks", "beds": 4, "buildWork": 9000, "buildCost": {"Steel": 60, "WoodLog": 130}},
+   "pl_house": {"kind": "Housing", "beds": 2, "buildWork": 8000, "buildCost": {"WoodLog": 150}},
+   "pl_house_small": {"kind": "Housing", "beds": 1, "buildWork": 6000, "buildCost": {"WoodLog": 110}},
    "pr_hall": {
     "kind": "Seat",
     "beds": 5,
@@ -586,6 +597,16 @@
    "Recreation"
   ],
   "orders": {
+   "ThirdShift": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
+   "NinthDock": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
+   "Stokehold": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
+   "Ropewalk": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineHerbal", "keep": 15}, {"thing": "WoodLog", "keep": 300}],
+   "Gamekeepers": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineHerbal", "keep": 15}, {"thing": "WoodLog", "keep": 300}],
+   "OverlandPost": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineHerbal", "keep": 15}, {"thing": "WoodLog", "keep": 300}],
+   "SixpennyFair": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
+   "SluiceBoard": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineHerbal", "keep": 15}, {"thing": "WoodLog", "keep": 300}],
+   "Pantiles": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
+   "WeatherOffice": [{"thing": "MealSimple", "recipe": "CookMealSimple", "at": "Mess", "keep": 30}, {"thing": "MedicineIndustrial", "keep": 8}, {"thing": "Steel", "keep": 250}, {"thing": "ComponentIndustrial", "keep": 6}],
    "modern_town_a": [
     {
      "thing": "MealSimple",
@@ -720,6 +741,16 @@
    ]
   },
   "startStock": {
+   "ThirdShift": {"MealSimple": 60, "RawPotatoes": 900, "RawRice": 500, "MedicineIndustrial": 10, "Steel": 700, "ComponentIndustrial": 10, "Chemfuel": 150, "Silver": 1800, "Cloth": 80, "Beer": 40, "WoodLog": 300, "Copper": 120},
+   "NinthDock": {"MealSimple": 60, "RawPotatoes": 900, "RawRice": 500, "MedicineIndustrial": 10, "Steel": 600, "ComponentIndustrial": 10, "Chemfuel": 150, "Silver": 1800, "Cloth": 80, "Beer": 80, "WoodLog": 300},
+   "Stokehold": {"MealSimple": 60, "RawPotatoes": 900, "RawRice": 500, "MedicineIndustrial": 10, "Steel": 600, "ComponentIndustrial": 10, "Chemfuel": 300, "Silver": 1800, "Cloth": 80, "Beer": 40, "WoodLog": 300},
+   "Ropewalk": {"MealSimple": 40, "RawCorn": 350, "RawRice": 250, "MedicineHerbal": 25, "WoodLog": 500, "Leather_Plain": 120, "Cloth": 300, "Silver": 900},
+   "Gamekeepers": {"MealSimple": 40, "RawCorn": 350, "RawRice": 250, "MedicineHerbal": 25, "WoodLog": 500, "Leather_Plain": 300, "Cloth": 60, "Silver": 1400},
+   "OverlandPost": {"MealSimple": 40, "RawCorn": 350, "RawRice": 250, "MedicineHerbal": 25, "WoodLog": 500, "Leather_Plain": 120, "Cloth": 60, "Silver": 900, "Pemmican": 200, "MealSurvivalPack": 20},
+   "SixpennyFair": {"MealSimple": 60, "RawPotatoes": 900, "RawRice": 500, "MedicineIndustrial": 10, "Steel": 500, "ComponentIndustrial": 10, "Chemfuel": 150, "Silver": 2600, "Cloth": 80, "Beer": 80, "WoodLog": 300, "Chocolate": 40},
+   "SluiceBoard": {"MealSimple": 40, "RawCorn": 350, "RawRice": 900, "MedicineHerbal": 25, "WoodLog": 500, "Leather_Plain": 120, "Cloth": 60, "Silver": 800, "BlocksSandstone": 200},
+   "Pantiles": {"MealSimple": 60, "RawPotatoes": 900, "RawRice": 700, "MedicineIndustrial": 10, "Steel": 400, "ComponentIndustrial": 8, "Chemfuel": 200, "Silver": 1600, "Cloth": 80, "Beer": 40, "WoodLog": 500, "BlocksSlate": 200},
+   "WeatherOffice": {"MealSimple": 60, "RawPotatoes": 700, "RawCorn": 600, "MedicineIndustrial": 12, "Steel": 500, "ComponentIndustrial": 14, "Chemfuel": 150, "Silver": 1500, "Cloth": 250, "MealSurvivalPack": 30, "WoodLog": 600},
    "modern_town_a": {
     "MealSimple": 60,
     "RawRice": 400,
@@ -915,18 +946,22 @@
     "Crafting": 1,
     "Smithing": 1,
     "Tailoring": 2,
+    "Construction": 2,
     "Hauling": 3
    },
    "Hauler": {
+    "Construction": 1,
     "Hauling": 1,
-    "Cleaning": 2,
-    "Construction": 3
+    "Cleaning": 2
    },
    "Doctor": {
     "Doctor": 1,
     "Hauling": 3,
     "Cleaning": 4
-   }
+   },
+   "Guard": {},
+   "Trader": {},
+   "Leader": {}
   },
   "alwaysWork": {
    "Firefighter": 1,

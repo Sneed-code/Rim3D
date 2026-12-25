@@ -50,6 +50,8 @@ struct BillList {
 
 // One thing a recipe needs: items of any of `items`, `nutrition` worth (of their `stats.nutrition`)
 // or `count` of them.
+struct BillUsed;  // Jobs.h
+
 struct RecipeIngredient {
     std::vector<DefId> items;  // every Things item def the filter accepts, sorted
     bool byNutrition = false;
@@ -202,6 +204,9 @@ public:
     // What smelting `count` of an item (made of `stuff`) gives back: `fraction` of the metal in the recipe that makes it, rounded
     // down per metal. Empty if nothing makes the item or it holds no metal.
     std::vector<RecipeProduct> smeltYield(DefId item, DefId stuff, double fraction, int count) const;
+    // How many times over the recipe is made of what went in: once, or more when a single item held far more food than it
+    // asks for (a harpy's egg makes six simple meals, not one). Only for a recipe that takes one kind of food.
+    int batches(const Recipe& recipe, const std::vector<BillUsed>& used) const;
     // The nutrition of one unit of an item def (0 if it is not food).
     double nutritionOf(DefId item) const;
 

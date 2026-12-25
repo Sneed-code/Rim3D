@@ -46,6 +46,13 @@ namespace
 		{4, TEXT("Black lizard"), 1.0f, {0.115f, 0.120f, 0.138f}, {0.061f, 0.063f, 0.070f}, {0.160f, 0.186f, 0.209f}, {0.293f, 0.285f, 0.276f}, {0.070f, 0.070f, 0.078f}, {0.160f, 0.160f, 0.168f}, {0.152f, 0.143f, 0.143f}, {0.767f, 0.323f, 0.112f}, {0.916f, 0.584f, 0.206f}, {0.293f, 0.285f, 0.276f}},
 		{4, TEXT("Rainbow agama"), 1.0f, {0.272f, 0.346f, 0.424f}, {0.123f, 0.156f, 0.227f}, {0.665f, 0.328f, 0.123f}, {0.665f, 0.547f, 0.396f}, {0.112f, 0.133f, 0.183f}, {0.349f, 0.235f, 0.183f}, {0.293f, 0.221f, 0.190f}, {0.680f, 0.610f, 0.349f}, {0.854f, 0.798f, 0.527f}, {0.665f, 0.547f, 0.396f}},
 		{4, TEXT("Golden lizard"), 1.0f, {0.556f, 0.396f, 0.196f}, {0.323f, 0.215f, 0.106f}, {0.687f, 0.501f, 0.227f}, {0.735f, 0.614f, 0.403f}, {0.293f, 0.203f, 0.112f}, {0.437f, 0.349f, 0.272f}, {0.349f, 0.272f, 0.206f}, {0.735f, 0.517f, 0.160f}, {0.906f, 0.735f, 0.272f}, {0.735f, 0.614f, 0.403f}},
+		{5, TEXT("Emerald python"), 1.0f, {0.138f, 0.328f, 0.152f}, {0.056f, 0.143f, 0.086f}, {0.357f, 0.490f, 0.176f}, {0.556f, 0.618f, 0.349f}, {0.078f, 0.123f, 0.086f}, {0.190f, 0.235f, 0.176f}, {0.152f, 0.176f, 0.143f}, {0.854f, 0.349f, 0.100f}, {0.977f, 0.854f, 0.349f}, {0.556f, 0.618f, 0.349f}},
+		{5, TEXT("Copper python"), 1.0f, {0.537f, 0.357f, 0.206f}, {0.272f, 0.152f, 0.093f}, {0.708f, 0.537f, 0.313f}, {0.798f, 0.694f, 0.556f}, {0.206f, 0.118f, 0.078f}, {0.349f, 0.260f, 0.190f}, {0.272f, 0.203f, 0.152f}, {0.708f, 0.449f, 0.152f}, {0.906f, 0.708f, 0.313f}, {0.798f, 0.694f, 0.556f}},
+		{5, TEXT("Black mamba"), 1.0f, {0.136f, 0.141f, 0.152f}, {0.070f, 0.072f, 0.080f}, {0.221f, 0.229f, 0.237f}, {0.373f, 0.362f, 0.346f}, {0.061f, 0.061f, 0.070f}, {0.143f, 0.143f, 0.152f}, {0.123f, 0.118f, 0.118f}, {0.584f, 0.593f, 0.527f}, {0.809f, 0.809f, 0.735f}, {0.373f, 0.362f, 0.346f}},
+		{5, TEXT("Ivory python"), 1.0f, {0.832f, 0.774f, 0.650f}, {0.809f, 0.610f, 0.304f}, {0.896f, 0.854f, 0.748f}, {0.926f, 0.906f, 0.854f}, {0.748f, 0.547f, 0.293f}, {0.748f, 0.584f, 0.527f}, {0.665f, 0.485f, 0.437f}, {0.767f, 0.313f, 0.221f}, {0.916f, 0.584f, 0.437f}, {0.926f, 0.906f, 0.854f}},
+		{5, TEXT("Coral snake"), 1.0f, {0.584f, 0.176f, 0.123f}, {0.112f, 0.100f, 0.106f}, {0.809f, 0.680f, 0.349f}, {0.798f, 0.665f, 0.527f}, {0.100f, 0.086f, 0.086f}, {0.272f, 0.152f, 0.133f}, {0.190f, 0.123f, 0.112f}, {0.798f, 0.547f, 0.152f}, {0.931f, 0.774f, 0.313f}, {0.798f, 0.665f, 0.527f}},
+		{5, TEXT("Blue viper"), 1.0f, {0.160f, 0.357f, 0.443f}, {0.070f, 0.143f, 0.227f}, {0.304f, 0.522f, 0.522f}, {0.650f, 0.694f, 0.665f}, {0.070f, 0.112f, 0.176f}, {0.160f, 0.221f, 0.253f}, {0.133f, 0.160f, 0.183f}, {0.798f, 0.634f, 0.221f}, {0.945f, 0.865f, 0.485f}, {0.650f, 0.694f, 0.665f}},
+		{4, TEXT("Bronze lizard"), 1.0f, {0.512f, 0.389f, 0.221f}, {0.341f, 0.243f, 0.133f}, {0.610f, 0.467f, 0.253f}, {0.735f, 0.614f, 0.403f}, {0.293f, 0.203f, 0.112f}, {0.437f, 0.349f, 0.272f}, {0.349f, 0.272f, 0.206f}, {0.735f, 0.517f, 0.160f}, {0.906f, 0.735f, 0.272f}, {0.735f, 0.614f, 0.403f}},
 	};
 	// Skin of the kin's own, whatever the coat over it: dark grey, black, brown, pinkish (sRGB).
 	const FLinearColor PawnKinSkins[] = {{0.25f, 0.24f, 0.24f}, {0.13f, 0.12f, 0.12f}, {0.38f, 0.27f, 0.22f}, {0.66f, 0.49f, 0.46f}};
@@ -53,15 +60,40 @@ namespace
 	const FPawnKinColours* PawnKinSet(int32 Kin, int32 Index)
 	{
 		const int32 Count = KinColouringCount(Kin);
+		const int32 Own = Kin > 0 && Kin < KinCount ? KinLike(Kin) : Kin;
 		int32 Left = Count > 0 ? ((Index % Count) + Count) % Count : 0;
 		for (const FPawnKinColours& Set : PawnKinSets)
 		{
-			if (Set.Kin == Kin && Left-- == 0)
+			if (Set.Kin == Own && Left-- == 0)
 			{
 				return &Set;
 			}
 		}
 		return nullptr;
+	}
+
+	/** The largest eyes are this much larger (mh_kin_faces.py: EyeSize, and each kin's share of it). */
+	constexpr float PawnKinEyeGrowth = 0.16f;
+	constexpr float PawnKinEyeShares[] = {0.0f, 1.0f, 1.0f, 1.0f, 0.7f, 1.0f, 0.6f};
+	static_assert(UE_ARRAY_COUNT(PawnKinEyeShares) == KinCount);
+
+	/** The body's shape for one slider of a kin's face, None for a slider that has none. */
+	FName PawnKinShape(int32 Kin, int32 Slider)
+	{
+		constexpr int32 Sliders = static_cast<int32>(UE_ARRAY_COUNT(KinSliders));
+		static const TArray<FName> Names = []
+		{
+			TArray<FName> Made;
+			for (int32 K = 0; K < KinCount; ++K)
+			{
+				for (const FKinSlider& Part : KinSliders)
+				{
+					Made.Add(!Part.Shape || K == 0 ? FName() : Part.bEars ? FName(*FString::Printf(TEXT("Kin%s"), Part.Shape)) : FName(*FString::Printf(TEXT("Kin%sLook%s"), Kins[K].Name, Part.Shape)));
+				}
+			}
+			return Made;
+		}();
+		return Names[Kin * Sliders + Slider];
 	}
 
 	FLinearColor PawnKinLinear(const FLinearColor& Seen)
@@ -79,9 +111,10 @@ namespace
 int32 KinColouringCount(int32 Kin)
 {
 	int32 Count = 0;
+	const int32 Own = Kin > 0 && Kin < KinCount ? KinLike(Kin) : Kin;
 	for (const FPawnKinColours& Set : PawnKinSets)
 	{
-		Count += Set.Kin == Kin ? 1 : 0;
+		Count += Set.Kin == Own ? 1 : 0;
 	}
 	return Count;
 }
@@ -105,6 +138,13 @@ FKinLook KinColouring(int32 Kin, int32 Index)
 		Look.Light = Set->Light;
 		Look.Mark = Set->Mark;
 		Look.Skin = Set->Skin;
+		if (Kins[Kin].bPersonFace)
+		{
+			// Lips and lids like a person's: the coat's warm colour, redder and softer (tools/kin/body.py has the same rule).
+			const FLinearColor Warm = PawnKinLinear(Set->Fill);
+			const FColor Lips = FLinearColor(Warm.R * 0.82f, Warm.G * 0.68f, Warm.B * 1.35f).ToFColor(true);
+			Look.Skin = FLinearColor(Lips.R / 255.0f, Lips.G / 255.0f, Lips.B / 255.0f);
+		}
 		Look.Nose = Set->Nose;
 		Look.Eyes = Set->Eyes;
 		Look.EyesInner = Set->EyesInner;
@@ -134,7 +174,35 @@ FKinLook KinRandomLook(int32 Kin, int32 Seed)
 	Look.Pale = R.FRandRange(0.7f, 1.0f);
 	Look.Dark = R.FRandRange(0.6f, 1.0f);
 	Look.Tufts = R.FRandRange(0.7f, 1.3f);
+	KinRollFace(Look, Seed);
 	return Look;
+}
+
+FKinLook KinWithFace(FKinLook Coat, const FKinLook& Face)
+{
+	for (const FKinSlider& Slider : KinSliders)
+	{
+		if (Slider.Shape)
+		{
+			Coat.*Slider.Value = Face.*Slider.Value;
+		}
+	}
+	return Coat;
+}
+
+void KinRollFace(FKinLook& Look, int32 Seed)
+{
+	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x66616365u)));
+	for (const FKinSlider& Slider : KinSliders)
+	{
+		if (Slider.Shape)
+		{
+			// Two dice, drawn out a little from the middle: under fur a small difference is not seen. It never leaves the slider.
+			const float One = R.FRand();
+			const float Both = One + R.FRand() - 1.0f;
+			Look.*Slider.Value = FMath::Sign(Both) * FMath::Pow(FMath::Abs(Both), 0.7f);
+		}
+	}
 }
 
 FName KinFaceUnit(int32 Kin, FName Morph)
@@ -151,6 +219,22 @@ FName KinFaceUnit(int32 Kin, FName Morph)
 	FString Unit = Morph.ToString();
 	const FName Made = Unit.RemoveFromStart(TEXT("Face_AK_")) ? FName(*FString::Printf(TEXT("Kin%s_%s"), Kins[Kin].Name, *Unit)) : FName();
 	return Units[Kin].Add(Morph, Made);
+}
+
+float KinLidReach(const FKinLook& Look, float HeadWeight, FName Morph)
+{
+	if (Look.Kin <= 0 || Look.Kin >= KinCount || Look.EyeSize == 0.0f)
+	{
+		return 1.0f;
+	}
+	static TMap<FName, bool> Lids;
+	const bool* Known = Lids.Find(Morph);
+	if (!Known)
+	{
+		const FString Name = Morph.ToString();
+		Known = &Lids.Add(Morph, Name.Contains(TEXT("_eyeBlink")) || Name.Contains(TEXT("_eyeSquint")) || Name.Contains(TEXT("_eyeWide")));
+	}
+	return *Known ? 1.0f + PawnKinEyeGrowth * PawnKinEyeShares[Look.Kin] * Look.EyeSize * HeadWeight : 1.0f;
 }
 
 bool KinIsCat(int32 Kin)
@@ -209,7 +293,7 @@ void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights)
 
 float ASimPawnActor::GetMuzzleReach() const
 {
-	return Kin.Kin > 0 ? (Looks.MakeHuman.Contains(TEXT("Female")) ? KinMuzzleCmWoman : KinMuzzleCmMan) * KinHeadWeight * GetBodyScale() : 0.0f;
+	return Kin.Kin > 0 && !Kins[Kin.Kin].bPersonFace ? (Looks.MakeHuman.Contains(TEXT("Female")) ? KinMuzzleCmWoman : KinMuzzleCmMan) * KinHeadWeight * GetBodyScale() : 0.0f;
 }
 
 void ASimPawnActor::DestroyKin()
@@ -265,6 +349,13 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 			MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sBody"), Kins[Before].Name), 0.0f, false);
 			MakeHumanMesh->SetMorphTarget(*KinPawMorph(Before, TEXT("Hands")), 0.0f, false);
 			MakeHumanMesh->SetMorphTarget(*KinPawMorph(Before, TEXT("Feet")), 0.0f, false);
+			for (int32 I = 0; I < static_cast<int32>(UE_ARRAY_COUNT(KinSliders)); ++I)
+			{
+				if (const FName Shape = PawnKinShape(Before, I); !Shape.IsNone())
+				{
+					MakeHumanMesh->SetMorphTarget(Shape, 0.0f, false);
+				}
+			}
 		}
 	}
 	const FKinKind& Kind = Kins[Kin.Kin];
@@ -300,7 +391,7 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 			return;
 		}
 		Material.SetScalarParameterValue(TEXT("KinGuardHairs"), Kind.bGuardHairs ? 1.0f : 0.0f);
-		Material.SetScalarParameterValue(TEXT("KinScales"), Kind.bScales ? 1.0f : 0.0f);
+		Material.SetScalarParameterValue(TEXT("KinScales"), !Kind.bScales ? 0.0f : (Kin.Kin == KinSerpentrix ? 2.0f : 1.0f));
 		Material.SetScalarParameterValue(TEXT("KinTufts"), Kin.Tufts);
 		Material.SetVectorParameterValue(TEXT("KinAmount"), FLinearColor(Kin.Markings, Kin.Pale, Kin.Dark));
 		for (const FKinColour& Part : KinColours)
@@ -382,6 +473,16 @@ void ASimPawnActor::UpdateKinCover()
 	// The parts' own shapes, which the body doesn't have: set on the body, whatever follows its shape copies them.
 	MakeHumanMesh->SetMorphTarget(TEXT("KinSofter"), bOn ? 1.0f - Kin.Muzzle : 0.0f, false);
 	MakeHumanMesh->SetMorphTarget(TEXT("KinEarsFlat"), bOn && (KinEarCover == 1 || bHeadwearDrawn) ? 1.0f : 0.0f, false);
+	// The face of its own, as far as the animal's head is on. Ears laid flat under a hat are all alike: they have to fit under it.
+	const bool bEarsFree = bHead && KinEarCover == 0 && !bHeadwearDrawn;
+	for (int32 I = 0; bOn && I < static_cast<int32>(UE_ARRAY_COUNT(KinSliders)); ++I)
+	{
+		if (const FName Shape = PawnKinShape(Kin.Kin, I); !Shape.IsNone())
+		{
+			const FKinSlider& Slider = KinSliders[I];
+			MakeHumanMesh->SetMorphTarget(Shape, Kin.*Slider.Value * (Slider.bEars ? (bEarsFree && KinSliderShows(Kin.Kin, Slider) ? 1.0f : 0.0f) : Head), false);
+		}
+	}
 	bKinShaped = bOn;
 	KinHeadWeight = Head;
 	for (int32 I = 0; KinParts && I < KinParts->GetNumMaterials(); ++I)

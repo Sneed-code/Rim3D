@@ -9,6 +9,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Water.h"
 
 #include <algorithm>
 #include <cmath>
@@ -215,7 +216,12 @@ bool TemperatureSystem::mayBeBetween(float low, float high) {
 float TemperatureSystem::ambientOf(Entity pawn) {
     const entt::registry& reg = things_.registry();
     const Position* pos = reg.valid(pawn) ? reg.try_get<Position>(pawn) : nullptr;
-    return pos != nullptr ? temperatureAt(cellOf(*pos)) : outdoor_;
+    if (pos == nullptr) {
+        return outdoor_;
+    }
+    const float air = temperatureAt(cellOf(*pos));
+    // Waist deep or more, the water keeps a body cool (docs/design/pools.md).
+    return air > waterMostC_ && map_.waterDepthAt(pos->x, pos->y, pos->level) >= kWaterWaistShare * kPersonHeightM ? waterMostC_ : air;
 }
 
 bool TemperatureSystem::comfortRange(Entity pawn, float& min, float& max) const {

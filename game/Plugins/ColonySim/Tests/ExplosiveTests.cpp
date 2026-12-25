@@ -1,3 +1,4 @@
+#include "ColonySim/Abilities.h"
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -318,6 +319,30 @@ TEST_CASE("Explosives: a knocked down pawn gets up with the get-up clip, never s
     }
     CHECK(sim->combat().knockedDownFor(pawn) == 0);
     CHECK_FALSE(sim->combat().gettingUp(pawn));
+    CHECK(sim->things().registry().get<Posture>(pawn).stance == Stance::Standing);
+}
+
+TEST_CASE("Explosives: a downed pawn that comes round gets up with the get-up clip, never stood up at once") {
+    // sneed (2026-12-10): "no matter what happens a pawn's animation never resets ... knocked over, getting up".
+    auto sim = exploSim();
+    const Entity pawn = exploPawn(*sim, 40, 40, "Gun_Revolver");
+    exploHeal(*sim, pawn);
+    sim->step();
+    sim->things().registry().get<Health>(pawn).downed = true;
+    sim->health().refresh(pawn);  // no wounds: it comes round
+    CHECK_FALSE(sim->health().incapacitated(pawn));
+    EXPLO_REQUIRE(sim->combat().knockedDownFor(pawn) > 0);
+    CHECK(sim->things().registry().get<Posture>(pawn).stance == Stance::Prone);
+    int steps = 0;
+    while (!sim->combat().gettingUp(pawn) && steps < 60) {
+        sim->step();
+        ++steps;
+    }
+    EXPLO_REQUIRE(sim->combat().gettingUp(pawn));
+    CHECK(sim->things().registry().all_of<BodyMotion>(pawn));
+    CHECK(sim->combat().knockedDownFor(pawn) >= 60);  // seconds, not a snap
+    sim->stepMany(sim->combat().knockedDownFor(pawn) + 5);
+    CHECK(sim->combat().knockedDownFor(pawn) == 0);
     CHECK(sim->things().registry().get<Posture>(pawn).stance == Stance::Standing);
 }
 
@@ -744,4 +769,115 @@ TEST_CASE("Motion data: a bullet's stagger is a short flinch on the spot, with a
     sim->combat().stagger(pawn, HitFrom{true, 20.0f, 40.5f});
     EXPLO_REQUIRE(sim->combat().motion().moving(pawn));
     CHECK(sim->things().registry().get<BodyMotion>(pawn).upper);
+}
+
+namespace {
+
+// Lets it go and gives where it burst, for the tests of the path shown before a throw.
+bool exploBurstAt(Sim& sim, Event& blast, int steps = 400) {
+    for (int i = 0; i < steps; ++i) {
+        sim.step();
+        for (const Event& e : sim.events()) {
+            if (e.type == EventType::Explosion) {
+                blast = e;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+TEST_CASE("Explosives: every kind of grenade goes where the path shown for it ends, bounces and all") {
+    // Every item with a `thrown` block, so a new kind of grenade is tested by itself.
+    int kinds = 0;
+    const auto defs = exploSim();
+    for (const DefId id : defs->defs().idsOfKind("Things")) {
+        const Def& def = defs->defs().get(id);
+        if (!def.has("thrown")) {
+            continue;
+        }
+        ++kinds;
+        // On open ground, past the arm's range, and against a wall (it bounces back or bursts on it).
+        for (const float ahead : {6.0f, 30.0f, 5.0f}) {
+            CAPTURE(def.defName());
+            CAPTURE(ahead);
+            auto sim = exploSim();
+            const Entity thrower = exploPawn(*sim, 40, 40);
+            const DefId item = sim->defs().idOf("Things", def.defName());
+            EXPLO_REQUIRE(sim->explosives().give(thrower, item, 1) == 1);
+            if (ahead == 5.0f) {
+                exploWall(*sim, 44, 37, 44, 43);
+            }
+            const float tx = 40.5f + ahead;
+            const float ty = 41.7f;
+            ThrowPath path;
+            EXPLO_REQUIRE(sim->explosives().throwPath(thrower, item, tx, ty, path));
+            CHECK(path.points.size() > 5);
+            CHECK(path.lands);
+            CHECK(path.reaches == (ahead == 6.0f));
+            sim->submit(ThrowCommand{thrower, def.defName(), kNoEntity, tx, ty, true});
+            Event blast;
+            EXPLO_REQUIRE(exploBurstAt(*sim, blast));
+            CHECK(std::hypot(blast.x - path.x, blast.y - path.y) < 0.05f);
+            CHECK(std::abs(blast.z - path.z) < 0.1f);
+        }
+    }
+    CHECK(kinds >= 3);
+}
+
+TEST_CASE("Explosives: a grenade launcher's shell follows the path shown for it; rockets and bows have none") {
+    int launchers = 0;
+    const auto defs = exploSim();
+    const DefDatabase& all = defs->defs();
+    for (const char* name : {"Gun_GrenadeLauncher", "Gun_IncendiaryLauncher", "Gun_SmokeLauncher", "Gun_EMPLauncher", "Gun_ToxbombLauncher"}) {
+        CAPTURE(name);
+        CHECK(defs->combat().lobs(all.idOf("Things", name)));
+    }
+    for (const char* name : {"Gun_TripleRocketLauncher", "Gun_DoomsdayLauncher", "Gun_Autopistol", "Gun_PumpShotgun"}) {
+        CAPTURE(name);
+        CHECK_FALSE(defs->combat().lobs(all.idOf("Things", name)));
+    }
+    for (const DefId gun : all.idsOfKind("Things")) {
+        const Def& def = all.get(gun);
+        if (!defs->combat().lobs(gun)) {
+            continue;
+        }
+        ++launchers;
+        for (const float ahead : {9.0f, 20.0f}) {
+            CAPTURE(def.defName());
+            CAPTURE(ahead);
+            auto sim = exploSim();
+            const Entity shooter = exploPawn(*sim, 20, 40, def.defName().c_str());
+            const float tx = 20.5f + ahead;
+            const float ty = 42.3f;
+            const float tz = sim->map().heightAt(tx, ty);
+            ThrowPath path;
+            EXPLO_REQUIRE(sim->combat().lobPath(shooter, tx, ty, tz, path));
+            CHECK(path.lands);
+            sim->submit(ShootCommand{shooter, kNoEntity, tx, ty, tz, true});
+            Event blast;
+            EXPLO_REQUIRE(exploBurstAt(*sim, blast));
+            CHECK(std::hypot(blast.x - path.x, blast.y - path.y) < 0.05f);
+            CHECK(std::abs(blast.z - path.z) < 0.1f);
+        }
+    }
+    CHECK(launchers >= 5);
+}
+
+TEST_CASE("Explosives: an EMP grenade can be thrown, and stops a machine without hurting a man") {
+    auto sim = exploSim();
+    const Entity thrower = exploPawn(*sim, 40, 40);
+    const Entity man = exploPawn(*sim, 48, 41);
+    const Entity machine = sim->things().spawn("Mech_Legionary", CellPos{48, 39, 0});
+    EXPLO_REQUIRE(machine != kNoEntity);
+    EXPLO_REQUIRE(sim->explosives().give(thrower, sim->defs().idOf("Things", "Grenade_EMP"), 1) == 1);
+    sim->submit(ThrowCommand{thrower, "Grenade_EMP", kNoEntity, 48.5f, 40.5f, true});
+    Event blast;
+    EXPLO_REQUIRE(exploBurstAt(*sim, blast));
+    CHECK(blast.amount == doctest::Approx(3.5));
+    sim->step();
+    CHECK(sim->things().registry().all_of<Stunned>(machine));
+    CHECK(exploHurt(*sim, man) == 0.0f);
 }

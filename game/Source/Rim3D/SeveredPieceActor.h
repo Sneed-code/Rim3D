@@ -3,8 +3,12 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
+#include "GoreSlack.h"
+
 #include "SeveredPieceActor.generated.h"
 
+class ULooseSubsystem;
+class UMorphTarget;
 class UPoseableMeshComponent;
 
 /**
@@ -32,6 +36,17 @@ public:
 	/** Roughly how far the piece reaches from its middle, cm (a bullet's line passing this close knocks it). */
 	float GetReachCm() const { return FMath::Max(Radius * 2.5f, 12.0f); }
 	int32 GetPushes() const { return Pushes; }
+	/** The one rule for loose things moves it (ULooseSubsystem): shots, blows, blasts and feet reach it there. */
+	bool IsLoose() const { return LooseId != 0; }
+	uint32 GetLooseId() const { return LooseId; }
+	/** The points of the drawn skin as it is posed now (world, cm), every `Stride`th: what MeasureSkinLengthCm goes round.
+	 *  `OutBones`: the bone each of them moves with most. */
+	void GetSkinPoints(TArray<FVector>& Out, int32 Stride, TArray<FName>* OutBones = nullptr) const;
+	/** A bone at or below the cut as it is posed on the piece (component space of `Mesh`, one of its copied meshes). Parents first.
+	 *  The rule for loose things finds the joints among them itself (colony::loose::readLimbs) and bends them. */
+	void AddBone(UPoseableMeshComponent* Mesh, FName Bone, FName Parent, const FTransform& Rest) { LimpBones.Add({Mesh, Bone, Parent, Rest}); }
+	/** The copied mesh that has this bone on the piece, for what is worn there; null: none. */
+	UPoseableMeshComponent* FindMeshWith(FName Bone) const;
 	void AddMesh(UPoseableMeshComponent* Mesh) { Meshes.Add(Mesh); }
 	int32 GetMeshCount() const { return Meshes.Num(); }
 	bool IsAtRest() const { return bAtRest; }
@@ -40,6 +55,11 @@ public:
 	/** The open end (its stump cap): blood drips from there for a while once the piece has come down. */
 	void SetCutEnd(USceneComponent* InEnd) { CutEnd = InEnd; }
 	const USceneComponent* GetCutEnd() const { return CutEnd; }
+	/** The shape that opens its own animal's mouth on the body, beside the one every face has, and how far its head is an animal's. */
+	void SetKinJaw(FName Shape, float Weight) { KinJaw = Shape; KinJawWeight = Weight; }
+	/** How far its jaw hangs open now; -1: it has none (for the smoke tests). */
+	float GetJawOpen() const { return JawOn; }
+	bool HasTongue() const { return bTongue; }
 	/** Which piece it is (colony::SeveredBits: an arm, a leg, the head...). */
 	void SetBit(uint16 InBit) { Bit = InBit; }
 	uint16 GetBit() const { return Bit; }
@@ -52,6 +72,29 @@ public:
 	float MeasureSkinLengthCm(int32& OutVertices) const;
 
 private:
+	struct FBone
+	{
+		TWeakObjectPtr<UPoseableMeshComponent> Mesh;
+		FName Name;
+		FName Parent;
+		FTransform Rest;
+		int32 Part = 0;
+		int32 ParentPart = 0;
+		FTransform ParentRest;
+	};
+	/** Given to the rule with its joints. */
+	uint32 TakeLimp(ULooseSubsystem& Loose);
+	/** The bones where one part of it meets the next, turned as the rule has them. */
+	void BendJoints(const ULooseSubsystem& Loose);
+	/** What hangs limp on it: found among its meshes' shapes, laid for its shape to be measured... */
+	void FindSlack(const ULooseSubsystem& Loose);
+	/** ...given to the rule... */
+	void HangSlack(ULooseSubsystem& Loose, const TFunctionRef<int32(FName)>& PartOf);
+	/** ...and drawn as the rule has it now. */
+	void ShowSlack(const ULooseSubsystem& Loose);
+	/** It comes down for the first time: blood where it lands, drips from its open end. */
+	void Land(const FVector& At);
+
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root;
 	UPROPERTY()
@@ -66,4 +109,31 @@ private:
 	bool bAtRest = false;
 	bool bLanded = false;
 	int32 Pushes = 0;
+	/** A shape of a copied mesh that shows one way of what hangs. */
+	struct FSlackShape
+	{
+		TWeakObjectPtr<UPoseableMeshComponent> Mesh;
+		const UMorphTarget* Shape = nullptr;
+		int32 Index = INDEX_NONE;
+		std::array<int, 2> Kind{-1, 0};  // of the rules
+		std::array<int, 2> Of{-1, 0};    // of this piece
+		float Scale = 1.0f;
+		bool bEases = false;             // the tongue held out in front, which gives way as it hangs
+	};
+	TArray<FSlackShape> Slack;
+	FGoreTongue Tongue;
+	std::array<int, 2> TongueHangs{-1, 0};
+	std::array<int, 2> TongueLolls{-1, 0};
+	std::array<int, 2> JawOf{-1, 0};
+	FName KinJaw;
+	float KinJawWeight = 0.0f;
+	float JawOn = -1.0f;
+	bool bTongue = false;
+	FName TongueBone;
+	TArray<float> SlackShown;
+	bool bSlackShown = false;
+	uint32 LooseId = 0;
+	TArray<FBone> LimpBones;
+	/** The same, only where two parts meet: what is set while it moves. */
+	TArray<FBone> Hinges;
 };

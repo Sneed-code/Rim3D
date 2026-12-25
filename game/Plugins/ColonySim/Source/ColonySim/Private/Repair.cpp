@@ -292,6 +292,7 @@ int RepairSystem::finishRepair(Entity item) {
     const int restored = std::max(0, hp->max - hp->current);
     hp->current = hp->max;
     reg.remove<Durability>(item);
+    reg.remove<ClothMarks>(item);  // mended: no holes left
     reg.remove<RepairMark>(item);
     return restored;
 }

@@ -3,6 +3,7 @@
 #include "ColonySim/Genes.h"
 #include "ColonySim/Fighters.h"
 
+#include "ColonySim/Abilities.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
@@ -94,6 +95,7 @@ struct CombatModel {
         std::vector<std::string> groups;
         std::vector<std::string> layers;
         int outerness = 0;  // its outermost layer's position in apparelLayersOuterFirst
+        bool onBack = false;  // a pack, a jet, a rack: it sits where wings grow
     };
     struct Bullet {
         bool valid = false;
@@ -149,6 +151,7 @@ struct CombatModel {
     std::vector<Gun> guns;          // by Things DefId value
     std::vector<Apparel> apparel;   // by Things DefId value
     std::vector<Bullet> bullets;    // by Projectiles DefId value
+    std::vector<uint8_t> clothMark;    // by DamageTypes DefId value: the ClothMarkKind it leaves in clothes and one, 0 none
     std::vector<ArmorKind> armorKind;  // by DamageTypes DefId value: the mix's main physical class (weapon stuff factors)
     std::vector<DamageMix> mix;        // by DamageTypes DefId value: `mix`
     std::vector<DamageMix> blastMix;   // `explosionMix`, else `mix`: the same type set off by an explosion
@@ -219,6 +222,8 @@ struct CombatModel {
         int fragmentsMin = 1;
         int fragmentsMax = 1;
         float fragmentMinDamage = 1e30f;
+        float shock = 1.0f;    // how much of it throws people off their feet: a fireball mostly burns
+        float machine = 1.0f;  // what it does to machines over what it does to flesh
     };
     std::vector<Blast> blast;  // by DamageTypes DefId value
     // StructureDamageRules (sneed 2026-11-20, docs/design/structure-damage.md): what blows, shots and blasts do to
@@ -288,6 +293,9 @@ constexpr float kCombatAimTopMargin = 0.15f;  // the highest aim over a crest: t
 // slower than the second rolls instead of hopping, and a roll slower than the third stops.
 constexpr float kCombatBounceAudibleSpeed = 0.05f;
 constexpr float kCombatBounceRestSpeed = 0.06f;
+constexpr int kHandsKeepSteps = 4;        // how long free hands last after the last time they were asked for
+constexpr float kHandsPutShare = 0.4f;    // of a weapon switch: only the putting away...
+constexpr float kHandsDrawShare = 0.6f;   // ...and only the drawing
 constexpr float kCombatBounceStopSpeed = 0.01f;
 
 constexpr const char* kCombatThingsKind = "Things";
@@ -350,6 +358,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
     bullets.resize(defs.size());
     armorKind.resize(defs.size(), ArmorKind::None);
     mix.resize(defs.size());
+    clothMark.resize(defs.size(), 0);
     blastMix.resize(defs.size());
     kinds.resize(defs.size());
     blast.resize(defs.size());
@@ -485,6 +494,8 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
         const Def& def = defs.get(id);
         const DamageMix m = DamageMix::read(def, "mix");
         mix[id.value] = m;
+        const std::string tears = def.text("cloth", "");
+        clothMark[id.value] = tears == "Hole" ? 1 : tears == "Slash" ? 2 : tears == "Burn" ? 3 : tears == "Rip" ? 4 : 0;
         blastMix[id.value] = def.has("explosionMix") ? DamageMix::read(def, "explosionMix") : m;
         armorKind[id.value] = m.share[1] > 0.0f && m.share[1] >= m.share[0] ? ArmorKind::Sharp
                               : m.share[0] > 0.0f                           ? ArmorKind::Blunt
@@ -504,6 +515,8 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
         b.fragmentsMin = std::max(1, static_cast<int>(def.integer("explosion.fragmentsMin", 1)));
         b.fragmentsMax = std::max(b.fragmentsMin, static_cast<int>(def.integer("explosion.fragmentsMax", 1)));
         b.fragmentMinDamage = combatNum(def, "explosion.fragmentMinDamage", 1e30);
+        b.shock = std::max(0.0f, combatNum(def, "explosion.shock", 1.0));
+        b.machine = std::max(0.0f, combatNum(def, "explosion.machineFactor", 1.0));
     }
 
     for (const DefId id : defs.idsOfKind("Projectiles")) {
@@ -633,6 +646,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 a.groups.push_back(def.textAt("apparel.bodyPartGroups", i));
             }
             a.outerness = static_cast<int>(layerOrder.size());
+            a.onBack = def.flag("apparel.onBack") || def.has("visual.backProp");
             for (size_t i = 0; i < def.count("apparel.layers"); ++i) {
                 a.layers.push_back(def.textAt("apparel.layers", i));
                 const auto at = std::find(layerOrder.begin(), layerOrder.end(), a.layers.back());
@@ -1551,6 +1565,36 @@ Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy,
     return launch(launcher, weapon, ox, oy, oz, level, startCell, x, y, z, spreadSlope, rng, 0.0f, 0.0f, nullptr);
 }
 
+namespace {
+// How steeply a shot leaves to come down on the point aimed at, `flat` metres off and `dz` up, at `v` metres a step under
+// the gravity `g` that acts on it. One place for the shot itself and for the path shown before it (lobPath).
+float combatLaunchSlope(const CombatModel::Gun& gun, float g, float v, float flat, float dz, bool player) {
+    const float v2 = v * v;
+    float slope = dz / flat;  // no gravity (a rocket): straight at it
+    // The player's crosshair on something past the gun's range (the ground far behind, the sky: sneed 2026-12-04, "it
+    // fires too high ... I can't even hit something 5 m in front of me"): straight along the line to it, falling on its
+    // way, never lobbed; so is a point out of reach. Bows only: a grenade launcher is meant to lob its shell.
+    // A thrown pila too (sneed 2026-12-07: "the throw arc is too high ... I can't hit things 10 m away"): it was lobbed at
+    // 45 degrees whenever the crosshair was on the ground behind the target.
+    const bool playerBow = player && (gun.drawSeconds > 0.0f || !gun.throwClip.empty());
+    const bool straight = playerBow && gun.range > 0.0f && flat > gun.range;
+    if (g > 0.0f && straight && !gun.throwClip.empty()) {
+        // A throw past its reach: the low arc that comes back onto the line to the crosshair 60% of its range out (11 m
+        // for the pila), so it flies flat at chest height through 10 m and carries on; straight along the line it fell
+        // into the ground about 9 m out, and an arc to its full range went over a man's head at 10 m.
+        const float reach = 0.6f * gun.range;
+        const float dzR = dz * reach / flat;
+        const float disc = v2 * v2 - g * (g * reach * reach + 2.0f * dzR * v2);
+        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * reach) : 1.0f;
+    } else if (g > 0.0f && !straight) {
+        const float disc = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2);
+        // The lower of the two arcs; out of reach, the 45 degree shot that goes furthest (the player's: straight at it).
+        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * flat) : playerBow ? dz / flat : 1.0f;
+    }
+    return slope;
+}
+}  // namespace
+
 Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, float oz, int level, CellPos startCell,
                             float x, float y, float z, float spreadSlope, Rng& rng, float kickUp, float kickSide,
                             Posture* posture, float damageFactor, float pelletSlopeScale, float speedScale, bool player) {
@@ -1581,30 +1625,7 @@ Entity CombatSystem::launch(Entity pawn, DefId weaponDef, float ox, float oy, fl
     // Aim above the point so the drop brings the shot onto it (the lower of the two arcs), at the speed it leaves at (a
     // bow drawn short leaves slower, and is aimed for that: bows.md "Aiming").
     const float launchSpeed = bullet.speed * std::clamp(speedScale, 0.01f, 1.0f);
-    const float v = launchSpeed;
-    const float g = model_->gravity * bullet.gravityFactor;
-    const float v2 = v * v;
-    float slope = dz / flat;  // no gravity (a rocket): straight at it
-    // The player's crosshair on something past the gun's range (the ground far behind, the sky: sneed 2026-12-04, "it
-    // fires too high ... I can't even hit something 5 m in front of me"): straight along the line to it, falling on its
-    // way, never lobbed; so is a point out of reach. Bows only: a grenade launcher is meant to lob its shell.
-    // A thrown pila too (sneed 2026-12-07: "the throw arc is too high ... I can't hit things 10 m away"): it was lobbed at
-    // 45 degrees whenever the crosshair was on the ground behind the target.
-    const bool playerBow = player && (gun->drawSeconds > 0.0f || !gun->throwClip.empty());
-    const bool straight = playerBow && gun->range > 0.0f && flat > gun->range;
-    if (g > 0.0f && straight && !gun->throwClip.empty()) {
-        // A throw past its reach: the low arc that comes back onto the line to the crosshair 60% of its range out (11 m
-        // for the pila), so it flies flat at chest height through 10 m and carries on; straight along the line it fell
-        // into the ground about 9 m out, and an arc to its full range went over a man's head at 10 m.
-        const float reach = 0.6f * gun->range;
-        const float dzR = dz * reach / flat;
-        const float disc = v2 * v2 - g * (g * reach * reach + 2.0f * dzR * v2);
-        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * reach) : 1.0f;
-    } else if (g > 0.0f && !straight) {
-        const float disc = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2);
-        // The lower of the two arcs; out of reach, the 45 degree shot that goes furthest (the player's: straight at it).
-        slope = disc >= 0.0f ? (v2 - std::sqrt(disc)) / (g * flat) : playerBow ? dz / flat : 1.0f;
-    }
+    const float slope = combatLaunchSlope(*gun, model_->gravity * bullet.gravityFactor, launchSpeed, flat, dz, player);
     CombatVec dir{dx / flat, dy / flat, slope};
     float n = std::sqrt(combatDot(dir, dir));
     dir = {dir.x / n, dir.y / n, dir.z / n};
@@ -1716,6 +1737,135 @@ Entity CombatSystem::launchMagnet(Entity pawn, DefId weaponDef, float ox, float 
 bool CombatSystem::isMagnet(DefId def) const {
     const CombatModel::Gun* gun = model_->gun(def);
     return gun != nullptr && gun->magnet;
+}
+
+bool CombatSystem::lobs(DefId weaponDef) const {
+    const CombatModel::Gun* gun = weaponDef.valid() ? model_->gun(weaponDef) : nullptr;
+    const CombatModel::Bullet* bullet = gun != nullptr && !gun->magnet ? model_->bullet(gun->projectile) : nullptr;
+    return bullet != nullptr && bullet->blastRadius > 0.0f && bullet->gravityFactor > 0.0f && bullet->thrust <= 0.0f && bullet->pellets <= 1;
+}
+
+float CombatSystem::lobRadius(DefId weaponDef) const {
+    return lobs(weaponDef) ? model_->bullet(model_->gun(weaponDef)->projectile)->blastRadius : 0.0f;
+}
+
+bool CombatSystem::lobPath(Entity pawn, float x, float y, float z, ThrowPath& out) const {
+    out = ThrowPath{};
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Gear, Position, Posture, Thing>(pawn)) {
+        return false;
+    }
+    const Entity weapon = reg.get<Gear>(pawn).weapon;
+    if (weapon == kNoEntity || !reg.valid(weapon) || !lobs(reg.get<Thing>(weapon).def)) {
+        return false;
+    }
+    // From where fire() would let it go, the way launch() would.
+    const CombatModel::Gun& gun = *model_->gun(reg.get<Thing>(weapon).def);
+    const CombatModel::Bullet& bullet = *model_->bullet(gun.projectile);
+    const Position& pos = reg.get<Position>(pawn);
+    const Posture& posture = reg.get<Posture>(pawn);
+    const CombatModel::Kind* kind = model_->kind(reg.get<Thing>(pawn).def);
+    const Stance stance = combatStanceOf(reg, pawn);
+    const float muzzle = kind != nullptr ? kind->poses[static_cast<int>(stance)].muzzle * hitboxScale(pawn) : eyeHeight(stance) - 0.15f;
+    LobFlight f;
+    f.projectile = gun.projectile;
+    f.owner = pawn;
+    f.x = pos.x;
+    f.y = pos.y;
+    f.z = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + liftOf(pawn) + muzzle;
+    f.level = pos.level;
+    f.startCell = cellOf(pos);
+    f.gravityFactor = bullet.gravityFactor;
+    f.most = bullet.maxFlight > 0 ? bullet.maxFlight : model_->maxFlight;
+    float dx = x - f.x;
+    float dy = y - f.y;
+    const float dz = z - f.z;
+    float flat = std::sqrt(dx * dx + dy * dy);
+    if (flat < 0.01f) {
+        dx = posture.facingX;
+        dy = posture.facingY;
+        flat = 1.0f;
+    }
+    const float g = model_->gravity * bullet.gravityFactor;
+    const float slope = combatLaunchSlope(gun, g, bullet.speed, flat, dz, true);
+    const float along = bullet.speed / std::sqrt((dx * dx + dy * dy) / (flat * flat) + slope * slope);
+    f.vx = dx / flat * along;
+    f.vy = dy / flat * along;
+    f.vz = slope * along;
+    const float v2 = bullet.speed * bullet.speed;
+    flyLob(f, out);
+    out.reaches = v2 * v2 - g * (g * flat * flat + 2.0f * dz * v2) >= 0.0f;
+    return true;
+}
+
+void CombatSystem::flyLob(LobFlight f, ThrowPath& out) const {
+    constexpr float kPerSecond = static_cast<float>(kStepsPerRealSecondAt1x);
+    const BounceRules rules = bounceRules(f.projectile);
+    const float g = model_->gravity * f.gravityFactor;
+    const float fromX = f.x;
+    const float fromY = f.y;
+    out.points.clear();
+    out.points.push_back(ThrowPath::Point{f.x, f.y, f.z});
+    out.vx = f.vx * kPerSecond;
+    out.vy = f.vy * kPerSecond;
+    out.vz = f.vz * kPerSecond;
+    out.speed = std::sqrt(out.vx * out.vx + out.vy * out.vy + out.vz * out.vz);
+    int sinceBounce = -1;
+    const auto struck = [&](const TraceHit& hit) {
+        f.x = hit.x;
+        f.y = hit.y;
+        f.z = hit.z;
+        out.pawn = hit.kind == ProjectileHitKind::Pawn || hit.kind == ProjectileHitKind::Armor;
+        out.hit = hit.thing;
+        out.lands = true;
+    };
+    for (int age = 1; !out.lands; ++age) {
+        const float wasX = f.x;
+        const float wasY = f.y;
+        TraceHit hit;
+        if (rules.bounces()) {
+            // As a shell or a frag grenade flies: on past every bounce, until its fuse runs out or it meets someone.
+            if (sinceBounce >= 0) {
+                ++sinceBounce;
+            }
+            float impactSpeed = 0.0f;
+            const BounceResult result = bounceStep(f.x, f.y, f.z, f.vx, f.vy, f.vz, f.level, f.owner, f.startCell,
+                                                   f.gravityFactor, rules, hit, impactSpeed);
+            if (result == BounceResult::Pawn) {
+                struck(hit);
+            } else if (result == BounceResult::Gone) {
+                break;
+            } else {
+                if (result == BounceResult::Bounced && sinceBounce < 0) {
+                    sinceBounce = 0;
+                }
+                out.lands = age >= rules.flightFuse || (sinceBounce >= 0 && sinceBounce >= rules.bounceFuse);
+            }
+        } else {
+            const float nx = f.x + f.vx;
+            const float ny = f.y + f.vy;
+            const float nz = f.z + f.vz - 0.5f * g;
+            hit = trace(f.x, f.y, f.z, nx, ny, nz, f.level, f.owner, f.startCell, true, nullptr, true);
+            if (hit.kind != ProjectileHitKind::None) {
+                struck(hit);
+            } else if (age > f.most || !map_.inBounds(CellPos{static_cast<int>(std::floor(nx)), static_cast<int>(std::floor(ny)), f.level})) {
+                break;
+            } else {
+                f.x = nx;
+                f.y = ny;
+                f.z = nz;
+                f.vz -= g;
+            }
+        }
+        f.level = map_.levelAcross(wasX, wasY, f.x, f.y, f.level);
+        out.points.push_back(ThrowPath::Point{f.x, f.y, f.z});
+    }
+    out.x = f.x;
+    out.y = f.y;
+    out.z = f.z;
+    out.hitSpeed = std::sqrt(f.vx * f.vx + f.vy * f.vy + f.vz * f.vz) * kPerSecond;
+    out.metres = std::sqrt((f.x - fromX) * (f.x - fromX) + (f.y - fromY) * (f.y - fromY));
+    out.seconds = static_cast<float>(out.points.size() - 1) / kPerSecond;
 }
 
 float CombatSystem::bulletSpeed(DefId weaponDef) const {
@@ -2170,7 +2320,9 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         : (spread(weaponDef, skill, distance, s.player,
                   accuracyFactor * seatAim * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
                steady + s.recoil) * gun->spreadFactor;
-    const Entity shot = fire(pawn, fx, fy, fz, slope, rng, kickUp, kickSide, s.player);
+    // A grenade launcher in the player's hands: the shell goes along the path that was shown for it (lobPath), no scatter.
+    const bool shown = s.player && lobs(weaponDef);
+    const Entity shot = fire(pawn, fx, fy, fz, shown ? 0.0f : slope, rng, shown ? 0.0f : kickUp, shown ? 0.0f : kickSide, s.player);
     if (s.throwStage == 1) {
         s.throwStage = 2;  // gone: the follow-through, then the draw (updateThrowDraw)
     }
@@ -2484,6 +2636,16 @@ BounceRules CombatSystem::bounceRules(DefId projectile) const {
 BounceResult CombatSystem::flyBouncing(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level,
                                        Entity skipPawn, CellPos startCell, float gravityFactor, const BounceRules& rules,
                                        TraceHit& hit, float& impactSpeed) {
+    const BounceResult result = bounceStep(x, y, z, vx, vy, vz, level, skipPawn, startCell, gravityFactor, rules, hit, impactSpeed);
+    if (hit.glass != kNoEntity && (hit.kind == ProjectileHitKind::None || hit.glassT <= hit.t)) {
+        breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, skipPawn);  // it goes on through
+    }
+    return result;
+}
+
+BounceResult CombatSystem::bounceStep(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level,
+                                      Entity skipPawn, CellPos startCell, float gravityFactor, const BounceRules& rules,
+                                      TraceHit& hit, float& impactSpeed) const {
     impactSpeed = 0.0f;
     const float g = model_->gravity * gravityFactor;
     const float nx = x + vx;
@@ -2499,9 +2661,6 @@ BounceResult CombatSystem::flyBouncing(float& x, float& y, float& z, float& vx, 
         return BounceResult::Gone;
     }
     hit = trace(x, y, z, nx, ny, nz, level, skipPawn, startCell, true, nullptr, true);
-    if (hit.glass != kNoEntity && (hit.kind == ProjectileHitKind::None || hit.glassT <= hit.t)) {
-        breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, skipPawn);  // it goes on through
-    }
     if (hit.kind == ProjectileHitKind::None) {
         x = nx;
         y = ny;
@@ -3288,6 +3447,7 @@ void CombatSystem::step(Rng& rng) {
     dropTwoHandersOfOneArmed();
     motion_->step();  // rolls, sidesteps, staggers, knockdowns and lunging swings move their bodies
     stepKicks();
+    stepHands();
     stepSwitches();
     stepOffhands();
     // Pawns face where they aim, else where they walk. The point aimed at turns with its target, so everyone turns together at
@@ -3612,7 +3772,15 @@ void CombatSystem::stagger(Entity pawn, const HitFrom& from) {
     }
     reg.get_or_emplace<Staggered>(pawn).stepsLeft = badSteps(pawn, model_->staggerSteps);
     // The blow throws the body back along it, through the world (docs/design/body-motion.md). A roll keeps its own path.
-    if (const Position* at = reg.try_get<Position>(pawn); from.known && at != nullptr && !rollLocked(pawn)) {
+    // A bullet can slow a swinging fighter, but must not replace its attack with the short directional flinch.
+    // The hit event still kicks the struck zone. A real knockdown has its own path in knockDown().
+    const Melee* swing = reg.try_get<Melee>(pawn);
+    const bool striking = swing != nullptr && swing->phase != MeleePhase::Ready;
+    const BodyMotion* path = reg.try_get<BodyMotion>(pawn);
+    // A retreating gunner may have a plain push for a backstep. It still needs the directional bullet recoil.
+    const bool inClip = path != nullptr && path->clip.valid();
+    if (const Position* at = reg.try_get<Position>(pawn); from.known && at != nullptr && !rollLocked(pawn) &&
+        (from.blow || (!striking && !inClip))) {
         motion_->throwBody(pawn, at->x - from.x, at->y - from.y, false, 1.0f, from.blow);
     }
     if (events_ != nullptr) {
@@ -3894,7 +4062,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         }
         const bool mechanicalBody = things_.defs().get(reg.get<Thing>(pawn).def).flag("race.mechanical");
         // A corpse still tears whole (sneed 2026-11-20); the living take the explosive's factor for their body.
-        const float bodyFactor = corpse ? 1.0f : mechanicalBody ? model_->blastMechanicalFactor : model_->blastFleshFactor;
+        const float bodyFactor = corpse ? 1.0f : mechanicalBody ? model_->blastMechanicalFactor * blast.machine : model_->blastFleshFactor;
         const float amount = ex.damage * (sum / 3.0f) * model_->stanceFactor[stance] * bodyFactor;
         if (amount < 1.0f) {
             continue;
@@ -4002,11 +4170,11 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             continue;
         }
         // Knock-down: the blast throws the pawn down and away, armor or not.
-        if (amount < model_->knockMinDamage || (health != nullptr && health->dead) || !things_.spawned(pawn)) {
+        if (amount * blast.shock < model_->knockMinDamage || (health != nullptr && health->dead) || !things_.spawned(pawn)) {
             continue;
         }
         Posture& posture = reg.get<Posture>(pawn);
-        const int steps = badSteps(pawn, static_cast<int>(std::min(model_->knockMaxSteps, model_->knockBaseSteps + model_->knockStepsPerDamage * amount)));
+        const int steps = badSteps(pawn, static_cast<int>(std::min(model_->knockMaxSteps, model_->knockBaseSteps + model_->knockStepsPerDamage * amount * blast.shock)));
         KnockedDown& knocked = reg.get_or_emplace<KnockedDown>(pawn, KnockedDown{0, posture.stance, false, -1});
         if (knocked.gettingUp) {
             // Thrown down again while getting up: down afresh, the new fall's way.
@@ -4034,7 +4202,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         const float share = std::clamp(1.0f - nearest / ex.radius, 0.0f, 1.0f);
         // Thrown down and away from the blast, against walls and bodies (docs/design/body-motion.md): a person falls
         // with the knockdown clip for the way it goes, carried as far as the blast throws it (sneed, 2026-11-22).
-        if (const float push = model_->knockbackMetres * share; push > 0.01f) {
+        if (const float push = model_->knockbackMetres * share * blast.shock; push > 0.01f) {
             motion_->blastThrow(pawn, pushX, pushY, push, motion_->rules().blastSteps);
         }
         if (Mover* mover = reg.try_get<Mover>(pawn)) {
@@ -4419,8 +4587,60 @@ void CombatSystem::wearApparel(Entity pawn, const PawnHitResult& result) {
         e.message = result.deflected ? "stopped" : "softened";
         events_->push_back(std::move(e));
     }
+    tearClothes(pawn, result);
     for (const auto& [item, points] : result.wear) {
         damageApparel(pawn, item, points);
+    }
+}
+
+void CombatSystem::tearClothes(Entity pawn, const PawnHitResult& result) {
+    entt::registry& reg = things_.registry();
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (gear == nullptr || gear->apparel.empty() || result.part < 0 || !result.damageType.valid() ||
+        result.damageType.value >= model_->clothMark.size() || model_->clothMark[result.damageType.value] == 0) {
+        return;
+    }
+    const CombatModel::Kind* kind = model_->kind(reg.get<Thing>(pawn).def);
+    if (kind == nullptr || result.part >= static_cast<int>(kind->parts.size()) || (result.shieldBlocked && result.deflected)) {
+        return;
+    }
+    // The part itself, or the outside part round it that clothes know (a hand's arm is not under a sleeve: only its own groups).
+    int part = result.part;
+    while (part >= 0 && kind->parts[static_cast<size_t>(part)].inside) {
+        part = kind->parts[static_cast<size_t>(part)].parent;
+    }
+    if (part < 0) {
+        return;
+    }
+    const BodyPartInfo& info = kind->parts[static_cast<size_t>(part)];
+    const auto is = [&info](const char* group) { return std::find(info.groups.begin(), info.groups.end(), group) != info.groups.end(); };
+    const bool left = info.label.find("left") != std::string::npos;
+    uint32_t mixed = entt::to_integral(pawn) * 0x9e3779b9U ^ static_cast<uint32_t>(std::lround(result.amount * 64.0f)) * 0x85ebca6bU ^ static_cast<uint32_t>(part) * 0xc2b2ae35U;
+    ClothMark mark;
+    mark.kind = static_cast<ClothMarkKind>(model_->clothMark[result.damageType.value] - 1);
+    mark.place = is("Arms") || is("Shoulders") ? (left ? ClothPlace::LeftArm : ClothPlace::RightArm)
+                 : is("Legs")                  ? (left ? ClothPlace::LeftLeg : ClothPlace::RightLeg)
+                 : is("Neck")                  ? ClothPlace::Neck
+                 : is("Torso")                 ? ClothPlace::Torso
+                                               : ClothPlace::Head;
+    const float hard = std::max(result.amount, 1.0f);
+    const float size = mark.kind == ClothMarkKind::Hole ? 5.0f + 0.25f * hard : mark.kind == ClothMarkKind::Slash ? 25.0f + 2.5f * hard : 12.0f + 1.6f * hard;
+    // From the outermost piece in: what a layer stops does not reach the ones under it.
+    for (size_t n = gear->apparel.size(); n-- > 0;) {
+        const Entity item = gear->apparel[n];
+        const DefId def = reg.get<Thing>(item).def;
+        if (apparelStats_->isShield(def) ||
+            std::none_of(info.groups.begin(), info.groups.end(), [&](const std::string& group) { return apparelStats_->covers(def, group); })) {
+            continue;
+        }
+        ClothMarks& on = reg.get_or_emplace<ClothMarks>(item);
+        mixed = (mixed ^ (mixed >> 15)) * 0x2c1b3c6dU + static_cast<uint32_t>(on.marks.size()) * 97U;
+        mark.seed = static_cast<uint16_t>((mixed ^ (mixed >> 13)) & 0xffffU);
+        mark.size = static_cast<uint8_t>(std::clamp(size * (0.8f + 0.4f * static_cast<float>(mark.seed & 255U) / 255.0f), 4.0f, mark.kind == ClothMarkKind::Hole ? 16.0f : 100.0f));
+        addClothMark(on, mark);
+        if (result.deflected || (result.amount < 2.0f && apparelStats_->gearKind(def) == GearKind::Armour)) {
+            return;
+        }
     }
 }
 
@@ -4605,6 +4825,24 @@ void CombatSystem::biocodeTo(Entity pawn, Entity item) {
     }
 }
 
+bool CombatSystem::onBack(DefId item) const {
+    const CombatModel::Apparel* wear = model_->wear(item);
+    return wear != nullptr && wear->onBack;
+}
+
+void CombatSystem::shedFromWings(Entity pawn) {
+    const Gear* gear = things_.registry().try_get<Gear>(pawn);
+    if (gear == nullptr || !winged(pawn)) {
+        return;
+    }
+    const std::vector<Entity> wearing = gear->apparel;
+    for (const Entity item : wearing) {
+        if (things_.registry().valid(item) && onBack(things_.registry().get<Thing>(item).def)) {
+            drop(pawn, item);
+        }
+    }
+}
+
 bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
     entt::registry& reg = things_.registry();
     const auto fail = [why](const char* message) {
@@ -4636,6 +4874,9 @@ bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
     }
     if (weapon && needsBothHands(def) && oneArmed(pawn)) {
         return fail("one arm can't hold a two-handed weapon");
+    }
+    if (!weapon && wear->onBack && winged(pawn)) {
+        return fail("nothing goes on a back with wings");
     }
     Gear& gear = reg.get_or_emplace<Gear>(pawn);
     if (weapon) {
@@ -4783,7 +5024,7 @@ bool CombatSystem::handsSlot(Entity pawn, WeaponSlot& out) const {
 }
 
 bool CombatSystem::switching(Entity pawn) const {
-    return switchStepsLeft(pawn) > 0;
+    return switchStepsLeft(pawn) > 0 || (things_.registry().valid(pawn) && things_.registry().all_of<HandsFree>(pawn));
 }
 
 int CombatSystem::switchStepsLeft(Entity pawn) const {
@@ -4798,7 +5039,96 @@ bool CombatSystem::switchTarget(Entity pawn, WeaponSlot& out) const {
     return change != nullptr && change->stepsLeft > 0 && reg.valid(change->to) && weaponSlot(reg.get<Thing>(change->to).def, out);
 }
 
-bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) {
+void CombatSystem::needHands(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Posture>(pawn)) {
+        return;
+    }
+    if (HandsFree* hands = reg.try_get<HandsFree>(pawn)) {
+        hands->keep = kHandsKeepSteps;
+        return;
+    }
+    if (const Melee* m = reg.try_get<Melee>(pawn); m != nullptr && m->phase != MeleePhase::Ready) {
+        return;  // the blow it is in the middle of comes first
+    }
+    HandsFree hands;
+    if (WeaponSwitch* change = reg.try_get<WeaponSwitch>(pawn); change != nullptr && change->stepsLeft > 0) {
+        hands.weapon = change->to;  // the one on its way to the hands stays where it was, and comes back after
+        change->to = kNoEntity;
+        change->stepsLeft = 0;
+    }
+    cancelAim(pawn);
+    if (Shooter* s = reg.try_get<Shooter>(pawn); s != nullptr && s->phase != ShotPhase::Ready) {
+        s->phase = ShotPhase::Ready;  // a burst stops, a reload is dropped: the gun keeps the rounds it has
+        s->shotsLeft = 0;
+        s->stepsLeft = 0;
+        s->reloadFrom = 0;
+    }
+    hands.keep = kHandsKeepSteps;
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon)) {
+        hands.weapon = gear->weapon;
+        WeaponSlot slot = WeaponSlot::Primary;
+        const float whole = weaponSlot(reg.get<Thing>(gear->weapon).def, slot) ? static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) : 18.0f;
+        hands.putFrom = std::max(1, static_cast<int>(std::lround(whole * kHandsPutShare * talentFactor(pawn, "swapTime"))));
+        hands.putLeft = hands.putFrom;
+    }
+    reg.emplace<HandsFree>(pawn, hands);
+}
+
+bool CombatSystem::handsFree(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const HandsFree* hands = reg.valid(pawn) ? reg.try_get<HandsFree>(pawn) : nullptr;
+    const Gear* gear = hands != nullptr ? reg.try_get<Gear>(pawn) : nullptr;
+    return hands != nullptr && hands->putLeft <= 0 && (gear == nullptr || gear->weapon == kNoEntity);
+}
+
+void CombatSystem::stepHands() {
+    entt::registry& reg = things_.registry();
+    const auto view = reg.view<HandsFree>();
+    if (view.begin() == view.end()) {
+        return;
+    }
+    std::vector<Entity> pawns(view.begin(), view.end());
+    std::sort(pawns.begin(), pawns.end());
+    for (const Entity pawn : pawns) {
+        HandsFree& hands = reg.get<HandsFree>(pawn);
+        Gear* gear = reg.try_get<Gear>(pawn);
+        const Health* health = reg.try_get<Health>(pawn);
+        if (gear == nullptr || !things_.spawned(pawn) || (health != nullptr && health->dead)) {
+            reg.remove<HandsFree>(pawn);
+            continue;
+        }
+        if (hands.keep > 0) {
+            --hands.keep;
+            if (gear->weapon != kNoEntity && hands.weapon != gear->weapon) {
+                hands.weapon = gear->weapon;  // somebody put something else into its hands meanwhile
+                hands.putLeft = hands.putFrom = std::max(1, hands.putFrom);
+            }
+            if (hands.putLeft > 0 && --hands.putLeft == 0 && gear->weapon != kNoEntity) {
+                gear->stowed.push_back(gear->weapon);
+                gear->weapon = kNoEntity;
+            }
+            continue;
+        }
+        const bool away = hands.weapon != kNoEntity && std::find(gear->stowed.begin(), gear->stowed.end(), hands.weapon) != gear->stowed.end();
+        if (!away || gear->weapon != kNoEntity) {
+            reg.remove<HandsFree>(pawn);  // they were empty, it never left them, or it is gone
+            continue;
+        }
+        const HandsFree was = hands;
+        reg.remove<HandsFree>(pawn);
+        WeaponSlot slot = WeaponSlot::Primary;
+        if (!reg.valid(was.weapon) || !weaponSlot(reg.get<Thing>(was.weapon).def, slot) || weaponIn(pawn, slot) != was.weapon) {
+            gear->stowed.erase(std::find(gear->stowed.begin(), gear->stowed.end(), was.weapon));
+            gear->weapon = reg.valid(was.weapon) ? was.weapon : kNoEntity;  // something with no place of its own on the belt
+        } else if (!switchWeapon(pawn, slot, nullptr, kHandsDrawShare)) {
+            reg.emplace<HandsFree>(pawn, was);  // on the ground or stunned: as soon as it can
+        }
+    }
+}
+
+bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why, float share) {
     entt::registry& reg = things_.registry();
     const auto fail = [why](const char* message) {
         if (why != nullptr) {
@@ -4820,6 +5150,9 @@ bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) 
     }
     if (rollLocked(pawn)) {
         return fail("rolling");
+    }
+    if (reg.all_of<HandsFree>(pawn)) {
+        return fail("their hands are busy");
     }
     if (switching(pawn)) {
         return fail("switching already");
@@ -4845,7 +5178,7 @@ bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) 
     }
     WeaponSwitch& change = reg.get_or_emplace<WeaponSwitch>(pawn);
     change.to = item;
-    change.stepsLeft = std::max(1, static_cast<int>(std::lround(static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) * talentFactor(pawn, "swapTime"))));
+    change.stepsLeft = std::max(1, static_cast<int>(std::lround(static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) * talentFactor(pawn, "swapTime") * share)));
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::PawnAction;
@@ -4925,6 +5258,16 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
     }
     if (const Staggered* st = reg.try_get<Staggered>(e)) {
         h.add(st->stepsLeft);
+    }
+    if (const GettingClear* clear = reg.try_get<GettingClear>(e)) {
+        h.add(uint64_t{0xC1EA2});
+        h.add(clear->stepsLeft);
+    }
+    if (const HandsFree* hands = reg.try_get<HandsFree>(e)) {
+        h.add(uint64_t{0xF4EE});
+        h.add(entt::to_integral(hands->weapon));
+        h.add(hands->putLeft);
+        h.add(hands->keep);
     }
     if (const BlastPunted* punted = reg.try_get<BlastPunted>(e)) {
         h.add(uint64_t{0xB1A57});

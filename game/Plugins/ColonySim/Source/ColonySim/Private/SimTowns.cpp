@@ -23,14 +23,20 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/TownDress.h"
 #include "ColonySim/TownGen.h"
+#include "ColonySim/TownLife.h"
 #include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
+#include "ColonySim/Husbandry.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/SkyRocks.h"
+#include "ColonySim/TransportPods.h"
+#include "TownWallGoods.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <map>
@@ -72,7 +78,7 @@ std::string simTownText(const SimTownJson& j, const char* key) {
 }
 
 // A site's rect on the map.
-CellRect simTownRect(const Town& t, const TownSite& s) { return CellRect{t.mapX + s.x, t.mapY + s.y, s.w, s.h, 0}; }
+CellRect simTownRect(const Town& t, const TownSite& s) { return CellRect{t.mapX + s.x, t.mapY + s.y, s.w, s.h, t.mapLevel}; }
 
 bool simTownIsBuilding(TownSiteKind kind) {
     return kind != TownSiteKind::Field && kind != TownSiteKind::Square && kind != TownSiteKind::Yard &&
@@ -201,7 +207,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
                                                  std::max(1, static_cast<int>(own.numberAt("size", 1, 1.0))), rot);
             for (int y = 0; y < under.sizeY; ++y) {
                 for (int x = 0; x < under.sizeX; ++x) {
-                    const CellPos c{cell.x + x, cell.y + y, 0};
+                    const CellPos c{cell.x + x, cell.y + y, origin.level};
                     if (!map_.inBounds(c) || !map_.groundWalkable(c) || map_.buildingAt(c) != kNoEntity) return kNoEntity;
                 }
             }
@@ -251,7 +257,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
     } else {
         for (int y = origin.y - 1; y <= origin.y + sizeY; ++y) {
             for (int x = origin.x - 1; x <= origin.x + sizeX; ++x) {
-                plants_->remove(CellPos{x, y, 0});
+                plants_->remove(CellPos{x, y, origin.level});
             }
         }
     }
@@ -287,7 +293,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
                         for (int dx = -half; dx < half; ++dx) {
                             const int lx = cx + dx, ly = cy + dy;
                             if (lx < 0 || ly < 0 || lx >= sizeX || ly >= sizeY) continue;
-                            floors_->set(CellPos{origin.x + lx, origin.y + ly, 0}, floor);
+                            floors_->set(CellPos{origin.x + lx, origin.y + ly, origin.level}, floor);
                         }
                     }
                 }
@@ -309,7 +315,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             if (cells == layout.end() || !cells->is_array()) continue;
             const bool lane = list[0] == 'p';
             for (const SimTownJson& c : *cells) {
-                lay(CellPos{origin.x + simTownNum(c, 0), origin.y + simTownNum(c, 1), 0}, lane ? laneFloor : openFloor, openStuff);
+                lay(CellPos{origin.x + simTownNum(c, 0), origin.y + simTownNum(c, 1), origin.level}, lane ? laneFloor : openFloor, openStuff);
             }
         }
     }
@@ -323,20 +329,20 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         }
         for (const TownSite& s : spec.sites) {
             if (s.plot == gatePlot) {
-                gates.push_back(CellRect{origin.x + s.x, origin.y + s.y, s.w, s.h, 0});
+                gates.push_back(CellRect{origin.x + s.x, origin.y + s.y, s.w, s.h, origin.level});
             }
         }
         const int x0 = origin.x + ring.minX, y0 = origin.y + ring.minY;
         const int x1 = x0 + ring.sizeX - 1, y1 = y0 + ring.sizeY - 1;
         for (int i = x0; i <= x1 && !ringDef.empty(); ++i) {
-            for (const CellPos c : {CellPos{i, y0, 0}, CellPos{i, y1, 0}}) {
+            for (const CellPos c : {CellPos{i, y0, origin.level}, CellPos{i, y1, origin.level}}) {
                 if (std::none_of(gates.begin(), gates.end(), [&](const CellRect& r) { return r.contains(c); })) {
                     build(ringDef, wallStuff, c);
                 }
             }
         }
         for (int i = y0 + 1; i < y1 && !ringDef.empty(); ++i) {
-            for (const CellPos c : {CellPos{x0, i, 0}, CellPos{x1, i, 0}}) {
+            for (const CellPos c : {CellPos{x0, i, origin.level}, CellPos{x1, i, origin.level}}) {
                 if (std::none_of(gates.begin(), gates.end(), [&](const CellRect& r) { return r.contains(c); })) {
                     build(ringDef, wallStuff, c);
                 }
@@ -350,14 +356,14 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         if (def == nullptr) return false;
         const int sx = std::max(1, static_cast<int>(def->numberAt("size", 0, 1.0)));
         const int sy = std::max(1, static_cast<int>(def->numberAt("size", 1, 1.0)));
-        const CellRect r{cell.x, cell.y, sx, sy, 0};
+        const CellRect r{cell.x, cell.y, sx, sy, origin.level};
         if (r.minX < inside.minX || r.minY < inside.minY || r.minX + sx > inside.minX + inside.sizeX ||
             r.minY + sy > inside.minY + inside.sizeY) {
             return false;
         }
         for (int y = r.minY; y < r.minY + sy; ++y) {
             for (int x = r.minX; x < r.minX + sx; ++x) {
-                const CellPos c{x, y, 0};
+                const CellPos c{x, y, origin.level};
                 if (map_.buildingAt(c) != kNoEntity ||
                     std::any_of(keep.begin(), keep.end(), [&](const CellPos& k) { return k.x == c.x && k.y == c.y; })) {
                     return false;
@@ -369,7 +375,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
     const auto furnish = [&](const std::string& defName, const CellRect& inside, const std::vector<CellPos>& keep, int step) {
         for (int y = inside.minY; y < inside.minY + inside.sizeY; y += step) {
             for (int x = inside.minX; x < inside.minX + inside.sizeX; x += 1) {
-                const CellPos c{x, y, 0};
+                const CellPos c{x, y, origin.level};
                 if (fits(defName, c, inside, keep) && build(defName, furnitureStuff, c) != kNoEntity) {
                     return true;
                 }
@@ -382,15 +388,16 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         const std::string own = t != look.end() && t->is_object() ? simTownText(*t, kind.c_str()) : std::string();
         return own.empty() ? simTownText(look, plain) : own;
     };
+    std::vector<CellPos> shedRoofs;
     for (const TownSite& s : spec.sites) {
-        const CellRect r{origin.x + s.x, origin.y + s.y, s.w, s.h, 0};
+        const CellRect r{origin.x + s.x, origin.y + s.y, s.w, s.h, origin.level};
         if (s.kind == TownSiteKind::Field) {
             const DefId plant = defs_->idOf("Things", s.plant);
             for (int y = 0; y < s.h && plant.valid(); ++y) {
                 // Rows sown a few days apart, as the brain's plantings.
                 const float growth = static_cast<float>((s.h - 1 - y) % 8) / 7.0f;
                 for (int x = 0; x < s.w; ++x) {
-                    plants_->place(CellPos{r.minX + x, r.minY + y, 0}, plant, growth);
+                    plants_->place(CellPos{r.minX + x, r.minY + y, origin.level}, plant, growth);
                 }
             }
             if (plant.valid()) {
@@ -403,24 +410,38 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         if (s.kind == TownSiteKind::Square && squareFloor.valid() && s.plot == "square") {
             for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
                 for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
-                    floors_->set(CellPos{x, y, 0}, squareFloor);
+                    floors_->set(CellPos{x, y, origin.level}, squareFloor);
                 }
             }
             continue;
         }
-        if (!simTownIsBuilding(s.kind) || s.w < 4 || s.h < 4) {
+        const auto known = rules.presets.find(s.preset);
+        const bool open = known != rules.presets.end() && known->second.open;
+        if (!open && (!simTownIsBuilding(s.kind) || s.w < 4 || s.h < 4)) {
             continue;
         }
-        const std::string plotWall = styled ? townWallOf(styleText, townSiteKindName(s.kind), styleSeed, s.plot) : std::string("Wall");
-        const std::string plotDoor = styled ? townDoorOf(styleText, townSiteKindName(s.kind)) : std::string("Door");
+        const std::string purpose = townPurposeOf(s.preset);
+        if (open) {
+            // On posts, which stand among the plan's things: only its floor, and its roof once they are up.
+            const std::string floor = styled ? styleOf("floorOf", "floor", "Shed") : std::string();
+            for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                    if (!floor.empty()) lay(CellPos{x, y, origin.level}, floor, simTownText(look, "floorStuff"));
+                    shedRoofs.push_back(CellPos{x, y, origin.level});
+                }
+            }
+            continue;
+        }
+        const std::string plotWall = styled ? townWallOf(styleText, townSiteKindName(s.kind), styleSeed, s.plot, purpose) : std::string("Wall");
+        const std::string plotDoor = styled ? townDoorOf(styleText, townSiteKindName(s.kind), purpose) : std::string("Door");
         // The front door in the middle of the facing side (the gatehouse has one at the back too, into the town).
         std::vector<CellPos> doors;
         const auto doorOn = [&](char side) {
             switch (side) {
-                case 'S': doors.push_back(CellPos{r.minX + r.sizeX / 2, r.minY, 0}); break;
-                case 'N': doors.push_back(CellPos{r.minX + r.sizeX / 2, r.minY + r.sizeY - 1, 0}); break;
-                case 'W': doors.push_back(CellPos{r.minX, r.minY + r.sizeY / 2, 0}); break;
-                default: doors.push_back(CellPos{r.minX + r.sizeX - 1, r.minY + r.sizeY / 2, 0}); break;
+                case 'S': doors.push_back(CellPos{r.minX + r.sizeX / 2, r.minY, origin.level}); break;
+                case 'N': doors.push_back(CellPos{r.minX + r.sizeX / 2, r.minY + r.sizeY - 1, origin.level}); break;
+                case 'W': doors.push_back(CellPos{r.minX, r.minY + r.sizeY / 2, origin.level}); break;
+                default: doors.push_back(CellPos{r.minX + r.sizeX - 1, r.minY + r.sizeY / 2, origin.level}); break;
             }
         };
         doorOn(s.facing.empty() ? 'S' : s.facing[0]);
@@ -429,7 +450,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         }
         for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
             for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
-                const CellPos c{x, y, 0};
+                const CellPos c{x, y, origin.level};
                 const bool edge = x == r.minX || y == r.minY || x == r.minX + r.sizeX - 1 || y == r.minY + r.sizeY - 1;
                 if (!edge || map_.buildingAt(c) != kNoEntity) continue;
                 const bool door = std::any_of(doors.begin(), doors.end(), [&](const CellPos& d) { return d.x == x && d.y == y; });
@@ -440,15 +461,15 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             const std::string of = simTownText(look, "floorStuff");
             for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
                 for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
-                    lay(CellPos{x, y, 0}, floor, of);
+                    lay(CellPos{x, y, origin.level}, floor, of);
                 }
             }
         }
-        const CellRect inside{r.minX + 1, r.minY + 1, r.sizeX - 2, r.sizeY - 2, 0};
+        const CellRect inside{r.minX + 1, r.minY + 1, r.sizeX - 2, r.sizeY - 2, origin.level};
         std::vector<CellPos> keep;
         for (const CellPos& d : doors) {
             // The cells just inside each door stay free.
-            for (const CellPos c : {CellPos{d.x + 1, d.y, 0}, CellPos{d.x - 1, d.y, 0}, CellPos{d.x, d.y + 1, 0}, CellPos{d.x, d.y - 1, 0}}) {
+            for (const CellPos c : {CellPos{d.x + 1, d.y, origin.level}, CellPos{d.x - 1, d.y, origin.level}, CellPos{d.x, d.y + 1, origin.level}, CellPos{d.x, d.y - 1, origin.level}}) {
                 if (inside.contains(c)) keep.push_back(c);
             }
         }
@@ -457,15 +478,15 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             bedsLeft = p->second.beds;
         }
         if (styled) {
-            for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft})) {
-                build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, p.cell, p.rot);
+            for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft, purpose})) {
+                build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, CellPos{p.cell.x, p.cell.y, origin.level}, p.rot);
             }
             continue;
         }
         // Beds in rows two cells apart, so there is a walkway between.
         for (int y = inside.minY; y < inside.minY + inside.sizeY && bedsLeft > 0; y += 3) {
             for (int x = inside.minX; x < inside.minX + inside.sizeX && bedsLeft > 0; x += 2) {
-                const CellPos c{x, y, 0};
+                const CellPos c{x, y, origin.level};
                 if (fits(bedDef, c, inside, keep) && build(bedDef, bedStuff, c) != kNoEntity) {
                     --bedsLeft;
                 }
@@ -486,7 +507,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             if (!t.is_object() || at == t.end() || !at->is_array()) continue;
             const std::string of = simTownText(t, "stuff");
             const Entity made = build(simTownText(t, "thing"), of.empty() ? furnitureStuff : defs_->idOf("Things", of),
-                                      CellPos{origin.x + simTownNum(*at, 0), origin.y + simTownNum(*at, 1), 0},
+                                      CellPos{origin.x + simTownNum(*at, 0), origin.y + simTownNum(*at, 1), origin.level},
                                       static_cast<Rot4>(std::clamp(simTownField(t, "rot", 0), 0, 3)));
             if (made != kNoEntity && t.value("turret", false)) {
                 // The town's gun, silent until the town fights the colony (stepTowns).
@@ -501,12 +522,13 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
     town.onMap = true;
     town.mapX = origin.x;
     town.mapY = origin.y;
+    town.mapLevel = origin.level;
     town.mapW = sizeX;
     town.mapH = sizeY;
     if (styled) {
         town.style = style;
         town.styleSeed = styleSeed;
-        if (!ringDef.empty()) {
+        if (!ringDef.empty() || origin.level != 0) {  // an island town has no wall, its ground is dressed up to where one would stand
             town.wallX = ring.minX;
             town.wallY = ring.minY;
             town.wallW = ring.sizeX;
@@ -517,15 +539,30 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         reg.emplace_or_replace<TownOwned>(e, TownOwned{townId});
         towns_->claim(townId, simTownBits(e));
     }
+    // Its beasts, in their fenced yards. The town feeds them; to the colony they are somebody's (Animals.cpp, Husbandry.cpp).
+    if (const auto beasts = layout.find("animals"); beasts != layout.end() && beasts->is_array()) {
+        for (const SimTownJson& b : *beasts) {
+            const auto at = b.find("at");
+            const DefId def = defs_->idOf("Things", simTownText(b, "kind"));
+            if (at == b.end() || !def.valid()) continue;
+            const CellPos cell{origin.x + simTownNum(*at, 0), origin.y + simTownNum(*at, 1), origin.level};
+            if (!map_.walkable(cell) || map_.buildingAt(cell) != kNoEntity) continue;
+            const Entity beast = things_->spawn(def, cell);
+            if (beast == kNoEntity || !reg.all_of<Animal>(beast)) continue;
+            reg.emplace_or_replace<TownOwned>(beast, TownOwned{townId});
+            towns_->claim(townId, simTownBits(beast));
+            husbandry_->careFor(beast)->name = "Owned by the town";
+        }
+    }
     for (TownResident& r : town.residents) {
         r.background = true;  // the brain works out their economy; the pawns walk the plan
     }
 
     // ---- Its people ---------------------------------------------------------------------------------------------------
-    CellPos middle{origin.x + sizeX / 2, origin.y + sizeY / 2, 0};
+    CellPos middle{origin.x + sizeX / 2, origin.y + sizeY / 2, origin.level};
     for (const TownSite& s : town.sites) {
         if (s.kind == TownSiteKind::Square) {
-            middle = CellPos{origin.x + s.x + s.w / 2, origin.y + s.y + s.h / 2, 0};
+            middle = CellPos{origin.x + s.x + s.w / 2, origin.y + s.y + s.h / 2, origin.level};
             break;
         }
     }
@@ -556,6 +593,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             }
         }
     }
+    rooms_->addThinRoofs(shedRoofs);
     rooms_->roofAllNow();  // the town comes built: its rooms are roofed, not left for colonists to roof
     // Residents of a working role take real jobs (towns step 3); the rest stay brain-run.
     std::vector<uint32_t> workers;
@@ -564,24 +602,31 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             workers.push_back(r.id);
         }
     }
-    // The town of an enemy is at war from the first moment: everyone in it is one of its defenders, the workers too.
+    // The town of an enemy goes about its day until it sees the colony (SimTownLife.cpp); then everyone in it is one of its
+    // defenders, the workers too.
     const bool war = trade_->hostile(faction);
     town.hostile = war;
     for (const uint32_t resident : workers) {
         townMakeWorker(townId, resident);
         const TownResident* r = town.resident(resident);
         const Entity e = r != nullptr ? simTownEntity(r->pawn) : kNoEntity;
-        if (war && reg.valid(e) && things_->spawned(e)) {
-            Fighter& f = fighters_->enlist(e, "defending");
-            f.mode = FightMode::Fight;
-            f.leash = 12.0f;
-            reg.remove<Visitor>(e);
+        if (war && reg.valid(e)) {
+            reg.remove<Visitor>(e);  // nobody's guest: the colony may shoot at them
         }
     }
     simTownGuns(reg, town);
+    // Whatever its people build with, they have some of it: a hole in a wall need not wait for a trader.
+    for (const auto& [thing, n] : townWallGoods(reg, *construction_, *defs_, townLife_->rules(), townId)) {
+        const auto& have = towns_->town(townId)->stock;
+        const auto it = have.find(thing);
+        const int more = n - (it != have.end() ? it->second : 0);
+        if (more > 0) towns_->addStock(townId, thing, more);
+    }
     // The stores are real goods in the warehouse.
     townStockToMap(townId, towns_->town(townId)->stock);
     towns_->setLive(townId, true, time_.seconds);
+    townLife_->changed();
+    townPlacePeople(*towns_->town(townId));
     townOffer(townId);  // the trader sells the town's spare goods from the start
     townBills(townId);
     townAreas();
@@ -640,7 +685,7 @@ void Sim::clearForTown(const std::string& layoutText, CellPos origin) {
     }
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            const CellPos c{origin.x + x, origin.y + y, 0};
+            const CellPos c{origin.x + x, origin.y + y, origin.level};
             const bool here = own[static_cast<size_t>(y * w + x)] != 0;
             if (here && mineables_->has(c)) {
                 mineables_->hit(c, mineables_->hitPoints(c));
@@ -657,7 +702,7 @@ void Sim::clearForTown(const std::string& layoutText, CellPos origin) {
             }
         }
     }
-    if (const auto wall = layout.find("wall"); wall != layout.end()) {
+    if (const auto wall = layout.find("wall"); origin.level == 0 && wall != layout.end()) {  // an island is flat already
         const SimTownJson& r = (*wall)["rect"];
         map_.levelGround(CellRect{origin.x + simTownNum(r, 0), origin.y + simTownNum(r, 1), simTownNum(r, 2), simTownNum(r, 3), 0},
                          map_.waterTable() + kSimTownOverWaterM);  // or the river beside it fills the whole town (NaN without one)
@@ -681,20 +726,20 @@ void Sim::townHoldPoints(uint32_t townId) {
     };
     for (const TownSite& s : t->sites) {
         const CellRect r = simTownRect(*t, s);
-        const CellPos mid{r.minX + r.sizeX / 2, r.minY + r.sizeY / 2, 0};
+        const CellPos mid{r.minX + r.sizeX / 2, r.minY + r.sizeY / 2, r.level};
         if (s.kind == TownSiteKind::Gate) {
-            add(CellPos{r.minX, mid.y, 0}, 0);
-            add(CellPos{r.minX + r.sizeX - 1, mid.y, 0}, 0);
+            add(CellPos{r.minX, mid.y, r.level}, 0);
+            add(CellPos{r.minX + r.sizeX - 1, mid.y, r.level}, 0);
         } else if (s.kind == TownSiteKind::Tower) {
             add(mid, 0);
         } else if (s.kind == TownSiteKind::Seat) {
             const int dx = std::max(1, r.sizeX / 4);
             const int dy = std::max(1, r.sizeY / 4);
             add(mid, 2);
-            add(CellPos{mid.x - dx, mid.y - dy, 0}, 2);
-            add(CellPos{mid.x + dx, mid.y - dy, 0}, 2);
-            add(CellPos{mid.x - dx, mid.y + dy, 0}, 2);
-            add(CellPos{mid.x + dx, mid.y + dy, 0}, 2);
+            add(CellPos{mid.x - dx, mid.y - dy, r.level}, 2);
+            add(CellPos{mid.x + dx, mid.y - dy, r.level}, 2);
+            add(CellPos{mid.x - dx, mid.y + dy, r.level}, 2);
+            add(CellPos{mid.x + dx, mid.y + dy, r.level}, 2);
         }
     }
 }
@@ -723,6 +768,14 @@ void Sim::stepTowns() {
             }
             simTownGuns(reg, *towns_->town(id));
         }
+        // The colony turned the faction hostile (a resident killed, goodwill gone): the town fights it (T6).
+        if (!tc.hostile && trade_->hostile(tc.faction)) {
+            towns_->reportAttackByColony(id);
+            simTownGuns(reg, *towns_->town(id));
+        }
+        if (tc.hostile && tc.alarm == TownAlarm::Calm && now % townLife_->rules().sightSeconds == 0) {
+            townLooksOut(*towns_->town(id));
+        }
         if (!check) continue;
         // Deaths on the map (T8).
         for (const TownResident& r : tc.residents) {
@@ -734,11 +787,10 @@ void Sim::stepTowns() {
             }
         }
         const Town& t = *towns_->town(id);
-        // The colony turned the faction hostile (a resident killed, goodwill gone): the town fights it (T6).
-        if (!t.hostile && trade_->hostile(t.faction)) {
-            towns_->reportAttackByColony(id);
-        }
         simTownGuns(reg, t);
+        if (assault_.phase == AssaultPhase::UnderAttack && assault_.visit == t.visit && t.visit != 0) {
+            towns_->reportHostiles(id, 1);  // no standing down while the colony is at the walls
+        }
         // Hostiles inside the town, or just outside its wall (T6).
         const FactionId own = raids_->factionId(t.faction);
         int sizeX = 0, sizeY = 0;
@@ -746,16 +798,17 @@ void Sim::stepTowns() {
             sizeX = std::max(sizeX, s.x + s.w);
             sizeY = std::max(sizeY, s.y + s.h);
         }
-        const CellRect near{t.mapX - 15, t.mapY - 15, sizeX + 30, sizeY + 30, 0};
+        const CellRect near{t.mapX - 15, t.mapY - 15, sizeX + 30, sizeY + 30, t.mapLevel};
         int seen = 0;
         for (const auto [e, side, pos] : reg.view<const Faction, const Position>().each()) {
-            if (side.id == own || (side.id == kPlayerFaction && !t.hostile)) continue;
+            if (side.id == own || side.id == kPlayerFaction) continue;  // the colony: townLooksOut
             if (reg.any_of<Visitor, Prisoner, Animal>(e)) continue;
             const Health* h = reg.try_get<Health>(e);
             if (h != nullptr && h->incapacitated()) continue;
-            if (near.contains(CellPos{static_cast<int>(pos.x), static_cast<int>(pos.y), 0})) ++seen;
+            if (near.contains(CellPos{static_cast<int>(pos.x), static_cast<int>(pos.y), Map::footLevel(pos.level)})) ++seen;
         }
         towns_->reportHostiles(id, seen);
+        townRebuild(*towns_->town(id));
     }
 
     if (check) {
@@ -793,10 +846,10 @@ void Sim::stepTowns() {
         TownResident* r = t->resident(e.resident);
         if (r == nullptr) continue;
         r->background = true;
-        CellPos at{t->mapX + 1, t->mapY + 1, 0};
+        CellPos at{t->mapX + 1, t->mapY + 1, t->mapLevel};
         for (const TownSite& s : t->sites) {
             if (s.kind == TownSiteKind::Gate) {
-                at = CellPos{t->mapX + s.x + s.w / 2, t->mapY + s.y + s.h + 1, 0};
+                at = CellPos{t->mapX + s.x + s.w / 2, t->mapY + s.y + s.h + 1, t->mapLevel};
             }
         }
         std::string why;
@@ -837,6 +890,9 @@ void Sim::stepTowns() {
                 townOffer(t.id);
             }
         }
+        if (hourly && time_.hourOfDay() == townLife_->rules().buyHour) {
+            townBuys(t);
+        }
         // What the brain's hour and the trade changed in the stores happens on the map too; the bills follow the orders.
         if (hourly && onMapStock.count(t.id) != 0) {
             const std::map<std::string, int>& was = onMapStock.at(t.id);
@@ -855,17 +911,21 @@ void Sim::stepTowns() {
             bool changed = r.now.activity != r.shownActivity || r.now.site != r.shownSite;
             if (reg.all_of<TownWorker>(e)) {
                 // A working resident (towns step 3): the plan sets its hour and its work; the job system does the rest.
-                const bool fight = t.hostile || (alarm && (r.now.activity == TownActivity::Defend ||
-                                                           r.now.activity == TownActivity::Shelter));
+                const bool fight = alarm && (t.hostile || r.now.activity == TownActivity::Defend || r.now.activity == TownActivity::Shelter);
                 if (!fight) {
                     if (!changed && !hourly) continue;
                     r.shownActivity = r.now.activity;
                     r.shownSite = r.now.site;
                     if (reg.all_of<Fighter>(e)) {
                         fighters_->standDown(e);  // the alarm is over: back to work
-                        if (!reg.all_of<Visitor>(e) && t.visit != 0) {
-                            reg.emplace<Visitor>(e, Visitor{t.visit, VisitorRole::Visitor});
-                        }
+                    }
+                    if (t.hostile) {
+                        reg.remove<Visitor>(e);
+                    } else if (!reg.all_of<Visitor>(e) && t.visit != 0) {
+                        const Visit* home = trade_->find(t.visit);
+                        reg.emplace<Visitor>(e, Visitor{t.visit, home != nullptr && home->trader == e  ? VisitorRole::Trader
+                                                                 : r.role == TownRole::Guard ? VisitorRole::Guard
+                                                                                             : VisitorRole::Visitor});
                     }
                     const ScheduleKind kind = r.now.activity == TownActivity::Sleep   ? ScheduleKind::Sleep
                                               : r.now.activity == TownActivity::Relax ? ScheduleKind::Joy
@@ -906,7 +966,7 @@ void Sim::stepTowns() {
                     const CellRect hr = simTownRect(t, *home);
                     Entity free = kNoEntity;
                     for (const auto [b, bed, pos] : reg.view<Bed, const Position>().each()) {
-                        const CellPos bc{static_cast<int>(pos.x), static_cast<int>(pos.y), 0};
+                        const CellPos bc{static_cast<int>(pos.x), static_cast<int>(pos.y), Map::footLevel(pos.level)};
                         if (!hr.contains(bc) || !reg.all_of<TownOwned>(b)) continue;
                         if (std::find(bed.owners.begin(), bed.owners.end(), e) != bed.owners.end()) {
                             goal = bc;
@@ -938,7 +998,7 @@ void Sim::stepTowns() {
                 const int start = static_cast<int>(pick % static_cast<uint64_t>(w * h));
                 for (int k = 0; k < w * h; ++k) {
                     const int i = (start + k) % (w * h);
-                    const CellPos c{sr.minX + inset + i % w, sr.minY + inset + i / w, 0};
+                    const CellPos c{sr.minX + inset + i % w, sr.minY + inset + i / w, sr.level};
                     if (map_.walkable(c)) {
                         goal = c;
                         break;
@@ -967,6 +1027,9 @@ void Sim::stepTowns() {
             }
             fighters_->replan(e);
         }
+        if (check) {
+            townWatchEmpty(t);
+        }
     }
 }
 
@@ -991,7 +1054,7 @@ void Sim::townMakeWorker(uint32_t townId, uint32_t residentId) {
         needs->rest = r->rest;
     }
     simTownSetPriorities(reg, *defs_, rules, *r, e, std::string());
-    reg.emplace_or_replace<TownWorker>(e, TownWorker{townId, CellRect{t->mapX, t->mapY, t->mapW, t->mapH, 0}});
+    reg.emplace_or_replace<TownWorker>(e, TownWorker{townId, CellRect{t->mapX, t->mapY, t->mapW, t->mapH, t->mapLevel}});
     r->background = false;  // the pawn does the work; the brain only plans it
     simTownGiveBed(reg, *jobs_, *t, *r, e);
 }
@@ -1002,7 +1065,7 @@ std::map<std::string, int> Sim::townMapStock(uint32_t townId) const {
     if (t == nullptr) {
         return out;
     }
-    const CellRect area{t->mapX, t->mapY, t->mapW, t->mapH, 0};
+    const CellRect area{t->mapX, t->mapY, t->mapW, t->mapH, t->mapLevel};
     const entt::registry& reg = things_->registry();
     for (const auto [e, thing, stack, pos] : reg.view<const Thing, const StackCount, const Position>().each()) {
         (void)e;
@@ -1019,17 +1082,17 @@ void Sim::townStockToMap(uint32_t townId, const std::map<std::string, int>& chan
         return;
     }
     entt::registry& reg = things_->registry();
-    const CellRect area{t->mapX, t->mapY, t->mapW, t->mapH, 0};
+    const CellRect area{t->mapX, t->mapY, t->mapW, t->mapH, t->mapLevel};
     // Where new goods go: the warehouses first (inside their walls), then the town hall, then anywhere in town.
     std::vector<CellRect> places;
     for (const TownSiteKind kind : {TownSiteKind::Storage, TownSiteKind::Seat}) {
         for (const TownSite& s : t->sites) {
             if (s.kind == kind && !s.destroyed && s.w > 2 && s.h > 2) {
-                places.push_back(CellRect{t->mapX + s.x + 1, t->mapY + s.y + 1, s.w - 2, s.h - 2, 0});
+                places.push_back(CellRect{t->mapX + s.x + 1, t->mapY + s.y + 1, s.w - 2, s.h - 2, t->mapLevel});
             }
         }
     }
-    places.push_back(CellRect{area.minX + 1, area.minY + 1, area.sizeX - 2, area.sizeY - 2, 0});
+    places.push_back(CellRect{area.minX + 1, area.minY + 1, area.sizeX - 2, area.sizeY - 2, area.level});
     for (const auto& [name, n] : change) {
         const DefId def = defs_->idOf("Things", name);
         if (!def.valid() || n == 0) {
@@ -1040,7 +1103,7 @@ void Sim::townStockToMap(uint32_t townId, const std::map<std::string, int>& chan
             for (const CellRect& place : places) {
                 for (int y = place.minY; y < place.minY + place.sizeY && left > 0; ++y) {
                     for (int x = place.minX; x < place.minX + place.sizeX && left > 0; ++x) {
-                        const CellPos c{x, y, 0};
+                        const CellPos c{x, y, place.level};
                         const int room = std::min(left, jobs_->roomFor(def, c));
                         if (room <= 0) continue;
                         Entity same = kNoEntity;
@@ -1114,7 +1177,7 @@ void Sim::townBills(uint32_t townId) {
         // The town's bench for it, in a site of the order's kind.
         Entity bench = kNoEntity;
         for (const TownSite& s : t->sites) {
-            if (s.kind != order.at || s.destroyed) continue;
+            if (s.kind != order.at || s.destroyed || (!order.preset.empty() && s.preset != order.preset)) continue;
             const CellRect sr = simTownRect(*t, s);
             for (const auto [b, thing, owned, pos] : reg.view<const Thing, const TownOwned, const Position>().each()) {
                 if (bench == kNoEntity && owned.town == t->id && sr.contains(cellOf(pos)) && bills.canMake(thing.def, *recipe)) {
@@ -1145,7 +1208,7 @@ void Sim::townAreas() {
     if (towns_) {
         for (const Town& t : towns_->towns()) {
             if (t.onMap && !t.hostile && !t.ruined && t.mapW > 0) {
-                areas.push_back(CellRect{t.mapX, t.mapY, t.mapW, t.mapH, 0});
+                areas.push_back(CellRect{t.mapX, t.mapY, t.mapW, t.mapH, t.mapLevel});
             }
         }
     }
@@ -1162,7 +1225,7 @@ void Sim::townsAfterLoad() {
         for (const TownResident& r : t.residents) {
             const Entity e = simTownEntity(r.pawn);
             if (r.alive && r.pawn != 0 && !r.background && reg.valid(e) && reg.all_of<Worker>(e)) {
-                reg.emplace_or_replace<TownWorker>(e, TownWorker{t.id, CellRect{t.mapX, t.mapY, t.mapW, t.mapH, 0}});
+                reg.emplace_or_replace<TownWorker>(e, TownWorker{t.id, CellRect{t.mapX, t.mapY, t.mapW, t.mapH, t.mapLevel}});
             }
         }
     }
@@ -1170,7 +1233,7 @@ void Sim::townsAfterLoad() {
 }
 
 void Sim::startDebugTown() {
-    const uint64_t seed = splitMix64(settings_.seed ^ 0x746F776EULL);
+    const uint64_t seed = townDebugSeed(settings_.seed);
     std::string text;
     std::string faction = TownRules::read(*defs_).debugFaction;
     int lx = 0;
@@ -1196,36 +1259,81 @@ void Sim::startDebugTown() {
         }
     }
     // East of the middle, where the scenario's colonists land, with room to walk over.
-    const int x = std::clamp(map_.width() / 2 + 40, 2, std::max(2, map_.width() - lx - 2));
-    const int y = std::clamp(map_.height() / 2 - ly / 2, 2, std::max(2, map_.height() - ly - 2));
+    CellPos corner{std::clamp(map_.width() / 2 + 40, 2, std::max(2, map_.width() - lx - 2)), std::clamp(map_.height() / 2 - ly / 2, 2, std::max(2, map_.height() - ly - 2)), 0};
+    if (map_.skyRocks().townIsland() != nullptr) {
+        corner = islandCorner(lx);  // over their heads
+    }
     uint32_t town = 0;
     std::string error;
-    if (!stampTown(text, faction, CellPos{x, y, 0}, seed, town, error)) {
+    if (!stampTown(text, faction, corner, seed, town, error)) {
         setupErrors_.push_back("the town: " + error);
+        return;
+    }
+    if (map_.skyRocks().townIsland() == nullptr) return;
+    // Nobody can walk up: the colony's people start on the first landing place.
+    std::vector<Entity> own;
+    const entt::registry& reg = things_->registry();
+    for (const auto [e, health, stands] : reg.view<const Health, const Position>().each()) {
+        (void)health;
+        (void)stands;
+        const Faction* side = reg.try_get<Faction>(e);
+        if (side != nullptr ? side->id == kPlayerFaction : reg.all_of<Colonist>(e)) own.push_back(e);
+    }
+    std::sort(own.begin(), own.end());
+    for (const TownSite& s : towns_->town(town)->sites) {
+        if (s.kind == TownSiteKind::Landing) {
+            for (const Entity e : own) things_->despawn(e);
+            if (!own.empty()) pods_->landHere(own, {}, CellPos{corner.x + s.x + s.w / 2, corner.y + s.y + s.h / 2, corner.level});
+            break;
+        }
     }
 }
 
 // ---- Towns on the world (towns step 4) -----------------------------------------------------------------------------
 
-TownPlan Sim::townPlanOf(int settlement) const {
-    if (world_ == nullptr || defs_ == nullptr || settlement < 0 || settlement >= static_cast<int>(world_->settlements().size())) {
+TownPlan townPlanFor(const World& world, const DefDatabase& defs, int settlement, int room) {
+    if (settlement < 0 || settlement >= static_cast<int>(world.settlements().size())) {
         return TownPlan();
     }
-    const WorldSettlement& home = world_->settlements()[static_cast<size_t>(settlement)];
-    const std::string style = townStyleOf(*defs_, home.faction);
+    const WorldSettlement& home = world.settlements()[static_cast<size_t>(settlement)];
+    const std::string style = townStyleOf(defs, home.faction);
     if (style.empty()) {
         return TownPlan();
     }
     // The world and the tile decide its size and its streets: it is the same town at every visit.
-    const uint64_t seed = splitMix64(world_->seed() ^ 0x7374796C65ULL ^ (static_cast<uint64_t>(home.tile) << 20));
-    const int room = std::min(map_.width(), map_.height()) - 2 * 8;  // cells kept free at the map's edge
-    for (int tier = townTierFor(*defs_, style, seed); tier >= 0; --tier) {
-        const TownPlan plan = planTown(*defs_, style, tier, seed);
-        if (plan.size > 0 && plan.size <= room) {
+    const uint64_t seed = splitMix64(world.seed() ^ 0x7374796C65ULL ^ (static_cast<uint64_t>(home.tile) << 20));
+    int largest = townTierFor(defs, style, seed);
+    if (const Def* faction = defs.find("Factions", home.faction); faction != nullptr && (faction->has("hideouts") || faction->has("homes"))) {
+        // Peoples with places of their own: the first is their one full town, the others are outposts.
+        const std::vector<WorldSettlement>& all = world.settlements();
+        const bool first = std::none_of(all.begin(), all.begin() + settlement, [&](const WorldSettlement& s) { return s.faction == home.faction; });
+        const int top = townTiers(defs, style) - 1;
+        largest = first ? top : std::min(largest, top - 1);
+    }
+    // Round the town on an island comes the rim, and the rock leans out under it.
+    const int most = townInTheAir(defs, style) ? room * 4 / 5 : room;
+    for (int tier = largest; tier >= 0; --tier) {
+        const TownPlan plan = planTown(defs, style, tier, seed);
+        if (plan.size > 0 && plan.size <= most) {
             return plan;
         }
     }
     return TownPlan();
+}
+
+TownPlan Sim::townPlanOf(int settlement) const {
+    if (world_ == nullptr || defs_ == nullptr) {
+        return TownPlan();
+    }
+    return townPlanFor(*world_, *defs_, settlement, std::min(map_.width(), map_.height()) - 2 * 8);  // cells kept free at the map's edge
+}
+
+CellPos Sim::islandCorner(int size) const {
+    const SkyRock* island = map_.skyRocks().townIsland();
+    if (island == nullptr || static_cast<float>(size) * 0.5f > island->plateauM + 0.5f) {
+        return CellPos{-1, -1, 0};
+    }
+    return CellPos{static_cast<int>(std::lround(island->x)) - size / 2, static_cast<int>(std::lround(island->y)) - size / 2, Map::kSkyLevel};
 }
 
 std::string Sim::townLayoutOf(int settlement) const {

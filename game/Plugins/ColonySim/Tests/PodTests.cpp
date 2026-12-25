@@ -440,7 +440,7 @@ TEST_CASE("Pods: a launch to a world tile burns 2.25 chemfuel a tile and forms a
     POD_REQUIRE(podStepUntil(sim, EventType::PodsArrived, 2 * kSecondsPerHour, &arrived));
     CHECK(arrived.message == "landed");
     CHECK(podCountOnMap(*sim.otherMap(tile), "ComponentIndustrial") == lying + 6);
-    CHECK(podCountOnMap(*sim.otherMap(tile), "Steel") == 40);  // the caravan's, beside the riders
+    CHECK(podCountOnMap(*sim.otherMap(tile), "Steel") >= 40);  // the caravan's, beside the riders; an old site there may hold more
 }
 
 TEST_CASE("Pods: goods sent to a settlement are a gift, worth goodwill by their market value") {
@@ -470,8 +470,10 @@ TEST_CASE("Pods: goods sent to a settlement are a gift, worth goodwill by their 
     Event arrived;
     POD_REQUIRE(podStepUntil(sim, EventType::PodsArrived, 2 * kSecondsPerHour, &arrived));
     CHECK(arrived.message == "gift");
-    // 400 silver over 40 silver a point.
-    CHECK(sim.trade().goodwill(s.faction) == doctest::Approx(std::min(100.0f, goodwill + 10.0f)));
+    // 400 silver over 40 silver a point, times what they make of silver (docs/design/customs.md).
+    const float worth = static_cast<float>(sim.trade().giftWorth(s.faction, *sim.defs().find("Things", "Silver"), 400)) / 40.0f;
+    CHECK(worth > 0.0f);
+    CHECK(sim.trade().goodwill(s.faction) == doctest::Approx(std::min(100.0f, goodwill + worth)));
     CHECK_FALSE(sim.things().exists(silver));
 }
 

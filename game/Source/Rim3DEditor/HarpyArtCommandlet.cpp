@@ -38,6 +38,7 @@
 #include "SkeletalMeshEditorSubsystem.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+#include "WingWoundShader.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogHarpyArt, Log, All);
 
@@ -50,6 +51,10 @@ namespace
 	constexpr double HarpyArtSeatBehind = 1.36;
 	constexpr double HarpyArtSeatApart = 5.5;
 	constexpr int32 HarpyArtSeatPoints = 24;  // of the skin on each side, whose moves the wings follow
+
+	const TCHAR* const HarpyArtRawName = TEXT("HarpyWings");
+	/** The bodies wings sit on: harpies and the Buteos are women, the Serpentrix are both. */
+	const TCHAR* const HarpyArtBodies[] = {TEXT("CreatorFemale"), TEXT("CreatorFemaleMH"), TEXT("CreatorMale"), TEXT("CreatorMaleMH")};
 
 	bool HarpyArtSave(UObject* Object)
 	{
@@ -109,6 +114,26 @@ namespace
 		Node->Texture = Texture;
 		Node->SamplerType = UMaterialExpressionTextureBase::GetSamplerTypeForTexture(Texture);
 		return Node;
+	}
+
+	/** How hurt the wing at this pixel is (HarpyWingHurtIndex), and the pawn's own number for it. */
+	UMaterialExpression* HarpyArtHurt(UMaterial* Material, UMaterialExpression* Rest)
+	{
+		using namespace HarpyMaterials;
+		return Custom(Material, TEXT("WingHurt"), TEXT("return Rest.x > 0.0 ? float2(Up, Seed) : float2(Down, Seed + 31.0);"), CMOT_Float2, -1300, 1300,
+			{{TEXT("Rest"), Rest}, {TEXT("Up"), Number(Material, TEXT("WingHurtUp"), HarpyWingHurtIndex, -1700, 1200)},
+				{TEXT("Down"), Number(Material, TEXT("WingHurtDown"), HarpyWingHurtIndex + 1, -1700, 1300)},
+				{TEXT("Seed"), Number(Material, TEXT("WingHurtSeed"), HarpyWingHurtSeedIndex, -1700, 1400)}});
+	}
+
+	/** Blood run down the scales or skin of a hurt wing's arm. */
+	UMaterialExpression* HarpyArtArmBlood(UMaterial* Material, UMaterialExpression* Base, UMaterialExpression* Rest)
+	{
+		using namespace HarpyMaterials;
+		return Custom(Material, TEXT("WingArmBlood"), FString(NoiseCode) + TEXT(
+			"float n = H.n(Rest * 0.11 + Hurt.y) * 0.6 + H.n(Rest * 0.5) * 0.3 + H.n(Rest * 2.4) * 0.1;\n"
+			"return lerp(Base, float3(0.13, 0.007, 0.006) * (0.6 + 0.9 * H.n(Rest * 1.1)), 0.9 * smoothstep(0.80 - 0.40 * Hurt.x, 0.86 - 0.40 * Hurt.x, n));"),
+			CMOT_Float3, -200, -600, {{TEXT("Base"), Base}, {TEXT("Rest"), Rest}, {TEXT("Hurt"), HarpyArtHurt(Material, Rest)}});
 	}
 
 	bool HarpyArtFinish(UMaterial* Material)
@@ -208,6 +233,16 @@ namespace
 		UMaterialExpression* Gloss = Number(Material, TEXT("FeatherGloss"), HarpyWingGlossIndex, -1300, 600);
 		UMaterialExpression* Ragged = Number(Material, TEXT("FeatherRagged"), HarpyWingRaggedIndex, -1300, 700);
 		UMaterialExpression* Wet = Number(Material, TEXT("Wetness"), 12, -1300, 800);
+		UMaterialExpression* Chevrons = Number(Material, TEXT("FeatherChevrons"), HarpyWingMoreIndex, -1600, 300);
+		UMaterialExpression* Edges = Number(Material, TEXT("FeatherEdges"), HarpyWingMoreIndex + 1, -1600, 400);
+		UMaterialExpression* Mottle = Number(Material, TEXT("FeatherMottle"), HarpyWingMoreIndex + 2, -1600, 500);
+		UMaterialExpression* Eyes = Number(Material, TEXT("FeatherEyes"), HarpyWingMoreIndex + 3, -1600, 600);
+		UMaterialExpression* Shoulder = Number(Material, TEXT("FeatherShoulder"), HarpyWingMoreIndex + 4, -1600, 700);
+		// x how far out the feather is broken off, y how bloody at its root, z how far (cm) this place is from a gap shot in the wing.
+		UMaterialExpression* Rest = RestPosition(Material, -2100, 1300);
+		UMaterialExpression* Broken = Custom(Material, TEXT("WingFeatherHurt"), FString(WingWoundCode) + TEXT(
+			"return float3(Wound.Feather(Vert.r, Hurt.x, Hurt.y), Wound.Gap(abs(Rest.xy), Vert.r, Hurt.x, Hurt.y));"), CMOT_Float3, -900, 1300,
+			{{TEXT("Vert"), Vertex}, {TEXT("Rest"), Rest}, {TEXT("Hurt"), HarpyArtHurt(Material, Rest)}});
 		auto* Look = Custom(Material, TEXT("HarpyFeatherColour"), FString(NoiseCode) + TEXT(
 			"float v = 1.0 - UV.y; float own = Vert.r;\n"
 			"float3 c = lerp(Main, Tip, saturate((Vert.g + (v - 0.5) * 0.25 - 0.15) / 0.85));\n"
@@ -223,17 +258,47 @@ namespace
 			"  }\n"
 			"  c = lerp(c, Mark, 1.0 - smoothstep(0.22, 0.32, d));\n"
 			"}\n"
+			// The sheet holds eight feathers side by side (tools/harpy/feathers.py). side: how far beside the shaft, in widths of
+			// one feather; edge: 0 at the shaft, 1 where the vane ends at this height.
+			"float cell = floor(UV.x * 8.0);\n"
+			"float side = frac(UV.x * 8.0) - (0.40 + 0.02 * min(cell, 5.0)); float a = abs(side);\n"
+			"float edge = a / max(0.42 * sqrt(saturate((0.985 - v) / 0.45)), 0.02);\n"
+			"if (Chevrons > 0.5) { float t = frac(v * Chevrons - a * Chevrons * 0.22 + own * 0.3); c = lerp(c, Mark, 0.85 * smoothstep(0.54, 0.62, t) * (1.0 - smoothstep(0.86, 0.94, t))); }\n"
+			"if (Mottle > 0.01)\n"
+			"{\n"
+			"  float along = v - a * 0.12;\n"
+			"  c = lerp(c, Mark, Mottle * 0.85 * smoothstep(0.50, 0.62, H.n(float3(UV.x * 40.0, along * 60.0, own * 64.0)) * 0.6 + H.n(float3(UV.x * 110.0, along * 150.0, own * 64.0)) * 0.4));\n"
+			"}\n"
+			"if (Eyes > 0.01)\n"
+			"{\n"
+			"  float e = length(float2(side, (v - 0.80) * 6.0));\n"
+			"  float3 ring = lerp(Mark, c, smoothstep(0.19, 0.25, e));\n"
+			"  ring = lerp(Tip * 1.2, ring, smoothstep(0.12, 0.17, e));\n"
+			"  ring = lerp(Mark * 0.5, ring, smoothstep(0.06, 0.10, e));\n"
+			"  c = lerp(c, ring, Eyes);\n"
+			"}\n"
+			"c = lerp(c, Mark, Shoulder * (1.0 - smoothstep(0.20, 0.36, Vert.g + (own - 0.5) * 0.12)));\n"
+			"c = lerp(c, Tip * 1.25 + 0.07, Edges * 0.85 * max(smoothstep(0.70, 0.92, edge), smoothstep(0.93, 0.965, v)));\n"
 			"float3 tone = own < 0.5 ? lerp(float3(0.62, 0.58, 0.60), 1.0, own * 2.0) : lerp(1.0, float3(1.25, 1.20, 1.20), own * 2.0 - 1.0);\n"
 			"c *= lerp(1.0, tone, 0.75);\n"
 			"c *= Tex.r < 0.62 ? lerp(0.41, 1.0, saturate((Tex.r - 0.25) / 0.37)) : lerp(1.0, 1.47, (Tex.r - 0.62) / 0.38);\n"
 			"c = lerp(c, lerp(Main, float3(0.75, 0.60, 0.50), 0.45), Tex.b * 0.55);\n"
-			"return c * lerp(1.0, 0.6, saturate(Wet));"),
+			"c *= lerp(1.0, 0.6, saturate(Wet));\n"
+			// Blood runs up a hurt feather from its root, and back from where it was shot off.
+			"float b = Broken.y * (1.0 - smoothstep(0.10, 0.62, v + 0.35 * (H.r(float3(floor(UV * float2(9.0, 60.0)), own)) - 0.5)));\n"
+			"b = max(b, Broken.x < 1.5 ? smoothstep(Broken.x - 0.30, Broken.x - 0.08, v) : 0.0);\n"
+			"b = max(b, 1.0 - smoothstep(1.0, 9.0, Broken.z + 9.0 * (H.r(float3(floor(UV * float2(9.0, 40.0)), own)) - 0.4)));\n"
+			"return lerp(c, float3(0.12, 0.006, 0.005) * (0.5 + 0.9 * Tex.r), 0.94 * b);"),
 			CMOT_Float3, -500, -400, {{TEXT("UV"), UV}, {TEXT("Vert"), Vertex}, {TEXT("Tex"), Tex}, {TEXT("Main"), Main}, {TEXT("Tip"), Tip}, {TEXT("Mark"), Mark}, {TEXT("Bands"), Bands},
-				{TEXT("Spots"), Spots}, {TEXT("Fade"), Fade}, {TEXT("Wet"), Wet}});
+				{TEXT("Spots"), Spots}, {TEXT("Fade"), Fade}, {TEXT("Wet"), Wet}, {TEXT("Broken"), Broken}, {TEXT("Chevrons"), Chevrons}, {TEXT("Edges"), Edges}, {TEXT("Mottle"), Mottle},
+				{TEXT("Eyes"), Eyes}, {TEXT("Shoulder"), Shoulder}});
 		Connect(Look, MP_BaseColor);
 		Connect(Custom(Material, TEXT("HarpyFeatherThrough"), TEXT("return Look * 0.18;"), CMOT_Float3, -200, -200, {{TEXT("Look"), Look}}), MP_SubsurfaceColor);
-		Connect(Custom(Material, TEXT("HarpyFeatherShape"), TEXT("return A * (Tex.g > Ragged ? 1.0 : 0.0);"), CMOT_Float1, -500, 100,
-			{{TEXT("A"), Tex, 4}, {TEXT("Tex"), Tex}, {TEXT("Ragged"), Ragged}}), MP_OpacityMask);
+		Connect(Custom(Material, TEXT("HarpyFeatherShape"), TEXT(
+			"float v = 1.0 - UV.y;\n"
+			"float end = Broken.x + 0.05 * sin(UV.x * 47.0 + Broken.x * 90.0) + 0.04 * sin(UV.x * 113.0) + (abs(UV.x - 0.5) < 0.03 ? 0.05 : 0.0);\n"
+			"return A * (Tex.g > (Broken.y > 0.3 || Broken.z < 3.0 ? max(Ragged, 0.42) : Ragged) && v < end && Broken.z > 1.2 * sin(UV.x * 39.0 + UV.y * 17.0) ? 1.0 : 0.0);"), CMOT_Float1, -500, 100,
+			{{TEXT("A"), Tex, 4}, {TEXT("Tex"), Tex}, {TEXT("Ragged"), Ragged}, {TEXT("Broken"), Broken}, {TEXT("UV"), UV}}), MP_OpacityMask);
 		Connect(Custom(Material, TEXT("HarpyFeatherRough"), TEXT("float r = 0.62 - 0.3 * Gloss; return lerp(r, min(r, 0.25), saturate(Wet));"), CMOT_Float1, -500, 300,
 			{{TEXT("Gloss"), Gloss}, {TEXT("Wet"), Wet}}), MP_Roughness);
 		return HarpyArtFinish(Material) ? Material : nullptr;
@@ -248,9 +313,128 @@ namespace
 		{
 			return nullptr;
 		}
-		Connect(Custom(Material, TEXT("HarpyArmColour"), TEXT("return Main * 0.45;"), CMOT_Float3, -400, 0, {{TEXT("Main"), Colour(Material, TEXT("FeatherMain"), HarpyWingMainIndex, -900, 0)}}), MP_BaseColor);
+		Connect(HarpyArtArmBlood(Material, Custom(Material, TEXT("HarpyArmColour"), TEXT("return Main * 0.45;"), CMOT_Float3, -400, 0, {{TEXT("Main"), Colour(Material, TEXT("FeatherMain"), HarpyWingMainIndex, -900, 0)}}),
+			RestPosition(Material, -1700, 300)), MP_BaseColor);
 		Connect(Custom(Material, TEXT("HarpyArmRough"), TEXT("return 0.75;"), CMOT_Float1, -400, 200, {}), MP_Roughness);
 		return HarpyArtFinish(Material) ? Material : nullptr;
+	}
+
+	/** A tile read off the leather wings' texture places: `Across` and `Down` times over them. */
+	UMaterialExpressionTextureSampleParameter2D* HarpyArtTile(UMaterial* Material, const TCHAR* Name, UTexture2D* Texture, float Across, float Down, int32 Y)
+	{
+		auto* Node = HarpyArtSample(Material, Name, Texture, Y);
+		auto* Place = HarpyMaterials::Make<UMaterialExpressionTextureCoordinate>(Material, -1200, Y);
+		Place->UTiling = Across;
+		Place->VTiling = Down;
+		Node->Coordinates.Connect(0, Place);
+		return Node;
+	}
+
+	/** The Serpentrix's wings (docs/design/serpentrix.md, tools/serpentrix/leather_paint.py): 0 the skin between the fingers, 1 the
+	 *  scaled arm and fingers, 2 the claws. The colours are the pawn's, by the same numbers as the feathers': main the scales, tip
+	 *  the skin, mark the light that comes through it. */
+	bool HarpyArtLeather(IAssetTools& Tools, const FString& Folder, UMaterial* (&Out)[3])
+	{
+		using namespace HarpyMaterials;
+		UTexture2D* Wing = HarpyArtTexture(Folder, TEXT("T_LeatherWing"), false, true);
+		UTexture2D* WingBumps = HarpyArtTexture(Folder, TEXT("T_LeatherWing_N"), true, false);
+		UTexture2D* Skin = HarpyArtTexture(Folder, TEXT("T_LeatherSkin"), false, false);
+		UTexture2D* SkinBumps = HarpyArtTexture(Folder, TEXT("T_LeatherSkin_N"), true, false);
+		UTexture2D* Scale = HarpyArtTexture(Folder, TEXT("T_SerpentScale"), false, false);
+		UTexture2D* ScaleBumps = HarpyArtTexture(Folder, TEXT("T_SerpentScale_N"), true, false);
+		if (!Wing || !WingBumps || !Skin || !SkinBumps || !Scale || !ScaleBumps)
+		{
+			return false;
+		}
+		const TCHAR* const ScaleColours = TEXT(
+			"float3 c = Main * lerp(0.62, 1.45, Scale.r) * Scale.b * 1.3;\n"
+			"c *= lerp(0.72, 1.18, smoothstep(0.3, 0.7, H.n(Rest * 0.16)));\n");
+
+		UMaterial* Material = HarpyArtMaterial(Tools, TEXT("M_LeatherSkin"));
+		if (!Material)
+		{
+			return false;
+		}
+		Out[0] = Material;
+		Material->TwoSided = true;
+		Material->SetShadingModel(MSM_TwoSidedFoliage);
+		Material->BlendMode = BLEND_Masked;
+		Material->OpacityMaskClipValue = 0.5f;
+		// The sheet lies over 2.36 m by 1.18 m of wing; its tiles are 8 cm of skin and 12 cm of scales.
+		UMaterialExpression* Sheet = HarpyArtSample(Material, TEXT("Wing"), Wing, -300);
+		UMaterialExpression* Grain = HarpyArtTile(Material, TEXT("Skin"), Skin, 29.5f, 14.75f, -100);
+		UMaterialExpression* Scales = HarpyArtTile(Material, TEXT("Scale"), Scale, 19.67f, 9.83f, 100);
+		UMaterialExpression* Rest = RestPosition(Material, -1700, 300);
+		UMaterialExpression* Main = Colour(Material, TEXT("FeatherMain"), HarpyWingMainIndex, -1300, -900);
+		UMaterialExpression* Tip = Colour(Material, TEXT("FeatherTip"), HarpyWingTipIndex, -1300, -700);
+		UMaterialExpression* Mark = Colour(Material, TEXT("FeatherMark"), HarpyWingMarkIndex, -1300, -500);
+		UMaterialExpression* Gloss = Number(Material, TEXT("FeatherGloss"), HarpyWingGlossIndex, -1300, 900);
+		UMaterialExpression* Wet = Number(Material, TEXT("Wetness"), 12, -1300, 1000);
+		// Thick scales run out from the bones and thin away one by one over the skin, which is finely scaled itself.
+		auto* Cover = Custom(Material, TEXT("LeatherScaled"), TEXT("return smoothstep(0.36, 0.62, Sheet.b + (Scale.r - 0.5) * 0.55);"), CMOT_Float1, -600, 300,
+			{{TEXT("Sheet"), Sheet}, {TEXT("Scale"), Scales}});
+		// A hurt wing's holes and rips, in cm on the sheet: through the skin, only a gash where thick scales lie on a bone.
+		UMaterialExpression* Tear = Custom(Material, TEXT("LeatherTear"), FString(WingWoundCode) + TEXT(
+			"float2 P = UV * float2(236.0, 118.0); float d = Wound.Tear(P, Hurt.x, Hurt.y); return float3(d, Wound.Round(P, d));"),
+			CMOT_Float3, -900, 1300, {{TEXT("UV"), Make<UMaterialExpressionTextureCoordinate>(Material, -1300, 1500)}, {TEXT("Hurt"), HarpyArtHurt(Material, Rest)}});
+		Connect(Custom(Material, TEXT("LeatherColour"), FString(NoiseCode) + ScaleColours + TEXT(
+			"float n = smoothstep(0.38, 0.62, H.n(Rest * 0.045) * 0.6 + H.n(Rest * 0.17) * 0.4);\n"
+			"float3 s = lerp(lerp(Tip * 0.38, Tip * 1.7, n), Tip * 0.25, Sheet.r * 0.75) * (0.55 + 0.5 * Skin.r) * (0.45 + 0.65 * Skin.b) * (0.3 + 1.55 * Scale.b);\n"
+			"c = lerp(s, c, Cover) * lerp(1.0, 0.7, saturate(Wet));\n"
+			"c = lerp(c, float3(0.12, 0.006, 0.005) * (0.4 + 1.1 * Scale.b) * (0.6 + 0.8 * Skin.r), Tear.z * 0.88);\n"
+			"return lerp(c, float3(0.34, 0.035, 0.028) * (0.45 + 0.9 * H.n(Rest * 2.6)), Tear.y);"),
+			CMOT_Float3, -300, -400, {{TEXT("Sheet"), Sheet}, {TEXT("Skin"), Grain}, {TEXT("Scale"), Scales}, {TEXT("Cover"), Cover}, {TEXT("Rest"), Rest}, {TEXT("Main"), Main},
+				{TEXT("Tip"), Tip}, {TEXT("Wet"), Wet}, {TEXT("Tear"), Tear}}), MP_BaseColor);
+		Connect(Custom(Material, TEXT("LeatherThrough"), FString(NoiseCode) + TEXT(
+			"float n = smoothstep(0.38, 0.62, H.n(Rest * 0.045) * 0.6 + H.n(Rest * 0.17) * 0.4);\n"
+			"return lerp(lerp(Mark * 0.55, Mark * 1.25, n), Mark * 0.18, Sheet.r * 0.95) * Sheet.g * 0.55 * (1.0 - Cover) * (0.22 + 1.75 * Scale.b) * (1.0 - 0.85 * max(Tear.y, Tear.z));"),
+			CMOT_Float3, -300, -150, {{TEXT("Sheet"), Sheet}, {TEXT("Scale"), Scales}, {TEXT("Cover"), Cover}, {TEXT("Rest"), Rest}, {TEXT("Mark"), Mark}, {TEXT("Tear"), Tear}}), MP_SubsurfaceColor);
+		Connect(Custom(Material, TEXT("LeatherRough"), TEXT("float r = lerp(0.58 + 0.22 * Skin.r, 0.46, Cover) - 0.2 * Gloss; r = lerp(r, 0.30, max(Tear.y, Tear.z * 0.6)); return lerp(r, min(r, 0.25), saturate(Wet));"), CMOT_Float1, -300, 50,
+			{{TEXT("Skin"), Grain}, {TEXT("Cover"), Cover}, {TEXT("Gloss"), Gloss}, {TEXT("Wet"), Wet}, {TEXT("Tear"), Tear}}), MP_Roughness);
+		Connect(Custom(Material, TEXT("LeatherShine"), TEXT("return lerp(0.25, 0.4, Cover);"), CMOT_Float1, -300, 150, {{TEXT("Cover"), Cover}}), MP_Specular);
+		Connect(Custom(Material, TEXT("LeatherBumps"), TEXT("return normalize(float3(Big.xy + Fine.xy * (1.0 - Cover) + Plate.xy * max(Cover, 0.55), Big.z));"), CMOT_Float3, -300, 300,
+			{{TEXT("Big"), HarpyArtSample(Material, TEXT("WingBumps"), WingBumps, 500)}, {TEXT("Fine"), HarpyArtTile(Material, TEXT("SkinBumps"), SkinBumps, 29.5f, 14.75f, 700)},
+				{TEXT("Plate"), HarpyArtTile(Material, TEXT("ScaleBumps"), ScaleBumps, 19.67f, 9.83f, 900)}, {TEXT("Cover"), Cover}}), MP_Normal);
+		Connect(Custom(Material, TEXT("LeatherWhole"), TEXT("return A * (Tear.x > 0.0 || Cover > 0.6 ? 1.0 : 0.0);"), CMOT_Float1, -300, 500,
+			{{TEXT("A"), Sheet, 4}, {TEXT("Tear"), Tear}, {TEXT("Cover"), Cover}}), MP_OpacityMask);
+		if (!HarpyArtFinish(Material))
+		{
+			return false;
+		}
+
+		Material = HarpyArtMaterial(Tools, TEXT("M_LeatherArm"));
+		if (!Material)
+		{
+			return false;
+		}
+		Out[1] = Material;
+		Scales = HarpyArtSample(Material, TEXT("Scale"), Scale, -300);
+		Rest = RestPosition(Material, -1700, 300);
+		Main = Colour(Material, TEXT("FeatherMain"), HarpyWingMainIndex, -900, -700);
+		Gloss = Number(Material, TEXT("FeatherGloss"), HarpyWingGlossIndex, -900, 500);
+		Wet = Number(Material, TEXT("Wetness"), 12, -900, 600);
+		Connect(HarpyArtArmBlood(Material, Custom(Material, TEXT("LeatherArmColour"), FString(NoiseCode) + ScaleColours + TEXT("return c * lerp(1.0, 0.7, saturate(Wet));"), CMOT_Float3, -400, -400,
+			{{TEXT("Scale"), Scales}, {TEXT("Rest"), Rest}, {TEXT("Main"), Main}, {TEXT("Wet"), Wet}}), Rest), MP_BaseColor);
+		Connect(Custom(Material, TEXT("LeatherArmRough"), TEXT("float r = lerp(0.62, 0.42, Scale.g) - 0.15 * Gloss; return lerp(r, min(r, 0.25), saturate(Wet));"), CMOT_Float1, -400, 0,
+			{{TEXT("Scale"), Scales}, {TEXT("Gloss"), Gloss}, {TEXT("Wet"), Wet}}), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(HarpyArtSample(Material, TEXT("ScaleBumps"), ScaleBumps, 0), TEXT("RGB"), MP_Normal);
+		if (!HarpyArtFinish(Material))
+		{
+			return false;
+		}
+
+		Material = HarpyArtMaterial(Tools, TEXT("M_LeatherClaw"));
+		if (!Material)
+		{
+			return false;
+		}
+		Out[2] = Material;
+		Rest = RestPosition(Material, -1400, 300);
+		Connect(Custom(Material, TEXT("LeatherClawColour"), FString(NoiseCode) + TEXT(
+			"return lerp(float3(0.006, 0.005, 0.004), float3(0.075, 0.058, 0.038), smoothstep(0.25, 0.8, H.n(float3(Rest.xz * 2.2, Rest.y * 0.6)) * 0.7 + H.n(Rest * 6.0) * 0.3));"),
+			CMOT_Float3, -400, -200, {{TEXT("Rest"), Rest}}), MP_BaseColor);
+		Connect(Custom(Material, TEXT("LeatherClawRough"), FString(NoiseCode) + TEXT("return lerp(0.24, 0.46, H.n(Rest * 3.0));"), CMOT_Float1, -400, 0, {{TEXT("Rest"), Rest}}), MP_Roughness);
+		return HarpyArtFinish(Material);
 	}
 
 	UObject* HarpyArtImport(IAssetTools& Tools, const FString& Fbx, const TCHAR* Name, USkeleton* Skeleton)
@@ -368,6 +552,69 @@ namespace
 		UE_LOG(LogHarpyArt, Display, TEXT("%s: wings at %s, %d sliders move them"), *Name, *Out.Root.ToString(), Out.Sliders.Num());
 		return true;
 	}
+
+	/** The mesh's other levels of detail and from how large on the screen each is used. */
+	bool HarpyArtLods(USkeletalMesh* Wings, const FString& Folder, const TCHAR* Name)
+	{
+		bool bGood = true;
+		for (int32 Lod = 1; Lod < static_cast<int32>(UE_ARRAY_COUNT(HarpyArtScreen)); ++Lod)
+		{
+			if (USkeletalMeshEditorSubsystem::ImportLOD(Wings, Lod, Folder / FString::Printf(TEXT("%s_LOD%d.fbx"), Name, Lod)) != Lod)
+			{
+				UE_LOG(LogHarpyArt, Error, TEXT("%s: level of detail %d did not import"), Name, Lod);
+				bGood = false;
+				break;
+			}
+		}
+		for (int32 Lod = 0; Lod < Wings->GetLODNum() && Lod < static_cast<int32>(UE_ARRAY_COUNT(HarpyArtScreen)); ++Lod)
+		{
+			if (FSkeletalMeshLODInfo* Info = Wings->GetLODInfo(Lod))
+			{
+				Info->ScreenSize.Default = HarpyArtScreen[Lod];
+			}
+		}
+		return bGood;
+	}
+
+	/** Puts the wings' places on every body on the mesh; how many bodies have one. */
+	int32 HarpyArtSeats(USkeletalMesh* Wings)
+	{
+		UHarpyWingSeats* Seats = NewObject<UHarpyWingSeats>(Wings);
+		for (const TCHAR* Body : HarpyArtBodies)
+		{
+			FHarpyWingSeat Seat;
+			if (HarpyArtSeat(Body, Seat))
+			{
+				Seats->Seats.Add(Seat);
+			}
+		}
+		Wings->AddAssetUserData(Seats);
+		return Seats->Seats.Num();
+	}
+
+	/** The leather wings, from their own folder. */
+	bool HarpyArtLeatherWings(IAssetTools& Tools)
+	{
+		const FString Raw = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/raw/serpentrix"));
+		UMaterial* Look[3] = {};
+		USkeletalMesh* Wings = HarpyArtLeather(Tools, Raw, Look) ? Cast<USkeletalMesh>(HarpyArtImport(Tools, Raw / TEXT("LeatherWings.fbx"), LeatherWingsName, nullptr)) : nullptr;
+		if (!Wings || !Wings->GetSkeleton())
+		{
+			UE_LOG(LogHarpyArt, Error, TEXT("The leather wings did not come in from %s (tools/serpentrix makes them, docs/design/serpentrix.md)"), *Raw);
+			return false;
+		}
+		bool bGood = HarpyArtLods(Wings, Raw, TEXT("LeatherWings"));
+		for (FSkeletalMaterial& Slot : Wings->GetMaterials())
+		{
+			const FString Name = Slot.MaterialSlotName.ToString();
+			Slot.MaterialInterface = Name.Contains(TEXT("Claw")) ? Look[2] : (Name.Contains(TEXT("Arm")) ? Look[1] : Look[0]);
+		}
+		const int32 Seated = HarpyArtSeats(Wings);
+		Wings->PostEditChange();
+		bGood &= Seated == static_cast<int32>(UE_ARRAY_COUNT(HarpyArtBodies)) && HarpyArtSave(Wings->GetSkeleton()) && HarpyArtSave(Wings);
+		UE_LOG(LogHarpyArt, Display, TEXT("Leather wings: %d levels of detail, seats on %d bodies, %s"), Wings->GetLODNum(), Seated, bGood ? TEXT("done") : TEXT("with problems"));
+		return bGood;
+	}
 }
 
 UHarpyArtCommandlet::UHarpyArtCommandlet()
@@ -393,42 +640,18 @@ int32 UHarpyArtCommandlet::Main(const FString& Params)
 	bGood &= HarpyArtTalons(Tools);
 	UMaterial* Feathers = HarpyArtFeathers(Tools, Raw);
 	UMaterial* Arm = HarpyArtArm(Tools);
-	USkeletalMesh* Wings = Cast<USkeletalMesh>(HarpyArtImport(Tools, Raw / TEXT("HarpyWings.fbx"), HarpyWingsName, nullptr));
+	USkeletalMesh* Wings = Cast<USkeletalMesh>(HarpyArtImport(Tools, Raw / HarpyArtRawName + TEXT(".fbx"), HarpyWingsName, nullptr));
 	if (!Wings || !Wings->GetSkeleton() || !Feathers || !Arm)
 	{
 		UE_LOG(LogHarpyArt, Error, TEXT("The wings did not come in"));
 		return 1;
 	}
-	for (int32 Lod = 1; Lod < static_cast<int32>(UE_ARRAY_COUNT(HarpyArtScreen)); ++Lod)
-	{
-		if (USkeletalMeshEditorSubsystem::ImportLOD(Wings, Lod, Raw / FString::Printf(TEXT("HarpyWings_LOD%d.fbx"), Lod)) != Lod)
-		{
-			UE_LOG(LogHarpyArt, Error, TEXT("Wings: level of detail %d did not import"), Lod);
-			bGood = false;
-			break;
-		}
-	}
-	for (int32 Lod = 0; Lod < Wings->GetLODNum() && Lod < static_cast<int32>(UE_ARRAY_COUNT(HarpyArtScreen)); ++Lod)
-	{
-		if (FSkeletalMeshLODInfo* Info = Wings->GetLODInfo(Lod))
-		{
-			Info->ScreenSize.Default = HarpyArtScreen[Lod];
-		}
-	}
+	bGood &= HarpyArtLods(Wings, Raw, HarpyArtRawName);
 	for (FSkeletalMaterial& Slot : Wings->GetMaterials())
 	{
 		Slot.MaterialInterface = Slot.MaterialSlotName.ToString().Contains(TEXT("Arm")) ? Arm : Feathers;
 	}
-	UHarpyWingSeats* Seats = NewObject<UHarpyWingSeats>(Wings);
-	for (const TCHAR* Body : {TEXT("CreatorFemale"), TEXT("CreatorFemaleMH")})
-	{
-		FHarpyWingSeat Seat;
-		if (HarpyArtSeat(Body, Seat))
-		{
-			Seats->Seats.Add(Seat);
-		}
-	}
-	Wings->AddAssetUserData(Seats);
+	const int32 Seated = HarpyArtSeats(Wings);
 	UAnimSequence* Fold = Cast<UAnimSequence>(HarpyArtImport(Tools, Raw / TEXT("HarpyWings_Fold.fbx"), HarpyFoldName, Wings->GetSkeleton()));
 	if (!Fold || FMath::Abs(Fold->GetPlayLength() - HarpyWingsTight) > 0.1f)
 	{
@@ -437,8 +660,9 @@ int32 UHarpyArtCommandlet::Main(const FString& Params)
 	}
 	Wings->PostEditChange();
 	bGood &= HarpyArtSave(Wings->GetSkeleton()) && HarpyArtSave(Wings) && Fold && HarpyArtSave(Fold);
-	bGood &= Seats->Seats.Num() >= 2;
-	UE_LOG(LogHarpyArt, Display, TEXT("Harpy: %d levels of detail, %d sliders, seats on %d bodies, %s"), Wings->GetLODNum(), Wings->GetMorphTargets().Num(), Seats->Seats.Num(),
+	bGood &= Seated == static_cast<int32>(UE_ARRAY_COUNT(HarpyArtBodies));
+	bGood &= HarpyArtLeatherWings(Tools);
+	UE_LOG(LogHarpyArt, Display, TEXT("Harpy: %d levels of detail, %d sliders, seats on %d bodies, %s"), Wings->GetLODNum(), Wings->GetMorphTargets().Num(), Seated,
 		bGood ? TEXT("done") : TEXT("with problems"));
 	return bGood ? 0 : 1;
 }

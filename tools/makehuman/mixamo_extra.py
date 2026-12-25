@@ -20,6 +20,8 @@ DST = os.path.join(ROOT, "game", "Saved", "Mocap", "Mixamo")
 # Name (the FBX's file name) -> category, the folder under Animations/Mixamo/ the clip lands in.
 CATEGORIES = {
     "LeadJab": "Fighting", "CrossPunch": "Fighting", "HookPunch": "Fighting",
+    # sneed 2026-12-14: the Lead Jab with its feet planted (tools/makehuman/inplace_clip.py, art step mixamo-inplace).
+    "LeadJabInPlace": "Fighting",
     "KnifeStabLow": "Fighting", "SpearStabLow": "Fighting", "OneHandHackLow": "Fighting",
     "TwoHandHackLow": "Fighting", "UnarmedStomp": "Fighting",
     # sneed 2026-11-23: a boxer's guard for blocking with bare fists (Mixamo "Center Block"), and "Body Block" spare.

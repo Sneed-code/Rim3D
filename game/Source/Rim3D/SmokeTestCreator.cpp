@@ -55,7 +55,7 @@
 
 namespace
 {
-	enum class ECreatorKind : int32 { Baseline, Imp, Orcoid, Beast, Drow, Harpy, Panther, Wolf, Delver, Ashborn, Warbred, Frostkin };
+	enum class ECreatorKind : int32 { Baseline, Imp, Orcoid, Beast, Drow, Harpy, Panther, Wolf, Delver, Ashborn, Warbred, Frostkin, Serpentrix, Buteos };
 	// Drow skin: a range of its own, from a light ash violet through slate and midnight purple to obsidian (the slider
 	// picks along it).
 	const FLinearColor CreatorDrowSkins[] = {FLinearColor(0.47f, 0.43f, 0.52f), FLinearColor(0.34f, 0.30f, 0.40f), FLinearColor(0.25f, 0.20f, 0.32f),
@@ -316,7 +316,7 @@ namespace
 	const char* const CreatorLiveEmotions[] = {"off", "neutral", "happiness", "anger", "sadness", "contempt", "surprise", "fear", "disgust"};
 	enum { CreatorUnitEyeLeftClosure = 0, CreatorUnitEyeRightClosure = 3,
 		CreatorUnitMouthOpen = 20, CreatorUnitMouthPursing = 24 };
-	const char* const CreatorKindNames[] = {"Baseline", "Imp", "Orcoid", "Beast-Strain (cat)", "Drow", "Harpy (women)", "Panther-kin", "Wolf-kin", "Delver", "Ashborn", "Warbred", "Frostkin"};
+	const char* const CreatorKindNames[] = {"Baseline", "Imp", "Orcoid", "Beast-Strain (cat)", "Drow", "Harpy (women)", "Panther-kin", "Wolf-kin", "Delver", "Ashborn", "Warbred", "Frostkin", "Serpentrix", "Buteos (women)"};
 
 	/**
 	 * Face and body variety (sneed 2026-11-25, widened 2026-11-26: "all the diversity of body faces types etc so we have
@@ -1080,18 +1080,41 @@ namespace
 		}
 	}
 
+	/** No male harpies (sneed 2026-12-23), nor Buteos, who are the same. */
+	bool CreatorWomenOnly(ECreatorKind Kind)
+	{
+		return Kind == ECreatorKind::Harpy || Kind == ECreatorKind::Buteos;
+	}
+
+	FLinearColor CreatorNaturalHair(const FCreatorPerson& P)
+	{
+		return FLinearColor(P.Hair[0], P.Hair[1], P.Hair[2]);
+	}
+
 	/** A kind's look on top of the person's gender: the inhuman parts, a build and a skin colour. Body sliders reset. */
 	void CreatorSetKind(FCreatorPerson& P, ECreatorKind Kind)
 	{
-		Kind = Kind == ECreatorKind::Harpy && !P.bFemale ? ECreatorKind::Baseline : Kind;  // no male harpies (sneed 2026-12-23)
+		Kind = CreatorWomenOnly(Kind) && !P.bFemale ? ECreatorKind::Baseline : Kind;
 		P.Kind = Kind;
-		P.Harpy.bOn = Kind == ECreatorKind::Harpy;
-		const int32 Animal = Kind == ECreatorKind::Panther ? 1 : (Kind == ECreatorKind::Wolf ? 2 : 0);
+		const int32 Animal = Kind == ECreatorKind::Panther ? 1 : (Kind == ECreatorKind::Wolf ? 2 : (Kind == ECreatorKind::Serpentrix ? KinSerpentrix : 0));
 		if (Animal != P.Kin.Kin)
 		{
 			P.Kin = Animal > 0 ? KinColouring(Animal, 0) : FKinLook();
 			P.HairStyle = Animal > 0 ? 0 : -1;  // the coat is its hair; the styles can still be picked
 		}
+		if (Kind == ECreatorKind::Serpentrix)
+		{
+			P.Harpy = LeatherWingsFor(P.Kin, 0);
+		}
+		else if (Kind == ECreatorKind::Buteos)
+		{
+			P.Harpy = ButeosRandomLook(0, CreatorNaturalHair(P));
+		}
+		else if (Kind == ECreatorKind::Harpy && !P.Harpy.HasBirdLegs())
+		{
+			P.Harpy = HarpyRandomLook(0, CreatorNaturalHair(P));
+		}
+		P.Harpy.bOn = Kind == ECreatorKind::Harpy || Kind == ECreatorKind::Buteos || Kind == ECreatorKind::Serpentrix;
 		P.LegLength = P.ArmLength = 1.0f;
 		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
 		{
@@ -1143,7 +1166,7 @@ namespace
 			P.Iris[0] = 0.85f, P.Iris[1] = 0.05f, P.Iris[2] = 0.04f;
 			P.IrisStrength = 1.0f;
 		}
-		else if (Kind == ECreatorKind::Harpy)
+		else if (CreatorWomenOnly(Kind))
 		{
 			P.Muscle = 0.4f;
 		}
@@ -1375,7 +1398,7 @@ namespace
 		const float EarKeep = P.EarCover == 2 ? 0.0f : (P.EarCover == 1 ? 0.35f : 1.0f);
 		Set(TEXT("ImpEars"), P.ImpEars * EarKeep);
 		Set(TEXT("ElfEars"), P.ElfEars * EarKeep);
-		const bool bHarpy = P.Harpy.bOn && P.bFemale;
+		const bool bHarpy = P.Harpy.bOn && (P.bFemale || !P.Harpy.bBirdLegs);  // a bird's legs are made on the woman; wings sit on anyone
 		Set(TEXT("HarpyEars"), bHarpy ? P.Harpy.Ears * EarKeep : 0.0f);
 		Set(TEXT("ImpFace"), P.ImpFace);
 		Set(TEXT("OrcFace"), P.OrcFace);
@@ -1384,13 +1407,17 @@ namespace
 		// share one whole between them, and the sliders that raise or lower the top of the head (face length, forehead,
 		// brow ridge: each about 2 cm at full) add up to at most CreatorSkullBudget of one slider's worth either way.
 		const float EthSum = P.EthAfrican + P.EthAsian;
-		const float EthScale = EthSum > 1.0f ? 1.0f / EthSum : 1.0f;
+		// A person's face sliders and peoples' faces are made for a person's head: on an animal's they drag its brow and jaw out of
+		// place. It has sliders of its own (KinSliders).
+		const bool bOwnFace = P.Kin.Kin <= 0;
+		const float EthScale = !bOwnFace ? 0.0f : EthSum > 1.0f ? 1.0f / EthSum : 1.0f;
 		Set(TEXT("EthAfrican"), P.EthAfrican * EthScale);
 		Set(TEXT("EthAsian"), P.EthAsian * EthScale);
 		float Skull[CreatorFaceShapeCount];
 		CreatorSkullLimited(P.FaceShape, Skull);
 		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 		{
+			Skull[f] = bOwnFace || CreatorFaceShapes[f].bBody ? Skull[f] : 0.0f;
 			Set(*(FString(CreatorFaceShapes[f].Morph) + TEXT("Lo")), -Skull[f]);
 			Set(*(FString(CreatorFaceShapes[f].Morph) + TEXT("Hi")), Skull[f]);
 		}
@@ -1421,7 +1448,7 @@ namespace
 			Pose.foot *= Reach.Foot;
 			Pose.finger = Reach.Finger;
 			Anim->SetBodyPose(Pose);
-			Anim->SetLimbLengths(P.LegLength, bHarpy ? P.Harpy.Shin : 1.0f, P.ArmLength * Reach.ArmLength);
+			Anim->SetLimbLengths(P.LegLength, bHarpy && P.Harpy.bBirdLegs ? P.Harpy.Shin : 1.0f, P.ArmLength * Reach.ArmLength);
 		}
 		Set(TEXT("GenitalLarge"), P.Genital);
 		Set(TEXT("GenitalSmall"), -P.Genital);
@@ -1499,10 +1526,11 @@ namespace
 		for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels && bArkit && !bLiveFace; ++c)
 		{
 			const float Amount = FMath::Clamp(FMath::Min(Curves[c], 1.0f) * Arkit.Gain[c], 0.0f, Arkit.MaxDirect);
-			Mesh->SetMorphTarget(Arkit.Direct[c], Amount, false);
+			const float Reach = KinLidReach(P.Kin, Pawn.GetKinHeadWeight(), Arkit.Direct[c]);
+			Mesh->SetMorphTarget(Arkit.Direct[c], Amount * Reach, false);
 			if (const FName Unit = KinFaceUnit(P.Kin.Kin, Arkit.Direct[c]); !Unit.IsNone())
 			{
-				Mesh->SetMorphTarget(Unit, Amount * Pawn.GetKinHeadWeight(), false);
+				Mesh->SetMorphTarget(Unit, Amount * Reach * Pawn.GetKinHeadWeight(), false);
 			}
 		}
 		if (bKin && !bLiveFace)
@@ -1662,9 +1690,10 @@ namespace
 				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
 				const float KinInner[3] = {P.Kin.EyesInner.R, P.Kin.EyesInner.G, P.Kin.EyesInner.B};
 				Dynamic->SetScalarParameterValue(TEXT("KinEye"), bKin ? 1.0f : 0.0f);
-				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), bKin ? 1.95f : 1.0f);
+				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), !bKin ? 1.0f : Animal.bPersonFace ? 1.24f : 1.95f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeDepth"), bKin ? 0.25f : 0.6f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeBulge"), bKin ? 0.2f : 0.35f);
+				Dynamic->SetScalarParameterValue(TEXT("KinEyeWhite"), bKin && Animal.bPersonFace ? 1.0f : 0.0f);
 				Dynamic->SetScalarParameterValue(TEXT("KinEyeLean"), bKin ? 0.10f : 0.0f);
 				Dynamic->SetVectorParameterValue(TEXT("KinEyesInner"), Linear(KinInner));
 				Dynamic->SetVectorParameterValue(TEXT("KinPupil"), FLinearColor(Animal.PupilHeight, Animal.PupilWidth, Animal.PupilNight));
@@ -1841,13 +1870,22 @@ namespace
 		}
 	}
 
+	/** Leather wings take the colours of the scales beside them. */
+	void CreatorMatchWings(FCreatorPerson& P)
+	{
+		if (P.Harpy.bOn && P.Harpy.bLeather)
+		{
+			P.Harpy = LeatherWingsFor(P.Kin, 0);
+		}
+	}
+
 	/** Gender: the person's base (the woman's or the man's); its kind and sliders stay. */
 	void CreatorSetGender(FCreatorPerson& P, bool bFemale, USimPawnSubsystem& Pawns)
 	{
 		P.bFemale = bFemale;
 		P.HairStyle = -1;
-		P.Harpy.bOn = P.Harpy.bOn && bFemale;
-		P.Kind = P.Kind == ECreatorKind::Harpy && !bFemale ? ECreatorKind::Baseline : P.Kind;
+		P.Harpy.bOn = P.Harpy.bOn && (bFemale || !P.Harpy.bBirdLegs) && (bFemale || P.Kind != ECreatorKind::Buteos);
+		P.Kind = CreatorWomenOnly(P.Kind) && !bFemale ? ECreatorKind::Baseline : P.Kind;
 		P.Looks.bFemale = bFemale;
 		P.Looks.MakeHuman = bFemale ? TEXT("CreatorFemale") : TEXT("CreatorMale");
 		Pawns.SetLooksOverride(P.Thing, P.Looks);
@@ -2744,7 +2782,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						}
 						if (ImGui::RadioButton(CreatorKindNames[k], static_cast<int32>(P.Kind) == k))
 						{
-							if (static_cast<ECreatorKind>(k) == ECreatorKind::Harpy && !P.bFemale)
+							if (CreatorWomenOnly(static_cast<ECreatorKind>(k)) && !P.bFemale)
 							{
 								CreatorSetGender(P, true, *Pawns);
 								++State->BaseSwitches;
@@ -2785,19 +2823,40 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 					}
 					if (P.Harpy.bOn)
 					{
-						ImGui::SeparatorText("Harpy");
-						if (ImGui::Button("Another harpy"))
+						ImGui::SeparatorText("Wings");
+						if (ImGui::Button("Others"))
 						{
-							P.Harpy = HarpyRandomLook(FMath::Rand());
+							P.Harpy = P.Harpy.bLeather ? LeatherWingsFor(P.Kin, FMath::Rand()) : (P.Harpy.bBirdLegs ? HarpyRandomLook(FMath::Rand(), CreatorNaturalHair(P)) : ButeosRandomLook(FMath::Rand(), CreatorNaturalHair(P)));
 							P.Harpy.bOn = true;
+						}
+						if (!P.Harpy.bLeather)
+						{
+							ImGui::SameLine();
+							if (ImGui::Button("Feathers like the hair"))
+							{
+								HarpyFeathersLikeHair(P.Harpy, CreatorNaturalHair(P), FMath::Rand());
+							}
+						}
+						ImGui::Checkbox("Scaled leather wings", &P.Harpy.bLeather);
+						if (P.bFemale)
+						{
+							ImGui::Checkbox("A bird's legs and talons", &P.Harpy.bBirdLegs);
 						}
 						for (const FHarpySlider& Slider : HarpySliders)
 						{
+							if (!HarpyShows(P.Harpy, Slider.Part))
+							{
+								continue;
+							}
 							ImGui::SliderFloat(TCHAR_TO_UTF8(Slider.Label), &(P.Harpy.*Slider.Value), Slider.Min, Slider.Max, "%.2f");
 						}
 						for (const FHarpyColour& Colour : HarpyColours)
 						{
-							ImGui::ColorEdit3(TCHAR_TO_UTF8(Colour.Label), &(P.Harpy.*Colour.Value).R);
+							if (!HarpyShows(P.Harpy, Colour.Part))
+							{
+								continue;
+							}
+							ImGui::ColorEdit3(TCHAR_TO_UTF8(P.Harpy.bLeather && Colour.LeatherLabel ? Colour.LeatherLabel : Colour.Label), &(P.Harpy.*Colour.Value).R);
 						}
 					}
 					if (P.Kin.Kin > 0)
@@ -2811,15 +2870,31 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 							}
 							if (ImGui::Button(TCHAR_TO_UTF8(KinColouringLabel(P.Kin.Kin, Coat))))
 							{
-								P.Kin = KinColouring(P.Kin.Kin, Coat);
+								P.Kin = KinWithFace(KinColouring(P.Kin.Kin, Coat), P.Kin);
+								CreatorMatchWings(P);
 							}
 						}
 						if (ImGui::Button("Another coat"))
 						{
-							P.Kin = KinRandomLook(P.Kin.Kin, FMath::Rand());
+							P.Kin = KinWithFace(KinRandomLook(P.Kin.Kin, FMath::Rand()), P.Kin);
+							CreatorMatchWings(P);
+						}
+						ImGui::SameLine();
+						if (ImGui::Button("Another face"))
+						{
+							KinRollFace(P.Kin, FMath::Rand());
+						}
+						ImGui::SameLine();
+						if (ImGui::Button("The usual face"))
+						{
+							P.Kin = KinWithFace(P.Kin, FKinLook());
 						}
 						for (const FKinSlider& Slider : KinSliders)
 						{
+							if (!KinSliderShows(P.Kin.Kin, Slider))
+							{
+								continue;
+							}
 							ImGui::SliderFloat(TCHAR_TO_UTF8(Slider.Label), &(P.Kin.*Slider.Value), Slider.Min, Slider.Max, "%.2f");
 						}
 						for (const FKinColour& Colour : KinColours)
@@ -3299,7 +3374,7 @@ namespace
 			FRandomStream Random(Seed);
 			CreatorRandomize(Person, Random);
 		}
-		Person.Harpy = HarpyRandomLook(Seed);  // the harpy she would be; only a look that says harpy=1 turns it on
+		Person.Harpy = HarpyRandomLook(Seed, CreatorNaturalHair(Person));  // the harpy she would be; only a look that says harpy=1 turns it on
 		Person.Looks.bFemale = bFemale;
 		Person.Looks.MakeHuman = bFemale ? TEXT("CreatorFemale") : TEXT("CreatorMale");
 		return Person;
@@ -3423,17 +3498,6 @@ namespace
 		}
 		P.LegLength = FMath::Clamp(Look.Get(TEXT("legLength"), P.LegLength), 0.9f, 1.15f);
 		P.ArmLength = FMath::Clamp(Look.Get(TEXT("armLength"), P.ArmLength), 0.9f, 1.12f);
-		P.Harpy.bOn = P.bFemale && Look.Get(TEXT("harpy"), 0.0f) > 0.5f;
-		for (const FHarpySlider& Slider : HarpySliders)
-		{
-			P.Harpy.*Slider.Value = FMath::Clamp(Look.Get(Slider.Key, P.Harpy.*Slider.Value), Slider.Min, Slider.Max);
-		}
-		for (const FHarpyColour& Colour : HarpyColours)
-		{
-			FLinearColor& Value = P.Harpy.*Colour.Value;
-			const FString Key(Colour.Key);
-			Value = FLinearColor(Look.Get(*(Key + TEXT("R")), Value.R), Look.Get(*(Key + TEXT("G")), Value.G), Look.Get(*(Key + TEXT("B")), Value.B));
-		}
 		const int32 Animal = FMath::Clamp(FMath::RoundToInt(Look.Get(TEXT("kin"), 0.0f)), 0, KinCount - 1);
 		P.Kin = Animal > 0 ? KinRandomLook(Animal, Look.Seed) : FKinLook();  // the coat this person would have, unless the look says otherwise
 		if (Animal > 0)
@@ -3450,13 +3514,31 @@ namespace
 			}
 			P.HairStyle = 0;  // the coat is its hair, unless the look picks a style (below)
 		}
+		// Wings: a harpy's with her legs and ears when nothing else is said; a bird's or leather ones on a person's own feet, on men too.
+		const bool bLeather = Look.Get(HarpyLeatherKey, 0.0f) > 0.5f;
+		const bool bBirdLegs = Look.Get(HarpyLegsKey, bLeather ? 0.0f : 1.0f) > 0.5f;
+		P.Hair[0] = Look.Get(TEXT("hairR"), P.Hair[0]);  // before the wings: feathers go by it
+		P.Hair[1] = Look.Get(TEXT("hairG"), P.Hair[1]);
+		P.Hair[2] = Look.Get(TEXT("hairB"), P.Hair[2]);
+		const FLinearColor Natural(P.Hair[0], P.Hair[1], P.Hair[2]);
+		P.Harpy = bLeather ? LeatherWingsFor(P.Kin, Look.Seed) : (bBirdLegs ? HarpyRandomLook(Look.Seed, Natural) : ButeosRandomLook(Look.Seed, Natural));
+		P.Harpy.bLeather = bLeather;
+		P.Harpy.bBirdLegs = bBirdLegs;
+		P.Harpy.bOn = (P.bFemale || !bBirdLegs) && Look.Get(TEXT("harpy"), 0.0f) > 0.5f;
+		for (const FHarpySlider& Slider : HarpySliders)
+		{
+			P.Harpy.*Slider.Value = FMath::Clamp(Look.Get(Slider.Key, P.Harpy.*Slider.Value), Slider.Min, Slider.Max);
+		}
+		for (const FHarpyColour& Colour : HarpyColours)
+		{
+			FLinearColor& Value = P.Harpy.*Colour.Value;
+			const FString Key(Colour.Key);
+			Value = FLinearColor(Look.Get(*(Key + TEXT("R")), Value.R), Look.Get(*(Key + TEXT("G")), Value.G), Look.Get(*(Key + TEXT("B")), Value.B));
+		}
 		P.Ethnicity = FMath::RoundToInt(Look.Get(TEXT("ethnicity"), static_cast<float>(P.Ethnicity)));
 		P.EthAfrican = FMath::Clamp(Look.Get(TEXT("ethAfrican"), P.EthAfrican), 0.0f, 1.0f);
 		P.EthAsian = FMath::Clamp(Look.Get(TEXT("ethAsian"), P.EthAsian), 0.0f, 1.0f);
 		P.HairStyle = FMath::RoundToInt(Look.Get(TEXT("hairStyle"), static_cast<float>(P.HairStyle)));
-		P.Hair[0] = Look.Get(TEXT("hairR"), P.Hair[0]);
-		P.Hair[1] = Look.Get(TEXT("hairG"), P.Hair[1]);
-		P.Hair[2] = Look.Get(TEXT("hairB"), P.Hair[2]);
 		P.HairOmbre = FMath::Clamp(Look.Get(TEXT("hairOmbre"), P.HairOmbre), 0.0f, 1.0f);
 		P.HairStreaks = FMath::Clamp(Look.Get(TEXT("hairStreaks"), P.HairStreaks), 0.0f, 1.0f);
 		P.bHairDyed = Look.Get(TEXT("dye"), 0.0f) > 0.5f;
@@ -3656,6 +3738,8 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("legLength"), P.LegLength);
 	Keep(TEXT("armLength"), P.ArmLength);
 	Keep(TEXT("harpy"), P.Harpy.bOn ? 1.0f : 0.0f);
+	Keep(HarpyLegsKey, P.Harpy.bBirdLegs ? 1.0f : 0.0f);
+	Keep(HarpyLeatherKey, P.Harpy.bLeather ? 1.0f : 0.0f);
 	for (const FHarpySlider& Slider : HarpySliders)
 	{
 		Keep(Slider.Key, P.Harpy.*Slider.Value);
@@ -3874,6 +3958,18 @@ FString CreatorPeople::FaceShapeKey(int32 Index)
 void CreatorPeople::RandomFace(FLook& Look)
 {
 	FCreatorPerson P = CreatorLookPerson(Look);
+	if (P.Kin.Kin > 0)  // an animal's head has sliders of its own
+	{
+		KinRollFace(P.Kin, FMath::RandRange(1, 0x7ffffff));
+		for (const FKinSlider& Slider : KinSliders)
+		{
+			if (Slider.Shape)
+			{
+				Look.Values.Add(Slider.Key, P.Kin.*Slider.Value);
+			}
+		}
+		return;
+	}
 	CreatorRandomFace(P, []() { return FMath::FRand(); }, true, false);
 	for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 	{

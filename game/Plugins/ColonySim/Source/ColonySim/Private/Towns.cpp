@@ -25,7 +25,8 @@ namespace {
 constexpr const char* kTownSiteKindNames[] = {"Seat",     "Housing",  "Barracks", "Mess",        "Clinic",
                                               "Storage",  "ColdStore", "Workshop", "Lab",        "Refinery",
                                               "Power",    "Barn",     "Hydroponics", "Trade",    "Gate",
-                                              "Tower",    "Recreation", "Field",   "Square",     "Yard"};
+                                              "Tower",    "Recreation", "Field",   "Square",     "Yard",     "Shed",
+                                              "Landing"};
 static_assert(sizeof(kTownSiteKindNames) / sizeof(kTownSiteKindNames[0]) == static_cast<size_t>(TownSiteKind::Count),
               "a name for every site kind");
 constexpr const char* kTownRoleNames[] = {"Leader", "Trader", "Guard", "Doctor", "Cook", "Farmer", "Crafter", "Hauler"};
@@ -82,7 +83,7 @@ constexpr double kTownSecondsPerHour = static_cast<double>(kSecondsPerHour);
 constexpr int kTownStartPlantings = 8;
 
 bool townIsBuilding(const TownSite& s) {
-    return s.kind != TownSiteKind::Field && s.kind != TownSiteKind::Square && s.kind != TownSiteKind::Yard;
+    return s.kind != TownSiteKind::Field && s.kind != TownSiteKind::Square && s.kind != TownSiteKind::Yard && s.kind != TownSiteKind::Landing;
 }
 
 }  // namespace
@@ -140,6 +141,11 @@ bool townTaskFromName(const std::string& name, TownTask& out) {
 
 TownRules TownRules::read(const DefDatabase& defs) {
     TownRules r;
+    if (const Def* life = defs.find("Rules", "TownLife")) {
+        for (const std::string& style : life->keys("hoursLater")) {
+            r.hoursLater[style] = static_cast<int>(life->integer(("hoursLater." + style).c_str(), 0));
+        }
+    }
     if (const Def* need = defs.find("Rules", "NeedRules")) {
         r.foodPerDay = need->number("food.defaultFoodPerDay", r.foodPerDay);
         r.foodSeekBelow = need->number("food.seekBelow", r.foodSeekBelow);
@@ -238,6 +244,36 @@ TownRules TownRules::read(const DefDatabase& defs) {
         }
         r.presets[name] = p;
     }
+    // The buildings every people has, by purpose (TownPurposes def, laid out by TownGen.cpp): presets of the name "tp_<id>".
+    if (const Def* shared = defs.find("Rules", "TownPurposes")) {
+        for (size_t i = 0; i < shared->count("purposes"); ++i) {
+            const std::string at = "purposes." + std::to_string(i) + ".";
+            const std::string preset = "tp_" + shared->text((at + "id").c_str());
+            TownPresetInfo p;
+            if (!townSiteKindFromName(shared->text((at + "kind").c_str()), p.kind)) {
+                continue;
+            }
+            p.beds = std::max(0, static_cast<int>(shared->integer((at + "beds").c_str(), 0)));
+            p.guardPosts = std::max(0, static_cast<int>(shared->integer((at + "guardPosts").c_str(), 0)));
+            p.open = shared->flag((at + "open").c_str());
+            p.buildWork = static_cast<float>(std::max(0.0, shared->number((at + "buildWork").c_str(), 9000.0)));
+            p.buildCost["WoodLog"] = static_cast<int>(shared->integer((at + "wood").c_str(), 150));
+            if (const int steel = static_cast<int>(shared->integer((at + "steel").c_str(), 0)); steel > 0) {
+                p.buildCost["Steel"] = steel;
+            }
+            for (size_t k = 0; k < shared->count((at + "orders").c_str()); ++k) {
+                const std::string line = at + "orders." + std::to_string(k) + ".";
+                TownOrder o;
+                o.thing = shared->text((line + "thing").c_str());
+                o.keep = std::max(0, static_cast<int>(shared->integer((line + "keep").c_str(), 0)));
+                o.recipe = shared->text((line + "recipe").c_str());
+                o.at = p.kind;
+                o.preset = preset;
+                r.presetOrders[preset].push_back(std::move(o));
+            }
+            r.presets[preset] = std::move(p);
+        }
+    }
     for (size_t i = 0; i < town->count("roles"); ++i) {
         const std::string at = "roles." + std::to_string(i) + ".";
         TownRoleShare s;
@@ -288,6 +324,7 @@ TownRules TownRules::read(const DefDatabase& defs) {
     }
     r.hostileCheckSeconds = std::max(1, static_cast<int>(town->integer("hostileCheckSeconds", r.hostileCheckSeconds)));
     for (const std::string& role : town->keys("roleWork")) {
+        r.roleWork[role];  // a role with nothing of its own still takes the work everybody does
         for (const std::string& work : town->keys(("roleWork." + role).c_str())) {
             r.roleWork[role][work] =
                 std::clamp(static_cast<int>(town->integer(("roleWork." + role + "." + work).c_str(), 0)), 0, 4);
@@ -579,6 +616,13 @@ uint32_t TownBrain::addTown(const TownSpec& spec, int64_t nowSeconds) {
     if (orders != rules_.orders.end()) {
         t.orders = orders->second;
     }
+    // And what its own workshops make: one order of each, however many of them there are.
+    for (const auto& [preset, list] : rules_.presetOrders) {
+        if (std::none_of(t.sites.begin(), t.sites.end(), [&](const TownSite& s) { return s.preset == preset; })) continue;
+        for (const TownOrder& o : list) {
+            if (std::none_of(t.orders.begin(), t.orders.end(), [&](const TownOrder& other) { return other.thing == o.thing; })) t.orders.push_back(o);
+        }
+    }
     auto stock = rules_.startStock.find(spec.templateId);
     if (stock != rules_.startStock.end()) {
         t.stock = stock->second;
@@ -586,6 +630,16 @@ uint32_t TownBrain::addTown(const TownSpec& spec, int64_t nowSeconds) {
     int beds = 0;
     for (const TownSite& s : t.sites) {
         beds += s.beds;
+    }
+    // A large town with few people: the houses with the most beds keep fewer of them made up.
+    while (spec.people > 0 && std::lround(static_cast<double>(beds) * rules_.startFill) > spec.people) {
+        TownSite* most = nullptr;
+        for (TownSite& s : t.sites) {
+            if (s.beds > 0 && (most == nullptr || s.beds > most->beds)) most = &s;
+        }
+        if (most == nullptr) break;
+        --most->beds;
+        --beds;
     }
     const int people = spec.residents >= 0 ? spec.residents
                                            : static_cast<int>(std::lround(static_cast<double>(beds) * rules_.startFill));
@@ -779,11 +833,11 @@ void TownBrain::here(const Town& t, const TownResident& r, float& x, float& y) c
     y *= 0.5f;
 }
 
-uint32_t TownBrain::nearestSite(const Town& t, float x, float y, TownSiteKind kind) const {
+uint32_t TownBrain::nearestSite(const Town& t, float x, float y, TownSiteKind kind, const std::string& preset) const {
     uint32_t best = 0;
     float bestD = 0.0f;
     for (const TownSite& s : t.sites) {
-        if (s.kind != kind || s.destroyed || s.burning) {
+        if (s.kind != kind || s.destroyed || s.burning || (!preset.empty() && s.preset != preset)) {
             continue;
         }
         const float d = townDistance(x, y, s.cx(), s.cy());
@@ -857,7 +911,7 @@ bool TownBrain::hasWork(const Town& t, const TownResident& r, TownTask task, Tow
                     !canCraft(t, o.recipe)) {
                     continue;
                 }
-                out.site = nearestSite(t, x, y, o.at);
+                out.site = nearestSite(t, x, y, o.at, o.preset);
                 if (out.site != 0) {
                     out.thing = o.recipe;
                     return true;
@@ -992,7 +1046,7 @@ void TownBrain::planHour(Town& t) {
         }
         return;
     }
-    const int hod = townHourOfDay(t.hour);
+    const int hod = hourOfTown(t);
     const bool alarm = t.alarm == TownAlarm::Alarm;
     const bool dayShift =
         townInHours(hod, rules_.guardShiftStartHour, (rules_.guardShiftStartHour + rules_.guardShiftHours) % 24) ||
@@ -1089,7 +1143,12 @@ void TownBrain::planHour(Town& t) {
                 }
             }
             if (a.activity == TownActivity::Relax) {
-                a.site = nearestSite(t, x, y, TownSiteKind::Recreation);
+                // Not everybody to the same house: one of the town's places to sit, another one each day.
+                std::vector<uint32_t> places;
+                for (const TownSite& s : t.sites) {
+                    if (s.kind == TownSiteKind::Recreation && !s.destroyed && !s.burning) places.push_back(s.id);
+                }
+                if (!places.empty()) a.site = places[static_cast<size_t>((r.id + static_cast<uint64_t>(t.hour / 24)) % places.size())];
                 if (a.site == 0) a.site = nearestSite(t, x, y, TownSiteKind::Square);
             }
         }
@@ -1412,8 +1471,8 @@ void TownBrain::arrivals(Town& t) {
 
 // T9: a full, well-fed town builds a new house on a yard.
 void TownBrain::growTown(Town& t) {
-    if (t.ruined || rules_.growAfterFullDays <= 0.0) {
-        return;
+    if (t.ruined || t.onMap || rules_.growAfterFullDays <= 0.0) {
+        return;  // a town that stands on a map has the houses that stand there
     }
     bool fed = true;
     for (const TownOrder& o : t.orders) {
@@ -1516,6 +1575,11 @@ void TownBrain::setLive(uint32_t townId, bool live, int64_t nowSeconds) {
     }
     t->live = live;
     planHour(*t);
+}
+
+int TownBrain::hourOfTown(const Town& t) const {
+    const auto later = rules_.hoursLater.find(t.style);
+    return townHourOfDay(t.hour - (later != rules_.hoursLater.end() ? later->second : 0));
 }
 
 void TownBrain::replan(uint32_t townId) {

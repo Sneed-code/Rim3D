@@ -535,6 +535,21 @@ std::vector<CellPos> Rooms::unsupportedStructures() const {
             out.push_back(c);
         }
     }
+    // A wall's upper storeys stand on no floor, only on the storey under them: with that gone they come down (left in the
+    // air, a save of such a game could not be loaded).
+    const size_t onFloors = out.size();
+    for (const auto [building, thing, footprint, position] : things_.registry().view<const Thing, const Footprint, const Position>().each()) {
+        (void)position;  // spawned ones only
+        const CellPos c = footprint.origin;
+        if (c.level > 0 && holdsRoof_[thing.def.value] != 0 && map_.buildingAt(c) == building && map_.terrain(c) == Terrain::Air) {
+            if (!buildingFitsCell(map_, things_.defs().get(thing.def), c)) {
+                out.push_back(c);
+            }
+        }
+    }
+    std::sort(out.begin() + static_cast<std::ptrdiff_t>(onFloors), out.end(), [](const CellPos& a, const CellPos& b) {
+        return a.level != b.level ? a.level < b.level : (a.y != b.y ? a.y < b.y : a.x < b.x);
+    });
     return out;
 }
 
@@ -688,7 +703,7 @@ bool Rooms::restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& m
     }
     marks_ = marks;
     ++roofAreaChanges_;
-    roofWork_.clear();  // worked out again at the next update, once the rooms are built
+    refreshRoofWork();
     return true;
 }
 

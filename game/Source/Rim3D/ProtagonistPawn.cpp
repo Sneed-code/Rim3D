@@ -1,5 +1,6 @@
 #include "ProtagonistPawn.h"
 #include "GroundMarkerSubsystem.h"
+#include "AbilitySubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
@@ -1015,6 +1016,11 @@ void AProtagonistPawn::Zoom(float Notches)
 		}
 		// Free hand mode: the wheel reaches further or closer (docs/design/free-hand.md).
 		if (UFreeHandSubsystem* FreeHand = World->GetSubsystem<UFreeHandSubsystem>(); FreeHand && FreeHand->HandleWheel(Notches))
+		{
+			return;
+		}
+		// Something held with the mind: the wheel brings it nearer or sends it off (docs/design/abilities.md).
+		if (UAbilitySubsystem* Abilities = World->GetSubsystem<UAbilitySubsystem>(); Abilities && Abilities->HandleWheel(Notches))
 		{
 			return;
 		}

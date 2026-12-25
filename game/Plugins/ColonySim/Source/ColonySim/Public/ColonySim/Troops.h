@@ -27,7 +27,11 @@ struct TroopSpec {
     std::vector<std::pair<std::string, float>> implants;  // Hediffs defs of artificial parts and the chance of each
     std::vector<std::string> traits;  // Traits every one of them has
 
-    bool any() const { return skillMin >= 0 || quality >= 0 || !implants.empty() || !traits.empty(); }
+    // Resonance from somewhere else (the Party Line's operators, party-line.md): a level and the Powers it knows.
+    int powerLevel = 0;
+    std::vector<std::string> powers;
+
+    bool any() const { return skillMin >= 0 || quality >= 0 || !implants.empty() || !traits.empty() || powerLevel > 0; }
 };
 
 // `faction` and `kind` may be null.

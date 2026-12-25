@@ -175,6 +175,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
 
     // Its herd mates run.
     if (a.herd != 0) {
+        std::vector<Entity> mates;
         for (const auto [mate, ma, mp] : reg.view<Animal, const Position>().each()) {
             if (mate == victim || reg.all_of<Mount>(mate) || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
                 ma.mode == AnimalMode::Chase || ma.mode == AnimalMode::Fight || fightDead(reg, mate) ||
@@ -183,8 +184,12 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
             }
             const Kind* mk = kindOf(mate);
             if (mk != nullptr && ma.started && !mk->predator) {
-                startFlee(mate, ma, *mk, ax, ay, rng);
+                mates.push_back(mate);
             }
+        }
+        std::sort(mates.begin(), mates.end());  // they roll the same dice one after another
+        for (const Entity mate : mates) {
+            startFlee(mate, reg.get<Animal>(mate), *kindOf(mate), ax, ay, rng);
         }
     }
 
@@ -239,10 +244,12 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
             const float own = ev.def.valid() && ev.def.value < noise_.size() ? noise_[ev.def.value] : 0.0f;  // a bow is quiet
             const float run = own > 0.0f ? std::min(rules_.scareRadius, own * rules_.quietScare) : rules_.scareRadius;
             points.push_back(Point{ev.x, ev.y, run, own > 0.0f ? std::min(own, rules_.hearShot) : rules_.hearShot, own > 0.0f ? 0 : 1});
+            addUnrest(ev.x, ev.y, own > 0.0f ? 6 : 20);
         } else if (ev.type == EventType::MeleeHit && (ev.hit == ProjectileHitKind::Pawn || ev.hit == ProjectileHitKind::Armor)) {
             points.push_back(Point{ev.x, ev.y, rules_.scareRadius, rules_.scareRadius, 0});
         } else if (ev.type == EventType::Explosion) {
             points.push_back(Point{ev.x, ev.y, std::max(rules_.scareRadius, rules_.blastScare), 2.0f * rules_.hearShot, 2});
+            addUnrest(ev.x, ev.y, 150);
         }
     }
     if (points.empty()) {
@@ -331,6 +338,11 @@ bool AnimalSystem::walkAt(Entity e, Animal& a, const Kind& kind, float x, float 
 void AnimalSystem::startFlee(Entity e, Animal& a, const Kind& kind, float fromX, float fromY, Rng& rng, float speedShare,
                              float distance, int legs) {
     const float reach = distance > 0.0f ? distance : rules_.fleeDistance;
+    if (a.raider || a.trek == TrekWhy::Crops) {
+        a.raider = false;  // chased out of the field
+        a.trek = TrekWhy::None;
+        a.trekUntil = time_.seconds;
+    }
     entt::registry& reg = things_.registry();
     const Position pos = reg.get<Position>(e);
     float dx = pos.x - fromX;
@@ -888,7 +900,6 @@ bool AnimalSystem::feastStep(Entity e, Animal& a, const Kind& kind, int64_t now)
             a.nextThink = a.until;
             return true;
         }
-        const float cap = capacity(kind, now - a.bornAt);
         // Its pack mates at the kill have had their share.
         std::vector<Entity> mates;
         if (a.herd != 0) {
@@ -899,26 +910,41 @@ bool AnimalSystem::feastStep(Entity e, Animal& a, const Kind& kind, int64_t now)
                 }
             }
         }
-        const float each = meatNutritionOf(corpse) / static_cast<float>(1 + mates.size());
+        std::sort(mates.begin(), mates.end());  // with too little for all, who eats must not hang on the order they are kept in
+        // Each eats what it can hold; what is left stays there for the next (wildlife.md).
+        const float all = meatNutritionOf(corpse);
+        Animal& body = reg.get<Animal>(corpse);
+        float left = all * (1.0f - body.eaten);
+        const auto eat = [&](Animal& eater, const Kind& ek) {
+            const float room = capacity(ek, now - eater.bornAt);
+            const float had = std::max(0.0f, eater.food - foodFallPerSecond(ek, now - eater.bornAt) * static_cast<float>(now - eater.foodAt));
+            const float bite = std::clamp(room - had, 0.0f, left);
+            eater.food = had + bite;
+            eater.foodAt = now;
+            left -= bite;
+        };
+        eat(a, kind);
         for (const Entity mate : mates) {
             Animal& ma = reg.get<Animal>(mate);
             if (const Kind* mk = kindOf(mate)) {
-                ma.food = std::clamp(ma.food - foodFallPerSecond(*mk, now - ma.bornAt) * static_cast<float>(now - ma.foodAt) + each, 0.0f, capacity(*mk, now - ma.bornAt));
-                ma.foodAt = now;
+                eat(ma, *mk);
             }
             fightStop(reg.get<Mover>(mate));
             ma.mode = AnimalMode::Idle;
             ma.enemy = kNoEntity;
             ma.nextThink = now + 2;
         }
-        a.food = std::min(cap, a.food - foodFallPerSecond(kind, now - a.bornAt) * static_cast<float>(now - a.foodAt) + each);
-        a.foodAt = now;
         a.feeding = false;
         ++saved_.stats.meals;
         fightStop(mover);
         a.mode = AnimalMode::Idle;
         a.enemy = kNoEntity;
         a.nextThink = now + 2;
+        body.eaten = all > 0.0f ? 1.0f - left / all : 1.0f;
+        if (body.eaten < 0.9f) {
+            body.nextThink = now;  // it is looked at again: it rots sooner now
+            return true;
+        }
         // Last: destroying a thing moves the last component of each kind into its place, so `a` and
         // `mover` may point at nothing afterwards.
         things_.destroy(corpse);

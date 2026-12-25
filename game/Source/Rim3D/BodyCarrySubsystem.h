@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/ArmsHold.h"
+
 #include "BodyCarrySubsystem.generated.h"
 
 class AActor;
@@ -68,6 +70,9 @@ public:
 		FRotator TurnInSeat = FRotator::ZeroRotator;
 	};
 	bool GetGlueStats(uint32 CarriedId, FGlueStats& Out) const;
+	/** Somebody carried in both arms, for the pose of whoever has them (ASimPawnActor::UpdateFlight): 0 on the ground to 1 up,
+	 *  as shown now, and how they lay. Null when nobody does; good for this frame only. */
+	const colony::HoldFrom* FindArms(uint32 CarriedId, float& OutHeld) const;
 
 private:
 	/** The carrier's back, in its spine bone's space (unscaled bone units): its up, front and right, the chest point, the
@@ -145,6 +150,21 @@ private:
 		FVector SeatAccel = FVector::ZeroVector;
 		int32 SeatFrames = 0;
 		FGlueStats Stats;
+
+		// --- In both arms (docs/design/flight.md "In its arms"): whoever has wings has no back to carry on. ---
+		bool bArms = false;
+		/** 0 on the ground to 1 held, as shown now, and where its hips were and how it lay when it was taken up. */
+		float Held = 0.0f;
+		FTransform HipsFrom;
+		float ArmsClock = 0.0f;
+		/** How it lay, for the rule: each bone's turn from rest in the world, and the same seen from the carrier now. */
+		TArray<FQuat> LayTurns;
+		colony::HoldFrom LayFrame;
+		/** The sim's share the last time: on its way down it is being laid. */
+		float ShareWas = 0.0f;
+		/** Its loose limbs, and where the carrier was the last time. */
+		colony::HoldSway Limbs;
+		FTransform CarrierWas;
 	};
 
 	/** The carrier's mesh and bone the body is fastened to, and its back in that bone's space. */
@@ -169,6 +189,10 @@ private:
 	bool Glue(FCarry& Carry);
 	void Unglue(FCarry& Carry);
 	void HoldGlued(FCarry& Carry, float DeltaTime, float RealDelta);
+	/** In both arms across the chest (BodyCarryArms.cpp): taken up from the ground, held and laid down again, where
+	 *  colony::armsHold has it for how big the two are. No ragdoll from the first touch to the last. */
+	void HoldInArms(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime, float RealDelta);
+	static void LetGoHands(FCarry& Carry);
 	void Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime, float RealDelta);
 	void SetHands(FCarry& Carry, float Alpha);
 	/** Each part's motion relative to the anchor eased away (Rate per second): it swings and settles, never flails. */

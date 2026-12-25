@@ -4,10 +4,14 @@
 // `AwayPawn` entity for each one away.
 #include "ColonySim/OtherMaps.h"
 
+#include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -27,6 +31,7 @@
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
 
@@ -136,19 +141,24 @@ SimSettings Sim::otherMapSettings(int tile) const {
 }
 
 // What another map thinks with the colony: its factions' goodwill, its allies, the story.
-void Sim::linkOtherMap(Sim& map) {
+void Sim::linkOtherMap(Sim& map, int tile) {
     map.trade_->setGoodwillOwner(trade_.get());
+    map.trade_->setEconomy(economy_.get(), tile);
+    map.convoys_->setEconomy(economy_.get(), map.world_.get(), tile, false);
+    map.caller_->setOwner(caller_.get());
     map.allies_->setOwner(allies_.get());
+    map.wildlife_->setOwner(wildlife_.get());  // the country's animals
     map.shareStarshipDeck(*this);
     map.shareThreat(*this);
-    map.talents_->setStoryGate([quests = quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
+    map.shareStory(*this);
 }
 
 void Sim::adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool fresh) {
-    linkOtherMap(*sim);
+    linkOtherMap(*sim, tile);
     sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
     sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
     if (fresh) {
+        sim->animals_->thinToWildlife();  // fewer herds where the colony has hunted
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
         if (shipDeckAt(*world_, *defs_, tile) != nullptr) {
@@ -175,6 +185,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         return at != otherMaps_.end() ? &*at : nullptr;
     };
     if (OtherMap* there = find()) {
+        there->sim->wakeTowns();  // somebody is about to come: it is acted out again
         return there;
     }
     const SimSettings s = otherMapSettings(tile);
@@ -350,6 +361,10 @@ bool Sim::formOnMap(int tile, const std::vector<Entity>& pawns, const std::vecto
 void Sim::stepOtherMaps() {
     dropDevMaps();
     for (OtherMap& m : otherMaps_) {
+        // (In one connected world such a town can be seen from the next tile, so it is acted out as long as it is let in.)
+        if (!m.sim->settings().world.joined && m.sim->stepAsleep(time_.tick)) {
+            continue;  // a town nobody of the colony is at goes on as numbers alone (SimTownLife.cpp)
+        }
         m.sim->stepOnce(false, time_.tick ? 1 : 0);  // the colony's calendar: both maps keep the same time
         noteAssaults(m);  // how an attack on a settlement there goes; a taken one is razed (assault.md)
         std::vector<int> departed;

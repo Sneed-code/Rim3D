@@ -48,6 +48,8 @@ enum class TownSiteKind : uint8_t {
     Field,        // a crop field (layout zone)
     Square,       // the town square (relaxing, market)
     Yard,         // an empty home plot: where the town grows (T9)
+    Shed,         // open shelter on posts: timber, carts, washing
+    Landing,      // where flyers come down in a town in the air
     Count
 };
 
@@ -93,6 +95,7 @@ struct TownOrder {
     int keep = 0;
     std::string recipe;
     TownSiteKind at = TownSiteKind::Workshop;
+    std::string preset;  // the building it is made in (a smithy, a tailor's), empty: any of the kind
 };
 
 // One preset building as the town sees it (TownRules `presets`).
@@ -100,6 +103,7 @@ struct TownPresetInfo {
     TownSiteKind kind = TownSiteKind::Housing;
     int beds = 0;
     int guardPosts = 0;
+    bool open = false;                     // a roof on posts: no walls, no door, nothing put in it but what its plan says
     float buildWork = 0.0f;                // game seconds of construction to put it back up (T9)
     std::map<std::string, int> buildCost;  // materials to put it back up
 };
@@ -176,6 +180,7 @@ struct COLONY_API TownRules {
     std::map<std::string, int> hydroponicsCells;       // preset -> growing cells inside
     std::vector<TownRoleShare> roles;
     std::map<std::string, std::vector<TownOrder>> orders;          // by template
+    std::map<std::string, std::vector<TownOrder>> presetOrders;    // what a town with such a building makes there
     std::map<std::string, std::map<std::string, int>> startStock;  // by template
     std::vector<TownSiteKind> rebuildOrder;
     // Stamping a town on a map (towns step 2)
@@ -185,6 +190,7 @@ struct COLONY_API TownRules {
     std::string furnitureStuff = "Steel";
     std::map<std::string, std::vector<std::string>> furnish;  // site kind name -> things put inside
     int hostileCheckSeconds = 60;
+    std::map<std::string, int> hoursLater;  // the TownLife def's: by style, how many hours later its people's day runs
     // Real jobs (towns step 3): Work tab priorities by role name (roles not listed stay brain-run), the ones every
     // worker has, and the work type of each planned task.
     std::map<std::string, std::map<std::string, int>> roleWork;
@@ -310,6 +316,7 @@ struct TownSpec {
     std::string templateId;
     std::vector<TownSite> sites;  // ids are given by the brain
     int residents = -1;           // -1: beds x startFill
+    int people = 0;               // most who live here, however many beds its houses have; 0: no such limit
     uint64_t seed = 0;
 };
 
@@ -318,6 +325,16 @@ struct TownOffer {
     std::string thing;
     int count = 0;
     int priceEach = 0;  // silver the player pays for one
+};
+
+// A piece of the town that was broken, burnt or carried off: what stood where, until its people have put it back
+// (SimTownLife.cpp).
+struct TownLost {
+    std::string thing;
+    std::string stuff;   // empty: made of nothing in particular
+    int x = 0, y = 0;    // the map cell of its corner
+    int rotation = 0;
+    bool gun = false;    // it was one of the town's own guns (Rigged)
 };
 
 struct Town {
@@ -340,6 +357,7 @@ struct Town {
     // On a map (Sim::stampTown): the cell of the layout's (0, 0), and the trade visit its people belong to.
     bool onMap = false;
     int mapX = 0, mapY = 0;
+    int mapLevel = 0;  // Map::kSkyLevel for a town on a floating island, 0 on the land
     int mapW = 0, mapH = 0;  // the town's whole rectangle on the map (its wall), from mapX, mapY
     uint32_t visit = 0;
     // A town planned by a faction's style (TownGen.h, TownDress.h): its look comes from these.
@@ -350,6 +368,13 @@ struct Town {
     int offeredSilver = 0;
     uint32_t nextResident = 1;
     uint32_t nextSite = 1;
+    // Repairs on a map (SimTownLife.cpp): what is gone, and the goods its builders are waiting for.
+    std::vector<TownLost> lost;
+    std::map<std::string, int> needs;
+    // Nobody of the colony on its map since (game second; -1: somebody is), and the second it stopped being acted out and
+    // went on as numbers alone (-1: it is acted out).
+    int64_t emptySince = -1;
+    int64_t asleepSince = -1;
 
     TownSite* site(uint32_t siteId);
     const TownSite* site(uint32_t siteId) const;
@@ -389,6 +414,8 @@ public:
     void catchUp(uint32_t townId, int64_t hours);
     // Plans every resident's hour again now (after an alarm, a death or a fire).
     void replan(uint32_t townId);
+    // The hour of the day its people live by: the clock's, later for a people of the night.
+    int hourOfTown(const Town& t) const;
 
     // Reports from the map while the town is live.
     void reportHostiles(uint32_t townId, int seen);                 // T6: hostiles near or inside the town
@@ -445,7 +472,7 @@ private:
     bool eat(Town& t, TownResident& r);
     bool hasFood(const Town& t) const;
     double workSpeed(const TownResident& r, TownSkill s) const;
-    uint32_t nearestSite(const Town& t, float x, float y, TownSiteKind kind) const;
+    uint32_t nearestSite(const Town& t, float x, float y, TownSiteKind kind, const std::string& preset = {}) const;
     void here(const Town& t, const TownResident& r, float& x, float& y) const;
     int keepOf(const Town& t, const std::string& thing) const;
     uint32_t nextRandom(Town& t, uint32_t bound);

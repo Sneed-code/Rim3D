@@ -60,8 +60,10 @@
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
+#include "WildlifeScenario.h"
 #include "WorldMap.h"
 #include "DifficultyTable.h"
+#include "EconomyRun.h"
 #include "FactionRaids.h"
 #include "RaidSoak.h"
 #include "RailMaps.h"
@@ -157,6 +159,8 @@ struct Options {
     colonyscenario::SoakOptions soak;  // --soak, --soak-reload HOURS, --soak-dump PATH, --biome NAME
     bool year = false;     // --year: the colony scenario with animals and a farm, for long runs
     bool verbose = false;  // --scenario, --power: an hourly line on stderr
+    int wildlife = -1;  // --wildlife <heads hunted a day>
+    bool wildNumbers = false;
     bool power = false;    // --power: the power check (E5)
     bool perf = false;     // --perf: the sim cost check (S9)
     int mountedBattle = 0; // --mounted-battle N: N a side on foot, on horses and on wheels (riding.md)
@@ -202,6 +206,7 @@ struct Options {
     float factionPoints = 900.0f;  // --faction-points P
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
     int difficultyTable = 0;  // --difficulty-table N: raids of N seeds a colony
+    int economyDays = 0;  // --economy N: the towns' trade alone, for N days
     int difficultyFights = 0;  // --fights N: and N of them fought out
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
@@ -326,6 +331,10 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.year = true;
         } else if (std::strcmp(arg, "--animals") == 0) {
             out.animals = std::max(out.animals, 100);
+        } else if (std::strcmp(arg, "--wildlife") == 0 && hasValue) {
+            out.wildlife = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--wild-numbers") == 0) {
+            out.wildNumbers = true;
         } else if (std::strcmp(arg, "--fire") == 0) {
             out.fire = true;
         } else if (std::strcmp(arg, "--farm") == 0 && hasValue) {
@@ -359,6 +368,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.raidSoak = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--difficulty-table") == 0 && hasValue) {
             out.difficultyTable = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--economy") == 0 && hasValue) {
+            out.economyDays = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--fights") == 0 && hasValue) {
             out.difficultyFights = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-strategy") == 0 && hasValue) {
@@ -472,6 +483,13 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
             if (x > x0 || y > y0) out << ',';
             const float z = dress.rockSkin(x, y);
             if (std::isnan(z)) out << "null"; else out << z;
+        }
+    }
+    // The ground as it is drawn and walked on (Map::heightAt), four points to a metre.
+    out << "],\"fine\":[";
+    for (int y = 0; y <= h * 4; ++y) {
+        for (int x = 0; x <= w * 4; ++x) {
+            out << (x > 0 || y > 0 ? "," : "") << map.heightAt(static_cast<float>(x0) + 0.25f * static_cast<float>(x), static_cast<float>(y0) + 0.25f * static_cast<float>(y));
         }
     }
     out << "],\"cells\":[";
@@ -701,6 +719,13 @@ bool writeLairJson(colony::Sim& sim, const std::string& path) {
     for (int y = y0; y <= y0 + h; ++y) {
         for (int x = x0; x <= x0 + w; ++x) {
             out << (x > x0 || y > y0 ? "," : "") << map.groundHeight(x, y);
+        }
+    }
+    // The same ground as it is drawn and walked on (Map::heightAt), four points to a metre.
+    out << "],\"fine\":[";
+    for (int y = 0; y <= h * 4; ++y) {
+        for (int x = 0; x <= w * 4; ++x) {
+            out << (x > 0 || y > 0 ? "," : "") << map.heightAt(static_cast<float>(x0) + 0.25f * static_cast<float>(x), static_cast<float>(y0) + 0.25f * static_cast<float>(y));
         }
     }
     out << "],\"rock\":[";
@@ -1241,11 +1266,25 @@ int main(int argc, char** argv) {
     }
 
     // The power check (E5): its own small map and script; 3 days unless --days says.
+    if (options.wildlife >= 0) {
+        wildlifescenario::Options w;
+        w.seed = options.seed;
+        w.size = options.size;
+        w.days = options.daysGiven ? options.days : 60.0;
+        w.hunted = options.wildlife;
+        w.home = options.home;
+        w.numbers = options.wildNumbers;
+        w.percent = options.animals > 0 ? options.animals : 100;
+        return wildlifescenario::run(w, defs);
+    }
     if (options.power) {
         return powerscenario::run(options.daysGiven ? options.days : 3.0, defs, options.verbose);
     }
 
     // How big raids and quests come out for colonies of every size (docs/design/difficulty.md).
+    if (options.economyDays > 0) {
+        return economyrun::run(options.seed, options.economyDays, options.verbose, defs);
+    }
     if (options.difficultyTable > 0) {
         return difficultytable::run(options.seed, options.difficultyTable, options.difficultyFights, defs);
     }
@@ -1532,7 +1571,7 @@ int main(int argc, char** argv) {
     uint64_t commandsFailed = 0;
     uint64_t ate = 0;     // PawnAte events
     uint64_t wokeUp = 0;  // PawnWokeUp events
-    uint64_t died = 0;    // PawnDied events of pawns that are not animals
+    uint64_t died = 0;    // PawnDied events of the colony's own people
     uint64_t animalsDied = 0;  // and of animals
     uint64_t mined = 0;   // CellMined events
     uint64_t felled = 0;  // PlantRemoved events
@@ -1571,7 +1610,7 @@ int main(int argc, char** argv) {
     for (int64_t i = 0; i < steps; ++i) {
         feeder.submitDue(sim);
         if (options.caravan && sim.time().seconds == 60 && sim.world() != nullptr) {
-            // Two colonists (not the protagonist) and the survival meals set out for the nearest settlement 4 or more tiles away.
+            // Two colonists (not the protagonist) and the survival meals set out for the nearest settlement 4 or more tiles away that is no enemy's.
             const colony::World& world = *sim.world();
             const int home = world.startTile();
             int best = -1;
@@ -1580,7 +1619,7 @@ int main(int argc, char** argv) {
                 int dx = std::abs(world.tileX(s.tile) - world.tileX(home));
                 dx = std::min(dx, world.width() - dx);
                 const int dist = std::max(dx, std::abs(world.tileY(s.tile) - world.tileY(home)));
-                if (dist >= 4 && dist < bestDist && !sim.caravans().findPath(home, s.tile, sim.time().season()).empty()) {
+                if (dist >= 4 && dist < bestDist && !sim.trade().hostile(s.faction) && !sim.caravans().findPath(home, s.tile, sim.time().season()).empty()) {
                     bestDist = dist;
                     best = s.tile;
                 }
@@ -1616,10 +1655,10 @@ int main(int argc, char** argv) {
                 for (const auto [e, thing, pos] : reg.view<const colony::Thing, const colony::Position>().each()) {
                     (void)pos;
                     if (thing.category == colony::ThingCategory::Building && !reg.all_of<colony::ConstructionSite>(e)) {
-                        const std::string& name = there->defs().get(thing.def).defName();
+                        const colony::Def& def = there->defs().get(thing.def);
                         ++trip.buildings;
-                        trip.beds += name == "Bed" ? 1 : 0;
-                        trip.doors += name == "Door" ? 1 : 0;
+                        trip.beds += def.flag("building.bed") ? 1 : 0;  // each style of town has beds and doors of its own
+                        trip.doors += def.text("thingClass") == "Building_Door" ? 1 : 0;
                     }
                 }
                 colony::Entity negotiator = colony::kNoEntity;
@@ -1786,7 +1825,11 @@ int main(int argc, char** argv) {
             if (e.type == colony::EventType::PawnDied) {
                 // Predators kill prey now (N5): animals that die are counted apart.
                 const entt::registry& reg = sim.things().registry();
-                (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing) ? animalsDied : died) += 1;
+                if (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing)) {
+                    ++animalsDied;
+                } else if (trackRaid || sim.fighters().factionOf(e.thing) == colony::kPlayerFaction) {
+                    ++died;  // robbers after somebody's goods wagon bleed to death too: no fault
+                }
             }
             mined += e.type == colony::EventType::CellMined ? 1 : 0;
             felled += e.type == colony::EventType::PlantRemoved ? 1 : 0;

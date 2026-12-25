@@ -106,6 +106,8 @@ Extras after C20 (numbers are ours, in `SocialRules`).
   partner* (-20, 60 days) about the new lover, gets the *my partner cheated on me* mood thought, and with
   `jealousFightChance` (25%) fights the new lover with fists (never a Wimp or a Kind pawn). Event `Interaction`
   "Cheated" (`thing` the cheater, `target` the betrayed).
+- **Wedding.** Since 2026-12-24 a couple who agree wait for a wedding with vows, a meal and a dance ([gatherings.md](gatherings.md));
+  the thoughts below come when they are married there. Too few people, no table, or weddings switched off: married on the spot, as follows.
 - **Wedding party.** When a proposal works, the couple get *my wedding party* (on top of *got married*) and every
   other colonist awake and free to talk gets *attended a wedding* (`stats.weddingGuests`; event `Interaction`
   "WeddingParty", `count` the guests). Every free colonist
