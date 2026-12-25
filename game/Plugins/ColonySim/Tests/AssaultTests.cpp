@@ -578,6 +578,8 @@ TEST_CASE("Assault: a stamped town holds its own gate and towers, and its brain 
         std::string error;
         ASSAULT_REQUIRE(map->assaultCommand("attack", "", error));
     }
+    // A town already at war arms itself when somebody sees the colony's people (Sim::townUnaware); these stand out of sight.
+    map->towns()->reportHostiles(map->towns()->towns().front().id, 1);
     ASSAULT_REQUIRE(assaultStepUntil(*map, EventType::AssaultStarted, 1200));
     // Each guard lost makes the brain plan the hour again and share its guard posts out anew.
     std::vector<Entity> guards;
