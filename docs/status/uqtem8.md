@@ -14,3 +14,13 @@ while drawn. One rule: `ColonySim/GearShown.h`, design in `docs/design/shields.m
   shield in first person, a very big body's arm.
 - pr-lessons ticks: 1 (melee's raised-shield limits widened to the new place), 2 (both smokes use kit that exists), 4/5 (seen over whole phases), 9 (uecheck), 11 (up comes from the hand and forearm,
   not a bone's Z), 13 (shield placed on the final pose). Others don't apply.
+
+## Merging into later packs (tried 2026-12-25, nothing pushed)
+
+- Clean: `mks6fz-playtest`, `mks6fz-bodies`, `uqvyde`. One file clashes, `WeaponDrawSubsystem.cpp`: `mks6fz-progress`, `-sky`, `-more`, `-world`,
+  `37qaqp`, `zapxou`, `4b78f7`. Joined for `more` and `world`, uecheck passes on both; the joined files and the script that joins them
+  (`python3 join.py <file>` on the file with its conflict marks) are in project files `uqtem8/`.
+- By hand: keep this branch's `UpdateShield` whole (no fixed `WeaponShield...` places, no `GetHarpy()` in it: wings come from the race now);
+  keep theirs for `WeaponHitStopExecute` and `bStanding || View.reloading`; in `world` `HoldsHere` must also accept a mesh that carries the shield.
+- From `4b78f7` on also set `Use.carrying = View.carryingPawn != colony::kNoEntity || (View.flying.arms && View.flying.prey != colony::kNoEntity);`
+  (flyers who carry somebody in both arms). No text clash points at this line.
