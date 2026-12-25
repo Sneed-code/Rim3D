@@ -18,7 +18,7 @@
     {"paths": ["game/Source/Rim3D/*WallKit*", "game/Source/Rim3D/SmokeTestWalls*", "game/Plugins/ColonySim/Source/*WallKit*", "assets/wall_kits.json"], "smokes": ["walls"]},
     {"paths": ["game/Source/Rim3D/*IsmDiff*", "game/Source/Rim3D/*BigBase*", "game/Plugins/ColonySim/Source/*DrawBudget*", "game/Plugins/ColonySim/Source/*BigBase*", "game/Source/Rim3DEditor/*BuildingDetail*"], "smokes": ["bigbase"]},
     {"paths": ["game/Source/Rim3D/*Breakage*", "game/Source/Rim3DEditor/*BreakArt*", "tools/breakage/*", "assets/breakage.json"], "smokes": ["breakage"]},
-    {"paths": ["game/Source/Rim3D/*Levels*"], "smokes": ["levels"]},
+    {"paths": ["game/Source/Rim3D/*Levels*", "game/Source/Rim3D/*RoomView*", "game/Source/Rim3D/*RoofLook*", "game/Plugins/ColonySim/Source/*RoofShell*", "game/Plugins/ColonySim/Source/*RoomView*"], "smokes": ["levels"]},
     {"paths": ["game/Source/Rim3D/*FireSubsystem*", "game/Source/Rim3D/*LiveFire*", "game/Source/Rim3D/*Blast*", "game/Source/Rim3D/*SmokeTestFire*"], "smokes": ["fire"]},
     {"paths": ["game/Source/Rim3D/*Creator*", "game/Source/Rim3D/*PawnLooks*", "game/Source/Rim3D/*PawnFaces*", "game/Source/Rim3D/*StrandHair*", "game/Source/Rim3D/*MetaHuman*", "game/Source/Rim3D/*NewGame*", "game/Source/Rim3D/*TitleStage*", "game/Source/Rim3D/*CrashIntro*", "data/defs/Things/CrashLanding.json", "data/defs/Landings/*", "data/defs/Scenarios/*"], "smokes": ["newgame -TimeoutSeconds 600"]},
     {"paths": ["game/Source/Rim3D/*Garment*", "game/Source/Rim3D/*Clothes*", "assets/makehuman_garments.json"], "smokes": ["clothes"]},
