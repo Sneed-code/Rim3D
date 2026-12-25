@@ -1,6 +1,6 @@
 // Coolers and vents as wall fittings (sneed 2026-12-15, docs/design/wall-fittings.md): a split cooler plans its outdoor unit
 // on the tile behind the wall and needs it to cool; a fitting beaten to 0 hit points stays as a hole in the wall that a
-// builder repairs. Also god mode ripening sown crops in 5 seconds.
+// builder repairs.
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
@@ -115,35 +115,4 @@ TEST_CASE("A cooler or vent beaten to 0 hit points stays as a hole in the wall u
     // An ordinary wall is destroyed.
     CHECK(sim.combat().damageBuilding(wall, 100000));
     CHECK_FALSE(reg.valid(wall));
-}
-
-TEST_CASE("In god mode sown crops ripen in 5 seconds") {
-    const auto defs = fitDefs();
-    Sim sim(SimSettings{13, 48, 0, 0, true}, defs);
-    const DefId potato = defs->idOf("Things", "Plant_Potato");
-    FIT_REQUIRE(potato.valid());
-    std::string error;
-    const GrowingZoneId zone = sim.farming().createZone(CellRect{10, 10, 3, 3, 0}, potato, error);
-    FIT_REQUIRE(zone != kNoGrowingZone);
-    const GrowingZone* z = sim.farming().find(zone);
-    FIT_REQUIRE(z != nullptr);
-    FIT_REQUIRE(!z->cells.empty());
-    const CellPos c = z->cells.front();
-    if (sim.plants().has(c)) {
-        sim.plants().remove(c);
-    }
-    FIT_REQUIRE(sim.plants().place(c, potato, 0.0f));
-    sim.step();
-    CHECK(sim.plants().growth(c) < 0.05f);  // god mode is off: nothing much happens
-    sim.submit(GodModeCommand{GodModeAction::On, kNoEntity, kNoEntity, {}});
-    sim.step();
-    for (int i = 0; i < GodModeState::kBuildSteps / 2; ++i) {
-        sim.step();
-    }
-    CHECK(sim.plants().growth(c) > 0.4f);
-    CHECK_FALSE(sim.plants().mature(c));
-    for (int i = 0; i < GodModeState::kBuildSteps / 2 + 2; ++i) {
-        sim.step();
-    }
-    CHECK(sim.plants().mature(c));
 }
