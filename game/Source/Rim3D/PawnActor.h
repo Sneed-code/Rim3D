@@ -736,6 +736,8 @@ private:
 	void DestroyHarpy();
 	void SeatHarpyWings();
 	void PoseHarpyWings();
+	/** Holes, rips and broken feathers: how hurt each wing is, left then right, 0 to 1. */
+	void SetWingsHurt(float Left, float Right);
 	/** Tells the wings and the tail how much room they have this frame, and moves the wings. */
 	void UpdateRestPose(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
 	// Laying an egg (PawnEgg.cpp, docs/design/egg-laying.md).

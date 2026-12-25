@@ -72,6 +72,11 @@ foot a sixth of a second after the first, while the knees give a little and come
 
 An egg every few days, as harpies and lizard-kin women do: egg-laying.md.
 
+## Wounds
+
+By the rules of every race ([body-health.md](body-health.md), Grown parts): nothing of its own. Hurt leather wings show holes and rips until they mend, and a lost one ends
+flying for good ([flight.md](flight.md), "A hurt wing").
+
 ## Not yet
 
 Towns on their floating islands and names for their peoples ([race-towns.md](race-towns.md), another branch).

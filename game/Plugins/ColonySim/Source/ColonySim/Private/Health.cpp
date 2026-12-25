@@ -2489,6 +2489,21 @@ float HealthSystem::wingHitPoints(Entity pawn) const {
     return sum;
 }
 
+float HealthSystem::wingHurt(Entity pawn, int side) const {
+    const entt::registry& reg = things_.registry();
+    const Wings* wings = reg.valid(pawn) ? reg.try_get<Wings>(pawn) : nullptr;
+    if (wings == nullptr || side < 0 || side > 1) {
+        return 0.0f;
+    }
+    if (wings->lost[side]) {
+        return 1.0f;
+    }
+    const Health* health = reg.try_get<Health>(pawn);
+    const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
+    const float factor = kind != nullptr && health != nullptr ? healthHpFactor(*model_, model_->bodies[static_cast<size_t>(kind->body)], *health) : 1.0f;
+    return std::clamp(wings->hurt[side] / std::max(1.0f, model_->wingHitPoints * factor), 0.0f, 1.0f);
+}
+
 void HealthSystem::hashWings(Entity pawn, StateHasher& h) const {
     if (const Wings* wings = things_.registry().try_get<Wings>(pawn)) {
         h.add(wings->hurt[0]);
@@ -3446,10 +3461,15 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
         const int64_t life = static_cast<int64_t>(model_->pieceDecayDays * static_cast<float>(kSecondsPerDay));
         std::erase_if(severedPieces_.pieces, [&](const SeveredPiece& p) { return seconds - p.at >= life; });
     }
+    // A hurt wing mends by itself, whether or not anything else is wrong.
+    const auto mendingWing = [&](Entity pawn) {
+        const Wings* const wings = wingShare_ ? reg.try_get<Wings>(pawn) : nullptr;
+        return wings != nullptr && ((!wings->lost[0] && wings->hurt[0] > 0.0f) || (!wings->lost[1] && wings->hurt[1] > 0.0f));
+    };
     active_.clear();
     for (const auto [entity, health] : reg.view<Health>().each()) {
         if (!health.dead && (health.dirty || !health.injuries.empty() || !health.missing.empty() || health.bloodLoss > 0.0f ||
-                             !health.diseases.empty())) {
+                             !health.diseases.empty() || mendingWing(entity))) {
             active_.push_back(entity);
         }
     }
