@@ -236,11 +236,16 @@ PitchedRoofShape PitchedRoofs::shapeAt(CellPos c) const {
     // Along the steeper way over the cell's middle.
     const double x = c.x + 0.5;
     const double y = c.y + 0.5;
-    constexpr double in = 0.4999;
+    // At the cell's own edges, from just inside: over the edge the roof may end or turn.
+    constexpr double in = 0.0001;
+    const auto edge = [&](double dx, double dy) {
+        const double close = 0.5 - in, closer = 0.5 - 2.0 * in;
+        return 2.0 * plan.heightAt(x + dx * close, y + dy * close) - plan.heightAt(x + dx * closer, y + dy * closer);
+    };
     const double mid = plan.heightAt(x, y);
     const auto steep = [&](double a, double b) { return std::abs(a - mid) + std::abs(b - mid); };
-    const double w = plan.heightAt(x - in, y), e = plan.heightAt(x + in, y);
-    const double so = plan.heightAt(x, y - in), n = plan.heightAt(x, y + in);
+    const double w = edge(-1.0, 0.0), e = edge(1.0, 0.0);
+    const double so = edge(0.0, -1.0), n = edge(0.0, 1.0);
     s.slopeAlongX = steep(w, e) > steep(so, n);
     s.h0 = static_cast<float>(s.slopeAlongX ? w : so);
     s.h1 = static_cast<float>(s.slopeAlongX ? e : n);
