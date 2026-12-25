@@ -81,7 +81,7 @@
   {"defName": "SwimBack", "order": 20, "when": "backstroke", "clip": "SwimBack", "fadeIn": 0.45, "fadeOut": 0.45, "note": "In the water (docs/design/pools.md)."},
   {"defName": "SwimButterfly", "order": 20, "when": "butterfly", "clip": "SwimButterfly", "fadeIn": 0.45, "fadeOut": 0.45, "note": "In the water (docs/design/pools.md)."},
   {"defName": "SwimTread", "order": 20, "when": "treading water", "clip": "SwimTread", "fadeIn": 0.45, "fadeOut": 0.45, "note": "In the water (docs/design/pools.md)."},
-  {"defName": "SwimFloat", "order": 20, "when": "floating", "clip": "SwimFloat", "fadeIn": 0.45, "fadeOut": 0.45, "note": "In the water (docs/design/pools.md)."},
+  {"defName": "SwimBackFloat", "order": 20, "when": "floating", "clip": "SwimBackFloat", "fadeIn": 0.45, "fadeOut": 0.45, "note": "In the water (docs/design/pools.md)."},
   {"defName": "PoolSitIn", "order": 20, "when": "sitting on the edge", "clip": "PoolSitIn", "once": true, "fadeIn": 0.45, "fadeOut": 0.45, "note": "Over a pool's edge (docs/design/pools.md 'In and out')."},
   {"defName": "PoolPullOut", "order": 20, "when": "climbing out", "clip": "PoolPullOut", "once": true, "fadeIn": 0.45, "fadeOut": 0.45, "note": "Over a pool's edge (docs/design/pools.md 'In and out')."},
   {"defName": "PoolLadderIn", "order": 20, "when": "down the ladder", "clip": "PoolLadderIn", "once": true, "fadeIn": 0.45, "fadeOut": 0.45, "note": "Over a pool's edge (docs/design/pools.md 'In and out')."},

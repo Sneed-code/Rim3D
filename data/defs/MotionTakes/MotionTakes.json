@@ -77,7 +77,7 @@
   {"defName": "SwimBack", "seconds": 5.867, "loop": true},
   {"defName": "SwimButterfly", "seconds": 3.867, "loop": true},
   {"defName": "SwimTread", "seconds": 3.867, "loop": true},
-  {"defName": "SwimFloat", "seconds": 5.867, "loop": true},
+  {"defName": "SwimBackFloat", "seconds": 8.267, "loop": true},
   {"defName": "PoolSitIn", "seconds": 7.633, "loop": false},
   {"defName": "PoolPullOut", "seconds": 4.767, "loop": false},
   {"defName": "PoolLadderIn", "seconds": 2.967, "loop": false},
