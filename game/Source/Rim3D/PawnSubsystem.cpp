@@ -408,6 +408,7 @@ uint64 USimPawnSubsystem::ApparelKey(const colony::Snapshot& Snapshot, const col
 	const auto Mix = [&Key](uint64 Value) { Key = (Key ^ Value) * 1099511628211ULL; };
 	Mix(View.apparelCount);
 	Mix(View.swimwear ? 2u : View.hideGear ? 1u : 0u);
+	Mix(View.eggBare ? 1u : 0u);
 	for (uint32 I = 0; I < View.apparelCount; ++I)
 	{
 		if (const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, I))
@@ -499,6 +500,10 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			Worn.bHeadwear = Worn.bHeadwear || Def.textAt("apparel.layers", L) == "Overhead";
 		}
 		Worn.bCoversCrotch = bOverLegs && bUnderShell;
+		if (View.eggBare && bOverLegs && !bOverTorso)
+		{
+			continue;  // off while she lays an egg (docs/design/egg-laying.md); a one-piece stays on
+		}
 		{
 			FPawnCoverInfo& Info = Cover.AddDefaulted_GetRef();
 			for (size_t G = 0; G < Def.count("apparel.bodyPartGroups"); ++G)

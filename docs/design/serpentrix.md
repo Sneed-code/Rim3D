@@ -57,6 +57,10 @@ foot a sixth of a second after the first, while the knees give a little and come
 `SerpentrixBody`: a harpy's on skin instead of feathers, so a little faster, turning tighter, gliding less far and tiring sooner. No
 `talons`, so no grabs and no kicks ([buteos.md](buteos.md)).
 
+## Eggs
+
+An egg every few days, as harpies and lizard-kin women do: egg-laying.md.
+
 ## Not yet
 
 What they are good and bad at, towns or raids of their own, and names for their peoples.

@@ -826,6 +826,8 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::PawnMentalBreak:
             if (e.message == "Berserk" || e.message == "Tantrum") soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Anger, "Anger", true, out);
             break;
+        case EventType::EggStrain: soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Hit, "Strain", true, out); break;
+        case EventType::EggLaid: soundMoodVoice(db, genderOf, personOf, e.target, SoundVoice::Hit, "Relief", true, out); break;
         case EventType::WeaponSwitched: break;  // the PawnAction Switch already sounded
         case EventType::PawnInjured:
         case EventType::PawnPartLost: {

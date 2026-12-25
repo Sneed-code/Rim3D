@@ -11,6 +11,7 @@
 #include "PawnSubsystem.h"
 #include "PawnFaceMocap.h"
 
+#include "ColonySim/EggPose.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FlightPose.h"
@@ -375,6 +376,8 @@ public:
 	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
 	float GetFlightWeight() const { return FlightBody; }
+	/** How much of the body the egg-laying pose has, 0 to 1 (docs/design/egg-laying.md). */
+	float GetEggWeight() const { return EggWeight; }
 	/** How much it hangs from its glider now (0 to 1), and whether that has its model and its moving cloth. */
 	float GetGliderWeight() const { return GliderWeight; }
 	bool HasGliderModel() const { return GliderFrame && GliderSailStill; }
@@ -733,6 +736,12 @@ private:
 	void PoseHarpyWings();
 	/** Tells the wings and the tail how much room they have this frame, and moves the wings. */
 	void UpdateRestPose(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
+	// Laying an egg (PawnEgg.cpp, docs/design/egg-laying.md).
+	void UpdateEggLaying(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bFlies, float DeltaTime);
+	float EggWeight = 0.0f;       // how much of the body the egg pose has, eased
+	colony::EggPoseIn EggLast;
+	colony::EggLook EggFace;
+	uint32 EggSeen = 0;           // the egg let go of already
 	bool FindRestSeat(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	static float GetSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void SetHarpyLine(UMeshComponent* Mesh) const;

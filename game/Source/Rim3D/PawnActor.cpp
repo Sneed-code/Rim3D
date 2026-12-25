@@ -793,6 +793,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	ApplySevered(Now.severed);
 	ApplyLimbs(Now);
 	const bool bInAir = UpdateFlight(Bridge, Now, Before, bTeleported, DeltaTime);
+	UpdateEggLaying(Bridge, Now, Before, bInAir, DeltaTime * Speed);
 	UpdateRestPose(Bridge, Now, SeatAnim && SeatAnim->IsSeated(), bInAir, DeltaTime);
 	UpdateHarpy(Now, SeatAnim && SeatAnim->IsSeated(), bInAir, DeltaTime);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
@@ -3337,7 +3338,7 @@ void ASimPawnActor::UpdateFightFace(const USimSubsystem& Bridge, const colony::T
 		AngryHoldLeft = FMath::Max(0.0f, AngryHoldLeft - GameDelta);
 	}
 	PainFaceLeft = Now.dead ? 0.0f : FMath::Max(0.0f, PainFaceLeft - GameDelta);
-	const float PainWanted = PainFaceLeft > 0.0f ? 1.0f : 0.0f;
+	const float PainWanted = PainFaceLeft > 0.0f ? 1.0f : 0.85f * EggFace.strain;  // bearing down on an egg: teeth together, eyes shut
 	const float AngryWanted = AngryHoldLeft > 0.0f ? 1.0f : 0.0f;
 	const float PainRate = GameDelta / (PainWanted > PainFace ? PawnPainFaceIn : PawnPainFaceOut);
 	const float AngryRate = GameDelta / (AngryWanted > AngryFace ? PawnAngryFaceIn : PawnAngryFaceOut);
@@ -3500,6 +3501,12 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			Emotion = TEXT("fear");
 			bTalking = Now.downedAwake;  // moaning and begging
 		}
+		else if (EggFace.relief > 0.2f)
+		{
+			// The egg is out: the brow smooths.
+			Emotion = TEXT("happiness");
+			Amount = 0.4f;
+		}
 		else if (bKissingNow)
 		{
 			// Kissing: soft and happy, mouth still (not talking), eyes closed below.
@@ -3545,6 +3552,10 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		if (bKissingNow)
 		{
 			Library.AddNamedCurves(PawnExpressionAsleep, 0.85f, Curves);  // eyes shut, lips just apart
+		}
+		if (EggFace.relief > 0.0f && !bPreview)
+		{
+			Library.AddNamedCurves(PawnExpressionAsleep, 0.7f * EggFace.relief, Curves);  // a long breath with the eyes closed
 		}
 	}
 	// The fight faces on top (pain wins over anger), with the capture under them turned down as they come in.

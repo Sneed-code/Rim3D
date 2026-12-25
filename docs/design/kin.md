@@ -106,6 +106,8 @@ A short frill stands round a lizard-kin woman's head from jaw to jaw over the cr
 - **Clearance:** no point goes under the skin folded, half or open with the head turned 60 degrees, down 35, up 40 or tilted 30.
 - Five raised lines with small spines run over the forehead of both sexes to where the frill starts.
 
+Lizard-kin women lay an egg every few days: egg-laying.md.
+
 ## Tongue
 
 sneed, 2026-12-23: "do those furries have long tongues? need panting animations etc and stuff for them too and licking etc."

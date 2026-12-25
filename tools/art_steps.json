@@ -223,7 +223,7 @@
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
@@ -727,6 +727,9 @@
       "makes": ["game/Content/Rim3D/Generated/Guns"],
       "run": [{"commandlet": "GunArt", "args": ["-nullrhi"]}]
     },
+    {"name": "eggs", "what": "Make the harpies', Serpentrix' and lizard-kin's eggs in Blender", "inputs": ["tools/eggs/eggs.py"], "needs": ["blender"], "cacheDirs": ["assets/raw/eggs"], "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/eggs/eggs.py", "--", "assets/raw/eggs"]}]},
+    {"name": "eggs-prep", "what": "Turn the big eggs into game files in Blender", "inputs": ["tools/codex_prep.py", "assets/eggs_art.json"], "after": ["eggs"], "raw": ["assets/raw/eggs"], "needs": ["blender"], "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/eggs", "-List=assets/eggs_art.json"]}]},
+    {"name": "eggs-art", "what": "The big eggs", "inputs": ["assets/eggs_art.json"], "after": ["lamp-art", "eggs-prep"], "raw": ["assets/raw/codex/EggHarpy", "assets/raw/codex/EggSerpentrix", "assets/raw/codex/EggLizardKin"], "commandletSource": "GunArt", "run": [{"commandlet": "GunArt", "args": ["-List=assets/eggs_art.json", "-nullrhi"]}]},
     {"name": "harpy-nest", "what": "Turn the harpies' nest into a game file in Blender", "inputs": ["tools/codex_prep.py", "assets/harpy_nest_art.json"], "raw": ["assets/raw/harpy/nest"], "needs": ["blender"], "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/harpy/nest", "-List=assets/harpy_nest_art.json"]}]},
     {"name": "harpy-nest-art", "what": "The harpies' nest", "inputs": ["assets/harpy_nest_art.json"], "after": ["lamp-art", "harpy-nest"], "raw": ["assets/raw/codex/Harpy_Nest"], "commandletSource": "GunArt", "run": [{"commandlet": "GunArt", "args": ["-List=assets/harpy_nest_art.json", "-nullrhi"]}]},
     {
