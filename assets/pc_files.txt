@@ -1666,3 +1666,4 @@
 -	{codex}/TN_Textures/T_TN_Zinc_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
 -	{codex}/TN_Textures/T_TN_Zinc_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
 -	{codex}/TN_Textures/T_TN_Zinc_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	assets/raw/sketchfab/goliath-birdeater/source/source/hi-fi-spider.glb	ud3xgp (raw model, downloaded on the PC)
