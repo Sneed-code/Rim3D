@@ -2,6 +2,7 @@
 
 #include "ConvoySubsystem.h"
 #include "DistrictSubsystem.h"
+#include "JoinedPictures.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 
@@ -74,7 +75,14 @@ void URailwaySubsystem::Hide()
 {
 	if (Stage)
 	{
-		Stage->Destroy();
+		for (const TArray<TObjectPtr<UStaticMeshComponent>>* const Cars : {&MiddleCars, &HeadCars})
+		{
+			for (UStaticMeshComponent* const Body : *Cars)
+			{
+				Body->SetVisibility(false);  // a train doesn't stand still in the picture of the map left behind
+			}
+		}
+		JoinedPictures::Leave(Stage, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	Stage = nullptr;
 	MiddleCars.Reset();
@@ -121,6 +129,7 @@ void URailwaySubsystem::Show()
 	const double Start = FPlatformTime::Seconds();
 	Hide();
 	Stage = GetWorld()->SpawnActor<AActor>();
+	BuiltGeneration = Bridge->GetSimGeneration();
 	USceneComponent* const Root = NewObject<USceneComponent>(Stage);
 	Root->SetMobility(EComponentMobility::Movable);
 	Stage->SetRootComponent(Root);

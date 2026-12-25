@@ -147,6 +147,7 @@ void UProtagonistSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		BridgeSource = Bridge;
 		BeforeStepHandle = Bridge->OnBeforeStep.AddUObject(this, &UProtagonistSubsystem::OnBeforeStep);
 		EventHandle = Bridge->OnSimEvent.AddUObject(this, &UProtagonistSubsystem::OnSimEvent);
+		CrossedHandle = Bridge->OnCrossed.AddUObject(this, &UProtagonistSubsystem::OnCrossed);
 	}
 	Collection.InitializeDependency<UOverseerSubsystem>();
 	Collection.InitializeDependency<USimPawnSubsystem>();
@@ -177,6 +178,7 @@ void UProtagonistSubsystem::Deinitialize()
 	{
 		Bridge->OnBeforeStep.Remove(BeforeStepHandle);
 		Bridge->OnSimEvent.Remove(EventHandle);
+		Bridge->OnCrossed.Remove(CrossedHandle);
 	}
 	Body = nullptr;
 	if (FSlateApplication::IsInitialized() && PreviousNavigation.IsValid())
@@ -605,8 +607,33 @@ void UProtagonistSubsystem::OnBeforeStep()
 	++MovesSent;
 }
 
+colony::Entity UProtagonistSubsystem::GetControlled() const
+{
+	const USimSubsystem* const Bridge = BridgeSource.Get();
+	return Bridge && Bridge->IsLookingBeyond() ? colony::kNoEntity : Controlled;
+}
+
+void UProtagonistSubsystem::OnCrossed(const FSimCrossing& Crossing)
+{
+	const USimSubsystem* const Bridge = BridgeSource.Get();
+	const colony::Entity Now = Crossing.NowOf(Controlled);
+	if (!bDirect || bDead || !Bridge || Now == colony::kNoEntity || !IsValid(Body.Get()))
+	{
+		return;  // the next Tick sees another sim and takes over whoever the player has there
+	}
+	// In stride: no new body, no new camera, no key let go (docs/design/joined-world.md).
+	Controlled = Now;
+	GaitSentFor = Now;
+	LastSim = Bridge->GetSim();
+	Body->CarryOver(Now, Crossing.ShiftM);
+}
+
 void UProtagonistSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (const USimSubsystem* const Teller = BridgeSource.Get(); Teller && !Teller->IsEventOfViewedMap())
+	{
+		return;  // the colony's, while another map is drawn: its thing numbers are other things here
+	}
 	// Downed or dead: the sim lets the colonist go in the same step, so the player goes back to the
 	// overseer view (next frame, not in the middle of the sim's step).
 	// The protagonist dying is the death screen instead (docs/design/protagonist.md "Death"): the view stays on the body.
@@ -1913,6 +1940,14 @@ void UProtagonistSubsystem::DrawVitals(USimSubsystem& Bridge, float Left, float 
 			Draw->AddText(ImVec2(Left + Width + 8.0f * Scale, TankTop - 4.0f * Scale), IM_COL32(255, 255, 255, 220), Tank > 0.0f ? "Fuel" : "Out of fuel");
 			break;
 		}
+	}
+	// By a train, or on one (docs/design/railway.md "Riding"): the key that gets on and off, and that it only opens at a stop.
+	if (const UAircraftSubsystem* const Rides = GetWorld()->GetSubsystem<UAircraftSubsystem>(); Rides && Rides->IsByTrain())
+	{
+		const bool bAboard = Me->riding != 0;
+		const FString Hint = FString::Printf(TEXT("%s: %s"), *Rim3DKeys::GetDisplayName(bAboard ? ERim3DAction::Dismount : ERim3DAction::Interact),
+			bAboard ? TEXT("get off, at a stop") : TEXT("get on the train"));
+		Draw->AddText(ImVec2(Left, Top + HealthHeight + 21.0f * Scale), IM_COL32(255, 255, 255, 230), TCHAR_TO_UTF8(*Hint));
 	}
 	++VitalsFramesDrawn;
 }

@@ -265,11 +265,13 @@ Map::Map(const MapSettings& settings)
         marsh_ = plan_->marsh >= 0.0f ? plan_->marsh : marsh_;
     }
     solids_->resize(width_, height_);
-    if (!settings.flat && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
+    if (!settings.flat && settings.land == nullptr && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
         coast_ = mapCoastFor(settings.terrainRules->coastShape, settings.coastDeg, settings.coastShare, settings.terrainRules->coastKeepMiddleM,
                              width_, height_, seed_, settings.coastReefs, settings.terrainRules->coastCoolShelfShare);
     }
-    if (!settings.flat) {
+    if (!settings.flat && settings.land != nullptr) {
+        cutFromLand(*settings.land, settings.landX, settings.landY);
+    } else if (!settings.flat) {
         generate(settings.terrainRules, settings.worldRiver);
         digLair(settings);
         raiseSkyRocks(settings);

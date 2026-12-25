@@ -14,6 +14,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/ScopeLock.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
 #include "ProceduralMeshComponent.h"
@@ -32,6 +33,7 @@
 #include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Oil.h"
+#include "ColonySim/OtherMaps.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Sim.h"
@@ -74,6 +76,9 @@ namespace
 	}
 	TAutoConsoleVariable<float> GTerrainWindDistance(
 		TEXT("Terrain.WindDistance"), 1.0f, TEXT("Times each plant kind's wind distance (visual.windDistance): past it the leaves stop moving. 0 turns plant wind off. Read when the terrain is built."), ECVF_Default);
+
+	TAutoConsoleVariable<float> GTerrainAheadMs(
+		TEXT("Terrain.AheadMs"), 1.5f, TEXT("One connected world: how long the ground of the tiles round the player's own may take to draw each frame, in milliseconds."), ECVF_Default);
 
 	TAutoConsoleVariable<int32> GTerrainPlantLibrary(
 		TEXT("Terrain.PlantLibrary"), 1, TEXT("1 draws plants from the plant library by climate, soil and wetness (docs/design/plant-library.md), 0 each def's own few meshes. Read when the terrain is built."), ECVF_Default);
@@ -802,6 +807,124 @@ namespace
 	}
 }
 
+namespace
+{
+	/** The tile's yearly climate, as the plant library asks for it; a map without a world is the usual tropical one. */
+	struct FTerrClimate
+	{
+		float TempC = 26.0f;
+		float RainMm = 2200.0f;
+		bool bCoast = false;
+		uint64 Seed = 1;
+	};
+
+	FTerrClimate TerrClimateOf(const colony::Sim& Sim)
+	{
+		FTerrClimate Out;
+		if (const colony::WorldSite* Site = Sim.site())
+		{
+			Out.TempC = Site->temperature;
+			Out.RainMm = Site->rainfall;
+			Out.Seed = Site->mapSeed;
+			const colony::World* World = Sim.world();
+			for (int32 Dir = 0; World && Dir < 8; ++Dir)
+			{
+				const int Next = World->neighbour(Site->tile, Dir);
+				Out.bCoast = Out.bCoast || (Next >= 0 && World->tile(Next).water);
+			}
+		}
+		return Out;
+	}
+
+	/** Which species of the library a row of cells grows, and one def that draws each. */
+	void TerrSpeciesInRow(const colony::Map& Map, const colony::Plants& Plants, const colony::PlantLibrary& Library, const colony::PlantSites& Sites, uint64 Seed,
+		const TArray<int32>& DrawOfDef, const TArray<float>& FitHeightOfDef, int32 Y, TArray<int32>& Row)
+	{
+		for (int32 X = 0; X < Map.width(); ++X)
+		{
+			const colony::CellPos Cell{X, Y, 0};
+			if (!Plants.has(Cell))
+			{
+				continue;
+			}
+			const uint32 DefValue = Plants.defAt(Cell).value;
+			const int32 Draw = DrawOfDef[static_cast<int32>(DefValue)];
+			if (Draw < 0)
+			{
+				continue;
+			}
+			const float PX = static_cast<float>(X) + 0.5f;
+			const float PY = static_cast<float>(Y) + 0.5f;
+			const colony::PlantPick Pick = Library.pick(Draw, Sites.at(PX, PY, Plants.fertility(Cell)), PX, PY, colony::PlantAge::Grown, Seed,
+				FitHeightOfDef[static_cast<int32>(DefValue)] * 0.01f);
+			if (Pick.valid())
+			{
+				Row[Pick.species] = static_cast<int32>(DefValue);
+			}
+		}
+	}
+
+	/** A joined tile's ground, made on the thread that made its map, before the game has it. */
+	struct FTerrReady
+	{
+		const colony::Sim* Of = nullptr;
+		TArray<FTerrMesh> Ground;
+		TArray<FTerrMesh> Roof;
+		size_t Levelled = 0;
+		bool bSites = false;
+		colony::PlantSites Sites;
+		TArray<int32> Species;
+	};
+}
+
+/** What passes between the threads that make tiles ahead and the terrain. Only `Ready` changes once it is handed out. */
+struct FTerrainAhead
+{
+	colony::PlantLibrary Library;
+	TArray<int32> DrawOfDef;
+	TArray<float> FitHeightOfDef;
+	bool bTextured = false;
+	bool bLibrary = false;
+	FCriticalSection Lock;
+	TMap<int32, TSharedPtr<FTerrReady, ESPMode::ThreadSafe>> Ready;
+};
+
+namespace
+{
+	/** On the worker thread: nobody else touches `Sim` until this returns. No Unreal objects here. */
+	void TerrGetReady(FTerrainAhead& Ahead, int32 Tile, const colony::Sim& Sim)
+	{
+		const TSharedPtr<FTerrReady, ESPMode::ThreadSafe> Out = MakeShared<FTerrReady, ESPMode::ThreadSafe>();
+		Out->Of = &Sim;
+		Out->Levelled = Sim.map().levelledCorners().size();
+		const colony::Map& Map = Sim.map();
+		const int32 Wide = TerrChunksFor(Map.width());
+		const int32 High = TerrChunksFor(Map.height());
+		TArray<uint8> NoRoof;
+		NoRoof.Init(0, Map.width() * Map.height());
+		Out->Ground.SetNum(Wide * High);
+		Out->Roof.SetNum(Wide * High);
+		const FTerrRoads Roads = TerrRoadsOf(Sim);
+		for (int32 K = 0; K < Wide * High; ++K)
+		{
+			TerrBuildChunkMeshes(Map, Sim.plants(), Roads, NoRoof, Ahead.bTextured, K % Wide, K / Wide, Out->Ground[K], Out->Roof[K], &Sim.terrainDress(), 1);
+		}
+		if (Ahead.bLibrary)
+		{
+			const FTerrClimate Climate = TerrClimateOf(Sim);
+			Out->Sites = colony::PlantSites::from(Map, Sim.plants(), Climate.TempC, Climate.RainMm, Climate.bCoast);
+			Out->bSites = true;
+			Out->Species.Init(-1, static_cast<int32>(Ahead.Library.species().size()));
+			for (int32 Y = 0; Y < Map.height(); ++Y)
+			{
+				TerrSpeciesInRow(Map, Sim.plants(), Ahead.Library, Out->Sites, Climate.Seed, Ahead.DrawOfDef, Ahead.FitHeightOfDef, Y, Out->Species);
+			}
+		}
+		FScopeLock Guard(&Ahead.Lock);
+		Ahead.Ready.Add(Tile, Out);
+	}
+}
+
 bool UTerrainSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
@@ -831,6 +954,7 @@ void UTerrainSubsystem::Deinitialize()
 	// The world is going away and takes the actor and its components with it.
 	TerrainActor = nullptr;
 	Chunks.Reset();
+	Pictures.Reset();
 	// Whoever closes after this one (the fire's burnt trees) may still ask for a chunk: there are none.
 	bBuilt = false;
 	BuiltSim = nullptr;
@@ -852,6 +976,19 @@ void UTerrainSubsystem::Teardown()
 	BuiltSim = nullptr;
 	SuppressedPlants.Reset();
 	BuiltGeneration = -1;
+	BuiltTile = -1;
+	BuiltLand = -1;
+	WorkOrder.Reset();
+	NextWork = 0;
+	RecheckLeft = 0;
+	for (const FPicture& Picture : Pictures)
+	{
+		if (IsValid(Picture.TerrainActor))
+		{
+			Picture.TerrainActor->Destroy();
+		}
+	}
+	Pictures.Reset();
 	Stats = FTerrainStats();
 }
 
@@ -1001,6 +1138,26 @@ void UTerrainSubsystem::SetPlantClearings(const TArray<FVector4f>& InClearings)
 }
 
 void UTerrainSubsystem::OnSimEvent(const colony::Event& Event)
+{
+	const USimSubsystem* const Sim = Bridge.Get();
+	if (!Sim || Sim->IsEventOfViewedMap())
+	{
+		MarkForEvent(Event);
+		return;
+	}
+	// The colony's own, while another tile is drawn: its picture is one of the others.
+	for (FPicture& Picture : Pictures)
+	{
+		if (Picture.BuiltTile < 0)
+		{
+			Exchange(Picture);
+			MarkForEvent(Event);
+			Exchange(Picture);
+		}
+	}
+}
+
+void UTerrainSubsystem::MarkForEvent(const colony::Event& Event)
 {
 	if (Event.cell.level == colony::Map::kSkyLevel)
 	{
@@ -1175,24 +1332,10 @@ void UTerrainSubsystem::LoadPlantLibrary(const colony::Sim& Sim)
 	{
 		return;
 	}
-	// The land's own climate; a map without a world is the usual tropical one.
-	float TempC = 26.0f;
-	float RainMm = 2200.0f;
-	bool bCoast = false;
-	PlantLibSeed = 1;
-	if (const colony::WorldSite* Site = Sim.site())
-	{
-		TempC = Site->temperature;
-		RainMm = Site->rainfall;
-		PlantLibSeed = Site->mapSeed;
-		const colony::World* World = Sim.world();
-		for (int32 Dir = 0; World && Dir < 8; ++Dir)
-		{
-			const int Next = World->neighbour(Site->tile, Dir);
-			bCoast = bCoast || (Next >= 0 && World->tile(Next).water);
-		}
-	}
-	PlantLibSites = colony::PlantSites::from(Map, Plants, TempC, RainMm, bCoast);
+	const FTerrClimate Climate = TerrClimateOf(Sim);
+	PlantLibSeed = Climate.Seed;
+	PlantLibSites = colony::PlantSites::from(Map, Plants, Climate.TempC, Climate.RainMm, Climate.bCoast);
+	SpeciesLoaded.Init(0, static_cast<int32>(PlantLib.species().size()));
 	for (const colony::DefId Id : Defs.idsOfKind("Things"))
 	{
 		const colony::Def& Def = Defs.get(Id);
@@ -1210,32 +1353,9 @@ void UTerrainSubsystem::LoadPlantLibrary(const colony::Sim& Sim)
 	RowSpecies.SetNum(Map.height());
 	ParallelFor(Map.height(), [this, &Map, &Plants, &RowSpecies](int32 Y)
 	{
-		TArray<int32>& Row = RowSpecies[Y];
-		Row.Init(-1, static_cast<int32>(PlantLib.species().size()));
-		for (int32 X = 0; X < Map.width(); ++X)
-		{
-			const colony::CellPos Cell{X, Y, 0};
-			if (!Plants.has(Cell))
-			{
-				continue;
-			}
-			const uint32 DefValue = Plants.defAt(Cell).value;
-			const int32 Draw = DrawOfDef[static_cast<int32>(DefValue)];
-			if (Draw < 0)
-			{
-				continue;
-			}
-			const float PX = static_cast<float>(X) + 0.5f;
-			const float PY = static_cast<float>(Y) + 0.5f;
-			const colony::PlantPick Pick = PlantLib.pick(Draw, PlantLibSites.at(PX, PY, Plants.fertility(Cell)), PX, PY, colony::PlantAge::Grown, PlantLibSeed,
-				FitHeightOfDef[static_cast<int32>(DefValue)] * 0.01f);
-			if (Pick.valid())
-			{
-				Row[Pick.species] = static_cast<int32>(DefValue);
-			}
-		}
+		RowSpecies[Y].Init(-1, static_cast<int32>(PlantLib.species().size()));
+		TerrSpeciesInRow(Map, Plants, PlantLib, PlantLibSites, PlantLibSeed, DrawOfDef, FitHeightOfDef, Y, RowSpecies[Y]);
 	});
-	const float WindScale = FMath::Max(GTerrainWindDistance.GetValueOnGameThread(), 0.0f);
 	int32 Species = 0;
 	int32 Missing = 0;
 	for (int32 S = 0; S < static_cast<int32>(PlantLib.species().size()); ++S)
@@ -1250,30 +1370,7 @@ void UTerrainSubsystem::LoadPlantLibrary(const colony::Sim& Sim)
 			continue;
 		}
 		++Species;
-		const colony::Def& Def = Defs.get(colony::DefId{static_cast<uint32>(DefValue)});
-		for (const std::vector<uint32_t>& Models : PlantLib.species()[static_cast<size_t>(S)].models)
-		{
-			for (const uint32_t Model : Models)
-			{
-				const FString Name = UTF8_TO_TCHAR(PlantLib.models()[Model].mesh.c_str());
-				UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Plants/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
-				if (!Mesh)
-				{
-					++Missing;
-					continue;
-				}
-				FPlantVisual Visual;
-				Visual.DefValue = DefValue;
-				Visual.Mesh = Mesh;
-				Visual.HeightCm = FMath::Max(PlantLib.models()[Model].heightM * 100.0f, 2.0f);
-				Visual.CullDistanceCm = static_cast<float>(Def.number("visual.cullDistance", 0.0) * 100.0);
-				Visual.Jitter = static_cast<float>(Def.number("visual.jitter", 0.15));
-				Visual.WindOffCm = static_cast<float>(Def.number("visual.windDistance", 0.0) * 100.0) * WindScale;
-				Visual.bCastShadow = Visual.HeightCm >= 150.0f;
-				PlantMeshes.Add(Mesh);
-				KindOfModel[static_cast<int32>(Model)] = PlantVisuals.Add(Visual);
-			}
-		}
+		LoadSpecies(Defs, S, DefValue, Missing);
 	}
 	LibraryKinds = PlantVisuals.Num() - LibraryFirst;
 	if (LibraryKinds > 0)
@@ -1281,8 +1378,42 @@ void UTerrainSubsystem::LoadPlantLibrary(const colony::Sim& Sim)
 		LibraryCellKey.Init(0, Cells);
 		LibraryCellKind.Init(-1, Cells);
 	}
-	UE_LOG(LogSimTerrain, Display, TEXT("Plant library: %d kinds of plant suit this land (%.0f C, %.0f mm a year%s), %d models loaded, %d missing%s, %.0f ms"), Species, TempC, RainMm,
-		bCoast ? TEXT(", coast") : TEXT(""), LibraryKinds, Missing, Missing > 0 ? TEXT(" (run the PlantArt commandlet)") : TEXT(""), (FPlatformTime::Seconds() - Start) * 1000.0);
+	UE_LOG(LogSimTerrain, Display, TEXT("Plant library: %d kinds of plant suit this land (%.0f C, %.0f mm a year%s), %d models loaded, %d missing%s, %.0f ms"), Species, Climate.TempC, Climate.RainMm,
+		Climate.bCoast ? TEXT(", coast") : TEXT(""), LibraryKinds, Missing, Missing > 0 ? TEXT(" (run the PlantArt commandlet)") : TEXT(""), (FPlatformTime::Seconds() - Start) * 1000.0);
+}
+
+void UTerrainSubsystem::LoadSpecies(const colony::DefDatabase& Defs, int32 Species, int32 DefValue, int32& Missing)
+{
+	if (!SpeciesLoaded.IsValidIndex(Species) || SpeciesLoaded[Species] != 0)
+	{
+		return;
+	}
+	SpeciesLoaded[Species] = 1;
+	const float WindScale = FMath::Max(GTerrainWindDistance.GetValueOnGameThread(), 0.0f);
+	const colony::Def& Def = Defs.get(colony::DefId{static_cast<uint32>(DefValue)});
+	for (const std::vector<uint32_t>& Models : PlantLib.species()[static_cast<size_t>(Species)].models)
+	{
+		for (const uint32_t Model : Models)
+		{
+			const FString Name = UTF8_TO_TCHAR(PlantLib.models()[Model].mesh.c_str());
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Plants/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!Mesh)
+			{
+				++Missing;
+				continue;
+			}
+			FPlantVisual Visual;
+			Visual.DefValue = DefValue;
+			Visual.Mesh = Mesh;
+			Visual.HeightCm = FMath::Max(PlantLib.models()[Model].heightM * 100.0f, 2.0f);
+			Visual.CullDistanceCm = static_cast<float>(Def.number("visual.cullDistance", 0.0) * 100.0);
+			Visual.Jitter = static_cast<float>(Def.number("visual.jitter", 0.15));
+			Visual.WindOffCm = static_cast<float>(Def.number("visual.windDistance", 0.0) * 100.0) * WindScale;
+			Visual.bCastShadow = Visual.HeightCm >= 150.0f;
+			PlantMeshes.Add(Mesh);
+			KindOfModel[static_cast<int32>(Model)] = PlantVisuals.Add(Visual);
+		}
+	}
 }
 
 int32 UTerrainSubsystem::LibraryKind(const colony::Plants& Plants, uint32 DefValue, colony::CellPos Cell, int32 Index, colony::PlantAge Age) const
@@ -1787,6 +1918,11 @@ void UTerrainSubsystem::ApplyChunkPlants(FChunk& Chunk, TArray<TArray<FTransform
 {
 	int32 Count = 0;
 	int32 CoverCount = 0;
+	// A joined tile may have brought kinds the chunk didn't know when it was made.
+	while (Chunk.Plants.Num() < PlantVisuals.Num())
+	{
+		Chunk.Plants.Add(nullptr);
+	}
 	for (int32 Kind = 0; Kind < PlantVisuals.Num(); ++Kind)
 	{
 		const TArray<FTransform>& List = Transforms[Kind];
@@ -2295,7 +2431,7 @@ void UTerrainSubsystem::ScanPlants()
 		const int32 Index = ScanCursor;
 		ScanCursor = (ScanCursor + 1) % Total;
 		FChunk& Chunk = Chunks[Index];
-		if (!Chunk.bPlantsDirty && GatherChunkPlants(Index % ChunksX, Index / ChunksX, nullptr) != Chunk.PlantSignature)
+		if (Chunk.Mesh && !Chunk.bPlantsDirty && GatherChunkPlants(Index % ChunksX, Index / ChunksX, nullptr) != Chunk.PlantSignature)
 		{
 			Chunk.bPlantsDirty = true;
 		}
@@ -2313,6 +2449,10 @@ void UTerrainSubsystem::FlushDirty()
 		for (int32 CX = 0; CX < ChunksX; ++CX)
 		{
 			FChunk& Chunk = Chunks[ChunkIndex(CX, CY)];
+			if (!Chunk.Mesh)
+			{
+				continue;  // comes with WorkOn
+			}
 			if (Chunk.bGroundDirty)
 			{
 				RebuildChunkGround(CX, CY);
@@ -2328,6 +2468,355 @@ void UTerrainSubsystem::FlushDirty()
 			}
 		}
 	}
+}
+
+void UTerrainSubsystem::MakeActor()
+{
+	FActorSpawnParameters Params;
+	Params.ObjectFlags |= RF_Transient;
+	TerrainActor = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), BuiltOrigin, FRotator::ZeroRotator, Params);
+	USceneComponent* Root = NewObject<USceneComponent>(TerrainActor, TEXT("TerrainRoot"));
+	TerrainActor->SetRootComponent(Root);
+	Root->RegisterComponent();
+	Root->SetWorldLocation(BuiltOrigin);
+#if WITH_EDITOR
+	TerrainActor->SetActorLabel(TEXT("Terrain"));
+#endif
+}
+
+void UTerrainSubsystem::Exchange(FPicture& Other)
+{
+	AActor* const Mine = TerrainActor;
+	TerrainActor = Other.TerrainActor;
+	Other.TerrainActor = Mine;
+	Swap(Chunks, Other.Chunks);
+	Swap(ThinRoof, Other.ThinRoof);
+	Swap(ThinRoofCells, Other.ThinRoofCells);
+	Swap(LastRoofChanges, Other.LastRoofChanges);
+	Swap(LastRoofHideSignature, Other.LastRoofHideSignature);
+	Swap(SuppressedPlants, Other.SuppressedPlants);
+	Swap(PlantClearings, Other.PlantClearings);
+	Swap(LibraryCellKind, Other.LibraryCellKind);
+	Swap(LibraryCellKey, Other.LibraryCellKey);
+	std::swap(PlantLibSites, Other.PlantLibSites);
+	Swap(PlantLibSeed, Other.PlantLibSeed);
+	Swap(LevelledSeen, Other.LevelledSeen);
+	Swap(BuiltSim, Other.BuiltSim);
+	Swap(BuiltOrigin, Other.BuiltOrigin);
+	Swap(BuiltTile, Other.BuiltTile);
+	Swap(ChunksX, Other.ChunksX);
+	Swap(ChunksY, Other.ChunksY);
+	Swap(ScanCursor, Other.ScanCursor);
+	Swap(bBuilt, Other.bBuilt);
+	Swap(WorkOrder, Other.WorkOrder);
+	Swap(NextWork, Other.NextWork);
+	Swap(RecheckLeft, Other.RecheckLeft);
+	Swap(Stats, Other.Stats);
+}
+
+void UTerrainSubsystem::OfferAhead(USimSubsystem& Sim)
+{
+	if (!Sim.IsJoined())
+	{
+		if (Ahead)
+		{
+			Ahead.Reset();
+			Sim.SetMadeAhead(nullptr);
+		}
+		return;
+	}
+	// A new one each time: a thread still busy for the last one keeps that to itself.
+	Ahead = MakeShared<FTerrainAhead, ESPMode::ThreadSafe>();
+	Ahead->Library = PlantLib;
+	Ahead->DrawOfDef = DrawOfDef;
+	Ahead->FitHeightOfDef = FitHeightOfDef;
+	Ahead->bTextured = bTextured;
+	Ahead->bLibrary = LibraryKinds > 0;
+	const TSharedPtr<FTerrainAhead, ESPMode::ThreadSafe> Mine = Ahead;
+	Sim.SetMadeAhead([Mine](int Tile, const colony::Sim& Map) { TerrGetReady(*Mine, Tile, Map); });
+}
+
+void UTerrainSubsystem::BeginPicture(const colony::Sim& Core, int32 Tile)
+{
+	const USimSubsystem* const Sim = Bridge.Get();
+	const colony::Map& Map = Core.map();
+	TerrainActor = nullptr;
+	BuiltSim = &Core;
+	BuiltTile = Tile;
+	BuiltOrigin = Sim->GetHomeOrigin() + Sim->GetTileOffset(Tile);
+	LevelledSeen = static_cast<int64>(Map.levelledCorners().size());
+	ChunksX = TerrChunksFor(Map.width());
+	ChunksY = TerrChunksFor(Map.height());
+	ThinRoof.Init(0, Map.width() * Map.height());
+	ThinRoofCells.Reset();
+	LastRoofChanges = ~0ULL;
+	TSharedPtr<FTerrReady, ESPMode::ThreadSafe> Ready;
+	if (Ahead)
+	{
+		FScopeLock Guard(&Ahead->Lock);
+		if (const TSharedPtr<FTerrReady, ESPMode::ThreadSafe>* const Found = Ahead->Ready.Find(Tile); Found && (*Found)->Of == &Core)
+		{
+			Ready = *Found;
+		}
+	}
+	const colony::WorldSite* const Site = Core.site();
+	if (Ready && ((Site && Core.world() && Core.world()->tile(Site->tile).settlement != colony::kNoSettlement) || Ready->Levelled != Map.levelledCorners().size()))
+	{
+		// Built on since: a town or a place to explore goes up when its map is let in.
+		Ready->Ground.Reset();
+		Ready->Roof.Reset();
+	}
+	if (LibraryKinds > 0)
+	{
+		LibraryCellKey.Init(0, Map.width() * Map.height());
+		LibraryCellKind.Init(-1, Map.width() * Map.height());
+		const FTerrClimate Climate = TerrClimateOf(Core);
+		PlantLibSeed = Climate.Seed;
+		if (Ready && Ready->bSites)
+		{
+			PlantLibSites = Ready->Sites;
+			int32 Missing = 0;
+			for (int32 S = 0; S < Ready->Species.Num(); ++S)
+			{
+				if (Ready->Species[S] >= 0)
+				{
+					LoadSpecies(Core.defs(), S, Ready->Species[S], Missing);
+				}
+			}
+		}
+		else
+		{
+			PlantLibSites = colony::PlantSites::from(Map, Core.plants(), Climate.TempC, Climate.RainMm, Climate.bCoast);
+		}
+	}
+	MakeActor();
+	TerrainActor->SetActorHiddenInGame(true);
+	Chunks.Reset();
+	Chunks.SetNum(ChunksX * ChunksY);
+	bBuilt = true;
+	Stats = FTerrainStats();
+	Stats.ChunksX = ChunksX;
+	Stats.ChunksY = ChunksY;
+	Stats.PlantKinds = PlantVisuals.Num();
+	// Nearest to the camera first, in rings of chunks.
+	const APlayerController* const PC = GetWorld()->GetFirstPlayerController();
+	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : BuiltOrigin;
+	const double ChunkCm = TerrainDraw::ChunkCells * 100.0;
+	const FVector2D At((Eye.X - BuiltOrigin.X) / ChunkCm - 0.5, (Eye.Y - BuiltOrigin.Y) / ChunkCm - 0.5);
+	WorkOrder.Reset();
+	for (int32 K = 0; K < Chunks.Num(); ++K)
+	{
+		WorkOrder.Add(K);
+	}
+	const int32 Wide = ChunksX;
+	WorkOrder.Sort([Wide, At](int32 A, int32 B)
+	{
+		const double DA = FVector2D::DistSquared(FVector2D(A % Wide, A / Wide), At);
+		const double DB = FVector2D::DistSquared(FVector2D(B % Wide, B / Wide), At);
+		return DA != DB ? DA < DB : A < B;
+	});
+	NextWork = 0;
+	RecheckLeft = 0;
+	ScanCursor = 0;
+}
+
+void UTerrainSubsystem::WorkOn(double BudgetMs)
+{
+	const double Start = FPlatformTime::Seconds();
+	const auto Spent = [Start]() { return (FPlatformTime::Seconds() - Start) * 1000.0; };
+	TSharedPtr<FTerrReady, ESPMode::ThreadSafe> Ready;
+	if (Ahead && NextWork < WorkOrder.Num())
+	{
+		FScopeLock Guard(&Ahead->Lock);
+		if (const TSharedPtr<FTerrReady, ESPMode::ThreadSafe>* const Found = Ahead->Ready.Find(BuiltTile); Found && (*Found)->Of == BuiltSim)
+		{
+			Ready = *Found;
+		}
+	}
+	bool bWorked = false;
+	while (NextWork < WorkOrder.Num() && (!bWorked || Spent() < BudgetMs))
+	{
+		bWorked = true;
+		const int32 Index = WorkOrder[NextWork++];
+		const int32 CX = Index % ChunksX;
+		const int32 CY = Index / ChunksX;
+		CreateChunk(CX, CY);
+		if (Ready && Ready->Ground.IsValidIndex(Index) && Ready->Ground[Index].Num() > 0)
+		{
+			FChunk& Chunk = Chunks[Index];
+			FTerrMesh& Ground = Ready->Ground[Index];
+			FTerrMesh& Roof = Ready->Roof[Index];
+			Chunk.GroundVertices = Ground.Num();
+			Chunk.RoofVertices = Roof.Num();
+			Stats.GroundVertices += Chunk.GroundVertices;
+			Stats.RoofVertices += Chunk.RoofVertices;
+			TerrApplySection(Chunk.Mesh, 0, Ground, GroundMaterial);
+			TerrApplySection(Chunk.RoofMesh, 0, Roof, GroundMaterial);
+			Ground = FTerrMesh();
+			Roof = FTerrMesh();
+		}
+		else
+		{
+			RebuildChunkGround(CX, CY);
+		}
+		RebuildChunkPlants(CX, CY);
+	}
+	if (bWorked && NextWork >= WorkOrder.Num())
+	{
+		TerrainActor->SetActorHiddenInGame(false);
+		if (Ahead)
+		{
+			FScopeLock Guard(&Ahead->Lock);
+			Ahead->Ready.Remove(BuiltTile);
+		}
+		UE_LOG(LogSimTerrain, Display, TEXT("Terrain: the ground of tile %d is drawn (%d chunks, %lld plants)"), BuiltTile, Chunks.Num(), Stats.PlantInstances);
+	}
+	if (bWorked)
+	{
+		SlowestAheadMs = FMath::Max(SlowestAheadMs, Spent());
+	}
+}
+
+void UTerrainSubsystem::TickPictures(USimSubsystem& Sim)
+{
+	const colony::Sim* const Colony = Sim.GetColonySim();
+	const auto MapOf = [Colony](int32 Tile) { return Tile < 0 ? Colony : Colony->otherMap(Tile); };
+	const bool bJoined = Sim.IsJoined() && Sim.IsJoinedTile(Sim.GetViewedTile());
+	// Let go: a tile nobody is near any more, or made again since. Its sim may be gone, so nothing of it is read.
+	for (int32 I = Pictures.Num() - 1; I >= 0; --I)
+	{
+		const FPicture& Picture = Pictures[I];
+		if (!bJoined || !Sim.IsJoinedTile(Picture.BuiltTile) || MapOf(Picture.BuiltTile) != Picture.BuiltSim)
+		{
+			if (IsValid(Picture.TerrainActor))
+			{
+				Picture.TerrainActor->Destroy();
+			}
+			Pictures.RemoveAtSwap(I);
+		}
+	}
+	if (!bJoined || !bBuilt)
+	{
+		return;
+	}
+	// A new one for a tile that came alive; one a frame.
+	const auto Has = [this](int32 Tile) { return Tile == BuiltTile || Pictures.ContainsByPredicate([Tile](const FPicture& P) { return P.BuiltTile == Tile; }); };
+	int32 Fresh = MIN_int32;
+	if (!Has(-1))
+	{
+		Fresh = -1;
+	}
+	for (const colony::OtherMap& Other : Colony->otherMaps())
+	{
+		if (Fresh == MIN_int32 && Other.sim && Sim.IsJoinedTile(Other.tile) && !Has(Other.tile))
+		{
+			Fresh = Other.tile;
+		}
+	}
+	if (Fresh != MIN_int32)
+	{
+		const double Start = FPlatformTime::Seconds();
+		FPicture& Picture = Pictures.AddDefaulted_GetRef();
+		Exchange(Picture);
+		BeginPicture(*MapOf(Fresh), Fresh);
+		Exchange(Picture);
+		SlowestAheadMs = FMath::Max(SlowestAheadMs, (FPlatformTime::Seconds() - Start) * 1000.0);
+		return;
+	}
+	// The current one's own holes first, then the others, one of them a frame.
+	const double Budget = FMath::Max(GTerrainAheadMs.GetValueOnGameThread(), 0.1f);
+	if (NextWork < WorkOrder.Num())
+	{
+		WorkOn(Budget * 3.0);
+		return;
+	}
+	for (FPicture& Picture : Pictures)
+	{
+		if (Picture.NextWork < Picture.WorkOrder.Num())
+		{
+			Exchange(Picture);
+			WorkOn(Budget);
+			Exchange(Picture);
+			return;
+		}
+	}
+	// What was mined, felled or built on over there meanwhile: one chunk a frame.
+	for (FPicture& Picture : Pictures)
+	{
+		const int32 Dirty = Picture.Chunks.IndexOfByPredicate([](const FChunk& C) { return C.bGroundDirty || C.bPlantsDirty; });
+		if (Dirty != INDEX_NONE)
+		{
+			Exchange(Picture);
+			if (Chunks[Dirty].bGroundDirty)
+			{
+				RebuildChunkGround(Dirty % ChunksX, Dirty / ChunksX);
+			}
+			RebuildChunkPlants(Dirty % ChunksX, Dirty / ChunksX);
+			Exchange(Picture);
+			return;
+		}
+	}
+}
+
+bool UTerrainSubsystem::TakeOver(USimSubsystem& Sim)
+{
+	const int32 Tile = Sim.GetViewedTile();
+	if (!bBuilt || BuiltLand != Sim.GetLandGeneration() || !Sim.IsJoinedTile(Tile) || Tile == BuiltTile)
+	{
+		return false;
+	}
+	const double Start = FPlatformTime::Seconds();
+	int32 At = Pictures.IndexOfByPredicate([Tile, &Sim](const FPicture& P) { return P.BuiltTile == Tile && P.BuiltSim == Sim.GetSim(); });
+	const bool bNew = At == INDEX_NONE;
+	if (bNew)
+	{
+		At = Pictures.AddDefaulted();
+	}
+	Exchange(Pictures[At]);  // the one left goes where this one was
+	if (bNew)
+	{
+		BeginPicture(*Sim.GetSim(), Tile);
+	}
+	else
+	{
+		RecheckLeft = Chunks.Num();
+	}
+	TerrainActor->SetActorHiddenInGame(false);
+	BuiltGeneration = Sim.GetSimGeneration();
+	UpdateRoofVisibility(true);
+	++TakeOvers;
+	SlowestTakeOverMs = FMath::Max(SlowestTakeOverMs, (FPlatformTime::Seconds() - Start) * 1000.0);
+	return true;
+}
+
+void UTerrainSubsystem::GetJoinedPictures(TArray<FTerrainPictureRect>& Out) const
+{
+	Out.Reset();
+	const auto Add = [&Out](int32 Tile, const FVector& Offset, int32 CellsWide)
+	{
+		FTerrainPictureRect& Rect = Out.AddDefaulted_GetRef();
+		Rect.Tile = Tile;
+		Rect.X = Offset.X / 100.0;
+		Rect.Y = Offset.Y / 100.0;
+		Rect.Size = CellsWide;
+	};
+	const USimSubsystem* const Sim = Bridge.Get();
+	if (!Sim || !Sim->IsJoined())
+	{
+		return;
+	}
+	if (bBuilt && BuiltTile >= 0 && !IsFillingIn() && BuiltSim == Sim->GetSim())
+	{
+		Add(BuiltTile, Sim->GetTileOffset(BuiltTile), BuiltSim->map().width());
+	}
+	for (const FPicture& Picture : Pictures)
+	{
+		if (Picture.BuiltTile >= 0 && Picture.bBuilt && Picture.NextWork >= Picture.WorkOrder.Num() && Sim->GetColonySim()->otherMap(Picture.BuiltTile) == Picture.BuiltSim)
+		{
+			Add(Picture.BuiltTile, Sim->GetTileOffset(Picture.BuiltTile), Picture.BuiltSim->map().width());
+		}
+	}
+	Out.Sort([](const FTerrainPictureRect& A, const FTerrainPictureRect& B) { return A.Tile < B.Tile; });
 }
 
 void UTerrainSubsystem::UpdateGroundDetail()
@@ -2420,16 +2909,9 @@ void UTerrainSubsystem::RebuildAll()
 	ChunksX = TerrChunksFor(Map.width());
 	ChunksY = TerrChunksFor(Map.height());
 
-	FActorSpawnParameters Params;
-	Params.ObjectFlags |= RF_Transient;
-	TerrainActor = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), BuiltOrigin, FRotator::ZeroRotator, Params);
-	USceneComponent* Root = NewObject<USceneComponent>(TerrainActor, TEXT("TerrainRoot"));
-	TerrainActor->SetRootComponent(Root);
-	Root->RegisterComponent();
-	Root->SetWorldLocation(BuiltOrigin);
-#if WITH_EDITOR
-	TerrainActor->SetActorLabel(TEXT("Terrain"));
-#endif
+	BuiltTile = Sim->GetViewedTile();
+	BuiltLand = Sim->GetLandGeneration();
+	MakeActor();
 
 	// The terrain material if it was made and wanted, else the flat vertex colours.
 	GroundMaterial = GTerrainTextured.GetValueOnGameThread() != 0 ? LoadObject<UMaterialInterface>(nullptr, TerrTexturedMaterialPath) : nullptr;
@@ -2448,6 +2930,7 @@ void UTerrainSubsystem::RebuildAll()
 		ApplyGroundSurface();
 	}
 	LoadPlantVisuals(Core);
+	OfferAhead(*Sim);
 	bool bUnused = false;
 	LastRoofChanges = 0;
 	bBuilt = false;
@@ -2514,6 +2997,10 @@ void UTerrainSubsystem::Tick(float DeltaTime)
 		return;
 	}
 
+	if (BuiltGeneration != Sim->GetSimGeneration())
+	{
+		TakeOver(*Sim);
+	}
 	// The ground cover's graphics level changed in the Settings window: build again with the new share.
 	if (!bBuilt || BuiltGeneration != Sim->GetSimGeneration() || BuiltSim != Sim->GetSim() || GTerrWaterBed != USimWaterSubsystem::WantsSurface() ||
 		!FMath::IsNearlyEqual(TerrCoverAmount(), BuiltCoverAmount))
@@ -2528,10 +3015,20 @@ void UTerrainSubsystem::Tick(float DeltaTime)
 		TerrainActor->SetActorLocation(BuiltOrigin);
 	}
 
+	TickPictures(*Sim);
 	ReadLevelledCorners(Sim->GetSim()->map());
 	bool bRoofChanged = false;
 	ReadThinRoof(bRoofChanged);
 	UpdateRoofVisibility(false);
+	if (RecheckLeft > 0)
+	{
+		// Back on a map that lived on without being looked at: its ground is drawn again, a chunk a frame.
+		--RecheckLeft;
+		if (Chunks.IsValidIndex(RecheckLeft))
+		{
+			Chunks[RecheckLeft].bGroundDirty = true;
+		}
+	}
 	ScanPlants();
 	FlushDirty();
 	UpdateGroundDetail();

@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace colony {
@@ -23,6 +24,7 @@ struct WorldSite;
 
 inline constexpr float kRailStepM = 2.0f;     // a point of a route every so many metres
 inline constexpr float kRailTrackM = 2.1f;    // each of the two tracks runs this far from the middle of the line
+inline constexpr float kRailOverBedM = 0.2f;  // the top of the rails over the ballast's
 inline constexpr float kRailPlatformM = 3.8f; // where a platform's edge begins, from the middle of the line
 
 struct RailRules {
@@ -106,6 +108,8 @@ struct RailLayout {
     int townSize = 0;
     RailHarbour harbour;             // a port has one, where its shore has room
 
+    bool onward = false;             // the next tiles lay their own line where this one ends (one connected world)
+
     bool any() const { return !routes.empty(); }
     RailGround groundAt(CellPos c) const {
         const size_t i = static_cast<size_t>(c.y) * static_cast<size_t>(width) + static_cast<size_t>(c.x);
@@ -114,7 +118,14 @@ struct RailLayout {
 };
 
 // Plans the line over a map: nothing is changed. `townSize` metres a side are kept free beside it for the town (0: no town).
-COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize);
+// `edgeZ` gives the height of the rails where the line leaves the map (one connected world: the next tile asks for the same).
+COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize,
+                                  const std::function<float(float, float)>& edgeZ = {});
+// One connected world, where a map is smaller than its tile (the city): the line runs on past the edge to where the next tile's
+// begins. `dir` is the side it leaves by, (x, y, z) the place there and (dirX, dirY) the way out of the tile; `ground` the
+// height of the land outside. The nearer end of a line that ends here is taken for it. Nothing of the map is changed.
+COLONY_API void joinRailway(RailLayout& layout, int dir, float x, float y, float z, float dirX, float dirY,
+                            const std::function<float(float, float)>& ground);
 // Shapes the ground: embankments, cuttings through rock, the level bed. Before plants and ore are put on the map.
 COLONY_API void shapeRailway(Map& map, RailLayout& layout, const RailRules& rules);
 // Lays ballast, platforms and bridges on a new map, and clears what grows there. Returns the cells laid.
@@ -123,9 +134,9 @@ COLONY_API int layRailway(Map& map, Things& things, Plants& plants, Floors& floo
 // For other ways planned as the railway is, in the same wide curves and with their own rules (Highway.h). From one side of the map to
 // another, clear of a `keepSize` square at `keep` (0: none); `cost` is what it went through. False: no way.
 COLONY_API bool railLineAcross(const Map& map, const RailRules& rules, int fromSide, float fromCross, int toSide, float toCross, CellPos keep, int keepSize,
-                               bool keepMiddle, RailRoute& out, int64_t& cost);
+                               bool keepMiddle, RailRoute& out, int64_t& cost, const std::function<float(float, float)>& edgeZ = {});
 // From one side to the nearest point of `onto`; without it to the edge of the square, or to the map's middle.
-COLONY_API bool railLineTo(const Map& map, const RailRules& rules, int fromSide, float fromCross, CellPos keep, int keepSize, const RailRoute* onto, RailRoute& out);
+COLONY_API bool railLineTo(const Map& map, const RailRules& rules, int fromSide, float fromCross, CellPos keep, int keepSize, const RailRoute* onto, RailRoute& out, const std::function<float(float, float)>& edgeZ = {});
 
 // Where the roads of a map with a station come to it: behind the platform on the town's side, and at the back of the quay.
 COLONY_API std::vector<std::array<float, 2>> railRoadEnds(const RailLayout& layout, const RailRules& rules);

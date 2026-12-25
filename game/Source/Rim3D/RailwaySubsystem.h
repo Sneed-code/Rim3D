@@ -46,7 +46,10 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+protected:
 	void Hide();
+
+private:
 	void Show();
 	void MoveTrains();
 	void TurnLights();
@@ -64,6 +67,7 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> HeadCars;
+	int32 BuiltGeneration = -1;  // USimSubsystem::GetSimGeneration of what is drawn
 
 	/** The two open cars in the middle of every train, for the towns' goods (docs/design/convoys.md). */
 	UPROPERTY()

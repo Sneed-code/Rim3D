@@ -570,6 +570,9 @@ bool RidingSystem::orderMount(Entity pawn, Entity animal, uint32_t craft, int se
 }
 
 void RidingSystem::tryMountUp(Entity pawn, const MountUp& up) {
+    if (rideOnTrain(up.craft)) {
+        return;  // Sim::stepPassengers
+    }
     entt::registry& reg = things_.registry();
     const Mover* mover = reg.try_get<Mover>(pawn);
     if (now() > up.until || !things_.spawned(pawn) || health_.incapacitated(pawn) || mover == nullptr || reg.all_of<Rider>(pawn) ||
@@ -747,7 +750,7 @@ void RidingSystem::leaveWith(Entity pawn) {
 
 bool RidingSystem::shootsOwnGun(Entity pawn) const {
     const Rider* r = of(pawn);
-    if (r == nullptr) {
+    if (r == nullptr || rideOnTrain(r->craft)) {
         return false;
     }
     if (r->mount != kNoEntity || r->seat > 0) {
@@ -1065,6 +1068,9 @@ void RidingSystem::prepare() {
             reg.remove<Rider>(pawn);
             continue;
         }
+        if (rideOnTrain(r.craft)) {
+            continue;
+        }
         const bool out = health_.incapacitated(pawn);
         // A horse that is alight bolts and throws its rider; one that is alight itself jumps off to run about (fire.md).
         if ((r.mount != kNoEntity && reg.valid(r.mount) && reg.all_of<Burning>(r.mount)) ||
@@ -1215,6 +1221,9 @@ void RidingSystem::handsOnReins(Entity pawn, Rider& r) {
     float vy = r.headY * step;
     const float radius = rules_.bodyRadius * 0.8f;
     const auto fits = [&](float x, float y) {
+        if (outside_ && (x < 1.0f || y < 1.0f || x > static_cast<float>(map_.width()) - 1.0f || y > static_cast<float>(map_.height()) - 1.0f)) {
+            return outside_(x, y, radius);
+        }
         return openCell(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}) && pawnFitsAt(map_, x, y, radius, 0) &&
                clearOfTrunks(map_, x, y, radius, 0);
     };

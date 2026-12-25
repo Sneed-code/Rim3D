@@ -35,6 +35,19 @@ looks or not. Right-hand running on two tracks. On a map a moving train throws w
 is solid. A blocked line (a bridge down, a wall across the track) stops all trains there. For riding later:
 `travelSteps(from, to)` says how long a trip takes, `near()` which train is at a stop, `TrainView::s` where its cars are.
 
+## Riding
+
+In one connected world (`joined-world.md`) only; `SimTrainRide.cpp`. E beside a train that stands at a stop gets on, E gets off at the next stop
+(never while it moves). Drafted colonists within 30 m get on with the player's own, walking to it if they must (whoever is still
+on their way when it leaves jumps on), and get off with them. Free, no tickets.
+
+- A passenger is a `Rider` whose `craft` is the train (`kTrainCraft`, line and number), seat 1 up, 12 to a carriage. The timetable is the same on every
+  tile, so the same seat is in the same place on both sides of a line.
+- The next tile is made while the train is within 700 m of its line. Each passenger goes over as their own seat passes it (`crossTrains`).
+- The line is level for 14 m on both sides of a tile's edge (`kRailLevelM`), so no carriage tips over it. In high hills it climbs up to 28 %.
+- If the line breaks over there, they get out where they are. Nobody shoots or gets hurt by riding.
+- On screen the camera stands outside, over the carriages: there is no inside to a carriage yet.
+
 ## The station in Thalassa
 
 A venue of the city's rules (`CityVenueStation.cpp`, type "Station", scene file `harbourside.json`): a glazed hall of 17 bays (136 m)
@@ -59,4 +72,4 @@ While the line is blocked on a visited map none run, and prices in the railway t
 
 ## Not done
 
-Riding, tickets, sounds of the train, passengers getting on and off, driving on the roads across maps.
+Carriages from the inside, tickets, sounds of the train, strangers getting on and off, colonists taking trains by themselves, driving on the roads across maps.

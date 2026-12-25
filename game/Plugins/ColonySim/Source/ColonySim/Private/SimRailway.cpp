@@ -6,6 +6,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Highway.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/OuterLand.h"
 #include "ColonySim/RailDress.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Riding.h"
@@ -17,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -62,12 +64,31 @@ CellPos Sim::townSquare(int sizeX, int sizeY, int margin) const {
     return openSquare(sizeX, sizeY, margin);
 }
 
+// One connected world: how high a railway or highway leaves the map at a point of its edge, so that the next tile's meets it.
+// It lies on the shared land there, or a bridge's height over its water. Empty anywhere else.
+std::function<float(float, float)> Sim::sharedEdge(float overWater, float overLand) const {
+    if (!site_->joined) {
+        return {};
+    }
+    return [this, overWater, overLand](float x, float y) {
+        const CellPos c{std::clamp(static_cast<int>(x), 0, map_.width() - 1), std::clamp(static_cast<int>(y), 0, map_.height() - 1), 0};
+        float ground = map_.groundHeight(c);
+        float water = map_.waterSurface(c);
+        if (settings_.land != nullptr) {
+            const OuterLandPoint p = settings_.land->at(settings_.landX + static_cast<double>(x), settings_.landY + static_cast<double>(y));
+            ground = p.ground - settings_.landZ;
+            water = p.waterLevel - settings_.landZ;
+        }
+        return !std::isnan(water) && water > ground ? water + overWater : ground + overLand;
+    };
+}
+
 std::unique_ptr<RailLayout> Sim::makeRailway() {
     if (settings_.flatMap || !world_ || !site_ || site_->railWays.empty()) {
         return nullptr;
     }
     const RailRules rules = RailRules::read(*defs_);
-    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere()));
+    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere(), sharedEdge(rules.bridgeLiftM, kRailOverBedM)));
     if (!layout->any()) {
         return nullptr;
     }
@@ -81,7 +102,7 @@ std::unique_ptr<HighwayLayout> Sim::makeHighway() {
         return nullptr;
     }
     const HighwayRules rules = HighwayRules::read(*defs_);
-    auto layout = std::make_unique<HighwayLayout>(planHighway(map_, *site_, rules, townSizeHere(), railway_.get()));
+    auto layout = std::make_unique<HighwayLayout>(planHighway(map_, *site_, rules, townSizeHere(), railway_.get(), sharedEdge(rules.bridgeLiftM, 0.0f)));
     if (!layout->any()) {
         return nullptr;
     }
@@ -91,6 +112,7 @@ std::unique_ptr<HighwayLayout> Sim::makeHighway() {
 
 void Sim::stepTrains() {
     trains_->step(*thrown_, rng_);
+    stepPassengers();
     if (railway_->viaduct || std::none_of(trains_->trains().begin(), trains_->trains().end(), [](const TrainView& v) { return !v.standing; })) {
         return;
     }

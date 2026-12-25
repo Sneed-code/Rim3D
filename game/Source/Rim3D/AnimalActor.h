@@ -72,6 +72,8 @@ public:
 	USkeletalMeshComponent* GetReins() const { return ReinsPart; }
 
 	colony::Entity GetThing() const { return Thing; }
+	/** The same animal under its number on the next tile (docs/design/joined-world.md). */
+	void Renumber(colony::Entity NewThing) { Thing = NewThing; }
 	ESimAnimalDetail GetDetail() const { return Detail; }
 	ESimAnimalPose GetPose() const { return Pose; }
 	USkeletalMeshComponent* GetBody() const { return Body; }

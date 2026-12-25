@@ -116,6 +116,7 @@ struct WorldSite {
     std::array<float, 8> railCross{};
     std::vector<std::array<int8_t, 2>> railWays;
     bool railStop = false;
+    bool joined = false;   // a tile of one connected world (joinedRouteSides)
     bool port = false;     // the port town
     bool planet = false;   // made by the planet generator: the map has the world's rivers and no others
     bool home = false;     // the home world's start tile: its map is laid out by hand (MapPlans, docs/design/start-location.md)
@@ -233,5 +234,9 @@ private:
     friend struct WorldBuilder;
     friend struct WorldRouter;
 };
+
+// One connected world (docs/design/joined-world.md): the rows of tiles lie half a tile over, so a road or track to the row above
+// or below crosses in the half of the side that the other tile lies along.
+COLONY_API void joinedRouteSides(const World& world, int tile, WorldSite& site);
 
 }  // namespace colony

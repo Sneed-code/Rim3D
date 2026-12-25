@@ -503,6 +503,9 @@ public:
 	static constexpr float kDodgeSeconds = 0.35f;
 
 	colony::Entity GetThing() const { return Thing; }
+	/** The same person under another number (a joined tile's own sim, FSimCrossing), in the clothes it has on: `NewApparelKey` is
+	 *  the new map's key for them. */
+	void Renumber(colony::Entity NewThing, uint64 NewApparelKey) { Thing = NewThing; ApparelKey = NewApparelKey != 0 ? NewApparelKey : ApparelKey; }
 	ESimPawnDetail GetDetail() const { return Detail; }
 	USkeletalMeshComponent* GetBody() const { return Body; }
 	USimPawnAnimInstance* GetAnim() const;

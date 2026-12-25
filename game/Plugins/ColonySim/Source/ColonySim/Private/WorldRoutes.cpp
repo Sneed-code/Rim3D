@@ -615,4 +615,22 @@ void worldRouteSides(const World& world, int index, WorldSite& site) {
     }
 }
 
+void joinedRouteSides(const World& world, int index, WorldSite& site) {
+    site.joined = true;
+    const int odd = world.tileY(index) & 1;
+    for (int side = 0; side < 6; ++side) {
+        const int dir = planetHexDir(odd, side);
+        const size_t d = static_cast<size_t>(dir);
+        const int other = world.neighbour(index, dir);
+        if (World::kNeighbourDy[dir] == 0 || other < 0) {
+            continue;  // side by side the whole way: already the same place for both
+        }
+        // The half of this side the other tile lies along, and the same spot of it for both.
+        const bool right = World::kNeighbourDx[dir] == odd;
+        const float rail = routeChance(world.seed(), index, other, 0x7261696CULL) < 0.5f ? 0.3f : 0.7f;
+        site.railCross[d] = 0.5f * rail + (right ? 0.5f : 0.0f);
+        site.roadCross[d] = 0.5f * (1.0f - rail) + (right ? 0.5f : 0.0f);
+    }
+}
+
 }  // namespace colony

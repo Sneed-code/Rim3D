@@ -1,6 +1,7 @@
 #include "DistrictSubsystem.h"
 
 #include "DistrictShared.h"
+#include "JoinedPictures.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 
@@ -68,7 +69,7 @@ void UDistrictSubsystem::Hide()
 {
 	if (Stage)
 	{
-		Stage->Destroy();
+		JoinedPictures::Leave(Stage, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	Stage = nullptr;
 	Lights.Reset();
@@ -183,6 +184,7 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	Stats.RulesMs = (FPlatformTime::Seconds() - Start) * 1000.0;
 
 	Stage = GetWorld()->SpawnActor<AActor>();
+	BuiltGeneration = GetWorld()->GetSubsystem<USimSubsystem>()->GetSimGeneration();
 	USceneComponent* const Root = NewObject<USceneComponent>(Stage);
 	Root->SetMobility(EComponentMobility::Movable);
 	Stage->SetRootComponent(Root);

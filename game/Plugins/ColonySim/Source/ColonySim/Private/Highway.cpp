@@ -102,7 +102,8 @@ RailRules HighwayRules::asLine() const {
     return line;
 }
 
-HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRules& rules, int townSize, const RailLayout* rail) {
+HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRules& rules, int townSize, const RailLayout* rail,
+                          const std::function<float(float, float)>& edgeZ) {
     HighwayLayout out;
     std::vector<int> sides;
     for (int d = 0; d < 8; ++d) {
@@ -156,7 +157,7 @@ HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRu
         for (const CellPos& room : rooms) {
             RailRoute way;
             int64_t cost = 0;
-            if (!railLineAcross(map, line, sides[a], cross(sides[a]), sides[b], cross(sides[b]), room, townSize, townSize == 0, way, cost)) {
+            if (!railLineAcross(map, line, sides[a], cross(sides[a]), sides[b], cross(sides[b]), room, townSize, townSize == 0, way, cost, edgeZ)) {
                 continue;
             }
             for (int y = room.y; y < room.y + townSize; y += 4) {
@@ -173,14 +174,14 @@ HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRu
         }
         if (first.x.empty()) {  // no room for a town beside it: the road goes, the town finds its own place
             int64_t cost = 0;
-            if (!railLineAcross(map, line, sides[a], cross(sides[a]), sides[b], cross(sides[b]), CellPos{-1, -1, 0}, 0, true, first, cost)) {
+            if (!railLineAcross(map, line, sides[a], cross(sides[a]), sides[b], cross(sides[b]), CellPos{-1, -1, 0}, 0, true, first, cost, edgeZ)) {
                 return out;
             }
         }
     } else {
         // It ends here: at the town's edge, or in the middle of the map.
         out.town = rooms.front();
-        if (!railLineTo(map, line, sides.front(), cross(sides.front()), out.town, townSize, nullptr, first)) {
+        if (!railLineTo(map, line, sides.front(), cross(sides.front()), out.town, townSize, nullptr, first, edgeZ)) {
             out.town = CellPos{-1, -1, 0};
             return out;
         }
@@ -198,7 +199,7 @@ HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRu
             continue;
         }
         RailRoute spur;
-        if (railLineTo(map, line, sides[i], cross(sides[i]), out.town, out.townSize, &out.lines.front(), spur)) {
+        if (railLineTo(map, line, sides[i], cross(sides[i]), out.town, out.townSize, &out.lines.front(), spur, edgeZ)) {
             out.lines.push_back(std::move(spur));
         }
     }

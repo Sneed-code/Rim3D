@@ -195,6 +195,8 @@ void UWeaponDrawSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		BridgeSource = Bridge;
 		EventHandle = Bridge->OnSimEvent.AddUObject(this, &UWeaponDrawSubsystem::OnSimEvent);
+		CrossedHandle = Bridge->OnCrossed.AddUObject(this, &UWeaponDrawSubsystem::OnCrossed);
+		PassedHandle = Bridge->OnPassed.AddUObject(this, &UWeaponDrawSubsystem::OnPassed);
 	}
 	Collection.InitializeDependency<USimPawnSubsystem>();
 	Collection.InitializeDependency<UFightSubsystem>();
@@ -206,6 +208,8 @@ void UWeaponDrawSubsystem::Deinitialize()
 	if (USimSubsystem* Bridge = BridgeSource.Get())
 	{
 		Bridge->OnSimEvent.Remove(EventHandle);
+		Bridge->OnCrossed.Remove(CrossedHandle);
+		Bridge->OnPassed.Remove(PassedHandle);
 	}
 	Super::Deinitialize();
 }
@@ -213,8 +217,33 @@ void UWeaponDrawSubsystem::Deinitialize()
 // ---------------------------------------------------------------------------
 // Sim events.
 
+void UWeaponDrawSubsystem::OnCrossed(const FSimCrossing& Crossing)
+{
+	// The bodies cross as they are (USimPawnSubsystem), so what hangs on them does too.
+	const USimSubsystem* const Bridge = BridgeSource.Get();
+	if (!Bridge || LastGeneration != Crossing.FromGeneration)
+	{
+		return;
+	}
+	BeyondWeapons.Cross(Weapons, Crossing);
+	LastGeneration = Bridge->GetSimGeneration();
+	ShieldPawn = Crossing.NowOf(ShieldPawn);
+}
+
+void UWeaponDrawSubsystem::OnPassed(const FSimPassing& Passing)
+{
+	if (const USimSubsystem* const Bridge = BridgeSource.Get(); Bridge && LastGeneration == Bridge->GetSimGeneration())
+	{
+		BeyondWeapons.Pass(Weapons, Bridge->GetViewedTile(), Passing);
+	}
+}
+
 void UWeaponDrawSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (const USimSubsystem* const Teller = BridgeSource.Get(); Teller && !Teller->IsEventOfViewedMap())
+	{
+		return;  // the colony's, while another map is drawn: its numbers are other people here
+	}
 	switch (Event.type)
 	{
 		case colony::EventType::MeleeSwing:
@@ -863,6 +892,7 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 	{
 		LastGeneration = Bridge->GetSimGeneration();
 		Weapons.Reset();
+		BeyondWeapons.Maps.Reset();
 		Holds.Reset();
 		WornBulks.Reset();
 		for (auto It = FinalMeshes.CreateIterator(); It; ++It)
@@ -884,15 +914,32 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
+	DrawShown(*Bridge, *Pawns);
+	// The people over the line (docs/design/joined-world.md "Who is over the line").
+	BeyondWeapons.Trim(*Bridge, [](FPawnWeapons&) {});
+	for (const int32 Tile : Bridge->GetBeyondTiles())
+	{
+		const FSimBeyondLook Look(*Bridge, Tile);
+		if (Look.IsOpen())
+		{
+			Swap(Weapons, BeyondWeapons.Maps.FindOrAdd(Tile));
+			DrawShown(*Bridge, *Pawns);
+			Swap(Weapons, BeyondWeapons.Maps.FindOrAdd(Tile));
+		}
+	}
+}
+
+void UWeaponDrawSubsystem::DrawShown(USimSubsystem& Source, const USimPawnSubsystem& Pawns)
+{
 	TSet<uint32> Seen;
 	const bool bDraw = DrawOn();
-	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
+	for (const colony::ThingView& View : Source.GetCurrentSnapshot().things)
 	{
 		if (View.category != colony::ThingCategory::Pawn)
 		{
 			continue;
 		}
-		ASimPawnActor* Actor = Pawns->FindPawn(View.id);
+		ASimPawnActor* Actor = Pawns.FindPawn(View.id);
 		if (!Actor)
 		{
 			continue;
@@ -2743,9 +2790,20 @@ UStaticMeshComponent* UWeaponDrawSubsystem::GetHandsComponent(colony::Entity Paw
 void UWeaponDrawSubsystem::OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> Mesh)
 {
 	const uint32* Key = FinalMeshes.Find(Mesh);
-	FPawnWeapons* Found = Key && Mesh.IsValid() ? Weapons.Find(*Key) : nullptr;
-	UStaticMeshComponent* Gun = Found && Found->FinalGunFrame == GFrameCounter ? Found->FinalGun.Get() : nullptr;
-	if (!Gun || Gun->GetAttachParent() != Mesh.Get())
+	// The number is its own map's: the one whose gun hangs on this very mesh, here or over the line.
+	const auto HoldsHere = [&](TMap<uint32, FPawnWeapons>& Map) -> FPawnWeapons*
+	{
+		FPawnWeapons* const One = Key && Mesh.IsValid() ? Map.Find(*Key) : nullptr;
+		const UStaticMeshComponent* const Held = One && One->FinalGunFrame == GFrameCounter ? One->FinalGun.Get() : nullptr;
+		return Held && Held->GetAttachParent() == Mesh.Get() ? One : nullptr;
+	};
+	FPawnWeapons* Found = HoldsHere(Weapons);
+	for (auto It = BeyondWeapons.Maps.CreateIterator(); It && !Found; ++It)
+	{
+		Found = HoldsHere(It.Value());
+	}
+	UStaticMeshComponent* const Gun = Found ? Found->FinalGun.Get() : nullptr;
+	if (!Gun)
 	{
 		return;
 	}

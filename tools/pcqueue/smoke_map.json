@@ -58,6 +58,7 @@
     {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*"], "smokes": ["district"]},
     {"paths": ["game/Source/Rim3D/*PowersPanel*", "game/Source/Rim3D/SmokeTestBinders*"], "smokes": ["binders"]},
     {"paths": ["game/Source/Rim3D/*Horizon*"], "smokes": ["horizon"]},
+    {"paths": ["game/Source/Rim3D/*Joined*", "game/Source/Rim3D/*Beyond*", "game/Plugins/ColonySim/Source/*JoinedWorld*", "game/Plugins/ColonySim/Source/*TrainRide*", "data/defs/Rules/JoinedWorldRules.json"], "smokes": ["joinedwalk"]},
     {"paths": ["game/Source/Rim3D/SimSubsystem*", "game/Source/Rim3D/SmokeTestSaves*"], "smokes": ["saves"]},
     {"paths": ["game/Source/Rim3D/*Flight*", "game/Source/Rim3D/*Nest*", "game/Source/Rim3D/*Harpy*", "game/Plugins/ColonySim/Source/*Flight*", "game/Plugins/ColonySim/Source/*Nests*", "game/Plugins/ColonySim/Source/*SimWings*", "data/defs/Rules/FlightRules.json", "assets/harpy_nest_art.json"], "smokes": ["flight"]},
     {"paths": ["game/Source/Rim3D/PawnEgg.cpp", "game/Plugins/ColonySim/Source/*EggPose*", "game/Plugins/ColonySim/Source/*EggLaying*", "data/defs/Rules/EggLaying.json", "assets/eggs_art.json"], "smokes": ["rest"]},

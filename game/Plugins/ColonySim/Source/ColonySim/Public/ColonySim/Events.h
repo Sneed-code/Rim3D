@@ -292,6 +292,8 @@ enum class EventType : uint8_t {
     // out at somebody), "captive" (`thing` was brought to it) or "freed".
     NestNews,
     ColonistStranded,  // `thing` is on a floating rock at `cell` with no way down (docs/design/sky-rocks.md "Stranded")
+    TileCrossed,     // one connected world (docs/design/joined-world.md): the pawn that was `target` on the map of tile `count` (-1 the
+                     // colony's) walked on as `thing` on the map of tile `amount`, at `cell`; the same person, in stride
     // A train on this map (docs/design/railway.md): `message` "comes" (onto the map or near it), "stands" (at the station) or
     // "leaves"; `cell` where its middle is.
     Train,

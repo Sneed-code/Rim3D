@@ -567,6 +567,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildFirePhases();
 	}
+	else if (TestName == TEXT("joinedwalk"))
+	{
+		BuildJoinedWalkPhases();
+	}
 	else if (TestName == TEXT("othermap"))
 	{
 		BuildOtherMapPhases();

@@ -453,7 +453,10 @@ private:
 		float AngleDeg = 0.0f;
 	};
 
+protected:
 	void Teardown();
+
+private:
 	void RebuildAll();
 	/** The second half of Refresh: sorts the things into their chunks and rebuilds the ones that changed. */
 	void ScanThings(const colony::Snapshot& Snapshot, double RefreshStart);

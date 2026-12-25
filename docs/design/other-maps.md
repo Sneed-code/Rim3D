@@ -7,6 +7,8 @@ there on the next visit, and it keeps running while the colony runs. Sim only: U
 Unreal tasks for later. Code in `OtherMaps.cpp` (with `moveOffMapThings` in `Save.cpp`), numbers in
 `data/defs/Rules/OtherMapRules.json`, tests `Tests/OtherMapTests.cpp`, CTest `simrun_visit`.
 
+In a game with `world.joined` the other maps lie edge to edge and are walked between: `joined-world.md`.
+
 ## Each map is a sim of its own
 
 Another map is a whole `Sim` owned by the colony's (`Sim::otherMaps()`, `Sim::otherMap(tile)`). It

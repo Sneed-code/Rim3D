@@ -695,6 +695,12 @@ struct SavePlants {
     std::vector<uint32_t> growth;
     std::vector<uint32_t> ageHours;
     std::vector<uint32_t> damage;  // section v2 on: hit points lost (docs/design/structure-damage.md)
+    // v3 on, a joined tile: only the cells that differ from the seed's plants grown on (Plants::changes).
+    bool onlyChanges = false;
+    uint64_t origin = 0;
+    std::vector<uint32_t> hours;
+    std::vector<uint32_t> growing;
+    std::vector<uint32_t> bare;
 };
 
 // The rock layer as parallel lists, one entry per rock or ore cell in cell order (format 10 on).
@@ -706,6 +712,9 @@ struct SaveMineables {
     std::vector<uint32_t> cells;    // cell index in the map
     std::vector<uint32_t> defIndex;  // into `defs`
     std::vector<uint32_t> hitPoints;
+    // Section "mining" v2, a joined tile: only the cells that aren't as the seed made them, and those dug out.
+    bool onlyChanges = false;
+    std::vector<uint32_t> dug;
 };
 
 // Deep resources (section "deep", docs/design/deep-mining.md): the item defNames, then one entry per cell in cell order,
@@ -929,6 +938,9 @@ struct SaveData {
     bool hasNature = false;            // section "nature" (T2)
     NatureState nature;
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
+    std::vector<SleepingMap> asleep;
+    uint64_t freshPrint = 0;
+    std::vector<JoinedChase> chases;
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
     std::vector<std::pair<std::string, std::string>> fallDefs;  // of clusters.falls: the def and stuff names
     ClusterState clusters;             // section "clusters": Remnant clusters (docs/design/mech-clusters.md)
@@ -3865,6 +3877,15 @@ void savePlants(Ar& ar, SavePlants& p) {
     ar.require(p.cells.size() == p.defIndex.size() && p.cells.size() == p.growth.size() && p.cells.size() == p.ageHours.size() &&
                    p.cells.size() == p.damage.size(),
                "the save file's plant lists don't match");
+    if (ar.sectionVersion() >= 3) {
+        ar.value("onlyChanges", p.onlyChanges);
+        if (p.onlyChanges) {
+            ar.value("origin", p.origin);
+            ar.list("hours", p.hours, [&](uint32_t& v) { ar.value(nullptr, v); });
+            ar.list("growing", p.growing, [&](uint32_t& v) { ar.value(nullptr, v); });
+            ar.list("bare", p.bare, [&](uint32_t& v) { ar.value(nullptr, v); });
+        }
+    }
 }
 
 template <typename Ar>
@@ -3888,6 +3909,10 @@ void saveMineables(Ar& ar, SaveMineables& m) {
     ar.list("hitPoints", m.hitPoints, [&](uint32_t& v) { ar.value(nullptr, v); });
     ar.require(m.cells.size() == m.defIndex.size() && m.cells.size() == m.hitPoints.size(),
                "the save file's rock lists don't match");
+    if (ar.sectionVersion() >= 2) {
+        ar.value("onlyChanges", m.onlyChanges);
+        ar.list("dug", m.dug, [&](uint32_t& v) { ar.value(nullptr, v); });
+    }
 }
 
 template <typename Ar>
@@ -5288,8 +5313,8 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("nextZoneId", d.nextZoneId);
         ar.list("zones", d.zones, [&](SaveZone& z) { saveZone(ar, z); });
     });
-    ar.section("plants", 2, [&] { savePlants(ar, d.plants); });
-    ar.section("mining", 1, [&] {
+    ar.section("plants", 3, [&] { savePlants(ar, d.plants); });
+    ar.section("mining", 2, [&] {
         d.hasRock = true;
         saveMineables(ar, d.mineables);
         saveDesignations(ar, d.designations);
@@ -6013,7 +6038,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("endsAt", i.endsAt);
         });
     });
-    ar.section("world", 3, [&] {
+    ar.section("world", 5, [&] {
         ar.value("enabled", d.world.enabled);
         ar.value("seed", d.world.seed);
         ar.value("width", d.world.width);
@@ -6028,6 +6053,19 @@ void saveSections(Ar& ar, SaveData& d) {
         } else {
             d.world.generator = World::kNoiseGenerator;
         }
+        if (ar.sectionVersion() >= 4) {  // one connected world
+            ar.value("joined", d.world.joined);
+        }
+        if (ar.sectionVersion() >= 5) {
+            ar.value("freshPrint", d.freshPrint);
+            ar.list("chases", d.chases, [&](JoinedChase& c) {
+                ar.value("tile", c.tile);
+                ar.value("pawn", c.pawn);
+                ar.value("from", c.from);
+                ar.value("until", c.until);
+                ar.value("back", c.back);
+            });
+        }
     });
     ar.section("caravans", 1, [&] { saveCaravans(ar, d); });
     ar.section("pods", 1, [&] { savePods(ar, d); });
@@ -6036,12 +6074,21 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("at", d.moodWealthAt);
     });
     ar.section("travel", 1, [&] { saveTravel(ar, d.travel); });
-    ar.section("maps", 1, [&] {
+    ar.section("maps", 2, [&] {
         ar.list("maps", d.maps, [&](SaveOtherMap& m) {
             ar.value("tile", m.tile);
             ar.value("madeAt", m.madeAt);
             ar.list("save", m.save, [&](uint8_t& b) { ar.value(nullptr, b); });
         });
+        if (ar.sectionVersion() >= 2) {  // joined tiles nobody is near (docs/design/joined-world.md)
+            ar.list("asleep", d.asleep, [&](SleepingMap& m) {
+                ar.value("tile", m.tile);
+                ar.value("madeAt", m.madeAt);
+                ar.value("seconds", m.seconds);
+                ar.value("hash", m.hash);
+                ar.list("save", m.save, [&](uint8_t& b) { ar.value(nullptr, b); });
+            });
+        }
         saveParts(ar, "away", e, &SaveEntity::away, [&](AwayPawn& a) {
             ar.value("tile", a.tile);
             ar.value("there", a.there);
@@ -6059,7 +6106,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(a.workSpeed >= 0.0f && a.workSpeed <= 100.0f, "the save file has an impossible work speed");
         });
     });
-    ar.section("outings", 1, [&] {  // colonists walking out past the edge or home (docs/design/outland.md)
+    ar.section("outings", 2, [&] {  // colonists walking out past the edge or home (docs/design/outland.md)
         saveParts(ar, "outings", e, &SaveEntity::outing, [&](Outing& o) {
             ar.value("leg", o.leg);
             ar.require(static_cast<int>(o.leg) <= static_cast<int>(OutingLeg::ToCell), "the save file has a bad outing");
@@ -6074,6 +6121,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("byItself", o.byItself);
             ar.value("pathSlot", o.path.slot);
             ar.value("pathSerial", o.path.serial);
+            if (ar.sectionVersion() >= 2) {
+                ar.value("follow", o.follow);
+                ar.value("turns", o.turns);
+                ar.value("heading", o.heading);
+                ar.value("hitM", o.hitM);
+                ar.value("followed", o.followed);
+                ar.require(o.follow >= -1 && o.follow <= 1 && o.turns < 3, "the save file has a bad outing");
+            }
         });
     });
     ar.section("shuttleTrips", 2, [&] {  // trips by flying machine to other tiles (docs/design/outland.md step 3)
@@ -9578,7 +9633,14 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.drugPawns.push_back(std::move(saved));
     }
     std::vector<uint32_t> defIndexOf(sim.defs_->size(), UINT32_MAX);
-    for (const PlantRecord& r : sim.plants_->records()) {
+    // The colony's own map keeps every plant, so a later version of the seed's rules never regrows a wood through a base.
+    PlantChanges changed;
+    d.plants.onlyChanges = d.world.joined && d.world.visit && sim.plants_->changes(changed);
+    d.plants.origin = changed.origin;
+    d.plants.hours = std::move(changed.hours);
+    d.plants.growing = std::move(changed.growing);
+    d.plants.bare = std::move(changed.bare);
+    for (const PlantRecord& r : d.plants.onlyChanges ? changed.plants : sim.plants_->records()) {
         if (defIndexOf[r.def.value] == UINT32_MAX) {
             defIndexOf[r.def.value] = static_cast<uint32_t>(d.plants.defs.size());
             d.plants.defs.push_back(sim.defs_->get(r.def).defName());
@@ -9592,7 +9654,12 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.mineables.cavesKept = true;
     d.mineables.scars = sim.map_.scars();
     std::vector<uint32_t> rockIndexOf(sim.defs_->size(), UINT32_MAX);
-    for (const MineableRecord& r : sim.mineables_->records()) {
+    std::vector<MineableRecord> rock;
+    d.mineables.onlyChanges = d.world.joined && d.world.visit && sim.mineables_->changes(rock, d.mineables.dug);
+    if (!d.mineables.onlyChanges) {
+        rock = sim.mineables_->records();
+    }
+    for (const MineableRecord& r : rock) {
         if (rockIndexOf[r.def.value] == UINT32_MAX) {
             rockIndexOf[r.def.value] = static_cast<uint32_t>(d.mineables.defs.size());
             d.mineables.defs.push_back(sim.defs_->get(r.def).defName());
@@ -9789,6 +9856,9 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     for (const OtherMap& m : sim.otherMaps_) {
         d.maps.push_back(SaveOtherMap{m.tile, m.madeAt, saveSim(*m.sim)});
     }
+    d.asleep = sim.sleepingMaps();
+    d.freshPrint = sim.freshPrint_;
+    d.chases = sim.chases_;
     for (const ShuttleTrip& t : sim.shuttleTrips_) {
         d.shuttleTrips.push_back(t);
     }
@@ -9948,7 +10018,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             const DefId def = sim.defs_->idOf("Things", d.mineables.defs[d.mineables.defIndex[i]]);
             records.push_back(MineableRecord{static_cast<int>(d.mineables.cells[i]), def, static_cast<uint16_t>(d.mineables.hitPoints[i])});
         }
-        if (!sim.mineables_->restore(records, d.mineables.cavesKept)) {
+        if (!(d.mineables.onlyChanges ? sim.mineables_->restoreChanges(records, d.mineables.dug)
+                                       : sim.mineables_->restore(records, d.mineables.cavesKept))) {
             error = "the save has rock the data files can't place";
             return false;
         }
@@ -10106,7 +10177,20 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             records.push_back(PlantRecord{static_cast<int>(d.plants.cells[i]), def, d.plants.growth[i], d.plants.ageHours[i],
                                           i < d.plants.damage.size() ? d.plants.damage[i] : 0u});
         }
-        if (!sim.plants_->restore(records)) {
+        bool restored = false;
+        if (d.plants.onlyChanges) {
+            PlantChanges changed;
+            changed.origin = d.plants.origin;
+            changed.hours = std::move(d.plants.hours);
+            changed.growing = std::move(d.plants.growing);
+            changed.bare = std::move(d.plants.bare);
+            changed.plants = std::move(records);
+            bool sameLand = true;
+            restored = sim.plants_->restoreChanges(changed, sameLand);
+        } else {
+            restored = sim.plants_->restore(records);
+        }
+        if (!restored) {
             error = "the save has a plant the data files can't place";
             return false;
         }
@@ -10281,7 +10365,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     for (SaveOtherMap& m : d.maps) {
-        SaveLoadResult loaded = loadSim(m.save, sim.defs_);
+        LandPlace place;
+        int size = 0;
+        if (sim.tilePlace(m.tile, place.x, place.y, size)) {
+            place.land = sim.outerLand_.get();
+            place.z = sim.tileRise(m.tile);
+        }
+        SaveLoadResult loaded = loadSim(m.save, sim.defs_, place);
         if (!loaded.sim) {
             error = "the save's map of world tile " + std::to_string(m.tile) + " doesn't load: " + loaded.error;
             return false;
@@ -10297,6 +10387,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         loaded.sim->wildlife_->setOwner(sim.wildlife_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
+    sim.sleeping_ = std::move(d.asleep);
+    sim.freshPrint_ = d.freshPrint;
+    sim.chases_ = std::move(d.chases);
     sim.shuttleTrips_ = std::move(d.shuttleTrips);
     if (!sim.sites_->restore(std::move(d.sites), error)) {
         return false;
@@ -10646,7 +10739,7 @@ std::vector<uint8_t> saveSim(const Sim& sim) {
     return saveEncode(data);
 }
 
-SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const DefDatabase> defs) {
+SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const DefDatabase> defs, const LandPlace& place) {
     SaveLoadResult result;
     SaveData data;
     if (!saveDecode(bytes, data, result.error)) {
@@ -10666,6 +10759,16 @@ SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const 
         result.warnings.push_back("this save was made by sim " + data.simVersion + ", this is " + kSimVersion);
     }
 
+    if (data.world.joined && data.world.visit) {
+        if (place.land == nullptr) {
+            result.error = "the map of a joined tile only loads with the colony it belongs to";
+            return result;
+        }
+        data.settings.land = place.land;
+        data.settings.landX = place.x;
+        data.settings.landY = place.y;
+        data.settings.landZ = place.z;
+    }
     std::unique_ptr<Sim> sim = SimSaveAccess::makeEmpty(data, std::move(defs), result.error);
     if (!sim || !SimSaveAccess::restore(*sim, data, result.error)) {
         return result;

@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -51,8 +52,10 @@ struct HighwayLayout {
 };
 
 // Plans it over a map: nothing is changed. `rail` is the railway there, shaped already, or null: the highway keeps off it,
-// crosses it on the level, and stands by the same town.
-COLONY_API HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRules& rules, int townSize, const RailLayout* rail);
+// crosses it on the level, and stands by the same town. `edgeZ`, in one connected world: how high it leaves the map at a
+// point of the edge, so that the next tile's meets it.
+COLONY_API HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRules& rules, int townSize, const RailLayout* rail,
+                                     const std::function<float(float, float)>& edgeZ = {});
 // Shapes the ground under it. After the railway's, before plants and ore are put on the map.
 COLONY_API void shapeHighway(Map& map, HighwayLayout& layout, const HighwayRules& rules);
 // Lays paving and bridges on a new map and clears what grows there. After the other roads. Returns the cells laid.

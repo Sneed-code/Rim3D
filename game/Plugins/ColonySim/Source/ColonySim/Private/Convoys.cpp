@@ -717,9 +717,9 @@ bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, const AircraftSpec* t
         return false;
     }
     const size_t n = static_cast<size_t>(nx * ny);
-    DefId floors[3];
+    DefId floors[4];
     int k = 0;
-    for (const char* name : {"PackedDirt", "Flagstone", "BrokenAsphalt"}) {
+    for (const char* name : {"PackedDirt", "Flagstone", "BrokenAsphalt", "RoadAsphalt"}) {
         floors[k++] = defs_.idOf("Terrain", name);
     }
     std::vector<uint8_t> cost(n, 0);  // 0: closed
@@ -1186,7 +1186,9 @@ void ConvoySystem::lookForTrains() {
                    static_cast<float>(splitMix64(static_cast<uint64_t>(load->id) * 0x9E3779B97F4A7C15ULL ^ static_cast<uint64_t>(tile_)) >> 40) /
                            static_cast<float>(1ULL << 24) <
                        rules_.trainAmbushChance) {
-            stop = trains_->along(p) - p.s;  // the middle of the map
+            TrainPass middle = p;
+            middle.s = 0.0f;
+            stop = trains_->along(middle);  // the middle of the map
         } else {
             continue;
         }

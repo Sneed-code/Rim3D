@@ -111,6 +111,7 @@ private:
 	TArray<FDistrictSeat> Seats;
 	TArray<FBox> Screens;
 	int32 Generation = 0;
+	int32 BuiltGeneration = -1;  // USimSubsystem::GetSimGeneration of what is drawn
 	/** 0 by day .. 1 after dark. */
 	float Night = 1.0f;
 	FDistrictStats Stats;
