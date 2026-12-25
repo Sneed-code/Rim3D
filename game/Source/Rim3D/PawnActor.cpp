@@ -399,6 +399,39 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		return;
 	}
+	// Shut in ice (docs/design/abilities.md "Cone of cold"): stiff as they were caught, slid along by the wind if it is strong
+	// enough. Their clips stand still too, so they go on from there when it breaks.
+	const UFrostSubsystem* Frost = GetWorld()->GetSubsystem<UFrostSubsystem>();
+	const bool bIced = Frost && Frost->IsStiff(Thing) && bPlaced && !Now.dead && !Now.downed && !bRagdoll;
+	if (bIced != IceHold.bOn)
+	{
+		IceHold.Set(*this, bIced, GetActorLocation() - Location);
+	}
+	if (bIced)
+	{
+		SetActorLocation(Location + IceHold.Off);
+		GroundSpeed = 0.0f;
+		return;
+	}
+	// Hands-on sleep reserves the bed and moves the sim directly to its slot before the night skip. If
+	// the approach is visible, take the last steps there before blending onto the mattress.
+	const bool bAtBed = Now.asleep && Now.seat != colony::kNoEntity && !Now.downed && !Now.dead;
+	// Told from the body's last drawing, not the sim's last step: a slow frame runs several, and it would jump onto the bed.
+	if (!bAtBed || !bPlaced || DrawnLevel != Now.level || bRagdoll)
+	{
+		bBedApproach = false;
+	}
+	else if (!bDrawnAsleep && FVector::Dist2D(Location, GetActorLocation()) < 500.0)
+	{
+		bBedApproach = true;
+	}
+	bDrawnAsleep = Now.asleep;
+	DrawnLevel = Now.level;
+	if (bBedApproach)
+	{
+		Location = FMath::VInterpConstantTo(GetActorLocation(), Location, DeltaTime * Speed, 180.0f);
+		bBedApproach = FVector::Dist2D(Location, Bridge.SimToWorld(Now.x, Now.y, Now.level)) > 1.0;
+	}
 	const bool bTeleported = !bPlaced || FVector::Dist(Location, GetActorLocation()) > PawnTeleportDistance;
 	bPlaced = true;
 	UpdateMeshTickGroups();
@@ -4180,10 +4213,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			float FollowBlend = PawnMotionFollowBlendIn;
 			if (bFollows && Clip->kind == "Attack" && MotionClipDef != MAX_uint32)
 			{
-				if (const colony::MotionClip* Before = Sim->combat().motion().clip(colony::DefId{MotionClipDef}); Before && Before->kind == "Attack")
+				if (const colony::MotionClip* LastClip = Sim->combat().motion().clip(colony::DefId{MotionClipDef}); LastClip && LastClip->kind == "Attack")
 				{
-					const bool bCarriesOn = Before->anim == Clip->anim && FMath::Abs(Before->from + Before->seconds - Clip->from) < 0.05f;
-					FollowBlend = bCarriesOn ? PawnMotionCarryOnBlendIn : PawnMotionFlowBlendIn;
+					const bool bCarriesOn = LastClip->anim == Clip->anim && FMath::Abs(LastClip->from + LastClip->seconds - Clip->from) < 0.05f;
+					if (LastClip->def != Clip->def || bSameLayer)
+					{
+						FollowBlend = bCarriesOn ? PawnMotionCarryOnBlendIn : PawnMotionFlowBlendIn;
+					}
 				}
 			}
 			// The same clip going on whose montage is gone (it ran to the animation's last frame before the sim's clip was
