@@ -937,7 +937,7 @@ private:
             }
         }
         const TownGenJson& crops = townGenAt(townGenAt(style_, "fields"), "crops");
-        if (townGenFlag(s.rules, "garden") && crops.is_array() && !crops.empty() && inner.w > 2 && inner.h > 1) {
+        if (townGenFlag(s.rules, "garden") && (island_ || (crops.is_array() && !crops.empty())) && inner.w > 2 && inner.h > 1) {
             // A metre left free along the fence to walk round it.
             const TownGenBox bed{inner.x + 1, inner.y + (inner.h > 3 ? 1 : 0), inner.w - 2, inner.h - (inner.h > 3 ? 2 : 0)};
             if (island_) {

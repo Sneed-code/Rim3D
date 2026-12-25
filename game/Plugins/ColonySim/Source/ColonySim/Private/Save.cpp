@@ -76,6 +76,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Wildlife.h"
 #include "ColonySim/Convoys.h"
@@ -834,6 +835,7 @@ struct SaveData {
     bool insectLair = false;          // section "lair" (docs/design/insect-lair.md); older saves have none
     CellPos lairAt{-1, -1, 0};
     LairState lair;
+    std::string skyTown;               // section "skyTown": the town scene whose mountain island is part of this map (docs/design/sky-towns.md)
     MoundState mounds;                   // section "mounds" (docs/design/monsters.md)
     SquadLayerState squads;            // section "squads": the RTS command layer (docs/design/squads.md)
     QuestSystemState quests;           // section "quests" (Q1)
@@ -7245,6 +7247,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("again", t.again);
         });
     });
+    ar.section("skyTown", 1, [&] { ar.text("style", d.skyTown); });
     ar.section("lair", 1, [&] {  // the great insect lair: whether this map has one, and who lives in it (docs/design/insect-lair.md)
         LairState& s = d.lair;
         ar.value("on", d.insectLair);
@@ -7523,6 +7526,7 @@ std::unique_ptr<Sim> SimSaveAccess::makeEmpty(const SaveData& data, std::shared_
     settings.wildAnimals = data.wildAnimals;  // saved in the animals section, not the sim section
     settings.insectLair = data.insectLair;
     settings.lairAt = data.lairAt;
+    settings.town = data.skyTown;
     settings.world = data.world;              // and the world in its own
     auto sim = std::unique_ptr<Sim>(new Sim(settings, std::move(defs), Sim::EmptyStart{}));
     if (sim->worldHash_ != data.worldHash) {
@@ -9630,6 +9634,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.mounds = sim.mounds_->state();
     d.insectLair = sim.settings_.insectLair;
     d.lairAt = sim.settings_.lairAt;
+    d.skyTown = sim.map_.skyRocks().townIsland() != nullptr ? sim.settings_.town : std::string();
     d.lair = sim.lair_->state();
     d.quests = sim.quests_->state();
     d.sites = sim.sites_->state();

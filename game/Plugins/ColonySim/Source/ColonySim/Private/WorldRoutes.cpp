@@ -126,12 +126,16 @@ struct WorldRouter {
         for (const WorldRoad& r : w.roads_) {
             net[static_cast<size_t>(find(r.tileA))] = find(r.tileB);
         }
-        const auto cost = [&](int, int to) { return to == w.homeTile() ? -1 : tile(to).road != RoadKind::None ? 4 : worldRoadStepCost(tile(to)); };
+        std::set<int> hanging;  // towns in the air: no road goes to them, and past the foot of their rock only where there is no other way (docs/design/sky-towns.md)
+        for (const WorldSettlement& s : w.settlements_) {
+            if (const Def* f = defs.find("Factions", s.faction); f != nullptr && f->flag("homes.air")) hanging.insert(s.tile);
+        }
+        const auto cost = [&](int, int to) { return to == w.homeTile() ? -1 : hanging.count(to) != 0 ? 4000 : tile(to).road != RoadKind::None ? 4 : worldRoadStepCost(tile(to)); };
         std::set<int> alone;  // nets nothing on this land can be joined to: islands
         for (;;) {
             int root = -1;
             for (const WorldSettlement& s : w.settlements_) {
-                if (alone.count(find(s.tile)) == 0) {
+                if (alone.count(find(s.tile)) == 0 && hanging.count(s.tile) == 0) {
                     root = find(s.tile);
                     break;
                 }
@@ -146,7 +150,7 @@ struct WorldRouter {
                 }
             }
             const std::vector<int> path =
-                cheapest(from, [&](int i) { return tile(i).settlement != kNoSettlement && find(i) != root; }, cost);
+                cheapest(from, [&](int i) { return tile(i).settlement != kNoSettlement && hanging.count(i) == 0 && find(i) != root; }, cost);
             if (path.empty()) {
                 alone.insert(root);
                 continue;

@@ -710,6 +710,10 @@ struct WorldBuilder {
             const Def* f = defs.find("Factions", s.faction);
             return f != nullptr && f->flag("homes.air");
         };
+        std::set<int> under;  // nor past the foot of its rock
+        for (const WorldSettlement& s : w.settlements_) {
+            if (hangs(s)) under.insert(s.tile);
+        }
         for (size_t si = 0; si < w.settlements_.size(); ++si) {
             if (hangs(w.settlements_[si])) continue;
             std::fill(dist.begin(), dist.end(), INT32_MAX);
@@ -732,7 +736,7 @@ struct WorldBuilder {
                         continue;
                     }
                     const int step = worldRoadStepCost(w.tiles_[static_cast<size_t>(to)]);
-                    if (step < 0 || to == w.homeTile_) {  // no road over the home world's start: it is wild land
+                    if (step < 0 || to == w.homeTile_ || under.count(to) != 0) {  // no road over the home world's start: it is wild land
                         continue;
                     }
                     const int total = cost + ((d % 2 == 1 && !planet) ? step * 14 / 10 : step);

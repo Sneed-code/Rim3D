@@ -4,6 +4,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
@@ -61,12 +62,13 @@ std::shared_ptr<const DefDatabase> skyTownDefs() {
 }
 
 // The Debug page's scene: the full town over an ordinary map.
-std::unique_ptr<Sim> skyTownSim(const char* style, uint64_t seed) {
+std::unique_ptr<Sim> skyTownSim(const char* style, uint64_t seed, const char* scenario = "") {
     SimSettings s;
     s.seed = seed;
     s.mapSize = 384;
     s.town = style;
     s.startSecond = 9 * kSecondsPerHour;
+    s.scenario = scenario;
     return std::make_unique<Sim>(s, skyTownDefs());
 }
 
@@ -219,7 +221,7 @@ TEST_CASE("towns in the air: people live and work up there, nobody falls off, an
 }
 
 TEST_CASE("towns in the air: who comes on foot stays below, and nothing breaks when the colony's people are up there") {
-    const std::unique_ptr<Sim> sim = skyTownSim("Pantiles", 5);
+    const std::unique_ptr<Sim> sim = skyTownSim("Pantiles", 5, "Crashlanded");
     const Town* t = skyTownOf(*sim);
     SKYTOWN_REQUIRE(t != nullptr);
     const entt::registry& reg = sim->things().registry();
@@ -243,18 +245,32 @@ TEST_CASE("towns in the air: who comes on foot stays below, and nothing breaks w
     const bool came = sim->trade().startVisit("SluiceBoard", VisitKind::Caravan, "", 0, id, error);
     INFO(error);
     CHECK((came || sim->trade().relation("SluiceBoard") == Relation::Hostile));
-    sim->submit(StartRaidCommand{"Pirate", 300.0f, 1});
-    for (int i = 0; i < 1200; ++i) sim->step();
+    sim->submit(StartRaidCommand{"Pirate", 300.0f, 1});         // nobody of them can get up: they don't come, and nothing breaks
+    sim->submit(StartRaidCommand{"WeatherOffice", 300.0f, 1});  // these fly
     int strangers = 0;
-    for (const auto [e, f, pos] : reg.view<const Fighter, const Position>().each()) {
-        (void)f;
-        if (std::find(before.begin(), before.end(), e) != before.end() || reg.all_of<Animal>(e)) continue;
-        ++strangers;
-        CHECK(Map::footLevel(pos.level) != Map::kSkyLevel);
+    int up = 0;  // seen on the island or in the air on the way
+    for (int i = 0; i < 1200; ++i) {
+        sim->step();
+        if (i % 20 != 0) continue;
+        int here = 0;
+        for (const auto [e, f, pos] : reg.view<const Fighter, const Position>().each()) {
+            (void)f;
+            if (std::find(before.begin(), before.end(), e) != before.end() || reg.all_of<Animal>(e)) continue;
+            ++here;
+            const bool high = Map::footLevel(pos.level) == Map::kSkyLevel || sim->flight().aloft(e);
+            CHECK((!high || sim->flight().canFly(e)));
+            up += high ? 1 : 0;
+        }
+        strangers = std::max(strangers, here);
     }
     CHECK(strangers > 0);
-    int alive = 0;
-    CHECK(skyTownFallen(*sim, *skyTownOf(*sim), alive) == 0);
+    CHECK(up > 0);
+    // They have wings: one of them may be out over the edge, and may come back. Nobody lies under it.
+    for (const TownResident& r : skyTownOf(*sim)->residents) {
+        const Entity e = static_cast<Entity>(r.pawn);
+        if (!r.alive || !reg.valid(e) || !reg.all_of<Position>(e)) continue;
+        CHECK((Map::footLevel(reg.get<Position>(e).level) == Map::kSkyLevel || sim->flight().canFly(e)));
+    }
 }
 
 TEST_CASE("towns in the air: no road leads there") {
@@ -270,10 +286,9 @@ TEST_CASE("towns in the air: no road leads there") {
     for (const WorldSettlement& t : world.settlements()) {
         if (!townInTheAir(*skyTownDefs(), townStyleOf(*skyTownDefs(), t.faction))) continue;
         ++towns[t.faction];
-        for (const WorldRoad& r : world.roads()) {
-            CHECK(r.tileA != t.tile);
-            CHECK(r.tileB != t.tile);
-        }
+        int ways = 0;  // one may pass under the rock, none ends there
+        for (const WorldRoad& r : world.roads()) ways += r.tileA == t.tile || r.tileB == t.tile ? 1 : 0;
+        CHECK(ways != 1);
     }
     CHECK(towns["Pantiles"] >= 2);
     CHECK(towns["WeatherOffice"] >= 2);

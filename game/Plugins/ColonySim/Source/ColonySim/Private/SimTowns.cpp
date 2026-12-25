@@ -477,7 +477,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         }
         if (styled) {
             for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft, purpose})) {
-                build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, p.cell, p.rot);
+                build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, CellPos{p.cell.x, p.cell.y, origin.level}, p.rot);
             }
             continue;
         }
@@ -1262,14 +1262,17 @@ void Sim::startDebugTown() {
     if (map_.skyRocks().townIsland() == nullptr) return;
     // Nobody can walk up: the colony's people start on the first landing place.
     std::vector<Entity> own;
-    for (const auto [e, side, health, stands] : things_->registry().view<const Faction, const Health, const Position>(entt::exclude<Animal>).each()) {
+    const entt::registry& reg = things_->registry();
+    for (const auto [e, health, stands] : reg.view<const Health, const Position>().each()) {
         (void)health;
         (void)stands;
-        if (side.id == kPlayerFaction) own.push_back(e);
+        const Faction* side = reg.try_get<Faction>(e);
+        if (side != nullptr ? side->id == kPlayerFaction : reg.all_of<Colonist>(e)) own.push_back(e);
     }
     std::sort(own.begin(), own.end());
     for (const TownSite& s : towns_->town(town)->sites) {
         if (s.kind == TownSiteKind::Landing) {
+            for (const Entity e : own) things_->despawn(e);
             if (!own.empty()) pods_->landHere(own, {}, CellPos{corner.x + s.x + s.w / 2, corner.y + s.y + s.h / 2, corner.level});
             break;
         }
