@@ -70,6 +70,23 @@ struct FKinLook
 	FLinearColor Eyes = FLinearColor(0.80f, 0.70f, 0.20f);       // the iris towards its rim
 	FLinearColor EyesInner = FLinearColor(0.71f, 0.58f, 0.24f);  // and next to the pupil
 	FLinearColor Tip = FLinearColor(0.88f, 0.85f, 0.79f);        // the end of a fox's tail
+	// What tells two of one kin apart, -1 to 1 each, 0 the head as made (KinSliders' Shape).
+	float EyeSize = 0.0f;
+	float EyeSpacing = 0.0f;
+	float EyeTilt = 0.0f;
+	float Brow = 0.0f;
+	float BrowRidge = 0.0f;
+	float MuzzleLength = 0.0f;
+	float MuzzleWidth = 0.0f;
+	float MuzzleDepth = 0.0f;
+	float Bridge = 0.0f;
+	float NoseSize = 0.0f;
+	float Cheeks = 0.0f;
+	float Jaw = 0.0f;
+	float Chin = 0.0f;
+	float MouthCorners = 0.0f;
+	float EarSize = 0.0f;
+	float EarSpread = 0.0f;
 
 	bool operator==(const FKinLook&) const = default;
 };
@@ -82,6 +99,8 @@ struct FKinSlider
 	float Min;
 	float Max;
 	float FKinLook::* Value;
+	const TCHAR* Shape = nullptr;  // a slider of the face: the body's shape Kin<Name>Look<Shape> (tools/makehuman/mh_kin_faces.py)
+	bool bEars = false;            // of the furred kin's ears: the parts' own shape Kin<Shape> (tools/kin/build_parts.py)
 };
 struct FKinColour
 {
@@ -96,7 +115,25 @@ inline constexpr FKinSlider KinSliders[] = {
 	{TEXT("kinPale"), TEXT("Pale throat and belly"), 0.0f, 1.0f, &FKinLook::Pale},
 	{TEXT("kinDark"), TEXT("Dark face marks"), 0.0f, 1.0f, &FKinLook::Dark},
 	{TEXT("kinTufts"), TEXT("Sleek to tufted"), 0.0f, 1.5f, &FKinLook::Tufts},
+	{TEXT("kinEyeSize"), TEXT("Eyes: small to large"), -1.0f, 1.0f, &FKinLook::EyeSize, TEXT("EyeSize")},
+	{TEXT("kinEyeSpacing"), TEXT("Eyes: close to wide set"), -1.0f, 1.0f, &FKinLook::EyeSpacing, TEXT("EyeSpacing")},
+	{TEXT("kinEyeTilt"), TEXT("Eyes: outer corners down to up"), -1.0f, 1.0f, &FKinLook::EyeTilt, TEXT("EyeTilt")},
+	{TEXT("kinBrow"), TEXT("Brows: low to high"), -1.0f, 1.0f, &FKinLook::Brow, TEXT("Brow")},
+	{TEXT("kinBrowRidge"), TEXT("Brow ridge: smooth to heavy"), -1.0f, 1.0f, &FKinLook::BrowRidge, TEXT("BrowRidge")},
+	{TEXT("kinMuzzleLength"), TEXT("Muzzle: short to long"), -1.0f, 1.0f, &FKinLook::MuzzleLength, TEXT("MuzzleLength")},
+	{TEXT("kinMuzzleWidth"), TEXT("Muzzle: narrow to broad"), -1.0f, 1.0f, &FKinLook::MuzzleWidth, TEXT("MuzzleWidth")},
+	{TEXT("kinMuzzleDepth"), TEXT("Muzzle: slim to deep"), -1.0f, 1.0f, &FKinLook::MuzzleDepth, TEXT("MuzzleDepth")},
+	{TEXT("kinBridge"), TEXT("Bridge of the nose: dished to arched"), -1.0f, 1.0f, &FKinLook::Bridge, TEXT("Bridge")},
+	{TEXT("kinNoseSize"), TEXT("Nose: small to large"), -1.0f, 1.0f, &FKinLook::NoseSize, TEXT("Nose")},
+	{TEXT("kinCheeks"), TEXT("Cheeks: hollow to full"), -1.0f, 1.0f, &FKinLook::Cheeks, TEXT("Cheeks")},
+	{TEXT("kinJaw"), TEXT("Jaw: narrow to broad"), -1.0f, 1.0f, &FKinLook::Jaw, TEXT("Jaw")},
+	{TEXT("kinChin"), TEXT("Chin: weak to strong"), -1.0f, 1.0f, &FKinLook::Chin, TEXT("Chin")},
+	{TEXT("kinMouthCorners"), TEXT("Corners of the mouth: down to up"), -1.0f, 1.0f, &FKinLook::MouthCorners, TEXT("MouthCorners")},
+	{TEXT("kinEarSize"), TEXT("Ears: small to large"), -1.0f, 1.0f, &FKinLook::EarSize, TEXT("EarSize"), true},
+	{TEXT("kinEarSpread"), TEXT("Ears: upright to spread"), -1.0f, 1.0f, &FKinLook::EarSpread, TEXT("EarSpread"), true},
 };
+/** Whether a kin has what this slider changes: scaled kin have no ears. */
+inline constexpr bool KinSliderShows(int32 Kin, const FKinSlider& Slider) { return !Slider.bEars || !Kins[Kin].bScales; }
 inline constexpr FKinColour KinColours[] = {
 	{TEXT("kinBase"), TEXT("Coat"), TEXT("KinBase"), &FKinLook::Base},
 	{TEXT("kinSpot"), TEXT("Spots or dark hairs"), TEXT("KinSpot"), &FKinLook::Spot},
@@ -114,7 +151,11 @@ inline constexpr FKinColour KinColours[] = {
 RIM3D_API FKinLook KinColouring(int32 Kin, int32 Index);
 RIM3D_API int32 KinColouringCount(int32 Kin);
 RIM3D_API const TCHAR* KinColouringLabel(int32 Kin, int32 Index);
-/** A coat of a person's own for its seed: one of the natural colourings, varied. */
+/** The same coat on this face: a colouring picked for somebody changes no slider of the head. */
+RIM3D_API FKinLook KinWithFace(FKinLook Coat, const FKinLook& Face);
+/** Another face: every slider of the head rolled, most of them near the middle. */
+RIM3D_API void KinRollFace(FKinLook& Look, int32 Seed);
+/** A coat and a face of a person's own for its seed: one of the natural colourings, varied. */
 RIM3D_API FKinLook KinRandomLook(int32 Kin, int32 Seed);
 
 /** The tongue's shapes on the kin's parts (tools/kin/tongue.py), set on the body like the parts' other own shapes, and how far the
@@ -150,5 +191,8 @@ RIM3D_API float KinFrillForFace(const float* Curves);
 /** The kin's share of a face: for each ARKit unit in Weights (Face_AK_<unit>), the same unit's own difference on that animal's
  *  head (Kin<Name>_<unit>), as far as the head is on. The two add up to the animal's own move, so both are held to the same most. */
 RIM3D_API void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights);
+/** Lids on larger or smaller eyes go that much further or less far (EyeSize), so that they still just close: what a lid's unit is times
+ *  when it is set, after its own limit; 1 for every other unit. */
+RIM3D_API float KinLidReach(const FKinLook& Look, float HeadWeight, FName Morph);
 /** One unit's name on a kin's head from its ARKit morph's, None for any other morph. */
 RIM3D_API FName KinFaceUnit(int32 Kin, FName Morph);

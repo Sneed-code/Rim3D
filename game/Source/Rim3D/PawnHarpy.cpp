@@ -151,7 +151,92 @@ namespace
 	}
 }
 
-FHarpyLook HarpyRandomLook(int32 Seed)
+void HarpyFeathersLikeHair(FHarpyLook& Look, const FLinearColor& Hair, int32 Seed)
+{
+	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x68616972u)));
+	const float Shade = R.FRandRange(0.94f, 1.18f);
+	const float Warm = R.FRandRange(-0.03f, 0.04f);
+	const auto Kept = [](float V) { return FMath::Clamp(V, 0.0f, 0.95f); };
+	const FLinearColor Main(Kept(Hair.R * Shade * (1.0f + Warm) + 0.015f), Kept(Hair.G * Shade + 0.012f), Kept(Hair.B * Shade * (1.0f - Warm) + 0.012f));
+	const float Light = 0.30f * Main.R + 0.59f * Main.G + 0.11f * Main.B;
+	const auto Mix = [](const FLinearColor& A, const FLinearColor& B, float T)
+	{
+		return FLinearColor(FMath::Lerp(A.R, B.R, T), FMath::Lerp(A.G, B.G, T), FMath::Lerp(A.B, B.B, T));
+	};
+	// Bleached towards the hair's own pale shade, not towards white: red hair goes to apricot, brown to sand.
+	const float Most = FMath::Max3(Main.R, Main.G, FMath::Max(Main.B, 0.05f));
+	const FLinearColor Pale(0.45f + 0.50f * Main.R / Most, 0.40f + 0.50f * Main.G / Most, 0.36f + 0.50f * Main.B / Most);
+	const float Bleached = R.FRandRange(0.20f, 0.48f);
+	Look.Main = Main;
+	Look.Tip = Mix(Main, Pale, Light < 0.18f ? Bleached * 0.45f : Bleached);  // black hair stays black to the ends
+	const float Deep = R.FRandRange(0.30f, 0.46f);
+	Look.Mark = FLinearColor(Main.R * Deep, Main.G * Deep * 0.95f, Main.B * Deep * 0.95f);
+	if (Light < 0.18f && R.FRand() < 0.55f)
+	{
+		Look.Mark = Mix(Main, Pale, R.FRandRange(0.40f, 0.70f));  // dark markings would not show
+	}
+	Look.Gloss = Light < 0.18f ? R.FRandRange(0.5f, 0.95f) : R.FRandRange(0.12f, 0.45f);
+}
+
+void HarpyRollPattern(FHarpyLook& Look, int32 Seed)
+{
+	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x70617474u)));
+	Look.Bands = Look.Spots = Look.Fade = Look.Chevrons = Look.Edges = Look.Mottle = Look.Eyes = Look.Shoulder = 0.0f;
+	// Out of a hundred: plain, bars, spots, dark ends, pointed bars, pale edges, mottled, eye marks, dark shoulders.
+	constexpr int32 Kinds = 9;
+	constexpr int32 Harpies[Kinds] = {17, 14, 10, 13, 11, 13, 10, 5, 7};
+	constexpr int32 Buzzards[Kinds] = {8, 26, 5, 9, 14, 13, 19, 1, 5};
+	int32 Left = R.RandRange(0, 99);
+	int32 Kind = 0;
+	while (Kind < Kinds - 1 && Left >= (Look.bBirdLegs ? Harpies : Buzzards)[Kind])
+	{
+		Left -= (Look.bBirdLegs ? Harpies : Buzzards)[Kind++];
+	}
+	switch (Kind)
+	{
+	case 1: Look.Bands = static_cast<float>(R.RandRange(3, 9)); break;
+	case 2: Look.Spots = static_cast<float>(R.RandRange(6, 11)); break;
+	case 3: Look.Fade = R.FRandRange(0.6f, 1.0f); break;
+	case 4: Look.Chevrons = static_cast<float>(R.RandRange(4, 9)); break;
+	case 5: Look.Edges = R.FRandRange(0.6f, 1.0f); break;
+	case 6: Look.Mottle = R.FRandRange(0.5f, 1.0f); break;
+	case 7: Look.Eyes = R.FRandRange(0.7f, 1.0f); break;
+	case 8: Look.Shoulder = R.FRandRange(0.7f, 1.0f); break;
+	default: break;
+	}
+	if (R.FRand() < 0.35f)
+	{
+		switch (R.RandRange(0, 3))
+		{
+		case 0: Look.Fade = FMath::Max(Look.Fade, R.FRandRange(0.2f, 0.5f)); break;
+		case 1: Look.Edges = FMath::Max(Look.Edges, R.FRandRange(0.25f, 0.5f)); break;
+		case 2: Look.Mottle = FMath::Max(Look.Mottle, R.FRandRange(0.2f, 0.45f)); break;
+		default: Look.Shoulder = FMath::Max(Look.Shoulder, R.FRandRange(0.4f, 0.8f)); break;
+		}
+	}
+}
+
+namespace
+{
+	/** How often feathers go with the hair and not a colouring of their own. */
+	constexpr float PawnHarpyLikeHair = 0.72f;
+
+	void PawnHarpyFeathers(FHarpyLook& Look, const FLinearColor& Hair, int32 Seed)
+	{
+		FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x66656174u)));
+		if (R.FRand() < PawnHarpyLikeHair)
+		{
+			HarpyFeathersLikeHair(Look, Hair, Seed);
+			HarpyRollPattern(Look, Seed);
+		}
+		else if (R.FRand() < 0.5f)
+		{
+			HarpyRollPattern(Look, Seed);  // else the colouring's own markings, as nature has them
+		}
+	}
+}
+
+FHarpyLook HarpyRandomLook(int32 Seed, const FLinearColor& Hair)
 {
 	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x4a7au)));
 	const FPawnHarpyColours& Set = PawnHarpySets[R.RandRange(0, static_cast<int32>(UE_ARRAY_COUNT(PawnHarpySets)) - 1)];
@@ -184,14 +269,16 @@ FHarpyLook HarpyRandomLook(int32 Seed)
 	Look.FeatherWidth = R.FRandRange(-0.3f, 0.4f);
 	Look.Ragged = R.FRandRange(0.12f, 0.35f);
 	Look.Ears = R.FRandRange(0.75f, 1.0f);
+	PawnHarpyFeathers(Look, Hair, Seed);
 	return Look;
 }
 
-FHarpyLook ButeosRandomLook(int32 Seed)
+FHarpyLook ButeosRandomLook(int32 Seed, const FLinearColor& Hair)
 {
 	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x6275u)));
 	const FPawnHarpyColours& Set = PawnButeosSets[R.RandRange(0, static_cast<int32>(UE_ARRAY_COUNT(PawnButeosSets)) - 1)];
-	FHarpyLook Look = HarpyRandomLook(Seed);
+	FHarpyLook Look = HarpyRandomLook(Seed, Hair);
+	Look.Chevrons = Look.Edges = Look.Mottle = Look.Eyes = Look.Shoulder = 0.0f;  // the harpy's; hers are rolled below
 	const float Shade = R.FRandRange(0.88f, 1.10f);
 	const auto Shaded = [Shade](const FLinearColor& C)
 	{
@@ -209,6 +296,7 @@ FHarpyLook ButeosRandomLook(int32 Seed)
 	Look.Shin = 1.0f;
 	Look.Ankle = Look.ClawHeel = 0.0f;
 	Look.Ears = 0.0f;
+	PawnHarpyFeathers(Look, Hair, Seed);
 	return Look;
 }
 
@@ -227,7 +315,10 @@ FHarpyLook LeatherWingsFor(const FKinLook& Kin, int32 Seed)
 	};
 	Look.Main = Kin.Base;                       // the scales of arm and fingers go on from the back's
 	Look.Tip = Mix(Kin.Base, Kin.Mark, 0.45f);  // the skin between them, darker
-	Look.Mark = Mix(Kin.Light, FLinearColor(0.78f, 0.40f, 0.16f), 0.62f);  // the sun through it, and through the blood in it
+	// The sun through it: the scales' own hue, bright, with only a little of the blood in it.
+	const float Most = FMath::Max3(Kin.Base.R, Kin.Base.G, FMath::Max(Kin.Base.B, 0.05f));
+	const FLinearColor Lit = Mix(FLinearColor(0.80f * Kin.Base.R / Most, 0.80f * Kin.Base.G / Most, 0.80f * Kin.Base.B / Most), Kin.Light, 0.35f);
+	Look.Mark = Mix(Lit, FLinearColor(0.78f, 0.40f, 0.16f), 0.22f);
 	Look.Gloss = R.FRandRange(0.30f, 0.50f);
 	Look.WingSize = R.FRandRange(0.96f, 1.06f);
 	return Look;
@@ -371,6 +462,11 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 		HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingFadeIndex, Harpy.Fade);
 		HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingGlossIndex, Harpy.Gloss);
 		HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingRaggedIndex, Harpy.Ragged);
+		const float More[HarpyWingMoreCount] = {FMath::RoundToFloat(Harpy.Chevrons), Harpy.Edges, Harpy.Mottle, Harpy.Eyes, Harpy.Shoulder};
+		for (int32 I = 0; I < HarpyWingMoreCount; ++I)
+		{
+			HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingMoreIndex + I, More[I]);
+		}
 	}
 	GarmentMorphHash = 0;  // the new legs take the body's build
 	SyncGarmentMorphs();

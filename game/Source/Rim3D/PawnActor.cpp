@@ -3704,7 +3704,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	LiveFaceSet.Reset();
 	for (const TPair<FName, float>& Morph : Face)
 	{
-		const float Value = FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key));
+		const float Value = FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key)) * KinLidReach(Kin, KinHeadWeight, Morph.Key);
 		Mesh->SetMorphTarget(Morph.Key, Value, false);
 		LiveFaceSet.Add(Morph.Key, Value);
 	}
@@ -3848,13 +3848,12 @@ void ASimPawnActor::ApplyFightFace()
 			return;
 		}
 		// Keep the face it has now (the creator's or randomizer's expression units): the fight faces go on top of it.
-		for (const TPair<FName, float>& Morph : PainMorphs)
+		for (const TMap<FName, float>* Fight : {&PainMorphs, &AngryMorphs})
 		{
-			FaceBase.Add(Morph.Key, Mesh->GetMorphTarget(Morph.Key));
-		}
-		for (const TPair<FName, float>& Morph : AngryMorphs)
-		{
-			FaceBase.Add(Morph.Key, Mesh->GetMorphTarget(Morph.Key));
+			for (const TPair<FName, float>& Morph : *Fight)
+			{
+				FaceBase.Add(Morph.Key, Mesh->GetMorphTarget(Morph.Key) / KinLidReach(Kin, KinHeadWeight, Morph.Key));
+			}
 		}
 		const TArray<float>& Data = Mesh->GetCustomPrimitiveData().Data;
 		const auto At = [&Data](int32 i) { return Data.IsValidIndex(i) ? Data[i] : 0.0f; };
@@ -3874,7 +3873,7 @@ void ASimPawnActor::ApplyFightFace()
 	}
 	for (const TPair<FName, float>& Morph : Face)
 	{
-		Mesh->SetMorphTarget(Morph.Key, FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key)), false);
+		Mesh->SetMorphTarget(Morph.Key, FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key)) * KinLidReach(Kin, KinHeadWeight, Morph.Key), false);
 	}
 	// The skin's wrinkle map (custom primitive data 8 to 11: forehead, brow furrow, smile, nose), as the creator sets it.
 	const float Furrow = FMath::Max(FaceBaseWrinkles.Y, FMath::Max(Pain * 0.9f, Angry));

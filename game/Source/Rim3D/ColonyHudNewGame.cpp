@@ -2043,6 +2043,18 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		{
 			continue;
 		}
+		const int32 Animal = FMath::Clamp(FMath::RoundToInt(Full.Get(TEXT("kin"), 0.0f)), 0, KinCount - 1);
+		if (Animal > 0 && !bBodyGroup)
+		{
+			for (const FKinSlider& Part : KinSliders)  // an animal's head has sliders of its own
+			{
+				if (Part.Shape && KinSliderShows(Animal, Part))
+				{
+					Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+				}
+			}
+			continue;
+		}
 		for (int32 FaceIndex = 0; FaceIndex < CreatorPeople::FaceShapeCount(); ++FaceIndex)
 		{
 			if (CreatorPeople::FaceShapeIsBody(FaceIndex) != bBodyGroup)
@@ -2105,6 +2117,53 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			FHarpyLook Has;
 			Has.bBirdLegs = bBirdLegs;
 			Has.bLeather = bLeather;
+			if (bLeather)
+			{
+				if (NgButton(TEXT("Wings like the scales"), false, ImVec2(0.0f, 0.0f)))
+				{
+					for (const FHarpyColour& Part : HarpyColours)  // unsaid, they follow the scales
+					{
+						for (const TCHAR* Channel : {TEXT("R"), TEXT("G"), TEXT("B")})
+						{
+							Look.Values.Remove(FString(Part.Key) + Channel);
+						}
+					}
+					bLive = bSend = true;
+				}
+			}
+			else if (NgButton(TEXT("Feathers like the hair"), false, ImVec2(0.0f, 0.0f)))
+			{
+				FHarpyLook Feathers;
+				HarpyFeathersLikeHair(Feathers, FLinearColor(Full.Get(TEXT("hairR"), 0.2f), Full.Get(TEXT("hairG"), 0.15f), Full.Get(TEXT("hairB"), 0.1f)), FMath::Rand());
+				for (const FHarpyColour& Part : HarpyColours)
+				{
+					if (Part.Part == EHarpyPart::Any)
+					{
+						const FLinearColor& Value = Feathers.*Part.Value;
+						const float Colour[3] = {Value.R, Value.G, Value.B};
+						NgSetColour(Look, Part.Key, Colour);
+					}
+				}
+				bLive = bSend = true;
+			}
+			if (!bLeather)
+			{
+				ImGui::SameLine(0.0f, Gap);
+				if (NgButton(TEXT("Another pattern"), false, ImVec2(0.0f, 0.0f)))
+				{
+					FHarpyLook Feathers;
+					Feathers.bBirdLegs = bBirdLegs;
+					HarpyRollPattern(Feathers, FMath::Rand());
+					for (const FHarpySlider& Part : HarpySliders)
+					{
+						if (Part.bPattern)
+						{
+							Look.Values.Add(Part.Key, Feathers.*Part.Value);
+						}
+					}
+					bLive = bSend = true;
+				}
+			}
 			for (const FHarpySlider& Part : HarpySliders)
 			{
 				if (!HarpyShows(Has, Part.Part))
@@ -2193,7 +2252,10 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		{
 			for (const FKinSlider& Part : KinSliders)
 			{
-				Look.Values.Add(Part.Key, Coat.*Part.Value);
+				if (!Part.Shape)  // a coat changes nothing of the face
+				{
+					Look.Values.Add(Part.Key, Coat.*Part.Value);
+				}
 			}
 			for (const FKinColour& Part : KinColours)
 			{
@@ -2203,16 +2265,16 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			}
 			if (Coat.Kin == KinSerpentrix)
 			{
-				// Its wings, in the colours of its scales.
-				const FHarpyLook Leather = LeatherWingsFor(Coat, Look.Seed);
+				// Its wings, in the colours of its scales: not said here, so that they go on following them (LeatherWingsFor).
 				Look.Values.Add(TEXT("harpy"), 1.0f);
 				Look.Values.Add(HarpyLegsKey, 0.0f);
 				Look.Values.Add(HarpyLeatherKey, 1.0f);
 				for (const FHarpyColour& Part : HarpyColours)
 				{
-					const FLinearColor& Value = Leather.*Part.Value;
-					const float Colour[3] = {Value.R, Value.G, Value.B};
-					NgSetColour(Look, Part.Key, Colour);
+					for (const TCHAR* Channel : {TEXT("R"), TEXT("G"), TEXT("B")})
+					{
+						Look.Values.Remove(FString(Part.Key) + Channel);
+					}
 				}
 			}
 			bLive = bSend = true;
@@ -2254,7 +2316,10 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			}
 			for (const FKinSlider& Part : KinSliders)
 			{
-				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+				if (!Part.Shape)  // those of the face are under "Face in detail"
+				{
+					Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+				}
 			}
 			for (const FKinColour& Part : KinColours)
 			{

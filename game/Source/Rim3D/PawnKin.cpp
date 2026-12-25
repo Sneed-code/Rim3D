@@ -72,6 +72,30 @@ namespace
 		return nullptr;
 	}
 
+	/** The largest eyes are this much larger (mh_kin_faces.py: EyeSize, and each kin's share of it). */
+	constexpr float PawnKinEyeGrowth = 0.16f;
+	constexpr float PawnKinEyeShares[] = {0.0f, 1.0f, 1.0f, 1.0f, 0.7f, 1.0f, 0.6f};
+	static_assert(UE_ARRAY_COUNT(PawnKinEyeShares) == KinCount);
+
+	/** The body's shape for one slider of a kin's face, None for a slider that has none. */
+	FName PawnKinShape(int32 Kin, int32 Slider)
+	{
+		constexpr int32 Sliders = static_cast<int32>(UE_ARRAY_COUNT(KinSliders));
+		static const TArray<FName> Names = []
+		{
+			TArray<FName> Made;
+			for (int32 K = 0; K < KinCount; ++K)
+			{
+				for (const FKinSlider& Part : KinSliders)
+				{
+					Made.Add(!Part.Shape || K == 0 ? FName() : Part.bEars ? FName(*FString::Printf(TEXT("Kin%s"), Part.Shape)) : FName(*FString::Printf(TEXT("Kin%sLook%s"), Kins[K].Name, Part.Shape)));
+				}
+			}
+			return Made;
+		}();
+		return Names[Kin * Sliders + Slider];
+	}
+
 	FLinearColor PawnKinLinear(const FLinearColor& Seen)
 	{
 		return FLinearColor::FromSRGBColor(Seen.ToFColor(false));
@@ -150,7 +174,35 @@ FKinLook KinRandomLook(int32 Kin, int32 Seed)
 	Look.Pale = R.FRandRange(0.7f, 1.0f);
 	Look.Dark = R.FRandRange(0.6f, 1.0f);
 	Look.Tufts = R.FRandRange(0.7f, 1.3f);
+	KinRollFace(Look, Seed);
 	return Look;
+}
+
+FKinLook KinWithFace(FKinLook Coat, const FKinLook& Face)
+{
+	for (const FKinSlider& Slider : KinSliders)
+	{
+		if (Slider.Shape)
+		{
+			Coat.*Slider.Value = Face.*Slider.Value;
+		}
+	}
+	return Coat;
+}
+
+void KinRollFace(FKinLook& Look, int32 Seed)
+{
+	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x66616365u)));
+	for (const FKinSlider& Slider : KinSliders)
+	{
+		if (Slider.Shape)
+		{
+			// Two dice, drawn out a little from the middle: under fur a small difference is not seen. It never leaves the slider.
+			const float One = R.FRand();
+			const float Both = One + R.FRand() - 1.0f;
+			Look.*Slider.Value = FMath::Sign(Both) * FMath::Pow(FMath::Abs(Both), 0.7f);
+		}
+	}
 }
 
 FName KinFaceUnit(int32 Kin, FName Morph)
@@ -167,6 +219,22 @@ FName KinFaceUnit(int32 Kin, FName Morph)
 	FString Unit = Morph.ToString();
 	const FName Made = Unit.RemoveFromStart(TEXT("Face_AK_")) ? FName(*FString::Printf(TEXT("Kin%s_%s"), Kins[Kin].Name, *Unit)) : FName();
 	return Units[Kin].Add(Morph, Made);
+}
+
+float KinLidReach(const FKinLook& Look, float HeadWeight, FName Morph)
+{
+	if (Look.Kin <= 0 || Look.Kin >= KinCount || Look.EyeSize == 0.0f)
+	{
+		return 1.0f;
+	}
+	static TMap<FName, bool> Lids;
+	const bool* Known = Lids.Find(Morph);
+	if (!Known)
+	{
+		const FString Name = Morph.ToString();
+		Known = &Lids.Add(Morph, Name.Contains(TEXT("_eyeBlink")) || Name.Contains(TEXT("_eyeSquint")) || Name.Contains(TEXT("_eyeWide")));
+	}
+	return *Known ? 1.0f + PawnKinEyeGrowth * PawnKinEyeShares[Look.Kin] * Look.EyeSize * HeadWeight : 1.0f;
 }
 
 bool KinIsCat(int32 Kin)
@@ -281,6 +349,13 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 			MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sBody"), Kins[Before].Name), 0.0f, false);
 			MakeHumanMesh->SetMorphTarget(*KinPawMorph(Before, TEXT("Hands")), 0.0f, false);
 			MakeHumanMesh->SetMorphTarget(*KinPawMorph(Before, TEXT("Feet")), 0.0f, false);
+			for (int32 I = 0; I < static_cast<int32>(UE_ARRAY_COUNT(KinSliders)); ++I)
+			{
+				if (const FName Shape = PawnKinShape(Before, I); !Shape.IsNone())
+				{
+					MakeHumanMesh->SetMorphTarget(Shape, 0.0f, false);
+				}
+			}
 		}
 	}
 	const FKinKind& Kind = Kins[Kin.Kin];
@@ -398,6 +473,16 @@ void ASimPawnActor::UpdateKinCover()
 	// The parts' own shapes, which the body doesn't have: set on the body, whatever follows its shape copies them.
 	MakeHumanMesh->SetMorphTarget(TEXT("KinSofter"), bOn ? 1.0f - Kin.Muzzle : 0.0f, false);
 	MakeHumanMesh->SetMorphTarget(TEXT("KinEarsFlat"), bOn && (KinEarCover == 1 || bHeadwearDrawn) ? 1.0f : 0.0f, false);
+	// The face of its own, as far as the animal's head is on. Ears laid flat under a hat are all alike: they have to fit under it.
+	const bool bEarsFree = bHead && KinEarCover == 0 && !bHeadwearDrawn;
+	for (int32 I = 0; bOn && I < static_cast<int32>(UE_ARRAY_COUNT(KinSliders)); ++I)
+	{
+		if (const FName Shape = PawnKinShape(Kin.Kin, I); !Shape.IsNone())
+		{
+			const FKinSlider& Slider = KinSliders[I];
+			MakeHumanMesh->SetMorphTarget(Shape, Kin.*Slider.Value * (Slider.bEars ? (bEarsFree && KinSliderShows(Kin.Kin, Slider) ? 1.0f : 0.0f) : Head), false);
+		}
+	}
 	bKinShaped = bOn;
 	KinHeadWeight = Head;
 	for (int32 I = 0; KinParts && I < KinParts->GetNumMaterials(); ++I)
