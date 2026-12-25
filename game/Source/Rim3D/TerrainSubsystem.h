@@ -301,6 +301,9 @@ private:
 	int64 LevelledSeen = 0;
 	void ReadLevelledCorners(const colony::Map& Map);
 	const colony::Sim* BuiltSim = nullptr;
+	/** Whether what BuiltSim points at is still the map the game shows: another part of the game may ask before this one's
+	 *  own tick has seen that the sim was replaced, and then BuiltSim is freed memory. */
+	bool BuiltSimIsShown() const;
 	FVector BuiltOrigin = FVector::ZeroVector;
 	int32 ScanCursor = 0;
 	bool bBuilt = false;

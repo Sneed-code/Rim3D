@@ -527,6 +527,9 @@ private:
 	int32 BuiltGeneration = -1;
 	int64 LastSeconds = -1;
 	const colony::Sim* BuiltSim = nullptr;
+	/** Whether what BuiltSim points at is still the map the game shows: another part of the game may ask before this one's
+	 *  own tick has seen that the sim was replaced, and then BuiltSim is freed memory. */
+	bool BuiltSimIsShown() const;
 	FVector BuiltOrigin = FVector::ZeroVector;
 	bool bBuilt = false;
 	FBuildingStats Stats;
