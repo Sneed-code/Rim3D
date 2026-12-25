@@ -24,3 +24,6 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   The sim half of `carry`'s new kit (rifle and shield on the carrier) ran in the cloud.
 - **`rzvh15` in later packs:** its note says what moved; for `more` run project files `rzvh15/merge/resolve_more.py` in the middle of the merge. Changed here: `heavy-walk` no longer counts as failed when
   neither walk can be made (it leaves a mark in its folder; its messages are warnings).
+- **Fixed here in `rzvh15`'s work:** a horse left standing pinned its thrown rider at the map's edge or a wall for good (raid soak, seed 1). Somebody
+  on foot held back too long now squeezes past a big body, and is never pushed into a wall by one. Keep it in `MovementSystem.cpp` in every later merge
+  (test in `BigAnimalTests`).

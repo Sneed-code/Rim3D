@@ -412,6 +412,35 @@ TEST_CASE("Big animals: a person walks round an elephant, not through it, but ge
     CHECK(std::hypot(reg.get<Position>(person).x - reg.get<Position>(elephant).x, reg.get<Position>(person).y - reg.get<Position>(elephant).y) < 1.6f);
 }
 
+TEST_CASE("Big animals: a horse left standing by the map's edge or a wall doesn't pin somebody there") {
+    for (const bool wall : {false, true}) {
+        CAPTURE(wall);
+        auto sim = herdSim();
+        const int row = wall ? 40 : 0;
+        for (int x = 40; x < 80 && wall; ++x) {
+            CHECK(sim->things().spawn("Wall", CellPos{x, row - 1, 0}) != kNoEntity);
+        }
+        const Entity horse = sim->things().spawn("Horse", CellPos{59, row + 1, 0});
+        const Entity person = sim->things().spawn("Human", CellPos{59, row, 0});
+        sim->submit(DraftCommand{person, true});
+        sim->stepMany(2);
+        entt::registry& reg = sim->things().registry();
+        reg.get<Animal>(horse).mode = AnimalMode::Rest;
+        reg.get<Animal>(horse).until = reg.get<Animal>(horse).nextThink = sim->time().seconds + 100000;
+        reg.get<Mover>(horse).path.clear();
+        reg.get<Mover>(horse).next = 0;
+        reg.get<Posture>(horse).facingX = 0.54f;
+        reg.get<Posture>(horse).facingY = -0.84f;
+        reg.get<Position>(horse).x = 59.05f;
+        reg.get<Position>(horse).y = static_cast<float>(row) + 1.11f;
+        reg.get<Position>(person).x = 59.02f;
+        reg.get<Position>(person).y = static_cast<float>(row) + 0.05f;
+        sim->submit(MoveOrderCommand{person, CellPos{58, row + 10, 0}});
+        sim->stepMany(240);
+        CHECK(reg.get<Position>(person).y > static_cast<float>(row) + 4.0f);
+    }
+}
+
 TEST_CASE("Big animals: a flock keeps closer than a family of elephants, by their size") {
     const auto spread = [](const char* def) {
         auto sim = herdSim(3);

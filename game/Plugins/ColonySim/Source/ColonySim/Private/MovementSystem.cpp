@@ -1534,7 +1534,9 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         for (int k = 0; k < count; ++k) {
             const MoveNeighbour& n = closest[k];
             const bool roundIt = n.along > 0.0f && a.body.ahead <= 0.0f;  // somebody on foot beside a big calm one
-            if ((!n.big && !roundIt) || (ghost && !roomy && n.vx * wantX + n.vy * wantY < 0.0f)) {
+            // Somebody on foot held back too long squeezes past it, as past anyone: a horse left standing by a wall pinned its thrown
+            // rider there for good (raid soak, seed 1).
+            if ((!n.big && !roundIt) || (ghost && (roundIt || (!roomy && n.vx * wantX + n.vy * wantY < 0.0f)))) {
                 continue;
             }
             const float towards = bestVx * n.nx + bestVy * n.ny;
@@ -1545,7 +1547,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             }
             // One that turned into the other gives way.
             const float sunk = std::min(kMoveBigGivesWay * -n.bare, kMoveBigGivesWaySpeed * base);
-            if (sunk > 0.0f && towards > -sunk) {
+            if (sunk > 0.0f && towards > -sunk && (!roundIt || roomy || fitsAhead(a.x - sunk * n.nx, a.y - sunk * n.ny))) {
                 bestVx -= sunk * n.nx;
                 bestVy -= sunk * n.ny;
                 gaveWay = true;
