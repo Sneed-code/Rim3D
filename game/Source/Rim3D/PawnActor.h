@@ -671,6 +671,12 @@ private:
 	// Wings and tails out of the way (PawnRest.cpp, docs/design/wings-tails-rest.md).
 	colony::WingRest WingsAtRest;
 	bool bRestWings = false;      // ...and they have been folded once
+	TWeakObjectPtr<const USkeletalMesh> TailBindFrom;  // the mesh whose tail the pose moves, and the body it is on...
+	TWeakObjectPtr<const USkeletalMesh> TailBindBody;
+	TArray<FTransform> TailBind;  // ...and that mesh's own tail joints, from the body's first one
+	colony::TailGround RestGround;  // how the ground lies behind it, for a tail; and where it stood when that was looked at
+	FTransform RestGroundAt;
+	bool bRestGround = false;
 	bool bRestTail = false;       // it has a tail long enough to lay down
 	colony::RestSeat RestSeat;    // what it sits or lies on, or stands before, in RestFrame
 	FTransform RestFrame;

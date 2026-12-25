@@ -62,6 +62,7 @@ namespace
 		float Fur[colony::kTailPoints] = {};
 		float LengthCm = 0.0f;
 		FVector End = FVector::ZeroVector;  // in the last bone's space
+		TArray<FTransform> Bones;           // as this mesh was bound to them, component space
 	};
 
 	/** How thick the tail in this mesh is at each of its joints, and how long it is; length 0 without one. Measured once a mesh. */
@@ -85,6 +86,7 @@ namespace
 			}
 			Bones.Add(Bone);
 			Line.Add(FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone).GetLocation());
+			Made.Bones.Add(FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone));
 		}
 		const FSkeletalMeshRenderData* Data = Mesh.GetResourceForRendering();
 		if (!Data || Data->LODRenderData.Num() == 0 || FPlatformProperties::RequiresCookedData())
@@ -338,6 +340,23 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 	{
 		Tail = nullptr;
 	}
+	if (TailMesh && (TailMesh != TailBindFrom.Get() || MakeHumanMesh->GetSkeletalMeshAsset() != TailBindBody.Get()))
+	{
+		// A kin's tail has its joints along its own length, further out than this body's (tools/kin/build_parts.py).
+		TailBindFrom = TailMesh;
+		TailBindBody = MakeHumanMesh->GetSkeletalMeshAsset();
+		TailBind.Reset();
+		const FReferenceSkeleton& Own = MakeHumanMesh->GetSkeletalMeshAsset()->GetRefSkeleton();
+		if (const int32 First = Own.FindBoneIndex(TEXT("tail_01")); First != INDEX_NONE && TailMesh != MakeHumanMesh->GetSkeletalMeshAsset())
+		{
+			const FTransform TailRoot = FAnimationRuntime::GetComponentSpaceTransformRefPose(Own, First);
+			for (const FTransform& Bone : PawnRestMeasure(*TailMesh).Bones)
+			{
+				TailBind.Add(Bone.GetRelativeTransform(TailRoot));
+			}
+		}
+	}
+	Anim->SetTailBind(TailBind);
 	bRestTail = Tail != nullptr;
 	if (!Tail && !HarpyWings)
 	{
@@ -488,6 +507,33 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 		Anim->SetTailRest(FTailRestInput());
 		return;
 	}
+	const colony::Sim* TailSim = bGround && Detail == ESimPawnDetail::Full ? Bridge.GetSim() : nullptr;
+	if (!TailSim)
+	{
+		RestGround = colony::TailGround();
+		bRestGround = false;
+	}
+	else if (!bRestGround || !RestGroundAt.Equals(RestFrame, 3.0) || RestGroundAt.GetRotation().AngularDistance(RestFrame.GetRotation()) > 0.06)
+	{
+		// The ground behind it, from the floor it stands on: what lies there follows every dip.
+		bRestGround = true;
+		RestGroundAt = RestFrame;
+		const auto High = [&](float Left, float Behind)
+		{
+			const FVector At = (RestFrame.TransformPositionNoScale(FVector(-Behind, -Left, 0.0) * 100.0) - Bridge.GetWorldOrigin()) / 100.0;
+			return TailSim->map().heightAt(static_cast<float>(At.X), static_cast<float>(At.Y), Now.level);
+		};
+		const float Under = High(0.0f, 0.0f);
+		for (size_t J = 0; J < colony::TailGround::kBack; ++J)
+		{
+			for (size_t I = 0; I < colony::TailGround::kAcross; ++I)
+			{
+				const float X = colony::TailGround::kLeft + colony::TailGround::kApart * static_cast<float>(I);
+				const float Y = colony::TailGround::kNear + colony::TailGround::kApart * static_cast<float>(J);
+				RestGround.high[J * colony::TailGround::kAcross + I] = FMath::Clamp(High(X, Y) - Under, -1.2f, 0.5f);
+			}
+		}
+	}
 	FTailRestInput In;
 	In.bOn = true;
 	In.bFixed = bSeat;
@@ -499,6 +545,7 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 	In.Seat = RestSeat;
 	In.Shape = Shape;
 	In.End = Tail->End;
+	In.Ground = RestGround;
 	In.Room[0] = RestRoomM[0];
 	In.Room[1] = RestRoomM[1];
 	In.Seed = static_cast<uint32>(entt::to_integral(Thing));

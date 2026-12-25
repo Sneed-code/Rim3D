@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace colony {
 
@@ -245,6 +246,8 @@ RestPoseRules RestPoseRules::read(const DefDatabase& defs) {
     num("tails.stepSway", r.stepSway);
     num("tails.runLift", r.runLift);
     num("tails.weight", r.weight);
+    num("tails.layBend", r.layBend);
+    num("tails.dragSeconds", r.dragSeconds);
     return r;
 }
 
@@ -404,13 +407,19 @@ void TailRest::start(uint32_t seed) {
 namespace {
 // Degrees each bone hangs below level: down from the back, and out again towards the end, as a cat's does.
 constexpr std::array<float, kTailBones> kTailHang{24.0f, 50.0f, 64.0f, 67.0f, 60.0f, 46.0f, 28.0f};
+// The same on one who stands, a heavy one's: straight down from the hips, and the rest of it on the ground.
+constexpr std::array<float, kTailBones> kTailDrop{42.0f, 72.0f, 80.0f, 80.0f, 76.0f, 68.0f, 58.0f};
 constexpr float kTailDegree = kPosePi / 180.0f;
+constexpr float kTailTurns = 0.62f;     // radians one part of it lies out of line with the one before, at most
+constexpr float kTailFurthest = 1.75f;  // and out of line with its owner, or it would be under their feet
 }  // namespace
 
 void TailSway::start(uint32_t seed) {
     Rng rng(static_cast<uint64_t>(seed) * 2654435761ULL + 131ULL);
     *this = TailSway{};
     own_ = 0.90f + 0.18f * rng.unit();
+    habit_ = rng.unit() < 0.5f ? -1.0f : 1.0f;
+    time_ = 40.0f * rng.unit();
 }
 
 void TailSway::step(const TailGait& gait, const TailShape& shape, const RestPoseRules& rules, float dt, TailBody& body) {
@@ -437,35 +446,123 @@ void TailSway::step(const TailGait& gait, const TailShape& shape, const RestPose
             restSpring(swing_[i], speed_[i], after, i == 0 ? poseMix(11.0f, 7.5f + 3.5f * run, heavy) : quick, 0.62f, h);
         }
     }
+    time_ = std::fmod(time_ + step, 200.0f);
     const float mine = poseEase(weight_, 0.0f, 1.0f) * poseClamp(rules.hang, 0.0f, 1.0f);
     if (mine <= 0.0f) {
+        laid_ = false;
         return;
     }
     const float lift = (1.0f - rules.runLift * run) * (1.0f - 0.55f * poseClamp(gait.wag, 0.0f, 1.0f)) * own_;
     const float low = 22.0f * poseClamp(gait.low, 0.0f, 1.0f);
+    // Standing, there are no heels behind to keep clear of: it drops.
+    const float still = 1.0f - poseEase(gait.speed, 0.15f, 1.1f);
+    const float drops = poseMix(0.35f, 1.0f, heavy) * poseMix(0.25f, 1.0f, still) * (1.0f - run);
+    const float bend = poseMix(0.7f, 1.0f, heavy) * rules.layBend;
+    const float keeps = std::exp(-step / std::max(0.05f, rules.dragSeconds));
     std::array<PoseVec, kTailPoints> to = body.tail;
-    float ease = 1.0f;
-    for (int attempt = 0; attempt < 4; ++attempt) {
-        float over = 9.0f;
-        for (size_t i = 0; i < kTailBones; ++i) {
-            const PoseVec was = body.tail[i + 1] - body.tail[i];
-            const float long1 = poseLen(was);
-            const float along = static_cast<float>(i + 1) / static_cast<float>(kTailBones);
-            // The swish it has from the animation stays; only how high it is held is ours.
-            const float swish = std::asin(poseClamp(poseDot(was, aside) / std::max(1.0e-4f, long1), -0.8f, 0.8f));
-            const float yaw = swish + kTailDegree * rules.stepSway * poseMix(along, 0.70f + 0.75f * along, heavy) * swing_[i];
-            const float down = kTailDegree * ease * (kTailHang[i] * lift * (1.0f + heavy * (0.12f - 0.34f * along)) + low * (1.2f - along) + poseMix(5.0f * along, 9.0f, heavy) * swing_[i] * swing_[i]);
-            const PoseVec hung = (back * std::cos(yaw) + aside * std::sin(yaw)) * std::cos(down) - PoseVec{0.0f, 0.0f, std::sin(down)};
-            const PoseTurn way = poseBlend(PoseTurn{}, poseSwing(was, hung), mine);
-            to[i + 1] = to[i] + way.turn(was);
-            over = std::min(over, to[i + 1].z - body.floor - shape.core[i + 1]);
+    float before = 0.0f;
+    for (size_t i = 0; i < kTailBones; ++i) {
+        const PoseVec was = body.tail[i + 1] - body.tail[i];
+        const float reach = std::max(1.0e-3f, poseLen(was));
+        const float along = static_cast<float>(i + 1) / static_cast<float>(kTailBones);
+        // The swish it has from the animation stays; only how high it is held is ours.
+        const float swish = std::asin(poseClamp(poseDot(was, aside) / reach, -0.8f, 0.8f));
+        const float swung = swish + kTailDegree * rules.stepSway * poseMix(along, 0.70f + 0.75f * along, heavy) * swing_[i];
+        const float hangs = kTailHang[i] * lift * (1.0f + heavy * (0.12f - 0.34f * along)) + low * (1.2f - along) + poseMix(5.0f * along, 9.0f, heavy) * swing_[i] * swing_[i];
+        const float wants = kTailDegree * std::min(84.0f, poseMix(hangs, kTailDrop[i], drops));
+        const auto way = [&](float yaw, float down) { return (back * std::cos(yaw) + aside * std::sin(yaw)) * std::cos(down) - PoseVec{0.0f, 0.0f, std::sin(down)}; };
+        // Down to the ground there is and along it, in a curve and not at a corner.
+        const auto lays = [&](float yaw, float& down) {
+            for (int pass = 0; pass < 4; ++pass) {
+                const PoseVec end = to[i] + way(yaw, down) * reach;
+                down = std::min(wants, poseLayDown(to[i].z - body.floor - body.ground.at(end.x, end.y) - shape.core[i + 1], reach, bend));
+            }
+            const PoseVec end = to[i] + way(yaw, down) * reach;
+            return 1.0f - poseEase(end.z - body.floor - body.ground.at(end.x, end.y) - shape.core[i + 1], 0.01f, 0.16f);
+        };
+        float down = wants;
+        float yaw = swung;
+        const float lies = lays(yaw, down);
+        if (lies > 0.0f) {
+            // What lies on the ground stays where it is until it is pulled along; left alone it slides into an easy bow, never quite still.
+            const float bow = habit_ * 0.30f * still + 0.16f * std::sin(0.8f * time_ - 0.9f * static_cast<float>(i));
+            float rests = poseMix(swung, before + bow, lies);
+            if (laid_) {
+                const PoseVec old = last_[i + 1] - to[i];
+                const float pulled = std::atan2(poseDot(old, aside), poseDot(old, back));
+                rests += std::remainder(pulled - rests, 2.0f * kPosePi) * keeps * lies;
+            }
+            yaw = poseClamp(poseClamp(rests, before - kTailTurns, before + kTailTurns), -kTailFurthest, kTailFurthest);
+            lays(yaw, down);
         }
-        if (over > 0.05f) {
-            break;
+        // Never into its owner's legs: a hanging part gives way backwards, a lying one to the side.
+        // It gives quickly and comes back slowly, so that a walker's heels find it out of their way already at the next step.
+        const float close = body.floor + 0.05f;
+        const float freeDown = down;
+        const float freeYaw = yaw;
+        down = std::max(0.0f, freeDown - givesUp_[i]);
+        yaw = freeYaw + givesAside_[i];
+        for (int pass = 0; pass < 6 && i > 0; ++pass) {
+            const PoseVec line = way(yaw, down);
+            float deepest = 0.0f;
+            float side = 1.0f;
+            for (size_t k = 0; k < 2; ++k) {
+                const PoseVec heel = body.ankle[k] + back * 0.03f - PoseVec{0.0f, 0.0f, std::max(0.0f, std::min(0.05f, body.ankle[k].z - close))};
+                for (const auto& [a, b, thick] : {std::tuple{body.hip[k], body.knee[k], 0.078f}, std::tuple{body.knee[k], body.ankle[k], 0.060f}, std::tuple{body.ankle[k], heel, 0.055f}}) {
+                    for (const float t : {0.5f, 1.0f}) {
+                        const PoseVec p = to[i] + line * (reach * t);
+                        const PoseVec u = b - a;
+                        const PoseVec on = a + u * poseClamp(poseDot(p - a, u) / std::max(1.0e-6f, poseDot(u, u)), 0.0f, 1.0f);
+                        const float into = (thick + poseMix(shape.core[i], shape.core[i + 1], t) + 0.012f - poseLen(p - on)) / t;
+                        if (into > deepest) {
+                            deepest = into;
+                            side = poseDot(p - on, aside) * std::cos(yaw) - poseDot(p - on, back) * std::sin(yaw) < 0.0f ? -1.0f : 1.0f;
+                        }
+                    }
+                }
+            }
+            if (deepest < 1.0e-3f) {
+                break;
+            }
+            const float gives = std::min(0.35f, deepest / reach);
+            const float hanging = poseEase(down, 0.1f, 0.6f);
+            down = std::max(0.0f, down - gives * hanging);
+            yaw += side * gives * (1.0f - hanging);
         }
-        ease *= 0.84f;  // a long tail on a short body: carried a little higher, off the floor
+        const auto eases = [&](float& has, float needs) {
+            const bool more = std::abs(needs) > std::abs(has);
+            has = more ? poseMix(needs, has, laid_ ? std::exp(-22.0f * step) : 0.0f) : has * std::exp(-0.9f * step);
+        };
+        eases(givesUp_[i], freeDown - down);
+        eases(givesAside_[i], yaw - freeYaw);
+        down = std::max(0.0f, freeDown - givesUp_[i]);
+        yaw = freeYaw + givesAside_[i];
+        float level = down;
+        lays(yaw, level);  // the ground may be higher there
+        down = std::min(down, level);
+        before = yaw;
+        to[i + 1] = to[i] + poseBlend(PoseTurn{}, poseSwing(was, way(yaw, down)), mine).turn(was);
     }
     body.tail = to;
+    last_ = to;
+    laid_ = true;
+}
+
+void TailSway::carry(const PoseTurn& turn, const PoseVec& shift) {
+    for (PoseVec& p : last_) {
+        p = turn.turn(p) + shift;
+    }
+}
+
+float TailGround::at(float x, float y) const {
+    const float u = poseClamp((x - kLeft) / kApart, 0.0f, static_cast<float>(kAcross - 1));
+    const float v = poseClamp((y - kNear) / kApart, 0.0f, static_cast<float>(kBack - 1));
+    const size_t i = std::min(static_cast<size_t>(u), kAcross - 2);
+    const size_t j = std::min(static_cast<size_t>(v), kBack - 2);
+    const float s = u - static_cast<float>(i);
+    const float t = v - static_cast<float>(j);
+    const auto h = [this](size_t across, size_t behind) { return high[behind * kAcross + across]; };
+    return poseMix(poseMix(h(i, j), h(i + 1, j), s), poseMix(h(i, j + 1), h(i + 1, j + 1), s), t);
 }
 
 bool TailRest::resting(const TailBody& body) {

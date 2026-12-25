@@ -19,6 +19,19 @@ inline float poseEase(float v, float a, float b) {
     return t * t * (3.0f - 2.0f * t);
 }
 inline float poseMix(float a, float b, float t) { return a + (b - a) * t; }
+// How steeply (radians) a part of a tail may go down when its upper end is `z` over the ground, so that the tail comes down in a curve
+// of radius `bend` and lies along the ground from there.
+inline float poseLayDown(float z, float reach, float bend) {
+    if (z <= 0.0f) {
+        return std::asin(poseClamp(z / reach, -0.7f, 0.0f));
+    }
+    float down = 0.5f * kPosePi;
+    for (int i = 0; i < 5; ++i) {
+        const float middle = std::max(0.0f, z - 0.5f * reach * std::sin(down));
+        down = 0.5f * (down + std::acos(poseClamp(1.0f - middle / bend, 0.0f, 1.0f)));
+    }
+    return std::min(down, std::asin(poseClamp(z / reach, 0.0f, 1.0f)));
+}
 
 inline PoseVec operator+(const PoseVec& a, const PoseVec& b) { return PoseVec{a.x + b.x, a.y + b.y, a.z + b.z}; }
 inline PoseVec operator-(const PoseVec& a, const PoseVec& b) { return PoseVec{a.x - b.x, a.y - b.y, a.z - b.z}; }
