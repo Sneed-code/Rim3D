@@ -107,6 +107,8 @@ TEST_CASE("rest pose: the def file has the rule's own numbers") {
     CHECK(a.squash == doctest::Approx(b.squash));
     CHECK(a.stepSway == doctest::Approx(b.stepSway));
     CHECK(a.runLift == doctest::Approx(b.runLift));
+    CHECK(a.layBend == doctest::Approx(b.layBend));
+    CHECK(a.dragSeconds == doctest::Approx(b.dragSeconds));
 }
 
 TEST_CASE("rest pose: a wing packs into less room on a chair and keeps off the seat") {
@@ -385,6 +387,69 @@ TEST_CASE("rest pose: a walker's tail hangs down, sways with the steps and strea
         }
         CHECK_FALSE(sway.hanging());
         CHECK(restFar(last.back(), walker(0.0f).tail.back()) < 0.001f);
+    }
+}
+
+TEST_CASE("rest pose: a long tail comes down in a curve, lies along the ground there is and is dragged round after its owner") {
+    const RestPoseRules rules;
+    for (const float slope : {0.0f, 0.18f, -0.18f}) {
+        TailShape shape;
+        for (size_t i = 0; i < shape.core.size(); ++i) {
+            shape.core[i] = 0.075f - 0.01f * static_cast<float>(i);
+        }
+        TailSway sway;
+        sway.start(11);
+        TailGait gait;
+        gait.hangs = true;
+        std::array<PoseVec, kTailPoints> last{};
+        float trailed = 0.0f;
+        for (int f = 0; f < 240; ++f) {
+            TailBody body;
+            body.pelvis = PoseVec{0.0f, 0.0f, 0.95f};
+            body.chest = PoseVec{0.0f, 0.0f, 1.35f};
+            for (size_t k = 0; k < 2; ++k) {
+                const float x = k == 0 ? 0.1f : -0.1f;
+                body.hip[k] = PoseVec{x, 0.0f, 0.92f};
+                body.knee[k] = PoseVec{x, 0.0f, 0.5f};
+                body.ankle[k] = PoseVec{x, 0.02f, 0.09f};
+            }
+            for (size_t i = 0; i < body.tail.size(); ++i) {  // 1.25 m
+                body.tail[i] = PoseVec{0.0f, 0.09f + 0.175f * static_cast<float>(i), 0.95f};
+            }
+            for (size_t j = 0; j < TailGround::kBack; ++j) {
+                for (size_t i = 0; i < TailGround::kAcross; ++i) {
+                    body.ground.high[j * TailGround::kAcross + i] = slope * (TailGround::kNear + TailGround::kApart * static_cast<float>(j));
+                }
+            }
+            // Half way through its owner turns a third round on the spot, within a second.
+            const bool turns = f >= 120 && f < 150;
+            const float half = turns ? -0.5f * 2.1f / 30.0f : 0.0f;
+            sway.carry(PoseTurn{0.0f, 0.0f, std::sin(half), std::cos(half)}, PoseVec{});
+            sway.step(gait, shape, rules, kRestFrame, body);
+            for (size_t i = 1; i < body.tail.size(); ++i) {
+                const PoseVec& p = body.tail[i];
+                CHECK(p.z - body.ground.at(p.x, p.y) > shape.core[i] - 0.015f);
+                if (f > 0) {
+                    CHECK(restFar(p, last[i]) < 0.10f);
+                }
+                if (i + 1 < body.tail.size()) {
+                    const PoseVec a = restSum(p, body.tail[i - 1], -1.0f);
+                    const PoseVec b = restSum(body.tail[i + 1], p, -1.0f);
+                    CHECK((a.x * b.x + a.y * b.y + a.z * b.z) / (0.175f * 0.175f) > 0.55f);  // no corner anywhere
+                }
+            }
+            if (f == 119 || f == 239) {
+                const PoseVec& tip = body.tail.back();
+                CHECK(tip.z - body.ground.at(tip.x, tip.y) < shape.core[7] + 0.03f);
+                CHECK(body.tail[4].z < 0.42f + body.ground.at(body.tail[4].x, body.tail[4].y));
+            }
+            if (turns) {
+                trailed = std::max(trailed, std::abs(std::atan2(body.tail.back().x, body.tail.back().y)));
+            }
+            last = body.tail;
+        }
+        CHECK(trailed > 0.35f);
+        CHECK(trailed < 1.9f);
     }
 }
 

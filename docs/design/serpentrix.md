@@ -53,6 +53,7 @@ human. Hollow bones: 10% fewer hit points. And nothing goes on their backs ([fli
 sneed 2026-12-24: "too rigid in flight ... it needs to hang lower, the wings clip it. It moves as they fly to help balance".
 `FlightTail` (`FlightPose.h`), for any tail with bones `tail_01..07`: a loose, heavy tail that hangs well under the hips, a wave swims down it without
 end, it swings against the bank, heaves with each beat, lags behind every change of speed and drops as the flyer lands.
+Its links are of equal length, like the model's joints. Near the ground it comes down in the same curve as a standing one and lies on it.
 It never enters the space the wings beat through: the inner hind edge of the skin is kept over it (`kSkinOverTail`), and legs with a tail between them
 hang lower and wider. `WingRaceTests.cpp` "the tail hangs low" measures wings, legs and ground through beats, turns, leap and landing. On the ground the tail is the walk's own again; sitting and lying
 is [wings-tails-rest.md](wings-tails-rest.md).

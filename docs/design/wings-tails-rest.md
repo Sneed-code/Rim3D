@@ -37,6 +37,13 @@ It goes to the side with more room, else always the same side for the same perso
 somebody stands at one until they are a metre away, so it never swings through the backrest. No bone of it turns faster than 4
 radians a second. The tip moves a little while its owner is awake.
 
+**On the ground** (sneed, 2026-12-25: "touch the ground, naturally curve and move", no "invisible stool"): a tail longer than its owner's hips are
+high comes down in one curve, level where it meets the ground, and the rest lies along it, on the ground there is: `TailGround` is a small grid of
+heights behind the pawn, sampled through `Map::heightAt`. What lies there rubs: it stays put while its owner turns or steps, then is
+drawn after them (`tails.dragSeconds`), and it bends sideways round the legs, never through them. The curve's roundness is `tails.layBend`. A short tail just hangs.
+**Joints:** the seven tail bones must sit evenly along the tail's OWN length (`even_tail` in `tools/kin/build_parts.py`; in the game the model's joints
+are handed over as `FMakeHumanTailNode::Bind`). The first tails used the body's 0.8 m of bones: whatever was longer hung stiff on the last one.
+
 **Walking and standing** (`TailSway`, before `TailRest` in the same node; sneed, 2026-12-24: "drop down instead of erect", "it moves as they move
 too, it's not rigid"): the tail hangs from the back in a cat's long curve, its end a little out again and off the floor. It swings with the
 hips, read off the feet, each bone after the one before; at a run it streams out behind (`runLift`).

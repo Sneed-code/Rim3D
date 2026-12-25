@@ -58,6 +58,8 @@ struct COLONY_API RestPoseRules {
     // Walking and standing
     float hang = 1.0f;            // how much of the tail's own hanging shape there is (0: held out as the model has it)
     float stepSway = 24.0f;       // degrees its end swings out with each step
+    float layBend = 0.34f;        // metres: the curve in which a thick one comes down to the ground and lies along it
+    float dragSeconds = 1.6f;     // how long what lies there takes to slide back behind its owner
     float weight = 1.0f;          // how much heavier a thick tail (thickM) swings than a thin one
     float runLift = 0.62f;        // how much of the hanging a full run takes away: it streams out behind
 
@@ -171,12 +173,24 @@ private:
 // where they are and the next metre and a bit. Open ground: 9.
 COLONY_API float restWayWide(const Map& map, float x, float y, int level, float dirX, float dirY);
 
+// How high the ground is behind somebody, from their own floor: a few places on a grid, in the frame of their body.
+struct COLONY_API TailGround {
+    static constexpr size_t kAcross = 5;
+    static constexpr size_t kBack = 6;
+    static constexpr float kApart = 0.35f;
+    static constexpr float kLeft = -0.70f;  // x of the first column...
+    static constexpr float kNear = -0.35f;  // ...and y of the first row
+    std::array<float, kAcross * kBack> high{};
+    float at(float x, float y) const;
+};
+
 // A body's posture this frame, as the animation has it.
 struct TailBody {
     PoseVec pelvis, chest;             // the pelvis and spine_03 bones
     std::array<PoseVec, 2> hip, knee, ankle;  // left, right
     std::array<PoseVec, kTailPoints> tail{};  // the tail as it is animated: its joints and its end
     float floor = 0.0f;
+    TailGround ground;
     // The body in tubes (Unclip.h), and whether the tail grows out of that one; other people's come after with false.
     struct Part {
         unclip::Tube tube;
@@ -193,17 +207,26 @@ struct TailGait {
     float low = 0.0f;    // ...and lower when afraid
 };
 // A tail on somebody who stands or walks: it hangs down behind them, sways with their steps, the swing running down it to the end, and
-// streams out when they run. Goes over the swish of the animation and under TailRest, which takes it from there to a seat.
+// streams out when they run. What is long enough to reach the ground curves down on to it, lies
+// along it and is dragged after them. Goes over the swish of the animation and under TailRest, which takes it from there to a seat.
 class COLONY_API TailSway {
 public:
     void start(uint32_t seed);
     // One frame: `body.tail` as animated goes in and comes out hanging.
     void step(const TailGait& gait, const TailShape& shape, const RestPoseRules& rules, float dt, TailBody& body);
     bool hanging() const { return weight_ > 0.0f; }
+    // Before each step: the frame has moved with its owner. What was at p is now at turn(p) + shift.
+    void carry(const PoseTurn& turn, const PoseVec& shift);
 
 private:
     std::array<float, kTailBones> swing_{};
     std::array<float, kTailBones> speed_{};
+    std::array<PoseVec, kTailPoints> last_{};  // where it was, in this frame
+    std::array<float, kTailBones> givesUp_{};     // radians each part is out of its owner's legs' way
+    std::array<float, kTailBones> givesAside_{};
+    bool laid_ = false;
+    float habit_ = 1.0f;
+    float time_ = 0.0f;
     float weight_ = -1.0f;  // not begun
     float own_ = 1.0f;
 };

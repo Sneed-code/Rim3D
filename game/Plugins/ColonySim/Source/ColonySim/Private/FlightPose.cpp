@@ -1327,6 +1327,7 @@ constexpr float kTailQuickTip = 4.6f;
 constexpr float kTailDamping = 0.42f;
 constexpr float kTailPass = 0.70f;         // of what the part before it is out of its place, a part goes along with
 constexpr float kTailLength = 1.25f;       // metres, a full grown snake's
+constexpr float kTailLays = 0.30f;         // metres: the curve in which it comes down to the ground
 constexpr float kTailClear = 0.045f;       // metres it keeps under the wings
 constexpr int kTailStations = 5;           // points along each half of a guide the wing is felt at
 
@@ -1390,11 +1391,8 @@ float FlightTail::thickness(float along) {
     return kThick.back();
 }
 
-// The rig's seven parts grow longer to the tip, whose end sticks out past the last joint.
-float FlightTail::linkLength(int link, int links) {
-    constexpr std::array<float, 7> kLong{0.105f, 0.134f, 0.094f, 0.089f, 0.089f, 0.141f, 0.598f};
-    return links == 7 ? kLong[static_cast<size_t>(std::clamp(link, 0, 6))] : kTailLength / static_cast<float>(std::max(1, links));
-}
+// Every part is as long as the next, whatever the tail: tools/kin/build_parts.py puts the joints there.
+float FlightTail::linkLength(int /*link*/, int links) { return kTailLength / static_cast<float>(std::max(1, links)); }
 
 PoseVec FlightTail::root(const FlightPose& pose) { return pose.hips + pose.bone[0].turn(PoseVec{0.0f, 0.081f, 0.003f}); }
 
@@ -1449,6 +1447,11 @@ void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links,
         lift = poseMix(lift, -1.15f + 1.35f * along * along, 0.85f * landing);
         // Once down it hangs from the root on: the wings fold over it there, and must find it out of their way already.
         lift = poseMix(lift, kTailStands + 0.9f * along * along * along, stands);
+        // On to the ground in a curve, and along it.
+        const float reach = linkLength(i, count);
+        const float low = thickness((gone + reach) / whole) - in.lift;
+        const float lays = -poseLayDown(joint.z - low, reach, kTailLays);
+        lift = std::max(lift, lays);
         const float sideAim = swim + rudder + counter + kTailPass * sideOff;
         const float upAim = lift + kTailPass * upOff;
         if (!started_) {
@@ -1469,7 +1472,6 @@ void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links,
         sideOff = side_[n] - (swim + rudder + counter);
         upOff = up_[n] - lift;
         // Never up into a wing: wherever one comes down on it, this part gives way under it.
-        const float reach = linkLength(i, count);
         const auto shape = [&](float up) { return PoseVec{std::sin(side_[n]) * std::cos(up), std::cos(side_[n]) * std::cos(up), std::sin(up)}; };
         float up = up_[n];
         for (int pass = 0; pass < 4; ++pass) {
@@ -1501,8 +1503,7 @@ void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links,
             upSpeed_[n] = std::min(upSpeed_[n], 0.0f);
         }
         // Nor into the ground.
-        const float low = thickness((gone + reach) / whole) + 0.02f - in.lift;
-        if (const float least = std::asin(poseClamp((low - joint.z) / reach, -1.0f, 0.6f)); up_[n] < least) {
+        if (const float least = std::max(lays, std::asin(poseClamp((low - joint.z) / reach, -1.0f, 0.6f))); up_[n] < least) {
             up_[n] = least;
             upSpeed_[n] = std::max(upSpeed_[n], 0.0f);
         }
