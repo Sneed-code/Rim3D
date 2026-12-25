@@ -71,6 +71,9 @@ public:
     // Makes one of a run's people on the ground cell given, enlisted and dressed; kNoEntity when it stays aboard (the raid is over).
     void setMaker(std::function<Entity(const AirdropRun&, const std::string& kind, CellPos cell)> maker) { maker_ = std::move(maker); }
 
+    // Sends one off on wings of their own instead, in the air there and with that speed; false for one without.
+    void setLaunch(std::function<bool(Entity, float x, float y, float z, float vx, float vy)> launch) { launch_ = std::move(launch); }
+
     // How a faction does it, or false when it has no craft for it.
     bool style(const std::string& faction, AirdropStyle& out) const;
     // Sends enough craft over for all of `kinds` to come down between minM and maxM of the target; returns how many are aboard
@@ -96,6 +99,7 @@ private:
     const GameTime& time_;
     Rng& rng_;
     std::function<Entity(const AirdropRun&, const std::string&, CellPos)> maker_;
+    std::function<bool(Entity, float, float, float, float, float)> launch_;
     std::vector<AirdropRun> runs_;
     uint32_t nextId_ = 1;
 };

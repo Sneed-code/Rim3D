@@ -142,7 +142,7 @@ void UCharacterProfileSubsystem::DrawPersona(const FCpCanvas& C, const colony::S
 	// What it can be asked.
 	const float AskLeft = CpRight - CpPersonaAskWide;
 	C.Panel(AskLeft, CpTop, CpPersonaAskWide, High);
-	C.Heading(AskLeft + 24.0f, CpTop + 18.0f, TEXT("Talk to it"));
+	C.Heading(AskLeft + 24.0f, CpTop + 18.0f, TEXT("Talk"));
 	ImGui::SetCursorScreenPos(C.At(AskLeft + 24.0f, CpTop + 58.0f));
 	if (ImGui::BeginChild("##cpask", ImVec2((CpPersonaAskWide - 36.0f) * C.S, (High - 76.0f) * C.S)))
 	{
@@ -171,13 +171,13 @@ void UCharacterProfileSubsystem::DrawPersona(const FCpCanvas& C, const colony::S
 		}
 		if (Persona.topics.empty())
 		{
-			RowY += List.Text(0.0f, 0.0f, 20.0f, ColonyHud::TextDim(), TEXT("You have asked it everything you can think of. What you find and what you do will give you more to talk about."), 0.0f, RowWide);
+			RowY += List.Text(0.0f, 0.0f, 20.0f, ColonyHud::TextDim(), TEXT("You have asked everything you can think of. What you find and what you do will give you more to talk about."), 0.0f, RowWide);
 		}
 		ImGui::SetCursorScreenPos(List.At(0.0f, RowY));
 		ImGui::Dummy(ImVec2(1.0f, 1.0f));
 	}
 	ImGui::EndChild();
-	C.Text(CpLeft, 1030.0f, 20.0f, ColonyHud::TextDim(), TEXT("It is yours for good and takes no room in your bag. It speaks up by itself when it has something to say."));
+	C.Text(CpLeft, 1030.0f, 20.0f, ColonyHud::TextDim(), TEXT("With you for good, and no room taken in your bag. Speaks up unasked when there is something to say."));
 	if (Persona.unheard > 0 && PersonaHeard != static_cast<int32>(Persona.said.size()))
 	{
 		PersonaHeard = static_cast<int32>(Persona.said.size());  // once for what is there now: a command takes a step to count

@@ -269,6 +269,7 @@ class SurgerySystem;
 class RoomStats;
 class AttendantSystem;
 class TownLife;
+class EggLaying;
 class PrisonerSystem;
 class Areas;
 class Husbandry;
@@ -455,6 +456,8 @@ public:
     bool assignBed(Entity bed, Entity pawn, std::string& error);
     // The bed a pawn owns, or kNoEntity.
     Entity bedOf(Entity pawn) const;
+    // Where in it the pawn sleeps; false: not in this bed, or it can't be slept in now.
+    bool bedSlotCell(Entity bed, Entity pawn, CellPos& out) const;
     // Overseeing a slave on the player's order (docs/design/overseeing.md).
     bool startOversee(Entity pawn, Entity slave, std::string& error);
     // Every step: takes the dead and the gone off the beds they owned.
@@ -533,6 +536,9 @@ public:
     // The concubine role and its work (Attendants.h).
     void setTownLife(TownLife* townLife) { townLife_ = townLife; }  // what a town's people do beside their work (TownLife.h)
     TownLife* townLife() const { return townLife_; }
+    void setEggLaying(EggLaying* eggs) { eggs_ = eggs; }  // the races whose women lay eggs (EggLaying.h)
+    EggLaying* eggLaying() const { return eggs_; }
+    bool dangerAt(const Position& at) const { return dangerNear_ && dangerNear_(at); }  // enemies about
     void setAttendants(AttendantSystem* attendants) { attendants_ = attendants; }
     AttendantSystem* attendants() const { return attendants_; }
     // A massage between two who get on (AttendantService::casual): whether it could be now, with a seat or bed for it, and its start.
@@ -958,6 +964,10 @@ private:
     bool thinkTownFirst(Entity pawn, Job& out);
     bool thinkTownAfter(Entity pawn, Job& out);
     StepResult townChoreWork(Entity pawn, Job& job);
+    // Eggs (EggLaying.cpp): after getting up, and before lying down; then the way to the store with it.
+    bool thinkEggs(Entity pawn, Job& out);
+    bool goToBed(Entity pawn, Job& out);
+    StepResult eggWork(Entity pawn, Job& job);
 
     // Needs (NeedJobs.cpp). A pawn on a job it may drop (hauling, waiting, mining, cutting) is checked every step:
     // when it is hungry enough to eat or tired enough to sleep, the need job replaces its own.
@@ -989,7 +999,6 @@ private:
     Entity findChair(Entity pawn, CellPos from, CellPos& cell) const;
     bool makeSleepJob(Entity pawn, Job& out);
     bool findBed(Entity pawn, Entity& bed, CellPos& cell);
-    bool bedSlotCell(Entity bed, Entity pawn, CellPos& out) const;
     StepResult eat(Entity pawn, Job& job, std::string& why);
     StepResult lie(Entity pawn, Job& job, std::string& why);
     StepResult rise(Entity pawn, Job& job);
@@ -1280,6 +1289,7 @@ private:
     PrisonerSystem* prisoners_ = nullptr;
     AttendantSystem* attendants_ = nullptr;
     TownLife* townLife_ = nullptr;
+    EggLaying* eggs_ = nullptr;
     int liftSteps_ = 0;
     int laySteps_ = 0;
     Husbandry* husbandry_ = nullptr;

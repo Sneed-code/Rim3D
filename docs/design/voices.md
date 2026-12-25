@@ -19,6 +19,8 @@ The wavs are in Git, so nobody needs the raw recordings (the tool fetches them a
 |---|---|
 | Drow, impid, ashborn, delver, frostkin, warbred | people with another pitch, throat and roughness; a little animal in some kinds |
 | Orcoid, cat-strain, harpy, panther-, wolf-, fox-, lizard-kin | people blended with a real animal (boar, cat, bird of prey, big cat, dog, fox, lizards) |
+| Serpentrix | people whose voice comes out of a hiss and runs out into one (`lead`, `tail`, `own`, `bright`): light and breathy, no growl, unlike the lizard-kin |
+| Buteos | human: their lineage says `"voice": "Baseline"` (sneed, 2026-12-24) |
 | The Guess | nobody's voice: many people layered, warped, reversed, with whispers |
 
 Women of a deep-voiced race go down only `womenShare` of the way, so they still sound like women.
@@ -58,6 +60,15 @@ harder the blow, the louder and the farther it carries. Three takes each.
 the sim plays them yet**: they are for the executions on downed people, whose own rules say who pleads and who stays silent. Never for
 anyone under 18. Little of the race's shaping is left in them, because a shaped sob soon sounds like laughter or a machine; every take was
 checked with a sound classifier for laughter, a sexual tone and robots.
+
+## Laying an egg
+
+`Strain` (a breath in, a held push, letting go; 3 takes, about 2.4 s) and `Relief` (one long breath out, 3) exist for the women of a voice
+with `eggs`: harpies (all four voices), Serpentrix, lizard-kin. Heavy work and then relief, nothing else: checked against a sexual tone.
+They must sound clearly like a woman (sneed, 2026-12-25: the first ones "sounds like a guy doing it almost"; they were a man's lifting grunts,
+played faster). So they are never slowed down for a big throat, and the animal only lies quietly under them instead of being fused in.
+**Women's cries are made from women's recordings only**, for every kind and race; `tools/tests/test_voices.py` checks it.
+A part may be played a little `higher`. A `Strain` is put together from `parts` in `assets/sound_voices.json`. The egg-laying work plays them.
 
 ## What the game does (`Sound.cpp`, `SoundSubsystem.cpp`)
 

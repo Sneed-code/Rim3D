@@ -1,11 +1,11 @@
 [
   {
     "defName": "ShipCore", "source": "ours", "label": "the voice in the wreck",
-    "note": "How to read and change this: docs/design/scenes.md. x runs from the machine (0) to where the player stands (1.5) and on into the room, y to the side, z up, in metres. Times are seconds into the shot. The words are Dunnage's and the narrator's; the player's character says nothing.",
+    "note": "How to read and change this: docs/design/scenes.md. x runs from the machine (0) to where the player stands (1.5) and on into the room, y to the side, z up, in metres. Times are seconds into the shot. The words are the persona's and the narrator's; the player's character says nothing. Voices, recorded later: two women who can't be mistaken for each other, the persona dry and unhurried, the narrator closer and quieter.",
     "skipHoldSeconds": 0.6, "aspect": 2.39,
     "speakers": {
       "ship": {"name": "The ship", "color": [1.0, 0.82, 0.55], "machine": true},
-      "dunnage": {"name": "Dunnage", "color": [1.0, 0.82, 0.55], "machine": true},
+      "persona": {"name": "{persona:ShipPersona}", "color": [1.0, 0.82, 0.55], "machine": true},
       "narrator": {"name": "", "color": [1.0, 0.95, 0.84], "narrator": true}
     },
     "places": {"eye": [0.46, 0.42, 1.66], "core": [0.25, 0, 1.02], "crystal": [0.25, 0, 1.35]},
@@ -76,7 +76,7 @@
         "lines": [
           {"at": 0.5, "for": 3.9, "who": "ship", "text": "Somebody has been through my logs with a spoon."},
           {"at": 4.8, "for": 3.6, "who": "ship", "text": "Thirty-nine years gone, and I have this morning."},
-          {"at": 8.7, "for": 3.0, "who": "narrator", "text": "It might be reporting a lost shovel."}
+          {"at": 8.7, "for": 3.0, "who": "narrator", "text": "She might be reporting a lost shovel."}
         ],
         "tracks": {
           "pose:Eye:roll": [[0, -9], [0.6, 0]],
@@ -142,12 +142,12 @@
         }
       },
       {
-        "name": "9 dunnage", "seconds": 15, "lens": 50, "camera": {"near": "face", "at": [-1.05, -0.8, -0.1]}, "cameraTo": {"near": "face", "at": [-1.2, -0.95, -0.12]}, "look": {"near": "face", "at": [0, 0, -0.12]}, "ease": "even", "fstop": 2.8, "focus": "face", "shake": 0.15,
+        "name": "9 her name", "seconds": 15, "lens": 50, "camera": {"near": "face", "at": [-1.05, -0.8, -0.1]}, "cameraTo": {"near": "face", "at": [-1.2, -0.95, -0.12]}, "look": {"near": "face", "at": [0, 0, -0.12]}, "ease": "even", "fstop": 2.8, "focus": "face", "shake": 0.15,
         "lines": [
-          {"at": 0.4, "for": 4.3, "who": "dunnage", "text": "Dunnage. It's what they pack round cargo so it doesn't break."},
-          {"at": 5.4, "for": 2.7, "who": "dunnage", "text": "Put me down if your arm gets tired."},
-          {"at": 8.9, "for": 2.3, "who": "dunnage", "text": "That was a joke. Please don't."},
-          {"at": 11.6, "for": 2.6, "who": "narrator", "text": "It's as big as a loaf, and warm."}
+          {"at": 0.4, "for": 4.3, "who": "persona", "text": "{persona:ShipPersona}. It was painted on a crate. I've no complaints."},
+          {"at": 5.4, "for": 2.7, "who": "persona", "text": "Put me down if your arm gets tired."},
+          {"at": 8.9, "for": 2.3, "who": "persona", "text": "That was a joke. Please don't."},
+          {"at": 11.6, "for": 2.6, "who": "narrator", "text": "She's as big as a loaf, and warm."}
         ],
         "cues": [{"at": 9.6, "do": "feel", "value": "happiness"}],
         "tracks": {

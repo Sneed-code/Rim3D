@@ -35,6 +35,17 @@ class Voices(unittest.TestCase):
             bad = [line for lines in pool.map(look, files, chunksize=16) for line in lines]
         self.assertEqual(bad, [])
 
+    def test_women_are_made_from_women(self):
+        """sneed, 2026-12-25: an egg-laying harpy sounded "like a guy doing it": a man's grunts, played faster."""
+        takes = json.loads(voices.LIST.read_text(encoding="utf-8"))
+
+        def sources(take):
+            return [take["from"]] if "parts" not in take else [s for part in take["parts"] for s in sources(part)]
+
+        used = {sex: {s for pool in pools.values() for take in pool for s in sources(take)} for sex, pools in takes["human"].items()}
+        self.assertEqual(sorted(used["female"] & used["male"]), [])
+        self.assertNotIn('"sex"', json.dumps(takes["human"]))
+
     def test_faults_are_found(self):
         rng = np.random.default_rng(1)
         t = np.arange(voices.RATE) / voices.RATE

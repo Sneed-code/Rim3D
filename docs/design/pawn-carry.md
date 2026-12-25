@@ -74,6 +74,11 @@ cleared yard.
 a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: "X: carry Name", "Lifting Name...",
 "Carrying Name  X: put in the bed / set down".
 
+## Carriers with wings
+
+There is no room on a back with wings: a winged carrier holds the body before it in both arms, on foot as in the air
+([flight.md](flight.md) "In its arms"; `BodyCarryArms.cpp`). Lift, lay and their times are the same.
+
 ## Not yet
 
 No proper back-carry mocap clip; the bend, the hands' reach and the glued pose stand in. Long strand hair between the backs is not kept out. Carrying up stairs or ladders works as

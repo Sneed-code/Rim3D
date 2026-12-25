@@ -171,6 +171,32 @@ std::string Def::json(const char* path) const {
 namespace {
 
 // Content hash of a database with no defs and no tuning values (see DefDatabase::build).
+// "{persona:ShipPersona}" in a text is that Personas def's label, so a name is written down once (docs/design/persona.md).
+void defsFillNames(Json& value, const std::map<std::string, std::string>& labels, const std::string& where,
+                   std::vector<std::string>& errors) {
+    if (value.is_structured()) {
+        for (Json& child : value) defsFillNames(child, labels, where, errors);
+        return;
+    }
+    if (!value.is_string()) return;
+    static const std::string kOpen = "{persona:";
+    std::string text = value.get<std::string>();
+    size_t at = text.find(kOpen);
+    if (at == std::string::npos) return;
+    while (at != std::string::npos) {
+        const size_t close = text.find('}', at);
+        const std::string name = close == std::string::npos ? "" : text.substr(at + kOpen.size(), close - at - kOpen.size());
+        const auto label = labels.find(name);
+        if (label == labels.end()) {
+            errors.push_back(where + ": a text names a persona that doesn't exist: '" + name + "'");
+            return;
+        }
+        text.replace(at, close + 1 - at, label->second);
+        at = text.find(kOpen, at + label->second.size());
+    }
+    value = text;
+}
+
 uint64_t defsEmptyHash() {
     StateHasher h;
     h.add(static_cast<uint64_t>(0));
@@ -374,6 +400,24 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
             }
             names[name] = raws[s->kind].size();
             raws[s->kind].push_back(DefsRaw{std::move(entry), s->name, i});
+        }
+    }
+
+    // The personae's names, wherever a story's text says them.
+    std::map<std::string, std::string> personaLabels;
+    if (const auto personas = raws.find("Personas"); personas != raws.end()) {
+        for (const DefsRaw& raw : personas->second) {
+            const auto label = raw.json.find("label");
+            if (label != raw.json.end() && label->is_string()) {
+                personaLabels[raw.json["defName"].get<std::string>()] = label->get<std::string>();
+            }
+        }
+    }
+    for (const char* kind : {"Personas", "Quests", "Scenes", "StoryLogs"}) {
+        const auto list = raws.find(kind);
+        if (list == raws.end()) continue;
+        for (DefsRaw& raw : list->second) {
+            defsFillNames(raw.json, personaLabels, raw.source + ": " + raw.json["defName"].get<std::string>(), errors);
         }
     }
 

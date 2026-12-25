@@ -69,7 +69,7 @@ enum class EventType : uint8_t {
     TalentMoveUsed,  // she used a talent move: `def` the Talents def, `amount` its reach in metres (0 for none), `count` steps it lasts
     AnimalMated,     // a male mated with a female (docs/design/breeding.md)
     AnimalBorn,      // a tame animal was born to a mother, or hatched
-    EggLaid,         // a hen laid an egg
+    EggLaid,         // a hen, or a woman of a race that does, laid an egg
     EggHatched,      // a fertilized egg hatched into a young animal
     AnimalGathered,  // a colonist milked or sheared an animal
     TrapSprung,      // a pawn set off a trap (docs/design/defense.md)
@@ -320,6 +320,7 @@ enum class EventType : uint8_t {
                      // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "blast" (icy wind goes, `amount` its reach), "out" (thought better of it) or "broken" (concentration
                      // lost). Freezing (Frost.h): "frozen", "shatter" (harm broke the ice, `amount` of it, `thing` whose blow) and "thaw", all with
                      // `target` and `def` what is in the ice
+    EggStrain,  // `thing` bears down on an egg at `cell`, for the `amount`th time (docs/design/egg-laying.md)
 };
 
 // What stopped a projectile (ProjectileHit).

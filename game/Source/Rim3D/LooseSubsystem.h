@@ -94,6 +94,8 @@ public:
 	 *  it tumbles to rest near its place, never past the leash (flying to another place is the sim's to do). False: not drawn
 	 *  near enough, or on a shelf. */
 	bool FlingItem(const colony::ThingView& View, const FVector& Velocity, const FVector& Spin);
+	/** The same from a point in the world (its middle; as near that as the leash allows): something let fall just there. */
+	bool DropItem(const colony::ThingView& View, const FVector& From, const FVector& Velocity, const FVector& Spin);
 	/** Something heavy that moves by its own rules, in this frame only (call each frame while it moves): it shoves whatever
 	 *  loose thing it meets, by both weights. In the rule's metres (world minus the map's origin, over 100). */
 	void PushWith(const colony::loose::Pusher& Moving) { ExtraPushers.push_back(Moving); }

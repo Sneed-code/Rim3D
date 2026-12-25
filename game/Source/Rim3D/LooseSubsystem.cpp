@@ -1004,6 +1004,28 @@ bool ULooseSubsystem::FlingItem(const colony::ThingView& View, const FVector& Ve
 	return true;
 }
 
+bool ULooseSubsystem::DropItem(const colony::ThingView& View, const FVector& From, const FVector& Velocity, const FVector& Spin)
+{
+	const FItem* Item = IsCurrent() ? TouchItem(View) : nullptr;
+	if (!Item)
+	{
+		return false;
+	}
+	const FVector At = (From - Origin) * 0.01;
+	for (const FItemPiece& Piece : Item->Pieces)
+	{
+		colony::loose::Pose Lies;
+		if (!Rule->pose(Piece.Id, Lies))
+		{
+			continue;
+		}
+		const FVector2D Side = FVector2D(At.X - Lies.at.x, At.Y - Lies.at.y).GetClampedToMaxSize(Rules.leash * 0.6f);
+		Rule->lift(Piece.Id, LooseVector(FVector(Side.X, Side.Y, FMath::Max(0.0, At.Z - Lies.at.z))));
+		Rule->fling(Piece.Id, LooseVector(Velocity * 0.01), LooseVector(Spin));
+	}
+	return true;
+}
+
 bool ULooseSubsystem::Shot(const FVector& From, const FVector& To, float Damage)
 {
 	const USimSubsystem* Source = Bridge.Get();

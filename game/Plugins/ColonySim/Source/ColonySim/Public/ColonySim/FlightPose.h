@@ -48,6 +48,10 @@ struct COLONY_API PoseTurn {
     PoseVec turn(const PoseVec& v) const;
 };
 
+// What a wing is made of. Feathers: tools/harpy/wings.py. Leather: tools/serpentrix/leather.py, a skin between four long
+// fingers, on the same bones: guides 1, 3, 5 and 7 are the fingers, 0, 2, 4 and 6 the skin before and between them.
+enum class WingKind : uint8_t { Feather, Leather };
+
 // One wing: three arm bones, eight feather guides, and the outer half of each guide (tools/harpy/wings.py BONES).
 inline constexpr int kWingBones = 19;
 // The wing mesh's name for one, without its side ("quill_0").
@@ -55,6 +59,26 @@ COLONY_API const char* wingBoneName(int bone);
 struct WingPose {
     std::array<PoseVec, kWingBones> at{};     // from the wing's root on the back
     std::array<PoseTurn, kWingBones> turn{};  // the bone's own axes: x across it, y along it, z its upper side
+    std::array<float, kWingBones> drawn{};    // how much of the bone's length is drawn in (0 none): feathers slid under each other (packWing)
+    std::array<float, kWingBones> thin{};     // how much thinner the bone is all round (0 none): the plumage lies down on a drawn-in arm
+};
+
+// How a wing on the ground is folded, part by part: 0 folded behind the back, 1 pulled in tight, below 0 a little open (-1 half
+// spread). The parts needn't go together (WingRest, RestPose.h).
+struct WingFold {
+    std::array<float, 3> arm{};
+    std::array<float, 8> guide{};
+};
+// What a folded wing does to fit where its owner sits or lies; as it stands here nothing.
+struct WingPack {
+    float length = 1.0f;  // of the feathers (or fingers), the rest slid in under the arm
+    std::array<float, 8> slid{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};  // how far each guide has got with that
+    float squash = 0.80f;  // how much of it the outer half does by sliding up under the inner one, whole; the rest is drawn shorter
+    float elbow = 1.0f;   // how far the elbow stands off the back, times itself
+    float thin = 0.0f;    // how much thinner the drawn-in arm is
+    float flat = 1.0f;    // how far it stands off the back, times itself
+    float across = 1.0f;  // how far to the side, the same way
+    float rise = 1.0f;    // how far the arm stands up over the shoulder, the same way: its bones slide into each other
 };
 
 // A bird's foot: which toe, in the order of tools/harpy/legs.py.
@@ -88,6 +112,34 @@ struct FlightSwing {
     std::array<ToePose, 2> toe{};
     bool toes = false;                       // `toe` counts: it leaves the ground, comes down or stands
     float plant = 0.0f;
+    // A person's feet (FlightPoseIn::human): 0 to 1 how far the toes have lain down under the raised heel, and metres each foot
+    // is still over the ground when the other already stands.
+    std::array<float, 2> lain{1.0f, 1.0f};
+    std::array<float, 2> late{};
+    // The whole body takes part in a leap and a landing (flight.md "The whole body leaps and lands"). For each arm, left and
+    // right, about 0 to 1 and a little over as it swings past: thrown back, thrown forward and up, held out aside for balance;
+    // and radians its hand drags behind the arm.
+    std::array<float, 2> back{};
+    std::array<float, 2> fore{};
+    std::array<float, 2> aside{};
+    std::array<float, 2> drag{};
+    float bow = 0.0f;                        // radians the chest is rounded forward over the hips (negative: arched back)
+    float twist = 0.0f;                      // radians the chest is turned to the left over the hips
+    float tilt = 0.0f;                       // radians the hips are tipped, the left side up, as the first foot takes the weight
+    float look = 0.0f;                       // radians the eyes look down (negative: up)...
+    float sees = 0.0f;                       // ...and 0 to 1 how much they do, instead of where it flies
+};
+
+// The share of taking somebody up at which the hands are under them (FlightPoseIn::holds, armsHold).
+inline constexpr float kHoldTouch = 0.26f;
+// By this share they lie in its arms at its chest, and from this one on it stands up with them.
+inline constexpr float kHoldGathered = 0.86f;
+inline constexpr float kHoldRises = 0.42f;
+
+// How big a body is: against the rig, and how thick against one of its size.
+struct HoldBody {
+    float size = 1.0f;
+    float girth = 1.0f;
 };
 
 struct FlightPoseIn {
@@ -104,6 +156,10 @@ struct FlightPoseIn {
     float blow = -100.0f;
     FlightAttack attack = FlightAttack::None;
     float carries = 0.0f;  // 0 to 1: someone hangs from its feet
+    // 0 to 1: how far somebody is up from the ground into its arms (ArmsHold.h); 0 for nobody. And how big the two are.
+    float holds = 0.0f;
+    HoldBody self;
+    HoldBody held;
     float armed = 0.0f;    // 0 to 1: a weapon in its right hand
     float legs = 1.0f;     // its legs' length, times the rig's
     float shin = 1.0f;     // its shins' length against its thighs', times the rig's
@@ -118,6 +174,9 @@ struct FlightPoseIn {
     // it. False: the first flight, to the last bit. Whoever draws it soft keeps its own slower beat (softBeat) for `beat`,
     // and `time` for the slow drift of the limbs.
     bool soft = false;
+    WingKind wings = WingKind::Feather;
+    float tail = 0.0f;   // 0 to 1: it has a heavy tail, and its legs hang lower to leave it room
+    bool human = false;  // a person's own feet: one sole that bends at the ball, no bird's toes
     float time = 0.0f;  // seconds, of any clock that runs on
     FlightSwing swing;
 };
@@ -143,9 +202,14 @@ public:
 
     void pose(const FlightPoseIn& in, FlightPose& out) const;
     // The wings as they are built: spread flat, for the turn away from it.
-    static const WingPose& wingAtRest();
+    static const WingPose& wingAtRest(WingKind kind = WingKind::Feather);
     // On the ground: folded behind the back (0) to pulled in tight (1).
-    static void foldedWing(float tight, WingPose& out);
+    static void foldedWing(float tight, WingPose& out, WingKind kind = WingKind::Feather);
+    static void foldedWing(const WingFold& fold, WingPose& out, WingKind kind = WingKind::Feather);
+    // Fits any folded wing into less room (sneed 2026-12-24: "retract them fully" to sit, sleep and so on).
+    static void packWing(const WingPack& pack, WingPose& wing);
+    // How far each guide reaches from its root, metres.
+    static float guideLength(int guide, WingKind kind = WingKind::Feather);
     // Where a bone's joint is on the rig at rest, metres.
     static PoseVec jointAtRest(int bone);
 
@@ -195,7 +259,42 @@ private:
     Spring effort_, bank_, slope_, pitch_, spread_, landing_, bob_, knocked_;
     Spring hangs_, trails_;
     std::array<Spring, 2> tips_;
+    std::array<Spring, 2> back_, fore_, aside_;  // the arms in a leap and a landing
+    Spring bow_, twist_, tilt_, look_;           // the chest, the hips and the eyes in them
+    std::array<Spring, 8> skins_;  // a leather wing's skin: the left's four parts, then the right's
     FlightPose last_;
+};
+
+// A tail in the air: which way each part of it points, from the root to the tip, in the pose's own frame (unit vectors). It is
+// heavy and loose: it goes over the hips and hangs down behind the legs, under the whole beat of the wings, swims from side to
+// side, and balances its owner: thrown against a roll, then lying into the turn, up as the body bends for the leap, down and
+// forward to brake. Each part comes after the one before it, the tip last. Whatever it does it keeps under the wings. Any number
+// of parts up to kFlightTailLinks. Cosmetic.
+inline constexpr int kFlightTailLinks = 12;
+class COLONY_API FlightTail {
+public:
+    void start() { *this = FlightTail{}; }
+    // After the pose is settled. `links` parts; `seconds` since the last time.
+    void step(const FlightPoseIn& in, const FlightPose& pose, int links, float seconds);
+    const PoseVec& way(int link) const { return way_[static_cast<size_t>(link)]; }
+    // The same tail as a body: where a place of it is (`along` it, 0 the root to 1 the tip), in the pose's frame, and how thick.
+    static float thickness(float along);
+    static float linkLength(int link, int links);
+    static PoseVec root(const FlightPose& pose);
+
+private:
+    bool started_ = false;
+    float bank_ = 0.0f;    // the last bank and height, and how fast they change
+    float rolls_ = 0.0f;
+    float height_ = 0.0f;
+    float rises_ = 0.0f;
+    float heaved_ = 0.0f;  // the same a moment ago: the difference is the pull the tail feels
+    float phase_ = 0.0f;
+    std::array<float, kFlightTailLinks> side_{};  // radians each part is out to the left...
+    std::array<float, kFlightTailLinks> up_{};    // ...and up, and how fast that changes
+    std::array<float, kFlightTailLinks> sideSpeed_{};
+    std::array<float, kFlightTailLinks> upSpeed_{};
+    std::array<PoseVec, kFlightTailLinks> way_{};
 };
 
 // What the sim shows of a flyer, as the pose wants it.

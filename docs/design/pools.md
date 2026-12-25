@@ -27,7 +27,8 @@
 
 ## The motions
 
-Six loops from Carnegie Mellon's free recordings: crawl, breaststroke, backstroke, butterfly, treading water, floating.
+Five loops from Carnegie Mellon's free recordings (crawl, breaststroke, backstroke, butterfly, treading water) and one recorded for
+the game: floating on the back (`FloatOnBack`, turned and lifted to where the strokes lie: `SwimBackFloat`).
 `tools/swim/swim_clips.py` cuts one or two whole strokes, closes the loop and takes out the bench the swimmers lay on. In
 `MotionTakes`/`Motions` they are named by the sim's stroke (`when`); the sim gives a swimming pawn its motion each step
 (`SimMotions.cpp`). All pass `tools/clipping/check.py` on seven bodies.
@@ -35,8 +36,7 @@ Six loops from Carnegie Mellon's free recordings: crawl, breaststroke, backstrok
 Drawn height: lying strokes hold the hips 13 cm under the surface, upright ones the shoulders at it (`WaterDraw.h`). The step over a
 pool's edge is eased out.
 
-Treading is made from the breaststroke's kick, floating from the backstroke. **Still to record**: playing in the water, real treading
-and floating.
+Treading is made from the breaststroke's kick. **Still to record**: playing in the water, real treading.
 
 ## In and out
 
