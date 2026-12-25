@@ -76,6 +76,8 @@ public:
 	const FVector2f& GetWind() const { return Wind; }
 	bool IsOver() const { return Age >= (bCold ? LiveGasPlan::Cold::Lasts : LiveGasPlan::Lasts); }
 	bool IsCold() const { return bCold; }
+	/** How many boxes it is worked out in, one after the other. */
+	int32 GetBoxes() const { return bCold ? 1 : LiveGasPlan::Stages; }
 	const FLiveGasBlast& GetBlast() const { return Blast; }
 	/** The mouth moves with the hands; `bBlows` false: broken off, what is out goes on. */
 	void MoveMouth(const FVector3f& Mouth, bool bBlows);

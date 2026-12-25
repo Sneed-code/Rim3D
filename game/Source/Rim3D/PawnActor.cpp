@@ -5,6 +5,7 @@
 #include "SoundSubsystem.h"
 #include "SpellSubsystem.h"
 #include "FightSubsystem.h"
+#include "FrostSubsystem.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "WaterDraw.h"
 
@@ -406,6 +407,20 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	FVector Location;
 	if (!Bridge.GetBlendedLocation(Thing, Location))
 	{
+		return;
+	}
+	// Shut in ice (docs/design/abilities.md "Cone of cold"): stiff as they were caught, slid along by the wind if it is strong
+	// enough. Their clips stand still too, so they go on from there when it breaks.
+	const UFrostSubsystem* Frost = GetWorld()->GetSubsystem<UFrostSubsystem>();
+	const bool bIced = Frost && Frost->IsStiff(Thing) && bPlaced && !Now.dead && !Now.downed && !bRagdoll;
+	if (bIced != IceHold.bOn)
+	{
+		IceHold.Set(*this, bIced, GetActorLocation() - Location);
+	}
+	if (bIced)
+	{
+		SetActorLocation(Location + IceHold.Off);
+		GroundSpeed = 0.0f;
 		return;
 	}
 	// Hands-on sleep reserves the bed and moves the sim directly to its slot before the night skip. If
@@ -6521,7 +6536,8 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 		return *(Names.begin() + static_cast<int32>(((Seed ^ (Salt * 40503u)) >> 7) % static_cast<uint32>(Count)));
 	};
 	// Stunned (a power, a shock, electricity): a seizure lying down, a jolt standing.
-	if (Now.stunnedFor > 0 && !Now.dead)
+	// (Its last moments go by: what was shut in ice comes out of it with a step or two of stun left, and must not twitch.)
+	if (Now.stunnedFor > 2 && !Now.dead)
 	{
 		return Now.posture == PawnPosture::Lie || Now.knockedDown ? PawnMixamoClip(TEXT("Sick"), TEXT("LayingSeizure"))
 			: PawnMixamoClip(TEXT("Injured"), TEXT("BeingElectrocuted"));

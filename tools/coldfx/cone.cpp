@@ -174,26 +174,16 @@ int main(int argc, char** argv) {
         write(out + "ice" + std::to_string(i) + ".bin", m);
     }
     t0 = now();
-    ice::Numbers crust;
-    crust.cell = 0.035f; crust.most = 0.07f; crust.spread = 0.26f; crust.spikeLong = 0.26f; crust.spikes = 26;
-    const auto solid = [&](const ice::V3& p) { float d = p.z; for (const Box& b : boxes) d = std::min(d, boxDistance(b, p)); return d; };
-    int blocks = 0; size_t triangles = 0;
-    constexpr float kBlock = 1.4f;
-    ice::V3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
-    for (const ice::Hit& h : world) { lo = {std::min(lo.x, h.at.x), std::min(lo.y, h.at.y), std::min(lo.z, h.at.z)}; hi = {std::max(hi.x, h.at.x), std::max(hi.y, h.at.y), std::max(hi.z, h.at.z)}; }
-    for (float z = -0.1f; z < hi.z + 0.3f; z += kBlock) for (float y = lo.y - 0.3f; y < hi.y + 0.3f; y += kBlock) for (float x = lo.x - 0.3f; x < hi.x + 0.3f; x += kBlock) {
-        std::vector<ice::Hit> near;
-        for (const ice::Hit& h : world) if (h.at.x > x - 0.45f && h.at.y > y - 0.45f && h.at.z > z - 0.45f && h.at.x < x + kBlock + 0.45f && h.at.y < y + kBlock + 0.45f && h.at.z < z + kBlock + 0.45f) near.push_back(h);
-        if (near.size() < 3) continue;
-        const ice::Mesh m = ice::Shape::onWorld(crust, {x, y, z}, {x + kBlock + crust.cell, y + kBlock + crust.cell, z + kBlock + crust.cell}, solid, near).mesh();
-        if (m.triangles.empty()) continue;
-        write(out + "crust" + std::to_string(blocks++) + ".bin", m);
-        triangles += m.triangles.size() / 3;
+    ice::Place site;
+    for (const Box& b : boxes) {
+        FireBlock k; k.corners = 4; k.zMin = b.lo[2]; k.zMax = b.hi[2];
+        k.x[0] = b.lo[0]; k.y[0] = b.lo[1]; k.x[1] = b.hi[0]; k.y[1] = b.lo[1]; k.x[2] = b.hi[0]; k.y[2] = b.hi[1]; k.x[3] = b.lo[0]; k.y[3] = b.hi[1];
+        site.blocks.push_back(k);
     }
-    crust.spikes = 150; crust.spread = 0.2f; crust.spikeLong = 0.30f;
-    const ice::Mesh thorns = ice::Shape::draw(ice::Shape::spikesOn(crust, solid, world), 5);
-    write(out + "crust_spikes.bin", thorns); triangles += thorns.triangles.size() / 3;
-    fprintf(stderr, "ice on the world: %zu hits, %d blocks, %zu triangles, %.0f ms\n", world.size(), blocks, triangles, (now() - t0) * 1000);
+    const ice::Mesh crust = ice::onSite(ice::worldNumbers(5), site, world);
+    write(out + "crust0.bin", crust);
+    const size_t blocks = 1, triangles = crust.triangles.size() / 3;
+    fprintf(stderr, "ice on the world: %zu hits, %zu mesh, %zu triangles, %.0f ms\n", world.size(), blocks, triangles, (now() - t0) * 1000);
     // ---- Splinters, and the pieces when it breaks.
     std::vector<ice::Chunk> chunks;
     loose::LooseWorld loosened;

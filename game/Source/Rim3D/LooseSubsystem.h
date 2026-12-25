@@ -49,6 +49,9 @@ public:
 	 * this frame (too many at once, nothing to measure): the caller goes on as it was and asks again.
 	 */
 	uint32 Take(AActor* Thing, colony::loose::Kind Kind, float Kg, const FVector& Velocity, const FRotator& Spin);
+	/** Something made while the game runs (a piece of ice), as wide as `PointsCm` reach (its own space, few are enough). `Spin` in radians a second about
+	 *  the world's axes. It costs no measuring, so all the pieces of what breaks can come in one frame. 0: there is no room. */
+	uint32 TakeShape(USceneComponent* Moves, const TArray<FVector>& PointsCm, colony::loose::Kind Kind, float Kg, const FVector& Velocity, const FVector& Spin);
 	/** One mesh that Unreal's physics has just been given: taken over with the speed, spin and weight it has. False: left to it. */
 	bool TakePart(UStaticMeshComponent* Part, colony::loose::Kind Kind);
 	/** A whole actor that bends at its joints: `Bones`, its skeleton with the skin on each (metres, the actor's own space). The rule

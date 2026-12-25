@@ -445,6 +445,21 @@ uint32 ULooseSubsystem::Take(AActor* Thing, colony::loose::Kind Kind, float Kg, 
 	return Id;
 }
 
+uint32 ULooseSubsystem::TakeShape(USceneComponent* Moves, const TArray<FVector>& PointsCm, colony::loose::Kind Kind, float Kg, const FVector& Velocity, const FVector& Spin)
+{
+	const std::shared_ptr<const colony::loose::Shape> Shape = Rule && Moves ? LooseMakeShape(PointsCm, TArray<uint32>()) : nullptr;
+	if (!Shape)
+	{
+		return 0;
+	}
+	const uint32 Id = AddBody(Shape, Kind, Kg, Moves->GetComponentTransform(), Moves);
+	if (Id != 0)
+	{
+		Rule->fling(Id, LooseVector(Velocity * 0.01), LooseVector(Spin));
+	}
+	return Id;
+}
+
 uint32 ULooseSubsystem::TakeJointed(AActor* Thing, const std::vector<colony::loose::Bone>& Bones, colony::loose::Kind Kind, float Kg, const FVector& Velocity,
 	const FRotator& Spin, TArray<int32>& OutPartOf)
 {

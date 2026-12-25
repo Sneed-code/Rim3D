@@ -65,6 +65,7 @@ namespace
 			{ERim3DAction::TalentMove4, TEXT("TalentMove4"), TEXT("Talent move: engineering"), TEXT("Fighting"), EKeys::Four},
 			{ERim3DAction::NightVision, TEXT("NightVision"), TEXT("Night vision on / off (the dark vision talent)"), TEXT("Fighting"), EKeys::Five},
 			{ERim3DAction::Ability0, TEXT("Ability0"), TEXT("Telekinesis: aim, and again to let go"), TEXT("Fighting"), EKeys::Zero},
+			{ERim3DAction::Ability7, TEXT("Ability7"), TEXT("Cone of cold: a blast of icy wind the way you look, a moment after"), TEXT("Fighting"), EKeys::Seven},
 			{ERim3DAction::Ability8, TEXT("Ability8"), TEXT("Fireball: let it swell in your hand, and again to put it out"), TEXT("Fighting"), EKeys::Eight},
 			{ERim3DAction::Ability9, TEXT("Ability9"), TEXT("Thunderbolt: pick the spot, and again to leave it"), TEXT("Fighting"), EKeys::Nine},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},

@@ -5,6 +5,7 @@
 
 #include "DrawnHit.h"
 #include "HarpyArt.h"
+#include "IceHold.h"
 #include "KinArt.h"
 #include "MeleePose.h"
 #include "PawnAnimInstance.h"
@@ -1296,6 +1297,7 @@ private:
 	float LastGroundCm = 0.0f;     // the ground it was drawn on last frame, and whether that was a dug pool
 	bool bLastInPool = false;
 	bool bPlaced = false;
+	FIceHold IceHold;  // shut in ice
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;
 	bool bBedApproach = false;

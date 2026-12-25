@@ -31,6 +31,8 @@ struct FSpellGasStats
 	int32 LiveBursts = 0;    // of the bursts, those worked out live
 	int32 LiveFrames = 0;    // frames x live bursts on the screen
 	int32 LiveSteps = 0;     // steps worked out for them
+	int32 ColdBlasts = 0;    // blasts of icy wind
+	int32 ColdFrames = 0;    // frames x such blasts on the screen
 	int32 LiveSolids = 0;    // most blocks (walls, trunks, furniture) one had about it
 };
 
@@ -62,6 +64,14 @@ public:
 	void Clap(const FVector& Foot, float RadiusM);
 	/** A ball in flight, each frame it flies: how wide, how fast (cm a second) and for how long it has flown. Let go of, its tail thins out. */
 	void Fly(uint32 Key, const FVector& At, const FVector& Going, float BallCm, float Power, float FlownSeconds);
+	/**
+	 * A blast of icy wind (docs/design/abilities.md, "Cone of cold") out of `Mouth` along `Way`, worked out live like a burst of fire,
+	 * round walls, things and people. `Floor`: the ground under who makes it. Returns its number; 0: too far off, or the graphics
+	 * card has enough to do (Spells.LiveFires), and there is no wind to see.
+	 */
+	uint32 Blow(const FVector& Floor, const FVector& Mouth, const FVector& Way, float ReachM, float HalfWideM, float SpeedMps, int32 Level);
+	/** Its hands move; `bBlows` false: broken off. What is out goes on by itself. */
+	void MoveBlow(uint32 Number, const FVector& Mouth, bool bBlows);
 	const FSpellGasStats& GetStats() const { return Stats; }
 
 protected:
@@ -83,6 +93,7 @@ private:
 		float Flown = 0.0f;
 		float Gone = 0.0f;                  // seconds since a ball in flight was let go of
 		uint64 Seen = 0;
+		uint32 Number = 0;                  // of a blast of icy wind
 		bool bElectric = false;
 		bool bBlown = false;                // of a ball in flight: its burst has caught its tail
 		TSharedPtr<FLiveGasFire> Live;      // worked out live; none: played from the volume textures
@@ -102,6 +113,8 @@ private:
 	void FlingCinders(const FVector& Foot, float RadiusM, float PerMetre);
 	void Drop(FCloud& Cloud);
 	/** A live fire there: false where the graphics card can't, the material is missing, it is far off or enough of them burn already. */
+	/** Room for one more live one: two volumes to see it by. */
+	bool TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material);
 	bool StartLive(FCloud& Cloud, const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
 	void GatherSolids(FCloud& Cloud, const USimSubsystem& Source) const;
 	void FillBox(FCloud& Cloud, const USimSubsystem& Source, int32 Stage) const;
@@ -134,6 +147,9 @@ private:
 	TObjectPtr<UMaterialInterface> FlightMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> LiveMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> ColdMaterial;
+	uint32 LastBlow = 0;
 	/** What the live fires are seen by, two volumes each; kept for the next one. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextureRenderTargetVolume>> LiveLook;

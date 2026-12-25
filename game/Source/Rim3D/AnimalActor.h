@@ -5,6 +5,7 @@
 
 #include "AircraftSubsystem.h"
 #include "AnimalSubsystem.h"
+#include "IceHold.h"
 #include "MachineWreck.h"
 
 #include "ColonySim/Entity.h"
@@ -144,6 +145,7 @@ private:
 	ESimAnimalDetail Detail = ESimAnimalDetail::Near;
 	ESimAnimalPose Pose = ESimAnimalPose::Idle;
 	bool bPlaced = false;
+	FIceHold IceHold;  // shut in ice
 	/** Its back's move from where the skeleton rests (actor space), a little smoothed so a change of clip doesn't jolt its
 	 *  rider. */
 	FTransform RideBack = FTransform::Identity;

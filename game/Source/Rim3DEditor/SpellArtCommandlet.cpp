@@ -18,6 +18,7 @@
 #include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionTransform.h"
 #include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionTwoSidedSign.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -69,6 +70,14 @@ namespace
 		"float3 way = Low + (Out / 100.0 + 0.5) * Wide - eye;\n"
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"return LiveGas(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, float4(Veil, VeilTop), Grain, Age, Steps, Sooty, Bright, normalize(Sun), SunLight, SkyLight, Smoke, Dust) * Fade;\n");
+
+	// Icy wind, the same way (LiveCold in the same file).
+	const TCHAR* const SpellArtColdCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = Low + (Eye / 100.0 + 0.5) * Wide;\n"
+		"float3 way = Low + (Out / 100.0 + 0.5) * Wide - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"return LiveCold(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, Blows, Gone, Rush, Grain, Age, Steps, normalize(Sun), SunLight, SkyLight) * Fade;\n");
 
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
@@ -347,6 +356,142 @@ namespace
 		SpellArtInput(Custom, TEXT("Behind"), SpellArtNode<UMaterialExpressionSceneDepth>(Material, -900, -300));
 	}
 
+	/** The two volumes a live gas is seen by; Stand holds their place till USpellGasSubsystem sets its own. */
+	void SpellArtVolumes(UMaterial* Material, UMaterialExpressionCustom* Custom, UTexture* Stand)
+	{
+		for (const TCHAR* Name : {TEXT("LookCells"), TEXT("MoreCells")})
+		{
+			auto* Cells = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100 * Custom->Inputs.Num());
+			Cells->ParameterName = Name;
+			Cells->Texture = Stand;
+			Cells->SamplerType = SAMPLERTYPE_LinearColor;
+			SpellArtInput(Custom, Name, Cells);
+		}
+	}
+
+	/** A custom node that uses one of Plugins/LiveGas's shader files. */
+	UMaterialExpressionCustom* SpellArtIncluding(UMaterial* Material, const TCHAR* Name, const TCHAR* File, const TCHAR* Code, ECustomMaterialOutputType Type, int32 Y)
+	{
+		auto* Custom = SpellArtNode<UMaterialExpressionCustom>(Material, -400, Y);
+		Custom->Description = Name;
+		Custom->OutputType = Type;
+		Custom->IncludeFilePaths.Add(File);
+		Custom->Code = Code;
+		Custom->Inputs.Reset();
+		return Custom;
+	}
+
+	/** Icy wind (docs/design/abilities.md "Cone of cold"). */
+	bool SpellArtCold()
+	{
+		UTexture* Stand = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("%s/T_SpellBurst.T_SpellBurst"), SpellFxData::Folder));
+		UMaterial* Material = Stand ? SpellArtNew(TEXT("M_SpellCold"), BLEND_AlphaComposite) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("SpellCold"), TEXT("/Plugin/LiveGas/Private/LiveGasLook.ush"), SpellArtColdCode, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtVolumes(Material, Custom, Stand);
+		SpellArtVector(Material, Custom, TEXT("Low"), FLinearColor(-4.0f, -4.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Blows"), FLinearColor(1.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtScalar(Material, Custom, TEXT("Wide"), 9.6f);
+		SpellArtScalar(Material, Custom, TEXT("Gone"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Rush"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Grain"), 0.084f);
+		SpellArtScalar(Material, Custom, TEXT("Age"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 90.0f);
+		SpellArtScalar(Material, Custom, TEXT("Fade"), 1.0f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
+	/**
+	 * Ice (Plugins/LiveGas/Shaders/Private/IceLook.ush). `bBits`: the splinters, an instance each, plainly see-through and cheap. Else the
+	 * ice on people and things (UFrostSubsystem's meshes): UV0 how white and how deep, UV1 and the first of UV2 from where it grew to where it is (cm),
+	 * the second of UV2 when it starts to grow.
+	 */
+	bool SpellArtIce(const TCHAR* Name, bool bBits)
+	{
+		UMaterial* Material = SpellArtNew(Name, BLEND_Translucent);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+		Material->bTangentSpaceNormal = false;
+		if (bBits)
+		{
+			bool bRecompile = false;
+			UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_InstancedStaticMeshes, bRecompile);
+		}
+		const TCHAR* const File = TEXT("/Plugin/LiveGas/Private/IceLook.ush");
+		const auto Turned = [Material](UMaterialExpression* From, bool bIntoIt, int32 Y)
+		{
+			auto* Turn = SpellArtNode<UMaterialExpressionTransform>(Material, bIntoIt ? -900 : -150, Y);
+			Turn->TransformSourceType = bIntoIt ? TRANSFORMSOURCE_World : TRANSFORMSOURCE_Local;
+			Turn->TransformType = bIntoIt ? TRANSFORM_Local : TRANSFORM_World;
+			Turn->Input.Connect(0, From);
+			return Turn;
+		};
+		auto* Place = SpellArtNode<UMaterialExpressionTransformPosition>(Material, -900, 0);
+		Place->TransformSourceType = TRANSFORMPOSSOURCE_World;
+		Place->TransformType = TRANSFORMPOSSOURCE_Local;
+		Place->Input.Connect(0, SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1200, 0));
+		UMaterialExpression* Look = Turned(SpellArtNode<UMaterialExpressionCameraVectorWS>(Material, -1200, 80), true, 80);
+		UMaterialExpression* Facing = Turned(SpellArtNode<UMaterialExpressionVertexNormalWS>(Material, -1200, 160), true, 160);
+		auto* Far = SpellArtNode<UMaterialExpressionPixelDepth>(Material, -900, 240);
+		auto* Share = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, 320);
+		auto* Melt = SpellArtNode<UMaterialExpressionScalarParameter>(Material, -900, 400);
+		Melt->ParameterName = TEXT("Melt");
+		Melt->DefaultValue = 0.0f;
+		const auto Node = [&](const TCHAR* Title, const TCHAR* Code, ECustomMaterialOutputType Type, int32 Y)
+		{
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, File, Code, Type, Y);
+			SpellArtInput(Custom, TEXT("Place"), Place);
+			SpellArtInput(Custom, TEXT("Look"), Look);
+			SpellArtInput(Custom, TEXT("Facing"), Facing);
+			SpellArtInput(Custom, TEXT("Far"), Far);
+			SpellArtInput(Custom, TEXT("Share"), Share);
+			SpellArtInput(Custom, TEXT("Melt"), Melt);
+			return Custom;
+		};
+		// A splinter is made a tenth of a metre long and drawn smaller: its own space is about right for the grain.
+		UMaterialExpressionCustom* Body = Node(TEXT("IceBody"), TEXT("return IceBody(Place / 100.0, -normalize(Look), normalize(Facing), Share.x, Share.y, Melt, Far / 100.0);\n"), CMOT_Float4, 0);
+		for (const bool bColor : {true, false})
+		{
+			auto* Mask = SpellArtNode<UMaterialExpressionComponentMask>(Material, -150, bColor ? 0 : 100);
+			Mask->Input.Connect(0, Body);
+			Mask->R = Mask->G = Mask->B = bColor ? 1 : 0;
+			Mask->A = bColor ? 0 : 1;
+			UMaterialEditingLibrary::ConnectMaterialProperty(Mask, TEXT(""), bColor ? MP_BaseColor : MP_Opacity);
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Turned(Node(TEXT("IceBump"),
+			TEXT("return IceBump(Place / 100.0, normalize(Facing), Share.x, Melt, Far / 100.0);\n"), CMOT_Float3, 200), false, 200), TEXT(""), MP_Normal);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("IceRough"), TEXT("return IceRough(Place / 100.0, Share.x, Melt);\n"), CMOT_Float1, 400), TEXT(""), MP_Roughness);
+		if (!bBits)
+		{
+			// What is behind it is seen bent, more at its rim.
+			UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("IceBends"),
+				TEXT("return lerp(1.06, 1.16, 1.0 - abs(dot(normalize(Look), normalize(Facing))));\n"), CMOT_Float1, 500), TEXT(""), MP_Refraction);
+			UMaterialExpressionCustom* Grow = SpellArtIncluding(Material, TEXT("IceGrow"), File, TEXT("return IceGrow(float3(OutA.x, OutA.y, OutB.x), OutB.y, Clock, Melt);\n"), CMOT_Float3, 600);
+			for (int32 Which = 1; Which <= 2; ++Which)
+			{
+				auto* Out = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, 520 + 80 * Which);
+				Out->CoordinateIndex = Which;
+				SpellArtInput(Grow, Which == 1 ? TEXT("OutA") : TEXT("OutB"), Out);
+			}
+			SpellArtScalar(Material, Grow, TEXT("Clock"), 100.0f);
+			SpellArtInput(Grow, TEXT("Melt"), Melt);
+			UMaterialEditingLibrary::ConnectMaterialProperty(Turned(Grow, false, 600), TEXT(""), MP_WorldPositionOffset);
+		}
+		return SpellArtFinish(Material);
+	}
+
 	/** The live fire's look. Its two volumes are the graphics card's own, set by USpellGasSubsystem; Stand holds their place till then. */
 	bool SpellArtLive()
 	{
@@ -363,14 +508,7 @@ namespace
 		Custom->Code = SpellArtLiveCode;
 		Custom->Inputs.Reset();
 		SpellArtRay(Material, Custom);
-		for (const TCHAR* Name : {TEXT("LookCells"), TEXT("MoreCells")})
-		{
-			auto* Cells = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100 * Custom->Inputs.Num());
-			Cells->ParameterName = Name;
-			Cells->Texture = Stand;
-			Cells->SamplerType = SAMPLERTYPE_LinearColor;
-			SpellArtInput(Custom, Name, Cells);
-		}
+		SpellArtVolumes(Material, Custom, Stand);
 		SpellArtVector(Material, Custom, TEXT("Low"), FLinearColor(-4.0f, -4.0f, 0.0f));
 		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
 		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
@@ -448,6 +586,9 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	Failures += SpellArtCinder() ? 0 : 1;
 	Failures += SpellArtGas(TEXT("burst"), TEXT("T_SpellBurst"), TEXT("M_SpellBurst"), spellgas::BurstTiles, spellgas::BurstFrames, spellgas::BurstMostHalf, spellgas::BurstMostTall) ? 0 : 1;
 	Failures += SpellArtLive() ? 0 : 1;  // after the burst: it borrows its texture
+	Failures += SpellArtCold() ? 0 : 1;
+	Failures += SpellArtIce(TEXT("M_SpellIce"), false) ? 0 : 1;
+	Failures += SpellArtIce(TEXT("M_SpellIceBit"), true) ? 0 : 1;
 	Failures += SpellArtGas(TEXT("flight"), TEXT("T_SpellFlight"), TEXT("M_SpellFlight"), spellgas::FlightTiles, spellgas::FlightFrames, spellgas::FlightHalf, spellgas::FlightTall) ? 0 : 1;
 	UE_LOG(LogSpellArt, Display, TEXT("Spell art done, %d failures"), Failures);
 	return Failures == 0 ? 0 : 1;

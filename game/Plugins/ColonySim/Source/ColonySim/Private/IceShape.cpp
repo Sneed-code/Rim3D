@@ -595,4 +595,140 @@ std::vector<Chunk> Shape::shatter(const V3& blow) const {
     return out;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// A place
+
+namespace {
+
+float iceBlockDistance(const FireBlock& b, const V3& p) {
+    float inside = -1.0e9f, near = 1.0e9f;
+    const int n = b.corners;
+    for (int i = 0; i < n; ++i) {
+        const size_t j = static_cast<size_t>(i), k = static_cast<size_t>((i + 1) % n);
+        const float ex = b.x[k] - b.x[j], ey = b.y[k] - b.y[j], px = p.x - b.x[j], py = p.y - b.y[j];
+        const float l = std::max(1.0e-6f, std::hypot(ex, ey));
+        inside = std::max(inside, (px * ey - py * ex) / l);
+        const float s = std::clamp((px * ex + py * ey) / (l * l), 0.0f, 1.0f);
+        near = std::min(near, std::hypot(px - ex * s, py - ey * s));
+    }
+    const float flat = inside > 0.0f ? near : inside;
+    const float high = std::max(b.zMin - p.z, p.z - b.zMax);
+    return flat > 0.0f && high > 0.0f ? std::hypot(flat, high) : std::max(flat, high);
+}
+
+// What stands within `margin` of a box, and nothing else: each cell then asks only that.
+Place iceNear(const Place& site, const V3& low, const V3& high, float margin) {
+    Place out = site;
+    out.blocks.clear();
+    for (const FireBlock& b : site.blocks) {
+        float x0 = 1.0e9f, y0 = 1.0e9f, x1 = -1.0e9f, y1 = -1.0e9f;
+        for (size_t i = 0; i < b.corners; ++i) {
+            x0 = std::min(x0, b.x[i]);
+            x1 = std::max(x1, b.x[i]);
+            y0 = std::min(y0, b.y[i]);
+            y1 = std::max(y1, b.y[i]);
+        }
+        if (x0 < high.x + margin && x1 > low.x - margin && y0 < high.y + margin && y1 > low.y - margin && b.zMin < high.z + margin && b.zMax > low.z - margin) {
+            out.blocks.push_back(b);
+        }
+    }
+    return out;
+}
+
+void iceBounds(const std::vector<Hit>& hits, V3& low, V3& high) {
+    low = V3{1.0e9f, 1.0e9f, 1.0e9f};
+    high = V3{-1.0e9f, -1.0e9f, -1.0e9f};
+    for (const Hit& h : hits) {
+        low = V3{std::min(low.x, h.at.x), std::min(low.y, h.at.y), std::min(low.z, h.at.z)};
+        high = V3{std::max(high.x, h.at.x), std::max(high.y, h.at.y), std::max(high.z, h.at.z)};
+    }
+}
+
+constexpr float kIceBlock = 1.4f;
+constexpr float kIceMargin = 0.45f;
+
+}  // namespace
+
+float distance(const Place& site, const V3& at) {
+    float ground = 0.0f;
+    if (site.net > 1) {
+        const float most = static_cast<float>(site.net) - 1.001f;
+        const float gx = std::clamp((at.x - site.x) / site.step, 0.0f, most), gy = std::clamp((at.y - site.y) / site.step, 0.0f, most);
+        const int ix = static_cast<int>(gx), iy = static_cast<int>(gy);
+        const float fx = gx - static_cast<float>(ix), fy = gy - static_cast<float>(iy);
+        const auto height = [&site](int x, int y) { return site.ground[static_cast<size_t>(y * site.net + x)]; };
+        ground = (height(ix, iy) * (1.0f - fx) + height(ix + 1, iy) * fx) * (1.0f - fy) + (height(ix, iy + 1) * (1.0f - fx) + height(ix + 1, iy + 1) * fx) * fy;
+    }
+    float d = at.z - ground;
+    for (const FireBlock& b : site.blocks) {
+        d = std::min(d, iceBlockDistance(b, at));
+    }
+    return d;
+}
+
+Numbers worldNumbers(uint32_t seed) {
+    Numbers n;
+    n.cell = 0.035f;
+    n.most = 0.07f;
+    n.spread = 0.26f;
+    n.spikeLong = 0.30f;
+    n.spikes = 150;
+    n.seed = seed;
+    return n;
+}
+
+Mesh onSite(const Numbers& numbers, const Place& site, const std::vector<Hit>& hits) {
+    Mesh out;
+    if (hits.empty()) {
+        return out;
+    }
+    const auto put = [&out](const Mesh& m) {
+        const uint32_t first = static_cast<uint32_t>(out.vertices.size());
+        out.vertices.insert(out.vertices.end(), m.vertices.begin(), m.vertices.end());
+        for (const uint32_t i : m.triangles) {
+            out.triangles.push_back(first + i);
+        }
+    };
+    V3 low, high;
+    iceBounds(hits, low, high);
+    std::vector<Hit> near;
+    for (float z = low.z - 0.15f; z < high.z + 0.3f; z += kIceBlock) {
+        for (float y = low.y - 0.3f; y < high.y + 0.3f; y += kIceBlock) {
+            for (float x = low.x - 0.3f; x < high.x + 0.3f; x += kIceBlock) {
+                near.clear();
+                for (const Hit& h : hits) {
+                    if (h.at.x > x - kIceMargin && h.at.y > y - kIceMargin && h.at.z > z - kIceMargin && h.at.x < x + kIceBlock + kIceMargin && h.at.y < y + kIceBlock + kIceMargin &&
+                        h.at.z < z + kIceBlock + kIceMargin) {
+                        near.push_back(h);
+                    }
+                }
+                if (near.size() < 3) {
+                    continue;
+                }
+                const V3 to{x + kIceBlock + numbers.cell, y + kIceBlock + numbers.cell, z + kIceBlock + numbers.cell};
+                const Place here = iceNear(site, V3{x, y, z}, to, 0.2f);
+                put(Shape::onWorld(numbers, V3{x, y, z}, to, [&here](const V3& p) { return distance(here, p); }, near).mesh());
+            }
+        }
+    }
+    Numbers thorns = numbers;
+    thorns.spread = 0.2f;
+    const Place here = iceNear(site, low, high, 0.5f);
+    put(Shape::draw(Shape::spikesOn(thorns, [&here](const V3& p) { return distance(here, p); }, hits), numbers.seed + 5u));
+    return out;
+}
+
+Shape pieceOf(const Numbers& numbers, const Place& site, const std::vector<Hit>& hits) {
+    if (hits.empty()) {
+        return Shape();
+    }
+    V3 low, high;
+    iceBounds(hits, low, high);
+    // A door or a crate, never a whole house front: the field stays small.
+    const V3 from{std::max(low.x - 0.15f, high.x - 2.6f), std::max(low.y - 0.15f, high.y - 2.6f), std::max(low.z - 0.15f, high.z - 3.0f)};
+    const V3 to{high.x + 0.15f, high.y + 0.15f, high.z + 0.15f};
+    const Place here = iceNear(site, from, to, 0.2f);
+    return Shape::onWorld(numbers, from, to, [&here](const V3& p) { return distance(here, p); }, hits);
+}
+
 }  // namespace colony::ice

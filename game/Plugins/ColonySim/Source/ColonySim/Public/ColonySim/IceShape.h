@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/FireSolids.h"
 
 #include <cstdint>
 #include <functional>
@@ -110,5 +111,22 @@ private:
     std::vector<float> when_;
     std::vector<Spike> spikes_;
 };
+
+// A place the wind struck: what stands there and the ground, taken down so that its ice can be made on another thread.
+struct Place {
+    std::vector<FireBlock> blocks;
+    float x = 0.0f, y = 0.0f, step = 0.25f;  // the ground's height on a net of `net` points each way from here, x first
+    int net = 0;
+    std::vector<float> ground;
+};
+
+// How far `at` is from what stands there, below 0 inside.
+COLONY_API float distance(const Place& site, const V3& at);
+// The numbers for ice on walls, things and ground: coarser and thicker than on a body.
+COLONY_API Numbers worldNumbers(uint32_t seed);
+// All of the ice on it, spikes too.
+COLONY_API Mesh onSite(const Numbers& numbers, const Place& site, const std::vector<Hit>& hits);
+// The ice round one thing there that breaks: only what those hits made.
+COLONY_API Shape pieceOf(const Numbers& numbers, const Place& site, const std::vector<Hit>& hits);
 
 }  // namespace colony::ice
