@@ -1,5 +1,8 @@
 #include "ColonySim/World.h"
 
+#include "Planet.h"
+#include "WorldRoutes.h"
+
 #include "ColonySim/Hash.h"
 #include "ColonySim/Random.h"
 
@@ -147,6 +150,8 @@ Hilliness worldHillinessFromName(const std::string& name, Hilliness fallback) {
     return fallback;
 }
 
+}  // namespace
+
 int worldRoadStepCost(const WorldTile& t) {
     if (t.water || t.hilliness == Hilliness::Impassable) {
         return -1;
@@ -167,6 +172,8 @@ int worldRoadStepCost(const WorldTile& t) {
     return cost;
 }
 
+namespace {
+
 const char* const kWorldSyllablesA[] = {"Ar", "Bel", "Cor", "Dun", "Eld", "Fal", "Gor", "Har", "Ith", "Jor", "Kel", "Lor", "Mar",
                                         "Nor", "Or", "Pel", "Quen", "Ros", "Sar", "Tor", "Ul", "Ver", "Wyn", "Yor", "Zan"};
 const char* const kWorldSyllablesB[] = {"ford", "holm", "wick", "stead", "ton", "mere", "gate", "fell", "haven", "burg"};
@@ -177,6 +184,7 @@ struct WorldBuilder {
     World& w;
     const DefDatabase& defs;
     const Def& cfg;
+    bool planet = false;     // the planet of plates, wind and rivers (Planet.cpp); else the old noise worlds
     std::vector<float> key;  // elevation with a tiny per-tile jitter: strictly ordered, so water flows without ties
 
     WorldBuilder(World& world, const DefDatabase& d, const Def& c) : w(world), defs(d), cfg(c) {}
@@ -194,10 +202,17 @@ struct WorldBuilder {
             w.biomes_.push_back(defs.get(id).defName());
         }
 
+        if (planet) {
+            std::vector<float> swamp;
+            planetShape(cfg, w.seed_, W, H, w.tiles_, swamp);
+            biomes(&swamp);
+            settlementsAndRoads();
+            return;
+        }
         elevation();
         temperature();
         rainfall();
-        biomes();
+        biomes(nullptr);
         hilliness();
         rivers();
         settlementsAndRoads();
@@ -319,17 +334,19 @@ struct WorldBuilder {
         return w.biomes_.empty() ? kNoBiome : 0;
     }
 
-    void biomes() {
+    // `swampScore`: how wet each tile's ground is, when the planet worked it out; else it is noise.
+    void biomes(const std::vector<float>* swampScore) {
         const int W = w.width_;
         const int H = w.height_;
         const std::vector<WorldRule> land = worldReadRules(cfg, "biomeRules");
         const std::vector<WorldRule> sea = worldReadRules(cfg, "waterRules");
-        const float swampLimit = num("swampiness.threshold", 0.62f);
+        const float swampLimit = swampScore != nullptr ? 1e9f : num("swampiness.threshold", 0.62f);
         const int swampCells = static_cast<int>(num("swampiness.noiseCells", 6));
         std::vector<float> swampNoise(w.tiles_.size(), 0.0f);
         for (int y = 0; y < H; ++y) {
             for (int x = 0; x < W; ++x) {
-                swampNoise[static_cast<size_t>(w.index(x, y))] = worldFbm(salt(4), u(x), v(y), swampCells, 3, H, W);
+                const size_t i = static_cast<size_t>(w.index(x, y));
+                swampNoise[i] = swampScore != nullptr ? (*swampScore)[i] : worldFbm(salt(4), u(x), v(y), swampCells, 3, H, W);
             }
         }
         // Each swampy rule's own limit: the wet places a swamp needs are thin bands, so a world
@@ -360,7 +377,8 @@ struct WorldBuilder {
                 const std::vector<WorldRule>& rules = t.water ? sea : land;
                 for (size_t k = 0; k < rules.size(); ++k) {
                     const WorldRule& r = rules[k];
-                    const bool swampy = noise > (t.water ? swampLimit : ruleLimit[k]);
+                    // The home world's start is dry jungle whatever the ground says (sneed: not a swamp tile).
+                    const bool swampy = noise > (t.water ? swampLimit : ruleLimit[k]) && w.index(x, y) != w.homeTile_;
                     if (worldRuleMatches(r, t.temperature, t.rainfall, swampy)) {
                         t.biome = static_cast<uint8_t>(paletteIndex(r.biome));
                         break;
@@ -481,6 +499,22 @@ struct WorldBuilder {
         return std::max(dx, std::abs(w.tileY(a) - w.tileY(b)));
     }
 
+    // How good a tile is to live on (WorldGen "settlements.sites").
+    float livable(int i) const {
+        const WorldTile& t = w.tiles_[static_cast<size_t>(i)];
+        float s = t.river != RiverSize::None ? num("settlements.sites.river", 0.3f) + 0.05f * static_cast<float>(static_cast<int>(t.river)) : 0.0f;
+        bool coast = false;
+        for (int side = 0; side < 6; ++side) {
+            const int j = w.hexNeighbour(i, side);
+            coast = coast || (j >= 0 && w.tiles_[static_cast<size_t>(j)].water);
+        }
+        s += coast ? num("settlements.sites.coast", 0.3f) : 0.0f;
+        s -= num("settlements.sites.perHilliness", 0.2f) * static_cast<float>(static_cast<int>(t.hilliness));
+        s += t.temperature > 8.0f && t.temperature < 30.0f ? num("settlements.sites.mild", 0.3f) : 0.0f;
+        s -= t.rainfall < 250.0f && t.river == RiverSize::None ? num("settlements.sites.parched", 0.6f) : 0.0f;
+        return s;
+    }
+
     void settlementsAndRoads() {
         // Factions that live in settlements: the humanlike ones.
         struct Slot {
@@ -491,8 +525,13 @@ struct WorldBuilder {
         std::vector<Slot> slots;
         for (const DefId id : defs.idsOfKind("Factions")) {
             const Def& f = defs.get(id);
-            if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
-                slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f) : 1.0f, 0});
+            if (w.generator_ == World::kNoiseGenerator || w.generator_ == World::kFirstCastPlanet) {  // a world from before the wider cast: who lived there then
+                if (f.has("firstCastWeight")) {
+                    slots.push_back(Slot{f.defName(), static_cast<float>(f.number("firstCastWeight", 1.0)), 0});
+                }
+            } else if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
+                slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f)
+                                                                              : static_cast<float>(f.number("settlementWeight", 1.0)), 0});
             }
         }
         const int minTemp = static_cast<int>(num("settlements.minTemperature", -10));
@@ -510,17 +549,45 @@ struct WorldBuilder {
         for (size_t i = candidates.size(); i > 1; --i) {  // Fisher-Yates
             std::swap(candidates[i - 1], candidates[rng.below(static_cast<uint32_t>(i))]);
         }
+        if (planet) {
+            // People settle by water, on level ground, where it is neither frozen nor parched; the shuffle breaks ties.
+            std::vector<std::pair<float, int>> ranked;
+            for (const int c : candidates) {
+                ranked.push_back({-(livable(c) + num("settlements.chance", 1.0f) * rng.unit()), c});
+            }
+            std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            for (size_t i = 0; i < ranked.size(); ++i) {
+                candidates[i] = ranked[i].second;
+            }
+        }
         for (Slot& s : slots) {
             s.home = candidates[rng.below(static_cast<uint32_t>(candidates.size()))];
         }
         const int want = static_cast<int>(static_cast<float>(w.landTileCount()) * num("settlements.per100Land", 3) / 100.0f + 0.5f);
         const int spacing = static_cast<int>(num("settlements.minSpacing", 3));
         std::set<std::string> used;
+        // The home world's own towns stand where the def puts them; the rest find their places round them.
+        for (size_t i = 0; i < cfg.count("towns"); ++i) {
+            const std::string base = "towns." + std::to_string(i) + ".";
+            WorldSettlement s;
+            s.tile = w.index(static_cast<int>(cfg.integer((base + "x").c_str(), 0)), static_cast<int>(cfg.integer((base + "y").c_str(), 0)));
+            s.faction = cfg.text((base + "faction").c_str());
+            s.name = cfg.text((base + "name").c_str());
+            if (!w.canVisit(s.tile) || w.tiles_[static_cast<size_t>(s.tile)].settlement != kNoSettlement || !used.insert(s.name).second) {
+                continue;
+            }
+            if (cfg.flag((base + "city").c_str())) {
+                w.cityTile_ = s.tile;
+            }
+            w.tiles_[static_cast<size_t>(s.tile)].settlement = static_cast<int32_t>(w.settlements_.size());
+            w.settlements_.push_back(s);
+        }
+        const int homeRoom = static_cast<int>(num("settlements.homeRoom", 0));  // tiles round the start left to the def's own towns
         for (const int c : candidates) {
             if (static_cast<int>(w.settlements_.size()) >= want) {
                 break;
             }
-            bool near = false;
+            bool near = w.homeTile_ >= 0 && distance(w.homeTile_, c) < homeRoom;
             for (const WorldSettlement& s : w.settlements_) {
                 if (distance(s.tile, c) < spacing) {
                     near = true;
@@ -548,7 +615,87 @@ struct WorldBuilder {
             w.tiles_[static_cast<size_t>(c)].settlement = static_cast<int32_t>(w.settlements_.size());
             w.settlements_.push_back(s);
         }
+        const bool wideCast = w.generator_ != World::kNoiseGenerator && w.generator_ != World::kFirstCastPlanet;
+        if (wideCast) {
+            ownPlaces("homes", candidates, used);
+        }
         roads();
+        if (wideCast) {
+            ownPlaces("hideouts", candidates, used);
+        }
+    }
+
+    // Peoples with places of their own, by name (`homes` or `hideouts` of a faction), a few tiles from everybody else's town
+    // and `apart` from each other. `homes`: a race's towns, in its `biomes` where there is room, the first (its one full town)
+    // within `reach` tiles of the start if it can be; roads lead there. `hideouts`: far from the start and off every road. By the
+    // seed's own hash, so that nobody else's town moves for them.
+    void ownPlaces(const std::string& what, const std::vector<int>& candidates, std::set<std::string>& used) {
+        for (const DefId id : defs.idsOfKind("Factions")) {
+            const Def& f = defs.get(id);
+            const auto at = [&what](const char* field) { return what + "." + field; };
+            const size_t names = f.count(at("names").c_str());
+            if (names == 0) {
+                continue;
+            }
+            uint64_t hide = w.seed_ ^ 0x68696465ULL;
+            for (const char c : f.defName()) {
+                hide = splitMix64(hide ^ static_cast<uint64_t>(static_cast<unsigned char>(c)));
+            }
+            const int least = static_cast<int>(f.numberAt(at("count").c_str(), 0, 3.0)), most = static_cast<int>(f.numberAt(at("count").c_str(), 1, 3.0));
+            const int count = least + static_cast<int>(splitMix64(hide) % static_cast<uint64_t>(std::max(1, most - least + 1)));
+            const int room = static_cast<int>(f.number(at("homeRoom").c_str(), 9.0)), apart = static_cast<int>(f.number(at("apart").c_str(), 7.0));
+            const int reach = static_cast<int>(f.number(at("reach").c_str(), 0.0));
+            const auto liked = [&](int c) {
+                const WorldTile& t = w.tiles_[static_cast<size_t>(c)];
+                const std::string biome = t.biome != kNoBiome ? w.biomes_[static_cast<size_t>(t.biome)] : std::string();
+                for (size_t i = 0; i < f.count(at("biomes").c_str()); ++i) {
+                    if (f.textAt(at("biomes").c_str(), i) == biome) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            struct Place {
+                int rank;  // 0: the right country
+                uint64_t roll;
+                int tile;
+            };
+            std::vector<Place> order;
+            for (const int c : candidates) {
+                const WorldTile& t = w.tiles_[static_cast<size_t>(c)];
+                if (t.road == RoadKind::None && t.settlement == kNoSettlement && t.hilliness < Hilliness::Mountainous && (w.homeTile_ < 0 || distance(w.homeTile_, c) >= room)) {
+                    order.push_back({f.count(at("biomes").c_str()) == 0 || liked(c) ? 0 : 1, splitMix64(hide ^ (static_cast<uint64_t>(c) << 16)), c});
+                }
+            }
+            std::sort(order.begin(), order.end(), [](const Place& a, const Place& b) {
+                return a.rank != b.rank ? a.rank < b.rank : a.roll != b.roll ? a.roll < b.roll : a.tile < b.tile;
+            });
+            std::vector<int> own;
+            const auto settle = [&](int c) {
+                const bool near = std::any_of(w.settlements_.begin(), w.settlements_.end(), [&](const WorldSettlement& s) { return distance(s.tile, c) < 3; }) ||
+                                  std::any_of(own.begin(), own.end(), [&](int o) { return distance(o, c) < apart; });
+                WorldSettlement s;
+                s.tile = c;
+                s.faction = f.defName();
+                s.name = f.textAt(at("names").c_str(), own.size() % names);
+                if (near || !used.insert(s.name).second) {
+                    return;
+                }
+                own.push_back(c);
+                w.tiles_[static_cast<size_t>(c)].settlement = static_cast<int32_t>(w.settlements_.size());
+                w.settlements_.push_back(s);
+            };
+            for (const Place& p : order) {
+                if (own.empty() && count > 0 && reach > 0 && w.homeTile_ >= 0 && distance(w.homeTile_, p.tile) <= reach) {
+                    settle(p.tile);
+                }
+            }
+            for (const Place& p : order) {
+                if (static_cast<int>(own.size()) < count) {
+                    settle(p.tile);
+                }
+            }
+        }
     }
 
     void roads() {
@@ -573,16 +720,17 @@ struct WorldBuilder {
                 if (cost > dist[static_cast<size_t>(at)] || cost > limit) {
                     continue;
                 }
-                for (int d = 0; d < 8; ++d) {
+                for (int k = 0; k < (planet ? 6 : 8); ++k) {
+                    const int d = planet ? planetHexDir(w.tileY(at) & 1, k) : k;  // across a hexagon's side, as the map draws it
                     const int to = w.neighbour(at, d);
                     if (to < 0) {
                         continue;
                     }
                     const int step = worldRoadStepCost(w.tiles_[static_cast<size_t>(to)]);
-                    if (step < 0) {
+                    if (step < 0 || to == w.homeTile_) {  // no road over the home world's start: it is wild land
                         continue;
                     }
-                    const int total = cost + ((d % 2 == 1) ? step * 14 / 10 : step);
+                    const int total = cost + ((d % 2 == 1 && !planet) ? step * 14 / 10 : step);
                     if (total < dist[static_cast<size_t>(to)]) {
                         dist[static_cast<size_t>(to)] = total;
                         parent[static_cast<size_t>(to)] = at;
@@ -629,18 +777,29 @@ struct WorldBuilder {
     std::vector<float> elev01_;
 };
 
-World World::generate(const DefDatabase& defs, uint64_t seed, int width, int height) {
+World World::generate(const DefDatabase& defs, uint64_t seed, int width, int height, int generator) {
     World w;
-    const Def* cfg = defs.find("WorldGen", "Default");
+    const bool planet = generator != kNoiseGenerator;
+    const bool home = generator == kHomeGenerator;
+    const Def* cfg = defs.find("WorldGen", home ? "Homeworld" : planet ? "Planet" : "Default");
     if (cfg == nullptr) {
         return w;
     }
-    w.seed_ = seed;
-    w.width_ = width > 0 ? width : static_cast<int>(cfg->integer("width", 120));
-    w.height_ = height > 0 ? height : static_cast<int>(cfg->integer("height", 60));
+    w.generator_ = home || generator == kFirstCastPlanet || generator == kNoiseGenerator ? generator : kPlanetGenerator;
+    // The home world is one world: its places are named by tile, so neither its seed nor its size can differ.
+    w.seed_ = home ? static_cast<uint64_t>(cfg->integer("seed", 1)) : seed;
+    w.width_ = width > 0 && !home ? width : static_cast<int>(cfg->integer("width", 120));
+    w.height_ = height > 0 && !home ? height : static_cast<int>(cfg->integer("height", 60));
+    if (home && cfg->count("start") == 2) {
+        w.homeTile_ = w.index(static_cast<int>(cfg->numberAt("start", 0, 0)), static_cast<int>(cfg->numberAt("start", 1, 0)));
+    }
     w.maxStartHilliness_ = static_cast<int>(worldHillinessFromName(cfg->text("startTile.maxHilliness"), Hilliness::Mountainous));
     WorldBuilder builder(w, defs, *cfg);
+    builder.planet = planet;
     builder.run();
+    if (planet) {
+        layWorldRoutes(w, defs, *cfg);
+    }
     return w;
 }
 
@@ -732,6 +891,14 @@ bool World::chooseVisitTile(int index) {
     return true;
 }
 
+bool World::boardTile(int index) {
+    if (index < 0 || index >= tileCount() || !tiles_[static_cast<size_t>(index)].water) {
+        return false;
+    }
+    startTile_ = index;
+    return true;
+}
+
 int World::suggestStartTile(const StartCriteria& c) const {
     std::vector<int> matches;
     for (int i = 0; i < tileCount(); ++i) {
@@ -769,9 +936,45 @@ WorldSite World::siteFor(int index) const {
             }
         }
     }
+    for (int dir = 0; dir < 8; ++dir) {
+        const int other = neighbour(index, dir);
+        s.waterEdges[static_cast<size_t>(dir)] = other >= 0 && tiles_[static_cast<size_t>(other)].water;
+    }
     s.temperature = t.temperature;
     s.rainfall = t.rainfall;
     s.elevation = t.elevation;
+    s.port = index == portTile();
+    s.planet = generator_ != kNoiseGenerator;
+    s.home = index == homeTile_ && homeTile_ >= 0;
+    if (s.planet && t.river != RiverSize::None) {
+        for (int dir = 0; dir < 8; ++dir) {
+            const int other = neighbour(index, dir);
+            if (other < 0) {
+                continue;
+            }
+            const WorldTile& o = tiles_[static_cast<size_t>(other)];
+            const size_t d = static_cast<size_t>(dir);
+            if (dir == t.riverFlowsTo) {
+                s.riverEdges[d] = t.river;
+                s.riverFlowsTo = t.riverFlowsTo;
+            } else if (o.riverFlowsTo == (dir + 4) % 8) {
+                // In from a tile whose water comes this way: its river, or the lake this river spills from.
+                s.riverEdges[d] = o.water ? t.river : o.river;
+            }
+            if (s.riverEdges[d] != RiverSize::None) {
+                // The same place on the shared side for both tiles: along a straight side somewhere in its middle half,
+                // for a slanting neighbour near that corner of the north or south side.
+                const uint64_t lo = static_cast<uint64_t>(std::min(index, other));
+                const uint64_t hi = static_cast<uint64_t>(std::max(index, other));
+                const float r = static_cast<float>(splitMix64(seed_ ^ splitMix64(lo * 0x9E3779B1ULL + hi)) >> 40) * (1.0f / 16777216.0f);
+                const float corner = 0.10f + 0.12f * r;
+                s.riverCross[d] = dir % 2 == 0 ? 0.27f + 0.46f * r : (kNeighbourDx[dir] > 0 ? 1.0f - corner : corner);
+            }
+        }
+    }
+    if (s.planet) {
+        worldRouteSides(*this, index, s);
+    }
     s.mapSeed = splitMix64(seed_ ^ (static_cast<uint64_t>(index) + 1) * 0x9E3779B97F4A7C15ULL);
     return s;
 }
@@ -802,6 +1005,14 @@ uint64_t World::hash() const {
         h.add(r.tileA);
         h.add(r.tileB);
         h.add(static_cast<int>(r.kind));
+    }
+    for (const WorldRail& r : rails_) {
+        h.add(r.tileA);
+        h.add(r.tileB);
+    }
+    for (const WorldRailStop& r : railStops_) {
+        h.add(r.tile);
+        h.add(r.port);
     }
     return h.value();
 }

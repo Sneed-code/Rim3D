@@ -115,6 +115,31 @@ class Stumps(unittest.TestCase):
         self.assertEqual(a[1], b[1])
         self.assertEqual(a[2], b[2])
 
+    def _with_flesh(self, r, share):
+        """The limb with a wall of flesh beside it on +x, reaching 0.12 m past the joint, `share` of it on the lost bone."""
+        rig = _Rig()
+        pts, w = _limb(r)
+        z = np.repeat(np.linspace(-0.3, -0.42, 13), 9)
+        y = np.tile(np.linspace(-0.4 * r, 0.4 * r, 9), 13)
+        wall = np.stack([np.full(len(z), 0.9 * r), y, z], axis=1)
+        pts = np.concatenate([pts, wall])
+        w = np.concatenate([w, np.tile([1.0 - share, share, 0.0], (len(wall), 1))])
+        cut = st._Cut(rig, pts, ["upper", "cut", "hand"], w, "cut")
+        return st._stump(cut, "condyle", _CylinderTree(r), 9100)[0]
+
+    def test_the_bodys_own_flesh_does_not_push_the_wound_out(self):
+        # (a big build's belly or breast beside the joint made the stump a log up to 14 cm long)
+        _, plain = self._make(0.06)
+        self.assertLess(self._with_flesh(0.06, 0.1)[0, 2], plain[0][0, 2] + 0.005)
+
+    def test_the_wound_leans_to_skin_of_the_limb(self):
+        v = self._with_flesh(0.06, 0.5)
+        rim = v[1 + (st.NW - 1) * st.NT:1 + st.NW * st.NT]
+        high = int(rim[:, 2].argmax())
+        low = rim[(high + st.NT // 2) % st.NT, 2]
+        self.assertGreater(rim[high, 2], low + 0.03)  # high on the flesh's side, low on the other
+        self.assertLess(low, 0.02)
+
     def test_neck_has_spine_cord_and_windpipe(self):
         ends = st._joint_end("neck", 0.05, 0.05)
         parts = [e[4] for e in ends]

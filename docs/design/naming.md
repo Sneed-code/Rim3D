@@ -56,6 +56,14 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | Legionary | `Mech_Legionary` | remnant sentinel (2026-12-10) | `Remnant_Sentinel` |
 | Centurion | `Mech_Centurion` | remnant bastion (2026-12-10) | `Remnant_Bastion` |
 | (ours, no RimWorld mech) | `Mech_Juggernaut` | remnant juggernaut (2026-12-10) | `Remnant_Juggernaut` |
+| Tesseron | `Mech_Searer` | remnant searer (2026-12-23) | `Remnant_Searer` |
+| Cyclops | `Mech_Gazer` | remnant gazer (2026-12-23) | `Remnant_Gazer` |
+| Diabolus | `Mech_Furnace` | remnant furnace (2026-12-23) | `Remnant_Furnace` |
+| War queen | `Mech_Matriarch` | remnant matriarch (2026-12-23) | `Remnant_Matriarch` |
+| War urchin | `Mech_Spiker` | remnant spiker (2026-12-23) | `Remnant_Spiker` |
+| Apocriton | `Mech_Regent` | remnant regent (2026-12-23) | `Remnant_Regent` |
+| hellsphere cannon | | sunfall cannon | `Gun_SunfallCannon` |
+| beam graser, beam repeater | | searer beam, gazer beam | `Gun_SearerBeam`, `Gun_GazerBeam` |
 | mechanitor | | binder | |
 | mechlink | `MechlinkImplant` | binder link | `BinderLink` |
 | lifter, constructoid, agrihand, cleansweeper | `Mech_Lifter`... | hauler, builder, farmhand, sweeper | `Machine_Hauler`, `Machine_Builder`, `Machine_Farmhand`, `Machine_Sweeper` |
@@ -78,6 +86,11 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | the Empire | `Empire` | the Concord | `Concord` |
 | ancients (cryptosleep survivors) | `Ancients` | old crews | `OldCrews` |
 | pirates | `Pirate` | pirates (kept) | `Pirate` |
+
+Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Seven Shores and the Breakaway (modern), the Red Ledger (mercenaries), the Gorewired
+(cyberpsychotic cannibals), the Party Line (cultists), survivors. Who they are: [factions.md](factions.md). The races' own peoples: the Third Shift (drow), the Ninth Dock
+(orcoids), the Stokehold (impids), the Ropewalk (cat-strain), the Gamekeepers (panther-kin), the Overland Post (wolf-kin), the Sixpenny Fair (fox-kin), the Sluice Board
+(lizard-kin): [race-towns.md](race-towns.md).
 
 ### Places, powers and lore words
 
@@ -116,8 +129,11 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | (none: the world's big city, a Concord vassal city) | | Thalassa | `Thalassa` |
 | (none: the seven vassal cities of this world's coast) | | the Seven Shores | |
 | (none: the other six vassal cities) | | Basileia (the exarch's seat), Kyrene, Myra, Sardis, Tarsa, Phocaea | |
-| (none: a count's seat over a city's Sleeper core) | | the Palatine | |
+| (none: a governor's seat over a city's Sleeper core) | | the Palatine | |
 | (none: the lessons played to frozen sleepers; sneed's "Ordo") | | the Cold Primer | |
+| Ordo Historia (sneed's word 2026-12-24) | | the Ordo Historia, a history of the known worlds, read on data pads | `Pad_OrdoHistoria_1..3` |
+| persona core | | persona (the mind), core (the casting it lives in) | `Personas` defs |
+| (ours) | | Tamsin, the persona of the Long Mercy, a she (sneed 2026-12-25; first called Dunnage) | `ShipPersona` (its label) |
 | (none: the Concord's secret order that hunts what the Sleepers touch) | | the Vigil | `Vigil` |
 | (none: where the Vigil studies such people) | | the Still House | |
 | (none: the ship the player fell from, a false hospital ship) | | the *Long Mercy* | |
@@ -160,3 +176,18 @@ as RimWorld has them until sneed decides; the importer ignores this section.
 | boomrat | `Boomrat` | popper rat | `PopperRat` |
 | thrumbo | `Thrumbo` | vellhorn | `Vellhorn` |
 | alphabeaver | `Alphabeaver` | gnawer | `Gnawer` |
+| mechanoid cluster | | remnant cluster | `RemnantCluster` |
+| toxic spewer, defoliator | | toxic spewer, defoliator | `ToxicSpewer`, `Defoliator` |
+| psychic suppressor | `PsychicSuppressor` | resonance suppressor | `ResonanceSuppressor` |
+| climate adjuster | | climate adjuster | `ClimateAdjuster` |
+| mechanoid capsule, mech drop beacon, mech node | | remnant capsule, remnant drop beacon, remnant node | `RemnantCapsule`, `RemnantBeacon`, `RemnantNode` |
+| proximity activator, countdown activator | | remnant proximity sensor, remnant countdown timer | `RemnantProximitySensor`, `RemnantCountdown` |
+| mech low-shield, mech high-shield | | remnant low shield, remnant high shield | `RemnantLowShield`, `RemnantHighShield` |
+| centipede blaster, burner, gunner | | one centroid with three guns (`race.weapons`) | `Mech_Centipede` |
+| (ours) | | loftiron, loftiron ore (2026-12-23) | `Loftiron`, `Ore_Loftiron` |
+
+## Words to stay away from in game text
+
+sneed, 2026-12-23: "dont use claude brain or generic terms". Not in names, letters or descriptions, whatever the subject:
+vesper, whisper, veil, hollow, ember, echo, void, shroud, pale, ancient, shadow, silence, silent, abyss, tapestry, testament, crimson, obsidian, eternal, beneath, hush, choir, dread, tendril, eldritch, chosen, ascend, vessel, harvest, bloom, hum, thrum, shimmer, forgotten, nameless, relic, sigil, weave, woven. (The Hush is a name in the setting and stays.)
+Also no "not X but Y", no lists of three for the rhythm, no one-line prophecies. Write what somebody does with their hands, and with which object.

@@ -130,7 +130,7 @@ int cmdTestCount(const Army& army, ArmyJob job) {
 TEST_CASE("Commander: a big raid gets one and keeps some back, a small one and one told not to don't") {
     auto sim = cmdTestSim();
     cmdTestBlock(*sim, 3, 78, 78);
-    sim->submit(StartRaidCommand{"Pirate", 2500.0f, 0});
+    sim->submit(StartRaidCommand{"Pirate", 4000.0f, 0});
     sim->stepMany(60);
     CMD_REQUIRE(sim->raids().state().squads.size() == 1);
     const Squad& raid = sim->raids().state().squads.front();
@@ -178,7 +178,7 @@ TEST_CASE("Commander: a big raid gets one and keeps some back, a small one and o
     auto off = cmdTestSim();
     cmdTestBlock(*off, 3, 78, 78);
     off->submit(cmdTestOrder(CommanderAction::RaidsOff, {}, CellPos{}));
-    off->submit(StartRaidCommand{"Pirate", 2500.0f, 0});
+    off->submit(StartRaidCommand{"Pirate", 4000.0f, 0});
     off->stepMany(60);
     CHECK(off->commander().state().armies.empty());
 }
@@ -297,7 +297,7 @@ TEST_CASE("Commander: a beaten raid pulls out before it is wiped out") {
 TEST_CASE("Commander: a raid that pulls out leaves the map to the last one") {
     auto sim = cmdTestSim();
     cmdTestBlock(*sim, 1, 78, 78);
-    sim->submit(StartRaidCommand{"Pirate", 2500.0f, 0});
+    sim->submit(StartRaidCommand{"Pirate", 4000.0f, 0});
     sim->stepMany(60);
     CMD_REQUIRE(sim->raids().state().squads.size() == 1);
     CMD_REQUIRE(sim->raids().state().squads.front().members.size() >= 30);
@@ -391,7 +391,7 @@ TEST_CASE("Commander: a wall all round the target leaves a raid to find its own 
         }
     }
     CHECK(in != kNoEntity);
-    sim->submit(StartRaidCommand{"Pirate", 2500.0f, 0});
+    sim->submit(StartRaidCommand{"Pirate", 4000.0f, 0});
     sim->stepMany(90);
     CHECK(sim->commander().state().armies.empty());
 }

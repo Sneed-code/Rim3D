@@ -32,6 +32,11 @@ class JobSystem;
 class Lights;
 class Map;
 class MeleeSystem;
+class RidingSystem;
+class Rng;
+class FlightSystem;
+struct Flight;
+struct FlightSpec;
 class StateHasher;
 class Things;
 class Weather;
@@ -113,6 +118,8 @@ struct Suicide {
 
 // How far from the cell it was sent to a fighter may take its place, in cells: friends may hold the nearer ones.
 inline constexpr int kGoalSlack = 3;
+// Metres up at which a flyer is over the reach of anyone on the ground (flight.md).
+inline constexpr float kFlyerOutOfReach = 3.0f;
 
 // True for a cell from which someone running off the map is gone. As deep as kGoalSlack: they run for a cell on the very
 // edge, and in a crowd the later ones stop that far short of it.
@@ -222,6 +229,8 @@ struct FighterRules {
     int stepBackBelow = 20;         // steps of cooldown left under which it stays out instead of stepping back
     // F5 (docs/design/aiming.md).
     float reloadBelow = 0.5f;       // with enemies about but no shot, reloads in cover below this share of a magazine
+    float reloadDry = 0.15f;       // below this share it reloads even with a shot to take, and with a friend reloading beside it
+    float reloadCoverRadius = 8.0f;  // metres: friends this close cover each other: one reloads at a time
     float dodgeRadius = 0.6f;       // a projectile passing closer than this to the pawn's centre would hit it
     float dodgeClearance = 0.9f;    // how far from the projectile's line a sidestep has to take it
     int dodgeHoldSteps = 3;         // steps it stays out of the way after the projectile has passed
@@ -243,6 +252,7 @@ struct FighterRules {
     float backpedalRange = 5.0f;      // a gunman backs off from an enemy without a gun this close, between its shots
     float backpedalMetres = 0.8f;     // a step back
     int backpedalSteps = 15;          // over this many steps
+    float rescueMetres = 30.0f;       // an enemy carrying somebody off counts this much nearer (sneed 2026-12-23)
     float meleeThreatMetres = 4.0f;   // a fighter without a gun: an enemy swinging at it, or in reach of it, counts this much nearer
     float focusMetres = 8.0f;         // colonists: each friend already shooting an enemy makes it count this much nearer (focus fire)
     float ambushRange = 6.0f;         // a defending melee fighter waits until an enemy is this close, then charges
@@ -338,6 +348,18 @@ public:
     void standDown();
     void setFire(Fire* fire) { fire_ = fire; }  // one that is alight runs about instead of fighting
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }
+    // Something flying that is no bullet: a crate, a rock, a person.
+    struct FlyingThing {
+        Entity thing = kNoEntity;
+        Entity by = kNoEntity;
+        float x = 0.0f, y = 0.0f, z = 0.0f, vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a step
+        int level = 0;
+        int age = 0;
+        float half = 0.0f;  // half its size
+    };
+    // One rule for every attack that can be seen coming (docs/design/abilities.md "Getting clear"): whoever makes one adds
+    // it here each step, and everybody who can see it, friend or foe, tries to be somewhere else.
+    void setWarnings(std::function<void(std::vector<GrenadeDanger>&, std::vector<FlyingThing>&)> hook) { warnings_ = std::move(hook); }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
     void setDefense(const DefenseSystem* defense) { defense_ = defense; }
@@ -353,6 +375,13 @@ public:
     FactionId avoidFor(Entity pawn) const;
     // Fog and the rest shorten how far a fighter under the open sky spots enemies (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
+    // Riding (docs/design/riding.md, FighterRiding.cpp): fighters on a mount or in a vehicle fight from it.
+    void setRiding(RidingSystem* riding) { riding_ = riding; }
+    // Flight (docs/design/flight.md, FighterFlight.cpp): fighters with wings of their own fight from the air.
+    void setFlight(FlightSystem* flight, Rng* rng) {
+        flight_ = flight;
+        flyRng_ = rng;
+    }
     // The world seed, for each fighter's own roll of how bold it is (team play).
     void setSeed(uint64_t seed) { seed_ = seed; }
     // How bold `pawn` is, 0 to 1 (team play): side, traits, skill and its own roll.
@@ -429,13 +458,19 @@ public:
     // Runs after the job system and before movement.
     void step();
 
+    // Springs at `target` if the pawn's def has `pounce`, the target is in its range on a clear straight line, and the last
+    // pounce was long enough ago. Fighters do it by themselves; an animal's chase asks (docs/design/animal-fights.md).
+    bool spring(Entity pawn, Entity target);
     // The pounces under way (struct Pounce): each springer moves along its line. Runs after movement.
     void pounceStep();
     // The suicide machines (struct Suicide): an armed one goes off when its fuse runs out, and one killed (a PawnDied in
     // `events` from `from` on, including deaths its own blast causes) goes off where it fell. Runs after pounceStep.
     void suicideStep(const std::vector<Event>& events, size_t from);
     // True while the pawn is in the air of a pounce.
+    // Or in one of its own moves (MechMoves.h): either way its plan and its ordinary blows wait.
     bool pouncing(Entity pawn) const;
+    // Drops its walk where it stands (a machine beginning a move).
+    void holdStill(Entity pawn);
 
     // Call before a thing is destroyed: drops its path request.
     void forget(Entity thing);
@@ -471,6 +506,7 @@ private:
         bool turret = false;  // the colony's turret: an enemy to shoot at, never charged or carried off (fighters.md)
         float speed = 0.0f;   // metres a step it moves at now: its footsteps are heard (stealth.md)
         Stance stance = Stance::Standing;  // as it stands now (prone when downed)
+        float lift = 0.0f;    // metres up on its wings
     };
     struct Candidate {
         CellPos cell;
@@ -486,6 +522,7 @@ private:
         float x, y, z, vx, vy, vz;
         int level;
         int age;
+        float half = 0.0f;  // half its size: nothing for a bullet
     };
 
     void plan(Entity pawn, Fighter& f);
@@ -495,8 +532,17 @@ private:
     // Skill tiers (sneed 2026-12-04): a skilled melee fighter closing on a gunman steps aside as the gun is aimed at it.
     bool jukeAim(Entity pawn, Fighter& f);
     bool dive(Entity pawn, Fighter& f);
+    // The nearest danger this one knows of and stands in, null if none.
+    const GrenadeDanger* dangerAt(Entity pawn, int reaction, bool blows) const;
+    bool seesCharge(Entity pawn, const GrenadeDanger& danger) const;
+    // The nearest place clear of every danger that it can run straight to. `inTime` false: not before this one goes off.
+    bool wayOut(Entity pawn, const GrenadeDanger& threat, float speed, CellPos& best, float& distance, bool& inTime) const;
+    bool behindWall(const GrenadeDanger& danger, float x, float y, int level) const;
+    void runTo(Entity pawn, CellPos cell, float distance);
+    void clearBystanders();
     bool considerThrow(Entity pawn, const Fighter& f);
     void tacticalReload(Entity pawn, const Fighter& f, bool canShoot);
+    bool friendReloading(Entity pawn) const;
     void act(Entity pawn, Fighter& f);
     void chooseWeapon(Entity pawn, const Fighter& f);
     void see(Entity pawn, Fighter& f, const PawnInfo& self);
@@ -524,6 +570,13 @@ private:
     int64_t now() const;
     void planCharge(Entity pawn, Fighter& f, CellPos goal);
     bool meleeAct(Entity pawn, Fighter& f);
+    // A hunting monster (Hunter.h, FighterHunt.cpp): its choice of prey, its plan (false: none, it plans like anyone), and
+    // whether it is in no mood for a fight just now (stalking or hiding, with nothing at its throat).
+    float huntMetres(Entity pawn, const KnownEnemy& known, const PawnInfo& enemy, const PawnInfo& self) const;
+    bool huntPlan(Entity pawn, Fighter& f, const PawnInfo& self);
+    bool huntHolds(Entity pawn, Fighter& f);
+    float huntWhole(Entity pawn) const;
+    bool fireBetween(const PawnInfo& self, float x, float y) const;
     // The player's attack order on a building (Fighter::forcedBuilding): walks up and hits it, or shoots it. False once the
     // building is gone (the order ends and the fighter plans as usual).
     bool attackBuilding(Entity pawn, Fighter& f);
@@ -532,10 +585,25 @@ private:
     // stood while the next was found). True if it is running it down.
     bool runDown(Entity pawn, Fighter& f);
     bool startPounce(Entity pawn, Fighter& f);
+    void landPounce(Entity pawn, Entity target);
     bool startSuicide(Entity pawn, const Fighter& f);
     void detonate(Entity pawn);
     // Raises the shield at an attack it sees coming, lowers it to attack (docs/design/shields.md).
     void shieldAct(Entity pawn, Fighter& f);
+    // FighterRiding.cpp: a fighter on a mount. False when it is on foot (or has just got off): the plan on foot goes on.
+    // On its own wings (FighterFlight.cpp): a step of a flyer's fight; false for one that is on its feet and stays there.
+    bool flyStep(Entity pawn, Fighter& f);
+    void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
+    bool flyRest(Entity pawn);
+    bool flyArmed(Entity pawn, const FlightSpec& spec) const;
+    void flyShoot(Entity pawn, Fighter& f, const PawnInfo& target);
+    bool rideStep(Entity pawn, Fighter& f);
+    void ridePlan(Entity pawn, Fighter& f);
+    bool rideTo(Entity pawn, Fighter& f, CellPos goal, float near);  // by the pathfinder, straight if it can
+    void rideRoute(Entity pawn, Fighter& f);                         // the route asked for, once it is found
+    void rideCircle(Entity pawn, Fighter& f, float tx, float ty, float range);
+    bool rideAway(Entity pawn, Fighter& f);
+    void rideShoot(Entity pawn, Fighter& f);
     // Rescue mode (FighterRescue.cpp): lifts the patient once in reach, keeps it with the fighter, lays it down at
     // the end. `endRescue` lays it where the fighter stands (if lifted) and sends the fighter back to Fight.
     void rescueStep(Entity pawn, Fighter& f);
@@ -608,10 +676,15 @@ private:
     std::vector<Incoming> incoming_;     // scratch: projectiles in flight this step, by id
     ExplosiveSystem* explosives_ = nullptr;
     Fire* fire_ = nullptr;
+    std::vector<FlyingThing> flying_;    // scratch
+    std::function<void(std::vector<GrenadeDanger>&, std::vector<FlyingThing>&)> warnings_;
     std::vector<GrenadeDanger> blasts_;  // scratch: grenades about to go off this step, by id
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
     MeleeSystem* melee_ = nullptr;
+    RidingSystem* riding_ = nullptr;
+    FlightSystem* flight_ = nullptr;
+    Rng* flyRng_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     DangerMaps* danger_ = nullptr;
     std::vector<DangerSource> dangerSources_;  // scratch for one side's rebuild

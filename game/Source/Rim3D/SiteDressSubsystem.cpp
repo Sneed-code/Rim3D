@@ -2,10 +2,12 @@
 
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
+#include "WetnessShared.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Containers/ArrayView.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -15,10 +17,13 @@
 #include "UObject/UObjectGlobals.h"
 
 #include "ColonySim/Floors.h"
+#include "ColonySim/Grid.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SiteDress.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/TownDress.h"
+#include "ColonySim/Towns.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSiteDress, Log, All);
 
@@ -32,16 +37,57 @@ namespace
 	constexpr float SiteDressMarkCullCm = 4500.0f;
 	constexpr float SiteDressLitterCullCm = 2500.0f;
 	constexpr float SiteDressBigCullCm = 9000.0f;  // pipes, beams, ceilings, a ship's skin: as far as the place is drawn at all
+	constexpr float SiteDressTownNearCm = 16000.0f;  // a faction's town is a whole skyline: dressed from further off
+	constexpr float SiteDressTownLeaveCm = 19000.0f;
+	constexpr float SiteDressTownCullCm = 28000.0f;
+	constexpr float SiteDressTownFineCullCm = 7000.0f;    // what hangs on, stands by or runs between houses
+	constexpr float SiteDressTownLitterCullCm = 4500.0f;  // what lies on the ground
+	constexpr float SiteDressTownRoomCullCm = 3500.0f;    // the insides of houses: seen through a door or under a hidden roof
 	constexpr float SiteDressFloorCm = 1.0f;      // a laid floor's top over the ground (UBuildingSubsystem::FloorMeshOf)
 
-	float SiteDressDistance(const colony::Site& Site, const FVector& Camera, const FVector& Origin)
+	float SiteDressDistance(const colony::CellRect& Rect, const FVector& Camera, const FVector& Origin)
 	{
 		const FVector P = Camera - Origin;
-		const double X0 = Site.rect.minX * 100.0;
-		const double Y0 = Site.rect.minY * 100.0;
-		const double DX = FMath::Max3(X0 - P.X, 0.0, P.X - (X0 + Site.rect.sizeX * 100.0));
-		const double DY = FMath::Max3(Y0 - P.Y, 0.0, P.Y - (Y0 + Site.rect.sizeY * 100.0));
+		const double X0 = Rect.minX * 100.0;
+		const double Y0 = Rect.minY * 100.0;
+		const double DX = FMath::Max3(X0 - P.X, 0.0, P.X - (X0 + Rect.sizeX * 100.0));
+		const double DY = FMath::Max3(Y0 - P.Y, 0.0, P.Y - (Y0 + Rect.sizeY * 100.0));
 		return static_cast<float>(FMath::Sqrt(DX * DX + DY * DY + P.Z * P.Z * 0.25));
+	}
+
+	// The building pieces of the factions' towns: clan, raider, Concord, Party Line, the races' and what they share (docs/design/faction-towns.md).
+	bool SiteDressIsTown(const FString& Name)
+	{
+		return Name.StartsWith(TEXT("TR_")) || Name.StartsWith(TEXT("PR_")) || Name.StartsWith(TEXT("CR_")) || Name.StartsWith(TEXT("LR_"))
+			|| Name.StartsWith(TEXT("RT_")) || Name.StartsWith(TEXT("TP_"));
+	}
+
+	bool SiteDressIsAnyOf(const FString& Name, TConstArrayView<const TCHAR*> Kinds)
+	{
+		for (const TCHAR* Kind : Kinds)
+		{
+			if (Name.Contains(Kind, ESearchCase::CaseSensitive))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The towns' fine detail is drawn close up only: litter and paving casts no shadow and goes first.
+	bool SiteDressIsTownLitter(const FString& Name)
+	{
+		return SiteDressIsAnyOf(Name, {TEXT("_G_"), TEXT("_E_"), TEXT("_Pave_")});
+	}
+
+	bool SiteDressIsTownRoom(const FString& Name)
+	{
+		return Name.Contains(TEXT("_I_"), ESearchCase::CaseSensitive);
+	}
+
+	bool SiteDressIsTownFine(const FString& Name)
+	{
+		return SiteDressIsAnyOf(Name, {TEXT("_Hang_"), TEXT("_Foot_"), TEXT("_Beside_"), TEXT("_Under_"), TEXT("_Line_")});
 	}
 }
 
@@ -124,9 +170,24 @@ void USiteDressSubsystem::Tick(float DeltaTime)
 	for (int32 I = 0; I < static_cast<int32>(All.size()); ++I)
 	{
 		const float Reach = BuiltNear.Contains(I) ? SiteDressLeaveCm : SiteDressNearCm;
-		if (SiteDressDistance(All[static_cast<size_t>(I)], Camera, Origin) < Reach)
+		if (SiteDressDistance(All[static_cast<size_t>(I)].rect, Camera, Origin) < Reach)
 		{
 			Near.Add(I);
+		}
+	}
+	// Towns that a faction's style built come after the sites, as -1, -2 and so on.
+	if (const colony::TownBrain* Towns = Core->towns())
+	{
+		const std::vector<colony::Town>& AllTowns = Towns->towns();
+		for (int32 I = 0; I < static_cast<int32>(AllTowns.size()); ++I)
+		{
+			const colony::Town& Town = AllTowns[static_cast<size_t>(I)];
+			const float Reach = BuiltNear.Contains(-1 - I) ? SiteDressTownLeaveCm : SiteDressTownNearCm;
+			if (Town.onMap && !Town.style.empty() &&
+				SiteDressDistance(colony::CellRect{Town.mapX, Town.mapY, Town.mapW, Town.mapH, 0}, Camera, Origin) < Reach)
+			{
+				Near.Add(-1 - I);
+			}
 		}
 	}
 	const uint64 Changes = Core->map().buildingChanges() * 1000003ULL + Core->floors().changes();
@@ -166,7 +227,10 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 	int32 Count = 0;
 	for (const int32 I : Near)
 	{
-		for (const colony::SiteDressPiece& Piece : colony::dressSite(Core, Core.sites().sites()[static_cast<size_t>(I)]))
+		const std::vector<colony::SiteDressPiece> Laid = I >= 0
+			? colony::dressSite(Core, Core.sites().sites()[static_cast<size_t>(I)])
+			: colony::dressTown(Core, Core.towns()->towns()[static_cast<size_t>(-1 - I)]);
+		for (const colony::SiteDressPiece& Piece : Laid)
 		{
 			// The floor it lies on or hangs over: a laid floor's tile is level, at its cell's highest corner.
 			const int32 CellX = FMath::Clamp(FMath::FloorToInt32(Piece.x), 0, Map.width() - 1);
@@ -180,14 +244,14 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 				}
 			}
 			// The models' backs come in to the south (the import turns Blender's +Y into Unreal's -Y): half a turn puts them north.
-			const FTransform Place(FRotator(0.0, Piece.yaw + 180.0, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, (Top + Piece.z) * 100.0 + SiteDressFloorCm), FVector(Piece.scale));
+			const FTransform Place(FRotator(0.0, Piece.yaw + 180.0, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, (Top + Piece.z) * 100.0 + SiteDressFloorCm), FVector(Piece.scale, Piece.scale, Piece.scale * Piece.tall));
 			const FName Kind(UTF8_TO_TCHAR(Piece.mesh.c_str()));
 			Batches.FindOrAdd(Kind).Add(Place);
 			if (Piece.overhead)
 			{
 				Overhead.Add(Kind);
 			}
-			const float Numbers[5] = {Piece.x, Piece.y, Piece.z + Top, Piece.yaw, Piece.scale};
+			const float Numbers[6] = {Piece.x, Piece.y, Piece.z + Top, Piece.yaw, Piece.scale, Piece.tall};
 			Sum = CityHash64WithSeed(reinterpret_cast<const char*>(Numbers), sizeof(Numbers), Sum);
 			Sum = CityHash64WithSeed(Piece.mesh.c_str(), static_cast<uint32>(Piece.mesh.size()), Sum);
 			++Count;
@@ -243,14 +307,22 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 			Component->SetMobility(EComponentMobility::Movable);
 			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Component->SetCanEverAffectNavigation(false);
-			const bool bStructure = Batch.Key.ToString().StartsWith(TEXT("ST_"));
-			Component->SetCastShadow(bStructure);
+			const bool bTown = SiteDressIsTown(Name);
+			const bool bStructure = bTown || Name.StartsWith(TEXT("ST_"));
+			const bool bTownLitter = bTown && SiteDressIsTownLitter(Name);
+			const bool bTownRoom = bTown && SiteDressIsTownRoom(Name);
+			const bool bTownFine = bTown && SiteDressIsTownFine(Name);
+			Component->SetCastShadow(bStructure && !bTownLitter);
 			Component->bAffectDistanceFieldLighting = false;
 			Component->bReceivesDecals = false;
-			const float Cull = bStructure ? SiteDressBigCullCm : bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
+			const float Cull = bTownRoom ? SiteDressTownRoomCullCm : bTownLitter ? SiteDressTownLitterCullCm : bTownFine ? SiteDressTownFineCullCm : bTown ? SiteDressTownCullCm : bStructure ? SiteDressBigCullCm : bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
 			Component->SetCullDistances(static_cast<int32>(Cull * 0.8f), static_cast<int32>(Cull));
 			Component->SetupAttachment(DrawActor->GetRootComponent());
 			Component->RegisterComponent();
+			if (bTown && !bTownLitter && !bTownRoom)  // no rain and no mud under a roof
+			{
+				WetnessShared::MarkBasePiece(Component);  // dirt, streaks and moss as on every building (docs/design/base-wear.md)
+			}
 		}
 		Component->ClearInstances();
 		Component->AddInstances(Batch.Value, false, false, false);

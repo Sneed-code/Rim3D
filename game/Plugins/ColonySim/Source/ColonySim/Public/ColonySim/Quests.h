@@ -4,7 +4,9 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Errands.h"
+#include "ColonySim/Persona.h"
 #include "ColonySim/QuestTuning.h"
+#include "ColonySim/Travellers.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
 
@@ -15,6 +17,7 @@
 
 namespace colony {
 
+class LandingSystem;
 class FighterSystem;
 class HealthSystem;
 class Map;
@@ -59,6 +62,7 @@ struct Quest {
     int64_t deadline = 0;        // an active quest that is not done by this game second fails
     bool launched = false;       // the raid has been sent
     int count = 0;               // Refugees: how many people
+    int effort = 0;              // 1 to 5: how much it asks of you, and so what experience it pays (QuestRules::efforts); 0 none
     float points = 0.0f;         // Refugees, Defend: the raid's points
     std::string faction;         // Refugees, Defend: the raiders' Factions defName
     uint32_t squad = 0;          // the raid squad that was sent (0 until launched)
@@ -72,6 +76,11 @@ struct Quest {
     std::vector<uint8_t> stepsDone;
     std::vector<int> stepsHave;  // how far each is, as last counted (counting looks at every building)
     int64_t stepAt = 0;
+    // Under way at its place (docs/design/narrator.md "One thing at a time"): since when, when somebody was last there, and
+    // whether the player said "Start now". No event comes on top of it.
+    int64_t startedAt = 0;
+    int64_t seenAt = 0;
+    bool committed = false;
     Errand errand;  // a quest of the kind Errand (Errands.h, docs/design/world-quests.md): what was drawn for it
 };
 
@@ -104,9 +113,16 @@ struct StorySiteAsk {
         std::string id;  // StoryLogs defName
         std::string title;
         std::string text;
+        bool extra = false;  // no step needs it read
+    };
+    struct Use {
+        std::string id;
+        std::string thing;  // a Things def with `use`
+        std::string room;   // the role of the room it stands in
     };
     std::vector<Item> items;
     std::vector<Clue> clues;
+    std::vector<Use> uses;
 };
 
 struct StorySiteState {
@@ -116,10 +132,13 @@ struct StorySiteState {
     float y = 0.0f;
     float radius = 0.0f;
     bool home = false;      // it is on the colony's own map
+    bool found = false;     // somebody has been near it
     bool entered = false;
     bool cleared = false;
     std::vector<std::string> cluesRead;
     std::vector<std::string> itemsTaken;
+    std::vector<std::string> uses;  // things to use that stand there, and those that have been used
+    std::vector<std::string> used;
 };
 
 // One step of a Story quest as the player sees it.
@@ -136,6 +155,7 @@ struct QuestSystemState {
     uint32_t next = 1;
     bool storyBegun = false;     // the story's first chapter has started (or was found to be missing)
     std::vector<FoundLog> logs;  // in the order they were found
+    PersonaState persona;        // the ship's persona, once the player has it (Persona.h)
     // What the errands leave behind: raids and jobs still to come, and the names of the places they asked for.
     std::vector<ErrandRaid> errandRaids;
     std::vector<ErrandDue> errandsDue;
@@ -152,6 +172,16 @@ struct COLONY_API QuestRules {
     int rewardSpread = 6;           // cells round the colony's middle a reward may land in
     int deliverySearch = 800;       // cells looked at for room for a delivery
     int edgeDepth = 2;              // cells in from the map edge people walk in at
+    // The steps of effort (docs/design/difficulty.md), 1 first.
+    struct Effort {
+        std::string label;     // "hard"
+        std::string who;       // who to bring
+        int xp = 0;            // for the main character when it is done
+        float enemies = 1.0f;  // times RaidSystem::questPoints
+        int fromDay = 0;       // no side quest of this effort is offered sooner
+    };
+    std::vector<Effort> efforts;
+    float pointsRoll = 0.15f;       // enemies come this much more or less than that, by chance
     static QuestRules read(const DefDatabase& defs);
 };
 
@@ -165,6 +195,12 @@ public:
 
     const QuestRules& rules() const { return rules_; }
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Quests whose people or goods come by shuttle (`shuttle` in the def: a craft, or a faction's own).
+    void setLanding(LandingSystem* landing) { landing_ = landing; }
+    void shuttleLanded(uint32_t quest, CellPos inside, CellPos door, int people);
+    void shuttleLost(uint32_t quest);
+    // What a faction thinks of the colony (Relation as a number): 0 hostile, 1 neutral, 2 ally.
+    void setRelation(std::function<int(const std::string&)> relation) { relation_ = std::move(relation); }
     void setJoinMaker(JoinMaker maker) { joinMaker_ = std::move(maker); }
     // Is a Research project done? For kinds with `needsResearch` (never offered without this).
     void setResearchDone(std::function<bool(const std::string&)> done) { researchDone_ = std::move(done); }
@@ -192,14 +228,32 @@ public:
     // The player's answers. False, with a reason, if the quest isn't an open offer or can't be carried out now.
     bool accept(uint32_t id, std::string& error);
     bool decline(uint32_t id, std::string& error);
+    // Dev tools: said yes to, with the raid it warns of coming at once; and gone from the list as if it had never been.
+    bool startNow(uint32_t id, std::string& error);
+    void dropQuest(uint32_t id);
     // An errand's choice, and giving one up (Errands.h).
     bool choose(uint32_t id, const std::string& option, std::string& error);
     bool abandon(uint32_t id, std::string& error);
+    // Something is under way at home, so a raid that belongs to a quest waits (Sim::homeBusy).
+    void setBusy(std::function<bool()> busy) { busy_ = std::move(busy); }
+    bool holdLaunch(Quest& quest) const;  // it waits: moved a little later, and with it the deadline
     // Without it no quest of the kind Errand is offered.
     void setErrands(ErrandSystem* errands) { errands_ = errands; }
+    // Without it nobody walks up to the colony with a quest of the kind Traveller.
+    void setTravellers(TravellerSystem* travellers) { travellers_ = travellers; }
+    // Somebody comes to the colony with one of these quests, drawn by chance (Travellers.h); any of the kind when it is empty.
+    bool offerTraveller(const std::vector<std::string>& kinds, uint32_t& id, std::string& error);
+    // Part of the main line of the story, not a side quest (sneed 2026-12-23: the list shows them apart).
+    bool isMain(const Quest& quest) const;
     // What the offer says, and what the quest is called.
     std::string offerText(const Quest& quest) const;
     std::string titleOf(const Quest& quest) const;
+    // What the quest pays the main character when it is done, and its step of effort (nullptr for none).
+    int xpOf(const Quest& quest) const;
+    const QuestRules::Effort* effortOf(const Quest& quest) const;
+    // Raid points for a quest of this step of effort now: the main character's level, the colony, the day and the player's
+    // settings are all in it. Whoever guards something a quest is about is sized with this.
+    float questPointsFor(int effort) const;
     // The name of a place of the story by its key; empty when it is none.
     std::string storyPlaceName(const std::string& key) const;
 
@@ -207,11 +261,16 @@ public:
 
     using SiteMaker = std::function<bool(const StorySiteAsk& ask, std::string& error)>;     // asking twice for one key is fine
     using SiteReader = std::function<bool(const std::string& key, StorySiteState& out)>;    // false: no such place yet
-    using FoodCounter = std::function<int()>;                                               // cells with a sown crop in them
+    using HomeCounter = std::function<int(const std::string& what)>;                        // "Crops", "Bedrooms", "Storage": how much of it the colony has
     using XpGiver = std::function<void(int64_t amount)>;                                    // to the main character
     void setSites(SiteMaker maker, SiteReader reader) { siteMaker_ = std::move(maker); siteReader_ = std::move(reader); }
-    void setCropCounter(FoodCounter counter) { cropCounter_ = std::move(counter); }
+    void setHomeCounter(HomeCounter counter) { homeCounter_ = std::move(counter); }
     void setXpGiver(XpGiver giver) { xpGiver_ = std::move(giver); }
+    using PointGiver = std::function<void(int count)>;                                      // talent points, to her as well
+    void setPointGiver(PointGiver giver) { pointGiver_ = std::move(giver); }
+    bool hasStory() const { return !story_.empty(); }
+    // Why something at a place can't be used yet, for a thing a `Use` step of the story is about; empty when it can.
+    std::string whyNotUse(const std::string& site, const std::string& use) const;
     // The scenario's first chapter (a Quests defName; empty for no story). It begins on the first step of the clock, also in
     // a save from before there was a story.
     void setStory(std::string first);
@@ -239,6 +298,25 @@ public:
     // The player has opened a found log.
     bool readLog(const std::string& name, std::string& error);
 
+    // ---- The ship's persona (Persona.cpp, docs/design/persona.md) ---------------------------------
+
+    // The player has it from now on. False when there is one already or no such Personas def.
+    bool givePersona(const std::string& name);
+    // Its def; nullptr before it is found.
+    const Def* personaDef() const;
+    // What it can be asked now (topic ids, in the def's order): what has been asked once is on the page to read again.
+    std::vector<std::string> personaTopics() const;
+    // The player picks a topic. False, with a reason, if it isn't open. A topic with `starts` begins that quest.
+    bool askPersona(const std::string& topic, std::string& error);
+    // Its page has been looked at: nothing on it is new any more.
+    void heardPersona();
+    // Something it can comment on has happened (Sim::personaHears): "raid", "death"...
+    void personaNews(const std::string& what);
+    // Its words on what to do next, and the quest they are about (0 for none).
+    std::string personaNext(uint32_t& quest) const;
+    // A project the colony learns at once (a quest's `teaches`).
+    void setTeacher(std::function<void(const std::string&)> teacher) { teacher_ = std::move(teacher); }
+
     // Runs once a step: offers lapse, raids are sent when their time comes, active quests are checked for success or failure.
     void step();
 
@@ -246,6 +324,7 @@ public:
 
 private:
     friend class ErrandSystem;  // runs the quests of the kind Errand with the same tools
+    friend class TravellerSystem;  // and those of the kind Traveller
     int64_t now() const;
     Quest* findMutable(uint32_t id);
     void emit(EventType type, const Quest& quest, const char* message) const;
@@ -257,12 +336,22 @@ private:
     bool edgeCells(size_t wanted, std::vector<CellPos>& out) const;
     bool offerKind(const std::string& kind, const ErrandDue* again, uint32_t& id, std::string& error);
     int maxOffered() const;
+    float effortEnemies(int effort) const;
+    // A step within the def's `effort` that is due by now, and the raid points that go with one.
+    int rollEffort(const Def& def);
+    float rollPoints(int effort);
+    float pointsFor(int effort, float roll) const;
+    void foundPlaces();
+    void beginNext();
+    void gatherLogs();
     bool makeOffer(const Def& def, const ErrandDue* again, uint32_t& id, std::string& error);
     bool pay(const Quest& quest);
+    bool payAt(const Quest& quest, CellPos at);
     bool launchRaid(Quest& quest);
     bool alive(Entity pawn) const;
     bool peopleArrive(Quest& quest, int count);
     bool isStory(const Quest& quest) const;
+    bool isTraveller(const Quest& quest) const;
     int countOrdinary(QuestState state) const;
     bool askSites(const Def& def, bool onlyFromStart) const;
     void giveLogs(const Def& def, const char* list);
@@ -270,6 +359,10 @@ private:
     int stepHave(const Def& def, size_t step) const;
     int stepNeed(const Def& def, size_t step) const;
     void stepStory(Quest& quest);
+    void stepPersona();
+    bool personaMet(const std::string& when) const;
+    bool personaOpen(const Def& def, const char* list, size_t i) const;
+    void personaSays(const Def& def, const std::string& id, bool heard);
     void finishStory(uint32_t id);
     void startFollowUp(const std::string& kind);
     void letter(const Def& def, const std::string& text, int kind, const Quest* quest);
@@ -286,14 +379,22 @@ private:
     QuestTuning tuning_;
     QuestSystemState state_;
     JoinMaker joinMaker_;
+    LandingSystem* landing_ = nullptr;
+    TravellerSystem* travellers_ = nullptr;
+    std::function<int(const std::string&)> relation_;
+    // Sends the quest's shuttle with that many people; false when it can't land or the def has none.
+    bool sendShuttle(const Quest& quest, const Def& def, int people);
     std::function<bool(const std::string&)> researchDone_;
     std::string story_;
     std::vector<std::pair<std::string, std::string>> storyPlaceNames_;  // key, label of every chapter's places
     SiteMaker siteMaker_;
     SiteReader siteReader_;
-    FoodCounter cropCounter_;
+    HomeCounter homeCounter_;
     XpGiver xpGiver_;
+    PointGiver pointGiver_;
+    std::function<void(const std::string&)> teacher_;
     ErrandSystem* errands_ = nullptr;
+    std::function<bool()> busy_;
     std::vector<Event>* events_ = nullptr;
 };
 

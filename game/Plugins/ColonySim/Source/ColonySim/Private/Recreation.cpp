@@ -1,8 +1,11 @@
 #include "ColonySim/Recreation.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Cover.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Grid.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Protagonist.h"
 #include "ColonySim/Rooms.h"
@@ -21,6 +24,37 @@ float recFloat(const Def& def, const char* path, float fallback) {
 }
 
 }  // namespace
+
+bool fishingWay(const Map& map, CellPos cell, int& dx, int& dy) {
+    constexpr float kDry = 0.05f;    // ours: metres of water one still stands in with dry feet
+    constexpr float kDeep = 0.4f;    // ours: metres of water a fish would swim in
+    const float x = static_cast<float>(cell.x) + 0.5f;
+    const float y = static_cast<float>(cell.y) + 0.5f;
+    if (cell.level != 0 || (!map.hasDeck(cell) && map.waterDepthAt(x, y) > kDry)) {
+        return false;
+    }
+    float best = 0.0f;
+    for (const Dir8 dir : {Dir8::N, Dir8::E, Dir8::S, Dir8::W}) {
+        const Dir8Step st = dir8Step(dir);
+        const float sx = static_cast<float>(st.dx);
+        const float sy = static_cast<float>(st.dy);
+        bool open = true;
+        for (int i = 1; i <= 3 && open; ++i) {
+            const CellPos c{cell.x + st.dx * i, cell.y + st.dy * i, cell.level};
+            open = map.inBounds(c) && !map.hasDeck(c) && map.buildingAt(c) == kNoEntity;
+        }
+        if (!open || map.fixedWaterDepthAt(x + sx * 1.5f, y + sy * 1.5f) <= kDry) {
+            continue;
+        }
+        const float depth = map.fixedWaterDepthAt(x + sx * kFishingFloatM, y + sy * kFishingFloatM);
+        if (depth >= kDeep && depth > best) {
+            best = depth;
+            dx = st.dx;
+            dy = st.dy;
+        }
+    }
+    return best > 0.0f;
+}
 
 float Joy::toleranceOf(const std::string& kind) const {
     for (const JoyTolerance& t : tolerance) {
@@ -132,6 +166,9 @@ RecreationRules RecreationRules::read(const DefDatabase& defs) {
         a.onBuilding = def.flag("onBuilding");
         a.openSky = def.flag("openSky");
         a.chairs = def.flag("chairs");
+        a.waterside = def.flag("waterside");
+        a.swims = def.flag("swims");
+        a.exerts = def.flag("exerts");
         a.reach = std::max(1, static_cast<int>(def.integer("reach", 1)));
         if (a.building.empty() && a.buildingFlag.empty() && !a.outdoors && !a.chairs) {
             continue;  // needs a place

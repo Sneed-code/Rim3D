@@ -307,12 +307,20 @@ TEST_CASE("Other maps: a map is kept, so what was left there is there on the nex
     const int tile = otherMapVisit(sim, pawns, {otherMapMeals(sim)});
     OTHERMAP_REQUIRE(tile >= 0);
     const Sim* first = sim.otherMap(tile);
-    const auto mealsOn = [](const Sim& map) {
+    // Only the meals they brought: whoever walks off may come upon an old bunker, and it has meals of its own.
+    std::vector<Entity> brought;
+    for (const auto [e, thing, pos, stack] : first->things().registry().view<const Thing, const Position, const StackCount>().each()) {
+        (void)pos;
+        (void)stack;
+        if (first->defs().get(thing.def).defName() == "MealSurvivalPack") {
+            brought.push_back(e);
+        }
+    }
+    const auto mealsOn = [&brought](const Sim& map) {
+        const entt::registry& reg = map.things().registry();
         int count = 0;
-        for (const auto [e, thing, pos, stack] : map.things().registry().view<const Thing, const Position, const StackCount>().each()) {
-            (void)e;
-            (void)pos;
-            count += map.defs().get(thing.def).defName() == "MealSurvivalPack" ? stack.count : 0;
+        for (const Entity e : brought) {
+            count += reg.valid(e) && reg.all_of<Position, StackCount>(e) ? reg.get<StackCount>(e).count : 0;
         }
         return count;
     };
@@ -408,7 +416,13 @@ TEST_CASE("Other maps: saves during and after a visit load to the same game, and
     sim.submit(leave);
     OTHERMAP_REQUIRE(otherMapStepUntil(sim, EventType::OtherMapLeft, kSecondsPerDay));
     fork("on the way home from it");
-    OTHERMAP_REQUIRE(otherMapStepUntil(sim, EventType::CaravanEntered, 3 * kSecondsPerDay));
+    if (!sim.caravans().caravans().empty()) {  // a short way home: it may have come in during that hour
+        OTHERMAP_REQUIRE(otherMapStepUntil(sim, EventType::CaravanEntered, 3 * kSecondsPerDay));
+    }
+    for (const Entity pawn : pawns) {
+        CHECK(sim.things().registry().valid(pawn));
+        CHECK(sim.things().spawned(pawn));
+    }
     fork("home again");
     // Played again from its commands, the game is the same.
     Replay read;

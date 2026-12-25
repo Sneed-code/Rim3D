@@ -39,6 +39,9 @@ inline constexpr float MakeHumanPuffWaistNoneCm = 116.0f;
  *  2026-12-06, a heavy-set woman's hips and seat). -10000 (the default) draws it all. */
 inline constexpr int32 MakeHumanGarmentTuckIndex = 7;
 inline constexpr float MakeHumanGarmentNoTuck = -10000.0f;
+/** Custom primitive data on a garment at 9: how it tears (goreshape::TearKind: 1 woven, 2 knitted, 3 leather, 4 plate;
+ *  FSimWornPiece::Tear). 0 (the default): not a garment. No material reads it: the gore does, off whatever mesh it cuts. */
+inline constexpr int32 MakeHumanGarmentTearIndex = 9;
 /** How far below the trousers' top edge a tucked top still goes (cm), so no skin shows between them. */
 inline constexpr float MakeHumanTuckOverlapCm = 3.0f;
 /** Custom primitive data on a MakeHuman body: the cover bits of the garments worn (low 16 at 30, high 16 at 31); the skin
@@ -51,6 +54,14 @@ inline constexpr int32 MakeHumanCrotchCoverBit = 31;
  *  (left arm 27, right arm 28, left leg 29, right leg 30), hidden under a wooden, prosthetic or mechanical limb. */
 inline constexpr int32 MakeHumanLimbCoverBit = 27;
 inline FString MakeHumanCoverTextureName(const FString& Base) { return TEXT("T_MHG_") + Base + TEXT("_Cover"); }
+
+/** Worn suits (docs/design/suit-body.md, `visual.suit`): skinned plate and cloth on the creator's skeleton, one set for every
+ *  base (the SuitArt commandlet makes them from assets/raw/suits). Not under MakeHumanFolder, which its own importer empties. */
+inline const TCHAR* const MakeHumanSuitFolder = TEXT("/Game/Rim3D/Generated/Suits");
+inline FString MakeHumanSuitName(const FString& Piece) { return TEXT("SK_Suit_") + Piece; }
+/** The base whose skeleton the suits are made on, and the morph that gives the thin suits a woman's shape. */
+inline const TCHAR* const MakeHumanSuitBase = TEXT("CreatorMale");
+inline const TCHAR* const MakeHumanSuitWomanMorph = TEXT("Womens");
 
 /** "/Game/.../Name.Name" in a folder. */
 inline FString MakeHumanAssetPath(const TCHAR* Folder, const FString& Name)

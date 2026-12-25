@@ -4,8 +4,10 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Movement.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
@@ -72,10 +74,12 @@ TEST_CASE("Talents: the defs load and XP turns into points") {
     Sim sim = talSim();
     const TalentSystem& talents = sim.talents();
     TAL_REQUIRE(talents.rules().present);
-    CHECK(talents.talents().size() == 21);
+    CHECK(talents.talents().size() == 36);
     CHECK(talents.xpForPoints(0) == 0);
     CHECK(talents.xpForPoints(1) == 100);
-    CHECK(talents.xpForPoints(2) == 225);  // 100 + 125
+    CHECK(talents.xpForPoints(2) == 200);  // sneed 2026-12-23: always 100 a level
+    CHECK(talents.xpForPoints(99) == 9900);
+    CHECK(talents.rules().maxPoints == 99);
 
     const Entity hero = talPawn(sim, CellPos{10, 10, 0}, true);
     const Entity other = talPawn(sim, CellPos{12, 10, 0}, false);
@@ -91,7 +95,7 @@ TEST_CASE("Talents: the defs load and XP turns into points") {
         return e.type == EventType::TalentPoint && e.thing == hero && e.amount == doctest::Approx(1.0f);
     });
     CHECK(sawPoint);
-    sim.submit(AddTalentXpCommand{hero, 125});
+    sim.submit(AddTalentXpCommand{hero, 100});
     sim.step();
     CHECK(sim.talents().pointsEarned(hero) == 2);
     CHECK(sim.talents().state(other) == nullptr);
@@ -110,13 +114,30 @@ TEST_CASE("Talents: every talent hangs in one of the four trees, under talents o
         CHECK(!tree.description.empty());
         CHECK(std::any_of(talents.talents().begin(), talents.talents().end(), [&](const TalentDef& t) { return t.tree == tree.name; }));
     }
-    // Only stats a system asks for, and (sneed) only fighting for now.
-    const std::vector<std::string> fighting = {"aimSpread", "reloadTime", "damageTaken", "moveSpeed", "meleeDamage",
-                                               "healSpeed", "fireCooldown", "rangedDamage", "recoil", "blastDamage"};
+    // Only stats a system asks for.
+    const std::vector<std::string> known = {"aimSpread", "swapTime", "damageTaken", "moveSpeed", "meleeDamage", "healSpeed", "fireCooldown",
+                                               "rangedDamage", "recoil", "blastDamage", "staminaRegen", "openingShot", "moveCooldown",
+                                               "workSpeed", "carryCapacity", "jumpHeight", "fallSafe", "badEffects", "poise", "darkVision", "magazine", "armorPiercing"};
+    const auto isKnown = [&](const std::string& stat) { return std::find(known.begin(), known.end(), stat) != known.end(); };
+    for (const TalentRules::Tree& tree : talents.rules().trees) {
+        CAPTURE(tree.name);
+        CHECK(std::count_if(talents.talents().begin(), talents.talents().end(), [&](const TalentDef& t) { return t.tree == tree.name && t.isMove; }) == 1);
+    }
     for (const TalentDef& t : talents.talents()) {
         CAPTURE(t.defName);
         CHECK(std::any_of(talents.rules().trees.begin(), talents.rules().trees.end(), [&](const TalentRules::Tree& tree) { return tree.name == t.tree; }));
-        CHECK(std::find(fighting.begin(), fighting.end(), t.stat) != fighting.end());
+        if (t.isMove) {
+            CHECK(TalentMove::at(t.move.cooldown, 1) > TalentMove::at(t.move.seconds, 1));
+            CHECK(std::all_of(t.move.stats.begin(), t.move.stats.end(), [&](const auto& stat) { return isKnown(stat.first); }));
+            CHECK(sim.defs().find("SoundCues", sim.defs().get(t.def).text("move.sound")) != nullptr);
+        } else {
+            CHECK(!t.stats.empty());
+            for (const auto& stat : t.stats) {
+                CAPTURE(stat.first);
+                CHECK(isKnown(stat.first));
+                CHECK(stat.second != 0.0);
+            }
+        }
         for (const auto& need : t.needs) {
             const TalentDef* up = talents.find(need.first);
             TAL_REQUIRE(up != nullptr);
@@ -133,8 +154,8 @@ TEST_CASE("Talents: spending points follows cost, requirements and top rank") {
     sim.step();
     CHECK(talLastFailure(sim).find("not enough") != std::string::npos);
 
-    // 100 + 125 + 150 + 175 + 200 = 750 XP is five points.
-    sim.submit(AddTalentXpCommand{hero, 750});
+    // 100 XP a point: 500 is five.
+    sim.submit(AddTalentXpCommand{hero, 500});
     sim.submit(SpendTalentPointCommand{hero, "NoSuchTalent"});
     sim.step();
     CHECK(talLastFailure(sim) == "no talent 'NoSuchTalent'");
@@ -178,7 +199,7 @@ TEST_CASE("Talents: ranks change the stats the systems ask for") {
 
     sim.submit(AddTalentXpCommand{hero, 100000});
     sim.step();
-    for (const char* name : {"SteadyAim", "SteadyAim", "Focus", "HeavyHands", "HeavyHands", "HotLoads", "RecoilBrace", "RecoilBrace", "ShapedCharges", "FastHealing"}) {
+    for (const char* name : {"SteadyAim", "SteadyAim", "HeavyHands", "HeavyHands", "HotLoads", "RecoilBrace", "RecoilBrace", "ShapedCharges", "FastHealing"}) {
         sim.submit(SpendTalentPointCommand{hero, name});
     }
     sim.step();
@@ -188,7 +209,6 @@ TEST_CASE("Talents: ranks change the stats the systems ask for") {
     CHECK(sim.talents().statFactor(hero, "recoil") == doctest::Approx(0.84));
     CHECK(sim.talents().statFactor(hero, "blastDamage") == doctest::Approx(1.10));
     CHECK(sim.talents().statFactor(hero, "healSpeed") == doctest::Approx(1.20));
-    CHECK(sim.talents().statFactor(hero, "fireCooldown") == doctest::Approx(0.96));
     CHECK(sim.combat().traitMeleeDamage(hero) == doctest::Approx(melee * 1.16f));
     // Everyone else is unchanged.
     CHECK(sim.talents().statFactor(other, "aimSpread") == doctest::Approx(1.0));
@@ -237,7 +257,7 @@ TEST_CASE("Talents: hits hurt her less and her zones heal faster") {
     CHECK(talented.healed > plain.healed * 1.5f);
 }
 
-TEST_CASE("Talents: finished jobs give the protagonist XP, other pawns none") {
+TEST_CASE("Talents: finished jobs give no XP for now") {
     Sim sim = talSim();
     const Entity hero = talPawn(sim, CellPos{10, 10, 0}, true);
     const Entity other = talPawn(sim, CellPos{12, 10, 0}, false);
@@ -256,12 +276,12 @@ TEST_CASE("Talents: finished jobs give the protagonist XP, other pawns none") {
     events.push_back(failed);
     std::vector<Event> out;
     sim.talents().awardJobXp(events, 0, out);
-    TAL_REQUIRE(sim.talents().state(hero) != nullptr);
-    CHECK(sim.talents().state(hero)->xp == 6);
+    // sneed 2026-12-23: quests give XP for now, work gives none (TalentRules.json jobXp is empty, there for later).
+    CHECK(sim.talents().state(hero) == nullptr);
     CHECK(sim.talents().state(other) == nullptr);
 }
 
-TEST_CASE("Talents: shots and melee hits give the protagonist XP, reload and move talents work") {
+TEST_CASE("Talents: shots and melee hits give no XP for now, swap and move talents work") {
     Sim sim = talSim();
     const Entity hero = talPawn(sim, CellPos{10, 10, 0}, true);
     const Entity other = talPawn(sim, CellPos{12, 10, 0}, false);
@@ -282,8 +302,7 @@ TEST_CASE("Talents: shots and melee hits give the protagonist XP, reload and mov
     }
     std::vector<Event> out;
     sim.talents().awardJobXp(events, 0, out);
-    TAL_REQUIRE(sim.talents().state(hero) != nullptr);
-    CHECK(sim.talents().state(hero)->xp == 3);  // 1 for the shot, 2 for the hit, none for the miss
+    CHECK(sim.talents().state(hero) == nullptr);
     CHECK(sim.talents().state(other) == nullptr);
 
     sim.submit(AddTalentXpCommand{hero, 100000});
@@ -293,8 +312,8 @@ TEST_CASE("Talents: shots and melee hits give the protagonist XP, reload and mov
     }
     sim.step();
     CHECK(talLastFailure(sim).empty());
-    CHECK(sim.talents().statFactor(hero, "reloadTime") == doctest::Approx(0.92));
-    CHECK(sim.talents().statFactor(hero, "moveSpeed") == doctest::Approx(1.06));
+    CHECK(sim.talents().statFactor(hero, "swapTime") == doctest::Approx(0.90));
+    CHECK(sim.talents().statFactor(hero, "moveSpeed") == doctest::Approx(1.04));
     CHECK(sim.talents().statFactor(other, "moveSpeed") == doctest::Approx(1.0));
 }
 
@@ -332,12 +351,251 @@ TEST_CASE("Talents: the state saves, loads and replays the same") {
     sim.writeSnapshot(snapshot);
     TAL_REQUIRE(snapshot.talents.size() == 1);
     CHECK(snapshot.talents[0].xp == 400);
-    CHECK(snapshot.talents[0].pointsFree == 1);  // three points earned, two spent
-    CHECK(snapshot.talents[0].xpForNextPoint == 550);
+    CHECK(snapshot.talents[0].pointsFree == 2);  // four points earned, two spent
+    CHECK(snapshot.talents[0].xpForNextPoint == 500);
     CHECK(snapshot.talents[0].ranks.size() == 2);
-    CHECK(snapshot.talents[0].level == 4);  // level 1 plus three points
+    CHECK(snapshot.talents[0].level == 5);  // level 1 plus four points
+    CHECK(snapshot.talents[0].traitPoints == 4);
+    CHECK(snapshot.talents[0].hpFactor == doctest::Approx(1.08f));
+    CHECK(snapshot.talents[0].chargedJump == doctest::Approx(1.0f));
+    CHECK(!snapshot.talents[0].darkVision);
     CHECK(snapshot.talents[0].maxLevel == sim.talents().rules().maxPoints + 1);
-    CHECK(snapshot.talents[0].xpForThisLevel == sim.talents().xpForPoints(3));
+    CHECK(snapshot.talents[0].xpForThisLevel == sim.talents().xpForPoints(4));
+}
+
+namespace {
+
+// A protagonist with plenty of points, spent on these.
+Entity talHero(Sim& sim, CellPos cell, std::initializer_list<const char*> bought) {
+    const Entity hero = talPawn(sim, cell, true);
+    sim.talents().setStoryGate([](const std::string&) { return true; });
+    sim.submit(AddTalentXpCommand{hero, 100000});
+    sim.step();
+    for (const char* name : bought) {
+        sim.submit(SpendTalentPointCommand{hero, name});
+    }
+    sim.step();
+    CHECK(talLastFailure(sim) == "");
+    return hero;
+}
+
+Entity talEnemy(Sim& sim, const char* def, CellPos cell) {
+    const Entity e = sim.things().spawn(def, cell);
+    sim.things().registry().emplace_or_replace<Faction>(e, Faction{static_cast<FactionId>(2)});
+    return e;
+}
+
+bool talSaw(const Sim& sim, EventType type) {
+    return std::any_of(sim.events().begin(), sim.events().end(), [&](const Event& e) { return e.type == type; });
+}
+
+}  // namespace
+
+TEST_CASE("Talents: a move needs ranks in its tree, works for its time and comes back") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{10, 10, 0}, {"SteadyAim", "SteadyAim", "HotLoads", "HotLoads", "HotLoads"});
+    sim.submit(SpendTalentPointCommand{hero, "Overclock"});
+    sim.step();
+    CHECK(talLastFailure(sim).find("3 ranks in its tree") != std::string::npos);
+    sim.submit(UseTalentMoveCommand{hero, "Overclock"});
+    sim.step();
+    CHECK(talLastFailure(sim) == "you haven't learned overclock");
+    sim.submit(UseTalentMoveCommand{hero, "SteadyAim"});
+    sim.step();
+    CHECK(talLastFailure(sim).find("no talent move") != std::string::npos);
+
+    sim.submit(SpendTalentPointCommand{hero, "SteadyAim"});
+    sim.submit(SpendTalentPointCommand{hero, "Overclock"});
+    sim.step();
+    CHECK(sim.talents().rank(hero, "Overclock") == 1);
+    CHECK(sim.talents().statFactor(hero, "fireCooldown") == doctest::Approx(1.0));
+
+    sim.submit(UseTalentMoveCommand{hero, "Overclock"});
+    sim.step();
+    CHECK(talSaw(sim, EventType::TalentMoveUsed));
+    CHECK(sim.talents().statFactor(hero, "fireCooldown") == doctest::Approx(0.75));
+    CHECK(sim.talents().statFactor(hero, "aimSpread") == doctest::Approx(1.0 - 0.18 - 0.30));
+    Snapshot snapshot;
+    sim.writeSnapshot(snapshot);
+    TAL_REQUIRE(snapshot.talents.size() == 1 && snapshot.talents[0].moves.size() == 1);
+    CHECK(snapshot.talents[0].moves[0].activeFor == doctest::Approx(8.0f));
+    CHECK(snapshot.talents[0].moves[0].activeLeft == doctest::Approx(8.0f).epsilon(0.01));
+    CHECK(snapshot.talents[0].moves[0].cooldownFor == doctest::Approx(60.0f));
+
+    sim.submit(UseTalentMoveCommand{hero, "Overclock"});
+    sim.step();
+    CHECK(talLastFailure(sim) == "overclock isn't ready yet");
+    sim.stepMany(8 * 30);
+    CHECK(sim.talents().statFactor(hero, "fireCooldown") == doctest::Approx(1.0));
+    sim.stepMany(52 * 30);
+    CHECK(sim.talents().state(hero)->moves.empty());
+    sim.submit(UseTalentMoveCommand{hero, "Overclock"});
+    sim.step();
+    CHECK(talLastFailure(sim).empty());
+}
+
+TEST_CASE("Talents: some count only after a kill, standing still or badly hurt") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{10, 10, 0}, {"SteadyAim", "SteadyAim", "SteadyAim", "DeadEye", "HotStreak", "HotStreak",
+                                                         "Focus", "Focus", "Focus", "SlowedTime"});
+    const auto factor = [&](const char* stat) { return sim.talents().statFactor(hero, stat); };
+    // Standing still for a second.
+    sim.stepMany(40);
+    CHECK(factor("rangedDamage") == doctest::Approx(1.15));
+    sim.things().registry().get<Position>(hero).x += 0.2f;
+    sim.step();
+    CHECK(factor("rangedDamage") == doctest::Approx(1.0));
+
+    // After killing an enemy, for six seconds.
+    CHECK(factor("fireCooldown") == doctest::Approx(1.0));
+    sim.talents().noteKill(hero);
+    CHECK(factor("fireCooldown") == doctest::Approx(0.8));
+    sim.stepMany(6 * 30);
+    CHECK(factor("fireCooldown") == doctest::Approx(1.0));
+
+    // Badly hurt: her worst zone under half.
+    CHECK(factor("damageTaken") == doctest::Approx(1.0));
+    const DefId blunt = sim.defs().idOf("DamageTypes", "Blunt");
+    const int leg = sim.combat().hitboxPart(hero, "left leg");
+    const int torso = sim.combat().hitboxPart(hero, "torso");
+    const int part = leg >= 0 ? leg : torso;
+    const Health& health = sim.things().registry().get<Health>(hero);
+    for (int i = 0; i < 100 && *std::min_element(health.zones.begin(), health.zones.end()) >= 0.5f; ++i) {
+        sim.health().applyHit(hero, blunt, 2.0f, part);
+    }
+    sim.step();
+    CHECK(!health.dead);
+    CHECK(factor("damageTaken") == doctest::Approx(0.9));
+}
+
+TEST_CASE("Talents: killing an enemy starts the streak, through the kill feed") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{10, 10, 0}, {"SteadyAim", "SteadyAim", "SteadyAim", "DeadEye", "HotStreak"});
+    const Entity foe = talEnemy(sim, "Human", CellPos{12, 10, 0});
+    sim.combat().noteHurt(foe, hero);
+    sim.submit(DamagePawnCommand{foe, "Bullet", 500.0f, 0});
+    sim.step();
+    CHECK(talSaw(sim, EventType::PawnDied));
+    CHECK(sim.talents().statFactor(hero, "fireCooldown") == doctest::Approx(0.9));
+}
+
+TEST_CASE("Talents: the adrenal surge mends wounds, the field barrier swallows hits") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{10, 10, 0}, {"FleetFoot", "FleetFoot", "FleetFoot", "AdrenalSurge",
+                                                         "HotLoads", "HotLoads", "HotLoads", "FieldBarrier"});
+    const DefId blunt = sim.defs().idOf("DamageTypes", "Blunt");
+    const int torso = sim.combat().hitboxPart(hero, "torso");
+    const auto hurt = [&] {
+        float sum = 0.0f;
+        for (const Injury& injury : sim.things().registry().get<Health>(hero).injuries) sum += injury.severity;
+        return sum;
+    };
+    CHECK(sim.health().applyHit(hero, blunt, 12.0f, torso));
+    const float before = hurt();
+    sim.submit(UseTalentMoveCommand{hero, "AdrenalSurge"});
+    sim.step();
+    CHECK(hurt() == doctest::Approx(before * 0.75f).epsilon(0.02));
+    CHECK(sim.talents().statFactor(hero, "meleeDamage") == doctest::Approx(1.2));
+
+    sim.submit(UseTalentMoveCommand{hero, "FieldBarrier"});
+    sim.step();
+    CHECK(sim.talents().barrierFull(hero) == doctest::Approx(60.0f));
+    const float then = hurt();
+    CHECK(!sim.health().applyHit(hero, blunt, 40.0f, torso));
+    CHECK(hurt() == doctest::Approx(then));
+    CHECK(sim.health().applyHit(hero, blunt, 25.0f, torso));  // 20 left to swallow
+    CHECK(hurt() == doctest::Approx(then + 5.0f).epsilon(0.05));
+    CHECK(sim.talents().barrierFull(hero) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("Talents: the barrier ends with its time") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{10, 10, 0}, {"HotLoads", "HotLoads", "HotLoads", "FieldBarrier"});
+    sim.submit(UseTalentMoveCommand{hero, "FieldBarrier"});
+    sim.stepMany(9 * 30);
+    CHECK(sim.talents().state(hero)->barrier == doctest::Approx(60.0f));
+    sim.stepMany(2 * 30);
+    CHECK(sim.talents().state(hero)->barrier == doctest::Approx(0.0f));
+}
+
+TEST_CASE("Talents: the force wave throws down enemies in reach and in sight, and nobody else") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{20, 20, 0}, {"Focus", "Focus", "Focus", "ForceWave"});
+    const Entity nearFoe = talEnemy(sim, "Human", CellPos{23, 20, 0});
+    const Entity farFoe = talEnemy(sim, "Human", CellPos{29, 20, 0});
+    const Entity hidden = talEnemy(sim, "Human", CellPos{20, 23, 0});
+    for (int x = 17; x <= 23; ++x) {
+        sim.things().spawn("Wall", CellPos{x, 22, 0});
+    }
+    const Entity friendly = talPawn(sim, CellPos{20, 18, 0}, false);
+    sim.submit(UseTalentMoveCommand{hero, "ForceWave"});
+    sim.step();
+    CHECK(talLastFailure(sim).empty());
+    CHECK(sim.combat().knockedDownFor(nearFoe) > 0);
+    CHECK(sim.combat().knockedDownFor(farFoe) == 0);
+    CHECK(sim.combat().knockedDownFor(hidden) == 0);
+    CHECK(sim.combat().knockedDownFor(friendly) == 0);
+    CHECK(sim.combat().knockedDownFor(hero) == 0);
+}
+
+TEST_CASE("Talents: the force wave stuns a machine that can't be thrown down") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{20, 20, 0}, {"Focus", "Focus", "Focus", "ForceWave"});
+    const Entity machine = talEnemy(sim, "Mech_Centipede", CellPos{23, 20, 0});
+    TAL_REQUIRE(machine != kNoEntity);
+    sim.submit(UseTalentMoveCommand{hero, "ForceWave"});
+    sim.step();
+    CHECK(((sim.things().registry().all_of<Stunned>(machine)) || sim.combat().knockedDownFor(machine) > 0));
+}
+
+TEST_CASE("Talents: clear mind brings moves back sooner, quick hands swap weapons sooner") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{10, 10, 0}, {"Focus", "Focus", "Focus", "SlowedTime", "ClearMind", "ClearMind", "ForceWave",
+                                                         "QuickHands", "QuickHands", "QuickHands", "QuickHands", "QuickHands"});
+    sim.submit(UseTalentMoveCommand{hero, "ForceWave"});
+    sim.step();
+    CHECK(sim.talents().state(hero)->moves.at("ForceWave").cooldownFrom == 45 * 30 * 8 / 10);
+
+    const auto swapSteps = [&](Entity pawn) {
+        CHECK(sim.combat().carryWeapon(pawn, sim.things().make(sim.defs().idOf("Things", "Gun_Revolver"))));
+        CHECK(sim.combat().carryWeapon(pawn, sim.things().make(sim.defs().idOf("Things", "Gun_AssaultRifle"))));
+        std::string why;
+        CHECK(sim.combat().switchWeapon(pawn, WeaponSlot::Primary, &why));
+        CHECK(why == "");
+        return sim.combat().switchStepsLeft(pawn);
+    };
+    const Entity other = talPawn(sim, CellPos{14, 10, 0}, false);
+    const int plain = swapSteps(other);
+    const int quick = swapSteps(hero);
+    CHECK(plain > 0);
+    CHECK(static_cast<double>(quick) == doctest::Approx(plain * 0.5).epsilon(0.1));
+}
+
+TEST_CASE("Talents: a game saved in the middle of moves goes on the same") {
+    Sim sim = talSim();
+    const Entity hero = talHero(sim, CellPos{10, 10, 0}, {"HotLoads", "HotLoads", "HotLoads", "FieldBarrier", "SteadyAim", "SteadyAim", "SteadyAim", "Overclock"});
+    sim.submit(UseTalentMoveCommand{hero, "FieldBarrier"});
+    sim.submit(UseTalentMoveCommand{hero, "Overclock"});
+    sim.stepMany(30);
+    sim.talents().noteKill(hero);
+    sim.health().applyHit(hero, sim.defs().idOf("DamageTypes", "Blunt"), 10.0f, sim.combat().hitboxPart(hero, "torso"));
+    const std::vector<uint8_t> bytes = saveSim(sim);
+    SaveLoadResult loaded = loadSim(bytes, talDefs());
+    TAL_REQUIRE(loaded.sim != nullptr);
+    Sim& copy = *loaded.sim;
+    CHECK(copy.stateHash() == sim.stateHash());
+    CHECK(saveSim(copy) == bytes);
+    CHECK(copy.talents().state(hero)->barrier == doctest::Approx(50.0f));
+    CHECK(copy.talents().state(hero)->killLeft == sim.talents().rules().killSteps);
+    sim.stepMany(400);
+    copy.stepMany(400);
+    CHECK(copy.stateHash() == sim.stateHash());
+
+    const Replay recorded = recordReplay(sim);
+    Replay reread;
+    std::string error;
+    TAL_REQUIRE(readReplay(writeReplay(recorded), reread, error));
+    CHECK(writeReplay(reread) == writeReplay(recorded));
 }
 
 TEST_CASE("Talents: a protagonist who has earned nothing yet is level 1 in the snapshot") {

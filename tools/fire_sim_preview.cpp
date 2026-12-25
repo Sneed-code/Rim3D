@@ -1,7 +1,7 @@
 // Runs the fire simulation (game/Source/Rim3DEditor/FireSim.h) without Unreal, so the cloud can look at it.
 //   g++ -O2 -std=c++20 -pthread -I game/Source/Rim3DEditor tools/fire_sim_preview.cpp -o build/fire_sim_preview
 //   ./build/fire_sim_preview out_dir [size]
-// Writes flame.rgba and fireball.rgba (raw 8-bit RGBA: Heat Light Depth Opacity) for tools/fire_sim_preview.py.
+// Writes flame.rgba, fireball.rgba and jet.rgba (raw 8-bit RGBA: Heat Light Depth Opacity) for tools/fire_sim_preview.py.
 
 #include "FireSim.h"
 
@@ -40,10 +40,10 @@ int main(int Argc, char** Argv)
 	const std::string Dir = Argc > 1 ? Argv[1] : ".";
 	const int Size = Argc > 2 ? std::atoi(Argv[2]) : 1024;
 	const char* Only = Argc > 3 ? Argv[3] : "";
-	for (int K = 0; K < 2; ++K)
+	for (int K = 0; K < 3; ++K)
 	{
-		const firesim::Scene What = K == 0 ? firesim::Scene::Flame : firesim::Scene::Fireball;
-		const std::string Name = K == 0 ? "flame" : "fireball";
+		const firesim::Scene What = K == 0 ? firesim::Scene::Flame : (K == 1 ? firesim::Scene::Fireball : firesim::Scene::Jet);
+		const std::string Name = K == 0 ? "flame" : (K == 1 ? "fireball" : "jet");
 		if (Only[0] && Name != Only)
 		{
 			continue;

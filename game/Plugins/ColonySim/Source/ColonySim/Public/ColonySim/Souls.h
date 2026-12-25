@@ -145,6 +145,12 @@ struct SoulsMoveset {
     // lightSpeed times faster on top of the moveset's speed.
     float lightAdvance = -1.0f;
     float lightSpeed = 1.0f;
+    // How far beyond the hands its blows land (a spear's point is well ahead of them); below 0 SoulsRules blowRoom.
+    float blowRoom = -1.0f;
+    // Its blows' push on the body they meet, times the kind's (a fist drives nobody back as far as a sword).
+    float push = 1.0f;
+    // The last blow of a string drives back this many times as far, out of the way of a weapon held out in the stance.
+    float stringLastPush = 1.0f;
     // sneed 2026-12-02 ("there's a full motion of attack then it seamlessly moves into the next strike, which takes time
     // and adds to delay"): a string's next blow starts this share of the way into the last blow's recovery (1: only once
     // its follow-through has played to the end; below 0: SoulsRules chainShare). Blows cut from one long clip then play
@@ -219,6 +225,14 @@ struct SoulsRules {
     // the player's own walk stops at that distance (fightRoomClear). Critical attacks (the impale, a backstab, a stab at
     // one on the ground) and finishers go in closer.
     float fightRoom = 0.9f;
+    // A blow is struck with the weapon, not with the fists inside the body (docs/design/melee-feet.md "Room for the blow"):
+    // an attacker steps in until the struck body is this far beyond where its clip has the hands at the hit, never nearer
+    // than its room and never past its reach (less idealInset).
+    float blowRoom = 0.45f;
+    // A body staggered by a blow that leaves the weapon lying low before the attacker reels back clear of it: this far
+    // beyond its room (its own feet), in strides at most pushClearMost times as long.
+    float pushClearRoom = 0.5f;
+    float pushClearMost = 1.4f;
     float fightPushPerStep = 0.025f;
     // Charging a heavy (holding the button): it holds at chargeShare of its wind-up, for up to maxChargeSteps; held
     // at least minChargeSteps it is a charged heavy.
@@ -273,6 +287,9 @@ struct SoulsRules {
     // or jerks, until it stands right for the blow; after the blow it slows the same way.
     float lungeTopSpeed = 6.0f;
     float lungeAccel = 14.0f;
+    // It brakes this hard into the blow (m/s^2): at lungeAccel the last steps crept up and the blow fell short.
+    float lungeBrake = 24.0f;
+    float lungeStop = 40.0f;  // and this hard at most, pressed too near to have the room
     // At a target running off (sneed 2026-12-02: "they are to keep running into me as I run backwards"), the lunge goes up
     // to lungeCatchSpeed faster than the target, at most lungeMaxSpeed (a sprint), and keeps pace with it after the line is
     // fixed, so the blow lands on a backpedalling player instead of falling short.
@@ -297,11 +314,20 @@ struct SoulsRules {
     // fighting room (a bigger body stops it there: no clipping into it), never into a wall or a trunk. Nothing is
     // advanced at a body on the ground, a corpse or a tree; a swing at nothing still steps.
     float advanceStep = 0.6f;
+    // Footwork on planted feet (docs/design/melee-feet.md): a step added to a blow, or a body driven back by one, keeps the
+    // clip's whole body, and the drawing side holds each planted foot and steps it. False: walking legs under the clip's
+    // upper body, as before. A running lunge always keeps its run.
+    bool plantedFootwork = true;
     float advanceShare = 0.4f;
     // A body hit (or whose guard was hit) is driven back the kind's `push` steps over shoveSteps, eased, if its body size
     // is at most pushMaxBodySize (a person or something of a person's size); a bigger one doesn't move.
     float pushMaxBodySize = 1.6f;
     int shoveSteps = 9;
+    // By weight (docs/design/insect-motion.md "Hits"): the push times the root of the attacker's weight over the struck one's
+    // (kg), at most this many times more or less; near equals keep it as it is. One at least pushBigRatio times as heavy
+    // moves a body over pushMaxBodySize too.
+    float pushWeightMost = 1.8f;
+    float pushBigRatio = 2.0f;
     // The thrust: the attacker lunges up to thrustLunge metres (its clip's own step included) toward its target, stopping
     // thrustRoom off it. It drives the target back thrustPushBase metres plus thrustPushPerMetre for each metre the lunge
     // closed (at most thrustPushMax). Closed less than thrustDragFrom (it started close): a quick shove that throws the

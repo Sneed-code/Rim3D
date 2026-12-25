@@ -1,0 +1,41 @@
+[
+  {
+    "defName": "ClothRules", "source": "ours (docs/design/cloth.md): how every loose cloth hangs, folds and blows. Fabrics from textile tables: weight kg/m2, bend N m, shear and stretch N/m, air 1 dense to 0.5 net, soak kg water per kg, crease 0 to 1, tear N/m.",
+    "fabrics": [
+      { "name": "cotton",  "weight": 0.16, "bend": 0.00006, "shear": 45,  "stretch": 16000, "air": 0.4,  "soak": 1.1, "crease": 0.55, "tear": 700 },
+      { "name": "laundry", "weight": 0.32, "bend": 0.0001,  "shear": 50,  "stretch": 20000, "air": 0.42, "soak": 1.0, "crease": 0.7,  "tear": 700 },
+      { "name": "linen",   "weight": 0.22, "bend": 0.00012, "shear": 55,  "stretch": 22000, "air": 0.5, "soak": 1.0, "crease": 0.8,  "tear": 900 },
+      { "name": "nylon",   "weight": 0.11, "bend": 0.00004, "shear": 70,  "stretch": 18000, "air": 1.0,  "soak": 0.2, "crease": 0.45, "tear": 1200 },
+      { "name": "wool",    "weight": 0.42, "bend": 0.00035, "shear": 60,  "stretch": 20000, "air": 0.6, "soak": 1.4, "crease": 0.15, "tear": 900 },
+      { "name": "canvas",  "weight": 0.40, "bend": 0.0011,  "shear": 220, "stretch": 40000, "air": 0.8,  "soak": 0.6, "crease": 0.5,  "tear": 2400 },
+      { "name": "sail",    "weight": 0.17, "bend": 0.00025, "shear": 140, "stretch": 30000, "air": 0.8,  "soak": 0.2, "crease": 0.5,  "tear": 1500 },
+      { "name": "parachute", "weight": 0.045, "bend": 0.00003, "shear": 40, "stretch": 9000, "air": 0.9, "soak": 0.3, "crease": 0.35, "tear": 1000 },
+      { "name": "tarp",    "weight": 0.19, "bend": 0.0005,  "shear": 260, "stretch": 40000, "air": 0.9,  "soak": 0.1, "crease": 0.85, "tear": 1500 },
+      { "name": "hide",    "weight": 0.90, "bend": 0.0022,  "shear": 160, "stretch": 30000, "air": 0.8,  "soak": 0.5, "crease": 0.25, "tear": 3500 },
+      { "name": "shirting", "weight": 0.15, "bend": 0.00007, "shear": 42, "stretch": 16000, "air": 0.45, "soak": 1.0, "crease": 0.35, "tear": 700 },
+      { "name": "knit",    "weight": 0.24, "bend": 0.00003, "shear": 22,  "stretch": 6000,  "air": 0.35, "soak": 1.4, "crease": 0.05, "tear": 450 },
+      { "name": "leather", "weight": 0.75, "bend": 0.0026,  "shear": 180, "stretch": 32000, "air": 0.9,  "soak": 0.3, "crease": 0.3,  "tear": 3500 }
+    ],
+    "hangs": [
+      { "name": "Flag", "fabric": "nylon", "width": 2.1, "height": 1.3, "lie": "Down", "swivel": true, "mirror": true, "holds": [ { "side": "Left", "every": 0.43 } ],
+        "rips": [ { "down": false, "at": 0.35, "from": 0.86, "to": 1.0 }, { "down": false, "at": 0.8, "from": 0.92, "to": 1.0 } ] },
+      { "name": "Banner", "fabric": "wool", "width": 1.3, "height": 3.4, "lie": "Down", "gather": 0.93, "holds": [ { "side": "Top" } ], "rod": 0.25 },
+      { "name": "BannerPole", "fabric": "wool", "width": 1.3, "height": 3.4, "lie": "Down", "gather": 0.93, "mirror": false, "holds": [ { "side": "Top" } ], "rod": 0.25, "boxes": [ [ 0, 0.165, -1.7 ], [ 0.1, 0.065, 2.2 ] ] },
+      { "name": "BannerWall", "fabric": "wool", "width": 1.3, "height": 3.2, "lie": "Down", "gather": 0.93, "wall": 0.12, "mirror": false, "holds": [ { "side": "Top" } ], "rod": 0.35 },
+      { "name": "BannerTied", "fabric": "linen", "width": 1.4, "height": 3.2, "lie": "Down", "gather": 0.94, "slack": 0.03, "wall": 0.12, "mirror": false, "holds": [ { "side": "Top", "every": 0.23 }, { "side": "Bottom", "every": 0.35 } ] },
+      { "name": "BannerMast", "fabric": "linen", "width": 1.4, "height": 3.5, "lie": "Down", "gather": 0.94, "slack": 0.03, "holds": [ { "side": "Top", "every": 0.23 }, { "side": "Bottom", "every": 0.35 } ] },
+      { "name": "Pennant", "fabric": "cotton", "width": 0.5, "height": 0.45, "lie": "Down", "holds": [ { "side": "Top" } ] },
+      { "name": "Awning", "fabric": "canvas", "width": 2.4, "height": 2.0, "lie": "Out", "drop": 0.55, "slack": 0.025, "valance": 0.1935, "mirror": false, "holds": [ { "side": "Top" }, { "side": "Line", "at": 0.8065 } ], "boxes": [ [ 0, -1.5, -0.59 ], [ 1.3, 0.02, 0.02 ] ] },
+      { "name": "Tarp", "fabric": "tarp", "width": 3.0, "height": 2.6, "lie": "Out", "drop": 0.35, "slack": 0.045, "holds": [ { "side": "Top", "every": 1.5 }, { "side": "Bottom", "every": 3.0 } ],
+        "rips": [ { "down": true, "at": 0.31, "from": 0.9, "to": 1.0 } ] },
+      { "name": "Curtain", "fabric": "cotton", "width": 1.2, "height": 2.2, "lie": "Down", "gather": 0.62, "bulky": true, "holds": [ { "side": "Top" } ] },
+      { "name": "Sheet", "fabric": "cotton", "width": 1.7, "height": 1.4, "lie": "Down", "sag": 0.05, "gather": 0.97, "holds": [ { "side": "Top", "every": 0.57 } ] },
+      { "name": "Garment", "fabric": "laundry", "width": 0.75, "height": 0.9, "lie": "Down", "gather": 0.95, "holds": [ { "side": "Top", "every": 0.36 } ] },
+      { "name": "Flap", "fabric": "canvas", "width": 1.2, "height": 2.0, "lie": "Down", "gather": 0.96, "holds": [ { "side": "Top" }, { "side": "Left", "every": 0.5 } ] },
+      { "name": "Hide", "fabric": "hide", "width": 1.0, "height": 1.2, "lie": "Down", "gather": 0.94, "holds": [ { "side": "Top", "every": 0.25 } ] },
+      { "name": "Cover", "fabric": "tarp", "width": 2.0, "height": 1.8, "lie": "Over", "tie": -0.5, "mirror": false, "bulky": true, "holds": [], "boxes": [ [ 0, 0, -0.42 ], [ 0.55, 0.42, 0.4 ], [ 0.12, 0.1, -0.12 ], [ 0.26, 0.2, 0.12 ], [ 0, 0, -1.83 ], [ 4, 4, 1 ] ] },
+      { "name": "Sail", "fabric": "canvas", "width": 7.6, "height": 11.2, "lie": "Out", "drop": 2.3, "slack": 0.03, "mirror": false, "holds": [ { "side": "Top" }, { "side": "Bottom" }, { "side": "Left", "every": 0.9 }, { "side": "Right", "every": 0.9 } ], "boxes": [ [ 0, -5.48, -1.08 ], [ 4, 0.35, 0.03 ] ] }
+    ],
+    "motion": { "cols": 24, "rows": 32, "frames": 64, "period": 4.0, "strengths": [ 0.15, 0.7, 1.5, 2.5 ] }
+  }
+]

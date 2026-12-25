@@ -1,0 +1,12 @@
+[
+  {
+    "defName": "ThrowRules",
+    "source": "sneed 2026-12-23 (a T-rex that grabs, lifts, shakes and flings a pawn; bodies thrown by physics that bounce off solid things, are hurt by it and get up; the same for being hit by or flung from a vehicle). RimWorld throws nobody about, so every number here is ours; the flight is plain physics and the hurt is that of the fall that ends in the same speed (ParkourRules' hard landing). docs/design/thrown-bodies.md.",
+    "bodyRadius": 0.28, "wallBounce": 0.35, "wallKeep": 0.75, "groundBounce": 0.25, "groundFriction": 0.6,
+    "safeSpeed": 5.0, "hurtBase": 3.0, "hurtPerMetre": 3.0, "hurtMost": 90,
+    "restSteps": 45, "restPerHurt": 1.5, "restMost": 180, "knockSpeed": 3.0,
+    "hitSpeed": 4.0, "give": 0.2, "lift": 0.3, "liftMost": 6.0, "throwSpeed": 2.5, "runDownSteps": 45, "runKg": 150,
+    "riderKeep": 0.9, "riderUp": 2.6, "riderSide": 1.6, "catchKg": 75,
+    "ours": ["everything"]
+  }
+]

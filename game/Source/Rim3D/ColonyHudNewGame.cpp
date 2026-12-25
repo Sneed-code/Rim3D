@@ -10,6 +10,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/PointLight.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -24,13 +25,19 @@
 #include "ColonyHudStyle.h"
 #include "CreatorPeople.h"
 #include "DebugScenes.h"
+#include "GraphicsOptionsSubsystem.h"
+#include "HarpyArt.h"
 #include "HudIcons.h"
+#include "KinArt.h"
 #include "ItemIconTile.h"
 #include "OverseerSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "GraphicsOptionsSubsystem.h"
+#include "RaceArt.h"
 #include "SimSubsystem.h"
+#include "SkinDetailSubsystem.h"
 #include "SkySubsystem.h"
 #include "TerrainSubsystem.h"
 #include "TitleStage.h"
@@ -598,6 +605,11 @@ void UColonyHudSubsystem::ReopenLanding(USimSubsystem& Bridge)
 		MainMenuPage = 1;
 		return;
 	}
+	if (!bNewRandomWorld)
+	{
+		MainMenuPage = 1;  // the start is fixed: nothing to choose on the world map
+		return;
+	}
 	Bridge.ApplyPregameCommands();  // the edits so far are in the colony that may be kept
 	WorldScreen->ReopenNewGame(NewScenarioBiomes(Bridge));
 	bAwaitingLanding = true;
@@ -862,6 +874,11 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 		const float Closeness = 1.0f - FMath::Clamp((PeopleDistance - 70.0f) / 300.0f, 0.0f, 1.0f);
 		const float FocusShare = PeopleFocusForTest > -5.0f ? PeopleFocusForTest : 0.05f + 0.7f * Closeness;
 		Focus = FVector(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, Bounds.Origin.Z + Bounds.BoxExtent.Z * FocusShare);
+		if (!PeopleBoneForTest.IsNone())
+		{
+			Focus = Mesh->GetBoneLocation(PeopleBoneForTest);
+			PeoplePitch = PeopleBonePitchForTest;
+		}
 	}
 	const float Facing = Actor->GetDrawnYaw() + PeopleViewYaw + PeopleOrbit;
 	const FRotator Around(PeoplePitch, Facing + 180.0f, 0.0f);
@@ -1514,8 +1531,10 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 		}
 		ImGui::NewLine();
 		// Difficulty: only the standard one for now, and it is not shown (sneed, 2026-11-21).
-		if (ImGui::CollapsingHeader("World seed and map size"))
+		if (ImGui::CollapsingHeader("Map size and world"))
 		{
+			// The start is the same every game; the seed makes the people, the animals and what happens.
+			ImGui::Checkbox("A random world (choose where you land)", &bNewRandomWorld);
 			ImGui::SetNextItemWidth(160.0f * Scale);
 			ImGui::InputInt("##seed", &NewSeed);
 			NewSeed = FMath::Max(NewSeed, 0);
@@ -1524,7 +1543,7 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 			{
 				NewSeed = FMath::RandRange(1, 999999);
 			}
-			const int32 Sizes[] = {256, 500, 1024};
+			const int32 Sizes[] = {500, 750, 1000};
 			for (const int32 MapSize : Sizes)
 			{
 				if (NgButton(FString::Printf(TEXT("%d m"), MapSize), NewMapSize == MapSize))
@@ -1555,9 +1574,9 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 	const float BackEnd = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
 	NgSteps(0, BackEnd, FooterRight - 260.0f * Scale);
 	ImGui::SameLine(FooterRight - 260.0f * Scale);
-	if ((NgButton(TEXT("Choose landing site"), false, ImVec2(260.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed()) && Picked)
+	if ((NgButton(bNewRandomWorld ? TEXT("Choose landing site") : TEXT("Next"), false, ImVec2(260.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed()) && Picked)
 	{
-		StartNewColony(true);
+		StartNewColony(bNewRandomWorld);
 	}
 	NgEndPanel();
 }
@@ -1939,8 +1958,49 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		}
 	}
 	Slider(TEXT("Height"), TEXT("height"), Look.bFemale ? 0.86f : 0.92f, Look.bFemale ? 1.04f : 1.12f);
-	Slider(TEXT("Thin to heavy"), TEXT("weight"), -0.8f, 0.9f);
-	Slider(TEXT("Soft to muscular"), TEXT("muscle"), -0.7f, 0.8f);
+	Slider(TEXT("Leg length"), TEXT("legLength"), 0.93f, 1.10f);
+	Slider(TEXT("Arm length"), TEXT("armLength"), 0.94f, 1.08f);
+	// The new body builds (docs/design/body-builds.md): one tick for everyone, live, to compare with the old bodies (sneed
+	// 2026-12-23). Unticked, the sliders are the old ones too.
+	bool bBuilds = CreatorPeople::BuildsOn();
+	const TCHAR* const BuildsTip = TEXT("Petite to obese to giant, where fat and muscle sit, and clothes and armour that follow. Untick to see everyone with the old bodies; nothing is lost, tick it again to have them back. Also under Settings, Graphics.");
+	if (ImGui::Checkbox("##bodyBuilds", &bBuilds))
+	{
+		CreatorPeople::SetBuildsOn(bBuilds);
+		if (UGraphicsOptionsSubsystem* Graphics = GEngine ? GEngine->GetEngineSubsystem<UGraphicsOptionsSubsystem>() : nullptr)
+		{
+			Graphics->Save();
+		}
+		bLive = true;
+	}
+	ColonyHud::Tip(BuildsTip);
+	ImGui::SameLine();
+	ImGui::AlignTextToFramePadding();
+	ColonyHud::TextColored(NgStyle::Text, TEXT("NEW BODY BUILDS"));
+	ColonyHud::Tip(BuildsTip);
+	if (bBuilds)
+	{
+		Slider(TEXT("Petite to big-boned"), TEXT("frame"), -1.0f, 1.0f);
+	}
+	Slider(bBuilds ? TEXT("Thin to obese") : TEXT("Thin to heavy"), TEXT("weight"), -0.8f, bBuilds ? 2.0f : 0.9f);
+	Slider(bBuilds ? TEXT("Soft to giant muscles") : TEXT("Soft to muscular"), TEXT("muscle"), -0.7f, bBuilds ? 2.0f : 0.8f);
+	// Where it sits only shows on a body that has some.
+	if (bBuilds && Full.Get(TEXT("weight"), 0.0f) > 0.25f)
+	{
+		Slider(TEXT("Fat on the belly"), TEXT("fatBelly"), -1.0f, 1.0f);
+		Slider(TEXT("Fat on the hips and legs"), TEXT("fatHips"), -1.0f, 1.0f);
+		Slider(TEXT("Fat on the chest and arms"), TEXT("fatUpper"), -1.0f, 1.0f);
+	}
+	if (bBuilds && Full.Get(TEXT("muscle"), 0.0f) > 0.25f)
+	{
+		Slider(TEXT("Muscle: chest and back"), TEXT("muscleTorso"), -1.0f, 1.0f);
+		Slider(TEXT("Muscle: arms"), TEXT("muscleArms"), -1.0f, 1.0f);
+		Slider(TEXT("Muscle: legs"), TEXT("muscleLegs"), -1.0f, 1.0f);
+	}
+	if (bBuilds)
+	{
+		Slider(TEXT("Muscles smooth to cut"), TEXT("definition"), -1.0f, 1.0f);
+	}
 	if (Look.bFemale)
 	{
 		Slider(TEXT("Breasts"), TEXT("breasts"), -0.9f, 0.9f);
@@ -1991,6 +2051,222 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			}
 			const FString FaceKey = CreatorPeople::FaceShapeKey(FaceIndex);
 			Slider(*CreatorPeople::FaceShapeLabel(FaceIndex), *FaceKey, -1.0f, 1.0f);
+		}
+	}
+	// A harpy is this same woman with wings, bird legs and swept ears (docs/design/harpies.md); a Buteos has the wings and her own
+	// feet and ears (docs/design/buteos.md); a Serpentrix's leather ones come with its scales, below. Every slider here still applies.
+	const bool bWinged = Full.Get(TEXT("harpy"), 0.0f) > 0.5f;
+	const bool bLeather = bWinged && Full.Get(HarpyLeatherKey, 0.0f) > 0.5f;
+	if ((Look.bFemale || bLeather) && ImGui::CollapsingHeader("Wings"))
+	{
+		const bool bBirdLegs = bWinged && !bLeather && Full.Get(HarpyLegsKey, 1.0f) > 0.5f;
+		const auto Wings = [&Look, &bLive, &bSend](bool bOn, bool bLegs)
+		{
+			TArray<FString> Own;  // the last kind's settings go: the next has its own
+			for (const FHarpySlider& Part : HarpySliders)
+			{
+				Own.Add(Part.Key);
+			}
+			for (const FHarpyColour& Part : HarpyColours)
+			{
+				for (const TCHAR* Channel : {TEXT("R"), TEXT("G"), TEXT("B")})
+				{
+					Own.Add(FString(Part.Key) + Channel);
+				}
+			}
+			for (const FString& Key : Own)
+			{
+				Look.Values.Remove(Key);
+			}
+			Look.Values.Add(TEXT("harpy"), bOn ? 1.0f : 0.0f);
+			Look.Values.Add(HarpyLegsKey, bLegs ? 1.0f : 0.0f);
+			Look.Values.Add(HarpyLeatherKey, 0.0f);
+			bLive = bSend = true;
+		};
+		if (!bLeather)
+		{
+			if (ImGui::RadioButton("None", !bWinged) && bWinged)
+			{
+				Wings(false, true);
+			}
+			ImGui::SameLine();
+			if (ImGui::RadioButton("Harpy: talons, long ears", bBirdLegs) && !bBirdLegs)
+			{
+				Wings(true, true);
+			}
+			ImGui::SameLine();
+			if (ImGui::RadioButton("Buteos: her own feet", bWinged && !bBirdLegs) && (!bWinged || bBirdLegs))
+			{
+				Wings(true, false);
+			}
+		}
+		if (bWinged)
+		{
+			FHarpyLook Has;
+			Has.bBirdLegs = bBirdLegs;
+			Has.bLeather = bLeather;
+			for (const FHarpySlider& Part : HarpySliders)
+			{
+				if (!HarpyShows(Has, Part.Part))
+				{
+					continue;
+				}
+				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+			}
+			for (const FHarpyColour& Part : HarpyColours)
+			{
+				if (!HarpyShows(Has, Part.Part))
+				{
+					continue;
+				}
+				const FString Prefix(Part.Key);
+				float Colour[3] = {Full.Get(*(Prefix + TEXT("R")), 0.5f), Full.Get(*(Prefix + TEXT("G")), 0.5f), Full.Get(*(Prefix + TEXT("B")), 0.5f)};
+				if (ImGui::ColorEdit3(TCHAR_TO_UTF8(bLeather && Part.LeatherLabel ? Part.LeatherLabel : Part.Label), Colour, ImGuiColorEditFlags_NoInputs))
+				{
+					NgSetColour(Look, Part.Key, Colour);
+					bLive = true;
+				}
+				bSend |= ImGui::IsItemDeactivatedAfterEdit();
+			}
+		}
+	}
+	// A race is this same person with that race's body and colours (docs/design/races.md "The looks"): every slider here still applies.
+	if (ImGui::CollapsingHeader("Race"))
+	{
+		const int32 Now = FMath::Clamp(FMath::RoundToInt(Full.Get(TEXT("race"), 0.0f)), 0, RaceCount - 1);
+		const bool bCat = Full.Get(TEXT("cat"), 0.0f) > 0.5f;
+		const auto Pick = [&Look, &bLive, &bSend, bLeather](int32 Race, bool bAsCat)
+		{
+			Look.Values.Add(TEXT("race"), static_cast<float>(Race));
+			Look.Values.Add(TEXT("cat"), bAsCat ? 1.0f : 0.0f);
+			Look.Values.Add(TEXT("kin"), 0.0f);
+			if (bLeather)
+			{
+				Look.Values.Add(TEXT("harpy"), 0.0f);
+				Look.Values.Add(HarpyLeatherKey, 0.0f);
+			}
+			// The race brings its own of these; the sliders change them again.
+			for (const TCHAR* Key : {TEXT("height"), TEXT("weight"), TEXT("muscle"), TEXT("frame"), TEXT("skinR"), TEXT("skinG"), TEXT("skinB"),
+				TEXT("hairR"), TEXT("hairG"), TEXT("hairB"), TEXT("irisR"), TEXT("irisG"), TEXT("irisB")})
+			{
+				Look.Values.Remove(Key);
+			}
+			bLive = bSend = true;
+		};
+		for (int32 Kind = 0; Kind < RaceCount; ++Kind)
+		{
+			if (Kind % 2 == 1)
+			{
+				ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.5f);
+			}
+			if (ImGui::RadioButton(TCHAR_TO_UTF8(RaceKinds[Kind].Label), Now == Kind && !bCat) && (Now != Kind || bCat))
+			{
+				Pick(Kind, false);
+			}
+		}
+		if (ImGui::RadioButton("Cat ears and tail", bCat) && !bCat)
+		{
+			Pick(0, true);
+		}
+		bool bRaceLooks = CreatorPeople::RaceLooksOn();
+		const TCHAR* const RaceTip = TEXT("Drow, orcoids, impids and the rest with heads, hands, feet, skin, horns and claws of their own. Untick to see every one of them as they were before; nothing is lost. Also under Settings, Graphics.");
+		if (ImGui::Checkbox("##raceLooks", &bRaceLooks))
+		{
+			CreatorPeople::SetRaceLooksOn(bRaceLooks);
+			if (UGraphicsOptionsSubsystem* Graphics = GEngine ? GEngine->GetEngineSubsystem<UGraphicsOptionsSubsystem>() : nullptr)
+			{
+				Graphics->Save();
+			}
+			bLive = true;
+		}
+		ColonyHud::Tip(RaceTip);
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ColonyHud::TextColored(NgStyle::Text, TEXT("NEW RACE LOOKS"));
+		ColonyHud::Tip(RaceTip);
+	}
+	// An animal kin is this same person with an animal's head, paws, coat and tail (docs/design/kin.md): every slider here still applies.
+	if (ImGui::CollapsingHeader("Animal kin"))
+	{
+		const int32 Now = FMath::Clamp(FMath::RoundToInt(Full.Get(TEXT("kin"), 0.0f)), 0, KinCount - 1);
+		const auto Wear = [&Look, &bLive, &bSend](const FKinLook& Coat)
+		{
+			for (const FKinSlider& Part : KinSliders)
+			{
+				Look.Values.Add(Part.Key, Coat.*Part.Value);
+			}
+			for (const FKinColour& Part : KinColours)
+			{
+				const FLinearColor& Value = Coat.*Part.Value;
+				const float Colour[3] = {Value.R, Value.G, Value.B};
+				NgSetColour(Look, Part.Key, Colour);
+			}
+			if (Coat.Kin == KinSerpentrix)
+			{
+				// Its wings, in the colours of its scales.
+				const FHarpyLook Leather = LeatherWingsFor(Coat, Look.Seed);
+				Look.Values.Add(TEXT("harpy"), 1.0f);
+				Look.Values.Add(HarpyLegsKey, 0.0f);
+				Look.Values.Add(HarpyLeatherKey, 1.0f);
+				for (const FHarpyColour& Part : HarpyColours)
+				{
+					const FLinearColor& Value = Leather.*Part.Value;
+					const float Colour[3] = {Value.R, Value.G, Value.B};
+					NgSetColour(Look, Part.Key, Colour);
+				}
+			}
+			bLive = bSend = true;
+		};
+		for (int32 Kind = 0; Kind < KinCount; ++Kind)
+		{
+			if (Kind % 3 != 0)  // three to a line: the names are long
+			{
+				ImGui::SameLine();
+			}
+			if (ImGui::RadioButton(TCHAR_TO_UTF8(Kins[Kind].Label), Now == Kind) && Now != Kind)
+			{
+				Look.Values.Add(TEXT("kin"), static_cast<float>(Kind));
+				if (Now == KinSerpentrix)
+				{
+					Look.Values.Add(TEXT("harpy"), 0.0f);  // its wings go with its scales
+					Look.Values.Add(HarpyLeatherKey, 0.0f);
+				}
+				Look.Values.Remove(TEXT("hairStyle"));  // a kin starts with its coat alone, a human with hair again
+				if (Kind > 0)
+				{
+					Wear(KinColouring(Kind, 0));
+				}
+				bLive = bSend = true;
+			}
+		}
+		if (Now > 0)
+		{
+			for (int32 Coat = 0; Coat < KinColouringCount(Now); ++Coat)
+			{
+				if (Coat % 4 != 0)
+				{
+					ImGui::SameLine();
+				}
+				if (ImGui::Button(TCHAR_TO_UTF8(KinColouringLabel(Now, Coat))))
+				{
+					Wear(KinColouring(Now, Coat));
+				}
+			}
+			for (const FKinSlider& Part : KinSliders)
+			{
+				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+			}
+			for (const FKinColour& Part : KinColours)
+			{
+				const FString Prefix(Part.Key);
+				float Colour[3] = {Full.Get(*(Prefix + TEXT("R")), 0.5f), Full.Get(*(Prefix + TEXT("G")), 0.5f), Full.Get(*(Prefix + TEXT("B")), 0.5f)};
+				if (ImGui::ColorEdit3(TCHAR_TO_UTF8(Part.Label), Colour, ImGuiColorEditFlags_NoInputs))
+				{
+					NgSetColour(Look, Part.Key, Colour);
+					bLive = true;
+				}
+				bSend |= ImGui::IsItemDeactivatedAfterEdit();
+			}
 		}
 	}
 	const float Swatch = 26.0f * Scale;
@@ -2213,10 +2489,38 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("Changes how the face is rigged: every expression (yours, the list below, moods in play) moves this same head with MetaHuman's face shapes, copied onto it, instead of the old ones. Subtler and closer to a real face. On by default (sneed 2026-12-10). Untick for the old shapes."), 1.0f);
 		MhTick("##mhRig", TEXT("mhRig"), TEXT("FULL METAHUMAN FACE RIG"), TEXT("MetaHuman's whole face rig on this head: its 175 face controls instead of ARKit's 52 shapes, the 397 corrective shapes MetaHuman adds when controls act together (lips pressed with the jaw open, a smile with the mouth open, the cheek under a squint), the true arcs of the jaw and lids, and every control MetaHuman's own expressions move (lip rolls, nasolabial lines, more). Closest to a real MetaHuman. Off by default (sneed 2026-12-14): tick to compare with the face shapes above."), 0.0f);
 		MhTick("##mhMesh", TEXT("mhMesh"), TEXT("METAHUMAN MESH"), TEXT("A real MetaHuman head (Ada on women, Taro on men: its own mesh, face skin and face shapes) welded onto this body, and the body shaped like a MetaHuman body on our own skeleton. Every slider still changes it. Untick to compare with our own."), 0.0f);
+		// The new skin (sneed 2026-12-23: "tickbox options so i can see before after"): one switch for everybody, live and
+		// kept with the settings, where the same box is; not part of this person's look.
+		bool bSkinDetail = IsSkinDetailOn();
+		const TCHAR* const SkinDetailTip = TEXT("Nails, knuckle and palm creases, veins, redder ears and fingertips, freckles, moles, arm and leg hair, age lines. For everybody at once, and the same box is in Settings. Untick to see the old skin on the same person.");
+		if (ImGui::Checkbox("##skinDetail", &bSkinDetail))
+		{
+			if (IConsoleVariable* SkinVar = IConsoleManager::Get().FindConsoleVariable(SkinDetailVariable))
+			{
+				SkinVar->Set(bSkinDetail ? 1 : 0, ECVF_SetByCode);
+			}
+			if (const UGraphicsOptionsSubsystem* Options = GEngine ? GEngine->GetEngineSubsystem<UGraphicsOptionsSubsystem>() : nullptr)
+			{
+				Options->Save();
+			}
+		}
+		ColonyHud::Tip(SkinDetailTip);
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ColonyHud::TextColored(NgStyle::Text, TEXT("NEW SKIN DETAIL"));
+		ColonyHud::Tip(SkinDetailTip);
 	}
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
 	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").
 	Slider(TEXT("Shadow under the lower lip"), TEXT("chinShadow"), 0.0f, 1.0f);
+	// The skin's own marks (docs/design/skin-rules.md): every random person comes with some; these change them.
+	ImGui::BeginDisabled(!IsSkinDetailOn());
+	Slider(TEXT("Freckles"), TEXT("freckles"), 0.0f, 1.0f);
+	Slider(TEXT("Moles"), TEXT("moles"), 0.0f, 1.0f);
+	Slider(TEXT("Veins"), TEXT("veins"), 0.0f, 1.0f);
+	Slider(TEXT("Rosy skin"), TEXT("rosy"), 0.0f, 1.0f);
+	Slider(TEXT("Arm and leg hair"), TEXT("bodyHair"), 0.0f, 1.0f);
+	ImGui::EndDisabled();
 	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
 	NgLabel(TEXT("Body hair below"));
 	static const TCHAR* const PubicNames[] = {TEXT("None"), TEXT("Natural"), TEXT("Trimmed"), TEXT("Shaved")};
@@ -2284,6 +2588,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	{
 		Look.Values.Reset();
 		Look.Seed = FMath::RandRange(1, 0x7ffffff);
+		Look.Values.Add(TEXT("builds"), 1.0f);  // the whole range of builds (looks from before stay as they were)
 		bLive = bSend = true;
 	}
 	if (bLive || bSend)
@@ -2675,6 +2980,7 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 			{
 				Look.Seed = static_cast<int32>((Sim->settings().seed * 7919u + static_cast<uint64>(Slot) * 104729u + static_cast<uint64>(PeopleRerolls) * 15485863u) & 0x7fffffff);
 				Look.bFemale = Colonist->female;
+				Look.Values.Add(TEXT("builds"), 1.0f);
 				SubmitPeopleLook(Pawn, Slot, Look);
 			}
 		}

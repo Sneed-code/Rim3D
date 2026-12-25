@@ -2,8 +2,10 @@
 
 #include "ColonySim/Combat.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -115,6 +117,7 @@ BodyMotionSystem::BodyMotionSystem(Things& things, Map& map) : things_(things), 
         rules_.blastSteps = std::max(1, static_cast<int>(r->integer("blastSteps", rules_.blastSteps)));
     }
     byDef_.assign(defs.size(), -1);
+    const Def* blows = defs.find("Rules", "BlowReach");
     for (const DefId id : defs.idsOfKind("MotionClips")) {
         const Def& def = defs.get(id);
         MotionClip c;
@@ -124,6 +127,8 @@ BodyMotionSystem::BodyMotionSystem(Things& things, Map& map) : things_(things), 
         c.anim = def.text("anim");
         c.from = std::max(0.0f, static_cast<float>(def.number("from", 0.0)));
         c.hitSeconds = static_cast<float>(def.number("hitSeconds", -1.0));
+        c.handsAhead = blows != nullptr ? static_cast<float>(blows->number(("clips." + c.name).c_str(), 0.0)) : 0.0f;
+        c.weaponAfter = blows != nullptr ? static_cast<float>(blows->number(("after." + c.name).c_str(), 0.0)) : 0.0f;
         c.keepWhenDown = def.flag("keepWhenDown", false);
         const size_t n = def.count("root");
         for (size_t i = 0; i < n; ++i) {
@@ -242,7 +247,7 @@ bool BodyMotionSystem::shiftClip(Entity pawn, float metres, float right, int ste
 bool BodyMotionSystem::push(Entity pawn, float dx, float dy, float metres, int steps, int from, int to) {
     entt::registry& reg = things_.registry();
     const float len = std::sqrt(dx * dx + dy * dy);
-    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn) || !(len > 1e-4f) || steps <= 0) {
+    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn) || !(len > 1e-4f) || steps <= 0 || reg.all_of<Rider>(pawn)) {
         return false;
     }
     BodyMotion& m = reg.get_or_emplace<BodyMotion>(pawn);
@@ -260,7 +265,7 @@ bool BodyMotionSystem::push(Entity pawn, float dx, float dy, float metres, int s
 bool BodyMotionSystem::throwBody(Entity pawn, float pushX, float pushY, bool knockdown, float strength, bool plainPush) {
     entt::registry& reg = things_.registry();
     const float len = std::sqrt(pushX * pushX + pushY * pushY);
-    if (!reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn) || !(len > 1e-4f)) {
+    if (!reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn) || !(len > 1e-4f) || reg.all_of<Rider>(pawn)) {
         return false;
     }
     const Posture& posture = reg.get<Posture>(pawn);
@@ -286,7 +291,7 @@ bool BodyMotionSystem::throwBody(Entity pawn, float pushX, float pushY, bool kno
 bool BodyMotionSystem::blastThrow(Entity pawn, float pushX, float pushY, float metres, int steps) {
     entt::registry& reg = things_.registry();
     const float len = std::sqrt(pushX * pushX + pushY * pushY);
-    if (!reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn) || !(len > 1e-4f)) {
+    if (!reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn) || !(len > 1e-4f) || reg.all_of<Rider>(pawn)) {
         return false;
     }
     const Posture& posture = reg.get<Posture>(pawn);
@@ -415,7 +420,7 @@ bool BodyMotionSystem::bodiesClear(Entity pawn, float fromX, float fromY, float 
     const float mine = bodyRadius(pawn);
     for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
         (void)posture;
-        if (e == pawn || pos.level != level || !things_.spawned(e) || (solid_ && !solid_(e))) {
+        if (e == pawn || reg.all_of<Mount>(e) || aloftNow(reg, e) || pos.level != level || !things_.spawned(e) || (solid_ && !solid_(e))) {
             continue;
         }
         const float wreck = wreckRadius(e);
@@ -489,8 +494,8 @@ void BodyMotionSystem::gatherBodies(Entity pawn, float x, float y, int level, fl
 float BodyMotionSystem::sweep(Entity pawn, float dx, float dy) {
     entt::registry& reg = things_.registry();
     const float len = std::sqrt(dx * dx + dy * dy);
-    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn) || !(len > 1e-6f)) {
-        return 0.0f;
+    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn) || !(len > 1e-6f) || reg.all_of<Rider>(pawn)) {
+        return 0.0f;  // a rider goes where its mount goes (riding.md)
     }
     ++sweeps_;
     Position& pos = reg.get<Position>(pawn);
@@ -550,7 +555,7 @@ float BodyMotionSystem::sweep(Entity pawn, float dx, float dy) {
             const float overlap = minD - d;
             const float theirMass = mass(other);
             // A wreck lying there (a dead machine: solid, Combat's setSolid) doesn't give: the body stops against it.
-            const float share = able_ && !able_(other) ? 0.0f : myMass / (myMass + theirMass);
+            const float share = (able_ && !able_(other)) || reg.all_of<Rider>(other) ? 0.0f : myMass / (myMass + theirMass);
             float shove = overlap * share;
             if (shove > 0.0f) {
                 if (fits(other, op.x + ox * shove, op.y + oy * shove, op.level)) {

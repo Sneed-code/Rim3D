@@ -182,7 +182,8 @@ void USmokeTestSubsystem::BuildDuelPhases()
 	const TSharedRef<FDuelSmokeState> State = MakeShared<FDuelSmokeState>();
 	const bool bLooks = FParse::Param(FCommandLine::Get(), TEXT("DuelLooks"));
 	const bool bWatch = FParse::Param(FCommandLine::Get(), TEXT("DuelWatch")) || bLooks;
-	const bool bLunges = FParse::Param(FCommandLine::Get(), TEXT("DuelLunges")) && !bWatch;
+	const bool bClips = FParse::Param(FCommandLine::Get(), TEXT("DuelClips")) && !bWatch;
+	const bool bLunges = (FParse::Param(FCommandLine::Get(), TEXT("DuelLunges")) || bClips) && !bWatch;
 	const bool bRecord = (FParse::Param(FCommandLine::Get(), TEXT("DuelRecord")) || bLunges) && !bWatch;
 
 	// A fighter with its shield on gets a gladius dropped at its feet, then equips it once the snapshot shows it.
@@ -341,7 +342,7 @@ void USmokeTestSubsystem::BuildDuelPhases()
 	Fight.WarmupSeconds = 6.0f;
 	float Minutes = 240.0f;
 	FParse::Value(FCommandLine::Get(), TEXT("DuelMinutes="), Minutes);
-	Fight.MeasureSeconds = bWatch ? 4.0f : bLunges ? 76.0f : bRecord ? 64.0f : Minutes * 60.0f;
+	Fight.MeasureSeconds = bWatch ? 4.0f : bLunges ? 102.0f : bRecord ? 64.0f : Minutes * 60.0f;
 	Fight.Setup = [=, this]()
 	{
 		USimSubsystem* B = Bridge();
@@ -460,11 +461,15 @@ void USmokeTestSubsystem::BuildDuelPhases()
 			USimSubsystem* B = Bridge();
 			if (!State->Recorder.IsValid() && PhaseTime > 2.0f)
 			{
-				State->Recorder = MakeShared<FDuelRecorder>(FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / TEXT("rec"), bLunges);
+				State->Recorder = MakeShared<FDuelRecorder>(FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / TEXT("rec"), bLunges && !bClips, bClips);
 			}
 			if (State->Recorder.IsValid() && B && State->Recorder->Tick(GetWorld(), *B, State->Me, State->Foe, Notes))
 			{
 				Notes.Add(FString::Printf(TEXT("duel record: %d frames in Saved/Smoke/%s/rec"), State->Recorder->GetFrames(), *TestName));
+				if (!State->Recorder->CheckPlants(Notes))
+				{
+					Fail(TEXT("duel record: missing attack coverage, no foot plants or a planted shoe slid 18 cm (see duel coverage and plants)"));
+				}
 				State->Recorder.Reset();
 				State->bRecordDone = true;
 			}

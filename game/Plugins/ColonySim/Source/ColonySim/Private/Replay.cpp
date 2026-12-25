@@ -73,6 +73,25 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["disallowed"] = restore->disallowed;
         return j;
     }
+    if (const auto* square = std::get_if<SetWorkSquareCommand>(&logged.command)) {
+        j["half"] = square->half;
+        return j;
+    }
+    if (const auto* talentMove = std::get_if<UseTalentMoveCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(talentMove->pawn);
+        j["talent"] = talentMove->talent;
+        return j;
+    }
+    if (const auto* talentXp = std::get_if<AddTalentXpCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(talentXp->pawn);
+        j["amount"] = talentXp->amount;
+        return j;
+    }
+    if (const auto* carry = std::get_if<CarryWeaponCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(carry->pawn);
+        j["item"] = entt::to_integral(carry->item);
+        return j;
+    }
     if (const auto* focus = std::get_if<FocusCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(focus->pawn);
         j["target"] = entt::to_integral(focus->target);
@@ -137,6 +156,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["order"] = static_cast<int>(draftOrder->order);
         return j;
     }
+    if (const auto* travel = std::get_if<TravelToPointCommand>(&logged.command)) {
+        j["point"] = travel->point;
+        return j;
+    }
     if (const auto* claim = std::get_if<ClaimPlaceCommand>(&logged.command)) {
         j["tile"] = claim->tile;
         j["cell"] = {claim->cell.x, claim->cell.y, claim->cell.level};
@@ -152,12 +175,30 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["faction"] = assault->faction;
         return j;
     }
+    if (const auto* person = std::get_if<TradePersonCommand>(&logged.command)) {
+        j["visit"] = person->visit;
+        j["negotiator"] = entt::to_integral(person->negotiator);
+        j["pawn"] = entt::to_integral(person->pawn);
+        j["buy"] = person->buy;
+        if (person->map >= 0) {
+            j["map"] = person->map;
+        }
+        return j;
+    }
     if (const auto* ally = std::get_if<AllyCommand>(&logged.command)) {
         j["map"] = ally->map;
         j["action"] = ally->action;
         j["faction"] = ally->faction;
         j["pay"] = ally->pay;
         j["size"] = ally->size;
+        return j;
+    }
+    if (const auto* convoy = std::get_if<ConvoyCommand>(&logged.command)) {
+        j["map"] = convoy->map;
+        j["action"] = convoy->action;
+        j["visit"] = convoy->visit;
+        j["pawn"] = entt::to_integral(convoy->pawn);
+        j["carrier"] = convoy->carrier;
         return j;
     }
     if (const auto* army = std::get_if<CommanderCommand>(&logged.command)) {
@@ -203,6 +244,33 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["value2"] = department->value2;
         return j;
     }
+    if (const auto* gathering = std::get_if<GatheringCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(gathering->action);
+        j["id"] = gathering->id;
+        j["text"] = gathering->text;
+        j["other"] = gathering->other;
+        j["thing"] = entt::to_integral(gathering->thing);
+        j["on"] = gathering->on;
+        return j;
+    }
+    if (const auto* wire = std::get_if<WireCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(wire->action);
+        j["a"] = {wire->a.x, wire->a.y, wire->a.level};
+        j["b"] = {wire->b.x, wire->b.y, wire->b.level};
+        j["wire"] = wire->wire;
+        return j;
+    }
+    if (const auto* water = std::get_if<WaterOrderCommand>(&logged.command)) {
+        j["action"] = water->action;
+        j["pawn"] = entt::to_integral(water->pawn);
+        j["boat"] = water->boat;
+        j["rect"] = {water->rect.minX, water->rect.minY, water->rect.sizeX, water->rect.sizeY};
+        j["x"] = water->x;
+        j["y"] = water->y;
+        j["value"] = water->value;
+        j["item"] = water->item;
+        return j;
+    }
     if (const auto* road = std::get_if<RoadCommand>(&logged.command)) {
         j["action"] = static_cast<int>(road->action);
         j["kind"] = road->kind;
@@ -234,6 +302,20 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["recipe"] = god->recipe;
         return j;
     }
+    if (const auto* devEvent = std::get_if<DevEventCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(devEvent->action);
+        j["key"] = devEvent->key;
+        j["points"] = devEvent->points;
+        j["faction"] = devEvent->wish.faction;
+        j["way"] = devEvent->wish.way;
+        j["edge"] = devEvent->wish.edge;
+        j["here"] = devEvent->wish.hasCell;
+        j["x"] = devEvent->wish.cell.x;
+        j["y"] = devEvent->wish.cell.y;
+        j["start"] = devEvent->start;
+        j["record"] = devEvent->record;
+        return j;
+    }
     if (const auto* mark = std::get_if<ThingMarkCommand>(&logged.command)) {
         j["thing"] = entt::to_integral(mark->thing);
         j["mark"] = static_cast<int>(mark->mark);
@@ -259,6 +341,51 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     }
     if (const auto* jump = std::get_if<JumpCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(jump->pawn);
+        if (jump->charge > 0.0f) {
+            j["charge"] = jump->charge;
+            j["dx"] = jump->dx;
+            j["dy"] = jump->dy;
+            j["speed"] = jump->speed;
+        }
+        return j;
+    }
+    if (const auto* ability = std::get_if<AbilityCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(ability->action);
+        j["pawn"] = entt::to_integral(ability->pawn);
+        j["key"] = ability->key;
+        j["target"] = entt::to_integral(ability->target);
+        j["x"] = ability->x;
+        j["y"] = ability->y;
+        j["z"] = ability->z;
+        j["aimX"] = ability->aimX;
+        j["aimY"] = ability->aimY;
+        j["aimZ"] = ability->aimZ;
+        j["open"] = ability->open;
+        return j;
+    }
+    if (const auto* glider = std::get_if<GliderCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(glider->action);
+        j["pawn"] = entt::to_integral(glider->pawn);
+        j["x"] = glider->x;
+        j["y"] = glider->y;
+        j["value"] = glider->value;
+        j["key"] = glider->key;
+        return j;
+    }
+    if (const auto* suggest = std::get_if<SuggestConcubineCommand>(&logged.command)) {
+        j["asker"] = entt::to_integral(suggest->asker);
+        j["other"] = entt::to_integral(suggest->other);
+        j["end"] = suggest->end;
+        return j;
+    }
+    if (const auto* role = std::get_if<ConcubineRoleCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(role->pawn);
+        j["on"] = role->on;
+        return j;
+    }
+    if (const auto* slave = std::get_if<SlaveCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(slave->pawn);
+        j["slave"] = entt::to_integral(slave->slave);
         return j;
     }
     if (const auto* jet = std::get_if<JetJumpCommand>(&logged.command)) {
@@ -296,6 +423,15 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["steer"] = pilot->steer;
         j["steerYaw"] = pilot->steerYaw;
         j["steerPitch"] = pilot->steerPitch;
+        return j;
+    }
+    if (const auto* ride = std::get_if<RideCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(ride->action);
+        j["pawn"] = entt::to_integral(ride->pawn);
+        j["mount"] = entt::to_integral(ride->mount);
+        j["craft"] = ride->craft;
+        j["seat"] = ride->seat;
+        j["on"] = ride->on;
         return j;
     }
     if (const auto* slide = std::get_if<SlideCommand>(&logged.command)) {
@@ -671,12 +807,6 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, SetGrowingZoneCropCommand>) {
                 j["zone"] = c.zone;
                 j["crop"] = c.crop;
-            } else if constexpr (std::is_same_v<Type, AddTalentXpCommand>) {
-                j["pawn"] = entt::to_integral(c.pawn);
-                j["amount"] = c.amount;
-            } else if constexpr (std::is_same_v<Type, CarryWeaponCommand>) {
-                j["pawn"] = entt::to_integral(c.pawn);
-                j["item"] = entt::to_integral(c.item);
             } else if constexpr (std::is_same_v<Type, SetNarratorCommand>) {
                 j["narrator"] = c.narrator;
                 j["difficulty"] = c.difficulty;
@@ -778,6 +908,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, ShipCommand>) {
                 j["action"] = c.action;
                 j["thing"] = entt::to_integral(c.thing);
+                j["pawn"] = entt::to_integral(c.pawn);
+            } else if constexpr (std::is_same_v<Type, StarshipCommand>) {
+                j["action"] = c.action;
+                j["tile"] = c.tile;
                 j["pawn"] = entt::to_integral(c.pawn);
             } else if constexpr (std::is_same_v<Type, QuestCommand>) {
                 j["action"] = c.action;
@@ -884,31 +1018,35 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["alert"] = c.alert;
                     } else {
                         // Written before the visit (MSVC nesting limit).
-                        static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
+                        static_assert(std::is_same_v<Type, WaterOrderCommand> || std::is_same_v<Type, SuggestConcubineCommand> || std::is_same_v<Type, ConcubineRoleCommand> || std::is_same_v<Type, SetWorkSquareCommand> || std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, UseTalentMoveCommand> || std::is_same_v<Type, AddTalentXpCommand> || std::is_same_v<Type, CarryWeaponCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
                                           std::is_same_v<Type, FocusCommand> ||
                                           std::is_same_v<Type, SetFightResponseCommand> ||
                                           std::is_same_v<Type, LevelEarthCommand> ||
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
+                                          std::is_same_v<Type, TravelToPointCommand> ||
                                           std::is_same_v<Type, QuestTuningCommand> ||
                                           std::is_same_v<Type, SquadCommand> ||
                                           std::is_same_v<Type, CommanderCommand> ||
                                           std::is_same_v<Type, AssaultCommand> ||
-                                          std::is_same_v<Type, AllyCommand> ||
+                                          std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> ||
+                                          std::is_same_v<Type, TradePersonCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
                                           std::is_same_v<Type, SetRoofAreaCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
-                                          std::is_same_v<Type, JetJumpCommand> ||
+                                          std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, GliderCommand> || std::is_same_v<Type, AbilityCommand> ||
+                                          std::is_same_v<Type, SlaveCommand> ||
                                           std::is_same_v<Type, AircraftCommand> ||
                                           std::is_same_v<Type, PilotCommand> ||
+                                          std::is_same_v<Type, RideCommand> ||
                                           std::is_same_v<Type, CoverCommand> ||
                                           std::is_same_v<Type, CarryPawnCommand> ||
                                           std::is_same_v<Type, CoverAimCommand> ||
@@ -1803,6 +1941,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         }
         c.animal = static_cast<Entity>(animal);
         out.command = c;
+    } else if (type == "UseTalentMove") {
+        UseTalentMoveCommand c;
+        uint32_t pawn = entt::to_integral(kNoEntity);
+        if (!r.integer(j, "pawn", pawn, where) || !r.text(j, "talent", c.talent, where)) {
+            return false;
+        }
+        c.pawn = static_cast<Entity>(pawn);
+        out.command = std::move(c);
     } else if (type == "SpendTalentPoint") {
         SpendTalentPointCommand c;
         uint32_t pawn = entt::to_integral(kNoEntity);
@@ -2127,6 +2273,18 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             }
         }
         out.command = std::move(c);
+    } else if (type == "TradePerson") {
+        TradePersonCommand c;
+        uint32_t negotiator = entt::to_integral(kNoEntity);
+        uint32_t pawn = entt::to_integral(kNoEntity);
+        if (!r.integer(j, "visit", c.visit, where) || !r.integer(j, "negotiator", negotiator, where) ||
+            !r.integer(j, "pawn", pawn, where) || !r.flag(j, "buy", c.buy, where) ||
+            (j.contains("map") && !r.integer(j, "map", c.map, where))) {
+            return false;
+        }
+        c.negotiator = static_cast<Entity>(negotiator);
+        c.pawn = static_cast<Entity>(pawn);
+        out.command = c;
     } else if (type == "AdjustGoodwill") {
         AdjustGoodwillCommand c;
         if (!r.text(j, "faction", c.faction, where) || !r.number(j, "delta", c.delta, where)) {
@@ -2172,6 +2330,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             return false;
         }
         c.thing = static_cast<Entity>(thing);
+        c.pawn = static_cast<Entity>(pawn);
+        out.command = std::move(c);
+    } else if (type == "Starship") {
+        StarshipCommand c;
+        uint32_t pawn = entt::to_integral(kNoEntity);
+        if (!r.text(j, "action", c.action, where) || !r.integer(j, "tile", c.tile, where) || !r.integer(j, "pawn", pawn, where)) {
+            return false;
+        }
         c.pawn = static_cast<Entity>(pawn);
         out.command = std::move(c);
     } else if (type == "Quest") {
@@ -2240,6 +2406,76 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = c;
             return true;
         }
+        if (type == "Ability") {
+            AbilityCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t target = entt::to_integral(kNoEntity);
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "pawn", pawn, where) || !r.text(j, "key", c.key, where) ||
+                !r.integer(j, "target", target, where) || !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where) || !r.number(j, "z", c.z, where) ||
+                !r.number(j, "aimX", c.aimX, where) || !r.number(j, "aimY", c.aimY, where) || !r.number(j, "aimZ", c.aimZ, where) ||
+                !r.flag(j, "open", c.open, where)) {
+                return false;
+            }
+            if (!abilityActionOk(action)) {
+                return r.fail(where + " has a bad ability action");
+            }
+            c.action = static_cast<AbilityAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            c.target = static_cast<Entity>(target);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Glider") {
+            GliderCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "pawn", pawn, where) || !r.number(j, "x", c.x, where) ||
+                !r.number(j, "y", c.y, where) || !r.number(j, "value", c.value, where) || !r.text(j, "key", c.key, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(GliderAction::Tune)) {
+                return r.fail(where + " has a bad glider action");
+            }
+            c.action = static_cast<GliderAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "ConcubineRole") {
+            ConcubineRoleCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "SuggestConcubine") {
+            SuggestConcubineCommand c;
+            uint32_t asker = entt::to_integral(kNoEntity);
+            uint32_t other = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "asker", asker, where) || !r.integer(j, "other", other, where) || !r.flag(j, "end", c.end, where)) {
+                return false;
+            }
+            c.asker = static_cast<Entity>(asker);
+            c.other = static_cast<Entity>(other);
+            out.command = c;
+            return true;
+        }
+        if (type == "SlaveOrder") {
+            SlaveCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t slave = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "slave", slave, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.slave = static_cast<Entity>(slave);
+            out.command = c;
+            return true;
+        }
         if (type == "JetJump") {
             JetJumpCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
@@ -2259,7 +2495,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.number(j, "yaw", c.yaw, where) || !r.integer(j, "faction", c.faction, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(AircraftAction::Guard)) {
+            if (action < 0 || action > static_cast<int>(AircraftAction::WorkUse)) {
                 return r.fail(where + ".action is not an aircraft action");
             }
             if ((j.contains("tile") && !r.integer(j, "tile", c.tile, where)) || (j.contains("map") && !r.integer(j, "map", c.map, where))) {
@@ -2281,6 +2517,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Ride") {
+            RideCommand c;
+            int action = 0;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t mount = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "pawn", pawn, where) || !r.integer(j, "mount", mount, where) ||
+                !r.integer(j, "craft", c.craft, where) || !r.integer(j, "seat", c.seat, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(RideAction::AutoTrips)) {
+                return r.fail(where + ".action is not a riding action");
+            }
+            c.action = static_cast<RideAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            c.mount = static_cast<Entity>(mount);
             out.command = c;
             return true;
         }
@@ -2345,6 +2599,10 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             JumpCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
             if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            if (j.contains("charge") && (!r.number(j, "charge", c.charge, where) || !r.number(j, "dx", c.dx, where) ||
+                                         !r.number(j, "dy", c.dy, where) || !r.number(j, "speed", c.speed, where))) {
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
@@ -2429,6 +2687,54 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "Gathering") {
+            GatheringCommand c;
+            int action = 0;
+            uint32_t thing = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "id", c.id, where) || !r.text(j, "text", c.text, where) ||
+                !r.text(j, "other", c.other, where) || !r.integer(j, "thing", thing, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(GatheringAction::Now)) {
+                return r.fail(where + " has a bad gathering action");
+            }
+            c.action = static_cast<GatheringAction>(action);
+            c.thing = static_cast<Entity>(thing);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Wire") {
+            WireCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !replayCell(r, j, "a", c.a, where) || !replayCell(r, j, "b", c.b, where) ||
+                !r.integer(j, "wire", c.wire, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(WireAction::Keep)) {
+                return r.fail(where + ".action must be 0 to 2");
+            }
+            c.action = static_cast<WireAction>(action);
+            out.command = c;
+            return true;
+        }
+        if (type == "WaterOrder") {
+            WaterOrderCommand c;
+            uint32_t pawn = 0;
+            if (!r.text(j, "action", c.action, where) || !r.integer(j, "pawn", pawn, where) || !r.integer(j, "boat", c.boat, where) ||
+                !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where) || !r.integer(j, "value", c.value, where) ||
+                !r.text(j, "item", c.item, where)) {
+                return false;
+            }
+            const auto rect = j.find("rect");
+            if (rect == j.end() || !rect->is_array() || rect->size() != 4 ||
+                !std::all_of(rect->begin(), rect->end(), [](const auto& n) { return n.is_number_integer(); })) {
+                return r.fail(where + ".rect must be four whole numbers");
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.rect = CellRect{(*rect)[0].template get<int>(), (*rect)[1].template get<int>(), (*rect)[2].template get<int>(), (*rect)[3].template get<int>(), 0};
+            out.command = std::move(c);
+            return true;
+        }
         if (type == "Road") {
             RoadCommand c;
             int action = 0;
@@ -2472,6 +2778,22 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "DevEvent") {
+            DevEventCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.text(j, "key", c.key, where) || !r.number(j, "points", c.points, where) ||
+                !r.text(j, "faction", c.wish.faction, where) || !r.text(j, "way", c.wish.way, where) || !r.integer(j, "edge", c.wish.edge, where) ||
+                !r.flag(j, "here", c.wish.hasCell, where) || !r.integer(j, "x", c.wish.cell.x, where) || !r.integer(j, "y", c.wish.cell.y, where) ||
+                !r.flag(j, "start", c.start, where) || !r.integer(j, "record", c.record, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(DevEventAction::ClearEnemies)) {
+                return r.fail(where + ".action must be 0 (fire), 1 (clear) or 2 (clear enemies)");
+            }
+            c.action = static_cast<DevEventAction>(action);
+            out.command = std::move(c);
+            return true;
+        }
         if (type == "ThingMark") {
             ThingMarkCommand c;
             uint32_t thing = entt::to_integral(kNoEntity);
@@ -2479,7 +2801,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!r.integer(j, "thing", thing, where) || !r.integer(j, "mark", mark, where) || !r.flag(j, "on", c.on, where)) {
                 return false;
             }
-            if (mark < 0 || mark > static_cast<int>(ThingMark::GlassRoofDome)) {
+            if (mark < 0 || mark > static_cast<int>(ThingMark::DestroyNest)) {
                 return r.fail(where + ".mark must be 0 (forbid) or 1 (haul)");
             }
             c.thing = static_cast<Entity>(thing);
@@ -2762,6 +3084,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "TravelToPoint") {
+            TravelToPointCommand c;
+            if (!r.integer(j, "point", c.point, where)) {
+                return false;
+            }
+            out.command = c;
+            return true;
+        }
         if (type == "ClaimPlace") {
             ClaimPlaceCommand c;
             if (!r.integer(j, "tile", c.tile, where) || !replayCell(r, j, "cell", c.cell, where)) {
@@ -2792,7 +3122,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             if (cell == j.end() || !cell->is_array() || cell->size() != 3 || !(*cell)[0].is_number_integer() || !(*cell)[1].is_number_integer() ||
-                !(*cell)[2].is_number_integer() || action < 0 || action > static_cast<int>(CommanderAction::RaidsOff)) {
+                !(*cell)[2].is_number_integer() || action < 0 || action > static_cast<int>(CommanderAction::PlansOff)) {
                 return r.fail(where + " has a bad commander action or cell");
             }
             c.action = static_cast<CommanderAction>(action);
@@ -2839,6 +3169,17 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "Convoy") {
+            ConvoyCommand c;
+            uint32_t pawn = 0;
+            if (!r.integer(j, "map", c.map, where) || !r.text(j, "action", c.action, where) || !r.integer(j, "visit", c.visit, where) ||
+                !r.integer(j, "pawn", pawn, where) || !r.integer(j, "carrier", c.carrier, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
         if (type == "Assault") {
             AssaultCommand c;
             if (!r.integer(j, "map", c.map, where) || !r.text(j, "action", c.action, where) ||
@@ -2851,6 +3192,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         if (type == "SetCombatOptions") {
             SetCombatOptionsCommand c;
             if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where)) {
+                return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "SetWorkSquare") {
+            SetWorkSquareCommand c;
+            if (!r.integer(j, "half", c.half, where)) {
                 return false;
             }
             out.command = std::move(c);
@@ -2932,6 +3281,7 @@ std::string writeReplay(const Replay& replay) {
         world["width"] = s.world.width;
         world["height"] = s.world.height;
         world["startTile"] = s.world.startTile;
+        world["generator"] = s.world.generator;
         settings["world"] = world;
     }
 
@@ -3018,12 +3368,14 @@ bool readReplay(const std::string& text, Replay& out, std::string& error) {
         }
         const std::string at = "settings.world";
         s.world.enabled = true;
+        s.world.generator = World::kNoiseGenerator;  // replays from before the planet generator do not say
         if (!r.integer(*world, "seed", s.world.seed, at) || !r.integer(*world, "width", s.world.width, at) ||
-            !r.integer(*world, "height", s.world.height, at) || !r.integer(*world, "startTile", s.world.startTile, at)) {
+            !r.integer(*world, "height", s.world.height, at) || !r.integer(*world, "startTile", s.world.startTile, at) ||
+            !r.integer(*world, "generator", s.world.generator, at)) {
             return false;
         }
         if (!worldSettingsValid(s.world)) {
-            return r.fail("settings.world: width 0 to 1000, height 0 to 500, startTile -1 or a tile of the world");
+            return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 3, startTile -1 or a tile of the world");
         }
     }
 

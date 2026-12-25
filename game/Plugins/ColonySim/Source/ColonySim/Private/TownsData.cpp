@@ -144,6 +144,9 @@ std::map<std::string, int> TownBrain::wants(uint32_t townId) const {
             if (lack > 0) out[thing] = std::max(out[thing], lack);
         }
     }
+    for (const auto& [thing, n] : t->needs) {
+        out[thing] = std::max(out[thing], n);  // what its builders wait for
+    }
     return out;
 }
 
@@ -211,14 +214,27 @@ std::string TownBrain::saveText() const {
         j["mapW"] = t.mapW;
         j["mapH"] = t.mapH;
         j["visit"] = t.visit;
+        if (!t.style.empty()) {
+            j["style"] = t.style;
+            j["styleSeed"] = std::to_string(t.styleSeed);
+            j["styleWall"] = {t.wallX, t.wallY, t.wallW, t.wallH};
+        }
         j["offered"] = townCounts(t.offered);
         j["offeredSilver"] = t.offeredSilver;
         j["nextResident"] = t.nextResident;
         j["nextSite"] = t.nextSite;
         j["stock"] = townCounts(t.stock);
+        j["needs"] = townCounts(t.needs);
+        j["emptySince"] = t.emptySince;
+        j["asleepSince"] = t.asleepSince;
+        TownJson lost = TownJson::array();
+        for (const TownLost& l : t.lost) {
+            lost.push_back(TownJson::array({l.thing, l.stuff, l.x, l.y, l.rotation, l.gun}));
+        }
+        j["lost"] = std::move(lost);
         TownJson orders = TownJson::array();
         for (const TownOrder& o : t.orders) {
-            orders.push_back({{"thing", o.thing}, {"keep", o.keep}, {"recipe", o.recipe}, {"at", townSiteKindName(o.at)}});
+            orders.push_back({{"thing", o.thing}, {"keep", o.keep}, {"recipe", o.recipe}, {"at", townSiteKindName(o.at)}, {"preset", o.preset}});
         }
         j["orders"] = std::move(orders);
         TownJson sites = TownJson::array();
@@ -310,11 +326,29 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
         t.mapW = static_cast<int>(townInt(j, "mapW"));
         t.mapH = static_cast<int>(townInt(j, "mapH"));
         t.visit = static_cast<uint32_t>(townInt(j, "visit"));
+        t.style = townStr(j, "style");
+        t.styleSeed = townU64(j, "styleSeed");
+        if (const TownJson& w = townArr(j, "styleWall"); w.size() == 4 && w[0].is_number() && w[1].is_number() && w[2].is_number() && w[3].is_number()) {
+            t.wallX = w[0].get<int>();
+            t.wallY = w[1].get<int>();
+            t.wallW = w[2].get<int>();
+            t.wallH = w[3].get<int>();
+        }
         t.offered = townReadCounts(j, "offered");
         t.offeredSilver = static_cast<int>(townInt(j, "offeredSilver"));
         t.nextResident = static_cast<uint32_t>(townInt(j, "nextResident", 1));
         t.nextSite = static_cast<uint32_t>(townInt(j, "nextSite", 1));
         t.stock = townReadCounts(j, "stock");
+        t.needs = townReadCounts(j, "needs");
+        t.emptySince = townInt(j, "emptySince", -1);
+        t.asleepSince = townInt(j, "asleepSince", -1);
+        for (const TownJson& l : townArr(j, "lost")) {
+            if (l.is_array() && l.size() == 6 && l[0].is_string() && l[1].is_string() && l[2].is_number_integer() && l[3].is_number_integer() &&
+                l[4].is_number_integer() && l[5].is_boolean()) {
+                t.lost.push_back(TownLost{l[0].get<std::string>(), l[1].get<std::string>(), l[2].get<int>(), l[3].get<int>(), l[4].get<int>(),
+                                          l[5].get<bool>()});
+            }
+        }
         for (const TownJson& o : townArr(j, "orders")) {
             if (!o.is_object()) continue;
             TownOrder order;
@@ -322,6 +356,7 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
             order.keep = static_cast<int>(townInt(o, "keep"));
             order.recipe = townStr(o, "recipe");
             townSiteKindFromName(townStr(o, "at"), order.at);
+            order.preset = townStr(o, "preset");
             t.orders.push_back(std::move(order));
         }
         for (const TownJson& e : townArr(j, "sites")) {
@@ -414,6 +449,9 @@ TownSpec TownBrain::specFromLayout(const std::string& layoutText, uint64_t seed,
     }
     spec.templateId = townStr(root, "id");
     spec.name = spec.templateId;
+    if (const auto people = root.find("people"); people != root.end() && people->is_number()) {
+        spec.people = std::max(0, people->get<int>());
+    }
     auto rectOf = [](const TownJson& j, TownSite& s) {
         auto it = j.find("rect");
         if (it == j.end() || !it->is_array() || it->size() != 4) return false;

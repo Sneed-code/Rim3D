@@ -11,6 +11,7 @@
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
@@ -23,10 +24,12 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Drugs.h"
+#include "ColonySim/Husbandry.h"
 #include "ColonySim/Medicine.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Wildlife.h"
 
 #include <algorithm>
 #include <map>
@@ -79,6 +82,52 @@ namespace
 		ImGui::TableNextColumn();
 		ColonyHud::TextColored(ColonyHud::TextDim(), Label);
 		ColonyHud::Tip(Tip);
+	}
+
+	/** The wild animals of the country round the colony, kind by kind (docs/design/wildlife.md). */
+	void HudTabCountry(const colony::Sim& Sim, float Scale)
+	{
+		const std::vector<colony::WildRow> Kinds = Sim.wildlife().rows();
+		if (Kinds.empty())
+		{
+			return;
+		}
+		ColonyHud::TextColored(ColonyHud::Accent(), TEXT("In this country"));
+		const float Lines = static_cast<float>(FMath::Min<int32>(static_cast<int32>(Kinds.size()), 6)) + 1.4f;
+		if (ImGui::BeginTable("##HudCountryTable", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY,
+			ImVec2(0.0f, Lines * ImGui::GetTextLineHeightWithSpacing() + 6.0f * Scale)))
+		{
+			static const float Widths[] = {190.0f, 150.0f, 130.0f, 110.0f, 140.0f};
+			for (const float Width : Widths)
+			{
+				ImGui::TableSetupColumn(nullptr, ImGuiTableColumnFlags_WidthFixed, Width * Scale);
+			}
+			ImGui::TableSetupScrollFreeze(0, 1);
+			ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+			HudTabHeader(TEXT("Kind"), TEXT("What animal it is"));
+			HudTabHeader(TEXT("Numbers"), TEXT("How many there are, against what this land feeds when nobody hunts. Hunt a kind too hard and it dies out here; leave it alone and it breeds back"));
+			HudTabHeader(TEXT("Lately"), TEXT("Whether there are more or fewer than some days ago"));
+			HudTabHeader(TEXT("In sight"), TEXT("How many are on the map now"));
+			HudTabHeader(TEXT("Round here"), TEXT("About how many live on the map and in the land just beyond it. Herds walk in and out"));
+			for (const colony::WildRow& Kind : Kinds)
+			{
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				ColonyHud::Text(HudTabCapital(Sim.defs().get(Kind.def).label()));
+				ImGui::TableNextColumn();
+				const ImVec4 Colour = Kind.level <= colony::WildLevel::NearlyGone ? ColonyHud::Bad()
+					: (Kind.level == colony::WildLevel::Thin ? ColonyHud::Warn() : ColonyHud::Good());
+				ColonyHud::TextColored(Colour, HudTabCapital(colony::wildLevelName(Kind.level)));
+				ImGui::TableNextColumn();
+				ColonyHud::TextColored(ColonyHud::TextDim(), Kind.trend > 0 ? TEXT("Growing") : (Kind.trend < 0 ? TEXT("Falling") : TEXT("Holding")));
+				ImGui::TableNextColumn();
+				ColonyHud::Text(FString::FromInt(Kind.onMap));
+				ImGui::TableNextColumn();
+				ColonyHud::Text(FString::Printf(TEXT("about %d"), FMath::RoundToInt32(Kind.heads)));
+			}
+			ImGui::EndTable();
+		}
+		ImGui::Spacing();
 	}
 
 	/** Selects a thing in the overseer view (and centres on it with `bFocus`). */
@@ -188,7 +237,7 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 				ImGui::PushID(HudTabId(View.id));
 				ImGui::TableNextRow();
 				ImGui::TableNextColumn();
-				HudTabNameButton(GetWorld(), HudTabPawnName(Sim, View), View.id, 150.0f * Scale);
+				HudTabNameButton(GetWorld(), HudTabPawnName(Sim, View) + JobTitleText::After(Sim, View.id), View.id, 230.0f * Scale);
 
 				// Outfit.
 				ImGui::TableNextColumn();
@@ -310,12 +359,16 @@ void UColonyHudSubsystem::DrawAnimalsTab(USimSubsystem& Bridge, float Scale, boo
 		ColonyHud::Title(bWild ? TEXT("Wildlife") : TEXT("Animals"));
 		ColonyHud::TextColored(ColonyHud::TextDim(), bWild ? TEXT("Wild animals on the map. Tame needs a colonist with Handling work; Hunt one with Hunting work and a gun.")
 			: TEXT("The colony's tame animals: what they learn, the zone or pen they stay in, breeding, and their names."));
+		if (bWild)
+		{
+			HudTabCountry(Sim, Scale);
+		}
 		const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 		// A picture of each animal first (sneed 2026-12-10), with its sex and a young one's stage on it.
 		const int32 Columns = bWild ? 6 : 13;
 		int32 Rows = 0;
 		if (ImGui::BeginTable("##HudAnimalTable", Columns, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY,
-			ImVec2(0.0f, Viewport->Size.y * 0.5f)))
+			ImVec2(0.0f, Viewport->Size.y * (bWild ? 0.36f : 0.5f))))
 		{
 			// Fixed widths, so the headers read in full even with no rows under them (empty columns would get no width).
 			static const float WildWidths[] = {44.0f, 150.0f, 110.0f, 150.0f, 90.0f, 150.0f};
@@ -430,6 +483,12 @@ void UColonyHudSubsystem::DrawAnimalsTab(USimSubsystem& Bridge, float Scale, boo
 					if (ColonyHud::Button(TEXT("Tame"), View.markTame))
 					{
 						Submit(colony::MarkAnimalCommand{View.id, "Tame", !View.markTame});
+					}
+					if (const int32 TameSkill = static_cast<int32>(Def.integer("race.tameSkill", 0)); TameSkill > 0)
+					{
+						const colony::AnimalCare* const TameCare = Sim.husbandry().care(View.id);
+						ColonyHud::Tip(FString::Printf(TEXT("Needs a handler with Animals %d or more. It takes one meal every quarter of a day; every meal makes the next try likelier, but it may attack the handler. Meals so far: %d"),
+							TameSkill, TameCare ? static_cast<int32>(TameCare->meals) : 0));
 					}
 					ImGui::SameLine();
 					if (ColonyHud::Button(TEXT("Hunt"), View.markHunt))

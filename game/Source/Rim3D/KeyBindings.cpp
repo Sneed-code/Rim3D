@@ -37,11 +37,12 @@ namespace
 			{ERim3DAction::JetPack, TEXT("JetPack"), TEXT("Jump pack: aim a leap (left click to go)"), TEXT("Moving"), EKeys::K},
 			{ERim3DAction::FlyUp, TEXT("FlyUp"), TEXT("Up (riding a drone)"), TEXT("Riding"), EKeys::Z},
 			{ERim3DAction::FlyDown, TEXT("FlyDown"), TEXT("Down (riding a drone)"), TEXT("Riding"), EKeys::X},
-			{ERim3DAction::Dismount, TEXT("Dismount"), TEXT("Get off (riding a drone)"), TEXT("Riding"), EKeys::E},
+			{ERim3DAction::Dismount, TEXT("Dismount"), TEXT("Get off (a horse or a vehicle)"), TEXT("Riding"), EKeys::E},
+			{ERim3DAction::ToOrbit, TEXT("ToOrbit"), TEXT("Up to orbit (hold, flying the starship)"), TEXT("Riding"), EKeys::U},
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
 			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold; carry a downed person (and set them down)"), TEXT("Hands"), EKeys::X},
 			{ERim3DAction::Capture, TEXT("Capture"), TEXT("Capture: carry off the downed enemy you stand over"), TEXT("Hands"), EKeys::Y},
-			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::R},
+			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::Y},
 			{ERim3DAction::EquipWeapon, TEXT("EquipWeapon"), TEXT("Equip the nearest weapon"), TEXT("Hands"), EKeys::E},
 			{ERim3DAction::SwitchWeapon, TEXT("SwitchWeapon"), TEXT("Switch weapon"), TEXT("Fighting"), EKeys::Q},
 			{ERim3DAction::Reload, TEXT("Reload"), TEXT("Reload"), TEXT("Fighting"), EKeys::R},
@@ -49,8 +50,8 @@ namespace
 			{ERim3DAction::TakeCover, TEXT("TakeCover"), TEXT("Take cover / leave cover (right mouse leans out to aim)"), TEXT("Fighting"), EKeys::LeftControl},
 			{ERim3DAction::Prone, TEXT("Prone"), TEXT("Lie prone (on / off)"), TEXT("Fighting"), EKeys::Z},
 			{ERim3DAction::Patch, TEXT("Patch"), TEXT("Patch a bleeding wound"), TEXT("Fighting"), EKeys::H},
-			{ERim3DAction::Grenade, TEXT("Grenade"), TEXT("Throw a grenade (hold to aim; at the locked-on enemy in third person)"), TEXT("Fighting"), EKeys::G},
-			{ERim3DAction::NextGrenade, TEXT("NextGrenade"), TEXT("Next kind of grenade"), TEXT("Fighting"), EKeys::R},
+			{ERim3DAction::Grenade, TEXT("Grenade"), TEXT("Throw a grenade (hold to see where it will go, let go to throw; right click puts it away)"), TEXT("Fighting"), EKeys::G},
+			{ERim3DAction::NextGrenade, TEXT("NextGrenade"), TEXT("Next kind of grenade, while holding one"), TEXT("Fighting"), EKeys::R},
 			{ERim3DAction::Attack, TEXT("Attack"), TEXT("Shoot / swing (hold for a heavy swing)"), TEXT("Fighting"), EKeys::LeftMouseButton},
 			{ERim3DAction::AimBlock, TEXT("AimBlock"), TEXT("Aim / block (hold)"), TEXT("Fighting"), EKeys::RightMouseButton},
 			{ERim3DAction::Thrust, TEXT("Thrust"), TEXT("Thrust (melee weapon)"), TEXT("Fighting"), EKeys::MiddleMouseButton},
@@ -58,6 +59,15 @@ namespace
 			{ERim3DAction::EndFocus, TEXT("EndFocus"), TEXT("Lock on / let go"), TEXT("Fighting"), EKeys::V},
 			{ERim3DAction::UsePower, TEXT("UsePower"), TEXT("Use the chosen resonance power at the crosshair"), TEXT("Fighting"), EKeys::LeftAlt},
 			{ERim3DAction::NextPower, TEXT("NextPower"), TEXT("Next resonance power"), TEXT("Fighting"), EKeys::Comma},
+			{ERim3DAction::TalentMove1, TEXT("TalentMove1"), TEXT("Talent move: cybernetics"), TEXT("Fighting"), EKeys::One},
+			{ERim3DAction::TalentMove2, TEXT("TalentMove2"), TEXT("Talent move: biology"), TEXT("Fighting"), EKeys::Two},
+			{ERim3DAction::TalentMove3, TEXT("TalentMove3"), TEXT("Talent move: psy"), TEXT("Fighting"), EKeys::Three},
+			{ERim3DAction::TalentMove4, TEXT("TalentMove4"), TEXT("Talent move: engineering"), TEXT("Fighting"), EKeys::Four},
+			{ERim3DAction::NightVision, TEXT("NightVision"), TEXT("Night vision on / off (the dark vision talent)"), TEXT("Fighting"), EKeys::Five},
+			{ERim3DAction::Ability0, TEXT("Ability0"), TEXT("Telekinesis: aim, and again to let go"), TEXT("Fighting"), EKeys::Zero},
+			{ERim3DAction::Ability7, TEXT("Ability7"), TEXT("Cone of cold: a blast of icy wind the way you look, a moment after"), TEXT("Fighting"), EKeys::Seven},
+			{ERim3DAction::Ability8, TEXT("Ability8"), TEXT("Fireball: let it swell in your hand, and again to put it out"), TEXT("Fighting"), EKeys::Eight},
+			{ERim3DAction::Ability9, TEXT("Ability9"), TEXT("Thunderbolt: pick the spot, and again to leave it"), TEXT("Fighting"), EKeys::Nine},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
@@ -66,8 +76,10 @@ namespace
 			{ERim3DAction::BuildMode, TEXT("BuildMode"), TEXT("Build"), TEXT("Other"), EKeys::B},
 			{ERim3DAction::EventsWindow, TEXT("EventsWindow"), TEXT("Events: the narrator, what raids scale to, recent events"), TEXT("Other"), EKeys::L},
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
+			{ERim3DAction::FlyMode, TEXT("FlyMode"), TEXT("Fly anywhere, through everything (on / off)"), TEXT("View"), EKeys::F4},
 			{ERim3DAction::ToggleRoofs, TEXT("ToggleRoofs"), TEXT("Roofs, ceilings and upper floors in the overseer view (show / hide)"), TEXT("View"), EKeys::Backslash},
 			{ERim3DAction::ToggleResources, TEXT("ToggleResources"), TEXT("Resource outlines in the overseer view: ore and geysers blue, things to grab red, gear yellow (show / hide)"), TEXT("View"), EKeys::U},
+			{ERim3DAction::QuestList, TEXT("QuestList"), TEXT("Quest list on the right side (show / hide)"), TEXT("View"), EKeys::Semicolon},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
 			{ERim3DAction::FreeHandGrip, TEXT("FreeHandGrip"), TEXT("Grip (hold)"), TEXT("Free hand"), EKeys::LeftMouseButton},
 			{ERim3DAction::FreeHandLook, TEXT("FreeHandLook"), TEXT("Look around (hold)"), TEXT("Free hand"), EKeys::RightMouseButton},
@@ -128,7 +140,8 @@ namespace
 				const TCHAR* Id;
 				FKey Old;
 			} KeyBindMoved[] = {
-				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::U},  // sneed 2026-12-07: rescue is R
+				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::U},
+				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::R},  // sneed 2026-12-15: R reloads, Y rescues and captures
 				{ERim3DAction::Jump, TEXT("Jump"), EKeys::SpaceBar},
 				{ERim3DAction::RollDash, TEXT("RollDash"), EKeys::MiddleMouseButton},
 				{ERim3DAction::RollDash, TEXT("RollDash"), EKeys::T},
@@ -239,11 +252,21 @@ namespace
 {
 	// The build screen over the walking view (UProtagonistSubsystem::OpenBuildUi): the body's keys are off, B still closes it.
 	bool bKeyBindGameBlocked = false;
+	// The camera flies free of the body (UFlyModeSubsystem).
+	bool bKeyBindFlying = false;
 
 	TSet<int32> KeyBindSuppressed;
 
 	bool KeyBindIsBlocked(ERim3DAction Action)
 	{
+		if (Action == ERim3DAction::FlyMode)
+		{
+			return false;
+		}
+		if (bKeyBindFlying)
+		{
+			return true;
+		}
 		if (KeyBindSuppressed.Contains(static_cast<int32>(Action)))
 		{
 			return true;
@@ -338,7 +361,12 @@ namespace Rim3DKeys
 
 	bool AreGameKeysBlocked()
 	{
-		return bKeyBindGameBlocked;
+		return bKeyBindGameBlocked || bKeyBindFlying;
+	}
+
+	void SetFlying(bool bFlying)
+	{
+		bKeyBindFlying = bFlying;
 	}
 
 	bool IsLockOnFocusEnabled()

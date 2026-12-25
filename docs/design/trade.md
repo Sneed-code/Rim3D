@@ -15,16 +15,16 @@ Other factions' people come to the colony in **visits**. A visit is one of three
 `TradeSystem::startVisit(faction, kind, traderKind, edge, id, error)` starts one. **T1's incidents call it** (the incident defs
 `TraderCaravanArrival`, `VisitorGroup` and `OrbitalTraderArrival` already name the way); the narrator's workers for them (in `Sim.cpp`) pick a faction at random that can and is not hostile and call it, so the storyteller now sends caravans, visitors and orbital traders by itself.
 `StartVisitCommand{faction, kind, traderKind, edge}` is the same for tests and dev. A faction must have `canVisit` (visitors) or
-`canTrade` (the others) and must not be hostile (`permanentEnemy`, or goodwill at -75 or less). The trader kind is the one asked for or
+`canTrade` (the others) and must not be hostile (`permanentEnemy`, or goodwill at -50 or less). The trader kind is the one asked for or
 one of the faction's `traders.caravan` / `traders.orbital` kinds by chance.
 
 ## Goodwill
 
 Each faction's goodwill with the colony runs from -100 to 100 (`FactionRules`). A faction starts at a number inside its
 `startingGoodwill` range, worked out from the world seed and the faction's name (no random draw, so the stream of everything else is
-untouched). Only factions whose goodwill has changed are stored (`TradeState::standings`); they drift back toward their start by
-`driftTowardNaturalPerDay` (0.2, ours) a day, and a permanent enemy stays at -100. `adjustGoodwill(faction, delta)` and
-`AdjustGoodwillCommand` change it; at -75 or less a faction is `Hostile`, at 75 or more `Ally`. Goodwill changes by these rules
+untouched). Only factions whose goodwill has changed are stored (`TradeState::standings`); a grudge fades back toward their start by
+`driftTowardNaturalPerDay` (0.2, ours) a day, what was earned stays, and a permanent enemy stays at -100. `adjustGoodwill(faction, delta)` and
+`AdjustGoodwillCommand` change it; at -50 or less a faction is `Hostile`, at 50 or more `Ally` (sneed 2026-12-23; the whole of it: [factions.md](factions.md)). Goodwill changes by these rules
 (`FactionRules.goodwillChanges`; the first two are recalled from RimWorld, the others ours):
 
 | Cause | Change |
@@ -34,9 +34,9 @@ untouched). Only factions whose goodwill has changed are stored (`TradeState::st
 | A pawn with `Visitor` dies | -25 (`visitorKilled`); any death counts, whoever caused it, as events carry no attacker |
 | `TradeSystem::noteExecuted(prisoner)`, for the executions task | -10 (`prisonerExecuted`) |
 
-Trading itself changes nothing. A faction that falls to -75 or less (`hostile`) sends its staying visits away at once, sends no new
-ones, and the narrator's raids may come from it (`NarratorSystem::setHostileCheck`) as from the permanent enemies. It is friendly again
-once drift (0.2 a day) or gifts bring it above -75.
+Trading itself changes nothing. A faction that falls to -50 or less (`hostile`) sends its staying visits away at once, sends no new
+ones, and the narrator's raids may come from it (`NarratorSystem::setHostileCheck`) as from the permanent enemies. It is at peace again
+once gifts, quests or released prisoners bring it above -50; time alone never ends a war. Striking its people: factions.md.
 
 ## Visitors and traders on the map
 
@@ -57,6 +57,11 @@ Not yet: visitors using chairs and tables, eating, becoming hostile when attacke
 trader in six has. The exotic trader is where advanced components, neutroamine, hyperweave and the Sleeper shard come from.
 
 ## Prices
+
+These are the usual prices. Where the colony has a world, each town's price moves round them with what lies in its storehouse, and
+selling a lot of one thing lowers what the next one brings: [economy.md](economy.md). `quote` is what a deal comes to, `priceNow` one
+unit, `priceArrow` which way it leans and why. A trader never pays more for a thing than they would sell it for (ours, closes a loop
+with sculptures and the best haggler).
 
 The colony **buys** at `colonyBuysAt` (140%) of a thing's `stats.marketValue` times `1 - improvement`, and **sells** at `colonySellsAt`
 (60%) times a category factor (`sellCategoryFactors`: weapons 0.2, furniture 0.7, techprints 0.1, sculptures 1.1) times `1 + improvement`.
@@ -81,12 +86,14 @@ rest of the goods free** (RimWorld). Bought goods and the silver paid are put do
 gathering place, or for a ship the colony's middle). A ship can be traded with from anywhere; a caravan's trader must be alive and up.
 Event `TradeDone`.
 
+Goods wagons on the road (`VisitKind::Convoy`) trade like a caravan: [convoys.md](convoys.md).
+
 ## Interface
 
 - Commands: `StartVisitCommand`, `TradeCommand`, `GiftCommand`, `AdjustGoodwillCommand` (saved and replayed by name).
 - Events: `VisitArrived`, `VisitLeft`, `TradeDone`, `GoodwillChanged` (the visit id is in `Event::squad`).
 - Snapshot: `visits` (id, kind, phase, faction, trader pawn, leave time, silver, members, spot, stock) and `goodwill` (every faction,
   with its relation); each `ThingView` has `visitor`, `visitRole`, `visit`.
-- Quotes for the trade window (U19): `TradeSystem::unitPrice`, `priceImprovement`, `accepts`, `colonyHas`, `silverOnMap`.
+- Quotes for the trade window (U19): `TradeSystem::quote`, `priceNow`, `priceArrow`, `improvementWith`, `unitPrice`, `priceImprovement`, `accepts`, `colonyHas`, `silverOnMap`.
 - Save: section `trade` 1 (visits with stock, members and trader; standings; the visit counter; the last goodwill drift day) and the
   `Visitor` component. The state hash adds nothing until a visit or a goodwill change has happened, so old replays keep their hashes.

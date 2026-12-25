@@ -1,0 +1,1401 @@
+{
+ "comment": "Video mocap clips (Mocap/omni, Mocap/muse in project files, game/Saved/Mocap on the PC) and how tools/mocap/clip_clean.py cuts them into game clips: each piece is seconds from/to of the source video; loop pieces are kept in place and made seamless. Pair clips (takes _p1 red initiator, _p2 blue partner) give <Name> and <Name>Partner in the same frame of reference: play both from the same spot and facing to keep their contact. See docs/design/mocap-clips.md.",
+ "clips": [
+  {
+   "video": "muse_01-hug",
+   "name": "PairHug",
+   "pieces": [
+    {
+     "name": "PairHug",
+     "from": 1.0,
+     "to": 6.5
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_02-kiss",
+   "name": "PairKiss",
+   "pieces": [
+    {
+     "name": "PairKiss",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_03-slow-dance",
+   "name": "PairSlowDance",
+   "pieces": [
+    {
+     "name": "PairSlowDance",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_04-comfort",
+   "name": "PairComfortSit",
+   "pieces": [
+    {
+     "name": "PairComfortSit",
+     "from": 0.8,
+     "to": 6.0
+    },
+    {
+     "name": "PairComfort",
+     "from": 6.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_05-chitchat",
+   "name": "PairChitchat",
+   "pieces": [
+    {
+     "name": "PairChitchat",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_06-argument",
+   "name": "PairArgument",
+   "pieces": [
+    {
+     "name": "PairArgument",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_07-holding-hands",
+   "name": "PairHoldHandsWalk",
+   "pieces": [
+    {
+     "name": "PairHoldHandsWalk",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_08-cuddle",
+   "name": "PairCuddle",
+   "pieces": [
+    {
+     "name": "PairCuddle",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_09-doctor",
+   "name": "PairTend",
+   "pieces": [
+    {
+     "name": "PairTend",
+     "from": 1.0,
+     "to": 9.0,
+     "loop": true
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_10-help-up",
+   "name": "PairHelpUp",
+   "pieces": [
+    {
+     "name": "PairHelpUp",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_11-brawl",
+   "name": "PairBrawl",
+   "pieces": [
+    {
+     "name": "PairBrawl",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "muse_12-arrest",
+   "name": "PairArrest",
+   "pieces": [
+    {
+     "name": "PairArrest",
+     "from": 0.0,
+     "to": 8.0
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "omni_01_mining",
+   "name": "MineRock",
+   "pieces": [
+    {
+     "name": "MineRock",
+     "from": 0.5,
+     "to": 8.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_02_chop_tree",
+   "name": "ChopTree",
+   "pieces": [
+    {
+     "name": "ChopTree",
+     "from": 0.0,
+     "to": 7.5,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_03_eat_at_table",
+   "name": "SitToEat",
+   "pieces": [
+    {
+     "name": "SitToEat",
+     "from": 0.0,
+     "to": 2.5
+    },
+    {
+     "name": "EatAtTable",
+     "from": 2.5,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_04_haul_crate",
+   "name": "HaulCrate",
+   "pieces": [
+    {
+     "name": "HaulCrate",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_05_sweep_floor",
+   "name": "SweepFloor",
+   "pieces": [
+    {
+     "name": "SweepFloor",
+     "from": 0.5,
+     "to": 4.5,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_06_hammer_build",
+   "name": "HammerLow",
+   "pieces": [
+    {
+     "name": "HammerLow",
+     "from": 0.0,
+     "to": 3.3,
+     "loop": true
+    },
+    {
+     "name": "HammerHigh",
+     "from": 4.5,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_07_plant_harvest",
+   "name": "SowKneel",
+   "pieces": [
+    {
+     "name": "SowKneel",
+     "from": 0.0,
+     "to": 3.5,
+     "loop": true
+    },
+    {
+     "name": "HarvestPick",
+     "from": 3.5,
+     "to": 7.0
+    }
+   ]
+  },
+  {
+   "video": "omni_08_saw_workbench",
+   "name": "SawBench",
+   "pieces": [
+    {
+     "name": "SawBench",
+     "from": 0.0,
+     "to": 4.0,
+     "loop": true
+    },
+    {
+     "name": "InspectWork",
+     "from": 4.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_09_read_write_desk",
+   "name": "ResearchDesk",
+   "pieces": [
+    {
+     "name": "ResearchDesk",
+     "from": 0.5,
+     "to": 6.0,
+     "loop": true
+    },
+    {
+     "name": "StretchAtDesk",
+     "from": 6.0,
+     "to": 8.5
+    }
+   ]
+  },
+  {
+   "video": "omni_12_pray_meditate",
+   "name": "KneelToPray",
+   "pieces": [
+    {
+     "name": "KneelToPray",
+     "from": 0.0,
+     "to": 1.0
+    },
+    {
+     "name": "Pray",
+     "from": 1.0,
+     "to": 6.5,
+     "loop": true
+    },
+    {
+     "name": "StandFromKneel",
+     "from": 7.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_13_cook_stove",
+   "name": "CookStove",
+   "pieces": [
+    {
+     "name": "CookStove",
+     "from": 0.0,
+     "to": 7.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_14_sleep_in_bed",
+   "name": "LieDownBed",
+   "pieces": [
+    {
+     "name": "LieDownBed",
+     "from": 0.0,
+     "to": 2.5,
+     "drop": "Under the sheet the solve tumbles (batch 3 sheet): the Mixamo Sleep01-12 clips stay for lying in bed."
+    },
+    {
+     "name": "SleepBed",
+     "from": 3.0,
+     "to": 6.0,
+     "loop": true,
+     "drop": "Under the sheet the solve tumbles (batch 3 sheet): the Mixamo Sleep01-12 clips stay for lying in bed."
+    },
+    {
+     "name": "GetUpFromBed",
+     "from": 6.5,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_15_campfire_sit",
+   "name": "SitByFire",
+   "pieces": [
+    {
+     "name": "SitByFire",
+     "from": 0.0,
+     "to": 1.5
+    },
+    {
+     "name": "CampfireSit",
+     "from": 3.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_16_tantrum",
+   "name": "Tantrum",
+   "pieces": [
+    {
+     "name": "Tantrum",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_17_sad_huddle",
+   "name": "SadSlump",
+   "pieces": [
+    {
+     "name": "SadSlump",
+     "from": 0.0,
+     "to": 4.0
+    },
+    {
+     "name": "SadHuddle",
+     "from": 5.5,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_18_drunk",
+   "name": "DrunkStagger",
+   "pieces": [
+    {
+     "name": "DrunkStagger",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_19_injured_limp_selfbandage",
+   "name": "LimpWalk",
+   "pieces": [
+    {
+     "name": "LimpWalk",
+     "from": 0.0,
+     "to": 3.0,
+     "loop": true
+    },
+    {
+     "name": "SelfBandage",
+     "from": 3.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_20_smithing",
+   "name": "SmithAnvil",
+   "pieces": [
+    {
+     "name": "SmithAnvil",
+     "from": 0.0,
+     "to": 6.0,
+     "loop": true
+    },
+    {
+     "name": "Quench",
+     "from": 6.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_21_tailoring",
+   "name": "SewCloth",
+   "pieces": [
+    {
+     "name": "SewCloth",
+     "from": 0.0,
+     "to": 7.0,
+     "loop": true
+    },
+    {
+     "name": "HoldUpCloth",
+     "from": 7.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_22_sculpting",
+   "name": "Sculpt",
+   "pieces": [
+    {
+     "name": "Sculpt",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_23_beat_out_fire",
+   "name": "BeatOutFire",
+   "pieces": [
+    {
+     "name": "BeatOutFire",
+     "from": 0.5,
+     "to": 7.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_24_horseshoes",
+   "name": "Horseshoes",
+   "pieces": [
+    {
+     "name": "Horseshoes",
+     "from": 0.0,
+     "to": 5.0,
+     "comment": "One-shot: a throw has no clean loop point (87 deg pop as a loop, batch 7 sheet)."
+    }
+   ]
+  },
+  {
+   "video": "omni_25_surrender_cower",
+   "name": "Surrender",
+   "pieces": [
+    {
+     "name": "Surrender",
+     "from": 0.0,
+     "to": 6.0
+    },
+    {
+     "name": "Cower",
+     "from": 6.5,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_27_chess",
+   "name": "Chess",
+   "pieces": [
+    {
+     "name": "Chess",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_28_guitar",
+   "name": "Guitar",
+   "pieces": [
+    {
+     "name": "Guitar",
+     "from": 0.0,
+     "to": 8.5,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_30_butcher",
+   "name": "ButcherTable",
+   "pieces": [
+    {
+     "name": "ButcherTable",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_33_motorbike_mount_ride",
+   "name": "MountBike",
+   "pieces": [
+    {
+     "name": "MountBike",
+     "from": 0.0,
+     "to": 3.5
+    },
+    {
+     "name": "RideBike",
+     "from": 3.5,
+     "to": 7.0,
+     "loop": true
+    },
+    {
+     "name": "DismountBike",
+     "from": 7.5,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_34_quad_mount_ride",
+   "name": "MountQuad",
+   "pieces": [
+    {
+     "name": "MountQuad",
+     "from": 0.0,
+     "to": 2.5
+    },
+    {
+     "name": "RideQuad",
+     "from": 2.5,
+     "to": 8.0,
+     "loop": true
+    },
+    {
+     "name": "DismountQuad",
+     "from": 8.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_35_car_seat_enter_drive_exit",
+   "name": "EnterBuggy",
+   "pieces": [
+    {
+     "name": "EnterBuggy",
+     "from": 0.0,
+     "to": 3.0
+    },
+    {
+     "name": "DriveBuggy",
+     "from": 3.0,
+     "to": 7.5,
+     "loop": true
+    },
+    {
+     "name": "ExitBuggy",
+     "from": 7.5,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_36_aircraft_cockpit_in_out",
+   "name": "EnterCockpit",
+   "pieces": [
+    {
+     "name": "EnterCockpit",
+     "from": 0.0,
+     "to": 3.5
+    },
+    {
+     "name": "FlyCockpit",
+     "from": 3.5,
+     "to": 7.0,
+     "loop": true
+    },
+    {
+     "name": "ExitCockpit",
+     "from": 7.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_37_mech_climb_in_out",
+   "name": "MechClimbInOut",
+   "pieces": [
+    {
+     "name": "MechClimbInOut",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ],
+   "note": "The mech hides the body for much of the climb: check the solve before use.",
+   "drop": "The mech hides the body for most of the climb: the solve is a jumble (batch 2 sheet). Remake from a clip with the body in view (side ladder) or hand-key."
+  },
+  {
+   "video": "omni_38_billiards",
+   "name": "Billiards",
+   "pieces": [
+    {
+     "name": "Billiards",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_39_refuel_generator",
+   "name": "Refuel",
+   "pieces": [
+    {
+     "name": "Refuel",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_40_hunt_stalk_bow",
+   "name": "HuntStalk",
+   "pieces": [
+    {
+     "name": "HuntStalk",
+     "from": 0.0,
+     "to": 2.5,
+     "loop": true
+    },
+    {
+     "name": "HuntKneelShoot",
+     "from": 2.5,
+     "to": 9.0
+    }
+   ]
+  },
+  {
+   "video": "omni_41_shower",
+   "name": "Shower",
+   "pieces": [
+    {
+     "name": "Shower",
+     "from": 2.0,
+     "to": 8.0
+    }
+   ],
+   "note": "Seen through glass: check the solve."
+  },
+  {
+   "video": "omni_42_vomit",
+   "name": "Vomit",
+   "pieces": [
+    {
+     "name": "Vomit",
+     "from": 0.0,
+     "to": 9.0
+    }
+   ]
+  },
+  {
+   "video": "omni_43_repair_machine",
+   "name": "RepairMachine",
+   "pieces": [
+    {
+     "name": "RepairMachine",
+     "from": 0.0,
+     "to": 8.5,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_44_dig_spade",
+   "name": "DigSpade",
+   "pieces": [
+    {
+     "name": "DigSpade",
+     "from": 0.0,
+     "to": 7.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_45_fishing",
+   "name": "Fishing",
+   "pieces": [
+    {
+     "name": "Fishing",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_83_pair_surgery",
+   "name": "PairSurgery",
+   "pieces": [
+    {
+     "name": "PairSurgery",
+     "from": 0.2,
+     "to": 9.8,
+     "loop": true,
+     "partner": {
+      "hipsHeight": [
+       [
+        -0.1,
+        0.7
+       ],
+       [
+        20,
+        0.7
+       ]
+      ],
+      "move": [
+       -0.42,
+       -0.12
+      ]
+     }
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "omni_47_pair_rescue_carry",
+   "name": "PairRescueCarry",
+   "pieces": [
+    {
+     "name": "PairRescueCarry",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ],
+   "drop": "The carried body overlaps the carrier and the lift never solves cleanly (batch 5 sheet): remake from a side-on clip or hand-key."
+  },
+  {
+   "video": "omni_48_drug_lab",
+   "name": "DrugLab",
+   "pieces": [
+    {
+     "name": "DrugLab",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_49_workout",
+   "name": "PushUps",
+   "pieces": [
+    {
+     "name": "PushUps",
+     "from": 0.5,
+     "to": 3.5,
+     "loop": true
+    },
+    {
+     "name": "Squats",
+     "from": 4.0,
+     "to": 7.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_50_sofa_tv",
+   "name": "SitOnSofa",
+   "pieces": [
+    {
+     "name": "SitOnSofa",
+     "from": 0.0,
+     "to": 2.5
+    },
+    {
+     "name": "WatchTv",
+     "from": 4.5,
+     "to": 7.5,
+     "loop": true,
+     "drop": "The seated part keeps fidgeting and reaching down, so no clean loop exists (batch 7 sheet): the Mixamo sitting idles cover watching TV."
+    },
+    {
+     "name": "GetUpFromSofa",
+     "from": 8.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_51_stonecutting",
+   "name": "Stonecutting",
+   "pieces": [
+    {
+     "name": "Stonecutting",
+     "from": 0.0,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_52_comms_console",
+   "name": "CommsConsole",
+   "pieces": [
+    {
+     "name": "CommsConsole",
+     "from": 0.0,
+     "to": 9.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_53_fire_extinguisher",
+   "name": "FireExtinguisher",
+   "pieces": [
+    {
+     "name": "FireExtinguisher",
+     "from": 0.0,
+     "to": 10.0
+    }
+   ]
+  },
+  {
+   "video": "omni_54_lie_down_bed",
+   "name": "LieDownInBed",
+   "pieces": [
+    {
+     "name": "LieDownInBed",
+     "from": 2.45,
+     "to": 9.6,
+     "hipsHeight": [
+      [
+       0.85,
+       null
+      ],
+      [
+       1.4,
+       0.5
+      ],
+      [
+       2.6,
+       0.5
+      ],
+      [
+       4.0,
+       0.52
+      ],
+      [
+       4.9,
+       0.53
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "video": "omni_55_eat_standing",
+   "name": "EatStanding",
+   "pieces": [
+    {
+     "name": "EatStanding",
+     "from": 0,
+     "to": 8.9
+    }
+   ]
+  },
+  {
+   "video": "omni_56_feed_animal_trim",
+   "name": "OfferFeed",
+   "pieces": [
+    {
+     "name": "OfferFeed",
+     "from": 0.2,
+     "to": 4.9
+    }
+   ]
+  },
+  {
+   "video": "omni_57_dress",
+   "name": "PutOnClothes",
+   "pieces": [
+    {
+     "name": "PutOnClothes",
+     "from": 0.3,
+     "to": 9.8
+    }
+   ]
+  },
+  {
+   "video": "omni_58_pair_lead_to_bed",
+   "name": "PairSitOnBed",
+   "pieces": [
+    {
+     "name": "PairSitOnBed",
+     "from": 4.95,
+     "to": 7.0
+    },
+    {
+     "name": "PairSitBedEdge",
+     "from": 7.0,
+     "to": 10,
+     "loop": true
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "omni_60_pair_wake_up",
+   "name": "WakeUpStretch",
+   "pieces": [
+    {
+     "name": "WakeUpStretch",
+     "from": 0.8,
+     "to": 6.2,
+     "hipsHeight": [
+      [
+       -0.1,
+       0.5
+      ],
+      [
+       1.4,
+       0.5
+      ],
+      [
+       3.0,
+       0.47
+      ]
+     ]
+    }
+   ],
+   "takes": [
+    "_p1"
+   ]
+  },
+  {
+   "video": "omni_60_pair_wake_up",
+   "name": "WakeUpRubEyes",
+   "pieces": [
+    {
+     "name": "WakeUpRubEyes",
+     "from": 1.6,
+     "to": 6.2,
+     "hipsHeight": [
+      [
+       -0.1,
+       0.5
+      ],
+      [
+       1.0,
+       0.5
+      ],
+      [
+       2.4,
+       0.47
+      ]
+     ]
+    }
+   ],
+   "takes": [
+    "_p2"
+   ]
+  },
+  {
+   "video": "omni_62_poker",
+   "name": "PokerPlay",
+   "pieces": [
+    {
+     "name": "PokerPlay",
+     "from": 0.5,
+     "to": 8.5,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_63_skygaze",
+   "name": "LieDownSkygaze",
+   "pieces": [
+    {
+     "name": "LieDownSkygaze",
+     "from": 0.2,
+     "to": 4.6
+    },
+    {
+     "name": "Skygaze",
+     "from": 4.4,
+     "to": 10,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_64_set_trap",
+   "name": "SetTrap",
+   "pieces": [
+    {
+     "name": "SetTrap",
+     "from": 0,
+     "to": 9.6
+    }
+   ]
+  },
+  {
+   "video": "omni_67_roof_work_trim",
+   "name": "HammerOverhead",
+   "pieces": [
+    {
+     "name": "HammerOverhead",
+     "from": 0.9,
+     "to": 5.6,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_68_load_mortar",
+   "name": "LoadMortar",
+   "pieces": [
+    {
+     "name": "LoadMortar",
+     "from": 0.6,
+     "to": 9.2
+    }
+   ]
+  },
+  {
+   "video": "omni_70_pair_proposal",
+   "name": "PairProposal",
+   "pieces": [
+    {
+     "name": "PairProposal",
+     "from": 0.4,
+     "to": 9.9
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "omni_65_field_butcher",
+   "name": "FieldButcher",
+   "pieces": [
+    {
+     "name": "FieldButcher",
+     "from": 0.3,
+     "to": 9.7,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_72_work_controls",
+   "name": "WorkControls",
+   "pieces": [
+    {
+     "name": "WorkControls",
+     "from": 0.3,
+     "to": 9.7,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_73_mount_horse_trim",
+   "name": "MountHorse",
+   "pieces": [
+    {
+     "name": "MountHorse",
+     "from": 0.3,
+     "to": 6.4,
+     "hold": {
+      "bone": "LeftFoot",
+      "from": 2.0,
+      "shift": [
+       2.7,
+       5.6,
+       0,
+       0,
+       0.15
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "video": "omni_74_dismount_horse_trim",
+   "name": "DismountHorse",
+   "pieces": [
+    {
+     "name": "DismountHorse",
+     "from": 0.6,
+     "to": 5.0,
+     "hold": {
+      "bone": "LeftFoot",
+      "to": 2.65,
+      "height": 0.64,
+      "land": 4.1,
+      "shift": [
+       2.8,
+       4.1,
+       0.17,
+       0.12,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "video": "omni_76_hand_over",
+   "name": "HandOver",
+   "pieces": [
+    {
+     "name": "HandOver",
+     "from": 0.3,
+     "to": 8.8
+    }
+   ]
+  },
+  {
+   "video": "omni_77_train_animal",
+   "name": "TrainAnimal",
+   "pieces": [
+    {
+     "name": "TrainAnimal",
+     "from": 0.3,
+     "to": 9.2
+    }
+   ]
+  },
+  {
+   "video": "omni_82_pet_animal",
+   "name": "PetAnimal",
+   "pieces": [
+    {
+     "name": "PetAnimal",
+     "from": 0.0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "omni_80_seated_idle",
+   "name": "SeatedIdle",
+   "pieces": [
+    {
+     "name": "SeatedIdle",
+     "from": 0.2,
+     "to": 9.8,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_103_03",
+   "name": "DanceCharleston",
+   "pieces": [
+    {
+     "name": "DanceCharleston",
+     "from": 0.9,
+     "to": 2.2,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_141_12",
+   "name": "DanceTwist",
+   "pieces": [
+    {
+     "name": "DanceTwist",
+     "from": 1.0,
+     "to": 3.4,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_111_05",
+   "name": "DanceStep",
+   "pieces": [
+    {
+     "name": "DanceStep",
+     "from": 1.6,
+     "to": 7.5,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_61_12",
+   "name": "DanceSalsa",
+   "pieces": [
+    {
+     "name": "DanceSalsa",
+     "from": 14.4,
+     "to": 19.4,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_pair_60_02",
+   "name": "DanceSalsaLead",
+   "pieces": [
+    {
+     "name": "DanceSalsaLead",
+     "from": 19.8,
+     "to": 25.7,
+     "loop": true,
+     "autoLoop": false
+    }
+   ],
+   "takes": [
+    "_p1"
+   ]
+  },
+  {
+   "video": "cmu_pair_60_12",
+   "name": "PairDanceTurns",
+   "pieces": [
+    {
+     "name": "PairDanceTurns",
+     "from": 11.4,
+     "to": 21.9,
+     "loop": true,
+     "autoLoop": false
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ],
+   "drop": "two close dancers: the pair check leaves 8 to 18 cm of clipping on different body sizes"
+  },
+  {
+   "video": "cmu_79_33",
+   "name": "DrinkStanding",
+   "pieces": [
+    {
+     "name": "DrinkStanding",
+     "from": 0.8,
+     "to": 9.8
+    }
+   ]
+  },
+  {
+   "video": "cmu_80_36",
+   "name": "PlayViolin",
+   "pieces": [
+    {
+     "name": "PlayViolin",
+     "from": 7.0,
+     "to": 15.5,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_80_13",
+   "name": "PlayDrums",
+   "pieces": [
+    {
+     "name": "PlayDrums",
+     "from": 4.1,
+     "to": 11.3,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_80_14",
+   "name": "GiveSpeech",
+   "pieces": [
+    {
+     "name": "GiveSpeech",
+     "from": 13.5,
+     "to": 24.8,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "cmu_79_69",
+   "name": "Cheer",
+   "pieces": [
+    {
+     "name": "Cheer",
+     "from": 1.2,
+     "to": 12.8
+    }
+   ]
+  }
+ ]
+}

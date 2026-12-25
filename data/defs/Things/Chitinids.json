@@ -9,6 +9,7 @@
    "marketValue": 100
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "TinyQuadrupedHitboxes",
    "baseBodySize": 0.2, "massKg": 8,
@@ -28,7 +29,7 @@
     }
    ],
    "combatPower": 40,
-   "chitinid": true
+   "chitinid": true, "tracker": true
   },
   "tools": [
    {
@@ -81,9 +82,10 @@
    "marketValue": 200
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "SmallQuadrupedHitboxes",
-   "baseBodySize": 0.8, "massKg": 75,
+   "bodyAheadM": 0.9, "bodySideM": 1.05, "baseBodySize": 0.8, "massKg": 75,
    "baseHealthScale": 1.7,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -100,7 +102,7 @@
     }
    ],
    "combatPower": 75,
-   "chitinid": true
+   "chitinid": true, "tracker": true
   },
   "tools": [
    {
@@ -152,9 +154,10 @@
    "marketValue": 500
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "MediumQuadrupedHitboxes",
-   "baseBodySize": 1.2, "massKg": 160,
+   "bodyAheadM": 1.25, "bodySideM": 0.95, "reach": 1.3, "baseBodySize": 1.2, "massKg": 160,
    "baseHealthScale": 2.5,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -171,7 +174,7 @@
     }
    ],
    "combatPower": 150,
-   "chitinid": true
+   "chitinid": true, "tracker": true
   },
   "tools": [
    {
@@ -210,6 +213,92 @@
     "idle": "Animal_Chitinid_Idle",
     "hurt": "Animal_Chitinid_Hurt",
     "death": "Animal_Chitinid_Death",
+    "burning": "Pawn_Burning"
+   }
+  }
+ },
+ {
+  "defName": "Chitinid_Queen",
+  "naturalMitigation": {
+   "blunt": 22,
+   "sharp": 40,
+   "elemental": 0
+  },
+  "parent": "AnimalBase",
+  "label": "brood queen",
+  "source": "Rim3D",
+  "description": "The mother of the nest: as long as a truck, plated from her crown to her swollen brood sac. She hardly walks, but her two front claws reach far, and when she screams every insect in the lair comes.",
+  "stats": {
+   "comfyTemperatureMin": -40,
+   "comfyTemperatureMax": 60,
+   "moveSpeed": 0.07,
+   "marketValue": 0
+  },
+  "race": {
+   "monster": true,
+   "body": "QuadrupedAnimal",
+   "hitboxes": "LargeQuadrupedHitboxes",
+   "bodyRadiusM": 1.1,
+    "baseBodySize": 4.0,
+   "massKg": 1900,
+   "baseHealthScale": 9.0,
+   "lifeExpectancy": 60,
+   "diet": "Carnivore",
+   "foodPerDay": 0.1,
+   "wildness": 1.0,
+   "trainability": "None",
+   "lifeStages": [
+    {
+     "stage": "adult",
+     "minAgeYears": 0,
+     "bodySizeFactor": 1.0,
+     "healthScaleFactor": 1.0,
+     "foodFactor": 1.0
+    }
+   ],
+   "combatPower": 900,
+   "chitinid": true,
+   "tracker": true
+  },
+  "tools": [
+   {
+    "label": "left scythe claw",
+    "capacities": [
+     "Cut"
+    ],
+    "power": 26,
+    "cooldownTime": 110,
+    "armorPenetration": 0.4
+   },
+   {
+    "label": "right scythe claw",
+    "capacities": [
+     "Cut"
+    ],
+    "power": 26,
+    "cooldownTime": 110,
+    "armorPenetration": 0.4
+   },
+   {
+    "label": "mandibles",
+    "capacities": [
+     "Bite"
+    ],
+    "power": 20,
+    "cooldownTime": 90,
+    "armorPenetration": 0.3,
+    "chanceFactor": 0.5
+   }
+  ],
+  "unverified": [],
+  "ours": [
+   "everything: the queen of the great insect lair (sneed 2026-12-23, docs/design/insect-lair.md); numbers set above the chitinid ravager's"
+  ],
+  "visual": {
+   "sound": {
+    "idle": "Queen_Idle",
+    "hurt": "Queen_Hurt",
+    "death": "Queen_Death",
     "burning": "Pawn_Burning"
    }
   }

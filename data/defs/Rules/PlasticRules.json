@@ -1,0 +1,15 @@
+[
+  {
+    "defName": "PlasticRules",
+    "source": "ours",
+    "item": "Plastic",
+    "techLevels": ["Industrial", "Spacer", "Ultra"],
+    "until": "OilRefining",
+    "per": {"ComponentIndustrial": 2, "ComponentSpacer": 5, "Steel": 0.05, "Plasteel": 0.05, "Synthread": 0.05},
+    "most": 60,
+    "fixed": {"MakeMedicine": 1, "MakeMedicineBulk": 4, "MakeComponentIndustrial": 2, "MakeComposite": 5, "FloodLight": 3, "TrapIEDExplosive": 3, "TrapIEDIncendiary": 3, "TrapIEDEMP": 3, "TrapIEDSmoke": 3, "TrapIEDFirefoam": 3, "FirefoamPopper": 5, "MakeShell_HighExplosive": 3},
+    "never": ["PowerPost", "UtilityPole", "PowerPylon", "BiofuelRefinery", "RepairAircraft", "Starship_Fuel", "GasPower"],
+    "ours": ["everything (sneed 2026-12-23: plastics are for modern things, nearly all of them, so that oil is mandatory)"],
+    "note": "Whatever names plastic in its own costs keeps that number. docs/design/oil.md."
+  }
+]

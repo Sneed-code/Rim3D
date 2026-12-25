@@ -1,4 +1,5 @@
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/Towns.h"
 
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
@@ -165,6 +166,8 @@ Husbandry::Husbandry(Things& things, const Map& map, AnimalSystem& animals, Heal
             k.tameTier = static_cast<int>(def.integer("race.tameTier", 0));
             k.revenge = def.number("race.revengeOnTameFail", 0.0);
             k.dangerous = def.flag("race.predator") || k.revenge > 0.0;
+            k.trust = def.number("race.tameTrust", 0.0);
+            k.tameSkill = static_cast<int>(def.integer("race.tameSkill", 0));
             k.diet = husbandryDietOf(def.text("race.diet"));
             k.bodySize = static_cast<float>(def.number("race.baseBodySize", 1.0));
             kindOfDef_[id.value] = static_cast<int>(kinds_.size());
@@ -323,6 +326,9 @@ bool Husbandry::markInArea(const CellRect& area, const std::string& mark, bool o
         const bool tame = isTame(e);
         if (mark == "Slaughter" ? !tame : tame) {
             continue;
+        }
+        if (on && things_.registry().all_of<TownOwned>(e)) {
+            continue;  // stealing is a thing to order one beast at a time, not by accident
         }
         const bool ok = mark == "Tame" ? markTame(e, on, ignored)
                         : mark == "Hunt" ? markHunt(e, on, ignored)
@@ -528,11 +534,23 @@ int Husbandry::tameTier(Entity animal) const {
 }
 
 double Husbandry::tameChance(int skill, Entity animal) const {
+    const Kind* k = kindOf(animal);
+    const AnimalCare* c = care(animal);
+    const double trust = k != nullptr && c != nullptr ? k->trust * static_cast<double>(c->meals) : 0.0;  // on top of its tier
     if (const int tier = tameTier(animal); tier > 0) {
         const double base = rules_.tameTierChance[static_cast<size_t>(tier - 1)];
-        return std::clamp(base * (1.0 + rules_.tameSkillPerLevel * static_cast<double>(std::max(0, skill))), 0.0, 1.0);
+        return std::clamp(base * (1.0 + rules_.tameSkillPerLevel * static_cast<double>(std::max(0, skill))) + trust, 0.0, 1.0);
     }
-    return std::clamp(skillFactor(skill) * (1.0 - wildness(animal)), 0.0, 1.0);
+    return std::clamp(skillFactor(skill) * (1.0 - wildness(animal)) + trust, 0.0, 1.0);
+}
+
+bool Husbandry::tameDue(int skill, Entity animal) const {
+    const Kind* k = kindOf(animal);
+    if (k == nullptr || skill < k->tameSkill) {
+        return false;
+    }
+    const AnimalCare* c = care(animal);
+    return k->trust <= 0.0 || c == nullptr || c->meals == 0 || time_.seconds >= c->nextTrainAt;
 }
 
 double Husbandry::tameAttackChance(int skill, Entity animal) const {
@@ -848,6 +866,10 @@ void Husbandry::becomeTame(Entity handler, Entity animal) {
         c->home = cellOf(*pos);
     }
     c->tamedAt = now;
+    if (c->meals > 0) {  // won over: from here on the clock is the training's
+        c->meals = 0;
+        c->nextTrainAt = now;
+    }
     ++saved_.stats.tamed;
     emit(EventType::AnimalTamed, animal, handler);
     emit(EventType::DesignationsChanged, animal, kNoEntity);
@@ -872,6 +894,11 @@ bool Husbandry::finishTame(Entity handler, Entity animal, int skill) {
         return true;
     }
     ++saved_.stats.tameFailed;
+    if (kindOf(animal)->trust > 0.0) {
+        AnimalCare* c = careFor(animal);
+        ++c->meals;
+        c->nextTrainAt = time_.seconds + static_cast<int64_t>(rules_.attemptIntervalSeconds);
+    }
     emit(EventType::AnimalAttemptFailed, animal, handler, "tame", static_cast<float>(chance));
     // A dangerous animal may attack the handler when a try fails (sneed 2026-12-15: 10% at Animals 0, 5% at 20), and the
     // handler runs for it rather than fight or be killed.
@@ -961,7 +988,7 @@ Husbandry::ButcherYield Husbandry::butcherYield(Entity corpse, double efficiency
     const double share = kind != nullptr && kind->bodySize > 0.0f
                              ? static_cast<double>(animals_.bodySize(corpse)) / static_cast<double>(kind->bodySize)
                              : 1.0;
-    const double scale = std::max(0.0, efficiency) * share;
+    const double scale = std::max(0.0, efficiency) * share * (kind != nullptr ? static_cast<double>(animals_.meatLeft(corpse)) : 1.0);
     if (def.has("race.meatDef")) {
         out.meat = defs_.idOf("Things", def.text("race.meatDef"));
         out.meatCount = out.meat.valid() ? static_cast<int>(std::lround(def.number("race.meatAmount", 0.0) * scale)) : 0;
@@ -1122,6 +1149,9 @@ void Husbandry::hashThing(Entity e, StateHasher& h) const {
     }
     if (c->bed != kNoEntity) {  // only once it has a bed, so older recordings hash as before
         h.add(static_cast<uint32_t>(entt::to_integral(c->bed)));
+    }
+    if (c->meals != 0) {  // only once it took one, so older recordings hash as before
+        h.add(static_cast<int>(c->meals));
     }
     h.add(c->path.slot);
     h.add(c->path.serial);

@@ -2,6 +2,7 @@
 
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Solids.h"
 #include "ColonySim/Regions.h"
@@ -57,7 +58,7 @@ Pathfinder::Pathfinder(Map& map) : map_(map) {
 }
 
 int Pathfinder::cellKey(CellPos c) const {
-    return c.level * cellsPerLevel_ + map_.index(c);
+    return levelSlot_[static_cast<size_t>(c.level)] * cellsPerLevel_ + map_.index(c);
 }
 
 // The cell pass's arrays hold every level a path may use; upper levels are added the first time a
@@ -98,7 +99,7 @@ PathTicket Pathfinder::request(CellPos start, CellPos goal, FactionId avoid) {
     r.path.clear();
     if (start == goal) {
         r.status = PathStatus::Found;
-    } else if (!map_.regions().canReach(start, goal)) {
+    } else if (!map_.regions().canWalk(start, goal)) {
         r.status = PathStatus::Failed;
         ++stats_.refused;
     } else {
@@ -245,9 +246,10 @@ void Pathfinder::hashState(StateHasher& h) const {
 }
 
 bool Pathfinder::stale() const {
-    // Its region ids, the danger it pays for, or the shapes it goes round are not the ones it began with.
+    // Its region ids, the danger or fire it pays for, or the shapes it goes round are not the ones it began with.
     return phase_ != Phase::Idle &&
-           (map_.regions().changeCount() != regionsChangeCount_ || map_.solids().changes() != solidsChangeCount_ ||
+           (map_.regions().changeCount() != regionsChangeCount_ || map_.fireChanges() != fireChangeCount_ ||
+            map_.solids().changes() != solidsChangeCount_ ||
             (avoid_ != 0 && danger_ != nullptr && danger_->changeCount() != dangerChangeCount_));
 }
 
@@ -388,20 +390,28 @@ bool Pathfinder::searchNow(CellPos start, CellPos goal, std::vector<CellPos>& ou
 
 bool Pathfinder::beginSearch(CellPos start, CellPos goal, FactionId avoid) {
     Regions& regions = map_.regions();
-    if (!regions.canReach(start, goal)) {  // rebuilds dirty blocks first
+    if (!regions.canWalk(start, goal)) {  // rebuilds dirty blocks first
         return false;
     }
     regionsChangeCount_ = regions.changeCount();
     avoid_ = danger_ != nullptr ? avoid : 0;
     dangerBlocks_ = avoid_ != 0 && dangerCost_ > 0.0f ? danger_->blocks(avoid_) : nullptr;
     dangerChangeCount_ = danger_ != nullptr ? danger_->changeCount() : 0;
+    fireChangeCount_ = map_.fireChanges();
     solidsChangeCount_ = map_.solids().changes();
     start_ = start;
     goal_ = goal;
-    int levels = 1;
-    for (int level = 1; level < map_.levels(); ++level) {
-        if (regions.regionIdsOnLevel(level) != nullptr) {
-            levels = level + 1;
+    // The levels a way can use, packed into the cell pass's arrays: the storeys, the floating tops only when the way starts
+    // on one (nothing leads there from below), the insect lair only when the way starts or ends in it (one mouth: nobody
+    // passes through).
+    int levels = 0;
+    for (int level = 0; level < Map::kAllLevels; ++level) {
+        const bool asked = level < Map::kLevels || (level == Map::kSkyLevel && start.level == level) ||
+                           (level == Map::kDeepLevel && (start.level == level || goal.level == level));
+        const bool used = level == 0 || (asked && level < map_.levels() && regions.regionIdsOnLevel(level) != nullptr);
+        levelSlot_[static_cast<size_t>(level)] = used ? levels : -1;
+        if (used) {
+            slotLevel_[static_cast<size_t>(levels++)] = level;
         }
     }
     sizeCellArrays(levels);
@@ -607,9 +617,9 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
     const int goal = cellKey(goal_);
     const Regions& regions = map_.regions();
     // Per level, kNoRegion where a cell can't be walked; null for a level with nothing built on it.
-    const RegionId* regionOfLevel[Map::kLevels];
-    for (int level = 0; level < Map::kLevels; ++level) {
-        regionOfLevel[level] = regions.regionIdsOnLevel(level);
+    const RegionId* regionOfLevel[Map::kAllLevels];
+    for (int level = 0; level < Map::kAllLevels; ++level) {
+        regionOfLevel[level] = levelSlot_[static_cast<size_t>(level)] >= 0 ? regions.regionIdsOnLevel(level) : nullptr;
     }
     if (regionOfLevel[goal_.level] == nullptr) {
         return Outcome::Failed;  // an upper level with nothing built on it
@@ -649,7 +659,8 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
             return Outcome::Found;
         }
 
-        const int level = c / perLevel;
+        const int slot = c / perLevel;
+        const int level = slotLevel_[static_cast<size_t>(slot)];
         const int cx = (c % perLevel) % w;
         const int cy = (c % perLevel) / w;
         const RegionId* regionOf = regionOfLevel[level];
@@ -658,15 +669,18 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
         const uint8_t* tight = trunks != nullptr ? map_.groundTightSteps() : nullptr;
         const uint8_t tightHere = tight != nullptr ? tight[cy * w + cx] : uint8_t{0};
         const uint8_t* extra = level == 0 && groundCosts_ != nullptr && !groundCosts_->empty() ? groundCosts_->data() : nullptr;
+        const uint8_t* hazards = level == 0 && hazards_ != nullptr && !hazards_->empty() ? hazards_->data() : nullptr;
+        const uint8_t* pools = level == 0 && pools_ != nullptr && !pools_->empty() ? pools_->data() : nullptr;
         // Building shapes (docs/design/solids.md): a cell nobody can stand in is climbed through only when there is no
         // reasonable way round; one with a shape beside its middle costs a little.
         const SolidLayer& solids = map_.solids();
         const bool solidLevel = solids.any(level);
         const uint8_t* solidGround = level == 0 && solidLevel ? solids.groundStates() : nullptr;
-        const int base = level * perLevel;
+        const int base = slot * perLevel;
         // Danger-aware paths: the side's danger in the block of the cell stepped into (level 0 only).
         const uint8_t* danger = level == 0 ? dangerBlocks_ : nullptr;
         const int dangerWide = danger != nullptr ? danger_->blocksWide() : 0;
+        const FireLayer* fires = level == 0 ? map_.fireLayer() : nullptr;
         for (int d = 0; d < 8; ++d) {
             const int nx = cx + kDx[d];
             const int ny = cy + kDy[d];
@@ -700,9 +714,12 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
                 const SolidCell state = solidGround != nullptr ? static_cast<SolidCell>(solidGround[i]) : solids.cellState(CellPos{nx, ny, level});
                 solid = state == SolidCell::Full ? kPathSolidFullCost : state == SolidCell::Partial ? kPathSolidPartialCost : 0.0f;
             }
-            const float road = extra != nullptr && extra[i] != 0 ? 0.1f * static_cast<float>(extra[i]) : 0.0f;
+            const float road = (extra != nullptr && extra[i] != 0 ? 0.1f * static_cast<float>(extra[i]) : 0.0f) +
+                               (hazards != nullptr && hazards[i] != 0 ? 0.1f * static_cast<float>(hazards[i]) : 0.0f) +
+                               (pools != nullptr && pools[i] != 0 ? 0.1f * static_cast<float>(pools[i]) : 0.0f);
             const float risk = danger != nullptr ? dangerCost_ * static_cast<float>(danger[(ny / kDangerBlock) * dangerWide + nx / kDangerBlock]) : 0.0f;
-            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road + risk, nx, ny);
+            const float heat = fires != nullptr ? fires->cost(static_cast<size_t>(i)) : 0.0f;
+            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road + risk + heat, nx, ny);
         }
 
         // Up or down stairs and ladders that start or end here.
@@ -735,7 +752,7 @@ void Pathfinder::buildPath(std::vector<CellPos>& out) const {
     out.clear();
     const int start = cellKey(start_);
     for (int i = cellKey(goal_); i != start; i = parent_[static_cast<size_t>(i)]) {
-        out.push_back(map_.cellAt(i % cellsPerLevel_, i / cellsPerLevel_));
+        out.push_back(map_.cellAt(i % cellsPerLevel_, slotLevel_[static_cast<size_t>(i / cellsPerLevel_)]));
     }
     std::reverse(out.begin(), out.end());
 }

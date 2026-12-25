@@ -1,0 +1,38 @@
+[
+  {
+    "defName": "BodyLife", "source": "ours (docs/design/body-life.md; RimWorld's pawns don't move their heads)",
+    "look": {
+      "yawMax": 72, "upMax": 32, "downMax": 38, "loseBehind": 115,
+      "spring": 9, "bangSpring": 15, "rateMax": 330, "thinkEvery": 0.35,
+      "passerM": 6, "passerBigM": 16, "passerAgain": 25, "bodyM": 5, "threatM": 25,
+      "talkAway": 0.25, "glanceStanding": [4, 11], "glanceWalking": [9, 20]
+    },
+    "bang": {
+      "shotReachM": 28, "blastReachM": 30, "blastReachPerM": 8, "crashReachM": 18,
+      "duck": 17, "duckHead": 11, "duckShoulders": 9, "fighter": 0.3, "mine": 0,
+      "nerveLoss": 0.45, "nerveSeconds": 14
+    },
+    "breath": { "up": 9, "down": 17, "rest": 0.24, "hard": 0.78, "degrees": 3.4, "shoulders": 3, "stoop": 9 },
+    "lean": {
+      "slopeUp": 0.38, "slopeDown": 0.22, "slopeMost": 11,
+      "windFrom": 6, "windDegrees": 0.8, "windMost": 10,
+      "loadFrom": 0.45, "loadDegrees": 7, "seconds": 0.45, "aiming": 0.35
+    },
+    "cold": { "shiver": 0.9, "mostAtC": 14 },
+    "tongue": {
+      "pantAtC": 9, "pantFrom": 0.38, "pantHz": 2.7, "swallow": [5, 13],
+      "lips": [35, 100], "lipSeconds": 1.3, "groom": [90, 260], "groomSeconds": 6, "groomStroke": 1.05
+    },
+    "eyes": {
+      "yawMax": 30, "upMax": 20, "downMax": 26, "first": 9,
+      "jumpBase": 0.021, "jumpPerDegree": 0.0022, "follow": 45,
+      "onFace": [0.35, 1.3], "onSpot": [0.7, 2.6], "awayEvery": [2.5, 6.5], "awayFor": [0.45, 1.4],
+      "awayDegrees": 20, "idleDegrees": 13, "handsDegrees": 15,
+      "blinkEvery": [2, 6.5], "blinkShut": 0.07, "blinkHeld": 0.03, "blinkOpen": 0.17,
+      "blinkWithTurn": 0.55, "blinkTurn": 20, "blinkAiming": 2.6,
+      "lidDown": 0.36, "lidUp": 0.55, "lidFear": 0.45, "fearSeconds": 4
+    },
+    "ears": { "cross": 0.85, "afraid": 1.0, "sad": 0.55, "keen": -0.45, "seconds": 0.16, "flick": [5, 22] },
+    "frill": { "cross": 1.0, "afraid": 0.9, "startled": 0.8, "keen": 0.32, "openSeconds": 0.11, "foldSeconds": 0.75, "quiver": 0.05, "quiverHz": 7 }
+  }
+]

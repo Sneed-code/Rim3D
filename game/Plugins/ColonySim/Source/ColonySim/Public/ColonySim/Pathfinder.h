@@ -2,10 +2,12 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Map.h"
 
 #include <cstdint>
 #include <deque>
 #include <string>
+#include <array>
 #include <vector>
 
 namespace colony {
@@ -39,6 +41,7 @@ using FactionId = uint32_t;
 // A request may name a side whose danger it avoids (docs/design/danger-paths.md): every cell then costs that side's
 // danger there (DangerMaps) times `dangerCost` extra metres, so a fighter goes round open ground under fire by a covered
 // way when one is near. The region route doesn't see danger; the cell pass finds the covered way inside the corridor.
+// A cell that is alight, or beside one, costs a lot (Map::fireLayer, docs/design/fire.md): people go round a fire if they can.
 // Terrain and slope costs come later.
 
 // A request in the queue. Copy it freely; a ticket for a freed request is simply unknown.
@@ -129,6 +132,10 @@ public:
     // Extra cost of each ground cell in tenths of a metre (roads: walkers keep to pavements and crossings,
     // docs/design/roads.md); the layer is empty while there is nothing to pay. Set once, before any request.
     void setGroundCosts(const std::vector<uint8_t>* tenths) { groundCosts_ = tenths; }
+    // The same for ground that would hurt (live torn wires, Wires::dangerLayer).
+    void setHazards(const std::vector<uint8_t>* tenths) { hazards_ = tenths; }
+    // And one for swimming pools, so walkers go round the edge (docs/design/pools.md).
+    void setPools(const std::vector<uint8_t>* tenths) { pools_ = tenths; }
     float treeCost() const { return treeCost_; }
     // Danger-aware paths: the shared danger maps (none: no request pays for danger) and the extra metres a cell costs for
     // each point of danger. Set once, before any request. RimWorld: 8 ticks a point over the 13 of a step.
@@ -224,14 +231,17 @@ private:
     bool corridorOnly_ = true;
     float doorCost_ = 3.5f;
     const std::vector<uint8_t>* groundCosts_ = nullptr;
+    const std::vector<uint8_t>* hazards_ = nullptr;
+    const std::vector<uint8_t>* pools_ = nullptr;
     float treeCost_ = 0.0f;
     const DangerMaps* danger_ = nullptr;
     float dangerCost_ = kDefaultDangerCost;
     FactionId avoid_ = 0;                    // the search in hand's side, 0 for none
     const uint8_t* dangerBlocks_ = nullptr;  // its danger map while it pays for danger
     uint64_t dangerChangeCount_ = 0;
-    uint64_t solidsChangeCount_ = 0;  // SolidLayer::changes when the search in hand began
-    // The regions, the danger or a building's shape changed since the search in hand began: the next update starts
+    uint64_t fireChangeCount_ = 0;    // Map::fireChanges when the search in hand began
+    uint64_t solidsChangeCount_ = 0;  // SolidLayer::changes, the same
+    // The regions, the danger, a fire or a building's shape changed since the search in hand began: the next update starts
     // it again. Saves and the hash already count it as not begun, since a loaded game can't redo it on the map of before.
     bool stale() const;
 
@@ -251,6 +261,8 @@ private:
 
     // Cell pass, indexed by cellKey.
     int cellsPerLevel_ = 0;
+    std::array<int, Map::kAllLevels> levelSlot_{};  // where a level's cells lie in the arrays, -1 for one this search leaves out
+    std::array<int, Map::kAllLevels> slotLevel_{};
     std::vector<float> g_;
     std::vector<int> parent_;
     std::vector<uint32_t> seen_;    // == generation_ when g_ and parent_ are valid

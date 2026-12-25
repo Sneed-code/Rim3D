@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Clock.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
@@ -14,6 +15,7 @@
 namespace colony {
 
 class DefDatabase;
+class FallRule;
 class HealthSystem;
 class Map;
 class MeleeSystem;
@@ -87,6 +89,12 @@ struct ParkourRules {
     float dropMinCarryM = 0.45f;  // a drop clears the edge by at least this
     float dropMaxSpeed = 7.0f;    // its sideways speed, metres per real second
     float jumpStamina = 10.0f;    // sneed: jumping drains stamina
+    // The charged jump (talents.md "High jump"): the usual jump's height, how much higher it may go by grabbing an edge it
+    // nearly reaches, the furthest it looks for something to land on from standing, its top speed along the ground.
+    float jumpHeightM = 0.45f;
+    float leapGrabM = 1.0f;
+    float leapStandReachM = 1.6f;
+    float leapMaxSpeed = 9.0f;
     // Heights of the drawn things a climber stands on (the same numbers as Unreal's TerrainDraw): a wall and a room's
     // roof are a level high (Map::kLevelHeightM), rock blocks rockTopM.
     float rockTopM = 4.0f;
@@ -137,7 +145,7 @@ COLONY_API ParkourRules parkourRulesFrom(const DefDatabase& defs);
 // What a traverse is.
 // WallRun, Slide, Skid, HangDown, HangUp and DownFace came with "More moves" (parkour.md); saves keep the numbers.
 // Jet came with the jump pack (aircraft.md "Jump pack"), after DownFace so saves keep the numbers.
-enum class TraverseKind : uint8_t { None, Vault, Mantle, Climb, Drop, Land, WallRun, Slide, Skid, HangDown, HangUp, DownFace, Jet };
+enum class TraverseKind : uint8_t { None, Vault, Mantle, Climb, Drop, Land, WallRun, Slide, Skid, HangDown, HangUp, DownFace, Jet, Leap };
 // How a drop ends (Drop), or the landing under way (Land).
 enum class LandingKind : uint8_t { Light, Roll, Crouch, Hard };
 
@@ -157,6 +165,8 @@ enum class LandingKind : uint8_t { Light, Roll, Crouch, Hard };
 //  - Climb `runUp`: run up the face and over in one (sprinting, a face no higher than runUpMaxM).
 //  - Jet: a jump pack's leap: `catchSteps` standing while it spools up, then from (x0, y0, z0) to (x1, y1, z1) along an
 //    arc `topZ` metres over the straight line at its middle (it clears what is under it), then a crouched landing.
+//  - Leap: a charged jump (the high jump talent): a thrown body's arc from (x0, y0, z0) to (x1, y1, z1), `topZ` as for
+//    Jet, its highest point `edgeFar`; it runs on when it lands, or lands hard from too high.
 struct Traverse {
     TraverseKind kind = TraverseKind::None;
     LandingKind landing = LandingKind::Light;
@@ -296,6 +306,12 @@ public:
     // A jump pack's leap at (tx, ty) (aircraft.md "Jump pack"): as near the point as it can land, at most the pack's
     // range, clearing walls and roofs on the way. False with `error` if it can't (busy, downed, nowhere to land).
     bool jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& spec, int64_t now, std::string& error);
+    // The charged jump: `height` metres up, along (dx, dy) at `speed` metres a real second (nought: up on the spot, or
+    // onto a top just ahead). It clears and lands on what the arc passes over, with the edge grabbed up to leapGrabM higher, keeps
+    // its head under a ceiling and stops short of what it can't pass. Costs the jump's stamina. False with `error` as `jump`.
+    bool leap(Entity pawn, float height, float dx, float dy, float speed, int64_t now, std::string& error);
+    // The height from which this pawn lands hard.
+    float hardFrom(Entity pawn) const;
     // Slide (crouch while sprinting): any pawn moving at slideMinSpeed or more. False with `error` if it can't.
     bool slide(Entity pawn, std::string& error);
     // True while it hangs from an edge (a Hang, or getting into or out of one).
@@ -309,10 +325,18 @@ public:
     // Starts vaults for walkers about to cross something low, moves everyone through their traverses, drains
     // the stamina of wall climbers on links (MovementSystem) and drops those who run out. After movement each step.
     void step(int64_t now);
+    // The step it is, for what is asked before step() has its turn: a loaded game has had no last step to know it from.
+    void setNow(int64_t now) { now_ = now; }
     // True while the pawn is in a move that rules out attacks, rolls and other moves.
     bool busy(Entity pawn) const;
     // Lets go of a perch (the player let the colonist go): drops it to the surface below if it stands on a top.
     void release(Entity pawn);
+    // A body come to rest at height z in a cell of rock or wall (thrown there, or fallen out of the air) lies on its top.
+    void settleOnTop(Entity body, float z);
+    // Somebody with nothing to do on an upper floor no stairs lead down from (docs/design/levels.md): walks to the nearest
+    // edge of the floor and lets itself down there. `cutOff` says who (Sim); it is asked once a minute.
+    void setCutOff(std::function<bool(Entity)> cutOff) { cutOff_ = std::move(cutOff); }
+    void comeDown(Entity pawn);
 
     void hash(StateHasher& h) const;
 
@@ -321,10 +345,17 @@ public:
     uint64_t climbs() const { return climbs_; }
     uint64_t drops() const { return drops_; }
     uint64_t hardLandings() const { return hardLandings_; }
+    // Comes down on (x, y, z) out of the air, moving (vx, vy) metres a second: a roll on, or a crouch (Glide.h).
+    void alight(Entity pawn, float x, float y, float z, int level, bool floor, float vx, float vy, LandingKind kind, int64_t now);
     // A fall that ends in a hard landing (the Sim hurts the body and knocks it flat): the pawn, how far it fell (m), and
     // the way it was going (a unit vector, or nought).
+    // Who falls how hard (Falls.h). Unset: hardFromM for everybody, and water is no softer.
+    void setFalls(const FallRule* falls) { falls_ = falls; }
+    // Sends a body tumbling with this level speed, metres a second (Thrown.h). Unset: nobody steps off a floating rock.
+    void setTumble(std::function<bool(Entity, float, float)> fn) { tumble_ = std::move(fn); }
     void setHardLanding(std::function<void(Entity, float, float, float)> fn) { hardLanding_ = std::move(fn); }
     uint64_t rolls() const { return rolls_; }
+    uint64_t leaps() const { return leaps_; }
     uint64_t fallsOff() const { return fallsOff_; }
     uint64_t wallRuns() const { return wallRuns_; }
     uint64_t slides() const { return slides_; }
@@ -335,6 +366,11 @@ public:
     bool dropFrom(Entity pawn, float x, float y, float z, float ux, float uy, int64_t now) {
         return startDrop(pawn, x, y, z, 0, ux, uy, 0.0f, now, true);
     }
+    // Runs off height z over (x, y) at mps metres a second the way (ux, uy) goes: the fall a run off a ledge starts, which
+    // lands in a roll when it is fast and high enough (tests of every landing, docs/design/parkour.md).
+    bool runOffFrom(Entity pawn, float x, float y, float z, float ux, float uy, float mps, int64_t now) {
+        return startDrop(pawn, x, y, z, 0, ux, uy, mps / static_cast<float>(kStepsPerRealSecondAt1x), now, false);
+    }
 
 private:
     bool startVault(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now, bool player);
@@ -342,6 +378,9 @@ private:
                     float edge, int64_t now, bool apply = true);
     bool startDrop(Entity pawn, float x, float y, float z, int level, float ux, float uy, float speed, int64_t now,
                    bool letGo);
+    void dropTo(Entity pawn, float x, float y, float z, float x1, float y1, float landZ, int landLevel, bool floor, float speed, int64_t now,
+                bool letGo);
+    bool stepOffRock(Entity pawn, const Position& pos, float z, float ux, float uy, float speed);
     void startLand(Entity pawn, Traverse& t, int64_t now);
     void advance(Entity pawn, Traverse& t, int64_t now);
     void finish(Entity pawn, const Traverse& t);
@@ -362,13 +401,17 @@ private:
     MeleeSystem& melee_;
     HealthSystem& health_;
     ParkourRules rules_;
+    const FallRule* falls_ = nullptr;
+    std::function<bool(Entity, float, float)> tumble_;
     int64_t now_ = 0;
     std::vector<Entity> order_;
     uint64_t vaults_ = 0;
     uint64_t climbs_ = 0;
     uint64_t drops_ = 0;
     uint64_t hardLandings_ = 0;
+    uint64_t leaps_ = 0;
     std::function<void(Entity, float, float, float)> hardLanding_;
+    std::function<bool(Entity)> cutOff_;
     uint64_t rolls_ = 0;
     uint64_t fallsOff_ = 0;
     uint64_t wallRuns_ = 0;

@@ -4,6 +4,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -17,9 +18,11 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace colony;
@@ -125,7 +128,9 @@ TEST_CASE("Souls: the rules come from the data, and the sword has a moveset") {
     const Entity swordsman = soulsTestPawn(*sim, 20.5f, 20.5f, "Melee_Gladius");
     const Entity spearman = soulsTestPawn(*sim, 24.5f, 20.5f, "Melee_Spear");
     CHECK(sim->melee().hasMoveset(swordsman));
-    CHECK_FALSE(sim->melee().hasMoveset(spearman));  // one weapon first (sneed): the rest swing as before, for stamina
+    CHECK(sim->melee().hasMoveset(spearman));  // its own string of thrusts since 2026-12-24
+    const Entity unarmed = soulsTestPawn(*sim, 28.5f, 20.5f, nullptr);
+    CHECK(sim->melee().hasMoveset(unarmed));  // bare fists too: jab, cross, hook
     CHECK(sim->melee().staminaShare(swordsman) == doctest::Approx(1.0f));
     CHECK(sim->melee().poiseShare(swordsman) == doctest::Approx(1.0f));
     CHECK(sim->melee().poiseMax(swordsman) == doctest::Approx(r.personPoise));
@@ -173,6 +178,19 @@ TEST_CASE("Souls: a light attack costs 20, a heavy 30, a roll 30, and the bar re
     }
     CHECK(full >= 58);
     CHECK(full <= 62);
+}
+
+TEST_CASE("Souls: a swing ordered for somebody who has just left the map fails, and is no crash") {
+    auto sim = soulsTestSim(3);
+    const Entity gone = sim->things().registry().create();  // its id lives on, empty, while it is away
+    for (const bool heavy : {false, true}) {
+        MeleeCommand swing;
+        swing.pawn = gone;
+        swing.heavy = heavy;
+        sim->submit(swing);
+        sim->step();
+        CHECK(std::any_of(sim->events().begin(), sim->events().end(), [](const Event& e) { return e.type == EventType::CommandFailed; }));
+    }
 }
 
 TEST_CASE("Souls: out of stamina nothing starts, and a raised guard stops the refill") {
@@ -487,6 +505,7 @@ TEST_CASE("Souls: a light press at a man reeling from a broken guard is a ripost
             if (e.type == EventType::MeleeHit && e.thing == hero && e.message == "hit") {
                 hit = true;
                 amount = e.amount;
+                CHECK(e.count == 4);  // told as a critical blow, for the roar that goes with it (docs/design/voices.md)
             }
         }
     }
@@ -900,10 +919,33 @@ TEST_CASE("Souls (tactical): the impale turns the victim to meet it, holds it st
     int hitAt = -1;
     int staggerAt = -1;
     int thrustHeld = 0;
+    std::unique_ptr<Sim> resumed;
     for (int s = 0; s < 120 && staggerAt < 0; ++s) {
         sim->step();
+        if (resumed) {
+            resumed->step();
+            CHECK(resumed->stateHash() == sim->stateHash());
+        }
         if (const BodyMotion* thrust = reg.try_get<BodyMotion>(hero); hitAt >= 0 && thrust != nullptr && thrust->clip.valid() && thrust->rate == 0.0f) {
             ++thrustHeld;  // the blade stays in while it stands on it
+            if (!resumed) {
+                SaveLoadResult result = loadSim(saveSim(*sim), soulsTestDefs());
+                SOULS_REQUIRE(result.sim != nullptr);
+                resumed = std::move(result.sim);
+                CHECK(resumed->stateHash() == sim->stateHash());
+            }
+            if (thrustHeld == 1) {
+                SaveLoadResult saved = loadSim(saveSim(*sim), soulsTestDefs());
+                SOULS_REQUIRE(saved.sim != nullptr);
+                CHECK(saved.sim->stateHash() == sim->stateHash());
+                const Position start = saved.sim->things().registry().get<Position>(foe);
+                saved.sim->stepMany(sim->melee().souls().impaleHoldSteps - 2);
+                const Position& held = saved.sim->things().registry().get<Position>(foe);
+                CHECK(held.x == doctest::Approx(start.x));
+                CHECK(held.y == doctest::Approx(start.y));
+                saved.sim->stepMany(3);
+                CHECK(saved.sim->combat().staggeredFor(foe) > 0);
+            }
         }
         for (const Event& e : sim->events()) {
             if (e.type == EventType::MeleeHit && e.thing == hero && e.message == "hit" && hitAt < 0) {
@@ -983,9 +1025,11 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
     sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
     float lastGap = 0.5f;
     float worstJump = 0.0f;
+    int shoves = 0;
     for (int s = 0; s < 40; ++s) {
         sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
         sim->step();
+        for (const Event& e : sim->events()) shoves += e.type == EventType::ShieldShoved && e.thing == hero && e.target == foe ? 1 : 0;
         const Position& a = reg.get<Position>(hero);
         const Position& b = reg.get<Position>(foe);
         const float gap = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -997,6 +1041,7 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
     CHECK(lastGap >= sim->melee().souls().shieldRoom - 0.02f);
     CHECK(worstJump <= 2.0f * sim->melee().souls().shieldPushPerStep + 0.05f);  // plus the walkers' own step apart
     CHECK(sim->melee().shieldPushes() > 0);
+    CHECK(shoves == 1);  // told once for the whole push, for its grunt
     // Behind the shield bearer nothing is pushed.
     const Entity friendBehind = soulsTestPawn(*sim, reg.get<Position>(hero).x - 0.55f, 30.5f, nullptr);
     const float bx = reg.get<Position>(friendBehind).x;
@@ -1005,6 +1050,44 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
         sim->step();
     }
     CHECK(std::fabs(reg.get<Position>(friendBehind).x - bx) < 0.2f);
+}
+
+TEST_CASE("Souls (tactical): a raised shield eases a crowd apart the same way whatever order the bodies are kept in") {
+    // A loaded game keeps its bodies in another order; the crowd ended up a millimetre elsewhere (soak, swamp seed 939).
+    const auto play = [](bool turned) {
+        auto sim = soulsTestSim(47);
+        entt::registry& reg = sim->things().registry();
+        const Entity bearer = soulsTestPawn(*sim, 30.5f, 30.5f, "Melee_Gladius");
+        soulsTestShield(*sim, bearer);
+        const Entity foes[] = {soulsTestPawn(*sim, 31.0f, 30.4f, nullptr), soulsTestPawn(*sim, 30.95f, 30.9f, nullptr),
+                               soulsTestPawn(*sim, 30.9f, 30.05f, nullptr)};
+        if (turned) {
+            for (int i = 2; i >= 0; --i) {
+                const Position pos = reg.get<Position>(foes[i]);
+                const Thing thing = reg.get<Thing>(foes[i]);
+                reg.remove<Position, Thing>(foes[i]);
+                reg.emplace<Thing>(foes[i], thing);
+                reg.emplace<Position>(foes[i], pos);
+            }
+        }
+        std::vector<float> places;
+        for (int s = 0; s < 8; ++s) {
+            soulsTestFace(*sim, bearer, 1.0f, 0.0f);
+            Blocking up;
+            up.hasDir = true;
+            reg.emplace_or_replace<Blocking>(bearer, up);
+            sim->step();
+        }
+        for (const Entity e : {bearer, foes[0], foes[1], foes[2]}) {
+            places.push_back(reg.get<Position>(e).x);
+            places.push_back(reg.get<Position>(e).y);
+        }
+        CHECK(sim->melee().shieldPushes() > 0);
+        return places;
+    };
+    const std::vector<float> one = play(false);
+    const std::vector<float> other = play(true);
+    CHECK(one == other);
 }
 
 TEST_CASE("Souls: two fighters engaged with each other keep their fighting room; the player's walk stops at it") {
@@ -1062,4 +1145,21 @@ TEST_CASE("Souls: a shield the fighter AI raised comes down once the player has 
     sim->step();
     sim->step();
     CHECK(reg.all_of<Blocking>(hero));
+}
+
+TEST_CASE("Souls: a blow drives a body back by the two weights: a heavy insect's further than a light one's") {
+    auto sim = soulsTestSim(43);
+    const Entity one = soulsTestPawn(*sim, 31.5f, 30.5f, nullptr);
+    const Entity two = soulsTestPawn(*sim, 33.5f, 30.5f, nullptr);
+    const Entity light = sim->things().spawn("Chitinid_Razorwing", CellPos{20, 30, 0});
+    const Entity heavy = sim->things().spawn("Chitinid_Ravager", CellPos{24, 30, 0});
+    const Entity wyrm = sim->things().spawn("Chitinid_Tunnelwyrm", CellPos{40, 40, 0});
+    const MeleeSystem& melee = sim->melee();
+    CHECK(melee.pushWeight(one, two) == 1.0f);  // people push people as their weapons were tuned
+    CHECK(melee.pushWeight(light, one) < 0.75f);
+    CHECK(melee.pushWeight(heavy, one) > 1.5f);
+    CHECK(melee.pushWeight(heavy, one) <= melee.souls().pushWeightMost);
+    CHECK(melee.pushWeight(one, heavy) < 0.7f);
+    CHECK(melee.pushWeight(one, wyrm) == 0.0f);  // too big for a man to move
+    CHECK(melee.pushWeight(wyrm, heavy) > 1.5f);
 }

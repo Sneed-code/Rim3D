@@ -1,5 +1,8 @@
 # Title screen and new game
 
+Since 2026-12-23 a new game starts on the fixed home tile (`docs/design/start-location.md`): the scenario page goes straight to the people. Under *Map size and
+world* the player can tick a random world (then "Choose landing site" is back) and pick a 500, 750 or 1000 m map (1000 by default).
+
 sneed (2026-11-21): a title screen with saves and scenarios, nicer than RimWorld's. One scenario for now, **Crash
 landed**; character creation with the 3D person; humans only (other races shown, locked); one difficulty, "standard",
 not shown; world generation with a landing site (tropical only for now). Later the same day: creation in **two parts**
@@ -264,6 +267,9 @@ The scenario page no longer has "Land somewhere random": the way on is "Choose l
   back to neutral, rests a second and repeats (`FPawnFacePreview`). Smoke phase `newgame_expressions`.
 - **Any eye colour**: a rainbow swatch after the preset eye colours opens a colour wheel.
 - **Shadow under the lower lip** (face slider, `chinShadow`, default 0): see `scanned-skin.md`.
+- **New skin detail** (tick box under METAHUMAN MESH, also in Settings): the skin rules on or off for everybody, live (`skin-rules.md`).
+- **Freckles, moles, veins, rosy skin, arm and leg hair** (face sliders `freckles`, `moles`, `veins`, `rosy`, `bodyHair`): random people come with
+  some; see `skin-rules.md`.
 - The CRASHLANDED title sits higher (7.5% from the top) and the menu below it.
 
 ## Not done yet

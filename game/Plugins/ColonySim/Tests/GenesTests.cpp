@@ -18,6 +18,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace colony;
@@ -74,9 +75,54 @@ std::vector<Entity> genesColonists(const Sim& sim) {
 
 }  // namespace
 
+TEST_CASE("genes: harpies are women only, whoever asks") {
+    const auto defs = genesTestDefs();
+    PawnLooks looks;
+    std::string error;
+    CHECK(generateLooks(*defs, 5, true, "Harpy", looks, error));
+    CHECK(looks.lineage == "Harpy");
+    CHECK(lineageGeneWith(*defs, *defs->find("Lineages", "Harpy"), "visual.harpyParts") != nullptr);
+    // A man who would be one (a scenario's lineage, a gender changed on the character screen) is a baseline human.
+    CHECK(generateLooks(*defs, 5, false, "Harpy", looks, error));
+    CHECK(looks.lineage == "Baseline");
+    CHECK_FALSE(setLineage(*defs, "Harpy", looks, error));
+    CHECK(looks.lineage == "Baseline");
+    CHECK_FALSE(error.empty());
+    looks.female = true;
+    CHECK(setLineage(*defs, "Harpy", looks, error));
+    CHECK(looks.lineage == "Harpy");
+}
+
+TEST_CASE("genes: panther-kin, wolf-kin, fox-kin and lizard-kin are women and men, and say which animal to draw") {
+    const auto defs = genesTestDefs();
+    for (const auto& [lineage, animal] : {std::pair{"PantherKin", "Panther"}, std::pair{"WolfKin", "Wolf"}, std::pair{"FoxKin", "Fox"}, std::pair{"LizardKin", "Lizard"}}) {
+        const Def* gene = lineageGeneWith(*defs, *defs->find("Lineages", lineage), "visual.kin");
+        CHECK(gene != nullptr);
+        CHECK((gene != nullptr && gene->text("visual.kin") == animal));
+        for (const bool female : {true, false}) {
+            PawnLooks looks;
+            std::string error;
+            CHECK(generateLooks(*defs, 7, female, lineage, looks, error));
+            CHECK(looks.lineage == lineage);
+            CHECK(looks.female == female);
+        }
+    }
+}
+
+TEST_CASE("genes: the races with bodies of their own say which one to draw, and look their own way") {
+    const auto defs = genesTestDefs();
+    for (const auto& [lineage, race] : {std::pair{"Emberkin", "Imp"}, std::pair{"Orcoid", "Orc"}, std::pair{"Drow", "Drow"}, std::pair{"Delver", "Delver"},
+                                        std::pair{"Ashborn", "Ash"}, std::pair{"Warbred", "War"}, std::pair{"Frostkin", "Frost"}}) {
+        const Def* def = defs->find("Lineages", lineage);
+        CHECK((def != nullptr && def->text("visual.race") == race));
+    }
+    CHECK(defs->find("Lineages", "Baseline")->text("visual.race").empty());
+    CHECK(lineageGeneWith(*defs, *defs->find("Lineages", "CatStrain"), "visual.catParts") != nullptr);
+}
+
 TEST_CASE("genes: every lineage's genes exist, the baseline only learns faster, and the effects add up") {
     const auto defs = genesTestDefs();
-    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain"}) {
+    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain", "Harpy", "PantherKin", "WolfKin", "FoxKin", "LizardKin", "Serpentrix", "Buteos"}) {
         PawnGenes genes;
         std::string error;
         CHECK_MESSAGE(makeGenes(*defs, lineage, genes, error), lineage << ": " << error);

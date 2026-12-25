@@ -73,9 +73,42 @@ health). A chase that has not caught its prey within `huntChaseSteps` (1200) or 
 dropped and the predator waits `huntCooldown` (900) before looking again, or `huntLook` (300) if there
 was nothing to hunt.
 
-A kill (`stats.kills`) is walked to and eaten for `gorgeSteps` (240): the corpse is removed and the
+A kill (`stats.kills`) is walked to and eaten for `gorgeSteps` (240): it eats what it can hold (the corpse stays until 90 % is gone, [wildlife.md](wildlife.md)) and the
 predator gains the meat as nutrition (`race.meatAmount` x 0.05, RimWorld's raw meat). Wild animals
 still do not starve, so a hungry predator hunts again and again.
+
+## The raptors and the T-rex
+
+How they attack, roar, sleep and die (2026-12-22). Any animal can have the same: it is all data and clip names.
+
+- **Roar** (`AnimalMode::Roar`): one that turns on a person more than `roarBeyond` (7 m, ours) away first stands, faces them and
+  roars for `race.roarSteps` (ours: as long as the clip, 43 steps for the raptors, 81 for the T-rex), then charges. Being hurt
+  again cuts it short. Not at prey, not when already chasing, not the young, never with a rider on its back.
+- **Reach**: `race.reach` (ours, metres) is where the mouth is when the jaws shut, measured on the model at its size in the game:
+  raptor 2.0, utahraptor 2.8, T-rex 3.6 (its body size adds about a metre more). The size rule alone had the victim standing
+  under its belly. A young one's is shorter with its size.
+- **Blows land with the jaw**: `strikeAt` in `assets/animal_art.json` is the second in each clip where the jaws shut or the claws
+  hit; the clip is paced so that this moment comes on the sim's hit step. `strikes` picks the clip by the tool it uses: teeth
+  bite, claws leap, the head rams. The T-rex has no foot attack any more (no clip for it): it bites or swings its head.
+- **The spring** (`pounce` on the def, all ours; the remnant reaper's, [monsters.md](monsters.md) "Pounce"): a grown raptor in
+  its chase leaps the last metres, from 3.2 to 6.5 m at 9 m/s (utahraptor 4.2 to 8 m at 10 m/s), at most every 9 s, on a clear
+  straight line, never at a rider. It comes down `landAt` from its prey. A person no more than `knockdownSize` times its own size
+  goes down for `knockdownSteps` (75 and 90), unless they are rolling or were knocked down in the last 10 s (souls-combat's
+  rule: knockdowns can't be chained). The landing itself does no damage; the bites that follow do, at the usual numbers.
+- **Several clips for one tool**: `strikes` may name more, `"Attack|AttackSnap"`; the game draws any but the last one again. The
+  sim's blow is the same. Raptor teeth: a coiled bite that tears, or a run-in with two snaps; claws: a high leap with both feet,
+  or a quicker raking one; head: the tackle. T-rex teeth: its own bite, or a scoop from low down that tosses its head up. Someone
+  on the ground gets `Maul_Downed`. `Charge` is the spring's clip, paced to the length of the leap.
+- **The grab** (T-rex): takes someone in its jaws, lifts, shakes and flings them: [thrown-bodies.md](thrown-bodies.md) "The grab".
+- **Clip roles** beside the usual ones: `LieDown` and `WakeUp` before and after `Sleep` or `Rest`, `Roar`, `Drink`, and `Sniff`
+  and `Call` now and then while it stands about. A model without one simply skips it. Moving off cuts them short; one hit while
+  it lies doesn't flinch standing, and one that dies lying stays lying.
+- **Sounds**: `sounds` in the same file plays a cue at a moment of a clip (the roar as the mouth opens).
+- **Where the clips come from**: the raptor's file has them all, made by its author. The T-rex's file has only an idle, a walk, a
+  run and a bite, so its roar, head swing, flinch, sleep and fall are made on its own bones by `act` in
+  `tools/animals/wild_prep.py`. Better ones can replace them under the same names. The raptor's attacks are its author's clips,
+  driven harder by the same script: `bold` (spine, neck and tail move further), `fore` and `drop` (the body coils back and darts
+  out over planted feet), `low` (a leap's height), cut and joined.
 
 ## Numbers
 

@@ -12,12 +12,14 @@
 
 #include "MeleePose.h"
 
+#include "GunReloads.h"
 #include "HoldDraw.h"
 
 #include "WeaponDrawSubsystem.generated.h"
 
 class ASimPawnActor;
 struct FGunRangeGun;
+namespace WeaponHolster { struct FDrawPath; }
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -134,6 +136,8 @@ public:
 	bool GetHolster(colony::Entity Pawn, int32 Slot, FTransform& OutWorld, int32& OutPlace) const;
 	/** 0 holstered to 1 drawn: how ready the pawn holds its weapon now (docs/design/weapon-hold.md). */
 	float GetReady(colony::Entity Pawn) const;
+	/** Gun range smoke reads the weapon raise independently of the camera and cooldown. */
+	float GetWeaponAim(colony::Entity Pawn) const;
 	/** A bow in the pawn's hands (docs/design/bows.md): where its nocked arrow's point is (world), whether it is a bow at
 	 *  all, and the draw now (cm the string is pulled back, how much the string hand holds it 0 to 1, the arrow shown:
 	 *  0 none, 1 nocked, 2 in the hand). False without a bow in the hands. */
@@ -216,6 +220,12 @@ public:
 	/** For the player's colonist: why the weapon in its hands was or wasn't held at its place this frame (smoke tests). */
 	FString GetPinDebug() const;
 	float GetFinisherShort() const { return FinisherShort; }
+	/** Reloads (docs/design/reloading.md) seen begin, those drawn with the gun in its moving pieces, their sounds, and
+	 *  empty magazines let fall. */
+	int32 GetReloadsDrawn() const { return ReloadsDrawn; }
+	int32 GetReloadsInParts() const { return ReloadsInParts; }
+	int32 GetReloadSoundsPlayed() const { return ReloadSoundsPlayed; }
+	int32 GetMagazinesDropped() const { return MagazinesDropped; }
 	float GetMaxStepsBehind() const { return MaxStepsBehind; }
 
 protected:
@@ -228,6 +238,9 @@ private:
 		colony::DefId Def;
 		/** A real gun model (assets/guns.json): its body is Component, its other parts ride on it. */
 		bool bArt = false;
+		// Keep the last held pose in actor space while a work tool takes ownership of both hands.
+		FTransform LastHeld = FTransform::Identity;
+		bool bLastHeld = false;
 		TArray<TWeakObjectPtr<UStaticMeshComponent>> Parts;
 		/** Each of Parts' index in the gun's assets/guns.json parts, and a spinning part's speed (turns a second) and angle. */
 		TArray<int32> PartDefs;
@@ -354,6 +367,10 @@ private:
 		colony::GunRecoilState Recoil;
 		float RecoilSteppedAt = -1.0f;
 		int32 RecoilShots = 0;
+		/** Every shot seen from it (a pump or bolt is worked after each), and its reload as drawn (WeaponDrawReload.cpp). */
+		int32 ShotsSeen = 0;
+		FReloadDraw Reload;
+		FVector ReloadGripAt = FVector::ZeroVector;
 		/** A bow up (aimed or drawn), eased 0 to 1, and the pitch its upper body leans to (degrees, up positive). */
 		float BowUp = 0.0f;
 		float BowPitch = 0.0f;
@@ -479,6 +496,37 @@ private:
 	bool IsThrowClip(const colony::ThingView& View) const;
 	/** Sets a displayed weapon up as a bow if its model has a string and an arrow part (MakeDisplayed). */
 	void SetUpBow(ASimPawnActor& Actor, FDisplayed& Shown, const FGunRangeGun& Art);
+	/** The reload as drawn (WeaponDrawReload.cpp): its clock, the hands' places and its sounds, before the weapon is placed;
+	 *  then the gun in its moving pieces, once it is. */
+	void UpdateReloadDraw(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const FVector& GripAt);
+	void DrawReloadParts(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, FDisplayed& Shown, const FGunRangeGun* Art, bool bVisible);
+	static void StopReloadDraw(FReloadDraw& Draw);
+	/** An empty magazine let go of: it falls, clatters and lies there a while. Drawn only. */
+	struct FDroppedMagazine
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Component;
+		FString Kind;
+		int32 Level = 0;
+		FVector Middle = FVector::ZeroVector;  // of the model, in its own frame
+		FVector ThinAxis = FVector::RightVector;
+		float HalfThick = 1.0f;
+		double Scale = 1.0;
+		FVector Position = FVector::ZeroVector;
+		FVector Velocity = FVector::ZeroVector;
+		FQuat Turn = FQuat::Identity;
+		FVector Spin = FVector::ZeroVector;
+		double Floor = 0.0;
+		float Age = 0.0f;
+		bool bLanded = false;
+		bool bRest = false;
+	};
+	TArray<FDroppedMagazine> DroppedMagazines;
+	void DropMagazine(ASimPawnActor& Actor, const colony::ThingView& View, const UStaticMeshComponent& From, const FString& Kind);
+	void UpdateDroppedMagazines();
+	int32 ReloadsDrawn = 0;
+	int32 ReloadsInParts = 0;
+	int32 ReloadSoundsPlayed = 0;
+	int32 MagazinesDropped = 0;
 	int32 PilaBackShownNow = 0;
 	int32 PilaBackShownLast = 0;
 	int32 PilaAimFrames = 0;
@@ -497,7 +545,7 @@ private:
 	 *  OutWeaponInHand is the weapon in the main hand bone's space. False when the hold has no place or the body no
 	 *  MakeHuman hands (the weapon then follows the hand as before). */
 	bool PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold, const HoldDraw::FPoints& Points,
-				   float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
+				   float Size, float BodyPlace, bool bControlled, float Alpha, const WeaponHolster::FDrawPath& DrawPath, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
 				   const FMakeHumanShape* Shape = nullptr);
 	UStaticMeshComponent* MakeComponent(ASimPawnActor& Actor, UStaticMesh* Mesh);
 	void HoldPose(int32 Slot, float Height, FVector& OutLocation, FRotator& OutRotation) const;

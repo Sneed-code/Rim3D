@@ -13,6 +13,9 @@ F10, Developer options:
   let go of people, and enemy towns receive you as neutral ones do. Goodwill isn't changed: off, everybody is what they were.
 - **Travel anywhere**: Go home, pick a tile on the world map, or a list of all towns (nearest first, whose they are).
 
+- **Fly anywhere** (F4): the camera flies free, through everything ([fly-mode.md](fly-mode.md)). Travelling while flying flies on
+  over the new place.
+
 The world map has **Go there now (developer)** for the picked tile and **Go home now (developer)**. The console has
 `Sim.GoTo TILE` (-1 home). You arrive in third person in the middle of the town, or of the map where there is none, and at
 home where you left.
@@ -42,7 +45,7 @@ the protagonist). If the viewed map is dropped, the view goes home. Smoke test `
 ## What there is to see
 
 The bases that settlement maps make: about 35 m across, 8 to 12 people. Bigger towns come with the town AI branch
-(ce4ogk). The Thalassa district is a scene of its own (Debug on the title, branch dhl24z), not yet ground on any tile's map; once
-a tile's map is made with it, this travel goes there without a change.
+(ce4ogk). One coastal town is **Thalassa**: its map is the city district of `city-district-rules.md` ("On a tile's map"), 384 m of
+streets with 60 people, and the travel lands on the square.
 
 Tests: `Tests/DevTravelTests.cpp`.

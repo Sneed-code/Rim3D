@@ -16,6 +16,7 @@
 namespace colony {
 
 class TalentSystem;
+class StateHasher;
 class HealthModel;
 class MoodSystem;
 class Things;
@@ -147,6 +148,23 @@ enum SeveredBit : uint16_t {
     // The trunk itself burst into gibs (sneed, 2026-11-22: overkill on a corpse carries until it is fully gibbed): the
     // body is gone; every other bit is set with it. Never on its own piece (the gibs are drawn, not kept).
     kSeveredTrunk = 1u << 9,
+    // The wings of a body that has them (Wings). They lie about like a limb.
+    kSeveredLeftWing = 1u << 10,
+    kSeveredRightWing = 1u << 11,
+    // A monster's body (race.monster), only once it is dead: its trunk is torn open where the killing blow went in, and what
+    // came off was crushed or blown to bits, so no whole piece of it lies about.
+    kSeveredTorn = 1u << 12,
+    kSeveredBurst = 1u << 13,
+};
+inline constexpr uint16_t kSeveredWings = kSeveredLeftWing | kSeveredRightWing;
+
+// On a body with wings of its own (flight.md "Losing a wing") once a wing was hurt. They are no parts of the RimWorld body it
+// has, so nothing counts them among its hit points: a blow that meets one hurts the body under it less. Every field is saved.
+struct Wings {
+    float hurt[2] = {0.0f, 0.0f};  // hit points gone, left then right; as many as it has and it is broken: no flying till it mends
+    bool lost[2] = {false, false};
+    int64_t hurtAt = -1;           // game second of the last blow to either
+    uint32_t hits = 0;             // blows that could have met one so far: their rolls
 };
 
 // A piece the killing blow took off a body (body-health.md part F): it lies where it fell until it has rotted away
@@ -190,6 +208,7 @@ struct Health {
 
     // ---- Derived. Never saved or hashed.
     float lineageHp = 1.0f;      // the lineage's hit points and blood (Orcoid 1.1), set with the genes; not saved
+    float levelHp = 1.0f;        // the main character's level (+2% a level, talents.md), set by TalentSystem::applyLevel
     float stageHp = 1.0f;        // young animals: the life stage's healthScaleFactor, set by AnimalSystem (N4 leftovers)
     bool downed = false;
     float pain = 0.0f;
@@ -328,6 +347,13 @@ public:
     // `tear` (a blast at a corpse): on a dead body all of it piles past 0, whatever hit points the zone had left.
     bool applyHit(Entity pawn, DefId damageType, float amount, int part, bool tear = false);
     // A dead body with zones (not the protagonist's) still takes bullets, blows and blasts (sneed, 2026-11-19).
+    // How much of what strikes its trunk or arms meets a wing, 0 for a body without any (FlightSystem::wingShare).
+    void setWings(std::function<float(Entity pawn)> share) { wingShare_ = std::move(share); }
+    // Whether both its wings are on and neither is broken. True for a body whose wings were never hurt.
+    bool wingsWhole(Entity pawn) const;
+    // Hit points of its two wings together.
+    float wingHitPoints(Entity pawn) const;
+    void hashWings(Entity pawn, StateHasher& h) const;
     bool takesCorpseHits(Entity pawn) const;
     // Takes off the piece body part `part` is on, as dismemberment would (the head for a part of the head; an arm or a
     // leg whole, or below the elbow or knee for a part there): the zeushammer's execution and head smash (sneed
@@ -344,6 +370,9 @@ public:
     // Tends every untended injury and lost part with this quality (0 is a rag, 1 is good
     // medicine), so they stop bleeding and heal faster. Returns how many it tended.
     int tendAll(Entity pawn, float quality);
+    // The arena's ring doctor (docs/design/arena.md): every fresh wound closed, lost blood back, on its feet; what was already
+    // cut off or scarred stays. False for the dead.
+    bool patchUp(Entity pawn);
     // What doctors and patients ask (task H1, docs/design/medicine.md). `needsTending`: an injury that
     // can be tended (its Hediffs def's `tendable`, not a scar) and isn't, or a lost part that isn't.
     // `needsRest`: a tended injury still healing, or any bleeding: the pawn belongs in a bed.
@@ -411,11 +440,16 @@ public:
     // Whether the pawn sleeps (its zones heal twice as fast).
     void setAsleep(std::function<bool(Entity pawn)> asleep) { asleep_ = std::move(asleep); }
     // The protagonist's talents: "damageTaken" on every hit, "healSpeed" on the healing of body zones.
-    void setTalents(const TalentSystem* talents) { talents_ = talents; }
+    // and the barrier of a talent move, which swallows hits.
+    void setTalents(TalentSystem* talents) { talents_ = talents; }
     // Developer option "Can't be hurt" (docs/design/dev-travel.md): which pawns take no damage, sickness, blood loss or death.
     void setSafe(std::function<bool(Entity pawn)> safe) { safe_ = std::move(safe); }
+    // While on, a hit leaves the body zone it lands in a little life, so nobody dies of it (Melee.cpp, setPulled).
+    void pullBlows(bool on) { pulledBlow_ = on; }
     // Takes away a living pawn's wounds, blood loss, sicknesses and deadly conditions. Scars and lost or fitted parts stay.
     void makeWell(Entity pawn);
+    // Mends a share (0 to 1) of every wound that can heal, and of the blood lost, at once (a talent move). No scars.
+    void mend(Entity pawn, float share);
     // Patching (part B): a zone's bleeding (0 none, 1 light, 2 moderate, 3 heavy), the zone that bleeds worst (-1 for
     // none), and patching it: tends its untended bleeding wounds and lost parts at `quality`, returns how many.
     int zoneBleedLevel(Entity pawn, int zone) const;
@@ -471,6 +505,8 @@ public:
     // An outbreak (the hook for T3's events): gives the disease to up to `victims` of the candidates that could
     // catch it, picked with `rng`. Returns who caught it, in the order picked.
     std::vector<Entity> outbreak(DefId disease, std::vector<Entity> candidates, int victims, Rng& rng);
+    // The pawn is over the disease at once (dev tools). False if it hasn't got it.
+    bool cure(Entity pawn, DefId disease);
     DefId diseaseId(const std::string& name) const;   // a Hediffs def of class Disease; invalid otherwise
     bool isDisease(DefId hediff) const;
     // The disease's severity on the pawn (the worst one if it is an infection in several wounds), 0 if it has none.
@@ -566,8 +602,10 @@ private:
     std::function<float(Entity)> immunityBonus_;
     std::function<bool(Entity)> asleep_;
     std::function<bool(Entity)> paused_;
-    const TalentSystem* talents_ = nullptr;
+    TalentSystem* talents_ = nullptr;
     std::function<bool(Entity)> safe_;
+    std::function<float(Entity)> wingShare_;
+    bool pulledBlow_ = false;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step
     bool restoring_ = false;      // inside refreshAll: working out what a loaded save already was, so nobody stops walking for it
@@ -575,9 +613,15 @@ private:
     std::function<void(Entity, HealthMods&)> mods_;
     std::vector<DroppedPart> droppedParts_;
 
+    // A blow of `amount` at `part`: whether a wing took it, and what it leaves for the body under it.
+    bool hitWing(Entity pawn, Health& health, int part, DefId damageType, float& amount);
+    uint16_t severedLimbs(Entity pawn) const;  // severed() without the wings
+    void healWings(Entity pawn, Health& health, int64_t seconds);
+    void dropPiece(Entity pawn, uint16_t bit);
+
     // Works out pain, bleeding, capacities and what they mean (the death cause and whether the
     // pawn should be downed) into `health`'s derived fields. Changes nothing else.
-    void derive(int body, float healthScale, bool mechanical, const HealthMods& mods, Health& health, DeathCause& cause,
+    void derive(int body, float healthScale, bool mechanical, bool monster, const HealthMods& mods, Health& health, DeathCause& cause,
                 bool& shouldBeDown, float painShockOffset = 0.0f) const;
     void recompute(Entity pawn, Health& health, bool announce);
     void emit(EventType type, Entity pawn, DefId def = DefId{}, int part = -1, float amount = 0.0f,
@@ -591,6 +635,8 @@ private:
     bool damagePart(Entity pawn, Health& health, int part, DefId hediff, float amount);
     void destroyPart(Entity pawn, Health& health, int part, float amount);
     void dismember(Entity pawn, Health& health, int zone, int struck, float overkill);
+    // A monster (race.monster) just died of this blow: the part it struck is torn off, crushed or laid open.
+    void tearDead(Entity pawn, Health& health, DefId damageType, float amount, int struck);
     // The artificial whole limb fitted in a zone (its body part), -1 for none.
     int zoneArtificialLimb(Entity pawn, const Health& health, int zone) const;
     // A body that piles damage past 0 and comes apart (zones, not the protagonist, dismemberment on).

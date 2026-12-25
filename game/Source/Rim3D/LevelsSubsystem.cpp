@@ -15,6 +15,7 @@
 #include "WetnessShared.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/LairLife.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 
@@ -24,7 +25,7 @@ namespace
 		TEXT("Levels.Enable"), 1, TEXT("1 draws the upper floors and the roofs of upper rooms, 0 draws none."), ECVF_Default);
 
 	FAutoConsoleCommandWithWorldAndArgs GLevelsViewCommand(
-		TEXT("Levels.View"), TEXT("Levels.View N: the level the overseer looks at (0 the ground to 3); the levels above it are cut away."),
+		TEXT("Levels.View"), TEXT("Levels.View N: the level the overseer looks at (0 the ground to 3, 4 the floating rocks); the levels above it are cut away."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (ULevelsSubsystem* Levels = World ? World->GetSubsystem<ULevelsSubsystem>() : nullptr; Levels && Args.Num() > 0)
@@ -139,14 +140,29 @@ void ULevelsSubsystem::Deinitialize()
 
 void ULevelsSubsystem::SetViewLevel(int32 Level)
 {
-	ViewLevel = FMath::Clamp(Level, 0, colony::Map::kLevels - 1);
+	// Under the ground there is the insect lair, once somebody has been down there; from it one step up is the ground again.
+	const USimSubsystem* Source = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	const colony::Sim* Now = Source ? Source->GetSim() : nullptr;
+	const bool bLair = Now && Now->map().hasDeepLevel() && Now->lair().state().entered;
+	if (Level == colony::Map::kDeepLevel || (Level < 0 && ViewLevel == 0))
+	{
+		ViewLevel = bLair ? colony::Map::kDeepLevel : 0;
+		return;
+	}
+	const bool bTops = Now && Now->map().hasSkyLevel();
+	ViewLevel = FMath::Clamp(Level, 0, bTops ? colony::Map::kSkyLevel : colony::Map::kLevels - 1);
+}
+
+void ULevelsSubsystem::StepViewLevel(int32 Delta)
+{
+	SetViewLevel(ViewLevel == colony::Map::kDeepLevel ? (Delta > 0 ? 0 : colony::Map::kDeepLevel) : ViewLevel + Delta);
 }
 
 int32 ULevelsSubsystem::GetTopShownLevel() const
 {
 	const UOverseerSubsystem* Overseer = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
 	// Roofs shown (the \ key) show the floors above too: the colony as it stands (sneed 2026-12-06).
-	return Overseer && Overseer->IsOverseerCamera() && !Overseer->AreRoofsShown() ? ViewLevel : colony::Map::kLevels - 1;
+	return Overseer && Overseer->IsOverseerCamera() && !Overseer->AreRoofsShown() && ViewLevel < colony::Map::kLevels ? ViewLevel : colony::Map::kLevels - 1;
 }
 
 int32 ULevelsSubsystem::TopShownLevel(const UWorld* World)
@@ -155,15 +171,40 @@ int32 ULevelsSubsystem::TopShownLevel(const UWorld* World)
 	return Levels ? Levels->GetTopShownLevel() : colony::Map::kLevels - 1;
 }
 
+int32 ULevelsSubsystem::LookedAtLevel(const UWorld* World)
+{
+	const ULevelsSubsystem* Levels = World ? World->GetSubsystem<ULevelsSubsystem>() : nullptr;
+	const UOverseerSubsystem* Overseer = World ? World->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	return Levels && Levels->ViewLevel == colony::Map::kSkyLevel && Overseer && Overseer->IsOverseerCamera() ? colony::Map::kSkyLevel : TopShownLevel(World);
+}
+
+bool ULevelsSubsystem::IsLevelUnderCut(int32 Level, int32 Top)
+{
+	if (Top == colony::Map::kDeepLevel)
+	{
+		return Level == colony::Map::kDeepLevel;  // looking down into the insect lair, with the ground taken away
+	}
+	// What is down there is hidden by the ground itself while one looks at that.
+	return Level <= Top || Level == colony::Map::kSkyLevel || Level == colony::Map::kDeepLevel;
+}
+
 FString ULevelsSubsystem::DescribeLevel(int32 Level)
 {
+	if (Level == colony::Map::kSkyLevel)
+	{
+		return FString(TEXT("Floating rock"));
+	}
+	if (Level == colony::Map::kDeepLevel)
+	{
+		return FString(TEXT("Insect nest"));
+	}
 	return Level <= 0 ? FString(TEXT("Ground")) : FString::Printf(TEXT("Level %d"), Level);
 }
 
 int32 ULevelsSubsystem::GetFloorCells(int32 Level) const
 {
 	int32 Count = 0;
-	if (bBuilt && Level >= 0 && Level < colony::Map::kLevels)
+	if (bBuilt && Level >= 0 && Level < colony::Map::kAllLevels)
 	{
 		for (int32 I = Level * ChunksX * ChunksY; I < (Level + 1) * ChunksX * ChunksY; ++I)
 		{
@@ -176,7 +217,7 @@ int32 ULevelsSubsystem::GetFloorCells(int32 Level) const
 int32 ULevelsSubsystem::GetRoofCells(int32 Level) const
 {
 	int32 Count = 0;
-	if (bBuilt && Level >= 0 && Level < colony::Map::kLevels)
+	if (bBuilt && Level >= 0 && Level < colony::Map::kAllLevels)
 	{
 		for (int32 I = Level * ChunksX * ChunksY; I < (Level + 1) * ChunksX * ChunksY; ++I)
 		{
@@ -188,7 +229,7 @@ int32 ULevelsSubsystem::GetRoofCells(int32 Level) const
 
 UProceduralMeshComponent* ULevelsSubsystem::GetChunkMesh(int32 Level, int32 ChunkX, int32 ChunkY) const
 {
-	if (!bBuilt || Level < 0 || Level >= colony::Map::kLevels || ChunkX < 0 || ChunkY < 0 || ChunkX >= ChunksX || ChunkY >= ChunksY)
+	if (!bBuilt || Level < 0 || Level >= colony::Map::kAllLevels || ChunkX < 0 || ChunkY < 0 || ChunkX >= ChunksX || ChunkY >= ChunksY)
 	{
 		return nullptr;
 	}
@@ -247,7 +288,7 @@ void ULevelsSubsystem::RebuildAll()
 	DrawActor->SetActorLabel(TEXT("UpperLevels"));
 #endif
 	SolidMaterial = WetnessShared::LoadSolidMaterial();
-	Chunks.SetNum(colony::Map::kLevels * ChunksX * ChunksY);
+	Chunks.SetNum(colony::Map::kAllLevels * ChunksX * ChunksY);
 	bBuilt = true;
 	++Stats.FullBuilds;
 	Refresh();
@@ -305,11 +346,11 @@ void ULevelsSubsystem::Refresh()
 		}
 	}
 	TArray<uint8> Flags;
-	Flags.Init(0, Cells * colony::Map::kLevels);
+	Flags.Init(0, Cells * colony::Map::kAllLevels);
 	for (const colony::CellPos& Cell : Snapshot.roofCells)
 	{
 		// The ground's roofs are the terrain's.
-		if (Cell.level > 0 && Map.inBounds(Cell))
+		if (Cell.level > 0 && Cell.level < Map.levels() && Map.inBounds(Cell))
 		{
 			Flags[Cell.level * Cells + Map.index(Cell)] |= 1;
 			Sign(Cell, 2);
@@ -338,7 +379,7 @@ void ULevelsSubsystem::Refresh()
 			}
 		}
 	}
-	for (int32 Level = 1; Level < colony::Map::kLevels; ++Level)
+	for (int32 Level = 1; Level < Map.levels(); ++Level)
 	{
 		for (int32 CY = 0; CY < ChunksY; ++CY)
 		{
@@ -369,8 +410,8 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, con
 	// A floor's corner follows the ground under it (the sim's heightAt), 3 m a level up.
 	const auto Corner = [&Map, Level](int32 X, int32 Y, double LiftCm)
 	{
-		const float Ground = Map.groundHeight(FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1));
-		return FVector(X * 100.0, Y * 100.0, (Ground + Level * colony::Map::kLevelHeightM) * 100.0 + LiftCm);
+		const float Ground = Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Level});
+		return FVector(X * 100.0, Y * 100.0, Ground * 100.0 + LiftCm);
 	};
 	// A floor drawn: laid, and not over stairs (the stairwell).
 	const auto Floor = [&Map, &Flags, Level, Cells](int32 X, int32 Y)
@@ -519,14 +560,14 @@ void ULevelsSubsystem::ApplyVisibility(bool bForce)
 	}
 	ShownTop = Top;
 	bRoofsShown = bRoofs;
-	for (int32 Level = 1; Level < colony::Map::kLevels; ++Level)
+	for (int32 Level = 1; Level < colony::Map::kAllLevels; ++Level)
 	{
 		for (int32 I = Level * ChunksX * ChunksY; I < (Level + 1) * ChunksX * ChunksY; ++I)
 		{
 			const FChunk& Chunk = Chunks[I];
 			for (const TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Pair : Chunk.Styled)
 			{
-				Pair.Value->SetVisibility(Level <= Top);
+				Pair.Value->SetVisibility(IsLevelUnderCut(Level, Top));
 			}
 			if (!Chunk.Mesh)
 			{
@@ -534,11 +575,11 @@ void ULevelsSubsystem::ApplyVisibility(bool bForce)
 			}
 			if (Chunk.FloorCells > 0)
 			{
-				Chunk.Mesh->SetMeshSectionVisible(0, Level <= Top);
+				Chunk.Mesh->SetMeshSectionVisible(0, IsLevelUnderCut(Level, Top));
 			}
 			if (Chunk.RoofCells > 0)
 			{
-				Chunk.Mesh->SetMeshSectionVisible(1, bRoofs && Level <= Top);
+				Chunk.Mesh->SetMeshSectionVisible(1, bRoofs && IsLevelUnderCut(Level, Top));
 			}
 		}
 	}

@@ -7,7 +7,7 @@
       "mesh": "/Game/Rim3D/Generated/Buildings/Robot_Picket/SM_Robot_Picket.SM_Robot_Picket",
       "sound": {
         "loop": "Robot_TrackLoop",
-        "shot": "Shot_LMG",
+        "shot": "AG_Shot_LMG",
         "alert": "Robot_Alert",
         "servo": "Robot_Servo",
         "hit": "Robot_Hit",
@@ -186,7 +186,7 @@
       "mesh": "/Game/Rim3D/Generated/Buildings/Drone_Magpie/SM_Drone_Magpie.SM_Drone_Magpie",
       "sound": {
         "loop": "Robot_RotorSmall",
-        "shot": "Shot_MachinePistol",
+        "shot": "AG_Shot_MachinePistol",
         "alert": "Robot_Alert",
         "servo": "Robot_Servo",
         "hit": "Robot_Hit",
@@ -285,7 +285,7 @@
       "mesh": "/Game/Rim3D/Generated/Buildings/Drone_Buzzard/SM_Drone_Buzzard.SM_Drone_Buzzard",
       "sound": {
         "loop": "Robot_RotorHeavy",
-        "shot": "Shot_Minigun",
+        "shot": "AG_Shot_Minigun",
         "alert": "Robot_Alert",
         "servo": "Robot_Servo",
         "hit": "Robot_Hit",
@@ -407,7 +407,7 @@
       "mesh": "/Game/Rim3D/Generated/Buildings/Drone_Halcyon/SM_Drone_Halcyon.SM_Drone_Halcyon",
       "sound": {
         "loop": "Robot_LiftHum",
-        "shot": "Shot_ChargeLance",
+        "shot": "AG_Shot_ChargeLance",
         "alert": "Robot_Alert",
         "servo": "Robot_Servo",
         "hit": "Robot_Hit",
@@ -494,5 +494,112 @@
       "aircraft: RimWorld has no guard robots or gun drones of the colony's own; every number here is ours (docs/design/robots.md)"
     ],
     "note": "Claude model: 1.6 x 1.85 x 0.95 m, two lift rings, V tail, charge lance on a gimbal; back plates are shot off."
+  },
+  {
+    "defName": "Robot_Warden",
+    "label": "warden robot",
+    "description": "The Concord's city sentinel: a plated trunk on four wheeled legs, a charge gun on each shoulder and a helmet that watches the crowd. It guards, it shoots, and it does nothing else.",
+    "visual": {
+      "mesh": "/Game/Rim3D/Generated/Buildings/Robot_Warden/SM_Robot_Warden.SM_Robot_Warden",
+      "sound": {
+        "loop": "Robot_WheelLoop",
+        "shot": "Shot_Charge",
+        "alert": "Robot_Alert",
+        "servo": "Robot_Servo",
+        "hit": "Robot_Hit",
+        "spark": "Robot_Spark",
+        "partOff": "Robot_PartOff",
+        "crash": "Robot_CrashSmall"
+      }
+    },
+    "stats": {
+      "mass": 560
+    },
+    "aircraft": {
+      "robot": true,
+      "ground": true,
+      "tracked": true,
+      "maxHp": 760,
+      "armor": 0.5,
+      "maxSpeed": 6.5,
+      "accel": 4.5,
+      "brake": 8,
+      "reverseSpeed": 4,
+      "turnRate": 110,
+      "wheelBase": 1.2,
+      "trackWidth": 0.94,
+      "rollG": 2.0,
+      "stepUp": 0.5,
+      "crashSpeed": 10,
+      "wheelRadius": 0.191,
+      "sensorRange": 42,
+      "leash": 20,
+      "gun": "Gun_AutoChargeTurret",
+      "gunEvery": 5,
+      "gunBurst": 6,
+      "gunRest": 36,
+      "gunRange": 36,
+      "gunSpread": 0.016,
+      "turretRate": 170,
+      "turretYawMax": 180,
+      "gunPitchMin": -25,
+      "gunPitchMax": 60,
+      "muzzles": [
+        1.006,
+        0.43,
+        1.293,
+        1.006,
+        -0.43,
+        1.293
+      ],
+      "hitSpheres": [
+        0.25,
+        0,
+        0.55,
+        0.36,
+        -0.25,
+        0,
+        0.55,
+        0.36,
+        0,
+        0,
+        1.0,
+        0.36,
+        0,
+        0,
+        1.42,
+        0.42,
+        0,
+        0,
+        1.83,
+        0.2,
+        0.6,
+        0.47,
+        0.25,
+        0.2,
+        0.6,
+        -0.47,
+        0.25,
+        0.2,
+        -0.6,
+        0.47,
+        0.25,
+        0.2,
+        -0.6,
+        -0.47,
+        0.25,
+        0.2
+      ],
+      "crashBlast": {
+        "radius": 2.8,
+        "damage": 34,
+        "damageDef": "Bomb"
+      },
+      "wreckSeconds": 300
+    },
+    "ours": [
+      "aircraft: every number is Robot_Akrite's (ours, docs/design/robots.md); sizes, muzzles and hit spheres from its own model"
+    ],
+    "note": "Claude model: 1.65 x 1.1 x 2.05 m, wheel-legs, twin charge guns on the shoulders, plates that are shot off. No recipe: only the Concord fields it."
   }
 ]

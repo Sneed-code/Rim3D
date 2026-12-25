@@ -3,7 +3,9 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
+#include "AircraftSubsystem.h"
 #include "AnimalSubsystem.h"
+#include "IceHold.h"
 #include "MachineWreck.h"
 
 #include "ColonySim/Entity.h"
@@ -15,7 +17,7 @@ class USimSubsystem;
 class USkeletalMeshComponent;
 class UPoseableMeshComponent;
 class UAnimSequence;
-namespace colony { struct ThingView; }
+namespace colony { struct AnimalLook; struct ThingView; }
 
 /** What an animal is doing, from the snapshot (the sim has no pose of its own). */
 enum class ESimAnimalPose : uint8
@@ -30,8 +32,17 @@ enum class ESimAnimalPose : uint8
 	Shoot,   // a shot (models with a Shoot clip), played once
 	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
 	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
-	Alert,   // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
-	Work     // a worker machine at its job (its Work, Work_High, Work_Sow or Mine loop; AnimalActorWork.cpp)
+	Alert,   // standing to fight, or an animal with its head up (the Idle_Alert loop, else the idle)
+	Work,    // a worker machine at its job (its Work, Work_High, Work_Sow or Mine loop; AnimalActorWork.cpp)
+	Rest,    // an animal lying about (its Rest clip, else the idle)
+	Trot,    // between a walk and a gallop (models with a Trot clip)
+	LieDown, // an animal lying down to sleep or rest (models with a LieDown clip), played once
+	WakeUp,  // and getting up again (WakeUp), played once
+	Roar,    // roaring at what it is about to charge (Roar), played once
+	Look,    // standing about: sniffing the ground, calling (Sniff, Call), played once
+	Drink,   // at the water (its Drink clip, else the eating one)
+	Sit,     // a tame dog or cat sitting (its Sit clip, else the idle)
+	Petted   // enjoying a stroke (its Petted clip, else the idle)
 };
 
 /**
@@ -54,11 +65,28 @@ public:
 	void UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, float DeltaTime, int32 Speed);
 
 	void SetDetail(ESimAnimalDetail InDetail);
+	/** How far the camera is (cm), for how finely its saddle is drawn. */
+	void SetTackDistance(double DistanceCm) { TackDistance = DistanceCm; }
+	/** Its saddle and its reins now, null while it wears none (docs/design/riding.md "Tack"). */
+	USkeletalMeshComponent* GetTack() const { return TackPart; }
+	USkeletalMeshComponent* GetReins() const { return ReinsPart; }
 
 	colony::Entity GetThing() const { return Thing; }
 	ESimAnimalDetail GetDetail() const { return Detail; }
 	ESimAnimalPose GetPose() const { return Pose; }
 	USkeletalMeshComponent* GetBody() const { return Body; }
+	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
+	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
+	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
+	/** Goods packed on it, or the harness it draws a wagon in (docs/design/convoys.md): drawn on its own pose, as its saddle is.
+	 *  Null takes them off. */
+	void SetGoods(USkeletalMesh* Piece);
+	/** Those pieces made for its model (tools/wagon/fit_packs.py), null for a model that has none. */
+	USkeletalMesh* GetGoodsMesh(bool bHarness) const;
+	/** Its mouth as it is drawn (world), for whoever it holds: at the hinge of its jaw, x along the snout, y to the right across
+	 *  it, z up from the jaw to the snout, all turning with its head. OutLips: how far (cm) the gap between the lips is to
+	 *  each side and over the hinge. False for a model with no `mouth` in the art table. */
+	bool GetMouth(FTransform& OutMouth, FVector2D& OutLips) const;
 	/** The clip playing now (null before the first update). */
 	/** About how long the drawn body is, nose to tail, in cm (for the tests). */
 	float GetDrawLengthCm() const;
@@ -67,6 +95,7 @@ public:
 	 *  hidden), and its rig state; null and unready for the rest. */
 	UPoseableMeshComponent* GetPosed() const { return Posed; }
 	const FSimMachineRigState& GetRigState() const { return RigState; }
+	const FSimLegPlant& GetFeet() const { return Feet; }
 	/** A rigged war machine's muzzle now (world), where its shots start; false for the rest. */
 	bool GetMuzzleLocation(FVector& Out) const;
 	/** The scale the body is drawn at (model scale from the art table, life stage, body size). */
@@ -74,6 +103,8 @@ public:
 
 	/** A war machine knocked by a blow or a shot (sneed 2026-12-03): its body rocks away from the hit and settles. */
 	void Jolt(const FVector& Direction, float Strength);
+	/** Its own blow struck something: the clip nearly stops for a moment (StrikeDrive.h). */
+	void LandBlow() { SinceStruck = 0.0f; }
 	/** The Astra machines' extra clips and the clips with sounds keyed to them (for the smokes). */
 	int32 GetExtraClipCount() const { return Model.Extra.Num(); }
 	int32 GetClipSoundRoleCount() const { return Model.Sounds.ByRole.Num(); }
@@ -96,6 +127,10 @@ private:
 	TObjectPtr<UPoseableMeshComponent> Posed;
 
 	FSimMachineRigState RigState;
+	/** Its feet, planted by rule (docs/design/insect-motion.md); unready for a model without `rig.legs`. */
+	FSimLegPlant Feet;
+	bool bFeetTried = false;
+	bool bFeetPlaced = false;
 
 	void SetPose(ESimAnimalPose NewPose, float PlayRate);
 	/** Turns the mesh to face forward, or onto its side for a dead model with no death clip. */
@@ -110,6 +145,25 @@ private:
 	ESimAnimalDetail Detail = ESimAnimalDetail::Near;
 	ESimAnimalPose Pose = ESimAnimalPose::Idle;
 	bool bPlaced = false;
+	FIceHold IceHold;  // shut in ice
+	/** Its back's move from where the skeleton rests (actor space), a little smoothed so a change of clip doesn't jolt its
+	 *  rider. */
+	FTransform RideBack = FTransform::Identity;
+	bool bRideBackSet = false;
+	/** Its saddle and bridle, and its reins: made when it is first saddled. */
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> TackPart;
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> GoodsPart;
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> ReinsPart;
+	double TackDistance = 0.0;
+	int32 TackLevel = 0;
+	/** Saddles and unsaddles it as the sim says, with the reins in its rider's hands or on its neck. */
+	void UpdateTack(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	/** Draws a piece of tack on the body's pose (none: takes it off). */
+	void WearTack(TObjectPtr<USkeletalMeshComponent>& Part, const TCHAR* PartName, USkeletalMesh* Piece);
+	void UpdateRideBack(float GameDelta);
 	bool bPoseSet = false;
 	float ArtScale = 1.0f;
 	float DrawScale = 1.0f;
@@ -129,6 +183,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> OneShotClip;
 	int32 StrikeCount = 0;
+	/** A war machine's own moves (docs/design/mech-moves.md): clips played, the clip that follows a long charge, and the wait
+	 *  until the next flash of a move that glows while it builds. */
+	int32 MechMovesPlayed = 0;
+	FString MechMoveFollow;
+	float MoveFxIn = 0.0f;
 	/** A strike under way: where in its clip (seconds) the blow lands, timed to the sim's hit step (sneed 2026-12-04:
 	 *  "the reaper ... just stares then I take damage"); negative for none. */
 	float StrikeAtClip = -1.0f;
@@ -139,9 +198,33 @@ private:
 	UAnimSequence* PickStrike(const colony::ThingView& Now, float& OutStrikeAt);
 	/** Plays a one-shot clip over the usual pose. */
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
+	/** A living animal's own moments: lying down and getting up, its roar, a sniff or a call as it stands about. */
+	void UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta);
+	/** How fast the leap's clip plays so that it comes down as the sim's spring does. */
+	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
+	float PounceRate = 1.0f;
+	bool bGrabbing = false;  // its AttackGrab clip is on, kept to the sim's steps
+	/** A grab is drawn on a poseable copy of the body: the jaws open as wide as whoever is between them is thick, and when the
+	 *  grab ends, on time or cut short, the copy eases from the pose it was in into whatever it does next. */
+	UPROPERTY()
+	TObjectPtr<UPoseableMeshComponent> Eased;
+	TArray<FTransform> EaseFrom;
+	float EaseLeft = 0.0f;
+	float GapeAge = -1.0f;     // seconds since it let go of someone before the fling, negative: it didn't
+	float JawFitDeg = 0.0f;    // opened this much wider (or, for someone small, closed further) than its clip has it
+	bool bPreyInJaws = false;
+	void DrawGrab(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bGrabNow, float GameDelta);
+	void HideEased();
+	FString LastStrikeRole;
+	/** Seconds until it next sniffs about or calls. */
+	float LookIn = 0.0f;
 	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
 	 *  once (false: none), a cue by its state key (aggro, reboot ...) at a bone or the body. */
 	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;
+	/** Whether a dog or cat standing idle is sitting just now: it stands a while, sits longer, and gets up again. */
+	bool PetSits(float Seconds);
+	float PetSitLeft = 0.0f;
+	bool bPetSitting = false;
 	bool PlayRole(const TCHAR* ClipRole, ESimAnimalPose As);
 	void PlayMechCue(const TCHAR* State, FName Bone = NAME_None);
 	/** Worker machines (docs/design/worker-mechs.md, AnimalActorWork.cpp): the clip role for the job in hand (none when it
@@ -190,6 +273,8 @@ private:
 	/** The rock from blows (degrees pitch and roll) and how fast it swings back (Jolt). */
 	FVector2D JoltAngle = FVector2D::ZeroVector;
 	FVector2D JoltSpeed = FVector2D::ZeroVector;
+	/** Real seconds since its blow struck something (negative: none lately). */
+	float SinceStruck = -1.0f;
 	/** A rigged machine's pose cross-fade (sneed 2026-12-03: "they don't move properly"): the posed bones (component
 	 *  space) when its clip last changed, faded out over MachinePoseBlendSeconds so a walk never snaps to a stand. */
 	TArray<FTransform> BlendFrom;
@@ -202,6 +287,14 @@ private:
 	/** The machine's limp time (a stutter in its walk when badly hurt). */
 	float LimpClock = 0.0f;
 	void UpdateMachine(const colony::ThingView& Now, const FVector& Location, float DeltaTime, bool bTeleported);
+	/**
+	 * A creature of flesh killed (the Guess; docs/design/monsters.md "Dying"): what the killing blow struck is torn off,
+	 * cut open or burst, as the sim says (ThingView::severed). Raw ends are shapes of the shared gore (GoreStump), the
+	 * lost part flies as a real piece of it. Loaded already dead, it has its wounds and nothing flies.
+	 */
+	void TearFlesh(const colony::ThingView& Now, bool bTeleported);
+	/** The SeveredBits already drawn on it. */
+	uint16 FleshTorn = 0;
 	/**
 	 * A dead war machine is a wreck (sneed 2026-12-03, MachineWreck.h): it blows apart (random limbs and big parts thrown
 	 * off with sparks), its pose freezes and it topples and drops until what is left lies on the ground, solid; carried
@@ -277,6 +370,16 @@ private:
 	FLinearColor ChitinColour = FLinearColor::White;
 	float FieldDebt = 0.0f;
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
+	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */
+	void TintCoat(const colony::AnimalLook& Look);
+	FLinearColor CoatTint = FLinearColor(-1.0f, -1.0f, -1.0f);
+	/** Material slots tinted, with the colour each had. */
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> CoatMaterials;
+	TArray<FLinearColor> CoatHad;
+	TArray<FName> CoatParams;
+	bool bCoatTried = false;
 	int32 Flinches = 0;
 	/**
 	 * A dead animal falls limp (sneed 2026-12-10: "animals ragdoll when died but have weight"): the wreck's ragdoll on its
@@ -303,12 +406,18 @@ public:
 	/** Whether a dead animal fell as a ragdoll (still falling or frozen where it settled; smoke tests). */
 	bool IsCarcassRagdoll() const { return bCarcass && (bWreckRagdoll || bCarcassFrozen); }
 	bool IsCarcassFrozen() const { return bCarcassFrozen; }
+	/** Its physics bodies on again in the pose it lies in, for the rule for loose things to move (a car comes); it freezes again
+	 *  by itself once that lets go of it. */
+	void ThawCarcass();
 	bool IsCarcassFallback() const { return bCarcassNoRagdoll; }
 	/** The box of its visible bones now (world), and as it was when it froze. */
 	FBox GetCarcassBoneBox() const;
 	FBox GetCarcassFrozenBox() const { return CarcassFrozenBox; }
 	FLinearColor GetChitinColour() const { return ChitinColour; }
 	bool IsChitinTinted() const { return bChitinTinted; }
+	/** The coat tint it wears and how many of its materials took it (for the smoke test; 0: the model has no such colour). */
+	FLinearColor GetCoatTint() const { return CoatTint; }
+	int32 GetCoatMaterials() const { return CoatMaterials.Num(); }
 	/** Limbs a wreck has thrown off (for the smokes), and whether it is a wreck now. */
 	int32 GetLimbsThrown() const { return LimbsThrown; }
 	bool IsWreck() const { return bWrecked; }
@@ -330,6 +439,7 @@ public:
 	FString DescribeWreck() const;
 	/** Strikes started, flinches played (for the smokes). */
 	int32 GetStrikesPlayed() const { return StrikeCount; }
+	int32 GetMechMovesPlayed() const { return MechMovesPlayed; }
 	int32 GetFlinches() const { return Flinches; }
 	/** Where in its clip the strike playing now is (seconds), and where its blow lands; -1 when none. */
 	float GetStrikeClipTime() const;

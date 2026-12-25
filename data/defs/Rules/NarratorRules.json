@@ -6,11 +6,13 @@
     "populationIntentByDay": [[0, 0.0], [10, 1.0]],
     "minIncidentChanceFactor": 0.05,
     "minIncidentChanceFactorByNarrator": { "Jinx": 0.2 },
+    "pace": { "hostileDays": 2, "friendlyDays": 1, "overhang": 0.5, "buildUpDays": 2, "breatherHours": 8, "hostileHours": 4, "friendlyHours": 1, "retryHours": 6,
+              "questHoldHours": 36, "questRestHours": 24, "questLeftHours": 1, "questNear": 15, "raidDueHours": 6 },
     "yearsUntilMaxThreat": 12,
     "adaptationStart": 0.8,
     "letterKinds": ["ThreatBig", "NegativeEvent", "NeutralEvent", "PositiveEvent"],
     "unverified": ["minIncidentChanceFactor", "adaptationStart"],
-    "ours": ["defaultNarrator", "defaultDifficulty", "letterKinds"],
-    "notes": "How the narrator picks. populationIntent is the wiki's curve of colonists to a push (positive: more good news, wanderers; negative: more trouble), fading in over the first ten days. Threat points come from wealth and colonists as in RaidRules (F6); T1 multiplies them by the difficulty's threatScale, the narrator's pointsFactor and the adaptation factor. Jinx's floor 0.20 is the wiki's; 0.05 for the others is its stated default. yearsUntilMaxThreat 12 is the wiki's Peaceful-column figure."
+    "ours": ["defaultNarrator", "defaultDifficulty", "letterKinds", "pace"],
+    "notes": "How the narrator picks. pace is sneed's (2026-12-23, docs/design/narrator.md): a hostile event about every 2 days and a friendly one daily, one thing at a time, what was held off comes up to 50% faster. populationIntent is the wiki's curve of colonists to a push (positive: more good news, wanderers; negative: more trouble), fading in over the first ten days. Threat points come from wealth and colonists as in RaidRules (F6); T1 multiplies them by the difficulty's threatScale, the narrator's pointsFactor and the adaptation factor. Jinx's floor 0.20 is the wiki's; 0.05 for the others is its stated default. yearsUntilMaxThreat 12 is the wiki's Peaceful-column figure."
   }
 ]

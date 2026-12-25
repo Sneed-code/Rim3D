@@ -6,6 +6,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Landing.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
@@ -28,6 +29,7 @@ constexpr const char* kQuestDefend = "Defend";
 constexpr const char* kStoryQuestType = "Story";
 constexpr const char* kErrandQuestType = "Errand";
 constexpr int64_t kStoryCheckSeconds = 10;
+constexpr int64_t kStoryFoundSeconds = 60;
 
 // A number between the def's two-number range `path` (inclusive), or `fallback` if it has none.
 int questRollInt(const Def& def, const char* path, Rng& rng, int fallback) {
@@ -82,6 +84,17 @@ QuestRules QuestRules::read(const DefDatabase& defs) {
     num("rewardSpread", r.rewardSpread);
     num("deliverySearch", r.deliverySearch);
     num("edgeDepth", r.edgeDepth);
+    for (size_t i = 0; i < rules->count("effort"); ++i) {
+        const std::string at = "effort." + std::to_string(i) + ".";
+        Effort e;
+        e.label = rules->text((at + "label").c_str());
+        e.who = rules->text((at + "who").c_str());
+        e.xp = static_cast<int>(rules->integer((at + "xp").c_str(), 0));
+        e.enemies = static_cast<float>(rules->number((at + "enemies").c_str(), 1.0));
+        e.fromDay = static_cast<int>(rules->integer((at + "fromDay").c_str(), 0));
+        r.efforts.push_back(std::move(e));
+    }
+    r.pointsRoll = std::clamp(static_cast<float>(rules->number("pointsRoll", r.pointsRoll)), 0.0f, 0.9f);
     r.maxOffered = std::max(1, r.maxOffered);
     r.maxActive = std::max(1, r.maxActive);
     r.historyKept = std::max(0, r.historyKept);
@@ -129,14 +142,107 @@ void QuestSystem::emit(EventType type, const Quest& quest, const char* message) 
     events_->push_back(std::move(e));
 }
 
+const QuestRules::Effort* QuestSystem::effortOf(const Quest& quest) const {
+    return quest.effort >= 1 && quest.effort <= static_cast<int>(rules_.efforts.size()) ? &rules_.efforts[static_cast<size_t>(quest.effort) - 1] : nullptr;
+}
+
+int QuestSystem::xpOf(const Quest& quest) const {
+    const QuestRules::Effort* effort = effortOf(quest);
+    if (effort == nullptr) {
+        return 0;
+    }
+    const float xp = tuned("xp.effort" + std::to_string(quest.effort), static_cast<float>(effort->xp));
+    return static_cast<int>(std::lround(xp * (isStory(quest) ? 1.0f : tuned("xp.factor"))));
+}
+
+float QuestSystem::effortEnemies(int effort) const {
+    return effort >= 1 && effort <= static_cast<int>(rules_.efforts.size())
+               ? tuned("effort.enemies" + std::to_string(effort), rules_.efforts[static_cast<size_t>(effort) - 1].enemies)
+               : 1.0f;
+}
+
+int QuestSystem::rollEffort(const Def& def) {
+    if (def.count("effort") == 0) {
+        return 0;
+    }
+    const int low = std::max(1, static_cast<int>(def.numberAt("effort", 0)));
+    int high = std::max(low, static_cast<int>(def.numberAt("effort", def.count("effort") - 1)));
+    high = std::min(high, std::max(low, static_cast<int>(rules_.efforts.size())));
+    // The heavy ones come later; the lightest of the kind always can.
+    while (high > low && high <= static_cast<int>(rules_.efforts.size()) &&
+           static_cast<float>(time_.day()) < static_cast<float>(rules_.efforts[static_cast<size_t>(high) - 1].fromDay) * tuned("offers.startFactor")) {
+        --high;
+    }
+    return low + static_cast<int>(rng_.below(static_cast<uint32_t>(high - low + 1)));
+}
+
+float QuestSystem::questPointsFor(int effort) const {
+    return pointsFor(effort, 1.0f);
+}
+
+float QuestSystem::rollPoints(int effort) {
+    return pointsFor(effort, rng_.range(1.0f - rules_.pointsRoll, 1.0f + rules_.pointsRoll));
+}
+
+float QuestSystem::pointsFor(int effort, float roll) const {
+    const float points = std::max(raids_.questPoints() * effortEnemies(effort) * roll, tuned("enemies.least", 50.0f)) * tuned("enemies.factor");
+    return std::clamp(points, 35.0f, std::max(35.0f, tuned("enemies.most", 3000.0f)));
+}
+
 void QuestSystem::finish(Quest& quest, QuestState state, const char* message) {
+    const bool asked = quest.state == QuestState::Offered;
     quest.state = state;
+    if (asked && travellers_ != nullptr && isTraveller(quest)) {
+        travellers_->turnedAway(quest);
+    }
+    if (const int xp = state == QuestState::Completed && xpGiver_ ? xpOf(quest) : 0; xp > 0) {
+        xpGiver_(xp);
+    }
     switch (state) {
         case QuestState::Completed: emit(EventType::QuestCompleted, quest, message); break;
         case QuestState::Failed: emit(EventType::QuestFailed, quest, message); break;
         case QuestState::Declined: emit(EventType::QuestDeclined, quest, message); break;
         default: emit(EventType::QuestExpired, quest, message); break;
     }
+}
+
+bool QuestSystem::isTraveller(const Quest& quest) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    return def != nullptr && def->text("questType") == TravellerSystem::kQuestType;
+}
+
+bool QuestSystem::isMain(const Quest& quest) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    return def != nullptr && def->flag("story") && !def->flag("side");
+}
+
+bool QuestSystem::offerTraveller(const std::vector<std::string>& kinds, uint32_t& id, std::string& error) {
+    std::vector<const Def*> defs;
+    for (const DefId d : defs_.idsOfKind("Quests")) {
+        const Def& def = defs_.get(d);
+        if (def.text("questType") == TravellerSystem::kQuestType && tuned("kind." + def.defName()) > 0.0f &&
+            (kinds.empty() || std::find(kinds.begin(), kinds.end(), def.defName()) != kinds.end())) {
+            defs.push_back(&def);
+        }
+    }
+    error = "there is no traveller's quest";
+    while (!defs.empty()) {
+        float total = 0.0f;
+        for (const Def* def : defs) {
+            total += tuned("kind." + def->defName());
+        }
+        float left = rng_.unit() * total;
+        size_t pick = 0;
+        while (pick + 1 < defs.size() && left >= tuned("kind." + defs[pick]->defName())) {
+            left -= tuned("kind." + defs[pick]->defName());
+            ++pick;
+        }
+        if (makeOffer(*defs[pick], nullptr, id, error)) {
+            return true;
+        }
+        defs.erase(defs.begin() + static_cast<std::ptrdiff_t>(pick));
+    }
+    return false;
 }
 
 void QuestSystem::trim() {
@@ -244,7 +350,69 @@ bool QuestSystem::wantedNow(const Def& def) const {
             }
         }
     }
+    // `needsRelation`: {"faction": ..., "min": 0 to 2, "max": 0 to 2} (0 hostile, 1 neutral, 2 ally).
+    if (const std::string faction = def.text("needsRelation.faction"); !faction.empty() && relation_) {
+        const int now = relation_(faction);
+        if (now < static_cast<int>(def.number("needsRelation.min", 0)) || now > static_cast<int>(def.number("needsRelation.max", 2))) {
+            return false;
+        }
+    }
     return true;
+}
+
+bool QuestSystem::sendShuttle(const Quest& quest, const Def& def, int people) {
+    const std::string craft = def.text("shuttle.craft");
+    if (landing_ == nullptr || !landing_->available() || craft.empty()) {
+        return false;
+    }
+    const CellPos centre = colonyCentre();
+    ShuttleOrder order;
+    order.craft = craft;
+    order.faction = def.text("shuttle.faction");
+    order.quest = quest.id;
+    order.passengers.resize(static_cast<size_t>(std::max(0, people)));
+    order.nearX = static_cast<float>(centre.x) + 0.5f;
+    order.nearY = static_cast<float>(centre.y) + 0.5f;
+    order.mustReach = true;
+    order.reach = centre;
+    order.stayS = landing_->rules().dropStayS;
+    uint32_t id = 0;
+    std::string why;
+    return landing_->land(order, id, why);
+}
+
+void QuestSystem::shuttleLanded(uint32_t id, CellPos inside, CellPos door, int people) {
+    Quest* quest = findMutable(id);
+    if (quest == nullptr || quest->state != QuestState::Active) {
+        return;
+    }
+    if (people > 0 && joinMaker_) {
+        std::vector<CellPos> cells;
+        if (!nearbyCells(inside, static_cast<size_t>(people), cells)) {
+            nearbyCells(door, static_cast<size_t>(people), cells);
+        }
+        for (size_t i = 0; i < static_cast<size_t>(people) && i < cells.size(); ++i) {
+            const uint64_t seed = (static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next();
+            const Entity pawn = joinMaker_(cells[i], seed);
+            if (pawn != kNoEntity) {
+                quest->people.push_back(pawn);
+            }
+        }
+        std::sort(quest->people.begin(), quest->people.end());
+        return;
+    }
+    if (payAt(*quest, door)) {
+        finish(*quest, QuestState::Completed, "delivered");
+    } else {
+        finish(*quest, QuestState::Failed, "there was no room for the goods");
+    }
+}
+
+void QuestSystem::shuttleLost(uint32_t id) {
+    Quest* quest = findMutable(id);
+    if (quest != nullptr && quest->state == QuestState::Active) {
+        finish(*quest, QuestState::Failed, "their shuttle was lost");
+    }
 }
 
 std::vector<std::string> QuestSystem::available() const {
@@ -260,6 +428,9 @@ std::vector<std::string> QuestSystem::available() const {
         const Def& def = defs_.get(id);
         if (def.flag("story")) {
             continue;  // the main story's: never offered
+        }
+        if (def.text("questType") == TravellerSystem::kQuestType) {
+            continue;  // somebody has to walk up with it: offerTraveller
         }
         if (tuned("kind." + def.defName()) <= 0.0f) {
             continue;  // switched off in the tuning menu
@@ -286,6 +457,9 @@ bool QuestSystem::offer(const std::string& kind, uint32_t& id, std::string& erro
 std::string QuestSystem::offerText(const Quest& quest) const {
     const Def* def = defs_.find("Quests", quest.kind);
     const std::string own = errands_ != nullptr && def != nullptr && def->text("questType") == kErrandQuestType ? errands_->offerText(quest) : std::string();
+    if (travellers_ != nullptr && isTraveller(quest)) {
+        return travellers_->words(quest, "text");
+    }
     return !own.empty() || def == nullptr ? own : def->text("text");
 }
 
@@ -357,9 +531,10 @@ bool QuestSystem::makeOffer(const Def& kind, const ErrandDue* again, uint32_t& i
     q.offeredAt = now();
     q.expiresAt = now() + static_cast<int64_t>(questRollFloat(*def, "offerDays", rng_, 3.0f) * tuned("offers.answerFactor") * static_cast<float>(kSecondsPerDay));
     const std::string type = def->text("questType");
+    q.effort = rollEffort(*def);
     if (type == kQuestRefugees || type == kQuestDefend) {
-        q.faction = def->text("faction", "Pirate");
-        q.points = questRollFloat(*def, "points", rng_, 200.0f) * tuned("enemies.factor");
+        q.faction = raids_.foeNow(def->text("faction", "Pirate"));
+        q.points = rollPoints(q.effort);
     }
     q.count = type == kQuestRefugees ? questRollInt(*def, "people", rng_, 2) : type == kQuestWanderer ? 1 : 0;
     for (size_t i = 0; i < def->count("rewards"); ++i) {
@@ -367,11 +542,17 @@ bool QuestSystem::makeOffer(const Def& kind, const ErrandDue* again, uint32_t& i
         Quest::Reward r;
         r.thing = def->text((base + ".thing").c_str());
         r.count = static_cast<int>(std::lround(static_cast<float>(questRollInt(*def, (base + ".count").c_str(), rng_, 1)) * tuned("pay.factor")));
+        if (r.thing == "Silver") {
+            r.count = static_cast<int>(std::lround(static_cast<float>(r.count) * std::max(1.0f, effortEnemies(q.effort))));  // harder work, better pay
+        }
         if (r.count > 0 && defs_.idOf("Things", r.thing).valid()) {
             q.rewards.push_back(std::move(r));
         }
     }
     if (type == kErrandQuestType && !errands_->draw(q, *def, again, error)) {
+        return false;
+    }
+    if (type == TravellerSystem::kQuestType && (travellers_ == nullptr || !travellers_->offer(q, *def, error))) {
         return false;
     }
     id = q.id;
@@ -444,11 +625,14 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         return false;
     }
     const std::string type = def->text("questType");
+    bool flown = false;  // the goods come by shuttle and the quest ends when they are here
     if (type == kQuestRefugees || type == kQuestWanderer) {
-        if (!peopleArrive(*quest, quest->count)) {
+        if (!(type == kQuestRefugees && sendShuttle(*quest, *def, quest->count)) && !peopleArrive(*quest, quest->count)) {
             error = "nobody could reach the colony";
             return false;
         }
+    } else if (type == kQuestStash && sendShuttle(*quest, *def, 0)) {
+        flown = true;
     } else if (type == kQuestStash) {
         if (!pay(*quest)) {
             error = "there is no room to deliver the goods";
@@ -456,6 +640,10 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         }
     } else if (type == kErrandQuestType) {
         if (errands_ == nullptr || !errands_->accept(*quest, error)) {
+            return false;
+        }
+    } else if (type == TravellerSystem::kQuestType) {
+        if (travellers_ == nullptr || !travellers_->accept(*quest, *def, error)) {
             return false;
         }
     }
@@ -469,10 +657,30 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
     if (type == kQuestWanderer) {
         pay(*quest);
         finish(*quest, QuestState::Completed, "joined");
-    } else if (type == kQuestStash) {
+    } else if (type == kQuestStash && !flown) {
         finish(*quest, QuestState::Completed, "delivered");
     }
     return true;
+}
+
+bool QuestSystem::startNow(uint32_t id, std::string& error) {
+    if (!accept(id, error)) {
+        return false;
+    }
+    if (Quest* quest = findMutable(id); quest != nullptr && quest->state == QuestState::Active && quest->launchAt > now()) {
+        quest->launchAt = now();
+    }
+    return true;
+}
+
+void QuestSystem::dropQuest(uint32_t id) {
+    if (Quest* quest = findMutable(id); quest != nullptr && quest->state == QuestState::Active && errands_ != nullptr) {
+        const Def* def = defs_.find("Quests", quest->kind);
+        if (def != nullptr && def->text("questType") == kErrandQuestType) {
+            errands_->drop(*quest);
+        }
+    }
+    std::erase_if(state_.quests, [&](const Quest& q) { return q.id == id; });
 }
 
 bool QuestSystem::decline(uint32_t id, std::string& error) {
@@ -487,6 +695,12 @@ bool QuestSystem::decline(uint32_t id, std::string& error) {
 }
 
 bool QuestSystem::pay(const Quest& quest) {
+    CellPos at = colonyCentre();
+    at.x = std::min(map_.width() - 1, at.x + rules_.rewardSpread / 2);
+    return payAt(quest, at);
+}
+
+bool QuestSystem::payAt(const Quest& quest, CellPos at) {
     size_t cellsNeeded = 0;
     std::vector<std::pair<DefId, int>> stacks;
     for (const Quest::Reward& r : quest.rewards) {
@@ -505,8 +719,6 @@ bool QuestSystem::pay(const Quest& quest) {
     }
     std::vector<CellPos> cells;
     // Round the colony's middle, a few metres out so the goods are not under anyone's feet.
-    CellPos at = colonyCentre();
-    at.x = std::min(map_.width() - 1, at.x + rules_.rewardSpread / 2);
     if (!nearbyCells(at, cellsNeeded, cells)) {
         return false;
     }
@@ -516,11 +728,24 @@ bool QuestSystem::pay(const Quest& quest) {
     return true;
 }
 
+bool QuestSystem::holdLaunch(Quest& quest) const {
+    if (!busy_ || !busy_()) {
+        return false;
+    }
+    constexpr int64_t kQuestHeldSeconds = 600;
+    const int64_t later = now() + kQuestHeldSeconds;
+    quest.deadline += later - quest.launchAt;
+    quest.launchAt = later;
+    return true;
+}
+
 bool QuestSystem::launchRaid(Quest& quest) {
     std::string error;
     const size_t before = raids_.state().squads.size();
     quest.launched = true;
-    if (!raids_.startRaid(quest.faction, quest.points, -1, error) || raids_.state().squads.size() <= before) {
+    const Def* def = defs_.find("Quests", quest.kind);
+    const bool byLander = def != nullptr && def->flag("raidByLander");
+    if (!raids_.startRaid(quest.faction, quest.points, byLander ? kRaidByLander : -1, error) || raids_.state().squads.size() <= before) {
         return false;
     }
     quest.squad = raids_.state().squads.back().id;
@@ -532,6 +757,12 @@ void QuestSystem::step() {
         std::string error;
         beginStory(story_, error);
         state_.storyBegun = true;
+    }
+    if (now() % kStoryFoundSeconds == 0) {
+        foundPlaces();
+    }
+    if (now() % kStoryCheckSeconds == 0) {
+        gatherLogs();
     }
     uint32_t finishedStory = 0;
     // Once a game second is plenty: every deadline here is minutes long at least.
@@ -553,6 +784,12 @@ void QuestSystem::step() {
             }
             continue;
         }
+        if (type == TravellerSystem::kQuestType) {
+            if (travellers_ != nullptr) {
+                travellers_->step(quest, *def);
+            }
+            continue;
+        }
         if (type == kStoryQuestType) {
             if (now() % kStoryCheckSeconds == 0) {
                 stepStory(quest);
@@ -569,6 +806,9 @@ void QuestSystem::step() {
                 continue;
             }
             if (!quest.launched && now() >= quest.launchAt) {
+                if (holdLaunch(quest)) {
+                    continue;
+                }
                 if (!launchRaid(quest)) {
                     // Nobody could be sent: the people are the colony's, and the quest ends without a fight.
                     finish(quest, type == kQuestRefugees ? QuestState::Completed : QuestState::Expired, "no raid came");
@@ -593,6 +833,7 @@ void QuestSystem::step() {
     if (finishedStory != 0) {
         finishStory(finishedStory);
     }
+    stepPersona();
     if (errands_ != nullptr) {
         errands_->stepAll();  // may add an offer to the list
     }
@@ -615,8 +856,12 @@ void QuestSystem::hashState(StateHasher& h) const {
         h.add(q.acceptedAt);
         h.add(q.launchAt);
         h.add(q.deadline);
+        h.add(q.startedAt);
+        h.add(q.seenAt);
+        h.add(q.committed);
         h.add(q.launched);
         h.add(q.count);
+        h.add(q.effort);
         h.add(q.points);
         h.add(q.squad);
         h.add(static_cast<uint64_t>(q.people.size()));
@@ -660,6 +905,17 @@ void QuestSystem::hashState(StateHasher& h) const {
         h.add(log.name.data(), log.name.size());
         h.add(log.at);
         h.add(log.read);
+    }
+    const PersonaState& persona = state_.persona;
+    h.add(persona.name.data(), persona.name.size());
+    h.add(persona.quietUntil);
+    for (const PersonaSaid& s : persona.said) {
+        h.add(s.id.data(), s.id.size());
+        h.add(s.at);
+        h.add(s.heard);
+    }
+    for (const std::string& what : persona.happened) {
+        h.add(what.data(), what.size());
     }
 }
 

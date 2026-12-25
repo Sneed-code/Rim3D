@@ -1,7 +1,9 @@
 #include "ColonySim/MapFeatures.h"
 
 #include "ColonySim/Construction.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Procgen.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
 
@@ -60,7 +62,7 @@ bool mapFeatBlockClear(const Map& map, int x0, int y0, int w, int h, float maxRi
 bool mapFeatFarEnough(const Map& map, const std::vector<MapFeatSpot>& placed, float x, float y) {
     const float cx = static_cast<float>(map.width()) * 0.5f;
     const float cy = static_cast<float>(map.height()) * 0.5f;
-    if (std::hypot(x - cx, y - cy) < kMapFeatCentreClear) {
+    if (std::hypot(x - cx, y - cy) < kMapFeatCentreClear || (map.plan() != nullptr && map.plan()->keepClear(x, y))) {
         return false;
     }
     for (const MapFeatSpot& s : placed) {
@@ -69,6 +71,12 @@ bool mapFeatFarEnough(const Map& map, const std::vector<MapFeatSpot>& placed, fl
         }
     }
     return true;
+}
+
+// A road lies on the 2 x 2 block.
+bool mapFeatOnFloor(const Floors* floors, int x, int y) {
+    return floors != nullptr && (floors->at(CellPos{x, y, 0}).valid() || floors->at(CellPos{x + 1, y, 0}).valid() ||
+                                 floors->at(CellPos{x, y + 1, 0}).valid() || floors->at(CellPos{x + 1, y + 1, 0}).valid());
 }
 
 bool mapFeatNearRock(const Map& map, int x, int y) {
@@ -84,7 +92,7 @@ bool mapFeatNearRock(const Map& map, int x, int y) {
 
 }  // namespace
 
-MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed) {
+MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed, const Procgen* ruinsBy, const Floors* floors) {
     MapFeatureCounts counts;
     const int shortSide = std::min(map.width(), map.height());
     const DefDatabase& defs = things.defs();
@@ -97,7 +105,13 @@ MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed) {
     const int area = map.width() * map.height();
     std::vector<MapFeatSpot> placed;
 
-    const int ruinCount = std::max(1, (area + kMapFeatRuinPer / 2) / kMapFeatRuinPer);
+    // The generated ruins (docs/design/procgen.md) take the place of the plain outlines below; geysers keep off them.
+    if (ruinsBy != nullptr) {
+        for (const ruins::RuinSite& site : ruinsBy->ruinPlan().sites_) {
+            placed.push_back(MapFeatSpot{site.centerX_, site.centerY_});
+        }
+    }
+    const int ruinCount = ruinsBy != nullptr ? 0 : std::max(1, (area + kMapFeatRuinPer / 2) / kMapFeatRuinPer);
     for (int r = 0; r < ruinCount; ++r) {
         for (int attempt = 0; attempt < kMapFeatRuinTries; ++attempt) {
             const int w = 7 + static_cast<int>(rng.below(7));
@@ -159,7 +173,7 @@ MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed) {
                 continue;
             }
             if (!mapFeatFarEnough(map, placed, static_cast<float>(x0) + 1.0f, static_cast<float>(y0) + 1.0f) ||
-                !mapFeatBlockClear(map, x0, y0, 2, 2, kMapFeatGeyserRise)) {
+                !mapFeatBlockClear(map, x0, y0, 2, 2, kMapFeatGeyserRise) || mapFeatOnFloor(floors, x0, y0)) {
                 continue;
             }
             if (things.spawn(geyserDef, CellPos{x0, y0, 0}) != kNoEntity) {

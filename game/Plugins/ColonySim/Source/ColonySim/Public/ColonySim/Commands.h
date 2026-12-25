@@ -15,6 +15,7 @@
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
 #include "ColonySim/Zones.h"
+#include "ColonySim/SpawnWish.h"
 
 #include <cstdint>
 #include <string>
@@ -413,8 +414,10 @@ struct StartRaidCommand {
 };
 
 // Chitinid and Remnant threats (docs/design/monsters.md). `kind` is "Infestation" (brood mounds grow
-// near the colony and their insects hunt) or "RemnantCluster" (mechanoids walk in at `edge`, as for
-// StartRaidCommand), worth `points` (0: what the colony is worth now).
+// near the colony and their insects hunt), "RemnantCluster" (a fortress falls out of the sky, MechClusters.h),
+// "RemnantRaid" (war machines walk in at `edge`, as for StartRaidCommand) or "RemnantSkyRaid" (they drop near the colony), worth `points` (0: what the colony is worth now).
+// "CallBoss:<def>" calls one of the Remnant's commanders down with its escort, as a binder does (fails with the reason when
+// it may not: ClusterSystem::canCallBoss); "Boss:<def>" does it without asking (dev).
 struct StartThreatCommand {
     std::string kind = "Infestation";
     float points = 0.0f;
@@ -571,6 +574,23 @@ struct InteractCommand {
     int outcome = -1;
 };
 
+// The player's word on concubines (docs/design/concubines.md): suggests that `asker` asks `other` to be concubine and
+// partner, or, with `end`, that the two part. A suggestion only: the asker must want to and the other answers for
+// itself. Fails, saying why, if either is not a free adult of a clear mind, or the asker doesn't want to.
+struct SuggestConcubineCommand {
+    Entity asker = kNoEntity;
+    Entity other = kNoEntity;
+    bool end = false;
+};
+
+// Offers a woman the concubine role (docs/design/concubines.md "The role"), or takes it that she gives it up (`on` false).
+// She takes or turns down the offer by her own mind; giving it up always works. Fails, saying why, if she isn't a free
+// adult woman in a state to answer, or said no not long ago.
+struct ConcubineRoleCommand {
+    Entity pawn = kNoEntity;
+    bool on = true;
+};
+
 // The protagonist's dodge roll (P2, docs/design/shooter-feel.md): a start-up, a roll of a few metres
 // in the direction (dx, dy) (any length; not a number, or zero, is a backstep away from where the
 // pawn faces) in which bullets pass through the pawn for a short window, then a recovery in which it
@@ -639,6 +659,16 @@ struct TradeCommand {
     int map = -1;
 };
 
+// The colony buys a person from a visit's trader (`buy`; it becomes the colony's slave) or sells it one of its prisoners or slaves
+// (docs/design/slave-market.md). Prices, silver, `negotiator` and `map` as TradeCommand's. Fails with the reason in plain words.
+struct TradePersonCommand {
+    uint32_t visit = 0;
+    Entity negotiator = kNoEntity;
+    Entity pawn = kNoEntity;
+    bool buy = true;
+    int map = -1;
+};
+
 // The colony gives a visit's faction a gift: the `items` are taken from what lies on the map and the faction's goodwill rises by
 // their market value over `giftSilverPerPoint` (FactionRules). A caravan's trader or a ship adds the goods to its stock. Works on any
 // visit that is still here, hostile faction or not. Fails with the reason in plain words.
@@ -680,6 +710,18 @@ struct ContractDiseaseCommand {
 struct ShipCommand {
     std::string action;
     Entity thing = kNoEntity;
+    Entity pawn = kNoEntity;
+};
+
+// The colony's starship (docs/design/starship.md). `action` is "StartReactor", "HoldFire" or "FireAtWill" (its own guns),
+// "ToOrbit" (with somebody at the controls; the colonists near it get in), "Land" (from orbit, on world tile `tile`, -1 home),
+// "Jump" (from orbit to another star: those aboard are gone for good), "Board" (`pawn`, a colonist beside the standing ship, goes up
+// the ramp to walk about inside; the pawn is one of the map the ship stands on), "Leave" (`pawn`, one of the inside's map, comes down
+// the ramp again; only while it stands), "LoadStores" (what lies round the foot of the ramp goes into the hold, a stack a cell),
+// "UnloadStores" (what lies in the hold goes down again) or a dev action: "FinishWarmUp", "BreakPart" (part `tile` of its battery comes off).
+struct StarshipCommand {
+    std::string action;
+    int tile = -1;
     Entity pawn = kNoEntity;
 };
 
@@ -742,6 +784,12 @@ struct SpendTalentPointCommand {
     std::string talent;
 };
 
+// Uses a talent move (docs/design/talents.md): `talent` the Talents def of one of her trees' moves. Fails with the reason when
+// it isn't learned, isn't back yet, or she can't act.
+struct UseTalentMoveCommand {
+    Entity pawn = kNoEntity;
+    std::string talent;
+};
 // Dev command: adds talent XP to the protagonist.
 struct AddTalentXpCommand {
     Entity pawn = kNoEntity;
@@ -1005,7 +1053,9 @@ struct RerollColonistCommand {
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
 // The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
-// chapter `kind` and "advanceStory" does every step of the one under way (dev commands).
+// chapter `kind` and "advanceStory" does every step of the one under way (dev commands). "start" is the "Start now" of an
+// accepted quest: it is under way from now on and no event comes on top of it.
+// The ship's persona (docs/design/persona.md): "ask" the topic `kind`, "heard" its page has been looked at, "givePersona" `kind` (dev).
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;
@@ -1051,6 +1101,12 @@ struct FastTravelCommand {
     Entity pawn = kNoEntity;
     float x = 0.0f;
     float y = 0.0f;
+};
+
+// Puts the player's character at a place it has been to (FastTravel.h, docs/design/fast-travel.md), on whatever map, at once:
+// `point` a TravelPoint's id, 0 the colony. The colony sim's, whichever map is viewed. Fails in a fight, downed, on the road.
+struct TravelToPointCommand {
+    uint32_t point = 0;
 };
 
 // Ends a night skip or a fast travel now. A fast travel then leaves the colonist where it is.
@@ -1131,6 +1187,12 @@ struct GearChoiceCommand {
 struct HideGearCommand {
     Entity pawn = kNoEntity;
     bool hide = true;
+};
+
+// The work square (docs/design/areas.md): people on foot take work only within `half` metres of the map's middle each
+// way. 0, or half the map or more: the whole map. Fails under AreaRules workHalfLeastM.
+struct SetWorkSquareCommand {
+    int half = 0;
 };
 
 // The day length (docs/design/day-length.md): `minutes` real minutes a game day lasts at 1x, 48 to 120. Walking,
@@ -1222,8 +1284,14 @@ struct UnstuckCommand {
 // The player's colonist jumps (Space; the jump itself is drawn by Unreal, docs/design/parkour.md): it costs
 // ParkourRules `jumpStamina`. Fails if the pawn isn't under direct control, is downed, is mid-vault or climb, or is out
 // of stamina (Unreal then doesn't jump).
+// With `charge` over 0 (the jump key held, 0 to 1) and the high jump talent it is a leap the sim moves (ParkourSystem::leap):
+// up to the talent's height, on along (dx, dy) at `speed` metres a real second (0: straight up, or onto what is just ahead).
 struct JumpCommand {
     Entity pawn = kNoEntity;
+    float charge = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float speed = 0.0f;
 };
 
 // The player's colonist fires its jump pack (sneed 2026-12-02, docs/design/aircraft.md "Jump pack"): a 0.5 s spool-up,
@@ -1237,11 +1305,33 @@ struct JetJumpCommand {
     float y = 0.0f;
 };
 
+// Gliders and parachutes (sneed 2026-12-23, docs/design/gliders.md). Open: the player's colonist, falling, pulls out the best
+// glider in its bag. Fold: puts it away in the air. Steer: until the next one, the way to go (x, y; nought for straight on) and
+// the lean (`value`, 1 forward to -1 back). Jump: off (x, y) metres away over an edge, for tests and scenes: `value` metres up;
+// with a `key`, a new glider of that def goes into its bag first.
+// Tune: a number of the developer settings (`key`, `value`); an empty key puts them all back.
+enum class GliderAction : uint8_t { Open, Fold, Steer, Jump, Tune };
+struct GliderCommand {
+    GliderAction action = GliderAction::Open;
+    Entity pawn = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+    float value = 0.0f;
+    std::string key;
+};
+
+// The order a selected colonist gets on a slave (sneed 2026-12-24, right-click on the slave): go and hold a session with it now
+// (docs/design/overseeing.md). Fails with the reason.
+struct SlaveCommand {
+    Entity pawn = kNoEntity;
+    Entity slave = kNoEntity;
+};
+
 // Flying machines (docs/design/aircraft.md). Spawn: a new one of `def` (a Things def with an `aircraft` block) parked
 // at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
 // flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
 // gets off (it sets down first). Guard: robot `id` keeps to the post (x, y), facing `yaw` (robots.md). Remove: takes machine `id` away.
-enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard };
+enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard, WorkUse };
 struct AircraftCommand {
     AircraftAction action = AircraftAction::Spawn;
     std::string def;
@@ -1275,6 +1365,21 @@ struct PilotCommand {
     bool steer = false;
     float steerYaw = 0.0f;
     float steerPitch = 0.0f;
+};
+
+// Riding (docs/design/riding.md). Mount: `pawn` gets on the animal `mount` (a grown tame one with a `riding` block) or into
+// the ground vehicle `craft` (seat 0 the wheel, 1 on the passenger seats, 255 the first free); the player's own pawn must
+// stand beside it, a drafted one walks there first. Dismount: it gets off. AutoTrips: whether colonists ride and drive to
+// far jobs by themselves (`on`). While on an animal the player steers with PilotCommand (fx, fy, boost) and shoots with
+// ShootCommand; so does anyone in an open vehicle whose wheel fires no gun of its own.
+enum class RideAction : uint8_t { Mount, Dismount, AutoTrips };
+struct RideCommand {
+    RideAction action = RideAction::Mount;
+    Entity pawn = kNoEntity;
+    Entity mount = kNoEntity;
+    uint32_t craft = 0;
+    int seat = 255;
+    bool on = true;
 };
 
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
@@ -1375,7 +1480,7 @@ struct PrioritizeWorkCommand {
 // sets or clears the order to stand a knocked-over building up again; fails for a building that is standing.
 // GlassRoofGable/Arch/Dome on a glass house wall or door (docs/design/glass-houses.md) gives that house's roof the shape;
 // fails for anything that isn't part of a glass house.
-enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome };
+enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DestroyNest };
 struct ThingMarkCommand {
     Entity thing = kNoEntity;
     ThingMark mark = ThingMark::Forbid;
@@ -1444,6 +1549,19 @@ struct GodModeCommand {
     std::string recipe;
 };
 
+// The developer menu that makes events happen (DevEvents.h, docs/design/dev-events.md). Fire: the event `key` of
+// Sim::devEventList() now, with `points` (0: the usual size) and as `wish` asks; `start`: a side quest begins as if the player
+// had said yes. Clear: everything left of the event `record` is gone. ClearEnemies: so is every enemy on the map.
+enum class DevEventAction : uint8_t { Fire, Clear, ClearEnemies };
+struct DevEventCommand {
+    DevEventAction action = DevEventAction::Fire;
+    std::string key;
+    float points = 0.0f;
+    SpawnWish wish;
+    bool start = false;
+    uint32_t record = 0;
+};
+
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
 struct SetCombatOptionsCommand {
@@ -1457,6 +1575,54 @@ struct SetCombatOptionsCommand {
 // be taken up. Crossing: a zebra crossing on `segment` at (x, y). Repair: the segment's craters and badly cracked cells
 // are taken up and planned again. AutoRepair: `on` says whether craters are planned again by themselves (the default).
 enum class RoadAction : uint8_t { Plan, Remove, Crossing, Repair, AutoRepair };
+// Hanging wires (docs/design/power-wires.md): Place plans one from the pole, machine or wall in `a` to the one in `b`;
+// Remove drops a plan, or has a strung wire taken down; Keep takes that order back.
+enum class WireAction : uint8_t { Place, Remove, Keep };
+struct WireCommand {
+    WireAction action = WireAction::Place;
+    CellPos a;
+    CellPos b;
+    uint32_t wire = 0;
+};
+
+// Fishing and boats (docs/design/fishing.md, boats.md), one command for them all. `action`: "ground" marks `rect` for fishing;
+// "removeGround" and "setGround" (x: 1 on, 0 off; y: the share of the fish to leave) for the ground with id `boat`; "cast" (to
+// x, y), "strike" and "reel" for the player's own line; for the boat `boat`: "sail" to x, y, "stop", "work" (value 1: the
+// colony's fishers may take it out), "load" (`value` of `item`, 0 no more), "unload".
+struct WaterOrderCommand {
+    std::string action;
+    Entity pawn = kNoEntity;
+    uint32_t boat = 0;
+    CellRect rect;
+    float x = 0.0f;
+    float y = 0.0f;
+    int value = 0;
+    std::string item;
+};
+
+// Abilities of the mind (docs/design/abilities.md). Grant and Take are the developer's: `key` "ability:X", "talent:X" or
+// "power:X" given at once and taken back; Options: x 1 for no psy cost, y 1 for no waiting. Telekinesis: Grab lifts `target`
+// with the ability `key`; Aim says where it is wanted (x, y, z) and what the throw is aimed at (aimX, aimY, aimZ: a point, or
+// a direction when `open`; or the thing `target`); Throw hurls it (with a last aim), SetDown lowers it, Drop lets go;
+// Drag (`open`) takes it slowly the way (x, y, z), at most 1 long, and without `open` leaves it hanging where it is.
+// Spells (Spells.h): Cast starts the one `key` aimed there (the thunderbolt's spot is fixed by it), Aim moves a fireball's aim,
+// Release lets it go now (with a last aim), PutOut thinks better of it and loses nothing.
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut };
+inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::PutOut); }
+struct AbilityCommand {
+    AbilityAction action = AbilityAction::Grab;
+    Entity pawn = kNoEntity;
+    std::string key;
+    Entity target = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float aimX = 0.0f;
+    float aimY = 0.0f;
+    float aimZ = 0.0f;
+    bool open = false;
+};
+
 struct RoadCommand {
     RoadAction action = RoadAction::Plan;
     std::string kind;
@@ -1554,17 +1720,42 @@ struct AllyCommand {
     int size = 1;
 };
 
+// Goods on the road (docs/design/convoys.md, Convoys.h). `visit` is the convoy, `pawn` one of the colony's near it. "hail": it
+// stops to talk, again: it goes on. "guard": the colony takes the job. "demand": hand it over. "attack". "unload": the goods come
+// off its `carrier`, once nobody defends it. `map` as in AllyCommand.
+struct ConvoyCommand {
+    int map = -1;
+    std::string action;
+    uint32_t visit = 0;
+    Entity pawn = kNoEntity;
+    int carrier = 0;
+};
+
 // A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
 // splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
 // way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
 // raids get a commander or don't, all of them or those of `side`.
-enum class CommanderAction : uint8_t { Attack, Defend, Stop, RaidsOn, RaidsOff };
+enum class CommanderAction : uint8_t { Attack, Defend, Stop, RaidsOn, RaidsOff, PlansOn, PlansOff };
 struct CommanderCommand {
     CommanderAction action = CommanderAction::Attack;
     std::vector<Entity> pawns;
     CellPos cell;
     std::string style;
     uint32_t side = 0;
+};
+
+// Feasts, weddings and holidays (docs/design/gatherings.md). `id` is the gathering's. Plan: `text` a Gatherings kind, `other` the
+// faction to ask along. CallOff, PutOff (a day). Invite: `other` a faction, empty for nobody. Place: `thing` a table or campfire.
+// Toast: `thing` the one the player walks raises a cup. Option: `text` holidays, weddings, harvest or guests, `on`. Now: `text`
+// is held at once with a full table (the developer menu).
+enum class GatheringAction : uint8_t { Plan, CallOff, PutOff, Invite, Place, Toast, Option, Now };
+struct GatheringCommand {
+    GatheringAction action = GatheringAction::Plan;
+    uint32_t id = 0;
+    std::string text;
+    std::string other;
+    Entity thing = kNoEntity;
+    bool on = false;
 };
 
 // New commands go at the end: a save names a command by its place in this list.
@@ -1585,10 +1776,10 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              StripCommand, SetWeatherCommand, MarkAnimalCommand, SetTrainingCommand,
                              MarkAnimalsInAreaCommand, SetAnimalNameCommand,
                              CreateAnimalZoneCommand, RemoveAnimalZoneCellsCommand, AssignAnimalZoneCommand, SetBreedingCommand,
-                             SpendTalentPointCommand, AddTalentXpCommand, RearmTrapCommand,
+                             SpendTalentPointCommand, UseTalentMoveCommand, AddTalentXpCommand, RearmTrapCommand,
                              CarryWeaponCommand, SwitchWeaponCommand, CreateGrowingZoneCommand,
                              RemoveGrowingZoneCellsCommand, SetGrowingZoneCropCommand, IgniteCommand,
-                             SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SetPrisonerModeCommand,
+                             SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SuggestConcubineCommand, ConcubineRoleCommand, SetPrisonerModeCommand,
                              SetPrisonBedCommand, PlaceUpperFloorCommand, SetRefuelCommand, SetBillOptionsCommand,
                              MoveBillCommand, StartMentalBreakCommand, EndMentalBreakCommand,
                              SetNarratorCommand, FireIncidentCommand, ContractDiseaseCommand, StartStrategyRaidCommand,
@@ -1605,14 +1796,17 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
-                             JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
+                             JetJumpCommand, AircraftCommand, PilotCommand, RideCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
+                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
+                             SlaveCommand,
+                             WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

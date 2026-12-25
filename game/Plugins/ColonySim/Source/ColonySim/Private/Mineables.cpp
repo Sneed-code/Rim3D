@@ -1,6 +1,9 @@
 #include "ColonySim/Mineables.h"
 
+#include "ColonySim/Events.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Random.h"
 
 #include <algorithm>
@@ -45,8 +48,10 @@ float mineNoise(uint64_t seed, int x, int y, float cellSize) {
 
 Mineables::Mineables(Map& map, const DefDatabase& defs, uint64_t seed)
     : map_(map),
+      map_width_(map.width()),
+      map_height_(map.height()),
       seed_(seed),
-      kind_(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()), 0),
+      kind_(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()) * static_cast<size_t>(1 + (map.hasSkyLevel() ? 1 : 0) + (map.hasDeepLevel() ? 1 : 0)), 0),
       hp_(kind_.size(), 0) {
     kindOfDef_.assign(defs.size(), -1);
     for (const DefId id : defs.idsOfKind("Things")) {
@@ -64,21 +69,188 @@ Mineables::Mineables(Map& map, const DefDatabase& defs, uint64_t seed)
         k.commonality = def.number("mineable.commonality", 1.0);
         k.lumpMin = static_cast<int>(std::max<int64_t>(1, static_cast<int64_t>(def.numberAt("mineable.lumpSize", 0, 1.0))));
         k.lumpMax = static_cast<int>(std::max<int64_t>(k.lumpMin, static_cast<int64_t>(def.numberAt("mineable.lumpSize", 1, k.lumpMin))));
+        k.standing = def.flag("mineable.standing");
+        k.natural = !k.standing && !def.flag("mineable.nest");
         kindOfDef_[id.value] = static_cast<int>(kinds_.size());
         defIds_.push_back(id);
         kinds_.push_back(k);
     }
     if (!kinds_.empty()) {
         generate(defs);
+        placeSkyOres(defs);
+        placeLair(defs);
     }
 }
 
 bool Mineables::map_inBounds(CellPos c) const {
-    return map_.onGround(c);
+    return map_.onGround(c) || ((c.level == Map::kSkyLevel || c.level == Map::kDeepLevel) && map_.inBounds(c));
 }
 
 size_t Mineables::indexOf(CellPos c) const {
-    return static_cast<size_t>(map_.index(c));
+    const size_t before = c.level == Map::kSkyLevel ? 1 : c.level == Map::kDeepLevel ? (map_.hasSkyLevel() ? 2 : 1) : 0;
+    return static_cast<size_t>(map_.index(c)) + before * groundCells();
+}
+
+CellPos Mineables::cellOfIndex(size_t i) const {
+    const size_t layer = i / groundCells();
+    return map_.cellAt(static_cast<int>(i % groundCells()), layer == 0 ? 0 : layer == 1 && map_.hasSkyLevel() ? Map::kSkyLevel : Map::kDeepLevel);
+}
+
+void Mineables::placeLair(const DefDatabase& defs) {
+    if (!map_.hasDeepLevel()) {
+        return;
+    }
+    const InsectLair& lair = map_.lair();
+    nestEarth_ = defs.idOf("Things", "Rock_NestEarth");
+    const CellRect b = lair.bounds();
+    if (const int k = kindOfDef(nestEarth_); k >= 0) {
+        for (int y = b.minY; y < b.minY + b.sizeY; ++y) {
+            for (int x = b.minX; x < b.minX + b.sizeX; ++x) {
+                if (const CellPos c{x, y, Map::kDeepLevel}; map_.canDigDeep(c)) {
+                    set(indexOf(c), static_cast<uint8_t>(k + 1), static_cast<uint16_t>(kinds_[static_cast<size_t>(k)].hitPoints));
+                }
+            }
+        }
+    }
+    // What the hive put there. A cell holds the first thing in it; whatever else reaches into that cell goes with it.
+    static constexpr const char* kDefs[] = {nullptr, "Nest_Eggs", "Nest_Cocoon", "Nest_Comb", "Nest_Resin", "Nest_Husks",
+                                            "Nest_Bones", "Nest_Strand", "Nest_Glow", nullptr, "Nest_Root", nullptr};
+    for (size_t i = 0; i < lair.props().size(); ++i) {
+        const LairProp& p = lair.props()[i];
+        const char* name = kDefs[static_cast<size_t>(p.kind)];
+        const int k = name != nullptr ? kindOfDef(defs.idOf("Things", name)) : -1;
+        if (k < 0) {
+            continue;
+        }
+        std::vector<CellPos> cells{CellPos{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), Map::kDeepLevel}};
+        if (!lair.floorCell(cells.front().x, cells.front().y)) {
+            // It sticks to the wall: reached from the open cell before it.
+            cells.front().x = static_cast<int>(std::floor(p.x + p.nx * 0.9f));
+            cells.front().y = static_cast<int>(std::floor(p.y + p.ny * 0.9f));
+        }
+        for (int s = p.firstSolid; s < p.firstSolid + p.solidCount; ++s) {
+            const CellPos& at = lair.solids()[static_cast<size_t>(s)].first;
+            cells.push_back(CellPos{at.x, at.y, Map::kDeepLevel});
+        }
+        for (const CellPos& c : cells) {
+            if (!map_.inBounds(c) || !lair.floorCell(c.x, c.y)) {
+                continue;
+            }
+            std::vector<int>& here = lairProps_[map_.index(c)];
+            if (std::find(here.begin(), here.end(), static_cast<int>(i)) == here.end()) {
+                here.push_back(static_cast<int>(i));
+            }
+            if (!has(c)) {
+                set(indexOf(c), static_cast<uint8_t>(k + 1), static_cast<uint16_t>(kinds_[static_cast<size_t>(k)].hitPoints));
+            }
+        }
+    }
+}
+
+void Mineables::placeColumn(CellPos c, const DefDatabase& defs) {
+    const int k = kindOfDef(defs.idOf("Things", "Rock_CaveColumn"));
+    if (k >= 0 && map_inBounds(c) && !has(c)) {
+        set(indexOf(c), static_cast<uint8_t>(k + 1), static_cast<uint16_t>(kinds_[static_cast<size_t>(k)].hitPoints));
+    }
+}
+
+bool Mineables::isStanding(DefId def) const {
+    const int k = kindOfDef(def);
+    return k >= 0 && kinds_[static_cast<size_t>(k)].standing;
+}
+
+// Everything of the hive's that is in a cell goes, with whatever cells it fills besides.
+void Mineables::breakLairAt(CellPos c) {
+    const auto it = lairProps_.find(map_.index(c));
+    if (it == lairProps_.end()) {
+        return;
+    }
+    const std::vector<int> props = std::move(it->second);
+    lairProps_.erase(it);
+    for (const int prop : props) {
+        map_.breakLairProp(static_cast<size_t>(prop));
+    }
+    // The other cells of the same things: free, unless something else is in them too.
+    for (auto other = lairProps_.begin(); other != lairProps_.end();) {
+        std::vector<int>& there = other->second;
+        const size_t before = there.size();
+        std::erase_if(there, [&](int prop) { return std::find(props.begin(), props.end(), prop) != props.end(); });
+        if (there.size() != before && there.empty()) {
+            set(indexOf(map_.cellAt(other->first, Map::kDeepLevel)), 0, 0);
+            other = lairProps_.erase(other);
+        } else {
+            ++other;
+        }
+    }
+}
+
+// What a cell turns into when its hit points are gone.
+void Mineables::open(CellPos c, bool standing, bool grown) {
+    if (standing) {
+        if (c.level == Map::kDeepLevel) {
+            breakLairAt(c);
+        } else {
+            map_.clearStandingSolid(c);
+        }
+        return;
+    }
+    if (c.level != Map::kDeepLevel) {
+        map_.setTerrain(c, Terrain::RoughStone);
+        return;
+    }
+    map_.digDeep(c);
+    const int k = kindOfDef(nestEarth_);
+    for (int dy = -1; dy <= 1 && grown && k >= 0; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const CellPos n{c.x + dx, c.y + dy, c.level};
+            if (map_.inBounds(n) && !has(n) && map_.canDigDeep(n)) {
+                set(indexOf(n), static_cast<uint8_t>(k + 1), static_cast<uint16_t>(kinds_[static_cast<size_t>(k)].hitPoints));
+            }
+        }
+    }
+    if (grown) {
+        dropUnheld();
+    }
+}
+
+// Ribs, combs, cocoons and pods whose wall is gone don't stay standing in the air.
+void Mineables::dropUnheld() {
+    std::vector<std::pair<CellPos, DefId>> loose;
+    for (const auto& [cell, list] : lairProps_) {
+        const CellPos c = map_.cellAt(cell, Map::kDeepLevel);
+        for (const int prop : list) {
+            if (map_.lair().wallGone(static_cast<size_t>(prop))) {
+                loose.emplace_back(c, defAt(c));
+                break;
+            }
+        }
+    }
+    for (const auto& [c, def] : loose) {
+        if (has(c)) {
+            set(indexOf(c), 0, 0);
+            breakLairAt(c);
+            fallen_.emplace_back(c, def);
+        }
+    }
+}
+
+void Mineables::tellMined(std::vector<Event>& events, CellPos c, DefId def) {
+    fallen_.insert(fallen_.begin(), {c, def});
+    for (const auto& [at, what] : fallen_) {
+        Event mined;
+        mined.type = EventType::CellMined;
+        mined.cell = at;
+        mined.def = what;
+        mined.amount = static_cast<float>(maxHitPoints(what));
+        events.push_back(std::move(mined));
+    }
+    fallen_.clear();
+}
+
+void Mineables::placeSkyOres(const DefDatabase& defs) {
+    for (const SkyOre& ore : map_.skyRocks().ores()) {
+        place(CellPos{ore.cell.x, ore.cell.y, Map::kSkyLevel}, defs.idOf("Things", ore.def));
+    }
 }
 
 DefId Mineables::defAt(CellPos c) const {
@@ -130,7 +302,9 @@ bool Mineables::place(CellPos c, DefId def) {
     if (k < 0 || !map_inBounds(c)) {
         return false;
     }
-    map_.setTerrain(c, Terrain::Rock);
+    if (!kinds_[static_cast<size_t>(k)].standing) {
+        map_.setTerrain(c, Terrain::Rock);
+    }
     set(indexOf(c), static_cast<uint8_t>(k + 1), static_cast<uint16_t>(kinds_[static_cast<size_t>(k)].hitPoints));
     return true;
 }
@@ -144,8 +318,9 @@ bool Mineables::hit(CellPos c, int damage) {
         set(i, kind_[i], static_cast<uint16_t>(hp_[i] - std::max(0, damage)));
         return false;
     }
+    const bool standing = kinds_[static_cast<size_t>(kind_[i]) - 1].standing;
     set(i, 0, 0);
-    map_.setTerrain(c, Terrain::RoughStone);
+    open(c, standing, true);
     return true;
 }
 
@@ -159,7 +334,7 @@ MineDrop Mineables::dropOf(CellPos c) const {
         return drop;
     }
     // One draw per cell: whether this cell holds a chunk is a fact about the cell.
-    const uint64_t h = splitMix64(splitMix64(seed_ ^ 0x6368756E6BULL) ^ static_cast<uint64_t>(map_.index(c)));
+    const uint64_t h = splitMix64(splitMix64(seed_ ^ 0x6368756E6BULL) ^ static_cast<uint64_t>(indexOf(c)));
     const double roll = static_cast<double>(h >> 11) * (1.0 / 9007199254740992.0);
     if (k.dropChance < 1.0 && roll >= k.dropChance) {
         return drop;
@@ -188,7 +363,11 @@ void Mineables::generate(const DefDatabase& defs) {
     std::vector<size_t> rockKinds;
     std::vector<size_t> oreKinds;
     for (size_t k = 0; k < kinds_.size(); ++k) {
-        (kinds_[k].isOre ? oreKinds : rockKinds).push_back(k);
+        if (kinds_[k].isOre) {
+            oreKinds.push_back(k);
+        } else if (kinds_[k].natural) {
+            rockKinds.push_back(k);
+        }
     }
 
     const Def* rules = defs.find("Rules", "WorkRules");
@@ -280,13 +459,26 @@ std::vector<MineableRecord> Mineables::records() const {
     return out;
 }
 
-bool Mineables::restore(const std::vector<MineableRecord>& records) {
+bool Mineables::restore(const std::vector<MineableRecord>& records, bool cavesKept) {
     // Rock cells with no record were mined (when the map has rock types at all, else the rock is
     // plain solid ground that was never in the layer); cells with one are rock (a test may have
     // placed it).
-    std::vector<uint8_t> wasRock(kind_.size(), 0);
+    std::vector<uint8_t> wasRock(kind_.size(), 0);  // 1 plain rock, 2 a wall of the lair, 3 something standing
     for (size_t i = 0; i < kind_.size(); ++i) {
-        wasRock[i] = map_.terrain(map_.cellAt(static_cast<int>(i))) == Terrain::Rock ? 1 : 0;
+        const CellPos c = cellOfIndex(i);
+        if (kind_[i] != 0 && kinds_[static_cast<size_t>(kind_[i]) - 1].standing) {
+            wasRock[i] = 3;
+        } else if (c.level == Map::kDeepLevel) {
+            wasRock[i] = kind_[i] != 0 ? 2 : 0;
+        } else {
+            wasRock[i] = map_.terrain(c) == Terrain::Rock ? 1 : 0;
+        }
+    }
+    std::vector<std::pair<size_t, uint8_t>> untold;  // from before saves knew of them: they stand as they were made
+    for (size_t i = 0; i < kind_.size() && !cavesKept; ++i) {
+        if (wasRock[i] >= 2) {
+            untold.emplace_back(i, kind_[i]);
+        }
     }
     std::fill(kind_.begin(), kind_.end(), uint8_t{0});
     std::fill(hp_.begin(), hp_.end(), uint16_t{0});
@@ -304,11 +496,40 @@ bool Mineables::restore(const std::vector<MineableRecord>& records) {
         }
         set(static_cast<size_t>(r.cell), static_cast<uint8_t>(k + 1), r.hitPoints);
     }
+    for (const auto& [i, kind] : untold) {
+        if (kind_[i] == 0) {
+            set(i, kind, static_cast<uint16_t>(kinds_[static_cast<size_t>(kind) - 1].hitPoints));
+        }
+    }
+    // The lair opens from the inside out: a cell behind a wall is one only once the wall is gone.
+    std::vector<size_t> opened;
     for (size_t i = 0; i < kind_.size(); ++i) {
-        const CellPos c = map_.cellAt(static_cast<int>(i));
+        if (wasRock[i] == 2 && kind_[i] == 0) {
+            opened.push_back(i);
+        }
+    }
+    for (size_t head = 0; head < opened.size(); ++head) {
+        const CellPos c = cellOfIndex(opened[head]);
+        open(c, false, false);
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                const CellPos n{c.x + dx, c.y + dy, c.level};
+                if (map_.canDigDeep(n) && kind_[indexOf(n)] == 0 && wasRock[indexOf(n)] == 0) {
+                    wasRock[indexOf(n)] = 2;
+                    opened.push_back(indexOf(n));
+                }
+            }
+        }
+    }
+    for (size_t i = 0; i < kind_.size(); ++i) {
+        const CellPos c = cellOfIndex(i);
         if (kind_[i] != 0) {
-            map_.setTerrain(c, Terrain::Rock);
-        } else if (wasRock[i] != 0 && !rockTypes_.empty()) {
+            if (c.level != Map::kDeepLevel && !kinds_[static_cast<size_t>(kind_[i]) - 1].standing) {
+                map_.setTerrain(c, Terrain::Rock);
+            }
+        } else if (wasRock[i] == 3) {
+            open(c, true, false);
+        } else if (wasRock[i] == 1 && !rockTypes_.empty()) {
             map_.setTerrain(c, Terrain::RoughStone);  // every rock cell had a record once: this one was mined
         }
     }

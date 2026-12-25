@@ -11,8 +11,11 @@
   "unlocks": {
    "Things": [
     "ShipStructuralBeam",
-    "ShipSensorCluster"
-   ]
+    "ShipSensorCluster",
+    "StarshipDockSlab",
+    "StarshipCrane"
+   ],
+   "Recipes": ["MakeStarHullPlate", "MakeStarHeatTile", "Starship_Frame", "Starship_Plating", "Starship_Fuel", "Starship_Mend"]
   },
   "unverified": [
    "baseCost",
@@ -32,7 +35,8 @@
    "Things": [
     "CryptosleepCasket",
     "ShipCryptosleepCasket"
-   ]
+   ],
+   "Recipes": ["MakeCryoFluid", "Starship_Inside"]
   },
   "unverified": [
    "baseCost",
@@ -51,7 +55,8 @@
   "unlocks": {
    "Things": [
     "ShipReactor"
-   ]
+   ],
+   "Recipes": ["MakeStarFuelRod", "Starship_Reactor"]
   },
   "unverified": [
    "baseCost",
@@ -70,7 +75,8 @@
   "unlocks": {
    "Things": [
     "ShipEngine"
-   ]
+   ],
+   "Recipes": ["MakeStarTurbopump", "Starship_Engines"]
   },
   "unverified": [
    "baseCost",
@@ -89,7 +95,8 @@
   "unlocks": {
    "Things": [
     "ShipComputerCore"
-   ]
+   ],
+   "Recipes": ["Starship_Computer"]
   },
   "unverified": [
    "baseCost",

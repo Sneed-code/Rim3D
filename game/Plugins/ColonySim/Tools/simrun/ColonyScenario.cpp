@@ -22,6 +22,7 @@
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MentalBreaks.h"
+#include "ColonySim/Gatherings.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Mineables.h"
@@ -329,6 +330,7 @@ void printIllness(const Sim& sim, Entity pawn, const char* prefix) {
 int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDatabase> defs, bool verbose, bool year, const std::string& narrator,
         const std::string& start, const SoakOptions& soak) {
     SimSettings settings{seed, mapSize, 0, 0};
+    settings.ruins = false;  // the walls, doors and beds that stand are counted at the end
     settings.scenario = start.empty() ? "Crashlanded" : start;
     // A start with a biome of its own (the tropical CrashlandedRainforest) lands on a world tile of that biome.
     const Def* startDef = defs->find("Scenarios", settings.scenario);
@@ -1697,7 +1699,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                             const DefId rice = defs->idOf("Things", "RawRice");
                             const int spare = sim.trade().colonyHas("RawRice") - 600;
                             if (rice.valid() && spare > 0 && sim.trade().accepts(visit, defs->get(rice))) {
-                                const float each = sim.trade().unitPrice(defs->get(rice), false, improvement);
+                                const float each = sim.trade().priceNow(visit, defs->get(rice), false, improvement);
                                 const int count = each > 0.0f ? std::min(spare, static_cast<int>(static_cast<float>(visit.silver) / each)) : 0;
                                 if (count > 0) {
                                     order(TradeCommand{visit.id, negotiator, {}, {TradeLine{"RawRice", count}}, -1});
@@ -1719,13 +1721,20 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                                     if (!id.valid() || line.thing != name || line.count <= 0) {
                                         continue;
                                     }
-                                    const float each = sim.trade().unitPrice(defs->get(id), true, improvement);
+                                    const float each = sim.trade().priceNow(visit, defs->get(id), true, improvement);
                                     const int count = each > 0.0f ? std::min(line.count, static_cast<int>(static_cast<float>(silver) / each)) : 0;
                                     if (count > 0) {
                                         buy.push_back(TradeLine{name, count});
                                         silver -= static_cast<int>(std::ceil(each * static_cast<float>(count)));
                                         medicineBought += count;
                                     }
+                                }
+                            }
+                            // Buying it all makes the last of it dearer than the first (economy.md): fewer, until it can be paid.
+                            while (!buy.empty() && sim.trade().quote(visit, improvement, buy, {}).buyTotal > static_cast<double>(sim.trade().silverOnMap())) {
+                                --medicineBought;
+                                if (--buy.back().count == 0) {
+                                    buy.pop_back();
                                 }
                             }
                             if (!buy.empty()) {
@@ -2255,7 +2264,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     size_t homeFilth = 0;
     for (int y = origin.y - 15; y < origin.y + kRoomHeight + 15; ++y) {
         for (int x = origin.x - 15; x < origin.x + kRoomWidth + 15; ++x) {
-            if (year && sim.map().inBounds(CellPos{x, y, 0})) {
+            if (sim.map().inBounds(CellPos{x, y, 0})) {
                 for (const FilthPile& pile : sim.filth().at(CellPos{x, y, 0})) {
                     homeFilth += static_cast<size_t>(pile.thickness);
                 }
@@ -2264,8 +2273,8 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     }
     // Three days: 12 sat at the edge of the spread between runs (0 to 14 layers on seeds 1, 3, 5, 7 and 42 with and without
     // level ground, 2026-11-13), so a change that only moved the timeline flipped it; 20 still catches nobody cleaning.
-    if (year ? homeFilth > 60 : sim.filth().totalLayers() > 20) {
-        planCheck("%zu layers of filth lie about (cleaned %llu): nobody keeps up with the dirt", year ? homeFilth : sim.filth().totalLayers(),
+    if (homeFilth > (year ? 60u : 20u)) {  // at home: insects foul their caves too, and nobody is to clean those
+        planCheck("%zu layers of filth lie about (cleaned %llu): nobody keeps up with the dirt", homeFilth,
              static_cast<unsigned long long>(cleaned));
     }
     if (roomStat == nullptr) {
@@ -2283,6 +2292,10 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     if (commandsFailed > 0 || sim.stats().failedJobs > 0) {
         planCheck("%llu commands and %llu jobs failed", static_cast<unsigned long long>(commandsFailed),
              static_cast<unsigned long long>(sim.stats().failedJobs));
+    }
+    for (const PastGathering& g : sim.gatherings().state().past) {
+        std::fprintf(stderr, "day %lld: %s, %s, %d people and %d guests%s%s\n", static_cast<long long>(g.at / kSecondsPerDay), g.title.c_str(),
+                     gatherOutcomeName(g.outcome), g.people, g.guests, g.lines.empty() ? "" : ": ", g.lines.empty() ? "" : g.lines.back().c_str());
     }
     if (notes > 0) {
         std::fprintf(stderr, "%d note(s) above: the storyteller's events undid part of the plan; %zu colonists alive\n", notes, alive);

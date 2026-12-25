@@ -4,6 +4,8 @@ Code: `ColonySim/Power.h`, `Private/Power.cpp`. Tests: `Tests/PowerTests.cpp`, `
 `power_check` ctest). Defs: `data/defs/Things/BuildingsPowerClimate.json` (D11) and
 `data/defs/Rules/PowerRules.json`. Task E5.
 
+Poles and hanging wires join the same nets: `power-wires.md`.
+
 Power works as in RimWorld. Conduits join the buildings beside them into **nets**. Generators feed a
 net, consumers (lamps, heaters, benches) draw from it, batteries buffer it. A net that cannot cover
 what its consumers want goes dark as a whole.

@@ -1,6 +1,7 @@
 #include "ColonySim/ItemInfo.h"
 
 #include "ColonySim/Apparel.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Crafting.h"
@@ -132,6 +133,11 @@ void itemTipWeapon(const Sim& sim, Entity thing, const Def& def, ItemTip& tip) {
                                  "Range " + itemTipShort(def.number("verbs.0.range", 0.0)) + " m", TipTone::White});
             if (cycleSeconds > 0.0) {
                 tip.lines.push_back({"(" + itemTipNum(damage * shots / cycleSeconds, 1) + " damage per second)", "", TipTone::White});
+            }
+            // How many it holds and how long a new magazine takes, run dry (docs/design/reloading.md).
+            if (const int holds = static_cast<int>(def.number("magazineSize", 0.0)); holds > 0) {
+                tip.lines.push_back({"Magazine " + std::to_string(holds),
+                                     "Reload " + itemTipShort(def.number("reloadTime", 0.0) / kItemTipStepsPerSecond) + " s", TipTone::White});
             }
             if (bullet != nullptr && bullet->number("projectile.armorPenetrationBase", 0.0) > 0.0) {
                 tip.lines.push_back({"Armour penetration " + itemTipNum(100.0 * bullet->number("projectile.armorPenetrationBase", 0.0) *
@@ -309,6 +315,13 @@ ItemTip describeItem(const Sim& sim, Entity thing) {
     if (reg.all_of<Tainted>(thing)) {
         tip.lines.push_back({"Tainted: worn by someone who died", "", TipTone::Red});
     }
+    if (const Biocode* lock = reg.try_get<Biocode>(thing)) {
+        const Colonist* owner = reg.valid(lock->owner) ? reg.try_get<Colonist>(lock->owner) : nullptr;
+        tip.lines.push_back({owner != nullptr ? "Locked to " + (owner->nickName.empty() ? owner->firstName : owner->nickName) + ": nobody else can use it" : "Locked to an owner who is gone: nobody can use it",
+                             "", TipTone::Red});
+    } else if (def.flag("biocoded")) {
+        tip.lines.push_back({"Locks to the first person who takes it in hand", "", TipTone::Green});
+    }
     const std::string description = def.text("description");
     if (!description.empty()) {
         tip.lines.push_back({"\"" + description + "\"", "", TipTone::Flavour});
@@ -323,6 +336,9 @@ ItemTip describeItem(const Sim& sim, Entity thing) {
     }
     if (tip.quality >= 0) {
         value *= static_cast<float>(itemTipQualityNumber(defs, tip.quality, "marketValueFactor", 1.0));
+    }
+    if (reg.all_of<Biocode>(thing)) {
+        value = 0.0f;  // as RimWorld's bonded weapons: worth nothing to anyone else
     }
     tip.marketValue = value;
     return tip;

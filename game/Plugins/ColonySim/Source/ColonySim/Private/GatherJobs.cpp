@@ -2,7 +2,9 @@
 // plants, and the skill maths behind them.
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Wires.h"
 
+#include "ColonySim/Attendants.h"
 #include "ColonySim/Bills.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -160,7 +162,7 @@ float JobSystem::workFactor(Entity pawn) const {
     float lineage = fx != nullptr ? fx->workSpeed : 1.0f;
     if (at != nullptr) {
         const CellPos cell = cellOf(*at);
-        light = geneLightFactor(fx, lights_->workSpeedAt(cell));
+        light = talentFactor(pawn, "darkVision") > 1.0f ? 1.0f : geneLightFactor(fx, lights_->workSpeedAt(cell));
         if (fx != nullptr) {
             const bool sunlit = lights_->skyGlow() > fx->sunAbove && lights_->underOpenSky(cell);
             lineage = geneWorkFactor(*fx, lights_->lightAt(cell), sunlit);
@@ -168,8 +170,12 @@ float JobSystem::workFactor(Entity pawn) const {
     }
     return light * lineage * machineSpeed(pawn) * health_.workSpeedFactor(pawn) * (traits_ != nullptr ? traits_->of(pawn).workSpeed : 1.0f) *
            (gearWorkFactor_ ? gearWorkFactor_(pawn) : 1.0f) *
+           talentFactor(pawn, "workSpeed") *  // practised hands
+           (attendants_ != nullptr ? attendants_->workSpeedFactor(pawn) : 1.0f) *  // somebody took good care of them
            (prisoners_ != nullptr ? prisoners_->workSpeedFactor(pawn) : 1.0f);  // a slave works at 85%
 }
+
+double JobSystem::manipulationOf(Entity pawn) const { return gatherManipulation(things_.registry(), pawn, manipulationIndex_); }
 
 double JobSystem::miningSpeed(Entity pawn) const {
     const double speed = gather_.miningSpeedBase + gather_.miningSpeedPerLevel * skillLevel(pawn, "Mining");
@@ -205,8 +211,12 @@ bool JobSystem::atWork(Entity pawn) const {
         case JobType::Earthworks:
         case JobType::AffectRoof:
         case JobType::GraveWork:
+        case JobType::Fish:
+        case JobType::HangBunting:
             // Their last step is the work; the steps before it walk there.
             return worker->job.step + 1 >= static_cast<uint8_t>(jobStepCount(worker->job.type)) && worker->job.walk != 1;
+        case JobType::StringWire:
+        case JobType::WireWork: return wirePose(pawn).working;
         default: return false;
     }
 }
@@ -322,10 +332,15 @@ int JobSystem::plantYield(Entity pawn, CellPos cell) const {
 }
 
 bool JobSystem::touchCell(CellPos from, CellPos target, CellPos& out) const {
-    const CellPos around[4] = {{target.x, target.y - 1, target.level},
-                               {target.x + 1, target.y, target.level},
-                               {target.x, target.y + 1, target.level},
-                               {target.x - 1, target.y, target.level}};
+    std::vector<CellPos> around = {{target.x, target.y - 1, target.level},
+                                   {target.x + 1, target.y, target.level},
+                                   {target.x, target.y + 1, target.level},
+                                   {target.x - 1, target.y, target.level}};
+    // The giant tree of a floating top stands on nine cells: from beside any of them.
+    const std::vector<CellPos> foot = plants_.topTreeCells(target);
+    for (size_t i = 1; i < foot.size(); ++i) {
+        around.insert(around.end(), {{foot[i].x, foot[i].y - 1, target.level}, {foot[i].x + 1, foot[i].y, target.level}, {foot[i].x, foot[i].y + 1, target.level}, {foot[i].x - 1, foot[i].y, target.level}});
+    }
     bool found = false;
     float best = 0.0f;
     for (const CellPos& n : around) {
@@ -515,12 +530,7 @@ JobSystem::StepResult JobSystem::mineRock(Entity pawn, Job& job, std::string& wh
     }
 
     designations_.set(job.cell, DesignationKind::None);
-    Event mined;
-    mined.type = EventType::CellMined;
-    mined.cell = job.cell;
-    mined.def = rock;
-    mined.amount = static_cast<float>(mineables_.maxHitPoints(rock));
-    events_.push_back(std::move(mined));
+    mineables_.tellMined(events_, job.cell, rock);
     Event changed;
     changed.type = EventType::DesignationsChanged;
     events_.push_back(std::move(changed));

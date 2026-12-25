@@ -1,0 +1,204 @@
+{
+  "source": "Reuses existing layers from assets/terrain_textures.json and adds verified CC0 Poly Haven (polyhaven_index.json), already-downloaded Quixel Megascans (megascans_catalogue.json), and CC0 ambientCG scans for forest floors, tree barks, and foliage/vine/litter atlases.",
+  "schema": "Matches assets/terrain_textures.json (layers + variantGroups + variantPools) so TerrainMaterials can ingest forest floor groups with the same array pipeline, plus barkAtlases and foliageAtlases for tree and canopy art.",
+  "layers": {
+    "leaf_litter": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "forest_leaves_02", "tileMetres": 3.0, "roughness": 0.92, "licence": "CC0" },
+    "forest_buttress": { "reusedFrom": "assets/terrain_textures.json", "source": "asset", "color": "/Game/Megascans/Surfaces/ButtressRoot/T_ButtressRoot_01_BC.T_ButtressRoot_01_BC", "normal": "/Game/Megascans/Surfaces/ButtressRoot/T_ButtressRoot_01_N.T_ButtressRoot_01_N", "tileMetres": 2.8, "roughness": 0.88, "licence": "Epic sample" },
+    "forest_floor_03": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "forrest_ground_01", "tileMetres": 3.2, "roughness": 0.90, "licence": "CC0" },
+    "forest_floor_04": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "forrest_ground_03", "tileMetres": 3.0, "roughness": 0.91, "licence": "CC0" },
+    "forest_floor_05": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "brown_mud_leaves_01", "tileMetres": 2.8, "roughness": 0.87, "licence": "CC0" },
+    "forest_floor_06": { "reusedFrom": "assets/terrain_textures.json", "source": "ambientcg", "id": "Ground085", "tileMetres": 2.8, "roughness": 0.90, "licence": "CC0" },
+    "mud": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "brown_mud_03", "tileMetres": 2.0, "roughness": 0.45, "licence": "CC0" },
+    "mud_02": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "brown_mud_rocks_01", "tileMetres": 2.4, "roughness": 0.52, "licence": "CC0" },
+    "mud_03": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "red_dirt_mud_01", "tileMetres": 2.5, "roughness": 0.55, "licence": "CC0" },
+    "mud_04": { "reusedFrom": "assets/terrain_textures.json", "source": "ambientcg", "id": "Ground036", "tileMetres": 2.2, "roughness": 0.48, "licence": "CC0" },
+    "mud_05": { "reusedFrom": "assets/terrain_textures.json", "source": "ambientcg", "id": "Ground050", "tileMetres": 2.4, "roughness": 0.40, "licence": "CC0" },
+    "moss_rock": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "mossy_rock", "tileMetres": 3.0, "roughness": 0.85, "licence": "CC0" },
+    "mossy_rock_ground": { "reusedFrom": "assets/terrain_textures.json", "source": "asset", "color": "/Game/Megascans/Surfaces/MossyRockyGround/T_MossyRockyGround_01_BC.T_MossyRockyGround_01_BC", "normal": "/Game/Megascans/Surfaces/MossyRockyGround/T_MossyRockyGround_01_N.T_MossyRockyGround_01_N", "tileMetres": 3.0, "roughness": 0.88, "licence": "Epic sample" },
+    "moss_03": { "reusedFrom": "assets/terrain_textures.json", "source": "polyhaven", "id": "lichen_rock", "tileMetres": 2.8, "roughness": 0.86, "licence": "CC0" },
+    "moss_04": { "reusedFrom": "assets/terrain_textures.json", "source": "ambientcg", "id": "Moss001", "tileMetres": 2.2, "roughness": 0.90, "licence": "CC0" },
+    "moss_05": { "reusedFrom": "assets/terrain_textures.json", "source": "ambientcg", "id": "Moss002", "tileMetres": 2.0, "roughness": 0.91, "licence": "CC0" },
+    "moss_06": { "reusedFrom": "assets/terrain_textures.json", "source": "ambientcg", "id": "Ground068", "tileMetres": 2.6, "roughness": 0.88, "licence": "CC0" },
+
+    "fl_leaves_03": { "source": "polyhaven", "id": "forest_leaves_03", "tileMetres": 2.8, "roughness": 0.92, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/forest_leaves_03" },
+    "fl_leaves_04": { "source": "polyhaven", "id": "forest_leaves_04", "tileMetres": 2.6, "roughness": 0.91, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/forest_leaves_04" },
+    "fl_decay_leaves": { "source": "polyhaven", "id": "dry_decay_leaves", "tileMetres": 2.8, "roughness": 0.93, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/dry_decay_leaves" },
+    "fl_ms_broadleaf": { "source": "megascans", "id": "xdfddec", "name": "Forest Floor (broadleaf debris)", "tileMetres": 2.5, "roughness": 0.89, "resolution": "4k", "licence": "Fab Standard" },
+    "fl_ms_dried": { "source": "megascans", "id": "pftiT0", "name": "Dried Leaves", "tileMetres": 2.4, "roughness": 0.92, "resolution": "4k", "licence": "Fab Standard" },
+
+    "fl_mud_forest": { "source": "polyhaven", "id": "mud_forest", "tileMetres": 2.6, "roughness": 0.72, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/mud_forest" },
+    "fl_forest_floor": { "source": "polyhaven", "id": "forest_floor", "tileMetres": 3.0, "roughness": 0.86, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/forest_floor" },
+    "fl_leaves_ground": { "source": "polyhaven", "id": "leaves_forest_ground", "tileMetres": 2.8, "roughness": 0.85, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/leaves_forest_ground" },
+    "fl_ms_thai_jungle": { "source": "megascans", "id": "tfqgdckk", "name": "Thai Jungle Ground", "tileMetres": 2.4, "roughness": 0.78, "resolution": "4k", "licence": "Fab Standard" },
+    "fl_ms_jungle_floor": { "source": "megascans", "id": "wdjkeed", "name": "Jungle Floor", "tileMetres": 2.5, "roughness": 0.80, "resolution": "4k", "licence": "Fab Standard" },
+    "fl_ms_soil_litter": { "source": "megascans", "id": "tjzocdto", "name": "Soil With Leaf Litter", "tileMetres": 2.3, "roughness": 0.76, "resolution": "4k", "licence": "Fab Standard" },
+    "fl_ms_wet_soil": { "source": "megascans", "id": "shqnchva", "name": "Wet Soil Ground", "tileMetres": 2.2, "roughness": 0.64, "resolution": "4k", "licence": "Fab Standard" },
+
+    "fl_ms_chunky_mud": { "source": "megascans", "id": "sb0oaalp", "name": "Moist Chunky Mud", "tileMetres": 2.2, "roughness": 0.46, "resolution": "4k", "licence": "Fab Standard" },
+    "fl_ms_mud_leaves": { "source": "megascans", "id": "tkkncg0o", "name": "Muddy Ground (leaves)", "tileMetres": 2.3, "roughness": 0.50, "resolution": "4k", "licence": "Fab Standard" },
+    "fl_ms_wet_mud": { "source": "megascans", "id": "peDhI20", "name": "Soil Mud (wet)", "tileMetres": 2.0, "roughness": 0.42, "resolution": "4k", "licence": "Fab Standard" },
+
+    "fl_leafy_grass": { "source": "polyhaven", "id": "leafy_grass", "tileMetres": 2.6, "roughness": 0.88, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/leafy_grass" },
+    "fl_ms_moss_soil": { "source": "megascans", "id": "pehqa0", "name": "Soil Mud (moss wet)", "tileMetres": 2.4, "roughness": 0.76, "resolution": "4k", "licence": "Fab Standard" },
+
+    "fl_ph_roots": { "source": "polyhaven", "id": "roots", "tileMetres": 2.6, "roughness": 0.88, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/roots" },
+    "fl_ms_ground_roots_a": { "source": "megascans", "id": "vl0jfb1g", "name": "Ground Roots A", "tileMetres": 2.4, "roughness": 0.86, "resolution": "4k", "licence": "Fab Standard" },
+    "fl_ms_ground_roots_b": { "source": "megascans", "id": "vliucht", "name": "Ground Roots B", "tileMetres": 2.5, "roughness": 0.87, "resolution": "4k", "licence": "Fab Standard" },
+    "fl_wood_chips": { "source": "polyhaven", "id": "wood_chips", "tileMetres": 2.4, "roughness": 0.90, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/wood_chips" },
+    "fl_forest_ground_04": { "source": "polyhaven", "id": "forest_ground_04", "tileMetres": 3.0, "roughness": 0.89, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/forest_ground_04" },
+    "fl_ms_jungle_ground": { "source": "megascans", "id": "tjckaf3g", "name": "Jungle Ground", "tileMetres": 2.6, "roughness": 0.84, "resolution": "4k", "licence": "Fab Standard" },
+
+    "fl_pine_sand": { "source": "polyhaven", "id": "forrest_sand_01", "tileMetres": 3.0, "roughness": 0.92, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/forrest_sand_01" },
+    "fl_acg_pine_needles": { "source": "ambientcg", "id": "PineNeedles001", "tileMetres": 2.4, "roughness": 0.91, "resolution": "2k/4k", "maps": ["Color", "NormalDX", "Roughness", "AO"], "licence": "CC0", "downloadUrl": "https://ambientcg.com/get?file=PineNeedles001_2K-JPG.zip" },
+    "fl_winter_leaves": { "source": "polyhaven", "id": "winter_leaves", "tileMetres": 2.8, "roughness": 0.92, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/winter_leaves" },
+    "fl_forest_ground_05": { "source": "polyhaven", "id": "forest_ground_05", "tileMetres": 3.0, "roughness": 0.90, "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/forest_ground_05" },
+    "fl_ms_forest_floor": { "source": "megascans", "id": "vktfeilaw", "name": "Forest Floor (conifer/mixed debris)", "tileMetres": 2.6, "roughness": 0.89, "resolution": "4k", "licence": "Fab Standard" }
+  },
+  "variantGroups": {
+    "forest_litter_dry": {
+      "layers": ["leaf_litter", "forest_floor_03", "forest_floor_06", "fl_leaves_03", "fl_leaves_04", "fl_decay_leaves", "fl_ms_broadleaf", "fl_ms_dried"],
+      "patchSpanM": 26.0,
+      "detailSpanM": 10.0,
+      "bias": "shade_and_dry"
+    },
+    "forest_litter_wet": {
+      "layers": ["forest_floor_05", "fl_mud_forest", "fl_forest_floor", "fl_leaves_ground", "fl_ms_thai_jungle", "fl_ms_jungle_floor", "fl_ms_soil_litter", "fl_ms_wet_soil"],
+      "patchSpanM": 24.0,
+      "detailSpanM": 9.5,
+      "bias": "shade_and_wet"
+    },
+    "forest_mud_swamp": {
+      "layers": ["mud", "mud_02", "mud_03", "mud_04", "mud_05", "fl_ms_chunky_mud", "fl_ms_mud_leaves", "fl_ms_wet_mud"],
+      "patchSpanM": 22.0,
+      "detailSpanM": 8.5,
+      "bias": "wet"
+    },
+    "forest_moss_floor": {
+      "layers": ["moss_rock", "mossy_rock_ground", "moss_03", "moss_04", "moss_05", "moss_06", "fl_leafy_grass", "fl_ms_moss_soil"],
+      "patchSpanM": 22.0,
+      "detailSpanM": 9.0,
+      "bias": "wet_and_shade"
+    },
+    "forest_roots_floor": {
+      "layers": ["forest_buttress", "fl_ph_roots", "fl_ms_ground_roots_a", "fl_ms_ground_roots_b", "fl_wood_chips", "fl_forest_ground_04", "fl_ms_jungle_ground"],
+      "patchSpanM": 20.0,
+      "detailSpanM": 8.0,
+      "bias": "shade_and_slope"
+    },
+    "forest_pine_needles": {
+      "layers": ["forest_floor_04", "fl_pine_sand", "fl_acg_pine_needles", "fl_winter_leaves", "fl_forest_ground_05", "fl_ms_forest_floor"],
+      "patchSpanM": 26.0,
+      "detailSpanM": 11.0,
+      "bias": "slope_and_elevation"
+    }
+  },
+  "variantPoolsExtension": {
+    "note": "Appended to terrain_textures.json variantPools so TerrainMaterials mixes all 6 forest floor groups into the ground array at ~18 m patch blends.",
+    "patchMetres": 18,
+    "forest_floor_groups": [
+      "forest_litter_dry",
+      "forest_litter_wet",
+      "forest_mud_swamp",
+      "forest_moss_floor",
+      "forest_roots_floor",
+      "forest_pine_needles"
+    ]
+  },
+  "barkAtlases": {
+    "Plant_TreeKapok": [
+      { "source": "polyhaven", "id": "bark_platanus", "tileMetres": 2.0, "licence": "CC0" },
+      { "source": "polyhaven", "id": "fever_tree_bark", "tileMetres": 2.0, "licence": "CC0" },
+      { "source": "polyhaven", "id": "japanese_sycamore", "tileMetres": 2.0, "licence": "CC0" }
+    ],
+    "Plant_TreeTeak": [
+      { "source": "polyhaven", "id": "bark_brown_01", "tileMetres": 1.6, "licence": "CC0" },
+      { "source": "polyhaven", "id": "bark_brown_02", "tileMetres": 1.6, "licence": "CC0" },
+      { "source": "polyhaven", "id": "japanese_camphor_bark", "tileMetres": 1.8, "licence": "CC0" },
+      { "source": "polyhaven", "id": "japanese_zelkova_bark", "tileMetres": 1.8, "licence": "CC0" }
+    ],
+    "Plant_TreeCecropia": [
+      { "source": "polyhaven", "id": "bark_bluegum", "tileMetres": 1.5, "licence": "CC0" },
+      { "source": "polyhaven", "id": "eucalyptus_bark", "tileMetres": 1.5, "licence": "CC0" },
+      { "source": "polyhaven", "id": "sakura_bark", "tileMetres": 1.4, "licence": "CC0" }
+    ],
+    "Plant_TreeMangrove": [
+      { "source": "polyhaven", "id": "bark_willow", "tileMetres": 1.4, "licence": "CC0" },
+      { "source": "polyhaven", "id": "chinese_hackberry_bark", "tileMetres": 1.4, "licence": "CC0" },
+      { "source": "ambientcg", "id": "Bark013", "tileMetres": 1.4, "licence": "CC0" }
+    ],
+    "Plant_TreeCloudLaurel": [
+      { "source": "ambientcg", "id": "Bark013", "tileMetres": 1.5, "licence": "CC0" },
+      { "source": "polyhaven", "id": "trident_maple_bark", "tileMetres": 1.5, "licence": "CC0" },
+      { "source": "polyhaven", "id": "japanese_hackberry_bark", "tileMetres": 1.5, "licence": "CC0" }
+    ],
+    "Plant_TreePalm": [
+      { "source": "polyhaven", "id": "palm_bark", "tileMetres": 1.2, "licence": "CC0" },
+      { "source": "polyhaven", "id": "palm_tree_bark", "tileMetres": 1.2, "licence": "CC0" }
+    ],
+    "Plant_TreeWillow": [
+      { "source": "polyhaven", "id": "bark_willow", "tileMetres": 1.6, "licence": "CC0" },
+      { "source": "polyhaven", "id": "bark_willow_02", "tileMetres": 1.6, "licence": "CC0" }
+    ],
+    "Plant_TreePine": [
+      { "source": "polyhaven", "id": "pine_bark", "tileMetres": 1.8, "licence": "CC0" },
+      { "source": "polyhaven", "id": "knotted_pine_bark", "tileMetres": 1.8, "licence": "CC0" },
+      { "source": "polyhaven", "id": "chinese_cedar_bark", "tileMetres": 1.8, "licence": "CC0" },
+      { "source": "polyhaven", "id": "japanese_cedar_bark", "tileMetres": 1.8, "licence": "CC0" }
+    ],
+    "Plant_TreeOak": [
+      { "source": "polyhaven", "id": "jolcham_oak_bark_01", "tileMetres": 1.8, "licence": "CC0" },
+      { "source": "polyhaven", "id": "tree_bark_03", "tileMetres": 1.8, "licence": "CC0" },
+      { "source": "ambientcg", "id": "Bark015", "tileMetres": 1.8, "licence": "CC0" }
+    ],
+    "Plant_TreePoplar": [
+      { "source": "polyhaven", "id": "metasequoia_bark", "tileMetres": 1.6, "licence": "CC0" },
+      { "source": "ambientcg", "id": "Bark001", "tileMetres": 1.6, "licence": "CC0" }
+    ],
+    "Plant_Bamboo": [
+      { "source": "polyhaven", "id": "bamboo_wall", "tileMetres": 1.0, "licence": "CC0" },
+      { "source": "polyhaven", "id": "bamboo_wall_02", "tileMetres": 1.0, "licence": "CC0" },
+      { "source": "polyhaven", "id": "bamboo_wall_03", "tileMetres": 1.0, "licence": "CC0" }
+    ]
+  },
+  "foliageAtlases": {
+    "broadleaf_canopy": [
+      { "source": "megascans", "id": "qgokG2", "name": "Tree Philodendron A" },
+      { "source": "megascans", "id": "qgoky2", "name": "Tree Philodendron B" },
+      { "source": "megascans", "id": "qiblk2", "name": "Tree Philodendron C" },
+      { "source": "megascans", "id": "qirh62", "name": "Tree Philodendron D" },
+      { "source": "ambientcg", "id": "LeafSet004", "name": "Broadleaf Green Set A" },
+      { "source": "ambientcg", "id": "LeafSet024", "name": "Broadleaf Green Set B" },
+      { "source": "ambientcg", "id": "LeafSet029", "name": "Broadleaf Green Set C" }
+    ],
+    "tropical_understory": [
+      { "source": "megascans", "id": "pgend2", "name": "Banana Leaves A" },
+      { "source": "megascans", "id": "pgfhf2", "name": "Banana Leaves B" },
+      { "source": "megascans", "id": "slpmfhp", "name": "Huge Banana Leaf" },
+      { "source": "megascans", "id": "qfxjL2", "name": "Elephant Ear A" },
+      { "source": "megascans", "id": "qfxkD2", "name": "Elephant Ear B" },
+      { "source": "megascans", "id": "qfxkv2", "name": "Elephant Ear C" },
+      { "source": "megascans", "id": "qgjjK2", "name": "Elephant Ear D" },
+      { "source": "megascans", "id": "qgkgB2", "name": "Elephant Ear E" },
+      { "source": "megascans", "id": "pjAh72", "name": "Hawaiian Tree Fern A" },
+      { "source": "megascans", "id": "pjAhO2", "name": "Hawaiian Tree Fern B" },
+      { "source": "megascans", "id": "pjAj12", "name": "Hawaiian Tree Fern C" }
+    ],
+    "vines_and_lianas": [
+      { "source": "megascans", "id": "tfwoxsh", "name": "Hanging Vine A" },
+      { "source": "megascans", "id": "tfxmioh", "name": "Hanging Vine B" },
+      { "source": "megascans", "id": "tfynwbh", "name": "Hanging Vine C" },
+      { "source": "megascans", "id": "shkckqo", "name": "Green Vine A" },
+      { "source": "megascans", "id": "sl4mwnn", "name": "Green Vine B" },
+      { "source": "megascans", "id": "thik2wh", "name": "Ivy Atlas A" },
+      { "source": "megascans", "id": "thiku2h", "name": "Ivy Atlas B" }
+    ],
+    "leaf_litter_decals": [
+      { "source": "megascans", "id": "pcjne2", "name": "Dry Leaf Litter Atlas" },
+      { "source": "megascans", "id": "pcjnD2", "name": "Dry Leaf Pile Atlas" },
+      { "source": "megascans", "id": "pbDiW2", "name": "Dry Leaf Scatter Atlas" },
+      { "source": "megascans", "id": "sk4namn", "name": "Dead Leaves Surface" },
+      { "source": "megascans", "id": "ojEm02", "name": "Plant Debris Atlas" },
+      { "source": "ambientcg", "id": "LeafSet030", "name": "Dried Leaf Litter Set" }
+    ]
+  }
+}

@@ -395,6 +395,8 @@ TEST_CASE("Needs: a dead colonist's bed is free for the next one, and a game wit
     CHECK(loaded.sim != nullptr);
     if (loaded.sim != nullptr) {
         CHECK(loaded.sim->things().registry().get<Bed>(bed).owners.empty());
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+        CHECK(saveSim(*loaded.sim) == saveSim(sim));
     }
 }
 
@@ -518,4 +520,42 @@ TEST_CASE("Needs: the game's real numbers: starvation kills, and sleeping puts a
     NEEDS_REQUIRE(needsRunUntil(sim, log, 4000, [&] { return log.count(EventType::PawnAte) == 1; }));
     CHECK(needsOf(sim, eater).food == doctest::Approx(1.0f).epsilon(0.01));
     CHECK(needsOf(sim, eater).food <= 1.0f);
+}
+
+TEST_CASE("Needs: a colonist's body follows food and work over the days, others' don't, and a save keeps it") {
+    auto real = std::make_shared<DefDatabase>();
+    std::vector<std::string> errors;
+    DefDatabase::loadDirectory(COLONY_DATA_DIR, *real, errors);
+    const std::shared_ptr<const DefDatabase> defs = real;
+    const PhysiqueRules rules = PhysiqueRules::read(*defs);
+    NEEDS_REQUIRE(rules.present);
+    Sim sim(SimSettings{11, 32, 0, 0, true}, defs);
+    const Entity fed = needsPawn(sim, CellPos{5, 5, 0});
+    const Entity starved = needsPawn(sim, CellPos{9, 5, 0});
+    const Entity visitor = needsPawn(sim, CellPos{13, 5, 0});
+    entt::registry& reg = sim.things().registry();
+    (void)reg.get_or_emplace<Colonist>(fed);
+    (void)reg.get_or_emplace<Colonist>(starved);
+    reg.remove<Colonist>(visitor);
+    for (int minute = 0; minute < 3000; ++minute) {
+        needsOf(sim, fed).food = 0.9f;
+        needsOf(sim, fed).rest = 1.0f;
+        needsOf(sim, starved).food = 0.0f;
+        needsOf(sim, starved).rest = 1.0f;
+        needsOf(sim, visitor).food = 0.0f;
+        sim.stepMany(20);
+        if (!reg.valid(starved) || !reg.valid(fed)) {
+            break;
+        }
+    }
+    NEEDS_REQUIRE(reg.valid(starved) && reg.valid(fed) && reg.valid(visitor));
+    CHECK(needsOf(sim, fed).fat > 0.0f);
+    CHECK(needsOf(sim, starved).fat < -0.02f);
+    CHECK(needsOf(sim, starved).muscle < needsOf(sim, fed).muscle);
+    CHECK(needsOf(sim, visitor).fat == 0.0f);
+    CHECK(needsOf(sim, visitor).muscle == 0.0f);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), defs);
+    NEEDS_REQUIRE(loaded.sim != nullptr);
+    CHECK(needsOf(*loaded.sim, starved).fat == needsOf(sim, starved).fat);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
 }

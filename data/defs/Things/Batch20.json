@@ -15,9 +15,10 @@
    "marketValue": 0
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "CentipedeHitboxes",
-   "baseBodySize": 2.0, "massKg": 950,
+   "bodyAheadM": 2.4, "bodySideM": 0.7, "baseBodySize": 2.0, "massKg": 950,
    "baseHealthScale": 2.6,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -34,7 +35,7 @@
     }
    ],
    "combatPower": 220,
-   "chitinid": true,
+   "chitinid": true, "tracker": true,
    "bodyRadiusM": 0.5
   },
   "tools": [
@@ -340,7 +341,7 @@
     "minRange": 5.9,
     "warmupTime": 15,
     "burstShotCount": 20,
-    "secondsBetweenBurstShots": 1,
+    "secondsBetweenBurstShots": 3,
     "defaultProjectile": "Bullet_Incinerator"
    }
   ],
@@ -352,8 +353,10 @@
     "side": 0.05
    }
   ],
-  "magazineSize": 9999,
-  "reloadTime": 30,
+  "magazineSize": 200,
+  "reloadTime": 105,
+  "reloadTactical": 105,
+  "reloadFamily": "RifleMag",
   "keepBurst": true,
   "tools": [
    {

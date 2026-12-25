@@ -1,5 +1,6 @@
 #include "PawnFaceMocap.h"
 
+#include "KinArt.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "PawnExpressions.h"
@@ -89,9 +90,9 @@ void FPawnFaceMocapLibrary::RigControlsFor(const TMap<FName, float>& Weights, co
 		}
 	}
 	// RigLogic clamps its raw controls to 0..1.
-	for (float& Control : Out)
+	for (int32 i = 0; i < Out.Num(); ++i)
 	{
-		Control = FMath::Clamp(Control, 0.0f, 1.0f);
+		Out[i] = RigControls[i].bTurnsEye ? 0.0f : FMath::Clamp(Out[i], 0.0f, 1.0f);
 	}
 }
 
@@ -177,6 +178,7 @@ void FPawnFaceMocapLibrary::LoadRig(const FString& Folder)
 		if (Object.IsValid())
 		{
 			const FString Name = Object->GetStringField(TEXT("name"));
+			Control.bTurnsEye = Name.Contains(TEXT("eyeLook"));
 			if (Object->GetBoolField(TEXT("shape")))
 			{
 				Control.Morph = FName(*(TEXT("Face_MR_") + Name));
@@ -323,6 +325,10 @@ void FPawnFaceMocapLibrary::Load()
 		DirectSet.Add(Direct[c]);
 		DirectMh[c] = MetaHumanMorph(ChannelNames[c]);
 		DirectSet.Add(DirectMh[c]);
+		for (int32 Kin = 1; Kin < KinCount; ++Kin)
+		{
+			DirectSet.Add(KinFaceUnit(Kin, Direct[c]));
+		}
 	}
 	const auto AddClips = [this](const FJsonObject& Json, bool bWhole)
 	{

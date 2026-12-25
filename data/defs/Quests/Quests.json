@@ -3,7 +3,7 @@
     "defName": "RefugeesChased", "source": "ours", "label": "refugees on the run", "questType": "Refugees",
     "text": "A few travellers are running for your camp with raiders on their heels. Take them in and stand with them.",
     "weight": 1.0, "earliestDay": 5, "minColonists": 2, "offerDays": [1, 3],
-    "people": [1, 3], "faction": "Pirate", "points": [120, 450], "delayHours": [1, 3], "deadlineHours": 24,
+    "people": [1, 3], "faction": "Pirate", "effort": [1, 3], "delayHours": [1, 3], "deadlineHours": 24,
     "rewards": [{"thing": "Silver", "count": [60, 180]}],
     "notes": "The refugees walk in when you accept; the raiders follow after delayHours. Done when the raid is over; fails if every refugee dies. All numbers ours."
   },
@@ -24,7 +24,7 @@
     "defName": "HoldTheLine", "source": "ours", "label": "hold the line", "questType": "Defend",
     "text": "Scouts say a raiding party is heading for the valley. Whoever stands against it will be paid by the people who live downriver.",
     "weight": 1.0, "earliestDay": 8, "minColonists": 3, "offerDays": [1, 3],
-    "faction": "Pirate", "points": [200, 700], "delayHours": [6, 12], "deadlineHours": 24,
+    "faction": "Pirate", "effort": [2, 3], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "Silver", "count": [150, 400]}],
     "notes": "Accepting sends a raid of the given points after delayHours; paid when it is over, failed if it is still there at the deadline."
   },
@@ -32,7 +32,7 @@
     "defName": "ArchotechRelicArm", "source": "ours", "label": "an archotech arm", "questType": "Defend",
     "text": "A trader's courier is carrying an archotech arm, a machine-mind relic worth a fortune, and a war band means to take it. Shelter the courier until they are beaten and the relic is yours.",
     "weight": 0.15, "earliestDay": 30, "minColonists": 3, "offerDays": [1, 3],
-    "faction": "Pirate", "points": [600, 1400], "delayHours": [6, 12], "deadlineHours": 24,
+    "faction": "Pirate", "effort": [4, 4], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "ArchotechArm", "count": [1, 1]}],
     "notes": "sneed 2026-12-04: archotech limbs are rare quest items (docs/design/artificial-limbs.md). Weight, day and points ours."
   },
@@ -40,7 +40,7 @@
     "defName": "ArchotechRelicLeg", "source": "ours", "label": "an archotech leg", "questType": "Defend",
     "text": "A trader's courier is carrying an archotech leg, a machine-mind relic worth a fortune, and a war band means to take it. Shelter the courier until they are beaten and the relic is yours.",
     "weight": 0.15, "earliestDay": 30, "minColonists": 3, "offerDays": [1, 3],
-    "faction": "Pirate", "points": [600, 1400], "delayHours": [6, 12], "deadlineHours": 24,
+    "faction": "Pirate", "effort": [4, 4], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "ArchotechLeg", "count": [1, 1]}],
     "notes": "sneed 2026-12-04: archotech limbs are rare quest items (docs/design/artificial-limbs.md). Weight, day and points ours."
   },
@@ -49,10 +49,27 @@
     "text": "Someone heard you mean to wake a Sleeper. A courier carrying a Sleeper shard, the mind a ship's computer core is built round, is an hour ahead of the war band that wants it. Hold them off and the shard is yours.",
     "weight": 3.0, "earliestDay": 20, "minColonists": 3, "offerDays": [2, 4],
     "needsResearch": "SleeperPersuasion", "notWhileOwned": ["SleeperShard", "ShipComputerCore"],
-    "faction": "Pirate", "points": [600, 1400], "delayHours": [6, 12], "deadlineHours": 24,
+    "faction": "Pirate", "effort": [4, 4], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "SleeperShard", "count": [1, 1]}],
     "notes": "The sure way to the ship's computer core (docs/design/ship.md): RimWorld lets you buy a persona core's place for 1,500 silver once Starflight basics is done. Offered often, but only after Sleeper persuasion is researched and while the colony has neither a shard nor a core. Weight, day and points ours."
   },
-  {"defName": "SeedCourier", "source": "ours", "label": "a resonant seed", "questType": "Defend", "text": "A pilgrim is carrying a resonant seed, the thing that wakes resonance in a person. A war band is on the pilgrim's heels. Shelter them until it is beaten and the seed is yours.", "weight": 1.0, "earliestDay": 10, "minColonists": 2, "offerDays": [2, 4], "notWhileOwned": ["ResonantSeed"], "faction": "Pirate", "points": [250, 900], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "ResonantSeed", "count": [1, 1]}], "notes": "The main way to resonance (docs/design/resonance.md). RimWorld gives a neuroformer as a quest reward every 45 to 60 days. Weight, day and points ours."},
-  {"defName": "BinderLinkRelic", "source": "ours", "label": "a binder link", "questType": "Defend", "text": "A salvager cut a binder link out of a Remnant wreck, and the machines' old owners want it back. Hide the salvager until the hunters are beaten and the link is yours.", "weight": 2.0, "earliestDay": 6, "minColonists": 1, "offerDays": [2, 4], "notWhileOwned": ["BinderLink"], "faction": "Pirate", "points": [150, 600], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "BinderLink", "count": [1, 1]}], "notes": "The main way to machines of your own (docs/design/binders.md), RimWorld's mechanitor ship quest. Weight, day and points ours."}
+  {"defName": "SeedCourier", "source": "ours", "label": "a resonant seed", "questType": "Defend", "text": "A pilgrim is carrying a resonant seed, the thing that wakes resonance in a person. A war band is on the pilgrim's heels. Shelter them until it is beaten and the seed is yours.", "weight": 1.0, "earliestDay": 10, "minColonists": 2, "offerDays": [2, 4], "notWhileOwned": ["ResonantSeed"], "faction": "Pirate", "effort": [2, 3], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "ResonantSeed", "count": [1, 1]}], "notes": "The main way to resonance (docs/design/resonance.md). RimWorld gives a neuroformer as a quest reward every 45 to 60 days. Weight, day and points ours."},
+  {"defName": "BinderLinkRelic", "source": "ours", "label": "a binder link", "questType": "Defend", "text": "A salvager cut a binder link out of a Remnant wreck, and the machines' old owners want it back. Hide the salvager until the hunters are beaten and the link is yours.", "weight": 2.0, "earliestDay": 6, "minColonists": 1, "offerDays": [2, 4], "notWhileOwned": ["BinderLink"], "faction": "Pirate", "effort": [2, 3], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "BinderLink", "count": [1, 1]}], "notes": "The main way to machines of your own (docs/design/binders.md), RimWorld's mechanitor ship quest. Weight, day and points ours."},
+  {
+    "defName": "ConcordDeserters", "source": "ours", "label": "deserters in a stolen lander", "questType": "Refugees",
+    "text": "A few Concord troopers have taken a lander and run. They ask to set down with you and stay for good. The Concord will send landers of its own after them.",
+    "weight": 0.7, "earliestDay": 12, "minColonists": 3, "offerDays": [1, 3], "needsRelation": {"faction": "Concord", "max": 1},
+    "people": [2, 3], "shuttle": {"craft": "Shuttle_ConcordLander", "faction": "Concord"},
+    "faction": "Concord", "raidByLander": true, "effort": [3, 3], "delayHours": [2, 5], "deadlineHours": 24,
+    "rewards": [{"thing": "Plasteel", "count": [30, 80]}],
+    "notes": "sneed 2026-12-23: imperial shuttles for quests. They land and walk down the ramp; the hunters come down in landers after delayHours. RimWorld's deserter quests are the model. Not offered while the Concord is an ally. All numbers ours."
+  },
+  {
+    "defName": "ConcordRelief", "source": "ours", "label": "a Concord supply flight", "questType": "Stash",
+    "text": "A Concord supply flight has more aboard than its garrison ordered, and its pilot would sooner land than carry it home. Say yes and a cargo shuttle sets down with it.",
+    "weight": 0.6, "earliestDay": 6, "minColonists": 1, "offerDays": [1, 3], "needsRelation": {"faction": "Concord", "min": 1},
+    "shuttle": {"craft": "Shuttle_ConcordCargo", "faction": "Concord"},
+    "rewards": [{"thing": "MedicineIndustrial", "count": [6, 14]}, {"thing": "ComponentIndustrial", "count": [3, 8]}, {"thing": "Steel", "count": [80, 160]}],
+    "notes": "sneed 2026-12-23: imperial shuttles for quests. The goods are put down at the ramp when it lands. Only from a Concord that isn't hostile. All numbers ours."
+  }
 ]

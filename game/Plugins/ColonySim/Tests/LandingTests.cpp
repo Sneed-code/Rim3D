@@ -4,8 +4,12 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/Landings.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Quests.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -383,4 +387,266 @@ TEST_CASE("Landing: the landing zone command is written into a replay and read b
     CHECK(again.stateHash() == recorded.stateHash());
     CHECK(again.landing().zoneCells().size() == 196);
     CHECK(again.landing().shuttles().size() == 1);
+}
+
+// ---- Craft of a faction's own: the Concord's shuttles (docs/design/concord-shuttle.md) ----------------------------
+
+TEST_CASE("Landing: the Concord's shuttle opens its ramp only while it stands, whichever way it faces") {
+    const Def* def = lndDefs()->find("Things", "Shuttle_ConcordLander");
+    LND_REQUIRE(def != nullptr);
+    CHECK(walkOnCell(*def, 4, 8));
+    bool seen[4] = {false, false, false, false};
+    for (uint64_t seed = 1; seed <= 16; ++seed) {
+        Sim sim(SimSettings{seed, 128, 0, 0, true}, lndDefs());
+        lndClear(sim, CellRect{0, 0, 128, 128, 0});
+        ShuttleOrder order;
+        order.craft = "Shuttle_ConcordLander";
+        order.nearX = 64.0f;
+        order.nearY = 64.0f;
+        order.stayS = 5;
+        uint32_t id = 0;
+        std::string error;
+        LND_REQUIRE(sim.landing().land(order, id, error));
+        const Shuttle* s = sim.landing().find(id);
+        LND_REQUIRE(s != nullptr);
+        seen[static_cast<int>(s->rot)] = true;
+        const CellPos hold = sim.landing().inside(*s);
+        const CellPos door = sim.landing().door(*s);
+        const CellRect rect = sim.landing().footprint(*s);
+        CHECK(rect.sizeX * rect.sizeY == 9 * 16);
+        CHECK(rect.contains(hold));
+        CHECK_FALSE(rect.contains(door));
+        CHECK_FALSE(sim.map().walkable(hold));  // in the air
+        lndUntilLanded(sim, id);
+        CHECK(sim.map().walkable(hold));
+        CHECK(sim.regions().canReach(hold, door));
+        CHECK(walkLiftAt(sim.map(), sim.things(), *lndDefs(), hold.x + 0.5f, hold.y + 0.5f, 0) == doctest::Approx(1.0f));
+        CHECK(walkLiftAt(sim.map(), sim.things(), *lndDefs(), door.x + 0.5f, door.y + 0.5f, 0) == doctest::Approx(0.0f));
+        // Somebody inside when it goes is put out, and it goes by itself.
+        const Entity pawn = lndColonist(sim, hold);
+        for (int i = 0; i < 5 * kStepsPerRealSecondAt1x + 5; ++i) {
+            sim.step();
+        }
+        const Shuttle* up = sim.landing().find(id);
+        LND_REQUIRE(up != nullptr);
+        CHECK(up->phase == ShuttlePhase::Ascending);
+        CHECK_FALSE(sim.map().walkable(hold));
+        CHECK_FALSE(rect.contains(cellOf(sim.things().registry().get<Position>(pawn))));
+    }
+    CHECK((seen[0] && seen[1] && seen[2] && seen[3]));
+}
+
+TEST_CASE("Landing: a Concord raid comes down in landers and its people step out of them") {
+    Sim sim(SimSettings{3, 192, 0, 0, true}, lndDefs());
+    lndClear(sim, CellRect{0, 0, 192, 192, 0});
+    lndColonist(sim, CellPos{96, 96, 0});
+    sim.submit(StartRaidCommand{"Concord", 3000.0f, kRaidByLander});
+    sim.step();
+    LND_REQUIRE(sim.raids().state().squads.size() == 1);
+    const Squad first = sim.raids().state().squads.front();
+    CHECK(first.aboard > 0);
+    CHECK(first.aboard == first.started);
+    CHECK(first.members.empty());
+    int seats = 0;
+    for (const Shuttle& s : sim.landing().shuttles()) {
+        CHECK(s.craft == "Shuttle_ConcordLander");
+        CHECK(s.squad == first.id);
+        CHECK(s.passengers.size() <= 16);
+        seats += static_cast<int>(s.passengers.size());
+    }
+    CHECK(seats == first.aboard);
+    // Saved and loaded in the air.
+    SaveLoadResult result = loadSim(saveSim(sim), lndDefs());
+    if (!result.error.empty()) MESSAGE(result.error);
+    LND_REQUIRE(result.sim != nullptr);
+    Sim* const loaded = result.sim.get();
+    CHECK(loaded->stateHash() == sim.stateHash());
+    for (int i = 0; i < 400; ++i) {
+        sim.step();
+        loaded->step();
+    }
+    CHECK(loaded->stateHash() == sim.stateHash());
+    LND_REQUIRE(sim.raids().state().squads.size() == 1);
+    const Squad& out = sim.raids().state().squads.front();
+    CHECK(out.aboard == 0);
+    CHECK(static_cast<int>(out.members.size()) == first.started);
+    for (int i = 0; i < 1500; ++i) {
+        sim.step();
+    }
+    CHECK(sim.landing().shuttles().empty());  // they have gone again
+}
+
+TEST_CASE("Landing: a lander shot down takes its people with it, falls, and leaves a wreck") {
+    Sim sim(SimSettings{5, 128, 0, 0, true}, lndDefs());
+    lndClear(sim, CellRect{0, 0, 128, 128, 0});
+    lndColonist(sim, CellPos{64, 64, 0});
+    sim.submit(StartRaidCommand{"Concord", 400.0f, kRaidByLander});
+    sim.step();
+    LND_REQUIRE(sim.landing().shuttles().size() == 1);
+    const uint32_t id = sim.landing().shuttles().front().id;
+    const CellRect rect = sim.landing().footprint(sim.landing().shuttles().front());
+    sim.stepMany(60);
+    sim.things().destroy(sim.landing().shuttles().front().building);
+    sim.stepMany(5);
+    CHECK(sim.raids().state().squads.empty());
+    LND_REQUIRE(sim.landing().find(id) != nullptr);
+    CHECK(sim.landing().find(id)->phase == ShuttlePhase::Crashing);
+    // Saved while it falls.
+    SaveLoadResult result = loadSim(saveSim(sim), lndDefs());
+    if (!result.error.empty()) MESSAGE(result.error);
+    LND_REQUIRE(result.sim != nullptr);
+    int blasts = 0;
+    for (int i = 0; i < 60; ++i) {
+        sim.step();
+        for (const Event& e : sim.events()) {
+            blasts += e.type == EventType::Explosion ? 1 : 0;
+        }
+        result.sim->step();
+    }
+    CHECK(blasts == 1);
+    CHECK(result.sim->stateHash() == sim.stateHash());
+    const Shuttle* wreck = sim.landing().find(id);
+    LND_REQUIRE(wreck != nullptr);
+    CHECK(wreck->phase == ShuttlePhase::Wreck);
+    const CellPos middle{rect.minX + rect.sizeX / 2, rect.minY + rect.sizeY / 2, 0};
+    CHECK(sim.map().buildingAt(middle) == wreck->building);
+    CHECK_FALSE(sim.map().walkable(middle));
+    // Loaded, the wreck is as solid as before: its hold is not opened as a standing lander's is (soak, home map 500 seed 515
+    // day 3: shots went on into the loaded one, and the two games went their own ways).
+    const SaveLoadResult again = loadSim(saveSim(sim), lndDefs());
+    LND_REQUIRE(again.sim != nullptr);
+    int unlike = 0;
+    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+            unlike += again.sim->map().obstacleDm(CellPos{x, y, 0}) != sim.map().obstacleDm(CellPos{x, y, 0}) ? 1 : 0;
+        }
+    }
+    CHECK(unlike == 0);
+    // Taken apart, it is gone for good.
+    sim.things().destroy(wreck->building);
+    sim.stepMany(2);
+    CHECK(sim.landing().shuttles().empty());
+}
+
+TEST_CASE("Landing: a lander's nose gun shoots at the colony's people, whichever way it faces, and only from a raid") {
+    int facings = 0;
+    bool seen[4] = {false, false, false, false};
+    for (uint64_t seed = 1; seed <= 40 && facings < 4; ++seed) {
+        for (const bool raid : {true, false}) {
+            Sim sim(SimSettings{seed, 128, 0, 0, true}, lndDefs());
+            lndClear(sim, CellRect{0, 0, 128, 128, 0});
+            const FactionId concord = sim.raids().factionId("Concord");
+            (void)concord;
+            ShuttleOrder order;
+            order.craft = "Shuttle_ConcordLander";
+            order.faction = "Concord";
+            order.squad = raid ? 9999 : 0;  // a squad nobody knows: an empty lander
+            order.nearX = 64.0f;
+            order.nearY = 64.0f;
+            uint32_t id = 0;
+            std::string error;
+            LND_REQUIRE(sim.landing().land(order, id, error));
+            lndUntilLanded(sim, id);
+            const Shuttle s = *sim.landing().find(id);
+            if (raid && seen[static_cast<int>(s.rot)]) {
+                break;
+            }
+            // Somebody 15 m in front of the nose, a little to one side.
+            const int fx = s.rot == Rot4::East ? 1 : s.rot == Rot4::West ? -1 : 0;
+            const int fy = s.rot == Rot4::North ? 1 : s.rot == Rot4::South ? -1 : 0;
+            const CellPos at{static_cast<int>(sim.landing().centreX(s)) + fx * 23 + fy * 5, static_cast<int>(sim.landing().centreY(s)) + fy * 23 - fx * 5, 0};
+            if (!sim.map().inBounds(at)) {
+                break;
+            }
+            const Entity target = lndColonist(sim, at);
+            const float gunX = sim.landing().centreX(s) + static_cast<float>(fx) * 5.75f;
+            const float gunY = sim.landing().centreY(s) + static_cast<float>(fy) * 5.75f;
+            int shots = 0;
+            for (int i = 0; i < 300; ++i) {
+                sim.step();
+                for (const Event& e : sim.events()) {
+                    if (e.type == EventType::ShotFired) {
+                        if (++shots == 1) {
+                            // The muzzle stands out towards the target, and the gun says so: port is (fy, -fx).
+                            const Position& p = sim.things().registry().get<Position>(target);
+                            const float dx = p.x - gunX;
+                            const float dy = p.y - gunY;
+                            const float mx = e.x - gunX;
+                            const float my = e.y - gunY;
+                            CHECK((dx * mx + dy * my) / (std::hypot(dx, dy) * std::hypot(mx, my)) > 0.98f);
+                            const float port = dx * static_cast<float>(fy) - dy * static_cast<float>(fx);
+                            const float ahead = dx * static_cast<float>(fx) + dy * static_cast<float>(fy);
+                            const double yaw = std::atan2(port, ahead) * 57.29578;
+                            CHECK(std::abs(sim.landing().find(id)->guns.at(0).yaw - yaw) < 4.0);
+                        }
+                    }
+                }
+            }
+            const Shuttle* now = sim.landing().find(id);
+            LND_REQUIRE(now != nullptr);
+            CHECK((shots > 0) == raid);
+            if (raid) {
+                LND_REQUIRE(now->guns.size() == 1);
+                seen[static_cast<int>(s.rot)] = true;
+                ++facings;
+            }
+        }
+    }
+    CHECK(facings == 4);
+}
+
+TEST_CASE("Landing: a faction without landers can't raid by them") {
+    Sim sim = lndSim();
+    const uint64_t c = sim.submit(StartRaidCommand{"Pirate", 400.0f, kRaidByLander});
+    sim.step();
+    CHECK(lndFailed(sim, c));
+}
+
+TEST_CASE("Landing: envoys come in the envoy's shuttle, traders in the cargo shuttle, and both leave in it") {
+    for (const bool trade : {false, true}) {
+        Sim sim = lndSim();
+        lndClear(sim, CellRect{0, 0, 128, 128, 0});
+        lndColonist(sim, CellPos{64, 64, 0});
+        uint32_t id = 0;
+        std::string error;
+        LND_REQUIRE(sim.trade().startVisit("Concord", trade ? VisitKind::Caravan : VisitKind::Visitors, "", -1, id, error));
+        LND_REQUIRE(sim.landing().shuttles().size() == 1);
+        const Shuttle s = sim.landing().shuttles().front();
+        CHECK(s.craft == (trade ? "Shuttle_ConcordCargo" : "Shuttle_ConcordEnvoy"));
+        lndUntilLanded(sim, s.id);
+        const Visit* visit = sim.trade().find(id);
+        LND_REQUIRE(visit != nullptr);
+        CHECK_FALSE(visit->members.empty());
+        TradeState state = sim.trade().state();
+        state.visits[0].leaveAt = sim.time().seconds + 30;
+        LND_REQUIRE(sim.trade().restore(state, error));
+        for (int i = 0; i < 6000 && !sim.landing().shuttles().empty(); ++i) {
+            sim.step();
+        }
+        CHECK(sim.trade().find(id) == nullptr);
+        CHECK(sim.landing().shuttles().empty());
+    }
+}
+
+TEST_CASE("Landing: quest people and goods come by Concord shuttle") {
+    for (const char* kind : {"ConcordDeserters", "ConcordRelief"}) {
+        Sim sim = lndSim();
+        lndClear(sim, CellRect{0, 0, 128, 128, 0});
+        lndColonist(sim, CellPos{64, 64, 0});
+        uint32_t id = 0;
+        std::string error;
+        LND_REQUIRE(sim.quests().offerNow(kind, id, error));
+        LND_REQUIRE(sim.quests().accept(id, error));
+        LND_REQUIRE(sim.landing().shuttles().size() == 1);
+        CHECK(sim.landing().shuttles().front().quest == id);
+        lndUntilLanded(sim, sim.landing().shuttles().front().id);
+        const Quest* quest = sim.quests().find(id);
+        LND_REQUIRE(quest != nullptr);
+        if (std::string(kind) == "ConcordRelief") {
+            CHECK(quest->state == QuestState::Completed);
+        } else {
+            CHECK(quest->state == QuestState::Active);
+            CHECK(static_cast<int>(quest->people.size()) == quest->count);
+        }
+    }
 }

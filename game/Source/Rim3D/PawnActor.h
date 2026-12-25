@@ -4,13 +4,27 @@
 #include "GameFramework/Actor.h"
 
 #include "DrawnHit.h"
+#include "HarpyArt.h"
+#include "IceHold.h"
+#include "KinArt.h"
 #include "MeleePose.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
 #include "PawnFaceMocap.h"
 
+#include "ColonySim/EggPose.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/FlightPose.h"
+#include "ColonySim/Looks.h"
+#include "ColonySim/PairFit.h"
+#include "ColonySim/PoolMoves.h"
+#include "ColonySim/Pools.h"
+#include "ColonySim/RestPose.h"
+#include "ColonySim/Unclip.h"
+#include "ColonySim/WorkMotions.h"
+
+#include <vector>
 
 #include "PawnActor.generated.h"
 
@@ -24,7 +38,12 @@ class UDecalComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UTexture;
-namespace colony { struct ThingView; struct TraverseView; }
+namespace colony { class DefDatabase; struct ThingView; struct TraverseView; }
+
+namespace colony::cloth
+{
+	class Sail;
+}
 
 /**
  * One sim pawn on screen. It has no movement component and no collision: USimPawnSubsystem puts
@@ -83,6 +102,10 @@ public:
 	FString GetLastJumpTiming() const { return LastJumpTiming; }
 	bool IsJumpLanding() const { return bJumpLanding || JumpLandLegsLeft > 0.0f; }
 	/** How fast the pawn moves over the ground now (the sim's, blended), cm per second at 1x. */
+	/** Wings and tails at rest, for tests: how far the wings are packed (0 without any), and the tail's joints from the hips (cm) and
+	 *  how deep they are in the seat or bed; false while the rule doesn't have the tail. */
+	float GetWingsPacked() const { return HarpyWings ? WingsAtRest.packed() : 0.0f; }
+	bool GetTailAtRest(TArray<FVector>& OutJoints, float& OutIntoCm) const;
 	float GetGroundSpeed() const { return GroundSpeed; }
 	static constexpr float kJumpHeight = 45.0f;
 	static constexpr float kJumpSeconds = 0.62f;
@@ -240,11 +263,18 @@ public:
 	 *  out of the pose it lies in back into the crawl over PawnPuntRecoverSeconds (the sim lies it still meanwhile). */
 	void PuntDowned(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
 	/** In a punt's ragdoll (the pawn subsystem leaves it limp although the sim says it crawls). */
-	bool IsPunted() const { return bPunt; }
+	bool IsPunted() const { return bPunt || bTossed; }
+	/** In a beast's jaws, flung through the air or lying where it landed (thrown-bodies.md): limp but alive, led by the sim. */
+	bool IsTossed() const { return bTossed; }
+	int32 GetTosses() const { return Tosses; }
+	int32 GetTossRecoveries() const { return TossRecoveries; }
 	/** A punted body the sim now has dead or out cold: stays limp as any other. */
 	void EndPuntLimp() { bPunt = false; }
 	int32 GetPuntsPlayed() const { return PuntsPlayed; }
 	int32 GetPuntRecoveries() const { return PuntRecoveries; }
+	int32 GetRagdollRecoveries() const { return RagdollRecoveries; }
+	int32 GetLyingSide() const { return LyingSide; }
+	int32 GetGetUpsMatched() const { return GetUpsMatched; }
 	/** A bullet or blow on a ragdoll (a corpse, the knocked out): a velocity change `Impulse` (cm/s) on the bone
 	 *  nearest `At`, and a little of it on the whole body, waking it if it slept. */
 	void PushRagdollAt(const FVector& At, const FVector& Impulse);
@@ -301,11 +331,65 @@ public:
 	/** Dismemberment (body-health.md part F): the limbs and head the sim says are gone (SeveredBits) are folded away on
 	 *  every mesh, and what hung on them is hidden. Only ever more: a body does not grow them back. */
 	void ApplySevered(uint16 Bits);
+	/** The wings in `Fresh` (SeveredBits) fold away and leave a raw, dripping stump on the back (flight.md "Losing a wing"). */
+	void ApplyTornWings(uint16 Fresh);
+	/** That wing itself, thrown clear with a burst of its feathers. */
+	void ThrowTornWing(uint16 Bit);
+	/** Feathers out of its wings, more for a harder blow. Nothing without wings. */
+	void SprayFeathers(const FVector& At, const FVector& Dir, float Damage, bool bWingOff = false, bool bSharp = true) const;
 	uint16 GetSeveredShown() const { return SeveredShown; }
 	/** Artificial limbs (docs/design/artificial-limbs.md, PawnLimbs.cpp): the limb fitted in each slot (ThingView::limbTiers)
 	 *  drawn as a garment on the body's pose (SK_MHG_<Base>_Limb_<Def>_<L|R>), the natural limb's skin hidden under a
 	 *  wooden, prosthetic or mechanical one (cover bits 27-30), and a broken one hanging limp. */
 	void ApplyLimbs(const colony::ThingView& Now);
+	/** The harpy (docs/design/harpies.md, PawnHarpy.cpp): bird legs and wings on this pawn's own body, and the height the
+	 *  scales start at, below which neither its skin nor anything it wears is drawn. */
+	void SetHarpy(const FHarpyLook& Look);
+	/** The body's build as other systems need it (ColonySim/BodyBuild.h): how far it stands out in front (bodyGirth) and how
+	 *  much deeper its clothes fold (clothBend). */
+	void SetBodyBuild(float Girth, float ClothBend)
+	{
+		BodyGirth = Girth;
+		ClothBendScale = ClothBend;
+	}
+	float GetBodyGirth() const { return BodyGirth.Get(bHasLooks ? Looks.Weight : 0.0f); }
+	const FHarpyLook& GetHarpy() const { return Harpy; }
+	/** How big this body is for being held in somebody's arms, or holding somebody (colony::armsHold). */
+	colony::HoldBody GetHoldBody() const;
+	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
+	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
+	/** An animal kin (docs/design/kin.md, PawnKin.cpp): the animal's head, paws, coat, ears and tail on this pawn's own body.
+	 *  EarCover: headgear over the ears, as on the character screen (0 none, 1 their tops, 2 a closed helmet). */
+	void SetKin(const FKinLook& Look, int32 EarCover = 0);
+	const FKinLook& GetKin() const { return Kin; }
+	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
+	/** A race (docs/design/races.md "The looks", PawnRace.cpp): RaceArt.h's head, hands, feet, skin, horns, claws and tail on this pawn's
+	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. */
+	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0);
+	int32 GetRace() const { return Race; }
+	USkeletalMeshComponent* GetRaceParts() const { return RaceParts; }
+	/** What grows on this body beside its own skin: a kin's ears, teeth, tail and locks, a harpy's scaled legs and wings, and any
+	 *  part a race gets later. The rule: a skinned mesh hung on the body that is not worn, fitted or a stump. Blood, dirt, cuts and
+	 *  bursts treat it as the body's own (docs/design/body-health.md, "Grown parts"), so a new race needs nothing of its own there. */
+	bool IsGrownPart(const USceneComponent* Part) const;
+	void GetGrownParts(TArray<USkeletalMeshComponent*>& Out) const;
+	/** The skin's colour now, linear: a kin's own under its coat, else the pawn's. */
+	FLinearColor GetSkinColour() const;
+	/** How far the animal's head is on now (0 under a closed helmet): its share of a face's units (KinAddFace). */
+	float GetKinHeadWeight() const { return KinHeadWeight; }
+	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
+	float GetFlightWeight() const { return FlightBody; }
+	/** How much of the body the egg-laying pose has, 0 to 1 (docs/design/egg-laying.md). */
+	float GetEggWeight() const { return EggWeight; }
+	/** How much it hangs from its glider now (0 to 1), and whether that has its model and its moving cloth. */
+	float GetGliderWeight() const { return GliderWeight; }
+	bool HasGliderModel() const { return GliderFrame && GliderSailStill; }
+	bool HasLiveSail() const { return GliderSailLive != nullptr; }
+	/** How far its glider has been put away (0 to 1), below 0 while it flies or there is none. */
+	float GetGliderFold() const { return GliderFoldPart; }
+	bool GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const;
+	/** How much further its muzzle comes forward than a person's nose, cm: a kiss keeps that much more between the heads. */
+	float GetMuzzleReach() const;
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
@@ -334,6 +418,14 @@ public:
 	double DistanceToDrawnBodyCm(const FVector& Point) const;
 	/** The drawn head's middle this frame (world); false without the bones. For tests that aim at heads. */
 	bool GetDrawnHeadCentre(FVector& Out) const;
+	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
+	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** The sliders this body is drawn with, without its face's expression (BodyTubes::Of). */
+	TArray<TPair<FName, float>> GetShapeSliders() const;
+	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
+	bool GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::vector<unsigned char>& OutTrunk) const;
+	/** The last pair fit (smoke tests, notes). */
+	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
 	 *  follows; no collision needed). False if it misses. */
 	bool TraceDrawnBody(const FVector& From, const FVector& To, FVector& OutHit);
@@ -363,6 +455,7 @@ public:
 	bool IsInMotionClip() const { return MotionClipDef != MAX_uint32; }
 	/** A sim clip on the whole body (an attack, a stagger, a get-up, a roll): small hit flinches stay off it. */
 	bool IsInWholeBodyClip() const { return IsInMotionClip() && !bMotionUpper; }
+	bool IsMotionReaction() const { return IsInMotionClip() && bMotionReaction; }
 	bool IsMotionClipUpper() const { return IsInMotionClip() && bMotionUpper; }
 	FVector GetMotionOffset() const { return MotionOffset; }
 	float GetLegsClipWeight() const { return LegsClipWeight; }
@@ -382,10 +475,18 @@ public:
 	float GetStanceHeight() const { return StanceHeight; }
 	/** How tall the body is drawn, times the 1.80 m man (the looks' height; 1 before the looks arrive). Weapons and
 	 *  shields place themselves by it (docs/design/gear-size.md). */
-	float GetBodyScale() const { return bHasLooks ? Looks.Height : 1.0f; }
-	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses"); WeaponDraw adds it to
+	float GetBodyScale() const { return GetOwnScale() * SuitBody.scale; }
+	/** The same without a worn suit: the pawn's own height, which what it weighs goes by. */
+	float GetOwnScale() const { return bHasLooks ? Looks.Height : 1.0f; }
+	/** The body as the worn suit draws it now (docs/design/suit-body.md), easing on and off; default without one. */
+	const colony::SuitBody& GetSuitBody() const { return SuitBody; }
+	/** Whether a suit with its own body (`visual.suit.body`) is drawn, and how far it stands out behind the back (cm). */
+	bool IsSuitDrawn() const { return bSuitDrawn; }
+	float GetSuitBackCm() const { return bSuitDrawn ? SuitBackCm * SuitBody.scale : 0.0f; }
+	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses") or a shorter one's
+	 *  shoulders in a motion for two (docs/design/pair-motions.md); WeaponDraw adds it to
 	 *  the spine bend. */
-	float GetKissBend() const { return KissBend; }
+	float GetKissBend() const { return KissBend + static_cast<float>(PairFollow.now().lean); }
 	/** Centimetres the body is drawn above the ground at its feet while it swims (WaterDraw.h). */
 	float GetSwimLiftCm() const { return SwimLiftCm; }
 	/** Where the held melee weapon is now, in this actor's space (cm, degrees): the swing or the block,
@@ -445,6 +546,11 @@ private:
 	void StyleWornMesh(UMeshComponent* Mesh, const FSimWornPiece& Piece);
 	/** ApplyApparel for a MakeHuman body: each piece's cut as garments that follow the body's pose and morphs. */
 	void ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnApparel& Wanted);
+	/** A worn piece's suit (`visual.suit`) as skinned pieces on the body's pose; false (and nothing made) if it has none or
+	 *  one is not imported. */
+	bool MakeSuit(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
+	/** The body grows into the drawn suit, or back to its own once it is off, over about half a second. */
+	void UpdateSuitBody(const colony::DefDatabase* Defs, colony::SuitPlace Place, float DeltaTime, bool bAtOnce);
 	/** A worn piece's rigid head model (`visual.headProp`) on the MakeHuman head bone, or null to draw its cuts. */
 	UStaticMeshComponent* MakeHeadProp(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
 	/** A worn piece's rigid back model (`visual.backProp`, the jump pack) on its spine bone, with its flames (hidden) added
@@ -536,6 +642,8 @@ private:
 	void GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const;
 	/** The garments' Bend_* weights last set (UpdateGarmentBends), -1 = not set since the morphs were last cleared. */
 	TArray<float> GarmentBendWeights;
+	TOptional<float> BodyGirth;
+	float ClothBendScale = 1.0f;
 	/** The rest pose's bend features (GarmentBends.h), worked out once per body mesh. */
 	TWeakObjectPtr<const USkeletalMesh> GarmentBendRestMesh;
 	TArray<int32> GarmentBendBones;
@@ -549,10 +657,117 @@ private:
 	bool bHeadwearDrawn = false;
 	/** The worn garments' cover bits (their UGarmentCoverData), without the crotch bit. */
 	uint32 GarmentCoverBits = 0;
+	/** The worn suit's body (`visual.suit.body`): the one being worn, and what is drawn now on the way to it or back. */
+	colony::SuitBody SuitTarget;
+	colony::SuitBody SuitBody;
+	bool bSuitDrawn = false;
+	float SuitBackCm = 0.0f;
 	/** The cover bits last given to the body without the limbs' (SetMakeHumanCoverBits adds LimbCoverBits to them). */
 	uint32 BodyCoverBits = 0;
 	/** The natural limbs' skin hidden under a fitted wooden, prosthetic or mechanical limb (MakeHumanLimbCoverBit + slot). */
 	uint32 LimbCoverBits = 0;
+	FHarpyLook Harpy;
+	TWeakObjectPtr<const USkeletalMesh> HarpyBody;  // the body mesh the parts were hung on
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> HarpyWings;
+	// Wings and tails out of the way (PawnRest.cpp, docs/design/wings-tails-rest.md).
+	colony::WingRest WingsAtRest;
+	bool bRestWings = false;      // ...and they have been folded once
+	bool bRestTail = false;       // it has a tail long enough to lay down
+	colony::RestSeat RestSeat;    // what it sits or lies on, or stands before, in RestFrame
+	FTransform RestFrame;
+	colony::Entity RestSeatId = colony::kNoEntity;
+	float RestForwardCm = 0.0f;   // it sits this much further forward, for room before the chair's back
+	float RestLookIn = 0.0f;      // seconds to the next look round: how wide the way is, who is near, the room to either side
+	float RestWideM = 9.0f;
+	float RestNearM = 9.0f;
+	float RestRoomM[2] = {9.0f, 9.0f};
+	float FlightWeight = 0.0f;    // how much of the wings the flight pose has now (docs/design/flight.md)
+	float FlightBody = 0.0f;      // ...and of the body, which is back in the ground's animation sooner
+	colony::FlightPoseIn FlightLast;
+	colony::FlightTail FlightTail;
+	colony::FlightPose FlightPose;
+	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
+	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1
+	double FlightClock = -1.0;    // the sim's seconds at the last look, for that beat; -1 not in the air
+	colony::FlightFlow FlightFlow;  // the fluid flight's memory, from the leap until the wings are folded again
+	// Under a glider (PawnGlider.cpp, docs/design/gliders.md).
+	bool PlaceUnderGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Feet, bool bAtOnce, float DeltaTime);
+	void HoldGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Feet, float DeltaTime);
+	/** Its feet are down, or it let go in the air: the cloth comes down, is folded and goes into the bag. */
+	void FoldGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Feet, float DeltaTime);
+	void MakeGlider(const FString& Def);
+	void DestroyGlider();
+	/** The cloth where GliderRoot is now: Air is what meets it (cm a second), Part how far it has been put away (below 0: it flies). */
+	void PoseGliderSail(const USimSubsystem& Bridge, const FVector& Air, float GameSeconds, float Part, float GroundZ);
+	void DrawGliderLines(const FVector& From, float GroundZ);
+	void PlayLightLanding(float SpeedMps);
+	UPROPERTY(Transient)
+	TObjectPtr<USceneComponent> GliderRoot;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> GliderFrame;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> GliderSailStill;
+	UPROPERTY(Transient)
+	TObjectPtr<class UProceduralMeshComponent> GliderSailLive;
+	FString GliderDef;            // which one hangs over it now
+	float GliderWeight = 0.0f;    // how much the body hangs from it
+	float GliderOpen = 0.0f;
+	float GliderBank = 0.0f;
+	float GliderLean = 0.0f;
+	float GliderAir = 0.0f;
+	float GliderTorn = 0.0f;
+	float GliderClock = 0.0f;
+	float GliderFoldPart = -1.0f;  // how far it has been put away, below 0 while it flies
+	bool bGliderFoldedNow = false; // this frame's part of that is done
+	uint32 GliderSeed = 1;
+	int32 GliderSailShape = -1;    // which of its shapes the drawn cloth has: another once it tears
+	FVector GliderGrip = FVector::ZeroVector;  // where the hands were
+	TSharedPtr<colony::cloth::Sail> GliderCloth;
+	bool bGliderCanopy = false;
+	bool bGliderFlare = false;
+	bool bGliderHeld = false;
+	bool bGliderLanded = false;
+	FVector2D GliderSwing = FVector2D::ZeroVector;      // degrees: back and forth, side to side
+	FVector2D GliderSwingRate = FVector2D::ZeroVector;
+	/** The body and wings in the air (PawnHarpy.cpp); true while the flight pose has any of it. */
+	bool UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime);
+	void DestroyHarpy();
+	void SeatHarpyWings();
+	void PoseHarpyWings();
+	/** Tells the wings and the tail how much room they have this frame, and moves the wings. */
+	void UpdateRestPose(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
+	// Laying an egg (PawnEgg.cpp, docs/design/egg-laying.md).
+	void UpdateEggLaying(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bFlies, float DeltaTime);
+	float EggWeight = 0.0f;       // how much of the body the egg pose has, eased
+	colony::EggPoseIn EggLast;
+	colony::EggLook EggFace;
+	uint32 EggSeen = 0;           // the egg let go of already
+	bool FindRestSeat(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	static float GetSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	void SetHarpyLine(UMeshComponent* Mesh) const;
+	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
+	FKinLook Kin;
+	TWeakObjectPtr<const USkeletalMesh> KinBody;  // the body mesh the parts were hung on
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> KinSkins;  // the skin's instances that have the coat
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> KinParts;
+	int32 KinEarCover = 0;
+	float KinHeadWeight = 0.0f;
+	bool bKinShaped = false;  // the body has a kin's shapes on
+	void DestroyKin();
+	void UpdateKinCover();
+	int32 Race = 0;                               // RaceArt.h's RaceKinds
+	FLinearColor RaceSkin = FLinearColor::Black;  // this person's own skin (linear)
+	TWeakObjectPtr<const USkeletalMesh> RaceBody;
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> RaceSkins;  // the skin's instances that have the race's sheet
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> RaceParts;
+	int32 RaceEarCover = 0;
+	void DestroyRace();
+	void UpdateRaceCover();
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;
@@ -564,6 +779,10 @@ private:
 	 *  so they go again. */
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredStumps;
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredBitParts;
+	/** Each bone's own size against the rest pose's (X, Y, Z its scale, W how much longer the bone leading to it is: a build's long
+	 *  shins, big hands), as the body was drawn when a limb came off: a piece made after the cut folded them away keeps them. */
+	TMap<FName, FVector4f> SeveredLimbSizes;
+	void KeepLimbSizes(FName Bone);
 	/** The authored stump ends drawn at cuts (tools/makehuman/mh_stumps.py): they follow the body's build like garments. */
 	TArray<TWeakObjectPtr<USkeletalMeshComponent>> StumpEnds;
 	/** The body's authored stump end for a severed bit (SK_MHG_<base>_Stump_<Cut>), on the body's pose, its wound in
@@ -582,6 +801,10 @@ private:
 	FString AppliedMakeHuman;
 	/** The character screen's look text put on the MakeHuman body (ApplyCreatorLook); cleared when the body is remade. */
 	FString AppliedCreatorLook;
+	/** Whether the new body builds were on when that look was put on (CreatorPeople::BuildsOn): put on again when switched. */
+	bool bAppliedBuilds = true;
+	/** The same for the races' new looks (CreatorPeople::RaceLooksOn). */
+	bool bAppliedRaces = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -624,10 +847,47 @@ private:
 	bool bPunt = false;
 	float PuntSeconds = 0.0f;
 	float RecoverAge = -1.0f;
+	/** How long the ease back takes (a punt's slow gather, a ragdoll's wake). */
+	float RecoverSeconds = 1.3f;
+	/** Ragdolls eased back into the animation from the pose they lay in (StopRagdoll). */
+	int32 RagdollRecoveries = 0;
+	/** The way the body lay when its ragdoll ended (PawnLyingSide: 0 back, 1 front, 2 left, 3 right; -1 unknown) and
+	 *  seconds since (below 0: never): the get-up the sim plays next is the one for that side. */
+	int32 LyingSide = -1;
+	float LyingSideAge = -1.0f;
+	int32 MotionGetUpSide = INDEX_NONE;
+	FVector GetUpPlantOffset = FVector::ZeroVector;
+	/** Get-ups drawn with the clip for the side the body really lay on instead of the sim's. */
+	int32 GetUpsMatched = 0;
 	int32 PuntsPlayed = 0;
 	int32 PuntRecoveries = 0;
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
+	/** Out of a ragdoll and into the animation: from the pose it lies in, eased over `Seconds`. */
+	void EaseOutOfRagdoll(float Seconds);
+	/** Thrown bodies (docs/design/thrown-bodies.md): the physics body hangs from the jaws or follows the sim's flight, its
+	 *  limbs kicking and bracing while it lives, and gets up from the way it came to lie. */
+	void UpdateTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
+	void BeginTossed(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	void SteerTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
+	void StruggleTossed(const colony::ThingView& Now, float DeltaTime, bool bHeld);
+	/** In the jaws its thighs leave the mouth sideways, never up into the head or down through the jaw (no-clipping.md). */
+	void KeepThighsInLane(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime);
+	bool bTossed = false;
+	bool bTossedInJaws = false;
+	float TossSeconds = 0.0f;
+	float TossSide = 1.0f;           // which way across the jaws its head hangs
+	/** Across the jaws it is in, to the beast's right (world): as its mouth is drawn, tipped with its head; level across its way
+	 *  for a beast whose mouth isn't known. */
+	/** The flyer whose feet hold it (docs/design/flight.md), else null: a beast's jaws, or nobody. */
+	const ASimPawnActor* TalonsOf(const colony::ThingView& Now) const;
+	FVector JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const;
+	float TossSpin = 0.0f;           // radians a second it still has to be given
+	FVector TossLed = FVector::ZeroVector;  // where the sim had its middle last frame
+	bool bGetUpFromFront = false;    // the get-up drawn after a throw: from its front, or its back
+	bool bGetUpPicked = false;
+	int32 Tosses = 0;
+	int32 TossRecoveries = 0;
 	bool bRagdollCarried = false;
 	bool bRagdollGlued = false;
 	float RagdollSeconds = 0.0f;
@@ -650,6 +910,7 @@ private:
 	int32 MeshTickGroup = -1;
 	int32 MeshTickCount = 0;
 	uint16 SeveredShown = 0;
+	bool bWingWhole = false;  // for a moment: a wing already folded away is read whole for the piece that flies off
 	int32 SeveredCaps = 0;
 	int32 StumpEndsMade = 0;
 	int32 SeveredStrandsMoved = 0;
@@ -764,6 +1025,8 @@ private:
 	bool bMotionUpper = false;
 	/** The sim's clip now is a stagger or flinch (it leaves the arms be, like a hit react). */
 	bool bMotionReaction = false;
+	/** That clip keeps to its feet (a blow, a stagger, a dodge): they hold and step (docs/design/melee-feet.md). */
+	bool bMotionOnFeet = false;
 	/** How much the upper-body slot leaves the arms as they are (FSimPawnAnimInputs::UpperArmsKept). */
 	float UpperArmsKept = 0.0f;
 	/** The last stagger or flinch played on the upper body, kept while it fades out (its arms stay kept till it is gone). */
@@ -784,6 +1047,28 @@ private:
 	void UpdateFightFace(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	/** Kissing: leans the upper body so the two heads meet whatever the heights (docs/design/lovin.md "Kisses"). */
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
+	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
+	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
+	/** Tells the body what to stay out of: itself, whoever it is with, what it rides. */
+	void UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	colony::pairfit::Follow PairFollow;
+	bool bPairFitOn = false;
+	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
+	struct FPoolHold
+	{
+		colony::SwimStroke Move = colony::SwimStroke::None;  // the move it is at now
+		colony::PoolMove Rule;                               // the last one, kept: the sim it came from may go
+		FVector Origin = FVector::ZeroVector;                // the edge stones' top
+		FVector Ahead = FVector::ForwardVector;              // the way the clip faces
+		double Seconds = 0.0;
+		double Size = 1.0;
+		float Shown = 0.0f;   // the clip's weight
+		float Weight = 0.0f;
+	};
+	FPoolHold PoolHold;
+	FVector PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm);
+	void HoldPoolEdge(float GameDelta);
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
@@ -795,6 +1080,8 @@ private:
 	int32 PainFacesShown = 0;
 	// Live faces (docs/design/faces-mocap.md): facial capture played on the MakeHuman face by the sim's mood, talk,
 	// breaks, fights, pain, sleep and death, near the camera; the fight faces go on top.
+	/** Draws the body with its rounder outline (its second level of detail) near the camera, when it has one. */
+	void UpdateSmoothOutline();
 	void UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta);
 	FPawnFacePreview FacePreview;     // the character screen's expression viewer, over everything else while on
 	FPawnFacePlayer LiveFace;
@@ -891,6 +1178,34 @@ private:
 	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
 	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
 	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** Climbing onto a horse, a motorcycle or into a vehicle, and off again (riding.md "Getting on and off"): a mocap clip held
+	 *  at the sim's moment, its way from where the pawn stood to the seat (or back) stretched to fit. `SeatHip` is the saddle's
+	 *  top, the frame the mount's. Says where the body stands and how much of the seat's own pose it is in (0 to 1). False:
+	 *  no clip, or not climbing. */
+	bool UpdateRideClimb(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location,
+		const FTransform& SeatFrame, const FVector& SeatHip, const FVector& SeatFoot, FVector& OutAt, float& OutYaw, float& OutSeated);
+	void PlayRideClimbClip(UAnimSequence* Clip);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RideClimbClip;
+	TWeakObjectPtr<class UAnimMontage> RideClimbMontage;
+	FVector RideClimbHips = FVector::ZeroVector;  // cm, world: the clip's hips off its root as last drawn (they fade with it)
+	float RideClimbYaw = 0.0f;                    // the way it faced as it began
+	int8 RideClimbShown = 0;
+	int32 RideClimbsPlayed = 0;
+	/** The seat it last sat on: getting off starts from there. Hip, feet and hands as UAircraftSubsystem::FRiderSeat. */
+	struct FLastSeat
+	{
+		bool bSet = false;
+		FTransform Frame;
+		FVector Hip = FVector::ZeroVector;
+		FVector Foot[2] = {FVector::ZeroVector, FVector::ZeroVector};
+		FVector Hand[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	};
+	FLastSeat LastSeat;
+public:
+	/** Climbs on and off drawn with their clips so far, for smoke tests. */
+	int32 GetRideClimbsPlayed() const { return RideClimbsPlayed; }
+private:
 	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
 	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
 	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */
@@ -899,6 +1214,16 @@ private:
 	 *  the pawn doing (sowing, pulling plants, picking fruit, milking, dancing at a party, a talk's gestures, coughing in a
 	 *  sick bed, a seizure when stunned), or null. SpeedCm is set for a clip that walks (the catwalk). */
 	UAnimSequence* PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const;
+	/** The motion-capture clips of everyday life (docs/design/mocap-clips.md "In the game"): asks this pawn's MotionTrack which
+	 *  clip to show for the snapshot's motion, shows it at that moment and puts the body where the sim says (up to the
+	 *  bench, over the chair, along the bed). False when none is on: the older motions go on. */
+	bool UpdateMotionCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay);
+	/** The sleeping pose (or, sick and awake, the cough) of a pawn in bed. */
+	UAnimSequence* PickBedPose(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
+	colony::MotionTrack MotionTrack;
+	float MotionSeatCm = 0.0f;     // the seat or mattress it is on, kept while it gets up
+	uint32 MotionShown = 0;        // the track's serial the slot shows
+	float MoveLoopBlendOut = 0.25f;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> MoveLoopClip;
 	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
@@ -919,6 +1244,8 @@ public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
 	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
 	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+	/** The everyday motion it is in (docs/design/mocap-clips.md), for smoke tests. */
+	const colony::MotionTrack& GetMotionTrack() const { return MotionTrack; }
 private:
 	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
 	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);
@@ -987,6 +1314,9 @@ private:
 	/** The facing drawn (degrees): Yaw, through a damped spring, so a body the sim turns 30 degrees in a few frames
 	 *  starts and stops turning smoothly; and how fast it turns (degrees a second). */
 	float DrawnYaw = 0.0f;
+	/** Riding: degrees its chest is turned from the way its seat points, to shoot (riding.md). */
+	float RideTwist = 0.0f;
+	double SeatRiseCm = 0.0;  // how much higher this body sits than its hip joints alone say, so its rump and belly stay out of the mount
 	float DrawnYawRate = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;
@@ -995,9 +1325,14 @@ private:
 	float LegsClipWeight = 0.0f;
 	FVector MotionSetBack(double Ahead) const;
 	float SwimLiftCm = 0.0f;
+	float SwimHipsCm = 0.0f;       // the hips' height in the swimming clip that shows, 0 with none
+	float LastGroundCm = 0.0f;     // the ground it was drawn on last frame, and whether that was a dug pool
+	bool bLastInPool = false;
 	bool bPlaced = false;
+	FIceHold IceHold;  // shut in ice
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;
+	bool bBedApproach = false;
 	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
 	bool bCutAway = false;

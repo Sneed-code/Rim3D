@@ -137,10 +137,6 @@ size_t Def::count(const char* path) const {
     return (j != nullptr && (j->is_array() || j->is_object())) ? j->size() : 0;
 }
 
-std::string Def::json() const {
-    return data_ ? data_->json.dump() : std::string("{}");
-}
-
 std::vector<std::string> Def::keys(const char* path) const {
     std::vector<std::string> out;
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
@@ -164,9 +160,43 @@ double Def::numberAt(const char* path, size_t i, double fallback) const {
     return e.is_number() ? e.get<double>() : fallback;
 }
 
+std::string Def::json(const char* path) const {
+    if (!data_) {
+        return std::string();
+    }
+    const Json* j = *path == '\0' ? &data_->json : defsFindPath(data_->json, path);
+    return j != nullptr ? j->dump() : std::string();
+}
+
 namespace {
 
 // Content hash of a database with no defs and no tuning values (see DefDatabase::build).
+// "{persona:ShipPersona}" in a text is that Personas def's label, so a name is written down once (docs/design/persona.md).
+void defsFillNames(Json& value, const std::map<std::string, std::string>& labels, const std::string& where,
+                   std::vector<std::string>& errors) {
+    if (value.is_structured()) {
+        for (Json& child : value) defsFillNames(child, labels, where, errors);
+        return;
+    }
+    if (!value.is_string()) return;
+    static const std::string kOpen = "{persona:";
+    std::string text = value.get<std::string>();
+    size_t at = text.find(kOpen);
+    if (at == std::string::npos) return;
+    while (at != std::string::npos) {
+        const size_t close = text.find('}', at);
+        const std::string name = close == std::string::npos ? "" : text.substr(at + kOpen.size(), close - at - kOpen.size());
+        const auto label = labels.find(name);
+        if (label == labels.end()) {
+            errors.push_back(where + ": a text names a persona that doesn't exist: '" + name + "'");
+            return;
+        }
+        text.replace(at, close + 1 - at, label->second);
+        at = text.find(kOpen, at + label->second.size());
+    }
+    value = text;
+}
+
 uint64_t defsEmptyHash() {
     StateHasher h;
     h.add(static_cast<uint64_t>(0));
@@ -181,6 +211,110 @@ DefDatabase::DefDatabase() : lookup_(new Lookup()), contentHash_(defsEmptyHash()
 DefDatabase::~DefDatabase() = default;
 DefDatabase::DefDatabase(DefDatabase&&) noexcept = default;
 DefDatabase& DefDatabase::operator=(DefDatabase&&) noexcept = default;
+
+// Plastic in modern things (docs/design/oil.md "Plastic", sneed 2026-12-23: "nearly all things use them so oil is mandatory").
+// One rule, Rules/PlasticRules, puts it into every cost and recipe of the tech levels it names, by how many components and how
+// much metal they take, so new things follow by themselves. What a colony learns on the way to its first refinery (the
+// research `until` and all it builds on) and the defs under `never` stay free of it: nobody can be locked out of oil.
+void DefDatabase::defsAddPlastic(DefDatabase& out) {
+    const Def* rules = out.find("Rules", "PlasticRules");
+    if (rules == nullptr) {
+        return;
+    }
+    const std::string plastic = rules->text("item", "Plastic");
+    if (!out.idOf("Things", plastic).valid()) {
+        return;
+    }
+    const auto listed = [&](const char* path) {
+        std::vector<std::string> names;
+        for (size_t i = 0; i < rules->count(path); ++i) {
+            names.push_back(rules->text((std::string(path) + "." + std::to_string(i)).c_str()));
+        }
+        std::sort(names.begin(), names.end());
+        return names;
+    };
+    const auto in = [](const std::vector<std::string>& names, const std::string& name) {
+        return std::binary_search(names.begin(), names.end(), name);
+    };
+    const std::vector<std::string> levels = listed("techLevels");
+    const std::vector<std::string> never = listed("never");
+    // The way to the first refinery.
+    std::vector<std::string> early;
+    std::vector<std::string> open{rules->text("until")};
+    while (!open.empty()) {
+        const std::string name = open.back();
+        open.pop_back();
+        const Def* project = out.find("Research", name);
+        if (project == nullptr || std::find(early.begin(), early.end(), name) != early.end()) {
+            continue;
+        }
+        early.push_back(name);
+        for (size_t i = 0; i < project->count("prerequisites"); ++i) {
+            open.push_back(project->text(("prerequisites." + std::to_string(i)).c_str()));
+        }
+    }
+    std::sort(early.begin(), early.end());
+    const auto amount = [&](const std::string& item, double count) {
+        return count * rules->number(("per." + item).c_str(), 0.0);
+    };
+    const double most = rules->number("most", 100.0);
+    for (Def& def : out.defs_) {
+        const bool thing = def.kind_ == "Things";
+        if ((!thing && def.kind_ != "Recipes") || in(never, def.defName_)) {
+            continue;
+        }
+        const double fixed = rules->number(("fixed." + def.defName_).c_str(), 0.0);
+        const std::string needs = def.text("researchPrerequisite");
+        const Def* project = needs.empty() ? nullptr : out.find("Research", needs);
+        const std::string level = project != nullptr ? project->text("techLevel") : def.text("techLevel");
+        if (fixed <= 0.0 && (!in(levels, level) || in(early, needs))) {
+            continue;
+        }
+        Json& json = def.data_->json;
+        double wanted = 0.0;
+        double parts = 0.0;
+        if (thing) {
+            const auto costs = json.find("costs");
+            if (costs == json.end() || !costs->is_object() || costs->contains(plastic)) {
+                continue;
+            }
+            for (const auto& [item, count] : costs->items()) {
+                const double n = count.is_number() ? count.get<double>() : 0.0;
+                wanted += amount(item, n);
+                parts += item.rfind("Component", 0) == 0 ? n : 0.0;
+            }
+        } else {
+            const auto ingredients = json.find("ingredients");
+            if (ingredients == json.end() || !ingredients->is_array()) {
+                continue;
+            }
+            bool has = false;
+            for (const Json& ingredient : *ingredients) {
+                const auto items = ingredient.find("items");
+                if (items == ingredient.end() || !items->is_array() || items->size() != 1 || !(*items)[0].is_string()) {
+                    continue;
+                }
+                const std::string item = (*items)[0].get<std::string>();
+                const double n = ingredient.contains("count") && ingredient["count"].is_number() ? ingredient["count"].get<double>() : 0.0;
+                has = has || item == plastic;
+                wanted += amount(item, n);
+                parts += item.rfind("Component", 0) == 0 ? n : 0.0;
+            }
+            if (has) {
+                continue;
+            }
+        }
+        const int put = static_cast<int>(std::lround(fixed > 0.0 ? fixed : parts > 0.0 ? std::clamp(wanted, 1.0, most) : 0.0));
+        if (put <= 0) {
+            continue;
+        }
+        if (thing) {
+            json["costs"][plastic] = put;
+        } else {
+            json["ingredients"].push_back(Json{{"items", Json::array({plastic})}, {"count", put}});
+        }
+    }
+}
 
 bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::string& tuningText,
                         DefDatabase& out, std::vector<std::string>& errors) {
@@ -269,6 +403,24 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
         }
     }
 
+    // The personae's names, wherever a story's text says them.
+    std::map<std::string, std::string> personaLabels;
+    if (const auto personas = raws.find("Personas"); personas != raws.end()) {
+        for (const DefsRaw& raw : personas->second) {
+            const auto label = raw.json.find("label");
+            if (label != raw.json.end() && label->is_string()) {
+                personaLabels[raw.json["defName"].get<std::string>()] = label->get<std::string>();
+            }
+        }
+    }
+    for (const char* kind : {"Personas", "Quests", "Scenes", "StoryLogs"}) {
+        const auto list = raws.find(kind);
+        if (list == raws.end()) continue;
+        for (DefsRaw& raw : list->second) {
+            defsFillNames(raw.json, personaLabels, raw.source + ": " + raw.json["defName"].get<std::string>(), errors);
+        }
+    }
+
     // Resolve parents, give ids to the concrete defs, apply tuning.
     for (auto& [kind, list] : raws) {
         const auto& names = rawByName[kind];
@@ -332,6 +484,25 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
         }
     }
     out.lookup_->values = std::move(tuneValues);
+    defsAddPlastic(out);
+    // A sound slot may list several cues, best first: the first one that exists is it (docs/design/sound.md).
+    for (Def& def : out.defs_) {
+        const auto visual = def.data_->json.find("visual");
+        if (visual == def.data_->json.end() || !visual->is_object()) continue;
+        const auto sound = visual->find("sound");
+        if (sound == visual->end() || !sound->is_object()) continue;
+        for (Json& slot : *sound) {
+            if (!slot.is_array()) continue;
+            std::string first;
+            for (const Json& cue : slot) {
+                if (cue.is_string() && out.idOf("SoundCues", cue.get<std::string>()).valid()) {
+                    first = cue.get<std::string>();
+                    break;
+                }
+            }
+            slot = first;
+        }
+    }
 
     if (errors.size() != errorsBefore) {
         out = DefDatabase();
@@ -398,6 +569,7 @@ bool DefDatabase::loadDirectory(const std::string& dataRoot, DefDatabase& out, s
     const size_t before = errors.size();
     std::vector<std::string> buildErrors;
     const bool built = build(sources, tuningText, out, buildErrors);
+    out.dataRoot_ = dataRoot;
     errors.insert(errors.end(), buildErrors.begin(), buildErrors.end());
     return built && errors.size() == before;
 }

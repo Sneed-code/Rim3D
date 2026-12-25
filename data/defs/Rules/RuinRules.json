@@ -1,0 +1,1989 @@
+[
+ {
+  "defName": "RuinRules",
+  "version": 2,
+  "comment": "Data-driven rules for colony::ruins (CRASHLANDED, year 6650, Pass 2). Every number lives here; RimWorld HP and buildable defNames are kept verbatim. Keeps MapFeatures.cpp legacy ruin style as one archetype ('legacy_ruin') alongside 10 rich ruin and wreck archetypes including multi-storey shells and Thalassa outskirts tenements.",
+  "placement": {
+   "minMapSize": 256,
+   "edgeMarginM": 12,
+   "centreClearRadiusM": 45.0,
+   "minSiteSpacingM": 25.0,
+   "maxSlopeDeg": 18.0,
+   "ruinSitesPerCells": 32000,
+   "maxSitesPerMap": 14,
+   "minSitesPerMap": 4,
+   "placementAttempts": 80,
+   "cellSizeM": 1.0,
+   "storeyHeightM": 3.0,
+   "wallThicknessM": 0.25,
+   "defaultWindDirDeg": 235.0
+  },
+  "legacyMapFeatures": {
+   "wallDef": "AncientWall",
+   "wallMaxHp": 200,
+   "keepPercent": 68,
+   "minWidth": 7,
+   "maxWidth": 13,
+   "minHeight": 6,
+   "maxHeight": 10,
+   "maxRiseM": 1.5,
+   "doorGapWidth": 2,
+   "doorGapCount": 2,
+   "partitionChance": 0.5
+  },
+  "rimworldStats": {
+   "wallBaseHp": 300,
+   "ancientWallHp": 200,
+   "doorBaseHp": 160,
+   "autodoorHp": 160,
+   "columnHp": 200,
+   "barricadeHp": 300,
+   "sandbagsHp": 300,
+   "roofHp": 60,
+   "stairsHp": 200,
+   "cryptosleepCasketHp": 250,
+   "table1x2Hp": 75,
+   "table2x2Hp": 100,
+   "bedHp": 140,
+   "shelfHp": 100,
+   "batteryHp": 150,
+   "generatorHp": 100,
+   "miniTurretHp": 100,
+   "autocannonTurretHp": 380,
+   "shipChunkHp": 300,
+   "roofSupportSpanM": 6.0,
+   "stuffHpFactors": {
+    "BlocksGranite": 1.0,
+    "BlocksLimestone": 0.8,
+    "BlocksSandstone": 0.8,
+    "BlocksSlate": 0.8,
+    "BlocksMarble": 0.8,
+    "Steel": 1.0,
+    "WoodLog": 0.65
+   }
+  },
+  "eras": {
+   "pre_lattice": {
+    "label": "Ancient Stone",
+    "yearRange": [
+     2800,
+     4300
+    ],
+    "ageRange": [
+     0.76,
+     0.98
+    ],
+    "defaultMaterials": [
+     "BlocksMarble",
+     "BlocksLimestone",
+     "BlocksSandstone"
+    ],
+    "surfacePool": "temple_stone",
+    "floorSurface": "cracked_tiles",
+    "overgrowthMult": 1.45,
+    "rebarChance": 0.0,
+    "fireChance": 0.15
+   },
+   "lattice": {
+    "label": "Pre-Hush Lattice",
+    "yearRange": [
+     4300,
+     6312
+    ],
+    "ageRange": [
+     0.46,
+     0.78
+    ],
+    "defaultMaterials": [
+     "BlocksGranite",
+     "Steel",
+     "BlocksSlate"
+    ],
+    "surfacePool": "bunker_concrete",
+    "floorSurface": "cracked_tiles",
+    "overgrowthMult": 1.05,
+    "rebarChance": 0.78,
+    "fireChance": 0.42
+   },
+   "early_fray": {
+    "label": "Early Fray",
+    "yearRange": [
+     6312,
+     6580
+    ],
+    "ageRange": [
+     0.24,
+     0.62
+    ],
+    "defaultMaterials": [
+     "BlocksSandstone",
+     "Steel",
+     "WoodLog",
+     "BlocksSlate"
+    ],
+    "surfacePool": "colony_plaster",
+    "floorSurface": "cracked_tiles",
+    "overgrowthMult": 0.85,
+    "rebarChance": 0.25,
+    "fireChance": 0.55
+   },
+   "recent_reach": {
+    "label": "Recent Reach",
+    "yearRange": [
+     6580,
+     6650
+    ],
+    "ageRange": [
+     0.08,
+     0.42
+    ],
+    "defaultMaterials": [
+     "Steel",
+     "WoodLog",
+     "BlocksSandstone"
+    ],
+    "surfacePool": "industrial_metal",
+    "floorSurface": "cracked_tiles",
+    "overgrowthMult": 0.55,
+    "rebarChance": 0.18,
+    "fireChance": 0.68
+   }
+  },
+  "materials": {
+   "BlocksGranite": {
+    "wallDef": "Wall",
+    "floorDef": "StoneTile",
+    "surfaceGroup": "weathered_concrete",
+    "rubbleGroup": "rubble_concrete",
+    "decayResistance": 0.88,
+    "flammability": 0.0,
+    "hasRebar": true
+   },
+   "BlocksLimestone": {
+    "wallDef": "Wall",
+    "floorDef": "Flagstone",
+    "surfaceGroup": "mossy_stone",
+    "rubbleGroup": "rubble_masonry",
+    "decayResistance": 0.76,
+    "flammability": 0.0,
+    "hasRebar": false
+   },
+   "BlocksSandstone": {
+    "wallDef": "Wall",
+    "floorDef": "Flagstone",
+    "surfaceGroup": "broken_plaster",
+    "rubbleGroup": "rubble_masonry",
+    "decayResistance": 0.72,
+    "flammability": 0.0,
+    "hasRebar": false
+   },
+   "BlocksSlate": {
+    "wallDef": "Wall",
+    "floorDef": "StoneTile",
+    "surfaceGroup": "mossy_stone",
+    "rubbleGroup": "rubble_masonry",
+    "decayResistance": 0.78,
+    "flammability": 0.0,
+    "hasRebar": false
+   },
+   "BlocksMarble": {
+    "wallDef": "Wall",
+    "floorDef": "StoneTile",
+    "surfaceGroup": "mossy_stone",
+    "rubbleGroup": "rubble_masonry",
+    "decayResistance": 0.8,
+    "flammability": 0.0,
+    "hasRebar": false
+   },
+   "Steel": {
+    "wallDef": "Wall",
+    "floorDef": "BrokenAsphalt",
+    "surfaceGroup": "rusted_metal",
+    "rubbleGroup": "rubble_metal",
+    "decayResistance": 0.74,
+    "flammability": 0.12,
+    "hasRebar": false
+   },
+   "WoodLog": {
+    "wallDef": "Wall",
+    "floorDef": "WoodFloor",
+    "surfaceGroup": "broken_plaster",
+    "rubbleGroup": "rubble_masonry",
+    "decayResistance": 0.56,
+    "flammability": 0.85,
+    "hasRebar": false
+   }
+  },
+  "collapse": {
+   "cornerStiffnessBonus": 0.42,
+   "junctionStiffnessBonus": 0.34,
+   "columnSupportBonus": 0.25,
+   "freeEndPenalty": 0.14,
+   "isolatedPenalty": 0.75,
+   "wallRunSmoothPasses": 2,
+   "wallStepMaxDeltaM": 0.75,
+   "epicentreMinCount": 1,
+   "epicentreMaxCount": 2,
+   "epicentreRadiusMinM": 2.4,
+   "epicentreRadiusMaxM": 4.4,
+   "minStandingHeightM": 0.55,
+   "fullWallHeightM": 3.0,
+   "roofSupportMinWallHeightM": 2.75,
+   "holeSeedThresholdM": 2.8,
+   "minHpFraction": 0.18,
+   "maxHpFraction": 0.9,
+   "rubbleOutwardBiasM": 0.55,
+   "rubbleSpreadJitterM": 0.22,
+   "rubblePerFallenWallChance": 0.9,
+   "rubbleConeMinMissingM3": 0.45,
+   "rebarMinWallHeightM": 0.65,
+   "rebarMaxWallHeightM": 2.65,
+   "floorBreakNearFallenChance": 0.7,
+   "floorBreakBaseChance": 0.16,
+   "roofCollapsedSlabChance": 0.55,
+   "interiorRoofFallChance": 0.75,
+   "windowOpeningChance": 0.46,
+   "windowSillHeightM": 0.92,
+   "windowLintelHeightM": 2.18,
+   "gableEndChance": 0.9,
+   "gablePeakHeightM": 1.65
+  },
+  "multiStorey": {
+   "bunkerSecondStoreyChance": 0.85,
+   "industrialSecondStoreyChance": 0.8,
+   "tenementMinStoreys": 3,
+   "tenementMaxStoreys": 4,
+   "upperWallSurvivalFactor": 0.92,
+   "upperFloorSurviveBase": 0.64,
+   "hangingSlabChance": 0.72,
+   "brokenStairsChance": 0.9
+  },
+  "weathering": {
+   "mossMinAge": 0.16,
+   "fernMinAge": 0.28,
+   "vineMinAge": 0.36,
+   "saplingMinAge": 0.44,
+   "rootMinAge": 0.52,
+   "treeThroughFloorMinAge": 0.62,
+   "treeWallClearanceM": 1.45,
+   "northMossBonus": 0.42,
+   "rootLiftSlabTiltMinDeg": 8.0,
+   "rootLiftSlabTiltMaxDeg": 22.0,
+   "sootPlumeLengthM": 4.4,
+   "sootPlumeWidthM": 2.8,
+   "windDriftChance": 0.52,
+   "windDriftOffsetM": 0.68,
+   "puddleMinMoisture": 0.35,
+   "puddleChanceUnroofed": 0.22,
+   "puddleLiftM": 0.012,
+   "decalLiftM": 0.015,
+   "maxSootOnBurntWreck": 0.92
+  },
+  "crashSite": {
+   "trenchLengthMinM": 22.0,
+   "trenchLengthMaxM": 32.0,
+   "trenchWidthMinM": 4.6,
+   "trenchWidthMaxM": 7.0,
+   "trenchDepthMinM": 1.55,
+   "trenchDepthMaxM": 2.85,
+   "bermHeightMinM": 0.55,
+   "bermHeightMaxM": 1.15,
+   "prowMoundHeightM": 0.95,
+   "hullSectionsMin": 2,
+   "hullSectionsMax": 3,
+   "snappedTreeCountMin": 5,
+   "snappedTreeCountMax": 9,
+   "debrisCountMin": 20,
+   "debrisCountMax": 34,
+   "debrisSpreadAngleDeg": 32.0,
+   "debrisThinningExponent": 1.75,
+   "hullPitchMinDeg": 6.0,
+   "hullPitchMaxDeg": 15.0,
+   "hullRollMinDeg": 10.0,
+   "hullRollMaxDeg": 26.0,
+   "hullSinkMinM": 0.22,
+   "hullSinkMaxM": 0.48
+  },
+  "vehicleWreck": {
+   "rollMinDeg": 10.0,
+   "rollMaxDeg": 170.0,
+   "pitchMinDeg": 3.0,
+   "pitchMaxDeg": 16.0,
+   "sinkMinM": 0.06,
+   "sinkMaxM": 0.2,
+   "scorchRadiusM": 3.6,
+   "detachedTireChance": 0.65,
+   "slagCountMin": 3,
+   "slagCountMax": 7
+  },
+  "mechWreck": {
+   "sinkFractionMin": 0.16,
+   "sinkFractionMax": 0.34,
+   "pitchMinDeg": 12.0,
+   "pitchMaxDeg": 36.0,
+   "rollMinDeg": 15.0,
+   "rollMaxDeg": 58.0,
+   "impactHollowDepthM": 0.48,
+   "impactHollowRadiusM": 2.8,
+   "scorchRadiusM": 3.4,
+   "slagCountMin": 4,
+   "slagCountMax": 9
+  },
+  "battlefield": {
+   "craterClusterCountMin": 2,
+   "craterClusterCountMax": 3,
+   "craterCountMin": 7,
+   "craterCountMax": 12,
+   "craterRadiusMinM": 1.25,
+   "craterRadiusMaxM": 3.3,
+   "craterDepthMinM": 0.48,
+   "craterDepthMaxM": 1.05,
+   "trenchDepthM": 1.25,
+   "trenchBermHeightM": 0.42,
+   "trenchZigzagSegments": 4,
+   "foxholeCountMin": 2,
+   "foxholeCountMax": 4,
+   "foxholeRadiusM": 1.35,
+   "foxholeDepthM": 0.95,
+   "wireCountMin": 4,
+   "wireCountMax": 8,
+   "casingDecalCountMin": 6,
+   "casingDecalCountMax": 11,
+   "barricadeSegmentsMin": 8,
+   "barricadeSegmentsMax": 15,
+   "destroyedBunkerChance": 0.92,
+   "turretChance": 0.8,
+   "downedUnitChance": 0.92
+  },
+  "archetypes": [
+   {
+    "id": "legacy_ruin",
+    "label": "Legacy Stone Ruin",
+    "weight": 9,
+    "era": "early_fray",
+    "materials": [
+     "BlocksLimestone",
+     "BlocksSandstone",
+     "BlocksGranite"
+    ],
+    "footprintMin": [
+     7,
+     6
+    ],
+    "footprintMax": [
+     13,
+     10
+    ],
+    "maxRiseM": 1.5,
+    "lootTable": "RuinStash",
+    "lootChance": 0.45,
+    "ancientDangerChance": 0.0
+   },
+   {
+    "id": "colony_house",
+    "label": "Collapsed Colony House",
+    "weight": 14,
+    "era": "early_fray",
+    "materials": [
+     "BlocksSandstone",
+     "WoodLog",
+     "BlocksSlate"
+    ],
+    "footprintMin": [
+     10,
+     8
+    ],
+    "footprintMax": [
+     15,
+     12
+    ],
+    "maxRiseM": 1.4,
+    "lootTable": "RuinStash",
+    "lootChance": 0.72,
+    "ancientDangerChance": 0.0
+   },
+   {
+    "id": "prewar_bunker",
+    "label": "Pre-War Concrete Bunker",
+    "weight": 11,
+    "era": "lattice",
+    "materials": [
+     "BlocksGranite"
+    ],
+    "footprintMin": [
+     12,
+     10
+    ],
+    "footprintMax": [
+     16,
+     14
+    ],
+    "maxRiseM": 1.5,
+    "lootTable": "RuinStash",
+    "lootChance": 0.85,
+    "ancientDangerChance": 0.42
+   },
+   {
+    "id": "overgrown_temple",
+    "label": "Overgrown Stone Temple",
+    "weight": 10,
+    "era": "pre_lattice",
+    "materials": [
+     "BlocksMarble",
+     "BlocksLimestone",
+     "BlocksSandstone"
+    ],
+    "footprintMin": [
+     12,
+     11
+    ],
+    "footprintMax": [
+     17,
+     15
+    ],
+    "maxRiseM": 1.6,
+    "lootTable": "RuinStash",
+    "lootChance": 0.8,
+    "ancientDangerChance": 0.35
+   },
+   {
+    "id": "industrial_yard",
+    "label": "Derelict Industrial Yard",
+    "weight": 11,
+    "era": "early_fray",
+    "materials": [
+     "Steel",
+     "BlocksGranite"
+    ],
+    "footprintMin": [
+     13,
+     11
+    ],
+    "footprintMax": [
+     18,
+     15
+    ],
+    "maxRiseM": 1.6,
+    "lootTable": "SupplyCache",
+    "lootChance": 0.8,
+    "ancientDangerChance": 0.0
+   },
+   {
+    "id": "derelict_outpost",
+    "label": "Derelict Frontier Outpost",
+    "weight": 10,
+    "era": "recent_reach",
+    "materials": [
+     "Steel",
+     "BlocksSandstone",
+     "BlocksGranite"
+    ],
+    "footprintMin": [
+     11,
+     10
+    ],
+    "footprintMax": [
+     16,
+     14
+    ],
+    "maxRiseM": 1.5,
+    "lootTable": "SupplyCache",
+    "lootChance": 0.85,
+    "ancientDangerChance": 0.0
+   },
+   {
+    "id": "crash_site",
+    "label": "Crashed Shuttle / Hull Section",
+    "weight": 9,
+    "era": "recent_reach",
+    "materials": [
+     "Steel"
+    ],
+    "footprintMin": [
+     28,
+     16
+    ],
+    "footprintMax": [
+     36,
+     20
+    ],
+    "maxRiseM": 2.4,
+    "lootTable": "CargoPod",
+    "lootChance": 0.92,
+    "ancientDangerChance": 0.0
+   },
+   {
+    "id": "vehicle_wreck",
+    "label": "Burnt-Out Vehicle Wreck",
+    "weight": 8,
+    "era": "recent_reach",
+    "materials": [
+     "Steel"
+    ],
+    "footprintMin": [
+     9,
+     8
+    ],
+    "footprintMax": [
+     14,
+     11
+    ],
+    "maxRiseM": 1.8,
+    "lootTable": "RuinStash",
+    "lootChance": 0.55,
+    "ancientDangerChance": 0.0
+   },
+   {
+    "id": "mech_wreck",
+    "label": "Downed Remnant Mech",
+    "weight": 8,
+    "era": "lattice",
+    "materials": [
+     "Steel"
+    ],
+    "footprintMin": [
+     10,
+     10
+    ],
+    "footprintMax": [
+     14,
+     14
+    ],
+    "maxRiseM": 2.0,
+    "lootTable": "SupplyCache",
+    "lootChance": 0.78,
+    "ancientDangerChance": 0.0
+   },
+   {
+    "id": "battlefield_remnant",
+    "label": "Battlefield Leftovers",
+    "weight": 9,
+    "era": "recent_reach",
+    "materials": [
+     "BlocksGranite",
+     "Steel"
+    ],
+    "footprintMin": [
+     18,
+     16
+    ],
+    "footprintMax": [
+     25,
+     22
+    ],
+    "maxRiseM": 2.2,
+    "lootTable": "SupplyCache",
+    "lootChance": 0.78,
+    "ancientDangerChance": 0.0
+   },
+   {
+    "id": "tenement_shell",
+    "label": "Thalassa Outskirts Tenement Shell",
+    "weight": 9,
+    "era": "lattice",
+    "materials": [
+     "BlocksGranite",
+     "BlocksSandstone"
+    ],
+    "footprintMin": [
+     12,
+     10
+    ],
+    "footprintMax": [
+     17,
+     14
+    ],
+    "maxRiseM": 1.6,
+    "lootTable": "RuinStash",
+    "lootChance": 0.85,
+    "ancientDangerChance": 0.15
+   }
+  ]
+ },
+ {
+  "defName": "RuinProps",
+  "note": "Prop and wreck manifest for colony::ruins, mirroring assets/terrain_props.json schema. Existing game meshes keep their exact Unreal paths and use damagedMaterial ('burnt'|'damaged'|'none') so Unreal applies scorch/rust/crack shader flags without duplicating meshes. Megascans 3D assets use verified IDs from megascans_catalogue.json. New pieces ('source': 'new_piece') are documented in NEW_PIECES.md.",
+  "props": [
+   {
+    "kind": "Rubble_ConcretePile_A",
+    "index": 0,
+    "group": "rubble_concrete",
+    "source": "megascans:tgdtfg0da",
+    "downloadUrl": "local://Megascans/tgdtfg0da",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.8,
+     1.5,
+     0.65
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ConcreteRubblePile_tgdtfg0da/SM_ConcreteRubblePile"
+   },
+   {
+    "kind": "Rubble_ConcreteDebris_A",
+    "index": 1,
+    "group": "rubble_concrete",
+    "source": "megascans:vlsqei0",
+    "downloadUrl": "local://Megascans/vlsqei0",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.1,
+     0.9,
+     0.35
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ConcreteDebris_vlsqei0/SM_ConcreteDebris_A"
+   },
+   {
+    "kind": "Rubble_ConcreteDebris_B",
+    "index": 2,
+    "group": "rubble_concrete",
+    "source": "megascans:vlsscck",
+    "downloadUrl": "local://Megascans/vlsscck",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.95,
+     0.85,
+     0.3
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ConcreteDebris_vlsscck/SM_ConcreteDebris_B"
+   },
+   {
+    "kind": "Rubble_BrickDebris_A",
+    "index": 3,
+    "group": "rubble_masonry",
+    "source": "megascans:tfcnacapa",
+    "downloadUrl": "local://Megascans/tfcnacapa",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.5,
+     1.3,
+     0.45
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/BrickDebris_tfcnacapa/SM_BrickDebris"
+   },
+   {
+    "kind": "Rubble_Limestone_A",
+    "index": 4,
+    "group": "rubble_masonry",
+    "source": "megascans:ubxbejwda",
+    "downloadUrl": "local://Megascans/ubxbejwda",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.4,
+     1.2,
+     0.48
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/LimestoneRubble_ubxbejwda/SM_LimestoneRubble"
+   },
+   {
+    "kind": "Rubble_Asphalt_A",
+    "index": 5,
+    "group": "rubble_floor",
+    "source": "megascans:tlhjacuva",
+    "downloadUrl": "local://Megascans/tlhjacuva",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.2,
+     1.0,
+     0.18
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/AsphaltDebrisPack_tlhjacuva/SM_AsphaltDebris"
+   },
+   {
+    "kind": "Rubble_BrokenTiles_A",
+    "index": 6,
+    "group": "rubble_floor",
+    "source": "megascans:uczkfjdva",
+    "downloadUrl": "local://Megascans/uczkfjdva",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.95,
+     0.95,
+     0.12
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/BrokenTilesPack_uczkfjdva/SM_BrokenTiles"
+   },
+   {
+    "kind": "Rubble_ChunkGranite",
+    "index": 7,
+    "group": "rubble_masonry",
+    "source": "existing:assets/codex_art.json (ChunkGranite)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     0.65,
+     0.55,
+     0.38
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Items/ChunkGranite/SM_ChunkGranite"
+   },
+   {
+    "kind": "Rubble_ChunkLimestone",
+    "index": 8,
+    "group": "rubble_masonry",
+    "source": "existing:assets/codex_art.json (ChunkLimestone)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     0.65,
+     0.55,
+     0.38
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Items/ChunkLimestone/SM_ChunkLimestone"
+   },
+   {
+    "kind": "Rubble_ChunkSandstone",
+    "index": 9,
+    "group": "rubble_masonry",
+    "source": "existing:assets/codex_art.json (ChunkSandstone)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     0.65,
+     0.55,
+     0.38
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Items/ChunkSandstone/SM_ChunkSandstone"
+   },
+   {
+    "kind": "Rubble_ChunkSlagSteel",
+    "index": 10,
+    "group": "rubble_metal",
+    "source": "existing:assets/codex_art.json (ChunkSlagSteel)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     0.6,
+     0.5,
+     0.35
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Items/ChunkSlagSteel/SM_ChunkSlagSteel"
+   },
+   {
+    "kind": "Ruin_CorrugatedSheet_A",
+    "index": 11,
+    "group": "rubble_metal",
+    "source": "megascans:vb1kfhv",
+    "downloadUrl": "local://Megascans/vb1kfhv",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.8,
+     0.95,
+     0.08
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/CorrugatedMetalSheet_vb1kfhv/SM_CorrugatedSheet_A"
+   },
+   {
+    "kind": "Ruin_CorrugatedSheet_B",
+    "index": 12,
+    "group": "rubble_metal",
+    "source": "megascans:vb1lafx",
+    "downloadUrl": "local://Megascans/vb1lafx",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.6,
+     0.9,
+     0.08
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Megascans/3D_Assets/CorrugatedMetalSheet_vb1lafx/SM_CorrugatedSheet_B"
+   },
+   {
+    "kind": "Ruin_ConcreteBeam_A",
+    "index": 13,
+    "group": "roof_collapse",
+    "source": "megascans:ujzjee0va",
+    "downloadUrl": "local://Megascans/ujzjee0va",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     3.2,
+     0.45,
+     0.35
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ConcreteCeilingBeam_ujzjee0va/SM_ConcreteBeam"
+   },
+   {
+    "kind": "Ruin_StainedPillar_A",
+    "index": 14,
+    "group": "structural_ruin",
+    "source": "megascans:vlvnbdcdw",
+    "downloadUrl": "local://Megascans/vlvnbdcdw",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.75,
+     0.75,
+     2.4
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ModularStainedPillarKit_vlvnbdcdw/SM_StainedPillar"
+   },
+   {
+    "kind": "Ruin_BrokenBarrier_A",
+    "index": 15,
+    "group": "barricade_prop",
+    "source": "megascans:tmgobaefa",
+    "downloadUrl": "local://Megascans/tmgobaefa",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.2,
+     0.65,
+     0.95
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/BrokenConcreteBarrier_tmgobaefa/SM_BrokenBarrier"
+   },
+   {
+    "kind": "Ruin_ConcreteBarrier_A",
+    "index": 16,
+    "group": "barricade_prop",
+    "source": "megascans:sdsbo",
+    "downloadUrl": "local://Megascans/sdsbo",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.2,
+     0.6,
+     0.9
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ConcreteBarrier_sdsbo/SM_ConcreteBarrier"
+   },
+   {
+    "kind": "Ruin_BrokenBollard_A",
+    "index": 17,
+    "group": "industrial_prop",
+    "source": "megascans:sdhxp",
+    "downloadUrl": "local://Megascans/sdhxp",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.35,
+     0.35,
+     0.75
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/BrokenCementBollard_sdhxp/SM_BrokenBollard"
+   },
+   {
+    "kind": "Ind_RustyBarrel_A",
+    "index": 18,
+    "group": "industrial_prop",
+    "source": "megascans:ui1maewga",
+    "downloadUrl": "local://Megascans/ui1maewga",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.6,
+     0.6,
+     0.92
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/RustyMetalBarrel_ui1maewga/SM_RustyBarrel_A"
+   },
+   {
+    "kind": "Ind_RustyBarrel_B",
+    "index": 19,
+    "group": "industrial_prop",
+    "source": "megascans:vijnbjz",
+    "downloadUrl": "local://Megascans/vijnbjz",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.6,
+     0.6,
+     0.92
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Megascans/3D_Assets/RustyMetalBarrel_vijnbjz/SM_RustyBarrel_B"
+   },
+   {
+    "kind": "Ind_ConcretePipe_A",
+    "index": 20,
+    "group": "industrial_prop",
+    "source": "megascans:vilidaw",
+    "downloadUrl": "local://Megascans/vilidaw",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.1,
+     0.95,
+     0.95
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ConcretePipe_vilidaw/SM_ConcretePipe_A"
+   },
+   {
+    "kind": "Ind_Scaffolding_A",
+    "index": 21,
+    "group": "industrial_prop",
+    "source": "megascans:xffkaht",
+    "downloadUrl": "local://Megascans/xffkaht",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.2,
+     1.1,
+     2.0
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ScaffoldingMetal_xffkaht/SM_Scaffolding_A"
+   },
+   {
+    "kind": "Ind_PalletTarp_A",
+    "index": 22,
+    "group": "industrial_prop",
+    "source": "megascans:xiwcfassc",
+    "downloadUrl": "local://Megascans/xiwcfassc",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.3,
+     1.1,
+     0.85
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/IndustrialPalletTarp_xiwcfassc/SM_PalletTarp_A"
+   },
+   {
+    "kind": "Ind_WeatheredTire_A",
+    "index": 23,
+    "group": "vehicle_debris",
+    "source": "megascans:yc2kdcsqx",
+    "downloadUrl": "local://Megascans/yc2kdcsqx",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.72,
+     0.72,
+     0.28
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Megascans/3D_Assets/WeatheredTire_yc2kdcsqx/SM_WeatheredTire_A"
+   },
+   {
+    "kind": "Ind_IronFence_A",
+    "index": 24,
+    "group": "industrial_prop",
+    "source": "megascans:xcwofizdw",
+    "downloadUrl": "local://Megascans/xcwofizdw",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.0,
+     0.12,
+     1.85
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/ModularIronFence_xcwofizdw/SM_IronFence_A"
+   },
+   {
+    "kind": "Mil_SandbagBarrier_A",
+    "index": 25,
+    "group": "battlefield_prop",
+    "source": "megascans:yd0laif",
+    "downloadUrl": "local://Megascans/yd0laif",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.0,
+     0.75,
+     0.85
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/TrenchSandbagBarrier_yd0laif/SM_SandbagBarrier_A"
+   },
+   {
+    "kind": "Mil_SandbagTorn_A",
+    "index": 26,
+    "group": "battlefield_prop",
+    "source": "megascans:ydyqaads",
+    "downloadUrl": "local://Megascans/ydyqaads",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.7,
+     0.45,
+     0.25
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/TrenchSandbagTorn_ydyqaads/SM_SandbagTorn_A"
+   },
+   {
+    "kind": "Mil_SandbagPile_A",
+    "index": 27,
+    "group": "battlefield_prop",
+    "source": "megascans:yd0tae2",
+    "downloadUrl": "local://Megascans/yd0tae2",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.3,
+     1.1,
+     0.6
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/TrenchSandbagPile_yd0tae2/SM_SandbagPile_A"
+   },
+   {
+    "kind": "Mil_TrenchDirtCorner_A",
+    "index": 28,
+    "group": "battlefield_prop",
+    "source": "megascans:ydymfjv",
+    "downloadUrl": "local://Megascans/ydymfjv",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.2,
+     2.2,
+     1.05
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Assets/TrenchDirtCorner_ydymfjv/SM_TrenchDirtCorner_A"
+   },
+   {
+    "kind": "Mil_WoodenCrate_A",
+    "index": 29,
+    "group": "battlefield_prop",
+    "source": "megascans:wlkice0",
+    "downloadUrl": "local://Megascans/wlkice0",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.95,
+     0.65,
+     0.55
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/MilitaryCrate_wlkice0/SM_MilitaryCrate_A"
+   },
+   {
+    "kind": "Mil_WoodenCrate_B",
+    "index": 30,
+    "group": "battlefield_prop",
+    "source": "megascans:ydxseav",
+    "downloadUrl": "local://Megascans/ydxseav",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.85,
+     0.55,
+     0.45
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/MilitaryCrate_ydxseav/SM_MilitaryCrate_B"
+   },
+   {
+    "kind": "Overgrowth_TempleRoots_A",
+    "index": 31,
+    "group": "overgrowth_root",
+    "source": "megascans:tjztef0fa",
+    "downloadUrl": "local://Megascans/tjztef0fa",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.6,
+     2.1,
+     0.85
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Assets/AncientTempleJungleRoots_tjztef0fa/SM_TempleRoots_A"
+   },
+   {
+    "kind": "Overgrowth_ForestRoots_A",
+    "index": 32,
+    "group": "overgrowth_root",
+    "source": "megascans:wgxjfhr",
+    "downloadUrl": "local://Megascans/wgxjfhr",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.9,
+     1.5,
+     0.45
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Assets/MossyForestRoots_wgxjfhr/SM_ForestRoots_A"
+   },
+   {
+    "kind": "Overgrowth_Ivy_A",
+    "index": 33,
+    "group": "overgrowth_vine",
+    "source": "megascans:rkEit",
+    "downloadUrl": "local://Megascans/rkEit",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.1,
+     0.18,
+     1.6
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/EnglishIvy_rkEit/SM_EnglishIvy_A"
+   },
+   {
+    "kind": "Overgrowth_Ivy_B",
+    "index": 34,
+    "group": "overgrowth_vine",
+    "source": "megascans:xfcnebhqx",
+    "downloadUrl": "local://Megascans/xfcnebhqx",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.3,
+     0.22,
+     1.2
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/EnglishIvy_xfcnebhqx/SM_EnglishIvy_B"
+   },
+   {
+    "kind": "Overgrowth_Moss_A",
+    "index": 35,
+    "group": "overgrowth_moss",
+    "source": "existing:assets/terrain_props.json (SM_CustomMoss_01)",
+    "downloadUrl": "local://ElectricDreamsEnv",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.55,
+     0.5,
+     0.14
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_01"
+   },
+   {
+    "kind": "Overgrowth_Moss_B",
+    "index": 36,
+    "group": "overgrowth_moss",
+    "source": "megascans:sjBby",
+    "downloadUrl": "local://Megascans/sjBby",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.75,
+     0.65,
+     0.16
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Assets/IcelandicMossClusters_sjBby/SM_MossCluster_B"
+   },
+   {
+    "kind": "Overgrowth_Fern_A",
+    "index": 37,
+    "group": "overgrowth_fern",
+    "source": "existing:assets/terrain_props.json (SM_BostonFern_01)",
+    "downloadUrl": "local://ElectricDreamsEnv",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.55,
+     0.55,
+     0.38
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/BostonFern/SM_BostonFern_01"
+   },
+   {
+    "kind": "Overgrowth_Fern_B",
+    "index": 38,
+    "group": "overgrowth_fern",
+    "source": "existing:assets/terrain_props.json (SM_SilverLadyFern_01)",
+    "downloadUrl": "local://ElectricDreamsEnv",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.5,
+     0.5,
+     0.34
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/SilverLadyFern/SM_SilverLadyFern_01"
+   },
+   {
+    "kind": "Overgrowth_Tree_Oak",
+    "index": 39,
+    "group": "overgrowth_tree",
+    "source": "existing:data/defs/Things/Plants.json (Plant_TreeOak)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.8,
+     2.8,
+     5.2
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Trees/Plant_TreeOak/SM_Plant_TreeOak"
+   },
+   {
+    "kind": "Overgrowth_Tree_Cecropia",
+    "index": 40,
+    "group": "overgrowth_tree",
+    "source": "existing:data/defs/Things/Plants.json (Plant_TreeCecropia)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.6,
+     2.6,
+     5.8
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Trees/Plant_TreeCecropia/SM_Plant_TreeCecropia"
+   },
+   {
+    "kind": "Overgrowth_Tree_Palm",
+    "index": 41,
+    "group": "overgrowth_tree",
+    "source": "existing:data/defs/Things/Plants.json (Plant_TreePalm)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.4,
+     2.4,
+     6.2
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Trees/Plant_TreePalm/SM_Plant_TreePalm"
+   },
+   {
+    "kind": "Wreck_Shuttle_VTOL",
+    "index": 42,
+    "group": "wreck_aircraft",
+    "source": "existing:assets/aircraft.json (Shuttle_Flyer / Shuttle_VTOL)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     12.0,
+     6.0,
+     4.7
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Vehicles/VTOLShuttle/SM_VTOLShuttle"
+   },
+   {
+    "kind": "Wreck_Gunship_Kestrel",
+    "index": 43,
+    "group": "wreck_aircraft",
+    "source": "existing:assets/aircraft.json (Gunship_Kestrel)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     13.5,
+     11.5,
+     3.9
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Gunship_Kestrel/SM_Gunship_Kestrel"
+   },
+   {
+    "kind": "Wreck_Drone_Skyrider",
+    "index": 44,
+    "group": "wreck_aircraft",
+    "source": "existing:assets/aircraft.json (Drone_Skyrider)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.8,
+     2.4,
+     1.15
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Drone_Skyrider/SM_Drone_Skyrider"
+   },
+   {
+    "kind": "Wreck_ShipHull_Section",
+    "index": 45,
+    "group": "wreck_ship",
+    "source": "existing:assets/codex_art.json (TitleWreckHull)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     9.5,
+     5.2,
+     3.8
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/TitleWreckHull/SM_TitleWreckHull"
+   },
+   {
+    "kind": "Wreck_ShipEngine_Section",
+    "index": 46,
+    "group": "wreck_ship",
+    "source": "existing:assets/codex_art.json (TitleWreckEngine)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     4.2,
+     3.4,
+     3.0
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/TitleWreckEngine/SM_TitleWreckEngine"
+   },
+   {
+    "kind": "Wreck_ShipDebris_A",
+    "index": 47,
+    "group": "wreck_ship_debris",
+    "source": "existing:assets/codex_art.json (TitleWreckDebris)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.6,
+     1.8,
+     0.9
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/TitleWreckDebris/SM_TitleWreckDebris"
+   },
+   {
+    "kind": "Wreck_ShipChunk",
+    "index": 48,
+    "group": "wreck_ship_debris",
+    "source": "existing:assets/codex_art.json (ShipChunk)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.0,
+     2.0,
+     1.3
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/ShipChunk/SM_ShipChunk"
+   },
+   {
+    "kind": "Wreck_ShipBeam",
+    "index": 49,
+    "group": "wreck_ship_debris",
+    "source": "existing:data/defs/Things/ShipParts.json (ShipStructuralBeam)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.0,
+     6.0,
+     1.8
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/ShipStructuralBeam/SM_ShipStructuralBeam"
+   },
+   {
+    "kind": "Wreck_LandingPod",
+    "index": 50,
+    "group": "wreck_ship_debris",
+    "source": "existing:data/defs/Things/CrashLanding.json (DamagedPod / LandingPod)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.0,
+     4.0,
+     1.9
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/LandingPod/SM_LandingPod"
+   },
+   {
+    "kind": "Wreck_CargoPod_Medium",
+    "index": 51,
+    "group": "wreck_ship_debris",
+    "source": "existing:assets/codex_art.json (CargoPodMedium)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     1.2,
+     1.2,
+     1.6
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/CargoPodMedium/SM_CargoPodMedium"
+   },
+   {
+    "kind": "Wreck_Vehicle_Technical",
+    "index": 52,
+    "group": "wreck_vehicle",
+    "source": "existing:assets/aircraft.json (Vehicle_Technical)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     5.1,
+     2.0,
+     2.7
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Vehicle_Technical/SM_Vehicle_Technical"
+   },
+   {
+    "kind": "Wreck_Vehicle_Buggy",
+    "index": 53,
+    "group": "wreck_vehicle",
+    "source": "existing:assets/aircraft.json (Vehicle_Buggy)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     3.4,
+     1.9,
+     1.65
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Vehicle_Buggy/SM_Vehicle_Buggy"
+   },
+   {
+    "kind": "Wreck_Vehicle_QuadBike",
+    "index": 54,
+    "group": "wreck_vehicle",
+    "source": "existing:assets/aircraft.json (Vehicle_QuadBike)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.0,
+     1.2,
+     1.15
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Vehicle_QuadBike/SM_Vehicle_QuadBike"
+   },
+   {
+    "kind": "Wreck_Vehicle_Motorcycle",
+    "index": 55,
+    "group": "wreck_vehicle",
+    "source": "existing:assets/aircraft.json (Vehicle_Motorcycle)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.2,
+     0.85,
+     1.25
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Vehicle_Motorcycle/SM_Vehicle_Motorcycle"
+   },
+   {
+    "kind": "Wreck_Mech_Centroid",
+    "index": 56,
+    "group": "wreck_mech_heavy",
+    "source": "existing:assets/animal_art.json (Mech_Centroid / Mech_Centipede)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     3.4,
+     2.2,
+     1.9
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Animals/Mech_Centroid/SK_Mech_Centroid"
+   },
+   {
+    "kind": "Wreck_Mech_Juggernaut",
+    "index": 57,
+    "group": "wreck_mech_heavy",
+    "source": "existing:assets/animal_art.json (Mech_Juggernaut)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     3.2,
+     2.6,
+     2.8
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Animals/Mech_Juggernaut/SK_Mech_Juggernaut"
+   },
+   {
+    "kind": "Wreck_Mech_Centurion",
+    "index": 58,
+    "group": "wreck_mech_heavy",
+    "source": "existing:assets/animal_art.json (Mech_Centurion / remnant bastion)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.9,
+     2.4,
+     2.2
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Animals/Mech_Centurion/SK_Mech_Centurion"
+   },
+   {
+    "kind": "Wreck_Mech_Reaper",
+    "index": 59,
+    "group": "wreck_mech_light",
+    "source": "existing:assets/animal_art.json (Mech_Reaper / Mech_Scyther)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     1.8,
+     1.3,
+     1.9
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Animals/Mech_Reaper/SK_Mech_Reaper"
+   },
+   {
+    "kind": "Wreck_Mech_Lancer",
+    "index": 60,
+    "group": "wreck_mech_light",
+    "source": "existing:assets/animal_art.json (Mech_Lancer / remnant striker)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     1.7,
+     1.2,
+     1.95
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Animals/Mech_Lancer/SK_Mech_Lancer"
+   },
+   {
+    "kind": "Wreck_Mech_Dragoon",
+    "index": 61,
+    "group": "wreck_mech_light",
+    "source": "existing:assets/animal_art.json (Mech_Dragoon / Mech_Pikeman)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.1,
+     1.6,
+     1.6
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Animals/Mech_Dragoon/SK_Mech_Dragoon"
+   },
+   {
+    "kind": "Wreck_Mech_Disruptor",
+    "index": 62,
+    "group": "wreck_mech_light",
+    "source": "existing:assets/animal_art.json (Mech_Disruptor)",
+    "downloadUrl": "local://ColonySim",
+    "licence": "Project",
+    "sizeM": [
+     2.0,
+     1.5,
+     1.75
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Animals/Mech_Disruptor/SK_Mech_Disruptor"
+   },
+   {
+    "kind": "Ruin_RebarStub_A",
+    "index": 63,
+    "group": "rebar",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_RebarStub_A",
+    "licence": "Project",
+    "sizeM": [
+     0.45,
+     0.22,
+     0.55
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_RebarStub_A/SM_Ruin_RebarStub_A"
+   },
+   {
+    "kind": "Ruin_RebarStub_B",
+    "index": 64,
+    "group": "rebar",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_RebarStub_B",
+    "licence": "Project",
+    "sizeM": [
+     0.65,
+     0.24,
+     0.35
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_RebarStub_B/SM_Ruin_RebarStub_B"
+   },
+   {
+    "kind": "Ruin_CollapsedRoofSlab_A",
+    "index": 65,
+    "group": "roof_collapse",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_CollapsedRoofSlab_A",
+    "licence": "Project",
+    "sizeM": [
+     2.1,
+     1.8,
+     0.24
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_CollapsedRoofSlab_A/SM_Ruin_CollapsedRoofSlab_A"
+   },
+   {
+    "kind": "Ruin_CollapsedTimberRoof_A",
+    "index": 66,
+    "group": "roof_collapse",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_CollapsedTimberRoof_A",
+    "licence": "Project",
+    "sizeM": [
+     2.2,
+     1.6,
+     0.32
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_CollapsedTimberRoof_A/SM_Ruin_CollapsedTimberRoof_A"
+   },
+   {
+    "kind": "Ruin_CraterRim_A",
+    "index": 67,
+    "group": "battlefield_crater",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_CraterRim_A",
+    "licence": "Project",
+    "sizeM": [
+     4.2,
+     4.2,
+     0.45
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_CraterRim_A/SM_Ruin_CraterRim_A"
+   },
+   {
+    "kind": "Ruin_WindDrift_SandMud",
+    "index": 68,
+    "group": "wind_drift",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_WindDrift_SandMud",
+    "licence": "Project",
+    "sizeM": [
+     1.4,
+     0.9,
+     0.32
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_WindDrift_SandMud/SM_Ruin_WindDrift_SandMud"
+   },
+   {
+    "kind": "Ruin_Puddle_A",
+    "index": 69,
+    "group": "puddle",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_Puddle_A",
+    "licence": "Project",
+    "sizeM": [
+     1.5,
+     1.2,
+     0.02
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_Puddle_A/SM_Ruin_Puddle_A"
+   },
+   {
+    "kind": "Ruin_SootPatch_A",
+    "index": 70,
+    "group": "soot_decal",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_SootPatch_A",
+    "licence": "Project",
+    "sizeM": [
+     2.2,
+     1.8,
+     0.02
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_SootPatch_A/SM_Ruin_SootPatch_A"
+   },
+   {
+    "kind": "Ruin_BunkerBlastDoor_Jammed",
+    "index": 71,
+    "group": "structural_ruin",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_BunkerBlastDoor_Jammed",
+    "licence": "Project",
+    "sizeM": [
+     1.8,
+     0.32,
+     2.3
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_BunkerBlastDoor_Jammed/SM_Ruin_BunkerBlastDoor_Jammed"
+   },
+   {
+    "kind": "Ruin_TempleAltar_Broken",
+    "index": 72,
+    "group": "structural_ruin",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_TempleAltar_Broken",
+    "licence": "Project",
+    "sizeM": [
+     2.0,
+     1.2,
+     1.05
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_TempleAltar_Broken/SM_Ruin_TempleAltar_Broken"
+   },
+   {
+    "kind": "Wreck_HullRib_Twisted",
+    "index": 73,
+    "group": "wreck_ship_debris",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Wreck_HullRib_Twisted",
+    "licence": "Project",
+    "sizeM": [
+     3.6,
+     1.1,
+     2.1
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Wreck_HullRib_Twisted/SM_Wreck_HullRib_Twisted"
+   },
+   {
+    "kind": "Ruin_BrokenStairs_A",
+    "index": 74,
+    "group": "multi_storey",
+    "source": "megascans:uiznce1ga",
+    "downloadUrl": "local://Megascans/uiznce1ga",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.5,
+     3.0,
+     2.7
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/DustyConcreteStairs_uiznce1ga/SM_BrokenStairs_A"
+   },
+   {
+    "kind": "Ruin_BrokenStairs_B",
+    "index": 75,
+    "group": "multi_storey",
+    "source": "megascans:ujcgdgifa",
+    "downloadUrl": "local://Megascans/ujcgdgifa",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.4,
+     2.8,
+     2.4
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/DustyConcreteStairs_ujcgdgifa/SM_BrokenStairs_B"
+   },
+   {
+    "kind": "Wreck_SnappedTree_A",
+    "index": 76,
+    "group": "wreck_tree_damage",
+    "source": "megascans:qlEtl",
+    "downloadUrl": "local://Megascans/qlEtl",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.2,
+     1.2,
+     3.6
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Megascans/3D_Assets/DeadTree_qlEtl/SM_DeadTree_A"
+   },
+   {
+    "kind": "Wreck_SnappedPalm_A",
+    "index": 77,
+    "group": "wreck_tree_damage",
+    "source": "megascans:ue1ifg0fa",
+    "downloadUrl": "local://Megascans/ue1ifg0fa",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     0.65,
+     0.65,
+     4.0
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Megascans/3D_Assets/PalmTreeTrunk_ue1ifg0fa/SM_PalmTrunk_A"
+   },
+   {
+    "kind": "Wreck_TreeDebris_A",
+    "index": 78,
+    "group": "wreck_tree_damage",
+    "source": "megascans:vdqjfjhiw",
+    "downloadUrl": "local://Megascans/vdqjfjhiw",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.2,
+     1.3,
+     0.55
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/TreeDebrisPack_vdqjfjhiw/SM_TreeDebris_A"
+   },
+   {
+    "kind": "Overgrowth_HangingVine_A",
+    "index": 79,
+    "group": "overgrowth_vine",
+    "source": "megascans:tfwoxsh",
+    "downloadUrl": "local://Megascans/tfwoxsh",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.2,
+     0.24,
+     2.3
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/HangingVine_tfwoxsh/SM_HangingVine_A"
+   },
+   {
+    "kind": "Overgrowth_GreenVine_A",
+    "index": 80,
+    "group": "overgrowth_vine",
+    "source": "megascans:shkckqo",
+    "downloadUrl": "local://Megascans/shkckqo",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.3,
+     0.22,
+     2.0
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/GreenVine_shkckqo/SM_GreenVine_A"
+   },
+   {
+    "kind": "Overgrowth_Sapling_Palm_A",
+    "index": 81,
+    "group": "overgrowth_sapling",
+    "source": "megascans:ukgkcilia",
+    "downloadUrl": "local://Megascans/ukgkcilia",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.6,
+     1.6,
+     2.9
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/AlexandraPalm_ukgkcilia/SM_AlexandraPalm_A"
+   },
+   {
+    "kind": "Overgrowth_Sapling_Palm_B",
+    "index": 82,
+    "group": "overgrowth_sapling",
+    "source": "megascans:rkqjj",
+    "downloadUrl": "local://Megascans/rkqjj",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.8,
+     1.8,
+     3.2
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Megascans/3D_Plants/TropicalPalm_rkqjj/SM_TropicalPalm_A"
+   },
+   {
+    "kind": "Mil_SandbagWallTorn_A",
+    "index": 83,
+    "group": "battlefield_prop",
+    "source": "megascans:ydxmafp",
+    "downloadUrl": "local://Megascans/ydxmafp",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.0,
+     0.72,
+     0.88
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/TrenchSandbagWallTorn_ydxmafp/SM_SandbagWallTorn_A"
+   },
+   {
+    "kind": "Mil_SandbagCorner_A",
+    "index": 84,
+    "group": "battlefield_prop",
+    "source": "megascans:yd0kbfl",
+    "downloadUrl": "local://Megascans/yd0kbfl",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     1.5,
+     1.5,
+     0.85
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/TrenchSandbagSquare_yd0kbfl/SM_SandbagSquare_A"
+   },
+   {
+    "kind": "Ruin_RoofTimberPlank_A",
+    "index": 85,
+    "group": "roof_collapse",
+    "source": "megascans:tezvbcuda",
+    "downloadUrl": "local://Megascans/tezvbcuda",
+    "licence": "Fab Standard Personal",
+    "sizeM": [
+     2.6,
+     0.35,
+     0.14
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Megascans/3D_Assets/WoodenPalletPlank_tezvbcuda/SM_WoodPlank_A"
+   },
+   {
+    "kind": "Ruin_HangingSlab_Rebar",
+    "index": 86,
+    "group": "multi_storey",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_HangingSlab_Rebar",
+    "licence": "Project",
+    "sizeM": [
+     2.5,
+     2.1,
+     0.28
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_HangingSlab_Rebar/SM_Ruin_HangingSlab_Rebar"
+   },
+   {
+    "kind": "Ruin_GableTriangle_A",
+    "index": 87,
+    "group": "structural_ruin",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_GableTriangle_A",
+    "licence": "Project",
+    "sizeM": [
+     4.0,
+     0.3,
+     1.65
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_GableTriangle_A/SM_Ruin_GableTriangle_A"
+   },
+   {
+    "kind": "Mil_BarbedWire_Coil",
+    "index": 88,
+    "group": "battlefield_wire",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Mil_BarbedWire_Coil",
+    "licence": "Project",
+    "sizeM": [
+     2.4,
+     0.95,
+     0.85
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Mil_BarbedWire_Coil/SM_Mil_BarbedWire_Coil"
+   },
+   {
+    "kind": "Mil_SpentCasings_Decal",
+    "index": 89,
+    "group": "battlefield_decal",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Mil_SpentCasings_Decal",
+    "licence": "Project",
+    "sizeM": [
+     1.4,
+     1.4,
+     0.02
+    ],
+    "damagedMaterial": "none",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Mil_SpentCasings_Decal/SM_Mil_SpentCasings_Decal"
+   },
+   {
+    "kind": "Ruin_RubbleCone_A",
+    "index": 90,
+    "group": "rubble_cone",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Ruin_RubbleCone_A",
+    "licence": "Project",
+    "sizeM": [
+     2.2,
+     2.0,
+     1.05
+    ],
+    "damagedMaterial": "damaged",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Ruin_RubbleCone_A/SM_Ruin_RubbleCone_A"
+   },
+   {
+    "kind": "Wreck_FuselageSection_Mid",
+    "index": 91,
+    "group": "wreck_ship",
+    "source": "new_piece",
+    "downloadUrl": "todo://NEW_PIECES.md#Wreck_FuselageSection_Mid",
+    "licence": "Project",
+    "sizeM": [
+     5.4,
+     3.6,
+     2.4
+    ],
+    "damagedMaterial": "burnt",
+    "meshPath": "/Game/Rim3D/Generated/Ruins/Wreck_FuselageSection_Mid/SM_Wreck_FuselageSection_Mid"
+   }
+  ]
+ }
+]

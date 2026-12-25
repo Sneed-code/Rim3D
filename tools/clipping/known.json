@@ -1,0 +1,4 @@
+{
+ "Hug": {"cm": 8, "share": 0.2, "why": "different heights in a tight hug: a hand or an elbow stays pressed into the other for a few frames"},
+ "Cuddle": {"cm": 2.5, "share": 0.05, "why": "the arm behind the other's back on a sofa, small partner"}
+}

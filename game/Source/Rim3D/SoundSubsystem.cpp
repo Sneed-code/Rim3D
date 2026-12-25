@@ -30,13 +30,16 @@
 #include "SkySubsystem.h"
 #include "WeaponDrawSubsystem.h"
 
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Sound.h"
 #include "ColonySim/Soundscape.h"
@@ -139,7 +142,7 @@ namespace
 		{
 			return ESoundMix::Music;
 		}
-		if (Cue.StartsWith(TEXT("Voice_")) || Cue.StartsWith(TEXT("Pawn_")) || Cue.StartsWith(TEXT("Animal_")) || Cue == TEXT("Work_Chat"))
+		if (Cue.StartsWith(TEXT("Voice_")) || Cue.StartsWith(TEXT("Guess_")) || Cue.StartsWith(TEXT("Pawn_")) || Cue.StartsWith(TEXT("Animal_")) || Cue == TEXT("Work_Chat"))
 		{
 			return ESoundMix::Voices;
 		}
@@ -303,10 +306,23 @@ namespace
 		int32 Level = 0;
 		if (const colony::Sim* Sim = Bridge.GetSim())
 		{
+			// Down in the insect lair (docs/design/insect-lair.md).
+			if (Sim->map().hasDeepLevel() && Sim->map().lair().under(static_cast<float>(Local.X), static_cast<float>(Local.Y), static_cast<float>(Local.Z)))
+			{
+				return colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), colony::Map::kDeepLevel};
+			}
 			const float Ground = Sim->map().heightAt(static_cast<float>(Local.X), static_cast<float>(Local.Y));
-			Level = FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, colony::Map::kLevels - 1);
+			// On a floating rock (docs/design/sky-rocks.md): its own top.
+			const float TopM = Sim->map().hasSkyLevel() ? Sim->map().skyRocks().topAt(static_cast<float>(Local.X), static_cast<float>(Local.Y), static_cast<float>(Local.Z) + 1.0f) : -1.0e9f;
+			Level = static_cast<float>(Local.Z) - TopM < 4.0f ? colony::Map::kSkyLevel : FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, colony::Map::kLevels - 1);
 		}
 		return colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Level};
+	}
+
+	/** The roof over the ears: the earth when they are in the insect lair, else what stands on the ground there. */
+	colony::Roof SoundRoofOver(const colony::Map& Map, const colony::CellPos& Ear)
+	{
+		return Ear.level == colony::Map::kDeepLevel ? colony::Roof::Thick : Map.roof(colony::CellPos{Ear.x, Ear.y, 0});
 	}
 }
 
@@ -757,7 +773,8 @@ void USoundSubsystem::OnSimEvent(const colony::Event& Event)
 		const colony::Health* Health = Sim->things().registry().try_get<colony::Health>(E);
 		return !Health || !Health->dead;
 	};
-	colony::soundForEvent(*Source->GetDefs(), Event, DefOf, PendingPlays, Gender, StepAt, Alive);
+	const colony::SoundPersonOf Person = [this](colony::Entity E) { return PersonOf(E); };
+	colony::soundForEvent(*Source->GetDefs(), Event, DefOf, PendingPlays, Gender, StepAt, Alive, Person);
 }
 
 colony::SoundGender USoundSubsystem::GenderOf(colony::Entity Thing) const
@@ -787,11 +804,64 @@ colony::SoundGender USoundSubsystem::GenderOf(colony::Entity Thing) const
 	return colony::SoundGender::Unknown;
 }
 
+colony::SoundPerson USoundSubsystem::PersonOf(colony::Entity Thing) const
+{
+	colony::SoundPerson Person;
+	Person.id = SoundEntityId(Thing);
+	const USimSubsystem* Source = Bridge.Get();
+	if (!Source || !Source->GetDefs())
+	{
+		return Person;
+	}
+	const colony::Snapshot& Snap = Source->GetCurrentSnapshot();
+	if (const colony::ThingView* View = Snap.find(Thing); View && View->looks >= 0 && View->looks < static_cast<int32>(Snap.looks.size()))
+	{
+		const colony::DefId Lineage = Snap.looks[static_cast<size_t>(View->looks)].lineage;
+		if (Lineage.valid())
+		{
+			Person.lineage = Source->GetDefs()->get(Lineage).defName();
+		}
+	}
+	const colony::Sim* Sim = Source->GetSim();
+	if (Sim && Sim->things().registry().valid(Thing))
+	{
+		const colony::Colonist* Who = Sim->things().registry().try_get<colony::Colonist>(Thing);
+		Person.child = Who && Who->age < 18;
+	}
+	return Person;
+}
+
+float USoundSubsystem::VoicePitchOf(colony::Entity Thing) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	if (!Source || !Source->GetDefs())
+	{
+		return 1.0f;
+	}
+	const colony::Snapshot& Snap = Source->GetCurrentSnapshot();
+	const colony::ThingView* View = Snap.find(Thing);
+	if (!View || View->looks < 0 || View->looks >= static_cast<int32>(Snap.looks.size()))
+	{
+		return 1.0f;
+	}
+	const float Height = Snap.looks[static_cast<size_t>(View->looks)].height;
+	return colony::soundVoicePitch(*Source->GetDefs(), PersonOf(Thing).lineage, GenderOf(Thing), Height, SoundEntityId(Thing));
+}
+
 TSharedPtr<const FSoundClip> USoundSubsystem::PickClip(const FCue& Cue)
 {
 	if (Cue.Clips.Num() > 0)
 	{
-		return Cue.Clips[Random.RandHelper(Cue.Clips.Num())];
+		// Never the same take twice in a row.
+		const int32 Count = Cue.Clips.Num();
+		const bool bSkipLast = Count > 1 && Cue.LastClip >= 0 && Cue.LastClip < Count;
+		int32 Pick = Random.RandHelper(bSkipLast ? Count - 1 : Count);
+		if (bSkipLast && Pick >= Cue.LastClip)
+		{
+			++Pick;
+		}
+		Cue.LastClip = Pick;
+		return Cue.Clips[Pick];
 	}
 	const int32 Tones = GSoundTones.GetValueOnGameThread();
 	if (Tones >= 2 || (Tones >= 1 && !Cue.bLoop))
@@ -870,6 +940,25 @@ bool USoundSubsystem::PlayCue(const FString& Cue, const FVector& Location, bool 
 	return true;
 }
 
+bool USoundSubsystem::PlayBlow(const FString& Cue, const FVector& Location, float Hard, float Kg, float Share)
+{
+	const FCue* Found = FindCue(Cue);
+	if (!Found)
+	{
+		return false;
+	}
+	FSound& Sound = Sounds[AddSound(*Found, Location, false, colony::kNoEntity, 0)];
+	// A tap (10: a kilo set down hard) at a third, a drum thrown with all one's might (150) at full, never much more.
+	Sound.Gain = Share * (Hard < 10.0f ? 0.03f * FMath::Max(0.0f, Hard) : 0.3f + 0.9f * FMath::Pow(FMath::Min(1.0f, (Hard - 10.0f) / 190.0f), 0.6f));
+	const float Deeper = FMath::Clamp(FMath::Pow(25.0f / FMath::Max(0.5f, Kg), 0.08f), 0.82f, 1.22f);
+	if (Sound.Clip)
+	{
+		Sound.EndsAt += Sound.Clip->Seconds() * (1.0f / (Sound.Pitch * Deeper) - 1.0f / Sound.Pitch);
+	}
+	Sound.Pitch *= Deeper;
+	return true;
+}
+
 void USoundSubsystem::HandlePlay(const colony::SoundPlay& Play)
 {
 	USimSubsystem* Source = Bridge.Get();
@@ -883,7 +972,13 @@ void USoundSubsystem::HandlePlay(const colony::SoundPlay& Play)
 	if (Play.hasPos)
 	{
 		Location = Source->GetWorldOrigin() + FVector(Play.x * 100.0, Play.y * 100.0, Play.z * 100.0 + 50.0);
-		if (Play.z <= 0.01f && Source->GetSim())
+		const colony::Sim* Sim = Source->GetSim();
+		if (Sim && (Play.cell.level == colony::Map::kDeepLevel || Play.cell.level == colony::Map::kSkyLevel))
+		{
+			// In the insect lair or on a floating rock: a level is no height there.
+			Location.Z = Source->SimToWorld(Play.x, Play.y, Play.cell.level).Z + 50.0;
+		}
+		else if (Play.z <= 0.01f && Sim && !(Sim->map().hasDeepLevel() && Sim->map().lair().under(Play.x, Play.y, Play.z)))
 		{
 			Location.Z = Source->SimToWorld(Play.x, Play.y, 0).Z + 50.0;
 		}
@@ -1003,6 +1098,7 @@ void USoundSubsystem::UpdateWorkBeats(const colony::Snapshot& Snap)
 		if (Now >= Beat.NextAt)
 		{
 			AddSound(*Beat.Cue, At, false, View->id, 0);
+			OnWorkBeat.Broadcast(View->id);
 			Beat.NextAt = Now + Beat.Cue->RepeatS * Random.FRandRange(0.85f, 1.15f);
 		}
 	}
@@ -1079,6 +1175,7 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	// One voice per pawn: a scream cuts that pawn's hit grunt short and is never cut by one; a grunt waits out its
 	// cooldown. Nobody else's sounds are touched.
 	FPawnVoice& Voice = PawnVoices.FindOrAdd(SoundEntityId(Play.entity));
+	const int32 Mood = Play.voice == colony::SoundVoice::Effort ? 0 : Play.voice == colony::SoundVoice::Anger ? 1 : Play.voice == colony::SoundVoice::Fear ? 2 : Play.voice == colony::SoundVoice::Guard ? 3 : INDEX_NONE;
 	const bool bSpeaking = Sounds.IsValidIndex(Voice.Sound) && !Sounds[Voice.Sound].bDead && Sounds[Voice.Sound].VoiceOf == Play.entity;
 	const bool bScreaming = bSpeaking && Sounds[Voice.Sound].VoiceKind == colony::SoundVoice::Scream;
 	const TCHAR* Skip = nullptr;
@@ -1096,6 +1193,22 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	else if (Play.voice == colony::SoundVoice::Moan && bSpeaking)
 	{
 		Skip = TEXT("moan while that pawn speaks");
+	}
+	else if (Mood != INDEX_NONE)
+	{
+		// A grunt, a shout or a gasp never talks over the pawn itself, nor does a whole warband shout as one.
+		if (bSpeaking || Now - Voice.LastMoodAt[Mood] < Cue.CooldownS)
+		{
+			Skip = TEXT("mood sound while that pawn speaks or in its cooldown");
+		}
+		else if ((Mood == 1 || Mood == 2) && Now - LastMoodAnyone < 0.35)
+		{
+			Skip = TEXT("someone else just shouted or gasped");
+		}
+		else if (Random.FRand() >= Play.chance)
+		{
+			Skip = TEXT("mood sound by chance");
+		}
 	}
 	else if (bScreaming && Now - Sounds[Voice.Sound].StartedAt < SoundScreamRepeatS)
 	{
@@ -1117,6 +1230,10 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	const int32 Index = AddSound(Cue, Location, false, Play.entity, 0);
 	Sounds[Index].VoiceOf = Play.entity;
 	Sounds[Index].VoiceKind = Kind;
+	// Deeper from a big body, higher from a small one; a clip played slower also lasts longer.
+	const float OldPitch = Sounds[Index].Pitch;
+	Sounds[Index].Pitch = OldPitch * VoicePitchOf(Play.entity);
+	Sounds[Index].EndsAt += (Sounds[Index].Clip ? Sounds[Index].Clip->Seconds() : 0.0) * (1.0 / Sounds[Index].Pitch - 1.0 / OldPitch);
 	Voice.Sound = Index;  // AddSound and CutSound leave PawnVoices alone, so the reference still holds
 	Voice.SaidClip = Sounds[Index].Clip;
 	Voice.SaidFrom = Now;
@@ -1124,6 +1241,11 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	if (Kind == colony::SoundVoice::Hit)
 	{
 		Voice.LastHitAt = Now;
+	}
+	if (Mood != INDEX_NONE)
+	{
+		Voice.LastMoodAt[Mood] = Now;
+		LastMoodAnyone = Mood == 1 || Mood == 2 ? Now : LastMoodAnyone;
 	}
 }
 
@@ -1523,7 +1645,7 @@ void USoundSubsystem::UpdateEnvironment(const colony::Sim& Sim)
 	int32 Place = 0;
 	if (bEarsOnMap)
 	{
-		const colony::Roof Roof = Sim.map().roof(colony::CellPos{EarCell.x, EarCell.y, 0});
+		const colony::Roof Roof = SoundRoofOver(Sim.map(), EarCell);
 		Place = Roof == colony::Roof::Thick ? 2 : Roof == colony::Roof::Thin ? 1 : 0;
 	}
 	if (GSoundEcho.GetValueOnGameThread() == 0)
@@ -1722,6 +1844,13 @@ int32 USoundSubsystem::OcclusionAt(const FVector& Location) const
 	{
 		return 0;
 	}
+	if ((From.level == colony::Map::kDeepLevel) != (EarCell.level == colony::Map::kDeepLevel))
+	{
+		// One on the ground and one in the insect lair: through the earth, or up the tunnel when both are near its mouth.
+		const colony::CellPos Mouth = Map.lair().entrance();
+		const auto Off = [&Mouth](const colony::CellPos& C) { return FMath::Max(FMath::Abs(C.x - Mouth.x), FMath::Abs(C.y - Mouth.y)); };
+		return Off(From) < 20 && Off(EarCell) < 20 ? 1 : 3;
+	}
 	int32 Count = 0;
 	// Walls and shut doors on the line between, not the ends themselves.
 	const int32 DX = EarCell.x - From.x;
@@ -1748,7 +1877,7 @@ int32 USoundSubsystem::OcclusionAt(const FVector& Location) const
 	}
 	// Under a roof at one end and not the other: through the roof or the walls of the room.
 	const colony::CellPos EarGround{EarCell.x, EarCell.y, FMath::Min(EarCell.level, From.level)};
-	if ((Map.roof(From) != colony::Roof::None) != (Map.roof(EarGround) != colony::Roof::None))
+	if (From.level != colony::Map::kDeepLevel && (Map.roof(From) != colony::Roof::None) != (Map.roof(EarGround) != colony::Roof::None))
 	{
 		++Count;
 	}
@@ -1771,6 +1900,7 @@ const USoundSubsystem::FDefSounds& USoundSubsystem::SoundsOfDef(colony::DefId De
 		Slots.Open = UTF8_TO_TCHAR(colony::soundSlot(D, "open").c_str());
 		Slots.Close = UTF8_TO_TCHAR(colony::soundSlot(D, "close").c_str());
 		Slots.Loop = UTF8_TO_TCHAR(colony::soundSlot(D, "loop").c_str());
+		Slots.Life = UTF8_TO_TCHAR(colony::soundSlot(D, "life").c_str());
 		Slots.Idle = UTF8_TO_TCHAR(colony::soundSlot(D, "idle").c_str());
 		Slots.Step = D.kind() == "Terrain" ? FString(UTF8_TO_TCHAR(colony::soundStepCue(*Source->GetDefs(), Def).c_str())) : FString();
 		Slots.Flyby = UTF8_TO_TCHAR(colony::soundSlot(D, "flyby").c_str());
@@ -1791,7 +1921,7 @@ FString USoundSubsystem::SurfaceAt(const FVector& Location, int32 Level)
 	const colony::Map& Map = Sim.map();
 	const FVector Local = (Location - Source->GetWorldOrigin()) * 0.01;
 	colony::CellPos Cell{FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.X)), 0, Map.width() - 1),
-		FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.Y)), 0, Map.height() - 1), FMath::Clamp(Level, 0, colony::Map::kLevels - 1)};
+		FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.Y)), 0, Map.height() - 1), FMath::Clamp(Level, 0, Map.levels() - 1)};
 	while (Cell.level > 0 && Map.terrain(Cell) == colony::Terrain::Air)
 	{
 		--Cell.level;
@@ -1883,7 +2013,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 	const colony::Entity Me = ControlledPawn();
 	for (const colony::ThingView& View : Snap.things)
 	{
-		if (View.category != colony::ThingCategory::Pawn || View.dead || View.id == Me)
+		if (View.category != colony::ThingCategory::Pawn || View.dead || View.id == Me || View.riding != 0 || View.mount != colony::kNoEntity)  // a rider's feet are off the ground
 		{
 			continue;
 		}
@@ -1942,7 +2072,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 		{
 			float& Next = NextMoan.FindOrAdd(Id);
 			const FString CueName = Source.GetDefs() && View.def.valid()
-				? FString(UTF8_TO_TCHAR(colony::soundDownedVoice(Source.GetDefs()->get(View.def), GenderOf(View.id)).c_str())) : FString();
+				? FString(UTF8_TO_TCHAR(colony::soundDownedVoice(*Source.GetDefs(), Source.GetDefs()->get(View.def), GenderOf(View.id), PersonOf(View.id)).c_str())) : FString();
 			const FCue* Cue = CueName.IsEmpty() ? nullptr : FindCue(CueName);
 			if (Cue && Next <= 0.0f)
 			{
@@ -2017,7 +2147,7 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 			continue;
 		}
 		const FDefSounds& Slots = SoundsOfDef(View.def);
-		if (Slots.Open.IsEmpty() && Slots.Loop.IsEmpty())
+		if (Slots.Open.IsEmpty() && Slots.Loop.IsEmpty() && Slots.Life.IsEmpty())
 		{
 			continue;
 		}
@@ -2034,6 +2164,11 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 				PlayCue(*Cue, Location);
 			}
 			Was = View.doorOpen;
+		}
+		// What lives sounds as long as it stands (the brood mounds hum), heard only close by.
+		if (const FCue* Life = Slots.Life.IsEmpty() ? nullptr : FindCue(Slots.Life); Life && FVector::DistSquared(Location, Ears) < FMath::Square(Life->RangeM * 100.0f))
+		{
+			KeepLoop(Slots.Life, SoundKey(ESoundKey::Building, SoundEntityId(View.id)), Location, colony::kNoEntity, false, 1.0f);
 		}
 		// Machines hum while they run, fires crackle while they have fuel.
 		const bool bPowerOk = View.power == colony::PowerState::None || View.power == colony::PowerState::Powered;
@@ -2219,8 +2354,12 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 		const char* Slot = Hour >= 6 && Hour < 20 ? "day" : "night";
 		if (bEarsOnMap)
 		{
-			const colony::Roof Roof = Sim.map().roof(colony::CellPos{EarCell.x, EarCell.y, 0});
-			if (Roof == colony::Roof::Thick)
+			const colony::Roof Roof = SoundRoofOver(Sim.map(), EarCell);
+			if (EarCell.level == colony::Map::kDeepLevel)
+			{
+				Slot = "nest";
+			}
+			else if (Roof == colony::Roof::Thick)
 			{
 				Slot = "cave";
 			}
@@ -2237,6 +2376,10 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 		if (Picked.empty())
 		{
 			Picked = colony::soundSlot(*Biome, Slot);
+		}
+		if (bEarsOnMap && EarCell.level == colony::Map::kDeepLevel)
+		{
+			Picked = "Amb_Nest";  // the hive all round, the same in every land
 		}
 		Bed = UTF8_TO_TCHAR(Picked.c_str());
 	}
@@ -2473,7 +2616,7 @@ void USoundSubsystem::MixAndAssign(const USimSubsystem* Source, float Delta)
 			else if (bWeather && bEarsOnMap && Source && Source->GetSim())
 			{
 				// Rain and wind outside are muffled indoors.
-				Sound.Occlusion = Source->GetSim()->map().roof(colony::CellPos{EarCell.x, EarCell.y, 0}) != colony::Roof::None ? 2 : 0;
+				Sound.Occlusion = SoundRoofOver(Source->GetSim()->map(), EarCell) != colony::Roof::None ? 2 : 0;
 			}
 		}
 		float Distance = 1.0f;

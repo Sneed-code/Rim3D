@@ -96,7 +96,7 @@ float groundSpeedFactor(const Map& map, float x, float y, float bodyHeightM, int
 }
 
 float walkSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, float bodyHeightM, int level) {
-    const float rise = map.heightAt(x + dirX * 0.5f, y + dirY * 0.5f) - map.heightAt(x - dirX * 0.5f, y - dirY * 0.5f);
+    const float rise = map.heightAt(x + dirX * 0.5f, y + dirY * 0.5f, Map::footLevel(level)) - map.heightAt(x - dirX * 0.5f, y - dirY * 0.5f, Map::footLevel(level));
     // A swimmer floats: the bottom's slope does not slow it.
     const float depth = map.waterDepthAt(x, y, level);
     const float ground = moveGroundFactor(map, x, y, bodyHeightM, level, depth);
@@ -104,6 +104,23 @@ float walkSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, 
         return ground;
     }
     return ground * slopeSpeedFactor(rise);
+}
+
+float footingSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, float bodyHeightM, int level) {
+    const CellPos cell{std::clamp(static_cast<int>(std::floor(x)), 0, map.width() - 1),
+                       std::clamp(static_cast<int>(std::floor(y)), 0, map.height() - 1), 0};
+    if ((level != 0 && level < Map::kSkyLevel) || (level == 0 && map.hasDeck(cell))) {
+        return 1.0f;  // a built floor
+    }
+    const float step = 0.35f * std::clamp(bodyHeightM / 1.8f, 0.4f, 3.0f);
+    const float here = map.heightAt(x, y, Map::footLevel(level));
+    const float ahead = map.heightAt(x + dirX * step, y + dirY * step, Map::footLevel(level));
+    const float behind = map.heightAt(x - dirX * step, y - dirY * step, Map::footLevel(level));
+    const float left = map.heightAt(x - dirY * step, y + dirX * step, Map::footLevel(level));
+    const float right = map.heightAt(x + dirY * step, y - dirX * step, Map::footLevel(level));
+    const float bumps = (std::fabs(ahead + behind - 2.0f * here) + std::fabs(left + right - 2.0f * here)) / step;
+    const float aside = std::fabs(left - right) / (2.0f * step);
+    return 1.0f - (1.0f - kFootingLeast) * std::clamp(bumps + aside - 0.12f, 0.0f, 1.0f);
 }
 
 float walkEffort(const Map& map, float x0, float y0, float x1, float y1) {
@@ -118,9 +135,14 @@ float walkEffort(const Map& map, float x0, float y0, float x1, float y1) {
     const float ux = dx / length;
     const float uy = dy / length;
     float effort = 0.0f;
+    const FireLayer* fires = map.fireLayer();
     for (int i = 0; i < n; ++i) {
         const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(n);
         effort += ds / walkSpeedFactor(map, x0 + dx * t, y0 + dy * t, ux, uy);
+        if (fires != nullptr) {  // as the pathfinder counts it, so no straight line cuts through what the path went round
+            const CellPos c{static_cast<int>(std::floor(x0 + dx * t)), static_cast<int>(std::floor(y0 + dy * t)), 0};
+            effort += map.inBounds(c) ? ds * fires->cost(static_cast<size_t>(map.index(c))) : 0.0f;
+        }
     }
     return effort;
 }
@@ -141,7 +163,7 @@ bool pawnFitsCells(const Map& map, float x, float y, float radius, int level) {
     const int maxY = static_cast<int>(std::floor(y + radius));
     for (int cy = minY; cy <= maxY; ++cy) {
         for (int cx = minX; cx <= maxX; ++cx) {
-            if (map.walkable(CellPos{cx, cy, level})) {
+            if (map.walkable(CellPos{cx, cy, level}) || map.mouthCell(CellPos{cx, cy, level})) {
                 continue;
             }
             // The point of the blocked cell nearest the pawn's centre must be out of reach.

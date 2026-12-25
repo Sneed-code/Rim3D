@@ -1,0 +1,21 @@
+# mks6fz-sky: the bodies and progress groups together, with floating mountains and gliders (2026-12-24)
+
+Branch `claude/project-thread-mks6fz-sky`. Holds `mks6fz-bodies` (body builds, no clipping, cloth, kin, moving eyes, flying harpies),
+`mks6fz-progress` (levels, quests, start map, railway, reloading, wires, oil), floating rocks 7hxvjo `7b036527e` and gliders
+rzdgv5 `7ba20750e` (with the patched glider, which needs the glider_pack.zip of 12-24; the factions from progress jump out of aircraft too), insects, caves and the great insect lair ud3xgp `0497669c8` (everything in the caves breaks). No PR until the coordinator says so. **Never compiled in Unreal.**
+
+Settled while joining:
+
+- **Rocks on the start map**: always there (`Homeland.json` `skyRocks`), the biggest over the south lake (`skyRockAt`), none over the landing,
+  the lair, the ship or the oil field (`SkyRockPlan`). The map's seed is the tile's, so they are the same in every new game.
+- Save section `aircraft` is version 5: 4 the fuel (oil), 5 the craft taken to work (floating rocks).
+- Game menu page 4 is "Spawn an event", page 5 the gliders.
+- Shots at somebody on a rock, a mount or a power pole all use `CombatSystem::liftOf` over `Map::footLevel`.
+- Art steps: `solid-shapes` also waits for `cave-kit-art`; the cave and lair pieces are left out of `codex-models`' kept folders.
+- `GliderCommand` is last in the `Command` list.
+
+On the PC: the packs of both groups, then `x9nzvn/harpy_pack.zip`, `t39zkd/kin_pack.zip`, `rzdgv5/glider_pack.zip`, `gcu6pv/oil-models`,
+`5avmlk/powerlines-pack`, `7wu4mf/railway-pack` (each branch's own status note says where). New smokes: `flight skyrocks gliders wires oil quests`.
+
+Insects and lair: finished models in project files `ud3xgp/insects/`; art steps `insect-shells`, `cave-kit-models`, `cave-kit-art`, `lair-kit-models`,
+`lair-kit-art`, `lair-hide-tex`, `lair-hide-art` have never run on the PC; `python tools/sound_assets.py --freesound` once. What to look at: `ud3xgp.md`.

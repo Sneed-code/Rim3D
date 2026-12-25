@@ -1,4 +1,5 @@
 #include "ColonySim/NatureEvents.h"
+#include "ColonySim/Towns.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
@@ -46,6 +47,7 @@ NatureEvents::NatureEvents(NarratorSystem& narrator, RaidSystem& raids, const De
     narrator_.setWorker("HerdMigration", [this](IncidentFiring& f) { return herd(f); });
     narrator_.setWorker("AnimalSelfTame", [this](IncidentFiring& f) { return animalJoins(f); });
     narrator_.setWorker("FarmAnimalsWanderIn", [this](IncidentFiring& f) { return farmAnimals(f); });
+    narrator_.setWorker("StrayPet", [this](IncidentFiring& f) { return strayPet(f); });
     for (const char* name : {"ColdSnap", "HeatWave", "Eclipse", "Aurora"}) {
         narrator_.setWorker(name, [this](IncidentFiring& f) { return spell(f); });
     }
@@ -65,7 +67,26 @@ CellPos NatureEvents::colonyMiddle() {
     return target;
 }
 
+// The open cell nearest to where a developer event was asked for; false when it wasn't (or there is none by there).
+static bool natureWishSpot(const Map& map, const SpawnWish* wish, CellPos& out) {
+    for (int ring = 0; wish != nullptr && wish->hasCell && ring <= 20; ++ring) {
+        for (int dy = -ring; dy <= ring; ++dy) {
+            for (int dx = -ring; dx <= ring; ++dx) {
+                const CellPos c{wish->cell.x + dx, wish->cell.y + dy, 0};
+                if (std::max(std::abs(dx), std::abs(dy)) == ring && map.inBounds(c) && map.walkable(c) && map.roof(c) == Roof::None) {
+                    out = c;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 bool NatureEvents::openSpot(double lo, double hi, CellPos& out) {
+    if (natureWishSpot(map_, raids_.wish(), out)) {
+        return true;
+    }
     const CellPos middle = colonyMiddle();
     for (int tries = 0; tries < 200; ++tries) {
         const double radius = lo + static_cast<double>(rng_.unit()) * (hi - lo);
@@ -83,6 +104,9 @@ bool NatureEvents::openSpot(double lo, double hi, CellPos& out) {
 bool NatureEvents::mapSpot(double loFraction, double hiFraction, CellPos& out) {
     // Between loFraction and hiFraction of the way from the map's middle to its edge (sneed 2026-12-03: pods "shouldn't be
     // right on the edge, generally 10-70% distance from center of map").
+    if (natureWishSpot(map_, raids_.wish(), out)) {
+        return true;
+    }
     const double cx = map_.width() * 0.5;
     const double cy = map_.height() * 0.5;
     const double half = std::min(cx, cy);
@@ -263,7 +287,7 @@ bool NatureEvents::animalJoins(IncidentFiring& f) {
     Entity best = kNoEntity;
     double bestD = 0.0;
     for (const auto [e, a, pos] : things_.registry().view<const Animal, const Position>().each()) {
-        if (!a.wild || a.temper != AnimalTemper::Calm || husbandry_.wildness(e) > maxWildness || husbandry_.wildness(e) <= 0.0 ||
+        if (!a.wild || things_.registry().all_of<TownOwned>(e) || a.temper != AnimalTemper::Calm || husbandry_.wildness(e) > maxWildness || husbandry_.wildness(e) <= 0.0 ||
             !animals_.isAdult(e) || animals_.hostile(e)) {
             continue;
         }
@@ -328,6 +352,29 @@ void NatureEvents::podWreck(const Def& def, CellPos spot) {
             return;
         }
     }
+}
+
+bool NatureEvents::strayPet(IncidentFiring& f) {
+    const Def* def = defs_.find("Incidents", f.incident);
+    const size_t kinds = def != nullptr ? def->count("pets") : 0;
+    if (kinds == 0) {
+        return false;
+    }
+    const std::string pet = def->textAt("pets", rng_.below(static_cast<uint32_t>(kinds)));
+    CellPos entry;
+    const std::vector<Entity> placed = animals_.arrive(pet, 1, 24, entry);
+    if (placed.empty() || !husbandry_.joinColony(placed.front())) {
+        f.error = "no stray could come in";
+        return false;
+    }
+    // Its home is the colony, not the map edge it came in at.
+    if (AnimalCare* care = husbandry_.careFor(placed.front())) {
+        care->home = colonyMiddle();
+    }
+    f.hasCell = true;
+    f.cell = entry;
+    f.text = "A stray " + defs_.get(things_.registry().get<Thing>(placed.front()).def).label() + " has followed the smell of cooking and joined the colony.";
+    return true;
 }
 
 bool NatureEvents::spell(IncidentFiring& f) {
@@ -433,6 +480,10 @@ bool NatureEvents::isActive(const std::string& incident) const {
         }
     }
     return false;
+}
+
+bool NatureEvents::endNow(const std::string& incident) {
+    return std::erase_if(conditions_, [&](const NatureCondition& c) { return c.incident == incident; }) > 0;
 }
 
 double NatureEvents::temperatureOffset(int64_t seconds) const {

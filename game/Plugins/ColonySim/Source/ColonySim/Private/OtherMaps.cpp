@@ -4,20 +4,35 @@
 // `AwayPawn` entity for each one away.
 #include "ColonySim/OtherMaps.h"
 
+#include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/CityGround.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Lights.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Railway.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Research.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SiteGen.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
+#include "ColonySim/Zones.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -68,8 +83,14 @@ std::string Sim::placeName(int tile) const {
         return std::string();
     }
     const WorldTile& t = world_->tile(tile);
+    if (t.settlement != kNoSettlement && tile == cityTile(*world_, *defs_)) {
+        return CityRules::read(*defs_).name;
+    }
     if (t.settlement != kNoSettlement) {
         return world_->settlements()[static_cast<size_t>(t.settlement)].name;
+    }
+    if (const char* const deck = shipDeckAt(*world_, *defs_, tile)) {
+        return ShipDeckRules::read(*defs_, deck).name;
     }
     const std::string& biome = world_->biomeName(t);
     const Def* def = defs_->find("Biomes", biome);
@@ -83,12 +104,18 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
             map = &m;
         }
     }
+    if (map != nullptr) {
+        map->sim->wakeTowns();  // somebody is about to come: it is acted out again
+    }
     if (map == nullptr) {
         // The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
         const OtherMapRules rules = OtherMapRules::read(*defs_);
         SimSettings s;
         s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
         s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
+        if (std::any_of(world_->railStops().begin(), world_->railStops().end(), [tile](const WorldRailStop& stop) { return stop.tile == tile; })) {
+            s.mapSize = std::max(s.mapSize, RailRules::read(*defs_).mapSize);  // room for the town and its station
+        }
         s.pathBudget = settings_.pathBudget;
         s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
         s.wildAnimals = settings_.wildAnimals;
@@ -97,6 +124,21 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         s.world.visit = true;
         s.startSecond = time_.seconds;
         s.dayMinutes = time_.dayMinutes;
+        if (tile == cityTile(*world_, *defs_)) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
+            s.mapSize = CityRules::read(*defs_).mapSize;
+            s.flatMap = true;
+            s.wildAnimals = 0;
+        }
+        const char* const aboard = shipDeckAt(*world_, *defs_, tile);
+        if (aboard != nullptr) {  // a ship's inside (ShipDeck.h)
+            s.mapSize = shipDeckMapSize(*defs_, aboard);
+            s.flatMap = true;
+            s.wildAnimals = 0;
+            if (s.mapSize == 0) {
+                error = "the ship's deck plan can't be read";
+                return nullptr;
+            }
+        }
         auto sim = std::make_unique<Sim>(s, defs_);
         if (!sim->setupErrors().empty() || sim->site() == nullptr) {
             error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
@@ -104,13 +146,24 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->trade_->setEconomy(economy_.get(), tile);
+        sim->convoys_->setEconomy(economy_.get(), sim->world_.get(), tile, false);
+        sim->caller_->setOwner(caller_.get());
         sim->allies_->setOwner(allies_.get());
-        sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
+        sim->wildlife_->setOwner(wildlife_.get());  // the country's animals: fewer herds where the colony has hunted
+        sim->animals_->thinToWildlife();
+        sim->shareStarshipDeck(*this);
+        sim->shareThreat(*this);
+        sim->shareStory(*this);
         sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
         sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
-        buildAskedSites(tile, *sim);
+        if (aboard != nullptr) {
+            sim->furnishShipDeck();
+        } else {
+            buildAskedSites(tile, *sim);
+        }
         otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
         map = &otherMaps_.back();
         Event made;
@@ -121,6 +174,69 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         events_.push_back(std::move(made));
     }
     return map;
+}
+
+// The starship is the colony's wherever it stands, and its inside thinks with the colony: one tree of research, worked on at
+// either end of the ramp.
+void Sim::shareStarshipDeck(Sim& home) {
+    starshipHome_ = &home;
+    if (shipDeck_ != nullptr && shipDeck_->rules == kStarshipDeck) {
+        research_->setOwner(home.research_.get());
+    }
+}
+
+// Once, when the ship's map is made: its doors, and the people and stores aboard. All saved with the map from then on.
+void Sim::furnishShipDeck() {
+    if (shipDeck_ == nullptr) {
+        return;
+    }
+    const ShipDeckRules rules = ShipDeckRules::read(*defs_, shipDeck_->rules.c_str());
+    entt::registry& reg = things_->registry();
+    if (const DefId leaf = defs_->idOf("Things", rules.door); leaf.valid()) {
+        for (const ShipDeckDoor& d : shipDeck_->doors) {
+            const Entity door = things_->spawn(leaf, d.cell, 1, d.alongX ? Rot4::North : Rot4::East);
+            if (door == kNoEntity) {
+                continue;
+            }
+            if (const int hp = construction_->maxHitPoints(leaf, DefId{}); hp > 0) {
+                reg.emplace_or_replace<HitPoints>(door, HitPoints{hp, hp});
+            }
+            reg.emplace_or_replace<Unowned>(door);
+        }
+    }
+    std::vector<CellPos> larder;
+    for (const ShipDeckThing& f : shipDeck_->furniture) {  // the colony's from the start
+        const DefId def = defs_->idOf("Things", f.def);
+        const Entity thing = def.valid() ? things_->spawn(def, f.cell, 1, f.face) : kNoEntity;
+        if (thing == kNoEntity) {
+            continue;
+        }
+        if (const int hp = construction_->maxHitPoints(def, DefId{}); hp > 0) {
+            reg.emplace_or_replace<HitPoints>(thing, HitPoints{hp, hp});
+        }
+        if (defs_->get(def).flag("building.hopper")) {
+            larder.push_back(f.cell);
+        }
+    }
+    if (!larder.empty()) {  // raw food goes to the paste machine's larder by itself
+        std::sort(larder.begin(), larder.end(), [](CellPos a, CellPos b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });  // a zone's own order
+        const ZoneId zone = zones_->createStockpile(larder, StoragePriority::Important);
+        for (const DefId id : defs_->idsOfKind("Things")) {
+            const Def& def = defs_->get(id);
+            if (zone != kNoZone && def.text("category") == "Item" && !jobs_->pasteTakes(id)) {
+                zones_->setAllowed(zone, id, false);
+            }
+        }
+    }
+    if (const Def* kind = SiteSystem::kindDef(*defs_, rules.kind); kind != nullptr) {
+        SiteAsk ask;
+        ask.kind = rules.kind;
+        ask.guards = kind->text("guards");
+        ask.points = rules.points;
+        sites_->settle(shipDeckSite(*shipDeck_, map_), ask, splitMix64(settings_.seed ^ 0x6465636BULL));
+    }
+    rooms_->update();
+    lights_->update();
 }
 
 bool Sim::visitMap(int caravanId, std::string& error) {
@@ -213,12 +329,30 @@ bool Sim::formOnMap(int tile, const std::vector<Entity>& pawns, const std::vecto
 void Sim::stepOtherMaps() {
     dropDevMaps();
     for (OtherMap& m : otherMaps_) {
+        if (m.sim->stepAsleep(time_.tick)) {
+            continue;  // a town nobody of the colony is at goes on as numbers alone (SimTownLife.cpp)
+        }
         m.sim->stepOnce(false, time_.tick ? 1 : 0);  // the colony's calendar: both maps keep the same time
         noteAssaults(m);  // how an attack on a settlement there goes; a taken one is razed (assault.md)
         std::vector<int> departed;
         for (const Event& e : m.sim->events()) {
             if (e.type == EventType::CaravanDeparted) {
                 departed.push_back(e.count);
+            }
+            if (e.type == EventType::PersonTraded && e.message == "sold") {
+                // The colony at home hears of it, and keeps no place for one of its own who was sold.
+                entt::registry& home = things_->registry();
+                for (const Entity kept : otherMapsAway(home)) {
+                    const AwayPawn& away = home.get<AwayPawn>(kept);
+                    if (away.tile == m.tile && away.there == e.thing) {
+                        home.destroy(kept);
+                    }
+                }
+                Event heard;
+                heard.type = EventType::PersonTraded;
+                heard.message = e.message;
+                heard.amount = e.amount;
+                events_.push_back(std::move(heard));
             }
         }
         relaySiteEvents(*m.sim);
@@ -317,7 +451,7 @@ void Sim::writeOtherMaps(std::vector<OtherMapView>& out) const {
         }
         v.caravans = static_cast<int>(m.sim->caravans().caravans().size());
         for (const Visit& visit : m.sim->trade().state().visits) {
-            if (visit.kind == VisitKind::Settlement) {
+            if (visit.kind == VisitKind::Settlement && visit.range > 0) {
                 v.faction = visit.faction;
                 v.visit = visit.id;
                 v.residents = static_cast<int>(visit.members.size());

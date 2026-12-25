@@ -1,8 +1,10 @@
 #include "ColonySim/Explosives.h"
 
+#include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Things.h"
 
@@ -37,7 +39,7 @@ struct ExplosiveModel {
     std::vector<Proj> projs;  // by Projectiles DefId value
     float missDistance = 9.0f;
     float missFactor[2] = {1.0f, 0.5f};
-    float playerMissFactor = 0.6f;
+    float playerMissFactor = 0.0f;  // the player is shown the way it goes (throwPath), so it goes that way
     int playerWarmup = 0;
     float lead[2] = {0.4f, 1.0f};
     float landingTolerance = 1.0f;
@@ -72,7 +74,7 @@ struct ExplosiveModel {
             p.damage = static_cast<float>(def.number("explosion.damage"));
             p.penetration = static_cast<float>(def.number("explosion.armorPenetration"));
             p.damageType = defs.idOf("DamageTypes", def.text("explosion.damageDef"));
-            p.valid = p.speed > 0.0f && p.radius > 0.0f && p.damage > 0.0f && p.damageType.valid();
+            p.valid = p.speed > 0.0f && p.radius > 0.0f && p.damage >= 0.0f && p.damageType.valid();  // 0: an EMP grenade hurts nobody
         }
         for (const DefId id : defs.idsOfKind("Things")) {
             const Def& def = defs.get(id);
@@ -244,7 +246,7 @@ float ExplosiveSystem::releaseHeight(Entity pawn) const {
     const Position& pos = reg.get<Position>(pawn);
     const Health* health = reg.try_get<Health>(pawn);
     const Stance stance = health != nullptr && health->downed ? Stance::Prone : reg.get<Posture>(pawn).stance;
-    return map_.heightAt(pos.x, pos.y) + std::max(0.3f, eyeHeight(stance) - model_->releaseDrop);
+    return map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + std::max(0.3f, eyeHeight(stance) - model_->releaseDrop);
 }
 
 bool ExplosiveSystem::throwing(Entity pawn) const {
@@ -348,12 +350,58 @@ void explosiveLanding(const Map& map, const Grenade& g, const TraceHit& hit, flo
             endY = hit.y - g.vy / len * 0.25f;
         }
     }
-    endZ = map.heightAt(endX, endY) + 0.04f;
+    endZ = map.heightAt(endX, endY, Map::footLevel(g.level)) + 0.04f;
 }
 
 }  // namespace
 
 // Flies a copy of the grenade until it lands. False if it never does within the flight limit.
+bool ExplosiveSystem::throwPath(Entity pawn, DefId item, float tx, float ty, ThrowPath& out) const {
+    out = ThrowPath{};
+    if (!item.valid()) {
+        item = firstItem(pawn);
+    }
+    ThrowPlan plan;
+    const ExplosiveModel::Item* model = model_->item(item);
+    if (model == nullptr || !things_.spawned(pawn)) {
+        return false;
+    }
+    const Position& pos = things_.registry().get<Position>(pawn);
+    bool inRange = true;
+    if (const float flat = explosiveDistance(pos.x, pos.y, tx, ty); flat > model->range && flat > 0.01f) {
+        // As far as the arm does, like release().
+        inRange = false;
+        tx = pos.x + (tx - pos.x) * model->range / flat;
+        ty = pos.y + (ty - pos.y) * model->range / flat;
+    }
+    if (!planThrow(pawn, item, tx, ty, plan)) {
+        return false;
+    }
+    LobFlight f;
+    f.projectile = model->projectile;
+    f.owner = pawn;
+    f.x = plan.startX;
+    f.y = plan.startY;
+    f.z = plan.startZ;
+    f.vx = plan.vx;
+    f.vy = plan.vy;
+    f.vz = plan.vz;
+    f.level = pos.level;
+    f.startCell = cellOf(pos);
+    f.most = model_->maxFlight;
+    combat_.flyLob(f, out);
+    if (!combat_.bounceRules(model->projectile).bounces()) {
+        // It stays where it comes down (beside a wall, under whoever it struck).
+        out.x = plan.landX;
+        out.y = plan.landY;
+        out.z = plan.landZ;
+        out.lands = true;
+        out.points.back() = ThrowPath::Point{out.x, out.y, out.z};
+    }
+    out.reaches = inRange && plan.reaches;
+    return true;
+}
+
 bool ExplosiveSystem::simulate(Grenade g, float& endX, float& endY, float& endZ, int& steps) const {
     const float gravity = combat_.gravity();
     for (int i = 1; i <= model_->maxFlight; ++i) {
@@ -364,7 +412,7 @@ bool ExplosiveSystem::simulate(Grenade g, float& endX, float& endY, float& endZ,
         if (!map_.inBounds(next)) {
             endX = g.x;
             endY = g.y;
-            endZ = map_.heightAt(g.x, g.y) + 0.04f;
+            endZ = map_.heightAt(g.x, g.y, Map::footLevel(g.level)) + 0.04f;
             steps = i;
             return true;
         }
@@ -411,7 +459,7 @@ bool ExplosiveSystem::planThrow(Entity pawn, DefId item, float tx, float ty, Thr
     const float flat = std::sqrt(dx * dx + dy * dy);
     const float dirX = flat > 0.01f ? dx / flat : 1.0f;
     const float dirY = flat > 0.01f ? dy / flat : 0.0f;
-    const float dz = map_.heightAt(tx, ty) + 0.04f - g.z;
+    const float dz = map_.heightAt(tx, ty, Map::footLevel(pos.level)) + 0.04f - g.z;
     const float v = proj.speed;
     const float gravity = combat_.gravity();
     const float disc = v * v * v * v - gravity * (gravity * flat * flat + 2.0f * dz * v * v);
@@ -582,7 +630,7 @@ Entity ExplosiveSystem::place(DefId projectile, float x, float y, int level, Ent
     g.thrower = thrower;
     g.x = x;
     g.y = y;
-    g.z = map_.heightAt(x, y) + 0.04f;
+    g.z = map_.heightAt(x, y, Map::footLevel(level)) + 0.04f;
     g.level = level;
     g.fuse = proj->fuse;
     g.startCell = CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), level};
@@ -609,8 +657,11 @@ void ExplosiveSystem::flyOrBlow(Entity grenade, Rng& rng) {
         }
         TraceHit hit;
         float impactSpeed = 0.0f;
+        const float wasX = g.x;
+        const float wasY = g.y;
         const BounceResult result = combat_.flyBouncing(g.x, g.y, g.z, g.vx, g.vy, g.vz, g.level, g.thrower, g.startCell,
                                                         1.0f, bounce, hit, impactSpeed);
+        g.level = map_.levelAcross(wasX, wasY, g.x, g.y, g.level);
         bool burst = result == BounceResult::Pawn || result == BounceResult::Gone;
         if (result == BounceResult::Pawn) {
             g.x = hit.x;
@@ -650,7 +701,7 @@ void ExplosiveSystem::flyOrBlow(Entity grenade, Rng& rng) {
         if (!map_.inBounds(next)) {
             ex = g.x;
             ey = g.y;
-            ez = map_.heightAt(g.x, g.y) + 0.04f;
+            ez = map_.heightAt(g.x, g.y, Map::footLevel(g.level)) + 0.04f;
             landed = true;
         } else {
             const TraceHit hit = combat_.trace(g.x, g.y, g.z, nx, ny, nz, g.level, g.thrower, g.startCell, true, nullptr, true);
@@ -663,6 +714,7 @@ void ExplosiveSystem::flyOrBlow(Entity grenade, Rng& rng) {
             }
         }
         if (!landed) {
+            g.level = map_.levelAcross(g.x, g.y, nx, ny, g.level);
             g.x = nx;
             g.y = ny;
             g.z = nz;

@@ -15,10 +15,13 @@ namespace colony { class Sim; }
  * What the places to explore are dressed with (docs/design/explore-sites.md "Dressing", docs/design/structure-kit.md): dirt,
  * puddles, broken tiles, papers and cables, the pipes on the walls, the beams, the ceilings and a crashed ship's outer skin. The sim's rules say which piece lies where (colony::dressSite); here each kind of piece is one instanced mesh
  * for all of them, so a whole laboratory is one draw call a kind, on a few shared texture sheets. Only looks: nothing collides or
- * is saved, and only the building parts (ST_*) cast shadows. Beams, ceilings and outer roofs are hidden with the roofs.
+ * is saved, and only the building parts (ST_*, and a town's TR_*, PR_*, CR_*, LR_*, RT_*, TP_*) cast shadows. Beams, ceilings and outer roofs are hidden with the roofs.
  *
  * A place is dressed when the camera comes near it and undressed when it is far away. While it is near and something was
  * built, taken down or laid on the map, its pieces are worked out again, and drawn again only if they changed.
+ *
+ * The factions' towns (docs/design/faction-towns.md) are dressed the same way by colony::dressTown: wall faces, roofs, banners,
+ * the town wall and its gate.
  *
  * Console: Sites.Dress (0 draws none).
  */

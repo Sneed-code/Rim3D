@@ -1,6 +1,5 @@
 #include "HorizonSubsystem.h"
 
-#include "Async/Async.h"
 #include "Async/ParallelFor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -14,10 +13,13 @@
 #include "ProceduralMeshComponent.h"
 
 #include "CrashIntroSubsystem.h"
+#include "FlyModeSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
+#include "WorkPool.h"
 
+#include "ColonySim/Areas.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Plants.h"
@@ -37,7 +39,7 @@ namespace
 	TAutoConsoleVariable<float> GHorizonCurvature(
 		TEXT("Horizon.Curvature"), 1.0f, TEXT("The planet's curvature as drawn: 1 real, more for a small-planet look. Read when the horizon is built."), ECVF_Default);
 	TAutoConsoleVariable<float> GHorizonTileSpan(
-		TEXT("Horizon.TileSpanKm"), 60.0f, TEXT("Kilometres between the middles of neighbouring world tiles as drawn. Read when the horizon is built."), ECVF_Default);
+		TEXT("Horizon.TileSpanKm"), 0.0f, TEXT("Kilometres between the middles of neighbouring world tiles as drawn; 0 as the sim has it (60, nearer round the home tile). Read when the horizon is built."), ECVF_Default);
 	TAutoConsoleVariable<int32> GHorizonEdgeLine(
 		TEXT("Horizon.EdgeLine"), -1, TEXT("The map's edge line: -1 in the overseer view only, 0 never, 1 always."), ECVF_Default);
 
@@ -59,6 +61,11 @@ namespace
 	constexpr int32 HorMaxTilesInFlight = 96;
 	constexpr int32 HorMaxBlocksInFlight = 12;
 	constexpr int32 HorAppliesPerFrame = 32;
+	// A camera faster than this (m/s) sees the land as from higher up: this many seconds of its way, at most this high.
+	constexpr double HorFastFromMps = 100.0;
+	constexpr double HorFastLiftSeconds = 0.2;
+	constexpr double HorFastLiftMaxM = 10000.0;
+	constexpr int32 HorLeftBehindTiles = 64;
 
 	double HorTileSize(int32 Level) { return static_cast<double>(HorTileQuads) * static_cast<double>(1 << Level); }
 
@@ -419,6 +426,8 @@ void UHorizonSubsystem::Deinitialize()
 {
 	HorizonActor = nullptr;
 	EdgeLine = nullptr;
+	WorkLine = nullptr;
+	WorkLineHalf = 0;
 	Tiles.Reset();
 	Blocks.Reset();
 	PendingTiles.Reset();
@@ -434,6 +443,8 @@ void UHorizonSubsystem::Teardown()
 	}
 	HorizonActor = nullptr;
 	EdgeLine = nullptr;
+	WorkLine = nullptr;
+	WorkLineHalf = 0;
 	Tiles.Reset();
 	Blocks.Reset();
 	PendingTiles.Reset();
@@ -445,6 +456,9 @@ void UHorizonSubsystem::Teardown()
 	bBuilt = false;
 	BuiltGeneration = -1;
 	LastRefreshCamera = FVector(1.0e12);
+	LastTickCamera = FVector(1.0e12);
+	SpeedLift = 0.0;
+	LastRefreshLift = 0.0;
 	Stats = FHorizonStats();
 }
 
@@ -457,10 +471,13 @@ void UHorizonSubsystem::Setup()
 	BuiltGeneration = Sim->GetSimGeneration();
 	BuiltOrigin = Sim->GetWorldOrigin();
 
-	colony::OuterLandSettings Settings;
-	Settings.curvatureScale = FMath::Max(GHorizonCurvature.GetValueOnGameThread(), 0.0f);
-	Settings.tileSpanM = FMath::Max(GHorizonTileSpan.GetValueOnGameThread(), 1.0f) * 1000.0;
 	const int32 Tile = Core.site() ? Core.site()->tile : -1;
+	colony::OuterLandSettings Settings = colony::outerLandSettingsFor(Core.world(), Tile, Core.defs());
+	Settings.curvatureScale = FMath::Max(GHorizonCurvature.GetValueOnGameThread(), 0.0f);
+	if (GHorizonTileSpan.GetValueOnGameThread() > 0.0f)
+	{
+		Settings.tileSpanM = FMath::Max(GHorizonTileSpan.GetValueOnGameThread(), 1.0f) * 1000.0;
+	}
 	TSharedPtr<colony::OuterLand, ESPMode::ThreadSafe> NewLand = MakeShared<colony::OuterLand, ESPMode::ThreadSafe>();
 	NewLand->setup(Core.map(), &Core.plants(), Core.world(), Tile, Core.site() ? Core.site()->mapSeed : Core.seed(), Settings);
 	Land = NewLand;
@@ -564,7 +581,7 @@ void UHorizonSubsystem::CollectTiles(const FVector& Camera, TArray<uint64>& Out)
 	const double MW = Land->mapWidth();
 	const double MH = Land->mapHeight();
 	const double Detail = FMath::Max(GHorizonDetail.GetValueOnGameThread(), 1.0f);
-	const double Up = FMath::Max(0.0, Camera.Z - Land->plainHeight());
+	const double Up = FMath::Max3(0.0, Camera.Z - Land->plainHeight(), SpeedLift);
 	TFunction<void(int32, int64, int64)> Visit = [&](int32 Level, int64 I, int64 J)
 	{
 		const double T = HorTileSize(Level);
@@ -613,7 +630,7 @@ void UHorizonSubsystem::CollectBlocks(const FVector& Camera, TArray<uint64>& Out
 {
 	Out.Reset();
 	const double Radius = GHorizonPlantRadius.GetValueOnGameThread();
-	const double Up = FMath::Max(0.0, Camera.Z - Land->plainHeight());
+	const double Up = FMath::Max3(0.0, Camera.Z - Land->plainHeight(), SpeedLift);
 	if (Radius <= 0.0 || Up > Radius || !Kinds || Kinds->IsEmpty())
 	{
 		return;
@@ -787,6 +804,7 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 {
 	const FVector Camera = CameraSim();
 	LastRefreshCamera = Camera;
+	LastRefreshLift = SpeedLift;
 	bWantRefresh = false;
 	CollectTiles(Camera, WantedTiles);
 	CollectBlocks(Camera, WantedBlocks);
@@ -854,8 +872,17 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 		int32 Level;
 		int64 I, J;
 		HorUnkey(Key, Level, I, J);
-		PendingTiles.Add(Key, Async(EAsyncExecution::ThreadPool, [L, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, Level, I, J, bTex, bWater); }));
+		PendingTiles.Add(Key, RimWork::Run([L, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, Level, I, J, bTex, bWater); }));
 	}
+	// Nearest the camera first, so a fast flight has what is under it before what is far off.
+	const auto BlockAway = [&Camera](uint64 Key)
+	{
+		int32 Flags;
+		int64 I, J;
+		HorUnkey(Key, Flags, I, J);
+		return FMath::Square((static_cast<double>(I) + 0.5) * HorBlockM - Camera.X) + FMath::Square((static_cast<double>(J) + 0.5) * HorBlockM - Camera.Y);
+	};
+	NewBlocks.Sort([&BlockAway](uint64 A, uint64 B) { return BlockAway(A) < BlockAway(B); });
 	for (const uint64 Key : NewBlocks)
 	{
 		if (PendingBlocks.Num() >= HorMaxBlocksInFlight)
@@ -868,7 +895,7 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 		HorUnkey(Key, Flags, I, J);
 		const double CX = Camera.X;
 		const double CY = Camera.Y;
-		PendingBlocks.Add(Key, Async(EAsyncExecution::ThreadPool, [L, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
+		PendingBlocks.Add(Key, RimWork::Run([L, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
 	}
 }
 
@@ -944,6 +971,83 @@ void UHorizonSubsystem::BuildEdgeLine()
 	UpdateEdgeLine();
 }
 
+void UHorizonSubsystem::BuildWorkLine()
+{
+	const USimSubsystem* Sim = Bridge.Get();
+	if (!Sim || !Sim->GetSim() || !HorizonActor || !LineMaterial)
+	{
+		return;
+	}
+	const colony::Map& Map = Sim->GetSim()->map();
+	const int32 Half = Sim->GetSim()->areas().workHalf();
+	if (Half == WorkLineHalf)
+	{
+		return;
+	}
+	WorkLineHalf = Half;
+	if (WorkLine)
+	{
+		WorkLine->DestroyComponent();
+		WorkLine = nullptr;
+	}
+	if (Half <= 0)
+	{
+		return;
+	}
+	// Dashes of a warm grey, 3 m on and 2 m off and 25 cm wide, over the ground or the rock's top.
+	TArray<FVector> Positions;
+	TArray<int32> Triangles;
+	TArray<FVector> Normals;
+	TArray<FColor> Colors;
+	const FColor Color = FLinearColor(0.5f, 0.36f, 0.14f).ToFColor(false);
+	const auto Add = [&](double X, double Y, double AcrossX, double AcrossY)
+	{
+		const float PX = static_cast<float>(FMath::Clamp(X, 0.5, Map.width() - 0.5));
+		const float PY = static_cast<float>(FMath::Clamp(Y, 0.5, Map.height() - 0.5));
+		const colony::CellPos Cell{static_cast<int>(PX), static_cast<int>(PY), 0};
+		double Z = Map.heightAt(PX, PY);
+		Z = Map.terrain(Cell) == colony::Terrain::Rock ? Z + Map.rockHeight(Cell) : Z;
+		const float Water = Map.waterSurface(Cell);
+		Z = (FMath::Max(Z, Water == Water ? static_cast<double>(Water) : Z) + 0.12) * 100.0;
+		for (const double Side : {-0.125, 0.125})
+		{
+			Positions.Add(FVector((X + AcrossX * Side) * 100.0, (Y + AcrossY * Side) * 100.0, Z));
+			Normals.Add(FVector::UpVector);
+			Colors.Add(Color);
+		}
+		return Positions.Num() - 2;
+	};
+	const double X0 = Map.width() / 2 - Half;
+	const double Y0 = Map.height() / 2 - Half;
+	const auto Side = [&](double XA, double YA, double DX, double DY)
+	{
+		for (int32 K = 0; K < Half * 2; ++K)
+		{
+			if (K % 5 >= 3)
+			{
+				continue;
+			}
+			const int32 A = Add(XA + DX * K, YA + DY * K, DY, DX);
+			const int32 B = Add(XA + DX * (K + 1), YA + DY * (K + 1), DY, DX);
+			Triangles.Append({A, B, A + 1, A + 1, B, B + 1});
+			Triangles.Append({A, A + 1, B, A + 1, B + 1, B});
+		}
+	};
+	Side(X0, Y0, 1.0, 0.0);
+	Side(X0, Y0 + Half * 2, 1.0, 0.0);
+	Side(X0, Y0, 0.0, 1.0);
+	Side(X0 + Half * 2, Y0, 0.0, 1.0);
+	WorkLine = NewObject<UProceduralMeshComponent>(HorizonActor);
+	WorkLine->SetupAttachment(HorizonActor->GetRootComponent());
+	WorkLine->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WorkLine->SetCanEverAffectNavigation(false);
+	WorkLine->SetCastShadow(false);
+	WorkLine->RegisterComponent();
+	WorkLine->CreateMeshSection(0, Positions, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+	WorkLine->SetMaterial(0, LineMaterial);
+	WorkLine->SetVisibility(bEdgeLineShown);
+}
+
 bool UHorizonSubsystem::IsEdgeLineShown() const
 {
 	return EdgeLine && bEdgeLineShown;
@@ -955,6 +1059,7 @@ void UHorizonSubsystem::UpdateEdgeLine()
 	{
 		return;
 	}
+	BuildWorkLine();
 	const int32 Mode = GHorizonEdgeLine.GetValueOnGameThread();
 	bool bWant = Mode > 0;
 	if (Mode < 0)
@@ -971,6 +1076,10 @@ void UHorizonSubsystem::UpdateEdgeLine()
 	{
 		bEdgeLineShown = bWant;
 		EdgeLine->SetVisibility(bWant);
+		if (WorkLine)
+		{
+			WorkLine->SetVisibility(bWant);
+		}
 	}
 }
 
@@ -984,6 +1093,84 @@ bool UHorizonSubsystem::GetDrawnHeight(const FVector& World, double& OutZ) const
 	const colony::OuterLandPoint Point = Land->at(P.X, P.Y);
 	OutZ = BuiltOrigin.Z + (Point.ground - Land->curvatureDrop(P.X, P.Y)) * 100.0;
 	return true;
+}
+
+// Flying fast (docs/design/fly-mode.md) the finest tiles would be behind the camera before they were made: the land is drawn
+// as if from higher up, by how far the camera gets in a fifth of a second, and sharpens again as it slows.
+void UHorizonSubsystem::UpdateSpeedLift(const FVector& Camera, float DeltaTime)
+{
+	// Only the free flight: films and craft keep the land as they were made with.
+	const bool bFast = !bHasFocus && LastTickCamera.X < 1.0e11 && UFlyModeSubsystem::IsFlying(GetWorld());
+	const double Moved = !bFast ? 0.0 : FVector::Dist(Camera, LastTickCamera);
+	LastTickCamera = Camera;
+	if (DeltaTime <= 0.0f)
+	{
+		return;
+	}
+	const double Speed = Moved / DeltaTime;
+	const double Want = FMath::Clamp((Speed - HorFastFromMps) * HorFastLiftSeconds, 0.0, HorFastLiftMaxM);
+	// Up at once, down over a moment, so a jerk of the frame rate doesn't make the land flicker between two sizes.
+	SpeedLift = Want > SpeedLift ? Want : FMath::FInterpTo(SpeedLift, Want, static_cast<double>(DeltaTime), 4.0);
+	if (SpeedLift < 1.0)
+	{
+		SpeedLift = 0.0;
+	}
+}
+
+// While tiles and blocks keep being made (a long fast flight) nothing would ever be dropped: what is far behind goes, and a
+// tile goes as soon as the coarser one that takes its place is drawn, so there is still never a hole.
+void UHorizonSubsystem::DropLeftBehind(const FVector& Camera)
+{
+	if (!PendingTiles.IsEmpty() && Tiles.Num() > WantedTiles.Num() + HorLeftBehindTiles)
+	{
+		const TSet<uint64> Want(WantedTiles);
+		TArray<uint64> Drop;
+		for (const TPair<uint64, FTile>& T : Tiles)
+		{
+			if (Want.Contains(T.Key))
+			{
+				continue;
+			}
+			int32 Level;
+			int64 I, J;
+			HorUnkey(T.Key, Level, I, J);
+			while (Level < HorMaxLevel)
+			{
+				++Level;
+				I >>= 1;
+				J >>= 1;
+				const uint64 Above = HorKey(Level, I, J);
+				if (Want.Contains(Above) && Tiles.Contains(Above))
+				{
+					Drop.Add(T.Key);
+					break;
+				}
+			}
+		}
+		for (const uint64 Key : Drop)
+		{
+			RemoveTile(Key);
+		}
+	}
+	if (!PendingBlocks.IsEmpty())
+	{
+		const double Far = GHorizonPlantRadius.GetValueOnGameThread() + 2.0 * HorBlockM;
+		TArray<uint64> Drop;
+		for (const TPair<uint64, FBlock>& B : Blocks)
+		{
+			int32 Flags;
+			int64 I, J;
+			HorUnkey(B.Key, Flags, I, J);
+			if (FMath::Abs((static_cast<double>(I) + 0.5) * HorBlockM - Camera.X) > Far || FMath::Abs((static_cast<double>(J) + 0.5) * HorBlockM - Camera.Y) > Far)
+			{
+				Drop.Add(B.Key);
+			}
+		}
+		for (const uint64 Key : Drop)
+		{
+			RemoveBlock(Key);
+		}
+	}
 }
 
 void UHorizonSubsystem::Tick(float DeltaTime)
@@ -1034,7 +1221,7 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 		{
 			TSharedPtr<FHorizonTileData, ESPMode::ThreadSafe> Data = It->Value.Get();
 			RemoveTile(It->Key);
-			if (Data)
+			if (Data && WantedTiles.Contains(It->Key))  // (not one the camera has already left behind)
 			{
 				ApplyTile(It->Key, *Data);
 			}
@@ -1048,7 +1235,7 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 		{
 			TSharedPtr<FHorizonBlockData, ESPMode::ThreadSafe> Data = It->Value.Get();
 			RemoveBlock(It->Key);
-			if (Data)
+			if (Data && WantedBlocks.Contains(It->Key))
 			{
 				ApplyBlock(It->Key, *Data);
 			}
@@ -1060,12 +1247,15 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 	// Where the camera is now: what should be drawn.
 	RefreshTimer += DeltaTime;
 	const FVector Camera = CameraSim();
-	if (bWantRefresh || (RefreshTimer > 0.2f && FVector::Dist(Camera, LastRefreshCamera) > 4.0))
+	UpdateSpeedLift(Camera, DeltaTime);
+	const bool bLiftChanged = (SpeedLift <= 0.0 && LastRefreshLift > 0.0) || FMath::Abs(SpeedLift - LastRefreshLift) > FMath::Max(10.0, LastRefreshLift * 0.25);
+	if (bWantRefresh || (RefreshTimer > 0.2f && (bLiftChanged || FVector::Dist(Camera, LastRefreshCamera) > 4.0)))
 	{
 		RefreshTimer = 0.0f;
 		Refresh(false);
 	}
 
+	DropLeftBehind(Camera);
 	// Once nothing is waiting, drop what is no longer wanted (kept till now so there is never a hole).
 	if (PendingTiles.IsEmpty())
 	{

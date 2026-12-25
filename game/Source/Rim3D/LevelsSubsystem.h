@@ -54,15 +54,20 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	/** The level the overseer looks at, 0 (the ground) to the top level. */
+	/** The level the overseer looks at, 0 (the ground) to the top storey, or the floating rocks' tops (colony::Map::kSkyLevel). */
 	int32 GetViewLevel() const { return ViewLevel; }
 	void SetViewLevel(int32 Level);
 	/** Page Up (+1) and Page Down (-1). */
-	void StepViewLevel(int32 Delta) { SetViewLevel(ViewLevel + Delta); }
+	void StepViewLevel(int32 Delta);
 	/** The highest level drawn right now: the one looked at while the overseer view is in use, every level otherwise. */
 	int32 GetTopShownLevel() const;
 	/** The same for any world: every level when there is no levels subsystem. */
 	static int32 TopShownLevel(const UWorld* World);
+	/** What clicks and tools aim at: the floating rocks' tops while the overseer looks at them, else the highest storey shown. */
+	static int32 LookedAtLevel(const UWorld* World);
+	/** Whether what is on `Level` shows with `Top` the highest storey shown: the floating rocks' tops (colony::Map::kSkyLevel,
+	 *  docs/design/sky-rocks.md) are no storey of a house and never cut away. */
+	static bool IsLevelUnderCut(int32 Level, int32 Top);
 	/** "Ground", "Level 1"... for the overseer's panel. */
 	static FString DescribeLevel(int32 Level);
 
@@ -77,7 +82,7 @@ public:
 	/** The mesh of a level's chunk (section 0 floors, 1 roofs); null if nothing was ever drawn there. */
 	UProceduralMeshComponent* GetChunkMesh(int32 Level, int32 ChunkX, int32 ChunkY) const;
 	/** Whether a level's floors are visible right now. */
-	bool IsLevelShown(int32 Level) const { return Level <= ShownTop; }
+	bool IsLevelShown(int32 Level) const { return IsLevelUnderCut(Level, ShownTop); }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

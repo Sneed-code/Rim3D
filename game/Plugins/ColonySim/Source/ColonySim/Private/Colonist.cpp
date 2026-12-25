@@ -484,16 +484,16 @@ bool generateColonist(const DefDatabase& defs, uint64_t seed, bool protagonist, 
     }
 
     // Who: gender, name, age.
-    out.female = rng.below(2) == 1;
+    out.female = rng.below(2) == 1 || options.women;
     out.firstName = colonistName(out.female ? *females : *males, rng);
     out.lastName = colonistName(*lasts, rng);
     out.nickName = colonistName(*nicks, rng);
-    const int adultAge = static_cast<int>(genRules->integer("adultAgeMin", 18));
+    const int adultAge = std::max(kAdultAge, static_cast<int>(genRules->integer("adultAgeMin", kAdultAge)));
     const ColonistCurve ageCurve = colonistCurveField(*genRules, "ageGenerationCurve");
     const double maxAge = ageCurve.points.empty() ? adultAge + 1.0 : ageCurve.points.back().first;
     out.age = std::max(adultAge, static_cast<int>(colonistDraw(ageCurve, adultAge, std::max<double>(maxAge, adultAge + 1), 64, rng)));
     if (options.age > 0) {
-        out.age = options.age;
+        out.age = std::max(kAdultAge, options.age);
     }
     if (pointMode) {
         return generatePointColonist(defs, rng, *genRules, *skillRules, options, out);

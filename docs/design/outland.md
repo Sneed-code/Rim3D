@@ -35,14 +35,18 @@ outside a layer). Saves keep such a pawn (a pawn within reach may be off the map
   things. Needs still fall.
 - **Sent out** (`OutingCommand{pawn, x, y}` with a point off the map; right click on the land out there with colonists
   selected, drafted or not): the colonist walks a path to the edge cell nearest that way, steps off the map and walks in
-  a straight line to the point, stepping round trees and deep water (turns of up to 115 degrees either side; after 8 s
-  with no way on it stops where it got to), then stands there (`OutingLeg::Waiting`). Several selected stand 1.5 m apart
+  a straight line to the point, stepping round trees and deep water (with something in the way within 2 m: the shortest
+  way round it over the cells within 6 m; else turns of up to 115 degrees either side; after 8 s with no way on it stops
+  where it got to), then stands there (`OutingLeg::Waiting`). Several selected stand 1.5 m apart
   round the spot.
 - **Called back** (`OutingCommand` with a map cell; right click on the map with them selected): it walks to the edge cell
   nearest that cell, steps onto the map and walks a path to the cell, then works again.
 - **Left out there** (the player let go of their colonist out there, or a game was loaded with someone out there; an
   `Outing` is not saved): it walks home by itself to the nearest edge cell and goes back to work.
+- **To another side of the map** it goes round the map's corners, not through them, and it goes at its own walking pace
+  (only `OutlandSystem` moves it out there; the movement system adds nothing).
 - **Hungry or tired**: an undrafted colonist standing out there walks home when food falls under 0.2 or rest under 0.15.
+- **In a mental break** out there it walks home first; the break goes on once it is back on the map.
 - Fails for a pawn that isn't a free living colonist (the player's own, riding, in a caravan or pod, in a mental break,
   downed), a point past the reach, or one nobody can stand on.
 

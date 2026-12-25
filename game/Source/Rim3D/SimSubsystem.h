@@ -30,6 +30,8 @@ struct FSimStartOptions
 	int32 Pawns = 0;
 	int32 Items = 0;
 	bool bFlatMap = false;
+	/** A great insect lair under the map (docs/design/insect-lair.md). The game's own start has one; command line: -SimLair. */
+	bool bInsectLair = false;
 	/** A Scenarios def to start, e.g. "Crashlanded": the protagonist and colonists near the middle
 	 *  of the map. Empty: none. Command line: -SimScenario=Crashlanded. */
 	FString Scenario;
@@ -46,6 +48,8 @@ struct FSimStartOptions
 	int32 WorldWidth = 0;
 	int32 WorldHeight = 0;
 	int32 WorldStartTile = -1;
+	/** How the world is made (colony::World::kPlanetGenerator...). 0: the newest; a game begun before keeps its own. */
+	int32 WorldGenerator = 0;
 	/** Real minutes a game day lasts at 1x, 48 to 120 (docs/design/day-length.md). The game's own start takes the
 	 *  player's setting (the Settings window); command line: -SimDayMinutes=<n>. */
 	int32 DayMinutes = 48;
@@ -134,6 +138,12 @@ public:
 	/** Developer travel (docs/design/dev-travel.md): the main character is on this world tile at once, under 0 home, and the
 	 *  view with it. Runs one step, paused or not. Empty when it worked, else why not, in plain words. */
 	FString DevTravel(int32 Tile);
+	/** Fast travel (docs/design/fast-travel.md): the main character is at this TravelPoint at once (0: the colony), and the view
+	 *  with it. Empty when it worked, else why not, in plain words. */
+	FString FastTravel(uint32 Point);
+	/** The developer menu's events (docs/design/dev-events.md) on the viewed map, or the colony's own. At once, paused or not.
+	 *  Empty when it worked, else why not, in plain words. */
+	FString DevEvent(colony::DevEventCommand Command, bool bOnColony);
 
 	UFUNCTION(BlueprintPure, Category = "Colony")
 	int64 GetGameSeconds() const;
@@ -276,6 +286,8 @@ private:
 	const colony::Sim* ViewedSim() const;
 	colony::Sim* ViewedSimMutable();
 	void FollowProtagonist();
+	/** Sends a command that moves the main character, runs one step and has the view follow. Why it failed, or empty. */
+	FString TravelNow(colony::Command Travel);
 	void HandleEvents();
 	/** The viewed map's state, with the colony's quests. */
 	void WriteViewedSnapshot(colony::Snapshot& Out) const;

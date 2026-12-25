@@ -31,6 +31,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+#include "SkinDetailSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
@@ -820,6 +821,7 @@ void USkySubsystem::BuildScene()
 	Sun->SetDynamicShadowDistanceMovableLight(Look.ShadowDistanceCm);
 	Sun->SetVolumetricScatteringIntensity(Look.SunVolumetricScattering);
 	Sun->bCastCloudShadows = true;
+	Sun->bTransmission = IsSkinDetailOn();  // sunlight glows red through ears and fingers (the skin's subsurface profile)
 	Sun->ContactShadowLength = Look.ContactShadowLength;
 	Sun->MarkRenderStateDirty();
 	Moon = MakeLight(0.0f, Look.MoonColor, 1, false);
@@ -1036,6 +1038,11 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 		Sun->SetVisibility(bSunUp);
 	}
 	Sun->SetCastShadows(State.SunLux > 200.0f);
+	if (const bool bThroughSkin = IsSkinDetailOn(); (Sun->bTransmission != 0) != bThroughSkin)
+	{
+		Sun->bTransmission = bThroughSkin;  // with the "New skin detail" tick
+		Sun->MarkRenderStateDirty();
+	}
 
 	Moon->SetWorldRotation((-State.ToMoon).Rotation());
 	Moon->SetIntensity(FMath::Max(State.MoonLux, 0.0001f));
@@ -1345,9 +1352,7 @@ double USkySubsystem::GroundZ(const colony::Sim& Sim, const USimSubsystem& Sourc
 	const colony::Map& Map = Sim.map();
 	const double XM = (X - Origin.X) * 0.01;
 	const double YM = (Y - Origin.Y) * 0.01;
-	const int32 CX = FMath::Clamp(FMath::FloorToInt32(XM), 0, Map.width() - 1);
-	const int32 CY = FMath::Clamp(FMath::FloorToInt32(YM), 0, Map.height() - 1);
-	return Origin.Z + static_cast<double>(Map.groundHeight(CX, CY)) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, XM, YM);
+	return Origin.Z + static_cast<double>(Map.landHeight(static_cast<float>(XM), static_cast<float>(YM))) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, XM, YM);
 }
 
 void USkySubsystem::RespawnDrop(FDrop& Drop, const colony::Sim& Sim, const USimSubsystem& Source, bool bAnywhere)

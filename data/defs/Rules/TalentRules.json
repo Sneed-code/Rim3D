@@ -3,37 +3,43 @@
     "defName": "TalentRules",
     "source": "ours",
     "xpFirstPoint": 100,
-    "xpGrowthPerPoint": 25,
-    "maxPoints": 40,
+    "xpGrowthPerPoint": 0,
+    "maxPoints": 99,
+    "hpPerLevel": 0.02,
+    "traitPointsPerLevel": 1,
+    "note": "sneed 2026-12-23: levels 1 to 100, always 100 XP a level, +2% of base hit points, 1 talent point and 1 trait point a level (trait points are only counted for now). XP comes from quests only for now: jobXp and combatXp are there for later and give nothing.",
+    "unlockedBy": "Story_ShipCore",
+    "lockedText": "You know there is more in your hands than you can reach. The ship you came on might have a record of it.",
+    "unlockNote": "sneed 2026-12-24: the quest after investigating the ship opens the talents and gives the first point, even at level 1. A game without a story has them open from the start.",
     "minFactor": 0.1,
+    "killSeconds": 6,
+    "stillSeconds": 1,
+    "hurtBelow": 0.5,
     "trees": [
-      {"name": "Cybernetics", "label": "cybernetics", "description": "The machine in you: aim, reloads, plating."},
-      {"name": "Biology", "label": "biology", "description": "The body they rebuilt: speed, strength, healing."},
-      {"name": "Psy", "label": "psy", "description": "The mind behind the wall: foresight and will."},
-      {"name": "Engineering", "label": "engineering", "description": "Weapons made to your measure: rounds, recoil, blasts."}
+      {"name": "Cybernetics", "label": "cybernetics", "description": "The machine in you: repair, sight, aim, fast guns."},
+      {"name": "Biology", "label": "biology", "description": "The body they rebuilt: leaps, speed, strength, healing."},
+      {"name": "Psy", "label": "psy", "description": "The mind behind the wall: calm, foresight, will."},
+      {"name": "Engineering", "label": "engineering", "description": "Made to your measure: work, rounds, recoil, blasts."}
     ],
-    "jobXp": {
-      "HaulToCell": 1,
-      "DeliverResources": 1,
-      "BuildFrame": 6,
-      "Deconstruct": 3,
-      "Mine": 3,
-      "CutPlant": 2,
-      "HarvestPlant": 2,
-      "DoBill": 5,
-      "Research": 12
-    },
+    "jobXp": {},
     "combatXp": {
-      "shot": 1,
-      "meleeHit": 2
+      "shot": 0,
+      "meleeHit": 0
     },
     "ours": [
       "combatXp",
       "xpFirstPoint",
       "xpGrowthPerPoint",
       "maxPoints",
+      "hpPerLevel",
+      "traitPointsPerLevel",
       "trees",
+      "unlockedBy",
+      "lockedText",
       "minFactor",
+      "killSeconds",
+      "stillSeconds",
+      "hurtBelow",
       "jobXp"
     ]
   }

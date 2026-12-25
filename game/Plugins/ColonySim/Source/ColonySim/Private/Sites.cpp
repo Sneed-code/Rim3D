@@ -21,8 +21,11 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
+#include "ColonySim/LairLife.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Loot.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Monsters.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Plants.h"
@@ -34,6 +37,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/SiteGen.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Troops.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
 
@@ -80,6 +84,42 @@ float sitesGap(const CellRect& r, float x, float y) {
 void sitesReplace(std::string& text, const std::string& what, const std::string& with) {
     for (size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + with.size())) {
         text.replace(at, what.size(), with);
+    }
+}
+
+// A machine that has been through a crash: hit all over until each part of it is down to about `share` of its strength.
+void sitesWear(HealthSystem& health, const Health& body, Entity pawn, DefId hurt, float share, Rng& rng) {
+    const int zones = static_cast<int>(health.zoneNames(pawn).size());
+    if (!hurt.valid()) {
+        return;
+    }
+    if (zones == 0) {  // a body counted part by part: a little off each in turn, until it walks at about its share of the pace
+        const float slow = std::clamp(share, 0.4f, 1.0f);
+        for (int round = 0; round < 8; ++round) {
+            for (int part = 0; part < 200 && health.hasPart(pawn, part); ++part) {
+                if (body.movingFactor <= slow || health.incapacitated(pawn)) {
+                    return;
+                }
+                if (rng.unit() < 0.5f) {
+                    health.addInjury(pawn, part, hurt, health.partMaxHitPoints(pawn, part) * 0.08f);
+                }
+            }
+        }
+        return;
+    }
+    std::vector<int> partOf(static_cast<size_t>(zones), -1);  // a part on the outside of each zone
+    for (int part = 0; part < 200 && health.hasPart(pawn, part); ++part) {
+        const int zone = health.partZone(pawn, part);
+        if (zone >= 0 && zone < zones && partOf[static_cast<size_t>(zone)] < 0) {
+            partOf[static_cast<size_t>(zone)] = part;
+        }
+    }
+    for (int zone = 0; zone < zones; ++zone) {
+        const int part = partOf[static_cast<size_t>(zone)];
+        const float target = std::clamp(share + 0.2f * (rng.unit() - 0.5f), 0.25f, 1.0f);
+        for (int hit = 0; part >= 0 && hit < 40 && health.zoneHealth(pawn, zone) > target && !health.incapacitated(pawn); ++hit) {
+            health.addInjury(pawn, part, hurt, std::max(1.0f, health.partZoneHp(pawn, part) * 0.1f));  // not a hit: its armour would stop that
+        }
     }
 }
 
@@ -195,7 +235,9 @@ void SiteSystem::placeOwn() {
         return;
     }
     const bool visit = sim_.settings_.world.visit;
-    const uint64_t seed = splitMix64(sim_.settings_.seed ^ 0x6578706C6F7265ULL);
+    // The one start map has the same place on it in every game (docs/design/start-location.md).
+    const uint64_t land = sim_.site_ && sim_.site_->home && !visit ? sim_.site_->mapSeed : sim_.settings_.seed;
+    const uint64_t seed = splitMix64(land ^ 0x6578706C6F7265ULL);
     Rng rng(seed);
     if (!visit && std::min(map.width(), map.height()) < r.homeMinMap) {
         return;
@@ -214,7 +256,7 @@ void SiteSystem::placeOwn() {
 // ---- Finding the ground ---------------------------------------------------------------------------------------------
 
 bool SiteSystem::findGround(const SitePlan& plan, const Ground& g, uint64_t seed, float minDistance, float maxDistance, int pass, CellPos& at,
-                            std::vector<CellPos>& tunnel) const {
+                            std::vector<CellPos>& tunnel, const PlanArea* own) const {
     const Map& map = sim_.map_;
     Regions& regions = sim_.map_.regions();
     const int margin = std::min(kSitesHomeEdge, (std::min(g.w, g.h) - std::max(plan.width, plan.height)) / 2);
@@ -249,7 +291,15 @@ bool SiteSystem::findGround(const SitePlan& plan, const Ground& g, uint64_t seed
             const float d = std::hypot(static_cast<float>(x) + static_cast<float>(plan.width) * 0.5f - midX,
                                        static_cast<float>(y) + static_cast<float>(plan.height) * 0.5f - midY);
             float score = rng.unit();
-            if (!visit) {
+            if (own != nullptr) {
+                // The spot the start map keeps for it: as near its middle as the ground lets it.
+                const float off = std::hypot(static_cast<float>(x) + static_cast<float>(plan.width) * 0.5f - own->x,
+                                             static_cast<float>(y) + static_cast<float>(plan.height) * 0.5f - own->y);
+                if (off > std::max(own->rx, own->ry)) {
+                    continue;
+                }
+                score = -off;
+            } else if (!visit) {
                 const float reach = std::hypot(static_cast<float>(plan.width), static_cast<float>(plan.height)) * 0.5f;
                 if (d - reach < kSitesCentreClear * (pass == 3 ? 0.6f : 1.0f)) {
                     continue;
@@ -396,6 +446,7 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
         return false;
     }
     Map& map = sim_.map_;
+    const PlanArea* own = map.plan() != nullptr ? map.plan()->holding(ask.key) : nullptr;
     Ground g;
     g.w = map.width();
     g.h = map.height();
@@ -405,7 +456,8 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
             const CellPos c{x, y, 0};
             uint8_t& k = g.kind[static_cast<size_t>(y * g.w + x)];
             if (map.buildingAt(c) != kNoEntity || map.hasDeck(c) || sim_.floors_->at(c).valid() || sim_.farming_->zoneAt(c) != kNoGrowingZone ||
-                sim_.zones_->zoneAt(c) != kNoZone) {
+                sim_.zones_->zoneAt(c) != kNoZone ||
+                (map.plan() != nullptr && map.plan()->keepClear(static_cast<float>(x), static_cast<float>(y), own))) {
                 continue;
             }
             switch (map.terrain(c)) {
@@ -481,15 +533,27 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
         return false;
     }
 
+    SitePlanWants wants;
+    for (const SiteAsk::Use& use : ask.uses) {
+        wants.uses.push_back(SitePlanWants::Use{use.id, use.thing, use.room});
+    }
+    wants.extraClues = static_cast<int>(std::count_if(ask.clues.begin(), ask.clues.end(), [](const SiteAsk::Clue& c) { return c.extra; }));
     // A few plans, the first that fits; each later pass takes worse ground.
     CellPos at;
     std::vector<CellPos> tunnel;
     SitePlan plan;
     bool found = false;
+    for (int pass = 0; own != nullptr && pass <= 3 && !found; ++pass) {
+        for (int i = 0; i < 3 && !found; ++i) {
+            const uint64_t draw = splitMix64(seed ^ (0x706C616EULL + static_cast<uint64_t>(i)));
+            plan = makeSitePlan(defs, *kind, draw, wants);
+            found = !plan.rooms.empty() && findGround(plan, g, draw, 0.0f, 1.0e9f, pass, at, tunnel, own);
+        }
+    }
     for (int pass = kind->text("layout") == "Lab" ? -1 : 0; pass <= 3 && !found; ++pass) {
         for (int i = 0; i < 3 && !found; ++i) {
             const uint64_t draw = splitMix64(seed ^ (0x706C616EULL + static_cast<uint64_t>(i)));
-            plan = makeSitePlan(defs, *kind, draw);
+            plan = makeSitePlan(defs, *kind, draw, wants);
             found = !plan.rooms.empty() && findGround(plan, g, draw, ask.minDistanceM, ask.maxDistanceM, pass, at, tunnel);
         }
     }
@@ -527,6 +591,24 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
     raise(plan, at, tunnel, *kind, seed);
     tell(state_.sites.back(), ask, plan, at, seed);
     return true;
+}
+
+const Def* SiteSystem::kindDef(const DefDatabase& defs, const std::string& kind) {
+    const Def* found = defs.find("SiteKinds", kind);
+    return found != nullptr ? found : defs.find("PlaceKinds", kind);
+}
+
+void SiteSystem::settle(const SitePlan& plan, const SiteAsk& ask, uint64_t seed) {
+    Site site;
+    site.key = ask.key;
+    site.kind = ask.kind;
+    site.seed = seed;
+    site.points = ask.points;
+    site.guards = ask.guards.empty() ? std::string(kSitesNobody) : ask.guards;
+    site.captiveSide = ask.captiveSide;
+    site.leader = ask.leader;
+    state_.sites.push_back(std::move(site));
+    tell(state_.sites.back(), ask, plan, CellPos{0, 0, 0}, seed);
 }
 
 // ---- Building it ------------------------------------------------------------------------------------------------------
@@ -662,6 +744,9 @@ void SiteSystem::raise(const SitePlan& plan, CellPos at, const std::vector<CellP
         if (made == kNoEntity) {
             continue;
         }
+        if (!p.use.empty()) {
+            state_.sites.back().uses.push_back(SiteUse{p.use, p.def, CellPos{at.x + p.cell.x, at.y + p.cell.y, 0}, p.rot, made, false});
+        }
         if (p.source && source == kNoEntity) {
             source = made;
         }
@@ -762,13 +847,22 @@ void SiteSystem::tell(Site& site, const SiteAsk& ask, const SitePlan& plan, Cell
                std::any_of(site.clues.begin(), site.clues.end(), [&](const SiteClue& o) { return o.cell == c; }) ||
                std::any_of(site.items.begin(), site.items.end(), [&](const SiteItem& o) { return o.cell == c; });
     };
+    const size_t main = static_cast<size_t>(std::count_if(ask.clues.begin(), ask.clues.end(), [](const SiteAsk::Clue& c) { return !c.extra; }));
+    size_t mains = 0;
+    size_t extras = 0;
     for (size_t i = 0; i < ask.clues.size(); ++i) {
         SiteClue clue;
         clue.id = ask.clues[i].id;
         clue.title = ask.clues[i].title;
         clue.text = ask.clues[i].text;
-        const size_t n = ask.clues.size();
-        const CellPos from = place(plan.clues[n == 1 ? spots - 1 : i * (spots - 1) / (n - 1)]);
+        CellPos from;
+        if (ask.clues[i].extra) {
+            from = place(plan.extra.empty() ? plan.clues[extras % spots] : plan.extra[extras % plan.extra.size()]);
+            ++extras;
+        } else {
+            from = place(plan.clues[main == 1 ? spots - 1 : mains * (spots - 1) / (main - 1)]);
+            ++mains;
+        }
         clue.cell = from;
         std::vector<CellPos> queue{from};
         for (size_t k = 0; k < queue.size() && k < 400; ++k) {
@@ -799,8 +893,9 @@ void SiteSystem::tell(Site& site, const SiteAsk& ask, const SitePlan& plan, Cell
 void SiteSystem::say(const char* what, const Site& site, const std::string& id, CellPos cell) {
     Event e;
     const std::string name = what;
-    e.type = name == "entered" ? EventType::SiteEntered : name == "clue" ? EventType::SiteClueRead : name == "item" ? EventType::SiteItemTaken : name == "claimed" ? EventType::SiteClaimed : EventType::SiteCleared;
-    e.def = sim_.defs_->idOf("SiteKinds", site.kind);
+    e.type = name == "entered" ? EventType::SiteEntered : name == "clue" ? EventType::SiteClueRead : name == "item" ? EventType::SiteItemTaken : name == "claimed" ? EventType::SiteClaimed : name == "used" ? EventType::SiteThingUsed : EventType::SiteCleared;
+    const Def* kind = kindDef(*sim_.defs_, site.kind);
+    e.def = kind != nullptr ? sim_.defs_->idOf(kind->kind(), site.kind) : DefId{};
     e.cell = cell;
     e.message = id.empty() ? site.key : site.key + "/" + id;
     sim_.events_.push_back(std::move(e));
@@ -871,7 +966,7 @@ void SiteSystem::stock(Site& site) {
         }
     }
     sim_.lights_->markDirty();
-    if (const Def* kind = sim_.defs_->find("SiteKinds", site.kind); kind != nullptr && !kind->text("found").empty()) {
+    if (const Def* kind = kindDef(*sim_.defs_, site.kind); kind != nullptr && !kind->text("found").empty()) {
         letter(kind->text("found"), site.entrance, static_cast<int>(LetterKind::NeutralEvent));
     }
 }
@@ -890,20 +985,36 @@ void SiteSystem::man(Site& site) {
     };
     std::vector<Choice> choices;
     const bool insects = site.guards == "Chitinid";
-    if (insects || site.guards == "Remnant") {
-        const char* list = insects ? "insects" : "machines";
-        for (size_t i = 0; i < r.def->count(list); ++i) {
-            const Def* d = defs.find("Things", r.def->textAt(list, i));
+    // A side with machines of its own (Factions `siteGuards`), and how worn they are.
+    const Def* side = defs.find("Factions", site.guards);
+    const bool ownMachines = side != nullptr && side->count("siteGuards.machines") > 0;
+    int most = std::min(r.maxGuards, static_cast<int>(site.posts.size()));
+    if (insects || site.guards == "Remnant" || ownMachines) {
+        const Def& from = ownMachines ? *side : *r.def;
+        const char* list = ownMachines ? "siteGuards.machines" : insects ? "insects" : "machines";
+        // A half-broken one is worth half.
+        const float worth = ownMachines && side->count("siteGuards.health") > 1
+                                ? static_cast<float>(side->numberAt("siteGuards.health", 0) + side->numberAt("siteGuards.health", 1)) * 0.5f
+                                : 1.0f;
+        for (size_t i = 0; i < from.count(list); ++i) {
+            const Def* d = defs.find("Things", from.textAt(list, i));
             if (d != nullptr) {
-                choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("race.combatPower", 60.0)))});
+                choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("race.combatPower", 60.0)) * worth)});
             }
         }
+        if (ownMachines) {
+            most = std::min(most, std::max(1, static_cast<int>(side->number("siteGuards.most", most))));
+        }
     } else {
-        const std::string list = "people." + site.guards;
-        for (size_t i = 0; i < r.def->count(list.c_str()); ++i) {
-            const Def* d = defs.find("PawnKinds", r.def->textAt(list.c_str(), i));
+        // The place's own garrison if its kind names one, else whoever that side sends to such places.
+        const Def* place = kindDef(defs, site.kind);
+        const bool own = place != nullptr && place->count("garrison") > 0;
+        const Def& from = own ? *place : *r.def;
+        const std::string list = own ? "garrison" : "people." + site.guards;
+        for (size_t i = 0; i < from.count(list.c_str()); ++i) {
+            const Def* d = defs.find("PawnKinds", from.textAt(list.c_str(), i));
             if (d != nullptr) {
-                choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("combatPower", 50.0)))});
+                choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("combatPower", 50.0)) * readTroops(side, d).cost)});
             }
         }
     }
@@ -911,19 +1022,27 @@ void SiteSystem::man(Site& site) {
         return;
     }
     if (site.points <= 0.0f) {
-        site.points = std::clamp(sim_.raids_->threatPoints() * r.pointsFactor, r.minPoints, r.maxPoints);
+        // One a quest asked for is a quest; the others are finds along the way.
+        site.points = site.key.empty() ? std::clamp(sim_.raids_->threatPoints() * r.pointsFactor, r.minPoints, r.maxPoints)
+                                       : std::min(sim_.raids_->questPoints(), r.maxPoints);
     }
     float left = site.points;
     Rng rng(site.seed ^ 0x6D616EULL);
-    const int most = std::min(r.maxGuards, static_cast<int>(site.posts.size()));
     while (static_cast<int>(site.guardList.size()) < most) {
         std::vector<const Choice*> can;
         const Choice* cheapest = &choices.front();
+        const Choice* dearest = nullptr;
         for (const Choice& c : choices) {
             cheapest = c.cost < cheapest->cost ? &c : cheapest;
             if (c.cost <= left) {
                 can.push_back(&c);
+                dearest = dearest == nullptr || c.cost > dearest->cost ? &c : dearest;
             }
+        }
+        // There is only room for so many: where the points would be left over, better ones come instead of more.
+        const float each = left / static_cast<float>(most - static_cast<int>(site.guardList.size()));
+        if (dearest != nullptr) {
+            std::erase_if(can, [&](const Choice* c) { return c->cost < each && c->cost < dearest->cost; });
         }
         if (can.empty() && !site.guardList.empty()) {
             break;
@@ -974,11 +1093,17 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
         ColonistGenOptions options;
         options.category = "Raider";
         options.traitPoints = sim_.scenarioTraitPoints();
+        const std::string lineage = person->text("lineage", "Baseline");
+        options.women = womenOnlyLineage(defs, lineage);
         if (!generateColonist(defs, seed, false, who, ignored, options)) {
             things.destroy(pawn);
             return kNoEntity;
         }
-        sim_.giveLooks(pawn, seed, who.female, "Baseline");
+        const TroopSpec troops = readTroops(defs.find("Factions", site.guards), person);
+        if (troops.any()) {
+            trainTroop(defs, troops, seed, who);  // as good as that side's raiders (factions.md)
+        }
+        sim_.giveLooks(pawn, seed, who.female, lineage);
         reg.emplace<Colonist>(pawn, std::move(who));
         reg.emplace_or_replace<Faction>(pawn, Faction{sim_.raids_->factionId(site.guards)});
         if (const size_t n = person->count("weapons"); n > 0) {
@@ -990,9 +1115,17 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
                 carry(person->text((at + ".thing").c_str()), person->text((at + ".stuff").c_str()));
             }
         }
+        if (troops.any()) {
+            outfitTroop(things, *sim_.health_, defs, troops, seed, pawn);
+        }
     } else {
         reg.emplace_or_replace<Faction>(pawn, Faction{sim_.raids_->factionId(site.guards)});
-        carry(defs.get(reg.get<Thing>(pawn).def).text("race.weapon"), std::string());
+        carry(machineWeapon(defs.get(reg.get<Thing>(pawn).def), pawn), std::string());
+        if (const Def* side = defs.find("Factions", site.guards); side != nullptr && side->count("siteGuards.health") > 1) {
+            const float low = static_cast<float>(side->numberAt("siteGuards.health", 0));
+            const float high = static_cast<float>(side->numberAt("siteGuards.health", 1));
+            sitesWear(*sim_.health_, reg.get<Health>(pawn), pawn, defs.idOf("Hediffs", "ArtificialDamage"), low + (high - low) * rng.unit(), rng);
+        }
     }
     // At its post and at ease until it sees or hears something (stealth.md), like a settlement's guard.
     Fighter& f = sim_.fighters_->enlist(pawn, "defending");
@@ -1174,6 +1307,144 @@ void SiteSystem::watchItems(Site& site) {
     }
 }
 
+// ---- Things to use ------------------------------------------------------------------------------------------------------
+
+void SiteSystem::standUse(SiteUse& use) {
+    const Def* what = sim_.defs_->find("Things", use.thing);
+    const std::string after = what != nullptr && use.used ? what->text("use.becomes") : std::string();
+    const DefId def = sim_.defs_->idOf("Things", after.empty() ? use.thing : after);
+    use.entity = def.valid() ? sim_.things_->spawn(def, use.cell, 1, use.rot) : kNoEntity;
+    if (use.entity != kNoEntity) {
+        sim_.things_->registry().emplace_or_replace<Unowned>(use.entity);
+    }
+}
+
+void SiteSystem::watchUses(Site& site) {
+    for (SiteUse& use : site.uses) {
+        if (!use.used && !sim_.things_->spawned(use.entity)) {
+            standUse(use);  // blown up or dug out: what a quest needs can't be lost
+        }
+        // What is left of it stands there a little later: the scene that shows it being used starts from the thing itself.
+        constexpr int64_t kSitesBecomeSeconds = 90;
+        if (use.used && use.usedAt >= 0 && sim_.time_.seconds >= use.usedAt + kSitesBecomeSeconds) {
+            use.usedAt = -1;
+            const Def* what = sim_.defs_->find("Things", use.thing);
+            if (what != nullptr && what->has("use.becomes")) {
+                if (sim_.things_->spawned(use.entity)) {
+                    sim_.things_->destroy(use.entity);
+                }
+                standUse(use);
+            }
+        }
+    }
+}
+
+void SiteSystem::addUse(Site& site, const SiteAsk::Use& wanted) {
+    if (std::any_of(site.uses.begin(), site.uses.end(), [&](const SiteUse& u) { return u.id == wanted.id; })) {
+        return;
+    }
+    const Def* what = sim_.defs_->find("Things", wanted.thing);
+    if (what == nullptr) {
+        return;
+    }
+    const Map& map = sim_.map_;
+    const int w = std::max(1, static_cast<int>(what->numberAt("size", 0, 1.0)));
+    const int h = std::max(1, static_cast<int>(what->numberAt("size", 1, 1.0)));
+    const auto open = [&](CellPos c) { return map.inBounds(c) && map.walkable(c) && map.buildingAt(c) == kNoEntity && !map.isDoor(c); };
+    // Anywhere in its rooms, the innermost first, with a row free all round so nothing is shut off; else without that row.
+    for (const int ring : {1, 0}) {
+        for (size_t i = site.rooms.size(); i > 0; --i) {
+            const CellRect& r = site.rooms[i - 1].rect;
+            for (int y = r.minY; y + h <= r.minY + r.sizeY; ++y) {
+                for (int x = r.minX; x + w <= r.minX + r.sizeX; ++x) {
+                    bool fits = true;
+                    for (int cy = y - ring; cy < y + h + ring && fits; ++cy) {
+                        for (int cx = x - ring; cx < x + w + ring && fits; ++cx) {
+                            fits = open(CellPos{cx, cy, 0});
+                        }
+                    }
+                    if (!fits) {
+                        continue;
+                    }
+                    SiteUse use{wanted.id, wanted.thing, CellPos{x, y, 0}, Rot4::South, kNoEntity, false};
+                    standUse(use);
+                    if (use.entity != kNoEntity) {
+                        site.uses.push_back(std::move(use));
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
+bool SiteSystem::usable(Entity pawn, Entity thing, std::string& label, std::string& error) const {
+    for (const Site& site : state_.sites) {
+        for (const SiteUse& use : site.uses) {
+            if (use.entity != thing || thing == kNoEntity) {
+                continue;
+            }
+            const Def* what = sim_.defs_->find("Things", use.thing);
+            label = what != nullptr ? what->text("use.label", "use the " + what->label()) : std::string("use it");
+            if (use.used) {
+                error = what != nullptr ? what->text("use.after", "there is nothing more it can do") : std::string();
+                return true;
+            }
+            error = useGate_ ? useGate_(site.key, use.id) : std::string();
+            const Colonist* who = sim_.things_->registry().try_get<Colonist>(pawn);
+            if (error.empty() && (who == nullptr || !who->protagonist)) {
+                error = what != nullptr ? what->text("use.notYou", "this one is for you to do yourself") : std::string();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SiteSystem::use(Entity pawn, Entity thing, std::string& error) {
+    std::string label;
+    if (!usable(pawn, thing, label, error)) {
+        error = "there is nothing to use there";
+        return false;
+    }
+    if (!error.empty()) {
+        return false;
+    }
+    entt::registry& reg = sim_.things_->registry();
+    for (Site& site : state_.sites) {
+        for (SiteUse& use : site.uses) {
+            if (use.entity != thing) {
+                continue;
+            }
+            use.used = true;
+            use.usedAt = sim_.time_.seconds;
+            // Before the middle of its front, an arm's length away, so that whatever is shown of it starts from the same place.
+            const Footprint* foot = reg.try_get<Footprint>(thing);
+            Position* at = reg.try_get<Position>(pawn);
+            if (foot != nullptr && at != nullptr) {
+                const CellRect r = foot->rect();
+                const int d = static_cast<int>(use.rot);
+                const float x = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f + static_cast<float>(kSitesDx[d]) * (static_cast<float>(r.sizeX) * 0.5f + 0.5f);
+                const float y = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f + static_cast<float>(kSitesDy[d]) * (static_cast<float>(r.sizeY) * 0.5f + 0.5f);
+                const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), r.level};
+                if (sim_.map_.inBounds(c) && sim_.map_.walkable(c)) {
+                    at->x = x;
+                    at->y = y;
+                }
+                if (Posture* posture = reg.try_get<Posture>(pawn); posture != nullptr) {  // looking at it
+                    posture->facingX = static_cast<float>(-kSitesDx[d]);
+                    posture->facingY = static_cast<float>(-kSitesDy[d]);
+                }
+            }
+            say("used", site, use.id, use.cell);
+            sim_.events_.back().thing = thing;
+            sim_.events_.back().target = pawn;
+            return true;
+        }
+    }
+    return false;
+}
+
 void SiteSystem::spotTraps(const Site& site) {
     // Defense.cpp lets nobody of a side that knows a trap spring it; here the player's people get to know them.
     const Rules r = rules();
@@ -1248,7 +1519,8 @@ void SiteSystem::step() {
         for (const Person& p : people) {
             nearest = std::min(nearest, sitesGap(site.rect, p.x, p.y));
         }
-        if (!site.awake && nearest <= r.activate) {
+        // While the colony is under attack a place keeps quiet, unless somebody walks right in.
+        if (!site.awake && nearest <= r.activate && (nearest <= 1.0f || !sim_.placesWait())) {
             wake(site);
         } else if (site.awake && nearest > r.deactivate) {
             sleep(site);
@@ -1256,8 +1528,9 @@ void SiteSystem::step() {
         if (site.stocked) {
             watchItems(site);
         }
-        if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt) {
-            site.returnAt = 0;  // whoever held it wants it back
+        watchUses(site);
+        if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt && !sim_.placesWait()) {
+            site.returnAt = 0;  // whoever held it wants it back, but not on top of another attack
             std::string ignored;
             sim_.raids_->startRaid(site.guards, std::clamp(site.points, r.minPoints, r.maxPoints), -1, ignored);
         }
@@ -1321,7 +1594,8 @@ bool SiteSystem::claim(CellPos cell, std::string& error) {
         return false;
     }
     Site& site = *it;
-    error = whyNotClaim(site);
+    const Def* what = kindDef(*sim_.defs_, site.kind);
+    error = what != nullptr && what->flag("noClaim") ? "that is not a place to settle in" : whyNotClaim(site);
     if (!error.empty()) {
         return false;
     }
@@ -1330,7 +1604,8 @@ bool SiteSystem::claim(CellPos cell, std::string& error) {
     entt::registry& reg = sim_.things_->registry();
     std::vector<Entity> theirs;
     for (const auto [e, thing, pos] : reg.view<const Thing, const Position>().each()) {
-        if (thing.def != r.record && sitesIn(site.rect, cellOf(pos)) && reg.any_of<Unowned, SiteStock, Rigged>(e)) {
+        const bool kept = std::any_of(site.uses.begin(), site.uses.end(), [entity = e](const SiteUse& u) { return u.entity == entity; });
+        if (thing.def != r.record && !kept && sitesIn(site.rect, cellOf(pos)) && reg.any_of<Unowned, SiteStock, Rigged>(e)) {
             theirs.push_back(e);
         }
     }
@@ -1408,7 +1683,7 @@ bool SiteSystem::restoreGround(const SiteState& state, std::string& error) {
 bool SiteSystem::restore(SiteState state, std::string& error) {
     const Map& map = sim_.map_;
     for (const Site& s : state.sites) {
-        if (sim_.defs_->find("SiteKinds", s.kind) == nullptr || s.rooms.empty()) {
+        if (kindDef(*sim_.defs_, s.kind) == nullptr || s.rooms.empty()) {
             error = "the save file has a place to explore of an unknown kind";
             return false;
         }
@@ -1461,6 +1736,11 @@ void SiteSystem::hashState(StateHasher& h) const {
             text(c.id);
             h.add(c.read);
         }
+        for (const SiteUse& u : s.uses) {
+            text(u.id);
+            h.add(entt::to_integral(u.entity));
+            h.add(u.used);
+        }
     }
     for (const SitePromise& p : state_.asked) {
         text(p.ask.key);
@@ -1481,8 +1761,24 @@ bool Sim::askSite(const SiteAsk& ask, std::string& error) {
         return false;
     }
     std::vector<SitePromise>& asked = sites_->stateForAsks().asked;
-    for (const SitePromise& p : asked) {
+    for (SitePromise& p : asked) {
         if (p.ask.key == ask.key) {
+            // Asked for before the quest wanted something used there (an older save): that is put in now.
+            for (const SiteAsk::Use& use : ask.uses) {
+                if (std::any_of(p.ask.uses.begin(), p.ask.uses.end(), [&](const SiteAsk::Use& u) { return u.id == use.id; })) {
+                    continue;
+                }
+                p.ask.uses.push_back(use);
+                Sim* map = world_ == nullptr || p.tile == world_->startTile() ? this : otherMap(p.tile);
+                if (map == nullptr || !p.built) {
+                    continue;
+                }
+                for (Site& s : map->sites_->sitesForQuests()) {
+                    if (s.key == ask.key) {
+                        map->sites_->addUse(s, use);
+                    }
+                }
+            }
             return true;
         }
     }
@@ -1498,6 +1794,13 @@ bool Sim::askSite(const SiteAsk& ask, std::string& error) {
         const DefId def = defs_->idOf("Things", item.thing);
         if (!def.valid() || defs_->get(def).text("category") != "Item") {
             error = "no item '" + item.thing + "' to put there";
+            return false;
+        }
+    }
+    for (const SiteAsk::Use& use : ask.uses) {
+        const DefId def = defs_->idOf("Things", use.thing);
+        if (!def.valid() || !defs_->get(def).has("use")) {
+            error = "nothing to use called '" + use.thing + "' to put there";
             return false;
         }
     }
@@ -1581,6 +1884,14 @@ bool Sim::askSite(const SiteAsk& ask, std::string& error) {
 }
 
 std::optional<SiteStatus> Sim::siteByKey(const std::string& key) const {
+    if (key == LairSystem::kKey) {  // the great insect lair is part of the map, not a site: it answers for itself
+        if (!lair_->there()) {
+            return std::nullopt;
+        }
+        SiteStatus out = lair_->status();
+        out.tile = world_ == nullptr ? -1 : world_->startTile();
+        return out;
+    }
     for (const SitePromise& p : sites_->state().asked) {
         if (p.ask.key != key) {
             continue;
@@ -1619,6 +1930,12 @@ std::optional<SiteStatus> Sim::siteByKey(const std::string& key) const {
             for (const SiteItem& i : s.items) {
                 if (i.taken) {
                     out.itemsTaken.push_back(i.id);
+                }
+            }
+            for (const SiteUse& u : s.uses) {
+                out.uses.push_back(u.id);
+                if (u.used) {
+                    out.used.push_back(u.id);
                 }
             }
         }
@@ -1670,7 +1987,7 @@ void Sim::buildAskedSites(int tile, Sim& map) {
 void Sim::relaySiteEvents(const Sim& map) {
     const DefId record = defs_->idOf("Things", "SiteRecord");
     for (const Event& e : map.events()) {
-        const bool ours = e.type == EventType::SiteEntered || e.type == EventType::SiteClueRead || e.type == EventType::SiteItemTaken ||
+        const bool ours = e.type == EventType::SiteEntered || e.type == EventType::SiteClueRead || e.type == EventType::SiteItemTaken || e.type == EventType::SiteThingUsed ||
                           e.type == EventType::SiteCleared || e.type == EventType::SiteClaimed || (e.type == EventType::Letter && e.def == record);
         if (ours) {
             Event here = e;

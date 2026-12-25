@@ -3,6 +3,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Grid.h"
 
 #include <cstdint>
 #include <string>
@@ -10,6 +11,7 @@
 
 namespace colony {
 
+class Map;
 class Rooms;
 class Things;
 
@@ -66,8 +68,16 @@ struct RecreationActivity {
     bool onBuilding = false;      // the pawn stands on the building's own cell (MeditationSpot)
     bool openSky = false;         // the building must stand outdoors (Telescope)
     bool chairs = false;          // sit in any free chair, beside others if there are any (SocialRelax)
+    bool waterside = false;       // done at the water's edge, facing the water (Fishing)
+    bool swims = false;           // done in the water, in a pool or off a bank (Pools.h)
+    bool exerts = false;          // hard on the body: not with an open wound (Exercise)
     int reach = 1;                // how many cells from the building a place may be (TV: 3)
 };
+
+// Which way someone standing in a cell would cast a line: one of the four sides with open water from a step out to as far
+// as the float hangs (kFishingFloatM). False if there is none, or the cell itself is wet.
+constexpr float kFishingFloatM = 2.4f;  // ours: a 2.2 m rod held out at a slant
+COLONY_API bool fishingWay(const Map& map, CellPos cell, int& dx, int& dy);
 
 // The numbers from JoyRules, RecreationRules, ComfortRules and OutdoorsRules (data/defs/Rules), the
 // recreation kinds and activities. `present` is false without JoyRules: pawns then get no joy.

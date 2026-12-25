@@ -380,19 +380,22 @@ TEST_CASE("Feel: a roll ends a shot being aimed or fired, keeps a reload, and is
     sim->submit(SetStanceCommand{pawn, Stance::Standing});
     sim->step();
 
-    // The gun's shots go on refilling through a roll (cooldown bursts: no reloads).
+    // A reload waits while the hands are busy with the roll, and goes on after it.
     sim->stepMany(120);
     sim->submit(ShootCommand{pawn, kNoEntity, 60.5f, 40.5f, 1.0f, true});
     sim->step();
-    int stored = 0, size = 0, left = 0, from = 0;
-    FEEL_REQUIRE(sim->combat().shotStore(pawn, stored, size, left, from));
-    CHECK(stored < size);
-    const int before = left;
-    FEEL_REQUIRE(before > 4);
+    sim->submit(ReloadCommand{pawn});
+    sim->stepMany(20);
+    int before = 0, left = 0, total = 0;
+    bool dry = false, perRound = false;
+    FEEL_REQUIRE(sim->combat().reloadInfo(pawn, before, total, dry, perRound));
     sim->submit(DodgeRollCommand{pawn, 1.0f, 0.0f});
-    sim->stepMany(3);
-    FEEL_REQUIRE(sim->combat().shotStore(pawn, stored, size, left, from));
-    CHECK(left == before - 3);
+    sim->stepMany(6);
+    FEEL_REQUIRE(sim->combat().reloadInfo(pawn, left, total, dry, perRound));
+    CHECK(left >= before - 2);
+    sim->stepMany(200);
+    CHECK_FALSE(sim->combat().reloading(pawn));
+    CHECK(sim->combat().roundsLeft(pawn) == sim->combat().magazineSize(pawn));
 }
 
 TEST_CASE("Feel: a roll stops at the edge of the map") {
@@ -454,9 +457,33 @@ TEST_CASE("Feel: a rolling pawn can't swing or block in melee") {
     const Entity pawn = feelPlayer(*sim, 40, 40);
     sim->submit(DodgeRollCommand{pawn, 1.0f, 0.0f});
     sim->step();
-    const uint64_t swing = sim->submit(MeleeCommand{pawn, kNoEntity, MeleeMode::Attack});
-    const uint64_t block = sim->submit(MeleeCommand{pawn, kNoEntity, MeleeMode::Block});
-    sim->step();
-    CHECK(feelFailed(*sim, swing));
-    CHECK(feelFailed(*sim, block));
+    SUBCASE("a press is kept, and the blow comes only once the roll is over") {
+        const uint64_t swing = sim->submit(MeleeCommand{pawn, kNoEntity, MeleeMode::Attack});
+        const uint64_t block = sim->submit(MeleeCommand{pawn, kNoEntity, MeleeMode::Block});
+        sim->step();
+        CHECK_FALSE(feelFailed(*sim, swing));
+        CHECK(feelFailed(*sim, block));
+        int locked = 0;
+        while (sim->combat().rollLocked(pawn) && locked < 200) {
+            CHECK(sim->things().registry().get<Melee>(pawn).phase == MeleePhase::Ready);
+            sim->step();
+            ++locked;
+        }
+        CHECK(locked > 5);
+        CHECK(locked < 200);
+        int wait = 0;
+        while (sim->things().registry().get<Melee>(pawn).phase == MeleePhase::Ready && wait < 5) {
+            sim->step();
+            ++wait;
+        }
+        CHECK(sim->things().registry().get<Melee>(pawn).phase != MeleePhase::Ready);
+    }
+    SUBCASE("the old single swing is refused") {
+        sim->melee().setSoulsEnabled(false);
+        const uint64_t swing = sim->submit(MeleeCommand{pawn, kNoEntity, MeleeMode::Attack});
+        const uint64_t block = sim->submit(MeleeCommand{pawn, kNoEntity, MeleeMode::Block});
+        sim->step();
+        CHECK(feelFailed(*sim, swing));
+        CHECK(feelFailed(*sim, block));
+    }
 }

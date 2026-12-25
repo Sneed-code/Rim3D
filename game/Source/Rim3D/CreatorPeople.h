@@ -30,7 +30,11 @@ namespace CreatorPeople
 	 * "seed=12;female=1;height=1.02;"), so in-game pawns are drawn with exactly the same CreatorApply as the creator:
 	 * hair, clothes and body updates show in both. Names: height (mesh scale), sex, older, weight, muscle, breasts (-1..1
 	 * where they are signed), hairStyle (index, HairStyleLabel), hairR/G/B, skinR/G/B, irisR/G/B (sRGB 0..1),
-	 * pubic (0 none, 1 natural, 2 trimmed, 3 shaved).
+	 * pubic (0 none, 1 natural, 2 trimmed, 3 shaved), legLength, armLength (times the body's own), harpy (1 on a woman:
+	 * wings, bird legs and swept ears) with HarpyArt.h's HarpySliders and HarpyColours,
+	 * kin (0 human, else KinArt.h's Kins) with its KinSliders and KinColours,
+	 * race (0 human, else RaceArt.h's RaceKinds: its build goes on top of this person's, its colours in place of theirs), cat (1:
+	 * a cat's ears and tail).
 	 */
 	constexpr int32 kDefaultSeed = -1;
 	struct FLook
@@ -53,6 +57,14 @@ namespace CreatorPeople
 	FSimPawnLooks LooksFor(const FLook& Look, const FSimPawnLooks& From);
 	/** Puts the look on the pawn's MakeHuman body; false if its creator base is not on yet (call again next frame). */
 	bool Apply(const FLook& Look, ASimPawnActor& Pawn);
+	/** The tick box "new body builds" (console variable Pawns.BodyBuilds, kept with the graphics options; sneed 2026-12-23: "so I
+	 *  can see before after"): off draws everyone with the old body shapes, clothes fit and skeleton, live. */
+	bool BuildsOn();
+	void SetBuildsOn(bool bOn);
+	/** The tick box "new race looks" (console variable Pawns.RaceLooks, kept with the graphics options; sneed 2026-12-23): off draws
+	 *  drow, orcoids and impids as they were, and the races that had no look of their own as people. Live. */
+	bool RaceLooksOn();
+	void SetRaceLooksOn(bool bOn);
 	/** Face shape sliders (face variety, sneed 2026-11-25): the look's value Key (-1 .. 1, 0 the base's face) and the label
 	 *  to show. Every random person has a face of their own; RandomFace gives the look a new random one. */
 	int32 FaceShapeCount();
@@ -81,7 +93,8 @@ namespace CreatorPeople
 
 	/**
 	 * Chosen cosmetics (never generated; docs/design/new-game.md): genital (-1 smaller .. 1 larger), pigment (0 .. 1, how
-	 * much darker the nipples and genitals are than the skin), chinShadow (0 .. 1, the dark crease under the lower lip), jewel<j> (the piece's metal + 1; 0 or absent: not worn),
+	 * much darker the nipples and genitals are than the skin), chinShadow (0 .. 1, the dark crease under the lower lip), freckles, moles, veins, bodyHair (forearms and shins),
+	 * rosy (0 .. 1 each; these are generated, docs/design/skin-rules.md), jewel<j> (the piece's metal + 1; 0 or absent: not worn),
 	 * and up to four marks mark<m>Design (index into the designs, -1 none), mark<m>Area (index into MarkAreas),
 	 * mark<m>Size (cm), mark<m>Angle (degrees), mark<m>Opacity, mark<m>R/G/B (ink or paint, sRGB).
 	 */

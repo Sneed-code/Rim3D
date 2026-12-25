@@ -3,7 +3,9 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -84,7 +86,26 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.stepUp = static_cast<float>(def.number("aircraft.stepUp", s.stepUp));
     s.crashSpeed = static_cast<float>(def.number("aircraft.crashSpeed", s.crashSpeed));
     s.wheelRadius = std::max(0.05f, static_cast<float>(def.number("aircraft.wheelRadius", s.wheelRadius)));
+    s.fuelTank = std::max(0.0f, static_cast<float>(def.number("aircraft.fuel.tank", 0.0)));
+    s.fuelPerMinute = std::max(0.0f, static_cast<float>(def.number("aircraft.fuel.perMinute", 0.0)));
     s.robot = def.flag("aircraft.robot", false);
+    if (def.has("aircraft.boat")) {
+        const auto num = [&def](const char* key, float was, float least) {
+            return std::max(least, static_cast<float>(def.number(key, was)));
+        };
+        s.boat = true;
+        s.ground = true;  // ridden and aimed from like any vehicle; only how it moves is its own
+        s.paddled = def.flag("aircraft.boat.paddled");
+        s.draft = num("aircraft.boat.draft", s.draft, 0.1f);
+        s.length = num("aircraft.boat.length", s.length, 1.0f);
+        s.beam = num("aircraft.boat.beam", s.beam, 0.4f);
+        s.freeboard = num("aircraft.boat.freeboard", s.freeboard, 0.1f);
+        s.pivot = num("aircraft.boat.pivot", s.pivot, 0.0f);
+        s.windage = num("aircraft.boat.windage", s.windage, 0.0f);
+        s.bowLift = num("aircraft.boat.bowLift", s.bowLift, 0.0f);
+        s.strokeRate = num("aircraft.boat.strokeRate", s.strokeRate, 0.0f);
+        s.hold = num("aircraft.boat.hold", s.hold, 0.0f);
+    }
     s.rotor = def.flag("aircraft.rotor", false);
     s.tiltingFans = def.has("aircraft.tiltRate");
     s.leash = static_cast<float>(def.number("aircraft.leash", s.leash));
@@ -94,7 +115,14 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.gust = static_cast<float>(def.number("aircraft.gust", s.gust));
     s.drag = std::max(0.0f, static_cast<float>(def.number("aircraft.drag", s.drag)));
     s.bodyRate = static_cast<float>(def.number("aircraft.bodyRate", s.bodyRate));
+    s.landLength = static_cast<float>(def.number("aircraft.landLength", 0.0));
+    s.landWidth = static_cast<float>(def.number("aircraft.landWidth", 0.0));
+    s.mountAt[0] = static_cast<float>(def.numberAt("aircraft.mountAt", 0, 0.0));
+    s.mountAt[1] = static_cast<float>(def.numberAt("aircraft.mountAt", 1, 0.0));
+    s.boardReach = static_cast<float>(def.number("aircraft.boardReach", s.boardReach));
+    s.tough = def.flag("aircraft.tough");
     s.passengers = static_cast<int>(def.number("aircraft.passengers", 0.0));
+    s.comesWhenCalled = def.flag("aircraft.comesWhenCalled");
     s.maxHp = static_cast<float>(def.number("aircraft.maxHp", s.maxHp));
     s.armor = std::clamp(static_cast<float>(def.number("aircraft.armor", s.armor)), 0.0f, 0.9f);
     s.hoverSpeed = static_cast<float>(def.number("aircraft.hoverSpeed", s.hoverSpeed));
@@ -144,6 +172,10 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
         for (size_t i = 0; i < 3; ++i) {
             s.seat[i] = static_cast<float>(def.numberAt("aircraft.seat", i, s.seat[i]));
         }
+    }
+    s.seats = airFloats(def, "aircraft.seats");
+    if (s.seats.size() % 3 != 0) {
+        s.seats.clear();
     }
     s.mountReach = static_cast<float>(def.number("aircraft.mountReach", s.mountReach));
     s.crashBlastRadius = static_cast<float>(def.number("aircraft.crashBlast.radius", s.crashBlastRadius));
@@ -212,7 +244,7 @@ const Aircraft* AircraftSystem::ridden(Entity pawn) const {
     return nullptr;
 }
 
-float AircraftSystem::groundAt(float x, float y) const { return ground_ ? ground_(x, y) : 0.0f; }
+float AircraftSystem::groundAt(float x, float y) const { return ground_ ? ground_(x, y, seenFrom_) : 0.0f; }
 
 // The highest ground, roof or wall top under its body (its middle and four points a little out).
 float AircraftSystem::clearanceGround(const Aircraft& a) const {
@@ -321,6 +353,96 @@ bool AircraftSystem::depart(uint32_t id, float wayX, float wayY, std::string& er
         setPhase(*a, AircraftPhase::Flying);
     }
     return true;
+}
+
+bool AircraftSystem::ferry(uint32_t id, Entity pilot, std::string& error) {
+    Aircraft* a = get(id);
+    if (a == nullptr || a->rider != kNoEntity || (a->phase != AircraftPhase::Parked && a->phase != AircraftPhase::Settling)) {
+        error = "it isn't free";
+        return false;
+    }
+    if (const auto why = grounded_.find(id); why != grounded_.end()) {
+        error = why->second;
+        return false;
+    }
+    a->rider = pilot;
+    a->order = AircraftOrder::Ferry;
+    a->input = AircraftInput{};
+    a->cx = a->x;
+    a->cy = a->y;
+    a->goalZ = a->z + 4.0f;
+    a->padX = a->x;
+    a->padY = a->y;
+    a->padYaw = a->yaw;
+    setPhase(*a, AircraftPhase::Spooling);
+    return true;
+}
+
+bool AircraftSystem::ferryTo(uint32_t id, float x, float y, float z) {
+    Aircraft* a = get(id);
+    if (a == nullptr || a->order != AircraftOrder::Ferry) {
+        return false;
+    }
+    a->cx = x;
+    a->cy = y;
+    a->goalZ = z;
+    return true;
+}
+
+bool AircraftSystem::setDown(uint32_t id, float x, float y, float yaw) {
+    Aircraft* a = get(id);
+    if (a == nullptr || a->phase != AircraftPhase::Flying) {
+        return false;
+    }
+    a->padX = x;
+    a->padY = y;
+    a->padYaw = yaw;
+    setPhase(*a, AircraftPhase::Landing);
+    return true;
+}
+
+void AircraftSystem::takeOver(uint32_t id) {
+    if (Aircraft* a = get(id); a != nullptr && a->order == AircraftOrder::Ferry) {
+        a->order = AircraftOrder::Hold;
+    }
+}
+
+bool AircraftSystem::setWorkUse(uint32_t id, bool on) {
+    Aircraft* a = get(id);
+    if (a != nullptr) {
+        a->workUse = on;
+    }
+    return a != nullptr;
+}
+
+bool AircraftSystem::ascend(uint32_t id, std::string& error) {
+    if (!depart(id, 1.0f, 0.0f, error)) {
+        return false;
+    }
+    Aircraft* a = get(id);
+    a->cx = 0.0f;  // no way but up
+    a->cy = 0.0f;
+    return true;
+}
+
+bool AircraftSystem::bringDown(uint32_t id, float x, float y, float yaw) {
+    Aircraft* a = get(id);
+    if (a == nullptr || a->phase != AircraftPhase::Flying) {
+        return false;
+    }
+    a->padX = x;
+    a->padY = y;
+    a->padYaw = yaw;
+    a->order = AircraftOrder::Return;
+    return true;
+}
+
+void AircraftSystem::setGrounded(uint32_t id, const std::string& why) {
+    if (why.empty()) {
+        grounded_.erase(id);
+    } else {
+        grounded_[id] = why;
+    }
 }
 
 bool AircraftSystem::arrive(DefId def, float x, float y, float padX, float padY, float hp, uint32_t faction, uint32_t& id,
@@ -465,9 +587,17 @@ bool AircraftSystem::mount(uint32_t id, Entity pawn, std::string& error) {
         setPhase(*a, AircraftPhase::Flying);
         return true;
     }
-    const float dx = pos.x - a->x;
-    const float dy = pos.y - a->y;
-    if (dx * dx + dy * dy > s->mountReach * s->mountReach || a->z - groundAt(a->x, a->y) > 2.5f) {
+    if (const auto why = grounded_.find(id); why != grounded_.end()) {
+        error = why->second;
+        return false;
+    }
+    const float dx = pos.x - (a->x + std::cos(a->yaw) * s->mountAt[0] - std::sin(a->yaw) * s->mountAt[1]);
+    const float dy = pos.y - (a->y + std::sin(a->yaw) * s->mountAt[0] + std::cos(a->yaw) * s->mountAt[1]);
+    seenFrom_ = a->z;
+    const float standing = a->z - groundAt(a->x, a->y);
+    seenFrom_ = 0.0f;
+    const bool otherHeight = map_ != nullptr && map_->hasSkyLevel() && std::fabs(map_->heightAt(pos.x, pos.y, pos.level) - a->z) > 5.0f;
+    if (dx * dx + dy * dy > s->mountReach * s->mountReach || standing > 2.5f || otherHeight) {
         error = "too far from it";
         return false;
     }
@@ -490,10 +620,16 @@ void AircraftSystem::letRiderOff(Aircraft& a) {
     a.rider = kNoEntity;
     a.input = AircraftInput{};
     if (rider != kNoEntity && dropRider_) {
-        // Beside the seat, on the side away from the turret.
+        // Beside the seat, on the side away from the turret; off a ship, down its ramp.
         const float sx = -std::sin(a.yaw);
         const float sy = std::cos(a.yaw);
-        dropRider_(rider, a.x + sx * 1.4f, a.y + sy * 1.4f);
+        if (const AircraftSpec* s = spec(a.def); s != nullptr && s->mountAt[0] != 0.0f) {
+            dropRider_(rider, a.x + sy * s->mountAt[0] + sx * s->mountAt[1], a.y - sx * s->mountAt[0] + sy * s->mountAt[1], a.z);
+            return;
+        }
+        const AircraftSpec* hull = spec(a.def);
+        const float out = hull != nullptr && hull->boat ? hull->beam * 0.5f + 0.5f : 1.4f;
+        dropRider_(rider, a.x + sx * out, a.y + sy * out, a.z);
     }
 }
 
@@ -513,6 +649,11 @@ bool AircraftSystem::dismount(Entity pawn, std::string& error) {
         }
         if (a.phase == AircraftPhase::Flying || a.phase == AircraftPhase::Lifting || a.phase == AircraftPhase::Spooling) {
             // Sets down first; the rider steps off on touching down.
+            if (a.phase != AircraftPhase::Spooling && gs != nullptr && gs->landLength > 0.0f && room_ &&
+                !room_(a.x, a.y, a.yaw, gs->landLength, gs->landWidth)) {
+                error = "no room to land here: it needs flat, open ground as big as itself";
+                return false;
+            }
             a.padX = a.x;
             a.padY = a.y;
             a.padYaw = a.yaw;
@@ -766,7 +907,13 @@ void AircraftSystem::flyTowards(Aircraft& a, const AircraftSpec& s, float wantVx
     // Height: climbs or sinks at its rate toward the height it wants, never into the ground or a roof.
     const float ground = clearanceGround(a);
     const float floorZ = ground + s.minClearance;
-    const float target = std::clamp(wantZ, floorZ, ground + s.maxHeight);
+    float highest = ground + s.maxHeight;
+    if ((a.rider != kNoEntity || a.order == AircraftOrder::Ferry) && map_ != nullptr) {
+        for (const SkyRock& rock : map_->skyRocks().rocks()) {
+            highest = std::max(highest, rock.topM + 40.0f);  // under floating rocks a rider may go up to the tops and over
+        }
+    }
+    const float target = std::clamp(wantZ, floorZ, std::max(floorZ, highest));
     const float wantVz = std::clamp((target - a.z) * 1.2f, -s.climbRate, s.climbRate);
     a.vz = airApproach(a.vz, wantVz, s.climbRate * 1.5f * kAirDt);
     a.x += a.vx * kAirDt;
@@ -846,17 +993,23 @@ void AircraftSystem::fireGun(Aircraft& a, const AircraftSpec& s, float tx, float
     float oy = 0.0f;
     float oz = 0.0f;
     bodyPoint(a, muzzles[m * 3], muzzles[m * 3 + 1], muzzles[m * 3 + 2], ox, oy, oz);
-    // The gun shoots along the turret: at the point that far along its aim (the turret lags a moving target).
+    // The gun shoots along the turret: at the point that far along its aim (the turret lags a moving target). Measured from
+    // the machine's middle, so guns set wide apart (a robot's shoulders) meet at the target and don't pass on both sides of it.
     float aimX = tx;
     float aimY = ty;
     float aimZ = tz;
     if (!rockets) {
-        const float dist = std::sqrt((tx - ox) * (tx - ox) + (ty - oy) * (ty - oy) + (tz - oz) * (tz - oz));
+        float mx = 0.0f;
+        float my = 0.0f;
+        float mz = 0.0f;
+        bodyPoint(a, 0.0f, 0.0f, muzzles[m * 3 + 2], mx, my, mz);
+        // Never nearer than a little past the muzzles: with someone right at the guns they would shoot across each other.
+        const float dist = std::max(4.0f, std::sqrt((tx - mx) * (tx - mx) + (ty - my) * (ty - my) + (tz - mz) * (tz - mz)));
         const float yaw = a.yaw + a.turretYaw;
         const float pitch = airRad(a.pitch) + a.gunPitch;
-        aimX = ox + std::cos(yaw) * std::cos(pitch) * dist;
-        aimY = oy + std::sin(yaw) * std::cos(pitch) * dist;
-        aimZ = oz + std::sin(pitch) * dist;
+        aimX = mx + std::cos(yaw) * std::cos(pitch) * dist;
+        aimY = my + std::sin(yaw) * std::cos(pitch) * dist;
+        aimZ = mz + std::sin(pitch) * dist;
     }
     const CellPos cell{static_cast<int>(std::floor(ox)), static_cast<int>(std::floor(oy)), 0};
     const Entity launcher = a.rider;
@@ -922,6 +1075,17 @@ void AircraftSystem::crash(Aircraft& a) {
         return;
     }
     const AircraftSpec* gs = spec(a.def);
+    if (gs != nullptr && gs->boat) {
+        // Holed for good: those aboard are in the water, and it goes down (sink()).
+        a.hp = std::min(a.hp, 0.0f);
+        a.firing = false;
+        a.target = kNoEntity;
+        if (a.rider != kNoEntity) {
+            letRiderOff(a);
+        }
+        setPhase(a, AircraftPhase::Crashing);
+        return;
+    }
     if (gs != nullptr && gs->ground) {
         // A ground vehicle shot to pieces: the rider is thrown, the fuel goes up, the wreck stays where it is.
         if (a.rider != kNoEntity) {
@@ -969,10 +1133,45 @@ void AircraftSystem::crash(Aircraft& a) {
     setPhase(a, AircraftPhase::Crashing);
 }
 
+// A craft that flew into a floating rock stops at its face: it slides along it as far as one way is open. A wreck coming
+// down drops along the face.
+void AircraftSystem::keepOutOfRock(Aircraft& a, float x, float y, float z) {
+    if ((a.rider == kNoEntity && a.phase != AircraftPhase::Crashing) || a.phase == AircraftPhase::Parked) {
+        return;  // what comes and goes by itself is only sent where the sky is open (Map::openToSky)
+    }
+    const auto solid = [&](float px, float py, float pz) { return solid_(px, py, pz + 0.4f) || solid_(px, py, pz + 2.2f); };
+    if (!solid(a.x, a.y, a.z) || solid(x, y, z)) {
+        return;
+    }
+    if (!solid(x, y, a.z)) {
+        a.x = x;
+        a.y = y;
+        a.vx = a.vy = 0.0f;
+    } else if (!solid(a.x, a.y, z)) {
+        a.z = z;
+        a.vz = 0.0f;
+    } else {
+        a.x = x;
+        a.y = y;
+        a.z = z;
+        a.vx = a.vy = a.vz = 0.0f;
+    }
+}
+
 void AircraftSystem::step(int64_t now) {
     now_ = now;
     std::vector<uint32_t> gone;
+    struct Was {
+        float x, y, z;
+    };
+    std::vector<Was> was;  // where each was, where there is rock in the air to stay out of
+    for (const Aircraft& a : aircraft_) {
+        if (solid_) {
+            was.push_back(Was{a.x, a.y, a.z});
+        }
+    }
     for (Aircraft& a : aircraft_) {
+        seenFrom_ = a.z;
         const AircraftSpec* sp = spec(a.def);
         if (sp == nullptr) {
             gone.push_back(a.id);
@@ -983,13 +1182,37 @@ void AircraftSystem::step(int64_t now) {
         a.rocketCooldown = std::max(0, a.rocketCooldown - 1);
         a.firing = false;
         // A rider who is knocked out, killed or gone falls off.
-        if (a.rider != kNoEntity && (!things_.registry().valid(a.rider) || (canRide_ && !canRide_(a.rider)))) {
+        // (On a work flight it stays strapped in: the machine flies itself there.)
+        if (a.rider != kNoEntity && (!things_.registry().valid(a.rider) || (a.order != AircraftOrder::Ferry && canRide_ && !canRide_(a.rider)))) {
             letRiderOff(a);
             if (a.phase == AircraftPhase::Flying || a.phase == AircraftPhase::Lifting) {
-                a.padX = a.x;
-                a.padY = a.y;
-                a.padYaw = a.yaw;
-                setPhase(a, AircraftPhase::Landing);
+                if (s.landLength > 0.0f) {
+                    setPhase(a, AircraftPhase::Flying);  // a ship looks for room first, or goes back to where it took off
+                } else {
+                    a.padX = a.x;
+                    a.padY = a.y;
+                    a.padYaw = a.yaw;
+                    setPhase(a, AircraftPhase::Landing);
+                }
+            }
+        }
+        if (burnsFuel(a)) {
+            if (a.fuel < 0.0f) {
+                a.fuel = s.fuelTank;
+            }
+            if (a.phase != AircraftPhase::Wreck && a.spin > 0.0f) {
+                a.fuel = std::max(0.0f, a.fuel - s.fuelPerMinute * a.spin * kAirDt / 60.0f);
+            }
+            if (a.fuel <= 0.0f && !s.ground) {
+                // Dry: it doesn't start, and in the air it sinks to the ground where it is on what is left in the lines.
+                if (a.phase == AircraftPhase::Spooling) {
+                    setPhase(a, AircraftPhase::Parked);
+                } else if (a.phase == AircraftPhase::Lifting || a.phase == AircraftPhase::Flying) {
+                    a.padX = a.x;
+                    a.padY = a.y;
+                    a.padYaw = a.yaw;
+                    setPhase(a, AircraftPhase::Landing);
+                }
             }
         }
         const float since = static_cast<float>(now - a.phaseStep) * kAirDt;
@@ -999,7 +1222,11 @@ void AircraftSystem::step(int64_t now) {
             continue;
         }
         if (s.ground && a.phase != AircraftPhase::Wreck) {
-            drive(a, s, now);
+            if (s.boat) {
+                sail(a, s, now);
+            } else {
+                drive(a, s, now);
+            }
             if (a.rider != kNoEntity && things_.registry().valid(a.rider)) {
                 if (Position* pos = things_.registry().try_get<Position>(a.rider)) {
                     pos->x = a.x;
@@ -1054,17 +1281,36 @@ void AircraftSystem::step(int64_t now) {
                 a.spin = 1.0f;
                 const float h = a.z - clearanceGround(a);
                 a.gear = airApproach(a.gear, h > s.gearUpHeight ? 0.0f : 1.0f, kAirDt / std::max(0.1f, s.gearSeconds));
-                if (s.rotor && a.rider == kNoEntity) {
+                if (s.rotor && a.rider == kNoEntity && a.order != AircraftOrder::Ferry) {
                     droneFly(a, s);
                     break;
                 }
-                if (a.order == AircraftOrder::Depart) {
+                if (a.order == AircraftOrder::Depart && a.cx == 0.0f && a.cy == 0.0f) {
+                    // Up to orbit: faster and faster, nose lifting.
+                    a.vx = airApproach(a.vx, 0.0f, s.accel * kAirDt);
+                    a.vy = airApproach(a.vy, 0.0f, s.accel * kAirDt);
+                    a.vz = airApproach(a.vz, 250.0f, s.accel * 4.0f * kAirDt);
+                    a.x += a.vx * kAirDt;
+                    a.y += a.vy * kAirDt;
+                    a.z += a.vz * kAirDt;
+                    a.pitch = airApproach(a.pitch, 35.0f, 4.0f * kAirDt);
+                    a.roll = airApproach(a.roll, 0.0f, 10.0f * kAirDt);
+                } else if (a.order == AircraftOrder::Ferry) {
+                    // Slowing to a hover at each place it is sent to.
+                    const float dx = a.cx - a.x;
+                    const float dy = a.cy - a.y;
+                    const float dist = std::sqrt(dx * dx + dy * dy);
+                    const float speed = std::min({s.cruiseSpeed, dist * 0.32f + std::min(dist, 0.5f), std::sqrt(s.accel * dist)});
+                    flyTowards(a, s, dist > 0.01f ? dx / dist * speed : 0.0f, dist > 0.01f ? dy / dist * speed : 0.0f, a.goalZ,
+                               dist > 15.0f ? std::atan2(dy, dx) : a.yaw, speed > s.hoverSpeed * 1.4f, speed);
+                    a.turretYaw = airApproach(a.turretYaw, 0.0f, airRad(240.0f) * kAirDt);
+                } else if (a.order == AircraftOrder::Depart) {
                     // Off on a trip: away along its way at cruise height and speed, the rider's hands off.
                     const float wantSpeed = s.cruiseSpeed;
                     flyTowards(a, s, a.cx * wantSpeed, a.cy * wantSpeed, clearanceGround(a) + s.cruiseHeight, std::atan2(a.cy, a.cx), true,
                                wantSpeed);
                     a.turretYaw = airApproach(a.turretYaw, 0.0f, airRad(240.0f) * kAirDt);
-                } else if (a.rider != kNoEntity) {
+                } else if (a.rider != kNoEntity && a.order != AircraftOrder::Return) {
                     // The rider's hands: the way and the throttle, up and down, the turret on the aim.
                     const bool fresh = a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
                     const float fx = fresh ? a.input.fx : 0.0f;
@@ -1098,6 +1344,10 @@ void AircraftSystem::step(int64_t now) {
                     float wantSpeed = 0.0f;
                     bool cruise = false;
                     if (s.rideable && a.order != AircraftOrder::Patrol && a.order != AircraftOrder::Return) {
+                        if (s.landLength > 0.0f && room_ && !room_(a.x, a.y, a.yaw, s.landLength, s.landWidth)) {
+                            a.order = AircraftOrder::Return;  // no room here: back to where it took off
+                            break;
+                        }
                         a.padX = a.x;  // an empty riding drone sets down where it is
                         a.padY = a.y;
                         a.padYaw = a.yaw;
@@ -1227,6 +1477,10 @@ void AircraftSystem::step(int64_t now) {
             }
         }
     }
+    seenFrom_ = 0.0f;
+    for (size_t i = 0; i < was.size(); ++i) {
+        keepOutOfRock(aircraft_[i], was[i].x, was[i].y, was[i].z);
+    }
     for (const uint32_t id : gone) {
         remove(id);
     }
@@ -1248,13 +1502,34 @@ void AircraftSystem::throwRiderOff(Aircraft& a, float speed) {
     const float ly = std::cos(a.yaw) * side;
     const float fx = std::cos(a.yaw);
     const float fy = std::sin(a.yaw);
-    const float carry = std::min(2.5f, speed * 0.25f);
-    const float x = a.x + lx * 1.5f + fx * carry;
-    const float y = a.y + ly * 1.5f + fy * carry;
+    const float x = a.x + lx * 0.6f;
+    const float y = a.y + ly * 0.6f;
     if (throwRider_) {
-        throwRider_(rider, x, y, a.x, a.y, speed);
+        throwRider_(rider, x, y, a.x, a.y, fx * speed, fy * speed);
     } else if (dropRider_) {
-        dropRider_(rider, x, y);
+        dropRider_(rider, x, y, a.z);
+    }
+}
+
+void AircraftSystem::checkSpeed(uint32_t id, float lost) {
+    Aircraft* a = get(id);
+    const AircraftSpec* s = a != nullptr ? spec(a->def) : nullptr;
+    if (s == nullptr || !s->ground || lost <= 0.0f) {
+        return;
+    }
+    const float speed = std::sqrt(a->vx * a->vx + a->vy * a->vy);
+    if (speed < 0.01f) {
+        return;
+    }
+    const float keep = std::max(0.0f, speed - lost) / speed;
+    a->vx *= keep;
+    a->vy *= keep;
+    if (lost > s->crashSpeed) {
+        if (a->rider != kNoEntity) {
+            a->spinRoll = 0.001f;
+            throwRiderOff(*a, speed);
+        }
+        damage(id, (lost - s->crashSpeed) * 12.0f, kNoEntity);
     }
 }
 
@@ -1294,7 +1569,8 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
         return;
     }
     // The rider's hands, if fresh.
-    const bool fresh = a.rider != kNoEntity && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
+    const bool dry = a.fuel == 0.0f && burnsFuel(a);  // it rolls to a stop
+    const bool fresh = !dry && a.rider != kNoEntity && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
     const float fx = fresh ? a.input.fx : 0.0f;
     const float fy = fresh ? a.input.fy : 0.0f;
     const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy));
@@ -1403,7 +1679,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     a.vz = 0.0f;
     a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
     // The engine: idling with a rider on, revving with the throttle, off without one.
-    a.spin = airApproach(a.spin, a.rider != kNoEntity ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
+    a.spin = airApproach(a.spin, a.rider != kNoEntity && !dry ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
     if (s.groundGun) {
         // The turret follows the rider's look; the gun rises with it; the trigger fires along that line.
         const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
@@ -1421,7 +1697,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
 // ---- Combat -------------------------------------------------------------------------------------
 
 bool AircraftSystem::hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t,
-                             uint32_t& id) const {
+                             uint32_t& id, uint32_t aboard) const {
     bool found = false;
     t = 2.0f;
     const float dx = x1 - x0;
@@ -1436,7 +1712,7 @@ bool AircraftSystem::hitTest(float x0, float y0, float z0, float x1, float y1, f
         if (s == nullptr || s->hitSpheres.empty()) {
             continue;
         }
-        if (launcher != kNoEntity && launcher == a.rider) {
+        if ((launcher != kNoEntity && launcher == a.rider) || (aboard != 0 && aboard == a.id)) {
             continue;  // its own guns
         }
         // A shot that starts inside its body is its own (an empty gunship fires as nobody).
@@ -1507,7 +1783,9 @@ void AircraftSystem::damage(uint32_t id, float amount, Entity by) {
     if (s != nullptr && s->rotor && s->robot && amount * 25.0f > s->maxHp) {
         a->run = a->run == 0 ? 1 : 0;  // stung: it breaks the other way
     }
-    if (a->hp <= 0.0f) {
+    if (s != nullptr && s->tough) {
+        a->hp = std::max(1.0f, a->hp);  // it limps down instead (Sim::stepStarship)
+    } else if (a->hp <= 0.0f) {
         a->hp = 0.0f;
         crash(*a);
     }
@@ -1525,6 +1803,32 @@ AircraftSaved AircraftSystem::saved() const {
     return out;
 }
 
+bool AircraftSystem::burnsFuel(const Aircraft& a) const {
+    const AircraftSpec* s = spec(a.def);
+    return s != nullptr && s->fuelTank > 0.0f && !s->robot && a.faction == 1;  // kPlayerFaction
+}
+
+float AircraftSystem::fuelShare(const Aircraft& a) const {
+    return !burnsFuel(a) ? -1.0f : a.fuel < 0.0f ? 1.0f : a.fuel / spec(a.def)->fuelTank;
+}
+
+float AircraftSystem::fuelRoom(uint32_t id) const {
+    for (const Aircraft& a : aircraft_) {
+        if (a.id == id) {
+            return burnsFuel(a) && a.fuel >= 0.0f && a.phase != AircraftPhase::Wreck ? std::max(0.0f, spec(a.def)->fuelTank - a.fuel) : 0.0f;
+        }
+    }
+    return 0.0f;
+}
+
+float AircraftSystem::addFuel(uint32_t id, float units) {
+    const float in = std::clamp(units, 0.0f, fuelRoom(id));
+    if (Aircraft* a = in > 0.0f ? get(id) : nullptr) {
+        a->fuel += in;
+    }
+    return in;
+}
+
 bool AircraftSystem::restore(const AircraftSaved& saved, std::string& error) {
     std::vector<Aircraft> loaded = saved.aircraft;
     for (Aircraft& a : loaded) {
@@ -1539,6 +1843,9 @@ bool AircraftSystem::restore(const AircraftSaved& saved, std::string& error) {
     }
     aircraft_ = std::move(loaded);
     nextId_ = saved.nextId;
+    // Their shapes stand on the map at once: pawns walk before the flying machines' own step, and would take one step through them.
+    solidAt_.clear();
+    robotSolids();
     return true;
 }
 
@@ -1548,6 +1855,7 @@ void AircraftSystem::hashState(StateHasher& h) const {
     for (const Aircraft& a : aircraft_) {
         h.add(a.id);
         h.add(static_cast<uint32_t>(a.def.value));
+        h.add(a.fuel);
         h.add(a.faction);
         h.add(static_cast<int>(a.phase));
         h.add(a.phaseStep);
@@ -1569,6 +1877,10 @@ void AircraftSystem::hashState(StateHasher& h) const {
         h.add(static_cast<uint32_t>(entt::to_integral(a.target)));
         h.add(a.run);
         h.add(a.shotsFired);
+        if (!a.workUse || a.order == AircraftOrder::Ferry) {
+            h.add(a.workUse);
+            h.add(a.goalZ);
+        }
         h.add(a.steer);
         h.add(a.roll);
     }

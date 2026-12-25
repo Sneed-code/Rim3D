@@ -241,7 +241,7 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
                 can.push_back(foe);
             }
         }
-        e.foe = can.empty() ? job.textAt("foes", 0) : pickOften("foe.", can, rng);
+        e.foe = sim_.raids_->foeNow(can.empty() ? job.textAt("foes", 0) : pickOften("foe.", can, rng));  // not one nobody has met yet
     }
 
     // Who asks: the town's people, those who were pleased last time, somebody who isn't an enemy, or a stranger.
@@ -299,11 +299,8 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
     }
 
     // How hard, and what for.
-    const float threat = sim_.raids_->threatPoints();
     const float chained = 1.0f + static_cast<float>(r->number("chainBonus", 0.15)) * static_cast<float>(std::min(e.chain, 4));
-    const float least = tuned("enemies.least");
-    quest.points = std::max(threat, least) * errandRoll(job, "pointsFactor", rng, 0.7f) * chained * tuned("enemies.factor");
-    quest.points = std::clamp(quest.points, 35.0f, std::max(35.0f, tuned("enemies.most")));
+    quest.points = std::min(sim_.quests_->rollPoints(quest.effort) * chained, std::max(35.0f, tuned("enemies.most")));
     quest.faction = e.foe;
     e.goodwill = e.giver.empty() ? 0.0f : std::round(errandRoll(job, "goodwill", rng, 8.0f));
     float value = 0.0f;
@@ -626,7 +623,7 @@ int ErrandSystem::stepHave(Quest& quest, const std::string& goal, size_t step) {
             return 0;
         }
         for (const Visit& v : there->trade_->state().visits) {
-            if (v.kind == VisitKind::Settlement) {
+            if (v.kind == VisitKind::Settlement && v.range > 0) {  // not its market
                 return v.phase == VisitPhase::Defending && static_cast<int>(v.members.size()) * 3 <= v.started ? 1 : 0;
             }
         }
@@ -661,7 +658,7 @@ int ErrandSystem::stepHave(Quest& quest, const std::string& goal, size_t step) {
             Rng rng(splitMix64(e.seed ^ 0x686F6C64ULL));
             quest.launchAt = now() + static_cast<int64_t>((1.0f + rng.unit()) * static_cast<float>(kSecondsPerHour));
         }
-        if (quest.launchAt > 0 && now() >= quest.launchAt) {
+        if (quest.launchAt > 0 && now() >= quest.launchAt && !sim_.homeAttacked()) {
             quest.launched = true;
             std::string ignored;
             const size_t before = there->raids_->state().squads.size();
@@ -784,7 +781,7 @@ void ErrandSystem::stepAll() {
     }
     QuestSystemState& state = sim_.quests_->state();
     for (size_t i = 0; i < state.errandRaids.size();) {
-        if (now() < state.errandRaids[i].at) {
+        if (now() < state.errandRaids[i].at || sim_.homeBusy()) {
             ++i;
             continue;
         }
@@ -1067,7 +1064,7 @@ void ErrandSystem::apply(Quest& quest, const Def& def, const std::string& effect
             // Machines and insects hold no grudge: then it is somebody who heard of it.
             const Def* foe = sim_.defs_->find("Factions", def.flag(errandAt(effects, i, "giver").c_str()) ? e.giver : e.foe);
             const float hours = 6.0f + rng.unit() * static_cast<float>(number("hours", 30.0));
-            state.errandRaids.push_back(ErrandRaid{foe != nullptr && foe->count("pawnKinds") > 0 ? foe->defName() : "Pirate", static_cast<float>(number("share", 0.7)),
+            state.errandRaids.push_back(ErrandRaid{foe != nullptr && foe->count("pawnKinds") > 0 ? foe->defName() : sim_.raids_->foeNow("Pirate"), static_cast<float>(number("share", 0.7)),
                                                    now() + static_cast<int64_t>(hours * static_cast<float>(kSecondsPerHour))});
         } else if (what == "guards") {
             const float factor = static_cast<float>(number("factor", 1.0));

@@ -29,14 +29,16 @@
     "poise": { "base": 50, "immuneSteps": 900, "staggerEverySteps": 150, "staggerPartShare": 0.1,
                "forceFactor": { "Blunt": 1.5, "Crush": 1.5, "Burn": 0 } },
     "dodgeRoll": { "startUpSteps": 3, "rollSteps": 15, "hitProofSteps": 12, "recoverySteps": 9, "cooldownSteps": 6, "distance": 4.0 },
-    "cooldownBursts": { "shotsFactor": 3, "gapFactor": 0.5, "reloads": false },
+    "cooldownBursts": { "shotsFactor": 3, "gapFactor": 0.5, "reloads": true },
+    "reloading": { "magazineIn": 0.65, "settleSteps": 6 },
     "unverified": ["accuracyDistances", "minHitChance", "stagger"],
     "ours": ["defaultShootingSkill", "standardTarget", "playerSpreadDistance", "playerSpreadFactor", "gravity", "recoilRecoveryPerSecond",
              "recoilSkillReduction", "maxFlightSeconds", "reactionStepsBySkill", "leadBySkill", "leadErrorBySkill",
              "reloadTimeFactorBySkill", "recoilKickHoldSteps", "recoilKickResetSteps", "recoilKickRecoveryPerStep",
              "recoilKickMaxDegrees", "dodgeRoll", "weaponSwitchSteps", "poise",
              "shootingTierMiss", "shootingHitTiers: sneed 2026-12-04, computer-run people hit a standing man 33/50/66/80/100% of the time at Shooting 1-4/5-8/9-12/13-16/17+",
-             "cooldownBursts: sneed 2026-11-17, three times the shots, half the gap, the cooldown from the first shot, no reloads"]
+             "cooldownBursts: sneed 2026-11-17, three times the shots, half the gap, the cooldown from the first shot; since 2026-12-23 only turrets, machines and guns without a magazine have the hidden store, the rest reload (docs/design/reloading.md)",
+             "reloading: the share of a reload after which the new magazine is in, and the steps from the last shot to the hands leaving the gun"]
   },
   {
     "defName": "PlantRules", "source": "RimWorld wiki",
@@ -45,8 +47,9 @@
     "killChancePerDegree": 0.1,
     "sowGrowthMargin": 0.7,
     "sowHarvestSlackHours": 36,
+    "regrowHours": 24,
     "unverified": ["killChancePerDegree"],
-    "ours": ["sowGrowthMargin", "sowHarvestSlackHours"],
+    "ours": ["sowGrowthMargin", "sowHarvestSlackHours", "regrowHours: hours a bare wild cell waits for grass, on average"],
     "note": "Colonists sow only a crop that would ripen before the frost (Farming::ripensBeforeFrost): it is taken to grow at sowGrowthMargin of the forecast rate (cloud and dusk are not in the forecast) and to need sowHarvestSlackHours more frost-free hours after it is ripe, for somebody to pick it."
   },
   {
@@ -129,6 +132,12 @@
         "arm": { "whole": "Arm", "lower": "Hand", "lowerAlso": ["Radius"] },
         "leg": { "whole": "Leg", "lower": "Foot", "lowerAlso": ["Tibia"] },
         "head": "Head"
+      },
+      "wing": {
+        "note": "sneed 2026-12-24 (a harpy may lose a wing, live and fly no more): a wing has an arm's hit points; a blow that meets one leaves bodyShare of itself for the body under it; past its hit points it is broken until it mends, and a cut or shot past overkillShare more takes it off, with a wound of lossWound in the back",
+        "hitPoints": 30,
+        "bodyShare": 0.4,
+        "lossWound": 12
       }
     },
     "unverified": ["bloodLossPerDayPerBleedRate", "bloodLossRecoveryPerDay", "bleedRateMinForBloodLoss", "innerInjuryAlsoHurtsOuter"],
@@ -165,6 +174,7 @@
       "sleepThroughNight": false,
       "wakeAt": 1.0,
       "wakeOutsideSleepAt": 0.5,
+      "riseSeconds": 150,
       "napBelow": 0.1,
       "napBelowWork": 0.001,
       "exhaustedPerformance": 0.75,
@@ -173,8 +183,16 @@
     },
     "restNote": "sneed 2026-11-16 (replaces RimWorld's rest bands): a 16-hour waking day uses 40% rest (0.6 a day awake) and a regular 8-hour sleep in a bed gives back 50% (1.5 a day lying down; 40% on the ground), so a pawn catches up. No effect until rest reaches 0 (the Exhausted band, under 0.001): then the Exhausted mood and 25% slower work, aiming, cooldowns, reloads and swings and 25% less shooting accuracy. Pawns go to bed every night (fallAsleepBelow 0.85: after any normal day they are under it) and get up once full (sleepThroughNight false: staying in bed till 6:00 cost the year colony about half its survivors, too few work hours); outside them they nap below 10% (Work hours only at 0) and wake at 50%. The protagonist has no rest need; their sleep passes the night from nightFromHour to nightToHour (SleepCommand).",
     "schedule": { "sleepFromHour": 22, "sleepToHour": 5 },
+    "physique": {
+      "ratePerDay": { "fat": 0.05, "muscle": 0.04 },
+      "fat": { "Fed": 0.12, "Hungry": -0.3, "Starving": -1.6, "hardWork": -0.6 },
+      "muscle": { "hardWork": 1.6, "otherwise": -0.18, "Starving": -1.2 },
+      "most": 0.8,
+      "effects": { "meleePerMuscle": 0.15, "meleePerFat": 0.04, "carryPerMuscle": 0.2, "hungerPerMuscle": 0.08, "hungerPerFat": 0.05 }
+    },
+    "physiqueNote": "sneed 2026-12-23 (body builds): a colonist's own body changes with what they eat and do, on top of how they look when they come. Fat and muscle move each day this share of the way to where the moment's food and work would settle, so weeks show and days don't; everyone starts at 0, where nothing changes. Muscle hits harder and carries more but eats more.",
     "unverified": ["food.ingestSeconds", "food.maxNumToIngestAtOnce", "schedule"],
-    "ours": ["food.eatSpotRadius", "food.ingestSeconds", "food.nutritionFactor", "food.starvingSpeedFactor", "rest"]
+    "ours": ["food.eatSpotRadius", "food.ingestSeconds", "food.nutritionFactor", "food.starvingSpeedFactor", "rest", "physique"]
   },
   {
     "defName": "MoodRules", "source": "RimWorld wiki",
@@ -351,7 +369,7 @@
     "heightMale": [0.95, 1.05],
     "heightFemale": [0.88, 0.97],
     "hulkHeightBonus": 0.04,
-    "gearSizeFollow": 0.5,
+    "gearSizeFollow": 0.5, "suitTallest": 2.16, "suitLongest": 2.05,
     "melaninRange": [0.0, 1.0],
     "skinColors": [
       [0.0, 0.62, 0.48, 0.41], [0.25, 0.52, 0.38, 0.31], [0.5, 0.42, 0.29, 0.22],
@@ -544,6 +562,9 @@
    "harems": {"on": true, "womanForWomanWeight": 0.25, "addPartnerWeight": 0.5, "share": 0.5,
      "lovinThought": "GotSomeLovinHarem", "marriedThought": "GotMarriedHarem", "weddingPartyThought": "WeddingPartyHarem",
      "note": "sneed 2026-12-04 (docs/design/lovin.md 'Harems'): men love women only; women love men and, less often, women (womanForWomanWeight times the women-to-men ratio, 1 to 4). A man may take many women, a woman one man and any women; only a woman taking a second man is cheating. A harem woman's relationship mood and opinion gains are `share` of the usual (her own harem thoughts). Orientation weights are unused while on."},
+   "concubines": {"on": true, "interaction": "AskConcubine", "minLibido": 0.2, "partneredWeight": 0.25, "retryDays": 1, "walkMinutes": 60, "rewalkSeconds": 30,
+     "lovinMinLibido": 0.2, "lovinMinOpinion": 0, "lovinYes": 0.8, "libidoRecharge": 4, "libidoReserve": 2,
+     "note": "docs/design/concubines.md (sneed 2026-12-24: consensual, both allow it, more than one partner). Free adults only, checked in code. minLibido: either under it doesn't want one. partneredWeight: how much less often each of the two who already has a partner is part of an ask, so single pawns look first. retryDays: nobody asks again after a no. lovin*: each decides for itself every night. libidoRecharge, libidoReserve (sneed 2026-12-24): while a woman is a concubine or holds the role her libido comes back 4 times faster and holds twice as much, so one time takes half as much of her bar and she can want it 4 times as often."},
    "libido": {"days": 3, "start": 0.5, "dropWoman": 0.4, "dropMan": 0.4, "dropHarem": 0.2, "wantsWoman": 0.4, "wantsMan": 0.0, "wantsHaremMan": 0.2, "willingFrom": 0.01,
      "selfLovinAbove": 0.5, "selfLovinSeconds": 1350, "selfLovinDrop": 0.4,
      "note": "sneed 2026-12-04 (docs/design/lovin.md 'Libido'): fills from 0 to 1 in 3 days; lovin lowers it 40% (20% for anyone in a harem); at 0 no lovin; lovin starts when both are at 1% or more (0% on the bar: never) and one is over its mark (women 40%, a harem's man 20%); a single pawn over 50% has self-lovin when it goes to bed, 45 real seconds at 1x (1350 game seconds; drop ours); full: Sexually Frustrated."},
@@ -551,5 +572,5 @@
      "note": "sneed 2026-12-04 (docs/design/lovin.md 'Kisses'): partners in earshot kiss now and then by day; the asker walks over, they stand `gap` metres apart and kiss for `seconds` game seconds (4 real seconds at 1x); Unreal leans each to meet the other's height."},
    "traitWeights": {"Kind": {"Slight": 0, "Insult": 0}, "Abrasive": {"Slight": 3, "Insult": 3}},
    "note": "C20 (docs/design/social.md). interactionMeanHours: a pawn with somebody in earshot starts a talk about this often; at a table or a game beside another pawn, tableChatMeanMinutes. traitWeights multiply an interaction's selectionWeight for the talker. A trait degree's `opinionOfMe` (Traits) is what everyone else thinks of its owner.",
-   "unverified": ["interactionMeanHours", "maxDistance"], "ours": ["talkShowSeconds", "opinionMin", "opinionMax", "socialSkillXpPerInteraction", "deadMansApparelDays", "minGapMinutes", "tableChatMeanMinutes", "compatibilityMax", "stackLimit", "kindWordsMoodBelow", "romanceOpinionScale", "adultAge", "fightChance", "fightPain", "fightBloodLoss", "fightMaxMinutes", "fightWalkEvery", "fight", "traitWeights", "skillOpinionPerLevel", "skillRomancePerLevel", "cheatWeightFactor", "cheatPartnerBelow", "jealousFightChance", "cheated", "tookPartner", "cheatedThought", "witnessThought", "witnessRadius", "orientation", "weddingGuestThought", "weddingPartyThought", "partyMinutes", "partyJoyPerHour", "partyMaxDistance", "harems", "libido", "kiss"]}
+   "unverified": ["interactionMeanHours", "maxDistance"], "ours": ["talkShowSeconds", "opinionMin", "opinionMax", "socialSkillXpPerInteraction", "deadMansApparelDays", "minGapMinutes", "tableChatMeanMinutes", "compatibilityMax", "stackLimit", "kindWordsMoodBelow", "romanceOpinionScale", "adultAge", "fightChance", "fightPain", "fightBloodLoss", "fightMaxMinutes", "fightWalkEvery", "fight", "traitWeights", "skillOpinionPerLevel", "skillRomancePerLevel", "cheatWeightFactor", "cheatPartnerBelow", "jealousFightChance", "cheated", "tookPartner", "cheatedThought", "witnessThought", "witnessRadius", "orientation", "weddingGuestThought", "weddingPartyThought", "partyMinutes", "partyJoyPerHour", "partyMaxDistance", "harems", "concubines", "libido", "kiss"]}
 ]

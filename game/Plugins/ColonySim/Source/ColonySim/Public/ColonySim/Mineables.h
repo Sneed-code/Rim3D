@@ -6,11 +6,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <utility>
 #include <vector>
 
 namespace colony {
 
 class Map;
+struct Event;
 
 // One mineable cell as saved: its index in the map, the def of the rock or ore and the hit
 // points it has left.
@@ -57,11 +60,23 @@ public:
     // for a def that is not mineable or a cell off the map. For tests and map generation; the
     // game itself never builds rock.
     bool place(CellPos c, DefId def);
+    // The rare ores on the floating rocks (docs/design/sky-rocks.md), once the map is made.
+    void placeSkyOres(const DefDatabase& defs);
+    // The walls of the insect lair and what the hive put in it (docs/design/insect-lair.md "Everything breaks"), once the
+    // map is made. What stands on the floor or hangs over it (`mineable.standing`) is in the cell with the open ground round
+    // it: broken, the cell is free, and its terrain never was rock.
+    void placeLair(const DefDatabase& defs);
+    // A column of dripstone standing in a cave.
+    void placeColumn(CellPos c, const DefDatabase& defs);
+    bool isStanding(DefId def) const;
 
     // Deals damage. When the hit points reach 0 the cell is mined: the layer forgets it and the
     // terrain becomes RoughStone (regions and cover are told). Returns true if it was mined.
     // Does nothing, returning false, in a cell with no rock.
     bool hit(CellPos c, int damage);
+
+    // The news that `def` in a cell is gone (EventType::CellMined), and of all that fell because the wall it leaned on went.
+    void tellMined(std::vector<Event>& events, CellPos c, DefId def);
 
     // What mining this cell gives: ore its full count; a rock its chunk with the def's
     // `dropChance`, decided by a hash of the map seed and cell, so it needs no random stream and
@@ -80,7 +95,8 @@ public:
     // (they were mined). Returns false (leaving it empty) on a record off the map, repeated or
     // naming something that is not mineable.
     std::vector<MineableRecord> records() const;
-    bool restore(const std::vector<MineableRecord>& records);
+    // `cavesKept` false: a save from before the lair's walls and what stands in caves could break; those stay whole.
+    bool restore(const std::vector<MineableRecord>& records, bool cavesKept = true);
 
 private:
     struct Kind {
@@ -93,16 +109,24 @@ private:
         double commonality = 1.0;
         int lumpMin = 1;
         int lumpMax = 1;
+        bool standing = false;
+        bool natural = true;  // may be one of a new map's rock types
     };
 
     bool map_inBounds(CellPos c) const;
-    size_t indexOf(CellPos c) const;
+    size_t indexOf(CellPos c) const;  // the ground's cells, then the floating tops' (Map::kSkyLevel) and the lair's (Map::kDeepLevel), each where the map has it
+    CellPos cellOfIndex(size_t i) const;
     int kindOfDef(DefId def) const;
     uint64_t cellHash(size_t i) const;
     void set(size_t i, uint8_t kind, uint16_t hp);
     void generate(const DefDatabase& defs);
+    size_t groundCells() const { return static_cast<size_t>(map_width_) * static_cast<size_t>(map_height_); }
+    void breakLairAt(CellPos c);
+    void open(CellPos c, bool standing, bool grown);
+    void dropUnheld();
 
     Map& map_;
+    int map_width_, map_height_;
     uint64_t seed_;
     std::vector<Kind> kinds_;
     std::vector<DefId> defIds_;
@@ -110,6 +134,9 @@ private:
     std::vector<int> kindOfDef_;  // by DefId.value: index into kinds_, or -1
     std::vector<uint8_t> kind_;   // 0: none, otherwise index into kinds_ plus 1
     std::vector<uint16_t> hp_;
+    std::map<int, std::vector<int>> lairProps_;  // the lair's props by the cells they are in
+    std::vector<std::pair<CellPos, DefId>> fallen_;
+    DefId nestEarth_;
     size_t count_ = 0;
     uint64_t hash_ = 0;
 };

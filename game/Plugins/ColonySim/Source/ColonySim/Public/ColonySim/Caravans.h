@@ -55,7 +55,7 @@ struct CaravanMember {
 struct CaravanWalker {
     Entity pawn = kNoEntity;
     uint8_t walk = 0;   // 0 not yet asked, 1 waiting for a path, 2 walking, 3 off the map, 4 walking out past the edge
-    uint8_t repaths = 0;  // walk 2: paths asked again; walk 4: steps in a row it found no way on
+    uint8_t repaths = 0;  // walk 2: paths asked again; walk 4: up 2 for a step that got it no closer, down 1 for one that did
     PathTicket path;    // while `walk` is 1
 };
 
@@ -91,6 +91,7 @@ struct CaravanRules {
     double formHours = 12.0;             // ours: members not at the exit by then are left behind
     int exitDepth = 2;                   // ours: cells in from the edge the exit cell is
     float walkOutM = 150.0f;             // ours: how far past the edge colonists walk out over the land (and in from)
+    double tileScale = 1.0;              // a tile's width over 1 km (worldTileScale, FastTravel.h): times the time a tile takes
     static CaravanRules read(const DefDatabase& defs);
 };
 
@@ -163,6 +164,9 @@ public:
     // Calendar seconds a caravan with this speed factor takes from `from` to `to` starting now, the nights it rests
     // counted; -1 when there is no way or it can't move.
     double travelSeconds(int from, int to, double speed) const;
+    // Caravans go in real time (docs/design/fast-travel.md): a kilometre takes the same real minutes whatever the length of the
+    // day, so with a longer day they go this many seconds of their way in one calendar second.
+    double realTimeRate() const;
     // How many days the food it carries feeds its members (those who can walk eat, as `feed` does); 0 with none.
     double foodDays(const Caravan& c) const;
     // What caravans eat first, 7 (lavish meals) down to 1; 0 for what they don't eat.

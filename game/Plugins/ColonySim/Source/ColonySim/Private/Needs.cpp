@@ -46,7 +46,53 @@ float needsTraitStat(const DefDatabase& defs, const entt::registry& reg, Entity 
     return base * factor + offset;
 }
 
+// Work that builds muscle: digging, felling, building, hauling, fighting fires.
+bool needsHardWork(JobType type) {
+    switch (type) {
+        case JobType::HaulToCell:
+        case JobType::DeliverResources:
+        case JobType::BuildFrame:
+        case JobType::Deconstruct:
+        case JobType::Mine:
+        case JobType::CutPlant:
+        case JobType::ExtinguishFire:
+        case JobType::HaulCorpse:
+        case JobType::DeepWork:
+        case JobType::RemoveFloor:
+        case JobType::Earthworks:
+        case JobType::MoveBuilding:
+        case JobType::UprightBuilding:
+        case JobType::GraveWork: return true;
+        default: return false;
+    }
+}
+
 }  // namespace
+
+PhysiqueRules PhysiqueRules::read(const DefDatabase& defs) {
+    PhysiqueRules r;
+    const Def* def = defs.find("Rules", "NeedRules");
+    if (def == nullptr || !def->has("physique")) {
+        return r;
+    }
+    r.present = true;
+    r.fatPerDay = std::clamp(needsFloat(*def, "physique.ratePerDay.fat", 0.0f), 0.0f, 1.0f);
+    r.musclePerDay = std::clamp(needsFloat(*def, "physique.ratePerDay.muscle", 0.0f), 0.0f, 1.0f);
+    r.fatFed = needsFloat(*def, "physique.fat.Fed", 0.0f);
+    r.fatHungry = needsFloat(*def, "physique.fat.Hungry", 0.0f);
+    r.fatStarving = needsFloat(*def, "physique.fat.Starving", 0.0f);
+    r.fatHardWork = needsFloat(*def, "physique.fat.hardWork", 0.0f);
+    r.muscleHardWork = needsFloat(*def, "physique.muscle.hardWork", 0.0f);
+    r.muscleRest = needsFloat(*def, "physique.muscle.otherwise", 0.0f);
+    r.muscleStarving = needsFloat(*def, "physique.muscle.Starving", 0.0f);
+    r.most = std::clamp(needsFloat(*def, "physique.most", 0.0f), 0.0f, 1.0f);
+    r.meleePerMuscle = needsFloat(*def, "physique.effects.meleePerMuscle", 0.0f);
+    r.meleePerFat = needsFloat(*def, "physique.effects.meleePerFat", 0.0f);
+    r.carryPerMuscle = needsFloat(*def, "physique.effects.carryPerMuscle", 0.0f);
+    r.hungerPerMuscle = needsFloat(*def, "physique.effects.hungerPerMuscle", 0.0f);
+    r.hungerPerFat = needsFloat(*def, "physique.effects.hungerPerFat", 0.0f);
+    return r;
+}
 
 const char* scheduleKindName(ScheduleKind kind) {
     switch (kind) {
@@ -97,6 +143,7 @@ NeedRules NeedRules::read(const DefDatabase& defs) {
     r.fallAsleepBelow = needsFloat(*def, "rest.fallAsleepBelow", r.fallAsleepBelow);
     r.wakeAt = needsFloat(*def, "rest.wakeAt", r.wakeAt);
     r.wakeOutsideSleepAt = needsFloat(*def, "rest.wakeOutsideSleepAt", r.wakeOutsideSleepAt);
+    r.riseSeconds = needsFloat(*def, "rest.riseSeconds", r.riseSeconds);
     r.sleepThroughNight = def->flag("rest.sleepThroughNight", r.sleepThroughNight);
     r.napBelow = needsFloat(*def, "rest.napBelow", r.restDrowsyBelow);
     r.napBelowWork = needsFloat(*def, "rest.napBelowWork", r.restTiredBelow);
@@ -153,7 +200,7 @@ RestBand restBandOf(const NeedRules& rules, float rest) {
 }
 
 NeedsSystem::NeedsSystem(Things& things, HealthSystem& health, const DefDatabase& defs)
-    : things_(things), health_(health), defs_(defs), rules_(NeedRules::read(defs)) {}
+    : things_(things), health_(health), defs_(defs), rules_(NeedRules::read(defs)), physique_(PhysiqueRules::read(defs)) {}
 
 float NeedsSystem::restGainPerDay(Entity bed) const {
     float effectiveness = rules_.groundRestEffectiveness;
@@ -207,6 +254,7 @@ void NeedsSystem::step() {
         perDay *= health_.foodRateFactor(pawn);  // gut worms
         perDay *= needsTraitStat(defs_, reg, pawn, "hungerRateMultiplier", 1.0f);
         perDay *= health_.hungerFactor(pawn);
+        perDay *= physique_.hunger(&needs);
         if (const Worker* sleeper = reg.try_get<Worker>(pawn);
             bedHunger_ && sleeper != nullptr && jobIsLyingDown(sleeper->job) && sleeper->job.thing != kNoEntity) {
             perDay *= bedHunger_(sleeper->job.thing);
@@ -222,6 +270,19 @@ void NeedsSystem::step() {
             needs.malnutrition = std::min(1.0f, needs.malnutrition + rules_.malnutritionPerDay * kPerSecond);
         } else {
             needs.malnutrition = std::max(0.0f, needs.malnutrition - rules_.malnutritionPerDay * kPerSecond);
+        }
+
+        // The colony's own people grow with what they eat and do (docs/design/body-builds.md).
+        if (physique_.present && reg.all_of<Colonist>(pawn)) {
+            const Worker* labour = reg.try_get<Worker>(pawn);
+            const bool hard = labour != nullptr && needsHardWork(labour->job.type);
+            const FoodBand band = foodBandOf(rules_, needs.food);
+            const bool starving = band == FoodBand::Ravenous || band == FoodBand::Malnourished;
+            const float fatTo = (starving ? physique_.fatStarving : band == FoodBand::Hungry ? physique_.fatHungry : physique_.fatFed) +
+                                (hard ? physique_.fatHardWork : 0.0f);
+            const float muscleTo = starving ? physique_.muscleStarving : hard ? physique_.muscleHardWork : physique_.muscleRest;
+            needs.fat = std::clamp(needs.fat + (fatTo - needs.fat) * physique_.fatPerDay * kPerSecond, -physique_.most, physique_.most);
+            needs.muscle = std::clamp(needs.muscle + (muscleTo - needs.muscle) * physique_.musclePerDay * kPerSecond, -physique_.most, physique_.most);
         }
 
         // Rest rises while lying down and falls otherwise, by band. The protagonist has no rest need. A patient on bed rest and

@@ -160,8 +160,14 @@ bool FighterSystem::pushReason(Entity pawn, const Fighter& f, const PawnInfo& ta
     int refillLeft = 0;
     int refillSteps = 0;
     // Only when the cooldown lasts long enough to close half the gap before it is ready again (at a run, about 4 m/s).
-    if (combat_.shotStore(target.pawn, stored, size, refillLeft, refillSteps) && size > 0 && stored == 0 &&
-        refillLeft >= rules_.pushCooldownSteps) {
+    bool quiet = combat_.shotStore(target.pawn, stored, size, refillLeft, refillSteps) && size > 0 && stored == 0;
+    bool dry = false;
+    bool perRound = false;
+    if (int left = 0, total = 0; combat_.reloadInfo(target.pawn, left, total, dry, perRound)) {
+        quiet = true;  // or it is reloading
+        refillLeft = left;
+    }
+    if (quiet && refillLeft >= rules_.pushCooldownSteps) {
         const PawnInfo* self = info(pawn);
         const float gap = self != nullptr ? teamDist(self->x, self->y, target.x, target.y) : 0.0f;
         if (static_cast<float>(refillLeft) >= gap * 0.5f / kTeamRunSpeed * 30.0f) {

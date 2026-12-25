@@ -71,7 +71,7 @@ Lights::Lights(Map& map, Things& things, const Rooms& rooms, const DefDatabase& 
       rooms_(rooms),
       time_(time),
       numbers_(LightNumbers::read(defs)),
-      lamp_(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()), 0.0f),
+      lamp_(static_cast<size_t>(map.surfaceCells()), 0.0f),
       windowNumbers_(WindowNumbers::read(defs)),
       window_(lamp_.size(), 0.0f) {
     lightDef_.assign(defs.size(), 0);
@@ -99,7 +99,7 @@ void Lights::update() {
 }
 
 // True if something tall stands in a cell strictly between the two (a straight line of cells).
-bool Lights::blocked(int x0, int y0, int x1, int y1) const {
+bool Lights::blocked(int x0, int y0, int x1, int y1, int level) const {
     int dx = std::abs(x1 - x0);
     int dy = std::abs(y1 - y0);
     const int sx = x0 < x1 ? 1 : -1;
@@ -120,7 +120,7 @@ bool Lights::blocked(int x0, int y0, int x1, int y1) const {
         if (x == x1 && y == y1) {
             return false;
         }
-        const CellPos c{x, y, 0};
+        const CellPos c{x, y, level};
         if (map_.passage(c) != Passage::Door &&
             static_cast<float>(map_.obstacleDm(c)) >= numbers_.blockingHeightDm) {
             return true;
@@ -157,8 +157,8 @@ void Lights::rebuild() {
         const int reach = static_cast<int>(std::ceil(s.radius));
         for (int dy = -reach; dy <= reach; ++dy) {
             for (int dx = -reach; dx <= reach; ++dx) {
-                const CellPos c{s.cell.x + dx, s.cell.y + dy, 0};
-                if (!map_.onGround(c)) {
+                const CellPos c{s.cell.x + dx, s.cell.y + dy, s.cell.level};
+                if (!map_.surface(c)) {
                     continue;
                 }
                 const float dist = std::sqrt(static_cast<float>(dx * dx + dy * dy));
@@ -166,12 +166,12 @@ void Lights::rebuild() {
                     continue;
                 }
                 const float glow = s.glow * (1.0f - dist / s.radius);
-                float& slot = lamp_[static_cast<size_t>(map_.index(c))];
-                if (glow <= slot || blocked(s.cell.x, s.cell.y, c.x, c.y)) {
+                float& slot = lamp_[static_cast<size_t>(map_.surfaceIndex(c))];
+                if (glow <= slot || blocked(s.cell.x, s.cell.y, c.x, c.y, c.level)) {
                     continue;
                 }
                 if (slot == 0.0f) {
-                    touched_.push_back(map_.index(c));
+                    touched_.push_back(map_.surfaceIndex(c));
                 }
                 slot = glow;
             }
@@ -198,19 +198,19 @@ void Lights::lightThroughWindows() {
     for (const auto [wall, window, footprint, position] : reg.view<const Window, const Footprint, const Position>().each()) {
         (void)window;
         (void)position;
-        if (footprint.origin.level != 0) {
-            continue;  // the light layer is the ground's
+        if (!map_.surface(footprint.origin)) {
+            continue;  // the light layer is the ground's and the floating tops'
         }
         cells.push_back(footprint.origin);
     }
-    std::sort(cells.begin(), cells.end(), [](CellPos a, CellPos b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
+    std::sort(cells.begin(), cells.end(), [](CellPos a, CellPos b) { return a.level != b.level ? a.level < b.level : a.y != b.y ? a.y < b.y : a.x < b.x; });
     constexpr int kSides[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
     const int reach = static_cast<int>(std::ceil(radius));
     for (const CellPos w : cells) {
         for (const auto& side : kSides) {
-            const CellPos outside{w.x - side[0], w.y - side[1], 0};
-            const CellPos inside{w.x + side[0], w.y + side[1], 0};
-            if (!underOpenSky(outside) || !map_.onGround(inside) || underOpenSky(inside)) {
+            const CellPos outside{w.x - side[0], w.y - side[1], w.level};
+            const CellPos inside{w.x + side[0], w.y + side[1], w.level};
+            if (!underOpenSky(outside) || !map_.surface(inside) || underOpenSky(inside)) {
                 continue;
             }
             // The half-plane behind the window on the inside: cells at least one step in along `side`.
@@ -219,8 +219,8 @@ void Lights::lightThroughWindows() {
                     if (dx * side[0] + dy * side[1] < 1) {
                         continue;
                     }
-                    const CellPos c{w.x + dx, w.y + dy, 0};
-                    if (!map_.onGround(c) || underOpenSky(c)) {
+                    const CellPos c{w.x + dx, w.y + dy, w.level};
+                    if (!map_.surface(c) || underOpenSky(c)) {
                         continue;
                     }
                     const float dist = std::sqrt(static_cast<float>(dx * dx + dy * dy));
@@ -228,13 +228,13 @@ void Lights::lightThroughWindows() {
                         continue;
                     }
                     const float share = windowNumbers_.lightGlow * (1.0f - (dist - 1.0f) / radius);
-                    float& slot = window_[static_cast<size_t>(map_.index(c))];
+                    float& slot = window_[static_cast<size_t>(map_.surfaceIndex(c))];
                     const float clamped = std::min(windowNumbers_.lightGlow, share);
-                    if (clamped <= slot || blocked(w.x, w.y, c.x, c.y)) {
+                    if (clamped <= slot || blocked(w.x, w.y, c.x, c.y, c.level)) {
                         continue;
                     }
                     if (slot == 0.0f) {
-                        windowTouched_.push_back(map_.index(c));
+                        windowTouched_.push_back(map_.surfaceIndex(c));
                     }
                     slot = clamped;
                 }
@@ -251,27 +251,28 @@ float Lights::skyGlow() const {
 float Lights::clearSkyGlowAtHour(float hour) const { return LightNumbers::eval(numbers_.skyGlowByHour, hour); }
 
 bool Lights::underOpenSky(CellPos c) const {
-    return map_.onGround(c) && map_.roof(c) == Roof::None;
+    return map_.surface(c) && map_.roof(c) == Roof::None;
 }
 
 float Lights::lampLightAt(CellPos c) const {
-    return map_.onGround(c) ? lamp_[static_cast<size_t>(map_.index(c))] : 0.0f;
+    return map_.surface(c) ? std::max(lamp_[static_cast<size_t>(map_.surfaceIndex(c))], map_.roof(c) == Roof::None ? 0.0f : houseGlow_) : 0.0f;
 }
 
 float Lights::windowShareAt(CellPos c) const {
-    return map_.onGround(c) ? window_[static_cast<size_t>(map_.index(c))] : 0.0f;
+    return map_.surface(c) ? window_[static_cast<size_t>(map_.surfaceIndex(c))] : 0.0f;
 }
 
 float Lights::lightAt(CellPos c) const {
-    if (!map_.onGround(c)) {
+    if (!map_.surface(c)) {
         return 0.0f;
     }
-    const size_t i = static_cast<size_t>(map_.index(c));
-    const float lamp = lamp_[i];
+    const size_t i = static_cast<size_t>(map_.surfaceIndex(c));
+    float lamp = lamp_[i];
     if (map_.roof(c) == Roof::None) {
         return std::max(lamp, std::max(skyGlow(), skyFloor_ ? skyFloor_() : 0.0f));
     }
-    const float share = std::max(window_[i], skyThrough_ ? skyThrough_(i) : 0.0f);
+    lamp = std::max(lamp, houseGlow_);
+    const float share = std::max(window_[i], skyThrough_ && c.level == 0 ? skyThrough_(i) : 0.0f);
     return share > 0.0f ? std::max(lamp, share * std::max(skyGlow(), skyFloor_ ? skyFloor_() : 0.0f)) : lamp;
 }
 

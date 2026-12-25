@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/BlastAir.h"
+
 #include "WindSubsystem.generated.h"
 
 class UMaterialParameterCollection;
@@ -42,6 +44,9 @@ public:
 	FVector GetHairWindAt(const FVector& World) const;
 	/** 0 to 1: how much of a gust is passing a world point now (the same waves the plants show). */
 	float GetGustAt(const FVector& World) const;
+	/** A blast there: the air it shoves outward is felt by all that feels the wind, for a moment (ColonySim/BlastAir.h). */
+	void Blow(const FVector& World, float RadiusM, bool bFire);
+	const colony::BlastAirs& GetBlasts() const { return Blasts; }
 	/** "calm", "breezy", "windy" or "storm winds", as the HUD says it. */
 	FString GetLevelName() const;
 	/** True once MPC_Wind was found (plants follow the weather's wind). */
@@ -51,7 +56,10 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	bool IsUnderRoof(const FVector& World) const;
+
 	TWeakObjectPtr<USimSubsystem> Bridge;
+	colony::BlastAirs Blasts;  // world metres
 	UPROPERTY()
 	TObjectPtr<UMaterialParameterCollection> WindCollection;
 	bool bLookedForCollection = false;

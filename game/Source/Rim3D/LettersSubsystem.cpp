@@ -1,5 +1,7 @@
 #include "LettersSubsystem.h"
 
+#include "GameClock.h"
+
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -8,6 +10,7 @@
 #include "InputCoreTypes.h"
 #include <imgui.h>
 #include "BlastFxSubsystem.h"
+#include "EntryFxSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
@@ -20,12 +23,14 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
-#include "ColonySim/Narrator.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyFallPath.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Trade.h"
 
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -108,7 +113,8 @@ void ULettersSubsystem::Deinitialize()
 
 void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 {
-	const bool bAllies = Event.type == colony::EventType::AllyNews;  // those who came to help (docs/design/allies.md)
+	const bool bRoad = Event.type == colony::EventType::ConvoyNews;  // goods on the road (docs/design/convoys.md)
+	const bool bAllies = Event.type == colony::EventType::AllyNews || bRoad;  // those who came to help (docs/design/allies.md)
 	if (Event.type != colony::EventType::Letter && !bAllies)
 	{
 		return;
@@ -131,12 +137,12 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 		}
 	}
 	FLetter Letter;
-	Letter.Title = bAllies ? FString(TEXT("Friends")) : Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
+	Letter.Title = bRoad ? FString(TEXT("On the road")) : bAllies ? FString(TEXT("Friends")) : Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
 	Letter.Text = UTF8_TO_TCHAR(Event.message.c_str());
 	Letter.Kind = bAllies ? static_cast<uint8>(Event.amount < 0.0f ? 0 : 2) : static_cast<uint8>(FMath::Clamp(Event.count, 0, 3));
 	Letter.Points = bAllies ? 0.0f : Event.amount;
 	Letter.At = Sim->time().seconds;
-	Letter.ShownAt = FPlatformTime::Seconds();
+	Letter.ShownAt = GameClock::Seconds();
 	// Cell 0, 0 is an event's "no place".
 	Letter.bHasCell = Event.cell.x != 0 || Event.cell.y != 0;
 	Letter.CellX = Event.cell.x;
@@ -156,10 +162,9 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 
 namespace
 {
-	constexpr double LettersPodFallSeconds = 1.8;
+	constexpr double LettersPodFallSeconds = 3.4;
 	constexpr double LettersPodStaySeconds = 40.0;
 	constexpr double LettersPodSinkSeconds = 4.0;
-	constexpr float LettersPodFallHeightCm = 12000.0f;
 }
 
 void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
@@ -198,7 +203,7 @@ void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
 	Params.ObjectFlags |= RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	const FVector Ground = Bridge.SimToWorld(static_cast<float>(CellX) + 0.5f, static_cast<float>(CellY) + 0.5f, 0);
-	AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Ground + FVector(0.0, 0.0, LettersPodFallHeightCm)), Params);
+	AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Ground + FVector(0.0, 0.0, 30000.0)), Params);
 	if (!Actor)
 	{
 		return;
@@ -217,13 +222,14 @@ void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
 	FFallingPod Pod;
 	Pod.Actor = Actor;
 	Pod.Ground = Ground;
-	Pod.Start = FPlatformTime::Seconds();
+	Pod.Start = GameClock::Seconds();
+	Pod.Seed = HashCombine(GetTypeHash(CellX), GetTypeHash(CellY));
 	Pods.Add(Pod);
 }
 
 void ULettersSubsystem::TickPods(float DeltaTime)
 {
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	UBlastFxSubsystem* Fx = GetWorld() ? GetWorld()->GetSubsystem<UBlastFxSubsystem>() : nullptr;
 	for (int32 Index = Pods.Num() - 1; Index >= 0; --Index)
 	{
@@ -232,6 +238,10 @@ void ULettersSubsystem::TickPods(float DeltaTime)
 		const double Age = Now - Pod.Start;
 		if (!Actor || Age > LettersPodFallSeconds + LettersPodStaySeconds + LettersPodSinkSeconds)
 		{
+			if (UEntryFxSubsystem* Entry = GetWorld()->GetSubsystem<UEntryFxSubsystem>(); Entry && Pod.EntryHandle > 0)
+			{
+				Entry->End(Pod.EntryHandle);
+			}
 			if (Actor)
 			{
 				Actor->Destroy();
@@ -241,13 +251,30 @@ void ULettersSubsystem::TickPods(float DeltaTime)
 		}
 		if (Age < LettersPodFallSeconds)
 		{
-			// Falling faster and faster, a little off upright, smoke and flame behind.
-			const double T = Age / LettersPodFallSeconds;
-			const FVector At = Pod.Ground + FVector(0.0, 0.0, LettersPodFallHeightCm * (1.0 - T * T));
-			Actor->SetActorLocationAndRotation(At, FRotator(0.0, Age * 40.0, 8.0));
-			if (Fx)
+			// The one way things come out of the sky (SkyFallPath.h), hot from it (UEntryFxSubsystem), its braking rocket at the end.
+			const float Left = static_cast<float>(LettersPodFallSeconds - Age);
+			const colony::SkyFallPoint Point = colony::skyFallAt(Left, Pod.Seed, Pod.Seed);
+			const colony::SkyFallPoint Next = colony::skyFallAt(FMath::Max(0.0f, Left - 0.05f), Pod.Seed, Pod.Seed);
+			const FVector Out(Point.dirX, Point.dirY, 0.0);
+			const FVector At = Pod.Ground + Out * static_cast<double>(Point.backM * 100.0f) + FVector(0.0, 0.0, Point.upM * 100.0f);
+			const FVector Ahead = Pod.Ground + Out * static_cast<double>(Next.backM * 100.0f) + FVector(0.0, 0.0, Next.upM * 100.0f);
+			const FVector Way = Left > 0.05f ? (Ahead - At).GetSafeNormal() : FVector::DownVector;
+			const FQuat Tilt = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(FVector::DownVector, Way), FMath::Clamp(Left / 1.4f, 0.1f, 0.85f));
+			Actor->SetActorLocationAndRotation(At, Tilt);
+			UEntryFxSubsystem* Entry = GetWorld()->GetSubsystem<UEntryFxSubsystem>();
+			UMeshComponent* Body = Cast<UMeshComponent>(Actor->GetRootComponent());
+			if (Entry && Body && Pod.EntryHandle == 0)
 			{
-				Fx->AddTrail(At + FVector(0.0, 0.0, 120.0), FVector::UpVector, TEXT("rocket"), DeltaTime);
+				const int32 Handle = Entry->Begin(Body, 1.0f);
+				Pod.EntryHandle = Handle > 0 ? Handle : -1;  // full, or no art: don't ask every frame
+			}
+			if (Entry && Pod.EntryHandle > 0)
+			{
+				Entry->SetFlight(Pod.EntryHandle, Way, Point.speedMps, Point.altitudeM);
+			}
+			if (Fx && Left < 0.9f)
+			{
+				Fx->AddTrail(At, FVector::DownVector, TEXT("rocket"), DeltaTime);
 			}
 			continue;
 		}
@@ -255,12 +282,17 @@ void ULettersSubsystem::TickPods(float DeltaTime)
 		{
 			// It strikes: a burst of soil, the pod tipped where it hit.
 			Pod.bLanded = true;
-			Actor->SetActorLocationAndRotation(Pod.Ground - FVector(0.0, 0.0, 20.0), FRotator(0.0, Age * 40.0, 8.0));
+			Actor->SetActorLocationAndRotation(Pod.Ground - FVector(0.0, 0.0, 20.0), FRotator(0.0, static_cast<double>(Pod.Seed % 360u), 8.0));
+			if (UEntryFxSubsystem* Entry = GetWorld()->GetSubsystem<UEntryFxSubsystem>(); Entry && Pod.EntryHandle > 0)
+			{
+				Entry->End(Pod.EntryHandle);
+				Pod.EntryHandle = 0;
+			}
 			if (Fx)
 			{
-				Fx->AddDirtImpact(Pod.Ground, FVector::UpVector, 8.0f);
-				Fx->AddDirtImpact(Pod.Ground + FVector(60.0, 0.0, 0.0), FVector::UpVector, 5.0f);
-				Fx->AddDirtImpact(Pod.Ground - FVector(60.0, 0.0, 0.0), FVector::UpVector, 5.0f);
+				Fx->SpawnBurrowBurst(Pod.Ground, 1.4f);
+				Fx->AddSlamImpact(Pod.Ground, FVector::ForwardVector, 1.6f, EImpactDust::Soil);
+				Fx->AddSlamScorch(Pod.Ground, FVector::UpVector, 1.8f, 0.7f);
 			}
 			continue;
 		}
@@ -371,7 +403,7 @@ void ULettersSubsystem::Draw(USimSubsystem& Bridge)
 	}
 	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
 	ColonyHud::ApplyFrameStyle(Scale);
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 
 	// The newest letter as a banner across the top for a few seconds, fading out.
 	if (Letters.Num() > 0 && Now - Letters.Last().ShownAt < LettersBannerSeconds)
@@ -508,27 +540,42 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 		}
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::Accent(), "What raids are scaled to");
-		ImGui::Text("Colony wealth: %.0f", N.wealth);
-		ImGui::Text("Threat points now: %.0f", N.threatPoints);
-		ImGui::Text("Adapted for: %.1f days", Sim.raids().state().adaptDays);
+		// The parts of the sum (docs/design/difficulty.md); the settings' Difficulty page changes them.
+		const colony::RaidSystem::Threat T = Sim.raids().threat(false);
+		ImGui::Text("Difficulty now: %.0f", T.difficulty);
+		ImGui::BulletText("the start: %.0f", T.base);
+		ImGui::BulletText("your level %d: +%.1f", T.level, T.levelPart);
+		ImGui::BulletText("%.0f fighters and a wealth of %.0f: +%.1f", T.fighters, T.wealth, T.colonyPart);
+		ImGui::BulletText("the days gone by: x%.2f", T.dayFactor);
+		if (T.relief < 0.995f)
+		{
+			ImGui::BulletText("a rest after your losses: x%.2f", T.relief);
+		}
+		ImGui::Text("That is about %.0f attackers as well armed as your people.", FMath::Max(1.0f, FMath::RoundToFloat(N.threatPoints / FMath::Max(1.0f, T.enemyCost))));
 		ImGui::PushTextWrapPos(0.0f);
 		ImGui::TextColored(ColonyHud::TextFaint(),
-			"Raids, packs and machine clusters get bigger with your wealth (buildings, items, weapons and armour count most), "
-			"how many colonists you have, and how long things have gone well; they ease off after you lose people. "
-			"Each threat buys its attackers with these points.");
+			"For raids, packs and machine clusters your colony counts most, for quests your level does. "
+			"Better armed attackers come in smaller numbers. Change it all under Settings, Difficulty.");
 		ImGui::PopTextWrapPos();
-		const int64 NextThreat = Sim.narrator().nextThreatAt();
-		if (NextThreat >= 0)
+		if (!N.heldBy.empty())
 		{
-			const double Hours = static_cast<double>(NextThreat - Snap.gameSeconds) / 3600.0;
-			if (Hours > 0.0)
+			ImGui::Text("No events now: %s.", N.heldBy.c_str());
+		}
+		else
+		{
+			const auto Next = [&Snap](const char* What, int64 At)
 			{
-				ImGui::Text("Next big threat due in about %.0f hours", Hours);
-			}
-			else
-			{
-				ImGui::Text("A big threat is due now");
-			}
+				if (At >= 0)
+				{
+					ImGui::Text("Next %s event in about %.0f hours", What, FMath::Max(0.0, static_cast<double>(At - Snap.gameSeconds) / 3600.0));
+				}
+			};
+			Next("hostile", N.nextHostileAt);
+			Next("friendly", N.nextFriendlyAt);
+		}
+		if (N.buildUp > 0.005f)
+		{
+			ImGui::Text("Held-off events come %.0f%% faster", 100.0 * N.buildUp);
 		}
 		ImGui::Text("Events so far: %u", N.incidents);
 		for (const colony::NarratorConditionView& C : N.conditions)
@@ -561,6 +608,13 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::Accent(), "Make one happen now");
 		ImGui::TextColored(ColonyHud::TextFaint(), "Threats come at the colony's threat points. Some need things (power, a roof, a hostile faction).");
+		if (ImGui::Button("Choose who, how big and where, or clear them##devevents"))
+		{
+			if (UColonyHudSubsystem* Hud = GetWorld() ? GetWorld()->GetSubsystem<UColonyHudSubsystem>() : nullptr)
+			{
+				Hud->OpenDevEvents();
+			}
+		}
 		int32 Column = 0;
 		for (const colony::DefId Id : Defs.idsOfKind("Incidents"))
 		{
@@ -575,10 +629,56 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 			const FString Label = LettersCapital(Def.label()) + TEXT("##fire") + FString(UTF8_TO_TCHAR(Def.defName().c_str()));
 			if (ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(170.0f * Scale, 0.0f)))
 			{
-				Bridge.Submit(colony::FireIncidentCommand{Def.defName(), 0.0f});
+				colony::DevEventCommand Command;  // the same as the developer menu's, so it can be cleared there
+				Command.key = "incident:" + Def.defName();
+				Bridge.Submit(std::move(Command));
 			}
 			ImGui::PopStyleColor();
 			++Column;
+		}
+		ImGui::Separator();
+		ImGui::TextColored(ColonyHud::Accent(), "By Concord shuttle");
+		const auto SendConcord = [&Bridge](const char* Key, const char* Way)
+		{
+			colony::DevEventCommand Command;
+			Command.key = Key;
+			Command.wish.faction = "Concord";
+			Command.wish.way = Way;
+			Bridge.Submit(std::move(Command));
+		};
+		if (ImGui::Button("Troops land##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			SendConcord("incident:RaidEnemy", "Landers");
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("An envoy visits##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			SendConcord("incident:VisitorGroup", "Shuttle");
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Traders land##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			SendConcord("incident:TraderCaravanArrival", "Shuttle");
+		}
+		ImGui::Separator();
+		ImGui::TextColored(ColonyHud::Accent(), "From the air, under parachutes and gliders");
+		int32 DropColumn = 0;
+		for (const colony::DefId Id : Defs.idsOfKind("Factions"))
+		{
+			const colony::Def& Side = Defs.get(Id);
+			if (Side.text("paradrop.craft", "").empty())
+			{
+				continue;
+			}
+			if (DropColumn++ % 3 != 0)
+			{
+				ImGui::SameLine();
+			}
+			const FString Label = LettersCapital(Side.label()) + TEXT("##drop") + FString(UTF8_TO_TCHAR(Side.defName().c_str()));
+			if (ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(170.0f * Scale, 0.0f)))
+			{
+				Bridge.Submit(colony::StartRaidCommand{Side.defName(), 0.0f, colony::kRaidByDrop});
+			}
 		}
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::TextFaint(), "%s or Esc closes this", TCHAR_TO_UTF8(*Rim3DKeys::GetKeyLabel(ERim3DAction::EventsWindow)));

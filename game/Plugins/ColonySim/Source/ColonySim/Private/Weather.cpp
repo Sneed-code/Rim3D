@@ -102,6 +102,9 @@ Weather::Weather(const Map& map, const DefDatabase& defs, uint64_t seed, const s
         windTurnDays_ = std::max(0.01, rules->number("windTurnDays", windTurnDays_));
         windWander_ = rules->number("windWander", windWander_);
         rainDeterioration_ = rules->number("rainDeteriorationFactor", rainDeterioration_);
+        fireDangerLimit_ = rules->number("fireDangerLimit", fireDangerLimit_);
+        fireRainFactor_ = rules->number("fireRainFactor", fireRainFactor_);
+        fireWeatherLength_ = std::clamp(rules->number("fireWeatherLength", fireWeatherLength_), 0.0, 1.0);
         snowPerHour_ = rules->number("snowPercentPerHourAtRate1", snowPerHour_);
         meltLow_ = rules->number("snowMeltBelow10PerDegreeSquared", meltLow_);
         meltHigh_ = rules->number("snowMeltAbove10PerDegree", meltHigh_);
@@ -309,8 +312,10 @@ double Weather::cycleFactor(DefId def, int64_t seconds) const {
 
 const Weather::Kind* Weather::pick(int64_t seconds, Rng& rng) const {
     const double temperature = temperatureAt(seconds);
+    const bool fires = largeFire();
     const auto weightOf = [&](const Kind& k) {
-        return temperature >= k.tempMin && temperature <= k.tempMax ? k.commonality * cycleOf(k, seconds) : 0.0;
+        const double rain = fires && k.effects.rainRate > 0.1f ? fireRainFactor_ : 1.0;
+        return temperature >= k.tempMin && temperature <= k.tempMax ? k.commonality * cycleOf(k, seconds) * rain : 0.0;
     };
     double total = 0.0;
     for (const Kind& k : kinds_) {
@@ -341,6 +346,24 @@ WeatherOutlook Weather::outlook() const {
         out.next = kind->def;
     }
     return out;
+}
+
+bool Weather::largeFire() const {
+    return fireDanger_ && fireDanger_() >= fireDangerLimit_;
+}
+
+// A large fire hurries the weather on (wiki, "Firewatcher"), looked at every ten minutes. Weather that was ordered for longer
+// than its kind ever lasts stays.
+bool Weather::cutShort(int64_t seconds) const {
+    if (seconds % 600 != 0) {
+        return false;
+    }
+    const double length = static_cast<double>(state_.endsAt - state_.startedAt);
+    const Kind* kind = kindOf(state_.current);
+    if (kind == nullptr || length > static_cast<double>(kind->hoursMax) * static_cast<double>(kSecondsPerHour) + 1.0) {
+        return false;
+    }
+    return static_cast<double>(seconds - state_.startedAt) >= length * fireWeatherLength_ && largeFire();
 }
 
 void Weather::chooseNext(int64_t seconds) {
@@ -389,7 +412,7 @@ void Weather::step(int64_t seconds) {
         e.amount = static_cast<float>(season);
         events_->push_back(std::move(e));
     }
-    if (state_.current.valid() && seconds >= state_.endsAt) {
+    if (state_.current.valid() && (seconds >= state_.endsAt || cutShort(seconds))) {
         chooseNext(seconds);
     }
     if (seconds % kSecondsPerHour == 0) {
@@ -456,7 +479,7 @@ const char* windLevelName(WindLevel level) {
 // ---- What a pawn feels -----------------------------------------------------------------------
 
 bool Weather::outdoors(CellPos c) const {
-    return map_.onGround(c) && map_.roof(c) == Roof::None;
+    return map_.surface(c) && map_.roof(c) == Roof::None;
 }
 
 const WeatherEffects& Weather::cachedEffects() const {

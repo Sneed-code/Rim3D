@@ -5,7 +5,9 @@
 #include "ColonySim/Entity.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <utility>
 
 namespace colony {
 
@@ -49,6 +51,8 @@ public:
     // A machine of any side on the pad (parked, landing or taking off), or null.
     const Aircraft* onPad(const StarPad& pad) const;
     // Where a robotics facility's cell sets a finished robot down, facing its way out (robots.md); false for other benches.
+    bool slipway(Entity bench, float& x, float& y, float& yaw) const;
+    const Aircraft* boatAt(float x, float y) const;
     bool robotOutput(Entity bench, float& x, float& y, float& yaw) const;
     // Turns that spot into the robot's first post: the nearest free place in rows before it.
     void robotPost(Entity bench, float& x, float& y, float yaw) const;
@@ -57,6 +61,9 @@ public:
     bool canWork(Entity bench, const Recipe& recipe, std::string* why = nullptr) const;
     // A bill done at the bench: the machine made or mended. False (with `error`) when it couldn't be.
     bool finish(Entity bench, const Recipe& recipe, std::string& error);
+
+    // Whether something that is no machine yet takes a pad's place (the starship being built). Unset: nothing.
+    void setTaken(std::function<bool(float x, float y)> taken) { taken_ = std::move(taken); }
 
     // Machines made and mended so far (tests, smoke).
     uint64_t made() const { return made_; }
@@ -69,6 +76,7 @@ private:
     const Map& map_;
     const DefDatabase& defs_;
     AircraftSystem& aircraft_;
+    std::function<bool(float, float)> taken_;
     uint64_t made_ = 0;
     uint64_t mended_ = 0;
 };

@@ -1,4 +1,5 @@
 #include "FireSubsystem.h"
+#include "LampSubsystem.h"
 #include "WindSubsystem.h"
 
 #include "LiveFireSubsystem.h"
@@ -25,6 +26,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
+#include "OilSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
@@ -382,6 +384,7 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 			}
 		}
 		const FVector Ground = Source.SimToWorld(Light.cell.x + 0.5f + static_cast<float>(BackCells.X), Light.cell.y + 0.5f + static_cast<float>(BackCells.Y), Light.cell.level);
+		Lamp.bDuskOnly = !Lamp.bFlicker && Sim.map().inBounds(Light.cell) && Sim.map().roof(Light.cell) == colony::Roof::None;
 		Lamp.Position = Ground + FVector(0.0, 0.0, LiftM * 100.0);
 		Lamp.FlamePosition = Ground + FVector(0.0, 0.0, Lamp.FlameLiftCm);
 		Lamps.Add(Lamp);
@@ -443,6 +446,20 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		Emitter.SpreadCm = FMath::Max(2.5f, Lamp.FlameSize * 22.0f);
 		Emitter.bSmoke = Lamp.FlameSize > 0.3f;
 		Out.Add(Emitter);
+	}
+	// Burning oil and gas out of broken pipes, and the refinery's flare up on its mast (docs/design/oil.md).
+	if (const UOilSubsystem* Oil = GetWorld()->GetSubsystem<UOilSubsystem>())
+	{
+		for (const FOilFlame& Flame : Oil->GetFlames())
+		{
+			FEmitter Emitter;
+			Emitter.Position = Flame.Position;
+			Emitter.Size = Flame.Size;
+			Emitter.Scale = Flame.Scale;
+			Emitter.SpreadCm = Flame.SpreadCm;
+			Emitter.bSmoke = Flame.bSmoke;
+			Out.Add(Emitter);
+		}
 	}
 	BurningPawns = 0;
 	for (const colony::ThingView& View : Source.GetCurrentSnapshot().things)
@@ -811,15 +828,22 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 	APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
 	const FVector Camera = CameraManager ? CameraManager->GetCameraLocation() : FVector::ZeroVector;
 
+	const ULampSubsystem* LampSystem = GetWorld()->GetSubsystem<ULampSubsystem>();
+	const float Dusk = LampSystem ? LampSystem->GetNight() : 1.0f;
 	for (const FLamp& Lamp : Lamps)
 	{
+		const float Burns = Lamp.bDuskOnly ? Dusk : 1.0f;
+		if (Burns < 0.02f)
+		{
+			continue;  // by day it would only light what the sun lights
+		}
 		FCandidate Candidate;
 		Candidate.Key = Lamp.Key;
 		Candidate.Slot.Kind = EFireLightKind::Lamp;
 		Candidate.Slot.Position = Lamp.Position;
 		Candidate.Slot.Color = Lamp.Color;
 		Candidate.Slot.RadiusCm = Lamp.RadiusCm;
-		Candidate.Slot.Intensity = FireLampCandelas * Lamp.Glow * Scale * (Lamp.bFlicker ? FireNoise(static_cast<float>(Time), Lamp.Seed) : 1.0f);
+		Candidate.Slot.Intensity = FireLampCandelas * Lamp.Glow * Scale * Burns * (Lamp.bFlicker ? FireNoise(static_cast<float>(Time), Lamp.Seed) : 1.0f);
 		Candidate.Distance = FVector::Dist(Lamp.Position, Camera);
 		Candidates.Add(Candidate);
 	}
@@ -1053,11 +1077,10 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 	Chunk.Ash = Ash.Num();
 
 	const colony::Map& Map = Source.GetSim()->map();
-	const int32 MapW = Map.width();
-	const int32 MapH = Map.height();
-	const auto Height = [&Map, MapW, MapH](int32 CX, int32 CY)
+	// A point on the ground as it is drawn.
+	const auto OnGround = [&Map](double PX, double PY, double Lift)
 	{
-		return static_cast<double>(Map.groundHeight(FMath::Clamp(CX, 0, MapW - 1), FMath::Clamp(CY, 0, MapH - 1))) * 100.0;
+		return FVector(PX * 100.0, PY * 100.0, Map.landHeight(static_cast<float>(PX), static_cast<float>(PY)) * 100.0 + Lift);
 	};
 	TArray<FVector> Positions;
 	TArray<FVector> Normals;
@@ -1091,7 +1114,7 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 	// The charcoal is a little lighter or darker at each corner, so the patches have no cell edges.
 	const auto Shade = [](int32 CX, int32 CY)
 	{
-		return (FireBurntColor * (0.8f + 0.45f * static_cast<float>(FireHash(CX, CY) & 255u) / 255.0f)).ToFColor(false);
+		return 0.8f + 0.45f * static_cast<float>(FireHash(CX, CY) & 255u) / 255.0f;
 	};
 	for (const int32 Packed : ScorchMarks ? TArray<int32>() : Burnt)
 	{
@@ -1101,12 +1124,27 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 		{
 			continue;
 		}
-		const FVector A(X * 100.0, Y * 100.0, Height(X, Y) + FireBurntLiftCm);
-		const FVector B((X + 1) * 100.0, Y * 100.0, Height(X + 1, Y) + FireBurntLiftCm);
-		const FVector C((X + 1) * 100.0, (Y + 1) * 100.0, Height(X + 1, Y + 1) + FireBurntLiftCm);
-		const FVector E(X * 100.0, (Y + 1) * 100.0, Height(X, Y + 1) + FireBurntLiftCm);
-		AddTriangle3(A, E, B, Shade(X, Y), Shade(X, Y + 1), Shade(X + 1, Y));
-		AddTriangle3(B, E, C, Shade(X + 1, Y), Shade(X, Y + 1), Shade(X + 1, Y + 1));
+		// Split as finely as the ground ever is (docs/design/smooth-ground.md), along the same diagonals.
+		constexpr int32 Pieces = 4;
+		const auto Tone = [&](int32 VX, int32 VY)
+		{
+			const float FX = static_cast<float>(VX) / Pieces;
+			const float FY = static_cast<float>(VY) / Pieces;
+			return (FireBurntColor * FMath::Lerp(FMath::Lerp(Shade(X, Y), Shade(X + 1, Y), FX), FMath::Lerp(Shade(X, Y + 1), Shade(X + 1, Y + 1), FX), FY)).ToFColor(false);
+		};
+		for (int32 VY = 0; VY < Pieces; ++VY)
+		{
+			for (int32 VX = 0; VX < Pieces; ++VX)
+			{
+				const auto Point = [&](int32 PX, int32 PY) { return OnGround(X + static_cast<double>(PX) / Pieces, Y + static_cast<double>(PY) / Pieces, FireBurntLiftCm); };
+				const FVector A = Point(VX, VY);
+				const FVector B = Point(VX + 1, VY);
+				const FVector C = Point(VX + 1, VY + 1);
+				const FVector E = Point(VX, VY + 1);
+				AddTriangle3(A, E, B, Tone(VX, VY), Tone(VX, VY + 1), Tone(VX + 1, VY));
+				AddTriangle3(B, E, C, Tone(VX + 1, VY), Tone(VX, VY + 1), Tone(VX + 1, VY + 1));
+			}
+		}
 	}
 	for (const int32 Packed : Ash)
 	{
@@ -1119,11 +1157,12 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 		// A grey patch a little smaller than the cell, turned and moved a little by the cell.
 		const uint32 H = FireHash(X + 17, Y + 91);
 		const float Yaw = static_cast<float>(H & 1023u) / 1023.0f * 2.0f * PI;
-		const FVector Centre((X + 0.5 + (static_cast<float>((H >> 10) & 255u) / 255.0f - 0.5f) * 0.2) * 100.0, (Y + 0.5 + (static_cast<float>((H >> 18) & 255u) / 255.0f - 0.5f) * 0.2) * 100.0,
-			(Height(X, Y) + Height(X + 1, Y + 1)) * 0.5 + FireAshLiftCm);
+		const FVector Centre = OnGround(X + 0.5 + (static_cast<float>((H >> 10) & 255u) / 255.0f - 0.5f) * 0.2, Y + 0.5 + (static_cast<float>((H >> 18) & 255u) / 255.0f - 0.5f) * 0.2, FireAshLiftCm);
 		const double Half = 20.0;
-		const FVector Axis1(FMath::Cos(Yaw) * Half, FMath::Sin(Yaw) * Half, 0.0);
-		const FVector Axis2(-FMath::Sin(Yaw) * Half, FMath::Cos(Yaw) * Half, 0.0);
+		// Lying to the slope.
+		const FVector Slope = TerrainDraw::LandNormal(Map, Centre.X * 0.01, Centre.Y * 0.01);
+		const FVector Axis1 = FVector::VectorPlaneProject(FVector(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.0), Slope).GetSafeNormal() * Half;
+		const FVector Axis2 = FVector::CrossProduct(Slope, Axis1);
 		const float Variation = static_cast<float>((H >> 26) & 63u) / 63.0f;
 		const FColor Color = (FireAshColor * (0.8f + 0.4f * Variation)).ToFColor(false);
 		AddTriangle(Centre - Axis1 - Axis2, Centre - Axis1 + Axis2, Centre + Axis1 - Axis2, Color);

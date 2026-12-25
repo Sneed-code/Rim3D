@@ -12,8 +12,11 @@
 #include "ColonySim/Melee.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -72,6 +75,7 @@ const char* bondKindName(BondKind kind) {
         case BondKind::Spouse: return "Spouse";
         case BondKind::ExLover: return "ExLover";
         case BondKind::ExSpouse: return "ExSpouse";
+        case BondKind::Concubine: return "Concubine";
     }
     return "?";
 }
@@ -99,7 +103,7 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
     r.stackLimit = std::max(1, static_cast<int>(rules->integer("stackLimit", r.stackLimit)));
     r.kindWordsMoodBelow = socFloat(*rules, "kindWordsMoodBelow", r.kindWordsMoodBelow);
     r.romanceOpinionScale = std::max(1.0f, socFloat(*rules, "romanceOpinionScale", r.romanceOpinionScale));
-    r.adultAge = static_cast<int>(rules->integer("adultAge", r.adultAge));
+    r.adultAge = std::max(kAdultAge, static_cast<int>(rules->integer("adultAge", r.adultAge)));
     r.fightChance = socFloat(*rules, "fightChance", r.fightChance);
     r.fightPain = socFloat(*rules, "fightPain", r.fightPain);
     r.fightBloodLoss = socFloat(*rules, "fightBloodLoss", r.fightBloodLoss);
@@ -151,6 +155,18 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
     r.lovinHaremThought = socTrigger(defs, rules->text("harems.lovinThought"));
     r.marriedHaremThought = socTrigger(defs, rules->text("harems.marriedThought"));
     r.weddingPartyHaremThought = socTrigger(defs, rules->text("harems.weddingPartyThought"));
+    r.concubines = rules->flag("concubines.on", r.concubines);
+    r.concubineInteraction = rules->text("concubines.interaction", r.concubineInteraction);
+    r.concubineMinLibido = socFloat(*rules, "concubines.minLibido", r.concubineMinLibido);
+    r.concubinePartneredWeight = std::max(0.0f, socFloat(*rules, "concubines.partneredWeight", r.concubinePartneredWeight));
+    r.concubineRetryDays = std::max(0.0f, socFloat(*rules, "concubines.retryDays", r.concubineRetryDays));
+    r.concubineWalkMinutes = std::max(1.0f, socFloat(*rules, "concubines.walkMinutes", r.concubineWalkMinutes));
+    r.concubineRewalkSeconds = std::max(1.0f, socFloat(*rules, "concubines.rewalkSeconds", r.concubineRewalkSeconds));
+    r.concubineRecharge = std::max(0.0f, socFloat(*rules, "concubines.libidoRecharge", r.concubineRecharge));
+    r.concubineReserve = std::max(0.01f, socFloat(*rules, "concubines.libidoReserve", r.concubineReserve));
+    r.concubineLovinMinLibido = socFloat(*rules, "concubines.lovinMinLibido", r.concubineLovinMinLibido);
+    r.concubineLovinMinOpinion = socFloat(*rules, "concubines.lovinMinOpinion", r.concubineLovinMinOpinion);
+    r.concubineLovinYes = std::clamp(socFloat(*rules, "concubines.lovinYes", r.concubineLovinYes), 0.0f, 1.0f);
     r.libidoDays = std::max(0.01f, socFloat(*rules, "libido.days", r.libidoDays));
     r.libidoStart = std::clamp(socFloat(*rules, "libido.start", r.libidoStart), 0.0f, 1.0f);
     r.libidoDropWoman = socFloat(*rules, "libido.dropWoman", r.libidoDropWoman);
@@ -171,9 +187,8 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
     r.fightOffset = socFloat(*rules, "fight.offset", r.fightOffset);
     r.fightDays = socFloat(*rules, "fight.days", r.fightDays);
 
-    const char* kinds[4] = {"Lover", "Spouse", "ExLover", "ExSpouse"};
-    for (int i = 0; i < 4; ++i) {
-        if (const Def* bond = defs.find("Bonds", kinds[i])) {
+    for (int i = 0; i < kBondKinds; ++i) {
+        if (const Def* bond = defs.find("Bonds", bondKindName(static_cast<BondKind>(i)))) {
             r.bondOpinion[i] = socFloat(*bond, "opinionOffset", r.bondOpinion[i]);
         }
     }
@@ -183,6 +198,7 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
     };
     r.spouseDeath = death("Spouse");
     r.loverDeath = death("Lover");
+    r.concubineDeath = death("Concubine");
     r.friendDeath = death("Friend");
     r.rivalDeath = death("Rival");
 
@@ -197,6 +213,7 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
         i.opinionDays = socFloat(def, "recipientOpinion.days", 0.0f);
         i.stackLimit = static_cast<int>(def.integer("recipientOpinion.stackLimit", 0));
         i.xp = socFloat(def, "socialXp", 0.0f);
+        i.showSeconds = std::max(0.0f, socFloat(def, "showSeconds", 0.0f));
         i.initiatorTrigger = socTrigger(defs, def.text("initiatorThought"));
         i.recipientTrigger = socTrigger(defs, def.text("recipientThought"));
         i.hasMinOpinion = def.has("minOpinion");
@@ -204,6 +221,8 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
         i.hasMaxOpinion = def.has("maxOpinion");
         i.maxOpinion = socFloat(def, "maxOpinion", 0.0f);
         i.bond = def.text("bond");
+        i.endsConcubine = def.text("ends") == "Concubine";
+        i.massage = def.flag("massage");
         i.successBase = socFloat(def, "successBase", 1.0f);
         for (size_t k = 0; k < def.count("requires"); ++k) {
             const std::string need = def.textAt("requires", k);
@@ -211,6 +230,7 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
             i.requiresSingleOrOpen = i.requiresSingleOrOpen || need == "single-or-open";
             i.requiresLover = i.requiresLover || need == "lover";
             i.requiresPartner = i.requiresPartner || need == "partner";
+            i.requiresConcubine = i.requiresConcubine || need == "concubine";
         }
         i.rejectedTrigger = socTrigger(defs, def.text("rejectedThought"));
         i.acceptedTrigger = socTrigger(defs, def.text("acceptedThought"));
@@ -241,7 +261,17 @@ SocialSystem::SocialSystem(Things& things, Rooms& rooms, HealthSystem& health, M
       defs_(defs),
       time_(time),
       seed_(seed),
-      rules_(SocialRules::read(defs)) {}
+      rules_(SocialRules::read(defs)) {
+    for (const DefId id : defs.idsOfKind("Things")) {
+        const Def& def = defs.get(id);
+        if (def.has("drug.high") && def.text("drug.category", "Social") != "Medical") {
+            const DefId high = defs.idOf("Hediffs", def.text("drug.high"));
+            if (high.valid() && std::find(highs_.begin(), highs_.end(), high) == highs_.end()) {
+                highs_.push_back(high);
+            }
+        }
+    }
+}
 
 double SocialSystem::unit(Entity pawn, uint64_t salt) const {
     return socUnit(seed_ ^ (static_cast<uint64_t>(time_.seconds) * 0x9E3779B97F4A7C15ULL) ^
@@ -371,6 +401,7 @@ Entity SocialSystem::partner(Entity pawn) const {
         return kNoEntity;
     }
     Entity lover = kNoEntity;
+    Entity concubine = kNoEntity;
     for (const Bond& bond : social->bonds) {
         if (bond.kind == BondKind::Spouse && reg.valid(bond.other)) {
             return bond.other;
@@ -378,8 +409,20 @@ Entity SocialSystem::partner(Entity pawn) const {
         if (bond.kind == BondKind::Lover && reg.valid(bond.other)) {
             lover = bond.other;
         }
+        if (bond.kind == BondKind::Concubine && reg.valid(bond.other)) {
+            concubine = bond.other;
+        }
     }
-    return lover;
+    return lover != kNoEntity ? lover : concubine;
+}
+
+float SocialRules::showSeconds(DefId interaction) const {
+    for (const SocialInteraction& i : interactions) {
+        if (i.def == interaction && i.showSeconds > 0.0f) {
+            return i.showSeconds;
+        }
+    }
+    return talkShowSeconds;
 }
 
 const Talking* SocialSystem::talking(Entity pawn) const {
@@ -398,7 +441,7 @@ bool SocialSystem::single(Entity pawn) const {
         return false;
     }
     for (const Bond& bond : social->bonds) {
-        if (bond.kind == BondKind::Lover || bond.kind == BondKind::Spouse) {
+        if (bond.kind == BondKind::Lover || bond.kind == BondKind::Spouse || bond.kind == BondKind::Concubine) {
             return false;
         }
     }
@@ -426,6 +469,27 @@ bool SocialSystem::canTalk(Entity pawn) const {
     }
     const Worker* worker = reg.try_get<Worker>(pawn);
     return worker == nullptr || !jobIsLyingDown(worker->job);
+}
+
+// The one check of who may have anything romantic with whom (docs/design/lovin.md "Who may"). Nobody who is held can freely
+// say yes to somebody who is not, so a slave or prisoner may only be with another of the same kind, by their own choice.
+bool SocialSystem::romanceAllowed(Entity a, Entity b) const {
+    const entt::registry& reg = things_.registry();
+    if (a == b || !reg.valid(a) || !reg.valid(b) || !isAdult(a) || !isAdult(b) || reg.any_of<Kidnapped, ArrestOrder>(a) ||
+        reg.any_of<Kidnapped, ArrestOrder>(b) || reg.all_of<Slave>(a) != reg.all_of<Slave>(b) ||
+        reg.all_of<Prisoner>(a) != reg.all_of<Prisoner>(b)) {
+        return false;
+    }
+    if (!reg.all_of<Prisoner>(a)) {
+        return true;
+    }
+    if (!things_.spawned(a) || !things_.spawned(b)) {
+        return false;
+    }
+    const Position& pa = reg.get<Position>(a);
+    const Position& pb = reg.get<Position>(b);
+    const RoomId room = rooms_.roomAtLast(cellOf(pa));
+    return pa.level == pb.level && room != kNoRoom && room == rooms_.roomAtLast(cellOf(pb));
 }
 
 // Close enough to hear, and in the same room (or both out in the open).
@@ -488,6 +552,11 @@ bool SocialSystem::attractedTo(Entity pawn, Entity other) const {
 
 bool SocialSystem::eligible(Entity initiator, Entity recipient, const SocialInteraction& interaction,
                             bool checkOpinion) const {
+    const bool romantic = interaction.bond == "Lover" || interaction.bond == "Spouse" || interaction.requiresPartner ||
+                          interaction.defName == rules_.kissInteraction;
+    if (romantic && !romanceAllowed(initiator, recipient)) {
+        return false;
+    }
     if (checkOpinion) {
         const float o = opinion(initiator, recipient);
         if ((interaction.hasMinOpinion && o < interaction.minOpinion) || (interaction.hasMaxOpinion && o > interaction.maxOpinion)) {
@@ -505,6 +574,22 @@ bool SocialSystem::eligible(Entity initiator, Entity recipient, const SocialInte
                 return false;
             }
         }
+    }
+    if (interaction.bond == "Concubine") {
+        if (concubineBar(initiator, recipient) != nullptr) {
+            return false;
+        }
+        // On their own accord only who wants to asks, and nobody asks or speaks for the player's own character.
+        const entt::registry& reg = things_.registry();
+        if (checkOpinion && (!concubineWilling(initiator, recipient) || mindIsPlayersOwn(reg, initiator) || mindIsPlayersOwn(reg, recipient))) {
+            return false;
+        }
+    }
+    if (interaction.requiresConcubine && !concubines(initiator, recipient)) {
+        return false;
+    }
+    if (interaction.massage && !jobs_.massageFits(initiator, recipient)) {
+        return false;
     }
     if (interaction.bond == "Lover" && !(attractedTo(initiator, recipient) && attractedTo(recipient, initiator))) {
         return false;
@@ -524,6 +609,9 @@ bool SocialSystem::eligible(Entity initiator, Entity recipient, const SocialInte
         const Bond* bond = bondBetween(initiator, recipient);
         if (bond == nullptr || bond->kind != BondKind::Lover) {
             return false;
+        }
+        if (interaction.bond == "Spouse" && promised_ && promised_(initiator, recipient)) {
+            return false;  // it has been asked and answered; the wedding is in the book
         }
     }
     return true;
@@ -617,6 +705,14 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
         ok = outcome >= 0 ? outcome == 1 : unit(initiator, 7 + socId(recipient)) < static_cast<double>(skilled);
     }
 
+    if (interaction.bond == "Concubine") {
+        // Nobody can be made to say yes: `outcome` can only turn it into a no. The player answers for their own character.
+        ++stats_.concubineAsks;
+        ok = concubineWilling(initiator, recipient) && outcome != 0 &&
+             (mindIsPlayersOwn(things_.registry(), recipient) ||
+              unit(recipient, 17 + socId(initiator)) < static_cast<double>(concubineChance(recipient, initiator)));
+    }
+
     if (name == "Chitchat") {
         ++stats_.chitchats;
     } else if (name == "DeepTalk") {
@@ -647,7 +743,7 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
         if (rules_.harems) {
             // Only a woman who takes a second man betrays the first; harems and women's loves are no cheating.
             if (cheats(initiator, recipient)) {
-                betrayed.push_back(maleMate(initiator));
+                betrayed.push_back(promisedMan(initiator));
             }
         } else if (const Social* social = things_.registry().try_get<Social>(initiator)) {
             for (const Bond& bond : social->bonds) {
@@ -657,6 +753,16 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
             }
         }
         setBond(initiator, recipient, BondKind::Lover);
+        // A woman who takes a man as her lover is another man's concubine no more. That was free to end: no jealousy.
+        for (const auto& [woman, man] : {std::pair<Entity, Entity>{initiator, recipient}, std::pair<Entity, Entity>{recipient, initiator}}) {
+            if (rules_.harems && female(woman) && male(man)) {
+                for (const Entity mate : partners(woman)) {
+                    if (mate != man && male(mate) && concubines(woman, mate)) {
+                        dropConcubine(woman, mate);
+                    }
+                }
+            }
+        }
         ++stats_.lovers;
         for (const Entity mate : betrayed) {
             ++stats_.cheats;
@@ -664,17 +770,30 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
         }
     } else if (interaction.bond == "Spouse") {
         if (ok) {
-            setBond(initiator, recipient, BondKind::Spouse);
-            ++stats_.weddings;
-            for (const Entity pawn : {initiator, recipient}) {
-                // A harem woman's wedding counts for half (her own thought, SocialRules harems).
-                const bool share = rules_.harems && female(pawn) && inHarem(pawn) && !rules_.marriedHaremThought.empty();
-                thought(pawn, share ? rules_.marriedHaremThought : interaction.acceptedTrigger);
+            const bool held = things_.registry().any_of<Slave, Prisoner>(initiator);  // the colony throws no party for those it holds
+            if (held || !weddingWaits_ || !weddingWaits_(initiator, recipient)) {
+                marry(initiator, recipient);
+                if (!held) {
+                    weddingParty(initiator, recipient);
+                }
             }
-            weddingParty(initiator, recipient);
         } else {
             thought(initiator, interaction.rejectedTrigger);
         }
+    } else if (interaction.bond == "Concubine") {
+        if (ok) {
+            setBond(initiator, recipient, BondKind::Concubine);
+            ++stats_.concubines;
+            thought(initiator, interaction.acceptedTrigger);
+            thought(recipient, interaction.acceptedTrigger);
+        } else {
+            // A no costs nobody anything. They are only left in peace about it for a while.
+            const int64_t wait = time_.seconds + static_cast<int64_t>(std::llround(static_cast<double>(rules_.concubineRetryDays) * static_cast<double>(kSecondsPerDay)));
+            things_.registry().get<Social>(initiator).nextAsk = wait;
+            things_.registry().get<Social>(recipient).nextAsk = wait;
+        }
+    } else if (interaction.endsConcubine) {
+        dropConcubine(initiator, recipient);
     } else if (interaction.bond == "ExLover") {
         setBond(initiator, recipient, BondKind::ExLover);
         ++stats_.breakups;
@@ -688,8 +807,10 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
     push(EventType::Interaction, initiator, recipient, name, ok ? 1 : 0, opinion(recipient, initiator));
     if (name == rules_.kissInteraction) {
         startKiss(initiator, recipient, interaction);  // the kiss shows once they are close (stepKisses)
+    } else if (interaction.massage) {
+        jobs_.startMassage(initiator, recipient);  // it shows once the two are at the seat or bed (AttendantJobs.cpp)
     } else {
-        const int64_t until = time_.seconds + static_cast<int64_t>(std::llround(static_cast<double>(rules_.talkShowSeconds)));
+        const int64_t until = time_.seconds + static_cast<int64_t>(std::llround(static_cast<double>(rules_.showSeconds(interaction.def))));
         entt::registry& reg = things_.registry();
         reg.emplace_or_replace<Talking>(initiator, Talking{interaction.def, recipient, until, true, ok});
         reg.emplace_or_replace<Talking>(recipient, Talking{interaction.def, initiator, until, false, ok});
@@ -726,7 +847,7 @@ bool SocialSystem::interact(Entity initiator, Entity recipient, const std::strin
         return false;
     }
     if (!eligible(initiator, recipient, *def, false)) {
-        error = "that doesn't fit the two of them (they need to be adults, single or lovers)";
+        error = "that doesn't fit the two of them (they need to be adults, single or lovers, and neither held by the other's side)";
         return false;
     }
     perform(initiator, recipient, *def, outcome);
@@ -761,6 +882,25 @@ void SocialSystem::jealousy(Entity betrayed, Entity cheater, Entity newLover) {
 // The colony celebrates: every colonist who is awake and free to talk gets the guest thought, the couple the
 // party thought, and everyone within reach walks to a spot beside the couple and stays for the party (Party job).
 // Guests stand on the free cells nearest the spot, one each where there is room.
+void SocialSystem::marry(Entity a, Entity b) {
+    setBond(a, b, BondKind::Spouse);
+    ++stats_.weddings;
+    std::string married = "GotMarried";
+    for (const SocialInteraction& interaction : rules_.interactions) {
+        married = interaction.bond == "Spouse" && !interaction.acceptedTrigger.empty() ? interaction.acceptedTrigger : married;
+    }
+    for (const Entity pawn : {a, b}) {
+        // A harem woman's wedding counts for half (her own thought, SocialRules harems).
+        const bool share = rules_.harems && female(pawn) && inHarem(pawn) && !rules_.marriedHaremThought.empty();
+        thought(pawn, share ? rules_.marriedHaremThought : married);
+    }
+}
+
+void SocialSystem::part(Entity a, Entity b) {
+    setBond(a, b, BondKind::ExLover);
+    ++stats_.breakups;
+}
+
 void SocialSystem::weddingParty(Entity a, Entity b) {
     entt::registry& reg = things_.registry();
     std::vector<Entity> pawns(reg.view<Social>().begin(), reg.view<Social>().end());
@@ -942,8 +1082,8 @@ void SocialSystem::mourn(Entity dead) {
             if (bond->kind == BondKind::Spouse) {
                 trigger = rules_.spouseDeath;
                 mourners.push_back(Mourner{pawn, MournTie::Spouse});
-            } else if (bond->kind == BondKind::Lover) {
-                trigger = rules_.loverDeath;
+            } else if (bond->kind == BondKind::Lover || bond->kind == BondKind::Concubine) {
+                trigger = bond->kind == BondKind::Lover ? rules_.loverDeath : rules_.concubineDeath;
                 mourners.push_back(Mourner{pawn, MournTie::Lover});
             }
         }
@@ -964,6 +1104,7 @@ void SocialSystem::mourn(Entity dead) {
         // A widow or a bereaved lover is free to love again.
         dropBond(pawn, dead, BondKind::Lover);
         dropBond(pawn, dead, BondKind::Spouse);
+        dropBond(pawn, dead, BondKind::Concubine);
     }
     if (burials_ != nullptr) {
         burials_->died(dead, std::move(mourners));
@@ -1006,7 +1147,7 @@ void SocialSystem::roll(Entity pawn, const std::vector<Entity>& pawns) {
             float weight = interaction.weight * traitWeight(pawn, interaction.defName);
             if (interaction.requiresSingleOrOpen && cheats(pawn, other)) {
                 // Cheating: only when it thinks little enough of its partner.
-                const Entity mate = rules_.harems ? maleMate(pawn) : partner(pawn);
+                const Entity mate = rules_.harems ? promisedMan(pawn) : partner(pawn);
                 if (mate == kNoEntity || opinion(pawn, mate) >= rules_.cheatPartnerBelow) {
                     continue;
                 }
@@ -1019,6 +1160,10 @@ void SocialSystem::roll(Entity pawn, const std::vector<Entity>& pawns) {
                 // Women prefer men; a woman turns to a woman more when women outnumber men.
                 const float ratio = std::clamp(static_cast<float>(adultWomen_) / static_cast<float>(std::max(1, adultMen_)), 1.0f, 4.0f);
                 weight *= rules_.womanForWomanWeight * ratio;
+            }
+            if (interaction.bond == "Concubine") {
+                // Single pawns look first, and are looked at first.
+                weight *= (single(pawn) ? 1.0f : rules_.concubinePartneredWeight) * (single(other) ? 1.0f : rules_.concubinePartneredWeight);
             }
             if (weight > 0.0f) {
                 candidates_.push_back(Candidate{other, i, weight});
@@ -1111,10 +1256,17 @@ void SocialSystem::step(int64_t now) {
     stepLibido(pawns);
     stepLovin(now, pawns);
     stepKisses(now, pawns);
+    stepConcubines(now, pawns);
 
     std::vector<Entity> talkers;
     for (const Entity pawn : pawns) {
-        if (canTalk(pawn) && !reg.all_of<KissDate>(pawn)) {
+        // A slave held for a session, or cowering after one, has no time for small talk; nor has its overseer.
+        const Talking* talk = reg.try_get<Talking>(pawn);
+        const Slave* held = reg.try_get<Slave>(pawn);
+        const bool session = (talk != nullptr && reg.valid(talk->with) && (held != nullptr || reg.all_of<Slave>(talk->with)) &&
+                              defs_.get(talk->def).has("overseeing.weight")) ||
+                             (held != nullptr && now < held->cowerUntil);
+        if (canTalk(pawn) && !session && !reg.all_of<KissDate>(pawn)) {
             talkers.push_back(pawn);
         }
     }
@@ -1139,6 +1291,7 @@ void SocialSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(social->libido);
         h.add(social->lastLovin);
         h.add(social->lastManLovin);
+        h.add(social->nextAsk);
         h.add(static_cast<uint64_t>(social->memories.size()));
         for (const OpinionMemory& m : social->memories) {
             h.add(socId(m.other));
@@ -1171,6 +1324,11 @@ void SocialSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(kiss->until);
         h.add(kiss->kissing);
         h.add(kiss->walker);
+    }
+    if (const ConcubineAsk* ask = reg.try_get<ConcubineAsk>(e)) {
+        h.add(socId(ask->other));
+        h.add(ask->until);
+        h.add(ask->nextMove);
     }
     if (const Lovin* lovin = reg.try_get<Lovin>(e)) {
         h.add(socId(lovin->partner));

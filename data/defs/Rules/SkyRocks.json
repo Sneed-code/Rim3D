@@ -1,0 +1,32 @@
+[
+  {"defName": "SkyRocks",
+   "source": "ours, docs/design/sky-rocks.md (sneed 2026-12-23: floating rocks and mountains over the tropics)",
+   "about": "Rock that hangs in the air over a map whose biome has mapGen.skyRocks (the chance that a tile has them). Metres.",
+   "minMapM": 256,
+   "clearM": 58,
+   "main": {"radiusPerMapM": 0.125, "radiusMinM": 36, "radiusMaxM": 80, "clearMinM": 62, "clearMaxM": 84, "awayMinM": 150, "awayMaxM": 260, "nests": 4, "falls": 3},
+   "isles": {"nearMin": 2, "nearMax": 4, "loosePer100Ha": 4, "radiusMinM": 9, "radiusMaxM": 23, "gapMinM": 7, "gapMaxM": 26, "looseTopMaxM": 230},
+   "fragments": {"min": 24, "per100Ha": 22, "max": 52, "radiusMinM": 1.4, "radiusMaxM": 9},
+   "distant": {"count": 20, "nearM": 1500, "farM": 11000, "radiusMinM": 130, "radiusMaxM": 700, "lowM": 170, "highM": 900},
+   "ore": {"Ore_Uranium": {"mainLumps": 2, "isleLumps": 0.35, "sizeMin": 8, "sizeMax": 14, "color": [0.17, 0.21, 0.11]}, "Ore_Loftiron": {"mainLumps": 3, "isleLumps": 0.8, "sizeMin": 7, "sizeMax": 13, "color": [0.12, 0.15, 0.2]}},
+   "trees": ["Plant_TreeKapok", "Plant_TreeCloudLaurel", "Plant_TreeCecropia", "Plant_TreeFern"],
+   "dress": {
+     "about": "What the rocks are dressed with, looks only (SkyDress.h). plants: species, age and how many models of it PlantModels.json has; weight is how often; a climber's last number is its height in metres.",
+     "look": {"color": [0.33, 0.265, 0.185], "pull": 0.8},
+     "scans": ["Cliff_BedsWide", "Cliff_BedsTall", "Cliff_BedsLong", "Cliff_BedsShort", "Cliff_WallLong", "Cliff_WallShort", "Cliff_CoastCrag", "Cliff_GraniteFace", "Cliff_MossSlab", "Cliff_Blocks"],
+     "loose": ["Cliff_Outcrop", "Talus_BoulderBig", "Cliff_Blocks"],
+     "scanCover": 0.85, "scanScaleMin": 0.75, "scanScaleMax": 1.35,
+     "floorPerM2": 1.5, "ledgePerM2": 2.2, "wallPerM2": 0.3, "brimPerM": 1.5, "hangPer100M2": 3.0, "rootsPer100M2": 0.7,
+     "plants": {
+       "giant": [["StranglerFig", "old", 2, 1.0], ["RainTree", "old", 2, 0.8]],
+       "canopy": [["CanopyHardwood", "grown", 3, 1.0], ["CloudLaurel", "old", 3, 1.3], ["StranglerFig", "grown", 2, 0.6], ["RainTree", "grown", 2, 0.5], ["FlameTree", "grown", 2, 0.12]],
+       "mid": [["CloudLaurel", "grown", 3, 1.2], ["TreeFern", "old", 2, 1.0], ["Cecropia", "grown", 2, 0.4], ["FeatherPalm", "grown", 2, 0.35], ["Pandanus", "old", 2, 0.4], ["UnderstoreySapling", "old", 3, 0.7]],
+       "small": [["TreeFern", "grown", 2, 1.0], ["UnderstoreySapling", "grown", 3, 1.0], ["Pandanus", "grown", 2, 0.5], ["Bougainvillea", "grown", 2, 0.1], ["ForestPalm", "grown", 2, 0.7], ["TreePhilodendron", "grown", 2, 0.6]],
+       "floor": [["SwordFern", "grown", 2, 1.4], ["LadyFern", "grown", 4, 1.0], ["ShieldFern", "grown", 4, 1.0], ["GiantElephantEar", "grown", 2, 0.35], ["Taro", "grown", 3, 0.5], ["RubberBush", "grown", 3, 0.4], ["Monstera", "grown", 2, 0.5], ["TuftGrass", "grown", 4, 2.2], ["MatGrass", "grown", 4, 2.4], ["JungleGinger", "grown", 2, 0.3], ["BroadBlade", "grown", 2, 0.4], ["ShrubRoundleaf", "grown", 2, 0.6]],
+       "ledge": [["SwordFern", "grown", 2, 1.5], ["ShieldFern", "grown", 4, 1.0], ["LadyFern", "old", 2, 1.0], ["BracketFungi", "grown", 2, 0.0], ["ShrubRoundleaf", "grown", 2, 1.0], ["Bougainvillea", "grown", 2, 0.05], ["TuftGrass", "old", 2, 1.0], ["TreePhilodendron", "grown", 2, 0.35], ["CreepingVine", "old", 2, 0.4]],
+       "wall": [["WallIvy", "old", 2, 2.4], ["WallIvy", "grown", 4, 1.0], ["ClimbingMonstera", "grown", 2, 0.4, 3.7], ["ClimbingPothos", "old", 2, 0.7, 6.2], ["BirdsNestFern", "old", 2, 0.6], ["BeardLichen", "old", 2, 0.8]],
+       "brim": [["VineCurtain", "old", 3, 1.6], ["VineCurtain", "grown", 3, 0.8]],
+       "hang": [["LianaHang", "old", 3, 1.4], ["HangingRoots", "grown", 3, 1.6], ["VineCurtain", "old", 3, 0.6], ["LianaHang", "grown", 3, 0.7]],
+       "drape": [["UnderstoreySapling", "grown", 3, 1.6], ["ShrubRoundleaf", "old", 2, 1.4], ["ShrubRoundleaf", "grown", 2, 0.8], ["RubberBush", "grown", 3, 0.7], ["TreePhilodendron", "grown", 2, 0.45], ["TreeFern", "grown", 2, 0.35], ["SwordFern", "old", 1, 0.7], ["CloudLaurel", "young", 2, 0.5], ["Bougainvillea", "grown", 2, 0.04]]
+     }}}
+]

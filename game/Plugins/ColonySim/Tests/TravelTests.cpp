@@ -150,13 +150,13 @@ TEST_CASE("Travel: a night skip runs to morning, rests the sleepers, and holds t
     Sim& sim = n.sim;
     std::string error;
     CHECK(sim.narrator().setNarrator("Orrin", "", error));
-    // One step plans the narrator's cycle (the first check after the setting).
+    // One step draws the narrator's waits (the first check after the setting).
     while (sim.time().seconds % 1440 != 0) {
         travelStep(sim, n.log);
     }
     travelStep(sim, n.log);
     const int64_t nextThreat = sim.narrator().nextThreatAt();
-    CHECK(sim.narrator().state().cycleStart >= 0);
+    CHECK(sim.narrator().state().checkedAt >= 0);
     const float restBefore = sim.things().registry().get<Needs>(n.a).rest;
 
     const int64_t from = sim.time().seconds;

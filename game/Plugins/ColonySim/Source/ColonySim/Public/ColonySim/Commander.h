@@ -5,6 +5,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/ThreatMap.h"
+#include "ColonySim/WarMemory.h"
 
 #include <array>
 #include <cstdint>
@@ -93,6 +94,7 @@ struct Army {
     bool probed = false;      // scouts first: the main attack has been aimed by what they found
     int beaten = 0;           // looks in a row at which it was outmatched with nothing left to send
     int64_t nextThink = 0;
+    int tries = 0;            // times it pulled back to come again from another side
     std::vector<ArmyGroup> groups;
 };
 
@@ -102,6 +104,10 @@ struct CommanderState {
     bool raidsOn = true;                  // big raids get a commander
     std::vector<FactionId> without;       // sides whose raids don't (tests and the battle bench)
     std::vector<Army> armies;             // in id order
+    // What the factions know of this map and what the raids on it have seen (WarMemory.h).
+    bool planning = true;                 // false: raids forget, don't scout or regroup, and small ones have no commander
+    std::vector<WarMemory> memories;      // in faction name order
+    std::vector<RaidNotes> notes;         // in raid order
 };
 
 // The numbers (CommanderRules in data/defs/Rules/CommanderRules.json; all ours).
@@ -124,6 +130,21 @@ struct CommanderRules {
     };
     std::vector<Style> styles;
     bool raids = true;             // big raids get a commander in a new game
+    // Factions with `tactics` 1 and more (docs/design/factions.md):
+    int smallRaidMin = 5;          // raids this small have one too
+    int smallGroupMin = 2;         // ...and split into groups this small
+    int regroups = 1;              // times a beaten attack is broken off and tried from another side...
+    float regroupRatio = 3.0f;     // ...and by no more than this many to one: then it is over
+    float regroupLost = 0.3f;      // ...while it has lost no more than this
+    float regroupSeconds = 20.0f;  // it gathers itself this long
+    float spotDays = 25.0f;        // a gun seen, or a place where they fell, is worth less every day and forgotten after this
+    float gunReach = 30.0f;        // a way in that passes this close to a remembered gun is covered by it
+    float fallenReach = 14.0f;
+    float gunCost = 1.0f;          // choosing the way in: for each gun that covers all of it,
+    float fallenCost = 0.8f;       // for each one of theirs who fell on it,
+    float wayRoll = 0.6f;          // and a roll up to this
+    int wayTries = 14;             // ways in they weigh up
+    float seeRange = 60.0f;
     int raidMin = 14;              // raids of fewer pawns fight as one squad, as before
     int groupMin = 4;              // a part smaller than this joins the main group
     int thinkEvery = 45;           // game seconds (steps) between an army's looks at itself
@@ -192,6 +213,20 @@ public:
     // The raid runs or is over: its army ends.
     void releaseRaid(uint32_t raid);
 
+    // Planning (CommanderPlans.cpp, docs/design/commander.md "Plans and memory").
+    void setPlanning(bool on) { state_.planning = on; }
+    // How much a faction thinks: 0 straight in, 1 a commander and a memory, 2 scouts too. 0 while planning is off.
+    int tactics(const std::string& faction) const;
+    const WarMemory* memory(const std::string& faction) const;
+    // What it costs to walk from `entry` to `target`, by what the faction remembers.
+    float danger(const std::string& faction, CellPos entry, CellPos target) const;
+    // A factor on how much a strategy appeals to the faction, by what beat it before.
+    float strategyFactor(const std::string& faction, RaidStrategyId strategy) const;
+    // Somebody of raid `raid` got off the map: what the raid saw is known at home. `scouts`: they had a good look.
+    void reported(uint32_t raid, bool scouts);
+    // `watcher` looks round: guns and people it can see go in its raid's notes (scouts, who don't fight).
+    void lookAround(uint32_t raid, Entity watcher);
+
     const Army* find(uint32_t id) const;
     // The army that `squad` (a CommandSquad id) is a group of, 0 for none.
     uint32_t armyOfSquad(uint32_t squad) const;
@@ -209,6 +244,7 @@ public:
         uint64_t committed = 0;  // reserves sent in with nobody in trouble
         uint64_t rejoined = 0;   // broken groups that came back as a reserve
         uint64_t pulledOut = 0;
+        uint64_t regrouped = 0;  // attacks broken off to come again from another side
     };
     const Stats& stats() const { return stats_; }
 
@@ -250,6 +286,15 @@ private:
     void holdBack(Army& army, size_t i);
     int worst(const Army& army, size_t except) const;
     void withdraw(Army& army);
+    // Breaks a beaten attack off, to come again from another side. False when it is too late or it has tried already.
+    bool regroup(Army& army, float against);
+    void thinkRegroup(Army& army);
+    void watchRaids();
+    RaidNotes* notesOf(uint32_t raid);
+    void learn(const RaidNotes& notes, bool scouts);
+    float spotWorth(const WarSpot& spot) const;
+    int raidMinOf(const std::string& faction) const;
+    int groupMinOf(const Army& army) const;
     // Ends the army; its squads go too unless `keep`.
     void dissolve(Army& army, bool keep);
     void say(const Army& army, std::string message, CellPos cell);

@@ -1,6 +1,7 @@
 #include "SmokeTest.h"
 
 #include "AIController.h"
+#include "Algo/AnyOf.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -34,12 +35,16 @@
 #include "UnrealClient.h"
 
 #include "DebugScenes.h"
+#include "GameClock.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "ProtagonistSubsystem.h"
+#include "SmokePopMeter.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
+#include "SteadyClockPlan.h"
 #include "TerrainDraw.h"
 
 #include "ColonySim/Clock.h"
@@ -50,6 +55,123 @@
 #include "ColonySim/Sim.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSmoke, Log, All);
+
+/** Follows both feet of each reacting pawn. A planted forefoot is low and stays low. Do not gate on
+ *  horizontal speed: that would discard exactly the slides we want to catch. Distances are world cm. */
+struct FSmokeReactionMeter
+{
+	struct FFoot
+	{
+		FVector Start = FVector::ZeroVector;
+		FVector Last = FVector::ZeroVector;
+		double Age = 0.0;
+		bool bDown = false;
+	};
+	struct FTrack
+	{
+		FSmokePopMeter Pop;
+		FFoot Feet[2];
+		FVector Last = FVector::ZeroVector;
+		float Left = 0.0f;
+		int32 Kicks = -1;
+		int32 LastFrame = -1;
+	};
+	TMap<uint32, FTrack> Tracks;
+	int32 Frame = 0;
+	int32 Samples = 0;
+	int32 Plants = 0;
+	double PeakSpeed = 0.0;
+	double WorstDrift = 0.0;
+	double WorstPop = 0.0;
+	FString PopDetail;
+	FString SlideDetail;
+
+	void Add(uint32 Id, const ASimPawnActor& Pawn, bool bMovingClip, bool bWork, float At, float Dt)
+	{
+		const USkeletalMeshComponent* Mesh = Pawn.GetBody();
+		if (!Mesh || Pawn.IsHidden() || Pawn.IsRagdoll())
+		{
+			return;
+		}
+		FTrack& Track = Tracks.FindOrAdd(Id);
+		const FVector Here = Pawn.GetActorLocation();
+		const bool bGap = Track.LastFrame != Frame - 1 || FVector::Dist(Here, Track.Last) > 150.0;
+		Track.LastFrame = Frame;
+		Track.Last = Here;
+		if (bMovingClip || Pawn.IsReacting() || (Track.Kicks >= 0 && Pawn.GetZoneKicks() != Track.Kicks) || bWork)
+		{
+			Track.Left = 0.6f;
+		}
+		Track.Kicks = Pawn.GetZoneKicks();
+		if (bGap || Dt <= 0.0f || Dt > 0.05f)
+		{
+			Track.Pop.Break();
+			for (FFoot& Foot : Track.Feet)
+			{
+				Foot.bDown = false;
+			}
+			return;
+		}
+		// Keep the lead-in, so a pop on the very first frame of contact counts too.
+		const double Miss = Track.Pop.AddTimed(Mesh, At, Dt);
+		const bool bMeasuring = Track.Left > 0.0f;
+		if (bMeasuring)
+		{
+			Track.Left -= Dt;
+			++Samples;
+			const double Share = Miss / FSmokePopMeter::Allowed(Dt);
+			if (Share > WorstPop)
+			{
+				WorstPop = Share;
+				PopDetail = FString::Printf(TEXT("pawn %u at %.3f s jumped %.1f cm"), Id, At, Miss);
+			}
+		}
+		static const FName Balls[] = {TEXT("ball_l"), TEXT("ball_r")};
+		static const FName Ankles[] = {TEXT("foot_l"), TEXT("foot_r")};
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			FFoot& Foot = Track.Feet[Side];
+			if (!bMeasuring || Mesh->GetBoneIndex(Balls[Side]) == INDEX_NONE || Mesh->GetBoneIndex(Ankles[Side]) == INDEX_NONE)
+			{
+				Foot.bDown = false;
+				continue;
+			}
+			const FVector Ball = Mesh->GetSocketLocation(Balls[Side]);
+			const FVector Ankle = Mesh->GetSocketLocation(Ankles[Side]);
+			const bool bLow = FMath::Abs(Ball.Z - Here.Z) < 7.0 * Pawn.GetBodyScale() && FMath::Abs(Ankle.Z - Here.Z) < 13.0 * Pawn.GetBodyScale();
+			if (!bLow || !Foot.bDown || FMath::Abs(Ball.Z - Foot.Last.Z) > 25.0 * Dt)
+			{
+				Foot.Start = Ball;
+				Foot.Age = 0.0;
+			}
+			else
+			{
+				Foot.Age += Dt;
+				// Sustained low contact separates a plant from the passing foot or a toe rolling off.
+				if (Foot.Age >= 0.1)
+				{
+					++Plants;
+					const double Drift = FVector::Dist2D(Foot.Start, Ball);
+					const double Speed = Drift / Foot.Age;
+					PeakSpeed = FMath::Max(PeakSpeed, Speed);
+					if (Speed > 45.0 && Drift > WorstDrift)
+					{
+						WorstDrift = Drift;
+						SlideDetail = FString::Printf(TEXT("pawn %u %s at %.3f s moved %.1f cm at %.1f cm/s"), Id,
+							*Balls[Side].ToString(), At, Drift, Speed);
+					}
+					if (Foot.Age >= 0.2)
+					{
+						Foot.Start = Ball;
+						Foot.Age = 0.0;
+					}
+				}
+			}
+			Foot.Last = Ball;
+			Foot.bDown = bLow;
+		}
+	}
+};
 
 namespace
 {
@@ -67,6 +189,26 @@ namespace
 		}
 		Values.Sort();
 		return Values[FMath::Clamp(static_cast<int32>(P * (Values.Num() - 1)), 0, Values.Num() - 1)];
+	}
+
+	/** The steady clock's step for a test (s); nought: always real time. */
+	double SmokeSteadyStepFor(const FString& Test)
+	{
+		// Played by a person, or a measure of the frame rate itself. And parkour: a slow frame left the climber stuck on the
+		// wall top (12-22), a real bug that this clock would have hidden; its checks already allow for a frame's length.
+		static const TCHAR* const Real[] = {TEXT("creator"), TEXT("showcase"), TEXT("compare"), TEXT("battle"), TEXT("perf"), TEXT("crowd"), TEXT("bigbase"), TEXT("parkour")};
+		// Judge the drawn body from frame to frame, or how things fall: the fine step.
+		static const TCHAR* const Fine[] = {TEXT("jump"), TEXT("motion"), TEXT("moves"), TEXT("idle"), TEXT("melee"),
+			TEXT("finishers"), TEXT("fights"), TEXT("carry"), TEXT("hurt"), TEXT("feel"), TEXT("gore"), TEXT("mechs"), TEXT("aircraft"),
+			TEXT("freehand"), TEXT("duel"), TEXT("holes")};
+		const auto Is = [&Test](const TCHAR* Name) { return Test == Name; };
+		const TCHAR* const CommandLine = FCommandLine::Get();
+		if (Algo::AnyOf(Real, Is) || (Test == TEXT("duel") && !FParse::Param(CommandLine, TEXT("DuelWatch"))) ||
+			(Test == TEXT("gunrange") && !FParse::Param(CommandLine, TEXT("GunRangeScript"))))
+		{
+			return 0.0;
+		}
+		return Algo::AnyOf(Fine, Is) ? SteadyClockPlan::kFine : SteadyClockPlan::kCoarse;
 	}
 }
 
@@ -145,6 +287,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildHolstersPhases();
 	}
+	else if (TestName == TEXT("suits"))
+	{
+		BuildSuitsPhases();
+	}
 	else if (TestName == TEXT("compare"))
 	{
 		BuildComparePhases();
@@ -200,6 +346,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("shuttle"))
 	{
 		BuildShuttlePhases();
+	}
+	else if (TestName == TEXT("riding"))
+	{
+		BuildRidingPhases();
 	}
 	else if (TestName == TEXT("aircraft"))
 	{
@@ -265,13 +415,65 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildHorizonPhases();
 	}
+	else if (TestName == TEXT("rest"))
+	{
+		BuildRestPhases();
+	}
+	else if (TestName == TEXT("flight"))
+	{
+		BuildFlightPhases();
+	}
+	else if (TestName == TEXT("gliders"))
+	{
+		BuildGliderPhases();
+	}
+	else if (TestName == TEXT("skyrocks"))
+	{
+		BuildSkyRocksPhases();
+	}
 	else if (TestName == TEXT("mountains"))
 	{
 		BuildMountainPhases();
 	}
+	else if (TestName == TEXT("district"))
+	{
+		BuildDistrictPhases();
+	}
+	else if (TestName == TEXT("railway"))
+	{
+		BuildRailwayPhases();
+	}
+	else if (TestName == TEXT("wires"))
+	{
+		BuildWiresPhases();
+	}
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();
+	}
+	else if (TestName == TEXT("oil"))
+	{
+		BuildOilPhases();
+	}
+	else if (TestName == TEXT("pool"))
+	{
+		BuildPoolPhases();
+	}
+	else if (TestName == TEXT("boats"))
+	{
+		BuildBoatsPhases();
+	}
+	else if (TestName == TEXT("feasts"))
+	{
+		BuildFeastsPhases();
+	}
+	else if (TestName == TEXT("scenes"))
+	{
+		BuildScenesPhases();
+	}
+	else if (TestName == TEXT("insectlair"))
+	{
+		BuildInsectLairPhases();
 	}
 	else if (TestName == TEXT("roads"))
 	{
@@ -333,6 +535,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildCarryPhases();
 	}
+	else if (TestName == TEXT("imperial"))
+	{
+		BuildImperialPhases();
+	}
 	else if (TestName == TEXT("inventory"))
 	{
 		BuildInventoryPhases();
@@ -340,6 +546,14 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("profile"))
 	{
 		BuildProfilePhases();
+	}
+	else if (TestName == TEXT("mind"))
+	{
+		BuildMindPhases();
+	}
+	else if (TestName == TEXT("spells"))
+	{
+		BuildSpellsPhases();
 	}
 	else if (TestName == TEXT("parkour"))
 	{
@@ -365,13 +579,41 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildScreensPhases();
 	}
+	else if (TestName == TEXT("starship"))
+	{
+		BuildStarshipPhases();
+	}
+	else if (TestName == TEXT("aboard"))
+	{
+		BuildAboardPhases();
+	}
+	else if (TestName == TEXT("flymode"))
+	{
+		BuildFlyModePhases();
+	}
 	else if (TestName == TEXT("devtravel"))
 	{
 		BuildDevTravelPhases();
 	}
+	else if (TestName == TEXT("devevents"))
+	{
+		BuildDevEventPhases();
+	}
+	else if (TestName == TEXT("landers"))
+	{
+		BuildLandersPhases();
+	}
+	else if (TestName == TEXT("convoys"))
+	{
+		BuildConvoysPhases();
+	}
 	else if (TestName == TEXT("allies"))
 	{
 		BuildAlliesPhases();
+	}
+	else if (TestName == TEXT("clusters"))
+	{
+		BuildClustersPhases();
 	}
 	else if (TestName == TEXT("outland"))
 	{
@@ -422,6 +664,7 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			return;
 		}
 	}
+	StartSteadyClock();
 	StartPhase(0);
 }
 
@@ -961,7 +1204,7 @@ void USmokeTestSubsystem::BuildSimPhases()
 			Fail(TEXT("The 3 key did not set 3x speed"));
 		}
 		State->StartSeconds = Bridge->GetGameSeconds();
-		State->StartRealSeconds = FPlatformTime::Seconds();
+		State->StartRealSeconds = GameClock::Seconds();
 		State->Frames = State->MovedFrames = 0;
 		State->MaxTravelCm = 0.0f;
 		State->Pawns.Reset();
@@ -988,7 +1231,7 @@ void USmokeTestSubsystem::BuildSimPhases()
 		{
 			return;
 		}
-		const double RealSeconds = FPlatformTime::Seconds() - State->StartRealSeconds;
+		const double RealSeconds = GameClock::Seconds() - State->StartRealSeconds;
 		const int64 GameSeconds = Bridge->GetGameSeconds() - State->StartSeconds;
 		const double Expected = RealSeconds * colony::kStepsPerRealSecondAt1x * 3.0;
 		const FSimTimings& Timings = Bridge->GetTimings();
@@ -1385,6 +1628,18 @@ void USmokeTestSubsystem::StartPhase(int32 Index)
 	PhaseFrameCount = 0;
 	bScreenshotTaken = false;
 	Samples.Reset();
+	if (!PopGuard.IsValid())
+	{
+		PopGuard = MakeShared<FSmokePopMeter>();
+	}
+	PopGuard->Reset();
+	ReactionMeter.Reset();
+	if (TestName == TEXT("hurt") || TestName == TEXT("fights") || TestName == TEXT("duel") ||
+		TestName == TEXT("melee") || TestName == TEXT("motion") || TestName == TEXT("handson"))
+	{
+		ReactionMeter = MakeShared<FSmokeReactionMeter>();
+	}
+	bPopGuardActorKnown = false;
 	if (TestName == TEXT("crowd"))
 	{
 		ClearSpawned();
@@ -1416,8 +1671,10 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 	PhaseTime += DeltaTime;
 	PrevFrameSeconds = LastFrameSeconds;
 	LastFrameSeconds = DeltaTime;
-	PhaseFrameSum += DeltaTime;
-	PhaseFrameMax = FMath::Max(PhaseFrameMax, DeltaTime);
+	const float RealSeconds = RealFrameSeconds(DeltaTime);
+	WatchSteadyClock();
+	PhaseFrameSum += RealSeconds;
+	PhaseFrameMax = FMath::Max(PhaseFrameMax, RealSeconds);
 	++PhaseFrameCount;
 
 	// Runners jog in circles around the crowd centre.
@@ -1460,6 +1717,10 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		}
 		bPhaseReady = true;
 	}
+	if (PhaseTime >= Phase.WarmupSeconds)
+	{
+		PopGuardFrame(DeltaTime);
+	}
 	if (PhaseTime < Phase.WarmupSeconds)
 	{
 		if (Phase.bScreenshotInWarmup && !bScreenshotTaken && PhaseTime >= Phase.WarmupSeconds - 0.5f)
@@ -1469,7 +1730,7 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		}
 		return;
 	}
-	Samples.Add({DeltaTime * 1000.0f, static_cast<float>(FPlatformTime::ToMilliseconds(GGameThreadTime)),
+	Samples.Add({RealSeconds * 1000.0f, static_cast<float>(FPlatformTime::ToMilliseconds(GGameThreadTime)),
 		static_cast<float>(FPlatformTime::ToMilliseconds(GRenderThreadTime)), static_cast<float>(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()))});
 	// A second into the measuring, or earlier in a phase measured for less than that (the file is written a frame or two later).
 	if (!bScreenshotTaken && PhaseTime >= Phase.WarmupSeconds + (Phase.ScreenshotAt >= 0.0f ? Phase.ScreenshotAt : FMath::Min(1.0f, Phase.MeasureSeconds * 0.6f)))
@@ -1477,12 +1738,126 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		bScreenshotTaken = true;
 		const FString Path = FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / (Phase.Name + TEXT(".png"));
 		// The sim tests show the on-screen sim timings and the overseer its ImGui panels, which count as UI.
-		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("binders") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("screens") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
+		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("binders") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("screens") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("boats") || TestName == TEXT("feasts") || TestName == TEXT("scenes") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
 	}
 	if (PhaseTime >= Phase.WarmupSeconds + Phase.MeasureSeconds)
 	{
 		FinishPhase();
 	}
+}
+
+void USmokeTestSubsystem::StartSteadyClock()
+{
+	const TCHAR* const CommandLine = FCommandLine::Get();
+	const bool bWanted = !FParse::Param(CommandLine, TEXT("NoSteadyClock")) &&
+		(FParse::Param(CommandLine, TEXT("SteadyClock")) || SmokeSwitches.FindRef(TEXT("steadyClock")));
+	if (!bWanted || DebugScenes::IsDebugScene())
+	{
+		return;  // off unless asked for; a scene opened from the title's Debug page is played, not tested
+	}
+	const double Step = SmokeSteadyStepFor(TestName);
+	if (Step <= 0.0)
+	{
+		Notes.Add(TEXT("Steady clock: not used by this test (docs/setup/steady-clock.md)"));
+		return;
+	}
+	if (!GameClock::StartSteady(Step))
+	{
+		Fail(TEXT("Steady clock: asked for, but the engine has no frame limit to set"));
+		return;
+	}
+	SteadyStep = SteadyStepAtStart = Step;
+	SteadyLastTick = FPlatformTime::Seconds();
+	UE_LOG(LogSmoke, Display, TEXT("Steady clock on: a frame counts for at most %.1f ms"), Step * 1000.0);
+}
+
+float USmokeTestSubsystem::RealFrameSeconds(float DeltaTime)
+{
+	if (SteadyStepAtStart <= 0.0)
+	{
+		return DeltaTime;
+	}
+	const double Now = FPlatformTime::Seconds();
+	const float Real = static_cast<float>(Now - SteadyLastTick);
+	SteadyLastTick = Now;
+	SteadyGameSeconds += DeltaTime;
+	SteadyRealSeconds += Real;
+	SteadyLongestFrame = FMath::Max(SteadyLongestFrame, static_cast<double>(Real));
+	constexpr int32 Ring = 120;
+	if (SteadyRecent.Num() < Ring)
+	{
+		SteadyRecent.Add(Real);
+	}
+	else
+	{
+		SteadyRecent[SteadyFrames % Ring] = Real;
+	}
+	++SteadyFrames;
+	SteadyHeldFrames += SteadyStep > 0.0 && Real > SteadyStep * 1.05 ? 1 : 0;
+	// The engine only holds frames in a game with its player in it: say so if it did not. The gun range's own film clips
+	// run on Unreal's fixed step, and the frame in which the clock starts was still a real one.
+	SteadyMissedFrames += SteadyStep > 0.0 && SteadyFrames > 3 && !FApp::UseFixedTimeStep() && DeltaTime > SteadyStep * 1.05 ? 1 : 0;
+	return Real;
+}
+
+void USmokeTestSubsystem::WatchSteadyClock()
+{
+	const double Now = FPlatformTime::Seconds();
+	if (SteadyStep <= 0.0 || Now < SteadyNextLook || SteadyRecent.Num() < 10 || !Phases.IsValidIndex(PhaseIndex))
+	{
+		return;
+	}
+	SteadyNextLook = Now + 5.0;
+	double Left = -PhaseTime;
+	for (int32 Index = PhaseIndex; Index < Phases.Num(); ++Index)
+	{
+		Left += Phases[Index].WarmupSeconds + Phases[Index].MeasureSeconds;
+	}
+	const double Frame = SmokePercentile(SteadyRecent, 0.5);
+	const double Next = SteadyClockPlan::nextStep(SteadyStep, Left, Frame, Now - StartSeconds, TimeoutSeconds);
+	if (Next == SteadyStep)
+	{
+		return;
+	}
+	const FString NextText = Next > 0.0 ? FString::Printf(TEXT("%.0f ms a frame"), Next * 1000.0) : FString(TEXT("real time"));
+	const FString Text = FString::Printf(TEXT("Steady clock loosened from %.0f ms a frame to %s in phase %s, to end within the time limit (%.0f s of play left, %.0f ms a frame, %.0f of %.0f s used)"),
+		SteadyStep * 1000.0, *NextText, *Phases[PhaseIndex].Name, Left, Frame * 1000.0, Now - StartSeconds, TimeoutSeconds);
+	Notes.Add(Text);
+	UE_LOG(LogSmoke, Warning, TEXT("%s"), *Text);
+	SteadyStep = Next;
+	if (Next > 0.0)
+	{
+		GameClock::StartSteady(Next);
+	}
+	else
+	{
+		GameClock::StopSteady();
+	}
+}
+
+void USmokeTestSubsystem::SteadyClockReport(FJsonObject& Root)
+{
+	if (SteadyStepAtStart <= 0.0)
+	{
+		return;
+	}
+	Notes.Add(FString::Printf(TEXT("Steady clock: a frame counted for at most %.0f ms; %d of %d frames took longer (longest %.0f ms); %.0f s of play took %.0f s"),
+		SteadyStepAtStart * 1000.0, SteadyHeldFrames, SteadyFrames, SteadyLongestFrame * 1000.0, SteadyGameSeconds, SteadyRealSeconds));
+	if (SteadyMissedFrames > 0)
+	{
+		Notes.Add(FString::Printf(TEXT("Steady clock: NOT HELD in %d frames, they counted for more than the step"), SteadyMissedFrames));
+	}
+	const TSharedRef<FJsonObject> Clock = MakeShared<FJsonObject>();
+	Clock->SetNumberField(TEXT("missedFrames"), SteadyMissedFrames);
+	Clock->SetNumberField(TEXT("stepMs"), SteadyStepAtStart * 1000.0);
+	Clock->SetNumberField(TEXT("stepMsAtEnd"), SteadyStep * 1000.0);
+	Clock->SetNumberField(TEXT("frames"), SteadyFrames);
+	Clock->SetNumberField(TEXT("heldFrames"), SteadyHeldFrames);
+	Clock->SetNumberField(TEXT("longestFrameMs"), SteadyLongestFrame * 1000.0);
+	Clock->SetNumberField(TEXT("gameSeconds"), SteadyGameSeconds);
+	Clock->SetNumberField(TEXT("realSeconds"), SteadyRealSeconds);
+	Root.SetObjectField(TEXT("steadyClock"), Clock);
+	GameClock::StopSteady();
 }
 
 void USmokeTestSubsystem::LoadSmokeSwitches()
@@ -1508,7 +1883,7 @@ void USmokeTestSubsystem::LoadSmokeSwitches()
 		if (Pair.Value.IsValid() && Pair.Value->TryGetBool(bOn))
 		{
 			SmokeSwitches.Add(Pair.Key, bOn);
-			if (!bOn)
+			if (!bOn && Pair.Key != TEXT("steadyClock"))  // that one is off by default
 			{
 				Off += (Off.IsEmpty() ? TEXT("") : TEXT(", ")) + Pair.Key;
 			}
@@ -1537,8 +1912,102 @@ bool USmokeTestSubsystem::SmokeSwitch(const TCHAR* Key) const
 	return On == nullptr || *On;
 }
 
+void USmokeTestSubsystem::PopGuardFrame(float FrameSeconds)
+{
+	// The pose read here was drawn in the frame before, over that frame's length.
+	const float DeltaTime = PopGuardLastDelta;
+	PopGuardLastDelta = FrameSeconds;
+	const FPhase& Phase = Phases[PhaseIndex];
+	if (!PopGuard.IsValid() || !Phase.PopGuardOff.IsEmpty())
+	{
+		return;
+	}
+	// The controlled colonist's drawn body, if any (only phases in direct control have one).
+	const UWorld* World = GetWorld();
+	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	const USimPawnSubsystem* Pawns = World ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	if (ReactionMeter && Pawns)
+	{
+		++ReactionMeter->Frame;
+		if (const USimSubsystem* SimBridge = World->GetSubsystem<USimSubsystem>(); SimBridge && SimBridge->GetSpeed() > 0)
+		{
+			for (const colony::ThingView& View : SimBridge->GetCurrentSnapshot().things)
+			{
+				if (const ASimPawnActor* BodyPawn = Pawns->FindPawn(View.id))
+				{
+					const bool bWork = TestName == TEXT("handson") && Prot && Prot->GetControlled() == View.id;
+					ReactionMeter->Add(static_cast<uint32>(View.id), *BodyPawn, View.motionPush || View.staggeredFor > 0 ||
+						View.motionUpper || BodyPawn->IsMotionReaction() || View.knockedDown || (TestName == TEXT("motion") && Phase.Name.StartsWith(TEXT("Motion_Stagger"))),
+						bWork, PhaseTime - Phase.WarmupSeconds, DeltaTime);
+				}
+			}
+		}
+	}
+	const ASimPawnActor* Actor = Prot && Pawns && Prot->IsDirectMode() ? Pawns->FindPawn(Prot->GetControlled()) : nullptr;
+	if (!Actor || !Actor->GetBody() || Actor->IsHidden() || Actor->IsRagdoll())
+	{
+		PopGuard->Break();
+		bPopGuardActorKnown = false;
+		return;
+	}
+	// A long frame (a screenshot, a hitch) measures nothing, and nor does a teleport (the actor itself 1.5 m off in a frame:
+	// a test moving the body, a load); the lines start again after them.
+	const FVector At = Actor->GetActorLocation();
+	const bool bTeleport = bPopGuardActorKnown && FVector::Dist(At, PopGuardActorLast) > 150.0;
+	PopGuardActorLast = At;
+	bPopGuardActorKnown = true;
+	if (DeltaTime > 0.05f || DeltaTime <= 0.0f || bTeleport)
+	{
+		PopGuard->Break();
+		return;
+	}
+	PopGuard->AddTimed(Actor->GetBody(), PhaseTime - Phase.WarmupSeconds, DeltaTime);
+}
+
+void USmokeTestSubsystem::PopGuardVerify()
+{
+	const FPhase& Phase = Phases[PhaseIndex];
+	if (!PopGuard.IsValid() || !Phase.PopGuardOff.IsEmpty() || PopGuard->Frames < 3)
+	{
+		return;
+	}
+	PhaseNumbers.Add(TEXT("popWorstCm"), PopGuard->WorstMiss);
+	PhaseNumbers.Add(TEXT("popWorstShare"), PopGuard->WorstShare);
+	if (PopGuard->Broken())
+	{
+		Fail(FString::Printf(TEXT("%s: the no-pop rule: the controlled colonist's %s jumped %.1f cm off its line in one frame at %.2f s "
+								  "(%.0f%% of what that frame allows; docs/design/body-motion.md)"),
+			*Phase.Name, *PopGuard->WorstBone.ToString(), PopGuard->WorstMiss, PopGuard->WorstAt, PopGuard->WorstShare * 100.0));
+	}
+}
+
 void USmokeTestSubsystem::FinishPhase()
 {
+	PopGuardVerify();
+	if (ReactionMeter)
+	{
+		const FString& PhaseLabel = Phases[PhaseIndex].Name;
+		PhaseNumbers.Add(TEXT("reactionFrames"), ReactionMeter->Samples);
+		PhaseNumbers.Add(TEXT("reactionPopShare"), ReactionMeter->WorstPop);
+		PhaseNumbers.Add(TEXT("plantedSamples"), ReactionMeter->Plants);
+		PhaseNumbers.Add(TEXT("plantedPeakCmPerSec"), ReactionMeter->PeakSpeed);
+		PhaseNumbers.Add(TEXT("fastPlantDriftCm"), ReactionMeter->WorstDrift);
+		// The reaction/slide meters on other bodies are new (Astra 2026-12-14) and not yet tuned on the PC: they report in
+		// the notes and numbers only. The controlled colonist's PopGuard above still fails the test.
+		if (ReactionMeter->WorstPop > 1.0)
+		{
+			Notes.Add(TEXT("REACTION CHECK (advisory): ") + PhaseLabel + TEXT(": reacting ") + ReactionMeter->PopDetail);
+		}
+		if (ReactionMeter->WorstDrift > 7.0)
+		{
+			Notes.Add(TEXT("REACTION CHECK (advisory): ") + PhaseLabel + TEXT(": planted foot slid, ") + ReactionMeter->SlideDetail);
+		}
+		if ((PhaseLabel == TEXT("wobble") || PhaseLabel == TEXT("fire_at_pawn") || PhaseLabel == TEXT("swing_follow")) &&
+			ReactionMeter->Plants == 0)
+		{
+			Notes.Add(TEXT("REACTION CHECK (advisory): ") + PhaseLabel + TEXT(": no planted foot samples during the reaction"));
+		}
+	}
 	if (Phases[PhaseIndex].Verify)
 	{
 		Phases[PhaseIndex].Verify();
@@ -1595,6 +2064,7 @@ void USmokeTestSubsystem::WriteResultsAndQuit()
 	bFinished = true;
 	PhaseIndex = Phases.Num();
 	TSharedPtr<FJsonObject> Root = MakeShared<FJsonObject>();
+	SteadyClockReport(*Root);
 	Root->SetStringField(TEXT("test"), TestName);
 	Root->SetStringField(TEXT("status"), Errors.IsEmpty() ? TEXT("pass") : TEXT("fail"));
 	Root->SetNumberField(TEXT("durationSeconds"), FPlatformTime::Seconds() - StartSeconds);

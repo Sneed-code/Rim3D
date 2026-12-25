@@ -66,9 +66,10 @@ enum class EventType : uint8_t {
     WeatherChanged,  // the weather began to change into another kind (docs/design/weather.md)
     SeasonChanged,   // a new season began
     TalentPoint,     // the protagonist earned a talent point (docs/design/talents.md)
+    TalentMoveUsed,  // she used a talent move: `def` the Talents def, `amount` its reach in metres (0 for none), `count` steps it lasts
     AnimalMated,     // a male mated with a female (docs/design/breeding.md)
     AnimalBorn,      // a tame animal was born to a mother, or hatched
-    EggLaid,         // a hen laid an egg
+    EggLaid,         // a hen, or a woman of a race that does, laid an egg
     EggHatched,      // a fertilized egg hatched into a young animal
     AnimalGathered,  // a colonist milked or sheared an animal
     TrapSprung,      // a pawn set off a trap (docs/design/defense.md)
@@ -132,6 +133,9 @@ enum class EventType : uint8_t {
     ShipWave,              // a wave of raiders came because of the reactor: `amount` the wave number (the raid's own events follow)
     ShipReactorReady,      // the activation finished: the ship can launch
     ShipReactorLost,       // the reactor was destroyed or taken down: the activation is lost, `message` says which
+    StarshipSectionDone,   // a section of the starship is whole (docs/design/starship.md): `message` its label, `count` its number
+    StarshipChanged,       // `message` "laid down", "finished", "reactor started" (`amount` days), "wave" and "last siege" (`amount` the number), "ready",
+                           // "out of fuel", "limping down", "in orbit" (`amount` people aboard), "coming down" or "jumped" (`amount` people gone); `count` its StarshipStage
     ShipLaunched,          // the ship left and the game is won: `amount` how many pawns went (a PawnLeftMap each)
     PrisonerExecuted,      // a warden executed a prisoner (docs/design/prisoners.md): `thing` the prisoner (dead), `target` the warden, `message` "guilty" or "innocent"
     OrganHarvested,        // an organ was taken from a living pawn: `thing` the victim, `target` the surgeon, `part` the body part, `message` "colonist" or "prisoner" (anyone who is not one of ours)
@@ -223,17 +227,22 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    MechMoveStruck,  // `thing`'s own move struck (docs/design/mech-moves.md): `message` its clip, `count` its MechMoveKind, (x, y, z)
+                     // where, `amount` its reach in metres (a brood: how many came out)
     // Buildings with an effect of their own (docs/design/facilities.md, Facilities.h).
     FacilityNote,    // `thing` the building (or machine), `target` the person it is about or none, `message` what happened, one sentence
     // The main story (docs/design/story.md).
     StoryStepDone,   // a step of the story quest `count` is done: `def` its Quests def, `amount` the step's number (from 0), `message` its label
     StoryLogFound,   // the player found something written: `def` its StoryLogs def, `message` its label
+    PersonaSpoke,    // the ship's persona said something (docs/design/persona.md): `def` its Personas def, `message` the id of its words there
+                     // (personaWords), `count` 1 when it spoke up by itself, 0 when it was asked
     // Places to explore (docs/design/explore-sites.md, Sites.h): `def` the SiteKinds def, `message` the key of the quest that
     // asked for the site (empty for one nobody asked for). The colony's sim has them even when the site is on another map;
     // `cell` is then 0, 0.
     SiteEntered,     // one of the player's people walked in, the first time
     SiteClueRead,    // a record was read: `message` the key, "/" and the quest's clue id (only the key for the site's own)
     SiteItemTaken,   // what a quest hid there was taken: `message` the key, "/" and its id
+    SiteThingUsed,   // the main character used a quest's thing there: `thing` it, `target` who, `message` the key, "/" and its id
     SiteCleared,     // the deepest room was reached and no guard is left standing
     SiteClaimed,     // the player made it the colony's own (ClaimPlaceCommand)
     // Quests that use the world (docs/design/world-quests.md).
@@ -251,6 +260,67 @@ enum class EventType : uint8_t {
     AllyNews,         // those who came to help (docs/design/allies.md): `message` a whole sentence for the player ("The Concord are
                       // going home."), `squad` their raid squad (0 before they are here), `count` how many came, `cell` where, `amount` -1 when
                       // they are the colony's enemies now, else 0
+    AnimalNuzzled,   // the tame animal `thing` came to `target` to be petted, at `cell` (docs/design/animal-ways.md)
+    MoundNews,        // a brood mound's nest (docs/design/monsters.md): `message` "stirred" (some come to look at a noise), "angry" (all
+                     // of them come), "digging" (insects are tunnelling up at `cell`), "arrived" (they are out, `count` of
+                     // them), "destroyed" (a mound is gone, `count` how many are left on the map)
+    BodyThrown,   // a body was flung (thrown-bodies.md): `thing` it, `target` by whom, `amount` metres a second, `message`
+                  // "beast", "vehicle" or "rider"
+    BodyImpact,   // it struck something: `message` "wall" (`target` the building), "ground", "pawn" (`target`), "vehicle"
+                  // or "beast" ran into it (`target` the driver or the beast); in a beast's jaws "jaws", "shake", "dropped"; "snap" a beast's jaws closing on
+                  // air (`thing` the beast); `amount` metres a second (jaws, shake: the damage); (x, y, z) where
+    PersonTraded,    // `thing` was bought by the colony or sold by it (`message` "bought" or "sold") for `amount` silver; `squad` the visit
+                     // (docs/design/slave-market.md); none for `thing` when it was sold away from home
+    // Remnant clusters (docs/design/mech-clusters.md). SkyFallLanded: `thing` (a `def`; none if it broke up) struck the ground at
+    // (x, y, z), `amount` metres from its middle to its edge, `count` 1 if it rode down on another piece. ClusterNoticed: the
+    // sensor `thing` saw `target`; ClusterWoke: at `cell`, `message` why; ClusterBeaten. `count` is the cluster's id in those three.
+    SkyFallLanded,
+    ClusterNoticed,
+    ClusterWoke,
+    ClusterBeaten,
+    TravelPointFound,  // the player's character can fast travel here from now on (docs/design/fast-travel.md): `message` the
+                       // place, `count` the TravelPoint's id, `amount` its world tile (-1 the colony's own map)
+    // On its own wings (docs/design/flight.md): `thing` the flyer, `target` whom it is after or has, `message` "take off", "landed",
+    // "dive", "dive to grab", "dive with weapon", "miss", "dodged", "lifted", "dropped", "kicked free", "let go", "stone" or
+    // "falls"; "wing hurt" and "wing off" (`part` 0 left, 1 right, `amount` the damage, `def` its type); `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
+    PawnFlew,
+    // Under a glider or a parachute (docs/design/gliders.md): `thing` who, `target` and `def` the glider, `message` "jumps", "opens",
+    // "folds", "bump", "torn", "gives way", "lets go", "nothing to open", "falls", "slips", "water" or "landed"; `amount` metres up
+    // (metres a second for "bump", "water" and "landed", holes for "torn"); (x, y, z) where its feet are.
+    PawnGlided,
+    // Nests (docs/design/harpies.md "Nests"): `thing` who, `cell` the nest, `count` its id, `message` "roused" (its flock came
+    // out at somebody), "captive" (`thing` was brought to it) or "freed".
+    NestNews,
+    ColonistStranded,  // `thing` is on a floating rock at `cell` with no way down (docs/design/sky-rocks.md "Stranded")
+    // A train on this map (docs/design/railway.md): `message` "comes" (onto the map or near it), "stands" (at the station) or
+    // "leaves"; `cell` where its middle is.
+    Train,
+    // Hanging wires (docs/design/power-wires.md). `count` is the wire's id, (x, y, z) where. WireStrung: `amount` its length.
+    // WireBroke: `message` why, `amount` 1 if it was live. WireShock: `thing` was burnt and stunned by a live torn end,
+    // `message` "touch" or "water".
+    WireStrung,
+    WireBroke,
+    WireShock,
+    RaidDeed,        // a raid with a goal of its own did something about it (docs/design/factions.md): `squad`, `thing` who, `target` to what,
+                     // `def` its def, `cell` where, `message` "spotted", "charge", "blown", "ate", "scouted" or "done"
+    FishLanded,      // the player's own line brought something up (docs/design/fishing.md): `thing` the pawn, `count` of `message` (a def)
+    WildlifeNews,    // how a kind of wild animal is doing round here (docs/design/wildlife.md): `def` the kind, `count` heads left, `message`
+                     // "gone", "nearly gone", "few left", "back", "herds coming", "herds going" or "in the crops" (`cell` where)
+    Mind,            // an ability at work (docs/design/abilities.md): `thing` who, `target` what they hold, `def` its def, (x, y, z) where,
+                     // `count` its weight in kilograms, `message` "strain", "lift", "throw" (`amount` metres a second), "lower", "down",
+                     // "drop" (let go on purpose), "spent" (held as long as it can be) or "broken" (concentration lost)
+    ThingImpact,     // a flung thing struck something: `thing` it, `def` its def, `target` what, `amount` metres a second, `count` its weight
+                     // in kilograms, (x, y, z) where, `message` "ground", "wall", "pawn", "loose", "roof", "water" or "rest" (it lies
+                     // still), `part` what it is made of (FlungStuff)
+    ConvoyNews,      // goods on the road (docs/design/convoys.md): `message` a whole sentence for the player, `squad` the convoy's visit,
+                     // `thing` who walks in front, `cell` where, `amount` below 0 bad news, above it good, `count` silver paid
+    ShieldShoved,  // `thing` leans its raised shield into `target` and drives it back: once when they meet, not again while they stay pressed
+    Spell,           // a spell at work (docs/design/abilities.md "Spells"): `thing` who, `def` the ability, (x, y, z) where, `message` "cast" (`amount`
+                     // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
+                     // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "blast" (icy wind goes, `amount` its reach), "out" (thought better of it) or "broken" (concentration
+                     // lost). Freezing (Frost.h): "frozen", "shatter" (harm broke the ice, `amount` of it, `thing` whose blow) and "thaw", all with
+                     // `target` and `def` what is in the ice
+    EggStrain,  // `thing` bears down on an egg at `cell`, for the `amount`th time (docs/design/egg-laying.md)
 };
 
 // What stopped a projectile (ProjectileHit).
@@ -423,7 +493,8 @@ struct Event {
     // `thing` and `def`; `target` the pawn struck (or the one aimed at if none was), `hit` Pawn, Armor
     // (deflected), Building or None, `part` and `amount` as for ProjectileHit, (x, y, z) where the
     // strike ended. Health events follow a hit. MeleeSwing `count`: 1 a heavy blow, 2 an execution (sneed 2026-12-01),
-    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off).
+    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off), 4: a critical blow (a riposte, a backstab, a
+    // stab at one on the ground) or one that downed or killed whom it struck.
     // RaidArrived: `squad` its id, `message` the Factions def, `count` its pawns, `amount` its raid
     // points, `cell` where it walked in. SquadChanged: `squad`, `message` the new state ("Advance",
     // "Hold", "FallBack", "Rout", or "gave up" for a rout because time ran out), `count` its pawns.

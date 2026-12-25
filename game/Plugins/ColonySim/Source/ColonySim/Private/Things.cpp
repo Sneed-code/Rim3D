@@ -1,4 +1,6 @@
 #include "ColonySim/Things.h"
+
+#include "ColonySim/Fishing.h"
 #include "ColonySim/Landings.h"
 
 #include "ColonySim/Animals.h"
@@ -14,7 +16,10 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Oil.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Power.h"
+#include "ColonySim/Towns.h"
 
 #include <algorithm>
 #include <iterator>
@@ -189,11 +194,21 @@ Entity Things::make(DefId defId, int stackCount) {
             if (def.has("facility")) {
                 registry_.emplace<Facility>(thing);  // graves, pods, the workshop (Facilities.h)
             }
+            if (def.has("oil.role")) {
+                registry_.emplace<OilPart>(thing);  // pipes, pump jacks, tanks (Oil.h)
+            }
+            if (def.has("fishTrap")) {
+                registry_.emplace<TrapCatch>(thing);  // Fishing.h
+            }
+
+            if (def.flag("building.dugPool")) {
+                registry_.emplace<PoolPart>(thing);  // Pools.h
+            }
             if (def.has("trap")) {
                 registry_.emplace<Trap>(thing);
             }
             if (const FuelSpec fuelSpec = readFuelSpec(*defs_, def); fuelSpec.present) {
-                registry_.emplace<Fuel>(thing, Fuel{fuelSpec.capacity * fuelSpec.initial});  // Fuel.h
+                registry_.emplace<Fuel>(thing, Fuel{fuelSpec.capacity * fuelSpec.initial, def.flag("fuel.autoRefuel", true)});  // Fuel.h
             }
             break;
         }
@@ -267,6 +282,8 @@ GroundFit groundFitOf(const Def& d) {
     return category.empty() || category == "Structure" ? GroundFit::Level : GroundFit::Flat;
 }
 
+constexpr float kJettyDeepestM = 5.0f;
+
 BridgeKind bridgeKindOf(const Def& d) {
     const std::string kind = d.text("building.bridge");
     if (kind == "Light") {
@@ -277,6 +294,9 @@ BridgeKind bridgeKindOf(const Def& d) {
     }
     if (kind == "Ancient") {
         return BridgeKind::Ancient;
+    }
+    if (kind == "Jetty") {
+        return BridgeKind::Jetty;
     }
     return BridgeKind::None;
 }
@@ -290,13 +310,17 @@ bool buildingFitsCell(const Map& map, const Def& d, CellPos c) {
         return false;
     }
     const BridgeKind bridge = bridgeKindOf(d);
+    if (bridge == BridgeKind::Jetty) {  // on piles: any water they reach the bottom of
+        return map.bridgeable(c, true, true) &&
+               map.fixedWaterDepthAt(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f) <= kJettyDeepestM;
+    }
     if (bridge != BridgeKind::None) {
         return map.bridgeable(c, bridge != BridgeKind::Light, bridge == BridgeKind::Ancient);
     }
     if (c.level > 0 && map.terrain(c) == Terrain::Air && d.flag("building.holdsRoof") && d.has("visual.link")) {
-        // A wall's upper storey stands on the wall under it (Construction::stackedWall).
+        // A wall's upper storey stands on the wall under it (Construction::stackedWall), or on the door put in that wall.
         const CellPos under{c.x, c.y, c.level - 1};
-        return map.buildingAt(under) != kNoEntity && map.passage(under) == Passage::Blocked;
+        return map.buildingAt(under) != kNoEntity && map.passage(under) != Passage::Open;
     }
     return map.groundBuildable(c, d.flag("building.onFlowingWater"));
 }
@@ -593,6 +617,9 @@ void Things::destroy(Entity thing) {
                 destroy(item);
             }
         }
+    }
+    if (townsLoss_ && registry_.all_of<TownOwned>(thing)) {
+        townsLoss_(thing);
     }
     despawn(thing);
     report(EventType::ThingDestroyed, thing);

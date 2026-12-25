@@ -73,7 +73,7 @@ bool swimmerFitsAt(const Map& map, float x, float y, float radius, int level) {
     for (int cy = minY; cy <= maxY; ++cy) {
         for (int cx = minX; cx <= maxX; ++cx) {
             const CellPos c{cx, cy, level};
-            if (map.walkable(c) ||
+            if (map.walkable(c) || map.mouthCell(c) ||
                 (map.inBounds(c) && map.terrain(c) == Terrain::Water && map.passage(c) != Passage::Blocked) ||
                 (level == 0 && !map.inBounds(c) && map.outsideOpen(cx, cy))) {  // the land past the edge (outland.md)
                 continue;
@@ -95,19 +95,28 @@ bool nearestShore(const Map& map, float x, float y, int level, int radius, CellP
     const int cy = static_cast<int>(std::floor(y));
     float best = static_cast<float>(radius * radius) + 1.0f;
     bool found = false;
-    for (int dy = -radius; dy <= radius; ++dy) {
-        for (int dx = -radius; dx <= radius; ++dx) {
-            const CellPos c{cx + dx, cy + dy, level};
-            if (!map.walkable(c)) {
-                continue;
-            }
-            const float ex = static_cast<float>(c.x) + 0.5f - x;
-            const float ey = static_cast<float>(c.y) + 0.5f - y;
-            const float d = ex * ex + ey * ey;
-            if (d < best) {  // rows then columns in order, so the first of equals is kept
-                best = d;
-                out = c;
-                found = true;
+    // Ring by ring outwards, and no further than the nearest found could still be beaten from: a swimmer far out asks every step.
+    for (int ring = 0; ring <= radius; ++ring) {
+        const float least = std::max(0.0f, static_cast<float>(ring) - 1.0f);
+        if (found && least * least > best) {
+            break;
+        }
+        for (int dy = -ring; dy <= ring; ++dy) {
+            const bool edge = dy == -ring || dy == ring;
+            for (int dx = -ring; dx <= ring; dx += edge || ring == 0 ? 1 : 2 * ring) {
+                const CellPos c{cx + dx, cy + dy, level};
+                if (!map.walkable(c)) {
+                    continue;
+                }
+                const float ex = static_cast<float>(c.x) + 0.5f - x;
+                const float ey = static_cast<float>(c.y) + 0.5f - y;
+                const float d = ex * ex + ey * ey;
+                // Of equals the first by rows, then columns.
+                if (d < best || (found && d == best && (c.y < out.y || (c.y == out.y && c.x < out.x)))) {
+                    best = d;
+                    out = c;
+                    found = true;
+                }
             }
         }
     }

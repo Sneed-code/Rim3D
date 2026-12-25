@@ -16,7 +16,7 @@ namespace colony {
 class Map;
 class StateHasher;
 
-// The floors laid on the ground (docs/design/room-stats.md): at most one per cell, a Terrain def
+// The floors laid on the ground, a floating rock's top included (docs/design/room-stats.md): at most one per cell, a Terrain def
 // from data/defs/Terrain/Floors.json (wood floor, stone tiles...). A floor sets the cell's beauty
 // and cleanliness in place of the bare ground's, and is the reason dirt can be dropped: pawns pick
 // dirt up on bare ground and drop it on floors.
@@ -25,7 +25,7 @@ class StateHasher;
 // docs/design/construction.md "Floors"); PlaceFloorCommand lays them at once (dev).
 class COLONY_API Floors {
 public:
-    Floors(const Map& map, const DefDatabase& defs);
+    Floors(Map& map, const DefDatabase& defs);
 
     // The floor on a cell, or an invalid DefId.
     DefId at(CellPos c) const;
@@ -38,7 +38,7 @@ public:
     bool isFloorDef(DefId def) const;
 
     size_t count() const { return floors_.size(); }
-    // Every floor as (cell index, def), in cell order.
+    // Every floor as (Map::surfaceIndex, def), in cell order.
     const std::map<int, DefId>& all() const { return floors_; }
     // Goes up whenever a floor is laid or taken off.
     uint64_t changes() const { return changes_; }
@@ -53,7 +53,10 @@ public:
     const std::map<int, DefId>& allStuff() const { return stuff_; }
 
 private:
-    const Map& map_;
+    // Laid floors are firm, sharp ground (Map::setFirm); the dirt and stone of old roads (visual.noTile) follows the land.
+    void tellGround(int index, DefId floor);
+
+    Map& map_;
     const DefDatabase& defs_;
     std::map<int, DefId> floors_;
     std::map<int, DefId> stuff_;  // only floors made of something

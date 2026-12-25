@@ -8,6 +8,8 @@
 #include "Scalability.h"
 
 #include "ColonyHudStyle.h"
+#include "HarpyArt.h"
+#include "SkinDetailSubsystem.h"
 
 #include <imgui.h>
 
@@ -63,8 +65,8 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"),
-		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
+		TEXT("Gfx.SmoothGround"), TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"), TEXT("Gfx.ClothWorn"),
 	};
 
 	// The wet muddy ground's parts (docs/design/ground-surface.md): each Off, Low or High, its console variable, its
@@ -77,6 +79,7 @@ namespace
 		const char* Help;
 	};
 	const FGfxGroundPart GfxGroundParts[] = {
+		{"Smooth ground", TEXT("Gfx.SmoothGround"), 2, "the land's curves drawn finely near you; Low only half as far; Off leaves corners a metre apart"},
 		{"Ground detail", TEXT("Gfx.GroundDetail"), 2, "scanned mud on muddy and worn ground; High adds real depth to mud and ruts up close"},
 		{"Puddles", TEXT("Gfx.Puddles"), 2, "rain fills hollows and ruts, they dry after; High adds rain rings on the water"},
 		{"Mud tracks", TEXT("Gfx.MudTracks"), 2, "walking wears muddy paths into the ground; High updates every second, Low every 4"},
@@ -84,6 +87,8 @@ namespace
 		{"Rain haze", TEXT("Gfx.RainHaze"), 2, "grey haze in rain and low mist over wet ground"},
 		{"Surface detail", TEXT("Gfx.SurfaceDetail"), 2, "grain, dents, seams, screws and nails on what you build, from new; Low leaves out the small dents"},
 		{"Base wear", TEXT("Gfx.BaseWear"), 2, "rain streaks, moss, rust, scuffs and soot on your buildings as they age; Low is fainter"},
+		{"Moving cloth", TEXT("Gfx.Cloth"), 2, "flags, banners, awnings and washing blow in the wind; High really simulates the nearest, and people brush them aside; Off they hang still"},
+		{"Moving clothes", TEXT("Gfx.ClothWorn"), 2, "clothes and capes on people swing, wrinkle and blow; Low only for the nearest two or three people; Off they sit still on the body and cost nothing (try this if fights or crowds lag)"},
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -397,12 +402,57 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// The new body builds (docs/design/body-builds.md; sneed 2026-12-23: a tick box, to compare with the old bodies): at once.
+	{
+		bool bBuilds = GfxGetInt(TEXT("Pawns.BodyBuilds"), 1) != 0;
+		if (ImGui::Checkbox("New body builds: petite to obese to giant (untick for the old bodies)##Gfx", &bBuilds))
+		{
+			GfxSetInt(TEXT("Pawns.BodyBuilds"), bBuilds ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
+	// The races' own bodies (docs/design/races.md; sneed 2026-12-23: a tick box, to compare with the old looks): at once.
+	{
+		bool bRaces = GfxGetInt(TEXT("Pawns.RaceLooks"), 1) != 0;
+		if (ImGui::Checkbox("New race looks: drow, orcoid, impid and the rest (untick for the old ones)##Gfx", &bRaces))
+		{
+			GfxSetInt(TEXT("Pawns.RaceLooks"), bRaces ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
 	// Faraway bodies (docs/design/crowd-fps.md): off unless ticked, because a far body then moves in small steps.
 	{
 		bool bFarBodies = GfxGetInt(TEXT("Pawns.FarBodiesSlow"), 0) != 0;
 		if (ImGui::Checkbox("Simpler movement for faraway people (faster in big battles)##Gfx", &bFarBodies))
 		{
 			GfxSetInt(TEXT("Pawns.FarBodiesSlow"), bFarBodies ? 1 : 0);
+			bChanged = true;
+		}
+	}
+	// The skin rules (docs/design/skin-rules.md), also in the character screen; off is the old skin exactly.
+	{
+		bool bSkinDetail = IsSkinDetailOn();
+		if (ImGui::Checkbox("New skin detail (nails, creases, veins, freckles; untick for the old skin)##Gfx", &bSkinDetail))
+		{
+			GfxSetInt(SkinDetailVariable, bSkinDetail ? 1 : 0);
+			bChanged = true;
+		}
+	}
+	// How a harpy flies (docs/design/flight.md "Soft flight", "Fluid flight"); each is kept exactly as it was made.
+	{
+		int32 FlightStyle = FMath::Clamp(GfxGetInt(SoftFlightVariable, 2), 0, 2);
+		ImGui::TextUnformatted("Harpy flight:");
+		ImGui::SameLine();
+		bool bFlightStyle = GfxRadio("First##GfxFlight", FlightStyle, 0);
+		ImGui::SameLine();
+		bFlightStyle |= GfxRadio("Soft##GfxFlight", FlightStyle, 1);
+		ImGui::SameLine();
+		bFlightStyle |= GfxRadio("Most fluid##GfxFlight", FlightStyle, 2);
+		if (bFlightStyle)
+		{
+			GfxSetInt(SoftFlightVariable, FlightStyle);
 			bChanged = true;
 		}
 	}
@@ -433,6 +483,10 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	if (ImGui::Button("Graphics defaults##Gfx"))
 	{
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
+		GfxSetInt(SkinDetailVariable, 1);
+		GfxSetInt(TEXT("Pawns.BodyBuilds"), 1);
+		GfxSetInt(SoftFlightVariable, 2);
+		GfxSetInt(TEXT("Pawns.RaceLooks"), 1);
 		for (const FGfxGroundPart& Part : GfxGroundParts)
 		{
 			GfxSetInt(Part.Variable, Part.Default);

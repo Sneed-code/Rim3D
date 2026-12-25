@@ -1,0 +1,364 @@
+{
+ "comment": "The scanned cliffs of the natural walls (docs/design/natural-cliffs.md): Megascans from Fab (free, sneed's own Fab Standard licence), listed and measured in data/defs/Rules/CliffScans.json. tools/cliffkit/scan_models.py (art step cliff-scans-models) makes the GLBs and runs 'prep'; 'buildings' is read by the GunArt commandlet (art step cliff-scans-art), and RockKitArt (cliff-scans-look) moves the materials onto M_RockPBR.",
+ "prep": {
+  "Cliff_GraniteFace": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_CoastCrag": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_MossSlab": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_WallLong": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_WallShort": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_Outcrop": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_LedgeMossy": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_BedsWide": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_BedsTall": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_BedsLong": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_BedsShort": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_Blocks": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_BlockTall": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Cliff_BasaltLedge": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Talus_BoulderBig": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Talus_BoulderSharp": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Talus_BoulderLichen": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Talus_BoulderDark": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Talus_BoulderMossy": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Talus_BoulderRound": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Talus_Stack": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true
+  }
+ },
+ "buildings": [
+  {
+   "credit": "Quixel Megascans 'rivav' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_GraniteFace",
+    "fbx": "assets/raw/codex/Cliff_GraniteFace/Cliff_GraniteFace_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_GraniteFace",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'venrdcgga' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_CoastCrag",
+    "fbx": "assets/raw/codex/Cliff_CoastCrag/Cliff_CoastCrag_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_CoastCrag",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'xibsff1' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_MossSlab",
+    "fbx": "assets/raw/codex/Cliff_MossSlab/Cliff_MossSlab_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_MossSlab",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'vktffapaw' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_WallLong",
+    "fbx": "assets/raw/codex/Cliff_WallLong/Cliff_WallLong_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_WallLong",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'vkyjaataw' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_WallShort",
+    "fbx": "assets/raw/codex/Cliff_WallShort/Cliff_WallShort_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_WallShort",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'vivvecldw' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_Outcrop",
+    "fbx": "assets/raw/codex/Cliff_Outcrop/Cliff_Outcrop_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_Outcrop",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'xfpkee1' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_LedgeMossy",
+    "fbx": "assets/raw/codex/Cliff_LedgeMossy/Cliff_LedgeMossy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_LedgeMossy",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'ubhubhyda' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_BedsWide",
+    "fbx": "assets/raw/codex/Cliff_BedsWide/Cliff_BedsWide_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_BedsWide",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'ubjuddqda' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_BedsTall",
+    "fbx": "assets/raw/codex/Cliff_BedsTall/Cliff_BedsTall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_BedsTall",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'uchoab3fa' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_BedsLong",
+    "fbx": "assets/raw/codex/Cliff_BedsLong/Cliff_BedsLong_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_BedsLong",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'uchwaffda' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_BedsShort",
+    "fbx": "assets/raw/codex/Cliff_BedsShort/Cliff_BedsShort_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_BedsShort",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'vd4iecjva' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_Blocks",
+    "fbx": "assets/raw/codex/Cliff_Blocks/Cliff_Blocks_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_Blocks",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'ulejebpfa' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_BlockTall",
+    "fbx": "assets/raw/codex/Cliff_BlockTall/Cliff_BlockTall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_BlockTall",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'yicqdew' (Fab Standard License)",
+   "art": {
+    "name": "Cliff_BasaltLedge",
+    "fbx": "assets/raw/codex/Cliff_BasaltLedge/Cliff_BasaltLedge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Cliff_BasaltLedge",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'tbpwp' (Fab Standard License)",
+   "art": {
+    "name": "Talus_BoulderBig",
+    "fbx": "assets/raw/codex/Talus_BoulderBig/Talus_BoulderBig_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Talus_BoulderBig",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'tbiv1' (Fab Standard License)",
+   "art": {
+    "name": "Talus_BoulderSharp",
+    "fbx": "assets/raw/codex/Talus_BoulderSharp/Talus_BoulderSharp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Talus_BoulderSharp",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'tblxE' (Fab Standard License)",
+   "art": {
+    "name": "Talus_BoulderLichen",
+    "fbx": "assets/raw/codex/Talus_BoulderLichen/Talus_BoulderLichen_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Talus_BoulderLichen",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'ukopeijs' (Fab Standard License)",
+   "art": {
+    "name": "Talus_BoulderDark",
+    "fbx": "assets/raw/codex/Talus_BoulderDark/Talus_BoulderDark_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Talus_BoulderDark",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'wfstcdnaw' (Fab Standard License)",
+   "art": {
+    "name": "Talus_BoulderMossy",
+    "fbx": "assets/raw/codex/Talus_BoulderMossy/Talus_BoulderMossy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Talus_BoulderMossy",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'wfstchwaw' (Fab Standard License)",
+   "art": {
+    "name": "Talus_BoulderRound",
+    "fbx": "assets/raw/codex/Talus_BoulderRound/Talus_BoulderRound_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Talus_BoulderRound",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Quixel Megascans 'plFhY' (Fab Standard License)",
+   "art": {
+    "name": "Talus_Stack",
+    "fbx": "assets/raw/codex/Talus_Stack/Talus_Stack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Talus_Stack",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  }
+ ]
+}

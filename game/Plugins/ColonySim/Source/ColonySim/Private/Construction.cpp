@@ -5,12 +5,15 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Fishing.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/UpperFloors.h"
 
 #include <algorithm>
@@ -27,6 +30,9 @@ namespace {
 // How far from a building (in cells, rings around its middle) things pushed out of the way or
 // given back are looked for room.
 constexpr int kConstructionDropRadius = 12;
+// How far the rock of a floating top may rise under one thing built, and between things built side by side for them to stand
+// on one level (ours: a wall's lower courses).
+constexpr float kConstructionTopStepM = 2.0f;
 
 constexpr const char* kConstructionSkill = "Construction";
 
@@ -178,7 +184,7 @@ bool Construction::buildable(DefId def) const {
         return false;
     }
     const Def& d = defs_.get(def);
-    return d.kind() == "Things" && d.text("category") == "Building" && d.has("stats.workToBuild");
+    return d.kind() == "Things" && d.text("category") == "Building" && (theirs_ || d.has("stats.workToBuild"));
 }
 
 bool Construction::stuffFits(DefId def, DefId stuff) const {
@@ -521,7 +527,7 @@ bool Construction::waitingForSupport(Entity site) const {
         return !upperFloors_->supported(s->origin);
     }
     // A wall, column or door upstairs waits until it would be held (structure-support.md).
-    if (s->origin.level > 0 && def.valid() && defs_.get(def).flag("building.holdsRoof")) {
+    if (s->origin.level > 0 && s->origin.level < Map::kLevels && def.valid() && defs_.get(def).flag("building.holdsRoof")) {
         const Rooms& rooms = upperFloors_->rooms();
         return rooms.plannedSpan(s->origin) > rooms.numbers().structureSpanCells;
     }
@@ -537,7 +543,7 @@ bool Construction::isWallDef(DefId def) const {
 }
 
 bool Construction::stackedWall(DefId def, CellPos c) const {
-    return c.level >= 1 && map_.inBounds(c) && map_.terrain(c) == Terrain::Air && isWallDef(def);
+    return c.level >= 1 && c.level < Map::kLevels && map_.inBounds(c) && map_.terrain(c) == Terrain::Air && isWallDef(def);
 }
 
 bool Construction::finishedWallAt(CellPos c) const {
@@ -691,7 +697,7 @@ std::string Construction::whyNotFloorPlan(DefId floor, DefId stuff, CellPos cell
     if (!stuffFits(floor, stuff)) {
         return d.count("stuffCategories") == 0 ? "that floor is not made of anything" : "that floor can't be made of that";
     }
-    if (!map_.inBounds(cell) || cell.level != 0 || !map_.groundBuildable(cell, false) || map_.hasDeck(cell)) {
+    if (!map_.surface(cell) || !plants_.topTreeCells(cell).empty() || !map_.groundBuildable(cell, false) || map_.hasDeck(cell)) {
         return "can't lay a floor on " + constructionCellText(cell);
     }
     if (floors_->at(cell) == floor && floors_->stuffAt(cell) == stuff) {
@@ -857,6 +863,11 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     const int sizeX = upperFloor ? 1 : std::max(1, static_cast<int>(d.numberAt("size", 0, 1.0)));
     const int sizeY = upperFloor ? 1 : std::max(1, static_cast<int>(d.numberAt("size", 1, 1.0)));
     const CellRect rect = footprintRect(cell, sizeX, sizeY, rot);
+    if (rect.level == Map::kSkyLevel) {
+        if (const std::string why = whyNotOnTop(d, rect); !why.empty()) {
+            return why;
+        }
+    }
     const bool onWater = standsOnWater(d);  // a watermill or a bridge: no levelling
     if (d.has("building.climb") && rect.level + 1 >= Map::kLevels) {
         return "there is no level above " + constructionCellText(cell) + " to climb to";
@@ -947,6 +958,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 }
             } else if (!buildingFitsCell(map_, d, c) && !(assumeFloors_ && ceilingComing(c))) {
                 return bridgeKindOf(d) == BridgeKind::Light   ? "a bridge goes on shallow water, marsh or mud, not " + constructionCellText(c)
+                       : bridgeKindOf(d) == BridgeKind::Jetty ? "a jetty goes over water up to 5 metres deep, not " + constructionCellText(c)
                        : bridgeKindOf(d) != BridgeKind::None ? "a heavy bridge goes on shallow water, marsh, mud or a river, not " + constructionCellText(c)
                                                              : "can't build on " + constructionCellText(c);
             }
@@ -977,6 +989,16 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     }
     if (const std::string why = whyNotMounted(d, rect, rot); !why.empty()) {
         return why;
+    }
+    if (fishing_ != nullptr) {
+        if (const std::string why = fishing_->whyNotTrap(def, rect); !why.empty()) {
+            return why;
+        }
+    }
+    if (oil_ != nullptr && !upperFloor) {
+        if (const std::string why = oil_->whyNotBuild(def, rect, rot); !why.empty()) {
+            return why;
+        }
     }
     if (!upperFloor) {
         if (const std::string why = whyNotWorkSpot(def, rect, rot); !why.empty()) {
@@ -1207,6 +1229,22 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     return e;
 }
 
+Entity Construction::placeTheirs(DefId def, DefId stuff, CellPos cell, Rot4 rot, const std::vector<Cost>& costs, float work, std::string& error) {
+    const bool own = !buildable(def);
+    theirs_ = true;
+    const Entity site = placeBlueprint(def, stuff, cell, rot, error);
+    theirs_ = false;
+    ConstructionSite* s = things_.registry().valid(site) ? things_.registry().try_get<ConstructionSite>(site) : nullptr;
+    if (s != nullptr && own) {
+        s->materials.clear();
+        for (const Cost& cost : costs) {
+            s->materials.push_back(MaterialCount{cost.item, cost.count, 0});
+        }
+        s->workTotal = work;
+    }
+    return s != nullptr ? site : kNoEntity;
+}
+
 Entity Construction::companionOf(Entity thing) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(thing) || !reg.all_of<Thing>(thing)) {
@@ -1287,6 +1325,10 @@ bool Construction::markDeconstruct(Entity building, std::string& error) {
     entt::registry& reg = things_.registry();
     if (!things_.spawned(building) || !reg.all_of<Thing, Footprint>(building) || reg.all_of<ConstructionSite>(building)) {
         error = "that isn't a building";
+        return false;
+    }
+    if (defs_.get(reg.get<Thing>(building).def).has("use")) {
+        error = "that can't be taken apart";
         return false;
     }
     if (reg.all_of<MarkedForDeconstruct>(building)) {
@@ -1405,6 +1447,79 @@ void Construction::clearFootprint(Entity, const CellRect& rect, bool blocksMovem
     }
 }
 
+// ---- On the floating rocks (docs/design/sky-rocks.md "Building on the tops") ---------------------
+
+std::string Construction::whyNotOnTop(const Def& d, const CellRect& rect) const {
+    if (d.has("building.climb")) {
+        return "nothing goes up another storey on a floating rock";
+    }
+    float lowest = std::nanf("");
+    float highest = std::nanf("");
+    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+            const CellPos c{x, y, rect.level};
+            if (!map_.surface(c) || map_.terrain(c) == Terrain::Air) {
+                return "there is no rock under " + constructionCellText(c);
+            }
+            if (!plants_.topTreeCells(c).empty()) {
+                return "a tree stands at " + constructionCellText(c) + ": fell it first";
+            }
+            const float top = map_.skyCellTop(c);
+            lowest = std::fmin(lowest, top);
+            highest = std::fmax(highest, top);
+        }
+    }
+    return highest - lowest > kConstructionTopStepM ? "too steep: the rock rises " + std::to_string(static_cast<int>(std::lround(highest - lowest))) + " m under it" : std::string();
+}
+
+// What is built or planned side by side stands on one level: stone and earth are laid up to the highest corner of the rock
+// under it. A long wall over a slope is one level too, unless the rock goes up or down more than kConstructionTopStepM.
+void Construction::evenTop(const CellRect& rect) {
+    if (rect.level != Map::kSkyLevel || !map_.hasSkyLevel()) {
+        return;
+    }
+    const auto taken = [this](CellPos c) { return map_.buildingAt(c) != kNoEntity || siteAt(c) != kNoEntity || (floors_ != nullptr && floors_->at(c).valid()); };
+    std::vector<CellPos> cells;
+    std::unordered_set<int> seen;
+    float own = std::nanf("");
+    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+            const CellPos c{x, y, rect.level};
+            if (map_.surface(c) && seen.insert(map_.index(c)).second) {
+                cells.push_back(c);
+                own = std::fmax(own, map_.skyCellTop(c));
+            }
+        }
+    }
+    float base = own;
+    for (size_t i = 0; i < cells.size(); ++i) {
+        const CellPos from = cells[i];
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                const CellPos n{from.x + dx, from.y + dy, from.level};
+                if (!map_.surface(n) || seen.count(map_.index(n)) != 0 || !taken(n)) {
+                    continue;
+                }
+                const float top = map_.skyCellTop(n);
+                if (std::fabs(top - own) > kConstructionTopStepM) {
+                    continue;
+                }
+                seen.insert(map_.index(n));
+                cells.push_back(n);
+                base = std::fmax(base, top);
+                const float made = map_.skyBase(n);
+                if (made > base && made - own <= kConstructionTopStepM) {
+                    base = made;
+                }
+            }
+        }
+    }
+    base = std::ceil(base * 100.0f - 0.01f) * 0.01f;
+    if (std::any_of(cells.begin(), cells.end(), [&](const CellPos& c) { return !(std::fabs(map_.skyBase(c) - base) < 0.005f); })) {
+        map_.fillSky(cells, base);
+    }
+}
+
 Entity Construction::complete(Entity frame) {
     entt::registry& reg = things_.registry();
     const ConstructionSite* found = reg.valid(frame) ? reg.try_get<ConstructionSite>(frame) : nullptr;
@@ -1415,6 +1530,8 @@ Entity Construction::complete(Entity frame) {
     const DefId def = reg.get<Thing>(frame).def;
     const Def& d = defs_.get(def);
     const CellRect rect = site.rect();
+    const TownOwned* owner = reg.try_get<TownOwned>(frame);
+    const uint32_t town = owner != nullptr ? owner->town : 0;
     if (site.floor.valid()) {
         // A floor plan becomes the floor on its cell (the plan itself is no building).
         indexSite(frame, false);
@@ -1425,6 +1542,7 @@ Entity Construction::complete(Entity frame) {
             }
         } else {
             map_.levelGround(rect);
+            evenTop(rect);
         }
         return kNoEntity;
     }
@@ -1446,6 +1564,9 @@ Entity Construction::complete(Entity frame) {
     const bool blocks = !isDoor && d.text("passability") == "Impassable";
     const bool standable = d.text("passability") == "Standable";
 
+    if (rect.level == Map::kSkyLevel && groundFitOf(d) != GroundFit::Conform) {
+        evenTop(rect);
+    }
     indexSite(frame, false);
     things_.destroy(frame);
     clearFootprint(frame, rect, blocks, standable);
@@ -1471,6 +1592,12 @@ Entity Construction::complete(Entity frame) {
     }
     if (site.stuff.valid()) {
         reg.emplace<BuiltOf>(building, BuiltOf{site.stuff});
+    }
+    if (town != 0) {
+        reg.emplace_or_replace<TownOwned>(building, TownOwned{town});
+        if (townBuilt_) {
+            townBuilt_(building);
+        }
     }
     if (d.has("building.climb") && rect.level + 1 < Map::kLevels) {
         // Stairs poke a hole in the ceiling over them (sneed 2026-12-07): plans for it are dropped, a laid one taken up.
@@ -1775,7 +1902,7 @@ bool Construction::buildCell(Entity site, CellPos from, const std::vector<CellPo
         return false;
     }
     const CellRect rect = s->rect();
-    if (rect.level > 0 && rect.sizeX == 1 && rect.sizeY == 1) {
+    if (rect.level > 0 && rect.level < Map::kLevels && rect.sizeX == 1 && rect.sizeY == 1) {
         return !moveOn && workCell(rect, from, out);  // from the wall top beside it, or from below
     }
     std::vector<CellPos> cells;
@@ -1998,7 +2125,8 @@ bool Construction::canReplace(DefId def, DefId old) const {
     // A door, cooler or vent over a wall (RimWorld's canPlaceOverWall / isPlaceOverableWall), and ours: a gate over a
     // stretch of fence (sneed 2026-12-04, the wall-click build bar; docs/design/construction.md "Building into a wall").
     return (d.flag("building.canPlaceOverWall") && o.flag("building.isPlaceOverableWall")) ||
-           (d.flag("building.gate") && o.flag("building.fence") && !o.flag("building.gate"));
+           (d.flag("building.gate") && o.flag("building.fence") && !o.flag("building.gate")) ||
+           (!d.text("building.replaces").empty() && d.text("building.replaces") == o.defName());  // a valve in a pipe (Oil.h)
 }
 
 Rot4 Construction::doorFacing(DefId def, CellPos cell, Rot4 rot) const {
@@ -2124,7 +2252,8 @@ bool Construction::afterLoad(std::string& error) {
     siteAt_.clear();
     floorSiteAt_.clear();
     entt::registry& reg = things_.registry();
-    // The vents (Map::geyser) are not saved: under every steam geyser and every geothermal generator, built or planned.
+    // Saves from before the "vents" section: the vents (Map::geyser) are under every steam geyser and every geothermal
+    // generator, built or planned.
     for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
         const Def& d = defs_.get(thing.def);
         if (d.flag("building.geyser") || d.flag("power.needsGeyser")) {

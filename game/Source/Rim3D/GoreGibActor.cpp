@@ -9,6 +9,7 @@
 
 #include "BloodSubsystem.h"
 #include "GoreStump.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 
 namespace
@@ -26,6 +27,9 @@ namespace
 	constexpr float GibBounce = 0.22f;
 	constexpr float GibGrip = 0.45f;       // the share of its sideways speed a chunk keeps at each bounce
 	constexpr float GibRestSpeed = 30.0f;
+	constexpr float GibSoftBounce = 0.05f;
+	constexpr float GibSlide = 520.0f;     // cm/s each second the ground takes off a soft piece sliding on its own blood
+	constexpr float GibSmearCm = 14.0f;
 	constexpr float GibShrinkSeconds = 3.0f;
 
 	/** Every gib in play, oldest first (for the cap). */
@@ -56,6 +60,12 @@ void AGoreGibActor::Push(const FVector& DeltaVelocity)
 {
 	if (DeltaVelocity.IsNearlyZero())
 	{
+		return;
+	}
+	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->Holds(LooseId))
+	{
+		Loose->Knock(LooseId, DeltaVelocity, GetActorLocation() + FMath::VRand() * Radius * 0.5);
+		bAtRest = false;
 		return;
 	}
 	Velocity += DeltaVelocity;
@@ -114,6 +124,95 @@ void AGoreGibActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void AGoreGibActor::Splat(const FVector& At)
+{
+	// Where it first slaps down it leaves a splat of blood.
+	if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); bSplat && Blood && Blood->IsReady())
+	{
+		FBloodHit Hit;
+		Hit.At = At;
+		Hit.Direction = FVector(Velocity.X * 0.3, Velocity.Y * 0.3, -200.0);
+		Hit.Kind = EBloodWound::Blunt;
+		Hit.Damage = 6.0f;
+		Hit.Force = 0.35f;
+		Blood->AddHit(Hit);
+	}
+}
+
+void AGoreGibActor::Smear(const FVector& At, const FVector& Flat)
+{
+	if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
+	{
+		FBloodHit Trail;
+		Trail.At = FVector(At.X, At.Y, At.Z - Radius * 0.8f);
+		Trail.Direction = FVector(Flat.X, Flat.Y, -120.0);
+		Trail.Kind = EBloodWound::Blunt;
+		Trail.Damage = 3.0f + static_cast<float>(Smears);
+		Trail.Force = 0.15f;
+		Blood->AddHit(Trail);
+	}
+	--Smears;
+	Smeared = At;
+}
+
+bool AGoreGibActor::FollowLoose()
+{
+	ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
+	if (!Loose)
+	{
+		LooseId = 0;
+		return false;
+	}
+	if (!Loose->Holds(LooseId))
+	{
+		if (LooseId != 0)
+		{
+			LooseId = 0;  // forgotten (too many lie about): it stays as it lies until something pushes it
+			bAtRest = true;
+		}
+		if (!bAtRest)
+		{
+			LooseId = Loose->Take(this, MadeOf, Kg, Velocity, Spin);
+		}
+		if (LooseId == 0)
+		{
+			return false;
+		}
+	}
+	const FVector At = GetActorLocation();
+	if (!bLanded && Loose->TakeStrike(LooseId) > 40.0f)
+	{
+		bLanded = true;
+		Splat(At);
+	}
+	if (bLanded && Smears > 0)
+	{
+		// Sliding over the ground, not flying off it again.
+		const FVector Now = Loose->GetVelocity(LooseId);
+		if (Now.Size2D() > 40.0 && FMath::Abs(Now.Z) < 40.0 && FVector::DistSquared2D(At, Smeared) > FMath::Square(GibSmearCm))
+		{
+			Smear(At, FVector(Now.X, Now.Y, 0.0));
+		}
+	}
+	bAtRest = Loose->IsStill(LooseId);
+	return true;
+}
+
+void AGoreGibActor::TickRag(float DeltaSeconds)
+{
+	const USimSubsystem* Source = Rag && GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	if (!Source || !Source->GetSim())
+	{
+		return;
+	}
+	const FVector Metres = (GetActorLocation() - Source->GetWorldOrigin()) / 100.0;
+	const double Ground = Source->SimToWorld(static_cast<float>(Metres.X), static_cast<float>(Metres.Y), 0).Z;
+	if (!Rag->Tick(*this, DeltaSeconds, bAtRest, Ground))
+	{
+		Rag.Reset();
+	}
+}
+
 void AGoreGibActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -128,9 +227,17 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 			Destroy();
 			return;
 		}
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && LooseId != 0)
+		{
+			Loose->Release(LooseId);
+		}
+		LooseId = 0;
+		bAtRest = true;
 		SetActorScale3D(FVector(FMath::Max(Left, 0.01f)));
+		return;
 	}
-	if (bAtRest)
+	TickRag(DeltaSeconds);
+	if (FollowLoose() || bAtRest)
 	{
 		return;
 	}
@@ -151,28 +258,32 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 		if (!bLanded)
 		{
 			bLanded = true;
-			// Where it first slaps down it leaves a splat of blood.
-			if (bSplat)
+			Splat(At);
+		}
+		if (bSoft)
+		{
+			Velocity.Z = Velocity.Z < -120.0f ? -Velocity.Z * GibSoftBounce : 0.0f;
+			const FVector Flat(Velocity.X, Velocity.Y, 0.0);
+			const double Slides = Flat.Size();
+			const FVector Kept = Slides > 1.0 ? Flat * (FMath::Max(0.0, Slides - GibSlide * Step) / Slides) : FVector::ZeroVector;
+			Velocity.X = Kept.X;
+			Velocity.Y = Kept.Y;
+			Spin = Spin * FMath::Max(0.0f, 1.0f - 7.0f * Step);
+			if (Smears > 0 && Slides > 40.0 && FVector::DistSquared2D(At, Smeared) > FMath::Square(GibSmearCm))
 			{
-				if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
-				{
-					FBloodHit Hit;
-					Hit.At = At;
-					Hit.Direction = FVector(Velocity.X * 0.3, Velocity.Y * 0.3, -200.0);
-					Hit.Kind = EBloodWound::Blunt;
-					Hit.Damage = 6.0f;
-					Hit.Force = 0.35f;
-					Blood->AddHit(Hit);
-				}
+				Smear(At, Flat);
 			}
 		}
-		if (Velocity.Z < 0.0f)
+		else
 		{
-			Velocity.Z = -Velocity.Z * GibBounce;
+			if (Velocity.Z < 0.0f)
+			{
+				Velocity.Z = -Velocity.Z * GibBounce;
+			}
+			Velocity.X *= GibGrip;
+			Velocity.Y *= GibGrip;
+			Spin = Spin * GibGrip;
 		}
-		Velocity.X *= GibGrip;
-		Velocity.Y *= GibGrip;
-		Spin = Spin * GibGrip;
 		if (Velocity.Size() < GibRestSpeed)
 		{
 			bAtRest = true;
@@ -184,7 +295,7 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 	{
 		// Once down it tips over onto its flat side (quickly; flat when it stops), not left balanced on an edge.
 		const FVector Now = Turned.RotateVector(RestAxis);
-		const FVector Want = Now.Z >= 0.0 ? FVector::UpVector : -FVector::UpVector;
+		const FVector Want = bRestUp || Now.Z >= 0.0 ? FVector::UpVector : -FVector::UpVector;
 		const FQuat Over = FQuat::FindBetweenNormals(Now, Want);
 		Turned = (FQuat::Slerp(FQuat::Identity, Over, bAtRest ? 1.0f : FMath::Clamp(Step * 8.0f, 0.0f, 1.0f)) * Turned).GetNormalized();
 	}

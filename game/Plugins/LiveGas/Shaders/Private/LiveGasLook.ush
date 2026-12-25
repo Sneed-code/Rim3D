@@ -1,0 +1,198 @@
+// What the live fire looks like (docs/design/abilities.md "Live fire"): marched through from the eye, in metres. The material's one
+// custom node includes this file; tools/spellfx/look.cpp draws the clouds' previews with the same text. LOOK and MORE read what
+// KShow left (LiveGasKernels.ush) at a place in the box, 0 to 1 each way.
+
+#pragma once
+#ifndef LG_ARGS
+#define LG_ARGS Texture3D LookCells, SamplerState LookSampler, Texture3D MoreCells, SamplerState MoreSampler,
+#define LOOK(u) LookCells.SampleLevel(LookSampler, u, 0.0)
+#define MORE(u) MoreCells.SampleLevel(MoreSampler, u, 0.0)
+#endif
+
+float LgHash(float3 p)
+{
+	p = frac(p * 0.1031);
+	float d = dot(p, float3(p.z, p.y, p.x) + float3(31.32, 31.32, 31.32));
+	p = p + float3(d, d, d);
+	return frac((p.x + p.y) * p.z);
+}
+
+float LgLump(float3 x)
+{
+	float3 i = floor(x);
+	float3 f = frac(x);
+	f = f * f * (float3(3.0, 3.0, 3.0) - 2.0 * f);
+	float a = lerp(lerp(LgHash(i), LgHash(i + float3(1.0, 0.0, 0.0)), f.x), lerp(LgHash(i + float3(0.0, 1.0, 0.0)), LgHash(i + float3(1.0, 1.0, 0.0)), f.x), f.y);
+	float b = lerp(lerp(LgHash(i + float3(0.0, 0.0, 1.0)), LgHash(i + float3(1.0, 0.0, 1.0)), f.x), lerp(LgHash(i + float3(0.0, 1.0, 1.0)), LgHash(i + float3(1.0, 1.0, 1.0)), f.x), f.y);
+	return lerp(a, b, f.z);
+}
+
+// How bright soot that hot shines (1 = the orange of a fuel fire), from a dull red through orange and straw to white.
+float3 LgGlow(float h)
+{
+	float3 c = float3(1.45 * smoothstep(0.0, 0.32, h), 0.95 * smoothstep(0.16, 1.05, h), 0.62 * smoothstep(0.62, 1.7, h));
+	float white = smoothstep(1.3, 2.4, h);
+	c = lerp(c, float3(1.25, 1.12, 0.92), white);
+	return c * (h * h * h / (1.0 + 0.5 * h * h)) * (1.0 + 2.5 * white);
+}
+
+// Veil: what may be seen of the box (the middle of it, how far out, how high) and Grain, the size of its smallest curls, both in metres
+// and from LiveGasPlan. Nothing drawn may hang on the size of the box or its cells: they change in one step, and the eye sees it jump.
+float4 LiveGas(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float4 Veil, float Grain, float T, float Steps, float Sooty, float Bright, float3 Sun, float3 SunLight, float3 SkyLight, float3 Smoke, float3 Dust)
+{
+	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
+	float3 a = (Low - Eye) * inv;
+	float3 b = (Low + float3(Wide, Wide, Wide) - Eye) * inv;
+	float3 lo = min(a, b);
+	float3 hi = max(a, b);
+	float from = max(max(max(lo.x, lo.y), lo.z), 0.0);
+	float to = min(min(min(hi.x, hi.y), hi.z), Stop);
+	float3 light = float3(0.0, 0.0, 0.0);
+	if (to <= from)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float cell = Wide / 128.0;
+	float pace = max((to - from) / Steps, cell * 0.6);
+	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
+	float left = 1.0;
+	for (int i = 0; i < 200; ++i)
+	{
+		if (at >= to || left < 0.012) { break; }
+		float3 p = Eye + Way * at;
+		float3 u = (p - Low) / Wide;
+		float4 g = LOOK(u);
+		float4 m = MORE(u);
+		at += pace;
+		if (g.y + m.x < 0.015)
+		{
+			at += pace;
+			continue;
+		}
+		// Curls smaller than a cell: the place that is read is pushed about, by less than the cells know.
+		float3 q = p / (Grain * 3.0) - float3(0.0, 0.0, T * 1.5);
+		float3 push = float3(LgLump(q) - 0.5, LgLump(q + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 r = q * 2.3;
+		push = push + 0.55 * float3(LgLump(r + float3(5.0, 5.0, 5.0)) - 0.5, LgLump(r + float3(23.0, 23.0, 23.0)) - 0.5, LgLump(r + float3(47.0, 47.0, 47.0)) - 0.5);
+		float fold = abs(push.x) + 0.6 * abs(push.y);
+		u = u + push * (1.25 * Grain / Wide);
+		g = LOOK(u);
+		m = MORE(u);
+		// Round toward the box's sides, never square.
+		float edge = smoothstep(Veil.z, 0.788 * Veil.z, length(float2(Low.x + u.x * Wide - Veil.x, Low.y + u.y * Wide - Veil.y))) * smoothstep(Veil.w, 0.93 * Veil.w, Low.z + u.z * Wide);
+		float heat = g.x * g.x * 3.2;
+		float soot = g.y * g.y * 2.0 * edge;
+		float dust = m.x * m.x * 1.43 * edge;
+		// The skin of a fuel fire: whole patches, and the seams where its folds meet, have cooled to black soot first.
+		float cooled = LgLump(p / (Grain * 7.0) + float3(9.0, 4.0, 2.0 - T * 0.3));
+		float seam = 1.0 - smoothstep(0.0, 0.42, fold);
+		heat = max(0.0, heat - Sooty * (0.95 * smoothstep(0.40, 0.78, cooled) + 0.55 * seam) * saturate(1.9 - heat));
+		float thickS = soot * 5.5;
+		float thickD = dust * 2.0;
+		float thick = thickS + thickD;
+		float lit = left * (1.0 - exp(-thick * pace));
+		left -= lit;
+		float isS = thickS / max(thick, 0.0001);
+		light += LgGlow(heat) * (lit * isS * Bright);
+		float3 own = lerp(Dust, Smoke, isS);
+		float relief = 0.5 + 1.7 * fold;
+		light += own * (SunLight * (m.y * relief) + SkyLight * (0.2 + 0.8 * g.z)) * lit;
+		light += own * float3(1.0, 0.40, 0.11) * (lit * g.w * g.w * Bright * 3.0 * relief);
+	}
+	return float4(light.x, light.y, light.z, 1.0 - left);
+}
+
+// Icy wind (docs/design/abilities.md "Cone of cold"): dense white mist full of snow. It hardly takes any light away, it hands it on, so
+// it is bright all through and only its deep folds are blue. Mist is where soot is, snow where dust is. Rush: 1 while it blows, then
+// down to 0; Gone: metres the wind has gone, its streaks go with it.
+float4 LiveCold(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float3 Blows, float Gone, float Rush, float Grain, float T, float Steps, float3 Sun, float3 SunLight, float3 SkyLight)
+{
+	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
+	float3 a = (Low - Eye) * inv;
+	float3 b = (Low + float3(Wide, Wide, Wide) - Eye) * inv;
+	float3 lo = min(a, b);
+	float3 hi = max(a, b);
+	float from = max(max(max(lo.x, lo.y), lo.z), 0.0);
+	float to = min(min(min(hi.x, hi.y), hi.z), Stop);
+	float3 light = float3(0.0, 0.0, 0.0);
+	if (to <= from)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float Floor = Low.z;  // the box stands on the ground, or hangs over it
+	float cell = Wide / 128.0;
+	float pace = max((to - from) / Steps, cell * 0.5);
+	// Long strides through clear air; short ones once there is something, from a stride back on, or its fine threads turn to grain.
+	float fine = min(pace, cell * lerp(0.65, 0.42, Rush));
+	int inside = 0;
+	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
+	float left = 1.0;
+	// Toward the sun it glows, as mist does.
+	float c = dot(Way, Sun);
+	float ahead = 0.72 + 0.95 * pow(saturate(0.5 + 0.5 * c), 6.0);
+	for (int i = 0; i < 260; ++i)
+	{
+		if (at >= to || left < 0.012) { break; }
+		float3 p = Eye + Way * at;
+		float3 u = (p - Low) / Wide;
+		float4 g = LOOK(u);
+		float4 m = MORE(u);
+		if (g.y + m.x < 0.02)
+		{
+			at += inside > 0 ? fine : 1.6 * pace;
+			inside = max(inside - 1, 0);
+			continue;
+		}
+		if (inside == 0)
+		{
+			inside = 5 + int(1.6 * pace / fine);
+			at = max(from, at - 1.6 * pace) + fine * 0.5;
+			continue;
+		}
+		inside = max(inside, 5);
+		at += fine;
+		// Curls and streaks finer than a cell. Along the wind they are drawn out while it rushes.
+		float along = dot(p, Blows);
+		float3 s = p - Blows * (along - (along - Gone) * lerp(1.0, 0.18, Rush));
+		float3 q = s / (Grain * 3.0) - float3(0.0, 0.0, T * 0.4);
+		float3 push = float3(LgLump(q) - 0.5, LgLump(q + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 r = q * 2.3;
+		push = push + 0.55 * float3(LgLump(r + float3(5.0, 5.0, 5.0)) - 0.5, LgLump(r + float3(23.0, 23.0, 23.0)) - 0.5, LgLump(r + float3(47.0, 47.0, 47.0)) - 0.5);
+		u = u + push * (1.6 * Grain / Wide);
+		g = LOOK(u);
+		m = MORE(u);
+		float mist = g.y * g.y * 2.0;
+		float snow = m.x * m.x * 1.43;
+		// Fine wisps: the thin parts are eaten away first.
+		float wisp = LgLump(q * 1.35 + float3(3.0, 8.0, 1.0)) * 0.6 + LgLump(r * 1.9) * 0.4;
+		float streak = LgLump(s / (Grain * 9.0) + float3(T, 5.0, 7.0));
+		// Torn into long threads by the speed of it, thickest in the heart.
+		float3 h = (p - Blows * (along - (along - Gone * 1.4) * 0.09)) / (Grain * 0.62);
+		float thread1 = 0.62 * LgLump(h) + 0.38 * LgLump(h * 2.3 + float3(4.0, 9.0, 2.0));
+		// The same at arm's width: whole ropes of it tear past each other, with clear air between them toward the rim.
+		float3 h2 = (p - Blows * (along - (along - Gone * 1.2) * 0.11)) / (Grain * 2.1);
+		float rope = 0.75 * LgLump(h2 + float3(31.0, 2.0, 12.0)) + 0.25 * thread1;
+		float torn = lerp(1.0, (0.06 + 1.7 * smoothstep(0.34, 0.66, thread1)) * (0.05 + 1.9 * smoothstep(0.36, 0.62, rope)), Rush);
+		mist = mist * torn;
+		snow = snow * lerp(1.0, torn, 0.6);
+		mist = max(0.0, mist * (0.55 + 0.9 * streak) * 1.25 - (0.30 + 0.35 * Rush) * wisp * saturate(1.6 - mist));
+		// Ragged where it is thin: what is there is torn up, never blurred out.
+		float gate = lerp(0.55 * wisp, 0.95 * (1.0 - rope), 0.7 * Rush) + 0.02;
+		mist = mist * smoothstep(gate, gate + lerp(0.30, 0.16, Rush), mist);
+		mist = max(0.0, mist - 2.2 * Rush * saturate(0.56 - rope));
+		snow = snow * (0.35 + 1.5 * wisp * wisp);
+		float thick = mist * lerp(4.8, 7.0, Rush) + snow * 4.0;
+		float lit = left * (1.0 - exp(-thick * fine));
+		left -= lit;
+		// Light that has been handed on many times over comes in far deeper than the straight ray.
+		float deep = max(0.85 * m.y, 0.58 * pow(max(m.y, 0.0001), 0.30));
+		float sky = pow(max(g.z, 0.0001), 0.45);
+		float fold = lerp(0.55 + 0.90 * wisp, 0.26 + 0.60 * smoothstep(0.25, 0.75, thread1) + 0.84 * smoothstep(0.38, 0.72, rope), Rush);
+		float grit = 1.0 + 0.55 * saturate(snow) * (LgLump(p * 90.0 - Blows * (Gone * 90.0)) - 0.35);
+		// Down at the ground it carries what it tore off: earth and dust among the snow.
+		float earth = 0.55 * Rush * saturate(1.0 - (p.z - Floor) / 0.55) * saturate(1.4 * snow / (mist + 0.25));
+		float3 tint = lerp(float3(0.93, 0.93, 0.93), float3(0.60, 0.47, 0.35), earth);
+		light += (SunLight * (0.86 * deep * ahead * fold) + SkyLight * float3(0.80, 0.96, 1.12) * ((lerp(0.30, 0.50, Rush) + 0.70 * sky) * lerp(1.0, 0.45 + 0.65 * smoothstep(0.35, 0.70, rope), Rush))) * tint * (lit * grit);
+	}
+	return float4(light.x, light.y, light.z, 1.0 - left);
+}

@@ -1,0 +1,59 @@
+[
+ { "defName": "SignWordsBase", "abstract": true, "source": "ours",
+   "ours": ["Word banks for Thalassa shop names, signs, posters and graffiti (sneed 2026-12-21). Original words; the lore year is 6650 (lore.md)."] },
+ { "defName": "NameForms", "parent": "SignWordsBase",
+   "forms": { "{owner}'s {word}": 5, "{adj} {word}": 4, "{place} {word}": 4, "{word}": 2, "{owner} & Sons": 1, "{owner} & Daughters": 1,
+              "No. {num} {word}": 1.5, "The {adj} {noun}": 2, "{noun} {word}": 2, "{owner} {word}": 2, "{adj} {place} {word}": 1, "{local}": 2 } },
+ { "defName": "Owners", "parent": "SignWordsBase", "words": [
+   "Ama", "Bao", "Cass", "Dima", "Eko", "Fen", "Galo", "Hira", "Ino", "Joss", "Kaia", "Lemo", "Maru", "Nessa", "Oto", "Pell",
+   "Quill", "Ravi", "Sela", "Tavo", "Ula", "Vesh", "Wen", "Xan", "Yara", "Zeno", "Auntie Mo", "Old Tam", "Big Ruu", "Madam Ise",
+   "Captain Orra", "Brother Hal", "Uncle Peng", "Sister Lio", "Doc Amari", "Mama Sefa", "Kofi", "Ilse", "Marisol", "Tomas",
+   "Anan", "Priya", "Odile", "Saoirse", "Kenji", "Leilani", "Bartolo", "Nnamdi", "Rosa", "Vlad", "Halim", "Tui", "Mele" ] },
+ { "defName": "Adjectives", "parent": "SignWordsBase", "words": [
+   "Golden", "Lucky", "Happy", "Silver", "Blue", "Red", "Jade", "Orbital", "Honest", "Old", "New", "Little", "Grand", "Twin",
+   "Rising", "Salty", "Crooked", "Copper", "Bright", "Quiet", "Double", "Eastern", "Faithful", "Humble", "Iron", "Midnight",
+   "Morning", "Seventh", "Smiling", "Sunny", "Wild", "Laughing", "Thrifty", "Famous", "Real", "Original", "Best", "Hungry" ] },
+ { "defName": "Places", "parent": "SignWordsBase", "words": [
+   "Thalassa", "Harbourside", "Lantern Lane", "Ringway", "Tideside", "Coral", "Lagoon", "Quay", "Stacks", "Furnace", "Concord Core",
+   "Highgarden", "North Arm", "Saltmarsh", "Bridge Street", "Market", "Commons", "Seawall", "Landgate", "Sunhouse", "Breakwater",
+   "Ferry", "Kestrel", "Mangrove", "Reef", "Southside", "Bayfront", "Undercroft", "Canal", "Monsoon" ] },
+ { "defName": "Nouns", "parent": "SignWordsBase", "words": [
+   "Anchor", "Lantern", "Kettle", "Crab", "Gull", "Tortoise", "Moon", "Star", "Tide", "Wave", "Compass", "Bell", "Lotus",
+   "Mango", "Pearl", "Kraken", "Harpoon", "Rope", "Palm", "Tiger", "Ox", "Monkey", "Crane", "Dragonfly", "Comet", "Sail" ] },
+ { "defName": "LocalWords", "parent": "SignWordsBase", "words": [
+   "Ka Mele", "Sabai", "Tanam Ro", "Bel Oru", "Nuvo Kai", "Ilo-Ilo", "Paso Tui", "Marenga", "Amaru", "Kesh Tali", "Velo Sa",
+   "Oyo Lan", "Toma Rua", "Baharu", "Lumo", "Sefa Nui", "Kahala", "Pania", "Tauranga Bay" ] },
+ { "defName": "Taglines", "parent": "SignWordsBase", "words": [
+   "Since 66{yy}", "Est. 66{yy}", "Open Late", "Open 24 Hours", "Cash or Silver", "Fresh Daily", "Best in {place}",
+   "Family Run", "No Credit", "Cheap & Good", "Fair Prices", "Under New Management", "All Welcome", "Licensed by the Concord",
+   "Guild Approved", "Repairs While You Wait", "Buy Sell Trade", "Hot Food", "Cold Drinks", "Second Floor", "Ask Inside" ] },
+ { "defName": "MenuItems", "parent": "SignWordsBase", "words": [
+   "Fish soup 4", "Rice bowl 3", "Pork bun 2", "Noodles 5", "Grilled squid 6", "Tea 1", "Coffee 2", "Mango ice 2",
+   "Coconut 1", "Skewers x3 4", "Crab claws 9", "Fried rice 4", "Dumplings x6 3", "Beer 3", "Rice wine 4", "Paste roll 1",
+   "Curry 5", "Flatbread 1", "Today: snapper", "Lime soda 2", "Rush shot 6", "Chilli prawns 8" ] },
+ { "defName": "Slogans", "parent": "SignWordsBase", "words": [
+   "NO TITHE", "THE COUNT LIES", "BREAD NOT GUNS", "WE ARE THALASSA", "FREE THE STACKS", "WATCH OUT", "SUNHOUSE KILLS",
+   "WHO OWNS THE WATER", "RENT IS THEFT", "NO MORE RATIONS", "THE SEA REMEMBERS", "CONCORD GO HOME", "STRIKE",
+   "LOW TIDE RISING", "NOT YOUR CITY", "PAY THE DOCKERS", "SIX REACTORS FOUR DEAD", "EAT THE GUILDS", "LOVE YOUR NEIGHBOUR",
+   "STAY WET", "REMEMBER THE FLOOD", "NO GODS NO COUNTS", "KEEP WALKING", "HOPE IS A LANTERN" ] },
+ { "defName": "Writers", "parent": "SignWordsBase", "words": [
+   "ZEK", "OMEN", "RUSK", "KILO", "VEX", "MOTH", "DUSK", "REEF", "KOI", "SPIV", "GRIT", "ECHO", "NOVA", "TIKI", "BRISK",
+   "ODDY", "FLUX", "MAKO", "SOOT", "JINX", "QUAY", "TOPO", "WREN", "YOKE", "HAZE", "LUMA", "RIPS", "SKUA", "TERN", "BAIT" ] },
+ { "defName": "PosterLines", "parent": "SignWordsBase", "words": [
+   "PIT ARENA|FRIDAY NIGHT|{owner} vs {owner}", "LIVE MUSIC|THE {noun}S|{place} Hall", "WORK AT THE SUNHOUSE|Steady pay|Apply Furnace Gate",
+   "MISSING|{owner}|Last seen {place}", "ROOMS TO LET|{place}|Ask for {owner}", "BOAT TRIPS|To the reef|Daily",
+   "DOCKERS UNITE|Meeting Thursday|{place}", "LEARN TO READ|Free lessons|Stacks shrine", "REWARD|For information|See the Watch",
+   "GRAND OPENING|{adj} {word}|{place}", "SHRINE FEAST|Lanterns at dusk|All welcome", "CHEAP RADIOS|{place} market|Stall 14",
+   "DANCE|Saturday|{place}", "JOIN THE WATCH|Serve Thalassa|Honour and pay", "LOST|Grey cat|{place}" ] },
+ { "defName": "NoticeLines", "parent": "SignWordsBase", "words": [
+   "EDICT OF THE COUNT|Curfew at the second bell|By order", "NOTICE|Ration day moved|Tithe Court", "WANTED|{owner}|Reward 200 silver",
+   "THE CONCORD PROTECTS|Report unrest|Watch HQ", "TITHE DUE|End of month|No exemptions", "BY ORDER|No trading after curfew|The Watch",
+   "PUBLIC NOTICE|Water rationing|Highgarden reservoir", "LICENSED TRADER|No. {num}|Guild of Thalassa" ] },
+ { "defName": "SprayColours", "parent": "SignWordsBase", "words": [
+   "#111111", "#F4F4F0", "#D7261E", "#1D5FD1", "#F2C21B", "#22A04B", "#E5541B", "#8C2BB8", "#E83E8C", "#19B5C8",
+   "#C0C0C8", "#B48A2C", "#0E3B2E", "#6B1B1B", "#9ACD32", "#FF7F50" ] },
+ { "defName": "BuffColours", "parent": "SignWordsBase", "words": [ "#8E8A80", "#A39C8C", "#6F7275", "#BDB6A6", "#7D6E5A", "#5E6B63" ] },
+ { "defName": "PaperColours", "parent": "SignWordsBase", "words": [ "#F1E9D2", "#F6D64A", "#E9573F", "#5DA9E9", "#F2F2F2", "#F7A8B8", "#A8E6A1", "#202020" ] },
+ { "defName": "NeonColours", "parent": "SignWordsBase", "words": [ "#FF3B8D", "#25E0FF", "#FF2A2A", "#FFB21E", "#39FF7A", "#E8F4FF", "#B04CFF", "#FF6A1F" ] },
+ { "defName": "ScrapBoards", "parent": "SignWordsBase", "words": [ "#C8B48A", "#7A6A55", "#EEEEE6", "#B9C2B0", "#D9C7A0", "#3E4A3F" ] }
+]

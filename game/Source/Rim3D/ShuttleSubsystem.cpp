@@ -11,14 +11,17 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+#include "ShipDraw.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 #include "VisualMesh.h"
@@ -31,6 +34,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogShuttle, Log, All);
 
 namespace
 {
+	constexpr uint8 ShuttlePhaseFlyover = 5;              // not one of the sim's: a craft flying over with paratroopers
+	constexpr uint32 ShuttleAirdropBit = 0x80000000u;     // its key among the shuttles drawn
+
 	TAutoConsoleVariable<int32> GShuttleEnable(
 		TEXT("Shuttle.Enable"), 1, TEXT("1 draws the sim's shuttles (model, flight, flames, dust), 0 draws none."), ECVF_Default);
 	TAutoConsoleVariable<int32> GShuttleDust(
@@ -47,6 +53,31 @@ namespace
 	constexpr float ShuttleConeRadiusCm = 50.0f;
 	constexpr float ShuttleConeLengthCm = 100.0f;
 	constexpr float ShuttlePuffRadiusCm = 50.0f;
+
+	// A nozzle of radius 1 m: how wide and long its card of simulated fire is (as the starship's).
+	constexpr double ShuttleFireWidth = 6.45;
+	constexpr double ShuttleFireLength = 6.45 * 207.0 / 71.0 * 1.3;
+
+	/** Turned about x, then about z (degrees), and set down at At, in the models' frame. */
+	colony::ShipFrame ShuttleFrame(const colony::ShipPoint& At, double TurnX, double TurnZ, bool bMirror)
+	{
+		const double Cx = FMath::Cos(FMath::DegreesToRadians(TurnX));
+		const double Sx = FMath::Sin(FMath::DegreesToRadians(TurnX));
+		const double Cz = FMath::Cos(FMath::DegreesToRadians(TurnZ));
+		const double Sz = FMath::Sin(FMath::DegreesToRadians(TurnZ));
+		const double Side = bMirror ? -1.0 : 1.0;
+		const double Rows[3][3] = {{Cz * Side, -Sz * Cx, Sz * Sx}, {Sz * Side, Cz * Cx, -Cz * Sx}, {0.0, Sx, Cx}};
+		colony::ShipFrame Out;
+		for (int32 Row = 0; Row < 3; ++Row)
+		{
+			for (int32 Column = 0; Column < 3; ++Column)
+			{
+				Out.turn[Row][Column] = Rows[Row][Column];
+			}
+		}
+		Out.at = At;
+		return Out;
+	}
 
 	float ShuttleSmooth(float X)
 	{
@@ -147,10 +178,344 @@ bool UShuttleSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) c
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 
+void UShuttleSubsystem::ReadCrafts(const FJsonObject& Shuttle)
+{
+	const TSharedPtr<FJsonObject>* List = nullptr;
+	if (!Shuttle.TryGetObjectField(TEXT("crafts"), List))
+	{
+		return;
+	}
+	for (const auto& Entry : (*List)->Values)
+	{
+		const TSharedPtr<FJsonObject> Craft = Entry.Value->AsObject();
+		const FString Fit = Craft->GetStringField(TEXT("fit"));
+		const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../data/ships"), Craft->GetStringField(TEXT("ship")) + TEXT(".json")));
+		FString Text;
+		TSharedPtr<FJsonObject> Ship;
+		if (!FFileHelper::LoadFileToString(Text, *File) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Ship) || !Ship.IsValid())
+		{
+			UE_LOG(LogShuttle, Warning, TEXT("Cannot read %s: %s is drawn as boxes"), *File, *FString(Entry.Key));
+			continue;
+		}
+		FCraft& Out = Crafts.Add(FString(Entry.Key));
+		Out.Folder = Craft->GetStringField(TEXT("folder"));
+		const auto AddStill = [&Out](const TArray<TSharedPtr<FJsonValue>>& Names)
+		{
+			for (const TSharedPtr<FJsonValue>& Name : Names)
+			{
+				Out.Parts.AddDefaulted_GetRef().Model = Name->AsString();
+			}
+		};
+		AddStill(Ship->GetArrayField(TEXT("still")));
+		AddStill(Ship->GetObjectField(TEXT("fits"))->GetArrayField(Fit));
+		const auto AddMoving = [&Out](const TArray<TSharedPtr<FJsonValue>>& Parts)
+		{
+			for (const TSharedPtr<FJsonValue>& Value : Parts)
+			{
+				const TSharedPtr<FJsonObject> Item = Value->AsObject();
+				FCraftPart& Part = Out.Parts.AddDefaulted_GetRef();
+				Part.Model = Item->GetStringField(TEXT("model"));
+				Part.Moves = Item->GetStringField(TEXT("moves"));
+				Part.At = ShipDraw::Point(Item->GetArrayField(TEXT("at")));
+				Item->TryGetBoolField(TEXT("mirror"), Part.bMirror);
+			}
+		};
+		AddMoving(Ship->GetArrayField(TEXT("parts")));
+		const TArray<TSharedPtr<FJsonValue>>* Armed = nullptr;
+		if (Ship->GetObjectField(TEXT("armed"))->TryGetArrayField(Fit, Armed))
+		{
+			AddMoving(*Armed);
+		}
+		const TSharedPtr<FJsonObject> Ramp = Ship->GetObjectField(TEXT("ramp"));
+		Out.RampShut = Ramp->GetNumberField(TEXT("shut"));
+		Out.RampOpen = Ramp->GetNumberField(TEXT("open"));
+		Out.LegUp = Ship->GetNumberField(TEXT("legUp"));
+		const TSharedPtr<FJsonObject>* Wrecks = nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* Lying = nullptr;
+		if (Ship->TryGetObjectField(TEXT("wreck"), Wrecks) && (*Wrecks)->TryGetArrayField(Fit, Lying))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Lying)
+			{
+				TOptional<colony::ShipFrame>& Place = Out.Wreck.AddDefaulted_GetRef();
+				const TArray<TSharedPtr<FJsonValue>>* Numbers = nullptr;
+				if (Value->TryGetArray(Numbers) && Numbers->Num() == 12)
+				{
+					colony::ShipFrame Frame;
+					Frame.at = ShipDraw::Point(*Numbers);
+					for (int32 I = 0; I < 9; ++I)
+					{
+						Frame.turn[I / 3][I % 3] = (*Numbers)[3 + I]->AsNumber();
+					}
+					Place = Frame;
+				}
+			}
+		}
+		for (const TSharedPtr<FJsonValue>& Value : Ship->GetArrayField(TEXT("fire")))
+		{
+			const TSharedPtr<FJsonObject> Item = Value->AsObject();
+			FCraftFire& Fire = Out.Fires.AddDefaulted_GetRef();
+			const FString On = Item->GetStringField(TEXT("on"));
+			Fire.On = On.IsEmpty() ? INDEX_NONE : Out.Parts.IndexOfByPredicate([&On](const FCraftPart& Part) {
+				return Part.Moves == TEXT("pod") && Part.bMirror == (On == TEXT("PodStarboard"));
+			});
+			Fire.At = ShipDraw::Point(Item->GetArrayField(TEXT("at")));
+			Fire.Radius = Item->GetNumberField(TEXT("radius"));
+		}
+	}
+}
+
+bool UShuttleSubsystem::MakeCraft(FShuttle& S)
+{
+	const FCraft* const Craft = Crafts.Find(S.Craft);
+	if (!Craft)
+	{
+		return false;
+	}
+	int32 Found = 0;
+	for (const FCraftPart& Part : Craft->Parts)
+	{
+		const FString Package = Craft->Folder / TEXT("Meshes") / Part.Model;
+		UStaticMesh* const Mesh = FPackageName::DoesPackageExist(Package) ? LoadObject<UStaticMesh>(nullptr, *(Package + TEXT(".") + Part.Model)) : nullptr;
+		S.Pieces.Add(Mesh ? ShuttleMeshComponent(S.Actor, S.Model, Mesh) : nullptr);
+		S.PiecePlaces.Add(ShipDraw::Place(ShuttleFrame(Part.At, 0.0, 0.0, Part.bMirror)));
+		if (Mesh)
+		{
+			S.Pieces.Last()->SetRelativeTransform(S.PiecePlaces.Last());
+			++Found;
+		}
+	}
+	if (Found == 0)
+	{
+		S.Pieces.Reset();
+		S.PiecePlaces.Reset();
+		return false;
+	}
+	// The models face -y with the middle of the footprint at their origin; the actor's front is +x.
+	S.Model->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(0.0, 90.0, 0.0));
+	// One weak warm light in the hold, so the open ramp doesn't show a black hole.
+	S.HoldLight = NewObject<UPointLightComponent>(S.Actor);
+	S.HoldLight->SetMobility(EComponentMobility::Movable);
+	S.HoldLight->SetIntensityUnits(ELightUnits::Candelas);
+	S.HoldLight->SetIntensity(0.0f);
+	S.HoldLight->SetAttenuationRadius(650.0f);
+	S.HoldLight->SetSourceRadius(40.0f);
+	S.HoldLight->SetCastShadows(false);
+	S.HoldLight->SetLightColor(FLinearColor(1.0f, 0.74f, 0.48f));
+	S.HoldLight->SetupAttachment(S.Model);
+	S.HoldLight->SetRelativeLocation(FVector(0.0, 180.0, 275.0));
+	S.HoldLight->RegisterComponent();
+	return true;
+}
+
+void UShuttleSubsystem::PoseCraft(FShuttle& S, bool bHideRoof)
+{
+	const FCraft* const Craft = Crafts.Find(S.Craft);
+	if (!Craft)
+	{
+		return;
+	}
+	const FShuttlePose& Pose = S.Pose;
+	const float Burning = Pose.Lift > 0.05f ? 1.0f : 0.0f;
+	// The nose gun points where the sim aims it. With no target it looks round while the shuttle stands, and forward in flight.
+	const float Look = S.bGunBusy ? 0.0f : Pose.Door * (1.0f - Burning);
+	const double GunYaw = S.GunYaw + 38.0 * Look * FMath::Sin(S.HoverSeconds * 0.31f + S.FlickerSeed);
+	const double GunPitch = S.GunPitch + 6.0 * Look * FMath::Sin(S.HoverSeconds * 0.47f + S.FlickerSeed * 2.0f);
+	for (int32 I = 0; I < S.Pieces.Num() && I < Craft->Parts.Num(); ++I)
+	{
+		const FCraftPart& Part = Craft->Parts[I];
+		if (!S.Pieces[I])
+		{
+			continue;
+		}
+		if (Part.Moves.IsEmpty())
+		{
+			if (Part.Model.EndsWith(TEXT("_Roof")))
+			{
+				S.Pieces[I]->SetVisibility(!bHideRoof);
+			}
+			continue;
+		}
+		colony::ShipPoint At = Part.At;
+		double TurnX = 0.0;
+		double TurnZ = 0.0;
+		if (Part.Moves == TEXT("ramp"))
+		{
+			TurnX = FMath::Lerp(Craft->RampShut, Craft->RampOpen, static_cast<double>(Pose.Door));
+		}
+		else if (Part.Moves == TEXT("pod"))
+		{
+			TurnX = -90.0 * Pose.Nacelles + 3.0 * Pose.Nacelles * Burning * FMath::Sin(S.HoverSeconds * 1.1f + (Part.bMirror ? 1.9f : 0.0f));
+		}
+		else if (Part.Moves == TEXT("vane"))
+		{
+			TurnX = Pose.VaneDeg + 1.5 * Burning * FMath::Sin(S.HoverSeconds * 2.3f + static_cast<float>(I) * 0.8f);
+		}
+		else if (Part.Moves == TEXT("leg"))
+		{
+			At.z += Craft->LegUp * (1.0 - Pose.Gear);
+		}
+		else if (Part.Moves == TEXT("chinYaw"))
+		{
+			TurnZ = GunYaw;
+		}
+		else if (Part.Moves == TEXT("chinPitch"))
+		{
+			TurnZ = GunYaw;
+			TurnX = -GunPitch;  // the models face -y: turned back about x is up
+		}
+		S.PiecePlaces[I] = ShipDraw::Place(ShuttleFrame(At, TurnX, TurnZ, Part.bMirror));
+		S.Pieces[I]->SetRelativeTransform(S.PiecePlaces[I]);
+	}
+	if (S.HoldLight)
+	{
+		S.HoldLight->SetIntensity(9.0f * Pose.Door);
+	}
+}
+
+/** Shot down: every piece goes where it came to lie, the paint burns off and the lamps go out. It stays so. */
+void UShuttleSubsystem::BurnCraft(FShuttle& S, const FCraft& Craft)
+{
+	S.bBurnt = true;
+	for (int32 I = 0; I < S.Pieces.Num(); ++I)
+	{
+		UStaticMeshComponent* const Piece = S.Pieces[I];
+		if (!Piece)
+		{
+			continue;
+		}
+		if (!Craft.Wreck.IsValidIndex(I) || !Craft.Wreck[I].IsSet())
+		{
+			Piece->SetVisibility(false);
+			continue;
+		}
+		S.PiecePlaces[I] = ShipDraw::Place(Craft.Wreck[I].GetValue());
+		Piece->SetRelativeTransform(S.PiecePlaces[I]);
+		Piece->SetVisibility(true);
+		for (int32 Slot = 0; Slot < Piece->GetNumMaterials(); ++Slot)
+		{
+			if (UMaterialInstanceDynamic* const Burnt = Piece->CreateDynamicMaterialInstance(Slot))
+			{
+				Burnt->SetScalarParameterValue(TEXT("Burnt"), 1.0f);
+				Burnt->SetScalarParameterValue(TEXT("Strength"), 0.0f);  // the lamps' own material
+			}
+		}
+	}
+	if (S.HoldLight)
+	{
+		S.HoldLight->SetIntensity(0.0f);
+	}
+}
+
+bool UShuttleSubsystem::IsWreck(uint32 Id) const
+{
+	const FShuttle* const S = Shuttles.Find(Id);
+	return S && S->bBurnt;
+}
+
+float UShuttleSubsystem::GetGunYaw(uint32 Id) const
+{
+	const FShuttle* const S = Shuttles.Find(Id);
+	return S ? S->GunYaw : 0.0f;
+}
+
+void UShuttleSubsystem::DrawCraftFire(float RealTime)
+{
+	TArray<FTransform> Cards;
+	TArray<float> Power;
+	FVector Eye = FVector::ZeroVector;
+	FRotator Turn = FRotator::ZeroRotator;
+	if (const APlayerController* const PC = GetWorld()->GetFirstPlayerController())
+	{
+		PC->GetPlayerViewPoint(Eye, Turn);
+	}
+	for (const TPair<uint32, FShuttle>& Pair : Shuttles)
+	{
+		const FShuttle& S = Pair.Value;
+		const FCraft* const Craft = Crafts.Find(S.Craft);
+		if (!Craft || !S.Model || S.Pieces.IsEmpty())
+		{
+			continue;
+		}
+		const FTransform ModelTM = S.Model->GetComponentTransform();
+		for (const FCraftFire& Fire : Craft->Fires)
+		{
+			const bool bEngine = S.PiecePlaces.IsValidIndex(Fire.On);
+			// An engine burns for the lift too once it points down.
+			const float Thrust = bEngine ? FMath::Max(S.Pose.Rear, S.Pose.Lift * S.Pose.Nacelles) : S.Pose.Lift;
+			if (Thrust <= 0.02f)
+			{
+				continue;
+			}
+			const FTransform On = bEngine ? S.PiecePlaces[Fire.On] * ModelTM : ModelTM;
+			const FVector At = On.TransformPosition(ShipDraw::Local(Fire.At));
+			const FVector Way = On.TransformVectorNoScale(bEngine ? FVector::YAxisVector : -FVector::ZAxisVector).GetSafeNormal();
+			const double Length = Fire.Radius * ShuttleFireLength * (bEngine ? 0.8 : 0.55) * (0.35 + 0.65 * FMath::Min(Thrust, 1.0f));
+			Cards.Add(ShipDraw::Card(At, Way, Eye, Fire.Radius * ShuttleFireWidth, Length));
+			Power.Add(Thrust * (0.94f + 0.06f * FMath::Sin(RealTime * 29.0f + static_cast<float>(Cards.Num()) * 1.7f)));
+		}
+	}
+	if (!Cards.IsEmpty() && !CraftFire && Holder)
+	{
+		FString Folder;
+		for (const TPair<FString, FCraft>& Pair : Crafts)
+		{
+			Folder = Pair.Value.Folder;
+		}
+		UStaticMesh* const Card = LoadObject<UStaticMesh>(nullptr, *(Folder / TEXT("Meshes/IS_JetCard.IS_JetCard")));
+		if (!Card)
+		{
+			return;
+		}
+		CraftFire = NewObject<UInstancedStaticMeshComponent>(Holder, TEXT("CraftFire"));
+		CraftFire->SetStaticMesh(Card);
+		CraftFire->SetMobility(EComponentMobility::Movable);
+		CraftFire->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CraftFire->SetCanEverAffectNavigation(false);
+		CraftFire->SetCastShadow(false);
+		CraftFire->SetNumCustomDataFloats(2);
+		CraftFire->SetupAttachment(Holder->GetRootComponent());
+		CraftFire->RegisterComponent();
+	}
+	if (!CraftFire)
+	{
+		return;
+	}
+	if (CraftFire->GetInstanceCount() > 0)
+	{
+		CraftFire->ClearInstances();
+	}
+	if (!Cards.IsEmpty())
+	{
+		CraftFire->AddInstances(Cards, false, true);
+		for (int32 I = 0; I < Power.Num(); ++I)
+		{
+			CraftFire->SetCustomDataValue(I, 0, FMath::Frac(static_cast<float>(I) * 19.0f / 64.0f), false);  // every engine at another moment
+			CraftFire->SetCustomDataValue(I, 1, Power[I], I == Power.Num() - 1);
+		}
+	}
+	FlamesDrawn += Cards.Num();
+}
+
+int32 UShuttleSubsystem::GetCraftPieces(uint32 Id, int32& OutMissing) const
+{
+	OutMissing = 0;
+	int32 Drawn = 0;
+	if (const FShuttle* const S = Shuttles.Find(Id))
+	{
+		for (const TObjectPtr<UStaticMeshComponent>& Piece : S->Pieces)
+		{
+			Drawn += Piece ? 1 : 0;
+			OutMissing += Piece ? 0 : 1;
+		}
+	}
+	return Drawn;
+}
+
 void UShuttleSubsystem::ReadConfig()
 {
 	bConfigRead = true;
 	Config = FConfig();
+	Crafts.Reset();
 	const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/shuttle.json")));
 	FString Text;
 	TSharedPtr<FJsonObject> Root;
@@ -165,6 +530,7 @@ void UShuttleSubsystem::ReadConfig()
 		return;
 	}
 	const TSharedPtr<FJsonObject> J = *ShuttlePtr;
+	ReadCrafts(*J);
 	J->TryGetStringField(TEXT("art"), Config.Art);
 	J->TryGetStringField(TEXT("artRoot"), Config.ArtRoot);
 	Config.ModelCentre = ShuttleVecField(J, TEXT("modelCentre"), FVector::ZeroVector);
@@ -356,9 +722,14 @@ void UShuttleSubsystem::MakeShuttle(FShuttle& S, const USimSubsystem& Source, ui
 		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 		Registry.GetAssetsByPath(FName(Config.ArtRoot / Config.Art), Assets, true);
 	}
-	int32 Found = 0;
+	const bool bCraft = Crafts.Contains(S.Craft);
+	int32 Found = bCraft && MakeCraft(S) ? 1 : 0;
 	for (const TPair<FString, FVector>& Entry : Config.Parts)
 	{
+		if (bCraft)
+		{
+			break;  // a faction's own craft never borrows the common shuttle's looks
+		}
 		UStaticMesh* Mesh = nullptr;
 		for (const FAssetData& Asset : Assets)
 		{
@@ -388,7 +759,7 @@ void UShuttleSubsystem::MakeShuttle(FShuttle& S, const USimSubsystem& Source, ui
 	if (!bHasArt)
 	{
 		// No model: the def's box parts (made facing north, nose to +y), turned to the model's frame (nose to +x).
-		UE_LOG(LogShuttle, Warning, TEXT("No shuttle model in %s/%s (run GunArt -List=assets/shuttle.json): its box parts stand in"), *Config.ArtRoot, *Config.Art);
+		UE_LOG(LogShuttle, Warning, TEXT("No model for %s (run tools/art.py for shuttle-art and concord-shuttle-art): its box parts stand in"), *S.Craft);
 		const colony::Sim* Sim = Source.GetSim();
 		TArray<VisualMesh::FPart> Parts;
 		if (Sim && DefValue < Sim->defs().size())
@@ -434,6 +805,9 @@ void UShuttleSubsystem::DestroyShuttle(FShuttle& S)
 		S.Actor = nullptr;
 	}
 	S.Parts.Reset();
+	S.Pieces.Reset();
+	S.PiecePlaces.Reset();
+	S.HoldLight = nullptr;
 }
 
 void UShuttleSubsystem::ClearAll()
@@ -444,7 +818,7 @@ void UShuttleSubsystem::ClearAll()
 	}
 	Shuttles.Reset();
 	Dust.Reset();
-	for (UInstancedStaticMeshComponent* Component : {FlameCore.Get(), FlameOuter.Get(), DustMesh.Get()})
+	for (UInstancedStaticMeshComponent* Component : {FlameCore.Get(), FlameOuter.Get(), CraftFire.Get(), DustMesh.Get()})
 	{
 		if (Component)
 		{
@@ -542,11 +916,56 @@ void UShuttleSubsystem::PoseShuttle(FShuttle& S, const colony::ShuttleView& View
 	{
 		// A shuttle first seen already down (a loaded game) does not play its landing again.
 		S.LandedSeconds = S.Phase < 0 && View.phase == 1 ? 1000.0f : 0.0f;
+		if (View.phase == 3)
+		{
+			S.HitPose = S.Phase < 0 ? PoseAt(0, 0.6f, 0.0f, 0.0f) : S.Pose;
+		}
 		S.Phase = View.phase;
 	}
 	S.LandedSeconds += GameDelta;
 	S.HoverSeconds += GameDelta;
-	S.Pose = PoseAt(S.Phase, Progress, S.LandedSeconds, S.HoverSeconds);
+	S.GunYaw = View.gunYaw;
+	S.GunPitch = View.gunPitch;
+	S.bGunBusy = View.gunBusy;
+	if (S.Phase == 3)
+	{
+		// Shot down: it falls from where it was hit, rolling over to one side, one engine still coughing.
+		const float P = FMath::Clamp(Progress, 0.0f, 1.0f);
+		const float Side = S.FlickerSeed - FMath::Floor(S.FlickerSeed) < 0.35f ? -1.0f : 1.0f;
+		S.Pose = S.HitPose;
+		S.Pose.BackM = S.HitPose.BackM * (1.0f - P);
+		S.Pose.UpM = S.HitPose.UpM * (1.0f - P * P);
+		S.Pose.PitchDeg = FMath::Lerp(S.HitPose.PitchDeg, -9.0f, ShuttleSmooth(P * 1.4f));
+		S.Pose.RollDeg = FMath::Lerp(S.HitPose.RollDeg, 17.0f * Side, ShuttleSmooth(P)) + 5.0f * (1.0f - P) * FMath::Sin(S.HoverSeconds * 5.3f);
+		S.Pose.Lift = 0.0f;
+		S.Pose.Rear = FMath::Sin(S.HoverSeconds * 19.0f) * FMath::Sin(S.HoverSeconds * 7.0f) > 0.1f ? 0.7f : 0.1f;
+	}
+	else if (S.Phase == ShuttlePhaseFlyover)
+	{
+		// Paratroopers' craft: level and steady, everything stowed but the door they leave by.
+		S.Pose = FShuttlePose();
+		S.Pose.Gear = 0.0f;
+		S.Pose.Nacelles = 0.0f;
+		S.Pose.Rear = 1.0f;
+		S.Pose.Lift = 0.15f;
+		S.Pose.Door = 1.0f;
+		S.Pose.PitchDeg = 0.6f * FMath::Sin(S.HoverSeconds * 0.7f);
+		S.Pose.RollDeg = 1.1f * FMath::Sin(S.HoverSeconds * 0.53f + S.FlickerSeed);
+	}
+	else if (S.Phase == 4)
+	{
+		S.Pose = FShuttlePose();  // still, on the ground: BurnCraft lays the pieces out
+		S.Pose.Gear = 0.0f;
+	}
+	else
+	{
+		S.Pose = PoseAt(S.Phase, Progress, S.LandedSeconds, S.HoverSeconds);
+	}
+	if (!S.Pieces.IsEmpty() && S.Phase < 2)
+	{
+		// A ramp comes down before the wheels touch: the first troops are off it as it lands.
+		S.Pose.Door = S.Phase == 1 ? 1.0f : ShuttleSpan(Progress, 0.86f, 0.13f);
+	}
 	const FShuttlePose& Pose = S.Pose;
 
 	// Rot4 0 (north) has the nose to +y, 1 (east) to +x, and so on clockwise; the model's nose is +x.
@@ -559,6 +978,14 @@ void UShuttleSubsystem::PoseShuttle(FShuttle& S, const colony::ShuttleView& View
 	// The moving parts.
 	UTerrainSubsystem* Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
 	const bool bHideRoof = S.Phase == 1 && Terrain && !Terrain->AreRoofsShown();
+	if (S.Phase != 4)
+	{
+		PoseCraft(S, bHideRoof);
+	}
+	else if (const FCraft* const Craft = Crafts.Find(S.Craft); Craft && !S.bBurnt)
+	{
+		BurnCraft(S, *Craft);
+	}
 	for (FPart& Part : S.Parts)
 	{
 		if (!Part.Pivot)
@@ -654,9 +1081,9 @@ void UShuttleSubsystem::DrawEffects(float GameDelta, float RealTime)
 	for (const TPair<uint32, FShuttle>& Pair : Shuttles)
 	{
 		const FShuttle& S = Pair.Value;
-		if (!S.Model)
+		if (!S.Model || Crafts.Contains(S.Craft))
 		{
-			continue;
+			continue;  // a faction's own craft: DrawCraftFire
 		}
 		const FTransform ModelTM = S.Model->GetComponentTransform();
 		const auto AddJet = [&](const FTransform& PivotTM, const FVector& LocalPos, const FVector& LocalDir, float Thrust, float LengthCm, float RadiusCm, int32 Seed)
@@ -727,6 +1154,7 @@ void UShuttleSubsystem::DrawEffects(float GameDelta, float RealTime)
 	Fill(FlameCore, Core, CoreGlow);
 	Fill(FlameOuter, Outer, OuterGlow);
 	FlamesDrawn = Core.Num();
+	DrawCraftFire(RealTime);
 
 	// Dust: drifts out, slows, grows and thins away.
 	TArray<FTransform> Puffs;
@@ -815,6 +1243,7 @@ void UShuttleSubsystem::Tick(float DeltaTime)
 					break;
 				}
 			}
+			S.Craft = UTF8_TO_TCHAR(View.craft.c_str());
 			MakeShuttle(S, *Source, DefValue);
 		}
 		PoseShuttle(S, View, Progress, *Source, GameDelta, RealClock);
@@ -840,6 +1269,34 @@ void UShuttleSubsystem::Tick(float DeltaTime)
 			UE_LOG(LogShuttle, Display, TEXT("Shuttle %u: phase %d, progress %.3f, back %.1f m, up %.1f m, gear %.2f, nacelles %.2f, lift %.2f, rear %.2f, door %.2f"),
 				View.id, static_cast<int32>(View.phase), Progress, S.Pose.BackM, S.Pose.UpM, S.Pose.Gear, S.Pose.Nacelles, S.Pose.Lift, S.Pose.Rear, S.Pose.Door);
 		}
+	}
+	// Craft flying over with paratroopers (docs/design/gliders.md): never down, so no dust and no wash.
+	AirdropsDrawn = 0;
+	for (const colony::AirdropView& Over : Current.airdrops)
+	{
+		FShuttle& S = Shuttles.FindOrAdd(ShuttleAirdropBit | Over.id);
+		S.bSeen = true;
+		if (!S.Actor)
+		{
+			S.Craft = UTF8_TO_TCHAR(Over.craft.c_str());
+			MakeShuttle(S, *Source, Sim->defs().idOf("Things", Over.craft).value);
+		}
+		FVector At(Over.x, Over.y, Over.z);
+		for (const colony::AirdropView& Before : Previous.airdrops)
+		{
+			if (Before.id == Over.id)
+			{
+				At = FMath::Lerp(FVector(Before.x, Before.y, Before.z), At, static_cast<double>(Alpha));
+				break;
+			}
+		}
+		colony::ShuttleView Pose;
+		Pose.phase = ShuttlePhaseFlyover;
+		Pose.craft = Over.craft;
+		PoseShuttle(S, Pose, 0.0f, *Source, GameDelta, RealClock);
+		S.Actor->SetActorLocationAndRotation(Source->GetWorldOrigin() + At * 100.0,
+			FRotator(S.Pose.PitchDeg, FMath::RadiansToDegrees(Over.yaw), S.Pose.RollDeg));
+		++AirdropsDrawn;
 	}
 	DebugClock = DebugClock <= 0.0f ? 1.0f : DebugClock - DeltaTime;
 	for (auto It = Shuttles.CreateIterator(); It; ++It)

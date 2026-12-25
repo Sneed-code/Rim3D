@@ -170,6 +170,9 @@ TEST_CASE("Construction: every building in the data can be planned with a stuff 
         if (stuff.valid() && !sim.construction().stuffFits(id, stuff)) {
             stuff = defs.idOf("Things", "WoodLog");  // roofs are wood or stone
         }
+        if (stuff.valid() && !sim.construction().stuffFits(id, stuff)) {
+            stuff = defs.idOf("Things", "BlocksGranite");  // pools are stone
+        }
         CHECK_MESSAGE(sim.construction().buildable(id), defs.get(id).defName());
         CHECK_MESSAGE(sim.construction().stuffFits(id, stuff), defs.get(id).defName());
         CHECK_MESSAGE(!sim.construction().costOf(id, stuff).empty(), defs.get(id).defName());

@@ -16,10 +16,13 @@
 namespace colony {
 
 class CombatSystem;
+class Economy;
+class CustomsSystem;
 class FighterSystem;
 class HealthSystem;
 class JobSystem;
 class LandingSystem;
+class PrisonerSystem;
 class Map;
 class RaidSystem;
 class Rng;
@@ -46,6 +49,7 @@ enum class VisitKind : uint8_t {
     Caravan,   // a trader and guards on foot
     Orbital,   // a trade ship: no pawns, a stock for a few hours
     Settlement,  // the people of a faction's settlement, on its own map (docs/design/settlements.md): they live there
+    Convoy,      // goods on their way from town to town (docs/design/convoys.md): ConvoySystem says where it goes
 };
 
 enum class VisitPhase : uint8_t {
@@ -59,7 +63,13 @@ COLONY_API bool visitKindFromName(const std::string& name, VisitKind& out);
 COLONY_API const char* visitPhaseName(VisitPhase phase);
 
 // What a visiting pawn is.
-enum class VisitorRole : uint8_t { Visitor, Trader, Guard };
+enum class VisitorRole : uint8_t {
+    Visitor,
+    Trader,
+    Guard,
+    Slave,  // a person for sale (docs/design/slave-market.md): stands where the trader keeps it
+    Arena,  // a fighter of the city's pit (docs/design/arena.md): the arena says where it goes and whom it hits
+};
 
 // On every pawn of a visit. These pawns keep their faction but are nobody's enemy: fighters, turrets, the alarm and
 // wardens leave them alone. They walk as fighters in the Flee mode (so they never shoot), and the trade system gives their
@@ -96,7 +106,7 @@ struct Visit {
     // A settlement's (saved from trade section 2): when its trader's stock and silver are rolled again, and how far from the
     // spot its people walk (half the base).
     int64_t restockAt = 0;
-    int range = 0;
+    int range = 0;       // a convoy: the town (Economy) its goods are for, whose prices it asks
 };
 
 // What one faction thinks of the colony: goodwill from -100 to 100. Only factions whose goodwill has changed are listed;
@@ -128,6 +138,17 @@ struct GoodwillChange {
     int64_t at = 0;       // game second
 };
 
+// People of a faction on this map who strike back at the colony for hitting them, whatever their reputation says (docs/design/
+// factions.md): a guest shot, the city's guards attacked. Saved in section "grudges".
+struct Grudge {
+    std::string faction;     // Factions defName
+    int strays = 0;          // hits forgiven so far
+    int64_t lastHit = 0;     // game second
+    int64_t until = 0;       // they fight until then, 0: only strays yet
+    int64_t nextWave = 0;    // the faction's `justice` comes then
+    int waves = 0;           // that have come
+};
+
 struct TradeState {
     std::vector<Visit> visits;       // in id order
     uint32_t nextVisit = 1;
@@ -135,6 +156,7 @@ struct TradeState {
     int64_t lastDrift = 0;           // the game day goodwill last drifted back toward its start
     std::vector<CaravanRequest> requests;  // in arrival order (then faction name)
     std::vector<CommsCall> calls;          // in faction name order
+    std::vector<Grudge> grudges;              // in faction name order
     std::vector<GoodwillChange> goodwillLog;  // the newest last, at most kGoodwillLogSize
 };
 
@@ -169,6 +191,8 @@ struct COLONY_API TradeRules {
     int leaveTimeoutSeconds = 21600;     // pawns still on the map this long after leaving are gone
     int dropRadius = 6;                  // goods are put down within this many cells of the spot
     float settlementDiscount = 0.02f;    // trading at a settlement adds this to the price improvement (RimWorld wiki)
+    float stockShareMin = 0.25f;        // ours: how far a full or an empty town changes what its traders bring
+    float stockShareMax = 1.5f;
     float settlementRestockDays = 30.0f; // a settlement's trader rolls its stock again this often (recalled from RimWorld)
     // The comms console's caravan request (TradeRules.comms; wiki: an ally only, 19 goodwill, 4 days between).
     float requestGoodwillCost = 19.0f;
@@ -178,6 +202,12 @@ struct COLONY_API TradeRules {
     // FactionRules.
     float hostileAtOrBelow = -75.0f;
     float alliedAtOrAbove = 75.0f;
+    float shunsAtOrBelow = -50.0f;     // a faction that can't be an enemy stops visiting and trading here
+    int provokeStrays = 2;             // hits nobody ordered that are forgiven within provokeStrayHours
+    float provokeStrayHours = 6.0f;
+    float provokeHours = 24.0f;        // how long they fight back after the last hit
+    float provokeCost = -20.0f;        // reputation, once
+    float provokeRenewCost = -5.0f;    // and for hitting them again an hour or more later
     float goodwillMin = -100.0f;
     float goodwillMax = 100.0f;
     float driftPerDay = 0.2f;
@@ -189,6 +219,30 @@ struct COLONY_API TradeRules {
     static TradeRules read(const DefDatabase& defs);
 };
 
+// What a person is worth and how the slave market is run (SlaveMarketRules in data/defs/Rules, docs/design/slave-market.md).
+struct COLONY_API SlaveMarketRules {
+    bool present = false;
+    // RimWorld's market value of a person (wiki): the race's base value times these.
+    float healthFactorAtZero = 0.2f;   // health takes off up to 80%
+    float lostCapacityFactor = 0.6f;   // a capacity that is gone
+    float weakCapacityFactor = 0.5f;   // ...or nearly gone, up to 1 at full strength
+    std::vector<std::pair<float, float>> skillFactor{{0.0f, 0.2f}, {5.5f, 1.0f}, {20.0f, 3.0f}};  // by the average skill level
+    float beautyPerPoint = 0.2f;
+    float lowestFactor = 0.1f;
+    std::string slaveKind = "MarketSlave";     // PawnKinds: who is for sale
+    std::string marketTrader = "SlaveMarket";  // TraderKinds: the market's dealer
+    int broughtMin = 1;  // people a caravan or a base whose trader sells them has with it (ours)
+    int broughtMax = 3;
+    static SlaveMarketRules read(const DefDatabase& defs);
+};
+
+// Where a slave market's people stand (CityGround.h).
+struct SlaveMarketSpots {
+    CellPos dealer;
+    std::vector<CellPos> guards;
+    std::vector<CellPos> stalls;
+};
+
 class COLONY_API TradeSystem {
 public:
     TradeSystem(Things& things, Map& map, CombatSystem& combat, FighterSystem& fighters, HealthSystem& health, JobSystem& jobs, RaidSystem& raids,
@@ -198,8 +252,16 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
     void setPeace(bool on) { peace_ = on; }
+    // One of the colony's people (or its turret) hurt `victim`: guests here and the people of a place the colony visits strike
+    // back. Kept until the step's end. `ordered`: the player told it to.
+    void hurt(Entity victim, Entity attacker);
+    // The faction's people on this map fight the colony from now on, for a while.
+    void provoke(const std::string& faction);
+    const Grudge* grudge(const std::string& faction) const;
+    // It can't be made the colony's enemy (Factions `neverHostile`, `noReputation`): only its people on the map strike back.
+    bool neverHostile(const std::string& faction) const;
     // Gives a new visitor its looks (Sim::giveLooks): pawn, seed, female.
-    void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
+    void setLooksMaker(std::function<void(Entity, uint64_t seed, bool female, const std::string& lineage)> maker) { looks_ = std::move(maker); }
     // Dresses a new visitor for the weather once it has its kind's clothes on (Sim::dressForCold).
     void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
@@ -237,6 +299,22 @@ public:
     // (goodwill drops to `hostileAtOrBelow`, as RimWorld's Faction.Notify_MemberCaptured), which sends its visits away.
     void noteArrested(Entity pawn);
 
+    // ---- One traveller (Travellers.h) ----
+    // One of a faction's people walks in alone, waits near the colony for `hours` and then goes; kNoEntity if nobody can.
+    Entity sendTraveller(const std::string& faction, float hours, std::string& error);
+    // A pawn already on the map becomes a visitor of `faction` by itself for `hours`.
+    void hostAlone(const std::string& faction, Entity pawn, float hours);
+    // It is in no visit any more; a visit of nobody else is over without a word.
+    void takeOut(Entity pawn);
+    // It stands with this visit's people and leaves with them. False if there is no such visit.
+    bool joinVisit(uint32_t visit, Entity pawn);
+    // A visit stays until `until` at least and nobody of it wanders off by itself before then (Gatherings.h).
+    void keepVisit(uint32_t visit, int64_t until);
+    // One of a visit's people goes to this cell and stands there.
+    void sendTo(Entity pawn, CellPos cell);
+    // Its visit, if it has one, sets off home now.
+    void sendHome(Entity pawn);
+
     // ---- Visits ----
     // A visit of `faction` walks in at `edge` (0 north, 1 east, 2 south, 3 west, -1 any) or, for a ship, arrives. With
     // shuttles, `edge` kShuttleEdge brings visitors or a caravan by shuttle, and -1 does so at LandingRules' chance.
@@ -247,6 +325,12 @@ public:
                     std::string& error);
     const Visit* find(uint32_t id) const;
     const TradeState& state() const { return state_; }
+    // These visits are off the books at once, no hard feelings (their pawns are the caller's).
+    void dropVisits(const std::vector<uint32_t>& ids);
+    // A city's crowd places (CityGround.h): its people start at them and walk from one to another. Not saved: the Sim gives
+    // them again when it is made. Empty: a settlement's people walk about at random.
+    static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used
+    void setCrowdPlaces(std::vector<CellPos> places) { crowdPlaces_ = std::move(places); }
     // The people of a faction's settlement (docs/design/settlements.md), made with its map: `residents` pawns around `spot`, who
     // walk within `range` cells of it for good. A faction at peace with the colony has a trader of one of its `traders.base`
     // kinds standing at the spot (when it trades), guards and villagers; a hostile one has fighters of its `pawnKinds`
@@ -262,6 +346,20 @@ public:
     // Another map's trade system asks the colony's for goodwill: the colony's standings are the only ones, so gifts, a
     // killed visitor and hostility on that map are the colony's. Not saved: the colony sets it when the map is made or loaded.
     void setGoodwillOwner(TradeSystem* owner) { owner_ = owner; }
+
+    // ---- Convoys (Convoys.h) ----
+    // Goods on the road: `traders` people who deal and drive, `guards` who walk with them, at `entry`, with these goods for town
+    // `town`. They go where ConvoySystem sends them, and their visit ends when it says so.
+    bool startConvoy(const std::string& faction, const std::string& traderKind, CellPos entry, int traders, int guards, std::vector<TradeLine> stock,
+                     int silver, int town, uint32_t& id, std::string& error);
+    Visit* convoy(uint32_t id);
+    // They stop being guests and fight, or put their arms down again where they stand.
+    void convoyArms(uint32_t id, bool up);
+    // They drop everything and make for the nearest edge.
+    void convoyRuns(uint32_t id);
+    // It is over; whoever is left is the caller's.
+    void convoyOver(uint32_t id) { dropVisits({id}); }
+    void putDown(CellPos at, const std::string& thing, int count) { dropGoods(at, thing, count); }
 
     // ---- Comms console and trade beacons (docs/design/comms-console.md) ----
     // A built, powered comms console. With `user`, one that pawn can walk up to; without (kNoEntity), any. kNoEntity if none.
@@ -290,13 +388,72 @@ public:
     float priceImprovement(Entity negotiator) const;
     // Whether this visit's trader takes `def` from the colony.
     bool accepts(const Visit& visit, const Def& def) const;
-    // The price of one unit: what the colony pays a trader for it (`colonyBuys`), or gets (not rounded).
+    // The usual price of one unit: what the colony pays a trader for it (`colonyBuys`), or gets (not rounded). Nobody
+    // pays more for a thing than they would sell it for.
     float unitPrice(const Def& def, bool colonyBuys, float improvement) const;
+    // The living economy (Economy.h): whose prices this map's traders ask, and the world tile the map is. Null: prices
+    // never move. The economy is the colony's, whatever map this is.
+    void setEconomy(Economy* economy, int tile) {
+        economy_ = economy;
+        tile_ = tile;
+    }
+    const Economy* economy() const { return economy_; }
+    // The town a visit's prices are those of: a settlement's own, for a caravan the one it set out from, for a ship what
+    // the ships overhead deal in. Below 0 without an economy.
+    int townOf(const Visit& visit) const;
+    // The share this visit's trader takes off for `negotiator`: priceImprovement and a settlement's discount.
+    float improvementWith(const Visit& visit, Entity negotiator) const;
+    // What a deal comes to before it is rounded, a silver amount a line: selling fills the trader's town and buying empties it,
+    // so the more of a thing changes hands the worse its price gets. The lines must name goods that have a value.
+    struct Quote {
+        double buyTotal = 0.0;
+        double sellTotal = 0.0;
+        std::vector<double> buy;   // as the lines given
+        std::vector<double> sell;
+    };
+    Quote quote(const Visit& visit, float improvement, const std::vector<TradeLine>& buy, const std::vector<TradeLine>& sell) const;
+    // One unit now, with the town's prices, and which way they lean: 1 dearer than usual, -1 cheaper; `why` in a few words.
+    float priceNow(const Visit& visit, const Def& def, bool colonyBuys, float improvement) const;
+    int priceArrow(const Visit& visit, const Def& def, std::string& why) const;
     // The trade, as the TradeCommand does it. The colony buys `buy` from the trader's stock and sells `sell` from what lies
     // on the map; the difference is paid in silver items (a trader with less silver than it owes takes the goods that are
     // left over for nothing). All or nothing. `negotiator` is a colonist of the player.
     bool trade(uint32_t visit, Entity negotiator, const std::vector<TradeLine>& buy, const std::vector<TradeLine>& sell,
                std::string& error);
+
+    // ---- The arena (docs/design/arena.md) ----
+    // The pit's fighters come to live there, one of each of `kinds` (PawnKinds) at `cells`, as a visit of the city's own faction that
+    // ends only when they are all gone. False, with the reason (empty: shut because that faction is the colony's enemy).
+    bool startArena(CellPos centre, const std::vector<std::string>& kinds, const std::vector<CellPos>& cells, uint32_t& id, std::vector<Entity>& made,
+                    std::string& error);
+    // A new fighter of `kind` for one who died; kNoEntity with the reason when there can't be one.
+    Entity arenaStandIn(uint32_t visit, const std::string& kind, CellPos cell, std::string& error);
+
+    // ---- People (docs/design/slave-market.md) ----
+    const SlaveMarketRules& marketRules() const { return marketRules_; }
+    void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
+    // What each faction likes, wears and keeps (docs/design/customs.md).
+    void setCustoms(CustomsSystem* customs) { customs_ = customs; }
+    // What a gift of so many of `def` counts for with `faction`, in silver; `say` gathers what they say about it.
+    double giftWorth(const std::string& faction, const Def& def, int count, std::string* say = nullptr) const;
+    // Whether this visit's trader buys people from the colony (`colonySells`) or sells them. Never a ship.
+    bool dealsInPeople(const Visit& visit, bool colonySells) const;
+    // The people of the visit that are for sale, in id order.
+    std::vector<Entity> peopleForSale(const Visit& visit) const;
+    // RimWorld's market value of a person: health, capacities, skills, traits, beauty, plus its implants.
+    float personValue(Entity pawn) const;
+    // What the colony pays for it or gets for it, in whole silver.
+    int personPrice(Entity pawn, bool colonyBuys, const Visit& visit, Entity negotiator) const;
+    // Buys `pawn` from the trader (it becomes the colony's slave) or sells it one of the colony's prisoners or slaves. Paid in
+    // silver, as goods are. All or nothing.
+    bool tradePerson(uint32_t visit, Entity negotiator, Entity pawn, bool buy, std::string& error);
+    // Where the city's slave market keeps its people. Not saved: the Sim gives it again when it is made.
+    void setMarketSpots(SlaveMarketSpots spots) { market_ = std::move(spots); }
+    // Its dealer, guards and the people for sale: a visit of its own beside the town's, whose people stand where they are put.
+    // With a hostile faction the market is shut and `id` is 0.
+    bool startSlaveMarket(const std::string& faction, uint32_t& id, std::string& error);
+    // The market's visit on this map, 0 for none.
+    uint32_t marketVisit() const;
 
     // Visitors move about, groups leave when their time is up, pawns that reach the edge are gone, goodwill drifts. Runs once a step.
     // `events` are this step's: a released prisoner pleases its faction, a visitor's death angers it.
@@ -304,6 +461,8 @@ public:
 
     // Call before a thing is destroyed: it leaves its visit.
     void forget(Entity thing);
+    // At the end of every step: who is gone from the world is in no visit, so a game saved now loads.
+    void dropGone();
     // After loading a save. False if it doesn't fit the defs.
     bool restore(TradeState state, std::string& error);
     void hashState(StateHasher& h) const;
@@ -311,6 +470,7 @@ public:
 
 private:
     struct KindInfo {
+        const Def* def = nullptr;
         std::string defName;
         std::string race;
         std::vector<std::string> weapons;
@@ -323,6 +483,12 @@ private:
     };
 
     int64_t now() const;
+    // A stall of the market nobody stands in.
+    bool freeStall(const Visit& visit, CellPos& out) const;
+    // New people for the free stalls.
+    bool fillStalls(Visit& visit, std::string& error);
+    // The people a trader who sells them brings along.
+    void bringPeople(const std::string& traderKind, std::vector<std::pair<std::string, VisitorRole>>& bring);
     // After goodwill fell: a faction that is hostile now sends its visits away.
     void sendAwayIfHostile(const std::string& faction);
     float startGoodwill(const std::string& faction) const;
@@ -340,6 +506,15 @@ private:
     // A trader's silver and stock, rolled from its kind (a settlement's again every `settlementRestockDays`).
     void rollStock(Visit& visit);
     void leave(Visit& visit);
+    struct Struck {
+        uint32_t side = 0;
+        bool guest = false;    // a visitor, not somebody already fighting
+        bool ordered = false;  // the player told it to
+    };
+    void answerHits();
+    void stepGrudges();
+    void calm(Visit& visit);
+    std::vector<Struck> struck_;  // hit this step; emptied by step()
     void wander(Visit& visit);
     // A settlement's people fight for it from now on: they are no longer visitors, and nobody trades there.
     void defend(Visit& visit);
@@ -361,10 +536,11 @@ private:
     std::string orbitalBlocker(Entity negotiator) const;
     bool builtAndRunning(Entity building) const;
     void arriveRequested();
-    std::vector<std::string> wordsOf(const Def& def) const;
     float sellFactor(const Def& def) const;
     void emit(EventType type, uint32_t visit, Entity thing, float amount, const std::string& message) const;
 
+    Economy* economy_ = nullptr;
+    int tile_ = -1;
     Things& things_;
     Map& map_;
     CombatSystem& combat_;
@@ -376,14 +552,19 @@ private:
     const GameTime& time_;
     Rng& rng_;
     uint64_t seed_;
+    std::vector<CellPos> crowdPlaces_;
     TradeRules rules_;
+    SlaveMarketRules marketRules_;
+    SlaveMarketSpots market_;
+    PrisonerSystem* prisoners_ = nullptr;
+    CustomsSystem* customs_ = nullptr;
     TradeState state_;
     const TalentSystem* talents_ = nullptr;
     LandingSystem* landing_ = nullptr;
     float disadvantage_ = 0.0f;
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
-    std::function<void(Entity, uint64_t, bool)> looks_;
+    std::function<void(Entity, uint64_t, bool, const std::string&)> looks_;
     std::function<void(Entity)> coldDresser_;
     int traitPoints_ = -1;
     std::function<bool(Entity)> running_;

@@ -9,6 +9,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "IAssetTools.h"
+#include "LampArt.h"
 #include "Engine/Texture.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceConstant.h"
@@ -17,6 +18,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "HAL/FileManager.h"
 #include "Misc/PackageName.h"
+#include "ReferenceSkeleton.h"
 #include "ObjectTools.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
@@ -85,6 +87,10 @@ namespace
 				UE_LOG(LogAnimalArt, Error, TEXT("%s: cannot import the colour map %s"), *Mesh->GetName(), *Task->Filename);
 				return false;
 			}
+		}
+		if (LampArt::Bind(Mesh))  // a machine's lamps and eyes (docs/design/lamps.md)
+		{
+			AnimalArtSave(Mesh);
 		}
 		for (const FSkeletalMaterial& Slot : Mesh->GetMaterials())
 		{
@@ -396,6 +402,157 @@ namespace
 		}
 		return bOk;
 	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Tack (docs/design/riding.md): saddles, bridles and reins from tools/animals/tack.py, drawn on the animal's own pose.
+
+	/** Where each bone of a skeleton rests, in the mesh's own space. */
+	TArray<FTransform> AnimalArtTackRest(const FReferenceSkeleton& Ref)
+	{
+		TArray<FTransform> Rest;
+		for (int32 Bone = 0; Bone < Ref.GetNum(); ++Bone)
+		{
+			const int32 Parent = Ref.GetParentIndex(Bone);
+			Rest.Add(Parent == INDEX_NONE ? Ref.GetRefBonePose()[Bone] : Ref.GetRefBonePose()[Bone] * Rest[Parent]);
+		}
+		return Rest;
+	}
+
+	/**
+	 * Gives the tack's bones exactly the rest places of the body's bones of the same name: it is drawn with the body's pose,
+	 * and a bone that rests turned another way (Blender turns the elephant's) would throw its piece of leather about.
+	 */
+	void AnimalArtTackRebind(USkeletalMesh* Tack, const USkeletalMesh& Animal)
+	{
+		const TArray<FTransform> BodyRest = AnimalArtTackRest(Animal.GetRefSkeleton());
+		FReferenceSkeleton& Ref = Tack->GetRefSkeleton();
+		const TArray<FTransform> Old = AnimalArtTackRest(Ref);
+		TArray<FTransform> New = Old;
+		int32 Same = 0;
+		double Moved = 0.0, Turned = 0.0;
+		for (int32 Bone = 0; Bone < Ref.GetNum(); ++Bone)
+		{
+			if (const int32 There = Animal.GetRefSkeleton().FindBoneIndex(Ref.GetBoneName(Bone)); There != INDEX_NONE)
+			{
+				New[Bone] = BodyRest[There];
+				++Same;
+				Moved = FMath::Max(Moved, FVector::Dist(New[Bone].GetLocation(), Old[Bone].GetLocation()));
+				Turned = FMath::Max(Turned, FMath::RadiansToDegrees(New[Bone].GetRotation().AngularDistance(Old[Bone].GetRotation())));
+			}
+		}
+		{
+			FReferenceSkeletonModifier Modifier(Ref, Tack->GetSkeleton());
+			for (int32 Bone = 0; Bone < New.Num(); ++Bone)
+			{
+				const int32 Parent = Ref.GetParentIndex(Bone);
+				Modifier.UpdateRefPoseTransform(Bone, Parent == INDEX_NONE ? New[Bone] : New[Bone].GetRelativeTransform(New[Parent]));
+			}
+		}
+		Tack->GetRefBasesInvMatrix().Empty();
+		Tack->CalculateInvRefMatrices();
+		// The bones should rest in the same places; far off means it was made for another body.
+		UE_LOG(LogAnimalArt, Display, TEXT("%s: %d of %d bones are the body's, moved up to %.1f cm, turned up to %.0f degrees"), *Tack->GetName(), Same, New.Num(), Moved, Turned);
+		if (Moved > 2.0 || Same < 4)
+		{
+			UE_LOG(LogAnimalArt, Warning, TEXT("%s does not fit %s: make it again with tools/animals/tack.py"), *Tack->GetName(), *Animal.GetName());
+		}
+	}
+
+	/**
+	 * Imports assets/raw/tack/<model>_<piece>.glb to <root>/<model>_Tack/<model>_<piece>, all in the first one's material. With
+	 * `bPacks` what it wears in a goods convoy instead (`packs`, tools/wagon/fit_packs.py): assets/raw/packs, <model>_Packs, each
+	 * piece in its own materials.
+	 */
+	bool AnimalArtImportTack(IAssetTools& Tools, const TSharedPtr<FJsonObject>& Entry, bool bPacks)
+	{
+		const FString Model = Entry->GetStringField(TEXT("model"));
+		FString BodyPath = FString(AnimalArtRoot) / Model / Model;
+		if (const TSharedPtr<FJsonObject>* Assets = nullptr; Entry->TryGetObjectField(TEXT("assets"), Assets))
+		{
+			BodyPath = (*Assets)->GetStringField(TEXT("mesh"));
+		}
+		const USkeletalMesh* Animal = LoadObject<USkeletalMesh>(nullptr, *(BodyPath + TEXT(".") + FPaths::GetBaseFilename(BodyPath)));
+		if (!Animal)
+		{
+			UE_LOG(LogAnimalArt, Error, TEXT("%s: no body at %s to put its tack on"), *Model, *BodyPath);
+			return false;
+		}
+		const FString Folder = FString(AnimalArtRoot) + Model + (bPacks ? TEXT("_Packs") : TEXT("_Tack"));
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(Folder), false, true);
+		TArray<FSkeletalMaterial> Shared;
+		bool bOk = true;
+		TArray<FString> Pieces = {TEXT("Tack"), TEXT("Tack_ReinsHeld"), TEXT("Tack_ReinsRest"), TEXT("Tack_Mid"), TEXT("Tack_Far")};
+		if (bPacks)
+		{
+			Pieces.Reset();
+			for (const TSharedPtr<FJsonValue>& Value : Entry->GetArrayField(TEXT("packs")))
+			{
+				Pieces.Add(Value->AsString());
+			}
+		}
+		for (const FString& Piece : Pieces)
+		{
+			const FString Name = Model + TEXT("_") + Piece;
+			const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), bPacks ? TEXT("../assets/raw/packs") : TEXT("../assets/raw/tack"), Name + TEXT(".glb")));
+			if (!FPaths::FileExists(File))
+			{
+				// An elephant is steered without reins; the rest every animal has.
+				if (!Piece.Contains(TEXT("Reins")))
+				{
+					UE_LOG(LogAnimalArt, Error, TEXT("%s is missing: the art step %s makes it"), *File, bPacks ? TEXT("convoy-packs") : TEXT("animal-tack"));
+					bOk = false;
+				}
+				continue;
+			}
+			UAssetImportTask* Task = NewObject<UAssetImportTask>();
+			Task->Filename = File;
+			Task->DestinationPath = Folder / Piece;
+			Task->bAutomated = true;
+			Task->bReplaceExisting = true;
+			Task->bSave = true;
+			Tools.ImportAssetTasks({Task});
+			TArray<FAssetData> Found;
+			FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().GetAssetsByPath(FName(*Task->DestinationPath), Found, true);
+			USkeletalMesh* Mesh = nullptr;
+			for (UObject* Object : Task->GetObjects())
+			{
+				Mesh = Mesh ? Mesh : Cast<USkeletalMesh>(Object);
+			}
+			for (const FAssetData& Data : Found)
+			{
+				Mesh = Mesh ? Mesh : Cast<USkeletalMesh>(Data.GetAsset());
+			}
+			if (!Mesh)
+			{
+				UE_LOG(LogAnimalArt, Error, TEXT("%s: the import made no skeletal mesh"), *Name);
+				bOk = false;
+				continue;
+			}
+			AnimalArtTackRebind(Mesh, *Animal);
+			if (bPacks)
+			{
+				// Their own materials, straight from the file.
+			}
+			else if (Shared.IsEmpty())
+			{
+				Shared = Mesh->GetMaterials();
+			}
+			else
+			{
+				TArray<FSkeletalMaterial> Slots = Mesh->GetMaterials();
+				for (FSkeletalMaterial& Slot : Slots)
+				{
+					Slot.MaterialInterface = Shared[0].MaterialInterface;
+				}
+				Mesh->SetMaterials(Slots);
+			}
+			Mesh->PostEditChange();
+			const FVector Size = Mesh->GetBounds().GetBox().GetSize();
+			UE_LOG(LogAnimalArt, Display, TEXT("%s: %.2f x %.2f x %.2f m, %d materials"), *Name, Size.X / 100.0, Size.Y / 100.0, Size.Z / 100.0, Mesh->GetMaterials().Num());
+			bOk = AnimalArtRename(Tools, Mesh, Folder, Name) && bOk;
+		}
+		return bOk;
+	}
 }
 
 UAnimalArtCommandlet::UAnimalArtCommandlet()
@@ -438,6 +595,14 @@ int32 UAnimalArtCommandlet::Main(const FString& Params)
 		{
 			// An entry with `assets` instead of `file` is already in Unreal's format (a Fab pack): nothing to import.
 			if (Value->AsObject()->HasField(TEXT("file")) && Wanted(Value->AsObject()->GetStringField(TEXT("model"))) && !AnimalArtImportGltf(Tools, Value->AsObject()))
+			{
+				++Failed;
+			}
+			if (Value->AsObject()->HasField(TEXT("tack")) && Wanted(Value->AsObject()->GetStringField(TEXT("model"))) && !AnimalArtImportTack(Tools, Value->AsObject(), false))
+			{
+				++Failed;
+			}
+			if (Value->AsObject()->HasField(TEXT("packs")) && Wanted(Value->AsObject()->GetStringField(TEXT("model"))) && !AnimalArtImportTack(Tools, Value->AsObject(), true))
 			{
 				++Failed;
 			}

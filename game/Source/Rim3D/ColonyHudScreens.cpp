@@ -17,6 +17,7 @@
 #include "ColonyHudStyle.h"
 #include "HudIcons.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -25,6 +26,7 @@
 #include "WorldScreenSubsystem.h"
 
 #include "ColonySim/Apparel.h"
+#include "ColonySim/Areas.h"
 #include "ColonySim/Bills.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -33,12 +35,14 @@
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Medicine.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Surgery.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/World.h"
 
 #include <algorithm>
 #include <map>
@@ -61,7 +65,8 @@ namespace
 	{
 		if (const colony::Colonist* Colonist = Sim.colonistOf(View.id))
 		{
-			return UTF8_TO_TCHAR((Colonist->nickName.empty() ? Colonist->firstName : Colonist->nickName).c_str());
+			const FString Name = UTF8_TO_TCHAR((Colonist->nickName.empty() ? Colonist->firstName : Colonist->nickName).c_str());
+			return View.houseGuest ? Name + TEXT(" (guest)") : Name;
 		}
 		return HudScrCapital(Sim.defs().get(View.def).label());
 	}
@@ -827,6 +832,30 @@ void UColonyHudSubsystem::DrawAreasScreen(USimSubsystem& Bridge, float Scale)
 		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("No areas yet. Make one, then paint it."));
 	}
 	ImGui::Spacing();
+	// The work square (sneed 2026-12-23): how far from the map's middle people on foot go for work, drawn as a line on the
+	// ground in the overseer view (UHorizonSubsystem).
+	const int32 MapSide = FMath::Min(Sim.map().width(), Sim.map().height());
+	const int32 LeastSide = FMath::Min(Sim.workSquareLeast() * 2, MapSide);
+	if (LeastSide < MapSide)
+	{
+		ColonyHud::Text(TEXT("Work square"));
+		ImGui::SameLine();
+		const int32 Now = Sim.areas().workHalf() > 0 ? Sim.areas().workHalf() * 2 : MapSide;
+		int32 Side = WorkSquareDrag >= 0 ? WorkSquareDrag : Now;
+		ImGui::SetNextItemWidth(320.0f * Scale);
+		const FString Label = Side >= MapSide ? FString::Printf(TEXT("whole map (%d m)"), MapSide) : FString::Printf(TEXT("%d x %d m"), Side, Side);
+		if (ImGui::SliderInt("##WorkSquare", &Side, LeastSide, MapSide, TCHAR_TO_UTF8(*Label), ImGuiSliderFlags_NoInput))
+		{
+			WorkSquareDrag = FMath::Clamp(FMath::RoundToInt(static_cast<float>(Side) / 20.0f) * 20, LeastSide, MapSide);
+		}
+		if (ImGui::IsItemDeactivatedAfterEdit() && WorkSquareDrag >= 0)
+		{
+			Submit(colony::SetWorkSquareCommand{WorkSquareDrag >= MapSide ? 0 : WorkSquareDrag / 2});
+			WorkSquareDrag = -1;
+		}
+		ColonyHud::Tip(TEXT("People on foot only take work inside this square round the middle of the map. The line on the ground shows it. Your own orders, and people given an area you painted, go anywhere"));
+		ImGui::Spacing();
+	}
 	ImGui::SetNextItemWidth(260.0f * Scale);
 	ImGui::InputTextWithHint("##NewArea", "New area's name", NewName, sizeof(NewName));
 	ImGui::SameLine();
@@ -836,7 +865,6 @@ void UColonyHudSubsystem::DrawAreasScreen(USimSubsystem& Bridge, float Scale)
 		Submit(colony::CreateAreaCommand{Name});
 		NewName[0] = 0;
 	}
-	(void)Sim;
 	ImGui::End();
 }
 
@@ -941,7 +969,7 @@ void UColonyHudSubsystem::DrawMedicalScreen(USimSubsystem& Bridge, float Scale)
 	if (PatientPicked != colony::kNoEntity && Sim.healthReport(PatientPicked, Report))
 	{
 		const colony::ThingView* View = Snapshot.find(PatientPicked);
-		ColonyHud::Heading(View ? HudScrPawnName(Sim, *View) : FString(TEXT("Patient")));
+		ColonyHud::Heading(View ? HudScrPawnName(Sim, *View) + JobTitleText::After(Sim, View->id) : FString(TEXT("Patient")));
 		ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("Pain %.0f%%   Blood lost %.0f%%   Bleeding %.0f%% a day"), Report.pain * 100.0f,
 			Report.bloodLoss * 100.0f, Report.bleedPerDay * 100.0f));
 		if (ImGui::BeginChild("##HudMedicalReport", ImVec2(600.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.22f), ImGuiChildFlags_Borders))
@@ -1120,7 +1148,7 @@ void UColonyHudSubsystem::DrawPrisonersScreen(USimSubsystem& Bridge, float Scale
 			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, Suppression < 0.333f ? ColonyHud::Bad() : (Suppression < 0.5f ? ColonyHud::Warn() : ColonyHud::Good()));
 			ImGui::ProgressBar(Suppression, ImVec2(180.0f * Scale, 0.0f), TCHAR_TO_UTF8(*FString::Printf(TEXT("Suppression %d%%"), FMath::RoundToInt32(Suppression * 100.0f))));
 			ImGui::PopStyleColor();
-			ColonyHud::Tip(TEXT("Falls by itself; wardens raise it by talking to the slave. Low suppression: the slaves may rise up, more so when no free colonist is around."));
+			ColonyHud::Tip(TEXT("Falls 16% a day. At 50% a colonist who does warden work holds a short session with the slave, which gives 65% back. You can also order one: select a colonist and right-click the slave. Low suppression: the slaves may rise up, more so when no free colonist is around."));
 			ImGui::TableNextColumn();
 			if (ColonyHud::Button(TEXT("Emancipate")))
 			{
@@ -1224,6 +1252,15 @@ bool UColonyHudSubsystem::StartNewColony(bool bPickSite)
 		return false;
 	}
 	FSimStartOptions Options = Bridge->GetStartOptions();
+	const bool bHome = !bNewRandomWorld && !bPickSite;  // the one home world, whose start is fixed
+	if (bHome && bPregameColony && !Options.bTitle && PeopleGeneration == Bridge->GetSimGeneration() && Options.Scenario == NewScenario &&
+		Options.Seed == static_cast<uint64>(FMath::Max(NewSeed, 0)) && Options.MapSize == NewMapSize &&
+		Options.WorldGenerator == colony::World::kHomeGenerator)
+	{
+		// Back from the character screens and on again with nothing changed: the colony and the edits as they were.
+		EnterPeoplePage(*Bridge, false);
+		return true;
+	}
 	Options.bTitle = false;
 	Options.Scenario = NewScenario;
 	Options.Seed = static_cast<uint64>(FMath::Max(NewSeed, 0));
@@ -1231,9 +1268,14 @@ bool UColonyHudSubsystem::StartNewColony(bool bPickSite)
 	Options.Pawns = 0;
 	Options.Items = 0;
 	Options.bFlatMap = false;
+	Options.bInsectLair = true;
 	Options.WildAnimals = 100;
 	Options.bWorld = true;
 	Options.WorldSeed = 0;
+	// A random world gets the newest kind there is, whatever the last one had.
+	Options.WorldGenerator = bHome ? colony::World::kHomeGenerator : 0;
+	Options.WorldWidth = 0;
+	Options.WorldHeight = 0;
 	Options.WorldStartTile = -1;
 	Options.DayMinutes = USimSubsystem::GetSavedDayMinutes();
 	bNarratorPending = true;

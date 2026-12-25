@@ -70,9 +70,12 @@ public:
     const std::vector<ResearchProject>& projects() const { return projects_; }
     const ResearchProject* find(const std::string& defName) const;
 
-    const ResearchState& state() const { return state_; }
-    ResearchState& state() { return state_; }
-    const std::string& current() const { return state_.current; }
+    // The colony's research: its own, or on a map that thinks along with home (the starship's deck), home's.
+    const ResearchState& state() const { return owner_ != nullptr ? owner_->state_ : state_; }
+    ResearchState& state() { return owner_ != nullptr ? owner_->state_ : state_; }
+    const ResearchState& ownState() const { return state_; }  // for saves
+    void setOwner(ResearchSystem* owner) { owner_ = owner; }
+    const std::string& current() const { return state().current; }
     bool isDone(const std::string& project) const;
     // Points put into a project so far (its cost once it is done).
     double progress(const std::string& project) const;
@@ -119,6 +122,7 @@ private:
     std::vector<ResearchProject> projects_;
     std::map<uint32_t, ResearchBenchInfo> benches_;  // by Things def (DefId::value)
     ResearchState state_;
+    ResearchSystem* owner_ = nullptr;
 };
 
 }  // namespace colony

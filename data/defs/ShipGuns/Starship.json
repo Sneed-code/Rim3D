@@ -1,0 +1,95 @@
+[
+ {
+  "defName": "SS_GunHeavy",
+  "label": "roof gun",
+  "source": "Rim3D",
+  "visual": {"model": "SS_GunHeavy", "sound": {"shot": "IS_Shot_Heavy", "turn": "IS_Turret_Turn", "reload": "IS_Reload"}},
+  "like": "Gun_UraniumSlugTurret",
+  "body": "Turret_UraniumSlug",
+  "bodyTimes": 4,
+  "box": [-2.55, -2.55, 0.0, 2.55, 3.0, 2.8],
+  "turnSpeed": 20,
+  "tiltSpeed": 10,
+  "recoil": 0.9,
+  "range": 220,
+  "speedTimes": 1,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, -1.4, 1.5],
+  "muzzles": [
+   [-0.62, -7.0, 0],
+   [0.62, -7.0, 0]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no armed ships", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ },
+ {
+  "defName": "SS_GunAuto",
+  "label": "twin autocannon",
+  "source": "Rim3D",
+  "visual": {"model": "SS_GunAuto", "sound": {"shot": "Shot_Autocannon"}},
+  "like": "Gun_AutocannonTurret",
+  "body": "Turret_Autocannon",
+  "bodyTimes": 2,
+  "box": [-1.22, -1.21, 0.0, 1.22, 1.25, 1.57],
+  "turnSpeed": 60,
+  "tiltSpeed": 45,
+  "recoil": 0.35,
+  "range": 140,
+  "speedTimes": 1,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, 0, 1.02],
+  "muzzles": [
+   [-0.3, -3.0, 0],
+   [0.3, -3.0, 0]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no armed ships", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ },
+ {
+  "defName": "SS_GunPoint",
+  "label": "point defence gun",
+  "source": "Rim3D",
+  "visual": {"model": "SS_GunPoint", "sound": {"shot": "AG_Shot_Minigun"}},
+  "like": "Gun_Minigun",
+  "body": "Turret_Mini",
+  "bodyTimes": 3,
+  "box": [-0.81, -0.8, 0.0, 0.81, 0.8, 2.22],
+  "turnSpeed": 150,
+  "tiltSpeed": 110,
+  "recoil": 0.02,
+  "range": 90,
+  "speedTimes": 1,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, 0, 1.0],
+  "muzzles": [
+   [0, -1.45, 0]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no armed ships", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ },
+ {
+  "defName": "SS_GunMissile",
+  "label": "missile rack",
+  "source": "Rim3D",
+  "visual": {"model": "SS_GunMissile", "sound": {"shot": "Shot_Rocket"}},
+  "like": "Gun_TripleRocketLauncher",
+  "body": "Turret_RocketswarmLauncher",
+  "bodyTimes": 2,
+  "box": [-1.39, -1.55, 0.0, 1.39, 1.38, 1.96],
+  "turnSpeed": 40,
+  "tiltSpeed": 30,
+  "recoil": 0,
+  "range": 200,
+  "speedTimes": 1,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, 0, 1.25],
+  "muzzles": [
+   [-0.735, -1.55, 0.385],
+   [-0.245, -1.55, 0.385],
+   [0.245, -1.55, 0.385],
+   [0.735, -1.55, 0.385],
+   [-0.735, -1.55, -0.145],
+   [-0.245, -1.55, -0.145],
+   [0.245, -1.55, -0.145],
+   [0.735, -1.55, -0.145]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no armed ships", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ }
+]

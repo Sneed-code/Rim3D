@@ -52,7 +52,8 @@ the hooks other tasks will use: lightning and short circuits (T3), the fire-star
    fires are visited in changes nothing.
 6. **Out.** A fire at size 0 is removed (`FireOut`, message "burnt out"). If it had burned two
    passes the cell is marked **burnt**; one that burned `floorBurnPasses` (10) on a flammable
-   floor takes the floor with it.
+   floor takes the floor with it. A floor counts as fuel, so under a fire of `floorBurnTicks` (7500,
+   3 game hours) it burns away while the fire still burns, as in RimWorld; else the fire never ended.
 
 **A room that gets too hot.** If a fire's room is at or above `autoIgniteC` (235, the wiki's
 number), every flammable cell in that room catches with `hotRoomIgniteChance` each pass, and a pawn
@@ -64,6 +65,17 @@ in it with `hotPawnIgniteChance`. This is how an indoor fire takes the whole roo
 up there). It fades after `burntFadeDays` (6, ours). The sim does nothing else with it yet: U14
 draws it, and later tasks can slow regrowth. Ash is the existing `Ash` filth (C17), cleaned by the
 Cleaning work type.
+
+**Going round a fire.** `Fire` keeps a layer of the cells that are alight and how many neighbours of each cell are
+(`FireLayer`, `Map::fireLayer`). In a path a cell that is alight costs 77 m more and one beside a fire 11.5 m more for each
+(RimWorld's path cost of 1000 and 150 ticks over the 13 of a step, unverified), so people go round when they can and through
+when there is no other way. Straightening a path counts the same. A search that was half done when a fire started or went out
+starts again.
+
+**Large fires bring rain** (the wiki's "Firewatcher"). `Fire::danger()` is half a point plus its size for every fire. From
+`fireDangerLimit` (90) on, weather with rain is `fireRainFactor` (15) times likelier, and the weather that is on lasts only
+`fireWeatherLength` (0.25) of its time (`ClimateRules`, looked at every ten minutes). Weather ordered for longer than its kind
+ever lasts stays. Rain is likely, not certain.
 
 ## Pawns on fire
 

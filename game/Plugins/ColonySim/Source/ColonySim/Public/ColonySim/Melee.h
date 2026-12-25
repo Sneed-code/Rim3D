@@ -253,6 +253,7 @@ struct MeleeRules {
     float defaultWeaponReach = 1.2f;  // a melee weapon not in weaponReach
     float shoulderBelowEye = 0.25f;   // the strike starts this far below the eyes
     float strikeDepth = 0.35f;        // and goes this far past the point it aims at
+    float reachUp = 1.7f;             // on the wing, over or under someone by more than this: out of reach (flight.md)
     float reachSlack = 0.1f;          // a swing starts at a target whose centre is this far beyond the reach (its front is in reach)
     float standGround = 1.5f;         // a fighter falling back stands and fights instead when an enemy is this far beyond its reach
     float closeIn = 0.2f;             // a charging fighter walks on until the target is this far inside its reach (0.7 m at least)
@@ -388,6 +389,9 @@ struct MeleeRules {
 
 class COLONY_API MeleeSystem {
 public:
+    // How far a blow of `attacker` drives `victim` back, against the same blow between equals: by their weights
+    // (SoulsRules pushWeightMost); 0 when the victim is too big for it to move.
+    float pushWeight(Entity attacker, Entity victim) const;
     MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, const DefDatabase& defs,
                 const GameTime& time, uint64_t seed);
     ~MeleeSystem();
@@ -523,6 +527,9 @@ public:
     // plus the part of a big target's body that sticks out towards it (a man's body is already counted), plus the step
     // forward its attack clips take before the blow.
     float engageDistance(Entity pawn, Entity target, bool fists = false) const;
+    // How far from its target its first light blow wants to land (docs/design/melee-feet.md "Room for the blow"): the
+    // fighter AI starts its blows from no nearer than that. 0 without a moveset.
+    float firstBlowRoom(Entity pawn) const;
     // The target's centre is within the pawn's engage distance (plus reachSlack).
     bool inReach(Entity pawn, Entity target, bool fists = false) const;
     // The farthest any target's centre can be and still be inReach (the biggest body any target may have): a crowd
@@ -537,6 +544,9 @@ public:
     // so (Brawler). Others only strike back at enemies in reach.
     bool charges(Entity pawn) const;
     int meleeSkill(Entity pawn) const;
+    // One full blow of what is in its hands (its hardest-hitting tool, its skill and strength in it), struck in passing rather
+    // than as a swing: a flyer's sweep (flight.md). False with nothing in its hands that strikes.
+    bool passingBlow(Entity pawn, DefId& type, float& power, float& penetration) const;
     // The melee AI tier of a computer-run person (aiTiers), or nullptr: none (tiers off, an animal, a machine, the player's).
     const MeleeAiTier* aiTier(Entity pawn) const;
     // Melee skill's factors (MeleeRules skillSpeedBySkill, skillDamageBySkill): >1 is faster or harder.
@@ -587,6 +597,8 @@ public:
     // Who the player's swing may be steered at without a lock (sneed 2026-11-20: "a non-friendly, even neutral"): Sim sets
     // it (another side, a visitor, a wild animal; not its own side, tame animals or prisoners). Unset: hostile ones.
     void setNotFriendly(std::function<bool(Entity, Entity)> notFriendly) { notFriendly_ = std::move(notFriendly); }
+    // Blows between these two are pulled before they kill (a bout in the arena, docs/design/arena.md).
+    void setPulled(std::function<bool(Entity attacker, Entity victim)> pulled) { pulled_ = std::move(pulled); }
     // Footwork (the fighter AI between swings, in reach of `target`): maybe a step round it, or back out of a blow it
     // can't stop. True if it moved. `reckless`: its side presses (moves less).
     bool footwork(Entity pawn, Entity target, bool reckless);
@@ -649,6 +661,7 @@ private:
     struct ToolSet {
         std::vector<Tool> tools;
         float reach = 0.0f;
+        float grownReach = 0.0f;         // metres more a grown animal's mouth reaches (`race.reach`), less while it is young
         std::vector<DefId> attackClips;  // MotionClips of its style that are short enough
         std::vector<DefId> lowAttackClips;  // the same for blows at a body on the ground (MeleeRules lowAttacks)
         int finisher = 0;                // 1 + its MeleeRules finishers index (0: none): its blow at a body on the ground
@@ -675,6 +688,8 @@ private:
     void soulsPushBack(Entity attacker, Melee& m, Entity victim);
     void soulsShoves();
     float soulsAdvanceRoom(Entity pawn, const Melee& m) const;
+    // How far apart two people's middles are when this pawn's blow under way lands well; 0 with no measured clip.
+    float soulsBlowRoom(Entity pawn, const Melee& m) const;
     float soulsWindupSeconds(Entity pawn, SoulsAttack kind, const MotionClip& clip) const;
     bool soulsLowTarget(Entity pawn, Entity target, bool player) const;
     bool soulsStart(Entity pawn, Entity target, bool player, SoulsAttack kind, bool hold, std::string* why);
@@ -696,6 +711,7 @@ private:
     bool soulsFightPair(Entity a, Entity b) const;
     float soulsFightRoomFor(Entity a, Entity b) const;
     float bodySizeOf(Entity pawn) const;
+    float bodyKg(Entity pawn) const;  // BodyMass.h
     bool humanlike(Entity pawn) const;
     const Tool* toolOf(Entity pawn, const Melee& m) const;
     // The weapon item a blow strikes with: the off-hand one for a dual wielder's off-hand blow, else the one in the hands.
@@ -737,6 +753,7 @@ private:
     std::vector<Event>* events_ = nullptr;
     std::function<bool(Entity, Entity)> hostile_;
     std::function<bool(Entity, Entity)> notFriendly_;
+    std::function<bool(Entity, Entity)> pulled_;
     uint64_t swings_ = 0;
     uint64_t hits_ = 0;
     uint64_t structureHits_ = 0;  // blows that hurt a building or a tree
@@ -745,6 +762,9 @@ private:
     uint64_t blocks_ = 0;
     uint64_t armBlocks_ = 0;
     uint64_t guardBreaks_ = 0;
+    // When each shield last pushed somebody (only for telling a new shove from the same one going on: not saved).
+    static constexpr int64_t kShoveApartSteps = 30;
+    std::unordered_map<Entity, int64_t> shoving_;
     uint64_t shieldPushes_ = 0;
     uint64_t fightPushes_ = 0;
     uint64_t ripostes_ = 0;

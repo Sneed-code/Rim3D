@@ -21,14 +21,14 @@ copies in `/mnt/project-files/city-specs/thalassa/concepts/`. Chat: "THALASSA Co
 
 ## The idea
 
-Thalassa fills a **drowned volcanic crater** about 4 km across on the coast. The crater floor is a lagoon (the Crown
+Thalassa fills a **drowned volcanic crater** about 4 km across on the coast. The crater floor is a lagoon (the Core
 Lagoon) joined to the sea by one channel with a storm gate. The Sleeper core lies under the **island** in the middle,
-so the Concord's palace stands there, alone, reached only by three bridges. The city climbs the crater walls in
+so Concord Governance stands there, alone, reached only by three bridges. The city climbs the crater walls in
 **three tiers**, and height is class:
 
 | Tier | Where | What | Who |
 |---|---|---|---|
-| **The Island** | lagoon centre, 600 m across | count's palace and throne dome, garrison, chapel of resonance, Sleeper vault, shield pylon, palace harbour | count, court, troopers |
+| **The Island** | lagoon centre, 600 m across | Concord Governance with its link hall, garrison, chapel of resonance, Sleeper vault, shield pylon, harbour | governor, staff, troopers |
 | **Undertier** | waterline, a 200 m band | stilt slums on the lagoon, boat docks, fish and night market terraces, the flooded oldest quarter | the poor, fishers, smugglers |
 | **Midtier** | the crater wall, a 300 m band of terraces | megablock arcologies cut into the slope, markets, paste works, workshops, schools, the Watch | most of the city |
 | **High Rim** | the crest, a 300 m band | guild towers, the Commons Hall on the Rim plaza, villas, envoys, the shuttle field on the north-east rim | guilds, rich, envoys |
@@ -48,7 +48,7 @@ so the Concord's palace stands there, alone, reached only by three bridges. The 
 | | A: coast districts | B: drowned caldera |
 |---|---|---|
 | Shape | sprawl along a coast, river and bay; districts side by side | a closed bowl; tiers one above the other |
-| Reads like | a real megacity map, many distinct neighbourhoods | one huge landmark: you always see the palace island and the whole bowl |
+| Reads like | a real megacity map, many distinct neighbourhoods | one huge landmark: you always see the island and the whole bowl |
 | Class | by district (Palatine, Highgarden vs Drowned Coast) | by height (Island and Rim vs Undertier) |
 | Game maps | 1 km tiles of mostly flat city, easy to build | steep terraces on most tiles: needs terrace building rules (retaining walls, stairs, ramps between levels) |
 | Defence | wall around the land side | the crater rim is the wall; the channel gate is the weak point |
@@ -56,4 +56,4 @@ so the Concord's palace stands there, alone, reached only by three bridges. The 
 | Work to build | as written in PR 712 | same kit plus a terrace kit (retaining walls, terraced plots, funicular, lift towers) and a slope-aware generator |
 
 Recommendation if sneed has no strong feeling: **A** for the playable city (flat tiles, closest to the Night City
-layout he asked for); B's idea of the island palace and the Needles could be borrowed into A.
+layout he asked for); B's idea of the governor's island and the Needles could be borrowed into A.

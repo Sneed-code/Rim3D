@@ -81,6 +81,9 @@ public:
 
     // Roof cells (thin, thick) and floors that fell, ever. Unreal redraws the roof when it goes up.
     uint64_t collapses() const { return collapses_; }
+    // Thick roofs a new map lost once its land was made (a road's cutting through a mountain): a loaded game makes the land
+    // again from the seed, so they are kept with the ones that fell.
+    void noteOpened(const std::vector<int>& cells) { fallenThick_.insert(fallenThick_.end(), cells.begin(), cells.end()); }
     // The thick roofs that fell, in order (Map::index of the cell).
     const std::vector<int>& fallenThick() const { return fallenThick_; }
 

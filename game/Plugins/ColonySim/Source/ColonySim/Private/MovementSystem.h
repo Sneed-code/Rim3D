@@ -36,6 +36,8 @@ public:
     // Fast walkers and joggers walk faster, slowpokes slower (docs/design/traits.md).
     void setTraits(const TraitBook* traits) { traits_ = traits; }
     // A load slows walking: the factor for a pawn, 1 if none set.
+    // Who walks at full pace in the dark besides those born to it (the dark vision talent).
+    void setDarkSight(std::function<bool(Entity)> sight) { darkSight_ = std::move(sight); }
     void setSpeedFactor(std::function<float(Entity)> factor) { speedFactor_ = std::move(factor); }
     // Rain, snow and the rest slow a pawn under the open sky (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
@@ -48,6 +50,27 @@ public:
     // A body lying on the ground that is solid to walk into (a machine's wreck: sneed 2026-12-07, "I can still walk inside
     // mech corpses"): its radius, metres; 0 for one that is stepped over (people, animals). None if not set.
     void setSolidBody(std::function<float(Entity)> radius) { solidBody_ = std::move(radius); }
+    // Living bodies too big to walk through (the nest's queen, docs/design/insect-lair.md): round posts everybody but
+    // `owner` slides round. Asked once a step, adds to the list; none if not set.
+    struct BodyPost {
+        Entity owner = kNoEntity;
+        float x = 0.0f, y = 0.0f, radius = 0.0f;
+        int level = 0;
+    };
+    void setBigBodies(std::function<void(std::vector<BodyPost>&)> posts) { bigBodies_ = std::move(posts); }
+    // How far a big body reaches from its middle: `ahead` (and behind) and to the `side`, metres; both 0 for one that is
+    // person-sized (a person, a sheep), which keeps the usual room. Two big ones never walk into each other, whichever way
+    // they face (docs/design/insect-lair.md "No insect stands in another").
+    struct BodySpan {
+        float ahead = 0.0f, side = 0.0f;
+    };
+    void setFootprint(std::function<BodySpan(Entity)> footprint) { footprint_ = std::move(footprint); }
+    // A pawn on a mount goes at the mount's pace (Riding.h movePace: metres a step, 0 stays, below 0 on foot), and gathers
+    // and loses speed no faster than `accel` metres a step, each step; none rides if not set.
+    void setRiding(std::function<float(Entity)> pace, float accel) {
+        ridePace_ = std::move(pace);
+        rideAccel_ = accel;
+    }
     void step(entt::registry& registry, Map& map);
 
     // Pawns whose walk was held up by other pawns this step, for the stats simrun prints.
@@ -70,11 +93,17 @@ private:
         float newVx = 0.0f;
         float newVy = 0.0f;
         int bucket = 0;
+        BodySpan body;        // a big body's, else 0
+        float faceX = 1.0f;   // the way a big body faces
+        float faceY = 0.0f;
         bool climbed = false;  // came to the end of stairs or a ladder this step: stands at `to`
         float toX = 0.0f;
         float toY = 0.0f;
         int toLevel = 0;
     };
+
+    static float bodyTowards(const Agent& a, float dx, float dy);
+    static float pairReach(const Agent& a, const Agent& b);
 
     std::vector<Agent> agents_;
     std::vector<int> bucketHead_;  // first agent index in each bucket, or -1
@@ -84,6 +113,7 @@ private:
     DoorNumbers doors_;
     const Lights* lights_ = nullptr;
     const TraitBook* traits_ = nullptr;
+    std::function<bool(Entity)> darkSight_;
     std::function<float(Entity)> speedFactor_;
     const Weather* weather_ = nullptr;
     std::function<int(Entity)> doorSpeed_;
@@ -91,6 +121,11 @@ private:
     void requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map);
     std::function<float(Entity)> bodyHeight_;
     std::function<float(Entity)> solidBody_;
+    std::function<void(std::vector<BodyPost>&)> bigBodies_;
+    std::function<BodySpan(Entity)> footprint_;
+    std::vector<BodyPost> bodyPosts_;  // this step's
+    std::function<float(Entity)> ridePace_;
+    float rideAccel_ = 0.02f;
     std::vector<Entity> doorRequests_;  // doors a pawn is in, waiting at or about to walk into this step
 };
 

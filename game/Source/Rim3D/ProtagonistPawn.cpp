@@ -1,5 +1,6 @@
 #include "ProtagonistPawn.h"
 #include "GroundMarkerSubsystem.h"
+#include "AbilitySubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
@@ -18,12 +19,15 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "ShooterFeelSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Gait.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Snapshot.h"
@@ -80,6 +84,10 @@ namespace
 	constexpr float ProtagonistReconcileDistance = 1.0f;
 	// The camera never goes lower than this above the ground (cm).
 	constexpr double ProtagonistMinCameraHeight = 30.0;
+	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
+	constexpr float ProtagonistStarshipArm = 26.0f;
+	constexpr float ProtagonistGliderArm = 2.1f;     // times the usual distance behind somebody under a glider
+	constexpr double ProtagonistStarshipLift = 900.0;
 	// First person: how far in front of the head the camera sits (cm).
 	constexpr double ProtagonistEyeForward = 12.0;
 	// Third person looks at a point this far above the feet (cm).
@@ -263,7 +271,7 @@ bool AProtagonistPawn::Jump()
 	// none in the middle of a vault or a climb. The sim spends it when the JumpCommand this sets up reaches it.
 	if (const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing))
 	{
-		if (View->traverse.kind != colony::TraverseKind::None || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
+		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
 		{
 			return false;
 		}
@@ -332,7 +340,7 @@ bool AProtagonistPawn::TryJet()
 	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const ASimPawnActor* Actor = Pawns && Thing != colony::kNoEntity ? Pawns->FindPawn(Thing) : nullptr;
 	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
-	if (!Actor || !View || View->jumpPackFuel <= 0.0f || View->riding != 0 || Bridge->GetSpeed() == 0)
+	if (!Actor || !View || View->jumpPackFuel <= 0.0f || RideDraw::Rides(*View) || Bridge->GetSpeed() == 0)
 	{
 		return false;
 	}
@@ -361,7 +369,7 @@ void AProtagonistPawn::TickJetAim()
 	const USimSubsystem* Bridge = GetBridge();
 	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
 	APlayerController* PC = GetPlayerController();
-	if (!View || !PC || View->jumpPackFuel <= 0.0f || View->riding != 0 || View->downed || View->dead)
+	if (!View || !PC || View->jumpPackFuel <= 0.0f || RideDraw::Rides(*View) || View->downed || View->dead)
 	{
 		StopJetAim();
 		return;
@@ -398,6 +406,79 @@ bool AProtagonistPawn::TakeJetRequest(FVector2D& OutTarget)
 	return bOut;
 }
 
+namespace
+{
+	/** Held shorter than this the jump key is a tap (the usual jump); the charge is full this much later (real seconds). */
+	constexpr float ProtagonistJumpTap = 0.16f;
+	constexpr float ProtagonistJumpFull = 0.45f;
+}
+
+float AProtagonistPawn::GetJumpCharge() const
+{
+	return JumpHeld < ProtagonistJumpTap ? -1.0f : FMath::Clamp((JumpHeld - ProtagonistJumpTap) / ProtagonistJumpFull, 0.0f, 1.0f);
+}
+
+void AProtagonistPawn::TickJumpKey(const APlayerController* PC, float DeltaTime)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!PC || !Bridge || !Bridge->GetSim() || Rim3DKeys::AreGameKeysBlocked() || Bridge->GetSpeed() == 0)
+	{
+		JumpHeld = -1.0f;
+		return;
+	}
+	if (JumpHeld < 0.0f)
+	{
+		if (!Rim3DKeys::WasPressed(PC, ERim3DAction::Jump))
+		{
+			return;
+		}
+		bool bCanCharge = false;
+		for (const colony::TalentView& Talents : Bridge->GetCurrentSnapshot().talents)
+		{
+			bCanCharge = bCanCharge || (Talents.pawn == Thing && Talents.chargedJump > 1.0f);
+		}
+		if (!bCanCharge)
+		{
+			Jump();  // nothing to charge: up at the press, as ever
+			return;
+		}
+		JumpHeld = 0.0f;
+	}
+	if (Rim3DKeys::IsDown(PC, ERim3DAction::Jump))
+	{
+		JumpHeld += DeltaTime;
+		return;
+	}
+	const float Charge = GetJumpCharge();
+	JumpHeld = -1.0f;
+	if (Charge < 0.0f)
+	{
+		Jump();
+		return;
+	}
+	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing);
+	if (!View || View->traverse.kind != colony::TraverseKind::None || View->gliding.on || bClimbing || bSimLed)
+	{
+		return;
+	}
+	const double YawRad = FMath::DegreesToRadians(static_cast<double>(Yaw));
+	const bool bOnTheMove = Velocity.SizeSquared() > 0.25;
+	bLeapWanted = true;
+	LeapCharge = FMath::Max(0.05f, Charge);
+	LeapWay = bOnTheMove ? Velocity.GetSafeNormal() : FVector2D(FMath::Cos(YawRad), FMath::Sin(YawRad));
+	LeapSpeed = bOnTheMove ? static_cast<float>(Velocity.Size()) : 0.0f;
+}
+
+bool AProtagonistPawn::TakeLeapRequest(float& OutCharge, FVector2D& OutWay, float& OutSpeed)
+{
+	const bool bOut = bLeapWanted;
+	OutCharge = LeapCharge;
+	OutWay = LeapWay;
+	OutSpeed = LeapSpeed;
+	bLeapWanted = false;
+	return bOut;
+}
+
 bool AProtagonistPawn::TakeJumpRequest()
 {
 	const bool bOut = bJumpWanted;
@@ -424,6 +505,8 @@ void AProtagonistPawn::Begin(colony::Entity InThing, const FVector2D& SimPositio
 	ClimbWait = 0.0f;
 	bPerched = false;
 	bJumpWanted = false;
+	bLeapWanted = false;
+	JumpHeld = -1.0f;
 	PushIntent = FVector2D::ZeroVector;
 	Velocity = FVector2D::ZeroVector;
 	CruiseSpeed = InCruiseSpeed > 0.1f ? InCruiseSpeed : 4.6f;
@@ -528,10 +611,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 				bCrouched = false;
 			}
 		}
-		if (!bUnstucking && WasPressed(PC, ERim3DAction::Jump))
-		{
-			Jump();
-		}
+		TickJumpKey(bUnstucking ? nullptr : PC, DeltaTime);
 		// K (sneed 2026-12-03: "I can't get my jet pack to work, T just makes me roll"): a jump pack burst to the crosshair,
 		// from the ground or in the air. Shift+K is the gun range's kestrel, not a burst.
 		if (!bUnstucking && WasPressed(PC, ERim3DAction::JetPack) && !PC->IsInputKeyDown(EKeys::LeftShift) && !PC->IsInputKeyDown(EKeys::RightShift))
@@ -745,7 +825,8 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 	{
 		// Ground and slope slow the walk the way they slow every pawn (the sim's own numbers).
 		const float Factor = colony::walkSpeedFactor(Map, static_cast<float>(Position.X), static_cast<float>(Position.Y),
-			static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y));
+			static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y)) *
+			colony::footingSpeedFactor(Map, static_cast<float>(Position.X), static_cast<float>(Position.Y), static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y));
 		// ... and so do load, worn weight and hunger (a starving colonist walks at 75%): the sim's own factor.
 		const colony::ThingView* Self = Bridge->GetCurrentSnapshot().find(Thing);
 		const float SimFactor = Self ? FMath::Clamp(Self->moveFactor, 0.05f, 2.0f) : 1.0f;
@@ -926,6 +1007,11 @@ void AProtagonistPawn::Zoom(float Notches)
 		{
 			return;
 		}
+		// Something held with the mind: the wheel brings it nearer or sends it off (docs/design/abilities.md).
+		if (UAbilitySubsystem* Abilities = World->GetSubsystem<UAbilitySubsystem>(); Abilities && Abilities->HandleWheel(Notches))
+		{
+			return;
+		}
 	}
 	ArmLength = FMath::Clamp(ArmLength * FMath::Pow(ProtagonistZoomPerNotch, Notches), kMinArm, kMaxArm);
 }
@@ -1087,6 +1173,10 @@ void AProtagonistPawn::UpdateCamera()
 		// Aimed (over the shoulder): the camera comes in close behind and to the right of the colonist.
 		const FVector Pivot = SmoothFeet + FVector(0.0, 0.0, ProtagonistPivotHeight * BodyScale);
 		EffectiveArm = FMath::Lerp(ArmLength, FMath::Min(ArmLength, ProtagonistAimArm), Blend) * FMath::Lerp(1.0f, ProtagonistExecuteArmShare, ExecBlend);
+		// Under a glider (docs/design/gliders.md): further back, so the wing overhead is in the view.
+		const USimPawnSubsystem* GlidePawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+		const ASimPawnActor* GlideActor = GlidePawns && Thing != colony::kNoEntity ? GlidePawns->FindPawn(Thing) : nullptr;
+		EffectiveArm *= FMath::Lerp(1.0f, ProtagonistGliderArm, FMath::SmoothStep(0.0f, 1.0f, GlideActor ? GlideActor->GetGliderWeight() : 0.0f));
 		const FVector Right = FRotator(0.0, Yaw, 0.0).RotateVector(FVector::RightVector);
 		// A gun may ask for its own shoulder offset (guns.json "aimCamera": the rocket launcher sits in front of the
 		// usual one); it eases over when the gun changes.
@@ -1111,10 +1201,45 @@ void AProtagonistPawn::UpdateCamera()
 		LockShoulderNow = FMath::FInterpTo(LockShoulderNow, WantShoulder, CameraDelta, ProtagonistMeleeLockShoulderEase);
 		Location = Pivot - Look.Vector() * EffectiveArm + Right * (AimCameraNow.X * Blend + LockShoulderNow * (1.0f - Blend)) +
 			FVector(0.0, 0.0, AimCameraNow.Y * BodyScale * Blend);
+		// Flying the starship: behind and above the whole hull, the wheel's zoom as it is (docs/design/starship.md).
+		FVector ShipMiddle;
+		if (const UStarshipSubsystem* Starship = GetWorld() ? GetWorld()->GetSubsystem<UStarshipSubsystem>() : nullptr;
+			Starship && Starship->GetPilotView(Thing, ShipMiddle))
+		{
+			EffectiveArm = ArmLength * ProtagonistStarshipArm;
+			Location = ShipMiddle + FVector(0.0, 0.0, ProtagonistStarshipLift) - Look.Vector() * EffectiveArm;
+		}
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();
-		if ((Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height()) ||
+		// In the insect lair (docs/design/insect-lair.md) the camera comes in as far as the walls and the ceiling leave it room.
+		const FVector PivotM = (Pivot - Bridge->GetWorldOrigin()) / 100.0;
+		const auto InLair = [&Map](const FVector& P)
+		{
+			const float X = static_cast<float>(P.X);
+			const float Y = static_cast<float>(P.Y);
+			const colony::InsectLair& Lair = Map.lair();
+			return Lair.in(X, Y) > 0.3f && Lair.pastSeam(X, Y) > -0.5f && P.Z < Lair.ceilingAt(X, Y) - 0.2f && P.Z > Lair.floorAt(X, Y) - 0.5f;
+		};
+		if (Map.hasDeepLevel() && InLair(PivotM))
+		{
+			FVector Free = Pivot;
+			for (int32 Step = 1; Step <= 24; ++Step)
+			{
+				const FVector At = FMath::Lerp(Pivot, Location, Step / 24.0);
+				const FVector AtM = (At - Bridge->GetWorldOrigin()) / 100.0;
+				if (Map.lair().pastSeam(static_cast<float>(AtM.X), static_cast<float>(AtM.Y)) > -0.5f && !InLair(AtM))
+				{
+					break;
+				}
+				Free = At;
+			}
+			Location = Free;
+			const float X = static_cast<float>((Location.X - Bridge->GetWorldOrigin().X) / 100.0);
+			const float Y = static_cast<float>((Location.Y - Bridge->GetWorldOrigin().Y) / 100.0);
+			Location.Z = FMath::Max(Location.Z, Bridge->GetWorldOrigin().Z + Map.lair().floorAt(X, Y) * 100.0 + ProtagonistMinCameraHeight);
+		}
+		else if ((Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height()) ||
 			Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))  // the land past the edge (outland.md)
 		{
 			const double GroundZ = Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;

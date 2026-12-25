@@ -3,6 +3,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Facilities.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Protagonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
@@ -17,6 +18,7 @@
 #include "ColonySim/Mood.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Outland.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Rooms.h"
@@ -263,6 +265,9 @@ void MentalBreakSystem::natural(Entity pawn, int64_t now, Rng& rng) {
         !eligible(pawn)) {
         return;
     }
+    if (reg.all_of<Slave>(pawn) && !slavesBreak_) {
+        return;  // a slave's mood breaks nothing; overseers keep it in check instead (docs/design/overseeing.md)
+    }
     const MentalBreaker* history = reg.try_get<MentalBreaker>(pawn);
     if (history != nullptr && history->lastEnded >= 0 && now - history->lastEnded < rules_.minSecondsBetween) {
         return;
@@ -476,6 +481,12 @@ void MentalBreakSystem::tick(Entity pawn, MentalBreaker& b, int64_t now, Rng& rn
     if (fire_ != nullptr && reg.all_of<Burning>(pawn) && fire_->panicStep(pawn, time_.steps)) {
         stopWalk(pawn, b);
         b.target = kNoEntity;
+    } else if (const Position& at = reg.get<Position>(pawn); OutlandSystem::offMap(map_, at.x, at.y)) {
+        // Out past the map's edge it finds no way anywhere: it walks home first (Outland.cpp), and the break goes on there.
+        // It used to stand out there for hours, sick or hurt (soak, home map 500 seed 515 day 2).
+        if (b.walk != 0) {
+            stopWalk(pawn, b);
+        }
     } else switch (b.state) {
         case BreakState::Wander: tickWander(pawn, b, now, rng); break;
         case BreakState::HideInRoom: tickHide(pawn, b, now, rng); break;

@@ -1,0 +1,39 @@
+[
+  {
+    "defName": "WireRules",
+    "source": "ours (sneed, 2026-12-23; docs/design/power-wires.md): RimWorld has no hanging wires",
+    "material": "Copper",
+    "minClearM": 2.4,
+    "roadClearM": 4.5,
+    "touchM": 0.2,
+    "copperPerM": 0.25,
+    "hitPoints": 20,
+    "hitRadiusM": 0.1,
+    "insulatorRadiusM": 0.18,
+    "machineSpanM": 14,
+    "machinePull": 45,
+    "machineWires": 4,
+    "wallWires": 2,
+    "mastTopM": 3.3,
+    "wallMastM": 1.8,
+    "climbPerStep": 0.017,
+    "reachM": 1.65,
+    "workSteps": 300,
+    "shockDamage": 9,
+    "shockDamageWet": 15,
+    "shockReachM": 0.6,
+    "waterReach": 4,
+    "stunSteps": 75,
+    "throwSpeed": 3.5,
+    "throwUp": 2.0,
+    "shockEverySteps": 90,
+    "sparkFireChance": 0.02,
+    "burnPerSecond": 1.0,
+    "fireReachM": 3.0,
+    "refund": 0.5,
+    "coilSteps": 2500,
+    "ours": [
+      "everything"
+    ]
+  }
+]

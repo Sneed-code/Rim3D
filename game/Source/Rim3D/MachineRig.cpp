@@ -118,6 +118,85 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 			}
 		}
 	}
+	for (const bool bArms : {false, true})
+	{
+		const TArray<TSharedPtr<FJsonValue>>* LegList = nullptr;
+		if (!Json.TryGetArrayField(bArms ? TEXT("arms") : TEXT("legs"), LegList))
+		{
+			continue;
+		}
+		for (const TSharedPtr<FJsonValue>& Value : *LegList)
+		{
+			const TSharedPtr<FJsonObject> LegJson = Value->AsObject();
+			const TArray<TSharedPtr<FJsonValue>>* Bones = nullptr;
+			const TArray<TSharedPtr<FJsonValue>>* Tip = nullptr;
+			if (!LegJson.IsValid() || !LegJson->TryGetArrayField(TEXT("bones"), Bones) || !LegJson->TryGetArrayField(TEXT("tip"), Tip) || (Tip->Num() != 2 && Tip->Num() != 3))
+			{
+				continue;
+			}
+			FSimLegChain One;
+			for (const TSharedPtr<FJsonValue>& Bone : *Bones)
+			{
+				One.Bones.Add(FName(*Bone->AsString()));
+			}
+			One.bTipBody = Tip->Num() == 3;
+			if (One.bTipBody)
+			{
+				One.TipBody = FVector((*Tip)[0]->AsNumber(), (*Tip)[1]->AsNumber(), (*Tip)[2]->AsNumber());
+			}
+			else
+			{
+				One.Tip = FVector2D((*Tip)[0]->AsNumber(), (*Tip)[1]->AsNumber());
+			}
+			const TArray<TSharedPtr<FJsonValue>>* Fingers = nullptr;
+			if (LegJson->TryGetArrayField(TEXT("fingers"), Fingers))
+			{
+				for (const TSharedPtr<FJsonValue>& Finger : *Fingers)
+				{
+					const TArray<TSharedPtr<FJsonValue>>& Two = Finger->AsArray();
+					if (Two.Num() == 2)
+					{
+						One.Fingers.Emplace(FName(*Two[0]->AsString()), FName(*Two[1]->AsString()));
+					}
+				}
+			}
+			(bArms ? Arms : Legs).Add(MoveTemp(One));
+		}
+	}
+	const auto ReadNumbers = [](const FJsonObject& From, const TCHAR* Key, TArray<TPair<FName, float>>& Out)
+	{
+		const TSharedPtr<FJsonObject>* Numbers = nullptr;
+		if (From.TryGetObjectField(Key, Numbers) && Numbers && Numbers->IsValid())
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Numbers)->Values)
+			{
+				Out.Emplace(FName(*Pair.Key), static_cast<float>(Pair.Value->AsNumber()));
+			}
+		}
+	};
+	ReadNumbers(Json, TEXT("gait"), LegCarry.Gait);
+	const TSharedPtr<FJsonObject>* CarryJson = nullptr;
+	if (Json.TryGetObjectField(TEXT("carry"), CarryJson) && CarryJson && CarryJson->IsValid())
+	{
+		ReadNumbers(**CarryJson, TEXT("bow"), LegCarry.Bow);
+		ReadNumbers(**CarryJson, TEXT("throw"), LegCarry.Throw);
+		FString Bone;
+		double Number = 0.0;
+		LegCarry.NeckFrom = (*CarryJson)->TryGetStringField(TEXT("neckFrom"), Bone) ? FName(*Bone) : NAME_None;
+		LegCarry.NeckTo = (*CarryJson)->TryGetStringField(TEXT("neckTo"), Bone) ? FName(*Bone) : NAME_None;
+		LegCarry.NeckRoom = (*CarryJson)->TryGetNumberField(TEXT("neckRoom"), Number) ? static_cast<float>(Number) : 0.0f;
+		LegCarry.FingerDeg.X = (*CarryJson)->TryGetNumberField(TEXT("fingerNear"), Number) ? Number : 0.0;
+		LegCarry.FingerDeg.Y = (*CarryJson)->TryGetNumberField(TEXT("fingerFar"), Number) ? Number : 0.0;
+		LegCarry.BlendSeconds = (*CarryJson)->TryGetNumberField(TEXT("blendSeconds"), Number) ? static_cast<float>(Number) : 0.0f;
+		LegCarry.TurnDeg = (*CarryJson)->TryGetNumberField(TEXT("turnDeg"), Number) ? static_cast<float>(Number) : 0.0f;
+		LegCarry.bFlesh = (*CarryJson)->HasField(TEXT("flesh"));
+		const TArray<TSharedPtr<FJsonValue>>* Flesh = nullptr;
+		if ((*CarryJson)->TryGetArrayField(TEXT("flesh"), Flesh) && Flesh && Flesh->Num() >= 3)
+		{
+			LegCarry.Skin = FLinearColor(static_cast<float>((*Flesh)[0]->AsNumber()), static_cast<float>((*Flesh)[1]->AsNumber()), static_cast<float>((*Flesh)[2]->AsNumber()));
+		}
+		LegCarry.bClimbs = (*CarryJson)->HasField(TEXT("climbs"));
+	}
 	const TSharedPtr<FJsonObject>* SeverJson = nullptr;
 	if (Json.TryGetObjectField(TEXT("sever"), SeverJson) && SeverJson && SeverJson->IsValid())
 	{

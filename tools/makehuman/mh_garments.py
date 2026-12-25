@@ -22,12 +22,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import fit_keys  # noqa: E402
+import mh_kin  # noqa: E402
 from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 
 # Creator morphs that do not change a garment's shape.
 SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital")
+# A race's ears and its bare hands and feet (off under gloves and shoes): only its head (collars) and body reach the clothes.
+SKIP_RACE = ("Ears", "Hands", "Feet")
 # Settings that only matter for the body's own export (and cost time).
-BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "skin_normal_strength", "save_blend")
+BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "smooth_outline", "skin_normal_strength", "save_blend")
 
 
 def garments_for(base, spec):
@@ -35,11 +38,18 @@ def garments_for(base, spec):
     for g in spec["garments"]:
         if g.get("bases") and base not in g["bases"]:
             continue  # a women's or men's cut
-        mhclo = g["mhclo"]
+        mhclo = g.get("mhclo")
         if isinstance(mhclo, dict):
             mhclo = mhclo.get(base)
         if mhclo:
             out.append({"name": g["name"], "mhclo": mhclo})
+        elif g.get("rule"):
+            # Made on the body by a rule of ours (the harpies' scraps: tools/harpy/scraps.py) instead of fitted to it.
+            sheets = {k: os.path.join(REPO, v) for k, v in g.get("sheets", {}).items()}
+            if all(os.path.isfile(f) for f in sheets.values()):
+                out.append({"name": g["name"], "rule": os.path.join(REPO, g["rule"]), "sheets": sheets})
+            else:
+                print("garments: no sheets for", g["name"], sheets)
     return out
 
 
@@ -50,7 +60,8 @@ def limbs_config():
     spec = json.load(open(os.path.join(REPO, "assets", "makehuman_limbs.json"), encoding="utf-8"))
     limbs, ref_glb = [], ""
     for limb in spec["limbs"]:
-        folder = os.path.join(codex, limb["folder"])
+        # "path": a model of ours in this repo's own folders instead of the Codex one (the harpy's leg).
+        folder = os.path.join(REPO, limb["path"]) if limb.get("path") else os.path.join(codex, limb["folder"])
         glb = os.path.join(folder, limb["folder"] + "_Worn.glb")
         if not os.path.isfile(glb):
             print("limbs: not made yet", glb)
@@ -171,7 +182,7 @@ def main():
         morphs = {}
         todo = []
         for morph, change in ({} if cover_only else base["morphs"]).items():
-            if morph.startswith(SKIP_PREFIXES):
+            if morph.startswith(SKIP_PREFIXES) or (morph.startswith("Race") and morph.endswith(SKIP_RACE)):
                 continue
             variant = merge(cfg, change)
             variant["out"] = os.path.join(work, morph, morph + ".fbx")
@@ -188,8 +199,19 @@ def main():
             print("cover of", name, "in", garments_dir)
             continue
 
+        cfg["kin_files"] = mh_kin.files(name)
+        if not cfg["kin_files"]:
+            cfg.pop("kin_files")
+
         def fit(cfg=cfg, todo=todo, morphs=morphs, work=work, name=name):
-            run_many([it + (None, cfg["garments_out"]) for it in todo])
+            runs = list(todo)
+            if cfg.get("kin_files"):
+                plain = dict(cfg, dump_vertices=os.path.join(work, "_plain.npz"), out=os.path.join(work, "_plain", "_plain.fbx"),
+                             garments_out=os.path.join(work, "_plain", "Garments"))
+                runs.append((plain, work, "_plain"))
+            run_many([it + (None, cfg["garments_out"]) for it in runs])
+            if cfg.get("kin_files"):      # the animal kin's heads and chests (docs/design/kin.md)
+                morphs = mh_kin.add_worn(os.path.join(work, "_plain.npz"), morphs, name, os.path.join(work, "_kin"))
             cfg["morphs"] = morphs
             run(cfg, work, name, None, cfg["garments_out"])
             print("garments of", name, "in", cfg["garments_out"], "morphs:", ", ".join(morphs))

@@ -29,6 +29,8 @@ class PackFilesTest(unittest.TestCase):
         prep = {"A": dict(kind="gun"), "Tool": {"kind": "item", "from": "Set"}, "Fx": dict(kind="fx"), "Gone": dict(kind="item"),
                 "Boom": dict(kind="fx"), "Old": dict(kind="item", file="Old_New.glb")}
         self.assertEqual([n for n, _ in pack_files.models(prep, self.codex)], ["Boom", "Gone", "Old"])
+        given = "9\tassets/raw/codex/Gone/Gone_Game.fbx\ttools\n"  # its finished files are handed over instead
+        self.assertEqual([n for n, _ in pack_files.models(prep, self.codex, given)], ["Boom", "Old"])
 
     def test_raw_folders(self):
         self.put("Codex/Here/a.glb")
@@ -36,6 +38,7 @@ class PackFilesTest(unittest.TestCase):
         (self.root / "assets/raw/empty").mkdir()
         steps = [dict(name="a", raw=["{codex}/Here", "{codex}/Gone", "{codex}", "assets/raw/kin", "assets/raw/empty"]),
                  dict(name="b", makes=["assets/raw/birds/b.glb"]), dict(name="c", raw=["assets/raw/birds", "assets/raw/codex/B"]),
+                 dict(name="own", cacheDirs=["assets/raw/cave"], run=[dict(blender=["assets/raw/cave/scans"])]),  # it fetches those itself
                  dict(name="d", run=[dict(commandlet="D", args=["-maps={codex}/Maps", "-nullrhi"])])]
         self.assertEqual(pack_files.rawFolders(steps, self.root, self.codex), [("a", "{codex}/Gone"), ("a", "assets/raw/empty"),
                                                                              ("d", "{codex}/Maps")])

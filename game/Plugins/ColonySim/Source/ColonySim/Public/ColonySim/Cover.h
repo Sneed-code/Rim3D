@@ -3,6 +3,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Grid.h"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -85,6 +86,7 @@ struct Viewpoint {
     float y = 0.0f;
     int level = 0;
     Stance stance = Stance::Standing;
+    float lift = 0.0f;  // metres its feet are over the ground: on the wing (flight.md)
 
     static Viewpoint at(CellPos c, Stance stance = Stance::Standing) {
         return Viewpoint{static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level, stance};
@@ -139,7 +141,11 @@ public:
 
 private:
     void computeCell(int index);
-    bool cellBlocks(int x, int y, float heightA, float heightB) const;
+    bool cellBlocks(int x, int y, float heightA, float heightB, int level) const;
+    // Sight and cover on the floating tops (docs/design/sky-rocks.md), worked out when asked: few ever stand there.
+    bool skySight(const Viewpoint& from, const Viewpoint& to) const;
+    uint8_t skyCover(CellPos c, int dir) const;
+    std::array<uint8_t, kDir8Count> skyAround_{};
 
     const Map& map_;
     const Gas* gas_ = nullptr;

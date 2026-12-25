@@ -4,6 +4,7 @@
 #include "AssetToolsModule.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Texture2D.h"
+#include "Engine/Texture2DArray.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
 #include "IAssetTools.h"
@@ -17,6 +18,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureObject.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
@@ -68,7 +70,28 @@ namespace
 		"float2 uvV = P.xy / (TileGravel * 100.0);\n"
 		"float2 rockX = P.yz / (TileRock * 100.0);\n"
 		"float2 rockY = P.xz / (TileRock * 100.0);\n"
-		"float2 rockZ = P.xy / (TileRock * 100.0);\n");
+		"float2 rockZ = P.xy / (TileRock * 100.0);\n"
+		// Texture variants (assets/terrain_textures.json "variantPools"): the ground is cut into wobbly patches about
+		// VarPatch metres wide on two grids half a patch apart; each patch picks one set from its layer's pool (slot 0 is
+		// the layer's own texture, slot k is array slice Pool<Layer> + k - 1) and the two grids blend softly at the edges.
+		"float2 vq = P.xy / (VarPatch * 100.0);\n"
+		"vq += 0.35 * float2(sin(vq.y * 1.37 + 0.6), sin(vq.x * 1.11 + 2.1));\n"
+		"float2 vfa = frac(vq) * 2.0 - 1.0; float2 vfb = frac(vq + 0.5) * 2.0 - 1.0;\n"
+		"float vwa = pow(saturate((1.0 - abs(vfa.x)) * (1.0 - abs(vfa.y))), 2.0); float vwb = pow(saturate((1.0 - abs(vfb.x)) * (1.0 - abs(vfb.y))), 2.0);\n"
+		"vwa /= max(vwa + vwb, 1e-4); vwb = 1.0 - vwa;\n"
+		"float2 vca = floor(vq); float2 vcb = floor(vq + 0.5) + 0.5;\n"
+		"float4 vha = frac(sin(float4(dot(vca, float2(127.1, 311.7)), dot(vca, float2(269.5, 183.3)), dot(vca, float2(419.2, 371.9)), dot(vca, float2(91.7, 233.1)))) * 43758.5453);\n"
+		"float4 vhb = frac(sin(float4(dot(vcb, float2(127.1, 311.7)), dot(vcb, float2(269.5, 183.3)), dot(vcb, float2(419.2, 371.9)), dot(vcb, float2(91.7, 233.1)))) * 43758.5453);\n"
+		"float4 vCount = float4(PoolGrassN, PoolSandN, PoolGravelN, PoolRockN) * step(0.5, VarOn);\n"
+		"float4 vStart = float4(PoolGrass, PoolSand, PoolGravel, PoolRock) - 1.0;\n"
+		"float4 vsa = floor(vha * (vCount + 1.0)); float4 vsb = floor(vhb * (vCount + 1.0));\n"
+		// The rock's variant goes on along its strongest projection only (two samples, not six).
+		"float2 rockV = tw.x > tw.y && tw.x > tw.z ? rockX : (tw.y > tw.z ? rockY : rockZ);\n"
+		"#if PIXELSHADER\n"
+		"float4 vdG = float4(ddx(uvG), ddy(uvG)); float4 vdS = float4(ddx(uvS), ddy(uvS)); float4 vdV = float4(ddx(uvV), ddy(uvV)); float4 vdR = float4(ddx(rockV), ddy(rockV));\n"
+		"#else\n"
+		"float4 vdG = 0.0; float4 vdS = 0.0; float4 vdV = 0.0; float4 vdR = 0.0;\n"
+		"#endif\n");
 
 	// The wet muddy ground (docs/design/ground-surface.md), shared by both nodes after TerrCommon. GroundState holds one
 	// texel per map cell (R puddle fill, G wear, B the ground's own mud, A damp; written by UGroundSurfaceSubsystem). The
@@ -117,13 +140,25 @@ namespace
 		"  damp = gs.a * pOn;\n"
 		"}\n");
 
+	// A shader may use 16 samplers and the engine's own passes need some of them. The four layers keep their own; the mud,
+	// the water and the variant arrays share the world textures' wrapping sampler (Material.Wrap_WorldGroupSettings: the
+	// same texture group, so the same filtering), and the state and the height use the view's.
 	const TCHAR* const TerrColorCode = TEXT(
 		"float2 uvG2 = float2(uvG.x * 0.21 - uvG.y * 0.12, uvG.x * 0.12 + uvG.y * 0.21);\n"
 		"float3 grassC = lerp(Texture2DSample(GrassC, GrassCSampler, uvG).rgb, Texture2DSample(GrassC, GrassCSampler, uvG2).rgb, 0.4);\n"
-		"float3 land = grass * grassC\n"
-		"  + sand * Texture2DSample(SandC, SandCSampler, uvS).rgb\n"
-		"  + gravel * Texture2DSample(GravelC, GravelCSampler, uvV).rgb\n"
-		"  + rock * (tw.x * Texture2DSample(RockC, RockCSampler, rockX).rgb + tw.y * Texture2DSample(RockC, RockCSampler, rockY).rgb + tw.z * Texture2DSample(RockC, RockCSampler, rockZ).rgb);\n"
+		"float3 sandC = Texture2DSample(SandC, SandCSampler, uvS).rgb;\n"
+		"float3 gravelC = Texture2DSample(GravelC, GravelCSampler, uvV).rgb;\n"
+		"float3 rockC = tw.x * Texture2DSample(RockC, RockCSampler, rockX).rgb + tw.y * Texture2DSample(RockC, RockCSampler, rockY).rgb + tw.z * Texture2DSample(RockC, RockCSampler, rockZ).rgb;\n"
+		// Variant patches replace the layer's own texture where their slot is not 0 (see TerrCommon).
+		"#define TERR_VARC(base, uv, d, i) \\\n"
+		"  [branch] if (vsa[i] > 0.5) base += vwa * (VarC.SampleGrad(Material.Wrap_WorldGroupSettings, float3(uv, vStart[i] + vsa[i]), d.xy, d.zw).rgb - base); \\\n"
+		"  [branch] if (vsb[i] > 0.5) base += vwb * (VarC.SampleGrad(Material.Wrap_WorldGroupSettings, float3(uv, vStart[i] + vsb[i]), d.xy, d.zw).rgb - base);\n"
+		"[branch] if (grass > 0.01) { TERR_VARC(grassC, uvG, vdG, 0) }\n"
+		"[branch] if (sand > 0.01) { TERR_VARC(sandC, uvS, vdS, 1) }\n"
+		"[branch] if (gravel > 0.01) { TERR_VARC(gravelC, uvV, vdV, 2) }\n"
+		"[branch] if (rock > 0.01) { TERR_VARC(rockC, rockV, vdR, 3) }\n"
+		"#undef TERR_VARC\n"
+		"float3 land = grass * grassC + sand * sandC + gravel * gravelC + rock * rockC;\n"
 		// Big soft patches of lighter and darker, so a repeat of the texture does not show.
 		"float2 q = P.xy / 1100.0; float2 qi = floor(q); float2 qf = frac(q); qf = qf * qf * (3.0 - 2.0 * qf);\n"
 		"float h00 = frac(sin(dot(qi, float2(12.9898, 78.233))) * 43758.5453);\n"
@@ -138,7 +173,7 @@ namespace
 		// Mud: the scanned mud layer where the ground is mud or worn into a track, darker and glossier wet than other soil.
 		"[branch] if (mudMask > 0.001)\n"
 		"{\n"
-		"  float3 mudC = Texture2DSampleGrad(MudC, MudCSampler, uvMp, dM.xy, dM.zw).rgb * lerp(0.85, 1.1, patch);\n"
+		"  float3 mudC = Texture2DSampleGrad(MudC, Material.Wrap_WorldGroupSettings, uvMp, dM.xy, dM.zw).rgb * lerp(0.85, 1.1, patch);\n"
 		"  land = lerp(land, mudC, mudMask);\n"
 		"  rough = lerp(rough, RoughMud, mudMask);\n"
 		"}\n"
@@ -162,11 +197,23 @@ namespace
 		"float2 nRy = Texture2DSample(RockN, RockNSampler, rockY).xy * 2.0 - 1.0;\n"
 		"float2 nRz = Texture2DSample(RockN, RockNSampler, rockZ).xy * 2.0 - 1.0;\n"
 		// Each texture's bumps are added to the surface's own normal, along the directions its projection runs.
+		// Variant patches (see TerrCommon): the same slots as the colour, on the same blend.
+		"#define TERR_VARN(base, uv, d, i) \\\n"
+		"  [branch] if (vsa[i] > 0.5) base += vwa * ((VarN.SampleGrad(Material.Wrap_WorldGroupSettings, float3(uv, vStart[i] + vsa[i]), d.xy, d.zw).xy * 2.0 - 1.0) - base); \\\n"
+		"  [branch] if (vsb[i] > 0.5) base += vwb * ((VarN.SampleGrad(Material.Wrap_WorldGroupSettings, float3(uv, vStart[i] + vsb[i]), d.xy, d.zw).xy * 2.0 - 1.0) - base);\n"
+		"[branch] if (grass > 0.01) { TERR_VARN(nGrass, uvG, vdG, 0) }\n"
+		"[branch] if (sand > 0.01) { TERR_VARN(nSand, uvS, vdS, 1) }\n"
+		"[branch] if (gravel > 0.01) { TERR_VARN(nGravel, uvV, vdV, 2) }\n"
+		"[branch] if (rock > 0.01)\n"
+		"{\n"
+		"  if (tw.x > tw.y && tw.x > tw.z) { TERR_VARN(nRx, rockV, vdR, 3) } else if (tw.y > tw.z) { TERR_VARN(nRy, rockV, vdR, 3) } else { TERR_VARN(nRz, rockV, vdR, 3) }\n"
+		"}\n"
+		"#undef TERR_VARN\n"
 		"float3 bump = float3(grass * nGrass + sand * nSand + gravel * nGravel, 0.0);\n"
 		"bump += rock * (tw.x * float3(0.0, nRx.x, nRx.y) + tw.y * float3(nRy.x, 0.0, nRy.y) + tw.z * float3(nRz.x, nRz.y, 0.0));\n"
 		"[branch] if (mudMask > 0.001)\n"
 		"{\n"
-		"  float2 nMud = Texture2DSampleGrad(MudN, MudNSampler, uvMp, dM.xy, dM.zw).xy * 2.0 - 1.0;\n"
+		"  float2 nMud = Texture2DSampleGrad(MudN, Material.Wrap_WorldGroupSettings, uvMp, dM.xy, dM.zw).xy * 2.0 - 1.0;\n"
 		"  bump = lerp(bump, float3(nMud * MudBump, 0.0), mudMask);\n"
 		"}\n"
 		"bump *= (1.0 - water) * (1.0 - VCA) * (1.0 - puddle);\n"
@@ -187,8 +234,8 @@ namespace
 		"  }\n"
 		"  bump += float3(ring * 0.5 * puddle, 0.0);\n"
 		"}\n"
-		"float2 w1 = Texture2DSample(WaterN, WaterNSampler, P.xy / 260.0 + float2(0.013, 0.007) * T).xy * 2.0 - 1.0;\n"
-		"float2 w2 = Texture2DSample(WaterN, WaterNSampler, P.yx / 410.0 - float2(0.009, 0.011) * T).xy * 2.0 - 1.0;\n"
+		"float2 w1 = Texture2DSample(WaterN, Material.Wrap_WorldGroupSettings, P.xy / 260.0 + float2(0.013, 0.007) * T).xy * 2.0 - 1.0;\n"
+		"float2 w2 = Texture2DSample(WaterN, Material.Wrap_WorldGroupSettings, P.yx / 410.0 - float2(0.009, 0.011) * T).xy * 2.0 - 1.0;\n"
 		"bump += water * (1.0 - VCA) * float3((w1 + w2) * WaterRipple, 0.0);\n"
 		"return normalize(n + bump);\n");
 
@@ -337,7 +384,118 @@ namespace
 		return Texture;
 	}
 
-	UMaterial* TerrMakeMaster(const TSharedPtr<FJsonObject>& Root, const TMap<FString, UTexture2D*>& Textures)
+	/** The texture variants (assets/terrain_textures.json "variantPools"): one colour and one normal array, a range per layer. */
+	struct FTerrVariantPools
+	{
+		float Start[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // first slice of each layer's pool
+		float Count[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+		float PatchMetres = 18.0f;
+		UTexture2DArray* Color = nullptr;
+		UTexture2DArray* Normal = nullptr;
+	};
+
+	UTexture2DArray* TerrMakeArray(const FString& Name, const TArray<UTexture2D*>& Slices, bool bNormal)
+	{
+		UPackage* Package = CreatePackage(*(FString(TerrFolder) / TEXT("Textures") / Name));
+		UTexture2DArray* Array = NewObject<UTexture2DArray>(Package, *Name, RF_Public | RF_Standalone);
+		for (UTexture2D* Slice : Slices)
+		{
+			Array->SourceTextures.Add(Slice);
+		}
+		Array->LODGroup = bNormal ? TEXTUREGROUP_WorldNormalMap : TEXTUREGROUP_World;
+		Array->CompressionSettings = bNormal ? TC_Normalmap : TC_Default;
+		Array->SRGB = !bNormal;
+		Array->AddressX = TA_Wrap;
+		Array->AddressY = TA_Wrap;
+		if (!Array->CheckArrayTexturesCompatibility())
+		{
+			UE_LOG(LogTerrainMaterials, Error, TEXT("%s: the variant textures differ in size or format"), *Name);
+			return nullptr;
+		}
+		Array->UpdateSourceFromSourceTextures(true);
+		Array->PostEditChange();
+		FTextureCompilingManager::Get().FinishCompilation({Array});
+		return TerrSave(Array) ? Array : nullptr;
+	}
+
+	/**
+	 * Imports every downloaded set of the pools' variant groups (1024 x 1024 only, so they fit one array; the layer's
+	 * own texture is slot 0 and not in the array) and makes the two arrays. With none, one stand-in slice keeps the
+	 * material valid and the pools stay empty.
+	 */
+	FTerrVariantPools TerrMakeVariantPools(const TSharedPtr<FJsonObject>& Root, const TMap<FString, UTexture2D*>& BaseTextures)
+	{
+		FTerrVariantPools Pools;
+		TArray<UTexture2D*> Colors;
+		TArray<UTexture2D*> Normals;
+		const TSharedPtr<FJsonObject>* PoolJson = nullptr;
+		const TSharedPtr<FJsonObject>* GroupJson = nullptr;
+		const TSharedPtr<FJsonObject> Layers = Root->GetObjectField(TEXT("layers"));
+		if (Root->TryGetObjectField(TEXT("variantPools"), PoolJson) && Root->TryGetObjectField(TEXT("variantGroups"), GroupJson))
+		{
+			double Patch = Pools.PatchMetres;
+			(*PoolJson)->TryGetNumberField(TEXT("patchMetres"), Patch);
+			Pools.PatchMetres = static_cast<float>(Patch);
+			TSet<FString> Used;
+			for (int32 I = 0; I < 4; ++I)
+			{
+				Pools.Start[I] = static_cast<float>(Colors.Num());
+				const TArray<TSharedPtr<FJsonValue>>* Groups = nullptr;
+				if (!(*PoolJson)->TryGetArrayField(TerrLayers[I], Groups))
+				{
+					continue;
+				}
+				for (const TSharedPtr<FJsonValue>& Group : *Groups)
+				{
+					const TSharedPtr<FJsonObject>* GroupObject = nullptr;
+					const TArray<TSharedPtr<FJsonValue>>* Members = nullptr;
+					if (!(*GroupJson)->TryGetObjectField(Group->AsString(), GroupObject) || !(*GroupObject)->TryGetArrayField(TEXT("layers"), Members))
+					{
+						UE_LOG(LogTerrainMaterials, Warning, TEXT("variantPools: no group %s"), *Group->AsString());
+						continue;
+					}
+					for (const TSharedPtr<FJsonValue>& Member : *Members)
+					{
+						const FString Layer = Member->AsString();
+						const TSharedPtr<FJsonObject>* LayerJson = nullptr;
+						if (Used.Contains(Layer) || BaseTextures.Contains(Layer + TEXT("_color")) || !Layers->TryGetObjectField(Layer, LayerJson)
+							|| (*LayerJson)->GetStringField(TEXT("source")) == TEXT("asset"))
+						{
+							continue;
+						}
+						Used.Add(Layer);
+						UTexture2D* Color = TerrImportTexture(Layer, TEXT("color"), false);
+						UTexture2D* Normal = TerrImportTexture(Layer, TEXT("normal"), true);
+						if (!Color || !Normal || Color->Source.GetSizeX() != 1024 || Color->Source.GetSizeY() != 1024
+							|| Normal->Source.GetSizeX() != 1024 || Normal->Source.GetSizeY() != 1024)
+						{
+							UE_LOG(LogTerrainMaterials, Warning, TEXT("Variant %s left out (missing, or not 1024 x 1024)"), *Layer);
+							continue;
+						}
+						Colors.Add(Color);
+						Normals.Add(Normal);
+					}
+				}
+				Pools.Count[I] = static_cast<float>(Colors.Num()) - Pools.Start[I];
+			}
+		}
+		if (Colors.IsEmpty())
+		{
+			for (float& Count : Pools.Count)
+			{
+				Count = 0.0f;
+			}
+			Colors.Add(BaseTextures.FindRef(TEXT("sand_color")));
+			Normals.Add(BaseTextures.FindRef(TEXT("sand_normal")));
+		}
+		Pools.Color = TerrMakeArray(TEXT("T_TerrainVariants_C"), Colors, false);
+		Pools.Normal = TerrMakeArray(TEXT("T_TerrainVariants_N"), Normals, true);
+		UE_LOG(LogTerrainMaterials, Display, TEXT("Terrain variants: grass %d, sand %d, gravel %d, rock %d"),
+			static_cast<int32>(Pools.Count[0]), static_cast<int32>(Pools.Count[1]), static_cast<int32>(Pools.Count[2]), static_cast<int32>(Pools.Count[3]));
+		return Pools;
+	}
+
+	UMaterial* TerrMakeMaster(const TSharedPtr<FJsonObject>& Root, const TMap<FString, UTexture2D*>& Textures, const FTerrVariantPools& Pools)
 	{
 		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(TEXT("M_Terrain"), TerrFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
@@ -453,6 +611,25 @@ namespace
 		}
 		TerrInput(ColorNode, TEXT("MudC"), TerrTexture(Material, TEXT("MudColor"), false, 3460));
 		TerrInput(NormalNode, TEXT("MudN"), TerrTexture(Material, TEXT("MudNormal"), true, 3540));
+		// The texture variants: on/off, patch size, and each layer's range in the arrays.
+		BothGet(TEXT("VarOn"), 1.0, 2300);
+		BothGet(TEXT("VarPatch"), Pools.PatchMetres, 2360);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			BothGet(FString::Printf(TEXT("Pool%s"), TerrLayerNames[I]), Pools.Start[I], 2420 + I * 120);
+			BothGet(FString::Printf(TEXT("Pool%sN"), TerrLayerNames[I]), Pools.Count[I], 2480 + I * 120);
+		}
+		// Plain texture objects (not parameters): the arrays are the material's own, made fresh by every run.
+		const auto ArrayNode = [&](const TCHAR* Name, UTexture2DArray* Array, bool bNormal, int32 AtY)
+		{
+			auto* Node = Cast<UMaterialExpressionTextureObject>(TerrNode(Material, UMaterialExpressionTextureObject::StaticClass(), -1100, AtY));
+			Node->Desc = Name;
+			Node->Texture = Array;
+			Node->SamplerType = bNormal ? SAMPLERTYPE_Normal : SAMPLERTYPE_Color;
+			return Node;
+		};
+		TerrInput(ColorNode, TEXT("VarC"), ArrayNode(TEXT("VariantColor"), Pools.Color, false, 2900));
+		TerrInput(NormalNode, TEXT("VarN"), ArrayNode(TEXT("VariantNormal"), Pools.Normal, true, 3000));
 
 		// Colour and roughness only: the tint, the roughness numbers and water.
 		TerrInput(ColorNode, TEXT("VCR"), VertexColor, 1);
@@ -612,7 +789,13 @@ int32 UTerrainMaterialsCommandlet::Main(const FString& Params)
 			UE_LOG(LogTerrainMaterials, Warning, TEXT("Water normal %s not found; the water stays flat"), *WaterNormalPath);
 		}
 	}
-	UMaterial* Master = TerrMakeMaster(Root, Textures);
+	const FTerrVariantPools Pools = TerrMakeVariantPools(Root, Textures);
+	if (!Pools.Color || !Pools.Normal)
+	{
+		UE_LOG(LogTerrainMaterials, Error, TEXT("Could not make the terrain variant arrays"));
+		return 1;
+	}
+	UMaterial* Master = TerrMakeMaster(Root, Textures, Pools);
 	UMaterialInstanceConstant* Instance = Master ? TerrMakeInstance(Master, Root, Textures) : nullptr;
 	if (!Instance)
 	{

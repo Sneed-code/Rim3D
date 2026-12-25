@@ -26,7 +26,7 @@ wiki's recreation power), a duration range and a place.
 
 | Kind | Activities (building, gain factor) |
 | --- | --- |
-| Meditative (solitary relaxation) | walk, meditate (meditation spot), watch the clouds (day), gaze at the stars (night) |
+| Meditative (solitary relaxation) | walk, meditate (meditation spot), watch the clouds (day), gaze at the stars (night), work out, fish at the water's edge, strum a ukulele on any chair (the last three ours) |
 | Social | chat at a table, relax socially (any chair, beside the others) |
 | Dexterity | horseshoes (pin 1.0), billiards (table 1.3) |
 | Cerebral | chess (table 1.0), poker (table 1.3, 4 players) |
@@ -53,7 +53,12 @@ applies), `reach` (cells from the building a place may be).
   kinds of joy buildings: a pawn with only horseshoes plays them, gets less and less, then walks.
 
 - **Choosing** (`JobSystem::makeRecreationJob`): every activity of a kind the pawn is not bored of that it can do now, the most joy an
-  hour wins, the nearest on a tie, then the first by name. Nothing is random.
+  hour wins. On a tie a game at a building (the nearest), else whichever pastime the pawn fancies then (a hash of pawn and
+  time, not the sim's random stream).
+- **Ours:** *Exercise* (`exerts`: not with an open wound), *Fishing* (`waterside`: `fishingWay` finds a dry cell or jetty
+  with 0.4 m of water 2.4 m out, within a stroll; for fun, no catch) and *Ukulele* (alone on a chair, no item). They are of
+  the walk's kind on purpose: a colony still needs its real games. Television is watched from a seat that looks at the set
+  (within 45 degrees; a stool turns) before any place to stand, and a couch seats two.
 - **When.** In a **Joy hour** (the standard schedule has Joy from 19:00 to 21:59, three evening
   hours; `JoyRules.joyHours`, inclusive) a pawn that is not hungry or tired plays until its
   recreation reaches 0.95, one activity after another. In an **Anything hour** a pawn with nothing

@@ -1,0 +1,1158 @@
+{
+  "source": "Additive cave & mine texture layers matching assets/terrain_textures.json schema. Reuses 10 existing terrain_textures.json layers and adds 48 photo-scanned CC0 Poly Haven + locally downloaded Quixel Megascans sets (0 procedural textures).",
+  "fields": "Same schema as assets/terrain_textures.json: source (polyhaven|megascans|ambientcg|asset), id, tileMetres, roughness, resolution, maps, licence, downloadUrl/localPath, reusedFrom.",
+  "layers": {
+    "mud": {
+      "source": "polyhaven",
+      "id": "brown_mud_03",
+      "tileMetres": 2.0,
+      "roughness": 0.45,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_03",
+      "reusedFrom": "assets/terrain_textures.json#layers.mud"
+    },
+    "mud_02": {
+      "source": "polyhaven",
+      "id": "brown_mud_rocks_01",
+      "tileMetres": 2.4,
+      "roughness": 0.52,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_rocks_01",
+      "reusedFrom": "assets/terrain_textures.json#layers.mud_02"
+    },
+    "mud_03": {
+      "source": "polyhaven",
+      "id": "red_dirt_mud_01",
+      "tileMetres": 2.5,
+      "roughness": 0.55,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/red_dirt_mud_01",
+      "reusedFrom": "assets/terrain_textures.json#layers.mud_03"
+    },
+    "cave_mud_04": {
+      "source": "polyhaven",
+      "id": "brown_mud_02",
+      "tileMetres": 2.2,
+      "roughness": 0.44,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_02"
+    },
+    "cave_mud_05": {
+      "source": "polyhaven",
+      "id": "mud_forest",
+      "tileMetres": 2.6,
+      "roughness": 0.48,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/mud_forest"
+    },
+    "cave_mud_06": {
+      "source": "megascans",
+      "id": "sjymgll",
+      "name": "Black Clay Floor",
+      "localPath": "Megascans/ground/black_clay_floor_sjymgll_4k/",
+      "tileMetres": 2.2,
+      "roughness": 0.42,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "cave_mud_07": {
+      "source": "megascans",
+      "id": "se4n2xl",
+      "name": "Old Clay Floor",
+      "localPath": "Megascans/ground/old_clay_floor_se4n2xl_4k/",
+      "tileMetres": 2.4,
+      "roughness": 0.58,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "cave_mud_08": {
+      "source": "megascans",
+      "id": "peDhZ0",
+      "name": "Mud Covered Stones",
+      "localPath": "Megascans/ground/mud_covered_stones_pedhz0_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.46,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "limestone": {
+      "source": "ambientcg",
+      "id": "Rock051",
+      "tileMetres": 3.5,
+      "roughness": 0.88,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rock051_2K-JPG.zip",
+      "reusedFrom": "assets/terrain_textures.json#layers.limestone"
+    },
+    "rock": {
+      "source": "polyhaven",
+      "id": "rock_face_03",
+      "tileMetres": 4.0,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_face_03",
+      "reusedFrom": "assets/terrain_textures.json#layers.rock"
+    },
+    "cliff_rock_02": {
+      "source": "polyhaven",
+      "id": "rock_face",
+      "tileMetres": 3.8,
+      "roughness": 0.86,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_face",
+      "reusedFrom": "assets/terrain_textures.json#layers.cliff_rock_02"
+    },
+    "wet_limestone_04": {
+      "source": "megascans",
+      "id": "ueknfaclw",
+      "name": "Mine Rock Wall",
+      "localPath": "Megascans/rock/mine_rock_wall_ueknfaclw_4k/",
+      "tileMetres": 3.2,
+      "roughness": 0.68,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "wet_limestone_05": {
+      "source": "megascans",
+      "id": "uebmddyn",
+      "name": "Mine Rock Wall",
+      "localPath": "Megascans/rock/mine_rock_wall_uebmddyn_4k/",
+      "tileMetres": 3.0,
+      "roughness": 0.72,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "wet_limestone_06": {
+      "source": "megascans",
+      "id": "ueijag3ew",
+      "name": "Mine Rock Wall",
+      "localPath": "Megascans/rock/mine_rock_wall_ueijag3ew_4k/",
+      "tileMetres": 3.4,
+      "roughness": 0.74,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "wet_limestone_07": {
+      "source": "polyhaven",
+      "id": "rock_wall_04",
+      "tileMetres": 3.2,
+      "roughness": 0.76,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_wall_04"
+    },
+    "wet_limestone_08": {
+      "source": "polyhaven",
+      "id": "rock_pitted_mossy",
+      "tileMetres": 2.8,
+      "roughness": 0.7,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_pitted_mossy"
+    },
+    "flowstone_01": {
+      "source": "polyhaven",
+      "id": "marble_cliff_01",
+      "tileMetres": 3.5,
+      "roughness": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_cliff_01"
+    },
+    "flowstone_02": {
+      "source": "polyhaven",
+      "id": "marble_cliff_02",
+      "tileMetres": 3.4,
+      "roughness": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_cliff_02"
+    },
+    "flowstone_03": {
+      "source": "polyhaven",
+      "id": "marble_cliff_03",
+      "tileMetres": 3.2,
+      "roughness": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_cliff_03"
+    },
+    "flowstone_04": {
+      "source": "polyhaven",
+      "id": "marble_cliff_04",
+      "tileMetres": 3.6,
+      "roughness": 0.38,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_cliff_04"
+    },
+    "flowstone_05": {
+      "source": "polyhaven",
+      "id": "marble_rock_01",
+      "tileMetres": 2.8,
+      "roughness": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_rock_01"
+    },
+    "flowstone_06": {
+      "source": "polyhaven",
+      "id": "marble_rock_03",
+      "tileMetres": 3.0,
+      "roughness": 0.4,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_rock_03"
+    },
+    "flowstone_07": {
+      "source": "megascans",
+      "id": "wj0jbjxv",
+      "name": "Rainforest Giallo Marble",
+      "localPath": "Megascans/ground/rainforest_giallo_marble_wj0jbjxv_4k/",
+      "tileMetres": 2.6,
+      "roughness": 0.3,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "basalt": {
+      "source": "polyhaven",
+      "id": "dark_rock",
+      "tileMetres": 2.5,
+      "roughness": 0.62,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dark_rock",
+      "reusedFrom": "assets/terrain_textures.json#layers.basalt"
+    },
+    "wet_rock_02": {
+      "source": "polyhaven",
+      "id": "dark_rock_02",
+      "tileMetres": 2.8,
+      "roughness": 0.58,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dark_rock_02",
+      "reusedFrom": "assets/terrain_textures.json#layers.wet_rock_02"
+    },
+    "wet_rock_03": {
+      "source": "polyhaven",
+      "id": "seaside_rock",
+      "tileMetres": 3.0,
+      "roughness": 0.55,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/seaside_rock",
+      "reusedFrom": "assets/terrain_textures.json#layers.wet_rock_03"
+    },
+    "cave_basalt_04": {
+      "source": "megascans",
+      "id": "vlzheg0n",
+      "name": "Rippled Lava Rock",
+      "localPath": "Megascans/rock/rippled_lava_rock_vlzheg0n_4k/",
+      "tileMetres": 2.4,
+      "roughness": 0.46,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "cave_basalt_05": {
+      "source": "megascans",
+      "id": "ukohaj0mw",
+      "name": "Cracked Nordic Coastal Rock",
+      "localPath": "Megascans/rock/cracked_nordic_coastal_rock_ukohaj0mw_4k/",
+      "tileMetres": 3.2,
+      "roughness": 0.54,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "cave_basalt_06": {
+      "source": "megascans",
+      "id": "ve4kbgeg",
+      "name": "Shale Beach Cliff",
+      "localPath": "Megascans/rock/shale_beach_cliff_ve4kbgeg_4k/",
+      "tileMetres": 3.0,
+      "roughness": 0.58,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "cave_basalt_07": {
+      "source": "polyhaven",
+      "id": "rock_wall_08",
+      "tileMetres": 3.0,
+      "roughness": 0.64,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_wall_08"
+    },
+    "guano_01": {
+      "source": "megascans",
+      "id": "peDhI20",
+      "name": "Soil Mud",
+      "localPath": "Megascans/ground/soil_mud_pedhi20_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.62,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "guano_02": {
+      "source": "megascans",
+      "id": "sb0oaalp",
+      "name": "Moist Chunky Mud",
+      "localPath": "Megascans/ground/moist_chunky_mud_sb0oaalp_4k/",
+      "tileMetres": 2.2,
+      "roughness": 0.68,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "guano_03": {
+      "source": "megascans",
+      "id": "shqnchva",
+      "name": "Wet Soil Ground",
+      "localPath": "Megascans/ground/wet_soil_ground_shqnchva_4k/",
+      "tileMetres": 2.4,
+      "roughness": 0.65,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "guano_04": {
+      "source": "polyhaven",
+      "id": "burned_ground_01",
+      "tileMetres": 2.5,
+      "roughness": 0.86,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/burned_ground_01"
+    },
+    "guano_05": {
+      "source": "polyhaven",
+      "id": "brown_mud_leaves_01",
+      "tileMetres": 2.6,
+      "roughness": 0.78,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_leaves_01"
+    },
+    "guano_06": {
+      "source": "polyhaven",
+      "id": "excavated_soil_wall",
+      "tileMetres": 2.4,
+      "roughness": 0.82,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/excavated_soil_wall"
+    },
+    "mine_timber_01": {
+      "source": "polyhaven",
+      "id": "rough_wood",
+      "tileMetres": 1.8,
+      "roughness": 0.84,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rough_wood"
+    },
+    "mine_timber_02": {
+      "source": "polyhaven",
+      "id": "dark_wood",
+      "tileMetres": 2.0,
+      "roughness": 0.78,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dark_wood"
+    },
+    "mine_timber_03": {
+      "source": "polyhaven",
+      "id": "weathered_brown_planks",
+      "tileMetres": 2.2,
+      "roughness": 0.82,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/weathered_brown_planks"
+    },
+    "mine_timber_04": {
+      "source": "polyhaven",
+      "id": "old_planks_02",
+      "tileMetres": 2.0,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/old_planks_02"
+    },
+    "mine_timber_05": {
+      "source": "polyhaven",
+      "id": "wood_planks_dirt",
+      "tileMetres": 2.2,
+      "roughness": 0.88,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/wood_planks_dirt"
+    },
+    "mine_timber_06": {
+      "source": "polyhaven",
+      "id": "beam_wall_01",
+      "tileMetres": 2.4,
+      "roughness": 0.8,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/beam_wall_01"
+    },
+    "mine_timber_07": {
+      "source": "polyhaven",
+      "id": "moss_wood",
+      "tileMetres": 1.8,
+      "roughness": 0.86,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/moss_wood"
+    },
+    "rusty_rails_01": {
+      "source": "polyhaven",
+      "id": "rusty_metal",
+      "tileMetres": 1.5,
+      "roughness": 0.72,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal"
+    },
+    "rusty_rails_02": {
+      "source": "polyhaven",
+      "id": "rusty_metal_02",
+      "tileMetres": 1.5,
+      "roughness": 0.76,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_02"
+    },
+    "rusty_rails_03": {
+      "source": "polyhaven",
+      "id": "rusty_metal_03",
+      "tileMetres": 1.6,
+      "roughness": 0.68,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_03"
+    },
+    "rusty_rails_04": {
+      "source": "polyhaven",
+      "id": "rusty_metal_04",
+      "tileMetres": 1.4,
+      "roughness": 0.74,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_04"
+    },
+    "rusty_rails_05": {
+      "source": "polyhaven",
+      "id": "rust_coarse_01",
+      "tileMetres": 1.2,
+      "roughness": 0.8,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rust_coarse_01"
+    },
+    "rusty_rails_06": {
+      "source": "megascans",
+      "id": "teckfepq",
+      "name": "Rusty Corrugated Metal",
+      "localPath": "Megascans/urban_surface/rusty_corrugated_metal_teckfepq_4k/",
+      "tileMetres": 1.8,
+      "roughness": 0.75,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "rusty_rails_07": {
+      "source": "megascans",
+      "id": "teendf3q",
+      "name": "Corrugated Metal Sheet",
+      "localPath": "Megascans/urban_surface/corrugated_metal_sheet_teendf3q_4k/",
+      "tileMetres": 1.8,
+      "roughness": 0.7,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "scree": {
+      "source": "polyhaven",
+      "id": "rocks_ground_09",
+      "tileMetres": 3.0,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rocks_ground_09",
+      "reusedFrom": "assets/terrain_textures.json#layers.scree"
+    },
+    "scree_02": {
+      "source": "polyhaven",
+      "id": "rock_ground",
+      "tileMetres": 2.8,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_ground",
+      "reusedFrom": "assets/terrain_textures.json#layers.scree_02"
+    },
+    "scree_04": {
+      "source": "polyhaven",
+      "id": "rocks_ground_01",
+      "tileMetres": 2.6,
+      "roughness": 0.91,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rocks_ground_01",
+      "reusedFrom": "assets/terrain_textures.json#layers.scree_04"
+    },
+    "cave_rubble_04": {
+      "source": "polyhaven",
+      "id": "rocks_ground_03",
+      "tileMetres": 2.8,
+      "roughness": 0.89,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rocks_ground_03"
+    },
+    "cave_rubble_05": {
+      "source": "polyhaven",
+      "id": "rocks_ground_05",
+      "tileMetres": 2.6,
+      "roughness": 0.88,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rocks_ground_05"
+    },
+    "cave_rubble_06": {
+      "source": "polyhaven",
+      "id": "rock_boulder_cracked",
+      "tileMetres": 2.4,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_boulder_cracked"
+    },
+    "cave_rubble_07": {
+      "source": "megascans",
+      "id": "tinjdj1bw",
+      "name": "Rough Rock Wall",
+      "localPath": "Megascans/rock/rough_rock_wall_tinjdj1bw_4k/",
+      "tileMetres": 3.2,
+      "roughness": 0.86,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "cave_rubble_08": {
+      "source": "megascans",
+      "id": "xdhicg3",
+      "name": "forest_japanese_ground_rock_rough_01_xdhicg3_4k",
+      "localPath": "Megascans/ground/forest_japanese_ground_rock_rough_01_xdhicg3_4k/",
+      "tileMetres": 2.8,
+      "roughness": 0.84,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "Basecolor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "dirt_02": {
+      "source": "polyhaven",
+      "id": "dirt_floor",
+      "tileMetres": 2.6,
+      "roughness": 0.89,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dirt_floor",
+      "reusedFrom": "assets/terrain_textures.json#layers.dirt_02"
+    },
+    "guano_08": {
+      "source": "polyhaven",
+      "id": "forest_ground_04",
+      "tileMetres": 2.4,
+      "roughness": 0.84,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/forest_ground_04"
+    }
+  },
+  "variantGroups": {
+    "cave_mud": {
+      "layers": [
+        "mud",
+        "mud_02",
+        "mud_03",
+        "cave_mud_04",
+        "cave_mud_05",
+        "cave_mud_06",
+        "cave_mud_07",
+        "cave_mud_08"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 6.5,
+      "bias": "wet_and_low"
+    },
+    "wet_limestone": {
+      "layers": [
+        "limestone",
+        "rock",
+        "cliff_rock_02",
+        "wet_limestone_04",
+        "wet_limestone_05",
+        "wet_limestone_06",
+        "wet_limestone_07",
+        "wet_limestone_08"
+      ],
+      "patchSpanM": 20.0,
+      "detailSpanM": 8.0,
+      "bias": "wet_and_karst"
+    },
+    "flowstone": {
+      "layers": [
+        "flowstone_01",
+        "flowstone_02",
+        "flowstone_03",
+        "flowstone_04",
+        "flowstone_05",
+        "flowstone_06",
+        "flowstone_07"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 5.5,
+      "bias": "wet_and_drip"
+    },
+    "cave_basalt": {
+      "layers": [
+        "basalt",
+        "wet_rock_02",
+        "wet_rock_03",
+        "cave_basalt_04",
+        "cave_basalt_05",
+        "cave_basalt_06",
+        "cave_basalt_07"
+      ],
+      "patchSpanM": 22.0,
+      "detailSpanM": 9.0,
+      "bias": "deep_and_wet"
+    },
+    "guano": {
+      "layers": [
+        "guano_01",
+        "guano_02",
+        "guano_03",
+        "guano_04",
+        "guano_05",
+        "guano_06",
+        "dirt_02",
+        "guano_08"
+      ],
+      "patchSpanM": 10.0,
+      "detailSpanM": 4.0,
+      "bias": "dark_chamber"
+    },
+    "mine_timber": {
+      "layers": [
+        "mine_timber_01",
+        "mine_timber_02",
+        "mine_timber_03",
+        "mine_timber_04",
+        "mine_timber_05",
+        "mine_timber_06",
+        "mine_timber_07"
+      ],
+      "patchSpanM": 12.0,
+      "detailSpanM": 4.5,
+      "bias": "damp_and_age"
+    },
+    "rusty_rails": {
+      "layers": [
+        "rusty_rails_01",
+        "rusty_rails_02",
+        "rusty_rails_03",
+        "rusty_rails_04",
+        "rusty_rails_05",
+        "rusty_rails_06",
+        "rusty_rails_07"
+      ],
+      "patchSpanM": 10.0,
+      "detailSpanM": 3.5,
+      "bias": "wet_and_age"
+    },
+    "cave_rubble": {
+      "layers": [
+        "scree",
+        "scree_02",
+        "scree_04",
+        "cave_rubble_04",
+        "cave_rubble_05",
+        "cave_rubble_06",
+        "cave_rubble_07",
+        "cave_rubble_08"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 7.0,
+      "bias": "slope_and_collapse"
+    }
+  },
+  "variantPools": {
+    "note": "Shared ~18 m patch blend pools for the cave/mine Unreal material array (same TerrainMaterials array loader as terrain_textures.json).",
+    "patchMetres": 18,
+    "cave_floor": [
+      "cave_mud",
+      "cave_rubble",
+      "guano"
+    ],
+    "cave_wall": [
+      "wet_limestone",
+      "flowstone",
+      "cave_basalt"
+    ],
+    "mine_structure": [
+      "mine_timber",
+      "rusty_rails"
+    ]
+  }
+}

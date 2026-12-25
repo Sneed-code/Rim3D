@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 
+#include "ColonySim/BodyLife.h"
+
 #include "PawnAnimInstance.generated.h"
 
 class UAnimSequence;
@@ -61,6 +63,10 @@ struct FSimPawnAnimInputs
 	/** The body keeps a facing of its own (a clip, a lock-on): the walk steps sideways or backwards under it rather than
 	 *  predicting a turn towards where it goes. */
 	bool bHoldFacing = false;
+	/** A shove or alignment step already has a velocity, independent of the pawn's route. */
+	bool bCarriedStep = false;
+	/** Directional recoil in mesh space, additive over the current spine pose. */
+	FQuat HitLean = FQuat::Identity;
 	/** Standing, a turn twists the upper body over planted feet (docs/design/pawns.md "Standing still"); off while a
 	 *  whole-body clip, a roll, a jump or a crawl has the body. */
 	bool bStandTwist = true;
@@ -70,6 +76,10 @@ struct FSimPawnAnimInputs
 	/** A whole-body clip still shows (blending out after the sim's clip ended, or a crouching action): the legs are
 	 *  the clip's, so neither the feet holds nor the hips' pull to the sim's position may act on them. */
 	bool bLegsFromClip = false;
+	/** A fighter's whole-body clip on the ground (a blow, a stagger, a dodge): each foot that is down stays where it came
+	 *  down and steps after the body when the sim carries it further than the clip does (colony::FootPlant,
+	 *  docs/design/melee-feet.md). */
+	bool bPlantFeet = false;
 	// --- The hit layer (docs/design/body-health.md part E), on top of whatever animation plays. ---
 	/** Hits since the animation last took them: it empties the list when it has. */
 	TArray<FSimPawnKick, TInlineAllocator<4>> Kicks;
@@ -90,6 +100,14 @@ struct FSimPawnAnimInputs
 	 *  weight, 1 to 0, so the body moves from where it landed back into the crawl with no snap. */
 	float RecoverBlend = 0.0f;
 	TArray<FTransform> RecoverPose;
+	/** The look, the breath and the lean laid over it all (docs/design/body-life.md), from UBodyLifeSubsystem. */
+	colony::BodyLifePose Life;
+	/** The settle layer (PawnSettle.h): a new number asks for a settle now, over SettleSeconds (the actor's RequestSettle). */
+	int32 SettleAsked = 0;
+	float SettleSeconds = 0.4f;
+	/** The body is placed from its own pose after each frame (a fall's landing, a parkour move's warp: the actor's
+	 *  RefreshTraverseSetBack): the settle layer's gap carry leaves its place alone then, or the two would fight. */
+	bool bPlacedFromPose = false;
 };
 
 /** What the animation did, copied back after each update. Read by the smoke test. */
@@ -136,7 +154,21 @@ struct FSimPawnAnimStats
 	/** Standing feet: how much the hold on them shows (0 to 1), whether a foot is stepping round now, steps so far. */
 	float FootHold = 0.0f;
 	bool bFootStepping = false;
+	/** The fight's feet (colony::FootPlant): whether they are at work, which are held (bit 0 left, 1 right) and steps taken. */
+	bool bFeetPlanted = false;
+	int32 PlantHeldMask = 0;
+	int32 PlantSteps = 0;
 	int32 FootSteps = 0;
+	/** The settle layer (docs/design/body-motion.md "Settling"): settles started by kind, the biggest jumps it caught, and
+	 *  how much of a held pose shows now. */
+	int32 SettlesEnded = 0;
+	int32 SettlesStarted = 0;
+	int32 SettlePosePops = 0;
+	int32 SettlePlacePops = 0;
+	int32 SettlesAsked = 0;
+	float SettleMaxPopDegrees = 0.0f;
+	float SettleMaxPopCm = 0.0f;
+	float SettleWeight = 0.0f;
 };
 
 /**
@@ -181,6 +213,9 @@ public:
 	 *  this many degrees forward of the walk's; below 0 the clip keeps its own lean. Each frame, before SetUpperStance; it
 	 *  stays with the clip as it fades out. */
 	void SetUpperUpright(float ForwardDegrees) { UpperUprightNext = ForwardDegrees; }
+	/** The upper body's clip is at this moment (s) now, whatever its own pace: a reload keeps time with the gun's. Each
+	 *  frame, after SetUpperStance; below 0 it plays by itself. */
+	void SetUpperTime(float Seconds) { UpperTimeGiven = Seconds; }
 	/** Bends the body forward at the waist by this many degrees (a load on the back), eased in and out. */
 	void SetSpineBend(float Degrees) { SpineBendTarget = Degrees; }
 	UAnimSequence* GetUpperStance() const { return UpperClip; }
@@ -190,6 +225,12 @@ public:
 	void AdvanceUpper(float DeltaSeconds);
 
 	const FSimPawnAnimStats& GetStats() const { return Stats; }
+	/** Eases the body on from the pose it is in now over `Seconds`, whatever plays next (the settle layer). */
+	void RequestSettle(float Seconds)
+	{
+		++Inputs.SettleAsked;
+		Inputs.SettleSeconds = Seconds;
+	}
 
 protected:
 	/** After the pose is worked out: the pawn makes its clip set-back exact (ASimPawnActor::RefreshMotionSetBack). */
@@ -232,6 +273,7 @@ private:
 	float UpperOldTime = 0.0f;
 	float UpperHoldAt = -1.0f;     // the clip holds at this moment (s); below 0 it loops
 	float UpperOldHoldAt = -1.0f;
+	float UpperTimeGiven = -1.0f;  // SetUpperTime
 	float UpperBlend = 1.0f;       // the new clip's share against the old one
 	float UpperBlendRate = 5.0f;
 	float UpperWeight = 0.0f;      // how much the layer shows now

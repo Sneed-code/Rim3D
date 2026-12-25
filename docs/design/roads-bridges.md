@@ -30,7 +30,8 @@ Placed after the ruins and geysers when a new game's map is made (own random str
 ## Bridges
 
 A bridge is a **building, one per cell**, that lays a **deck**: the cell can be walked even over deep water, at the
-deck's height, `Map::kDeckLiftM` (0.25 m, ours) above the water (or the cell's highest corner where that is higher).
+deck's height, `Map::kDeckLiftM` (0.25 m, ours) above the water (or the cell's highest corner where that is higher). It keeps the height it was
+built at, also in a loaded game (save section "decks").
 `Map::heightAt` gives the deck's height there, so pawns are drawn on it, stand dry (`waterDepthAt` 0), walk at full
 speed (no path cost, as RimWorld's 100% move speed), and shots and blasts meet it. The regions see the cell as
 walkable, so pathing crosses it and goes round a broken span.
@@ -68,3 +69,5 @@ neighbouring cells. Models from free sources first (Fab's free Megascans: timber
 bridge kits), a Codex job only for what is missing. When a span is destroyed the pieces turn into Chaos physics
 debris that tumbles into the water and fades, which is cosmetic only: the sim has already decided the span is gone.
 Roads: the terrain material's gravel and dirt layers with a road tint first, then Megascans road decals.
+
+Where the railway stops, the map's roads also go to the station and the quay (`MapRoadWays::places`, [railway.md](railway.md)); road and rail cross a tile's side at the same place as on the neighbour (`WorldSite::roadCross`).

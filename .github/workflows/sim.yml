@@ -242,10 +242,15 @@ jobs:
           python3 tools/uecheck.py
       - name: Check save sections
         run: python3 tools/check_save_sections.py
+      # Every material has close-up grain or says why not (docs/design/micro-surfaces.md). The models themselves are not in Git.
+      - name: Check surfaces
+        run: python3 tools/check_surfaces.py
       - name: Check sound sources
         run: python3 tools/sound_assets.py --check
       - name: Importer tests
-        run: python3 -m unittest discover -s tools/tests -v
+        run: |
+          python3 -m pip install --quiet numpy scipy
+          python3 -m unittest discover -s tools/tests -v
 
   # The one summary check. Skipped jobs (no C++ change) count as fine; failed or cancelled ones do not.
   ci-ok:

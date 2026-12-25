@@ -2,15 +2,19 @@
 
 #include "ColonySim/Construction.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Windows.h"
+#include "ColonySim/Wires.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdlib>
+#include <map>
 #include <set>
 
 namespace colony {
@@ -303,6 +307,67 @@ std::vector<CellPos> BuildPlanner::dragCells(CellPos from, CellPos to, DragShape
     return out;
 }
 
+std::vector<PlannedSpot> BuildPlanner::pipeRun(const std::string& defName, const std::vector<CellPos>& cells) const {
+    std::vector<PlannedSpot> out;
+    const DefId def = sim_.defs().idOf("Things", defName);
+    const OilSpec none;
+    const OilSpec& pipe = def.valid() ? sim_.oil().spec(def) : none;
+    const size_t count = cells.size();
+    const auto add = [&](size_t i, int turn) { out.push_back(PlannedSpot{cells[i], {}, {}, turn}); };
+    if (count < 2 || !OilSystem::pipeRole(pipe.role) || pipe.role == OilRole::Valve) {
+        for (size_t i = 0; i < count; ++i) {
+            add(i, -1);
+        }
+        return out;
+    }
+    const int dx = cells.back().x - cells.front().x;
+    const int dy = cells.back().y - cells.front().y;
+    const bool alongX = std::abs(dx) >= std::abs(dy);
+    const Rot4 ahead = alongX ? (dx > 0 ? Rot4::East : Rot4::West) : (dy > 0 ? Rot4::North : Rot4::South);
+    const Rot4 back = alongX ? (dx > 0 ? Rot4::West : Rot4::East) : (dy > 0 ? Rot4::South : Rot4::North);
+    const size_t reach = static_cast<size_t>(std::max(1, pipe.reach));
+    if (pipe.role == OilRole::Buried) {
+        for (size_t from = 0; from < count; from += reach + 1) {
+            const size_t to = std::min(count - 1, from + reach);
+            if (to > from) {
+                add(from, static_cast<int>(ahead));
+                add(to, static_cast<int>(back));
+            }
+        }
+        return out;
+    }
+    if (pipe.role == OilRole::Post) {
+        const size_t gaps = (count - 1 + reach - 1) / reach;
+        for (size_t k = 0; k <= gaps; ++k) {
+            add((count - 1) * k / gaps, static_cast<int>(alongX ? Rot4::East : Rot4::North));
+        }
+        return out;
+    }
+    const auto joined = [&](CellPos end) {  // a pipe, or the plan of one, beside this end or on it
+        const std::array<CellPos, 5> look{end, CellPos{end.x + 1, end.y, end.level}, CellPos{end.x - 1, end.y, end.level},
+                                          CellPos{end.x, end.y + 1, end.level}, CellPos{end.x, end.y - 1, end.level}};
+        for (const CellPos c : look) {
+            if (!sim_.map().inBounds(c)) {
+                continue;
+            }
+            for (const Entity e : {sim_.map().buildingAt(c), sim_.construction().buildingSiteAt(c)}) {
+                if (e != kNoEntity && sim_.oil().isPipe(sim_.things().registry().get<Thing>(e).def)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    const std::string valve = sim_.defs().get(def).text("oil.valve");
+    for (size_t i = 0; i < count; ++i) {
+        add(i, -1);
+        if (!valve.empty() && (i == 0 || i + 1 == count) && !joined(cells[i])) {
+            out.back().defName = valve;
+        }
+    }
+    return out;
+}
+
 BuildPreview BuildPlanner::preview(const std::string& defName, const std::string& stuff, CellPos from, CellPos to, Rot4 rot,
                                    DragShape shape) const {
     BuildPreview out;
@@ -321,8 +386,18 @@ BuildPreview BuildPlanner::preview(const std::string& defName, const std::string
         // A tool marks cells for a builder: each spot is fine if the sim would take the mark, and it costs nothing.
         const BuildTool tool = buildToolOf(defs, defName);
         const Windows& windows = sim_.windows();
+        if (tool == BuildTool::StringWire) {
+            // Two ends, not a run of cells (docs/design/power-wires.md): from the first click to the cell pointed at.
+            const std::string first = sim_.wires().whyNoEnd(from);
+            PlannedSpot spot;
+            spot.cell = to;
+            spot.whyNot = from == to || !first.empty() ? first : sim_.wires().plan(from, to).whyNot;
+            out.plannable = spot.whyNot.empty() ? 1 : 0;
+            out.spots.push_back(std::move(spot));
+            return out;
+        }
         for (const CellPos cell : dragCells(from, to, shape)) {
-            PlannedSpot spot{cell, {}};
+            PlannedSpot spot{cell, {}, {}, -1};
             if (tool == BuildTool::RemoveCeiling) {
                 const Entity site = construction.buildingSiteAt(cell);
                 const bool planned = site != kNoEntity && construction.isUpperFloor(sim_.things().registry().get<Thing>(site).def);
@@ -347,7 +422,18 @@ BuildPreview BuildPlanner::preview(const std::string& defName, const std::string
     }
     const CellRect footprint = footprintRect(CellPos{0, 0, 0}, item.sizeX, item.sizeY, rot);
     std::set<std::pair<int, int>> taken;  // cells of the spots planned so far in this drag
-    for (const CellPos cell : dragCells(from, to, shape, footprint.sizeX, footprint.sizeY)) {
+    std::vector<PlannedSpot> run = item.floor ? std::vector<PlannedSpot>{}
+                                              : pipeRun(defName, dragCells(from, to, shape, footprint.sizeX, footprint.sizeY));
+    if (item.floor) {
+        for (const CellPos cell : dragCells(from, to, shape, footprint.sizeX, footprint.sizeY)) {
+            run.push_back(PlannedSpot{cell, {}, {}, -1});
+        }
+    }
+    std::map<std::string, int> planned;  // by defName
+    for (PlannedSpot& spot : run) {
+        const CellPos cell = spot.cell;
+        const DefId laid = spot.defName.empty() ? def : defs.idOf("Things", spot.defName);
+        const Rot4 way = spot.turn < 0 ? rot : static_cast<Rot4>(spot.turn);
         // A footprint dragged the negative way grows back towards the drag's start, so it covers the cursor.
         CellPos origin = cell;
         if (to.x < from.x && footprint.sizeX > 1) {
@@ -356,8 +442,8 @@ BuildPreview BuildPlanner::preview(const std::string& defName, const std::string
         if (to.y < from.y && footprint.sizeY > 1) {
             origin.y -= footprint.sizeY - 1;
         }
-        PlannedSpot spot{origin, {}};
-        spot.whyNot = item.floor ? construction.whyNotFloorPlan(def, stuffId, origin) : construction.whyNotBlueprint(def, stuffId, origin, rot);
+        spot.cell = origin;
+        spot.whyNot = item.floor ? construction.whyNotFloorPlan(def, stuffId, origin) : construction.whyNotBlueprint(laid, stuffId, origin, way);
         const CellRect rect = footprintRect(origin, item.sizeX, item.sizeY, rot);
         for (int y = rect.minY; spot.whyNot.empty() && y < rect.minY + rect.sizeY; ++y) {
             for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
@@ -374,12 +460,22 @@ BuildPreview BuildPlanner::preview(const std::string& defName, const std::string
                 }
             }
             ++out.plannable;
+            ++planned[item.floor ? defName : defs.get(laid).defName()];
         }
         out.spots.push_back(std::move(spot));
     }
-    for (const Construction::Cost& cost : construction.costOf(def, stuffId)) {
-        out.cost.push_back(BuildCostLine{defs.get(cost.item).defName(), buildPlanCapital(defs.get(cost.item).label()),
-                                         cost.count * out.plannable, onMap(cost.item)});
+    planned.try_emplace(defName, 0);
+    for (const auto& [laidName, number] : planned) {
+        const DefId laid = laidName == defName ? def : defs.idOf("Things", laidName);
+        for (const Construction::Cost& cost : construction.costOf(laid, stuffId)) {
+            const std::string& name = defs.get(cost.item).defName();
+            const auto line = std::find_if(out.cost.begin(), out.cost.end(), [&](const BuildCostLine& l) { return l.defName == name; });
+            if (line != out.cost.end()) {
+                line->needed += cost.count * number;
+            } else {
+                out.cost.push_back(BuildCostLine{name, buildPlanCapital(defs.get(cost.item).label()), cost.count * number, onMap(cost.item)});
+            }
+        }
     }
     return out;
 }
@@ -392,7 +488,8 @@ std::vector<Command> BuildPlanner::commands(const BuildPreview& preview, const s
     }
     for (const PlannedSpot& spot : preview.spots) {
         if (spot.whyNot.empty()) {
-            out.push_back(PlaceBlueprintCommand{defName, stuff, spot.cell, rot});
+            out.push_back(PlaceBlueprintCommand{spot.defName.empty() ? defName : spot.defName, stuff, spot.cell,
+                                                spot.turn < 0 ? rot : static_cast<Rot4>(spot.turn)});
         }
     }
     return out;

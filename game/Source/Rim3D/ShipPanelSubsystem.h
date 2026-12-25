@@ -10,6 +10,7 @@
 #include "ShipPanelSubsystem.generated.h"
 
 class USimSubsystem;
+namespace colony { class Sim; struct StarshipView; }
 
 /** What the ship window and the ending screen drew and did (smoke test `ship`). */
 struct FShipPanelStats
@@ -22,6 +23,11 @@ struct FShipPanelStats
 	bool bLaunchEnabled = false;
 	/** Commands the panel sent since the sim started. */
 	int32 CommandsSent = 0;
+	/** Rows of the starship's sections drawn in the last frame its window was open. */
+	int32 SectionRows = 0;
+	int32 PartRows = 0;  // guns, masts and engines of the starship that are hurt or gone
+	/** Frames the pilot's strip was drawn. */
+	int32 PilotFrames = 0;
 };
 
 /**
@@ -34,6 +40,9 @@ struct FShipPanelStats
  *   up, the waves of raiders so far), every cryptosleep casket with its rider and a list to pick one (ShipCommand Board),
  *   and Launch, greyed with the sim's reason while it can't go.
  * - The ending screen when the ship has launched: who left, and Keep playing (the sim runs on, as in RimWorld).
+ * - The colony's starship (docs/design/starship.md) has the window's upper half once its frame is begun: the sections and how far
+ *   each is, the reactor's warm-up, hull and fuel, up to orbit, down again and the jump to another star. Flying it by hand a
+ *   strip at the bottom shows hull, fuel and the keys. In orbit the window shows whatever the view.
  * - The panels' message log tells of the reactor, the waves and the launch (UPanelsSubsystem::OnSimEvent).
  *
  * The ship parts themselves are built from the build menu's Ship category (UOrdersSubsystem). It only draws while the
@@ -64,6 +73,11 @@ public:
 	/** Sends ShipCommand Launch. False (nothing sent) while the snapshot says the ship can't launch. */
 	bool Launch();
 
+	/** Sends a StarshipCommand (StartReactor, HoldFire, FireAtWill, ToOrbit, Land, Jump). False (nothing sent) with no starship. */
+	bool OrderStarship(const char* Action);
+	/** The colony has a starship, whole or in pieces. */
+	bool HasStarship() const;
+
 	/** The Ship button is shown: a ship part stands, or the reactor runs or ran. */
 	bool HasShip() const;
 	/** Finished ship cryptosleep caskets / reactors on the map, from the snapshot, in id order. */
@@ -91,10 +105,17 @@ private:
 
 	void DrawWindow(USimSubsystem& Bridge);
 	void DrawEnding(USimSubsystem& Bridge);
+	void DrawStarship(USimSubsystem& Bridge);
+	void DrawPilot(USimSubsystem& Bridge);
+	/** The buttons up the ramp and down again, for whoever the player steers. */
+	void DrawParts(const colony::Sim& Colony, const colony::StarshipView& Ship);
+	void DrawRamp(USimSubsystem& Bridge, const colony::AircraftView* Craft);
 
 	bool bOpen = false;
 	bool bEndingShown = false;
 	TArray<FString> EscapedNames;
+	bool bStarshipEnding = false;  // the ending shown is the starship's
+	bool bAskJump = false;         // the jump is asked for once more
 	/** The riders' names as the last tick saw them, so they are known when the launch takes them off the map. */
 	TArray<FString> LastRiderNames;
 	int32 ContentGeneration = -1;

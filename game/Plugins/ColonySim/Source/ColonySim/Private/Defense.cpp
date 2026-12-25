@@ -5,7 +5,9 @@
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Prisoners.h"
@@ -205,7 +207,8 @@ void DefenseSystem::collectPawns() {
         // Turrets leave prisoners (C22), visitors (C23) and calm animals alone; a hostile animal (insects on the attack, a
         // manhunter) is shot like a raider, as in RimWorld. An insect killed four colonists by the gun post in the year run.
         const bool hostileAnimal = animals_ != nullptr && animals_->hostile(e);
-        p.animal = (reg.all_of<Animal>(e) && !hostileAnimal) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) || peace_;
+        p.animal = (reg.all_of<Animal>(e) && !hostileAnimal) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
+                   clusterAsleep(reg, e) || peace_;
         p.fighter = reg.all_of<Fighter>(e);
         pawns_.push_back(p);
     }
@@ -233,6 +236,29 @@ bool DefenseSystem::canSee(const Position& pos, float height, Entity target, flo
     const TraceHit hit = combat_.trace(pos.x, pos.y, map_.heightAt(pos.x, pos.y) + height, ax, ay, az, pos.level,
                                        kNoEntity, cellOf(pos), false);
     return hit.kind == ProjectileHitKind::None;
+}
+
+bool DefenseSystem::enemyGunCovers(const Position& at) const {
+    if (peace_) {
+        return false;
+    }
+    constexpr float kChestM = 1.2f;
+    const entt::registry& reg = things_.registry();
+    for (const auto [e, rig, turret, thing, pos] : reg.view<const Rigged, const Turret, const Thing, const Position>().each()) {
+        (void)turret;
+        const DefenseModel::TurretInfo* info = model_->turret(thing.def);
+        if (info == nullptr || !info->valid || pos.level != at.level || (allied_ && allied_(rig.side)) || !things_.spawned(e) ||
+            rig.source == kNoEntity || !things_.spawned(rig.source) || things_.holed(rig.source)) {
+            continue;
+        }
+        const float d = defenseDistance(pos.x, pos.y, at.x, at.y);
+        if (d <= info->stats.range && d >= info->stats.minRange &&
+            combat_.trace(pos.x, pos.y, map_.heightAt(pos.x, pos.y) + info->muzzleHeight, at.x, at.y, map_.heightAt(at.x, at.y) + kChestM,
+                          pos.level, kNoEntity, cellOf(pos), false).kind == ProjectileHitKind::None) {
+            return true;
+        }
+    }
+    return false;
 }
 
 Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const {
@@ -703,7 +729,7 @@ void DefenseSystem::stepTraps(Rng& rng) {
         }
         for (const PawnInfo& p : pawns_) {
             if (p.level != a.cell.level || static_cast<int>(std::floor(p.x)) != a.cell.x ||
-                static_cast<int>(std::floor(p.y)) != a.cell.y || !reg.valid(p.pawn)) {
+                static_cast<int>(std::floor(p.y)) != a.cell.y || !reg.valid(p.pawn) || aloftNow(reg, p.pawn)) {
                 continue;
             }
             const Health* h = reg.try_get<Health>(p.pawn);
@@ -745,6 +771,9 @@ void DefenseSystem::queueBlast(Entity building, const Position& pos, bool fuse) 
     b.explosion.damage = blast->damage;
     b.explosion.damageType = blast->damageType;
     b.explosion.penetration = blast->penetration;
+    if (things_.defs().get(def).flag("explosion.emp")) {
+        b.explosion.sourceDef = def;  // Sim::empFromBlast reads its stun from it
+    }
     blasts_.push_back(std::move(b));
 }
 

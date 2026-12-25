@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/PlantLibrary.h"
 
 #include "TerrainSubsystem.generated.h"
 
@@ -86,7 +87,7 @@ struct FTerrainEdgeKind
 
 /**
  * Draws the sim's ground and plants (docs/design/terrain.md). One actor holds a mesh component per
- * 32 m chunk of the map: the ground (a vertex per cell corner, rock cells as solid blocks, mined
+ * 32 m chunk of the map: the ground (the sim's curve, one to four vertices to a metre by how near it is, rock cells as solid blocks, mined
  * rock as rough stone) and, in a second section, the roofs (the mountain's thick roof over mined-out
  * rock, the thin roof over built rooms). Plants are instanced meshes, one component per chunk and
  * plant kind, read straight from `sim.plants()`.
@@ -157,6 +158,8 @@ public:
 	/** Vertices in a chunk's ground and roof sections; 0 if there is no such chunk. */
 	int32 GetChunkGroundVertices(int32 ChunkX, int32 ChunkY) const;
 	int32 GetChunkRoofVertices(int32 ChunkX, int32 ChunkY) const;
+	/** Pieces to a metre a chunk's ground is drawn with now: what lies on the ground (snow) is split the same way. */
+	int32 GetChunkSplit(int32 ChunkX, int32 ChunkY) const;
 	/** Plant instances in a chunk, all kinds. */
 	int32 GetChunkPlantInstances(int32 ChunkX, int32 ChunkY) const;
 	/** Whether the roof sections are visible right now. */
@@ -166,13 +169,17 @@ public:
 	AActor* GetTerrainActor() const { return TerrainActor; }
 	/** How a plant of this def and growth (millionths) is drawn in a ground cell, in world space, exactly as its chunk draws
 	 *  it; works after the sim removed it (the tree-fall subsystem copies a felled tree with it). False if it has no mesh. */
+	/** The plant library as this map uses it (empty when off), what its spots are like and the seed it picks by: the forest's vines and logs use it too. */
+	const colony::PlantLibrary& GetPlantLibrary() const { return PlantLib; }
+	const colony::PlantSites& GetPlantSites() const { return PlantLibSites; }
+	uint64 GetPlantLibrarySeed() const { return PlantLibSeed; }
 	bool GetPlantLook(colony::CellPos Cell, colony::DefId Def, uint32 GrowthPpm, FTerrainPlantLook& Out) const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
-	struct FPlantVisual { int32 DefValue = -1; UStaticMesh* Mesh = nullptr; float CullDistanceCm = 0.0f; float Scale = 1.0f; float Jitter = 0.15f; bool bCastShadow = true; float WindOffCm = 0.0f; TArray<UMaterialInterface*> Materials; };
+	struct FPlantVisual { int32 DefValue = -1; UStaticMesh* Mesh = nullptr; float CullDistanceCm = 0.0f; float Scale = 1.0f; float Jitter = 0.15f; bool bCastShadow = true; float WindOffCm = 0.0f; float HeightCm = 0.0f; TArray<UMaterialInterface*> Materials; };
 	/** The cosmetic ground cover (data/look.json "groundCover", L2): kinds at the end of PlantVisuals, never sim plants. */
 	struct FGroundCover
 	{
@@ -186,6 +193,14 @@ private:
 		int32 PerCell = 2;
 		/** Share of the chance left in a cell where a sim plant grows. */
 		float UnderPlants = 0.5f;
+		/** The Megascans tufts look.json lists come first; the plant library's own cover (PlantLibrary draws GroundCoverOpen, GroundCoverShade
+		 *  and GroundCoverEdge) after them: by the library's model index an index into PlantVisuals, -1 if not loaded. */
+		int32 Listed = 0;
+		TArray<int32> KindOfModel;
+		int32 Draws[3] = {-1, -1, -1};
+		/** Share of the tufts the library picks, and the chance of a young shrub, fern or sapling in a cell half in shade: a forest's edge. */
+		float LibraryShare = 0.0f;
+		float EdgeChance = 0.0f;
 	};
 	struct FChunk
 	{
@@ -200,6 +215,9 @@ private:
 		int32 PlantCount = 0;
 		int32 CoverCount = 0;
 		uint64 PlantSignature = 0;
+		/** Pieces to a metre its ground is drawn with now (1, 2 or 4), and the most its curves need (0: not worked out). */
+		int32 Split = 1;
+		int32 NeedSplit = 0;
 		bool bGroundDirty = false;
 		bool bPlantsDirty = false;
 	};
@@ -208,8 +226,12 @@ private:
 	void Teardown();
 	/** Which of a def's meshes a cell draws (by its index), its growth stage, and its transform relative to the terrain actor. */
 	int32 PlantVariant(int32 Kind, uint32 DefValue, int32 Index) const;
+	/** The kind a plant is drawn as: from the plant library by its spot, age and health (docs/design/plant-library.md), else one of its def's own meshes. */
+	int32 PlantKind(const colony::Map& Map, const colony::Plants& Plants, int32 Kind, uint32 DefValue, colony::CellPos Cell) const;
+	int32 LibraryKind(const colony::Plants& Plants, uint32 DefValue, colony::CellPos Cell, int32 Index, colony::PlantAge Age) const;
+	void LoadPlantLibrary(const colony::Sim& Sim);
 	static int32 PlantStage(uint32 GrowthPpm);
-	FTransform PlantTransform(const colony::Map& Map, int32 Kind, colony::CellPos Cell, int32 Stage) const;
+	FTransform PlantTransform(const colony::Map& Map, int32 Kind, uint32 DefValue, colony::CellPos Cell, int32 Stage) const;
 	void LoadPlantVisuals(const colony::Sim& Sim);
 	void ReadThinRoof(bool& bOutChanged);
 	void CreateChunk(int32 ChunkX, int32 ChunkY);
@@ -222,6 +244,8 @@ private:
 	void GatherCover(const colony::Map& Map, const colony::Plants& Plants, colony::CellPos Cell, bool bHasPlant, TArray<TArray<FTransform>>& Out) const;
 	void GatherRocks(const colony::Map& Map, colony::CellPos Cell, TArray<TArray<FTransform>>& Out) const;
 	void ScanPlants();
+	/** Draws the ground near the camera finer, so its curves show (docs/design/smooth-ground.md): at most one chunk a frame. */
+	void UpdateGroundDetail();
 	void UpdateRoofVisibility(bool bForce);
 	bool WantRoofs() const;
 	int32 ChunkIndex(int32 ChunkX, int32 ChunkY) const { return ChunkY * ChunksX + ChunkX; }
@@ -262,8 +286,26 @@ private:
 	 *  (visual.meshes) has that many kinds in a row from there, VariantsOfDef of them, one picked by the cell's hash. */
 	TArray<int32> VisualOfDef;
 	TArray<uint8> VariantsOfDef;
+	/** The plant library: its models sit in PlantVisuals from LibraryFirst, LibraryKinds of them; KindOfModel by the library's model index, -1 if not loaded. */
+	colony::PlantLibrary PlantLib;
+	colony::PlantSites PlantLibSites;
+	uint64 PlantLibSeed = 0;
+	int32 LibraryFirst = 0;
+	int32 LibraryKinds = 0;
+	TArray<int32> KindOfModel;
+	/** By DefId value: what the def draws from the library (-1: nothing) and how tall it stands full grown (0: as the model is). */
+	TArray<int32> DrawOfDef;
+	TArray<float> FitHeightOfDef;
+	/** By cell: what the plant there was last drawn as, and for which def and age (def value times 8 plus age, plus 1). Each
+	 *  chunk's job writes only its own cells. A felled tree's copy reads it after the sim's plant is gone. */
+	mutable TArray<int32> LibraryCellKind;
+	mutable TArray<uint32> LibraryCellKey;
 	FGroundCover Cover;
 	void LoadGroundCover(const FString& LookPath);
+	/** Loads the plant library's ground cover this map can grow, after the listed tufts. */
+	void LoadLibraryCover(float FadeCm, float WindCm);
+	/** The library's cover of one sort (0 open ground, 1 shade, 2 the forest's edge) at a spot: an index into PlantVisuals, or -1. */
+	int32 LibraryCover(int32 Sort, const colony::PlantSite& Site, float PX, float PY, uint64 Hash) const;
 	/** Cosmetic boulders and mossy rocks on open ground next to rock (data/look.json "rockScatter", L6): kinds after the cover. */
 	struct FRockScatter { int32 First = -1; int32 Count = 0; float Chance = 0.25f; };
 	FRockScatter Rocks;

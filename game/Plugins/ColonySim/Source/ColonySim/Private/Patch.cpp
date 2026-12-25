@@ -11,6 +11,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
@@ -204,7 +205,7 @@ void PatchSystem::crawl() {
             continue;
         }
         Mover& mover = reg.get<Mover>(pawn);
-        if (std::find(carried.begin(), carried.end(), pawn) != carried.end() || reg.all_of<BlastPunted>(pawn)) {
+        if (std::find(carried.begin(), carried.end(), pawn) != carried.end() || reg.any_of<BlastPunted, Held, Thrown>(pawn)) {
             mover.path.clear();
             mover.next = 0;
             continue;

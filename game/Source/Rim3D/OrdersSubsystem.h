@@ -97,6 +97,8 @@ enum class EOrderTool : uint8
 	Road,
 	/** A click: picks a place or a thing for UDefensePanelSubsystem (where a mortar aims, a defender's post, the shelter). */
 	PanelPick,
+	/** Drag a rectangle over water: a fishing ground (docs/design/fishing.md). */
+	FishingGround,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */
@@ -106,6 +108,7 @@ enum class EZoneKind : uint8
 	Stockpile,
 	Growing,
 	Animal,
+	Fishing,
 };
 
 /** What the orders overlay draws (smoke test `orders`). */
@@ -214,6 +217,8 @@ public:
 	int32 ToggleRepair(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	/** U on knocked-over buildings (docs/design/solids.md): a builder stands them up; again calls it off. */
 	int32 ToggleUpright(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+	/** Sends the colony at a selected brood mound, or calls it off (docs/design/monsters.md "Insects think"). */
+	int32 ToggleNestOrder(const colony::ThingView& Nest);
 	/** M on a selected building: the Build tool carries its ghost until a click picks the new place. */
 	bool StartMove(const USimSubsystem& Bridge, colony::Entity Thing);
 	int32 CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
@@ -229,6 +234,8 @@ public:
 	/** Picks the Build tool for this building def (a Things defName), made of the stuff with the most in stock unless `Stuff` names one. False if the def can't be built. */
 	bool SelectBuilding(const FString& DefName, const FString& Stuff = FString());
 	colony::DefId GetBuildDef() const { return BuildDef; }
+	/** The build menu's hanging wire is in hand: its clicks and its ghost are UWireSubsystem's (docs/design/power-wires.md). */
+	bool IsWireTool() const;
 	/** The crop the Grow tool sows (a Things def such as Plant_Rice); rice until the player picks another. */
 	colony::DefId GetGrowCrop() const { return GrowCrop; }
 	/** Picks the Grow tool's crop by def name; false if it is not a crop the colony may grow. */
@@ -370,6 +377,8 @@ public:
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */
 	void DrawDraftControls(const colony::ThingView& View);
 	void DrawHostileResponse(const colony::ThingView& View);
+	/** Offers a free adult woman the concubine role, or lets her give it up (docs/design/concubines.md). */
+	void DrawConcubineRole(const colony::ThingView& View);
 
 	// ---- State for tests --------------------------------------------------------------------
 	const FOrdersStats& GetStats() const { return Stats; }
@@ -520,6 +529,10 @@ private:
 	/** Remembers the plans (blueprints and frames) about to be cancelled, for Ctrl+Z. */
 	void RememberPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	/** Remembers the picked zone, about to be deleted, for Ctrl+Z. */
+	void DrawFishingGround(const colony::Sim& Sim, float Scale);
+	/** The slider under the mouse now: how much a fishing ground leaves in the water, of 100. */
+	int32 FishKeep = 50;
+	bool bFishKeepHeld = false;
 	void RememberZone(const USimSubsystem& Bridge, const TArray<colony::CellPos>& Cells);
 	/** Deletes the picked zone now (the panel's second press, Delete). */
 	void DeletePickedZone(USimSubsystem& Bridge);
@@ -535,8 +548,12 @@ private:
 		colony::Entity Target = colony::kNoEntity;
 		FString Task;  // KindWork: the giver's task (colony::JobSystem::WorkHereOption)
 		colony::CellPos Cell;
+		bool bEnabled = true;  // greyed otherwise: Label says why
 	};
 	static constexpr int32 DraftMenuKindWork = -1;
+	static constexpr int32 DraftMenuKindOversee = -2;    // an undrafted colonist's order on a slave (colony::SlaveCommand)
+	static constexpr int32 DraftMenuKindConcubine = -3;     // suggest that the undrafted colonist asks this person (colony::SuggestConcubineCommand)
+	static constexpr int32 DraftMenuKindEndConcubine = -4;  // ... or that the two part
 	TArray<FDraftMenuOption> DraftMenu;
 	FVector2D DraftMenuAt = FVector2D::ZeroVector;
 	bool bDraftMenuFresh = false;
@@ -546,6 +563,8 @@ private:
 	/** The menu is for drafted colonists (attack, arrest...) or undrafted ones (Prioritize ...); it closes once none is selected. */
 	bool bDraftMenuForDrafted = true;
 	bool OpenWorkMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, colony::CellPos Cell);
+	bool OpenSlaveMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Slave);
+	bool OpenConcubineMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Other);
 	void DrawOrderRings(const USimSubsystem& Bridge) const;
 	/** Last frame's heights of the Build menu's two boxes, so both are drawn the same height (snug, sneed 2026-11-24). */
 	float BuildNavHeight = 0.0f;

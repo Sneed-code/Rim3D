@@ -55,7 +55,8 @@ medium = 2 or 3, heavy = 4 and up) and is done in half the time (`machineBody.gr
 
 ## Brood ichor and serums
 
-A **downed** creature with `race.chitinid` can be carried to a holding platform. Machines can't: they are never downed. It
+A **downed** creature with `race.chitinid` can be carried to a holding platform. They go down only while a platform
+stands empty; otherwise they fight to the death (monsters.md). Machines can't: they are never downed. It
 stays on the map, on the platform, so it is drawn; the `Chained` hediff (stage flag `chained`) keeps it down whatever its
 wounds. Its wounds are closed and it is fed. It gives 4 ichor a day for each unit of `race.baseBodySize`. Once an hour it may
 break loose: on average after 60 days in a closed room, 15 in the open, and at once when the platform is below half its hit

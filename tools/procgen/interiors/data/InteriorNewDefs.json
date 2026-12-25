@@ -1,0 +1,166 @@
+[
+  {
+    "defName": "BarStool",
+    "parent": "StuffBuildingBase",
+    "label": "bar stool",
+    "source": "RimWorld Stool baseline (75 HP, 450 ticks, 25 stuff)",
+    "size": [
+      1,
+      1
+    ],
+    "stuffCategories": [
+      "Metallic",
+      "Woody"
+    ],
+    "costStuffCount": 25,
+    "fillPercent": 0.25,
+    "designationCategory": "Furniture",
+    "passability": "Standable",
+    "stats": {
+      "maxHitPoints": 75,
+      "workToBuild": 648.0,
+      "beauty": 1,
+      "comfort": 0.55,
+      "flammability": 1.0
+    },
+    "building": {
+      "isSittable": true
+    }
+  },
+  {
+    "defName": "BarCounter",
+    "parent": "TableBase",
+    "label": "bar counter",
+    "source": "RimWorld Table2x4/Table1x2 interpolated baseline (3x1, 45 stuff, 120 HP)",
+    "size": [
+      3,
+      1
+    ],
+    "stuffCategories": [
+      "Metallic",
+      "Woody",
+      "Stony"
+    ],
+    "costStuffCount": 45,
+    "fillPercent": 0.5,
+    "designationCategory": "Furniture",
+    "passability": "PassThroughOnly",
+    "stats": {
+      "maxHitPoints": 120,
+      "workToBuild": 1728.0,
+      "beauty": 4,
+      "flammability": 1.0
+    },
+    "building": {
+      "isTable": true
+    }
+  },
+  {
+    "defName": "ClassroomDesk",
+    "parent": "TableBase",
+    "label": "classroom desk",
+    "source": "RimWorld Table1x2 baseline (2x1, 28 stuff, 75 HP)",
+    "size": [
+      2,
+      1
+    ],
+    "stuffCategories": [
+      "Metallic",
+      "Woody"
+    ],
+    "costStuffCount": 28,
+    "fillPercent": 0.4,
+    "designationCategory": "Furniture",
+    "passability": "PassThroughOnly",
+    "stats": {
+      "maxHitPoints": 75,
+      "workToBuild": 1080.0,
+      "beauty": 1,
+      "flammability": 1.0
+    },
+    "building": {
+      "isTable": true
+    }
+  },
+  {
+    "defName": "Chalkboard",
+    "parent": "StuffBuildingBase",
+    "label": "chalkboard",
+    "source": "RimWorld wall decor baseline (Batch22 PaintingHangingC 60 HP, wallMounted)",
+    "size": [
+      2,
+      1
+    ],
+    "stuffCategories": [
+      "Woody",
+      "Stony"
+    ],
+    "costStuffCount": 30,
+    "fillPercent": 0.1,
+    "designationCategory": "Furniture",
+    "passability": "Standable",
+    "stats": {
+      "maxHitPoints": 60,
+      "workToBuild": 1440.0,
+      "beauty": 2,
+      "flammability": 0.5
+    },
+    "building": {
+      "wallMounted": true,
+      "solid": false
+    }
+  },
+  {
+    "defName": "KitchenCounter",
+    "parent": "TableBase",
+    "label": "kitchen counter",
+    "source": "RimWorld Table1x2 baseline halved (1x1, 14 stuff, 90 HP)",
+    "size": [
+      1,
+      1
+    ],
+    "stuffCategories": [
+      "Metallic",
+      "Woody",
+      "Stony"
+    ],
+    "costStuffCount": 14,
+    "fillPercent": 0.5,
+    "designationCategory": "Furniture",
+    "passability": "PassThroughOnly",
+    "stats": {
+      "maxHitPoints": 90,
+      "workToBuild": 540.0,
+      "beauty": 1,
+      "flammability": 1.0
+    },
+    "building": {
+      "isTable": true
+    }
+  },
+  {
+    "defName": "KitchenWallCabinet",
+    "parent": "TableBase",
+    "label": "wall cabinet",
+    "source": "cosmetic wall fitting, RimWorld ShelfSmall cost halved",
+    "size": [
+      1,
+      1
+    ],
+    "stuffCategories": [
+      "Metallic",
+      "Woody",
+      "Stony"
+    ],
+    "costStuffCount": 10,
+    "fillPercent": 0.0,
+    "designationCategory": "Furniture",
+    "passability": "Standable",
+    "stats": {
+      "maxHitPoints": 40,
+      "workToBuild": 400.0,
+      "beauty": 1,
+      "flammability": 1.0
+    }
+  }
+]

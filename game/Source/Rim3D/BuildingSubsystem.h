@@ -126,6 +126,10 @@ public:
 	/** Moving parts drawn (visual.moving), and how many of them are away from their rest pose right now. */
 	int32 GetMovingParts() const { return MovingSlots.Num(); }
 	int32 GetMovingPartsAnimated() const { return MovingAnimated; }
+	/** The instances a standing building or a lying item is drawn with now (docs/design/thing-jolt.md), for UThingJoltSubsystem
+	 *  to shake; their places are in the draw actor's frame. Empty for what must not be moved by hand: joined and wall-mounted
+	 *  things, doors, bridges, floors, cables, what has moving parts, what is knocked over or not finished. */
+	void FindDrawn(const colony::ThingView& View, TArray<TPair<UInstancedStaticMeshComponent*, int32>>& Out);
 	/** Knocked-over buildings still falling (solids.md); 0 once they all lie still. */
 	int32 GetFalling() const { return FallSlots.Num(); }
 
@@ -143,6 +147,11 @@ public:
 	/** The mesh a lying item of this def is drawn with (its model, or the stand-in made from its parts); null for none or before
 	 *  the subsystem is built. The inventory window's item pictures. */
 	UStaticMesh* GetItemMesh(colony::DefId Def);
+	/** How each piece of an item lying on the ground or a floor is drawn now (the space of GetDrawActor), and its model; null
+	 *  when it isn't drawn so. On a slope it lies along it; what was knocked about lies as it came to rest. */
+	UStaticMesh* LayItem(const colony::ThingView& View, TArray<FTransform>& Out);
+	/** The instances that item is drawn among; null when it isn't drawn. */
+	UInstancedStaticMeshComponent* GetItemComponent(const colony::ThingView& View);
 	/** Where a building of this def is drawn when its footprint starts at `Cell` and faces `Rot`: where a built one stands (on the lowest
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	/** Where the def's own model sits from its footprint's middle (visual.meshAt, visual.meshYaw), to put before the placed one. */
@@ -210,6 +219,8 @@ protected:
 private:
 	TSet<uint32> HiddenThings;  // entt ids
 	TMap<uint32, FHoleWall> HoledWalls;
+	/** Buildings whose lamp the sim has lit (powered, fuelled, switched on), read with every scan. */
+	TSet<uint32> LitLamps;
 	TSet<uint32> HoleDrawn;
 	TMap<uint32, FKitWall> KitWalls;
 	uint64 KitWallsSignature = 0;
@@ -237,6 +248,7 @@ private:
 		Working,
 		Fueled,
 		Opened,  // a landing pod whose hatch has blown (ThingView::opened)
+		Flow,    // as fast as it works now (ThingView::oilFlow: a pump jack); stands where it stopped
 	};
 	struct FMoveRule
 	{
@@ -258,6 +270,9 @@ private:
 		bool bDeck = false;
 		/** Drawn by a subsystem of its own (visual.drawnBy, e.g. "shuttle": UShuttleSubsystem), so not here. */
 		bool bDrawnElsewhere = false;
+		/** Only its plan and frame are drawn here; once built a subsystem of its own draws it (visual.builtBy: the pipes, whose
+		 *  look hangs on what joins them, UOilSubsystem). */
+		bool bBuiltElsewhere = false;
 		/** A feature of the map (def mapFeature: steam geysers): no see-through outline in the overseer view unless resources
 		 *  are shown (U, sneed 2026-12-07); its components carry the tag NoSeeThrough. */
 		bool bNoOutline = false;
@@ -272,6 +287,8 @@ private:
 		bool bWallFitting = false;
 		/** Has a power part (def `power`): power cables run up to it. */
 		bool bPowered = false;
+		/** Is a lamp (def `glower`): its glass burns as the sim has it lit (docs/design/lamps.md). */
+		bool bLamp = false;
 		/** A power cable (visual.cable: conduits, switches): a low run with an arm to each powered building beside it. */
 		bool bCable = false;
 		float CableThicknessCm = 7.0f;
@@ -397,6 +414,9 @@ private:
 	{
 		TArray<float> Since;
 		uint32 SeenFrame = 0;
+		/** For Flow rules: how fast it runs now (0 to 1, eased) and how far through its clip it has run, seconds. */
+		float FlowRate = 0.0f;
+		float FlowTime = 0.0f;
 	};
 
 	/** A door's moving leaf, for the animation. */
@@ -434,6 +454,8 @@ private:
 	void ScanThings(const colony::Snapshot& Snapshot, double RefreshStart);
 	void ReadDefs(const colony::Sim& Sim);
 	const FDefLook* LookOfDef(colony::DefId Def) const;
+	/** What a building's lamps are doing now (LampShared.h, docs/design/lamps.md). */
+	float LampOf(const colony::ThingView& View) const;
 	/** The wall a cooler or vent (visual.wallFitting) sits in: the finished wall beside it along its line, else granite blocks. */
 	void FittingWallOf(const colony::Snapshot& Shot, const colony::ThingView& Fitting, colony::DefId& OutDef, colony::DefId& OutStuff) const;
 	/**

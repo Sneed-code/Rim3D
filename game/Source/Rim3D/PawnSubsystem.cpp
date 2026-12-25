@@ -21,6 +21,9 @@
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "CrowdTiming.h"
+#include "HarpyArt.h"
+#include "KinArt.h"
+#include "RaceArt.h"
 #include "LevelsSubsystem.h"
 #include "PawnActor.h"
 #include "PawnFaces.h"
@@ -364,10 +367,32 @@ int32 USimPawnSubsystem::RandomPersonSeed(const colony::PawnLooksView& View)
 namespace
 {
 	/** How torn a piece with this share of its hit points looks: whole above 70%, in tatters at none, in sixteenths. */
-	float PawnWearOf(float HitPointShare)
+	float PawnWearOf(float Whole)
 	{
-		const float Wear = FMath::Clamp((0.7f - HitPointShare) / 0.7f, 0.0f, 1.0f);
+		const float Wear = FMath::Clamp((0.7f - Whole) / 0.7f, 0.0f, 1.0f);
 		return FMath::RoundToFloat(Wear * 16.0f) * (1.0f / 16.0f);
+	}
+
+	/** How a garment tears (FSimWornPiece::Tear), by what it is made of: a plate cracks (armour, and anything of metal, wood or
+	 *  composite), hide tears as leather, cloth frays. `visual.tear` (Woven, Knit, Leather, Plate) says what the def itself can't:
+	 *  that a T-shirt is knitted, that a flak jacket is cloth. A knitted thing made of hide is still leather. */
+	uint8 PawnTearOf(const colony::Def& Def, const colony::Def* Stuff)
+	{
+		const std::string Said = Def.text("visual.tear");
+		uint8 Tear = Said == "Knit" ? 2 : (Said == "Leather" ? 3 : (Said == "Plate" || (Said.empty() && Def.text("gear.kind") == "Armour") ? 4 : 1));
+		for (size_t C = 0; Stuff && C < Stuff->count("stuffProps.categories"); ++C)
+		{
+			const std::string Category = Stuff->textAt("stuffProps.categories", C);
+			if (Category == "Leathery")
+			{
+				Tear = Tear == 4 ? Tear : 3;
+			}
+			else if (Category == "Metallic" || Category == "Woody" || Category == "Composite")
+			{
+				Tear = 4;
+			}
+		}
+		return Tear;
 	}
 
 	const colony::ApparelView* PawnApparelAt(const colony::Snapshot& Snapshot, const colony::ThingView& View, uint32 Index)
@@ -382,7 +407,8 @@ uint64 USimPawnSubsystem::ApparelKey(const colony::Snapshot& Snapshot, const col
 	uint64 Key = 1469598103934665603ULL;
 	const auto Mix = [&Key](uint64 Value) { Key = (Key ^ Value) * 1099511628211ULL; };
 	Mix(View.apparelCount);
-	Mix(View.hideGear ? 1u : 0u);
+	Mix(View.swimwear ? 2u : View.hideGear ? 1u : 0u);
+	Mix(View.eggBare ? 1u : 0u);
 	for (uint32 I = 0; I < View.apparelCount; ++I)
 	{
 		if (const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, I))
@@ -390,7 +416,7 @@ uint64 USimPawnSubsystem::ApparelKey(const colony::Snapshot& Snapshot, const col
 			Mix(entt::to_integral(Piece->item));
 			Mix(Piece->def.value);
 			Mix(Piece->stuff.value);
-			Mix(static_cast<uint64>(PawnWearOf(Piece->hitPointShare) * 16.0f + 0.5f));
+			Mix(static_cast<uint64>(PawnWearOf(FMath::Min(Piece->durability, Piece->hitPointShare)) * 16.0f + 0.5f));
 		}
 	}
 	return Key;
@@ -399,6 +425,36 @@ uint64 USimPawnSubsystem::ApparelKey(const colony::Snapshot& Snapshot, const col
 FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot, const colony::ThingView& View, const colony::DefDatabase* Defs)
 {
 	FSimPawnApparel Out;
+	if (Defs && View.swimwear)
+	{
+		// In a swimsuit or trunks instead of its clothes (docs/design/pools.md "Swimwear"): made up here from the look in
+		// PoolRules, on the path real clothes take. Each pawn keeps its own colour.
+		static const FColor Colours[] = {FColor(20, 60, 120), FColor(150, 30, 36), FColor(18, 104, 98), FColor(34, 34, 38), FColor(196, 92, 24), FColor(92, 44, 110),
+			FColor(24, 88, 48), FColor(190, 150, 40)};
+		colony::Snapshot Dressed;
+		colony::ThingView Shown = View;
+		colony::ApparelView Suit;
+		Suit.item = static_cast<colony::Entity>(0x7FFE0000u);
+		Suit.def = Defs->idOf("Rules", "PoolRules");
+		if (!Suit.def.valid())
+		{
+			return Out;
+		}
+		Dressed.apparel.push_back(Suit);
+		Shown.firstApparel = 0;
+		Shown.apparelCount = 1;
+		Shown.swimwear = false;
+		Shown.hideGear = false;
+		Out = MakeApparel(Dressed, Shown, Defs);
+		const uint32 Who = static_cast<uint32>(entt::to_integral(View.id)) * 2654435761u;
+		for (FSimWornPiece& Piece : Out.Pieces)
+		{
+			Piece.Puff = 0.0f;  // cut on the skin already
+			Piece.bFixedColour = true;
+			Piece.FixedColour = FLinearColor(Colours[(Who >> 9) % UE_ARRAY_COUNT(Colours)]);
+		}
+		return Out;
+	}
 	if (!Defs || View.hideGear) // the look-only switch: worn gear still counts, it just isn't drawn
 	{
 		return Out;
@@ -424,7 +480,7 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 		Worn.Item = static_cast<uint32>(entt::to_integral(Piece->item));
 		Worn.Def = Piece->def.value;
 		Worn.Stuff = Piece->stuff.value;
-		Worn.Wear = PawnWearOf(Piece->hitPointShare);
+		Worn.Wear = PawnWearOf(FMath::Min(Piece->durability, Piece->hitPointShare));
 		Worn.bHidesHair = Def.flag("apparel.hidesHair", false);
 		bool bOverLegs = false;
 		bool bUnderShell = false;
@@ -444,6 +500,10 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			Worn.bHeadwear = Worn.bHeadwear || Def.textAt("apparel.layers", L) == "Overhead";
 		}
 		Worn.bCoversCrotch = bOverLegs && bUnderShell;
+		if (View.eggBare && bOverLegs && !bOverTorso)
+		{
+			continue;  // off while she lays an egg (docs/design/egg-laying.md); a one-piece stays on
+		}
 		{
 			FPawnCoverInfo& Info = Cover.AddDefaulted_GetRef();
 			for (size_t G = 0; G < Def.count("apparel.bodyPartGroups"); ++G)
@@ -471,6 +531,7 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 				Worn.Tint = VisualMesh::ReadColor(Stuff, "visual.color", FLinearColor::White);
 			}
 		}
+		Worn.Tear = PawnTearOf(Def, Piece->stuff.valid() && Piece->stuff.value < Defs->size() ? &Defs->get(Piece->stuff) : nullptr);
 		if (Def.count("visual.wornColor") >= 3)
 		{
 			Worn.bFixedColour = true;
@@ -488,6 +549,16 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 				Worn.Cuts.Add(UTF8_TO_TCHAR(Cut.c_str()));
 			}
 		}
+		for (size_t M = 0; M < Def.count("visual.suit.meshes"); ++M)
+		{
+			Worn.SuitMeshes.Add(UTF8_TO_TCHAR(Def.textAt("visual.suit.meshes", M).c_str()));
+		}
+		for (size_t H = 0; H < Def.count("visual.suit.hides"); ++H)
+		{
+			Worn.SuitHides.Add(UTF8_TO_TCHAR(Def.textAt("visual.suit.hides", H).c_str()));
+		}
+		Worn.SuitBody = colony::suitBodyOf(Def);
+		Worn.SuitBackCm = 100.0f * static_cast<float>(Def.number("visual.suit.back", 0.0));
 		Worn.HeadProp = UTF8_TO_TCHAR(Def.text("visual.headProp.mesh").c_str());
 		Worn.HeadPropAt = FVector(Def.numberAt("visual.headProp.at", 0, 0.0), Def.numberAt("visual.headProp.at", 1, 0.0), Def.numberAt("visual.headProp.at", 2, 0.0));
 		Worn.HeadPropYaw = static_cast<float>(Def.number("visual.headProp.yaw", 0.0));
@@ -734,6 +805,40 @@ UObject* USimPawnSubsystem::GetFacesAsset(const FString& Name)
 	return Asset;
 }
 
+const colony::MotionBook& USimPawnSubsystem::GetMotionBook()
+{
+	const USimSubsystem* Bridge = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	if (Defs && Defs != MotionBookDefs)
+	{
+		MotionBook = colony::MotionBook::read(*Defs);
+		MotionBookDefs = Defs;
+		MotionClips.Reset();
+	}
+	return MotionBook;
+}
+
+UAnimSequence* USimPawnSubsystem::GetMotionClip(int32 Take)
+{
+	if (const TObjectPtr<UAnimSequence>* Found = MotionClips.Find(Take))
+	{
+		return *Found;
+	}
+	if (Take < 0 || Take >= static_cast<int32>(MotionBook.takes.size()))
+	{
+		return nullptr;
+	}
+	const FString Name = UTF8_TO_TCHAR(MotionBook.takes[static_cast<size_t>(Take)].name.c_str());
+	const FString Path = FString::Printf(TEXT("/Game/Rim3D/Generated/Animations/%s/A_%s.A_%s"), *Name, *Name, *Name);
+	UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Clip)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Everyday motions: no clip at %s (MakeHumanArt -Clips makes it): the older motion plays"), *Path);
+	}
+	MotionClips.Add(Take, Clip);
+	return Clip;
+}
+
 UAnimSequence* USimPawnSubsystem::GetActionAnimation(colony::PawnAction Action) const
 {
 	switch (Action)
@@ -755,6 +860,22 @@ UAnimSequence* USimPawnSubsystem::GetActionAnimation(colony::PawnAction Action) 
 	// called out, and slid along the ground on crouched legs if they moved meanwhile (sneed 2026-11-22: "if enemies
 	// crouch and move they slide").
 	return nullptr;
+}
+
+USkeletalMesh* USimPawnSubsystem::GetSuitMesh(const FString& Piece)
+{
+	const FString Name = MakeHumanSuitName(Piece);
+	if (const TObjectPtr<USkeletalMesh>* Found = GarmentMeshes.Find(Name))
+	{
+		return *Found;
+	}
+	USkeletalMesh* Mesh = nullptr;
+	if (FPackageName::DoesPackageExist(FString(MakeHumanSuitFolder) / Name))
+	{
+		Mesh = LoadObject<USkeletalMesh>(nullptr, *MakeHumanAssetPath(MakeHumanSuitFolder, Name));
+	}
+	GarmentMeshes.Add(Name, Mesh);
+	return Mesh;
 }
 
 USkeletalMesh* USimPawnSubsystem::GetGarmentMesh(const FString& Base, const FString& Garment)
@@ -825,11 +946,71 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 		// A person the sim made at random (a raider, a trader, a wanderer; sneed 2026-12-04: the battle showed orange
 		// mannequins, so no clothes, armour or bare skin): the creator's random person, seeded from its looks so it
 		// is the same person every time it is drawn, after a load too.
-		Out.CreatorText = FString::Printf(TEXT("seed=%d;female=%d"), RandomPersonSeed(View), View.female ? 1 : 0);
+		Out.CreatorText = FString::Printf(TEXT("seed=%d;female=%d%s"), RandomPersonSeed(View), View.female ? 1 : 0, View.builds > 0 ? TEXT(";builds=1") : TEXT(""));
 	}
 	CreatorPeople::FLook Look;
 	if (!Out.CreatorText.IsEmpty() && CreatorPeople::Decode(Out.CreatorText, Look))
 	{
+		// One of the harpy lineage has the harpy's parts, unless her own look says otherwise (the sim makes only women harpies).
+		const colony::Def* Lineage = Defs && !Look.Values.Contains(TEXT("harpy")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (Lineage && Look.bFemale && colony::lineageGeneWith(*Defs, *Lineage, "visual.harpyParts"))
+		{
+			Look.Values.Add(TEXT("harpy"), 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
+		// Wings on a person's own feet, women and men: a Buteos's feathers or a Serpentrix's leather.
+		if (const colony::Def* Gene = Lineage ? colony::lineageGeneWith(*Defs, *Lineage, "visual.wings") : nullptr)
+		{
+			Look.Values.Add(TEXT("harpy"), 1.0f);
+			Look.Values.Add(HarpyLegsKey, 0.0f);
+			Look.Values.Add(HarpyLeatherKey, Gene->text("visual.wings") == "Leather" ? 1.0f : 0.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
+		// The same for an animal kin's lineage, women and men.
+		const colony::Def* Kind = Defs && !Look.Values.Contains(TEXT("kin")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (const colony::Def* Gene = Kind ? colony::lineageGeneWith(*Defs, *Kind, "visual.kin") : nullptr)
+		{
+			const FString Name = UTF8_TO_TCHAR(Gene->text("visual.kin").c_str());
+			// Where a kin has more than one face, its people have them in equal parts.
+			TArray<int32, TInlineAllocator<4>> Faces;
+			for (int32 Animal = 1; Animal < KinCount; ++Animal)
+			{
+				if (Name == Kins[KinLike(Animal)].Name)
+				{
+					Faces.Add(Animal);
+				}
+			}
+			if (!Faces.IsEmpty())
+			{
+				const uint32 Pick = HashCombine(GetTypeHash(Look.Seed), 0x51acu) % static_cast<uint32>(Faces.Num());
+				Look.Values.Add(TEXT("kin"), static_cast<float>(Faces[static_cast<int32>(Pick)]));
+				Out.CreatorText = CreatorPeople::Encode(Look);
+			}
+		}
+		// A race's own body (docs/design/races.md "The looks"), said by the lineage itself: the horns it has are on that body. And a
+		// cat-strain's ears and tail, said by their gene.
+		const colony::Def* Breed = Defs && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (const int32 Race = Breed ? RaceByName(UTF8_TO_TCHAR(Breed->text("visual.race").c_str())) : 0; Race > 0)
+		{
+			Out.Looks.HornLength = 0.0f;
+			if (!Look.Values.Contains(TEXT("race")))
+			{
+				Look.Values.Add(TEXT("race"), static_cast<float>(Race));
+				Out.CreatorText = CreatorPeople::Encode(Look);
+			}
+		}
+		if (Breed && !Look.Values.Contains(TEXT("cat")) && colony::lineageGeneWith(*Defs, *Breed, "visual.catParts"))
+		{
+			Look.Values.Add(TEXT("cat"), 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
+		// What the colony's food and work have made of them (docs/design/body-builds.md), on top of their own build.
+		if (View.fatNow != 0.0f || View.muscleNow != 0.0f)
+		{
+			Look.Values.Add(TEXT("fatNow"), View.fatNow);
+			Look.Values.Add(TEXT("muscleNow"), View.muscleNow);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
 		Out.Looks = CreatorPeople::LooksFor(Look, Out.Looks);
 	}
 	else
@@ -953,7 +1134,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
 		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
 		// The character screen (before landing) shows them on the spot, pods or not.
-		Pawn->SetCutAway(View.level > TopLevel || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
+		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
 		if (const FSimPawnLooks* Override = LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);

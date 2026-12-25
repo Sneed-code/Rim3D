@@ -67,6 +67,8 @@ struct FFightTracer
 	/** A beam weapon's shot (defs `visual.beam`, the charge lance): drawn as one line from the muzzle to the head, this
 	 *  wide (cm), and left glowing a moment after it lands (seconds left, counted once it has landed). */
 	bool bBeam = false;
+	/** A beam that burns (visual.beam.hot): orange red instead of blue. */
+	bool bHotBeam = false;
 	/** A charge or pulse weapon's bolt (the weapon's visual.plasma, or a Charge projectile): a plasma flash where it lands. */
 	bool bPlasma = false;
 	/** Fired by the player's side (or a friend): a laser is green, red from anyone else (sneed 2026-12-07). */
@@ -171,7 +173,7 @@ public:
 	int32 GetBowLetDowns() const { return BowLetDowns; }
 	/** The player's body turning round to face the crosshair before a shot goes (sneed 2026-12-03: "I turn around and
 	 *  shoot them instead"), or drawing a bow: the drawn body faces the view (PawnActor). */
-	bool IsTurningToShoot() const { return TurnToShootLeft > 0.0f || ChargeHeld >= 0.0f; }
+	bool IsTurningToShoot() const { return TurnToShootLeft > 0.0f || ChargeHeld >= 0.0f || bAimingLob; }
 	int32 GetShotsAfterTurn() const { return ShotsAfterTurn; }
 	/** Tests: arrows that left from a drawn bow's nocked arrow (docs/design/bows.md). */
 	int32 GetArrowsFromBow() const { return ArrowsFromBow; }
@@ -203,14 +205,19 @@ public:
 	/** The aim key's state last sent to the sim for cover (CoverAimCommand): it leans out round the side while held. */
 	bool bCoverAimSent = false;
 	/** Throws the chosen grenade (R picks; the first on the belt if none): at the locked-on enemy in third person, else at
-	 *  the crosshair's point (F9's ThrowCommand with `player`). G held shows the arc first (DrawGrenadeArc); letting go throws. */
+	 *  the crosshair's point (F9's ThrowCommand with `player`). G held shows the way it will go (DrawThrowPath); letting go throws. */
 	bool ThrowGrenade();
 	/** R: the next kind of grenade on the belt. False if the belt holds one kind or none. */
 	bool NextGrenade();
 	/** The grenade G throws now (a Things def), invalid with an empty belt. */
 	colony::DefId GetGrenadeChoice() const;
-	/** G is held: the throw's arc and landing ring are drawn. */
+	/** G is held: the way of the throw is drawn. */
 	bool IsAimingGrenade() const { return bAimingGrenade; }
+	/** The same for a grenade launcher with its trigger held (any gun whose shell falls and bursts, CombatSystem::lobs). */
+	bool IsAimingLob() const { return bAimingLob; }
+	bool HoldsLobber() const;
+	/** Holds or drops a grenade as G does, without a throw (smoke tests). */
+	void SetAimingGrenade(bool bAiming) { bAimingGrenade = bAimingForTest = bAiming; }
 	/** Frames the aim arc was drawn (smoke tests). */
 	int32 GetGrenadeArcFrames() const { return GrenadeArcFrames; }
 	/** Where the crosshair points, in Unreal world units: the nearest of the sim's ground, rock and buildings and the
@@ -381,6 +388,8 @@ public:
 	int32 GetSurfaceDusts() const { return SurfaceDusts; }
 	void SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::Entity Attacker, colony::Entity Target, const FVector& At,
 		const FVector& Direction, int32 Part, float Amount, float Stopped = 0.0f);
+	/** What a creature's own weight adds to its blow: the short stop, the rock of the one struck, dust off the ground. */
+	void SpawnBlowWeight(colony::Entity Attacker, colony::Entity Target, const FVector& Direction, float Amount);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -418,6 +427,8 @@ private:
 	void UpdateCasings(float GameDelta);
 	void OnProjectileHit(const colony::Event& Event);
 	void SpawnImpact(const FFightTracer& Tracer);
+	/** A flung body strikes a wall, the ground or someone, or is bitten and shaken (docs/design/thrown-bodies.md): dust, thud, shake. */
+	void OnBodyImpact(const colony::Event& Event);
 	void SpawnMetalDust(const FVector& At, const FVector& Back, float Strength);
 	/** A gun's muzzle flash: the photographed fire tongue (UBlastFxSubsystem) sized for the gun, and a short flash of
 	 *  light in the flash's colour (sneed 2026-12-09: "muzzle flash with realistic lighting"). */
@@ -490,9 +501,9 @@ private:
 	/** A laser bolt's model (visual.laser) drawn as light of one colour: green for friends, red for the rest. */
 	int32 FindLaserModel(const std::string& Path, bool bFriendly);
 
-	void DrawGrenadeArc(USimSubsystem& Bridge, colony::Entity Pawn);
+	void DrawThrowPath();
 	/** The world point a throw goes to now: the crosshair's, pulled in to the arm's range. False with no aim. */
-	bool GrenadeAimSim(USimSubsystem& Bridge, colony::Entity Pawn, colony::DefId Item, float& OutX, float& OutY) const;
+	bool GrenadeAimSim(USimSubsystem& Bridge, colony::Entity Pawn, float& OutX, float& OutY) const;
 	bool EffectsOn() const;
 
 	UPROPERTY()
@@ -502,6 +513,9 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> TracerInstances;
 	TObjectPtr<UInstancedStaticMeshComponent> BeamInstances;
 	TObjectPtr<UInstancedStaticMeshComponent> BeamCoreInstances;
+	/** The sheath of a burning beam (defs `visual.beam.hot`: the searer, the gazer). */
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> HotBeamInstances;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> ParticleInstances;
@@ -636,6 +650,10 @@ private:
 	int32 ChargeFxFrames = 0;
 	colony::DefId GrenadeChoice;
 	bool bAimingGrenade = false;
+	bool bAimingForTest = false;
+	/** The trigger of a grenade launcher is held: the shell's path shows; and for how long yet a shot let go waits for the gun. */
+	bool bAimingLob = false;
+	float LobShotLeft = 0.0f;
 	int32 GrenadeArcFrames = 0;
 	bool bHaveKeyState = false;
 	bool bNoGunMessage = false;

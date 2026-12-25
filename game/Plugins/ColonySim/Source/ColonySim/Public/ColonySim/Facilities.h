@@ -24,6 +24,8 @@ class HealthSystem;
 class JobSystem;
 class Map;
 class MoodSystem;
+class OilSystem;
+class PoolSystem;
 class PowerGrid;
 class PrisonerSystem;
 class QuestSystem;
@@ -70,6 +72,8 @@ enum class FacilityKind : uint8_t {
     Beacon,
     Vat,          // growth vat: grows machine bodies for the gestators
     Platform,     // holding platform: a chained brood insect, bled for its ichor
+    Oil,          // pipes, pump jacks, the refinery, tanks (Oil.h says what the panel shows)
+    Pool,         // a dug swimming pool (Pools.h)
     Passive,      // does its work through another system (fuel, bills, gas): only a line on the panel
 };
 
@@ -143,6 +147,8 @@ struct FacilityLinks {
     PrisonerSystem* prisoners = nullptr;
     FighterSystem* fighters = nullptr;
     CombatSystem* combat = nullptr;
+    OilSystem* oil = nullptr;
+    PoolSystem* pools = nullptr;
     Burials* burials = nullptr;               // graves in full (Burials.h); without it they only hold a body
     std::vector<Event>* events = nullptr;
     std::function<void(Entity)> remakeGenes;      // works a person's genes out again

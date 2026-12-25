@@ -191,13 +191,17 @@ TEST_CASE("Raid strategies: Auto picks sappers for a walled colony and never dro
     int sappers = 0;
     int pods = 0;
     for (int i = 0; i < 60; ++i) {
-        const RaidStrategy s = open->raids().pickStrategy(60.0f);
+        const RaidStrategy s = open->raids().pickStrategy(110.0f);
         sappers += s == RaidStrategy::Sappers ? 1 : 0;
         pods += s == RaidStrategy::DropPods ? 1 : 0;
     }
     CHECK(pods == 0);          // under dropPodsMinPoints
     CHECK(sappers > 0);        // 12 of 98 weight: 60 draws miss it with chance under 1 in 100000
     CHECK(sappers < 30);
+    // Under plansMinPoints (difficulty.md): too few to plan anything, they just come.
+    for (int i = 0; i < 60; ++i) {
+        CHECK(open->raids().pickStrategy(60.0f) == RaidStrategy::Assault);
+    }
 
     auto walled = stratSim(13, 128);
     stratWallRing(*walled);

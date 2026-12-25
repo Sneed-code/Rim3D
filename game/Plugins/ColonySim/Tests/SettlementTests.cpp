@@ -1,3 +1,6 @@
+#include "ColonySim/Towns.h"
+#include "ColonySim/Windows.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
@@ -53,9 +56,11 @@ SimSettings settlementColonySettings() {
 
 // The tile of the first settlement of `faction` on the colony's world, or -1.
 int settlementTileOf(const Sim& colony, const std::string& faction) {
-    for (const WorldSettlement& s : colony.world()->settlements()) {
-        if (s.faction == faction) {
-            return s.tile;
+    // One with an ordinary base: a few of the world's settlements are towns (TownTests).
+    const std::vector<WorldSettlement>& all = colony.world()->settlements();
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (all[i].faction == faction && colony.townLayoutOf(static_cast<int>(i)).empty()) {
+            return all[i].tile;
         }
     }
     return -1;
@@ -157,7 +162,7 @@ TEST_CASE("the same settlement is always laid out the same way") {
     CHECK(settlementCount(*a, "Wall") == settlementCount(*b, "Wall"));
 }
 
-TEST_CASE("a tribe's settlement has no wall round it") {
+TEST_CASE("a peaceful clan's village has walls of its own and no wall round it") {
     Sim colony(settlementColonySettings(), settlementDefs());
     const int fray = settlementTileOf(colony, "FrayCompact");
     const int clan = settlementTileOf(colony, "ClanGentle");
@@ -165,8 +170,23 @@ TEST_CASE("a tribe's settlement has no wall round it") {
     SETTLEMENT_REQUIRE(clan >= 0);
     auto walled = settlementMap(colony, fray);
     auto tribe = settlementMap(colony, clan);
-    CHECK(settlementCount(*tribe, "Wall") > 0);
-    CHECK(settlementCount(*tribe, "Wall") < settlementCount(*walled, "Wall"));
+    CHECK(settlementCount(*walled, "Wall") > 0);
+    // Mat, cane and mud (docs/design/faction-towns.md): any plain wall is an old ruin's, outside the village.
+    SETTLEMENT_REQUIRE(tribe->towns() != nullptr);
+    SETTLEMENT_REQUIRE(!tribe->towns()->towns().empty());
+    const Town& village = tribe->towns()->towns().front();
+    int plain = 0;
+    for (const auto [e, thing, pos] : tribe->things().registry().view<const Thing, const Position>().each()) {
+        (void)e;
+        const CellPos c = cellOf(pos);
+        plain += tribe->defs().get(thing.def).defName() == "Wall" && c.x >= village.mapX && c.y >= village.mapY &&
+                         c.x < village.mapX + village.mapW && c.y < village.mapY + village.mapH
+                     ? 1
+                     : 0;
+    }
+    CHECK(plain == 0);
+    CHECK(settlementCount(*tribe, "TW_WallMat") + settlementCount(*tribe, "TW_WallBamboo") + settlementCount(*tribe, "TW_WallMud") > 150);
+    CHECK(settlementCount(*tribe, "TW_Palisade") == 0);
     const Visit* visit = settlementVisit(*tribe);
     SETTLEMENT_REQUIRE(visit != nullptr);
     CHECK(visit->trader != kNoEntity);
@@ -307,4 +327,31 @@ TEST_CASE("a trade or gift on another map names its tile, and replays keep it") 
         refused = refused || (e.type == EventType::CommandFailed && e.command == id && e.message == "no caravan has been to that tile");
     }
     CHECK(refused);
+}
+
+TEST_CASE("a walled settlement has houses with real rooms, doors to walk through and windows") {
+    Sim colony(settlementColonySettings(), settlementDefs());
+    const int tile = settlementTileOf(colony, "FrayCompact");
+    SETTLEMENT_REQUIRE(tile >= 0);
+    auto map = settlementMap(colony, tile);
+    int windows = 0;
+    int floors = 0;
+    for (int y = 0; y < map->map().height(); ++y) {
+        for (int x = 0; x < map->map().width(); ++x) {
+            windows += map->windows().at(CellPos{x, y, 0}) != nullptr ? 1 : 0;
+        }
+    }
+    for (const char* floor : {"WoodFloor", "StoneTile", "Concrete", "PackedDirt", "Flagstone"}) {
+        const DefId id = settlementDefs()->idOf("Terrain", floor);
+        for (int y = 0; id.valid() && y < map->map().height(); ++y) {
+            for (int x = 0; x < map->map().width(); ++x) {
+                floors += map->floors().at(CellPos{x, y, 0}) == id ? 1 : 0;
+            }
+        }
+    }
+    MESSAGE("walls " << settlementCount(*map, "Wall") << " doors " << settlementCount(*map, "Door") << " beds "
+                     << settlementCount(*map, "Bed") << " windows " << windows << " floors " << floors);
+    CHECK(windows >= 8);
+    CHECK(floors >= 150);
+    CHECK(settlementCount(*map, "Door") >= 8);
 }

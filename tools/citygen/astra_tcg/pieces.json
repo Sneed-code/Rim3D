@@ -1,0 +1,4553 @@
+[
+  {
+    "name": "TC_Cooling",
+    "size": [
+      21.58,
+      21.58,
+      32.831
+    ],
+    "bounds": [
+      [
+        -10.79,
+        -10.79,
+        0.0
+      ],
+      [
+        10.79,
+        10.79,
+        32.830999999999996
+      ]
+    ],
+    "tris": 186368,
+    "parts": [
+      {
+        "name": "Slipformed shell",
+        "primitive": 0,
+        "first": 0,
+        "count": 72704
+      },
+      {
+        "name": "Basin wall",
+        "primitive": 0,
+        "first": 72704,
+        "count": 2560
+      },
+      {
+        "name": "Water seal",
+        "primitive": 1,
+        "first": 0,
+        "count": 2560
+      },
+      {
+        "name": "Sill beam",
+        "primitive": 0,
+        "first": 75264,
+        "count": 2560
+      },
+      {
+        "name": "Top beam",
+        "primitive": 0,
+        "first": 77824,
+        "count": 2560
+      },
+      {
+        "name": "Drip edge",
+        "primitive": 1,
+        "first": 2560,
+        "count": 2560
+      },
+      {
+        "name": "Walkway",
+        "primitive": 1,
+        "first": 5120,
+        "count": 2560
+      },
+      {
+        "name": "Guard",
+        "primitive": 1,
+        "first": 7680,
+        "count": 2560
+      },
+      {
+        "name": "Guard",
+        "primitive": 1,
+        "first": 10240,
+        "count": 2560
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 80384,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 80640,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 12800,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 12896,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 12992,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 13088,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 13184,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 13280,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 13376,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 80896,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 81152,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 13472,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 13568,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 13664,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 13760,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 13856,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 13952,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 14048,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 81408,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 81664,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 14144,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 14240,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 14336,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 14432,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 14528,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 14624,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 14720,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 81920,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 82176,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 14816,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 14912,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 15008,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 15104,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 15200,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 15296,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 15392,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 82432,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 82688,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 15488,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 15584,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 15680,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 15776,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 15872,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 15968,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 16064,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 82944,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 83200,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 16160,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 16256,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 16352,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 16448,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 16544,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 16640,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 16736,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 83456,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 83712,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 16832,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 16928,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 17024,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 17120,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 17216,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 17312,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 17408,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 83968,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 84224,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 17504,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 17600,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 17696,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 17792,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 17888,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 17984,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 18080,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 84480,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 84736,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 18176,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 18272,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 18368,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 18464,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 18560,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 18656,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 18752,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 84992,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 85248,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 18848,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 18944,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 19040,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 19136,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 19232,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 19328,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 19424,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 85504,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 85760,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 19520,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 19616,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 19712,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 19808,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 19904,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 20000,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 20096,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 86016,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 86272,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 20192,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 20288,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 20384,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 20480,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 20576,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 20672,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 20768,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 86528,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 86784,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 20864,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 20960,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 21056,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 21152,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 21248,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 21344,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 21440,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 87040,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 87296,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 21536,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 21632,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 21728,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 21824,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 21920,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 22016,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 22112,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 87552,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 87808,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 22208,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 22304,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 22400,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 22496,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 22592,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 22688,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 22784,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 88064,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 88320,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 22880,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 22976,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 23072,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 23168,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 23264,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 23360,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 23456,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 88576,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 88832,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 23552,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 23648,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 23744,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 23840,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 23936,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 24032,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 24128,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 89088,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 89344,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 24224,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 24320,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 24416,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 24512,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 24608,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 24704,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 24800,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 89600,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 89856,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 24896,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 24992,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 25088,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 25184,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 25280,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 25376,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 25472,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 90112,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 90368,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 25568,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 25664,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 25760,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 25856,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 25952,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 26048,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 26144,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 90624,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 90880,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 26240,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 26336,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 26432,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 26528,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 26624,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 26720,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 26816,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 91136,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 91392,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 26912,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 27008,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 27104,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 27200,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 27296,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 27392,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 27488,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 91648,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 91904,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 27584,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 27680,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 27776,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 27872,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 27968,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 28064,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 28160,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 92160,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 92416,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 28256,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 28352,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 28448,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 28544,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 28640,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 28736,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 28832,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 92672,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 92928,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 28928,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 29024,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 29120,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 29216,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 29312,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 29408,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 29504,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 93184,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 93440,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 29600,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 29696,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 29792,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 29888,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 29984,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 30080,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 30176,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 93696,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 93952,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 30272,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 30368,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 30464,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 30560,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 30656,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 30752,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 30848,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 94208,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 94464,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 30944,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 31040,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 31136,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 31232,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 31328,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 31424,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 31520,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 94720,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 94976,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 31616,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 31712,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 31808,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 31904,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 32000,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 32096,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 32192,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 95232,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 95488,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 32288,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 32384,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 32480,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 32576,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 32672,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 32768,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 32864,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 95744,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 96000,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 32960,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 33056,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 33152,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 33248,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 33344,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 33440,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 33536,
+        "count": 96
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 96256,
+        "count": 256
+      },
+      {
+        "name": "Raker",
+        "primitive": 0,
+        "first": 96512,
+        "count": 256
+      },
+      {
+        "name": "Stanchion",
+        "primitive": 1,
+        "first": 33632,
+        "count": 96
+      },
+      {
+        "name": "Knee",
+        "primitive": 1,
+        "first": 33728,
+        "count": 96
+      },
+      {
+        "name": "Inlet tie",
+        "primitive": 1,
+        "first": 33824,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 33920,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 34016,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 34112,
+        "count": 96
+      },
+      {
+        "name": "Screen",
+        "primitive": 1,
+        "first": 34208,
+        "count": 96
+      },
+      {
+        "name": "Intake slat",
+        "primitive": 1,
+        "first": 34304,
+        "count": 2560
+      },
+      {
+        "name": "Intake slat",
+        "primitive": 1,
+        "first": 36864,
+        "count": 2560
+      },
+      {
+        "name": "Intake slat",
+        "primitive": 1,
+        "first": 39424,
+        "count": 2560
+      },
+      {
+        "name": "Intake slat",
+        "primitive": 1,
+        "first": 41984,
+        "count": 2560
+      },
+      {
+        "name": "Intake slat",
+        "primitive": 1,
+        "first": 44544,
+        "count": 2560
+      },
+      {
+        "name": "Intake slat",
+        "primitive": 1,
+        "first": 47104,
+        "count": 2560
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 49664,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 49856,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 49904,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 49952,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 50144,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 50192,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 50240,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 50432,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 50480,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 50528,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 50576,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 50624,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 50816,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 50864,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 50912,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 51104,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 51152,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 51200,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 51392,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 51440,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 51488,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 51680,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 51728,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 51776,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 51824,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 51872,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 52064,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 52112,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 52160,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 52352,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 52400,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 52448,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 52640,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 52688,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 52736,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 52928,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 52976,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 53024,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 53072,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 53120,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 53312,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 53360,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 53408,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 53600,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 53648,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 53696,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 53888,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 53936,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 53984,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 54176,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 54224,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 54272,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 54320,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 54368,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 54560,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 54608,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 54656,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 54848,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 54896,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 54944,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 55136,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 55184,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 55232,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 55424,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 55472,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 55520,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 55568,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 55616,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 55808,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 55856,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 55904,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 56096,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 56144,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 56192,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 56384,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 56432,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 56480,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 56672,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 56720,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 56768,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 56816,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 56864,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 57056,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 57104,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 57152,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 57344,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 57392,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 57440,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 57632,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 57680,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 57728,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 57920,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 57968,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 58016,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 58064,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 58112,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 58304,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 58352,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 58400,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 58592,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 58640,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 58688,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 58880,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 58928,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 58976,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 59168,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 59216,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 59264,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 59312,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 59360,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 59552,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 59600,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 59648,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 59840,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 59888,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 59936,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 60128,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 60176,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 60224,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 60416,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 60464,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 60512,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 60560,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 60608,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 60800,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 60848,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 60896,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 61088,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 61136,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 61184,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 61376,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 61424,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 61472,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 61664,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 61712,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 61760,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 61808,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 61856,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 62048,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 62096,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 62144,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 62336,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 62384,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 62432,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 62624,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 62672,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 62720,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 62912,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 62960,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 63008,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 63056,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 63104,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 63296,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 63344,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 63392,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 63584,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 63632,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 63680,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 63872,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 63920,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 63968,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 64160,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 64208,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 64256,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 64304,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 64352,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 64544,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 64592,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 64640,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 64832,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 64880,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 64928,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 65120,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 65168,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 65216,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 65408,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 65456,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 65504,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 65552,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 65600,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 65792,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 65840,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 65888,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 66080,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 66128,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 66176,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 66368,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 66416,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 66464,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 66656,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 66704,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 66752,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 66800,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 66848,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 67040,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 67088,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 67136,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 67328,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 67376,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 67424,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 67616,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 67664,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 67712,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 67904,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 67952,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 68000,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 68048,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 68096,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 68288,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 68336,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 68384,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 68576,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 68624,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 68672,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 68864,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 68912,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 68960,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 69152,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 69200,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 69248,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 69296,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 69344,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 69536,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 69584,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 69632,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 69824,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 69872,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 69920,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 70112,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 70160,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 70208,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 70400,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 70448,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 70496,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 70544,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 70592,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 70784,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 70832,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 70880,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 71072,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 71120,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 71168,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 71360,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 71408,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 71456,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 71648,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 71696,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 71744,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 71792,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 71840,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 72032,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 72080,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 72128,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 72320,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 72368,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 72416,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 72608,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 72656,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 72704,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 72896,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 72944,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 72992,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 73040,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 73088,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 73280,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 73328,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 73376,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 73568,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 73616,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 73664,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 73856,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 73904,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 73952,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 74144,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 74192,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 74240,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 74288,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 74336,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 74528,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 74576,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 74624,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 74816,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 74864,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 74912,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 75104,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 75152,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 75200,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 75392,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 75440,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 75488,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 75536,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 75584,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 75776,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 75824,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 75872,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 76064,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 76112,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 76160,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 76352,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 76400,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 76448,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 76640,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 76688,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 76736,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 76784,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 76832,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 77024,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 77072,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 77120,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 77312,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 77360,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 77408,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 77600,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 77648,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 77696,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 77888,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 77936,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 77984,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 78032,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 78080,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 78272,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 78320,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 78368,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 78560,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 78608,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 78656,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 78848,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 78896,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 78944,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 79136,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 79184,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 79232,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 79280,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 79328,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 79520,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 79568,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 79616,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 79808,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 79856,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 79904,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 80096,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 80144,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 80192,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 80384,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 80432,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 80480,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 80528,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 80576,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 80768,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 80816,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 80864,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 81056,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 81104,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 81152,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 81344,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 81392,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 81440,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 81632,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 81680,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 81728,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 81776,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 81824,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 82016,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 82064,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 82112,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 82304,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 82352,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 82400,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 82592,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 82640,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 82688,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 82880,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 82928,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 82976,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 83024,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 83072,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 83264,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 83312,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 83360,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 83552,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 83600,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 83648,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 83840,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 83888,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 83936,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 84128,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 84176,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 84224,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 84272,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 84320,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 84512,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 84560,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 84608,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 84800,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 84848,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 84896,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 85088,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 85136,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 85184,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 85376,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 85424,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 85472,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 85520,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 85568,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 85760,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 85808,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 85856,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 86048,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 86096,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 86144,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 86336,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 86384,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 86432,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 86624,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 86672,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 86720,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 86768,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 86816,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 87008,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 87056,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 87104,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 87296,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 87344,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 87392,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 87584,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 87632,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 87680,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 87872,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 87920,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 87968,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 88016,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 88064,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 88256,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 88304,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 88352,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 88544,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 88592,
+        "count": 48
+      },
+      {
+        "name": "Foot flange",
+        "primitive": 1,
+        "first": 88640,
+        "count": 192
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 88832,
+        "count": 48
+      },
+      {
+        "name": "Foot anchor",
+        "primitive": 1,
+        "first": 88880,
+        "count": 48
+      },
+      {
+        "name": "Post flange",
+        "primitive": 1,
+        "first": 88928,
+        "count": 192
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 89120,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 89168,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 89216,
+        "count": 48
+      },
+      {
+        "name": "Post anchor",
+        "primitive": 1,
+        "first": 89264,
+        "count": 48
+      },
+      {
+        "name": "Pad",
+        "primitive": 1,
+        "first": 89312,
+        "count": 192
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 89504,
+        "count": 48
+      },
+      {
+        "name": "Stud",
+        "primitive": 1,
+        "first": 89552,
+        "count": 48
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Mist",
+        "at": [
+          0,
+          0,
+          32.38
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "radius": 5.9
+      }
+    ],
+    "wet": "textures/T_Cooling_WetMask.png \u00d7 COLOR_1.b",
+    "pivot": [
+      0,
+      0,
+      0
+    ]
+  }
+]

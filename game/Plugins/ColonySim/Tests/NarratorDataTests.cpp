@@ -21,6 +21,11 @@ TEST_CASE("narrator data: narrators, difficulties and rules load") {
     CHECK(db.find("Narrators", "Jinx")->count("threatCycle") == 0);
     CHECK(db.find("Narrators", "Jinx")->number("mtbDays.Misc") == doctest::Approx(3.56));
 
+    // sneed 2026-12-23: a hostile event about every two days, a friendly one daily, held-off ones at most half as fast again.
+    CHECK(db.find("Rules", "NarratorRules")->number("pace.hostileDays") == doctest::Approx(2.0));
+    CHECK(db.find("Rules", "NarratorRules")->number("pace.friendlyDays") == doctest::Approx(1.0));
+    CHECK(db.find("Rules", "NarratorRules")->number("pace.overhang") == doctest::Approx(0.5));
+
     const char* levels[] = {"Peaceful", "CommunityBuilder", "AdventureStory", "StriveToSurvive", "BloodAndDust", "LosingIsFun"};
     double lastScale = 0;
     for (const char* name : levels) {
@@ -52,7 +57,7 @@ TEST_CASE("narrator data: incidents have a category, chance and earliest day") {
     CHECK(raid->text("category") == "ThreatBig");
     CHECK(raid->number("baseChance") > 0);
     for (const char* name : {"ManhunterPack", "Infestation", "Disease_Flu", "Disease_Plague", "ColdSnap", "HeatWave", "Eclipse",
-                             "Aurora", "WandererJoin", "ResourcePodCrash", "RefugeePodCrash", "HerdMigration", "AnimalSelfTame",
+                             "Aurora", "WandererJoin", "ResourcePodCrash", "RefugeePodCrash", "HerdMigration", "AnimalSelfTame", "StrayPet",
                              "TraderCaravanArrival", "VisitorGroup", "OrbitalTraderArrival", "PrisonBreak", "ShortCircuit",
                              "SolarFlare", "ToxicFallout", "Blight"}) {
         const Def* d = db.find("Incidents", name);
@@ -76,7 +81,7 @@ TEST_CASE("narrator data: factions, pawn kinds and trader kinds") {
         CHECK_MESSAGE(db.find("Factions", name) != nullptr, name);
     }
     CHECK(db.find("Factions", "Pirate")->flag("permanentEnemy"));
-    CHECK(db.find("Factions", "ClanSavage")->flag("permanentEnemy"));
+    CHECK_FALSE(db.find("Factions", "ClanSavage")->flag("permanentEnemy"));  // at war, but peace can be won (factions.md)
     CHECK_FALSE(db.find("Factions", "FrayCompact")->flag("permanentEnemy"));
     CHECK(db.find("Factions", "FrayCompact")->number("startingGoodwill.0") <= db.find("Factions", "FrayCompact")->number("startingGoodwill.1"));
     CHECK(db.find("Factions", "FrayCompact")->count("traders.caravan") > 0);

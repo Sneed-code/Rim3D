@@ -122,7 +122,8 @@ A routed raider (`FightMode::Flee`) **turns and fights to the death** (`Raider::
 - it is caught: hurt by an enemy within `caughtRange` (4 m, ours) while running, so outrunning is hopeless.
 
 Otherwise it keeps running and never swings, as now (the ninth year pass found routed raiders beating colonists
-on their way out). A cornered raider counts for the alarm again.
+on their way out). A cornered raider counts for the alarm again. Once it has lost sight of
+everybody (nobody left in its memory) and has a way out, it goes home after all.
 
 ### Melee AI that presses but isn't stupid (phase 2)
 

@@ -1,0 +1,33 @@
+{
+  "comment": "Which models have loose cloth, and how it hangs (docs/design/cloth.md). meshes: names, * stands for anything; slots: the material slots that are cloth; along: what rides on it (emblems, ropes sewn on); trim: slots that are poles too, of which only a border round the whole cloth rides on it; hang: a hang of data/defs/Rules/ClothRules.json; fresh: put a fine new sheet in place of a plain rectangle, else the model keeps its own folds and only moves; split false: the slots are one piece, not one a loose part; backwards: a flag held at the end further from the model's middle. A model that is not there is passed over. any: the rules for models nobody named, tried only where no line above fits, so a new flag, curtain or awning whose name and slot say what it is moves without a line of its own.",
+  "pieces": [
+    { "meshes": ["VN_GA_Banner"], "slots": ["VN_CRIMSON"], "along": ["VN_EMBLEMCLOTH", "ROPE"], "hang": "BannerMast", "fresh": true },
+    { "meshes": ["VN_GA_Panel", "VN_GA_WallFin"], "slots": ["VN_CRIMSON"], "along": ["VN_EMBLEMCLOTH", "ROPE"], "hang": "BannerTied", "fresh": true },
+    { "meshes": ["VN_ST_Banner"], "slots": ["VN_FLAG"], "along": ["CLOTH", "ROPE"], "hang": "BannerMast", "fresh": true },
+    { "meshes": ["VN_ST_Sail*"], "slots": ["VN_SAIL"], "along": ["ROPE"], "hang": "Sail", "smallest": 3.0 },
+    { "meshes": ["DX_MarketGate"], "slots": ["BANNER"], "hang": "BannerWall", "fresh": true },
+    { "meshes": ["DX_Cloth*"], "slots": ["CLOTH"], "hang": "Garment" },
+    { "meshes": ["DX_Tarp*"], "slots": ["TARP"], "hang": "Tarp" },
+    { "meshes": ["TW_BannerMast"], "slots": ["TN_Red"], "along": ["TN_EmblemCloth"], "trim": ["TN_Gold"], "hang": "BannerPole", "fresh": true, "split": false },
+    { "meshes": ["CR_Hang_Cloth"], "slots": ["TN_Red"], "along": ["TN_EmblemCloth"], "trim": ["TN_Gold"], "hang": "BannerWall", "fresh": true, "split": false },
+    { "meshes": ["CR_I_Drape"], "slots": ["TN_Red"], "along": ["TN_EmblemCloth"], "trim": ["TN_Gold"], "hang": "BannerWall" , "split": false },
+    { "meshes": ["PR_Line_Flags_*"], "slots": ["TN_Tarp", "TN_Hide", "TN_Faded", "TN_Cloth", "TN_Red"], "hang": "Pennant" },
+    { "meshes": ["PR_Line_Wash_*", "PR_Hang_Washing"], "slots": ["TN_Tarp", "TN_Hide", "TN_Faded", "TN_Cloth", "TN_Linen", "TN_Red"], "hang": "Garment" },
+    { "meshes": ["PR_Awn_Tarp"], "slots": ["TN_Tarp"], "hang": "Awning", "split": false },
+    { "any": true, "meshes": ["*Curtain*", "*Drape*"], "slots": ["*curtain*", "*drape*", "*cloth*", "*fabric*", "*linen*"], "hang": "Curtain", "smallest": 0.4 },
+    { "any": true, "meshes": ["*Flag*"], "slots": ["*flag*", "*cloth*", "*fabric*", "*banner*"], "hang": "Flag", "smallest": 0.4 },
+    { "any": true, "meshes": ["*Banner*", "*Pennant*"], "slots": ["*banner*", "*flag*", "*cloth*", "*fabric*"], "hang": "Banner", "smallest": 0.4 },
+    { "any": true, "meshes": ["*Awning*", "*Canopy*"], "slots": ["*awning*", "*canopy*", "*canvas*", "*cloth*", "*fabric*", "*tarp*"], "hang": "Awning", "split": false, "smallest": 0.8 },
+    { "any": true, "meshes": ["*Tarp*"], "slots": ["*tarp*", "*canvas*", "*cloth*"], "hang": "Tarp", "smallest": 0.8 },
+    { "any": true, "meshes": ["*Laundry*", "*Washing*", "*Clothesline*"], "slots": ["*cloth*", "*linen*", "*fabric*", "*hide*", "*tarp*"], "hang": "Garment", "smallest": 0.25 },
+    { "any": true, "meshes": ["*TentFlap*", "*DoorFlap*"], "slots": ["*cloth*", "*canvas*", "*hide*", "*tarp*"], "hang": "Flap", "smallest": 0.5 }
+  ],
+  "wornComment": "Every garment moves near the camera by itself (docs/design/cloth.md, Worn): snug where it is snug, swinging where it is cut loose, by what it is made of. Only what that gets wrong needs a line here. still: never moves (stiff, or tight as skin); garments: mesh names, * stands for anything; fabric: of ClothRules.json; below: loose from this many metres over the hips down (left out: the whole mesh is loose cloth, from its own top edge); cape: hangs from the shoulders, open in front, and falls where its wearer rolls or lies (a garment of that shape is found without a line); widest: metres from the body's middle, further out is a sleeve or a hand. The garments themselves are not changed.",
+  "worn": [
+    { "garments": ["*Cape*", "*Cloak*", "*Mantle*"], "fabric": "wool", "cape": true },
+    { "garments": ["*Vest*", "*Helmet*", "*Swim*", "*HarpyScraps*", "*Glove*", "*Shoe*", "*Boot*", "*Sock*", "*Tights*", "*Armor*", "*Armour*", "*Plate*", "*Suit_*"], "still": true },
+    { "garments": ["*Concord*_Cloth*"], "fabric": "wool" },
+    { "garments": ["*CardiganLong*", "*WinterCoat*"], "fabric": "wool", "below": -0.04, "widest": 0.34 },
+    { "garments": ["*VikingTunic*", "*TunicMycenaean*"], "fabric": "linen", "below": 0.0, "widest": 0.34 }
+  ]
+}

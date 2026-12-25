@@ -28,6 +28,7 @@ enum class EImpactDust : uint8
 	Metal,
 	Water,
 	Snow,
+	Slime,  // what the hive grew: wet drops, hardly any dust
 };
 
 /**
@@ -86,6 +87,15 @@ public:
 	bool SpawnNapalmStream(const FVector& Muzzle, const FVector& Target, float Seconds);
 	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): earth and stones flung up round the hole.
 	void SpawnBurrowBurst(const FVector& Ground, float Strength);
+	/**
+	 * Something heavy striking the ground from the sky (docs/design/mech-clusters.md "The landing"): earth thrown out in uneven
+	 * tongues, a skirt of dust that rolls out low and thins at its edge, and a slower cloud that stands over the place and
+	 * drifts off on the wind. `SizeM` from its middle to its edge, `Way` the way it came down, `Heat` (0 to 1) lights the first
+	 * moments from below.
+	 */
+	void SpawnLanding(const FVector& Ground, float SizeM, const FVector& Way, EImpactDust Dust, float Heat);
+	/** One war machine's own move striking (docs/design/mech-moves.md): dust, sparks, arcs, fire or steam by its kind. */
+	void MechMoveFx(const colony::Event& Event);
 	// The ridge of churned earth over a burrower tunnelling along under the ground (`Way` its heading on the ground).
 	void AddBurrowTrail(const FVector& Ground, const FVector& Way, float DeltaTime);
 	// A cruise missile's lift-off at its launcher: the booster's flame and a wall of smoke rolling out of the flame trench.
@@ -114,6 +124,12 @@ public:
 	void AddFieldRipple(const FVector& At, const FVector& Dir);
 	/** A magnetic field standing round `Centre` this frame (`RadiusCm`): the shimmering bubble, called each frame it is up. */
 	void AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt);
+	/** A ring of heat shimmer running out through the air, nothing painted: the shove of a mind (docs/design/abilities.md). */
+	void AddHazeRing(const FVector& At, float FromCm, float ToCm, float Seconds, float Strong);
+	/** Grit and dust leaving the ground round `Ground` this frame, slowly up and inward, as if it weighed nothing (abilities.md). */
+	void AddLiftDust(const FVector& Ground, float RadiusCm, float Strength, float DeltaTime, float& Debt);
+	/** What a blow throws up from the ground there: soil, sand, mud, stone, snow, water... */
+	static EImpactDust DustOf(const USimSubsystem& Source, float X, float Y, int32 Level);
 	int32 GetFxPlayed() const { return FxPlayed; }
 
 	/** A scorch mark alone at a map point, with no blast over it (the smoke test pictures it clear of smoke). */
@@ -155,6 +171,9 @@ public:
 	 * for a rifle round. False without the blast art (nothing is drawn: never the old boxes).
 	 */
 	bool AddSurfaceImpact(const FVector& At, const FVector& Normal, const FVector& Back, float Strength, EImpactDust Dust, const FLinearColor* Tint = nullptr);
+	/** What a foot throws up as it comes down (docs/design/footfall.md): a few small sprites low over the ground, kicked back the
+	 *  way it came. `Strength` 1 for a grown body running. */
+	void AddFootSpray(const FVector& Ground, const FVector& Going, float Strength, EImpactDust Dust);
 	/** A heavy blow driven into the ground (the zeushammer's slam): a ring of dust racing out low along the ground, a
 	 *  column thrown up the middle, grit flung wide and haze left hanging. */
 	bool AddSlamImpact(const FVector& Ground, const FVector& Direction, float Strength, EImpactDust Dust);

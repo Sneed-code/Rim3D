@@ -1,0 +1,602 @@
+{
+  "version": 1,
+  "districts": {
+    "PA": {
+      "fill": 65,
+      "era": "Concord",
+      "lit": 57,
+      "dirt": 9,
+      "tints": [
+        "fff6da",
+        "ebe6d7",
+        "fbeabb"
+      ],
+      "props": [
+        "CT_P_Banner",
+        "CT_P_Statue",
+        "TC_Hedge"
+      ],
+      "mix": [
+        [
+          "Villa",
+          3,
+          2,
+          3
+        ],
+        [
+          "Garrison",
+          1,
+          3,
+          4
+        ],
+        [
+          "Park",
+          4,
+          0,
+          0
+        ]
+      ]
+    },
+    "CC": {
+      "fill": 86,
+      "era": "Reach",
+      "lit": 54,
+      "dirt": 43,
+      "tints": [
+        "a8b4b2",
+        "b9b39f",
+        "839494",
+        "beb8ac",
+        "eadabd"
+      ],
+      "props": [
+        "UR_Pit",
+        "UR_Trunk",
+        "UR_Palm",
+        "UR_Pillar"
+      ],
+      "mix": [
+        [
+          "HighRise",
+          6,
+          12,
+          53
+        ],
+        [
+          "Office",
+          4,
+          12,
+          47
+        ],
+        [
+          "ShopRow",
+          2,
+          3,
+          4
+        ],
+        [
+          "Yard",
+          1,
+          0,
+          0
+        ],
+        [
+          "Arcology",
+          2,
+          21,
+          40
+        ]
+      ]
+    },
+    "HA": {
+      "fill": 91,
+      "era": "Fray",
+      "lit": 55,
+      "dirt": 75,
+      "tints": [
+        "bd997c",
+        "789590",
+        "d6bf93",
+        "b7a995",
+        "8a9b80"
+      ],
+      "props": [
+        "SR_CableRun",
+        "UR_Laundry",
+        "UR_AC",
+        "CT_P_BladeSign"
+      ],
+      "mix": [
+        [
+          "Tenement",
+          6,
+          5,
+          14
+        ],
+        [
+          "ShopRow",
+          3,
+          3,
+          4
+        ],
+        [
+          "CornerShop",
+          2,
+          3,
+          5
+        ],
+        [
+          "Warehouse",
+          1,
+          2,
+          3
+        ],
+        [
+          "HighRise",
+          1,
+          12,
+          16
+        ]
+      ]
+    },
+    "NA": {
+      "fill": 60,
+      "era": "Reach",
+      "lit": 33,
+      "dirt": 56,
+      "tints": [
+        "7c9998",
+        "bb7a54",
+        "859dad"
+      ],
+      "props": [
+        "TC_Crane",
+        "TC_Box"
+      ],
+      "mix": [
+        [
+          "ContainerYard",
+          4,
+          1,
+          1
+        ],
+        [
+          "Warehouse",
+          4,
+          1,
+          3
+        ],
+        [
+          "ColdStore",
+          2,
+          1,
+          2
+        ],
+        [
+          "Factory",
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    "HG": {
+      "fill": 33,
+      "era": "Reach",
+      "lit": 48,
+      "dirt": 18,
+      "tints": [
+        "f1e3c4",
+        "aeb7ae",
+        "c7af8b"
+      ],
+      "props": [
+        "TC_Hedge",
+        "UR_Palm"
+      ],
+      "mix": [
+        [
+          "Villa",
+          6,
+          2,
+          4
+        ],
+        [
+          "Apartments",
+          2,
+          3,
+          4
+        ],
+        [
+          "HighRise",
+          1,
+          10,
+          30
+        ]
+      ]
+    },
+    "ST": {
+      "fill": 76,
+      "era": "Fray",
+      "lit": 64,
+      "dirt": 62,
+      "tints": [
+        "baba98",
+        "94a08d",
+        "cbb194",
+        "91a197"
+      ],
+      "props": [
+        "TC_Solar",
+        "UR_Laundry"
+      ],
+      "mix": [
+        [
+          "Megablock",
+          3,
+          15,
+          40
+        ],
+        [
+          "VertFarm",
+          1,
+          18,
+          38
+        ],
+        [
+          "Tenement",
+          3,
+          12,
+          24
+        ],
+        [
+          "ShopRow",
+          2,
+          3,
+          4
+        ],
+        [
+          "School",
+          1,
+          3,
+          4
+        ]
+      ]
+    },
+    "FU": {
+      "fill": 62,
+      "era": "Reach",
+      "lit": 28,
+      "dirt": 81,
+      "tints": [
+        "929790",
+        "b88364",
+        "898b86"
+      ],
+      "props": [
+        "TC_Rack",
+        "TC_Stack"
+      ],
+      "mix": [
+        [
+          "Factory",
+          4,
+          2,
+          4
+        ],
+        [
+          "Warehouse",
+          3,
+          1,
+          3
+        ],
+        [
+          "Refinery",
+          2,
+          2,
+          4
+        ],
+        [
+          "PowerPlant",
+          1,
+          3,
+          4
+        ],
+        [
+          "Substation",
+          1,
+          2,
+          2
+        ]
+      ]
+    },
+    "DC": {
+      "fill": 55,
+      "era": "Fray",
+      "lit": 30,
+      "dirt": 92,
+      "tints": [
+        "966b56",
+        "7c857b",
+        "8c9a9e"
+      ],
+      "props": [
+        "TC_Skiff",
+        "CT_P_Standpipe"
+      ],
+      "mix": [
+        [
+          "Stilt",
+          6,
+          1,
+          1
+        ],
+        [
+          "Shack",
+          4,
+          1,
+          1
+        ],
+        [
+          "Resort",
+          1,
+          10,
+          25
+        ]
+      ]
+    },
+    "GB": {
+      "fill": 54,
+      "era": "Fray",
+      "lit": 18,
+      "dirt": 67,
+      "tints": [
+        "97835d",
+        "93a974"
+      ],
+      "props": [
+        "UR_Pots"
+      ],
+      "mix": [
+        [
+          "Plantation",
+          4,
+          1,
+          1
+        ],
+        [
+          "Paddy",
+          2,
+          1,
+          1
+        ],
+        [
+          "Hamlet",
+          2,
+          1,
+          2
+        ],
+        [
+          "Camp",
+          1,
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  "hours": [
+    19,
+    13,
+    10,
+    9,
+    8,
+    12,
+    19,
+    9,
+    4,
+    3,
+    2,
+    2,
+    2,
+    2,
+    3,
+    4,
+    8,
+    28,
+    67,
+    95,
+    100,
+    88,
+    57,
+    31
+  ],
+  "eraGain": {
+    "Fray": 81,
+    "Lattice": 65,
+    "Reach": 100,
+    "Concord": 122
+  },
+  "light": {
+    "Boulevard": {
+      "spacing": 24,
+      "height": 8,
+      "kelvin": 3700,
+      "lumens": 8200
+    },
+    "Street": {
+      "spacing": 20,
+      "height": 5,
+      "kelvin": 3200,
+      "lumens": 3900
+    },
+    "Lane": {
+      "spacing": 16,
+      "height": 4,
+      "kelvin": 2750,
+      "lumens": 1750
+    },
+    "Boardwalk": {
+      "spacing": 28,
+      "height": 3,
+      "kelvin": 2250,
+      "lumens": 800
+    },
+    "Expressway": {
+      "spacing": 32,
+      "height": 6,
+      "kelvin": 3900,
+      "lumens": 12000
+    },
+    "Ramp": {
+      "spacing": 32,
+      "height": 5,
+      "kelvin": 3600,
+      "lumens": 6400
+    },
+    "Maglev": {
+      "spacing": 24,
+      "height": 2,
+      "kelvin": 6700,
+      "lumens": 2300
+    },
+    "Bank": {
+      "spacing": 32,
+      "height": 3,
+      "kelvin": 2750,
+      "lumens": 1200
+    },
+    "Barrier": {
+      "spacing": 48,
+      "height": 4,
+      "kelvin": 4000,
+      "lumens": 3000
+    },
+    "Wall": {
+      "spacing": 64,
+      "height": 4,
+      "kelvin": 3600,
+      "lumens": 3300
+    },
+    "Cable": {
+      "spacing": 80,
+      "height": 0,
+      "kelvin": 1850,
+      "lumens": 420
+    }
+  },
+  "crowns": [
+    "Lantern",
+    "Needle",
+    "Sail",
+    "Fork",
+    "Halo",
+    "Steps",
+    "Helix"
+  ],
+  "types": {
+    "Palace": 250,
+    "Vault": 10,
+    "ShuttlePad": 10,
+    "Garrison": 10,
+    "Chapel": 10,
+    "Checkpoint": 10,
+    "ShieldPylon": 10,
+    "Commons": 70,
+    "SuperTower": 90,
+    "Exchange": 10,
+    "TitheCourt": 10,
+    "Bazaar": 10,
+    "Hospital": 10,
+    "Relay": 10,
+    "NightMarket": 46,
+    "Warehouse": 10,
+    "ContainerYard": 10,
+    "Shipyard": 10,
+    "FishMarket": 10,
+    "Barrier": 10,
+    "Desal": 10,
+    "Police": 10,
+    "Tenement": 10,
+    "Villa": 10,
+    "Embassy": 10,
+    "Dam": 10,
+    "PumpStation": 10,
+    "Megablock": 10,
+    "PasteWorks": 10,
+    "VertFarm": 10,
+    "Arena": 10,
+    "Shrine": 10,
+    "Crematorium": 10,
+    "Sunhouse": 200,
+    "PowerPlant": 10,
+    "Factory": 10,
+    "Refinery": 10,
+    "Sewage": 10,
+    "Substation": 10,
+    "Resort": 10,
+    "Stilt": 10,
+    "BoatMarket": 10,
+    "Wharf": 10,
+    "Breach": 10,
+    "Plantation": 10,
+    "Paddy": 10,
+    "Landfill": 10,
+    "Hamlet": 10,
+    "Camp": 10,
+    "Park": 10,
+    "HighRise": 10,
+    "Office": 10,
+    "ShopRow": 10,
+    "Yard": 10,
+    "Arcology": 10,
+    "CornerShop": 10,
+    "ColdStore": 10,
+    "Apartments": 10,
+    "School": 10,
+    "Shack": 10,
+    "Plaza": 10
+  },
+  "sections": {
+    "Boulevard": {
+      "paving": "UR_Paver",
+      "asphalt": "UR_Lane",
+      "edge": "UR_Kerb",
+      "drain": "UR_Channel",
+      "inlet": "UR_Inlet",
+      "road": 7,
+      "lamp": "UR_Lamp",
+      "decalSpacing": 17
+    },
+    "Street": {
+      "paving": "UR_Paver",
+      "asphalt": "UR_Lane",
+      "edge": "UR_Kerb",
+      "drain": "UR_Channel",
+      "inlet": "UR_Inlet",
+      "road": 7,
+      "lamp": "UR_Lamp",
+      "decalSpacing": 17
+    },
+    "Lane": {
+      "paving": "UR_Paver",
+      "asphalt": "UR_Lane",
+      "edge": "UR_Kerb",
+      "drain": "UR_Channel",
+      "inlet": "UR_Inlet",
+      "road": 4,
+      "lamp": "UR_Lamp",
+      "decalSpacing": 17
+    },
+    "Boardwalk": {
+      "paving": "TC_Plank",
+      "asphalt": "UR_Lane",
+      "edge": "UR_Kerb",
+      "drain": "UR_Channel",
+      "inlet": "UR_Inlet",
+      "road": 0,
+      "lamp": "UR_Lamp",
+      "decalSpacing": 17
+    }
+  }
+}

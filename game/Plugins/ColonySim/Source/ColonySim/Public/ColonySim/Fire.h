@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
 
 #include <cstdint>
@@ -18,7 +19,6 @@ namespace colony {
 class Filth;
 class Floors;
 class HealthSystem;
-class Map;
 class Plants;
 class Rooms;
 class StateHasher;
@@ -80,6 +80,7 @@ struct COLONY_API FireNumbers {
     float heatMaxC = 500.0f;
     float beatPerTick = 0.00485f;    // size a colonist beats out per tick at speed 1 (RimWorld: 0.32 a beat, a beat every 66 ticks)
     int floorBurnPasses = 10;        // passes a fire must burn on a flammable floor to destroy it
+    double floorBurnTicks = 7500.0;  // a floor under a fire this old burns away while it still burns
     float burntFadeDays = 6.0f;
     int autoHomeRadius = 5;
     int startHomeRadius = 12;
@@ -134,10 +135,15 @@ public:
     // such a cell only from a cell that is sheltered too. Not saved.
     void setShelter(std::function<bool(CellPos)> shelter) { shelter_ = std::move(shelter); }
 
+    // Told of a building or an item before the flames destroy it (drums burst: Oil.h).
+    void setBurntUp(std::function<void(Entity)> hook) { burntUpHook_ = std::move(hook); }
+
     // One game second, `now` the game second. The sim's event list (set with setEventLog) holds this step's
     // events from `from` on: explosions of Burn damage start fires, new buildings widen the home area.
     // The pass over the fires runs every `passSeconds`.
     void step(int64_t now, size_t from = 0);
+    // The step it is, for what is asked before step() has its turn: a loaded game has had no last step to know it from.
+    void setNow(int64_t now) { now_ = now; }
 
     // ---- Starting
     // A fire of `size` in the cell (the start size if 0). False if the cell can't burn: off the map, water, rock,
@@ -158,6 +164,12 @@ public:
     bool burning(CellPos cell) const;
     float sizeAt(CellPos cell) const;
     size_t count() const { return fires_.size(); }
+    // RimWorld's fire danger: half a point and its size for every fire. From 90 on the weather turns to rain sooner.
+    double danger() const;
+    // Where it burns, for the pathfinder (Map::setFireLayer).
+    const FireLayer& layer() const { return layer_; }
+    // The layer of a save's fires, before the fires themselves are put back: a half-done path search is redone on it.
+    void layerFrom(const FireSaved& saved);
     // Every fire by cell index, in cell order.
     const std::map<int, FireCell>& all() const { return fires_; }
     // Goes up whenever a fire starts, is put out or changes size (sizes are rounded to hundredths for this).
@@ -253,12 +265,16 @@ private:
     int foamKind_ = -1;                   // Filth kind index of `FireFoam`
     std::function<bool(Entity)> running_;
     DefId burnType_;
+    std::vector<float> blastIgnites_;  // by DamageTypes def: the chance a blast of it lights what is in its reach
     DefId ashKind_;
     std::function<float(Entity)> pawnFactor_;
+    std::function<void(Entity)> burntUpHook_;
     std::function<bool(CellPos)> shelter_;
     std::function<bool(Entity, DefId, float, Rng&)> pawnHurt_;
     std::vector<Event>* events_ = nullptr;
 
+    void mark(int index, bool alight);  // in the layer; with every change of which cells are in fires_
+    FireLayer layer_;
     std::map<int, FireCell> fires_;
     std::map<int, int64_t> burnt_;
     std::vector<uint8_t> home_;

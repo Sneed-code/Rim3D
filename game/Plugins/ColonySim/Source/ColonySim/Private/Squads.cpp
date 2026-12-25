@@ -633,6 +633,27 @@ void SquadSystem::step() {
     }
 }
 
+void SquadSystem::dropGone() {
+    const entt::registry& reg = things_.registry();
+    std::vector<Entity> gone;
+    for (const CommandSquad& s : state_.squads) {
+        for (const Entity m : s.members) {
+            if (!reg.valid(m)) {
+                gone.push_back(m);
+            }
+        }
+    }
+    for (const Entity m : gone) {
+        removeFromSquads(m);
+    }
+    if (!gone.empty()) {
+        dropEmpty();
+    }
+    for (std::vector<Entity>& g : state_.groups) {
+        std::erase_if(g, [&](Entity e) { return !reg.valid(e); });
+    }
+}
+
 void SquadSystem::think(CommandSquad& squad) {
     ++thinks_;
     squad.nextThink = now() + rules_.thinkEvery;
@@ -730,7 +751,7 @@ void SquadSystem::think(CommandSquad& squad) {
             squad.centreX = squadCellCentre(squad.target.x);
             squad.centreY = squadCellCentre(squad.target.y);
         }
-    } else if (rules_.morale && able > 0) {
+    } else if (rules_.morale && able > 0 && against >= 0.0f) {  // (below 0: its commander says nothing breaks it)
         const bool attacker = squadAttacker(squad.goal);
         const float h = rules_.moraleHysteresis;
         if (attacker) {

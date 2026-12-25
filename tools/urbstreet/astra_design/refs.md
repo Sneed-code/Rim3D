@@ -1,0 +1,10 @@
+# Field notes • Crown Centre river approach
+
+The aerial A1 sets up a family of ivory towers with spreading feet, constricted middles and broken, planted crowns. A2 puts a broad cool sky over wet, warm pools of light. A3 compresses the view with awnings, cables, high signs and a second inhabited edge overhead. Keep that compression along the walks and open a sight line down the lanes. The SR6 sheet is the detailing target for the subsequent asset jobs, especially its bolt-down posts, worn bin hinges, crate rims and tiny islands of greenery.
+
+Photo study from the [Sham Shui Po gallery](https://en.wikipedia.org/wiki/Sham_Shui_Po). In [Apliu Street](https://commons.wikimedia.org/wiki/File:Ap_Liu_Street_in_Shamshuipo.jpg) awnings almost touch the shop signs in projection. At [Pei Ho and Ki Lung](https://commons.wikimedia.org/wiki/File:Intersection_of_Pei_Ho_Street_and_Ki_Lung_Street_in_Sham_Shui_Po,_Hong_Kong.jpg) repeated windows carry irregular cages, dark undersides and retrofit services. [Nam Cheong Street](https://commons.wikimedia.org/wiki/File:Sham_shui_po_from_Nam_Cheong_Street.jpg) shows narrow slots between building groups and a much finer roof grain than street grain. Borrow those relationships. Leave the lettering behind.
+
+Working dimensions in metres, design choices scaled to the game
+- Two 3.5 travel lanes. Recess cast iron grates in a 0.5 channel. A 0.15 kerb reveal collects tyre marks along the nose and silt in the invert. Traffic polishes aggregate on both wheel lines. Return the kerb to flush at each crossing.
+- 3 floor to floor. A 0.20 deck bears on 0.25 infill and piers. A 0.9 by 2.1 door fits a metre module. Allow headroom under the canopies. Fit AC trays with paired arms through masonry and weep tubes below. Streaks descend from fasteners and condensate, algae climbs from shaded joints.
+- Tower screen cassettes cover 4 by 3. Keep glass back behind projecting glazed ceramic ribs, flashed on sloping heads and drained under the toes. Salt dulls the edges, exposed ties rust, soil collects on the transfer decks. Old crowns have broken railings and plants where maintenance stopped.

@@ -1,0 +1,9 @@
+[
+  {
+    "defName": "FallRules",
+    "source": "sneed 2026-12-23 (\"we have fall damage right so a very high height is kill etc. unless its water\"). The safe height and the hurt over it are ParkourRules' hardFromM, hardLandDamage and hardLandDamagePerM. RimWorld has no falls, so both numbers here are ours: people rarely live through 25 m onto hard ground (docs/design/falls.md).",
+    "deadlyM": 25.0,
+    "waterM": 1.4,
+    "ours": ["everything"]
+  }
+]

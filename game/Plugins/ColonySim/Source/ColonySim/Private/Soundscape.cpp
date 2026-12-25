@@ -1,6 +1,7 @@
 #include "ColonySim/Soundscape.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
@@ -248,7 +249,8 @@ SoundscapeState sampleSoundscape(const Sim& sim, const Snapshot& snap, float x, 
     s.value(In::Snow) = now.snowRate;
     s.value(In::Wind) = static_cast<float>(weather.windStrength());
     s.value(In::Temperature) = snap.weather.temperature;
-    const Roof roof = map.roof(CellPos{cx, cy, 0});
+    // Down in the insect lair (docs/design/insect-lair.md) it is a cave, whatever stands on the ground above.
+    const Roof roof = map.hasDeepLevel() && map.lair().under(px, py, z) ? Roof::Thick : map.roof(CellPos{cx, cy, 0});
     s.value(In::Roofed) = roof == Roof::Thin ? 1.0f : 0.0f;
     s.value(In::Cave) = roof == Roof::Thick ? 1.0f : 0.0f;
     s.value(In::Height) = std::max(0.0f, z - map.heightAt(px, py));

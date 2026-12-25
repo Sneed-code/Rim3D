@@ -1,0 +1,2088 @@
+[
+ {
+  "defName": "ForestRules",
+  "biomes": [
+   "TropicalRainforest"
+  ],
+  "version": 2,
+  "source": "ours, FJ Forests and Jungle procedural rules (built on TerrainRules / TerrainDress / Plants)",
+  "climate": {
+   "about": "Southern tropics: north (+Y) is sunny and warmer; south (-Y) is shadier and damper. Altitudes in metres above plain datum (0 m = coastal/water table).",
+   "sunnyDirX": 0.0,
+   "sunnyDirY": 1.0,
+   "aspectWarmthGain": 0.28,
+   "aspectMoistureGain": 0.24,
+   "coastMaxAltM": 3.5,
+   "coastMaxWaterDistM": 14.0,
+   "mangroveMaxAltM": 1.8,
+   "mangroveMaxBrackishDistM": 10.0,
+   "riverMaxFreshDistM": 8.0,
+   "cloudForestMinAltM": 16.0,
+   "pineRidgeMinAltM": 21.0,
+   "pineRidgeMinGrade": 0.18,
+   "pineRidgeMinAspectWarmth": -0.05,
+   "maxTreeGrade": 0.62,
+   "maxShrubGrade": 0.78,
+   "maxPropGrade": 0.68,
+   "waterTableMoistureM": 5.5,
+   "windDirX": 0.86,
+   "windDirY": -0.51,
+   "treeLineAltM": 34.0,
+   "treeLineFadeM": 8.0,
+   "cloudStuntAtLine": 0.42,
+   "cloudWindLeanDeg": 13.0
+  },
+  "patches": {
+   "about": "Multi-scale value noise controlling clearings, forest edges, bamboo groves, and succession age patches.",
+   "clearingSpanM": 64.0,
+   "clearingDetailSpanM": 22.0,
+   "clearingOpenShare": 0.24,
+   "edgeWidthM": 14.0,
+   "successionSpanM": 78.0,
+   "successionDetailSpanM": 26.0,
+   "oldGrowthThreshold": 0.66,
+   "matureThreshold": 0.42,
+   "secondaryThreshold": 0.18,
+   "bambooSpanM": 34.0,
+   "bambooThreshold": 0.65,
+   "bambooMinMoisture": 0.44,
+   "bambooMinFertility": 0.7,
+   "bambooMaxAltM": 15.0,
+   "bambooMaxGrade": 0.38
+  },
+  "treefallGaps": {
+   "about": "Natural light gaps where a giant emergent or canopy tree snapped and fell, creating a mossy trunk, root-plate stump, deadfall crown, and sunlit sapling flush.",
+   "gridStepM": 28,
+   "chanceMature": 0.24,
+   "chanceOldGrowth": 0.38,
+   "chanceCloudForest": 0.14,
+   "minGapRadiusM": 7.0,
+   "maxGapRadiusM": 13.0,
+   "logLengthMinM": 14.0,
+   "logLengthMaxM": 26.0,
+   "logScaleMin": 1.15,
+   "logScaleMax": 1.65,
+   "saplingFlushDensity": 0.75,
+   "saplingGrowthMin": 0.12,
+   "saplingGrowthMax": 0.48,
+   "deadfallBranchesMin": 4,
+   "deadfallBranchesMax": 8,
+   "minPathClearanceM": 4.0,
+   "minWaterClearanceM": 3.0
+  },
+  "walkability": {
+   "about": "Paths stay walkable and trees never block more than RimWorld's dense tropical rainforest baseline.",
+   "pathTreeClearanceM": 1.6,
+   "pathPropClearanceM": 0.8,
+   "footprintTreeClearanceM": 1.8,
+   "footprintPropClearanceM": 0.9,
+   "maxMapTreeShare": 0.22,
+   "maxClearingPropHeightM": 0.15,
+   "minLogSpacingM": 5.5,
+   "minBoulderSpacingM": 4.5,
+   "minStumpSpacingM": 5.0,
+   "minFloorPropSpacingM": 0.75
+  },
+  "layers": {
+   "emergent": {
+    "minSpacingM": 17.0,
+    "shadeRadiusM": 10.0,
+    "shadeStrength": 0.62,
+    "minFertility": 0.85,
+    "maxGrade": 0.4,
+    "baseChance": 0.14,
+    "oldGrowthBoost": 2.1,
+    "moistureBoost": 0.45,
+    "heightMinM": 38.0,
+    "heightMaxM": 54.0,
+    "crownRadiusMinM": 4.4,
+    "crownRadiusMaxM": 6.2,
+    "trunkScaleMax": 1.35,
+    "crownAspectMin": 0.78,
+    "crownAspectMax": 1.28
+   },
+   "canopy": {
+    "minSpacingM": 4.0,
+    "shadeRadiusM": 5.2,
+    "shadeStrength": 0.52,
+    "maxGrade": 0.58,
+    "heightMinM": 13.0,
+    "heightMaxM": 29.0,
+    "crownRadiusMinM": 2.0,
+    "crownRadiusMaxM": 3.8
+   },
+   "subCanopy": {
+    "minSpacingM": 2.2,
+    "bambooMinSpacingM": 1.25,
+    "shadeRadiusM": 2.8,
+    "shadeStrength": 0.3,
+    "maxGrade": 0.62,
+    "heightMinM": 4.0,
+    "heightMaxM": 10.0,
+    "crownRadiusMinM": 0.9,
+    "crownRadiusMaxM": 1.9
+   },
+   "understory": {
+    "baseDensity": 0.34,
+    "edgeDensityBoost": 2.1,
+    "gapDensityBoost": 1.9,
+    "deepShadeFactor": 0.42,
+    "deepShadeStart": 0.55
+   },
+   "ground": {
+    "baseDensity": 0.44,
+    "grassShadeSuppression": 0.88,
+    "mossShadeBoost": 1.95,
+    "fernShadeBoost": 1.5
+   }
+  },
+  "stands": {
+   "Clearing": {
+    "canopyChance": 0.014,
+    "subCanopyChance": 0.012,
+    "understoryChance": 0.14,
+    "groundChance": 0.58,
+    "emergentFactor": 0.0,
+    "floorSurface": "forest_litter_dry",
+    "canopyWeights": {
+     "Plant_TreePalm": 0.42,
+     "Plant_TreeCecropia": 0.34,
+     "Plant_TreePoplar": 0.24
+    },
+    "subCanopyWeights": {
+     "Plant_Bamboo": 0.25,
+     "Plant_TreeFern": 0.15,
+     "Plant_TreePalm": 0.6
+    },
+    "understoryWeights": {
+     "Plant_Bush": 0.42,
+     "Plant_Berry": 0.26,
+     "Plant_Brambles": 0.2,
+     "Plant_Alocasia": 0.12
+    },
+    "groundWeights": {
+     "Plant_Grass": 0.56,
+     "Plant_TallGrass": 0.3,
+     "Plant_Dandelion": 0.11,
+     "Plant_Moss": 0.03
+    }
+   },
+   "ForestEdge": {
+    "canopyChance": 0.085,
+    "subCanopyChance": 0.095,
+    "understoryChance": 0.52,
+    "groundChance": 0.48,
+    "emergentFactor": 0.15,
+    "floorSurface": "forest_litter_dry",
+    "canopyWeights": {
+     "Plant_TreeCecropia": 0.44,
+     "Plant_TreeTeak": 0.24,
+     "Plant_TreePalm": 0.2,
+     "Plant_TreePoplar": 0.12
+    },
+    "subCanopyWeights": {
+     "Plant_Bamboo": 0.42,
+     "Plant_TreeFern": 0.34,
+     "Plant_TreeCecropia": 0.24
+    },
+    "understoryWeights": {
+     "Plant_Bush": 0.3,
+     "Plant_Chokevine": 0.24,
+     "Plant_Brambles": 0.2,
+     "Plant_Alocasia": 0.14,
+     "Plant_Berry": 0.12
+    },
+    "groundWeights": {
+     "Plant_TallGrass": 0.38,
+     "Plant_Fern": 0.28,
+     "Plant_Grass": 0.22,
+     "Plant_Moss": 0.12
+    }
+   },
+   "PrimaryRainforest": {
+    "canopyChance": 0.135,
+    "subCanopyChance": 0.105,
+    "understoryChance": 0.36,
+    "groundChance": 0.42,
+    "emergentFactor": 1.0,
+    "floorSurface": "forest_litter_wet",
+    "canopyWeights": {
+     "Plant_TreeTeak": 0.44,
+     "Plant_TreeCecropia": 0.28,
+     "Plant_TreePalm": 0.16,
+     "Plant_TreeOak": 0.12
+    },
+    "subCanopyWeights": {
+     "Plant_TreeFern": 0.52,
+     "Plant_Bamboo": 0.26,
+     "Plant_TreePalm": 0.22
+    },
+    "understoryWeights": {
+     "Plant_Alocasia": 0.32,
+     "Plant_Bush": 0.28,
+     "Plant_Chokevine": 0.18,
+     "Plant_Brambles": 0.12,
+     "Plant_Healroot": 0.1
+    },
+    "groundWeights": {
+     "Plant_Fern": 0.44,
+     "Plant_Moss": 0.34,
+     "Plant_TallGrass": 0.12,
+     "Plant_Grass": 0.1
+    }
+   },
+   "SecondaryRegrowth": {
+    "canopyChance": 0.115,
+    "subCanopyChance": 0.115,
+    "understoryChance": 0.44,
+    "groundChance": 0.46,
+    "emergentFactor": 0.2,
+    "floorSurface": "forest_litter_dry",
+    "canopyWeights": {
+     "Plant_TreeCecropia": 0.48,
+     "Plant_TreeTeak": 0.2,
+     "Plant_TreePalm": 0.18,
+     "Plant_TreePoplar": 0.14
+    },
+    "subCanopyWeights": {
+     "Plant_Bamboo": 0.46,
+     "Plant_TreeFern": 0.34,
+     "Plant_TreeCecropia": 0.2
+    },
+    "understoryWeights": {
+     "Plant_Bush": 0.32,
+     "Plant_Alocasia": 0.24,
+     "Plant_Brambles": 0.22,
+     "Plant_Chokevine": 0.12,
+     "Plant_Berry": 0.1
+    },
+    "groundWeights": {
+     "Plant_Fern": 0.36,
+     "Plant_TallGrass": 0.3,
+     "Plant_Grass": 0.2,
+     "Plant_Moss": 0.14
+    }
+   },
+   "OldGrowthEmergent": {
+    "canopyChance": 0.145,
+    "subCanopyChance": 0.11,
+    "understoryChance": 0.32,
+    "groundChance": 0.46,
+    "emergentFactor": 2.1,
+    "floorSurface": "forest_roots_floor",
+    "canopyWeights": {
+     "Plant_TreeTeak": 0.54,
+     "Plant_TreeOak": 0.2,
+     "Plant_TreeCecropia": 0.16,
+     "Plant_TreePalm": 0.1
+    },
+    "subCanopyWeights": {
+     "Plant_TreeFern": 0.62,
+     "Plant_TreePalm": 0.22,
+     "Plant_Bamboo": 0.16
+    },
+    "understoryWeights": {
+     "Plant_Alocasia": 0.36,
+     "Plant_Bush": 0.24,
+     "Plant_Chokevine": 0.2,
+     "Plant_Healroot": 0.12,
+     "Plant_Brambles": 0.08
+    },
+    "groundWeights": {
+     "Plant_Moss": 0.46,
+     "Plant_Fern": 0.42,
+     "Plant_TallGrass": 0.07,
+     "Plant_Grass": 0.05
+    }
+   },
+   "BambooGrove": {
+    "canopyChance": 0.025,
+    "subCanopyChance": 0.34,
+    "understoryChance": 0.16,
+    "groundChance": 0.32,
+    "emergentFactor": 0.05,
+    "floorSurface": "forest_litter_dry",
+    "canopyWeights": {
+     "Plant_TreeCecropia": 0.55,
+     "Plant_TreeTeak": 0.45
+    },
+    "subCanopyWeights": {
+     "Plant_Bamboo": 0.92,
+     "Plant_TreeFern": 0.08
+    },
+    "understoryWeights": {
+     "Plant_Alocasia": 0.42,
+     "Plant_Bush": 0.34,
+     "Plant_Chokevine": 0.24
+    },
+    "groundWeights": {
+     "Plant_Fern": 0.52,
+     "Plant_Moss": 0.3,
+     "Plant_TallGrass": 0.18
+    }
+   },
+   "PalmCoast": {
+    "canopyChance": 0.072,
+    "subCanopyChance": 0.035,
+    "understoryChance": 0.14,
+    "groundChance": 0.32,
+    "emergentFactor": 0.0,
+    "floorSurface": "forest_litter_dry",
+    "canopyWeights": {
+     "Plant_TreePalm": 0.88,
+     "Plant_TreeCecropia": 0.12
+    },
+    "subCanopyWeights": {
+     "Plant_TreePalm": 0.85,
+     "Plant_Bamboo": 0.15
+    },
+    "understoryWeights": {
+     "Plant_Bush": 0.52,
+     "Plant_Brambles": 0.28,
+     "Plant_Berry": 0.2
+    },
+    "groundWeights": {
+     "Plant_Grass": 0.5,
+     "Plant_TallGrass": 0.3,
+     "Plant_Dandelion": 0.12,
+     "Plant_SwampReed": 0.08
+    }
+   },
+   "MangroveSwamp": {
+    "canopyChance": 0.135,
+    "subCanopyChance": 0.08,
+    "understoryChance": 0.05,
+    "groundChance": 0.16,
+    "emergentFactor": 0.0,
+    "floorSurface": "forest_mud_swamp",
+    "canopyWeights": {
+     "Plant_TreeMangrove": 0.84,
+     "Plant_TreeWillow": 0.16
+    },
+    "subCanopyWeights": {
+     "Plant_TreeMangrove": 0.93,
+     "Plant_TreePalm": 0.07
+    },
+    "understoryWeights": {
+     "Plant_Fern": 0.7,
+     "Plant_SwampReed": 0.3
+    },
+    "groundWeights": {
+     "Plant_SwampReed": 0.8,
+     "Plant_Fern": 0.2
+    }
+   },
+   "RiverGallery": {
+    "canopyChance": 0.125,
+    "subCanopyChance": 0.11,
+    "understoryChance": 0.42,
+    "groundChance": 0.48,
+    "emergentFactor": 0.45,
+    "floorSurface": "forest_mud_swamp",
+    "canopyWeights": {
+     "Plant_TreeWillow": 0.44,
+     "Plant_TreePalm": 0.24,
+     "Plant_TreeTeak": 0.18,
+     "Plant_TreeCecropia": 0.14
+    },
+    "subCanopyWeights": {
+     "Plant_Bamboo": 0.48,
+     "Plant_TreeFern": 0.36,
+     "Plant_TreePalm": 0.16
+    },
+    "understoryWeights": {
+     "Plant_Alocasia": 0.32,
+     "Plant_Chokevine": 0.28,
+     "Plant_Bush": 0.24,
+     "Plant_Healroot": 0.16
+    },
+    "groundWeights": {
+     "Plant_SwampReed": 0.36,
+     "Plant_Fern": 0.3,
+     "Plant_Moss": 0.22,
+     "Plant_TallGrass": 0.12
+    }
+   },
+   "CloudForest": {
+    "canopyChance": 0.125,
+    "subCanopyChance": 0.125,
+    "understoryChance": 0.36,
+    "groundChance": 0.56,
+    "emergentFactor": 0.1,
+    "floorSurface": "forest_moss_floor",
+    "canopyWeights": {
+     "Plant_TreeCloudLaurel": 0.58,
+     "Plant_TreePine": 0.24,
+     "Plant_TreeOak": 0.18
+    },
+    "subCanopyWeights": {
+     "Plant_TreeFern": 0.76,
+     "Plant_Bamboo": 0.24
+    },
+    "understoryWeights": {
+     "Plant_Alocasia": 0.26,
+     "Plant_Bush": 0.28,
+     "Plant_Healroot": 0.26,
+     "Plant_Chokevine": 0.2
+    },
+    "groundWeights": {
+     "Plant_Moss": 0.54,
+     "Plant_Fern": 0.36,
+     "Plant_TallGrass": 0.1
+    }
+   },
+   "RangePineRidge": {
+    "canopyChance": 0.088,
+    "subCanopyChance": 0.04,
+    "understoryChance": 0.18,
+    "groundChance": 0.36,
+    "emergentFactor": 0.0,
+    "floorSurface": "forest_pine_needles",
+    "canopyWeights": {
+     "Plant_TreePine": 0.78,
+     "Plant_TreeCloudLaurel": 0.22
+    },
+    "subCanopyWeights": {
+     "Plant_TreePine": 0.6,
+     "Plant_TreeFern": 0.4
+    },
+    "understoryWeights": {
+     "Plant_Bush": 0.46,
+     "Plant_Brambles": 0.32,
+     "Plant_Berry": 0.22
+    },
+    "groundWeights": {
+     "Plant_Moss": 0.34,
+     "Plant_Grass": 0.32,
+     "Plant_Fern": 0.24,
+     "Plant_TallGrass": 0.1
+    }
+   }
+  },
+  "plantSpecs": {
+   "about": "Visual & trunk geometry metadata for sim plants (matches Plants.json & forest_plants.json).",
+   "Plant_TreeKapok": {
+    "isTree": true,
+    "layer": "emergent",
+    "trunkRadius": 0.55,
+    "trunkHeight": 11.5,
+    "crownRadius": 5.2,
+    "crownHeight": 5.8,
+    "fertilityMin": 0.9,
+    "growDays": 42.0,
+    "heightFactor": 1
+   },
+   "Plant_TreeTeak": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.34,
+    "trunkHeight": 5.4,
+    "crownRadius": 3.1,
+    "crownHeight": 4.2,
+    "fertilityMin": 0.7,
+    "growDays": 34.0,
+    "heightFactor": 1.0
+   },
+   "Plant_TreeCecropia": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.2,
+    "trunkHeight": 4.8,
+    "crownRadius": 2.3,
+    "crownHeight": 3.0,
+    "fertilityMin": 0.7,
+    "growDays": 13.0,
+    "heightFactor": 0.78
+   },
+   "Plant_TreePalm": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.16,
+    "trunkHeight": 5.6,
+    "crownRadius": 1.9,
+    "crownHeight": 1.6,
+    "fertilityMin": 0.1,
+    "growDays": 16.0,
+    "heightFactor": 0.62
+   },
+   "Plant_TreeWillow": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.24,
+    "trunkHeight": 3.6,
+    "crownRadius": 2.8,
+    "crownHeight": 3.4,
+    "fertilityMin": 0.5,
+    "growDays": 18.0,
+    "heightFactor": 0.55
+   },
+   "Plant_TreeMangrove": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.22,
+    "trunkHeight": 2.6,
+    "crownRadius": 2.2,
+    "crownHeight": 2.7,
+    "fertilityMin": 0.0,
+    "growDays": 20.0,
+    "heightFactor": 0.42
+   },
+   "Plant_TreeCloudLaurel": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.3,
+    "trunkHeight": 3.2,
+    "crownRadius": 2.5,
+    "crownHeight": 3.1,
+    "fertilityMin": 0.5,
+    "growDays": 26.0,
+    "heightFactor": 0.6
+   },
+   "Plant_TreePine": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.22,
+    "trunkHeight": 4.2,
+    "crownRadius": 1.6,
+    "crownHeight": 5.4,
+    "fertilityMin": 0.5,
+    "growDays": 21.5,
+    "heightFactor": 0.95
+   },
+   "Plant_TreeOak": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.28,
+    "trunkHeight": 3.8,
+    "crownRadius": 2.6,
+    "crownHeight": 3.8,
+    "fertilityMin": 0.7,
+    "growDays": 30.0,
+    "heightFactor": 0.92
+   },
+   "Plant_TreePoplar": {
+    "isTree": true,
+    "layer": "canopy",
+    "trunkRadius": 0.18,
+    "trunkHeight": 3.2,
+    "crownRadius": 1.3,
+    "crownHeight": 4.8,
+    "fertilityMin": 0.7,
+    "growDays": 15.05,
+    "heightFactor": 0.85
+   },
+   "Plant_Bamboo": {
+    "isTree": true,
+    "layer": "subCanopy",
+    "trunkRadius": 0.1,
+    "trunkHeight": 5.2,
+    "crownRadius": 0.75,
+    "crownHeight": 2.2,
+    "fertilityMin": 0.7,
+    "growDays": 8.0,
+    "heightFactor": 1.15
+   },
+   "Plant_TreeFern": {
+    "isTree": false,
+    "layer": "subCanopy",
+    "trunkRadius": 0.13,
+    "trunkHeight": 2.3,
+    "crownRadius": 1.35,
+    "crownHeight": 0.9,
+    "fertilityMin": 0.5,
+    "growDays": 10.0,
+    "heightFactor": 0.55
+   },
+   "Plant_Bush": {
+    "isTree": false,
+    "layer": "understory",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.6,
+    "crownHeight": 0.95,
+    "fertilityMin": 0.7,
+    "growDays": 3.0
+   },
+   "Plant_Alocasia": {
+    "isTree": false,
+    "layer": "understory",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.65,
+    "crownHeight": 1.15,
+    "fertilityMin": 0.5,
+    "growDays": 5.0
+   },
+   "Plant_Chokevine": {
+    "isTree": false,
+    "layer": "understory",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.62,
+    "crownHeight": 0.92,
+    "fertilityMin": 0.4,
+    "growDays": 6.0
+   },
+   "Plant_Brambles": {
+    "isTree": false,
+    "layer": "understory",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.5,
+    "crownHeight": 0.55,
+    "fertilityMin": 0.7,
+    "growDays": 3.0
+   },
+   "Plant_Berry": {
+    "isTree": false,
+    "layer": "understory",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.55,
+    "crownHeight": 0.85,
+    "fertilityMin": 0.5,
+    "growDays": 6.0
+   },
+   "Plant_Healroot": {
+    "isTree": false,
+    "layer": "understory",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.3,
+    "crownHeight": 0.45,
+    "fertilityMin": 0.4,
+    "growDays": 9.0
+   },
+   "Plant_Fern": {
+    "isTree": false,
+    "layer": "ground",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.48,
+    "crownHeight": 0.58,
+    "fertilityMin": 0.4,
+    "growDays": 3.0
+   },
+   "Plant_SwampReed": {
+    "isTree": false,
+    "layer": "ground",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.38,
+    "crownHeight": 1.05,
+    "fertilityMin": 0.0,
+    "growDays": 3.0
+   },
+   "Plant_TallGrass": {
+    "isTree": false,
+    "layer": "ground",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.42,
+    "crownHeight": 0.75,
+    "fertilityMin": 0.7,
+    "growDays": 3.0
+   },
+   "Plant_Grass": {
+    "isTree": false,
+    "layer": "ground",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.34,
+    "crownHeight": 0.32,
+    "fertilityMin": 0.05,
+    "growDays": 2.5
+   },
+   "Plant_Dandelion": {
+    "isTree": false,
+    "layer": "ground",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.16,
+    "crownHeight": 0.28,
+    "fertilityMin": 0.05,
+    "growDays": 2.5
+   },
+   "Plant_Moss": {
+    "isTree": false,
+    "layer": "ground",
+    "trunkRadius": 0.0,
+    "trunkHeight": 0.0,
+    "crownRadius": 0.35,
+    "crownHeight": 0.1,
+    "fertilityMin": 0.0,
+    "growDays": 3.0
+   }
+  },
+  "dressing": {
+   "about": "Cosmetic prop dressing rules per family. Uses chunked 32 m generation with own RNG streams and strict support/clearance guarantees.",
+   "chunkSizeM": 32,
+   "buttressRoot": {
+    "emergentCountMin": 4,
+    "emergentCountMax": 6,
+    "canopyChance": 0.42,
+    "canopyCountMin": 2,
+    "canopyCountMax": 4,
+    "scaleMin": 0.85,
+    "scaleMax": 1.35,
+    "sinkFrac": 0.16,
+    "kinds": [
+     "Tree_Root_A",
+     "Tree_Root_B",
+     "Tree_Root_C",
+     "MS_JungleRoots_A",
+     "MS_MossyRoots_A",
+     "Forest_ButtressFlange_A"
+    ]
+   },
+   "mangroveRoot": {
+    "archCountMin": 4,
+    "archCountMax": 6,
+    "pneumatophoreCountMin": 2,
+    "pneumatophoreCountMax": 4,
+    "scaleMin": 0.8,
+    "scaleMax": 1.25,
+    "sinkFrac": 0.2,
+    "kinds": [
+     "MS_BeachRoots_A",
+     "MS_NordicRoot_A",
+     "Forest_MangroveArch_A",
+     "Forest_MangrovePneumatophore_A"
+    ]
+   },
+   "lianaVine": {
+    "emergentHangMin": 2,
+    "emergentHangMax": 5,
+    "canopyClimbChance": 0.36,
+    "canopyHangChance": 0.26,
+    "edgeVineChance": 0.48,
+    "minMoisture": 0.3,
+    "scaleMin": 0.75,
+    "scaleMax": 1.3,
+    "kinds": [
+     "MS_WoodVine_A",
+     "MS_IvyClimb_A",
+     "MS_IvyClimb_B",
+     "MS_MileVine_A",
+     "Forest_LianaHang_A",
+     "Forest_LianaLoop_A"
+    ]
+   },
+   "epiphyte": {
+    "emergentCountMin": 3,
+    "emergentCountMax": 6,
+    "canopyChance": 0.38,
+    "cloudForestBoost": 1.85,
+    "minMoisture": 0.35,
+    "heightFracMin": 0.35,
+    "heightFracMax": 0.85,
+    "scaleMin": 0.7,
+    "scaleMax": 1.25,
+    "kinds": [
+     "MS_MoneyPlant_A",
+     "MS_Begonia_A",
+     "MS_LeatherFern_A",
+     "Forest_Bromeliad_A",
+     "Forest_BirdNestFern_A",
+     "Forest_OrchidClump_A"
+    ]
+   },
+   "bracketFungi": {
+    "trunkChance": 0.28,
+    "logChance": 0.65,
+    "cloudForestLichenBoost": 1.75,
+    "minMoisture": 0.38,
+    "heightFracMin": 0.12,
+    "heightFracMax": 0.55,
+    "scaleMin": 0.7,
+    "scaleMax": 1.3,
+    "kinds": [
+     "Forest_BracketFungi_A",
+     "Forest_BracketFungi_B",
+     "Forest_LogMushrooms_A",
+     "Forest_LichenCrust_A"
+    ]
+   },
+   "trunkMoss": {
+    "trunkBaseChance": 0.52,
+    "floorChance": 0.042,
+    "cloudForestBoost": 2.2,
+    "minShade": 0.22,
+    "scaleMin": 0.75,
+    "scaleMax": 1.35,
+    "sinkFrac": 0.18,
+    "kinds": [
+     "SM_CustomMoss_01",
+     "SM_CustomMoss_02",
+     "SM_CustomMoss_03",
+     "Moss_Mound_A",
+     "MS_MossCluster_A"
+    ]
+   },
+   "fallenLog": {
+    "floorChance": 0.0085,
+    "oldGrowthBoost": 2.0,
+    "maxGrade": 0.26,
+    "scaleMin": 0.7,
+    "scaleMax": 1.25,
+    "sinkFrac": 0.24,
+    "kinds": [
+     "Fallen_Log_A",
+     "Fallen_Log_B",
+     "Dead_Tree_Snag_A",
+     "Dead_Tree_Snag_B",
+     "MS_DeadTree_A",
+     "MS_PalmTrunkFallen_A"
+    ]
+   },
+   "treeStump": {
+    "floorChance": 0.0075,
+    "oldGrowthBoost": 1.8,
+    "maxGrade": 0.32,
+    "scaleMin": 0.65,
+    "scaleMax": 1.15,
+    "sinkFrac": 0.22,
+    "kinds": [
+     "Tree_Stump_A",
+     "Tree_Stump_B",
+     "MS_PalmStump_A",
+     "Forest_HollowStump_A"
+    ]
+   },
+   "deadfallBranch": {
+    "floorChance": 0.036,
+    "maxGrade": 0.42,
+    "scaleMin": 0.7,
+    "scaleMax": 1.3,
+    "sinkFrac": 0.18,
+    "kinds": [
+     "Fallen_Branch_A",
+     "Fallen_Branch_B",
+     "Driftwood_A",
+     "Driftwood_B",
+     "MS_TreeDebris_A",
+     "MS_TreeDebris_B",
+     "MS_PlantStem_A",
+     "MS_PlantStem_B"
+    ]
+   },
+   "leafLitterDecal": {
+    "floorChance": 0.075,
+    "maxGrade": 0.48,
+    "scaleMin": 0.8,
+    "scaleMax": 1.35,
+    "sinkFrac": 0.05,
+    "kinds": [
+     "SM_DeadLeaves_01",
+     "SM_GroundCover_01",
+     "MS_DeadLeaves3D_A",
+     "MS_DeadLeaves3D_B",
+     "MS_DeadLeaves3D_C",
+     "MS_LeafLitterDecal_A",
+     "MS_LeafScatterDecal_A"
+    ]
+   },
+   "understoryAccent": {
+    "floorChance": 0.052,
+    "edgeBoost": 1.8,
+    "maxGrade": 0.48,
+    "scaleMin": 0.7,
+    "scaleMax": 1.2,
+    "sinkFrac": 0.14,
+    "kinds": [
+     "SM_BostonFern_01",
+     "SM_SilverLadyFern_01",
+     "SM_Fern_01",
+     "Fern_Clump_A",
+     "SM_Taro_01",
+     "SM_JungleGinger_01",
+     "MS_LadyFern_A",
+     "MS_CatPalm_A"
+    ]
+   },
+   "canopyRock": {
+    "floorChance": 0.011,
+    "slopeBoost": 1.8,
+    "maxGrade": 0.56,
+    "scaleMin": 0.55,
+    "scaleMax": 1.1,
+    "sinkFrac": 0.26,
+    "kinds": [
+     "rock_moss_set_01_rock01",
+     "rock_moss_set_01_rock03",
+     "rock_moss_set_02_rock08",
+     "rock_moss_set_02_rock10",
+     "MS_MossyForestBoulder_A",
+     "MS_JapaneseMossyBoulder_A",
+     "MS_ForestGroundCluster_A",
+     "MS_ForestGroundCluster_B"
+    ]
+   },
+   "bambooDebris": {
+    "floorChance": 0.068,
+    "maxGrade": 0.36,
+    "scaleMin": 0.75,
+    "scaleMax": 1.25,
+    "sinkFrac": 0.16,
+    "kinds": [
+     "MS_BambooStick_A",
+     "MS_BambooStick_B",
+     "MS_BambooStick_C",
+     "MS_BambooStick_D"
+    ]
+   },
+   "coastalDrift": {
+    "floorChance": 0.032,
+    "maxGrade": 0.3,
+    "scaleMin": 0.75,
+    "scaleMax": 1.25,
+    "sinkFrac": 0.22,
+    "kinds": [
+     "Driftwood_A",
+     "Driftwood_B",
+     "MS_BeachRoots_A",
+     "MS_DeadShrub_A",
+     "MS_DeadShrub_B"
+    ]
+   }
+  },
+  "floorSurfaces": {
+   "blendSharpness": 6.5,
+   "slopeWeight": 0.09,
+   "wetWeight": 0.1,
+   "shadeWeight": 0.09,
+   "groups": {
+    "forest_litter_dry": {
+     "patchSpanM": 26.0,
+     "detailSpanM": 10.0,
+     "layers": [
+      "leaf_litter",
+      "forest_floor_03",
+      "forest_floor_06",
+      "fl_leaves_03",
+      "fl_leaves_04",
+      "fl_decay_leaves",
+      "fl_ms_broadleaf",
+      "fl_ms_dried"
+     ]
+    },
+    "forest_litter_wet": {
+     "patchSpanM": 24.0,
+     "detailSpanM": 9.5,
+     "layers": [
+      "forest_floor_05",
+      "fl_mud_forest",
+      "fl_forest_floor",
+      "fl_leaves_ground",
+      "fl_ms_thai_jungle",
+      "fl_ms_jungle_floor",
+      "fl_ms_soil_litter",
+      "fl_ms_wet_soil"
+     ]
+    },
+    "forest_mud_swamp": {
+     "patchSpanM": 22.0,
+     "detailSpanM": 8.5,
+     "layers": [
+      "mud",
+      "mud_02",
+      "mud_03",
+      "mud_04",
+      "mud_05",
+      "fl_ms_chunky_mud",
+      "fl_ms_mud_leaves",
+      "fl_ms_wet_mud"
+     ]
+    },
+    "forest_moss_floor": {
+     "patchSpanM": 22.0,
+     "detailSpanM": 9.0,
+     "layers": [
+      "moss_rock",
+      "mossy_rock_ground",
+      "moss_03",
+      "moss_04",
+      "moss_05",
+      "moss_06",
+      "fl_leafy_grass",
+      "fl_ms_moss_soil"
+     ]
+    },
+    "forest_roots_floor": {
+     "patchSpanM": 20.0,
+     "detailSpanM": 8.0,
+     "layers": [
+      "forest_buttress",
+      "fl_ph_roots",
+      "fl_ms_ground_roots_a",
+      "fl_ms_ground_roots_b",
+      "fl_wood_chips",
+      "fl_forest_ground_04",
+      "fl_ms_jungle_ground"
+     ]
+    },
+    "forest_pine_needles": {
+     "patchSpanM": 26.0,
+     "detailSpanM": 11.0,
+     "layers": [
+      "forest_floor_04",
+      "fl_pine_sand",
+      "fl_acg_pine_needles",
+      "fl_winter_leaves",
+      "fl_forest_ground_05",
+      "fl_ms_forest_floor"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "defName": "ForestProps",
+  "note": "Forest dressing prop manifest in exact assets/terrain_props.json schema. Reuses existing terrain_props.json kinds by exact name & meshPath, adds already-downloaded Megascans 3D assets (megascans_catalogue.json), and registers 13 specialized tropical forest pieces to model later (detailed in NEW_PIECES.md).",
+  "props": [
+   {
+    "kind": "Tree_Root_A",
+    "index": 0,
+    "group": "buttress_root",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:single_root",
+    "licence": "CC0",
+    "sizeM": [
+     0.555,
+     1.836,
+     0.178
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Root_A/SM_Tree_Root_A"
+   },
+   {
+    "kind": "Tree_Root_B",
+    "index": 1,
+    "group": "buttress_root",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:pine_roots",
+    "licence": "CC0",
+    "sizeM": [
+     1.739,
+     0.826,
+     0.144
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Root_B/SM_Tree_Root_B"
+   },
+   {
+    "kind": "Tree_Root_C",
+    "index": 2,
+    "group": "buttress_root",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:root_cluster_02",
+    "licence": "CC0",
+    "sizeM": [
+     0.329,
+     1.25,
+     0.139
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Root_C/SM_Tree_Root_C"
+   },
+   {
+    "kind": "MS_JungleRoots_A",
+    "index": 3,
+    "group": "buttress_root",
+    "source": "megascans:tjztef0fa",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.65,
+     1.45,
+     0.55
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/AncientTempleJungleRoots/SM_AncientTempleJungleRoots_01"
+   },
+   {
+    "kind": "MS_MossyRoots_A",
+    "index": 4,
+    "group": "buttress_root",
+    "source": "megascans:wgxjfhr",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.4,
+     1.2,
+     0.42
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/MossyForestRoots/SM_MossyForestRoots_01"
+   },
+   {
+    "kind": "Forest_ButtressFlange_A",
+    "index": 5,
+    "group": "buttress_root",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.36,
+     2.2,
+     2.6
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_ButtressFlange_A/SM_Forest_ButtressFlange_A"
+   },
+   {
+    "kind": "MS_BeachRoots_A",
+    "index": 6,
+    "group": "mangrove_root",
+    "source": "megascans:ufwgbc3ga",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.35,
+     1.25,
+     0.48
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/ThaiBeachRoots/SM_ThaiBeachRoots_01"
+   },
+   {
+    "kind": "MS_NordicRoot_A",
+    "index": 7,
+    "group": "mangrove_root",
+    "source": "megascans:tkwqbbofa",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.2,
+     0.95,
+     0.35
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/NordicForestGroundPatchRoot/SM_NordicForestGroundPatchRoot_01"
+   },
+   {
+    "kind": "Forest_MangroveArch_A",
+    "index": 8,
+    "group": "mangrove_root",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.22,
+     1.35,
+     1.45
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_MangroveArch_A/SM_Forest_MangroveArch_A"
+   },
+   {
+    "kind": "Forest_MangrovePneumatophore_A",
+    "index": 9,
+    "group": "mangrove_root",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.55,
+     0.55,
+     0.38
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_MangrovePneumatophore_A/SM_Forest_MangrovePneumatophore_A"
+   },
+   {
+    "kind": "Fallen_Log_A",
+    "index": 10,
+    "group": "fallen_log",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:dead_tree_trunk",
+    "licence": "CC0",
+    "sizeM": [
+     3.051,
+     0.278,
+     0.29
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Fallen_Log_A/SM_Fallen_Log_A"
+   },
+   {
+    "kind": "Fallen_Log_B",
+    "index": 11,
+    "group": "fallen_log",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:dead_tree_trunk_02",
+    "licence": "CC0",
+    "sizeM": [
+     4.051,
+     1.056,
+     1.055
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Fallen_Log_B/SM_Fallen_Log_B"
+   },
+   {
+    "kind": "Dead_Tree_Snag_A",
+    "index": 12,
+    "group": "fallen_log",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:dead_quiver_trunk",
+    "licence": "CC0",
+    "sizeM": [
+     0.306,
+     0.268,
+     1.994
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Dead_Tree_Snag_A/SM_Dead_Tree_Snag_A"
+   },
+   {
+    "kind": "Dead_Tree_Snag_B",
+    "index": 13,
+    "group": "fallen_log",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:root_cluster_01",
+    "licence": "CC0",
+    "sizeM": [
+     4.123,
+     2.683,
+     1.509
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Dead_Tree_Snag_B/SM_Dead_Tree_Snag_B"
+   },
+   {
+    "kind": "MS_DeadTree_A",
+    "index": 14,
+    "group": "fallen_log",
+    "source": "megascans:qlEtl",
+    "licence": "Fab Standard",
+    "sizeM": [
+     2.15,
+     2.77,
+     6.21
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/DeadTree/SM_DeadTree_01"
+   },
+   {
+    "kind": "MS_PalmTrunkFallen_A",
+    "index": 15,
+    "group": "fallen_log",
+    "source": "megascans:ue1ifg0fa",
+    "licence": "Fab Standard",
+    "sizeM": [
+     2.28,
+     0.81,
+     0.85
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/PalmTreeTrunk/SM_PalmTreeTrunk_01"
+   },
+   {
+    "kind": "Tree_Stump_A",
+    "index": 16,
+    "group": "tree_stump",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:tree_stump_01",
+    "licence": "CC0",
+    "sizeM": [
+     1.426,
+     1.59,
+     0.573
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Stump_A/SM_Tree_Stump_A"
+   },
+   {
+    "kind": "Tree_Stump_B",
+    "index": 17,
+    "group": "tree_stump",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:tree_stump_02",
+    "licence": "CC0",
+    "sizeM": [
+     1.522,
+     1.393,
+     0.522
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Stump_B/SM_Tree_Stump_B"
+   },
+   {
+    "kind": "MS_PalmStump_A",
+    "index": 18,
+    "group": "tree_stump",
+    "source": "megascans:ufefdakga",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.86,
+     0.95,
+     1.2
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/PalmTreeTrunk/SM_PalmTreeTrunk_02"
+   },
+   {
+    "kind": "Forest_HollowStump_A",
+    "index": 19,
+    "group": "tree_stump",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     2.1,
+     1.95,
+     1.65
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_HollowStump_A/SM_Forest_HollowStump_A"
+   },
+   {
+    "kind": "Fallen_Branch_A",
+    "index": 20,
+    "group": "deadfall_branch",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:dry_branches_medium_01",
+    "licence": "CC0",
+    "sizeM": [
+     0.151,
+     1.039,
+     0.142
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Fallen_Branch_A/SM_Fallen_Branch_A"
+   },
+   {
+    "kind": "Fallen_Branch_B",
+    "index": 21,
+    "group": "deadfall_branch",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:bark_debris_01",
+    "licence": "CC0",
+    "sizeM": [
+     0.147,
+     0.572,
+     0.098
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Fallen_Branch_B/SM_Fallen_Branch_B"
+   },
+   {
+    "kind": "Driftwood_A",
+    "index": 22,
+    "group": "deadfall_branch",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:dead_quiver_branch_01",
+    "licence": "CC0",
+    "sizeM": [
+     0.255,
+     0.227,
+     0.439
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Driftwood_A/SM_Driftwood_A"
+   },
+   {
+    "kind": "Driftwood_B",
+    "index": 23,
+    "group": "deadfall_branch",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:dead_quiver_branch_02",
+    "licence": "CC0",
+    "sizeM": [
+     0.287,
+     0.201,
+     0.526
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Driftwood_B/SM_Driftwood_B"
+   },
+   {
+    "kind": "MS_TreeDebris_A",
+    "index": 24,
+    "group": "deadfall_branch",
+    "source": "megascans:vdqjfjhiw",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.25,
+     0.06,
+     0.03
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/TreeDebrisPack/SM_TreeDebrisPack_01"
+   },
+   {
+    "kind": "MS_TreeDebris_B",
+    "index": 25,
+    "group": "deadfall_branch",
+    "source": "megascans:vdsvfcliw",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.5,
+     0.07,
+     0.03
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/TreeDebrisPack/SM_TreeDebrisPack_02"
+   },
+   {
+    "kind": "MS_PlantStem_A",
+    "index": 26,
+    "group": "deadfall_branch",
+    "source": "megascans:wdooadq",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.73,
+     0.14,
+     0.08
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/ForestPlantStem/SM_ForestPlantStem_01"
+   },
+   {
+    "kind": "MS_PlantStem_B",
+    "index": 27,
+    "group": "deadfall_branch",
+    "source": "megascans:wdgeagw",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.09,
+     0.18,
+     0.08
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/ForestPlantStem/SM_ForestPlantStem_02"
+   },
+   {
+    "kind": "MS_WoodVine_A",
+    "index": 28,
+    "group": "liana_vine",
+    "source": "megascans:wdncdec",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.2,
+     0.7,
+     0.9
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/ForestTreeVineWood/SM_ForestTreeVineWood_01"
+   },
+   {
+    "kind": "MS_IvyClimb_A",
+    "index": 29,
+    "group": "liana_vine",
+    "source": "megascans:rkEit",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.45,
+     0.25,
+     1.8
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/EnglishIvy/SM_EnglishIvy_01"
+   },
+   {
+    "kind": "MS_IvyClimb_B",
+    "index": 30,
+    "group": "liana_vine",
+    "source": "megascans:xfcnebhqx",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.5,
+     0.25,
+     1.65
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/EnglishIvy/SM_EnglishIvy_02"
+   },
+   {
+    "kind": "MS_MileVine_A",
+    "index": 31,
+    "group": "liana_vine",
+    "source": "megascans:sfqns",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.55,
+     0.35,
+     1.4
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/MileAMinuteVine/SM_MileAMinuteVine_01"
+   },
+   {
+    "kind": "Forest_LianaHang_A",
+    "index": 32,
+    "group": "liana_vine",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.16,
+     0.16,
+     4.5
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_LianaHang_A/SM_Forest_LianaHang_A"
+   },
+   {
+    "kind": "Forest_LianaLoop_A",
+    "index": 33,
+    "group": "liana_vine",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.2,
+     3.6,
+     2.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_LianaLoop_A/SM_Forest_LianaLoop_A"
+   },
+   {
+    "kind": "MS_MoneyPlant_A",
+    "index": 34,
+    "group": "epiphyte",
+    "source": "megascans:uchmfdyia",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.55,
+     0.55,
+     0.45
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/MoneyPlant/SM_MoneyPlant_01"
+   },
+   {
+    "kind": "MS_Begonia_A",
+    "index": 35,
+    "group": "epiphyte",
+    "source": "megascans:ubxlafeja",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.45,
+     0.45,
+     0.42
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/AngelWingBegonia/SM_AngelWingBegonia_01"
+   },
+   {
+    "kind": "MS_LeatherFern_A",
+    "index": 36,
+    "group": "epiphyte",
+    "source": "megascans:tkytbjdia",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.6,
+     0.6,
+     0.48
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/LeatherFern/SM_LeatherFern_01"
+   },
+   {
+    "kind": "Forest_Bromeliad_A",
+    "index": 37,
+    "group": "epiphyte",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.62,
+     0.62,
+     0.48
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_Bromeliad_A/SM_Forest_Bromeliad_A"
+   },
+   {
+    "kind": "Forest_BirdNestFern_A",
+    "index": 38,
+    "group": "epiphyte",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.85,
+     0.85,
+     0.65
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_BirdNestFern_A/SM_Forest_BirdNestFern_A"
+   },
+   {
+    "kind": "Forest_OrchidClump_A",
+    "index": 39,
+    "group": "epiphyte",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.42,
+     0.42,
+     0.4
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_OrchidClump_A/SM_Forest_OrchidClump_A"
+   },
+   {
+    "kind": "Forest_BracketFungi_A",
+    "index": 40,
+    "group": "bracket_fungi",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.36,
+     0.24,
+     0.28
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_BracketFungi_A/SM_Forest_BracketFungi_A"
+   },
+   {
+    "kind": "Forest_BracketFungi_B",
+    "index": 41,
+    "group": "bracket_fungi",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.44,
+     0.3,
+     0.16
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_BracketFungi_B/SM_Forest_BracketFungi_B"
+   },
+   {
+    "kind": "Forest_LogMushrooms_A",
+    "index": 42,
+    "group": "bracket_fungi",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.32,
+     0.32,
+     0.18
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_LogMushrooms_A/SM_Forest_LogMushrooms_A"
+   },
+   {
+    "kind": "Forest_LichenCrust_A",
+    "index": 43,
+    "group": "bracket_fungi",
+    "source": "new_piece",
+    "licence": "Our own",
+    "sizeM": [
+     0.4,
+     0.14,
+     0.65
+    ],
+    "meshPath": "/Game/Rim3D/Generated/ForestProps/Forest_LichenCrust_A/SM_Forest_LichenCrust_A"
+   },
+   {
+    "kind": "SM_CustomMoss_01",
+    "index": 44,
+    "group": "trunk_moss",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/CustomMoss",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.48,
+     0.44,
+     0.12
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_01"
+   },
+   {
+    "kind": "SM_CustomMoss_02",
+    "index": 45,
+    "group": "trunk_moss",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/CustomMoss",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.46,
+     0.42,
+     0.11
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_02"
+   },
+   {
+    "kind": "SM_CustomMoss_03",
+    "index": 46,
+    "group": "trunk_moss",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/CustomMoss",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.52,
+     0.46,
+     0.13
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_03"
+   },
+   {
+    "kind": "Moss_Mound_A",
+    "index": 47,
+    "group": "trunk_moss",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:moss_01",
+    "licence": "CC0",
+    "sizeM": [
+     0.36,
+     0.3,
+     0.12
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Moss_Mound_A/SM_Moss_Mound_A"
+   },
+   {
+    "kind": "MS_MossCluster_A",
+    "index": 48,
+    "group": "trunk_moss",
+    "source": "megascans:sjBby",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.65,
+     0.58,
+     0.14
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/IcelandicMossClusters/SM_IcelandicMossClusters_01"
+   },
+   {
+    "kind": "SM_DeadLeaves_01",
+    "index": 49,
+    "group": "leaf_litter_decal",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/DeadLeaves",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.42,
+     0.4,
+     0.06
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/DeadLeaves/SM_DeadLeaves_01"
+   },
+   {
+    "kind": "SM_GroundCover_01",
+    "index": 50,
+    "group": "leaf_litter_decal",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/GroundCover",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.46,
+     0.44,
+     0.1
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/GroundCover/SM_GroundCover_01"
+   },
+   {
+    "kind": "MS_DeadLeaves3D_A",
+    "index": 51,
+    "group": "leaf_litter_decal",
+    "source": "megascans:rbrkA",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.85,
+     0.8,
+     0.05
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/DeadLeaves/SM_DeadLeaves_02"
+   },
+   {
+    "kind": "MS_DeadLeaves3D_B",
+    "index": 52,
+    "group": "leaf_litter_decal",
+    "source": "megascans:rbtnZ",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.9,
+     0.82,
+     0.05
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/DeadLeaves/SM_DeadLeaves_03"
+   },
+   {
+    "kind": "MS_DeadLeaves3D_C",
+    "index": 53,
+    "group": "leaf_litter_decal",
+    "source": "megascans:rbtpO",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.88,
+     0.78,
+     0.05
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/DeadLeaves/SM_DeadLeaves_04"
+   },
+   {
+    "kind": "MS_LeafLitterDecal_A",
+    "index": 54,
+    "group": "leaf_litter_decal",
+    "source": "megascans:pcjne2",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.8,
+     1.8,
+     0.02
+    ],
+    "meshPath": "/Game/Megascans/Decals/DryLeafLitter/MI_DryLeafLitter_01"
+   },
+   {
+    "kind": "MS_LeafScatterDecal_A",
+    "index": 55,
+    "group": "leaf_litter_decal",
+    "source": "megascans:pbDiW2",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.65,
+     1.65,
+     0.02
+    ],
+    "meshPath": "/Game/Megascans/Decals/DryLeafScatter/MI_DryLeafScatter_01"
+   },
+   {
+    "kind": "SM_BostonFern_01",
+    "index": 56,
+    "group": "understory_accent",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/BostonFern",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.55,
+     0.55,
+     0.38
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/BostonFern/SM_BostonFern_01"
+   },
+   {
+    "kind": "SM_SilverLadyFern_01",
+    "index": 57,
+    "group": "understory_accent",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/SilverLadyFern",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.5,
+     0.5,
+     0.34
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/SilverLadyFern/SM_SilverLadyFern_01"
+   },
+   {
+    "kind": "SM_Fern_01",
+    "index": 58,
+    "group": "understory_accent",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/Fern",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.54,
+     0.5,
+     0.36
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/Fern/SM_Fern_01"
+   },
+   {
+    "kind": "Fern_Clump_A",
+    "index": 59,
+    "group": "understory_accent",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "polyhaven:fern_02",
+    "licence": "CC0",
+    "sizeM": [
+     0.552,
+     0.613,
+     0.287
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Fern_Clump_A/SM_Fern_Clump_A"
+   },
+   {
+    "kind": "SM_Taro_01",
+    "index": 60,
+    "group": "understory_accent",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/Taro",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.58,
+     0.54,
+     0.42
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/Taro/SM_Taro_01"
+   },
+   {
+    "kind": "SM_JungleGinger_01",
+    "index": 61,
+    "group": "understory_accent",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:game/Content/Megascans/3D_Plants/JungleGinger",
+    "licence": "Epic sample",
+    "sizeM": [
+     0.52,
+     0.48,
+     0.4
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/JungleGinger/SM_JungleGinger_01"
+   },
+   {
+    "kind": "MS_LadyFern_A",
+    "index": 62,
+    "group": "understory_accent",
+    "source": "megascans:wdvlditia",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.65,
+     0.65,
+     0.46
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/LadyFern/SM_LadyFern_01"
+   },
+   {
+    "kind": "MS_CatPalm_A",
+    "index": 63,
+    "group": "understory_accent",
+    "source": "megascans:tjejafeia",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.95,
+     0.95,
+     0.85
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/CatPalm/SM_CatPalm_01"
+   },
+   {
+    "kind": "rock_moss_set_01_rock01",
+    "index": 64,
+    "group": "canopy_rock",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_01)",
+    "licence": "CC0",
+    "sizeM": [
+     1.16,
+     1.75,
+     0.76
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_01/rock_moss_set_01/StaticMeshes/rock_moss_set_01_rock01"
+   },
+   {
+    "kind": "rock_moss_set_01_rock03",
+    "index": 65,
+    "group": "canopy_rock",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_01)",
+    "licence": "CC0",
+    "sizeM": [
+     1.43,
+     1.41,
+     0.74
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_01/rock_moss_set_01/StaticMeshes/rock_moss_set_01_rock03"
+   },
+   {
+    "kind": "rock_moss_set_02_rock08",
+    "index": 66,
+    "group": "canopy_rock",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+    "licence": "CC0",
+    "sizeM": [
+     1.206,
+     0.984,
+     0.529
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock08"
+   },
+   {
+    "kind": "rock_moss_set_02_rock10",
+    "index": 67,
+    "group": "canopy_rock",
+    "reusedFrom": "assets/terrain_props.json",
+    "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+    "licence": "CC0",
+    "sizeM": [
+     1.54,
+     1.08,
+     0.54
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock10"
+   },
+   {
+    "kind": "MS_MossyForestBoulder_A",
+    "index": 68,
+    "group": "canopy_rock",
+    "source": "megascans:wfstcdnaw",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.35,
+     1.35,
+     0.85
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/MossyForestBoulder/SM_MossyForestBoulder_01"
+   },
+   {
+    "kind": "MS_JapaneseMossyBoulder_A",
+    "index": 69,
+    "group": "canopy_rock",
+    "source": "megascans:veqhehl",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.17,
+     1.01,
+     0.8
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/JapaneseMossyBoulder/SM_JapaneseMossyBoulder_01"
+   },
+   {
+    "kind": "MS_BambooStick_A",
+    "index": 70,
+    "group": "bamboo_debris",
+    "source": "megascans:ud4pcaxfa",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.54,
+     0.1,
+     0.11
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/BambooStick/SM_BambooStick_01"
+   },
+   {
+    "kind": "MS_BambooStick_B",
+    "index": 71,
+    "group": "bamboo_debris",
+    "source": "megascans:ud4pccafa",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.46,
+     0.09,
+     0.09
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/BambooStick/SM_BambooStick_02"
+   },
+   {
+    "kind": "MS_BambooStick_C",
+    "index": 72,
+    "group": "bamboo_debris",
+    "source": "megascans:ue3oaemga",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.37,
+     0.07,
+     0.09
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/BambooStick/SM_BambooStick_03"
+   },
+   {
+    "kind": "MS_BambooStick_D",
+    "index": 73,
+    "group": "bamboo_debris",
+    "source": "megascans:uevicfnfa",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.84,
+     0.08,
+     0.07
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/BambooStick/SM_BambooStick_04"
+   },
+   {
+    "kind": "MS_DeadShrub_A",
+    "index": 74,
+    "group": "coastal_drift",
+    "source": "megascans:vdknafgha",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.75,
+     0.72,
+     0.45
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/DeadShrubs/SM_DeadShrubs_01"
+   },
+   {
+    "kind": "MS_DeadShrub_B",
+    "index": 75,
+    "group": "coastal_drift",
+    "source": "megascans:vdknbbuha",
+    "licence": "Fab Standard",
+    "sizeM": [
+     0.7,
+     0.68,
+     0.42
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/DeadShrubs/SM_DeadShrubs_02"
+   },
+   {
+    "kind": "MS_ForestGroundCluster_A",
+    "index": 76,
+    "group": "canopy_rock",
+    "source": "megascans:xdfhbag",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.2,
+     1.05,
+     0.35
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/ForestGroundCluster/SM_ForestGroundCluster_01"
+   },
+   {
+    "kind": "MS_ForestGroundCluster_B",
+    "index": 77,
+    "group": "canopy_rock",
+    "source": "megascans:xdcgfbv",
+    "licence": "Fab Standard",
+    "sizeM": [
+     1.15,
+     0.98,
+     0.32
+    ],
+    "meshPath": "/Game/Megascans/3D_Assets/ForestGroundCluster/SM_ForestGroundCluster_02"
+   }
+  ]
+ }
+]

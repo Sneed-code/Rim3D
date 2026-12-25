@@ -334,6 +334,25 @@ void USkySubsystem::StartStormFlash()
 }
 
 // 0 to 1: the strokes of a flash, each a hard edge that dies away.
+void USkySubsystem::FlashAbove(const FVector& World, float Strength)
+{
+	if (!Lightning || !bStormClouds || Strength <= 0.0f)
+	{
+		return;
+	}
+	const float BaseKm = FMath::Clamp(static_cast<float>(Scene.here.baseKm), 0.6f, 3.0f);
+	bFlashToGround = false;
+	FlashStrokes = 1;
+	FlashAge = 0.0f;
+	LastFlashKm = BaseKm;
+	FlashPlace = World * 0.00001;
+	FlashPlace.Z = BaseKm + 0.5;
+	FlashRadiusKm = 1.1f;
+	Lightning->SetWorldRotation(FRotator(-82.0f, Random.FRandRange(0.0f, 360.0f), 0.0f));
+	FlashPeakLux = FMath::Min(Look.LightningLux, 1.2f * PI * FMath::Pow(2.0f, State.ExposureEV + Look.StormFlashStops)) * Strength * 0.25f;
+	FlashPeakLuminance = 1.2f * FMath::Pow(2.0f, State.ExposureEV) * Look.StormFlashCloud * Strength;
+}
+
 float USkySubsystem::StormFlashEnvelope() const
 {
 	float Bright = 0.0f;

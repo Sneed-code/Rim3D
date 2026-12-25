@@ -1,8 +1,8 @@
 [
   {
     "defName": "AnimalRules", "source": "Rim3D",
-    "idleMin": 8,
-    "idleMax": 45,
+    "idleMin": 150,
+    "idleMax": 900,
     "wanderChance": 0.6,
     "wanderMin": 4,
     "wanderMax": 14,
@@ -13,7 +13,7 @@
     "hungryBelow": 0.5,
     "fullAt": 0.9,
     "minPlantGrowth": 0.1,
-    "eatSeconds": 8,
+    "eatSeconds": 150,
     "sleepStartHour": 21,
     "sleepEndHour": 5,
     "nocturnalStartHour": 7,
@@ -51,13 +51,15 @@
     "loneRadius": 10,
     "gorgeSteps": 240,
     "seizedSteps": 90,
-    "meatNutrition": 0.05,
-    "ours": ["idleMin", "idleMax", "wanderChance", "wanderMin", "wanderMax", "wanderSpeed", "herdRadius", "herdPull",
+    "meatNutrition": 0.05, "strollPace": 0.04, "trotBeyond": 20, "starvingBelow": 0.2, "youngShare": 0.25, "nuzzleRange": 40, "nuzzleWalkSeconds": 900, "pettedSeconds": 300, "drinkEvery": 36000, "drinkSeconds": 240, "drinkRadius": 45, "drinkRetry": 10800, "restChance": 0.7, "restMin": 600, "restMax": 2400, "restStartHour": 11, "restEndHour": 14, "duskNightStart": 23, "duskNightEnd": 3, "duskDayStart": 10, "duskDayEnd": 16, "noticePredator": 12, "noticeStalker": 7, "noticeChase": 24, "noticePerson": 9, "noticeAsleep": 0.4, "bolderAt": 2, "shyDistance": 12, "shySpeed": 0.5, "alertSeconds": 120, "alertCooldown": 600, "hearShot": 60, "blastScare": 45, "quietScare": 0.6, "fireRadius": 12, "pounceRange": 10, "roarBeyond": 7, "stalkSpeed": 0.28, "stalkSteps": 1800, "sprintSteps": 450, "packRange": 30, "packPrey": 0.25,
+    "trekPace": 1.3, "trekLeg": 26, "trekSteps": 129600, "bornOnMap": 0.4, "unrestShy": 250, "unrestTame": 750, "pastureRadius": 120, "waterRadius": 220, "cropRadius": 90, "cropChance": 0.12, "cropGraceDays": 6, "cropsPerDay": 14, "carrionRadius": 60, "carrionBelow": 0.7, "carrionDays": 3, "trailRadius": 140,
+    "ours": ["trekPace", "trekLeg", "trekSteps", "bornOnMap", "unrestShy", "unrestTame", "pastureRadius", "waterRadius", "cropRadius", "cropChance", "cropGraceDays", "cropsPerDay", "carrionRadius", "carrionBelow", "carrionDays", "trailRadius",
+             "idleMin", "idleMax", "wanderChance", "wanderMin", "wanderMax", "wanderSpeed", "herdRadius", "herdPull",
              "grazeRadius", "hungryBelow", "fullAt", "minPlantGrowth", "eatSeconds", "sleepStartHour", "sleepEndHour",
              "nocturnalStartHour", "nocturnalEndHour", "nocturnal", "edgeReach", "leaveChance", "entryChance",
              "underTarget", "overTarget", "areaPerDensity", "groupSpread", "startClearRadius", "corpseDays", "startAgeMax",
              "scareRadius", "fleeDistance", "fleeSteps", "herdAlert", "manhunterChanceFlagged", "manhunterChancePredator",
              "manhunterChanceOther", "manhunterSteps", "revengeSteps", "manhunterSight", "chaseGiveUp", "revengeGiveUp: sneed 2026-12-15, an animal fighting back gives up 100 m from its enemy", "huntChaseSteps", "preyFleeSpeed",
-             "huntCooldown", "huntLook", "predatorHungryBelow", "huntRadius", "preyMaxRatio", "loneRadius", "gorgeSteps", "seizedSteps"]
+             "huntCooldown", "huntLook", "predatorHungryBelow", "huntRadius", "preyMaxRatio", "loneRadius", "gorgeSteps", "seizedSteps", "strollPace", "trotBeyond", "starvingBelow", "youngShare", "drinkEvery", "drinkSeconds", "drinkRadius", "drinkRetry", "restChance", "restMin", "restMax", "restStartHour", "restEndHour", "duskNightStart", "duskNightEnd", "duskDayStart", "duskDayEnd", "noticePredator", "noticeStalker", "noticeChase", "noticePerson", "noticeAsleep", "bolderAt", "shyDistance", "shySpeed", "alertSeconds", "alertCooldown", "hearShot", "blastScare", "quietScare", "fireRadius", "pounceRange", "roarBeyond", "stalkSpeed", "stalkSteps", "sprintSteps", "packRange", "packPrey"]
   }
 ]

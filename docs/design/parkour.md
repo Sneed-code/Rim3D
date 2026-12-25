@@ -5,6 +5,8 @@ wall height; running into a flat bench or table slides you over it. Medium falls
 fall damage. Climbing and jumping drain stamina, climbing fast; at most two walls high, cliffs too; run out and you fall.
 Not on trees. Fluid, natural, seamless: no clipping, nothing jarring."
 
+How high a fall hurts or kills, and what softens it, is one rule for everybody: `falls.md`.
+
 ## How Unreal 5 does it, and how we do
 
 Epic's **Game Animation Sample** (GASP, which we already use for locomotion) has a traversal system: a trace in front of
@@ -41,6 +43,8 @@ The player can **stand on top surfaces** (a wall's top, a roof, a rock top): a `
 along them, up onto a higher one (another climb or mantle), or off the edge (a drop) all go through
 `ParkourSystem::directMove`. AI pawns don't perch; they vault, climb the wall links they already use (climbing.md) with
 the same stamina drain, and fall off when it runs out.
+A body on a top that nobody steers gets down (`ParkourSystem::release`): over an edge within reach, or else straight
+across the roof or mountain to the nearest edge first, walking, or crawling when it is down.
 
 ## Stamina
 
@@ -150,3 +154,11 @@ rising.
 - Combat across levels from a top surface is limited to what levels.md allows.
 - The clip choice is by height bands; a ledge grab mid-fall is an idea for later. The wall run plays the same clip with
   the wall on either side (no mirrored clip yet).
+
+## The charged jump (`TraverseKind::Leap`, sneed 2026-12-23)
+
+With the high jump talent (`talents.md`) a held jump is flown by the sim like a jump pack's leap: a thrown body's arc from the
+take-off to the landing, with every step of the way tried for walls, trees and ceilings, the body's shoulders too. Running it goes as
+far as the run would carry it, shorter if it can't pass or land there; standing it looks for a top up to `leapStandReachM` ahead, else goes up on the
+spot. It may peak up to `leapGrabM` higher than the jump to get over or onto an edge. It lands running, or rolls, crouches or lands hard as from
+any fall; `hardFrom(pawn)` is the fall rule's safe height plus the talent's metres (`falls.md`), and deep water is soft. In Unreal: the usual jump's take-off, then the fall loop.

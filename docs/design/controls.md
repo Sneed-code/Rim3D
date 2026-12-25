@@ -14,7 +14,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | ` (the key left of 1) | **walk / run, on / off** (sneed 2026-11-29, [gait.md](gait.md)): walking is 40% of the old pace with the walk animation, running 140%. Was hold Left Alt to walk slowly. The Unreal console moved to Insert |
 | Left Ctrl | **take cover** at the nearest wall, sandbags or other cover in reach, or leave it; in cover right mouse leans out round the side to aim, holding a way out of it for 2 s, a roll or Left Ctrl again leaves ([take-cover.md](take-cover.md)) |
 | Left Shift | **sprint on / off**: 210% of the old pace with the sprint animation, draining 10 stamina a second, and no stamina back for a third of the sprint's time after it ([gait.md](gait.md)). It stays on until pressed again or the stamina runs out, also when you take over another colonist |
-| Space | **dive** (the dodge roll; sneed 2026-11-29, was the mouse wheel click) |
+| Space | **dive** (the dodge roll; sneed 2026-11-29, was the mouse wheel click). **Held in mid-air**: open a glider from the bag, held again: fold it; under it W A D steer, S brakes, sprint held dives ([gliders.md](gliders.md)) |
 | T | **jump** (sneed 2026-11-29, was Space) |
 | Mouse wheel click | the melee **thrust** (sneed 2026-11-29, its own thread) |
 | F (hold) | **interact**: pick up, mine, chop, harvest, build, sleep in a bed, and take a weapon lying in reach into your hands. Work reaches two cells; held on, it goes on to the next of the same kind in reach ([handson.md](handson.md)) |
@@ -32,6 +32,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | N | sleep here at night |
 | I | inventory |
 | B | the build screen: the overseer's bar over this view with Build open, the mouse places plans; B or Esc back ([handson.md](handson.md)) |
+| F4 | fly anywhere through everything, and back to your colonist (sneed 2026-12-23, [fly-mode.md](fly-mode.md)) |
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |
 | B (overseer) | open or close the Build tab (sneed 2026-12-07) |
 | Y (overseer) | plans as see-through blue ghosts (at the start) or plain white outlines (sneed 2026-12-07) |
@@ -44,6 +45,8 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
 | Caps Lock | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
+| ; | the quest list on the right side, show or hide (both views): main quest first, then side quests |
+| 1 2 3 4 | **talent moves**: Overclock, Adrenal Surge, Force Wave, Field Barrier, each once it is learned ([talents.md](talents.md)); until then 1 to 3 set the game speed (F3 and the numpad always do) |
 | Left Alt | use the chosen resonance power at the crosshair |
 | , | next resonance power |
 | J | free hand mode on / off (H was taken by patching); while on, the mouse moves the hand, left mouse grips (takes hold of loose things with physics), right mouse looks, the wheel sets the reach (`free-hand.md`) |

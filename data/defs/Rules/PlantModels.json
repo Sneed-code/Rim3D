@@ -1,0 +1,1287 @@
+[
+ {
+  "defName": "PlantModels",
+  "source": "ours: made by tools/plants/build.py, never by hand. Sizes in metres at natural scale; triangles per detail level.",
+  "tints": {"yellow": {"amount": 0.45, "colour": [2.3, 1.9, 0.45]}, "dying": {"amount": 0.62, "colour": [2.1, 1.45, 0.5]}, "dead": {"amount": 0.9, "colour": [1.35, 0.92, 0.55]}, "young": {"amount": 0.25, "colour": [1.7, 2.3, 0.7]}, "red": {"amount": 0.7, "colour": [2.6, 0.55, 0.42]}, "orange": {"amount": 0.75, "colour": [3.4, 1.35, 0.25]}, "deep": {"amount": 0.6, "colour": [0.75, 1.1, 0.4]}, "lichen": {"amount": 0.8, "colour": [1.5, 1.75, 1.15]}, "pink": {"amount": 0.3, "colour": [2.6, 0.9, 1.2]}},
+  "textures": ["bark_brown_02", "bark_brown_02m", "bark_platanus", "bark_platanusm", "bark_willow", "bark_willowm", "eucalyptus_barkm", "fever_tree_bark", "japanese_camphor_bark", "japanese_camphor_barkm", "khchy2", "khcix2", "ojll32", "ojqwebph2", "olzl62", "palm_bark", "palm_tree_bark", "pcobfcih2", "pdvv2", "pf5gzrs2", "pgend2", "pgfhf2", "pjah72", "pjaho2", "qfahc2", "qfahg2", "qfahu2", "qffkh2", "qfxjl2", "qfxkd2", "qfxkv2", "qgjjk2", "qgkgb2", "qgohr2", "qgokg2", "qgwk32", "qgwk72", "qiblk2", "qijj72", "qijkn2", "qirh02", "qirhd2", "qirht2", "qirhx2", "qletl", "rbrka", "rbtnz", "rbtpo", "rdkeg", "rhdso", "rifshnp2", "rkeit", "rkqjj", "rmasg", "s_bamboo", "s_blossom", "s_broad", "s_broaddead", "s_cecropia", "s_feather", "s_fig", "s_hibiscus", "s_kapok", "s_laurel", "s_mangrove", "s_narrow", "sbsly", "sd0bddrh2", "sd0bdifh2", "sdbej0h2", "sdiffiih2", "sdigdazh2", "sdjbtvh2", "sdjcqfh2", "sdjdz0h2", "sdjg0jh2", "sdvdbbuh2", "sdzxfgmh2", "seeow", "selns", "semhdjrh2", "semhfc3h2", "sesmj", "sfkfacah2", "sfqns", "sgbmm", "sgbms", "shdmr", "shkckqo", "siroz", "sjli7", "sjllx", "sjskm", "sklku", "tf2p30l", "tf3oz3h", "tf3payh", "tf3qwcl", "tfhjaeju", "tfhjaejum", "tfynwbh", "thzleddu", "tjejafeia", "tjrtcibda", "tkytbjdia", "ubxlafeja", "uc2jdibia", "uc2kajgia", "uchmfdyia", "ud0mcinia", "ud4geejja", "ud5fffgja", "ue1ifg0fa", "ue4gfiuga", "ufefdakga", "ukgkcilia", "ulrtcjsia", "vczndjqja", "vdknafgha", "vdknbbuha", "vdtmcbeia", "vlkhcbxia", "vmkpdbeia", "wdvlditia", "wfypeifha", "wiljearqx", "xfcnebhqx", "xffhfekia"],
+  "species": {
+    "AngelBegonia": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_AngelBegonia_young_0", "top": 0.251, "bottom": -0.09, "radius": 0.374, "tris": [3352, 960, 92, 56], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]},
+          {"mesh": "SM_AngelBegonia_young_1", "top": 0.271, "bottom": -0.104, "radius": 0.371, "tris": [3552, 960, 92, 56], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]}],
+        "grown": [
+          {"mesh": "SM_AngelBegonia_grown_0", "top": 0.728, "bottom": -0.033, "radius": 0.632, "tris": [6104, 1488, 152, 112], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]},
+          {"mesh": "SM_AngelBegonia_grown_1", "top": 0.665, "bottom": -0.033, "radius": 0.575, "tris": [6004, 1488, 152, 112], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]}],
+        "old": [
+          {"mesh": "SM_AngelBegonia_old_0", "top": 1.062, "bottom": -0.033, "radius": 0.827, "tris": [9156, 2196, 228, 180], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]},
+          {"mesh": "SM_AngelBegonia_old_1", "top": 1.125, "bottom": -0.033, "radius": 0.742, "tris": [9156, 2196, 228, 180], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]}],
+        "dying": [
+          {"mesh": "SM_AngelBegonia_dying_0", "top": 0.675, "bottom": -0.033, "radius": 0.528, "tris": [5320, 1348, 136, 100], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2", "leaf_qfxkv2_dying", "leaf_ubxlafeja_dying"]},
+          {"mesh": "SM_AngelBegonia_dying_1", "top": 0.633, "bottom": -0.033, "radius": 0.535, "tris": [5420, 1348, 136, 100], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2_dying", "leaf_ubxlafeja_dying", "leaf_qfxkv2"]}]}},
+    "ArchingFern": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_ArchingFern_young_0", "top": 0.631, "bottom": 0.0, "radius": 0.989, "tris": [1322, 325, 9, 9], "materials": ["leaf_rmasg"]},
+          {"mesh": "SM_ArchingFern_young_1", "top": 0.661, "bottom": 0.0, "radius": 1.404, "tris": [678, 167, 7, 7], "materials": ["leaf_rmasg"]}],
+        "grown": [
+          {"mesh": "SM_ArchingFern_grown_0", "top": 0.729, "bottom": 0.0, "radius": 1.157, "tris": [1462, 361, 8, 8], "materials": ["leaf_rmasg"]},
+          {"mesh": "SM_ArchingFern_grown_1", "top": 0.913, "bottom": 0.0, "radius": 1.075, "tris": [2062, 507, 6, 6], "materials": ["leaf_rmasg"]},
+          {"mesh": "SM_ArchingFern_grown_2", "top": 0.95, "bottom": 0.0, "radius": 1.034, "tris": [1172, 292, 11, 11], "materials": ["leaf_rmasg"]}],
+        "old": [
+          {"mesh": "SM_ArchingFern_old_0", "top": 1.032, "bottom": 0.0, "radius": 1.016, "tris": [1718, 423, 8, 8], "materials": ["leaf_rmasg"]}],
+        "dying": [
+          {"mesh": "SM_ArchingFern_dying_0", "top": 0.913, "bottom": 0.0, "radius": 1.075, "tris": [2062, 507, 6, 6], "materials": ["leaf_rmasg_dying"]},
+          {"mesh": "SM_ArchingFern_dying_1", "top": 0.95, "bottom": 0.0, "radius": 1.034, "tris": [1172, 292, 11, 11], "materials": ["leaf_rmasg_dying"]}],
+        "dead": [
+          {"mesh": "SM_ArchingFern_dead_0", "top": 0.729, "bottom": 0.0, "radius": 1.157, "tris": [1462, 361, 8, 8], "materials": ["leaf_rmasg_dead"]},
+          {"mesh": "SM_ArchingFern_dead_1", "top": 0.913, "bottom": 0.0, "radius": 1.075, "tris": [2062, 507, 6, 6], "materials": ["leaf_rmasg_dead"]}]}},
+    "Banana": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Banana_young_0", "top": 1.292, "bottom": -0.15, "radius": 1.303, "tris": [1080, 344, 176, 148], "materials": ["leaf_sdzxfgmh2", "leaf_qfxkv2", "leaf_pgend2", "leaf_pgfhf2"]},
+          {"mesh": "SM_Banana_young_1", "top": 1.339, "bottom": -0.151, "radius": 1.285, "tris": [1080, 344, 176, 148], "materials": ["leaf_sdzxfgmh2", "leaf_qfxkv2", "leaf_pgend2", "leaf_pgfhf2"]}],
+        "grown": [
+          {"mesh": "SM_Banana_grown_0", "top": 4.006, "bottom": -0.152, "radius": 2.891, "tris": [3048, 976, 508, 428], "materials": ["leaf_sdzxfgmh2", "leaf_qfxkv2", "leaf_pgend2", "leaf_pgfhf2"]},
+          {"mesh": "SM_Banana_grown_1", "top": 3.911, "bottom": -0.152, "radius": 3.063, "tris": [2604, 832, 430, 362], "materials": ["leaf_sdzxfgmh2", "leaf_qfxkv2", "leaf_pgend2", "leaf_pgfhf2"]}],
+        "old": [
+          {"mesh": "SM_Banana_old_0", "top": 4.208, "bottom": -0.396, "radius": 2.907, "tris": [5208, 1664, 860, 724], "materials": ["leaf_sdzxfgmh2", "leaf_qfxkv2_dead", "leaf_pgfhf2_dead", "leaf_qfxkv2", "leaf_pgend2", "leaf_pgfhf2"]},
+          {"mesh": "SM_Banana_old_1", "top": 4.577, "bottom": -0.152, "radius": 2.948, "tris": [5652, 1808, 938, 790], "materials": ["leaf_sdzxfgmh2", "leaf_qfxkv2_dead", "leaf_pgfhf2_dead", "leaf_qfxkv2", "leaf_pgfhf2", "leaf_pgend2"]}],
+        "dying": [
+          {"mesh": "SM_Banana_dying_0", "top": 4.346, "bottom": -0.722, "radius": 2.404, "tris": [1524, 488, 254, 214], "materials": ["leaf_sdzxfgmh2", "leaf_qfxkv2_dead", "leaf_pgfhf2_dead", "leaf_pgend2_dead", "leaf_qfxkv2", "leaf_pgfhf2_yellow", "leaf_pgend2_yellow"]},
+          {"mesh": "SM_Banana_dying_1", "top": 3.967, "bottom": -0.198, "radius": 2.61, "tris": [1524, 488, 254, 214], "materials": ["leaf_sdzxfgmh2", "leaf_qfxkv2_dead", "leaf_pgend2_dead", "leaf_pgfhf2_dead", "leaf_qfxkv2", "leaf_pgfhf2_yellow", "leaf_pgend2_yellow"]}],
+        "dead": [
+          {"mesh": "SM_Banana_dead_0", "top": 2.411, "bottom": -0.543, "radius": 2.065, "tris": [1524, 488, 254, 214], "materials": ["leaf_sdvdbbuh2_dead", "leaf_qfxkv2_dead", "leaf_pgend2_dead", "leaf_pgfhf2_dead"]},
+          {"mesh": "SM_Banana_dead_1", "top": 2.48, "bottom": -0.842, "radius": 2.356, "tris": [1524, 488, 254, 214], "materials": ["leaf_sdvdbbuh2_dead", "leaf_qfxkv2_dead", "leaf_pgfhf2_dead", "leaf_pgend2_dead"]}]}},
+    "BeardLichen": {"attach": "TrunkSide", "ages": {
+        "grown": [
+          {"mesh": "SM_BeardLichen_grown_0", "top": 0.594, "bottom": -0.535, "radius": 0.487, "tris": [336, 80, 20, 8], "materials": ["leaf_shkckqo_lichen", "leaf_rifshnp2"]},
+          {"mesh": "SM_BeardLichen_grown_1", "top": 0.543, "bottom": -0.469, "radius": 0.279, "tris": [336, 80, 20, 8], "materials": ["leaf_shkckqo_lichen", "leaf_rifshnp2"]}],
+        "old": [
+          {"mesh": "SM_BeardLichen_old_0", "top": 0.613, "bottom": -0.505, "radius": 0.406, "tris": [672, 168, 52, 16], "materials": ["leaf_rifshnp2", "leaf_shkckqo_lichen"]},
+          {"mesh": "SM_BeardLichen_old_1", "top": 0.609, "bottom": -0.405, "radius": 0.405, "tris": [672, 168, 52, 16], "materials": ["leaf_shkckqo_lichen", "leaf_rifshnp2"]}]}},
+    "BeechFern": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_BeechFern_young_0", "top": 0.137, "bottom": 0.0, "radius": 0.188, "tris": [122, 6, 6, 2], "materials": ["leaf_vmkpdbeia"]},
+          {"mesh": "SM_BeechFern_young_1", "top": 0.138, "bottom": 0.0, "radius": 0.247, "tris": [320, 18, 18, 3], "materials": ["leaf_vmkpdbeia"]}],
+        "grown": [
+          {"mesh": "SM_BeechFern_grown_0", "top": 0.247, "bottom": 0.0, "radius": 0.335, "tris": [807, 208, 178, 2], "materials": ["leaf_vmkpdbeia"]},
+          {"mesh": "SM_BeechFern_grown_1", "top": 0.459, "bottom": 0.0, "radius": 0.455, "tris": [3064, 758, 668, 4], "materials": ["leaf_vmkpdbeia"]},
+          {"mesh": "SM_BeechFern_grown_2", "top": 0.48, "bottom": 0.0, "radius": 0.488, "tris": [4709, 1168, 988, 5], "materials": ["leaf_vmkpdbeia"]},
+          {"mesh": "SM_BeechFern_grown_3", "top": 0.542, "bottom": 0.0, "radius": 0.725, "tris": [5853, 1098, 978, 5], "materials": ["leaf_vmkpdbeia"]}],
+        "old": [
+          {"mesh": "SM_BeechFern_old_0", "top": 0.549, "bottom": 0.0, "radius": 0.553, "tris": [3897, 902, 782, 5], "materials": ["leaf_vmkpdbeia"]},
+          {"mesh": "SM_BeechFern_old_1", "top": 0.599, "bottom": 0.0, "radius": 0.702, "tris": [4067, 808, 718, 3], "materials": ["leaf_vmkpdbeia"]}],
+        "dying": [
+          {"mesh": "SM_BeechFern_dying_0", "top": 0.48, "bottom": 0.0, "radius": 0.488, "tris": [4709, 1168, 988, 5], "materials": ["leaf_vmkpdbeia_dying"]},
+          {"mesh": "SM_BeechFern_dying_1", "top": 0.542, "bottom": 0.0, "radius": 0.725, "tris": [5853, 1098, 978, 5], "materials": ["leaf_vmkpdbeia_dying"]}],
+        "dead": [
+          {"mesh": "SM_BeechFern_dead_0", "top": 0.247, "bottom": 0.0, "radius": 0.335, "tris": [807, 208, 178, 2], "materials": ["leaf_vmkpdbeia_dead"]},
+          {"mesh": "SM_BeechFern_dead_1", "top": 0.459, "bottom": 0.0, "radius": 0.455, "tris": [3064, 758, 668, 4], "materials": ["leaf_vmkpdbeia_dead"]}]}},
+    "BirdOfParadise": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_BirdOfParadise_young_0", "top": 1.302, "bottom": 0.0, "radius": 1.015, "tris": [20352, 5248, 1344, 5], "materials": ["leaf_wfypeifha"]},
+          {"mesh": "SM_BirdOfParadise_young_1", "top": 1.563, "bottom": 0.0, "radius": 1.119, "tris": [117292, 30192, 7728, 10], "materials": ["leaf_wfypeifha"]}],
+        "grown": [
+          {"mesh": "SM_BirdOfParadise_grown_0", "top": 1.73, "bottom": 0.0, "radius": 0.901, "tris": [13124, 3376, 864, 5], "materials": ["leaf_wfypeifha"]},
+          {"mesh": "SM_BirdOfParadise_grown_1", "top": 1.765, "bottom": 0.0, "radius": 1.3, "tris": [79334, 21558, 13, 13], "materials": ["leaf_wfypeifha"]},
+          {"mesh": "SM_BirdOfParadise_grown_2", "top": 1.772, "bottom": 0.0, "radius": 1.391, "tris": [37128, 10726, 12, 12], "materials": ["leaf_wfypeifha"]},
+          {"mesh": "SM_BirdOfParadise_grown_3", "top": 1.775, "bottom": 0.0, "radius": 1.057, "tris": [38180, 10236, 2974, 10], "materials": ["leaf_wfypeifha"]}],
+        "old": [
+          {"mesh": "SM_BirdOfParadise_old_0", "top": 1.789, "bottom": 0.0, "radius": 1.076, "tris": [22076, 5688, 1456, 7], "materials": ["leaf_wfypeifha"]}],
+        "dying": [
+          {"mesh": "SM_BirdOfParadise_dying_0", "top": 1.772, "bottom": 0.0, "radius": 1.391, "tris": [37128, 10726, 12, 12], "materials": ["leaf_wfypeifha_dying"]},
+          {"mesh": "SM_BirdOfParadise_dying_1", "top": 1.775, "bottom": 0.0, "radius": 1.057, "tris": [38180, 10236, 2974, 10], "materials": ["leaf_wfypeifha_dying"]}]}},
+    "BirdsNestFern": {"attach": "TrunkSide", "ages": {
+        "young": [
+          {"mesh": "SM_BirdsNestFern_young_0", "top": 0.128, "bottom": -0.037, "radius": 0.313, "tris": [720, 200, 24, 4], "materials": ["leaf_sdiffiih2"]},
+          {"mesh": "SM_BirdsNestFern_young_1", "top": 0.135, "bottom": -0.096, "radius": 0.317, "tris": [720, 200, 24, 4], "materials": ["leaf_sdiffiih2"]}],
+        "grown": [
+          {"mesh": "SM_BirdsNestFern_grown_0", "top": 0.366, "bottom": -0.356, "radius": 0.827, "tris": [2016, 536, 76, 20], "materials": ["leaf_sdigdazh2_dead", "leaf_sdiffiih2"]},
+          {"mesh": "SM_BirdsNestFern_grown_1", "top": 0.344, "bottom": -0.359, "radius": 0.841, "tris": [2016, 536, 76, 20], "materials": ["leaf_sdigdazh2_dead", "leaf_sdiffiih2"]}],
+        "old": [
+          {"mesh": "SM_BirdsNestFern_old_0", "top": 0.513, "bottom": -0.796, "radius": 1.139, "tris": [2736, 736, 94, 32], "materials": ["leaf_sdigdazh2_dead", "leaf_sdigdazh2", "leaf_sdiffiih2"]},
+          {"mesh": "SM_BirdsNestFern_old_1", "top": 0.491, "bottom": -0.836, "radius": 1.157, "tris": [2736, 736, 94, 32], "materials": ["leaf_sdigdazh2_dead", "leaf_sdigdazh2", "leaf_sdiffiih2"]}],
+        "dying": [
+          {"mesh": "SM_BirdsNestFern_dying_0", "top": 0.378, "bottom": -0.471, "radius": 0.741, "tris": [1728, 456, 70, 16], "materials": ["leaf_sdigdazh2_dead", "leaf_sdigdazh2", "leaf_sdiffiih2"]},
+          {"mesh": "SM_BirdsNestFern_dying_1", "top": 0.335, "bottom": -0.523, "radius": 0.697, "tris": [1728, 456, 70, 16], "materials": ["leaf_sdigdazh2_dead", "leaf_sdigdazh2", "leaf_sdiffiih2"]}]}},
+    "Bougainvillea": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Bougainvillea_young_0", "top": 0.901, "bottom": -0.128, "radius": 1.118, "tris": [1728, 704, 208, 128], "materials": ["bark_bark_willow", "leaf_s_blossom"]},
+          {"mesh": "SM_Bougainvillea_young_1", "top": 0.893, "bottom": -0.162, "radius": 1.112, "tris": [1728, 704, 208, 128], "materials": ["bark_bark_willow", "leaf_s_blossom"]}],
+        "grown": [
+          {"mesh": "SM_Bougainvillea_grown_0", "top": 2.285, "bottom": -0.057, "radius": 2.482, "tris": [4320, 1792, 544, 336], "materials": ["bark_bark_willow", "leaf_s_blossom"]},
+          {"mesh": "SM_Bougainvillea_grown_1", "top": 2.242, "bottom": -0.057, "radius": 2.449, "tris": [4320, 1792, 544, 336], "materials": ["bark_bark_willow", "leaf_s_blossom"]}],
+        "old": [
+          {"mesh": "SM_Bougainvillea_old_0", "top": 3.249, "bottom": -0.057, "radius": 3.453, "tris": [6912, 2912, 816, 512], "materials": ["bark_bark_willow", "leaf_s_blossom"]},
+          {"mesh": "SM_Bougainvillea_old_1", "top": 3.25, "bottom": -0.057, "radius": 3.586, "tris": [6912, 2912, 816, 512], "materials": ["bark_bark_willow", "leaf_s_blossom"]}]}},
+    "BrackenFern": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_BrackenFern_young_0", "top": 0.541, "bottom": 0.0, "radius": 1.077, "tris": [58, 8, 8, 8], "materials": ["leaf_seeow"]},
+          {"mesh": "SM_BrackenFern_young_1", "top": 0.574, "bottom": 0.0, "radius": 0.851, "tris": [95, 8, 8, 8], "materials": ["leaf_seeow"]}],
+        "grown": [
+          {"mesh": "SM_BrackenFern_grown_0", "top": 0.611, "bottom": 0.0, "radius": 1.181, "tris": [86, 7, 7, 7], "materials": ["leaf_seeow"]},
+          {"mesh": "SM_BrackenFern_grown_1", "top": 0.638, "bottom": 0.0, "radius": 1.094, "tris": [129, 6, 6, 6], "materials": ["leaf_seeow"]},
+          {"mesh": "SM_BrackenFern_grown_2", "top": 0.857, "bottom": 0.0, "radius": 1.085, "tris": [88, 7, 7, 7], "materials": ["leaf_seeow"]}],
+        "old": [
+          {"mesh": "SM_BrackenFern_old_0", "top": 0.951, "bottom": 0.0, "radius": 0.797, "tris": [72, 8, 8, 8], "materials": ["leaf_seeow"]}],
+        "dying": [
+          {"mesh": "SM_BrackenFern_dying_0", "top": 0.638, "bottom": 0.0, "radius": 1.094, "tris": [129, 6, 6, 6], "materials": ["leaf_seeow_dying"]},
+          {"mesh": "SM_BrackenFern_dying_1", "top": 0.857, "bottom": 0.0, "radius": 1.085, "tris": [88, 7, 7, 7], "materials": ["leaf_seeow_dying"]}],
+        "dead": [
+          {"mesh": "SM_BrackenFern_dead_0", "top": 0.611, "bottom": 0.0, "radius": 1.181, "tris": [86, 7, 7, 7], "materials": ["leaf_seeow_dead"]},
+          {"mesh": "SM_BrackenFern_dead_1", "top": 0.638, "bottom": 0.0, "radius": 1.094, "tris": [129, 6, 6, 6], "materials": ["leaf_seeow_dead"]}]}},
+    "BracketFungi": {"attach": "TrunkSide", "still": true, "ages": {
+        "grown": [
+          {"mesh": "SM_BracketFungi_grown_0", "top": 0.234, "bottom": -0.018, "radius": 0.26, "tris": [400, 400, 400, 400], "materials": ["bark_pdvv2"]},
+          {"mesh": "SM_BracketFungi_grown_1", "top": 0.251, "bottom": -0.01, "radius": 0.213, "tris": [400, 400, 400, 400], "materials": ["bark_pdvv2"]},
+          {"mesh": "SM_BracketFungi_grown_2", "top": 0.237, "bottom": -0.004, "radius": 0.198, "tris": [400, 400, 400, 400], "materials": ["bark_pdvv2"]}],
+        "old": [
+          {"mesh": "SM_BracketFungi_old_0", "top": 0.567, "bottom": -0.007, "radius": 0.322, "tris": [880, 880, 880, 880], "materials": ["bark_pdvv2"]},
+          {"mesh": "SM_BracketFungi_old_1", "top": 0.571, "bottom": 0.003, "radius": 0.336, "tris": [880, 880, 880, 880], "materials": ["bark_pdvv2"]},
+          {"mesh": "SM_BracketFungi_old_2", "top": 0.582, "bottom": -0.014, "radius": 0.321, "tris": [880, 880, 880, 880], "materials": ["bark_pdvv2"]}]}},
+    "Breadfruit": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Breadfruit_young_0", "top": 3.712, "bottom": -0.353, "radius": 1.742, "tris": [1234, 592, 146, 52], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
+          {"mesh": "SM_Breadfruit_young_1", "top": 4.349, "bottom": -0.356, "radius": 2.08, "tris": [1114, 476, 130, 44], "materials": ["bark_bark_platanus", "leaf_s_fig"]}],
+        "grown": [
+          {"mesh": "SM_Breadfruit_grown_0", "top": 11.856, "bottom": -0.401, "radius": 6.054, "tris": [10564, 4152, 940, 420], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
+          {"mesh": "SM_Breadfruit_grown_1", "top": 12.889, "bottom": -0.381, "radius": 5.918, "tris": [13188, 5190, 1194, 516], "materials": ["bark_bark_platanus", "leaf_s_fig"]}],
+        "old": [
+          {"mesh": "SM_Breadfruit_old_0", "top": 16.322, "bottom": -0.407, "radius": 8.235, "tris": [20038, 7828, 1878, 772], "materials": ["bark_bark_platanus", "leaf_s_fig"]},
+          {"mesh": "SM_Breadfruit_old_1", "top": 15.801, "bottom": -0.402, "radius": 8.095, "tris": [18928, 7230, 1676, 732], "materials": ["bark_bark_platanus", "leaf_s_fig"]}]}},
+    "BreathingRoots": {"attach": "Ground", "still": true, "ages": {
+        "grown": [
+          {"mesh": "SM_BreathingRoots_grown_0", "top": 0.352, "bottom": -0.053, "radius": 0.377, "tris": [384, 256, 192, 192], "materials": ["bark_bark_willowm"]},
+          {"mesh": "SM_BreathingRoots_grown_1", "top": 0.315, "bottom": -0.052, "radius": 0.359, "tris": [384, 256, 192, 192], "materials": ["bark_bark_willowm"]},
+          {"mesh": "SM_BreathingRoots_grown_2", "top": 0.342, "bottom": -0.053, "radius": 0.349, "tris": [384, 256, 192, 192], "materials": ["bark_bark_willowm"]}],
+        "old": [
+          {"mesh": "SM_BreathingRoots_old_0", "top": 0.36, "bottom": -0.053, "radius": 0.753, "tris": [1104, 736, 552, 552], "materials": ["bark_bark_willowm"]},
+          {"mesh": "SM_BreathingRoots_old_1", "top": 0.335, "bottom": -0.053, "radius": 0.776, "tris": [1104, 736, 552, 552], "materials": ["bark_bark_willowm"]},
+          {"mesh": "SM_BreathingRoots_old_2", "top": 0.357, "bottom": -0.054, "radius": 0.756, "tris": [1104, 736, 552, 552], "materials": ["bark_bark_willowm"]}]}},
+    "BroadBlade": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_BroadBlade_young_0", "top": 0.279, "bottom": 0.0, "radius": 0.174, "tris": [608, 120, 3, 3], "materials": ["leaf_shdmr"]},
+          {"mesh": "SM_BroadBlade_young_1", "top": 0.467, "bottom": 0.0, "radius": 0.462, "tris": [826, 167, 7, 7], "materials": ["leaf_shdmr"]}],
+        "grown": [
+          {"mesh": "SM_BroadBlade_grown_0", "top": 0.523, "bottom": 0.0, "radius": 0.412, "tris": [1064, 214, 4, 4], "materials": ["leaf_shdmr"]},
+          {"mesh": "SM_BroadBlade_grown_1", "top": 0.599, "bottom": 0.0, "radius": 0.317, "tris": [1498, 298, 6, 6], "materials": ["leaf_shdmr"]},
+          {"mesh": "SM_BroadBlade_grown_2", "top": 0.773, "bottom": 0.0, "radius": 0.418, "tris": [1104, 220, 6, 6], "materials": ["leaf_shdmr"]}],
+        "old": [
+          {"mesh": "SM_BroadBlade_old_0", "top": 0.868, "bottom": 0.0, "radius": 0.47, "tris": [1194, 242, 5, 5], "materials": ["leaf_shdmr"]}],
+        "dying": [
+          {"mesh": "SM_BroadBlade_dying_0", "top": 0.599, "bottom": 0.0, "radius": 0.317, "tris": [1498, 298, 6, 6], "materials": ["leaf_shdmr_dying"]},
+          {"mesh": "SM_BroadBlade_dying_1", "top": 0.773, "bottom": 0.0, "radius": 0.418, "tris": [1104, 220, 6, 6], "materials": ["leaf_shdmr_dying"]}]}},
+    "Bromeliad": {"attach": "TrunkSide", "ages": {
+        "young": [
+          {"mesh": "SM_Bromeliad_young_0", "top": 0.046, "bottom": -0.094, "radius": 0.166, "tris": [672, 192, 16, 4], "materials": ["leaf_selns_young"]},
+          {"mesh": "SM_Bromeliad_young_1", "top": 0.047, "bottom": -0.099, "radius": 0.165, "tris": [672, 192, 16, 4], "materials": ["leaf_sdiffiih2_young"]},
+          {"mesh": "SM_Bromeliad_young_2", "top": 0.049, "bottom": -0.111, "radius": 0.171, "tris": [672, 192, 16, 4], "materials": ["leaf_sfkfacah2_young"]}],
+        "grown": [
+          {"mesh": "SM_Bromeliad_grown_0", "top": 0.236, "bottom": -0.251, "radius": 0.377, "tris": [1632, 456, 76, 20], "materials": ["leaf_sdiffiih2", "leaf_sdiffiih2_red"]},
+          {"mesh": "SM_Bromeliad_grown_1", "top": 0.235, "bottom": -0.253, "radius": 0.383, "tris": [1632, 456, 76, 20], "materials": ["leaf_selns", "leaf_selns_red"]},
+          {"mesh": "SM_Bromeliad_grown_2", "top": 0.235, "bottom": -0.293, "radius": 0.364, "tris": [1632, 456, 76, 20], "materials": ["leaf_selns", "leaf_selns_red"]}],
+        "old": [
+          {"mesh": "SM_Bromeliad_old_0", "top": 0.291, "bottom": -0.331, "radius": 0.503, "tris": [2080, 584, 92, 28], "materials": ["leaf_sdiffiih2", "leaf_sdiffiih2_red"]},
+          {"mesh": "SM_Bromeliad_old_1", "top": 0.291, "bottom": -0.349, "radius": 0.45, "tris": [2080, 584, 92, 28], "materials": ["leaf_selns", "leaf_selns_pink"]},
+          {"mesh": "SM_Bromeliad_old_2", "top": 0.29, "bottom": -0.305, "radius": 0.473, "tris": [2080, 584, 92, 28], "materials": ["leaf_sfkfacah2", "leaf_sfkfacah2_red"]}],
+        "dying": [
+          {"mesh": "SM_Bromeliad_dying_0", "top": 0.101, "bottom": -0.33, "radius": 0.319, "tris": [1232, 352, 36, 12], "materials": ["leaf_selns_dead", "leaf_selns"]},
+          {"mesh": "SM_Bromeliad_dying_1", "top": 0.093, "bottom": -0.364, "radius": 0.277, "tris": [1232, 352, 36, 12], "materials": ["leaf_selns_dead", "leaf_selns"]},
+          {"mesh": "SM_Bromeliad_dying_2", "top": 0.099, "bottom": -0.334, "radius": 0.308, "tris": [1232, 352, 36, 12], "materials": ["leaf_selns_dead", "leaf_selns"]}]}},
+    "BrownLitter": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_BrownLitter_dead_0", "top": 0.077, "bottom": 0.0, "radius": 0.397, "tris": [1898, 910, 9, 9], "materials": ["leaf_rbrka"]},
+          {"mesh": "SM_BrownLitter_dead_1", "top": 0.083, "bottom": 0.0, "radius": 0.628, "tris": [2816, 1482, 11, 11], "materials": ["leaf_rbrka"]},
+          {"mesh": "SM_BrownLitter_dead_2", "top": 0.083, "bottom": 0.0, "radius": 0.604, "tris": [5600, 2702, 12, 12], "materials": ["leaf_rbrka"]}]}},
+    "ButtressFlange": {"attach": "TrunkBase", "still": true, "ages": {
+        "grown": [
+          {"mesh": "SM_ButtressFlange_grown_0", "top": 0.432, "bottom": -0.102, "radius": 2.414, "tris": [2916, 900, 384, 144], "materials": ["bark_japanese_camphor_barkm"]},
+          {"mesh": "SM_ButtressFlange_grown_1", "top": 0.377, "bottom": -0.093, "radius": 2.236, "tris": [3402, 1050, 448, 168], "materials": ["bark_bark_platanusm"]},
+          {"mesh": "SM_ButtressFlange_grown_2", "top": 0.376, "bottom": -0.106, "radius": 1.939, "tris": [1944, 600, 256, 96], "materials": ["bark_bark_platanusm"]}]}},
+    "CannaLily": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_CannaLily_young_0", "top": 0.716, "bottom": 0.0, "radius": 1.027, "tris": [721, 379, 274, 16], "materials": ["leaf_ud0mcinia"]},
+          {"mesh": "SM_CannaLily_young_1", "top": 1.187, "bottom": 0.0, "radius": 1.019, "tris": [1650, 862, 648, 13], "materials": ["leaf_ud0mcinia"]}],
+        "grown": [
+          {"mesh": "SM_CannaLily_grown_0", "top": 1.72, "bottom": 0.0, "radius": 0.858, "tris": [1522, 592, 250, 14], "materials": ["leaf_ud0mcinia"]},
+          {"mesh": "SM_CannaLily_grown_1", "top": 1.729, "bottom": 0.0, "radius": 1.285, "tris": [1959, 762, 327, 13], "materials": ["leaf_ud0mcinia"]},
+          {"mesh": "SM_CannaLily_grown_2", "top": 2.066, "bottom": 0.0, "radius": 0.883, "tris": [2560, 1326, 907, 16], "materials": ["leaf_ud0mcinia"]},
+          {"mesh": "SM_CannaLily_grown_3", "top": 2.244, "bottom": 0.0, "radius": 1.001, "tris": [2392, 1077, 674, 21], "materials": ["leaf_ud0mcinia"]}],
+        "old": [
+          {"mesh": "SM_CannaLily_old_0", "top": 2.382, "bottom": 0.0, "radius": 0.87, "tris": [2512, 1156, 624, 15], "materials": ["leaf_ud0mcinia"]}],
+        "dying": [
+          {"mesh": "SM_CannaLily_dying_0", "top": 2.066, "bottom": 0.0, "radius": 0.883, "tris": [2560, 1326, 907, 16], "materials": ["leaf_ud0mcinia_dying"]},
+          {"mesh": "SM_CannaLily_dying_1", "top": 2.244, "bottom": 0.0, "radius": 1.001, "tris": [2392, 1077, 674, 21], "materials": ["leaf_ud0mcinia_dying"]}],
+        "dead": [
+          {"mesh": "SM_CannaLily_dead_0", "top": 1.72, "bottom": 0.0, "radius": 0.858, "tris": [1522, 592, 250, 14], "materials": ["leaf_ud0mcinia_dead"]},
+          {"mesh": "SM_CannaLily_dead_1", "top": 1.729, "bottom": 0.0, "radius": 1.285, "tris": [1959, 762, 327, 13], "materials": ["leaf_ud0mcinia_dead"]}]}},
+    "CanopyHardwood": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_CanopyHardwood_young_0", "top": 7.525, "bottom": -0.36, "radius": 3.401, "tris": [6316, 1266, 306, 188], "materials": ["bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow"]},
+          {"mesh": "SM_CanopyHardwood_young_1", "top": 6.884, "bottom": -0.361, "radius": 3.288, "tris": [4934, 992, 242, 132], "materials": ["bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow"]},
+          {"mesh": "SM_CanopyHardwood_young_2", "top": 7.118, "bottom": -0.364, "radius": 2.927, "tris": [5802, 1132, 282, 164], "materials": ["bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow"]}],
+        "grown": [
+          {"mesh": "SM_CanopyHardwood_grown_0", "top": 22.953, "bottom": -0.414, "radius": 8.459, "tris": [85492, 17080, 4434, 1880], "materials": ["bark_japanese_camphor_barkm", "bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow"]},
+          {"mesh": "SM_CanopyHardwood_grown_1", "top": 20.116, "bottom": -0.398, "radius": 8.726, "tris": [79404, 14336, 3490, 1356], "materials": ["bark_bark_brown_02m", "bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow"]},
+          {"mesh": "SM_CanopyHardwood_grown_2", "top": 23.361, "bottom": -0.393, "radius": 8.959, "tris": [81014, 16110, 4232, 1840], "materials": ["bark_japanese_camphor_barkm", "bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow"]}],
+        "old": [
+          {"mesh": "SM_CanopyHardwood_old_0", "top": 27.817, "bottom": -0.384, "radius": 10.384, "tris": [86330, 18058, 4758, 2048], "materials": ["bark_japanese_camphor_barkm", "bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow", "leaf_sdiffiih2", "leaf_olzl62", "leaf_sfkfacah2", "bark_palm_tree_bark"]},
+          {"mesh": "SM_CanopyHardwood_old_1", "top": 25.508, "bottom": -0.393, "radius": 10.366, "tris": [77190, 16076, 4320, 1912], "materials": ["bark_bark_platanusm", "bark_bark_platanus", "leaf_s_broad", "bark_bark_willow", "leaf_sdiffiih2", "leaf_olzl62", "leaf_sfkfacah2", "bark_palm_tree_bark"]},
+          {"mesh": "SM_CanopyHardwood_old_2", "top": 28.417, "bottom": -0.403, "radius": 10.797, "tris": [77848, 16292, 4384, 1936], "materials": ["bark_japanese_camphor_barkm", "bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow", "leaf_sdiffiih2", "leaf_olzl62", "leaf_sfkfacah2", "bark_palm_tree_bark"]}],
+        "dying": [
+          {"mesh": "SM_CanopyHardwood_dying_0", "top": 23.868, "bottom": -0.396, "radius": 7.383, "tris": [25956, 6842, 1916, 912], "materials": ["bark_bark_platanusm", "bark_bark_platanus", "leaf_s_broaddead", "bark_bark_willow"]},
+          {"mesh": "SM_CanopyHardwood_dying_1", "top": 21.757, "bottom": -0.376, "radius": 8.896, "tris": [24434, 6402, 1742, 882], "materials": ["bark_japanese_camphor_barkm", "bark_japanese_camphor_bark", "leaf_s_broaddead", "bark_bark_willow"]},
+          {"mesh": "SM_CanopyHardwood_dying_2", "top": 20.042, "bottom": -0.374, "radius": 8.815, "tris": [22350, 5668, 1278, 460], "materials": ["bark_bark_brown_02m", "bark_bark_brown_02", "leaf_s_broaddead", "bark_bark_willow"]}],
+        "dead": [
+          {"mesh": "SM_CanopyHardwood_dead_0", "top": 16.915, "bottom": -0.379, "radius": 5.178, "tris": [6230, 1936, 550, 312], "materials": ["bark_japanese_camphor_barkm", "bark_japanese_camphor_bark"]},
+          {"mesh": "SM_CanopyHardwood_dead_1", "top": 17.126, "bottom": -0.393, "radius": 5.894, "tris": [7594, 2068, 588, 312], "materials": ["bark_bark_platanusm", "bark_bark_platanus"]},
+          {"mesh": "SM_CanopyHardwood_dead_2", "top": 17.46, "bottom": -0.448, "radius": 5.79, "tris": [7758, 2112, 632, 336], "materials": ["bark_japanese_camphor_barkm", "bark_japanese_camphor_bark"]}]}},
+    "CatPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_CatPalm_young_0", "top": 0.864, "bottom": 0.0, "radius": 0.58, "tris": [988, 278, 132, 6], "materials": ["leaf_tjejafeia"]}],
+        "grown": [
+          {"mesh": "SM_CatPalm_grown_0", "top": 1.04, "bottom": 0.0, "radius": 0.803, "tris": [669, 256, 132, 4], "materials": ["leaf_tjejafeia"]},
+          {"mesh": "SM_CatPalm_grown_1", "top": 1.418, "bottom": 0.0, "radius": 0.808, "tris": [1929, 556, 154, 7], "materials": ["leaf_tjejafeia"]}],
+        "old": [
+          {"mesh": "SM_CatPalm_old_0", "top": 1.987, "bottom": 0.0, "radius": 0.993, "tris": [1970, 649, 151, 7], "materials": ["leaf_tjejafeia"]}],
+        "dying": [
+          {"mesh": "SM_CatPalm_dying_0", "top": 1.04, "bottom": 0.0, "radius": 0.803, "tris": [669, 256, 132, 4], "materials": ["leaf_tjejafeia_dying"]},
+          {"mesh": "SM_CatPalm_dying_1", "top": 1.418, "bottom": 0.0, "radius": 0.808, "tris": [1929, 556, 154, 7], "materials": ["leaf_tjejafeia_dying"]}],
+        "dead": [
+          {"mesh": "SM_CatPalm_dead_0", "top": 1.04, "bottom": 0.0, "radius": 0.803, "tris": [669, 256, 132, 4], "materials": ["leaf_tjejafeia_dead"]},
+          {"mesh": "SM_CatPalm_dead_1", "top": 1.418, "bottom": 0.0, "radius": 0.808, "tris": [1929, 556, 154, 7], "materials": ["leaf_tjejafeia_dead"]}]}},
+    "Cecropia": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Cecropia_young_0", "top": 3.38, "bottom": -0.354, "radius": 1.099, "tris": [892, 244, 64, 20], "materials": ["bark_fever_tree_bark", "leaf_s_cecropia_dying", "leaf_s_cecropia"]},
+          {"mesh": "SM_Cecropia_young_1", "top": 3.367, "bottom": -0.352, "radius": 1.189, "tris": [892, 244, 64, 20], "materials": ["bark_fever_tree_bark", "leaf_s_cecropia_dying", "leaf_s_cecropia"]}],
+        "grown": [
+          {"mesh": "SM_Cecropia_grown_0", "top": 11.759, "bottom": -0.358, "radius": 3.932, "tris": [5662, 1576, 388, 280], "materials": ["bark_fever_tree_bark", "leaf_s_cecropia_dying", "leaf_s_cecropia"]},
+          {"mesh": "SM_Cecropia_grown_1", "top": 11.82, "bottom": -0.353, "radius": 3.557, "tris": [5662, 1576, 388, 280], "materials": ["bark_fever_tree_bark", "leaf_s_cecropia_dying", "leaf_s_cecropia"]}],
+        "old": [
+          {"mesh": "SM_Cecropia_old_0", "top": 16.422, "bottom": -0.351, "radius": 4.457, "tris": [16108, 4500, 1076, 792], "materials": ["bark_fever_tree_bark", "leaf_s_cecropia_dying", "leaf_s_cecropia"]},
+          {"mesh": "SM_Cecropia_old_1", "top": 16.161, "bottom": -0.354, "radius": 4.971, "tris": [16108, 4500, 1076, 792], "materials": ["bark_fever_tree_bark", "leaf_s_cecropia_dying", "leaf_s_cecropia"]}],
+        "dead": [
+          {"mesh": "SM_Cecropia_dead_0", "top": 10.436, "bottom": -0.361, "radius": 2.671, "tris": [1312, 480, 240, 184], "materials": ["bark_fever_tree_bark"]},
+          {"mesh": "SM_Cecropia_dead_1", "top": 9.919, "bottom": -0.359, "radius": 2.519, "tris": [1312, 480, 240, 184], "materials": ["bark_fever_tree_bark"]}]}},
+    "ClimbingArum": {"attach": "TrunkSide", "ages": {
+        "grown": [
+          {"mesh": "SM_ClimbingArum_grown_0", "top": 2.757, "bottom": -0.096, "radius": 0.671, "tris": [9648, 3228, 170, 98], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qfxjl2", "leaf_qirhd2", "leaf_qgkgb2"]},
+          {"mesh": "SM_ClimbingArum_grown_1", "top": 2.771, "bottom": -0.121, "radius": 0.582, "tris": [9432, 3156, 166, 94], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qirhd2", "leaf_qfxjl2", "leaf_qgkgb2"]}],
+        "old": [
+          {"mesh": "SM_ClimbingArum_old_0", "top": 5.076, "bottom": -0.064, "radius": 0.808, "tris": [12540, 4196, 234, 126], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qfxjl2", "leaf_qirhd2", "leaf_qgkgb2"]},
+          {"mesh": "SM_ClimbingArum_old_1", "top": 5.244, "bottom": -0.063, "radius": 0.791, "tris": [12432, 4160, 230, 126], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qfxjl2", "leaf_qirhd2", "leaf_qgkgb2"]}]}},
+    "ClimbingMonstera": {"attach": "TrunkSide", "ages": {
+        "young": [
+          {"mesh": "SM_ClimbingMonstera_young_0", "top": 1.589, "bottom": -0.053, "radius": 0.433, "tris": [6000, 2008, 104, 52], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qfahg2", "leaf_pf5gzrs2", "leaf_qfahc2", "leaf_ojll32", "leaf_qijj72"]},
+          {"mesh": "SM_ClimbingMonstera_young_1", "top": 1.51, "bottom": -0.053, "radius": 0.475, "tris": [6648, 2224, 108, 56], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qfahg2", "leaf_ojll32", "leaf_pf5gzrs2", "leaf_qfahc2", "leaf_qijj72"]}],
+        "grown": [
+          {"mesh": "SM_ClimbingMonstera_grown_0", "top": 3.579, "bottom": -0.071, "radius": 0.994, "tris": [7548, 2528, 126, 70], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_ojll32", "leaf_qfahc2", "leaf_qfahg2", "leaf_pf5gzrs2", "leaf_qijkn2", "leaf_qijj72"]},
+          {"mesh": "SM_ClimbingMonstera_grown_1", "top": 3.71, "bottom": -0.2, "radius": 0.866, "tris": [7440, 2492, 126, 70], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qfahg2", "leaf_ojll32", "leaf_qfahc2", "leaf_pf5gzrs2", "leaf_qijj72"]}],
+        "old": [
+          {"mesh": "SM_ClimbingMonstera_old_0", "top": 6.493, "bottom": -0.15, "radius": 1.134, "tris": [11436, 3828, 208, 116], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qfahg2", "leaf_ojll32", "leaf_pf5gzrs2", "leaf_qijj72", "leaf_qfahc2", "leaf_qijkn2"]},
+          {"mesh": "SM_ClimbingMonstera_old_1", "top": 6.657, "bottom": -0.222, "radius": 1.221, "tris": [11868, 3972, 212, 116], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_qfahg2", "leaf_pf5gzrs2", "leaf_qfahc2", "leaf_ojll32", "leaf_qijkn2", "leaf_qijj72"]}]}},
+    "ClimbingPothos": {"attach": "TrunkSide", "ages": {
+        "young": [
+          {"mesh": "SM_ClimbingPothos_young_0", "top": 1.215, "bottom": -0.092, "radius": 0.298, "tris": [9228, 3092, 158, 92], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_pcobfcih2"]},
+          {"mesh": "SM_ClimbingPothos_young_1", "top": 1.2, "bottom": -0.06, "radius": 0.273, "tris": [9768, 3272, 174, 108], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_pcobfcih2"]}],
+        "grown": [
+          {"mesh": "SM_ClimbingPothos_grown_0", "top": 3.079, "bottom": -0.056, "radius": 0.407, "tris": [12888, 4320, 248, 134], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_pcobfcih2"]},
+          {"mesh": "SM_ClimbingPothos_grown_1", "top": 3.089, "bottom": -0.163, "radius": 0.43, "tris": [13104, 4392, 256, 138], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_pcobfcih2"]}],
+        "old": [
+          {"mesh": "SM_ClimbingPothos_old_0", "top": 6.189, "bottom": -0.051, "radius": 0.602, "tris": [17760, 5952, 314, 158], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_pcobfcih2"]},
+          {"mesh": "SM_ClimbingPothos_old_1", "top": 6.147, "bottom": -0.161, "radius": 0.673, "tris": [17760, 5952, 314, 158], "materials": ["bark_bark_brown_02", "leaf_qfxkv2", "leaf_pcobfcih2"]}]}},
+    "CloudLaurel": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_CloudLaurel_young_0", "top": 2.539, "bottom": -0.359, "radius": 1.07, "tris": [2754, 584, 154, 60], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow"]},
+          {"mesh": "SM_CloudLaurel_young_1", "top": 2.651, "bottom": -0.375, "radius": 1.807, "tris": [2774, 578, 154, 60], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow"]},
+          {"mesh": "SM_CloudLaurel_young_2", "top": 2.7, "bottom": -0.363, "radius": 1.761, "tris": [5184, 974, 242, 132], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow"]}],
+        "grown": [
+          {"mesh": "SM_CloudLaurel_grown_0", "top": 8.146, "bottom": -0.525, "radius": 9.498, "tris": [40090, 7402, 1658, 728], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_sdiffiih2", "leaf_sfkfacah2", "leaf_olzl62"]},
+          {"mesh": "SM_CloudLaurel_grown_1", "top": 7.961, "bottom": -0.46, "radius": 4.914, "tris": [38852, 7210, 1602, 700], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_sfkfacah2", "leaf_sdiffiih2", "leaf_olzl62"]},
+          {"mesh": "SM_CloudLaurel_grown_2", "top": 8.046, "bottom": -0.476, "radius": 4.903, "tris": [41784, 7778, 1726, 752], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_sfkfacah2", "leaf_sdiffiih2", "leaf_olzl62"]}],
+        "old": [
+          {"mesh": "SM_CloudLaurel_old_0", "top": 9.785, "bottom": -0.458, "radius": 7.06, "tris": [59526, 10956, 2534, 1040], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_sdiffiih2", "leaf_sfkfacah2", "leaf_olzl62"]},
+          {"mesh": "SM_CloudLaurel_old_1", "top": 10.437, "bottom": -0.51, "radius": 9.862, "tris": [72124, 13366, 3082, 1244], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_sfkfacah2", "leaf_sdiffiih2", "leaf_olzl62"]},
+          {"mesh": "SM_CloudLaurel_old_2", "top": 10.511, "bottom": -0.464, "radius": 5.774, "tris": [61418, 11416, 2590, 1064], "materials": ["bark_bark_willowm", "leaf_s_laurel", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_sdiffiih2", "leaf_olzl62", "leaf_sfkfacah2"]}],
+        "dying": [
+          {"mesh": "SM_CloudLaurel_dying_0", "top": 7.663, "bottom": -0.454, "radius": 6.978, "tris": [23344, 4330, 906, 424], "materials": ["bark_bark_willowm", "leaf_s_laurel_dying", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_olzl62", "leaf_sdiffiih2", "leaf_sfkfacah2"]},
+          {"mesh": "SM_CloudLaurel_dying_1", "top": 7.778, "bottom": -0.49, "radius": 7.007, "tris": [21414, 4024, 826, 376], "materials": ["bark_bark_willowm", "leaf_s_laurel_dying", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_sdiffiih2", "leaf_olzl62", "leaf_sfkfacah2"]},
+          {"mesh": "SM_CloudLaurel_dying_2", "top": 7.496, "bottom": -0.511, "radius": 4.234, "tris": [22734, 4274, 890, 408], "materials": ["bark_bark_willowm", "leaf_s_laurel_dying", "bark_bark_willow", "leaf_shkckqo_lichen", "leaf_sdiffiih2", "leaf_sfkfacah2", "leaf_olzl62"]}],
+        "dead": [
+          {"mesh": "SM_CloudLaurel_dead_0", "top": 5.686, "bottom": -0.48, "radius": 5.587, "tris": [11740, 2518, 438, 196], "materials": ["bark_bark_willowm", "leaf_shkckqo_lichen", "leaf_sfkfacah2", "leaf_olzl62", "leaf_sdiffiih2"]},
+          {"mesh": "SM_CloudLaurel_dead_1", "top": 5.574, "bottom": -0.471, "radius": 4.736, "tris": [11388, 2370, 418, 196], "materials": ["bark_bark_willowm", "leaf_shkckqo_lichen", "leaf_olzl62", "leaf_sfkfacah2", "leaf_sdiffiih2"]},
+          {"mesh": "SM_CloudLaurel_dead_2", "top": 5.617, "bottom": -0.489, "radius": 4.756, "tris": [11860, 2514, 442, 196], "materials": ["bark_bark_willowm", "leaf_shkckqo_lichen", "leaf_sfkfacah2", "leaf_olzl62", "leaf_sdiffiih2"]}]}},
+    "CoconutPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_CoconutPalm_young_0", "top": 2.096, "bottom": -0.458, "radius": 2.708, "tris": [31724, 6016, 456, 132], "materials": ["bark_palm_bark", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_CoconutPalm_young_1", "top": 2.028, "bottom": -0.446, "radius": 2.911, "tris": [31724, 6016, 456, 132], "materials": ["bark_palm_bark", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2"]}],
+        "grown": [
+          {"mesh": "SM_CoconutPalm_grown_0", "top": 12.139, "bottom": -0.365, "radius": 6.473, "tris": [77324, 14968, 1072, 300], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdvdbbuh2_dead", "leaf_sdjdz0h2_dead", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_CoconutPalm_grown_1", "top": 11.981, "bottom": -0.355, "radius": 6.398, "tris": [76972, 14896, 1072, 300], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2"]}],
+        "old": [
+          {"mesh": "SM_CoconutPalm_old_0", "top": 18.693, "bottom": -0.373, "radius": 8.217, "tris": [74092, 14328, 1072, 300], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdvdbbuh2_dead", "leaf_sdjdz0h2_dead", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_CoconutPalm_old_1", "top": 18.289, "bottom": -0.366, "radius": 6.959, "tris": [73740, 14280, 1072, 300], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2"]}],
+        "dying": [
+          {"mesh": "SM_CoconutPalm_dying_0", "top": 14.479, "bottom": -0.369, "radius": 6.158, "tris": [41644, 8080, 720, 204], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_CoconutPalm_dying_1", "top": 14.14, "bottom": -0.359, "radius": 5.838, "tris": [41292, 8008, 720, 204], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdvdbbuh2_dead", "leaf_sdjdz0h2_dead", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2"]}],
+        "dead": [
+          {"mesh": "SM_CoconutPalm_dead_0", "top": 9.004, "bottom": -0.358, "radius": 2.16, "tris": [4876, 1000, 192, 60], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead"]},
+          {"mesh": "SM_CoconutPalm_dead_1", "top": 9.004, "bottom": -0.358, "radius": 2.435, "tris": [4652, 968, 192, 60], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdvdbbuh2_dead", "leaf_sdjdz0h2_dead"]}]}},
+    "CreekReed": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_CreekReed_young_0", "top": 1.17, "bottom": 0.0, "radius": 0.799, "tris": [1232, 606, 8, 8], "materials": ["leaf_sjllx"]}],
+        "grown": [
+          {"mesh": "SM_CreekReed_grown_0", "top": 2.045, "bottom": 0.0, "radius": 1.082, "tris": [2990, 1534, 8, 8], "materials": ["leaf_sjllx"]},
+          {"mesh": "SM_CreekReed_grown_1", "top": 2.086, "bottom": 0.0, "radius": 0.708, "tris": [1793, 914, 6, 6], "materials": ["leaf_sjllx"]},
+          {"mesh": "SM_CreekReed_grown_2", "top": 2.374, "bottom": 0.0, "radius": 0.643, "tris": [929, 482, 7, 7], "materials": ["leaf_sjllx"]}],
+        "old": [
+          {"mesh": "SM_CreekReed_old_0", "top": 2.559, "bottom": 0.0, "radius": 1.408, "tris": [4734, 2388, 12, 12], "materials": ["leaf_sjllx"]}],
+        "dying": [
+          {"mesh": "SM_CreekReed_dying_0", "top": 2.086, "bottom": 0.0, "radius": 0.708, "tris": [1793, 914, 6, 6], "materials": ["leaf_sjllx_dying"]},
+          {"mesh": "SM_CreekReed_dying_1", "top": 2.374, "bottom": 0.0, "radius": 0.643, "tris": [929, 482, 7, 7], "materials": ["leaf_sjllx_dying"]}],
+        "dead": [
+          {"mesh": "SM_CreekReed_dead_0", "top": 2.045, "bottom": 0.0, "radius": 1.082, "tris": [2990, 1534, 8, 8], "materials": ["leaf_sjllx_dead"]},
+          {"mesh": "SM_CreekReed_dead_1", "top": 2.086, "bottom": 0.0, "radius": 0.708, "tris": [1793, 914, 6, 6], "materials": ["leaf_sjllx_dead"]}]}},
+    "CreepingVine": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_CreepingVine_young_0", "top": 0.02, "bottom": 0.0, "radius": 0.163, "tris": [247, 71, 3, 3], "materials": ["leaf_sfqns"]},
+          {"mesh": "SM_CreepingVine_young_1", "top": 0.029, "bottom": 0.0, "radius": 0.253, "tris": [433, 104, 6, 6], "materials": ["leaf_sfqns"]}],
+        "grown": [
+          {"mesh": "SM_CreepingVine_grown_0", "top": 0.032, "bottom": 0.0, "radius": 0.226, "tris": [356, 94, 4, 4], "materials": ["leaf_sfqns"]},
+          {"mesh": "SM_CreepingVine_grown_1", "top": 0.041, "bottom": 0.0, "radius": 0.18, "tris": [330, 76, 3, 3], "materials": ["leaf_sfqns"]},
+          {"mesh": "SM_CreepingVine_grown_2", "top": 0.043, "bottom": 0.0, "radius": 0.307, "tris": [496, 129, 5, 5], "materials": ["leaf_sfqns"]},
+          {"mesh": "SM_CreepingVine_grown_3", "top": 0.063, "bottom": 0.0, "radius": 0.198, "tris": [369, 107, 5, 5], "materials": ["leaf_sfqns"]}],
+        "old": [
+          {"mesh": "SM_CreepingVine_old_0", "top": 0.063, "bottom": 0.0, "radius": 0.249, "tris": [500, 147, 7, 7], "materials": ["leaf_sfqns"]},
+          {"mesh": "SM_CreepingVine_old_1", "top": 0.064, "bottom": 0.0, "radius": 0.338, "tris": [684, 208, 5, 5], "materials": ["leaf_sfqns"]}],
+        "dying": [
+          {"mesh": "SM_CreepingVine_dying_0", "top": 0.043, "bottom": 0.0, "radius": 0.307, "tris": [496, 129, 5, 5], "materials": ["leaf_sfqns_dying"]},
+          {"mesh": "SM_CreepingVine_dying_1", "top": 0.063, "bottom": 0.0, "radius": 0.198, "tris": [369, 107, 5, 5], "materials": ["leaf_sfqns_dying"]}]}},
+    "CutleafArum": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_CutleafArum_young_0", "top": 0.054, "bottom": 0.0, "radius": 0.388, "tris": [182, 116, 4, 4], "materials": ["leaf_siroz"]},
+          {"mesh": "SM_CutleafArum_young_1", "top": 0.418, "bottom": 0.0, "radius": 0.519, "tris": [1270, 805, 7, 7], "materials": ["leaf_siroz"]}],
+        "grown": [
+          {"mesh": "SM_CutleafArum_grown_0", "top": 0.537, "bottom": 0.0, "radius": 0.575, "tris": [1941, 1199, 7, 7], "materials": ["leaf_siroz"]},
+          {"mesh": "SM_CutleafArum_grown_1", "top": 0.552, "bottom": 0.0, "radius": 0.565, "tris": [2757, 1688, 8, 8], "materials": ["leaf_siroz"]},
+          {"mesh": "SM_CutleafArum_grown_2", "top": 0.565, "bottom": 0.0, "radius": 0.599, "tris": [3865, 2375, 8, 8], "materials": ["leaf_siroz"]},
+          {"mesh": "SM_CutleafArum_grown_3", "top": 0.6, "bottom": 0.0, "radius": 0.782, "tris": [2296, 1403, 7, 7], "materials": ["leaf_siroz"]}],
+        "old": [
+          {"mesh": "SM_CutleafArum_old_0", "top": 0.652, "bottom": 0.0, "radius": 0.562, "tris": [1499, 914, 5, 5], "materials": ["leaf_siroz"]}],
+        "dying": [
+          {"mesh": "SM_CutleafArum_dying_0", "top": 0.565, "bottom": 0.0, "radius": 0.599, "tris": [3865, 2375, 8, 8], "materials": ["leaf_siroz_dying"]},
+          {"mesh": "SM_CutleafArum_dying_1", "top": 0.6, "bottom": 0.0, "radius": 0.782, "tris": [2296, 1403, 7, 7], "materials": ["leaf_siroz_dying"]}]}},
+    "DeadBrush": {"attach": "Ground", "ages": {
+        "dead": [
+          {"mesh": "SM_DeadBrush_dead_0", "top": 0.261, "bottom": 0.0, "radius": 0.158, "tris": [366, 274, 131, 3], "materials": ["leaf_vdknafgha"]},
+          {"mesh": "SM_DeadBrush_dead_1", "top": 0.302, "bottom": 0.0, "radius": 0.224, "tris": [353, 243, 113, 4], "materials": ["leaf_vdknafgha"]},
+          {"mesh": "SM_DeadBrush_dead_2", "top": 0.345, "bottom": 0.0, "radius": 0.287, "tris": [354, 248, 105, 4], "materials": ["leaf_vdknafgha"]},
+          {"mesh": "SM_DeadBrush_dead_3", "top": 0.451, "bottom": 0.0, "radius": 0.443, "tris": [2086, 1200, 479, 6], "materials": ["leaf_vdknafgha"]},
+          {"mesh": "SM_DeadBrush_dead_4", "top": 0.484, "bottom": 0.0, "radius": 0.438, "tris": [692, 438, 195, 6], "materials": ["leaf_vdknafgha"]},
+          {"mesh": "SM_DeadBrush_dead_5", "top": 0.528, "bottom": 0.0, "radius": 0.428, "tris": [1057, 563, 302, 6], "materials": ["leaf_vdknafgha"]},
+          {"mesh": "SM_DeadBrush_dead_6", "top": 0.538, "bottom": 0.0, "radius": 0.596, "tris": [1061, 605, 348, 7], "materials": ["leaf_vdknafgha"]},
+          {"mesh": "SM_DeadBrush_dead_7", "top": 0.659, "bottom": 0.0, "radius": 0.605, "tris": [3407, 2124, 1077, 7], "materials": ["leaf_vdknafgha"]}]}},
+    "DeadScrub": {"attach": "Ground", "ages": {
+        "dead": [
+          {"mesh": "SM_DeadScrub_dead_0", "top": 0.052, "bottom": 0.0, "radius": 0.25, "tris": [442, 184, 113, 7], "materials": ["leaf_vdknbbuha"]},
+          {"mesh": "SM_DeadScrub_dead_1", "top": 0.327, "bottom": 0.0, "radius": 0.21, "tris": [554, 271, 181, 2], "materials": ["leaf_vdknbbuha"]},
+          {"mesh": "SM_DeadScrub_dead_2", "top": 0.417, "bottom": 0.0, "radius": 0.406, "tris": [1105, 489, 337, 7], "materials": ["leaf_vdknbbuha"]},
+          {"mesh": "SM_DeadScrub_dead_3", "top": 0.442, "bottom": 0.0, "radius": 0.348, "tris": [1438, 514, 371, 4], "materials": ["leaf_vdknbbuha"]},
+          {"mesh": "SM_DeadScrub_dead_4", "top": 0.469, "bottom": 0.0, "radius": 0.343, "tris": [1082, 475, 361, 4], "materials": ["leaf_vdknbbuha"]},
+          {"mesh": "SM_DeadScrub_dead_5", "top": 0.495, "bottom": 0.0, "radius": 0.373, "tris": [678, 323, 241, 5], "materials": ["leaf_vdknbbuha"]},
+          {"mesh": "SM_DeadScrub_dead_6", "top": 0.503, "bottom": 0.0, "radius": 0.625, "tris": [2370, 976, 700, 6], "materials": ["leaf_vdknbbuha"]},
+          {"mesh": "SM_DeadScrub_dead_7", "top": 0.541, "bottom": 0.0, "radius": 0.427, "tris": [1611, 669, 483, 5], "materials": ["leaf_vdknbbuha"]}]}},
+    "DragonLily": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_DragonLily_young_0", "top": 0.516, "bottom": -0.357, "radius": 0.603, "tris": [1632, 318, 68, 32], "materials": ["bark_fever_tree_bark", "leaf_selns"]},
+          {"mesh": "SM_DragonLily_young_1", "top": 0.449, "bottom": -0.357, "radius": 0.662, "tris": [1632, 318, 68, 32], "materials": ["bark_fever_tree_bark", "leaf_selns", "leaf_selns_red"]}],
+        "grown": [
+          {"mesh": "SM_DragonLily_grown_0", "top": 1.664, "bottom": -0.357, "radius": 0.78, "tris": [6528, 1176, 248, 156], "materials": ["bark_fever_tree_bark", "leaf_selns", "leaf_selns_red"]},
+          {"mesh": "SM_DragonLily_grown_1", "top": 1.418, "bottom": -0.357, "radius": 0.74, "tris": [6528, 1176, 248, 156], "materials": ["bark_fever_tree_bark", "leaf_selns"]}],
+        "old": [
+          {"mesh": "SM_DragonLily_old_0", "top": 2.957, "bottom": -0.358, "radius": 1.05, "tris": [11424, 2010, 396, 244], "materials": ["bark_fever_tree_bark", "leaf_selns", "leaf_selns_red"]},
+          {"mesh": "SM_DragonLily_old_1", "top": 3.119, "bottom": -0.357, "radius": 1.064, "tris": [11424, 2010, 396, 244], "materials": ["bark_fever_tree_bark", "leaf_selns"]}]}},
+    "EdgeTree": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_EdgeTree_young_0", "top": 3.462, "bottom": -0.354, "radius": 1.817, "tris": [7492, 1254, 306, 188], "materials": ["bark_japanese_camphor_bark", "leaf_s_laurel", "bark_bark_willow"]},
+          {"mesh": "SM_EdgeTree_young_1", "top": 2.612, "bottom": -0.46, "radius": 1.748, "tris": [6610, 1144, 282, 164], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow"]},
+          {"mesh": "SM_EdgeTree_young_2", "top": 3.234, "bottom": -0.36, "radius": 1.586, "tris": [4776, 842, 202, 100], "materials": ["bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow"]}],
+        "grown": [
+          {"mesh": "SM_EdgeTree_grown_0", "top": 6.947, "bottom": -0.392, "radius": 4.648, "tris": [33340, 7726, 2012, 884], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow", "bark_palm_tree_bark", "leaf_s_hibiscus"]},
+          {"mesh": "SM_EdgeTree_grown_1", "top": 8.094, "bottom": -0.362, "radius": 3.86, "tris": [28414, 7720, 1976, 872], "materials": ["bark_japanese_camphor_bark", "leaf_s_hibiscus", "bark_bark_willow", "bark_palm_tree_bark"]},
+          {"mesh": "SM_EdgeTree_grown_2", "top": 7.468, "bottom": -0.412, "radius": 4.041, "tris": [35390, 8640, 2248, 984], "materials": ["bark_japanese_camphor_bark", "leaf_s_broad", "bark_bark_willow", "bark_palm_tree_bark", "leaf_s_hibiscus"]}],
+        "old": [
+          {"mesh": "SM_EdgeTree_old_0", "top": 9.748, "bottom": -0.39, "radius": 4.76, "tris": [53424, 14540, 3846, 1584], "materials": ["bark_japanese_camphor_bark", "leaf_s_laurel", "bark_bark_willow", "bark_palm_tree_bark", "leaf_s_hibiscus"]},
+          {"mesh": "SM_EdgeTree_old_1", "top": 10.123, "bottom": -0.418, "radius": 5.885, "tris": [64778, 17202, 4502, 1804], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow", "bark_palm_tree_bark", "leaf_s_hibiscus"]},
+          {"mesh": "SM_EdgeTree_old_2", "top": 9.975, "bottom": -0.398, "radius": 5.318, "tris": [55692, 15322, 4014, 1632], "materials": ["bark_japanese_camphor_bark", "leaf_s_laurel", "bark_bark_willow", "bark_palm_tree_bark", "leaf_s_hibiscus"]}],
+        "dying": [
+          {"mesh": "SM_EdgeTree_dying_0", "top": 6.491, "bottom": -0.361, "radius": 3.194, "tris": [10114, 3382, 900, 436], "materials": ["bark_japanese_camphor_bark", "leaf_s_broaddead", "bark_bark_willow", "bark_palm_tree_bark", "leaf_s_hibiscus_dying"]},
+          {"mesh": "SM_EdgeTree_dying_1", "top": 6.033, "bottom": -0.389, "radius": 3.843, "tris": [9790, 3074, 800, 396], "materials": ["bark_bark_brown_02", "leaf_s_broaddead", "bark_bark_willow", "bark_palm_tree_bark", "leaf_s_hibiscus_dying"]},
+          {"mesh": "SM_EdgeTree_dying_2", "top": 6.322, "bottom": -0.412, "radius": 4.121, "tris": [12984, 4078, 1024, 500], "materials": ["bark_japanese_camphor_bark", "leaf_s_broaddead", "bark_bark_willow", "bark_palm_tree_bark", "leaf_s_hibiscus_dying"]}]}},
+    "FallenDeadTree": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_FallenDeadTree_dead_0", "top": 6.211, "bottom": 0.0, "radius": 1.644, "tris": [29734, 10405, 2973, 891], "materials": ["bark_qletl"]}]}},
+    "FallenLog": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_FallenLog_dead_0", "top": 0.766, "bottom": -0.203, "radius": 4.02, "tris": [8932, 2944, 1356, 1236], "materials": ["bark_eucalyptus_barkm", "bark_ue4gfiuga", "bark_pdvv2", "leaf_qfxkv2", "leaf_rbtpo", "leaf_olzl62"]},
+          {"mesh": "SM_FallenLog_dead_1", "top": 0.802, "bottom": -0.12, "radius": 4.015, "tris": [8896, 2924, 1340, 1224], "materials": ["bark_bark_brown_02m", "bark_ue4gfiuga", "bark_pdvv2", "leaf_qfxkv2", "leaf_rbtpo", "leaf_olzl62"]},
+          {"mesh": "SM_FallenLog_dead_2", "top": 0.562, "bottom": -0.125, "radius": 3.313, "tris": [9120, 3168, 1676, 1588], "materials": ["bark_japanese_camphor_barkm", "bark_ue4gfiuga", "bark_pdvv2", "leaf_qfxkv2", "leaf_olzl62", "leaf_rbtpo"]},
+          {"mesh": "SM_FallenLog_dead_3", "top": 0.538, "bottom": -0.131, "radius": 3.16, "tris": [8896, 2924, 1340, 1224], "materials": ["bark_bark_brown_02m", "bark_ue4gfiuga", "bark_pdvv2", "leaf_qfxkv2", "leaf_rbtpo", "leaf_olzl62"]},
+          {"mesh": "SM_FallenLog_dead_4", "top": 0.52, "bottom": -0.131, "radius": 4.306, "tris": [9120, 3168, 1676, 1588], "materials": ["bark_bark_brown_02m", "bark_ue4gfiuga", "bark_pdvv2", "leaf_qfxkv2", "leaf_rbtpo", "leaf_olzl62"]}]}},
+    "FallenPalmTrunk": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_FallenPalmTrunk_dead_0", "top": 2.283, "bottom": 0.0, "radius": 0.472, "tris": [5514, 1928, 551, 164], "materials": ["bark_ue1ifg0fa"]}]}},
+    "FallenPalmTrunkPale": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_FallenPalmTrunkPale_dead_0", "top": 2.44, "bottom": 0.0, "radius": 0.6, "tris": [5607, 1962, 560, 168], "materials": ["bark_ufefdakga"]}]}},
+    "FeatherPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_FeatherPalm_young_0", "top": 2.974, "bottom": -0.353, "radius": 2.313, "tris": [19452, 3716, 388, 124], "materials": ["bark_palm_tree_bark", "leaf_sdjg0jh2", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_FeatherPalm_young_1", "top": 3.148, "bottom": -0.351, "radius": 2.171, "tris": [19452, 3716, 388, 124], "materials": ["bark_palm_tree_bark", "leaf_sdjg0jh2", "leaf_sdjbtvh2"]}],
+        "grown": [
+          {"mesh": "SM_FeatherPalm_grown_0", "top": 15.769, "bottom": -0.351, "radius": 3.547, "tris": [37100, 7204, 696, 208], "materials": ["bark_palm_tree_bark", "leaf_sdjg0jh2", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_FeatherPalm_grown_1", "top": 15.775, "bottom": -0.351, "radius": 3.486, "tris": [36940, 7180, 696, 208], "materials": ["bark_palm_tree_bark", "leaf_sdjg0jh2", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjbtvh2"]}],
+        "old": [
+          {"mesh": "SM_FeatherPalm_old_0", "top": 24.108, "bottom": -0.351, "radius": 3.443, "tris": [37260, 7236, 696, 208], "materials": ["bark_palm_tree_bark", "leaf_sdjg0jh2", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_FeatherPalm_old_1", "top": 24.007, "bottom": -0.351, "radius": 3.54, "tris": [37004, 7196, 696, 208], "materials": ["bark_palm_tree_bark", "leaf_sdjg0jh2", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjbtvh2"]}],
+        "dead": [
+          {"mesh": "SM_FeatherPalm_dead_0", "top": 11.001, "bottom": -0.351, "radius": 0.706, "tris": [2844, 608, 148, 48], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead"]},
+          {"mesh": "SM_FeatherPalm_dead_1", "top": 11.001, "bottom": -0.351, "radius": 0.677, "tris": [3004, 632, 148, 48], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead"]}]}},
+    "FeatherPalmSeedling": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_FeatherPalmSeedling_young_0", "top": 1.082, "bottom": 0.0, "radius": 0.558, "tris": [12927, 3474, 1930, 7], "materials": ["leaf_ukgkcilia"]}],
+        "grown": [
+          {"mesh": "SM_FeatherPalmSeedling_grown_0", "top": 1.457, "bottom": 0.0, "radius": 1.186, "tris": [15161, 3954, 2193, 5], "materials": ["leaf_ukgkcilia"]},
+          {"mesh": "SM_FeatherPalmSeedling_grown_1", "top": 1.602, "bottom": 0.0, "radius": 1.022, "tris": [16369, 4315, 2396, 7], "materials": ["leaf_ukgkcilia"]}],
+        "old": [
+          {"mesh": "SM_FeatherPalmSeedling_old_0", "top": 1.728, "bottom": 0.0, "radius": 0.833, "tris": [14420, 3761, 2031, 7], "materials": ["leaf_ukgkcilia"]}],
+        "dying": [
+          {"mesh": "SM_FeatherPalmSeedling_dying_0", "top": 1.457, "bottom": 0.0, "radius": 1.186, "tris": [15161, 3954, 2193, 5], "materials": ["leaf_ukgkcilia_dying"]},
+          {"mesh": "SM_FeatherPalmSeedling_dying_1", "top": 1.602, "bottom": 0.0, "radius": 1.022, "tris": [16369, 4315, 2396, 7], "materials": ["leaf_ukgkcilia_dying"]}]}},
+    "FineLitter": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_FineLitter_dead_0", "top": 0.058, "bottom": 0.0, "radius": 0.471, "tris": [1082, 358, 8, 8], "materials": ["leaf_rbtnz"]},
+          {"mesh": "SM_FineLitter_dead_1", "top": 0.068, "bottom": 0.0, "radius": 0.887, "tris": [3288, 922, 13, 13], "materials": ["leaf_rbtnz"]},
+          {"mesh": "SM_FineLitter_dead_2", "top": 0.084, "bottom": 0.0, "radius": 0.89, "tris": [4922, 1643, 14, 14], "materials": ["leaf_rbtnz"]}]}},
+    "FlameTree": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_FlameTree_young_0", "top": 4.997, "bottom": -0.366, "radius": 2.998, "tris": [4274, 980, 242, 132], "materials": ["bark_bark_platanus", "leaf_s_feather", "bark_bark_willow"]},
+          {"mesh": "SM_FlameTree_young_1", "top": 4.765, "bottom": -0.364, "radius": 2.355, "tris": [3944, 940, 226, 116], "materials": ["bark_bark_platanus", "leaf_s_feather", "bark_bark_willow"]}],
+        "grown": [
+          {"mesh": "SM_FlameTree_grown_0", "top": 11.606, "bottom": -0.441, "radius": 8.325, "tris": [40696, 9554, 2336, 968], "materials": ["bark_bark_platanus", "leaf_s_feather", "bark_bark_willow", "leaf_s_blossom_orange"]},
+          {"mesh": "SM_FlameTree_grown_1", "top": 11.696, "bottom": -0.419, "radius": 8.68, "tris": [42704, 10042, 2460, 1024], "materials": ["bark_bark_platanus", "leaf_s_feather", "bark_bark_willow", "leaf_s_blossom_orange"]}],
+        "old": [
+          {"mesh": "SM_FlameTree_old_0", "top": 14.826, "bottom": -0.422, "radius": 9.993, "tris": [61090, 14700, 3596, 1404], "materials": ["bark_bark_platanus", "leaf_s_feather", "bark_bark_willow", "leaf_s_blossom_orange"]},
+          {"mesh": "SM_FlameTree_old_1", "top": 14.432, "bottom": -0.473, "radius": 10.979, "tris": [64890, 15726, 3874, 1476], "materials": ["bark_bark_platanus", "leaf_s_feather", "bark_bark_willow", "leaf_s_blossom_orange"]}]}},
+    "FloweringRubberBush": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_FloweringRubberBush_young_0", "top": 0.429, "bottom": 0.0, "radius": 0.256, "tris": [5040, 961, 492, 261], "materials": ["leaf_xffhfekia"]},
+          {"mesh": "SM_FloweringRubberBush_young_1", "top": 0.673, "bottom": 0.0, "radius": 0.242, "tris": [30951, 3739, 161, 78], "materials": ["leaf_xffhfekia"]}],
+        "grown": [
+          {"mesh": "SM_FloweringRubberBush_grown_0", "top": 0.73, "bottom": 0.0, "radius": 0.359, "tris": [44734, 6209, 158, 78], "materials": ["leaf_xffhfekia"]},
+          {"mesh": "SM_FloweringRubberBush_grown_1", "top": 0.774, "bottom": 0.0, "radius": 0.286, "tris": [79566, 11236, 466, 254], "materials": ["leaf_xffhfekia"]},
+          {"mesh": "SM_FloweringRubberBush_grown_2", "top": 0.838, "bottom": 0.0, "radius": 0.392, "tris": [31070, 1528, 732, 732], "materials": ["leaf_xffhfekia"]},
+          {"mesh": "SM_FloweringRubberBush_grown_3", "top": 0.842, "bottom": 0.0, "radius": 0.453, "tris": [19181, 1127, 565, 565], "materials": ["leaf_xffhfekia"]}],
+        "old": [
+          {"mesh": "SM_FloweringRubberBush_old_0", "top": 0.879, "bottom": 0.0, "radius": 0.781, "tris": [16246, 3305, 1144, 212], "materials": ["leaf_xffhfekia"]},
+          {"mesh": "SM_FloweringRubberBush_old_1", "top": 1.059, "bottom": 0.0, "radius": 0.922, "tris": [111157, 17744, 3892, 1063], "materials": ["leaf_xffhfekia"]}],
+        "dying": [
+          {"mesh": "SM_FloweringRubberBush_dying_0", "top": 0.838, "bottom": 0.0, "radius": 0.392, "tris": [31070, 1528, 732, 732], "materials": ["leaf_xffhfekia_dying"]},
+          {"mesh": "SM_FloweringRubberBush_dying_1", "top": 0.842, "bottom": 0.0, "radius": 0.453, "tris": [19181, 1127, 565, 565], "materials": ["leaf_xffhfekia_dying"]}]}},
+    "ForestPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_ForestPalm_young_0", "top": 1.108, "bottom": 0.0, "radius": 1.499, "tris": [9714, 1255, 530, 19], "materials": ["leaf_rkqjj"]}],
+        "grown": [
+          {"mesh": "SM_ForestPalm_grown_0", "top": 1.564, "bottom": 0.0, "radius": 2.058, "tris": [7643, 988, 424, 18], "materials": ["leaf_rkqjj"]},
+          {"mesh": "SM_ForestPalm_grown_1", "top": 1.796, "bottom": 0.0, "radius": 1.968, "tris": [9777, 1254, 530, 14], "materials": ["leaf_rkqjj"]}],
+        "old": [
+          {"mesh": "SM_ForestPalm_old_0", "top": 1.796, "bottom": 0.0, "radius": 1.968, "tris": [9777, 1254, 530, 14], "materials": ["leaf_rkqjj"]}],
+        "dying": [
+          {"mesh": "SM_ForestPalm_dying_0", "top": 1.564, "bottom": 0.0, "radius": 2.058, "tris": [7643, 988, 424, 18], "materials": ["leaf_rkqjj_dying"]},
+          {"mesh": "SM_ForestPalm_dying_1", "top": 1.796, "bottom": 0.0, "radius": 1.968, "tris": [9777, 1254, 530, 14], "materials": ["leaf_rkqjj_dying"]}],
+        "dead": [
+          {"mesh": "SM_ForestPalm_dead_0", "top": 1.564, "bottom": 0.0, "radius": 2.058, "tris": [7643, 988, 424, 18], "materials": ["leaf_rkqjj_dead"]},
+          {"mesh": "SM_ForestPalm_dead_1", "top": 1.796, "bottom": 0.0, "radius": 1.968, "tris": [9777, 1254, 530, 14], "materials": ["leaf_rkqjj_dead"]}]}},
+    "FountainFanPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_FountainFanPalm_young_0", "top": 1.151, "bottom": -1.012, "radius": 1.454, "tris": [1336, 436, 136, 38], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_semhfc3h2", "leaf_semhdjrh2"]},
+          {"mesh": "SM_FountainFanPalm_young_1", "top": 1.162, "bottom": -0.662, "radius": 1.515, "tris": [1336, 436, 136, 38], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_semhfc3h2", "leaf_semhdjrh2"]}],
+        "grown": [
+          {"mesh": "SM_FountainFanPalm_grown_0", "top": 8.363, "bottom": -0.358, "radius": 3.217, "tris": [5220, 1768, 354, 178], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_sdbej0h2", "leaf_khcix2", "leaf_khchy2", "leaf_qfahu2", "leaf_qgwk32", "leaf_semhfc3h2", "leaf_semhdjrh2"]},
+          {"mesh": "SM_FountainFanPalm_grown_1", "top": 8.37, "bottom": -0.355, "radius": 2.668, "tris": [5220, 1768, 354, 178], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_khchy2", "leaf_qgwk72", "leaf_khcix2", "leaf_sdbej0h2", "leaf_semhfc3h2", "leaf_semhdjrh2"]}],
+        "old": [
+          {"mesh": "SM_FountainFanPalm_old_0", "top": 14.068, "bottom": -0.355, "radius": 3.157, "tris": [7652, 2632, 346, 234], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qgwk32", "leaf_qfahu2", "leaf_khcix2", "leaf_khchy2", "leaf_qgwk72", "leaf_sdbej0h2", "leaf_semhdjrh2", "leaf_semhfc3h2"]},
+          {"mesh": "SM_FountainFanPalm_old_1", "top": 14.03, "bottom": -0.353, "radius": 2.774, "tris": [7652, 2632, 346, 234], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_khchy2", "leaf_qgwk32", "leaf_sdbej0h2", "leaf_khcix2", "leaf_qgwk72", "leaf_qfahu2", "leaf_semhdjrh2", "leaf_semhfc3h2"]}],
+        "dying": [
+          {"mesh": "SM_FountainFanPalm_dying_0", "top": 9.24, "bottom": -0.356, "radius": 1.877, "tris": [3936, 1372, 140, 54], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qgwk72", "leaf_qgwk32", "leaf_khcix2", "leaf_sdbej0h2", "leaf_qfahu2", "leaf_khchy2", "leaf_semhfc3h2", "leaf_semhdjrh2"]},
+          {"mesh": "SM_FountainFanPalm_dying_1", "top": 9.435, "bottom": -0.353, "radius": 1.923, "tris": [3936, 1372, 140, 54], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_sdbej0h2", "leaf_qgwk32", "leaf_qgwk72", "leaf_qfahu2", "leaf_khcix2", "leaf_khchy2", "leaf_semhfc3h2", "leaf_semhdjrh2"]}],
+        "dead": [
+          {"mesh": "SM_FountainFanPalm_dead_0", "top": 7.004, "bottom": -0.354, "radius": 1.064, "tris": [1564, 544, 64, 20], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_sdbej0h2", "leaf_qfahu2", "leaf_qgwk72", "leaf_qgwk32", "leaf_khcix2"]},
+          {"mesh": "SM_FountainFanPalm_dead_1", "top": 7.006, "bottom": -0.352, "radius": 1.149, "tris": [1564, 544, 64, 20], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qfahu2", "leaf_sdbej0h2", "leaf_qgwk72", "leaf_khchy2", "leaf_qgwk32"]}]}},
+    "GiantBamboo": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_GiantBamboo_young_0", "top": 4.528, "bottom": -0.106, "radius": 2.676, "tris": [14564, 1926, 672, 288], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo"]},
+          {"mesh": "SM_GiantBamboo_young_1", "top": 4.252, "bottom": -0.106, "radius": 2.729, "tris": [14854, 1980, 676, 298], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo"]}],
+        "grown": [
+          {"mesh": "SM_GiantBamboo_grown_0", "top": 11.634, "bottom": -0.106, "radius": 5.553, "tris": [75900, 10594, 3596, 1462], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo"]},
+          {"mesh": "SM_GiantBamboo_grown_1", "top": 11.305, "bottom": -0.106, "radius": 5.895, "tris": [74922, 10444, 3548, 1434], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo"]}],
+        "old": [
+          {"mesh": "SM_GiantBamboo_old_0", "top": 11.052, "bottom": -0.106, "radius": 6.107, "tris": [111068, 15446, 5328, 2098], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo", "leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]},
+          {"mesh": "SM_GiantBamboo_old_1", "top": 11.465, "bottom": -0.106, "radius": 5.873, "tris": [100362, 13736, 4792, 1920], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo", "leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]}],
+        "dying": [
+          {"mesh": "SM_GiantBamboo_dying_0", "top": 11.528, "bottom": -0.106, "radius": 5.608, "tris": [58498, 7412, 2756, 1136], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo", "leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]},
+          {"mesh": "SM_GiantBamboo_dying_1", "top": 11.229, "bottom": -0.106, "radius": 5.462, "tris": [59124, 7584, 2752, 1142], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo", "leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]}],
+        "dead": [
+          {"mesh": "SM_GiantBamboo_dead_0", "top": 10.82, "bottom": -0.106, "radius": 5.031, "tris": [51242, 6070, 2444, 1004], "materials": ["leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]},
+          {"mesh": "SM_GiantBamboo_dead_1", "top": 11.43, "bottom": -0.106, "radius": 5.109, "tris": [50770, 6058, 2408, 980], "materials": ["leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]}]}},
+    "GiantElephantEar": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_GiantElephantEar_young_0", "top": 0.397, "bottom": -0.022, "radius": 0.866, "tris": [580, 200, 110, 110], "materials": ["leaf_qfxkv2", "leaf_qgjjk2_young", "leaf_qfxjl2_young", "leaf_qfxkv2_young"]},
+          {"mesh": "SM_GiantElephantEar_young_1", "top": 0.443, "bottom": -0.02, "radius": 0.665, "tris": [580, 200, 110, 110], "materials": ["leaf_qfxkv2", "leaf_qgjjk2_young", "leaf_qfxkd2_young", "leaf_qfxkv2_young"]}],
+        "grown": [
+          {"mesh": "SM_GiantElephantEar_grown_0", "top": 1.387, "bottom": -0.143, "radius": 1.818, "tris": [1260, 460, 260, 250], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qgjjk2", "leaf_qfxjl2"]},
+          {"mesh": "SM_GiantElephantEar_grown_1", "top": 1.427, "bottom": -0.124, "radius": 1.845, "tris": [1260, 460, 260, 250], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qfxjl2", "leaf_qgjjk2", "leaf_qfxkd2"]}],
+        "old": [
+          {"mesh": "SM_GiantElephantEar_old_0", "top": 2.12, "bottom": -0.305, "radius": 2.322, "tris": [1608, 580, 326, 316], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qgkgb2", "leaf_qfxjl2", "leaf_qgjjk2", "leaf_qfxkd2"]},
+          {"mesh": "SM_GiantElephantEar_old_1", "top": 2.178, "bottom": -0.156, "radius": 2.193, "tris": [1608, 580, 326, 316], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qgkgb2", "leaf_qfxjl2", "leaf_qgjjk2", "leaf_qfxkd2"]}],
+        "dying": [
+          {"mesh": "SM_GiantElephantEar_dying_0", "top": 1.107, "bottom": -0.26, "radius": 1.485, "tris": [912, 340, 194, 184], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qgkgb2", "leaf_qfxjl2", "leaf_qfxkd2"]},
+          {"mesh": "SM_GiantElephantEar_dying_1", "top": 1.184, "bottom": -0.207, "radius": 1.568, "tris": [912, 340, 194, 184], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qgkgb2", "leaf_qfxjl2", "leaf_qfxkd2"]}],
+        "dead": [
+          {"mesh": "SM_GiantElephantEar_dead_0", "top": 0.529, "bottom": -0.126, "radius": 0.898, "tris": [796, 300, 172, 162], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qffkh2", "leaf_qgohr2"]},
+          {"mesh": "SM_GiantElephantEar_dead_1", "top": 0.508, "bottom": -0.161, "radius": 1.064, "tris": [796, 300, 172, 162], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_qffkh2", "leaf_qgohr2"]}]}},
+    "GingerLily": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_GingerLily_young_0", "top": 0.879, "bottom": 0.0, "radius": 0.508, "tris": [767, 493, 309, 7], "materials": ["leaf_ud5fffgja"]},
+          {"mesh": "SM_GingerLily_young_1", "top": 0.896, "bottom": 0.0, "radius": 0.587, "tris": [1215, 766, 455, 6], "materials": ["leaf_ud5fffgja"]}],
+        "grown": [
+          {"mesh": "SM_GingerLily_grown_0", "top": 1.015, "bottom": 0.0, "radius": 0.6, "tris": [1865, 1078, 623, 7], "materials": ["leaf_ud5fffgja"]},
+          {"mesh": "SM_GingerLily_grown_1", "top": 1.342, "bottom": 0.0, "radius": 0.742, "tris": [2722, 1628, 1029, 7], "materials": ["leaf_ud5fffgja"]},
+          {"mesh": "SM_GingerLily_grown_2", "top": 1.418, "bottom": 0.0, "radius": 0.667, "tris": [1688, 993, 626, 10], "materials": ["leaf_ud5fffgja"]},
+          {"mesh": "SM_GingerLily_grown_3", "top": 1.518, "bottom": 0.0, "radius": 0.873, "tris": [1616, 1057, 721, 8], "materials": ["leaf_ud5fffgja"]}],
+        "old": [
+          {"mesh": "SM_GingerLily_old_0", "top": 1.527, "bottom": 0.0, "radius": 0.86, "tris": [2350, 1493, 992, 7], "materials": ["leaf_ud5fffgja"]},
+          {"mesh": "SM_GingerLily_old_1", "top": 1.699, "bottom": 0.0, "radius": 0.89, "tris": [4080, 2502, 1596, 11], "materials": ["leaf_ud5fffgja"]}],
+        "dying": [
+          {"mesh": "SM_GingerLily_dying_0", "top": 1.418, "bottom": 0.0, "radius": 0.667, "tris": [1688, 993, 626, 10], "materials": ["leaf_ud5fffgja_dying"]},
+          {"mesh": "SM_GingerLily_dying_1", "top": 1.518, "bottom": 0.0, "radius": 0.873, "tris": [1616, 1057, 721, 8], "materials": ["leaf_ud5fffgja_dying"]}],
+        "dead": [
+          {"mesh": "SM_GingerLily_dead_0", "top": 1.015, "bottom": 0.0, "radius": 0.6, "tris": [1865, 1078, 623, 7], "materials": ["leaf_ud5fffgja_dead"]},
+          {"mesh": "SM_GingerLily_dead_1", "top": 1.342, "bottom": 0.0, "radius": 0.742, "tris": [2722, 1628, 1029, 7], "materials": ["leaf_ud5fffgja_dead"]}]}},
+    "GoldenBamboo": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_GoldenBamboo_young_0", "top": 2.921, "bottom": -0.104, "radius": 2.185, "tris": [8848, 1194, 408, 216], "materials": ["leaf_sdzxfgmh2_yellow", "leaf_s_bamboo_yellow"]}],
+        "grown": [
+          {"mesh": "SM_GoldenBamboo_grown_0", "top": 7.401, "bottom": -0.104, "radius": 3.694, "tris": [56508, 7880, 2640, 1062], "materials": ["leaf_sdzxfgmh2_yellow", "leaf_s_bamboo_yellow"]}],
+        "old": [
+          {"mesh": "SM_GoldenBamboo_old_0", "top": 7.378, "bottom": -0.104, "radius": 3.528, "tris": [82556, 11326, 3880, 1524], "materials": ["leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead", "leaf_sdzxfgmh2_yellow", "leaf_s_bamboo_yellow"]}]}},
+    "GroundIvy": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_GroundIvy_young_0", "top": 0.116, "bottom": 0.0, "radius": 0.646, "tris": [22044, 7961, 1519, 6], "materials": ["leaf_xfcnebhqx"]},
+          {"mesh": "SM_GroundIvy_young_1", "top": 0.128, "bottom": 0.0, "radius": 0.176, "tris": [3897, 1420, 262, 6], "materials": ["leaf_xfcnebhqx"]}],
+        "grown": [
+          {"mesh": "SM_GroundIvy_grown_0", "top": 0.134, "bottom": 0.0, "radius": 1.03, "tris": [56497, 20805, 4237, 9], "materials": ["leaf_xfcnebhqx"]},
+          {"mesh": "SM_GroundIvy_grown_1", "top": 0.134, "bottom": 0.0, "radius": 0.297, "tris": [13234, 4835, 985, 5], "materials": ["leaf_xfcnebhqx"]},
+          {"mesh": "SM_GroundIvy_grown_2", "top": 0.134, "bottom": 0.0, "radius": 0.346, "tris": [7531, 2746, 580, 5], "materials": ["leaf_xfcnebhqx"]}],
+        "old": [
+          {"mesh": "SM_GroundIvy_old_0", "top": 0.188, "bottom": 0.0, "radius": 0.112, "tris": [1137, 436, 101, 4], "materials": ["leaf_xfcnebhqx"]}],
+        "dying": [
+          {"mesh": "SM_GroundIvy_dying_0", "top": 0.134, "bottom": 0.0, "radius": 0.297, "tris": [13234, 4835, 985, 5], "materials": ["leaf_xfcnebhqx_dying"]},
+          {"mesh": "SM_GroundIvy_dying_1", "top": 0.134, "bottom": 0.0, "radius": 0.346, "tris": [7531, 2746, 580, 5], "materials": ["leaf_xfcnebhqx_dying"]}]}},
+    "HangingRoots": {"attach": "CanopyHang", "ages": {
+        "grown": [
+          {"mesh": "SM_HangingRoots_grown_0", "top": 0.002, "bottom": -4.28, "radius": 0.573, "tris": [1280, 384, 192, 192], "materials": ["bark_tfhjaeju"]},
+          {"mesh": "SM_HangingRoots_grown_1", "top": 0.003, "bottom": -4.388, "radius": 0.624, "tris": [1280, 384, 192, 192], "materials": ["bark_tfhjaeju"]},
+          {"mesh": "SM_HangingRoots_grown_2", "top": 0.002, "bottom": -4.255, "radius": 0.621, "tris": [1280, 384, 192, 192], "materials": ["bark_tfhjaeju"]}]}},
+    "JungleGinger": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_JungleGinger_young_0", "top": 0.076, "bottom": 0.0, "radius": 0.563, "tris": [1000, 124, 62, 9], "materials": ["leaf_sgbms"]},
+          {"mesh": "SM_JungleGinger_young_1", "top": 0.081, "bottom": 0.0, "radius": 0.556, "tris": [1200, 144, 72, 7], "materials": ["leaf_sgbms"]}],
+        "grown": [
+          {"mesh": "SM_JungleGinger_grown_0", "top": 0.283, "bottom": 0.0, "radius": 0.649, "tris": [1816, 270, 100, 2], "materials": ["leaf_sgbms"]},
+          {"mesh": "SM_JungleGinger_grown_1", "top": 0.294, "bottom": 0.0, "radius": 0.531, "tris": [1384, 220, 76, 5], "materials": ["leaf_sgbms"]},
+          {"mesh": "SM_JungleGinger_grown_2", "top": 0.722, "bottom": 0.0, "radius": 0.434, "tris": [1288, 192, 78, 5], "materials": ["leaf_sgbms"]},
+          {"mesh": "SM_JungleGinger_grown_3", "top": 1.022, "bottom": 0.0, "radius": 0.849, "tris": [2144, 308, 120, 5], "materials": ["leaf_sgbms"]}],
+        "old": [
+          {"mesh": "SM_JungleGinger_old_0", "top": 1.723, "bottom": 0.0, "radius": 0.465, "tris": [2808, 384, 162, 6], "materials": ["leaf_sgbms"]},
+          {"mesh": "SM_JungleGinger_old_1", "top": 1.884, "bottom": 0.0, "radius": 0.568, "tris": [3216, 440, 188, 8], "materials": ["leaf_sgbms"]}],
+        "dying": [
+          {"mesh": "SM_JungleGinger_dying_0", "top": 0.722, "bottom": 0.0, "radius": 0.434, "tris": [1288, 192, 78, 5], "materials": ["leaf_sgbms_dying"]},
+          {"mesh": "SM_JungleGinger_dying_1", "top": 1.022, "bottom": 0.0, "radius": 0.849, "tris": [2144, 308, 120, 5], "materials": ["leaf_sgbms_dying"]}],
+        "dead": [
+          {"mesh": "SM_JungleGinger_dead_0", "top": 0.283, "bottom": 0.0, "radius": 0.649, "tris": [1816, 270, 100, 2], "materials": ["leaf_sgbms_dead"]},
+          {"mesh": "SM_JungleGinger_dead_1", "top": 0.294, "bottom": 0.0, "radius": 0.531, "tris": [1384, 220, 76, 5], "materials": ["leaf_sgbms_dead"]}]}},
+    "Kapok": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Kapok_young_0", "top": 14.148, "bottom": -0.383, "radius": 5.613, "tris": [10650, 2470, 872, 504], "materials": ["bark_thzleddu", "leaf_s_kapok", "bark_bark_willow"]},
+          {"mesh": "SM_Kapok_young_1", "top": 13.993, "bottom": -0.394, "radius": 4.544, "tris": [12122, 2870, 960, 544], "materials": ["bark_thzleddu", "leaf_s_kapok", "bark_bark_willow"]}],
+        "grown": [
+          {"mesh": "SM_Kapok_grown_0", "top": 45.71, "bottom": -0.426, "radius": 18.71, "tris": [84394, 25346, 6536, 2748], "materials": ["bark_thzleddu", "leaf_s_kapok", "bark_bark_willow", "leaf_sdiffiih2", "leaf_sfkfacah2", "leaf_olzl62", "bark_palm_tree_bark"]},
+          {"mesh": "SM_Kapok_grown_1", "top": 45.106, "bottom": -0.378, "radius": 17.563, "tris": [79730, 23892, 6124, 2640], "materials": ["bark_thzleddu", "leaf_s_kapok", "bark_bark_willow", "leaf_sfkfacah2", "leaf_sdiffiih2", "leaf_olzl62", "bark_palm_tree_bark"]}],
+        "old": [
+          {"mesh": "SM_Kapok_old_0", "top": 54.393, "bottom": -0.371, "radius": 22.69, "tris": [117104, 35358, 9052, 3604], "materials": ["bark_thzleddu", "leaf_s_kapok", "bark_bark_willow", "leaf_sdiffiih2", "leaf_olzl62", "leaf_sfkfacah2", "bark_palm_tree_bark"]},
+          {"mesh": "SM_Kapok_old_1", "top": 54.278, "bottom": -0.417, "radius": 22.468, "tris": [121674, 36820, 9414, 3696], "materials": ["bark_thzleddu", "leaf_s_kapok", "bark_bark_willow", "leaf_sfkfacah2", "leaf_olzl62", "leaf_sdiffiih2", "bark_palm_tree_bark"]}],
+        "dying": [
+          {"mesh": "SM_Kapok_dying_0", "top": 46.002, "bottom": -0.377, "radius": 15.047, "tris": [27706, 9298, 2856, 1506], "materials": ["bark_thzleddu", "leaf_s_kapok_dying", "bark_bark_willow"]},
+          {"mesh": "SM_Kapok_dying_1", "top": 46.443, "bottom": -0.42, "radius": 16.225, "tris": [23728, 8150, 2584, 1386], "materials": ["bark_thzleddu", "leaf_s_kapok_dying", "bark_bark_willow"]}],
+        "dead": [
+          {"mesh": "SM_Kapok_dead_0", "top": 37.36, "bottom": -0.417, "radius": 13.418, "tris": [6240, 2994, 1206, 768], "materials": ["bark_thzleddu"]},
+          {"mesh": "SM_Kapok_dead_1", "top": 37.678, "bottom": -0.441, "radius": 12.802, "tris": [6230, 2932, 1204, 768], "materials": ["bark_thzleddu"]}]}},
+    "LadyFern": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_LadyFern_young_0", "top": 0.404, "bottom": 0.0, "radius": 0.81, "tris": [1754, 204, 44, 4], "materials": ["leaf_wdvlditia"]},
+          {"mesh": "SM_LadyFern_young_1", "top": 0.42, "bottom": 0.0, "radius": 0.547, "tris": [2761, 291, 98, 4], "materials": ["leaf_wdvlditia"]},
+          {"mesh": "SM_LadyFern_young_2", "top": 0.554, "bottom": 0.0, "radius": 0.771, "tris": [6418, 929, 287, 6], "materials": ["leaf_wdvlditia"]}],
+        "grown": [
+          {"mesh": "SM_LadyFern_grown_0", "top": 0.61, "bottom": 0.0, "radius": 0.706, "tris": [5058, 408, 114, 4], "materials": ["leaf_wdvlditia"]},
+          {"mesh": "SM_LadyFern_grown_1", "top": 0.732, "bottom": 0.0, "radius": 0.871, "tris": [9462, 766, 174, 4], "materials": ["leaf_wdvlditia"]},
+          {"mesh": "SM_LadyFern_grown_2", "top": 0.747, "bottom": 0.0, "radius": 0.685, "tris": [1878, 130, 26, 3], "materials": ["leaf_wdvlditia"]},
+          {"mesh": "SM_LadyFern_grown_3", "top": 0.834, "bottom": 0.0, "radius": 0.78, "tris": [15856, 1295, 342, 6], "materials": ["leaf_wdvlditia"]}],
+        "old": [
+          {"mesh": "SM_LadyFern_old_0", "top": 0.862, "bottom": 0.0, "radius": 1.022, "tris": [18649, 1746, 420, 5], "materials": ["leaf_wdvlditia"]},
+          {"mesh": "SM_LadyFern_old_1", "top": 0.996, "bottom": 0.0, "radius": 1.156, "tris": [21969, 1914, 466, 8], "materials": ["leaf_wdvlditia"]}],
+        "dying": [
+          {"mesh": "SM_LadyFern_dying_0", "top": 0.747, "bottom": 0.0, "radius": 0.685, "tris": [1878, 130, 26, 3], "materials": ["leaf_wdvlditia_dying"]},
+          {"mesh": "SM_LadyFern_dying_1", "top": 0.834, "bottom": 0.0, "radius": 0.78, "tris": [15856, 1295, 342, 6], "materials": ["leaf_wdvlditia_dying"]}],
+        "dead": [
+          {"mesh": "SM_LadyFern_dead_0", "top": 0.61, "bottom": 0.0, "radius": 0.706, "tris": [5058, 408, 114, 4], "materials": ["leaf_wdvlditia_dead"]},
+          {"mesh": "SM_LadyFern_dead_1", "top": 0.732, "bottom": 0.0, "radius": 0.871, "tris": [9462, 766, 174, 4], "materials": ["leaf_wdvlditia_dead"]}]}},
+    "LeafLitter": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_LeafLitter_dead_0", "top": 0.061, "bottom": 0.0, "radius": 0.537, "tris": [1392, 648, 8, 8], "materials": ["leaf_rbtpo"]},
+          {"mesh": "SM_LeafLitter_dead_1", "top": 0.076, "bottom": 0.0, "radius": 0.873, "tris": [3882, 1835, 12, 12], "materials": ["leaf_rbtpo"]},
+          {"mesh": "SM_LeafLitter_dead_2", "top": 0.086, "bottom": 0.0, "radius": 0.868, "tris": [3212, 1504, 14, 14], "materials": ["leaf_rbtpo"]}]}},
+    "LianaHang": {"attach": "CanopyHang", "ages": {
+        "grown": [
+          {"mesh": "SM_LianaHang_grown_0", "top": 0.005, "bottom": -4.301, "radius": 0.692, "tris": [624, 174, 52, 22], "materials": ["bark_palm_tree_bark", "leaf_tf3payh", "leaf_tf3oz3h"]},
+          {"mesh": "SM_LianaHang_grown_1", "top": 0.008, "bottom": -4.246, "radius": 0.674, "tris": [560, 158, 48, 22], "materials": ["bark_palm_tree_bark", "leaf_tf3oz3h", "leaf_tf3payh"]},
+          {"mesh": "SM_LianaHang_grown_2", "top": 0.003, "bottom": -4.423, "radius": 0.555, "tris": [560, 158, 48, 22], "materials": ["bark_palm_tree_bark", "leaf_tf3payh", "leaf_tf3oz3h"]}],
+        "old": [
+          {"mesh": "SM_LianaHang_old_0", "top": 0.003, "bottom": -10.179, "radius": 0.69, "tris": [1968, 522, 164, 74], "materials": ["bark_palm_tree_bark", "leaf_tf3payh", "leaf_tf3oz3h"]},
+          {"mesh": "SM_LianaHang_old_1", "top": 0.001, "bottom": -13.997, "radius": 0.665, "tris": [1808, 498, 160, 70], "materials": ["bark_palm_tree_bark", "leaf_tf3oz3h", "leaf_tf3payh"]},
+          {"mesh": "SM_LianaHang_old_2", "top": 0.003, "bottom": -10.13, "radius": 0.633, "tris": [2032, 522, 164, 74], "materials": ["bark_palm_tree_bark", "leaf_tf3oz3h", "leaf_tf3payh"]}]}},
+    "LianaLoop": {"attach": "CanopyHang", "ages": {
+        "grown": [
+          {"mesh": "SM_LianaLoop_grown_0", "top": 0.047, "bottom": -2.018, "radius": 1.844, "tris": [634, 168, 68, 22], "materials": ["bark_tfhjaejum", "leaf_tf3payh"]},
+          {"mesh": "SM_LianaLoop_grown_1", "top": 0.046, "bottom": -2.008, "radius": 1.894, "tris": [602, 160, 68, 22], "materials": ["bark_tfhjaejum", "leaf_tf3payh"]}],
+        "old": [
+          {"mesh": "SM_LianaLoop_old_0", "top": 0.05, "bottom": -2.437, "radius": 1.774, "tris": [1934, 504, 212, 66], "materials": ["bark_tfhjaejum", "leaf_tf3payh", "bark_palm_tree_bark"]},
+          {"mesh": "SM_LianaLoop_old_1", "top": 0.047, "bottom": -2.288, "radius": 1.999, "tris": [2094, 544, 220, 70], "materials": ["bark_tfhjaejum", "leaf_tf3payh", "bark_palm_tree_bark"]}]}},
+    "LogMushrooms": {"attach": "LogTop", "still": true, "ages": {
+        "grown": [
+          {"mesh": "SM_LogMushrooms_grown_0", "top": 0.093, "bottom": -0.005, "radius": 0.146, "tris": [18022, 6304, 1794, 536], "materials": ["bark_pdvv2"]},
+          {"mesh": "SM_LogMushrooms_grown_1", "top": 0.079, "bottom": -0.005, "radius": 0.178, "tris": [35358, 12364, 3522, 1048], "materials": ["bark_pdvv2"]},
+          {"mesh": "SM_LogMushrooms_grown_2", "top": 0.089, "bottom": -0.005, "radius": 0.172, "tris": [40700, 14232, 4054, 1206], "materials": ["bark_pdvv2"]}]}},
+    "Mangrove": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Mangrove_young_0", "top": 1.9, "bottom": -0.182, "radius": 0.901, "tris": [2382, 676, 210, 108], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_young_1", "top": 2.113, "bottom": -0.183, "radius": 1.183, "tris": [3714, 936, 274, 148], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_young_2", "top": 2.162, "bottom": -0.182, "radius": 1.037, "tris": [3704, 930, 274, 148], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
+        "grown": [
+          {"mesh": "SM_Mangrove_grown_0", "top": 7.433, "bottom": -0.195, "radius": 4.585, "tris": [30972, 6166, 1596, 820], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_grown_1", "top": 7.673, "bottom": -0.192, "radius": 4.481, "tris": [26892, 5440, 1432, 768], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_grown_2", "top": 7.443, "bottom": -0.193, "radius": 4.407, "tris": [28498, 5628, 1480, 744], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
+        "old": [
+          {"mesh": "SM_Mangrove_old_0", "top": 10.376, "bottom": -0.202, "radius": 5.582, "tris": [51812, 10942, 3054, 1724], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_old_1", "top": 10.739, "bottom": -0.207, "radius": 6.546, "tris": [60600, 12480, 3494, 1916], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_old_2", "top": 11.156, "bottom": -0.203, "radius": 6.434, "tris": [54534, 11478, 3218, 1792], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
+        "dying": [
+          {"mesh": "SM_Mangrove_dying_0", "top": 7.255, "bottom": -0.197, "radius": 3.825, "tris": [11822, 2600, 796, 516], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_dying_1", "top": 7.954, "bottom": -0.197, "radius": 3.764, "tris": [11850, 2582, 784, 504], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_dying_2", "top": 7.469, "bottom": -0.196, "radius": 3.636, "tris": [13312, 2918, 856, 528], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]}],
+        "dead": [
+          {"mesh": "SM_Mangrove_dead_0", "top": 5.506, "bottom": -0.194, "radius": 3.065, "tris": [4216, 1294, 402, 288], "materials": ["bark_bark_willow", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_dead_1", "top": 5.549, "bottom": -0.192, "radius": 2.624, "tris": [4752, 1338, 426, 312], "materials": ["bark_bark_willow", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_dead_2", "top": 5.05, "bottom": -0.195, "radius": 3.136, "tris": [4768, 1438, 462, 348], "materials": ["bark_bark_willow", "bark_bark_willowm"]}]}},
+    "MangroveArch": {"attach": "TrunkBase", "still": true, "ages": {
+        "grown": [
+          {"mesh": "SM_MangroveArch_grown_0", "top": 1.541, "bottom": -0.188, "radius": 1.35, "tris": [864, 280, 128, 48], "materials": ["bark_bark_willowm"]},
+          {"mesh": "SM_MangroveArch_grown_1", "top": 1.518, "bottom": -0.187, "radius": 1.246, "tris": [432, 140, 64, 24], "materials": ["bark_bark_willowm"]},
+          {"mesh": "SM_MangroveArch_grown_2", "top": 1.459, "bottom": -0.189, "radius": 1.349, "tris": [864, 280, 128, 48], "materials": ["bark_bark_willowm"]}]}},
+    "MangroveFern": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_MangroveFern_young_0", "top": 0.105, "bottom": 0.0, "radius": 0.323, "tris": [651, 174, 74, 5], "materials": ["leaf_tkytbjdia"]}],
+        "grown": [
+          {"mesh": "SM_MangroveFern_grown_0", "top": 0.174, "bottom": 0.0, "radius": 0.452, "tris": [968, 300, 110, 4], "materials": ["leaf_tkytbjdia"]},
+          {"mesh": "SM_MangroveFern_grown_1", "top": 0.328, "bottom": 0.0, "radius": 0.641, "tris": [1044, 370, 125, 4], "materials": ["leaf_tkytbjdia"]},
+          {"mesh": "SM_MangroveFern_grown_2", "top": 0.464, "bottom": 0.0, "radius": 0.892, "tris": [1421, 466, 161, 6], "materials": ["leaf_tkytbjdia"]}],
+        "old": [
+          {"mesh": "SM_MangroveFern_old_0", "top": 0.497, "bottom": 0.0, "radius": 0.801, "tris": [1278, 442, 151, 6], "materials": ["leaf_tkytbjdia"]}],
+        "dying": [
+          {"mesh": "SM_MangroveFern_dying_0", "top": 0.328, "bottom": 0.0, "radius": 0.641, "tris": [1044, 370, 125, 4], "materials": ["leaf_tkytbjdia_dying"]},
+          {"mesh": "SM_MangroveFern_dying_1", "top": 0.464, "bottom": 0.0, "radius": 0.892, "tris": [1421, 466, 161, 6], "materials": ["leaf_tkytbjdia_dying"]}],
+        "dead": [
+          {"mesh": "SM_MangroveFern_dead_0", "top": 0.174, "bottom": 0.0, "radius": 0.452, "tris": [968, 300, 110, 4], "materials": ["leaf_tkytbjdia_dead"]},
+          {"mesh": "SM_MangroveFern_dead_1", "top": 0.328, "bottom": 0.0, "radius": 0.641, "tris": [1044, 370, 125, 4], "materials": ["leaf_tkytbjdia_dead"]}]}},
+    "MatGrass": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_MatGrass_young_0", "top": 0.272, "bottom": 0.0, "radius": 0.49, "tris": [13205, 3396, 411, 8], "materials": ["leaf_wiljearqx"]},
+          {"mesh": "SM_MatGrass_young_1", "top": 0.314, "bottom": 0.0, "radius": 0.448, "tris": [14730, 3699, 347, 5], "materials": ["leaf_wiljearqx"]}],
+        "grown": [
+          {"mesh": "SM_MatGrass_grown_0", "top": 0.333, "bottom": 0.0, "radius": 0.388, "tris": [13799, 3537, 330, 6], "materials": ["leaf_wiljearqx"]},
+          {"mesh": "SM_MatGrass_grown_1", "top": 0.341, "bottom": 0.0, "radius": 0.492, "tris": [22332, 6009, 463, 9], "materials": ["leaf_wiljearqx"]},
+          {"mesh": "SM_MatGrass_grown_2", "top": 0.378, "bottom": 0.0, "radius": 0.671, "tris": [23572, 6247, 471, 7], "materials": ["leaf_wiljearqx"]},
+          {"mesh": "SM_MatGrass_grown_3", "top": 0.427, "bottom": 0.0, "radius": 0.641, "tris": [27327, 7035, 629, 7], "materials": ["leaf_wiljearqx"]}],
+        "old": [
+          {"mesh": "SM_MatGrass_old_0", "top": 0.477, "bottom": 0.0, "radius": 0.314, "tris": [7201, 1877, 135, 6], "materials": ["leaf_wiljearqx"]},
+          {"mesh": "SM_MatGrass_old_1", "top": 0.541, "bottom": 0.0, "radius": 0.223, "tris": [10246, 2674, 206, 6], "materials": ["leaf_wiljearqx"]}],
+        "dying": [
+          {"mesh": "SM_MatGrass_dying_0", "top": 0.378, "bottom": 0.0, "radius": 0.671, "tris": [23572, 6247, 471, 7], "materials": ["leaf_wiljearqx_dying"]},
+          {"mesh": "SM_MatGrass_dying_1", "top": 0.427, "bottom": 0.0, "radius": 0.641, "tris": [27327, 7035, 629, 7], "materials": ["leaf_wiljearqx_dying"]}],
+        "dead": [
+          {"mesh": "SM_MatGrass_dead_0", "top": 0.333, "bottom": 0.0, "radius": 0.388, "tris": [13799, 3537, 330, 6], "materials": ["leaf_wiljearqx_dead"]},
+          {"mesh": "SM_MatGrass_dead_1", "top": 0.341, "bottom": 0.0, "radius": 0.492, "tris": [22332, 6009, 463, 9], "materials": ["leaf_wiljearqx_dead"]}]}},
+    "MeadowHerbs": {"attach": "Ground", "ages": {
+        "grown": [
+          {"mesh": "SM_MeadowHerbs_grown_0", "top": 0.278, "bottom": -0.097, "radius": 0.626, "tris": [2660, 1040, 388, 268], "materials": ["leaf_sdzxfgmh2", "leaf_sdzxfgmh2_dead", "leaf_sdzxfgmh2_young", "leaf_sdzxfgmh2_yellow", "bark_bark_willow", "leaf_s_mangrove", "leaf_s_hibiscus_young", "leaf_s_hibiscus", "leaf_s_mangrove_young", "leaf_s_laurel", "leaf_s_laurel_young"]},
+          {"mesh": "SM_MeadowHerbs_grown_1", "top": 0.296, "bottom": -0.059, "radius": 0.662, "tris": [2552, 984, 380, 260], "materials": ["leaf_sdzxfgmh2", "leaf_sdzxfgmh2_yellow", "leaf_sdzxfgmh2_dead", "leaf_sdzxfgmh2_young", "bark_bark_willow", "leaf_s_laurel", "leaf_s_laurel_young", "leaf_s_hibiscus", "leaf_s_hibiscus_young", "leaf_s_mangrove", "leaf_s_mangrove_young"]},
+          {"mesh": "SM_MeadowHerbs_grown_2", "top": 0.284, "bottom": -0.064, "radius": 0.693, "tris": [2624, 1024, 388, 268], "materials": ["leaf_sdzxfgmh2_dead", "leaf_sdzxfgmh2_young", "leaf_sdzxfgmh2", "leaf_sdzxfgmh2_yellow", "bark_bark_willow", "leaf_s_mangrove", "leaf_s_mangrove_young", "leaf_s_laurel", "leaf_s_hibiscus_young", "leaf_s_hibiscus", "leaf_s_laurel_young"]},
+          {"mesh": "SM_MeadowHerbs_grown_3", "top": 0.236, "bottom": -0.052, "radius": 0.612, "tris": [2552, 984, 380, 260], "materials": ["leaf_sdzxfgmh2", "leaf_sdzxfgmh2_dead", "leaf_sdzxfgmh2_young", "leaf_sdzxfgmh2_yellow", "bark_bark_willow", "leaf_s_laurel", "leaf_s_laurel_young", "leaf_s_mangrove_young", "leaf_s_mangrove", "leaf_s_hibiscus", "leaf_s_hibiscus_young"]}],
+        "old": [
+          {"mesh": "SM_MeadowHerbs_old_0", "top": 0.472, "bottom": -0.164, "radius": 0.943, "tris": [3508, 1376, 500, 352], "materials": ["leaf_sdzxfgmh2", "leaf_sdzxfgmh2_dead", "leaf_sdzxfgmh2_young", "leaf_sdzxfgmh2_yellow", "bark_bark_willow", "leaf_s_hibiscus", "leaf_s_hibiscus_young", "leaf_s_mangrove", "leaf_s_laurel", "leaf_s_mangrove_young"]},
+          {"mesh": "SM_MeadowHerbs_old_1", "top": 0.434, "bottom": -0.061, "radius": 0.854, "tris": [3508, 1376, 500, 352], "materials": ["leaf_sdzxfgmh2_young", "leaf_sdzxfgmh2", "leaf_sdzxfgmh2_dead", "leaf_sdzxfgmh2_yellow", "bark_bark_willow", "leaf_s_mangrove", "leaf_s_laurel_young", "leaf_s_laurel", "leaf_s_hibiscus", "leaf_s_mangrove_young", "leaf_s_hibiscus_young"]},
+          {"mesh": "SM_MeadowHerbs_old_2", "top": 0.47, "bottom": -0.098, "radius": 0.959, "tris": [3592, 1424, 512, 352], "materials": ["leaf_sdzxfgmh2_dead", "leaf_sdzxfgmh2", "leaf_sdzxfgmh2_young", "leaf_sdzxfgmh2_yellow", "bark_bark_willow", "leaf_s_mangrove", "leaf_s_mangrove_young", "leaf_s_hibiscus", "leaf_s_hibiscus_young", "leaf_s_laurel", "leaf_s_laurel_young"]},
+          {"mesh": "SM_MeadowHerbs_old_3", "top": 0.418, "bottom": -0.116, "radius": 0.923, "tris": [3556, 1400, 508, 352], "materials": ["leaf_sdzxfgmh2", "leaf_sdzxfgmh2_yellow", "leaf_sdzxfgmh2_young", "leaf_sdzxfgmh2_dead", "bark_bark_willow", "leaf_s_mangrove", "leaf_s_mangrove_young", "leaf_s_hibiscus", "leaf_s_hibiscus_young", "leaf_s_laurel_young", "leaf_s_laurel"]}]}},
+    "MoneyVine": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_MoneyVine_young_0", "top": 0.104, "bottom": 0.0, "radius": 0.203, "tris": [1721, 350, 3, 3], "materials": ["leaf_uchmfdyia"]},
+          {"mesh": "SM_MoneyVine_young_1", "top": 0.11, "bottom": 0.0, "radius": 0.235, "tris": [3035, 594, 4, 4], "materials": ["leaf_uchmfdyia"]}],
+        "grown": [
+          {"mesh": "SM_MoneyVine_grown_0", "top": 0.114, "bottom": 0.0, "radius": 0.16, "tris": [2432, 509, 4, 4], "materials": ["leaf_uchmfdyia"]},
+          {"mesh": "SM_MoneyVine_grown_1", "top": 0.33, "bottom": 0.0, "radius": 0.127, "tris": [2954, 583, 5, 5], "materials": ["leaf_uchmfdyia"]},
+          {"mesh": "SM_MoneyVine_grown_2", "top": 0.409, "bottom": 0.0, "radius": 0.195, "tris": [2840, 595, 5, 5], "materials": ["leaf_uchmfdyia"]}],
+        "old": [
+          {"mesh": "SM_MoneyVine_old_0", "top": 0.527, "bottom": 0.0, "radius": 0.125, "tris": [2488, 484, 5, 5], "materials": ["leaf_uchmfdyia"]}],
+        "dying": [
+          {"mesh": "SM_MoneyVine_dying_0", "top": 0.33, "bottom": 0.0, "radius": 0.127, "tris": [2954, 583, 5, 5], "materials": ["leaf_uchmfdyia_dying"]},
+          {"mesh": "SM_MoneyVine_dying_1", "top": 0.409, "bottom": 0.0, "radius": 0.195, "tris": [2840, 595, 5, 5], "materials": ["leaf_uchmfdyia_dying"]}]}},
+    "Monstera": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Monstera_young_0", "top": 0.185, "bottom": -0.118, "radius": 0.469, "tris": [696, 240, 24, 24], "materials": ["leaf_qfxkv2", "leaf_pf5gzrs2", "leaf_qfahc2", "leaf_ojll32"]},
+          {"mesh": "SM_Monstera_young_1", "top": 0.214, "bottom": -0.185, "radius": 0.438, "tris": [696, 240, 24, 24], "materials": ["leaf_qfxkv2", "leaf_ojll32", "leaf_qfahc2", "leaf_qfahg2", "leaf_pf5gzrs2"]}],
+        "grown": [
+          {"mesh": "SM_Monstera_grown_0", "top": 0.454, "bottom": -0.284, "radius": 1.06, "tris": [1392, 480, 48, 48], "materials": ["leaf_qfxkv2", "leaf_qfahg2", "leaf_qfahc2", "leaf_ojll32", "leaf_pf5gzrs2"]},
+          {"mesh": "SM_Monstera_grown_1", "top": 0.518, "bottom": -0.224, "radius": 1.389, "tris": [1392, 480, 48, 48], "materials": ["leaf_qfxkv2", "leaf_pf5gzrs2", "leaf_qfahc2", "leaf_qfahg2", "leaf_ojll32"]}],
+        "old": [
+          {"mesh": "SM_Monstera_old_0", "top": 0.695, "bottom": -0.571, "radius": 1.689, "tris": [2436, 840, 84, 84], "materials": ["leaf_qfxkv2", "leaf_qijkn2", "leaf_qfahg2", "leaf_ojll32", "leaf_qijj72", "leaf_qfahc2", "leaf_pf5gzrs2"]},
+          {"mesh": "SM_Monstera_old_1", "top": 0.645, "bottom": -0.654, "radius": 1.635, "tris": [2436, 840, 84, 84], "materials": ["leaf_qfxkv2", "leaf_qijj72", "leaf_pf5gzrs2", "leaf_qfahc2", "leaf_qfahg2", "leaf_ojll32"]}],
+        "dying": [
+          {"mesh": "SM_Monstera_dying_0", "top": 0.375, "bottom": -0.391, "radius": 0.707, "tris": [1044, 360, 36, 36], "materials": ["leaf_qfxkv2", "leaf_qijkn2", "leaf_qijj72", "leaf_ojll32", "leaf_qfahg2"]},
+          {"mesh": "SM_Monstera_dying_1", "top": 0.335, "bottom": -0.411, "radius": 0.75, "tris": [1044, 360, 36, 36], "materials": ["leaf_qfxkv2", "leaf_qijkn2", "leaf_qijj72", "leaf_qfahg2", "leaf_ojll32"]}]}},
+    "MossyBranch": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_MossyBranch_dead_0", "top": 0.126, "bottom": 0.0, "radius": 0.351, "tris": [8138, 2848, 812, 244], "materials": ["bark_tjrtcibda"]}]}},
+    "MossyTreeLog": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_MossyTreeLog_dead_0", "top": 0.67, "bottom": 0.0, "radius": 2.499, "tris": [17025, 5957, 1701, 510], "materials": ["bark_rdkeg"]}]}},
+    "NarrowIronwood": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_NarrowIronwood_young_0", "top": 5.718, "bottom": -0.36, "radius": 1.963, "tris": [6672, 1266, 306, 188], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow"]},
+          {"mesh": "SM_NarrowIronwood_young_1", "top": 4.908, "bottom": -0.358, "radius": 2.047, "tris": [5204, 1022, 242, 132], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow"]}],
+        "grown": [
+          {"mesh": "SM_NarrowIronwood_grown_0", "top": 18.463, "bottom": -0.387, "radius": 6.42, "tris": [47418, 8416, 2012, 852], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow"]},
+          {"mesh": "SM_NarrowIronwood_grown_1", "top": 19.641, "bottom": -0.371, "radius": 5.897, "tris": [49248, 8680, 2064, 892], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow"]}],
+        "old": [
+          {"mesh": "SM_NarrowIronwood_old_0", "top": 25.523, "bottom": -0.366, "radius": 7.12, "tris": [86988, 15806, 3866, 1526], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow"]},
+          {"mesh": "SM_NarrowIronwood_old_1", "top": 25.532, "bottom": -0.385, "radius": 7.829, "tris": [74392, 13396, 3258, 1286], "materials": ["bark_bark_brown_02", "leaf_s_narrow", "bark_bark_willow"]}],
+        "dead": [
+          {"mesh": "SM_NarrowIronwood_dead_0", "top": 15.164, "bottom": -0.365, "radius": 3.687, "tris": [3816, 738, 72, 20], "materials": ["bark_bark_brown_02"]},
+          {"mesh": "SM_NarrowIronwood_dead_1", "top": 16.019, "bottom": -0.355, "radius": 3.714, "tris": [3538, 702, 72, 20], "materials": ["bark_bark_brown_02"]}]}},
+    "NipaPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_NipaPalm_young_0", "top": 1.882, "bottom": -0.128, "radius": 1.742, "tris": [18528, 3424, 264, 72], "materials": ["leaf_sdjg0jh2", "leaf_sdjbtvh2"]}],
+        "grown": [
+          {"mesh": "SM_NipaPalm_grown_0", "top": 5.057, "bottom": -0.128, "radius": 4.385, "tris": [37056, 7064, 528, 144], "materials": ["leaf_sdjg0jh2", "leaf_sdjbtvh2"]}],
+        "old": [
+          {"mesh": "SM_NipaPalm_old_0", "top": 6.217, "bottom": -0.129, "radius": 5.012, "tris": [50960, 9832, 748, 204], "materials": ["leaf_sdvdbbuh2", "leaf_sdvdbbuh2_dead", "leaf_sdjdz0h2_dead", "leaf_sdjg0jh2", "leaf_sdjbtvh2"]}],
+        "dying": [
+          {"mesh": "SM_NipaPalm_dying_0", "top": 4.589, "bottom": -0.128, "radius": 3.751, "tris": [26528, 5072, 440, 120], "materials": ["leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjg0jh2", "leaf_sdjbtvh2"]}]}},
+    "OilPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_OilPalm_young_0", "top": 2.147, "bottom": -2.255, "radius": 2.894, "tris": [50876, 9792, 676, 192], "materials": ["bark_palm_bark", "leaf_sdjg0jh2", "leaf_sdjbtvh2"]}],
+        "grown": [
+          {"mesh": "SM_OilPalm_grown_0", "top": 6.8, "bottom": -0.359, "radius": 5.226, "tris": [118860, 23376, 2368, 1212], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdjdz0h2_dead", "leaf_sdvdbbuh2_dead", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2", "bark_palm_tree_bark"]}],
+        "old": [
+          {"mesh": "SM_OilPalm_old_0", "top": 11.932, "bottom": -0.352, "radius": 4.949, "tris": [133884, 26952, 3548, 2232], "materials": ["bark_palm_bark", "leaf_sdvdbbuh2", "leaf_sdvdbbuh2_dead", "leaf_sdjdz0h2_dead", "leaf_sdjg0jh2", "leaf_sdjcqfh2_dying", "leaf_sdjbtvh2", "bark_palm_tree_bark"]}]}},
+    "OrchidClump": {"attach": "TrunkSide", "ages": {
+        "young": [
+          {"mesh": "SM_OrchidClump_young_0", "top": 0.057, "bottom": -0.344, "radius": 0.274, "tris": [450, 198, 150, 150], "materials": ["leaf_selns", "bark_fever_tree_bark"]},
+          {"mesh": "SM_OrchidClump_young_1", "top": 0.063, "bottom": -0.352, "radius": 0.28, "tris": [450, 198, 150, 150], "materials": ["leaf_selns", "bark_fever_tree_bark"]},
+          {"mesh": "SM_OrchidClump_young_2", "top": 0.045, "bottom": -0.327, "radius": 0.26, "tris": [450, 198, 150, 150], "materials": ["leaf_selns", "bark_fever_tree_bark"]}],
+        "grown": [
+          {"mesh": "SM_OrchidClump_grown_0", "top": 0.272, "bottom": -0.334, "radius": 0.421, "tris": [1810, 622, 282, 242], "materials": ["leaf_selns", "bark_fever_tree_bark", "leaf_sdzxfgmh2", "leaf_ojqwebph2_orange"]},
+          {"mesh": "SM_OrchidClump_grown_1", "top": 0.272, "bottom": -0.331, "radius": 0.417, "tris": [1810, 622, 282, 242], "materials": ["leaf_selns", "bark_fever_tree_bark", "leaf_sdzxfgmh2", "leaf_ojqwebph2"]},
+          {"mesh": "SM_OrchidClump_grown_2", "top": 0.272, "bottom": -0.332, "radius": 0.416, "tris": [1810, 622, 282, 242], "materials": ["leaf_selns", "bark_fever_tree_bark", "leaf_sdzxfgmh2", "leaf_ojqwebph2"]}],
+        "old": [
+          {"mesh": "SM_OrchidClump_old_0", "top": 0.272, "bottom": -0.333, "radius": 0.407, "tris": [3250, 1118, 450, 362], "materials": ["leaf_selns", "bark_fever_tree_bark", "leaf_sdzxfgmh2", "leaf_ojqwebph2_pink"]},
+          {"mesh": "SM_OrchidClump_old_1", "top": 0.272, "bottom": -0.353, "radius": 0.423, "tris": [3250, 1118, 450, 362], "materials": ["leaf_selns", "bark_fever_tree_bark", "leaf_sdzxfgmh2", "leaf_ojqwebph2_pink"]},
+          {"mesh": "SM_OrchidClump_old_2", "top": 0.272, "bottom": -0.322, "radius": 0.423, "tris": [3250, 1118, 450, 362], "materials": ["leaf_selns", "bark_fever_tree_bark", "leaf_sdzxfgmh2", "leaf_ojqwebph2_pink"]}]}},
+    "Pandanus": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Pandanus_young_0", "top": 0.411, "bottom": -0.731, "radius": 0.812, "tris": [1456, 304, 48, 16], "materials": ["leaf_sdjcqfh2", "leaf_sdzxfgmh2"]},
+          {"mesh": "SM_Pandanus_young_1", "top": 0.475, "bottom": -0.732, "radius": 0.744, "tris": [1456, 304, 48, 16], "materials": ["leaf_sdjcqfh2", "leaf_sdzxfgmh2"]}],
+        "grown": [
+          {"mesh": "SM_Pandanus_grown_0", "top": 3.281, "bottom": -0.362, "radius": 2.164, "tris": [6766, 1466, 402, 314], "materials": ["bark_palm_bark", "leaf_sdzxfgmh2", "leaf_sdjcqfh2"]},
+          {"mesh": "SM_Pandanus_grown_1", "top": 3.478, "bottom": -0.353, "radius": 2.214, "tris": [6766, 1466, 402, 314], "materials": ["bark_palm_bark", "leaf_sdjcqfh2", "leaf_sdzxfgmh2"]}],
+        "old": [
+          {"mesh": "SM_Pandanus_old_0", "top": 5.307, "bottom": -0.356, "radius": 3.159, "tris": [13232, 2810, 692, 520], "materials": ["bark_palm_bark", "leaf_sdzxfgmh2_dead", "leaf_sdjcqfh2_dead", "leaf_sdzxfgmh2", "leaf_sdjcqfh2"]},
+          {"mesh": "SM_Pandanus_old_1", "top": 5.198, "bottom": -0.353, "radius": 3.068, "tris": [13232, 2810, 692, 520], "materials": ["bark_palm_bark", "leaf_sdzxfgmh2_dead", "leaf_sdjcqfh2", "leaf_sdzxfgmh2", "leaf_sdjcqfh2_dead"]}],
+        "dead": [
+          {"mesh": "SM_Pandanus_dead_0", "top": 3.159, "bottom": -0.368, "radius": 2.19, "tris": [6766, 1466, 402, 314], "materials": ["bark_palm_bark", "leaf_sdzxfgmh2_dead", "leaf_sdjcqfh2_dead"]},
+          {"mesh": "SM_Pandanus_dead_1", "top": 3.058, "bottom": -0.365, "radius": 1.988, "tris": [6766, 1466, 402, 314], "materials": ["bark_palm_bark", "leaf_sdzxfgmh2_dead", "leaf_sdjcqfh2_dead"]}]}},
+    "PinkWaterLily": {"attach": "Water", "ages": {
+        "young": [
+          {"mesh": "SM_PinkWaterLily_young_0", "top": 0.583, "bottom": 0.0, "radius": 0.69, "tris": [1967, 574, 486, 7], "materials": ["leaf_uc2jdibia"]},
+          {"mesh": "SM_PinkWaterLily_young_1", "top": 0.688, "bottom": 0.0, "radius": 0.826, "tris": [653, 232, 134, 8], "materials": ["leaf_uc2jdibia"]}],
+        "grown": [
+          {"mesh": "SM_PinkWaterLily_grown_0", "top": 0.701, "bottom": 0.0, "radius": 1.031, "tris": [830, 294, 178, 9], "materials": ["leaf_uc2jdibia"]},
+          {"mesh": "SM_PinkWaterLily_grown_1", "top": 0.712, "bottom": 0.0, "radius": 1.225, "tris": [1466, 524, 301, 8], "materials": ["leaf_uc2jdibia"]},
+          {"mesh": "SM_PinkWaterLily_grown_2", "top": 0.817, "bottom": 0.0, "radius": 1.01, "tris": [1323, 452, 256, 8], "materials": ["leaf_uc2jdibia"]},
+          {"mesh": "SM_PinkWaterLily_grown_3", "top": 1.017, "bottom": 0.0, "radius": 1.509, "tris": [3253, 998, 692, 9], "materials": ["leaf_uc2jdibia"]}],
+        "old": [
+          {"mesh": "SM_PinkWaterLily_old_0", "top": 1.035, "bottom": 0.0, "radius": 1.326, "tris": [4208, 1199, 1090, 9], "materials": ["leaf_uc2jdibia"]}],
+        "dying": [
+          {"mesh": "SM_PinkWaterLily_dying_0", "top": 0.817, "bottom": 0.0, "radius": 1.01, "tris": [1323, 452, 256, 8], "materials": ["leaf_uc2jdibia_dying"]},
+          {"mesh": "SM_PinkWaterLily_dying_1", "top": 1.017, "bottom": 0.0, "radius": 1.509, "tris": [3253, 998, 692, 9], "materials": ["leaf_uc2jdibia_dying"]}]}},
+    "RainTree": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_RainTree_young_0", "top": 6.1, "bottom": -0.355, "radius": 3.548, "tris": [6654, 1776, 458, 236], "materials": ["bark_bark_brown_02", "leaf_s_feather", "bark_bark_willow"]},
+          {"mesh": "SM_RainTree_young_1", "top": 5.908, "bottom": -0.378, "radius": 3.156, "tris": [5038, 1344, 354, 204], "materials": ["bark_bark_brown_02", "leaf_s_feather", "bark_bark_willow"]}],
+        "grown": [
+          {"mesh": "SM_RainTree_grown_0", "top": 17.795, "bottom": -0.386, "radius": 14.316, "tris": [64588, 17128, 4210, 1612], "materials": ["bark_bark_brown_02", "bark_bark_brown_02m", "leaf_s_feather", "bark_bark_willow"]},
+          {"mesh": "SM_RainTree_grown_1", "top": 17.837, "bottom": -0.44, "radius": 11.914, "tris": [65524, 17374, 4318, 1638], "materials": ["bark_bark_brown_02", "bark_bark_brown_02m", "leaf_s_feather", "bark_bark_willow"]}],
+        "old": [
+          {"mesh": "SM_RainTree_old_0", "top": 22.428, "bottom": -0.409, "radius": 17.362, "tris": [130676, 34642, 8200, 2852], "materials": ["bark_bark_brown_02", "bark_bark_brown_02m", "leaf_s_feather", "bark_bark_willow", "leaf_sdiffiih2", "leaf_olzl62", "leaf_sfkfacah2"]},
+          {"mesh": "SM_RainTree_old_1", "top": 22.645, "bottom": -0.454, "radius": 15.704, "tris": [142894, 38054, 9174, 3150], "materials": ["bark_bark_brown_02", "bark_bark_brown_02m", "leaf_s_feather", "bark_bark_willow", "leaf_sdiffiih2", "leaf_sfkfacah2", "leaf_olzl62"]}],
+        "dead": [
+          {"mesh": "SM_RainTree_dead_0", "top": 13.938, "bottom": -0.441, "radius": 8.714, "tris": [5738, 1104, 142, 38], "materials": ["bark_bark_brown_02", "bark_bark_brown_02m"]},
+          {"mesh": "SM_RainTree_dead_1", "top": 13.856, "bottom": -0.385, "radius": 9.58, "tris": [5764, 1444, 208, 38], "materials": ["bark_bark_brown_02", "bark_bark_brown_02m"]}]}},
+    "Rattan": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Rattan_young_0", "top": 1.06, "bottom": -0.104, "radius": 1.748, "tris": [37684, 7784, 1444, 408], "materials": ["leaf_sdjg0jh2", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_Rattan_young_1", "top": 1.142, "bottom": -0.244, "radius": 1.849, "tris": [37684, 7784, 1444, 408], "materials": ["leaf_sdjg0jh2", "leaf_sdjbtvh2"]}],
+        "grown": [
+          {"mesh": "SM_Rattan_grown_0", "top": 2.685, "bottom": -0.104, "radius": 3.11, "tris": [75368, 15816, 2888, 816], "materials": ["leaf_sdjg0jh2", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_Rattan_grown_1", "top": 3.158, "bottom": -0.104, "radius": 3.461, "tris": [75368, 15816, 2888, 816], "materials": ["leaf_sdjg0jh2", "leaf_sdjbtvh2"]}],
+        "old": [
+          {"mesh": "SM_Rattan_old_0", "top": 5.576, "bottom": -0.104, "radius": 5.373, "tris": [113052, 23696, 4332, 1224], "materials": ["leaf_sdjg0jh2", "leaf_sdjbtvh2"]},
+          {"mesh": "SM_Rattan_old_1", "top": 5.182, "bottom": -0.104, "radius": 5.176, "tris": [113052, 23696, 4332, 1224], "materials": ["leaf_sdjg0jh2", "leaf_sdjbtvh2"]}]}},
+    "RootPlateStump": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_RootPlateStump_dead_0", "top": 1.464, "bottom": -0.37, "radius": 2.222, "tris": [7388, 2400, 948, 912], "materials": ["bark_bark_brown_02m", "bark_ue4gfiuga", "bark_tfhjaejum", "leaf_qfxkv2", "leaf_olzl62"]},
+          {"mesh": "SM_RootPlateStump_dead_1", "top": 1.451, "bottom": -0.337, "radius": 2.127, "tris": [7388, 2400, 948, 912], "materials": ["bark_bark_brown_02m", "bark_ue4gfiuga", "bark_tfhjaejum", "leaf_qfxkv2", "leaf_olzl62"]}]}},
+    "RottenChunk": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_RottenChunk_dead_0", "top": 0.206, "bottom": 0.0, "radius": 0.446, "tris": [14222, 4976, 1422, 426], "materials": ["bark_ue4gfiuga"]}]}},
+    "RubberBush": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_RubberBush_young_0", "top": 0.529, "bottom": 0.0, "radius": 0.329, "tris": [3128, 818, 514, 6], "materials": ["leaf_sklku"]}],
+        "grown": [
+          {"mesh": "SM_RubberBush_grown_0", "top": 0.747, "bottom": 0.0, "radius": 0.283, "tris": [8096, 1008, 736, 7], "materials": ["leaf_sklku"]},
+          {"mesh": "SM_RubberBush_grown_1", "top": 0.779, "bottom": 0.0, "radius": 0.358, "tris": [2944, 756, 452, 6], "materials": ["leaf_sklku"]},
+          {"mesh": "SM_RubberBush_grown_2", "top": 0.782, "bottom": 0.0, "radius": 0.353, "tris": [4240, 1044, 668, 8], "materials": ["leaf_sklku"]}],
+        "old": [
+          {"mesh": "SM_RubberBush_old_0", "top": 0.879, "bottom": 0.0, "radius": 0.488, "tris": [12016, 2070, 1410, 8], "materials": ["leaf_sklku"]}],
+        "dying": [
+          {"mesh": "SM_RubberBush_dying_0", "top": 0.779, "bottom": 0.0, "radius": 0.358, "tris": [2944, 756, 452, 6], "materials": ["leaf_sklku_dying"]},
+          {"mesh": "SM_RubberBush_dying_1", "top": 0.782, "bottom": 0.0, "radius": 0.353, "tris": [4240, 1044, 668, 8], "materials": ["leaf_sklku_dying"]}]}},
+    "SeaHibiscus": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_SeaHibiscus_young_0", "top": 2.624, "bottom": -0.357, "radius": 1.521, "tris": [2504, 608, 154, 60], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]},
+          {"mesh": "SM_SeaHibiscus_young_1", "top": 2.694, "bottom": -0.369, "radius": 2.135, "tris": [3740, 818, 202, 100], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]}],
+        "grown": [
+          {"mesh": "SM_SeaHibiscus_grown_0", "top": 7.17, "bottom": -0.398, "radius": 5.853, "tris": [32632, 6334, 1522, 676], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]},
+          {"mesh": "SM_SeaHibiscus_grown_1", "top": 6.598, "bottom": -0.493, "radius": 6.813, "tris": [30518, 5906, 1418, 636], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]}],
+        "old": [
+          {"mesh": "SM_SeaHibiscus_old_0", "top": 9.33, "bottom": -0.511, "radius": 9.056, "tris": [58468, 11654, 2826, 1140], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]},
+          {"mesh": "SM_SeaHibiscus_old_1", "top": 9.151, "bottom": -0.474, "radius": 8.385, "tris": [50334, 10224, 2430, 1028], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]}],
+        "dying": [
+          {"mesh": "SM_SeaHibiscus_dying_0", "top": 6.989, "bottom": -0.412, "radius": 5.598, "tris": [18708, 3512, 818, 372], "materials": ["bark_bark_willow", "leaf_s_hibiscus_dying"]},
+          {"mesh": "SM_SeaHibiscus_dying_1", "top": 6.46, "bottom": -0.405, "radius": 6.926, "tris": [21406, 4196, 962, 436], "materials": ["bark_bark_willow", "leaf_s_hibiscus_dying"]}]}},
+    "SeedGrass": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_SeedGrass_young_0", "top": 0.112, "bottom": 0.0, "radius": 0.141, "tris": [2048, 848, 576, 3], "materials": ["leaf_vlkhcbxia"]},
+          {"mesh": "SM_SeedGrass_young_1", "top": 0.115, "bottom": 0.0, "radius": 0.151, "tris": [2504, 974, 732, 4], "materials": ["leaf_vlkhcbxia"]}],
+        "grown": [
+          {"mesh": "SM_SeedGrass_grown_0", "top": 0.154, "bottom": 0.0, "radius": 0.301, "tris": [6852, 2782, 978, 5], "materials": ["leaf_vlkhcbxia"]},
+          {"mesh": "SM_SeedGrass_grown_1", "top": 0.157, "bottom": 0.0, "radius": 0.205, "tris": [3760, 1888, 1518, 3], "materials": ["leaf_vlkhcbxia"]},
+          {"mesh": "SM_SeedGrass_grown_2", "top": 0.172, "bottom": 0.0, "radius": 0.297, "tris": [11966, 2328, 842, 6], "materials": ["leaf_vlkhcbxia"]},
+          {"mesh": "SM_SeedGrass_grown_3", "top": 0.181, "bottom": 0.0, "radius": 0.22, "tris": [1378, 568, 380, 4], "materials": ["leaf_vlkhcbxia"]}],
+        "old": [
+          {"mesh": "SM_SeedGrass_old_0", "top": 0.272, "bottom": 0.0, "radius": 0.254, "tris": [2390, 978, 660, 6], "materials": ["leaf_vlkhcbxia"]},
+          {"mesh": "SM_SeedGrass_old_1", "top": 0.409, "bottom": 0.0, "radius": 0.279, "tris": [2992, 1246, 862, 6], "materials": ["leaf_vlkhcbxia"]}],
+        "dying": [
+          {"mesh": "SM_SeedGrass_dying_0", "top": 0.172, "bottom": 0.0, "radius": 0.297, "tris": [11966, 2328, 842, 6], "materials": ["leaf_vlkhcbxia_dying"]},
+          {"mesh": "SM_SeedGrass_dying_1", "top": 0.181, "bottom": 0.0, "radius": 0.22, "tris": [1378, 568, 380, 4], "materials": ["leaf_vlkhcbxia_dying"]}],
+        "dead": [
+          {"mesh": "SM_SeedGrass_dead_0", "top": 0.154, "bottom": 0.0, "radius": 0.301, "tris": [6852, 2782, 978, 5], "materials": ["leaf_vlkhcbxia_dead"]},
+          {"mesh": "SM_SeedGrass_dead_1", "top": 0.157, "bottom": 0.0, "radius": 0.205, "tris": [3760, 1888, 1518, 3], "materials": ["leaf_vlkhcbxia_dead"]}]}},
+    "SeedlingCarpet": {"attach": "Ground", "ages": {
+        "grown": [
+          {"mesh": "SM_SeedlingCarpet_grown_0", "top": 0.403, "bottom": -0.055, "radius": 0.69, "tris": [2908, 1480, 752, 620], "materials": ["bark_bark_willow", "leaf_s_hibiscus", "leaf_s_hibiscus_young", "leaf_s_mangrove", "leaf_s_broad", "leaf_s_mangrove_young", "leaf_s_broad_young", "leaf_s_broaddead"]},
+          {"mesh": "SM_SeedlingCarpet_grown_1", "top": 0.414, "bottom": -0.046, "radius": 0.69, "tris": [2908, 1480, 752, 620], "materials": ["bark_bark_willow", "leaf_s_mangrove", "leaf_s_narrow", "leaf_s_mangrove_young", "leaf_s_broad", "leaf_s_broad_young", "leaf_s_narrow_young", "leaf_s_broaddead"]},
+          {"mesh": "SM_SeedlingCarpet_grown_2", "top": 0.433, "bottom": -0.046, "radius": 0.728, "tris": [2992, 1512, 768, 636], "materials": ["bark_bark_willow", "leaf_s_hibiscus", "leaf_s_laurel", "leaf_s_mangrove", "leaf_s_hibiscus_young", "leaf_s_laurel_young", "leaf_s_mangrove_young", "leaf_s_broaddead"]},
+          {"mesh": "SM_SeedlingCarpet_grown_3", "top": 0.404, "bottom": -0.034, "radius": 0.645, "tris": [3004, 1512, 768, 636], "materials": ["bark_bark_willow", "leaf_s_mangrove", "leaf_s_hibiscus_young", "leaf_s_hibiscus", "leaf_s_laurel_young", "leaf_s_laurel", "leaf_s_mangrove_young", "leaf_s_broaddead"]}],
+        "old": [
+          {"mesh": "SM_SeedlingCarpet_old_0", "top": 0.385, "bottom": -0.048, "radius": 0.809, "tris": [4476, 2336, 1136, 904], "materials": ["bark_bark_willow", "leaf_s_hibiscus", "leaf_s_laurel_young", "leaf_s_laurel", "leaf_s_hibiscus_young", "leaf_s_broad", "leaf_s_broad_young", "leaf_s_broaddead"]},
+          {"mesh": "SM_SeedlingCarpet_old_1", "top": 0.413, "bottom": -0.057, "radius": 0.729, "tris": [4356, 2272, 1112, 896], "materials": ["bark_bark_willow", "leaf_s_hibiscus", "leaf_s_hibiscus_young", "leaf_s_laurel", "leaf_s_laurel_young", "leaf_s_broad", "leaf_s_broad_young", "leaf_s_broaddead"]},
+          {"mesh": "SM_SeedlingCarpet_old_2", "top": 0.425, "bottom": -0.05, "radius": 0.838, "tris": [4536, 2376, 1144, 908], "materials": ["bark_bark_willow", "leaf_s_laurel", "leaf_s_laurel_young", "leaf_s_narrow", "leaf_s_narrow_young", "leaf_s_broad", "leaf_s_broad_young", "leaf_s_broaddead"]},
+          {"mesh": "SM_SeedlingCarpet_old_3", "top": 0.421, "bottom": -0.047, "radius": 0.774, "tris": [4416, 2304, 1128, 900], "materials": ["bark_bark_willow", "leaf_s_broad", "leaf_s_broad_young", "leaf_s_laurel_young", "leaf_s_laurel", "leaf_s_hibiscus", "leaf_s_hibiscus_young", "leaf_s_broaddead"]}]}},
+    "ShieldFern": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_ShieldFern_young_0", "top": 0.477, "bottom": 0.0, "radius": 0.231, "tris": [222, 135, 5, 5], "materials": ["leaf_sbsly"]},
+          {"mesh": "SM_ShieldFern_young_1", "top": 0.54, "bottom": 0.0, "radius": 0.722, "tris": [501, 316, 4, 4], "materials": ["leaf_sbsly"]}],
+        "grown": [
+          {"mesh": "SM_ShieldFern_grown_0", "top": 0.681, "bottom": 0.0, "radius": 0.973, "tris": [708, 469, 6, 6], "materials": ["leaf_sbsly"]},
+          {"mesh": "SM_ShieldFern_grown_1", "top": 0.759, "bottom": 0.0, "radius": 0.914, "tris": [1002, 655, 6, 6], "materials": ["leaf_sbsly"]},
+          {"mesh": "SM_ShieldFern_grown_2", "top": 0.869, "bottom": 0.0, "radius": 0.91, "tris": [1451, 886, 6, 6], "materials": ["leaf_sbsly"]},
+          {"mesh": "SM_ShieldFern_grown_3", "top": 0.96, "bottom": 0.0, "radius": 1.012, "tris": [922, 589, 7, 7], "materials": ["leaf_sbsly"]}],
+        "old": [
+          {"mesh": "SM_ShieldFern_old_0", "top": 0.986, "bottom": 0.0, "radius": 1.434, "tris": [1127, 693, 4, 4], "materials": ["leaf_sbsly"]},
+          {"mesh": "SM_ShieldFern_old_1", "top": 1.089, "bottom": 0.0, "radius": 1.535, "tris": [1087, 671, 6, 6], "materials": ["leaf_sbsly"]}],
+        "dying": [
+          {"mesh": "SM_ShieldFern_dying_0", "top": 0.869, "bottom": 0.0, "radius": 0.91, "tris": [1451, 886, 6, 6], "materials": ["leaf_sbsly_dying"]},
+          {"mesh": "SM_ShieldFern_dying_1", "top": 0.96, "bottom": 0.0, "radius": 1.012, "tris": [922, 589, 7, 7], "materials": ["leaf_sbsly_dying"]}],
+        "dead": [
+          {"mesh": "SM_ShieldFern_dead_0", "top": 0.681, "bottom": 0.0, "radius": 0.973, "tris": [708, 469, 6, 6], "materials": ["leaf_sbsly_dead"]},
+          {"mesh": "SM_ShieldFern_dead_1", "top": 0.759, "bottom": 0.0, "radius": 0.914, "tris": [1002, 655, 6, 6], "materials": ["leaf_sbsly_dead"]}]}},
+    "ShrubRoundleaf": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_ShrubRoundleaf_young_0", "top": 0.998, "bottom": -0.057, "radius": 0.672, "tris": [8928, 360, 112, 76], "materials": ["bark_bark_willow", "leaf_s_laurel"]},
+          {"mesh": "SM_ShrubRoundleaf_young_1", "top": 0.81, "bottom": -0.057, "radius": 0.69, "tris": [8928, 360, 112, 76], "materials": ["bark_bark_willow", "leaf_s_laurel"]}],
+        "grown": [
+          {"mesh": "SM_ShrubRoundleaf_grown_0", "top": 2.044, "bottom": -0.061, "radius": 1.644, "tris": [23808, 960, 296, 204], "materials": ["bark_bark_willow", "leaf_s_laurel"]},
+          {"mesh": "SM_ShrubRoundleaf_grown_1", "top": 2.082, "bottom": -0.06, "radius": 1.468, "tris": [19712, 960, 296, 204], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]}],
+        "old": [
+          {"mesh": "SM_ShrubRoundleaf_old_0", "top": 3.064, "bottom": -0.064, "radius": 1.951, "tris": [29568, 1408, 428, 296], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]},
+          {"mesh": "SM_ShrubRoundleaf_old_1", "top": 3.351, "bottom": -0.066, "radius": 2.596, "tris": [35712, 1408, 428, 296], "materials": ["bark_bark_willow", "leaf_s_laurel"]}],
+        "dying": [
+          {"mesh": "SM_ShrubRoundleaf_dying_0", "top": 1.908, "bottom": -0.061, "radius": 1.395, "tris": [17248, 824, 260, 180], "materials": ["bark_bark_willow", "leaf_s_hibiscus_dying"]},
+          {"mesh": "SM_ShrubRoundleaf_dying_1", "top": 2.185, "bottom": -0.059, "radius": 1.214, "tris": [20832, 824, 260, 180], "materials": ["bark_bark_willow", "leaf_s_laurel_dying"]}]}},
+    "SlenderFanPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_SlenderFanPalm_young_0", "top": 1.006, "bottom": 0.0, "radius": 1.001, "tris": [2280, 1119, 196, 8], "materials": ["leaf_ud4geejja"]},
+          {"mesh": "SM_SlenderFanPalm_young_1", "top": 1.024, "bottom": 0.0, "radius": 1.351, "tris": [3631, 1732, 300, 9], "materials": ["leaf_ud4geejja"]}],
+        "grown": [
+          {"mesh": "SM_SlenderFanPalm_grown_0", "top": 1.085, "bottom": 0.0, "radius": 0.999, "tris": [3172, 1544, 270, 8], "materials": ["leaf_ud4geejja"]},
+          {"mesh": "SM_SlenderFanPalm_grown_1", "top": 1.086, "bottom": 0.0, "radius": 1.34, "tris": [3345, 1631, 287, 7], "materials": ["leaf_ud4geejja"]},
+          {"mesh": "SM_SlenderFanPalm_grown_2", "top": 1.116, "bottom": 0.0, "radius": 0.862, "tris": [2072, 1031, 192, 8], "materials": ["leaf_ud4geejja"]},
+          {"mesh": "SM_SlenderFanPalm_grown_3", "top": 1.168, "bottom": 0.0, "radius": 1.445, "tris": [4801, 2275, 396, 11], "materials": ["leaf_ud4geejja"]}],
+        "old": [
+          {"mesh": "SM_SlenderFanPalm_old_0", "top": 1.532, "bottom": 0.0, "radius": 1.493, "tris": [3971, 1930, 321, 7], "materials": ["leaf_ud4geejja"]}],
+        "dying": [
+          {"mesh": "SM_SlenderFanPalm_dying_0", "top": 1.116, "bottom": 0.0, "radius": 0.862, "tris": [2072, 1031, 192, 8], "materials": ["leaf_ud4geejja_dying"]},
+          {"mesh": "SM_SlenderFanPalm_dying_1", "top": 1.168, "bottom": 0.0, "radius": 1.445, "tris": [4801, 2275, 396, 11], "materials": ["leaf_ud4geejja_dying"]}],
+        "dead": [
+          {"mesh": "SM_SlenderFanPalm_dead_0", "top": 1.085, "bottom": 0.0, "radius": 0.999, "tris": [3172, 1544, 270, 8], "materials": ["leaf_ud4geejja_dead"]},
+          {"mesh": "SM_SlenderFanPalm_dead_1", "top": 1.086, "bottom": 0.0, "radius": 1.34, "tris": [3345, 1631, 287, 7], "materials": ["leaf_ud4geejja_dead"]}]}},
+    "Snag": {"attach": "Ground", "still": true, "ages": {
+        "dead": [
+          {"mesh": "SM_Snag_dead_0", "top": 7.089, "bottom": -0.382, "radius": 1.062, "tris": [1636, 1146, 1016, 980], "materials": ["bark_bark_platanusm", "bark_pdvv2"]},
+          {"mesh": "SM_Snag_dead_1", "top": 6.353, "bottom": -0.377, "radius": 1.93, "tris": [1636, 1146, 1016, 980], "materials": ["bark_eucalyptus_barkm", "bark_pdvv2"]},
+          {"mesh": "SM_Snag_dead_2", "top": 11.24, "bottom": -0.36, "radius": 1.808, "tris": [1732, 1206, 1052, 1016], "materials": ["bark_japanese_camphor_barkm", "bark_pdvv2"]},
+          {"mesh": "SM_Snag_dead_3", "top": 8.473, "bottom": -0.368, "radius": 1.874, "tris": [1604, 1126, 1004, 968], "materials": ["bark_japanese_camphor_barkm", "bark_pdvv2"]}]}},
+    "SpiderPlant": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_SpiderPlant_young_0", "top": 0.525, "bottom": 0.0, "radius": 0.935, "tris": [1109, 184, 92, 4], "materials": ["leaf_sjskm"]}],
+        "grown": [
+          {"mesh": "SM_SpiderPlant_grown_0", "top": 0.594, "bottom": 0.0, "radius": 0.5, "tris": [1213, 225, 100, 5], "materials": ["leaf_sjskm"]},
+          {"mesh": "SM_SpiderPlant_grown_1", "top": 0.612, "bottom": 0.0, "radius": 0.545, "tris": [1524, 248, 124, 7], "materials": ["leaf_sjskm"]},
+          {"mesh": "SM_SpiderPlant_grown_2", "top": 0.76, "bottom": 0.0, "radius": 0.832, "tris": [1734, 288, 144, 8], "materials": ["leaf_sjskm"]}],
+        "old": [
+          {"mesh": "SM_SpiderPlant_old_0", "top": 0.835, "bottom": 0.0, "radius": 0.923, "tris": [1409, 232, 116, 6], "materials": ["leaf_sjskm"]}],
+        "dying": [
+          {"mesh": "SM_SpiderPlant_dying_0", "top": 0.612, "bottom": 0.0, "radius": 0.545, "tris": [1524, 248, 124, 7], "materials": ["leaf_sjskm_dying"]},
+          {"mesh": "SM_SpiderPlant_dying_1", "top": 0.76, "bottom": 0.0, "radius": 0.832, "tris": [1734, 288, 144, 8], "materials": ["leaf_sjskm_dying"]}]}},
+    "StranglerFig": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_StranglerFig_young_0", "top": 9.165, "bottom": -0.37, "radius": 3.941, "tris": [7028, 1396, 410, 220], "materials": ["bark_tfhjaeju", "leaf_s_laurel", "bark_bark_willow"]},
+          {"mesh": "SM_StranglerFig_young_1", "top": 9.162, "bottom": -0.361, "radius": 4.377, "tris": [8906, 1708, 506, 276], "materials": ["bark_tfhjaeju", "leaf_s_laurel", "bark_bark_willow"]}],
+        "grown": [
+          {"mesh": "SM_StranglerFig_grown_0", "top": 20.529, "bottom": -0.379, "radius": 10.352, "tris": [95218, 18594, 4548, 1886], "materials": ["bark_tfhjaeju", "leaf_s_laurel", "bark_bark_willow", "leaf_olzl62", "leaf_sfkfacah2", "leaf_sdiffiih2"]},
+          {"mesh": "SM_StranglerFig_grown_1", "top": 20.474, "bottom": -0.37, "radius": 10.047, "tris": [96372, 18298, 4562, 1918], "materials": ["bark_tfhjaeju", "leaf_s_laurel", "bark_bark_willow", "leaf_sfkfacah2", "leaf_sdiffiih2", "leaf_olzl62"]}],
+        "old": [
+          {"mesh": "SM_StranglerFig_old_0", "top": 28.148, "bottom": -0.39, "radius": 14.139, "tris": [164176, 31968, 8016, 3118], "materials": ["bark_tfhjaeju", "leaf_s_laurel", "bark_bark_willow", "leaf_olzl62", "leaf_sfkfacah2", "leaf_sdiffiih2"]},
+          {"mesh": "SM_StranglerFig_old_1", "top": 28.27, "bottom": -0.37, "radius": 15.372, "tris": [174596, 34220, 8626, 3304], "materials": ["bark_tfhjaeju", "leaf_s_laurel", "bark_bark_willow", "leaf_sdiffiih2", "leaf_olzl62", "leaf_sfkfacah2"]}]}},
+    "SwordFern": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_SwordFern_young_0", "top": 0.665, "bottom": 0.0, "radius": 0.794, "tris": [752, 180, 128, 4], "materials": ["leaf_rhdso"]}],
+        "grown": [
+          {"mesh": "SM_SwordFern_grown_0", "top": 0.694, "bottom": 0.0, "radius": 0.976, "tris": [1064, 258, 172, 4], "materials": ["leaf_rhdso"]},
+          {"mesh": "SM_SwordFern_grown_1", "top": 0.76, "bottom": 0.0, "radius": 1.688, "tris": [796, 192, 130, 4], "materials": ["leaf_rhdso"]}],
+        "old": [
+          {"mesh": "SM_SwordFern_old_0", "top": 0.76, "bottom": 0.0, "radius": 1.688, "tris": [796, 192, 130, 4], "materials": ["leaf_rhdso"]}],
+        "dying": [
+          {"mesh": "SM_SwordFern_dying_0", "top": 0.694, "bottom": 0.0, "radius": 0.976, "tris": [1064, 258, 172, 4], "materials": ["leaf_rhdso_dying"]},
+          {"mesh": "SM_SwordFern_dying_1", "top": 0.76, "bottom": 0.0, "radius": 1.688, "tris": [796, 192, 130, 4], "materials": ["leaf_rhdso_dying"]}],
+        "dead": [
+          {"mesh": "SM_SwordFern_dead_0", "top": 0.694, "bottom": 0.0, "radius": 0.976, "tris": [1064, 258, 172, 4], "materials": ["leaf_rhdso_dead"]},
+          {"mesh": "SM_SwordFern_dead_1", "top": 0.76, "bottom": 0.0, "radius": 1.688, "tris": [796, 192, 130, 4], "materials": ["leaf_rhdso_dead"]}]}},
+    "TallReed": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_TallReed_young_0", "top": 1.284, "bottom": -0.053, "radius": 0.99, "tris": [3780, 786, 224, 176], "materials": ["leaf_sdzxfgmh2"]},
+          {"mesh": "SM_TallReed_young_1", "top": 1.244, "bottom": -0.053, "radius": 1.192, "tris": [3780, 786, 224, 176], "materials": ["leaf_sdzxfgmh2"]}],
+        "grown": [
+          {"mesh": "SM_TallReed_grown_0", "top": 3.154, "bottom": -0.053, "radius": 1.924, "tris": [7560, 1596, 452, 332], "materials": ["leaf_sdzxfgmh2"]},
+          {"mesh": "SM_TallReed_grown_1", "top": 3.067, "bottom": -0.053, "radius": 1.994, "tris": [7560, 1596, 452, 332], "materials": ["leaf_sdzxfgmh2"]}],
+        "old": [
+          {"mesh": "SM_TallReed_old_0", "top": 3.923, "bottom": -0.205, "radius": 2.48, "tris": [10440, 2256, 624, 472], "materials": ["leaf_sdzxfgmh2_dead", "leaf_sd0bdifh2", "leaf_sd0bddrh2", "leaf_sdzxfgmh2"]},
+          {"mesh": "SM_TallReed_old_1", "top": 4.002, "bottom": -0.227, "radius": 2.271, "tris": [10280, 2208, 616, 472], "materials": ["leaf_sdzxfgmh2", "leaf_sdzxfgmh2_dead", "leaf_sd0bdifh2", "leaf_sd0bddrh2"]}],
+        "dying": [
+          {"mesh": "SM_TallReed_dying_0", "top": 3.232, "bottom": -0.164, "radius": 2.012, "tris": [6800, 1464, 452, 348], "materials": ["leaf_sdzxfgmh2_dead", "leaf_sd0bddrh2", "leaf_sd0bdifh2", "leaf_sdzxfgmh2"]},
+          {"mesh": "SM_TallReed_dying_1", "top": 3.295, "bottom": -0.172, "radius": 1.997, "tris": [6480, 1440, 444, 348], "materials": ["leaf_sdzxfgmh2", "leaf_sdzxfgmh2_dead", "leaf_sd0bddrh2", "leaf_sd0bdifh2"]}],
+        "dead": [
+          {"mesh": "SM_TallReed_dead_0", "top": 2.619, "bottom": -0.162, "radius": 2.081, "tris": [4160, 900, 308, 260], "materials": ["leaf_sdzxfgmh2_dead", "leaf_sd0bddrh2", "leaf_sd0bdifh2"]},
+          {"mesh": "SM_TallReed_dead_1", "top": 2.546, "bottom": -0.162, "radius": 1.532, "tris": [4160, 900, 308, 260], "materials": ["leaf_sdzxfgmh2_dead", "leaf_sd0bdifh2", "leaf_sd0bddrh2"]}]}},
+    "Taro": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_Taro_young_0", "top": 0.862, "bottom": 0.0, "radius": 0.753, "tris": [688, 180, 90, 4], "materials": ["leaf_sjli7"]},
+          {"mesh": "SM_Taro_young_1", "top": 1.058, "bottom": 0.0, "radius": 0.732, "tris": [1129, 291, 152, 10], "materials": ["leaf_sjli7"]}],
+        "grown": [
+          {"mesh": "SM_Taro_grown_0", "top": 1.065, "bottom": 0.0, "radius": 1.242, "tris": [1143, 302, 152, 10], "materials": ["leaf_sjli7"]},
+          {"mesh": "SM_Taro_grown_1", "top": 1.121, "bottom": 0.0, "radius": 0.793, "tris": [918, 242, 122, 4], "materials": ["leaf_sjli7"]},
+          {"mesh": "SM_Taro_grown_2", "top": 1.155, "bottom": 0.0, "radius": 0.987, "tris": [2512, 658, 332, 9], "materials": ["leaf_sjli7"]}],
+        "old": [
+          {"mesh": "SM_Taro_old_0", "top": 1.333, "bottom": 0.0, "radius": 0.792, "tris": [1830, 486, 246, 9], "materials": ["leaf_sjli7"]}],
+        "dying": [
+          {"mesh": "SM_Taro_dying_0", "top": 1.121, "bottom": 0.0, "radius": 0.793, "tris": [918, 242, 122, 4], "materials": ["leaf_sjli7_dying"]},
+          {"mesh": "SM_Taro_dying_1", "top": 1.155, "bottom": 0.0, "radius": 0.987, "tris": [2512, 658, 332, 9], "materials": ["leaf_sjli7_dying"]}],
+        "dead": [
+          {"mesh": "SM_Taro_dead_0", "top": 1.065, "bottom": 0.0, "radius": 1.242, "tris": [1143, 302, 152, 10], "materials": ["leaf_sjli7_dead"]},
+          {"mesh": "SM_Taro_dead_1", "top": 1.121, "bottom": 0.0, "radius": 0.793, "tris": [918, 242, 122, 4], "materials": ["leaf_sjli7_dead"]}]}},
+    "ThicketBamboo": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_ThicketBamboo_young_0", "top": 1.106, "bottom": -0.339, "radius": 1.381, "tris": [4036, 700, 392, 276], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo"]},
+          {"mesh": "SM_ThicketBamboo_young_1", "top": 1.132, "bottom": -0.294, "radius": 1.335, "tris": [3778, 646, 360, 250], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo"]}],
+        "grown": [
+          {"mesh": "SM_ThicketBamboo_grown_0", "top": 3.135, "bottom": -0.111, "radius": 2.066, "tris": [30906, 4226, 1388, 592], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo"]},
+          {"mesh": "SM_ThicketBamboo_grown_1", "top": 3.016, "bottom": -0.156, "radius": 2.079, "tris": [31732, 4380, 1404, 600], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo"]}],
+        "old": [
+          {"mesh": "SM_ThicketBamboo_old_0", "top": 3.091, "bottom": -0.102, "radius": 2.018, "tris": [41786, 5606, 1852, 808], "materials": ["leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead", "leaf_sdzxfgmh2", "leaf_s_bamboo"]},
+          {"mesh": "SM_ThicketBamboo_old_1", "top": 2.942, "bottom": -0.25, "radius": 2.089, "tris": [41374, 5492, 1836, 792], "materials": ["leaf_sdzxfgmh2", "leaf_s_bamboo", "leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]}],
+        "dead": [
+          {"mesh": "SM_ThicketBamboo_dead_0", "top": 3.092, "bottom": -0.102, "radius": 2.087, "tris": [20228, 2356, 936, 408], "materials": ["leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]},
+          {"mesh": "SM_ThicketBamboo_dead_1", "top": 2.888, "bottom": -0.102, "radius": 1.807, "tris": [19506, 2232, 880, 404], "materials": ["leaf_sdzxfgmh2_dead", "leaf_s_bamboo_dead"]}]}},
+    "ThicketShrub": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_ThicketShrub_young_0", "top": 1.395, "bottom": -0.118, "radius": 1.009, "tris": [14880, 568, 176, 128], "materials": ["bark_bark_willow", "leaf_s_narrow"]},
+          {"mesh": "SM_ThicketShrub_young_1", "top": 1.408, "bottom": -0.056, "radius": 0.894, "tris": [13600, 568, 176, 128], "materials": ["bark_bark_willow", "leaf_s_broad"]},
+          {"mesh": "SM_ThicketShrub_young_2", "top": 1.327, "bottom": -0.068, "radius": 1.055, "tris": [12320, 568, 176, 128], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]}],
+        "grown": [
+          {"mesh": "SM_ThicketShrub_grown_0", "top": 2.536, "bottom": -0.062, "radius": 1.648, "tris": [32736, 1288, 388, 260], "materials": ["bark_bark_willow", "leaf_s_laurel"]},
+          {"mesh": "SM_ThicketShrub_grown_1", "top": 2.423, "bottom": -0.062, "radius": 2.172, "tris": [29920, 1288, 388, 260], "materials": ["bark_bark_willow", "leaf_s_broad"]},
+          {"mesh": "SM_ThicketShrub_grown_2", "top": 2.088, "bottom": -0.237, "radius": 2.396, "tris": [27104, 1288, 388, 260], "materials": ["bark_bark_willow", "leaf_s_hibiscus"]}],
+        "old": [
+          {"mesh": "SM_ThicketShrub_old_0", "top": 3.331, "bottom": -0.065, "radius": 2.704, "tris": [47616, 1920, 556, 356], "materials": ["bark_bark_willow", "leaf_s_laurel"]},
+          {"mesh": "SM_ThicketShrub_old_1", "top": 3.312, "bottom": -0.064, "radius": 2.379, "tris": [47616, 1920, 556, 356], "materials": ["bark_bark_willow", "leaf_s_narrow"]},
+          {"mesh": "SM_ThicketShrub_old_2", "top": 3.431, "bottom": -0.066, "radius": 2.574, "tris": [43520, 1920, 556, 356], "materials": ["bark_bark_willow", "leaf_s_broad"]}],
+        "dying": [
+          {"mesh": "SM_ThicketShrub_dying_0", "top": 2.065, "bottom": -0.064, "radius": 1.59, "tris": [9504, 1032, 320, 216], "materials": ["bark_bark_willow", "leaf_s_broaddead"]},
+          {"mesh": "SM_ThicketShrub_dying_1", "top": 1.74, "bottom": -0.166, "radius": 2.26, "tris": [9504, 1032, 320, 216], "materials": ["bark_bark_willow", "leaf_s_broaddead"]},
+          {"mesh": "SM_ThicketShrub_dying_2", "top": 2.075, "bottom": -0.061, "radius": 1.561, "tris": [9504, 1032, 320, 216], "materials": ["bark_bark_willow", "leaf_s_broaddead"]}]}},
+    "TiPlant": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_TiPlant_young_0", "top": 0.604, "bottom": 0.0, "radius": 0.511, "tris": [1324, 429, 6, 6], "materials": ["leaf_selns"]},
+          {"mesh": "SM_TiPlant_young_1", "top": 0.614, "bottom": 0.0, "radius": 0.49, "tris": [889, 241, 5, 5], "materials": ["leaf_selns"]}],
+        "grown": [
+          {"mesh": "SM_TiPlant_grown_0", "top": 0.657, "bottom": 0.0, "radius": 0.586, "tris": [535, 127, 4, 4], "materials": ["leaf_selns"]},
+          {"mesh": "SM_TiPlant_grown_1", "top": 0.725, "bottom": 0.0, "radius": 0.57, "tris": [1356, 470, 6, 6], "materials": ["leaf_selns"]},
+          {"mesh": "SM_TiPlant_grown_2", "top": 1.042, "bottom": 0.0, "radius": 0.42, "tris": [1231, 485, 4, 4], "materials": ["leaf_selns"]},
+          {"mesh": "SM_TiPlant_grown_3", "top": 1.058, "bottom": 0.0, "radius": 0.575, "tris": [760, 254, 5, 5], "materials": ["leaf_selns"]}],
+        "old": [
+          {"mesh": "SM_TiPlant_old_0", "top": 1.363, "bottom": 0.0, "radius": 0.489, "tris": [1109, 275, 5, 5], "materials": ["leaf_selns"]},
+          {"mesh": "SM_TiPlant_old_1", "top": 1.507, "bottom": 0.0, "radius": 0.666, "tris": [1625, 397, 5, 5], "materials": ["leaf_selns"]}],
+        "dying": [
+          {"mesh": "SM_TiPlant_dying_0", "top": 1.042, "bottom": 0.0, "radius": 0.42, "tris": [1231, 485, 4, 4], "materials": ["leaf_selns_dying"]},
+          {"mesh": "SM_TiPlant_dying_1", "top": 1.058, "bottom": 0.0, "radius": 0.575, "tris": [760, 254, 5, 5], "materials": ["leaf_selns_dying"]}]}},
+    "ToadRush": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_ToadRush_young_0", "top": 0.101, "bottom": 0.0, "radius": 0.396, "tris": [5434, 1173, 292, 9], "materials": ["leaf_vdtmcbeia"]},
+          {"mesh": "SM_ToadRush_young_1", "top": 0.207, "bottom": 0.0, "radius": 0.083, "tris": [1859, 653, 122, 3], "materials": ["leaf_vdtmcbeia"]}],
+        "grown": [
+          {"mesh": "SM_ToadRush_grown_0", "top": 0.268, "bottom": 0.0, "radius": 0.118, "tris": [4829, 1234, 284, 4], "materials": ["leaf_vdtmcbeia"]},
+          {"mesh": "SM_ToadRush_grown_1", "top": 0.314, "bottom": 0.0, "radius": 0.196, "tris": [18433, 4669, 1056, 5], "materials": ["leaf_vdtmcbeia"]},
+          {"mesh": "SM_ToadRush_grown_2", "top": 0.46, "bottom": 0.0, "radius": 0.468, "tris": [22540, 5053, 1049, 5], "materials": ["leaf_vdtmcbeia"]},
+          {"mesh": "SM_ToadRush_grown_3", "top": 0.496, "bottom": 0.0, "radius": 0.311, "tris": [13330, 2285, 421, 6], "materials": ["leaf_vdtmcbeia"]}],
+        "old": [
+          {"mesh": "SM_ToadRush_old_0", "top": 0.533, "bottom": 0.0, "radius": 0.301, "tris": [13086, 2608, 443, 6], "materials": ["leaf_vdtmcbeia"]},
+          {"mesh": "SM_ToadRush_old_1", "top": 0.548, "bottom": 0.0, "radius": 0.623, "tris": [29330, 5611, 1056, 8], "materials": ["leaf_vdtmcbeia"]}],
+        "dying": [
+          {"mesh": "SM_ToadRush_dying_0", "top": 0.46, "bottom": 0.0, "radius": 0.468, "tris": [22540, 5053, 1049, 5], "materials": ["leaf_vdtmcbeia_dying"]},
+          {"mesh": "SM_ToadRush_dying_1", "top": 0.496, "bottom": 0.0, "radius": 0.311, "tris": [13330, 2285, 421, 6], "materials": ["leaf_vdtmcbeia_dying"]}],
+        "dead": [
+          {"mesh": "SM_ToadRush_dead_0", "top": 0.268, "bottom": 0.0, "radius": 0.118, "tris": [4829, 1234, 284, 4], "materials": ["leaf_vdtmcbeia_dead"]},
+          {"mesh": "SM_ToadRush_dead_1", "top": 0.314, "bottom": 0.0, "radius": 0.196, "tris": [18433, 4669, 1056, 5], "materials": ["leaf_vdtmcbeia_dead"]}]}},
+    "TorchGinger": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_TorchGinger_young_0", "top": 0.081, "bottom": 0.0, "radius": 0.556, "tris": [1200, 300, 144, 3], "materials": ["leaf_sgbmm"]},
+          {"mesh": "SM_TorchGinger_young_1", "top": 0.186, "bottom": 0.0, "radius": 0.665, "tris": [1704, 472, 190, 5], "materials": ["leaf_sgbmm"]}],
+        "grown": [
+          {"mesh": "SM_TorchGinger_grown_0", "top": 0.671, "bottom": 0.0, "radius": 0.775, "tris": [1536, 430, 170, 6], "materials": ["leaf_sgbmm"]},
+          {"mesh": "SM_TorchGinger_grown_1", "top": 0.822, "bottom": 0.0, "radius": 0.828, "tris": [3104, 868, 340, 7], "materials": ["leaf_sgbmm"]},
+          {"mesh": "SM_TorchGinger_grown_2", "top": 1.134, "bottom": 0.0, "radius": 0.881, "tris": [2104, 616, 252, 7], "materials": ["leaf_sgbmm"]},
+          {"mesh": "SM_TorchGinger_grown_3", "top": 1.158, "bottom": 0.0, "radius": 1.184, "tris": [6232, 1696, 706, 8], "materials": ["leaf_sgbmm"]}],
+        "old": [
+          {"mesh": "SM_TorchGinger_old_0", "top": 1.26, "bottom": 0.0, "radius": 1.03, "tris": [2512, 682, 280, 7], "materials": ["leaf_sgbmm"]},
+          {"mesh": "SM_TorchGinger_old_1", "top": 1.266, "bottom": 0.0, "radius": 1.126, "tris": [6168, 1704, 688, 8], "materials": ["leaf_sgbmm"]}],
+        "dying": [
+          {"mesh": "SM_TorchGinger_dying_0", "top": 1.134, "bottom": 0.0, "radius": 0.881, "tris": [2104, 616, 252, 7], "materials": ["leaf_sgbmm_dying"]},
+          {"mesh": "SM_TorchGinger_dying_1", "top": 1.158, "bottom": 0.0, "radius": 1.184, "tris": [6232, 1696, 706, 8], "materials": ["leaf_sgbmm_dying"]}],
+        "dead": [
+          {"mesh": "SM_TorchGinger_dead_0", "top": 0.671, "bottom": 0.0, "radius": 0.775, "tris": [1536, 430, 170, 6], "materials": ["leaf_sgbmm_dead"]},
+          {"mesh": "SM_TorchGinger_dead_1", "top": 0.822, "bottom": 0.0, "radius": 0.828, "tris": [3104, 868, 340, 7], "materials": ["leaf_sgbmm_dead"]}]}},
+    "TravellersPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_TravellersPalm_young_0", "top": 2.78, "bottom": -0.085, "radius": 2.728, "tris": [1188, 396, 216, 198], "materials": ["leaf_qfxkv2_dying", "leaf_pgend2_dying", "leaf_qfxkv2", "leaf_pgfhf2", "leaf_pgend2"]}],
+        "grown": [
+          {"mesh": "SM_TravellersPalm_grown_0", "top": 6.148, "bottom": -0.353, "radius": 4.197, "tris": [2496, 828, 444, 390], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_pgend2", "leaf_qfxkv2_dying", "leaf_pgfhf2_dying", "leaf_pgfhf2"]}],
+        "old": [
+          {"mesh": "SM_TravellersPalm_old_0", "top": 9.343, "bottom": -0.353, "radius": 4.22, "tris": [3024, 1004, 540, 478], "materials": ["bark_palm_bark", "leaf_qfxkv2", "leaf_pgfhf2", "leaf_pgend2", "leaf_qfxkv2_dying", "leaf_pgend2_dying"]}]}},
+    "TreeFern": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_TreeFern_young_0", "top": 0.82, "bottom": -0.422, "radius": 1.4, "tris": [2100, 672, 194, 74], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2", "leaf_pjah72_deep", "leaf_pjaho2_deep", "leaf_pjaho2", "leaf_pjah72"]},
+          {"mesh": "SM_TreeFern_young_1", "top": 0.823, "bottom": -0.381, "radius": 1.403, "tris": [2100, 672, 194, 74], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2", "leaf_pjaho2_deep", "leaf_pjah72_deep", "leaf_pjaho2", "leaf_pjah72"]}],
+        "grown": [
+          {"mesh": "SM_TreeFern_grown_0", "top": 3.448, "bottom": -0.358, "radius": 2.074, "tris": [5804, 1680, 388, 144], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2_dead", "leaf_pjaho2_dead", "leaf_qfxkv2", "leaf_pjah72_deep", "leaf_pjaho2_deep", "leaf_pjah72"]},
+          {"mesh": "SM_TreeFern_grown_1", "top": 3.567, "bottom": -0.365, "radius": 1.99, "tris": [5804, 1680, 388, 144], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2_dead", "leaf_pjaho2_dead", "leaf_pjah72_dead", "leaf_qfxkv2", "leaf_pjah72_deep", "leaf_pjaho2_deep", "leaf_pjah72", "leaf_pjaho2"]}],
+        "old": [
+          {"mesh": "SM_TreeFern_old_0", "top": 5.934, "bottom": -0.37, "radius": 2.57, "tris": [7896, 2160, 444, 210], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2_dead", "leaf_pjah72_dead", "leaf_pjaho2_dead", "leaf_qfxkv2", "leaf_pjah72_deep", "leaf_pjaho2_deep", "leaf_pjaho2"]},
+          {"mesh": "SM_TreeFern_old_1", "top": 5.96, "bottom": -0.378, "radius": 2.435, "tris": [7896, 2160, 444, 210], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2_dead", "leaf_pjah72_dead", "leaf_pjaho2_dead", "leaf_qfxkv2", "leaf_pjah72_deep", "leaf_pjaho2_deep", "leaf_pjah72"]}],
+        "dying": [
+          {"mesh": "SM_TreeFern_dying_0", "top": 4.168, "bottom": -0.358, "radius": 1.573, "tris": [4548, 1224, 192, 82], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2_dead", "leaf_pjaho2_dead", "leaf_pjah72_dead", "leaf_qfxkv2", "leaf_pjah72_deep", "leaf_pjaho2_deep", "leaf_pjaho2"]},
+          {"mesh": "SM_TreeFern_dying_1", "top": 4.07, "bottom": -0.356, "radius": 1.802, "tris": [4548, 1224, 192, 82], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2_dead", "leaf_pjah72_dead", "leaf_pjaho2_dead", "leaf_qfxkv2", "leaf_pjah72_deep", "leaf_pjaho2_deep", "leaf_pjah72", "leaf_pjaho2"]}],
+        "dead": [
+          {"mesh": "SM_TreeFern_dead_0", "top": 3.302, "bottom": -0.369, "radius": 1.022, "tris": [2100, 416, 48, 20], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2_dead", "leaf_pjaho2_dead", "leaf_pjah72_dead"]},
+          {"mesh": "SM_TreeFern_dead_1", "top": 3.274, "bottom": -0.368, "radius": 1.078, "tris": [2100, 416, 48, 20], "materials": ["bark_bark_brown_02m", "leaf_qfxkv2_dead", "leaf_pjah72_dead", "leaf_pjaho2_dead"]}]}},
+    "TreePhilodendron": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_TreePhilodendron_young_0", "top": 0.273, "bottom": -0.311, "radius": 0.57, "tris": [744, 240, 72, 60], "materials": ["leaf_qfxkv2", "leaf_qirhd2", "leaf_qirh02", "leaf_qirhx2", "leaf_qirht2"]},
+          {"mesh": "SM_TreePhilodendron_young_1", "top": 0.262, "bottom": -0.275, "radius": 0.621, "tris": [744, 240, 90, 78], "materials": ["leaf_qfxkv2", "leaf_qirhd2", "leaf_qirhx2"]}],
+        "grown": [
+          {"mesh": "SM_TreePhilodendron_grown_0", "top": 1.063, "bottom": -0.203, "radius": 1.549, "tris": [2070, 690, 268, 234], "materials": ["bark_palm_tree_bark", "leaf_qfxkv2", "leaf_qirhx2", "leaf_qirh02", "leaf_qirhd2", "leaf_qirht2"]},
+          {"mesh": "SM_TreePhilodendron_grown_1", "top": 0.972, "bottom": -0.394, "radius": 1.829, "tris": [2070, 690, 286, 252], "materials": ["bark_palm_tree_bark", "leaf_qfxkv2", "leaf_qirh02", "leaf_qirhx2", "leaf_qirht2", "leaf_qirhd2"]}],
+        "old": [
+          {"mesh": "SM_TreePhilodendron_old_0", "top": 1.875, "bottom": -0.127, "radius": 1.9, "tris": [2810, 962, 370, 326], "materials": ["bark_palm_tree_bark", "leaf_qfxkv2", "leaf_qgokg2", "leaf_qirhx2", "leaf_qirht2", "leaf_qirh02"]},
+          {"mesh": "SM_TreePhilodendron_old_1", "top": 1.866, "bottom": -0.133, "radius": 1.896, "tris": [2810, 962, 424, 380], "materials": ["bark_palm_tree_bark", "leaf_qfxkv2", "leaf_qiblk2", "leaf_qgokg2", "leaf_qirhx2", "leaf_qirh02", "leaf_qirhd2", "leaf_qirht2"]}],
+        "dying": [
+          {"mesh": "SM_TreePhilodendron_dying_0", "top": 1.185, "bottom": -0.113, "radius": 1.208, "tris": [1386, 486, 214, 192], "materials": ["bark_palm_tree_bark", "leaf_qfxkv2", "leaf_qiblk2", "leaf_qgokg2", "leaf_qirhx2", "leaf_qirh02"]},
+          {"mesh": "SM_TreePhilodendron_dying_1", "top": 1.054, "bottom": -0.111, "radius": 1.107, "tris": [1386, 486, 214, 192], "materials": ["bark_palm_tree_bark", "leaf_qfxkv2", "leaf_qgokg2", "leaf_qiblk2", "leaf_qirh02", "leaf_qirhd2", "leaf_qirht2"]}]}},
+    "TuftGrass": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_TuftGrass_young_0", "top": 0.315, "bottom": 0.0, "radius": 0.279, "tris": [512, 156, 100, 4], "materials": ["leaf_vczndjqja"]},
+          {"mesh": "SM_TuftGrass_young_1", "top": 0.42, "bottom": 0.0, "radius": 0.358, "tris": [1872, 654, 424, 3], "materials": ["leaf_vczndjqja"]}],
+        "grown": [
+          {"mesh": "SM_TuftGrass_grown_0", "top": 0.532, "bottom": 0.0, "radius": 0.68, "tris": [12188, 4788, 3498, 8], "materials": ["leaf_vczndjqja"]},
+          {"mesh": "SM_TuftGrass_grown_1", "top": 0.587, "bottom": 0.0, "radius": 0.641, "tris": [11001, 4902, 3640, 7], "materials": ["leaf_vczndjqja"]},
+          {"mesh": "SM_TuftGrass_grown_2", "top": 0.774, "bottom": 0.0, "radius": 0.822, "tris": [12572, 5049, 3702, 6], "materials": ["leaf_vczndjqja"]},
+          {"mesh": "SM_TuftGrass_grown_3", "top": 0.856, "bottom": 0.0, "radius": 0.788, "tris": [8006, 2998, 2184, 8], "materials": ["leaf_vczndjqja"]}],
+        "old": [
+          {"mesh": "SM_TuftGrass_old_0", "top": 0.901, "bottom": 0.0, "radius": 0.501, "tris": [3132, 968, 674, 3], "materials": ["leaf_vczndjqja"]},
+          {"mesh": "SM_TuftGrass_old_1", "top": 0.902, "bottom": 0.0, "radius": 0.924, "tris": [11788, 4882, 3588, 8], "materials": ["leaf_vczndjqja"]}],
+        "dying": [
+          {"mesh": "SM_TuftGrass_dying_0", "top": 0.774, "bottom": 0.0, "radius": 0.822, "tris": [12572, 5049, 3702, 6], "materials": ["leaf_vczndjqja_dying"]},
+          {"mesh": "SM_TuftGrass_dying_1", "top": 0.856, "bottom": 0.0, "radius": 0.788, "tris": [8006, 2998, 2184, 8], "materials": ["leaf_vczndjqja_dying"]}],
+        "dead": [
+          {"mesh": "SM_TuftGrass_dead_0", "top": 0.532, "bottom": 0.0, "radius": 0.68, "tris": [12188, 4788, 3498, 8], "materials": ["leaf_vczndjqja_dead"]},
+          {"mesh": "SM_TuftGrass_dead_1", "top": 0.587, "bottom": 0.0, "radius": 0.641, "tris": [11001, 4902, 3640, 7], "materials": ["leaf_vczndjqja_dead"]}]}},
+    "UnderstoreyFanPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_UnderstoreyFanPalm_young_0", "top": 0.788, "bottom": 0.0, "radius": 0.805, "tris": [596, 374, 16, 16], "materials": ["leaf_sesmj"]}],
+        "grown": [
+          {"mesh": "SM_UnderstoreyFanPalm_grown_0", "top": 1.005, "bottom": 0.0, "radius": 0.751, "tris": [1076, 688, 18, 18], "materials": ["leaf_sesmj"]},
+          {"mesh": "SM_UnderstoreyFanPalm_grown_1", "top": 1.364, "bottom": 0.0, "radius": 0.981, "tris": [1335, 931, 16, 16], "materials": ["leaf_sesmj"]},
+          {"mesh": "SM_UnderstoreyFanPalm_grown_2", "top": 1.457, "bottom": 0.0, "radius": 1.808, "tris": [645, 421, 17, 17], "materials": ["leaf_sesmj"]}],
+        "old": [
+          {"mesh": "SM_UnderstoreyFanPalm_old_0", "top": 1.529, "bottom": 0.0, "radius": 1.18, "tris": [1317, 731, 14, 14], "materials": ["leaf_sesmj"]}],
+        "dying": [
+          {"mesh": "SM_UnderstoreyFanPalm_dying_0", "top": 1.364, "bottom": 0.0, "radius": 0.981, "tris": [1335, 931, 16, 16], "materials": ["leaf_sesmj_dying"]},
+          {"mesh": "SM_UnderstoreyFanPalm_dying_1", "top": 1.457, "bottom": 0.0, "radius": 1.808, "tris": [645, 421, 17, 17], "materials": ["leaf_sesmj_dying"]}],
+        "dead": [
+          {"mesh": "SM_UnderstoreyFanPalm_dead_0", "top": 1.005, "bottom": 0.0, "radius": 0.751, "tris": [1076, 688, 18, 18], "materials": ["leaf_sesmj_dead"]},
+          {"mesh": "SM_UnderstoreyFanPalm_dead_1", "top": 1.364, "bottom": 0.0, "radius": 0.981, "tris": [1335, 931, 16, 16], "materials": ["leaf_sesmj_dead"]}]}},
+    "UnderstoreySapling": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_UnderstoreySapling_young_0", "top": 1.377, "bottom": -0.104, "radius": 1.081, "tris": [2174, 1280, 344, 140], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]},
+          {"mesh": "SM_UnderstoreySapling_young_1", "top": 1.394, "bottom": -0.103, "radius": 0.724, "tris": [2478, 1402, 408, 140], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]},
+          {"mesh": "SM_UnderstoreySapling_young_2", "top": 1.362, "bottom": -0.101, "radius": 0.86, "tris": [2326, 1280, 344, 140], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]}],
+        "grown": [
+          {"mesh": "SM_UnderstoreySapling_grown_0", "top": 3.436, "bottom": -0.103, "radius": 1.508, "tris": [10134, 5182, 1556, 840], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]},
+          {"mesh": "SM_UnderstoreySapling_grown_1", "top": 3.355, "bottom": -0.105, "radius": 1.417, "tris": [9526, 4694, 1364, 712], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]},
+          {"mesh": "SM_UnderstoreySapling_grown_2", "top": 3.399, "bottom": -0.104, "radius": 1.003, "tris": [9830, 4938, 1428, 776], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]}],
+        "old": [
+          {"mesh": "SM_UnderstoreySapling_old_0", "top": 5.28, "bottom": -0.103, "radius": 1.482, "tris": [17638, 9206, 2896, 1668], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]},
+          {"mesh": "SM_UnderstoreySapling_old_1", "top": 5.286, "bottom": -0.101, "radius": 1.96, "tris": [17790, 9328, 2960, 1668], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]},
+          {"mesh": "SM_UnderstoreySapling_old_2", "top": 5.326, "bottom": -0.108, "radius": 1.594, "tris": [17638, 9206, 2896, 1668], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broad"]}],
+        "dying": [
+          {"mesh": "SM_UnderstoreySapling_dying_0", "top": 3.211, "bottom": -0.106, "radius": 1.23, "tris": [4926, 2244, 708, 372], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broaddead"]},
+          {"mesh": "SM_UnderstoreySapling_dying_1", "top": 3.122, "bottom": -0.103, "radius": 1.427, "tris": [4734, 2178, 672, 336], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broaddead"]},
+          {"mesh": "SM_UnderstoreySapling_dying_2", "top": 3.213, "bottom": -0.104, "radius": 1.486, "tris": [4830, 2244, 708, 372], "materials": ["bark_japanese_camphor_bark", "bark_bark_willow", "leaf_s_broaddead"]}]}},
+    "VineCurtain": {"attach": "CanopyHang", "ages": {
+        "young": [
+          {"mesh": "SM_VineCurtain_young_0", "top": 0.055, "bottom": -1.257, "radius": 0.612, "tris": [752, 192, 76, 64], "materials": ["bark_palm_tree_bark", "leaf_tf3qwcl_young", "leaf_tf2p30l_young"]},
+          {"mesh": "SM_VineCurtain_young_1", "top": 0.054, "bottom": -1.24, "radius": 0.59, "tris": [752, 192, 76, 64], "materials": ["bark_palm_tree_bark", "leaf_tfynwbh_young"]},
+          {"mesh": "SM_VineCurtain_young_2", "top": 0.055, "bottom": -1.085, "radius": 0.659, "tris": [752, 192, 76, 64], "materials": ["bark_palm_tree_bark", "leaf_tf3oz3h_young", "leaf_tf3payh_young"]}],
+        "grown": [
+          {"mesh": "SM_VineCurtain_grown_0", "top": 0.091, "bottom": -2.798, "radius": 1.05, "tris": [3088, 616, 232, 188], "materials": ["bark_palm_tree_bark", "leaf_tf2p30l", "leaf_tf3qwcl"]},
+          {"mesh": "SM_VineCurtain_grown_1", "top": 0.057, "bottom": -2.795, "radius": 1.061, "tris": [3120, 624, 232, 188], "materials": ["bark_palm_tree_bark", "leaf_tf3payh", "leaf_tf3oz3h"]},
+          {"mesh": "SM_VineCurtain_grown_2", "top": 0.063, "bottom": -3.0, "radius": 1.062, "tris": [3056, 608, 228, 184], "materials": ["bark_palm_tree_bark", "leaf_tfynwbh"]}],
+        "old": [
+          {"mesh": "SM_VineCurtain_old_0", "top": 0.092, "bottom": -4.776, "radius": 1.607, "tris": [8320, 1592, 536, 400], "materials": ["bark_palm_tree_bark", "leaf_tf2p30l", "leaf_tf3qwcl"]},
+          {"mesh": "SM_VineCurtain_old_1", "top": 0.086, "bottom": -4.774, "radius": 1.657, "tris": [8512, 1624, 544, 400], "materials": ["bark_palm_tree_bark", "leaf_tf2p30l", "leaf_tf3qwcl"]},
+          {"mesh": "SM_VineCurtain_old_2", "top": 0.057, "bottom": -4.835, "radius": 1.542, "tris": [9184, 1768, 580, 400], "materials": ["bark_palm_tree_bark", "leaf_tf3payh", "leaf_tf3oz3h"]}],
+        "dying": [
+          {"mesh": "SM_VineCurtain_dying_0", "top": 0.061, "bottom": -2.774, "radius": 1.041, "tris": [2496, 512, 196, 160], "materials": ["bark_palm_tree_bark", "leaf_tfynwbh_dying"]},
+          {"mesh": "SM_VineCurtain_dying_1", "top": 0.062, "bottom": -2.546, "radius": 0.843, "tris": [2432, 504, 196, 160], "materials": ["bark_palm_tree_bark", "leaf_tfynwbh_dying"]},
+          {"mesh": "SM_VineCurtain_dying_2", "top": 0.062, "bottom": -2.783, "radius": 0.957, "tris": [2944, 576, 216, 172], "materials": ["bark_palm_tree_bark", "leaf_tfynwbh_dying"]}],
+        "dead": [
+          {"mesh": "SM_VineCurtain_dead_0", "top": 0.057, "bottom": -2.51, "radius": 0.783, "tris": [2064, 448, 176, 140], "materials": ["bark_palm_tree_bark", "leaf_tf3payh_dead", "leaf_tf3oz3h_dead"]},
+          {"mesh": "SM_VineCurtain_dead_1", "top": 0.057, "bottom": -2.702, "radius": 1.141, "tris": [2256, 480, 184, 148], "materials": ["bark_palm_tree_bark", "leaf_tf3payh_dead", "leaf_tf3oz3h_dead"]},
+          {"mesh": "SM_VineCurtain_dead_2", "top": 0.061, "bottom": -2.7, "radius": 0.874, "tris": [2224, 472, 180, 144], "materials": ["bark_palm_tree_bark", "leaf_tfynwbh_dead"]}]}},
+    "WallIvy": {"attach": "TrunkSide", "ages": {
+        "young": [
+          {"mesh": "SM_WallIvy_young_0", "top": 0.275, "bottom": 0.0, "radius": 0.673, "tris": [3003, 1606, 778, 5], "materials": ["leaf_rkeit"]},
+          {"mesh": "SM_WallIvy_young_1", "top": 0.538, "bottom": 0.0, "radius": 0.289, "tris": [1165, 540, 166, 7], "materials": ["leaf_rkeit"]},
+          {"mesh": "SM_WallIvy_young_2", "top": 0.551, "bottom": 0.0, "radius": 0.382, "tris": [1107, 514, 174, 7], "materials": ["leaf_rkeit"]}],
+        "grown": [
+          {"mesh": "SM_WallIvy_grown_0", "top": 0.565, "bottom": 0.0, "radius": 0.43, "tris": [1668, 776, 276, 6], "materials": ["leaf_rkeit"]},
+          {"mesh": "SM_WallIvy_grown_1", "top": 0.596, "bottom": 0.0, "radius": 0.589, "tris": [3611, 1704, 570, 9], "materials": ["leaf_rkeit"]},
+          {"mesh": "SM_WallIvy_grown_2", "top": 0.621, "bottom": 0.0, "radius": 0.055, "tris": [695, 360, 164, 3], "materials": ["leaf_rkeit"]},
+          {"mesh": "SM_WallIvy_grown_3", "top": 0.662, "bottom": 0.0, "radius": 0.759, "tris": [2926, 1386, 436, 8], "materials": ["leaf_rkeit"]},
+          {"mesh": "SM_WallIvy_grown_4", "top": 0.935, "bottom": 0.0, "radius": 0.868, "tris": [5354, 2753, 1249, 5], "materials": ["leaf_rkeit"]},
+          {"mesh": "SM_WallIvy_grown_5", "top": 1.021, "bottom": 0.0, "radius": 0.101, "tris": [888, 500, 292, 16], "materials": ["leaf_rkeit"]}],
+        "old": [
+          {"mesh": "SM_WallIvy_old_0", "top": 1.021, "bottom": 0.0, "radius": 0.101, "tris": [888, 500, 292, 6], "materials": ["leaf_rkeit"]},
+          {"mesh": "SM_WallIvy_old_1", "top": 1.065, "bottom": 0.0, "radius": 0.685, "tris": [11822, 5410, 1630, 11], "materials": ["leaf_rkeit"]}],
+        "dying": [
+          {"mesh": "SM_WallIvy_dying_0", "top": 0.935, "bottom": 0.0, "radius": 0.868, "tris": [5354, 2753, 1249, 5], "materials": ["leaf_rkeit_dying"]},
+          {"mesh": "SM_WallIvy_dying_1", "top": 1.021, "bottom": 0.0, "radius": 0.101, "tris": [888, 500, 292, 16], "materials": ["leaf_rkeit_dying"]}]}},
+    "WhiteWaterLily": {"attach": "Water", "ages": {
+        "young": [
+          {"mesh": "SM_WhiteWaterLily_young_0", "top": 0.015, "bottom": 0.0, "radius": 0.734, "tris": [264, 65, 9, 9], "materials": ["leaf_uc2kajgia"]},
+          {"mesh": "SM_WhiteWaterLily_young_1", "top": 0.286, "bottom": 0.0, "radius": 0.686, "tris": [627, 158, 6, 6], "materials": ["leaf_uc2kajgia"]}],
+        "grown": [
+          {"mesh": "SM_WhiteWaterLily_grown_0", "top": 0.442, "bottom": 0.0, "radius": 1.017, "tris": [983, 248, 9, 9], "materials": ["leaf_uc2kajgia"]},
+          {"mesh": "SM_WhiteWaterLily_grown_1", "top": 0.445, "bottom": 0.0, "radius": 1.287, "tris": [2294, 790, 10, 10], "materials": ["leaf_uc2kajgia"]},
+          {"mesh": "SM_WhiteWaterLily_grown_2", "top": 0.675, "bottom": 0.0, "radius": 0.75, "tris": [2493, 849, 9, 9], "materials": ["leaf_uc2kajgia"]},
+          {"mesh": "SM_WhiteWaterLily_grown_3", "top": 0.704, "bottom": 0.0, "radius": 0.853, "tris": [2120, 680, 11, 11], "materials": ["leaf_uc2kajgia"]}],
+        "old": [
+          {"mesh": "SM_WhiteWaterLily_old_0", "top": 0.852, "bottom": 0.0, "radius": 1.075, "tris": [3967, 1333, 9, 9], "materials": ["leaf_uc2kajgia"]}],
+        "dying": [
+          {"mesh": "SM_WhiteWaterLily_dying_0", "top": 0.675, "bottom": 0.0, "radius": 0.75, "tris": [2493, 849, 9, 9], "materials": ["leaf_uc2kajgia_dying"]},
+          {"mesh": "SM_WhiteWaterLily_dying_1", "top": 0.704, "bottom": 0.0, "radius": 0.853, "tris": [2120, 680, 11, 11], "materials": ["leaf_uc2kajgia_dying"]}]}},
+    "ZamiaPalm": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_ZamiaPalm_young_0", "top": 0.409, "bottom": 0.0, "radius": 0.622, "tris": [11588, 3402, 1493, 4], "materials": ["leaf_ulrtcjsia"]}],
+        "grown": [
+          {"mesh": "SM_ZamiaPalm_grown_0", "top": 0.431, "bottom": 0.0, "radius": 0.358, "tris": [8038, 1722, 973, 4], "materials": ["leaf_ulrtcjsia"]},
+          {"mesh": "SM_ZamiaPalm_grown_1", "top": 0.525, "bottom": 0.0, "radius": 0.833, "tris": [36298, 7907, 4191, 7], "materials": ["leaf_ulrtcjsia"]},
+          {"mesh": "SM_ZamiaPalm_grown_2", "top": 0.616, "bottom": 0.0, "radius": 0.554, "tris": [18219, 4009, 2128, 6], "materials": ["leaf_ulrtcjsia"]}],
+        "old": [
+          {"mesh": "SM_ZamiaPalm_old_0", "top": 0.699, "bottom": 0.0, "radius": 0.849, "tris": [52157, 11589, 5779, 9], "materials": ["leaf_ulrtcjsia"]}],
+        "dying": [
+          {"mesh": "SM_ZamiaPalm_dying_0", "top": 0.525, "bottom": 0.0, "radius": 0.833, "tris": [36298, 7907, 4191, 7], "materials": ["leaf_ulrtcjsia_dying"]},
+          {"mesh": "SM_ZamiaPalm_dying_1", "top": 0.616, "bottom": 0.0, "radius": 0.554, "tris": [18219, 4009, 2128, 6], "materials": ["leaf_ulrtcjsia_dying"]}],
+        "dead": [
+          {"mesh": "SM_ZamiaPalm_dead_0", "top": 0.431, "bottom": 0.0, "radius": 0.358, "tris": [8038, 1722, 973, 4], "materials": ["leaf_ulrtcjsia_dead"]},
+          {"mesh": "SM_ZamiaPalm_dead_1", "top": 0.525, "bottom": 0.0, "radius": 0.833, "tris": [36298, 7907, 4191, 7], "materials": ["leaf_ulrtcjsia_dead"]}]}}
+  }
+ }
+]

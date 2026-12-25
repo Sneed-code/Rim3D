@@ -1,10 +1,13 @@
 #include "OverseerSubsystem.h"
+
+#include "GameClock.h"
 #include "AnimalGizmos.h"
 #include "BuildIntoBar.h"
 
 #include "HudIcons.h"
 #include "ItemIconTile.h"
 #include "ItemTooltip.h"
+#include "JobTitleText.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -27,6 +30,8 @@
 
 #include "BuildingSubsystem.h"
 #include "FacilityPanel.h"
+#include "FilmSubsystem.h"
+#include "FlyModeSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerPawn.h"
@@ -155,7 +160,7 @@ namespace
 				}
 				if (!Name.empty())
 				{
-					return Name;
+					return Name + TCHAR_TO_UTF8(*JobTitleText::After(*Sim, View.id));
 				}
 			}
 		}
@@ -215,7 +220,7 @@ AOverseerPawn* UOverseerSubsystem::GetOverseerPawn() const
 
 bool UOverseerSubsystem::IsOverseerActive() const
 {
-	return (bActive || bUiOverDirect) && IsValid(Pawn.Get());
+	return (bActive || bUiOverDirect) && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UOverseerSubsystem::IsUiOverDirectView() const
@@ -225,7 +230,7 @@ bool UOverseerSubsystem::IsUiOverDirectView() const
 
 bool UOverseerSubsystem::IsOverseerCamera() const
 {
-	return bActive && IsValid(Pawn.Get());
+	return bActive && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UOverseerSubsystem::MakeCameraPawn()
@@ -453,7 +458,7 @@ void UOverseerSubsystem::FindThingsInBox(const FVector2D& A, const FVector2D& B,
 	TArray<FBoxHit> Hits;
 	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
 	{
-		if (View.level > TopLevel)
+		if (!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel))
 		{
 			continue;
 		}
@@ -609,7 +614,7 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 	}
 	// A double click on a thing: every thing of its kind on screen (sneed 2026-12-05). The second click doesn't go round
 	// what is at the spot.
-	const double NowSeconds = FPlatformTime::Seconds();
+	const double NowSeconds = GameClock::Seconds();
 	// Presses in the same frame (scripted clicks going round a spot) are no double click: a real one spans frames.
 	const bool bDouble = LastPressSeconds >= 0.0 && NowSeconds - LastPressSeconds < 0.4 && GFrameCounter > LastPressFrame &&
 		FVector2D::Distance(Screen, LastPressScreen) < 10.0 && Selection.Kind == ESimPickKind::Thing;
@@ -651,7 +656,7 @@ bool UOverseerSubsystem::SelectSameKindOnScreen(colony::Entity Thing)
 	Found.Add(Thing);
 	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
 	{
-		if (View.id == Thing || View.def != Clicked->def || View.level > TopLevel || IsPlan(View) != IsPlan(*Clicked) || View.dead != Clicked->dead ||
+		if (View.id == Thing || View.def != Clicked->def || !ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || IsPlan(View) != IsPlan(*Clicked) || View.dead != Clicked->dead ||
 			(View.category == colony::ThingCategory::Pawn && View.faction != Clicked->faction))
 		{
 			continue;
@@ -1284,6 +1289,13 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 						const FTCHARToUTF8 Utf8(*Overlay);
 						ImGui::ProgressBar(static_cast<float>(View->hitPoints) / static_cast<float>(View->maxHitPoints), ImVec2(-1.0f, 0.0f), Utf8.Get());
 					}
+					if (!View->clusterNote.empty() && !View->dead)
+					{
+						// What this piece of a Remnant cluster does to the colony, and whether it is awake.
+						ImGui::PushTextWrapPos(0.0f);
+						ColonyHud::TextColored(ColonyHud::TextDim(), FString(UTF8_TO_TCHAR(View->clusterNote.c_str())));
+						ImGui::PopTextWrapPos();
+					}
 					switch (View->category)
 					{
 						case colony::ThingCategory::Pawn:
@@ -1459,6 +1471,7 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 			ImGui::TextUnformatted("middle-drag orbit   click select");
 			ImGui::TextUnformatted("F centre   Home reset   Esc deselect");
 			ImGui::TextUnformatted("Page Up / Page Down level above / below");
+			ImGui::TextUnformatted("Z / X raise / sink the view");
 			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s take control of the selected colonist"), *Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode))));
 			ImGui::TextUnformatted("R draft colonist / turn building   right click order");
 		}

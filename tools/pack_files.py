@@ -52,10 +52,13 @@ def scriptWords(root, ref, steps):
     return out
 
 
-def models(prep, codex):
-    """[(entry, what is missing)] of codex_art.json's table, by the same rules as tools/codex_prep.py."""
+def models(prep, codex, text=""):
+    """[(entry, what is missing)] of codex_art.json's table, by the same rules as tools/codex_prep.py. A model whose finished
+    game mesh is on assets/pc_files.txt (`text`) came without a source model: codex_prep.py goes on, listed() looks for it."""
     out = []
     for name, entry in sorted(prep.items()):
+        if f"\tassets/raw/codex/{name}/{name}_Game.fbx\t" in text:
+            continue
         folder = codex / (name if entry.get("kind") == "fx" else entry.get("from", name))
         if entry.get("kind") == "fx":
             if not any(folder.glob("*_Flipbook.png")):
@@ -69,7 +72,7 @@ def models(prep, codex):
 
 def rawFolders(steps, root, codex):
     """[(step, folder)] read but not there, leaving out what another step makes (a model's game files, exports)."""
-    made = [m.replace("\\", "/").rstrip("/") for s in steps for m in s.get("makes", [])]
+    made = [m.replace("\\", "/").rstrip("/") for s in steps for m in s.get("makes", []) + s.get("cacheDirs", [])]
     out = []
     for step in steps:
         given = [w.split("=", 1)[-1] for c in step.get("run", []) for args in c.values() if isinstance(args, list) for w in args]
@@ -77,7 +80,7 @@ def rawFolders(steps, root, codex):
         for rel in dict.fromkeys(reads):
             if rel.startswith(("assets/raw/codex", "game/")):
                 continue  # made by the steps before it, or part of the game folder's own Content
-            if any(m == rel or m.startswith(rel + "/") for m in made):
+            if any(m == rel or m.startswith(rel + "/") or rel.startswith(m + "/") for m in made):
                 continue
             place = codex / rel[len("{codex}"):].strip("/") if rel.startswith("{codex}") else root / rel
             if not place.exists() or (place.is_dir() and not any(place.iterdir())):
@@ -146,17 +149,17 @@ def main(argv=None):
         return 1
     steps = json.loads(show(clone, a.ref, "tools/art_steps.json"))["steps"]
     words = scriptWords(clone, a.ref, steps)
-    for name, what in models(json.loads(show(clone, a.ref, "assets/codex_art.json"))["prep"], codex):
+    text = ""
+    for path, form in (("assets/pc_files.txt", str), ("data/city/district_files.json", district)):
+        r = git(clone, "show", f"{a.ref}:{path}")  # older branches have neither
+        text += form(r.stdout) if r.returncode == 0 else ""
+    for name, what in models(json.loads(show(clone, a.ref, "assets/codex_art.json"))["prep"], codex, text):
         by = [f for f, w in sorted(words.items()) if what.split("/")[0] in w]  # one of them writes it
         missing += not by
         print(f"{'made by ' + ', '.join(by[:3]) if by else 'MISSING'}: {what} ({name})")
     for step, rel in rawFolders(steps, root, codex):
         missing += 1
         print(f"MISSING: {rel} (art step {step})")
-    text = ""
-    for path, form in (("assets/pc_files.txt", str), ("data/city/district_files.json", district)):
-        r = git(clone, "show", f"{a.ref}:{path}")  # older branches have neither
-        text += form(r.stdout) if r.returncode == 0 else ""
     bad = listed(text, codex, [root, Path(a.play or a.root)])
     missing += len(bad)
     most = len(bad) if a.all else 40

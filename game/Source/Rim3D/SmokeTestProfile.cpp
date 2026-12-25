@@ -8,11 +8,13 @@
 #include "HAL/IConsoleManager.h"
 
 #include "CharacterProfileSubsystem.h"
+#include "DarkSightSubsystem.h"
 #include "ColonyHudSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "TalentMovesSubsystem.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -36,6 +38,7 @@ namespace
 		int64 SecondsAtOpen = 0;
 		bool bCursor = false;
 		bool bKeysHeld = false;
+		bool bMovePending = false;
 	};
 }
 
@@ -93,7 +96,7 @@ void USmokeTestSubsystem::BuildProfilePhases()
 		{
 			B->Submit(colony::SpawnThingCommand{Def, Here, std::string(Def) == "Steel" ? 25 : 1});
 		}
-		B->Submit(colony::AddTalentXpCommand{State->Me, 260});  // two levels and a bit
+		B->Submit(colony::AddTalentXpCommand{State->Me, 1000});  // ten levels
 		B->StepOnce();
 		// Learned nothing yet (sneed 2026-12-15): every skill at 0.
 		if (const colony::Colonist* Colonist = B->GetSim()->colonistOf(State->Me))
@@ -162,7 +165,19 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			}
 			else if (Page == ECharacterPage::Talents)
 			{
-				Screen->BuyTalent(TEXT("SteadyAim"));
+				for (const TCHAR* Talent : {TEXT("SteadyAim"), TEXT("SteadyAim"), TEXT("SteadyAim"), TEXT("Overclock"), TEXT("DarkVision")})
+				{
+					Screen->BuyTalent(Talent);
+				}
+			}
+			else if (Page == ECharacterPage::Persona)
+			{
+				colony::QuestCommand Found;
+				Found.action = "givePersona";
+				Found.kind = "ShipPersona";
+				B->Submit(Found);
+				B->StepOnce();
+				Screen->AskPersona(TEXT("what"));
 			}
 			Screen->OpenPage(Page);
 			if (Page == ECharacterPage::Workshop)
@@ -247,6 +262,15 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			{
 				Fail(FString::Printf(TEXT("profile_skills: %d skills drawn, not 12"), Seen.SkillCards));
 			}
+			else if (Page == ECharacterPage::Persona)
+			{
+				PhaseNumbers.Add(TEXT("personaTopics"), Seen.PersonaTopics);
+				PhaseNumbers.Add(TEXT("personaLines"), Seen.PersonaLines);
+				if (Seen.PersonaTopics < 4 || Seen.PersonaLines != 2)
+				{
+					Fail(FString::Printf(TEXT("profile_persona: %d things to ask and %d said, not its greeting and one answer"), Seen.PersonaTopics, Seen.PersonaLines));
+				}
+			}
 			else if (Page == ECharacterPage::Talents)
 			{
 				const int32 Talents = static_cast<int32>(B->GetSim()->talents().talents().size());
@@ -254,9 +278,10 @@ void USmokeTestSubsystem::BuildProfilePhases()
 				{
 					Fail(FString::Printf(TEXT("profile_talents: %d talents drawn of %d"), Seen.TalentCards, Talents));
 				}
-				if (B->GetSim()->talents().rank(State->Me, "SteadyAim") != 1)
+				if (B->GetSim()->talents().rank(State->Me, "SteadyAim") != 3 || B->GetSim()->talents().rank(State->Me, "Overclock") != 1)
 				{
-					Fail(TEXT("profile_talents: Steady Aim was not learned with a free point"));
+					Fail(FString::Printf(TEXT("profile_talents: learned Steady Aim %d (3 bought) and Overclock %d (1 bought)"),
+						B->GetSim()->talents().rank(State->Me, "SteadyAim"), B->GetSim()->talents().rank(State->Me, "Overclock")));
 				}
 			}
 		};
@@ -277,7 +302,7 @@ void USmokeTestSubsystem::BuildProfilePhases()
 		// Only the few single steps that applied the clicks may have passed while it was open.
 		const int64 Passed = Bridge()->GetSim()->time().seconds - State->SecondsAtOpen;
 		PhaseNumbers.Add(TEXT("secondsWhileOpen"), static_cast<double>(Passed));
-		if (Passed > 12)
+		if (Passed > 15)
 		{
 			Fail(FString::Printf(TEXT("profile_close: %lld game seconds passed while the profile was open"), Passed));
 		}
@@ -286,6 +311,20 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			Fail(FString::Printf(TEXT("profile_close: the profile did not take the mouse (cursor %d, keys held %d)"), State->bCursor ? 1 : 0, State->bKeysHeld ? 1 : 0));
 		}
 		GetWorld()->GetSubsystem<UColonyHudSubsystem>()->CloseTabs();
+		State->bMovePending = true;
+	};
+	Close.OnFrame = [=, this]()
+	{
+		// Back on foot: the move learned on the page is used, once.
+		UTalentMovesSubsystem* Moves = GetWorld()->GetSubsystem<UTalentMovesSubsystem>();
+		if (State->bMovePending && Moves && !Rim3DKeys::AreGameKeysBlocked() && Moves->UseMove(0))
+		{
+			State->bMovePending = false;
+			if (UDarkSightSubsystem* Sight = GetWorld()->GetSubsystem<UDarkSightSubsystem>(); Sight && !Sight->IsNightVisionOn())
+			{
+				Sight->ToggleNightVision();  // the dark vision bought on the page: it must still be on, and faded in, at the end
+			}
+		}
 	};
 	Close.Verify = [=, this]()
 	{
@@ -293,6 +332,21 @@ void USmokeTestSubsystem::BuildProfilePhases()
 		if (Profile()->IsOpen() || (PC && PC->bShowMouseCursor) || Rim3DKeys::AreGameKeysBlocked())
 		{
 			Fail(TEXT("profile_close: the mouse or the walking keys were not given back"));
+		}
+		const UTalentMovesSubsystem* Moves = GetWorld()->GetSubsystem<UTalentMovesSubsystem>();
+		if (!Moves || Moves->GetStats().MovesSeen != 1 || Moves->GetStats().BarFrames == 0)
+		{
+			Fail(FString::Printf(TEXT("profile_close: Overclock went off %d times (1 wanted), the move bar was drawn in %d frames"),
+				Moves ? Moves->GetStats().MovesSeen : 0, Moves ? Moves->GetStats().BarFrames : 0));
+		}
+		UDarkSightSubsystem* Sight = GetWorld()->GetSubsystem<UDarkSightSubsystem>();
+		if (!Sight || !Sight->IsNightVisionOn() || Sight->GetNightVisionStrength() <= 0.0f)
+		{
+			Fail(FString::Printf(TEXT("profile_close: night vision is %s, faded in %.2f"), Sight && Sight->IsNightVisionOn() ? TEXT("on") : TEXT("off"), Sight ? Sight->GetNightVisionStrength() : 0.0f));
+		}
+		else
+		{
+			Sight->ToggleNightVision();
 		}
 		if (Bridge()->GetSpeed() != 1)
 		{

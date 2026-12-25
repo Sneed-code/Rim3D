@@ -56,5 +56,80 @@
     "statFactors": { "debuffFactor": 1.33 } },
   { "defName": "CatEarsTail", "parent": "RaceGeneBase", "label": "cat ears and tail", "category": "Cosmetic",
     "description": "Cat ears, a furred tail and small claws.",
-    "visual": { "catParts": true } }
+    "visual": { "catParts": true } },
+
+  { "defName": "HarpyBody", "parent": "RaceGeneBase", "label": "harpy body", "category": "Cosmetic",
+    "description": "Feathered wings on the back, a bird's scaled shins and taloned feet, and long ears swept back.",
+    "visual": { "harpyParts": true },
+    "flight": {
+      "bodyKg": 60, "glideSpeed": 11, "glideRatio": 9, "stallShare": 0.62, "climb": 3.0, "maxSpeed": 24, "turnLoad": 2.4,
+      "liftKg": 120, "carryKg": 105, "tireSeconds": 75, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 21, "stones": 3,
+      "talons": {"damage": "Cut", "power": 13, "penetration": 0.2}
+    },
+    "eggs": {"thing": "EggHarpy", "everyDays": 5},
+    "ours": ["eggs: sneed 2026-12-24 (docs/design/egg-laying.md)", "flight: a very big soaring bird with a woman's weight (docs/design/flight.md)"] },
+
+  { "defName": "PantherKinBody", "parent": "RaceGeneBase", "label": "panther-kin body", "category": "Cosmetic",
+    "description": "A big cat's head, ears, paws and long tail on a human build, with short fur all over: black, spotted, snow or plain.",
+    "visual": { "kin": "Panther" } },
+
+  { "defName": "WolfKinBody", "parent": "RaceGeneBase", "label": "wolf-kin body", "category": "Cosmetic",
+    "description": "A wolf's head, ears, paws and brush on a human build, with fur all over, thickest on the cheeks, neck and tail.",
+    "visual": { "kin": "Wolf" } },
+
+  { "defName": "FoxKinBody", "parent": "RaceGeneBase", "label": "fox-kin body", "category": "Cosmetic",
+    "description": "A fox's narrow head, tall ears, dark paws and thick white-tipped tail on a human build, with short fur all over.",
+    "visual": { "kin": "Fox" } },
+
+  { "defName": "LizardKinBody", "parent": "RaceGeneBase", "label": "lizard-kin body", "category": "Cosmetic",
+    "description": "A lizard's head or a face close to a human's, slit eyes, claws, horned crest and heavy tail on a human build, with scales all over: broad plates on the back, fine ones on the face and belly.",
+    "visual": { "kin": "Lizard" },
+    "eggs": {"thing": "EggLizardKin", "everyDays": 5},
+    "ours": ["eggs: sneed 2026-12-24 (docs/design/egg-laying.md)"] },
+
+  { "defName": "HollowBones", "parent": "RaceGeneBase", "label": "hollow bones",
+    "description": "Bones light enough to fly on break sooner: 10% fewer hit points and less blood.",
+    "statFactors": { "healthScale": 0.9 },
+    "ours": ["healthScale"] },
+  { "defName": "HeatPits", "parent": "RaceGeneBase", "label": "heat pits",
+    "description": "Pits beside the nostrils feel the warmth of things: works and walks in the dark as well as by day.",
+    "statFactors": { "darknessSlowdown": 0.0 },
+    "ours": ["darknessSlowdown: the drow's dark vision, without their speed at night"] },
+  { "defName": "VenomBlood", "parent": "RaceGeneBase", "label": "venom blood",
+    "description": "Poison and toxic air do half the harm.",
+    "statOffsets": { "toxicResistance": 0.5 },
+    "ours": ["toxicResistance"] },
+  { "defName": "ColdBlood", "parent": "RaceGeneBase", "label": "cold blood",
+    "description": "Feels the cold 10 C sooner than a human.",
+    "statOffsets": { "comfyTemperatureMin": 10 },
+    "ours": ["comfyTemperatureMin"] },
+  { "defName": "BuzzardEyes", "parent": "RaceGeneBase", "label": "buzzard's eyes",
+    "description": "Sees a mouse from the clouds: aims 10% better.",
+    "statFactors": { "shootingAccuracy": 1.1 },
+    "ours": ["shootingAccuracy"] },
+  { "defName": "DayEyes", "parent": "RaceGeneBase", "label": "day eyes",
+    "description": "Made for bright skies: works 10% slower in the dark.",
+    "statFactors": { "darkWorkSpeed": 0.9 },
+    "ours": ["darkWorkSpeed"] },
+
+  { "defName": "SerpentrixBody", "parent": "RaceGeneBase", "label": "Serpentrix body", "category": "Cosmetic",
+    "description": "A giant snake's head, slit eyes, a thick neck, scales all over, a long tail and scaled leather wings, on human legs with ordinary feet.",
+    "visual": { "kin": "Snake", "wings": "Leather" },
+    "flight": {
+      "bodyKg": 72, "glideSpeed": 12.5, "glideRatio": 7.5, "stallShare": 0.60, "climb": 2.7, "maxSpeed": 25, "turnLoad": 2.7,
+      "liftKg": 118, "carryKg": 95, "tireSeconds": 60, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 22, "stones": 3,
+      "arms": {"up": 1.12, "ahead": 0.36}
+    },
+    "eggs": {"thing": "EggSerpentrix", "everyDays": 5},
+    "ours": ["eggs: sneed 2026-12-24 (docs/design/egg-laying.md)", "flight: a harpy's (docs/design/flight.md) on skin instead of feathers: a little faster, turns tighter, glides less far and tires sooner. No talons: a person's feet strike nothing, and it carries people in its arms, 10 kg less than talons hold"] },
+
+  { "defName": "ButeosBody", "parent": "RaceGeneBase", "label": "Buteos body", "category": "Cosmetic",
+    "description": "Broad feathered wings on the back, barred like a buzzard's. Everything else, feet and ears too, is an ordinary woman's.",
+    "visual": { "wings": "Feathers" },
+    "flight": {
+      "bodyKg": 60, "glideSpeed": 11, "glideRatio": 9, "stallShare": 0.62, "climb": 3.0, "maxSpeed": 24, "turnLoad": 2.4,
+      "liftKg": 120, "carryKg": 95, "tireSeconds": 75, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 21, "stones": 3,
+      "arms": {"up": 1.08, "ahead": 0.36}
+    },
+    "ours": ["flight: the harpy's (docs/design/flight.md) without talons; carries people in her arms, 10 kg less than talons hold"] }
 ]

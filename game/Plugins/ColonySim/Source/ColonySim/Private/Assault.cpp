@@ -4,6 +4,7 @@
 #include "ColonySim/Assault.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
@@ -113,7 +114,7 @@ void Sim::refreshAllies() {
         const Relation relation = trade_->relation(faction);
         // Those who came to help are on its side until they are home, unless the colony made enemies of them.
         const bool called = relation != Relation::Hostile &&
-                            (allies_->fighting(faction) || std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end());
+                            (allies_->fighting(faction) || convoys_->beside(faction) || std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end());
         if (called || relation == Relation::Ally) {
             allies.push_back(static_cast<FactionId>(i + 2));  // RaidState: faction id = index + 2
         }
@@ -142,7 +143,7 @@ void Sim::razeSettlement(int tile) {
 void Sim::noteAssaults(OtherMap& map) {
     for (const Event& e : map.sim->events()) {
         if (e.type != EventType::AssaultStarted && e.type != EventType::AssaultLineFell && e.type != EventType::AssaultArrived &&
-            e.type != EventType::AssaultEnded && e.type != EventType::AllyNews) {
+            e.type != EventType::AssaultEnded && e.type != EventType::AllyNews && e.type != EventType::ConvoyNews) {
             continue;
         }
         events_.push_back(e);  // the colony hears how the fight there goes (`amount` the tile)
@@ -172,7 +173,7 @@ void Sim::addAssaultDefenders(const std::vector<Entity>& pawns) {
 
 const Visit* Sim::assaultSettlement() const {
     for (const Visit& v : trade_->state().visits) {
-        if (v.kind == VisitKind::Settlement) {
+        if (v.kind == VisitKind::Settlement && v.range > 0) {  // not its market (range 0, SlaveMarket.cpp)
             return &v;
         }
     }
@@ -195,6 +196,10 @@ bool Sim::assaultCommand(const std::string& action, const std::string& faction, 
         if (trade_->hostile(settlement->faction)) {
             error = "the " + settlement->faction + " are already at war with the colony";
             return false;
+        }
+        if (trade_->neverHostile(settlement->faction)) {
+            trade_->provoke(settlement->faction);  // the people here fight back; their faction can't be an enemy (docs/design/factions.md)
+            return true;
         }
         const float drop = std::min(0.0f, trade_->rules().hostileAtOrBelow - trade_->goodwill(settlement->faction));
         return trade_->adjustGoodwill(settlement->faction, drop, error, "attacked their settlement");
@@ -543,7 +548,7 @@ void Sim::stepAssault() {
 
     if (assault_.phase != AssaultPhase::UnderAttack) {
         // A settlement at war with the colony is under attack as soon as the colony's people stand on its map.
-        if (settlement != nullptr && settlement->phase == VisitPhase::Defending && ableColonists > 0) {
+        if (settlement != nullptr && settlement->phase == VisitPhase::Defending && ableColonists > 0 && !townUnaware(settlement->id)) {
             startAssault(*settlement, rules);
         }
         return;
@@ -586,7 +591,7 @@ void Sim::stepAssault() {
         if (came) {
             const Squad& s = raids_->state().squads.back();
             assault_.squads.insert(std::upper_bound(assault_.squads.begin(), assault_.squads.end(), s.id), s.id);
-            assaultEvent(EventType::AssaultArrived, static_cast<int>(s.members.size()), (a.ally ? "allies: " : "reinforcements: ") + a.faction);
+            assaultEvent(EventType::AssaultArrived, static_cast<int>(s.members.size()) + s.aboard, (a.ally ? "allies: " : "reinforcements: ") + a.faction);
         }
     }
 
@@ -700,7 +705,8 @@ void Sim::stepAssault() {
     }
     const size_t used = assault_.line == kAssaultLines - 1
                             ? pts.size()
-                            : std::min(pts.size(), std::max<size_t>(2, (able.size() + 1) / 2));
+                            : std::min(std::max<size_t>(2, pts.size() - pts.size() / 4),  // however many they are, not the far side
+                                       std::max<size_t>(2, (able.size() + 1) / 2));
     pts.resize(used);
     std::vector<int> load(assault_.points.size(), 0);
     std::vector<AssaultPost> posts;

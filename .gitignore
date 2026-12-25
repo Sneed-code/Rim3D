@@ -57,3 +57,6 @@ assets/makehuman.local.json
 
 # Downloaded third-party models (Fab, Sketchfab, Codex copies): never in Git (public repo).
 assets/raw/
+tools/procgen/*/code/*.o
+tools/procgen/*/code/*_cli
+tools/procgen/*/code/*_tests

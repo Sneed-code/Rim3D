@@ -2,6 +2,7 @@
 // tile at once and home again, can't be hurt, and nobody turns hostile. The commands are GodModeCommand's SafeOn to Travel.
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -13,14 +14,16 @@
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/OtherMaps.h"
-#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/ShipDeck.h"
+#include "ColonySim/Starship.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/TransportPods.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
 
 #include <algorithm>
@@ -41,21 +44,19 @@ bool devMainPawn(const entt::registry& reg, Entity pawn) {
     return colonist != nullptr && (colonist->protagonist || reg.all_of<PlayerControl>(pawn));
 }
 
-// The protagonist standing on this map, or none.
-Entity devProtagonistOn(const Things& things) {
-    for (const auto [pawn, colonist] : things.registry().view<const Colonist>().each()) {
-        if (colonist.protagonist && things.spawned(pawn)) {
-            return pawn;
-        }
-    }
-    return kNoEntity;
-}
-
 }  // namespace
 
+void Sim::guardPawns() {
+    health_->setSafe([this](Entity pawn) {
+        if (dev_.safe && devMainPawn(things_->registry(), pawn)) {
+            return true;
+        }
+        const Aircraft* const flown = aircraft_->ridden(pawn);  // whoever sits on the starship's bridge has its hull round them
+        return flown != nullptr && starship_ && flown->def == starship_->craftDef();
+    });
+}
+
 void Sim::shareDevOptions() {
-    health_->setSafe(dev_.safe ? std::function<bool(Entity)>([this](Entity pawn) { return devMainPawn(things_->registry(), pawn); })
-                               : std::function<bool(Entity)>());
     fighters_->setPeace(dev_.peace);
     raids_->setPeace(dev_.peace);
     defense_->setPeace(dev_.peace);
@@ -63,6 +64,7 @@ void Sim::shareDevOptions() {
     narrator_->setPeace(dev_.peace);
     trade_->setPeace(dev_.peace);
     allies_->setPeace(dev_.peace);
+    convoys_->setPeace(dev_.peace);
 }
 
 void Sim::setDevOptions(bool safe, bool peace) {
@@ -104,70 +106,18 @@ void Sim::stepDevOptions() {
     }
 }
 
-bool Sim::devTravel(int tile, std::string& error) {
-    if (world_ == nullptr || settings_.world.visit) {
-        error = "there is no world map in this game to travel over";
-        return false;
-    }
+Entity Sim::walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error) {
     const int homeTile = world_->startTile();
-    if (tile < 0 || tile >= world_->tileCount()) {
-        error = "no such tile";
-        return false;
-    }
-    if (tile != homeTile && !world_->canVisit(tile)) {
-        error = "there is no ground to stand on there";
-        return false;
-    }
-    // Where the main pawn is.
-    Sim* from = this;
-    int fromTile = homeTile;
-    Entity pawn = devProtagonistOn(*things_);
-    for (OtherMap& m : otherMaps_) {
-        if (pawn == kNoEntity) {
-            pawn = devProtagonistOn(*m.sim->things_);
-            from = m.sim.get();
-            fromTile = m.tile;
-        }
-    }
-    if (pawn == kNoEntity) {
-        error = "your main character isn't standing on any map (dead, or on the road)";
-        return false;
-    }
-    if (tile == fromTile) {
-        error = "you are there already";
-        return false;
-    }
+    const bool home = toTile == homeTile;
+    Sim* const from = fromTile == homeTile ? this : otherMap(fromTile);
+    Sim* const to = home ? this : otherMap(toTile);
     entt::registry& src = from->things_->registry();
-    if (src.get<Health>(pawn).dead) {
-        error = "your main character is dead";
-        return false;
-    }
-    if (from->pawnCarrier_->carrying(pawn) != kNoEntity || src.all_of<HandCarried>(pawn)) {
-        error = "put down who you carry first";
-        return false;
-    }
-    if (from->aircraft_->ridden(pawn) != nullptr) {
-        from->aircraft_->dismount(pawn, error);
-        if (from->aircraft_->ridden(pawn) != nullptr) {
-            error = "land and get out of the machine first";
-            return false;
-        }
-    }
-    const bool home = tile == homeTile;
-    const bool newMap = !home && otherMap(tile) == nullptr;
-    Sim* to = this;
-    if (!home) {
-        OtherMap* made = makeOtherMap(tile, error);
-        if (made == nullptr) {
-            return false;
-        }
-        to = made->sim.get();
-        // Making a map can move the list of them, not the maps themselves: `from` still stands.
-    }
 
     // Off its map: let go, its hands empty, and with it the weapons god mode gave it, so that they can still be taken back.
     const CellPos leaving = cellOf(src.get<Position>(pawn));
-    from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
+    if (src.all_of<PlayerControl>(pawn)) {
+        from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
+    }
     from->jobs_->interrupt(pawn, "travelled away");
     from->jobs_->putDown(pawn);
     std::vector<Entity> roots{pawn};
@@ -194,13 +144,13 @@ bool Sim::devTravel(int tile, std::string& error) {
     std::vector<Entity> moved;
     if (!moveOffMapThings(*from, roots, *to, into, from == this, moved, error)) {
         from->pods_->landHere({pawn}, {}, leaving);
-        return false;
+        return kNoEntity;
     }
     if (from == this) {
         place = pawn;
     }
     if (AwayPawn* away = !home && homeReg.valid(place) ? homeReg.try_get<AwayPawn>(place) : nullptr) {
-        away->tile = tile;
+        away->tile = toTile;
         away->there = moved.front();
     }
     const Entity arrived = moved.front();
@@ -209,23 +159,79 @@ bool Sim::devTravel(int tile, std::string& error) {
         to->godMode_.gifts.push_back(moved[i]);
         std::erase(from->godMode_.gifts, roots[i]);
     }
+    at = to->pods_->landHere({arrived}, {}, spot);
+    return arrived;
+}
 
-    if (home && !godMode_.on) {
-        godModeTakeWeapons();  // given on another map: god mode is off here
+bool Sim::devTravel(int tile, std::string& error) {
+    if (world_ == nullptr || settings_.world.visit) {
+        error = "there is no world map in this game to travel over";
+        return false;
+    }
+    const int homeTile = world_->startTile();
+    if (tile < 0 || tile >= world_->tileCount()) {
+        error = "no such tile";
+        return false;
+    }
+    if (tile != homeTile && !world_->canVisit(tile) && tile != shipDeckTile(*world_, *defs_)) {
+        error = "there is no ground to stand on there";
+        return false;
+    }
+    const Traveller traveller = findTraveller();
+    Sim* const from = traveller.from;
+    const int fromTile = traveller.tile;
+    const Entity pawn = traveller.pawn;
+    if (pawn == kNoEntity) {
+        error = "your main character isn't standing on any map (dead, or on the road)";
+        return false;
+    }
+    if (tile == fromTile) {
+        error = "you are there already";
+        return false;
+    }
+    entt::registry& src = from->things_->registry();
+    if (src.get<Health>(pawn).dead) {
+        error = "your main character is dead";
+        return false;
+    }
+    if (!freeTraveller(traveller, error)) {
+        return false;
+    }
+    const bool home = tile == homeTile;
+    const bool newMap = !home && otherMap(tile) == nullptr;
+    Sim* to = this;
+    if (!home) {
+        OtherMap* made = makeOtherMap(tile, error);
+        if (made == nullptr) {
+            return false;
+        }
+        to = made->sim.get();
+        // Making a map can move the list of them, not the maps themselves: `from` still stands.
     }
 
-    // Down: at home where it left from; at a settlement in the middle of it; elsewhere in the middle of the map.
+    const CellPos leaving = cellOf(src.get<Position>(pawn));
+    // Down: at home where it left from; at a settlement in the middle of it; aboard the ship in its hangar; elsewhere in the middle of the map.
     CellPos spot{-1, -1, 0};
     if (home && dev_.homeX >= 0) {
         spot = CellPos{dev_.homeX, dev_.homeY, 0};
+    } else if (!home && to->shipDeck() != nullptr) {
+        spot = to->shipDeck()->arrival;
     } else if (!home) {
         for (const Visit& visit : to->trade_->state().visits) {
-            if (visit.kind == VisitKind::Settlement) {
+            if (visit.kind == VisitKind::Settlement && visit.range > 0) {
                 spot = visit.spot;
             }
         }
     }
-    const CellPos at = to->pods_->landHere({arrived}, {}, spot);
+    from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
+    CellPos at;
+    const Entity arrived = walkAcross(fromTile, pawn, tile, spot, at, error);
+    if (arrived == kNoEntity) {
+        return false;
+    }
+    if (home && !godMode_.on) {
+        godModeTakeWeapons();  // given on another map: god mode is off here
+    }
     if (dev_.safe) {
         to->health_->makeWell(arrived);
     }
@@ -299,6 +305,7 @@ void Sim::dropDevMaps() {
             used = used || !site.key.empty() || site.claimed;
         }
         if (!used) {
+            wildlife_->mapDropped(entry.tile);
             otherMaps_.erase(map);
         }
     }

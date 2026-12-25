@@ -10,6 +10,7 @@
 #include "ProceduralMeshComponent.h"
 
 #include "LevelsSubsystem.h"
+#include "LooseSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
@@ -210,7 +211,7 @@ namespace
 
 	int64 GhKey(const colony::CellPos& C, int32 Width)
 	{
-		return (static_cast<int64>(C.y) * Width + C.x) * colony::Map::kLevels + C.level;
+		return (static_cast<int64>(C.y) * Width + C.x) * colony::Map::kAllLevels + C.level;
 	}
 
 	/** Whether a glass wall at a cell joins toward a neighbour: another wall, a door, or a glass wall still planned. */
@@ -413,10 +414,10 @@ void UGlassHouseSubsystem::Rebuild()
 	}
 
 	// ---- Walls ----
-	FGhMesh Frame[colony::Map::kLevels];
-	FGhMesh Glass[colony::Map::kLevels];
-	FGhMesh Ghost[colony::Map::kLevels];
-	for (int32 L = 0; L < colony::Map::kLevels; ++L)
+	FGhMesh Frame[colony::Map::kAllLevels];
+	FGhMesh Glass[colony::Map::kAllLevels];
+	FGhMesh Ghost[colony::Map::kAllLevels];
+	for (int32 L = 0; L < colony::Map::kAllLevels; ++L)
 	{
 		Glass[L].Color = GhGlassFallback;
 		Ghost[L].Color = FColor(80, 140, 255);
@@ -424,7 +425,7 @@ void UGlassHouseSubsystem::Rebuild()
 	WallsDrawn = 0;
 	for (const colony::ThingView* View : Walls)
 	{
-		const int32 L = FMath::Clamp(View->level, 0, colony::Map::kLevels - 1);
+		const int32 L = FMath::Clamp(View->level, 0, colony::Map::kAllLevels - 1);
 		const colony::CellPos Cell{FMath::FloorToInt32(View->x), FMath::FloorToInt32(View->y), L};
 		const FVector Centre((Cell.x + 0.5) * 100.0, (Cell.y + 0.5) * 100.0, 0.0);
 		const double Z0 = View->z * 100.0;
@@ -539,11 +540,11 @@ void UGlassHouseSubsystem::Rebuild()
 			Glass[L].Slab(A, B, GhGlass * 100.0, G0, Top);
 		}
 	}
-	while (LevelMeshes.Num() < colony::Map::kLevels)
+	while (LevelMeshes.Num() < colony::Map::kAllLevels)
 	{
 		LevelMeshes.Add(NewMesh(true));
 	}
-	for (int32 L = 0; L < colony::Map::kLevels; ++L)
+	for (int32 L = 0; L < colony::Map::kAllLevels; ++L)
 	{
 		GhApply(LevelMeshes[L], 0, Frame[L], FrameMaterial, true);
 		GhApply(LevelMeshes[L], 1, Glass[L], GlassMaterial ? GlassMaterial.Get() : FrameMaterial.Get(), true);
@@ -564,7 +565,7 @@ void UGlassHouseSubsystem::Rebuild()
 		const double Y0 = R.minY - 0.5;
 		const int32 NX = FMath::Max(1, FMath::RoundToInt32((R.sizeX + 1) / GhRoofStep));
 		const int32 NY = FMath::Max(1, FMath::RoundToInt32((R.sizeY + 1) / GhRoofStep));
-		const double Ground = Map.heightAt(static_cast<float>(House.anchor.x) + 0.5f, static_cast<float>(House.anchor.y) + 0.5f, 0);
+		const double Ground = Map.heightAt(static_cast<float>(House.anchor.x) + 0.5f, static_cast<float>(House.anchor.y) + 0.5f, colony::Map::footLevel(House.anchor.level));
 		const double ZTop = (Ground + House.storeys * GhStoreyM) * 100.0;
 		const auto P = [&](int32 I, int32 J, double Lift)
 		{
@@ -679,7 +680,7 @@ void UGlassHouseSubsystem::Rebuild()
 		}
 		GhApply(Mesh, 0, Ribs, FrameMaterial, false);
 		GhApply(Mesh, 1, RoofGlass, GlassMaterial ? GlassMaterial.Get() : FrameMaterial.Get(), false);
-		RoofLevels[Used] = FMath::Clamp(House.storeys - 1, 0, colony::Map::kLevels - 1);
+		RoofLevels[Used] = House.anchor.level == colony::Map::kSkyLevel ? colony::Map::kSkyLevel : FMath::Clamp(House.storeys - 1, 0, colony::Map::kLevels - 1);
 		++Used;
 		++RoofsDrawn;
 	}
@@ -767,14 +768,14 @@ void UGlassHouseSubsystem::ApplyVisibility(bool bForce)
 	{
 		if (LevelMeshes[L])
 		{
-			LevelMeshes[L]->SetVisibility(L <= Top);
+			LevelMeshes[L]->SetVisibility(ULevelsSubsystem::IsLevelUnderCut(L, Top));
 		}
 	}
 	for (int32 I = 0; I < RoofMeshes.Num(); ++I)
 	{
 		if (RoofMeshes[I])
 		{
-			RoofMeshes[I]->SetVisibility(bRoofs && RoofLevels[I] <= Top);
+			RoofMeshes[I]->SetVisibility(bRoofs && ULevelsSubsystem::IsLevelUnderCut(RoofLevels[I], Top));
 		}
 	}
 }
@@ -878,6 +879,10 @@ void UGlassHouseSubsystem::SpawnShards(const colony::Event& Event)
 		const FVector Velocity = Normal * Speed + Along * GhRange(Rand, -120.0, 120.0) + FVector(0.0, 0.0, GhRange(Rand, -40.0, 150.0));
 		Piece->SetPhysicsLinearVelocity(Velocity);
 		Piece->SetPhysicsAngularVelocityInDegrees(FVector(GhRange(Rand, -720.0, 720.0), GhRange(Rand, -720.0, 720.0), GhRange(Rand, -360.0, 360.0)));
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			Loose->TakePart(Piece, colony::loose::Kind::Glass);
+		}
 		FShard Shard;
 		Shard.Mesh = Piece;
 		Shard.Life = static_cast<float>(GhRange(Rand, 18.0, 30.0));

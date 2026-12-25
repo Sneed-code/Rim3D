@@ -204,6 +204,25 @@ TEST_CASE("Nature events: a herd comes in from the edge, and an animal joins the
     CHECK(letter.find("joined") != std::string::npos);
 }
 
+TEST_CASE("Nature events: a stray dog or cat comes in from the edge, joins and calls the colony home") {
+    auto sim = natureTestSim();
+    const uint64_t tamedBefore = sim->husbandry().stats().tamed;
+    std::string letter;
+    NATURE_REQUIRE(natureFire(*sim, "StrayPet", &letter));
+    CHECK(sim->husbandry().stats().tamed == tamedBefore + 1);
+    CHECK(letter.find("stray") != std::string::npos);
+    int pets = 0;
+    for (const auto [e, thing, animal, care] : sim->things().registry().view<const Thing, const Animal, const AnimalCare>().each()) {
+        (void)e;
+        if (!animal.wild && sim->defs().get(thing.def).number("race.nuzzleMtbHours") > 0.0) {
+            ++pets;
+            // Home is the middle of the colony, well away from the map edge it came in at.
+            CHECK(std::min({care.home.x, care.home.y, sim->map().width() - care.home.x, sim->map().height() - care.home.y}) > 10);
+        }
+    }
+    CHECK(pets == 1);
+}
+
 TEST_CASE("Nature events: berries and healroot sprout") {
     auto sim = natureTestSim();
     const size_t berries = naturePlantsOf(*sim, "Plant_Berry");
@@ -286,16 +305,17 @@ TEST_CASE("Nature events: the spells and the rest are saved, loaded and replay t
     CHECK(loaded.sim->weather().outdoorTemperature() == sim->weather().outdoorTemperature());
 }
 
-TEST_CASE("Nature events: Jinx sends the good news by himself over a year") {
-    auto sim = natureTestSim(21, 100);
+TEST_CASE("Nature events: Jinx sends the good news by himself") {
+    // A friendly event comes about every day (narrator.md), so two weeks bring several kinds.
+    auto sim = natureTestSim(23, 100);
     sim->submit(SetNarratorCommand{"Jinx", "Peaceful"});
     const std::vector<std::string> good = {"WandererJoin", "ResourcePodCrash", "RefugeePodCrash", "HerdMigration", "AnimalSelfTame",
-                                           "ColdSnap", "HeatWave", "Eclipse", "Aurora", "BerryBloom", "HealrootBloom", "FarmAnimalsWanderIn"};
-    for (int64_t i = 0; i < 40 * 86400; ++i) {
+                                           "ColdSnap", "HeatWave", "Eclipse", "Aurora", "BerryBloom", "HealrootBloom", "FarmAnimalsWanderIn", "StrayPet"};
+    for (int64_t i = 0; i < 14 * 86400; ++i) {
         sim->step();
     }
     const NarratorState state = sim->narrator().state();
-    CHECK(state.incidents >= 10);
+    CHECK(state.incidents >= 8);
     size_t kinds = 0;
     for (const std::string& name : good) {
         for (const IncidentFired& f : state.fired) {

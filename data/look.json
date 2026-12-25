@@ -170,7 +170,7 @@
   },
 
   "groundCover": {
-    "_about": "Cosmetic ground cover (task L2, docs/design/terrain.md): low leafy tufts and dead leaves on open fertile soil, never sim plants. Each cell tries perCell times; a try succeeds with chancePoor at minFertility up to chanceRich on rich soil (fertility 1.4), times underPlants where a sim plant grows, times the Terrain.GroundCover console value. Meshes are scaled to fitHeight metres; drawn out to cullDistance metres; leaves move in the wind out to windDistance metres.",
+    "_about": "Cosmetic ground cover (task L2, docs/design/terrain.md): low leafy tufts and dead leaves on open fertile soil, never sim plants. Each cell tries perCell times; a try succeeds with chancePoor at minFertility up to chanceRich on rich soil (fertility 1.4), times underPlants where a sim plant grows, times the Terrain.GroundCover console value. Meshes are scaled to fitHeight metres; drawn out to cullDistance metres; leaves move in the wind out to windDistance metres. libraryShare of the tufts come from the plant library instead (its draws GroundCoverOpen and GroundCoverShade, by the spot); edgeChance is how often a cell half in shade, a forest's edge, gets a young shrub, fern or sapling (GroundCoverEdge), all under 1.3 m and looks only.",
     "meshes": [
       "/Game/Megascans/3D_Plants/GroundCover/SM_GroundCover_01.SM_GroundCover_01",
       "/Game/Megascans/3D_Plants/GroundCover/SM_GroundCover_03.SM_GroundCover_03",
@@ -184,8 +184,10 @@
     ],
     "fitHeight": 0.35,
     "jitter": 0.3,
-    "cullDistance": 45,
-    "windDistance": 25,
+    "cullDistance": 60,
+    "windDistance": 45,
+    "libraryShare": 0.7,
+    "edgeChance": 0.3,
     "minFertility": 0.5,
     "chancePoor": 0.4,
     "chanceRich": 0.95,

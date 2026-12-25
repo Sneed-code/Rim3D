@@ -79,7 +79,7 @@ namespace
 			TEXT("Build a research bench (Production), then pick a project in the Research tab. Projects unlock new buildings, weapons and crops."),
 			[](const FHudLessonContext& C) { return C.Day >= 1; }},
 		{TEXT("trade"), TEXT("Traders and visitors"),
-			TEXT("A visit is here. Traders buy and sell for silver: the trade strip at the top lists them. Gifts raise a faction's goodwill (Factions)."),
+			TEXT("A visit is here. Traders buy and sell for silver: the trade strip at the top lists them. Gifts raise a faction's reputation (Factions)."),
 			[](const FHudLessonContext& C) { return C.bVisitors; }},
 		{TEXT("prisoners"), TEXT("Prisoners"),
 			TEXT("Mark a bed for prisoners, and wardens carry downed enemies to it. The Prisoners window (Assign tab) says whether to recruit, enslave or release them."),

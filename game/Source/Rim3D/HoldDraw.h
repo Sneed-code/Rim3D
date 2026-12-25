@@ -142,7 +142,7 @@ namespace HoldDraw
 	 *  body's pose), the other hand after it on its grip. Alphas 0 let the hands go. Shape (the weapon's own frame,
 	 *  before its size; WeaponShape) is given to the solver so both elbows swing round the weapon, not through it. */
 	void ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
-					 float OffAlpha, const FMakeHumanShape* Shape = nullptr, const FVector* OffElbowWorld = nullptr);
+					 float OffAlpha, const FMakeHumanShape* Shape = nullptr, const FVector* OffElbowWorld = nullptr, float TuckWeight = 0.0f);
 
 	/**
 	 * A weapon model's shape as round-ended tubes in its own frame (cm, before its size), for keeping arms out of it

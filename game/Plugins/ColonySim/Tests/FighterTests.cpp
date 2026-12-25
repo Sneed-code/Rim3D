@@ -661,7 +661,7 @@ TEST_CASE("Fighters: over a low crest a fighter shoots from where its shots clea
     // shot goes from the lower muzzle to the chest and into the ground.
     auto sim = fightTestSim();
     for (int x = 0; x < sim->map().width(); ++x) {
-        sim->editMap().setGroundHeight(CellPos{x, 45, 0}, 1.03f);
+        sim->editMap().setGroundHeight(CellPos{x, 45, 0}, 1.545f);  // the smooth ground makes it a crest of 1.03 m
     }
     const Entity fighter = fightTestPawn(*sim, 40, 40, "Gun_BoltActionRifle");
     const Entity enemy = fightTestPawn(*sim, 40, 72, "Gun_Revolver");  // out of its own range: it walks in
@@ -677,6 +677,11 @@ TEST_CASE("Fighters: over a low crest a fighter shoots from where its shots clea
     for (int i = 0; i < 1500; ++i) {
         fightTestHeal(*sim, fighter);
         fightTestHeal(*sim, enemy);
+        // Neither ever reloads: the other would rush it across the crest meanwhile (reloading.md).
+        for (const Entity e : {fighter, enemy}) {
+            const Entity gun = sim->things().registry().get<Gear>(e).weapon;
+            sim->things().registry().emplace_or_replace<Magazine>(gun, Magazine{sim->combat().magazineSize(e)});
+        }
         sim->step();
         const Fighter& f = fightTestFighter(*sim, fighter);
         if (f.canFire && f.target == enemy) {
@@ -804,6 +809,10 @@ TEST_CASE("Fighters: a fighter whose shots go into a crest in front of a crouche
     auto sim = fightTestSim();
     for (int x = 39; x <= 41; ++x) {  // a short rise: from a few metres to the side the shots clear it
         sim->editMap().setGroundHeight(CellPos{x, 52, 0}, 0.85f);
+    }
+    for (int x = 38; x <= 41; ++x) {  // dug earth with sharp edges: over a smooth rise most shots clear it anyway
+        sim->editMap().setFirm(CellPos{x, 51, 0}, Map::kFirmWorks, true);
+        sim->editMap().setFirm(CellPos{x, 52, 0}, Map::kFirmWorks, true);
     }
     const Entity fighter = fightTestPawn(*sim, 40, 34, "Gun_BoltActionRifle");
     const Entity enemy = fightTestPawn(*sim, 40, 54);  // unarmed, kept crouched where it is: 1.5 m behind the crest

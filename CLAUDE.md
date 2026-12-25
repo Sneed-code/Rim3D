@@ -27,7 +27,11 @@ expansions. The owner, sneed, does not program: Claude does all the work, sneed 
    `data/tuning.json` multipliers.
 6. **Deterministic sim.** All randomness through `colony::Rng`. Same seed plus same commands gives
    the same game.
-7. **Keep this file under 150 lines.** Put detail in `docs/`.
+7. **No plain materials (sneed's rule).** Everything drawn, down to bolts, has real grain, bumps and slight variation. Clean
+   and dirty are separate: clean things stay clean but rich in detail, dirt needs a cause. Run
+   `python3 tools/check_surfaces.py <model>`, `check_edges.py` and `check_doubles.py` on every new model (`docs/design/micro-surfaces.md`).
+8. **No clipping, by rule, never by hand** (`docs/design/no-clipping.md`): new clips must pass `tools/clipping/check.py`.
+9. **Keep this file under 150 lines.** Put detail in `docs/`.
 
 ## Layout
 
@@ -69,6 +73,8 @@ Unreal-side code compiles only on sneed's PC, through a Remote Control session.
   (prefix them, e.g. `mapGen...`). Don't name anything `check`, `verify`, `ensure` or `TEXT`.
 - Every sim change comes with doctest tests in `Tests/`. Behaviour across many steps gets a
   scenario test or a `simrun` check.
+- **No-pop rule** (sneed 2026-12-14): bodies never reset or pop. Every smoke test fails if the controlled colonist's body
+  jumps in a frame; any new move or transition gets a smoke phase (docs/design/body-motion.md "The no-pop rule").
 - Unreal-side code follows Unreal style (`F`/`U`/`A` prefixes, `PascalCase`).
 
 ## Workflow

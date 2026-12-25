@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <array>
 #include <functional>
 #include <vector>
 
@@ -178,6 +179,13 @@ public:
     // `fromM` metres beyond the map's middle, landing at (x, y) on level 0. Returns the shell, kNoEntity if it can't.
     Entity launchFromAfar(DefId projectile, float x, float y, float bearing, float fromM, Rng& rng);
 
+    // A gun that works by itself (`artillery.machine`, a Remnant cluster's mortar) fires one shell at (x, y) now. False when
+    // that is nearer than it can fire, out of range, or it is roofed over or shut down.
+    bool fireMachine(Entity building, float x, float y, Rng& rng);
+    // Whether a shield in the sky stops a shell on its way from one point to the next (Sim::shieldStops), and where (0 to 1).
+    using SkyShield = std::function<bool(const std::array<float, 3>& from, const std::array<float, 3>& to, Entity launcher, DefId shell, float& t)>;
+    void setSkyShield(SkyShield test) { skyShield_ = std::move(test); }
+
     // One step: crews are checked, manned artillery aims and fires, shells fly and land.
     void step(Rng& rng);
 
@@ -193,6 +201,7 @@ public:
     void setRoofCover(RoofCover cover) { roofCover_ = std::move(cover); }
 
 private:
+    SkyShield skyShield_;
     Things& things_;
     Map& map_;
     CombatSystem& combat_;

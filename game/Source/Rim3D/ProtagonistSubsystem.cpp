@@ -21,9 +21,12 @@
 #include "ColonyHudStyle.h"
 
 #include "ColonyHudSubsystem.h"
+#include "ConvoySubsystem.h"
 #include "DebugScenes.h"
 #include "AircraftSubsystem.h"
 #include "FightSubsystem.h"
+#include "FilmSubsystem.h"
+#include "FlyModeSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -32,7 +35,9 @@
 #include "ProtagonistPawn.h"
 #include "SimPicking.h"
 #include "PowersPanelSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
 
@@ -197,6 +202,11 @@ AProtagonistPawn* UProtagonistSubsystem::GetBody() const
 }
 
 bool UProtagonistSubsystem::IsDirectMode() const
+{
+	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
+}
+
+bool UProtagonistSubsystem::HasBodyInHand() const
 {
 	return bDirect && IsValid(Body.Get());
 }
@@ -469,6 +479,13 @@ void UProtagonistSubsystem::OnBeforeStep()
 		--UnstuckSkipMoves;
 		return;
 	}
+	// Under a glider: the keys steer it (UGliderSubsystem sends that), nothing here moves the body.
+	if (const colony::ThingView* Flyer = Bridge->GetCurrentSnapshot().find(Controlled); Flyer && Flyer->gliding.on)
+	{
+		(void)Body->TakeJumpRequest();
+		(void)Body->TakePushIntent();
+		return;
+	}
 	// A jump pack burst asked for in the air (T again, docs/design/aircraft.md).
 	FVector2D JetTo;
 	if (Body->TakeJetRequest(JetTo))
@@ -479,8 +496,20 @@ void UProtagonistSubsystem::OnBeforeStep()
 	// sprint key boosts; the mouse only looks round until right mouse is held, which steers the nose to the view and
 	// tips it up or down with it (that is the aim); let go, it levels out and keeps the heading. Left mouse: its minigun
 	// along the nose (the crosshair is drawn on that line).
-	if (const colony::ThingView* Rider = Bridge->GetCurrentSnapshot().find(Controlled); Rider && Rider->riding != 0)
+	if (const colony::ThingView* Rider = Bridge->GetCurrentSnapshot().find(Controlled); Rider && RideDraw::Rides(*Rider))
 	{
+		// No jump or push kept for when it gets off. On a horse W is the way the view looks and the horse comes round to it;
+		// in a machine it is along the nose.
+		(void)Body->TakeJumpRequest();
+		float RiderCharge = 0.0f;
+		FVector2D RiderWay = FVector2D::ZeroVector;
+		float RiderSpeed = 0.0f;
+		(void)Body->TakeLeapRequest(RiderCharge, RiderWay, RiderSpeed);
+		(void)Body->TakePushIntent();
+		if (Rider->riding != 0 && Rider->rideSeat > 0)
+		{
+			return;  // riding along: someone else drives (riding.md)
+		}
 		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 		colony::PilotCommand Pilot;
 		Pilot.pawn = Controlled;
@@ -508,9 +537,23 @@ void UProtagonistSubsystem::OnBeforeStep()
 			Pilot.up = (IsDown(PC, ERim3DAction::FlyUp) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::FlyDown) ? 1.0f : 0.0f);
 			Pilot.boost = IsDown(PC, ERim3DAction::Sprint);
 			Pilot.fire = IsDown(PC, ERim3DAction::Attack);
-			Pilot.steer = IsDown(PC, ERim3DAction::AimBlock);
+			// Where the rider shoots its own gun, right mouse aims that instead.
+			Pilot.steer = IsDown(PC, ERim3DAction::AimBlock) && !RideDraw::HasGunUp(*GetWorld(), *Bridge, *Rider);
 			Pilot.steerYaw = FMath::DegreesToRadians(Body->GetYaw());
 			Pilot.steerPitch = Body->GetPitch();
+			// The starship's pilot guns fire at what the crosshair is on (docs/design/starship.md).
+			if (const UStarshipSubsystem* Starship = GetWorld()->GetSubsystem<UStarshipSubsystem>())
+			{
+				FVector Middle;
+				FVector Aim;
+				if (Starship->GetPilotView(Controlled, Middle) && Starship->GetPilotAim(Body->GetViewLocation(), Body->GetViewDirection(), Aim))
+				{
+					Pilot.hasAim = true;
+					Pilot.aimX = static_cast<float>(Aim.X);
+					Pilot.aimY = static_cast<float>(Aim.Y);
+					Pilot.aimZ = static_cast<float>(Aim.Z);
+				}
+			}
 		}
 		Bridge->Submit(Pilot);
 		++MovesSent;
@@ -534,6 +577,14 @@ void UProtagonistSubsystem::OnBeforeStep()
 	if (Body->TakeJumpRequest())
 	{
 		Bridge->Submit(colony::JumpCommand{Controlled});
+	}
+	// The jump key held and let go with the high jump talent: the sim moves the leap itself.
+	float JumpCharge = 0.0f;
+	FVector2D JumpWay = FVector2D::ZeroVector;
+	float JumpSpeed = 0.0f;
+	if (Body->TakeLeapRequest(JumpCharge, JumpWay, JumpSpeed))
+	{
+		Bridge->Submit(colony::JumpCommand{Controlled, JumpCharge, static_cast<float>(JumpWay.X), static_cast<float>(JumpWay.Y), JumpSpeed});
 	}
 	// Pushed into a face or off an edge: the place pushed for, so the sim sees the push (a climb, a mantle or a drop).
 	const FVector2D Push = Body->TakePushIntent();
@@ -859,8 +910,8 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	if (Bridge->GetSim()->controlledPawn() == Controlled)
 	{
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
-		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None || View->riding != 0,
-			View->hang.on || View->cover.on);
+		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->onPole || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
+			View->hang.on || View->cover.on || View->gliding.on);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets
 		// the local body walk on, and the sim hands the swing to the upper body when that move comes in (freeFeetToWalk).
@@ -896,6 +947,12 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			++ReconcileCount;
 		}
 	}
+	// The camera flies free (docs/design/fly-mode.md): the colonist stands where it is, its keys and its HUD wait.
+	// So it does while a scene is played (docs/design/scenes.md).
+	if (UFlyModeSubsystem::IsFlying(GetWorld()) || UFilmSubsystem::IsFilming(GetWorld()))
+	{
+		return;
+	}
 	// Sleep (docs/design/needs.md "The protagonist sleeps the night away"): N lies down where you stand, F on a bed is
 	// the hands-on layer's; the movement keys, N or Esc get up again.
 	const bool bAsleep = IsAsleep();
@@ -930,10 +987,12 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
 			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
 			const UPowersPanelSubsystem* EscPowers = GetWorld()->GetSubsystem<UPowersPanelSubsystem>();
+			const UConvoySubsystem* EscConvoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
 			const UGunRangeSubsystem* EscRange = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 			if (EscHud && !EscHud->IsMainMenuOpen() && !EscHud->IsGameMenuBusy() && !(EscOrders && EscOrders->IsDirectBuilding()) &&
 				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()) &&
-				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()))
+				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()) &&
+				!(EscConvoys && EscConvoys->TakesEscape()))
 			{
 				// The game menu (the same one F10 opens, sneed 2026-12-03), in the middle of the screen, the game paused.
 				EscHud->SetGameMenuOpen(true);
@@ -1385,6 +1444,17 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 	const ImVec2 Centre(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y * 0.5f);
 	ImDrawList* Draw = ImGui::GetForegroundDrawList();
 	DrawCrosshair(Bridge, Draw, Centre, Scale);
+	if (const float HeldJump = Body ? Body->GetJumpCharge() : -1.0f; HeldJump >= 0.0f)
+	{
+		// The high jump charging: a short bar under the crosshair, bright once it is full.
+		const float HalfWide = 46.0f * Scale;
+		const float BarTop = Centre.y + 64.0f * Scale;
+		const ImVec2 BarA(Centre.x - HalfWide, BarTop);
+		const ImVec2 BarB(Centre.x + HalfWide, BarTop + 6.0f * Scale);
+		Draw->AddRectFilled(BarA, BarB, IM_COL32(8, 14, 12, 190));
+		Draw->AddRectFilled(BarA, ImVec2(BarA.x + 2.0f * HalfWide * HeldJump, BarB.y),
+			ImGui::GetColorU32(HeldJump >= 1.0f ? ColonyHud::Ember() : ColonyHud::Accent()));
+	}
 	// No "take over" over a colonist in the crosshair (sneed 2026-11-29: "remove the T take over from the game"); the
 	// overseer view picks who you play.
 
@@ -1832,6 +1902,18 @@ void UProtagonistSubsystem::DrawVitals(USimSubsystem& Bridge, float Left, float 
 	const float HealthHeight = 12.0f * Scale;
 	Bar(Top, HealthHeight, Health, HealthTrail, IM_COL32(170, 28, 24, 255), IM_COL32(230, 200, 120, 220));
 	Bar(Top + HealthHeight + 6.0f * Scale, 9.0f * Scale, Stamina, StaminaTrail, IM_COL32(48, 150, 60, 255), IM_COL32(200, 230, 150, 200));
+	// The machine under you that burns chemfuel: its tank, red when it is nearly dry (docs/design/oil.md).
+	for (const colony::AircraftView& Machine : Snap.aircraft)
+	{
+		if (Me->riding != 0 && Machine.id == Me->riding && Machine.fuel >= 0.0f)
+		{
+			const float Tank = FMath::Clamp(Machine.fuel, 0.0f, 1.0f);
+			const float TankTop = Top + HealthHeight + 21.0f * Scale;
+			Bar(TankTop, 9.0f * Scale, Tank, 0.0f, Tank < 0.15f ? IM_COL32(200, 40, 24, 255) : IM_COL32(205, 135, 40, 255), 0);
+			Draw->AddText(ImVec2(Left + Width + 8.0f * Scale, TankTop - 4.0f * Scale), IM_COL32(255, 255, 255, 220), Tank > 0.0f ? "Fuel" : "Out of fuel");
+			break;
+		}
+	}
 	++VitalsFramesDrawn;
 }
 

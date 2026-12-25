@@ -61,7 +61,8 @@ public:
 	 * Where a rider sits (sneed 2026-12-03, aircraft.md "The seat"): the machine's frame this frame (the same blend the
 	 * machine is drawn with, so the body never lags it) and, in the world, the hip joint's spot over the saddle, the foot
 	 * pads and the hand grips. Any machine with a seat has them (assets/aircraft.json `rider`, else from the def's seat),
-	 * and the body is fitted to them whatever its size (UMakeHumanAnimInstance::SetSeat). False if it isn't riding.
+	 * and the body is fitted to them whatever its size (UMakeHumanAnimInstance::SetSeat). A passenger sits on its own seat
+	 * (riding.md). False if it isn't riding.
 	 */
 	struct FRiderSeat
 	{
@@ -73,8 +74,19 @@ public:
 		FVector HandR = FVector::ZeroVector;
 	};
 	bool GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) const;
-	/** The ridden machine's gun line this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
+	/** The ridden machine's own gun line, for whoever works it (false where the rider shoots its own gun): this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
 	bool GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const;
+
+	/** Where a trailer hangs on it, in its frame (cm): the rearmost thing low down in its middle, found on the model itself. Leaves
+	 *  `Out` as it is, and says false, for a machine that isn't drawn or whose model can't be read. */
+	bool GetTowHook(uint32 Id, FVector& Out) const;
+
+	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
+	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
+
+	/** Where a ground machine's wheels turn, cm in its frame (+X nose, +Y right, Z the wheel's radius: it stands on the ground).
+	 *  False: not drawn yet, or no model with wheels. */
+	bool GetWheels(uint32 Craft, TArray<FVector>& Out) const;
 
 private:
 	struct FPartConfig
@@ -112,8 +124,6 @@ private:
 		FVector RiderHandL = FVector::ZeroVector;
 		FVector RiderHandR = FVector::ZeroVector;
 	};
-	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
-	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
 	const colony::AircraftView* RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const;
 	struct FPart
 	{
@@ -128,6 +138,7 @@ private:
 		float Rpm = 0.0f;
 		float Lean = 0.0f;
 		float Angle = 0.0f;  // degrees now
+		FVector HubCm = FVector::ZeroVector;  // a wheel's place in the machine's frame, at rest
 	};
 	struct FMachine
 	{
@@ -143,6 +154,8 @@ private:
 		/** A motorcycle stand's share of the way down (0 folded, 1 parked on it). */
 		float StandShare = 0.0f;
 		float Clock = 0.0f;
+		/** What its lamps were told last (LampShared.h). */
+		float LampState = -1.0f;
 	};
 	struct FDustPuff
 	{
@@ -163,6 +176,7 @@ private:
 	void ClearAll();
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
+	mutable TMap<FString, FVector> TowHooks;  // by model, zero for one without
 	TMap<FString, FMachineConfig> Configs;  // by def name
 	bool bConfigRead = false;
 	TMap<uint32, FMachine> Machines;

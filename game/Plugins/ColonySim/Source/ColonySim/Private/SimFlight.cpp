@@ -9,8 +9,11 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/TakeCover.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
@@ -51,7 +54,7 @@ Entity Sim::wornJumpPack(Entity pawn) const {
     return kNoEntity;
 }
 
-void Sim::putRiderDown(Entity pawn, float x, float y) {
+void Sim::putRiderDown(Entity pawn, float x, float y, float fromZ) {
     entt::registry& reg = things_->registry();
     if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
         return;
@@ -62,12 +65,30 @@ void Sim::putRiderDown(Entity pawn, float x, float y) {
     int level = 0;
     float z = 0.0f;
     bool floor = true;
-    if (parkour_->surfaceBelow(x, y, 1.0e6f, level, z, floor) && floor) {
+    const float rock = map_.hasSkyLevel() ? map_.skyRocks().topAt(x, y, fromZ + 1.0f) : std::nanf("");
+    const float over = map_.hasSkyLevel() ? map_.heightAt(x, y) + 30.0f : 1.0e6f;  // every storey, under the floating rocks
+    if (rock == rock && fromZ - rock < 5.0f) {
+        pos.level = Map::kSkyLevel;
+    } else if (parkour_->surfaceBelow(x, y, over, level, z, floor) && floor) {
         pos.level = level;
     } else {
         pos.level = 0;
     }
     reg.remove<Perch>(pawn);
+    // Off a boat: onto the bank or the jetty beside it, or over the side into the water.
+    for (const Aircraft& a : aircraft_->all()) {
+        const AircraftSpec* hull = aircraft_->spec(a.def);
+        if (hull == nullptr || !hull->boat || a.phase == AircraftPhase::Wreck || aircraft_->hullGap(a, x, y) > 2.0f) {
+            continue;
+        }
+        CellPos land;
+        if (aircraft_->boatLanding(a, x, y, land)) {
+            pos.x = static_cast<float>(land.x) + 0.5f;
+            pos.y = static_cast<float>(land.y) + 0.5f;
+        }
+        pos.level = 0;
+        return;
+    }
     std::string why;
     unstuckPawn(pawn, why);  // onto the nearest clear spot (the cell itself if it is clear)
 }
@@ -87,10 +108,37 @@ bool Sim::magFieldUp(Entity pawn) const {
     return (time_.steps + offset) % (on + off) < on;
 }
 
-void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed) {
+void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {
     putRiderDown(pawn, x, y);
     entt::registry& reg = things_->registry();
     if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
+        return;
+    }
+    const Rider* riding = reg.try_get<Rider>(pawn);
+    const uint32_t craft = riding != nullptr ? riding->craft : 0;
+    reg.remove<Rider>(pawn);  // off the wheel already: RidingSystem would only notice next step
+    // Whoever sat behind goes too, off the other side.
+    if (craft != 0) {
+        std::vector<Entity> behind;
+        for (const auto [other, seat] : reg.view<const Rider>().each()) {
+            if (seat.craft == craft) {
+                behind.push_back(other);
+            }
+        }
+        std::sort(behind.begin(), behind.end());
+        for (const Entity other : behind) {
+            if (reg.all_of<Rider>(other)) {
+                throwRiderDown(other, 2.0f * fromX - x, 2.0f * fromY - y, fromX, fromY, vx, vy);
+            }
+        }
+    }
+    // Over the bars or out of the saddle at the speed it had, and a little to the side it came off (thrown-bodies.md).
+    const ThrowRules& rules = thrown_->rules();
+    const float sx = x - fromX;
+    const float sy = y - fromY;
+    const float d = std::max(0.01f, std::sqrt(sx * sx + sy * sy));
+    if (thrown_->fling(pawn, vx * rules.riderKeep + sx / d * rules.riderSide, vy * rules.riderKeep + sy / d * rules.riderSide, rules.riderUp, 1.0f,
+                       ThrowCause::Rider, kNoEntity)) {
         return;
     }
     HitFrom from;
@@ -98,19 +146,16 @@ void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY
     from.x = fromX;
     from.y = fromY;
     from.blow = true;
-    combat_->knockDown(pawn, from, 4.0f + speed);
-    if (speed > 4.0f) {
-        // Tumbling off at speed: a bruise or two (sneed: falls off). The damage type is plain blunt.
-        const DefId blunt = health_->damageTypeId("Blunt");
-        if (blunt.valid()) {
-            health_->applyDamage(pawn, blunt, (speed - 4.0f) * 1.5f, -1, rng_);
-        }
-    }
+    combat_->knockDown(pawn, from, 4.0f);
 }
 
 void Sim::applyFlightCommand(const Command& command, uint64_t id) {
     std::string error;
     entt::registry& reg = things_->registry();
+    if (const auto* glider = std::get_if<GliderCommand>(&command)) {
+        applyGliderCommand(*glider, id);
+        return;
+    }
     if (const auto* jet = std::get_if<JetJumpCommand>(&command)) {
         if (!things_->exists(jet->pawn) || !reg.all_of<PlayerControl>(jet->pawn)) {
             commandFailed(id, "that pawn isn't under direct control");
@@ -154,6 +199,12 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
     }
     if (const auto* air = std::get_if<AircraftCommand>(&command)) {
         bool ok = true;
+        const Aircraft* flown = aircraft_->find(air->id);
+        if (flown != nullptr && flown->order == AircraftOrder::Ferry && air->action != AircraftAction::Spawn && air->action != AircraftAction::Remove &&
+            air->action != AircraftAction::Dismount && air->action != AircraftAction::WorkUse) {
+            commandFailed(id, "it is taking people to work");  // there are people in it (WorkFlights.h)
+            return;
+        }
         switch (air->action) {
             case AircraftAction::Spawn: {
                 uint32_t made = 0;
@@ -192,6 +243,12 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
                 break;
             case AircraftAction::Guard:  // a robot's post, facing `yaw` (robots.md)
                 ok = aircraft_->guard(air->id, air->x, air->y, air->yaw, error);
+                break;
+            case AircraftAction::WorkUse:  // colonists may take it to get to work: `yaw` 1 yes, 0 no
+                ok = aircraft_->setWorkUse(air->id, air->yaw != 0.0f);
+                if (!ok) {
+                    error = "no such aircraft";
+                }
                 break;
             case AircraftAction::Travel:
                 ok = startShuttleTrip(air->id, air->map, air->tile, error);

@@ -144,7 +144,7 @@ TEST_CASE("Trade: goodwill starts inside each faction's range, moves within the 
     CHECK(error.find("Nobody") != std::string::npos);
 }
 
-TEST_CASE("Trade: goodwill drifts back toward where the faction started") {
+TEST_CASE("Trade: a grudge fades back toward where the faction started, what was earned stays") {
     Sim sim = trdSim();
     TradeSystem& trade = sim.trade();
     const float start = trade.goodwill("FrayCompact");
@@ -154,8 +154,11 @@ TEST_CASE("Trade: goodwill drifts back toward where the faction started") {
     CHECK(raised > start);
     sim.stepMany(86400 * 2 + 5);
     const float later = trade.goodwill("FrayCompact");
-    CHECK(later < raised);
-    CHECK(later == doctest::Approx(raised - 0.4f).epsilon(0.01));
+    CHECK(later == raised);
+    trade.adjustGoodwill("FrayCompact", start - 20.0f - later, error);
+    const float cross = trade.goodwill("FrayCompact");
+    sim.stepMany(86400 * 2 + 5);
+    CHECK(trade.goodwill("FrayCompact") == doctest::Approx(cross + 0.4f).epsilon(0.01));
 }
 
 TEST_CASE("Trade: factions that are hostile or don't trade or visit send nobody") {
@@ -456,6 +459,30 @@ TEST_CASE("Trade: a save whose visit names a trader who has left still loads") {
     const Visit* visit = loaded.sim->trade().find(id);
     TRD_REQUIRE(visit != nullptr);
     CHECK(visit->trader == kNoEntity);
+}
+
+TEST_CASE("Trade: a game saved just after a visitor left the world for good loads, and goes on the same") {
+    Sim sim = trdSim();
+    uint32_t id = 0;
+    std::string error;
+    const bool started = sim.trade().startVisit("FrayCompact", VisitKind::Caravan, "BulkGoods", 0, id, error);
+    TRD_REQUIRE(started);
+    sim.step();
+    for (int i = 0; i < 3; ++i) {  // at any moment between two looks at the visit
+        const Visit* visit = sim.trade().find(id);
+        TRD_REQUIRE(visit != nullptr);
+        TRD_REQUIRE(!visit->members.empty());
+        const size_t before = visit->members.size();
+        sim.raids().removeForGood(visit->members.back());
+        sim.step();
+        CHECK(sim.trade().find(id)->members.size() == before - 1);
+        SaveLoadResult loaded = loadSim(saveSim(sim), trdDefs());
+        CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
+        TRD_REQUIRE(loaded.sim != nullptr);
+        sim.stepMany(4);
+        loaded.sim->stepMany(4);
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+    }
 }
 
 TEST_CASE("Trade: a visit, its stock and goodwill save and load, and the loaded game goes on the same") {

@@ -16,4 +16,4 @@ Smoke test for all of it: `devtravel` (its rule is in smoke_map.json; the change
 - g4wdww (quests with places on other maps) and 80c2db: such maps must be kept in `Sim::dropDevMaps`.
 - `ColonyHudSubsystem` F10 menu: page 3 is ours.
 
-Not done: walking the Thalassa district (it isn't on a colony map yet, dhl24z); taking companions along.
+Walking the Thalassa district: done on branch dhl24z, which contains this one. Not done: taking companions along.

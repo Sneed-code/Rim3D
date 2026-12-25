@@ -16,6 +16,7 @@
 #include "ColonyHudSubsystem.h"
 #include "HudIcons.h"
 #include "HudLayout.h"
+#include "JobTitleText.h"
 #include "SimSubsystem.h"
 
 #include "Engine/World.h"
@@ -25,6 +26,7 @@
 #include <imgui.h>
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Departments.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Sim.h"
@@ -392,7 +394,7 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 	{
 		for (const colony::Entity Pawn : *List)
 		{
-			NamesWidth = FMath::Max(NamesWidth, ImGui::CalcTextSize(TCHAR_TO_UTF8(*NameOf(Pawn))).x);
+			NamesWidth = FMath::Max(NamesWidth, ImGui::CalcTextSize(TCHAR_TO_UTF8(*(NameOf(Pawn) + JobTitleText::After(Sim, Pawn)))).x);
 		}
 	}
 	const float GridLeft = GroupWidth + Style.ItemSpacing.x + NamesWidth + 2.0f * Style.ItemSpacing.x;
@@ -498,6 +500,9 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 		ImGui::SameLine();
 		ImGui::SetCursorScreenPos(ImVec2(RowLeft + GroupWidth + Style.ItemSpacing.x, RowTop + (Cell - LineHeight) * 0.5f));
 		PwtText(ColonyHud::TextMain(), Name);
+		// Their job title, dimmer (sneed 2026-12-24, job-titles.md).
+		ImGui::SameLine(0.0f, 0.0f);
+		PwtText(ColonyHud::TextDim(), JobTitleText::After(Sim, Pawn));
 		// A click on the name: auto assign this one person.
 		ImGui::SetCursorScreenPos(ImVec2(RowLeft + GroupWidth + Style.ItemSpacing.x, RowTop));
 		if (ImGui::InvisibleButton("##name", ImVec2(NamesWidth, Cell)))
@@ -651,6 +656,36 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 		}
 		ImGui::SetCursorScreenPos(ImVec2(Left, Top + Cell));
 		ImGui::Dummy(ImVec2(GridLeft + GridWidth, 2.0f * Scale));
+	}
+
+	// ---- The flying machines colonists may take to get to work (docs/design/sky-rocks.md "By craft") ----------------------
+	bool bFirstCraft = true;
+	for (const colony::AircraftView& Craft : Bridge.GetCurrentSnapshot().aircraft)
+	{
+		if (!Craft.forWork)
+		{
+			continue;
+		}
+		if (bFirstCraft)
+		{
+			ImGui::Separator();
+			PwtText(ColonyHud::TextDim(), TEXT("May be flown to work:"));
+			bFirstCraft = false;
+		}
+		ImGui::SameLine();
+		ImGui::PushID(static_cast<int>(Craft.id));
+		bool bAllowed = Craft.workUse;
+		const FString CraftName = FString::Printf(TEXT("%s %u"), *PwtCapital(Sim.defs().get(Craft.def).label()), Craft.id);
+		if (ImGui::Checkbox(TCHAR_TO_UTF8(*CraftName), &bAllowed))
+		{
+			colony::AircraftCommand Command;
+			Command.action = colony::AircraftAction::WorkUse;
+			Command.id = Craft.id;
+			Command.yaw = bAllowed ? 1.0f : 0.0f;
+			Bridge.Submit(Command);
+		}
+		ColonyHud::Tip(TEXT("Ticked: colonists take it by themselves when their work is up on a floating rock, share it, and bring it back. Untick it to keep it for yourself."));
+		ImGui::PopID();
 	}
 	ImGui::End();
 }

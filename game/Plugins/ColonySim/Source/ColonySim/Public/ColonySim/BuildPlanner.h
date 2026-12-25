@@ -66,6 +66,8 @@ struct StuffChoice {
 struct PlannedSpot {
     CellPos cell;
     std::string whyNot;
+    std::string defName;  // what goes here when it is not the building that was picked (a pipe run's valves); else empty
+    int turn = -1;        // the way it faces (a Rot4) when it is not the picked one; else -1
 };
 
 struct BuildCostLine {
@@ -109,6 +111,10 @@ public:
     // What dragging `defName` made of `stuff`, facing `rot`, from `from` to `to` would plan.
     BuildPreview preview(const std::string& defName, const std::string& stuff, CellPos from, CellPos to, Rot4 rot,
                          DragShape shape) const;
+    // What a drag of a pipe lays over the cells it covers (Oil.h): a ground pipe gets a valve at each end that isn't joined
+    // to a pipe already, a raised one a support every few cells, a buried one its two ends (more for a long way). For any
+    // other building, one on every cell.
+    std::vector<PlannedSpot> pipeRun(const std::string& defName, const std::vector<CellPos>& cells) const;
     // The commands for the spots of a preview that can be planned.
     static std::vector<Command> commands(const BuildPreview& preview, const std::string& defName, const std::string& stuff,
                                          Rot4 rot);

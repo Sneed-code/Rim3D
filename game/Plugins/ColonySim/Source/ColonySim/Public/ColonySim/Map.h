@@ -4,24 +4,33 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/MapPlan.h"
 
 #include <array>
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace colony {
 
+struct TerrainRules;
 class Cover;
 class Flood;
 class OuterLand;
 class Regions;
 class Rooms;
+class InsectLair;
+class SkyRocks;
+struct LairRules;
+struct SkyRockRules;
 class SolidLayer;
 
 // Placeholder terrain types until terrain defs are loaded from data/defs. Rock is solid until
@@ -47,6 +56,12 @@ enum class Roof : uint8_t { None, Thin, Thick };
 // from `low`, the cell in front of its foot on the building's own level, and steps off at `high`,
 // the cell beyond its head one level up; the two are side by side seen from above. Things keeps
 // these in step with the buildings, and regions link the regions of the two cells.
+struct MapRailExit {
+    float x = 0.0f, y = 0.0f;        // on the map's edge
+    float dirX = 0.0f, dirY = 0.0f;  // outwards
+    float ground = 0.0f;             // the top of the ballast there
+};
+
 struct LevelLink {
     CellPos low;
     CellPos high;
@@ -54,6 +69,7 @@ struct LevelLink {
     float length = 0.0f;       // metres from the middle of `low` to the middle of `high`, climbing
     float speedFactor = 1.0f;  // share of its walking speed a pawn keeps on it
     bool wall = false;         // climbed up the face of a wall, not stairs or a ladder (docs/design/climbing.md)
+    bool level = false;        // both ends are one place: walked over without a pause (the lair's mouth)
 
     // What the link costs a path, in metres of flat walking.
     float cost() const { return length / speedFactor; }
@@ -67,6 +83,16 @@ inline float levelDistSq(float dx, float dy, int levels) {
     const float up = kLevelDetourM * static_cast<float>(levels < 0 ? -levels : levels);
     return dx * dx + dy * dy + up * up;
 }
+
+// The rivers a map takes from the world map (docs/design/mapgen.md "Rivers from the world"): how big (RiverSize as a
+// number, 0 none) over each of its eight sides (World::kNeighbourDx/Dy order; y 0 is the north side), where along the
+// side each crosses (0..1), and the side the water leaves by (-1: no river).
+struct MapWorldRiver {
+    bool on = false;  // the map has these rivers and no others; off: rivers from the map's own seed
+    std::array<uint8_t, 8> size{};
+    std::array<float, 8> cross{};
+    int out = -1;
+};
 
 struct MapSettings {
     int width = 512;   // cells, 1 m each
@@ -83,6 +109,24 @@ struct MapSettings {
     // cliff, with a waterfall or two off its faces (sneed 2026-12-16: 5 to 15% of the world by hilliness;
     // docs/design/mountains.md). 0 here (tests); the Sim sets it from the world tile.
     float mountains = 0.0f;
+    // Floating rocks (docs/design/sky-rocks.md): the chance that this map has them (a biome's mapGen.skyRocks) and their
+    // rules, borrowed for generation only. None without both.
+    float skyRocks = 0.0f;
+    const SkyRockRules* skyRules = nullptr;
+    // The great insect lair (docs/design/insect-lair.md): its rules, borrowed for generation only; none without. `lairAt` in
+    // bounds puts its hole there, else a place is looked for.
+    const LairRules* lairRules = nullptr;
+    CellPos lairAt{-1, -1, 0};
+    const TerrainRules* terrainRules = nullptr;  // borrowed for generation only, null for the original land
+    // A sea coast (docs/design/coast-farms.md): the way to the sea in degrees (0 = +X, 90 = +Y, north), NaN for none,
+    // and the share of the map under sea. Needs the terrain rules ("coast") and a map of 400 m or more.
+    float coastDeg = std::numeric_limits<float>::quiet_NaN();
+    float coastShare = 0.0f;
+    // Coral reefs and their lagoon only where the sea is warm (the tile's yearly mean); a cool coast gets a narrow
+    // wading shelf, then the slope down to the sea.
+    bool coastReefs = true;
+    MapWorldRiver worldRiver{};
+    std::shared_ptr<const MapPlan> plan{};  // the hand-planned map, for the one start location; null on every other map
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
@@ -103,6 +147,43 @@ struct Waterfall {
     float poolX = 0.0f, poolY = 0.0f, poolRadiusM = 0.0f;
     std::vector<std::array<float, 3>> path;  // the stream over the rock, source to lip (x, y, z in metres)
 };
+
+// A sea coast along one side of the map (docs/design/coast-farms.md): dunes, beach or rocky shore, a shallow lagoon,
+// a reef crest broken by passes, then the reef's fore slope down to deep sea. Plain numbers from TerrainRules "coast"
+// and the world tile, and analytic, so the land past the edge (MapGenField) goes on with the same shore.
+enum class CoastZone : uint8_t { Inland, Back, Dune, Beach, Wrack, Lagoon, ReefCrest, ForeReef, Deep };
+
+struct COLONY_API MapCoast {
+    bool on = false;
+    uint64_t seed = 0;
+    float dirX = 0.0f, dirY = 0.0f;  // unit vector from the map's middle toward the sea
+    float midX = 0.0f, midY = 0.0f;
+    float shoreAt = 0.0f;  // metres from the middle, along dir, to the mean shoreline
+    float waterTable = 0.0f;
+    // Shape, metres (TerrainRules "coast").
+    float bayM = 0.0f, baySpanM = 1.0f, coveM = 0.0f, coveSpanM = 1.0f;
+    float beachMinM = 0.0f, beachMaxM = 0.0f, beachTopM = 0.0f, foreshoreGrade = 0.06f, backM = 1.0f, backGrade = 0.0f;
+    float duneM = 0.0f, duneWidthM = 1.0f, duneSpanM = 1.0f;
+    float wrackM = 0.0f;
+    float lagoonMinM = 0.0f, lagoonMaxM = 0.0f, lagoonDepthMinM = 0.0f, lagoonDepthMaxM = 0.0f;
+    float reefMinM = 0.0f, reefMaxM = 0.0f, reefDepthM = 0.0f, reefPassSpanM = 1.0f, reefPassShare = 0.0f;
+    float foreGrade = 0.0f, seaDepthM = 0.0f, rockyShare = 0.0f, rockySpanM = 1.0f, widthSpanM = 1.0f;
+
+    struct Here {
+        float s = 0.0f;  // metres seaward of the shoreline (negative inland)
+        float beachW = 0.0f, lagoonW = 0.0f, reefW = 0.0f, lagoonDepth = 0.0f, dune = 0.0f;
+        bool reef = false;   // a reef crest here (false in a pass)
+        bool rocky = false;  // a rocky stretch of shore: narrow beach, rocks
+        float reefAmt = 0.0f, rockyAmt = 0.0f;  // 0..1, fading in and out along the shore
+        CoastZone zone = CoastZone::Inland;
+    };
+    Here at(float x, float y) const;
+    // The ground at a point with the coast laid on, given the land's own ground there.
+    float ground(const Here& h, float land) const;
+};
+// A map's coast from the rules' shape, the way to the sea (degrees, NaN for none) and the share of the map under sea.
+COLONY_API MapCoast mapCoastFor(const MapCoast& shape, float deg, float share, float keepMiddleM, int width, int height, uint64_t seed,
+                                 bool reefs = true, float coolShelfShare = 0.3f);
 
 // The map generator's own country at any point, on the map or far off it (sneed 2026-12-07; docs/design/outer-land.md
 // "Regions"): the plain, hills, bare rock tops, lakes and beaches generateFlatLand makes, from the same noise and this
@@ -140,6 +221,8 @@ private:
     float mtnAngle_ = 0.0f;
     float width_ = 0.0f;
     float height_ = 0.0f;
+    MapCoast coast_;
+    std::shared_ptr<const MapPlan> plan_;
 };
 
 // The map grid: one flat array per layer, generated from a seed.
@@ -151,6 +234,21 @@ private:
 //
 // The map owns its regions and tells them when a cell's passage changes. It can't be copied or
 // moved, because its regions point back at it.
+// Where it burns on the ground, for finding a way round (fire.md "Going round a fire"). Kept by Fire, cell by cell.
+struct FireLayer {
+    static constexpr uint8_t kAlight = 0x80;
+    // RimWorld's path cost of a cell with a fire and of one beside a fire (each), 1000 and 150 ticks, over the 13 of a step.
+    static constexpr float kAlightCost = 1000.0f / 13.0f;
+    static constexpr float kBesideCost = 150.0f / 13.0f;
+    std::vector<uint8_t> cells;  // by cell index: kAlight, plus how many of its neighbours are alight
+    size_t alight = 0;
+    uint64_t changes = 0;
+    float cost(size_t index) const {
+        const uint8_t c = cells[index];
+        return c == 0 ? 0.0f : ((c & kAlight) != 0 ? kAlightCost : 0.0f) + kBesideCost * static_cast<float>(c & 0x0F);
+    }
+};
+
 class COLONY_API Map {
 public:
     explicit Map(const MapSettings& settings);
@@ -160,17 +258,96 @@ public:
 
     // Levels the map can hold: the ground and the upper levels above it.
     static constexpr int kLevels = 4;
+    // The tops of the floating rocks (docs/design/sky-rocks.md) are one level more, on maps that have them: real ground
+    // with its own height per cell, hung far over everything. Nothing leads there from the storeys below, and nothing is
+    // built up to it. kAllLevels sizes whatever is kept by level.
+    static constexpr int kSkyLevel = kLevels;
+    // The great insect lair (docs/design/insect-lair.md) is another, on maps that have it: its floors, far under the
+    // ground. One walks onto it from the ground at its mouth, where both levels lie at one height (levelAcross).
+    static constexpr int kDeepLevel = kLevels + 1;
+    static constexpr int kAllLevels = kLevels + 2;
     // How far each level is above the one below, in metres (ours: RimWorld has no levels).
     static constexpr float kLevelHeightM = 3.0f;
     // Side of an upper-level storage chunk, in cells; the same as a region block.
     static constexpr int kUpperChunk = 16;
 
+    uint64_t seed() const { return seed_; }
+    uint8_t runoff(CellPos c) const {
+        return runoff_.empty() || !onGround(c) ? 0 : runoff_[static_cast<size_t>(index(c))];
+    }
+    // One timestamp per 16 m ground block. Independent readers can catch up without consuming events.
+    uint64_t terrainRevision() const { return terrainRevision_; }
+    const std::vector<uint64_t>& terrainBlocks() const { return terrainBlocks_; }
     int width() const { return width_; }
     int height() const { return height_; }
-    int levels() const { return kLevels; }
-    bool inBounds(CellPos c) const {
-        return c.level >= 0 && c.level < kLevels && c.x >= 0 && c.y >= 0 && c.x < width_ && c.y < height_;
+    int levels() const { return levels_; }
+    // The floating rocks: empty() on a map without them.
+    const SkyRocks& skyRocks() const { return *sky_; }
+    bool hasSkyLevel() const { return !skyTerrain_.empty(); }
+    // The insect lair: empty() on a map without one.
+    const InsectLair& lair() const { return *lair_; }
+    bool hasDeepLevel() const { return !deepTerrain_.empty(); }
+    // The level one is on after a step from (x0, y0) to (x1, y1) on `level`: the ground and the lair change over in the
+    // middle of the mouth, everywhere else it stays. For everything that moves or flies without a path.
+    int levelAcross(float x0, float y0, float x1, float y1, int level) const;
+    // The same by where one stands, for bodies: in the mouth the outer half is the ground, the inner half the lair.
+    int levelStanding(float x, float y, int level) const;
+    // Metres between two places as sound carries and insects count it: straight, or through the lair's mouth when one of them
+    // is under the ground and the other isn't.
+    float apart(float x0, float y0, int level0, float x1, float y1, int level1) const;
+    // A cell of the mouth on the level it does not belong to: nobody has business there, but a body crossing over fits.
+    bool mouthCell(CellPos c) const;
+    // Where the line between two points on the ground and in the lair passes through the mouth, 0..1 along it. False if it
+    // does not.
+    bool throughMouth(float x0, float y0, float x1, float y1, float& t) const;
+    // Ground under the open sky: level 0, and the floating tops. What keeps one entry per cell of it (floors, light,
+    // felled trees) goes by `surfaceIndex`: the ground's cells first, then the tops'; -1 for a storey or off the map.
+    bool surface(CellPos c) const { return inBounds(c) && (c.level == 0 || (c.level == kSkyLevel && hasSkyLevel())); }
+    int surfaceIndex(CellPos c) const { return surface(c) ? index(c) + (c.level == 0 ? 0 : width_ * height_) : -1; }
+    CellPos surfaceCell(int i) const {
+        const int ground = width_ * height_;
+        return i < ground ? cellAt(i) : cellAt(i - ground, kSkyLevel);
     }
+    int surfaceCells() const { return width_ * height_ * (hasSkyLevel() ? 2 : 1); }
+
+    // Made ground on a floating top (docs/design/sky-rocks.md "Building on the tops"): the rock isn't dug, stone and earth
+    // are laid on it until what is built stands level. `skyNatural` is the rock's own height at a corner, `skyBase` the
+    // height a cell was made level at; NaN where there is none.
+    float skyNatural(int corner) const;
+    float skyBase(CellPos c) const;
+    // The highest corner of the rock itself in a cell of a top.
+    float skyCellTop(CellPos c) const;
+    // Fills the cells up to `base` metres (whole centimetres). A corner of the rock that stands higher stays as it is.
+    void fillSky(const std::vector<CellPos>& cells, float base);
+    // Every corner made higher (corner, centimetres) and every cell made level (cell index, centimetres), for saves and drawing.
+    struct SkyFill {
+        std::map<int, int> corners;
+        std::map<int, int> cells;
+    };
+    const SkyFill& skyFill() const { return skyFill_; }
+    uint64_t skyFillChanges() const { return skyFillChanges_; }
+    // Puts back a save's. False, changing nothing, if a corner or cell isn't on a top.
+    bool restoreSkyFill(const SkyFill& fill);
+    // The passage of a cell of a top whose tree was felled (or stands again).
+    void setSkyTree(CellPos c, bool standing);
+    // The level to read heights at for someone's feet where only the ground and the floating tops matter.
+    static constexpr int footLevel(int level) { return level >= kSkyLevel ? level : 0; }
+    // Whether something on level `a` can meet something on level `b` by their true heights: always on one level, and
+    // between the floating tops and whatever flies or stands below them.
+    static constexpr bool levelsMeet(int a, int b) {
+        return a == b || ((a == kSkyLevel || b == kSkyLevel) && a != kDeepLevel && b != kDeepLevel);
+    }
+    // The level a blast or a fall at a height belongs to: the floating top's when it is by one, else `level` as it was.
+    int levelNear(float x, float y, float z, int level) const;
+    // False where a floating rock hangs over the point: nothing comes down from the sky there.
+    bool openToSky(float x, float y) const;
+    // Puts a floating top's cell down by hand (tests and test scenes): ground of a kind at a height.
+    void setSkyCell(CellPos c, Terrain terrain, float metres);
+    bool inBounds(CellPos c) const {
+        return c.level >= 0 && (c.level < kLevels || levelThere(c.level)) && c.x >= 0 && c.y >= 0 && c.x < width_ && c.y < height_;
+    }
+    // Whether this map has the floating tops, or the lair: either can be there without the other.
+    bool levelThere(int level) const { return level == kSkyLevel ? hasSkyLevel() : level == kDeepLevel && hasDeepLevel(); }
     // In bounds and on the ground level. Systems that only know the ground so far (plants, zones,
     // filth, lights, cover...) use this instead of inBounds (docs/design/levels.md).
     bool onGround(CellPos c) const { return c.level == 0 && inBounds(c); }
@@ -215,6 +392,27 @@ public:
     // A trunk stands at plantSpot(cell) with its radius in metres (0 clears the cell; kept to the centimetre).
     // True if the stored radius changed.
     bool setTrunk(CellPos c, float radius);
+    // A solid that is not a plant (a wreck, a cave column) standing where plants put trunks: the cell's trunk is never
+    // thinner than this. Set once when the map is made (Procgen::placeSolids).
+    void setStandingSolid(CellPos c, float radius);
+    // Broken away again: walkers and paths go through.
+    void clearStandingSolid(CellPos c);
+    bool hasStandingSolid(CellPos c) const { return c.level == 0 && inBounds(c) && standing_.count(index(c)) != 0; }
+
+    // What breaks underground (docs/design/insect-lair.md "Everything breaks"). `digDeep` opens a wall cell of the insect
+    // lair: floor to stand on, and the earth behind it turns to wall. False if it is no wall.
+    bool digDeep(CellPos c);
+    // Whether a wall cell of the lair may be opened: not what holds up the way in, nor right under the ground.
+    bool canDigDeep(CellPos c) const;
+    void breakLairProp(size_t prop);
+    // How badly blasts and picks have scarred a cell of a cave or of the lair, 0 to 255: from kScarLoose on, what hung or
+    // lay there loose is gone. Kept for the ground and the lair; saved.
+    static constexpr int kScarLoose = 128;
+    uint8_t scar(CellPos c) const;
+    void addScar(CellPos c, int amount);
+    const std::map<int, uint8_t>& scars() const { return scars_; }  // cell index, the lair's after the ground's
+    bool restoreScars(const std::map<int, uint8_t>& scars);
+
     bool hasTrunk(CellPos c) const {
         return c.level == 0 && !trunk_.empty() && inBounds(c) && trunk_[static_cast<size_t>(index(c))] != 0;
     }
@@ -230,6 +428,10 @@ public:
     // Raw trunk layer of the ground (radius in cm, 0 none) for the pathfinder's inner loop; null while there are none.
     const uint8_t* groundTrunks() const { return trunk_.empty() ? nullptr : trunk_.data(); }
     size_t trunkCount() const { return trunkCount_; }
+    // The fires' layer, null while nothing is alight; and a number that goes up with every fire that starts or goes out.
+    void setFireLayer(const FireLayer* layer) { fireLayer_ = layer; }
+    const FireLayer* fireLayer() const { return fireLayer_ != nullptr && fireLayer_->alight > 0 ? fireLayer_ : nullptr; }
+    uint64_t fireChanges() const { return fireLayer_ != nullptr ? fireLayer_->changes : 0; }
     // Steps out of a ground cell too tight between trunks for a walker (Movement.h refreshTrunkSteps): bit d for the step
     // to the neighbour (kStepDx[d], kStepDy[d]). Null while there are none. The pathfinder makes them dear.
     static constexpr int kStepDx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
@@ -247,11 +449,18 @@ public:
     // plus kLevelHeightM per level above it (an upper floor runs parallel to the ground under it).
     // The cell must be in bounds.
     float groundHeight(CellPos c) const {
+        if (c.level >= kSkyLevel) {
+            return c.level == kSkyLevel ? skyHeight(c) : deepHeight(c);
+        }
         return groundHeight_[static_cast<size_t>(index(c))] + static_cast<float>(c.level) * kLevelHeightM;
     }
     Terrain terrain(CellPos c) const {
         if (c.level == 0) [[likely]] {
             return terrain_[static_cast<size_t>(index(c))];
+        }
+        if (c.level >= kSkyLevel) {
+            const std::vector<Terrain>& own = c.level == kSkyLevel ? skyTerrain_ : deepTerrain_;
+            return own.empty() ? Terrain::Air : own[static_cast<size_t>(index(c))];
         }
         const UpperChunk* chunk = upperChunk(c);
         return chunk != nullptr && chunk->floor[upperSlot(c)] != 0 ? Terrain::UpperFloor : Terrain::Air;
@@ -262,14 +471,41 @@ public:
     void setTerrain(CellPos c, Terrain terrain);
     // Sets a ground cell's height in metres (tests that need a hill; the map generator makes the real ones). Cover is told.
     void setGroundHeight(CellPos c, float metres);
-    // Height in metres at any point of a level, interpolated between the heights of the four grid
-    // corners around it. The corner (x, y) is the point x metres by y metres, which is how the
-    // terrain mesh is drawn, so pawns stand on the surface the player sees. Clamped to the map.
+    // Height in metres at any point of a level: THE ground, the one everything stands on and the terrain mesh is drawn
+    // from. The heights kept at the grid corners (corner (x, y) is the point x metres by y metres) only steer it: open
+    // ground is one smooth curve through its neighbourhood (GroundCurve.h, docs/design/smooth-ground.md) with no points and
+    // no straight edges, and firm ground (setFirm) keeps the corners' own heights with flat faces between them, so built
+    // floors and dug edges stay sharp. So a corner's own height (groundHeight) can lie some centimetres off the ground.
+    // Clamped to the map.
     // Off the map, with the land outside attached (setOuterLand), it is the outer land's ground (docs/design/outland.md).
     float heightAt(float x, float y, int level = 0) const;
+    // The ground itself at a point, under any bridge; clamped to the map.
+    float landHeight(float x, float y) const;
+
+    // Why a ground cell is firm: its ground is made, not grown (docs/design/smooth-ground.md).
+    enum Firm : uint8_t {
+        kFirmBuilt = 1,     // a building stands on it (setBuilding)
+        kFirmLevelled = 2,  // dug or planned to a base (levelling.md, earthworks.md)
+        kFirmFloor = 4,     // a floor or a paved road is laid on it (Floors)
+        kFirmWorks = 8,     // the railway's bed, the insect lair's mouth
+    };
+    void setFirm(CellPos c, Firm why, bool on);
+    bool firm(CellPos c) const { return c.level == 0 && inBounds(c) && firm_[static_cast<size_t>(index(c))] != 0; }
+    // The ground's own shape round a cell can't be told from flat faces (within `slackM`): a coarse mesh will do.
+    bool plainGround(CellPos c, float slackM) const;
+    // Every corner round which the ground changed its shape since the map was made, in order (one can come more than once):
+    // a height moved, or ground became firm or open. The surface changed at most two cells away from it. Unreal redraws.
+    const std::vector<uint32_t>& reshapedCorners() const { return reshapeLog_; }
 
     // The land past the map's edge (docs/design/outland.md): the Sim attaches its OuterLand on maps of 192 m or more, with
     // how far past the edge people may go. Null (and nothing outside) on smaller maps.
+    // Where the railway leaves the map (Railway.cpp), so that the land outside carries it on.
+    void setRailExits(std::vector<MapRailExit> exits) { railExits_ = std::move(exits); }
+    const std::vector<MapRailExit>& railExits() const { return railExits_; }
+    // The railway's own ground, by cell: its bed, platforms and the strip beside them (RailGround in Railway.h, 0 for none).
+    // Whoever puts something on a new map keeps off it.
+    void setRailGround(std::vector<uint8_t> ground);
+    bool onRailway(CellPos c) const { return c.level == 0 && !railGround_.empty() && railGround_[static_cast<size_t>(index(c))] != 0; }
     void setOuterLand(const OuterLand* outer, float reachM) {
         outer_ = outer;
         outerReach_ = reachM;
@@ -358,6 +594,9 @@ public:
             return terrain_[static_cast<size_t>(index(c))] == Terrain::Rock ? uint8_t{255}
                                                                             : obstacle_[static_cast<size_t>(index(c))];
         }
+        if (c.level >= kSkyLevel && terrain(c) == Terrain::Rock) {
+            return 255;
+        }
         const UpperChunk* chunk = upperChunk(c);
         return chunk != nullptr ? chunk->obstacle[upperSlot(c)] : uint8_t{0};
     }
@@ -376,8 +615,8 @@ public:
     // it again the same way after a load.
     void setGeyser(CellPos c, bool present);
     // Moving water (ground level): water cells of a river. A watermill is built on these and nowhere
-    // else, and a moisture pump leaves them alone. Like geysers, map generation (S8) places them and
-    // they are not saved.
+    // else, and a moisture pump leaves them alone. The world's river (carveWorldRiver) marks its cells; the older
+    // rivers (carveRivers) never did, so that a pump's work in an old save stays as it was. Not saved, like geysers.
     void setFlowing(CellPos c, bool present);
     bool flowing(CellPos c) const {
         return c.level == 0 && inBounds(c) && !flowing_.empty() && flowing_[static_cast<size_t>(index(c))] != 0 &&
@@ -399,10 +638,32 @@ public:
     // river (a heavy bridge), `anyWater` any deep water (the old bridges map generation lays).
     bool bridgeable(CellPos c, bool deepRiver, bool anyWater) const;
     void setDeck(CellPos c);
+    // The height a bridge laid here later gets, if it is above its usual one: a railway bridge lies as high as its line does
+    // (Railway.cpp). Set again when a game loads, before its bridges are.
+    void setDeckHeight(CellPos c, float metres);
     void clearDeck(CellPos c);
+    // Every deck (ground cell by index, height in metres) for a save, and one put back at its height once its bridge stands
+    // again. A deck keeps the height it was built at when the ground or the water beside it changes later. False off the map.
+    std::vector<std::pair<int, float>> decks() const;
+    bool restoreDeck(int cell, float metres);
     // Ground cells (by index) whose deck went since the last call, in order; the sim drops what stood on them.
     std::vector<uint32_t> takeLostDecks();
     size_t deckCount() const { return deckCount_; }
+
+    // Dug pools (docs/design/pools.md): a ground cell whose floor was dug out and tiled. Its bottom is a plane, `floor` metres
+    // high at the cell's middle and leaning by `slopeX` and `slopeY` a metre; the ground round it, whose edge stands at `rim`,
+    // stays as it was. heightAt gives the bottom there. PoolSystem sets and clears these; nothing else should.
+    struct PoolFloor {
+        float floor = 0.0f;
+        float slopeX = 0.0f;
+        float slopeY = 0.0f;
+        float rim = 0.0f;
+        bool operator==(const PoolFloor&) const = default;
+    };
+    bool hasPool(CellPos c) const { return c.level == 0 && !poolOf_.empty() && poolOf_[static_cast<size_t>(index(c))] != 0; }
+    const PoolFloor& poolFloor(CellPos c) const { return pools_[poolOf_[static_cast<size_t>(index(c))] - 1]; }  // only where hasPool
+    void setPool(CellPos c, const PoolFloor& pool);
+    void clearPool(CellPos c);
 
     // Water as a surface (docs/design/water.md). The height in metres of the water's surface over a
     // ground cell, NaN where there is none. Lakes, rivers and their shallow rims share one water
@@ -523,6 +784,10 @@ public:
     // The generator's country, to sample past the edge (MapGenField). Invalid for maps under 192 m (the old generator).
     // Works out this map's hill, lake and rock thresholds again from the seed: a pass over the map (tens of ms).
     MapGenField genField() const;
+    // The sea coast the map was made with (on false for none; docs/design/coast-farms.md).
+    const MapCoast& coast() const { return coast_; }
+    // The hand-drawn plan the map was made with (docs/design/start-location.md), null on every other map.
+    const MapPlan* plan() const { return plan_.get(); }
 
     // The roof over a cell. Thick over the rock the map was generated with (and over it for good,
     // even once mined out); Thin where Rooms roofed an enclosed room or where the cell above has an
@@ -606,17 +871,44 @@ private:
     // The stored roof of a cell, for Rooms to write.
     Roof& roofSlot(CellPos c);
 
-    void generate();
-    void generateFlatLand();
+    void raiseSkyRocks(const MapSettings& settings);
+    void makeSkyLevel();
+    float skyHeight(CellPos c) const;
+    void digLair(const MapSettings& settings);
+    float deepHeight(CellPos c) const;
+    void generate(const TerrainRules* rules, const MapWorldRiver& river);
+    std::vector<float> generateFlatLand();
+    void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
+    void noteTerrain(CellPos c);
+    std::vector<uint8_t> runoff_;
+    std::map<int, uint8_t> scars_;
+    std::map<int, uint8_t> standing_;  // cells with a standing solid, its radius in centimetres
+    std::vector<uint64_t> terrainBlocks_;
+    uint64_t terrainRevision_ = 0;
     void carveRivers();
+    void carveWorldRiver(const MapWorldRiver& river);
     void addWetlands();
+    void shapeCoast();
     void raiseMountains();
     void addWaterfalls();
 
     int width_;
     int height_;
+    int levels_ = kLevels;
+    std::unique_ptr<SkyRocks> sky_;
+    std::vector<float> skyCorner_;     // per ground corner, the floating tops' height, NaN where there is none; empty without them
+    SkyFill skyFill_;
+    std::map<int, float> skyRock_;  // the rock's own height at the corners filled over
+    uint64_t skyFillChanges_ = 0;
+    std::vector<Terrain> skyTerrain_;  // per cell, Air off the tops
+    std::unique_ptr<InsectLair> lair_;
+    std::vector<float> deepCorner_;     // per ground corner, the lair's floor; empty without it
+    std::vector<Terrain> deepTerrain_;  // per cell, Rock round the lair's floors, Air further off
     uint64_t seed_;
     std::vector<float> groundHeight_;
+    std::vector<uint8_t> firm_;          // per ground cell, Firm bits
+    std::vector<uint32_t> reshapeLog_;
+    float curvedAt(int x0, int y0, float fx, float fy) const;  // heightAt on the open and firm ground, inside the map
     std::vector<Terrain> terrain_;
     std::vector<Entity> building_;
     std::vector<Passage> passage_;
@@ -638,7 +930,13 @@ private:
     uint64_t rockChanges_ = 0;
     std::vector<float> deck_;       // per ground cell: the bridge deck's height, NaN where none; empty until the first
     std::vector<uint32_t> deckLost_;
+    std::vector<float> deckWant_;   // per ground cell: setDeckHeight; empty until the first
+    std::vector<MapRailExit> railExits_;
+    std::vector<uint8_t> railGround_;
     size_t deckCount_ = 0;
+    std::vector<uint32_t> poolOf_;  // per ground cell: its place in pools_ plus one, 0 where none; empty until the first pool
+    std::vector<PoolFloor> pools_;
+    std::vector<uint32_t> poolsFree_;  // places in pools_ let go
     std::vector<uint8_t> geyser_;  // 1 where a steam geyser vents
     std::vector<uint8_t> flowing_;  // 1 where the water moves (a river)
     std::vector<int16_t> flow_;     // per ground cell: x then y flow in cm/s; empty until a river is made
@@ -682,6 +980,9 @@ private:
     std::vector<float> mountainDepth_;  // generation only (emptied after): 0..1 how far into a range, -1 off them
     std::vector<Waterfall> waterfalls_;
     bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
+    MapCoast coast_;
+    std::shared_ptr<const MapPlan> plan_;
+    const FireLayer* fireLayer_ = nullptr;
 };
 
 }  // namespace colony

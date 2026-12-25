@@ -25,6 +25,9 @@ A def names its cues under `visual.sound.<slot>`. Inheritance merges it like the
 so a base def sets a default and a child overrides one slot. `tools/check_defs.py` fails on a cue
 that is not in `SoundCues`, and on a cue nothing uses (events below count as users).
 
+A slot may also be a list of cues, best first: the first that exists plays (settled once, when the defs load). It lets a
+creature name sounds that come on another branch, with a stand-in until then.
+
 | Def kind | Slots |
 | --- | --- |
 | Gun (Things) | `shot` per gun, `reload`, `switch` (on `GunBase`). Turrets: `shot` on the turret's gun def |
@@ -34,7 +37,7 @@ that is not in `SoundCues`, and on a cue nothing uses (events below count as use
 | Door | `open`, `close` |
 | Work buildings and benches | `work` (a smithy rings, a stove sizzles) |
 | Power, climate and fire buildings | `loop` while running (generator, heater, wind turbine, campfire, torch) |
-| Human and animal pawns | `idle` (animals), `hurt`, `death`, `downed` (humans), `burning` |
+| Human and animal pawns | `idle` (animals), `hurt`, `death`, `downed`, `effort` (with every blow it strikes), `burning` |
 | Weathers | `loop` (rain, heavy rain, wind, blizzard), `thunder` |
 | Biomes | `day`, `night` (ambience beds), `indoor`, `cave` |
 
@@ -142,6 +145,8 @@ the packaged build stages both folders as plain files (`DefaultGame.ini`).
 ## Voices, distance, echo and battles (sneed, 2026-11-16)
 
 ### Pawn voices
+
+Every race has its own voice, made from data: [voices.md](voices.md). This part is the human one and the rules they share.
 
 sneed's own recordings, in Git at `game/Content/Rim3D/Sounds/cues/Voice_FemHit/` (5) and `Voice_FemScream/` (3): cut by
 us to start on the voice (the files had 0.1 to 0.4 s of silence first), mono, 44.1 kHz, levelled to the same loudness
@@ -325,7 +330,8 @@ plays. sneed's "no gun sounds" (2026-11-22) came from the old `Rim3D-gunrange` c
   `Voice_FemDowned` (pain groans and begging) and `Voice_MaleDowned` (long groans); played as `SoundVoice::Moan`
   through the pawn's own voice, so it never talks over itself.
 - Mechanoids and chitinids have their own idle calls, hurt and death sounds (`Animal_Mech_*`, `Animal_Chitinid_*`),
-  cut from the AI Studio Lyria clips (`docs/design/neon-assets.md`, "Sounds in the game"). Idle calls now play for
+  cut from the AI Studio Lyria clips (`docs/design/neon-assets.md`, "Sounds in the game"). The hive queen has her own
+  (`Queen_*`) and brood mounds hum (`Hive_Hum`), from real insect recordings: `docs/design/insect-lair.md`. Idle calls now play for
   any pawn whose def has an idle slot, not only animals.
 
 

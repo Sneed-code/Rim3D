@@ -17,6 +17,7 @@
 #include "ColonySim/Power.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
+#include "ColonySim/SpawnWish.h"
 
 #include <algorithm>
 #include <cmath>
@@ -174,13 +175,14 @@ DisasterSystem::DisasterSystem(NarratorSystem& narrator, PowerGrid& power, Weath
     });
     // Mood: the drone, the soothe and the fallout are situations that hold while the condition is on.
     mood_.addSituation("psychicDrone", [this](Entity pawn) {
+        const Colonist* col = things_.registry().try_get<Colonist>(pawn);
+        int level = col != nullptr && drone_ ? drone_(col->female) : -1;
         for (const DisasterCondition& c : state_.active) {
-            const Colonist* col = things_.registry().try_get<Colonist>(pawn);
             if (c.kind == DisasterKind::PsychicDrone && col != nullptr && col->female == c.female) {
-                return c.level;
+                level = std::max(level, c.level);
             }
         }
-        return -1;
+        return level;
     });
     mood_.addSituation("psychicSoothe", [this](Entity pawn) {
         for (const DisasterCondition& c : state_.active) {
@@ -194,7 +196,7 @@ DisasterSystem::DisasterSystem(NarratorSystem& narrator, PowerGrid& power, Weath
     mood_.addSituation("toxicFallout", [this](Entity pawn) {
         const entt::registry& reg = things_.registry();
         const Position* pos = reg.try_get<Position>(pawn);
-        if (!isActive(DisasterKind::ToxicFallout) || pos == nullptr || !reg.all_of<Colonist>(pawn)) {
+        if (!felt(DisasterKind::ToxicFallout) || pos == nullptr || !reg.all_of<Colonist>(pawn)) {
             return -1;
         }
         return weather_.outdoors(cellOf(*pos)) ? 0 : -1;
@@ -241,6 +243,9 @@ bool DisasterSystem::begin(DisasterKind kind, double hours) {
         // Whole metres, as RimWorld's IntRange (and as the save keeps it).
         const int lo = static_cast<int>(numbers_->stormRadius.lo);
         const int hi = std::max(lo, static_cast<int>(numbers_->stormRadius.hi));
+        if (const SpawnWish* wish = narrator_.wish(); wish != nullptr && wish->hasCell) {
+            c.centre = wish->cell;
+        }
         c.radius = static_cast<float>(lo + static_cast<int>(rng_.below(static_cast<uint32_t>(hi - lo + 1))));
         c.nextStrike = c.startedAt + 1;
     }
@@ -279,7 +284,7 @@ void DisasterSystem::emit(int type, const DisasterCondition& c, const char* verb
 
 void DisasterSystem::applyConditions() {
     const int64_t now = time_.seconds;
-    power_.setBlackout(isActive(DisasterKind::SolarFlare));
+    power_.setBlackout(felt(DisasterKind::SolarFlare));
     float scale = 1.0f;
     for (const DisasterCondition& c : state_.active) {
         if (c.kind == DisasterKind::VolcanicWinter) {
@@ -368,6 +373,18 @@ bool DisasterSystem::blightPlant(CellPos cell, DefId crop) {
     return true;
 }
 
+void DisasterSystem::cureBlight(const std::vector<CellPos>& cells) {
+    std::erase_if(state_.blighted, [&](const BlightedPlant& b) { return std::find(cells.begin(), cells.end(), b.cell) != cells.end(); });
+}
+
+void DisasterSystem::endNow(DisasterKind kind) {
+    for (DisasterCondition& c : state_.active) {
+        if (c.kind == kind) {
+            c.endsAt = std::min(c.endsAt, time_.seconds);  // the next step ends it as it ends all of them
+        }
+    }
+}
+
 // Crop blight, once an hour: each blighted plant may pass it to the sown plants of its kind next to it, and
 // withers when its time is up. A plant that was harvested or replaced is dropped from the list.
 void DisasterSystem::blightHour() {
@@ -419,7 +436,7 @@ void DisasterSystem::hourly() {
 // it). Whoever is sheltered, or after the fallout, shakes it off slowly.
 void DisasterSystem::toxicHour() {
     entt::registry& reg = things_.registry();
-    const bool fallout = isActive(DisasterKind::ToxicFallout);
+    const bool fallout = felt(DisasterKind::ToxicFallout);
     if (fallout) {
         for (int y = 0; y < map_.height(); ++y) {
             for (int x = 0; x < map_.width(); ++x) {

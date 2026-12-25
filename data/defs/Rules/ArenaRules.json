@@ -1,0 +1,26 @@
+[
+ {
+  "defName": "ArenaRules",
+  "source": "ours (docs/design/arena.md); RimWorld has no arena",
+  "fighters": [
+   {"kind": "ArenaClanFighter", "from": "ClanFierce", "called": "THE TIDE"},
+   {"kind": "ArenaPirateFighter", "from": "Pirate", "called": "NO REFUNDS"},
+   {"kind": "ArenaHoldFighter", "from": "FreeHold", "called": "IRONTOOTH"},
+   {"kind": "ArenaConcordFighter", "from": "Concord", "called": "THE WARDEN"}
+  ],
+  "rounds": 5,
+  "roundSteps": 300,
+  "breakSteps": 240,
+  "restSteps": 2700,
+  "walkSteps": 2400,
+  "resultSteps": 900,
+  "hitPoints": 1,
+  "heavyPoints": 3,
+  "heavyDamage": 9,
+  "stopLife": 0.3,
+  "stopBlood": 0.3,
+  "houseShare": 0.08,
+  "ours": ["fighters", "rounds", "roundSteps", "breakSteps", "restSteps", "walkSteps", "resultSteps", "hitPoints", "heavyPoints", "heavyDamage", "stopLife", "stopBlood", "houseShare"],
+  "notes": "Steps are 30 to a real second at normal speed. A bout is stopped at stopLife (head or trunk) or stopBlood, before it kills."
+ }
+]

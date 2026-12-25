@@ -32,8 +32,8 @@
     "ours": ["everything: RimWorld has no cisterns; 3 x 3 x 1.6 m of water is 14.4 m3"]
   },
   {
-    "defName": "SwimmingPool", "parent": "BuildingBase", "label": "pool", "source": "ours",
-    "description": "An above-ground pool with steel walls, 1.4 m of water, about thirty-four thousand litres. Colonists climb in over the side. If its walls give, it floods everything round it.",
+    "defName": "SwimmingPool", "parent": "BuildingBase", "label": "above-ground pool", "source": "ours",
+    "description": "An above-ground pool with steel walls, 1.4 m of water, about thirty-four thousand litres. Colonists climb in over the side and swim in it. If its walls give, it floods everything round it.",
     "size": [4, 6], "passability": "PassThroughOnly", "pathCost": 30, "fillPercent": 0.0, "designationCategory": "Joy",
     "costs": { "Steel": 160 },
     "visual": { "parts": [
@@ -45,7 +45,20 @@
     ] },
     "stats": { "maxHitPoints": 250, "workToBuild": 6000, "flammability": 0.0, "beauty": 8 },
     "water": { "holdsM": 1.5, "fillM": 1.4, "open": true },
+    "building": { "swimPool": true, "joyGainFactor": 1.0 },
     "ours": ["everything: RimWorld has no pools; 4 x 6 x 1.4 m of water is 33.6 m3, chest deep on a man (water.md bands)"]
+  },
+  {
+    "defName": "PoolBasin", "parent": "BuildingBase", "label": "swimming pool", "source": "ours",
+    "description": "A tiled pool dug into the ground, at any size: drag it out like a floor. Six metres or longer, it slopes from a shallow end with steps to a deep end with a ladder. Under the open sky, in a room or in a glass house. Aim an open pipe valve at it to fill it (it stops when full), or let haulers carry water from a river or lake nearby. Colonists swim in it for recreation.",
+    "size": [1, 1], "stuffCategories": ["Stony"], "costStuffCount": 5, "passability": "PassThroughOnly", "fillPercent": 0.0, "designationCategory": "Joy",
+    "stats": { "maxHitPoints": 200, "workToBuild": 900, "flammability": 0.0, "beauty": 2 },
+    "facility": { "kind": "Pool", "effect": "Colonists swim here in their free time. It cools them on hot days." },
+    "building": { "dugPool": true, "dragShape": "Filled", "groundFit": "Level", "joyGainFactor": 1.2, "solid": false },
+    "visual": { "builtBy": "pool", "parts": [
+      {"shape": "box", "size": [1.0, 1.0, 0.04], "at": [0, 0, 0], "color": [0.35, 0.62, 0.72]}
+    ] },
+    "ours": ["everything: RimWorld has no pools (sneed 2026-12-24, docs/design/pools.md); 5 blocks a cell: a 4 x 8 pool is 160 blocks"]
   },
   {
     "defName": "SumpPump", "parent": "PowerBase", "label": "sump pump", "source": "ours",

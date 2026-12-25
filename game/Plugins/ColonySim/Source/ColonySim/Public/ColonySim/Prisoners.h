@@ -70,6 +70,8 @@ struct Slave {
     int64_t enslavedAt = 0;     // game second
     int64_t nextSuppress = 0;   // game second from which a warden may suppress it again
     uint32_t homeFaction = 0;   // the side (FactionId) it was taken from; a rebel or a freed slave goes back to it
+    std::string lastAct;        // the Interactions def of its last session, so that the next one differs
+    int64_t cowerUntil = 0;     // game second it stops cowering after a session (it keeps still meanwhile)
 };
 
 // On a colonist or visitor the player has ordered arrested: a warden takes it to a prison bed. `by` is the warden carrying it, none until
@@ -81,6 +83,16 @@ struct ArrestOrder {
 // On a bed building: only prisoners sleep in it, and downed enemies are carried to it.
 struct PrisonBed {
     bool marked = true;
+};
+
+// One way an overseer keeps a slave in check (docs/design/overseeing.md): an Interactions def with an `overseeing` block. Brief,
+// clothed and never sexual. `showSeconds` is how long the session lasts.
+struct OverseerAct {
+    DefId def;
+    std::string name;
+    float weight = 1.0f;
+    int64_t seconds = 240;
+    int64_t cowerSeconds = 0;  // the slave cowers this long once it is over
 };
 
 // The numbers from PrisonerRules (data/defs/Rules). `present` is false when the defs have none; the same values are used.
@@ -116,17 +128,15 @@ struct COLONY_API PrisonerRules {
     float initialWillMax = 3.0f;
     float willPerChat = 1.0f;              // the wiki: will works like resistance (times the same factors)
     float startSuppression = 0.5f;         // ours
-    // Suppression lost per day while at or above each share, highest share first (RimWorld wiki: 20% from 30%, 10% from 15%, 5% below).
-    std::vector<std::pair<float, float>> suppressionFall = {{0.3f, 0.2f}, {0.15f, 0.1f}, {0.0f, 0.05f}};
-    float suppressBelow = 0.7f;            // ours: wardens suppress a slave whose suppression is under this
-    int64_t suppressIntervalSeconds = 10800;  // ours
-    int64_t suppressWorkSeconds = 259;     // RimWorld wiki: 180 ticks (x 1.44)
-    // Suppression power = base + perLevel x Social, times Talking (ours, fitted to the wiki's Social 10: 28%).
-    float suppressPowerBase = 0.08f;
-    float suppressPowerPerLevel = 0.02f;
-    // The suppression a slave has against the factor on a warden's power (the wiki's 2x at 0%; the rest ours).
-    std::vector<std::pair<float, float>> suppressCurve = {{0.0f, 2.0f}, {0.5f, 1.0f}, {1.0f, 0.5f}};
+    // Suppression (sneed 2026-12-24, docs/design/overseeing.md). Lost per day while at or above each share, highest share first.
+    std::vector<std::pair<float, float>> suppressionFall = {{0.0f, 0.16f}};
+    float suppressBelow = 0.5f;            // an overseer sees to a slave whose suppression is at this or under
+    float suppressGain = 0.65f;            // what one session gives back, a share of the whole bar
+    int64_t suppressIntervalSeconds = 10800;  // ours: between two sessions overseers hold by themselves
+    float suppressOrderBelow = 0.95f;      // ours: the player can order a session while it is under this
+    int64_t suppressWorkSeconds = 259;     // RimWorld wiki: 180 ticks (x 1.44); a session with no act of its own
     float suppressXp = 50.0f;              // ours
+    bool slaveMoodBreaks = false;          // sneed: slaves have no breaks from their mood (nor inspirations)
     // Rebellion: mean time between rebellions for one awake slave, divided by the factors (RimWorld wiki).
     float rebellionMtbDays = 45.0f;
     std::vector<std::pair<float, float>> rebellionSuppression = {{0.0f, 5.0f}, {0.333f, 1.5f}, {0.5f, 1.0f}, {1.0f, 0.25f}};
@@ -222,12 +232,30 @@ public:
     // The prisoner becomes the colony's slave (its side becomes the player's, it works within the slave limits). False if it is
     // no living prisoner.
     bool enslave(Entity prisoner, Entity warden);
-    // Whether a warden may suppress this slave now: its suppression is under `suppressBelow`, its time has come, and it is up.
+    // A person the colony bought (docs/design/slave-market.md) becomes its slave; `home` is the side it would go back to.
+    void takeSlave(Entity pawn, uint32_t home);
+    // The colony lets go of a prisoner or slave it sold: no bed, no work, no side of its own yet (the buyer gives it one).
+    void letFrom(Entity pawn);
+    // Overseeing (docs/design/overseeing.md). Whether an overseer sees to this slave by itself now: its suppression is at
+    // `suppressBelow` or under, its time has come, and `suppressible`.
     bool suppressDue(Entity slave) const;
-    // How much a warden's suppression raises this slave's suppression now.
-    float suppressAmount(Entity warden, Entity slave) const;
-    // One suppression talk.
+    // Up, awake, on the map and in nobody's hands: a session can be held with it at all.
+    bool suppressible(Entity slave) const;
+    // Why the player can't order `pawn` to hold a session with `slave` now, in plain words; empty when it can.
+    std::string overseeReason(Entity pawn, Entity slave) const;
+    // The player's order: `pawn` goes to the slave and holds a session at once.
+    bool orderOversee(Entity pawn, Entity slave, std::string& error);
+    // How much one session raises this slave's suppression now.
+    float suppressAmount(Entity slave) const;
+    // A session starts: an act is picked (never the same twice running when there is another), both stop and it shows on
+    // them (Talking). Returns how many game seconds it takes.
+    int64_t beginSession(Entity warden, Entity slave);
+    // It is over: the suppression rises, and the slave may cower a moment.
     void suppress(Entity warden, Entity slave);
+    const std::vector<OverseerAct>& acts() const { return acts_; }
+    // Whether this Interactions def is one of the acts.
+    bool isAct(DefId interaction) const;
+    bool cowering(Entity pawn) const;
     // What the player can do with a slave: "Emancipate" (it becomes a free colonist) or "Release" (it goes back to its own
     // side and walks off the map). False, with a reason, when it can't be done.
     bool slaveOrder(Entity slave, const std::string& order, std::string& error);
@@ -238,8 +266,8 @@ public:
     int rebel(Entity leader);
     // The work speed factor for a pawn: `slaveWorkSpeed` for a slave, else 1.
     float workSpeedFactor(Entity pawn) const;
-    // How long a warden's talk with the pawn takes (a suppression is shorter than a prisoner's talk).
-    int64_t talkSeconds(Entity pawn) const;
+    // How long a warden's talk with a prisoner takes.
+    int64_t talkSeconds() const;
 
     // Freed prisoners that reach the map edge leave it, and an arrest whose warden dropped the job lets the pawn go. Slaves'
     // suppression falls and they may rebel. Runs once a step, after the fighters.
@@ -260,6 +288,7 @@ private:
     void letGo(Entity pawn);
     // A pawn that is no longer held goes back to `side` and runs for the map edge.
     void runOff(Entity pawn, uint32_t side, const char* why);
+    void makeSlave(Entity pawn, uint32_t home);
     void stepSlaves(int64_t seconds);
     void emit(EventType type, Entity thing, Entity target, float amount, const char* message) const;
 
@@ -275,6 +304,7 @@ private:
     const GameTime& time_;
     Rng& rng_;
     PrisonerRules rules_;
+    std::vector<OverseerAct> acts_;
     std::vector<Event>* events_ = nullptr;
     TradeSystem* trade_ = nullptr;
     std::function<float(Entity)> terror_;

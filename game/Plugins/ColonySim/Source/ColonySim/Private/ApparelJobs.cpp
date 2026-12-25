@@ -4,6 +4,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/GearChoice.h"
+#include "ColonySim/Glide.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Prisoners.h"
@@ -97,7 +98,7 @@ bool JobSystem::thinkApparel(Entity pawn, Job& out) {
     if (findLooseWeapon(pawn, out)) {
         return true;
     }
-    if (findLooseTool(pawn, out)) {
+    if (findLooseTool(pawn, out) || findLooseGlider(pawn, out)) {
         return true;
     }
     own.nextCheck = now() + apparel_->rules().checkEverySteps;
@@ -150,7 +151,8 @@ bool JobSystem::findLooseWeapon(Entity pawn, Job& out) {
         WeaponSlot slot = WeaponSlot::Primary;
         if (thing.category != ThingCategory::Item || reg.all_of<EquippedBy>(item) || !combat_->weaponSlot(thing.def, slot) ||
             choice.locked(slot) || !things_.spawned(item) || position.level != at.level ||
-            reg.any_of<RepairMark, FitOrder>(item)) {  // marked for the bench: leave it for the crafter
+            reg.any_of<RepairMark, FitOrder>(item) ||  // marked for the bench: leave it for the crafter
+            !combat_->biocodeAllows(pawn, item)) {
             continue;
         }
         const CellPos cell = cellOf(position);
@@ -259,6 +261,48 @@ bool JobSystem::findLooseTool(Entity pawn, Job& out) {
     return true;
 }
 
+// Everyone of the colony carries a glider when there is one to spare in a stockpile (gliders.md): the furthest-gliding first. One
+// who has one already takes another only when that goes twice as far.
+bool JobSystem::findLooseGlider(Entity pawn, Job& out) {
+    entt::registry& reg = things_.registry();
+    if (glide_ == nullptr || !jobsOwnColonist(reg, pawn) || health_.incapacitated(pawn) || (combat_ != nullptr && combat_->winged(pawn))) {
+        return false;
+    }
+    const float mine = glide_->ratioOf(glide_->gliderOf(pawn));
+    const CellPos at = cellOf(reg.get<Position>(pawn));
+    Entity best = kNoEntity;
+    float bestRatio = std::max(0.99f, 2.0f * mine);
+    float bestDist = 0.0f;
+    for (const auto [item, thing, position] : reg.view<const Thing, const Position>().each()) {
+        if (thing.category != ThingCategory::Item || !glide_->isGlider(thing.def) || reg.all_of<EquippedBy>(item) || !things_.spawned(item) ||
+            glide_->tornOf(item) > 0.5f) {
+            continue;
+        }
+        const CellPos cell = cellOf(position);
+        const JobTarget target{item, CellPos{}};
+        const float ratio = glide_->ratioOf(item);
+        const float dx = static_cast<float>(cell.x - at.x);
+        const float dy = static_cast<float>(cell.y - at.y);
+        const float dist = dx * dx + dy * dy;
+        if (ratio < bestRatio || (best != kNoEntity && ratio == bestRatio && dist >= bestDist) || !inStorage(cell) || reservedByOther(target, pawn) ||
+            avoiding(pawn, target) || loadMass(pawn) + massFor(pawn, thing.def) > carryCapacity(pawn) || !canReach(at, cell)) {
+            continue;
+        }
+        best = item;
+        bestRatio = ratio;
+        bestDist = dist;
+    }
+    if (best == kNoEntity) {
+        return false;
+    }
+    out = Job{};
+    out.type = JobType::EquipWeapon;
+    out.thing = best;
+    out.count = kJobsTakeTool;
+    out.cell = cellOf(reg.get<Position>(best));
+    return true;
+}
+
 bool JobSystem::failCheckApparel(Entity pawn, Job& job, std::string& why) {
     const entt::registry& reg = things_.registry();
     if (apparel_ == nullptr) {
@@ -268,6 +312,10 @@ bool JobSystem::failCheckApparel(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::EquipWeapon) {
         if (!things_.spawned(job.thing) || reg.all_of<EquippedBy>(job.thing)) {
             why = "the weapon is gone";
+            return false;
+        }
+        if (!combat_->biocodeAllows(pawn, job.thing)) {
+            why = "the weapon is locked to its owner";
             return false;
         }
         return true;
@@ -337,8 +385,24 @@ JobSystem::StepResult JobSystem::apparelWork(Entity pawn, Job& job, std::string&
             return StepResult::Failed;
         }
         forget(job.thing);
+        const CellPos was = cellOf(reg.get<Position>(job.thing));
         things_.despawn(job.thing);
-        reg.get_or_emplace<Gear>(pawn).inventory.push_back(job.thing);
+        std::vector<Entity>& bag = reg.get_or_emplace<Gear>(pawn).inventory;
+        if (glide_ != nullptr && glide_->isGlider(reg.get<Thing>(job.thing).def)) {
+            // The one it had stays here for somebody else.
+            for (size_t i = 0; i < bag.size();) {
+                const Entity old = bag[i];
+                const GliderSpec* spec = reg.valid(old) ? glide_->spec(reg.get<Thing>(old).def) : nullptr;
+                if (spec == nullptr || spec->canopy) {
+                    ++i;
+                    continue;
+                }
+                bag.erase(bag.begin() + static_cast<std::ptrdiff_t>(i));
+                reg.remove<EquippedBy>(old);
+                things_.spawnAt(old, was);
+            }
+        }
+        bag.push_back(job.thing);
         reg.emplace_or_replace<EquippedBy>(job.thing, EquippedBy{pawn});
         return StepResult::Next;
     }

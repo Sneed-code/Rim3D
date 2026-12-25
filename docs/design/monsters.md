@@ -289,6 +289,52 @@ in at an edge cell that can reach the colony, 3 m apart in a block. Each gets th
 its weapon, and a `Fighter` that advances to the colony: the fighter AI, alarm and defense roles treat
 them like raiders. They never rout or give up.
 
+## Monsters: never down, gored only in death (sneed 2026-12-24)
+
+sneed: "gore is only when its killed ... never dismember while living. monsters dont get downed they fight to the death (or until
+ordered to flee)". The switch is `race.monster` in the creature's data: the Guess and every hive insect have it.
+
+- **They never go down.** Pain doesn't stop one, and where another body would be downed (nothing left to stand on), it dies.
+- **Brood insects can still be caught**: while a holding platform stands empty they go down like other animals (`healthWantedAlive`), so there
+  is something to chain up ([facilities.md](facilities.md)). Without one, or with all of them taken, they fight to the death too.
+- **They stay whole while alive.** No part comes off; a leg with nothing left to give passes the rest of the blow on to the trunk
+  (`HealthSystem::hitPart`). So a rig's movement never has to do with a missing leg.
+- **Dying**: the killing blow opens what it struck (`tearDead`): a leg, or the head, comes off; a blow to the trunk lays it open
+  (`kSeveredTorn`); a crushing blow or a blast leaves bits and no whole piece (`kSeveredBurst`); a blast of `dismemberOverkill` times the
+  trunk's hit points leaves no trunk (`PawnGibbed`). Fire, cold and gas tear nothing. More shots at the body don't burst it.
+- **Drawn** for creatures of flesh (`rig.carry.flesh`, the colour of their skin; `rig.sever`, the bones each part starts at) by
+  `ASimAnimalActor::TearFlesh`: the lost part flies as a real piece of its own mesh and slaps down, both raw ends are the shared gore's
+  (`GoreMakeStump`, fitted to the skin's own edge by `FSimMachineWreck::MeasureCut`), an open trunk shows meat and broken ribs
+  (`MeasureWound`). A body loaded dead has its wounds, and nothing flies. Hive insects break up their own way, as before.
+
+## Hunting (`race.hunter`, FighterHunt.cpp; tests: HunterTests.cpp)
+
+A monster with this block fights by its own head instead of charging the nearest. All its numbers are ours, in metres: how much further it
+would go for it.
+
+- **Prey**: nearest, but people beside it (`companyMetres`, `gunMetres`) push it away, wounds and empty hands (`weakMetres`) and darkness
+  (`darkMetres`) bring it nearer; prey it can't get to comes last. It keeps to the one it is at.
+- **Stalk**: beyond `strikeRange` it first makes for a place within `lairRange` of its prey: out of the guns' sight, dark, behind its back,
+  higher up, away from the others, and not the side it came from last time. The way there goes round guns and fire (`avoidFor`).
+- **Strike**: straight in, past others unless they are swinging at it. Never across flames.
+- **Break off**: when a strike has cost it `breakLoss` of its trunk's hit points and there is a place near (`hideMin` to `hideMax`) that no gun
+  sees. It hides `hideSeconds` and comes back from another side; after `breaks` of these it stays in until it is dead.
+- When the people it came with are gone, it hunts on alone for `aloneSeconds`, then leaves the map.
+
+Doors and walls are the pathfinder's: it goes round or through a door. It costs a few hundred map look-ups per plan and hunter.
+
+Measured (`simrun --faction-raids 2 --raid-faction PartyLine --faction-points 1800`, seeds 3 and 50, 93 raids with a Guess; the lines
+starting `beast:` count its part):
+
+| | blows landed | people it bit who went down | shot dead |
+| --- | --- | --- | --- |
+| before (nearest enemy, leaves with the raid) | 4.8 | 1.1 | 20% |
+| charges the nearest, stays 40 s | 10.4 | 2.3 | 100% |
+| hunts, stays 40 s | 10.6 | 2.4 | 97% |
+
+Most of the gain is staying on and going for the weak. Breaking off more readily (at 0.3, four times) cost it a fifth of its victims, because
+coming back in costs it as many bullets as going out saved; hence only twice, late, and only where cover is near.
+
 ## Not done
 
 - Nobody attacks a mound on purpose (colonists only shoot pawns); stray shots, fire and blasts hurt it.
@@ -298,3 +344,29 @@ them like raiders. They never rout or give up.
   termites, EMP stun and fire immunity of mechs, mech death wrecks.
 - All numbers marked `unverified` in the defs are recalled; the mech guns' spacing and the brood and
   spread intervals are ours.
+
+## Insects think (branch ud3xgp)
+
+Before, an insect ran straight at a colonist and wandered at random when a wall was in the way, and nothing but a colonist
+within 18 m of a mound ever woke a nest. Code: `AnimalTrack.cpp` (paths), `Mounds.h/.cpp` (what a nest hears, drilling, the
+order). Tests: `MoundTests.cpp`. Numbers: `nest` on the Hive def.
+
+- **Paths** (`race.tracker`, on all six chitinids): with no clear straight way it asks the pathfinder, runs on while it waits,
+  and asks again when its enemy has moved a good part of the way left. A shut door on the way is broken down. With no way in at
+  all it looks along lines from its enemy outward for a wall it can reach from outside, and breaks that. A calm insect also
+  walks home by a path, so it no longer sticks behind a cave corner. RimWorld: insects attack structures in their way.
+- **Noise**: every mound adds up shots (as far as animals hear that gun, so a bow is quiet), blasts (70 m), rock breaking and
+  picks at work (18 m) and drills at work (40 m), less the further off; half is forgotten in 20 game
+  minutes (`halfLife`). From `scoutAt` two insects go and look: they attack whoever they see within 12 m, look round and go
+  home. From `angryAt`, with somebody near the noise, the whole nest (mounds within 20 m of each other) comes out and
+  follows to 60 m instead of 30.
+- **Hurt one, wake all**: an insect hurt by a person turns out its nest (RimWorld's hive defence). Insects no longer run from
+  gunfire as other animals do.
+- **Drilling too deep** (RimWorld): a deep drill at work has a chance (17 days of drilling on average, unverified) to wake
+  insects below. A letter warns, the ground heaves in circles that close in, and 840 s later they come up beside the drill, with
+  no mound. Not again within 7 days for a drill within 10 m.
+- **Destroy nest**: a button on a selected mound (`ThingMark::DestroyNest`). Goes: those the player drafted, else everyone armed
+  and able. Each fights freely with an angry insect within 12 m, else shoots or hacks the mound; then the next marked mound;
+  then those the order called up go back to work. Undraft somebody to take them out of it.
+
+Not done: idle insects digging at random walls, a nest that repairs itself, insects opening up a new tunnel to a noise.

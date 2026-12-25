@@ -98,6 +98,8 @@ public:
 
 	/** The land the tiles are drawn from (null before the first build): sample it for anything that must agree with the picture. */
 	const colony::OuterLand* GetOuterLand() const { return Land.Get(); }
+	/** What the land beyond the map is drawn with (hidden aboard the imperial ship); null while nothing is drawn. */
+	AActor* GetHorizonActor() const { return HorizonActor; }
 	const FHorizonStats& GetStats() const { return Stats; }
 	bool IsBuilt() const { return bBuilt; }
 	/** True while tiles or plant blocks are still being made for where the camera is. */
@@ -140,11 +142,15 @@ private:
 	void CollectTiles(const FVector& Camera, TArray<uint64>& Out) const;
 	void CollectBlocks(const FVector& Camera, TArray<uint64>& Out) const;
 	void Refresh(bool bBlocking);
+	void UpdateSpeedLift(const FVector& Camera, float DeltaTime);
+	void DropLeftBehind(const FVector& Camera);
 	void ApplyTile(uint64 Key, FHorizonTileData& Data);
 	void ApplyBlock(uint64 Key, FHorizonBlockData& Data);
 	void RemoveTile(uint64 Key);
 	void RemoveBlock(uint64 Key);
 	void BuildEdgeLine();
+	/** The work square's line on the ground (docs/design/areas.md), made again when the player moves it. */
+	void BuildWorkLine();
 	void UpdateEdgeLine();
 	FVector TileOrigin(uint64 Key) const;
 
@@ -158,6 +164,8 @@ private:
 	TObjectPtr<UMaterialInterface> LineMaterial;
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> EdgeLine;
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> WorkLine;
 
 	bool bHasFocus = false;
 	FVector FocusWorld = FVector::ZeroVector;
@@ -172,11 +180,15 @@ private:
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	FVector BuiltOrigin = FVector::ZeroVector;
 	FVector LastRefreshCamera = FVector(1.0e12);
+	FVector LastTickCamera = FVector(1.0e12);
+	double SpeedLift = 0.0;        // metres the land is drawn as from higher up while the camera flies fast
+	double LastRefreshLift = 0.0;
 	int32 BuiltGeneration = -1;
 	float RefreshTimer = 0.0f;
 	bool bBuilt = false;
 	bool bTextured = false;
 	bool bWantRefresh = false;
 	bool bEdgeLineShown = false;
+	int32 WorkLineHalf = 0;
 	FHorizonStats Stats;
 };

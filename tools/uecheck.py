@@ -12,6 +12,7 @@ The cloud can't run Unreal's compiler, so this reads the code with a C++ parser 
   C2065                  a name a function or lambda uses but only another function or lambda of the file declares
                          (a merge moved the local; 667);
   braces                 unbalanced { } ( ) [ ] in a file.
+It also runs tools/check_lessons.py: mistakes that failed a PC test once (its own list says which).
 
 Usage:
     python3 tools/uecheck.py                 # every file under game/Source; exit 1 on any finding
@@ -30,8 +31,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_lessons  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "game" / "Source"
+LIVE_GAS = ROOT / "game" / "Plugins" / "LiveGas" / "Source"  # Unreal code too, unlike the sim's plugin
 SIM_INC = ROOT / "game" / "Plugins" / "ColonySim" / "Source" / "ColonySim" / "Public"
 UE_MEMBERS = Path(__file__).resolve().parent / "uecheck_ue_members.json"
 
@@ -679,7 +684,7 @@ def ucRun(files=None, only=None):
         if only is None or str(p) in only:
             findings.append((str(p.relative_to(ROOT)).replace("\\", "/"), line, code, msg))
 
-    files = files or sorted(p for p in SRC.rglob("*") if p.suffix in (".cpp", ".h"))
+    files = files or sorted(p for root in (SRC, LIVE_GAS) for p in root.rglob("*") if p.suffix in (".cpp", ".h"))
     parsed = {}
     classes = {}
     try:
@@ -848,6 +853,7 @@ def main(argv=None):
         return 0
     only = ucChangedFiles(a.base) if a.base else None
     found = ucRun(only=only)
+    found += [f for f in check_lessons.Lessons(ROOT).run() if only is None or str((ROOT / f[0]).resolve()) in only]
     for path, line, code, msg in found:
         print(f"{path}({line}): error {code}: {msg}")
     print(f"uecheck: {len(found)} problem(s)" + (f" in files changed since {a.base}" if a.base else ""))
