@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <limits>
 
 namespace colony::district {
@@ -17,8 +18,15 @@ constexpr double kLinkDeg = 57.29577951308232;
 constexpr double kLinkOutside = 40.0;     // a road is laid this far past the map, to be seen going on
 constexpr double kLinkReach = 190.0;      // and looks for a street this far in
 constexpr double kLinkSpire = 60.0;       // storeys: such a tower stands whatever crosses it
+constexpr double kLinkSpireReach = 125.0; // metres from the middle of such a tower's model to its foot
+constexpr double kLinkSpireNear = 200.0;  // from the middle: as far as one can walk, and a little
+constexpr double kLinkSpireCost = 5000.0; // of a metre through it: no line goes there while there is any other way
+constexpr double kLinkLandmark = 8.0;     // what a metre through a place with a hall or a great machine on it costs
 constexpr double kLinkStep = 2.0;         // metres between two points of a line (kRailStepM)
-constexpr double kLinkNoWay = 1.0e6;
+constexpr double kLinkUnder = 1.6;        // metres of girder under the top of the rails
+constexpr double kLinkTrain = 6.0;        // and of train and wires over it
+constexpr double kLinkTooTight = 1.0e6;  // a metre of bend under the least: rather through anything
+constexpr double kLinkNoWay = 1.0e9;
 constexpr double kLinkNarrow = 7.5;       // a pier would close a street under this width
 constexpr double kLinkBend = 70.0;        // the radius below which a bend costs
 constexpr const char* kLinkTall[] = {"_grown_", "Mangrove", "_Lamp", "StreetLamp", "_Mast", "Flag"};  // kinds of pieces that reach a viaduct
@@ -45,10 +53,14 @@ LinkSide linkSide(const LinkAsk& ask, Vec2 focus, int dir, double cross) {
 // What a straight stretch of a way takes from the city.
 class LinkCost {
 public:
-    LinkCost(const Input& in, Vec2 focus, double reach) : in_(in) {
+    LinkCost(const Input& in, const Rules& rules, double reach) : in_(in) {
+        const Vec2 focus = rules.focus;
         for (const Plot& p : in.plots) {
             if (std::hypot(p.x - focus.x, p.y - focus.y) < reach) {
-                plots_.push_back({Box::fromCentre(p.x, p.y, p.yaw, p.w * 0.5, p.d * 0.5), static_cast<double>(p.storeys), std::hypot(p.w, p.d) * 0.5});
+                const bool spire = p.storeys >= kLinkSpire;
+                const double foot = spire ? kLinkSpireReach * spireScale(p, rules) : 0.0;
+                const Box box = Box::fromCentre(p.x, p.y, p.yaw, std::max(foot, p.w * 0.5), std::max(foot, p.d * 0.5));
+                plots_.push_back({box, spire ? kLinkSpireCost : 1.0 + 0.25 * p.storeys + (landmark(p, rules) ? kLinkLandmark : 0.0), std::hypot(box.hx, box.hy)});
             }
         }
     }
@@ -59,7 +71,7 @@ public:
         double cost = 0.0;
         for (const Taken& t : plots_) {
             if (std::hypot(t.box.cx - strip.cx, t.box.cy - strip.cy) < reach + t.radius && t.box.overlaps(strip, 0.0)) {
-                cost += len * (t.storeys >= kLinkSpire ? 400.0 : 1.0 + 0.25 * t.storeys);
+                cost += len * t.cost;
             }
         }
         return cost;
@@ -75,9 +87,18 @@ public:
     }
 
 private:
+    static bool landmark(const Plot& p, const Rules& rules) {
+        const auto own = rules.character.plots.find(p.type);
+        if (own == rules.character.plots.end() || own->second.rfind("ground:", 0) != 0) {
+            return false;
+        }
+        const std::string kind = own->second.substr(7);
+        const auto rule = rules.character.grounds.find(kind);
+        return kind == "commons" || (rule != rules.character.grounds.end() && !rule->second.set.empty());
+    }
     struct Taken {
         Box box;
-        double storeys = 0.0;
+        double cost = 0.0;    // of a metre through it
         double radius = 0.0;
     };
     const Input& in_;
@@ -208,7 +229,7 @@ LinkBow linkBestBow(const LinkCost& cost, const LinkSide& from, const LinkSide& 
     const auto weigh = [&](LinkCurve curve) {
         const std::vector<Vec2> p = linkSample(curve, 40 / static_cast<int>(curve.size()));
         const double tight = linkTightest(p);
-        double price = tight < kLinkBend ? (kLinkBend - tight) * 200.0 : 0.0;
+        double price = tight < kLinkBend ? (kLinkBend - tight) * kLinkTooTight : 0.0;
         for (std::size_t i = 1; i < p.size() && price < least; ++i) {
             price += linkFar(p[i - 1], p[i]) * 0.5 + cost.of(p[i - 1], p[i], halfWidth);
         }
@@ -342,9 +363,14 @@ std::vector<double> linkHeights(const Input& in, const std::vector<Vec2>& p, con
 
 }  // namespace
 
-Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask) {
+Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask, const PieceBook& book) {
     Links out;
-    const LinkCost cost(in, rules.focus, ask.size);
+    const LinkCost cost(in, rules, ask.size);
+    for (const auto& [name, info] : book) {
+        if (!ask.rails.empty()) {
+            std::copy(std::begin(info.box), std::end(info.box), std::begin(out.sizes[name].box));
+        }
+    }
     for (const LinkAsk::Line& want : ask.rails) {
         if (want.from < 0 || want.to < 0 || want.from == want.to) {
             continue;  // no line ends in the open city: that takes a station (Venue "Station")
@@ -394,6 +420,14 @@ Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask) {
             const Vec2 b = line.points[j];
             out.beams.push_back({(a.x + b.x) * 0.5, (a.y + b.y) * 0.5, std::atan2(b.y - a.y, b.x - a.x) * kLinkDeg, linkFar(a, b), ask.railWidth, line.z[i], kLinkRailId, false});
         }
+        const auto goesOn = [&](const LinkSide& side, double z) {  // houses past the map's edge leave it room too
+            out.beams.push_back({side.at.x - side.in.x * kLinkOutside * 0.5, side.at.y - side.in.y * kLinkOutside * 0.5, std::atan2(side.in.y, side.in.x) * kLinkDeg,
+                                 kLinkOutside, ask.railWidth, z, kLinkRailId, false});
+        };
+        if (cut == 0) {
+            goesOn(from, line.z.front());
+        }
+        goesOn(to, line.z.back());
         line.piers = linkPiers(in, line.points, first);
         for (const int i : line.piers) {
             out.piers.push_back(line.points[static_cast<std::size_t>(i)]);
@@ -442,6 +476,16 @@ void addLinks(Input& in, const Links& links) {
     in.streets.insert(in.streets.end(), links.roads.begin(), links.roads.end());
     in.tracks.insert(in.tracks.end(), links.beams.begin(), links.beams.end());
     in.piers.insert(in.piers.end(), links.piers.begin(), links.piers.end());
+    in.sizes.insert(links.sizes.begin(), links.sizes.end());
+}
+
+double spireScale(const Plot& plot, const Rules& rules) {
+    const double r = std::clamp(rules.spireStorey * plot.storeys / 380.0, 0.45, 1.08);
+    const double off = std::max(std::fabs(plot.x - rules.focus.x), std::fabs(plot.y - rules.focus.y));
+    if (rules.character.id.empty() || off - kLinkSpireReach * r > kLinkSpireNear) {
+        return r;  // seen from afar: as broad as the skyline wants it
+    }
+    return std::min(r, 0.5 * std::min(plot.w, plot.d) / kLinkSpireReach);  // one walks past its foot: it keeps to its plot
 }
 
 bool underRailway(const Input& in, const Plot& plot) {
@@ -496,6 +540,18 @@ void dressUnderRailway(const Input& in, const Rules& rules, const Packer& packer
     }
 }
 
+// Whether a placed piece reaches into the room a train takes.
+bool linkInTheWay(const Input& in, const float (&box)[6], const Instance& i) {
+    const Vec2 mid = Frame(i.x, i.y, i.yaw).at((box[0] + box[3]) * 0.5 * i.sx, (box[1] + box[4]) * 0.5 * i.sy);
+    const Box b = Box::fromCentre(mid.x, mid.y, i.yaw, (box[3] - box[0]) * 0.5 * i.sx, (box[4] - box[1]) * 0.5 * i.sy);
+    const double low = static_cast<double>(i.z + box[2] * i.sz);
+    const double high = static_cast<double>(i.z + box[5] * i.sz);
+    return std::any_of(in.tracks.begin(), in.tracks.end(), [&](const DeckSpan& d) {
+        return d.route == kLinkRailId && high > d.z - kLinkUnder && low < d.z + kLinkTrain &&
+               b.overlaps(Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5, d.width * 0.5), 0.0);
+    });
+}
+
 void clearRailway(const Input& in, Output& out) {
     std::vector<Box> over;
     for (const DeckSpan& d : in.tracks) {
@@ -512,6 +568,9 @@ void clearRailway(const Input& in, Output& out) {
             std::erase_if(list, [&](const Instance& i) {
                 return std::any_of(over.begin(), over.end(), [&](const Box& b) { return b.contains(static_cast<double>(i.x), static_cast<double>(i.y)); });
             });
+        }
+        if (const auto measured = in.sizes.find(name.substr(0, name.find('@'))); measured != in.sizes.end()) {
+            std::erase_if(list, [&, &box = measured->second.box](const Instance& i) { return linkInTheWay(in, box, i); });
         }
     }
 }

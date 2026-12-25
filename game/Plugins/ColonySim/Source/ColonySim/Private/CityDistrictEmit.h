@@ -83,6 +83,7 @@ void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double t
 std::vector<Site> rowSites(const std::vector<Lot>& lots, const Rules& rules);
 // Streets of a grand district, and its open plots (CityDistrictAvenue.cpp).
 // Under the world's railway (CityDistrictLinks.cpp): the plots it goes over, and no tree or lamp that would reach up into it.
+double spireScale(const Plot& plot, const Rules& rules);  // how wide a tower stands, against its model
 bool underRailway(const Input& in, const Plot& plot);
 void dressUnderRailway(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void clearRailway(const Input& in, Output& out);
@@ -95,7 +96,7 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
 void dressShore(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void layWater(const Input& in, const Rules& rules, Output& out, int& order);
 void bridgeSites(const std::vector<Site>& sites, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
-void dressSquare(const Plot& plot, const std::string& kind, const Rules& rules, Output& out, std::uint64_t seed, int& order);
+void dressSquare(const Plot& plot, const std::string& kind, const Input& in, const Rules& rules, Output& out, std::uint64_t seed, int& order);
 void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);
 void dressRingway(const Commons& ground, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 void marketStall(Emit& e, double width, double depth, int index, Rng& rng);

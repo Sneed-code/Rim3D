@@ -88,6 +88,14 @@ struct Commons {           // open ground under a raised road at the end of a ma
     std::vector<Vec2> edge;    // building line on the inner side
 };
 
+// What the exporter measured about each kit piece (data/city/district_pieces.json): its convex solids, corners as x, y, z.
+struct PieceInfo {
+    std::vector<std::vector<float>> solids;
+    float box[6] = {};             // min x, y, z, max x, y, z
+    bool nanite = false;
+};
+using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
+
 struct Input {
     std::vector<Street> streets;
     std::vector<Commons> commons;  // filled in by the rules
@@ -97,6 +105,7 @@ struct Input {
     std::vector<DeckSpan> tracks;  // the maglev's beam: houses keep clear of it, the road rules don't count it
     std::vector<Vec2> piers;
     std::vector<std::vector<Vec2>> water;
+    PieceBook sizes;               // with a railway over the streets: every piece's box (no solids), so that none reaches into its way
 };
 
 // ---- what a district builds (data/city/districts.json, docs/design/city-estates.md) ----
@@ -384,8 +393,9 @@ struct Links {
     std::vector<Line> lines;
     std::vector<DeckSpan> beams;   // the viaduct, for the houses
     std::vector<Vec2> piers;       // and its piers, for the traffic
+    PieceBook sizes;               // Input::sizes
 };
-COLONY_API Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask);
+COLONY_API Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask, const PieceBook& book);
 COLONY_API void addLinks(Input& in, const Links& links);  // before build
 
 // Rows of real house walls for tools/citygen/district/far_kit.py to photograph: the far city's houses wear those pictures. One row
@@ -407,13 +417,6 @@ COLONY_API float viewDistance(const std::string& mesh, Quality quality);
 // Real lights near the player; the rest only glow.
 COLONY_API int lightBudget(Quality quality);
 
-// What the exporter measured about each kit piece (data/city/district_pieces.json): its convex solids, corners as x, y, z.
-struct PieceInfo {
-    std::vector<std::vector<float>> solids;
-    float box[6] = {};             // min x, y, z, max x, y, z
-    bool nanite = false;
-};
-using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
 COLONY_API bool readPieceBook(const std::string& json, PieceBook& book);
 // The solid shapes of all placed pieces within `radius` of a point, where walkers and physics meet them.
 COLONY_API std::vector<SolidPlate> placedSolids(const Output& out, const PieceBook& book, Vec2 at, double radius);
