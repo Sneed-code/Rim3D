@@ -19,6 +19,8 @@ The wavs are in Git, so nobody needs the raw recordings (the tool fetches them a
 |---|---|
 | Drow, impid, ashborn, delver, frostkin, warbred | people with another pitch, throat and roughness; a little animal in some kinds |
 | Orcoid, cat-strain, harpy, panther-, wolf-, fox-, lizard-kin | people blended with a real animal (boar, cat, bird of prey, big cat, dog, fox, lizards) |
+| Serpentrix | people whose voice comes out of a hiss and runs out into one (`lead`, `tail`, `own`, `bright`): light and breathy, no growl, unlike the lizard-kin |
+| Buteos | human: their lineage says `"voice": "Baseline"` (sneed, 2026-12-24) |
 | The Guess | nobody's voice: many people layered, warped, reversed, with whispers |
 
 Women of a deep-voiced race go down only `womenShare` of the way, so they still sound like women.

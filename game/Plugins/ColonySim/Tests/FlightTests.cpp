@@ -1081,6 +1081,98 @@ TEST_CASE("flight pose: in the fluid flight everything eases into the next thing
 
 namespace {
 
+// A hand from its shoulder joint, seen from the chest (x to the left, y behind, z up).
+PoseVec flightTestHand(const FlightPose& pose, size_t side) {
+    const float way = side == 0 ? 1.0f : -1.0f;
+    const auto upper = static_cast<size_t>(side == 0 ? PoseBone::UpperArmL : PoseBone::UpperArmR);
+    const auto lower = static_cast<size_t>(side == 0 ? PoseBone::LowerArmL : PoseBone::LowerArmR);
+    const PoseVec a = pose.bone[upper].turn(PoseVec{0.1543f * way, -0.0037f, -0.1683f});
+    const PoseVec b = pose.bone[lower].turn(PoseVec{0.1074f * way, -0.1309f, -0.1177f});
+    return pose.bone[static_cast<size_t>(PoseBone::Spine3)].back().turn(PoseVec{a.x + b.x, a.y + b.y, a.z + b.z});
+}
+
+// How far a bone's front points down (positive) or up, radians.
+float flightTestDown(const FlightPose& pose, PoseBone bone) { return -std::asin(std::clamp(pose.bone[static_cast<size_t>(bone)].turn(PoseVec{0.0f, -1.0f, 0.0f}).z, -1.0f, 1.0f)); }
+
+}  // namespace
+
+TEST_CASE("flight pose: arms, chest and head leap and land with the rest of the body, on every flyer alike") {
+    const FlightPoser poser(*flightTestDefs());
+    for (const WingKind wings : {WingKind::Feather, WingKind::Leather}) {
+        for (const bool human : {false, true}) {
+            for (const float armed : {0.0f, 1.0f}) {
+                constexpr float kFrame = 1.0f / 60.0f;
+                FlightFlow flow;
+                flow.start(11);
+                FlightPose before;
+                float behind = -9.0f;    // the hands, furthest back in the crouch...
+                float ahead = 9.0f;      // ...and furthest ahead in the leap
+                float up = 9.0f;         // where the eyes go in the leap
+                float wide = 0.0f;       // the left hand out for balance on the way down
+                float spot = -9.0f;      // the eyes on the ground
+                float rounds = -9.0f;    // the chest over the hips when the knees give
+                float uneven = 0.0f;     // no two arms alike
+                float fastest = 0.0f;
+                float jerk = 0.0f;
+                PoseVec sped;
+                for (int i = 0; i <= 20 * 60; ++i) {
+                    const float t = static_cast<float>(i) * kFrame;
+                    FlightPoseIn in = flightTestShown(t);
+                    in.armed = armed;
+                    in.wings = wings;
+                    in.human = human;
+                    flow.follow(in, kFrame);
+                    FlightPose pose;
+                    poser.pose(in, pose);
+                    flow.settle(in, pose, kFrame);
+                    const PoseVec left = flightTestHand(pose, 0);
+                    const PoseVec right = flightTestHand(pose, 1);
+                    const float landed = flow.landed();
+                    if (t > 0.5f && t < 0.85f) {
+                        behind = std::max(behind, left.y);
+                    }
+                    if (t > 0.6f && t < 1.3f) {
+                        ahead = std::min(ahead, left.y);
+                        up = std::min(up, flightTestDown(pose, PoseBone::Head));
+                    }
+                    if (t > 16.0f && landed < 0.6f) {
+                        wide = std::max(wide, left.x);
+                        spot = std::max(spot, flightTestDown(pose, PoseBone::Head));
+                        uneven = std::max(uneven, std::fabs(left.x + right.x) + std::fabs(left.y - right.y));
+                    }
+                    if (t > 16.0f && landed > 0.05f && landed < 0.6f) {
+                        rounds = std::max(rounds, flightTestDown(pose, PoseBone::Spine3) - flightTestDown(pose, PoseBone::Pelvis));
+                    }
+                    const bool near = t < 2.0f || t > 15.0f;
+                    if (i > 1 && near) {
+                        const PoseVec was = flightTestHand(before, 0);
+                        const PoseVec speed{(left.x - was.x) / kFrame, (left.y - was.y) / kFrame, (left.z - was.z) / kFrame};
+                        fastest = std::max(fastest, std::sqrt(speed.x * speed.x + speed.y * speed.y + speed.z * speed.z));
+                        jerk = std::max(jerk, std::fabs(speed.x - sped.x) + std::fabs(speed.y - sped.y) + std::fabs(speed.z - sped.z));
+                        sped = speed;
+                    }
+                    before = pose;
+                }
+                const PoseVec rests = flightTestHand(before, 0);
+                MESSAGE("hands back ", behind, ", ahead ", ahead, ", out ", wide, " (at rest ", rests.x, " ", rests.y, "); eyes up ", up, ", down ", spot, "; chest rounds ", rounds, "; arms apart ",
+                        uneven, "; hand at most ", fastest, " m/s, changing ", jerk, " in a frame");
+                CHECK(behind > rests.y + 0.12f);
+                CHECK(ahead < rests.y - 0.20f);
+                CHECK(up < -0.15f);
+                CHECK(wide > rests.x + 0.10f);
+                CHECK(spot > 0.35f);
+                CHECK(rounds > 0.20f);
+                CHECK(uneven > 0.01f);
+                CHECK(fastest < 9.0f);
+                CHECK(jerk < 2.5f);
+                CHECK(std::fabs(flightTestDown(before, PoseBone::Head)) < 0.15f);  // up again, looking ahead
+            }
+        }
+    }
+}
+
+namespace {
+
 // How high the lower end of a foot's sole is over the ground.
 float flightTestSole(const FlightPoseIn& in, const FlightPose& pose, size_t side) {
     const PoseTurn& turn = pose.bone[static_cast<size_t>(side == 0 ? PoseBone::FootL : PoseBone::FootR)];

@@ -18,6 +18,7 @@
 #include "ColonySim/PairFit.h"
 #include "ColonySim/PoolMoves.h"
 #include "ColonySim/Pools.h"
+#include "ColonySim/RestPose.h"
 #include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -99,6 +100,10 @@ public:
 	FString GetLastJumpTiming() const { return LastJumpTiming; }
 	bool IsJumpLanding() const { return bJumpLanding || JumpLandLegsLeft > 0.0f; }
 	/** How fast the pawn moves over the ground now (the sim's, blended), cm per second at 1x. */
+	/** Wings and tails at rest, for tests: how far the wings are packed (0 without any), and the tail's joints from the hips (cm) and
+	 *  how deep they are in the seat or bed; false while the rule doesn't have the tail. */
+	float GetWingsPacked() const { return HarpyWings ? WingsAtRest.packed() : 0.0f; }
+	bool GetTailAtRest(TArray<FVector>& OutJoints, float& OutIntoCm) const;
 	float GetGroundSpeed() const { return GroundSpeed; }
 	static constexpr float kJumpHeight = 45.0f;
 	static constexpr float kJumpSeconds = 0.62f;
@@ -347,6 +352,8 @@ public:
 	}
 	float GetBodyGirth() const { return BodyGirth.Get(bHasLooks ? Looks.Weight : 0.0f); }
 	const FHarpyLook& GetHarpy() const { return Harpy; }
+	/** How big this body is for being held in somebody's arms, or holding somebody (colony::armsHold). */
+	colony::HoldBody GetHoldBody() const;
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
 	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
 	/** An animal kin (docs/design/kin.md, PawnKin.cpp): the animal's head, paws, coat, ears and tail on this pawn's own body.
@@ -661,10 +668,22 @@ private:
 	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> HarpyWings;
-	float HarpyWingFold = -1.0f;  // HarpyArt.h: spread, folded, pulled in tight; -1 not posed yet
+	// Wings and tails out of the way (PawnRest.cpp, docs/design/wings-tails-rest.md).
+	colony::WingRest WingsAtRest;
+	bool bRestWings = false;      // ...and they have been folded once
+	bool bRestTail = false;       // it has a tail long enough to lay down
+	colony::RestSeat RestSeat;    // what it sits or lies on, or stands before, in RestFrame
+	FTransform RestFrame;
+	colony::Entity RestSeatId = colony::kNoEntity;
+	float RestForwardCm = 0.0f;   // it sits this much further forward, for room before the chair's back
+	float RestLookIn = 0.0f;      // seconds to the next look round: how wide the way is, who is near, the room to either side
+	float RestWideM = 9.0f;
+	float RestNearM = 9.0f;
+	float RestRoomM[2] = {9.0f, 9.0f};
 	float FlightWeight = 0.0f;    // how much of the wings the flight pose has now (docs/design/flight.md)
 	float FlightBody = 0.0f;      // ...and of the body, which is back in the ground's animation sooner
 	colony::FlightPoseIn FlightLast;
+	colony::FlightTail FlightTail;
 	colony::FlightPose FlightPose;
 	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
 	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1
@@ -713,7 +732,11 @@ private:
 	bool UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime);
 	void DestroyHarpy();
 	void SeatHarpyWings();
-	void PoseHarpyWings(float Fold);
+	void PoseHarpyWings();
+	/** Tells the wings and the tail how much room they have this frame, and moves the wings. */
+	void UpdateRestPose(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
+	bool FindRestSeat(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	static float GetSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void SetHarpyLine(UMeshComponent* Mesh) const;
 	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
 	FKinLook Kin;

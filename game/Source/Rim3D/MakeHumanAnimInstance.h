@@ -13,6 +13,7 @@
 #include "ColonySim/BodyBuild.h"
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/RestPose.h"
 #include "UnclipNode.h"
 
 #include "PawnFlightNode.h"
@@ -77,6 +78,24 @@ struct FMakeHumanJiggleNode : public FAnimNode_SkeletalControlBase
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
 };
 
+/** What a tail needs to know to lie out of its owner's way (docs/design/wings-tails-rest.md); ASimPawnActor::UpdateRestPose fills it. */
+struct FTailRestInput
+{
+	bool bOn = false;           // there is a tail long enough for the rule
+	bool bRests = false;        // its owner sits, lies, or stands at a seat
+	bool bHangs = false;        // on its owner's feet: it hangs down behind them and sways with the steps
+	bool bMay = false;          // may rest by the look of its bones alone (squatting, sitting on the ground)
+	bool bAsleep = false;
+	bool bFixed = false;        // Frame stands still in the world (a chair, a bed); else it goes with the body or its mount
+	FTransform Frame;           // world, no scale: x the way a sitter faces, z up from the floor
+	colony::RestSeat Seat;      // in that frame
+	colony::TailShape Shape;    // metres, as drawn
+	FVector End = FVector::ZeroVector;  // the tail's end in its last bone's space
+	float Room[2] = {9.0f, 9.0f};       // metres free to the left and right
+	uint32 Seed = 0;
+	colony::RestPoseRules Rules;
+};
+
 /**
  * A tail's motion (the tail_01 ... chain): an idle swish from side to side, quicker and wider when moving, and a swing
  * the other way when the body turns, bent a little more at each bone towards the tip. No physics: a tail is muscle.
@@ -101,11 +120,27 @@ struct FMakeHumanTailNode : public FAnimNode_SkeletalControlBase
 	/** An animal's mood in its tail, 0 to 1 (colony::BodyLifePose): wagging quick and wide, and hanging down between the legs. */
 	float Wag = 0.0f;
 	float Low = 0.0f;
+	/** In the air (colony::FlightTail): which way each bone points, component space, and how far that has the tail. */
+	FVector FlightWay[colony::kFlightTailLinks];
+	float Flight = 0.0f;
+	/** Out of the way when its owner rests, over that swish. */
+	FTailRestInput Rest;
+	const FUnclipInput* Bodies = nullptr;  // its owner's own tubes and whatever else is close, component space (null: far off)
+	bool bLaid = false;  // the rule had it in the last frame (tests)
 
 	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+
+private:
+	void LayDown(FComponentSpacePoseContext& Output, const FTransform& Component, float Dt, TArray<FBoneTransform>& Tail);
+	colony::TailRest Laid;
+	colony::TailSway Sway;
+	bool bLaidStarted = false;
+	FTransform LastFrame;
+	bool bLastFixed = false;
+	std::vector<colony::unclip::Frame> BodyPose;
 };
 
 /**
@@ -572,8 +607,16 @@ public:
 	static void ButtSpringFor(float Mass, float BaseStiffness, float BaseRoom, float& OutStiffness, float& OutRoom);
 	/** How much tail the body shows (0 none, the default: the tail bones stay still .. 1 a full tail that swishes). */
 	void SetTailAmount(float Amount);
+	float GetTailAmount() const;
 	/** An animal's tail by its mood, 0 to 1 each (colony::BodyLifePose): wagging, and hanging down. */
 	void SetTailMood(float Wag, float Low);
+	/** In the air: how far (0 to 1) the tail goes by colony::FlightTail instead of its own swish. */
+	void SetTailFlight(float Weight, const colony::FlightTail& Way);
+	int32 GetTailBones() const;
+	/** Where a tail goes while its owner rests (docs/design/wings-tails-rest.md). */
+	void SetTailRest(const FTailRestInput& InRest);
+	/** The tail's joints as drawn last, world space, and whether the rule has it (tests). */
+	bool GetTailRest(TArray<FVector>& OutJoints) const;
 	/** How soft the body's flesh is, from the creator's sliders (Weight -1 thin .. 1 heavy, Muscle -1 soft .. 1
 	 *  muscular; older is a little looser): a heavy soft body's belly, thighs, arms and buttocks wobble more and
 	 *  slower, a lean muscular one's hardly at all. */

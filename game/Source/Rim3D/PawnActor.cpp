@@ -795,7 +795,9 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DeltaTime, bTeleported);
 	ApplySevered(Now.severed);
 	ApplyLimbs(Now);
-	UpdateHarpy(Now, SeatAnim && SeatAnim->IsSeated(), UpdateFlight(Bridge, Now, Before, bTeleported, DeltaTime), DeltaTime);
+	const bool bInAir = UpdateFlight(Bridge, Now, Before, bTeleported, DeltaTime);
+	UpdateRestPose(Bridge, Now, SeatAnim && SeatAnim->IsSeated(), bInAir, DeltaTime);
+	UpdateHarpy(Now, SeatAnim && SeatAnim->IsSeated(), bInAir, DeltaTime);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
@@ -2628,7 +2630,7 @@ void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::Suit
 {
 	colony::SuitBody Target = bSuitDrawn ? SuitTarget : colony::SuitBody();
 	// The boots are cut away with everything else below the scales; a raised ankle stands higher as a thick sole does.
-	Target.sole = Harpy.bOn ? 0.01f * Harpy.HeelCm() : Target.sole;
+	Target.sole = Harpy.HasBirdLegs() ? 0.01f * Harpy.HeelCm() : Target.sole;
 	if (!SuitBody.changes() && !Target.changes())
 	{
 		return;
@@ -6378,6 +6380,11 @@ FVector ASimPawnActor::MoveLoopFadeOffsetNow()
 	return MoveLoopFadeFull * Fading->GetWeight();
 }
 
+float ASimPawnActor::GetSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	return PawnSleepLiftCm(Bridge, Now);
+}
+
 UAnimSequence* ASimPawnActor::PickBedPose(const USimSubsystem& Bridge, const colony::ThingView& Now) const
 {
 	if (Now.job == colony::JobType::BedRest && !Now.asleep)
@@ -6390,6 +6397,12 @@ UAnimSequence* ASimPawnActor::PickBedPose(const USimSubsystem& Bridge, const col
 	const uint32 Seed = static_cast<uint32>(Now.id) * 2654435761u;
 	const uint32 Day = static_cast<uint32>((Bridge.GetSteps() + colony::kSecondsPerDay / 2) / colony::kSecondsPerDay);
 	const uint32 Mix = (Seed ^ (Day * 0x9E3779B9u)) * 2246822519u;
+	// Nobody lies on their own wings or tail: on a side or the front, those of the twelve that do.
+	static const TCHAR* const OffTheBack[] = {TEXT("Sleep05"), TEXT("Sleep06"), TEXT("Sleep07"), TEXT("Sleep08"), TEXT("Sleep09"), TEXT("Sleep10"), TEXT("Sleep12")};
+	if (HarpyWings || bRestTail)
+	{
+		return PawnMixamoClip(TEXT("Sleep"), OffTheBack[(Mix >> 13) % UE_ARRAY_COUNT(OffTheBack)]);
+	}
 	return PawnMixamoClip(TEXT("Sleep"), SleepPoses[(Mix >> 13) % UE_ARRAY_COUNT(SleepPoses)]);
 }
 
@@ -6465,6 +6478,10 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 	{
 		const FVector To = Bridge.SimToWorld(View->x, View->y, Now.level) - Bridge.SimToWorld(Now.x, Now.y, Now.level);
 		MoveLoopFull = GetActorRotation().UnrotateVector(FVector(To.X, To.Y, 0.0));
+		if (MotionTrack.anchor() == colony::MotionAnchor::Seat)
+		{
+			MoveLoopFull.X += RestForwardCm;  // room for its tail or wings before the chair's back
+		}
 		if (const colony::PoolMove* Over = PawnOverPoolEdge(Now) && Wanted && Bridge.GetSim() ? Bridge.GetSim()->pools().moves().of(static_cast<colony::SwimStroke>(Now.swimStroke)) : nullptr)
 		{
 			MoveLoopFull = PlaceOverPoolEdge(Bridge, Now, *View, *Over, PawnHipsHeight(*Clip, 0.0) * GetBodyScale());
@@ -7548,6 +7565,12 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 	}
 	TossSeconds += DeltaTime;
 	RagdollSeconds += DeltaTime;
+	if (bRagdollGlued)
+	{
+		// In the arms of one that flies (UBodyCarrySubsystem): the hold alone moves it, and it goes limp again when let go.
+		TossLed = FVector::ZeroVector;
+		return;
+	}
 	if (bLed && Speed > 0.0f)
 	{
 		if (bHeld && Now.mindHeld)
@@ -7632,7 +7655,7 @@ const ASimPawnActor* ASimPawnActor::TalonsOf(const colony::ThingView& Now) const
 {
 	const USimPawnSubsystem* Pawns = Now.heldBy != colony::kNoEntity && !Now.mindHeld ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const ASimPawnActor* Bird = Pawns ? Pawns->FindPawn(Now.heldBy) : nullptr;
-	return Bird && Bird->GetHarpy().bOn ? Bird : nullptr;
+	return Bird && Bird->GetHarpy().HasBirdLegs() ? Bird : nullptr;
 }
 
 FVector ASimPawnActor::JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const

@@ -11,6 +11,7 @@
 #include "Materials/MaterialInterface.h"
 
 #include "HarpyArt.h"
+#include "KinArt.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "PawnFlightNode.h"
@@ -25,8 +26,6 @@
 
 namespace
 {
-	/** Seconds the wings take from one fold to the next. */
-	constexpr float PawnHarpyFoldSeconds = 0.7f;
 	/** How far a foot comes off the ground (cm) until its toes have closed, how far they close, and how quickly (per second). */
 	constexpr float PawnHarpyLiftCm = 14.0f;
 	constexpr float PawnHarpyLiftedToes = 0.85f;
@@ -40,7 +39,7 @@ namespace
 	constexpr float PawnFlightCarrySpeed = 6.0f;
 	/** The fluid flight: into its crouch, how long the landing keeps the body while it stands still, and the wings' folding. */
 	constexpr float PawnFluidInSeconds = 0.16f;
-	constexpr float PawnFluidStandSeconds = 0.55f;
+	constexpr float PawnFluidStandSeconds = 0.90f;  // until the arms have swung out and the head is up
 	constexpr float PawnFluidFoldSeconds = 1.1f;
 	constexpr float PawnFluidStill = 0.2f;  // m/s
 	constexpr float PawnFluidGroundLift = 1.5f;  // metres up from which her feet go by how the ground lies
@@ -106,6 +105,14 @@ namespace
 		{{0.19f, 0.40f, 0.45f}, {0.35f, 0.60f, 0.62f}, {0.15f, 0.15f, 0.22f}, {0.33f, 0.35f, 0.32f}, {0.19f, 0.19f, 0.19f}, 0.0f, 0.0f, 0.9f, 0.70f},
 		{{0.63f, 0.65f, 0.69f}, {0.80f, 0.81f, 0.84f}, {0.25f, 0.26f, 0.30f}, {0.66f, 0.38f, 0.36f}, {0.16f, 0.14f, 0.14f}, 0.0f, 0.0f, 0.6f, 0.40f},
 		{{0.62f, 0.38f, 0.24f}, {0.80f, 0.62f, 0.45f}, {0.18f, 0.14f, 0.13f}, {0.68f, 0.55f, 0.24f}, {0.10f, 0.09f, 0.09f}, 5.0f, 0.0f, 0.3f, 0.25f},
+	};
+
+	// A buzzard's: common, red-tailed, dark, pale (sRGB); no scales or talons to colour.
+	const FPawnHarpyColours PawnButeosSets[] = {
+		{{0.36f, 0.26f, 0.19f}, {0.62f, 0.52f, 0.41f}, {0.17f, 0.12f, 0.09f}, {}, {}, 8.0f, 0.0f, 0.0f, 0.18f},
+		{{0.40f, 0.28f, 0.20f}, {0.66f, 0.36f, 0.20f}, {0.19f, 0.13f, 0.10f}, {}, {}, 3.0f, 0.0f, 0.35f, 0.22f},
+		{{0.20f, 0.15f, 0.13f}, {0.34f, 0.29f, 0.27f}, {0.09f, 0.07f, 0.06f}, {}, {}, 6.0f, 0.0f, 0.0f, 0.35f},
+		{{0.74f, 0.66f, 0.55f}, {0.87f, 0.82f, 0.74f}, {0.33f, 0.24f, 0.17f}, {}, {}, 5.0f, 6.0f, 0.5f, 0.15f},
 	};
 
 	FVector PawnHarpyLinear(const FLinearColor& Seen)
@@ -176,12 +183,58 @@ FHarpyLook HarpyRandomLook(int32 Seed)
 	return Look;
 }
 
+FHarpyLook ButeosRandomLook(int32 Seed)
+{
+	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x6275u)));
+	const FPawnHarpyColours& Set = PawnButeosSets[R.RandRange(0, static_cast<int32>(UE_ARRAY_COUNT(PawnButeosSets)) - 1)];
+	FHarpyLook Look = HarpyRandomLook(Seed);
+	const float Shade = R.FRandRange(0.88f, 1.10f);
+	const auto Shaded = [Shade](const FLinearColor& C)
+	{
+		return FLinearColor(FMath::Min(C.R * Shade, 1.0f), FMath::Min(C.G * Shade, 1.0f), FMath::Min(C.B * Shade, 1.0f));
+	};
+	Look.Main = Shaded(Set.Main);
+	Look.Tip = Shaded(Set.Tip);
+	Look.Mark = Shaded(Set.Mark);
+	Look.Bands = Set.Bands;
+	Look.Spots = Set.Spots;
+	Look.Fade = Set.Fade;
+	Look.Gloss = Set.Gloss;
+	Look.FeatherWidth = R.FRandRange(0.0f, 0.5f);  // broad, a buzzard's
+	Look.bBirdLegs = false;
+	Look.Shin = 1.0f;
+	Look.Ankle = Look.ClawHeel = 0.0f;
+	Look.Ears = 0.0f;
+	return Look;
+}
+
+FHarpyLook LeatherWingsFor(const FKinLook& Kin, int32 Seed)
+{
+	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x73657270u)));
+	FHarpyLook Look;
+	Look.bOn = Look.bLeather = true;
+	Look.bBirdLegs = false;
+	Look.Shin = 1.0f;
+	Look.Ears = 0.0f;
+	const float Shade = R.FRandRange(0.90f, 1.08f);
+	const auto Mix = [Shade](const FLinearColor& A, const FLinearColor& B, float T)
+	{
+		return FLinearColor(FMath::Clamp(FMath::Lerp(A.R, B.R, T) * Shade, 0.0f, 1.0f), FMath::Clamp(FMath::Lerp(A.G, B.G, T) * Shade, 0.0f, 1.0f), FMath::Clamp(FMath::Lerp(A.B, B.B, T) * Shade, 0.0f, 1.0f));
+	};
+	Look.Main = Kin.Base;                       // the scales of arm and fingers go on from the back's
+	Look.Tip = Mix(Kin.Base, Kin.Mark, 0.45f);  // the skin between them, darker
+	Look.Mark = Mix(Kin.Light, FLinearColor(0.78f, 0.40f, 0.16f), 0.62f);  // the sun through it, and through the blood in it
+	Look.Gloss = R.FRandRange(0.30f, 0.50f);
+	Look.WingSize = R.FRandRange(0.96f, 1.06f);
+	return Look;
+}
+
 void ASimPawnActor::SetHarpyLine(UMeshComponent* Mesh) const
 {
 	const USkeletalMeshComponent* Skinned = Cast<USkeletalMeshComponent>(Mesh);
 	if (Skinned)
 	{
-		Mesh->SetCustomPrimitiveDataFloat(HarpyWornLineIndex, Harpy.bOn ? PawnHarpyLineCm(Skinned->GetSkeletalMeshAsset(), Harpy.ScaleLine) : 0.0f);
+		Mesh->SetCustomPrimitiveDataFloat(HarpyWornLineIndex, Harpy.HasBirdLegs() ? PawnHarpyLineCm(Skinned->GetSkeletalMeshAsset(), Harpy.ScaleLine) : 0.0f);
 	}
 }
 
@@ -200,7 +253,7 @@ void ASimPawnActor::DestroyHarpy()
 		HarpyWings->DestroyComponent();
 		HarpyWings = nullptr;
 	}
-	HarpyWingFold = -1.0f;
+	bRestWings = false;
 }
 
 void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
@@ -215,7 +268,7 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 		SeatHarpyWings();  // the pawn's own sliders may have moved its back
 		return;
 	}
-	const bool bRemake = Look.bOn != Harpy.bOn || HarpyBody.Get() != BodyMesh;
+	const bool bRemake = Look.bOn != Harpy.bOn || Look.bBirdLegs != Harpy.bBirdLegs || Look.bLeather != Harpy.bLeather || HarpyBody.Get() != BodyMesh;
 	Harpy = Look;
 	HarpyBody = BodyMesh;
 	if (bRemake)
@@ -238,6 +291,10 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 		};
 		for (const TCHAR* Side : {TEXT("L"), TEXT("R")})
 		{
+			if (!Harpy.bBirdLegs)
+			{
+				break;  // the person's own legs and feet
+			}
 			USkeletalMesh* Mesh = Pawns && !Looks.MakeHuman.IsEmpty() ? Pawns->GetGarmentMesh(Looks.MakeHuman, FString(HarpyLegGarment) + Side) : nullptr;
 			if (!Mesh || !Scale || !Talon)
 			{
@@ -255,7 +312,7 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 			}
 			HarpyLegs.Add(Leg);
 		}
-		if (USkeletalMesh* Mesh = PawnHarpyAsset<USkeletalMesh>(HarpyWingsName))
+		if (USkeletalMesh* Mesh = PawnHarpyAsset<USkeletalMesh>(Harpy.bLeather ? LeatherWingsName : HarpyWingsName))
 		{
 			HarpyWings = Hang(Mesh);
 			HarpyWings->SetupAttachment(MakeHumanMesh, HarpyWingBone);
@@ -266,7 +323,7 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 		}
 	}
 	// Where the scales start: the skin below it goes, and so does everything worn.
-	MakeHumanMesh->SetCustomPrimitiveDataFloat(HarpyBodyLineIndex, Harpy.bOn ? PawnHarpyLineCm(BodyMesh, Harpy.ScaleLine) : 0.0f);
+	MakeHumanMesh->SetCustomPrimitiveDataFloat(HarpyBodyLineIndex, Harpy.HasBirdLegs() ? PawnHarpyLineCm(BodyMesh, Harpy.ScaleLine) : 0.0f);
 	MakeHumanMesh->SetCustomPrimitiveDataVector3(HarpyBodyColourIndex, PawnHarpyLinear(Harpy.Scales));
 	for (UMeshComponent* Worn : WornMeshes)
 	{
@@ -281,16 +338,16 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 		Mesh->SetMorphTarget(More, FMath::Max(Value, 0.0f), false);
 		Mesh->SetMorphTarget(Less, FMath::Max(-Value, 0.0f), false);
 	};
-	Both(MakeHumanMesh, TEXT("HarpyTalonLong"), TEXT("HarpyTalonShort"), Harpy.bOn ? Harpy.Talon : 0.0f);
-	Both(MakeHumanMesh, TEXT("HarpyFootBig"), TEXT("HarpyFootSmall"), Harpy.bOn ? Harpy.Foot : 0.0f);
-	MakeHumanMesh->SetMorphTarget(TEXT("HarpyAnkleRaised"), Harpy.bOn ? Harpy.Ankle * (1.0f - Harpy.ClawHeel) : 0.0f, false);
-	MakeHumanMesh->SetMorphTarget(TEXT("HarpyClawHeel"), Harpy.bOn ? Harpy.Ankle * Harpy.ClawHeel : 0.0f, false);
+	Both(MakeHumanMesh, TEXT("HarpyTalonLong"), TEXT("HarpyTalonShort"), Harpy.HasBirdLegs() ? Harpy.Talon : 0.0f);
+	Both(MakeHumanMesh, TEXT("HarpyFootBig"), TEXT("HarpyFootSmall"), Harpy.HasBirdLegs() ? Harpy.Foot : 0.0f);
+	MakeHumanMesh->SetMorphTarget(TEXT("HarpyAnkleRaised"), Harpy.HasBirdLegs() ? Harpy.Ankle * (1.0f - Harpy.ClawHeel) : 0.0f, false);
+	MakeHumanMesh->SetMorphTarget(TEXT("HarpyClawHeel"), Harpy.HasBirdLegs() ? Harpy.Ankle * Harpy.ClawHeel : 0.0f, false);
 	// The height that goes with it at once: a portrait's double has no sim to bring it along (UpdateSuitBody).
-	SuitBody.sole = Harpy.bOn ? 0.01f * Harpy.HeelCm() : (bSuitDrawn ? SuitTarget.sole : 0.0f);
+	SuitBody.sole = Harpy.HasBirdLegs() ? 0.01f * Harpy.HeelCm() : (bSuitDrawn ? SuitTarget.sole : 0.0f);
 	if (UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()))
 	{
 		Anim->SetSuitBody(SuitBody);
-		Anim->SetHarpyFeet(Harpy.bOn, Harpy.ForwardCm(), Harpy.BehindCm());
+		Anim->SetHarpyFeet(Harpy.HasBirdLegs(), Harpy.ForwardCm(), Harpy.BehindCm());
 	}
 	for (USkeletalMeshComponent* Leg : HarpyLegs)
 	{
@@ -321,25 +378,29 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 		}
 	}
 	SeatHarpyWings();
-	PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
+	PoseHarpyWings();
 }
 
-void ASimPawnActor::PoseHarpyWings(float Fold)
+void ASimPawnActor::PoseHarpyWings()
 {
 	UHarpyWingAnimInstance* Anim = HarpyWings ? Cast<UHarpyWingAnimInstance>(HarpyWings->GetAnimInstance()) : nullptr;
 	if (!Anim)
 	{
 		return;
 	}
-	HarpyWingFold = Fold;
+	const colony::WingKind Kind = Harpy.bLeather ? colony::WingKind::Leather : colony::WingKind::Feather;
+	Anim->Kind = Kind;
+	WingsAtRest.setKind(Kind);
 	if (FlightWeight > 0.0f)
 	{
 		Anim->Wings[0] = FlightPose.wing[0];
 		Anim->Wings[1] = FlightPose.wing[1];
+		WingsAtRest.over(Anim->Wings[0]);  // off before they were quite out
+		WingsAtRest.over(Anim->Wings[1]);
 	}
 	else
 	{
-		colony::FlightPoser::foldedWing(Fold - HarpyWingsFolded, Anim->Wings[0]);
+		WingsAtRest.pose(Anim->Wings[0]);
 		Anim->Wings[1] = Anim->Wings[0];
 	}
 	Anim->bLost[0] = (SeveredShown & colony::kSeveredLeftWing) != 0 && !bWingWhole;
@@ -376,7 +437,7 @@ void ASimPawnActor::SeatHarpyWings()
 
 bool ASimPawnActor::GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const
 {
-	if (!Harpy.bOn || !MakeHumanMesh)
+	if (!Harpy.HasBirdLegs() || !MakeHumanMesh)
 	{
 		return false;
 	}
@@ -387,15 +448,31 @@ bool ASimPawnActor::GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const
 	return true;
 }
 
+colony::HoldBody ASimPawnActor::GetHoldBody() const
+{
+	colony::HoldBody Out;
+	const USkeletalMeshComponent* Mesh = MakeHumanMesh ? MakeHumanMesh.Get() : Body.Get();
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	const int32 Pelvis = Asset ? Asset->GetRefSkeleton().FindBoneIndex(TEXT("pelvis")) : INDEX_NONE;
+	const double RigHips = 100.0 * static_cast<double>(colony::FlightPoser::jointAtRest(0).z);
+	const double Hips = Pelvis != INDEX_NONE ? FAnimationRuntime::GetComponentSpaceTransformRefPose(Asset->GetRefSkeleton(), Pelvis).GetLocation().Z : RigHips;
+	Out.size = GetBodyScale() * static_cast<float>(FMath::Clamp(Hips / FMath::Max(1.0, RigHips), 0.5, 2.0));
+	// -1 thin, 1 heavy, 3 giant and obese; what is worn over it adds a little.
+	Out.girth = FMath::Clamp(1.0f + 0.2f * GetBodyGirth(), 0.8f, 1.6f);
+	return Out;
+}
+
 bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime)
 {
-	const bool bFlies = Now.flying.on && !bRagdoll && !Now.dead;
+	const int32 Style = GPawnSoftFlight.GetValueOnGameThread();
+	const bool bFluid = Style >= 2;
+	// On its feet too while it takes somebody up into its arms or lays them down (docs/design/flight.md "In its arms").
+	const bool bGathers = bFluid && !Now.flying.on && Now.flying.arms && Now.flying.prey != colony::kNoEntity && !Now.downed;
+	const bool bFlies = (Now.flying.on || bGathers) && !bRagdoll && !Now.dead;
 	if (!bFlies && FlightWeight <= 0.0f)
 	{
 		return false;
 	}
-	const int32 Style = GPawnSoftFlight.GetValueOnGameThread();
-	const bool bFluid = Style >= 2;
 	const float Target = bFlies ? 1.0f : 0.0f;
 	// The fluid flight comes down with a landing of its own, which has the body until it is over or the pawn does something else.
 	const bool bUp = !bRagdoll && !Now.dead && !Now.downed && Now.posture == colony::PawnPosture::Stand;
@@ -430,7 +507,19 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		In.shin = Anim ? Anim->ShinLength : 1.0f;
 		In.heel = Harpy.bOn ? 0.01f * Harpy.HeelCm() : 0.0f;
 		In.ahead = Harpy.bOn ? 0.01f * Harpy.ForwardCm() : 0.0f;
-		In.toes = Harpy.bOn ? Harpy.Toes : 0.0f;
+		In.toes = Harpy.HasBirdLegs() ? Harpy.Toes : 0.0f;
+		In.human = Harpy.bOn && !Harpy.bBirdLegs;
+		In.wings = Harpy.bLeather ? colony::WingKind::Leather : colony::WingKind::Feather;
+		In.tail = Anim && Anim->GetTailBones() > 0 ? 1.0f : 0.0f;
+		In.spread = bGathers ? 0.0f : In.spread;
+		if (In.holds > 0.0f)
+		{
+			// Arms round them as wide as the two bodies are.
+			const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+			const ASimPawnActor* Prey = Pawns ? Pawns->FindPawn(Now.flying.prey) : nullptr;
+			In.self = GetHoldBody();
+			In.held = Prey ? Prey->GetHoldBody() : colony::HoldBody{};
+		}
 		FlightBeat = FlightClock < 0.0 ? In.beat : colony::softBeat(FlightBeat, In.flap, Since);
 		FlightClock = Clock;
 		if (bFluid)
@@ -470,10 +559,14 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		In.heel = FlightLast.heel;
 		In.ahead = FlightLast.ahead;
 		In.toes = FlightLast.toes;
+		In.human = FlightLast.human;
+		In.wings = FlightLast.wings;
+		In.tail = FlightLast.tail;
 		Ground(In);
 		FlightFlow.follow(In, Since);
 		Poser->pose(In, FlightPose);
 		FlightFlow.settle(In, FlightPose, Since);
+		FlightLast = In;
 	}
 	else if (Poser)
 	{
@@ -490,11 +583,23 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 	}
 	if (Anim)
 	{
+		if (Anim->GetTailBones() > 0)
+		{
+			if (FlightBody <= 0.0f)
+			{
+				FlightTail.start();
+			}
+			else if (Poser)
+			{
+				FlightTail.step(FlightLast, FlightPose, Anim->GetTailBones(), Since);
+			}
+			Anim->SetTailFlight(FMath::SmoothStep(0.0f, 1.0f, FlightBody), FlightTail);
+		}
 		Anim->SetFlight(FMath::SmoothStep(0.0f, 1.0f, FlightBody), FlightPose);
 	}
 	if (HarpyWings)
 	{
-		PoseHarpyWings(HarpyWingsFolded);
+		PoseHarpyWings();
 	}
 	return bFlies;
 }
@@ -543,14 +648,5 @@ void ASimPawnActor::UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool
 				PawnHarpySetToe(*HarpyLegs[Side], Toe, FlightFlow.started() && Flies >= 1.0f ? Goal : FMath::FInterpTo(Shut, Goal, DeltaTime, PawnHarpyToeSpeed));
 			}
 		}
-	}
-	if (!HarpyWings || FlightWeight > 0.0f)
-	{
-		return;
-	}
-	const float Target = bTight ? HarpyWingsTight : HarpyWingsFolded;
-	if (HarpyWingFold != Target)
-	{
-		PoseHarpyWings(FMath::FInterpConstantTo(HarpyWingFold, Target, DeltaTime, 1.0f / PawnHarpyFoldSeconds));
 	}
 }

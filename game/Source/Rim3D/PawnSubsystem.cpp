@@ -21,6 +21,7 @@
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "CrowdTiming.h"
+#include "HarpyArt.h"
 #include "KinArt.h"
 #include "RaceArt.h"
 #include "LevelsSubsystem.h"
@@ -946,10 +947,18 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 	if (!Out.CreatorText.IsEmpty() && CreatorPeople::Decode(Out.CreatorText, Look))
 	{
 		// One of the harpy lineage has the harpy's parts, unless her own look says otherwise (the sim makes only women harpies).
-		const colony::Def* Lineage = Defs && Look.bFemale && !Look.Values.Contains(TEXT("harpy")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
-		if (Lineage && colony::lineageGeneWith(*Defs, *Lineage, "visual.harpyParts"))
+		const colony::Def* Lineage = Defs && !Look.Values.Contains(TEXT("harpy")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (Lineage && Look.bFemale && colony::lineageGeneWith(*Defs, *Lineage, "visual.harpyParts"))
 		{
 			Look.Values.Add(TEXT("harpy"), 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
+		// Wings on a person's own feet, women and men: a Buteos's feathers or a Serpentrix's leather.
+		if (const colony::Def* Gene = Lineage ? colony::lineageGeneWith(*Defs, *Lineage, "visual.wings") : nullptr)
+		{
+			Look.Values.Add(TEXT("harpy"), 1.0f);
+			Look.Values.Add(HarpyLegsKey, 0.0f);
+			Look.Values.Add(HarpyLeatherKey, Gene->text("visual.wings") == "Leather" ? 1.0f : 0.0f);
 			Out.CreatorText = CreatorPeople::Encode(Look);
 		}
 		// The same for an animal kin's lineage, women and men.

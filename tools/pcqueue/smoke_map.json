@@ -7,6 +7,7 @@
     {"paths": ["game/Source/Rim3D/PoolSubsystem*", "game/Source/Rim3D/SmokeTestPool*", "game/Source/Rim3D/WaterDraw*", "game/Plugins/ColonySim/Source/*Pool*", "data/defs/Rules/PoolRules.json"], "smokes": ["pool"]},
     {"paths": ["game/Source/Rim3D/BoatSubsystem*", "game/Source/Rim3D/SmokeTestBoats*", "game/Plugins/ColonySim/Source/*/Boats.*", "game/Plugins/ColonySim/Source/*/Fishing.*", "data/defs/Rules/FishingRules.json", "data/defs/Things/Boats*"], "smokes": ["boats"]},
     {"paths": ["game/Source/Rim3D/FeastDress*", "game/Source/Rim3D/ColonyHudGatherings*", "game/Source/Rim3D/SmokeTestFeasts*", "game/Plugins/ColonySim/Source/*/Gatherings*", "data/defs/Gatherings/*", "data/defs/Rules/GatheringRules.json"], "smokes": ["feasts"]},
+    {"paths": ["game/Source/Rim3D/PawnRest.cpp", "game/Source/Rim3D/SmokeTestRest*", "game/Plugins/ColonySim/Source/*/RestPose.*", "data/defs/Rules/RestPose.json"], "smokes": ["rest"]},
     {"paths": ["game/Source/Rim3D/FilmSubsystem*", "game/Source/Rim3D/SmokeTestScenes*", "game/Plugins/ColonySim/Source/*/Film.*", "data/defs/Scenes/*"], "smokes": ["scenes"]},
     {"paths": ["game/Source/Rim3D/InsectLair*", "game/Source/Rim3D/SmokeTestInsectLair*", "game/Plugins/ColonySim/Source/*/InsectLair*", "game/Plugins/ColonySim/Source/*/Lair*", "data/defs/Rules/LairRules.json"], "smokes": ["insectlair"]},
     {"paths": ["game/Source/Rim3D/*Melee*", "game/Source/Rim3D/*Fight*", "game/Source/Rim3D/*Finisher*", "game/Source/Rim3D/*Duel*", "data/defs/Things/Melee*"], "smokes": ["melee"]},

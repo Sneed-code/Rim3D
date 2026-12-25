@@ -595,6 +595,7 @@ private:
     bool flyStep(Entity pawn, Fighter& f);
     void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
     bool flyRest(Entity pawn);
+    bool flyArmed(Entity pawn, const FlightSpec& spec) const;
     void flyShoot(Entity pawn, Fighter& f, const PawnInfo& target);
     bool rideStep(Entity pawn, Fighter& f);
     void ridePlan(Entity pawn, Fighter& f);

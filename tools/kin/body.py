@@ -83,6 +83,14 @@ if KIN=='lizard': COATS=dict(   # spot: dark bars; warm: head and flanks; mark: 
  gold=dict(base=(.27,.130,.032),spot=(.085,.038,.011),warm=(.43,.215,.042),pale=(.50,.335,.135),mark=(.070,.034,.012),skin=(.16,.10,.06),nose=(.10,.06,.035),pattern='scales'),
  rust=dict(base=(.060,.098,.150),spot=(.014,.021,.042),warm=(.40,.088,.014),pale=(.40,.26,.13),mark=(.012,.016,.028),skin=(.10,.045,.028),nose=(.07,.04,.03),pattern='scales'))
 if KIN=='lizard': IRIS=dict(green=((.80,.56,.085),(.56,.25,.028)),sand=((.74,.55,.16),(.50,.28,.05)),black=((.82,.30,.035),(.55,.085,.012)),gold=((.80,.50,.06),(.50,.23,.022)),rust=((.70,.60,.24),(.42,.33,.10)))
+if KIN=='snake': COATS=dict(   # spot: diamonds; warm: their rims and the flanks
+ emerald=dict(base=(.017,.088,.020),spot=(.0045,.018,.008),warm=(.105,.205,.026),pale=(.27,.34,.10),mark=(.007,.014,.008),skin=(.030,.045,.026),nose=(.020,.026,.018),pattern='scales'),
+ copper=dict(base=(.250,.105,.035),spot=(.060,.020,.009),warm=(.46,.25,.080),pale=(.60,.44,.27),mark=(.035,.013,.007),skin=(.10,.055,.030),nose=(.06,.034,.02),pattern='scales'),
+ mamba=dict(base=(.0165,.0175,.020),spot=(.006,.0062,.0072),warm=(.040,.043,.046),pale=(.115,.108,.098),mark=(.005,.005,.006),skin=(.018,.018,.020),nose=(.014,.013,.013),pattern='scales'),
+ ivory=dict(base=(.66,.56,.38),spot=(.62,.33,.075),warm=(.78,.70,.52),pale=(.84,.80,.70),mark=(.52,.26,.07),skin=(.52,.30,.24),nose=(.40,.20,.16),pattern='scales'),
+ coral=dict(base=(.30,.026,.014),spot=(.012,.010,.011),warm=(.62,.42,.10),pale=(.60,.40,.24),mark=(.010,.008,.008),skin=(.06,.02,.016),nose=(.03,.014,.012),pattern='scales'),
+ azure=dict(base=(.022,.105,.165),spot=(.006,.018,.042),warm=(.075,.235,.235),pale=(.38,.44,.40),mark=(.006,.012,.026),skin=(.022,.040,.052),nose=(.016,.022,.028),pattern='scales'))
+if KIN=='snake': IRIS=dict(emerald=((.95,.70,.10),(.70,.10,.010)),copper=((.80,.46,.08),(.46,.17,.02)),mamba=((.62,.62,.50),(.30,.31,.24)),ivory=((.82,.30,.16),(.55,.08,.04)),coral=((.85,.56,.08),(.60,.26,.02)),azure=((.88,.72,.20),(.60,.36,.04)))
 def centres(P,sp_,rng):
     "points over the skin, further apart where the marks are bigger"
     i=rng.permutation(len(P)); T_=cKDTree(P); free=np.ones(len(P),bool); out=[]

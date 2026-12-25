@@ -489,6 +489,12 @@ public:
     // The item may be on the map (it is picked up) or not. False, changing nothing, if the pawn
     // has no body, is dead, or the item is neither a gun nor apparel, or is someone else's.
     bool equip(Entity pawn, Entity item, std::string* why = nullptr);
+    // Who has wings (Sim sets it): nothing that sits on the back goes on them, whoever dresses them (flight.md "Nothing on
+    // the back"). `shedFromWings` drops what one wears there who has just grown them.
+    void setWinged(std::function<bool(Entity)> winged) { winged_ = std::move(winged); }
+    bool winged(Entity pawn) const { return winged_ && winged_(pawn); }
+    bool onBack(DefId item) const;
+    void shedFromWings(Entity pawn);
     // Whether the pawn may hold the weapon: anyone, unless it is locked to someone else (docs/design/biocode.md).
     bool biocodeAllows(Entity pawn, Entity item) const;
     // Takes one worn piece (or a carried weapon) off and puts it on the ground where the pawn stands.
@@ -894,6 +900,7 @@ private:
     uint64_t airHits_ = 0;
     uint64_t throws_ = 0;
     uint64_t throwDraws_ = 0;
+    std::function<bool(Entity)> winged_;
     std::function<bool(Entity, std::string*)> rollGate_;
     std::function<bool(Entity, float&, float&)> rollFacing_;
     std::function<bool(Entity, std::string*)> guardGate_;

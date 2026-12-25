@@ -59,6 +59,7 @@ namespace colony { class Map; }
  * feasts (2026-12-24: every button of the Feasts page while paused, then a feast with poles, bunting, lanterns and plates).
  * scenes (2026-12-24: the story scenes' player, whatever scene there is: it starts, waits under the menu, is skipped, ends).
  * insectlair (2026-12-24: the great lair drawn whole, looked into from above, dug and broken, and the ground back).
+ * rest (2026-12-24: a harpy, a lizard-kin and a panther-kin on a chair, an armchair and a stool, then in bed).
  * Optional: -SteadyClock (docs/setup/steady-clock.md): a slow PC plays the test slower instead of in big jumps.
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
@@ -207,6 +208,7 @@ private:
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
+	void BuildRestPhases();         // SmokeTestRest.cpp (wings and tails out of the way on seats and in beds, docs/design/wings-tails-rest.md)
 	void BuildFlightPhases();       // SmokeTestFlight.cpp (harpies in the air and their nests, docs/design/flight.md)
 	void BuildGliderPhases();       // SmokeTestGliders.cpp (gliders, parachutes and paratroopers, docs/design/gliders.md)
 	void BuildSkyRocksPhases();     // SmokeTestSkyRocks.cpp (floating rocks over the tropics, docs/design/sky-rocks.md)

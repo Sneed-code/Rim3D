@@ -16,8 +16,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "..", "..", "assets", "raw", "kin")
-KINS = ("panther", "wolf", "fox", "lizard")
-OWN_PAWS = ("lizard",)  # those with bScales in KinArt.h
+KINS = ("panther", "wolf", "fox", "lizard", "snake")
+OWN_PAWS = ("lizard", "snake")  # those with bScales in KinArt.h
 NEAR = 4e-4  # metres: a point further from its partner than this is another point
 
 
@@ -108,6 +108,29 @@ def follow(points, skin, moves, several=8):
     return out
 
 
+def settled(points, step, skin, least=0.005, grown=0.0008, soft=0.012):
+    """Where a kin's neck and shoulders have grown, a strap or collar lies down on the new skin instead of standing off it as
+    it did off the pawn's own, `least` over it. Points within `soft` of each other go down together, so no hem is crumpled.
+    `skin` is the changed body. Metres; returns the step of each point."""
+    out = step.copy()
+    moved = np.linalg.norm(step, axis=1)
+    near = np.flatnonzero(moved > grown)
+    for _ in range(4):
+        new = points + out
+        pull = np.zeros_like(out)
+        for i in near:
+            way = skin - new[i]
+            way = way[int((way ** 2).sum(1).argmin())]
+            far = np.linalg.norm(way)
+            if far > least:
+                share = min((moved[i] - grown) / 0.004, 1.0) * min((0.045 - far) / 0.02, 1.0)
+                pull[i] = way * ((far - least) / far) * max(share, 0.0)
+        for i in near:
+            w = np.exp(-((new - new[i]) ** 2).sum(1) / (2 * soft * soft))
+            out[i] += (pull * w[:, None]).sum(0) / w.sum()
+    return out
+
+
 def on_crown(points, skin):
     """A hat or helmet: it reaches over the top of the head and no lower than the neck."""
     top = float(skin[:, 2].max())
@@ -160,9 +183,11 @@ def add_worn(plain_npz, morphs, base, folder, log=print):
                 continue
             p = np.asarray(flat, dtype=np.float64).reshape(-1, 3)
             hat = body and on_crown(p, own)
-            for d, move, step in zip(data.values(), moves, follow(p, own, moves)):
+            for (morph, d), move, step in zip(data.items(), moves, follow(p, own, moves)):
                 if hat and np.abs(step).max() > 1e-6:
                     step = fitted(p, step, own + move)
+                elif any(morph.startswith("Kin" + k.capitalize()) for k in OWN_PAWS):
+                    step = settled(p, step, own + move)
                 d[worn] = (p + step).astype(np.float32).ravel()
     for morph, d in data.items():
         made[morph] = os.path.join(folder, morph + ".npz")

@@ -32,7 +32,9 @@ inline constexpr FKinKind Kins[] = {
 	{TEXT("Wolf"), TEXT("wolf"), TEXT("Wolf-kin"), true, 0.33f, 0.31f, 0.58f, false},
 	{TEXT("Fox"), TEXT("fox"), TEXT("Fox-kin"), true, 0.66f, 0.16f, 0.55f, false},
 	{TEXT("Lizard"), TEXT("lizard"), TEXT("Lizard-kin"), true, 0.74f, 0.13f, 0.50f, true},
+	{TEXT("Snake"), TEXT("snake"), TEXT("Serpentrix"), true, 0.80f, 0.10f, 0.50f, true},
 };
+inline constexpr int32 KinSerpentrix = 5;  // the one with leather wings
 inline constexpr int32 KinCount = UE_ARRAY_COUNT(Kins);
 
 inline FString KinPartsName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("SK_Kin%s_%s"), Kins[Kin].Name, *Base); }

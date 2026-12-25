@@ -77,8 +77,10 @@ def look(v):
     y,p_=math.radians(y),math.radians(p_); q=Vector((math.sin(y)*math.cos(p_),-math.cos(y)*math.cos(p_),math.sin(p_))); cam.location=Vector(at)+q*d; cam.rotation_euler=q.to_track_quat('Z','Y').to_euler()
 s.render.image_settings.file_format='JPEG'; s.render.image_settings.quality=93; s.render.use_persistent_data=True
 PIC={'tank':('Tank','CreatorFemale','Tank_Top_01.png','Tank_Top_01_NRM.png') if sex.endswith('Female') else ('Tank','CreatorMale','toptex1.png',''),'trousers':('JeansClassic','CreatorFemale','tightjeans.png','tightjeans_normals.png') if sex.endswith('Female') else ('PantsCargo','CreatorMale','cargo_pants_diff.png','cargo_pants_norm.png')}
+CS=os.environ.get('CLOTH','/home/user/cloth/')      # a man's: pictures made by cloth_sheet.py
 for n in('tank','trousers'):   # the garment's own pictures; else woven cloth, never a flat colour
     a,m_,c_,n_=PIC[n]; f=tx+f'{sex}/Garments/{a}/{a}.fbm/'
+    if not sex.endswith('Female') and os.path.exists(CS+'tank_m.png'): f=CS; c_,n_=('tank_m.png','tank_m_N.png') if n=='tank' else ('jeans_m.png','jeans_m_N.png')
     if os.path.exists(f+c_):
         nt=O[n].data.materials[0].node_tree; b=nt.nodes['Principled BSDF']; t=tex(nt,f+c_,False); nt.links.new(t.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.85
         if n_: nm=no(nt,'ShaderNodeNormalMap'); nt.links.new(tex(nt,f+n_).outputs[0],nm.inputs[1]); nt.links.new(nm.outputs[0],b.inputs['Normal'])
@@ -90,7 +92,7 @@ for n in('tank','trousers'):   # the garment's own pictures; else woven cloth, n
 rows[:,5]*=.3
 # the ground: the surroundings' own picture laid on a floor, so feet stand and shadows fall
 wn=s.world.node_tree; ev=next(n for n in wn.nodes if n.type=='TEX_ENVIRONMENT'); HR=math.radians(float(os.environ.get('HROT','0'))); wn.nodes['Background'].inputs[1].default_value=float(os.environ.get('SKY','1')); rm=no(wn,'ShaderNodeMapping'); rm.inputs['Rotation'].default_value=(0,0,HR); gc=no(wn,'ShaderNodeTexCoord'); wn.links.new(gc.outputs['Generated'],rm.inputs[0]); wn.links.new(rm.outputs[0],ev.inputs[0])
-fo,nt=mesh('floor',np.array([[-9,-9,0],[9,-9,0],[9,9,0],[-9,9,0.]]),[(0,1,2,3)]); b=nt.nodes['Principled BSDF']; ge=no(nt,'ShaderNodeNewGeometry'); sb=no(nt,'ShaderNodeVectorMath',operation='SUBTRACT'); sb.inputs[1].default_value=(0,0,1.65); nt.links.new(ge.outputs['Position'],sb.inputs[0]); r2=no(nt,'ShaderNodeMapping'); r2.inputs['Rotation'].default_value=(0,0,HR); nt.links.new(sb.outputs[0],r2.inputs[0]); et_=no(nt,'ShaderNodeTexEnvironment'); et_.image=ev.image; nt.links.new(r2.outputs[0],et_.inputs[0]); nt.links.new(et_.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=1.; b.inputs['Specular IOR Level'].default_value=0.; fo.location.z=float(P[:,2].min())
+fo,nt=mesh('floor',np.array([[-60,-60,0],[60,-60,0],[60,60,0],[-60,60,0.]]),[(0,1,2,3)]); b=nt.nodes['Principled BSDF']; ge=no(nt,'ShaderNodeNewGeometry'); sb=no(nt,'ShaderNodeVectorMath',operation='SUBTRACT'); sb.inputs[1].default_value=(0,0,1.65); nt.links.new(ge.outputs['Position'],sb.inputs[0]); r2=no(nt,'ShaderNodeMapping'); r2.inputs['Rotation'].default_value=(0,0,HR); nt.links.new(sb.outputs[0],r2.inputs[0]); et_=no(nt,'ShaderNodeTexEnvironment'); et_.image=ev.image; nt.links.new(r2.outputs[0],et_.inputs[0]); nt.links.new(et_.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=1.; b.inputs['Specular IOR Level'].default_value=0.; fo.location.z=float(P[:,2].min())
 if os.environ.get('SUN'): l_=bpy.data.lights.new('sun','SUN'); l_.energy=float(os.environ['SUN']); l_.angle=.02; l_.color=(1,.93,.82); q_=bpy.data.objects.new('sun',l_); q_.rotation_euler=(math.radians(48),0,math.radians(-52)); s.collection.objects.link(q_)
 HAT=None
 if os.environ.get('HAT'):      # a hat follows the head's shape as in the game, and what stands on the head lies down under it
