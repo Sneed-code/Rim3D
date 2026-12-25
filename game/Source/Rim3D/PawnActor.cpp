@@ -427,14 +427,17 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	// Hands-on sleep reserves the bed and moves the sim directly to its slot before the night skip. If
 	// the approach is visible, take the last steps there before blending onto the mattress.
 	const bool bAtBed = Now.asleep && Now.seat != colony::kNoEntity && !Now.downed && !Now.dead;
-	if (!bAtBed || !bPlaced || !Before || Before->level != Now.level || bRagdoll)
+	// Told from the body's last drawing, not the sim's last step: a slow frame runs several, and it would jump onto the bed.
+	if (!bAtBed || !bPlaced || DrawnLevel != Now.level || bRagdoll)
 	{
 		bBedApproach = false;
 	}
-	else if (!Before->asleep && FVector::Dist2D(Location, GetActorLocation()) < 500.0)
+	else if (!bDrawnAsleep && FVector::Dist2D(Location, GetActorLocation()) < 500.0)
 	{
 		bBedApproach = true;
 	}
+	bDrawnAsleep = Now.asleep;
+	DrawnLevel = Now.level;
 	if (bBedApproach)
 	{
 		Location = FMath::VInterpConstantTo(GetActorLocation(), Location, DeltaTime * Speed, 180.0f);
@@ -4327,10 +4330,10 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			float FollowBlend = PawnMotionFollowBlendIn;
 			if (bFollows && Clip->kind == "Attack" && MotionClipDef != MAX_uint32)
 			{
-				if (const colony::MotionClip* Before = Sim->combat().motion().clip(colony::DefId{MotionClipDef}); Before && Before->kind == "Attack")
+				if (const colony::MotionClip* LastClip = Sim->combat().motion().clip(colony::DefId{MotionClipDef}); LastClip && LastClip->kind == "Attack")
 				{
-					const bool bCarriesOn = Before->anim == Clip->anim && FMath::Abs(Before->from + Before->seconds - Clip->from) < 0.05f;
-					if (Before->def != Clip->def || bSameLayer)
+					const bool bCarriesOn = LastClip->anim == Clip->anim && FMath::Abs(LastClip->from + LastClip->seconds - Clip->from) < 0.05f;
+					if (LastClip->def != Clip->def || bSameLayer)
 					{
 						FollowBlend = bCarriesOn ? PawnMotionCarryOnBlendIn : PawnMotionFlowBlendIn;
 					}
