@@ -7,7 +7,7 @@ The land is still `WorldGen/Homeworld` ([start-location.md](start-location.md));
 
 | Key | Holds |
 | --- | --- |
-| `places` | 122 places: name, faction, `kind` (Camp, Village, Town, City), column `x`, row `y`; `city` marks Thalassa, `hidden` one no road goes to |
+| `places` | 123 places: name, faction, `kind` (Camp, Village, Town, City), column `x`, row `y`; `city` marks Thalassa, `hidden` one no road goes to |
 | `routes` | the named roads, best first: `kind` and the places or `x,y` tiles they go `through`; between those the cheapest way over land |
 | `rail` | the stops in order from the city, and the port |
 | `reserved` | tiles kept empty for later: `World::reservedTile("lizard village")` is 76,30. No place, road or railway comes there |
@@ -28,7 +28,9 @@ The land is still `WorldGen/Homeworld` ([start-location.md](start-location.md));
 - Two sides: right through. A third side ends on it as a junction. One side: it ends at the town. A town (map at least 512 m) stands beside it with a paved road in; on open land the map's
   small roads meet at it. It crosses the railway on the level.
 - `Map::onHighway` marks its ground, so ruins, hives and towns keep off it. `Sim::highway()` is the line itself, for traffic.
-- Thalassa's own streets carry it inside the city; Coast Highway comes from the west (83,27), Southern Highway leaves to the south-east (85,28).
+- **Thalassa stands at 75,27**, three tiles from the start (sneed 2026-12-25: the capital nearish). Its districts take the tiles round it (`districts` in `Rules/CityRules.json`): 76,27 74,28 75,28
+  76,28 75,29 73,28 74,29 73,29. No place goes there. The city's own streets carry the Coast Highway through 74,28 75,28 76,28; it ends at their outer edge, at `WorldSite::roadCross`.
+  76,29 and 77,28 beside the start stay open country. Sestos has the old harbour at 84,27.
 
 ## On the map (`WorldMapMarks.h`, `Rules/WorldMapRules.json`)
 

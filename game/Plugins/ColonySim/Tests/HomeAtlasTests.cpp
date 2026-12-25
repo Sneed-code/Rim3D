@@ -56,7 +56,10 @@ int atlasPlace(const std::string& name) {
 TEST_CASE("home atlas: every place stands where it was put, and nothing on the tiles kept free") {
     const World& w = atlasWorld();
     const Def* atlas = atlasDefs()->find("WorldGen", "HomeAtlas");
-    REQUIRE(atlas != nullptr);
+    CHECK(atlas != nullptr);
+    if (!(atlas != nullptr)) {
+        return;
+    }
     CHECK(w.settlements().size() == atlas->count("places"));  // one dropped stands in the sea, or on another
     std::set<std::string> names;
     std::map<std::string, int> kinds;
@@ -75,7 +78,10 @@ TEST_CASE("home atlas: every place stands where it was put, and nothing on the t
     CHECK(w.cityTile() == atlasPlace("Thalassa"));
     CHECK(w.portTile() == atlasPlace("Saltreach"));
     const int kept = w.reservedTile("lizard village");
-    REQUIRE(kept >= 0);
+    CHECK(kept >= 0);
+    if (!(kept >= 0)) {
+        return;
+    }
     CHECK(w.isReserved(kept));
     CHECK(w.reservedTile("nothing") == -1);
     for (const int tile : {w.homeTile(), kept}) {
@@ -147,7 +153,10 @@ TEST_CASE("home atlas: the world map's lands, lines and names") {
     CHECK(m.places.size() == w.settlements().size());
     CHECK(m.places.front().kind == PlaceKind::City);
     CHECK(m.signs.size() == w.routes().size());
-    REQUIRE(m.owner.size() == static_cast<size_t>(w.tileCount()));
+    CHECK(m.owner.size() == static_cast<size_t>(w.tileCount()));
+    if (!(m.owner.size() == static_cast<size_t>(w.tileCount()))) {
+        return;
+    }
     int owned = 0;
     for (int i = 0; i < w.tileCount(); ++i) {
         const int owner = m.owner[static_cast<size_t>(i)];
@@ -180,14 +189,20 @@ TEST_CASE("home atlas: a highway crosses a tile from side to side, level, wide a
     s.world.generator = World::kHomeGenerator;
     s.checkpointEvery = 0;
     Sim sim(s, atlasDefs());
-    REQUIRE(sim.world() != nullptr);
+    CHECK(sim.world() != nullptr);
+    if (!(sim.world() != nullptr)) {
+        return;
+    }
     const World& w = *sim.world();
     int country = -1;  // the highway beside the start
     for (int side = 0; side < 6; ++side) {
         const int n = w.hexNeighbour(w.homeTile(), side);
         country = w.tile(n).road == RoadKind::Highway && w.tile(n).settlement == kNoSettlement ? n : country;
     }
-    REQUIRE(country >= 0);
+    CHECK(country >= 0);
+    if (!(country >= 0)) {
+        return;
+    }
     const HighwayRules rules = HighwayRules::read(*atlasDefs());
     for (const int tile : {country, atlasPlace("Mossgate")}) {
         CAPTURE(tile);
@@ -197,10 +212,16 @@ TEST_CASE("home atlas: a highway crosses a tile from side to side, level, wide a
         sim.submit(go);
         sim.step();
         Sim* there = sim.otherMap(tile);
-        REQUIRE(there != nullptr);
+        CHECK(there != nullptr);
+        if (!(there != nullptr)) {
+            return;
+        }
         there->step();
         const HighwayLayout* road = there->highway();
-        REQUIRE(road != nullptr);
+        CHECK(road != nullptr);
+        if (!(road != nullptr)) {
+            return;
+        }
         const Map& map = there->map();
         const RailRoute& line = road->lines.front();
         CHECK(line.from >= 0);
