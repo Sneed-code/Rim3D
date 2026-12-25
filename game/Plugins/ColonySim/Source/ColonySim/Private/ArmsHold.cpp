@@ -84,7 +84,7 @@ void armsReach(int side, const PoseVec& at, const PoseVec& wrist, const PoseVec&
 }
 
 void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& held, float share, float ground, float time, float limp, ArmsHold& out) {
-    const float up = poseClamp((share - kHoldTouch) / (1.0f - kHoldTouch), 0.0f, 1.0f);
+    const float up = poseClamp((share - kHoldTouch) / (kHoldGathered - kHoldTouch), 0.0f, 1.0f);
     const float size = held.size / std::max(0.2f, carrier.size);
     out.size = size;
     const float deep = kHoldDeep * held.girth * size;
@@ -163,7 +163,7 @@ void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& h
     const PoseVec straight = poseUnit(PoseVec{ahead.x, ahead.y, 0.0f});
     const PoseVec lies = PoseVec{chest.at.x, chest.at.y, 0.0f} + straight * (kHoldBeside - 0.10f + 0.8f * std::max(0.0f, wide - kHoldWide)) - middle;
     const PoseVec lying{lies.x, lies.y, ground + deep + 0.01f};
-    const float rises = poseEase(up, 0.0f, 1.0f);
+    const float rises = poseEase(up, 0.0f, 0.80f);  // drawn in to the chest while low, then up with it
     out.hips = lying + (heldHips - lying) * rises;
     out.hips.z = poseMix(lying.z, heldHips.z, up * up * (3.0f - 2.0f * up));
 

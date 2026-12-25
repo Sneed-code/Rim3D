@@ -132,6 +132,9 @@ struct FlightSwing {
 
 // The share of taking somebody up at which the hands are under them (FlightPoseIn::holds, armsHold).
 inline constexpr float kHoldTouch = 0.26f;
+// By this share they lie in its arms at its chest, and from this one on it stands up with them.
+inline constexpr float kHoldGathered = 0.86f;
+inline constexpr float kHoldRises = 0.42f;
 
 // How big a body is: against the rig, and how thick against one of its size.
 struct HoldBody {

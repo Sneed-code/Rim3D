@@ -641,7 +641,7 @@ TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is
                     }
                 }
             }
-            if (in.holds > 0.99f) {
+            if (in.holds > 0.48f) {
                 misses = std::max({misses, wingRaceFar(mine[9], hold.wrist[0]), wingRaceFar(mine[17], hold.wrist[1])});
             }
             if (i > 0) {
@@ -659,7 +659,7 @@ TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is
         MESSAGE("carrier ", pair[0].size, " x", pair[0].girth, ", held ", pair[1].size, " x", pair[1].girth, ": least gap ", least, ", hands miss by ", misses,
                 ", most ", jump, " a frame");
         CHECK(least > -0.02f);
-        CHECK(misses < 0.05f);
+        CHECK(misses < 0.07f);  // from the moment they leave the ground: the smallest under the largest reach least well
         CHECK(jump < 0.16f);  // the crouch before the leap; more would be a pop
     }
 }

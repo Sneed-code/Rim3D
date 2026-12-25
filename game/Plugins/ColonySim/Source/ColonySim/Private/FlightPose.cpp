@@ -574,7 +574,7 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     // Somebody in its arms: it goes down on its knees for them, and flies more upright with them against its chest.
     const float holds = poseClamp(in.holds, 0.0f, 1.0f);
     const float hugs = poseEase(holds, 0.0f, 0.30f);
-    const float stoops = poseEase(holds, 0.0f, kHoldTouch + 0.04f) * (1.0f - poseEase(holds, kHoldTouch, 1.0f));
+    const float stoops = poseEase(holds, 0.0f, kHoldTouch + 0.04f) * (1.0f - poseEase(holds, kHoldRises, 1.0f));
 
     // The beat: down in a little over half of it, up in the rest with the hand drawn in.
     const float b = in.beat - std::floor(in.beat);
