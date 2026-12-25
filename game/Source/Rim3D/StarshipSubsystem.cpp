@@ -2,6 +2,7 @@
 
 #include "AircraftSubsystem.h"
 #include "BlastFxSubsystem.h"
+#include "GunFlashSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "ShipDraw.h"
@@ -30,6 +31,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/GunFlash.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -758,10 +760,11 @@ bool UStarshipSubsystem::DrawShot(const colony::Event& Event, const FVector& Muz
 	}
 	++Stats.Shots;
 	Stats.WorstTipM = FMath::Max(Stats.WorstTipM, Best / 100.0);
-	if (UBlastFxSubsystem* const Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+	if (UGunFlashSubsystem* const GunFlash = GetWorld()->GetSubsystem<UGunFlashSubsystem>())
 	{
 		const double Reach = FMath::Abs(Battery.kindOf(Gun).muzzles[0].y) * Battery.mount(Gun).size;  // metres of gun before its pivot
-		Blast->SpawnMuzzleFlash(Muzzle, Model->GetComponentTransform().TransformVectorNoScale(Way).GetSafeNormal(), static_cast<float>(FMath::Clamp(Reach * 60.0, 60.0, 450.0)));
+		GunFlash->Fire(0xE0000000u + static_cast<uint32>(Gun), Muzzle, Model->GetComponentTransform().TransformVectorNoScale(Way).GetSafeNormal(),
+			colony::draw::powderFlash(static_cast<float>(FMath::Clamp(Reach * 60.0, 60.0, 450.0))));
 	}
 	return true;
 }

@@ -423,11 +423,8 @@ private:
 	/** A flung body strikes a wall, the ground or someone, or is bitten and shaken (docs/design/thrown-bodies.md): dust, thud, shake. */
 	void OnBodyImpact(const colony::Event& Event);
 	void SpawnMetalDust(const FVector& At, const FVector& Back, float Strength);
-	/** A gun's muzzle flash: the photographed fire tongue (UBlastFxSubsystem) sized for the gun, and a short flash of
-	 *  light in the flash's colour (sneed 2026-12-09: "muzzle flash with realistic lighting"). */
-	void SpawnFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm, const FLinearColor& Color);
-	/** One of the pooled flash lights, at this place, colour and peak brightness (candelas), fading over FightLightSeconds. */
-	void FlashLight(const FVector& At, const FLinearColor& Color, float Intensity, float RadiusCm = 700.0f);
+	/** A spark's short light in this colour; a rifle's muzzle flash is 2,500 (UGunFlashSubsystem lights and fades it). */
+	void FlashLight(const FVector& At, const FLinearColor& Color, float Intensity);
 	/** Bullets, bolts, lasers and beams in flight light what they pass (the nearest few to the camera). */
 	void UpdateTracerLights(const TArray<TPair<FVector, FLinearColor>>& Glows, const TArray<float>& Strengths);
 	/** Where the drawn gun's muzzle is for a shot by Shooter: the first-person view gun's, else the front end of the gun
@@ -445,7 +442,6 @@ private:
 	void ResetEffects();
 	void UpdateTracers(float DeltaTime, float GameDelta);
 	void UpdateParticles(float GameDelta);
-	void UpdateLights(float GameDelta);
 	void SyncPawns();
 	void UpdatePlayerInput();
 	void DrawHitboxes();
@@ -513,8 +509,6 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> ParticleInstances;
 
-	UPROPERTY()
-	TArray<TObjectPtr<UPointLightComponent>> Lights;
 	/** Plates thrown off machines (SpawnMachinePlates), oldest first; the oldest go once there are too many. */
 	TArray<TWeakObjectPtr<AActor>> MachinePlates;
 	int32 MachineHits = 0;
@@ -567,9 +561,6 @@ private:
 	int32 ArrowsSnapped = 0;
 	int32 ArrowsDrawn = 0;
 	int32 CasingsEjected = 0;
-	TArray<float> LightAges;
-	/** Each flash light's peak brightness, faded from by UpdateLights. */
-	TArray<float> LightPeaks;
 	/** Moving lights that ride bullets and lasers in flight. */
 	TArray<TObjectPtr<UPointLightComponent>> TracerLights;
 	TMap<uint32, TPair<FVector, int64>> RecentImpulse;
@@ -599,7 +590,6 @@ private:
 	int32 TreeScarsCleaned = 0;
 	TArray<TWeakObjectPtr<AActor>> WoodChips;
 	bool bDecalMaterialMissing = false;
-	int32 NextLight = 0;
 	int64 LastFireStep = -1;
 	/** The zeushammer's electric bursts drawn (for the smokes). */
 	int32 ElectricBursts = 0;
