@@ -1,5 +1,5 @@
 """The killer's blow over someone on the ground, on dressed bodies, as the game plays that clip (melee/stage.py: blends, planted feet):
-blender -b -P blowfilm.py -- OUT --victim out|crawl|held [--turn DEG: the body from the neck, right of the way the killer faces] [--at 0.9,1.0 | --range -0.5,2.0 --fps 30] [--cam yaw,up,metres,lens]
+blender -b -P blowfilm.py -- OUT --victim out|crawl [--turn DEG: the body from the neck, right of the way the killer faces] [--at 0.9,1.0 | --range -0.5,2.0 --fps 30] [--cam yaw,up,metres,lens]
 The killer stands where blow.py says the recorded blow lands on the neck; nothing is bent to make it fit. What the game's physics and gore
 do to the one on the ground once the blade lands isn't here, and isn't pretended. Scanned textures from EXECUTION_TEX."""
 import argparse, math, os, sys
@@ -65,7 +65,7 @@ def solid(name, rows, mat, sides=4, edge=None):
 
 
 if a.scene: a.clip, a.victim = "Motion_Exec_SpearHeld", "scene"
-SPEAR = a.clip.startswith("Motion_Exec_Spear"); HELDON = a.victim == "held"
+SPEAR = a.clip.startswith("Motion_Exec_Spear")
 [wall_at(*w) for w in ((5.5, .12), (7.5, -1.35))]
 L, BUTT = 1.1, .20
 if SPEAR:
@@ -79,29 +79,18 @@ K, V = map(Body2, a.who.split(",")); figs = [R.Fig(K.b), __import__("gore").Blee
 # How the one on the ground is: out cold, or getting away on hands and knees (a recorded crawl; the game has its own), over the same seconds.
 LIES = ("ExecTwoSlashQuickVictim", 0., 0.) if a.victim == "out" else ("cmu_111_03", 5.4, 1.)
 lies = lambda t: V.fk(*V.at(LIES[0], LIES[1] + t * LIES[2]))
-if HELDON:
-    # Crawling away until the foot comes down, then its own part (victim.py), laid over in the time a clip takes to come in.
-    from victim import FROM, NAME as PART
-    first = I["pelvis"]
-    def turned(q, ang): M = quat_mats(q); M[first] = np.array([[math.cos(ang), -math.sin(ang), 0], [math.sin(ang), math.cos(ang), 0], [0, 0, 1]]) @ M[first]; return mats_to_quats(M)
-    q1, h1 = V.at(PART, 0.); q0, h0 = V.at("cmu_111_03", 8.0); way = lambda q, h: (lambda X: math.atan2(*(X[I["neck_01"]] - X[I["pelvis"]])[[1, 0]]))(V.fk(q, h)[1]); off = way(q1, h1) - way(q0, h0); c0, s0 = math.cos(off), math.sin(off); RZ = np.array([[c0, -s0, 0], [s0, c0, 0], [0, 0, 1]]); IN_ = .30
-    def lies(t):
-        q, h = V.at("cmu_111_03", 8.0 + min(t - FROM, IN_)); q = turned(q, off); h = RZ @ (h - h0 * [1, 1, 0]) + h1 * [1, 1, 0] + [0, 0, .035]
-        if t <= FROM: return V.fk(q, h)
-        p, g = V.at(PART, t - FROM); w = min(1., (t - FROM) / IN_); w = w * w * (3 - 2 * w); sg = np.sign((q * p).sum(-1, keepdims=True)); sg[sg == 0] = 1; m = p * w + q * sg * (1 - w); return V.fk(m / np.linalg.norm(m, axis=-1, keepdims=True), g * w + h * (1 - w))
 size = K.k / Body2("man").k
 if a.scene:
     from scene import Scene
     from spear import LENGTH, palm, shaft, unit
-    SC = Scene(*a.who.split(","), a.scene); out, BEFORE, HIT, mid, lies = SC.out, SC.t0, SC.hit, SC.mid, SC.lies; Rz, at, HELDON = np.eye(3), np.zeros(3), True; print("SCENE from %.2f to %.2f s, the shove at %s" % (SC.start, SC.end, SC.rollat))
+    SC = Scene(*a.who.split(","), a.scene); out, BEFORE, HIT, mid, lies = SC.out, SC.t0, SC.hit, SC.mid, SC.lies; Rz, at = np.eye(3), np.zeros(3); print("SCENE from %.2f to %.2f s, the shove at %s" % (SC.start, SC.end, SC.rollat))
 elif SPEAR:   # it walks up with the spear as the clip begins with it (the game has its own low guard, point forward, much the same)
-    import stage; z = np.load(f"{stage.WORK}/clips/{'ExecSpearHeld' if HELDON else 'ExecSpear'}.npz"); still = lambda x: np.repeat(x[:1], 40, 0); np.savez(f"{stage.WORK}/clips/SpearGuard.npz", names=z["names"], P=still(z["P"]), R=still(z["R"]), R0=z["R0"], H0=z["H0"]); stage.IDLE["two"] = "SpearGuard"
-if not a.scene: BEFORE = 1.8 if HELDON else .6; COME = (lambda t: (-.35 * min(1, max(0, -t - .1)) ** 1, -1.35 * max(0, -t - .1))) if HELDON else None; out = played(K, a.clip, "Spear" if SPEAR else "Longsword", BEFORE, end=a.end, linger=a.linger, come=COME)[0]
+    import stage; z = np.load(f"{stage.WORK}/clips/ExecSpear.npz"); still = lambda x: np.repeat(x[:1], 40, 0); np.savez(f"{stage.WORK}/clips/SpearGuard.npz", names=z["names"], P=still(z["P"]), R=still(z["R"]), R0=z["R0"], H0=z["H0"]); stage.IDLE["two"] = "SpearGuard"
+if not a.scene: BEFORE = .6; out = played(K, a.clip, "Spear" if SPEAR else "Longsword", BEFORE, end=a.end, linger=a.linger)[0]
 if a.scene: pass
 elif SPEAR:
     import spear
     from spear import LENGTH, palm, place, shaft, unit
-    if HELDON: spear.SET, spear.FOOT_ON = spear.HELD['SET'], spear.HELD['FOOT_ON'] + .1
     HIT, Rz, at, mid = place(out, BEFORE, lies)
 else:
     rows = [(z, r) for z, r in measure(a.clip, "Longsword", a.reach) if r]; HIT = rows[0][1][0]
@@ -115,7 +104,7 @@ if a.clear:
     ROD = dict(upperarm=("lowerarm", .05), lowerarm=("hand", .04), hand=("middle_01", .025), thigh=("calf", .075), calf=("foot", .05), foot=("ball", .035)); near = {}
     def gap(p, q, u, v): s = np.linspace(0, 1, 13)[:, None]; A, B = p + (q - p) * s, u + (v - u) * s; return np.linalg.norm(A[:, None] - B[None], axis=2).min()
     for i in range(0 if a.scene else int((BEFORE - .6) * FPS), len(out), 2):
-        t = i / FPS - BEFORE; o = SC.killer(t)[1] if a.scene else out[i]["X"]; _, X = lies(t if HELDON else min(t, HIT)); X = X @ Rz.T + at; hold = palm(o, "r"); go = shaft(o)
+        t = i / FPS - BEFORE; o = SC.killer(t)[1] if a.scene else out[i]["X"]; _, X = lies(t if a.scene else min(t, HIT)); X = X @ Rz.T + at; hold = palm(o, "r"); go = shaft(o)
         theirs = {f"{b}_{d}": (X[I[f"{b}_{d}"]], X[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr"} | dict(head=(X[I["head"]], X[I["head"]] + unit(X[I["head"]] - X[I["neck_01"]]) * .1, .09), back=(X[I["pelvis"]], X[I["spine_03"]], .11), chest=(X[I["spine_03"]], X[I["neck_01"]], .10))
         mine = {f"{b}_{d}": (o[I[f"{b}_{d}"]], o[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr" if b in ("thigh", "calf", "foot")} | dict(spear=(hold - go * .6, hold + go * (SC.reach(t) if a.scene else LENGTH), .015))
         for m_, (p, q, r) in mine.items():
@@ -134,7 +123,7 @@ yaw, up, far, lens = map(float, a.cam.split(",")); q, e = math.radians(yaw), mat
 s0, s1 = map(float, a.range.split(",")); when = [float(x) for x in a.at.split(",")] if a.at else [s0 + i / a.fps for i in range(int(round((s1 - s0) * a.fps)))]; pi, pn = map(int, a.part.split("/"))
 for k, t in enumerate(when):
     if k % pn != pi: continue
-    o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; DK, XK = SC.killer(t) if a.scene else (o["D"], o["X"]); o = dict(o, D=DK, X=XK); figs[0].set(DK, XK); D, X = lies(t if HELDON else min(t, HIT)); D, X = Rz @ D, X @ Rz.T + at
+    o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; DK, XK = SC.killer(t) if a.scene else (o["D"], o["X"]); o = dict(o, D=DK, X=XK); figs[0].set(DK, XK); D, X = lies(t if a.scene else min(t, HIT)); D, X = Rz @ D, X @ Rz.T + at
     if a.scene:   # it bleeds from the first touch, more once the point is drawn out, and is afraid until then
         g = float(np.clip((t - S_) / 2.5, 0, 1)); h = float(np.clip((t - drive.OUT) / 1.5, 0, 1)); fear = float(np.clip((t - SC.start) / 1.2, .35, 1)) * (1 - .8 * float(np.clip((t - drive.FREE) / .6, 0, 1))); victim.show(D, X, 0. if t < S_ else (.07 + .17 * g + .09 * h) * V.k / Body2("man").k, .46 * float(np.clip((t - S_ - .6) / 4.6, 0, 1)) ** .6, fear); victim.fall(t); red.hide_render = bool(t < S_ + .1)
     else: figs[1].set(D, X)
