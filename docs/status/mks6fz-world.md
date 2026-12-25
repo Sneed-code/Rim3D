@@ -20,3 +20,11 @@ This branch now holds `mks6fz-more` too (race towns, economy, goods wagons, smoo
 - A town of the joined world never falls asleep while its map is let in: it can be seen from the next tile. Elsewhere it still does.
 - A plant that sprouts by itself is written down as a change to the seed's land. Trains keep the joined timetable and can be stopped and robbed.
 - Never compiled in Unreal like this.
+
+## The gate before its PC slot, 12-25 (`tools/pack_gate.py`, against `mks6fz-more`; lessons: project memory pr-lessons.md)
+
+- One new smoke, `joinedwalk`. Its sim half ran in the cloud: seed 42 has a clear way over the eastern line, the friend is there, a train out of Thalassa can be
+  boarded and crosses the line. **Found and fixed:** the train went on while the city was still loading, so on a slow PC it could be over the line before the test
+  looked; the game waits there now.
+- Clock check: the longest picture at a line may take 400 ms, and only the second one that long, or our own ground work, fails it. Nothing else new in this pack:
+  no changed numbers that a test names, no new art steps.

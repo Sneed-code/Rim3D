@@ -466,6 +466,8 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			{
 				Fail(TEXT("joinedwalk_train: the colonist did not get on"));
 			}
+			// The game waits while the city is loaded: in slow frames the train would be over the line before the next phase looks.
+			B->SetSpeed(0);
 		};
 		Phase.Verify = []() {};
 		Phases.Add(MoveTemp(Phase));
@@ -503,6 +505,7 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 				Fail(TEXT("joinedwalk_train_over: the train never came near the line"));
 				return;
 			}
+			B->SetSpeed(1);
 			State->LandGeneration = B->GetLandGeneration();
 			State->HorizonBuilds = Horizon()->GetStats().Builds;
 			State->Pace = 4000.0;
