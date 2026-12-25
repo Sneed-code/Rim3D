@@ -105,6 +105,15 @@ class CheckLessons(unittest.TestCase):
                                         ("SmokeTestBoats.cpp", 6, "smoke-name"), ("SmokeTestBoats.cpp", 7, "short-phase"),
                                         ("SmokeTestFeast.cpp", 1, "smoke-map"), ("SmokeTestLair.cpp", 1, "smoke-map")])
 
+    def test_control_at_start(self):
+        early = "\tPhase.Setup = [=, this]()\n\t{\n\t\tif (!B->StartSim(Options)) { return; }\n\t\tB->Submit(colony::ControlPawnCommand{Rider});\n\t};\n"
+        late = early.replace("ControlPawnCommand{Rider}", "ControlPawnCommand{}") + early.replace("B->StartSim(Options)", "B")
+        head = "void USmokeTestSubsystem::BuildRidingPhases()\n{\n\tMaxPhaseStep = 0.1f;\n"
+        self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + late + "}\n")
+        self.assertNotIn("control-at-start", [c for _p, _l, c in self.codes()])
+        self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early + "}\n")
+        self.assertIn(("SmokeTestRiding.cpp", 7, "control-at-start"), self.codes())
+
     def test_the_game_is_clean(self):
         self.assertEqual(check_lessons.Lessons().run(), [])
 

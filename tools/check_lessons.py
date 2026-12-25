@@ -13,6 +13,8 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    comment with the word MaxPhaseStep why not.
   smoke-name       a def, scenario or raid strategy named by a PC test that data/defs doesn't have.
   smoke-map        a PC test that nothing starts: its Build...Phases isn't called, or tools/pcqueue/smoke_map.json lacks it.
+  control-at-start a PC test that starts a game and takes control of somebody in the same Setup: the player's own view takes
+                   that for a loaded game and answers for the keys too (nobody presses any). Take control a phase later.
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
 
@@ -246,6 +248,12 @@ class Lessons:
                 called = re.search(r'TEXT\("(\w+)"\)[^{}]*\{\s*' + m.group(1) + r"\(\)", hub)
                 if mapped is not None and called and not old and f'"{called.group(1)}' not in mapped:
                     self.report(path, lineOf(code, m.start()), "smoke-map", f"tools/pcqueue/smoke_map.json never names '{called.group(1)}'")
+            for m in re.finditer(r"\.Setup\s*=\s*\[", code):
+                body = code[m.start():bodyEnd(code, code.find("()", m.end()))]
+                take = re.search(r"ControlPawnCommand\{\s*[^\s}]", body)
+                if take and "StartSim(" in body[:take.start()]:
+                    self.report(path, lineOf(code, m.start() + take.start()), "control-at-start",
+                                "take control in a later phase than StartSim, or the player's view takes the pawn over")
             if not old and "MaxPhaseStep" not in text:
                 for m in re.finditer(r"\.WarmupSeconds\s*=\s*([\d.]+)f?\s*;(?:(?!\.WarmupSeconds).)*?\.MeasureSeconds\s*=\s*([\d.]+)f?\s*;", code, re.S):
                     if float(m.group(1)) + float(m.group(2)) < SHORT_PHASE_S:

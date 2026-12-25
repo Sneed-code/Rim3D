@@ -1708,6 +1708,17 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 		}
 	}
 	MakeHumanMesh->SetSkeletalMeshAsset(Mesh);
+	// Every creator body carries the cat kind's ears, claws and tail; its looks show them on that kind (CreatorApply). A body with
+	// no such looks yet has none.
+	const TArray<FName> BodySlots = MakeHumanMesh->GetMaterialSlotNames();
+	for (int32 Slot = 0; Slot < BodySlots.Num(); ++Slot)
+	{
+		const FString SlotName = BodySlots[Slot].ToString();
+		if (SlotName.Contains(TEXT("CatFur")) || SlotName.Contains(TEXT("CatEarInner")) || SlotName.Contains(TEXT("CatClaw")))
+		{
+			MakeHumanMesh->ShowMaterialSection(Slot, 0, false, 0);
+		}
+	}
 	// Everyone wears the 4K skin (sneed 2026-11-23: "default all pawns to 4k skin textures ... the one on the character
 	// creator screen"): MakeHumanArt makes MI_MH_<base>_Skin4K beside the mesh's own 2K skin; the same look, denser detail.
 	if (GPawnSkin4K.GetValueOnGameThread() != 0)

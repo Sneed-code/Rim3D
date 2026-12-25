@@ -115,6 +115,23 @@ def ptSmokeName(spec):
     return spec.split()[0] if spec.split() else spec
 
 
+PLAY_MODES = {"creator": "", "showcase": "", "duel": "", "gunrange": "-GunRangeScript", "battle": "-BattleMinutes"}
+
+
+def ptBadSmokes(specs, hub):
+    """What is wrong with the smokes a test is to run: a name the PR's own SmokeTest.cpp (its text, hub) doesn't know, or a play
+    mode without the switch that makes it end (PR 730 lost 45 minutes to `sites`, `creator` and `gunrange`)."""
+    known = set(re.findall(r'TestName == TEXT\("(\w+)"\)\)\s*\{', hub))
+    out = []
+    for spec in specs:
+        name = ptSmokeName(spec)
+        if known and name not in known:
+            out.append(f"smoke '{name}' does not exist")
+        elif name in PLAY_MODES and (not PLAY_MODES[name] or PLAY_MODES[name] not in spec):
+            out.append(f"smoke '{spec}' is a play mode that never ends" + (f": write '{name} {PLAY_MODES[name]}'" if PLAY_MODES[name] else ""))
+    return out
+
+
 def ptTouchesCode(changed):
     return any(f.startswith(t + "/") for f in changed for t in SOURCE_TREES) or any(f in SOURCE_FILES for f in changed) \
         or any(fnmatch.fnmatch(f, p) for f in changed for p in RULE_PATTERNS)

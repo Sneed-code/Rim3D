@@ -4,6 +4,7 @@
 
 It reads the branch out of Git (nothing is checked out, copied or changed) and looks for
 - the source model or effect pictures of every entry in assets/codex_art.json in Rim3D_Codex,
+- the surface pictures of every kit whose models only name their materials,
 - every raw folder an art step reads, and every file under assets/raw that a step's own JSON list names,
 - every file in the branch's own list, assets/pc_files.txt (size, place, pack), and of the city district's list, by size, and
 - with --sums, every file of a pack's `sha256  ./path` list, compared by content, under that folder.
@@ -67,6 +68,41 @@ def models(prep, codex, text=""):
             out.append((name, f"{folder.name}/{folder.name}.glb"))
         elif entry.get("file") and not (folder / entry["file"]).is_file():
             out.append((name, f"{folder.name}/{entry['file']} (the old one would be used)"))
+    return out
+
+
+def bareMaterial(m):
+    """Only a name: no colour but the exporter's plain grey (0.8), no glow, nothing special."""
+    colour = m.get("pbrMetallicRoughness", {}).get("baseColorFactor", [0.8, 0.8, 0.8, 1])
+    return not m.get("extensions") and not any(m.get("emissiveFactor", [])) and all(abs(c - 0.8) < 0.01 for c in colour[:3])
+
+
+def bareSheets(prep, codex):
+    """[(entry, picture)] of kits with "sharedSlots" whose models carry only the NAMES of their materials: the pictures lie in a folder
+    of their own beside the models, and without it every piece is plain grey. PR 730's towns were (12-25); no smoke notices a look."""
+    out, seen = [], set()
+    for name, entry in sorted(prep.items()):
+        shared = entry.get("sharedSlots")
+        if not shared or entry.get("seeThrough"):
+            continue
+        folder = codex / entry.get("from", name)
+        glb = folder / entry.get("file", f"{folder.name}.glb")
+        if not glb.is_file():
+            continue  # models() names it
+        with open(glb, "rb") as f:
+            head = f.read(20)
+            if head[:4] != b"glTF":
+                continue
+            doc = json.loads(f.read(int.from_bytes(head[12:16], "little")))
+        if doc.get("images"):
+            continue
+        # A material with a colour, a glow or glass of its own is meant to have no picture.
+        slots = [re.sub(r"\.\d+$", "", m.get("name", "")) for m in doc.get("materials", []) if bareMaterial(m)]
+        for slot in slots:
+            picture = f"{shared}/T_{slot}_BaseColor.png"
+            if slot != "RimLamp" and picture not in seen and not (codex / picture).is_file():
+                seen.add(picture)
+                out.append((name, picture))
     return out
 
 
@@ -169,7 +205,11 @@ def main(argv=None):
     for path, form in (("assets/pc_files.txt", str), ("data/city/district_files.json", district)):
         r = git(clone, "show", f"{a.ref}:{path}")  # older branches have neither
         text += form(r.stdout) if r.returncode == 0 else ""
-    for name, what in models(json.loads(show(clone, a.ref, "assets/codex_art.json"))["prep"], codex, text):
+    prep = json.loads(show(clone, a.ref, "assets/codex_art.json"))["prep"]
+    for name, picture in bareSheets(prep, codex):
+        missing += 1
+        print(f"MISSING: {picture} (the surface of {name}, which would be plain grey)")
+    for name, what in models(prep, codex, text):
         by = [f for f, w in sorted(words.items()) if what.split("/")[0] in w]  # one of them writes it
         missing += not by
         print(f"{'made by ' + ', '.join(by[:3]) if by else 'MISSING'}: {what} ({name})")

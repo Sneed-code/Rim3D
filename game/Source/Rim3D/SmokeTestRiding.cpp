@@ -44,7 +44,9 @@ namespace
 		TMap<uint32, FVector> LastHip;  // each rider's seat a frame ago
 		TArray<colony::Entity> Giants;  // a rider, its animal, a rider, its animal
 		float TopSpeed = 0.0f;
+		TMap<uint32, int32> FramesUp;
 		double WorstGap = 0.0;
+		FString WorstAt;
 		int32 SeatsSeen = 0;
 		int32 SeatsMissing = 0;
 		float MostTwist = 0.0f;
@@ -98,7 +100,13 @@ void USmokeTestSubsystem::BuildRidingPhases()
 			const FVector Hips = Body->GetSocketLocation(TEXT("pelvis"));
 			const uint32 Key = static_cast<uint32>(entt::to_integral(Who));
 			const FVector* const Before = State->LastHip.Find(Key);
-			State->WorstGap = FMath::Max(State->WorstGap, FMath::Min(FVector::Dist(Hips, Seat.Hip), Before ? FVector::Dist(Hips, *Before) : UE_BIG_NUMBER));
+			const double Gap = FMath::Min(FVector::Dist(Hips, Seat.Hip), Before ? FVector::Dist(Hips, *Before) : UE_BIG_NUMBER);
+			// Put into the saddle at once (no climb), a body shows its old pose until its bones are worked out again: from the fourth frame on.
+			if (int32& Frames = State->FramesUp.FindOrAdd(Key); ++Frames > 3 && Gap > State->WorstGap)
+			{
+				State->WorstGap = Gap;
+				State->WorstAt = FString::Printf(TEXT("frame %d of rider %u, %.1f s into the phase, %s off"), Frames, Key, PhaseTime, *(Hips - Seat.Hip).ToCompactString());
+			}
 			State->LastHip.Add(Key, Seat.Hip);
 		}
 	};
@@ -112,12 +120,13 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		State->ReinsSeen += Horse && Horse->GetReins() && Horse->GetReins()->IsVisible() ? 1 : 0;
 	};
 
-	FPhase Setup;
-	Setup.Name = TEXT("riding_gallop");
-	Setup.WarmupSeconds = 6.0f;
-	Setup.MeasureSeconds = 2.0f;
-	Setup.ScreenshotAt = 1.0f;
-	Setup.Setup = [=, this]()
+	// The game first, the rider a phase later: a game that starts with somebody under control already is taken for a loaded
+	// one, and the player's own view (UProtagonistSubsystem) then holds the reins with no key down (PR 730).
+	FPhase Start;
+	Start.Name = TEXT("riding_start");
+	Start.WarmupSeconds = 0.5f;
+	Start.MeasureSeconds = 0.5f;
+	Start.Setup = [=, this]()
 	{
 		USimSubsystem* B = Bridge();
 		UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
@@ -145,6 +154,21 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		if (!Overseer->EnterOverseerMode())
 		{
 			Fail(TEXT("The overseer camera did not start"));
+			return;
+		}
+	};
+	Phases.Add(MoveTemp(Start));
+
+	FPhase Setup;
+	Setup.Name = TEXT("riding_gallop");
+	Setup.WarmupSeconds = 6.0f;
+	Setup.MeasureSeconds = 2.0f;
+	Setup.ScreenshotAt = 1.0f;
+	Setup.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		if (!B || !B->GetSim())
+		{
 			return;
 		}
 		// Open ground right across the middle.
@@ -218,7 +242,7 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		}
 		if (State->WorstGap > 35.0)
 		{
-			Fail(FString::Printf(TEXT("riding_gallop: the drawn hips were up to %.0f cm off the seat"), State->WorstGap));
+			Fail(FString::Printf(TEXT("riding_gallop: the drawn hips were up to %.0f cm off the seat (%s)"), State->WorstGap, *State->WorstAt));
 		}
 		Notes.Add(FString::Printf(TEXT("riding_gallop: top %.1f m/s, hips up to %.0f cm off the seat, %d frames seated, %d without a seat"), State->TopSpeed, State->WorstGap,
 			State->SeatsSeen, State->SeatsMissing));
