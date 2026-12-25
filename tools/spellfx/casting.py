@@ -20,7 +20,7 @@ CLIPS=dict(stand='40_10',walk='35_01',run='09_01'); SPEED=dict(stand=0.,walk=1.3
 AXES=np.array([0,-1,0, -1,0,0, 0,0,1.])  # the bodies look along -y; their right is -x
 class Cast:
     def __init__(s,body):
-        r=np.zeros((len(BONES),12)); r[:,:3]=body['head']; r[:,3:]=np.eye(3).ravel(); s.p=L.cast_new(' '.join(BONES).encode(),np.array(PAR,'i4'),r,len(BONES)); assert s.p; s.out=np.zeros(6)
+        r=np.zeros((len(BONES),12)); r[:,:3]=body['head']; r[:,3:]=np.eye(3).ravel(); s.p=L.cast_new(' '.join(BONES).encode(),np.array(PAR,'i4'),r,len(BONES)); assert s.p; s.out=np.zeros(9)
     def step(s,dt,kind=0,on=0,power=0,swing=-1,ball=0,way=(1,0,0),go=(0,0,0),heavy=0,left=0,both=0,speed=0):
         L.cast_step(s.p,np.array([kind,on,power,swing,ball,*way,*go,heavy,left,both,speed],'f8'),dt,s.out); return s.out
     def apply(s,D_,X):
@@ -78,6 +78,10 @@ def play(body,name,way,fps=30,stop=None,seconds=None,clear=True):
         if s: P=s.step(P,dt=1/fps)[0]
         out.append((np.ascontiguousarray(P0),P,raw,o.copy(),s))
     return out
+def flame(P,o):
+    """The middle of the fire, as USpellSubsystem::PlaceHand has it: on the drawn hand, as far as the arm is the spell's."""
+    arm=sum(np.linalg.norm(P[I[a],:3]-P[I[b],:3]) for a,b in(('lowerarm_r','upperarm_r'),('hand_r','lowerarm_r'))); d=(o[:3]-o[6:9])*arm*o[5]
+    return P[I['hand_r'],:3]+np.array([-d[1],-d[0],d[2]])
 BODIES=['smallwoman','man','bigman','bigwoman','giant','giantobese','obesewoman']
 STOPS=(None,.25,.9,1.7,1.93)
 def one(a):
@@ -107,7 +111,7 @@ def pictures(out,name,way,who_,seconds,fps,pick=None):
     b=who(who_); K=play(b,name,way,fps=60,seconds=seconds,stop=float(os.environ['STOP']) if 'STOP' in os.environ else None); W,H=(int(x) for x in os.environ.get('SIZE','640x720').split('x')); R.start(W,H,int(os.environ.get('SPP','12'))); R.room(3.2); f=R.Fig(b); from rule import Solid; back=Solid.back
     h=b['h']; cam=tuple(float(x) for x in os.environ.get('CAM','-1.9,-3.6,1.5').split(',')); to=(-.05,0,1.12*h); lens=float(os.environ.get('LENS','44')); R.cam(cam,to,lens); lamp=bpy.data.lights.new('orb','POINT'); lamp.shadow_soft_size=.15; o=bpy.data.objects.new('orb',lamp); bpy.context.scene.collection.objects.link(o); J=[]
     for i in(pick or range(int(seconds*fps))):
-        q=min(int(i*60/fps),len(K)-1); P0,P,raw,m,s=K[q]; f.set(*back(P)); t=q/60; c=spell(name,t); arm=np.linalg.norm(P[I['lowerarm_r'],:3]-P[I['upperarm_r'],:3])+np.linalg.norm(P[I['hand_r'],:3]-P[I['lowerarm_r'],:3]); at=P[I['upperarm_r'],:3]+arm*np.array([-m[1],-m[0],m[2]]); on=c.get('on') and c.get('swing',-1)<.62
+        q=min(int(i*60/fps),len(K)-1); P0,P,raw,m,s=K[q]; f.set(*back(P)); t=q/60; c=spell(name,t); arm=np.linalg.norm(P[I['lowerarm_r'],:3]-P[I['upperarm_r'],:3])+np.linalg.norm(P[I['hand_r'],:3]-P[I['lowerarm_r'],:3]); at=flame(P,m); on=c.get('on') and c.get('swing',-1)<.62
         kind=c['kind']; lamp.energy=0 if not on or kind==2 else 60*c['power']**1.5*(1+.12*math.sin(t*23)) if kind==0 else 25*c['power']*(.5+.5*abs(math.sin(t*61))); lamp.color=(1,.46,.13) if kind==0 else (.62,.74,1); o.location=at if kind==0 else (P[I['middle_02_r'],:3])
         p=f'{out}/{name}_{way}_{i:03d}.jpg'; R.shot(p); J.append(dict(file=p,t=t,kind=kind,on=bool(on),power=float(c.get('power',0)),at=[float(x) for x in at],hand=[float(x) for x in P[I['middle_02_r'],:3]],radius=float(c.get('ball',0))*arm,cam=cam,look=to,lens=lens,w=W,h=H))
     json.dump(J,open(f'{out}/{name}_{way}.json','w'))
