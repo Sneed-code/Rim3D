@@ -80,6 +80,9 @@ ConvoyScene convoyScene(const std::string& tech, bool call = false, bool hostile
         if (faction == nullptr || (!tech.empty() && faction->text("techLevel") != tech)) {
             continue;
         }
+        if (faction->flag("noReputation")) {
+            continue;  // nothing to lose with them
+        }
         if ((faction->flag("hostile") || faction->number("startingGoodwill.0", 0.0) < 0.0) != hostile) {
             continue;  // enemies stop for nobody and keep away from a colony
         }

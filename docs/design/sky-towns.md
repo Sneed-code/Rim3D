@@ -19,7 +19,7 @@ One more kind of `SkyRock` ([sky-rocks.md](sky-rocks.md)), not a second system: 
 that radius. Its numbers are `town` in `Rules/SkyRocks.json`. Round the disc the rock goes on for 9 m and more, with spurs, two crags and streams that rise outside the town. No nest, ore or tree stands on the disc. It hangs
 85 to 115 m clear of the land, over any biome.
 
-Its top is `Map::kSkyLevel`, real ground, so everything that works on the tops works in the town: walls, doors, roofs (one storey), beds, fires, work, theft, repairs. `Town::mapLevel` says which level a town is on.
+Its top is `Map::kSkyLevel`, real ground, so everything that works on the tops works in the town: walls, doors, roofs (one storey), beds, fires, work, theft, repairs. `Town::mapLevel` says which level a town is on. The town's ground is level to 2 cm; the wild tops keep their roll.
 
 ## The town
 

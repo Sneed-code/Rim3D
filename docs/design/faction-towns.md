@@ -39,6 +39,7 @@ What a purpose says: size, how near the middle it stands (`ring`), storeys, how 
 - **Neighbours differ**: every house rolls its length, depth, roof steepness, wall and roof cloth, crown, yard and lean-to; the planner marks down a place where a house
   of the same purpose already stands near (`alike`).
 - **Gaps**: a purpose with `gap` (allotment, paddock, wood yard, drying ground) takes the open ground the houses leave, off the lanes. The town is no larger for it, and no room is no fault.
+- **Drawn again**: a plan that lacks a building or its number of houses is drawn again, 3 m larger each time, and from then on whatever needs the most ground chooses first. A larger town alone doesn't help: the streets keep their distance, and small houses break up the stretches that would take a barn or a machine shop.
 - **Work**: orders name the purpose (`preset`), so ploughs come from the smithy and bread from the bakery, by the town brain and jobs that were already there.
 - **Counts**: too many kinds for a small town trims the most numerous kind first, never the last of a kind.
 - **Beasts**: a purpose's `animals` (on its yard, or on bare ground) says what kinds and how many stand there: one kind to a yard, and at most `animalsMost` of the style in

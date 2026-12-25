@@ -306,9 +306,9 @@ SkyRocks::Column SkyRocks::column(int id, float x, float y) const {
         plateau += tier.h * skySmooth(skyClamp01(edge / tier.edge));
     }
     if (s.plateau > 0.0f) {
-        // The town's ground: level but for a hand's breadth, and rock enough under all of it whatever the joints do.
+        // The town's ground: level to a finger's breadth, so that nothing on it hangs or sinks, and rock enough under all of it whatever the joints do.
         c.in = std::max(c.in, s.plateau + s.brow + 1.5f - middle);
-        const float flat = s.top + (skyNoise2(s.seed ^ 15u, x, y, 19.0f) - 0.5f) * 0.5f;
+        const float flat = s.top + (skyNoise2(s.seed ^ 15u, x, y, 19.0f) - 0.5f) * 0.04f;
         plateau = skyMix(flat, plateau, skySmooth(skyClamp01((middle - s.plateau - 0.5f) / 9.0f)));
     }
     for (const Groove& g : s.grooves) {

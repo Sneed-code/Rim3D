@@ -238,7 +238,7 @@ class TownPlanner {
 public:
     // `grow`: metres added to the size that was reckoned for the town's houses, when they did not all fit.
     TownPlanner(const TownGenJson& style, std::string name, int tier, uint64_t seed, int grow = 0)
-        : style_(style), seed_(seed), name_(std::move(name)), tier_(tier), rng_(splitMix64(seed ^ 0x746F776E67656EULL), 23) {
+        : style_(style), seed_(seed), name_(std::move(name)), tier_(tier), again_(grow > 0), rng_(splitMix64(seed ^ 0x746F776E67656EULL), 23) {
         const TownGenJson& tiers = townGenAt(style_, "tiers");
         size_ = 60;
         island_ = townGenAt(style_, "island").is_object();
@@ -267,9 +267,18 @@ public:
         streets();
         const TownGenJson& program = townGenAt(style_, "program");
         if (program.is_array()) {
+            // In the program's order; when that left something out, those that need the most ground choose first, or the
+            // small houses break up every stretch between two streets that would have taken a barn or a machine shop.
+            std::vector<size_t> order(program.size());
+            for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+            const auto bigger = [&](size_t a, size_t b) { return groundOf(program[a]) > groundOf(program[b]); };
+            if (again_) {
+                std::stable_sort(order.begin(), order.end(), bigger);
+                std::stable_sort(extras_.begin(), extras_.end(), bigger);
+            }
             // One of everything first, so that a crowded town goes without its last houses and not without its kitchen.
             for (const bool first : {true, false}) {
-                for (size_t k = 0; k < program.size(); ++k) {
+                for (const size_t k : order) {
                     const TownGenJson& item = program[k];
                     if (townGenFlag(item, "gap")) continue;
                     const int count = k < counts_.size() ? counts_[k] : townGenTier(item, "count", tier_, 1);
@@ -356,6 +365,15 @@ private:
         // On an island the same ground is a disc, with its landing places round the rim.
         size_ = static_cast<int>(std::lround(std::sqrt(island_ ? area * 1.2732 + 60.0 * townGenTier(townGenAt(style_, "island"), "landings", tier_, 1) : area))) +
                 2 * townGenInt(style_, "band", 1) + 2 + grow;
+    }
+    // The ground a building of the program asks for at the most, with its lean-to and its yard.
+    static double groundOf(const TownGenJson& item) {
+        const auto most = [](const TownGenJson& range, double none) { return range.is_array() && range.size() == 2 ? range[1].get<double>() : none; };
+        const TownGenJson& lean = townGenAt(item, "lean");
+        const TownGenJson& yard = townGenAt(item, "yard");
+        const double side = lean.is_object() ? townGenNum(lean, "deep", 3.0) : 0.0;
+        const double back = yard.is_object() ? most(townGenAt(yard, "deep"), 0.0) : 0.0;
+        return (most(townGenAt(item, "frontage"), 6.0) + side) * (most(townGenAt(item, "depth"), 6.0) + back);
     }
     // Houses of this town for one of the program's own: what lies about in yards and by lanes grows with it.
     double many() const { return target_ > 0 && base_ > 0 ? static_cast<double>(target_) / base_ : 1.0; }
@@ -1302,6 +1320,7 @@ private:
     uint64_t seed_ = 0;
     std::string name_;
     int tier_ = 0;
+    bool again_ = false;          // not the first drawing: the largest first
     Rng rng_;
     int size_ = 0;
     int gap_ = 2;
