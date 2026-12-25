@@ -2044,7 +2044,10 @@ void ASimAnimalActor::DrawLamp(const colony::ThingView& Now, float GameDelta)
 	LampLevel = bOut ? FMath::Max(0.0f, LampLevel - GameDelta * 14.0f) : LampRest > 0.0f ? LampLevel : FMath::Min(1.0f, LampLevel + GameDelta * 0.7f);
 	LampClock += GameDelta;
 	const float Flicker = 0.90f + 0.07f * FMath::PerlinNoise1D(LampClock * 2.3f) + 0.05f * FMath::PerlinNoise1D(LampClock * 9.0f + 50.0f);
-	const float Shine = LampLevel * LampLevel * Flicker;
+	// Its mouth is round the lamp: opened wide, the light at full strength would drown what is to be seen in there.
+	const bool bGapes = Pose == ESimAnimalPose::Roar;
+	LampGape = FMath::FInterpTo(LampGape, bGapes ? 1.0f : 0.0f, GameDelta, 7.0f);
+	const float Shine = LampLevel * LampLevel * Flicker * FMath::Lerp(1.0f, 0.12f, LampGape);
 	if (FMath::Abs(Shine - LampShown) < 0.002f)
 	{
 		return;

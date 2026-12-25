@@ -25,4 +25,4 @@ Model space faces -y; the movements face +x. The sim wants ahead, left, up, whic
 ## A glow
 
 White on a `_Glow` picture shines 4 times (`look.GLOW`, `KHR_materials_emissive_strength`). `lamp` in the art entry ({bone, colour, candela, reachM}) hangs a real
-light on that bone, and `ASimAnimalActor::DrawLamp` turns both out while it strikes or holds somebody, and for good when it dies.
+light on that bone, and `ASimAnimalActor::DrawLamp` turns both out while it strikes or holds somebody, and for good when it dies. While it roars both sink to an eighth, or the light drowns the open mouth round it.

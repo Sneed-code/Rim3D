@@ -60,7 +60,7 @@ SHOTS = {
     "PorchLight": {
         "knock": Shot(4.3, (0, 0, -78), [(0, (0, 0), 0, -78)], [(0.0, "Idle"), (0.7, "Call"), (3.7, "Idle")], (-2.9, -7.0, 1.5), (0.45, -0.6, 1.95), 27, lit=[(0, 1), (3.95, 0.3), (4.02, 1), (4.10, 0)], cries=[(0.05, "Idle")], man=(1.7, -1.9, 150)),
         "run": Shot(4.9, (0, 7.5, -90), [(0, (0, 7.5), 0, -90), (0.15, (-0.2, -1.2), 7, None), (1.65, (-0.2, -1.2), 0, -100)], [(0.0, None), (1.42, "Attack"), (2.25, "AttackL"), (3.0, "Roar")], (-2.6, -8.3, 1.45), (-0.15, -0.6, 2.35), 23,
-                    lit=[(0, 0), (3.12, 0.4)], cries=[(1.42, "Effort"), (2.27, "Effort")], lift=1.4),
+                    lit=[(0, 0), (3.12, 0.4), (3.40, 0.12), (4.72, 0.4)], cries=[(1.42, "Effort"), (2.27, "Effort")], lift=1.4),
     },
     "Cradle": {
         "run": Shot(6.9, (-9.5, 1.0, -10), [(0, (0.35, -1.0), 6.2, None), (1.45, (0.35, -1.0), 6.2, -128)],
@@ -252,7 +252,7 @@ def shoot(who, folder, name, frames, out, size=SIZE, samples=SAMPLES):
         for i, q in enumerate(lamps):
             a = i * math.pi / 3
             q.location = J[f][rig.at["Head"]] + G[f][rig.at["Head"]] @ (rig.d["head_at"] - rig.head[rig.at["Head"]] + np.array((0.26 * math.cos(a), 0.26 * math.sin(a), -0.30)))
-            q.data.energy, q.hide_render = 34 * lit, lit <= 0
+            q.data.energy, q.hide_render = 34 * lit * min(1.0, lit * 2.5), lit <= 0
         if glow:
             glow.default_value = 9.0 * lit * lit
         p = rig.skin(G[f], J[f])
