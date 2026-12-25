@@ -31,6 +31,6 @@ frame rate over a workshop (up to 24 window lights where there were none).
 - Test older than the rule: `workshop`, `glasshouse`, `starport`, `buildings` and `fire` read. No count of parts or lamps in them
   changes by this; the plain door of `buildings` still slides its leaf. Scene that can't work: the workshop, its orders and its
   light run in `WideDoorTests.cpp` on the real data. `workshop` has a rule in `smoke_map.json` now.
-- Clock and frame rate: phase shutter compares cells with each other in the same frame and ends when the door is up, no exact time.
+- Clock and frame rate: phase shutter compares cells with each other in the same frame; the door needs 1 s of its 4 s.
 - Sim remembered after a load: `FireSubsystem`, `WindowLightSubsystem` and `BuildingSubsystem` go by the sim of the frame, as before.
 - No new art step, model, material, commandlet, physics or bone work.
