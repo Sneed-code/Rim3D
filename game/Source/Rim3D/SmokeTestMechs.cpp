@@ -48,6 +48,10 @@ namespace
 		float LastClipTime = -1.0f;
 		float LastStrikeAt = -1.0f;
 		float LastHitIn = 0.0f;  // s to the sim's hit at that moment
+		int32 SwingFrames = 0;   // frames this wind-up was seen in, and the sim's step its hit comes on
+		int64 LastHitStep = 0;
+		float LastFrame = 0.0f;  // s the frame of that view took
+		float FirstHitIn = 0.0f; // s to the hit when this wind-up was first seen
 		TArray<float> HitErrors;
 		float LongestFrame = 0.0f;
 		int32 Windups = 0;
@@ -68,6 +72,8 @@ namespace
 			bWasWindup = false;
 			LastClipTime = LastStrikeAt = -1.0f;
 			LastHitIn = 0.0f;
+			SwingFrames = 0;
+			LastHitStep = 0;
 			HitErrors.Reset();
 			LongestFrame = 0.0f;
 			Windups = Frames = Recorded = 0;
@@ -100,6 +106,7 @@ namespace
 
 void USmokeTestSubsystem::BuildMechsPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a phase
 	const TSharedRef<FMechSmokeState> State = MakeShared<FMechSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto AnimalsOf = [this]() { return GetWorld()->GetSubsystem<USimAnimalSubsystem>(); };
@@ -218,8 +225,15 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			{
 				++State->Windups;
 			}
-			if (State->bWasWindup && !bWindup && View->meleePhase == colony::MeleePhase::Recovery && State->LastStrikeAt >= 0.0f)
+			if (State->bWasWindup && !bWindup && View->meleePhase == colony::MeleePhase::Recovery && State->LastStrikeAt >= 0.0f &&
+				State->SwingFrames >= 2 && State->FirstHitIn >= State->LastStrikeAt && State->LastFrame <= 0.2f &&
+				State->LastHitIn <= 0.4f * State->LastStrikeAt + 0.05f)
 			{
+				// Only a blow seen in two frames (in the first the body may still be drawn in the clip before) and last in its stroke
+				// (the clip's last 40% before the blow, AnimalActor.cpp): the draw-back before it is stretched or squeezed to the
+				// sim's time, so from there the two times say nothing of the hit. A long frame over the hit left such a view
+				// (PR 730's fifth test, 2026-12-25). One first seen when its clip no longer fitted before the hit
+				// can't be in time, and in a long frame's own view the clip may still be the one drawn before it.
 				// The clip's time left to its blow against the sim's time left to the hit, as both were last seen before it: the
 				// frame that has the hit itself may come several steps later.
 				State->HitErrors.Add(State->LastClipTime - State->LastStrikeAt + State->LastHitIn);
@@ -227,9 +241,17 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			State->bWasWindup = bWindup;
 			if (bWindup)
 			{
+				const int64 HitStep = B->GetCurrentSnapshot().steps + View->meleeStepsLeft;  // the same all through one wind-up
+				State->SwingFrames = HitStep != State->LastHitStep ? 1 : State->SwingFrames + 1;
+				State->LastHitStep = HitStep;
+				State->LastFrame = static_cast<float>(FApp::GetDeltaTime());
 				State->LastClipTime = Actor->GetStrikeClipTime();
 				State->LastStrikeAt = Actor->GetStrikeAt();
 				State->LastHitIn = FMath::Max(static_cast<float>(View->meleeStepsLeft) - B->GetBlendAlpha(), 0.0f) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
+			}
+			if (bWindup && State->SwingFrames == 1)
+			{
+				State->FirstHitIn = State->LastHitIn;
 			}
 			// Frames of the strike for a look: every other frame while one plays.
 			if (Actor->GetStrikeClipTime() >= 0.0f && (State->Frames % 2) == 0)
