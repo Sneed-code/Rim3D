@@ -733,6 +733,10 @@ uint32 UBuildingSubsystem::GetCutSerial() const
 
 bool UBuildingSubsystem::IsCut(colony::Entity Thing, float X, float Y, int32 Level) const
 {
+	if (!FollowsLooks())
+	{
+		return false;
+	}
 	if (!CutThings.IsEmpty() && CutThings.Contains(static_cast<uint32>(entt::to_integral(Thing))))
 	{
 		return true;
@@ -1901,7 +1905,7 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 void UBuildingSubsystem::ApplyCut(bool bForce)
 {
 	const int32 Top = ULevelsSubsystem::TopShownLevel(GetWorld());
-	const int32 Low = ULevelsSubsystem::LowWallsLevel(GetWorld());
+	const int32 Low = !FollowsLooks() ? -1 : ULevelsSubsystem::LowWallsLevel(GetWorld());
 	if (!bForce && Top == ShownTop && Low == ShownLow)
 	{
 		return;

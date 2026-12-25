@@ -238,6 +238,8 @@ public:
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+	/** Whether it leaves out what stands in the way of looking inside; a still picture of another map shows everything. */
+	virtual bool FollowsLooks() const { return true; }
 
 private:
 	TSet<uint32> HiddenThings;  // entt ids
