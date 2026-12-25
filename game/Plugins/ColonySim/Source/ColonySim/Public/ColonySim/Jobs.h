@@ -538,7 +538,7 @@ public:
     TownLife* townLife() const { return townLife_; }
     void setEggLaying(EggLaying* eggs) { eggs_ = eggs; }  // the races whose women lay eggs (EggLaying.h)
     EggLaying* eggLaying() const { return eggs_; }
-    bool dangerAt(float x, float y) const { return dangerNear_ && dangerNear_(x, y); }  // enemies about
+    bool dangerAt(const Position& at) const { return dangerNear_ && dangerNear_(at); }  // enemies about
     void setAttendants(AttendantSystem* attendants) { attendants_ = attendants; }
     AttendantSystem* attendants() const { return attendants_; }
     // A massage between two who get on (AttendantService::casual): whether it could be now, with a seat or bed for it, and its start.

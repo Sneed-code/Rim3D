@@ -218,7 +218,7 @@ bool EggLaying::think(Entity pawn, Job& out, bool toBed) {
     }
     const Position& at = reg.get<Position>(pawn);
     const Needs* needs = reg.try_get<Needs>(pawn);
-    if ((needs != nullptr && needs->food < rules_.eatFirst) || jobs_.dangerAt(at.x, at.y)) {
+    if ((needs != nullptr && needs->food < rules_.eatFirst) || jobs_.dangerAt(at)) {
         return false;
     }
     clock.tryAt = now + static_cast<int64_t>(rules_.retryHours * static_cast<float>(kSecondsPerHour));

@@ -2642,7 +2642,7 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::LayEgg) {
         const Position& stands = things_.registry().get<Position>(pawn);
         why = "danger near";
-        return eggs_ != nullptr && !dangerAt(stands.x, stands.y);
+        return eggs_ != nullptr && !dangerAt(stands);
     }
     if (job.type == JobType::Attend) {
         return failCheckAttend(pawn, job, why);
