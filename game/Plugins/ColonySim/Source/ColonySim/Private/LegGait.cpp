@@ -39,7 +39,7 @@ bool setLegRule(LegGaitRules& rules, std::string_view name, float value) {
         {"footShare", &LegGaitRules::footShare}, {"armShare", &LegGaitRules::armShare},
         {"girthShare", &LegGaitRules::girthShare}, {"reachFast", &LegGaitRules::reachFast},
         {"paceFast", &LegGaitRules::paceFast}, {"crouchShare", &LegGaitRules::crouchShare},
-        {"overlapFrom", &LegGaitRules::overlapFrom}, {"footTiltDeg", &LegGaitRules::footTiltDeg},
+        {"overlapFrom", &LegGaitRules::overlapFrom}, {"footTiltDeg", &LegGaitRules::footTiltDeg}, {"stretchMost", &LegGaitRules::stretchMost},
         {"lookAhead", &LegGaitRules::lookAhead}, {"clearMost", &LegGaitRules::clearMost},
         {"surgeRate", &LegGaitRules::surgeRate}, {"surgeDamp", &LegGaitRules::surgeDamp},
         {"surgePitchDeg", &LegGaitRules::surgePitchDeg}, {"leanDeg", &LegGaitRules::leanDeg},
@@ -357,7 +357,7 @@ void LegGait::step(float seconds, const LegFrame& body, const Ground& ground, bo
                 }
                 LegFrame high = drawn_;
                 high.at = high.at + (now.at - last_.at);
-                if (legLength(high.toWorld(bones.front()) - f.at) > whole * 0.86f) {
+                if (legLength(high.toWorld(bones.front()) - f.at) > whole * rules_.stretchMost) {
                     wanting = std::max(wanting, reach * 2.0f);
                 }
             }

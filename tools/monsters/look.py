@@ -7,6 +7,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../
 from flesh import N  # noqa: E402
 
 
+GLOW = 4.0                                                # the strength a white dot in the glow picture stands for
+
+
 def height(n):
     return n.new("ShaderNodeSeparateXYZ", Vector=n.at).outputs[2]
 

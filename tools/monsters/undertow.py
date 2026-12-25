@@ -48,7 +48,7 @@ for i in range(20):
 
 # ---- six chains ----
 ANGLES = {"FrontL": 30, "MidL": 90, "BackL": 150, "BackR": 210, "MidR": 270, "FrontR": 330}
-REACH = [(0.27, 0.47), (0.60, 0.660), (1.02, 0.735), (1.44, 0.640), (1.82, 0.420), (2.12, 0.165)]
+REACH = [(0.27, 0.47), (0.57, 0.720), (0.94, 0.850), (1.32, 0.790), (1.62, 0.510), (1.80, 0.165)]
 THICK = (0.074, 0.060, 0.057, 0.054, 0.049, 0.033)
 for n, (name, deg) in enumerate(ANGLES.items()):
     a = math.radians(deg)
@@ -102,11 +102,11 @@ for n, (name, deg) in enumerate(ANGLES.items()):
     mark("pale", mid, 0.07)
 
 # ---- arms with nobody left to hold, held up all the same ----
-UP = [(0.10, 0.02, 0.98), (-0.16, 0.10, 0.90), (0.20, 0.20, 0.74), (-0.05, -0.20, 0.80), (0.26, -0.12, 0.66), (-0.27, -0.06, 0.62), (0.02, 0.29, 0.82), (-0.20, 0.27, 0.56), (0.13, -0.28, 0.58)]
+UP = [(0.10, 0.02, 0.98), (-0.16, 0.10, 0.90), (0.20, 0.20, 0.74), (-0.05, -0.20, 0.80), (0.26, -0.12, 0.66), (-0.25, -0.05, 0.68), (0.02, 0.29, 0.82), (-0.19, 0.22, 0.70), (0.13, -0.25, 0.66)]
 for n, (x, y, high) in enumerate(UP):
     r = random.Random(700 + n)
     a = on_skin(MID + V((x * 0.9, y * 0.9, 0)), (x * 0.5, y * 0.5, 1), 0.6, -0.05)
-    lean = V((x, y, 0)) * 0.9 + V((r.gauss(0, 0.05), r.gauss(0, 0.05), 0))
+    lean = V((x, y, 0)) * 0.75 + V((r.gauss(0, 0.05), r.gauss(0, 0.05), 0))
     b = a + V((lean[0] * 0.8, lean[1] * 0.8, high * 0.42))
     side = V((-lean[1], lean[0], 0))
     c = b + V((lean[0] * 0.5, lean[1] * 0.5, high * 0.40)) + side * r.choice((-1, 1)) * 0.35 - unit(lean) * 0.05
@@ -162,7 +162,7 @@ def strand(p, first, long, rad, bone_, kind="weed", wave=0.02):
     q = R.uniform(0, 6)
     line = [V(p) + unit(first) * 0.05 * min(1, 3 * t) + V((first[0], first[1], 0)) * long * 0.24 * t + V((0, 0, -long * 0.96 * t ** 1.2)) + V((math.sin(6 * t + q), math.cos(5 * t + q), 0)) * wave * t for t in np.linspace(0, 1, 8)]
     line = [V((x[0], x[1], max(x[2], 0.012 + 0.006 * R.random()))) for x in line]
-    tube(kind, line, rad, 5, bone_, 0.35)
+    tube(kind, line, rad, 3, bone_, 0.35)
 
 
 for i in range(300):                                                                                    # hair or weed: nobody has looked closely
