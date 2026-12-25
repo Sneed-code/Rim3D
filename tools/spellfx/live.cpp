@@ -2,6 +2,7 @@
 //   g++ -O3 -march=native -fopenmp -fsingle-precision-constant -std=c++20 tools/spellfx/live.cpp -o live -lz && ./live <scene.txt> <out folder> [seconds] [reach]
 // A scene, one thing a line, metres, the burst at x y z of "heart":
 //   cold x y z dx dy dz speed radius: icy wind out of there, that way (then `reach` is how far it goes, 8)
+//   shove metres t0 seconds: the bodies are driven on along y from t0 on
 //   heart x y z | wind x y | sun x y z | seed n | box x0 y0 z0 x1 y1 z1 | body ax ay az bx by bz fat vx vy vz | turned box: rbox cx cy z0 hx hy z1 degrees
 // Writes one file for each thirtieth of a second (magic LIV1; cells; low x y z; cell; what KShow writes, both, a byte each).
 #include "../../game/Plugins/LiveGas/Source/LiveGas/Public/LiveGasPlan.h"
@@ -20,7 +21,7 @@ struct Solid { float x, y, hx, hy, z0, z1, turn; };
 struct Pressure { int n; std::vector<float> d; float get(int3 p) const { return d[size_t(p.x + n * (p.y + n * p.z))]; } };
 
 static int3 Size; static float Cell, Dt, OldCell, Ball, Blow, Way, Whirl = 9.0f, Rough, Quick, Dusty = 1.0f, Scale, Clock; static float3 Low, OldLow, Heart, Ring, Wind, Sun(0.4f, 0.3f, 0.85f); static float4 JetAt, JetWay; static int Seed = 5, Bodies = 0, Chunks = 0, Turn = 0;
-static Body bodies[32], chunks[32];
+static Body bodies[32], chunks[32]; static float shove[3] = {0, 0, 1};
 static const Volume *Walls, *OpenIn, *VelIn, *GasIn, *VelFrom, *GasFrom, *VelOn, *GasOn, *VelBack, *GasBack, *CurlIn, *WantIn, *LampIn;
 static Volume *OutA, *OutB, *OutR; static Pressure* Press;
 #define BodyA(i) bodies[i].a
@@ -56,6 +57,7 @@ int main(int argc, char** argv) {
         const std::string w = what; if (got < 2) continue;
         if (w == "heart") Heart = float3(v[0], v[1], v[2]);
         if (w == "cold") { cold = true; Heart = float3(v[0], v[1], v[2]); const float3 way = normalize(float3(v[3], v[4], v[5])); JetWay = float4(way.x, way.y, way.z, v[6]); JetAt = float4(v[0], v[1], v[2], v[7]); }
+        if (w == "shove") for (int k = 0; k < 3; ++k) shove[k] = v[k];
         if (w == "wind") Wind = float3(v[0], v[1], 0);
         if (w == "sun") Sun = float3(v[0], v[1], v[2]);
         if (w == "seed") Seed = int(v[0]);
@@ -128,6 +130,7 @@ int main(int argc, char** argv) {
         Size = int3(n, n, n); Cell = cell; Press = &press[0]; OpenIn = &open[0];
         if (std::getenv("LIVE_CHECK")) { WantIn = &want[0]; OutR = &left[0]; run(n, KLeft); double a = 0, b = 0; float fast = 0; for (const float4& c : want[0].d) a += double(c.x) * double(c.x); for (const float4& c : left[0].d) b += double(c.x) * double(c.x); for (const float4& c : V.d) fast = max(fast, max(abs(c.x), abs(c.y))); fprintf(stderr, "  asked %.0f, left %.0f, fastest %.0f m/s\n", std::sqrt(a), std::sqrt(b), double(fast)); }
         VelIn = &V; OutA = &V1; run(n, KSettle); std::swap(V, V1);
+        if (shove[0] > 0) { const float u = saturate((t - shove[1]) / shove[2]); for (int i = 0; i < Bodies; ++i) bodies[i].c.y = t < shove[1] || u >= 1 ? 0 : shove[0] * 2 * (1 - u) / shove[2]; }
         bool moved = false; for (int i = 0; i < Bodies; ++i) { const float3 go = BodySpeed(i) * Dt; if (length(go) > 0) moved = true; bodies[i].a.x += go.x; bodies[i].b.x += go.x; bodies[i].a.y += go.y; bodies[i].b.y += go.y; }
         if (moved) opening();
         t += Dt; ++steps; busy += std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();

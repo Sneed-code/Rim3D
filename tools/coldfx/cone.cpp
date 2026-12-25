@@ -4,6 +4,8 @@
 //   cone <scene.txt> <out folder> [seconds] [fps]
 // Scene, one thing a line, metres:
 //   blast x y z dx dy dz | box x0 y0 z0 x1 y1 z1 | body x y z0 z1 radius <skin file> | thing x0 y0 z0 x1 y1 z1 (a box with ice of its own)
+//   shove metres t0 seconds: the wind drives the bodies on along y, from t0 on (skin files: where that leaves them)
+//   loose <mesh file> kg t vx vy vz: a light thing the wind takes at t (4-byte counts, places, triangles; where it stands)
 //   blow t x y z dx dy dz speed: breaks the ice of the body or thing it is nearest to
 // A skin file: "x y z" a line.
 #include "../../game/Source/Rim3D/FrostBits.h"
@@ -68,6 +70,9 @@ int main(int argc, char** argv) {
     std::vector<Frozen> things;
     cold::Vec mouth, way;
     float blow[8] = {-1};
+    float shove[3] = {0, 0, 1};
+    struct Light { std::string file; float kg = 1, t = 0; loose::V3 v; loose::Id id{}; bool gone = false; };
+    std::vector<Light> lights;
     std::ifstream in(argv[1]);
     std::string line;
     while (std::getline(in, line)) {
@@ -76,6 +81,8 @@ int main(int argc, char** argv) {
         s >> w;
         if (w == "blast") s >> mouth.x >> mouth.y >> mouth.z >> way.x >> way.y >> way.z;
         if (w == "blow") for (float& v : blow) s >> v;
+        if (w == "shove") for (float& v : shove) s >> v;
+        if (w == "loose") { Light l; s >> l.file >> l.kg >> l.t >> l.v.x >> l.v.y >> l.v.z; lights.push_back(l); }
         if (w == "box" || w == "thing") {
             Box b;
             s >> b.lo[0] >> b.lo[1] >> b.lo[2] >> b.hi[0] >> b.hi[1] >> b.hi[2];
@@ -107,6 +114,8 @@ int main(int argc, char** argv) {
         }
     }
     // ---- The wind, as Frost.cpp runs it: thirty steps a second.
+    const auto moved = [&](float t) { const float u = std::clamp((t - shove[1]) / shove[2], 0.0f, 1.0f); return shove[0] * (1 - (1 - u) * (1 - u)) - shove[0]; };
+    float clock = 0;
     const auto meets = [&](const cold::Vec& a, const cold::Vec& b, Entity last, cold::Met& met) {
         bool hit = false;
         const float d[3] = {b.x - a.x, b.y - a.y, b.z - a.z}, o[3] = {a.x, a.y, a.z};
@@ -134,7 +143,7 @@ int main(int argc, char** argv) {
             const Frozen& f = things[i];
             if (!f.round) { slab(f.box, int(i)); continue; }
             if (last == static_cast<Entity>(i)) continue;
-            const float ox = a.x - f.x, oy = a.y - f.y, A = d[0] * d[0] + d[1] * d[1], B = ox * d[0] + oy * d[1], C = ox * ox + oy * oy - f.r * f.r, D = B * B - A * C;
+            const float ox = a.x - f.x, oy = a.y - f.y - moved(clock), A = d[0] * d[0] + d[1] * d[1], B = ox * d[0] + oy * d[1], C = ox * ox + oy * oy - f.r * f.r, D = B * B - A * C;
             if (A < 1e-8f || D <= 0 || C <= 0) continue;
             const float t = (-B - std::sqrt(D)) / A, z = a.z + d[2] * t;
             if (z > f.box.lo[2] && z < f.box.hi[2]) take(t, {(ox + d[0] * t) / f.r, (oy + d[1] * t) / f.r, 0}, int(i), true);
@@ -147,11 +156,13 @@ int main(int argc, char** argv) {
     double t0 = now();
     int steps = 0;
     for (float t = 0; !stream.over() && t < 4; t += 1.0f / 30.0f, ++steps) {
+        clock = t;
         std::vector<cold::Strike> strikes;
         stream.step(1.0f / 30.0f, mouth, true, meets, strikes, [](const cold::Parcel&, const cold::Vec&) {});
         for (const cold::Strike& s : strikes) {
             ice::Hit h{{s.at.x, s.at.y, s.at.z}, {s.way.x, s.way.y, s.way.z}, s.cold, t};
             const int i = s.thing == kNoEntity ? -1 : int(s.thing);
+            if (i >= 0 && things[size_t(i)].round) h.at.y -= moved(t);
             (i < 0 ? world : things[size_t(i)].hits).push_back(h);
             ++met;
         }
@@ -201,7 +212,21 @@ int main(int argc, char** argv) {
     FILE* f = fopen((out + "bits.txt").c_str(), "w");
     FILE* g = fopen((out + "chunks.txt").c_str(), "w");
     int broken = -1;
-    const auto stands = [&](float x, float y, float z) { const ice::V3 p{x, y, z}; for (const Box& b : boxes) if (boxDistance(b, p) < 0) return true; for (const Frozen& q : things) if (q.round ? (x - q.x) * (x - q.x) + (y - q.y) * (y - q.y) < 0.05f && z < q.box.hi[2] : boxDistance(q.box, p) < 0) return true; return false; };
+    const auto stands = [&](float x, float y, float z) { const ice::V3 p{x, y, z}; for (const Box& b : boxes) if (boxDistance(b, p) < 0) return true; for (const Frozen& q : things) if (q.round ? (x - q.x) * (x - q.x) + (y - q.y - moved(clock)) * (y - q.y - moved(clock)) < 0.05f && z < q.box.hi[2] : boxDistance(q.box, p) < 0) return true; return false; };
+    FILE* h = fopen((out + "light.txt").c_str(), "w");
+    for (Light& l : lights) {
+        FILE* m = fopen(l.file.c_str(), "rb");
+        int32_t n[2];
+        if (!m || fread(n, 4, 2, m) != 2) return 2;
+        std::vector<loose::V3> p(static_cast<size_t>(n[0]));
+        std::vector<uint32_t> tri(static_cast<size_t>(n[1]) * 3);
+        if (fread(p.data(), 12, p.size(), m) != p.size() || fread(tri.data(), 4, tri.size(), m) != tri.size()) return 2;
+        fclose(m);
+        loose::Lump q;
+        q.shape = std::make_shared<loose::Shape>(loose::makeShape(p.data(), p.size(), tri.data(), tri.size()));
+        q.kg = l.kg;
+        l.id = loosened.add(q);
+    }
     const int sub = 4;
     for (int frame = 0; float(frame) / fps < seconds; ++frame) {
         for (int k = 0; k < sub; ++k) {
@@ -238,11 +263,18 @@ int main(int argc, char** argv) {
                 fprintf(stderr, "%.1f kg of ice\n", double(kgs));
             }
             frostbits::Step(bits, dt, [](float, float) { return 0.0f; }, stands, luck);
-            if (!ids.empty()) loosened.step(dt);
+            clock = t;
+            bool flies = !ids.empty();
+            for (Light& l : lights) {
+                if (!l.gone && t >= l.t) { l.gone = true; loosened.fling(l.id, l.v, {luck.Between(-9, -4), luck.Between(-3, 3), luck.Between(-3, 3)}); }
+                flies = flies || l.gone;
+            }
+            if (flies) loosened.step(dt);
         }
         for (const frostbits::FBit& b : bits) fprintf(f, "%d %.4f %.4f %.4f %.3f %.3f %.3f %.3f %.4f %.3f %u %.2f %.2f %.2f\n", frame, double(b.X), double(b.Y), double(b.Z), double(b.AX), double(b.AY), double(b.AZ), double(b.Turn), double(b.Size * (0.3f + 0.7f * frostbits::Left(b))), double(b.Slim), b.Shape, double(b.VX), double(b.VY), double(b.VZ));
+        for (size_t i = 0; i < lights.size(); ++i) { loose::Pose p; if (loosened.pose(lights[i].id, p)) fprintf(h, "%d %zu %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n", frame, i, double(p.at.x), double(p.at.y), double(p.at.z), double(p.turned.x), double(p.turned.y), double(p.turned.z), double(p.turned.w)); }
         for (size_t i = 0; i < ids.size(); ++i) { loose::Pose p; if (loosened.pose(ids[i], p)) fprintf(g, "%d %zu %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n", frame, i, double(p.at.x), double(p.at.y), double(p.at.z), double(p.turned.x), double(p.turned.y), double(p.turned.z), double(p.turned.w)); }
     }
-    fclose(f); fclose(g);
+    fclose(f); fclose(g); fclose(h);
     fprintf(stderr, "%zu things, broken: %d\n", things.size(), broken);
 }

@@ -677,8 +677,20 @@ Numbers worldNumbers(uint32_t seed) {
     return n;
 }
 
-Mesh onSite(const Numbers& numbers, const Place& site, const std::vector<Hit>& hits) {
+Mesh onSite(const Numbers& numbers, const Place& site, const std::vector<Hit>& all) {
     Mesh out;
+    // A lone stray gust leaves only frost, no patch of ice round it.
+    std::vector<Hit> hits;
+    for (const Hit& h : all) {
+        int round = 0;
+        for (const Hit& o : all) {
+            const V3 d = iceSub(o.at, h.at);
+            round += iceDot(d, d) < 0.45f * 0.45f ? 1 : 0;
+        }
+        if (round >= 4) {
+            hits.push_back(h);
+        }
+    }
     if (hits.empty()) {
         return out;
     }

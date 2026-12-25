@@ -54,7 +54,7 @@ namespace frostbits
 		B.Spin = Luck.Between(-Fast, Fast);
 	}
 
-	/** Out of the mouth of the wind: `Mouth` how wide it is, `Way` one long, `Speed` of the air. Most are splinters, a few are lumps. */
+	/** Out of the mouth of the wind: `Mouth` how wide it is, `Way` one long, `Speed` of the air. Splinters, chips, and lumps from a fist to a head. */
 	inline void Blow(std::vector<FBit>& Out, float X, float Y, float Z, float WX, float WY, float WZ, float Mouth, float Speed, int Count, FDice& Luck)
 	{
 		for (int I = 0; I < Count && Out.size() < Most; ++I)
@@ -72,11 +72,12 @@ namespace frostbits
 			B.Y = Y + SY * C + UY * S + WY * On;
 			B.Z = Z + UZ * S + WZ * On;
 			const float Big = Luck.Next();
-			B.Size = Big < 0.72f ? Luck.Between(0.004f, 0.013f) : Big < 0.95f ? Luck.Between(0.014f, 0.032f) : Luck.Between(0.035f, 0.060f);
-			B.Slim = Big < 0.72f ? Luck.Between(0.22f, 0.5f) : Luck.Between(0.45f, 0.85f);
-			B.Breaks = Big < 0.72f ? 0 : 1;
+			const bool bLump = Big >= 0.82f;
+			B.Size = Big < 0.55f ? Luck.Between(0.005f, 0.014f) : !bLump ? Luck.Between(0.015f, 0.034f) : Big < 0.96f ? Luck.Between(0.035f, 0.065f) : Luck.Between(0.07f, 0.12f);
+			B.Slim = Big < 0.55f ? Luck.Between(0.22f, 0.5f) : Luck.Between(0.50f, 0.90f);
+			B.Breaks = Big < 0.55f ? 0 : !bLump ? 1 : 2;
 			// Small things are as fast as the air, lumps lag behind it.
-			const float Fast = Speed * Luck.Between(0.62f, 1.02f) * (Big < 0.95f ? 1.0f : 0.7f);
+			const float Fast = Speed * Luck.Between(0.62f, 1.02f) * (!bLump ? 1.0f : Big < 0.96f ? 0.62f : 0.45f);
 			const float Wide = 0.05f + 0.10f * (R / std::max(Mouth, 0.01f));
 			B.VX = (WX + SX * std::cos(T) * Wide + UX * std::sin(T) * Wide) * Fast;
 			B.VY = (WY + SY * std::cos(T) * Wide + UY * std::sin(T) * Wide) * Fast;
@@ -84,7 +85,7 @@ namespace frostbits
 			B.Turn = Luck.Between(0.0f, 6.28f);
 			SpinBy(B, Luck, 40.0f);
 			B.Shape = static_cast<uint32_t>(Luck.Next() * 1000.0f);
-			B.Lasts = Luck.Between(3.5f, 9.0f);
+			B.Lasts = Luck.Between(3.5f, 9.0f) + (bLump ? 4.0f : 0.0f);
 			Out.push_back(B);
 		}
 	}
@@ -204,7 +205,7 @@ namespace frostbits
 						for (int K = 0; K < 3; ++K)
 						{
 							FBit C = B;
-							C.Breaks = 0;
+							C.Breaks = std::max(0, B.Breaks - 1);
 							C.Size = B.Size * Luck.Between(0.28f, 0.55f);
 							C.VX += Luck.Between(-0.2f, 0.2f) * Struck;
 							C.VY += Luck.Between(-0.2f, 0.2f) * Struck;

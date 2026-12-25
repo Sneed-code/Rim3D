@@ -48,6 +48,7 @@ namespace
 	TAutoConsoleVariable<float> GFrostMetres(
 		TEXT("Spells.IceMetres"), 80.0f, TEXT("Metres from the eye past which no ice is made."), ECVF_Default);
 
+	constexpr float FrostCatchSeconds = 0.45f;  // the wind drives them back for that long (the sim's push) before the ice holds them stiff
 	constexpr float FrostSettles = 0.16f;       // seconds the ice lags behind the wind: it is worked out meanwhile
 	constexpr float FrostMakeAt[] = {0.20f, 0.55f, 1.30f};  // the wind's age when the ice on the place is worked out, each time with all that struck
 	constexpr float FrostMeltsAt = 9.0f;        // the wind's age when the ice on the place begins to melt
@@ -354,6 +355,7 @@ void UFrostSubsystem::Forget()
 	Breaks.Reset();
 	Pieces.Reset();
 	Stiff.Reset();
+	Caught.Reset();
 	Bits.clear();
 }
 
@@ -463,6 +465,7 @@ void UFrostSubsystem::Tick(float DeltaTime)
 	if (!Source || !Source->GetSim())
 	{
 		Stiff.Reset();
+		Caught.Reset();
 		return;
 	}
 	Source->AdvanceFrame(DeltaTime);
@@ -475,15 +478,18 @@ void UFrostSubsystem::Tick(float DeltaTime)
 	if (Now.coldBlasts.empty() && Now.frozen.empty() && Blasts.IsEmpty() && Bodies.IsEmpty() && Breaks.IsEmpty() && Pieces.IsEmpty() && Bits.empty())
 	{
 		Stiff.Reset();
+		Caught.Reset();
 		return;
 	}
 	const double Began = FPlatformTime::Seconds();
 	// The sim's own time: it goes faster with the game and stands still with it.
 	const float Delta = DeltaTime * static_cast<float>(FMath::Max(Source->GetSpeed(), 0));
 	Stiff.Reset();
+	Caught.Reset();
 	for (const colony::FrozenView& View : Now.frozen)
 	{
-		Stiff.Add(FrostId(View.thing));
+		// The wind has them first: they are driven back and stagger, and stiffen in the pose that leaves them in.
+		(View.most - View.left < FrostCatchSeconds ? Caught : Stiff).Add(FrostId(View.thing));
 	}
 	if (EnsureScene())
 	{
@@ -775,12 +781,21 @@ void UFrostSubsystem::TickBodies(const USimSubsystem& Source, const colony::Snap
 		Body.Left = View.left;
 		Body.Way = FVector(View.wx, View.wy, View.wz).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 		Stats.StiffFrames += 1;
-		if (!bNew && !Body.bAsked && bRoom)
+		const bool bHeld = Stiff.Contains(FrostId(View.thing));
+		if (bNew && !bHeld)
 		{
-			// (Not in its first frame: then its skeleton may still be on the move.)
+			if (ASimPawnActor* Pawn = Cast<ASimPawnActor>(Whose))
+			{
+				Pawn->PlayHitClip(Body.Way, true);
+			}
+		}
+		if (Body.bHeld && bHeld && !Body.bAsked && bRoom)
+		{
+			// (Not in its first stiff frame: then its skeleton may still be on the move.)
 			MakeBody(Body, FrostId(View.thing), *Whose, Source);
 			bRoom = false;
 		}
+		Body.bHeld = bHeld;
 	}
 	for (auto It = Bodies.CreateIterator(); It; ++It)
 	{

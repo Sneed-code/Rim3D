@@ -266,14 +266,16 @@ void Motion::frost(const Input& in) {
     }
     const double held = in.on ? 1.0 : 1.0 - part(since_, 0.08, kFrostAfter);
     V3 out = normal(add(way, {std::max(0.0, 0.30 - way.x), 0.0, 0.0}));
-    // It pushes back as hard as it blows: the arms give and tremble.
-    const V3 shake = mul(noise(31.0, 2), 0.013 * held);
+    // It pushes back as hard as it blows: it drives the arms in and the trunk back, then they lean into it again, and tremble.
+    const double gone = in.on ? static_cast<double>(in.swing) : 1.0;
+    const double kick = part(gone, 0.10, 0.28) * (1.0 - part(gone, 0.40, 1.0));
+    const V3 shake = mul(noise(31.0, 2), 0.020 * held);
     for (int arm = 0; arm < 2; ++arm) {
         const double own = arm == 1 ? 1.0 : -1.0;
         const V3 fingers = normal(add(V3{0.0, own * 0.22, 1.0}, mul(way, 0.30 - way.z)));
-        aimArm(arm, add(add(mul(out, mix(0.84, 0.92, held)), {0.0, -own * 0.17, 0.0}), shake), way, fingers, {-0.05, own * 0.85, -0.55}, 1.0, 5.0, 30.0);
+        aimArm(arm, add(add(mul(out, mix(0.84, 0.92, held) - 0.24 * kick), {0.0, -own * 0.17, 0.07 * kick}), shake), way, fingers, {-0.05, own * 0.85, -0.55}, 1.0, 5.0, 30.0);
     }
-    trunk(16.0 + 1.6 * sway(clock_ * 23.0, 4) * held, 0.35 * turned - 3.0, 0.0, -0.7 * raised, 0.7 * turned, 3.0, 3.0, 0.050 * calm, 17.0);
+    trunk(16.0 - 20.0 * kick + 2.2 * sway(clock_ * 23.0, 4) * held, 0.35 * turned - 3.0 - 5.0 * kick, 0.0, -0.7 * raised, 0.7 * turned, 3.0, 3.0, (0.050 + 0.025 * kick) * calm, 17.0);
 }
 
 const Pose& Motion::step(const Input& in, float seconds) {

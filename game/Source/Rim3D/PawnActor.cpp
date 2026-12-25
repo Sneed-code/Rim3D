@@ -6537,7 +6537,7 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 	};
 	// Stunned (a power, a shock, electricity): a seizure lying down, a jolt standing.
 	// (Its last moments go by: what was shut in ice comes out of it with a step or two of stun left, and must not twitch.)
-	if (Now.stunnedFor > 2 && !Now.dead)
+	if (Now.stunnedFor > 2 && !Now.dead && !(GetWorld()->GetSubsystem<UFrostSubsystem>() && GetWorld()->GetSubsystem<UFrostSubsystem>()->IsCaught(Thing)))
 	{
 		return Now.posture == PawnPosture::Lie || Now.knockedDown ? PawnMixamoClip(TEXT("Sick"), TEXT("LayingSeizure"))
 			: PawnMixamoClip(TEXT("Injured"), TEXT("BeingElectrocuted"));

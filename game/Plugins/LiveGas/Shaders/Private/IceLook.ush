@@ -21,6 +21,29 @@ float IceCrack(float3 p, float fine)
 	return max(a, 0.7 * b);
 }
 
+// Frost feathers: needles that run out from where each one began, about a hand wide. 0 to 1.
+float IceFeather(float3 P)
+{
+	float3 q = P * 8.5;
+	float3 cell = floor(q - float3(0.5, 0.5, 0.5));
+	float best = 9.0;
+	float3 away = float3(0.0, 0.0, 1.0);
+	float own = 0.0;
+	for (int i = 0; i < 8; ++i)
+	{
+		float3 c = cell + float3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1));
+		float a = LgHash(c + float3(0.5, 0.5, 0.5));
+		float b = LgHash(c + float3(31.5, 7.5, 13.5));
+		float3 d = q - (c + float3(0.25 + 0.5 * a, 0.25 + 0.5 * b, 0.25 + 0.5 * frac(a * 7.31 + b * 3.17)));
+		float far = dot(d, d);
+		if (far < best) { best = far; away = d; own = a * 50.0 + b * 23.0; }
+	}
+	best = sqrt(best);
+	float3 way = away / (best + 0.0001) * 7.5 + float3(own, own * 1.7, own * 2.3);
+	float needles = 0.62 * LgLump(way) + 0.38 * LgLump(way * 2.6 + float3(5.0, 1.0, 9.0));
+	return smoothstep(0.53, 0.63, needles) * (1.0 - smoothstep(0.15, 0.62, best));
+}
+
 // Its colour, and how much it hides. Look: one long, from the eye to P. White and Deep: Vertex.white and .deep. Far: metres to the eye.
 float4 IceBody(float3 P, float3 Look, float3 N, float White, float Deep, float Melt, float Far)
 {
@@ -45,14 +68,14 @@ float4 IceBody(float3 P, float3 Look, float3 N, float White, float Deep, float M
 	float nearby = 1.0 - smoothstep(5.0, 14.0, Far);
 	air *= nearby;
 	inside = lerp(0.16, saturate(inside), 0.25 + 0.75 * nearby);
-	float frost = smoothstep(0.60, 1.05, White * 0.46 + cloud);
+	float frost = smoothstep(0.68, 1.06, White * 0.42 + cloud);
 	// Needles of rime on what faces the wind.
 	float rime = pow(LgLump(P * float3(160.0, 160.0, 90.0)), 2.0) * nearby;
-	frost = saturate(frost * (0.75 + 0.6 * rime)) * (1.0 - 0.65 * Melt);
-	float3 clear = lerp(float3(0.50, 0.68, 0.75), float3(0.30, 0.52, 0.63), thick);
+	frost = max(saturate(frost * (0.75 + 0.6 * rime)), 0.62 * IceFeather(P) * (1.0 - smoothstep(12.0, 30.0, Far))) * (1.0 - 0.65 * Melt);
+	float3 clear = lerp(float3(0.46, 0.68, 0.77), float3(0.20, 0.47, 0.62), thick);
 	float3 white = lerp(float3(0.70, 0.82, 0.90), float3(0.93, 0.96, 0.98), cloud);
 	float3 color = lerp(clear, white, saturate(frost + 0.75 * inside + 0.6 * air));
-	float hides = 0.10 + 0.20 * thick + 0.34 * edge + 0.55 * inside * (0.4 + 0.6 * thick) + 0.45 * air;
+	float hides = 0.08 + 0.26 * thick + 0.34 * edge + 0.55 * inside * (0.4 + 0.6 * thick) + 0.45 * air;
 	hides = lerp(saturate(hides), 0.93, frost) * lerp(1.0, 0.8, Melt);
 	return float4(color.x, color.y, color.z, hides);
 }
@@ -72,7 +95,7 @@ float3 IceBump(float3 P, float3 N, float White, float Melt, float Far)
 // How rough: wet and glassy, or dull with frost.
 float IceRough(float3 P, float White, float Melt)
 {
-	float frost = smoothstep(0.60, 1.05, White * 0.46 + IceMany(P * 26.0));
+	float frost = smoothstep(0.68, 1.06, White * 0.42 + IceMany(P * 26.0));
 	return lerp(lerp(0.09, 0.03, Melt), lerp(0.55, 0.20, Melt), frost);
 }
 

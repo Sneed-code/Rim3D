@@ -85,6 +85,8 @@ public:
 
 	/** Shut in ice now: its body stands as it was caught. */
 	bool IsStiff(colony::Entity Thing) const { return Stiff.Contains(static_cast<uint32>(Thing)); }
+	/** The icy wind has it, the ice not yet: it is driven back and staggers. */
+	bool IsCaught(colony::Entity Thing) const { return Caught.Contains(static_cast<uint32>(Thing)); }
 	const FFrostStats& GetStats() const { return Stats; }
 
 protected:
@@ -132,6 +134,7 @@ private:
 		uint32 Seed = 1;
 		FVector Way = FVector::ForwardVector;
 		bool bAsked = false;
+		bool bHeld = false;        // stiff in the last frame too
 		bool bSeen = false;
 	};
 	/** Ice that breaks: its pieces are being cut. */
@@ -182,6 +185,7 @@ private:
 	TArray<FBreak> Breaks;
 	TArray<FPieceUp> Pieces;
 	TSet<uint32> Stiff;
+	TSet<uint32> Caught;
 	std::vector<frostbits::FBit> Bits;  // metres, seen from the world's origin
 	frostbits::FDice Luck{77123u};
 	bool bArtTried = false;
