@@ -2,6 +2,7 @@
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -54,15 +55,13 @@ namespace
 	constexpr double ConvoyCarRow = 0.67;
 	constexpr double ConvoyCarStep = 1.32;
 	constexpr int32 ConvoyCarRows = 16;
-	// What the packs and the harness were made for (a horse): from the ground to its back, and half as wide as that is.
-	constexpr double ConvoyPackHalf = 0.28;
 	// The trailer (TOW_* in tools/wagon/wagon.py), metres: its axle is 0; the eye of its drawbar, and the truck's hook for it.
 	constexpr double ConvoyTowFloor = 0.72;
 	constexpr double ConvoyTowWheel = 0.355;
 	constexpr double ConvoyTowTrack = 0.86;
 	constexpr double ConvoyTowEye = 2.42;
 	constexpr double ConvoyTowEyeUp = 0.50;
-	constexpr double ConvoyTowHook = -2.60;
+	constexpr double ConvoyTowHook = -2.60;  // for a truck whose model doesn't tell
 	constexpr double ConvoyTalkM = 7.0;
 	constexpr double ConvoyUnloadM = 4.5;
 
@@ -193,6 +192,10 @@ void UConvoySubsystem::Clear(FConvoyDrawn& Drawn)
 		Drawn.Root = nullptr;
 	}
 	Drawn.Pieces.Reset();
+	if (ASimAnimalActor* const Beast = Cast<ASimAnimalActor>(Drawn.On.Get()))
+	{
+		Beast->SetGoods(nullptr);
+	}
 	Drawn.On = nullptr;
 }
 
@@ -401,7 +404,13 @@ void UConvoySubsystem::DrawTrailer(const USimSubsystem& Bridge, const colony::Co
 	}
 	// The frame the truck itself is drawn in, so the hook and the eye stay together.
 	const FTransform Frame = UAircraftSubsystem::MachineFrame(*Truck, CraftIn(Bridge.GetPreviousSnapshot()), Bridge.GetBlendAlpha(), Bridge);
-	const FVector Hook = (Frame.TransformPosition(FVector(ConvoyTowHook, 0.0, ConvoyTowEyeUp) * 100.0) - Bridge.GetWorldOrigin()) / 100.0;
+	const UAircraftSubsystem* const Machines = GetWorld()->GetSubsystem<UAircraftSubsystem>();
+	FVector HookCm(ConvoyTowHook * 100.0, 0.0, ConvoyTowEyeUp * 100.0);
+	if (Machines)
+	{
+		Machines->GetTowHook(Now.craft, HookCm);
+	}
+	const FVector Hook = (Frame.TransformPosition(HookCm) - Bridge.GetWorldOrigin()) / 100.0;
 	const FVector2D HookAt(Hook.X, Hook.Y);
 	const FVector2D Nose = FVector2D(Frame.GetUnitAxis(EAxis::X)).GetSafeNormal();
 	const FVector2D Before = Drawn.Axle;
@@ -410,7 +419,7 @@ void UConvoySubsystem::DrawTrailer(const USimSubsystem& Bridge, const colony::Co
 	Ahead = bPlaced ? Nose : Ahead.GetSafeNormal();
 	// The axle follows the hook; the drawbar can't turn into the truck's corner.
 	const double Bend = FMath::Atan2(FVector2D::CrossProduct(Nose, Ahead), FVector2D::DotProduct(Nose, Ahead));
-	const double Most = FMath::DegreesToRadians(62.0);
+	const double Most = FMath::DegreesToRadians(50.0);
 	if (FMath::Abs(Bend) > Most)
 	{
 		Ahead = Nose.GetRotated(FMath::RadiansToDegrees(FMath::Clamp(Bend, -Most, Most)));
@@ -424,7 +433,7 @@ void UConvoySubsystem::DrawTrailer(const USimSubsystem& Bridge, const colony::Co
 	{
 		const FVector2D Foot = Drawn.Axle + Side * (W == 0 ? -ConvoyTowTrack : ConvoyTowTrack);
 		const float Ground = Map.heightAt(static_cast<float>(Foot.X), static_cast<float>(Foot.Y), 0);
-		Under[W] = FMath::IsFinite(Ground) ? Ground : Hook.Z - ConvoyTowEyeUp;
+		Under[W] = FMath::IsFinite(Ground) ? Ground : Hook.Z - HookCm.Z * 0.01;
 	}
 	// Its wheels on the ground, its eye on the hook.
 	const double Pitch = FMath::Atan2(Hook.Z - ConvoyTowEyeUp - (Under[0] + Under[1]) * 0.5, ConvoyTowEye);
@@ -456,8 +465,7 @@ void UConvoySubsystem::DrawOnBeast(const USimSubsystem& Bridge, const colony::Co
 	const USimAnimalSubsystem* const Beasts = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	ASimAnimalActor* const Beast = Beasts ? Beasts->FindAnimal(Now.beast) : nullptr;
 	const colony::ThingView* const View = Bridge.GetCurrentSnapshot().find(Now.beast);
-	const colony::Def* const Rules = ConvoyRulesDef(*Bridge.GetSim());
-	if (!Beast || !Beast->GetRootComponent() || !View || View->dead || !Rules)
+	if (!Beast || !View || View->dead)
 	{
 		return;
 	}
@@ -465,33 +473,16 @@ void UConvoySubsystem::DrawOnBeast(const USimSubsystem& Bridge, const colony::Co
 	if (Drawn.On.Get() != Beast)
 	{
 		Clear(Drawn);
+		Drawn.On = Beast;
 	}
 	Drawn.bSeen = true;
-	if (Drawn.Rest.IsEmpty())
+	USkeletalMesh* const Worn = Beast->GetGoodsMesh(!bPack);
+	if (!Worn)
 	{
-		Drawn.On = Beast;
-		Drawn.Rest.Add(Put(bPack ? TEXT("PackLoad") : TEXT("Harness"), *Beast->GetRootComponent(), FTransform::Identity));
-	}
-	if (!Drawn.Rest[0])
-	{
+		Stats.Missing.AddUnique(UTF8_TO_TCHAR(Bridge.GetSim()->defs().get(View->def).defName().c_str()) + FString(bPack ? TEXT("'s PackLoad") : TEXT("'s Harness")));
 		return;
 	}
-	const std::string Path = "backs." + Bridge.GetSim()->defs().get(View->def).defName();
-	const double Size = View->animalLook.scale;
-	const double Back = Rules->numberAt(Path.c_str(), 0, 1.42) * Size;
-	const double Wide = Rules->numberAt(Path.c_str(), 1, ConvoyPackHalf) * Size / ConvoyPackHalf;
-	const double Long = FMath::Sqrt(Wide);  // a broad back is not as much longer as it is wider
-	const FTransform Place(FQuat::Identity, FVector(0.0, 0.0, Back * 100.0), FVector(Long, Wide, Long));
-	FName Bone = NAME_None;
-	FTransform Rest = FTransform::Identity;
-	USceneComponent* const Spine = Beast->GetPackBone(Bone, Rest);
-	USceneComponent* const Hold = Spine ? Spine : Beast->GetRootComponent();
-	if (Drawn.Rest[0]->GetAttachParent() != Hold || Drawn.Rest[0]->GetAttachSocketName() != Bone)
-	{
-		Drawn.Rest[0]->AttachToComponent(Hold, FAttachmentTransformRules::KeepRelativeTransform, Bone);
-	}
-	Drawn.Rest[0]->SetRelativeTransform(Place.GetRelativeTransform(Rest));
-	Drawn.Rest[0]->SetVisibility(!View->downed && Beast->GetDetail() != ESimAnimalDetail::Hidden);
+	Beast->SetGoods(Beast->GetDetail() != ESimAnimalDetail::Hidden ? Worn : nullptr);
 	++Stats.Packs;
 }
 

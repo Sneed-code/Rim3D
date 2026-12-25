@@ -262,7 +262,7 @@ void Flood::noteCell(CellPos cell) {
         const Terrain t = map_.terrain(cell);
         const size_t i = river_->index(cell);
         if (t == Terrain::Water || t == Terrain::ShallowWater || river_->field.depth[i] > 0.0f || river_->field.solid[i] != 0) {
-            riverDirty_ = true;
+            riverNoted_.push_back(cell);
         }
     }
     if (Chunk* ch = find(cell)) {
@@ -1056,8 +1056,26 @@ bool Flood::restore(const FloodSaved& saved, std::string& error) {
 // River currents (docs/design/flood.md): RiverKit's conveyance-weighted solve over the box round the river, from the
 // generator's current and the cells as they stand now. A pure function of the map (fixed iterations, sqrt only, kept to
 // the centimetre a second), so a game and its reload, Windows and Linux, get the same current.
+bool Flood::riverCell(CellPos c, float& depth) const {
+    depth = 0.0f;
+    const CellInfo ci = cellInfo(c);
+    bool blocked = ci.kind == kFloodWall || ci.holder != kNoEntity;
+    if (!blocked) {
+        const Entity b = map_.buildingAt(c);
+        blocked = b != kNoEntity && info(defOf(b)).barrierM > 0.0f;  // sandbags stand in the current
+    }
+    // Water under a wall or pier still counts as river for the solve without it (solveCurrentsAround).
+    const Terrain t = map_.terrain(c);
+    const float table = map_.waterSurface(c);
+    if (ci.kind == kFloodReservoir || (blocked && (t == Terrain::Water || t == Terrain::ShallowWater) && !std::isnan(table))) {
+        depth = std::max((ci.kind == kFloodReservoir ? ci.reservoir : table) - map_.groundHeight(c), 0.05f);
+    }
+    return blocked;
+}
+
 void Flood::solveRiver() const {
     riverDirty_ = false;
+    riverNoted_.clear();
     river_.reset();
     if (!map_.hasFlow()) {
         return;
@@ -1099,19 +1117,8 @@ void Flood::solveRiver() const {
         for (int i = 0; i < f.nx; ++i) {
             const CellPos c{x0 + i, y0 + j, 0};
             const size_t k = f.at(i, j);
-            const CellInfo ci = cellInfo(c);
-            bool blocked = ci.kind == kFloodWall || ci.holder != kNoEntity;
-            if (!blocked) {
-                const Entity b = map_.buildingAt(c);
-                blocked = b != kNoEntity && info(defOf(b)).barrierM > 0.0f;  // sandbags stand in the current
-            }
-            f.solid[k] = blocked ? 1 : 0;
-            // Water under a wall or pier still counts as river for the solve without it (solveCurrentsAround).
-            const Terrain t = map_.terrain(c);
-            const float table = map_.waterSurface(c);
-            if (ci.kind == kFloodReservoir || (blocked && (t == Terrain::Water || t == Terrain::ShallowWater) && !std::isnan(table))) {
-                const float surface = ci.kind == kFloodReservoir ? ci.reservoir : table;
-                f.depth[k] = std::max(surface - map_.groundHeight(c), 0.05f);
+            f.solid[k] = riverCell(c, f.depth[k]) ? 1 : 0;
+            if (f.depth[k] > 0.0f) {
                 map_.baseFlowAt(c, baseX[k], baseY[k]);
             }
         }
@@ -1129,6 +1136,19 @@ void Flood::solveRiver() const {
 }
 
 const RiverModel* Flood::river() const {
+    // Things come and go on the banks and in the shallows all day (a plant cut, a body put down): the solve, a fifth of a second
+    // on a map of a kilometre, is only for a cell the current really meets differently.
+    if (!riverDirty_ && river_ && !riverNoted_.empty()) {
+        for (const CellPos c : riverNoted_) {
+            const size_t i = river_->index(c);
+            float depth = 0.0f;
+            if (riverCell(c, depth) != (river_->field.solid[i] != 0) || depth != river_->field.depth[i]) {
+                riverDirty_ = true;
+                break;
+            }
+        }
+        riverNoted_.clear();
+    }
     if (riverDirty_) {
         solveRiver();
     }

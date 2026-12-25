@@ -294,13 +294,14 @@ void TrainSystem::show(int line, int number, bool outward, bool standing, float 
     trains_.push_back(std::move(v));
 }
 
-void TrainSystem::look() {
+void TrainSystem::look(int64_t steps) {
+    lookedAt_ = steps;
     trains_.clear();
     if (!layout_.any()) {
         return;
     }
     if (!blocked_) {
-        due(passes_);
+        due(passes_, steps);
         for (const TrainPass& p : passes_) {
             if (heldTrain(p.line, p.number) == nullptr) {
                 show(p.line, p.number, p.outward, p.standing, along(p), std::fabs(p.speed));
@@ -313,7 +314,11 @@ void TrainSystem::look() {
 }
 
 void TrainSystem::due(std::vector<TrainPass>& out) const {
-    timetable_.near(tile_, time_.steps, rules_.tileM * 0.5f + rules_.trainM() + 400.0f, out);
+    due(out, time_.steps);
+}
+
+void TrainSystem::due(std::vector<TrainPass>& out, int64_t steps) const {
+    timetable_.near(tile_, steps, rules_.tileM * 0.5f + rules_.trainM() + 400.0f, out);
     std::erase_if(out, [this](const TrainPass& p) { return routeOf(p.line) < 0; });
 }
 
@@ -497,13 +502,37 @@ float TrainSystem::comingTo(float x, float y, float within) const {
     return best;
 }
 
+TrainSystem::Saved TrainSystem::save() const {
+    Saved out{lookedAt_, checked_, blocked_, told_, {}};
+    for (const Block& b : blocks_) {
+        out.blocks.emplace_back(b.from, b.to);
+    }
+    return out;
+}
+
+void TrainSystem::restore(const Saved& saved) {
+    checked_ = saved.checked;
+    blocked_ = saved.blocked;
+    told_ = saved.told;
+    blocks_.clear();
+    if (saved.blocks.size() == layout_.routes.size()) {
+        for (const auto& [from, to] : saved.blocks) {
+            blocks_.push_back(Block{from, to});
+        }
+    }
+    if (saved.lookedAt >= 0 && layout_.any()) {
+        look(saved.lookedAt);
+        solids();
+    }
+}
+
 void TrainSystem::step(ThrowSystem& thrown, Rng& rng) {
     if (!layout_.any()) {
         return;
     }
     lineClear();
     stepHeld();
-    look();
+    look(time_.steps);
     solids();
     std::vector<int> here;
     std::vector<ThrowSystem::TrainRam> cars;

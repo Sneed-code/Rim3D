@@ -21,7 +21,10 @@ COLONY_API std::vector<std::string> townStyles(const DefDatabase& defs);
 // How many sizes a style has, and which one a seed gets (by their weights).
 COLONY_API int townTiers(const DefDatabase& defs, const std::string& style);
 COLONY_API int townTierFor(const DefDatabase& defs, const std::string& style, uint64_t seed);
-// A style's rules with its base style's filled in, as JSON text. Empty if there is no such style.
+// What a building is for, by its preset's name ("tp_smithy" is the smithy of the TownPurposes def); empty for a style's own.
+COLONY_API std::string townPurposeOf(const std::string& preset);
+// A style's rules with its base style's filled in and the buildings of its level (TownPurposes def), as JSON text. Empty if
+// there is no such style.
 COLONY_API std::string townStyleJson(const DefDatabase& defs, const std::string& style);
 
 struct TownPlan {

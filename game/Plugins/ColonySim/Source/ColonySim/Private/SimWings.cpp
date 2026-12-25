@@ -1,4 +1,5 @@
 // Creatures on their own wings, the Sim's side (docs/design/flight.md): what the flight rule asks of the map, and the snapshot.
+#include "ColonySim/Caravans.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Fighters.h"
@@ -12,9 +13,11 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
+#include "ColonySim/Outland.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Regions.h"
@@ -23,6 +26,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/TransportPods.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/WorkFlights.h"
 
@@ -181,6 +185,19 @@ void Sim::setUpFlight() {
         }
         return false;
     });
+    const auto cutOff = [this](Entity pawn) {
+        const entt::registry& reg = things_->registry();
+        if (!reg.all_of<Colonist>(pawn) || reg.any_of<Fighter, Prisoner, CaravanMember, PodPassenger, Outing>(pawn)) {
+            return false;
+        }
+        CellPos home;
+        return jobs_->homeOf(pawn, home) && !map_.regions().canReach(cellOf(reg.get<Position>(pawn)), home);
+    };
+    jobs_->setCutOff(cutOff);
+    parkour_->setCutOff([this, cutOff](Entity pawn) {
+        const Worker* worker = things_->registry().try_get<Worker>(pawn);
+        return worker != nullptr && worker->job.type == JobType::Wait && cutOff(pawn);
+    });
     raids_->setLifter([this](Entity raider, Entity captive) {
         if (flight_->carries(raider, captive)) {
             flight_->keep(raider);
@@ -257,7 +274,13 @@ void Sim::applyGliderCommand(const GliderCommand& command, uint64_t id) {
                 commandFailed(id, "it can't jump");
                 return;
             }
-            const Entity pack = things_->spawn(kind, CellPos{static_cast<int>(reg.get<Position>(command.pawn).x), static_cast<int>(reg.get<Position>(command.pawn).y), 0});
+            // One of the kind is enough: a jump a minute from the developer menu once left two hundred of them in the bag.
+            const Gear* gear = reg.try_get<Gear>(command.pawn);
+            const bool has = gear != nullptr && std::any_of(gear->inventory.begin(), gear->inventory.end(), [&](Entity item) {
+                const Thing* thing = reg.valid(item) ? reg.try_get<Thing>(item) : nullptr;
+                return thing != nullptr && thing->def == kind;
+            });
+            const Entity pack = has ? kNoEntity : things_->spawn(kind, CellPos{static_cast<int>(reg.get<Position>(command.pawn).x), static_cast<int>(reg.get<Position>(command.pawn).y), 0});
             if (pack != kNoEntity) {
                 things_->despawn(pack);
                 reg.get_or_emplace<Gear>(command.pawn).inventory.push_back(pack);

@@ -1,4 +1,9 @@
+#include "ColonySim/Animals.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Defense.h"
+#include "ColonySim/Husbandry.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -14,6 +19,7 @@
 #include "ColonySim/World.h"
 
 #include <doctest.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -51,7 +57,7 @@ std::shared_ptr<const DefDatabase> townGenDefs() {
 std::unique_ptr<Sim> townGenMap(const std::string& style, const std::string& faction, int tier, uint64_t seed, uint32_t& id, std::string& error) {
     SimSettings s;
     s.seed = 11;
-    s.mapSize = 128;
+    s.mapSize = 192;
     s.flatMap = true;
     s.startSecond = 9 * kSecondsPerHour;
     auto sim = std::make_unique<Sim>(s, townGenDefs());
@@ -72,7 +78,159 @@ int townGenCount(const Sim& sim, const std::string& def) {
     return n;
 }
 
+// The buildings of a plan by what they are for: lean-tos are part of a building, and the ground without one doesn't count.
+std::map<std::string, int> townGenBuildings(const TownPlan& plan) {
+    std::map<std::string, int> out;
+    const std::string key = "\"preset\"";
+    for (size_t at = plan.layout.find(key); at != std::string::npos; at = plan.layout.find(key, at + 1)) {
+        const size_t from = plan.layout.find('"', at + key.size()) + 1;
+        const std::string preset = plan.layout.substr(from, plan.layout.find('"', from) - from);
+        if (preset != "tp_lean") ++out[townPurposeOf(preset).empty() ? preset : townPurposeOf(preset)];
+    }
+    return out;
+}
+
 }  // namespace
+
+TEST_CASE("faction towns: a town has buildings of every purpose its craft allows, more of them the larger it is") {
+    // sneed 2026-12-24: a town is not a bunch of huts.
+    const DefDatabase& defs = *townGenDefs();
+    struct Want {
+        const char* style;
+        std::set<std::string> has;     // in its full town
+        std::set<std::string> hasNot;  // beyond its craft
+    };
+    const std::set<std::string> all = {"home", "home_small", "home_long", "trader", "kitchen", "warehouse", "clinic", "barracks", "prison"};
+    const Want wants[] = {
+        {"ClanFierce", {"market", "tavern", "smithy", "tannery", "potter", "granary", "barn", "shrine", "elder"}, {"powerhouse", "laboratory", "machine_shop", "solar_field", "store_general"}},
+        {"SluiceBoard", {"market", "tavern", "smithy", "potter", "granary", "shrine"}, {"powerhouse", "laboratory", "machine_shop"}},
+        {"Stokehold", {"market", "tavern", "smithy", "store_general", "bakery", "machine_shop", "mill", "barn", "stable", "school", "powerhouse", "radio_hut", "home_tall"}, {"laboratory", "greenhouse"}},
+        {"NinthDock", {"tavern", "smithy", "store_general", "machine_shop", "timber_shed", "powerhouse"}, {"laboratory", "greenhouse"}},
+        {"PartyLine", {"smithy", "machine_shop", "powerhouse"}, {"tavern", "market", "shrine", "school"}},
+        {"Concord", {"greenhouse", "laboratory", "machine_shop", "gym", "tavern"}, {"tannery", "butcher", "barn", "smithy"}},
+    };
+    for (const Want& w : wants) {
+        std::set<std::string> want = all;
+        want.insert(w.has.begin(), w.has.end());
+        size_t last = 0;
+        for (int tier = 0; tier < townTiers(defs, w.style); ++tier) {
+            const std::map<std::string, int> town = townGenBuildings(planTown(defs, w.style, tier, 3));
+            INFO(w.style, " size ", tier);
+            CHECK(town.size() >= last);  // no kind is lost when it grows
+            CHECK(town.size() >= 8);
+            last = town.size();
+            for (const std::string& no : w.hasNot) CHECK(town.count(no) == 0);
+            if (tier + 1 < townTiers(defs, w.style)) continue;
+            for (const std::string& yes : want) {
+                INFO(yes);
+                CHECK(town.count(yes) == 1);
+            }
+            int homes = 0, most = 0;
+            for (const auto& [purpose, count] : town) {
+                homes += purpose.rfind("home", 0) == 0 ? count : 0;
+                most = std::max(most, count);
+            }
+            CHECK(homes <= 42);
+            CHECK(most <= 16);  // nor all of one size
+        }
+    }
+}
+
+TEST_CASE("faction towns: houses side by side do not look the same") {
+    for (const char* style : {"ClanFierce", "Stokehold", "NinthDock", "Pirate"}) {
+        uint32_t id = 0;
+        std::string error;
+        const std::unique_ptr<Sim> sim = townGenMap(style, style, 1, 5, id, error);
+        INFO(style, " ", error);
+        TOWNGEN_REQUIRE(sim != nullptr);
+        const Town& t = *sim->towns()->town(id);
+        const std::vector<SiteDressPiece> pieces = dressTown(*sim, t);
+        // What each house is covered with: its roof's pieces, how steep, and what its walls are.
+        struct Seen {
+            const TownSite* site;
+            std::string look;
+        };
+        std::vector<Seen> seen;
+        for (const TownSite& s : t.sites) {
+            if (s.preset.empty() || s.kind == TownSiteKind::Gate) continue;
+            std::set<std::string> parts;
+            float top = 0.0f;
+            for (const SiteDressPiece& p : pieces) {
+                const float x = p.x - static_cast<float>(t.mapX + s.x), y = p.y - static_cast<float>(t.mapY + s.y);
+                if (x < 0.0f || y < 0.0f || x > static_cast<float>(s.w) || y > static_cast<float>(s.h)) continue;
+                if (p.mesh.find("_Slope") != std::string::npos || p.mesh.find("Wall") != std::string::npos) parts.insert(p.mesh.substr(0, p.mesh.rfind('_')));
+                if (p.mesh.find("_Ridge") != std::string::npos) top = std::max(top, p.z);
+            }
+            std::string look = std::to_string(static_cast<int>(top * 10.0f)) + " " + std::to_string(s.w) + "x" + std::to_string(s.h);
+            for (const std::string& part : parts) look += " " + part;
+            seen.push_back({&s, look});
+        }
+        int pairs = 0, same = 0;
+        for (size_t a = 0; a < seen.size(); ++a) {
+            for (size_t b = a + 1; b < seen.size(); ++b) {
+                const TownSite& p = *seen[a].site;
+                const TownSite& q = *seen[b].site;
+                if (p.x > q.x + q.w + 6 || q.x > p.x + p.w + 6 || p.y > q.y + q.h + 6 || q.y > p.y + p.h + 6) continue;
+                ++pairs;
+                same += seen[a].look == seen[b].look ? 1 : 0;
+            }
+        }
+        INFO(same, " of ", pairs);
+        CHECK(pairs > 10);
+        CHECK(same * 12 <= pairs);
+    }
+    CHECK(townPurposeOf("tp_smithy") == "smithy");
+    CHECK(townPurposeOf("clan_hall").empty());
+}
+
+TEST_CASE("faction towns: the smith's orders are for the smithy, and people sit in more places than one") {
+    uint32_t id = 0;
+    std::string error;
+    const std::unique_ptr<Sim> sim = townGenMap("Stokehold", "Stokehold", 1, 5, id, error);
+    INFO(error);
+    TOWNGEN_REQUIRE(sim != nullptr);
+    const Town& t = *sim->towns()->town(id);
+    std::set<std::string> stands;
+    for (const TownSite& s : t.sites) stands.insert(s.preset);
+    CHECK(stands.count("tp_smithy") == 1);
+    int own = 0;
+    for (const TownOrder& o : t.orders) {
+        if (o.preset.empty()) continue;
+        ++own;
+        INFO(o.thing, " in ", o.preset);
+        CHECK(stands.count(o.preset) == 1);
+        CHECK(sim->defs().find("Things", o.thing) != nullptr);
+        CHECK(sim->defs().find("Recipes", o.recipe) != nullptr);
+    }
+    CHECK(own >= 1);
+    // Saved and loaded they are still for it.
+    SaveLoadResult loaded = loadSim(saveSim(*sim), townGenDefs());
+    INFO(loaded.error);
+    TOWNGEN_REQUIRE(loaded.sim != nullptr);
+    const Town& u = *loaded.sim->towns()->town(id);
+    TOWNGEN_REQUIRE(u.orders.size() == t.orders.size());
+    for (size_t i = 0; i < t.orders.size(); ++i) CHECK(u.orders[i].preset == t.orders[i].preset);
+    // A day goes by: people at work were seen in workshops and shops of its own, whatever is short just then.
+    std::set<uint32_t> worked;
+    const entt::registry& reg = sim->things().registry();
+    for (int part = 0; part < 24 * 4; ++part) {
+        for (int i = 0; i < static_cast<int>(kSecondsPerHour) / 4; ++i) sim->step();
+        for (const TownResident& r : t.residents) {
+            const Entity e = static_cast<Entity>(r.pawn);
+            if (r.now.activity != TownActivity::Work || r.pawn == 0 || !reg.valid(e) || !sim->things().spawned(e)) continue;
+            const CellPos at = cellOf(reg.get<Position>(e));
+            for (const TownSite& s : t.sites) {
+                if (CellRect{t.mapX + s.x, t.mapY + s.y, s.w, s.h, 0}.contains(at)) worked.insert(s.id);
+            }
+        }
+    }
+    int shops = 0;
+    for (const TownSite& s : t.sites) {
+        shops += worked.count(s.id) != 0 && s.kind != TownSiteKind::Housing && !townPurposeOf(s.preset).empty() ? 1 : 0;
+    }
+    MESSAGE(shops << " places of work in use");
+    CHECK(shops >= 5);
+}
 
 TEST_CASE("faction towns: every style plans sound towns, the same ones every time") {
     const DefDatabase& defs = *townGenDefs();
@@ -80,7 +238,7 @@ TEST_CASE("faction towns: every style plans sound towns, the same ones every tim
     CHECK(styles.size() >= 5);
     std::set<std::string> seen;
     for (const std::string& style : styles) {
-        CHECK(townTiers(defs, style) == (style == "PartyLine" ? 3 : 4));  // three small sizes and the full town, or two and it
+        CHECK(townTiers(defs, style) == 4);  // three small sizes and the full town
         int last = 0;
         for (int tier = 0; tier < townTiers(defs, style); ++tier) {
             const bool full = tier + 1 == townTiers(defs, style);
@@ -94,7 +252,7 @@ TEST_CASE("faction towns: every style plans sound towns, the same ones every tim
                 CHECK(seen.insert(plan.layout).second);  // no two alike
                 if (full) {  // sneed 2026-12-24: a full town is about 60 buildings, whoever's it is
                     int houses = 0;
-                    for (size_t at = plan.layout.find("\"preset\""); at != std::string::npos; at = plan.layout.find("\"preset\"", at + 1)) ++houses;
+                    for (const auto& [purpose, count] : townGenBuildings(plan)) houses += count;
                     CHECK(houses >= 58);
                     CHECK(houses <= 64);
                 }
@@ -135,9 +293,9 @@ TEST_CASE("faction towns: each stands on the map in its own stuff, with its peop
         const char* rampart;
         bool guns;
     };
-    const std::vector<Want> wants = {{"ClanGentle", "ClanGentle", {"TW_WallMat", "TW_WallBamboo", "TW_WallMud"}, "", false},
-                                     {"ClanFierce", "ClanFierce", {"TW_WallMat", "TW_WallBamboo", "TW_WallMud"}, "TW_Palisade", false},
-                                     {"Pirate", "Pirate", {"TW_WallScrap", "TW_WallContainer", "TW_WallPlank"}, "TW_RampartScrap", true},
+    const std::vector<Want> wants = {{"ClanGentle", "ClanGentle", {"TW_WallMat", "TW_WallBamboo", "TW_WallMud", "TW_WallSilt"}, "", false},
+                                     {"ClanFierce", "ClanFierce", {"TW_WallMat", "TW_WallBamboo", "TW_WallMud", "TW_WallSilt"}, "TW_Palisade", false},
+                                     {"Pirate", "Pirate", {"TW_WallScrap", "TW_WallContainer", "TW_WallPlank", "TW_WallBrick"}, "TW_RampartScrap", true},
                                      {"Concord", "Concord", {"TW_WallConcord"}, "TW_RampartConcord", true}};
     for (const Want& w : wants) {
         INFO(w.style);
@@ -171,6 +329,8 @@ TEST_CASE("faction towns: each stands on the map in its own stuff, with its peop
         for (const TownSite& s : t.sites) {
             if (s.preset.empty() || s.kind == TownSiteKind::Gate) continue;
             ++rooms;
+            INFO(s.preset);
+            CHECK(sim->map().roof(CellPos{t.mapX + s.x + s.w / 2, t.mapY + s.y + s.h / 2, 0}) != Roof::None);
             roofed += sim->map().roof(CellPos{t.mapX + s.x + s.w / 2, t.mapY + s.y + s.h / 2, 0}) != Roof::None ? 1 : 0;
         }
         CHECK(rooms >= 9);
@@ -252,7 +412,8 @@ TEST_CASE("faction towns: no piece stands in anybody's way") {
             if (p.mesh.find("_G_") != std::string::npos || p.mesh.find("_E_") != std::string::npos || p.mesh.find("_Pave_") != std::string::npos) continue;
             const CellPos c{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
             INFO(style, " ", p.mesh, " at ", p.x, ", ", p.y);
-            CHECK(sim->map().buildingAt(c) != kNoEntity);
+            // In a wall's cell, or up on the wall over a lean-to's roof.
+            CHECK((sim->map().buildingAt(c) != kNoEntity || p.z >= 1.9f));
         }
     }
 }
@@ -381,4 +542,105 @@ TEST_CASE("faction towns: the world's clans, pirates and Concord live in them") 
         CHECK(dressTown(map, map.towns()->towns().front()).size() > 600);
     }
     CHECK(done.size() >= 3);
+}
+
+namespace {
+
+std::vector<Entity> townGenBeasts(const Sim& s) {
+    std::vector<Entity> out;
+    for (const auto [e, animal, owned] : s.things().registry().view<const Animal, const TownOwned>().each()) {
+        (void)animal;
+        (void)owned;
+        out.push_back(e);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("TownGen: every people's town keeps a few beasts, never more than its size allows") {
+    for (const char* style : {"ClanGentle", "Pirate", "ThirdShift", "Stokehold", "PartyLine"}) {
+        INFO(std::string(style));
+        const TownPlan plan = planTown(*townGenDefs(), style, 2, 5);
+        const nlohmann::json layout = nlohmann::json::parse(plan.layout, nullptr, false);
+        TOWNGEN_REQUIRE((layout.is_object() && layout.contains("animals")));
+        const nlohmann::json& beasts = layout["animals"];
+        CHECK(beasts.size() >= 2);
+        CHECK(beasts.size() <= 11);
+        for (const auto& b : beasts) {
+            const Def* kind = townGenDefs()->find("Things", b["kind"].get<std::string>());
+            CHECK(kind != nullptr);
+        }
+    }
+}
+
+TEST_CASE("TownGen: a town's beasts stay in its yards, and taking or killing one costs goodwill once") {
+    const std::string faction = "ClanGentle";
+    uint32_t id = 0;
+    std::string error;
+    std::unique_ptr<Sim> sim;
+    for (uint64_t seed = 5; seed < 15 && sim == nullptr; ++seed) {  // the first small town with three beasts or more
+        sim = townGenMap(faction, faction, 1, seed, id, error);
+        if (sim != nullptr && townGenBeasts(*sim).size() < 3) {
+            sim.reset();
+        }
+    }
+    INFO(error);
+    TOWNGEN_REQUIRE(sim != nullptr);
+    const std::vector<Entity> beasts = townGenBeasts(*sim);
+    TOWNGEN_REQUIRE(beasts.size() >= 3);
+    entt::registry& reg = sim->things().registry();
+    std::vector<Position> from;
+    for (const Entity e : beasts) {
+        from.push_back(reg.get<Position>(e));
+    }
+
+    // An order over an area passes them by; hours later they are still in their yards.
+    sim->submit(MarkAnimalsInAreaCommand{CellRect{0, 0, 192, 192}, "Hunt", true});
+    sim->stepMany(4 * kSecondsPerHour);
+    CHECK(townGenBeasts(*sim) == beasts);
+    for (size_t i = 0; i < beasts.size(); ++i) {
+        const Position& p = reg.get<Position>(beasts[i]);
+        CHECK(std::hypot(p.x - from[i].x, p.y - from[i].y) < 16.0f);
+        CHECK_FALSE(sim->husbandry().care(beasts[i])->markHunt);
+    }
+
+    SaveLoadResult loaded = loadSim(saveSim(*sim), townGenDefs());
+    INFO(loaded.error);
+    TOWNGEN_REQUIRE(loaded.sim != nullptr);
+    CHECK(townGenBeasts(*loaded.sim).size() == beasts.size());
+
+    // Killed by one of the colony's, and tamed away: the town minds each once.
+    const Entity thief = sim->things().spawn("Human", CellPos{4, 4, 0});
+    Colonist person;
+    person.firstName = "Ada";
+    SkillRecord skill;
+    skill.def = "Animals";
+    skill.level = 20;
+    person.skills.push_back(skill);
+    reg.emplace<Colonist>(thief, person);
+    sim->jobs().addWorker(thief, {}, false);
+    sim->step();
+    const float before = sim->trade().goodwill(faction);
+    sim->combat().noteHurt(beasts[0], thief);
+    sim->submit(DamagePawnCommand{beasts[0], "Bullet", 5000.0f, 0});
+    sim->stepMany(5);
+    const float killed = sim->trade().goodwill(faction);
+    CHECK(std::fabs(killed - (before - 12.0f)) < 0.1f);
+    TOWNGEN_REQUIRE(sim->husbandry().markTame(beasts[1], true, error));
+    for (int i = 0; i < 300 && !sim->husbandry().isTame(beasts[1]); ++i) {
+        sim->husbandry().finishTame(thief, beasts[1], 20);
+        sim->step();
+    }
+    TOWNGEN_REQUIRE(sim->husbandry().isTame(beasts[1]));
+    sim->stepMany(5);
+    const float stolen = sim->trade().goodwill(faction);
+    CHECK(std::fabs(stolen - (killed - 12.0f)) < 0.1f);
+    CHECK_FALSE(reg.all_of<TownOwned>(beasts[1]));
+    // One that dies with nobody's hand in it costs nothing.
+    sim->submit(DamagePawnCommand{beasts[2], "Bullet", 5000.0f, 0});
+    sim->stepMany(5);
+    CHECK(std::fabs(sim->trade().goodwill(faction) - stolen) < 0.1f);
+    CHECK(townGenBeasts(*sim).size() == beasts.size() - 3);
 }

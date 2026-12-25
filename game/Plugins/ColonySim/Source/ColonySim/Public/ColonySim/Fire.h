@@ -80,6 +80,7 @@ struct COLONY_API FireNumbers {
     float heatMaxC = 500.0f;
     float beatPerTick = 0.00485f;    // size a colonist beats out per tick at speed 1 (RimWorld: 0.32 a beat, a beat every 66 ticks)
     int floorBurnPasses = 10;        // passes a fire must burn on a flammable floor to destroy it
+    double floorBurnTicks = 7500.0;  // a floor under a fire this old burns away while it still burns
     float burntFadeDays = 6.0f;
     int autoHomeRadius = 5;
     int startHomeRadius = 12;
@@ -141,6 +142,8 @@ public:
     // events from `from` on: explosions of Burn damage start fires, new buildings widen the home area.
     // The pass over the fires runs every `passSeconds`.
     void step(int64_t now, size_t from = 0);
+    // The step it is, for what is asked before step() has its turn: a loaded game has had no last step to know it from.
+    void setNow(int64_t now) { now_ = now; }
 
     // ---- Starting
     // A fire of `size` in the cell (the start size if 0). False if the cell can't burn: off the map, water, rock,
@@ -262,6 +265,7 @@ private:
     int foamKind_ = -1;                   // Filth kind index of `FireFoam`
     std::function<bool(Entity)> running_;
     DefId burnType_;
+    std::vector<float> blastIgnites_;  // by DamageTypes def: the chance a blast of it lights what is in its reach
     DefId ashKind_;
     std::function<float(Entity)> pawnFactor_;
     std::function<void(Entity)> burntUpHook_;

@@ -17,6 +17,8 @@
     {"paths": ["game/Source/Rim3D/*PawnAnim*", "game/Source/Rim3D/*MakeHumanAnim*", "game/Source/Rim3D/*SmokeTestMotion*", "data/motion/*", "data/defs/MotionClips/*", "assets/motion_clips.json", "tools/makehuman/*clips*"], "smokes": ["motion"]},
     {"paths": ["game/Source/Rim3D/*Carry*"], "smokes": ["carry"]},
     {"paths": ["game/Source/Rim3D/*CharacterProfile*", "game/Source/Rim3D/*TalentMoves*", "game/Source/Rim3D/SmokeTestProfile*"], "smokes": ["profile"]},
+    {"paths": ["game/Source/Rim3D/SmokeTestFeel*", "game/Source/Rim3DEditor/SpellGuideShader.h"], "smokes": ["feel"]},
+    {"paths": ["game/Source/Rim3D/Spell*", "game/Source/Rim3D/LightningBolt*", "game/Source/Rim3DEditor/SpellArt*", "game/Source/Rim3DEditor/SpellFx*", "game/Source/Rim3D/SmokeTestSpells*", "game/Plugins/ColonySim/Source/*Spells*", "game/Plugins/ColonySim/Source/*FireSolids*", "game/Plugins/LiveGas/*"], "smokes": ["spells"]},
     {"paths": ["game/Source/Rim3D/Ability*", "game/Source/Rim3D/MindArtData.h", "game/Source/Rim3DEditor/MindArt*", "game/Source/Rim3D/SmokeTestMind*"], "smokes": ["mind", "profile"]},
     {"paths": ["game/Source/Rim3D/*QuestPanel*", "game/Source/Rim3D/OverseerMapSubsystem*", "game/Plugins/ColonySim/Source/*Errands*", "data/defs/QuestTexts/*", "game/Source/Rim3D/QuestTuning*", "game/Plugins/ColonySim/Source/*QuestTuning*", "game/Source/Rim3D/SmokeTestQuests*", "game/Plugins/ColonySim/Source/*Story*"], "smokes": ["quests"]},
     {"paths": ["game/Source/Rim3D/*Execution*", "game/Plugins/ColonySim/Source/*Execution*", "data/defs/Rules/Execution*.json"], "smokes": ["executions"]},

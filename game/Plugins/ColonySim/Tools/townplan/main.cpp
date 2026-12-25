@@ -63,11 +63,12 @@ Ground groundOf(const Json& j, const colony::TownDressPlan& plan, const std::str
         }
     }
     for (const colony::TownDressHouse& h : plan.houses) {
-        const std::string wall = colony::townWallOf(style, h.kind, plan.seed, h.id);
+        const std::string wall = colony::townWallOf(style, h.kind, plan.seed, h.id, h.purpose);
+        const bool open = Json::parse(style, nullptr, false)["purposes"].value(h.purpose, Json::object()).value("open", false);
         const colony::CellRect& r = h.rect;
         for (int y = 0; y < r.sizeY; ++y) {
             for (int x = 0; x < r.sizeX; ++x) {
-                const bool edge = x == 0 || y == 0 || x == r.sizeX - 1 || y == r.sizeY - 1;
+                const bool edge = !open && (x == 0 || y == 0 || x == r.sizeX - 1 || y == r.sizeY - 1);
                 put(r.minX + x, r.minY + y, edge ? '#' : '.', edge ? wall : std::string());
             }
         }
@@ -76,7 +77,7 @@ Ground groundOf(const Json& j, const colony::TownDressPlan& plan, const std::str
         if (h.facing == 'N') dy = r.minY + r.sizeY - 1;
         if (h.facing == 'W') dx = r.minX;
         if (h.facing == 'E') dx = r.minX + r.sizeX - 1;
-        put(dx, dy, '+');
+        if (!open) put(dx, dy, '+');
     }
     return g;
 }
@@ -90,17 +91,17 @@ Json insideOf(const colony::DefDatabase& defs, const Json& j, const colony::Town
     const std::string bed = Json::parse(look, nullptr, false).value("bed", "Bed");
     Json out = Json::array();
     for (const colony::TownSite& s : brain.specFromLayout(j.dump(), seed, why).sites) {
-        if (s.preset.empty() || s.kind == colony::TownSiteKind::Gate) continue;
+        const auto info = brain.rules().presets.find(s.preset);
+        if (s.preset.empty() || s.kind == colony::TownSiteKind::Gate || (info != brain.rules().presets.end() && info->second.open)) continue;
         const char facing = s.facing.empty() ? 'S' : s.facing[0];
         colony::CellPos door{s.x + s.w / 2, s.y + s.h / 2, 0};
         if (facing == 'S') door.y = s.y;
         if (facing == 'N') door.y = s.y + s.h - 1;
         if (facing == 'W') door.x = s.x;
         if (facing == 'E') door.x = s.x + s.w - 1;
-        const auto preset = brain.rules().presets.find(s.preset);
-        const int beds = preset != brain.rules().presets.end() ? preset->second.beds : 0;
+        const int beds = info != brain.rules().presets.end() ? info->second.beds : 0;
         int placed = 0;
-        for (const colony::TownRoomPiece& p : colony::furnishTownRoom(defs, colony::TownRoomAsk{style, colony::townSiteKindName(s.kind), s.plot, seed, colony::CellRect{s.x, s.y, s.w, s.h, 0}, {door}, beds})) {
+        for (const colony::TownRoomPiece& p : colony::furnishTownRoom(defs, colony::TownRoomAsk{style, colony::townSiteKindName(s.kind), s.plot, seed, colony::CellRect{s.x, s.y, s.w, s.h, 0}, {door}, beds, colony::townPurposeOf(s.preset)})) {
             placed += p.thing == bed ? 1 : 0;
             out.push_back({{"thing", p.thing}, {"at", {p.cell.x, p.cell.y}}, {"rot", static_cast<int>(p.rot)}, {"house", s.plot}});
         }
@@ -167,7 +168,7 @@ int main(int argc, char** argv) {
                 if (s.kind == colony::TownSiteKind::Gate) {
                     dress.gate = r;
                 } else if (!s.preset.empty()) {
-                    dress.houses.push_back(colony::TownDressHouse{s.plot, colony::townSiteKindName(s.kind), r, s.facing.empty() ? 'S' : s.facing[0]});
+                    dress.houses.push_back(colony::TownDressHouse{s.plot, colony::townSiteKindName(s.kind), r, s.facing.empty() ? 'S' : s.facing[0], colony::townPurposeOf(s.preset)});
                 }
             }
             const std::string look = colony::townStyleJson(*defs, style);
@@ -194,7 +195,7 @@ int main(int argc, char** argv) {
                     const colony::CellRect& r = h.rect;
                     for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
                         for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
-                            if (g.at(x, y) == '+') doors.push_back({colony::townDoorOf(look, h.kind), x, y, y > r.minY && y < r.minY + r.sizeY - 1});
+                            if (g.at(x, y) == '+') doors.push_back({colony::townDoorOf(look, h.kind, h.purpose), x, y, y > r.minY && y < r.minY + r.sizeY - 1});
                         }
                     }
                 }

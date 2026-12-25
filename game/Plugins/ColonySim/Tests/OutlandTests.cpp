@@ -2,8 +2,11 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Regions.h"
+#include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
@@ -164,6 +167,8 @@ TEST_CASE("outland: a colonist sent out walks past the edge, waits, and comes ba
         out = o != nullptr && o->leg == OutingLeg::Waiting;
     }
     OUTLAND_REQUIRE(out);
+    // What it was doing on the map ended: a doctor sent out held its patient still for hours.
+    CHECK(sim.things().registry().get<Worker>(pawn).job.type == JobType::None);
     const Position& pos = sim.things().registry().get<Position>(pawn);
     CHECK(OutlandSystem::offMap(sim.map(), pos.x, pos.y));
     CHECK(std::hypot(pos.x - tx, pos.y - ty) < 1.5f);
@@ -257,6 +262,131 @@ TEST_CASE("outland: a colonist left out there walks home by itself, and a hungry
     OUTLAND_REQUIRE(o != nullptr);
     CHECK(o->leg == OutingLeg::Home);
     CHECK(o->byItself);
+}
+
+// Soak, home map 500 seed 515 day 2: a colonist sent out had a breakdown there, stood still for ten hours and died of an infection.
+TEST_CASE("outland: a colonist who has a mental break out there walks home first and has it there") {
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    float tx = 0.0f;
+    float ty = 0.0f;
+    OUTLAND_REQUIRE(outlandOpenPoint(sim, 12.0f, tx, ty));
+    sim.submit(OutingCommand{pawn, tx, ty});
+    const entt::registry& reg = sim.things().registry();
+    bool waiting = false;
+    for (int i = 0; i < 9000 && !waiting; ++i) {
+        sim.step();
+        const Outing* o = reg.try_get<Outing>(pawn);
+        waiting = o != nullptr && o->leg == OutingLeg::Waiting;
+    }
+    OUTLAND_REQUIRE(waiting);
+    sim.submit(StartMentalBreakCommand{pawn, "WanderSad"});
+    sim.step();
+    OUTLAND_REQUIRE(reg.all_of<MentalBreaker>(pawn));
+    OUTLAND_REQUIRE(reg.get<MentalBreaker>(pawn).active);
+    bool home = false;
+    for (int i = 0; i < 4000 && !home; ++i) {
+        sim.step();
+        const Position& p = reg.get<Position>(pawn);
+        home = !OutlandSystem::offMap(sim.map(), p.x, p.y);
+    }
+    CHECK(home);
+    CHECK(reg.get<MentalBreaker>(pawn).active);
+    // On the map the break has it again: it wanders and stays there.
+    sim.stepMany(300);
+    const Position& p = reg.get<Position>(pawn);
+    CHECK_FALSE(OutlandSystem::offMap(sim.map(), p.x, p.y));
+    CHECK_FALSE(reg.all_of<Outing>(pawn));
+}
+
+TEST_CASE("outland: somebody set down right against a tree out there gets away from it and comes home") {
+    // One stood 11 cm from a trunk, 2 m from home, until it starved (soak, jungle 384 seed 603 day 4).
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    // A tree a few metres out, with open ground about it.
+    const Map& map = sim.map();
+    CellPos tree{-1, -1, 0};
+    for (int y = -3; y >= -9 && tree.x < 0; --y) {
+        for (int x = 20; x < map.width() - 20 && tree.x < 0; ++x) {
+            bool alone = !map.outsideOpen(x, y);
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    alone = alone && ((dx == 0 && dy == 0) || map.outsideOpen(x + dx, y + dy));
+                }
+            }
+            if (alone) {
+                tree = CellPos{x, y, 0};
+            }
+        }
+    }
+    OUTLAND_REQUIRE(tree.x >= 0);
+    const float x = static_cast<float>(tree.x);
+    const float y = static_cast<float>(tree.y);
+    const Position spots[] = {{x - 0.1f, y + 0.3f, 0}, {x + 1.1f, y + 0.3f, 0}, {x + 0.5f, y - 0.1f, 0}, {x + 0.5f, y + 1.1f, 0}, {x + 0.5f, y + 0.5f, 0}};
+    for (const Position& spot : spots) {
+        CAPTURE(spot.x - x);
+        CAPTURE(spot.y - y);
+        sim.things().registry().get<Position>(pawn) = spot;
+        bool home = false;
+        for (int i = 0; i < 2000 && !home; ++i) {
+            sim.step();
+            const Position& p = sim.things().registry().get<Position>(pawn);
+            home = !OutlandSystem::offMap(map, p.x, p.y) && !sim.things().registry().all_of<Outing>(pawn);
+        }
+        CHECK(home);
+    }
+}
+
+TEST_CASE("outland: walking home past a corner of rock goes round it, at a walk") {
+    // Two systems moved whoever was out there: it went at twice its pace, and coasted into the rock for good (soak, jungle 384 seed 604).
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    Map& map = const_cast<Map&>(sim.map());
+    const int w = map.width();
+    // The whole north side is rock, so the way in is round one of the corners.
+    for (int y = 0; y < 12; ++y) {
+        for (int x = 0; x < w; ++x) {
+            map.setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+        }
+    }
+    entt::registry& reg = sim.things().registry();
+    int tried = 0;
+    for (const int fromCorner : {3, 6, 9, 12, 15}) {
+        for (const bool east : {false, true}) {
+            const int x = east ? w - 1 - fromCorner : fromCorner;
+            if (!map.outsideOpen(x, -2)) {
+                continue;
+            }
+            CAPTURE(x);
+            ++tried;
+            reg.get<Position>(pawn) = Position{static_cast<float>(x) + 0.5f, -1.5f, 0};
+            bool home = false;
+            bool inRock = false;
+            float fastest = 0.0f;
+            for (int i = 0; i < 3000 && !home; ++i) {
+                const Position before = reg.get<Position>(pawn);
+                sim.step();
+                const Position& p = reg.get<Position>(pawn);
+                const CellPos c{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
+                const bool out = OutlandSystem::offMap(map, p.x, p.y);
+                inRock = inRock || (!out && !map.walkable(c));
+                if (out) {
+                    fastest = std::max(fastest, std::hypot(p.x - before.x, p.y - before.y));
+                }
+                home = !out && !reg.all_of<Outing>(pawn);
+            }
+            CHECK(home);
+            CHECK_FALSE(inRock);
+            CHECK(fastest <= reg.get<Mover>(pawn).metresPerStep * 1.05f);
+        }
+    }
+    CHECK(tried > 0);
 }
 
 TEST_CASE("outland: the player's colonist walks across the edge, and a save with it out there loads") {
@@ -469,4 +599,103 @@ TEST_CASE("outland: a save while a caravan walks out past the edge loads to the 
     loaded.sim->stepMany(300);
     sim.stepMany(300);
     CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
+// Soak, jungle 400 seed 1029 day 1: a colonist walked home into five open cells at the map's edge with rock all round, and starved there.
+TEST_CASE("outland: nobody walks home into a pocket in the rock at the edge, and a hungry one in it goes out and round") {
+    for (const bool inside : {false, true}) {
+        CAPTURE(inside);
+        Sim sim(outlandSettings(), outlandDefs());
+        sim.stepMany(5);
+        const Entity pawn = outlandColonist(sim);
+        OUTLAND_REQUIRE(pawn != kNoEntity);
+        float tx = 0.0f;
+        float ty = 0.0f;
+        OUTLAND_REQUIRE(outlandOpenPoint(sim, 6.0f, tx, ty));
+        const int row = static_cast<int>(ty);
+        for (int y = row - 3; y <= row + 3; ++y) {
+            for (int x = 0; x < 4; ++x) {
+                if (x == 3 || y == row - 3 || y == row + 3) {
+                    sim.editMap().setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+                }
+            }
+        }
+        Entity other = kNoEntity;
+        for (const auto [e, c, pos] : sim.things().registry().view<const Colonist, const Position>().each()) {
+            other = e != pawn ? e : other;
+        }
+        OUTLAND_REQUIRE(other != kNoEntity);
+        const auto reachesTheRest = [&] {
+            const Position& a = sim.things().registry().get<Position>(pawn);
+            return !OutlandSystem::offMap(sim.map(), a.x, a.y) && sim.editMap().regions().canReach(cellOf(a), cellOf(sim.things().registry().get<Position>(other)));
+        };
+        Position& pos = sim.things().registry().get<Position>(pawn);
+        pos.x = inside ? 1.5f : tx;
+        pos.y = ty;
+        if (inside) {
+            CHECK_FALSE(reachesTheRest());
+            sim.things().registry().get<Needs>(pawn).food = 0.05f;
+        }
+        bool home = false;
+        for (int i = 0; i < 6000 && !home; ++i) {
+            sim.step();
+            home = reachesTheRest() && !sim.things().registry().all_of<Outing>(pawn);
+        }
+        CHECK(home);
+    }
+}
+
+TEST_CASE("outland: somebody sent past a side that is all rock leaves by another side and goes round, not back over the map") {
+    // From the edge cell it went in a straight line to where it was sent, right back across the map, and stood before the rock there until
+    // it starved (soak, tundra 300 seed 1159 day 2).
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    float wx = 0.0f;
+    float wy = 0.0f;
+    OUTLAND_REQUIRE(outlandOpenPoint(sim, 6.0f, wx, wy));
+    const int row = static_cast<int>(wy);
+    const int w = sim.map().width();
+    // Rock along the north, the east and the south, and in the west as far as the open row.
+    for (int y = 0; y < w; ++y) {
+        for (int x = 0; x < w; ++x) {
+            if (y < 12 || y >= w - 2 || x >= w - 2 || (y < row && x < 40)) {
+                sim.editMap().setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+            }
+        }
+    }
+    float tx = 0.0f;
+    const float ty = -9.5f;
+    for (int x = 200; x < 250 && tx <= 0.0f; ++x) {
+        tx = swimmerFitsAt(sim.map(), static_cast<float>(x) + 0.5f, ty, kPawnRadius, 0) ? static_cast<float>(x) + 0.5f : 0.0f;
+    }
+    OUTLAND_REQUIRE(tx > 0.0f);
+    entt::registry& reg = sim.things().registry();
+    reg.get<Position>(pawn) = Position{5.5f, wy, 0};
+    reg.get<Needs>(pawn).food = 1.0f;
+    reg.get<Needs>(pawn).rest = 1.0f;
+    const uint64_t id = sim.submit(OutingCommand{pawn, tx, ty});
+    sim.step();
+    OUTLAND_REQUIRE(!outlandFailed(sim, id));
+    bool there = false;
+    bool deep = false;  // back over the map
+    for (int i = 0; i < 8000 && !there; ++i) {
+        sim.step();
+        const Position& p = reg.get<Position>(pawn);
+        const bool off = OutlandSystem::offMap(sim.map(), p.x, p.y);
+        deep = deep || (!off && p.x > 20.0f);
+        there = off && std::hypot(p.x - tx, p.y - ty) < 3.0f;
+    }
+    CHECK(there);
+    CHECK_FALSE(deep);
+
+    // Starving on the way out it turns round, wherever it is.
+    sim.submit(OutingCommand{pawn, wx, wy});
+    sim.stepMany(200);
+    reg.get<Needs>(pawn).food = 0.0f;
+    sim.step();
+    const Outing* o = reg.try_get<Outing>(pawn);
+    OUTLAND_REQUIRE(o != nullptr);
+    CHECK(o->leg == OutingLeg::Home);
 }

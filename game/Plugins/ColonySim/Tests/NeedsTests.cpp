@@ -395,6 +395,8 @@ TEST_CASE("Needs: a dead colonist's bed is free for the next one, and a game wit
     CHECK(loaded.sim != nullptr);
     if (loaded.sim != nullptr) {
         CHECK(loaded.sim->things().registry().get<Bed>(bed).owners.empty());
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+        CHECK(saveSim(*loaded.sim) == saveSim(sim));
     }
 }
 

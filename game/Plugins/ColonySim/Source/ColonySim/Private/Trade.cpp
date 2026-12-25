@@ -13,6 +13,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
@@ -487,7 +488,9 @@ void TradeSystem::calm(Visit& visit) {
     }
     if (visit.kind == VisitKind::Settlement) {
         visit.phase = VisitPhase::Staying;
-        visit.nextWander = now();
+        if (visit.nextWander != std::numeric_limits<int64_t>::max()) {  // a town's people go by their town (townControl)
+            visit.nextWander = now();
+        }
     } else if (visit.kind == VisitKind::Convoy) {
         visit.phase = VisitPhase::Staying;  // and on its way again
     } else {
@@ -837,12 +840,14 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
     std::string ignored;
     ColonistGenOptions options;
     options.traitPoints = traitPoints_;
+    const std::string lineage = troopLineage(defs_, visit.faction, kind.def);
+    options.women = womenOnlyLineage(defs_, lineage);
     if (!generateColonist(defs_, base, false, person, ignored, options)) {
         things_.destroy(pawn);
         return false;
     }
     if (looks_) {
-        looks_(pawn, base, person.female);
+        looks_(pawn, base, person.female, lineage);
     }
     const TroopSpec troops = readTroops(defs_.find("Factions", visit.faction), kind.def);
     const bool soldier = troops.any() && (role == VisitorRole::Guard || defending);
@@ -944,7 +949,7 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
         return false;
     }
     if (relation(faction) == Relation::Hostile) {
-        error = "the " + factionDef->label() + " are hostile to the colony";
+        error = (factionDef->label().rfind("the ", 0) == 0 ? "" : "the ") + factionDef->label() + " are hostile to the colony";
         return false;
     }
     if (factionDef->flag("neverHostile") && goodwill(faction) <= rules_.shunsAtOrBelow) {
@@ -2432,6 +2437,16 @@ void TradeSystem::forget(Entity thing) {
     for (Visit& visit : state_.visits) {
         visit.members.erase(std::remove(visit.members.begin(), visit.members.end(), thing), visit.members.end());
         if (visit.trader == thing) {
+            visit.trader = kNoEntity;
+        }
+    }
+}
+
+void TradeSystem::dropGone() {
+    const entt::registry& reg = things_.registry();
+    for (Visit& visit : state_.visits) {
+        std::erase_if(visit.members, [&](Entity m) { return !reg.valid(m); });
+        if (visit.trader != kNoEntity && !reg.valid(visit.trader)) {
             visit.trader = kNoEntity;
         }
     }

@@ -127,6 +127,9 @@ class PrisonerSystem;
 class TradeSystem;
 class TownBrain;
 class TownChildren;
+class TownLife;
+struct Town;
+struct TownLost;
 class ArenaSystem;
 class LandingSystem;
 class StarPortSystem;
@@ -146,6 +149,7 @@ class RidingSystem;
 class ThrowSystem;
 class FlungSystem;
 class AbilitySystem;
+class SpellSystem;
 class Economy;
 class ConvoySystem;
 struct ConvoyView;
@@ -787,6 +791,8 @@ public:
     // Riding animals and ground vehicles (docs/design/riding.md).
     AbilitySystem& abilities() { return *abilities_; }
     const AbilitySystem& abilities() const { return *abilities_; }
+    SpellSystem& spells() { return *spells_; }
+    const SpellSystem& spells() const { return *spells_; }
     FlungSystem& flung() { return *flung_; }
     const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
@@ -919,6 +925,13 @@ public:
     // The town brain; null until a town is stamped (a colony game has none).
     TownBrain* towns() { return towns_.get(); }
     const TownBrain* towns() const { return towns_.get(); }
+    TownLife& townLife() { return *townLife_; }
+    const TownLife& townLife() const { return *townLife_; }
+    bool townsAsleep() const;  // every town here goes on as numbers alone
+    // The colony's sim steps another map with these (OtherMaps.cpp): one step of a map whose towns are asleep (false: they
+    // are not, step it as ever), and their waking, before anybody of the colony comes.
+    bool stepAsleep(bool tick);
+    void wakeTowns();
 
     // Places to explore (Sites.h, docs/design/explore-sites.md): those on this map.
     SiteSystem& sites() { return *sites_; }
@@ -928,7 +941,7 @@ public:
     // `source` is none); returns how many.
     bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
                      float& t, bool shell = false);
-    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction);
+    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction, bool quiet = false);
     ClusterSystem& clusters() { return *clusters_; }
     const ClusterSystem& clusters() const { return *clusters_; }
     // A quest asks for one, on the colony's sim: on the home map it is built at once, on another tile when that tile's map
@@ -1081,6 +1094,20 @@ private:
     void townOffer(uint32_t town);  // the trader's stock and silver set from the town's spare goods (T5)
     void townAreas();
     void townsAfterLoad();  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
+    // SimTownLife.cpp: what makes a town worth watching, its repairs, and how it goes on while nobody is there.
+    void wireTownLife(uint64_t seed);
+    void townLoses(Entity thing);                      // one of its things is about to be destroyed
+    void townHasBuilt(Entity building);                // its builders put one back
+    void townRebuild(Town& t);                         // plans what was lost again, as far as goods and builders go
+    void townBuys(Town& t);                            // goods for the repairs, from passing merchants, once a day
+    bool townPutUp(Town& t, const TownLost& lost);     // at once, as if it had been built while nobody looked
+    void townLooksOut(Town& t);                        // an enemy town sees the colony coming
+    void townsHurt(size_t firstEvent);                 // a hostile town's person was hurt: the alarm
+    bool townUnaware(uint32_t visit) const;            // an enemy town that hasn't seen the colony yet (Assault.cpp)
+    void townPlacePeople(Town& t);                     // everyone where the hour's plan has them
+    void townSleeps(Town& t);
+    void townWakes(Town& t);
+    void townWatchEmpty(Town& t);                      // nobody of the colony here for a while: it goes to sleep
     void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`
     void clearForTown(const std::string& layoutText, CellPos origin);  // the ground of a styled town
     void townHoldPoints(uint32_t town);  // its gate, towers and hall for the defenders' commander (Assault.cpp)
@@ -1181,6 +1208,9 @@ private:
     void applyAbilityCommand(const AbilityCommand& command, uint64_t id);
     bool devGrant(Entity pawn, const std::string& key, bool on, std::string& why);
     void writeAbilities(Snapshot& out) const;
+    // SimSpells.cpp: fireball and thunderbolt, and what people can see coming (abilities.md).
+    void setUpSpells();
+    void writeSpells(Snapshot& out) const;
     void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
@@ -1365,6 +1395,7 @@ private:
     std::unique_ptr<Economy> economy_;           // null on other maps and without a world
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
+    std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map
     std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
@@ -1374,6 +1405,7 @@ private:
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
+    std::unique_ptr<SpellSystem> spells_;        // after abilities_ and fire_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;

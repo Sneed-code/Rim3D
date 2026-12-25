@@ -50,6 +50,7 @@ constexpr float kConvoyOutM = 0.1f;          // metres a step the column goes on
 constexpr float kConvoyEdgeM = 3.0f;         // this near the edge of the map somebody is off it
 constexpr float kConvoyGangM = 55.0f;        // robbers this near: the guards see them
 constexpr int64_t kConvoyQuiet = 300;        // seconds without a fight: it is over
+constexpr int kConvoyGangBeaten = 1000;       // gangSize once they have been beaten off: whoever of them gets up again runs
 constexpr int64_t kConvoyLostStays = kSecondsPerDay;
 
 float convoyDist(float ax, float ay, float bx, float by) { return std::sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
@@ -1132,6 +1133,12 @@ void ConvoySystem::lookForTrains() {
             continue;
         }
         const EconomyFreight* load = loadFor(p.line, p.outward);
+        if (load == nullptr && p.standing) {  // at either end of its line it stands facing the way it came, and loads for the way back
+            const std::vector<int>& line = world_->railLines()[static_cast<size_t>(p.line)];
+            if (tile_ == line.front() || tile_ == line.back()) {
+                load = loadFor(p.line, !p.outward);
+            }
+        }
         if (load == nullptr) {
             continue;
         }
@@ -1610,7 +1617,13 @@ void ConvoySystem::comeAsGang(Convoy& c) {
         return;
     }
     const int help = colonyNear(x, y, 60.0f);
-    const int size = std::clamp(static_cast<int>(std::lround(rules_.gangPerGuard * static_cast<float>(std::max(1, able(c))) + 0.6f * static_cast<float>(help))), 2, rules_.gangMost);
+    // Enough to beat the convoy's guards, but no more than an ordinary raid would bring now (docs/design/difficulty.md), as they fight
+    // whoever of the colony they meet: on day 3 six of them ran over a camp of six (simrun_visit).
+    const int guards = std::max(1, able(c));
+    const RaidSystem::Threat threat = raids_.threat(false);
+    const int fair = static_cast<int>(std::lround(threat.difficulty / std::max(1.0f, threat.base)));
+    const int wanted = static_cast<int>(std::lround(rules_.gangPerGuard * static_cast<float>(guards) + 0.6f * static_cast<float>(help)));
+    const int size = std::clamp(std::min(wanted, fair), 2, rules_.gangMost);
     float total = 0.0f;
     for (size_t i = 0; i < def.count("pawnKinds"); ++i) {
         total += static_cast<float>(def.number(("pawnKinds." + std::to_string(i) + ".weight").c_str(), 1.0));
@@ -1782,6 +1795,7 @@ void ConvoySystem::fight(Convoy& c) {
             hurtFeelings(c, rules_.helpGoodwill, rules_.helpGoodwill * 0.5f, "you kept robbers off their goods");
         }
         tell(c, helped ? "saved" : "heldAlone", 1.0f);
+        c.gangSize = kConvoyGangBeaten;
     }
     trade_.convoyArms(c.visit, false);
     c.phase = c.way == ConvoyWay::Train ? ConvoyPhase::Halted : ConvoyPhase::Rolling;
@@ -2252,7 +2266,8 @@ void ConvoySystem::think(Convoy& c) {
 
 // Whether there is nothing of it left to do here.
 bool ConvoySystem::finished(Convoy& c) {
-    if (!c.gang.empty()) {
+    // Robbers on their feet hold it, not one lying there knocked out (the goods waited hours for that one).
+    if (std::any_of(c.gang.begin(), c.gang.end(), [this](Entity e) { return things_.spawned(e) && !health_.incapacitated(e); })) {
         return false;
     }
     if (c.phase == ConvoyPhase::Lost) {
@@ -2334,6 +2349,13 @@ void ConvoySystem::step() {
         if (over && c.gang.empty()) {
             state_.convoys.erase(state_.convoys.begin() + static_cast<std::ptrdiff_t>(i));
         } else {
+            if (over && c.phase != ConvoyPhase::Lost) {
+                // Gone on, but robbers still lie here: kept with nothing in it, so that they run when they get up.
+                c.phase = ConvoyPhase::Lost;
+                c.spoils.clear();
+                c.lootSince = 0;
+                c.quietSince = t;
+            }
             ++i;
         }
     }

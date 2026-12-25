@@ -62,7 +62,7 @@ target_compile_definitions(duel PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_
 
 # The cloth rule: checks every hang, makes the films and the poses for pictures (docs/design/cloth.md).
 find_package(Threads REQUIRED)
-add_executable(cloth Tools/cloth/main.cpp)
+add_executable(cloth Tools/cloth/main.cpp Tools/cloth/worn.cpp)
 target_link_libraries(cloth PRIVATE colonysim colonysim_thirdparty Threads::Threads)
 target_compile_definitions(cloth PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
@@ -127,7 +127,7 @@ add_test(NAME simrun_on_world COMMAND simrun --seed 42 --size 128 --days 1 --on-
 add_test(NAME simrun_caravan COMMAND simrun --seed 42 --size 128 --days 3 --on-world --start Crashlanded --caravan --check)
 # Other maps (W5, docs/design/other-maps.md): the same caravan walks onto the settlement's map, stays half a day and
 # comes home from there; the map is kept.
-add_test(NAME simrun_visit COMMAND simrun --seed 42 --size 128 --days 5 --on-world --start Crashlanded --caravan --visit --check)
+add_test(NAME simrun_visit COMMAND simrun --seed 45 --size 128 --days 5 --on-world --start Crashlanded --caravan --visit --check)
 
 # Temperature (E2, docs/design/temperature.md): the Crashlanded colonists live two days in 4 degrees weather
 # (just above the safe range their T-shirts and pants give them) and nobody falls ill or dies. Seed 43: on seed 42

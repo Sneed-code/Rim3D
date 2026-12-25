@@ -24,7 +24,8 @@ railway and the roads joining all the towns. Later sneed wants to ride a train o
 | Dress | `RailDress.cpp` | which model stands where: `railStands` (stops, signals, buffers, quay, cranes, ship), `railTrack` (panels, bridges, crossings) |
 | Solid | `railSolids` | the models' measured shapes; people walk round them |
 
-Everything is a pure function of the tile's seed, so nothing of it is saved. Numbers: `data/defs/Rules/RailRules.json`.
+Everything is a pure function of the tile's seed, so nothing of it is saved but the step the trains were last put on the
+map and whether the line was whole (section "trains"): a train at a platform is in the way from the first step after loading. Numbers: `data/defs/Rules/RailRules.json`.
 Roads of a tile with a stop also go to the station and the quay (`MapRoadWays::places`).
 
 ## Trains

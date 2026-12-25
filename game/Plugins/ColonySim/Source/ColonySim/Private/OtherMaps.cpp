@@ -104,6 +104,9 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
             map = &m;
         }
     }
+    if (map != nullptr) {
+        map->sim->wakeTowns();  // somebody is about to come: it is acted out again
+    }
     if (map == nullptr) {
         // The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
         const OtherMapRules rules = OtherMapRules::read(*defs_);
@@ -326,6 +329,9 @@ bool Sim::formOnMap(int tile, const std::vector<Entity>& pawns, const std::vecto
 void Sim::stepOtherMaps() {
     dropDevMaps();
     for (OtherMap& m : otherMaps_) {
+        if (m.sim->stepAsleep(time_.tick)) {
+            continue;  // a town nobody of the colony is at goes on as numbers alone (SimTownLife.cpp)
+        }
         m.sim->stepOnce(false, time_.tick ? 1 : 0);  // the colony's calendar: both maps keep the same time
         noteAssaults(m);  // how an attack on a settlement there goes; a taken one is razed (assault.md)
         std::vector<int> departed;

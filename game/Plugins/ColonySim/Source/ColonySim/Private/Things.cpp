@@ -19,6 +19,7 @@
 #include "ColonySim/Oil.h"
 #include "ColonySim/Pools.h"
 #include "ColonySim/Power.h"
+#include "ColonySim/Towns.h"
 
 #include <algorithm>
 #include <iterator>
@@ -317,9 +318,9 @@ bool buildingFitsCell(const Map& map, const Def& d, CellPos c) {
         return map.bridgeable(c, bridge != BridgeKind::Light, bridge == BridgeKind::Ancient);
     }
     if (c.level > 0 && map.terrain(c) == Terrain::Air && d.flag("building.holdsRoof") && d.has("visual.link")) {
-        // A wall's upper storey stands on the wall under it (Construction::stackedWall).
+        // A wall's upper storey stands on the wall under it (Construction::stackedWall), or on the door put in that wall.
         const CellPos under{c.x, c.y, c.level - 1};
-        return map.buildingAt(under) != kNoEntity && map.passage(under) == Passage::Blocked;
+        return map.buildingAt(under) != kNoEntity && map.passage(under) != Passage::Open;
     }
     return map.groundBuildable(c, d.flag("building.onFlowingWater"));
 }
@@ -616,6 +617,9 @@ void Things::destroy(Entity thing) {
                 destroy(item);
             }
         }
+    }
+    if (townsLoss_ && registry_.all_of<TownOwned>(thing)) {
+        townsLoss_(thing);
     }
     despawn(thing);
     report(EventType::ThingDestroyed, thing);

@@ -11,6 +11,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Spells.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
@@ -209,6 +210,7 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
             }
             break;
         case AbilityAction::Aim:
+            spells_->aim(c.pawn, c.aimX, c.aimY, c.aimZ, c.open, c.target);
             abilities_->aim(c.pawn, c.x, c.y, c.z, c.aimX, c.aimY, c.aimZ, c.open, c.target);
             break;
         case AbilityAction::Throw:
@@ -220,6 +222,19 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
             break;
         case AbilityAction::Drop:
             abilities_->letGo(c.pawn, "drop");
+            break;
+        case AbilityAction::Cast:
+            ok = spells_->cast(c.pawn, c.key, c.aimX, c.aimY, c.aimZ, c.open, c.target, why);
+            break;
+        case AbilityAction::Release:
+            spells_->aim(c.pawn, c.aimX, c.aimY, c.aimZ, c.open, c.target);
+            ok = spells_->release(c.pawn, why);
+            break;
+        case AbilityAction::PutOut:
+            spells_->putOut(c.pawn);
+            break;
+        case AbilityAction::Drag:
+            abilities_->drag(c.pawn, c.open, c.x, c.y, c.z);
             break;
     }
     if (!ok) {
@@ -325,6 +340,9 @@ void Sim::writeAbilities(Snapshot& out) const {
         view.vx = g.vx;
         view.vy = g.vy;
         view.vz = g.vz;
+        view.drag = g.drag;
+        view.placed = g.placed;
+        view.dragSpeed = abilities_->dragSpeedOf(*a, g.kg);
         view.throwSpeed = abilities_->throwSpeedOf(*a, g.kg);
         out.grips.push_back(view);
     }

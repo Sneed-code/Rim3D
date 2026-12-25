@@ -770,6 +770,29 @@ void Map::clearDeck(CellPos c) {
     cover_->markDirty(c);
 }
 
+std::vector<std::pair<int, float>> Map::decks() const {
+    std::vector<std::pair<int, float>> out;
+    for (size_t i = 0; i < deck_.size(); ++i) {
+        if (!std::isnan(deck_[i])) {
+            out.emplace_back(static_cast<int>(i), deck_[i]);
+        }
+    }
+    return out;
+}
+
+bool Map::restoreDeck(int cell, float metres) {
+    if (cell < 0 || cell >= width_ * height_) {
+        return false;
+    }
+    const CellPos c = cellAt(cell);
+    if (hasDeck(c)) {  // its bridge may be left out of the load (a def that is gone)
+        deck_[static_cast<size_t>(cell)] = metres;
+        noteTerrain(c);
+        cover_->markDirty(c);
+    }
+    return true;
+}
+
 void Map::setPool(CellPos c, const PoolFloor& pool) {
     if (!onGround(c) || (hasPool(c) && poolFloor(c) == pool)) {
         return;

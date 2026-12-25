@@ -29,6 +29,8 @@ constexpr float kMindChest = 1.25f;     // metres: where a person's reach is mea
 constexpr float kMindEyes = 1.6f;
 constexpr float kMindRate = 7.0f;       // how briskly it follows the aim (radians a second of a spring)...
 constexpr float kMindDamp = 0.8f;       // ...that just doesn't swing past
+constexpr float kMindLed = 7.0f;        // dragged: how briskly it takes up the hand's speed
+constexpr float kMindClose = 1.1f;      // ...and how near its rim may come to whoever holds it, metres
 constexpr float kMindCeiling = 2.9f;
 constexpr int kMindPathSteps = 400;
 constexpr float kMindLower = 1.5f;      // metres a second it is set down at
@@ -53,6 +55,8 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
         a.label = def.text("label", a.defName);
         a.description = def.text("description");
         a.slot = static_cast<int>(def.number("slot", 0.0));
+        const std::string kind = def.text("kind");
+        a.kind = kind == "Fireball" ? AbilityKind::Fireball : kind == "Thunderbolt" ? AbilityKind::Thunderbolt : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
         num("psy", a.psy);
         num("cooldown", a.cooldown);
@@ -67,6 +71,8 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
         num("farthest", a.farthest);
         num("force", a.force);
         num("carrySpeed", a.carrySpeed);
+        num("dragKgSpeed", a.dragKgSpeed);
+        num("dragTop", a.dragTop);
         num("breakBlow", a.breakBlow);
         a.strainLight = std::max(1, static_cast<int>(def.number("strainLight", a.strainLight)));
         a.strainHeavy = std::max(1, static_cast<int>(def.number("strainHeavy", a.strainHeavy)));
@@ -204,6 +210,8 @@ float AbilitySystem::throwSpeedOf(const AbilityDef& a, float kg) const {
     return std::min(a.topSpeed, a.throwSpeed * std::sqrt(a.lightKg / std::max(0.05f, kg)));
 }
 
+float AbilitySystem::dragSpeedOf(const AbilityDef& a, float kg) const { return std::min(a.dragTop, a.dragKgSpeed / std::max(1.0f, kg)); }
+
 float AbilitySystem::hitPoints(Entity pawn) const {
     const size_t parts = health_.bodyParts(things_.registry().get<Thing>(pawn).def).size();
     float sum = 0.0f;
@@ -294,21 +302,8 @@ bool AbilitySystem::canGrab(Entity caster, const AbilityDef& a, Entity what, flo
 bool AbilitySystem::grab(Entity caster, const std::string& ability, Entity what, std::string& why) {
     entt::registry& reg = things_.registry();
     const AbilityDef* a = find(ability);
-    if (a == nullptr || !knows(caster, ability)) {
-        why = "they don't know that ability";
-        return false;
-    }
-    AbilityState& s = states_.at(caster);
-    if (gripOf(caster) != nullptr) {
-        why = "they are holding something already";
-        return false;
-    }
-    if (!noWait && s.known.at(ability) > 0) {
-        why = "not yet";
-        return false;
-    }
-    if (!freePsy && s.psy < a->psy) {
-        why = "not enough psy";
+    if (a == nullptr || a->kind != AbilityKind::Telekinesis || !ready(caster, *a, why)) {
+        why = why.empty() ? "they don't know that ability" : why;
         return false;
     }
     MindGrip g;
@@ -350,9 +345,8 @@ bool AbilitySystem::grab(Entity caster, const std::string& ability, Entity what,
     g.holdMost = std::max(1, static_cast<int>(std::lround(holdSeconds(*a, g.kg) * kMindSteps)));
     g.holdLeft = g.holdMost;
     g.health = hitPoints(caster);
-    if (!freePsy) {
-        s.psy -= a->psy;
-    }
+    pay(caster, *a);
+    combat_.needHands(caster);  // the weapon goes away for it
     grips_.insert(std::lower_bound(grips_.begin(), grips_.end(), caster, [](const MindGrip& x, Entity e) { return x.caster < e; }), g);
     tell(g, "strain", 0.0f);
     return true;
@@ -372,7 +366,7 @@ void AbilitySystem::aim(Entity caster, float wx, float wy, float wz, float ax, f
         float dy = wy - at.y;
         float dz = wz - cz;
         const float d = mindLen(dx, dy, dz);
-        if (a != nullptr && d > 1.0e-3f) {
+        if (a != nullptr && d > 1.0e-3f && !g.drag && !g.placed) {
             const float to = std::clamp(d, a->nearest, a->farthest);
             g.wantX = at.x + dx / d * to;
             g.wantY = at.y + dy / d * to;
@@ -383,6 +377,25 @@ void AbilitySystem::aim(Entity caster, float wx, float wy, float wz, float ax, f
         g.aimZ = az;
         g.open = open;
         g.lock = lock != g.what && lock != caster ? lock : kNoEntity;
+    }
+}
+
+void AbilitySystem::drag(Entity caster, bool on, float dx, float dy, float dz) {
+    for (MindGrip& g : grips_) {
+        if (g.caster != caster || g.phase == GripPhase::Lower || g.phase == GripPhase::Wind || !std::isfinite(dx + dy + dz)) {
+            continue;
+        }
+        const float over = std::max(1.0f, mindLen(dx, dy, dz));
+        if (g.drag != on) {
+            tell(g, on ? "drag" : "place", 0.0f);
+        }
+        if (!on && g.drag) {
+            g.placed = true;
+        }
+        g.drag = on;
+        g.dragX = on ? dx / over : 0.0f;
+        g.dragY = on ? dy / over : 0.0f;
+        g.dragZ = on ? dz / over : 0.0f;
     }
 }
 
@@ -415,6 +428,7 @@ void AbilitySystem::setDown(Entity caster) {
             return;
         }
         g.phase = GripPhase::Lower;
+        g.drag = false;
         g.step = 0;
         g.wantX = g.x;
         g.wantY = g.y;
@@ -437,13 +451,8 @@ void AbilitySystem::end(MindGrip g, float vx, float vy, float vz, const char* wh
     entt::registry& reg = things_.registry();
     grips_.erase(std::remove_if(grips_.begin(), grips_.end(), [&](const MindGrip& o) { return o.caster == g.caster; }), grips_.end());
     tell(g, what, mindLen(vx, vy, vz));
-    if (const auto s = states_.find(g.caster); s != states_.end()) {
-        const AbilityDef* a = find(g.ability);
-        const auto known = s->second.known.find(g.ability);
-        if (a != nullptr && known != s->second.known.end() && !noWait) {
-            known->second = static_cast<int>(std::lround(a->cooldown * kMindSteps));
-            s->second.cooldownFrom[g.ability] = known->second;
-        }
+    if (const AbilityDef* a = find(g.ability)) {
+        rest(g.caster, *a);
     }
     if (g.phase == GripPhase::Strain || !reg.valid(g.what)) {
         return;  // it never left the ground
@@ -470,22 +479,65 @@ void AbilitySystem::end(MindGrip g, float vx, float vy, float vz, const char* wh
 }
 
 bool AbilitySystem::concentrates(MindGrip& g, const char*& why) const {
-    const entt::registry& reg = things_.registry();
-    const Entity c = g.caster;
-    if (!reg.valid(c) || !reg.all_of<Position, Health>(c) || !things_.spawned(c) || reg.get<Health>(c).dead || health_.incapacitated(c) ||
-        reg.any_of<Stunned, KnockedDown, Thrown, Held>(c) || combat_.staggeredFor(c) > 0) {
-        why = "broken";
-        return false;
-    }
     const AbilityDef* a = find(g.ability);
-    const float health = hitPoints(c);
-    const float lost = g.health - health;
-    g.health = health;
-    if (a == nullptr || (a->breakBlow > 0.0f && lost >= a->breakBlow)) {
+    if (a == nullptr || !composed(g.caster, a->breakBlow, g.health)) {
         why = "broken";
         return false;
     }
     return true;
+}
+
+bool AbilitySystem::composed(Entity c, float breakBlow, float& health) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(c) || !reg.all_of<Position, Health>(c) || !things_.spawned(c) || reg.get<Health>(c).dead || health_.incapacitated(c) ||
+        reg.any_of<Stunned, KnockedDown, Thrown, Held>(c) || combat_.staggeredFor(c) > 0) {
+        return false;
+    }
+    const float was = health;
+    health = hitPoints(c);
+    return breakBlow <= 0.0f || was - health < breakBlow;
+}
+
+bool AbilitySystem::ready(Entity pawn, const AbilityDef& a, std::string& why) const {
+    const AbilityState* s = state(pawn);
+    const auto known = s != nullptr ? s->known.find(a.defName) : std::map<std::string, int>::const_iterator{};
+    if (s == nullptr || known == s->known.end()) {
+        why = "they don't know that ability";
+    } else if (gripOf(pawn) != nullptr) {
+        why = "they are holding something already";
+    } else if (busy_ && busy_(pawn)) {
+        why = "they are casting already";
+    } else if (!noWait && known->second > 0) {
+        why = "not yet";
+    } else if (!freePsy && s->psy < a.psy) {
+        why = "not enough psy";
+    } else {
+        return true;
+    }
+    return false;
+}
+
+void AbilitySystem::pay(Entity pawn, const AbilityDef& a) {
+    const auto s = states_.find(pawn);
+    if (s != states_.end() && !freePsy) {
+        s->second.psy = std::max(0.0f, s->second.psy - a.psy);
+    }
+}
+
+void AbilitySystem::giveBack(Entity pawn, const AbilityDef& a) {
+    const auto s = states_.find(pawn);
+    if (s != states_.end() && !freePsy) {
+        s->second.psy = std::min(rules_.psyMost, s->second.psy + a.psy);
+    }
+}
+
+void AbilitySystem::rest(Entity pawn, const AbilityDef& a) {
+    const auto s = states_.find(pawn);
+    const auto known = s != states_.end() ? s->second.known.find(a.defName) : std::map<std::string, int>::iterator{};
+    if (s != states_.end() && known != s->second.known.end() && !noWait) {
+        known->second = static_cast<int>(std::lround(a.cooldown * kMindSteps));
+        s->second.cooldownFrom[a.defName] = known->second;
+    }
 }
 
 void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
@@ -505,9 +557,13 @@ void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
     if (const FlungBody* b = flung_.find(g.what)) {
         half = std::max(b->hz, 0.5f * std::max(b->hx, b->hy));
     }
+    const float most = std::clamp(a.force / std::max(1.0f, g.kg), 12.0f, 70.0f);
+    const bool dragged = g.drag && g.phase == GripPhase::Hold;
+    const bool led = dragged && mindLen(g.dragX, g.dragY, g.dragZ) > 0.01f;
+    const float top = dragSpeedOf(a, g.kg);
     // It breathes: a slow small sway, so nothing hangs there like a picture.
     const float t = static_cast<float>(time_.steps % 100000) * kMindDt + 0.7f * static_cast<float>(entt::to_integral(g.what) % 9u);
-    if (g.phase == GripPhase::Hold) {
+    if (g.phase == GripPhase::Hold && !led) {
         wz += 0.05f * std::sin(1.9f * t);
         wx += 0.03f * std::sin(1.3f * t);
         wy += 0.03f * std::cos(1.1f * t);
@@ -521,10 +577,42 @@ void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
         wz = g.z - p.vz / std::max(0.1f, p.speed) * back;
     }
     wz = std::max(wz, map_.heightAt(wx, wy, level) + half + (g.phase == GripPhase::Lower ? 0.0f : 0.15f));
-    const float most = std::clamp(a.force / std::max(1.0f, g.kg), 12.0f, 70.0f);
     float ax = kMindRate * kMindRate * (wx - g.x) - 2.0f * kMindDamp * kMindRate * g.vx;
     float ay = kMindRate * kMindRate * (wy - g.y) - 2.0f * kMindDamp * kMindRate * g.vy;
     float az = kMindRate * kMindRate * (wz - g.z) - 2.0f * kMindDamp * kMindRate * g.vz;
+    if (led) {
+        // Led by the hand: that way at that speed, but not out of reach, nor into whoever holds it, nor through the floor.
+        float gx = g.dragX * top;
+        float gy = g.dragY * top;
+        float gz = g.dragZ * top;
+        // All three go by where it would come to rest, so that a fast one slows down in time.
+        const float ox = g.x + g.vx / kMindLed - c.x;
+        const float oy = g.y + g.vy / kMindLed - c.y;
+        const float oz = g.z + g.vz / kMindLed - map_.heightAt(c.x, c.y, Map::footLevel(c.level)) - kMindChest;
+        const float off = std::max(0.01f, mindLen(ox, oy, oz));
+        const float out = (gx * ox + gy * oy + gz * oz) / off;
+        const float near = kMindClose + half;
+        float turned = out;
+        if (off > a.farthest) {
+            turned = std::min(out, kMindLed * (a.farthest - off));
+        } else if (off < near) {
+            turned = std::max(out, kMindLed * (near - off));
+        }
+        gx += (turned - out) * ox / off;
+        gy += (turned - out) * oy / off;
+        gz += (turned - out) * oz / off;
+        const float over = g.z + g.vz / kMindLed - map_.heightAt(g.x, g.y, level) - half - 0.15f;
+        if (over < 0.0f) {
+            gz = std::max(gz, -4.0f * over);
+        }
+        ax = kMindLed * (gx - g.vx);
+        ay = kMindLed * (gy - g.vy);
+        az = kMindLed * (gz - g.vz);
+        // Where it comes to rest when the hand stops.
+        g.wantX = g.x + g.vx / kMindLed;
+        g.wantY = g.y + g.vy / kMindLed;
+        g.wantZ = g.z + g.vz / kMindLed;
+    }
     const float pull = mindLen(ax, ay, az);
     if (pull > most) {
         ax *= most / pull;
@@ -534,7 +622,8 @@ void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
     g.vx += ax * kMindDt;
     g.vy += ay * kMindDt;
     g.vz += az * kMindDt;
-    const float cap = a.carrySpeed * std::clamp(std::sqrt(a.lightKg / std::max(1.0f, g.kg)), 0.45f, 1.0f);
+    const float carried = a.carrySpeed * std::clamp(std::sqrt(a.lightKg / std::max(1.0f, g.kg)), 0.45f, 1.0f);
+    const float cap = dragged ? std::min(carried, std::max(top, 1.0f)) : carried;
     const float speed = mindLen(g.vx, g.vy, g.vz);
     if (speed > cap) {
         g.vx *= cap / speed;
@@ -867,12 +956,13 @@ void AbilitySystem::step(Rng& rng) {
                 continue;
             }
         }
+        combat_.needHands(caster);
         ++g.step;
         switch (g.phase) {
             case GripPhase::Strain: {
                 const float t = std::clamp(g.kg / a->maxKg, 0.0f, 1.0f);
                 middleOf(g.what, g.x, g.y, g.z);
-                if (g.step < a->strainLight + static_cast<int>(static_cast<float>(a->strainHeavy - a->strainLight) * t)) {
+                if (g.step < a->strainLight + static_cast<int>(static_cast<float>(a->strainHeavy - a->strainLight) * t) || !combat_.handsFree(caster)) {
                     break;
                 }
                 bool up = false;
@@ -995,7 +1085,9 @@ void AbilitySystem::hashState(StateHasher& h) const {
         h.add(g.step);
         h.add(g.holdLeft);
         h.add(g.open);
-        for (const float v : {g.kg, g.x, g.y, g.z, g.vx, g.vy, g.vz, g.wantX, g.wantY, g.wantZ, g.aimX, g.aimY, g.aimZ, g.health}) {
+        h.add(g.drag);
+        h.add(g.placed);
+        for (const float v : {g.kg, g.x, g.y, g.z, g.vx, g.vy, g.vz, g.wantX, g.wantY, g.wantZ, g.aimX, g.aimY, g.aimZ, g.health, g.dragX, g.dragY, g.dragZ}) {
             h.add(v);
         }
     }

@@ -151,8 +151,21 @@ public:
 
     void step(ThrowSystem& thrown, Rng& rng);
 
+    // For saves. The trains follow the timetable, but the ones standing at a platform are on the map (people walk round them)
+    // from one step to the next, and whether the line is whole is looked at only now and then.
+    struct Saved {
+        int64_t lookedAt = -1;  // the step the trains were last put on the map; -1: never
+        int64_t checked = -1000;
+        bool blocked = false;
+        std::vector<int> told;
+        std::vector<std::pair<float, float>> blocks;  // by route: the first and the last thing on it
+    };
+    Saved save() const;
+    void restore(const Saved& saved);
+
 private:
-    void look();
+    void look(int64_t steps);
+    void due(std::vector<TrainPass>& out, int64_t steps) const;
     void lineClear();
     void solids();
     float sideOf(const RailRoute& route, float s, bool outward) const;
@@ -180,6 +193,7 @@ private:
     std::vector<Block> blocks_;  // by route; from > to: nothing on it
     bool blocked_ = false;
     int64_t checked_ = -1000;
+    int64_t lookedAt_ = -1;
 };
 
 }  // namespace colony

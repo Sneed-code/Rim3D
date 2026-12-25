@@ -272,6 +272,85 @@ TEST_CASE("Animal fights: an animal that is not a predator never fights back") {
     CHECK(sim->animals().stats().manhunters == 0);
 }
 
+TEST_CASE("Animal fights: a carcass eaten up in the second it was due for a look itself is simply gone") {
+    auto sim = fightSim(fightTestDefs());
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 40, 40);
+    // A small one: of a deer the wolf leaves some (wildlife.md).
+    const Entity hare = fightSpawn(*sim, "Hare", 41, 40);
+    FIGHT_REQUIRE((wolf != kNoEntity && hare != kNoEntity));
+    fightSettle(*sim);
+    sim->health().kill(hare, DeathCause::BloodLoss);
+    const int64_t now = sim->time().seconds;
+    Animal& a = fightAnimal(*sim, wolf);
+    a.food = 0.0f;
+    a.foodAt = now;
+    a.enemy = hare;
+    a.mode = AnimalMode::Gorge;
+    a.until = now + 3;
+    a.nextThink = a.until;
+    fightAnimal(*sim, hare).nextThink = a.until;
+    sim->stepMany(5);
+    CHECK(sim->animals().stats().meals == 1);
+    CHECK_FALSE(sim->things().registry().valid(hare));
+    sim->stepMany(60);
+    CHECK(sim->things().registry().valid(wolf));
+}
+
+TEST_CASE("Animal fights: who of a pack or a herd comes first doesn't hang on the order the animals are kept in") {
+    // A small kill fed another raptor after loading (soak, jungle 400 seed 1129 day 3); a herd that ran shared its dice out in that order.
+    const auto play = [](bool turned) {
+        auto sim = fightSim(fightTestDefs());
+        entt::registry& reg = sim->things().registry();
+        std::vector<Entity> wolves;
+        for (int i = 0; i < 4; ++i) {
+            wolves.push_back(fightSpawn(*sim, "TimberWolf", 40.0f + static_cast<float>(i), 40));
+        }
+        std::vector<Entity> deer;
+        for (int i = 0; i < 4; ++i) {
+            deer.push_back(fightSpawn(*sim, "Deer", 70.0f + static_cast<float>(i), 70));
+        }
+        const Entity prey = fightSpawn(*sim, "Hare", 41, 41);
+        fightSettle(*sim);
+        for (const Entity e : wolves) {
+            fightAnimal(*sim, e).herd = 77;
+        }
+        for (const Entity e : deer) {
+            fightAnimal(*sim, e).herd = 78;
+        }
+        sim->health().kill(prey, DeathCause::BloodLoss);
+        if (turned) {
+            reg.storage<Animal>().swap_elements(wolves[1], wolves[3]);
+            reg.storage<Animal>().swap_elements(deer[1], deer[3]);
+            reg.storage<Position>().swap_elements(wolves[1], wolves[3]);
+            reg.storage<Position>().swap_elements(deer[1], deer[3]);
+        }
+        const int64_t now = sim->time().seconds;
+        for (const Entity e : wolves) {
+            Animal& a = fightAnimal(*sim, e);
+            a.food = 0.0f;
+            a.foodAt = now;
+            a.enemy = prey;
+            a.mode = AnimalMode::Gorge;
+            a.until = now + (e == wolves[0] ? 1 : 500);
+            a.nextThink = a.until;
+        }
+        sim->animals().hurt(deer[0], wolves[0]);
+        sim->stepMany(5);
+        std::vector<float> out;
+        for (const Entity e : wolves) {
+            out.push_back(fightAnimal(*sim, e).food);
+        }
+        for (const Entity e : deer) {
+            out.push_back(static_cast<float>(fightAnimal(*sim, e).goal.x));
+            out.push_back(static_cast<float>(fightAnimal(*sim, e).goal.y));
+        }
+        return out;
+    };
+    const std::vector<float> plain = play(false);
+    CHECK(*std::max_element(plain.begin(), plain.begin() + 4) > 0.0f);  // somebody ate
+    CHECK(plain == play(true));
+}
+
 TEST_CASE("Animal fights: a hungry wolf hunts a deer, kills it and eats it") {
     const auto defs = fightTestDefs();
     auto sim = fightSim(defs);
@@ -519,6 +598,32 @@ TEST_CASE("Animal fights: an armed colonist stands and shoots a wolf at arm's le
     sim->stepMany(1500);
     CHECK(fightOut(*sim, wolf));
     CHECK_FALSE(fightDead(*sim, armed));
+}
+
+TEST_CASE("Animal fights: an angry animal far off sends nobody unarmed to the shelter until it is close") {
+    // One beetle left in the lair turned everybody back who came to help the wounded, for hours (soak, 50 people).
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs);
+    entt::registry& reg = sim->things().registry();
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 20, 40);
+    const Entity bare = fightColonist(*sim, 55, 40);
+    FIGHT_REQUIRE((wolf != kNoEntity && bare != kNoEntity));
+    reg.emplace<Colonist>(bare);
+    fightSettle(*sim);
+    const auto called = [&](float x) {
+        for (int i = 0; i < 45; ++i) {
+            sim->animals().enrage(wolf, AnimalTemper::Manhunter, bare);
+            reg.get<Position>(wolf) = Position{20.5f, 40.5f, 0};
+            reg.get<Position>(bare) = Position{x, 40.5f, 0};
+            sim->step();
+        }
+        CHECK(sim->raids().state().alarm);
+        return reg.all_of<Fighter>(bare);
+    };
+    CHECK_FALSE(called(55.5f));  // 35 m
+    CHECK(called(35.5f));
+    CHECK(called(55.5f));  // once up it stays up, or it would run to and fro
+    CHECK_FALSE(called(90.5f));
 }
 
 TEST_CASE("Animal fights: a big hunter roars at someone some way off before it charges, not at one beside it, and a shot cuts it short") {

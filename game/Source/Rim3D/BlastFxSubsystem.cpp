@@ -31,6 +31,7 @@
 #include "PawnSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
+#include "SpellGasSubsystem.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -41,6 +42,8 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sound.h"
 #include "ColonySim/Weather.h"
+
+#include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogBlastFx, Log, All);
 
@@ -406,7 +409,8 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const float RadiusM = FMath::Max(Event.amount, 0.5f);
 	const FVector Centre = BlastSimToWorld(*Source, Event.x, Event.y, Event.z);
 	const colony::DefId Type = Event.def;
-	const bool bFire = Type.valid() && Source->GetDefs() && Source->GetDefs()->get(Type).text("mix.sub") == "Fire";
+	const std::string Element = Type.valid() && Source->GetDefs() ? Source->GetDefs()->get(Type).text("mix.sub") : std::string();
+	const bool bFire = Element == "Fire";
 	// A smoke or tox shell: a pop and a cloud, nothing thrown, no fireball, no scorch (docs/design/gas.md). The cloud that
 	// stays is the sim's gas, drawn each frame by UpdateGas.
 	if (const int32 BurstGas = GasBurstKind(*Source, Event); BurstGas != 0)
@@ -424,9 +428,16 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	// Ragdolls (corpses, the knocked out) are thrown by it (sneed 2026-11-20: "punt and ragdoll corpses, not cartoonishly
 	// but a decent amount"): a frag grenade throws a body at about 5 m/s, a rocket about 7, a doomsday rocket 9, nothing at
 	// the edge. The sim moves the corpse's place the same way (CombatSystem::explode).
-	if (!bFire)
+	// Its wind: hair, clothes, flags and curtains; the plants have it from UGroundTouchSubsystem.
+	if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
 	{
-		const float Speed = FMath::Clamp(250.0f + 120.0f * RadiusM, 300.0f, 900.0f);
+		Wind->Blow(Centre, RadiusM, bFire);
+	}
+	// A splash of burning fuel shoves nothing; a fireball has a shock of its own, a weak one.
+	const bool bFireball = bFire && Source->GetDefs()->get(Type).text("visual.burst") == "gas";
+	if (!bFire || bFireball)
+	{
+		const float Speed = FMath::Clamp(250.0f + 120.0f * RadiusM, 300.0f, 900.0f) * (bFireball ? 0.55f : 1.0f);
 		const double Reach = RadiusM * 120.0;
 		// Remembered a moment for the bodies it kills: they go limp only when the next snapshot says so.
 		const double WallNow = GameClock::Seconds();
@@ -465,7 +476,7 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		// Everything loose by the one rule, each by its weight and how much of the wave it catches (docs/design/loose-things.md).
 		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
 		{
-			PiecesThrown += Loose->Blast(Centre, RadiusM);
+			PiecesThrown += Loose->Blast(Centre, bFireball ? 0.55f * RadiusM : RadiusM);
 		}
 		// Severed limbs and heads that rule has not taken up yet fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
 		for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)
@@ -488,8 +499,9 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		PushPhysicsBodies(Centre, Reach + 250.0, Speed);
 	}
 
-	// The rest is art: without it (-run=BlastArt not run) the bodies are still thrown, above.
-	if (!EnsureScene())
+	// The rest is art: without it (-run=BlastArt not run) the bodies are still thrown, above. Lightning is no ball of fire: its
+	// light, its sparks and its burn are ULightningBoltSubsystem's.
+	if (Element == "Electric" || !EnsureScene())
 	{
 		return;
 	}
@@ -515,7 +527,16 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const double Above = Centre.Z - Ground.Z;
 	const FVector Floor(Centre.X, Centre.Y, Above >= -50.0 && Above < BlastScorchAirCm ? Ground.Z : Centre.Z - 30.0);
 	TintForGround(Event.x, Event.y);
-	SpawnBlast(Centre, Floor, RadiusM, bFire);
+	// A blow whose def says so bursts as one fireball of simulated gas (docs/design/abilities.md "The gas") in place of the molotov's.
+	USpellGasSubsystem* Gas = bFireball ? GetWorld()->GetSubsystem<USpellGasSubsystem>() : nullptr;
+	if (Gas && Gas->IsReady())
+	{
+		Gas->Burst(Floor, RadiusM, Centre, Event.cell.level);
+	}
+	else
+	{
+		SpawnBlast(Centre, Floor, RadiusM, bFire);
+	}
 	{
 		// The ground leans with the map there (as the debris floor). A molotov leaves a dark stain of burnt fuel, fainter.
 		// The slope is the plane that best fits the drawn ground under the whole mark (a 5 x 5 grid of the ground's height

@@ -523,7 +523,7 @@ def verge(name, v0, v1, courses, fringe):
     """The thatch past the gable, and the board that ends it. Written left and right."""
     k = K(name + "_L")
     thatch(k, 0.1, 0.5, v0, v1, RISE, courses=courses, fringe=fringe)
-    k.box((-0.41, v0, -0.16), (-0.35, v0 + 0.001, 0.12), LOG, 0)
+    k.box((-0.415, v0 - 0.012, v0 * RISE - 0.17), (-0.345, v0 + 0.02, v0 * RISE + 0.14), LOG, 0.004)
     k.plate([(-0.38, v0, v0 * RISE - 0.15), (-0.38, v1, v1 * RISE - 0.15), (-0.38, v1, v1 * RISE + 0.13), (-0.38, v0, v0 * RISE + 0.13)], 0.05, LOG)
     k.pole((-0.34, v0, v0 * RISE + 0.14), (-0.34, v1, v1 * RISE + 0.14), 0.035, CANE, 7)
     if v0 >= 0:

@@ -1,4 +1,5 @@
 #include "ColonySim/Animals.h"
+#include "ColonySim/Towns.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -422,7 +423,7 @@ void AnimalSystem::notice() {
             continue;
         }
         const Kind* kind = kindOf(e);
-        if (kind == nullptr || !a->started || !a->wild || reg.all_of<Mount>(e)) {
+        if (kind == nullptr || !a->started || !a->wild || reg.any_of<Mount, TownOwned>(e)) {
             continue;
         }
         if (kind->predator) {

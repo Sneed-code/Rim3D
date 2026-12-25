@@ -78,6 +78,7 @@ FireNumbers FireNumbers::read(const DefDatabase& defs) {
         n.heatMaxC = fireNum(*d, "heatMaxC", n.heatMaxC);
         n.beatPerTick = fireNum(*d, "beatPerTick", n.beatPerTick);
         n.floorBurnPasses = static_cast<int>(d->number("floorBurnPasses", n.floorBurnPasses));
+        n.floorBurnTicks = d->number("floorBurnTicks", n.floorBurnTicks);
         n.burntFadeDays = fireNum(*d, "burntFadeDays", n.burntFadeDays);
         n.autoHomeRadius = static_cast<int>(d->number("autoHomeRadius", n.autoHomeRadius));
         n.startHomeRadius = static_cast<int>(d->number("startHomeRadius", n.startHomeRadius));
@@ -127,6 +128,10 @@ Fire::Fire(Map& map, Things& things, Plants& plants, Floors& floors, Filth& filt
         }
     }
     burnType_ = defs.idOf("DamageTypes", "Burn");
+    blastIgnites_.assign(defs.size(), 0.0f);
+    for (const DefId id : defs.idsOfKind("DamageTypes")) {  // other blasts that set things alight say how likely
+        blastIgnites_[id.value] = fireNum(defs.get(id), "explosion.igniteChance", id == burnType_ ? numbers_.blastIgniteChance : 0.0f);
+    }
     home_.assign(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()), 0);
 }
 
@@ -573,9 +578,10 @@ void Fire::step(int64_t now, size_t from) {
                     reg.get<Thing>(thing).category == ThingCategory::Building) {
                     stampHome(reg.get<Footprint>(thing).origin, numbers_.autoHomeRadius);
                 }
-            } else if (type == EventType::Explosion && burnType_.valid() && (*events_)[i].def == burnType_) {
+            } else if (type == EventType::Explosion && (*events_)[i].def.valid() && (*events_)[i].def.value < blastIgnites_.size() &&
+                       blastIgnites_[(*events_)[i].def.value] > 0.0f) {
                 const Event e = (*events_)[i];
-                igniteRadius(e.x, e.y, e.cell.level, e.amount, numbers_.blastIgniteChance, now);
+                igniteRadius(e.x, e.y, e.cell.level, e.amount, blastIgnites_[e.def.value], now);
             }
         }
     }
@@ -1065,6 +1071,14 @@ void Fire::pass(int64_t now) {
                                                 numbers_.damageMax) *
                                      static_cast<float>(ticks);
                 burnThings(c, fire, damage, rng);
+                // The floor is fuel too, and goes in the end: a fire on a wood floor used to burn on for days.
+                if (fire.age * ticks >= numbers_.floorBurnTicks) {
+                    const DefId floor = floors_.at(c);
+                    if (floor.valid() && defFlammability(floor) > 0.0f) {
+                        floors_.set(c, DefId{});
+                        markBurnt(index, now);
+                    }
+                }
                 flam = flammabilityAt(c);
             }
             if (pawnHere) {

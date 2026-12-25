@@ -280,3 +280,25 @@ TEST_CASE("Fishing: stocks, grounds and traps come back from a save") {
     }
     CHECK(loaded.sim->stateHash() == sim->stateHash());
 }
+
+TEST_CASE("Fishing: a water is as deep after loading as when it was last measured, whatever the ground did since") {
+    const auto sim = fishTestSim();
+    sim->fishing().take(CellPos{40, 40, 0}, 60);
+    // Deep water filled in: the lake is measured anew only at the next survey, also in the game saved in between.
+    for (int y = 20; y < 40; ++y) {
+        for (int x = 20; x < 80; ++x) {
+            sim->editMap().setTerrain(CellPos{x, y, 0}, Terrain::ShallowWater);
+        }
+    }
+    const SaveLoadResult loaded = loadSim(saveSim(*sim), fishTestDefs());
+    INFO(loaded.error);
+    FISH_NEED(loaded.sim != nullptr);
+    FISH_NEED(sim->fishing().bodies().size() == 1 && loaded.sim->fishing().bodies().size() == 1);
+    const WaterBody& was = sim->fishing().bodies()[0];
+    const WaterBody& is = loaded.sim->fishing().bodies()[0];
+    CHECK(was.meanDepth > 0.0f);
+    CHECK(is.meanDepth == was.meanDepth);
+    CHECK(is.maxDepth == was.maxDepth);
+    CHECK(is.most == was.most);  // so its fish grow back at the same pace
+    CHECK(is.room == was.room);
+}

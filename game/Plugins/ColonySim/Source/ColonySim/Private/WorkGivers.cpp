@@ -30,6 +30,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Repair.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Things.h"
@@ -175,7 +176,7 @@ public:
             // A door planned over a wall gets nothing until the wall is down (RimWorld's blocking thing).
             if (s.hasAllMaterials() || jobs.deliveryReservedByOther(site, pawn) || jobs.construction().replacing(site) != kNoEntity ||
                 jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site) ||
-                !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def)) {  // RimWorld's constructionSkillPrerequisite
+                (!reg.all_of<TownOwned>(site) && !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def))) {  // RimWorld's constructionSkillPrerequisite; a town knows its own things
                 return;
             }
             CellPos stand;
@@ -250,7 +251,7 @@ public:
             if (!jobs.construction().canWork(s, reg.get<Thing>(site).def) ||
                 jobs.construction().isArt(reg.get<Thing>(site).def) != wantsArt() || jobs.construction().replacing(site) != kNoEntity ||
                 jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site) ||
-                !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def)) {  // RimWorld's constructionSkillPrerequisite
+                (!reg.all_of<TownOwned>(site) && !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def))) {  // RimWorld's constructionSkillPrerequisite; a town knows its own things
                 return;
             }
             CellPos stand;
@@ -872,7 +873,7 @@ public:
         const size_t first = out.size();
         bool urgent = false;
         for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-            if (pos.level != at.level || !medicalColonist(reg, patient) || !jobs.health().needsTending(patient) ||
+            if (!medicalColonist(reg, patient) || !jobs.health().needsTending(patient) ||
                 jobs.medicine()->careOf(patient) == MedicalCare::NoCare) {
                 continue;
             }
@@ -970,7 +971,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-            if (patient == pawn || pos.level != at.level || !jobs.needsRescue(patient) || jobs.tooRiskyToReach(pawn, patient)) {
+            if (patient == pawn || !jobs.needsRescue(patient) || jobs.tooRiskyToReach(pawn, patient)) {
                 continue;
             }
             out.push_back(WorkCandidate{JobTarget{patient, CellPos{}}, workGiverDistSq(at, pos), 0, 0, false, CellPos{}});

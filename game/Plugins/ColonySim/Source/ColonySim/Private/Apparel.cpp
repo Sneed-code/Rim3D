@@ -810,6 +810,22 @@ float ApparelSystem::worstCondition(Entity pawn) const {
     return worst;
 }
 
+void addClothMark(ClothMarks& on, const ClothMark& mark) {
+    if (mark.kind == ClothMarkKind::Burn) {
+        for (ClothMark& old : on.marks) {
+            if (old.kind == mark.kind && old.place == mark.place && old.size < 60) {
+                old.size = static_cast<uint8_t>(std::min(90, old.size + mark.size / 3 + 1));
+                return;
+            }
+        }
+    }
+    if (on.marks.size() >= kClothMarksMost) {
+        const auto same = std::find_if(on.marks.begin(), on.marks.end(), [&](const ClothMark& old) { return old.place == mark.place; });
+        on.marks.erase(same != on.marks.end() ? same : on.marks.begin());
+    }
+    on.marks.push_back(mark);
+}
+
 void ApparelSystem::wearDown(Entity item, float share) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(item) || share <= 0.0f) {
@@ -1516,7 +1532,7 @@ void ApparelSystem::hashThing(Entity e, StateHasher& h) const {
                           (reg.all_of<StripMark>(e) ? 8u : 0u) | (outfitOfPawn != nullptr ? 16u : 0u) |
                           (durability != nullptr ? 32u : 0u) | (reg.all_of<Dressing>(e) ? 64u : 0u) |
                           (reg.all_of<HideGear>(e) ? 128u : 0u) | (reg.all_of<Blocking>(e) ? 256u : 0u) |
-                          (reg.all_of<ApparelOwner>(e) ? 512u : 0u) | (reg.all_of<GearChoice>(e) ? 1024u : 0u);
+                          (reg.all_of<ApparelOwner>(e) ? 512u : 0u) | (reg.all_of<GearChoice>(e) ? 1024u : 0u) | (reg.all_of<ClothMarks>(e) ? 2048u : 0u);
     if (mask == 0) {
         return;  // most things have none of these: their hash stays what it was
     }
@@ -1533,6 +1549,11 @@ void ApparelSystem::hashThing(Entity e, StateHasher& h) const {
     }
     if (durability != nullptr) {
         h.add(durability->share);
+    }
+    if (const ClothMarks* torn = reg.try_get<ClothMarks>(e)) {
+        for (const ClothMark& m : torn->marks) {
+            h.add(static_cast<int>(m.kind) | static_cast<int>(m.place) << 4 | static_cast<int>(m.size) << 8 | static_cast<int>(m.seed) << 16);
+        }
     }
     if (const Dressing* dressing = reg.try_get<Dressing>(e)) {
         h.add(entt::to_integral(dressing->item));

@@ -318,12 +318,13 @@ struct WorldRouter {
         if (city < 0) {
             return;
         }
-        // Towns a railway would go to: people who build machines and aren't everybody's enemy.
+        // Towns a railway would go to: people who build machines and aren't everybody's enemy. Not the races' own towns
+        // (`homes`): whether they are friends is rolled anew each game, and the line was there before them.
         std::vector<int> towns;
         for (const WorldSettlement& s : w.settlements_) {
             const Def* f = defs.find("Factions", s.faction);
             if (s.tile != city && f != nullptr && !f->flag("permanentEnemy") && f->text("techLevel", "Industrial") != "Neolithic" &&
-                f->count("visitorKinds") > 0) {
+                f->count("visitorKinds") > 0 && !f->has("homes")) {
                 towns.push_back(s.tile);
             }
         }

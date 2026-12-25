@@ -703,6 +703,33 @@ TEST_CASE("Mining: a path search half done on a map with rock goes on where it w
     CHECK(loaded.sim->stateHash() == original.stateHash());
 }
 
+TEST_CASE("Mining: what is built where rock was mined out comes back from a save") {
+    // The buildings were put back before the rock was opened again, and no such game could be loaded (soak, jungle, day 3).
+    SimSettings settings;
+    settings.seed = 1;
+    settings.mapSize = 256;
+    settings.wildAnimals = 0;
+    auto real = std::make_shared<DefDatabase>();  // the rock of a real map
+    std::vector<std::string> errors;
+    DefDatabase::loadDirectory(COLONY_DATA_DIR, *real, errors);
+    Sim sim(settings, real);
+    int built = 0;
+    for (int y = 20; y < 236 && built < 3; ++y) {
+        for (int x = 20; x < 236 && built < 3; ++x) {
+            const CellPos c{x, y, 0};
+            if (sim.map().terrain(c) == Terrain::Rock && sim.mineables().has(c) && sim.mineables().hit(c, 100000)) {
+                built += sim.things().spawn("Wall", c) != kNoEntity ? 1 : 0;
+            }
+        }
+    }
+    MINING_REQUIRE(built == 3);
+    sim.stepMany(3);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), real);
+    INFO(loaded.error);
+    MINING_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
 TEST_CASE("Mining: designations, rock and a half-done pick come back from a save") {
     const auto defs = miningTestDefs();
     Sim original(SimSettings{5, 32, 0, 0, true}, defs);

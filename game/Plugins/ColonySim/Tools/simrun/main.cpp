@@ -1555,7 +1555,7 @@ int main(int argc, char** argv) {
     uint64_t commandsFailed = 0;
     uint64_t ate = 0;     // PawnAte events
     uint64_t wokeUp = 0;  // PawnWokeUp events
-    uint64_t died = 0;    // PawnDied events of pawns that are not animals
+    uint64_t died = 0;    // PawnDied events of the colony's own people
     uint64_t animalsDied = 0;  // and of animals
     uint64_t mined = 0;   // CellMined events
     uint64_t felled = 0;  // PlantRemoved events
@@ -1594,7 +1594,7 @@ int main(int argc, char** argv) {
     for (int64_t i = 0; i < steps; ++i) {
         feeder.submitDue(sim);
         if (options.caravan && sim.time().seconds == 60 && sim.world() != nullptr) {
-            // Two colonists (not the protagonist) and the survival meals set out for the nearest settlement 4 or more tiles away.
+            // Two colonists (not the protagonist) and the survival meals set out for the nearest settlement 4 or more tiles away that is no enemy's.
             const colony::World& world = *sim.world();
             const int home = world.startTile();
             int best = -1;
@@ -1603,7 +1603,7 @@ int main(int argc, char** argv) {
                 int dx = std::abs(world.tileX(s.tile) - world.tileX(home));
                 dx = std::min(dx, world.width() - dx);
                 const int dist = std::max(dx, std::abs(world.tileY(s.tile) - world.tileY(home)));
-                if (dist >= 4 && dist < bestDist && !sim.caravans().findPath(home, s.tile, sim.time().season()).empty()) {
+                if (dist >= 4 && dist < bestDist && !sim.trade().hostile(s.faction) && !sim.caravans().findPath(home, s.tile, sim.time().season()).empty()) {
                     bestDist = dist;
                     best = s.tile;
                 }
@@ -1809,7 +1809,11 @@ int main(int argc, char** argv) {
             if (e.type == colony::EventType::PawnDied) {
                 // Predators kill prey now (N5): animals that die are counted apart.
                 const entt::registry& reg = sim.things().registry();
-                (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing) ? animalsDied : died) += 1;
+                if (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing)) {
+                    ++animalsDied;
+                } else if (trackRaid || sim.fighters().factionOf(e.thing) == colony::kPlayerFaction) {
+                    ++died;  // robbers after somebody's goods wagon bleed to death too: no fault
+                }
             }
             mined += e.type == colony::EventType::CellMined ? 1 : 0;
             felled += e.type == colony::EventType::PlantRemoved ? 1 : 0;

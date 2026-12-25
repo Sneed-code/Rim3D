@@ -1,4 +1,5 @@
 #include "ColonySim/NatureEvents.h"
+#include "ColonySim/Towns.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
@@ -286,7 +287,7 @@ bool NatureEvents::animalJoins(IncidentFiring& f) {
     Entity best = kNoEntity;
     double bestD = 0.0;
     for (const auto [e, a, pos] : things_.registry().view<const Animal, const Position>().each()) {
-        if (!a.wild || a.temper != AnimalTemper::Calm || husbandry_.wildness(e) > maxWildness || husbandry_.wildness(e) <= 0.0 ||
+        if (!a.wild || things_.registry().all_of<TownOwned>(e) || a.temper != AnimalTemper::Calm || husbandry_.wildness(e) > maxWildness || husbandry_.wildness(e) <= 0.0 ||
             !animals_.isAdult(e) || animals_.hostile(e)) {
             continue;
         }

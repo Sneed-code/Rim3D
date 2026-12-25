@@ -10,15 +10,19 @@ It isn't tied to a talent or the story yet: turn it on under Developer options, 
 | Do | What happens |
 |---|---|
 | Press 0 | Takes aim. What you could lift within 20 m gets a thin outline and its weight; too heavy or fixed goes red with the reason |
-| Hold the left button | It strains, comes loose, hangs and lags behind your aim. The 20 psy go now |
+| Click | It strains, comes loose, hangs and lags behind your aim. The 20 psy go now. No need to keep the button down |
 | Look, wheel | It follows your view round. Looking up raises it, and it stays up when you look down again to aim, so there is height to slam from. Wheel: nearer or farther (2 to 20 m) |
-| Let go of the left button | Hurls it where the crosshair is: floor, wall, ceiling, sky, a person |
-| Right button | Sets it down softly |
-| 0 again | Drops it where it hangs |
+| Left click | Hurls it where the crosshair is: floor, wall, ceiling, sky, a person |
+| Right click | Hurls it at whom you are locked on to, wherever you look (within 24 m); without a lock, at whoever is nearest the crosshair |
+| Space | Drags it instead: W A S D move it over the ground as you look, wheel up and down raises and lowers it, and you stand still. Space again leaves it hanging there; then throw it from there |
+| 0 again, Esc | Sets it down gently |
+
+Dragging speed goes by weight: 400 / kg metres a second, so 1.33 at 300 kg and 4 at 100 kg, 8 at most (`dragKgSpeed`, `dragTop`). The
+hold time runs on while you drag.
 
 Held 5 seconds up to 75 kg, 3 at 300 kg, evenly between. Then 15 seconds until the next. A stun, a stagger, a knockdown or one
-hard blow (12 damage) breaks the hold. Whom the character is locked on to, or anyone close to the crosshair, draws the throw to
-them, with the drop allowed for. The curve, the place it strikes and the damage shown are worked out by the same code as the throw.
+hard blow (12 damage) breaks the hold. A throw at a person allows for the drop and for how they
+move. With somebody locked on to, a second, fainter guide shows where the right button would send it. The curve, the place it strikes and the damage shown are worked out by the same code as the throw.
 
 ## The one law (sim)
 
@@ -37,7 +41,7 @@ them, with the drop allowed for. The curve, the place it strikes and the damage 
 
 - `UAbilitySubsystem`: keys, mouse, bar, outlines, path, bent air, grit, arm, blows. The talent moves give their tiles to the same
   bar (`UTalentMovesSubsystem::GetTiles`). What stands at the foot of the screen goes above it (`GetBarRoom`).
-- Art step `mind-art` (`MindArtCommandlet`): `M_MindOutline`, `M_MindField` (only bends what is behind it, paints nothing), `M_MindDot`.
+- Art step `mind-art` (`MindArtCommandlet`): `M_MindOutline`, `M_MindField` (only bends what is behind it, paints nothing), `M_SpellGuide`.
 - A held person is the thrown body's physics without a grip: hardly any weight, limbs trail and drift, and they struggle
   (`ASimPawnActor::SteerTossed`, `mindHeld`).
 - The caster has no recorded motion for this. The hand is on a spring pulled by the weight. A filmed motion can replace it later.
@@ -45,10 +49,136 @@ them, with the drop allowed for. The curve, the place it strikes and the damage 
   Every blow has two voices, the flung thing (`MagnetHit_*`) and what it struck (`Hit_Blunt_*`), through
   `USoundSubsystem::PlayBlow`: louder with the energy, deeper with the weight; a thrown person landing uses it too.
 
+## The aim guide
+
+One piece for every spell, `USpellGuideSubsystem`: a stream along the way it will fly, a seal on the surface where it comes down, a
+halo round whoever it will strike. Fill in an `FSpellGuide` and call `Draw(Key, Guide)` each frame it should show; it fades by itself
+when the calls stop. `Look` picks what it is made of:
+
+| Look | The way | Where it lands |
+|---|---|---|
+| `Mind` | a braid of bright nerves that tightens towards the target, light running down it | an iris: wandering threads, fibres drawn inward, a dark still middle |
+| `Fire` | flames and embers streaming along, wider with `Charge` | black earth with fire in the cracks, a ring of small flames |
+| `Storm` | nothing: only the ring | sparks creeping to the middle; the ring closes as `Charge` goes to 1 |
+| `Throw` | no spell: chalk dashes for anything thrown or lobbed by hand or gun | a scuffed ring as wide as the blast, a small cross in the middle |
+
+`bReaches` false takes the colour out and makes it gutter. No circles, runes or arrows: it should look like the spell, not a menu.
+All detail is shader code in `Rim3DEditor/SpellGuideShader.h` (material `M_SpellGuide`, art step `mind-art`). See it without the game:
+`node tools/spellguide/preview.js job.json out.jpg` draws that same code over any picture.
+
+## Spells
+
+sneed, 2026-12-24. Both cost 40 psy and wait 25 seconds; both are cast with one hand. Turn them on where telekinesis is.
+
+| Do | Fireball (8) | Thunderbolt (9) |
+|---|---|---|
+| Press the key | Fire catches in the open hand at once and swells to full size in 1.5 s | Marks a spot; red with the reason where it can't be called (under a roof, too far) |
+| Left button | Lobs it at the crosshair at the size it has now | Calls the lightning down there. The spot is fixed; walk where you like, it strikes 2 s later |
+| Right button | Lobs it at whom you are locked on to | Calls it on the place where they stand |
+| Key again, Escape | Puts it out; nothing is lost | Stops choosing |
+
+- Fireball: full, it can be held 2 seconds more, then it goes by itself. Smallest to full: bursts over 1.4 to 4.5 m for 12 to 36 burn
+  damage at the middle. The shock is minor (`shock` 0.4), nearly everything that can burn catches (`igniteChance` 0.9).
+- Thunderbolt: 2.4 m round the spot, 70 electrical damage, double to machines (`machineFactor`), stuns 2.5 s, shuts machines down for 6 s.
+  In water it reaches 2.2 times as far, weaker. An energy dome over the spot takes it instead, and pays 2.5 times.
+- Knocked over, stunned or hit hard: the cast breaks, and the psy and the wait are gone.
+- Sim: `Spells.h` (`SpellSystem`), the numbers in the `spell` block of the def. The burst and the strike are ordinary explosions of
+  the damage types `Fireball` and `Electric`; fire, burns, stuns and domes are the systems the game had.
+- On screen: `USpellSubsystem` (keys, aim, arm, the fire, the shock wave, sounds), `ULightningBoltSubsystem` (the bolt, small arcs).
+  Fire in the air and bursts: `USpellGasSubsystem`. Materials `M_Spell*` from art step `spell-art`; `node tools/spellfx/preview.js` draws the same code without the game.
+- Sounds `Spell_*`, `Lightning_*`: real thunder, fire and arcs, `tools/make_spell_sounds.py`. Far off, a strike is only its roll, and late.
+
+## The bolt
+
+Every `LightningStrike` the sim sends is drawn by `ULightningBoltSubsystem`, a thunderbolt's or a flashstorm's. The shape is
+`colony::lightningBolt`: one crooked channel out of the cloud and branches that fork down and never touch the ground. A faint leader
+feels its way down, the channel lights, goes out and lights again two or three times (branches only the first time), then cools from
+straw to dull red. The light comes from the channel, so shadows swing out from the spot. `Spells.Flash` turns the flash down.
+
+- No two alike, by one rule: `colony::boltStyle(seed)` takes everything that differs from the strike's own seed: how far it leans, how
+  crooked, how many branches and how wide, the tint, one to six strokes with uneven gaps, and whether the last one goes on burning.
+- Before one that is called down (`CallDown`): the cloud above flickers and faint feelers come down and die high up, more often as the
+  strike comes nearer. Over the spot there is nothing but the faint ring of the aim, no column and no light (sneed 2026-12-24).
+- Where it goes in, the air bursts: the gas below, coloured as plasma and white steam, not as fire.
+
+## Live fire
+
+sneed, 2026-12-24: the burst must not be a recording played back; walls, things and people have to shape it. So a fireball's burst is
+worked out while it happens, on the graphics card, by the plugin `game/Plugins/LiveGas` (its own, for shaders must be known before the game's module loads).
+
+- What it does: a box of 128 x 128 x 128 cells that grows with the fire (2 to 5 cm a cell for a small one, up to 17 for a full one).
+  Each step carries the hot gas along, burns its fuel, lets heat rise, curls it, pushes it apart where fuel burns and then finds the pressure that gives
+  the air its room (four grids, coarse to fine). Solid cells let nothing through, so in a room it fills the room, runs along the ceiling
+  and comes out of the door and the window. A blast front lifts dust where it can be seen from the burst; twelve burning pieces fly out with trails.
+- What is solid: `ColonySim/FireSolids.h` gives walls as thick as they are drawn, open doors, broken windows, roofs, rock, trunks and
+  furniture; `fireBlocksKey` changes when a door opens or a wall breaks, and the box is filled again at once. People are capsules that also drag the gas along.
+- One text for both: `Shaders/Private/LiveGasKernels.ush` (the physics), `LiveGasLook.ush` (what it looks like) and `LiveGasPlan.h` (sizes, times,
+  steps) are what the game runs and what `tools/spellfx/live.cpp` and `look.cpp` run in the cloud for previews. Change them there and look first.
+- In the game: `FLiveGasFire` (one burst), `USpellGasSubsystem::StartLive`, material `M_SpellLive`. `Spells.LiveFires` (2) burn live at once, within
+  `Spells.LiveMetres` (70) of the eye. Any more, or farther off, are played from the recording below, which knows no walls.
+- Its price is in the GPU stat `LiveGas`; a frame works out six steps at most and takes longer steps when it is behind. Not measured yet.
+- Damage is not its business: `CombatSystem::explode` stops at walls by itself.
+
+## Blast wind
+
+`ColonySim/BlastAir.h`: every explosion sends out a front of moving air, a hard shove and then a weaker pull back, less with distance, little of
+it through a roof. `UWindSubsystem::Blow` keeps them (six at once) and whatever asks for the wind gets it: strand hair, worn clothes, flags,
+curtains, smoke. Plants whip by `UGroundTouchSubsystem`, bodies and loose things are thrown by `UBlastFxSubsystem`, a fireball's shock at about half strength.
+The camera shakes by distance (`UShooterFeelSubsystem::OnExplosion`). A new thing that should feel a blast asks `UWindSubsystem::GetVelocityAt`.
+
+## The gas
+
+The ball in flight, the clap of a thunderbolt and bursts far off are fire simulated beforehand, not pictures on cards. `tools/spellfx/gas.cpp` works out in the cloud how hot fuel blows
+out, burns, rolls up, rises as a mushroom and turns to soot; two files come out, `assets/spells/burst.gas` (48 pictures over 4.8 s, each a
+block of heat and soot) and `flight.gas` (a ball flying, 32 pictures that loop). They are in Git, 16 MB. The art step `spell-art` makes
+volume textures of them with the light worked out (`SpellGas.h`); `USpellGasSubsystem` marches through them, so the fire has depth, dark
+folds and a far side, and can be walked round.
+
+- Held beside photographs of real fuel fires: bright cells between black folds, whole patches already cooled to soot, thick black smoke
+  under the last flames. `Sooty` in the material does that, more of it as a burst ages (`BurstSooty`); at first it is nearly all flame.
+- Any other explosion can have it: `"visual": {"burst": "gas"}` in its damage type.
+- The simulation again: `g++ -O3 -march=native -ffast-math -fopenmp -std=c++20 tools/spellfx/gas.cpp -o gas -lz`, then `gas burst 0.8 burst.gas`
+  (minutes to a quarter of an hour on 4 cores) and `gas flight 0.9 flight.gas`. Size and timing are in `SpellGasShape.h`; the art step stops if they don't match.
+- One shadow-casting light for each burst, as bright as the fire is at that moment. `Spells.GasSteps` (60) is the price of the marching.
+- The game's own fires on things that burn are another system and stay as they are.
+
+## Cinders
+
+`SpellCinders.h`: a burst flings out a few hundred glowing pieces, a ball sheds them as it flies. They arc, slow down, bounce, lie glowing and
+go out. At most 900 at once, all one mesh and one draw, worked out on the processor, no light of their own. They bounce off the ground, walls and roofs.
+The fire hides those inside and behind it (`Past`). They set nothing alight; the sim does that. `Spells.Cinders 0` turns them off.
+
+## Free hands (one rule for every cast)
+
+Whatever is cast needs empty hands: `CombatSystem::needHands(pawn)` each step it does. The gun or blade goes back to its place on the
+body (12 steps), the cast starts when the hands are free, and a moment after the last one it is drawn again. Nobody shoots or strikes
+meanwhile. Telekinesis asks for it too. `Snapshot` has it as `hands`; `UWeaponDrawSubsystem` holsters by it. A new ability only calls `needHands`.
+
+## Getting clear (one rule for every charge)
+
+Anything that is plainly being charged up is a warning in `FighterSystem::setWarnings`: what will strike, where, how wide, when, and
+where it can be seen. A fireball counts from about a third of its size, a thunderbolt by the caster's raised arm and, in the last second, by
+the air crackling over the spot, telekinesis while a thing hangs over people. Fighters who have it before their eyes with nothing in between (200
+degrees, or within 1.5 m) take their moment to understand, then run out of the circle, as they do from grenades. Bystanders do the
+same. Someone looking away, or behind a wall, doesn't know. A new attack adds its warning and nothing else.
+
 ## A new ability
 
 1. A def in `data/defs/Abilities` with its number key (`slot`), psy, cooldown and `kind`. The bar and the tick boxes list it by themselves.
-2. A new `kind` needs its rule in `AbilitySystem` and its look in `UAbilitySubsystem`. The aim (lock, path, marker) can be reused.
+2. A new `kind` needs its rule in `AbilitySystem` and its look in `UAbilitySubsystem`. Its aim is drawn by the guide above.
 3. A second key needs an action next to `Ability0` in `KeyBindings.h`.
 
-Tests: `AbilityTests.cpp`; in the game the smoke test `mind`.
+Tests: `AbilityTests.cpp`, `SpellTests.cpp`; in the game the smoke tests `mind` and `spells`.
+
+## Grenades
+
+Hold the button and see the way it will go, let go and it goes that way (sneed 2026-12-24). One rule for every kind:
+
+- From the belt (G): anything with a `thrown` block. `ExplosiveSystem::throwPath`. Locked on, it shows the way to that enemy.
+- From a gun (left click): any gun whose projectile bursts and falls as it flies, `CombatSystem::lobs` (all five launchers today; rockets, bows
+  and pellets are not). `CombatSystem::lobPath`, with the launch code of the shot itself. One shell for each press.
+- Both fly the same steps as the real one (`flyLob`, `bounceStep`), on past every bounce to where the fuse runs out, so the ring is where it
+  goes off, not where it first touches. The player's own lobs have no scatter (`playerMissFactor` 0); everybody else's do.
+- Right click puts a held grenade away; R, a dive or changing weapons does it for a launcher.
+- What it can't know: people who walk into the way later, and energy domes.
+- A new grenade or launcher is in by its def alone, also in the test ("every kind of grenade goes where the path shown for it ends").

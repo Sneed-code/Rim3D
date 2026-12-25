@@ -22,7 +22,6 @@
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
 #include "FreeHandSubsystem.h"
-#include "GroundMarkerSubsystem.h"
 #include "HudIcons.h"
 #include "KeyBindings.h"
 #include "LooseSubsystem.h"
@@ -36,6 +35,8 @@
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
+#include "SpellGuideSubsystem.h"
+#include "SpellSubsystem.h"
 #include "TalentMovesSubsystem.h"
 
 #include "ColonySim/Apparel.h"
@@ -64,8 +65,10 @@ namespace
 	constexpr int32 AbilityMostMarked = 14;
 	constexpr float AbilityAimFar = 220.0f;         // metres the crosshair reaches
 	constexpr float AbilityLockCone = 0.040f;       // radians off the crosshair a person draws the throw to them
-	constexpr float AbilityFocusCone = 0.45f;       // the same for whom the character is locked on to
-	constexpr int32 AbilityDotFloats = 4;
+	constexpr float AbilitySteps = 30.0f;           // sim steps in a real second at 1x
+	constexpr float AbilityClimbNotch = 0.5f;       // dragging: metres up or down a notch of the wheel
+	constexpr float AbilityClimbMost = 6.0f;        // and the most that waits to be worked off
+	constexpr float AbilityClimbEase = 0.12f;       // seconds before the end of it that it slows down
 	constexpr int32 AbilityPebbles = 20;
 	constexpr float AbilityThrustSeconds = 0.30f;   // the arm driving the throw home
 	constexpr float AbilityArmOutSeconds = 0.75f;   // from the throw to the arm hanging again
@@ -205,6 +208,7 @@ void UAbilitySubsystem::Deinitialize()
 		Rim3DKeys::SetSuppressed(ERim3DAction::Attack, false);
 		Rim3DKeys::SetSuppressed(ERim3DAction::AimBlock, false);
 	}
+	TakeKeys(false, false);
 	Super::Deinitialize();
 }
 
@@ -286,15 +290,37 @@ void UAbilitySubsystem::Say(const FString& What)
 void UAbilitySubsystem::StopAiming()
 {
 	bAiming = false;
-	bPressed = false;
-	bThrowWhenLoose = false;
 	bAsked = false;
 	bPath = false;
+	bFocusPath = false;
 	bScripted = false;
+	bDragging = false;
+	Climb = 0.0f;
+	Throwing = EMindThrow::None;
 	Lock = colony::kNoEntity;
+	FocusLock = colony::kNoEntity;
+	TakeKeys(false, false);
 	Chosen = colony::kNoEntity;
 	Candidates.Reset();
 	// The mouse goes back to the gun once both buttons are up (Tick): the button that threw must not shoot as well.
+}
+
+// The jump key drags what is held, and then the keys that walk move it instead of you.
+void UAbilitySubsystem::TakeKeys(bool bJump, bool bMove)
+{
+	if (bJump != bJumpTaken)
+	{
+		Rim3DKeys::SetSuppressed(ERim3DAction::Jump, bJump);
+		bJumpTaken = bJump;
+	}
+	if (bMove != bMoveTaken)
+	{
+		for (const ERim3DAction Action : {ERim3DAction::MoveForward, ERim3DAction::MoveBack, ERim3DAction::MoveLeft, ERim3DAction::MoveRight})
+		{
+			Rim3DKeys::SetSuppressed(Action, bMove);
+		}
+		bMoveTaken = bMove;
+	}
 }
 
 bool UAbilitySubsystem::PressAbility(int32 Slot)
@@ -313,7 +339,7 @@ bool UAbilitySubsystem::PressAbility(int32 Slot)
 		}
 		if (FindMyGrip())
 		{
-			Send(colony::AbilityAction::Drop, colony::kNoEntity);  // just let go
+			Send(colony::AbilityAction::SetDown, colony::kNoEntity);  // gently, wherever it hangs
 			StopAiming();
 			return true;
 		}
@@ -355,6 +381,15 @@ bool UAbilitySubsystem::HandleWheel(float Notches)
 	if (!Grip)
 	{
 		return false;
+	}
+	if (bDragging)
+	{
+		Climb = FMath::Clamp(Climb + Notches * AbilityClimbNotch, -AbilityClimbMost, AbilityClimbMost);
+		return true;
+	}
+	if (Grip->placed)
+	{
+		return true;  // it stays where it was put
 	}
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::AbilityDef* Def = nullptr;
@@ -403,17 +438,46 @@ void UAbilitySubsystem::SendAim(bool bThrow)
 	colony::AbilityCommand Command;
 	Command.action = bThrow ? colony::AbilityAction::Throw : colony::AbilityAction::Aim;
 	Command.pawn = Mine->pawn;
-	Command.target = Lock;
+	// Aimed with the right button at whom one is locked on to, otherwise wherever the crosshair is.
+	const bool bAtFocus = bThrow && Throwing == EMindThrow::Focus && FocusLock != colony::kNoEntity;
+	const FVector& At = bAtFocus ? FocusPoint : AimPoint;
+	Command.target = bAtFocus ? FocusLock : Lock;
 	Command.x = static_cast<float>(HoldWant.X);
 	Command.y = static_cast<float>(HoldWant.Y);
 	Command.z = static_cast<float>(HoldWant.Z);
-	Command.aimX = static_cast<float>(AimPoint.X);
-	Command.aimY = static_cast<float>(AimPoint.Y);
-	Command.aimZ = static_cast<float>(AimPoint.Z);
-	Command.open = bOpen;
+	Command.aimX = static_cast<float>(At.X);
+	Command.aimY = static_cast<float>(At.Y);
+	Command.aimZ = static_cast<float>(At.Z);
+	Command.open = !bAtFocus && bOpen;
 	Source->Submit(std::move(Command));
 	++Stats.CommandsSent;
 	Stats.Throws += bThrow ? 1 : 0;
+}
+
+void UAbilitySubsystem::SendDrag(bool bOn, const FVector& Way)
+{
+	USimSubsystem* Source = Bridge.Get();
+	const colony::AbilityView* Mine = FindMine();
+	if (!Source || !Mine)
+	{
+		return;
+	}
+	colony::AbilityCommand Command;
+	Command.action = colony::AbilityAction::Drag;
+	Command.pawn = Mine->pawn;
+	Command.open = bOn;
+	Command.x = static_cast<float>(Way.X);
+	Command.y = static_cast<float>(Way.Y);
+	Command.z = static_cast<float>(Way.Z);
+	Source->Submit(std::move(Command));
+	++Stats.CommandsSent;
+	Stats.Drags += bOn ? 1 : 0;
+}
+
+void UAbilitySubsystem::DragForTest(bool bOn, const FVector& Way)
+{
+	bScripted = true;
+	SendDrag(bOn, Way);
 }
 
 bool UAbilitySubsystem::GrabForTest(colony::Entity What)
@@ -462,8 +526,8 @@ void UAbilitySubsystem::Tick(float DeltaTime)
 	{
 		PressAbility(0);
 	}
-	const bool bHadPath = bPath;
 	bPath = false;
+	bFocusPath = false;
 	if (bAiming)
 	{
 		const colony::ThingView* Me = Mine ? Source->GetCurrentSnapshot().find(Mine->pawn) : nullptr;
@@ -500,6 +564,11 @@ void UAbilitySubsystem::Tick(float DeltaTime)
 			{
 				Path = Source->GetSim()->abilities().path(*Grip, static_cast<float>(AimPoint.X), static_cast<float>(AimPoint.Y), static_cast<float>(AimPoint.Z), bOpen, Lock);
 				bPath = true;
+				if (FocusLock != colony::kNoEntity && FocusLock != Lock && !bScripted)
+				{
+					FocusPath = Source->GetSim()->abilities().path(*Grip, static_cast<float>(FocusPoint.X), static_cast<float>(FocusPoint.Y), static_cast<float>(FocusPoint.Z), false, FocusLock);
+					bFocusPath = true;
+				}
 			}
 		}
 	}
@@ -516,14 +585,21 @@ void UAbilitySubsystem::Tick(float DeltaTime)
 		}
 	}
 	bMouseTaken = bMouseTaken || bAiming;
+	const bool bHolds = bAiming && !bScripted && FindMyGrip() != nullptr;
+	TakeKeys(bHolds, bHolds && bDragging);
 
 	if (EnsureScene())
 	{
 		DrawFlung(*Source);
 		DrawGrips(*Source, DeltaTime);
-		if (bPath || bHadPath)
+		if (bPath)
 		{
-			DrawPath();
+			DrawPath(TEXT("MindThrow"), Path, 1.0f);
+		}
+		if (bFocusPath && bFocusChosen)
+		{
+			// Where the right button would send it, fainter.
+			DrawPath(TEXT("MindFocus"), FocusPath, 0.5f);
 		}
 	}
 	DrawMarks();
@@ -549,22 +625,42 @@ void UAbilitySubsystem::ReadMouse(const APlayerController& PC, const colony::Abi
 		return;
 	}
 	const colony::MindGripView* Grip = FindMyGrip();
-	const bool bDown = PC.IsInputKeyDown(EKeys::LeftMouseButton);
 	if (Grip)
 	{
 		bAsked = false;
-		if (PC.WasInputKeyJustPressed(EKeys::RightMouseButton) || PC.WasInputKeyJustPressed(EKeys::Escape))
+		if (PC.WasInputKeyJustPressed(EKeys::Escape))
 		{
 			Send(colony::AbilityAction::SetDown, colony::kNoEntity);
 			StopAiming();
 			return;
 		}
-		if (bPressed && !bDown)
+		if (PC.WasInputKeyJustPressed(Rim3DKeys::Get(ERim3DAction::Jump)))
 		{
-			bPressed = false;
-			bThrowWhenLoose = true;
+			bDragging = !bDragging;
+			Climb = 0.0f;
+			SendDrag(bDragging, FVector::ZeroVector);
 		}
-		if (bThrowWhenLoose && Grip->phase == static_cast<uint8>(colony::GripPhase::Hold))
+		// A click while it still strains counts as soon as it hangs free.
+		if (PC.WasInputKeyJustPressed(EKeys::LeftMouseButton))
+		{
+			Throwing = EMindThrow::Cursor;
+		}
+		else if (PC.WasInputKeyJustPressed(EKeys::RightMouseButton))
+		{
+			if (FocusLock != colony::kNoEntity)
+			{
+				Throwing = EMindThrow::Focus;
+			}
+			else
+			{
+				Say(FString::Printf(TEXT("Nobody to aim at: %s locks on to someone"), *Rim3DKeys::GetKeyLabel(ERim3DAction::FocusNextTarget)));
+			}
+		}
+		if (Throwing == EMindThrow::Focus && FocusLock == colony::kNoEntity)
+		{
+			Throwing = EMindThrow::None;  // gone, or dead, while it came loose
+		}
+		if (Throwing != EMindThrow::None && Grip->phase == static_cast<uint8>(colony::GripPhase::Hold))
 		{
 			SendAim(true);
 			StopAiming();
@@ -572,8 +668,13 @@ void UAbilitySubsystem::ReadMouse(const APlayerController& PC, const colony::Abi
 		}
 		if (const int64 Step = Source->GetSteps(); Step != AimedStep)
 		{
+			const float Passed = static_cast<float>(FMath::Clamp<int64>(Step - AimedStep, 1, 10)) / AbilitySteps;
 			AimedStep = Step;
 			SendAim(false);
+			if (bDragging)
+			{
+				Drag(PC, *Grip, Passed);
+			}
 		}
 		return;
 	}
@@ -584,8 +685,6 @@ void UAbilitySubsystem::ReadMouse(const APlayerController& PC, const colony::Abi
 		{
 			StopAiming();
 		}
-		bPressed = bPressed && bDown;
-		bThrowWhenLoose = bThrowWhenLoose || !bPressed;
 		return;
 	}
 	if (PC.WasInputKeyJustPressed(EKeys::RightMouseButton) || PC.WasInputKeyJustPressed(EKeys::Escape))
@@ -615,10 +714,32 @@ void UAbilitySubsystem::ReadMouse(const APlayerController& PC, const colony::Abi
 		Send(colony::AbilityAction::Grab, Chosen);
 		++Stats.Grabs;
 		bAsked = true;
-		bPressed = true;
-		bThrowWhenLoose = false;
+		bDragging = false;
+		Throwing = EMindThrow::None;
 		AskedFor = 0.0f;
 	}
+}
+
+// Dragged by the keys that walk, as you look; the wheel lifts and lowers it, a little a notch.
+void UAbilitySubsystem::Drag(const APlayerController& PC, const colony::MindGripView& Grip, float Passed)
+{
+	const AProtagonistPawn* Walker = GetWalker();
+	if (!Walker)
+	{
+		return;
+	}
+	const auto Down = [&PC](ERim3DAction Action) { return PC.IsInputKeyDown(Rim3DKeys::Get(Action)) ? 1.0 : 0.0; };
+	const FVector Forward = FRotator(0.0, Walker->GetYaw(), 0.0).Vector();
+	const FVector Right(-Forward.Y, Forward.X, 0.0);
+	FVector Way = Forward * (Down(ERim3DAction::MoveForward) - Down(ERim3DAction::MoveBack)) + Right * (Down(ERim3DAction::MoveRight) - Down(ERim3DAction::MoveLeft));
+	Way = Way.GetClampedToMaxSize(1.0);
+	const float Speed = FMath::Max(0.1f, Grip.dragSpeed);
+	// As fast as its weight allows until the notches are worked off, easing in at the end.
+	Way.Z = FMath::Clamp(Climb / (Speed * AbilityClimbEase), -1.0f, 1.0f);
+	Way = Way.GetClampedToMaxSize(1.0);
+	Climb -= static_cast<float>(Way.Z) * Speed * Passed;
+	Climb = FMath::Abs(Climb) < 0.01f ? 0.0f : Climb;
+	SendDrag(true, Way);
 }
 
 void UAbilitySubsystem::LookRound(const colony::AbilityView& Mine)
@@ -763,9 +884,11 @@ void UAbilitySubsystem::Aim()
 	if (Met && Met->category == colony::ThingCategory::Pawn && !Met->dead)
 	{
 		Lock = Met->id;
-		return;
 	}
-	// Whom the character is locked on to, in range; else whoever stands closest to the crosshair with nothing before them.
+	// The right button: whom the character is locked on to, in range, wherever one looks; else whoever stands closest to the
+	// crosshair with nothing before them.
+	FocusLock = colony::kNoEntity;
+	bFocusChosen = false;
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const colony::Entity Focus = Protagonist ? Protagonist->GetFocusTarget() : colony::kNoEntity;
 	const double HitFar = bOpen ? static_cast<double>(AbilityAimFar) : FVector::Dist(Eye, AimPoint);
@@ -785,20 +908,32 @@ void UAbilitySubsystem::Aim()
 		}
 		const double Angle = FMath::Acos(FMath::Clamp(FVector::DotProduct(Off / Far, Way), -1.0, 1.0));
 		// As wide as they stand there, and a little more.
-		if (Angle < (bFocus ? static_cast<double>(AbilityFocusCone) : AbilityLockCone + 0.5 / Far) && Angle - (bFocus ? 1.0 : 0.0) < BestOff)
+		if (bFocus)
 		{
-			BestOff = Angle - (bFocus ? 1.0 : 0.0);
-			Lock = View.id;
+			FocusLock = View.id;
+			bFocusChosen = true;
+			break;
+		}
+		if (Angle < AbilityLockCone + 0.5 / Far && Angle < BestOff)
+		{
+			BestOff = Angle;
+			FocusLock = View.id;
 		}
 	}
-	if (Lock != colony::kNoEntity)
+	const auto Middle = [Sim](colony::Entity Who, FVector& Out)
 	{
 		float X = 0.0f, Y = 0.0f, Z = 0.0f;
-		if (Sim->abilities().middleOf(Lock, X, Y, Z))
-		{
-			AimPoint = FVector(X, Y, Z);
-			bOpen = false;
-		}
+		const bool bThere = Sim->abilities().middleOf(Who, X, Y, Z);
+		Out = bThere ? FVector(X, Y, Z) : Out;
+		return bThere;
+	};
+	if (Lock != colony::kNoEntity && Middle(Lock, AimPoint))
+	{
+		bOpen = false;
+	}
+	if (FocusLock != colony::kNoEntity && !Middle(FocusLock, FocusPoint))
+	{
+		FocusLock = colony::kNoEntity;
 	}
 }
 
@@ -812,7 +947,6 @@ bool UAbilitySubsystem::EnsureScene()
 		bArtTried = true;
 		Sphere = LoadObject<UStaticMesh>(nullptr, AbilitySpherePath);
 		FieldMaterial = LoadObject<UMaterialInterface>(nullptr, MindArtData::FieldMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
-		DotMaterial = LoadObject<UMaterialInterface>(nullptr, MindArtData::DotMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		OutlineMaterial = LoadObject<UMaterialInterface>(nullptr, MindArtData::OutlineMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!FieldMaterial)
 		{
@@ -858,7 +992,6 @@ bool UAbilitySubsystem::EnsureScene()
 		Component->RegisterComponent();
 		return Component;
 	};
-	Dots = MakeInstanced(Sphere, DotMaterial, AbilityDotFloats, false);
 	PebbleShapes.Reset();
 	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())
 	{
@@ -991,11 +1124,9 @@ void UAbilitySubsystem::DrawGrips(const USimSubsystem& Source, float DeltaTime)
 		Look.Strength = FMath::FInterpTo(Look.Strength, Want, Delta, 9.0f);
 		if (bNew)
 		{
-			// A gun in the hand stays there: the other arm does it. Bare hands: the right, and both for a great weight.
-			const colony::ThingView* Caster = Now.find(Grip.caster);
-			const bool bArmed = Caster && Caster->weapon.valid();
-			Look.bRight = !bArmed;
-			Look.bBoth = !bArmed && Grip.kg > 110.0f;
+			// The weapon is put away for it (abilities.md "Free hands"): the right arm, and both for a great weight.
+			Look.bRight = true;
+			Look.bBoth = Grip.kg > 110.0f;
 			Look.Hand = FVector::ZeroVector;
 			Look.HandSpeed = FVector::ZeroVector;
 		}
@@ -1262,87 +1393,43 @@ void UAbilitySubsystem::MoveArm(FGripLook& Look, colony::Entity Caster, float De
 	Look.bArmOut = Look.Arm > 0.0f;
 }
 
-void UAbilitySubsystem::DrawPath()
+void UAbilitySubsystem::DrawPath(FName Key, const colony::ThrowPath& Way, float Strength)
 {
-	if (!Dots || !DotMaterial)
+	const colony::MindGripView* Grip = FindMyGrip();
+	USpellGuideSubsystem* Guides = GetWorld()->GetSubsystem<USpellGuideSubsystem>();
+	if (!Grip || !Guides || Way.points.size() < 2)
 	{
 		return;
 	}
-	Dots->ClearInstances();
-	const colony::MindGripView* Grip = bPath ? FindMyGrip() : nullptr;
-	if (!Grip || Path.points.size() < 2)
-	{
-		Dots->MarkRenderStateDirty();
-		return;
-	}
-	// From where it is drawn, a point every so often along the way it will go; they run along it, so the way is plain.
+	// From where it is drawn to where the sim says it strikes, as wide as what is thrown.
+	FSpellGuide Guide;
+	Guide.Look = ESpellLook::Mind;
+	Guide.Strength = Strength;
 	const FGripLook* Look = Looks.Find(AbilityId(Grip->caster));
-	const FVector First = ToWorld(Path.points.front().x, Path.points.front().y, Path.points.front().z);
+	const FVector First = ToWorld(Way.points.front().x, Way.points.front().y, Way.points.front().z);
 	const FVector Shift = Look ? Look->Middle - First : FVector::ZeroVector;
-	TArray<FVector> Line;
-	Line.Reserve(static_cast<int32>(Path.points.size()));
-	for (size_t I = 0; I < Path.points.size(); ++I)
+	Guide.Line.Reserve(static_cast<int32>(Way.points.size()));
+	for (size_t I = 0; I < Way.points.size(); ++I)
 	{
-		const double Left = 1.0 - static_cast<double>(I) / static_cast<double>(Path.points.size() - 1);
-		Line.Add(ToWorld(Path.points[I].x, Path.points[I].y, Path.points[I].z) + Shift * Left);
+		const double Left = 1.0 - static_cast<double>(I) / static_cast<double>(Way.points.size() - 1);
+		Guide.Line.Add(ToWorld(Way.points[I].x, Way.points[I].y, Way.points[I].z) + Shift * Left);
 	}
-	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : First;
-	const bool bLocked = Path.pawn && Path.hit != colony::kNoEntity;
-	const FLinearColor Color = bLocked ? FLinearColor(1.0f, 0.55f, 0.16f) : Path.reaches ? FLinearColor(0.72f, 0.82f, 1.0f) : FLinearColor(0.9f, 0.28f, 0.22f);
-	TArray<FTransform> Places;
-	TArray<float> Data;
-	const auto Add = [&](const FVector& At, float SizeCm, float Glow, float Opacity)
+	const bool bLocked = Way.pawn && Way.hit != colony::kNoEntity;
+	Guide.WideCm = FMath::Clamp(Grip->half * 75.0f, 34.0f, 52.0f);
+	Guide.bReaches = bLocked || Way.reaches;
+	if (Way.lands && bLocked)
 	{
-		// The same size on the screen far off as near, within reason.
-		const float Far = static_cast<float>(FVector::Dist(At, Eye));
-		const float Size = SizeCm * FMath::Clamp(Far / 900.0f, 0.6f, 5.0f);
-		Places.Emplace(FQuat::Identity, At, FVector(Size / 100.0f));
-		Data.Append({Color.R * Glow, Color.G * Glow, Color.B * Glow, Opacity});
-	};
-	const float Gap = 45.0f;
-	const float Run = FMath::Fmod(static_cast<float>(GetWorld()->GetTimeSeconds()) * 160.0f, Gap);
-	float Next = Gap + Run;
-	float Gone = 0.0f;
-	for (int32 I = 1; I < Line.Num() && Places.Num() < 160; ++I)
-	{
-		const float Part = static_cast<float>(FVector::Dist(Line[I - 1], Line[I]));
-		while (Part > 0.0f && Next <= Gone + Part && Places.Num() < 160)
-		{
-			const float Share = static_cast<float>(I) / static_cast<float>(Line.Num());
-			Add(FMath::Lerp(Line[I - 1], Line[I], static_cast<double>((Next - Gone) / Part)), FMath::Lerp(3.0f, 4.6f, Share), 1.6f, FMath::Lerp(0.35f, 0.9f, Share));
-			Next += Gap;
-		}
-		Gone += Part;
+		Guide.Target = ToWorld(Way.x, Way.y, Way.z);
+		Guide.TargetCm = 80.0f;
 	}
-	if (Path.lands)
+	else if (Way.lands)
 	{
-		const FVector At = ToWorld(Path.x, Path.y, Path.z);
-		const FVector Normal = FVector(Path.nx, Path.ny, Path.nz).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-		if (bLocked)
-		{
-			// Round whom it will strike.
-			const FVector To = (At - Eye).GetSafeNormal();
-			const FVector Side = FVector::CrossProduct(FVector::UpVector, To).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
-			const FVector Up = FVector::CrossProduct(To, Side);
-			for (int32 I = 0; I < 28; ++I)
-			{
-				const float A = UE_TWO_PI * static_cast<float>(I) / 28.0f + static_cast<float>(GetWorld()->GetTimeSeconds()) * 0.7f;
-				Add(At + (Side * FMath::Cos(A) + Up * FMath::Sin(A)) * 42.0, 2.2f, 2.0f, I % 7 < 5 ? 0.95f : 0.0f);
-			}
-		}
-		else if (UGroundMarkerSubsystem* Markers = GetWorld()->GetSubsystem<UGroundMarkerSubsystem>())
-		{
-			// Flat on the floor, the wall or the ceiling it meets, as big as what will strike there.
-			Markers->Draw(TEXT("MindThrow"), At, FMath::Clamp(Grip->half * 170.0f, 45.0f, 170.0f), EGroundMarkerStyle::Target, Normal);
-		}
+		// Flat on the floor, the wall or the ceiling it meets, as big as what will strike there.
+		Guide.At = ToWorld(Way.x, Way.y, Way.z);
+		Guide.Normal = FVector(Way.nx, Way.ny, Way.nz);
+		Guide.RadiusCm = FMath::Clamp(Grip->half * 220.0f, 95.0f, 200.0f);
 	}
-	Dots->AddInstances(Places, false, true);
-	for (int32 I = 0; I < Places.Num(); ++I)
-	{
-		Dots->SetCustomData(I, TArrayView<const float>(Data.GetData() + I * AbilityDotFloats, AbilityDotFloats), false);
-	}
-	Dots->MarkRenderStateDirty();
+	Guides->Draw(Key, Guide);
 }
 
 // ---------------------------------------------------------------------------
@@ -1507,6 +1594,12 @@ void UAbilitySubsystem::DrawMarks()
 			Target.Thing = Path.hit;
 			MarkParts(Target, MindArtData::StencilTarget);
 		}
+		if (FocusLock != colony::kNoEntity && FindMyGrip() && !(bPath && Path.hit == FocusLock))
+		{
+			FCandidate Target;
+			Target.Thing = FocusLock;
+			MarkParts(Target, MindArtData::StencilTarget);
+		}
 	}
 	for (int32 I = GhostsUsed; I < GhostsWere && Ghosts.IsValidIndex(I); ++I)
 	{
@@ -1549,6 +1642,14 @@ void UAbilitySubsystem::OnSimEvent(const colony::Event& Event)
 		if (Sounds)
 		{
 			Sounds->PlayBlow(TEXT("Mind_Strain"), At, 40.0f + 0.5f * static_cast<float>(Event.count), static_cast<float>(Event.count));
+		}
+	}
+	else if (What == TEXT("drag"))
+	{
+		if (Sounds)
+		{
+			// Taken hold of anew: the same strain, much softer.
+			Sounds->PlayBlow(TEXT("Mind_Strain"), At, 12.0f + 0.1f * static_cast<float>(Event.count), static_cast<float>(Event.count));
 		}
 	}
 	else if (What == TEXT("lift"))
@@ -1719,6 +1820,10 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 				Tile.ActiveLeft = Grip->holdLeft;
 				Tile.ActiveFor = Grip->holdMost;
 			}
+			if (const USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>())
+			{
+				Spells->FillTile(One.slot, Tile);  // fireball and thunderbolt: their own key and state
+			}
 		}
 	}
 	if (Tiles.IsEmpty())
@@ -1857,7 +1962,7 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 				continue;
 			}
 			AbilityText(Draw, C.Kg > 0.0f ? FString::Printf(TEXT("%s   %s"), *C.Name, *AbilityKg(C.Kg)) : C.Name, 19.0f * Scale, ImVec2(At.x, At.y - 34.0f * Scale), C.bCan ? Bone : Bad, 0.5f, true);
-			AbilityText(Draw, C.bCan ? FString(TEXT("hold the left button to lift")) : C.Why, 15.0f * Scale, ImVec2(At.x, At.y - 14.0f * Scale), C.bCan ? Dim : Bad, 0.5f, true);
+			AbilityText(Draw, C.bCan ? FString(TEXT("click to lift")) : C.Why, 15.0f * Scale, ImVec2(At.x, At.y - 14.0f * Scale), C.bCan ? Dim : Bad, 0.5f, true);
 		}
 		AbilityText(Draw, FString::Printf(TEXT("%s or right button: never mind"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0)), 14.0f * Scale,
 			ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f, true);
@@ -1877,27 +1982,45 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 	Draw->AddCircleFilled(Middle, 2.2f * Scale, IM_COL32(225, 232, 255, 240));
 	// What it weighs and how fast it would leave, beside the ring.
 	const float X = Middle.x + Radius + 14.0f * Scale;
-	AbilityText(Draw, FString::Printf(TEXT("%s   %.0f m/s"), *AbilityKg(Grip->kg), Grip->throwSpeed), 16.0f * Scale, ImVec2(X, Middle.y - 10.0f * Scale), Bone, 0.0f, true);
+	AbilityText(Draw, bDragging ? FString::Printf(TEXT("%s   dragging, %.1f m/s"), *AbilityKg(Grip->kg), Grip->dragSpeed) : FString::Printf(TEXT("%s   %.0f m/s"), *AbilityKg(Grip->kg), Grip->throwSpeed), 16.0f * Scale, ImVec2(X, Middle.y - 10.0f * Scale), Bone, 0.0f, true);
 	AbilityText(Draw, bPath && !Path.reaches ? FString(TEXT("out of reach")) : bPath && Path.lands ? FString::Printf(TEXT("%.0f m"), Path.metres) : FString(TEXT("open air")), 14.0f * Scale,
 		ImVec2(X, Middle.y + 9.0f * Scale), bPath && !Path.reaches ? Bad : Dim, 0.0f, true);
 	// And at the place it strikes, what that does.
-	ImVec2 At;
-	if (bPath && Path.lands && Path.hit != colony::kNoEntity && Path.damage >= 1.0f && OnScreen(ToWorld(Path.x, Path.y, Path.z), At))
+	const USimSubsystem* Source = Bridge.Get();
+	const auto Label = [&](const colony::ThrowPath& Way, const TCHAR* Before)
 	{
-		const USimSubsystem* Source = Bridge.Get();
-		const colony::ThingView* View = Source ? Source->GetCurrentSnapshot().find(Path.hit) : nullptr;
-		FString Name = View && Path.pawn ? UProtagonistSubsystem::ColonistLabel(*Source->GetSim(), Path.hit) : FString();
+		ImVec2 At;
+		if (!Source || !Way.lands || Way.hit == colony::kNoEntity || Way.damage < 1.0f || !OnScreen(ToWorld(Way.x, Way.y, Way.z), At))
+		{
+			return;
+		}
+		const colony::ThingView* View = Source->GetCurrentSnapshot().find(Way.hit);
+		FString Name = View && Way.pawn ? UProtagonistSubsystem::ColonistLabel(*Source->GetSim(), Way.hit) : FString();
 		if (Name.IsEmpty() && View && View->def.valid())
 		{
 			Name = UTF8_TO_TCHAR(Source->GetSim()->defs().get(View->def).label().c_str());
 		}
 		// Clear of the ring and its numbers when it is right behind them.
-		At.y = FMath::Abs(At.y - Middle.y) < 60.0f * Scale ? Middle.y - 62.0f * Scale : At.y - 50.0f * Scale;
-		AbilityText(Draw, Name, 16.0f * Scale, At, Path.pawn ? Ember : Bone, 0.5f, true);
-		const FString Hurt = Grip->person ? FString::Printf(TEXT("about %.0f damage, %.0f to the one thrown"), Path.damage, Path.selfDamage) : FString::Printf(TEXT("about %.0f damage"), Path.damage);
+		At.y = FMath::Abs(At.y - Middle.y) < 60.0f * Scale && FMath::Abs(At.x - Middle.x) < 160.0f * Scale ? Middle.y - 62.0f * Scale : At.y - 50.0f * Scale;
+		AbilityText(Draw, Before + Name, 16.0f * Scale, At, Way.pawn ? Ember : Bone, 0.5f, true);
+		const FString Hurt = Grip->person ? FString::Printf(TEXT("about %.0f damage, %.0f to the one thrown"), Way.damage, Way.selfDamage) : FString::Printf(TEXT("about %.0f damage"), Way.damage);
 		AbilityText(Draw, Hurt, 14.0f * Scale, ImVec2(At.x, At.y + 17.0f * Scale), Dim, 0.5f, true);
+	};
+	if (bPath)
+	{
+		Label(Path, TEXT(""));
 	}
-	AbilityText(Draw, FString::Printf(TEXT("let go: throw    right button: set down    wheel: nearer or farther    %s: drop"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0)), 14.0f * Scale,
-		ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f, true);
+	if (bFocusPath && bFocusChosen)
+	{
+		Label(FocusPath, TEXT("right click: "));
+	}
+	const auto Key = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
+	const float Foot = Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale;
+	AbilityText(Draw, FString::Printf(TEXT("left click: throw at the crosshair    right click: throw at %s    %s: set down gently"),
+		bFocusChosen ? TEXT("your target") : TEXT("whoever is nearest"), *Key(ERim3DAction::Ability0)), 14.0f * Scale, ImVec2(Middle.x, Foot - 21.0f * Scale), Dim, 0.5f, true);
+	AbilityText(Draw, bDragging ? FString::Printf(TEXT("%s %s %s %s: move it    wheel: up or down    %s: leave it there"), *Key(ERim3DAction::MoveForward), *Key(ERim3DAction::MoveLeft), *Key(ERim3DAction::MoveBack),
+			*Key(ERim3DAction::MoveRight), *Key(ERim3DAction::Jump))
+		: Grip->placed ? FString::Printf(TEXT("%s: move it again"), *Key(ERim3DAction::Jump))
+		: FString::Printf(TEXT("%s: move it slowly    wheel: nearer or farther"), *Key(ERim3DAction::Jump)), 14.0f * Scale, ImVec2(Middle.x, Foot), bDragging ? Bone : Dim, 0.5f, true);
 	(void)Mine;
 }

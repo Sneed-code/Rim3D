@@ -779,9 +779,15 @@ void USmokeTestSubsystem::BuildFeelPhases()
 	Grenade.OnFrame = [=, this]()
 	{
 		Watch();
-		if (!State->bThrown && PhaseTime > 0.8f)
+		if (!State->bThrown)
 		{
-			State->bThrown = Fight()->ThrowGrenade();
+			// Held for a moment first, as a player does: the way it will go shows (at least one frame of it, whatever the frame rate).
+			Fight()->SetAimingGrenade(true);
+			if (PhaseTime > 0.8f && Fight()->GetGrenadeArcFrames() > 0)
+			{
+				State->bThrown = Fight()->ThrowGrenade();
+				Fight()->SetAimingGrenade(!State->bThrown);
+			}
 		}
 	};
 	Grenade.Verify = [=, this]()
@@ -792,7 +798,7 @@ void USmokeTestSubsystem::BuildFeelPhases()
 			Blasts, State->MaxGrenades, State->MaxModels, State->MaxBlast, State->MaxDebris, F->GetDebrisMade(), State->MaxFlash, State->MaxShake, State->MaxBlur, F->GetDebrisFarthestCm(), F->GetDebrisHighestCm(), -F->GetDebrisLowestCm()));
 		if (!State->bThrown)
 		{
-			Fail(TEXT("feel_grenade: the grenade was not thrown"));
+			Fail(FString::Printf(TEXT("feel_grenade: the grenade was not thrown (its path was drawn in %d frames)"), Fight()->GetGrenadeArcFrames()));
 			return;
 		}
 		if (Blasts < 1 || State->MaxGrenades < 1)

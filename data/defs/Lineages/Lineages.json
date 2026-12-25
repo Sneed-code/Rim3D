@@ -9,7 +9,7 @@
     "defName": "Emberkin", "source": "sneed", "label": "Impid",
     "description": "A lineage made for hot worlds: red skin, small horns, untouched by heat and fire, quick on its feet but thin-skinned.",
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 11,
-    "visual": {"race": "Imp"},
+    "visual": {"race": "Imp", "size": [0.851, 0.824]},
     "genes": ["ThermalResistance", "LightStep", "ThinHide", "FireSpew", "Beardless", "MiniHorns", "EmberHair", "DeepRedSkin"],
     "note": "sneed 2026-11-19 (docs/design/races.md): his Impid stats replace the wiki's gene list (very fast runner, weak immunity and the rest). The label is sneed's name for it; the defName stays."
   },
@@ -17,14 +17,14 @@
     "defName": "Orcoid", "source": "sneed", "label": "Orcoid",
     "description": "Big, hard to kill and strong in a fight, but slow to learn and slow at work.",
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 0,
-    "visual": {"race": "Orc"},
+    "visual": {"race": "Orc", "size": [1.085, 1.078]},
     "genes": ["OrcStrength", "OrcHardiness", "OrcSlowness"]
   },
   {
     "defName": "Drow", "source": "sneed", "label": "drow",
     "description": "Dark-skinned, platinum-haired and red-eyed people of the dark: sharp shots and quick hands at night, troubled by the sun.",
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 0,
-    "visual": {"race": "Drow"},
+    "visual": {"race": "Drow", "size": [1.053, 1.02]},
     "genes": ["DrowMarksman", "DrowDarkVision", "SunlightSensitivity", "Nocturnal", "DrowSkin", "PlatinumHair"],
     "note": "The look of a race is its body's own, named by visual.race (docs/design/races.md \"The looks\")."
   },
@@ -38,7 +38,7 @@
     "defName": "Frostkin", "source": "RimWorld wiki", "label": "Frostkin",
     "description": "A lineage made for cold worlds: thick fur, a strong frame and a short temper.",
     "geneType": "Endogene", "metabolicEfficiency": -1, "complexity": 13,
-    "visual": {"race": "Frost"},
+    "visual": {"race": "Frost", "size": [1.064, 1.059]},
     "genes": ["AnimalWarcall", "SlowWoundHealing", "ResonanceDull", "Aggressive", "StrongMelee", "Furskin",
               "FurryTail", "GreatAnimals", "AwfulMining", "Robust", "Sleepy", "NakedSpeed"],
     "unverified": ["genes"]
@@ -47,7 +47,7 @@
     "defName": "Warbred", "source": "RimWorld wiki", "label": "Warbred",
     "description": "A lineage made for war: quick to heal, hard to hurt and eager to fight.",
     "geneType": "Xenogene", "metabolicEfficiency": 2, "complexity": 16,
-    "visual": {"race": "War"},
+    "visual": {"race": "War", "size": [1.064, 1.049]},
     "genes": ["SuperfastWoundHealing", "ResonanceDeaf", "ColdTolerant", "HeatTolerant", "PartialAntitoxicLungs",
               "HyperAggressive", "ReducedPain", "Unstoppable", "GreatShooting", "GreatMelee", "AwfulAnimals",
               "AwfulPlants", "AwfulArtistic", "AwfulSocial"],
@@ -58,7 +58,7 @@
     "defName": "Ashborn", "source": "RimWorld wiki", "label": "Ashborn",
     "description": "A lineage made for ruined worlds: gray, hard to sicken and at home in poisoned air.",
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 13,
-    "visual": {"race": "Ash"},
+    "visual": {"race": "Ash", "size": [1.011, 1.01]},
     "genes": ["SuperImmunity", "TotalAntitoxicLungs", "Aggressive", "Unattractive", "PoorCooking", "PoorArtistic",
               "AwfulAnimals", "SlateGraySkin", "GrayHair"],
     "unverified": ["genes"],
@@ -68,7 +68,7 @@
     "defName": "Delver", "source": "RimWorld wiki", "label": "Delver",
     "description": "A lineage made for the dark under mountains: sharp in the dark, fast to heal, slow on the surface.",
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 10,
-    "visual": {"race": "Delver"},
+    "visual": {"race": "Delver", "size": [0.851, 0.824]},
     "genes": ["FastWoundHealing", "SlowRunner", "UVSensitivity", "StrongMelee", "Nearsighted", "DarkVision",
               "IndoorDweller", "GreatMining", "LightGraySkin"],
     "unverified": ["genes"]

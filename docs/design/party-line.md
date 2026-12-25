@@ -61,7 +61,7 @@ from bones and flesh by rules (`tools/party_line/guess.py`), no picture or model
 
 **When it comes** (`brings` on the faction in `Factions.json`, read by `Raids.cpp`; any faction may have one): only after a raid of `minPoints` 1500 and up, one of
 them, never with scouts or a siege. Its `cost` comes out of the raid's points. It follows `afterSeconds` (900, half a real minute) behind the people, belongs to no
-squad and hunts by itself. When the raid is beaten or has gone, it runs off the map; if there is no way out it fights on.
+squad and hunts by itself. When the raid is beaten or has gone, it hunts on alone for 40 seconds, then runs off the map; if there is no way out it fights on.
 
 **What it is** (`Things/PartyLine.json`, `race.intelligence: "Horror"`): `tireless` (flat out wherever it goes, no stamina, runs straight at prey in front of it
 without waiting for a plan), `sightless` (the dark doesn't slow it), `unfeeling` (no pain, no blood, never lies wounded). About 10 m a real second. It rakes with
@@ -85,8 +85,9 @@ Everything is one rule, in the game and in the film: the foot solver of the hive
 slides more than 4 mm, a hand sinks more than 12 mm, a joint jumps or limbs go more than 14 mm into one another; `pack.py` the GLB; `film.py` the film.
 **On the PC**: `party-guess.tar.gz` goes into `Rim3D_Codex`, then the steps codex-models and animal-art.
 
-Its voice (cues `Guess_Idle`, `Guess_Hurt`, `Guess_Pain` when it goes down, `Guess_Effort` with every blow, `Guess_Death`) is made on branch
-`hewip4` (docs/design/voices.md there). Each slot lists its own cue first and the hive insects' after it, so it uses its own as soon as
-both branches are together. `Guess_Anger` and `Guess_Fear` have no moment in the game yet.
+It picks lone and weak people, comes round out of the guns' sight and breaks off behind cover when a strike goes badly; it never goes down
+and is torn only by the blow that kills it: [monsters.md](monsters.md) "Hunting" and "Monsters: never down, gored only in death".
+
+Its voice (cues `Guess_Idle`, `Guess_Hurt`, `Guess_Pain`, not used now that it never goes down, `Guess_Effort` with every blow, `Guess_Death`) came with `hewip4` ([voices.md](voices.md)). Each slot lists its own cue first and the hive insects' after it, for a game without them. `Guess_Anger` and `Guess_Fear` have no moment in the game yet.
 
 Tests: `Tests/CustomsTests.cpp`. Bench: `./build/simrun --faction-raids N --raid-faction PartyLine`.

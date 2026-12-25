@@ -77,10 +77,11 @@ public:
 	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
 	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
 	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
-	/** What to hang a pack or a harness on (docs/design/convoys.md): the drawn body, the bone of its back a saddle rides on, and
-	 *  where that bone is at rest in the actor's space at the drawn size. What is attached there never lags behind the clip.
-	 *  Null for a model that has no such bone. */
-	USceneComponent* GetPackBone(FName& OutBone, FTransform& OutRest) const;
+	/** Goods packed on it, or the harness it draws a wagon in (docs/design/convoys.md): drawn on its own pose, as its saddle is.
+	 *  Null takes them off. */
+	void SetGoods(USkeletalMesh* Piece);
+	/** Those pieces made for its model (tools/wagon/fit_packs.py), null for a model that has none. */
+	USkeletalMesh* GetGoodsMesh(bool bHarness) const;
 	/** Its mouth as it is drawn (world), for whoever it holds: at the hinge of its jaw, x along the snout, y to the right across
 	 *  it, z up from the jaw to the snout, all turning with its head. OutLips: how far (cm) the gap between the lips is to
 	 *  each side and over the hinge. False for a model with no `mouth` in the art table. */
@@ -150,6 +151,8 @@ private:
 	/** Its saddle and bridle, and its reins: made when it is first saddled. */
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> TackPart;
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> GoodsPart;
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> ReinsPart;
 	double TackDistance = 0.0;
@@ -282,6 +285,14 @@ private:
 	/** The machine's limp time (a stutter in its walk when badly hurt). */
 	float LimpClock = 0.0f;
 	void UpdateMachine(const colony::ThingView& Now, const FVector& Location, float DeltaTime, bool bTeleported);
+	/**
+	 * A creature of flesh killed (the Guess; docs/design/monsters.md "Dying"): what the killing blow struck is torn off,
+	 * cut open or burst, as the sim says (ThingView::severed). Raw ends are shapes of the shared gore (GoreStump), the
+	 * lost part flies as a real piece of it. Loaded already dead, it has its wounds and nothing flies.
+	 */
+	void TearFlesh(const colony::ThingView& Now, bool bTeleported);
+	/** The SeveredBits already drawn on it. */
+	uint16 FleshTorn = 0;
 	/**
 	 * A dead war machine is a wreck (sneed 2026-12-03, MachineWreck.h): it blows apart (random limbs and big parts thrown
 	 * off with sparks), its pose freezes and it topples and drops until what is left lies on the ground, solid; carried

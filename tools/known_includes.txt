@@ -1,6 +1,7 @@
 AIController.h
 Algo/AnyOf.h
 Algo/BinarySearch.h
+Algo/Count.h
 AnimNodes/AnimNode_RetargetPoseFromMesh.h
 Animation/AnimBlueprint.h
 Animation/AnimCurveTypes.h
@@ -109,6 +110,7 @@ Engine/Texture2DArray.h
 Engine/TextureCube.h
 Engine/TextureRenderTarget2D.h
 Engine/TextureRenderTargetCube.h
+Engine/TextureRenderTargetVolume.h
 Engine/VolumeTexture.h
 EngineUtils.h
 Factories/Factory.h
@@ -269,6 +271,7 @@ MetaHumanRigEvaluatedState.h
 Misc/App.h
 Misc/Base64.h
 Misc/CommandLine.h
+Misc/Compression.h
 Misc/ConfigCacheIni.h
 Misc/CoreDelegates.h
 Misc/CoreMisc.h

@@ -467,6 +467,8 @@ TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the 
         CHECK(sim.regions().canReach(CellPos{256, 256, 0}, site->entrance));
         for (const SiteClue& clue : clues) {
             CHECK(sim.regions().canReach(site->entrance, clue.cell));
+            // Put down there: a climb over a crate that she had begun by herself would carry on at the last place.
+            sim.things().registry().remove<Traverse>(her);
             for (int i = 0; i < 12; ++i) {
                 Position& at = sim.things().registry().get<Position>(her);
                 at.x = static_cast<float>(clue.cell.x) + 0.5f;

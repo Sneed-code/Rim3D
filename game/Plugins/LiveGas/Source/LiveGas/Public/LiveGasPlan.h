@@ -1,0 +1,137 @@
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+
+/**
+ * How one burst is run, for a reach of 1 m and up (docs/design/abilities.md "Live fire"): how big the cells are when, how long a step
+ * is, how hard it blows. Plain C++, so that tools/spellfx/live.cpp runs the very same plan in the cloud. Seconds, metres.
+ */
+namespace LiveGasPlan
+{
+	/** Cells each way, all worked out every step. */
+	inline constexpr int Cells = 128;
+	/** Coarser and coarser grids for the pressure: 128, 64, 32, 16, 8. */
+	inline constexpr int Levels = 5;
+	inline constexpr int Stages = 4;
+	inline constexpr float StageAt[Stages] = {0.0f, 0.075f, 0.80f, 2.0f};
+	/** Of the reach. */
+	inline constexpr float StageCell[Stages] = {0.0165f, 0.0250f, 0.0310f, 0.0385f};
+	inline constexpr float Lasts = 6.0f;
+
+	inline int StageOf(float T)
+	{
+		int S = 0;
+		while (S + 1 < Stages && T >= StageAt[S + 1])
+		{
+			++S;
+		}
+		return S;
+	}
+
+	inline float CellAt(float T, float Reach)
+	{
+		return StageCell[StageOf(T)] * Reach;
+	}
+
+	/** The low corner of the box then, x or y, seen from the burst's place: it goes a little with the wind. Its foot is at 0. */
+	inline float LowAt(float T, float Reach, float Wind)
+	{
+		return -0.5f * static_cast<float>(Cells) * CellAt(T, Reach) + 0.5f * Wind * StageAt[StageOf(T)];
+	}
+
+	inline float StepAt(float T)
+	{
+		return T < 0.045f ? 1.0f / 240.0f : T < 0.25f ? 1.0f / 120.0f : (T < 1.5f ? 1.0f / 60.0f : 1.0f / 30.0f);
+	}
+
+	/** How often the pressure goes down through the grids and up again in one step. */
+	inline int RoundsAt(float T)
+	{
+		return T < 0.12f ? 2 : 1;
+	}
+
+	/** How big the skin of burning stuff is when it breaks open, and what the blast alone makes of it. */
+	inline float BallOf(float Reach)
+	{
+		return 0.085f * Reach;
+	}
+
+	/**
+	 * How fast every part of it swells (a second), over the step from T: out to most of its size within a tenth of a second and then
+	 * hard on the brakes, as the vapour of a burst tank goes. R(t) = Ball + (Far - Ball)(1 - e^(-t / Soon)); three times its growth.
+	 */
+	inline float BlowAt(float T, float Dt, float Reach)
+	{
+		const float Ball = BallOf(Reach);
+		const float Far = 1.55f * Reach;
+		const float Soon = 0.040f;
+		const auto R = [&](float At) { return Ball + (Far - Ball) * (1.0f - std::exp(-At / Soon)); };
+		return T > 0.22f ? 0.0f : 3.0f * std::log(R(T + Dt) / R(T)) / Dt;
+	}
+
+	/** The front of the blast over the ground: how far out it is, and how hard it still pulls at the dust, 0 to 1. */
+	inline float FrontAt(float T, float Reach)
+	{
+		return Reach * (0.25f + 1.25f * (1.0f - std::exp(-T / 0.13f)));
+	}
+
+	inline float FrontPull(float T)
+	{
+		return T > 0.6f ? 0.0f : std::exp(-T / 0.16f) * std::min(1.0f, T / 0.02f);
+	}
+
+	/** How bright the whole of it is, 0 to 1: about what its flames gave off when it was worked out in the open. */
+	inline float FlameAt(float T)
+	{
+		return std::min(1.0f, T / 0.06f) * std::exp(-T / 0.72f) * std::clamp((3.2f - T) / 0.8f, 0.0f, 1.0f);
+	}
+
+	/** A burning piece in flight, metres seen from the burst's place: thrown like a stone, dragged by the air. */
+	struct FPiece
+	{
+		float X = 0.0f, Y = 0.0f, Z = 0.0f;
+		float WasX = 0.0f, WasY = 0.0f, WasZ = 0.0f;
+		float VX = 0.0f, VY = 0.0f, VZ = 0.0f;
+		float Heat = 0.0f, Fat = 0.0f;
+	};
+	inline constexpr int Pieces = 12;
+
+	inline void Throw(FPiece* Out, float HeartUp, float Reach, unsigned Seed)
+	{
+		unsigned S = Seed * 2654435761u + 12345u;
+		const auto Next = [&S]() { S ^= S << 13; S ^= S >> 17; S ^= S << 5; return static_cast<float>(S & 0xffffffu) / 16777215.0f; };
+		for (int I = 0; I < Pieces; ++I)
+		{
+			const float Turn = 6.2832f * (static_cast<float>(I) + Next()) / static_cast<float>(Pieces);
+			const float Up = 0.15f + 0.85f * Next();
+			const float Pace = (9.0f + 9.0f * Next()) * std::sqrt(Reach / 4.5f);
+			FPiece P;
+			P.Z = P.WasZ = HeartUp;
+			P.VX = std::cos(Turn) * std::cos(Up) * Pace;
+			P.VY = std::sin(Turn) * std::cos(Up) * Pace;
+			P.VZ = std::sin(Up) * Pace;
+			P.Heat = 1.5f + 0.5f * Next();
+			P.Fat = (0.05f + 0.07f * Next()) * Reach / 4.5f;
+			Out[I] = P;
+		}
+	}
+
+	/** SolidAt(x, y, z): something stands there. A piece comes back off it with little left. */
+	template <typename TSolid>
+	void Step(FPiece& P, float Dt, TSolid&& SolidAt)
+	{
+		const float Drag = std::exp(-0.35f * Dt);
+		P.WasX = P.X;
+		P.WasY = P.Y;
+		P.WasZ = P.Z;
+		P.VX *= Drag;
+		P.VY *= Drag;
+		P.VZ = P.VZ * Drag - 9.81f * Dt;
+		P.Heat *= std::exp(-0.55f * Dt);
+		// One way at a time, so that it comes off the side it met.
+		if (SolidAt(P.X + P.VX * Dt, P.Y, P.Z)) { P.VX *= -0.3f; P.VY *= 0.6f; } else { P.X += P.VX * Dt; }
+		if (SolidAt(P.X, P.Y + P.VY * Dt, P.Z)) { P.VY *= -0.3f; P.VX *= 0.6f; } else { P.Y += P.VY * Dt; }
+		if (SolidAt(P.X, P.Y, P.Z + P.VZ * Dt)) { P.VZ *= -0.25f; P.VX *= 0.45f; P.VY *= 0.45f; } else { P.Z += P.VZ * Dt; }
+	}
+}

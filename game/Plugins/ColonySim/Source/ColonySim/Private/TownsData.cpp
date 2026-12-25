@@ -144,6 +144,9 @@ std::map<std::string, int> TownBrain::wants(uint32_t townId) const {
             if (lack > 0) out[thing] = std::max(out[thing], lack);
         }
     }
+    for (const auto& [thing, n] : t->needs) {
+        out[thing] = std::max(out[thing], n);  // what its builders wait for
+    }
     return out;
 }
 
@@ -221,9 +224,17 @@ std::string TownBrain::saveText() const {
         j["nextResident"] = t.nextResident;
         j["nextSite"] = t.nextSite;
         j["stock"] = townCounts(t.stock);
+        j["needs"] = townCounts(t.needs);
+        j["emptySince"] = t.emptySince;
+        j["asleepSince"] = t.asleepSince;
+        TownJson lost = TownJson::array();
+        for (const TownLost& l : t.lost) {
+            lost.push_back(TownJson::array({l.thing, l.stuff, l.x, l.y, l.rotation, l.gun}));
+        }
+        j["lost"] = std::move(lost);
         TownJson orders = TownJson::array();
         for (const TownOrder& o : t.orders) {
-            orders.push_back({{"thing", o.thing}, {"keep", o.keep}, {"recipe", o.recipe}, {"at", townSiteKindName(o.at)}});
+            orders.push_back({{"thing", o.thing}, {"keep", o.keep}, {"recipe", o.recipe}, {"at", townSiteKindName(o.at)}, {"preset", o.preset}});
         }
         j["orders"] = std::move(orders);
         TownJson sites = TownJson::array();
@@ -328,6 +339,16 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
         t.nextResident = static_cast<uint32_t>(townInt(j, "nextResident", 1));
         t.nextSite = static_cast<uint32_t>(townInt(j, "nextSite", 1));
         t.stock = townReadCounts(j, "stock");
+        t.needs = townReadCounts(j, "needs");
+        t.emptySince = townInt(j, "emptySince", -1);
+        t.asleepSince = townInt(j, "asleepSince", -1);
+        for (const TownJson& l : townArr(j, "lost")) {
+            if (l.is_array() && l.size() == 6 && l[0].is_string() && l[1].is_string() && l[2].is_number_integer() && l[3].is_number_integer() &&
+                l[4].is_number_integer() && l[5].is_boolean()) {
+                t.lost.push_back(TownLost{l[0].get<std::string>(), l[1].get<std::string>(), l[2].get<int>(), l[3].get<int>(), l[4].get<int>(),
+                                          l[5].get<bool>()});
+            }
+        }
         for (const TownJson& o : townArr(j, "orders")) {
             if (!o.is_object()) continue;
             TownOrder order;
@@ -335,6 +356,7 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
             order.keep = static_cast<int>(townInt(o, "keep"));
             order.recipe = townStr(o, "recipe");
             townSiteKindFromName(townStr(o, "at"), order.at);
+            order.preset = townStr(o, "preset");
             t.orders.push_back(std::move(order));
         }
         for (const TownJson& e : townArr(j, "sites")) {

@@ -136,6 +136,8 @@ public:
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // A flying body struck a building (Topple): the body, the building, the way it went, metres a second.
+    // A body that came to rest at height z where nobody can stand: up onto the top of the rock or wall there.
+    void setSettle(std::function<void(Entity body, float z)> settle) { settle_ = std::move(settle); }
     void setBump(std::function<void(Entity body, Entity building, float dx, float dy, float speed)> bump) { bump_ = std::move(bump); }
     const ThrowRules& rules() const { return rules_; }
 
@@ -221,6 +223,7 @@ private:
     std::unordered_map<uint32_t, GrabSpec> grabSpecs_;  // by DefId value
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, Entity, float, float, float)> bump_;
+    std::function<void(Entity, float)> settle_;
     std::function<float(Entity, Entity, int, const Thrown&, float, Rng&)> blow_;
     std::function<float(Entity, const Position&, const Thrown&, float)> shove_;
     std::vector<Entity> order_;

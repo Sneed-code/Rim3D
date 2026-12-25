@@ -4,7 +4,7 @@ import math
 from mathutils import Vector
 
 import detail as D
-from kit import (BONE, BOX, BURNT, CLOTH, CONCRETE, DARK, FADED, FIRE, GREEN, GREY, IRON, LINEN, OCHRE, PEEL, RED, RUBBER, RUST, TARP, TREAD, WARM, WOOD, ZINC, K, kit,
+from kit import (BONE, BOX, BURNT, CLOTH, CONCRETE, DARK, FADED, FIRE, GREEN, GREY, IRON, LINEN, OCHRE, PEEL, RED, RUBBER, RUST, STONE, TARP, TREAD, WARM, WOOD, ZINC, K, kit,
                  rx, ry, rz)
 
 TOP = 3.0
@@ -546,6 +546,14 @@ def PR_EaveVerge():
 def PR_Tri():
     k = K("PR_Tri_L")
     k.plate([(-0.5, -0.03, 0), (0.5, -0.03, 0), (0.5, -0.03, RISE)], 0.05, IRON)
+    for i in range(4):  # sheets of what there was, each lapped over the next and nailed
+        a, b = -0.5 + 0.25 * i, min(0.5, -0.5 + 0.25 * i + 0.268)
+        za, zb, y = max(0.0, (a + 0.5) * RISE - 0.012), (b + 0.5) * RISE - 0.012, -0.058 - 0.004 * (i % 2)
+        k.plate([(a, y, 0.004), (b, y, 0.004), (b, y, zb), (a, y, za)] if za > 0.004 else [(a, y, 0.004), (b, y, 0.004), (b, y, zb)], 0.006, (IRON, RUST, ZINC, IRON)[i])
+        for x in (a + 0.05, (a + b) / 2, b - 0.04):
+            k.tube([(x, y - 0.004, 0.006), (x, y - 0.004, max(0.012, (x + 0.5) * RISE - 0.03))], 0.011, (IRON, RUST, ZINC, IRON)[i], 6)
+        k.bolts([(x, y - 0.008, 0.035) for x in (a + 0.085, b - 0.075) if (x + 0.5) * RISE > 0.06], (0, -1, 0), 0.008, RUST)
+    k.box((-0.5, -0.075, -0.012), (0.5, -0.03, 0.02), WOOD, 0.005)
     k.done("PR_Tri_R")
 
 
@@ -589,7 +597,7 @@ def PR_Top_Planks():
     for i in range(3):
         k.box((-0.46, 0.2 + i * 0.24, 0.05), (0.42, 0.36 + i * 0.24, 0.085), WOOD, 0.005, rx(math.degrees(math.atan(RISE))) @ rz((-7, 3, 11)[i]), (0, 0, 0))
     for x, y in ((-0.3, 0.3), (0.25, 0.75)):
-        k.box((x - 0.09, y - 0.06, y * RISE + 0.08), (x + 0.09, y + 0.06, y * RISE + 0.18), CONCRETE, 0.01, rz(x * 80))
+        k.lump((x, y, y * RISE + 0.125), (0.1, 0.075, 0.055), STONE, 0.45, x * 9, 3)
     k.done()
 
 
@@ -602,7 +610,7 @@ def PR_Top_Tarp():
         for i in range(9):
             k.poly([g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]], CLOTH, True)
     for i, j in ((0, 0), (9, 0), (0, 9), (9, 9)):
-        k.box(g[j][i] - Vector((0.06, 0.05, 0.02)), g[j][i] + Vector((0.06, 0.05, 0.07)), CONCRETE, 0.012)
+        k.lump(g[j][i] + Vector((0, 0, 0.03)), (0.085, 0.07, 0.05), STONE, 0.45, i + j * 2, 3)
     k.done()
 
 

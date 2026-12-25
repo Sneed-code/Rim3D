@@ -29,15 +29,12 @@ constexpr float kPrisonReach = 1.8f;
 constexpr uint8_t kPrisonApproachStep = 2;
 
 float prisonDistSq(const Position& a, const Position& b) {
-    const float dx = a.x - b.x;
-    const float dy = a.y - b.y;
-    return dx * dx + dy * dy;
+    return levelDistSq(a.x - b.x, a.y - b.y, a.level - b.level);  // never through a floor
 }
 
-// A prisoner a warden could reach: it is on the map (not carried) and on the warden's level.
-bool prisonReachable(const entt::registry& reg, Entity prisoner, const Position& at) {
-    const Position* pos = reg.try_get<Position>(prisoner);
-    return pos != nullptr && pos->level == at.level;
+// A prisoner a warden could walk up to: it is on the map (not carried).
+bool prisonReachable(const entt::registry& reg, Entity prisoner) {
+    return reg.all_of<Position>(prisoner);
 }
 
 // CapturePrisoners (RimWorld's Warden capture): a downed enemy goes to a free prison bed, when no able enemy is close.
@@ -66,7 +63,7 @@ public:
             armed.push_back(&pos);
         }
         for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-            if (pos.level != at.level || !prisoners->carryable(patient)) {
+            if (!prisoners->carryable(patient)) {
                 continue;
             }
             const bool danger = std::any_of(armed.begin(), armed.end(), [&](const Position* p) {
@@ -109,7 +106,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         for (const auto [prisoner, p, needs, pos] : reg.view<const Prisoner, const Needs, const Position>().each()) {
             (void)p;
-            if (pos.level == at.level && needs.food < prisoners->rules().feedBelow) {
+            if (needs.food < prisoners->rules().feedBelow) {
                 out.push_back(WorkCandidate{JobTarget{prisoner, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
             }
         }
@@ -134,7 +131,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         for (const auto [patient, colonist, needs, pos] : reg.view<const Colonist, const Needs, const Position>().each()) {
             (void)colonist;
-            if (patient != pawn && pos.level == at.level && needs.food < jobs.prisoners()->rules().feedBelow &&
+            if (patient != pawn && needs.food < jobs.prisoners()->rules().feedBelow &&
                 jobs.feedablePatient(patient) && !jobs.tooRiskyToReach(pawn, patient)) {
                 out.push_back(WorkCandidate{JobTarget{patient, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
             }
@@ -164,7 +161,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         for (const auto [slave, s, pos] : reg.view<const Slave, const Position>().each()) {
             (void)s;
-            if (pos.level == at.level && prisoners->suppressDue(slave)) {
+            if (prisoners->suppressDue(slave)) {
                 out.push_back(WorkCandidate{JobTarget{slave, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
             }
         }
@@ -198,7 +195,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         for (const auto [prisoner, p, pos] : reg.view<const Prisoner, const Position>().each()) {
             (void)p;
-            if (pos.level == at.level && prisoners->chatDue(prisoner)) {
+            if (prisoners->chatDue(prisoner)) {
                 out.push_back(WorkCandidate{JobTarget{prisoner, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
             }
         }
@@ -257,7 +254,7 @@ bool JobSystem::findFoodForPrisoner(Entity warden, Entity prisoner, Job& out) {
     for (const auto [item, thing, pos, stack] : reg.view<const Thing, const Position, const StackCount>().each()) {
         (void)stack;
         const int tier = thing.def.value < foodTier_.size() ? foodTier_[thing.def.value] : -1;
-        if (tier < 0 || pos.level != at.level || (tier == 0 && needs.food >= rules_.foodRavenousBelow)) {
+        if (tier < 0 || (tier == 0 && needs.food >= rules_.foodRavenousBelow)) {
             continue;
         }
         const float dist = prisonDistSq(at, pos);
@@ -358,8 +355,8 @@ bool JobSystem::failCheckPrisoner(Entity pawn, Job& job, std::string& why) {
 JobSystem::StepResult JobSystem::approachPrisoner(Entity pawn, Job& job, std::string& why) {
     entt::registry& reg = things_.registry();
     const Position& at = reg.get<Position>(pawn);
-    if (!prisonReachable(reg, job.site, at)) {
-        why = "the prisoner isn't on this level";
+    if (!prisonReachable(reg, job.site)) {
+        why = "the prisoner is gone";
         return StepResult::Failed;
     }
     const Position& there = reg.get<Position>(job.site);
@@ -395,7 +392,7 @@ JobSystem::StepResult JobSystem::feedPrisonerWork(Entity pawn, Job& job, std::st
     entt::registry& reg = things_.registry();
     const Entity prisoner = job.site;
     const Position& at = reg.get<Position>(pawn);
-    if (!prisonReachable(reg, prisoner, at) || prisonDistSq(at, reg.get<Position>(prisoner)) > 4.0f * kPrisonReach * kPrisonReach) {
+    if (!prisonReachable(reg, prisoner) || prisonDistSq(at, reg.get<Position>(prisoner)) > 4.0f * kPrisonReach * kPrisonReach) {
         if (job.repaths < maxRepaths_) {
             ++job.repaths;
             ++stats_.repaths;
@@ -443,7 +440,7 @@ JobSystem::StepResult JobSystem::chatWork(Entity pawn, Job& job, std::string& wh
     entt::registry& reg = things_.registry();
     const Entity prisoner = job.site;
     const Position& at = reg.get<Position>(pawn);
-    if (!prisonReachable(reg, prisoner, at) || prisonDistSq(at, reg.get<Position>(prisoner)) > 4.0f * kPrisonReach * kPrisonReach) {
+    if (!prisonReachable(reg, prisoner) || prisonDistSq(at, reg.get<Position>(prisoner)) > 4.0f * kPrisonReach * kPrisonReach) {
         if (job.repaths < maxRepaths_) {
             ++job.repaths;
             ++stats_.repaths;

@@ -259,6 +259,9 @@ def mech_sound_cues():
 EVENT_CUES = {
     # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
     "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
+    # Fireball and Thunderbolt (USpellSubsystem plays these, docs/design/abilities.md); lightning by the sim (Sound.cpp)
+    "Spell_FireCharge", "Spell_FireFull", "Spell_FireHold", "Spell_FireThrow", "Spell_FireFly", "Spell_BoltCall", "Spell_BoltHold",
+    "Spell_BoltAir", "Spell_Fizzle", "Lightning_Strike",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
     "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot

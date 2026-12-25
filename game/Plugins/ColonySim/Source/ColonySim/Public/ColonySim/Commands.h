@@ -1625,8 +1625,12 @@ struct WaterOrderCommand {
 // Abilities of the mind (docs/design/abilities.md). Grant and Take are the developer's: `key` "ability:X", "talent:X" or
 // "power:X" given at once and taken back; Options: x 1 for no psy cost, y 1 for no waiting. Telekinesis: Grab lifts `target`
 // with the ability `key`; Aim says where it is wanted (x, y, z) and what the throw is aimed at (aimX, aimY, aimZ: a point, or
-// a direction when `open`; or the thing `target`); Throw hurls it (with a last aim), SetDown lowers it, Drop lets go.
-enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop };
+// a direction when `open`; or the thing `target`); Throw hurls it (with a last aim), SetDown lowers it, Drop lets go;
+// Drag (`open`) takes it slowly the way (x, y, z), at most 1 long, and without `open` leaves it hanging where it is.
+// Spells (Spells.h): Cast starts the one `key` aimed there (the thunderbolt's spot is fixed by it), Aim moves a fireball's aim,
+// Release lets it go now (with a last aim), PutOut thinks better of it and loses nothing.
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut };
+inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::PutOut); }
 struct AbilityCommand {
     AbilityAction action = AbilityAction::Grab;
     Entity pawn = kNoEntity;

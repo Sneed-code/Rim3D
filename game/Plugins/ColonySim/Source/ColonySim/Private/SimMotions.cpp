@@ -2,6 +2,7 @@
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
 #include "ColonySim/Animals.h"
+#include "ColonySim/Cover.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Gatherings.h"
 #include "ColonySim/Grid.h"
@@ -20,6 +21,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Social.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/TownLife.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -38,6 +40,8 @@ constexpr float kMotionSeatM = 0.45f;       // a seat without `visual.seatHeight
 constexpr float kMotionMassageTurn = 300.0f;  // game seconds (10 real ones at 1x) at one part of the body before the next
 constexpr float kMotionBedM = 0.45f;        // a bed without `visual.sleepHeight`: its mattress's height (as Unreal's PawnSleepLiftCm)
 constexpr int64_t kMotionClockSteps = 720 * 185;  // a couch pair's clock starts over: whole loops of its 6.1667 s clip
+// Job::progress of a town chore with nothing before it: the eight ways, from east on.
+constexpr Dir8Step kMotionWays[] = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
 constexpr float kMotionStill = 1.0e-4f;     // metres per step
 
 // Its body is its own: on its feet or in bed, standing still, and no fight, climb, swim or hurt under way.
@@ -316,13 +320,19 @@ void Sim::addMotions(Snapshot& out) const {
 
         // Two who talk, both standing about: one motion for the pair, about the middle between them. An overseer's session
         // is its work, and shown the same way.
-        const bool session = v->talkWith != kNoEntity && prisoners_->isAct(v->talkDef);
+        // So do a town's people who stop at their chores for a word, but not those on a seat (docs/design/town-ai.md).
+        const auto chats = [&](Entity who, const Job& at) {
+            const CellPos c = cellOf(reg.get<Position>(who));
+            return at.type == JobType::TownChore && (!map_.inBounds(c) || map_.buildingAt(c) == kNoEntity);
+        };
+        const bool overseen = v->talkWith != kNoEntity && prisoners_->isAct(v->talkDef);
+        const bool session = overseen || chats(entity, job);
         if ((!working || session) && !rising && !played && v->talkWith != kNoEntity && v->talkSecondsLeft > 0 && !v->mentalBreak.valid()) {
             const Worker* otherWorker = reg.valid(v->talkWith) ? reg.try_get<Worker>(v->talkWith) : nullptr;
             ThingView* o = otherWorker != nullptr && looksOf(v->talkWith) != nullptr ? viewOf(v->talkWith) : nullptr;
             if (o != nullptr && o->motion < 0 && motionFree(*o) && o->level == v->level && o->talkWith == entity && o->talkSecondsLeft > 0 &&
-                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && (session || (otherWorker->job.type == JobType::Attend && otherWorker->job.chair == kNoEntity) ||
-                 otherWorker->job.type == JobType::Party || !jobs_->atItsPlace(o->id)) &&
+                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && (overseen || (otherWorker->job.type == JobType::Attend && otherWorker->job.chair == kNoEntity) ||
+                 otherWorker->job.type == JobType::Party || chats(o->id, otherWorker->job) || !jobs_->atItsPlace(o->id)) &&
                 !reg.all_of<PlayerControl>(o->id)) {
                 ThingView& lead = v->talkStarted ? *v : *o;
                 ThingView& partner = v->talkStarted ? *o : *v;
@@ -535,6 +545,9 @@ void Sim::addMotions(Snapshot& out) const {
         ask.talking = v->talkWith != kNoEntity && v->talkSecondsLeft > 0;
         ask.who = static_cast<uint32_t>(entity);
         const GatherPlace* party = working && job.type == JobType::Party ? gatherings_->placeOf(entity) : nullptr;
+        if (const TownChore* chore = working && job.type == JobType::TownChore ? townLife_->chore(job) : nullptr) {
+            ask.act = chore->act;
+        }
         if (party != nullptr) {
             ask.act = motionAct(*party, gatherings_->actNow());
         }
@@ -639,6 +652,10 @@ void Sim::addMotions(Snapshot& out) const {
                 const Position& at = reg.get<Position>(target);
                 tx = at.x;
                 ty = at.y;
+            } else if (job.type == JobType::TownChore) {
+                const Dir8Step way = kMotionWays[static_cast<size_t>(job.progress) % std::size(kMotionWays)];  // where it chose to look
+                tx = v->x + static_cast<float>(way.dx);
+                ty = v->y + static_cast<float>(way.dy);
             } else if (job.cell.level == here.level && job.type != JobType::Wait) {
                 tx = static_cast<float>(job.cell.x) + 0.5f;
                 ty = static_cast<float>(job.cell.y) + 0.5f;

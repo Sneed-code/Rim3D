@@ -10,6 +10,11 @@ Later on 12-24: `iytdq6` 29c0dc0cc (the Guess), `8bzruw` f1b428366 (loose things
 everyone), `pqcpx5` 6d823a658 (smokes boats, feasts, scenes, insectlair), `au80ad` 851e65f57 (the few children of Thalassa).
 `bap06y` 586aae913 (telekinesis, ability bar; art step mind-art, smokes mind profile riding) and `dprq3q` ba207cf13 (goods wagons, freight trains; `dprq3q/wagons-pack.tar.gz` into
 Rim3D_Codex; smokes convoys railway trade hud).
+12-24 evening, final versions: `8bzruw` 39836b42 (loose limbs, wheels), `t608v0` b04aef736 (fireball, thunderbolt, grenade path; holds bap06y b4ca317d), `dprq3q` 1ba0f59f0
+(wagons, packs fitted to each animal), `37qaqp` 0bfebb8b1 (melee, holds PR 638), `olpy5e` 2a615620d (all cloth), `hewip4` 8aa3f71a (race voices), `5vezlm` c2f190fc (a people, a town and
+raids for every race), `ise5x4` cefb64274 (12 animals with bodies of their own; muffalo and yak got their own packs here), `iytdq6` c7efb838 (monsters, the Guess hunts), `t608v0` 2939cc254 (spell effects).
+Not in: `0xse71` executions (sneed rejected the moves 12-24; they are being redone).
+Fixed here: town children walked through the market and the pit on their way (their paths now go round, `TownChildren::goesAstray`).
 Each has its own note here. Later finished branches join this group.
 
 **On the PC, in this order**
@@ -21,13 +26,20 @@ Each has its own note here. Later finished branches join this group.
 5. New clips in `game/Saved/Mocap/clean`: those of `8739yj.md`, PairShoulderRubA and B, PetAnimal, SeatedIdle. PairSurgery and PairSurgeryPartner are new files under old names.
 6. `au80ad/children/Child_*.glb` into assets/raw/children, `iytdq6/party-guess.tar.gz` into Rim3D_Codex.
 
+7. `ise5x4/animals/*.glb` into assets/raw/sketchfab/rim3d-animals-4/clean. `WG_facts.json` of the newest `dprq3q/wagons-pack.tar.gz` (the rest of it is there already).
+8. Only right before this group's own test: the whole `5vezlm/town-kit.tar.gz` over Rim3D_Codex (784 pieces, 254 of them new versions; it replaces every older town kit and the feast pieces).
+
+Read the log of step `convoy-packs`: for the muffalo and the yak it says `PACKS WARNING` 25 and 20 mm (their belly at a gallop), which the long coat hides; for any other animal look at it.
+
 `python tools/pack_files.py --ref origin/<branch>` names whatever is still missing (list: assets/pc_files.txt).
 
 State 12-24 5:50pm QLD: every file of points 1 and 3 to 6 is on the PC and checked, except the ones that replace a file older groups still use: they wait in
-`C:\Dev\Rim3D-cloudxfer\mks6fz\swap` (22 town pieces, Chemfuel); swap them in right before the test of the group that lists them.
+`C:\Dev\Rim3D-cloudxfer\mks6fz\swap` (22 town pieces, now replaced by point 8; Chemfuel); swap them in right before the test of the group that lists them.
 
 **Joined up here:** who may be with whom has one check, `SocialSystem::romanceAllowed` (from `j1te75`); `rppb7h`'s concubine rules (free adults only) sit on top of it.
 Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 
-**Smokes besides those of the changed files:** profile quests hud panels world sky fire water roads levels horizon load animals pool oil boats feasts scenes insectlair melee trade_gift sites devtravel. By hand: frame rate on a hillside with
+**Smokes besides those of the changed files:** profile quests hud panels world sky fire water roads levels horizon load animals pool oil boats feasts scenes insectlair melee trade_gift sites devtravel spells mind feel convoys railway trade buildings duel fights hurt motion handson clothes gore sound animals_close screens. By hand: frame rate on a hillside with
 "Smooth ground" Off, Low and High, stutter while sprinting and driving; the forest's edge from 2 m and 10 m.
+
+12-25: `fznncp-more` 1a2f1611d (47 fixes from long games). Blasts reach cloth by the wind only (`UWindSubsystem::Blow`); `UClothSubsystem::Blast` is gone, it would have pushed twice.

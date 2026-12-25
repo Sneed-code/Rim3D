@@ -166,12 +166,12 @@ void SpecialWork::place(Entity pawn, Job& job) const {
             jobs_.reservedByOther(JobTarget{b, CellPos{}}, pawn)) {
             continue;
         }
-        // The better focus wins, then the nearer.
+        // The better focus wins, then the nearer, then the older (the view's order is another one after loading).
         const float metres = specialMetres(at, pos);
         const float rate = thing.def == spot ? 0.0f : static_cast<float>(defs_.get(thing.def).number("facility.focusPerDay", 0.5));
         const float score = 1000.0f * rate + kSpecialMeditateFar - metres;
         CellPos cell = cellOf(pos);
-        if (metres > kSpecialMeditateFar || (job.site != kNoEntity && score <= best) ||
+        if (metres > kSpecialMeditateFar || (job.site != kNoEntity && (score < best || (score == best && b > job.site))) ||
             (!map_.walkable(cell) && !jobs_.construction().workCell(reg.get<Footprint>(b).rect(), cellOf(at), cell)) ||
             !jobs_.canReach(cellOf(at), cell)) {
             continue;

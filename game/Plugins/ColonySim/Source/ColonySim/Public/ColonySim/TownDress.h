@@ -27,6 +27,7 @@ struct TownDressHouse {
     std::string kind;  // TownSiteKind's name
     CellRect rect;     // its outer walls
     char facing = 'S';
+    std::string purpose;  // what it is for (TownPurposes def); empty for a style's own
 };
 
 struct TownDressPlan {
@@ -52,7 +53,7 @@ struct TownDressSight {
     std::function<TownGround(int x, int y)> ground;
 };
 
-constexpr float kTownWallTop = 3.0f;  // metres: where walls end and roofs start
+constexpr float kTownWallTop = 3.0f;  // metres: where walls end and roofs start; a storey more for each a purpose's `storeys` has
 
 COLONY_API std::vector<SiteDressPiece> dressTown(const DefDatabase& defs, const TownDressPlan& plan, const TownDressSight& sight);
 // A town on a map as it stands now.
@@ -62,9 +63,9 @@ COLONY_API std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& tow
 constexpr int kTownDressOutside = 7;
 
 // The def of a house's doors (`dress.leaf`): "Door" when the style has none of its own.
-COLONY_API std::string townDoorOf(const std::string& styleJson, const std::string& kind);
+COLONY_API std::string townDoorOf(const std::string& styleJson, const std::string& kind, const std::string& purpose = {});
 
 // Which wall def a house of this style has: the planner builds it, the face that goes on it is the same pick.
-COLONY_API std::string townWallOf(const std::string& styleJson, const std::string& kind, uint64_t seed, const std::string& plot);
+COLONY_API std::string townWallOf(const std::string& styleJson, const std::string& kind, uint64_t seed, const std::string& plot, const std::string& purpose = {});
 
 }  // namespace colony

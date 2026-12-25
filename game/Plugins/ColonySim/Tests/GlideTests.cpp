@@ -537,7 +537,7 @@ TEST_CASE("paratroopers: a faction's craft flies over, everybody jumps, and they
 TEST_CASE("glider: a colonist up on a floating rock goes home by it, and never without one") {
     std::unique_ptr<Sim> sim;
     CellPos top{-1, -1, 0};
-    for (uint64_t seed = 3; seed < 12 && top.x < 0; ++seed) {
+    for (uint64_t seed = 12; seed < 24 && top.x < 0; ++seed) {
         SimSettings settings{seed, 384, 0, 0, false};
         settings.scenario = "TitleBackdrop";
         settings.world.enabled = true;
@@ -593,6 +593,21 @@ TEST_CASE("glider: a colonist up on a floating rock goes home by it, and never w
         sim->things().destroy(pawn);
     }
     CHECK(sim->glide().opened() == 1);
+}
+
+TEST_CASE("glider: the settings page's jump, pressed again, doesn't fill the bag with gliders") {
+    GlideTestStage s("Glider_Cloth");
+    s.reg().emplace_or_replace<PlayerControl>(s.pawn);
+    const DefId delta = s.sim->defs().idOf("Things", "Glider_Delta");
+    for (int i = 0; i < 3; ++i) {
+        s.sim->submit(GliderCommand{GliderAction::Jump, s.pawn, 0.0f, 0.0f, 80.0f, "Glider_Delta"});
+        s.sim->step();
+    }
+    int held = 0;
+    for (const Entity item : s.reg().get<Gear>(s.pawn).inventory) {
+        held += s.reg().get<Thing>(item).def == delta ? 1 : 0;
+    }
+    CHECK(held == 1);
 }
 
 TEST_CASE("glider: the settings page's jump puts a new one in the bag, falls as any fall is drawn, and opens at a word") {

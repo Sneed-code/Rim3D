@@ -1529,8 +1529,8 @@ void SiteSystem::step() {
             watchItems(site);
         }
         watchUses(site);
-        if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt) {
-            site.returnAt = 0;  // whoever held it wants it back
+        if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt && !sim_.placesWait()) {
+            site.returnAt = 0;  // whoever held it wants it back, but not on top of another attack
             std::string ignored;
             sim_.raids_->startRaid(site.guards, std::clamp(site.points, r.minPoints, r.maxPoints), -1, ignored);
         }

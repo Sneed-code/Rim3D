@@ -41,6 +41,7 @@ void Sim::setUpRiding() {
     thrown_ = std::make_unique<ThrowSystem>(*things_, map_, *combat_, *health_, *aircraft_, *fighters_, *defs_, time_);
     thrown_->setEventLog(&events_);
     thrown_->setFalls(falls_.get());
+    thrown_->setSettle([this](Entity body, float z) { parkour_->settleOnTop(body, z); });
     parkour_->setTumble([this](Entity pawn, float vx, float vy) {
         // Head over heels, clear of the edge it went over.
         return thrown_->fling(pawn, std::fabs(vx) + std::fabs(vy) > 0.1f ? vx : 1.0f, vy, 0.5f, 0.6f, ThrowCause::Flight, kNoEntity);
@@ -53,6 +54,7 @@ void Sim::setUpRiding() {
     });
     animals_->setThrown(thrown_.get());
     setUpAbilities();
+    setUpSpells();
     setUpFlight();
     riding_->setPutDown([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
     riding_->setThrow([this](Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {
@@ -67,7 +69,10 @@ void Sim::setUpRiding() {
     raids_->setMounts([this](const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad) {
         mountRaiders(raiders, faction, points, squad);
     });
-    raids_->setLeaves([this](Entity pawn) { riding_->leaveWith(pawn); });
+    raids_->setLeaves([this](Entity pawn) {
+        riding_->leaveWith(pawn);
+        trade_->forget(pawn);  // no visit names it any more, or a game saved right now couldn't be loaded
+    });
 }
 
 void Sim::applyRideCommand(const RideCommand& command, uint64_t id) {

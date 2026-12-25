@@ -215,6 +215,24 @@ TEST_CASE("travellers: two raiders come after the third kind") {
     CHECK(sim->quests().find(id)->state == QuestState::Completed);
 }
 
+TEST_CASE("travellers: the first day's one waits while the main character is away, and comes once they are back") {
+    auto sim = travellerSim(21);
+    sim->submit(SetNarratorCommand{"Orrin", ""});
+    bool away = true;
+    sim->narrator().setHold([&away] { return away; });
+    const auto fired = [&] { return sim->narrator().state().fired.size(); };
+    while (sim->time().seconds < 18 * kSecondsPerHour) {
+        sim->step();
+    }
+    CHECK(fired() == 0);
+    away = false;
+    for (int i = 0; i < kSecondsPerHour && fired() == 0; ++i) {
+        sim->step();
+    }
+    TRAVELLER_REQUIRE(fired() == 1);
+    CHECK(sim->narrator().state().fired[0].incident == "TravellerArrives");
+}
+
 TEST_CASE("travellers: one comes on the first day, one of three, and nothing else by chance before the third") {
     std::vector<std::string> kinds;
     for (uint64_t seed = 20; seed < 28; ++seed) {
