@@ -5,14 +5,13 @@ do to the one on the ground once the blade lands isn't here, and isn't pretended
 import argparse, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blow import *
-import cast, rend as R, bpy
+import bodies, rend as R, bpy
 from mathutils import Matrix, Vector
 
 TEX = os.environ.get("EXECUTION_TEX", "/root/work/tex")
 P = argparse.ArgumentParser(); P.add_argument("out"); P.add_argument("--victim", default="out"); P.add_argument("--scene", help="front|side|back|crawl: the whole long spear execution (scene.py), --victim and --clip aside"); P.add_argument("--who", default="smith,drifter"); P.add_argument("--turn", type=float, default=-130.); P.add_argument("--clip", default="Motion_TwoHand_ComboA1"); P.add_argument("--reach", type=float, default=.78)
-P.add_argument("--at"); P.add_argument("--range", default="-0.5,2.0"); P.add_argument("--fps", type=int, default=30); P.add_argument("--size", default="960x540"); P.add_argument("--samples", type=int, default=6); P.add_argument("--cam", default="-60,12,4.6,40"); P.add_argument("--end", type=float); P.add_argument("--linger", type=float, default=.45); P.add_argument("--part", default="0/1"); P.add_argument("--clear", action="store_true", help="no pictures: how near spear, legs and arms come to the other body")
+P.add_argument("--at"); P.add_argument("--range", default="-0.5,2.0"); P.add_argument("--fps", type=int, default=30); P.add_argument("--size", default="960x540"); P.add_argument("--samples", type=int, default=6); P.add_argument("--cam", default="-60,12,4.6,40"); P.add_argument("--end", type=float); P.add_argument("--linger", type=float, default=.45); P.add_argument("--part", default="0/1"); P.add_argument("--close", action="store_true", help="the camera looks at the one on the ground"); P.add_argument("--clear", action="store_true", help="no pictures: how near spear, legs and arms come to the other body")
 a = P.parse_args(sys.argv[sys.argv.index("--") + 1:]); W, H = map(int, a.size.split("x")); os.makedirs(a.out, exist_ok=True)
-for n, v in dict(slight=(.90, 1., .35, .5, ["male_casualsuit06"], "shoes03", "short02", "middleage_lightskinned_male_diffuse.png"), huge=(1.06, 1., 1., .8, ["male_casualsuit04"], "shoes02", "short04", "middleage_lightskinned_male_diffuse2.png"), smith=(1.04, 1., .75, .85, ["male_casualsuit03"], "shoes01", "short02", "middleage_darkskinned_male_diffuse.png"), drifter=(1.0, 1., .45, .55, ["male_casualsuit05"], "shoes04", "short01", "middleage_lightskinned_male_diffuse2.png")).items(): cast._c[n] = cast.P(*v)
 
 
 def scan(name, scale=1., tint=None, bump=1., metal=0., rough=None, coords="Object"):
@@ -76,7 +75,7 @@ else:
     arm = [solid("grip", [(-BUTT + .03 + (BUTT + .02) * i / 24, .015 * (1 + .07 * (i % 2)), .0128 * (1 + .07 * (i % 2))) for i in range(25)], LEA, 10),
            solid("pommel", [(-BUTT - .01, .006, .006), (-BUTT, .021, .019), (-BUTT + .02, .024, .021), (-BUTT + .035, .015, .013)], DARK, 12), solid("guard", [(.045, .010, .010), (.05, .10, .012), (.066, .10, .012), (.071, .012, .010)], DARK, 8),
            solid("blade", [(.066, .026, .0055), (L * .55, .0234, .005), (L * .86, .0177, .004), (L * .95, .011, .003), (L, .0008, .0006)], MET), solid("fuller", [(.07, .007, .0062), (L * .62, .005, .0052)], DARK)]
-K, V = map(Body2, a.who.split(",")); figs = [R.Fig(K.b), R.Fig(V.b)]
+K, V = map(Body2, a.who.split(",")); figs = [R.Fig(K.b), __import__("gore").Bleeds(V.b, V.k / Body2("man").k) if a.scene and not a.clear else R.Fig(V.b)]
 # How the one on the ground is: out cold, or getting away on hands and knees (a recorded crawl; the game has its own), over the same seconds.
 LIES = ("ExecTwoSlashQuickVictim", 0., 0.) if a.victim == "out" else ("cmu_111_03", 5.4, 1.)
 lies = lambda t: V.fk(*V.at(LIES[0], LIES[1] + t * LIES[2]))
@@ -116,22 +115,31 @@ if a.clear:
     ROD = dict(upperarm=("lowerarm", .05), lowerarm=("hand", .04), hand=("middle_01", .025), thigh=("calf", .075), calf=("foot", .05), foot=("ball", .035)); near = {}
     def gap(p, q, u, v): s = np.linspace(0, 1, 13)[:, None]; A, B = p + (q - p) * s, u + (v - u) * s; return np.linalg.norm(A[:, None] - B[None], axis=2).min()
     for i in range(0 if a.scene else int((BEFORE - .6) * FPS), len(out), 2):
-        t = i / FPS - BEFORE; o = out[i]["X"]; _, X = lies(t if HELDON else min(t, HIT)); X = X @ Rz.T + at; hold = palm(o, "r"); go = shaft(o)
+        t = i / FPS - BEFORE; o = SC.killer(t)[1] if a.scene else out[i]["X"]; _, X = lies(t if HELDON else min(t, HIT)); X = X @ Rz.T + at; hold = palm(o, "r"); go = shaft(o)
         theirs = {f"{b}_{d}": (X[I[f"{b}_{d}"]], X[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr"} | dict(head=(X[I["head"]], X[I["head"]] + unit(X[I["head"]] - X[I["neck_01"]]) * .1, .09), back=(X[I["pelvis"]], X[I["spine_03"]], .11), chest=(X[I["spine_03"]], X[I["neck_01"]], .10))
-        mine = {f"{b}_{d}": (o[I[f"{b}_{d}"]], o[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr" if b in ("thigh", "calf", "foot")} | dict(spear=(hold - go * .6, hold + go * LENGTH, .015))
+        mine = {f"{b}_{d}": (o[I[f"{b}_{d}"]], o[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr" if b in ("thigh", "calf", "foot")} | dict(spear=(hold - go * .6, hold + go * (SC.reach(t) if a.scene else LENGTH), .015))
         for m_, (p, q, r) in mine.items():
             for n_, (u, v, z) in theirs.items(): near.setdefault((m_, n_), []).append((gap(p, q, u, v) - r - z, t))
     for k_, v in sorted(near.items(), key=lambda x: min(x[1])):
         bad = [t for g_, t in v if g_ < 0]
         if bad: print("NEAR %-9s %-11s %5.1f cm at %.2f s; touching %.2f to %.2f s" % (*k_, min(v)[0] * 100, min(v)[1], bad[0], bad[-1]))
     sys.exit()
+if a.scene:
+    import drive
+    from gore import wet
+    S_, victim = drive.SET, figs[1]; tip = lambda t: (lambda X: palm(X, "r") + shaft(X) * SC.reach(t))(SC.killer(t)[1]); D, X = lies(S_ + .05); victim.wound(D, X, tip(S_ + .05)); red = solid("wet", [(.905, .0268, .0063), (.97, .0248, .0058), (1.05, .0137, .0043), (1.1, .001, .0009)], wet("smear", True)); arm.append(red)
+    for t0, n_, v_ in ((S_ + .1, 10, .9), (drive.OUT + .05, 12, .8), (drive.FREE - .05, 26, 1.5)): D, X = lies(t0); victim.spray(t0, victim.there(D, X) + [0, 0, .02], -shaft(SC.killer(t0)[1]), n_, v_, .30)
+    if a.close: X = lies(S_)[1]; mid = X[I["spine_03"]] * [1, 1, 0] + [0, 0, .22]
 yaw, up, far, lens = map(float, a.cam.split(",")); q, e = math.radians(yaw), math.radians(up); eye = Vector(mid) + far * Vector((math.cos(q) * math.cos(e), math.sin(q) * math.cos(e), math.sin(e))); R.cam(eye, Vector(mid), lens)
 s0, s1 = map(float, a.range.split(",")); when = [float(x) for x in a.at.split(",")] if a.at else [s0 + i / a.fps for i in range(int(round((s1 - s0) * a.fps)))]; pi, pn = map(int, a.part.split("/"))
 for k, t in enumerate(when):
     if k % pn != pi: continue
-    o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; figs[0].set(o["D"], o["X"]); D, X = lies(t if HELDON else min(t, HIT)); figs[1].set(Rz @ D, X @ Rz.T + at)
+    o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; DK, XK = SC.killer(t) if a.scene else (o["D"], o["X"]); o = dict(o, D=DK, X=XK); figs[0].set(DK, XK); D, X = lies(t if HELDON else min(t, HIT)); D, X = Rz @ D, X @ Rz.T + at
+    if a.scene:   # it bleeds from the first touch, more once the point is drawn out, and is afraid until then
+        g = float(np.clip((t - S_) / 2.5, 0, 1)); h = float(np.clip((t - drive.OUT) / 1.5, 0, 1)); fear = float(np.clip((t - SC.start) / 1.2, .35, 1)) * (1 - .8 * float(np.clip((t - drive.FREE) / .6, 0, 1))); victim.show(D, X, 0. if t < S_ else (.07 + .17 * g + .09 * h) * V.k / Body2("man").k, .46 * float(np.clip((t - S_ - .6) / 4.6, 0, 1)) ** .6, fear); victim.fall(t); red.hide_render = bool(t < S_ + .1)
+    else: figs[1].set(D, X)
     p, x = grip(o["X"]); z = o["X"][I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)  # the edge leads the knuckles
-    if SPEAR: x = shaft(o["X"]); p = palm(o["X"], "r") + x * (LENGTH - L); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
+    if SPEAR: x = shaft(o["X"]); p = palm(o["X"], "r") + x * ((SC.reach(t) if a.scene else LENGTH) - L); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
     for m in arm: m.matrix_world = Matrix(((x[0], -z[0], -y[0], p[0]), (x[1], -z[1], -y[1], p[1]), (x[2], -z[2], -y[2], p[2]), (0, 0, 0, 1)))
     R.shot(f"{a.out}/{k:04d}.jpg")
 print("FILMED", len(when))

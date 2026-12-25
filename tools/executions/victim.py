@@ -1,4 +1,4 @@
-"""The other one's part in the long spear execution (spear.py --held), from one whole recorded performance (CMU mocap 140_01: someone lying on
+"""The other one's part in the long spear execution (drive.py), from one whole recorded performance (CMU mocap 140_01: someone lying on
 their front draws the hands in under the shoulders and pushes up off the floor). It is played at the pace of the scene: they come to, are trodden
 flat, push up twice and are pressed down again, tense as the spear goes in, claw at the ground with one arm and then the other, and go slack.
 The back leads. Each arm goes its own way through the same recording once the chest is down, and the hands stay on the ground.
@@ -33,11 +33,27 @@ LIMP = 6.2                         # of it, in its own seconds: from here he lie
 
 def build():
     """Kimodo's struggle, laid on the ground. recorded() is what it was made from."""
-    from roll import grounded
-    m = smooth(Man(MADE), 1.5); n = int(round((END - FROM) * FPS)) + 1; Z = np.eye(3); P, Rs = [], []; o = m.P[0, 0] * [1, 1, 0]
+    from roll import grounded, laid
+    m = smooth(untwisted(Man(MADE)), 1.5); n = int(round((END - FROM) * FPS)) + 1; Z = np.eye(3); P, Rs = [], []; o = m.P[0, 0] * [1, 1, 0]
     for f in range(n):
         t = f / FPS; t = t if t < LIMP - .5 else LIMP - .5 + .5 * (1 - np.exp(-(t - LIMP + .5) / .5)); R, hip = m.at(t); Rs.append(R); P.append((hip - o) * [.35, .35, 1])   # pinned: he gets nowhere
-    X, moved = grounded(m, Rs, P); return m, X, np.array(Rs), dict(hand=moved)
+    X, moved = grounded(m, Rs, P); X = laid(m, Rs, slack(m, Rs, X)); return m, X, np.array(Rs), dict(hand=moved)
+
+
+def slack(m, Rs, X):
+    """Whoever dies lets go: the arms sink to the ground and the hands lie on it, palm down."""
+    out = []
+    for f, (R, x) in enumerate(zip(Rs, X)):
+        w = float(ease(LIMP - .35, LIMP + .45, f / FPS)); hip = x[m.i["Hips"]]
+        for S in ("Left", "Right") if w > 0 else ():
+            h, a, u = (m.i[S + k] for k in ("Hand", "ForeArm", "Arm")); x = m.fk(R, hip); low = max(0., x[h][2] - PALM); elbow = max(0., x[a][2] - .05); out_ = x[a] - (x[u] + x[h]) / 2; keep_ = R.copy()
+            for part in np.arange(1., -.01, -.1):   # as far down as the elbow lies on the ground
+                R[:] = keep_; m.limb(R, x, (S + "Arm", S + "ForeArm", S + "Hand"), x[h] - [0, 0, low * w], pole=out_ - [0, 0, elbow * w * part])
+                if m.fk(R, hip)[a][2] > .045: break
+            x = m.fk(R, hip); way = unit(m.H0[m.i[S + "HandMiddle1"]] - m.H0[h]); back = unit(np.array([0, 0, 1.]) - way * way[2]); H = R[h] @ m.R0[h].T; to = unit((x[h] - x[a]) * [1, 1, 0]) - [0, 0, .22]; flat = frame(unit(to), np.array([0, 0, 1.])) @ frame(way, back).T; by = halfway(H, flat, w) @ H.T
+            for c in m.kids[h]: R[c] = by @ R[c]
+        out.append(m.fk(R, hip))
+    return out
 
 
 def recorded():
@@ -66,8 +82,8 @@ def recorded():
 
 def moved(P, m, bone="Spine2"):
     """How far a part of the back is from where it lies flat, for the killer's foot and spear: (seconds of the killer's clip, x, y, z) as the killer is
-    drawn, the head behind them."""
-    q = P[:, m.i[bone]]; rest = np.array([*q[int((.80 - FROM) * FPS)][:2], q[:, 2].min()]); d = (q - rest) * [-1, -1, 1]; t = FROM + np.arange(len(q)) / FPS; w = np.exp(-.5 * (np.arange(-6, 7) / 2.) ** 2); w /= w.sum()
+    drawn with the head straight ahead of them."""
+    q = P[:, m.i[bone]]; rest = np.array([*q[int((.80 - FROM) * FPS)][:2], q[:, 2].min()]); d = q - rest; t = FROM + np.arange(len(q)) / FPS; w = np.exp(-.5 * (np.arange(-6, 7) / 2.) ** 2); w /= w.sum()
     return t, np.array([np.convolve(np.pad(c, 6, "edge"), w, "valid") for c in d.T]).T
 
 

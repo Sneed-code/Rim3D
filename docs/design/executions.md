@@ -46,7 +46,7 @@ spear comes out (`kill`). Stopped after `pierce` it dies anyway; stopped before,
 
 **A long one with two parts** (`victim`, `victimFrom`; sneed 2026-12-25): the victim performs too, and always the same: whoever was out cold comes to for
 it with a gasp (`wake`), a crawler goes over into it as the foot comes down. Both play one clip each, made to fit: the killer's foot, hips and shaft
-ride on the back of the victim's clip (`victim.py`, `spear.py --held`), so nothing is solved while the game runs. The victim's place eases to where
+ride on the back of the victim's clip (`victim.py`, `drive.py`), so nothing is solved while the game runs. The victim's place eases to where
 the clip has the hips, the neck staying put. At `kill` its clip stops and Unreal's physics has the body. Let go before the spear is in, it is again what it was.
 It costs what two people in a melee fight cost: two clips, then one limp body.
 
@@ -63,13 +63,22 @@ sneed: no short ones, X does only the long one; no filming for these; "the kille
 | turn over (only face up or on the side) | `ExecTurnBack`, `ExecTurnSide`: pushes them over with the foot, steps round | `ExecRollBack`, `ExecRollSide`: rolls away from the foot |
 | the execution | `ExecSpearHeld` | `ExecSpearHeldVictim` |
 
-- The bodies are made by NVIDIA's Kimodo (`tools/executions/kimodo.py`: set-up, licences, sentences, poses). It gets a few poses of our recorded
-  version and fills in the rest, so the staging stays and the body moves as a whole. Runs in the cloud, 35 to 40 s a try. Take several, keep the best.
-- What it doesn't know, our tools add: hands on the shaft and the shaft through its spot (`spear.py`), nobody in the ground (`roll.py`), standing feet
-  that don't slide (`man.planted`), a foot lifted over an arm in the way (`turn.py`).
-- Every clip begins on the last pose of the one before. `scene.py` strings them together; `blowfilm.py --scene back|side|front --who killer,victim`
-  films it, with `--clear` it measures how near the bodies come. Run that for a slight and a huge one, and look at the foot on the back from the
-  killer's side: measured alone, "no clipping" was also true while foot and spear came down beside the body.
+- **Staging = the first film's** (sneed: right spear angle, sounds and blood; only the limbs were bad): the killer faces the victim's head, right foot
+  planted beside the hips, left foot on the back, and the shaft slants from the right hip up toward the chest, in low under the ribs. `drive.py` holds
+  it as numbers. In the game the shaft slides through the fists as the clip needs it (`GRIP`), so that the point meets the back.
+- The bodies are made by NVIDIA's Kimodo (`tools/executions/kimodo.py`: set-up, licences, sentences, poses), 15 to 40 s a try in the cloud. It gets a few
+  poses of ours and fills in the rest, so the staging stays and the body moves as a whole. Take several tries, keep the best.
+- **Kimodo wrings whoever lies down:** its joints are in the right places, but single bones are turned up to 180 degrees about themselves (sneed: "all
+  contorted"). `man.untwisted` builds every turn again from the joints. Never use a made clip of a lying person without it.
+- What it doesn't know, our tools add: thumbs toward the point, straight wrists, elbows that bend about their own axis (`drive.py grip`), eyes on the
+  work (`man.look`), a foot lifted over a leg in the way (`turn.py`), hands and feet that lie on the ground (`roll.py laid`), a slack end (`victim.py`).
+- **The body rule** (`scene.py`; the game needs the same): people are thicker than the recorded man, so from the skin itself the trunk is lifted onto the
+  ground, the face held off it, the legs let down from the hip; the hands go where the clip has them, the killer's foot onto this very back.
+- Every clip begins on the last pose of the one before. `scene.py` strings them together; `blowfilm.py --scene back|side|front --who killer,victim
+  [--close]` films it with blood (`gore.py`), `cut.py` adds the first film's sounds.
+- **No film goes out before these pass:** `python3 tools/executions/wrung.py` (how far neighbouring bones are twisted against each other and how much is
+  left of waist, knees, elbows, shoulders, every frame, slight to huge) and `blowfilm.py --clear` (how near the bodies come). Then stills
+  from close by, of the victim too: measured alone, "no clipping" was also true while foot and spear came down beside the body.
 
 ## Weapons
 

@@ -1,0 +1,143 @@
+"""The killer's part in the long spear execution, staged as in the first film (sneed 2026-12-25: that one "did the right angle with the spear"): he stands
+beside the hips of the one on the ground, facing the head, sets the left foot on the back, and drives the spear in low under the ribs on his own side, at
+a slant, up through the chest. He stays on it with his weight, draws it out along itself and steps back.
+
+keys(): the first film's legs and back at some moments, the arms put on the shaft anew (hers were broken). Kimodo (kimodo.py drive) makes one whole
+move that passes through them. build(): the feet and the foot on the back, the fists round the shaft, the shaft to its spot as the back under it moves.
+
+    python3 tools/executions/drive.py --keys       clips/DriveKeys.npz, what Kimodo gets
+    python3 tools/executions/drive.py [--write]    clips/ExecSpearHeld.npz; says how much was corrected; --write: its row in MotionClips.json
+
+Metres of the clip's own man (1.5 m); he faces -y, his left is +x. All places from the right foot, which never moves."""
+import os, sys
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from man import *
+from spear import LENGTH, fist, fists
+
+NAME, CLIP, MADE, STAGED = "ExecSpearHeld", "Motion_Exec_SpearHeld", "KimodoDrive", "FirstSpearLong"
+END, SET, IN, OUT, FREE = 8.65, 3.74, 4.80, 6.60, 7.10            # the point touches the back; is all the way in; starts out; is out
+FOOT_UP, FOOT_ON, FOOT_OFF, FOOT_DOWN = .10, .90, 7.55, 8.35
+here = lambda ahead, left, up=0.: np.array([left, -ahead, up]) / 120   # centimetres of a man of 1.80 m
+HEAD = -12.                                  # which way the one on the ground points, head first (degrees to his left)
+_u, _n = (np.array([np.sin(np.radians(HEAD)), -np.cos(np.radians(HEAD)), 0.]), np.array([np.cos(np.radians(HEAD)), np.sin(np.radians(HEAD)), 0.]))   # along the back to the head; across it to his left
+SPINE = here(84, 18)                         # where the foot is on the spine
+SPOT = SPINE + (-14 * _u - 11 * _n) / 120 + here(0, 0, 21)     # where the spear goes in: nearer the hips, on his own side
+GUARD = 45.                                  # in his guard he faces this much further right than for the thrust: both feet beside the body, not one on it
+ACROSS = 31.                                 # the shaft comes from his right hip: degrees to the left of where he faces
+SLANT = [(0, 47.), (SET, 47.), (IN, 38.), (OUT, 37.), (FREE, 45.), (END, 45.)]      # and downward
+DEPTH = [(0, -10.), (1.2, -8.), (2.2, -9.), (2.9, -6.), (3.35, -10.), (SET, 0.), (4.15, 17.), (4.45, 19.), (IN, 28.), (5.5, 27.), (5.9, 30.), (OUT, 29.), (6.85, 17.), (FREE, -3.), (7.4, -6.), (END, -10.)]   # cm the point is in
+GRIP = [(0, LENGTH), (.25, LENGTH), (1.2, .94), (7.1, .94), (7.6, .99), (8.5, LENGTH), (END, LENGTH)]      # from the upper fist to the point (m, of a man of 1.80 m): the shaft slides back through the fists, or that arm would be stretched out behind him
+APART = [(0, .36), (.3, .36), (1.2, .26), (7.4, .26), (END, .36)]            # between the fists
+POLE = {"Right": np.array([-.6, .6, -.6]), "Left": np.array([.7, .1, -.7])}      # where his elbows point
+AT = [(.40, .55), (.90, .97), (1.7, 1.35), (2.4, 1.75), (3.2, 2.05), (3.74, 2.35), (4.3, 2.85), (4.8, 3.4), (5.9, 4.1), (6.6, 4.6), (6.9, 5.05), (7.3, 5.45), (7.75, 5.75)]     # (when, the first film's own second)
+
+
+def shaft_at(t, ride=0.):
+    """The upper fist and the way the shaft goes."""
+    e, q = np.radians(curve(SLANT, t)), np.radians(ACROSS); v = np.array([np.sin(q) * np.cos(e), -np.cos(q) * np.cos(e), -np.sin(e)]); return SPOT + ride - v * (curve(GRIP, t) - curve(DEPTH, t) / 100) / 1.2, v
+
+
+def palms(m, X, S): g = lambda k: X[m.i[S + k]]; return (g("HandIndex1") + g("HandPinky1")) / 2 * .75 + g("Hand") * .25
+
+
+def grip(m, R, hip, hands, v, closed, pole=None):
+    """Both fists closed round the shaft, thumbs toward the point as in any thrust: {side: place}. The elbow bends about its own axis, the hand
+    goes on straight from the forearm and tilts only as far as the shaft needs. Hand and arm depend on each other, so a few rounds."""
+    for S, to in hands.items():
+        h, a = m.i[S + "Hand"], m.i[S + "ForeArm"]
+        for _ in range(4):
+            X = m.fk(R, hip); elbows(m, R, X, pole); D = R[a] @ m.R0[a].T @ m.R0[h]
+            for k in m.kids[h]: R[k] = D @ m.R0[h].T @ m.R0[k]
+            fist(m, R, S, closed); X = m.fk(R, hip); wrap = unit(X[m.i[S + "HandIndex1"]] - X[m.i[S + "HandPinky1"]]); off = np.degrees(np.arccos(np.clip(wrap @ v, -1, 1))); by = about(np.cross(wrap, v), max(0., off - 15.))
+            for k in m.kids[h]: R[k] = by @ R[k]
+            X = m.fk(R, hip); m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to + X[h] - palms(m, X, S), pole=pole and pole[S])
+    # What is left of the turn at the wrist is shared with the forearm, as its two bones do.
+    elbows(m, R, m.fk(R, hip), pole)
+    for S in hands:
+        h, a = m.i[S + "Hand"], m.i[S + "ForeArm"]; X = m.fk(R, hip); u = unit(X[h] - X[a]); Q = (R[h] @ m.R0[h].T) @ (R[a] @ m.R0[a].T).T; w = np.array([Q[2, 1] - Q[1, 2], Q[0, 2] - Q[2, 0], Q[1, 0] - Q[0, 1]]); R[a] = about(u, float(np.clip(np.degrees(2 * np.arctan2(w @ u, 1 + np.trace(Q))) * .5, -45, 45))) @ R[a]
+
+
+def guard():
+    """How he stands with a spear: the feet and back of the stance, the arms of the first film's guard, the point low and ahead. (skeleton, turns, joints from the
+    right foot), turned as he faces for the thrust."""
+    m, a = Man("ExecSpear"), staged(); R = m.R[0].copy(); top = m.i["Spine2"]
+    for S in ("Left", "Right"):
+        for k in m.kids[m.i[S + "Shoulder"]]: R[k] = R[top] @ a.R[0][top].T @ a.R[0][k]
+    hip = m.P[0][m.i["Hips"]]; X = m.fk(R, hip); p, q = palms(m, X, "Right"), palms(m, X, "Left"); v = unit(unit(q - p) + [0, 0, -.35]); grip(m, R, hip, {"Right": p, "Left": p + v * .36}, v, fists(), POLE)
+    X = m.fk(R, hip); Z = about((0, 0, 1), -GUARD); look(m, R, hip, Z.T @ SPOT + X[m.i["RightFoot"]] * [1, 1, 0]); X = m.fk(R, hip); return m, np.array([Z @ r for r in R]), (X - X[m.i["RightFoot"]] * [1, 1, 0]) @ Z.T
+
+
+def staged():
+    """The first film's clip on the skeleton of the others."""
+    a, m = Man(STAGED), Man("ExecSpear"); D = a.R @ np.swapaxes(a.R0, 1, 2)[None]; of = lambda k: a.i[k] if k in a.i else of(TREE.get(k) or "Hips")
+    m.R = np.stack([D[:, of(n)] @ m.R0[k] for k, n in enumerate(m.names)], 1); hips = a.P[:, a.i["Hips"]] * (m.H0[m.i["Hips"]][2] / a.H0[a.i["Hips"]][2]); m.P = np.array([m.fk(r, h) for r, h in zip(m.R, hips)]); return m
+
+
+def keys():
+    m = staged(); still, R0, X0 = guard(); closed = fists(); P, Rs = [], []; p0, q0 = palms(still, X0, "Right"), palms(still, X0, "Left"); top = m.i["Spine2"]
+    for f in range(int(round(END * FPS)) + 1):
+        t = f / FPS; R, hip = m.at(paced(AT, np.clip(t, AT[0][0], AT[-1][0]))); X = m.fk(R, hip); hip = hip - X[m.i["RightFoot"]] * [1, 1, 0]; w = min(float(ease(0., .55, t)), 1 - float(ease(7.75, END, t)))
+        R = np.array([halfway(p, q, w) for p, q in zip(R0, R)]); hip = X0[still.i["Hips"]] * (1 - w) + hip * w; X = m.fk(R, hip); on = float(ease(.35, .9, t)) * (1 - float(ease(7.6, 8.1, t))); m.limb(R, X, ("LeftUpLeg", "LeftLeg", "LeftFoot"), X[m.i["LeftFoot"]] * (1 - on) + (SPINE + here(-6, 0, 31)) * on)
+        a, v = shaft_at(t); s = float(ease(.3, 1.1, t)) * (1 - float(ease(7.6, 8.5, t))); a = p0 * (1 - s) + a * s; v = unit(unit(q0 - p0) * (1 - s) + v * s); C = R[top] @ R0[top].T
+        for S in ("Left", "Right"):
+            for k in m.kids[m.i[S + "Shoulder"]]: R[k] = C @ R0[k]
+        grip(m, R, hip, {"Right": a, "Left": a + v * curve(APART, t)}, v, closed, POLE); P.append(m.fk(R, hip)); Rs.append(R)
+    return m, np.array(P), np.array(Rs)
+
+
+def faced(P, Rs, by=GUARD):
+    """As the game has it: he faces -y in his guard."""
+    Z = about((0, 0, 1), by); return np.asarray(P) @ Z.T, np.array([[Z @ r for r in R] for R in Rs])
+
+
+def build():
+    """The killer's part. Where the front hand would fall short of the shaft he leans in from the back, and the same is tried again."""
+    lean = None
+    for _ in range(6): *out, short = built(lean); lean = short if lean is None else lean + short
+    return out
+
+
+def built(lean):
+    import victim
+    made = smooth(Man(MADE), 1.5); m, R0, P0 = guard(); closed = fists(); vm, vP, *_ = victim.build(); n = int(round(END * FPS)) + 1; Z = about((0, 0, 1), -GUARD); H = about((0, 0, 1), HEAD)
+    ride = {b: (lambda q: (q[0], q[1] @ H.T))(victim.moved(vP, vm, b)) for b in ("Spine2", "Spine")}; rides = lambda t, b: np.array([np.interp(t, ride[b][0], c, 0., 0.) for c in ride[b][1].T])
+    wide = np.exp(-.5 * (np.arange(-15, 16) / 6) ** 2); wide /= wide.sum(); lean = np.zeros(n) if lean is None else np.convolve(np.pad([lean[max(0, f - 6):f + 7].max() for f in range(n)], 15, "edge"), wide, "valid"); short = np.zeros(n)
+    said = dict(right=0., left=0., foot=0.); P, Rs, depth = [], [], []
+    toe = P0[m.i["LeftToeBase"]] - P0[m.i["LeftFoot"]]; tread = {b: about((0, 0, 1), np.degrees(np.arctan2(.10, 1.) + np.arctan2(-toe[0], -toe[1]))) @ R0[m.i[b]] for b in ("LeftFoot", "LeftToeBase")}
+    out = {S: unit(P0[m.i[S + "ForeArm"]] - (P0[m.i[S + "Arm"]] + P0[m.i[S + "Hand"]]) / 2) for S in POLE}
+    for f in range(n):
+        t = f / FPS; R, hip = made.at(min(t, (len(made.P) - 1) / FPS)); R = np.array([Z @ r for r in R]); hip = Z @ (hip - made.P[0][made.i["RightFoot"]] * [1, 1, 0]); own = min(float(ease(.0, .35, t)), 1 - float(ease(END - .4, END - .05, t)))
+        R = np.array([halfway(p, q, own) for p, q in zip(R0, R)]) if own < 1 else R; hip = P0[m.i["Hips"]] * (1 - own) + hip * own; on = float(ease(FOOT_UP, FOOT_ON, t)) * (1 - float(ease(FOOT_OFF, FOOT_DOWN, t)))
+        X = m.fk(R, hip); there = SPINE + here(-6, 0, 28) + rides(t, "Spine2"); foot = P0[m.i["LeftFoot"]] * (1 - on) + there * on + here(0, -4, 16) * np.sin(np.pi * on) ** 1.5
+        if on > .98: said["foot"] = max(said["foot"], np.linalg.norm(foot - X[m.i["LeftFoot"]]))
+        for b in ("RightFoot", "RightToeBase"): R[m.i[b]] = R0[m.i[b]]
+        for b in tread: R[m.i[b]] = halfway(R0[m.i[b]], tread[b], on)
+        m.limb(R, X, ("RightUpLeg", "RightLeg", "RightFoot"), P0[m.i["RightFoot"]]); m.limb(R, X, ("LeftUpLeg", "LeftLeg", "LeftFoot"), foot)
+        # Then the arms: his own swing until the shaft is taken to its line.
+        X = m.fk(R, hip); a, v = shaft_at(t, rides(t, "Spine") * float(ease(SET - .15, SET + .15, t)) * (1 - float(ease(FREE, FREE + .3, t)))); on = float(ease(.15, 1.15, t)) * (1 - float(ease(7.45, 8.45, t))); p, q = palms(m, X, "Right"), palms(m, X, "Left"); w = unit(unit(q - p) * (1 - on) + v * on); a = p * (1 - on) + a * on; b = a + w * (np.linalg.norm(q - p) * (1 - on) + curve(APART, t) * on)
+        if lean[f] > 0:
+            for k in ("Spine", "Spine1", "Spine2"): X = m.fk(R, hip); m.turn(R, k, about(np.cross(X[m.i["LeftArm"]] - X[m.i["Spine"]], b - X[m.i["LeftArm"]]), np.degrees(lean[f] / .45) / 3))
+        if on > .98: said["right"] = max(said["right"], np.linalg.norm(a - p)); said["left"] = max(said["left"], np.linalg.norm(b - q))
+        look(m, R, hip, SPOT + rides(t, "Spine"))
+        grip(m, R, hip, {"Right": a, "Left": b}, w, closed, {S: unit(out[S] * (1 - on) + unit(POLE[S]) * on) for S in POLE}); X = m.fk(R, hip); short[f] = np.linalg.norm(b - palms(m, X, "Left")); P.append(X); Rs.append(R); depth.append(100 * curve(GRIP, t) - 120 * np.linalg.norm(SPOT + rides(t, "Spine") - palms(m, X, "Right")))
+    P, Rs = faced(P, Rs); print("front hand short by at most %.0f cm" % (short.max() * 120)); return m, P, Rs, said, np.array(depth), short
+
+
+def place(out, before, lies, skin=.2):
+    """The one on the ground under the drawn frames of the killer (stage.py, facing +x, his left +y): the head HEAD + GUARD to his left, the spot low under the ribs on
+    his side where the point comes down. Returns the seconds of the contact, the turn, the place, the middle of it all."""
+    from spear import palm, shaft
+    from pose import I
+    from stage import FPS as F
+    X = lies(FOOT_ON)[1]; up = X[I["neck_01"]] - X[I["pelvis"]]; to = np.radians(HEAD + GUARD); q = to - np.arctan2(up[1], up[0]); c, s = np.cos(q), np.sin(q); Rz = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]); Y = lies(SET)[1] @ Rz.T; hit = int((before + SET) * F)
+    at = palm(out[hit]["X"], "r") + shaft(out[hit]["X"]) * curve(GRIP, SET); ribs = Y[I["spine_02"]] * .4 + Y[I["spine_03"]] * .6; go = (at - ribs + .11 * np.array([-np.sin(to), np.cos(to), 0])) * [1, 1, 0]
+    return SET, Rz, go, (at + out[hit]["X"][I["pelvis"]] * [1, 1, 0]) / 2 + [0, 0, .55]
+
+
+if __name__ == "__main__":
+    if "--keys" in sys.argv: m, P, R = keys(); keep(m, *faced(P, R), "DriveKeys"); print(hardest(m, P)); sys.exit()
+    m, P, R, said, depth = build(); keep(m, P, R, NAME)
+    if "--write" in sys.argv: write(P, m, CLIP, NAME, SET, "tools/executions/drive.py: the first film's staging, the body by Kimodo.")
+    print(f"{len(P) / FPS:.2f} s; corrected at most: right hand {said['right'] * 120:.0f} cm, left hand {said['left'] * 120:.0f} cm, the foot on the back {said['foot'] * 120:.0f} cm (of a 1.80 m man)")
+    print(" ".join(f"{t:.1f}:{depth[int(t * FPS)]:.0f}" for t in np.arange(1., 7.8, .3)), "cm deep (below 0: over the back)"); print(hardest(m, P)); print(knees(m, P))

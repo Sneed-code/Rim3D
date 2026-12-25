@@ -83,6 +83,63 @@ def smooth(m, wide=1.1):
     m.R = np.array([[ortho(b) for b in f] for f in run(m.R)]); hips = run(m.P[:, m.i["Hips"]]); m.P = np.array([m.fk(r, h) for r, h in zip(m.R, hips)]); return m
 
 
+def swung(D, d0, d): return between(D @ d0, d) @ D      # a turn, bent the shortest way so that its bone d0 points along d
+
+
+def frame(a, b): a = unit(a); b = unit(b - a * (a @ b)); return np.array([a, b, np.cross(a, b)]).T
+
+
+def halfway(a, b, u): q = a.T @ b; w = np.degrees(np.arccos(np.clip((np.trace(q) - 1) / 2, -1, 1))); v = np.array([q[2, 1] - q[1, 2], q[0, 2] - q[2, 0], q[1, 0] - q[0, 1]]); return a if w < .1 else a @ about(v, w * u)
+
+
+def elbows(m, R, X, poles=None):
+    """The arms' bones turned about themselves so that each elbow bends about its own axis; joints and hands stay.
+    An arm held straight has no axis: it takes the one it would have with its elbow toward its pole, or else hangs as at rest."""
+    for S in ("Left", "Right"):
+        a, b, c = (m.i[S + k] for k in ("Arm", "ForeArm", "Hand")); d = lambda p, q: unit(m.H0[q] - m.H0[p]); axis = unit(np.cross(d(a, b), [0, -1., 0])); C = R[m.i["Spine2"]] @ m.R0[m.i["Spine2"]].T
+        u, l = unit(X[b] - X[a]), unit(X[c] - X[b]); plain = swung(C, d(a, b), u) @ axis if poles is None else unit(np.cross(poles[S], unit(X[c] - X[a]))); n = np.cross(u, l); w = float(ease(.10, .45, np.linalg.norm(n))); h = unit(plain * (1 - w) + (unit(n) * w if w else 0))
+        for k, v, o in ((a, u, d(a, b)), (b, l, d(b, c))): R[k] = frame(v, h) @ frame(o, axis).T @ m.R0[k]
+
+
+def look(m, R, hip, at, on=1., most=55.):
+    """He looks at what he does: neck and head turn the face to a place, half each, no further than a neck goes from the chest."""
+    if on <= 0: return
+    C = R[m.i["Spine2"]] @ m.R0[m.i["Spine2"]].T; h = m.i["Head"]; X = m.fk(R, hip); to = unit(at - X[h]); face = C @ np.array([0., -1., 0.]); far = np.degrees(np.arccos(np.clip(face @ to, -1, 1)))
+    if far > most: to = about(np.cross(face, to), most) @ face
+    want = swung(C, np.array([0., -1., 0.]), to); up = m.R0[h]; now = R[m.i["Neck"]] @ m.R0[m.i["Neck"]].T, R[h] @ up.T
+    half = halfway(C, want, .5)
+    for k, was, goal in (("Neck", now[0], half), ("Head", now[1], want)):
+        by = halfway(was, goal, on) @ was.T
+        for q in (m.kids[m.i[k]] if k == "Head" else [m.i[k]]): R[q] = by @ R[q]
+
+
+def within(a, b, most):
+    """b, but no further from a than this many degrees; eased in from two thirds of it, so that nothing stops dead."""
+    q = a.T @ b; far = np.degrees(np.arccos(np.clip((np.trace(q) - 1) / 2, -1, 1))); soft = most * 2 / 3; return b if far <= soft else halfway(a, b, (soft + (most - soft) * (1 - np.exp(-(far - soft) / (most - soft)))) / far)
+
+
+def untwisted(m):
+    """A made clip with every bone's turn found again from where its joints are. Kimodo puts the joints of someone lying down where they belong, but
+    turns single bones of the back and legs half round about themselves, which wrings the skin like a cloth. The hips and the chest are trusted;
+    the back shares what lies between them; a knee and an elbow bend about the axis they have; the rest bends the shortest way."""
+    d0 = lambda a, b: unit(m.H0[m.i[b]] - m.H0[m.i[a]]); Rs = []
+    for R, P in zip(m.R, m.P):
+        X = lambda b: P[m.i[b]]; D = {b: R[k] @ m.R0[k].T for b, k in m.i.items()}; new = dict(Hips=D["Hips"], Spine2=D["Spine2"]); way = lambda a, b: unit(X(b) - X(a))
+        for b, c, u in (("Spine", "Spine1", .33), ("Spine1", "Spine2", .67)): new[b] = swung(halfway(D["Hips"], D["Spine2"], u), d0(b, c), way(b, c))
+        new["Head"] = within(D["Spine2"], D["Head"], 80.); new["Neck"] = within(halfway(D["Spine2"], new["Head"], .5), swung(halfway(D["Spine2"], new["Head"], .5), d0("Neck", "Head"), way("Neck", "Head")), 25.)
+        for S in ("Left", "Right"):
+            new[S + "Shoulder"] = swung(D["Spine2"], d0(S + "Shoulder", S + "Arm"), way(S + "Shoulder", S + "Arm"))
+            for a, b, c, from_, axis in ((S + "UpLeg", S + "Leg", S + "Foot", "Hips", np.array([1., 0, 0])), (S + "Arm", S + "ForeArm", S + "Hand", S + "Shoulder", np.cross(d0(S + "Arm", S + "ForeArm"), [0, -1., 0]))):
+                u, l = way(a, b), way(b, c); plain = swung(new[from_], d0(a, b), u) @ axis; n = np.cross(u, l); w = float(ease(.17, .60, np.linalg.norm(n))) if n @ plain > 0 else float(ease(.35, .80, np.linalg.norm(n))); h = unit(plain * (1 - w) + (unit(n) * w if w else 0))
+                for k, d, o in ((a, u, d0(a, b)), (b, l, d0(b, c))): new[k] = frame(d, h) @ frame(o, axis).T
+            new[S + "Foot"] = within(new[S + "Leg"], swung(new[S + "Leg"], d0(S + "Foot", S + "ToeBase"), way(S + "Foot", S + "ToeBase")), 55.); new[S + "ToeBase"] = new[S + "Foot"]
+            hand = within(new[S + "ForeArm"], D[S + "Hand"], 65.)
+            for b in m.names:
+                if b.startswith(S + "Hand"): new[b] = hand @ D[S + "Hand"].T @ D[b]
+        Rs.append(np.array([new.get(b, np.eye(3)) @ m.R0[k] for b, k in m.i.items()]))
+    m.R = np.array(Rs); m.P = np.array([m.fk(r, p[m.i["Hips"]]) for r, p in zip(m.R, m.P)]); return m
+
+
 def planted(m, low=.07, slow=.45, least=4):
     """A made clip whose standing feet stay where they are put: each time a foot is down it keeps one place, between two of them it is carried over.
     The first and the last place are the clip's own, so that it still begins and ends where it did. Says the furthest a foot was moved."""

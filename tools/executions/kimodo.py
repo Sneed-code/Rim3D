@@ -2,7 +2,7 @@
 poses it has to pass through, taken from our recorded clips; it fills in the body between them. Living faces and animals are never made with it.
 
     <venv>/bin/python tools/executions/kimodo.py drive|struggle|turn_back|turn_side [--tries 2] [--seed N]
-        makes clips/Try_<job>_<n>.npz (the clip man's format, man.py); copy the best one over clips/<JOBS[job][0]>.npz, then run spear.py --held,
+        makes clips/Try_<job>_<n>.npz (the clip man's format, man.py); copy the best one over clips/<JOBS[job][0]>.npz, then run drive.py,
         victim.py, turn.py. The chosen ones are kept in the project files: 0xse71/kimodo/.
 
 Set up under KIMODO (default /root/work/kimodo); download.pytorch.org is closed to the cloud, so everything comes from PyPI and huggingface.co:
@@ -19,22 +19,22 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from man import *
 
 HOME = os.environ.get("KIMODO", "/root/work/kimodo")
-TURN = ["A person holding a spear pushes something heavy on the ground over with their right foot, then steps around to the side and stops.",
-        "A person kicks something low slowly with the right foot, pushing it over, then takes a few steps turning left while holding a spear in both hands."]
+TURN = ["A person holding a spear pushes something heavy on the ground over with their right foot, then walks around to the right and stops.",
+        "A person kicks something low slowly with the right foot, pushing it over, then takes a few steps turning right while holding a spear in both hands."]
 # job: the clip it becomes, the sentence, frames, seed
 JOBS = dict(
-    drive=("KimodoDrive", "A person puts their right foot on something low, raises a spear with both hands, then drives it down and leans their whole weight on it, pushes harder, and pulls it out.", 260, 11),
+    drive=("KimodoDrive", "A person puts their left foot on something low, draws back a spear with both hands, then thrusts it forward and down and leans their whole weight on it, pushes harder, and pulls it out.", 260, 11),
     struggle=("KimodoStruggle", "A person lying face down on the ground struggles and squirms, pushing up with their arms and kicking their legs, then goes limp.", 226, 21),
     turn_back=("KimodoTurnBack", TURN[0], 112, 31), turn_side=("KimodoTurnSide", TURN[1], 112, 32))
-ENDS = dict(turn_back=(-.617, -.86), turn_side=(-.62, -.62))      # where the turn ends (his left, his back; metres): there the execution begins
+ENDS, ROUND = dict(turn_back=(.487, -.915), turn_side=(.466, -.699)), -123.      # where the turn ends (his left, his back; metres): there the execution begins; how far he has turned
 
 
 def poses(job):
     """[(frame, man, turns, hips)] the move has to pass through."""
     def of(clip, times): m = Man(clip); o = m.P[0, 0] * [1, 1, 0]; return [(round(t * FPS), m, m.R[round(t * FPS)], m.P[round(t * FPS), 0] - o) for t in times]
-    if job == "drive": return of("HeldRecorded", [0, .5, .8, 1.25, 1.9, 2.5, 3.0, 3.4, 3.7, 4.3, 4.8, 5.8, 6.6, 7.5, 8.0, 8.6])       # spear.py --held --recorded
+    if job == "drive": return of("DriveKeys", [0, .9, 1.7, 2.4, 3.2, 3.74, 4.3, 4.8, 5.9, 6.6, 7.3, 8.6])       # drive.py --keys
     if job == "struggle": return of("VictimRecorded", [0, 1.12, 2.1, 3.55, 7.4])                                                   # victim.py --recorded
-    start = of("ExecSpearHeld", [0])[0]; _, m, R, hip = start; Z = about((0, 0, 1), 91.); to = np.array([*ENDS[job], 0.]); end = np.array([Z @ r for r in R]), Z @ hip + to
+    start = of("DriveKeys", [0])[0]; _, m, R, hip = start; Z = about((0, 0, 1), ROUND); to = np.array([*ENDS[job], 0.]); end = np.array([Z @ r for r in R]), Z @ hip + to
     return [(0, m, R, hip), (1, m, R, hip)] + [(f + 4, *rest) for f, *rest in of("ExecShove", [f / FPS for f in (17, 24, 31, 38)])] + [(f, m, *end) for f in (110, 111)]
 
 

@@ -1095,7 +1095,7 @@
       "name": "ExecSpearHeld",
       "fbx": "game/Saved/Mocap/ExecSpearHeld/ExecSpearHeld.fbx",
       "loop": false,
-      "comment": "The same film, the long execution against someone who fights it (tools/executions/spear.py --held, tofbx.py).",
+      "comment": "The same film, the long execution against someone who fights it (tools/executions/drive.py, tofbx.py).",
       "source": "project files Mocap/clean/ExecSpearHeld/ExecSpearHeld.fbx"
     },
     {
