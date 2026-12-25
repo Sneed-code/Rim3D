@@ -300,7 +300,7 @@ void FSimLegPlant::PlaceHand(UPoseableMeshComponent& Posed, int32 L, const FTran
 	}
 }
 
-void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful)
+void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful, const FTransform& Stand)
 {
 	Gait.setCareful(bCareful);
 	// The solver works in floats, in the world's cm: from the world's origin that is fine to a few hundredths of a mm per km.
@@ -343,13 +343,13 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 		const double Low = RootRestCm - Relative.TransformPosition(Posed.GetBoneLocationByName(RootBone, EBoneSpaces::ComponentSpace)).Z;
 		Relative.AddToTranslation(FVector(0.0, 0.0, FMath::Clamp(Low, 0.0, static_cast<double>(Gait.crouch()))));
 	}
-	Posed.SetWorldTransform(Relative * Lean * DrawnActor);
+	const FTransform Component = Relative * Lean * DrawnActor;
+	Posed.SetWorldTransform(Component * Stand);
 	if (BowBones.Num() + ThrowBones.Num() > 0)
 	{
 		Carry(Posed);
 	}
 
-	const FTransform Component = Posed.GetComponentTransform();
 	WorstMissCm = 0.0f;
 	std::vector<colony::LegVec> Joints;
 	TArray<FTransform> Bones;

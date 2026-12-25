@@ -305,6 +305,20 @@ private:
 	void TearFlesh(const colony::ThingView& Now, bool bTeleported);
 	/** The SeveredBits already drawn on it. */
 	uint16 FleshTorn = 0;
+	/** One made of china, wood or stone comes apart (monsters.md "China, wood and stone"), piece by piece as it goes down. */
+	void BreakHard(const colony::ThingView& Now, bool bTeleported, float GameDelta);
+	/** Throws the piece of it on `Bone` (and what still hangs on that) off, its bits flying. False: it is gone already. */
+	bool BreakHardBone(FName Bone, const FVector& Velocity, int32 Bits);
+	float HardAge = -1.0f;  // game seconds since it died, -1 while it lives
+	int32 HardStage = 0;
+	/** Where it is on a wall (docs/design/wall-running.md): its place and turn in the world, eased from the sim's steps. */
+	bool PlaceOnWall(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
+	bool bOnWall = false;
+	bool bWallLeap = false;
+	FTransform WallPlace = FTransform::Identity;
+	/** The same place in a flat space of its own, where its feet are planted: as far on as it has run, turned as it has turned. */
+	FTransform WallFlat = FTransform::Identity;
+	float WallSpeedCm = 0.0f;
 	/**
 	 * A dead war machine is a wreck (sneed 2026-12-03, MachineWreck.h): it blows apart (random limbs and big parts thrown
 	 * off with sparks), its pose freezes and it topples and drops until what is left lies on the ground, solid; carried
