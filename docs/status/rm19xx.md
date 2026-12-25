@@ -7,7 +7,8 @@ the line is clear. Design: `docs/design/persona.md`, `scenes.md`, `story.md`, `t
 
 - **Replaces** the first version of this branch (a gynoid called the Ordo Historia): her model stays in `tools/story/` unused, her entries are out of
   `codex_art.json`, Solids, Things. A copy of the branch packed earlier must be merged again, not kept.
-- **Standing**: the player's character never speaks; a woman narrator says her thoughts.
+- **Standing**: the player's character never speaks; a woman narrator says her thoughts. The persona is **Sabine**, a she with a woman's voice
+  (sneed 2026-12-25; first version "Dunnage").
 - Sim: story chapter 3 `Story_ShipCore`, side quest `Side_DataPack` (`side`, `teaches`), `Personas` defs, `Persona.h/.cpp`, `use.becomes`, event
   `PersonaSpoke`, save sections quests 6 and sites 4 (older saves load).
 - Unreal: `UFilmSubsystem` (parts can also be lifted and taken away), `UPersonaSpeechSubsystem` and `CharacterProfilePersona.cpp` (new), sixth tab on
