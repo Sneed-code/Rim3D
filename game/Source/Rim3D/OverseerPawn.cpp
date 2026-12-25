@@ -84,14 +84,29 @@ void AOverseerPawn::StepLevel(int32 Delta)
 {
 	if (ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr)
 	{
-		// With the roofs on every storey is there: take them off to look at one.
-		UOverseerSubsystem* RoofsOver = GetWorld()->GetSubsystem<UOverseerSubsystem>();
-		if (RoofsOver && RoofsOver->AreRoofsShown())
-		{
-			RoofsOver->ToggleRoofs();
-		}
+		TakeRoofsOff();
 		Levels->StepViewLevel(Delta);
 		KeepFocusOnMap();
+	}
+}
+
+void AOverseerPawn::LookAtLevel(int32 Level)
+{
+	if (ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr)
+	{
+		TakeRoofsOff();
+		Levels->SetViewLevel(Level);
+		KeepFocusOnMap();
+	}
+}
+
+void AOverseerPawn::TakeRoofsOff()
+{
+	// With the roofs on every storey is there: take them off to look at one.
+	UOverseerSubsystem* RoofsOver = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	if (RoofsOver && RoofsOver->AreRoofsShown())
+	{
+		RoofsOver->ToggleRoofs();
 	}
 }
 

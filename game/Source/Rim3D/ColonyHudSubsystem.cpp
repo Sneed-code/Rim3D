@@ -1513,7 +1513,7 @@ void UColonyHudSubsystem::DrawDateBox(USimSubsystem& Bridge, float Scale)
 				{
 					if (Pawn)
 					{
-						Pawn->StepLevel(Level - Levels->GetViewLevel());  // takes the roofs off too
+						Pawn->LookAtLevel(Level);
 					}
 				}
 				ColonyHud::Tip((Level == 0 ? FString(TEXT("Look inside the ground floor")) : FString::Printf(TEXT("Look inside storey %d"), Level)) +
