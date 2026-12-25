@@ -161,14 +161,17 @@ float4 LiveCold(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wi
 		mist = mist * torn;
 		snow = snow * lerp(1.0, torn, 0.6);
 		mist = max(0.0, mist * (0.55 + 0.9 * streak) * 1.25 - (0.30 + 0.35 * Rush) * wisp * saturate(1.6 - mist));
+		// Ragged where it is thin: what is there is torn up, never blurred out.
+		float gate = 0.55 * lerp(wisp, 1.0 - thread1, 0.6 * Rush) + 0.02;
+		mist = mist * smoothstep(gate, gate + 0.30, mist);
 		snow = snow * (0.35 + 1.5 * wisp * wisp);
-		float thick = mist * 3.4 + snow * 4.0;
+		float thick = mist * 4.8 + snow * 4.0;
 		float lit = left * (1.0 - exp(-thick * pace));
 		left -= lit;
 		// Light that has been handed on many times over comes in far deeper than the straight ray.
-		float deep = max(m.y, 0.74 * pow(max(m.y, 0.0001), 0.22));
+		float deep = max(0.85 * m.y, 0.58 * pow(max(m.y, 0.0001), 0.30));
 		float sky = pow(max(g.z, 0.0001), 0.45);
-		float fold = 0.78 + 0.44 * wisp;
+		float fold = 0.55 + 0.45 * wisp + 0.45 * lerp(wisp, thread1, Rush);
 		float grit = 1.0 + 0.55 * saturate(snow) * (LgLump(p * 90.0 - Blows * (Gone * 90.0)) - 0.35);
 		light += (SunLight * (deep * ahead * fold) + SkyLight * float3(0.86, 0.97, 1.08) * (0.30 + 0.75 * sky)) * (0.93 * lit * grit);
 	}

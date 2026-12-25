@@ -22,14 +22,14 @@ namespace colony::cast {
 using arm::V3;
 using unclip::Frame;
 
-enum class Kind { Fire, Storm, Mind };
+enum class Kind { Fire, Storm, Mind, Frost };
 
 // Directions here are the body's own: x ahead, y to its right, z up. Lengths are in arm's lengths.
 struct Input {
     Kind kind = Kind::Fire;
     bool on = false;          // it is being cast now
     float power = 0.0f;       // how far it is, 0 to 1: the fire's size, how near the lightning is, how firmly the mind holds
-    float swing = -1.0f;      // 0 to 1 while it is thrown (the fire's own throw), under 0 otherwise
+    float swing = -1.0f;      // 0 to 1 while it is thrown (the fire's own throw) or blows out of the hands (frost), under 0 otherwise
     float ball = 0.0f;        // the fire's radius
     V3 way{1.0, 0.0, 0.0};    // toward what it is aimed at or holds
     V3 go;                    // how fast what the mind holds moves, m/s
@@ -83,6 +83,7 @@ private:
     void fire(const Input& in);
     void storm(const Input& in);
     void mind(const Input& in);
+    void frost(const Input& in);
     V3 noise(double pace, int which) const;
 
     Spring s_[Count];

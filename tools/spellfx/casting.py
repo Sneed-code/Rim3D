@@ -29,19 +29,22 @@ ease=lambda u:(lambda x:x*x*(3-2*x))(max(0.,min(1.,u)))
 def spell(name,t,begin=.6,stop=None):
     """What the game tells the motion at that moment: the spells' own times (data/defs/Abilities). stop: broken off that long after it began."""
     q=t-begin; off=dict(on=0)
-    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1).get(name,2))
+    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3).get(name,2))
     if name=='fire':
         T=2.6; k=min(1,q/1.5); ball=(.09+.21*k)/.56
         if q<T: return dict(kind=0,on=1,power=k,ball=ball)
         if q<T+THROW: return dict(kind=0,on=1,power=k,ball=ball,swing=(q-T)/THROW)
         return dict(off,kind=0)
     if name=='bolt': return dict(kind=1,on=1,power=q/2.) if q<2. else dict(off,kind=1)
+    if name=='cold':
+        if q<.6: return dict(kind=3,on=1,power=q/.6)
+        return dict(kind=3,on=1,power=1,swing=(q-.6)/.45) if q<1.05 else dict(off,kind=3)
     heavy,both=(1.,1) if name=='mind2' else (.3,0); T=3.4; k=ease(q/.5)
     if q>=T+.22: return dict(off,kind=2)
     a=.5*math.sin((q-.6)*1.5)*ease((q-.6)/.8); up=-.25+.45*ease((q-.3)/1.4); way=np.array([math.cos(a),math.sin(a),up]); way/=np.linalg.norm(way)
     go=(0,.5*1.5*math.cos((q-.6)*1.5)*5*ease((q-.6)/.8)*(1-.6*heavy),1.2*max(0,1-abs(q-1)/.7)); return dict(kind=2,on=1,power=k,way=tuple(way),go=go,heavy=heavy,both=both,swing=(q-T)/.22 if q>=T else -1)
 THROW=10/30
-LENGTH=dict(fire=6.6,bolt=5.7,mind=7.2,mind2=7.2)
+LENGTH=dict(cold=4.0,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2)
 class Take:
     """A clip on a body, round and round; walking and running on the spot."""
     def __init__(s,body,way): c=Clip(CLIPS[way]); s.r=Retarget(body,c); s.way=way; s.L=c.L; s.loop=s.find(c) if way!='stand' else None

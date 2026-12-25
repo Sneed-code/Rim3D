@@ -67,7 +67,8 @@ void set(double* to, const V3& v) {
 constexpr double kYank = 0.93;       // how near the lightning is when the pull begins: it lands as the hand comes down
 constexpr double kFireAfter = 0.30;  // seconds the arm follows what it threw,
 constexpr double kStormAfter = 0.34; // stays down after the pull,
-constexpr double kMindAfter = 0.28;  // stays out after the throw
+constexpr double kMindAfter = 0.28;  // stays out after the throw,
+constexpr double kFrostAfter = 0.26; // and both after the blast
 
 }  // namespace
 
@@ -242,6 +243,39 @@ void Motion::mind(const Input& in) {
           lead == 1 || in.both ? 5.0 + 6.0 * heavy + 1.5 * breath : 1.0, (0.018 + 0.050 * heavy + 0.006 * breath) * calm * firm, mix(8.0, 5.5, heavy));
 }
 
+// The cold: both hands draw it in to the chest, the whole body sinks and winds back round it, then everything goes into one thrust and
+// has to hold against what comes out.
+void Motion::frost(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
+    if (in.on && in.swing < 0.0f) {
+        const double back = part(in.power, 0.0, 0.9);
+        const V3 shake = mul(noise(13.0, 1), 0.004 + 0.012 * in.power);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            // Closing on it from both sides, the palms turning to where it will go.
+            const V3 hand = mix({0.50, -own * 0.10, -0.30}, {0.27, -own * 0.13, -0.20}, back);
+            const V3 palm = mix({0.15, -own * 1.0, 0.0}, {0.80, -own * 0.55, 0.10}, back);
+            aimArm(arm, add(hand, shake), palm, {0.35, -own * 0.10, 0.9}, {-0.35, own * 0.85, -0.45}, part(for_, 0.0, 0.22), 26.0 - 14.0 * back, 13.0);
+        }
+        trunk(4.0 - 13.0 * back, 0.35 * turned + 7.0 * back, 0.0, -0.7 * raised, 0.7 * turned, 6.0 * back, 9.0 * back, (0.030 + 0.030 * back) * calm, 11.0);
+        return;
+    }
+    const double held = in.on ? 1.0 : 1.0 - part(since_, 0.08, kFrostAfter);
+    V3 out = normal(add(way, {std::max(0.0, 0.30 - way.x), 0.0, 0.0}));
+    // It pushes back as hard as it blows: the arms give and tremble.
+    const V3 shake = mul(noise(31.0, 2), 0.013 * held);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        const V3 fingers = normal(add(V3{0.0, own * 0.22, 1.0}, mul(way, 0.30 - way.z)));
+        aimArm(arm, add(add(mul(out, mix(0.84, 0.92, held)), {0.0, -own * 0.17, 0.0}), shake), way, fingers, {-0.05, own * 0.85, -0.55}, 1.0, 5.0, 30.0);
+    }
+    trunk(16.0 + 1.6 * sway(clock_ * 23.0, 4) * held, 0.35 * turned - 3.0, 0.0, -0.7 * raised, 0.7 * turned, 3.0, 3.0, 0.050 * calm, 17.0);
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -255,7 +289,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
     if (!in.on && wasOn_) {
         since_ = 0.0;
         // Did it go off, or was it knocked out of them? Only what went off is followed through.
-        least_ = last_.kind == Kind::Fire ? (last_.swing > 0.5f ? kFireAfter : 0.0) : last_.kind == Kind::Storm ? (last_.power >= kYank ? kStormAfter : 0.0) : (last_.swing > 0.5f ? kMindAfter : 0.0);
+        least_ = last_.kind == Kind::Fire ? (last_.swing > 0.5f ? kFireAfter : 0.0) : last_.kind == Kind::Storm ? (last_.power >= kYank ? kStormAfter : 0.0) : last_.kind == Kind::Mind ? (last_.swing > 0.5f ? kMindAfter : 0.0) : (last_.swing > 0.5f ? kFrostAfter : 0.0);
     }
     if (in.on) {
         last_ = in;
@@ -269,7 +303,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
             Input now = last_;
             now.on = in.on;
             now.speed = in.speed;
-            now.kind == Kind::Fire ? fire(now) : now.kind == Kind::Storm ? storm(now) : mind(now);
+            now.kind == Kind::Fire ? fire(now) : now.kind == Kind::Storm ? storm(now) : now.kind == Kind::Mind ? mind(now) : frost(now);
         } else {
             rest(5.2);
         }

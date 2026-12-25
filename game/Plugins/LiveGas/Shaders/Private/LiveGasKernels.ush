@@ -436,7 +436,7 @@ void KCold(int3 p)
 		// Never an even stream: it comes in gusts, thicker here than there, and frays at its rim.
 		float3 q = o * (1.7 / JetAt.w) - way * (Clock * JetWay.w * 1.7 / JetAt.w);
 		float gust = Cloud(q, Seed + 11);
-		float rim = JetAt.w * (0.55 + 0.9 * gust);
+		float rim = JetAt.w * (0.55 + 0.9 * gust) * lerp(0.35, 1.0, saturate((s + Cell) / JetAt.w));
 		float in1 = saturate((rim - r) / (0.30 * JetAt.w)) * saturate(s / (Cell * 2.0) + 1.0) * saturate((JetAt.w * 1.1 - s) / (Cell * 2.0)) * on.w;
 		if (in1 > 0.0)
 		{

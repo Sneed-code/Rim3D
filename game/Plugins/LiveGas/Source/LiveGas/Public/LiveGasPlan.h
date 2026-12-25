@@ -77,9 +77,8 @@ namespace LiveGasPlan
 	 * The next step when that many seconds are still owed to what is on the screen; 0: wait for the next frame. A frame's time is cut into
 	 * even parts, none left over: steps of a fixed length give two in one frame and three in the next, which is seen as a stutter.
 	 */
-	inline float StepFor(float T, float Owed, int MostSteps)
+	inline float CutEven(float Usual, float Owed, int MostSteps)
 	{
-		const float Usual = StepAt(T);
 		if (Owed < Usual * 0.5f || MostSteps <= 0)
 		{
 			return 0.0f;
@@ -88,6 +87,11 @@ namespace LiveGasPlan
 		Parts = Parts < 1 ? 1 : Parts > MostSteps ? MostSteps : Parts;
 		const float Each = Owed / static_cast<float>(Parts);
 		return Each < 1.0f / 30.0f ? Each : 1.0f / 30.0f;
+	}
+
+	inline float StepFor(float T, float Owed, int MostSteps)
+	{
+		return CutEven(StepAt(T), Owed, MostSteps);
 	}
 
 	/** How often the pressure goes down through the grids and up again in one step. */
@@ -158,6 +162,7 @@ namespace LiveGasPlan
 		}
 
 		inline float StepAt(float T) { return T < 0.60f ? 1.0f / 120.0f : 1.0f / 60.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
 
 		/** The finest curls, metres. */
 		inline float GrainOf(float Reach) { return 0.0105f * Reach; }
