@@ -114,6 +114,13 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early + "}\n")
         self.assertIn(("SmokeTestRiding.cpp", 7, "control-at-start"), self.codes())
 
+    def test_stale_sim(self):
+        body = "bool UFenceSubsystem::Look() const\n{\n\tif (%s) { return false; }\n\treturn BuiltSim->map().width() > 0;\n}\n"
+        self.write("game/Source/Rim3D/FenceSubsystem.cpp", body % "!BuiltSim")
+        self.assertIn(("FenceSubsystem.cpp", 3, "stale-sim"), self.codes())
+        self.write("game/Source/Rim3D/FenceSubsystem.cpp", body % "Bridge->GetSim() != BuiltSim || BuiltSim == nullptr")
+        self.assertNotIn("stale-sim", [c for _p, _l, c in self.codes()])
+
     def test_the_game_is_clean(self):
         self.assertEqual(check_lessons.Lessons().run(), [])
 

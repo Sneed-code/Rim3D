@@ -17,6 +17,8 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    that for a loaded game and answers for the keys too (nobody presses any). Take control a phase later.
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
+  stale-sim        a remembered sim (BuiltSim, LastSim) only asked whether it is null. After a new game or a loaded save it is
+                   freed memory until this part's own next tick: compare it with the bridge's GetSim() (BuiltSimIsShown).
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -75,6 +77,7 @@ class Lessons:
             self.sharedPool(path)
             self.constSim(path)
             self.liveList(path)
+            self.staleSim(path)
         self.worldSubsystem()
         self.newInclude()
         self.noApi()
@@ -201,6 +204,13 @@ class Lessons:
                 return ""
             source = names[-1].group(2) + source[root.end():]
         return ""
+
+    def staleSim(self, path):
+        for m in re.finditer(r"!\s*(BuiltSim|LastSim)\b(?!\s*(?:->|\())|\b(BuiltSim|LastSim)\s*==\s*nullptr", self.code[path]):
+            line = self.code[path].splitlines()[lineOf(self.code[path], m.start()) - 1]
+            if not re.search(r"GetSim\(\)\s*[!=]=", line):
+                self.report(path, lineOf(self.code[path], m.start()), "stale-sim",
+                            "a remembered sim may be freed: compare it with the bridge's GetSim(), not with null")
 
     def defNames(self):
         names = {}
