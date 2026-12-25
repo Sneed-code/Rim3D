@@ -1,0 +1,10 @@
+# uvqf7f: skin that stretches, first trial (2026-12-25)
+
+Branch `claude/project-thread-uvqf7f`, on top of 4b78f7 (Serpentrix); no PR until the line is clear. Asked for by sneed 12-25. Design and cost: `docs/design/skin-stretch.md`.
+
+- **One rule** for a skin with something moving under it (`SkinStretch.h`, `.cpp`, `.hlsl` in the sim plugin, cosmetic): bulge, springy return, muscle ring, scales that part.
+- **First use**: a Serpentrix swallows a whole egg (preview film only, `tools/stretch/swallow.py`).
+- Six tests (`SkinStretchTests.cpp`); the shader file passes a shader compiler and agrees with the C++ within 0.3 mm.
+
+**Not wired into Unreal**: no commandlet, no material, no command or job in the game yet. The egg starts in the jaws; no hands hold it.
+**Next, only if sneed wants more**: other creatures (big monsters, things under a hide, insects). Never human-like people's birth canal or genitals.
