@@ -22,6 +22,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Roads.h"
 #include "ColonySim/Sim.h"
@@ -221,6 +222,73 @@ void USmokeTestSubsystem::BuildHudPhases()
 		Notes.Add(FString::Printf(TEXT("hud_mugshots_steady: %d taken again"), Retaken));
 	};
 	Phases.Add(MoveTemp(Steady));
+
+	// 1c. Item labels (hold Alt; Overseer.ItemLabels 1 here) and a door being deconstructed, losing its hit points.
+	FPhase Labels;
+	Labels.Name = TEXT("hud_item_labels");
+	Labels.WarmupSeconds = 2.0f;
+	Labels.MeasureSeconds = 1.0f;
+	Labels.Setup = [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.ItemLabels")))
+		{
+			Var->Set(1, ECVF_SetByCode);
+		}
+	};
+	Labels.Verify = [=, this]()
+	{
+		const int32 Drawn = Overseer()->GetItemLabelsDrawn();
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.ItemLabels")))
+		{
+			Var->Set(0, ECVF_SetByCode);
+		}
+		if (Drawn == 0)
+		{
+			Fail(TEXT("hud_item_labels: no item label was drawn"));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_item_labels: %d labels"), Drawn));
+	};
+	Phases.Add(MoveTemp(Labels));
+
+	FPhase Down;
+	Down.Name = TEXT("hud_deconstruct");
+	Down.WarmupSeconds = 1.0f;
+	Down.MeasureSeconds = 0.5f;
+	Down.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const colony::Sim* Sim = B->GetSim();
+		const colony::CellPos Home = Sim && Sim->stockpileCell() ? *Sim->stockpileCell() : colony::CellPos{128, 128, 0};
+		const colony::CellPos Spot{Home.x + 3, Home.y - 3, 0};
+		B->Submit(colony::SpawnThingCommand{"Door", Spot, 1});
+		B->StepOnce();
+		const colony::Entity Door = Sim && Sim->map().inBounds(Spot) ? Sim->map().buildingAt(Spot) : colony::kNoEntity;
+		if (Door == colony::kNoEntity)
+		{
+			Fail(TEXT("hud_deconstruct: could not put a door down"));
+			return;
+		}
+		B->Submit(colony::DeconstructCommand{Door});
+		B->SetSpeed(2);
+		if (AOverseerPawn* Pawn = Overseer()->GetOverseerPawn())
+		{
+			Pawn->FocusOn(B->SimToWorld(Home.x + 3.5f, Home.y - 2.5f, 0));
+			Pawn->SnapCamera();
+		}
+	};
+	// However slow the frames are: until a builder has walked over and the first number is up.
+	Down.Ready = [=, this]() { return Overseer()->GetTakenDownNumbersShown() > 0; };
+	Down.Verify = [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		if (Overseer()->GetTakenDownNumbersShown() == 0)
+		{
+			Fail(TEXT("hud_deconstruct: the door being taken down showed no damage numbers"));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_deconstruct: %d damage numbers"), Overseer()->GetTakenDownNumbersShown()));
+	};
+	Phases.Add(MoveTemp(Down));
 
 	// 2. Every tab of the bar, one at a time.
 	for (int32 Index = static_cast<int32>(EHudTab::Build); Index < static_cast<int32>(EHudTab::Count); ++Index)
