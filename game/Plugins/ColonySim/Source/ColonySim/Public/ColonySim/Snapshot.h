@@ -445,6 +445,7 @@ struct ThingView {
     float carryToX = 0.0f;
     float carryToY = 0.0f;
     bool carryToBed = false;
+    bool carryFront = false;  // in both arms before the chest, not on the back
     Entity carryPickable = kNoEntity;
     // The player's colonist: the dead machine whose core F would take now (sneed 2026-12-10), or kNoEntity.
     Entity coreLootable = kNoEntity;

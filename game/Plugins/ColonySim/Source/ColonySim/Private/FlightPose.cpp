@@ -599,6 +599,12 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     lean = poseMix(lean, 0.03f, swing.stand * (1.0f - hugs));
     lean = poseMix(lean, -0.05f, 0.6f * hugs * grounded);  // the weight in front of it leans it back a little
     lean += 0.95f * stoops;
+    if (in.from != nullptr && in.from->on && !in.from->eased) {
+        // Bent further over to reach whoever it eases onto their back, the more so if it had to step away from them; before a big
+        // body on its side it stays more upright.
+        const float big = poseClamp(in.held.size * in.held.girth / std::max(0.2f, in.self.size) - 1.2f, 0.0f, 1.0f);
+        lean += ((0.10f + 0.9f * in.from->room()) * (1.0f - big) - 0.45f * big) * poseEase(holds, 0.4f * kHoldTouch, 1.2f * kHoldTouch) * (1.0f - poseEase(holds, 0.8f * kHoldFlat, 1.2f * kHoldFlat)) * grounded;
+    }
     lean = lean + 0.62f * crouch - 0.10f * thrust + 0.38f * swing.touch;
     const auto take = [&](const Take& t, PoseBone bone, float share) { return poseBlend(PoseTurn{}, t.at(poseAt(bone), in.blow), share * strike); };
     const Take& clip = blade ? *swing_ : *kick_;
@@ -844,6 +850,22 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     const PoseVec middle = (ankleAt[0] + ankleAt[1]) * 0.5f;
     PoseVec hips{0.0f, 0.0f, 0.02f + 0.76f * in.legs + in.heel - 0.045f * push};
     hips = hips + (PoseVec{0.0f, 0.02f, -0.12f} - middle - hips) * carries;
+    // Somebody lying too near to kneel before: it makes room with a step back as it goes down, one foot after the other, and
+    // steps forward again as it stands up with them.
+    std::array<PoseVec, 2> strides{};
+    if (in.from != nullptr && in.from->on && holds > 0.0f) {
+        const float room = in.from->room() * planted;
+        const auto went = [&](float sets, float lands) {
+            return room * (poseEase(holds, 0.75f * kHoldTouch * sets, 0.75f * kHoldTouch * lands) - poseEase(holds, poseMix(0.72f, 1.0f, sets), poseMix(0.72f, 1.0f, lands)));
+        };
+        const float body = went(0.0f, 1.0f);
+        for (size_t foot = 0; foot < 2; ++foot) {
+            const float first = foot == 0 ? 0.0f : 0.5f;
+            const float there = went(first, first + 0.5f);
+            strides[foot] = PoseVec{0.0f, there - body, 0.22f * room * std::sin(kPosePi * poseClamp(room > 0.0f ? there / room : 0.0f, 0.0f, 1.0f))};
+        }
+        hips.y += body;
+    }
     if (feet) {
         hips = hips + (PoseVec{0.0f, -0.62f, 0.0f} - middle - hips) * strike;
     }
@@ -855,6 +877,7 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             const auto foot = static_cast<size_t>(side);
             const int thigh = side == 0 ? 10 : 18;
             ankleAt[foot].z += (stands[foot] - lower + swing.late[foot]) * planted;
+            ankleAt[foot] = ankleAt[foot] + strides[foot];
             poseReach(out, thigh, legs, ankleAt[foot]);
         }
     }
@@ -872,14 +895,14 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             breast.at = breast.at + out.bone[i - 1].turn(kPoseRig[i].at - kPoseRig[i - 1].at);
         }
         ArmsHold hold;
-        armsHold(breast, in.self, in.held, holds, -in.lift, in.time, 1.0f, hold);
+        armsHold(breast, in.self, in.held, holds, -in.lift, in.time, 1.0f, in.from, hold);
         for (int side = 0; side < 2; ++side) {
             const size_t clavicle = side == 0 ? 6 : 14;
             const PoseVec shoulder = breast.at + out.bone[3].turn(kPoseRig[clavicle].at - kPoseRig[3].at) +
                                      out.bone[clavicle].turn(kPoseRig[clavicle + 1].at - kPoseRig[clavicle].at);
             std::array<PoseTurn, 3> arm;
             const auto n = static_cast<size_t>(side);
-            armsReach(side, shoulder, hold.wrist[n], hold.elbow[n], PoseVec{0.0f, 0.0f, 1.0f}, arm[0], arm[1], arm[2]);
+            armsReach(side, shoulder, hold.wrist[n], hold.elbow[n], hold.palm[n], hold.fingers[n], arm[0], arm[1], arm[2]);
             for (size_t i = 0; i < 3; ++i) {
                 out.bone[clavicle + 1 + i] = poseBlend(out.bone[clavicle + 1 + i], arm[i], hugs);
             }

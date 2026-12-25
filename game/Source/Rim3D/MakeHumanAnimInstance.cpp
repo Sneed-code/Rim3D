@@ -1357,7 +1357,7 @@ namespace
 	// never past a natural fist (index 50/60 at its first two joints, the little finger 65/65), the last joint a third
 	// as much. The thumb is left as animated.
 	float MhCurlFingers(FComponentSpacePoseContext& Output, const FBoneContainer& Container, const FMakeHumanArmsNode::FArm& Arm,
-					   const FTransform& HandAnimated, const FTransform& HandSolved, const FVector& Fingers0, const FVector& Palm0, float CurlAlpha, float CurlWrap,
+					   const FTransform& HandAnimated, const FTransform& HandSolved, const FVector& Fingers0, const FVector& Palm0, float CurlAlpha, float CurlWrap, bool bFlat,
 					   TArray<FBoneTransform>& OutBoneTransforms)
 	{
 		static const double MhCurlWant[4][2] = {{50.0, 60.0}, {55.0, 65.0}, {60.0, 65.0}, {65.0, 65.0}};
@@ -1400,14 +1400,15 @@ namespace
 						continue;
 					}
 					const double Now = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(FVector::CrossProduct(From, Seg), CurlAxis), FVector::DotProduct(From, Seg)));
-					Turn = FMath::Max(0.0, FMath::Min(MhCurlWant[F][J] * CurlWrap, 85.0) - Now);
+					// Flat: straight but for the little a relaxed finger bends, whichever way it was.
+					Turn = bFlat ? (J == 0 ? 5.0 : 8.0) - Now : FMath::Max(0.0, FMath::Min(MhCurlWant[F][J] * CurlWrap, 85.0) - Now);
 				}
 				else
 				{
-					Turn = FMath::Min(Added / 3.0, 30.0);
+					Turn = FMath::Clamp(Added / 3.0, -30.0, 30.0);
 				}
 				Turn *= CurlAlpha;
-				if (Turn <= 0.01)
+				if (FMath::Abs(Turn) <= 0.01)
 				{
 					continue;
 				}
@@ -1421,7 +1422,7 @@ namespace
 				}
 			}
 			AllAdded += Added;
-			if (Added <= 0.0)
+			if (Added == 0.0)
 			{
 				continue;
 			}
@@ -2523,9 +2524,9 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		OutBoneTransforms.Add(FBoneTransform(HandI, FTransform(HandB, WB, HandT.GetScale3D())));
 		FinalHand[Side] = FTransform(HandB, WB);
 		CurlAdded[Side] = 0.0f;
-		if (Goal.bCurl && bHandFrame)
+		if ((Goal.bCurl || Goal.bFlatHand) && bHandFrame)
 		{
-			CurlAdded[Side] = MhCurlFingers(Output, Container, Arm, HandAnimated, FTransform(HandB, WB, HandT.GetScale3D()), Fingers0, Palm0, GoalAlpha, Goal.CurlWrap, OutBoneTransforms);
+			CurlAdded[Side] = MhCurlFingers(Output, Container, Arm, HandAnimated, FTransform(HandB, WB, HandT.GetScale3D()), Fingers0, Palm0, GoalAlpha, Goal.CurlWrap, Goal.bFlatHand, OutBoneTransforms);
 		}
 		bFinal[Side] = true;
 		ShortBy[Side] = static_cast<float>(Solve.shortBy);
@@ -2647,7 +2648,7 @@ void UMakeHumanAnimInstance::SetRightHandReach(float Alpha, const FVector& InTar
 	HandGoals[1] = Goal;
 }
 
-void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow)
+void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow, bool bFlatHand)
 {
 	FMakeHumanHandGoal& Goal = PairHandGoals[bRight ? 1 : 0];
 	Goal = FMakeHumanHandGoal();
@@ -2675,6 +2676,7 @@ void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector
 	Goal.Target = FTransform(C.InverseTransformRotation(Hand).GetNormalized(), C.InverseTransformPosition(Wrist));
 	Goal.bRotation = true;
 	Goal.Pole = C.InverseTransformVectorNoScale(Elbow).GetSafeNormal();
+	Goal.bFlatHand = bFlatHand;
 }
 
 void UMakeHumanAnimInstance::SetRightHandClear(float Alpha)

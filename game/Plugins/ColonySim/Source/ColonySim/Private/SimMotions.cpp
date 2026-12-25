@@ -239,7 +239,7 @@ void Sim::addMotions(Snapshot& out) const {
         if (v->carryingPawn != kNoEntity) {
             // Getting a body up onto the back, or down off it: the one clip, forwards or backwards, as far as the sim is.
             const bool lifting = v->carryPhase == static_cast<uint8_t>(CarryPhase::Lift);
-            const WorkMotion* carry = lifting || v->carryPhase == static_cast<uint8_t>(CarryPhase::Lay) ? motionBook_.during("carrying") : nullptr;
+            const WorkMotion* carry = v->carryFront ? nullptr : lifting || v->carryPhase == static_cast<uint8_t>(CarryPhase::Lay) ? motionBook_.during("carrying") : nullptr;
             if (carry != nullptr && !v->drafted) {
                 const float end = carry->to > 0.0f ? carry->to : motionBook_.takes[static_cast<size_t>(carry->main)].seconds;
                 const float share = std::clamp(v->carryShare, 0.0f, 1.0f);

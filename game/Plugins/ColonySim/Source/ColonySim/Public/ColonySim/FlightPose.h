@@ -131,16 +131,20 @@ struct FlightSwing {
 };
 
 // The share of taking somebody up at which the hands are under them (FlightPoseIn::holds, armsHold).
-inline constexpr float kHoldTouch = 0.26f;
-// By this share they lie in its arms at its chest, and from this one on it stands up with them.
-inline constexpr float kHoldGathered = 0.86f;
-inline constexpr float kHoldRises = 0.42f;
+inline constexpr float kHoldTouch = 0.18f;
+// By the first of these they are eased flat onto their back, by the second they lie in its arms at its chest, and from the third
+// one on it stands up with them.
+inline constexpr float kHoldFlat = 0.52f;
+inline constexpr float kHoldGathered = 0.92f;
+inline constexpr float kHoldRises = 0.62f;
 
 // How big a body is: against the rig, and how thick against one of its size.
 struct HoldBody {
     float size = 1.0f;
     float girth = 1.0f;
 };
+
+struct HoldFrom;  // ArmsHold.h
 
 struct FlightPoseIn {
     FlightPhase phase = FlightPhase::Fly;
@@ -160,6 +164,7 @@ struct FlightPoseIn {
     float holds = 0.0f;
     HoldBody self;
     HoldBody held;
+    const HoldFrom* from = nullptr;  // how whom it holds lay before; only read while the pose is made
     float armed = 0.0f;    // 0 to 1: a weapon in its right hand
     float legs = 1.0f;     // its legs' length, times the rig's
     float shin = 1.0f;     // its shins' length against its thighs', times the rig's

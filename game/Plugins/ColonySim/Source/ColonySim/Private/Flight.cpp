@@ -168,6 +168,7 @@ FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, Melee
         num("dropHeight", r.dropHeight);
         whole("dropSteps", r.dropSteps);
         whole("gripSteps", r.gripSteps);
+        whole("armsSteps", r.armsSteps);
         whole("laySteps", r.laySteps);
         whole("gripSlowSteps", r.gripSlowSteps);
         num("gripSlow", r.gripSlow);
@@ -270,6 +271,12 @@ float FlightSystem::holdShare(Entity pawn) const {
         const float t = std::clamp(static_cast<float>(now() - from) / static_cast<float>(std::max(1, steps)), 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     };
+    if (const FlightSpec* spec = specOf(pawn); spec != nullptr && spec->arms) {
+        // Evenly: how it kneels, eases them flat and stands up has its own pace in it (ArmsHold.h).
+        const int64_t taken = now() - (f->gripUntil - rules_.armsSteps);
+        return f->layAt > 0 ? std::clamp(1.0f - static_cast<float>(now() - f->layAt) / static_cast<float>(std::max(1, rules_.laySteps)), 0.0f, 1.0f)
+                            : std::clamp(static_cast<float>(taken) / static_cast<float>(std::max(1, rules_.armsSteps)), 0.0f, 1.0f);
+    }
     return f->layAt > 0 ? 1.0f - over(f->layAt, rules_.laySteps) : over(f->gripUntil - rules_.gripSteps, rules_.gripSteps);
 }
 
@@ -797,7 +804,7 @@ bool FlightSystem::take(Entity pawn, Entity body, bool keep) {
     f.gripHurt = 0.0f;
     f.hitPoints = hitPoints(pawn);
     f.dropAt = keep ? 0 : now() + rules_.dropSteps;
-    f.gripUntil = now() + rules_.gripSteps;
+    f.gripUntil = now() + (spec->arms ? rules_.armsSteps : rules_.gripSteps);
     f.layAt = 0;
     f.heavyUntil = f.phase != FlightPhase::Ground ? f.gripUntil + rules_.gripSlowSteps : 0;
     if (spec->arms) {

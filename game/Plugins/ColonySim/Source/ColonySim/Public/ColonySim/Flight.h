@@ -154,7 +154,8 @@ struct FlightRules {
     float dropHeight = 7.0f;      // metres it lifts its prey before it lets go
     int dropSteps = 390;          // ...or after this long
     int gripSteps = 30;           // steps it stays over whom it has taken before it can leave with them
-    int laySteps = 36;            // steps it takes to lay down whom it carries in its arms
+    int armsSteps = 78;           // the same for one that kneels and takes them up in its arms
+    int laySteps = 48;            // steps it takes to lay down whom it carries in its arms
     int gripSlowSteps = 300;      // ...and then gets away at `gripSlow` of its speed and climb for this long, or until it has its height
     float gripSlow = 0.5f;
     float struggle = 0.10f;       // chance each second an able one kicks itself free

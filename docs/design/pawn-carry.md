@@ -74,10 +74,22 @@ cleared yard.
 a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: "X: carry Name", "Lifting Name...",
 "Carrying Name  X: put in the bed / set down".
 
-## Carriers with wings
+## In both arms
 
-There is no room on a back with wings: a winged carrier holds the body before it in both arms, on foot as in the air
-([flight.md](flight.md) "In its arms"; `BodyCarryArms.cpp`). Lift, lay and their times are the same.
+sneed 2026-12-25: "if a friendly pawn rescues someone not in combat they hold them on the front perhaps"; the player keeps carrying "on their back still
+to keep arms free"; "others might do it too i will decide later". The hold itself is [flight.md](flight.md) "In its arms", one rule for all.
+
+| Who | How | Switch in `Rules/PawnCarryRules` |
+|---|---|---|
+| winged people | always in both arms, no room on the back | none |
+| a rescuer, not drafted, no enemy near | in both arms | `frontRescue` true |
+| a rescuer in a fight (drafted or `RaidSystem::dangerNear`) | on the back | `frontInDanger` false |
+| captures and arrests | on the back | `frontCapture` false |
+| the player's colonist | on the back | `frontPlayer` false |
+
+It is settled as the lift begins (`JobSystem::carriesInFront`, kept in the job's `count`) and doesn't change on the way. The rescuer walks up to 0.62 m,
+looks at them and takes `frontLiftSeconds` (2.6) up and `frontLaySeconds` (1.6) down. `ThingView::carryFront` tells Unreal: the lift and the lay are the
+kneeling pose of `FlightPoser` for anybody (`ASimPawnActor::UpdateFlight`), between them it walks as ever with its arms round them (`BodyCarryArms.cpp`). The smoke phase is `flight_front`.
 
 ## Not yet
 

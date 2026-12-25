@@ -215,6 +215,7 @@ TEST_CASE("Pawn carry: a rescuer lifts and lays a downed colonist over the carry
     bool sawLift = false;
     bool sawCarry = false;
     bool sawLay = false;
+    bool sawFront = true;
     // (A carried body is over the bed as its carrier walks onto it, so wait for the carry to end too.)
     for (int i = 0; i < 20000 && (sim.jobs().bedUnder(patient) == kNoEntity || sim.jobs().carryingPawn(doctor) != kNoEntity); ++i) {
         sim.step();
@@ -226,6 +227,13 @@ TEST_CASE("Pawn carry: a rescuer lifts and lays a downed colonist over the carry
             continue;
         }
         sawLift = sawLift || view->carryPhase == static_cast<uint8_t>(CarryPhase::Lift);
+        sawFront = sawFront && view->carryFront;
+        if (view->carryPhase == static_cast<uint8_t>(CarryPhase::Lift) && view->carryShare < 0.9f) {
+            // Knelt right before them, looking at them.
+            const ThingView* lies = carryView(sim, patient);
+            CARRY_REQUIRE(lies != nullptr);
+            CHECK(std::hypot(lies->x - view->x, lies->y - view->y) == doctest::Approx(0.62f).epsilon(0.12));
+        }
         sawCarry = sawCarry || view->carryPhase == static_cast<uint8_t>(CarryPhase::Carry);
         if (view->carryPhase == static_cast<uint8_t>(CarryPhase::Lay)) {
             sawLay = true;
@@ -238,6 +246,30 @@ TEST_CASE("Pawn carry: a rescuer lifts and lays a downed colonist over the carry
     CHECK(sawLift);
     CHECK(sawCarry);
     CHECK(sawLay);
+    CHECK(sawFront);  // nobody to fight about: in both arms before the chest (sneed 2026-12-25)
+}
+
+TEST_CASE("Pawn carry: a friend is carried in both arms in peace, on the back in a fight, and data says who else") {
+    CHECK(pawnCarryRulesFrom(*carryDefs()).frontRescue);
+    CHECK_FALSE(pawnCarryRulesFrom(*carryDefs()).frontInDanger);
+    CHECK_FALSE(pawnCarryRulesFrom(*carryDefs()).frontCapture);
+    CHECK_FALSE(pawnCarryRulesFrom(*carryDefs()).frontPlayer);
+    Sim sim(SimSettings{7, 64, 0, 0, true}, carryDefs());
+    const Entity doctor = sim.things().spawn("Human", CellPos{10, 10, 0});
+    sim.jobs().addWorker(doctor);
+    std::string error;
+    sim.fighters().setFaction(doctor, kPlayerFaction, error);
+    Job rescue;
+    rescue.type = JobType::Rescue;
+    Job capture;
+    capture.type = JobType::CapturePrisoner;
+    CHECK(sim.jobs().carriesInFront(doctor, rescue));
+    CHECK_FALSE(sim.jobs().carriesInFront(doctor, capture));
+    sim.jobs().setDangerNear([](float, float) { return true; });
+    CHECK_FALSE(sim.jobs().carriesInFront(doctor, rescue));
+    sim.jobs().setFrontCarry(78, 48, true, true, true);
+    CHECK(sim.jobs().carriesInFront(doctor, rescue));
+    CHECK(sim.jobs().carriesInFront(doctor, capture));
 }
 
 TEST_CASE("Pawn carry: a dead machine's wreck is solid, isn't carried, and gives up its core once") {

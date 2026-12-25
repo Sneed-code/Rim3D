@@ -318,6 +318,7 @@ struct FMakeHumanHandGoal
 	FTransform Target;                  // the hand bone's goal (its location and, with bRotation, its rotation)
 	bool bRotation = false;             // false: the hand keeps its animated rotation (still within the wrist's range)
 	bool bCurl = false;                 // close the fingers round a grip (only adds curl the animation lacks)
+	bool bFlatHand = false;             // the fingers straight, as they lie flat on somebody (bCurl closes them)
 	float CurlWrap = 1.0f;              // how far round: 1 a pistol or hilt grip, more for a hand wrapped round a fore-end
 	float RollFree = 0.0f;              // with bRotation: degrees the hand may turn about a round shaft either way to fit the wrist
 	FVector RollAxis = FVector::ZeroVector;   // the shaft's axis in the hand goal's own space
@@ -667,7 +668,7 @@ public:
 	 *  fingers and the palm look and the way the elbow points. Used instead of the hand's own goal, but free hand mode
 	 *  wins; Alpha 0 lets it go. */
 	void SetPairHand(bool bRight, float Alpha, const FVector& Wrist = FVector::ZeroVector, const FVector& Fingers = FVector::ZeroVector,
-					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector);
+					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector, bool bFlatHand = false);
 	/** Degrees the head tips down and to its own right (FMakeHumanNeckNode). */
 	void SetHeadTip(float InNod, float InAside)
 	{
