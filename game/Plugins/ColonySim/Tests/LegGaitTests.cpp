@@ -518,3 +518,39 @@ TEST_CASE("Leg gait: a leg turned out of the way of the neck keeps its hip, its 
     }
     CHECK(gaitGap(leg[1], was[1]) > 0.02f);
 }
+
+TEST_CASE("Leg gait: a leg that may stretch further holds the ground longer") {
+    const auto ground = [](LegVec near, LegVec& out) {
+        out = {near.x, near.y, 0.0f};
+        return true;
+    };
+    // The most any standing leg is stretched, and how many steps it took, at a steady run.
+    const auto run = [&](float most) {
+        LegGaitRules rules = gaitFastRules();
+        CHECK(setLegRule(rules, "stretchMost", most));
+        LegGait gait;
+        gait.init(gaitLongLegs(), rules);
+        gait.reset(gaitAt(0.0f, 0.0f, 0.0f), ground);
+        std::pair<float, int> out{0.0f, 0};
+        for (int i = 0; i < 300; ++i) {
+            gait.step(1.0f / 60.0f, gaitAt(static_cast<float>(i) * 9.0f / 60.0f, 0.0f, 0.0f), ground);
+            for (size_t l = 0; l < gait.count(); ++l) {
+                out.second += gait.foot(l).landed ? 1 : 0;
+                if (gait.foot(l).swing >= 0.0f) {
+                    continue;
+                }
+                const std::vector<LegVec> rest = gaitLongLegs()[l].rest;
+                float whole = 0.0f;
+                for (size_t j = 0; j + 1 < rest.size(); ++j) {
+                    whole += gaitGap(rest[j], rest[j + 1]);
+                }
+                out.first = std::max(out.first, gaitGap(gait.frame().toWorld(rest.front()), gait.foot(l).at) / whole);
+            }
+        }
+        return out;
+    };
+    const auto near = run(0.62f);
+    const auto far = run(0.98f);
+    CHECK(near.first < far.first);
+    CHECK(near.second > far.second);
+}

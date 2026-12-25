@@ -95,3 +95,15 @@ To share another race's voice, put `"voice": "<Race>"` on the lineage instead.
 
 `Guess_Idle`, `Guess_Hurt`, `Guess_Pain`, `Guess_Death`, `Guess_Effort`, `Guess_Strong`, `Guess_Vicious`, `Guess_Block`, `Guess_Anger`, `Guess_Fear`. Its def names
 them in `visual.sound`; `Strong`, `Vicious` and `Block` are not used yet.
+
+## The other three monsters (sneed 2026-12-25)
+
+`python3 tools/sounds/monsters.py --raw FOLDER` makes `PorchLight_*`, `Cradle_*` and `Undertow_*` (94 files, 24 cues) from the 109 recordings in
+`assets/sound_monsters.json`, with this page's own helpers, checks and rules (whole endings, no spoken word, nobody under 18). Each sound is laid together from pieces:
+
+- **The Porch Light**: dry timber, a gas flame, glass, a stag underneath. `Knock` is the three polite knocks, `Out` its light going out before a strike.
+- **The Cradle**: shushing and rocking, bones, telephone bells, and the races' own cries down a telephone line. It dies like a call that is cut off.
+- **The Undertow**: breaths dragged in past water, coughs, surf, wet hands. Never sighs: a sound classifier took the first ones for something else.
+
+Cries (idle, hurt, effort, death) are named in the def; everything that belongs to a movement (knocks, the ribs shutting, the dunking, every step) in `sounds` in
+`assets/animal_art.json`, written by `tools/monsters/pack.py`.

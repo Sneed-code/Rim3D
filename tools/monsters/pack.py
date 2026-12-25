@@ -44,8 +44,8 @@ PARTS = {
 
 
 def ours(p):
-    """A place as the sim has it: ahead, to its left, up."""
-    return [round(float(q), 3) + 0.0 for q in (-p[1], p[0], p[2])]
+    """A place as the sim has it: ahead, to its left, up (the movements face along x)."""
+    return [round(float(q), 3) + 0.0 for q in p]
 
 
 def pose(clip, seconds):
@@ -125,6 +125,37 @@ def line_in(path, start, mark, line):
     open(path, "w").write(text)
 
 
+# What is heard at which moment of a movement, and where on the body. Its cries (idle, hurt, effort, death) are the def's.
+SOUNDS = {
+    "PorchLight": [("Call", 0.62, "Knock", "Chest2"), ("Call", 0.92, "Knock", "Chest2"), ("Call", 1.22, "Knock", "Chest2"), ("Roar", 0.25, "Roar", "Head"),
+                   ("Attack", 0.02, "Out", "Head"), ("AttackL", 0.02, "Out", "Head"), ("AttackBite", 0.02, "Out", "Head"), ("AttackGrab", 0.02, "Out", "Head"), ("AttackGrab", 0.48, "Shut", "Head")],
+    "Cradle": [("Roar", 0.15, "Roar", "Body"), ("AttackGrab", 1.40, "Shut", "Body")],
+    "Undertow": [("Roar", 0.02, "Roar", "Body"), ("AttackBite", 0.34, "Slap", "Crown"), ("AttackGrab", 1.12, "Dunk", "FrontR_Hand")],
+}[WHO]
+
+
+def steps(clip, least=0.07):
+    """When its feet come down, from how high they are in every frame; those that land together make one sound."""
+    out = []
+    J = MOVES[clip + "_J"]
+    for leg in RIG.legs:
+        i = RIG.at[RIG.limbs[leg][-1]]
+        z = J[:-1, i, 2]
+        down = z < z.min() + 0.03
+        out += [(f / glb.FPS, RIG.names[i]) for f in range(len(z)) if down[f] and not down[f - 1]]
+    kept = []
+    for t, bone in sorted(out):
+        if not kept or t - kept[-1][0] >= least:
+            kept.append((t, bone))
+    return kept
+
+
+def sounds():
+    heard = [(role, t, cue, bone) for role, t, cue, bone in SOUNDS]
+    heard += [(role, t, "Step", bone) for role, clip in (("Walk", "Walk"), ("Gallop", "Run")) for t, bone in steps(clip)]
+    return [{"role": role, "t": round(t, 3), "cue": f"{WHO}_{cue}", "bone": bone} for role, t, cue, bone in heard]
+
+
 def art():
     pace = {str(n): float(p) for n, p in zip(MOVES["names"], MOVES["paces"])}
     legs = []
@@ -137,6 +168,7 @@ def art():
     strikes = {k: v[2] for k, v in acts.CLIPS[WHO].items() if len(v) > 2}
     entry = {"model": MODEL, "file": f"assets/raw/codex/{MODEL}/{MODEL}.glb", "credit": "ours (modelled, painted and moved by rule: tools/monsters)", "licence": "ours", "shareable": True,
              "clips": clips, "strikeAt": strikes, "strikes": list(strikes), "yaw": -90, "walkCm": round(pace["Walk"] * 100, 1), "gallopCm": round(pace["Run"] * 100, 1),
+             "sounds": sounds(),
              "mouth": {"head": GRIP["bone"], "jaw": GRIP["bone"], "turn": GRIP["turn"], "tip": 0},
              **({"lamp": {"bone": "Bulb", "colour": [1.0, 0.62, 0.27], "candela": 26, "reachM": 16}} if WHO == "PorchLight" else {}),
              "rig": {"legs": legs, "gait": RIG.rules["gait"], "carry": RIG.rules["carry"], "sever": RIG.rules["sever"]}}

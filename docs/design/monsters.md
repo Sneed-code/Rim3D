@@ -335,6 +335,22 @@ starting `beast:` count its part):
 Most of the gain is staying on and going for the weak. Breaking off more readily (at 0.3, four times) cost it a fifth of its victims, because
 coming back in costs it as many bullets as going out saved; hence only twice, late, and only where cover is near.
 
+## The other three (sneed 2026-12-25)
+
+After the Guess ([party-line.md](party-line.md)). Data: `Things/Monsters.json`; made with [monster-making.md](monster-making.md). All three are `race.monster` and `race.hunter`.
+
+| | the Porch Light | the Cradle | the Undertow |
+|---|---|---|---|
+| looks | 4 m, two legs, a lamp for a head | a bed of ribs on six legs, two long arms, telephone bells | a heap on six arms made of arms, nine more reaching up |
+| runs (a real second) | 7 m | 6.2 m | 5 m |
+| blows | lamp jab 24, lamp swing 15, kick 15 | slaps 11, both hands 20 | lashes 13, all raised arms 22 |
+| its grab | lamp shuts on somebody, shakes and throws them | lays them in the ribs and **runs home with them** | drags them in, dunks them three times, throws them |
+| goes for | whoever is alone in the dark | anybody it can carry | whoever is near it; hardest to kill |
+| comes | by night from the edge ([haunts.md](haunts.md)) | with Party Line raids of 800 points | by night out of the water |
+| to know | its light goes out as it strikes; it knocks three times | kill it and they climb out | keep away from the bank |
+
+A hunter with a `grab` reaches for its prey before it strikes ([thrown-bodies.md](thrown-bodies.md) "Monsters that grab").
+
 ## Not done
 
 - Nobody attacks a mound on purpose (colonists only shoot pawns); stray shots, fire and blasts hurt it.
