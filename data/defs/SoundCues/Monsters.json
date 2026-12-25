@@ -8,7 +8,7 @@
   {"defName": "PorchLight_Roar", "label": "the Porch Light opens", "volume": 0.95, "range": 250, "near": 4, "priority": 0, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
   {"defName": "PorchLight_Death", "label": "the Porch Light comes down", "volume": 0.95, "range": 250, "near": 4, "priority": 0, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
   {"defName": "PorchLight_Step", "label": "the Porch Light steps", "volume": 0.45, "range": 45, "near": 2, "priority": 2, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
-  {"defName": "Cradle_Idle", "label": "the Cradle hushes", "volume": 0.55, "range": 45, "near": 2.5, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Cradle_Idle", "label": "the Cradle shushes", "volume": 0.55, "range": 45, "near": 2.5, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
   {"defName": "Cradle_Hurt", "label": "the Cradle is hit", "volume": 0.8, "range": 90, "near": 3, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
   {"defName": "Cradle_Effort", "label": "the Cradle reaches", "volume": 0.7, "range": 60, "near": 2.5, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
   {"defName": "Cradle_Shut", "label": "the ribs shut", "volume": 0.9, "range": 80, "near": 3, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},

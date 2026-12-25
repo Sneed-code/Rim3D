@@ -75,6 +75,10 @@ drawn are the same place. Nothing over `maxKg`, nobody riding. The grab is saved
 
 Measured: held 82 steps, up to 4.9 m, thrown 12 m, about 80 damage in all in the open to someone without armour.
 
+**Monsters that grab** (sneed 2026-12-25): a `race.hunter` with a `grab` block does the same (`FighterSystem::startGrab`). With `keep` it doesn't throw: from
+`flingStep` on it has them aboard (`ThrowSystem::aboard`) and runs for the nearest way out of the map. They count as carried off (`Kidnapped`, the usual alarm and rescue);
+at the edge they are gone like anybody a raider carried off. Killing it, stunning it or hurting it by `letGo` puts them down. The protagonist is never kept, only thrown.
+
 ## On screen
 
 - `ASimAnimalActor` plays `AttackGrab` locked to the sim's steps, so the jaws shut on the step the sim says.

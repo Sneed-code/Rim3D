@@ -38,7 +38,7 @@ KINDS = {
     "PorchLight_Roar": (cue("the Porch Light opens", 0.95, 250, 4, 0), 3, 2.6, -12.5),
     "PorchLight_Death": (cue("the Porch Light comes down", 0.95, 250, 4, 0), 3, 4.2, -13.5),
     "PorchLight_Step": (cue("the Porch Light steps", 0.45, 45, 2, 2), 5, 0.4, -18.0),
-    "Cradle_Idle": (cue("the Cradle hushes", 0.55, 45, 2.5), 4, 5.0, -20.0),
+    "Cradle_Idle": (cue("the Cradle shushes", 0.55, 45, 2.5), 4, 5.0, -20.0),
     "Cradle_Hurt": (cue("the Cradle is hit", 0.8, 90, 3), 5, 1.1, -13.5),
     "Cradle_Effort": (cue("the Cradle reaches", 0.7, 60, 2.5), 4, 0.8, -15.0),
     "Cradle_Shut": (cue("the ribs shut", 0.9, 80, 3), 3, 1.2, -13.0),

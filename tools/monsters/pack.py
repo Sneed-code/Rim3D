@@ -44,8 +44,8 @@ PARTS = {
 
 
 def ours(p):
-    """A place as the sim has it: ahead, to its left, up."""
-    return [round(float(q), 3) + 0.0 for q in (-p[1], p[0], p[2])]
+    """A place as the sim has it: ahead, to its left, up (the movements face along x)."""
+    return [round(float(q), 3) + 0.0 for q in p]
 
 
 def pose(clip, seconds):
