@@ -677,7 +677,7 @@ TEST_CASE("joined world: the railway runs on over the line without a step") {
                     const float gap = std::hypot(a.x[i] - b.x[j] - static_cast<float>(ox), a.y[i] - b.y[j] - static_cast<float>(oy));
                     if (gap < best) {
                         best = gap;
-                        step = std::fabs(a.z[i] - b.z[j]);
+                        step = std::fabs(a.z[i] + sim.tileRise(start) - b.z[j] - sim.tileRise(next));  // a city district has its own height 0
                     }
                 }
             }
