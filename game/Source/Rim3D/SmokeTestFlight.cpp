@@ -11,7 +11,9 @@
 #include "SkySubsystem.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Plants.h"
@@ -391,4 +393,106 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		}
 	};
 	Phases.Add(Carry);
+
+	// 5. The same hold by somebody without wings: a friend lies downed, nobody near to fight, and a colonist takes them to bed in
+	// both arms (docs/design/pawn-carry.md "In both arms"). From the first touch to the bed the body never jumps.
+	const TSharedRef<FFlightArmsState> Front = MakeShared<FFlightArmsState>();
+	FPhase Rescue;
+	Rescue.Name = TEXT("flight_front");
+	Rescue.WarmupSeconds = 4.0f;
+	Rescue.MeasureSeconds = 16.0f;
+	Rescue.ScreenshotAt = 2.0f;
+	Rescue.Ready = [=]() { return Front->HeldFrames > 0; };
+	Rescue.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		FSimStartOptions Options;
+		Options.Seed = 42;
+		Options.MapSize = 128;
+		Options.bFlatMap = true;
+		Options.Scenario = TEXT("Crashlanded");
+		if (!B->StartSim(Options))
+		{
+			Fail(TEXT("The game's data did not load"));
+			return;
+		}
+		B->SetSpeed(1);
+		colony::Sim* Sim = SimOf();
+		Sim->things().spawn("HospitalBed", colony::CellPos{78, 64, 0});
+		Front->Carrier = Sim->things().spawn("Human", colony::CellPos{64, 64, 0});
+		Front->Prey = Sim->things().spawn("Human", colony::CellPos{68, 64, 0});
+		if (Front->Carrier == colony::kNoEntity || Front->Prey == colony::kNoEntity)
+		{
+			Fail(TEXT("flight_front: nobody to carry or be carried"));
+			return;
+		}
+		std::string Error;
+		for (const colony::Entity Who : {Front->Carrier, Front->Prey})
+		{
+			Sim->fighters().setFaction(Who, colony::kPlayerFaction, Error);
+			Sim->jobs().addWorker(Who);
+		}
+		for (int32 Hour = 0; Hour < 24; ++Hour)
+		{
+			B->Submit(colony::SetScheduleCommand{Front->Carrier, Hour, colony::ScheduleKind::Work});
+		}
+	};
+	Rescue.OnFrame = [=, this]()
+	{
+		const float Passed = GetWorld()->GetDeltaSeconds();
+		Front->Clock += Passed;
+		const colony::ThingView* Prey = Bridge()->GetCurrentSnapshot().find(Front->Prey);
+		if (Prey && !Prey->downed && !Prey->dead && Front->Clock > Front->NextBlow && Front->HeldFrames == 0)
+		{
+			Bridge()->Submit(colony::DamagePawnCommand{Front->Prey, "Blunt", 7.0f, -1});
+			Front->NextBlow = Front->Clock + 0.2f;
+		}
+		const colony::ThingView* By = Prey && Prey->carriedBy != colony::kNoEntity ? Bridge()->GetCurrentSnapshot().find(Prey->carriedBy) : nullptr;
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Bearer = Pawns && By ? Pawns->FindPawn(By->id) : nullptr;
+		const ASimPawnActor* Borne = Pawns ? Pawns->FindPawn(Front->Prey) : nullptr;
+		if (!By || !By->carryFront || !Bearer || !Borne || !Bearer->GetBody() || !Borne->GetBody() || !Borne->IsRagdollGlued())
+		{
+			Front->bLast = false;
+			return;
+		}
+		const FVector Chest = Bearer->GetBody()->GetSocketLocation(TEXT("spine_03"));
+		const FVector Hips = Borne->GetBody()->GetSocketLocation(TEXT("pelvis"));
+		const FVector Ahead = Bearer->GetActorForwardVector().GetSafeNormal2D();
+		const FVector Eye = Chest + Ahead * 300.0 + FVector(-Ahead.Y, Ahead.X, 0.0) * 240.0 + FVector(0.0, 0.0, 40.0);
+		ViewFrom(Eye, Look(Eye, Chest - FVector(0.0, 0.0, 40.0)));
+		++Front->HeldFrames;
+		if (Front->bLast)
+		{
+			// Over the ground: as fast as a walk and a lift together, no faster.
+			Front->WorstJump = FMath::Max(Front->WorstJump, static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * Passed));
+		}
+		Front->LastApart = Hips;
+		Front->bLast = true;
+		if (By->carryPhase == 2)
+		{
+			++Front->AloftFrames;
+			Front->Farthest = FMath::Max(Front->Farthest, static_cast<float>(FVector::Dist(Hips, Chest)));
+		}
+	};
+	Rescue.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("frontFrames"), Front->HeldFrames);
+		PhaseNumbers.Add(TEXT("frontWalking"), Front->AloftFrames);
+		PhaseNumbers.Add(TEXT("frontFarthestCm"), Front->Farthest);
+		PhaseNumbers.Add(TEXT("frontWorstJumpCm"), Front->WorstJump);
+		if (Front->HeldFrames == 0 || Front->AloftFrames == 0)
+		{
+			Fail(FString::Printf(TEXT("flight_front: in both arms for %d frames, %d of them walking"), Front->HeldFrames, Front->AloftFrames));
+		}
+		if (Front->Farthest > 75.0f)
+		{
+			Fail(FString::Printf(TEXT("flight_front: whom they carry was %.0f cm from their chest"), Front->Farthest));
+		}
+		if (Front->WorstJump > 0.0f)
+		{
+			Fail(FString::Printf(TEXT("flight_front: whom they carry jumped %.0f cm more in a frame than it may"), Front->WorstJump));
+		}
+	};
+	Phases.Add(Rescue);
 }

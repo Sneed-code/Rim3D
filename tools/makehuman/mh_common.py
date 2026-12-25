@@ -902,7 +902,9 @@ def add_tail(rig, body, length=0.75, radius=0.03, bones=7, name="Tail", taper=0.
         parent = eb
     if not reuse:
         bpy.ops.object.mode_set(mode="OBJECT")
-    radii = [max(radius * (1.0 - taper * i / (n - 1)), 0.004) for i in range(n)]
+    # Put away (a morph with next to no tail) it is a line without any width: its bones may still move under a kin's own tail, and would
+    # draw a thread of skin out of the back.
+    radii = [max(radius * (1.0 - taper * i / (n - 1)), 0.004) if length > 0.05 else 0.0 for i in range(n)]
     frames = []
     for i in range(n):
         d = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized()

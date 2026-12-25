@@ -150,8 +150,8 @@ std::vector<WingRaceLimb> wingRaceBody(const WingRaceJoints& at, const std::arra
     const float thick = body.size * body.girth;
     for (const float way : {-0.07f, 0.07f}) {
         const PoseVec low = bone[0].turn(PoseVec{way * thick, 0.0f, 0.0f});
-        const PoseVec high = bone[3].turn(PoseVec{way * thick, 0.0f, 0.0f});
-        const PoseVec top = bone[3].turn(PoseVec{way * thick, -0.01f * body.size, 0.16f * body.size});
+        const PoseVec high = bone[3].turn(PoseVec{way * thick, -0.040f * thick, 0.0f});
+        const PoseVec top = bone[3].turn(PoseVec{way * thick, -0.045f * thick, 0.16f * body.size});
         const PoseVec hips{at[0].x + low.x, at[0].y + low.y, at[0].z + low.z};
         const PoseVec ribs{at[3].x + high.x, at[3].y + high.y, at[3].z + high.z};
         limbs.push_back({hips, ribs, 0.10f * thick});
@@ -167,6 +167,44 @@ std::vector<WingRaceLimb> wingRaceBody(const WingRaceJoints& at, const std::arra
         limb(arm + 1, arm + 2, 0.034f);
     }
     return limbs;
+}
+
+// How somebody lies who is to be taken up: 0 flat on the back already, 1 on the face with a leg drawn up, 2 curled up on the side.
+// The head `yaw` radians round from straight away from the carrier.
+HoldFrom wingRaceLies(int how, float yaw, float size) {
+    const auto about = [](float x, float y, float z, float angle) {
+        return PoseTurn{x * std::sin(angle * 0.5f), y * std::sin(angle * 0.5f), z * std::sin(angle * 0.5f), std::cos(angle * 0.5f)};
+    };
+    std::array<PoseTurn, kPoseBones> bone{};
+    const PoseTurn round = about(0.0f, 0.0f, 1.0f, yaw);
+    if (how == 0) {
+        bone[0] = round * about(0.0f, 0.0f, 1.0f, 3.14159f) * about(1.0f, 0.0f, 0.0f, -1.5708f);
+    } else if (how == 1) {
+        bone[0] = round * about(1.0f, 0.0f, 0.0f, 1.5708f);
+        bone[5] = about(0.0f, 0.0f, 1.0f, 0.9f);
+        bone[7] = about(0.0f, 1.0f, 0.0f, -1.9f);
+        bone[10] = about(0.0f, 1.0f, 0.0f, -0.75f) * about(0.0f, 0.0f, 1.0f, 1.4f);
+        bone[11] = about(1.0f, 0.0f, 0.0f, 1.2f);
+        bone[12] = bone[20] = about(1.0f, 0.0f, 0.0f, 0.6f);
+    } else {
+        bone[0] = round * about(1.0f, 0.0f, 0.0f, -1.5708f) * about(0.0f, 0.0f, 1.0f, 1.45f);
+        for (const size_t spine : {size_t{1}, size_t{2}, size_t{3}, size_t{4}, size_t{5}}) {
+            bone[spine] = about(1.0f, 0.0f, 0.0f, 0.22f);
+        }
+        bone[7] = about(0.0f, 1.0f, 0.0f, -0.5f) * about(1.0f, 0.0f, 0.0f, -0.75f);
+        bone[15] = about(0.0f, 1.0f, 0.0f, -0.5f) * about(1.0f, 0.0f, 0.0f, -0.8f);
+        bone[8] = bone[16] = about(1.0f, 0.0f, 0.0f, -0.5f);
+        bone[10] = about(1.0f, 0.0f, 0.0f, -1.5f);
+        bone[18] = about(1.0f, 0.0f, 0.0f, -1.1f);
+        bone[11] = about(1.0f, 0.0f, 0.0f, 1.7f);
+        bone[19] = about(1.0f, 0.0f, 0.0f, 1.4f);
+    }
+    for (int i = 1; i < kPoseBones; ++i) {
+        bone[static_cast<size_t>(i)] = bone[static_cast<size_t>(poseBoneParent(i))] * bone[static_cast<size_t>(i)];
+    }
+    HoldFrom from;
+    from.lay(bone, PoseVec{0.1f, -0.75f, (how == 2 ? 0.17f : 0.125f) * size}, size);
+    return from;
 }
 
 }  // namespace
@@ -246,7 +284,7 @@ TEST_CASE("wing races: whom they carry off they gather up standing, bear in thei
         // Up from where they lay, without a jump, and nobody leaves the ground before the second is over.
         const int64_t taken = sim->time().steps;
         float z = 0.3f;
-        for (int i = 1; i < rules.gripSteps - 1; ++i) {
+        for (int i = 1; i < rules.armsSteps - 1; ++i) {
             sim->step();
             WING_RACE_REQUIRE((reg.valid(prey) && reg.all_of<Held>(prey)));
             const Position& at = reg.get<Position>(prey);
@@ -258,7 +296,7 @@ TEST_CASE("wing races: whom they carry off they gather up standing, bear in thei
             z = reg.get<Held>(prey).z;
             CHECK_FALSE(sim->flight().canTakeOff(e));
         }
-        while (sim->time().steps < taken + rules.gripSteps + 1) {
+        while (sim->time().steps < taken + rules.armsSteps + 1) {
             sim->step();
         }
         if (!sim->flight().aloft(e)) {
@@ -583,15 +621,26 @@ TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is
                                                         {{{1.2f, 1.3f}, {0.82f, 0.8f}}},
                                                         {{{1.2f, 1.4f}, {1.25f, 1.4f}}},
                                                         {{{1.0f, 1.3f}, {1.0f, 1.3f}}}}};
-    for (const auto& pair : pairs) {
+    for (size_t n = 0; n < pairs.size(); ++n) {
+        const auto& pair = pairs[n];
+        // Lying any way: flat, on the face, curled up; the head to either side.
+        const float size = pair[1].size / pair[0].size;
+        HoldFrom lay = wingRaceLies(static_cast<int>(n % 3), n % 2 == 0 ? 1.3f : -1.3f, size);
+        const bool toRight = (n % 2 != 0) != (n % 3 == 2);
+        CHECK(lay.mirrored == toRight);
         FlightFlow flow;
         flow.start(3u);
+        HoldSway limbs;
+        float past = -9.0f;
+        float swings = 0.0f;
+        float under = 9.0f;
+        float before2 = 0.0f;
         float least = 9.0f;
         float misses = 0.0f;
         float jump = 0.0f;
         WingRaceJoints before{};
-        for (int i = 0; i < 9 * 60; ++i) {
-            const float t = static_cast<float>(i) * kFrame;
+        for (int i = 0; i < 640; ++i) {
+            const float t = static_cast<float>(i) * kFrame - 1.4f;  // from -1.4 on it kneels, eases them flat and takes them up
             const auto over = [t](float from, float to) {
                 const float u = std::clamp((t - from) / (to - from), 0.0f, 1.0f);
                 return u * u * (3.0f - 2.0f * u);
@@ -601,7 +650,9 @@ TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is
             in.wings = WingKind::Leather;
             in.self = pair[0];
             in.held = pair[1];
-            in.holds = t < 7.4f ? std::max(0.001f, over(0.4f, 1.4f)) : std::max(0.001f, 1.0f - over(7.4f, 8.6f));
+            in.holds = t < 7.4f ? std::max(0.001f, std::clamp((t + 1.4f) / 2.6f, 0.0f, 1.0f)) : std::max(0.001f, 1.0f - std::clamp((t - 7.4f) / 1.6f, 0.0f, 1.0f));
+            in.from = &lay;
+            lay.eased = lay.eased || in.holds >= 1.0f;
             if (t < 1.6f || t >= 7.0f) {
                 in.phase = FlightPhase::Ground;
                 in.seconds = t < 1.6f ? 9.0f + t : t - 7.0f;
@@ -629,10 +680,43 @@ TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is
             flow.settle(in, pose, kFrame);
             const WingRaceJoints mine = wingRaceJoints(pose.bone, pose.hips, 1.0f);
             ArmsHold hold;
-            armsHold(HoldChest{pose.bone[3], mine[3]}, in.self, in.held, in.holds, -in.lift, in.time, 1.0f, hold);
+            armsHold(HoldChest{pose.bone[3], mine[3]}, in.self, in.held, in.holds, -in.lift, in.time, 1.0f, &lay, hold);
+            const ArmsHold stiff = hold;
+            const float ahead = 5.0f * over(2.0f, 4.0f) * (1.0f - over(5.0f, 7.0f)) * kFrame;
+            limbs.step(PoseVec{0.0f, -ahead, i == 0 ? 0.0f : in.lift - before2}, 0.0f, -in.lift, 1.0f, kFrame, hold);
+            before2 = in.lift;
             const WingRaceJoints theirs = wingRaceJoints(hold.bone, hold.hips, hold.size);
             CHECK(wingRaceFar(hold.joint(20), theirs[20]) < 1.0e-3f);
-            if (in.holds > 0.02f) {
+            if (in.holds < 0.001f + 1.0e-6f && !lay.eased) {
+                CHECK(wingRaceFar(stiff.joint(20), wingRaceJoints(lay.bone, lay.hips, size)[20]) < 0.01f);  // no pop out of how they lay
+            }
+            for (size_t k = 0; k < theirs.size(); ++k) {
+                under = std::min(under, theirs[k].z + in.lift);
+            }
+            if (lay.eased && in.holds >= 1.0f) {
+                for (const size_t shin : {size_t{12}, size_t{9}, size_t{17}, size_t{20}}) {
+                    swings = std::max(swings, wingRaceFar(theirs[shin], stiff.joint(static_cast<int>(shin))));
+                }
+            }
+            if (in.holds > 0.60f && in.lift < 0.01f) {
+                // Palms flat on them, and no fingertip out at the far side of the back or up between the legs.
+                for (size_t hand = 0; hand < 2; ++hand) {
+                    const PoseTurn& turn = pose.bone[hand == 0 ? 9 : 17];
+                    const PoseVec& at = mine[hand == 0 ? 9 : 17];
+                    const PoseVec tip = turn.turn(PoseVec{hand == 0 ? 0.055f : -0.055f, -0.111f, -0.105f});
+                    const PoseVec looks = turn.turn(PoseVec{hand == 0 ? -0.821f : 0.821f, 0.121f, -0.557f});
+                    const PoseVec& palm = hold.palm[hand];
+                    if (in.holds > 0.80f) {
+                        CHECK(looks.x * palm.x + looks.y * palm.y + looks.z * palm.z > 0.9f);
+                    }
+                    const PoseVec far = hand == 0 ? stiff.joint(7) : stiff.joint(11);
+                    const PoseVec farther = hand == 0 ? stiff.joint(15) : stiff.joint(19);
+                    const auto out = [&](const PoseVec& v) { return v.x * hold.away.x + v.y * hold.away.y + v.z * hold.away.z; };
+                    const PoseVec end{at.x + tip.x, at.y + tip.y, at.z + tip.z};
+                    past = std::max(past, out(end) - std::max(out(far), out(farther)));
+                }
+            }
+            if (in.holds > (lay.eased ? 0.02f : kHoldFlat)) {
                 const std::vector<WingRaceLimb> one = wingRaceBody(mine, pose.bone, HoldBody{1.0f, pair[0].girth});
                 const std::vector<WingRaceLimb> other = wingRaceBody(theirs, hold.bone, HoldBody{hold.size, pair[1].girth});
                 for (const WingRaceLimb& a : one) {
@@ -641,7 +725,7 @@ TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is
                     }
                 }
             }
-            if (in.holds > 0.48f) {
+            if (in.holds > 0.50f) {
                 misses = std::max({misses, wingRaceFar(mine[9], hold.wrist[0]), wingRaceFar(mine[17], hold.wrist[1])});
             }
             if (i > 0) {
@@ -657,9 +741,13 @@ TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is
             }
         }
         MESSAGE("carrier ", pair[0].size, " x", pair[0].girth, ", held ", pair[1].size, " x", pair[1].girth, ": least gap ", least, ", hands miss by ", misses,
-                ", most ", jump, " a frame");
-        CHECK(least > -0.02f);
-        CHECK(misses < 0.07f);  // from the moment they leave the ground: the smallest under the largest reach least well
-        CHECK(jump < 0.16f);  // the crouch before the leap; more would be a pop
+                ", most ", jump, " a frame, fingers ", past, " past the far side, limbs swing ", swings, ", lowest ", under);
+        CHECK(least > -0.07f);  // the forearms lie close under the back and the thighs, and flesh gives
+        CHECK(misses < 0.04f);  // from the moment they lie flat
+        CHECK(past < 0.05f);
+        CHECK(swings > 0.06f);
+        CHECK(swings < 0.40f * std::max(1.0f, size));
+        CHECK(under > -0.02f);
+        CHECK(jump < 0.14f * std::max(1.0f, size));  // the crouch before the leap; more would be a pop
     }
 }

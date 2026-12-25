@@ -1,5 +1,5 @@
 // Carrying somebody in both arms across the chest (docs/design/flight.md "In its arms"): how whoever has wings carries, since
-// the back is not free. One rule for the air and for the ground, for small to huge bodies: colony::armsHold.
+// the back is not free, and whoever rescues a friend with no enemy near. One rule for the air and for the ground, for small to huge bodies: colony::armsHold.
 #include "BodyCarrySubsystem.h"
 
 #include "Animation/PoseSnapshot.h"
@@ -17,14 +17,16 @@
 #include "ColonySim/ArmsHold.h"
 #include "ColonySim/Snapshot.h"
 
+#include <array>
+
 namespace
 {
 	const FName CarryArmsChest(TEXT("spine_03"));
 	/** A carry with no timing of its own is taken up in this long (s), and how fast the shown share goes after the sim's. */
 	constexpr float CarryArmsLiftSeconds = 0.9f;
 	constexpr float CarryArmsFollowRate = 14.0f;
-	/** Of the lift from the first touch: by this share the body lies as the rule has it, not as it fell. */
-	constexpr float CarryArmsLaidBy = 0.4f;
+	/** Metres the carrier may go between two frames; more is no walk but a jump, and swings nobody's arms. */
+	constexpr float CarryArmsFarthest = 1.5f;
 	/** Metres a bed's mattress is over the floor. */
 	constexpr float CarryArmsBedUp = 0.5f;
 
@@ -48,6 +50,17 @@ namespace
 	{
 		return colony::PoseVec{static_cast<float>(V.X), static_cast<float>(-V.Y), static_cast<float>(V.Z)};
 	}
+}
+
+const colony::HoldFrom* UBodyCarrySubsystem::FindArms(uint32 CarriedId, float& OutHeld) const
+{
+	const FCarry* Carry = Carries.Find(CarriedId);
+	if (!Carry || !Carry->bArms || !Carry->LayFrame.on)
+	{
+		return nullptr;
+	}
+	OutHeld = Carry->Held;
+	return &Carry->LayFrame;
 }
 
 void UBodyCarrySubsystem::LetGoHands(FCarry& Carry)
@@ -109,6 +122,8 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 		Carry.SeatBone = CarryArmsChest;
 		Carry.Held = 0.0f;
 		Carry.ArmsClock = 0.0f;
+		Carry.LayFrame = colony::HoldFrom();
+		Carry.Limbs.start();
 		Carry.bGlued = true;
 		Carry.Stats = FGlueStats();
 		Carry.Stats.bGlued = true;
@@ -118,6 +133,9 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 	// ---- How far up it is: the sim's share, smoothed ----
 	const bool bFlown = CarrierView.flying.arms && CarrierView.flying.prey != colony::kNoEntity;
 	const float Follow = FMath::Clamp(DeltaTime * CarryArmsFollowRate, 0.0f, 1.0f);
+	const float ShareNow = bFlown ? FMath::Clamp(CarrierView.flying.held, 0.0f, 1.0f) : CarrierView.carryPhase == 3 ? 0.0f : 1.0f;
+	Carry.bLaying = Carry.bLaying || ShareNow < Carry.ShareWas;
+	Carry.ShareWas = ShareNow;
 	if (bFlown)
 	{
 		Carry.Held = FMath::Lerp(Carry.Held, FMath::Clamp(CarrierView.flying.held, 0.0f, 1.0f), Follow);
@@ -131,7 +149,6 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 		const float Share = FMath::Clamp(CarrierView.carryShare, 0.0f, 1.0f);
 		Carry.Held = FMath::Lerp(Carry.Held, CarrierView.carryPhase == 1 ? Share : CarrierView.carryPhase == 2 ? 1.0f : 1.0f - Share, Follow);
 	}
-	Carry.bLaying = Carry.bLaying || (!bFlown && CarrierView.carryPhase == 3);
 
 	// ---- The chest that carries, as it is drawn, in the pose's frame (its own size taken out) ----
 	const colony::HoldBody Mine = Carrier->GetHoldBody();
@@ -146,8 +163,62 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 	const bool bToBed = !bFlown && CarrierView.carryPhase == 3 && CarrierView.carryToBed;
 	const float Ground = (bToBed ? CarryArmsBedUp : CarrierView.flying.on ? -CarrierView.flying.lift : 0.0f) / Mine.size;
 	const float Limpness = CarrierView.flying.on ? 0.7f : 1.0f;
+
+	// ---- How it lay, seen from the carrier: from there the rule eases it flat onto its back before it lifts it ----
+	const FTransform Origin(MeshWorld.GetRotation(), MeshWorld.GetLocation());
+	if (!Carry.LayFrame.on)
+	{
+		// Every bone's turn from rest as it lay, in the world.
+		TArray<FTransform> Lay;
+		Lay.SetNum(LimpRef.GetNum());
+		Carry.LayTurns.Init(FQuat::Identity, colony::kPoseBones);
+		const FQuat LayWorld = Carry.HipsFrom.GetRotation();
+		for (int32 Bone = 0; Bone < Lay.Num() && Bone < Carry.PoseFrom.Num(); ++Bone)
+		{
+			const int32 Parent = LimpRef.GetParentIndex(Bone);
+			Lay[Bone] = Parent >= 0 ? Carry.PoseFrom[Bone] * Lay[Parent] : Carry.PoseFrom[Bone];
+		}
+		const FQuat ToWorld = LayWorld * Lay[PelvisBone].GetRotation().Inverse();
+		for (int32 I = 0; I < colony::kPoseBones; ++I)
+		{
+			if (const int32 Bone = LimpRef.FindBoneIndex(FName(colony::poseBoneName(I))); Bone != INDEX_NONE)
+			{
+				Carry.LayTurns[I] = (ToWorld * Lay[Bone].GetRotation() * FAnimationRuntime::GetComponentSpaceTransformRefPose(LimpRef, Bone).GetRotation().Inverse()).GetNormalized();
+			}
+		}
+		Carry.CarrierWas = Origin;
+	}
+	{
+		std::array<colony::PoseTurn, colony::kPoseBones> Turns;
+		const FQuat Seen = MeshWorld.GetRotation().Inverse();
+		for (int32 I = 0; I < colony::kPoseBones; ++I)
+		{
+			Turns[static_cast<size_t>(I)] = CarryArmsPoseTurn((Seen * Carry.LayTurns[I]).GetNormalized());
+		}
+		const bool bWas = Carry.LayFrame.on;
+		const bool bMirrored = Carry.LayFrame.mirrored;
+		const float Nearest = Carry.LayFrame.nearest;
+		Carry.LayFrame.lay(Turns, CarryArmsPoseVec(MeshWorld.InverseTransformPosition(Carry.HipsFrom.GetLocation()) / Unit), Theirs.size / FMath::Max(0.2f, Mine.size));
+		if (bWas)
+		{
+			// Which shoulder the head goes to and how far the carrier steps back were settled as it began.
+			Carry.LayFrame.mirrored = bMirrored;
+			Carry.LayFrame.nearest = Nearest;
+		}
+		Carry.LayFrame.eased = Carry.LayFrame.eased || Carry.bLaying || Carry.Held >= 0.9995f;
+	}
 	colony::ArmsHold Hold;
-	colony::armsHold(Chest, Mine, Theirs, Carry.Held, Ground, Carry.ArmsClock, Limpness, Hold);
+	colony::armsHold(Chest, Mine, Theirs, Carry.Held, Ground, Carry.ArmsClock, Limpness, &Carry.LayFrame, Hold);
+
+	// ---- Its head, arms and shins hang loose and swing after whatever the carrier does ----
+	const colony::PoseVec Went = CarryArmsPoseVec(Carry.CarrierWas.InverseTransformPosition(Origin.GetLocation()) / (100.0 * Mine.size));
+	const float Turned = -FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis((Origin.GetRotation() * Carry.CarrierWas.GetRotation().Inverse()).Rotator().Yaw)));
+	Carry.CarrierWas = Origin;
+	if (FMath::Square(Went.x) + FMath::Square(Went.y) + FMath::Square(Went.z) > FMath::Square(CarryArmsFarthest))
+	{
+		Carry.Limbs.start();
+	}
+	Carry.Limbs.step(Went, Turned, Ground, Limpness, DeltaTime, Hold);
 
 	// ---- The carried body: its hips there, every bone turned as the rule has it ----
 	const auto PoseWorld = [&MeshWorld, Unit](const colony::PoseVec& V) { return MeshWorld.TransformPosition(CarryArmsWay(V) * Unit); };
@@ -161,13 +232,13 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 		Hips.AddToTranslation(FVector(Off.X, Off.Y, 0.0) * FMath::SmoothStep(0.0f, 1.0f, 1.0f - Carry.Held));
 	}
 	const int32 Bones = LimpRef.GetNum();
-	TArray<int32> Turned;
-	Turned.Init(INDEX_NONE, Bones);
+	TArray<int32> RuleBone;
+	RuleBone.Init(INDEX_NONE, Bones);
 	for (int32 I = 0; I < colony::kPoseBones; ++I)
 	{
 		if (const int32 Bone = LimpRef.FindBoneIndex(FName(colony::poseBoneName(I))); Bone != INDEX_NONE)
 		{
-			Turned[Bone] = I;
+			RuleBone[Bone] = I;
 		}
 	}
 	TArray<FTransform> Local = LimpRef.GetRefBonePose();
@@ -178,10 +249,10 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 	{
 		const int32 Parent = LimpRef.GetParentIndex(Bone);
 		const FQuat Above = Parent >= 0 ? Whole[Parent].GetRotation() : FQuat::Identity;
-		if (Turned[Bone] != INDEX_NONE)
+		if (RuleBone[Bone] != INDEX_NONE)
 		{
 			const FQuat Rest = FAnimationRuntime::GetComponentSpaceTransformRefPose(LimpRef, Bone).GetRotation();
-			const FQuat Now = HipsBack * CarryArmsTurn(Hold.bone[static_cast<size_t>(Turned[Bone])]) * Rest;
+			const FQuat Now = HipsBack * CarryArmsTurn(Hold.bone[static_cast<size_t>(RuleBone[Bone])]) * Rest;
 			Local[Bone].SetRotation((Above.Inverse() * Now).GetNormalized());
 		}
 		else if (const FString Name = LimpRef.GetBoneName(Bone).ToString(); Carry.PoseFrom.IsValidIndex(Bone) &&
@@ -191,22 +262,19 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 		}
 		Whole[Bone] = Parent >= 0 ? Local[Bone] * Whole[Parent] : Local[Bone];
 	}
-	// Out of the way it fell while the arms go under it; laid down it stays as the rule leaves it.
-	if (!Carry.bLaying && Carry.GlueBlend < 1.0f)
+	// What the rule doesn't turn (twists, soft parts) goes from how it fell to rest while the hands come down to it.
+	if (Carry.Held < colony::kHoldTouch && !Carry.LayFrame.eased)
 	{
-		Carry.GlueBlend = FMath::Max(Carry.GlueBlend, FMath::Clamp((Carry.Held - colony::kHoldTouch) / CarryArmsLaidBy, 0.0f, 1.0f));
-		const float E = FMath::SmoothStep(0.0f, 1.0f, Carry.GlueBlend);
-		for (int32 Bone = 0; Bone < Bones && Bone < Carry.PoseFrom.Num(); ++Bone)
+		const float E = FMath::SmoothStep(0.0f, colony::kHoldTouch, Carry.Held);
+		for (int32 Bone = 1; Bone < Bones && Bone < Carry.PoseFrom.Num(); ++Bone)
 		{
-			if (Bone != PelvisBone && Bone != 0)
+			if (Bone != PelvisBone && RuleBone[Bone] == INDEX_NONE)
 			{
 				FTransform Blended;
 				Blended.Blend(Carry.PoseFrom[Bone], Local[Bone], E);
 				Local[Bone] = Blended;
 			}
 		}
-		Hips.SetRotation(FQuat::Slerp(Carry.HipsFrom.GetRotation(), Hips.GetRotation(), E).GetNormalized());
-		Hips.SetLocation(FMath::Lerp(Carry.HipsFrom.GetLocation(), Hips.GetLocation(), static_cast<double>(E)));
 	}
 	const FTransform BodyWorld = PelvisRest.Inverse() * Hips;
 	const FTransform SeatWorld = Mesh->GetSocketTransform(CarryArmsChest);
@@ -222,7 +290,7 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 	Carry.Stats.ChestInSeat = ChestInSeat.GetLocation() * Drawn;
 	Carry.Stats.TurnInSeat = ChestInSeat.Rotator();
 
-	// ---- The hands: palms up under the back and the knees ----
+	// ---- The hands: palms flat under the back and the knees, for any two sizes ----
 	if (UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()); Anim && RealDelta >= 0.0f)
 	{
 		const float Grip = FMath::SmoothStep(0.0f, colony::kHoldTouch, Carry.Held);
@@ -231,11 +299,9 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 			const auto Slot = static_cast<size_t>(Side);
 			const FVector Wrist = PoseWorld(Hold.wrist[Slot]);
 			const FVector Pole = MeshWorld.TransformVectorNoScale(CarryArmsWay(Hold.elbow[Slot]));
-			const FVector Shoulder = Mesh->GetSocketLocation(Side == 0 ? TEXT("upperarm_l") : TEXT("upperarm_r"));
-			FVector Fingers = (Wrist - (Shoulder + Pole * (24.0f * Mine.size))).GetSafeNormal(UE_SMALL_NUMBER, Carrier->GetActorForwardVector());
-			Fingers = (Fingers + Carrier->GetActorForwardVector() * 0.5).GetSafeNormal();
-			const FVector Palm = (FVector::UpVector - Fingers * Fingers.Z).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-			Anim->SetPairHand(Side == 1, Grip, Wrist, Fingers, Palm, Pole);
+			const FVector Fingers = MeshWorld.TransformVectorNoScale(CarryArmsWay(Hold.fingers[Slot]));
+			const FVector Palm = MeshWorld.TransformVectorNoScale(CarryArmsWay(Hold.palm[Slot]));
+			Anim->SetPairHand(Side == 1, Grip, Wrist, Fingers, Palm, Pole, true);
 		}
 	}
 }

@@ -2509,7 +2509,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	// A body on the back: bent forward under it (docs/design/weapon-hold.md, "Carrying a body").
 	// Deep over the lift and the lay, a steady lean between (pawn-carry.md).
 	// In the arms before the chest instead, nobody leans under it.
-	float Bend = Actor.GetHarpy().bOn ? 0.0f : UBodyCarrySubsystem::CarrierBend(View);
+	float Bend = Actor.GetHarpy().bOn || View.carryFront ? 0.0f : UBodyCarrySubsystem::CarrierBend(View);
 	if (View.carryingPawn != colony::kNoEntity && View.motion >= 0 && Actor.GetMotionTrack().atMain())
 	{
 		// The captured lift bends the body itself: only the lean under the weight goes on top, more the higher the load is.

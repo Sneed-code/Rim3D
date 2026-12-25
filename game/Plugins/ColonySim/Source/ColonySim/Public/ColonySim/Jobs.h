@@ -68,7 +68,8 @@ struct Job {
                                // HarvestPlant: the rock or plant's cell
     int count = 0;             // HaulToCell, Ingest, DeliverResources: how many to carry; WearApparel: 1 takes off
                                // the worn piece in `thing`, 0 puts on the clothes lying there; BuildFrame: the pawn's
-                               // place among the frame's builders (0 the first)
+                               // place among the frame's builders (0 the first); Rescue, CapturePrisoner: 1 once it carries them in both arms before the
+                               // chest, not on the back
     Entity chair = kNoEntity;  // Ingest: the chair at a table it eats in, or none (it eats where the food lay)
     Entity site = kNoEntity;   // DeliverResources: the blueprint or frame it brings materials to; DoBill: the
                                // building that holds the bill; TameAnimal, TrainAnimal, SlaughterAnimal, FeedAnimal, GatherAnimal:
@@ -423,6 +424,8 @@ public:
     Entity carryingPawn(Entity pawn) const;
     // How far a rescue or capture is through lifting or laying its body (for Unreal's carry animation).
     CarryView carryView(Entity pawn) const;
+    // Whether this rescue or capture, about to lift them now, is carried in both arms (docs/design/pawn-carry.md).
+    bool carriesInFront(Entity pawn, const Job& job) const;
     // Puts down what the pawn carries on the nearest free cell. Used when the player lets a colonist go.
     void putDown(Entity pawn) { dropCarried(pawn); }
     // Ends the job of any pawn mining, cutting or picking at this cell, as interrupted: the mark was
@@ -549,8 +552,17 @@ public:
     // Steps a rescue or capture takes to lift the downed pawn onto the back and to lay it down (PawnCarrier's, so every
     // carry looks the same, docs/design/pawn-carry.md); 0 (the default) lifts and lays at once.
     void setLiftTimes(int liftSteps, int laySteps) {
-        liftSteps_ = liftSteps;
-        laySteps_ = laySteps;
+        liftSteps_ = frontLiftSteps_ = liftSteps;
+        laySteps_ = frontLaySteps_ = laySteps;
+    }
+    // The same for a carry in both arms before the chest, and who takes one (PawnCarryRules): rescuing with no enemy near,
+    // rescuing in a fight, capturing.
+    void setFrontCarry(int liftSteps, int laySteps, bool rescue, bool inDanger, bool capture) {
+        frontLiftSteps_ = liftSteps;
+        frontLaySteps_ = laySteps;
+        frontRescue_ = rescue;
+        frontInDanger_ = inDanger;
+        frontCapture_ = capture;
     }
     PrisonerSystem* prisoners() const { return prisoners_; }
     // Medics and firefighters on duty while the alarm is on (FieldCareJobs.cpp, docs/design/field-care.md). Without it
@@ -1292,6 +1304,11 @@ private:
     EggLaying* eggs_ = nullptr;
     int liftSteps_ = 0;
     int laySteps_ = 0;
+    int frontLiftSteps_ = 0;
+    int frontLaySteps_ = 0;
+    bool frontRescue_ = false;
+    bool frontInDanger_ = false;
+    bool frontCapture_ = false;
     Husbandry* husbandry_ = nullptr;
     const Areas* areas_ = nullptr;
     Breeding* breeding_ = nullptr;

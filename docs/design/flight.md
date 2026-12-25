@@ -75,14 +75,24 @@ A new kind of wing needs only `HarpyArtHurt` and one of these shapes in its own 
 ### In its arms
 
 sneed 2026-12-24: "when they capture people its with arms". A flyer whose `flight` block has `arms` instead of `talons` (Serpentrix, Buteos)
-comes down beside whom it wants (`FlightSystem::fetch`), kneels and gathers them up for the same 1 s (`gripSteps`), leaps, climbs as slowly as a harpy with
+comes down beside whom it wants (`FlightSystem::fetch`), kneels and gathers them up over 2.6 s (`armsSteps`), leaps, climbs as slowly as a harpy with
 a load, and lays them down gently over `laySteps`. Who can be taken, how they are freed and what makes it let go are the harpy's rules. Its hands are full:
 no blows, no stones. A faction's `takes` says whom its raiders carry off: "men" (harpies), anything else means anyone but the protagonist.
 
-`ArmsHold.cpp` works out the hold from both bodies: one arm under the back, the near one under the knees, the held one against the belly, their
+`ArmsHold.cpp` works out the hold from both bodies: one arm under the back, the other under the knees, the held one against the belly, their
 near arm across their own belly. Size and girth of both move them out, so nobody goes through anybody from the smallest to the largest
-(`WingRaceTests.cpp` "held in both arms": six pairs, every frame). Drawn by `BodyCarryArms.cpp`; the smoke phase is `flight_arms`. Anybody with
-wings carries this way on foot too, as there is no room on the back ([pawn-carry.md](pawn-carry.md)).
+(`WingRaceTests.cpp` "held in both arms": six pairs, three ways to lie, every frame).
+
+sneed 2026-12-25, the same for any two sizes and for any carrier, winged or not:
+- **Flat palms** ("palms up flat", "flush with the back"): each hand lies square on the skin of the slice of body it holds (`holdPalm`), wrist bent, fingers
+  along it and away. It comes in at the near side and slides under only as far as there is room over the ground and the arm reaches, never past the
+  middle, so no fingers come out beyond the back or up between the legs.
+- **Eased flat first** ("could be in any position so they have to be gracefully laid flat"): `HoldFrom` is how they lay. Up to `kHoldTouch` the carrier
+  kneels, stepping back if there is no room (`HoldFrom::room`); up to `kHoldFlat` it turns them onto the back, shoulder first, hips after, legs drawn
+  straight, by the shorter way round, the head to its nearer shoulder; then the hands go under, and from `kHoldRises` on it stands up.
+- **Never a rigid doll**: the head hangs back, the far arm and the shins hang straight down, and `HoldSway` swings them after every step, turn and wing
+  beat, each no further than its joint goes and never in against the carrier. Drawn by `BodyCarryArms.cpp`; the smoke phase is `flight_arms`.
+Who carries this way on foot: [pawn-carry.md](pawn-carry.md) "In both arms".
 
 ### Nothing on the back
 

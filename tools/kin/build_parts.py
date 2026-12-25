@@ -510,7 +510,7 @@ def assemble(body, kin, coat, name, share):
         p, faces, uv, along, up = cards(lines[order], face_up, wide, share)
         out.add(p, faces, 1, np.repeat(roots[order], 8, 0), np.repeat(share_of[order], 8, 0), uv, np.repeat(kin["lock_uv"][order], 8, 0), "lock", along,
                 np.repeat(look_up(coat, kin["lock_uv"][order]), 8, 0), up, place=np.repeat(np.where(lines[order][:, 0, 2] > c[2] - 0.11, PLACE["head"], 0.0), 8))
-    # The tail, on the pawn's own tail bones; its root goes with the skin there.
+    # The tail, on the pawn's own tail bones, spread along it (even_tail); its root goes with the skin there.
     joints = kin["tail_bones"].astype(np.float64)
     ends = np.r_[0, np.cumsum(np.linalg.norm(np.diff(joints, axis=0), axis=1))]
     bones = len(joints) - 1
@@ -756,6 +756,28 @@ def write(body, kin, pieces, name, path, slots=("KinSolid", "KinFur")):
     return obj, made
 
 
+def even_tail(rig, kin):
+    """Puts the seven tail bones evenly along this kin's own tail. The body's end at 0.8 m, and what is longer hung on the last one: up to
+    60 cm of a snake's tail in one stiff piece. The game takes the joints from this mesh (FMakeHumanTailNode::Bind)."""
+    t = kin["tail_t"].astype(np.float64)
+    at = np.unique(t)
+    line = np.array([kin["tail"][t == x].astype(np.float64).mean(0) for x in at])
+    bones = len(kin["tail_bones"]) - 1
+    joints = np.stack([np.interp(np.linspace(0, 1, bones + 1), at, line[:, a]) for a in range(3)], 1)
+    joints[0] = kin["tail_bones"][0]
+    kin["tail_bones"] = joints
+    kin["tail_len"] = np.linalg.norm(np.diff(joints, axis=0), axis=1).sum()
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit = rig.data.edit_bones
+    names = [f"tail_{i + 1:02d}" for i in range(bones)]
+    for name in names:
+        edit[name].use_connect = False
+    for i, name in enumerate(names):
+        edit[name].head, edit[name].tail = (joints[i] * 100).tolist(), (joints[i + 1] * 100).tolist()
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
 def export(rig, obj, path):
     bpy.ops.object.select_all(action="DESELECT")
     for o in (rig, obj):
@@ -791,6 +813,7 @@ def main():
             kin = {k: data[k] for k in data.files}
         if "ear" in kin:
             kin = both_ears(kin)
+        even_tail(rig, kin)
         coat = picture(os.path.join(raw, f"T_Kin{name.capitalize()}Coat.png"))
         for level, share in enumerate(LODS):
             title = f"KinParts_{name}_{base}" + (f"_LOD{level}" if level else "")

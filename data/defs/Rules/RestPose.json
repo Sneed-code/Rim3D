@@ -13,7 +13,8 @@
       "thinM": 0.034, "thickM": 0.058, "furGives": 0.65,
       "seconds": 0.75, "rootSpeed": 10, "tipSpeed": 5,
       "tipFlickM": 0.035, "tipFlickHz": 0.28, "seatForwardM": 0.09,
-      "hang": 1, "stepSway": 24, "runLift": 0.62, "weight": 1
+      "hang": 1, "stepSway": 24, "runLift": 0.62, "weight": 1,
+      "layBend": 0.34, "dragSeconds": 1.6
     }
   }
 ]

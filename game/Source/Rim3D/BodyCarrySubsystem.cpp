@@ -1647,7 +1647,7 @@ void UBodyCarrySubsystem::Tick(float DeltaTime)
 				FCarry Made;
 				Made.Carrier = Carrier;
 				Made.Carried = Carried;
-				Made.bArms = bFlown || Carrier->GetHarpy().bOn;
+				Made.bArms = bFlown || Carrier->GetHarpy().bOn || CarrierView->carryFront;
 				if (!Begin(Made))
 				{
 					continue;

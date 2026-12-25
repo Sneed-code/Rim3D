@@ -92,6 +92,7 @@ struct FTailRestInput
 	colony::RestSeat Seat;      // in that frame
 	colony::TailShape Shape;    // metres, as drawn
 	FVector End = FVector::ZeroVector;  // the tail's end in its last bone's space
+	colony::TailGround Ground;  // under and behind its owner, in that frame
 	float Room[2] = {9.0f, 9.0f};       // metres free to the left and right
 	uint32 Seed = 0;
 	colony::RestPoseRules Rules;
@@ -126,6 +127,9 @@ struct FMakeHumanTailNode : public FAnimNode_SkeletalControlBase
 	float Flight = 0.0f;
 	/** Out of the way when its owner rests, over that swish. */
 	FTailRestInput Rest;
+	/** The tail bones as the mesh that shows the tail was bound to them (a kin's parts: evenly along its own tail), from the first one
+	 *  as this body has it. Empty: this body's own. */
+	TArray<FTransform> Bind;
 	const FUnclipInput* Bodies = nullptr;  // its owner's own tubes and whatever else is close, component space (null: far off)
 	bool bLaid = false;  // the rule had it in the last frame (tests)
 
@@ -319,6 +323,7 @@ struct FMakeHumanHandGoal
 	FTransform Target;                  // the hand bone's goal (its location and, with bRotation, its rotation)
 	bool bRotation = false;             // false: the hand keeps its animated rotation (still within the wrist's range)
 	bool bCurl = false;                 // close the fingers round a grip (only adds curl the animation lacks)
+	bool bFlatHand = false;             // the fingers straight, as they lie flat on somebody (bCurl closes them)
 	float CurlWrap = 1.0f;              // how far round: 1 a pistol or hilt grip, more for a hand wrapped round a fore-end
 	float RollFree = 0.0f;              // with bRotation: degrees the hand may turn about a round shaft either way to fit the wrist
 	FVector RollAxis = FVector::ZeroVector;   // the shaft's axis in the hand goal's own space
@@ -617,6 +622,8 @@ public:
 	int32 GetTailBones() const;
 	/** Where a tail goes while its owner rests (docs/design/wings-tails-rest.md). */
 	void SetTailRest(const FTailRestInput& InRest);
+	/** Where a mesh of its own has the tail's bones, each from the first bone of this body (FMakeHumanTailNode::Bind). */
+	void SetTailBind(const TArray<FTransform>& InBind);
 	/** The tail's joints as drawn last, world space, and whether the rule has it (tests). */
 	bool GetTailRest(TArray<FVector>& OutJoints) const;
 	/** How soft the body's flesh is, from the creator's sliders (Weight -1 thin .. 1 heavy, Muscle -1 soft .. 1
@@ -669,7 +676,7 @@ public:
 	 *  fingers and the palm look and the way the elbow points. Used instead of the hand's own goal, but free hand mode
 	 *  wins; Alpha 0 lets it go. */
 	void SetPairHand(bool bRight, float Alpha, const FVector& Wrist = FVector::ZeroVector, const FVector& Fingers = FVector::ZeroVector,
-					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector);
+					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector, bool bFlatHand = false);
 	/** Degrees the head tips down and to its own right (FMakeHumanNeckNode). */
 	void SetHeadTip(float InNod, float InAside)
 	{

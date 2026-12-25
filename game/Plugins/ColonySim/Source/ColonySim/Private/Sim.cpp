@@ -1500,6 +1500,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return false;
     });
     jobs_->setLiftTimes(pawnCarrier_->liftSteps(), pawnCarrier_->laySteps());
+    const PawnCarryRules& carries = pawnCarrier_->rules();
+    jobs_->setFrontCarry(pawnCarrier_->liftSteps(true), pawnCarrier_->laySteps(true), carries.frontRescue, carries.frontInDanger, carries.frontCapture);
     fighters_->setSeed(splitMix64(settings.seed ^ 0x7EA3ULL));  // each fighter's temper (team play)
     upperFloors_ = std::make_unique<UpperFloors>(map_, *rooms_, *things_, plants_.get());
     areas_ = std::make_unique<Areas>();
@@ -6521,6 +6523,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.carryToX = carry.toX;
                 view.carryToY = carry.toY;
                 view.carryToBed = carry.toBed;
+                view.carryFront = carry.front;
             }
         }
         // Lugging a downed pawn by hand (pawn-carry.md): the body on the back, how far up or down it is, and for the
@@ -6533,6 +6536,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.carryToX = carry.toX;
             view.carryToY = carry.toY;
             view.carryToBed = carry.toBed;
+            view.carryFront = carry.front;
         } else if (reg.all_of<PlayerControl>(entity)) {
             view.carryPickable = pawnCarrier_->pickable(entity);
             view.coreLootable = pawnCarrier_->coreLootable(entity);

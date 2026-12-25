@@ -3860,12 +3860,13 @@ CarryView JobSystem::carryView(Entity pawn) const {
     }
     const Job& job = things_.registry().get<Worker>(pawn).job;
     const JobStepKind kind = jobsStepsOf(job.type).steps[job.step];
+    v.front = job.count == 1 && (job.type == JobType::Rescue || job.type == JobType::CapturePrisoner);
     if (kind == JobStepKind::LiftPawn) {
         v.phase = CarryPhase::Lift;
-        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, liftSteps_)), 0.0f, 1.0f);
+        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, v.front ? frontLiftSteps_ : liftSteps_)), 0.0f, 1.0f);
     } else if (kind == JobStepKind::LayPawn) {
         v.phase = CarryPhase::Lay;
-        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, laySteps_)), 0.0f, 1.0f);
+        v.share = std::clamp(job.progress / static_cast<float>(std::max(1, v.front ? frontLaySteps_ : laySteps_)), 0.0f, 1.0f);
         v.toX = static_cast<float>(job.cell.x) + 0.5f;
         v.toY = static_cast<float>(job.cell.y) + 0.5f;
         v.toBed = things_.spawned(job.chair);

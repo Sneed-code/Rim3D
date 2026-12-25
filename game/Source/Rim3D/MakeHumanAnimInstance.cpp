@@ -254,6 +254,15 @@ void FMakeHumanTailNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		Index.Add(Bone.GetCompactPoseIndex(Container));
 		Original.Add(Output.Pose.GetComponentSpaceTransform(Index.Last()));
 	}
+	if (Bind.Num() == Original.Num())
+	{
+		// A kin's tail is longer than this body's bones reach: they go where its own mesh has them.
+		const FTransform First = Original[0];
+		for (int32 i = 0; i < Original.Num(); ++i)
+		{
+			Original[i] = Bind[i] * First;
+		}
+	}
 	// Each joint turns about the component's up axis: a wave running down the tail, plus the turn's swing.
 	FQuat Total = FQuat::Identity;
 	FVector Joint = Original.IsEmpty() ? FVector::ZeroVector : Original[0].GetLocation();
@@ -327,13 +336,20 @@ void FMakeHumanTailNode::LayDown(FComponentSpacePoseContext& Output, const FTran
 		Sway.start(Rest.Seed);
 		bLaidStarted = true;
 	}
-	else if ((Rest.bFixed || bLastFixed) && !Rest.Frame.Equals(LastFrame, 0.01))
+	else if (!Rest.Frame.Equals(LastFrame, 0.01))
 	{
-		// Another chair, or none any more: the tail stays where it is in the world.
+		// The tail stays where it is in the world: what lies on the ground as its owner walks and turns, all of it with another chair, or
+		// none any more.
 		const FVector Left = Rest.Frame.InverseTransformVectorNoScale(LastFrame.TransformVectorNoScale(FVector(0.0, -1.0, 0.0)));
 		const float Half = 0.5f * static_cast<float>(FMath::Atan2(-Left.X, -Left.Y));
 		const FVector Was = Rest.Frame.InverseTransformPositionNoScale(LastFrame.GetLocation()) * 0.01;
-		Laid.carry(colony::PoseTurn{0.0f, 0.0f, FMath::Sin(Half), FMath::Cos(Half)}, colony::PoseVec{static_cast<float>(-Was.Y), static_cast<float>(-Was.X), static_cast<float>(Was.Z)});
+		const colony::PoseTurn Turned{0.0f, 0.0f, FMath::Sin(Half), FMath::Cos(Half)};
+		const colony::PoseVec Moved{static_cast<float>(-Was.Y), static_cast<float>(-Was.X), static_cast<float>(Was.Z)};
+		Sway.carry(Turned, Moved);
+		if (Rest.bFixed || bLastFixed)
+		{
+			Laid.carry(Turned, Moved);
+		}
 	}
 	LastFrame = Rest.Frame;
 	bLastFixed = Rest.bFixed;
@@ -353,6 +369,7 @@ void FMakeHumanTailNode::LayDown(FComponentSpacePoseContext& Output, const FTran
 		Before[Slot] = I < colony::kTailBones ? Tail[I].Transform.GetLocation() : Tail.Last().Transform.TransformPosition(Rest.End);
 		Body.tail[Slot] = Into(Before[Slot]);
 	}
+	Body.ground = Rest.Ground;
 	// On its owner's feet it hangs and sways with the steps; from there it goes to a seat, and comes back.
 	colony::TailGait Gait;
 	Gait.hangs = Rest.bHangs;
@@ -1357,7 +1374,7 @@ namespace
 	// never past a natural fist (index 50/60 at its first two joints, the little finger 65/65), the last joint a third
 	// as much. The thumb is left as animated.
 	float MhCurlFingers(FComponentSpacePoseContext& Output, const FBoneContainer& Container, const FMakeHumanArmsNode::FArm& Arm,
-					   const FTransform& HandAnimated, const FTransform& HandSolved, const FVector& Fingers0, const FVector& Palm0, float CurlAlpha, float CurlWrap,
+					   const FTransform& HandAnimated, const FTransform& HandSolved, const FVector& Fingers0, const FVector& Palm0, float CurlAlpha, float CurlWrap, bool bFlat,
 					   TArray<FBoneTransform>& OutBoneTransforms)
 	{
 		static const double MhCurlWant[4][2] = {{50.0, 60.0}, {55.0, 65.0}, {60.0, 65.0}, {65.0, 65.0}};
@@ -1400,14 +1417,15 @@ namespace
 						continue;
 					}
 					const double Now = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(FVector::CrossProduct(From, Seg), CurlAxis), FVector::DotProduct(From, Seg)));
-					Turn = FMath::Max(0.0, FMath::Min(MhCurlWant[F][J] * CurlWrap, 85.0) - Now);
+					// Flat: straight but for the little a relaxed finger bends, whichever way it was.
+					Turn = bFlat ? (J == 0 ? 5.0 : 8.0) - Now : FMath::Max(0.0, FMath::Min(MhCurlWant[F][J] * CurlWrap, 85.0) - Now);
 				}
 				else
 				{
-					Turn = FMath::Min(Added / 3.0, 30.0);
+					Turn = FMath::Clamp(Added / 3.0, -30.0, 30.0);
 				}
 				Turn *= CurlAlpha;
-				if (Turn <= 0.01)
+				if (FMath::Abs(Turn) <= 0.01)
 				{
 					continue;
 				}
@@ -1421,7 +1439,7 @@ namespace
 				}
 			}
 			AllAdded += Added;
-			if (Added <= 0.0)
+			if (Added == 0.0)
 			{
 				continue;
 			}
@@ -2529,9 +2547,9 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		OutBoneTransforms.Add(FBoneTransform(HandI, FTransform(HandB, WB, HandT.GetScale3D())));
 		FinalHand[Side] = FTransform(HandB, WB);
 		CurlAdded[Side] = 0.0f;
-		if (Goal.bCurl && bHandFrame)
+		if ((Goal.bCurl || Goal.bFlatHand) && bHandFrame)
 		{
-			CurlAdded[Side] = MhCurlFingers(Output, Container, Arm, HandAnimated, FTransform(HandB, WB, HandT.GetScale3D()), Fingers0, Palm0, GoalAlpha, Goal.CurlWrap, OutBoneTransforms);
+			CurlAdded[Side] = MhCurlFingers(Output, Container, Arm, HandAnimated, FTransform(HandB, WB, HandT.GetScale3D()), Fingers0, Palm0, GoalAlpha, Goal.CurlWrap, Goal.bFlatHand, OutBoneTransforms);
 		}
 		bFinal[Side] = true;
 		ShortBy[Side] = static_cast<float>(Solve.shortBy);
@@ -2653,7 +2671,7 @@ void UMakeHumanAnimInstance::SetRightHandReach(float Alpha, const FVector& InTar
 	HandGoals[1] = Goal;
 }
 
-void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow)
+void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow, bool bFlatHand)
 {
 	FMakeHumanHandGoal& Goal = PairHandGoals[bRight ? 1 : 0];
 	Goal = FMakeHumanHandGoal();
@@ -2681,6 +2699,7 @@ void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector
 	Goal.Target = FTransform(C.InverseTransformRotation(Hand).GetNormalized(), C.InverseTransformPosition(Wrist));
 	Goal.bRotation = true;
 	Goal.Pole = C.InverseTransformVectorNoScale(Elbow).GetSafeNormal();
+	Goal.bFlatHand = bFlatHand;
 }
 
 void UMakeHumanAnimInstance::SetRightHandClear(float Alpha)
@@ -3318,6 +3337,15 @@ void UMakeHumanAnimInstance::SetTailMood(float Wag, float Low)
 	FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
 	Tail.Wag = FMath::Clamp(Wag, 0.0f, 1.0f);
 	Tail.Low = FMath::Clamp(Low, 0.0f, 1.0f);
+}
+
+void UMakeHumanAnimInstance::SetTailBind(const TArray<FTransform>& InBind)
+{
+	FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
+	if (Tail.Bind.Num() != InBind.Num() || (!InBind.IsEmpty() && !Tail.Bind.Last().Equals(InBind.Last())))
+	{
+		Tail.Bind = InBind;
+	}
 }
 
 void UMakeHumanAnimInstance::SetTailRest(const FTailRestInput& InRest)

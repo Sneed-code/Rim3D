@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/ArmsHold.h"
+
 #include "BodyCarrySubsystem.generated.h"
 
 class AActor;
@@ -68,6 +70,9 @@ public:
 		FRotator TurnInSeat = FRotator::ZeroRotator;
 	};
 	bool GetGlueStats(uint32 CarriedId, FGlueStats& Out) const;
+	/** Somebody carried in both arms, for the pose of whoever has them (ASimPawnActor::UpdateFlight): 0 on the ground to 1 up,
+	 *  as shown now, and how they lay. Null when nobody does; good for this frame only. */
+	const colony::HoldFrom* FindArms(uint32 CarriedId, float& OutHeld) const;
 
 private:
 	/** The carrier's back, in its spine bone's space (unscaled bone units): its up, front and right, the chest point, the
@@ -152,6 +157,14 @@ private:
 		float Held = 0.0f;
 		FTransform HipsFrom;
 		float ArmsClock = 0.0f;
+		/** How it lay, for the rule: each bone's turn from rest in the world, and the same seen from the carrier now. */
+		TArray<FQuat> LayTurns;
+		colony::HoldFrom LayFrame;
+		/** The sim's share the last time: on its way down it is being laid. */
+		float ShareWas = 0.0f;
+		/** Its loose limbs, and where the carrier was the last time. */
+		colony::HoldSway Limbs;
+		FTransform CarrierWas;
 	};
 
 	/** The carrier's mesh and bone the body is fastened to, and its back in that bone's space. */
