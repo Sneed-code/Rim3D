@@ -60,6 +60,7 @@ struct Touch {
     int side = 0;  // which of the other's two (a back's or a chest's half too)
     float from = 0.0f;
     float to = 0.0f;
+    bool slides = false;  // strokes the back of one who lies: the hand goes where the clip has it, but on the skin
 };
 
 // 0 .. 1: how much a touch holds at `time` of a clip `seconds` long (0: it never starts over).

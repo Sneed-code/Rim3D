@@ -45,7 +45,6 @@ EXCEPTIONS = {
     "Wreck_ConcordShuttle": "left where a Concord shuttle is shot down",
     "Shuttle_ConcordLander": CONCORD_SHUTTLE, "Shuttle_ConcordEnvoy": CONCORD_SHUTTLE, "Shuttle_ConcordCargo": CONCORD_SHUTTLE,
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
-    "MassageTable": "waits for the clips of lying down on it, then goes in the build menu (docs/design/concubines.md)",
     "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",
     "Gun_ConcordPistol": CONCORD_SIDEARM, "Melee_ConcordSaber": CONCORD_SIDEARM,
     "Apparel_PsychicFoilHelmet": NOT_SIMULATED,

@@ -214,6 +214,7 @@ void Sim::addMotions(Snapshot& out) const {
                     b.seatM = static_cast<float>(seatDef.number(onBed ? "visual.sleepHeight" : "visual.seatHeight",
                                                                 static_cast<double>(onBed ? kMotionBedM : kMotionSeatM)));
                     a.seatM = pair->leadKneels ? b.seatM : 0.0f;
+                    b.seatM += pair->shift[2];
                 } else if (pair != nullptr) {
                     place = placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep, girth);
                 }

@@ -1553,6 +1553,20 @@
       "loop": true,
       "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py). Cut by tools/mocap/game_prep.py from PairShoulderRubPartner 0.0-end s.",
       "source": "project files Mocap/clean/PairShoulderRubB/PairShoulderRubB.fbx"
+    },
+    {
+      "name": "PairBackRubTableA",
+      "fbx": "game/Saved/Mocap/PairBackRubTableA/PairBackRubTableA.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_92s_back_rub_giver, 5.33 s, 1.1-6.43 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PairBackRubTableA/PairBackRubTableA.fbx"
+    },
+    {
+      "name": "BackRubTableLie",
+      "fbx": "game/Saved/Mocap/BackRubTableLie/BackRubTableLie.fbx",
+      "loop": true,
+      "comment": "Lies on the front on a massage table; its other is PairBackRubTableA. Cut by tools/mocap/game_prep.py from PairBackRubTableB 0.0-end s.",
+      "source": "project files Mocap/clean/BackRubTableLie/BackRubTableLie.fbx"
     }
   ],
   "sets": [

@@ -41,7 +41,7 @@ def found(motion):
     n = L.pf_find(np.array([BB(*t[0]) for t in two]), np.array([BB(*t[1]) for t in two]), frames, FPS, loop, out)
     side = ("left", "right")
     rows = [{"by": ("lead", "partner")[int(t[0])], "hand": side[int(t[1])], "on": SPOTS[int(t[2])], "side": side[int(t[3])],
-             "from": round(float(t[4]), 2), "to": round(float(t[5]), 2)} for t in out[:6 * n].reshape(-1, 6)]
+             "from": round(float(t[4]), 2), "to": round(float(t[5]), 2), **({"slides": True} if t[6] else {})} for t in out[:7 * n].reshape(-1, 7)]
     return rows, round(float(out[179]), 3) if other else 0.0
 
 

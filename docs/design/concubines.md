@@ -114,17 +114,20 @@ client is covered, the other is dressed, hands stay off private areas.
 - **Beds and the table switch themselves on**: a place counts only once there is a motion for it. The takes stand in `MotionTakes`
   with 0 seconds, which means "still to be filmed". `game_prep.py --register` gives them their length; then put the measured
   `apart`, `alongHead` and the turns into `Motions.json`. `ConcubineTests` plays them all with made-up lengths.
-- Clips, giver A and client B: `PairBackRubBed`, `PairLegRubBed`, `PairArmStretchBed`, `PairLegStretchBed`, `PairBackRubTable`, `PairShouldersTable`.
+- **The table works** (2026-12-25): `BackRubTable`, back and shoulders, lying on the front. `ShouldersTable` (on the back) is still to be filmed. **Beds stay off**: Google's
+  video filter refused a massage with somebody kneeling on a bed, so `PairBackRubBed`, `PairLegRubBed`, `PairArmStretchBed` and `PairLegStretchBed`
+  don't get filmed that way; their rows wait and cost nothing.
+- The client lies down on the back (`BedLieDown`), turns over onto the front in 1.2 s (`rollOver`), and back again to get up.
+  `BackRubTableLie` is the filmed client turned to lie as sleepers do, so turning over is a roll and not a spin.
+- The hands **stroke**: a touch with `slides` lets a hand go where the clip has it, but on the skin of the back it is on (pair-motions.md).
 - Job titles (branch xsjp30) must not count a friend's massage as work of the concubine role.
 
 ### The massage table
 
-`MassageTable` (Things/Massage.json), 1 x 2 cells: 1.90 x 0.70 m, the padding 0.72 m high, head end to the north, face rest there.
-Our own model (`tools/massage_table/table.py`, painted by `tools/lab_grave/make.py`; `solids.py` measures its shape, `look.py`
-renders it). **It is not in the build menu** until its clips are there. Then:
-
-1. register the takes (above); the massage uses it by itself;
-2. give the def its `designationCategory` and take its line out of `tools/check_sources.py`.
+`MassageTable` (Things/Massage.json), 1 x 2 cells: 1.90 x 0.70 m, the padding **0.82 m** high (the height the massage was filmed at), head
+end to the north, face rest there. In the build menu under Furniture. Whoever gives the massage stands at the east side (table
+facing north), so that side has to be free; against a wall the massage takes a stool instead. Our own model
+(`tools/massage_table/table.py`, painted by `tools/lab_grave/make.py`; `solids.py` measures its shape, `look.py` renders it).
 
 ## Save
 

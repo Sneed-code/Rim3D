@@ -3,6 +3,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -219,4 +220,52 @@ TEST_CASE("Pair fit: every spot has a name that reads back, and lies on the skin
         CHECK(length(sub(at, b.pelvis)) < 90.0);
     }
     CHECK(spotFrom("Nose") == Spot::None);
+}
+
+TEST_CASE("Pair fit: a hand that strokes a back slides along it on the skin, whatever the two sizes") {
+    for (const PairSizes& sizes : kPairSizes) {
+        const double m = sizes.small * 100.0;
+        // Someone on their front on a table, head towards +y, the other beside them at -x.
+        Body lies = pairStanding(sizes.small, sizes.thin, 0.0, 1.0);
+        for (V3* p : {&lies.pelvis, &lies.chest, &lies.neck, &lies.head, &lies.shoulder[0], &lies.shoulder[1], &lies.elbow[0], &lies.elbow[1], &lies.wrist[0],
+                      &lies.wrist[1], &lies.knuckle[0], &lies.knuckle[1], &lies.hip[0], &lies.hip[1], &lies.knee[0], &lies.knee[1]}) {
+            *p = V3{p->y, p->z - 0.98 * m, 95.0 - p->x};
+        }
+        lies.front = V3{0.0, 0.0, -1.0};
+        std::vector<Body> leads;
+        std::vector<Body> partners;
+        double low = 1.0e9;
+        double high = -1.0e9;
+        for (int i = 0; i <= 30; ++i) {
+            const double y = (0.10 + 0.012 * i) * m;
+            Body gives = pairStanding(sizes.tall, sizes.heavy, 0.0, 1.0);
+            const double k = sizes.tall * 100.0;
+            gives.shoulder[0] = V3{-0.35 * k, 0.45 * k, 1.35 * k};
+            gives.shoulder[1] = V3{-0.35 * k, 0.15 * k, 1.35 * k};
+            for (int h = 0; h < 2; ++h) {
+                gives.wrist[h] = V3{-0.05 * k, y, 95.0 + 0.20 * k};
+                gives.knuckle[h] = V3{0.04 * k, y, 95.0 + 0.20 * k};
+                gives.elbow[h] = V3{-0.22 * k, y, 95.0 + 0.32 * k};
+            }
+            leads.push_back(gives);
+            partners.push_back(lies);
+            const Fit fit = fitPair(gives, lies, 0, {{0, 0, Spot::UpperBack, 0, 0.0f, 1.0f, true}}, 0.5f, 1.0f, true, kPairUp);
+            CHECK(fit.hand[0].weight > 0.9);
+            CHECK(fit.lean == doctest::Approx(0.0));
+            CHECK(fit.hand[0].frame.palm.z < -0.95);  // flat on it
+            const double over = (fit.hand[0].wrist.z - 95.0) / m;
+            CHECK(over > 0.10);
+            CHECK(over < 0.21);
+            low = std::min(low, fit.hand[0].wrist.y);
+            high = std::max(high, fit.hand[0].wrist.y);
+        }
+        CHECK(high - low > 0.2 * m);  // it goes on stroking
+        const std::vector<Touch> found = findTouches(leads, partners, 30.0f, false, kPairUp);
+        bool slides = false;
+        for (const Touch& t : found) {
+            slides = slides || (t.by == 0 && t.slides);
+        }
+        CHECK(slides);
+        CHECK(closerBy(leads, partners, found, 30.0f, kPairUp) == doctest::Approx(0.0));
+    }
 }

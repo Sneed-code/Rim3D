@@ -49,6 +49,7 @@ std::vector<pairfit::Touch> motionTouches(const Def& def) {
         t.side = def.text((at + "side").c_str()) == "right" ? 1 : 0;
         t.from = static_cast<float>(def.number((at + "from").c_str(), 0.0));
         t.to = static_cast<float>(def.number((at + "to").c_str(), 0.0));
+        t.slides = def.flag((at + "slides").c_str());
         if (t.on != pairfit::Spot::None && t.to > t.from) {
             out.push_back(t);
         }
@@ -157,6 +158,10 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.sideways = static_cast<float>(def.number("sideways", 0.0));
         m.side = static_cast<int>(def.integer("side", 0));
         m.alongHead = static_cast<float>(def.number("alongHead", 0.0));
+        for (size_t i = 0; i < 3 && i < def.count("shift"); ++i) {
+            m.shift[i] = static_cast<float>(def.numberAt("shift", i, 0.0));
+        }
+        m.rollOver = std::max(0.0f, static_cast<float>(def.number("rollOver", 0.0)));
         book.motions.push_back(std::move(m));
     }
     for (WorkMotion& m : book.motions) {
@@ -277,10 +282,10 @@ PairPlace placePairAt(const WorkMotion& motion, float seatX, float seatY, float 
     PairPlace out;
     const float apart = (motion.apart - motion.closer) * scale + more;
     out.ok = true;
-    out.partnerX = seatX;
-    out.partnerY = seatY;
-    out.leadX = seatX - wayX * apart;
-    out.leadY = seatY - wayY * apart;
+    out.partnerX = seatX - (wayX * motion.shift[0] - headX * motion.shift[1]) * scale;
+    out.partnerY = seatY - (wayY * motion.shift[0] - headY * motion.shift[1]) * scale;
+    out.leadX = out.partnerX - wayX * apart;
+    out.leadY = out.partnerY - wayY * apart;
     motionTurned(wayX, wayY, motion.leadTurn, out.leadFaceX, out.leadFaceY);
     motionTurned(-wayX, -wayY, motion.partnerTurn, out.partnerFaceX, out.partnerFaceY);
     if (motion.anchor == MotionAnchor::Bed) {
@@ -333,7 +338,7 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
         }
         // Done with it: got up from by its own clip if it has one and there is time, else blended out of.
         if (!mustLeave && frame_.part == Part::Main && exitTake_ >= 0) {
-            start(Part::Exit, exitTake_, 0.0f, 0.25f);
+            start(Part::Exit, exitTake_, 0.0f, exitFade_);
             def_ = DefId{};
             return frame_;
         }
@@ -367,13 +372,20 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
         const MotionAnchor anchor = anchorOf(*wanted, side);
         const bool stands = anchor != wanted->anchor;
         const bool settled = frame_.part == Part::Main && anchor_ == anchor && anchor != MotionAnchor::Feet;
+        // Still on its way down onto the same seat or bed: it goes on with that.
+        const bool coming = frame_.part == Part::Enter && anchor_ == anchor && !stands && wanted->enter >= 0 && frame_.take == wanted->enter;
+        const float roll = side == MotionSide::Partner ? wanted->rollOver : 0.0f;
+        exitFade_ = std::max(0.25f, roll);
         def_ = wanted->def;
         anchor_ = anchor;
         exitTake_ = stands ? -1 : wanted->exit;
+        if (coming) {
+            return frame_;
+        }
         if (wanted->enter >= 0 && !stands && !first && !settled) {
             start(Part::Enter, wanted->enter, 0.0f, wanted->fadeIn);
         } else if (mainTake >= 0) {
-            start(Part::Main, mainTake, synced ? syncAt : from, first ? 0.0f : wanted->fadeIn);
+            start(Part::Main, mainTake, synced ? syncAt : from, first ? 0.0f : std::max(roll, wanted->fadeIn));
         } else {
             start(Part::Main, -1, 0.0f, wanted->fadeIn);
         }
@@ -382,7 +394,8 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
     if (frame_.part == Part::Enter) {
         frame_.time += dt * wanted->rate;
         // Into the main clip a moment before the end, so the blend runs over the last of the movement.
-        const float blend = mainTake < 0 ? std::min(0.8f, length(frame_.take) * 0.25f) : std::min(0.25f, length(frame_.take) * 0.25f);
+        const float roll = side == MotionSide::Partner ? wanted->rollOver : 0.0f;
+        const float blend = std::min(mainTake < 0 ? 0.8f : std::max(0.25f, roll), length(frame_.take) * 0.25f);
         if (frame_.time >= length(frame_.take) - blend) {
             start(Part::Main, mainTake, synced ? syncAt : from, blend);
         }

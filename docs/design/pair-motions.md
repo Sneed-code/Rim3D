@@ -20,7 +20,9 @@ one's head, and a proposal's hands missed each other. Heights run from 0.88 to 1
    can't see exactly how far apart two bodies are when one hides the other.
 6. *Can't reach.* Short arms round a big body go lower and to the near side; a hand that still can't get there stays with
    the clip rather than point at it.
-7. *No jumps.* `Follow` eases everything from frame to frame.
+7. *Strokes.* A hand that travels up and down the back of somebody lying down (a massage) has a touch that `slides`: it keeps the
+   clip's place along the back and is set on the skin there, on the near side if the arm is short.
+8. *No jumps.* `Follow` eases everything from frame to frame.
 
 **Where touches come from.** `tools/mocap/pair/find_touches.py` finds them in the captured motion (a hand that stays within a
 hand's length of a place for half a second) and writes `touches` and `closer` into `data/defs/Motions/Motions.json`. A new

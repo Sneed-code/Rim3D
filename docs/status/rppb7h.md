@@ -19,11 +19,11 @@ client, a chair for herself. The **massage table** is modelled and in the data, 
 on it are filmed; what to do then is in the design doc, "The massage table".
 
 **Massage for everyone** (sneed 2026-12-24): two free adults who get on may give one another a massage by chance, on a stool or dining
-chair. The full-body massage on a bed or the table is built and tested with made-up clip lengths; it starts by itself when the six
-clips are registered. New anchor `OnBed` (kneels on the mattress) in `PawnActor.cpp`. Fixed: the massage's hands stood still for most of it.
+chair. **The massage table works** (2026-12-25): back and shoulders, lying on the front, in the build menu, 10 cm higher than before.
+Beds stay off (the video tool refused those clips); on the back at the table is still to be filmed. New anchor `OnBed` (kneels on the mattress) in `PawnActor.cpp`. Fixed: the massage's hands stood still for most of it.
 
-Before its PC test: copy Mocap/clean/PairShoulderRubA and B to `game\Saved\Mocap`, and the project files' `rppb7h/models/MassageTable`
-to `Rim3D_Codex`. To look at in Unreal: her hands on the shoulders, the seat's height, the ukulele in her hands.
+Before its PC test: copy Mocap/clean/PairShoulderRubA and B, PairBackRubTableA and BackRubTableLie to `game\Saved\Mocap`, and the project files' `rppb7h/models/MassageTable`
+to `Rim3D_Codex` (the 2026-12-25 file: a taller table). To look at in Unreal: turning over on the table, her hands on the shoulders, the seat's height, the ukulele in her hands.
 
 On top of `mks6fz-sky`. Clash to expect with j1te75: the `OrderWorkHereSelected` line for a clicked person (keep both: a
 slave opens its menu, a free colonist this one) and `bEnabled` in the menu, which both add alike.
