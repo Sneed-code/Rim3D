@@ -65,10 +65,10 @@ struct Chunk {
 struct Numbers {
     float cell = 0.020f;      // as fine as it is worked out
     float least = 0.007f;     // of ice, everywhere the cold got to
-    float most = 0.048f;      // where the wind struck hardest
+    float most = 0.066f;      // where the wind struck hardest
     float spread = 0.16f;     // how far round a hit it goes
-    float spikeLong = 0.42f;  // the longest spike
-    int spikes = 130;         // at most
+    float spikeLong = 0.48f;  // the longest spike
+    int spikes = 210;         // at most
     int chunks = 26;          // it breaks into about that many
     uint32_t seed = 1;
 };

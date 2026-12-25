@@ -190,6 +190,15 @@ namespace frostbits
 					{
 						B.VZ = 0.0f;
 						const float Skids = std::sqrt(B.VX * B.VX + B.VY * B.VY);
+						if (B.AZ != 0.0f)
+						{
+							// It comes down on its long side, across the way it slides, and stays on it.
+							B.AX = Skids > 0.01f ? B.VX / Skids : 1.0f;
+							B.AY = Skids > 0.01f ? B.VY / Skids : 0.0f;
+							B.AZ = 0.0f;
+							B.Turn = 1.5708f + Luck.Between(-0.12f, 0.12f);
+							B.Spin = 0.0f;
+						}
 						const float Keep = std::max(0.0f, Skids - 2.2f * Dt) / std::max(Skids, 0.001f);
 						B.VX *= Keep;
 						B.VY *= Keep;

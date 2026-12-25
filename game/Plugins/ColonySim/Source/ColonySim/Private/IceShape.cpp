@@ -105,7 +105,7 @@ std::vector<Spike> iceSpikes(const Numbers& numbers, const std::vector<Hit>& hit
         Spike s;
         s.root = iceAdd(p, goes, -0.012f);
         s.tip = iceAdd(p, goes, length);
-        s.fat = std::clamp(length * (0.055f + 0.075f * luck(9)), 0.004f, 0.030f);
+        s.fat = std::clamp(length * (0.060f + 0.085f * luck(9)), 0.004f, 0.036f);
         s.when = h.when;
         // A bundle: one long, some shorter ones leaning off it.
         out.push_back(s);

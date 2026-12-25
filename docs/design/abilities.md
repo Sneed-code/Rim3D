@@ -98,21 +98,23 @@ damage is all the harm there is. It waits 25 s like the others. Key 7: pressed i
 the wind goes round a corner and not through a wall. All else comes from what those parcels did (`Frost.h`, `FrostSystem`):
 
 - What they touch gathers cold. At `touch` it freezes for 3 s, at `full` for 8 s. Half in cover is half frozen. People, animals, machines and loose things.
-- They push: people are staggered or thrown the way the wind goes, loose things fly by the one rule for thrown things.
+- They push: people are driven back over a metre (`push`) the way the wind goes, loose things fly by their weight (`fling`) by the one rule for thrown things.
 - They put out fires, on the ground and on people.
 - Shut in ice: no moving, no acting, no taking aim. **The first blow that does damage breaks it, for that damage and no more.** Then up and on at once: it is a stun.
 - Things frozen don't lose anything by it. Doors aren't frozen shut and water doesn't freeze over: not asked for.
 - Numbers: the `cold` block of the def. Save section `frost`.
 
 **The wind (screen).** The live fire's own simulation (below, "Live fire") with cold instead of fuel: heavy, white, no light of its own, sinking along the ground.
-`USpellGasSubsystem::Blow` starts one, `MoveBlow` moves its mouth with the hands. It takes one of the same two places a burst of fire takes. Look: `M_SpellCold`.
+`USpellGasSubsystem::Blow` starts one, `MoveBlow` moves its mouth with the hands. It takes one of the same two places a burst of fire takes. Look: `M_SpellCold`:
+while it rushes it is torn into threads and ropes along its way (`Rush`), with earth in it near the ground; afterwards only slow mist. The usual blast wind blows grass, hair and cloth.
 
 **The ice (screen).** Real solid shapes, no pictures of ice and no recorded film: `IceShape.h`, plain C++, the same code in the game, the tests and the film.
 
+- First the wind: for 0.45 s whoever is caught is driven back and staggers (`IsCaught`), and only then is held stiff in the pose that leaves them in (`IsStiff`).
 - On a body: a skin of ice grown out of its own drawn surface as it stood that moment, thickest on the side the wind struck, drawn out downwind into ridges and spikes.
 - On ground, walls and things: the same, where the wind's parcels struck, in a mesh of its own that grows in three goes.
 - Broken: that very ice is cut along flat cracks into up to 26 pieces with their own weight. They fall, knock and are kicked about by the loose things' rule
-  (`ULooseSubsystem::TakeShape`). Splinters fly in the wind and bounce (`FrostBits.h`). Then it melts.
+  (`ULooseSubsystem::TakeShape`). Splinters, chips and lumps up to the size of a head fly in the wind, bounce and break (`FrostBits.h`). Then it melts.
 - All shapes are worked out on another thread. A body stands still in the pose it was caught in (`FIceHold`) and goes on from there, so nothing jumps.
 - Look: `IceLook.ush` in `M_SpellIce` (bodies and world) and `M_SpellIceBit` (splinters). `UFrostSubsystem` runs all of it.
 
