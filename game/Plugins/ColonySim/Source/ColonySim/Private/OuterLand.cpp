@@ -704,9 +704,15 @@ OuterLandPoint OuterLand::at(double x, double y) const {
                 p.rockTop = seaLevel_ + (p.rockTop - seaLevel_) * share;
             }
         }
-        if (d < flat.rim) {
-            const double t = 1.0 - outerSmooth(0.0, flat.rim, d);
-            const float bare = static_cast<float>(1.0 - outerSmooth(flat.rim * 0.15, flat.rim * 0.4, d));
+        double level = d;  // to the nearest of the squares
+        for (const std::array<double, 2>& more : flat.also) {
+            const double mx = std::max({more[0] - x, 0.0, x - more[0] - flat.size});
+            const double my = std::max({more[1] - y, 0.0, y - more[1] - flat.size});
+            level = std::min(level, std::sqrt(mx * mx + my * my));
+        }
+        if (level < flat.rim) {
+            const double t = 1.0 - outerSmooth(0.0, flat.rim, level);
+            const float bare = static_cast<float>(1.0 - outerSmooth(flat.rim * 0.15, flat.rim * 0.4, level));
             p.ground = outerLerp(p.ground, flat.height, t);
             p.rock = outerLerp(p.rock, 0.0f, bare);
             p.trees = outerLerp(p.trees, 0.0f, bare);

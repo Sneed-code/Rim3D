@@ -55,10 +55,11 @@ int Sim::townSizeHere() const {
 }
 
 CellPos Sim::townSquare(int sizeX, int sizeY, int margin) const {
-    if (railway_ && railway_->town.x >= 0 && sizeX <= railway_->townSize && sizeY <= railway_->townSize) {
+    const bool byHighway = highway_ && highway_->town.x >= 0;  // where it stands by both, or by the road alone
+    if (railway_ && railway_->town.x >= 0 && !highway_ && sizeX <= railway_->townSize && sizeY <= railway_->townSize) {
         return CellPos{railway_->town.x + (railway_->townSize - sizeX) / 2, railway_->town.y + (railway_->townSize - sizeY) / 2, 0};
     }
-    if (highway_ && highway_->town.x >= 0 && sizeX <= highway_->townSize && sizeY <= highway_->townSize) {
+    if (byHighway && sizeX <= highway_->townSize && sizeY <= highway_->townSize) {
         return CellPos{highway_->town.x + (highway_->townSize - sizeX) / 2, highway_->town.y + (highway_->townSize - sizeY) / 2, 0};
     }
     return openSquare(sizeX, sizeY, margin);

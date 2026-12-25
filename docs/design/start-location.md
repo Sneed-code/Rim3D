@@ -14,9 +14,9 @@ the def (columns and rows of the 120 x 60 grid). `World::homeTile()` and `World:
 | Place | Tile | Who |
 | --- | --- | --- |
 | Start | 77,29 | the player; tropical rainforest, flat, a river, never swamp |
-| Thalassa | 84,27 | the Concord's city, on the coast |
-| Saltreach | 74,28 | FreeHold |
-| Mossgate | 80,28 | ClanGentle |
+| Thalassa | 75,27 since 2026-12-25 (84,27 in generator 3) | the Concord's city, on the coast |
+| Saltreach | 73,26 (74,28) | FreeHold |
+| Mossgate | 79,28 (80,28) | ClanGentle |
 | Gallows Cay | 79,22 | Pirate |
 | Ashfen | 80,34 | ClanFierce |
 

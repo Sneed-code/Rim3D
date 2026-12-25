@@ -239,6 +239,8 @@ TEST_CASE("home atlas: a highway crosses a tile from side to side, level, wide a
                 ++looked;
                 shut += map.walkable(c) ? 0 : 1;
                 bare += there->roads().zoneAt(c) == RoadZone::Carriageway || map.onRailway(c) ? 0 : 1;
+                CAPTURE(at);
+                CAPTURE(side);
                 CHECK(std::fabs((map.hasDeck(c) ? map.deckHeight(c) : map.groundHeight(c)) - p.z) < 0.6f);
             }
         }

@@ -357,9 +357,10 @@ CellPos railCellAt(const Map& map, float x, float y) {
 }
 
 // The height of the rails along a route: the land's own, smoothed, no steeper than the rules allow, clear over water.
-// `fixed`, when given, holds heights that are laid down already (another route's), NaN elsewhere.
+// `fixed`, when given, holds heights that are laid down already (another route's), NaN elsewhere. A `road` meets those exactly, as
+// steep as it must, and may cross water higher than a bridge needs.
 void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const std::vector<float>& fixed,
-                 const std::function<float(float, float)>& edge) {
+                 const std::function<float(float, float)>& edge, bool road = false) {
     const size_t n = route.x.size();
     std::vector<float> z(n, 0.0f);
     std::vector<float> pin = fixed.empty() ? std::vector<float>(n, std::nanf("")) : fixed;
@@ -371,12 +372,12 @@ void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const
             route.deck[i] = 1;
             const float surface = map.waterSurface(c);
             z[i] = std::max(z[i], (std::isnan(surface) ? map.groundHeight(c) : surface) + rules.bridgeLiftM);
-            pin[i] = std::isnan(pin[i]) ? z[i] : pin[i];
+            pin[i] = std::isnan(pin[i]) && !road ? z[i] : pin[i];
         }
     }
     // One connected world: where the line leaves the map it stands as high as the next tile's, whatever lies between.
     std::vector<size_t> held;
-    for (size_t i = 0; edge && i < fixed.size(); ++i) {
+    for (size_t i = 0; (edge || road) && i < fixed.size(); ++i) {
         if (!std::isnan(fixed[i])) {
             held.push_back(i);
         }
@@ -401,6 +402,7 @@ void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const
     }
     std::sort(held.begin(), held.end());
     held.erase(std::unique(held.begin(), held.end()), held.end());
+    const std::vector<float> over = z;  // over water: no lower than this
     for (int pass = 0; pass < 2; ++pass) {
         std::vector<float> sum(n + 1, 0.0f);
         for (size_t i = 0; i < n; ++i) {
@@ -455,6 +457,18 @@ void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const
         for (const size_t k : held) {
             const float most = rise * static_cast<float>(i > k ? i - k : k - i);
             z[i] = std::clamp(z[i], pin[k] - most, pin[k] + most);
+        }
+    }
+    if (road) {  // up to its bridges
+        for (size_t i = 0; i < n; ++i) {
+            z[i] = route.deck[i] != 0 && std::isnan(pin[i]) ? std::max(z[i], over[i]) : z[i];
+        }
+        const auto climb = [&](size_t at, size_t from) { z[at] = std::isnan(pin[at]) ? std::max(z[at], z[from] - rise) : z[at]; };
+        for (size_t i = 1; i < n; ++i) {
+            climb(i, i - 1);
+        }
+        for (size_t i = n; i-- > 1;) {
+            climb(i - 1, i);
         }
     }
     route.z = std::move(z);
@@ -1295,7 +1309,7 @@ void railFinish(const Map& map, const RailRules& rules, float radius, std::vecto
             fixed[i] = endZ;
         }
     }
-    railHeights(map, out, rules, fixed, edgeZ);
+    railHeights(map, out, rules, fixed, edgeZ, true);
     out.ownFrom = 0;
     out.ownTo = static_cast<int>(out.x.size());
 }

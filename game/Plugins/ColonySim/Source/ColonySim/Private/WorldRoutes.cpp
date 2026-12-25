@@ -540,6 +540,22 @@ float routeChance(uint64_t seed, int a, int b, uint64_t salt) {
     return static_cast<float>(splitMix64(seed ^ salt ^ splitMix64(lo * 0x9E3779B1ULL + hi)) >> 40) * (1.0f / 16777216.0f);
 }
 
+// Two tiles side by side and a railway over the side between them: which end of the side leaves `tile` the wider bend to where
+// its lines go next. Over 0 the south end (they go north), under 0 the north end.
+int railBend(const World& world, int tile, int other) {
+    const int east = World::kNeighbourDx[world.directionTo(tile, other)];
+    int bend = 0;
+    for (const WorldRail& rail : world.rails()) {
+        if (rail.tileA != tile && rail.tileB != tile) {
+            continue;
+        }
+        const int dir = world.directionTo(tile, rail.tileA == tile ? rail.tileB : rail.tileA);
+        const int far = World::kNeighbourDx[dir] == east ? 2 : 1;
+        bend -= World::kNeighbourDy[dir] * far;
+    }
+    return bend;
+}
+
 }  // namespace
 
 void worldRouteSides(const World& world, int index, WorldSite& site) {
@@ -587,7 +603,8 @@ void worldRouteSides(const World& world, int index, WorldSite& site) {
         static constexpr float kStraight[5] = {0.20f, 0.80f, 0.14f, 0.86f, 0.70f};
         static constexpr float kSlant[4] = {0.44f, 0.16f, 0.50f, 0.22f};
         const int count = dir % 2 == 0 ? 5 : 4;
-        const int first = dir % 2 == 0 && routeChance(world.seed(), index, other, 0x7261696CULL) >= 0.5f ? 1 : 0;
+        const int bend = dir % 2 == 0 ? railBend(world, index, other) + railBend(world, other, index) : 0;
+        const int first = dir % 2 == 0 && (bend > 0 || (bend == 0 && routeChance(world.seed(), index, other, 0x7261696CULL) >= 0.5f)) ? 1 : 0;
         float at = dir % 2 == 0 ? kStraight[first] : kSlant[0];
         for (int k = 0; k < count; ++k) {
             const float c = dir % 2 == 0 ? kStraight[(k ^ first) % 5] : kSlant[k];

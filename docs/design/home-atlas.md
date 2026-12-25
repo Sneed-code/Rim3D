@@ -32,6 +32,10 @@ The land is still `WorldGen/Homeworld` ([start-location.md](start-location.md));
   76,28 75,29 73,28 74,29 73,29. No place goes there. The city's own streets carry the Coast Highway through 74,28 75,28 76,28; it ends at their outer edge, at `WorldSite::roadCross`.
   76,29 and 77,28 beside the start stay open country. Sestos has the old harbour at 84,27.
 
+- Where a highway meets the railway its paving lies level with the rails, however steep the way to them; between, it may cross water higher than the bridge needs.
+- A bridge's deck lies at its line's own height, level with both banks (`Map::setDeck`; before, it stood 0.75 m proud).
+- Over a side between two tiles the railway leaves at the end that gives both the wider bend (`railBend`), so it no longer loops round a small map to turn.
+
 ## On the map (`WorldMapMarks.h`, `Rules/WorldMapRules.json`)
 
 `worldMapMarks` lays out what is drawn over the painted planet: whose land each tile is (each town spreads over the land by its size, ranges stop it), borders, roads as smooth

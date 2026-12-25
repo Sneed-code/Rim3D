@@ -85,8 +85,8 @@ std::string Sim::placeName(int tile) const {
         return std::string();
     }
     const WorldTile& t = world_->tile(tile);
-    if (t.settlement != kNoSettlement && tile == cityTile(*world_, *defs_)) {
-        return CityRules::read(*defs_).name;
+    if (const CityDistrictSpot spot = cityDistrictAt(*world_, *defs_, tile); spot.any()) {
+        return spot.name;
     }
     if (t.settlement != kNoSettlement) {
         return world_->settlements()[static_cast<size_t>(t.settlement)].name;
@@ -126,7 +126,7 @@ SimSettings Sim::otherMapSettings(int tile) const {
         s.mapSize = shipDeckMapSize(*defs_, aboard);
         s.flatMap = true;
         s.wildAnimals = 0;
-    } else if (tile == cityTile(*world_, *defs_)) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
+    } else if (cityDistrictAt(*world_, *defs_, tile).any()) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
         s.mapSize = CityRules::read(*defs_).mapSize;
         s.flatMap = true;
         s.wildAnimals = 0;

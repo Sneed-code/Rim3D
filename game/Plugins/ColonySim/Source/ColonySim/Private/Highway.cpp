@@ -132,17 +132,31 @@ HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRu
     };
     // The town: where the railway left room for it, or the middle of the map if the road can go round it, or to a side.
     std::vector<CellPos> rooms;
-    if (rail != nullptr && rail->town.x >= 0) {
+    const bool station = rail != nullptr && rail->town.x >= 0;
+    if (station) {
         rooms.push_back(rail->town);
         townSize = rail->townSize;
-    } else if (townSize > 0) {
+    }
+    if (townSize > 0) {
+        const auto overRails = [&](int x0, int y0) {
+            for (int y = y0; y < y0 + townSize; y += 3) {
+                for (int x = x0; x < x0 + townSize; x += 3) {
+                    if (map.onRailBed(CellPos{x, y, 0})) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
         const int edge = 8;
         const int farX = map.width() - townSize - edge;
         const int farY = map.height() - townSize - edge;
         if (farX >= edge && farY >= edge) {
             for (const int y : {(edge + farY) / 2, edge, farY}) {
                 for (const int x : {(edge + farX) / 2, edge, farX}) {
-                    rooms.push_back(CellPos{x, y, 0});
+                    if (!overRails(x, y)) {
+                        rooms.push_back(CellPos{x, y, 0});
+                    }
                 }
             }
         }
@@ -151,13 +165,31 @@ HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRu
         rooms.push_back(CellPos{-1, -1, 0});
         townSize = 0;
     }
+    // The other sides' roads, to the one that runs through.
+    const auto spursTo = [&](const RailRoute& through, CellPos room, int roomSize, std::vector<RailRoute>& spurs) {
+        spurs.clear();
+        for (size_t i = 0; i < sides.size(); ++i) {
+            RailRoute spur;
+            if (i == a || i == b) {
+                continue;
+            }
+            if (railLineTo(map, line, sides[i], cross(sides[i]), room, roomSize, &through, spur, edgeZ)) {
+                spurs.push_back(std::move(spur));
+            }
+        }
+        return spurs.size() + 2 == sides.size();
+    };
     RailRoute first;
+    std::vector<RailRoute> spurs;
     if (a != b) {
         int64_t best = std::numeric_limits<int64_t>::max();
-        for (const CellPos& room : rooms) {
+        for (size_t k = 0; k < rooms.size(); ++k) {
+            const CellPos room = rooms[k];
             RailRoute way;
+            std::vector<RailRoute> more;
             int64_t cost = 0;
-            if (!railLineAcross(map, line, sides[a], cross(sides[a]), sides[b], cross(sides[b]), room, townSize, townSize == 0, way, cost, edgeZ)) {
+            if (!railLineAcross(map, line, sides[a], cross(sides[a]), sides[b], cross(sides[b]), room, townSize, townSize == 0, way, cost, edgeZ) ||
+                !spursTo(way, room, townSize, more)) {
                 continue;
             }
             for (int y = room.y; y < room.y + townSize; y += 4) {
@@ -169,7 +201,11 @@ HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRu
             if (cost < best) {
                 best = cost;
                 first = std::move(way);
+                spurs = std::move(more);
                 out.town = room;
+            }
+            if (station && k == 0) {
+                break;  // by the station, as the railway planned it
             }
         }
         if (first.x.empty()) {  // no room for a town beside it: the road goes, the town finds its own place
@@ -177,6 +213,7 @@ HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRu
             if (!railLineAcross(map, line, sides[a], cross(sides[a]), sides[b], cross(sides[b]), CellPos{-1, -1, 0}, 0, true, first, cost, edgeZ)) {
                 return out;
             }
+            spursTo(first, CellPos{-1, -1, 0}, 0, spurs);
         }
     } else {
         // It ends here: at the town's edge, or in the middle of the map.
@@ -194,14 +231,8 @@ HighwayLayout planHighway(const Map& map, const WorldSite& site, const HighwayRu
     }
     out.townSize = out.town.x >= 0 ? townSize : 0;
     out.lines.push_back(std::move(first));
-    for (size_t i = 0; i < sides.size(); ++i) {
-        if (i == a || i == b) {
-            continue;
-        }
-        RailRoute spur;
-        if (railLineTo(map, line, sides[i], cross(sides[i]), out.town, out.townSize, &out.lines.front(), spur, edgeZ)) {
-            out.lines.push_back(std::move(spur));
-        }
+    for (RailRoute& spur : spurs) {
+        out.lines.push_back(std::move(spur));
     }
     // Where the town's own road, and the smaller roads of the map, come to it: the point nearest to the town, else to the middle.
     const float tx = out.town.x >= 0 ? static_cast<float>(out.town.x) + 0.5f * static_cast<float>(out.townSize) : 0.5f * static_cast<float>(map.width());
@@ -246,7 +277,7 @@ void shapeHighway(Map& map, HighwayLayout& layout, const HighwayRules& rules) {
                     rails += map.onRailBed(c) ? 1 : 0;
                 }
             }
-            if (rails > 0 || water == 4 || (water > 0 && n.d > half + 1.0f)) {
+            if (rails > 0 || water == 4 || (water > 0 && n.d > half + 1.6f)) {
                 continue;
             }
             const CellPos c{x, y, 0};
@@ -260,7 +291,7 @@ void shapeHighway(Map& map, HighwayLayout& layout, const HighwayRules& rules) {
                 highest = std::max(highest, highest + (here - highest) * fade);
             }
             const float want = std::clamp(here, std::min(lowest, highest), std::max(lowest, highest));
-            if (want != here && !(want < here && water > 0)) {
+            if (want != here && !(want < here && water > 0 && n.d > level)) {
                 map.setGroundHeight(c, want);
             }
         }
@@ -283,6 +314,14 @@ void shapeHighway(Map& map, HighwayLayout& layout, const HighwayRules& rules) {
                 continue;
             }
             layout.ground[i] = static_cast<uint8_t>(n.d < half + 0.6f ? HighwayGround::Paving : HighwayGround::Shoulder);
+            if (n.d < half + 0.6f && !map.onRailBed(c)) {  // on a river's bank: no corner of the paving hangs down to its bed
+                for (int k = 0; k < 4; ++k) {
+                    const CellPos corner{std::min(x + (k & 1), w - 1), std::min(y + (k >> 1), h - 1), 0};
+                    if (map.groundHeight(corner) < n.z - 0.4f) {
+                        map.setGroundHeight(corner, n.z);
+                    }
+                }
+            }
             const Terrain t = map.terrain(c);
             if (t == Terrain::Rock) {
                 map.setTerrain(c, Terrain::RoughStone);
