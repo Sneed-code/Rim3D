@@ -3,7 +3,7 @@
 On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR and ahead of `mks6fz-progress`; it takes what is finished by then.
 
 - **Holds:** `ekemkj` b6274219 (the colony view's frame rate: every panel in the game's one window; smoke `colonyview`), `lsm3rl` ea4dfc01 (god mode: growing zones stand
-  full grown at once), `xchp0h` 6c3fc7c4 (the person's own face and skin on the MetaHuman mesh), `xwjtwz` 57a22234f (no
+  full grown at once), `xchp0h` 4f702779 (the person's own face and skin on the MetaHuman mesh), `xwjtwz` 57a22234f (no
   more white tree trunks). Each has its own note here.
 - **Still to come:** build menu and roads crash, roofs and seeing inside, big animals, shutter doors and dark rooms, gunfire light.
 - **Smokes to add by hand:** `hud orders_world newgame`.
@@ -11,5 +11,6 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   by `placeholder-art` and `tree-art` has its picture under the name the check looks for. A line "plant drawn plain" goes to that thread.
 - **Art steps, long:** creator-bodies (38 to 55 minutes), makehuman-bodies.
 - **Merging it into bodies and later packs:** `SmokeTestCreator.cpp` (`CreatorApply`) clashes: keep the pack's side, `MetaHumanHead` always 0.0f, `CreatorSkinMaterial` with
-  two arguments, without the leftover `MetaHumanBody` line that uses `P.bMhMesh`.
+  two arguments, without the leftover `MetaHumanBody` line that uses `P.bMhMesh`. In `tools/art_steps.json` keep the pack's inputs of creator-bodies and add
+  `tools/makehuman/mh_mouth.py`.
 - **Changed while packing:** `colonyview` fails on its time budget only when three of its five views are over it: another program can slow down one, our own fault slows down all.
