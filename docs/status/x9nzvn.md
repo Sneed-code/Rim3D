@@ -28,6 +28,8 @@ Design: `docs/design/harpies.md`, `docs/design/flight.md`.
   the food store (docs/design/egg-laying.md). The branch now sits on `claude/project-thread-4b78f7`. New: `EggLaying`, `EggPose`, `PawnEgg.cpp`,
   `ULooseSubsystem::DropItem`, save section `eggLaying`, events `EggStrain`/`EggLaid`, job `LayEgg`, art steps `eggs`, `eggs-prep`, `eggs-art`; a cook gets six
   simple meals out of one. Smoke `rest`, phase `rest_egg`. The strain and relief cues come from the voices' branch; silent until then.
+  All 3,451 sim tests ran: one failure, not ours (StoryTests.cpp:479, there before). `check_defs`, `uecheck` and the tool tests pass; not compiled in
+  Unreal. Film: `x9nzvn/harpy-egg-rough.mp4`.
   Look at first in Unreal: trousers off and on again without a hitch, the egg's fall, the squat of big and small bodies.
 - **Never compiled in Unreal; seen only in Blender pictures.** The scraps have not been through the whole garments step.
 - **Needs on the PC:** `assets/raw/harpy` (not in Git; `x9nzvn/harpy_pack.zip` in the project files, unpacked into `assets/raw/`), then the
