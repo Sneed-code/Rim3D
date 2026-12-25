@@ -96,6 +96,6 @@ Tests: `Tests/CustomsTests.cpp`. Bench: `./build/simrun --faction-raids N --raid
 
 ## The Cradle (sneed 2026-12-25)
 
-The callers kept asking for somebody to come and fetch them, and this is what they pictured. It comes with raids of 800 points and up, 600 seconds behind them, costs 360 of
+The callers kept asking for somebody to come and fetch them, and this is what they pictured. It comes with raids of 800 points and up, 600 seconds behind them, costs 200 of
 their points, and carries people off by itself: into its ribs and away at 6.2 m a second. Whoever it gets off the map goes to the door as if a raider had taken them.
 Everything else about it: [monsters.md](monsters.md) "The other three".

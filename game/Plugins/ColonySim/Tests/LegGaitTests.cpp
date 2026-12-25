@@ -554,3 +554,79 @@ TEST_CASE("Leg gait: a leg that may stretch further holds the ground longer") {
     CHECK(near.first < far.first);
     CHECK(near.second > far.second);
 }
+
+TEST_CASE("Leg gait: with room kept, feet of one side never land across one another, however hard it sets off, stops or turns") {
+    const auto ground = [](LegVec near, LegVec& out) {
+        out = {near.x, near.y, 0.0f};
+        return true;
+    };
+    // Three pairs close together under a long trunk. Returns the least a foot was ahead of the next one back, both standing.
+    const auto run = [&](float room) {
+        LegGaitRules rules = gaitFastRules();
+        CHECK(setLegRule(rules, "roomShare", room));
+        CHECK(setLegRule(rules, "reachFast", 0.6f));
+        std::vector<LegChain> legs;
+        for (int l = 0; l < 6; ++l) {
+            const float side = l % 2 == 0 ? 0.3f : -0.3f;
+            const float x = 0.5f - 0.5f * static_cast<float>(l / 2);
+            legs.push_back({{{x, side, 0.8f}, {x + 0.15f, side * 1.4f, 0.45f}, {x, side * 1.3f, 0.0f}}, side > 0.0f, l / 2});
+        }
+        LegGait gait;
+        gait.init(legs, rules);
+        gait.reset(gaitAt(0.0f, 0.0f, 0.0f), ground);
+        float least = 9.0f, x = 0.0f;
+        for (int i = 0; i < 480; ++i) {
+            x += (i / 60) % 2 == 0 ? 6.0f / 60.0f : 0.0f;  // a second at full pace, a second still
+            gait.step(1.0f / 60.0f, gaitAt(x, 0.0f, 0.0f), ground);
+            for (size_t l = 0; l + 2 < gait.count(); ++l) {
+                if (gait.foot(l).swing < 0.0f && gait.foot(l + 2).swing < 0.0f) {
+                    least = std::min(least, gait.foot(l).at.x - gait.foot(l + 2).at.x);
+                }
+            }
+        }
+        return least;
+    };
+    const float loose = run(0.0f);
+    const float kept = run(0.25f);
+    CHECK(kept > loose);
+    CHECK(kept > 0.0f);
+}
+
+TEST_CASE("Leg gait: a body that may not twist far over its feet steps round as it turns on the spot") {
+    const auto ground = [](LegVec near, LegVec& out) {
+        out = {near.x, near.y, 0.0f};
+        return true;
+    };
+    // Two legs under a gate, turning slowly to its left. Returns the most the body was turned past a planted foot, and the steps it took.
+    const auto run = [&](float twist) {
+        LegGaitRules rules = gaitFastRules();
+        CHECK(setLegRule(rules, "flatFoot", 1.0f));
+        CHECK(setLegRule(rules, "stretchMost", 1.0f));
+        CHECK(setLegRule(rules, "twistMost", twist));
+        std::vector<LegChain> legs;
+        for (const float side : {0.2f, -0.2f}) {
+            legs.push_back({{{0.0f, side, 0.9f}, {0.1f, side, 0.45f}, {0.0f, side, 0.0f}}, side > 0.0f, 0});
+        }
+        LegGait gait;
+        gait.init(legs, rules);
+        gait.reset(gaitAt(0.0f, 0.0f, 0.0f), ground);
+        std::pair<float, int> out{0.0f, 0};
+        for (int i = 0; i < 600; ++i) {
+            const LegFrame body = gaitAt(0.0f, 0.0f, static_cast<float>(i) * 0.3f / 60.0f);
+            gait.step(1.0f / 60.0f, body, ground);
+            for (size_t l = 0; l < gait.count(); ++l) {
+                const LegVec toes = gait.foot(l).ahead;
+                out.second += gait.foot(l).landed ? 1 : 0;
+                if (gait.foot(l).swing < 0.0f) {
+                    out.first = std::max(out.first, std::asin(std::clamp(toes.x * body.forward.y - toes.y * body.forward.x, -1.0f, 1.0f)));
+                }
+            }
+        }
+        return out;
+    };
+    const auto loose = run(0.6f);
+    const auto held = run(0.15f);
+    CHECK(held.first < loose.first * 0.75f);
+    CHECK(held.first < 0.25f);
+    CHECK(held.second > loose.second);
+}

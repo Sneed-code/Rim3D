@@ -10,7 +10,10 @@ jump of walls and stuff (and ran run on walls etc). melee attackers."
 - **Lying in wait** (`race.ambush`) and **packs** (`haunt.count`): [haunts.md](../design/haunts.md).
 - Art and sound tools: [monster-making.md](../design/monster-making.md) "Hard ones", [voices.md](../design/voices.md) "Things that have no throat".
 
-Built on `vkx5yl` (the Porch Light, the Cradle, the Undertow) and holds all of it. **Merge vkx5yl first or take this branch for both.**
+- All three were planned setting off, stopping hard, turning and striking (`film.py <who> <folder> plan`): the Clatter's feet no longer slide at a sprint, and the Tollgate turns in small
+  steps (`LegGait` rule `twistMost`), or its legs would go through its own doors. A paw still brushes a door by up to 5 cm as it lifts.
+
+Built on `vkx5yl` (to d66428de; the Porch Light, the Cradle, the Undertow) and holds all of it. **Merge vkx5yl first or take this branch for both.**
 
 **For the PC**: `kk0xs1/monsters-hard.tar.gz` from the project files into `Rim3D_Codex` (as `Clatter`, `WidowFig`, `Tollgate`, listed in `assets/pc_files.txt`), then the art steps `codex-models` and
 `animal-art`. Smokes: animals, load. **Never compiled in Unreal yet**; `uecheck.py` is clean.
