@@ -125,6 +125,8 @@ class Fingerprints(unittest.TestCase):
             (Path(codex) / "Mortar" / "Mortar.glb").write_bytes(b"glb")
             self.assertNotEqual(before, update.fingerprint(step, Path(repo)))
             self.assertEqual(update.command_line(step["run"][0], "", "blender")[-1], codex)
+            self.assertEqual(update.command_line(step["run"][0], "", "blender")[1:3], ["--python-exit-code", "1"])  # a crash is a fail
+            self.assertEqual(update.command_line({"blender": ["--python-exit-code", "3"]}, "", "blender"), ["blender", "--python-exit-code", "3"])
 
     def _codex(self):
         repo, codex = tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
