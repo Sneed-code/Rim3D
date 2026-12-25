@@ -163,7 +163,7 @@ TEST_SUITE("skin stretch table") {
         std::stringstream text;
         text << file.rdbuf();
         const std::string code = stretch::pointCode(text.str());
-        REQUIRE_FALSE(code.empty());
+        CHECK_FALSE(code.empty());
         CHECK(code.find("if (Row < 0.5f)") < code.find("struct FStretchSums"));
         CHECK(code.find("float3 StretchMove(") != std::string::npos);
         CHECK(code.find("ddx") == std::string::npos);
