@@ -28,7 +28,8 @@
     {
       "name": "stuff-textures",
       "what": "Download the wood, stone and metal textures",
-      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json"],
+      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/roofs/roof_shingles_color.jpg",
+                 "assets/textures/roofs/roof_shingles_normal.jpg", "assets/textures/roofs/roof_shingles_rough.jpg"],
       "needs": ["internet"],
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },

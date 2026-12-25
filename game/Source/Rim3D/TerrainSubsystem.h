@@ -91,7 +91,7 @@ struct FTerrainEdgeKind
  * Draws the sim's ground and plants (docs/design/terrain.md). One actor holds a mesh component per
  * 32 m chunk of the map: the ground (a vertex per cell corner, rock cells as solid blocks, mined
  * rock as rough stone) and, in a second section, the roofs (the mountain's thick roof over mined-out
- * rock, the thin roof over built rooms). Plants are instanced meshes, one component per chunk and
+ * rock; ULevelsSubsystem draws the roofs of built rooms). Plants are instanced meshes, one component per chunk and
  * plant kind, read straight from `sim.plants()`.
  *
  * Mining a cell rebuilds that chunk (and a neighbour if the cell is on the edge); the sim's
@@ -193,7 +193,7 @@ private:
 	struct FChunk
 	{
 		UProceduralMeshComponent* Mesh = nullptr;
-		/** The chunk's roofs (thin and mountain): hidden in the overseer view unless roofs are shown (the \ key), but its
+		/** The chunk's mountain roofs: hidden in the overseer view unless roofs are shown (the \ key), but its
 		 *  shadow and its shade on the light stay (sneed 2026-12-06: "lighting, shading etc is still seen"). */
 		UProceduralMeshComponent* RoofMesh = nullptr;
 		/** Plant instances by plant kind (an index into PlantVisuals); null until the chunk has one. */
@@ -292,12 +292,12 @@ private:
 	FRockScatter Rocks;
 	void LoadRockScatter(const FString& LookPath);
 	bool IsCosmeticKind(int32 Kind) const { return (Cover.Count > 0 && Kind >= Cover.First && Kind < Cover.First + Cover.Count) || (Rocks.Count > 0 && Kind >= Rocks.First && Kind < Rocks.First + Rocks.Count); }
-	/** One byte per map cell: 1 where a thin roof is drawn (the snapshot's roofCells). */
+	/** One byte per map cell: 1 under a room's roof (the snapshot's roofCells): no wild plants drawn. */
 	TArray<uint8> ThinRoof;
 	TArray<int32> ThinRoofCells;
 	uint64 LastRoofChanges = 0;
-	/** The rooms whose roof is left off while roofs are shown: where the selected pawns stand (0 for none). */
-	uint64 LastRoofHideSignature = 0;
+	/** The glass houses seen (they are not under a roof here). */
+	uint64 LastRoofGlassChanges = ~0ULL;
 	int32 ChunksX = 0;
 	int32 ChunksY = 0;
 	int32 BuiltGeneration = -1;

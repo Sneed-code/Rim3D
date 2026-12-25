@@ -5,15 +5,18 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
 - **Holds:** `ekemkj` b6274219 (the colony view's frame rate: every panel in the game's one window; smoke `colonyview`), `lsm3rl` ea4dfc01 (god mode: growing zones stand
   full grown at once), `xchp0h` 4f702779 (the person's own face and skin on the MetaHuman mesh), `xwjtwz` 57a22234f (no
   more white tree trunks), `ufutwf` e6b984c84 (shutter doors as one piece, light in the premade buildings, plants out of floors), `7nctnj` cf52336e (build menu, roads crash, premade
-  buildings lock onto a damaged one), `816wfz` b760149a (gunfire lights up the dark). Each has its own note here.
-- **Still to come:** roofs and seeing inside, big animals.
-- **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders fights`.
+  buildings lock onto a damaged one), `816wfz` b760149a (gunfire lights up the dark), `0q341w` 114817dad
+  (roofs that close, seeing every floor). Each has its own note here.
+- **Still to come:** big animals.
+- **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders fights levels buildings walls holes bigbase`.
 - **`xwjtwz` fails any smoke with a map** where a plant or rock stands without its colour picture. Checked against the files on the PC, 12-25: every plant and tree material made
   by `placeholder-art` and `tree-art` has its picture under the name the check looks for. A line "plant drawn plain" goes to that thread.
-- **Art steps, long:** creator-bodies (38 to 55 minutes), makehuman-bodies.
+- **Art steps, long:** creator-bodies (38 to 55 minutes), makehuman-bodies, stuff-textures, surface-materials.
 - **Merging it into bodies and later packs:** `SmokeTestCreator.cpp` (`CreatorApply`) clashes: keep the pack's side, `MetaHumanHead` always 0.0f, `CreatorSkinMaterial` with
   two arguments, without the leftover `MetaHumanBody` line that uses `P.bMhMesh`. In `tools/art_steps.json` keep the pack's inputs of creator-bodies and add
   `tools/makehuman/mh_mouth.py`.
 - **Changed while packing:** `colonyview` fails on its time budget only when three of its five views are over it: another program can slow down one, our own fault slows down all.
 - **`ufutwf` clashes with every later pack** (2 files in progress up to 14 in world): traps in its note, a finished merge into world in project files `ufutwf/merge-into-world/`.
 - **Joined by hand, `7nctnj` with `ekemkj`:** the place a held building locks onto is looked for only when it moves or twice a second; it would have been every frame. `hud` got `MaxPhaseStep`.
+- **`0q341w` clashes with later packs:** `git merge --no-commit`, then project files `0q341w/merge/resolve.py` in the checkout's root, then uecheck.
+- No frame uses up more than half a second of any smoke's phase (as in progress).

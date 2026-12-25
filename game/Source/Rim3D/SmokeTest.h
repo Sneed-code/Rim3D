@@ -235,9 +235,10 @@ private:
 	int32 PhaseIndex = -1;
 	float PhaseTime = 0.0f;
 	/** The most phase time one frame may use up (s); 0 = all of it. A frame can freeze for seconds while the PC loads art
-	 *  or builds shaders: without this it swallows a phase of 1 to 3 s whole, before anything was drawn in it. Set by the
-	 *  tests with such short phases; they step the sim themselves, so nothing in them counts real seconds. */
-	float MaxPhaseStep = 0.0f;
+	 *  or builds shaders: without this it swallows a phase whole, before anything was drawn in it (a 9 s frame in the 10 s
+	 *  of a mech's blows, 2026-12-25). Half a second for every test, which no slow PC's ordinary frame reaches; tests with
+	 *  phases of 1 to 3 s set 0.1: they step the sim themselves, so nothing in them counts real seconds. */
+	float MaxPhaseStep = 0.5f;
 	double ReadyWaitStart = 0.0;
 	bool bPhaseReady = false;
 	bool bScreenshotTaken = false;
