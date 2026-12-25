@@ -831,7 +831,7 @@ UStaticMesh* UBuildingSubsystem::LayItem(const colony::ThingView& View, TArray<F
 	Out.Reset();
 	const FDefLook* DefLook = LookOfDef(View.def);
 	const int32 LookId = DefLook && DefLook->bItem && View.storeOn == colony::kNoEntity ? GetLook(View.def, colony::DefId()) : -1;
-	if (LookId < 0 || !Looks[LookId].Fixed || !BuiltSim)
+	if (LookId < 0 || !Looks[LookId].Fixed || !BuiltSimIsShown())
 	{
 		return nullptr;
 	}

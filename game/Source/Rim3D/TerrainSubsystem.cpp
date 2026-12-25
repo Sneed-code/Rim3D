@@ -2334,7 +2334,7 @@ void UTerrainSubsystem::UpdateGroundDetail()
 {
 	const APlayerController* Player = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	const APlayerCameraManager* Camera = Player ? Player->PlayerCameraManager.Get() : nullptr;
-	if (!Camera || !BuiltSim)
+	if (!Camera || !BuiltSimIsShown())
 	{
 		return;
 	}

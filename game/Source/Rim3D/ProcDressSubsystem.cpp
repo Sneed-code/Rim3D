@@ -251,7 +251,7 @@ void UProcDressSubsystem::LoadPlantModels(const colony::ProcDress& Dress)
 int32 UProcDressSubsystem::PlantPiece(const colony::ProcPiece& Piece, FTransform& Out) const
 {
 	const UTerrainSubsystem* Ground = Terrain.Get();
-	if (!Ground || !BuiltSim || MeshOfModel.IsEmpty() || Piece.draw == 0)
+	if (!Ground || !Bridge.IsValid() || Bridge->GetSim() != BuiltSim || BuiltSim == nullptr || MeshOfModel.IsEmpty() || Piece.draw == 0)
 	{
 		return -1;
 	}
