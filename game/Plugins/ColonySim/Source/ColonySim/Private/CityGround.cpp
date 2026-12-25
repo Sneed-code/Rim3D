@@ -344,7 +344,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     }
     district::Links links;
     if (site != nullptr) {
-        links = district::planLinks(in, how, cityGroundAsk(rules, *site, map.width(), in));
+        links = district::planLinks(in, how, cityGroundAsk(rules, *site, map.width(), in), book);
         district::addLinks(in, links);
     }
     district::Output city = district::build(in, how, seed);

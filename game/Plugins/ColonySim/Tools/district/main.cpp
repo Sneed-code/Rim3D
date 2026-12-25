@@ -46,6 +46,7 @@ int main(int argc, char** argv) {
     std::string scene;
     double reach = 0.0;
     LinkAsk ask;
+    PieceBook book;
     bool walls = false;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
@@ -65,6 +66,10 @@ int main(int argc, char** argv) {
         } else if (a == "--districts") {  // after --scene
             if (!load(v, text) || !readDistricts(text, rules)) {
                 std::fprintf(stderr, "%s lacks the scene's character, or a building it names\n", v);
+                return 1;
+            }
+            const std::string path = v;  // the pieces' measured sizes lie beside it
+            if (!load(path.substr(0, path.find_last_of("/\\") + 1) + "district_pieces.json", text) || !readPieceBook(text, book)) {
                 return 1;
             }
         } else if (a == "--walls") {
@@ -111,7 +116,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "need --tile and --out\n");
         return 1;
     }
-    const Links links = planLinks(in, rules, ask);
+    const Links links = planLinks(in, rules, ask, book);
     addLinks(in, links);
     Output o = walls ? wallSheet(seed) : build(in, rules, seed);
     if (!scene.empty()) {

@@ -30,7 +30,10 @@ A new district: a plan with `scene.py`, a character in the list, a line in CityR
 - **Roads** run in from the edge to the nearest good street: 14 m for a highway, 9 m for others. Where a street already leaves at that place nothing is added. In the Drowned
   Coast, which has only boardwalks, the highway goes right through on a causeway with walls, lamps and cars.
 - **Railways** go over the city on a viaduct, 9 m up, higher where a raised road or the monorail is in the way (at most 4 % steep). Of about 150 smooth bows the
-  one is taken that costs the fewest buildings; towers of 60 storeys always stay. Two lines over one side share their way in and part at a switch.
+  one is taken that costs the fewest buildings: round every tower of 60 storeys, and rather not through a place with a hall or a great machine on it. Two lines over one side share their way in and part at a switch.
+- **Nothing stands in a train's way.** What a piece measures (`district_pieces.json`, carried in `Links::sizes`) decides: whatever would reach into the room a train takes is left out,
+  whichever rule put it there; houses past the map's edge keep clear for 40 m more. A tower goes too if the line leaves the map right at its foot, so keep crossings off towers.
+- Towers one can walk up to keep their foot on their own plot and are slimmer for it (`spireScale`); those seen only from afar stay broad.
 - Plots under it become open ground, trees and lamps that would reach it go, and `underRail` puts stalls, cafés, planters, benches and scooters under it.
 - Its piers are solid; nothing else of it is on the ground. `railTrack` lays bridge pieces on those same piers. The station in Harbourside keeps its own line.
 - Unreal adds the very links the sim made (`CityGround::links`) before it builds the scene.

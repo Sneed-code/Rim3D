@@ -220,14 +220,21 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
     }
 }
 
-void dressSquare(const Plot& plot, const std::string& kind, const Rules& rules, Output& out, std::uint64_t seed, int& order) {
+void dressSquare(const Plot& plot, const std::string& kind, const Input& in, const Rules& rules, Output& out, std::uint64_t seed, int& order) {
     Rng rng(seedFor(seed, plot.id + ".square"));
     const Frame f(plot.x, plot.y, plot.yaw);
     Emit e(out, f);
     const double hw = plot.w * 0.5;
     const double hd = plot.d * 0.5;
     out.ribbons.push_back({"commons", static_cast<float>(plot.d), order++, {f.at(-hw, 0.0), f.at(hw, 0.0)}});
-    const bool great = kind == "commons";
+    Plot hall;  // the market hall's own ground; it is left out where a railway passes
+    const Vec2 middle = f.at(0.0, hd - 10.0);
+    hall.x = middle.x;
+    hall.y = middle.y;
+    hall.yaw = plot.yaw;
+    hall.w = 52.0;
+    hall.d = 20.0;
+    const bool great = kind == "commons" && !underRailway(in, hall);
     double back = hd;  // the free ground ends here
     if (great) {
         e.piece("DX_MarketHall", 0.0, hd - 16.0, 0.0, rng, 0.0).lit = 1.0f;
@@ -254,8 +261,8 @@ void dressSquare(const Plot& plot, const std::string& kind, const Rules& rules, 
         const bool seat = chance(rng, 0.7);
         e.piece(seat ? "CC_Tub0" : "CC_Tub1", x, y, 0.03, rng, turn);
         if (seat) {
-            const Vec2 in{std::sin(turn / kDeg) * 0.95, -std::cos(turn / kDeg) * 0.95};
-            e.person("sit", x + in.x, y + in.y, 0.03, turn, rng);
+            const Vec2 inner{std::sin(turn / kDeg) * 0.95, -std::cos(turn / kDeg) * 0.95};
+            e.person("sit", x + inner.x, y + inner.y, 0.03, turn, rng);
         }
     };
     int n = 0;

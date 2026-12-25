@@ -441,7 +441,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
                 if (const auto rule = rules.character.grounds.find(kind); rule != rules.character.grounds.end()) {
                     dressGround(p, rule->second, in, rules, out, seed, order);
                 } else {
-                    dressSquare(p, kind, rules, out, seed, order);
+                    dressSquare(p, kind, in, rules, out, seed, order);
                 }
             }
         }
@@ -468,8 +468,8 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         Emit e(out, Frame(p.x, p.y, p.yaw));
         if (p.storeys >= 60) {
             const double h = rules.spireStorey * p.storeys;
-            const double r = std::clamp(h / 380.0, 0.45, 1.08);
-            e.piece("DX_Tower" + std::to_string(p.storeys >= 135 ? 0 : 1 + spire++ % 3), 0, 0, 0, rng, 360.0 * rng.unit(), r, r, h / 380.0).lit = 1.0f;
+            const double r = spireScale(p, rules);
+            e.piece("DX_Tower" + std::to_string(p.storeys >= 135 ? 0 : 1 + spire++ % 3), 0, 0, 0, rng, 360.0 * rng.unit(), r, r, std::min(h / 380.0, 2.0 * r)).lit = 1.0f;
         } else if (const int storeys = std::min(p.storeys, packer.sightCap(p.x, p.y)); storeys > 4) {
             farPlot(p, storeys, rules, out, seed);
         }

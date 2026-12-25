@@ -388,3 +388,58 @@ TEST_CASE("the districts by the sea have water") {
         }
     }
 }
+
+TEST_CASE("nothing a district builds stands in the way of a railway's trains, wherever it comes in and goes out") {
+    PieceBook book;
+    ESTATE_NEED(readPieceBook(estateText("/city/district_pieces.json"), book))
+    const colony::CityRules city = colony::CityRules::read(estateDefs());
+    // From, to, and where on those sides. Before the rule the first went through the market hall, the second through a tower.
+    const std::vector<LinkAsk::Line> ways{{0, 4, 0.3, 0.3}, {2, 6, 0.7, 0.6}, {4, 6, 0.5, 0.5}, {2, 6, 0.41, 0.47}, {0, 2, 0.6, 0.8}};
+    for (const colony::CityRules::District& d : city.districts) {
+        CAPTURE(d.scene);
+        for (std::size_t n = 0; n < ways.size(); ++n) {
+            CAPTURE(n);
+            Input in;
+            Rules rules;
+            std::uint64_t seed = 0;
+            ESTATE_NEED(readScene(estateText("/city/scenes/" + d.scene + ".json"), in, rules, seed) && readDistricts(estateText("/city/districts.json"), rules))
+            LinkAsk ask;
+            ask.size = city.mapSize;
+            ask.rails.push_back(ways[n]);
+            const Links links = planLinks(in, rules, ask, book);
+            ESTATE_NEED(links.lines.size() == 1)
+            addLinks(in, links);
+            const Output out = build(in, rules, seed);
+            std::set<std::string> hit;
+            for (const auto& [mesh, list] : out.pieces) {
+                const auto found = book.find(mesh.substr(0, mesh.find('@')));
+                if (found == book.end()) {
+                    continue;
+                }
+                const float(&box)[6] = found->second.box;
+                for (const Instance& i : list) {
+                    const double low = static_cast<double>(i.z + box[2] * i.sz);
+                    const double high = static_cast<double>(i.z + box[5] * i.sz);
+                    const double c = std::cos(static_cast<double>(i.yaw) / 57.29577951308232);
+                    const double s = std::sin(static_cast<double>(i.yaw) / 57.29577951308232);
+                    const Links::Line& line = links.lines.front();
+                    for (std::size_t k = 0; k < line.points.size(); ++k) {
+                        const double dx = line.points[k].x - static_cast<double>(i.x);
+                        const double dy = line.points[k].y - static_cast<double>(i.y);
+                        const double x = dx * c + dy * s;
+                        const double y = dy * c - dx * s;
+                        const double room = 2.2;  // half a carriage and a hand's breadth
+                        if (high > line.z[k] - 1.0 && low < line.z[k] + 5.0 && x > static_cast<double>(box[0] * i.sx) - room && x < static_cast<double>(box[3] * i.sx) + room &&
+                            y > static_cast<double>(box[1] * i.sy) - room && y < static_cast<double>(box[4] * i.sy) + room) {
+                            hit.insert(mesh);
+                        }
+                    }
+                }
+            }
+            for (const std::string& mesh : hit) {
+                CAPTURE(mesh);
+                CHECK(hit.empty());
+            }
+        }
+    }
+}
