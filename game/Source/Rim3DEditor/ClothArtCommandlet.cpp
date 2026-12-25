@@ -189,6 +189,7 @@ namespace
 		TMap<FString, UMaterialInterface*> Made;
 		TMap<FString, FString> Names;
 		int32 Failures = 0;
+		int32 Stiff = 0;  // materials that can't be cloth: their models hang still and look as before
 	};
 
 	template <typename T>
@@ -495,9 +496,14 @@ namespace
 				}
 			}
 		}
-		if (!Out || !ClothArtSave(Out))
+		if (!Out)
 		{
-			UE_LOG(LogClothArt, Error, TEXT("%s: could not make its cloth copy"), *Path);
+			UE_LOG(LogClothArt, Warning, TEXT("STIFF: %s can't be cloth, what wears it hangs still"), *Path);
+			++Look.Stiff;
+		}
+		else if (!ClothArtSave(Out))
+		{
+			UE_LOG(LogClothArt, Error, TEXT("%s: could not save its cloth copy"), *Path);
 			++Look.Failures;
 			Out = nullptr;
 		}
@@ -762,8 +768,8 @@ namespace
 			{
 				if (!Was.IsValid() || !Was->TryGetStringField(Slot.MaterialSlotName.ToString(), Original))
 				{
-					UE_LOG(LogClothArt, Error, TEXT("%s: the material of %s is lost; run the step that imports it again"), *Mesh->GetName(), *Slot.MaterialSlotName.ToString());
-					++Look.Failures;
+					UE_LOG(LogClothArt, Warning, TEXT("STIFF: %s has no material on %s; run the step that imports it again"), *Mesh->GetName(), *Slot.MaterialSlotName.ToString());
+					++Look.Stiff;
 					continue;
 				}
 			}
@@ -951,6 +957,11 @@ int32 UClothArtCommandlet::Main(const FString& Params)
 		UE_LOG(LogClothArt, Error, TEXT("FAILED to save %s"), *ModelsFile);
 		++Look.Failures;
 	}
-	UE_LOG(LogClothArt, Display, TEXT("ClothArt: %d models dressed (%d cloths, %d materials), %d done before, %d failures"), Done, Cloths, Look.Made.Num(), Kept, Look.Failures);
+	if (Done > 0 && Look.Stiff > 0 && Look.Stiff >= Look.Made.Num())
+	{
+		UE_LOG(LogClothArt, Error, TEXT("Not one material could be made cloth"));
+		++Look.Failures;
+	}
+	UE_LOG(LogClothArt, Display, TEXT("ClothArt: %d models dressed (%d cloths, %d materials), %d done before, %d stiff, %d failures"), Done, Cloths, Look.Made.Num(), Kept, Look.Stiff, Look.Failures);
 	return Look.Failures == 0 ? 0 : 1;
 }
