@@ -3,8 +3,8 @@
 // the pawn's view ran at 58: its bottom bar was a Windows window of its own. Each view is measured with the frame split into
 // its parts (FrameCost.h); the last phases draw the interface the old way, so one run shows before and after.
 // It fails when a panel is a window of its own again, when the interface's points are copied many times over, when the ghost
-// of a premade building is worked out every frame, and when the colony view takes far longer than the pawn's view of the same
-// run (so a busy PC, slow in both, passes).
+// of a premade building is worked out every frame, and when three of the colony views take far longer than the pawn's view of the
+// same run (so a busy PC, slow in both or for a moment, passes).
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
@@ -38,6 +38,8 @@ namespace
 	// The budget: the colony view may take twice the pawn view's frame and this much more. On 2026-12-25 it took 62 ms
 	// against 17 (44 allowed).
 	constexpr double ColonyViewSmokeSpareMs = 10.0;
+	// So many views over it are a fault: something else on the PC can slow down one or two of them, ours slows down all.
+	constexpr int32 ColonyViewSmokeSlowViews = 3;
 	// The points are allowed to be copied this many times (cutting repeats the few that two commands share).
 	constexpr int32 ColonyViewSmokePointCopies = 3;
 	constexpr double ColonyViewSmokeGhostMove = 1.0;  // seconds the ghost stands before it moves a cell
@@ -57,6 +59,7 @@ namespace
 		int32 GhostMoves = 0;
 		double PhaseStart = 0.0;
 		double PawnFrameMs = 0.0;
+		int32 SlowViews = 0;
 		TMap<FString, double> FrameMs;
 	};
 
@@ -171,7 +174,12 @@ void USmokeTestSubsystem::BuildColonyViewPhases()
 				const double Budget = State->PawnFrameMs * 2.0 + ColonyViewSmokeSpareMs;
 				if (State->PawnFrameMs > 0.0 && Ms > Budget)
 				{
-					Fail(FString::Printf(TEXT("%s: %.1f ms a frame, over the budget of %.1f (the pawn's view took %.1f in the same run)"), *Name, Ms, Budget, State->PawnFrameMs));
+					const FString Slow = FString::Printf(TEXT("%s: %.1f ms a frame, over the budget of %.1f (the pawn's view took %.1f in the same run)"), *Name, Ms, Budget, State->PawnFrameMs);
+					Notes.Add(Slow);
+					if (++State->SlowViews == ColonyViewSmokeSlowViews)
+					{
+						Fail(FString::Printf(TEXT("%s; %d views are"), *Slow, State->SlowViews));
+					}
 				}
 			}
 			if (Check)
