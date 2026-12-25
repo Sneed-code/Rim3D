@@ -44,6 +44,7 @@
 #include "SimSubsystem.h"
 #include "SteadyClockPlan.h"
 #include "TerrainDraw.h"
+#include "TerrainSubsystem.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Map.h"
@@ -1714,6 +1715,14 @@ void USmokeTestSubsystem::FinishPhase()
 	if (Phases[PhaseIndex].Verify)
 	{
 		Phases[PhaseIndex].Verify();
+	}
+	// Whatever a test is about: no plant or rock may stand there without its picture (white trees, sneed 2026-12-25).
+	if (const UTerrainSubsystem* Ground = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr)
+	{
+		for (const FString& Plain : Ground->GetStats().PlainPlants)
+		{
+			Fail(TEXT("plant drawn plain, without its picture: ") + Plain);
+		}
 	}
 	TArray<float> Frame, Game, Render, Gpu;
 	for (const FFrameSample& S : Samples)
