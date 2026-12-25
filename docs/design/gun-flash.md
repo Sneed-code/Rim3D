@@ -19,7 +19,7 @@ Nothing else makes a muzzle light.
 
 | What | Rule |
 | --- | --- |
-| Size | from the round: damage x speed, a little more for its stopping power; an explosive shell's from its blast. Machine pistol about 20 cm, rifle 30, shotgun 47, sniper 60, uranium slug 88. `visual.muzzleFlashCm` on the gun overrides it |
+| Size | from the round: damage x speed, a little more for its stopping power; an explosive shell's from its blast. Machine pistol about 20 cm, assault rifle 31, bolt-action 45, shotgun 47, sniper 60, uranium slug 88. `visual.muzzleFlashCm` on the gun overrides it |
 | Powder | tongues of burning gas out of the barrel (`M_BlastPlume`), more to the sides the bigger the gun, a hot ball, a thin wisp of smoke; warm light |
 | Energy | a burst in the weapon's colour: charge, pulse, plasma and magnet blue, lasers green (ours) or red (theirs), hot beams orange |
 | Suppressed | `visual.suppressed: true` on a gun: a third of the size, 6% of the light (no gun has one yet) |

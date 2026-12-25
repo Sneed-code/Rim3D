@@ -54,7 +54,8 @@ GunFlashLook gunFlashOf(const DefDatabase& defs, DefId gun, bool friendly) {
     float cm = kRifleFlashCm;
     if (round != nullptr) {
         const float damage = static_cast<float>(round->number("projectile.damageAmountBase"));
-        const float speed = static_cast<float>(round->number("projectile.speed"));  // metres a step; damage and speed as tuned (x0.5, x3)
+        // Metres a step (damage and speed as tuned, x0.5 and x3); a beam's near instant speed counts as a fast bullet's.
+        const float speed = std::min(static_cast<float>(round->number("projectile.speed")), 12.0f);
         const float punch = static_cast<float>(round->number("projectile.stoppingPower"));
         if (round->has("explosion")) {
             cm = std::clamp(34.0f + 12.0f * static_cast<float>(round->number("explosion.radius", 1.0)), 40.0f, 120.0f);

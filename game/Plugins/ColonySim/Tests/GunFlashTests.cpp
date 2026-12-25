@@ -47,7 +47,7 @@ TEST_CASE("Every gun in the game has a flash that fits it; bows and thrown spear
         }
         ++guns;
         const GunFlashLook look = gunFlashOf(flashDefs(), id, true);
-        MESSAGE(def.defName() << " kind " << static_cast<int>(look.kind) << " cm " << look.sizeCm << " light " << look.light);
+        INFO(def.defName());
         const bool quiet = def.has("throw") || def.text("hold.style") == "Hold_Bow";
         CHECK((look.kind == FlashKind::None) == quiet);
         if (!quiet) {

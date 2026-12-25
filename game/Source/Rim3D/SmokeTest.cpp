@@ -420,10 +420,6 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildLandersPhases();
 	}
-	else if (TestName == TEXT("gunflash"))
-	{
-		BuildGunFlashPhases();
-	}
 	else if (TestName == TEXT("allies"))
 	{
 		BuildAlliesPhases();
@@ -435,6 +431,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("outland"))
 	{
 		BuildOutlandPhases();
+	}
+	else if (TestName == TEXT("gunflash"))
+	{
+		BuildGunFlashPhases();
 	}
 	else if (TestName == TEXT("perf"))
 	{
