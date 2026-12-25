@@ -10,6 +10,7 @@ On top of 1d5facab0. Built in the cloud, **no PR until the line is clear, never 
   a faction's `brings` may be a list, a `lamp` on a creature, sounds timed to a movement for any bone, `LegGait` rules `stretchMost` and `roomShare`.
 - Sounds: 94 files, 24 cues, all from free recordings ([voices.md](../design/voices.md)), in Git.
 
+Film with the game's sounds: project files `vkx5yl/three-monsters.mp4`.
 **Before the PC test**: unpack `vkx5yl/monsters.tar.gz` (project files) into `Rim3D_Codex`, then art steps codex-models and animal-art (both exist already).
 Smokes: animals, melee, gore, thrown bodies if there is one by then. No new smoke.
 **Look at first in Unreal**: the Porch Light's lamp going out as it strikes and coming back; hands of all three on the ground at full speed and when they stop hard;

@@ -58,7 +58,7 @@ class Shot:
 
 SHOTS = {
     "PorchLight": {
-        "knock": Shot(4.3, (0, 0, -78), [(0, (0, 0), 0, -78)], [(0.0, "Idle"), (0.7, "Call"), (3.7, "Idle")], (-2.9, -7.0, 1.5), (0.45, -0.6, 1.95), 27, lit=[(0, 1), (3.95, 0.3), (4.02, 1), (4.10, 0)], cries=[(0.05, "Idle")], man=(1.7, -1.9, 150)),
+        "knock": Shot(4.3, (0, 0, -78), [(0, (0, 0), 0, -78)], [(0.0, "Idle"), (0.7, "Call"), (3.7, "Idle")], (-2.9, -7.0, 1.5), (0.45, -0.6, 1.95), 27, lit=[(0, 1), (3.95, 0.3), (4.02, 1), (4.10, 0)], cries=[(0.05, "Idle")], man=(1.7, -1.9, 150), lift=1.25),
         "run": Shot(4.9, (0, 7.5, -90), [(0, (0, 7.5), 0, -90), (0.15, (-0.2, -1.2), 7, None), (1.65, (-0.2, -1.2), 0, -100)], [(0.0, None), (1.42, "Attack"), (2.25, "AttackL"), (3.0, "Roar")], (-2.6, -8.3, 1.45), (-0.15, -0.6, 2.35), 23,
                     lit=[(0, 0), (3.12, 0.4), (3.40, 0.12), (4.72, 0.4)], cries=[(1.42, "Effort"), (2.27, "Effort")], lift=1.4),
     },
@@ -289,24 +289,12 @@ def shoot(who, folder, name, frames, out, size=SIZE, samples=SAMPLES):
 
 def cut(out, folders):
     """The pictures one after another, with the sounds the game plays at those moments."""
+    import glob
     import soundfile as sf
     from PIL import Image
     root = os.path.join(HERE, "../..")
-    cues = {}
-
-    def files(d):
-        if isinstance(d, dict):
-            if "def" in d and "files" in d or "defName" in d:
-                cues[d.get("defName") or d["def"]] = d
-            for v in d.values():
-                files(v)
-        elif isinstance(d, list):
-            for v in d:
-                files(v)
-    files(json.load(open(root + "/data/defs/SoundCues/Monsters.json")))
     imports = {i["model"]: i for i in json.load(open(root + "/assets/animal_art.json"))["imports"]}
     rate, lines, events, at = 48000, [], [], 0.0
-    import glob
     for who, folder in folders:
         art = imports["PartyCradle" if who == "Cradle" else who]
         for name, s in SHOTS[who].items():
@@ -329,7 +317,7 @@ def cut(out, folders):
             at += count * EACH / FPS
     track, turn = np.zeros((int((at + 0.2) * rate), 2), np.float32), {}
     for t, cue, loud in events:
-        takes = sorted(glob.glob(f"{root}/game/Content/Rim3D/Sounds/cues/{cue}_*.wav")) or sorted(glob.glob(f"{root}/game/Content/Rim3D/Sounds/cues/{cue}*.wav"))
+        takes = sorted(glob.glob(f"{root}/game/Content/Rim3D/Sounds/cues/{cue}/*.wav"))
         assert takes, cue
         turn[cue] = turn.get(cue, -1) + 1
         d, sr = sf.read(takes[turn[cue] % len(takes)], dtype="float32", always_2d=True)
