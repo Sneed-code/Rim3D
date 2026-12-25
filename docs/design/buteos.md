@@ -11,3 +11,8 @@ her own feet, ears, face and clothes. Everything about the wings is [harpies.md]
 - **Her feet land like a person's** ([serpentrix.md](serpentrix.md) "Landing").
 - **Looks**: `HarpyArt.h` marks each slider and colour with the part it belongs to (`EHarpyPart`), so the creator shows a Buteos no leg,
   talon or ear settings. Colourings are buzzards' (`ButeosRandomLook`): brown, rusty tail, dark, pale, grey.
+
+## Wounds
+
+By the rules of every race ([body-health.md](body-health.md), Grown parts): nothing of its own. Hurt feathered wings show gaps and broken feathers until they mend, and a lost one ends
+flying for good ([flight.md](flight.md), "A hurt wing").

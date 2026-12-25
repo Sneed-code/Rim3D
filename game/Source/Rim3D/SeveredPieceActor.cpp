@@ -1765,6 +1765,7 @@ void ASimPawnActor::ThrowTornWing(uint16 Bit)
 	bWingWhole = true;
 	PoseHarpyWings();
 	const FVector Joint = HarpyWings->GetBoneLocation(bLeft ? TEXT("wing_01_l") : TEXT("wing_01_r"), EBoneSpaces::WorldSpace);
+	SetWingsHurt(1.0f, 1.0f);  // (the wing thrown lies in its own space, where neither side is left or right: the next frame puts the other back)
 	AGoreGibActor* Wing = GoreTearWing(GetWorld(), *HarpyWings, *Skin, bLeft, GetBodyScale(), GetSkinColour(), static_cast<int32>(entt::to_integral(Thing)) * 17 + Bit);
 	bWingWhole = false;
 	PoseHarpyWings();

@@ -353,6 +353,8 @@ public:
     bool wingsWhole(Entity pawn) const;
     // Hit points of its two wings together.
     float wingHitPoints(Entity pawn) const;
+    // How hurt one wing is (0 the left, 1 the right), 0 whole to 1 broken or gone. For drawing.
+    float wingHurt(Entity pawn, int side) const;
     void hashWings(Entity pawn, StateHasher& h) const;
     bool takesCorpseHits(Entity pawn) const;
     // Takes off the piece body part `part` is on, as dismemberment would (the head for a part of the head; an arm or a

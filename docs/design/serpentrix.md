@@ -53,6 +53,11 @@ foot a sixth of a second after the first, while the knees give a little and come
 `SerpentrixBody`: a harpy's on skin instead of feathers, so a little faster, turning tighter, gliding less far and tiring sooner. No
 `talons`, so no grabs and no kicks ([buteos.md](buteos.md)).
 
+## Wounds
+
+By the rules of every race ([body-health.md](body-health.md), Grown parts): nothing of its own. Hurt leather wings show holes and rips until they mend, and a lost one ends
+flying for good ([flight.md](flight.md), "A hurt wing").
+
 ## Not yet
 
 What they are good and bad at, towns or raids of their own, and names for their peoples.

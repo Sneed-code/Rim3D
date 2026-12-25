@@ -47,6 +47,20 @@ and then: seldom while they are folded, over half the time while they are spread
 RimWorld has no wings to lose, so these numbers are ours. On screen: `ASimPawnActor::ThrowTornWing` throws the real wing, cut from the drawn one
 (`GoreTearWing`), and the wing left on the skeleton folds away into the shoulder (`FPawnFlightNode::bLost`).
 
+## A hurt wing (2026-12-25, with the Serpentrix and the Buteos)
+
+A wing shows how hurt it is, on every winged race, and closes again as it mends. The sim sends each wing's hurt with the pawn (`PawnView::wingHurt`, 0 to
+100); `ASimPawnActor::SetWingsHurt` hands it and a number of the pawn's own to the wing's material; `WingWoundShader.h` does the rest per pixel. Nothing
+is painted, stored or spawned, so it costs nothing for a whole wing and next to nothing for a hurt one.
+
+- **Leather**: bullet holes with short splits and long rips that run along the fingers, as skin does; now and then one right out through the free edge.
+  You see through them. Raw wet rim, blood soaked in round it, less light through the skin there. Where thick scales lie on a bone it is a gash, not a hole.
+- **Feathers**: gaps from where the blow went in back through the edge, each feather broken at its own length; others gone, broken off or bloody at the root.
+- **Arm**: blood in patches, more the more it is hurt.
+- A torn-off wing on the ground is drawn at its worst. Feathers fly only off feathered wings.
+
+A new kind of wing needs only `HarpyArtHurt` and one of these shapes in its own material.
+
 ## Attacks
 
 | Attack | What happens |

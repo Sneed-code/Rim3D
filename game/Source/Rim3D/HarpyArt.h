@@ -50,6 +50,10 @@ inline constexpr int32 HarpyWingSpotsIndex = 10;
 inline constexpr int32 HarpyWingFadeIndex = 11;
 inline constexpr int32 HarpyWingGlossIndex = 13;
 inline constexpr int32 HarpyWingRaggedIndex = 14;
+/** How hurt the wings are (0 whole to 1 broken: WingWoundShader.h), on the mesh's sides of x above and below 0, and the pawn's own
+ *  number, so no two tear alike. */
+inline constexpr int32 HarpyWingHurtIndex = 15;  // + 1 the other side
+inline constexpr int32 HarpyWingHurtSeedIndex = 17;
 
 /** Where the wings sit on one body: at rest, in its component space (cm), and how far each of the body's sliders moves the
  *  back there at full. Measured from the body's own morphs by the art step, so a changed slider moves the wings too. */

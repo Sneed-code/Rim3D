@@ -410,6 +410,28 @@ void ASimPawnActor::PoseHarpyWings()
 	HarpyWings->MarkRenderDynamicDataDirty();
 }
 
+void ASimPawnActor::SetWingsHurt(float Left, float Right)
+{
+	const USkeletalMesh* Mesh = HarpyWings ? HarpyWings->GetSkeletalMeshAsset() : nullptr;
+	const int32 Bone = Mesh ? Mesh->GetRefSkeleton().FindBoneIndex(TEXT("wing_02_l")) : INDEX_NONE;
+	if (Bone == INDEX_NONE)
+	{
+		return;
+	}
+	const bool bLeftUp = FAnimationRuntime::GetComponentSpaceTransformRefPose(Mesh->GetRefSkeleton(), Bone).GetLocation().X > 0.0;
+	const float Up = bLeftUp ? Left : Right;
+	const float Down = bLeftUp ? Right : Left;
+	const TArray<float>& Now = HarpyWings->GetCustomPrimitiveData().Data;
+	const auto Was = [&Now](int32 Index) { return Now.IsValidIndex(Index) ? Now[Index] : 0.0f; };
+	if (FMath::IsNearlyEqual(Was(HarpyWingHurtIndex), Up, 0.004f) && FMath::IsNearlyEqual(Was(HarpyWingHurtIndex + 1), Down, 0.004f))
+	{
+		return;
+	}
+	HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingHurtIndex, Up);
+	HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingHurtIndex + 1, Down);
+	HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingHurtSeedIndex, static_cast<float>(static_cast<uint32>(entt::to_integral(Thing)) % 97u) + 1.0f);
+}
+
 void ASimPawnActor::SeatHarpyWings()
 {
 	const USkeletalMesh* BodyMesh = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
@@ -583,6 +605,7 @@ void ASimPawnActor::UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool
 	{
 		return;
 	}
+	SetWingsHurt(0.01f * Now.wingHurt[0], 0.01f * Now.wingHurt[1]);
 	// An artificial leg replaces the bird's as it does anyone's.
 	for (int32 Side = 0; Side < HarpyLegs.Num(); ++Side)
 	{

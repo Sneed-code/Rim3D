@@ -6359,6 +6359,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.downedAwake = health_->downedAwake(entity);
             view.crawling = health->downed && health->crawls;
             view.severed = health->missing.empty() && !reg.all_of<Wings>(entity) ? uint16_t{0} : health_->severed(entity);
+            if (reg.all_of<Wings>(entity)) {
+                for (int side = 0; side < 2; ++side) {
+                    view.wingHurt[side] = static_cast<uint8_t>(std::lround(health_->wingHurt(entity, side) * 100.0f));
+                }
+            }
             if (!health->added.empty()) {
                 for (int slot = 0; slot < kLimbSlots; ++slot) {
                     float share = 1.0f;

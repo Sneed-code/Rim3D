@@ -2489,6 +2489,21 @@ float HealthSystem::wingHitPoints(Entity pawn) const {
     return sum;
 }
 
+float HealthSystem::wingHurt(Entity pawn, int side) const {
+    const entt::registry& reg = things_.registry();
+    const Wings* wings = reg.valid(pawn) ? reg.try_get<Wings>(pawn) : nullptr;
+    if (wings == nullptr || side < 0 || side > 1) {
+        return 0.0f;
+    }
+    if (wings->lost[side]) {
+        return 1.0f;
+    }
+    const Health* health = reg.try_get<Health>(pawn);
+    const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
+    const float factor = kind != nullptr && health != nullptr ? healthHpFactor(*model_, model_->bodies[static_cast<size_t>(kind->body)], *health) : 1.0f;
+    return std::clamp(wings->hurt[side] / std::max(1.0f, model_->wingHitPoints * factor), 0.0f, 1.0f);
+}
+
 void HealthSystem::hashWings(Entity pawn, StateHasher& h) const {
     if (const Wings* wings = things_.registry().try_get<Wings>(pawn)) {
         h.add(wings->hurt[0]);
