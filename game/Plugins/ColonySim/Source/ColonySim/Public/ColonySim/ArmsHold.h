@@ -27,7 +27,8 @@ struct ArmsHold {
     PoseVec joint(int bone) const;            // where a joint of the one carried is
 };
 
-// `share`: 0 lying on the ground before the carrier's feet (`ground`: how high that is), 1 held. `time`: seconds of any clock, for
+// `share`: 0 lying on the ground before the carrier's feet (`ground`: how high that is), 1 held; up to kHoldTouch the carrier
+// only goes down on its knees for them. `time`: seconds of any clock, for
 // the little a hanging leg and head move. `limp`: 1 for one who is out cold, 0 for one who holds on.
 COLONY_API void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& held, float share, float ground, float time, float limp,
                          ArmsHold& out);

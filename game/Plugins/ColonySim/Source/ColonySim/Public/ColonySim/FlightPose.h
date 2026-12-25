@@ -130,6 +130,9 @@ struct FlightSwing {
     float sees = 0.0f;                       // ...and 0 to 1 how much they do, instead of where it flies
 };
 
+// The share of taking somebody up at which the hands are under them (FlightPoseIn::holds, armsHold).
+inline constexpr float kHoldTouch = 0.26f;
+
 // How big a body is: against the rig, and how thick against one of its size.
 struct HoldBody {
     float size = 1.0f;

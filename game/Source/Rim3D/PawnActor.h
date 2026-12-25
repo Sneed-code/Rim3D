@@ -352,6 +352,8 @@ public:
 	}
 	float GetBodyGirth() const { return BodyGirth.Get(bHasLooks ? Looks.Weight : 0.0f); }
 	const FHarpyLook& GetHarpy() const { return Harpy; }
+	/** How big this body is for being held in somebody's arms, or holding somebody (colony::armsHold). */
+	colony::HoldBody GetHoldBody() const;
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
 	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
 	/** An animal kin (docs/design/kin.md, PawnKin.cpp): the animal's head, paws, coat, ears and tail on this pawn's own body.

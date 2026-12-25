@@ -19,8 +19,12 @@ constexpr float kHoldThigh = 0.070f;
 constexpr float kHoldArm = 0.042f;
 constexpr float kHoldGap = 0.012f;
 
+constexpr float kHoldHangs = 0.165f;   // metres from the shoulders down to what lies on the forearms
+constexpr float kHoldUnder = 0.215f;   // and how far ahead of them the wrists are
+constexpr float kHoldSlides = 0.10f;
 constexpr float kHoldHeadUp = 0.42f;   // radians the head's end is higher than the hips
 constexpr float kHoldTurned = 0.30f;   // and the front turned in, towards whoever carries
+constexpr float kHoldLegsOut = 0.26f;  // the thighs go straight across, not on towards whoever carries
 constexpr float kHoldBeside = 0.62f;   // metres ahead of the feet they lie before they are taken up
 
 size_t holdAt(PoseBone bone) { return static_cast<size_t>(bone); }
@@ -80,7 +84,7 @@ void armsReach(int side, const PoseVec& at, const PoseVec& wrist, const PoseVec&
 }
 
 void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& held, float share, float ground, float time, float limp, ArmsHold& out) {
-    const float up = poseClamp(share, 0.0f, 1.0f);
+    const float up = poseClamp((share - kHoldTouch) / (1.0f - kHoldTouch), 0.0f, 1.0f);
     const float size = held.size / std::max(0.2f, carrier.size);
     out.size = size;
     const float deep = kHoldDeep * held.girth * size;
@@ -120,7 +124,7 @@ void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& h
         const float way = side == 0 ? 1.0f : -1.0f;
         const size_t leg = side == 0 ? 10 : 18;
         // The nearer knee a little higher; the shins hang and swing.
-        local[leg] = poseY(way * poseMix(0.02f, -0.03f, bent)) * poseX(poseMix(0.0f, -1.02f + 0.05f * way, bent));
+        local[leg] = poseZ(kHoldLegsOut * bent) * poseY(way * poseMix(0.02f, -0.03f, bent)) * poseX(poseMix(0.0f, -1.02f + 0.05f * way, bent));
         local[leg + 1] = poseX(poseMix(0.08f, 1.52f - 0.06f * way + (0.4f + 0.6f * limp) * sway, bent));
         local[leg + 2] = poseX(poseMix(0.35f, 0.42f, bent));
         local[leg + 3] = poseX(0.12f);
@@ -128,7 +132,8 @@ void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& h
         const size_t arm = side == 0 ? 7 : 15;
         const PoseVec restUpper = FlightPoser::jointAtRest(static_cast<int>(arm) + 1) - FlightPoser::jointAtRest(static_cast<int>(arm));
         const PoseVec restFore = FlightPoser::jointAtRest(static_cast<int>(arm) + 2) - FlightPoser::jointAtRest(static_cast<int>(arm) + 1);
-        const PoseVec upperLies{way * 0.20f, -0.30f - 0.05f * way, -0.93f};
+        // The arm next to the chest that carries lies over the belly, or it would be squeezed between the two.
+        const PoseVec upperLies = side == 0 ? PoseVec{0.16f, -0.36f, -0.92f} : PoseVec{0.22f, -0.55f, -0.81f};
         const PoseVec foreLies{way * -0.72f, -0.40f - 0.10f * way, 0.10f + 0.22f * way};
         const PoseVec upperFlat{way * 0.30f, 0.0f, -0.95f};
         const PoseVec foreFlat{way * 0.12f, -0.12f, -0.98f};
@@ -145,20 +150,24 @@ void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& h
 
     // ---- Where: the ribs just clear of the chest, the back on the forearms ----
     const PoseVec ribs = chest.at + chest.turn.turn(PoseVec{0.0f, -0.020f - 0.105f * carrier.girth, 0.075f});
-    PoseVec want = ribs + away * (wide + kHoldGap + 0.015f) + left * (0.075f * size) + under * (0.075f - 0.30f * deep);
+    PoseVec want = ribs + away * (wide + 0.027f + 0.045f * std::max(0.0f, lean) + 0.05f * std::max(0.0f, carrier.girth - 1.0f)) + left * (0.075f * size) + under * 0.05f;
     // The middle of whom is held, from their pelvis: between the hips and the chest.
     out.hips = PoseVec{};
     const PoseVec middle = (out.joint(static_cast<int>(PoseBone::Spine3)) + out.hips) * 0.5f;
-    const PoseVec heldHips = want - middle;
+    PoseVec heldHips = want - middle;
+    // As high as the forearms are with the upper arms hanging: the underside of the back lies on them.
+    const PoseVec shoulders = chest.at + chest.turn.turn(PoseVec{0.0f, -0.010f, 0.210f});
+    const PoseVec backAt = heldHips + out.joint(static_cast<int>(PoseBone::Spine3)) + out.bone[3].turn(PoseVec{0.0f, 0.0f, 0.10f}) * size;
+    heldHips = heldHips + under * (kHoldHangs - deep - poseDot(backAt - shoulders, under));
     // On the ground: before the feet, on their back.
     const PoseVec straight = poseUnit(PoseVec{ahead.x, ahead.y, 0.0f});
-    const PoseVec lies = PoseVec{chest.at.x, chest.at.y, 0.0f} + straight * std::max(0.15f, kHoldBeside - 0.10f) - middle;
+    const PoseVec lies = PoseVec{chest.at.x, chest.at.y, 0.0f} + straight * (kHoldBeside - 0.10f + 0.8f * std::max(0.0f, wide - kHoldWide)) - middle;
     const PoseVec lying{lies.x, lies.y, ground + deep + 0.01f};
     const float rises = poseEase(up, 0.0f, 1.0f);
     out.hips = lying + (heldHips - lying) * rises;
     out.hips.z = poseMix(lying.z, heldHips.z, up * up * (3.0f - 2.0f * up));
 
-    // ---- The hands: one under the shoulder blades to the far ribs, one under the thighs by the knees ----
+    // ---- The hands: the forearms lie under them, the hands come out on the far side. One under the shoulder blades to the far ribs, one under the thighs by the knees ----
     const PoseVec blades = out.joint(static_cast<int>(PoseBone::Spine3)) + out.bone[3].turn(PoseVec{0.0f, 0.0f, 0.10f}) * size;
     const PoseVec knees = (out.joint(static_cast<int>(PoseBone::CalfL)) + out.joint(static_cast<int>(PoseBone::CalfR))) * 0.5f;
     const PoseVec hipsAt = (out.joint(static_cast<int>(PoseBone::ThighL)) + out.joint(static_cast<int>(PoseBone::ThighR))) * 0.5f;
@@ -166,10 +175,17 @@ void armsHold(const HoldChest& chest, const HoldBody& carrier, const HoldBody& h
     // Square to the back and to the thighs, the side the arms are on.
     const PoseVec belowBack = poseUnit(out.bone[3].turn(PoseVec{0.0f, 1.0f, 0.0f}) + under * 0.35f);
     const PoseVec belowLegs = poseUnit(under - thighs * poseDot(under, thighs));
-    out.wrist[0] = blades + belowBack * (deep + kHoldArm + kHoldGap) + away * (0.45f * wide);
-    out.wrist[1] = knees - thighs * (0.13f * size) + belowLegs * (thigh + kHoldArm + kHoldGap) + away * (0.45f * wide);
-    out.elbow[0] = poseUnit(left * 0.55f - ahead * 0.15f + under * 0.85f);
-    out.elbow[1] = poseUnit(left * -0.80f - ahead * 0.10f + under * 0.65f);
+    out.wrist[0] = blades + belowBack * (deep + kHoldArm + kHoldGap) ;
+    out.wrist[1] = knees - thighs * (size * (0.135f + 0.06f * std::max(0.0f, held.girth - 1.0f)) + 0.04f * std::max(0.0f, carrier.girth - 1.0f)) + belowLegs * (thigh + kHoldArm + kHoldGap);
+    // As far under them as the forearms go with the elbows at the sides; the hands and fingers reach the rest.
+    const PoseVec carries = shoulders + (out.hips - heldHips);
+    // While they are taken up or laid down the hands come in from the near edge.
+    const float slides = kHoldSlides * poseEase(1.0f - up, 0.0f, 0.55f);
+    for (PoseVec& wrist : out.wrist) {
+        wrist = wrist + away * (kHoldUnder - slides - poseDot(wrist - carries, away));
+    }
+    out.elbow[0] = poseUnit(left * 0.25f - ahead * 0.70f + under * 0.75f);
+    out.elbow[1] = poseUnit(left * -0.25f - ahead * 0.70f + under * 0.75f);
 }
 
 }  // namespace colony

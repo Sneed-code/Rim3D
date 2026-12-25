@@ -317,6 +317,7 @@ constexpr float kSoftLean = 0.157f;
 constexpr float kSoftBehind = 1.45f;
 constexpr float kSoftRoot = 0.48f;
 constexpr float kSoftTip = 1.12f;
+constexpr float kSkinOverTail = 0.18f;  // radians over level the inner hind edge of a leather wing keeps with a tail under it
 // The stroke goes further up than down, so that the feathers clear her arms, her legs and what she holds.
 constexpr float kSoftHigh = 0.24f;
 // Where each of the arm's three parts is on the way out to the tip.
@@ -573,7 +574,7 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     // Somebody in its arms: it goes down on its knees for them, and flies more upright with them against its chest.
     const float holds = poseClamp(in.holds, 0.0f, 1.0f);
     const float hugs = poseEase(holds, 0.0f, 0.30f);
-    const float stoops = holds > 0.0f ? 1.0f - poseEase(holds, 0.12f, 1.0f) : 0.0f;
+    const float stoops = poseEase(holds, 0.0f, kHoldTouch + 0.04f) * (1.0f - poseEase(holds, kHoldTouch, 1.0f));
 
     // The beat: down in a little over half of it, up in the rest with the hand drawn in.
     const float b = in.beat - std::floor(in.beat);
@@ -651,6 +652,7 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         }
     }
 
+    const float tailed = poseClamp(in.tail, 0.0f, 1.0f);
     // ---- The legs: trailing, hanging, reaching for the ground, or kicking as somebody really did ----
     std::array<float, 2> pitched{};  // how far each heel is over its toes
     for (int side = 0; side < 2; ++side) {
@@ -667,10 +669,10 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             const float hipLoose = poseMix(-0.34f + 0.13f * way, -0.27f + 0.05f * way, prone) + 0.09f * soft.behind(1.9f + later).push() + 0.035f * drift(0.9f, 1.3f * way);
             const float kneeLoose = poseMix(0.92f - 0.16f * way, 0.32f + 0.06f * way, prone) + 0.10f * soft.behind(2.8f + later).push() + 0.05f * drift(0.7f, 2.0f + way);
             const float ankleLoose = poseMix(0.55f, 0.82f, prone) + 0.12f * soft.behind(3.6f + later).push() + 0.05f * drift(1.1f, 0.6f * way);
-            hip = poseMix(hip, hipLoose + in.swing.legs - 0.24f * in.tail * prone, loose);  // the tail lies over them
+            hip = poseMix(hip, hipLoose + in.swing.legs - tailed * (0.24f * prone + 0.25f * poseEase(in.pitch, 0.80f, 1.25f)), loose);  // the tail lies over and between them
             knee = poseMix(knee, kneeLoose - 0.4f * in.swing.legs, loose);
             ankle = poseMix(ankle, ankleLoose, loose);
-            wide = poseMix(wide, 0.045f + 0.03f * (1.0f - prone) + 0.012f * drift(0.6f, way), loose);
+            wide = poseMix(wide, 0.045f + 0.03f * (1.0f - prone) + 0.09f * tailed * prone + 0.012f * drift(0.6f, way), loose);
         }
         const auto toward = [&](float h, float k, float a, float w, float t) {
             hip = poseMix(hip, h, t);
@@ -684,7 +686,7 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             const float ahead = 1.0f - grounded;
             toward(poseMix(-0.40f, -0.95f, ahead) + 0.09f * way * ahead, poseMix(0.72f, 0.58f, ahead), poseMix(0.0f, 0.12f, ahead), 0.07f, landing);
             toward(-0.04f, 0.08f, 0.0f, 0.03f, swing.stand);
-            toward(-0.88f - 0.04f * way, 1.38f, 0.0f, 0.08f, swing.touch);
+            toward(-0.88f - 0.04f * way, 1.38f, 0.0f, 0.08f + 0.06f * tailed, swing.touch);
             hip -= 0.30f * std::fabs(swing.knocked);
             knee += 0.55f * std::fabs(swing.knocked) + poseClamp(-2.0f * swing.bob, -0.1f, 0.25f) * carries;
         } else {
@@ -950,6 +952,16 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         const float folded = (1.0f - poseEase(in.spread, 0.02f, swing.on ? poseMix(0.34f, 0.90f, grounded) : 0.34f)) * (1.0f - strike);
         WingPose& made = out.wing[static_cast<size_t>(side)];
         wingBones(folded > 0.0f ? wingMix(s, leather ? kLeatherFolded : kWingFolded, folded) : s, made);
+        if (tailed > 0.0f && folded < 1.0f) {
+            // The skin next to the body stays over the tail: its hind edge never dips to where the tail comes out.
+            const PoseVec rib = back.turn(made.at[3 + kWingGuides] - made.at[3]);
+            const float dips = kSkinOverTail - in.slope - std::atan2(rib.z, std::max(0.05f, rib.y));
+            const float lifts = 0.5f * (dips + std::sqrt(dips * dips + 0.02f)) * tailed * (1.0f - folded);
+            const PoseTurn over = poseX(poseClamp(lifts, 0.0f, 0.9f));
+            made.at[3 + kWingGuides] = made.at[3] + over.turn(made.at[3 + kWingGuides] - made.at[3]);
+            made.turn[3] = over * made.turn[3];
+            made.turn[3 + kWingGuides] = over * made.turn[3 + kWingGuides];
+        }
         const float parted = in.tail * std::max(folded, 1.0f - poseEase(in.lift, 0.3f, 1.2f));
         if (parted > 0.0f) {
             // Folded, and as they open off the ground, the two are a hand further apart, with the tail coming out between them.
@@ -1305,6 +1317,7 @@ constexpr float kTailSwimHz = 0.42f;       // the wave's beat gliding...
 constexpr float kTailSwimMore = 0.30f;     // ...and what full strength adds
 constexpr float kTailWave = 0.80f;         // radians the wave is behind from one part to the next (of seven)
 constexpr float kTailSwim = 0.19f;         // radians it swings out at the root, and three times that at the tip
+constexpr float kTailStands = -1.40f;  // radians its root hangs on one who stands
 constexpr float kTailRudder = 0.55f;       // of the bank, how far the tail lies into the turn
 constexpr float kTailCounter = 0.55f;      // radians it is thrown the other way for each radian a second it rolls
 constexpr float kTailHeave = 0.27f;        // radians it is lifted and dropped by the beat
@@ -1404,6 +1417,7 @@ void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links,
     }
     bank_ = in.bank;
     height_ = in.lift;
+    const float stands = 1.0f - poseEase(in.lift, 0.02f, 0.45f);
     const float pulled = poseClamp(rises_ - heaved_, -4.0f, 4.0f);
     TailWings wings;
     tailWings(in, pose, wings);
@@ -1433,6 +1447,8 @@ void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links,
         // her as she leans back, its end curled up clear of the ground.
         lift += 0.45f * in.swing.crouch * (0.4f + along) - 0.30f * in.swing.thrust * along + 0.40f * in.swing.touch * (0.3f + along);
         lift = poseMix(lift, -1.15f + 1.35f * along * along, 0.85f * landing);
+        // Once down it hangs from the root on: the wings fold over it there, and must find it out of their way already.
+        lift = poseMix(lift, kTailStands + 0.9f * along * along * along, stands);
         const float sideAim = swim + rudder + counter + kTailPass * sideOff;
         const float upAim = lift + kTailPass * upOff;
         if (!started_) {
@@ -1524,7 +1540,9 @@ FlightPoseIn flightPoseIn(const ThingView& view) {
 
 FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, float t) {
     const FlightPoseIn b = flightPoseIn(now);
-    if (!before.flying.on || !now.flying.on) {
+    // On its feet too, with somebody half way up into its arms.
+    const auto shown = [](const ThingView::Flying& fly) { return fly.on || (fly.arms && fly.prey != kNoEntity); };
+    if (!shown(before.flying) || !shown(now.flying)) {
         return b;
     }
     const FlightPoseIn a = flightPoseIn(before);

@@ -448,15 +448,31 @@ bool ASimPawnActor::GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const
 	return true;
 }
 
+colony::HoldBody ASimPawnActor::GetHoldBody() const
+{
+	colony::HoldBody Out;
+	const USkeletalMeshComponent* Mesh = MakeHumanMesh ? MakeHumanMesh.Get() : Body.Get();
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	const int32 Pelvis = Asset ? Asset->GetRefSkeleton().FindBoneIndex(TEXT("pelvis")) : INDEX_NONE;
+	const double RigHips = 100.0 * static_cast<double>(colony::FlightPoser::jointAtRest(0).z);
+	const double Hips = Pelvis != INDEX_NONE ? FAnimationRuntime::GetComponentSpaceTransformRefPose(Asset->GetRefSkeleton(), Pelvis).GetLocation().Z : RigHips;
+	Out.size = GetBodyScale() * static_cast<float>(FMath::Clamp(Hips / FMath::Max(1.0, RigHips), 0.5, 2.0));
+	// -1 thin, 1 heavy, 3 giant and obese; what is worn over it adds a little.
+	Out.girth = FMath::Clamp(1.0f + 0.2f * GetBodyGirth(), 0.8f, 1.6f);
+	return Out;
+}
+
 bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime)
 {
-	const bool bFlies = Now.flying.on && !bRagdoll && !Now.dead;
+	const int32 Style = GPawnSoftFlight.GetValueOnGameThread();
+	const bool bFluid = Style >= 2;
+	// On its feet too while it takes somebody up into its arms or lays them down (docs/design/flight.md "In its arms").
+	const bool bGathers = bFluid && !Now.flying.on && Now.flying.arms && Now.flying.prey != colony::kNoEntity && !Now.downed;
+	const bool bFlies = (Now.flying.on || bGathers) && !bRagdoll && !Now.dead;
 	if (!bFlies && FlightWeight <= 0.0f)
 	{
 		return false;
 	}
-	const int32 Style = GPawnSoftFlight.GetValueOnGameThread();
-	const bool bFluid = Style >= 2;
 	const float Target = bFlies ? 1.0f : 0.0f;
 	// The fluid flight comes down with a landing of its own, which has the body until it is over or the pawn does something else.
 	const bool bUp = !bRagdoll && !Now.dead && !Now.downed && Now.posture == colony::PawnPosture::Stand;
@@ -494,6 +510,16 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		In.toes = Harpy.HasBirdLegs() ? Harpy.Toes : 0.0f;
 		In.human = Harpy.bOn && !Harpy.bBirdLegs;
 		In.wings = Harpy.bLeather ? colony::WingKind::Leather : colony::WingKind::Feather;
+		In.tail = Anim && Anim->GetTailBones() > 0 ? 1.0f : 0.0f;
+		In.spread = bGathers ? 0.0f : In.spread;
+		if (In.holds > 0.0f)
+		{
+			// Arms round them as wide as the two bodies are.
+			const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+			const ASimPawnActor* Prey = Pawns ? Pawns->FindPawn(Now.flying.prey) : nullptr;
+			In.self = GetHoldBody();
+			In.held = Prey ? Prey->GetHoldBody() : colony::HoldBody{};
+		}
 		FlightBeat = FlightClock < 0.0 ? In.beat : colony::softBeat(FlightBeat, In.flap, Since);
 		FlightClock = Clock;
 		if (bFluid)
@@ -535,6 +561,7 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		In.toes = FlightLast.toes;
 		In.human = FlightLast.human;
 		In.wings = FlightLast.wings;
+		In.tail = FlightLast.tail;
 		Ground(In);
 		FlightFlow.follow(In, Since);
 		Poser->pose(In, FlightPose);

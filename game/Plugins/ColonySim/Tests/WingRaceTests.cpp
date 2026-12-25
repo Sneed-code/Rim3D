@@ -1,14 +1,18 @@
 // The Serpentrix and the Buteos (docs/design/serpentrix.md, buteos.md): wings of skin and wings of feathers on people with
 // ordinary feet, how those feet come down, and a tail that flies along.
+#include "ColonySim/Apparel.h"
+#include "ColonySim/ArmsHold.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Genes.h"
+#include "ColonySim/Glide.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/RestPose.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 
@@ -79,7 +83,7 @@ FlightPoseIn wingRaceShown(float t, WingKind wings) {
     in.beat = std::fmod(t * 2.4f, 1.0f);
     in.pitch = 1.2f - 1.1f * over(4.0f, 7.0f);
     in.slope = t > 5.0f ? -0.5f : 0.0f;
-    in.bank = t > 1.0f && t < 3.0f ? 0.6f : 0.0f;
+    in.bank = 0.6f * over(1.0f, 1.5f) * (1.0f - over(2.7f, 3.2f));
     if (t >= 9.0f) {
         in = FlightPoseIn{};
         in.phase = FlightPhase::Ground;
@@ -87,7 +91,68 @@ FlightPoseIn wingRaceShown(float t, WingKind wings) {
     }
     in.human = true;
     in.wings = wings;
+    in.tail = wings == WingKind::Leather ? 1.0f : 0.0f;
     return in;
+}
+
+// Two bodies as rounded limbs: enough of them to say whether one goes through the other.
+struct WingRaceLimb {
+    PoseVec a;
+    PoseVec b;
+    float thick = 0.0f;
+};
+
+PoseVec wingRaceMix(const PoseVec& a, const PoseVec& b, float t) { return PoseVec{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t}; }
+
+float wingRaceGap(const WingRaceLimb& a, const WingRaceLimb& b) {
+    float least = 9.0f;
+    for (int i = 0; i <= 10; ++i) {
+        const PoseVec p = wingRaceMix(a.a, a.b, static_cast<float>(i) * 0.1f);
+        for (int k = 0; k <= 10; ++k) {
+            least = std::min(least, wingRaceFar(p, wingRaceMix(b.a, b.b, static_cast<float>(k) * 0.1f)));
+        }
+    }
+    return least - a.thick - b.thick;
+}
+
+using WingRaceJoints = std::array<PoseVec, kPoseBones>;
+
+WingRaceJoints wingRaceJoints(const std::array<PoseTurn, kPoseBones>& bone, const PoseVec& hips, float size) {
+    WingRaceJoints at{};
+    at[0] = hips;
+    for (int i = 1; i < kPoseBones; ++i) {
+        const int parent = poseBoneParent(i);
+        const PoseVec here = FlightPoser::jointAtRest(i);
+        const PoseVec there = FlightPoser::jointAtRest(parent);
+        const PoseVec step = bone[static_cast<size_t>(parent)].turn(PoseVec{here.x - there.x, here.y - there.y, here.z - there.z});
+        const PoseVec& from = at[static_cast<size_t>(parent)];
+        at[static_cast<size_t>(i)] = PoseVec{from.x + step.x * size, from.y + step.y * size, from.z + step.z * size};
+    }
+    return at;
+}
+
+std::vector<WingRaceLimb> wingRaceBody(const WingRaceJoints& at, const std::array<PoseTurn, kPoseBones>& bone, const HoldBody& body) {
+    std::vector<WingRaceLimb> limbs;
+    const float thick = body.size * body.girth;
+    for (const float way : {-0.07f, 0.07f}) {
+        const PoseVec low = bone[0].turn(PoseVec{way * thick, 0.0f, 0.0f});
+        const PoseVec high = bone[3].turn(PoseVec{way * thick, 0.0f, 0.0f});
+        const PoseVec top = bone[3].turn(PoseVec{way * thick, -0.01f * body.size, 0.16f * body.size});
+        const PoseVec hips{at[0].x + low.x, at[0].y + low.y, at[0].z + low.z};
+        const PoseVec ribs{at[3].x + high.x, at[3].y + high.y, at[3].z + high.z};
+        limbs.push_back({hips, ribs, 0.10f * thick});
+        limbs.push_back({ribs, PoseVec{at[3].x + top.x, at[3].y + top.y, at[3].z + top.z}, 0.10f * thick});
+    }
+    const auto limb = [&](size_t a, size_t b, float round) { limbs.push_back({at[a], at[b], round * thick}); };
+    for (const size_t leg : {size_t{10}, size_t{18}}) {
+        limb(leg, leg + 1, 0.065f);
+        limb(leg + 1, leg + 2, 0.045f);
+    }
+    for (const size_t arm : {size_t{7}, size_t{15}}) {
+        limb(arm, arm + 1, 0.042f);
+        limb(arm + 1, arm + 2, 0.034f);
+    }
+    return limbs;
 }
 
 }  // namespace
@@ -413,4 +478,174 @@ TEST_CASE("wing races: in the air the tail streams behind, sways without end, st
     CHECK(std::fabs(turning / static_cast<float>(turns)) > 0.05f);
     CHECK(jump < 0.15f);
     CHECK(before[3].z < -0.3f);
+}
+
+TEST_CASE("wing races: the tail hangs low, clear of the whole wingbeat, the legs and the ground, in turns, take-off and landing") {
+    const DefDatabase defs;
+    const FlightPoser poser(defs);
+    constexpr float kFrame = 1.0f / 60.0f;
+    constexpr int kLinks = 7;
+    float wings = 9.0f;
+    float legs = 9.0f;
+    float ground = 9.0f;
+    float low = 0.0f;
+    int flown = 0;
+    for (const bool hop : {false, true}) {
+        FlightFlow flow;
+        flow.start(7u);
+        FlightTail tail;
+        tail.start();
+        for (int i = 0; i < 12 * 60; ++i) {
+            const float t = static_cast<float>(i) * kFrame;
+            FlightPoseIn in = wingRaceShown(t, WingKind::Leather);
+            if (hop && t < 2.5f) {
+                // Stands, then leaps and climbs.
+                in.bank = in.slope = 0.0f;
+                in.phase = t < 1.0f ? FlightPhase::Ground : FlightPhase::TakeOff;
+                in.seconds = t < 1.0f ? t + 5.0f : t - 1.0f;
+                in.lift = t < 1.3f ? 0.0f : 6.0f * (t - 1.3f) * (t - 1.3f);
+                in.pitch = 0.1f;
+                in.flap = t < 1.0f ? 0.0f : 1.0f;
+                in.slope = t < 1.3f ? 0.0f : 0.8f;
+            }
+            flow.follow(in, kFrame);
+            FlightPose pose;
+            poser.pose(in, pose);
+            flow.settle(in, pose, kFrame);
+            tail.step(in, pose, kLinks, kFrame);
+            const WingRaceJoints at = wingRaceJoints(pose.bone, pose.hips, 1.0f);
+            PoseVec joint = FlightTail::root(pose);
+            float gone = 0.0f;
+            float whole = 0.0f;
+            for (int k = 0; k < kLinks; ++k) {
+                whole += FlightTail::linkLength(k, kLinks);
+            }
+            for (int k = 0; k < kLinks; ++k) {
+                const float reach = FlightTail::linkLength(k, kLinks);
+                const PoseVec& way = tail.way(k);
+                const PoseVec next{joint.x + way.x * reach, joint.y + way.y * reach, joint.z + way.z * reach};
+                const WingRaceLimb part{joint, next, FlightTail::thickness((gone + 0.5f * reach) / whole)};
+                if (k > 0) {
+                    for (const size_t leg : {size_t{10}, size_t{18}}) {
+                        legs = std::min(legs, wingRaceGap(part, {at[leg], at[leg + 1], 0.055f}));
+                        legs = std::min(legs, wingRaceGap(part, {at[leg + 1], at[leg + 2], 0.04f}));
+                    }
+                    for (int side = 0; side < 2; ++side) {
+                        const WingPose& wing = pose.wing[static_cast<size_t>(side)];
+                        const auto seat = [&](size_t bone) {
+                            const PoseVec& p = wing.at[bone];
+                            const PoseVec out = pose.bone[3].turn(PoseVec{(side == 0 ? 1.0f : -1.0f) * (p.x + 0.055f), p.y + 0.105f, p.z + 0.115f});
+                            return PoseVec{at[3].x + out.x, at[3].y + out.y, at[3].z + out.z};
+                        };
+                        for (size_t g = 0; g < 8; ++g) {
+                            wings = std::min(wings, wingRaceGap(part, {seat(3 + g), seat(11 + g), 0.0f}));
+                        }
+                    }
+                }
+                ground = std::min(ground, next.z + in.lift);
+                joint = next;
+                gone += reach;
+            }
+            if (t > 3.2f && t < 5.0f) {
+                low += joint.z - pose.hips.z;
+                ++flown;
+            }
+        }
+    }
+    MESSAGE("the tail keeps ", wings, " m off the wings, ", legs, " off the legs, ", ground, " off the ground; in flight its tip is ", low / static_cast<float>(flown), " under the hips");
+    CHECK(wings > 0.0f);
+    CHECK(legs > 0.0f);
+    CHECK(ground > 0.0f);
+    CHECK(low / static_cast<float>(flown) < -0.35f);
+}
+
+TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is small and whoever is huge, from the ground up and down again") {
+    const DefDatabase defs;
+    const FlightPoser poser(defs);
+    constexpr float kFrame = 1.0f / 60.0f;
+    const std::array<std::array<HoldBody, 2>, 6> pairs{{{{{1.0f, 1.0f}, {1.0f, 1.0f}}},
+                                                        {{{0.82f, 1.0f}, {1.25f, 1.4f}}},
+                                                        {{{0.82f, 0.8f}, {0.82f, 1.0f}}},
+                                                        {{{1.2f, 1.3f}, {0.82f, 0.8f}}},
+                                                        {{{1.2f, 1.4f}, {1.25f, 1.4f}}},
+                                                        {{{1.0f, 1.3f}, {1.0f, 1.3f}}}}};
+    for (const auto& pair : pairs) {
+        FlightFlow flow;
+        flow.start(3u);
+        float least = 9.0f;
+        float misses = 0.0f;
+        float jump = 0.0f;
+        WingRaceJoints before{};
+        for (int i = 0; i < 9 * 60; ++i) {
+            const float t = static_cast<float>(i) * kFrame;
+            const auto over = [t](float from, float to) {
+                const float u = std::clamp((t - from) / (to - from), 0.0f, 1.0f);
+                return u * u * (3.0f - 2.0f * u);
+            };
+            FlightPoseIn in;
+            in.human = true;
+            in.wings = WingKind::Leather;
+            in.self = pair[0];
+            in.held = pair[1];
+            in.holds = t < 7.4f ? std::max(0.001f, over(0.4f, 1.4f)) : std::max(0.001f, 1.0f - over(7.4f, 8.6f));
+            if (t < 1.6f || t >= 7.0f) {
+                in.phase = FlightPhase::Ground;
+                in.seconds = t < 1.6f ? 9.0f + t : t - 7.0f;
+                in.lift = in.spread = 0.0f;
+                in.pitch = 0.1f;
+            } else if (t < 5.0f) {
+                in.phase = t < 2.8f ? FlightPhase::TakeOff : FlightPhase::Fly;
+                in.seconds = t - 1.6f;
+                in.lift = 4.0f * over(1.9f, 4.6f);
+                in.flap = 1.0f;
+                in.slope = 0.6f * (1.0f - over(3.2f, 4.4f));
+                in.pitch = 0.1f + 0.7f * over(2.2f, 4.2f);
+                in.bank = 0.35f * std::sin((t - 1.6f) * 2.0f) * over(2.6f, 3.4f);
+            } else {
+                in.phase = FlightPhase::Land;
+                in.seconds = t - 5.0f;
+                in.lift = 4.0f * (1.0f - over(5.0f, 7.0f));
+                in.flap = 0.8f;
+                in.slope = -0.4f;
+                in.pitch = 0.9f;
+            }
+            flow.follow(in, kFrame);
+            FlightPose pose;
+            poser.pose(in, pose);
+            flow.settle(in, pose, kFrame);
+            const WingRaceJoints mine = wingRaceJoints(pose.bone, pose.hips, 1.0f);
+            ArmsHold hold;
+            armsHold(HoldChest{pose.bone[3], mine[3]}, in.self, in.held, in.holds, -in.lift, in.time, 1.0f, hold);
+            const WingRaceJoints theirs = wingRaceJoints(hold.bone, hold.hips, hold.size);
+            CHECK(wingRaceFar(hold.joint(20), theirs[20]) < 1.0e-3f);
+            if (in.holds > 0.02f) {
+                const std::vector<WingRaceLimb> one = wingRaceBody(mine, pose.bone, HoldBody{1.0f, pair[0].girth});
+                const std::vector<WingRaceLimb> other = wingRaceBody(theirs, hold.bone, HoldBody{hold.size, pair[1].girth});
+                for (const WingRaceLimb& a : one) {
+                    for (const WingRaceLimb& b : other) {
+                        least = std::min(least, wingRaceGap(a, b));
+                    }
+                }
+            }
+            if (in.holds > 0.99f) {
+                misses = std::max({misses, wingRaceFar(mine[9], hold.wrist[0]), wingRaceFar(mine[17], hold.wrist[1])});
+            }
+            if (i > 0) {
+                for (size_t k = 0; k < theirs.size(); ++k) {
+                    PoseVec was = before[k];
+                    was.z -= in.lift;
+                    jump = std::max(jump, wingRaceFar(theirs[k], was));
+                }
+            }
+            for (size_t k = 0; k < theirs.size(); ++k) {
+                before[k] = theirs[k];
+                before[k].z += in.lift;
+            }
+        }
+        MESSAGE("carrier ", pair[0].size, " x", pair[0].girth, ", held ", pair[1].size, " x", pair[1].girth, ": least gap ", least, ", hands miss by ", misses,
+                ", most ", jump, " a frame");
+        CHECK(least > -0.02f);
+        CHECK(misses < 0.05f);
+        CHECK(jump < 0.16f);  // the crouch before the leap; more would be a pop
+    }
 }
