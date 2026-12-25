@@ -121,6 +121,13 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/FenceSubsystem.cpp", body % "Bridge->GetSim() != BuiltSim || BuiltSim == nullptr")
         self.assertNotIn("stale-sim", [c for _p, _l, c in self.codes()])
 
+    def test_step_edge(self):
+        body = "void AWolf::Draw(const FView& Now, const FView* %s)\n{\n\tif (Now.stunned && !%s->stunned) { Fall(); }\n}\n"
+        self.write("game/Source/Rim3D/Wolf.cpp", body % ("Before", "Before"))
+        self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
+        self.write("game/Source/Rim3D/Wolf.cpp", body % ("Since", "Since"))
+        self.assertNotIn("step-edge", [c for _p, _l, c in self.codes()])
+
     def test_the_game_is_clean(self):
         self.assertEqual(check_lessons.Lessons().run(), [])
 

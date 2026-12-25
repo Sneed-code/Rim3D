@@ -97,3 +97,14 @@ then on for every test by `SmokeSwitches.json`. `bigbase` keeps real time: it me
   the old game's freed map. Older than this group, and it only crashed when the freed memory happened to be gone; loading a save during a fire could do it too.
 - The replaced game now stays in memory for two frames more (`USimSubsystem::RetireSim`), and the terrain and the buildings answer only for the map that is shown
   (`BuiltSimIsShown`). New check: `stale-sim` in `check_lessons.py`.
+
+## Fifth PC test, 12-25: 2 of 38 smokes failed
+
+- `mechs`: one of the reaper's blows measured 1.2 s off. Animals and machines told the beginning of a blow, a leap, a flinch or a shot from the sim one step back, but
+  a slow or frozen frame runs several steps (up to 90): the beginning was missed and the old clip went on through the new blow. A frame without a step began the clip
+  twice. They compare with the view they were last drawn from now (`Since` in `AnimalActor.cpp`). The test measured blows it had only seen before a frozen frame: only
+  blows seen in their stroke count now. Copied in the cloud with the sim's own blows and frames of 60 to 8 a second, with and without stalls of 0.3 to 9.3 s: 26% of the
+  runs with stalls failed before, none of 33,600 now.
+- `levels`: a crash inside Unreal's renderer as the player's view came on: a rendering task waited for a list of other tasks that was already gone. No code of ours is on
+  the call stack, and it is the only one of its kind in 163 crash reports on this PC. Not explained further, nothing changed for it.
+- New check: `step-edge` in `check_lessons.py`. The wider half (a frozen frame uses up at most half a second of ANY smoke's phase) is in the pack progress.

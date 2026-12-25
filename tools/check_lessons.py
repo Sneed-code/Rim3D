@@ -19,6 +19,9 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    the list under the loop. Loop over a copy.
   stale-sim        a remembered sim (BuiltSim, LastSim) only asked whether it is null. After a new game or a loaded save it is
                    freed memory until this part's own next tick: compare it with the bridge's GetSim() (BuiltSimIsShown).
+  step-edge        what a body began to do told from Before, the sim one STEP back. A slow or frozen frame runs several steps,
+                   so the beginning is missed (a mech's blow with no clip of its own); a fast one runs none and begins it
+                   again. Compare with the view it was last drawn from (Since, AnimalActor.cpp).
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -78,6 +81,7 @@ class Lessons:
             self.constSim(path)
             self.liveList(path)
             self.staleSim(path)
+            self.stepEdge(path)
         self.worldSubsystem()
         self.newInclude()
         self.noApi()
@@ -211,6 +215,13 @@ class Lessons:
             if not re.search(r"GetSim\(\)\s*[!=]=", line):
                 self.report(path, lineOf(self.code[path], m.start()), "stale-sim",
                             "a remembered sim may be freed: compare it with the bridge's GetSim(), not with null")
+
+    def stepEdge(self, path):
+        if path.name.startswith("SmokeTest"):
+            return
+        for m in re.finditer(r"!\s*Before->\w+|\bBefore->\w+\s*!=|!=\s*Before->", self.code[path]):
+            self.report(path, lineOf(self.code[path], m.start()), "step-edge",
+                        "Before is one step back, a frame may be several or none: compare with the view last drawn")
 
     def defNames(self):
         names = {}
