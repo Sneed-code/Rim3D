@@ -1362,6 +1362,9 @@ private:
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;
 	bool bBedApproach = false;
+	/** Asleep, and on which level, as it was last drawn. */
+	bool bDrawnAsleep = false;
+	int32 DrawnLevel = 0;
 	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
 	bool bCutAway = false;
