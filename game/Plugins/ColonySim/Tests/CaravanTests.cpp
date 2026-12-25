@@ -1,6 +1,7 @@
 #include "ColonySim/Caravans.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Replay.h"
@@ -297,6 +298,31 @@ TEST_CASE("Caravans: members walk off the map, travel the world, eat, sleep at n
     CARAVAN_REQUIRE(c != nullptr);
     CHECK(c->tile == far);
     CHECK(c->state == CaravanState::Waiting);
+}
+
+TEST_CASE("Caravans: members attacked on the way out fight and then go on; a drafted one stays") {
+    Sim sim(caravanSettings(), caravanDefs());
+    const std::vector<Entity> pawns = caravanPawns(sim, 3);
+    CARAVAN_REQUIRE(pawns.size() == 3);
+    const int far = caravanFarTile(sim, 3);
+    CARAVAN_REQUIRE(far >= 0);
+    caravanForm(sim, pawns, {}, far);
+    sim.step(5);
+    CARAVAN_REQUIRE(sim.caravans().caravans().size() == 1);
+    // What the colony's alarm does to somebody an animal or a raider comes close to.
+    for (const Entity pawn : {pawns[0], pawns[1]}) {
+        sim.fighters().enlist(pawn, "enemies close").defending = true;
+    }
+    sim.submit(DraftCommand{pawns[2], true});
+    sim.step(3);
+    CARAVAN_REQUIRE(sim.caravans().caravans().size() == 1);
+    CHECK(sim.caravans().caravans()[0].members.size() == 2);
+    CHECK_FALSE(sim.things().registry().all_of<CaravanMember>(pawns[2]));
+    for (const Entity pawn : {pawns[0], pawns[1]}) {
+        sim.fighters().standDown(pawn);  // the alarm is over
+    }
+    CARAVAN_REQUIRE(caravanStepUntilDeparted(sim));
+    CHECK(sim.caravans().caravans()[0].members.size() == 2);
 }
 
 TEST_CASE("Caravans: a caravan sent home walks back onto the map with what it carries") {
