@@ -73,6 +73,7 @@ enum class ERim3DAction : uint8
 	QuestList,       // ; (sneed 2026-12-23): the quest list on the right side, show or hide
 	NightVision,
 	Ability0,        // 0 (sneed 2026-12-24): the ability on the bar's 0, telekinesis (abilities.md)
+	Ability7,        // 7 (sneed 2026-12-25): cone of cold
 	Ability8,        // 8 (sneed 2026-12-24): fireball
 	Ability9,        // 9: thunderbolt
 	Count

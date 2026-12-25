@@ -1184,6 +1184,7 @@ void UAbilitySubsystem::DrawGrips(const USimSubsystem& Source, float DeltaTime)
 		{
 			const bool bOn = Look.Strength > 0.0f;
 			Field->SetVisibility(bOn);
+			Stats.FieldFrames += bOn && Look.bHeld ? 1 : 0;
 			if (UMaterialInstanceDynamic* Material = Look.Material.Get(); Material && bOn)
 			{
 				// Pulled long the way it goes.

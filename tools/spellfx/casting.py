@@ -29,19 +29,22 @@ ease=lambda u:(lambda x:x*x*(3-2*x))(max(0.,min(1.,u)))
 def spell(name,t,begin=.6,stop=None):
     """What the game tells the motion at that moment: the spells' own times (data/defs/Abilities). stop: broken off that long after it began."""
     q=t-begin; off=dict(on=0)
-    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1).get(name,2))
+    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3).get(name,2))
     if name=='fire':
         T=2.6; k=min(1,q/1.5); ball=(.09+.21*k)/.56
         if q<T: return dict(kind=0,on=1,power=k,ball=ball)
         if q<T+THROW: return dict(kind=0,on=1,power=k,ball=ball,swing=(q-T)/THROW)
         return dict(off,kind=0)
     if name=='bolt': return dict(kind=1,on=1,power=q/2.) if q<2. else dict(off,kind=1)
+    if name=='cold':
+        if q<.6: return dict(kind=3,on=1,power=q/.6)
+        return dict(kind=3,on=1,power=1,swing=(q-.6)/.45) if q<1.05 else dict(off,kind=3)
     heavy,both=(1.,1) if name=='mind2' else (.3,0); T=3.4; k=ease(q/.5)
     if q>=T+.22: return dict(off,kind=2)
     a=.5*math.sin((q-.6)*1.5)*ease((q-.6)/.8); up=-.25+.45*ease((q-.3)/1.4); way=np.array([math.cos(a),math.sin(a),up]); way/=np.linalg.norm(way)
     go=(0,.5*1.5*math.cos((q-.6)*1.5)*5*ease((q-.6)/.8)*(1-.6*heavy),1.2*max(0,1-abs(q-1)/.7)); return dict(kind=2,on=1,power=k,way=tuple(way),go=go,heavy=heavy,both=both,swing=(q-T)/.22 if q>=T else -1)
 THROW=10/30
-LENGTH=dict(fire=6.6,bolt=5.7,mind=7.2,mind2=7.2)
+LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2)
 class Take:
     """A clip on a body, round and round; walking and running on the spot."""
     def __init__(s,body,way): c=Clip(CLIPS[way]); s.r=Retarget(body,c); s.way=way; s.L=c.L; s.loop=s.find(c) if way!='stand' else None
@@ -90,10 +93,12 @@ def one(a):
     # what the casting adds, seen from the hips: the most any joint is thrown about from one frame to the next (m/s2)
     add=(X1-X1[:,[I['pelvis']]])-(X0-X0[:,[I['pelvis']]]); mine=[I[x] for x in('spine_03','head','lowerarm_l','lowerarm_r','hand_l','hand_r','calf_l','calf_r')]
     step=np.linalg.norm(np.diff(X1-X0,axis=0),axis=2)[:,mine]; jerk=np.linalg.norm(np.diff(add,2,axis=0),axis=2)[:,mine]
-    deep=[]; 
+    # a foot may step, off the ground; what it moves on the ground is sliding
+    U=(X1-X0)[:,feet[2:]]; slid=float((np.linalg.norm(np.diff(U[...,:2],axis=0),axis=2)*(np.maximum(U[1:,:,2],U[:-1,:,2])<.01)).sum(0).max()) if way=='stand' else float(np.linalg.norm(U,axis=2).max())
+    deep=[]
     for P0,P,_,_,s in R: deep.append((s.clip(P)[0],s.clip(P0)[0]))
     deep=np.array(deep); more=np.maximum(0,deep[:,0]-np.maximum(deep[:,1],0)); w=np.unravel_index(jerk.argmax(),jerk.shape)
-    return dict(run=f'{name} {way} {k}'+('' if stop is None else f' broken off at {stop}'),feet=float(np.linalg.norm((X1-X0)[:,feet],axis=2).max()),step=float(step.max()),jerk=float(jerk.max()),where=f"{BONES[mine[w[1]]]} at {w[0]/60:.2f}",end=float(np.linalg.norm(X1[-1]-X0[-1],axis=1).max()),deep=float(deep[:,0].max()),often=float((more>.02).mean()))
+    return dict(run=f'{name} {way} {k}'+('' if stop is None else f' broken off at {stop}'),feet=max(slid,float(-(X1-X0)[:,feet,2].min())),step=float(step.max()),jerk=float(jerk.max()),where=f"{BONES[mine[w[1]]]} at {w[0]/60:.2f}",end=float(np.linalg.norm(X1[-1]-X0[-1],axis=1).max()),deep=float(deep[:,0].max()),often=float((more>.02).mean()))
 MOST=dict(feet=.03,step=.24,jerk=.06,end=.01)  # metres; at 60 frames a second a thrown hand itself does 0.2 a frame
 def check(names):
     from multiprocessing import Pool

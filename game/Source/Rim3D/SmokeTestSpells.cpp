@@ -1,13 +1,19 @@
 // Smoke test `spells` (docs/design/abilities.md; sneed 2026-12-24): the main character on a flat map is given Fireball and
 // Thunderbolt by the developer's ticks, swells a ball of fire to its full size, lobs it, and calls lightning down on another
 // spot. Seen: the fire in the hand and in the air, the burst and what burns after it, the arcs before the bolt, and the bolt.
+// Then Cone of cold: two people and a stack of crates stand downwind of it. Seen: the wind worked out live, ice on the people and on what stands
+// there, bodies held stiff; one is struck and its ice comes apart, the other thaws by itself, and neither body jumps on the way.
 // Each phase waits for what must have happened, never for a number of frames.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
 
+#include "Components/SkeletalMeshComponent.h"
+#include "FrostSubsystem.h"
 #include "LightningBoltSubsystem.h"
+#include "PawnActor.h"
 #include "ProtagonistSubsystem.h"
+#include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SpellGasSubsystem.h"
 #include "SpellSubsystem.h"
@@ -31,7 +37,35 @@ namespace
 		int32 BoltsBefore = 0;
 		int32 FramesBefore = 0;
 		bool bPutOut = false;
+
+		// Cone of cold: [0] is struck, [1] is left to thaw.
+		colony::Entity Cold[2] = {colony::kNoEntity, colony::kNoEntity};
+		FVector2D ColdAt[2] = {FVector2D::ZeroVector, FVector2D::ZeroVector};
+		FVector LastHead[2] = {FVector::ZeroVector, FVector::ZeroVector};
+		bool bHaveHead[2] = {false, false};
+		float WorstJump = 0.0f;       // cm of a head in one frame, past what a running body does in that time
+		float WorstStiffDrift = 0.0f; // cm of a head while the body is shut in ice
+		bool bWasStiff[2] = {false, false};
+		FFrostStats FrostBefore;
+		int32 ColdBefore = 0;
+		bool bStruck = false;
 	};
+
+	/** The head of the body that is drawn. */
+	bool SpellsSmokeHead(const ASimPawnActor& Pawn, FVector& Out)
+	{
+		TInlineComponentArray<USkeletalMeshComponent*> Meshes;
+		Pawn.GetComponents(Meshes);
+		for (const USkeletalMeshComponent* Mesh : Meshes)
+		{
+			if (Mesh && Mesh->IsVisible() && Mesh->GetBoneIndex(TEXT("head")) != INDEX_NONE)
+			{
+				Out = Mesh->GetSocketLocation(TEXT("head"));
+				return true;
+			}
+		}
+		return false;
+	}
 }
 
 void USmokeTestSubsystem::BuildSpellsPhases()
@@ -42,6 +76,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	const auto Spells = [this]() { return GetWorld()->GetSubsystem<USpellSubsystem>(); };
 	const auto Lightning = [this]() { return GetWorld()->GetSubsystem<ULightningBoltSubsystem>(); };
 	const auto Gas = [this]() { return GetWorld()->GetSubsystem<USpellGasSubsystem>(); };
+	const auto Frost = [this]() { return GetWorld()->GetSubsystem<UFrostSubsystem>(); };
 
 	FPhase Setup;
 	Setup.Name = TEXT("spells_setup");
@@ -51,9 +86,9 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	{
 		USimSubsystem* B = Bridge();
 		UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
-		if (!B || !P || !Spells() || !Lightning() || !Gas())
+		if (!B || !P || !Spells() || !Lightning() || !Gas() || !Frost())
 		{
-			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USpellSubsystem, ULightningBoltSubsystem or USpellGasSubsystem did not start"));
+			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USpellSubsystem, ULightningBoltSubsystem, USpellGasSubsystem or UFrostSubsystem did not start"));
 			return;
 		}
 		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
@@ -87,7 +122,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -105,9 +140,9 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	Setup.Verify = [=, this]()
 	{
 		const colony::AbilitySystem& Abilities = Bridge()->GetSim()->abilities();
-		if (!Abilities.knows(State->Me, "Fireball") || !Abilities.knows(State->Me, "Thunderbolt"))
+		if (!Abilities.knows(State->Me, "Fireball") || !Abilities.knows(State->Me, "Thunderbolt") || !Abilities.knows(State->Me, "ConeOfCold"))
 		{
-			Fail(TEXT("spells_setup: the developer's ticks did not give both spells"));
+			Fail(TEXT("spells_setup: the developer's ticks did not give all three spells"));
 		}
 		if (!Lightning()->IsReady())
 		{
@@ -252,4 +287,194 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Broken));
+
+	const auto WatchCold = [=, this]()
+	{
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			const ASimPawnActor* Pawn = Pawns && State->Cold[Index] != colony::kNoEntity ? Pawns->FindPawn(State->Cold[Index]) : nullptr;
+			FVector Head;
+			if (!Pawn || !SpellsSmokeHead(*Pawn, Head))
+			{
+				State->bHaveHead[Index] = false;
+				continue;
+			}
+			const bool bNowStiff = Frost()->IsStiff(State->Cold[Index]);
+			if (State->bHaveHead[Index])
+			{
+				const float Moved = static_cast<float>(FVector::Distance(Head, State->LastHead[Index]));
+				State->WorstJump = FMath::Max(State->WorstJump, Moved - 700.0f * GetWorld()->GetDeltaSeconds());
+				if (bNowStiff && State->bWasStiff[Index])
+				{
+					State->WorstStiffDrift = FMath::Max(State->WorstStiffDrift, Moved);
+				}
+			}
+			State->LastHead[Index] = Head;
+			State->bHaveHead[Index] = true;
+			State->bWasStiff[Index] = bNowStiff;
+		}
+	};
+	const auto ColdBodies = [=, this](const TCHAR* Phase)
+	{
+		PhaseNumbers.Add(TEXT("worstHeadJumpCm"), State->WorstJump);
+		PhaseNumbers.Add(TEXT("worstStiffDriftCm"), State->WorstStiffDrift);
+		if (State->WorstJump > 6.0f)
+		{
+			Fail(FString::Printf(TEXT("%s: a body jumped %.1f cm in a frame"), Phase, State->WorstJump));
+		}
+		if (State->WorstStiffDrift > 1.0f)
+		{
+			Fail(FString::Printf(TEXT("%s: a body shut in ice moved %.1f cm"), Phase, State->WorstStiffDrift));
+		}
+	};
+
+	FPhase Stand;
+	Stand.Name = TEXT("spells_cold_ready");
+	Stand.WarmupSeconds = 1.0f;
+	Stand.MeasureSeconds = 0.2f;
+	Stand.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_cold_ready: the protagonist is gone"));
+			return;
+		}
+		// Behind the caster, away from what the fire left.
+		const int32 X = FMath::FloorToInt(Me->x);
+		const int32 Y = FMath::FloorToInt(Me->y);
+		const colony::CellPos At[2] = {colony::CellPos{X - 4, Y, Me->level}, colony::CellPos{X - 5, Y + 1, Me->level}};
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			State->ColdAt[Index] = FVector2D(At[Index].x + 0.5, At[Index].y + 0.5);
+			Bridge()->Submit(colony::SpawnThingCommand{"Human", At[Index], 1});
+		}
+		Bridge()->Submit(colony::SpawnThingCommand{"StreetCratesMarket", colony::CellPos{X - 6, Y - 1, Me->level}, 1});
+		Bridge()->StepOnce();
+		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+		{
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && View.id != State->Cold[1 - Index] && State->Cold[Index] == colony::kNoEntity &&
+					FVector2D::Distance(State->ColdAt[Index], FVector2D(View.x, View.y)) < 0.6)
+				{
+					State->Cold[Index] = View.id;
+				}
+			}
+		}
+	};
+	Stand.Verify = [=, this]()
+	{
+		if (State->Cold[0] == colony::kNoEntity || State->Cold[1] == colony::kNoEntity)
+		{
+			Fail(TEXT("spells_cold_ready: the two people were not made"));
+		}
+	};
+	Phases.Add(MoveTemp(Stand));
+
+	FPhase Cold;
+	Cold.Name = TEXT("spells_cold_blast");
+	Cold.WarmupSeconds = 0.1f;
+	Cold.MeasureSeconds = 1.6f;  // the blast, and the ice closing after it
+	Cold.ScreenshotAt = 0.15f;
+	Cold.Setup = [=]()
+	{
+		State->FrostBefore = Frost()->GetStats();
+		State->ColdBefore = Gas()->GetStats().ColdFrames;
+		const colony::ThingView* Whom = Bridge()->GetCurrentSnapshot().find(State->Cold[0]);
+		const FVector At = Whom ? FVector(Whom->x, Whom->y, Whom->z + 1.1) : FVector(State->ColdAt[0].X, State->ColdAt[0].Y, 1.1);
+		Spells()->CastForTest(7, At);
+	};
+	Cold.Ready = [=]() { return Frost()->GetStats().Blasts > State->FrostBefore.Blasts; };
+	Cold.OnFrame = WatchCold;
+	Cold.Verify = [=, this]()
+	{
+		const FFrostStats& Ice = Frost()->GetStats();
+		PhaseNumbers.Add(TEXT("coldFrames"), Gas()->GetStats().ColdFrames - State->ColdBefore);
+		PhaseNumbers.Add(TEXT("bodiesIced"), Ice.BodiesIced - State->FrostBefore.BodiesIced);
+		PhaseNumbers.Add(TEXT("worldIce"), Ice.WorldIce - State->FrostBefore.WorldIce);
+		PhaseNumbers.Add(TEXT("mostBits"), Ice.MostBits);
+		PhaseNumbers.Add(TEXT("mostTriangles"), Ice.MostTriangles);
+		PhaseNumbers.Add(TEXT("worstMakeMs"), Ice.WorstMakeMs);
+		PhaseNumbers.Add(TEXT("worstShowMs"), Ice.WorstShowMs);
+		PhaseNumbers.Add(TEXT("worstFrostFrameMs"), Ice.WorstFrameMs);
+		if (Ice.Blasts == State->FrostBefore.Blasts)
+		{
+			Fail(TEXT("spells_cold_blast: the icy wind never came"));
+		}
+		else if (Gas()->GetStats().ColdFrames == State->ColdBefore)
+		{
+			Fail(TEXT("spells_cold_blast: the wind was not worked out and drawn live (Plugins/LiveGas, M_SpellCold)"));
+		}
+		if (Bridge()->GetCurrentSnapshot().frozen.empty())
+		{
+			Fail(TEXT("spells_cold_blast: nobody was shut in ice"));
+		}
+		ColdBodies(TEXT("spells_cold_blast"));
+	};
+	Phases.Add(MoveTemp(Cold));
+
+	FPhase Shatter;
+	Shatter.Name = TEXT("spells_cold_break");
+	Shatter.WarmupSeconds = 0.1f;
+	Shatter.MeasureSeconds = 1.0f;
+	Shatter.ScreenshotAt = 0.1f;
+	Shatter.Setup = [=]() { State->bStruck = false; };
+	// The ice is made on another thread: struck once both bodies wear it.
+	Shatter.Ready = [=]()
+	{
+		if (!State->bStruck && Frost()->GetStats().BodiesIced >= State->FrostBefore.BodiesIced + 2)
+		{
+			colony::DamagePawnCommand Blow;
+			Blow.pawn = State->Cold[0];
+			Blow.damageType = "Blunt";
+			Blow.amount = 4.0f;
+			Bridge()->Submit(Blow);
+			State->bStruck = true;
+		}
+		return State->bStruck && Frost()->GetStats().Pieces > State->FrostBefore.Pieces;
+	};
+	Shatter.OnFrame = WatchCold;
+	Shatter.Verify = [=, this]()
+	{
+		const FFrostStats& Ice = Frost()->GetStats();
+		PhaseNumbers.Add(TEXT("pieces"), Ice.Pieces - State->FrostBefore.Pieces);
+		PhaseNumbers.Add(TEXT("worldIce"), Ice.WorldIce - State->FrostBefore.WorldIce);
+		PhaseNumbers.Add(TEXT("stiffFrames"), Ice.StiffFrames);
+		if (!State->bStruck)
+		{
+			Fail(TEXT("spells_cold_break: no real ice closed round the two bodies (M_SpellIce, art step spell-art)"));
+		}
+		else if (Ice.Pieces == State->FrostBefore.Pieces)
+		{
+			Fail(TEXT("spells_cold_break: the ice never came apart when the body was struck"));
+		}
+		if (Ice.WorldIce == State->FrostBefore.WorldIce)
+		{
+			Fail(TEXT("spells_cold_break: no ice grew on the ground and the crates"));
+		}
+		if (Ice.StiffFrames == State->FrostBefore.StiffFrames)
+		{
+			Fail(TEXT("spells_cold_break: no body was held stiff"));
+		}
+		ColdBodies(TEXT("spells_cold_break"));
+	};
+	Phases.Add(MoveTemp(Shatter));
+
+	FPhase Thaw;
+	Thaw.Name = TEXT("spells_cold_thaw");
+	Thaw.WarmupSeconds = 0.1f;
+	Thaw.MeasureSeconds = 1.0f;
+	Thaw.Ready = [=]() { return Bridge()->GetCurrentSnapshot().frozen.empty() && !Frost()->IsStiff(State->Cold[1]); };
+	Thaw.OnFrame = WatchCold;
+	Thaw.Verify = [=, this]()
+	{
+		if (!Bridge()->GetCurrentSnapshot().frozen.empty() || Frost()->IsStiff(State->Cold[1]))
+		{
+			Fail(TEXT("spells_cold_thaw: the ice never let go"));
+		}
+		ColdBodies(TEXT("spells_cold_thaw"));
+	};
+	Phases.Add(MoveTemp(Thaw));
 }

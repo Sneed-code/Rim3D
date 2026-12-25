@@ -108,6 +108,7 @@
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
+#include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/EggLaying.h"
 #include "ColonySim/TownLife.h"
@@ -5079,6 +5080,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     fighters_->noteLosses(events_, eventsBefore);  // friends going down shake those near (team-play.md)
     { SimLap lap(profile_, "defense"); defense_->step(rng_); }
     { SimLap lap(profile_, "artillery"); artillery_->step(rng_); }
+    { SimLap lap(profile_, "frost"); frost_->step(eventsBefore); }  // icy wind, and what breaks out of the ice (abilities.md "Cone of cold")
     raids_->takeFire();  // colonists hurt this step take cover or run (real-time-combat.md phase 3)
     // Artificial limbs blown or hacked off the dead this step land beside the body as items (artificial-limbs.md).
     for (const HealthSystem::DroppedPart& dropped : health_->takeDroppedParts()) {
@@ -7712,6 +7714,7 @@ uint64_t Sim::stateHash() const {
     flung_->hashState(h);
     abilities_->hashState(h);
     spells_->hashState(h);
+    frost_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);

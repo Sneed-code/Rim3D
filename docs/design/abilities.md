@@ -88,6 +88,42 @@ sneed, 2026-12-24. Both cost 40 psy and wait 25 seconds; both are cast with one 
   Fire in the air and bursts: `USpellGasSubsystem`. Materials `M_Spell*` from art step `spell-art`; `node tools/spellfx/preview.js` draws the same code without the game.
 - Sounds `Spell_*`, `Lightning_*`: real thunder, fire and arcs, `tools/make_spell_sounds.py`. Far off, a strike is only its roll, and late.
 
+## Cone of cold
+
+sneed, 2026-12-25: 30 psy, a blast of dense icy wind over 8 m, nearly a cylinder with a slightly tighter nozzle, no casting indicator, only a brief delay and then a
+huge blast; real physics, bounces off things like gas, a lot of force; what it reaches is frozen for up to 8 s; it puts out fires; damage breaks the ice, and that
+damage is all the harm there is. It waits 25 s like the others. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
+
+**The rules (sim).** `ColdFlow.h` lets 280 parcels of air out of the mouth over 0.42 s at 38 m/s. They swell, slow down, sink, bounce off walls and things and run along them, so
+the wind goes round a corner and not through a wall. All else comes from what those parcels did (`Frost.h`, `FrostSystem`):
+
+- What they touch gathers cold. At `touch` it freezes for 3 s, at `full` for 8 s. Half in cover is half frozen. People, animals, machines and loose things.
+- They push: people are driven back over a metre (`push`) the way the wind goes, loose things fly by their weight (`fling`) by the one rule for thrown things.
+- They put out fires, on the ground and on people.
+- Shut in ice: no moving, no acting, no taking aim. **The first blow that does damage breaks it, for that damage and no more.** Then up and on at once: it is a stun.
+- Things frozen don't lose anything by it. Doors aren't frozen shut and water doesn't freeze over: not asked for.
+- Numbers: the `cold` block of the def. Save section `frost`.
+
+**The wind (screen).** The live fire's own simulation (below, "Live fire") with cold instead of fuel: heavy, white, no light of its own, sinking along the ground.
+`USpellGasSubsystem::Blow` starts one, `MoveBlow` moves its mouth with the hands. It takes one of the same two places a burst of fire takes. Look: `M_SpellCold`:
+while it rushes it is torn into threads and ropes along its way (`Rush`), with earth in it near the ground; afterwards only slow mist. The usual blast wind blows grass, hair and cloth.
+
+**The ice (screen).** Real solid shapes, no pictures of ice and no recorded film: `IceShape.h`, plain C++, the same code in the game, the tests and the film.
+
+- First the wind: for 0.45 s whoever is caught is driven back and staggers (`IsCaught`), and only then is held stiff in the pose that leaves them in (`IsStiff`).
+- On a body: a skin of ice grown out of its own drawn surface as it stood that moment, thickest on the side the wind struck, drawn out downwind into ridges and spikes.
+- On ground, walls and things: the same, where the wind's parcels struck, in a mesh of its own that grows in three goes.
+- Broken: that very ice is cut along flat cracks into up to 26 pieces with their own weight. They fall, knock and are kicked about by the loose things' rule
+  (`ULooseSubsystem::TakeShape`). Splinters, chips and lumps up to the size of a head fly in the wind, bounce and break (`FrostBits.h`). Then it melts.
+- All shapes are worked out on another thread. A body stands still in the pose it was caught in (`FIceHold`) and goes on from there, so nothing jumps.
+- Look: `IceLook.ush` in `M_SpellIce` (bodies and world) and `M_SpellIceBit` (splinters). `UFrostSubsystem` runs all of it.
+
+**What it costs.** Sim: 0.012 ms a step while it blows (cloud). Ice on a person: about 0.1 s once, on another thread, 60,000 triangles close by, fewer far off. The wind: as much as one
+fireball's burst on the graphics card. Never more than two winds or bursts are live, and `Spells.IcedBodies` caps the bodies that wear real ice at once.
+
+**Seeing it without the game.** `tools/coldfx`: `cone.cpp` runs the sim's wind and the ice, `tools/spellfx/live.cpp` the live wind, `film.py` draws the ice in Blender, `comp.py` puts
+the wind in. `tools/spellfx/shaders.py` compiles every shader of it as the engine's own language. Tests: `FrostTests.cpp`, `IceShapeTests.cpp`, `CastMotionTests.cpp`.
+
 ## The body in it
 
 sneed, 2026-12-24: casting is an effort of the whole body, fluid, in time with the spell, and it works while walking and running. One
@@ -97,6 +133,7 @@ system does it for every spell there is or will be: `ColonySim/CastMotion.h`, pl
 |---|---|
 | Fireball | The right hand holds it up on the open palm; the left strokes round it like tending a hearth, quicker as it takes. Shoulders, hips and face go with each stroke. Wound up and thrown with the whole back |
 | Thunderbolt | One hand strains slowly up from the hip in three heaves as if the sky hung on it, then tears it down like a chain as it strikes |
+| Cone of cold | The whole body shoves it out (sneed 2026-12-25): coiled back over the rear leg with both hands at the chest, then the left foot steps out, the rear leg drives up onto its toes, hips, back, shoulders and both arms go forward behind the blast, and it kicks back into them. Running, there is no step: hips, back, shoulders and arms go into it over the stride |
 | Telekinesis | The hand is on what it holds, the shoulder goes after it, the body leans against the weight and goes with its swing; both hands over 110 kg |
 
 - `Motion` turns the spell's own numbers (how far it is, thrown or not, where it is aimed) into where hands and trunk want to be. All of it follows on springs that can't
@@ -104,6 +141,8 @@ system does it for every spell there is or will be: `ColonySim/CastMotion.h`, pl
 - `Rig` lays that over the animation: hips, back, neck and head share it, the feet stay where the animation has them, the arms are solved last. Any body with a trunk, arms and legs.
 - In the game: whoever draws an ability calls `USpellSubsystem::CastWith(caster, input)` each frame while it is cast and simply stops calling at the end.
   It runs on the sim's time and is laid on by `FPawnCastNode`, after the hands' other goals and before the no-clipping rule.
+- Standing, a foot may step, off the ground and at a set time (`Motion::stepOut`), never slide. Walking and running, the feet are the clip's.
+- The bent air of telekinesis hangs on the grip, not on the motion: it is drawn whatever the caster does. Only what lies behind it is bent, so the thing held stays sharp.
 - A new spell: add a `Kind` and one function that says where the hands and trunk go. Then `python3 tools/spellfx/casting.py check` (every spell, standing, walking and running, seven bodies,
   broken off at several moments: feet, clipping, jerks, what is left at the end) and `Tests/CastMotionTests.cpp`.
 

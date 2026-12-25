@@ -5,6 +5,7 @@
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flung.h"
+#include "ColonySim/Frost.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MechMoves.h"
@@ -32,6 +33,21 @@ constexpr float kWarnThrownSpeed = 5.0f;  // metres a second: a body slower than
 void Sim::setUpSpells() {
     spells_ = std::make_unique<SpellSystem>(*things_, map_, *combat_, *health_, *abilities_, *fire_, *defs_);
     spells_->setEventLog(&events_);
+    frost_ = std::make_unique<FrostSystem>(*things_, map_, *combat_, *health_, *flung_, *fire_, *defs_);
+    frost_->setEventLog(&events_);
+    frost_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
+    frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
+        const size_t before = events_.size();
+        const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t);
+        // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
+        for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
+            if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
+                events_.resize(before);
+            }
+        }
+        return stops;
+    });
+    spells_->setFrost(frost_.get());
     spells_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, float& t) {
         return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t);
     });
@@ -146,16 +162,22 @@ void Sim::writeSpells(Snapshot& out) const {
         view.phase = static_cast<uint8_t>(c.phase);
         view.power = c.power;
         const bool bolt = a->kind == AbilityKind::Thunderbolt;
+        const bool cold = a->kind == AbilityKind::ColdCone;
         const int whole = bolt || c.phase == SpellPhase::Charge ? n->charge : c.phase == SpellPhase::Hold ? n->hold : n->throwSteps;
         const int done = bolt ? c.since : c.step;
         view.phaseT = c.phase == SpellPhase::Hands ? 0.0f : std::clamp(static_cast<float>(done) / static_cast<float>(whole), 0.0f, 1.0f);
         view.secondsLeft = static_cast<float>(std::max(0, whole - done)) / kSpellSimSteps;
-        view.ball = bolt || c.phase == SpellPhase::Hands ? 0.0f : spells_->ballOf(*n, c.power);
+        view.ball = bolt || cold || c.phase == SpellPhase::Hands ? 0.0f : spells_->ballOf(*n, c.power);
         view.radius = spells_->radiusOf(*n, c.power);
         spells_->hand(c.caster, 0.0f, 0.0f, false, view.x, view.y, view.z);
         view.spotX = c.aimX;
         view.spotY = c.aimY;
         view.spotZ = c.aimZ;
+        if (cold) {
+            // Between the hands; the spot: the way it will go.
+            spells_->bothHands(c, view.x, view.y, view.z, view.spotX, view.spotY, view.spotZ);
+            view.radius = n->wide;
+        }
         out.spellCasts.push_back(view);
     }
     for (const SpellBall& b : spells_->balls()) {
@@ -178,6 +200,44 @@ void Sim::writeSpells(Snapshot& out) const {
         view.vz = b.vz;
         view.age = static_cast<float>(b.age) / kSpellSimSteps;
         out.spellBalls.push_back(view);
+    }
+    out.coldBlasts.clear();
+    out.frozen.clear();
+    const FrostSystem::Saved now = frost_->blasts().empty() ? FrostSystem::Saved{} : frost_->save();
+    for (size_t i = 0; i < now.blasts.size(); ++i) {
+        const ColdBlast& b = frost_->blasts()[i];
+        const AbilityDef* a = abilities_->find(b.ability);
+        if (a == nullptr) {
+            continue;
+        }
+        const FrostNumbers n = FrostSystem::read(defs_->get(a->def));
+        ColdBlastView view;
+        view.id = b.id;
+        view.caster = b.caster;
+        view.ability = a->def;
+        view.age = static_cast<float>(b.age) / kSpellSimSteps;
+        view.x = now.blasts[i].mouth.x;
+        view.y = now.blasts[i].mouth.y;
+        view.z = now.blasts[i].mouth.z;
+        view.dx = b.stream.way().x;
+        view.dy = b.stream.way().y;
+        view.dz = b.stream.way().z;
+        view.reach = n.flow.reach;
+        view.mouth = n.flow.mouth;
+        view.wide = n.flow.wide;
+        view.speed = n.flow.speed;
+        view.seconds = n.flow.seconds;
+        view.blowing = b.blowing && b.stream.age() < n.flow.seconds;
+        view.strikes.reserve(b.strikes.size());
+        for (const cold::Strike& s : b.strikes) {
+            view.strikes.push_back(ColdBlastView::Strike{s.at.x, s.at.y, s.at.z, s.normal.x, s.normal.y, s.normal.z, s.way.x, s.way.y, s.way.z, s.cold, s.hard, s.thing, s.pawn});
+        }
+        out.coldBlasts.push_back(std::move(view));
+    }
+    for (const Frozen& f : frost_->frozen()) {
+        if (f.stepsLeft > 0) {
+            out.frozen.push_back(FrozenView{f.thing, static_cast<float>(f.stepsLeft) / kSpellSimSteps, static_cast<float>(f.stepsMost) / kSpellSimSteps, f.wayX, f.wayY, f.wayZ, f.seed});
+        }
     }
 }
 

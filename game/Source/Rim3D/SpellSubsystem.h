@@ -44,7 +44,7 @@ struct FSpellStats
 };
 
 /**
- * The spells cast with one hand, on screen (docs/design/abilities.md, "Spells"). The sim decides everything (colony::SpellSystem);
+ * The spells cast with the hands, on screen (docs/design/abilities.md, "Spells"). The sim decides everything (colony::SpellSystem);
  * this reads the keys and the mouse while you walk your character, sends the commands and draws:
  *
  * - Fireball (8): the key starts it at once and it swells in the open hand. The left button lobs it where the crosshair is, the
@@ -52,6 +52,8 @@ struct FSpellStats
  *   two seconds.
  * - Thunderbolt (9): the key marks a spot, the left button calls the lightning down there, the right one on whoever you are
  *   locked on to. The spot stays where it was; you can walk about.
+ * - Cone of cold (7): the key is all there is to it. A breath later icy wind blasts out of both hands the way the crosshair points,
+ *   with nothing on the screen before it (sneed 2026-12-25). UFrostSubsystem draws it and the ice.
  *
  * And for anybody who casts: the arm, the fire in the hand (M_SpellFire, art step spell-art), its light, the burst's
  * shock wave, the arcs round a hand that calls lightning and over the spot just before it strikes, and the sounds. The ball
@@ -138,7 +140,7 @@ private:
 	void StopAiming();
 	void Say(const FString& What);
 	/** Where the crosshair is, metres: a point, or with bOpen a direction. */
-	void Aim();
+	void Aim(int32 Slot);
 	void ReadMouse();
 	void Send(colony::AbilityAction Action, int32 Slot, bool bAtFocus);
 	void DrawGuide();

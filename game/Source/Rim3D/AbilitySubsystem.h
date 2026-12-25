@@ -56,6 +56,7 @@ struct FAbilityStats
 	int32 AimFrames = 0;
 	int32 Candidates = 0;      // marked in the last look round
 	int32 GripFrames = 0;      // frames something held was drawn
+	int32 FieldFrames = 0;     // frames the bent air round it was drawn, whatever the caster does meanwhile
 	int32 FlungDrawn = 0;      // frames x things in the air
 	int32 Grabs = 0;
 	int32 Throws = 0;

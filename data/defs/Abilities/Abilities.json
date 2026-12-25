@@ -31,5 +31,17 @@
     "spell": {"charge": 2.0, "radius": [2.4, 2.4], "damage": [70, 70], "damageDef": "Electric", "penetration": 0.35, "stun": 2.5, "machineStun": 6,
               "domeFactor": 2.5, "wetReach": 2.2, "wetShare": 0.35, "showsBefore": 0.9},
     "ours": ["everything"]
+  },
+  {
+    "defName": "ConeOfCold",
+    "label": "cone of cold",
+    "description": "Draw a breath, then blast icy wind out of both hands. It throws people back, goes round corners and rolls along the ground, puts out fires, and shuts whatever it reaches in ice for up to eight seconds. The first blow breaks the ice.",
+    "source": "sneed 2026-12-25: 30 psy, 8 m, nearly a cylinder with a slightly tighter nozzle, no casting indicator, a brief delay then a huge blast of dense icy wind that bounces off things, frozen up to 8 s, puts out fires, shatters on damage and that damage is all the harm. 25 s wait as the other two.",
+    "kind": "ColdCone", "slot": 7, "icon": "item_coneofcold",
+    "psy": 30, "cooldown": 25, "range": 8, "breakBlow": 12,
+    "spell": {"charge": 0.6,
+              "cold": {"reach": 8, "mouth": 0.55, "wide": 1.05, "speed": 38, "seconds": 0.42, "parcels": 280, "freezeLeast": 3, "freezeMost": 8,
+                       "touch": 2, "full": 12, "push": 1.7, "fling": 9, "douse": 0.35}},
+    "ours": ["everything"]
   }
 ]

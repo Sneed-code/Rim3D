@@ -150,6 +150,7 @@ class ThrowSystem;
 class FlungSystem;
 class AbilitySystem;
 class SpellSystem;
+class FrostSystem;
 class Economy;
 class ConvoySystem;
 struct ConvoyView;
@@ -791,6 +792,8 @@ public:
     const AbilitySystem& abilities() const { return *abilities_; }
     SpellSystem& spells() { return *spells_; }
     const SpellSystem& spells() const { return *spells_; }
+    FrostSystem& frost() { return *frost_; }
+    const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
     const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
@@ -1408,7 +1411,8 @@ private:
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
-    std::unique_ptr<SpellSystem> spells_;        // after abilities_ and fire_
+    std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
+    std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;

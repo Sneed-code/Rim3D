@@ -2,7 +2,7 @@
 //   g++ -O3 -march=native -ffast-math -fopenmp -fsingle-precision-constant -std=c++20 tools/spellfx/look.cpp -o look -lz
 //   ./look view.txt frame.liv out.rgba [depth.f32]     out: w x h x 4 floats, premultiplied; depth: metres along each ray, w x h floats
 // view: w h | eye x y z | look x y z | lens (mm, 36 wide) | sooty bright | sun x y z | sunlight r g b | skylight r g b, all in one row; then, if not
-// 4.5 and still air: reach | wind x y.
+// 4.5 and still air: reach | wind x y; for icy wind then the way it blows x y z.
 #include "hlsl.h"
 #include "../../game/Plugins/LiveGas/Source/LiveGas/Public/LiveGasPlan.h"
 
@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     float v[20]; FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     for (float& x : v) if (fscanf(f, "%f", &x) != 1) return 1;
     float reach = 4.5f, windX = 0, windY = 0; if (fscanf(f, "%f %f %f", &reach, &windX, &windY) < 1 || reach < 0.1f) reach = 4.5f;
-    fclose(f);
+    float cx = 0, cy = 0, cz = 0; const bool cold = fscanf(f, "%f %f %f", &cx, &cy, &cz) == 3; fclose(f);
     const int w = int(v[0]), h = int(v[1]); const float3 eye(v[2], v[3], v[4]), to(v[5], v[6], v[7]);
     f = fopen(argv[2], "rb"); if (!f) return 1;
     char magic[4]; int n; float head[5]; if (fread(magic, 1, 4, f) != 4 || fread(&n, 4, 1, f) != 1 || fread(head, 4, 5, f) != 5 || n != 128) return 1;
@@ -40,6 +40,7 @@ int main(int argc, char** argv) {
         const float a = ((float(x) + 0.5f) / float(w) * 2 - 1) * k, b = (1 - (float(y) + 0.5f) / float(h) * 2) * k * float(h) / float(w);
         const float3 way = normalize(F + R * a + U * b); const size_t o = size_t(y) * size_t(w) + size_t(x);
         float stop = depth[o]; if (way.z < 0) stop = min(stop, (eye.z - 0.01f) / -way.z);
+        if (cold) { namespace C = LiveGasPlan::Cold; out[o] = LiveCold(eye, way, stop, float3(head[0], head[1], head[2]), head[3] * 128.0f, float3(cx, cy, cz), C::GoneAt(head[4]), C::RushAt(head[4]), C::GrainOf(reach), head[4], 110.0f, normalize(float3(v[11], v[12], v[13])), float3(v[14], v[15], v[16]), float3(v[17], v[18], v[19])); continue; }
         out[o] = LiveGas(eye, way, stop, float3(head[0], head[1], head[2]), head[3] * 128.0f, float4(veil.MidX, veil.MidY, veil.Rim, veil.Top), LiveGasPlan::GrainOf(reach), head[4], 110.0f, v[9], v[10], normalize(float3(v[11], v[12], v[13])), float3(v[14], v[15], v[16]), float3(v[17], v[18], v[19]), float3(0.07f, 0.068f, 0.066f), float3(0.42f, 0.33f, 0.24f));
     }
     f = fopen(argv[3], "wb"); if (!f) return 1; fwrite(out.data(), 16, out.size(), f); fclose(f);

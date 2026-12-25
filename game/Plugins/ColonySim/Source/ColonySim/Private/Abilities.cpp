@@ -56,7 +56,7 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
         a.description = def.text("description");
         a.slot = static_cast<int>(def.number("slot", 0.0));
         const std::string kind = def.text("kind");
-        a.kind = kind == "Fireball" ? AbilityKind::Fireball : kind == "Thunderbolt" ? AbilityKind::Thunderbolt : AbilityKind::Telekinesis;
+        a.kind = kind == "Fireball" ? AbilityKind::Fireball : kind == "Thunderbolt" ? AbilityKind::Thunderbolt : kind == "ColdCone" ? AbilityKind::ColdCone : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
         num("psy", a.psy);
         num("cooldown", a.cooldown);

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Cuts and layers the sounds of Fireball and Thunderbolt, and of every lightning strike near by (docs/design/abilities.md), from CC0
-recordings of real thunder, fire and electric arcs (freesound.org, ids in RECORDINGS).
+"""Cuts and layers the sounds of Fireball, Thunderbolt and Cone of cold, and of every lightning strike near by (docs/design/abilities.md), from CC0
+recordings of real thunder, fire, electric arcs, gas under pressure, winter storms and breaking ice (freesound.org, ids in RECORDINGS).
 
-    python3 tools/make_spell_sounds.py <folder with <id>.wav, mono, 44100 Hz, 16 bit>
+    python3 tools/make_spell_sounds.py <folder with <id>.wav, mono, 44100 Hz, 16 bit> [fire] [bolt] [cold]
 
 The finished files are in Git (game/Content/Rim3D/Sounds/cues/Spell_* and Lightning_*), so this only runs again to change them.
 Needs numpy. The loops join up with themselves without a click."""
@@ -21,6 +21,9 @@ RECORDINGS = {
     186932: "a burst of fire", 431174: "a ball of fire going off", 186374: "a bonfire being lit", 260554: "a rush of fire",
     737321: "a bang close by, out of doors", 784163: "a bang close by, out of doors", 187767: "a cannon", 475780: "a blast in a quarry, stones coming down",
     260555: "a rush of fire", 260584: "a rush of fire", 387924: "a large fire", 33943: "fire in the wind",
+    642961: "a fire extinguisher let go", 696013: "a fire extinguisher let go", 540091: "a rocket's blast", 675701: "a blizzard", 875997: "a storm whistling",
+    677716: "icicles breaking", 677717: "icicles breaking", 677718: "icicles breaking", 422633: "ice breaking", 329744: "ice breaking", 855116: "a thin sheet of ice cracking",
+    206155: "ice out of a freezer", 719973: "a block of ice breaking", 411979: "ice forming",
 }
 rng = np.random.default_rng(81224)
 SOURCE = Path(".")
@@ -166,7 +169,63 @@ def bolt():
         save("Lightning_Ground", take, fade(crackle(s, 0.9 * take, 0.9) * np.exp(-t / 0.35) + 0.25 * full(band(cut(387924, 2.0 * take, s, 1.6), 1500)) * np.exp(-t / 0.6), 0.002, 0.6), 0.7)
 
 
+def knocks(which, count, seconds=0.5, speed=1.0, skip=0):
+    """The hardest single knocks in a recording, each cut out from just before it."""
+    whole = band(cut(which, 0.0, 20.0), 200)
+    n = int(0.01 * RATE)
+    loud = np.abs(whole[: len(whole) // n * n]).reshape(-1, n).max(1)
+    out = []
+    while len(out) < count + skip and loud.max() > 0:
+        k = int(loud.argmax())
+        start = max(0.0, k * 0.01 - 0.012)
+        out.append(fade(full(cut(which, start, seconds, speed)), 0.002, seconds * 0.5))
+        loud[max(0, k - 18):k + int(seconds * 60)] = 0.0
+    return out[skip:]
+
+
+def cold():
+    # Only a breath drawn in, before anything is seen.
+    for take in (1, 2):
+        s = 0.6
+        t = clock(s)
+        save("Spell_ColdBreath", take, fade(full(band(cut(675701, 9.0 + 3 * take, s, 1.3), 500, 6000)) * (t / s) ** 2.2, 0.05, 0.03), 0.4)
+    # Gas let go under huge pressure: a hard front, the roar of it, a storm inside it, ice knocking about in it, and it dies away in a long hiss.
+    for take, (jet, start) in enumerate(((642961, 0.0), (696013, 1.2), (642961, 1.38)), 1):
+        s = 3.4
+        t = clock(s)
+        front = full(cut(540091, 0.0, s, 0.80 + 0.06 * take)) * np.exp(-t / 0.55)
+        roar = full(band(cut(jet, start, 0.75, 0.62), 70, 9000)) * np.interp(clock(0.75), (0, 0.02, 0.45, 0.75), (0, 1, 0.8, 0))
+        storm = full(cut(675701, (9.1, 17.2, 22.3)[take - 1], s, 1.35)) * np.interp(t, (0, 0.04, 0.5, 1.2, s), (0, 1, 0.8, 0.28, 0))
+        howl = full(band(cut(875997, 1.7 + 0.5 * take, s, 1.25), 300, 5000)) * np.interp(t, (0, 0.08, 0.5, 1.6, s), (0, 0.8, 0.7, 0.15, 0))
+        grit = lay(s, *[(k, rng.uniform(0.25, 0.8), 0.06 + 1.0 * rng.random() ** 1.4) for k in knocks(677716, 9, 0.35, 1.3) + knocks(677718, 9, 0.35, 1.45)])
+        hiss = band(rng.normal(size=len(t)), 2500, 12000)
+        hiss = full(hiss) * np.interp(t, (0, 0.02, 0.45, 1.0, s), (0, 0.6, 0.5, 0.10, 0))
+        save("Spell_ColdBlast", take, fade(lay(s, (snap(), 0.35, 0.0), (front, 1.0, 0.0), (thump(82, 30, 0.07, 0.28, 1.2), 0.9, 0.0), (roar, 0.9, 0.0), (storm, 0.75, 0.0), (howl, 0.4, 0.0), (grit, 0.5, 0.0), (hiss, 0.28, 0.0)), 0.0005, 1.0), 0.97, 1.7)
+    # Ice taking hold: creaks and ticks running over each other, slower and slower.
+    for take in (1, 2, 3):
+        s = 1.5
+        t = clock(s)
+        ticks = knocks(855116, 8, 0.25, 1.1 + 0.1 * take, take) + knocks(206155, 8, 0.25, 1.2, take)
+        run = lay(s, *[(k, rng.uniform(0.3, 1.0), 1.1 * rng.random() ** 1.9) for k in ticks])
+        save("Spell_IceForm", take, fade(lay(s, (full(run), 1.0, 0.0), (full(cut(411979, 0.1 * take, s, 1.1)) * np.exp(-t / 0.4), 0.35, 0.0)), 0.002, 0.5), 0.75)
+    # It breaks: one hard crack, the block coming apart, and its pieces landing one after the other.
+    for take in (1, 2, 3):
+        s = 2.2
+        t = clock(s)
+        crack = knocks((677716, 677718, 677717)[take - 1], 1, 0.9, 0.8)[0]
+        block = full(cut(719973, 0.0, 0.93, 0.85 + 0.07 * take))
+        bits = full(cut(422633, 0.0, 1.13, 0.92 + 0.06 * take))
+        falls = [(k, rng.uniform(0.2, 0.7), 0.22 + 1.0 * rng.random()) for k in knocks(677716, 6, 0.4, 0.9 + 0.1 * take, 2) + knocks(329744, 4, 0.4, 1.0, 1) + knocks(677718, 5, 0.4, 1.1, take)]
+        save("Spell_IceBreak", take, fade(lay(s, (snap(0.06), 0.30, 0.0), (crack, 1.0, 0.0), (block, 0.9, 0.0), (bits, 0.7, 0.015), (thump(150, 62, 0.03, 0.06, 0.4), 0.4, 0.0), *falls), 0.0005, 0.6), 0.95, 1.5)
+    # It gives by itself, thin and wet.
+    for take in (1, 2):
+        s = 1.2
+        parts = [(k, rng.uniform(0.3, 0.9), 0.7 * rng.random() ** 1.3) for k in knocks(855116, 6, 0.3, 1.0, take) + knocks(677717, 5, 0.35, 1.2, take)]
+        save("Spell_IceCrack", take, fade(lay(s, *parts), 0.001, 0.5), 0.6)
+
+
 if __name__ == "__main__":
     SOURCE = Path(sys.argv[1])
-    fire()
-    bolt()
+    for name, make in (("fire", fire), ("bolt", bolt), ("cold", cold)):
+        if len(sys.argv) < 3 or name in sys.argv[2:]:
+            make()

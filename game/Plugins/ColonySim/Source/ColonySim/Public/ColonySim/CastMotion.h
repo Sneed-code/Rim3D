@@ -22,14 +22,14 @@ namespace colony::cast {
 using arm::V3;
 using unclip::Frame;
 
-enum class Kind { Fire, Storm, Mind };
+enum class Kind { Fire, Storm, Mind, Frost };
 
 // Directions here are the body's own: x ahead, y to its right, z up. Lengths are in arm's lengths.
 struct Input {
     Kind kind = Kind::Fire;
     bool on = false;          // it is being cast now
     float power = 0.0f;       // how far it is, 0 to 1: the fire's size, how near the lightning is, how firmly the mind holds
-    float swing = -1.0f;      // 0 to 1 while it is thrown (the fire's own throw), under 0 otherwise
+    float swing = -1.0f;      // 0 to 1 while it is thrown (the fire's own throw) or blows out of the hands (frost), under 0 otherwise
     float ball = 0.0f;        // the fire's radius
     V3 way{1.0, 0.0, 0.0};    // toward what it is aimed at or holds
     V3 go;                    // how fast what the mind holds moves, m/s
@@ -58,6 +58,11 @@ struct Pose {
     float heed = 0.0f;      // as far as it minds this and not what the animation looks at, 0 to 1
     float raise[2] = {};    // each shoulder up
     float sink = 0.0f;      // how far the knees give, of the leg
+    float push = 0.0f;      // how far the hips drive ahead of the feet, of the leg
+    float step = 0.0f;      // how far the left foot has stepped ahead, of the leg,
+    float lift = 0.0f;      // and how high it is off the ground on its way
+    float heel = 0.0f;      // degrees the right heel comes up as that leg drives
+    float reach = 0.0f;     // degrees both shoulders come forward
     V3 orb;                 // the middle of the fire from the right shoulder
     bool any() const;
 };
@@ -76,16 +81,28 @@ private:
         double rate = 9.0;
     };
     enum Channel { Hand = 0, Palm = 3, Fingers = 6, Pole = 9, Weight = 12, Curl, PerArm };
-    enum Trunk { Bend = 2 * PerArm, Twist, Lean, Nod, Look, Heed, RaiseL, RaiseR, Sink, Count };
+    enum Trunk { Bend = 2 * PerArm, Twist, Lean, Nod, Look, Heed, RaiseL, RaiseR, Sink, Push, Heel, Reach, Count };
     void aimArm(int side, const V3& hand, const V3& palm, const V3& fingers, const V3& pole, double weight, double curl, double rate);
     void trunk(double bend, double twist, double lean, double nod, double look, double raiseL, double raiseR, double sink, double rate);
+    void drive(double push, double heel, double reach, double rate);
+    void stepOut(double to, double seconds);
+    void walkStep(double dt);
     void rest(double rate);
     void fire(const Input& in);
     void storm(const Input& in);
     void mind(const Input& in);
+    void frost(const Input& in);
     V3 noise(double pace, int which) const;
 
+    // A step of the left foot: it leaves, travels and is set down at a set time, so that it never glides over the ground.
+    struct Glide {
+        double at = 0.0, speed = 0.0, force = 0.0;
+        void toward(double to, double left, double dt);  // the smoothest way to be at rest there in that time
+    };
+
     Spring s_[Count];
+    Glide ahead_, lift_;
+    double stepTo_ = 0.0, stepLong_ = 0.3, stepLeft_ = 0.0;
     Pose pose_;
     Input last_;
     double clock_ = 0.0;
@@ -116,7 +133,7 @@ private:
     int pelvis_ = -1, neck_ = -1, head_ = -1;
     std::vector<int> spine_;
     int clavicle_[2] = {-1, -1}, upper_[2] = {-1, -1}, lower_[2] = {-1, -1}, hand_[2] = {-1, -1};
-    int thigh_[2] = {-1, -1}, calf_[2] = {-1, -1}, foot_[2] = {-1, -1};
+    int thigh_[2] = {-1, -1}, calf_[2] = {-1, -1}, foot_[2] = {-1, -1}, ball_[2] = {-1, -1};
     std::vector<int> finger_[2];
     V3 fingers_[2], palm_[2];  // in the hand's own space
     V3 face_, crown_;          // the way the face looks and the top of the head, in the head's

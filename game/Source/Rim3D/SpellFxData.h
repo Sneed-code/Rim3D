@@ -15,6 +15,10 @@ namespace SpellFxData
 	inline const TCHAR* const FlightMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellFlight.M_SpellFlight");
 	/** The burst as the graphics card works it out live (Plugins/LiveGas), marched through; its two volumes are set at run time. */
 	inline const TCHAR* const LiveMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellLive.M_SpellLive");
+	/** Icy wind, worked out live as well (docs/design/abilities.md "Cone of cold"), the ice it leaves and the splinters in it. */
+	inline const TCHAR* const ColdMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCold.M_SpellCold");
+	inline const TCHAR* const IceMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellIce.M_SpellIce");
+	inline const TCHAR* const IceBitMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellIceBit.M_SpellIceBit");
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** The sphere is this many times as wide as the fire in it: room for the tongues (the 5.76 in SpellFxShader.h is its square). */

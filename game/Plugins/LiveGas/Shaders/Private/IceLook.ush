@@ -1,0 +1,108 @@
+// What ice looks like (docs/design/abilities.md "Cone of cold"): the ice itself is real shape (ColonySim/IceShape.h); this says what
+// is in it. Clear where it froze slowly, clouded where the wind struck, with cracks, trapped air and frost at their true depth under the
+// surface: they shift against it as the eye moves. Metres, in the ice's own space. A material's custom nodes include this file.
+
+#pragma once
+#include "/Plugin/LiveGas/Private/LiveGasLook.ush"
+
+float IceMany(float3 p)
+{
+	return 0.50 * LgLump(p) + 0.27 * LgLump(p * 2.17 + float3(3.1, 7.7, 1.3)) + 0.15 * LgLump(p * 4.6 + float3(9.2, 2.4, 5.8)) + 0.08 * LgLump(p * 9.7);
+}
+
+// Flat cracks: thin sheets where one wandering value goes through its middle. 0 to 1.
+float IceCrack(float3 p, float fine)
+{
+	float3 bend = float3(LgLump(p * 0.9 + float3(4.0, 4.0, 4.0)), LgLump(p * 0.9 + float3(19.0, 19.0, 19.0)), LgLump(p * 0.9 + float3(37.0, 37.0, 37.0)));
+	float n = LgLump(p * float3(0.55, 1.0, 0.8) + bend * 0.9);
+	float m = LgLump(p * float3(1.7, 0.9, 1.2) + bend * 0.6 + float3(8.0, 3.0, 6.0));
+	float a = 1.0 - smoothstep(0.0, fine, abs(n - 0.5));
+	float b = 1.0 - smoothstep(0.0, fine * 0.8, abs(m - 0.47));
+	return max(a, 0.7 * b);
+}
+
+// Frost feathers: needles that run out from where each one began, about a hand wide. 0 to 1.
+float IceFeather(float3 P)
+{
+	float3 q = P * 8.5;
+	float3 cell = floor(q - float3(0.5, 0.5, 0.5));
+	float best = 9.0;
+	float3 away = float3(0.0, 0.0, 1.0);
+	float own = 0.0;
+	for (int i = 0; i < 8; ++i)
+	{
+		float3 c = cell + float3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1));
+		float a = LgHash(c + float3(0.5, 0.5, 0.5));
+		float b = LgHash(c + float3(31.5, 7.5, 13.5));
+		float3 d = q - (c + float3(0.25 + 0.5 * a, 0.25 + 0.5 * b, 0.25 + 0.5 * frac(a * 7.31 + b * 3.17)));
+		float far = dot(d, d);
+		if (far < best) { best = far; away = d; own = a * 50.0 + b * 23.0; }
+	}
+	best = sqrt(best);
+	float3 way = away / (best + 0.0001) * 7.5 + float3(own, own * 1.7, own * 2.3);
+	float needles = 0.62 * LgLump(way) + 0.38 * LgLump(way * 2.6 + float3(5.0, 1.0, 9.0));
+	return smoothstep(0.53, 0.63, needles) * (1.0 - smoothstep(0.15, 0.62, best));
+}
+
+// Its colour, and how much it hides. Look: one long, from the eye to P. White and Deep: Vertex.white and .deep. Far: metres to the eye.
+float4 IceBody(float3 P, float3 Look, float3 N, float White, float Deep, float Melt, float Far)
+{
+	float facing = saturate(abs(dot(Look, N)));
+	float edge = pow(1.0 - facing, 3.0);
+	// Bent on its way in, as light is.
+	float3 bent = normalize(Look * 0.76 - N * 0.24);
+	float thick = saturate(Deep / 0.05);
+	float cloud = IceMany(P * 26.0);
+	float inside = 0.0;
+	float air = 0.0;
+	float left = 1.0;
+	for (int i = 1; i <= 4; ++i)
+	{
+		float3 q = P + bent * (Deep * 0.28 * i);
+		inside += left * IceCrack(q * 21.0, 0.030 + 0.010 * i) * 0.55;
+		float b = LgLump(q * 210.0);
+		air += left * smoothstep(0.83, 0.93, b) * LgLump(q * 17.0) * 0.9;
+		left *= 0.72;
+	}
+	// Farther off the finest things would only crawl: they even out.
+	float nearby = 1.0 - smoothstep(5.0, 14.0, Far);
+	air *= nearby;
+	inside = lerp(0.16, saturate(inside), 0.25 + 0.75 * nearby);
+	float frost = smoothstep(0.68, 1.06, White * 0.42 + cloud);
+	// Needles of rime on what faces the wind.
+	float rime = pow(LgLump(P * float3(160.0, 160.0, 90.0)), 2.0) * nearby;
+	frost = max(saturate(frost * (0.75 + 0.6 * rime)), 0.62 * IceFeather(P) * (1.0 - smoothstep(12.0, 30.0, Far))) * (1.0 - 0.65 * Melt);
+	float3 clear = lerp(float3(0.46, 0.68, 0.77), float3(0.20, 0.47, 0.62), thick);
+	float3 white = lerp(float3(0.70, 0.82, 0.90), float3(0.93, 0.96, 0.98), cloud);
+	float3 color = lerp(clear, white, saturate(frost + 0.75 * inside + 0.6 * air));
+	float hides = 0.08 + 0.26 * thick + 0.34 * edge + 0.55 * inside * (0.4 + 0.6 * thick) + 0.45 * air;
+	hides = lerp(saturate(hides), 0.93, frost) * lerp(1.0, 0.8, Melt);
+	return float4(color.x, color.y, color.z, hides);
+}
+
+// Which way its skin faces, close up: hammered and rippled by the wind, never flat. One long.
+float3 IceBump(float3 P, float3 N, float White, float Melt, float Far)
+{
+	float e = 0.0035;
+	float k = 46.0;
+	float h0 = IceMany(P * k);
+	float3 g = float3(IceMany((P + float3(e, 0.0, 0.0)) * k) - h0, IceMany((P + float3(0.0, e, 0.0)) * k) - h0, IceMany((P + float3(0.0, 0.0, e)) * k) - h0) / (e * k);
+	g = g - N * dot(g, N);
+	float much = lerp(0.34, 0.75, White) * (1.0 - 0.6 * Melt) * (1.0 - 0.7 * smoothstep(6.0, 25.0, Far));
+	return normalize(N - g * much);
+}
+
+// How rough: wet and glassy, or dull with frost.
+float IceRough(float3 P, float White, float Melt)
+{
+	float frost = smoothstep(0.68, 1.06, White * 0.42 + IceMany(P * 26.0));
+	return lerp(lerp(0.09, 0.03, Melt), lerp(0.55, 0.20, Melt), frost);
+}
+
+// It grows out of the place it stands on, without a jump at either end, and melts back into it. Out: from there to where it ends up (its own length).
+float3 IceGrow(float3 Out, float When, float Clock, float Melt)
+{
+	float g = saturate((Clock - When) / 0.42);
+	g = g * g * (3.0 - 2.0 * g);
+	return Out * (g * (1.0 - Melt * Melt) - 1.0);
+}

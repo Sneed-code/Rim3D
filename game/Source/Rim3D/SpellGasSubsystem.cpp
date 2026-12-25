@@ -51,6 +51,17 @@ namespace
 	constexpr float GasTailSeconds = 1.3f;     // a ball's tail after the ball
 	constexpr float GasMostBend = 2.6f;        // metres of the simulation's a tail may bend: past that it ends
 	const TCHAR* const GasCubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
+
+	/** Where to look for what stands in its way: the middle of the last box it fills (X, Y), and how far each way (Z). Metres. */
+	FVector3f GasAbout(const FLiveGasFire& Gas, const FVector3f& Foot)
+	{
+		const FLiveGasBox Box = Gas.BoxOf(Gas.GetBoxes() - 1);
+		if (!Gas.IsCold())
+		{
+			return FVector3f(Foot.X, Foot.Y, 0.55f * Box.Wide());
+		}
+		return FVector3f(Foot.X + Box.Low.X + 0.5f * Box.Wide(), Foot.Y + Box.Low.Y + 0.5f * Box.Wide(), 0.55f * Box.Wide());
+	}
 }
 
 bool USpellGasSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -88,6 +99,7 @@ bool USpellGasSubsystem::IsReady()
 		BurstMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::BurstMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		FlightMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::FlightMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		LiveMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::LiveMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		ColdMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::ColdMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		CinderMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::CinderMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!BurstMaterial || !FlightMaterial)
 		{
@@ -257,13 +269,13 @@ void USpellGasSubsystem::Clap(const FVector& Foot, float RadiusM)
 	++Stats.Bursts;
 }
 
-bool USpellGasSubsystem::StartLive(FCloud& Cloud, const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level)
+bool USpellGasSubsystem::TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material)
 {
 	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const int32 Most = FMath::Clamp(GSpellLiveFires.GetValueOnGameThread(), 0, 4);
-	if (!Source || !Source->GetSim() || !LiveMaterial || Most == 0 || !FLiveGasFire::IsSupported() || !PC || !PC->PlayerCameraManager ||
-		FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Heart) > FMath::Max(0.0f, GSpellLiveMetres.GetValueOnGameThread()) * 100.0)
+	if (!Source || !Source->GetSim() || !Material || Most == 0 || !FLiveGasFire::IsSupported() || !PC || !PC->PlayerCameraManager ||
+		FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Where) > FMath::Max(0.0f, GSpellLiveMetres.GetValueOnGameThread()) * 100.0)
 	{
 		return false;
 	}
@@ -284,12 +296,72 @@ bool USpellGasSubsystem::StartLive(FCloud& Cloud, const FVector& Floor, float Ra
 		LiveLook.Add(Look);
 		LiveMore.Add(More);
 	}
-	if (Slot >= Most || !MakeCloud(Cloud, LiveMaterial))
+	if (Slot >= Most || !MakeCloud(Cloud, Material))
 	{
 		return false;
 	}
 	LiveTaken[Slot] = true;
 	Cloud.Slot = Slot;
+	if (UMaterialInstanceDynamic* Own = Cloud.Material.Get())
+	{
+		Own->SetTextureParameterValue(TEXT("LookCells"), LiveLook[Slot]);
+		Own->SetTextureParameterValue(TEXT("MoreCells"), LiveMore[Slot]);
+	}
+	return true;
+}
+
+uint32 USpellGasSubsystem::Blow(const FVector& Floor, const FVector& Mouth, const FVector& Way, float ReachM, float HalfWideM, float SpeedMps, int32 Level)
+{
+	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
+	FCloud Cloud;
+	if (!IsReady() || !Source || !TakeSlot(Cloud, Mouth, ColdMaterial))
+	{
+		return 0;
+	}
+	Cloud.Level = Level;
+	Cloud.Reach = FMath::Clamp(ReachM, 1.0f, 14.0f);
+	Cloud.At = FVector(Mouth.X, Mouth.Y, Floor.Z);
+	FLiveGasBlast Blast;
+	Blast.Mouth = FVector3f((Mouth - Cloud.At) * 0.01);
+	Blast.Way = FVector3f(Way);
+	Blast.HalfWide = HalfWideM;
+	Blast.Speed = SpeedMps;
+	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
+	const FVector Air = Wind ? Wind->GetVelocityAt(Mouth) * 0.01 : FVector::ZeroVector;
+	const uint32 Seed = static_cast<uint32>(Random.RandRange(1, 1 << 24));
+	Cloud.Live = MakeShared<FLiveGasFire>(Blast, Cloud.Reach, Seed, FVector2f(static_cast<float>(Air.X), static_cast<float>(Air.Y)), FVector3f(ToSun()));
+	GatherSolids(Cloud, *Source);
+	FillBox(Cloud, *Source, 0);
+	Cloud.SolidsUpTo = 1;
+	Cloud.Number = ++LastBlow;
+	if (Bursts.Num() >= GasMostBursts)
+	{
+		Drop(Bursts[0]);
+		Bursts.RemoveAt(0);
+	}
+	Bursts.Add(MoveTemp(Cloud));
+	++Stats.ColdBlasts;
+	return LastBlow;
+}
+
+void USpellGasSubsystem::MoveBlow(uint32 Number, const FVector& Mouth, bool bBlows)
+{
+	for (FCloud& Cloud : Bursts)
+	{
+		if (Number != 0 && Cloud.Number == Number && Cloud.Live)
+		{
+			Cloud.Live->MoveMouth(FVector3f((Mouth - Cloud.At) * 0.01), bBlows);
+		}
+	}
+}
+
+bool USpellGasSubsystem::StartLive(FCloud& Cloud, const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level)
+{
+	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
+	if (!Source || !TakeSlot(Cloud, Heart, LiveMaterial))
+	{
+		return false;
+	}
 	Cloud.Level = Level;
 	Cloud.Reach = FMath::Clamp(RadiusM, 0.5f, 12.0f);
 	// Its box stands on the ground, or hangs in the air when it goes off high up; where it goes off is that much over its foot.
@@ -303,11 +375,6 @@ bool USpellGasSubsystem::StartLive(FCloud& Cloud, const FVector& Floor, float Ra
 	GatherSolids(Cloud, *Source);
 	FillBox(Cloud, *Source, 0);
 	Cloud.SolidsUpTo = 1;
-	if (UMaterialInstanceDynamic* Material = Cloud.Material.Get())
-	{
-		Material->SetTextureParameterValue(TEXT("LookCells"), LiveLook[Slot]);
-		Material->SetTextureParameterValue(TEXT("MoreCells"), LiveMore[Slot]);
-	}
 	++Stats.LiveBursts;
 	Stats.LiveSolids = FMath::Max(Stats.LiveSolids, static_cast<int32>(Cloud.Solids.size()));
 	return true;
@@ -316,9 +383,9 @@ bool USpellGasSubsystem::StartLive(FCloud& Cloud, const FVector& Floor, float Ra
 void USpellGasSubsystem::GatherSolids(FCloud& Cloud, const USimSubsystem& Source) const
 {
 	const FVector3f Foot((Cloud.At - Source.GetWorldOrigin()) * 0.01);
-	const float Half = 0.55f * Cloud.Live->BoxOf(LiveGasPlan::Stages - 1).Wide();
-	colony::fireBlocks(*Source.GetSim(), Foot.X, Foot.Y, Half, Cloud.Level, Cloud.Solids);
-	Cloud.SolidsKey = colony::fireBlocksKey(*Source.GetSim(), Foot.X, Foot.Y, Half, Cloud.Level);
+	const FVector3f About = GasAbout(*Cloud.Live, Foot);
+	colony::fireBlocks(*Source.GetSim(), About.X, About.Y, About.Z, Cloud.Level, Cloud.Solids);
+	Cloud.SolidsKey = colony::fireBlocksKey(*Source.GetSim(), About.X, About.Y, About.Z, Cloud.Level);
 	// What is over its head, for its light to stay under.
 	Cloud.Ceiling = 100.0f;
 	for (const colony::FireBlock& Block : Cloud.Solids)
@@ -374,7 +441,7 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 	}
 	FLiveGasFire& Fire = *Cloud.Live;
 	// The boxes it will grow into, one a frame and always before it needs them.
-	for (int32 Stage = Cloud.SolidsUpTo; Stage < LiveGasPlan::Stages; ++Stage)
+	for (int32 Stage = Cloud.SolidsUpTo; Stage < Fire.GetBoxes(); ++Stage)
 	{
 		FillBox(Cloud, Source, Stage);
 		Cloud.SolidsUpTo = Stage + 1;
@@ -387,11 +454,11 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 	if (Fire.GetAge() >= Cloud.NextLook)
 	{
 		Cloud.NextLook = Fire.GetAge() + 0.1f;
-		const FVector3f Foot((Cloud.At - Source.GetWorldOrigin()) * 0.01);
-		if (colony::fireBlocksKey(*Source.GetSim(), Foot.X, Foot.Y, 0.55f * Fire.BoxOf(LiveGasPlan::Stages - 1).Wide(), Cloud.Level) != Cloud.SolidsKey)
+		const FVector3f About = GasAbout(Fire, FVector3f((Cloud.At - Source.GetWorldOrigin()) * 0.01));
+		if (colony::fireBlocksKey(*Source.GetSim(), About.X, About.Y, About.Z, Cloud.Level) != Cloud.SolidsKey)
 		{
 			GatherSolids(Cloud, Source);
-			for (int32 Stage = LiveGasPlan::StageOf(Fire.GetAge()); Stage < Cloud.SolidsUpTo; ++Stage)
+			for (int32 Stage = Fire.IsCold() ? 0 : LiveGasPlan::StageOf(Fire.GetAge()); Stage < Cloud.SolidsUpTo; ++Stage)
 			{
 				FillBox(Cloud, Source, Stage);
 			}
@@ -417,7 +484,7 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 				High = Lying + Pawn->GetActorForwardVector() * 30.0;
 			}
 			const float Away = static_cast<float>(FVector::Dist(Low, Cloud.At)) * 0.01f;
-			if (Away < 0.6f * Fire.GetBox().Wide())
+			if (Away < (Fire.IsCold() ? 1.1f : 0.6f) * Fire.GetBox().Wide())
 			{
 				FLiveGasBody Body;
 				Body.A = FVector3f((Low - Cloud.At) * 0.01);
@@ -445,6 +512,20 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 	SetDaylight(*Material, FQuat::Identity);
 	Material->SetVectorParameterValue(TEXT("Low"), FLinearColor(Box.Low.X, Box.Low.Y, Box.Low.Z));
 	Material->SetScalarParameterValue(TEXT("Wide"), Box.Wide());
+	if (Fire.IsCold())
+	{
+		const FVector3f Way = Fire.GetBlast().Way;
+		Material->SetVectorParameterValue(TEXT("Blows"), FLinearColor(Way.X, Way.Y, Way.Z));
+		Material->SetScalarParameterValue(TEXT("Gone"), LiveGasPlan::Cold::GoneAt(T));
+		Material->SetScalarParameterValue(TEXT("Rush"), LiveGasPlan::Cold::RushAt(T));
+		Material->SetScalarParameterValue(TEXT("Grain"), LiveGasPlan::Cold::GrainOf(Fire.GetReach()));
+		Material->SetScalarParameterValue(TEXT("Age"), T);
+		Material->SetScalarParameterValue(TEXT("Steps"), FMath::Clamp(GSpellGasSteps.GetValueOnGameThread() * 1.5f, 16.0f, 160.0f));
+		Material->SetScalarParameterValue(TEXT("Fade"), 1.0f - FMath::SmoothStep(LiveGasPlan::Cold::Lasts - 1.4f, LiveGasPlan::Cold::Lasts, T));
+		Mesh->SetVisibility(bShown);
+		Stats.ColdFrames += bShown ? 1 : 0;
+		return true;
+	}
 	// Smoothly wider, whatever the box does: nothing drawn may jump when it grows.
 	const LiveGasPlan::FVeil Veil = LiveGasPlan::VeilAt(T, Fire.GetReach(), Fire.GetWind().X, Fire.GetWind().Y);
 	Material->SetVectorParameterValue(TEXT("Veil"), FLinearColor(Veil.MidX, Veil.MidY, Veil.Rim));

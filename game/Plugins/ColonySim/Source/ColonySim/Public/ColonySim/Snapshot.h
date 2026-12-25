@@ -1595,7 +1595,7 @@ struct MindGripView {
 struct SpellCastView {
     Entity caster = kNoEntity;
     DefId ability;
-    uint8_t kind = 0;        // AbilityKind: 1 fireball, 2 thunderbolt
+    uint8_t kind = 0;        // AbilityKind: 1 fireball, 2 thunderbolt, 3 cone of cold
     uint8_t phase = 0;       // SpellPhase: 0 hands not free yet, 1 swelling (or calling), 2 full, 3 the arm swings
     float phaseT = 0.0f;     // 0 to 1 through the phase
     float power = 0.0f;      // 0 to 1: a fireball's size, how near the lightning is
@@ -1616,6 +1616,37 @@ struct SpellBallView {
     float x = 0.0f, y = 0.0f, z = 0.0f;
     float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
     float age = 0.0f;                       // real seconds at 1x
+};
+
+// A blast of icy wind (docs/design/abilities.md "Cone of cold"), from when it goes until a while after it is spent. Where its parcels
+// struck is where ice grows; the list only gets longer.
+struct ColdBlastView {
+    struct Strike {
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        float nx = 0.0f, ny = 0.0f, nz = 1.0f;  // the way the surface faces
+        float wx = 1.0f, wy = 0.0f, wz = 0.0f;  // the way the wind came
+        float cold = 0.0f;                      // 0 to 1
+        float hard = 0.0f;                      // m/s into it
+        Entity thing = kNoEntity;
+        bool pawn = false;
+    };
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float age = 0.0f;  // real seconds at 1x
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // the hands now...
+    float dx = 1.0f, dy = 0.0f, dz = 0.0f;  // ...and the way it goes
+    float reach = 0.0f, mouth = 0.0f, wide = 0.0f, speed = 0.0f, seconds = 0.0f;
+    bool blowing = false;
+    std::vector<Strike> strikes;
+};
+
+// Something shut in ice (Frost.h).
+struct FrozenView {
+    Entity thing = kNoEntity;
+    float left = 0.0f, most = 0.0f;  // real seconds at 1x
+    float wx = 1.0f, wy = 0.0f, wz = 0.0f;  // the wind that did it
+    uint32_t seed = 0;
 };
 
 // What a person can do with a key (docs/design/abilities.md), for the bar.
@@ -1824,6 +1855,8 @@ struct Snapshot {
     std::vector<AbilityView> abilities;    // everyone with an ability or a developer's tick
     std::vector<SpellCastView> spellCasts;
     std::vector<SpellBallView> spellBalls;
+    std::vector<ColdBlastView> coldBlasts;
+    std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind
     bool freePsy = false;                  // developer: abilities cost nothing...

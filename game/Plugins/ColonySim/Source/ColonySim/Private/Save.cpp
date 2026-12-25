@@ -120,6 +120,7 @@
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
+#include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -902,6 +903,7 @@ struct SaveData {
     Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
     AbilitySystem::Saved abilities;   // section "abilities" (docs/design/abilities.md)
     SpellSystem::Saved spells;        // section "spells"
+    FrostSystem::Saved frost;         // section "frost"
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -6478,7 +6480,57 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad flung thing");
         });
     });
-    ar.section("spells", 1, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
+    ar.section("frost", 1, [&] {  // what is in ice, and icy wind on its way (docs/design/abilities.md "Cone of cold")
+        const auto place = [&](const char* x, const char* y, const char* z, cold::Vec& v) {
+            ar.value(x, v.x);
+            ar.value(y, v.y);
+            ar.value(z, v.z);
+            ar.require(std::isfinite(v.x + v.y + v.z), "the save file has a bad blast of cold");
+        };
+        ar.list("frozen", d.frost.frozen, [&](Frozen& f) {
+            ar.value("thing", f.thing);
+            ar.value("dose", f.dose);
+            ar.value("stepsLeft", f.stepsLeft);
+            ar.value("stepsMost", f.stepsMost);
+            ar.value("wayX", f.wayX);
+            ar.value("wayY", f.wayY);
+            ar.value("wayZ", f.wayZ);
+            ar.value("x", f.x);
+            ar.value("y", f.y);
+            ar.value("z", f.z);
+            ar.value("health", f.health);
+            ar.value("seed", f.seed);
+            ar.value("pushed", f.pushed);
+            ar.require(std::isfinite(f.dose + f.wayX + f.wayY + f.wayZ + f.x + f.y + f.z + f.health) && f.stepsLeft >= 0 && f.stepsMost >= 0, "the save file has something badly frozen");
+        });
+        ar.list("blasts", d.frost.blasts, [&](FrostSystem::SavedBlast& b) {
+            ar.value("id", b.id);
+            ar.value("caster", b.caster);
+            ar.text("ability", b.ability);
+            ar.value("level", b.level);
+            ar.value("age", b.age);
+            ar.value("flung", b.flung);
+            ar.value("blowing", b.blowing);
+            place("mouthX", "mouthY", "mouthZ", b.mouth);
+            place("startX", "startY", "startZ", b.stream.start);
+            place("goesX", "goesY", "goesZ", b.stream.way);
+            ar.value("seed", b.stream.seed);
+            ar.value("seconds", b.stream.age);
+            ar.value("out", b.stream.out);
+            ar.value("stopped", b.stream.stopped);
+            ar.list("parcels", b.stream.parcels, [&](cold::Parcel& p) {
+                place("x", "y", "z", p.at);
+                place("vx", "vy", "vz", p.speed);
+                ar.value("cold", p.cold);
+                ar.value("gone", p.gone);
+                ar.value("knocks", p.knocks);
+                ar.value("last", p.last);
+            });
+            ar.require(b.level >= 0 && b.level < Map::kAllLevels && b.age >= 0 && b.stream.out >= 0 && std::isfinite(b.stream.age), "the save file has a bad blast of cold");
+        });
+        ar.value("nextBlast", d.frost.nextBlast);
+    });
+    ar.section("spells", 2, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {
             ar.value("caster", c.caster);
             ar.text("ability", c.ability);
@@ -6497,6 +6549,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("heldX", c.heldX);
             ar.value("heldY", c.heldY);
             ar.value("health", c.health);
+            if (ar.sectionVersion() >= 2) {
+                ar.value("blast", c.blast);
+            }
             ar.require(static_cast<int>(c.phase) <= static_cast<int>(SpellPhase::Throw) && c.power >= 0.0f && c.power <= 1.0f && c.level >= 0 && c.level < Map::kAllLevels &&
                            std::isfinite(c.aimX + c.aimY + c.aimZ + c.heldX + c.heldY + c.health),
                        "the save file has a bad spell");
@@ -9394,6 +9449,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.talents_->states().erase(e);
         from.abilities_->forget(e);
         from.spells_->forget(e);
+        from.frost_->forget(e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
@@ -9629,6 +9685,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.wires = sim.wires_->save();
     d.abilities = sim.abilities_->save();
     d.spells = sim.spells_->save();
+    d.frost = sim.frost_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -10440,6 +10497,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     sim.flung_->restore(d.flung);
     sim.abilities_->restore(d.abilities);
+    sim.frost_->restore(d.frost);
     sim.spells_->restore(d.spells);
     if (!sim.wires_->restore(d.wires, error)) {
         return false;

@@ -77,9 +77,8 @@ namespace LiveGasPlan
 	 * The next step when that many seconds are still owed to what is on the screen; 0: wait for the next frame. A frame's time is cut into
 	 * even parts, none left over: steps of a fixed length give two in one frame and three in the next, which is seen as a stutter.
 	 */
-	inline float StepFor(float T, float Owed, int MostSteps)
+	inline float CutEven(float Usual, float Owed, int MostSteps)
 	{
-		const float Usual = StepAt(T);
 		if (Owed < Usual * 0.5f || MostSteps <= 0)
 		{
 			return 0.0f;
@@ -88,6 +87,11 @@ namespace LiveGasPlan
 		Parts = Parts < 1 ? 1 : Parts > MostSteps ? MostSteps : Parts;
 		const float Each = Owed / static_cast<float>(Parts);
 		return Each < 1.0f / 30.0f ? Each : 1.0f / 30.0f;
+	}
+
+	inline float StepFor(float T, float Owed, int MostSteps)
+	{
+		return CutEven(StepAt(T), Owed, MostSteps);
 	}
 
 	/** How often the pressure goes down through the grids and up again in one step. */
@@ -130,6 +134,43 @@ namespace LiveGasPlan
 	inline float FlameAt(float T)
 	{
 		return std::min(1.0f, T / 0.06f) * std::exp(-T / 0.72f) * std::clamp((3.2f - T) / 0.8f, 0.0f, 1.0f);
+	}
+
+	/**
+	 * A blast of icy wind instead of a burst (docs/design/abilities.md "Cone of cold"): one box from first to last, along the way it
+	 * blows, and no fire in it.
+	 */
+	namespace Cold
+	{
+		inline constexpr float Lasts = 5.0f;
+		inline constexpr float Blows = 0.45f;
+
+		inline float CellOf(float Reach) { return 1.20f * Reach / static_cast<float>(Cells); }
+
+		/** The low corner of the box along one axis, from the mouth's place there and which way it blows, -1 to 1; `bUp`: never below the ground. */
+		inline float LowOf(float Mouth, float Way, float Reach, bool bUp)
+		{
+			const float Side = CellOf(Reach) * static_cast<float>(Cells);
+			const float Low = Mouth + Way * Reach * 0.5f - 0.5f * Side;
+			return bUp ? std::max(0.0f, Low) : Low;
+		}
+
+		/** How fast it comes out: there at once, a hard gust, and cut off quickly. */
+		inline float SpeedAt(float T, float Speed)
+		{
+			return Speed * std::min(1.0f, T / 0.03f) * (1.0f - 0.30f * T / Blows) * std::clamp((Blows - T) / 0.07f, 0.0f, 1.0f);
+		}
+
+		inline float StepAt(float T) { return T < 0.60f ? 1.0f / 120.0f : 1.0f / 60.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
+
+		/** The finest curls, metres. */
+		inline float GrainOf(float Reach) { return 0.0105f * Reach; }
+
+		/** How far the wind has gone by then, for the grain that goes with it. */
+		inline float GoneAt(float T) { return 12.0f * (1.0f - std::exp(-T / 0.35f)); }
+		/** How much of a rush it still is, 1 to 0: streaks, later only mist. */
+		inline float RushAt(float T) { return T < 0.35f ? 1.0f : std::exp(-(T - 0.35f) / 0.30f); }
 	}
 
 	/** A burning piece in flight, metres seen from the burst's place: thrown like a stone, dragged by the air. */

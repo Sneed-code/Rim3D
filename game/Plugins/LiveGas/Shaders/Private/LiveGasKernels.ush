@@ -387,6 +387,126 @@ void KBurn(int3 p)
 	PUT(OutB, p, k);
 }
 
+// ---- Icy wind (docs/design/abilities.md "Cone of cold"): KCold takes the place of KBurn, KStill that of KLight. In Gas: nothing hot,
+// nothing that burns; mist where soot is, blown snow and splinters where dust is. JetAt: the middle of the mouth and how wide it is;
+// JetWay: which way it blows and how fast, 0 when it has stopped.
+
+void KStill(int3 p)
+{
+	PUT(OutA, p, float4(Wind.x, Wind.y, 0.0, 0.0));
+	PUT(OutB, p, float4(0.0, 0.0, 0.0, 0.0));
+}
+
+void KCold(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float3 way = float3(JetWay.x, JetWay.y, JetWay.z);
+	float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+	float swell = 0.0;
+	k.x = 0.0;
+	k.y = 0.0;
+	float fast = length(float3(v.x, v.y, v.z));
+	if (on.w > 0.5)
+	{
+		// It dries up: thin mist first, most of all past its reach; snow falls out where the air is slow.
+		float past = saturate((length(o) - Scale * 4.5) * 0.8);
+		k.z = max(0.0, k.z * exp(-Dt * (0.30 + 5.0 * past)) - Dt * (0.05 + 0.06 * saturate(Clock - 0.8)));
+		k.w = max(0.0, k.w * exp(-Dt * (0.9 * saturate(1.0 - fast * 0.12) + 0.25 + 5.0 * past)) - Dt * 0.04);
+		// What the wind tears off the ground it runs over: snow that lay there a moment ago.
+		if (on.z < 0.5 && k.z > 0.05)
+		{
+			k.w = min(k.w + Dt * saturate((fast - 6.0) * 0.08) * 5.0 * Lumps(m * 3.1, Seed + 3), 1.4);
+		}
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	if (JetWay.w > 0.1)
+	{
+		float s = dot(o, way);
+		float3 e = o - way * s;
+		float r = length(e);
+		// Never an even stream: it comes in gusts, thicker here than there, and frays at its rim.
+		float3 q = o * (1.7 / JetAt.w) - way * (Clock * JetWay.w * 1.7 / JetAt.w);
+		float gust = Cloud(q, Seed + 11);
+		float rim = JetAt.w * (0.55 + 0.9 * gust) * lerp(0.35, 1.0, saturate((s + Cell) / JetAt.w));
+		float in1 = saturate((rim - r) / (0.30 * JetAt.w)) * saturate(s / (Cell * 2.0) + 1.0) * saturate((JetAt.w * 1.1 - s) / (Cell * 2.0)) * on.w;
+		if (in1 > 0.0)
+		{
+			float hard = JetWay.w * (0.72 + 0.56 * gust);
+			v.x = lerp(v.x, way.x * hard, in1);
+			v.y = lerp(v.y, way.y * hard, in1);
+			v.z = lerp(v.z, way.z * hard, in1);
+			k.z = max(k.z, in1 * (0.12 + 1.5 * gust * gust));
+			k.w = max(k.w, in1 * saturate(gust * 2.6 - 0.7) * 1.2);
+			swell = in1 * JetWay.w / JetAt.w * 0.35;
+		}
+		// The blow goes ahead of the mist: the air before it is already on its way, or it would pile up into a mushroom. Only where the
+		// mouth can be seen, or it would blow on behind a wall.
+		float front = Clock * JetWay.w * 1.15;
+		float lane = JetAt.w * (0.85 + 0.42 * s / (Scale * 4.5));
+		float in2 = saturate((lane * (0.75 + 0.6 * gust) - r) / (0.35 * lane)) * saturate(front - s) * saturate((Scale * 4.5 - s) * 0.7) * on.w;
+		if (s > 0.0 && in2 > 0.01 && Sees(m))
+		{
+			float hard = JetWay.w * (0.55 + 0.75 * gust) * (1.0 - 0.45 * saturate(s / (Scale * 4.5)));
+			float draw = in2 * (1.0 - exp(-Dt * 26.0));
+			v.x = lerp(v.x, way.x * hard, draw);
+			v.y = lerp(v.y, way.y * hard, draw);
+			v.z = lerp(v.z, way.z * hard, draw);
+		}
+	}
+	// Heavier than the air it is in: it sinks, and runs out over the ground.
+	if (p.z > 0)
+	{
+		float4 u = GET(GasIn, p - Z);
+		v.z -= Dt * 0.5 * (5.0 * (k.z + u.z) + 3.0 * (k.w + u.w));
+	}
+	if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+	{
+		float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+		g = g / (length(g) + 0.0001);
+		float4 c = GET(CurlIn, p);
+		float there = saturate(k.z * 2.0 + k.w);
+		float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x);
+		v.x += push.x * Whirl * Cell * Dt * there;
+		v.y += push.y * Whirl * Cell * Dt * there;
+		v.z += push.z * Whirl * Cell * Dt * there;
+		// Fast air tears itself to and fro; slow mist hardly stirs.
+		float stir = (2.0 + 6.5 * min(fast, 40.0)) * Dt * there;
+		float3 n = m * 2.1 - way * (Clock * 22.0);
+		v.x += stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+		v.y += stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+		v.z += stir * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+	}
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 22.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 9.0 * (1.0 - side / CALM));
+	}
+	float3 low = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low = BodySpeed(b); }
+	}
+	v.x = lerp(low.x, v.x, on.x);
+	v.y = lerp(low.y, v.y, on.y);
+	v.z = lerp(low.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
 // ---- The air keeps its room, but for what swells.
 
 void KWant(int3 p)

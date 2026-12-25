@@ -18,7 +18,7 @@ namespace
 	/** In the order of LIVEGAS_WHICH in LiveGas.usf. */
 	enum class ELiveGasKernel : int32
 	{
-		Open, OpenDown, Light, Again, Carry, PutRight, Curl, Burn, Want, Smooth, Left, Down, Up, Settle, Lamp, Glow, Show, Walls, Count
+		Open, OpenDown, Light, Again, Carry, PutRight, Curl, Burn, Want, Smooth, Left, Down, Up, Settle, Lamp, Glow, Show, Walls, Still, Cold, Count
 	};
 
 	constexpr int32 LiveGasBodyRows = FLiveGasFire::MostBodies * 3;
@@ -51,6 +51,8 @@ namespace
 		SHADER_PARAMETER(FVector3f, Ring)
 		SHADER_PARAMETER(FVector3f, Wind)
 		SHADER_PARAMETER(FVector3f, Sun)
+		SHADER_PARAMETER(FVector4f, JetAt)
+		SHADER_PARAMETER(FVector4f, JetWay)
 		SHADER_PARAMETER_ARRAY(FVector4f, BodyRows, [LiveGasBodyRows])
 		SHADER_PARAMETER_ARRAY(FVector4f, ChunkRows, [LiveGasPieceRows])
 		SHADER_PARAMETER_RDG_TEXTURE(Texture3D, Walls)
@@ -104,6 +106,7 @@ namespace
 		FLiveGasParameters Numbers;
 		int32 Rounds = 1;
 		bool bLight = false;             // the first: it goes off
+		bool bCold = false;              // icy wind, not fire
 		bool bAgain = false;             // the box has grown
 		bool bOpen = false;              // something in the box has moved, or it is another box
 		TArray<uint32> Cells;            // new solid cells, four to a number; empty: as they were
@@ -279,7 +282,7 @@ namespace
 		{
 			FRDGTextureRef NewVel = Four(TEXT("LiveGas.Vel"));
 			FRDGTextureRef NewGas = Four(TEXT("LiveGas.Gas"));
-			Pass(Step.bLight ? ELiveGasKernel::Light : ELiveGasKernel::Again, N, Numbers, [&](FLiveGasParameters& P)
+			Pass(!Step.bLight ? ELiveGasKernel::Again : Step.bCold ? ELiveGasKernel::Still : ELiveGasKernel::Light, N, Numbers, [&](FLiveGasParameters& P)
 			{
 				P.OpenIn = Open[0];
 				P.VelIn = Vel;
@@ -330,7 +333,7 @@ namespace
 		});
 		Vel = Four(TEXT("LiveGas.Vel"));
 		Gas = Four(TEXT("LiveGas.Gas"));
-		Pass(ELiveGasKernel::Burn, N, Numbers, [&](FLiveGasParameters& P)
+		Pass(Step.bCold ? ELiveGasKernel::Cold : ELiveGasKernel::Burn, N, Numbers, [&](FLiveGasParameters& P)
 		{
 			P.OpenIn = Open[0];
 			P.VelIn = Moved;
@@ -428,6 +431,28 @@ FLiveGasFire::FLiveGasFire(float ReachM, float HeartUpM, uint32 InSeed, const FV
 	Shown = BoxOf(0);
 }
 
+FLiveGasFire::FLiveGasFire(const FLiveGasBlast& InBlast, float ReachM, uint32 InSeed, const FVector2f& InWind, const FVector3f& ToSun)
+	: FLiveGasFire(ReachM, InBlast.Mouth.Z, InSeed, InWind, ToSun)
+{
+	bCold = true;
+	Blast = InBlast;
+	Blast.Way = InBlast.Way.GetSafeNormal(UE_SMALL_NUMBER, FVector3f::ForwardVector);
+	Heart = Blast.Mouth;
+	ColdFrom = Blast.Mouth;
+	for (LiveGasPlan::FPiece& Piece : Pieces)
+	{
+		Piece.Heat = 0.0f;
+	}
+	Shown = BoxOf(0);
+}
+
+void FLiveGasFire::MoveMouth(const FVector3f& Mouth, bool bBlows)
+{
+	Blast.Mouth = Mouth;
+	Heart = Mouth;
+	bBlowing = bBlowing && bBlows;
+}
+
 FLiveGasFire::~FLiveGasFire()
 {
 	// Its textures go where they are used, once nothing draws with them any more.
@@ -436,6 +461,14 @@ FLiveGasFire::~FLiveGasFire()
 
 FLiveGasBox FLiveGasFire::BoxOf(int32 InStage) const
 {
+	if (bCold)
+	{
+		FLiveGasBox Along;
+		Along.Cell = LiveGasPlan::Cold::CellOf(Reach);
+		Along.Low = FVector3f(LiveGasPlan::Cold::LowOf(ColdFrom.X, Blast.Way.X, Reach, false), LiveGasPlan::Cold::LowOf(ColdFrom.Y, Blast.Way.Y, Reach, false),
+			LiveGasPlan::Cold::LowOf(ColdFrom.Z, Blast.Way.Z, Reach, true));
+		return Along;
+	}
 	const float From = LiveGasPlan::StageAt[FMath::Clamp(InStage, 0, LiveGasPlan::Stages - 1)] + 0.0001f;
 	FLiveGasBox Box;
 	Box.Cell = LiveGasPlan::CellAt(From, Reach);
@@ -474,12 +507,12 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 	{
 		// The very first at once, so that something is there.
 		const float First = Steps == 0 && Work.IsEmpty() ? LiveGasPlan::StepAt(Age) : 0.0f;
-		const float Dt = LiveGasPlan::StepFor(Age, FMath::Max(Owed, First), Room);
+		const float Dt = bCold ? LiveGasPlan::Cold::StepFor(Age, FMath::Max(Owed, First), Room) : LiveGasPlan::StepFor(Age, FMath::Max(Owed, First), Room);
 		if (Dt <= 0.0f)
 		{
 			break;
 		}
-		const int32 Now = LiveGasPlan::StageOf(Age);
+		const int32 Now = bCold ? 0 : LiveGasPlan::StageOf(Age);
 		if (!HasCells(Now))
 		{
 			break;
@@ -523,6 +556,9 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 		P.Ring = FVector3f(LiveGasPlan::FrontAt(Age, Reach), LiveGasPlan::FrontPull(Age), 0.0f);
 		P.Wind = FVector3f(Wind.X, Wind.Y, 0.0f);
 		P.Sun = Sun;
+		Step.bCold = bCold;
+		P.JetAt = FVector4f(Blast.Mouth, Blast.HalfWide);
+		P.JetWay = FVector4f(Blast.Way, bCold && bBlowing ? LiveGasPlan::Cold::SpeedAt(Age, Blast.Speed) : 0.0f);
 		Step.Rounds = LiveGasPlan::RoundsAt(Age);
 		P.Bodies = FMath::Min(Bodies.Num(), MostBodies);
 		for (int32 I = 0; I < P.Bodies; ++I)

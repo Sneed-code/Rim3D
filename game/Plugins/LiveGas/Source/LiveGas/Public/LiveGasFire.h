@@ -27,6 +27,15 @@ struct FLiveGasBody
 	FVector3f Speed = FVector3f::ZeroVector;
 };
 
+/** Icy wind that is blown out of somewhere, in place of a burst (docs/design/abilities.md "Cone of cold"). Metres, seen from its place. */
+struct FLiveGasBlast
+{
+	FVector3f Mouth = FVector3f(0.0f, 0.0f, 1.3f);
+	FVector3f Way = FVector3f::ForwardVector;
+	float HalfWide = 0.55f;
+	float Speed = 46.0f;   // metres a second as it comes out
+};
+
 /**
  * One burst of fire, worked out live on the graphics card (docs/design/abilities.md "Live fire"): how the hot gas is flung out, goes
  * round walls and people, through doors and windows, burns, rolls up, rises and turns to smoke. Nothing of it is played back; the
@@ -48,6 +57,8 @@ public:
 
 	/** `ReachM` how far the fire goes in the open; `HeartUpM` how high over the ground it goes off; `ToSun` for the smoke's shadows. */
 	FLiveGasFire(float ReachM, float HeartUpM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
+	/** The same for a blast of icy wind that goes `ReachM` far. It has one box from first to last. */
+	FLiveGasFire(const FLiveGasBlast& Blast, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	~FLiveGasFire();
 	UE_NONCOPYABLE(FLiveGasFire);
 
@@ -63,7 +74,13 @@ public:
 	float GetAge() const { return Age; }
 	float GetReach() const { return Reach; }
 	const FVector2f& GetWind() const { return Wind; }
-	bool IsOver() const { return Age >= LiveGasPlan::Lasts; }
+	bool IsOver() const { return Age >= (bCold ? LiveGasPlan::Cold::Lasts : LiveGasPlan::Lasts); }
+	bool IsCold() const { return bCold; }
+	/** How many boxes it is worked out in, one after the other. */
+	int32 GetBoxes() const { return bCold ? 1 : LiveGasPlan::Stages; }
+	const FLiveGasBlast& GetBlast() const { return Blast; }
+	/** The mouth moves with the hands; `bBlows` false: broken off, what is out goes on. */
+	void MoveMouth(const FVector3f& Mouth, bool bBlows);
 	/** The box the textures show now. */
 	const FLiveGasBox& GetBox() const { return Shown; }
 	/** Steps worked out so far, for the smoke test. */
@@ -88,4 +105,8 @@ private:
 	int32 Stage = INDEX_NONE;
 	int32 Steps = 0;
 	bool bCellsNew = true;
+	bool bCold = false;
+	bool bBlowing = true;
+	FLiveGasBlast Blast;
+	FVector3f ColdFrom = FVector3f::ZeroVector;  // where the mouth was at first: the box stays there
 };
