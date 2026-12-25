@@ -33,6 +33,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/TransportPods.h"
+#include "TownWallGoods.h"
 
 #include <algorithm>
 #include <cmath>
@@ -613,6 +614,13 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         }
     }
     simTownGuns(reg, town);
+    // Whatever its people build with, they have some of it: a hole in a wall need not wait for a trader.
+    for (const auto& [thing, n] : townWallGoods(reg, *construction_, *defs_, townLife_->rules(), townId)) {
+        const auto& have = towns_->town(townId)->stock;
+        const auto it = have.find(thing);
+        const int more = n - (it != have.end() ? it->second : 0);
+        if (more > 0) towns_->addStock(townId, thing, more);
+    }
     // The stores are real goods in the warehouse.
     townStockToMap(townId, towns_->town(townId)->stock);
     towns_->setLive(townId, true, time_.seconds);
@@ -1300,9 +1308,11 @@ TownPlan townPlanFor(const World& world, const DefDatabase& defs, int settlement
         const int top = townTiers(defs, style) - 1;
         largest = first ? top : std::min(largest, top - 1);
     }
+    // Round the town on an island comes the rim, and the rock leans out under it.
+    const int most = townInTheAir(defs, style) ? room * 4 / 5 : room;
     for (int tier = largest; tier >= 0; --tier) {
         const TownPlan plan = planTown(defs, style, tier, seed);
-        if (plan.size > 0 && plan.size <= room) {
+        if (plan.size > 0 && plan.size <= most) {
             return plan;
         }
     }

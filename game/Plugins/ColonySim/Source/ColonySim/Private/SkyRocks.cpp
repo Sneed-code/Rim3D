@@ -943,7 +943,7 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
     const float w = static_cast<float>(mapWidth);
     const float h = static_cast<float>(mapHeight);
     const float side = std::min(w, h);
-    if (!rules.on || std::min(mapWidth, mapHeight) < rules.minMap) {
+    if (!rules.on || (std::min(mapWidth, mapHeight) < rules.minMap && !(plan.townRadius > 0.0f))) {  // a town's own island hangs over any map
         return;
     }
     Rng rng(splitMix64(seed ^ 0x5C71A0D5ULL), 7);

@@ -139,6 +139,7 @@ into `Town::lost` as it goes. Once a minute, when all is calm, `townRebuild` pla
 walls first, as many at a time as there are builders (`sitesPerBuilder`, at most `sitesMost`), and only what the stores can pay
 for. They are ordinary construction sites, so the goods are carried there and the build stages show. A piece only that people
 can make (a palisade, a totem) costs by how much it stands (`hitPointsPerUnit` of the stuff it is made of, `workPerHitPoint`).
+A town opens with the goods for a few walls of each kind it has standing (`spareWalls`, `townWallGoods`).
 What the stores lack becomes the town's `needs`: the trader wants it, and once a day it is bought with `buyShare` of the silver.
 A poor or half-empty town therefore mends slowly or not at all.
 

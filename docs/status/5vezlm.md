@@ -5,6 +5,7 @@ Design: [race-towns.md](../design/race-towns.md).
 
 - **Eight peoples**, one a race: Third Shift (drow), Ninth Dock (orcoids), Stokehold (impids), Ropewalk (cats), Gamekeepers (panther-kin), Overland Post (wolf-kin), Sixpenny Fair
   (fox-kin), Sluice Board (lizard-kin). 38 pawn kinds, own customs and holidays. Friend or enemy is rolled per game; raids by their own weights and hours. Harpies keep their nests.
+- **Found on the way**: a town plan drawn again lets the largest buildings choose first (960 plans of 16 styles, none lacks anything); a town opens with goods for a few of its own walls; a suggested start is never an islet with nobody to walk to.
 - **Towns**: one full town of 60 houses each, the first within 40 tiles of the start on the home world, and two or three outposts. Eight new styles, about 250 new `RT_*` pieces, 17 new things.
 - **`lineage` on a faction**: raiders, guests, traders, guards and townspeople are of that race.
 - **Hit boxes**: `visual.size` of a lineage now scales height in the sim, so impids and delvers are as small to hit as they look (also reach, eye height, swimming depth).

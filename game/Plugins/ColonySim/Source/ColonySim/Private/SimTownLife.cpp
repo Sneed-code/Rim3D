@@ -29,6 +29,7 @@
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Weather.h"
+#include "TownWallGoods.h"
 
 #include <algorithm>
 #include <cmath>
@@ -105,6 +106,23 @@ int simLifeBuilders(const Town& t, const TownLifeRules& rules) {
 }
 
 }  // namespace
+
+std::map<std::string, int> townWallGoods(const entt::registry& reg, const Construction& construction, const DefDatabase& defs, const TownLifeRules& rules, uint32_t townId) {
+    std::map<std::string, int> out;
+    const Def* def = defs.find("Rules", "TownLife");
+    const int spare = def != nullptr ? std::max(0, static_cast<int>(def->integer("repair.spareWalls", 0))) : 0;
+    for (const auto [e, thing, owned] : reg.view<const Thing, const TownOwned>().each()) {
+        if (owned.town != townId || !defs.get(thing.def).flag("building.holdsRoof")) {
+            continue;
+        }
+        const BuiltOf* of = reg.try_get<BuiltOf>(e);
+        for (const Construction::Cost& c : simLifePiece(construction, defs, rules, thing.def, of != nullptr ? of->stuff : DefId{}).costs) {
+            int& n = out[defs.get(c.item).defName()];
+            n = std::max(n, c.count * spare);
+        }
+    }
+    return out;
+}
 
 void Sim::wireTownLife(uint64_t seed) {
     townLife_ = std::make_unique<TownLife>(*things_, map_, *jobs_, *weather_, *rooms_, *defs_, time_, splitMix64(seed ^ 0x746F776E4C696665ULL));

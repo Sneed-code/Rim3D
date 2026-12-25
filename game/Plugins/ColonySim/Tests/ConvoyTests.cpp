@@ -80,9 +80,6 @@ ConvoyScene convoyScene(const std::string& tech, bool call = false, bool hostile
         if (faction == nullptr || (!tech.empty() && faction->text("techLevel") != tech)) {
             continue;
         }
-        if (faction->flag("noReputation")) {
-            continue;  // nothing to lose with them
-        }
         if ((faction->flag("hostile") || faction->number("startingGoodwill.0", 0.0) < 0.0) != hostile) {
             continue;  // enemies stop for nobody and keep away from a colony
         }
@@ -419,6 +416,8 @@ TEST_CASE("Convoys: robbing one takes the goods from the town that waited, and i
     const std::string faction = c->faction;
     const int to = c->to;
     const float liked = sim.trade().goodwill(faction);
+    const Def* owner = convoyDefs()->find("Factions", faction);
+    const bool reputation = owner != nullptr && !owner->flag("noReputation");  // the Survivors take each day as it comes
     const Entity pawn = scene.people[0];
     std::string error;
     convoyStandBy(sim, id, pawn);
@@ -427,7 +426,7 @@ TEST_CASE("Convoys: robbing one takes the goods from the town that waited, and i
     const float dear = sim.economy()->factor(to, load.goods.front().first);
     CHECK(sim.convoys().attack(id, pawn, error));
     CHECK(sim.convoys().find(id)->phase == ConvoyPhase::Fighting);
-    CHECK(sim.trade().goodwill(faction) < liked);
+    CHECK((!reputation || sim.trade().goodwill(faction) < liked));
     convoyKillCrew(sim, id);
     sim.stepMany(16);
     c = sim.convoys().find(id);
@@ -435,7 +434,7 @@ TEST_CASE("Convoys: robbing one takes the goods from the town that waited, and i
     CHECK(sim.economy()->freight(scene.freight) == nullptr);  // nothing of it will arrive
     CHECK(sim.economy()->factor(to, load.goods.front().first) >= dear);
     CHECK(sim.economy()->state().towns[static_cast<size_t>(to)].shelves[static_cast<size_t>(load.goods.front().first)].cause == PriceCause::Robbed);
-    CHECK(sim.trade().goodwill(faction) <= liked - 20.0f);
+    CHECK(sim.trade().goodwill(faction) <= liked - (reputation ? 20.0f : 10.0f));  // the goods themselves nobody forgets
     CONVOY_NEED(!c->spoils.empty());
     const std::vector<TradeLine> spoils = c->spoils;
     std::vector<int> before;

@@ -922,8 +922,27 @@ int World::suggestStartTile(const StartCriteria& c) const {
     if (matches.empty()) {
         return -1;
     }
+    // Not on an islet with nobody to walk to, unless there is nothing else.
+    const auto company = [this](int from) {
+        std::vector<uint8_t> seen(tiles_.size(), 0);
+        std::vector<int> open{from};
+        seen[static_cast<size_t>(from)] = 1;
+        for (size_t k = 0; k < open.size(); ++k) {
+            if (tiles_[static_cast<size_t>(open[k])].settlement != kNoSettlement) return true;
+            for (int d = 0; d < 8; ++d) {  // as a caravan walks
+                const int to = neighbour(open[k], d);
+                if (to < 0 || seen[static_cast<size_t>(to)] != 0 || !canVisit(to)) continue;
+                seen[static_cast<size_t>(to)] = 1;
+                open.push_back(to);
+            }
+        }
+        return false;
+    };
     Rng rng(c.seed, 12);
-    return matches[rng.below(static_cast<uint32_t>(matches.size()))];
+    const int first = matches[rng.below(static_cast<uint32_t>(matches.size()))];
+    int pick = first;
+    for (int tries = 0; tries < 40 && !company(pick); ++tries) pick = matches[rng.below(static_cast<uint32_t>(matches.size()))];
+    return company(pick) ? pick : first;
 }
 
 WorldSite World::siteFor(int index) const {
