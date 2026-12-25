@@ -35,7 +35,9 @@ A style with an `island` block (`TownStyles.json`): `landings` (how many per siz
 
 - **Nobody can walk up or down**: the tops are a level of their own with no step between ([sky-rocks.md](sky-rocks.md) "Tops are real ground"). People stop at the edge.
 - Wings, gliders, jump packs, aircraft and shuttles can land. Whatever arrives by air with no place named comes down in the town (`landHere`).
-- On the world map no road and no railway goes to such a town (`homes.air` on the faction).
+- On the world map no road and no railway goes to such a town (`homes.air` on the faction); a road may pass under the rock where there is no other way.
+- Traders and visitors on foot stay on the land below. Raiders on foot don't come for people they can't reach; raiders of a flying people do (`RaidSystem`, `homes.air`), and carry captives off in their arms (`takes`).
+- A town of a flying people is defended by flyers: some of them come down to fight.
 - The two debug scenes start the colony's people on the first landing place.
 
 ## Make and check

@@ -14218,7 +14218,8 @@
         "TR_G_Pebbles_A",
         "TR_G_Pebbles_B",
         "TR_G_Pebbles_A",
-        "PR_G_Boards"
+        "TR_G_Pebbles_B",
+        "RT_Ser_G_Shards"
        ],
        "chance": 0.34,
        "outside": 0.3
@@ -15284,7 +15285,8 @@
         "TR_G_Pebbles_A",
         "TR_G_Pebbles_B",
         "TR_G_Pebbles_A",
-        "PR_G_Boards"
+        "TR_G_Pebbles_B",
+        "RT_But_G_Feathers"
        ],
        "chance": 0.34,
        "outside": 0.3

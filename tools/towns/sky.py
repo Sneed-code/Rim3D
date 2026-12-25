@@ -114,6 +114,9 @@ def slit(k, z0, z1, wide, box, frame=CLAY, glass=GLASS, y=-0.1):
         h = lens(i / 6, wide)
         for s in (-1, 1):
             k.pole((0, y + 0.06, z), (s * h, y + 0.06, z + 0.09), 0.007, LEAD, 6)
+    for s in (-1, 1):  # the surround's outer edge, back to the wall
+        k.box((min(s * (box - 0.012), s * (box + 0.022)), y - 0.004, z0 - 0.01), (max(s * (box - 0.012), s * (box + 0.022)), y + 0.1, z1 + 0.012), frame, 0.005)
+    k.box((-box - 0.022, y - 0.004, z1), (box + 0.022, y + 0.1, z1 + 0.024), frame, 0.005)
     k.box((-box - 0.05, y - 0.08, z0 - 0.09), (box + 0.05, y + 0.06, z0 - 0.01), STONE, 0.018)
 
 
@@ -621,6 +624,33 @@ def RT_But_Small():
 
 
 # ---- landing places: 8 m across, flat enough to walk over, clear enough to see from a kilometre off ----
+@kit
+def RT_Sky_Litter():
+    k = K("RT_Ser_G_Shards", 21)  # tiles that didn't come out right, trodden into the lane
+    r = k.r
+    for i in range(11):
+        a = r.uniform(0, TAU)
+        right, down = Vector((math.cos(a), math.sin(a), r.uniform(-0.05, 0.05))).normalized(), Vector((-math.sin(a), math.cos(a), r.uniform(-0.05, 0.05))).normalized()
+        cut = r.uniform(-0.01, 0.06)
+        scale(k, Vector((r.uniform(-0.38, 0.38), r.uniform(-0.38, 0.38), 0.008 + 0.0013 * i)), (right, down, Vector((0, 0, 1))), 0.15, r.uniform(0.07, 0.17), 0.011, r.choice((GLAZE_GREEN, GLAZE_BROWN, GLAZE_GOLD, CLAY, CLAY, FIRED)), 0.0, -cut - 0.02, 0.06)
+    for i in range(26):
+        k.lump((r.uniform(-0.45, 0.45), r.uniform(-0.45, 0.45), 0.004), (r.uniform(0.006, 0.016), r.uniform(0.006, 0.014), 0.006), r.choice((CLAY, FIRED, GLAZE_GREEN)), 0.5, i, 1)
+    k.done()
+    k = K("RT_But_G_Feathers", 22)  # everybody in town moults
+    r = k.r
+    for i in range(9):
+        a, long, wide = r.uniform(0, TAU), r.uniform(0.12, 0.3), r.uniform(0.022, 0.036)
+        at, way, side = Vector((r.uniform(-0.38, 0.38), r.uniform(-0.38, 0.38), 0.006 + 0.002 * i)), Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+
+        def vane(u, v, at=at, way=way, side=side, long=long, wide=wide):
+            t, q = v / 8, u / 2 - 1
+            return at + way * (long * t) + side * (q * wide * math.sin(math.pi * min(1.0, 0.12 + 0.88 * t)) ** 0.6 + 0.02 * long * math.sin(3 * t)) + Vector((0, 0, 0.012 * t * t + 0.004 * (1 - q * q)))
+        for v in range(8):  # barred like a buzzard's
+            k.grid(lambda u, w, v=v, f=vane: f(u, v + w), 4, 1, (BEAM, LINEN, WOOD, LINEN)[(v // 2 + i) % 4] if i % 3 else (LINEN, FADED)[v // 5])
+        k.tube([vane(2, v) + Vector((0, 0, 0.002)) for v in range(9)], 0.0022, BONE, 5)
+    k.done()
+
+
 @kit
 def RT_Ser_Landing():
     """A coiled snake in glazed tile, set in dark slabs: come in at the tail."""
