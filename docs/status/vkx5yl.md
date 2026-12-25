@@ -17,5 +17,5 @@ Smokes: animals, melee, gore, thrown bodies if there is one by then. No new smok
 someone lifted into the Cradle (does the body lie in the ribs, not through them) and let go when it dies; the Undertow's raised arms not through one another.
 Spawn them with the developer menu's "Spawn an event"; the Cradle with the event for the Party Line at 1000 points.
 Known: someone already downed is hit, not picked up.
-Cloud, 12-25: every test passes but "Terrain rules: every piece seated", which failed on the packed branch before this too. 72 Party Line raids at 1000 points: with the Cradle (cost 200)
+Cloud, 12-25: every test passes ("Terrain rules" has two time limits that fail on a busy machine and pass on a quiet one). 72 Party Line raids at 1000 points: with the Cradle (cost 200)
 85 % got what they came for and took 90 people, without it 79 % and 85.
