@@ -317,7 +317,9 @@ enum class EventType : uint8_t {
     ShieldShoved,  // `thing` leans its raised shield into `target` and drives it back: once when they meet, not again while they stay pressed
     Spell,           // a spell at work (docs/design/abilities.md "Spells"): `thing` who, `def` the ability, (x, y, z) where, `message` "cast" (`amount`
                      // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
-                     // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "out" (thought better of it) or "broken" (concentration lost)
+                     // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "blast" (icy wind goes, `amount` its reach), "out" (thought better of it) or "broken" (concentration
+                     // lost). Freezing (Frost.h): "frozen", "shatter" (harm broke the ice, `amount` of it, `thing` whose blow) and "thaw", all with
+                     // `target` and `def` what is in the ice
 };
 
 // What stopped a projectile (ProjectileHit).

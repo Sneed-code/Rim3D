@@ -16,6 +16,7 @@ namespace colony {
 class CombatSystem;
 class DefDatabase;
 class Fire;
+class FrostSystem;
 class HealthSystem;
 class Map;
 class Rng;
@@ -27,7 +28,8 @@ struct GrenadeDanger;
 //
 // Fireball swells in the open hand from the first moment. It can be lobbed early and small, or held at full size for a moment;
 // then it goes whether they like it or not. Thunderbolt fixes a spot under the sky and strikes it two seconds later while the
-// caster moves about. Both are abilities like telekinesis: psy, a wait, and a mind that can be knocked off them (AbilitySystem).
+// caster moves about. Cone of cold (sneed 2026-12-25) goes the moment the breath is drawn: a blast of icy wind out of both hands the
+// way they look, which FrostSystem carries on (Frost.h). All are abilities like telekinesis: psy, a wait, and a mind that can be knocked off them (AbilitySystem).
 // The weapon is put away for a cast by the rule in CombatSystem (needHands), and whoever can see it coming gets clear by the
 // rule in FighterSystem (setWarnings).
 
@@ -50,6 +52,8 @@ struct SpellNumbers {
     float wetReach = 1.0f;     // standing in the same water: this many times the reach...
     float wetShare = 0.0f;     // ...with this share of the damage
     float showsAt = 0.35f;     // a fireball this big is an attack anybody understands
+    float reach = 0.0f;        // how far icy wind goes
+    float wide = 0.0f;         // half as wide as it is there
     int showsBefore = 27;      // steps before the lightning in which the air at the spot gives it away
 };
 
@@ -57,7 +61,7 @@ enum class SpellPhase : uint8_t {
     Hands,   // the weapon goes away; nothing in the hand yet
     Charge,  // the fire swells, or the arm calls the lightning
     Hold,    // full: held for as long as it can be
-    Throw,   // the arm swings
+    Throw,   // the arm swings, or the wind blows out of the hands
 };
 
 // Somebody casting. Every field is saved.
@@ -76,6 +80,7 @@ struct SpellCast {
     int steady = 0;           // steps it has been aimed about there: that long people have seen where it is going
     float heldX = 0.0f, heldY = 0.0f;
     float health = 0.0f;
+    uint32_t blast = 0;       // the icy wind coming out of the hands (FrostSystem)
 };
 
 // A fireball in the air. Every field is saved.
@@ -97,6 +102,7 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Domes: whether one stops this stretch, taking `damage`, and where on it (Sim::shieldStops).
     using DomeTest = std::function<bool(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, float& t)>;
+    void setFrost(FrostSystem* frost) { frost_ = frost; }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
@@ -121,6 +127,8 @@ public:
     float ballOf(const SpellNumbers& n, float power) const { return n.ball[0] + (n.ball[1] - n.ball[0]) * power; }
     // The palm the fire sits in, and where it leaves the hand.
     bool hand(Entity caster, float towardX, float towardY, bool letGo, float& x, float& y, float& z) const;
+    // Where the wind comes out of both hands, and the way it goes: at what is aimed at, no steeper than arms can hold it.
+    bool bothHands(const SpellCast& cast, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
     // The way a fireball thrown now would fly, for the aim display and for the throw itself.
     ThrowPath path(Entity caster, const SpellNumbers& n, float power, float ax, float ay, float az, bool open, Entity lock) const;
 
@@ -159,6 +167,7 @@ private:
     std::vector<SpellBall> balls_;  // by id
     uint32_t nextBall_ = 1;
     DomeTest domes_;
+    FrostSystem* frost_ = nullptr;
     std::function<void(Entity, int)> stun_;
     std::function<void(float, float, float, int, float, int)> machines_;
     std::vector<Event>* events_ = nullptr;

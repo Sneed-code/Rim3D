@@ -6,6 +6,7 @@
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flung.h"
+#include "ColonySim/Frost.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -72,6 +73,12 @@ SpellSystem::SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         n.least = std::min(1.0f, n.least);
         n.speed = std::max(5.0f, n.speed);
         n.lob = std::clamp(n.lob, 5.0f, 60.0f);
+        if (def.has("spell.cold")) {
+            const FrostNumbers cold = FrostSystem::read(def);
+            n.reach = cold.flow.reach;
+            n.wide = cold.flow.wide;
+            n.throwSteps = std::max(1, spellSteps(cold.flow.seconds));
+        }
         n.damageType = defs.idOf("DamageTypes", def.text("spell.damageDef", "Burn"));
         numbers_.emplace_back(a.defName, n);
     }
@@ -143,6 +150,51 @@ bool SpellSystem::hand(Entity caster, float towardX, float towardY, bool letGo, 
         x = at.x;  // hard up against a wall: from close to the body
         y = at.y;
         z = cz + 0.3f;
+    }
+    return true;
+}
+
+bool SpellSystem::bothHands(const SpellCast& c, float& x, float& y, float& z, float& dx, float& dy, float& dz) const {
+    float cx = 0.0f, cy = 0.0f, cz = 0.0f;
+    if (!combat_.aimPoint(c.caster, cx, cy, cz)) {
+        return false;
+    }
+    const entt::registry& reg = things_.registry();
+    const Position& at = reg.get<Position>(c.caster);
+    const Posture& posture = reg.get<Posture>(c.caster);
+    float tx = c.aimX, ty = c.aimY, tz = c.aimZ;
+    if (c.open) {
+        dx = c.aimX;
+        dy = c.aimY;
+        dz = c.aimZ;
+    } else {
+        if (c.lock != kNoEntity) {
+            abilities_.middleOf(c.lock, tx, ty, tz);
+        }
+        dx = tx - at.x;
+        dy = ty - at.y;
+        dz = tz - cz;
+    }
+    float flat = std::hypot(dx, dy);
+    if (flat < 0.3f) {  // at their own feet or straight up: the way they look
+        dx = posture.facingX * std::max(0.3f, flat);
+        dy = posture.facingY * std::max(0.3f, flat);
+        flat = std::hypot(dx, dy);
+    }
+    dz = std::clamp(dz, -1.1f * flat, 1.7f * flat);
+    const float l = spellLen(dx, dy, dz);
+    dx /= l;
+    dy /= l;
+    dz /= l;
+    // Clear of their own body whichever way it goes.
+    x = at.x + dx * 0.62f;
+    y = at.y + dy * 0.62f;
+    z = cz + 0.05f + dz * 0.45f;
+    const TraceHit blocked = combat_.trace(at.x, at.y, cz, x, y, z, at.level, c.caster, CellPos{-1, -1, 0}, false);
+    if (blocked.kind != ProjectileHitKind::None) {
+        x = at.x + (blocked.x - at.x) * 0.8f;
+        y = at.y + (blocked.y - at.y) * 0.8f;
+        z = cz + (blocked.z - cz) * 0.8f;
     }
     return true;
 }
@@ -269,7 +321,7 @@ bool SpellSystem::release(Entity caster, std::string& why) {
                 c.go = true;
                 return true;
             }
-            why = "it comes down by itself";
+            why = a != nullptr && a->kind == AbilityKind::ColdCone ? "it goes by itself" : "it comes down by itself";
             return false;
         }
     }
@@ -303,6 +355,9 @@ void SpellSystem::breakOff(Entity caster) {
     }
     const SpellCast c = *found;
     drop(caster);
+    if (c.blast != 0) {
+        frost_->stop(c.blast);  // what is out goes on without them
+    }
     if (const AbilityDef* a = abilities_.find(c.ability)) {
         abilities_.rest(caster, *a);
     }
@@ -683,6 +738,25 @@ void SpellSystem::step(Rng& rng) {
             }
             continue;
         }
+        if (a->kind == AbilityKind::ColdCone) {
+            float dx = 1.0f, dy = 0.0f, dz = 0.0f;
+            if (c.phase == SpellPhase::Charge) {
+                c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
+                if (c.step >= n->charge && frost_ != nullptr && bothHands(c, x, y, z, dx, dy, dz)) {
+                    c.phase = SpellPhase::Throw;
+                    c.step = 0;
+                    const uint64_t seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
+                    c.blast = frost_->blast(caster, c.ability, cold::Vec{x, y, z}, cold::Vec{dx, dy, dz}, level, seed);
+                    tell("blast", caster, c.ability, x, y, z, level, n->reach);
+                }
+            } else if (c.step >= n->throwSteps) {
+                drop(caster);
+                abilities_.rest(caster, *a);
+            } else if (bothHands(c, x, y, z, dx, dy, dz)) {
+                frost_->moveMouth(c.blast, cold::Vec{x, y, z});
+            }
+            continue;
+        }
         if (c.phase == SpellPhase::Charge) {
             c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
             if (c.power >= 1.0f) {
@@ -785,6 +859,25 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
+        if (a->kind == AbilityKind::ColdCone) {
+            // Two circles down the way it will go: whoever has it before them has the length of a breath.
+            float dx = 1.0f, dy = 0.0f, dz = 0.0f;
+            if (c.phase != SpellPhase::Charge || !bothHands(c, d.x, d.y, d.z, dx, dy, dz)) {
+                continue;
+            }
+            d.level = reg.get<Position>(c.caster).level;
+            d.stepsToBlast = std::max(1, n->charge - c.step);
+            d.age = c.step;
+            d.mustSee = true;
+            d.radius = n->reach * 0.27f;
+            const float mx = d.x, my = d.y;
+            for (const float share : {0.27f, 0.75f}) {
+                d.x = mx + dx * n->reach * share;
+                d.y = my + dy * n->reach * share;
+                out.push_back(d);
+            }
+            continue;
+        }
         if (c.phase == SpellPhase::Hands || c.power < n->showsAt) {
             continue;
         }
@@ -861,6 +954,7 @@ void SpellSystem::hashState(StateHasher& h) const {
         h.add(c.open);
         h.add(c.level);
         h.add(c.steady);
+        h.add(c.blast);
         for (const float v : {c.power, c.aimX, c.aimY, c.aimZ, c.heldX, c.heldY, c.health}) {
             h.add(v);
         }

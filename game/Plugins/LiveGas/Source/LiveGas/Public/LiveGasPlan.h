@@ -132,6 +132,42 @@ namespace LiveGasPlan
 		return std::min(1.0f, T / 0.06f) * std::exp(-T / 0.72f) * std::clamp((3.2f - T) / 0.8f, 0.0f, 1.0f);
 	}
 
+	/**
+	 * A blast of icy wind instead of a burst (docs/design/abilities.md "Cone of cold"): one box from first to last, along the way it
+	 * blows, and no fire in it.
+	 */
+	namespace Cold
+	{
+		inline constexpr float Lasts = 5.0f;
+		inline constexpr float Blows = 0.45f;
+
+		inline float CellOf(float Reach) { return 1.20f * Reach / static_cast<float>(Cells); }
+
+		/** The low corner of the box along one axis, from the mouth's place there and which way it blows, -1 to 1; `bUp`: never below the ground. */
+		inline float LowOf(float Mouth, float Way, float Reach, bool bUp)
+		{
+			const float Side = CellOf(Reach) * static_cast<float>(Cells);
+			const float Low = Mouth + Way * Reach * 0.5f - 0.5f * Side;
+			return bUp ? std::max(0.0f, Low) : Low;
+		}
+
+		/** How fast it comes out: there at once, a hard gust, and cut off quickly. */
+		inline float SpeedAt(float T, float Speed)
+		{
+			return Speed * std::min(1.0f, T / 0.03f) * (1.0f - 0.30f * T / Blows) * std::clamp((Blows - T) / 0.07f, 0.0f, 1.0f);
+		}
+
+		inline float StepAt(float T) { return T < 0.60f ? 1.0f / 120.0f : 1.0f / 60.0f; }
+
+		/** The finest curls, metres. */
+		inline float GrainOf(float Reach) { return 0.0105f * Reach; }
+
+		/** How far the wind has gone by then, for the grain that goes with it. */
+		inline float GoneAt(float T) { return 12.0f * (1.0f - std::exp(-T / 0.35f)); }
+		/** How much of a rush it still is, 1 to 0: streaks, later only mist. */
+		inline float RushAt(float T) { return T < 0.35f ? 1.0f : std::exp(-(T - 0.35f) / 0.30f); }
+	}
+
 	/** A burning piece in flight, metres seen from the burst's place: thrown like a stone, dragged by the air. */
 	struct FPiece
 	{

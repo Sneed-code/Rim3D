@@ -101,3 +101,76 @@ float4 LiveGas(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wid
 	}
 	return float4(light.x, light.y, light.z, 1.0 - left);
 }
+
+// Icy wind (docs/design/abilities.md "Cone of cold"): dense white mist full of snow. It hardly takes any light away, it hands it on, so
+// it is bright all through and only its deep folds are blue. Mist is where soot is, snow where dust is. Rush: 1 while it blows, then
+// down to 0; Gone: metres the wind has gone, its streaks go with it.
+float4 LiveCold(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float3 Blows, float Gone, float Rush, float Grain, float T, float Steps, float3 Sun, float3 SunLight, float3 SkyLight)
+{
+	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
+	float3 a = (Low - Eye) * inv;
+	float3 b = (Low + float3(Wide, Wide, Wide) - Eye) * inv;
+	float3 lo = min(a, b);
+	float3 hi = max(a, b);
+	float from = max(max(max(lo.x, lo.y), lo.z), 0.0);
+	float to = min(min(min(hi.x, hi.y), hi.z), Stop);
+	float3 light = float3(0.0, 0.0, 0.0);
+	if (to <= from)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float cell = Wide / 128.0;
+	float pace = max((to - from) / Steps, cell * 0.5);
+	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
+	float left = 1.0;
+	// Toward the sun it glows, as mist does.
+	float c = dot(Way, Sun);
+	float ahead = 0.72 + 0.95 * pow(saturate(0.5 + 0.5 * c), 6.0);
+	for (int i = 0; i < 200; ++i)
+	{
+		if (at >= to || left < 0.012) { break; }
+		float3 p = Eye + Way * at;
+		float3 u = (p - Low) / Wide;
+		float4 g = LOOK(u);
+		float4 m = MORE(u);
+		at += pace;
+		if (g.y + m.x < 0.02)
+		{
+			at += pace;
+			continue;
+		}
+		// Curls and streaks finer than a cell. Along the wind they are drawn out while it rushes.
+		float along = dot(p, Blows);
+		float3 s = p - Blows * (along - (along - Gone) * lerp(1.0, 0.18, Rush));
+		float3 q = s / (Grain * 3.0) - float3(0.0, 0.0, T * 0.4);
+		float3 push = float3(LgLump(q) - 0.5, LgLump(q + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 r = q * 2.3;
+		push = push + 0.55 * float3(LgLump(r + float3(5.0, 5.0, 5.0)) - 0.5, LgLump(r + float3(23.0, 23.0, 23.0)) - 0.5, LgLump(r + float3(47.0, 47.0, 47.0)) - 0.5);
+		u = u + push * (1.6 * Grain / Wide);
+		g = LOOK(u);
+		m = MORE(u);
+		float mist = g.y * g.y * 2.0;
+		float snow = m.x * m.x * 1.43;
+		// Fine wisps: the thin parts are eaten away first.
+		float wisp = LgLump(q * 1.35 + float3(3.0, 8.0, 1.0)) * 0.6 + LgLump(r * 1.9) * 0.4;
+		float streak = LgLump(s / (Grain * 9.0) + float3(T, 5.0, 7.0));
+		// Torn into long threads by the speed of it, thickest in the heart.
+		float3 h = (p - Blows * (along - (along - Gone * 1.4) * 0.09)) / (Grain * 1.7);
+		float thread1 = 0.62 * LgLump(h) + 0.38 * LgLump(h * 2.3 + float3(4.0, 9.0, 2.0));
+		float torn = lerp(1.0, 0.10 + 2.1 * smoothstep(0.30, 0.80, thread1), 0.85 * Rush);
+		mist = mist * torn;
+		snow = snow * lerp(1.0, torn, 0.6);
+		mist = max(0.0, mist * (0.55 + 0.9 * streak) * 1.25 - (0.30 + 0.35 * Rush) * wisp * saturate(1.6 - mist));
+		snow = snow * (0.35 + 1.5 * wisp * wisp);
+		float thick = mist * 3.4 + snow * 4.0;
+		float lit = left * (1.0 - exp(-thick * pace));
+		left -= lit;
+		// Light that has been handed on many times over comes in far deeper than the straight ray.
+		float deep = max(m.y, 0.74 * pow(max(m.y, 0.0001), 0.22));
+		float sky = pow(max(g.z, 0.0001), 0.45);
+		float fold = 0.78 + 0.44 * wisp;
+		float grit = 1.0 + 0.55 * saturate(snow) * (LgLump(p * 90.0 - Blows * (Gone * 90.0)) - 0.35);
+		light += (SunLight * (deep * ahead * fold) + SkyLight * float3(0.86, 0.97, 1.08) * (0.30 + 0.75 * sky)) * (0.93 * lit * grit);
+	}
+	return float4(light.x, light.y, light.z, 1.0 - left);
+}

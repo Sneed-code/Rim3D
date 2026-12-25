@@ -1,6 +1,7 @@
 // The game's live fire (LiveGasKernels.ush, LiveGasPlan.h: the same text the graphics card runs) worked out in the cloud:
 //   g++ -O3 -march=native -fopenmp -fsingle-precision-constant -std=c++20 tools/spellfx/live.cpp -o live -lz && ./live <scene.txt> <out folder> [seconds] [reach]
 // A scene, one thing a line, metres, the burst at x y z of "heart":
+//   cold x y z dx dy dz speed radius: icy wind out of there, that way (then `reach` is how far it goes, 8)
 //   heart x y z | wind x y | sun x y z | seed n | box x0 y0 z0 x1 y1 z1 | body ax ay az bx by bz fat vx vy vz | turned box: rbox cx cy z0 hx hy z1 degrees
 // Writes one file for each thirtieth of a second (magic LIV1; cells; low x y z; cell; what KShow writes, both, a byte each).
 #include "../../game/Plugins/LiveGas/Source/LiveGas/Public/LiveGasPlan.h"
@@ -18,7 +19,7 @@ struct Body { float4 a, b, c; };
 struct Solid { float x, y, hx, hy, z0, z1, turn; };
 struct Pressure { int n; std::vector<float> d; float get(int3 p) const { return d[size_t(p.x + n * (p.y + n * p.z))]; } };
 
-static int3 Size; static float Cell, Dt, OldCell, Ball, Blow, Way, Whirl = 9.0f, Rough, Quick, Dusty = 1.0f, Scale, Clock; static float3 Low, OldLow, Heart, Ring, Wind, Sun(0.4f, 0.3f, 0.85f); static int Seed = 5, Bodies = 0, Chunks = 0, Turn = 0;
+static int3 Size; static float Cell, Dt, OldCell, Ball, Blow, Way, Whirl = 9.0f, Rough, Quick, Dusty = 1.0f, Scale, Clock; static float3 Low, OldLow, Heart, Ring, Wind, Sun(0.4f, 0.3f, 0.85f); static float4 JetAt, JetWay; static int Seed = 5, Bodies = 0, Chunks = 0, Turn = 0;
 static Body bodies[32], chunks[32];
 static const Volume *Walls, *OpenIn, *VelIn, *GasIn, *VelFrom, *GasFrom, *VelOn, *GasOn, *VelBack, *GasBack, *CurlIn, *WantIn, *LampIn;
 static Volume *OutA, *OutB, *OutR; static Pressure* Press;
@@ -46,7 +47,7 @@ template <class F> static void run(int n, F f) {
 int main(int argc, char** argv) {
     if (argc < 3) return 1;
     const float perSecond = argc > 5 ? std::strtof(argv[5], nullptr) : 30.0f, seconds = argc > 3 ? std::strtof(argv[3], nullptr) : 3.0f, reach = argc > 4 ? std::strtof(argv[4], nullptr) : 4.5f;
-    std::vector<Solid> solids; Heart = float3(0, 0, 0.5f);
+    bool cold = false; std::vector<Solid> solids; Heart = float3(0, 0, 0.5f);
     FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     char line[400];
     while (fgets(line, sizeof line, f)) {
@@ -54,6 +55,7 @@ int main(int argc, char** argv) {
         const int got = sscanf(line, "%31s %f %f %f %f %f %f %f %f %f %f", what, v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, v + 9);
         const std::string w = what; if (got < 2) continue;
         if (w == "heart") Heart = float3(v[0], v[1], v[2]);
+        if (w == "cold") { cold = true; Heart = float3(v[0], v[1], v[2]); const float3 way = normalize(float3(v[3], v[4], v[5])); JetWay = float4(way.x, way.y, way.z, v[6]); JetAt = float4(v[0], v[1], v[2], v[7]); }
         if (w == "wind") Wind = float3(v[0], v[1], 0);
         if (w == "sun") Sun = float3(v[0], v[1], v[2]);
         if (w == "seed") Seed = int(v[0]);
@@ -66,7 +68,7 @@ int main(int argc, char** argv) {
     Volume walls(n), V(n), G(n), V1(n), G1(n), V2(n), G2(n), curl(n), lampA(n / 4), lampB(n / 4), lamp0(n / 4), look(n), more(n);
     std::vector<Volume> open, want, left; std::vector<Pressure> press;
     for (int l = 0; l < L; ++l) { const int k = n >> l; open.emplace_back(k); want.emplace_back(k); left.emplace_back(k); press.push_back({k, std::vector<float>(size_t(k) * size_t(k) * size_t(k))}); }
-    const auto place = [&](float t) { Cell = LiveGasPlan::CellAt(t, reach); Low = float3(Heart.x + LiveGasPlan::LowAt(t, reach, Wind.x), Heart.y + LiveGasPlan::LowAt(t, reach, Wind.y), 0); };
+    const auto place = [&](float t) { if (cold) { Cell = LiveGasPlan::Cold::CellOf(reach); Low = float3(LiveGasPlan::Cold::LowOf(Heart.x, JetWay.x, reach, false), LiveGasPlan::Cold::LowOf(Heart.y, JetWay.y, reach, false), LiveGasPlan::Cold::LowOf(Heart.z, JetWay.z, reach, true)); return; } Cell = LiveGasPlan::CellAt(t, reach); Low = float3(Heart.x + LiveGasPlan::LowAt(t, reach, Wind.x), Heart.y + LiveGasPlan::LowAt(t, reach, Wind.y), 0); };
     const auto wall = [&] {
         Size = int3(n, n, n); run(n, [&](int3 p) { const float3 m = Metres(p); float in = 0; for (const Solid& s : solids) { const float dx = m.x - s.x, dy = m.y - s.y, c = cos(s.turn), q = sin(s.turn); if (abs(dx * c + dy * q) < max(s.hx, Cell * 0.55f) && abs(-dx * q + dy * c) < max(s.hy, Cell * 0.55f) && m.z > s.z0 && m.z < s.z1) in = 1; } put(&walls, p, in); });
     };
@@ -77,7 +79,7 @@ int main(int argc, char** argv) {
     };
     LiveGasPlan::FPiece flying[LiveGasPlan::Pieces]; LiveGasPlan::Throw(flying, Heart.z, reach, unsigned(Seed));
     const auto solid = [&](float x, float y, float z) { const float3 q = (float3(x, y, z) - Low) / Cell; const int3 c{int(std::floor(q.x)), int(std::floor(q.y)), int(std::floor(q.z))}; return z < 0.06f || walls.get(c).x > 0.5f; };
-    place(0); wall(); opening(); Ball = LiveGasPlan::BallOf(reach); OutA = &V; OutB = &G; run(n, KLight);
+    place(0); wall(); opening(); Ball = LiveGasPlan::BallOf(reach); OutA = &V; OutB = &G; const float jet = JetWay.w; if (cold) run(n, KStill); else run(n, KLight);
     float t = 0; int frame = 0, stage = 0; double busy = 0; int steps = 0;
     const auto write = [&] {
         GasIn = &G; OpenIn = &open[0]; OutR = &lamp0; run(n / 4, KLamp); lampA = lamp0; WantIn = &lamp0;
@@ -97,16 +99,17 @@ int main(int argc, char** argv) {
     write();
     while (t < seconds - 0.0001f) {
         const auto from = std::chrono::steady_clock::now();
-        if (LiveGasPlan::StageOf(t) != stage) {
+        if (!cold && LiveGasPlan::StageOf(t) != stage) {
             stage = LiveGasPlan::StageOf(t); OldLow = Low; OldCell = Cell; place(t); wall(); opening(); VelIn = &V; GasIn = &G; OutA = &V1; OutB = &G1; run(n, KAgain); std::swap(V, V1); std::swap(G, G1);
         }
         Dt = LiveGasPlan::StepFor(t, std::max(float(frame) / perSecond - t, 0.001f), 6); if (Dt <= 0) Dt = LiveGasPlan::StepAt(t); Blow = LiveGasPlan::BlowAt(t, Dt, reach); Rough = max(0.0f, 1 - t / 0.35f); Quick = 1.0f; Clock = t; Ring = float3(LiveGasPlan::FrontAt(t, reach), LiveGasPlan::FrontPull(t), 0);
+        if (cold) { const float owed = std::max(float(frame) / perSecond - t, 0.001f), usual = LiveGasPlan::Cold::StepAt(t); Dt = owed / float(std::max(1, int(owed / usual + 0.749f))); JetWay.w = LiveGasPlan::Cold::SpeedAt(t, jet); }
         VelIn = &V; GasIn = &G; VelFrom = &V; GasFrom = &G; Way = 1; OutA = &V1; OutB = &G1; run(n, KCarry);
         VelFrom = &V1; GasFrom = &G1; Way = -1; OutA = &V2; OutB = &G2; run(n, KCarry);
         VelOn = &V1; GasOn = &G1; VelBack = &V2; GasBack = &G2; Volume V3(n), G3(n); OutA = &V3; OutB = &G3; run(n, KPutRight);
         VelIn = &V3; OutA = &curl; run(n, KCurl); CurlIn = &curl; GasIn = &G3;
-        Chunks = 0; for (LiveGasPlan::FPiece& c : flying) { LiveGasPlan::Step(c, Dt, solid); if (c.Heat > 0.3f) { chunks[Chunks].a = float4(c.WasX, c.WasY, c.WasZ, c.Fat); chunks[Chunks++].b = float4(c.X, c.Y, c.Z, c.Heat); } }
-        OutA = &V; OutB = &G; run(n, KBurn);
+        Chunks = 0; if (!cold) for (LiveGasPlan::FPiece& c : flying) { LiveGasPlan::Step(c, Dt, solid); if (c.Heat > 0.3f) { chunks[Chunks].a = float4(c.WasX, c.WasY, c.WasZ, c.Fat); chunks[Chunks++].b = float4(c.X, c.Y, c.Z, c.Heat); } }
+        OutA = &V; OutB = &G; if (cold) run(n, KCold); else run(n, KBurn);
         VelIn = &V; OutR = &want[0]; run(n, KWant);
         const float cell = Cell;
         const auto smooth = [&](size_t l, int times) { Press = &press[l]; OpenIn = &open[l]; WantIn = &want[l]; for (int i = 0; i < times * 2; ++i) { Turn = i & 1; run(n >> l, KSmooth); } };

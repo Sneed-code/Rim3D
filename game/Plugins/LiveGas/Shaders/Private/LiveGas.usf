@@ -24,6 +24,8 @@ float3 Heart;
 float3 Ring;
 float3 Wind;
 float3 Sun;
+float4 JetAt;
+float4 JetWay;
 float4 BodyRows[72];
 float4 ChunkRows[32];
 
@@ -106,6 +108,10 @@ void KWalls(int3 p)
 #define LIVEGAS_KERNEL KShow
 #elif LIVEGAS_WHICH == 17
 #define LIVEGAS_KERNEL KWalls
+#elif LIVEGAS_WHICH == 18
+#define LIVEGAS_KERNEL KStill
+#elif LIVEGAS_WHICH == 19
+#define LIVEGAS_KERNEL KCold
 #endif
 
 [numthreads(8, 8, 4)]
