@@ -275,7 +275,7 @@ TEST_CASE("Executions: the spear goes in where the back is, a crawler is held fr
             CHECK(reg.get<Health>(foe).crawls == crawls);
             DOWNEX_REQUIRE(downExArm(sim, me, "Melee_Spear"));
             sim.step();
-            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Long});
+            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Quick});
             // On an odd turn the player lets go once the spear is in: too late for the victim.
             const bool letsGo = turn % 2 == 1;
             DownExSeen seen;
@@ -331,6 +331,84 @@ TEST_CASE("Executions: the spear goes in where the back is, a crawler is held fr
     }
     MESSAGE("the point came down " << worst << " m from the spine at worst");
     CHECK(worst < 0.2f);
+}
+
+TEST_CASE("Executions: held down, the victim comes to and plays its own part under the foot, whatever state it was in") {
+    const ExecutionRules rules = executionRulesFrom(*downExDefs());
+    const int kind = rules.kindOf(downExDefs()->find("Things", "Melee_Spear"));
+    DOWNEX_REQUIRE(kind >= 0);
+    const ExecutionKind& spear = rules.kinds[static_cast<size_t>(kind)];
+    DOWNEX_REQUIRE(spear.slow >= 0);
+    CHECK_FALSE(rules.moves[static_cast<size_t>(spear.quick)].victim.valid());
+    const ExecutionMove& move = rules.moves[static_cast<size_t>(spear.slow)];
+    DOWNEX_REQUIRE(move.victim.valid());
+    for (const bool crawls : {false, true}) {
+        for (const bool letsGo : {false, true}) {
+            CAPTURE(crawls);
+            CAPTURE(letsGo);
+            Sim sim(SimSettings{7, 64, 0, 0, true}, downExDefs());
+            entt::registry& reg = sim.things().registry();
+            const Entity me = downExPlayer(sim, {30, 30, 0});
+            const Entity foe = downExPawn(sim, {31, 30, 0}, kDownExFoes);
+            if (crawls) {
+                downExBruise(sim, foe);
+            } else {
+                DOWNEX_REQUIRE(downExOutCold(sim, foe));
+                sim.submit(BodyLiesCommand{foe, 0.6f, 0.8f, true, 0.4f, 0.15f, 0.14f});
+            }
+            sim.step();
+            DOWNEX_REQUIRE(downExArm(sim, me, "Melee_Spear"));
+            sim.step();
+            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Long});
+            std::vector<std::string> cues;
+            int played = 0;
+            float jump = 0.0f;
+            bool asOne = true;     // from its first step to its death it is awake, and drawn from its clip
+            float foot = 1.0f;     // the spot under the spear from where the clip has it, once it has settled
+            for (int i = 0; i < 700; ++i) {
+                const Position was = reg.get<Position>(foe);
+                sim.step();
+                Snapshot snap;
+                sim.writeSnapshot(snap);
+                const Position& at = reg.get<Position>(foe);
+                jump = std::max(jump, std::hypot(at.x - was.x, at.y - was.y));
+                const Executioner* e = sim.executions().of(me);
+                for (const Event& ev : sim.events()) {
+                    if (ev.type == EventType::Execution) {
+                        cues.push_back(ev.message);
+                    }
+                }
+                const BodyMotion* m = reg.try_get<BodyMotion>(foe);
+                if (e != nullptr && rules.performs(*e)) {
+                    ++played;
+                    asOne = asOne && m != nullptr && m->clip == move.victim && snap.find(foe)->crawling && snap.find(foe)->downedAwake;
+                    if (played == 40) {
+                        const ExecutionLanding& l = move.landings[0];
+                        const float bx = e->standX + e->faceX * l.ahead - e->faceY * l.right;
+                        const float by = e->standY + e->faceY * l.ahead + e->faceX * l.right;
+                        const Posture& lies = reg.get<Posture>(foe);
+                        foot = std::hypot(at.x + lies.facingX * 0.13f - bx, at.y + lies.facingY * 0.13f - by);
+                        if (letsGo) {
+                            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Stop});
+                        }
+                    }
+                } else if (played > 0) {
+                    CHECK(m == nullptr);  // limp, or crawling on
+                    CHECK(snap.find(foe)->crawling == (letsGo && crawls));
+                }
+                if (e == nullptr && i > 2) {
+                    break;
+                }
+            }
+            CHECK(std::count(cues.begin(), cues.end(), "wake") == (crawls ? 0 : 1));
+            CHECK(asOne);
+            CHECK(played > (letsGo ? 39 : 180));
+            CHECK(jump < 0.08f);
+            CHECK(foot > 0.05f);
+            CHECK(foot < 0.2f);
+            CHECK(reg.get<Health>(foe).dead == !letsGo);
+        }
+    }
 }
 
 TEST_CASE("Executions: nobody under eighteen, no friends, nobody on their feet, no prisoners of age unknown") {

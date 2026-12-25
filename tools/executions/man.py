@@ -87,11 +87,12 @@ def knees(m, P):
 def hardest(m, P): w = np.linalg.norm(np.diff(P, 2, axis=0) * FPS ** 2, axis=2); k = np.unravel_index(w.argmax(), w.shape); return "hardest start or stop %.0f m/s2, %s at %.2f s" % (w.max(), m.names[k[1]], k[0] / FPS)
 
 
-def write(P, m, clip, name, hit, source):
-    """The clip's row for the game: how the sim carries the body along with the recording (metres of a 1.80 m man: ahead, right)."""
+def write(P, m, clip, name, hit, source, down=False):
+    """The clip's row for the game: how the sim carries the body along with the recording (metres of a 1.80 m man: ahead, right).
+    `down`: it is played by someone on the ground."""
     f = REPO + "/data/defs/MotionClips/MotionClips.json"; h = (P[:, m.i["Hips"]] - P[0, m.i["Hips"]]) * 1.1633; root = [[round(float(-q[1]), 4), round(float(-q[0]), 4), 0] for q in h]
     rows = open(f).read().rstrip().split("\n"); at = next((i for i, r in enumerate(rows) if r.startswith('  {"defName": "%s"' % clip)), None)
     if at is not None: del rows[at:at + 2]
     rows = rows[:-1]; rows[-1] = rows[-1].rstrip(",") + ","
-    rows += ['  {"defName": "%s", "kind": "Attack", "anim": "Mocap/A_%s", "from": 0.0, "seconds": %.3f, "hitSeconds": %.3f, "source": "%s",' % (clip, name, (len(P) - 1) / FPS, hit, source), '     "root": %s}' % json.dumps(root), "]"]
+    rows += ['  {"defName": "%s", "kind": "%s", "anim": "Mocap/A_%s", "from": 0.0, "seconds": %.3f, "hitSeconds": %.3f, %s"source": "%s",' % (clip, "Clip" if down else "Attack", name, (len(P) - 1) / FPS, hit, '"keepWhenDown": true, ' if down else '', source), '     "root": %s}' % json.dumps(root), "]"]
     open(f, "w").write("\n".join(rows) + "\n"); json.load(open(f))

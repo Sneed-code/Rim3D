@@ -28,9 +28,12 @@ constexpr float kExecHead = 0.62f;     // a lying body's middle to its head and 
 constexpr float kExecFeet = 0.85f;
 constexpr float kExecBeside = 0.55f;   // the killer's middle from the line of a body it walks round
 constexpr float kExecCreep = 0.1f;     // how fast the clip goes on while the killer lingers
-constexpr float kExecRibs = 0.33f;     // the lowest ribs from the middle of the neck, along the back
+constexpr float kExecRibs = 0.45f;     // the spot low under the ribs from the lowest joint of the neck, along the back (as spear.py lays it)
 constexpr float kExecFlank = 0.13f;    // and the spot beside them, from the spine toward the killer
+// From the hips to the neck of someone lying down.
+constexpr float kExecTorso = 0.58f;
 constexpr float kExecBack = 0.20f;     // how high a back is, lying down
+constexpr int kExecSettle = 12;         // steps its hips take to get there
 constexpr int kExecHeld = 3;           // steps a hold lasts: renewed every step, gone soon after
 
 float execLength(float x, float y) { return std::sqrt(x * x + y * y); }
@@ -141,6 +144,14 @@ bool ExecutionRules::pinned(const Executioner& e) const {
                        [](const ExecutionBeat& b) { return b.pin; });
 }
 
+bool ExecutionRules::performs(const Executioner& e) const {
+    if (e.phase != ExecutionPhase::Strike || e.killed || e.move < 0 || static_cast<size_t>(e.move) >= moves.size()) {
+        return false;
+    }
+    const ExecutionMove& m = moves[static_cast<size_t>(e.move)];
+    return m.victim.valid() && static_cast<float>(e.steps) * kExecStep >= m.victimFrom;
+}
+
 bool ExecutionRules::pierced(const Executioner& e) const {
     if (e.phase != ExecutionPhase::Strike || e.move < 0 || static_cast<size_t>(e.move) >= moves.size()) {
         return false;
@@ -191,6 +202,9 @@ ExecutionRules executionRulesFrom(const DefDatabase& defs) {
         ExecutionMove m;
         m.name = moves->text((at + ".name").c_str());
         m.clip = defs.idOf("MotionClips", moves->text((at + ".clip").c_str()));
+        const std::string part = moves->text((at + ".victim").c_str());
+        m.victim = part.empty() ? DefId{} : defs.idOf("MotionClips", part);
+        m.victimFrom = std::max(0.0f, static_cast<float>(moves->number((at + ".victimFrom").c_str(), 0.0)));
         m.end = std::max(0.1f, static_cast<float>(moves->number((at + ".end").c_str(), 1.0)));
         m.linger = std::max(0.0f, static_cast<float>(moves->number((at + ".linger").c_str(), 0.4)));
         m.ribs = moves->text((at + ".aim").c_str()) == "Ribs";
@@ -453,6 +467,7 @@ bool Executions::planFor(Entity killer, Entity victim, const ExecutionMove& move
     for (const ExecutionBeat& beat : move.beats) {
         until = beat.pin ? std::min(until, land.at + beat.after) : until;
     }
+    until = move.victim.valid() ? std::min(until, move.victimFrom) : until;
     const float lead = crawlSpeed(victim) * until / kExecStep;
     const float flank = move.ribs ? kExecFlank * combat_.motion().sizeScale(victim) : 0.0f;
     const float nx = neck.x + neck.headX * lead;
@@ -660,6 +675,9 @@ void Executions::stop(Entity killer) {
     }
     if (e->phase == ExecutionPhase::Strike) {
         combat_.motion().stop(killer);
+        if (rules_.performs(*e)) {
+            combat_.motion().stop(e->victim);  // let go: it is again what it was, out cold or crawling
+        }
     }
     tell(e->killed ? "cut" : "broken", killer, e->victim, at != nullptr ? at->x : 0.0f, at != nullptr ? at->y : 0.0f, 0.0f);
     end(killer);
@@ -789,6 +807,28 @@ bool Executions::walkTo(Entity killer, const Executioner& e) {
     return left < 0.03f && std::fabs(off) < 6.0f;
 }
 
+void Executions::rouse(Entity killer, Executioner& e, const ExecutionMove& move) {
+    entt::registry& reg = things_.registry();
+    const Entity victim = e.victim;
+    const Neck neck = neckOf(victim, false);
+    // Its part is played about the hips: the neck stays where it is, and the hips ease over to where they are in the clip.
+    const Position& at = reg.get<Position>(victim);
+    const float torso = kExecTorso * combat_.motion().sizeScale(victim);
+    const float dx = neck.x - neck.headX * torso - at.x;
+    const float dy = neck.y - neck.headY * torso - at.y;
+    reg.remove<BodyLies>(victim);
+    Posture& posture = reg.get<Posture>(victim);
+    posture.facingX = neck.headX;
+    posture.facingY = neck.headY;
+    e.speed = 0.0f;
+    if (combat_.motion().play(victim, move.victim, neck.headX, neck.headY)) {
+        combat_.motion().shiftClip(victim, dx * neck.headX + dy * neck.headY, dy * neck.headX - dx * neck.headY, kExecSettle, false);
+    }
+    if (!health_.downedAwake(victim)) {
+        tell("wake", killer, victim, neck.x, neck.y, 0.0f);
+    }
+}
+
 void Executions::strike(Entity killer, Executioner& e, const ExecutionBeat& beat) {
     entt::registry& reg = things_.registry();
     const Entity victim = e.victim;
@@ -801,6 +841,9 @@ void Executions::strike(Entity killer, Executioner& e, const ExecutionBeat& beat
         e.speed = 0.0f;
     }
     if (beat.kill && !e.killed) {
+        if (rules_.performs(e)) {
+            combat_.motion().stop(victim);  // limp from here on
+        }
         combat_.noteHurt(victim, killer);  // the kill is the killer's
         const std::vector<BodyPartInfo> parts = health_.bodyParts(reg.get<Thing>(victim).def);
         int head = -1;
@@ -871,7 +914,10 @@ void Executions::step(int64_t steps) {
             }
             continue;
         }
-        if (!e.killed) {
+        if (move.victim.valid() && rules_.performs(e) && static_cast<float>(e.steps - 1) * kExecStep < move.victimFrom) {
+            rouse(killer, e, move);
+        }
+        if (!e.killed && !rules_.performs(e)) {
             // Out cold it lies there; a crawler goes straight on at its pace, as the blow was aimed.
             Position& body = reg.get<Position>(e.victim);
             const Posture& lies = reg.get<Posture>(e.victim);

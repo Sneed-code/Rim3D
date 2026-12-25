@@ -599,6 +599,8 @@ void soundExecution(const DefDatabase& db, const Event& e, const SoundGenderOf& 
         cry(SoundVoice::Scream, "Anger", "Hurt");
     } else if ((e.count & 4) != 0) {
         if (!among("mute")) cry(SoundVoice::Scream, "Last", "Death");  // a head that is gone makes no sound
+    } else if (e.message == "wake") {
+        cry(SoundVoice::Scream, "Hurt", "Pain");  // it comes to with a gasp
     } else if ((e.count & 8) == 0 && canSpeak && among("cries")) {
         // Women are the louder on the whole, and each person is more or less so than another, the same all through.
         const double own = static_cast<double>(splitMix64(static_cast<uint64_t>(e.target) ^ 0x455845435259ull) >> 11) * 0x1.0p-53;

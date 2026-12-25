@@ -14,7 +14,7 @@ sneed 2026-12-24. Rules in `data/defs/Rules/ExecutionRules.json`, code in `Colon
 
 - Victims: people who are downed, out cold or crawling, or knocked down with a body part at half its hit points or less. An
   enemy, never a friend, guest or prisoner (prisoners have their own system).
-- Player: X beside them. A tap or a hold (0.3 s): the same blow until there is a longer one. Elsewhere, or with a weapon that has no
+- Player: X beside them. A tap is the short blow, a hold (0.3 s) the long one where the weapon has one (spears; swords do the same for both so far). Elsewhere, or with a weapon that has no
   execution, X does what it always did. X
   during the move breaks it off (before the killing blow) and gives the camera back.
 - AI: enemies and allies, only with no danger near. Whoever was hurt by the victim nearly always takes the long way, others
@@ -31,7 +31,7 @@ A clipping check says nothing about whether a move looks human. So now:
    corrected. `blow.py` measures from the clip where the outer third of the blade comes down for a neck at each height; the
    killer walks to the one spot from which it lands, for the best of the directions in `turns` that has room for feet and blade.
    The clip is cut at `end`, the blade low and through, and the killer lingers bent over the body before it straightens.
-2. **The victim** plays no part. Out cold it lies limp (Unreal's physics); awake and hurt in the body or a leg it goes on
+2. **The victim of a short one** plays no part. Out cold it lies limp (Unreal's physics); awake and hurt in the body or a leg it goes on
    crawling away, and the blow leads it by the little it will have crawled. When the blade lands the sim kills it as any wound does,
    the head comes off by the usual rule, and physics has the body, with a shove along the blade.
 3. **Unreal tells the sim** where a drawn neck really is (`BodyLiesCommand`), since a limp body falls its own way.
@@ -44,6 +44,12 @@ says how far each was off. If that gets large, change where the killer stands or
 soft hold under the foot and one where the spear is in, and if it is awake its limbs struggle, weaker once it is run through. It dies as the
 spear comes out (`kill`). Stopped after `pierce` it dies anyway; stopped before, it lives.
 
+**A long one with two parts** (`victim`, `victimFrom`; sneed 2026-12-25): the victim performs too, and always the same: whoever was out cold comes to for
+it with a gasp (`wake`), a crawler goes over into it as the foot comes down. Both play one clip each, made to fit: the killer's foot, hips and shaft
+ride on the back of the victim's clip (`victim.py`, `spear.py --held`), so nothing is solved while the game runs. The victim's place eases to where
+the clip has the hips, the neck staying put. At `kill` its clip stops and Unreal's physics has the body. Let go before the spear is in, it is again what it was.
+It costs what two people in a melee fight cost: two clips, then one limp body.
+
 No room for the blade beside a wall: "there is no room for it here". Nobody is dragged, turned or slid.
 
 ## Weapons
@@ -52,13 +58,14 @@ No room for the blade beside a wall: "there is no room for it here". Nobody is d
   leg stiff, so the hips now sink with the wind-up and drop into the blow, and the rear foot steps round to a stand with both knees bent.
 - **Spears** (`Motion_Exec_SpearLong`, made by `tools/executions/spear.py`): one whole filmed performance (`SpearFinish`). He steps up, sets a
   foot between the shoulder blades, raises the spear, drives it in beside the spine low under the ribs with his weight, stays on it, draws it out
-  and goes back to his guard. He begins and ends on the feet of the spear stance, so nobody shuffles first. The ikwa is too short for it.
+  and goes back to his guard. Held (`Motion_Exec_SpearHeld`, 8.6 s) he treads the crawler flat, stands on them while they push up twice, leans in
+  harder each time, drives it in, stays on it while they claw at the ground, and draws it out. He begins and ends on the feet of the spear stance, so nobody shuffles first. The ikwa is too short for it.
 
 Nothing else until sneed has judged the spear. **No gun
 executions** (sneed: "we dont need those"). A weapon gets its blow by kind (`kinds`), so a new two-handed sword needs nothing.
 
 To add a kind: pick a whole melee clip that ends low, add it to `ExecutionMoves.json` (`clip`, `reach`, `length`, `end`, `linger`, `turns`, `beats`), run
-`python3 tools/executions/blow.py --write`, then look at it with `blender -b -P tools/executions/blowfilm.py -- <folder> --victim out|crawl`, from the
+`python3 tools/executions/blow.py --write`, then look at it with `blender -b -P tools/executions/blowfilm.py -- <folder> --victim out|crawl|held` (`--clear` measures instead how near legs and spear come to the other body), from the
 side at the moment of contact too. If it lands badly pick another clip or spot; never bend an arm.
 
 ## Drawing
@@ -68,4 +75,4 @@ side at the moment of contact too. If it lands badly pick another clip or spot; 
 - The victim's face shows fear and its voice begs, defies or stays silent, by person (`begs`, `defies`: women, men), wordless, in
   the voice of its race.
 - Camera (player's own only): picks the clearest of 48 views, cuts to another if something gets in the way. `Execution.Camera 0` turns it off.
-- Smoke `executions`: sword and spear, each on one out cold and one crawling, every frame saved so that sneed can watch it as a film.
+- Smoke `executions`: sword, spear and spear held, each on one out cold and one crawling, every frame saved so that sneed can watch it as a film.

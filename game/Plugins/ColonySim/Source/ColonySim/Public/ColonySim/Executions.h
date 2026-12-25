@@ -24,8 +24,9 @@ struct Event;
 // Putting someone on the ground to death (sneed 2026-12-24, docs/design/executions.md): the player's colonist presses X beside
 // a downed enemy, a tap or a hold; AI fighters do it by themselves. The killer walks round to the one spot from which a whole
 // recorded blow of its weapon comes down on the neck by itself, and gives that blow just as it does in a fight (BodyMotion).
-// Nothing bends its arms to reach anything. The victim plays no part: out cold it lies there, awake it goes on crawling, and
-// when the blade lands it dies of it as of any wound; Unreal's physics has the body from then on.
+// Nothing bends its arms to reach anything. The victim of a short one plays no part: out cold it lies there, awake it goes on
+// crawling. In a move with a clip for the victim (`victim`) both play one recorded scene: whoever was out cold comes to for it.
+// When it dies, it dies as of any wound, and Unreal's physics has the body from then on.
 // The rules are data (Rules/ExecutionRules, and ExecutionMoves measured by tools/executions/blow.py).
 //
 // Adults only: nobody younger than kAdultAge can be executed or execute, by the player or by the AI (`adults`).
@@ -57,6 +58,9 @@ struct ExecutionPoint {
 struct ExecutionMove {
     std::string name;    // "SwordBlow"
     DefId clip;          // MotionClips def
+    // The victim's own part, begun this far into the killer's: awake or out cold, it plays the same. None: it just lies there.
+    DefId victim;
+    float victimFrom = 0.0f;
     float end = 1.0f;     // seconds into the clip: the blade is through and low, and the killer stays bent over the body like that...
     // What it is aimed at: the neck, or the side of the back low under the ribs, on the side the killer stands.
     bool ribs = false;
@@ -112,6 +116,8 @@ struct ExecutionRules {
     int kindOf(const Def* weapon) const;
     // Whether a move under way has got so far that its victim is held down, or run through.
     bool pinned(const struct Executioner& e) const;
+    // Whether the victim is playing its part (it is awake then, whatever it was before).
+    bool performs(const struct Executioner& e) const;
     bool pierced(const struct Executioner& e) const;
 };
 COLONY_API ExecutionRules executionRulesFrom(const DefDatabase& defs);
@@ -212,6 +218,8 @@ private:
     float hitPoints(Entity pawn) const;
     void hold(Entity killer, Entity victim);
     bool walkTo(Entity killer, const Executioner& e);
+    // The victim comes to, if it was out cold, and plays its part from where it lies.
+    void rouse(Entity killer, Executioner& e, const ExecutionMove& move);
     void strike(Entity killer, Executioner& e, const ExecutionBeat& beat);
     void end(Entity killer);
     void tell(const char* cue, Entity killer, Entity victim, float x, float y, float amount, int more = 0) const;

@@ -1092,6 +1092,20 @@
       "source": "project files Mocap/clean/ExecSword/ExecSword.fbx"
     },
     {
+      "name": "ExecSpearHeld",
+      "fbx": "game/Saved/Mocap/ExecSpearHeld/ExecSpearHeld.fbx",
+      "loop": false,
+      "comment": "The same film, the long execution against someone who fights it (tools/executions/spear.py --held, tofbx.py).",
+      "source": "project files Mocap/clean/ExecSpearHeld/ExecSpearHeld.fbx"
+    },
+    {
+      "name": "ExecSpearHeldVictim",
+      "fbx": "game/Saved/Mocap/ExecSpearHeldVictim/ExecSpearHeldVictim.fbx",
+      "loop": false,
+      "comment": "CMU mocap 140_01 as the one held down (tools/executions/victim.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecSpearHeldVictim/ExecSpearHeldVictim.fbx"
+    },
+    {
       "name": "ExecSpear",
       "fbx": "game/Saved/Mocap/ExecSpear/ExecSpear.fbx",
       "loop": false,

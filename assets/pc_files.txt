@@ -3252,3 +3252,5 @@
 129428	{codex}/TW_Wreck/TW_Wreck.glb	5vezlm/town-kit.tar.gz
 2795852	game/Saved/Mocap/ExecSword/ExecSword.fbx	Mocap/clean
 3251196	game/Saved/Mocap/ExecSpear/ExecSpear.fbx	Mocap/clean
+3779852	game/Saved/Mocap/ExecSpearHeld/ExecSpearHeld.fbx	Mocap/clean
+3601484	game/Saved/Mocap/ExecSpearHeldVictim/ExecSpearHeldVictim.fbx	Mocap/clean

@@ -10,8 +10,9 @@ MOVES = REPO + "/data/defs/Rules/ExecutionMoves.json"
 HEIGHTS = (.12, .20, .30, .40, .50, .60)  # of the middle of the neck
 
 
-def played(who, name, weapon, before=.5, after=.9, face=(1., 0.), at=(0., 0.), feet=True, end=None, linger=0., creep=.1):
+def played(who, name, weapon, before=.5, after=.9, face=(1., 0.), at=(0., 0.), feet=True, end=None, linger=0., creep=.1, come=None):
     """The body's frames (stage.py's `out`) for one blow out of the stance and back into it, FPS a second; and how many come before it.
+    `come`: where it is before that, walking up (metres from where the clip begins, by seconds before 0).
     With `end` the clip is cut there and creeps on for `linger` seconds, as Executions.cpp plays it."""
     T = clips(); c = T[name]; b = Body2(who) if isinstance(who, str) else who; f = Fighter(b, weapon, T, feet); k = b.k / Body2("man").k
     r = c["root"]; rows = []
@@ -20,7 +21,7 @@ def played(who, name, weapon, before=.5, after=.9, face=(1., 0.), at=(0., 0.), f
         t = i / 30 - before; on = 0 < t < c["seconds"]
         if end: on = 0 < t < end + linger; t = t if t <= end else end + creep * (min(t, end + linger) - end)
         q = r[int(np.clip(round(t * 30), 0, len(r) - 1))]
-        p = np.array(at) + (way * q[0] + side * q[1]) * k; rows.append([*p, *way, name if on else "", t if on else 0., 1., 0, 0, 0, 0, 0])
+        p = np.array(at) + (way * q[0] + side * q[1]) * k + (np.array(come(t)) if come and t < 0 else 0); rows.append([*p, *way, name if on else "", t if on else 0., 1., 0, 0, 0, 0, 0])
     for i in range(1, len(rows)):
         for a in range(FPS // 30): f.frame(rows[i], rows[i - 1], (a + 1) / (FPS // 30), 1 / FPS)
     return f.out, int(before * FPS)

@@ -122,7 +122,8 @@ void UExecutionSubsystem::Beat(const colony::Event& Event)
 	const bool bStab = Event.message == "stab";
 	const bool bOutOfIt = Held.Victim == Event.target && Held.bSpearWanted;  // run through: what follows is the spear coming out
 	FVector At = Mesh->GetBoneLocation(TEXT("neck_01"));
-	if (bStab)
+	// Playing its own part (a long one) the body has moved since the spear went in: where it comes out is looked for again.
+	if (bStab || (bOutOfIt && !Victim->IsRagdoll()))
 	{
 		// Beside the spine at the lowest ribs, on the side the spear comes from.
 		const FVector Ribs = Mesh->GetBoneLocation(TEXT("spine_02"));
@@ -171,8 +172,9 @@ void UExecutionSubsystem::Beat(const colony::Event& Event)
 			Fight->SpawnExecutionFx(Event.thing, Event.target, At, Way, bBurns);
 		}
 	}
-	else if (bOutOfIt && Held.Lift < 0.0f)
+	else if (bOutOfIt && bLands && Held.Lift < 0.0f)
 	{
+		Held.SpearAt = At;
 		Held.Lift = 0.0f;
 	}
 	else if (bLands)

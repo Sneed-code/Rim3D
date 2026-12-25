@@ -1,5 +1,5 @@
 """The killer's blow over someone on the ground, on dressed bodies, as the game plays that clip (melee/stage.py: blends, planted feet):
-blender -b -P blowfilm.py -- OUT --victim out|crawl [--turn DEG: the body from the neck, right of the way the killer faces] [--at 0.9,1.0 | --range -0.5,2.0 --fps 30] [--cam yaw,up,metres,lens]
+blender -b -P blowfilm.py -- OUT --victim out|crawl|held [--turn DEG: the body from the neck, right of the way the killer faces] [--at 0.9,1.0 | --range -0.5,2.0 --fps 30] [--cam yaw,up,metres,lens]
 The killer stands where blow.py says the recorded blow lands on the neck; nothing is bent to make it fit. What the game's physics and gore
 do to the one on the ground once the blade lands isn't here, and isn't pretended. Scanned textures from EXECUTION_TEX."""
 import argparse, math, os, sys
@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector
 
 TEX = os.environ.get("EXECUTION_TEX", "/root/work/tex")
 P = argparse.ArgumentParser(); P.add_argument("out"); P.add_argument("--victim", default="out"); P.add_argument("--turn", type=float, default=-130.); P.add_argument("--clip", default="Motion_TwoHand_ComboA1"); P.add_argument("--reach", type=float, default=.78)
-P.add_argument("--at"); P.add_argument("--range", default="-0.5,2.0"); P.add_argument("--fps", type=int, default=30); P.add_argument("--size", default="960x540"); P.add_argument("--samples", type=int, default=6); P.add_argument("--cam", default="-60,12,4.6,40"); P.add_argument("--end", type=float); P.add_argument("--linger", type=float, default=.45); P.add_argument("--part", default="0/1")
+P.add_argument("--at"); P.add_argument("--range", default="-0.5,2.0"); P.add_argument("--fps", type=int, default=30); P.add_argument("--size", default="960x540"); P.add_argument("--samples", type=int, default=6); P.add_argument("--cam", default="-60,12,4.6,40"); P.add_argument("--end", type=float); P.add_argument("--linger", type=float, default=.45); P.add_argument("--part", default="0/1"); P.add_argument("--clear", action="store_true", help="no pictures: how near spear, legs and arms come to the other body")
 a = P.parse_args(sys.argv[sys.argv.index("--") + 1:]); W, H = map(int, a.size.split("x")); os.makedirs(a.out, exist_ok=True)
 for n, v in dict(smith=(1.04, 1., .75, .85, ["male_casualsuit03"], "shoes01", "short02", "middleage_darkskinned_male_diffuse.png"), drifter=(1.0, 1., .45, .55, ["male_casualsuit05"], "shoes04", "short01", "middleage_lightskinned_male_diffuse2.png")).items(): cast._c[n] = cast.P(*v)
 
@@ -65,7 +65,7 @@ def solid(name, rows, mat, sides=4, edge=None):
     return o
 
 
-SPEAR = a.clip == "Motion_Exec_SpearLong"
+SPEAR = a.clip.startswith("Motion_Exec_Spear"); HELDON = a.victim == "held"
 [wall_at(*w) for w in ((5.5, .12), (7.5, -1.35))]
 L, BUTT = 1.1, .20
 if SPEAR:
@@ -79,9 +79,21 @@ K, V = Body2("smith"), Body2("drifter"); figs = [R.Fig(K.b), R.Fig(V.b)]
 # How the one on the ground is: out cold, or getting away on hands and knees (a recorded crawl; the game has its own), over the same seconds.
 LIES = ("ExecTwoSlashQuickVictim", 0., 0.) if a.victim == "out" else ("cmu_111_03", 5.4, 1.)
 lies = lambda t: V.fk(*V.at(LIES[0], LIES[1] + t * LIES[2]))
-size = K.k / Body2("man").k; BEFORE = .6; out = played(K, a.clip, "Spear" if SPEAR else "Longsword", BEFORE, end=a.end, linger=a.linger)[0]
+if HELDON:
+    # Crawling away until the foot comes down, then its own part (victim.py), laid over in the time a clip takes to come in.
+    from victim import FROM, NAME as PART
+    first = [i for i in range(N) if PAR[i] < 0]
+    def turned(q, ang): M = quat_mats(q); M[first] = np.array([[math.cos(ang), -math.sin(ang), 0], [math.sin(ang), math.cos(ang), 0], [0, 0, 1]]) @ M[first]; return mats_to_quats(M)
+    q1, h1 = V.at(PART, 0.); q0, h0 = V.at("cmu_111_03", 6.9); way = lambda q, h: (lambda X: math.atan2(*(X[I["neck_01"]] - X[I["pelvis"]])[[1, 0]]))(V.fk(q, h)[1]); off = way(q1, h1) - way(q0, h0); c0, s0 = math.cos(off), math.sin(off); RZ = np.array([[c0, -s0, 0], [s0, c0, 0], [0, 0, 1]]); IN_ = .30
+    def lies(t):
+        q, h = V.at("cmu_111_03", 6.9 + min(t - FROM, IN_) * .8); q = turned(q, off); h = RZ @ (h - h0 * [1, 1, 0]) + h1 * [1, 1, 0] + [0, 0, .035]
+        if t <= FROM: return V.fk(q, h)
+        p, g = V.at(PART, t - FROM); w = min(1., (t - FROM) / IN_); w = w * w * (3 - 2 * w); sg = np.sign((q * p).sum(-1, keepdims=True)); sg[sg == 0] = 1; m = p * w + q * sg * (1 - w); return V.fk(m / np.linalg.norm(m, axis=-1, keepdims=True), g * w + h * (1 - w))
+size = K.k / Body2("man").k; BEFORE = 1.8 if HELDON else .6; COME = (lambda t: (-.35 * min(1, max(0, -t - .1)) ** 1, -1.35 * max(0, -t - .1))) if HELDON else None; out = played(K, a.clip, "Spear" if SPEAR else "Longsword", BEFORE, end=a.end, linger=a.linger, come=COME)[0]
 if SPEAR:
-    from spear import LENGTH, palm, place, shaft
+    import spear
+    from spear import LENGTH, palm, place, shaft, unit
+    if HELDON: spear.SET, spear.FOOT_ON = spear.HELD['SET'], spear.HELD['FOOT_ON'] + .1
     HIT, Rz, at, mid = place(out, BEFORE, lies)
 else:
     rows = [(z, r) for z, r in measure(a.clip, "Longsword", a.reach) if r]; HIT = rows[0][1][0]
@@ -90,13 +102,28 @@ else:
     body = X[I["pelvis"]] - neck; to = -math.radians(a.turn); turn = to - math.atan2(body[1], body[0]); c, s = math.cos(turn), math.sin(turn); Rz = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
     at = np.array([ahead * size, -right * size, 0]) - Rz @ (neck * [1, 1, 0]); print(f"HIT {HIT:.3f} s, neck {neck[2]:.2f} m up")
     mid = np.array([ahead * size * .62, -right * size * .55, .8])
+if a.clear:
+    # Bones as rods: the gap between their skins (cm), below 0 where they would be in each other. The foot on the back and the spear in it are meant.
+    ROD = dict(upperarm=("lowerarm", .05), lowerarm=("hand", .04), hand=("middle_01", .025), thigh=("calf", .075), calf=("foot", .05), foot=("ball", .035)); near = {}
+    def gap(p, q, u, v): s = np.linspace(0, 1, 13)[:, None]; A, B = p + (q - p) * s, u + (v - u) * s; return np.linalg.norm(A[:, None] - B[None], axis=2).min()
+    for i in range(int((BEFORE - .6) * FPS), len(out), 2):
+        t = i / FPS - BEFORE; o = out[i]["X"]; _, X = lies(t if HELDON else min(t, HIT)); X = X @ Rz.T + at; hold = palm(o, "r"); w = min(1., max(0., t / .35)) if HELDON else 1.; go = grip(o)[1] * (1 - w) + shaft(o) * w; go /= np.linalg.norm(go)
+        theirs = {f"{b}_{d}": (X[I[f"{b}_{d}"]], X[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr"} | dict(head=(X[I["head"]], X[I["head"]] + unit(X[I["head"]] - X[I["neck_01"]]) * .1, .09), back=(X[I["pelvis"]], X[I["spine_03"]], .11), chest=(X[I["spine_03"]], X[I["neck_01"]], .10))
+        mine = {f"{b}_{d}": (o[I[f"{b}_{d}"]], o[I[f"{c}_{d}"]], r) for b, (c, r) in ROD.items() for d in "lr" if b in ("thigh", "calf", "foot")} | dict(spear=(hold - go * .6, hold + go * LENGTH, .015))
+        for m_, (p, q, r) in mine.items():
+            for n_, (u, v, z) in theirs.items(): near.setdefault((m_, n_), []).append((gap(p, q, u, v) - r - z, t))
+    for k_, v in sorted(near.items(), key=lambda x: min(x[1])):
+        bad = [t for g_, t in v if g_ < 0]
+        if bad: print("NEAR %-9s %-11s %5.1f cm at %.2f s; touching %.2f to %.2f s" % (*k_, min(v)[0] * 100, min(v)[1], bad[0], bad[-1]))
+    sys.exit()
 yaw, up, far, lens = map(float, a.cam.split(",")); q, e = math.radians(yaw), math.radians(up); eye = Vector(mid) + far * Vector((math.cos(q) * math.cos(e), math.sin(q) * math.cos(e), math.sin(e))); R.cam(eye, Vector(mid), lens)
 s0, s1 = map(float, a.range.split(",")); when = [float(x) for x in a.at.split(",")] if a.at else [s0 + i / a.fps for i in range(int(round((s1 - s0) * a.fps)))]; pi, pn = map(int, a.part.split("/"))
 for k, t in enumerate(when):
     if k % pn != pi: continue
-    o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; figs[0].set(o["D"], o["X"]); D, X = lies(min(t, HIT)); figs[1].set(Rz @ D, X @ Rz.T + at)
+    o = out[int(np.clip(round((t + BEFORE) * FPS), 0, len(out) - 1))]; figs[0].set(o["D"], o["X"]); D, X = lies(t if HELDON else min(t, HIT)); figs[1].set(Rz @ D, X @ Rz.T + at)
     p, x = grip(o["X"]); z = o["X"][I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)  # the edge leads the knuckles
-    if SPEAR: x = shaft(o["X"]); p = palm(o["X"], "r") + x * (LENGTH - L); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
+    if SPEAR:
+        w = min(1., max(0., t / .35)) if HELDON else 1.; x = x * (1 - w) + shaft(o["X"]) * w; x /= np.linalg.norm(x); p = palm(o["X"], "r") + x * (LENGTH - L); z = o["X"][I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
     for m in arm: m.matrix_world = Matrix(((x[0], -z[0], -y[0], p[0]), (x[1], -z[1], -y[1], p[1]), (x[2], -z[2], -y[2], p[2]), (0, 0, 0, 1)))
     R.shot(f"{a.out}/{k:04d}.jpg")
 print("FILMED", len(when))
