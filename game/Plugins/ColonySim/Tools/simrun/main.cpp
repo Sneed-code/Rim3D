@@ -1639,10 +1639,10 @@ int main(int argc, char** argv) {
                 for (const auto [e, thing, pos] : reg.view<const colony::Thing, const colony::Position>().each()) {
                     (void)pos;
                     if (thing.category == colony::ThingCategory::Building && !reg.all_of<colony::ConstructionSite>(e)) {
-                        const std::string& name = there->defs().get(thing.def).defName();
+                        const colony::Def& def = there->defs().get(thing.def);
                         ++trip.buildings;
-                        trip.beds += name == "Bed" ? 1 : 0;
-                        trip.doors += name == "Door" ? 1 : 0;
+                        trip.beds += def.flag("building.bed") ? 1 : 0;  // each style of town has beds and doors of its own
+                        trip.doors += def.defName().find("Door") != std::string::npos ? 1 : 0;
                     }
                 }
                 colony::Entity negotiator = colony::kNoEntity;
