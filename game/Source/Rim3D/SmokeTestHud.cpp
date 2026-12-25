@@ -5,6 +5,7 @@
 
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/Paths.h"
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
@@ -38,6 +39,7 @@ namespace
 		TArray<colony::Entity> Colonists;
 		int32 RoadStripBefore = 0;
 		int32 TabFramesBefore = 0;
+		int32 MugshotsBefore = 0;
 		/** The tame cow, prisoner and slave the bar phase made (3 when all went in). */
 		int32 SmokeExtras = 0;
 	};
@@ -170,6 +172,55 @@ void USmokeTestSubsystem::BuildHudPhases()
 		Notes.Add(FString::Printf(TEXT("hud_bar: %d colonists, bar drawn %d frames"), State->Colonists.Num(), Hud()->GetStats().BarFrames));
 	};
 	Phases.Add(MoveTemp(Setup));
+
+	// 1b. Mugshots (sneed 2026-12-26: every pawn's alike): with the game running, colonists walking, working and lying about,
+	// each gets a picture, framed by its own head, before the same backdrop in the same light; none is taken again while
+	// nothing about its looks or clothes changes.
+	const auto SaveShots = [=, this](const TCHAR* Folder)
+	{
+		return Hud()->SaveMugshots(FPaths::ProjectSavedDir() / TEXT("Smoke") / TEXT("hud") / Folder);
+	};
+	FPhase Mugs;
+	Mugs.Name = TEXT("hud_mugshots");
+	Mugs.WarmupSeconds = 1.0f;
+	Mugs.MeasureSeconds = 0.5f;
+	Mugs.Setup = [=, this]() { Bridge()->SetSpeed(1); };
+	Mugs.Ready = [=, this]() { return !Hud()->IsMugshotBusy() && Hud()->GetMugshotCount() >= State->Colonists.Num(); };
+	Mugs.Verify = [=, this]()
+	{
+		Panels()->GetColonists(State->Colonists);
+		const int32 Saved = SaveShots(TEXT("mugshots_a"));
+		if (Hud()->GetMugshotCount() < State->Colonists.Num())
+		{
+			Fail(FString::Printf(TEXT("hud_mugshots: %d pictures for %d colonists"), Hud()->GetMugshotCount(), State->Colonists.Num()));
+		}
+		if (const FString Wrong = Hud()->CheckMugshots(); !Wrong.IsEmpty())
+		{
+			Fail(FString::Printf(TEXT("hud_mugshots: the pictures are not alike: %s"), *Wrong));
+		}
+		State->MugshotsBefore = Hud()->GetStats().MugshotsMade;
+		Notes.Add(FString::Printf(TEXT("hud_mugshots: %d pictures, %d saved, %d taken so far"), Hud()->GetMugshotCount(), Saved, Hud()->GetStats().MugshotsMade));
+	};
+	Phases.Add(MoveTemp(Mugs));
+
+	FPhase Steady;
+	Steady.Name = TEXT("hud_mugshots_steady");
+	Steady.WarmupSeconds = 8.0f;
+	Steady.MeasureSeconds = 1.0f;
+	Steady.Setup = [=, this]() { Bridge()->SetSpeed(3); };
+	Steady.Verify = [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		SaveShots(TEXT("mugshots_b"));
+		// Clothes put on meanwhile are a real change, a picture each; more than that is a picture that flickers.
+		const int32 Retaken = Hud()->GetStats().MugshotsMade - State->MugshotsBefore;
+		if (Retaken > State->Colonists.Num())
+		{
+			Fail(FString::Printf(TEXT("hud_mugshots_steady: %d pictures were taken again for %d colonists"), Retaken, State->Colonists.Num()));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_mugshots_steady: %d taken again"), Retaken));
+	};
+	Phases.Add(MoveTemp(Steady));
 
 	// 2. Every tab of the bar, one at a time.
 	for (int32 Index = static_cast<int32>(EHudTab::Build); Index < static_cast<int32>(EHudTab::Count); ++Index)
