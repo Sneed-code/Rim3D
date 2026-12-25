@@ -106,12 +106,12 @@ TEST_CASE("persona: found once, says hello, answers, opens new questions, and re
     game.quest("ask", "what");
     CHECK(game.failed() == 1);
 
-    game.quest("givePersona", "Dunnage");
+    game.quest("givePersona", "ShipPersona");
     CHECK(game.said("hello"));
-    game.quest("givePersona", "Dunnage");
+    game.quest("givePersona", "ShipPersona");
     CHECK(game.failed() == 2);  // there is one already
     sim.writeSnapshot(snapshot);
-    CHECK(snapshot.persona.def == personaDefs()->idOf("Personas", "Dunnage"));
+    CHECK(snapshot.persona.def == personaDefs()->idOf("Personas", "ShipPersona"));
     CHECK(snapshot.persona.unheard == 1);
     CHECK_FALSE(snapshot.persona.next.empty());
     CHECK(snapshot.persona.nextQuest == 0);
@@ -127,8 +127,8 @@ TEST_CASE("persona: found once, says hello, answers, opens new questions, and re
     CHECK(game.canAsk("admin"));
     const PersonaWords words = personaWords(*sim.quests().personaDef(), "what");
     CHECK(words.found);
-    CHECK(words.ask == "Ask what it is");
-    CHECK(words.text.find("Dunnage") != std::string::npos);
+    CHECK(words.ask == "Ask what she is");
+    CHECK(words.text.find(sim.quests().personaDef()->label()) != std::string::npos);
     CHECK_FALSE(personaWords(*sim.quests().personaDef(), "nothing").found);
 
     // What it can't know before the player has found it isn't offered.
@@ -151,7 +151,7 @@ TEST_CASE("persona: found once, says hello, answers, opens new questions, and re
 TEST_CASE("persona: it speaks up by itself, one thing at a time, and says each only once") {
     PersonaGame game;
     Sim& sim = *game.sim;
-    game.quest("givePersona", "Dunnage");
+    game.quest("givePersona", "ShipPersona");
     PERSONA_REQUIRE(game.said("hello"));
     // Something learned: it waits its turn after the hello. Raiders don't.
     sim.quests().personaNews("research");
@@ -173,7 +173,7 @@ TEST_CASE("persona: it speaks up by itself, one thing at a time, and says each o
     UnlockResearchCommand learn;
     learn.project = "Stonecutting";
     PersonaGame other;
-    other.quest("givePersona", "Dunnage");
+    other.quest("givePersona", "ShipPersona");
     other.sim->submit(learn);
     other.run(1);
     const auto& happened = other.sim->quests().state().persona.happened;
@@ -183,7 +183,7 @@ TEST_CASE("persona: it speaks up by itself, one thing at a time, and says each o
 TEST_CASE("persona: it hands out the way to a data pack, guides to it, and the colony learns what is on it") {
     PersonaGame game;
     Sim& sim = *game.sim;
-    game.quest("givePersona", "Dunnage");
+    game.quest("givePersona", "ShipPersona");
     game.quest("ask", "ship");
     game.quest("ask", "drawings");
     PERSONA_REQUIRE(game.canAsk("packs"));
@@ -214,4 +214,32 @@ TEST_CASE("persona: it hands out the way to a data pack, guides to it, and the c
     CHECK(game.said("pack_done"));
     sim.quests().personaNext(about);
     CHECK(about == 0);
+}
+
+TEST_CASE("persona: a name is written down once, and a text that names nobody is an error") {
+    const std::vector<DefSource> sources = {
+        {"Personas", "defs/Personas/P.json", R"([{"defName": "Ship", "label": "Wren"}])"},
+        {"Quests", "defs/Quests/Q.json", R"([{"defName": "Q", "label": "q", "text": "{persona:Ship} asks {persona:Ship}.", "lines": [{"text": "I'm {persona:Ship}"}]}])"}};
+    DefDatabase db;
+    std::vector<std::string> errors;
+    CHECK(DefDatabase::build(sources, "", db, errors));
+    PERSONA_REQUIRE(db.find("Quests", "Q") != nullptr);
+    CHECK(db.find("Quests", "Q")->text("text") == "Wren asks Wren.");
+    CHECK(db.find("Quests", "Q")->text("lines.0.text") == "I'm Wren");
+    for (const char* wrong : {"{persona:Nobody} waves", "{persona:Ship"}) {
+        const std::vector<DefSource> bad = {sources[0], {"Quests", "defs/Quests/Q.json", std::string(R"([{"defName": "Q", "label": "q", "text": ")") + wrong + "\"}]"}};
+        errors.clear();
+        DefDatabase none;
+        CHECK_FALSE(DefDatabase::build(bad, "", none, errors));
+        CHECK(errors.size() == 1);
+    }
+
+    // Nothing the player reads still has the placeholder in it.
+    for (const char* kind : {"Personas", "Quests", "Scenes", "StoryLogs"}) {
+        for (const DefId id : personaDefs()->idsOfKind(kind)) {
+            for (const char* field : {"text", "doneText", "speakers.persona.name"}) {
+                CHECK(personaDefs()->get(id).text(field).find("{persona:") == std::string::npos);
+            }
+        }
+    }
 }
