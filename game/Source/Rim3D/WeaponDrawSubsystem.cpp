@@ -42,6 +42,8 @@
 #include "VisualMesh.h"
 #include "WeaponHolster.h"
 
+#include "ColonySim/GearShown.h"
+
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
@@ -154,16 +156,13 @@ namespace
 	constexpr float WeaponHitStopExecute = 1.6f;  // an execution's blow stops this many times the longest plain stop
 	constexpr float WeaponHitStopDeflected = 0.04f;
 	constexpr float WeaponHitStopBlocked = 0.08f;
-	// The shield, actor space (cm, X forward, +Y right, from the feet): hung on the left arm facing out, raised in front
-	// of the chest, slung on the back facing behind. How fast it comes up and goes down (per real second).
-	const FVector WeaponShieldLowered(12.0, -30.0, 96.0);
-	const FRotator WeaponShieldLoweredRotation(0.0, -70.0, 0.0);
-	const FVector WeaponShieldRaised(40.0, -6.0, 118.0);
-	const FRotator WeaponShieldRaisedRotation(0.0, -8.0, 0.0);
-	const FVector WeaponShieldSlungAt(-26.0, 0.0, 112.0);
-	const FRotator WeaponShieldSlungRotation(0.0, 180.0, 0.0);
+	// How fast the shield comes up and goes down, and goes to the back and to the arm (per real second).
 	constexpr float WeaponShieldRaiseRate = 7.0f;
-	constexpr float WeaponShieldSlingRate = 2.5f;
+	constexpr float WeaponShieldSlingRate = 4.0f;
+	// Room for a sleeve between the forearm's skin and the shield (cm).
+	constexpr float WeaponShieldSleeveCm = 0.5f;
+	// Someone with wings shows a weapon only once it is this far into the hands (0 to 1).
+	constexpr float WeaponWingedShownFrom = 0.5f;
 	// The right-mouse shield follows the camera: sent again when the view turns more than 15 degrees, at most 5 times a second.
 	constexpr float WeaponShieldResendCosine = 0.966f;
 	constexpr double WeaponShieldResendSeconds = 0.2;
@@ -863,6 +862,7 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 		Weapons.Reset();
 		Holds.Reset();
 		WornBulks.Reset();
+		WingedLineages.Reset();
 		for (auto It = FinalMeshes.CreateIterator(); It; ++It)
 		{
 			if (!It.Key().IsValid())
@@ -1093,18 +1093,22 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		}
 		bHolsterBody = WeaponHolster::MeasureBody(*Mesh, Actor.GetActorForwardVector(), Actor.GetLooks().Weight, TorsoBulk, HipBulk, HolsterBody);
 	}
-	// A slung shield lies on the back first: long weapons go over it.
+	// What is shown of the shield and of put-away weapons (docs/design/shields.md "Where it is drawn").
+	colony::GearUse Use;
+	Use.slung = View.shieldSlung ||
+		(Incoming >= 0 && Progress >= 0.5f && Defs && Wanted[Incoming].valid() && Defs->get(Wanted[Incoming]).flag("twoHanded"));
+	Use.noArm = (Actor.GetSeveredShown() & (colony::kSeveredLeftArm | colony::kSeveredLeftForearm)) != 0;
+	Use.armBusy = View.swimming || bClimbing;
+	Use.carrying = View.carryingPawn != colony::kNoEntity;
+	Use.carried = View.carriedBy != colony::kNoEntity;
+	Use.asleep = View.asleep;
+	Use.winged = Defs && HasWings(*Defs, View.lineage);
+	const bool bBackShown = colony::backGearShown(Use);
+	// A shield on the back lies there first: long weapons go over it.
 	float HolsterShieldOut = 0.0f;
-	if (bHolsterBody && View.shieldSlung && Pawn.Shield.IsValid())
+	if (bHolsterBody && Pawn.ShieldSlung > 0.0f && Pawn.Shield.IsValid())
 	{
-		const FBox ShieldBox = Pawn.Shield->Bounds.GetBox();
-		double Reach = -1.0e9;
-		for (int32 Corner = 0; Corner < 8; ++Corner)
-		{
-			const FVector P((Corner & 1) ? ShieldBox.Max.X : ShieldBox.Min.X, (Corner & 2) ? ShieldBox.Max.Y : ShieldBox.Min.Y, (Corner & 4) ? ShieldBox.Max.Z : ShieldBox.Min.Z);
-			Reach = FMath::Max(Reach, FVector::DotProduct(P - HolsterBody.ChestAt, -HolsterBody.Forward));
-		}
-		HolsterShieldOut = FMath::Max(0.0f, static_cast<float>(Reach) - HolsterBody.BackOut);
+		HolsterShieldOut = WeaponHolster::ShieldOut(HoldDraw::ShieldFitFor(Pawn.Shield->GetStaticMesh()), Gear.size);
 	}
 	// A worn back pack (a jump pack, sneed 2026-12-08 "if a jetpack is worn it should be on that too"): long weapons
 	// go over it, from its model's own box where it rides now.
@@ -1429,7 +1433,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		bool bPilaHidden = false;
 		if (Shown.bPila)
 		{
-			UpdatePila(Actor, View, Shown, Hold, bShow, Slot == InHands && InHand >= 0.999f && bInHandFrame, bControlled, Size, FrameDelta, World, bPilaHidden);
+			UpdatePila(Actor, View, Shown, Hold, bShow, bBackShown, Slot == InHands && InHand >= 0.999f && bInHandFrame, bControlled, Size, FrameDelta, World, bPilaHidden);
 		}
 		// Hung on the hand bone once fully in it (so it moves with the hand between our updates), else on the actor.
 		UStaticMeshComponent* Component = Shown.Component.Get();
@@ -1451,25 +1455,20 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Pawn.bFinalGunPlaced = bPinned && bAnyPinned && Hold.grip == colony::HoldGrip::Gun && Pawn.HandFree <= 0.0f && Pawn.ClipRide <= 0.0f;
 			Pawn.bFinalGunRight = Hold.hand != colony::HoldHand::Left;
 			Pawn.FinalGunFrame = GFrameCounter;
-			if (!FinalMeshes.Contains(Mesh))
-			{
-				Mesh->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(
-					this, &UWeaponDrawSubsystem::OnHandsFinal, TWeakObjectPtr<USkeletalMeshComponent>(Mesh)));
-			}
-			FinalMeshes.Add(Mesh, entt::to_integral(View.id));
+			HookFinalBones(Mesh, View.id);
 		}
 		// Holstered weapons hidden (sneed 2026-12-08): never on the character screen's people (a portrait: the guns are
 		// in their bags), and in play when Settings > Controls says so, yours and everyone else's apart.
 		// A stowed weapon dual wielded in the left hand is drawn there (UpdateOffHandWeapon), not on its holster.
 		const bool bInOffHand = Slot < colony::kWeaponSlotCount && View.offhandItem != colony::kNoEntity && View.carriedItem[Slot] == View.offhandItem &&
 								Pawn.OffReady > 0.5f;
-		// A body glued on the back (pawn-carry.md, sneed 2026-12-10 "no gaps") lies where a slung weapon would be, the
-		// carrier's or its own: it is put away out of sight until the body is set down.
-		const bool bUnderCarried = (View.carryingPawn != colony::kNoEntity || View.carriedBy != colony::kNoEntity) && InHand <= 0.001f &&
-								   (Shown.HolsterPlace == static_cast<uint8>(WeaponHolster::EPlace::Back) ||
-									Shown.HolsterPlace == static_cast<uint8>(WeaponHolster::EPlace::BackCross));
+		// A body on the back (pawn-carry.md, sneed 2026-12-10 "no gaps") lies where a slung weapon would be, the carrier's or
+		// its own, and wings leave no room there at all (sneed 2026-12-25): put away out of sight.
+		const bool bOnBack = Shown.HolsterPlace == static_cast<uint8>(WeaponHolster::EPlace::Back) ||
+							 Shown.HolsterPlace == static_cast<uint8>(WeaponHolster::EPlace::BackCross);
+		const bool bNoPlace = (!colony::putAwayShown(Use) && InHand < WeaponWingedShownFrom) || (!bBackShown && bOnBack && (InHand < 0.999f || (Use.carrying && Pawn.Ready <= 0.0f)));
 		const bool bHolsterHidden = (InHand <= 0.001f && (bPregame || (bYou ? Rim3DKeys::IsHideOwnHolsteredEnabled() : Rim3DKeys::IsHideOthersHolsteredEnabled()))) ||
-									bInOffHand || bUnderCarried;
+									bInOffHand || bNoPlace;
 		Component->SetVisibility(bShow && !bPilaHidden && !bHolsterHidden);
 		// A glowing blade (the monosword's plasma) is lit while it is in the hands, out in the holster.
 		UpdateBladeGlow(Shown, bShow && Slot == InHands ? InHand : 0.0f, Size);
@@ -1530,7 +1529,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	}
 
 	UpdateStance(Actor, View, Pawn, bShow && bHands && bStanding, bControlled);
-	UpdateShield(Actor, View, Pawn, bShow && !View.hideGear, Height, Gear);
+	UpdateShield(Actor, View, Pawn, bShow && !View.hideGear, Gear.size, Use, bHolsterBody ? &HolsterBody : nullptr);
 	UpdateOffHandWeapon(Actor, View, Pawn, bShow && bHands && !bWorkLoop && InHands >= 0 && Pawn.Ready > 0.5f, Gear.size);
 }
 
@@ -2483,8 +2482,8 @@ float UWeaponDrawSubsystem::BowAimPitch(const ASimPawnActor& Actor, const colony
 	return FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(D.Z, D.Size2D()))), WeaponBowPitchDownMost, WeaponBowPitchUpMost);
 }
 
-void UWeaponDrawSubsystem::UpdateShield(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, float Height,
-										const colony::GearSize& Gear)
+void UWeaponDrawSubsystem::UpdateShield(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, float Size,
+										const colony::GearUse& Use, const WeaponHolster::FBody* Body)
 {
 	if (!View.shield.valid())
 	{
@@ -2494,8 +2493,11 @@ void UWeaponDrawSubsystem::UpdateShield(ASimPawnActor& Actor, const colony::Thin
 		}
 		Pawn.Shield = nullptr;
 		Pawn.ShieldKey = 0;
+		Pawn.ShieldSlung = 0.0f;
 		return;
 	}
+	const colony::ShieldPlace Where = colony::shieldPlaceFor(Use);
+	const float SlungWant = Where == colony::ShieldPlace::Back ? 1.0f : 0.0f;
 	const uint64 Key = (static_cast<uint64>(View.shield.value) << 32) | static_cast<uint64>(View.shieldStuff.value);
 	if (!Pawn.Shield.IsValid() || Pawn.ShieldKey != Key)
 	{
@@ -2513,68 +2515,77 @@ void UWeaponDrawSubsystem::UpdateShield(ASimPawnActor& Actor, const colony::Thin
 		Pawn.ShieldKey = Key;
 		// A new shield starts where it should be, not swinging in from the arm.
 		Pawn.ShieldRaise = View.shieldUp ? 1.0f : 0.0f;
-		Pawn.ShieldSlung = View.shieldSlung ? 1.0f : 0.0f;
+		Pawn.ShieldSlung = SlungWant;
 	}
 	Pawn.ShieldRaise = FMath::FInterpConstantTo(Pawn.ShieldRaise, View.shieldUp ? 1.0f : 0.0f, FrameDelta, WeaponShieldRaiseRate);
-	Pawn.ShieldSlung = FMath::FInterpConstantTo(Pawn.ShieldSlung, View.shieldSlung ? 1.0f : 0.0f, FrameDelta, WeaponShieldSlingRate);
-
-	const float Raise = MeleePose::EaseInOut(Pawn.ShieldRaise);
-	const float Slung = MeleePose::EaseInOut(Pawn.ShieldSlung);
-	// The old places, actor space: on the arm, raised in front, slung on the back. Placed for this body (its height,
-	// then crouched or standing) and sized part of the way to it.
-	const FVector Scale = FVector(1.0, 1.0, Height) * static_cast<double>(Gear.place);
-	FTransform ActorFrame = Actor.GetActorTransform();
-	ActorFrame.SetScale3D(FVector::OneVector);
-	const FTransform Lowered = FTransform(WeaponShieldLoweredRotation, WeaponShieldLowered * Scale) * ActorFrame;
-	const FTransform Raised = FTransform(WeaponShieldRaisedRotation, WeaponShieldRaised * Scale) * ActorFrame;
-	// Slung, it rides the holsters' frame (UpdatePawn), so it stays on the back through a roll or a fall.
-	const FTransform Back = FTransform(WeaponShieldSlungRotation, WeaponShieldSlungAt * Scale) * Pawn.BodyFrame;
-
-	// On the forearm by its straps (docs/design/weapon-hold.md): the block clip lifts the arm and the shield with it.
-	// Without the arm's bones (or the block clip) it floats where it did.
-	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
-	const USimSubsystem* Bridge = BridgeSource.Get();
-	colony::WeaponHold Hold;
-	FTransform Frame;
-	const bool bArm = GWeaponHands.GetValueOnGameThread() != 0 && Mesh && Height > 0.4f && !View.swimming && Bridge && Bridge->GetDefs() &&
-		colony::shieldHoldFor(*Bridge->GetDefs(), View.shield, Hold) && HoldDraw::ShieldFrame(Mesh, Frame);
-	const USimPawnAnimInstance* Anim = Actor.GetAnim();
-	const bool bClipRaises = Anim && Anim->GetUpperStance() && Anim->GetUpperWeight() > 0.5f;
-	FTransform OnArm = Lowered;
-	if (bArm)
-	{
-		// The def's `hold.main` is for the plain shapes, which hang down from their origin; the real models (ShieldArt,
-		// tools/shield_models.py) have theirs in the middle, so the straps sat 37 cm below the arm and the shield rode at
-		// head height (sneed 2026-11-27). On a model the straps are the middle of its back face.
-		const UStaticMesh* Drawn = Pawn.Shield.IsValid() ? Pawn.Shield->GetStaticMesh() : nullptr;
-		if (Drawn && Drawn->GetPathName().StartsWith(TEXT("/Game/")))
-		{
-			const FBox Box = Drawn->GetBoundingBox();
-			Hold.main.x = static_cast<float>(Box.Min.X);
-			Hold.main.y = static_cast<float>(Box.GetCenter().Y);
-			Hold.main.z = static_cast<float>(Box.GetCenter().Z);
-		}
-		OnArm = HoldDraw::WeaponWorld(Frame, Hold, Gear.size);
-	}
-	// With the arm's bones it always stays on the forearm (sneed 2026-11-27: it floated in front of the head whenever the
-	// guard was up and the block clip wasn't, as in a souls attack's recovery); the guard clip lifts the arm with it.
-	(void)bClipRaises;
-	const float FloatRaise = bArm ? 0.0f : Raise;
-	FTransform World;
-	World.SetLocation(FMath::Lerp(OnArm.GetLocation(), Raised.GetLocation(), static_cast<double>(FloatRaise)));
-	World.SetRotation(FQuat::Slerp(OnArm.GetRotation(), Raised.GetRotation(), FloatRaise));
-	World.SetLocation(FMath::Lerp(World.GetLocation(), Back.GetLocation(), static_cast<double>(Slung)));
-	World.SetRotation(FQuat::Slerp(World.GetRotation(), Back.GetRotation(), Slung));
-	World.SetScale3D(FVector(Gear.size));
 	UStaticMeshComponent* Shield = Pawn.Shield.Get();
-	USceneComponent* Parent = bArm && Slung <= 0.001f && FloatRaise <= 0.001f ? static_cast<USceneComponent*>(Mesh) : Actor.GetRootComponent();
-	const FName Socket = Parent == Mesh ? HoldDraw::HandBone(Hold) : NAME_None;
-	if (Shield->GetAttachParent() != Parent || Shield->GetAttachSocketName() != Socket)
+	if (Where == colony::ShieldPlace::Hidden || !Shield->IsVisible())
 	{
-		Shield->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform, Socket);
+		Pawn.ShieldSlung = SlungWant;  // it shows again where it belongs, not on its way there
+	}
+	Pawn.ShieldSlung = FMath::FInterpConstantTo(Pawn.ShieldSlung, SlungWant, FrameDelta, WeaponShieldSlingRate);
+
+	// Strapped to the forearm with its bar in the fist (docs/design/weapon-hold.md), so it goes wherever the arm goes: the
+	// block clip lifts the arm, and the shield with it. On the back it lies against the measured body. Never anywhere else:
+	// a body without the bones for its place shows no shield.
+	USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
+	const float Slung = MeleePose::EaseInOut(Pawn.ShieldSlung);
+	FTransform OnArm;
+	const bool bArm = Mesh && Slung < 1.0f && HoldDraw::ShieldOnArm(Mesh, Shield->GetStaticMesh(), Size, WeaponShieldSleeveCm, OnArm);
+	const bool bBack = Mesh && Body && Slung > 0.0f;
+	if (!bShow || Where == colony::ShieldPlace::Hidden || (!bArm && !bBack))
+	{
+		Shield->SetVisibility(false);
+		return;
+	}
+	FTransform World = OnArm;
+	if (bBack)
+	{
+		World = WeaponHolster::PlaceShield(*Body, HoldDraw::ShieldFitFor(Shield->GetStaticMesh()), Size);
+		if (bArm)
+		{
+			World.SetLocation(FMath::Lerp(OnArm.GetLocation(), World.GetLocation(), static_cast<double>(Slung)));
+			World.SetRotation(FQuat::Slerp(OnArm.GetRotation(), World.GetRotation(), Slung));
+			World.SetScale3D(OnArm.GetScale3D());
+		}
+	}
+	const FName Socket = Slung >= 0.5f ? WeaponHolster::RideBone(WeaponHolster::EPlace::Back) : FName(TEXT("lowerarm_l"));
+	if (Shield->GetAttachParent() != Mesh || Shield->GetAttachSocketName() != Socket)
+	{
+		Shield->AttachToComponent(Mesh, FAttachmentTransformRules::KeepWorldTransform, Socket);
 	}
 	Shield->SetWorldTransform(World);
-	Shield->SetVisibility(bShow);
+	Shield->SetVisibility(true);
+	if (Slung <= 0.0f)
+	{
+		// This was the last pose's arm: put on the fist again once this frame's bones are final (OnHandsFinal).
+		Pawn.FinalShieldFrame = GFrameCounter;
+		Pawn.FinalShieldSize = Size;
+		HookFinalBones(Mesh, View.id);
+	}
+}
+
+bool UWeaponDrawSubsystem::HasWings(const colony::DefDatabase& Defs, colony::DefId Lineage)
+{
+	if (!Lineage.valid())
+	{
+		return false;
+	}
+	if (const bool* Known = WingedLineages.Find(Lineage.value))
+	{
+		return *Known;
+	}
+	return WingedLineages.Add(Lineage.value, colony::lineageHasWings(Defs, Defs.get(Lineage)));
+}
+
+void UWeaponDrawSubsystem::HookFinalBones(USkeletalMeshComponent* Mesh, colony::Entity Pawn)
+{
+	if (!FinalMeshes.Contains(Mesh))
+	{
+		Mesh->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(
+			this, &UWeaponDrawSubsystem::OnHandsFinal, TWeakObjectPtr<USkeletalMeshComponent>(Mesh)));
+	}
+	FinalMeshes.Add(Mesh, entt::to_integral(Pawn));
 }
 
 // ---------------------------------------------------------------------------
@@ -2628,6 +2639,13 @@ void UWeaponDrawSubsystem::OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> M
 {
 	const uint32* Key = FinalMeshes.Find(Mesh);
 	FPawnWeapons* Found = Key && Mesh.IsValid() ? Weapons.Find(*Key) : nullptr;
+	UStaticMeshComponent* Shield = Found && Found->FinalShieldFrame == GFrameCounter ? Found->Shield.Get() : nullptr;
+	FTransform OnArm;
+	if (Shield && Shield->GetAttachParent() == Mesh.Get() &&
+		HoldDraw::ShieldOnArm(Mesh.Get(), Shield->GetStaticMesh(), Found->FinalShieldSize, WeaponShieldSleeveCm, OnArm))
+	{
+		Shield->SetWorldTransform(OnArm);
+	}
 	UStaticMeshComponent* Gun = Found && Found->FinalGunFrame == GFrameCounter ? Found->FinalGun.Get() : nullptr;
 	if (!Gun || Gun->GetAttachParent() != Mesh.Get())
 	{
