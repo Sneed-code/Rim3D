@@ -240,11 +240,17 @@ bool blueprintPartStands(const Sim& sim, const BlueprintPart& part, CellPos corn
     if (!def.valid()) {
         return false;
     }
-    if (construction.isUpperFloor(def) && map.upperFloor(cell)) {
+    // Any floor upstairs will do for another: a stair plans its own landing where the blueprint has a deck.
+    const bool upper = construction.isUpperFloor(def);
+    if (upper && map.upperFloor(cell)) {
         return true;
     }
     for (const Entity there : {map.buildingAt(cell), construction.buildingSiteAt(cell)}) {
-        if (there != kNoEntity && reg.valid(there) && reg.all_of<Thing>(there) && reg.get<Thing>(there).def == def) {
+        if (there == kNoEntity || !reg.valid(there) || !reg.all_of<Thing>(there)) {
+            continue;
+        }
+        const DefId standing = reg.get<Thing>(there).def;
+        if (standing == def || (upper && construction.isUpperFloor(standing))) {
             return true;
         }
     }
