@@ -7,7 +7,9 @@
 #include "MakeHumanAnimInstance.h"
 #include "PawnFlightNode.h"
 #include "SimSubsystem.h"
+#include "SkinStretchSubsystem.h"
 
+#include "ColonySim/EggBelly.h"
 #include "ColonySim/EggLaying.h"
 #include "ColonySim/EggPose.h"
 #include "ColonySim/Snapshot.h"
@@ -55,6 +57,8 @@ void ASimPawnActor::UpdateEggLaying(const USimSubsystem& Bridge, const colony::T
 		Anim->SetFlight(FMath::SmoothStep(0.0f, 1.0f, EggWeight), Pose);
 	}
 
+	ShowEggBelly(bLays);
+
 	// The egg: let go of from beneath her, once, and the loose things' rule does the rest.
 	const uint32 Egg = Now.egg != colony::kNoEntity ? static_cast<uint32>(entt::to_integral(Now.egg)) : 0u;
 	if (Egg == 0 || Egg == EggSeen || !bLays || Now.eggPhase != static_cast<uint8>(colony::EggPhase::Drop))
@@ -78,4 +82,14 @@ void ASimPawnActor::UpdateEggLaying(const USimSubsystem& Bridge, const colony::T
 	const FVector From = GetActorLocation() - Right * (At.x * Size) - Ahead * (At.y * Size) + FVector(0.0, 0.0, At.z * Size);
 	const FVector Velocity = -Right * (Speed.x * 100.0) - Ahead * (Speed.y * 100.0) + FVector(0.0, 0.0, Speed.z * 100.0);
 	Loose->DropItem(*Laid, From, Velocity, Right * PawnEggSpin);
+}
+
+void ASimPawnActor::ShowEggBelly(bool bLays)
+{
+	const colony::EggBulge Bulge = colony::eggBulge(EggLast.phase, EggLast.share);
+	USkinStretchSubsystem* Stretch = bLays && Bulge.shows > 0.0f ? GetWorld()->GetSubsystem<USkinStretchSubsystem>() : nullptr;
+	if (Stretch)
+	{
+		Stretch->Show(MakeHumanMesh, WornMeshes, colony::eggBellyWay(), {colony::eggBellyLoad(Bulge)}, colony::eggBellySkin(Bulge));
+	}
 }

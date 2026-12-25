@@ -35,6 +35,15 @@ down at the egg, gets up and dresses. A bodily function, nothing else.
   still by the loose things' rule (loose-things.md).
 - **Voice:** the events `EggStrain` (each push) and `EggLaid` play `Voice_<Race>_F_Strain` and `_Relief`; without such a cue, silence.
 
+### The belly
+
+sneed (12-25). The egg shows through the skin of her lower belly (`EggBelly.h`): a soft bulge while she undresses, a little lower and drawn tighter with
+each of the three pushes, back by a third when she lets go, and flat as the egg drops. The outside of the lower belly and nothing else: a soft box round
+it (`eggBellyWay`) keeps lap, hips, ribs and arms still. One size for the three races. What she wears over it goes along. It is the
+stretching-skin rule (skin-stretch.md "In the game"); called at the end of the pose by `ASimPawnActor::ShowEggBelly`. Numbers to
+turn: `kBellyFlesh` (how far it stands out, 4 to 5 cm now), `kBellyFirst` and `kBellyLast` (where). In the deep squat with the hands on the
+knees much of it is hidden from the side; it is seen best while she still stands and from the front.
+
 ## The eggs
 
 `tools/eggs/eggs.py` makes all three from seeds (art steps `eggs`, `eggs-prep`, `eggs-art`). Harpy: 15 cm, hard shell with pores, buff with brown
@@ -42,4 +51,4 @@ speckles in two depths. Serpentrix: 19 cm, long, dull and leathery, with a dent 
 
 ## Another race
 
-An `eggs` block on its gene and an egg in `Things/AnimalProducts.json`. Tests: `EggLayingTests.cpp`. In the game: smoke `rest`, phase `rest_egg`.
+An `eggs` block on its gene and an egg in `Things/AnimalProducts.json`. Tests: `EggLayingTests.cpp`, `EggBellyTests.cpp`. In the game: smoke `rest`, phase `rest_egg`.

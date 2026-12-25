@@ -738,6 +738,8 @@ private:
 	void UpdateRestPose(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
 	// Laying an egg (PawnEgg.cpp, docs/design/egg-laying.md).
 	void UpdateEggLaying(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bFlies, float DeltaTime);
+	/** The egg under the skin of her belly, until it is out (EggBelly.h, USkinStretchSubsystem). */
+	void ShowEggBelly(bool bLays);
 	float EggWeight = 0.0f;       // how much of the body the egg pose has, eased
 	colony::EggPoseIn EggLast;
 	colony::EggLook EggFace;

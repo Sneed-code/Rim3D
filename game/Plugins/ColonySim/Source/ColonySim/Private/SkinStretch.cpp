@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <utility>
 
 namespace colony::stretch {
 namespace {
@@ -58,6 +59,11 @@ StretchFoot stretchFoot(const V3& p, const Path& path) {
 
 }  // namespace
 
+float Patch::at(const V3& rest) const {
+    const auto side = [](float x, float m, float h, float f) { return 1.0f - stretchEase(h, h + std::max(f, 1e-4f), std::fabs(x - m)); };
+    return side(rest.x, middle.x, half.x, fade.x) * side(rest.y, middle.y, half.y, fade.y) * side(rest.z, middle.z, half.z, fade.z);
+}
+
 float Load::radiusAt(float along) const {
     const float u = half > 0.0f ? (along - at) / half : 2.0f;
     if (u <= -1.0f || u >= 1.0f) {
@@ -111,6 +117,42 @@ V3 Path::at(float s) const {
 V3 Path::way(float s) const {
     const float reach = 0.5f * length() / static_cast<float>(std::max<std::size_t>(points.size(), 2) - 1);
     return stretchUnit(stretchLess(at(s + reach), at(s - reach)));
+}
+
+float Path::givesAt(float s) const {
+    if (gives.size() != points.size() || gives.size() < 2) {
+        return 1.0f;
+    }
+    const auto next = std::upper_bound(along.begin() + 1, along.end() - 1, s);
+    const std::size_t i = static_cast<std::size_t>(next - along.begin());
+    const float t = std::clamp((s - along[i - 1]) / std::max(along[i] - along[i - 1], 1e-9f), 0.0f, 1.0f);
+    return gives[i - 1] + (gives[i] - gives[i - 1]) * t;
+}
+
+Way Way::through(std::vector<Knot> knots, const Patch& patch) {
+    Way way;
+    way.knots = std::move(knots);
+    way.patch = patch;
+    std::vector<V3> rest;
+    for (const Knot& knot : way.knots) {
+        rest.push_back(knot.rest);
+    }
+    way.length = Path::through(rest, kPieces).length();
+    return way;
+}
+
+Path Way::posed(const std::vector<V3>& points) const {
+    Path path = Path::through(points, kPieces);
+    if (points.size() != knots.size()) {
+        return path;
+    }
+    const float spans = static_cast<float>(knots.size()) - 1.0f;
+    for (std::size_t k = 0; k < path.points.size(); ++k) {
+        const float u = static_cast<float>(k) / static_cast<float>(kPieces) * spans;
+        const std::size_t i = std::min(static_cast<std::size_t>(u), knots.size() - 2);
+        path.gives.push_back(knots[i].gives + (knots[i + 1].gives - knots[i].gives) * (u - static_cast<float>(i)));
+    }
+    return path;
 }
 
 Tube::Tube(float length, int nodes)
@@ -209,7 +251,7 @@ Moved Tube::move(const V3& p, float soft, const Path& path, const Skin& skin) co
         const float area = away * away + kept * r * size;
         return std::sqrt(std::max(area, 0.36f * away * away)) - away;
     };
-    const float gives = soft * open, lift = pushed(s) * gives, dragged = read(slip_, s) * gives;
+    const float gives = soft * open * path.givesAt(foot.s), lift = pushed(s) * gives, dragged = read(slip_, s) * gives;
     const float d = 0.004f;
     const float slope = (pushed(s + d) - pushed(s - d)) * gives / (2.0f * d);
     const float pulled = (read(slip_, s + d) - read(slip_, s - d)) * gives / (2.0f * d);

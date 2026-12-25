@@ -45,13 +45,44 @@ struct COLONY_API Load {
 struct COLONY_API Path {
     std::vector<V3> points;
     std::vector<float> along;
+    std::vector<float> gives;   // 0 to 1 at each point: how much the body gives there (a skull hardly, a throat fully); empty: all of it
 
     // A smooth line through a few points that ride on bones.
     static Path through(const std::vector<V3>& knots, int pieces);
     float length() const { return along.empty() ? 0.0f : along.back(); }
     V3 at(float s) const;
     V3 way(float s) const;
+    float givesAt(float s) const;
 };
+
+// Which skin gives, measured on the body at rest (metres, as its bones are: x to the left, y behind, z up): all of it inside the box,
+// none `fade` outside it. So an arm that is held before the belly is not moved with it, and one side of a body can bulge alone.
+struct COLONY_API Patch {
+    V3 middle;
+    V3 half{10.0f, 10.0f, 10.0f};
+    V3 fade{0.05f, 0.05f, 0.05f};
+
+    float at(const V3& rest) const;
+};
+
+// A place on a body for something to move under the skin: the path's points at rest, each riding on a bone, and what gives there.
+struct Knot {
+    const char* bone;
+    V3 rest;
+    float gives = 1.0f;
+};
+struct COLONY_API Way {
+    std::vector<Knot> knots;
+    Patch patch;
+    float length = 0.0f;   // of the path at rest
+
+    static Way through(std::vector<Knot> knots, const Patch& patch);
+    // The path with its points where their bones have taken them.
+    Path posed(const std::vector<V3>& points) const;
+};
+
+inline constexpr int kNodes = 48;
+inline constexpr int kPieces = 32;
 
 // Where a point of skin goes, and how much the skin is stretched there.
 struct Moved {
@@ -64,7 +95,7 @@ struct Moved {
 // The state of the skin along one path: a few dozen numbers, stepped once a frame, only while something moves.
 class COLONY_API Tube {
 public:
-    explicit Tube(float length, int nodes = 48);
+    explicit Tube(float length, int nodes = kNodes);
 
     void step(float seconds, const std::vector<Load>& loads, const Skin& skin);
     // Nothing in it and nothing swinging: draw the body as always.

@@ -7,6 +7,7 @@
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
+#include "SkinStretchSubsystem.h"
 
 #include "Components/SkeletalMeshComponent.h"
 
@@ -40,6 +41,8 @@ namespace
 		// The eggs
 		TMap<int32, FVector> Hips;  // against the actor, a frame ago
 		float EggFastest = 0.0f;    // cm a second
+		float EggSwell = 0.0f;      // cm, the most her belly's skin was lifted (EggBelly.h) ...
+		float EggSwellLate = 0.0f;  // ... and what was left of it once she stands again
 		int32 EggFrames = 0;        // squatting, drawn so
 		int32 EggBare = 0;          // of them with the sim's word that the trousers are off
 		int32 Eggs = 0;
@@ -316,6 +319,13 @@ void USmokeTestSubsystem::BuildRestPhases()
 			}
 			State->EggFrames += Actor->GetEggWeight() > 0.95f ? 1 : 0;
 			State->EggBare += View->eggBare ? 1 : 0;
+			const USkinStretchSubsystem* Stretch = GetWorld()->GetSubsystem<USkinStretchSubsystem>();
+			const float Swell = Stretch ? Stretch->GetSwellCm(Body) : 0.0f;
+			State->EggSwell = FMath::Max(State->EggSwell, Swell);
+			if (View->eggPhase == static_cast<uint8>(colony::EggPhase::Dress))
+			{
+				State->EggSwellLate = FMath::Max(State->EggSwellLate, Swell);
+			}
 			const FVector Hips = Body->GetBoneLocation(TEXT("pelvis")) - Actor->GetActorLocation();
 			if (const FVector* Last = State->Hips.Find(I); Last && Seconds > 0.004f && Seconds < 0.1f)
 			{
@@ -333,6 +343,11 @@ void USmokeTestSubsystem::BuildRestPhases()
 		if (State->bReady && (State->EggFrames == 0 || State->EggBare == 0 || State->Eggs < 2))
 		{
 			Fail(FString::Printf(TEXT("rest_egg: seen squatting in %d frames, undressed in %d, %d eggs"), State->EggFrames, State->EggBare, State->Eggs));
+		}
+		PhaseNumbers.Add(TEXT("bellySwellCm"), State->EggSwell);
+		if (State->bReady && (State->EggSwell < 2.0f || State->EggSwell > 9.0f || State->EggSwellLate > 0.1f))
+		{
+			Fail(FString::Printf(TEXT("rest_egg: the belly swelled %.1f cm (2 to 9 wanted) and %.1f once the egg was out"), State->EggSwell, State->EggSwellLate));
 		}
 		if (State->EggFastest > 260.0f)
 		{

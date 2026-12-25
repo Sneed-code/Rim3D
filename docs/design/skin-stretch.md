@@ -2,7 +2,8 @@
 
 Something moves under a skin: an egg goes down a throat, a grub crawls under a hide, a monster swallows a person whole. The skin bulges over it, is
 dragged along a little, springs back behind it, and scales part so that the skin between them shows. One rule for every body that has bones.
-Asked for by sneed (12-25); tried out on a Serpentrix that swallows an egg. **Not wired into the game yet, never run in Unreal.**
+Asked for by sneed (12-25); tried out on a Serpentrix that swallows an egg, then wired into the game for the egg in a laying woman's belly
+(egg-laying.md "The belly"). **Never run in Unreal yet.**
 
 Fixed limit: never the birth canal, genitals or explicit body detail of harpies, Serpentrix, lizard-kin or any other human-like people,
 and nothing sexual.
@@ -23,6 +24,20 @@ and nothing sexual.
 
 The sum is in `SkinStretch.h` and `.cpp` (sim plugin, plain C++, cosmetic: the sim never reads it). `SkinStretch.hlsl` is the same for the graphics
 card; both agree within 0.3 mm on 20,000 points.
+
+## In the game
+
+- **Whoever moves something** calls `USkinStretchSubsystem::Show` every frame with the body, what it wears, a `stretch::Way` (points at rest,
+  each on a bone, with how much the body gives there, and a soft box that says which skin takes part) and the `Load`s. When the calls stop, the skin
+  settles and the body is let go by itself.
+- **To the graphics card** goes one small picture, `T_MH_Stretch`: a row for each of four bodies (`StretchTable.h`). Custom primitive data 32 holds
+  the body's row and one; 0 is nobody.
+- **In the materials**: `StretchMaterials::Add` puts one node on every body skin, garment and suit (art steps `makehuman-garments`, `suit-art`). Its text
+  is `SkinStretch.hlsl`, wrapped by `stretch::pointCode`. Clothes go along by the very same sum, so what lies over the skin stays over it.
+- **Idle**: the subsystem does not tick, the picture is not written, each point of a body does one comparison.
+- **The swallow** needs only its own `Way` (its `KNOTS` in `swallow.py`, with `gives` for skull, throat and ribs) and the jaw. Scales that part are still
+  to come: the sums stand in `SkinStretch.hlsl` ("Pixels"), the sheet of each scaled body has to be imported. For the belly they are left out:
+  its skin stretches by about a quarter, which nobody sees on scales from where the camera stands.
 
 ## Kinds of skin (`tools/stretch/skins.json`)
 

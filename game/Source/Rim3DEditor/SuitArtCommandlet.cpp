@@ -12,6 +12,7 @@
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
 #include "HAL/FileManager.h"
 #include "HarpyMaterials.h"
+#include "StretchMaterials.h"
 #include "IAssetTools.h"
 #include "ImageUtils.h"
 #include "MakeHumanArt.h"
@@ -216,6 +217,7 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(SuitArtCustom(Material, TEXT("SuitGlow"),
 			TEXT("return Glow.rgb * Strength * (1.0 - Hurt);"), CMOT_Float3, 700, {{TEXT("Glow"), Maps[3]}, {TEXT("Strength"), GlowStrength}, {TEXT("Hurt"), Hurt}}), TEXT(""), MP_EmissiveColor);
 		HarpyMaterials::AddWornCut(Material);  // on a harpy, nothing worn goes below the scales
+		StretchMaterials::Add(Material);  // and what moves under her skin moves her clothes
 		Material->PostEditChange();
 		return SuitArtSave(Material) ? Material : nullptr;
 	}

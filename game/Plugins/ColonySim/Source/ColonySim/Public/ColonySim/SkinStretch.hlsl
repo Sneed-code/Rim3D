@@ -1,8 +1,8 @@
 // Skin that stretches over something moving under it: the drawing side (docs/design/skin-stretch.md). The numbers of the tube come
 // from SkinStretch.cpp once a frame; here each point of the body is moved as Tube::move does it, and each pixel lets the scales
 // apart as tools/stretch/rule.py does it. Change them together.
-// The material defines, before this file: STRETCH_NODES, STRETCH_PIECES and the readers
-//   float4 StretchNode(int i)     x swell, y slip (metres)
+// It needs, before this file: STRETCH_NODES, STRETCH_PIECES and the readers (StretchTable.h writes them round it for a material's node)
+//   float4 StretchNode(int i)     x swell, y slip (metres), z how much the body gives there
 //   float4 StretchPath(int i)     xyz a point of the path in the body's own space, w its place along (metres)
 
 struct FStretchSkin
@@ -19,15 +19,15 @@ float StretchEase(float a, float b, float x)
 }
 
 // A smooth curve through the few dozen numbers, so that no ring of them shows on the skin.
-float2 StretchRead(float place, float len)
+float3 StretchRead(float place, float len)
 {
 	float u = saturate(place / len) * float(STRETCH_NODES - 1);
 	int i = min(int(u), STRETCH_NODES - 2);
 	float t = u - float(i);
-	float2 a = StretchNode(max(i - 1, 0)).xy;
-	float2 b = StretchNode(i).xy;
-	float2 c = StretchNode(i + 1).xy;
-	float2 d = StretchNode(min(i + 2, STRETCH_NODES - 1)).xy;
+	float3 a = StretchNode(max(i - 1, 0)).xyz;
+	float3 b = StretchNode(i).xyz;
+	float3 c = StretchNode(i + 1).xyz;
+	float3 d = StretchNode(min(i + 2, STRETCH_NODES - 1)).xyz;
 	return b + 0.5f * t * (c - a + t * (2.0f * a - 5.0f * b + 4.0f * c - d + t * (3.0f * (b - c) + d - a)));
 }
 
@@ -68,14 +68,16 @@ float3 StretchMove(float3 p, float soft, FStretchSkin skin)
 	float3 off = p - on;
 	off -= way * dot(off, way);
 	float away = max(length(off), 1e-4f);
-	float2 now = StretchRead(place * skin.Length / max(StretchPath(STRETCH_PIECES).w, 1e-4f), skin.Length);
+	float3 now = StretchRead(place * skin.Length / max(StretchPath(STRETCH_PIECES).w, 1e-4f), skin.Length);
 	float size = abs(now.x);
 	// What was a disc of flesh is now a ring round the thing.
 	float kept = 1.0f - (1.0f - skin.Keep) * StretchEase(size, 3.0f * size + 1e-4f, away);
 	float ringed = sqrt(max(away * away + kept * now.x * size, 0.36f * away * away)) - away;
-	float gives = soft * (1.0f - StretchEase(0.0f, 0.06f, past));
+	float gives = soft * saturate(now.z) * (1.0f - StretchEase(0.0f, 0.06f, past));
 	return p + off * (ringed * gives / away) + way * (now.y * gives);
 }
+
+// ---- Pixels ----
 
 // One pixel's stretch, in the terms of the scale sheet: what a step from the middle of a scale was before the skin was stretched.
 // `before` and `after`: the pixel's place on the body as posed, without and with the stretch (metres). Area: how much wider the skin is.
