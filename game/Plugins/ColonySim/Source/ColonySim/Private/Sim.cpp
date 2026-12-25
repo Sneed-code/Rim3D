@@ -127,6 +127,7 @@
 #include "ColonySim/Solids.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/TakeCover.h"
+#include "ColonySim/OtherMaps.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Power.h"
@@ -1346,6 +1347,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             out.itemsTaken = status->itemsTaken;
             return true;
         });
+    quests_->setVillages([this](const StoryVillage& village, int minHops, int maxHops) { return makeVillage(village, minHops, maxHops); },
+                         [this](const StoryVillage& village) { return atVillage(village.tile); },
+                         [this](const StoryVillage& village) { return chiefOf(village); });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
     starship_ = std::make_unique<StarshipSystem>(*things_, *raids_, *starPorts_, *aircraft_, *defs_, time_);
@@ -4634,6 +4638,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->beginStory(quest->kind, error);
         } else if (quest->action == "advanceStory") {
             ok = quests_->advanceStory(error);
+        } else if (quest->action == "advanceStep") {
+            ok = quests_->advanceStep(error);
+        } else if (quest->action == "scene") {
+            ok = startScene(quest->quest, error);
         } else if (quest->action == "ask") {
             ok = quests_->askPersona(quest->kind, error);
         } else if (quest->action == "heard") {
@@ -4643,7 +4651,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->givePersona(quest->kind);
             error = "there is no persona '" + quest->kind + "', or one has been found already";
         } else {
-            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, start, choose, abandon, readLog, beginStory, advanceStory, ask, heard or givePersona)";
+            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, start, choose, abandon, readLog, beginStory, advanceStory, advanceStep, scene, ask, heard or givePersona)";
         }
         if (!ok) {
             commandFailed(id, error);
@@ -5317,6 +5325,23 @@ void Sim::pruneDesignations() {
 // How much of a thing the colony's first quest asks for there is (docs/design/story.md).
 int Sim::homeCount(const std::string& what) const {
     const entt::registry& reg = things_->registry();
+    if (what == "People") {
+        // The colony's own, wherever they are: at home, on the road, on another map.
+        const auto count = [](const Sim& map) {
+            int people = 0;
+            const entt::registry& there = map.things_->registry();
+            for (const auto [pawn, person, health] : there.view<const Colonist, const Health>(entt::exclude<AwayPawn, Prisoner, Slave, HouseGuest, QuestGuest>).each()) {
+                (void)person;
+                people += !health.dead && map.fighters_->factionOf(pawn) == kPlayerFaction ? 1 : 0;
+            }
+            return people;
+        };
+        int all = count(*this);
+        for (const OtherMap& map : otherMaps_) {
+            all += count(*map.sim);
+        }
+        return all;
+    }
     if (what == "Crops") {
         // Growing cells with something in them that feeds people.
         int growing = 0;
@@ -5600,7 +5625,7 @@ bool Sim::canStart(const Quest& quest, std::string& why) const {
     if (questHolds(quest) && quest.committed) {
         return false;  // it is
     }
-    if (simHasRaidToCome(quest)) {
+    if (simHasRaidToCome(quest) && quests_->village(quest.kind) == nullptr) {
         if (quest.launchAt <= time_.seconds) {
             return false;
         }
@@ -5631,7 +5656,7 @@ bool Sim::startQuest(uint32_t id, std::string& error) {
             }
             return false;
         }
-        if (simHasRaidToCome(quest)) {
+        if (simHasRaidToCome(quest) && quests_->village(quest.kind) == nullptr) {
             quest.deadline -= quest.launchAt - time_.seconds;
             quest.launchAt = time_.seconds;
             return true;
@@ -5649,8 +5674,218 @@ void Sim::shareStory(const Sim& home) {
     const QuestSystem* story = home.quests_.get();
     talents_->setStoryGate([story](const std::string& chapter) { return story->storyDone(chapter); }, [story] { return story->hasStory(); });
     sites_->setUseGate([story](const std::string& site, const std::string& use) { return story->whyNotUse(site, use); });
-    jobs_->setUsable([this](Entity pawn, Entity thing, std::string& label, std::string& error) { return sites_->usable(pawn, thing, label, error); },
-                     [this](Entity pawn, Entity thing, std::string& error) { return sites_->use(pawn, thing, error); });
+    trade_->setChiefWanted([&home](const std::string& faction) { return home.chiefMissing(faction); });
+    jobs_->setUsable(
+        [this, story](Entity pawn, Entity thing, std::string& label, std::string& error) {
+            if (headToTake(*story, thing)) {
+                label = "take the head";
+                return true;
+            }
+            return sites_->usable(pawn, thing, label, error);
+        },
+        [this, story](Entity pawn, Entity thing, std::string& error) {
+            if (headToTake(*story, thing)) {
+                health_->takeHead(thing);
+                things_->registry().get<StoryChief>(thing).headTaken = true;  // the story sees it at its next look
+                return true;
+            }
+            return sites_->use(pawn, thing, error);
+        });
+}
+
+bool Sim::headToTake(const QuestSystem& story, Entity thing) const {
+    const entt::registry& reg = things_->registry();
+    const StoryChief* chief = reg.valid(thing) ? reg.try_get<StoryChief>(thing) : nullptr;
+    const Health* health = chief != nullptr ? reg.try_get<Health>(thing) : nullptr;
+    return health != nullptr && health->dead && !chief->headTaken && things_->spawned(thing) && story.headWanted(chief->faction);
+}
+
+// ---- The story's village (docs/design/story.md "A village that comes up") ----
+
+int Sim::makeVillage(const StoryVillage& village, int minHops, int maxHops) {
+    if (world_ == nullptr || world_->empty() || defs_->find("Factions", village.faction) == nullptr) {
+        return -1;
+    }
+    // Near enough to get to in time, on a tile nobody has been to and nothing stands on: nobody can have seen that it was empty.
+    const int home = world_->startTile();
+    const auto& asked = sites_->state().asked;
+    std::vector<int> hops(static_cast<size_t>(world_->tileCount()), -1);
+    std::vector<int> queue{home};
+    hops[static_cast<size_t>(home)] = 0;
+    const bool onWorld = village.preferX >= 0 && village.preferY >= 0 && village.preferX < world_->width() && village.preferY < world_->height();
+    const int preferred = onWorld ? world_->index(village.preferX, village.preferY) : -1;
+    int best = -1;
+    uint64_t bestRank = 0;
+    for (size_t i = 0; i < queue.size(); ++i) {
+        const int at = queue[i];
+        const int n = hops[static_cast<size_t>(at)];
+        const WorldTile& tile = world_->tile(at);
+        if (n >= std::max(1, minHops) && world_->canVisit(at) && tile.settlement == kNoSettlement && tile.hilliness < Hilliness::Mountainous && otherMap(at) == nullptr &&
+            world_->nearSettlement(at) < 0 && std::none_of(asked.begin(), asked.end(), [&](const SitePromise& p) { return p.tile == at; }) &&
+            !caravans_->findPath(home, at, 0).empty()) {
+            // The nearest ring that has one; within the wanted rings any of them, by the game's seed.
+            const uint64_t ring = at == preferred && n <= maxHops ? 0 : n <= maxHops ? 1 : static_cast<uint64_t>(n);
+            const uint64_t rank = (ring << 48) | (splitMix64(settings_.seed ^ 0x76696C6C616765ULL ^ (static_cast<uint64_t>(at) << 20)) >> 16);
+            if (best < 0 || rank < bestRank) {
+                best = at;
+                bestRank = rank;
+            }
+        }
+        if (n >= maxHops + 6 || (best >= 0 && n > maxHops)) {
+            continue;
+        }
+        for (int d = 0; d < 8; ++d) {
+            const int next = world_->neighbour(at, d);
+            if (next >= 0 && hops[static_cast<size_t>(next)] < 0) {
+                hops[static_cast<size_t>(next)] = n + 1;
+                queue.push_back(next);
+            }
+        }
+    }
+    if (best >= 0) {
+        StoryVillage made = village;
+        made.tile = best;
+        settleVillage(made);
+    }
+    return best;
+}
+
+void Sim::settleVillage(const StoryVillage& village) {
+    if (world_ == nullptr || village.tile < 0) {
+        return;
+    }
+    world_->addSettlement(village.tile, village.faction, village.name);
+    for (OtherMap& map : otherMaps_) {
+        if (map.sim->world_ != nullptr) {
+            map.sim->world_->addSettlement(village.tile, village.faction, village.name);
+        }
+    }
+}
+
+bool Sim::atVillage(int tile) const {
+    const Sim* there = tile >= 0 ? otherMap(tile) : nullptr;
+    if (there == nullptr) {
+        return false;
+    }
+    for (const auto [pawn, person, pos] : there->things_->registry().view<const Colonist, const Position>().each()) {
+        (void)person;
+        (void)pos;
+        if (there->fighters_->factionOf(pawn) == kPlayerFaction && !there->health_->incapacitated(pawn)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+StoryChiefState Sim::chiefOf(const StoryVillage& village) {
+    StoryChiefState out;
+    std::vector<Sim*> maps{this};
+    for (OtherMap& map : otherMaps_) {
+        maps.push_back(map.sim.get());
+    }
+    for (Sim* map : maps) {
+        const entt::registry& reg = map->things_->registry();
+        for (const auto [pawn, chief, health] : reg.view<const StoryChief, const Health>(entt::exclude<AwayPawn>).each()) {
+            if (chief.faction != village.faction) {
+                continue;
+            }
+            const bool away = map != this && !atVillage(map->settings_.world.startTile);
+            out.known = true;
+            out.dead = out.dead || health.dead;
+            out.headTaken = out.headTaken || chief.headTaken;
+            out.lost = out.lost || (health.dead && (away || map->health_->gibbed(pawn)));
+        }
+    }
+    // Nobody left of them where somebody of ours is looking: got away before, and home again.
+    Sim* there = !out.known && !village.chiefDead && atVillage(village.tile) ? otherMap(village.tile) : nullptr;
+    if (there != nullptr) {
+        const Def* faction = defs_->find("Factions", village.faction);
+        const std::string kind = faction != nullptr ? faction->text("chief.kind") : std::string();
+        Entity back = kNoEntity;
+        for (const Visit& v : there->trade_->state().visits) {
+            if (v.kind == VisitKind::Settlement && v.faction == village.faction && back == kNoEntity) {
+                std::string error;
+                back = there->trade_->addSettlementMember(v.id, true, v.spot, error, kind);
+                break;
+            }
+        }
+        out.known = back != kNoEntity;
+        out.gone = back == kNoEntity;
+    }
+    out.gone = out.gone || (!out.known && village.tile >= 0 && settlementRazed(village.tile));
+    return out;
+}
+
+bool Sim::chiefMissing(const std::string& faction) const {
+    if (!quests_->chiefAlive(faction)) {
+        return false;
+    }
+    const auto here = [&](const Sim& map) {
+        for (const auto [pawn, chief] : map.things_->registry().view<const StoryChief>().each()) {
+            (void)pawn;
+            if (chief.faction == faction) {
+                return true;
+            }
+        }
+        return false;
+    };
+    return !here(*this) && std::none_of(otherMaps_.begin(), otherMaps_.end(), [&](const OtherMap& map) { return here(*map.sim); });
+}
+
+bool Sim::enemyNear(Entity pawn, float metres) const {
+    const entt::registry& reg = things_->registry();
+    const Position at = reg.get<Position>(pawn);
+    for (const auto [other, fighter, pos] : reg.view<const Fighter, const Position>().each()) {
+        (void)fighter;
+        const FactionId side = fighters_->factionOf(other);
+        if (side != kPlayerFaction && side != kWildFaction && !fighters_->alliedWithPlayer(side) && !reg.any_of<Visitor, Prisoner>(other) &&
+            !health_->incapacitated(other) && std::hypot(pos.x - at.x, pos.y - at.y) <= metres) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Sim::startScene(uint32_t quest, std::string& error) {
+    std::string label;
+    const Quest* asked = quests_->find(quest);
+    if (asked == nullptr || quests_->sceneOf(*asked, label).empty()) {
+        error = "nobody is waiting for an answer";
+        return false;
+    }
+    std::vector<Sim*> maps{this};
+    for (OtherMap& map : otherMaps_) {
+        maps.push_back(map.sim.get());
+    }
+    for (Sim* map : maps) {
+        for (const auto [pawn, person, pos] : map->things_->registry().view<const Colonist, const Position>().each()) {
+            if (!person.protagonist) {
+                continue;
+            }
+            if (map->health_->incapacitated(pawn)) {
+                error = "you are in no state for it";
+                return false;
+            }
+            if (map->enemyNear(pawn, 60.0f)) {
+                error = "not with enemies this close";
+                return false;
+            }
+            Event e;
+            e.type = EventType::StoryScene;
+            e.thing = pawn;
+            e.cell = cellOf(pos);
+            std::string scene;
+            if (!quests_->takeCall(quest, scene, error)) {
+                return false;
+            }
+            e.def = defs_->idOf("Scenes", scene);
+            e.message = scene;
+            map->events_.push_back(std::move(e));
+            return true;
+        }
+    }
+    error = "you are on the road: wait until you have arrived";
+    return false;
 }
 
 void Sim::shareThreat(const Sim& home) {
@@ -5730,6 +5965,7 @@ void Sim::writeQuests(Snapshot& out) const {
             for (StoryStepView& step : quests_->storySteps(quest)) {
                 view.steps.push_back(QuestView::Step{std::move(step.label), step.done, step.have, step.need});
             }
+            view.scene = quests_->sceneOf(quest, view.sceneButton);
             StorySiteState site;
             if (quests_->storySite(quest, site, view.siteName)) {
                 view.siteTile = site.tile;
@@ -5750,6 +5986,10 @@ void Sim::writeQuests(Snapshot& out) const {
     out.storyLogs.clear();
     for (const FoundLog& log : quests_->state().logs) {
         out.storyLogs.push_back(StoryLogView{log.name, log.at, log.read});
+    }
+    out.questItems.clear();
+    for (const QuestItem& item : quests_->state().items) {
+        out.questItems.push_back(QuestItemView{item.name, item.at});
     }
     out.persona = PersonaView{};
     if (const Def* persona = quests_->personaDef()) {
@@ -6443,6 +6683,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 }
             }
             view.dead = health->dead;
+            view.questBody = view.dead && reg.all_of<StoryChief>(entity) && headToTake(home_ != nullptr ? *home_->quests_ : *quests_, entity);
             if (const CorpseRot* corpse = reg.try_get<CorpseRot>(entity)) {
                 const CorpseLook look = spoilage_->corpseLook(corpse->days, temperature_->temperatureAt(cellOf(reg.get<Position>(entity))));
                 view.corpseDays = corpse->days;
@@ -8009,6 +8250,10 @@ uint64_t Sim::stateHash() const {
         }
         if (const QuestPrey* prey = reg.try_get<QuestPrey>(e)) {
             h.add(prey->quest);
+        }
+        if (const StoryChief* chief = reg.try_get<StoryChief>(e)) {
+            h.add(chief->faction.data(), chief->faction.size());
+            h.add(chief->headTaken);
         }
         if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
             h.add(guest->quest);

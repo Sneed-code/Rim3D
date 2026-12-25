@@ -1053,7 +1053,8 @@ struct RerollColonistCommand {
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
 // The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
-// chapter `kind` and "advanceStory" does every step of the one under way (dev commands). "start" is the "Start now" of an
+// chapter `kind`, "advanceStory" does every step of the one under way and "advanceStep" only the current one (dev commands); "scene" takes
+// the call the quest `quest` waits with (QuestView::scene). "start" is the "Start now" of an
 // accepted quest: it is under way from now on and no event comes on top of it.
 // The ship's persona (docs/design/persona.md): "ask" the topic `kind`, "heard" its page has been looked at, "givePersona" `kind` (dev).
 struct QuestCommand {

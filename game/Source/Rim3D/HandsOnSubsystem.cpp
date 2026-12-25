@@ -210,7 +210,8 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 		const bool bBed = View.category == colony::ThingCategory::Building && !bSite && View.def.valid() &&
 			Sim->defs().get(View.def).flag("building.bed");
 		// A dead animal: F butchers it where it lies (sneed 2026-12-10). A low, wide box round where it fell.
-		const bool bCarcass = View.category == colony::ThingCategory::Pawn && View.dead && View.lifeStage >= 0;
+		// So is somebody's body the story wants something of (docs/design/story.md).
+		const bool bCarcass = View.category == colony::ThingCategory::Pawn && View.dead && (View.lifeStage >= 0 || View.questBody);
 		FBox Box;
 		if (bCarcass)
 		{
@@ -280,6 +281,18 @@ bool UHandsOnSubsystem::IsLooseWeapon(const USimSubsystem& Bridge, colony::Entit
 	return Def.text("equipmentType") == "Primary" && FVector2D::Distance(FVector2D(Me->x, Me->y), FVector2D(Item->x, Item->y)) <= HandsWeaponReachM;
 }
 
+uint32 UHandsOnSubsystem::WaitingCall(const USimSubsystem& Bridge)
+{
+	for (const colony::QuestView& Quest : Bridge.GetCurrentSnapshot().quests)
+	{
+		if (!Quest.scene.empty())
+		{
+			return Quest.id;
+		}
+	}
+	return 0;
+}
+
 void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 {
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
@@ -327,6 +340,15 @@ void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 			WorkKind = Plan.kind;
 			bWorkSeen = false;
 			WorkSentStep = Bridge.GetCurrentSnapshot().steps;
+		}
+		else if (const uint32 Call = Target.Thing == colony::kNoEntity ? WaitingCall(Bridge) : 0; Call != 0)
+		{
+			// Nothing in front of her, and somebody of the story waits for an answer.
+			colony::QuestCommand Answer;
+			Answer.action = "scene";
+			Answer.quest = Call;
+			Bridge.Submit(Answer);
+			++Stats.CommandsSent;
 		}
 		else if (Target.bValid && !Target.bGround)
 		{

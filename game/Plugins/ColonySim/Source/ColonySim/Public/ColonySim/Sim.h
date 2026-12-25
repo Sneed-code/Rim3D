@@ -163,6 +163,8 @@ class NestSystem;
 class CustomsSystem;
 class CallerSystem;
 class QuestSystem;
+struct StoryChiefState;
+struct StoryVillage;
 class ShipSystem;
 class StarshipSystem;
 struct Aircraft;
@@ -402,7 +404,7 @@ public:
     // Only the quests and the story: they are the colony's, also while another map is the one looked at.
     void writeQuests(Snapshot& out) const;
     void personaHears();  // tells the ship's persona what happened this step
-    int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage" (QuestSystem::HomeCounter)
+    int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage", "People" (QuestSystem::HomeCounter)
     int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
     // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
     bool homeAttacked() const;                            // enemies are on the colony's map
@@ -422,6 +424,15 @@ public:
     bool canStart(const Quest& quest, std::string& why) const;
     // The story's word on what is open yet (talents, things to use), on the colony's own map or on another one of its.
     void shareStory(const Sim& home);
+    // The story's village and its chief (docs/design/story.md "A village that comes up").
+    int makeVillage(const StoryVillage& village, int minHops, int maxHops);
+    void settleVillage(const StoryVillage& village);  // on this map's world and every other map's
+    bool atVillage(int tile) const;                   // somebody of the colony is up and about on that tile's map
+    StoryChiefState chiefOf(const StoryVillage& village);
+    bool chiefMissing(const std::string& faction) const;
+    bool headToTake(const QuestSystem& story, Entity thing) const;
+    bool enemyNear(Entity pawn, float metres) const;
+    bool startScene(uint32_t quest, std::string& error);
     void shareThreat(const Sim& home);             // another map of the colony's: threats there follow the colony's level and settings
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.

@@ -9526,6 +9526,24 @@
    "lamps": false,
    "sharedSlots": "SC_Textures"
   },
+  "LongnoonHead": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false
+  },
+  "LongnoonSlot": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false
+  },
+  "LongnoonChip": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false
+  },
   "ShipCore_Body": {
    "kind": "building",
    "from": "ShipCoreParts",
@@ -42411,6 +42429,39 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model on the lizard-kin head: \"Model 59B - Sling tailed Agama\" by DigitalLife3D, CC BY 4.0; MakeHuman, CC0; surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "LongnoonHead",
+    "fbx": "assets/raw/codex/LongnoonHead/LongnoonHead_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LongnoonHead",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "LongnoonSlot",
+    "fbx": "assets/raw/codex/LongnoonSlot/LongnoonSlot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LongnoonSlot",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "LongnoonChip",
+    "fbx": "assets/raw/codex/LongnoonChip/LongnoonChip_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/LongnoonChip",
     "normalOpenGL": true,
     "nanite": true
    }

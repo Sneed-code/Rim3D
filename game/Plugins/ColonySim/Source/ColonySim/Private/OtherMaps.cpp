@@ -155,6 +155,9 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         sim->shareStarshipDeck(*this);
         sim->shareThreat(*this);
         sim->shareStory(*this);
+        for (const StoryVillage& v : quests_->state().villages) {
+            sim->settleVillage(v);
+        }
         sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
         sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         std::string unbuilt;

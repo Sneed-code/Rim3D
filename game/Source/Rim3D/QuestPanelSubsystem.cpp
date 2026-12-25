@@ -407,6 +407,25 @@ bool UQuestPanelSubsystem::Start(uint32 Quest)
 	return true;
 }
 
+void UQuestPanelSubsystem::DrawCall(const colony::QuestView& Quest)
+{
+	// Somebody of the story waits for an answer, as long as it takes: the scene begins when she gives it.
+	if (Quest.scene.empty())
+	{
+		return;
+	}
+	++Stats.CallFrames;
+	if (!ImGui::Button(TCHAR_TO_UTF8(*QpCapital(Quest.sceneButton))))
+	{
+		return;
+	}
+	colony::QuestCommand Command;
+	Command.action = "scene";
+	Command.quest = Quest.id;
+	SetOpen(false);
+	Submit(std::move(Command));
+}
+
 void UQuestPanelSubsystem::DrawStart(const colony::QuestView& Quest)
 {
 	if (Quest.started)
@@ -584,6 +603,10 @@ void UQuestPanelSubsystem::DrawListQuest(const USimSubsystem& Bridge, const colo
 	if (Quest.started)
 	{
 		QpTextColored(ColonyHud::Good(), TEXT("Under way"));
+	}
+	if (!Quest.scene.empty())
+	{
+		QpTextColored(ColonyHud::Ember(), FString::Printf(TEXT("%s: %s"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Interact), *QpCapital(Quest.sceneButton)));
 	}
 	if (const FString Where = Quest.siteName.empty() ? FString() : WhereIs(Bridge, Quest); !Where.IsEmpty())
 	{
@@ -1127,7 +1150,12 @@ void UQuestPanelSubsystem::DrawStory(USimSubsystem& Bridge, float Scale)
 				}
 			}
 		}
+		if (Chapter->deadline > 0)
+		{
+			QpTextColored(ColonyHud::Ember(), FString::Printf(TEXT("%s left."), *QpSpan(FMath::Max<int64>(0, Chapter->deadline - Bridge.GetGameSeconds()))));
+		}
 		DrawStart(*Chapter);
+		DrawCall(*Chapter);
 	}
 	DrawLogBook(Bridge, Scale);
 }

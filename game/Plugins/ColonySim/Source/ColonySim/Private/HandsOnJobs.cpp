@@ -187,7 +187,14 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
         if (std::string label, why; usable_ && usable_(pawn, thing, label, why)) {
             plan.kind = HandsOnKind::Use;
             plan.label = label;
-            plan.inReach = handsReach(at.x, at.y, at.level, reg.get<Footprint>(thing).rect());
+            if (const Footprint* foot = reg.try_get<Footprint>(thing)) {
+                plan.inReach = handsReach(at.x, at.y, at.level, foot->rect());
+            } else {  // somebody's body on the ground
+                const Position& lies = reg.get<Position>(thing);
+                const float dx = lies.x - at.x;
+                const float dy = lies.y - at.y;
+                plan.inReach = lies.level == at.level && dx * dx + dy * dy <= kHandsOnButcherReach * kHandsOnButcherReach;
+            }
             plan.error = !why.empty() ? why : carries ? std::string("your hands are full") : std::string();
             return plan;
         }

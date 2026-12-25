@@ -886,6 +886,9 @@
 31623484	{codex}/ShipCore/ShipCore.glb	9fzws3/ship-core-models
 31134964	{codex}/ShipCoreEmpty/ShipCoreEmpty.glb	9fzws3/ship-core-models
 31619580	{codex}/ShipCoreParts/ShipCoreParts.glb	9fzws3/ship-core-models
+101042340	{codex}/LongnoonHead/LongnoonHead.glb	vxlrzf/longnoon-models
+10524360	{codex}/LongnoonSlot/LongnoonSlot.glb	vxlrzf/longnoon-models
+7213316	{codex}/LongnoonChip/LongnoonChip.glb	vxlrzf/longnoon-models
 11384	{codex}/PL_Coping_A/PL_Coping_A.glb	puuo1a/pool-pack
 15108	{codex}/PL_Coping_B/PL_Coping_B.glb	puuo1a/pool-pack
 11576	{codex}/PL_Coping_C/PL_Coping_C.glb	puuo1a/pool-pack

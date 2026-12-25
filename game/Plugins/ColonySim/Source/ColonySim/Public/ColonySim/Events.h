@@ -236,6 +236,7 @@ enum class EventType : uint8_t {
     StoryLogFound,   // the player found something written: `def` its StoryLogs def, `message` its label
     PersonaSpoke,    // the ship's persona said something (docs/design/persona.md): `def` its Personas def, `message` the id of its words there
                      // (personaWords), `count` 1 when it spoke up by itself, 0 when it was asked
+    StoryScene,      // a scene of the story starts where the main character `thing` stands: `def` its Scenes def (docs/design/scenes.md)
     // Places to explore (docs/design/explore-sites.md, Sites.h): `def` the SiteKinds def, `message` the key of the quest that
     // asked for the site (empty for one nobody asked for). The colony's sim has them even when the site is on another map;
     // `cell` is then 0, 0.

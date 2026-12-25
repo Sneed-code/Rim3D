@@ -2238,6 +2238,23 @@ bool HealthSystem::severAt(Entity pawn, int part) {
     return severed(pawn) != before;
 }
 
+void HealthSystem::takeHead(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    Health* health = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr;
+    const HealthModel::Kind* kind = health != nullptr ? healthKindOf(*model_, reg, pawn) : nullptr;
+    if (kind == nullptr || !health->dead) {
+        return;
+    }
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    for (int z = 0; z < static_cast<int>(body.zones.size()); ++z) {
+        if (body.zones[static_cast<size_t>(z)].kind == HealthModel::ZoneKind::Head) {
+            dismember(pawn, *health, z, body.zones[static_cast<size_t>(z)].root, 0.0f);
+        }
+    }
+    recompute(pawn, *health, true);
+    std::erase_if(severedPieces_.pieces, [&](const SeveredPiece& p) { return p.from == pawn && p.bit == kSeveredHead; });
+}
+
 bool HealthSystem::cutsUp(const Health& health) const {
     return !health.zones.empty() && !health.protagonist && model_->dismemberOverkill > 0.0f;
 }

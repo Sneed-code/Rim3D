@@ -413,7 +413,7 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
             }
         }
     }
-    for (const char* kind : {"Personas", "Quests", "Scenes", "StoryLogs"}) {
+    for (const char* kind : {"Personas", "QuestItems", "Quests", "Scenes", "StoryLogs"}) {
         const auto list = raws.find(kind);
         if (list == raws.end()) continue;
         for (DefsRaw& raw : list->second) {

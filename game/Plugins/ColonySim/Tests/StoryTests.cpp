@@ -316,6 +316,11 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     CHECK(scouts->launchAt >= sim->time().seconds + 47 * kSecondsPerHour);
     chapter = sim->quests().storyQuest();
     STORY_REQUIRE(chapter != nullptr);
+    CHECK(chapter->kind == "Story_Stranger");  // StrangerTests.cpp
+    STORY_REQUIRE(storyAdvance(*sim));
+    storyRun(*sim, 2);
+    chapter = sim->quests().storyQuest();
+    STORY_REQUIRE(chapter != nullptr);
     CHECK(chapter->kind == "Story_ColdDeck");
     STORY_REQUIRE(places.asked.count("story.cold_deck") == 1);
     CHECK_FALSE(places.asked["story.cold_deck"].home);
@@ -698,7 +703,8 @@ TEST_CASE("story: every chapter's data holds together") {
         for (size_t i = 0; i < def.count("steps"); ++i) {
             const std::string base = "steps." + std::to_string(i) + ".";
             const std::string goal = def.text((base + "goal").c_str());
-            const bool counted = goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage";
+            const bool counted = goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage" || goal == "People" || goal == "Ask" ||
+                                 goal == "Wait" || goal == "Reach" || goal == "Kill" || goal == "Head" || goal == "Scene";  // needs no place of its own
             CHECK((counted || goal == "Enter" || goal == "Read" || goal == "Clear" || goal == "Use"));
             const std::string site = def.text((base + "site").c_str());
             bool known = site.empty() && counted;

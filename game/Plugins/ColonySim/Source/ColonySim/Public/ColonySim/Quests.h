@@ -149,12 +149,47 @@ struct StoryStepView {
     int need = 1;
 };
 
+// A village of the story that is not on the map until its chapter needs it (`village` of the Quests def): asked for by a step
+// with the goal Reach, it comes up on the world map as a settlement of its faction. Saved.
+struct StoryVillage {
+    std::string quest;    // the Quests defName it belongs to
+    std::string faction;  // Factions defName; its `chief` leads it
+    std::string name;
+    int tile = -1;        // its world tile; -1 in a game with no world (they only come to the colony then)
+    int preferX = -1;     // this place on the world if it will do as well as another (`village.prefer`); not saved, it is only asked for once
+    int preferY = -1;
+    int64_t since = 0;    // game second
+    bool entered = false;    // the player's people have been there
+    bool chiefDead = false;
+    bool headTaken = false;
+    bool toldAway = false;   // the letter about the chief getting away from the colony has been sent
+};
+
+// How the village's chief stands, as the sim finds them on any of its maps.
+struct StoryChiefState {
+    bool known = false;    // somebody who is the chief is on a map, dead or alive
+    bool dead = false;
+    bool headTaken = false;
+    bool lost = false;     // there is no body left to go to, or everybody has left the place where it lies
+    bool gone = false;     // the village stands empty: the chief can't come back to it
+};
+
+// Something of the story the player has for good (a QuestItems def). It is no thing on a map: it is never dropped, sold, stolen,
+// burnt or put on a shelf, whatever happens to the one who carries it. That is the rule for all of them, so no quest can be
+// broken by losing one.
+struct QuestItem {
+    std::string name;  // QuestItems defName
+    int64_t at = 0;    // game second
+};
+
 // Everything the quests keep between steps; saved as a whole (Save.cpp).
 struct QuestSystemState {
     std::vector<Quest> quests;  // in id order, finished ones included (the newest `historyKept` of them)
     uint32_t next = 1;
     bool storyBegun = false;     // the story's first chapter has started (or was found to be missing)
     std::vector<FoundLog> logs;  // in the order they were found
+    std::vector<QuestItem> items;       // in the order they were got
+    std::vector<StoryVillage> villages;
     PersonaState persona;        // the ship's persona, once the player has it (Persona.h)
     // What the errands leave behind: raids and jobs still to come, and the names of the places they asked for.
     std::vector<ErrandRaid> errandRaids;
@@ -261,7 +296,16 @@ public:
 
     using SiteMaker = std::function<bool(const StorySiteAsk& ask, std::string& error)>;     // asking twice for one key is fine
     using SiteReader = std::function<bool(const std::string& key, StorySiteState& out)>;    // false: no such place yet
-    using HomeCounter = std::function<int(const std::string& what)>;                        // "Crops", "Bedrooms", "Storage": how much of it the colony has
+    using HomeCounter = std::function<int(const std::string& what)>;                        // "Crops", "Bedrooms", "Storage", "People": how much of it the colony has
+    // Puts a village on the world map that many steps from home; its tile, or -1 when there is no room (or no world).
+    using VillageMaker = std::function<int(const StoryVillage& village, int minHops, int maxHops)>;
+    using ChiefReader = std::function<StoryChiefState(const StoryVillage& village)>;
+    using VillageReader = std::function<bool(const StoryVillage& village)>;                 // the player's people are there now
+    void setVillages(VillageMaker maker, VillageReader reader, ChiefReader chief) {
+        villageMaker_ = std::move(maker);
+        villageReader_ = std::move(reader);
+        chiefReader_ = std::move(chief);
+    }
     using XpGiver = std::function<void(int64_t amount)>;                                    // to the main character
     void setSites(SiteMaker maker, SiteReader reader) { siteMaker_ = std::move(maker); siteReader_ = std::move(reader); }
     void setHomeCounter(HomeCounter counter) { homeCounter_ = std::move(counter); }
@@ -280,6 +324,21 @@ public:
     bool beginStory(const std::string& kind, std::string& error);
     // Marks every step of the chapter under way as done (dev and smoke tests).
     bool advanceStory(std::string& error);
+    // The same for only the step under way, with all that comes of it.
+    bool advanceStep(std::string& error);
+    // The village of the chapter with that Quests defName; nullptr before it is there.
+    const StoryVillage* village(const std::string& kind) const;
+    // The faction's chief is still about, as far as the story knows, and a village of theirs exists.
+    bool chiefAlive(const std::string& faction) const;
+    // The head of that faction's chief is what a step under way wants, or will want.
+    bool headWanted(const std::string& faction) const;
+    // The player has it. `giveItem` twice for the same one does nothing.
+    bool hasItem(const std::string& name) const;
+    void giveItem(const std::string& name);
+    // The player takes the call a step with the goal Scene waits for: the Scenes def to play. False, with a reason, if none does.
+    bool takeCall(uint32_t id, std::string& scene, std::string& error);
+    // The scene the quest's current step waits for the player to begin, and what the button says; empty for none.
+    std::string sceneOf(const Quest& quest, std::string& label) const;
     // The chapter with this Quests defName is finished: what talents and later chapters ask.
     bool storyDone(const std::string& kind) const;
     // The chapter under way; nullptr when there is none.
@@ -359,6 +418,10 @@ private:
     int stepHave(const Def& def, size_t step) const;
     int stepNeed(const Def& def, size_t step) const;
     void stepStory(Quest& quest);
+    void completeStep(Quest& quest, const Def& def, size_t step);
+    void stepVillage(Quest& quest, const Def& def, size_t step);
+    StoryVillage* villageOf(const std::string& kind);
+    int currentStep(const Quest& quest, const Def& def) const;
     void stepPersona();
     bool personaMet(const std::string& when) const;
     bool personaOpen(const Def& def, const char* list, size_t i) const;
@@ -390,6 +453,9 @@ private:
     SiteMaker siteMaker_;
     SiteReader siteReader_;
     HomeCounter homeCounter_;
+    VillageMaker villageMaker_;
+    VillageReader villageReader_;
+    ChiefReader chiefReader_;
     XpGiver xpGiver_;
     PointGiver pointGiver_;
     std::function<void(const std::string&)> teacher_;

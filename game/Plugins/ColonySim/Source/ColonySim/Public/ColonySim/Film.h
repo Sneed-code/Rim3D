@@ -40,7 +40,7 @@ struct FilmLine {
 
 struct FilmCue {
     float at = 0.0f;
-    std::string what;   // kneel, stand, hand, handDown, dust, sound, feel
+    std::string what;   // kneel, stand, hand, grip (the hand shut round something), handDown, dust, sound, feel
     std::string value;  // the sound, the feeling
 };
 
@@ -106,6 +106,8 @@ struct FilmPart {
     std::string mesh;
     std::string parent;
     FilmVec pivot;
+    bool own = false;   // its mesh is modelled about its own middle and stands at `pivot` (`at` in the def)
+    bool held = false;  // it hangs from the player's right hand
 };
 
 struct Film {
@@ -119,6 +121,7 @@ struct Film {
     std::vector<FilmShot> shots;
     float seconds = 0.0f;
     float skipHold = 0.6f;  // seconds a key is held to skip it
+    bool loose = false;     // plays where the player stands, with no thing on the stage
     float aspect = 2.39f;   // the picture's shape between the black bars; 0 for none
 
     COLONY_API const FilmSpeaker* speaker(const std::string& key) const;
