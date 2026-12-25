@@ -461,7 +461,8 @@ def open_sky(P, tris, used, ways=24):
     try:
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
-    except ImportError:
+        BVHTree.FromPolygons   # other tests put an empty stand-in for Blender's modules here
+    except (ImportError, AttributeError):
         return np.ones(len(used))
     i = np.arange(ways) + 0.5
     z, turn = 1.0 - 2.0 * i / ways, np.pi * (1.0 + 5.0 ** 0.5) * i
