@@ -1478,22 +1478,28 @@
    ]
   },
   {
-   "video": "omni_92_pair_back_rub_table",
-   "name": "PairBackRubTable",
-   "takes": [
-    "_p1",
-    "_p2"
-   ],
+   "video": "omni_92s_back_rub_giver",
+   "name": "PairBackRubTableA",
    "pieces": [
     {
-     "name": "PairBackRubTable",
-     "suffixes": [
-      "A",
-      "B"
-     ],
-     "from": 0.3,
-     "to": 9.8,
+     "name": "PairBackRubTableA",
+     "from": 1.1,
+     "to": 6.95,
      "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_92r_back_rub_giver",
+   "name": "PairBackRubTableB",
+   "pieces": [
+    {
+     "name": "PairBackRubTableB",
+     "from": 0.3,
+     "to": 5.633,
+     "loop": true,
+     "autoLoop": false,
+     "blend": 1.0
     }
    ]
   },
@@ -1505,7 +1511,30 @@
      "name": "FloatOnBack",
      "from": 0.3,
      "to": 9.8,
-     "loop": true
+     "loop": true,
+     "blend": 1.0,
+     "hipsHeight": [
+      [
+       -0.1,
+       0.06
+      ],
+      [
+       2.1,
+       0.08
+      ],
+      [
+       4.2,
+       0.06
+      ],
+      [
+       6.3,
+       0.08
+      ],
+      [
+       8.3,
+       0.06
+      ]
+     ]
     }
    ]
   }

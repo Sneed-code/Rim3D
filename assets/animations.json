@@ -1490,6 +1490,27 @@
       "loop": false,
       "comment": "Video mocap (omni_96_spear_finish, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SpearFinish/SpearFinish.fbx"
+    },
+    {
+      "name": "PairBackRubTableA",
+      "fbx": "game/Saved/Mocap/PairBackRubTableA/PairBackRubTableA.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_92s_back_rub_giver, 5.33 s, 1.1-6.43 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PairBackRubTableA/PairBackRubTableA.fbx"
+    },
+    {
+      "name": "PairBackRubTableB",
+      "fbx": "game/Saved/Mocap/PairBackRubTableB/PairBackRubTableB.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_92r_back_rub_giver, 5.33 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PairBackRubTableB/PairBackRubTableB.fbx"
+    },
+    {
+      "name": "FloatOnBack",
+      "fbx": "game/Saved/Mocap/FloatOnBack/FloatOnBack.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_88_float_on_back, 8.3 s, 0.3-8.6 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FloatOnBack/FloatOnBack.fbx"
     }
   ],
   "sets": [
