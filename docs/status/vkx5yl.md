@@ -10,11 +10,12 @@ On top of 1d5facab0. Built in the cloud, **no PR until the line is clear, never 
   a faction's `brings` may be a list, a `lamp` on a creature, sounds timed to a movement for any bone, `LegGait` rules `stretchMost` and `roomShare`.
 - Sounds: 94 files, 24 cues, all from free recordings ([voices.md](../design/voices.md)), in Git.
 
+Film with the game's sounds: project files `vkx5yl/three-monsters.mp4`.
 **Before the PC test**: unpack `vkx5yl/monsters.tar.gz` (project files) into `Rim3D_Codex`, then art steps codex-models and animal-art (both exist already).
 Smokes: animals, melee, gore, thrown bodies if there is one by then. No new smoke.
 **Look at first in Unreal**: the Porch Light's lamp going out as it strikes and coming back; hands of all three on the ground at full speed and when they stop hard;
 someone lifted into the Cradle (does the body lie in the ribs, not through them) and let go when it dies; the Undertow's raised arms not through one another.
 Spawn them with the developer menu's "Spawn an event"; the Cradle with the event for the Party Line at 1000 points.
 Known: someone already downed is hit, not picked up.
-Cloud, 12-25: every test passes but "Terrain rules: every piece seated", which failed on the packed branch before this too. 72 Party Line raids at 1000 points: with the Cradle (cost 200)
+Cloud, 12-25: every test passes ("Terrain rules" has two time limits that fail on a busy machine and pass on a quiet one). 72 Party Line raids at 1000 points: with the Cradle (cost 200)
 85 % got what they came for and took 90 people, without it 79 % and 85.

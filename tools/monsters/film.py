@@ -49,18 +49,19 @@ def mixed(a, b, k):
 
 class Shot:
     """`ways`: from when on it goes where, how fast, facing what (degrees; None: the way it goes). `does`: from when on which of its clips.
-    `eye`, `to`, `lens`: the picture. `lit`: from when on its lamp burns or not. `cries`: when it makes which of its cries."""
+    `eye`, `to`, `lens`: the picture. `lit`: from when on its lamp burns or not. `cries`: when it makes which of its cries.
+    `lift`: the finished picture's dark parts this much brighter (a gamma)."""
 
-    def __init__(self, seconds, start, ways, does, eye, to, lens, lit=(), cries=(), man=None):
+    def __init__(self, seconds, start, ways, does, eye, to, lens, lit=(), cries=(), man=None, lift=1.0):
         self.seconds, self.start, self.ways, self.does, self.eye, self.to, self.lens = seconds, start, ways, does, eye, to, lens
-        self.lit, self.cries, self.man = lit, cries, man
+        self.lit, self.cries, self.man, self.lift = lit, cries, man, lift
 
 
 SHOTS = {
     "PorchLight": {
-        "knock": Shot(4.3, (0, 0, -78), [(0, (0, 0), 0, -78)], [(0.0, "Idle"), (0.7, "Call"), (3.7, "Idle")], (-2.9, -7.0, 1.5), (0.45, -0.6, 1.95), 27, lit=[(0, 1), (3.95, 0.3), (4.02, 1), (4.10, 0)], cries=[(0.05, "Idle")], man=(1.7, -1.9, 150)),
+        "knock": Shot(4.3, (0, 0, -78), [(0, (0, 0), 0, -78)], [(0.0, "Idle"), (0.7, "Call"), (3.7, "Idle")], (-2.9, -7.0, 1.5), (0.45, -0.6, 1.95), 27, lit=[(0, 1), (3.95, 0.3), (4.02, 1), (4.10, 0)], cries=[(0.05, "Idle")], man=(1.7, -1.9, 150), lift=1.25),
         "run": Shot(4.9, (0, 7.5, -90), [(0, (0, 7.5), 0, -90), (0.15, (-0.2, -1.2), 7, None), (1.65, (-0.2, -1.2), 0, -100)], [(0.0, None), (1.42, "Attack"), (2.25, "AttackL"), (3.0, "Roar")], (-2.6, -8.3, 1.45), (-0.15, -0.6, 2.35), 23,
-                    lit=[(0, 0), (3.12, 0.4)], cries=[(1.42, "Effort"), (2.27, "Effort")]),
+                    lit=[(0, 0), (3.12, 0.4), (3.40, 0.12), (4.72, 0.4)], cries=[(1.42, "Effort"), (2.27, "Effort")], lift=1.4),
     },
     "Cradle": {
         "run": Shot(6.9, (-9.5, 1.0, -10), [(0, (0.35, -1.0), 6.2, None), (1.45, (0.35, -1.0), 6.2, -128)],
@@ -262,7 +263,7 @@ def shoot(who, folder, name, frames, out, size=SIZE, samples=SAMPLES):
         for i, q in enumerate(lamps):
             a = i * math.pi / 3
             q.location = J[f][rig.at["Head"]] + G[f][rig.at["Head"]] @ (rig.d["head_at"] - rig.head[rig.at["Head"]] + np.array((0.26 * math.cos(a), 0.26 * math.sin(a), -0.30)))
-            q.data.energy, q.hide_render = 34 * lit, lit <= 0
+            q.data.energy, q.hide_render = 34 * lit * min(1.0, lit * 2.5), lit <= 0
         if glow:
             glow.default_value = 9.0 * lit * lit
         p = rig.skin(G[f], J[f])
@@ -299,30 +300,25 @@ def shoot(who, folder, name, frames, out, size=SIZE, samples=SAMPLES):
 
 def cut(out, folders):
     """The pictures one after another, with the sounds the game plays at those moments."""
+    import glob
     import soundfile as sf
+    from PIL import Image
     root = os.path.join(HERE, "../..")
-    cues = {}
-
-    def files(d):
-        if isinstance(d, dict):
-            if "def" in d and "files" in d or "defName" in d:
-                cues[d.get("defName") or d["def"]] = d
-            for v in d.values():
-                files(v)
-        elif isinstance(d, list):
-            for v in d:
-                files(v)
-    files(json.load(open(root + "/data/defs/SoundCues/Monsters.json")))
     imports = {i["model"]: i for i in json.load(open(root + "/assets/animal_art.json"))["imports"]}
     rate, lines, events, at = 48000, [], [], 0.0
-    import glob
     for who, folder in folders:
         art = imports["PartyCradle" if who == "Cradle" else who]
         for name, s in SHOTS[who].items():
             F = np.load(folder + "/Film.npz")
             stands = F[name + "_S"]
             count = len(range(0, len(stands), EACH))
-            lines += [f"file '{folder}/film/{name}_{f:04d}.jpg'\nduration {EACH / FPS:.6f}" for f in range(0, len(stands), EACH)]
+            for f in range(0, len(stands), EACH):
+                file = f"{folder}/film/{name}_{f:04d}.jpg"
+                if s.lift != 1:
+                    bright = file.replace(".jpg", ".bright.jpg")
+                    Image.open(file).point([round(255 * (i / 255) ** (1 / s.lift)) for i in range(256)] * 3).save(bright, quality=95)
+                    file = bright
+                lines.append(f"file '{file}'\nduration {EACH / FPS:.6f}")
             events += [(at + t, f"{who}_{cry}", 1.0) for t, cry in s.cries]
             for i, (t0, clip) in enumerate(s.does):
                 end = s.does[i + 1][0] if i + 1 < len(s.does) else s.seconds
@@ -332,7 +328,7 @@ def cut(out, folders):
             at += count * EACH / FPS
     track, turn = np.zeros((int((at + 0.2) * rate), 2), np.float32), {}
     for t, cue, loud in events:
-        takes = sorted(glob.glob(f"{root}/game/Content/Rim3D/Sounds/cues/{cue}_*.wav")) or sorted(glob.glob(f"{root}/game/Content/Rim3D/Sounds/cues/{cue}*.wav"))
+        takes = sorted(glob.glob(f"{root}/game/Content/Rim3D/Sounds/cues/{cue}/*.wav"))
         assert takes, cue
         turn[cue] = turn.get(cue, -1) + 1
         d, sr = sf.read(takes[turn[cue] % len(takes)], dtype="float32", always_2d=True)

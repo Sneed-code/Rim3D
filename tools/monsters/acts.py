@@ -430,7 +430,7 @@ def tow_die(rig, t):
     a = Act(rig)
     a.lies = True
     s = key(t, (0, 0), (0.2, -0.10), (0.75, 1), (0.88, 0.94), (1.0, 1), (2.8, 1))
-    a.body(up=-0.165 * s, roll=4 * s, pitch=-3 * s)
+    a.body(up=-0.215 * s, roll=4 * s, pitch=-3 * s)
     for n in range(UPS):
         h = rig.tail[rig.at[f"Up{n}_Fore"]] - rig.head[rig.at[f"Up{n}_Upper"]]
         out = np.array((h[0], h[1], 0.0))

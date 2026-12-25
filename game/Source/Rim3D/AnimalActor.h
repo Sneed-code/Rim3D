@@ -210,6 +210,7 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> LampSkins;
 	float LampLevel = 1.0f;
+	float LampGape = 0.0f;
 	float LampRest = 0.0f;
 	float LampClock = 0.0f;
 	float LampShown = -1.0f;
