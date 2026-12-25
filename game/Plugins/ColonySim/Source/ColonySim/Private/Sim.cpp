@@ -638,6 +638,19 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
+    // The room a big animal's body takes, how it turns, and who may come right up to it (docs/design/big-animals.md). A
+    // rider takes its mount's.
+    movement_->setFootprint([this](Entity pawn) {
+        const Rider* rider = things_->registry().try_get<Rider>(pawn);
+        const AnimalBody body = animals_->body(rider != nullptr && rider->mount != kNoEntity ? rider->mount : pawn);
+        return MovementSystem::BodySpan{body.ahead, body.side, body.calm && rider == nullptr};
+    });
+    movement_->setBodyTurn([this](Entity pawn) {
+        const AnimalBody body = animals_->body(pawn);
+        return MovementSystem::BodyTurn{body.turnPerStep, body.gather};
+    });
+    movement_->setAfter([this](Entity who, Entity body) { return animals_->after(who, body); });
+    combat_->setOwnTurn([this](Entity pawn) { return movement_->turnedItself(pawn); });
     movement_->setDoorSpeed([this](Entity door) {
         const int factor = static_cast<int>(defs_->get(things_->registry().get<Thing>(door).def).integer("door.openSpeedFactor", 1));
         return factor > 1 && !power_->running(door) ? 1 : factor;
@@ -758,6 +771,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     breeding_->setEventLog(&events_);
     breeding_->setClimate(temperature_.get());
     jobs_->setBreeding(breeding_.get());
+    animals_->setFemale([this](Entity animal) { return breeding_->female(animal); });
     animals_->setHusbandry(husbandry_.get());
     animals_->setPathfinder(&pathfinder_);
     combat_->setHoldFire([this](Entity shooter, Entity target) { return fighters_ && fighters_->friendInLineNow(shooter, target); });
@@ -5609,6 +5623,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             }
             view.sex = static_cast<int>(breeding_->sexOf(entity));
             view.animalLook = animals_->look(entity, breeding_->female(entity));
+            view.turnPerStep = animals_->body(entity).turnPerStep;
             view.pregnant = breeding_->pregnant(entity);
             view.milkFullness = breeding_->fullness(entity, AnimalProduct::Milk);
             view.woolFullness = breeding_->fullness(entity, AnimalProduct::Wool);
