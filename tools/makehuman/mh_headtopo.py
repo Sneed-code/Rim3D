@@ -2,31 +2,30 @@
 try it", after PR 664 put a MetaHuman's head shape on our own coarse head and the eyelids, lips and nostrils stayed a
 little blocky close up).
 
-PR 664's METAHUMAN MESH tick box moves our MakeHuman head's own points onto Ada's (women) or Taro's (men) head: about a
-dozen points round each eye against MetaHuman's hundred. This makes a second body mesh per creator base whose head IS
-the MetaHuman's head mesh (24,049 points, every eyelid, lip and nostril fold of it), welded to our body at the neck:
+The METAHUMAN MESH tick box shows the SAME PERSON on MetaHuman's head mesh. This makes a second body mesh per creator
+base whose head has the MetaHuman's 24,049 points (Ada's on women, Taro's on men: about a hundred round each eye against
+our dozen) in the shape of our own head, welded to our body at the neck:
 
   1. prep (system Python, numpy only): the MetaHuman's neutral head, its eye and teeth centres and its own face shapes
-     (each of MetaHuman's ARKit shapes evaluated through its face rig, the Face_MH_ morphs' native form) come out of the
-     DNA file into game/Saved/MakeHuman/_mhhead/<name>.npz (never in Git: MetaHuman data stays on the PC).
+     come out of the DNA file into game/Saved/MakeHuman/_mhhead/<name>.npz (never in Git: MetaHuman data stays on the PC).
          python tools/makehuman/mh_headtopo.py prep --dna Ada.dna --out game/Saved/MakeHuman/_mhhead/ada.npz
   2. swap (in the creator base's own Blender build, mh_export.py "mh_head_topology", after the base's FBX is written):
      the body mesh gets the MetaHuman head in place of its own above the middle of the neck and is written again as
      <base>MH.fbx beside it, everything else the same. How:
-     - the MetaHuman head is lined up on our eyes and teeth (scale, turn, move);
+     - our head wears the MetaHumanHead morph (mh_headmesh.py: our head in the MetaHuman's shape), only to find which
+       point belongs where: lips land on lips and lids on lids. The MetaHuman head is lined up on it by eyes and teeth,
+       then settled onto it surface to surface (settle_on). The landmarks alone are not enough: the eye asset's middle is
+       not the eye's (the head stood 7 mm in front of the person's eyes and hair; sneed 2026-12-25);
      - our body is cut round the middle of the neck, the MetaHuman's a little higher; the gap between the two cut
        edges is closed with a band of triangles whose corners are both meshes' own edge points, so the head and body
-       are one welded mesh (no gap, no step). The MetaHuman's neck below its jaw is laid onto our neck surface,
-       fading out over a few centimetres, so the band lies flat on one smooth neck;
-     - every MetaHuman point finds its spot on our head (with the MetaHumanHead morph on, our head has the
-       MetaHuman's shape, so lips land on lips and lids on lids) and takes from there, by its triangle's barycentric
-       weights: the skin weights, the place in our skin texture (so the scanned skin, pigment, wrinkles, markings,
-       blood and the 4K switch all keep working with no seam at the neck), and every creator morph: face sliders,
-       face units, expressions, the face rig. MetaHuman's own face shapes (Face_MH_) are taken from its rig directly,
-       so blinks and lip shapes use every point of the real lids and lips.
-     - The MetaHumanHead morph stays: on this mesh it puts the MetaHuman head exactly where the swap built it, so the
-       game drives the new body just like the old one (the tick box sets it to 1) and the eyes, lashes, hair, hats,
-       horns and tusks, which follow MetaHumanHead, sit on it as before.
+       are one welded mesh (no gap, no step). Just above its cut the MetaHuman's neck lies wholly on ours;
+     - every MetaHuman point takes from its spot on our head: the place on the person's OWN head (morph off), the skin
+       weights, the place in our skin texture (so the scanned skin, pigment, wrinkles, markings, blood and the 4K
+       switch all keep working with no seam at the neck), and every creator morph: face sliders, face units,
+       expressions, the face rig. Points with no spot on our skin (folds of the ears, inside of the mouth and nostrils,
+       the lids' lining) follow the ones round them;
+     - the eyes, lashes, brows, teeth, hair, hats, horns and tusks therefore sit on it as on our own head. The
+       MetaHumanHead morph is carried too, but the game leaves it at 0.
 
 The numpy core (swap_arrays) runs in plain Python too (tools/tests/test_mh_headtopo.py and the cloud pictures).
 """
@@ -43,13 +42,14 @@ LANDMARKS = ("eye_l", "eye_r", "teeth_up", "teeth_lo")
 
 # Centimetres on the MetaHuman (its own space: y up, z forward), measured level across our body. The MetaHuman is cut
 # at CUT, just above where its shoulders' tops end (about 131: its mesh goes down to the collarbones) and just under its
-# jaw (134); our body CUT_GAP lower. Our neck under the cut is drawn onto the MetaHuman's neck surface, fully at our
-# cut and fading out over NECK_BLEND below it, so the two edges meet on one smooth neck.
+# jaw (134); our body CUT_GAP lower. Our neck stays as it is: the MetaHuman's lies wholly on it at its cut, fading out over
+# NECK_BLEND above, so the two edges meet on one smooth neck.
 CUT = 14.0        # below the eyes (on Ada, about 133 cm up)
 CUT_GAP = 1.0
-NECK_BLEND = 7.0
+NECK_BLEND = 3.0
 NECK_RADIUS = 8.0  # the neck's widest from its middle, for a neck 6 across at the cut (scaled to the MetaHuman's)
-FACE_FADE = 3.0   # MetaHuman's own face shapes fade in over this much above its cut (the carried ones below)
+SMALL_PATCH = 400  # fewer MetaHuman points than this hanging together on our skin landed on a wrong part of it
+TRUST_NEAR, TRUST_FAR = 0.15, 0.45  # a MetaHuman point this near our skin has its spot there; this far, it follows its neighbours
 
 
 def log_default(*a):
@@ -407,6 +407,145 @@ def smoothstep(x):
     return x * x * (3.0 - 2.0 * x)
 
 
+def settle_on(P, tris, S, stris, use, unit, log=log_default, rounds=60):
+    """The MetaHuman's head turned, moved and scaled until it lies on our head wearing its shape (S), from its landmarks'
+    first guess. The two lots of eye centres are averages over differently spread points, up to 8 mm apart: lined up by
+    them alone the face stood in front of the eyeballs (sneed 2026-12-25: "eyeless") and of the hair."""
+    use = np.where(use)[0][::4]
+    n = vertex_normals(P, tris)[use]
+    T, Q, last = S[stris], P.copy(), None
+    for _ in range(rounds):
+        _t, _b, q = locate(T, Q[use], n, candidates=12)
+        d = np.linalg.norm(q - Q[use], axis=1) / unit
+        near = d <= np.percentile(d, 75)
+        a, R, t = similarity(Q[use][near], q[near])
+        Q, n = (a * (R @ Q.T)).T + t, (R @ n.T).T
+        mid = np.median(d)
+        if last is not None and last - mid < 2e-4:
+            break
+        last = mid
+    log(f"MetaHuman settled on our head wearing its shape: median {mid * 10:.2f} mm off, 95% within {np.percentile(d, 95) * 10:.1f} mm")
+    return Q
+
+
+def frontwards(R, up):
+    """The way the face looks, level."""
+    f = R @ np.array([0.0, 0.0, 1.0])
+    f = f - (f @ up) * up
+    return f / np.linalg.norm(f)
+
+
+def rounded(X, N, corners, bary, much=0.75):
+    """Points on triangles bulged between their corners as the normals say (Phong tessellation), so a dense mesh laid on
+    our coarse one doesn't show its flat faces."""
+    q = np.einsum("mk,mkj->mj", bary, X[corners])
+    out = np.zeros_like(q)
+    for k in range(3):
+        c, n = X[corners[:, k]], N[corners[:, k]]
+        out += bary[:, k:k + 1] * (q - ((q - c) * n).sum(1, keepdims=True) * n)
+    return q * (1.0 - much) + out * much
+
+
+def edges_between(tris, used):
+    """The edges of triangles between used points, as places in `used` (every edge once)."""
+    slot = -np.ones(max(int(used.max()), int(tris.max())) + 1, np.int64)
+    slot[used] = np.arange(len(used))
+    t = slot[tris]
+    t = t[(t >= 0).all(1)]
+    return np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1), axis=0)
+
+
+def open_sky(P, tris, used, ways=24):
+    """How much of the outside each used point sees past the rest of the head (0 inside the mouth, about half on the
+    cheek). Needs Blender's ray casting; without it (the unit tests) every point counts as outside."""
+    try:
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+    except ImportError:
+        return np.ones(len(used))
+    i = np.arange(ways) + 0.5
+    z, turn = 1.0 - 2.0 * i / ways, np.pi * (1.0 + 5.0 ** 0.5) * i
+    way = np.stack([np.sqrt(1.0 - z * z) * np.cos(turn), np.sqrt(1.0 - z * z) * np.sin(turn), z], 1)
+    size = np.ptp(P[used], axis=0).max()
+    tree = BVHTree.FromPolygons(P.tolist(), tris.tolist())
+    start = P[used] + vertex_normals(P, tris)[used] * size * 1e-3
+    seen = np.zeros(len(used))
+    for w in way:
+        v = Vector(w)
+        seen += [tree.ray_cast(Vector(p), v)[0] is None for p in start]
+    return seen / ways
+
+
+def patches(tris, used, X, uv):
+    """The number of the patch each point is on: points hang together where their texture places are about as far apart
+    as they are."""
+    e = edges_between(tris, used)
+    far, long = np.linalg.norm(uv[e[:, 0]] - uv[e[:, 1]], axis=1), np.linalg.norm(X[e[:, 0]] - X[e[:, 1]], axis=1)
+    e = e[far <= 4.0 * np.median(far / np.maximum(long, 1e-9)) * long + 1e-4]
+    label = np.arange(len(used))
+    while True:   # the lowest number spreads along the edges
+        low = np.minimum(label[e[:, 0]], label[e[:, 1]])
+        new = label.copy()
+        np.minimum.at(new, e[:, 0], low)
+        np.minimum.at(new, e[:, 1], low)
+        new = np.minimum(new, new[new])
+        if (new == label).all():
+            return np.unique(label, return_inverse=True)[1].reshape(-1)
+        label = new
+
+
+def borrow_spots(tris, used, lost, size, tri, bary, surface, X):
+    """The lost points take a neighbour's triangle (the neighbour on the biggest patch first), at their own place in its
+    plane, spreading inwards from the edge of each lost patch."""
+    e = edges_between(tris, used)
+    e = np.concatenate([e, e[:, ::-1]])
+    tri, bary, lost, size = tri.copy(), bary.copy(), lost.copy(), size.astype(np.int64)
+    while lost.any():
+        reach = e[lost[e[:, 0]] & ~lost[e[:, 1]]]
+        if not len(reach):
+            break
+        reach = reach[np.lexsort((-size[reach[:, 1]], reach[:, 0]))]
+        who, at = np.unique(reach[:, 0], return_index=True)
+        tri[who] = tri[reach[at, 1]]
+        size[who] = size[reach[at, 1]]
+        c = surface[tri[who]]
+        _q, bary[who] = closest_on_triangles(c[:, 0], c[:, 1], c[:, 2], X[who])
+        lost[who] = False
+    return tri, bary
+
+
+def evener(tris, used, trust, X, rounds=200, k=24):
+    """A function evening out values on the used points (at X): each keeps its own as far as it is trusted (0 to 1), the
+    rest from the trusted points round it. through=False: along the surface, so the inside of the upper lip opens with the
+    upper lip. through=True: from the nearest ones in space, so the inside of the mouth or a nostril, which lies just
+    behind the skin, moves with that skin and never comes out through it."""
+    e = edges_between(tris, used)
+    e = np.concatenate([e, e[:, ::-1]])
+    free = np.where(trust < 0.999)[0]
+    e = e[trust[e[:, 0]] < 0.999]
+    e = e[np.argsort(e[:, 0], kind="stable")]
+    count = np.bincount(e[:, 0], minlength=len(used))
+    free = free[count[free] > 0]
+    starts = np.r_[0, np.cumsum(count[free])[:-1]]
+    if not len(free):
+        return lambda x, through=False: x
+    c = trust[free][:, None]
+    sure = np.where(trust >= 0.95)[0]
+    near = sure[knn(X[sure], X[free], k)]
+    pull = 1.0 / (((X[near] - X[free][:, None]) ** 2).sum(2) + 1e-4)
+    pull /= pull.sum(1, keepdims=True)
+
+    def even(x, through=False):
+        x = np.array(x, np.float64)
+        own = x[free].copy()
+        if through:
+            x[free] = own = c * own + (1.0 - c) * np.einsum("mk,mkj->mj", pull, x[near])
+        for _ in range(4 if through else rounds):
+            x[free] = (0.5 if through else c) * own + (0.5 if through else 1.0 - c) * np.add.reduceat(x[e[:, 1]], starts, axis=0) / count[free][:, None]
+        return x
+    return even
+
+
 # ----------------------------------------------------------------------------------------------------------------------
 # the swap
 
@@ -415,7 +554,8 @@ def swap_arrays(body, head, mhh_key="MetaHumanHead", log=log_default, cut=CUT, g
     """body: dict V (n,3), face_start, face_total, loop_vert, loop_uv (L,2), W (n,G) skin weights, keys {name: (n,3)
     deltas}, landmarks (4,3) in LANDMARKS order (our eye centres and upper and lower teeth centres, as the body is with
     every key off). head: load_head(). up: our body's up (Blender's z): the cuts are level across the neck, whatever
-    way the head is tilted. Returns the welded body (same keys and weight groups) and a report."""
+    way the head is tilted. mhh_key: the key that gives our head the MetaHuman's shape, used to match the two. Returns the
+    welded body, its head in the body's own shape (same keys and weight groups), and a report."""
     V = body["V"].astype(np.float64)
     keys = body["keys"]
     fs, ft, lv, luv = body["face_start"], body["face_total"], body["loop_vert"], body["loop_uv"]
@@ -424,17 +564,23 @@ def swap_arrays(body, head, mhh_key="MetaHumanHead", log=log_default, cut=CUT, g
     log(f"MetaHuman lined up: scale {s:.4f}, landmarks off by {lined.max() / s:.2f} cm at most")
     up = np.asarray(up, np.float64) / np.linalg.norm(up)
     P = (s * (R @ head["pos"].T)).T + t
-    # Our body as the game draws it with the tick box on: the MetaHumanHead morph at 1.
+    hfs, hpi = head["polys_start"], head["polys_index"]
+    hft = np.diff(np.r_[hfs, len(hpi)])
+    # Our body wearing the MetaHuman's shape (the MetaHumanHead morph at 1): only here, to find which point of its head
+    # is which point of ours. The game never turns that morph on (sneed 2026-12-25: the box made the person a stranger).
     mhh = keys.get(mhh_key)
     S = V + (mhh if mhh is not None else 0.0)
     level = lambda X: (X - t) @ up / s  # noqa: E731 - height in MetaHuman centimetres
-    hS, hP = level(S), level(P)
-    cut = level(body["landmarks"][:2]).mean() - cut
+    hS = level(S)
+    eyes_at = level(body["landmarks"][:2]).mean()
+    cut = eyes_at - cut
     # Our body's faces as triangles, with their loop (corner) indices for texture places.
     btri_face, btri_loops = fan(fs, ft)
     btri = lv[btri_loops]
-    hfs, hpi = head["polys_start"], head["polys_index"]
-    hft = np.diff(np.r_[hfs, len(hpi)])
+    hP_tris = hpi[fan(hfs, hft)[1]]
+    if mhh is not None:
+        P = settle_on(P, hP_tris, S, btri[hS[btri].min(1) > eyes_at - 16.0], (level(P) > eyes_at - 9.0), s, log)
+    hP = level(P)
     # Both cuts along an edge loop of each mesh's own (clean rings round the neck, tilted as the neck's own rings are):
     # the MetaHuman's ring whose middle is nearest cut, and ours the nearest ring wholly under it all the way round (so
     # the band between them never folds over).
@@ -470,41 +616,60 @@ def swap_arrays(body, head, mhh_key="MetaHumanHead", log=log_default, cut=CUT, g
     span = lambda X, loop: np.ptp(level(X[loop]))  # noqa: E731
     log(f"cut: our body keeps {keep_body.sum()} of {len(fs)} faces (edge {len(loop_a)} points, {na} loops), "
         f"MetaHuman {keep_head.sum()} of {len(hfs)} (edge {len(loop_b)} points, {nb} loops); edge heights span {span(S, loop_a):.1f} and {span(P, loop_b):.1f} cm")
-    hP_tris_poly, hP_tris_c = fan(hfs, hft)
-    hP_tris = hpi[hP_tris_c]
     nP = vertex_normals(P, hP_tris)
-    # Our neck under the cut onto the MetaHuman's (the whole MetaHuman mesh as it is before its cut), fully at our cut
-    # edge, fading out over the blend below it. Only this mesh's points move (V below takes the change too), so the
-    # MetaHumanHead morph still adds the same on top.
-    nS = vertex_normals(S, btri)
-    low = np.where((hS > hS[loop_a].min() - blend - 1.0) & (hS < hS[loop_a].max() + 2.0))[0]
-    edge_h = height_round(S, loop_a, hS, axis_mid, basis, np.arctan2((S[low] - axis_mid) @ basis[0], (S[low] - axis_mid) @ basis[1]))
-    w = smoothstep((hS[low] - (edge_h - blend)) / blend)
-    # Only the neck itself, not the tops of the shoulders beside it (measured out from the neck's middle at the cut).
-    ring = S[(np.abs(hS - (cut - gap)) < 1.0)]
-    axis_mid = ring.mean(0)
-    radial = np.linalg.norm((S[low] - axis_mid) - np.outer((S[low] - axis_mid) @ up, up), axis=1) / s
-    w *= smoothstep((neck_out / s + 2.0 - radial) / 2.0)
-    _t, _b, q = locate(P[hP_tris], S[low], nS[low])
-    moved = (q - S[low]) * w[:, None]
-    V = V.copy()
-    V[low] += moved
-    S = S.copy()
-    S[low] += moved
-    log(f"our neck onto the MetaHuman's: {len(low)} points, at the cut {np.abs(np.linalg.norm(moved, axis=1)[w > 0.99]).max() / s if (w > 0.99).any() else 0:.2f} cm at most")
+    nS, nV = vertex_normals(S, btri), vertex_normals(V, btri)
     # Our head and neck (with the morph on) as the surface the MetaHuman lands on.
     near_head = level(S[btri].mean(1)) > cut - gap - 6.0
     surf_ids = np.where(near_head)[0]
     surf = S[btri[surf_ids]]
     # Every kept MetaHuman point's spot on our head.
     used = np.unique(hpi[np.concatenate([np.arange(hfs[f], hfs[f] + hft[f]) for f in np.where(keep_head)[0]])])
+    # The MetaHuman's crease over each eye is pressed flat first: our lids have a crease of their own in another place, and
+    # two of them rucked up in a blink.
+    ahead, marks = frontwards(R, up), body["landmarks"]
+    across = lambda c: (lambda d: d - np.outer(d @ ahead, ahead))((P[used] - c) / s)  # noqa: E731 - seen from the front
+    over_eyes = np.zeros(len(used))
+    for eye in marks[:2]:
+        d = across(eye)
+        near = 1.0 - smoothstep((np.linalg.norm(d, axis=1) - 2.2) / 0.8)
+        # above the lid's rim, which comes down towards the corners of the eye
+        beside = np.linalg.norm(d - np.outer(d @ up, up), axis=1)
+        over_eyes = np.maximum(over_eyes, near * smoothstep((d @ up - 0.6 + 0.25 * beside ** 2) / 0.1))
+    in_front = smoothstep((P[used] - marks[2]) @ ahead / s)
+    off = np.linalg.norm(locate(surf, P[used], None)[2] - P[used], axis=1) / s
+    crease = (over_eyes * in_front > 0.0) & ((off > 0.05) | (nP[used] @ ahead < 0.1))
+    nb = edges_between(hP_tris, used)
+    for _ in range(2):   # and the skin going into it
+        hit = crease[nb].any(1)
+        crease[nb[hit].ravel()] = True
+    crease &= over_eyes * in_front > 0.0
+    P = P.copy()
+    P[used] = evener(hP_tris, used, 1.0 - crease, P[used] / s)(P[used])
+    nP = vertex_normals(P, hP_tris)
+    log(f"MetaHuman's crease over the eyes: {int(crease.sum())} points pressed flat")
     tri_local, bary, landing = locate(surf, P[used], nP[used])
     tri = surf_ids[tri_local]
     miss = np.linalg.norm(landing - P[used], axis=1) / s
     log(f"MetaHuman points on our head: median {np.median(miss) * 10:.1f} mm away, 95% within "
         f"{np.percentile(miss, 95) * 10:.1f} mm, furthest {miss.max():.1f} cm")
-    corners = btri[tri]                       # (m,3) our vertex indices
     interp = lambda A: np.einsum("mk,mkj->mj", bary, A[corners])  # noqa: E731
+    # How far each spot is to be believed: wholly where the MetaHuman's point lies on our skin, not where it doesn't (the
+    # folds of the ears and nostrils, the lids' lining, the inside of the mouth: ours are other folds). Those points
+    # follow the believed ones round them, so an ear stays an ear on every slider.
+    trust = 1.0 - smoothstep((miss - TRUST_NEAR) / (TRUST_FAR - TRUST_NEAR))
+    # ...nor what lies inside (the mouth, the nostrils, behind the lids): ours is another shape there, and it came out
+    # through the skin beside the nose.
+    trust *= smoothstep((open_sky(P, hP_tris, used) - 0.02) / 0.08)
+    # ...nor a few points that landed on another part of our skin than all those round them (an outer lid on the lid's
+    # lining, a nostril's rim inside it): they showed as red specks.
+    uv_at = np.einsum("mk,mkj->mj", bary, luv[btri_loops[tri]])
+    patch = patches(hP_tris, used, P[used] / s, uv_at)
+    small = np.bincount(patch)[patch] < SMALL_PATCH
+    trust[small] = 0.0
+    tri, bary = borrow_spots(hP_tris, used, small, np.bincount(patch)[patch], tri, bary, S[btri], P[used])
+    corners = btri[tri]                       # (m,3) our vertex indices
+    even = evener(hP_tris, used, trust, P[used] / s)
+    log(f"MetaHuman points not on our skin (ears, nostrils, lids' lining, mouth): {int((trust < 0.5).sum())} of {len(used)}, following the ones round them")
     # The new mesh: our kept body points, then the kept MetaHuman points.
     body_used = np.unique(lv[np.concatenate([np.arange(fs[f], fs[f] + ft[f]) for f in np.where(keep_body)[0]])])
     bmap = -np.ones(len(V), np.int64)
@@ -512,21 +677,29 @@ def swap_arrays(body, head, mhh_key="MetaHumanHead", log=log_default, cut=CUT, g
     hmap = -np.ones(len(P), np.int64)
     hmap[used] = len(body_used) + np.arange(len(used))
     out = {}
-    mhh_at = interp(mhh) if mhh is not None else np.zeros((len(used), 3))
-    out["V"] = np.concatenate([V[body_used], P[used] - mhh_at])
+    # The person's own head on the MetaHuman's layout: every point at its spot on OUR head (rounded between our coarse
+    # points), with what the MetaHuman's finer mesh adds there; at the cut wholly on our neck, so it closes smoothly.
+    spot_S, spot_V = rounded(S, nS, corners, bary), rounded(V, nV, corners, bary)
+    at_edge = height_round(P, loop_b, hP, axis_mid, basis, np.arctan2((P[used] - axis_mid) @ basis[0], (P[used] - axis_mid) @ basis[1]))
+    neck = 1.0 - smoothstep((hP[used] - at_edge) / blend)
+    move = even(spot_V - spot_S, through=True)
+    # Round the nose and over the upper lids the person's own folds, not the MetaHuman's besides them (two creases beside
+    # each nostril, and a second lid crease that rucked up in a blink). The lids' rims stay the MetaHuman's.
+    ours = 1.0 - smoothstep((np.linalg.norm(across(marks[:2].mean(0) * 0.4 + marks[2] * 0.6), axis=1) - 2.0) / 0.8)
+    ours = np.maximum(ours, over_eyes)
+    # Wholly onto our skin, the bottoms of the folds too (they are the points not believed above), but not what lies
+    # inside the nostrils or lines the lids: that faces back or is far from our skin.
+    outside = smoothstep((nP[used] @ ahead + 0.25) / 0.3) * (1.0 - smoothstep((miss - 0.25) / 0.25)) * ~small
+    flat = (ours * in_front * outside)[:, None]
+    move = move * (1.0 - flat) + (spot_V - P[used]) * flat
+    own = (P[used] + move) * (1.0 - neck)[:, None] + spot_V * neck[:, None]
+    out["V"] = np.concatenate([V[body_used], own])
     out["W"] = np.concatenate([body["W"][body_used], interp(body["W"])])
-    # Morphs: carried from our head at each point's spot; MetaHuman's own face shapes from its rig (faded to the
-    # carried ones down the neck); the MetaHumanHead morph lands the head exactly where it was built.
-    face = smoothstep((hP[used] - cut) / FACE_FADE)[:, None]
+    # Morphs: carried from our head at each point's spot, the face shapes (Face_MH_) too: ours are MetaHuman's already
+    # fitted to this face and its eyeballs; the MetaHuman's own close other lids over smaller eyes.
     out_keys = {}
     for name, d in keys.items():
-        carried = interp(d)
-        if name in head["native"]:
-            ids, dl = head["native"][name]
-            own = np.zeros((len(P), 3))
-            own[ids] = (s * (R @ dl.T)).T
-            carried = carried * (1.0 - face) + own[used] * face
-        out_keys[name] = np.concatenate([d[body_used], carried]).astype(np.float32)
+        out_keys[name] = np.concatenate([d[body_used], even(interp(d), through=not name.startswith("Face_"))]).astype(np.float32)
     out["keys"] = out_keys
     # Faces: our kept ones, the MetaHuman's kept ones, and the band between the two edges.
     new_ft, new_lv, new_luv = [], [], []
@@ -536,38 +709,45 @@ def swap_arrays(body, head, mhh_key="MetaHumanHead", log=log_default, cut=CUT, g
     new_lv.append(bmap[lv[loops_b]])
     new_luv.append(luv[loops_b])
     # MetaHuman faces' texture places: each corner's place on our skin texture. Where that tears a face across a seam of
-    # our texture (its corners landed either side of it), every corner from the one triangle of ours under the face's
-    # middle instead, extended past its edges, so no face is stretched across the texture.
+    # our texture (its corners landed either side of it), every corner from one of the corners' triangles instead (one on
+    # the side the face's middle is on), extended past its edges, so no face is stretched across the texture.
     kh = np.where(keep_head)[0]
     loops_h = np.concatenate([np.arange(hfs[f], hfs[f] + hft[f]) for f in kh])
     corner_v = hpi[loops_h]
     slot = np.searchsorted(used, corner_v)
-    uv_corner = np.einsum("mk,mkj->mj", bary[slot], luv[btri_loops[tri[slot]]])
+    uv_at = np.einsum("mk,mkj->mj", bary, luv[btri_loops[tri]])
+    uv_corner = uv_at[slot]
     first = np.r_[0, np.cumsum(hft[kh])[:-1]]
     face_of_corner = np.repeat(np.arange(len(kh)), hft[kh])
+    size = np.bincount(patch)[patch]
     centre = np.add.reduceat(P[corner_v], first) / hft[kh][:, None]
     ctri_local, _cb, _cq = locate(surf, centre, None)
-    ctri = surf_ids[ctri_local][face_of_corner]
+    mid_uv = luv[btri_loops[surf_ids[ctri_local]]].mean(1)
+    lead = np.zeros(len(kh), np.int64)
+    for f in range(len(kh)):
+        c = slot[first[f]:first[f] + hft[kh[f]]]
+        # the corner on the same side of the seam as the face's middle, by the bigger patch if that is on neither
+        off = np.linalg.norm(uv_at[c] - mid_uv[f], axis=1)
+        c = c[off < 0.03] if (off < 0.03).any() else c
+        lead[f] = tri[c[np.argmax(size[c])]]
+    ctri = lead[face_of_corner]
     a_, b_, c_ = (S[btri[ctri, k]] for k in range(3))
     w = plane_bary(a_, b_, c_, P[corner_v])
     uv_flat = np.einsum("mk,mkj->mj", w, luv[btri_loops[ctri]])
     torn = np.zeros(len(kh), bool)
     np.logical_or.at(torn, face_of_corner, np.abs(uv_flat - uv_corner).max(1) > 0.02)
     uv_corner[torn[face_of_corner]] = uv_flat[torn[face_of_corner]]
-    log(f"texture: {int(torn.sum())} MetaHuman faces over a seam of ours took one triangle's places")
+    log(f"texture: {int(small.sum())} points in small patches took their neighbours' places, {int(torn.sum())} faces over a seam of ours one triangle's")
     new_ft.append(hft[kh])
     new_lv.append(hmap[corner_v])
     new_luv.append(uv_corner)
     # The band: a zipper between our edge (a) and the MetaHuman's (b), both walked the same way round the neck.
     axis_c = S[loop_a].mean(0)
-    fwd = R @ np.array([0.0, 0.0, 1.0])
-    fwd = fwd - (fwd @ up) * up
-    fwd /= np.linalg.norm(fwd)
-    side = np.cross(up, fwd)
+    side = np.cross(up, ahead)
 
     def angle(X):
         r = X - axis_c
-        return np.arctan2(r @ side, r @ fwd)
+        return np.arctan2(r @ side, r @ ahead)
 
     def ordered(loop, X):
         ang = np.unwrap(angle(X[loop]))
@@ -576,7 +756,7 @@ def swap_arrays(body, head, mhh_key="MetaHumanHead", log=log_default, cut=CUT, g
             ang = np.unwrap(angle(X[loop]))
         return loop, ang
 
-    PA = S                      # our edge as drawn (morph on) and the MetaHuman's edge where it now is
+    PA = S                      # our edge and the MetaHuman's, both on our head wearing its shape
     la, aa = ordered(loop_a, PA)
     lb, ab = ordered(loop_b, P)
     # Start both at the front (angle nearest 0) and go once round.
