@@ -184,8 +184,8 @@ class Scene:
     def grounds(s):
         """How far this body has to come up, and its face, at every moment, for its skin to lie on the ground."""
         S = Skin(s.V.b); s.when = np.arange(-7., 10., 1 / 15); up, nods = [], []; raw = [s.bare(t) for t in s.when]
-        for D, X in raw: up.append(max(0., -.018 - S.at(D, X, TRUNK)[:, 2].min()))
-        s.up = soft(np.array(up))
+        for t, (D, X) in zip(s.when, raw): up.append(max(-.14 if s.roll and t < FROM else 0., -.018 - S.at(D, X, TRUNK)[:, 2].min()))      # before the thrust also down: nobody hovers
+        s.up = np.where((s.when < FROM - .6) & bool(s.roll), soft(np.array(up), 2, 1.3), soft(np.array(up)))      # a body being rolled follows the ground closer
         for (D, X), u in zip(raw, s.up): nods.append(next((g for g in range(0, 61, 3) if S.at(*nod(D, X + [0, 0, u], g), HEAD_)[:, 2].min() > -.012), 60) if S.at(D, X + [0, 0, u], HEAD_)[:, 2].min() < -.012 else 0)
         s.nods = soft(np.array(nods, float)); g = np.exp(-.5 * (np.arange(-6, 7) / 1.8) ** 2); s.drops = {d: np.convolve(np.pad([leg_drop(S, D, X + [0, 0, u], d) for (D, X), u in zip(raw, s.up)], 6, "edge"), g / g.sum(), "valid") for d in "lr"}
 
