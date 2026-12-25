@@ -224,7 +224,7 @@ TEST_CASE("Wall running: it seeks out the walls of a street, leaps across it and
 
 TEST_CASE("Wall running: through trees it goes from trunk to trunk") {
     WallWorld w;
-    const DefId tree = wallRunDefs()->idOf("Things", "Plant_TreeOak").valid() ? wallRunDefs()->idOf("Things", "Plant_TreeOak") : wallRunDefs()->idOf("Plants", "Plant_TreeOak");
+    const DefId tree = wallRunDefs()->idOf("Things", "Plant_TreeKapok");
     WALLRUN_REQUIRE(tree.valid());
     int stands = 0;
     for (int i = 0; i < 9; ++i) {
@@ -321,7 +321,7 @@ TEST_CASE("Haunts: one that lies in wait stands still until somebody comes near,
         CAPTURE(def);
         WallWorld w(12.0f);
         for (int i = 0; i < 60; ++i) {
-            (void)w.sim->plants().place(CellPos{20 + (i * 37) % 90, 20 + (i * 53) % 90, 0}, wallRunDefs()->idOf("Things", "Plant_TreeOak"), 1.0f);
+            (void)w.sim->plants().place(CellPos{20 + (i * 37) % 90, 20 + (i * 53) % 90, 0}, wallRunDefs()->idOf("Things", "Plant_TreeKapok"), 1.0f);
         }
         const Entity prey = w.person(64, 64);
         const Def* incident = wallRunDefs()->find("Incidents", def);

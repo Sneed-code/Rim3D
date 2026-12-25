@@ -138,7 +138,7 @@ def gate_stone():
 def fig_root():
     """Strangler fig: smooth pale grey skin with rings of old breathing pores, green where rain runs, pink new tips, brown where it was torn."""
     n = N("skin")
-    base = n.ramp(n.noise(2.1, 5, 0.62), (0.34, (0.150, 0.125, 0.095)), (0.50, (0.270, 0.235, 0.185)), (0.66, (0.400, 0.360, 0.290)))
+    base = n.ramp(n.noise(2.1, 5, 0.62), (0.34, (0.105, 0.084, 0.062)), (0.50, (0.185, 0.155, 0.118)), (0.66, (0.285, 0.248, 0.195)))
     base = n.mix(n.ramp(n.noise(13, 6, 0.70, (1, 1, 0.35)), (0.44, 0.0), (0.68, 0.65)), base, (0.115, 0.082, 0.056))
     pores = n.ramp(n.cells(58, "F1"), (0.10, 1.0), (0.20, 0.0))
     base = n.mix(n.math("MULTIPLY", pores, 0.8), base, (0.50, 0.41, 0.29))

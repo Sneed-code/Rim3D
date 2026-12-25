@@ -166,8 +166,8 @@ for s, n in ((1, "L"), (-1, "R")):
 # ---- the doors ----
 for s, n in ((1, "L"), (-1, "R")):
     hinge = V((s * 0.900, -0.02, 2.90))
-    bone(f"Door{n}", "Body", hinge, (s * 0.900, -0.02, 0.60), 0.085, 0.085)
-    bone(f"Leaf{n}", f"Door{n}", (s * 0.46, -0.02, 2.60), (s * 0.46, -0.02, 0.85), 0.090, 0.090)
+    bone(f"Door{n}", "Body", hinge, (s * 0.900, -0.02, 0.76), 0.085, 0.085)
+    bone(f"Leaf{n}", f"Door{n}", (s * 0.46, -0.02, 2.60), (s * 0.46, -0.02, 0.95), 0.090, 0.090)
 
     def leaf(p, d, s=s):
         x, z = p[..., 0], p[..., 2]
@@ -176,12 +176,12 @@ for s, n in ((1, "L"), (-1, "R")):
         fx, fz = np.abs(cx - np.floor(cx) - 0.5) * 0.42, np.abs(cz - np.floor(cz) - 0.5) * 0.456
         into = np.minimum(0.158 - fx, 0.176 - fz)                                               # sunk squares, two across and five up
         d = carve(p, d, (1, -1, 0.062), 0.030, into)
-        d = carve(p, d, (1, 1, 0.062), 0.020, np.minimum(0.36 - np.abs(x), 1.05 - np.abs(z)))
+        d = carve(p, d, (1, 1, 0.062), 0.020, np.minimum(0.36 - np.abs(x), 0.96 - np.abs(z)))
         return d
     hands = lambda p, s=s: np.exp(-(((p[:, 0] + s * 0.27) / 0.12) ** 2 + ((p[:, 2] + 0.10) / 0.30) ** 2)) * (p[:, 1] < 0)
-    stone(f"Leaf{n}", (s * 0.455, -0.02, 1.735), (0.430, 0.062, 1.150), R, step=0.008, round_=0.014, rough=0.004, chips=9, chip=0.085, shape=leaf, marks={"worn": hands})
-    turned_piece("bronze", hinge + (0, 0, 0.06), hinge + (0, 0, -2.36), [(0, 0.0), (0, 0.030), (0.02, 0.030), (0.02, 0.022), (0.98, 0.022), (0.98, 0.030), (1, 0.030), (1, 0.0)], f"Door{n}", 14)
-    for z in (2.62, 1.76, 0.86):                                                                 # straps
+    stone(f"Leaf{n}", (s * 0.455, -0.02, 1.825), (0.430, 0.062, 1.060), R, step=0.008, round_=0.014, rough=0.004, chips=9, chip=0.085, shape=leaf, marks={"worn": hands})
+    turned_piece("bronze", hinge + (0, 0, 0.06), hinge + (0, 0, -2.19), [(0, 0.0), (0, 0.030), (0.02, 0.030), (0.02, 0.022), (0.98, 0.022), (0.98, 0.030), (1, 0.030), (1, 0.0)], f"Door{n}", 14)
+    for z in (2.62, 1.80, 0.98):                                                                 # straps
         a, b = V((s * 0.915, -0.094, z)), V((s * 0.40, -0.094, z))
         w = V((0, 0, 0.034))
         t = V((0, -0.010, 0))

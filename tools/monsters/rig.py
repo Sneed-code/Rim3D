@@ -181,7 +181,11 @@ class Runner:
                 continue
             i = rig.at[rig.limbs[name][-1]]
             lie = G[i] if lie is None else blend(G[i], B0 @ lie, much)
-            self._reach(name, J[i] * (1 - much) + (O0 + B0 @ np.asarray(spot)) * much, lie, -grip * much, R, act.T, G, J)
+            wrist = J[i] * (1 - much) + (O0 + B0 @ np.asarray(spot)) * much
+            if name in rig.tips:
+                tips = wrist + (rig.tips[name] - rig.head[i]) @ lie.T
+                wrist = wrist + (0, 0, max(0.0, max(self.ground(x, y) + 0.03 - z for x, y, z in tips)))
+            self._reach(name, wrist, lie, -grip * much, R, act.T, G, J)
         if act.lies:
             for i in rig.loose + [a for leg in rig.legs for a, _, _ in rig.fingers[leg]]:
                 self._lay(i, G, J)
@@ -218,6 +222,15 @@ class Runner:
         buf = (ctypes.c_float * (3 * n))(*pts.ravel())
         self.lib.leg_bend_to(self.h, n, buf, A3(*wrist))
         new = np.array(buf, float).reshape(n, 3)
+        lift = np.zeros(n)
+        for _ in range(8):                                # a knee or an elbow that would be in the ground bends the other way: over it
+            low = np.array([0.0] + [max(0.0, self.ground(*q[:2]) + rig.size[b[k + 1]].max() * 0.9 - q[2]) for k, q in enumerate(new[1:-1])] + [0.0])
+            if low.max() < 0.004:
+                break
+            lift += low * 1.6
+            buf = (ctypes.c_float * (3 * n))(*(pts + np.stack([0 * lift, 0 * lift, lift], 1)).ravel())
+            self.lib.leg_bend_to(self.h, n, buf, A3(*wrist))
+            new = np.array(buf, float).reshape(n, 3)
         new[0] = pts[0]
         for k in range(n - 1):
             G[b[k]] = between(pts[k + 1] - pts[k], new[k + 1] - new[k]) @ G[b[k]]

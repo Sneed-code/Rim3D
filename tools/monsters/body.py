@@ -156,7 +156,9 @@ def weigh(p, f):
         s = coo_matrix((np.ones(same.sum()), (e[same, 0], e[same, 1])), shape=(n, n))
         _, part = connected_components(s, directed=False)
         many = np.bincount(part)
-        stray = (many < 60)[part]
+        most = np.zeros(len(NAME), int)
+        np.maximum.at(most, own, many[part])
+        stray = (many < 60)[part] & (many[part] < most[own])  # (all a thin finger has may be less than that)
         if not stray.any():
             break
         ring = both(np.ones(len(e)))

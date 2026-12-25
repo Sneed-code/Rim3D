@@ -133,7 +133,7 @@ for side, bone_, make, deep in ((1, "Head", BLUE, 0.20), (-1, "Jaw", CREAM, 0.26
     for q in getattr(parts, "geoms", [parts]):
         # shard() works in metres; this map is in shares, so it goes through a stretch
         k = 0.12
-        K.shard(Polygon(np.array(q.exterior.coords) * k), lambda p: spot(p / k), 0.0044, bone_, 0.0055, "china", make, (0, k / 2), k * 0.8)
+        K.shard(Polygon(np.array(q.exterior.coords) * k), lambda p: spot(p / k), 0.0044, bone_, 0.0055, "china", make, (0, k * 0.55), k * 0.58)  # (so the painted rim runs round over the teeth)
     for g in getattr(seams, "geoms", [seams]):
         c = g.intersection(whole.buffer(0.01))
         for h in getattr(c, "geoms", [c]):
