@@ -34,6 +34,8 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Genes.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimPawns, Log, All);

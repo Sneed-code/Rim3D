@@ -292,7 +292,10 @@ TEST_CASE("Roof shell: the sim hands over a roof with its walls, and shells burs
         }
     }
     CHECK(placed == 65);
-    REQUIRE(sim.pitchedRoofs().roofs().size() == 1);
+    CHECK(sim.pitchedRoofs().roofs().size() == 1);
+    if (sim.pitchedRoofs().roofs().empty()) {
+        return;
+    }
     const PitchedRoofs& roofs = sim.pitchedRoofs();
     const RoofPitchedInput shell = roofs.shellOf(roofs.roofs()[0]);
     CHECK((shell.grid.at(10, 10) & RoofCell::kWallBelow) != 0);
