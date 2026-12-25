@@ -31,3 +31,16 @@ Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 
 **Smokes besides those of the changed files:** profile quests hud panels world sky fire water roads levels horizon load animals pool oil boats feasts scenes insectlair melee trade_gift sites devtravel. By hand: frame rate on a hillside with
 "Smooth ground" Off, Low and High, stutter while sprinting and driving; the forest's edge from 2 m and 10 m.
+
+12-25: `fznncp-more` 1a2f1611d (47 fixes from long games). Blasts reach cloth by the wind only (`UWindSubsystem::Blow`); `UClothSubsystem::Blast` is gone, it would have pushed twice.
+
+## 12-25: wounds of the winged races
+
+- 65ojmo d1024323c is in: holes and rips in hurt wings, a torn neck edge, a wing mends by itself. The art step harpy-art runs again; smokes gore, flight.
+- Every Blender art step now fails when its script crashes (tools/update.py). Before, it counted as done and the next step failed.
+
+- 5vezlm 3d486f3a (towns on floating islands; town-kit.tar.gz 873 pieces, remade 12-25), rppb7h 8a494c980 (massage table, clips PairBackRubTableA and BackRubTableLie),
+  t608v0 e5f6cb10 (casting motion; spell-art runs again; smokes spells, mind).
+- No town belongs to a people without pawn kinds any more (the sleepers in sealed pods owned some: they stood empty). Their places go to the next people.
+- Goods trucks take no climb steeper than they can step up (`ConvoySystem::plan`): they backed off and tried again for hours. No gentle road: they come with animals.
+- Robbers whose truck got away go home.
