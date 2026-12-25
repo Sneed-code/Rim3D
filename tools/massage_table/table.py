@@ -2,8 +2,8 @@
 
   PYTHONPATH=tools/massage_table python3 tools/lab_grave/make.py -- "table:table()" <out folder> <scans folder> 4096 2
 
-Frame as in tools/worker_mechs/kit.py: x forward (the head end), y left, z up, metres. 1.90 x 0.70 m, the padding 0.72 m high:
-those two are what the clips of somebody lying down are made for.
+Frame as in tools/worker_mechs/kit.py: x forward (the head end), y left, z up, metres. 1.90 x 0.70 m, the padding 0.82 m high
+(drawn at 0.72, then `raised`): those two are what the clips of somebody lying down are made for.
 """
 import math
 import os
@@ -236,6 +236,13 @@ def board(p, size, at, mat, seed, rot=None, b=.004):
     p.add(bm, T(*at) @ (rot or Matrix()), mat)
 
 
+def raised(bm, by=.10, lo=.068, hi=.172):
+    """The legs longer by that much between their ferrules and the lower rail, everything above with them: 0.82 m is the height the
+    massage was filmed at (docs/design/concubines.md)."""
+    for v in bm.verts:
+        v.co.z += by * min(1, max(0, (v.co.z - lo) / (hi - lo)))
+
+
 def table():
     M = model("MassageTable", dirt=.42, chips=.1, palette=PALETTE)
     M.relief = .26
@@ -394,4 +401,5 @@ def table():
         p.add(bm, m @ T(x, y, h) @ R("z", 50 * k) @ R("x", g.uniform(-9, 9)), "stone")
     # ---- the sheet, last ----
     p.add(sheet(), None, "cotton")
+    raised(p.bm)
     return M

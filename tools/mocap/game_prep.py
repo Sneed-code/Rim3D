@@ -61,6 +61,8 @@ CLIPS = {
                  "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
     "PairHugB": {"parts": [("PairHugPartner", 0.3, 1.5, False), ("PairHugPartner", 2.7, 4.4, False), ("PairHugPartner", 4.4, 3.2, True), ("PairHugPartner", 1.5, 0.6, True)],
                  "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
+    "BackRubTableLie": {"parts": [("PairBackRubTableB", 0.0, None, False)], "head": "start", "origin": "start", "loop": True,
+                        "comment": "Lies on the front on a massage table; its other is PairBackRubTableA."},
     "PairShoulderRubA": {"parts": [("PairShoulderRub", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,
                          "comment": "Massages the shoulders and upper back of somebody sitting in front (CMU 22_09, tools/mocap/cmu_pair.py)."},
     "PairShoulderRubB": {"parts": [("PairShoulderRubPartner", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,

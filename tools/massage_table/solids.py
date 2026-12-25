@@ -31,10 +31,10 @@ def hull(lo, hi, most=16):
     return [float(a) for a in out.reshape(-1)]
 
 
-hulls = [hull((-.37, -.96, .57), (.37, .67, .74)), hull((-.20, .68, .60), (.20, 1, .76), 12), hull((-.34, -.88, .17), (.34, .59, .40), 14)]
+hulls = [hull((-.37, -.96, .67), (.37, .67, .84)), hull((-.20, .68, .70), (.20, 1, .86), 12), hull((-.34, -.88, .27), (.34, .59, .50), 14)]
 for x in (-.292, .292):
     for y in (-.84, .55):
-        hulls.append(hull((x - .045, y - .045, -.01), (x + .045, y + .045, .60), 8))
+        hulls.append(hull((x - .045, y - .045, -.01), (x + .045, y + .045, .70), 8))
 path = os.path.join(ROOT, "data/defs/Solids/Solids.json")
 lines = [ln for ln in open(path, encoding="utf-8").read().split("\n") if '"defName":"MassageTable"' not in ln]
 at = next(i for i, ln in enumerate(lines) if '"defName":"' in ln and ln.split('"')[3] > "MassageTable")

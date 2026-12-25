@@ -1,4 +1,5 @@
 [
+  {"defName": "BackRubTableLie", "seconds": 5.3, "loop": true},
   {"defName": "BeatOutFire", "seconds": 3.5, "loop": true},
   {"defName": "BedGetUp", "seconds": 5.3, "loop": false},
   {"defName": "BedGetUpB", "seconds": 5.1, "loop": false},
@@ -42,6 +43,7 @@
   {"defName": "OfferFeed", "seconds": 4.667, "loop": false},
   {"defName": "PairArgument", "seconds": 9.967, "loop": false},
   {"defName": "PairArgumentB", "seconds": 6.0, "loop": false},
+  {"defName": "PairBackRubTableA", "seconds": 5.3, "loop": true},
   {"defName": "PairChitchat", "seconds": 5.967, "loop": true},
   {"defName": "PairChitchatB", "seconds": 5.967, "loop": true},
   {"defName": "PairCuddle", "seconds": 6.167, "loop": true},
@@ -105,8 +107,6 @@
   {"defName": "PairArmStretchBedB", "seconds": 0, "loop": true, "note": "still to be filmed"},
   {"defName": "PairLegStretchBedA", "seconds": 0, "loop": true, "note": "still to be filmed"},
   {"defName": "PairLegStretchBedB", "seconds": 0, "loop": true, "note": "still to be filmed"},
-  {"defName": "PairBackRubTableA", "seconds": 0, "loop": true, "note": "still to be filmed"},
-  {"defName": "PairBackRubTableB", "seconds": 0, "loop": true, "note": "still to be filmed"},
   {"defName": "PairShouldersTableA", "seconds": 0, "loop": true, "note": "still to be filmed"},
   {"defName": "PairShouldersTableB", "seconds": 0, "loop": true, "note": "still to be filmed"}
 ]

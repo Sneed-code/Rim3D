@@ -1735,6 +1735,20 @@
       "loop": false,
       "comment": "Up a pool's ladder and between its rails onto the stone. Recorded, Carnegie Mellon capture 143_37 (PoolLadderUp), laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
       "source": "project files Mocap/clean/PoolLadderOut/PoolLadderOut.fbx"
+    },
+    {
+      "name": "PairBackRubTableA",
+      "fbx": "game/Saved/Mocap/PairBackRubTableA/PairBackRubTableA.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_92s_back_rub_giver, 5.33 s, 1.1-6.43 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PairBackRubTableA/PairBackRubTableA.fbx"
+    },
+    {
+      "name": "BackRubTableLie",
+      "fbx": "game/Saved/Mocap/BackRubTableLie/BackRubTableLie.fbx",
+      "loop": true,
+      "comment": "Lies on the front on a massage table; its other is PairBackRubTableA. Cut by tools/mocap/game_prep.py from PairBackRubTableB 0.0-end s.",
+      "source": "project files Mocap/clean/BackRubTableLie/BackRubTableLie.fbx"
     }
   ],
   "sets": [

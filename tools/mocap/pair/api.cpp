@@ -38,14 +38,14 @@ extern "C" {
 
 void* pf_new() { return new Follow(); }
 
-// touches: n rows of by, hand, on, side, from, to. out: twice weight, wrist, fingers, palm, pole; then lean, nod, aside.
+// touches: n rows of by, hand, on, side, from, to, slides. out: twice weight, wrist, fingers, palm, pole; then lean, nod, aside.
 void pf_step(void* follow, const double* mine, const double* other, int me, const double* touches, int n, double time, double seconds, int loop,
              double share, double delta, double* out) {
     std::vector<Touch> list;
     for (int i = 0; i < n; ++i) {
-        const double* q = touches + 6 * i;
+        const double* q = touches + 7 * i;
         list.push_back({static_cast<int>(q[0]), static_cast<int>(q[1]), static_cast<Spot>(static_cast<int>(q[2])), static_cast<int>(q[3]),
-                        static_cast<float>(q[4]), static_cast<float>(q[5])});
+                        static_cast<float>(q[4]), static_cast<float>(q[5]), q[6] > 0.5});
     }
     Follow& f = *static_cast<Follow*>(follow);
     const Fit& fit =
@@ -79,7 +79,7 @@ void pf_arm2(const double* in, int right, const double* pole, double* out) {
     out[12] = s.shortBy;
 }
 
-// out: up to 29 touches as above; [179] how much closer they should stand. Returns how many touches.
+// out: up to 25 touches as above; [179] how much closer they should stand. Returns how many touches.
 int pf_find(const double* lead, const double* partner, int frames, double fps, int loop, double* out) {
     std::vector<Body> a;
     std::vector<Body> b;
@@ -89,12 +89,12 @@ int pf_find(const double* lead, const double* partner, int frames, double fps, i
     }
     const std::vector<Touch> found = findTouches(a, b, static_cast<float>(fps), loop != 0, kUp);
     out[179] = closerBy(a, b, found, static_cast<float>(fps), kUp);
-    const int n = std::min(static_cast<int>(found.size()), 29);
+    const int n = std::min(static_cast<int>(found.size()), 25);
     for (int i = 0; i < n; ++i) {
         const Touch& t = found[static_cast<size_t>(i)];
         const double row[] = {static_cast<double>(t.by), static_cast<double>(t.hand), static_cast<double>(t.on), static_cast<double>(t.side),
-                              static_cast<double>(t.from), static_cast<double>(t.to)};
-        std::copy(row, row + 6, out + 6 * i);
+                              static_cast<double>(t.from), static_cast<double>(t.to), t.slides ? 1.0 : 0.0};
+        std::copy(row, row + 7, out + 7 * i);
     }
     return n;
 }

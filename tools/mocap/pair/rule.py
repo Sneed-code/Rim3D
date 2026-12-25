@@ -19,10 +19,10 @@ def turn(bo,D,X,bone,R):
 def fk2(bo,D,X): return fk(bo,D,X[I['pelvis']])
 L.pf_find.argtypes=[DP,DP,i_,d_,i_,DP]
 def find(M):
-    m=who('man'); d=MOT[M]; r=d.get('rate',1); n=min(clip(d['clip']).L,clip(d['partner']).L); n=min(n,int(d.get('to',99)*30)); lp=M in('Chat','Cuddle'); A=[];C=[]
+    m=who('man'); d=MOT[M]; r=d.get('rate',1); n=min(clip(d['clip']).L,clip(d['partner']).L); n=min(n,int(d.get('to',99)*30)); lp=M in('Chat','Cuddle','BackRubTable'); A=[];C=[]
     for f in range(n):
         q=pair(M,m,m,f/30/r,seat=.42 if M=='Cuddle' else None); A.append(BB(*q[0]));C.append(BB(*q[1]))
-    o=np.zeros(180); k=L.pf_find(np.array(A),np.array(C),n,30.,lp,o); return o[:6*k].reshape(-1,6),n/30,lp,o[179]
+    o=np.zeros(180); k=L.pf_find(np.array(A),np.array(C),n,30.,lp,o); return o[:7*k].reshape(-1,7),n/30,lp,o[179]
 _T={}
 L.pf_new.restype=ctypes.c_void_p; L.pf_step.argtypes=[ctypes.c_void_p,DP,DP,i_,DP,i_,d_,d_,i_,d_,d_,DP]; L.pf_arm2.argtypes=[DP,i_,DP,DP]
 def bend(bo,D,X,lean,nod,aside):
@@ -57,7 +57,7 @@ class Two:
         s.ap=(MOT[M]['apart']-_T[M][3])*(a['h']+b['h'])/2+stands(a)+stands(b)
     def at_(s,t):
         T,secs,lp,_=_T[s.M]; d=MOT[s.M]; ct=t*d.get('rate',1); ct=ct%((clip(d['clip']).L-1)/30) if lp else ct
-        q=pair(s.M,s.a,s.b,t,apart=s.ap,at=s.at,seat=s.seat); T=np.array(T,'f8').reshape(-1,6)
+        q=pair(s.M,s.a,s.b,t,apart=s.ap,at=s.at,seat=s.seat); T=np.array(T,'f8').reshape(-1,7)
         bent=[bend(*q[i],*s.st[i]) for i in(0,1)]; mine=[BB(q[i][0],*bent[i][:2]) for i in(0,1)]; drawn=s.last or mine; out=[]
         s.o=[]
         for i in(0,1):

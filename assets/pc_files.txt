@@ -302,6 +302,8 @@
 3691196	game/Saved/Mocap/PairProposalPartner/PairProposalPartner.fbx	Mocap/clean
 3783308	game/Saved/Mocap/PairShoulderRubA/PairShoulderRubA.fbx	Mocap/clean
 3775580	game/Saved/Mocap/PairShoulderRubB/PairShoulderRubB.fbx	Mocap/clean
+3051500	game/Saved/Mocap/PairBackRubTableA/PairBackRubTableA.fbx	Mocap/clean
+3302780	game/Saved/Mocap/BackRubTableLie/BackRubTableLie.fbx	Mocap/clean
 2519404	game/Saved/Mocap/PairSitBedEdge/PairSitBedEdge.fbx	Mocap/clean
 2515532	game/Saved/Mocap/PairSitBedEdgePartner/PairSitBedEdgePartner.fbx	Mocap/clean
 2535644	game/Saved/Mocap/PairSitOnBed/PairSitOnBed.fbx	Mocap/clean
