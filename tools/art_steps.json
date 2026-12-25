@@ -392,7 +392,7 @@
       "inputs": ["tools/animals/pet_prep.py", "tools/animals/pet_rigs.json", "assets/animal_art.json"],
       "needs": ["blender"],
       "makes": ["assets/raw/sketchfab/rim3d-animals-3/clean-pets"],
-      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/pet_prep.py", "--"]}]
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/pet_prep.py", "--"]}]
     },
     {
       "name": "animal-art",
