@@ -45,7 +45,7 @@ template <class F> static void run(int n, F f) {
 
 int main(int argc, char** argv) {
     if (argc < 3) return 1;
-    const float seconds = argc > 3 ? std::strtof(argv[3], nullptr) : 3.0f, reach = argc > 4 ? std::strtof(argv[4], nullptr) : 4.5f;
+    const float perSecond = argc > 5 ? std::strtof(argv[5], nullptr) : 30.0f, seconds = argc > 3 ? std::strtof(argv[3], nullptr) : 3.0f, reach = argc > 4 ? std::strtof(argv[4], nullptr) : 4.5f;
     std::vector<Solid> solids; Heart = float3(0, 0, 0.5f);
     FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     char line[400];
@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
         if (LiveGasPlan::StageOf(t) != stage) {
             stage = LiveGasPlan::StageOf(t); OldLow = Low; OldCell = Cell; place(t); wall(); opening(); VelIn = &V; GasIn = &G; OutA = &V1; OutB = &G1; run(n, KAgain); std::swap(V, V1); std::swap(G, G1);
         }
-        Dt = LiveGasPlan::StepAt(t); Blow = LiveGasPlan::BlowAt(t, Dt, reach); Rough = max(0.0f, 1 - t / 0.35f); Quick = 1.0f; Clock = t; Ring = float3(LiveGasPlan::FrontAt(t, reach), LiveGasPlan::FrontPull(t), 0);
+        Dt = LiveGasPlan::StepFor(t, std::max(float(frame) / perSecond - t, 0.001f), 6); if (Dt <= 0) Dt = LiveGasPlan::StepAt(t); Blow = LiveGasPlan::BlowAt(t, Dt, reach); Rough = max(0.0f, 1 - t / 0.35f); Quick = 1.0f; Clock = t; Ring = float3(LiveGasPlan::FrontAt(t, reach), LiveGasPlan::FrontPull(t), 0);
         VelIn = &V; GasIn = &G; VelFrom = &V; GasFrom = &G; Way = 1; OutA = &V1; OutB = &G1; run(n, KCarry);
         VelFrom = &V1; GasFrom = &G1; Way = -1; OutA = &V2; OutB = &G2; run(n, KCarry);
         VelOn = &V1; GasOn = &G1; VelBack = &V2; GasBack = &G2; Volume V3(n), G3(n); OutA = &V3; OutB = &G3; run(n, KPutRight);
@@ -128,6 +128,6 @@ int main(int argc, char** argv) {
         bool moved = false; for (int i = 0; i < Bodies; ++i) { const float3 go = BodySpeed(i) * Dt; if (length(go) > 0) moved = true; bodies[i].a.x += go.x; bodies[i].b.x += go.x; bodies[i].a.y += go.y; bodies[i].b.y += go.y; }
         if (moved) opening();
         t += Dt; ++steps; busy += std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
-        if (t + 0.0001f >= float(frame) / 30.0f) write();
+        if (t + 0.0001f >= float(frame) / perSecond) write();
     }
 }

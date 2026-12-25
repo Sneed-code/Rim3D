@@ -68,7 +68,7 @@ namespace
 		"float3 eye = Low + (Eye / 100.0 + 0.5) * Wide;\n"
 		"float3 way = Low + (Out / 100.0 + 0.5) * Wide - eye;\n"
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
-		"return LiveGas(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, Age, Steps, Sooty, Bright, normalize(Sun), SunLight, SkyLight, Smoke, Dust) * Fade;\n");
+		"return LiveGas(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, float4(Veil, VeilTop), Grain, Age, Steps, Sooty, Bright, normalize(Sun), SunLight, SkyLight, Smoke, Dust) * Fade;\n");
 
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
@@ -377,6 +377,9 @@ namespace
 		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
 		SpellArtVector(Material, Custom, TEXT("Smoke"), FLinearColor(0.07f, 0.068f, 0.066f));
 		SpellArtVector(Material, Custom, TEXT("Dust"), FLinearColor(0.42f, 0.33f, 0.24f));
+		SpellArtVector(Material, Custom, TEXT("Veil"), FLinearColor(0.0f, 0.0f, 4.0f));
+		SpellArtScalar(Material, Custom, TEXT("VeilTop"), 8.0f);
+		SpellArtScalar(Material, Custom, TEXT("Grain"), 0.12f);
 		SpellArtScalar(Material, Custom, TEXT("Wide"), 8.0f);
 		SpellArtScalar(Material, Custom, TEXT("Age"), 0.0f);
 		SpellArtScalar(Material, Custom, TEXT("Steps"), 72.0f);

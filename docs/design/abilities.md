@@ -44,7 +44,7 @@ move. With somebody locked on to, a second, fainter guide shows where the right 
 - Art step `mind-art` (`MindArtCommandlet`): `M_MindOutline`, `M_MindField` (only bends what is behind it, paints nothing), `M_SpellGuide`.
 - A held person is the thrown body's physics without a grip: hardly any weight, limbs trail and drift, and they struggle
   (`ASimPawnActor::SteerTossed`, `mindHeld`).
-- The caster has no recorded motion for this. The hand is on a spring pulled by the weight. A filmed motion can replace it later.
+- The caster's motion: "The body in it", below.
 - Sounds `Mind_*` come from `tools/make_mind_sounds.py`; `Mind_Loose` plays at the moment it comes free.
   Every blow has two voices, the flung thing (`MagnetHit_*`) and what it struck (`Hit_Blunt_*`), through
   `USoundSubsystem::PlayBlow`: louder with the energy, deeper with the weight; a thrown person landing uses it too.
@@ -59,7 +59,7 @@ when the calls stop. `Look` picks what it is made of:
 |---|---|---|
 | `Mind` | a braid of bright nerves that tightens towards the target, light running down it | an iris: wandering threads, fibres drawn inward, a dark still middle |
 | `Fire` | flames and embers streaming along, wider with `Charge` | black earth with fire in the cracks, a ring of small flames |
-| `Storm` | nothing: only the ring | sparks creeping to the middle; the ring closes as `Charge` goes to 1 |
+| `Storm` | nothing: only the ring | sparks creeping to the middle. Only while choosing: gone the moment the cast begins, and nobody but the player sees it (sneed 2026-12-24) |
 | `Throw` | no spell: chalk dashes for anything thrown or lobbed by hand or gun | a scuffed ring as wide as the blast, a small cross in the middle |
 
 `bReaches` false takes the colour out and makes it gutter. No circles, runes or arrows: it should look like the spell, not a menu.
@@ -84,9 +84,28 @@ sneed, 2026-12-24. Both cost 40 psy and wait 25 seconds; both are cast with one 
 - Knocked over, stunned or hit hard: the cast breaks, and the psy and the wait are gone.
 - Sim: `Spells.h` (`SpellSystem`), the numbers in the `spell` block of the def. The burst and the strike are ordinary explosions of
   the damage types `Fireball` and `Electric`; fire, burns, stuns and domes are the systems the game had.
-- On screen: `USpellSubsystem` (keys, aim, arm, the fire, the shock wave, sounds), `ULightningBoltSubsystem` (the bolt, small arcs).
+- On screen: `USpellSubsystem` (keys, aim, the caster's body, the fire, the shock wave, sounds), `ULightningBoltSubsystem` (the bolt, small arcs).
   Fire in the air and bursts: `USpellGasSubsystem`. Materials `M_Spell*` from art step `spell-art`; `node tools/spellfx/preview.js` draws the same code without the game.
 - Sounds `Spell_*`, `Lightning_*`: real thunder, fire and arcs, `tools/make_spell_sounds.py`. Far off, a strike is only its roll, and late.
+
+## The body in it
+
+sneed, 2026-12-24: casting is an effort of the whole body, fluid, in time with the spell, and it works while walking and running. One
+system does it for every spell there is or will be: `ColonySim/CastMotion.h`, plain C++, the same code in the game, the tests and the films.
+
+| Spell | What the body does |
+|---|---|
+| Fireball | The right hand holds it up on the open palm; the left strokes round it like tending a hearth, quicker as it takes. Shoulders, hips and face go with each stroke. Wound up and thrown with the whole back |
+| Thunderbolt | One hand strains slowly up from the hip in three heaves as if the sky hung on it, then tears it down like a chain as it strikes |
+| Telekinesis | The hand is on what it holds, the shoulder goes after it, the body leans against the weight and goes with its swing; both hands over 110 kg |
+
+- `Motion` turns the spell's own numbers (how far it is, thrown or not, where it is aimed) into where hands and trunk want to be. All of it follows on springs that can't
+  overshoot, so it can be broken off, turned or begun again at any moment without a jerk. It is only followed through if it really went off.
+- `Rig` lays that over the animation: hips, back, neck and head share it, the feet stay where the animation has them, the arms are solved last. Any body with a trunk, arms and legs.
+- In the game: whoever draws an ability calls `USpellSubsystem::CastWith(caster, input)` each frame while it is cast and simply stops calling at the end.
+  It runs on the sim's time and is laid on by `FPawnCastNode`, after the hands' other goals and before the no-clipping rule.
+- A new spell: add a `Kind` and one function that says where the hands and trunk go. Then `python3 tools/spellfx/casting.py check` (every spell, standing, walking and running, seven bodies,
+  broken off at several moments: feet, clipping, jerks, what is left at the end) and `Tests/CastMotionTests.cpp`.
 
 ## The bolt
 
@@ -98,7 +117,7 @@ straw to dull red. The light comes from the channel, so shadows swing out from t
 - No two alike, by one rule: `colony::boltStyle(seed)` takes everything that differs from the strike's own seed: how far it leans, how
   crooked, how many branches and how wide, the tint, one to six strokes with uneven gaps, and whether the last one goes on burning.
 - Before one that is called down (`CallDown`): the cloud above flickers and faint feelers come down and die high up, more often as the
-  strike comes nearer. Over the spot there is nothing but the faint ring of the aim, no column and no light (sneed 2026-12-24).
+  strike comes nearer. Over the spot there is nothing: no ring, no column and no light (sneed 2026-12-24).
 - Where it goes in, the air bursts: the gas below, coloured as plasma and white steam, not as fire.
 
 ## Live fire
@@ -116,6 +135,8 @@ worked out while it happens, on the graphics card, by the plugin `game/Plugins/L
   steps) are what the game runs and what `tools/spellfx/live.cpp` and `look.cpp` run in the cloud for previews. Change them there and look first.
 - In the game: `FLiveGasFire` (one burst), `USpellGasSubsystem::StartLive`, material `M_SpellLive`. `Spells.LiveFires` (2) burn live at once, within
   `Spells.LiveMetres` (70) of the eye. Any more, or farther off, are played from the recording below, which knows no walls.
+- It never jumps: when the box grows, its cells grow by small steps, and grain, edges and light are measured in metres, never in shares of the box. (sneed saw it leap 0.8 s in: everything
+  hung on the box's size.) After any change to the look or the plan: `python3 tools/spellfx/steady.py <look> <folder of .liv>` compares every frame with the one before.
 - Its price is in the GPU stat `LiveGas`; a frame works out six steps at most and takes longer steps when it is behind. Not measured yet.
 - Damage is not its business: `CombatSystem::explode` stops at walls by itself.
 

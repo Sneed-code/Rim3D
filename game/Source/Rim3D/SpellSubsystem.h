@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Abilities.h"
+#include "ColonySim/CastMotion.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
@@ -38,6 +39,8 @@ struct FSpellStats
 	int32 Strikes = 0;
 	int32 CommandsSent = 0;
 	float HighestPower = 0.0f;
+	int32 BodyFrames = 0;     // frames x bodies the casting motion was laid on
+	float MostSwing = 0.0f;   // the farthest a casting hand moved in a sim second, metres
 };
 
 /**
@@ -75,7 +78,16 @@ public:
 	/** For the smoke test: cast that slot's spell at a point (metres), and let go of the fire, as the mouse would. */
 	void CastForTest(int32 Slot, const FVector& At);
 	void ReleaseForTest();
+	void PutOutForTest();
 	const FSpellStats& GetStats() const { return Stats; }
+
+	/**
+	 * This body casts now: call it every frame while it does, for any ability, and stop calling when it ends or breaks off. The
+	 * motion eases in, follows and lets go by itself (colony::cast::Motion). In.speed is filled in here.
+	 */
+	void CastWith(colony::Entity Caster, const colony::cast::Input& In);
+	/** Its body still moves for a cast, or for the end of one. */
+	bool IsBodyCasting(colony::Entity Caster) const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -84,19 +96,26 @@ private:
 	/** The arm of one caster and what is in the hand. */
 	struct FHandLook
 	{
-		FVector Palm = FVector::ZeroVector;      // world: over it the fire sits
-		FVector Hand = FVector::ZeroVector;      // from the shoulder, on a spring
-		FVector HandSpeed = FVector::ZeroVector;
+		FVector Palm = FVector::ZeroVector;      // world: the middle of the fire
+		FVector PalmSpeed = FVector::ZeroVector;
 		FVector Toward = FVector::ForwardVector;  // where it is aimed
-		float Arm = 0.0f;
-		float SinceCast = 100.0f;                // seconds since it left the hand
 		float Power = 0.0f;
 		float BallCm = 0.0f;
 		uint8 Kind = 1;
 		uint8 Phase = 0;
 		float PhaseT = 0.0f;
 		bool bCasting = false;
-		bool bArmOut = false;
+		bool bPlaced = false;                    // Palm holds last frame's
+	};
+	/** One body casting. */
+	struct FCastBody
+	{
+		colony::cast::Motion Motion;
+		colony::cast::Input In;
+		FVector Before = FVector::ZeroVector;    // the body, for its speed
+		FVector Hand = FVector::ZeroVector;      // the drawn right hand, from the body
+		bool bFed = false;
+		bool bSeen = false;
 	};
 	/** One ball of fire, in a hand or in the air. */
 	struct FBallLook
@@ -127,7 +146,8 @@ private:
 
 	bool EnsureScene();
 	void DrawCasts(float DeltaTime);
-	void MoveArm(FHandLook& Look, colony::Entity Caster, float DeltaTime);
+	void PlaceHand(FHandLook& Look, colony::Entity Caster, float Delta);
+	void MoveBodies(float DeltaTime);
 	void DrawStormHand(const FHandLook& Look, const colony::SpellCastView& Spell, uint32 Caster);
 	void DrawBall(uint32 Key, const FVector& At, float BallCm, float Power, const FVector& Going, bool bShadows, bool bLightOnly, float DeltaTime);
 	void DrawBalls(float DeltaTime);
@@ -155,6 +175,7 @@ private:
 
 	bool bArtTried = false;
 	TMap<uint32, FHandLook> Hands;  // by caster
+	TMap<uint32, FCastBody> Bodies;
 	TMap<uint32, FBallLook> Balls;  // the hands' (caster id) and the thrown (ball id, high bit set)
 
 	UPROPERTY(Transient)

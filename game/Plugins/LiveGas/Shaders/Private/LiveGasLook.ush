@@ -36,7 +36,9 @@ float3 LgGlow(float h)
 	return c * (h * h * h / (1.0 + 0.5 * h * h)) * (1.0 + 2.5 * white);
 }
 
-float4 LiveGas(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float T, float Steps, float Sooty, float Bright, float3 Sun, float3 SunLight, float3 SkyLight, float3 Smoke, float3 Dust)
+// Veil: what may be seen of the box (the middle of it, how far out, how high) and Grain, the size of its smallest curls, both in metres
+// and from LiveGasPlan. Nothing drawn may hang on the size of the box or its cells: they change in one step, and the eye sees it jump.
+float4 LiveGas(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float4 Veil, float Grain, float T, float Steps, float Sooty, float Bright, float3 Sun, float3 SunLight, float3 SkyLight, float3 Smoke, float3 Dust)
 {
 	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
 	float3 a = (Low - Eye) * inv;
@@ -68,21 +70,21 @@ float4 LiveGas(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wid
 			continue;
 		}
 		// Curls smaller than a cell: the place that is read is pushed about, by less than the cells know.
-		float3 q = p / (cell * 3.0) - float3(0.0, 0.0, T * 1.5);
+		float3 q = p / (Grain * 3.0) - float3(0.0, 0.0, T * 1.5);
 		float3 push = float3(LgLump(q) - 0.5, LgLump(q + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q + float3(41.7, 41.7, 41.7)) - 0.5);
 		float3 r = q * 2.3;
 		push = push + 0.55 * float3(LgLump(r + float3(5.0, 5.0, 5.0)) - 0.5, LgLump(r + float3(23.0, 23.0, 23.0)) - 0.5, LgLump(r + float3(47.0, 47.0, 47.0)) - 0.5);
 		float fold = abs(push.x) + 0.6 * abs(push.y);
-		u = u + push * (1.25 * cell / Wide);
+		u = u + push * (1.25 * Grain / Wide);
 		g = LOOK(u);
 		m = MORE(u);
 		// Round toward the box's sides, never square.
-		float edge = smoothstep(0.495, 0.39, length(float2(u.x - 0.5, u.y - 0.5))) * smoothstep(0.0, 0.07, 1.0 - u.z);
+		float edge = smoothstep(Veil.z, 0.788 * Veil.z, length(float2(Low.x + u.x * Wide - Veil.x, Low.y + u.y * Wide - Veil.y))) * smoothstep(Veil.w, 0.93 * Veil.w, Low.z + u.z * Wide);
 		float heat = g.x * g.x * 3.2;
 		float soot = g.y * g.y * 2.0 * edge;
 		float dust = m.x * m.x * 1.43 * edge;
 		// The skin of a fuel fire: whole patches, and the seams where its folds meet, have cooled to black soot first.
-		float cooled = LgLump(p / (Wide * 0.055) + float3(9.0, 4.0, 2.0 - T * 0.3));
+		float cooled = LgLump(p / (Grain * 7.0) + float3(9.0, 4.0, 2.0 - T * 0.3));
 		float seam = 1.0 - smoothstep(0.0, 0.42, fold);
 		heat = max(0.0, heat - Sooty * (0.95 * smoothstep(0.40, 0.78, cooled) + 0.55 * seam) * saturate(1.9 - heat));
 		float thickS = soot * 5.5;

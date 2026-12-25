@@ -2974,6 +2974,12 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			ArmsIK.ComponentPose.SetLinkNode(Previous);
 			Previous = &ArmsIK;
 		}
+		if (Asset && Casting.Setup(Asset->GetRefSkeleton()))
+		{
+			Casting.Alpha = 1.0f;
+			Casting.ComponentPose.SetLinkNode(Previous);
+			Previous = &Casting;
+		}
 		if (bHandIK && bSeatBones)
 		{
 			Unclip.Alpha = 1.0f;
@@ -3120,6 +3126,15 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		ArmsIK.bBodyClear = GMakeHumanBodyClear.GetValueOnGameThread() != 0 && !MakeHuman->IsHeadHidden();
 		ArmsIK.BodyProps = MakeHuman->BodyProps;
 		ArmsIK.BreastMass = MakeHuman->GetBreastMass();
+		Casting.Pose = MakeHuman->CastPose;
+		if (MakeHuman->bSeat || Flight.Alpha > 0.0f)
+		{
+			Casting.Pose.sink = 0.0f;  // nothing to stand on
+		}
+		for (colony::cast::ArmPose& Arm : Casting.Pose.arm)
+		{
+			Arm.weight *= 1.0f - Flight.Alpha;
+		}
 		NeckTip.Nod = MakeHuman->HeadNod;
 		NeckTip.Aside = MakeHuman->HeadAside;
 		// The body's axes in component space: the owner actor's (or the override's, the first-person arms' view).
@@ -3138,6 +3153,9 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 				NeckTip.Up = ArmsIK.Up;
 				NeckTip.Forward = ArmsIK.Forward;
 				NeckTip.Right = ArmsIK.Right;
+				Casting.Up = ArmsIK.Up;
+				Casting.Forward = ArmsIK.Forward;
+				Casting.Right = ArmsIK.Right;
 			}
 		}
 		// Hits and blasts since the last update; the node uses them on its next evaluation.
@@ -3199,7 +3217,8 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const bool bOnPartner = Wants->PairHandGoals[Side].Alpha > 0.0f && Wants->FreeHandGoals[Side].Alpha <= 0.0f;
-			Unclip.Input.Fixed |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner ? 1u << Side : 0u;
+			const bool bCasts = Casting.Pose.arm[Side].weight > 0.5f;
+			Unclip.Input.Fixed |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner && !bCasts ? 1u << Side : 0u;
 		}
 	}
 	else
