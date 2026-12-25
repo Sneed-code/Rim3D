@@ -180,6 +180,15 @@ void USmokeTestSubsystem::BuildHudPhases()
 	{
 		return Hud()->SaveMugshots(FPaths::ProjectSavedDir() / TEXT("Smoke") / TEXT("hud") / Folder);
 	};
+	// One picture at a time, up to 15 s each while bodies still build: on a busy PC they may need more than one phase's wait.
+	FPhase MugWait;
+	MugWait.Name = TEXT("hud_mugshots_taken");
+	MugWait.WarmupSeconds = 1.0f;
+	MugWait.MeasureSeconds = 0.1f;
+	MugWait.Setup = [=, this]() { Bridge()->SetSpeed(1); };
+	MugWait.Ready = [=, this]() { return !Hud()->IsMugshotBusy() && Hud()->GetMugshotCount() >= State->Colonists.Num(); };
+	Phases.Add(MoveTemp(MugWait));
+
 	FPhase Mugs;
 	Mugs.Name = TEXT("hud_mugshots");
 	Mugs.WarmupSeconds = 1.0f;

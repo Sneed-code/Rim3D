@@ -7,7 +7,8 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   more white tree trunks), `ufutwf` e6b984c84 (shutter doors as one piece, light in the premade buildings, plants out of floors), `7nctnj` cf52336e (build menu, roads crash, premade
   buildings lock onto a damaged one), `816wfz` b760149a (gunfire lights up the dark), `0q341w` 114817dad
   (roofs that close, seeing every floor), `uqtem8` 747edf391 (shields sit right, clear back while carrying), `rzvh15` a5b564cf
-  (big animals keep apart and move like big animals). Each has its own note here.
+  (big animals keep apart and move like big animals), `rgz5pd` 6585965e6 (every
+  mugshot alike; smoke `hud`, look at Saved/Smoke/hud/mugshots_a and _b, a plain or black one is a fail). Each has its own note here.
 - **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders fights levels buildings walls holes bigbase carry melee holsters animals riding`.
 - **`xwjtwz` fails any smoke with a map** where a plant or rock stands without its colour picture. Checked against the files on the PC, 12-25: every plant and tree material made
   by `placeholder-art` and `tree-art` has its picture under the name the check looks for. A line "plant drawn plain" goes to that thread.
@@ -27,3 +28,4 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
 - **Fixed here in `rzvh15`'s work:** a horse left standing pinned its thrown rider at the map's edge or a wall for good (raid soak, seed 1). Somebody
   on foot held back too long now squeezes past a big body, and is never pushed into a wall by one. Keep it in `MovementSystem.cpp` in every later merge
   (test in `BigAnimalTests`).
+- **`rgz5pd` in later packs:** the mugshot code left `ColonyHudSubsystem.cpp`; in `world` take this side of `HudLookSignature` (it is gone), the Roofs button clashed before too.
