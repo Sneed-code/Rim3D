@@ -4422,7 +4422,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
         if (time_.seconds % kSecondsPerHour == 0) {
             SimLap lap(profile_, "hourly");
-            farming_->growHour(time_.seconds);
+            if (!godMode_.on) {  // no frost or heat takes a crop in god mode
+                farming_->growHour(time_.seconds);
+            }
             filth_->fadeHour(weather_->effects().rainRate);
             pruneDesignations();
         }

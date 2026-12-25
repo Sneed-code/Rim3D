@@ -6,8 +6,11 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Crafting.h"
+#include "ColonySim/Designations.h"
 #include "ColonySim/Farming.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
@@ -35,6 +38,78 @@ DefId godModeIngredient(const DefDatabase& defs, const RecipeIngredient& ingredi
         }
     }
     return ingredient.items.empty() ? DefId{} : ingredient.items.front();
+}
+
+// The most cells god mode plants or ripens in one step, so a huge zone fills over a moment instead of stopping the game.
+constexpr int kGodModeCropsPerStep = 1000;
+
+bool godModeTreeBeside(const Plants& plants, const Map& map, const DefDatabase& defs, CellPos c) {
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const CellPos n{c.x + dx, c.y + dy, c.level};
+            if ((dx != 0 || dy != 0) && map.inBounds(n) && plants.has(n) && defs.get(plants.defAt(n)).flag("plant.isTree")) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Every growing zone cell (planters are zone cells too) holds its crop fully grown at once, sown or not (sneed 2026-12-25).
+// Season, temperature, light, power and poor soil don't matter; tree crops keep their open sky and their gaps.
+void godModeCrops(const Farming& farming, Plants& plants, const Map& map, const DefDatabase& defs, const Construction& construction,
+                  const Fire& fire, Designations& designations, std::vector<Event>& events) {
+    int left = kGodModeCropsPerStep;
+    for (const GrowingZone& zone : farming.zones()) {
+        const bool treeCrop = defs.get(zone.crop).flag("plant.isTree");
+        for (const CellPos c : zone.cells) {
+            const bool sown = plants.has(c) && plants.defAt(c) == zone.crop;
+            if ((sown && plants.mature(c)) || fire.burning(c)) {
+                continue;
+            }
+            if (!sown) {
+                if (plants.fertility(c) <= 0.0f || plants.underUpperFloor(c) || construction.siteAt(c) != kNoEntity ||
+                    (map.buildingAt(c) != kNoEntity && farming.spotFertility(static_cast<size_t>(map.index(c))) <= 0.0f)) {
+                    continue;
+                }
+                const bool wrongTree = plants.has(c) && defs.get(plants.defAt(c)).flag("plant.isTree");
+                const bool room = !treeCrop || (map.roof(c) == Roof::None && !godModeTreeBeside(plants, map, defs, c));
+                if (!room && !wrongTree) {
+                    continue;
+                }
+                if (plants.has(c)) {  // a wild plant or the crop before goes, with any order on it
+                    Event removed;
+                    removed.type = EventType::PlantRemoved;
+                    removed.cell = c;
+                    removed.def = plants.defAt(c);
+                    removed.message = "replaced";
+                    events.push_back(std::move(removed));
+                    plants.remove(c);
+                    if (const DesignationKind order = designations.at(c); order == DesignationKind::CutPlant || order == DesignationKind::HarvestPlant) {
+                        designations.set(c, DesignationKind::None);
+                        Event changed;
+                        changed.type = EventType::DesignationsChanged;
+                        events.push_back(std::move(changed));
+                    }
+                }
+                if (room) {
+                    plants.place(c, zone.crop, 1.0f);
+                }
+            } else {
+                plants.setGrowth(c, 1.0f);
+            }
+            if (plants.has(c)) {
+                Event grown;
+                grown.type = EventType::PlantSown;  // Unreal draws the cell again
+                grown.cell = c;
+                grown.def = zone.crop;
+                events.push_back(std::move(grown));
+            }
+            if (--left <= 0) {
+                return;  // the rest in the next steps
+            }
+        }
+    }
 }
 
 }  // namespace
@@ -259,19 +334,7 @@ void Sim::stepGodMode() {
     if (!godMode_.on) {
         return;
     }
-    // Crops sown in growing zones ripen in the same 5 seconds as plans build (sneed 2026-12-15): each step adds a
-    // 150th of full growth, so a crop sown halfway through still takes its share of the 5 seconds.
-    for (const GrowingZone& zone : farming_->zones()) {
-        for (const CellPos c : zone.cells) {
-            if (!plants_->has(c) || plants_->defAt(c) != zone.crop || plants_->mature(c)) {
-                continue;
-            }
-            const uint32_t step = kPlantFullGrowth / static_cast<uint32_t>(GodModeState::kBuildSteps) + 1;
-            const uint32_t now = plants_->growthPpm(c);
-            plants_->setGrowth(c, now + step >= kPlantFullGrowth ? 1.0f
-                                                                 : static_cast<float>(now + step) / static_cast<float>(kPlantFullGrowth));
-        }
-    }
+    godModeCrops(*farming_, *plants_, map_, *defs_, *construction_, *fire_, *designations_, events_);
     entt::registry& reg = things_->registry();
     std::vector<Entity> sites;
     for (const auto [site, plan] : reg.view<const ConstructionSite>().each()) {
