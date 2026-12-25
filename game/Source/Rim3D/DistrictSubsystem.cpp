@@ -107,7 +107,7 @@ void UDistrictSubsystem::FollowMap()
 	}
 	// The scene's focus is the middle of the map (colony::stampCity).
 	const float Middle = Viewed->map().width() * 0.5f;
-	Show(UTF8_TO_TCHAR(City->scene.c_str()), Bridge->SimToWorld(Middle, Middle, 0) + FVector(0.0, 0.0, DistrictLiftCm), Quality, Middle * UE_DOUBLE_SQRT_2);
+	Show(UTF8_TO_TCHAR(City->scene.c_str()), Bridge->SimToWorld(Middle, Middle, 0) + FVector(0.0, 0.0, DistrictLiftCm), Quality, Middle * UE_DOUBLE_SQRT_2, &City->links);
 	CityTile = Tile;  // after Show, which forgets them; also when it failed, so that it isn't tried every frame
 	CityQuality = Quality;
 }
@@ -156,7 +156,7 @@ UInstancedStaticMeshComponent* UDistrictSubsystem::AddKind(UStaticMesh* Mesh, fl
 	return Component;
 }
 
-bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach)
+bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach, const colony::district::Links* Links)
 {
 	namespace district = colony::district;
 	Hide();
@@ -184,6 +184,10 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	{
 		UE_LOG(LogDistrict, Error, TEXT("Cannot use %s for %s"), *Characters, *Scene);
 		return false;
+	}
+	if (Links)
+	{
+		district::addLinks(In, *Links);  // the world's roads and railways, as the sim laid them
 	}
 	district::Output Out = district::build(In, Rules, Seed);
 	district::placeHighway(Json, Seed, Out);
@@ -277,24 +281,28 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 			UInstancedStaticMeshComponent* const Component = AddKind(Plane, 0.0f, false, Where, Data);
 			Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, Material), GroundZ));
 		};
-		Strips(TEXT("MI_YARD"), {FTransform(FQuat::Identity, FVector(0.0, 0.0, -2.0), FVector(3000.0, 3000.0, 1.0))});
+		Strips(*(TEXT("MI_") + FString(UTF8_TO_TCHAR(Out.base.c_str()))), {FTransform(FQuat::Identity, FVector(0.0, 0.0, -2.0), FVector(3000.0, 3000.0, 1.0))});
 		TArray<FTransform> Paved;
-		TArray<FTransform> Asphalt;
+		TMap<FString, TArray<FTransform>> Roads;  // by surface: asphalt, or what the district's own streets are laid with
 		for (const district::Ribbon& R : Out.ribbons)
 		{
-			const bool bPaved = R.material != "asphalt";
+			const bool bPaved = R.material == "paving" || R.material == "commons";
+			const FString Surface = R.material == "asphalt" ? FString(TEXT("ASPHALT")) : FString(UTF8_TO_TCHAR(R.material.c_str()));
 			for (std::size_t I = 1; I < R.points.size(); ++I)
 			{
 				const FVector A((R.points[I - 1].x - Rules.focus.x) * 100.0, (R.points[I - 1].y - Rules.focus.y) * 100.0, 0.0);
 				const FVector B((R.points[I].x - Rules.focus.x) * 100.0, (R.points[I].y - Rules.focus.y) * 100.0, 0.0);
-				const double Length = FVector::Dist(A, B) + (bPaved ? 0.0 : R.width * 100.0);  // asphalt runs on round its corners
+				const double Length = FVector::Dist(A, B) + (bPaved || R.material == "WATER" ? 0.0 : R.width * 100.0);  // asphalt runs on round its corners
 				FVector Middle = (A + B) * 0.5;
 				Middle.Z = 0.1 + 0.03 * R.order + (bPaved ? 1.5 : 0.0);
-				(bPaved ? Paved : Asphalt).Emplace(FQuat(FVector::ZAxisVector, FMath::Atan2(B.Y - A.Y, B.X - A.X)), Middle, FVector(Length / 100.0, R.width, 1.0));
+				(bPaved ? Paved : Roads.FindOrAdd(Surface)).Emplace(FQuat(FVector::ZAxisVector, FMath::Atan2(B.Y - A.Y, B.X - A.X)), Middle, FVector(Length / 100.0, R.width, 1.0));
 			}
 		}
 		Strips(TEXT("MI_LANE"), Paved);
-		Strips(TEXT("MI_ASPHALT"), Asphalt);
+		for (const TPair<FString, TArray<FTransform>>& Road : Roads)
+		{
+			Strips(*(TEXT("MI_") + Road.Key), Road.Value);
+		}
 	}
 
 	// Cables hang in a parabola, a few straight parts each.

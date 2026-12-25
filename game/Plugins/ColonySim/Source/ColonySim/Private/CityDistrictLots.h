@@ -48,6 +48,10 @@ private:
 
 Box lotBox(const Lot& l);
 
+inline constexpr int kUnderRailTag = 7;     // in Packer::blocked(): only the world railway's viaduct is over it
+
+inline constexpr double kArcadeDeep = 3.0;  // the covered walk at the foot of a building, street to shopfront (core_kit.py arcade)
+
 // A plot of the city plan that gets a building of its own (CityDistrictEstates.cpp).
 struct Site {
     std::string id;
@@ -59,6 +63,7 @@ struct Site {
     double d = 0.0;
     int storeys = 0;
     int finish = 0;
+    Plot court;              // the open ground before it, when its rule keeps one (w > 0)
     double hidden[4] = {};  // metres of its front, right, back and left side that a neighbour covers
 };
 
@@ -78,11 +83,11 @@ public:
     const BoxField& taken() const { return taken_; }
     const BoxField& gates() const { return gates_; }
     int sightCap(double x, double y) const;
+    bool onWater(double x, double y) const;
     double halfRoad(const Street& s) const;
 
 private:
     bool fits(const Lot& l, int streetTag) const;
-    bool onWater(double x, double y) const;
     int storeysNear(double x, double y, Rng& rng) const;
     void marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide, int segment, std::vector<Lot>& out);
     void fillBlocks(std::vector<Lot>& lots);

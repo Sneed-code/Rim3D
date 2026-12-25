@@ -12,6 +12,7 @@ MOODS = {
     "night": dict(exp=2.3, haze=(.012, .011, .012), dist=420, amount=.6, bloom=.10, white=(.94, 1.0, 1.12), lamps=.3),
     "dusk": dict(exp=1.6, haze=(.035, .058, .115), dist=2400, amount=.7, bloom=.07, white=(1, 1, 1.03), lamps=.06, crisp=.34, punch=.46, colour=1.08),
     "day": dict(exp=1.0, haze=(.5, .52, .54), dist=900, amount=.75, bloom=.05, white=(1, 1, 1), lamps=.1),
+    "sun": dict(exp=1.0, haze=(.42, .5, .6), dist=2600, amount=.6, bloom=.04, white=(1, 1, 1), lamps=.0),
 }
 
 

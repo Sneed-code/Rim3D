@@ -33,12 +33,25 @@ void avenueLamp(Emit& e, double x, double y, double z, double turn, bool banner,
     e.light("lamp", x, y - 1.1 * away, z + 5.4, 2700, 90);
 }
 
+
+constexpr double kCrossing = 4.0;        // from a street's end to the middle of its crossing
+constexpr double kMedianStreet = 20.0;   // from this width on a street has a planted bed down its middle
+
+std::string avenueCar(Rng& rng) {
+    const double roll = rng.unit();
+    return roll < 0.42 ? "AV_CarA" : roll < 0.84 ? "AV_CarB" : "AV_Van";
+}
+
 }  // namespace
 
 void dressAvenue(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed) {
     const int tag = static_cast<int>(&street - in.streets.data());
     const double kerb = street.width * 0.5;
     const bool wide = street.width >= 18.0;
+    const Character& own = rules.character;
+    const bool grand = own.street == "avenue";  // a planted bed down the middle, trees and lamps with cloth
+    const bool track = own.street == "track";   // a way through fields or over boards: no kerb, no paint on it
+    const auto car = [&](Rng& r) { return own.cars.empty() ? avenueCar(r) : choose(own.cars, r); };
     for (std::size_t k = 1; k < street.points.size(); ++k) {
         const Vec2 a = street.points[k - 1];
         const Vec2 b = street.points[k];
@@ -62,10 +75,56 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
             const Vec2 p = e.frame().at(s, y);
             return s > half + 1.0 && s < len - half - 1.0 && open(s - half - 1.5, y) && open(s + half + 1.5, y) && !packer.gates().covers(p.x, p.y, -1);
         };
+        // The middle: a planted bed where the street is wide enough, or else a broken white line. Crossings at both ends.
+        const double from = kCrossing + 5.0;
+        const double to = len - kCrossing - 5.0;
+        if (grand && street.width >= kMedianStreet && to - from > 14.0) {
+            const int beds = static_cast<int>((to - from) / 6.0);
+            const double first = (from + to) * 0.5 - beds * 3.0 + 3.0;
+            const auto bed = [&](int i) {
+                const double s = first + 6.0 * i;
+                return i >= 0 && i < beds && near(s, rules.detailRadius * 1.5) && open(s - 6.5, 0.0) && open(s, 0.0) && open(s + 6.5, 0.0);
+            };
+            for (int i = 0; i < beds; ++i) {
+                if (bed(i)) {
+                    const bool starts = !bed(i - 1);
+                    e.piece(starts || !bed(i + 1) ? "AV_MedianEnd" : "AV_Median", first + 6.0 * i, 0.0, 0.0, rng, starts ? 180.0 : 0.0);
+                }
+            }
+        } else if (street.width >= 9.0 && !track) {
+            for (double s = from; s < to; s += 7.5) {
+                if (near(s, rules.detailRadius * 1.3) && open(s, 0.0)) {
+                    e.piece("AV_LaneMark", s, 0.0, 0.004, rng);
+                }
+            }
+        }
+        for (const double s : {kCrossing, len - kCrossing}) {
+            if (len > 36.0 && !track && near(s, rules.detailRadius * 1.3) && open(s, kerb - 1.0) && open(s, 1.0 - kerb)) {
+                const int bars = static_cast<int>((street.width - 1.4) / 1.08);
+                for (int i = 0; i < bars; ++i) {
+                    e.piece("AV_Crossing", s, (i - (bars - 1) * 0.5) * 1.08, 0.004, rng);
+                }
+            }
+        }
+        if ((street.width >= 9.0 || track) && own.traffic > 0.0) {  // what is driving, each on its own right
+            for (const double side : {1.0, -1.0}) {
+                const double lane = street.width >= kMedianStreet ? side * (kerb * 0.5 + 0.3) : side * std::min(2.4, kerb * 0.42);
+                for (double s = 12.0 + 20.0 * rng.unit(); s < len - 10.0; s += (13.0 + 34.0 * rng.unit()) / own.traffic) {
+                    if (near(s, rules.detailRadius * 1.3) && open(s, lane)) {
+                        e.piece(car(rng), s, lane, 0.02, rng, side > 0.0 ? 180.0 : 0.0).lit = 1.0f;
+                    }
+                }
+            }
+        }
         for (const double side : {1.0, -1.0}) {
+            for (double s = 3.0; s < len - 2.9 && !track; s += 6.0) {
+                if (near(s, rules.detailRadius) && open(s - 3.2, side * (kerb - 0.2)) && open(s + 3.2, side * (kerb - 0.2))) {
+                    e.piece("AV_Gutter", s, side * kerb, 0.003, rng, side > 0.0 ? 0.0 : 180.0);
+                }
+            }
             const double turn = side > 0 ? 0.0 : 180.0;
             const double band = side * (kerb + kKerbBand);
-            for (double s = 0.0; s < len;) {  // whole flags of up to 6 m, down to 1 m at a corner
+            for (double s = 0.0; s < len && !track;) {  // whole flags of up to 6 m, down to 1 m at a corner
                 double run = 0.0;
                 while (run < 6.0 && s + run < len && near(s + run, rules.detailRadius * 2.2) && open(s + run + 0.5, side * (kerb + 1.2))) {
                     run += 1.0;
@@ -77,7 +136,7 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
             }
             // The band along the kerb repeats every 9 m: a tree, then something to use. A lamp takes every third gap.
             int beat = pick(rng, 3);
-            for (double s = 5.0 + 3.0 * rng.unit(); s < len - 3.0; s += 9.0, ++beat) {
+            for (double s = 5.0 + 3.0 * rng.unit(); s < len - 3.0 && own.things.empty(); s += 9.0, ++beat) {
                 if (!near(s, rules.detailRadius * 1.5)) {
                     continue;
                 }
@@ -113,32 +172,47 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
                     e.light("bulb", mid, side * (kerb + 2.3), 2.5, 2700, 40);
                     e.person("vendor", mid + 0.3, side * (kerb + 2.3), kStreetTop, turn, rng);
                     e.person("browse", mid - 1.8, side * (kerb + 3.4), kStreetTop, turn + 60.0, rng);
-                }
-            }
-            for (double s = 2.0; s < len - 2.0; s += 1.2 + 3.2 * rng.unit()) {  // people on the free walk at the houses
-                if (near(s, rules.detailRadius) && open(s, side * (kerb + 1.2))) {
-                    const double way = chance(rng, 0.5) ? 90.0 : -90.0;
-                    const double y = side * (kerb + rules.pavement - 0.5 - 1.0 * rng.unit());
-                    e.person(chance(rng, 0.86) ? "walk" : "browse", s, y, kStreetTop, way, rng);
-                    if (chance(rng, 0.35)) {
-                        e.person("walk", s + 0.2, y - side * 0.75, kStreetTop, way, rng);
+                } else if (roll < 0.95) {
+                    for (const double x : {-1.6, 1.4}) {
+                        const double y = side * (kerb + 1.65);
+                        e.piece("AV_Cafe" + std::to_string(pick(rng, 3)), mid + x, y, kStreetTop, rng, 360.0 * rng.unit());
+                        if (chance(rng, 0.7)) {
+                            e.person("chat", mid + x + 0.2, y + side * 1.0, kStreetTop, turn, rng);
+                        }
+                    }
+                } else {
+                    for (int i = 0; i < 4; ++i) {
+                        e.piece("SR_Scooter", mid - 1.5 + 0.95 * i, side * (kerb + 1.1), kStreetTop, rng, turn + 84.0 + 12.0 * rng.unit());
                     }
                 }
             }
-            if (street.width >= 11.5) {
-                for (double s = 10.0 + 9.0 * rng.unit(); s < len - 8.0; s += 9.0 + 30.0 * rng.unit()) {
+            for (double s = 2.0; s < len - 2.0; s += (1.2 + 3.2 * rng.unit()) / std::max(own.folk, 0.05)) {  // people on the free walk at the houses
+                if (near(s, rules.detailRadius) && open(s, side * (kerb + 1.2))) {
+                    const double way = chance(rng, 0.5) ? 90.0 : -90.0;
+                    const double y = track ? side * kerb * (0.2 + 0.6 * rng.unit()) : side * (kerb + rules.pavement - 0.5 - 1.0 * rng.unit());
+                    e.person(track || chance(rng, 0.86) ? "walk" : "browse", s, y, track ? 0.02 : kStreetTop, way, rng);
+                    if (chance(rng, 0.35)) {
+                        e.person("walk", s + 0.2, y - side * 0.75, track ? 0.02 : kStreetTop, way, rng);
+                    }
+                }
+            }
+            if (street.width >= 11.5 && !track && own.traffic > 0.0) {
+                for (double s = 10.0 + 9.0 * rng.unit(); s < len - 8.0; s += (9.0 + 30.0 * rng.unit()) / own.traffic) {
                     if (near(s, rules.detailRadius) && clear(s, side * (kerb - 1.0), 2.4)) {
-                        e.piece("covered_car", s, side * (kerb - 1.15), 0.02, rng, 90.0 + 180.0 * pick(rng, 2)).style = static_cast<float>(pick(rng, 5));
+                        e.piece(car(rng), s, side * (kerb - 1.25), 0.02, rng, side > 0.0 ? 180.0 : 0.0).lit = 0.0f;
                     }
                 }
             }
             for (const double s : {1.2, 2.7, len - 2.7, len - 1.2}) {  // posts keep wheels off the corners
-                if (near(s, rules.detailRadius) && open(s, side * (kerb + 0.6))) {
+                if (grand && near(s, rules.detailRadius) && open(s, side * (kerb + 0.6))) {
                     e.piece("CC_Bollard", s, side * (kerb + 0.55), kStreetTop, rng);
                 }
             }
         }
-        for (double s = 9.0; s < len; s += 31.0) {
+        if (!own.things.empty()) {
+            dressThings(street, k, own.things, rules, packer, tag, out, seed);
+        }
+        for (double s = 9.0; s < len && !track; s += 31.0) {
             if (near(s, rules.detailRadius)) {
                 e.piece("water_manhole_cover", s, 1.1, 0.012, rng, yaw);
             }
@@ -160,6 +234,8 @@ void dressSquare(const Plot& plot, const std::string& kind, const Rules& rules, 
         e.light("lamp", 0.0, hd - 20.0, 9.0, 2700, 300);
         back = hd - 19.5;
         e.piece("VN_GA_Star", 0.0, (back - hd) * 0.5, 0.04, rng, 0.0);
+        e.piece("AV_Fountain", 0.0, (back - hd) * 0.5, 0.05, rng, 0.0).lit = 1.0f;
+        e.light("lamp", 0.0, (back - hd) * 0.5, 1.2, 3000, 60);
         for (const double s : {-1.0, 1.0}) {
             for (double x = 9.0; x < hw - 2.0; x += 8.0) {
                 avenueTree(e, rules.character.trees, s * x, back - 2.5, 0.03, rng);

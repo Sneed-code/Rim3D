@@ -108,7 +108,7 @@ void estateRoof(Emit& e, const BuildingRule& rule, double w, double d, double z,
     const double long_ = std::max(w, d) - 7.0;
     const double turn = w >= d ? 0.0 : 90.0;
     Emit r(e, Frame(e.frame().x, e.frame().y, e.frame().yaw + turn));
-    const int spots = rule.roof.empty() ? 0 : std::clamp(static_cast<int>(long_ / 7.0), 0, 4);
+    const int spots = rule.roof.empty() ? 0 : std::clamp(static_cast<int>(long_ / 7.0), 0, rule.roofMost);
     const double row = spots * 7.0;
     for (int i = 0; i < spots; ++i) {
         const std::string what = choose(rule.roof, rng);
@@ -178,12 +178,21 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
             for (int b = 0; b < bays; ++b) {
                 column.push_back(choose(ring.faces, rng));
             }
+            // Where a covered walk meets the one of the next street it goes round the corner.
+            const bool turns = !ring.turn.empty() && ring.cut <= 0.01 && s.of >= 0 && bays > 1;
+            const bool turnsLeft = turns && site.hidden[(s.of + 3) % 4] <= z;
+            const bool turnsRight = turns && site.hidden[(s.of + 1) % 4] <= z;
             for (int c = 0; c < courses; ++c) {
                 const double foot = z + ring.high * c;
                 const bool covered = s.of >= 0 && foot + ring.high <= site.hidden[s.of] + 0.1;
                 for (int b = 0; b < bays && !covered; ++b) {
                     // A bay keeps its kind from bottom to top; here and there somebody built it otherwise.
-                    const std::string kind = chance(rng, 0.8) ? column[static_cast<std::size_t>(b)] : choose(ring.faces, rng);
+                    std::string kind = chance(rng, 0.8) ? column[static_cast<std::size_t>(b)] : choose(ring.faces, rng);
+                    if (b == 0 && turnsLeft) {
+                        kind = ring.turn + "0";
+                    } else if (b + 1 == bays && turnsRight) {
+                        kind = ring.turn + "1";
+                    }
                     if (kind.empty()) {
                         continue;
                     }
@@ -286,7 +295,7 @@ std::vector<Site> Packer::estates() {
                 return false;
             }
             for (const Vec2 q : {f.at(a0, b0), f.at(a1, b0), f.at(a0, b1), f.at(a1, b1)}) {
-                if (onWater(q.x, q.y)) {
+                if (!rule->second.afloat && onWater(q.x, q.y)) {
                     return false;
                 }
             }
@@ -320,6 +329,18 @@ std::vector<Site> Packer::estates() {
             }
         }
         Site s;
+        if (rule->second.front > 0.0 && y1 - y0 > rule->second.front + 2.0 * rule->second.bay) {
+            const Vec2 mid = f.at((x0 + x1) * 0.5, y0 + rule->second.front * 0.5);
+            s.court.id = p.id + ".court";
+            s.court.type = rule->second.forecourt;
+            s.court.x = mid.x;
+            s.court.y = mid.y;
+            s.court.yaw = p.yaw;
+            s.court.w = x1 - x0;
+            s.court.d = rule->second.front;
+            blocked_.add(Box::fromCentre(mid.x, mid.y, p.yaw, s.court.w * 0.5, s.court.d * 0.5), 0);
+            y0 += rule->second.front;
+        }
         s.id = p.id;
         s.rule = &rule->second;
         const Vec2 c = f.at((x0 + x1) * 0.5, (y0 + y1) * 0.5);
@@ -328,7 +349,7 @@ std::vector<Site> Packer::estates() {
         s.yaw = p.yaw;
         s.w = x1 - x0;
         s.d = y1 - y0;
-        s.storeys = std::max(p.storeys, 4);
+        s.storeys = std::max(p.storeys, rule->second.leastStoreys);
         Rng rng(seedFor(seed_, p.id + ".estate"));
         s.finish = rule->second.finishes.empty() ? 0 : rule->second.finishes[static_cast<std::size_t>(pick(rng, static_cast<int>(rule->second.finishes.size())))];
         blocked_.add(Box::fromCentre(s.x, s.y, s.yaw, s.w * 0.5, s.d * 0.5), 0);

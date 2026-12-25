@@ -4,6 +4,8 @@ How a layout tile (streets, plots, elevated roads) becomes a street you can stan
 `tools/citygen/district/` (plain C++20, same inputs and seed give the same district). Signs come from
 `shop-fronts.md`, elevated roads from the highways module, tiles from the city layout generator.
 
+The other eight districts are made from lists: [city-estates.md](city-estates.md). This page is Harbourside.
+
 ## Rules
 
 1. **Street wall.** Both sides of every street are packed with lots 6 to 13 m wide that touch their neighbours. A

@@ -45,6 +45,7 @@ int main(int argc, char** argv) {
     std::string text;
     std::string scene;
     double reach = 0.0;
+    LinkAsk ask;
     bool walls = false;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
@@ -71,6 +72,16 @@ int main(int argc, char** argv) {
             seed = std::strtoull(v, nullptr, 10);
         } else if (a == "--reach") {
             reach = std::atof(v);
+        } else if (a == "--road") {  // dir,cross,width: a world road over that side, after --scene
+            LinkAsk::Road r;
+            if (std::sscanf(v, "%d,%lf,%lf", &r.dir, &r.cross, &r.width) == 3) {
+                ask.roads.push_back(r);
+            }
+        } else if (a == "--rail") {  // from,cross,to,cross: a railway through it
+            LinkAsk::Line l;
+            if (std::sscanf(v, "%d,%lf,%d,%lf", &l.from, &l.fromCross, &l.to, &l.toCross) == 4) {
+                ask.rails.push_back(l);
+            }
         } else if (a == "--focus") {
             const char* const comma = std::strchr(v, ',');
             rules.focus = {std::atof(v), comma ? std::atof(comma + 1) : 0.0};
@@ -100,6 +111,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "need --tile and --out\n");
         return 1;
     }
+    const Links links = planLinks(in, rules, ask);
+    addLinks(in, links);
     Output o = walls ? wallSheet(seed) : build(in, rules, seed);
     if (!scene.empty()) {
         placeHighway(scene, seed, o);
@@ -126,6 +139,14 @@ int main(int argc, char** argv) {
     }
     for (const Light& l : o.lights) {
         j["lights"].push_back({r3(l.x), r3(l.y), r3(l.z), l.kelvin, l.watts, l.kind});
+    }
+    j["base"] = o.base;
+    for (const Links::Line& l : links.lines) {
+        json pts = json::array();
+        for (std::size_t i = 0; i < l.points.size(); ++i) {
+            pts.push_back({r3(l.points[i].x), r3(l.points[i].y), r3(l.z[i])});
+        }
+        j["rails"].push_back(std::move(pts));
     }
     for (const Ribbon& r : o.ribbons) {
         json pts = json::array();
