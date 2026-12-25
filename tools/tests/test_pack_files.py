@@ -42,7 +42,9 @@ class PackFilesTest(unittest.TestCase):
         glb("Wall", {"materials": [{"name": "TN_Mud.001"}, {"name": "TN_Bark", "pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.8, 0.8, 1]}},
                                    {"name": "TN_Lamp", "emissiveFactor": [1, 1, 1]}, {"name": "TN_Red", "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 1]}}]})
         glb("Own", {"materials": [{"name": "TN_Own"}], "images": [{}]})
-        prep = {"Wall": {"sharedSlots": "TN"}, "Own": {"sharedSlots": "TN"}, "Gone": {"sharedSlots": "TN"}, "Single": {}}
+        glb("First", {"materials": [{"name": "TN_Tile", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}], "images": [{}]})
+        glb("Second", {"materials": [{"name": "TN_Tile"}]})
+        prep = {"Wall": {"sharedSlots": "TN"}, "First": {"sharedSlots": "TN"}, "Second": {"sharedSlots": "TN"}, "Own": {"sharedSlots": "TN"}, "Gone": {"sharedSlots": "TN"}, "Single": {}}
         self.put("Codex/TN/T_TN_Mud_BaseColor.png")
         self.assertEqual(pack_files.bareSheets(prep, self.codex), [("Wall", "TN/T_TN_Bark_BaseColor.png")])
 
