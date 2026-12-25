@@ -1,4 +1,5 @@
 #include "SkySubsystem.h"
+#include "FrameCost.h"
 #include "WindSubsystem.h"
 
 #include "BlastFxSubsystem.h"
@@ -1553,6 +1554,7 @@ void USkySubsystem::UpdatePrecipitation(const colony::Sim& Sim, USimSubsystem& S
 
 void USkySubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("sky");
 	Super::Tick(DeltaTime);
 	if (GLookReload.GetValueOnGameThread() != 0)
 	{

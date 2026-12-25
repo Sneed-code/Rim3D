@@ -1,5 +1,6 @@
 #include "BlastFxSubsystem.h"
 
+#include "FrameCost.h"
 #include "GameClock.h"
 #include "WindSubsystem.h"
 
@@ -3272,6 +3273,7 @@ void UBlastFxSubsystem::MechWarfareFx(const colony::Event& Event)
 
 void UBlastFxSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("blast fx");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim())

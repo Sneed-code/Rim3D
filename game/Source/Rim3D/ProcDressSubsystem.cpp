@@ -13,6 +13,7 @@
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/ProcDress.h"
@@ -122,6 +123,7 @@ void UProcDressSubsystem::Reset()
 
 void UProcDressSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("proc dress");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	if (Sim && !Sim->procgen())

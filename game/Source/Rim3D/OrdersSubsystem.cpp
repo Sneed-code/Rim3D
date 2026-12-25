@@ -1,4 +1,5 @@
 #include "OrdersSubsystem.h"
+#include "FrameCost.h"
 #include "RoadSubsystem.h"
 #include "BuildIntoBar.h"
 
@@ -189,7 +190,7 @@ namespace
 	 *  line twice and flickered between the colours (sneed 2026-12-08). */
 	constexpr float OrdFootprintInsetCm = 5.0f;  // each planned footprint's outline, inside its cells' edges
 
-	void OrdDrawRect(UWorld* World, const USimSubsystem& Bridge, const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm = 0.0f)
+	void OrdDrawRect(UWorld* World, const USimSubsystem& Bridge, const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm = 0.0f, ULineBatchComponent* Into = nullptr)
 	{
 		const FVector Mid = Bridge.SimToWorld(static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f,
 			static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f, Rect.level);
@@ -219,6 +220,11 @@ namespace
 			{
 				AIn.X = A.X + (X0 == Rect.minX ? FMath::Sign(Mid.X - A.X) * InsetCm : 0.0);
 				BIn.X = B.X + (X1 == Rect.minX + Rect.sizeX ? FMath::Sign(Mid.X - B.X) * InsetCm : 0.0);
+			}
+			if (Into)
+			{
+				Into->DrawLine(AIn, BIn, FLinearColor(Color), SDPG_Foreground, Thickness, 0.0f);  // stays until it is flushed
+				return;
 			}
 			DrawDebugLine(World, AIn, BIn, Color, false, -1.0f, SDPG_Foreground, Thickness);
 		};
@@ -3582,6 +3588,14 @@ void UOrdersSubsystem::DrawCellRect(const colony::CellRect& Rect, const FColor& 
 	}
 }
 
+void UOrdersSubsystem::AddCellRect(ULineBatchComponent& Into, const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm) const
+{
+	if (const USimSubsystem* Bridge = GetBridge(); Bridge && Bridge->GetSim())
+	{
+		OrdDrawRect(GetWorld(), *Bridge, Rect, Color, Thickness, InsetCm, &Into);
+	}
+}
+
 void UOrdersSubsystem::DrawWorkSpot(const colony::CellPos& Spot, const colony::CellRect& Bench, const FColor& Color) const
 {
 	const USimSubsystem* Bridge = GetBridge();
@@ -3829,6 +3843,7 @@ void UOrdersSubsystem::DrawWallCounts(const USimSubsystem& Bridge) const
 
 void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 {
+	RIM_FRAME_PART("order marks");
 	// sneed 2026-11-24: no tall marker posts. A flat ring on each marked cell (green chop, yellow harvest, orange mine,
 	// red deconstruct and floors to take up), drawn over everything so it shows under a tree's crown, and only while that
 	// order's tool is in hand (Cancel shows them all), or on the cell or building selected. The orders stay either way.
@@ -3948,6 +3963,7 @@ void UOrdersSubsystem::DrawDraftMarkers(const USimSubsystem& Bridge) const
 
 void UOrdersSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("orders");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim())

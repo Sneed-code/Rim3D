@@ -18,6 +18,7 @@
 
 #include "AnimalSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "FrameCost.h"
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "CrowdTiming.h"
@@ -915,6 +916,7 @@ void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
 
 void USimPawnSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("people");
 	RIM_CROWD_SCOPE(PawnTick);
 	USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	if (!Bridge || !Bridge->GetSim())

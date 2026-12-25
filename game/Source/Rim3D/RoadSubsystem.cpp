@@ -14,6 +14,7 @@
 #include <imgui_internal.h>
 
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "OrdersSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
@@ -1240,6 +1241,7 @@ void URoadSubsystem::DrawToolContents(float Scale)
 
 void URoadSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("road");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || !GetWorld())

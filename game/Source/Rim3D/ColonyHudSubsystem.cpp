@@ -37,6 +37,7 @@
 
 #include "CharacterProfileSubsystem.h"
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "HudIcons.h"
 #include "HudLayout.h"
 #include "DebugScenes.h"
@@ -786,6 +787,7 @@ void UColonyHudSubsystem::TickSceneHop()
 
 void UColonyHudSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("hud");
 	Super::Tick(DeltaTime);
 	// A scene started from the title screen's Debug page: F10 goes back to the title (docs/design/new-game.md).
 	// Not cached: scenes load inside this game, so the command line changes while it runs.
@@ -1998,6 +2000,7 @@ UTexture* UColonyHudSubsystem::GetMugshotGrey(colony::Entity Pawn)
 
 void UColonyHudSubsystem::UpdateMugshots(USimSubsystem& Bridge)
 {
+	RIM_FRAME_PART("portraits");
 	// One picture at most every few frames, and only in the overseer view where the colonist bar shows them.
 	const double Now = FPlatformTime::Seconds();
 	if (Now < NextMugshotCheck || !IsOverseerActive())

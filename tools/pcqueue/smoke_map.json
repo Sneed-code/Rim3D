@@ -17,6 +17,7 @@
     {"paths": ["game/Source/Rim3D/*WallHole*", "game/Plugins/ColonySim/Source/*WallFracture*", "game/Plugins/ColonySim/Source/*Holes*", "game/Source/Rim3D/SmokeTestHoles*"], "smokes": ["holes"]},
     {"paths": ["game/Source/Rim3D/*WallKit*", "game/Source/Rim3D/SmokeTestWalls*", "game/Plugins/ColonySim/Source/*WallKit*", "assets/wall_kits.json"], "smokes": ["walls"]},
     {"paths": ["game/Source/Rim3D/*IsmDiff*", "game/Source/Rim3D/*BigBase*", "game/Plugins/ColonySim/Source/*DrawBudget*", "game/Plugins/ColonySim/Source/*BigBase*", "game/Source/Rim3DEditor/*BuildingDetail*"], "smokes": ["bigbase"]},
+    {"paths": ["game/Source/Rim3D/*HudOneWindow*", "game/Source/Rim3D/*HudDrawSplit*", "game/Source/Rim3D/*FrameCost*", "game/Source/Rim3D/*BlueprintSubsystem*", "game/Source/Rim3D/*ColonyHud*", "game/Source/Rim3D/*ColonyView*"], "smokes": ["colonyview"]},
     {"paths": ["game/Source/Rim3D/*Breakage*", "game/Source/Rim3DEditor/*BreakArt*", "tools/breakage/*", "assets/breakage.json"], "smokes": ["breakage"]},
     {"paths": ["game/Source/Rim3D/*Levels*"], "smokes": ["levels"]},
     {"paths": ["game/Source/Rim3D/*FireSubsystem*", "game/Source/Rim3D/*LiveFire*", "game/Source/Rim3D/*Blast*", "game/Source/Rim3D/*SmokeTestFire*"], "smokes": ["fire"]},

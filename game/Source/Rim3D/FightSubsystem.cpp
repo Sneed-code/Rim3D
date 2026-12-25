@@ -1,5 +1,6 @@
 #include "FightSubsystem.h"
 
+#include "FrameCost.h"
 #include "GameClock.h"
 #include "HandsOnSubsystem.h"
 
@@ -2155,6 +2156,7 @@ int32 UFightSubsystem::GetLiveDecals() const
 
 void UFightSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("fight");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetSim())

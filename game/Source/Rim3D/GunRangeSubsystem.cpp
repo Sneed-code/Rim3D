@@ -1,4 +1,5 @@
 #include "GunRangeSubsystem.h"
+#include "FrameCost.h"
 #include "KeyBindings.h"
 
 #include "Animation/AnimSequence.h"
@@ -768,6 +769,7 @@ void UGunRangeSubsystem::UpdateInput()
 
 void UGunRangeSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("gun range");
 	Super::Tick(DeltaTime);
 	// The range (rack, keys, panel) only where a scene turned it on; the arms in first person everywhere (View.Arms).
 	if (!bEnabled && GViewArms.GetValueOnGameThread() == 0)

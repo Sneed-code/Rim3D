@@ -2,17 +2,21 @@
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "HudIcons.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "Components/LineBatchComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 
 #include <imgui.h>
 
@@ -30,6 +34,7 @@ namespace
 {
 	constexpr int32 BpMaxShown = 25;
 	constexpr double BpMessageSeconds = 5.0;
+	constexpr double BpGhostSeconds = 0.25;  // a standing ghost looks again this often whether each part still fits
 
 	FString BpUtf8(const std::string& Text) { return FString(UTF8_TO_TCHAR(Text.c_str())); }
 
@@ -372,6 +377,14 @@ bool UBlueprintSubsystem::DeleteSaved(int32 Index)
 
 void UBlueprintSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("blueprint");
+	ON_SCOPE_EXIT
+	{
+		if (GhostFrame != GFrameCounter)
+		{
+			ClearGhost();  // put down, or its tab closed
+		}
+	};
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	UWorld* World = GetWorld();
@@ -423,17 +436,83 @@ void UBlueprintSubsystem::Tick(float DeltaTime)
 
 void UBlueprintSubsystem::DrawGhost(USimSubsystem& Bridge)
 {
+	RIM_FRAME_PART("blueprint ghost");
+	const UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+	FGhostKey Key;
+	Key.bArea = bSetting && !Pending.parts.empty();
+	Key.bPaste = IsPasting() && Orders->HasHoverCell();
+	if (!Key.bArea && !Key.bPaste)
+	{
+		return;
+	}
+	Key.Index = PasteIndex;
+	Key.Turns = PasteTurns;
+	Key.Parts = static_cast<int32>(Key.bArea ? Pending.parts.size() : PasteShape.parts.size());
+	Key.Origin = Bridge.GetWorldOrigin();
+	if (Key.bArea)
+	{
+		Key.Area = FIntVector4(PendingArea.minX, PendingArea.minY, PendingArea.sizeX, PendingArea.sizeY);
+	}
+	if (Key.bPaste)
+	{
+		const colony::CellPos Corner = PasteCorner(Orders->GetHoverCell());
+		Key.Corner = FIntVector(Corner.x, Corner.y, Corner.level);
+	}
+	GhostFrame = GFrameCounter;
+	// A premade building has over a thousand parts: asking the sim about each and drawing its outline every frame cost
+	// several ms (sneed 2026-12-25). The lines stand until the ghost moves; the sim is asked again a few times a second.
+	const double Now = FPlatformTime::Seconds();
+	if (bGhostUp && Key == GhostKey && Now < GhostUntil)
+	{
+		return;
+	}
+	if (!GhostLines)
+	{
+		GhostLines = NewObject<ULineBatchComponent>(this, NAME_None, RF_Transient);
+		GhostLines->bCalculateAccurateBounds = false;
+		GhostLines->RegisterComponentWithWorld(GetWorld());
+	}
+	GhostLines->Flush();
+	GhostKey = Key;
+	GhostUntil = Now + BpGhostSeconds;
+	bGhostUp = true;
+	++GhostBuilds;
+	BuildGhost(Bridge);
+}
+
+void UBlueprintSubsystem::ClearGhost()
+{
+	if (bGhostUp && GhostLines)
+	{
+		GhostLines->Flush();
+	}
+	bGhostUp = false;
+}
+
+void UBlueprintSubsystem::Deinitialize()
+{
+	if (GhostLines)
+	{
+		GhostLines->DestroyComponent();
+		GhostLines = nullptr;
+	}
+	bGhostUp = false;
+	Super::Deinitialize();
+}
+
+void UBlueprintSubsystem::BuildGhost(USimSubsystem& Bridge)
+{
 	const UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 	const colony::Sim& Sim = *Bridge.GetSim();
 	if (bSetting && !Pending.parts.empty())
 	{
 		// The kept area, and each thing in it lit up.
-		Orders->DrawCellRect(PendingArea, FColor(90, 170, 255), 3.0f);
+		Orders->AddCellRect(*GhostLines, PendingArea, FColor(90, 170, 255), 3.0f);
 		for (const colony::BlueprintPart& Part : Pending.parts)
 		{
 			const colony::CellRect Rect{Pending.capturedX + Part.x, Pending.capturedY + Part.y, Part.sizeX, Part.sizeY, PendingArea.level};
 			// Inside the area's own outline (on the same edge the two flickered: sneed 2026-12-08), things inside floors.
-			Orders->DrawCellRect(Rect, Part.floor ? FColor(70, 140, 220) : FColor(140, 200, 255), Part.floor ? 1.5f : 3.0f, Part.floor ? 6.0f : 12.0f);
+			Orders->AddCellRect(*GhostLines, Rect, Part.floor ? FColor(70, 140, 220) : FColor(140, 200, 255), Part.floor ? 1.5f : 3.0f, Part.floor ? 6.0f : 12.0f);
 		}
 	}
 	if (!IsPasting() || !Orders->HasHoverCell())
@@ -443,7 +522,7 @@ void UBlueprintSubsystem::DrawGhost(USimSubsystem& Bridge)
 	const colony::CellPos Corner = PasteCorner(Orders->GetHoverCell());
 	const colony::Construction& Construction = Sim.construction();
 	const colony::DefDatabase& Defs = Sim.defs();
-	Orders->DrawCellRect(colony::CellRect{Corner.x, Corner.y, PasteShape.sizeX, PasteShape.sizeY, Corner.level}, FColor(90, 170, 255), 2.0f);
+	Orders->AddCellRect(*GhostLines, colony::CellRect{Corner.x, Corner.y, PasteShape.sizeX, PasteShape.sizeY, Corner.level}, FColor(90, 170, 255), 2.0f);
 	for (const colony::BlueprintPart& Part : PasteShape.parts)
 	{
 		if (Part.level > 0)
@@ -462,7 +541,7 @@ void UBlueprintSubsystem::DrawGhost(USimSubsystem& Bridge)
 				: Thing.valid() && Construction.whyNotBlueprint(Thing, Stuff, At, Part.rot).empty();
 		}
 		const FColor Color = bTool ? FColor(150, 210, 255) : bOk ? (Part.floor ? FColor(60, 190, 110) : FColor(60, 230, 90)) : FColor(240, 60, 50);
-		Orders->DrawCellRect(colony::CellRect{At.x, At.y, Part.sizeX, Part.sizeY, At.level}, Color, Part.floor ? 1.5f : 3.5f, Part.floor ? 6.0f : 12.0f);
+		Orders->AddCellRect(*GhostLines, colony::CellRect{At.x, At.y, Part.sizeX, Part.sizeY, At.level}, Color, Part.floor ? 1.5f : 3.5f, Part.floor ? 6.0f : 12.0f);
 	}
 }
 

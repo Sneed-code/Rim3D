@@ -2,6 +2,7 @@
 
 #include "AircraftSubsystem.h"
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "ShipDraw.h"
@@ -590,6 +591,7 @@ void UStarshipSubsystem::OrbitKey(USimSubsystem& Source, const colony::AircraftV
 
 void UStarshipSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("starship");
 	Super::Tick(DeltaTime);
 	USimSubsystem* const Source = Bridge.Get();
 	if (!Source || !Source->GetSim())

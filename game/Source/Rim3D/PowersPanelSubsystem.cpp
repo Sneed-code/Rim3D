@@ -9,6 +9,7 @@
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "KeyBindings.h"
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
@@ -390,6 +391,7 @@ void UPowersPanelSubsystem::UpdateCursor(bool bWant)
 
 void UPowersPanelSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("powers panel");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim() || GPowersShowUi.GetValueOnGameThread() == 0)

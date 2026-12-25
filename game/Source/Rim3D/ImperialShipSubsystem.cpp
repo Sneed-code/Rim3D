@@ -1,6 +1,7 @@
 #include "ImperialShipSubsystem.h"
 
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "ShipDraw.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
@@ -894,6 +895,7 @@ void UImperialShipSubsystem::Step(double Seconds)
 
 void UImperialShipSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("imperial ship");
 	Super::Tick(DeltaTime);
 	if (!Stage)
 	{

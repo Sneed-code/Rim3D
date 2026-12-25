@@ -15,6 +15,7 @@
 #include "Serialization/JsonSerializer.h"
 
 #include "AnimalActor.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
@@ -632,6 +633,7 @@ void USimAnimalSubsystem::RemoveAll()
 
 void USimAnimalSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("animals");
 	USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	if (!Bridge || !Bridge->GetSim())
 	{

@@ -1,5 +1,6 @@
 #include "WeaponDrawSubsystem.h"
 
+#include "FrameCost.h"
 #include "GameClock.h"
 
 #include "FreeHandSubsystem.h"
@@ -843,6 +844,7 @@ void UWeaponDrawSubsystem::HoldPose(int32 Slot, float Height, FVector& OutLocati
 
 void UWeaponDrawSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("weapon draw");
 	RIM_CROWD_SCOPE(Weapons);
 	Super::Tick(DeltaTime);
 	FrameDelta = DeltaTime;

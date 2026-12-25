@@ -21,6 +21,7 @@
 #include "Sound/SoundAttenuation.h"
 
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "OverseerPawn.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -1604,6 +1605,7 @@ void USoundSubsystem::KeepLoop(const FString& CueName, uint64 Key, const FVector
 
 void USoundSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("sound");
 	Now += DeltaTime;
 	// The levels we took from Unreal's samples carry an ambient sound actor playing the Starter Content's music bed
 	// (/Game/Audio/Ambient/BackgroundMix: Starter_Music01 with wind and birds). sneed 2026-11-28: "remove all UE5 default

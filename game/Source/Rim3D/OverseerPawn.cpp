@@ -1,5 +1,6 @@
 #include "OverseerPawn.h"
 
+#include "FrameCost.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -91,6 +92,7 @@ void AOverseerPawn::StepLevel(int32 Delta)
 
 void AOverseerPawn::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("overseer camera");
 	Super::Tick(DeltaTime);
 
 	if (APlayerController* PC = GetPlayerController())

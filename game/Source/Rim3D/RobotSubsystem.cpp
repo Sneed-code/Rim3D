@@ -20,6 +20,7 @@
 #include "Serialization/JsonSerializer.h"
 
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
 
@@ -696,6 +697,7 @@ void URobotSubsystem::ClearAll()
 
 void URobotSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("robot");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	if (!Source || !Sim || GRobotEnable.GetValueOnGameThread() == 0)

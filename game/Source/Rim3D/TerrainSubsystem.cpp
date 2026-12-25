@@ -17,6 +17,7 @@
 #include "ProceduralMeshComponent.h"
 #include "StaticMeshAttributes.h"
 
+#include "FrameCost.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -2077,6 +2078,7 @@ void UTerrainSubsystem::RebuildAll()
 
 void UTerrainSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("terrain");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || GTerrainEnable.GetValueOnGameThread() == 0)

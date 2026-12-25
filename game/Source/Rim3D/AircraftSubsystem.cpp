@@ -1,4 +1,5 @@
 #include "AircraftSubsystem.h"
+#include "FrameCost.h"
 #include "LampShared.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -837,6 +838,7 @@ void UAircraftSubsystem::ClearAll()
 
 void UAircraftSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("aircraft");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	if (!Source || !Sim || GAircraftEnable.GetValueOnGameThread() == 0)

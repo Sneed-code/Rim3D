@@ -8,6 +8,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FrameCost.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -576,6 +577,7 @@ const ULevelsSubsystem::FFloorStyle* ULevelsSubsystem::StyleOf(uint32 DefValue)
 
 void ULevelsSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("levels");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || GLevelsEnable.GetValueOnGameThread() == 0)

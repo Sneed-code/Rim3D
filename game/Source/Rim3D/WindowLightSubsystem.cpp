@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "FrameCost.h"
 #include "LightView.h"
 #include "SimSubsystem.h"
 
@@ -67,6 +68,7 @@ void UWindowLightSubsystem::Teardown()
 
 void UWindowLightSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("window light");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim() || !GetWorld() || GWinLightsEnable.GetValueOnGameThread() == 0)

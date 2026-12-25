@@ -13,6 +13,7 @@
 #include "Modules/ModuleManager.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FrameCost.h"
 #include "LevelsSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
@@ -560,6 +561,7 @@ void UPitchedRoofSubsystem::ApplyVisibility(bool bForce)
 
 void UPitchedRoofSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("pitched roof");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || GPitchedRoofsEnable.GetValueOnGameThread() == 0 || !GetWorld())

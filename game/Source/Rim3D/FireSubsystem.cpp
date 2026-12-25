@@ -1,4 +1,5 @@
 #include "FireSubsystem.h"
+#include "FrameCost.h"
 #include "LampSubsystem.h"
 #include "WindSubsystem.h"
 
@@ -1202,6 +1203,7 @@ void UFireSubsystem::SyncGround()
 
 void UFireSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("fire");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim() || GFireEnable.GetValueOnGameThread() == 0)

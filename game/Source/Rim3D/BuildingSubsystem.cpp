@@ -16,6 +16,7 @@
 #include "LampShared.h"
 #include "LevelsSubsystem.h"
 #include "PropAnims.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
@@ -2930,6 +2931,7 @@ void UBuildingSubsystem::DrawBlueprintOutlines(const colony::Snapshot& Snapshot)
 
 void UBuildingSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("building");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || GBuildingsEnable.GetValueOnGameThread() == 0)

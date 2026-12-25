@@ -16,6 +16,7 @@
 
 #include "AnimalSubsystem.h"
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
@@ -287,6 +288,7 @@ void UAnimalIconSubsystem::Capture()
 
 void UAnimalIconSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("animal icon");
 	if (Posing >= 0)
 	{
 		// The pose set last frame has been drawn into the skin by now: take the picture.
