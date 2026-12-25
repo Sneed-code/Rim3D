@@ -84,3 +84,9 @@ then on for every test by `SmokeSwitches.json`. `bigbase` keeps real time: it me
 - Found in the pictures and logs: the towns were plain grey (their surface pictures, `tools/towns/sheets.py`, had never been sent: `{codex}/TN_Textures`, there now),
   a crash when the game closes after a fire, a black anteater (a model saved without lighting), cat ears and a tail on people without generated looks.
 - New checks: `control-at-start` in `check_lessons.py`, smoke names in `backlog.py` (version 10), surfaces a kit only names in `pack_files.py`, animals and doors without a model in `tools/tests/test_models_named.py`.
+
+## Third PC test, 12-25: 1 smoke failed (`animals`)
+
+- The dead doe again: the deer, doe and bear models are a centimetre long and their clips blow them up a hundred times, so the ragdoll's joints (made for the small
+  mesh) tear the body apart. Animals like that fall by their own death clip now. A carcass's parts are measured against its own size when it went limp, not against the
+  mesh's (which is 1 cm there, so the first guard never fired).
