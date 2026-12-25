@@ -47,6 +47,8 @@ Only Scales has been seen on a body; the other two are first guesses. `spread` i
 
 Lessons from the first one: lips must move as one piece inside and out, or they are pulled wide. Scales on lips and next to seams in the sheet stay
 tight. Slivers of triangles at seams must not count when the stretch is averaged. A closed mouth pocket needs its back wall opened.
+The underside of the jaw must hang under the thing (`UNDER` in `swallow.py`), or it folds up over it; tongue and teeth are let go once it has passed.
+The jaw shuts only when nothing of it is in the way of the thing any more.
 
 ## What it costs
 

@@ -112,6 +112,9 @@ for i in np.flatnonzero((HEAD > 0.5) & (np.abs(REST[:, 2] - 1.57) < 0.05) & (RES
     hit = [tree.ray_cast(Vector(REST[i] + normal[i] * 5e-4), Vector(q), 0.4)[0] is not None for q in ways]
     mouth[i] = float(EASE(0.80, 0.97, np.mean(hit)))
 INSIDE = mouth
+# The underside of the jaw and throat: it hangs under the thing, never folds up over it.
+UNDER = (1 - INSIDE) * EASE(0.1, -0.5, normal[:, 2]) * EASE(1.49, 1.515, REST[:, 2]) * np.maximum(JAW, EASE(1.560, 1.548, REST[:, 2])) * EASE(-0.075, -0.095, REST[:, 1])
+UNDER += INSIDE * EASE(-0.1, 0.5, normal[:, 2]) * JAW * 0.95           # and the mouth's floor with it
 # The scales of lips and face sit tight: only from 1 cm behind the lips do they begin to part.
 rim = REST[INSIDE > 0.3]
 BEHIND = np.array([np.sqrt(((rim - q) ** 2).sum(1).min()) for q in REST])
@@ -158,7 +161,7 @@ def knots_at(open_, pose):
 TEETH, TEETH_LOW = Z["teeth"].astype(float), (Z["teeth_low"] > 0.5) * 1.0
 TONGUE = Z["tongue"].astype(float)
 ONES = lambda p: np.ones(len(p))  # noqa: E731
-LIP = np.flatnonzero((JAW > 0.75) & (REST[:, 1] < -0.165))
+LIP = np.flatnonzero((JAW > 0.75) & (REST[:, 1] < -0.155))
 state = {"open": 0.0, "last": down_at(0)}
 
 
@@ -188,7 +191,7 @@ def frame(t, dt):
             mid = 0.5 * (low + high)
             low, high = (low, mid) if inside(mid) == 0 else (mid, high)
     want = max(high, least)
-    state["open"] = want if want > state["open"] else state["open"] + (want - state["open"]) * (1 - math.exp(-(dt or 1) / 0.12))
+    state["open"] = want if want > state["open"] else state["open"] + (want - state["open"]) * (1 - math.exp(-(dt or 1) / 0.18))
     o = state["open"]
     k = knots_at(o, pose)
     real = load.copy()
@@ -199,19 +202,28 @@ def frame(t, dt):
     lining = INSIDE > 0.5
     free = float(EASE(0.222, 0.240, s))          # the egg gone past, tongue and lining lie as they did
     p[lining], a = RULE.out_of(p[lining], real, k, 0.004 - 0.010 * free)
-    p[~lining], touched = RULE.out_of(p[~lining], real, k, 0.007)
-    te = posed(gape(TEETH, TEETH_LOW, o * GAPE, pose[3]), ONES(TEETH), 0 * TEETH_LOW, pose)
-    to = posed(gape(TONGUE, ONES(TONGUE), o * GAPE, pose[3]), ONES(TONGUE), 0 * ONES(TONGUE), pose)
-    # The tongue lies under the egg, never beside or over it.
     place, way = RULE.at(k, real[0])
     floor = np.cross(way, (1, 0, 0))
     floor *= -np.sign(floor[2])
-    along, low = (to - place) @ way, (to - place) @ floor
-    was = to
-    to = to + np.outer(np.maximum(0.9 * RADIUS - low, 0) * EASE(1.35, 1.0, np.abs(along) / HALF), floor)
+
+    def hung(q, share, ahead=1.35):
+        along, low, side = (q - place) @ way, (q - place) @ floor, (q - place)[:, 0]
+        deep = 0.9 * np.sqrt(np.maximum(RADIUS ** 2 - side ** 2, 0))
+        return q + np.outer(np.maximum(deep - low, 0) * EASE(ahead, 1.0, np.abs(along) / HALF) * share, floor)
+    p = hung(p, UNDER * (1 - float(EASE(0.222, 0.246, s))), 2.0)
+    p[~lining], touched = RULE.out_of(p[~lining], real, k, 0.007)
+    # Throat skin that a wide jaw folds up into the mouth is seen as the mouth's floor: found in the jaw's own space.
+    ends = posed(gape(np.array([[0, -0.10, 1.556], [0, -0.20, 1.556], [0, -0.10, 1.566]]), ONES(range(3)), o * GAPE, pose[3]), ONES(range(3)), 0 * ONES(range(3)), pose)
+    rise = (p - ends[0]) @ ((ends[2] - ends[0]) / 0.010)
+    ahead = (p - ends[0]) @ ((ends[1] - ends[0]) / 0.10)
+    flesh = np.maximum(INSIDE, (REST[:, 2] < 1.556) * (REST[:, 1] < -0.09) * EASE(0.034, 0.024, np.abs(p[:, 0])) * EASE(-0.004, 0.0, rise) * EASE(-0.01, 0.005, ahead) * float(EASE(0.4, 0.7, o)))
+    te = posed(gape(TEETH, TEETH_LOW, o * GAPE, pose[3]), ONES(TEETH), 0 * TEETH_LOW, pose)
+    to = posed(gape(TONGUE, ONES(TONGUE), o * GAPE, pose[3]), ONES(TONGUE), 0 * ONES(TONGUE), pose)
+    # The tongue lies under the egg, never beside or over it.
+    was, to = to, hung(to, 1.0)
     te, to = RULE.out_of(te, real, k, 0.0005 - 0.006 * free)[0], RULE.out_of(to, real, k, 0.001)[0]
     to = to + (was - to) * float(EASE(0.205, 0.222, s))
-    return dict(p=p, own=own, knots=k, load=real, open=o, pose=pose, teeth=te, tongue=to, touched=touched, tank=RULE.move(TOP, TOP_SOFT, k)[0])
+    return dict(p=p, flesh=flesh, own=own, knots=k, load=real, open=o, pose=pose, teeth=te, tongue=to, touched=touched, tank=RULE.move(TOP, TOP_SOFT, k)[0])
 
 
 # ---- the scene ----
@@ -334,7 +346,7 @@ def skin_material():
     off = n.sum("SQRT", n.sum("ADD", n.sum("MULTIPLY", mx, mx), n.sum("MULTIPLY", my, my)))
     on = n.sum("MULTIPLY", n.sum("LESS_THAN", off, 4.2 / SHEET), n.sum("GREATER_THAN", scale2, 0.1))
     rim = n.split(n.picture(MIDDLES, there), "ShaderNodeSeparateColor")[2]          # read smoothly: a clean edge
-    on = n.sum("MULTIPLY", on, n.ease(rim, 0.22, 0.36))
+    on = n.sum("MULTIPLY", on, n.ease(rim, 0.25, 0.40))
     colour = n.picture(f"{WORK}/gp/col.png", there, colour=True)
     height = n.picture(f"{WORK}/gp/hei.png", there)
     area = n.new("ShaderNodeAttribute", attribute_name="area").outputs[2]
@@ -582,7 +594,7 @@ cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
 scene.collection.objects.link(cam)
 scene.camera = cam
 cam.data.lens, cam.data.clip_start = 85, 0.02
-LOOKS = {"near": (-52, 0, 1.35, (0, -0.10, 1.515)), "far": (-52, 1, 3.0, (0, -0.05, 1.42)), "close": (-42, -4, 0.62, (-0.02, -0.075, 1.475)), "arm": (-60, 0, 0.7, (-0.16, -0.02, 1.36)), "side": (-80, 0, 0.6, (-0.05, -0.02, 1.50)), "mouth": (-40, -6, 0.75, (0, -0.16, 1.56)), "front": (-12, -2, 1.35, (0, -0.10, 1.515))}
+LOOKS = {"near": (-52, 0, 1.35, (0, -0.10, 1.515)), "far": (-52, 1, 3.0, (0, -0.05, 1.42)), "close": (-42, -4, 0.60, (-0.01, -0.085, 1.498)), "arm": (-60, 0, 0.7, (-0.16, -0.02, 1.36)), "side": (-80, 0, 0.6, (-0.05, -0.02, 1.50)), "mouth": (-40, -6, 0.75, (0, -0.16, 1.56)), "front": (-12, -2, 1.35, (0, -0.10, 1.515))}
 
 
 def look(name):
@@ -610,6 +622,7 @@ for i in range(0, min(int(LAST), int(END * FPS))):
         continue
     put(body, now["p"])
     row = loosen(now["p"])
+    body.data.attributes["mouth"].data.foreach_set("value", now["flesh"].astype("f4"))
     body.data.materials[0].node_tree.nodes["dark"].outputs[0].default_value = float(EASE(0.5, 0.9, now["open"]))
     put(tank, now["tank"])
     put(teeth, now["teeth"])
