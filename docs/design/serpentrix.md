@@ -13,10 +13,14 @@ wings ([harpies.md](harpies.md)) and flight ([flight.md](flight.md)). Any lineag
 Row 5 of `Kins` (`KinArt.h`), made like the lizard-kin (`KIN=snake python3 lizard.py <folder>` in `tools/kin`).
 
 - **Body shape is the pawn's own**: no `KinSnakeBody`. Scales go over it as skin, colours can change.
-- **Head**: the pawn's head points laid on a real python's head from a free scan (credit in `assets/manifest.json`), within 1.3 mm for half
-  of them, so faces and speech work. Heavy jaw, hooded brow, slit eye, long mouth full of teeth, forked tongue, thick neck.
-- **Scales**: about 65,000, each placed by rule. Small and raised on crown and snout, big plates on the jaw, long smooth ones in rows down
-  the back, broad ones over throat and belly. The python's own scan only shows on cheeks and jaw: on crown and snout it was smooth plates.
+- **Head**: the pawn's head points laid on a real python's head from a free scan (credit in `assets/manifest.json`), within 1.4 mm for half
+  of them, so faces and speech work. A long flat wedge with a low crown, wide jaws, a long mouth full of teeth, forked tongue, thick neck.
+- **Never to be taken for a lizard-kin** (sneed 2026-12-24: "more snake like head - so no frills ... including eyes"): no frill, crest, horn or hooded
+  brow; big flat head plates and one row of tall lip plates with heat pits; a dark band through the eye and a dark arrowhead on the crown.
+- **Eyes**: set further to the sides, wide round openings without painted lids, a needle-thin slit nearly as tall as the iris, and an iris of fine metal
+  grains instead of an animal's fibres (`iris()` in `eyes.py` and `MhKinEyeCode`, for any pupil taller than 0.77: change both).
+- **Scales**: about 65,000, each placed by rule. Long smooth ones in rows down the back, broad ones over throat and belly; on the head the python's
+  own plates from the scan, and rule-made ones where the scan is worn smooth.
 - **Skin**: `KinScales` 2 instead of 1 (duller than a lizard: 0.54 rough). Six colourings, all of real snakes.
 - **Clothes** lie down on the thicker neck (`settled` in `tools/makehuman/mh_kin.py`, for every scaled kin).
 
