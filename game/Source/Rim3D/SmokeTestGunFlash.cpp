@@ -10,7 +10,6 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 
-#include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/GunFlash.h"
 #include "ColonySim/Snapshot.h"
@@ -84,10 +83,9 @@ void USmokeTestSubsystem::BuildGunFlashPhases()
 		SetHour(0.5f);
 	}, 2.0f, 0.5f, [=]() {});
 
-	// Takes a colonist over and hands them the crash site's rifle.
+	// Takes the protagonist over: they come out of the crash with a bolt-action rifle in their hands.
 	AddPhase(TEXT("gunflash_rifle"), [=, this]()
 	{
-		USimSubsystem* B = Bridge();
 		State->Me = Prot()->FindProtagonist();
 		if (!Prot()->EnterDirectMode(State->Me))
 		{
@@ -95,21 +93,12 @@ void USmokeTestSubsystem::BuildGunFlashPhases()
 			return;
 		}
 		Prot()->GetBody()->SetFirstPerson(false);
-		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
-		{
-			if (View.category == colony::ThingCategory::Item && View.def.valid() && B->GetDefs()->get(View.def).defName() == "Gun_BoltActionRifle")
-			{
-				B->Submit(colony::EquipCommand{State->Me, View.id});
-				return;
-			}
-		}
-		Fail(TEXT("gunflash_rifle: the Crashlanded start has no bolt-action rifle"));
 	}, 1.0f, 1.0f, [=, this]()
 	{
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
 		if (!Me || !Me->weapon.valid())
 		{
-			Fail(TEXT("gunflash_rifle: the protagonist did not get the rifle"));
+			Fail(TEXT("gunflash_rifle: the protagonist has no gun in their hands"));
 		}
 	});
 	Phases.Last().Ready = [=]()
