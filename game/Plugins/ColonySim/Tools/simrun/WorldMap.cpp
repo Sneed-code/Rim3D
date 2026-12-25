@@ -186,11 +186,11 @@ int run(unsigned long long seed, int width, int height, const std::string& png, 
                 p[2] = static_cast<unsigned char>(static_cast<float>(p[2]) * 0.80f + static_cast<float>(c.b) * 0.20f);
             }
         }
-        const auto stroke = [&](colony::WorldRailPoint a, colony::WorldRailPoint b, float width, WorldRgb c) {
-            const int n = std::max(1, static_cast<int>(std::hypot(b.x - a.x, b.y - a.y) * per / std::max(0.5f, width * per * 0.25f)));
+        const auto stroke = [&](colony::WorldRailPoint a, colony::WorldRailPoint b, float wide, WorldRgb c) {
+            const int n = std::max(1, static_cast<int>(std::hypot(b.x - a.x, b.y - a.y) * per / std::max(0.5f, wide * per * 0.25f)));
             for (int i = 0; i <= n; ++i) {
                 const float k = static_cast<float>(i) / static_cast<float>(n);
-                blend((a.x + (b.x - a.x) * k) * per, (a.y + (b.y - a.y) * k) * per, width * per * 0.5f, c);
+                blend((a.x + (b.x - a.x) * k) * per, (a.y + (b.y - a.y) * k) * per, wide * per * 0.5f, c);
             }
         };
         for (const colony::WorldMapBorder& b : marks.borders) {
