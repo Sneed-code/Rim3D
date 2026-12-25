@@ -202,13 +202,28 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
     for (const Kind kind : {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost}) {
         Motion m;
         double moved = 0.0;
+        double slid[2] = {0.0, 0.0};
+        V3 was[2];
         for (int i = 0; i < 420; ++i) {
             const Pose& p = m.step(castCourse(kind, i / 60.0), kCastFrame);
             std::vector<Frame> bones = body.rest;
             rig.apply(p, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, bones);
-            for (const char* name : {"foot_l", "foot_r", "ball_l", "ball_r"}) {
-                const size_t b = static_cast<size_t>(body.find(name));
-                CHECK(length(sub(bones[b].at, body.rest[b].at)) < 0.005);
+            if (kind != Kind::Frost) {
+                for (const char* name : {"foot_l", "foot_r", "ball_l", "ball_r"}) {
+                    const size_t b = static_cast<size_t>(body.find(name));
+                    CHECK(length(sub(bones[b].at, body.rest[b].at)) < 0.005);
+                }
+            } else {
+                // Put behind with the whole body, a foot steps out: over the ground, never along it, and never into it.
+                for (const int side : {0, 1}) {
+                    const size_t b = static_cast<size_t>(body.find(side == 0 ? "ball_l" : "ball_r"));
+                    const V3 off = sub(bones[b].at, body.rest[b].at);
+                    CHECK(off.z > -0.005);
+                    if (std::max(off.z, was[side].z) < 0.01) {
+                        slid[side] += std::hypot(off.x - was[side].x, off.y - was[side].y);
+                    }
+                    was[side] = off;
+                }
             }
             const size_t head = static_cast<size_t>(body.find("head"));
             moved = std::max(moved, length(sub(bones[head].at, body.rest[head].at)));
@@ -216,11 +231,48 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
                 CHECK(std::abs(rig.armLength(bones, side) - rig.armLength(body.rest, side)) < 1.0e-6);  // no arm grows
             }
         }
+        CHECK(slid[0] < 0.03);
+        CHECK(slid[1] < 0.03);
         CHECK(moved > 0.04);  // the whole body is in it
         CHECK(m.over());
         std::vector<Frame> bones = body.rest;
         rig.apply(m.pose(), {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, bones);
         CHECK(length(sub(bones[static_cast<size_t>(body.find("hand_r"))].at, body.rest[static_cast<size_t>(body.find("hand_r"))].at)) < 0.002);
+    }
+}
+
+TEST_CASE("casting: cold is pushed out with the whole body, standing and running") {
+    const CastBody body;
+    Rig rig;
+    CHECK(rig.build(body.names, body.parent, body.rest));
+    const auto at = [&](const std::vector<Frame>& bones, const char* name) { return bones[static_cast<size_t>(body.find(name))].at; };
+    for (const float speed : {0.0f, 4.2f}) {
+        Motion m;
+        double hips = 0.0, chest = 0.0, back = 0.0, step = 0.0, hand[2] = {0.0, 0.0};
+        for (int i = 0; i < 300; ++i) {
+            Input in = castCourse(Kind::Frost, i / 60.0);
+            in.speed = speed;
+            const Pose& p = m.step(in, kCastFrame);
+            std::vector<Frame> bones = body.rest;
+            rig.apply(p, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, bones);
+            const auto ahead = [&](const char* name) { return sub(at(bones, name), at(body.rest, name)).x; };
+            back = std::min(back, ahead("spine_03"));
+            hips = std::max(hips, ahead("pelvis"));
+            chest = std::max(chest, ahead("spine_03"));
+            step = std::max(step, ahead("foot_l"));
+            hand[0] = std::max(hand[0], sub(at(bones, "hand_l"), at(bones, "pelvis")).x);
+            hand[1] = std::max(hand[1], sub(at(bones, "hand_r"), at(bones, "pelvis")).x);
+            if (speed > 1.0f) {  // the legs run on as they were
+                CHECK(length(sub(at(bones, "foot_l"), at(body.rest, "foot_l"))) < 0.005);
+                CHECK(length(sub(at(bones, "foot_r"), at(body.rest, "foot_r"))) < 0.005);
+            }
+        }
+        CHECK(back < -0.02);  // drawn back first
+        CHECK(hips > (speed > 1.0f ? 0.05 : 0.20));
+        CHECK(chest > hips + 0.08);
+        CHECK(hand[0] > 0.45);
+        CHECK(hand[1] > 0.45);
+        CHECK((speed > 1.0f ? step < 0.005 : step > 0.25));
     }
 }
 

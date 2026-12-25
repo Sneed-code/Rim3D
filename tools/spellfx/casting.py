@@ -93,10 +93,12 @@ def one(a):
     # what the casting adds, seen from the hips: the most any joint is thrown about from one frame to the next (m/s2)
     add=(X1-X1[:,[I['pelvis']]])-(X0-X0[:,[I['pelvis']]]); mine=[I[x] for x in('spine_03','head','lowerarm_l','lowerarm_r','hand_l','hand_r','calf_l','calf_r')]
     step=np.linalg.norm(np.diff(X1-X0,axis=0),axis=2)[:,mine]; jerk=np.linalg.norm(np.diff(add,2,axis=0),axis=2)[:,mine]
-    deep=[]; 
+    # a foot may step, off the ground; what it moves on the ground is sliding
+    U=(X1-X0)[:,feet[2:]]; slid=float((np.linalg.norm(np.diff(U[...,:2],axis=0),axis=2)*(np.maximum(U[1:,:,2],U[:-1,:,2])<.01)).sum(0).max()) if way=='stand' else float(np.linalg.norm(U,axis=2).max())
+    deep=[]
     for P0,P,_,_,s in R: deep.append((s.clip(P)[0],s.clip(P0)[0]))
     deep=np.array(deep); more=np.maximum(0,deep[:,0]-np.maximum(deep[:,1],0)); w=np.unravel_index(jerk.argmax(),jerk.shape)
-    return dict(run=f'{name} {way} {k}'+('' if stop is None else f' broken off at {stop}'),feet=float(np.linalg.norm((X1-X0)[:,feet],axis=2).max()),step=float(step.max()),jerk=float(jerk.max()),where=f"{BONES[mine[w[1]]]} at {w[0]/60:.2f}",end=float(np.linalg.norm(X1[-1]-X0[-1],axis=1).max()),deep=float(deep[:,0].max()),often=float((more>.02).mean()))
+    return dict(run=f'{name} {way} {k}'+('' if stop is None else f' broken off at {stop}'),feet=max(slid,float(-(X1-X0)[:,feet,2].min())),step=float(step.max()),jerk=float(jerk.max()),where=f"{BONES[mine[w[1]]]} at {w[0]/60:.2f}",end=float(np.linalg.norm(X1[-1]-X0[-1],axis=1).max()),deep=float(deep[:,0].max()),often=float((more>.02).mean()))
 MOST=dict(feet=.03,step=.24,jerk=.06,end=.01)  # metres; at 60 frames a second a thrown hand itself does 0.2 a frame
 def check(names):
     from multiprocessing import Pool

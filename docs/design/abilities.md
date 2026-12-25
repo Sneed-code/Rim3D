@@ -133,7 +133,7 @@ system does it for every spell there is or will be: `ColonySim/CastMotion.h`, pl
 |---|---|
 | Fireball | The right hand holds it up on the open palm; the left strokes round it like tending a hearth, quicker as it takes. Shoulders, hips and face go with each stroke. Wound up and thrown with the whole back |
 | Thunderbolt | One hand strains slowly up from the hip in three heaves as if the sky hung on it, then tears it down like a chain as it strikes |
-| Cone of cold | Drawn in small with both hands at the chest, one breath, then both arms and the whole back drive it out, braced against its push |
+| Cone of cold | The whole body shoves it out (sneed 2026-12-25): coiled back over the rear leg with both hands at the chest, then the left foot steps out, the rear leg drives up onto its toes, hips, back, shoulders and both arms go forward behind the blast, and it kicks back into them. Running, there is no step: hips, back, shoulders and arms go into it over the stride |
 | Telekinesis | The hand is on what it holds, the shoulder goes after it, the body leans against the weight and goes with its swing; both hands over 110 kg |
 
 - `Motion` turns the spell's own numbers (how far it is, thrown or not, where it is aimed) into where hands and trunk want to be. All of it follows on springs that can't
@@ -141,6 +141,8 @@ system does it for every spell there is or will be: `ColonySim/CastMotion.h`, pl
 - `Rig` lays that over the animation: hips, back, neck and head share it, the feet stay where the animation has them, the arms are solved last. Any body with a trunk, arms and legs.
 - In the game: whoever draws an ability calls `USpellSubsystem::CastWith(caster, input)` each frame while it is cast and simply stops calling at the end.
   It runs on the sim's time and is laid on by `FPawnCastNode`, after the hands' other goals and before the no-clipping rule.
+- Standing, a foot may step, off the ground and at a set time (`Motion::stepOut`), never slide. Walking and running, the feet are the clip's.
+- The bent air of telekinesis hangs on the grip, not on the motion: it is drawn whatever the caster does. Only what lies behind it is bent, so the thing held stays sharp.
 - A new spell: add a `Kind` and one function that says where the hands and trunk go. Then `python3 tools/spellfx/casting.py check` (every spell, standing, walking and running, seven bodies,
   broken off at several moments: feet, clipping, jerks, what is left at the end) and `Tests/CastMotionTests.cpp`.
 

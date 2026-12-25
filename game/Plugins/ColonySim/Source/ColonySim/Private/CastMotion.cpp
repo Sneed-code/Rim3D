@@ -68,13 +68,13 @@ constexpr double kYank = 0.93;       // how near the lightning is when the pull 
 constexpr double kFireAfter = 0.30;  // seconds the arm follows what it threw,
 constexpr double kStormAfter = 0.34; // stays down after the pull,
 constexpr double kMindAfter = 0.28;  // stays out after the throw,
-constexpr double kFrostAfter = 0.26; // and both after the blast
+constexpr double kFrostAfter = 0.34; // and the whole body leans on after the blast
 
 }  // namespace
 
 bool Pose::any() const {
     return arm[0].weight > 0.001f || arm[1].weight > 0.001f || std::abs(bend) + std::abs(twist) + std::abs(lean) + std::abs(raise[0]) + std::abs(raise[1]) > 0.02f || heed > 0.001f ||
-           sink > 0.0004f;
+           sink > 0.0004f || std::abs(push) + std::abs(step) + lift > 0.0004f || std::abs(heel) + std::abs(reach) > 0.02f;
 }
 
 V3 Motion::noise(double pace, int which) const { return {sway(clock_ * pace, which), sway(clock_ * pace, which + 5), sway(clock_ * pace, which + 11)}; }
@@ -102,9 +102,10 @@ void Motion::aimArm(int side, const V3& hand, const V3& palm, const V3& fingers,
 }
 
 void Motion::trunk(double bend, double twist, double lean, double nod, double look, double raiseL, double raiseR, double sink, double rate) {
-    const double to[Count - Bend] = {bend, twist, lean, nod, look, 0.85, raiseL, raiseR, sink};
+    const double to[Push - Bend] = {bend, twist, lean, nod, look, 0.85, raiseL, raiseR, sink};
     const bool fresh = s_[Heed].at < 0.002 && s_[Heed].to <= 0.0;
-    for (int i = Bend; i < Count; ++i) {
+    drive(0.0, 0.0, 0.0, std::min(rate, 9.0));  // only what asks for it after this
+    for (int i = Bend; i < Push; ++i) {
         s_[i].to = to[i - Bend];
         s_[i].rate = i == Nod || i == Look ? rate * 0.8 : i == Heed ? 5.0 : rate;
         if (fresh && (i == Nod || i == Look)) {
@@ -112,6 +113,52 @@ void Motion::trunk(double bend, double twist, double lean, double nod, double lo
             s_[i].speed = 0.0;
             s_[i].led = to[i - Bend];
         }
+    }
+}
+
+// The legs and hips behind it: the hips go ahead of the feet, the left foot steps out under them, the right leg drives from its toes,
+// and the shoulders go after the hands.
+void Motion::drive(double push, double heel, double reach, double rate) {
+    const double to[Count - Push] = {push, heel, reach};
+    for (int i = Push; i < Count; ++i) {
+        s_[i].to = to[i - Push];
+        s_[i].rate = rate;
+    }
+}
+
+void Motion::Glide::toward(double to, double left, double dt) {
+    if (left <= dt * 1.5) {
+        *this = Glide{to, 0.0, 0.0};
+        return;
+    }
+    const double jerk = 60.0 * (to - at) / (left * left * left) - 36.0 * speed / (left * left) - 9.0 * force / left;
+    at += speed * dt + 0.5 * force * dt * dt + jerk * dt * dt * dt / 6.0;
+    speed += force * dt + 0.5 * jerk * dt * dt;
+    force += jerk * dt;
+}
+
+void Motion::stepOut(double to, double seconds) {
+    if (std::abs(to - stepTo_) > 0.04) {
+        stepTo_ = to;
+        stepLong_ = stepLeft_ = seconds;
+    }
+}
+
+void Motion::walkStep(double dt) {
+    if (stepLeft_ <= 0.0) {
+        return;
+    }
+    ahead_.toward(stepTo_, stepLeft_, dt);
+    const double rises = stepLeft_ - 0.5 * stepLong_;
+    if (rises > dt * 2.0) {
+        lift_.toward(0.11, rises, dt);
+    } else {
+        lift_.toward(0.0, stepLeft_, dt);
+    }
+    stepLeft_ -= dt;
+    if (stepLeft_ <= 0.0) {
+        ahead_ = Glide{stepTo_, 0.0, 0.0};
+        lift_ = Glide{};
     }
 }
 
@@ -123,6 +170,7 @@ void Motion::rest(double rate) {
         s_[side * PerArm + Curl].to = 8.0;
     }
     trunk(0, 0, 0, s_[Nod].at, s_[Look].at, 0, 0, 0, rate * 0.85);
+    stepOut(0.0, 0.34);
     s_[Heed].to = 0.0;
     s_[Heed].rate = rate * 0.7;
 }
@@ -243,11 +291,15 @@ void Motion::mind(const Input& in) {
           lead == 1 || in.both ? 5.0 + 6.0 * heavy + 1.5 * breath : 1.0, (0.018 + 0.050 * heavy + 0.006 * breath) * calm * firm, mix(8.0, 5.5, heavy));
 }
 
-// The cold: both hands draw it in to the chest, the whole body sinks and winds back round it, then everything goes into one thrust and
-// has to hold against what comes out.
+// The cold: both hands draw it in to the chest and the whole body coils back over the right leg; then all of it goes into one push, from
+// the back foot through hips, back and shoulders to the palms, and leans on against what comes out (sneed 2026-12-25). Whoever stands
+// steps out into it; whoever walks or runs has their stride for that, and the rest is the same.
 void Motion::frost(const Input& in) {
     const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
     const double calm = 1.0 - 0.45 * run;
+    const double still = 1.0 - part(in.speed, 0.15, 0.7);
+    // The foot leaves before the push and lands with it.
+    stepOut(still > 0.5 && (in.swing >= 0.0f || !in.on || in.power > 0.55f) ? 0.52 : 0.0, 0.29);
     const V3 way = normal(in.way);
     const double turned = yawOf(way);
     const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
@@ -261,21 +313,25 @@ void Motion::frost(const Input& in) {
             const V3 palm = mix({0.15, -own * 1.0, 0.0}, {0.80, -own * 0.55, 0.10}, back);
             aimArm(arm, add(hand, shake), palm, {0.35, -own * 0.10, 0.9}, {-0.35, own * 0.85, -0.45}, part(for_, 0.0, 0.22), 26.0 - 14.0 * back, 13.0);
         }
-        trunk(4.0 - 13.0 * back, 0.35 * turned + 7.0 * back, 0.0, -0.7 * raised, 0.7 * turned, 6.0 * back, 9.0 * back, (0.030 + 0.030 * back) * calm, 11.0);
+        const double off = part(in.power, 0.55, 0.95);
+        trunk(3.0 - 13.0 * back, 0.35 * turned + 12.0 * back, 0.0, -0.7 * raised, 0.7 * turned, 6.0 * back, 9.0 * back, (0.035 + 0.060 * back) * calm, 11.0);
+        drive(-0.085 * back * calm + 0.13 * off * still, 0.0, -10.0 * back, 12.0);
         return;
     }
     const double held = in.on ? 1.0 : 1.0 - part(since_, 0.08, kFrostAfter);
     V3 out = normal(add(way, {std::max(0.0, 0.30 - way.x), 0.0, 0.0}));
     // It pushes back as hard as it blows: it drives the arms in and the trunk back, then they lean into it again, and tremble.
     const double gone = in.on ? static_cast<double>(in.swing) : 1.0;
-    const double kick = part(gone, 0.10, 0.28) * (1.0 - part(gone, 0.40, 1.0));
+    const double kick = part(gone, 0.22, 0.42) * (1.0 - part(gone, 0.50, 1.0));
     const V3 shake = mul(noise(31.0, 2), 0.020 * held);
     for (int arm = 0; arm < 2; ++arm) {
         const double own = arm == 1 ? 1.0 : -1.0;
         const V3 fingers = normal(add(V3{0.0, own * 0.22, 1.0}, mul(way, 0.30 - way.z)));
-        aimArm(arm, add(add(mul(out, mix(0.84, 0.92, held) - 0.24 * kick), {0.0, -own * 0.17, 0.07 * kick}), shake), way, fingers, {-0.05, own * 0.85, -0.55}, 1.0, 5.0, 30.0);
+        aimArm(arm, add(add(mul(out, mix(0.84, 0.95, held) - 0.17 * kick), {0.0, -own * 0.17, 0.07 * kick}), shake), way, fingers, {-0.05, own * 0.85, -0.55}, 1.0, 5.0, 30.0);
     }
-    trunk(16.0 - 20.0 * kick + 2.2 * sway(clock_ * 23.0, 4) * held, 0.35 * turned - 3.0 - 5.0 * kick, 0.0, -0.7 * raised, 0.7 * turned, 3.0, 3.0, (0.050 + 0.025 * kick) * calm, 17.0);
+    trunk((mix(29.0, 24.0, still) - 13.0 * kick) * mix(0.55, 1.0, held) + 2.2 * sway(clock_ * 23.0, 4) * held, 0.35 * turned - 4.0 - 4.0 * kick, 0.0, -0.7 * raised, 0.7 * turned, 3.0, 3.0,
+          (mix(0.070, 0.030, still) + 0.030 * kick) * calm, 20.0);
+    drive((mix(0.17, 0.40, still) - 0.08 * kick) * mix(0.4, 1.0, held), 34.0 * still * held, 20.0 - 14.0 * kick, 18.0);
 }
 
 const Pose& Motion::step(const Input& in, float seconds) {
@@ -309,6 +365,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
         } else {
             rest(5.2);
         }
+        walkStep(dt);
         for (Spring& s : s_) {
             // Without overshoot, and exact for any step, so it can't ring or blow up.
             s.led += (s.to - s.led) * (1.0 - std::exp(-s.rate * 1.3 * dt));
@@ -337,6 +394,11 @@ const Pose& Motion::step(const Input& in, float seconds) {
         pose_.look = static_cast<float>(s_[Look].at);
         pose_.heed = static_cast<float>(std::clamp(s_[Heed].at, 0.0, 1.0));
         pose_.sink = static_cast<float>(std::max(0.0, s_[Sink].at));
+        pose_.push = static_cast<float>(s_[Push].at);
+        pose_.step = static_cast<float>(ahead_.at);
+        pose_.lift = static_cast<float>(std::max(0.0, lift_.at));
+        pose_.heel = static_cast<float>(std::max(0.0, s_[Heel].at));
+        pose_.reach = static_cast<float>(s_[Reach].at);
         const V3 palm = normal(pose_.arm[1].palm);
         pose_.orb = add(pose_.arm[1].hand, add(mul(normal(pose_.arm[1].fingers), 0.13), mul(palm, 0.08 + 0.95 * static_cast<double>(last_.ball))));
     }
@@ -391,6 +453,7 @@ bool Rig::build(const std::vector<std::string>& names, const std::vector<int>& p
         thigh_[side] = find("thigh" + end);
         calf_[side] = find("calf" + end);
         foot_[side] = find("foot" + end);
+        ball_[side] = find("ball" + end);
         all = all && upper_[side] >= 0 && lower_[side] >= 0 && hand_[side] >= 0 && thigh_[side] >= 0 && calf_[side] >= 0 && foot_[side] >= 0;
         finger_[side].clear();
         for (const char* finger : {"index_0", "middle_0", "ring_0", "pinky_0"}) {
@@ -486,14 +549,30 @@ void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up
     const V3 forward = normal(cross(up, ahead));
     const V3 round = normal(cross(ahead, right));
     const V3 aside = normal(cross(up, right));
-    const V3 foot[2] = {at(foot_[0]), at(foot_[1])};
-    const Frame sole[2] = {bones[static_cast<size_t>(foot_[0])], bones[static_cast<size_t>(foot_[1])]};
+    V3 foot[2] = {at(foot_[0]), at(foot_[1])};
+    Frame sole[2] = {bones[static_cast<size_t>(foot_[0])], bones[static_cast<size_t>(foot_[1])]};
+    const V3 stood[2] = {sub(foot[0], at(thigh_[0])), sub(foot[1], at(thigh_[1]))};
     double leg = 0.0;
     for (int side = 0; side < 2; ++side) {
         leg += 0.5 * (length(sub(at(calf_[side]), at(thigh_[side]))) + length(sub(foot[side], at(calf_[side]))));
     }
+    foot[0] = add(foot[0], add(mul(ahead, pose.step * leg), mul(up, pose.lift * leg)));
+    // The right heel comes up over its toes, which stay down.
+    const bool heeled = pose.heel > 0.01f && ball_[1] >= 0;
+    const std::vector<int>& toes = below_[static_cast<size_t>(heeled ? ball_[1] : foot_[1])];
+    std::vector<Frame> down;
+    if (heeled) {
+        for (const int i : toes) {
+            down.push_back(bones[static_cast<size_t>(i)]);
+        }
+        const V3 ball = at(ball_[1]);
+        foot[1] = add(ball, arm::rotate(sub(foot[1], ball), forward, pose.heel));
+        sole[1].x = arm::rotate(sole[1].x, forward, pose.heel);
+        sole[1].y = arm::rotate(sole[1].y, forward, pose.heel);
+        sole[1].z = arm::rotate(sole[1].z, forward, pose.heel);
+    }
     // The hips give, and go back as the chest goes forward, so that the weight stays over the feet.
-    move(bones, pelvis_, add(mul(up, -pose.sink * leg), add(mul(ahead, -0.0032 * pose.bend * leg), mul(right, -0.0026 * pose.lean * leg))));
+    move(bones, pelvis_, add(mul(up, -pose.sink * leg), add(mul(ahead, (pose.push - 0.0032 * pose.bend) * leg), mul(right, -0.0026 * pose.lean * leg))));
     const auto trunk = [&](int bone, double share, double turns) {
         turn(bones, bone, round, turns * pose.twist);
         turn(bones, bone, forward, share * pose.bend);
@@ -509,6 +588,7 @@ void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up
     for (int side = 0; side < 2; ++side) {
         if (clavicle_[side] >= 0) {
             turn(bones, clavicle_[side], aside, side == 0 ? pose.raise[side] : -pose.raise[side]);
+            turn(bones, clavicle_[side], round, side == 0 ? pose.reach : -pose.reach);
         }
     }
     // The face stays on what matters: the neck and head take most of the trunk's lean back, and look where they are told.
@@ -532,7 +612,18 @@ void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up
             turn(bones, bone, now, std::clamp(std::atan2(dot(cross(crown, level), now), dot(crown, level)) * kDegrees, -40.0, 40.0) * share * 0.8);
         }
     }
-    // The feet stay where the animation has them; the knees make up for it, on the side they were.
+    // No leg is longer than it is: the hips come down as far as the wider stance asks, never lower for a leg that was stretched anyway.
+    if (std::abs(pose.push) + std::abs(pose.step) + pose.lift > 0.0004f) {
+        double drop = 0.0;
+        for (int side = 0; side < 2; ++side) {
+            const double most = std::max(length(stood[side]), 0.985 * (length(sub(at(calf_[side]), at(thigh_[side]))) + length(sub(at(foot_[side]), at(calf_[side])))));
+            const V3 off = sub(foot[side], at(thigh_[side]));
+            const double tall = -dot(off, up), flat = std::sqrt(std::max(0.0, dot(off, off) - tall * tall));
+            drop = std::max(drop, tall - std::sqrt(std::max(0.0, most * most - flat * flat)));
+        }
+        move(bones, pelvis_, mul(up, -std::min(drop, 0.25 * leg)));
+    }
+    // The feet stay where the animation has them (or step); the knees make up for it, on the side they were.
     for (int side = 0; side < 2; ++side) {
         const V3 hip = at(thigh_[side]), knee = at(calf_[side]), was = at(foot_[side]);
         const double a = length(sub(knee, hip)), b = length(sub(was, knee));
@@ -547,6 +638,9 @@ void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up
             Frame& f = bones[static_cast<size_t>(i)];
             const Frame own{inside(now, sub(f.at, now.at)), inside(now, f.x), inside(now, f.y), inside(now, f.z)};
             f = Frame{add(now.at, turned(sole[side], own.at)), turned(sole[side], own.x), turned(sole[side], own.y), turned(sole[side], own.z)};
+        }
+        for (size_t i = 0; side == 1 && i < down.size(); ++i) {
+            bones[static_cast<size_t>(toes[i])] = down[i];
         }
     }
     // The arms, from where the shoulders are now.

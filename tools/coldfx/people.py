@@ -10,7 +10,7 @@ from pose import *
 from cast import who
 from casting import play
 OUT, SECONDS, BLAST = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 6., float(sys.argv[3]) if len(sys.argv) > 3 else .625
-FPS = 24; AT = (.0, 4.15); FAR = 1.15; HIT = .14; TOOK = .47; BROKEN = float(os.environ.get('BREAK', '2.8'))
+FPS = 24; AT = (.0, float(os.environ.get('AWAY', '4.15'))); FAR = 1.15; HIT = float(os.environ.get('HIT', '.14')); TOOK = .47; BROKEN = float(os.environ.get('BREAK', '2.8'))
 ease = lambda u: (lambda x: x * x * (3 - 2 * x))(max(0., min(1., u)))
 
 

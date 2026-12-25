@@ -4,6 +4,7 @@
 //   cone <scene.txt> <out folder> [seconds] [fps]
 // Scene, one thing a line, metres:
 //   blast x y z dx dy dz | box x0 y0 z0 x1 y1 z1 | body x y z0 z1 radius <skin file> | thing x0 y0 z0 x1 y1 z1 (a box with ice of its own)
+//   go x y z: whoever casts runs on, and their hands with them, m/s
 //   shove metres t0 seconds: the wind drives the bodies on along y, from t0 on (skin files: where that leaves them)
 //   loose <mesh file> kg t vx vy vz: a light thing the wind takes at t (4-byte counts, places, triangles; where it stands)
 //   blow t x y z dx dy dz speed: breaks the ice of the body or thing it is nearest to
@@ -68,7 +69,8 @@ int main(int argc, char** argv) {
     const float seconds = argc > 3 ? std::strtof(argv[3], nullptr) : 4.5f, fps = argc > 4 ? std::strtof(argv[4], nullptr) : 24.0f;
     std::vector<Box> boxes;
     std::vector<Frozen> things;
-    cold::Vec mouth, way;
+    cold::Vec mouth, way, go;
+    const auto handsAt = [&](float t) { t = std::min(t, 0.45f); return cold::Vec{mouth.x + go.x * t, mouth.y + go.y * t, mouth.z + go.z * t}; };
     float blow[8] = {-1};
     float shove[3] = {0, 0, 1};
     struct Light { std::string file; float kg = 1, t = 0; loose::V3 v; loose::Id id{}; bool gone = false; };
@@ -80,6 +82,7 @@ int main(int argc, char** argv) {
         std::string w;
         s >> w;
         if (w == "blast") s >> mouth.x >> mouth.y >> mouth.z >> way.x >> way.y >> way.z;
+        if (w == "go") s >> go.x >> go.y >> go.z;
         if (w == "blow") for (float& v : blow) s >> v;
         if (w == "shove") for (float& v : shove) s >> v;
         if (w == "loose") { Light l; s >> l.file >> l.kg >> l.t >> l.v.x >> l.v.y >> l.v.z; lights.push_back(l); }
@@ -158,7 +161,7 @@ int main(int argc, char** argv) {
     for (float t = 0; !stream.over() && t < 4; t += 1.0f / 30.0f, ++steps) {
         clock = t;
         std::vector<cold::Strike> strikes;
-        stream.step(1.0f / 30.0f, mouth, true, meets, strikes, [](const cold::Parcel&, const cold::Vec&) {});
+        stream.step(1.0f / 30.0f, handsAt(t), true, meets, strikes, [](const cold::Parcel&, const cold::Vec&) {});
         for (const cold::Strike& s : strikes) {
             ice::Hit h{{s.at.x, s.at.y, s.at.z}, {s.way.x, s.way.y, s.way.z}, s.cold, t};
             const int i = s.thing == kNoEntity ? -1 : int(s.thing);
@@ -231,7 +234,7 @@ int main(int argc, char** argv) {
     for (int frame = 0; float(frame) / fps < seconds; ++frame) {
         for (int k = 0; k < sub; ++k) {
             const float dt = 1.0f / fps / float(sub), t = float(frame) / fps + float(k) * dt;
-            if (t < 0.45f) { const int n = int(720.0f * (t + dt)) - int(720.0f * t); frostbits::Blow(bits, mouth.x, mouth.y, mouth.z, way.x, way.y, way.z, 0.55f, 46.0f, n, luck); }
+            if (t < 0.45f) { const int n = int(720.0f * (t + dt)) - int(720.0f * t); const cold::Vec from = handsAt(t); frostbits::Blow(bits, from.x, from.y, from.z, way.x, way.y, way.z, 0.55f, 46.0f, n, luck); }
             if (blow[0] > 0 && t >= blow[0] && broken < 0) {
                 float best = 1e9f;
                 for (size_t i = 0; i < things.size(); ++i) { const Box& b = things[i].box; const float d = boxDistance(b, {blow[1], blow[2], blow[3]}); if (d < best) { best = d; broken = int(i); } }
@@ -255,8 +258,8 @@ int main(int argc, char** argv) {
                     const Box& b = things[size_t(broken)].box;
                     float ox = c.middle.x - (b.lo[0] + b.hi[0]) / 2, oy = c.middle.y - (b.lo[1] + b.hi[1]) / 2; const float ol = std::sqrt(ox * ox + oy * oy) + 0.05f;
                     const float dx = c.middle.x - blow[1], dy = c.middle.y - blow[2], dz = c.middle.z - blow[3], near = 1.0f / (1.0f + 3.0f * (dx * dx + dy * dy + dz * dz));
-                    const float go = blow[7];
-                    const loose::V3 v{ox / ol * (0.7f + 1.6f * near) + blow[4] * go * near * luck.Between(0.6f, 1.2f), oy / ol * (0.7f + 1.6f * near) + blow[5] * go * near * luck.Between(0.6f, 1.2f), luck.Between(0.0f, 1.8f) * near + 0.2f + blow[6] * go * near};
+                    const float force = blow[7];
+                    const loose::V3 v{ox / ol * (0.7f + 1.6f * near) + blow[4] * force * near * luck.Between(0.6f, 1.2f), oy / ol * (0.7f + 1.6f * near) + blow[5] * force * near * luck.Between(0.6f, 1.2f), luck.Between(0.0f, 1.8f) * near + 0.2f + blow[6] * force * near};
                     loosened.fling(id, v, {luck.Between(-5, 5) * (0.3f + near), luck.Between(-5, 5) * (0.3f + near), luck.Between(-5, 5) * (0.3f + near)});
                     frostbits::Burst(bits, c.middle.x, c.middle.y, c.middle.z, blow[4] * 0.6f, blow[5] * 0.6f, 0.1f, 1.5f + 5.0f * near, 7, luck);
                 }
