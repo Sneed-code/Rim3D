@@ -25,7 +25,8 @@ namespace {
 constexpr const char* kTownSiteKindNames[] = {"Seat",     "Housing",  "Barracks", "Mess",        "Clinic",
                                               "Storage",  "ColdStore", "Workshop", "Lab",        "Refinery",
                                               "Power",    "Barn",     "Hydroponics", "Trade",    "Gate",
-                                              "Tower",    "Recreation", "Field",   "Square",     "Yard",     "Shed"};
+                                              "Tower",    "Recreation", "Field",   "Square",     "Yard",     "Shed",
+                                              "Landing"};
 static_assert(sizeof(kTownSiteKindNames) / sizeof(kTownSiteKindNames[0]) == static_cast<size_t>(TownSiteKind::Count),
               "a name for every site kind");
 constexpr const char* kTownRoleNames[] = {"Leader", "Trader", "Guard", "Doctor", "Cook", "Farmer", "Crafter", "Hauler"};
@@ -82,7 +83,7 @@ constexpr double kTownSecondsPerHour = static_cast<double>(kSecondsPerHour);
 constexpr int kTownStartPlantings = 8;
 
 bool townIsBuilding(const TownSite& s) {
-    return s.kind != TownSiteKind::Field && s.kind != TownSiteKind::Square && s.kind != TownSiteKind::Yard;
+    return s.kind != TownSiteKind::Field && s.kind != TownSiteKind::Square && s.kind != TownSiteKind::Yard && s.kind != TownSiteKind::Landing;
 }
 
 }  // namespace

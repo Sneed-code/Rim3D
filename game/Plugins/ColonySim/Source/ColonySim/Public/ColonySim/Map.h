@@ -112,6 +112,8 @@ struct MapSettings {
     // rules, borrowed for generation only. None without both.
     float skyRocks = 0.0f;
     const SkyRockRules* skyRules = nullptr;
+    // Over 0: a town stands in the air here, on an island with flat ground this far round its middle (docs/design/sky-towns.md).
+    float skyTown = 0.0f;
     // The great insect lair (docs/design/insect-lair.md): its rules, borrowed for generation only; none without. `lairAt` in
     // bounds puts its hole there, else a place is looked for.
     const LairRules* lairRules = nullptr;

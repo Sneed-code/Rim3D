@@ -15,6 +15,8 @@ from scipy.spatial import ConvexHull
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 # Where each thing is cut, in metres over the ground.
 CUTS = {
+    # the towns in the air
+    "TW_CoilTower": (0.9, 4.0, 8.9, 9.65), "TW_WeatherMast": (0.35, 3.5, 7.0, 8.0, 10.4), "TW_FireBowl": (0.2, 1.65), "TW_WeatherScreen": (1.12,), "TW_Windsock": (1.1, 4.4), "TP_RaisedBed": (),
     "TW_WatchTower": (3.0, 4.2, 5.4), "TW_WatchScrap": (3.0, 4.2, 5.4), "TW_WatchConcord": (1.0, 3.5, 5.0),
     "TW_Totem_A": (0.4, 1.9), "TW_Totem_B": (0.4, 1.9), "TW_LogBench": (), "TW_DryingRack": (), "TW_Jars": (0.35,), "TW_Baskets": (0.35,),
     "TW_WoodPile": (0.5,), "TW_TrophyPole": (0.4, 1.7), "TW_ScrapHeap": (0.4,), "TW_BurnBarrel": (), "TW_OilDrums": (0.95,), "TW_TyreStack": (),

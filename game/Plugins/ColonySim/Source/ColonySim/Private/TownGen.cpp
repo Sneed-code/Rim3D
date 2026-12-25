@@ -241,6 +241,7 @@ public:
         : style_(style), seed_(seed), name_(std::move(name)), tier_(tier), rng_(splitMix64(seed ^ 0x746F776E67656EULL), 23) {
         const TownGenJson& tiers = townGenAt(style_, "tiers");
         size_ = 60;
+        island_ = townGenAt(style_, "island").is_object();
         gap_ = townGenInt(style_, "gap", 2);
         if (tiers.is_array() && !tiers.empty()) {
             tier_ = std::clamp(tier_, 0, static_cast<int>(tiers.size()) - 1);
@@ -255,6 +256,7 @@ public:
     }
 
     int size() const { return size_; }
+    bool island() const { return island_; }
     // A town of so many `houses` has them all.
     bool full() const { return static_cast<int>(houses_.size()) >= target_; }
 
@@ -351,7 +353,9 @@ private:
             const double back = yard.is_object() ? townGenNum(yard, "chance", 1.0) * middle(townGenAt(yard, "deep"), 0.0) : 0.0;
             area += all[i] * (middle(townGenAt(program[i], "frontage")) + side + gap_) * (middle(townGenAt(program[i], "depth")) + back + gap_ + 1) * townGenNum(style_, "spread", 1.1);
         }
-        size_ = static_cast<int>(std::lround(std::sqrt(area))) + 2 * townGenInt(style_, "band", 1) + 2 + grow;
+        // On an island the same ground is a disc, with its landing places round the rim.
+        size_ = static_cast<int>(std::lround(std::sqrt(island_ ? area * 1.2732 + 60.0 * townGenTier(townGenAt(style_, "island"), "landings", tier_, 1) : area))) +
+                2 * townGenInt(style_, "band", 1) + 2 + grow;
     }
     // Houses of this town for one of the program's own: what lies about in yards and by lanes grows with it.
     double many() const { return target_ > 0 && base_ > 0 ? static_cast<double>(target_) / base_ : 1.0; }
@@ -393,6 +397,10 @@ private:
         const int band = townGenInt(style_, "band", 1);
         wall_ = TownGenBox{band, 1, size_ - 2 * band, size_ - 1 - band};
         rampart_ = !townGenText(style_, "rampart").empty();
+        if (island_) {
+            shore();
+            return;
+        }
         const int sway = townGenNum(style_, "wobble", 0.0) > 0.0 ? wall_.w / 8 : 0;
         gateX_ = wall_.x + wall_.w / 2 + (sway > 0 ? static_cast<int>(rng_.below(static_cast<uint32_t>(2 * sway + 1))) - sway : 0);
         for (int i = 0; i < wall_.w; ++i) {
@@ -414,6 +422,31 @@ private:
         }
     }
 
+    // ---- an island in the air: no wall and no gate, landing places round its rim (docs/design/sky-towns.md) ----
+    void shore() {
+        const float middle = static_cast<float>(size_) * 0.5f, radius = middle - 1.0f;
+        for (int y = 0; y < size_; ++y) {
+            for (int x = 0; x < size_; ++x) {
+                const float dx = static_cast<float>(x) + 0.5f - middle, dy = static_cast<float>(y) + 0.5f - middle;
+                if (dx * dx + dy * dy > radius * radius) set(x, y, TownGenCell::Outside);
+            }
+        }
+        const TownGenJson& rules = townGenAt(style_, "island");
+        const int count = std::max(1, townGenTier(rules, "landings", tier_, 1)), wide = std::max(4, townGenInt(rules, "landing", 8));
+        const float out = radius - static_cast<float>(wide) * 0.71f - 1.0f;
+        for (int i = 0; i < count; ++i) {
+            // The first in the south, where the main lane starts; the others as evenly as they go.
+            const float a = 6.2832f * (static_cast<float>(i) + (i > 0 ? 0.24f * (rng_.unit() - 0.5f) : 0.0f)) / static_cast<float>(count);
+            const TownGenBox b{static_cast<int>(std::lround(middle - std::sin(a) * out)) - wide / 2, static_cast<int>(std::lround(middle - std::cos(a) * out)) - wide / 2, wide, wide};
+            fill(b, TownGenCell::Lane);
+            for (int y = b.y; y < b.y + b.h; ++y) {
+                for (int x = b.x; x < b.x + b.w; ++x) paths_.push_back({x, y});
+            }
+            landings_.push_back(b);
+        }
+        gateX_ = landings_[0].x + wide / 2;
+    }
+
     // ---- the square and the main lane ----
     void lanes(const std::string& pattern) {
         const int half = townGenTier(style_, "square", tier_, 6);
@@ -431,7 +464,8 @@ private:
             }
         }
         // The main lane as bends: from in front of the gate to the square and, on a track or an avenue, on to the far end.
-        std::vector<std::pair<int, int>> bends{{gateX_, 0}, {gateX_, wall_.y + 4}};
+        const int from = island_ ? landings_[0].y + landings_[0].h / 2 : 0;
+        std::vector<std::pair<int, int>> bends{{gateX_, from}, {gateX_, std::max(from, wall_.y + 4)}};
         if (pattern == "Track") {
             const int sway = std::max(3, wall_.w / 7);
             const int side = rng_.below(2) == 0 ? 1 : -1;
@@ -454,11 +488,26 @@ private:
                 }
             }
         }
+        for (size_t i = 1; i < landings_.size(); ++i) {  // every landing place has its way to the square
+            const int ax = landings_[i].x + landings_[i].w / 2, ay = landings_[i].y + landings_[i].h / 2;
+            const int steps = std::max(1, std::max(std::abs(squareX_ - ax), std::abs(squareY_ - ay)));
+            const float bend = static_cast<float>(townGenNum(townGenAt(style_, "streets"), "sway", 0.0)) * (rng_.unit() - 0.5f) * 3.0f;
+            for (int k = 0; k <= steps; ++k) {
+                const float t = static_cast<float>(k) / static_cast<float>(steps), off = bend * std::sin(t * 6.2832f);
+                const float dx = static_cast<float>(squareX_ - ax), dy = static_cast<float>(squareY_ - ay), len = std::max(1.0f, std::hypot(dx, dy));
+                const int cx = ax + static_cast<int>(std::lround(dx * t - dy / len * off)), cy = ay + static_cast<int>(std::lround(dy * t + dx / len * off));
+                if (at(cx, cy) != TownGenCell::Square) main_.push_back({cx, cy});
+                for (int o = -(width - 1) / 2; o <= width / 2; ++o) {
+                    lane(cx + o, cy);
+                    lane(cx, cy + o);
+                }
+            }
+        }
     }
 
     // ---- the streets of a full town, off the main lane, and how far every cell is from one ----
     void street(int x, int y, int width) {
-        if (!inside(x - 1, y - 1) || !inside(x + 2, y + 2)) return;
+        if (!inside(x - 1, y - 1) || !inside(x + 2, y + 2) || at(x, y) == TownGenCell::Outside) return;
         if (at(x, y) != TownGenCell::Square) main_.push_back({x, y});
         for (int o = -(width - 1) / 2; o <= width / 2; ++o) {
             if (inside(x + o, y)) lane(x + o, y);
@@ -891,8 +940,17 @@ private:
         if (townGenFlag(s.rules, "garden") && crops.is_array() && !crops.empty() && inner.w > 2 && inner.h > 1) {
             // A metre left free along the fence to walk round it.
             const TownGenBox bed{inner.x + 1, inner.y + (inner.h > 3 ? 1 : 0), inner.w - 2, inner.h - (inner.h > 3 ? 2 : 0)};
-            fill(bed, TownGenCell::Field);
-            fields_.push_back({bed, crops[rng_.below(static_cast<uint32_t>(crops.size()))].get<std::string>()});
+            if (island_) {
+                // The rock has no depth of soil: greens stand in tubs and troughs with a way between.
+                const std::string tub = townGenText(townGenAt(style_, "island"), "planter");
+                const auto [tw, th] = sizeOf(tub);
+                for (int y = bed.y; !tub.empty() && y + th <= bed.y + bed.h; y += th + 1) {
+                    for (int x = bed.x; x + tw <= bed.x + bed.w; x += tw + 1) stand(tub, x, y, 0, {});
+                }
+            } else {
+                fill(bed, TownGenCell::Field);
+                fields_.push_back({bed, crops[rng_.below(static_cast<uint32_t>(crops.size()))].get<std::string>()});
+            }
         }
         stock(inner, townGenAt(s.rules, "things"), s.facing, keep);
         if (townGenAt(s.rules, "animals").is_object()) pastures_.push_back({inner, townGenAt(s.rules, "animals"), s.facing});
@@ -1089,6 +1147,22 @@ private:
             for (int k = 0; k < 4; ++k) {
                 for (const int side : {-1, 1}) out.push_back({gateX_ + side * (kTownGateWidth / 2 + 1 + k % 2 * 2), wall_.y + 2 + k});
             }
+        } else if (where == "Landing") {
+            // Round every landing place, one after another, so that each gets its share.
+            std::vector<std::vector<Spot>> round(landings_.size());
+            for (size_t i = 0; i < landings_.size(); ++i) {
+                const TownGenBox& b = landings_[i];
+                for (int k = 0; k < b.w; ++k) {
+                    round[i].push_back({b.x + k, b.y - 1, 2});
+                    round[i].push_back({b.x + k, b.y + b.h, 0});
+                    round[i].push_back({b.x - 1, b.y + k, 1});
+                    round[i].push_back({b.x + b.w, b.y + k, 3});
+                }
+                for (size_t k = round[i].size(); k > 1; --k) std::swap(round[i][k - 1], round[i][rng_.below(static_cast<uint32_t>(k))]);
+            }
+            for (size_t k = 0; !round.empty() && k < round[0].size(); ++k) {
+                for (const std::vector<Spot>& r : round) out.push_back(r[k]);
+            }
         } else if (where == "Beside") {
             // Round what stands there already (seats at a table, crates by a stall), looking at it.
             const TownGenJson& of = townGenAt(t, "of");
@@ -1169,6 +1243,7 @@ private:
         j["seed"] = std::to_string(seed_);
         j["size"] = {size_, size_};
         if (people_ > 0) j["people"] = people_;
+        if (island_) j["island"] = static_cast<double>(size_) * 0.5;  // the round ground it needs, metres from its middle
         TownGenJson wall = {{"rect", {wall_.x, wall_.y, wall_.w, wall_.h}}, {"def", townGenText(style_, "rampart")}};
         wall["gates"] = TownGenJson::array({{{"plot", "gate"}}});
         TownGenJson towers = TownGenJson::array();
@@ -1181,7 +1256,8 @@ private:
         wall["towers"] = std::move(towers);
         j["wall"] = std::move(wall);
         TownGenJson plots = TownGenJson::array();
-        plots.push_back({{"id", "gate"}, {"preset", "tw_gate"}, {"rect", {gateX_ - kTownGateWidth / 2, wall_.y, kTownGateWidth, 1}}, {"facing", "S"}});
+        const int gateY = island_ ? landings_[0].y + 1 : wall_.y;  // one comes in at the first landing place
+        plots.push_back({{"id", "gate"}, {"preset", "tw_gate"}, {"rect", {gateX_ - kTownGateWidth / 2, gateY, kTownGateWidth, 1}}, {"facing", "S"}});
         for (const std::vector<TownGenHouse>* all : {&houses_, &leans_}) {
             for (const TownGenHouse& h : *all) {
                 plots.push_back({{"id", h.id}, {"preset", h.preset}, {"rect", {h.box.x, h.box.y, h.box.w, h.box.h}}, {"facing", std::string(1, h.facing)}});
@@ -1193,6 +1269,10 @@ private:
         j["grounds"] = std::move(grounds);
         TownGenJson zones = TownGenJson::array();
         zones.push_back({{"kind", "square"}, {"rect", {squareX_ - half_, squareY_ - half_, 2 * half_ + 1, 2 * half_ + 1}}});
+        for (size_t i = 0; i < landings_.size(); ++i) {
+            const TownGenBox& b = landings_[i];
+            zones.push_back({{"kind", "landing"}, {"name", "landing_" + std::to_string(i + 1)}, {"rect", {b.x, b.y, b.w, b.h}}});
+        }
         for (const auto& [b, crop] : fields_) {
             zones.push_back({{"kind", "field"}, {"crop", crop}, {"rect", {b.x, b.y, b.w, b.h}}});
         }
@@ -1228,6 +1308,8 @@ private:
     int half_ = 6;  // of the square
     int gateX_ = 0, squareX_ = 0, squareY_ = 0;
     bool rampart_ = false;
+    bool island_ = false;
+    std::vector<TownGenBox> landings_;
     TownGenBox wall_;
     std::vector<TownGenCell> cells_;
     std::vector<TownGenBox> towers_;
@@ -1275,6 +1357,12 @@ std::vector<std::string> townStyles(const DefDatabase& defs) {
     }
     return out;
 }
+
+bool townInTheAir(const DefDatabase& defs, const std::string& style) {
+    return !style.empty() && townGenAt(townGenStyle(townGenAll(defs), style), "island").is_object();
+}
+
+uint64_t townDebugSeed(uint64_t gameSeed) { return splitMix64(gameSeed ^ 0x746F776EULL); }
 
 std::string townStyleJson(const DefDatabase& defs, const std::string& style) {
     const TownGenJson j = townGenWhole(defs, style);
@@ -1324,6 +1412,7 @@ TownPlan planTown(const DefDatabase& defs, const std::string& style, int tier, u
     };
     measure(townGenAt(j, "things"));
     measure(townGenAt(j, "purposes"));
+    measure(townGenAt(j, "island"));
     j["sizes"] = std::move(sizes);
     const TownGenJson& tiers = townGenAt(j, "tiers");
     const size_t own = static_cast<size_t>(std::max(0, tier));
@@ -1335,6 +1424,7 @@ TownPlan planTown(const DefDatabase& defs, const std::string& style, int tier, u
         TownPlanner planner(j, style, tier, again == 0 ? seed : splitMix64(seed + again), static_cast<int>(again) * 3);
         out.layout = planner.plan();
         out.size = planner.size();
+        out.island = planner.island() ? static_cast<float>(planner.size()) * 0.5f : 0.0f;
         if (planner.full() && townPlanSound(defs, out, why)) {
             break;
         }
@@ -1351,8 +1441,10 @@ bool townPlanSound(const DefDatabase& defs, const TownPlan& plan, std::string& w
     const int n = plan.size;
     std::vector<std::string> taken(static_cast<size_t>(n * n));  // what blocks the cell
     std::string clash;
+    const bool island = townGenAt(j, "island").is_number();
     const auto block = [&](int x, int y, const std::string& what) {
-        if (x < 0 || y < 0 || x >= n || y >= n) {
+        const double cx = x + 0.5 - n * 0.5, cy = y + 0.5 - n * 0.5;
+        if (x < 0 || y < 0 || x >= n || y >= n || (island && cx * cx + cy * cy > n * 0.5 * n * 0.5)) {
             clash = what + " is outside the town";
             return;
         }

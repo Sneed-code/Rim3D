@@ -49,8 +49,8 @@ namespace {
 uint64_t simLifeBits(Entity e) { return static_cast<uint64_t>(static_cast<std::underlying_type_t<Entity>>(e)); }
 Entity simLifeEntity(uint64_t bits) { return static_cast<Entity>(static_cast<std::underlying_type_t<Entity>>(bits)); }
 
-CellRect simLifeRect(const Town& t, const TownSite& s) { return CellRect{t.mapX + s.x, t.mapY + s.y, s.w, s.h, 0}; }
-CellRect simLifeArea(const Town& t, int more = 0) { return CellRect{t.mapX - more, t.mapY - more, t.mapW + 2 * more, t.mapH + 2 * more, 0}; }
+CellRect simLifeRect(const Town& t, const TownSite& s) { return CellRect{t.mapX + s.x, t.mapY + s.y, s.w, s.h, t.mapLevel}; }
+CellRect simLifeArea(const Town& t, int more = 0) { return CellRect{t.mapX - more, t.mapY - more, t.mapW + 2 * more, t.mapH + 2 * more, t.mapLevel}; }
 
 struct SimLifePiece {
     std::vector<Construction::Cost> costs;
@@ -83,7 +83,7 @@ std::vector<size_t> simLifeOrder(const Town& t, const DefDatabase& defs) {
         const TownLost& l = t.lost[i];
         size_t site = t.sites.size();
         for (size_t s = 0; s < t.sites.size() && site == t.sites.size(); ++s) {
-            if (simLifeRect(t, t.sites[s]).contains(CellPos{l.x, l.y, 0})) {
+            if (simLifeRect(t, t.sites[s]).contains(CellPos{l.x, l.y, t.mapLevel})) {
                 site = s;
             }
         }
@@ -128,7 +128,7 @@ void Sim::townLoses(Entity thing) {
     }
     towns_->release(simLifeBits(thing));
     const Footprint* print = reg.try_get<Footprint>(thing);
-    if (!t->onMap || t->ruined || print == nullptr || print->origin.level != 0 || reg.all_of<ConstructionSite>(thing) || !reg.all_of<Thing>(thing)) {
+    if (!t->onMap || t->ruined || print == nullptr || print->origin.level != t->mapLevel || reg.all_of<ConstructionSite>(thing) || !reg.all_of<Thing>(thing)) {
         return;  // a plan that was dropped stays on the list of what is missing
     }
     TownLost lost;
@@ -199,7 +199,7 @@ void Sim::townRebuild(Town& t) {
             break;
         }
         const TownLost lost = t.lost[i];
-        const CellPos at{lost.x, lost.y, 0};
+        const CellPos at{lost.x, lost.y, t.mapLevel};
         const DefId def = defs_->idOf("Things", lost.thing);
         if (!def.valid() || !map_.inBounds(at)) {
             gone.push_back(i);
@@ -264,7 +264,7 @@ void Sim::townBuys(Town& t) {
 
 bool Sim::townPutUp(Town& t, const TownLost& lost) {
     const DefId def = defs_->idOf("Things", lost.thing);
-    const CellPos at{lost.x, lost.y, 0};
+    const CellPos at{lost.x, lost.y, t.mapLevel};
     if (!def.valid() || !map_.inBounds(at) || map_.buildingAt(at) != kNoEntity) {
         return false;
     }
@@ -289,7 +289,7 @@ void Sim::townLooksOut(Town& t) {
     const CellRect seen = simLifeArea(t, townLife_->rules().sightMetres);
     const entt::registry& reg = things_->registry();
     for (const auto [e, side, pos] : reg.view<const Faction, const Position>().each()) {
-        if (side.id == kPlayerFaction && seen.contains(CellPos{static_cast<int>(pos.x), static_cast<int>(pos.y), 0}) &&
+        if (side.id == kPlayerFaction && seen.contains(CellPos{static_cast<int>(pos.x), static_cast<int>(pos.y), Map::footLevel(pos.level)}) &&
             !reg.any_of<Animal, Visitor>(e) && things_->spawned(e) && !health_->incapacitated(e)) {
             towns_->reportHostiles(t.id, 1);
             return;
@@ -351,7 +351,7 @@ bool Sim::townUnaware(uint32_t visit) const {
 void Sim::townPlacePeople(Town& t) {
     entt::registry& reg = things_->registry();
     const Visit* v = trade_->find(t.visit);
-    const CellPos middle = v != nullptr ? v->spot : CellPos{t.mapX + t.mapW / 2, t.mapY + t.mapH / 2, 0};
+    const CellPos middle = v != nullptr ? v->spot : CellPos{t.mapX + t.mapW / 2, t.mapY + t.mapH / 2, t.mapLevel};
     std::vector<CellPos> taken;
     for (TownResident& r : t.residents) {
         const Entity e = simLifeEntity(r.pawn);
@@ -370,8 +370,8 @@ void Sim::townPlacePeople(Town& t) {
             continue;
         }
         // Where it works, else its home, else the middle of the town: a tower at the wall's corner has room to stand only outside.
-        const CellRect town{t.mapX, t.mapY, t.mapW, t.mapH, 0};
-        const CellRect square{middle.x - 6, middle.y - 6, 13, 13, 0};
+        const CellRect town{t.mapX, t.mapY, t.mapW, t.mapH, t.mapLevel};
+        const CellRect square{middle.x - 6, middle.y - 6, 13, 13, t.mapLevel};
         const TownSite* home = t.site(r.bed);
         const CellRect tries[] = {simLifeRect(t, *s), home != nullptr ? simLifeRect(t, *home) : square, square};
         bool placed = false;
@@ -380,7 +380,7 @@ void Sim::townPlacePeople(Town& t) {
             for (int k = 0; k < 40 && !placed; ++k) {
                 salt = splitMix64(salt);
                 const CellPos c{rect.minX + inset + static_cast<int>(salt % static_cast<uint64_t>(rect.sizeX - 2 * inset)),
-                                rect.minY + inset + static_cast<int>((salt >> 20) % static_cast<uint64_t>(rect.sizeY - 2 * inset)), 0};
+                                rect.minY + inset + static_cast<int>((salt >> 20) % static_cast<uint64_t>(rect.sizeY - 2 * inset)), rect.level};
                 if (town.contains(c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && std::find(taken.begin(), taken.end(), c) == taken.end() &&
                     jobs_->canReach(middle, c)) {
                     taken.push_back(c);
@@ -537,7 +537,7 @@ void Sim::townWakes(Town& t) {
         }
         for (int y = area.minY; y < area.minY + area.sizeY; ++y) {
             for (int x = area.minX; x < area.minX + area.sizeX; ++x) {
-                if (const CellPos c{x, y, 0}; map_.inBounds(c) && filth_->has(c)) {
+                if (const CellPos c{x, y, area.level}; map_.inBounds(c) && filth_->has(c)) {
                     filth_->clear(c);
                 }
             }
@@ -549,7 +549,7 @@ void Sim::townWakes(Town& t) {
             for (int y = 0; plant.valid() && y < s.h; ++y) {
                 const float growth = static_cast<float>((static_cast<int64_t>(s.h - 1 - y) + days) % 8) / 7.0f;
                 for (int x = 0; x < s.w; ++x) {
-                    const CellPos c{t.mapX + s.x + x, t.mapY + s.y + y, 0};
+                    const CellPos c{t.mapX + s.x + x, t.mapY + s.y + y, t.mapLevel};
                     plants_->remove(c);
                     plants_->place(c, plant, growth);
                 }

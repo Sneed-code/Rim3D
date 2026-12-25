@@ -35,7 +35,8 @@ METRES = {"TN_Thatch": 2.0, "TN_Reed": 1.6, "TN_Cane": 1.6, "TN_Mat": 1.4, "TN_M
           "TN_Glass": 2.4, "TN_Stone": 1.1, "TN_Rope": 0.8, "TN_Linen": 0.7, "TN_Tarp": 1.0, "TN_Faded": 0.9, "TN_Hide": 0.9, "TN_Burnt": 1.1, "TN_Green": 1.8, "TN_Peel": 1.8,
           "TN_Tread": 1.0, "TN_Slate": 2.0, "TN_Tar": 2.0, "TN_Tile": 2.4, "TN_Lead": 1.6, "TN_Brass": 0.9, "TN_Rubbed": 0.5, "TN_Wax": 0.6,
           "TN_Rubble": 2.2, "TN_Brick": 1.6, "TN_Beam": 2.0, "TN_Silver": 2.0, "TN_Field": 2.4, "TN_Lime": 2.2, "TN_Silt": 2.0, "TN_Turf": 1.6, "TN_Coal": 0.8,
-          "TN_PaintRed": 1.8, "TN_PaintBlue": 1.8, "TN_PaintCream": 1.8, "TN_Navy": 0.9, "TN_DyeRed": 1.2, "TN_DyeWhite": 1.2, "TN_DyeOchre": 1.2, "TN_DyeBlack": 1.2}
+          "TN_PaintRed": 1.8, "TN_PaintBlue": 1.8, "TN_PaintCream": 1.8, "TN_Navy": 0.9, "TN_DyeRed": 1.2, "TN_DyeWhite": 1.2, "TN_DyeOchre": 1.2, "TN_DyeBlack": 1.2,
+          "TN_GlazeGreen": 1.3, "TN_GlazeBrown": 1.3, "TN_GlazeGold": 1.1}
 S.SHEETS.update({k: (v, 1024) for k, v in METRES.items()})
 THATCH, REED, CANE, MAT, MUD, CLAY, BARK, LOG, WOOD, CLOTH, RED, BONE, LEAF = ("TN_Thatch", "TN_Reed", "TN_Cane", "TN_Mat", "TN_Mud", "TN_Clay", "TN_Bark", "TN_Log",
                                                                               "TN_Wood", "TN_Cloth", "TN_Red", "TN_Bone", "TN_Leaf")
@@ -48,6 +49,7 @@ TAR, TILE, LEAD, BRASS, RUBBED, WAX = "TN_Tar", "TN_Tile", "TN_Lead", "TN_Brass"
 RUBBLE, BRICK, BEAM, SILVER, FIELD, LIME, SILT, TURF, COAL = "TN_Rubble", "TN_Brick", "TN_Beam", "TN_Silver", "TN_Field", "TN_Lime", "TN_Silt", "TN_Turf", "TN_Coal"
 PAINT_RED, PAINT_BLUE, PAINT_CREAM, NAVY = "TN_PaintRed", "TN_PaintBlue", "TN_PaintCream", "TN_Navy"
 FIRED = "TN_Fired"
+GLAZE_GREEN, GLAZE_BROWN, GLAZE_GOLD = "TN_GlazeGreen", "TN_GlazeBrown", "TN_GlazeGold"
 DYE_RED, DYE_WHITE, DYE_OCHRE, DYE_BLACK = "TN_DyeRed", "TN_DyeWhite", "TN_DyeOchre", "TN_DyeBlack"  # earth paint on TN_Log's own wood
 WARM, FIRE = "TN_Warm_Glow", "TN_Fire_Glow"
 GLOWS = {WARM: (1.0, 0.78, 0.46), FIRE: (1.0, 0.42, 0.10)}
@@ -614,6 +616,7 @@ def main():
     import races  # noqa: F401
     import races_more  # noqa: F401
     import trades  # noqa: F401
+    import sky  # noqa: F401
     import feast  # noqa: F401
     want = ARGS[2:]
     for name, f in MADE.items():

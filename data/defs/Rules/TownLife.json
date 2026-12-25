@@ -92,6 +92,12 @@
   {"id": "cryAuction", "roles": ["Trader", "Leader"], "place": "Thing", "act": "Speak", "minutes": [12, 25], "hours": [7, 19], "weight": 6, "styles": ["SixpennyFair"], "things": ["TW_AuctionStand"], "most": 1, "dry": true},
   {"id": "tendSluice", "roles": ["Farmer", "Crafter", "Hauler"], "place": "Thing", "act": "Turn", "minutes": [10, 20], "hours": [6, 19], "weight": 7, "styles": ["SluiceBoard"], "things": ["TW_SluiceGate"], "most": 2, "dry": true},
   {"id": "baskOnSlab", "place": "Thing", "act": "SitGround", "minutes": [12, 25], "hours": [9, 17], "weight": 3, "styles": ["SluiceBoard"], "things": ["TW_SunSlab"], "most": 4, "dry": true, "share": true},
+  {"id": "tendBowl", "roles": ["Crafter", "Hauler", "Cook"], "place": "Thing", "act": "Fork", "minutes": [6, 12], "hours": [0, 24], "weight": 5, "styles": ["Pantiles"], "things": ["TW_FireBowl"], "most": 4},
+  {"id": "warmAtBowl", "place": "Thing", "act": "Look", "minutes": [8, 18], "hours": [17, 24], "weight": 4, "when": "Relax", "styles": ["Pantiles"], "things": ["TW_FireBowl"], "most": 6, "share": true},
+  {"id": "baskOnTile", "place": "Thing", "act": "SitGround", "minutes": [12, 25], "hours": [9, 17], "weight": 3, "styles": ["Pantiles"], "things": ["TW_SunSlab"], "most": 5, "dry": true, "share": true},
+  {"id": "readScreen", "roles": ["Crafter", "Hauler", "Farmer", "Trader"], "place": "Thing", "act": "Tally", "minutes": [4, 9], "hours": [0, 24], "weight": 8, "styles": ["WeatherOffice"], "things": ["TW_WeatherScreen", "TW_Windsock"], "most": 4, "share": true},
+  {"id": "watchMast", "roles": ["Guard", "Crafter", "Leader"], "place": "Thing", "act": "Look", "minutes": [8, 16], "hours": [5, 21], "weight": 5, "styles": ["WeatherOffice"], "things": ["TW_WeatherMast"], "most": 3},
+  {"id": "tendBeds", "roles": ["Farmer", "Cook", "Hauler"], "place": "Thing", "act": "Kneel", "minutes": [10, 20], "hours": [6, 19], "weight": 8, "things": ["TP_RaisedBed"], "most": 6, "dry": true, "share": true},
   {"id": "answerLine", "place": "Thing", "act": "Type", "minutes": [20, 45], "hours": [0, 24], "weight": 8, "styles": ["PartyLine"], "things": ["TW_Switchboard", "TW_LineBooth"], "most": 6}
  ]
 }]

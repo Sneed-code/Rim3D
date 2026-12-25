@@ -49,6 +49,7 @@ enum class TownSiteKind : uint8_t {
     Square,       // the town square (relaxing, market)
     Yard,         // an empty home plot: where the town grows (T9)
     Shed,         // open shelter on posts: timber, carts, washing
+    Landing,      // where flyers come down in a town in the air
     Count
 };
 
@@ -356,6 +357,7 @@ struct Town {
     // On a map (Sim::stampTown): the cell of the layout's (0, 0), and the trade visit its people belong to.
     bool onMap = false;
     int mapX = 0, mapY = 0;
+    int mapLevel = 0;  // Map::kSkyLevel for a town on a floating island, 0 on the land
     int mapW = 0, mapH = 0;  // the town's whole rectangle on the map (its wall), from mapX, mapY
     uint32_t visit = 0;
     // A town planned by a faction's style (TownGen.h, TownDress.h): its look comes from these.

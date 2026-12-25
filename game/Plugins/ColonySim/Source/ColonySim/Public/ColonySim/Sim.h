@@ -916,6 +916,8 @@ public:
     // The town plan of a settlement whose faction has a town style (TownGen.h), sized to fit this map; no size: it
     // has none, or none of them fits.
     TownPlan townPlanOf(int settlement) const;
+    // Where the first cell of a town of `size` metres goes on the map's floating island; x below 0 if it has no room there.
+    CellPos islandCorner(int size) const;
     // Which town layout (a TownLayouts def) the world's settlement `settlement` gets (towns step 4, TownRules `world`):
     // 5 to 10 of the world's settlements are towns, picked by the world seed. Empty: an ordinary settlement base.
     std::string townLayoutOf(int settlement) const;

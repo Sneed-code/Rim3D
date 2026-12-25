@@ -110,6 +110,7 @@
 #include "ColonySim/Flung.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/TownLife.h"
+#include "ColonySim/TownGen.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Troops.h"
@@ -334,8 +335,9 @@ void simCoast(MapSettings& map, const SimSettings& settings, const std::optional
 
 MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const std::string& biomeName, const DefDatabase& defs,
                            Hilliness hilliness, const TerrainRules& rules, const SkyRockRules& skyRules, const LairRules& lairRules,
-                           const std::optional<WorldSite>& site) {
+                           const std::optional<WorldSite>& site, float skyTown) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
+    map.skyTown = skyTown;
     simCoast(map, settings, site, rules);
     map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
@@ -371,6 +373,22 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
         }
     }
     return map;
+}
+
+// The round ground a town in the air needs on this map (docs/design/sky-towns.md), 0 where there is none: a visited
+// settlement's, or the one of the Debug page's town scene.
+float simSkyTown(const SimSettings& settings, const DefDatabase& defs, const World* world) {
+    TownPlan plan;
+    if (settings.world.visit && world != nullptr) {
+        const int tile = settings.world.startTile;
+        if (tile >= 0 && tile < world->tileCount() && world->tile(tile).settlement != kNoSettlement &&
+            townInTheAir(defs, townStyleOf(defs, world->settlements()[static_cast<size_t>(world->tile(tile).settlement)].faction))) {
+            plan = townPlanFor(*world, defs, static_cast<int>(world->tile(tile).settlement), settings.mapSize - 2 * 8);
+        }
+    } else if (!settings.town.empty() && townInTheAir(defs, settings.town)) {
+        plan = planTown(defs, settings.town, townTiers(defs, settings.town) - 1, townDebugSeed(settings.seed));
+    }
+    return plan.island;
 }
 
 // A height that is over every storey and under every floating rock at a point: to ask for the highest thing on the land.
@@ -531,7 +549,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
       terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
-                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), LairRules::read(*defs_), site_)),
+                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), LairRules::read(*defs_), site_, simSkyTown(settings, *defs_, world_.get()))),
       railway_(makeRailway()),
       terrainDress_(simTerrainDress(map_, *terrainRules_, *defs_, biome_)),
       pathfinder_(map_),

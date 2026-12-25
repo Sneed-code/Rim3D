@@ -230,6 +230,7 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 		const std::vector<colony::SiteDressPiece> Laid = I >= 0
 			? colony::dressSite(Core, Core.sites().sites()[static_cast<size_t>(I)])
 			: colony::dressTown(Core, Core.towns()->towns()[static_cast<size_t>(-1 - I)]);
+		const int32 Level = I >= 0 ? 0 : Core.towns()->towns()[static_cast<size_t>(-1 - I)].mapLevel;  // a town may stand on a floating mountain
 		for (const colony::SiteDressPiece& Piece : Laid)
 		{
 			// The floor it lies on or hangs over: a laid floor's tile is level, at its cell's highest corner.
@@ -240,7 +241,7 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 			{
 				for (int32 X = CellX; X <= CellX + 1; ++X)
 				{
-					Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Min(X, Map.width() - 1), FMath::Min(Y, Map.height() - 1), 0}));
+					Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Min(X, Map.width() - 1), FMath::Min(Y, Map.height() - 1), Level}));
 				}
 			}
 			// The models' backs come in to the south (the import turns Blender's +Y into Unreal's -Y): half a turn puts them north.

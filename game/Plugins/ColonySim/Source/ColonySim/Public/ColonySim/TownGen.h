@@ -27,11 +27,21 @@ COLONY_API std::string townPurposeOf(const std::string& preset);
 // there is no such style.
 COLONY_API std::string townStyleJson(const DefDatabase& defs, const std::string& style);
 
+class World;
+
 struct TownPlan {
     int size = 0;        // metres a side
+    float island = 0.0f; // over 0: it stands on a floating island, on round ground of this radius about its middle
     std::string layout;  // the layout's JSON text; empty when the style doesn't exist
 };
 COLONY_API TownPlan planTown(const DefDatabase& defs, const std::string& style, int tier, uint64_t seed);
+// Whether a style's towns stand on islands in the air (docs/design/sky-towns.md).
+COLONY_API bool townInTheAir(const DefDatabase& defs, const std::string& style);
+// The town of one of the world's settlements, the same at every visit: its size and streets by the world and the tile, no
+// larger than `room` metres. No size: its faction has no style of its own.
+COLONY_API TownPlan townPlanFor(const World& world, const DefDatabase& defs, int settlement, int room);
+// The seed of the Debug page's town scene in a game of this seed.
+COLONY_API uint64_t townDebugSeed(uint64_t gameSeed);
 // Whether a plan can be lived in: nothing stands on anything else, everything is inside, every building the style needs
 // at least one of is there, and every front door can be walked to from the gate. `why` says what is wrong.
 COLONY_API bool townPlanSound(const DefDatabase& defs, const TownPlan& plan, std::string& why);

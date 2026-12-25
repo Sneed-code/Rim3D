@@ -706,7 +706,12 @@ struct WorldBuilder {
         std::set<std::pair<int, int>> linked;
         std::vector<int> dist(static_cast<size_t>(n));
         std::vector<int> parent(static_cast<size_t>(n));
+        const auto hangs = [&](const WorldSettlement& s) {  // a town in the air: no road leads there (docs/design/sky-towns.md)
+            const Def* f = defs.find("Factions", s.faction);
+            return f != nullptr && f->flag("homes.air");
+        };
         for (size_t si = 0; si < w.settlements_.size(); ++si) {
+            if (hangs(w.settlements_[si])) continue;
             std::fill(dist.begin(), dist.end(), INT32_MAX);
             std::fill(parent.begin(), parent.end(), -1);
             using Node = std::pair<int, int>;  // cost, tile
@@ -741,7 +746,7 @@ struct WorldBuilder {
             std::vector<std::pair<int, size_t>> reached;  // cost, settlement
             for (size_t sj = 0; sj < w.settlements_.size(); ++sj) {
                 const int c = dist[static_cast<size_t>(w.settlements_[sj].tile)];
-                if (sj != si && c != INT32_MAX && c <= limit) {
+                if (sj != si && c != INT32_MAX && c <= limit && !hangs(w.settlements_[sj])) {
                     reached.push_back({c, sj});
                 }
             }

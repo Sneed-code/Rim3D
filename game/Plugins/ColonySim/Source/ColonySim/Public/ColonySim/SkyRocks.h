@@ -25,6 +25,7 @@ struct SkyRock {
     float topM = 0.0f, bottomM = 0.0f;
     float radiusM = 0.0f;  // everything of it lies within this of the middle, seen from above
     bool walkable = false;  // its top is ground on Map::kSkyLevel
+    float plateauM = 0.0f;  // a town's island: the ground within this of the middle is flat and bare, for its houses
 };
 
 // A place for a harpy nest: level walkable ground, clear for `radius` round it.
@@ -90,6 +91,9 @@ struct COLONY_API SkyRockRules {
     float loosePer100Ha = 4.0f, isleMin = 11.0f, isleMax = 27.0f, gapMin = 7.0f, gapMax = 26.0f, looseTopMax = 230.0f;
     int fragMin = 24, fragMax = 52;
     float fragPer100Ha = 22.0f, fragRadiusMin = 1.4f, fragRadiusMax = 9.0f;
+    // The island of a town of flyers (SkyRockPlan::townRadius), in place of the main rock.
+    float townRimM = 9.0f, townHeightMin = 1.15f, townHeightMax = 1.35f, townClearMin = 85.0f, townClearMax = 115.0f, townAway = 40.0f;
+    int townFalls = 3, townCrags = 2;
     int farCount = 20;
     float farNear = 1500.0f, farFar = 11000.0f, farRadiusMin = 90.0f, farRadiusMax = 620.0f, farLow = 170.0f, farHigh = 900.0f;
     std::vector<Ore> ores;
@@ -102,6 +106,7 @@ struct SkyRockPlan {
     std::function<bool(float, float)> keepClear;  // unset: nowhere
     bool hasMain = false;
     float mainX = 0.0f, mainY = 0.0f;
+    float townRadius = 0.0f;  // over 0: the biggest is an island with flat ground this far round its middle, near the map's
 };
 
 class COLONY_API SkyRocks {
@@ -131,6 +136,8 @@ public:
     bool empty() const { return rocks_.empty(); }
     const std::vector<SkyRock>& rocks() const { return rocks_; }
     const std::vector<SkyRock>& distant() const { return distant_; }  // ids go on after rocks()
+    // The island of the map's town of flyers, if it has one.
+    const SkyRock* townIsland() const { return !rocks_.empty() && rocks_.front().plateauM > 0.0f ? &rocks_.front() : nullptr; }
     const std::vector<SkyNest>& nests() const { return nests_; }
     const std::vector<SkyLump>& lumps() const { return lumps_; }
     const std::vector<SkyWater>& falls() const { return falls_; }
@@ -174,9 +181,10 @@ private:
         float size = 1.0f;  // the radius asked for
         float blend = 1.0f, top = 0.0f, belt = 0.0f, under = 0.0f, brow = 1.0f, browDrop = 1.0f, thick = 1.0f;
         float block = 10.0f;  // the joints' spacing
+        float plateau = 0.0f;  // radius of a town's flat ground, 0 for a wild rock
         float ledge = 1.0f, bedM = 5.0f, tiltX = 0.0f, tiltY = 0.0f, dome = 0.0f, roll = 0.0f, rough = 1.0f;
     };
-    Shape makeShape(uint64_t seed, float x, float y, float radius, float height, SkyRockKind kind) const;
+    Shape makeShape(uint64_t seed, float x, float y, float radius, float height, SkyRockKind kind, float plateau, int crags) const;
     int addRock(Shape shape, SkyRockKind kind);
     float surfaceTop(int id, const Column& c, float from) const;
     void addStream(int id, uint64_t seed, const SkyRockRules& rules);

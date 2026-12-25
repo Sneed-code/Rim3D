@@ -18,7 +18,7 @@ import structure_sheets as S  # noqa: E402
 
 # Pixels: about 1,000 a metre on what one can walk up to (the art guide), so 2K for walls, roofs and ground, 1K for small things.
 SMALL, BIG = 1024, 2048
-BIG_ONES = {"TN_" + n for n in ("Thatch Reed Cane Mat Mud Clay Bark Log Wood Iron Zinc Box Ochre Rust White Grey Marble Concrete Paving Green Peel Slate Tar Tile Lead Rubble Brick Beam Silver Field Lime Silt Turf PaintRed PaintBlue PaintCream DyeRed DyeWhite DyeOchre DyeBlack".split())}
+BIG_ONES = {"TN_" + n for n in ("Thatch Reed Cane Mat Mud Clay Bark Log Wood Iron Zinc Box Ochre Rust White Grey Marble Concrete Paving Green Peel Slate Tar Tile Lead Rubble Brick Beam Silver Field Lime Silt Turf PaintRed PaintBlue PaintCream GlazeGreen GlazeBrown GlazeGold DyeRed DyeWhite DyeOchre DyeBlack".split())}
 # Sheet: metres one covers, scan, colour it is graded to, how far, roughness (gain, plus), metal (gain, plus).
 SHEETS = {
     "TN_Thatch": (2.0, "thatch_roof_angled", (0.27, 0.20, 0.11), 0.5, (1, 0), (0, 0)),
@@ -85,6 +85,10 @@ SHEETS = {
     "TN_DyeWhite": (1.2, "rough_wood", (0.560, 0.510, 0.400), 0, (1, 0), (0, 0)),
     "TN_DyeOchre": (1.2, "rough_wood", (0.310, 0.150, 0.045), 0, (1, 0), (0, 0)),
     "TN_DyeBlack": (1.2, "rough_wood", (0.022, 0.020, 0.018), 0, (1, 0), (0, 0)),
+    # The Pantiles' glazes (sky.py): thick, run and crazed, thin on the edges where the clay shows brown.
+    "TN_GlazeGreen": (1.3, "clay_plaster", (0.030, 0.082, 0.048), 0.90, (0.30, 0.10), (0, 0)),
+    "TN_GlazeBrown": (1.3, "clay_plaster", (0.050, 0.034, 0.022), 0.90, (0.30, 0.12), (0, 0)),
+    "TN_GlazeGold": (1.1, "clay_plaster", (0.300, 0.165, 0.036), 0.88, (0.30, 0.10), (0, 0)),
     "TN_Slate": (2.0, "granite_tile_03", (0.13, 0.135, 0.14), 0.7, (0.8, 0), (0, 0)),
 }
 
@@ -92,7 +96,7 @@ SHEETS = {
 # Painted iron that has stood outside for years: rust from a second scan comes through in patches and runs down from them.
 WORN = {"TN_Box": 0.42}
 # Cloth, hide and bone that hang outside: rain marks, sweat and dust, and the sun has been at them.
-SOILED = {"TN_Rope": 1.1, "TN_Clay": 0.35, "TN_Fired": 0.35, "TN_Red": 0.7, "TN_Faded": 1.0, "TN_Linen": 0.8, "TN_Tarp": 1.0, "TN_Cloth": 0.5, "TN_Hide": 0.8, "TN_Bone": 0.6, "TN_White": 0.22, "TN_Marble": 0.3, "TN_Glass": 0.5, "TN_Tile": 0.75, "TN_Lead": 0.6, "TN_Brass": 0.5, "TN_Rubbed": 1.0, "TN_Lime": 0.55, "TN_Silver": 0.3, "TN_Rubble": 0.3, "TN_Brick": 0.6, "TN_Navy": 0.9,
+SOILED = {"TN_Rope": 1.1, "TN_Clay": 0.35, "TN_Fired": 0.35, "TN_GlazeGreen": 0.7, "TN_GlazeBrown": 0.6, "TN_GlazeGold": 0.7, "TN_Red": 0.7, "TN_Faded": 1.0, "TN_Linen": 0.8, "TN_Tarp": 1.0, "TN_Cloth": 0.5, "TN_Hide": 0.8, "TN_Bone": 0.6, "TN_White": 0.22, "TN_Marble": 0.3, "TN_Glass": 0.5, "TN_Tile": 0.75, "TN_Lead": 0.6, "TN_Brass": 0.5, "TN_Rubbed": 1.0, "TN_Lime": 0.55, "TN_Silver": 0.3, "TN_Rubble": 0.3, "TN_Brick": 0.6, "TN_Navy": 0.9,
           "TN_PaintRed": 0.45, "TN_PaintBlue": 0.45, "TN_PaintCream": 0.5, "TN_Beam": 0.3}
 
 

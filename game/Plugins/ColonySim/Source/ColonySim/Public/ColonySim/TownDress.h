@@ -36,6 +36,7 @@ struct TownDressPlan {
     std::vector<TownDressHouse> houses;
     CellRect wall;             // the town wall's rectangle; no size: none
     CellRect gate;             // the opening in it
+    std::vector<CellRect> landings;  // where flyers come down in a town in the air
 };
 
 enum class TownGround : uint8_t {
