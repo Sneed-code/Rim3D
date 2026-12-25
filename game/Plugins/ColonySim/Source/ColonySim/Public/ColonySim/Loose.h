@@ -127,8 +127,10 @@ struct Place {
 // The colony's map as such a world: the ground, floors, bridges, caves and floating rocks; rock, tree trunks, walls, closed
 // doors and every building's measured solids. `raise`: how far a pavement stands over the ground at a point (none: not at
 // all). `thin`: the building is a wall, drawn 0.25 m thick in the middle of its cells (none: every one without a measured
-// shape fills them). It reads the map each time it is asked, so it must not outlive it.
-COLONY_API Place mapPlace(const Map& map, std::function<float(float x, float y)> raise = {}, std::function<bool(Entity)> thin = {});
+// shape fills them). `soft`: how high over the floor one lies on that building at x, y (a bed's bedding), below 0: it is no
+// bed; things come to rest on that, not on the outline of its frame, posts and canopy. It reads the map each time it is asked, so it must not outlive it.
+COLONY_API Place mapPlace(const Map& map, std::function<float(float x, float y)> raise = {}, std::function<bool(Entity)> thin = {},
+                          std::function<float(Entity, float x, float y)> soft = {});
 
 // Something that moves by its own rules and knocks loose things about: a walker's legs, a vehicle's body or wheel.
 struct Pusher {

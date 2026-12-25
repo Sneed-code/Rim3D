@@ -97,6 +97,11 @@ the one dropped when full is the far, old one, never the one being hit. Clothes 
 **Exit wounds** are found on the drawn body: a trace from 70 cm beyond back towards the entry finds where the bullet
 left the skin; the exit mark is smaller than before (it read as a shorts-shaped stain on the hips).
 
+### Damp
+
+`AddDamp(At, RadiusCm, Ignore)`: a patch of clear water, no colour of its own, by the same decals and the same clock. It dries in 2.5 game hours, the shine first.
+Laid eggs leave one (egg-laying.md). Cosmetic.
+
 ## Blood lands on the ground the sim draws (sneed 2026-12-03)
 
 sneed, the third time: "I burst a torso open, I see blood for a split second then it's gone, like the burst blows the blood

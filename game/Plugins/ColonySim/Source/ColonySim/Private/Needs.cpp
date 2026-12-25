@@ -13,6 +13,17 @@
 
 namespace colony {
 
+float mattressTop(const Def& bed, size_t bunk) {
+    if (bed.count("visual.sleepHeights") > bunk) {
+        return static_cast<float>(bed.numberAt("visual.sleepHeights", bunk, 0.0));
+    }
+    if (bed.has("visual.sleepHeight")) {
+        return static_cast<float>(bed.number("visual.sleepHeight", 0.0));
+    }
+    const std::string& name = bed.defName();
+    return name.find("Bedroll") != std::string::npos ? 0.08f : name.find("Spot") != std::string::npos ? 0.0f : 0.45f;
+}
+
 namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.

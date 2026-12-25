@@ -48,6 +48,11 @@ is pressed (flesh gives, `sink`), dragged along or thrown, by speed and weight. 
 roll on its springs, so a heavy truck hardly notices an arm and a light buggy hops. All of it is drawn only: the sim's place, speed and
 damage of the vehicle don't change.
 
+## Beds
+
+A bed is its bedding, as its model has it: `mapPlace` asks `soft(building, x, y)` for the height (16 tiles a cell, `UBuildingSubsystem::GetBedding`) instead of using
+the coarse hulls of its frame and posts.
+
 ## Why it stays cheap
 
 Asleep costs nothing: only what was just disturbed moves. Of those the nearest 24 get everything, the next 40 half the steps and no touching

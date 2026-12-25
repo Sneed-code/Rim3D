@@ -75,6 +75,7 @@
 #include "ColonySim/PairFit.h"
 #include "ColonySim/PoolMoves.h"
 #include "ColonySim/Pools.h"
+#include "ColonySim/Needs.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -5069,18 +5070,8 @@ namespace
 		{
 			return 0.0f;
 		}
-		const colony::Def& Def = Bridge.GetDefs()->get(Bed->def);
-		// A bunk bed: each bunk's own mattress height (the sim puts the sleeper over the bunk's middle).
-		if (Def.count("visual.sleepHeights") > Now.bunkTier)
-		{
-			return static_cast<float>(Def.numberAt("visual.sleepHeights", Now.bunkTier, 0.0)) * 100.0f;
-		}
-		if (Def.has("visual.sleepHeight"))
-		{
-			return static_cast<float>(Def.number("visual.sleepHeight", 0.0)) * 100.0f;
-		}
-		const FString Name = UTF8_TO_TCHAR(Def.defName().c_str());
-		return Name.Contains(TEXT("Bedroll")) ? 8.0f : (Name.Contains(TEXT("Spot")) ? 0.0f : 45.0f);
+		// (A bunk bed: each bunk's own mattress; the sim puts the sleeper over the bunk's middle.)
+		return colony::mattressTop(Bridge.GetDefs()->get(Bed->def), Now.bunkTier) * 100.0f;
 	}
 
 	UAnimSequence* PawnMixamoClip(const TCHAR* Category, const TCHAR* Name)
@@ -6700,7 +6691,7 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
 	AdvanceJump(GameDelta);
 	const float JumpHeight = GetJumpHeight();
 	const bool bMotion = !MotionOffset.IsNearlyZero(0.01) || !CrawlOffset.IsNearlyZero(0.01) || !WallClimbOffset.IsNearlyZero(0.01) ||
-		!TraverseOffset.IsNearlyZero(0.01) || !MoveLoopOffset.IsNearlyZero(0.01) || !TraverseStartCarry.IsNearlyZero(0.01);
+		!TraverseOffset.IsNearlyZero(0.01) || !MoveLoopOffset.IsNearlyZero(0.01) || !TraverseStartCarry.IsNearlyZero(0.01) || EggLiftCm > 0.01f;
 	const bool bJumpFeet = IsJumping() || JumpLandLegsLeft > 0.0f;
 	if (!bReacting)
 	{
@@ -6782,6 +6773,7 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
 	Offset += TraverseOffset;   // and a parkour move's warp onto the real edge (parkour.md)
 	Offset += TraverseStartCarry;  // and what the move before left, easing out
 	Offset += MoveLoopOffset;   // and a hang, ladder, stairs or cover loop's own travel
+	Offset.Z += FMath::Max(0.0, EggLiftCm - FMath::Max(0.0, MoveLoopOffset.Z));  // on the mattress for her egg; lying down, the clip's own lift takes over
 	Body->SetRelativeLocationAndRotation(Offset, RootQuat.Inverse() * RollWorld * RootQuat * MeleeLocal * PawnBodyRelativeRotation.Quaternion());
 }
 
@@ -6921,6 +6913,7 @@ void ASimPawnActor::StartRagdoll(const FVector& Impulse)
 	MoveLoopMontage.Reset();
 	MoveLoopClip = nullptr;
 	MoveLoopOffset = FVector::ZeroVector;
+	EggLiftCm = 0.0f;
 	MotionTrack.reset();
 	MotionShown = 0;
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, PawnBodyRelativeRotation);

@@ -44,6 +44,7 @@ namespace
 		float EggSwell = 0.0f;      // cm, the most her belly's skin was lifted (EggBelly.h) ...
 		float EggSwellLate = 0.0f;  // ... and what was left of it once she stands again
 		int32 EggFrames = 0;        // squatting, drawn so
+		int32 EggOnBed = 0;         // of them up on her own bed's mattress
 		int32 EggBare = 0;          // of them with the sim's word that the trousers are off
 		int32 Eggs = 0;
 	};
@@ -326,6 +327,7 @@ void USmokeTestSubsystem::BuildRestPhases()
 			{
 				State->EggSwellLate = FMath::Max(State->EggSwellLate, Swell);
 			}
+			State->EggOnBed += Actor->GetEggWeight() > 0.95f && View->eggBed != colony::kNoEntity && Actor->GetEggLift() > 30.0f ? 1 : 0;
 			const FVector Hips = Body->GetBoneLocation(TEXT("pelvis")) - Actor->GetActorLocation();
 			if (const FVector* Last = State->Hips.Find(I); Last && Seconds > 0.004f && Seconds < 0.1f)
 			{
@@ -339,6 +341,7 @@ void USmokeTestSubsystem::BuildRestPhases()
 	{
 		PhaseNumbers.Add(TEXT("eggFrames"), State->EggFrames);
 		PhaseNumbers.Add(TEXT("eggs"), State->Eggs);
+		PhaseNumbers.Add(TEXT("eggOnBedFrames"), State->EggOnBed);
 		PhaseNumbers.Add(TEXT("hipsFastestCmS"), State->EggFastest);
 		if (State->bReady && (State->EggFrames == 0 || State->EggBare == 0 || State->Eggs < 2))
 		{
@@ -348,6 +351,10 @@ void USmokeTestSubsystem::BuildRestPhases()
 		if (State->bReady && (State->EggSwell < 2.0f || State->EggSwell > 9.0f || State->EggSwellLate > 0.1f))
 		{
 			Fail(FString::Printf(TEXT("rest_egg: the belly swelled %.1f cm (2 to 9 wanted) and %.1f once the egg was out"), State->EggSwell, State->EggSwellLate));
+		}
+		if (State->bReady && State->EggFrames > 0 && State->EggOnBed == 0)
+		{
+			Fail(TEXT("rest_egg: nobody squatted up on her bed"));
 		}
 		if (State->EggFastest > 260.0f)
 		{

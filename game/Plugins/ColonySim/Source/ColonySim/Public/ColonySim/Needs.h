@@ -87,6 +87,10 @@ struct Bed {
     std::vector<Entity> owners;  // at most the def's `building.sleepingSlots`; slot i is the i-th footprint cell
 };
 
+// How high a bed's mattress is over the floor, metres: visual.sleepHeight, a bunk bed's visual.sleepHeights by bunk; without
+// either a bedroll's pad, a sleeping spot's bare ground, or an ordinary bed.
+COLONY_API float mattressTop(const Def& bed, size_t bunk = 0);
+
 // The numbers from the NeedRules def (data/defs/Rules). `present` is false when the defs have
 // none, in which case pawns get no needs.
 struct COLONY_API NeedRules {
