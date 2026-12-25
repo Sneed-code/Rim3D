@@ -17,6 +17,8 @@ SCALLOP = 0.40          # how far the web's edge hangs in between two spines, of
 PAST = 1.16             # a spine's bare tip reaches this far past the web
 MIDDLE = np.array([0.0, 6.0, -1.6])     # cm in the head's own frame (y back, z up): the fan's middle, and where it lies on the skull
 PLANE = ((0, 5.2), (60, 6.6), (100, 6.9), (125, 6.0))
+HIGH_MIDDLE = np.array([0.0, 6.0, 0.4])
+HIGH_PLANE = ((0, 3.2), (45, 4.6), (75, 5.8), (100, 6.4), (125, 5.8))
 
 
 def unit(v):
@@ -96,10 +98,12 @@ def between(a, b, share):
 
 def roots(skin, turn):
     """Where the fan stands on the skull, by the angle from straight up (radians), and the way out from there."""
-    depth = np.interp(np.abs(np.degrees(turn)), *np.array(PLANE).T)
+    high = getattr(skin, "high", False)            # a person's tall skull (lizh.py), not a lizard's low one
+    depth = np.interp(np.abs(np.degrees(turn)), *np.array(HIGH_PLANE if high else PLANE).T)
+    middle = HIGH_MIDDLE if high else MIDDLE
     radial = np.c_[np.sin(turn), np.zeros(len(turn)), np.cos(turn)]
-    start = MIDDLE * [1, 0, 1] + np.c_[np.zeros(len(turn)), depth, np.zeros(len(turn))]
-    return skin.shoot(start + radial * 11, -radial), radial       # from outside: there are lids and a mouth inside
+    start = middle * [1, 0, 1] + np.c_[np.zeros(len(turn)), depth, np.zeros(len(turn))]
+    return skin.shoot(start + radial * (16 if high else 11), -radial), radial       # from outside: there are lids and a mouth inside
 
 
 def ridges(skin, step=0.05):
@@ -109,6 +113,15 @@ def ridges(skin, step=0.05):
     for turn, x, y in ((0, 0.0, -1.2), (15, 1.25, 0.2), (-15, -1.25, 0.2), (31, 2.7, 1.6), (-31, -2.7, 1.6)):
         end = roots(skin, np.radians([float(turn)]))[0][0]
         s = np.linspace(0, 1, 12)[:, None]
+        if getattr(skin, "high", False):        # up a steep forehead: rays towards the skull's middle, from the brow round to the crown
+            heart = np.array([end[0] * 0.5, 6.0, 2.0])
+            low = skin.shoot(np.array([[x * 0.75, -12.0, 0.5 + 0.75 * abs(x)]]), np.array([[0, 1.0, 0]]))[0]
+            way = unit(unit(low - heart) * (1 - s) + unit(end - heart) * s)
+            q = skin.shoot(heart + way * 18, -way)
+            far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+            at = np.arange(0, far[-1], step)
+            out.append(gaussian_filter1d(np.stack([np.interp(at, far, q[:, k]) for k in range(3)], 1), 5, axis=0, mode="nearest"))
+            continue
         q = np.array([x, y, 9.0]) * (1 - s) + np.array([end[0], end[1], 9.0]) * s
         q[:, 0] += np.sign(x) * 0.25 * np.sin(np.pi * s[:, 0])
         q = skin.shoot(q, np.tile([0, 0, -1.0], (len(q), 1)))

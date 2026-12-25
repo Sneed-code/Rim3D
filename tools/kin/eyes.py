@@ -2,7 +2,7 @@
 change both. Points q in iris radii from the iris's middle, x across and y up."""
 import numpy as np
 # inner: the iris next to the pupil; outer: towards its rim; pupil: half height, half width (the same = round). Linear colours.
-EYES=dict(panther=dict(pupil=(.34,.34)),wolf=dict(pupil=(.33,.33)),fox=dict(pupil=(.66,.17)),lizard=dict(pupil=(.74,.13)),snake=dict(pupil=(.80,.10)))
+EYES=dict(panther=dict(pupil=(.34,.34)),wolf=dict(pupil=(.33,.33)),fox=dict(pupil=(.66,.17)),lizard=dict(pupil=(.74,.13)),skink=dict(pupil=(.74,.13)),snake=dict(pupil=(.80,.10)))
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
 def _h(x,y): v=np.sin(x*12.9898+y*78.233)*43758.5453; return v-np.floor(v)
 def fibre(ang,t,n,m):

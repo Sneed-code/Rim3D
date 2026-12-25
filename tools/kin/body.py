@@ -80,9 +80,11 @@ if KIN=='lizard': COATS=dict(   # spot: dark bars; warm: head and flanks; mark: 
  green=dict(base=(.082,.150,.028),spot=(.014,.026,.009),warm=(.215,.205,.030),pale=(.40,.36,.155),mark=(.014,.018,.011),skin=(.055,.062,.035),nose=(.05,.045,.030),pattern='scales'),
  sand=dict(base=(.375,.235,.115),spot=(.105,.050,.026),warm=(.48,.235,.085),pale=(.66,.55,.39),mark=(.055,.028,.017),skin=(.16,.095,.055),nose=(.12,.07,.045),pattern='scales'),
  black=dict(base=(.0125,.0135,.017),spot=(.005,.0052,.006),warm=(.022,.029,.036),pale=(.070,.066,.062),mark=(.006,.006,.007),skin=(.022,.022,.024),nose=(.02,.018,.018),pattern='scales'),
+ bronze=dict(base=(.225,.125,.040),spot=(.095,.048,.016),warm=(.33,.185,.052),pale=(.50,.335,.135),mark=(.070,.034,.012),skin=(.16,.10,.06),nose=(.10,.06,.035),pattern='scales'),
  gold=dict(base=(.27,.130,.032),spot=(.085,.038,.011),warm=(.43,.215,.042),pale=(.50,.335,.135),mark=(.070,.034,.012),skin=(.16,.10,.06),nose=(.10,.06,.035),pattern='scales'),
  rust=dict(base=(.060,.098,.150),spot=(.014,.021,.042),warm=(.40,.088,.014),pale=(.40,.26,.13),mark=(.012,.016,.028),skin=(.10,.045,.028),nose=(.07,.04,.03),pattern='scales'))
-if KIN=='lizard': IRIS=dict(green=((.80,.56,.085),(.56,.25,.028)),sand=((.74,.55,.16),(.50,.28,.05)),black=((.82,.30,.035),(.55,.085,.012)),gold=((.80,.50,.06),(.50,.23,.022)),rust=((.70,.60,.24),(.42,.33,.10)))
+if os.environ.get('FACE')=='human': [c_.update(skin=tuple(a*b for a,b in zip(c_['warm'],(.82,.68,1.35)))) for c_ in COATS.values()]      # the lips and lids of the lizard-kin's second face (PawnKin.cpp has the same rule)
+if KIN=='lizard': IRIS=dict(green=((.80,.56,.085),(.56,.25,.028)),sand=((.74,.55,.16),(.50,.28,.05)),black=((.82,.30,.035),(.55,.085,.012)),gold=((.80,.50,.06),(.50,.23,.022)),bronze=((.80,.50,.06),(.50,.23,.022)),rust=((.70,.60,.24),(.42,.33,.10)))
 if KIN=='snake': COATS=dict(   # spot: diamonds; warm: their rims and the flanks
  emerald=dict(base=(.017,.088,.020),spot=(.0045,.018,.008),warm=(.105,.205,.026),pale=(.27,.34,.10),mark=(.007,.014,.008),skin=(.030,.045,.026),nose=(.020,.026,.018),pattern='scales'),
  copper=dict(base=(.250,.105,.035),spot=(.060,.020,.009),warm=(.46,.25,.080),pale=(.60,.44,.27),mark=(.035,.013,.007),skin=(.10,.055,.030),nose=(.06,.034,.02),pattern='scales'),

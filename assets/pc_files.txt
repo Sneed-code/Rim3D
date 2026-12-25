@@ -141,6 +141,13 @@
 2190772	assets/raw/kin/kin_fox_CreatorMale.npz	t39zkd/kin_pack.zip
 1214944	assets/raw/kin/kin_lizard_CreatorFemale.npz	klsapb/lizard_pack.zip
 1074599	assets/raw/kin/kin_lizard_CreatorMale.npz	klsapb/lizard_pack.zip
+1476976	assets/raw/kin/T_KinSkinkCoat.png	klsapb/lizard_pack.zip
+1551075	assets/raw/kin/T_KinSkinkFur_CreatorFemale.png	klsapb/lizard_pack.zip
+1557335	assets/raw/kin/T_KinSkinkFur_CreatorMale.png	klsapb/lizard_pack.zip
+18021082	assets/raw/kin/T_KinSkinkScales_CreatorFemale.png	klsapb/lizard_pack.zip
+18497068	assets/raw/kin/T_KinSkinkScales_CreatorMale.png	klsapb/lizard_pack.zip
+1201929	assets/raw/kin/kin_skink_CreatorFemale.npz	klsapb/lizard_pack.zip
+1018462	assets/raw/kin/kin_skink_CreatorMale.npz	klsapb/lizard_pack.zip
 1862113	assets/raw/kin/kin_panther_CreatorFemale.npz	t39zkd/kin_pack.zip
 2134537	assets/raw/kin/kin_panther_CreatorMale.npz	t39zkd/kin_pack.zip
 1874360	assets/raw/kin/kin_wolf_CreatorFemale.npz	t39zkd/kin_pack.zip
@@ -355,7 +362,7 @@
 3050748	game/Saved/Mocap/SwimBreast/SwimBreast.fbx	Mocap/clean
 3050956	game/Saved/Mocap/SwimButterfly/SwimButterfly.fbx	Mocap/clean
 2992076	game/Saved/Mocap/SwimCrawl/SwimCrawl.fbx	Mocap/clean
-3331708	game/Saved/Mocap/SwimFloat/SwimFloat.fbx	Mocap/clean
+3782908	game/Saved/Mocap/SwimBackFloat/SwimBackFloat.fbx	Mocap/clean
 3051516	game/Saved/Mocap/SwimTread/SwimTread.fbx	Mocap/clean
 3783308	game/Saved/Mocap/Tantrum/Tantrum.fbx	Mocap/clean
 3598108	game/Saved/Mocap/TrainAnimal/TrainAnimal.fbx	Mocap/clean

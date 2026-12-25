@@ -1,6 +1,6 @@
 """Picture of the game's own way of drawing a kin: the fur painted in the skin (the material's maths, KinMaterials.h, done in numpy on the sheet) and the finished parts mesh."""
 import numpy as np,sys,os; from scipy.ndimage import map_coordinates; from PIL import Image
-os.environ['KIN']=kin=sys.argv[1]; coat=sys.argv[2]; sex=sys.argv[3]; S=4096
+kin=sys.argv[1]; H_=kin=='skink'; os.environ['KIN']='lizard' if H_ else kin; os.environ.update(FACE='human' if H_ else ''); coat=sys.argv[2]; sex=sys.argv[3]; S=4096
 def im(p): return np.asarray(Image.open(p)).astype('f4')/255
 C=im(f'out/T_Kin{kin.capitalize()}Coat.png'); F=im(f'out/T_Kin{kin.capitalize()}Fur_{sex}.png'); H=im('gp/KinHairs.png')
 def samp(T,u,v,wrap=False):
@@ -8,7 +8,7 @@ def samp(T,u,v,wrap=False):
 u,v=np.meshgrid((np.arange(S)+.5)/S,(np.arange(S)+.5)/S); u=u.astype('f4');v=v.astype('f4')
 fr=lambda x:x-np.floor(x)
 def rnd(a,b): return fr(np.sin(a*127.1+b*311.7)*43758.5453)
-own=samp(F,u,v); d0=own[...,:2]*2-1; d0[...,1]*=-1; lizard=kin in('lizard','snake')
+own=samp(F,u,v); d0=own[...,:2]*2-1; d0[...,1]*=-1; lizard=kin in('lizard','snake','skink')
 if lizard:      # the scale sheet is this body's own (lizard.py): no tile, no turning
     q=np.asarray(Image.open(f'out/T_Kin{kin.capitalize()}Scales_{sex}.png')); t,hi,tu=[q[...,k].astype('f4')/255 for k in range(3)]; M=samp(C,u,v)
 else:
@@ -30,6 +30,6 @@ Image.fromarray((np.clip(lin(c),0,1)*255).astype('u1')).save('gp/col.png',compre
 Image.fromarray((bare*255).astype('u1')).save('gp/bare.png',compress_level=1); Image.fromarray((bare*ss(.05,.14,a)*ss(.5,.3,a)*255).astype('u1')).save('gp/wet.png',compress_level=1)      # wet: the lids' rims, not the nostrils
 
 # the eye sheet: MhKinEyeCode's maths on the eyeballs' own picture (no bending through the cornea)
-import eyes; n=1536; U,V_=np.meshgrid((np.arange(n)+.5)/n,(np.arange(n)+.5)/n); L=U<.5; dx=(U-np.where(L,.293,.707))/(.111*1.95); dy=(V_-np.where(L,.713,.297))/(.111*1.95); le=np.where(L,.10,-.10)
-q=np.stack([dx*np.cos(le)+dy*np.sin(le),dx*np.sin(le)-dy*np.cos(le)],-1); r=np.hypot(dx,dy); i,o=body.IRIS[coat]; e=eyes.iris(q,i,o,eyes.EYES[kin]['pupil']); w=ss(1.,1.6,r)[...,None]; w=np.array([.02,.013,.009])*(1-w)+np.array([.13,.075,.055])*w; m=ss(1.02,.985,r)[...,None]
+import eyes; EYE_=1.24 if H_ else 1.95; n=1536; U,V_=np.meshgrid((np.arange(n)+.5)/n,(np.arange(n)+.5)/n); L=U<.5; dx=(U-np.where(L,.293,.707))/(.111*EYE_); dy=(V_-np.where(L,.713,.297))/(.111*EYE_); le=np.where(L,.10,-.10)
+q=np.stack([dx*np.cos(le)+dy*np.sin(le),dx*np.sin(le)-dy*np.cos(le)],-1); r=np.hypot(dx,dy); i,o=body.IRIS[coat]; e=eyes.iris(q,i,o,eyes.EYES[kin]['pupil']); w=ss(1.,1.6,r)[...,None]; w=np.array([.02,.013,.009])*(1-w)+np.array([.13,.075,.055])*w; w=np.where(H_,np.array([.36,.28,.19])*(1-.75*np.exp(-((r-1.)/.10)**2))[...,None],w); m=ss(1.02,.985,r)[...,None]
 Image.fromarray((np.clip(lin(w*(1-m)+e*m),0,1)*255).astype('u1')).save('gp/eye.png',compress_level=1); K['tip']=body.FOXTIP.get(tuple(K['base']),K['pale']); np.savez('gp/k.npz',**{k:np.array(x) for k,x in K.items() if k!='pattern'})

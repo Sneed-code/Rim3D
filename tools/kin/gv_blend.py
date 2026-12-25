@@ -67,7 +67,7 @@ def tex(nt,p,nc=True,uv=None):
     if uv: q=no(nt,'ShaderNodeUVMap',uv_map=uv); nt.links.new(q.outputs[0],i.inputs[0])
     return i
 o,nt=mesh('body',P,[f for f in F if not all(under[i] for i in f)],None); me=o.data; keep=[k for k,f in enumerate(F) if not all(under[i] for i in f)]; u=np.concatenate([np.arange(st[k],st[k+1]) for k in keep]); me.uv_layers.new(name='uv').data.foreach_set('uv',UVB[u].astype('f4').ravel())
-b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); LIZ=kin in('lizard','snake'); bu.inputs['Strength'].default_value=1. if LIZ else .5; bu.inputs['Distance'].default_value=.002 if LIZ else .0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.44 if LIZ else .62; b.inputs['Sheen Weight'].default_value=0. if LIZ else .25; b.inputs['Sheen Roughness'].default_value=.4
+b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); LIZ=kin in('lizard','snake','skink'); bu.inputs['Strength'].default_value=1. if LIZ else .5; bu.inputs['Distance'].default_value=.002 if LIZ else .0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.44 if LIZ else .62; b.inputs['Sheen Weight'].default_value=0. if LIZ else .25; b.inputs['Sheen Roughness'].default_value=.4
 if LIZ:      # a nostril or the mouth's edge is a dull dark hole, no mirror; the lids are wet
     def two_(a_,b_,c_):
         r=[]

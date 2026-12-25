@@ -52,6 +52,7 @@ namespace
 		{5, TEXT("Ivory python"), 1.0f, {0.832f, 0.774f, 0.650f}, {0.809f, 0.610f, 0.304f}, {0.896f, 0.854f, 0.748f}, {0.926f, 0.906f, 0.854f}, {0.748f, 0.547f, 0.293f}, {0.748f, 0.584f, 0.527f}, {0.665f, 0.485f, 0.437f}, {0.767f, 0.313f, 0.221f}, {0.916f, 0.584f, 0.437f}, {0.926f, 0.906f, 0.854f}},
 		{5, TEXT("Coral snake"), 1.0f, {0.584f, 0.176f, 0.123f}, {0.112f, 0.100f, 0.106f}, {0.809f, 0.680f, 0.349f}, {0.798f, 0.665f, 0.527f}, {0.100f, 0.086f, 0.086f}, {0.272f, 0.152f, 0.133f}, {0.190f, 0.123f, 0.112f}, {0.798f, 0.547f, 0.152f}, {0.931f, 0.774f, 0.313f}, {0.798f, 0.665f, 0.527f}},
 		{5, TEXT("Blue viper"), 1.0f, {0.160f, 0.357f, 0.443f}, {0.070f, 0.143f, 0.227f}, {0.304f, 0.522f, 0.522f}, {0.650f, 0.694f, 0.665f}, {0.070f, 0.112f, 0.176f}, {0.160f, 0.221f, 0.253f}, {0.133f, 0.160f, 0.183f}, {0.798f, 0.634f, 0.221f}, {0.945f, 0.865f, 0.485f}, {0.650f, 0.694f, 0.665f}},
+		{4, TEXT("Bronze lizard"), 1.0f, {0.512f, 0.389f, 0.221f}, {0.341f, 0.243f, 0.133f}, {0.610f, 0.467f, 0.253f}, {0.735f, 0.614f, 0.403f}, {0.293f, 0.203f, 0.112f}, {0.437f, 0.349f, 0.272f}, {0.349f, 0.272f, 0.206f}, {0.735f, 0.517f, 0.160f}, {0.906f, 0.735f, 0.272f}, {0.735f, 0.614f, 0.403f}},
 	};
 	// Skin of the kin's own, whatever the coat over it: dark grey, black, brown, pinkish (sRGB).
 	const FLinearColor PawnKinSkins[] = {{0.25f, 0.24f, 0.24f}, {0.13f, 0.12f, 0.12f}, {0.38f, 0.27f, 0.22f}, {0.66f, 0.49f, 0.46f}};
@@ -59,10 +60,11 @@ namespace
 	const FPawnKinColours* PawnKinSet(int32 Kin, int32 Index)
 	{
 		const int32 Count = KinColouringCount(Kin);
+		const int32 Own = Kin > 0 && Kin < KinCount ? KinLike(Kin) : Kin;
 		int32 Left = Count > 0 ? ((Index % Count) + Count) % Count : 0;
 		for (const FPawnKinColours& Set : PawnKinSets)
 		{
-			if (Set.Kin == Kin && Left-- == 0)
+			if (Set.Kin == Own && Left-- == 0)
 			{
 				return &Set;
 			}
@@ -85,9 +87,10 @@ namespace
 int32 KinColouringCount(int32 Kin)
 {
 	int32 Count = 0;
+	const int32 Own = Kin > 0 && Kin < KinCount ? KinLike(Kin) : Kin;
 	for (const FPawnKinColours& Set : PawnKinSets)
 	{
-		Count += Set.Kin == Kin ? 1 : 0;
+		Count += Set.Kin == Own ? 1 : 0;
 	}
 	return Count;
 }
@@ -111,6 +114,13 @@ FKinLook KinColouring(int32 Kin, int32 Index)
 		Look.Light = Set->Light;
 		Look.Mark = Set->Mark;
 		Look.Skin = Set->Skin;
+		if (Kins[Kin].bPersonFace)
+		{
+			// Lips and lids like a person's: the coat's warm colour, redder and softer (tools/kin/body.py has the same rule).
+			const FLinearColor Warm = PawnKinLinear(Set->Fill);
+			const FColor Lips = FLinearColor(Warm.R * 0.82f, Warm.G * 0.68f, Warm.B * 1.35f).ToFColor(true);
+			Look.Skin = FLinearColor(Lips.R / 255.0f, Lips.G / 255.0f, Lips.B / 255.0f);
+		}
 		Look.Nose = Set->Nose;
 		Look.Eyes = Set->Eyes;
 		Look.EyesInner = Set->EyesInner;
@@ -215,7 +225,7 @@ void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights)
 
 float ASimPawnActor::GetMuzzleReach() const
 {
-	return Kin.Kin > 0 ? (Looks.MakeHuman.Contains(TEXT("Female")) ? KinMuzzleCmWoman : KinMuzzleCmMan) * KinHeadWeight * GetBodyScale() : 0.0f;
+	return Kin.Kin > 0 && !Kins[Kin.Kin].bPersonFace ? (Looks.MakeHuman.Contains(TEXT("Female")) ? KinMuzzleCmWoman : KinMuzzleCmMan) * KinHeadWeight * GetBodyScale() : 0.0f;
 }
 
 void ASimPawnActor::DestroyKin()
