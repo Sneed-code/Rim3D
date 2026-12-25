@@ -1,5 +1,6 @@
 // Smoke test `rest` (docs/design/wings-tails-rest.md): a harpy, a lizard-kin and a panther-kin sit down to a meal and go to bed. Their
-// wings pack and their tails come round the chair and lie on the bed: no part of them jumps, and none stays in the seat.
+// wings pack and their tails come round the chair and lie on the bed: no part of them jumps, and none stays in the seat. Then the harpy and
+// the lizard-kin lay an egg each (docs/design/egg-laying.md).
 #include "SmokeTest.h"
 
 #include "CreatorPeople.h"
@@ -7,6 +8,11 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "Components/SkeletalMeshComponent.h"
+
+#include "ColonySim/Clock.h"
+#include "ColonySim/EggLaying.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Plants.h"
@@ -31,6 +37,12 @@ namespace
 		float Deepest = 0.0f;  // cm into the seat or bed, once settled
 		TMap<int32, float> Settled;  // seconds at rest
 		bool bReady = false;
+		// The eggs
+		TMap<int32, FVector> Hips;  // against the actor, a frame ago
+		float EggFastest = 0.0f;    // cm a second
+		int32 EggFrames = 0;        // squatting, drawn so
+		int32 EggBare = 0;          // of them with the sim's word that the trousers are off
+		int32 Eggs = 0;
 	};
 }
 
@@ -247,4 +259,85 @@ void USmokeTestSubsystem::BuildRestPhases()
 	Sleep.Ready = [=]() { return !State->bReady || (State->Packed > 0 && State->Laid > 0); };
 	Sleep.Verify = [=]() { Judge(TEXT("rest_sleep")); };
 	Phases.Add(Sleep);
+
+	// 3. An egg is due: both squat, lay it and stand up again, with no jump anywhere.
+	FPhase Egg;
+	Egg.Name = TEXT("rest_egg");
+	Egg.WarmupSeconds = 2.0f;
+	Egg.MeasureSeconds = 26.0f;
+	Egg.PopGuardOff = TEXT("nobody is controlled");
+	Egg.Setup = [=, this]()
+	{
+		if (!State->bReady)
+		{
+			return;
+		}
+		colony::Sim* Sim = SimOf();
+		entt::registry& Reg = Sim->things().registry();
+		const char* Lineages[] = {"Harpy", "LizardKin"};
+		const int32 Who[] = {0, 1};
+		for (int32 I = 0; I < 2; ++I)
+		{
+			const colony::Entity One = State->People[Who[I]];
+			Sim->submit(colony::SetLineageCommand{One, Lineages[I]});
+			if (colony::Needs* Needs = Reg.try_get<colony::Needs>(One))
+			{
+				Needs->food = 0.9f;
+				Needs->rest = 1.0f;
+			}
+			colony::EggClock Clock;
+			Clock.laidAt = Sim->time().seconds - 6 * colony::kSecondsPerDay;
+			Clock.wokeAt = Sim->time().seconds + 60;
+			Reg.emplace_or_replace<colony::EggClock>(One, Clock);
+		}
+		const FVector Middle = Bridge()->SimToWorld(RestSmokeTable + 0.5f, RestSmokeTable + 9.0f, 0) + FVector(0.0, 0.0, 50.0);
+		const FVector Eye = Middle + FVector(-560.0, -330.0, 260.0);
+		ViewFrom(Eye, (Middle - Eye).Rotation());
+	};
+	Egg.OnFrame = [=, this]()
+	{
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const float Seconds = GetWorld()->GetDeltaSeconds();
+		State->Eggs = 0;
+		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+		{
+			const std::string& Name = Bridge()->GetDefs()->get(View.def).defName();
+			State->Eggs += Name == "EggHarpy" || Name == "EggLizardKin" ? 1 : 0;
+		}
+		for (int32 I = 0; Pawns && State->bReady && I < 2; ++I)
+		{
+			const colony::ThingView* View = Bridge()->GetCurrentSnapshot().find(State->People[I]);
+			const ASimPawnActor* Actor = View ? Pawns->FindPawn(View->id) : nullptr;
+			const USkeletalMeshComponent* Body = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+			if (!Body || Actor->GetEggWeight() <= 0.0f)
+			{
+				State->Hips.Remove(I);
+				continue;
+			}
+			State->EggFrames += Actor->GetEggWeight() > 0.95f ? 1 : 0;
+			State->EggBare += View->eggBare ? 1 : 0;
+			const FVector Hips = Body->GetBoneLocation(TEXT("pelvis")) - Actor->GetActorLocation();
+			if (const FVector* Last = State->Hips.Find(I); Last && Seconds > 0.004f && Seconds < 0.1f)
+			{
+				State->EggFastest = FMath::Max(State->EggFastest, static_cast<float>(FVector::Dist(*Last, Hips)) / Seconds);
+			}
+			State->Hips.Add(I, Hips);
+		}
+	};
+	Egg.Ready = [=]() { return !State->bReady || State->Eggs >= 2; };
+	Egg.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("eggFrames"), State->EggFrames);
+		PhaseNumbers.Add(TEXT("eggs"), State->Eggs);
+		PhaseNumbers.Add(TEXT("hipsFastestCmS"), State->EggFastest);
+		if (State->bReady && (State->EggFrames == 0 || State->EggBare == 0 || State->Eggs < 2))
+		{
+			Fail(FString::Printf(TEXT("rest_egg: seen squatting in %d frames, undressed in %d, %d eggs"), State->EggFrames, State->EggBare, State->Eggs));
+		}
+		if (State->EggFastest > 260.0f)
+		{
+			Fail(FString::Printf(TEXT("rest_egg: the hips jump, %.0f cm a second"), State->EggFastest));
+		}
+	};
+	Phases.Add(Egg);
 }

@@ -21,6 +21,7 @@
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Bills.h"
+#include "ColonySim/EggLaying.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Colonist.h"
@@ -584,6 +585,7 @@ struct SaveEntity {
     std::optional<Thrown> thrown;           // section "thrown" (thrown-bodies.md)
     std::optional<Held> held;               // section "thrown"
     std::optional<Grab> grab;               // section "thrown"
+    std::optional<EggClock> eggClock;       // section "eggLaying" (egg-laying.md)
     std::optional<Flight> flight;           // section "flight" (flight.md)
     std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
     std::optional<CraftFare> fare;          // section "workFlights"
@@ -6713,6 +6715,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(c.keep) && c.keep >= 0.0f, "the save file has a bad pace");
         });
     });
+    ar.section("eggLaying", 1, [&] {  // women who lay eggs (docs/design/egg-laying.md)
+        saveParts(ar, "eggClocks", e, &SaveEntity::eggClock, [&](EggClock& c) {
+            ar.value("laidAt", c.laidAt);
+            ar.value("wokeAt", c.wokeAt);
+            ar.value("tryAt", c.tryAt);
+            ar.value("egg", c.egg);
+        });
+    });
     ar.section("flight", 3, [&] {  // creatures on their own wings (docs/design/flight.md)
         saveParts(ar, "flight", e, &SaveEntity::flight, [&](Flight& f) {
             ar.value("phase", f.phase);
@@ -8139,6 +8149,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Thrown* thrown = reg.try_get<Thrown>(e)) {
         out.thrown = *thrown;
     }
+    if (const EggClock* eggClock = reg.try_get<EggClock>(e)) {
+        out.eggClock = *eggClock;
+    }
     if (const Held* held = reg.try_get<Held>(e)) {
         out.held = *held;
     }
@@ -9051,6 +9064,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.thrown) {
         reg.emplace<Thrown>(entity, *e.thrown);
+    }
+    if (e.eggClock) {
+        reg.emplace<EggClock>(entity, *e.eggClock);
     }
     if (e.held) {
         reg.emplace<Held>(entity, *e.held);

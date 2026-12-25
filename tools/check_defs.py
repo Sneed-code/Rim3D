@@ -45,6 +45,7 @@ REFERENCES = [
     ("Things", "race.milk.thing", "Things"),
     ("Things", "race.wool.thing", "Things"),
     ("Things", "race.eggs.unfertilizedThing", "Things"),
+    ("Genes", "eggs.thing", "Things"),
     ("Things", "race.eggs.fertilizedThing", "Things"),
     ("Things", "hatches.into", "Things"),
     ("Things", "verbs[].defaultProjectile", "Projectiles"),

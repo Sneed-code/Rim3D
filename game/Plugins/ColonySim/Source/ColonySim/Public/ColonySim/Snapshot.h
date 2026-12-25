@@ -316,6 +316,12 @@ struct ThingView {
     // then is Unreal's to add). No nudity and no sex animation.
     bool lovin = false;
     int lovinPose = 0;          // 3: self-lovin, alone under the covers
+    // Laying an egg (docs/design/egg-laying.md): an EggPhase (0: not at it), how far through it (0 to 1), and the egg once it is
+    // out. `eggBare`: what she wears on her legs alone isn't drawn just then, as if she had it off; it stays hers and worn.
+    uint8_t eggPhase = 0;
+    bool eggBare = false;
+    float eggShare = 0.0f;
+    Entity egg = kNoEntity;
     // Libido, 0 to 1 (sneed 2026-12-04, docs/design/lovin.md "Libido"); below 0: this pawn has none.
     float libido = -1.0f;
     // Recreation, comfort and outdoors needs (docs/design/recreation.md): 0 empty to 1 full, else -1.

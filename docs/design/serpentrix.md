@@ -68,6 +68,10 @@ foot a sixth of a second after the first, while the knees give a little and come
 `SerpentrixBody`: a harpy's on skin instead of feathers, so a little faster, turning tighter, gliding less far and tiring sooner. No
 `talons`: no grabs from a dive and no kicks. They carry people off in both arms ([flight.md](flight.md) "In its arms").
 
+## Eggs
+
+An egg every few days, as harpies and lizard-kin women do: egg-laying.md.
+
 ## Not yet
 
 Towns on their floating islands and names for their peoples ([race-towns.md](race-towns.md), another branch).

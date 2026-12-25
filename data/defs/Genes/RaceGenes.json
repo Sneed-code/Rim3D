@@ -66,7 +66,8 @@
       "liftKg": 120, "carryKg": 105, "tireSeconds": 75, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 21, "stones": 3,
       "talons": {"damage": "Cut", "power": 13, "penetration": 0.2}
     },
-    "ours": ["flight: a very big soaring bird with a woman's weight (docs/design/flight.md)"] },
+    "eggs": {"thing": "EggHarpy", "everyDays": 5},
+    "ours": ["eggs: sneed 2026-12-24 (docs/design/egg-laying.md)", "flight: a very big soaring bird with a woman's weight (docs/design/flight.md)"] },
 
   { "defName": "PantherKinBody", "parent": "RaceGeneBase", "label": "panther-kin body", "category": "Cosmetic",
     "description": "A big cat's head, ears, paws and long tail on a human build, with short fur all over: black, spotted, snow or plain.",
@@ -82,7 +83,9 @@
 
   { "defName": "LizardKinBody", "parent": "RaceGeneBase", "label": "lizard-kin body", "category": "Cosmetic",
     "description": "A lizard's head, slit eyes, claws, horned crest and heavy tail on a human build, with scales all over: broad plates on the back, fine ones on the face and belly.",
-    "visual": { "kin": "Lizard" } },
+    "visual": { "kin": "Lizard" },
+    "eggs": {"thing": "EggLizardKin", "everyDays": 5},
+    "ours": ["eggs: sneed 2026-12-24 (docs/design/egg-laying.md)"] },
 
   { "defName": "HollowBones", "parent": "RaceGeneBase", "label": "hollow bones",
     "description": "Bones light enough to fly on break sooner: 10% fewer hit points and less blood.",
@@ -117,7 +120,8 @@
       "liftKg": 118, "carryKg": 95, "tireSeconds": 60, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 22, "stones": 3,
       "arms": {"up": 1.12, "ahead": 0.36}
     },
-    "ours": ["flight: a harpy's (docs/design/flight.md) on skin instead of feathers: a little faster, turns tighter, glides less far and tires sooner. No talons: a person's feet strike nothing, and it carries people in its arms, 10 kg less than talons hold"] },
+    "eggs": {"thing": "EggSerpentrix", "everyDays": 5},
+    "ours": ["eggs: sneed 2026-12-24 (docs/design/egg-laying.md)", "flight: a harpy's (docs/design/flight.md) on skin instead of feathers: a little faster, turns tighter, glides less far and tires sooner. No talons: a person's feet strike nothing, and it carries people in its arms, 10 kg less than talons hold"] },
 
   { "defName": "ButeosBody", "parent": "RaceGeneBase", "label": "Buteos body", "category": "Cosmetic",
     "description": "Broad feathered wings on the back, barred like a buzzard's. Everything else, feet and ears too, is an ordinary woman's.",
