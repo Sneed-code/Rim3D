@@ -11,8 +11,11 @@ namespace {
 
 constexpr double kDressPavement = 0.115;
 constexpr double kDressGround = 0.03;
+constexpr double kDressUnder = 0.2;  // what needs less room than this lies under the rest: grass, a quay
 
 double dressBetween(Rng& rng, double a, double b) { return a + (b - a) * rng.unit(); }
+
+bool dressStands(const Thing& t, const Packer& packer, const Vec2& p) { return t.on.empty() || packer.onWater(p.x, p.y) == (t.on == "water"); }
 
 // One thing with its lamp and whoever uses it. `turn`: the way its front looks.
 void dressPut(Emit& e, const Thing& t, double x, double y, double z, double turn, Rng& rng) {
@@ -70,13 +73,17 @@ void dressThings(const Street& street, std::size_t k, const std::vector<Thing>& 
                 }
                 const Vec2 p0 = e.frame().at(s - t.room - 0.5, y);
                 const Vec2 p1 = e.frame().at(s + t.room + 0.5, y);
-                if (packer.streets().covers(p0.x, p0.y, tag) || packer.streets().covers(p1.x, p1.y, tag) || packer.gates().covers(p.x, p.y, -1)) {
+                if (packer.streets().covers(p0.x, p0.y, tag) || packer.streets().covers(p1.x, p1.y, tag) || packer.gates().covers(p.x, p.y, -1) ||
+                    packer.blocked().covers(p.x, p.y, -1) || packer.blocked().covers(p0.x, p0.y, -1) || packer.blocked().covers(p1.x, p1.y, -1) || (!track && packer.onWater(p.x, p.y)) || !dressStands(t, packer, p)) {
                     continue;
                 }
-                if (std::any_of(taken.begin(), taken.end(), [&](const Taken& q) { return std::hypot(q.s - s, q.y - y) < q.room + t.room; })) {
+                const bool under = t.room < kDressUnder;
+                if (!under && std::any_of(taken.begin(), taken.end(), [&](const Taken& q) { return std::hypot(q.s - s, q.y - y) < q.room + t.room; })) {
                     continue;
                 }
-                taken.push_back({s, y, t.room});
+                if (!under) {
+                    taken.push_back({s, y, t.room});
+                }
                 dressPut(e, t, s, y, track || middle ? 0.0 : kDressPavement, side > 0.0 ? 0.0 : 180.0, rng);
             }
         }
@@ -138,6 +145,17 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
             }
         }
     }
+    for (const Thing& t : rule.rows) {
+        const int across = std::max(1, static_cast<int>(2.0 * ex / t.least));
+        const int deep = std::max(1, static_cast<int>(2.0 * ey / t.apart));
+        for (int j = 0; j < deep; ++j) {
+            for (int i = 0; i < across; ++i) {
+                if (chance(rng, t.share)) {
+                    put(t, (i - 0.5 * (across - 1)) * t.least, (j - 0.5 * (deep - 1)) * t.apart, 0.0);
+                }
+            }
+        }
+    }
     for (const Thing& t : rule.fill) {
         const double wx = hw - rule.inset - t.room;
         const double wy = hd - rule.inset - t.room;
@@ -157,6 +175,86 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
             e.person(chance(rng, 0.6) ? "walk" : chance(rng, 0.5) ? "chat" : "stand", x, y, kDressGround, 360.0 * rng.unit(), rng);
         }
     }
+}
+
+// What stands along the water's edge: quays and cranes, a broken wall, hedges and lamps. Seen from the land its front is the water.
+void dressShore(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed) {
+    struct Taken {
+        Vec2 at;
+        double room;
+    };
+    std::vector<Taken> taken;
+    for (std::size_t n = 0; n < rules.character.shore.size(); ++n) {
+        const Thing& t = rules.character.shore[n];
+        const double reach = rules.detailRadius * t.reach;
+        const bool under = t.room < kDressUnder;
+        for (std::size_t ring = 0; ring < in.water.size(); ++ring) {
+            const std::vector<Vec2>& pts = in.water[ring];
+            for (std::size_t i = 0, j = pts.size() - 1; i < pts.size(); j = i++) {
+                Vec2 a = pts[j];
+                Vec2 b = pts[i];
+                const double len = std::hypot(b.x - a.x, b.y - a.y);
+                if (len < 2.0 * t.room) {
+                    continue;
+                }
+                const Vec2 mid{(a.x + b.x) * 0.5, (a.y + b.y) * 0.5};
+                const Vec2 left{-(b.y - a.y) / len, (b.x - a.x) / len};
+                const bool wetLeft = packer.onWater(mid.x + left.x, mid.y + left.y);
+                if (wetLeft == packer.onWater(mid.x - left.x, mid.y - left.y)) {
+                    continue;  // where the plan only cut the water in two
+                }
+                if (wetLeft) {
+                    std::swap(a, b);
+                }
+                Emit e(out, Frame(a.x, a.y, std::atan2(b.y - a.y, b.x - a.x) * kDeg));
+                Rng rng(seedFor(seed, "shore" + std::to_string(n) + "." + std::to_string(ring) + "." + std::to_string(i)));
+                for (double s = t.room + dressBetween(rng, 0.0, t.most - t.least); s <= len - t.room + 0.01; s += dressBetween(rng, t.least, t.most)) {
+                    const Vec2 p = e.frame().at(s, t.at);
+                    const Vec2 foot = e.frame().at(s, std::max(t.at, 1.0));
+                    if (std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) > reach || !chance(rng, t.share) || !dressStands(t, packer, p) ||
+                        packer.blocked().covers(foot.x, foot.y, -1) || packer.streets().covers(foot.x, foot.y, -1) ||
+                        (!under && std::any_of(taken.begin(), taken.end(), [&](const Taken& q) { return std::hypot(q.at.x - p.x, q.at.y - p.y) < q.room + t.room; }))) {
+                        continue;
+                    }
+                    if (!under) {
+                        taken.push_back({p, t.room});
+                    }
+                    dressPut(e, t, s, t.at, kDressGround, 0.0, rng);
+                }
+            }
+        }
+    }
+}
+
+// The sea and the river as level strips, narrow ones where one stands beside them.
+void layWater(const Input& in, const Rules& rules, Output& out, int& order) {
+    const double reach = 1300.0;
+    const double close = rules.detailRadius * 1.5;
+    bool any = false;
+    for (double y = rules.focus.y - reach; y < rules.focus.y + reach;) {
+        const double away = std::fabs(y - rules.focus.y);
+        const double step = away < close ? 1.0 : 8.0;
+        const double mid = y + step * 0.5;
+        for (const std::vector<Vec2>& ring : in.water) {
+            std::vector<double> cuts;
+            for (std::size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++) {
+                if ((ring[i].y > mid) != (ring[j].y > mid)) {
+                    cuts.push_back((ring[j].x - ring[i].x) * (mid - ring[i].y) / (ring[j].y - ring[i].y) + ring[i].x);
+                }
+            }
+            std::sort(cuts.begin(), cuts.end());
+            for (std::size_t i = 0; i + 1 < cuts.size(); i += 2) {
+                const double x0 = std::max(cuts[i], rules.focus.x - reach);
+                const double x1 = std::min(cuts[i + 1], rules.focus.x + reach);
+                if (x1 - x0 > 0.5) {
+                    out.ribbons.push_back({"WATER", static_cast<float>(step), order, {{x0, mid}, {x1, mid}}});
+                    any = true;
+                }
+            }
+        }
+        y += step;
+    }
+    order += any ? 1 : 0;
 }
 
 void bridgeSites(const std::vector<Site>& sites, const Input& in, const Rules& rules, Output& out, std::uint64_t seed) {

@@ -367,6 +367,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         raiseBuilding(s, out, seed);
     }
     bridgeSites(sites, in, rules, out, seed);
+    dressShore(in, rules, packer, out, seed);
     for (const Lot& l : out.gardens) {
         dressGarden(l, out, seed);
     }
@@ -379,6 +380,12 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         dressSlaveMarket(out.slaveMarket.lot, out, seed);
     }
     int order = 0;
+    if (grand) {
+        layWater(in, rules, out, order);
+        if (!rules.character.base.empty()) {
+            out.base = rules.character.base;
+        }
+    }
     for (const Street& s : in.streets) {
         if (s.kind == "Expressway" || s.kind == "Edge") {
             continue;
@@ -414,6 +421,12 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         out.ribbons.push_back({"commons", static_cast<float>(kSlaveYardWide - 11.0), order++, {f.at(mid, 6.0), f.at(mid, kSlaveYardDeep - 6.0)}});
     }
     if (grand) {
+        for (const Site& s : sites) {
+            const auto court = rules.character.grounds.find(s.court.type);
+            if (s.court.w > 0.0 && court != rules.character.grounds.end()) {
+                dressGround(s.court, court->second, in, rules, out, seed, order);
+            }
+        }
         for (const Plot& p : in.plots) {
             const auto own = rules.character.plots.find(p.type);
             if (own != rules.character.plots.end() && own->second.rfind("ground:", 0) == 0 &&

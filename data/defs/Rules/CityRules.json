@@ -7,7 +7,14 @@
   "faction": "Concord",
   "biomes": ["TropicalRainforest", "TropicalSwamp"],
   "districts": {
-   "crown_centre": {"name": "Crown Centre", "east": 0, "south": 1}
+   "crown_centre": {"name": "Crown Centre", "east": 0, "south": 1},
+   "stacks": {"name": "The Stacks", "east": 0, "south": 2},
+   "palatine": {"name": "Palatine", "east": -2, "south": 1},
+   "furnace": {"name": "The Furnace", "east": -1, "south": 2},
+   "highgarden": {"name": "Highgarden", "east": 1, "south": 1},
+   "drowned_coast": {"name": "Drowned Coast", "east": -1, "south": 1},
+   "docks": {"name": "The docks", "east": 1, "south": 0},
+   "greenbelt": {"name": "Greenbelt", "east": -2, "south": 2}
   },
   "mapSize": 384,
   "people": 60,

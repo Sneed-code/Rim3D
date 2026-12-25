@@ -455,12 +455,14 @@ def dial_glass(name, strength):
     n.mat.cycles.emission_sampling = "NONE"
 
 
-def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None, grime=None, mix=0.0, under=(.8, .72, .6)):
+def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None, grime=None, mix=0.0, under=(.8, .72, .6), tint=None):
     """mix above 0: the second scan lies in patches here (always so in the pictures), and corners carry a tone of their own."""
     n = Nodes(name)
     g = n.new("ShaderNodeNewGeometry")
     p = g.outputs["Position"]
     col, r = n.scan(sid, tile, p)
+    if tint:
+        col = n.mix(1.0, col, tint, "MULTIPLY")
     if second:
         c2, _ = n.scan(second, tile * 1.3, p, rough=False)
         if mix:
@@ -1167,6 +1169,12 @@ def build_all(night=1.0, wet=.6):
     scan_mat("SHUTTER", "painted_metal_shutter", 2.0, rough=.75, metal=.15, grime=.8, palette=SHUTTERS)
     scan_mat("SHUTTERBOX", "rusty_painted_metal", 1.5, (.6, .56, .5), rough=.8, metal=.2, grime=.8)
     scan_mat("LOUVRE", "rusty_painted_metal", 1.3, (.55, .62, .6), rough=.8, metal=.2, grime=.7)
+    scan_mat("ST_SHELL", "painted_concrete_02", 2.2, (1.5, 1.52, 1.5), rough=.75, metal=.05, grime=.6)  # the homes of the Stacks; each has its own paint in the vertex colours
+    scan_mat("VN_SOLAR", "square_tiled_wall", 1.25, (.05, .075, .15), rough=.3, metal=.4, grime=.25, strength=.15)
+    scan_mat("HG_TILE", "worn_plaster_wall", 1.1, (1.0, .42, .26), rough=.95, grime=.5, strength=.35)  # clay tiles; the piece has their shape
+    scan_mat("HG_POOLTILE", "square_tiled_wall", 1.1, (.35, .85, .9), rough=.4, grime=.05, strength=.2)
+    scan_mat("HG_RENDER", "concrete_wall_007", 2.4, (2.3, 2.2, 2.0), grime=.3)  # limewashed walls that stand by themselves
+    scan_mat("FU_BRICK", "red_brick_plaster_patch_02", 1.9, (.62, .58, .56), grime=.7, strength=.8)
     scan_mat("SHUTTERWOOD", "distressed_painted_planks", 1.6, (.45, .6, .55), grime=.6)
     scan_mat("PAINTWOOD", "distressed_painted_planks", 1.4, (.5, .56, .45), grime=.5)
     scan_mat("WOOD", "worn_planks", 1.5, (.6, .44, .32), rough=.75, grime=.3)
@@ -1348,5 +1356,12 @@ def build_all(night=1.0, wet=.6):
     scan_mat("AV_PAINT", "painted_concrete_02", 1.7, (1.15, 1.13, 1.1), rough=.34, metal=.25, grime=.22, palette=CARS, strength=.12, worn=.74)
     simple("AV_GLASS", (.012, .016, .018), .07, metal=.2, spec=.8)
     simple("AV_TYRE", (.022, .021, .02), .82)
-    ground("SETTS", "patterned_cobblestone", 2.6, wet * .45, dark=.6, grime=.35)
-    simple("WATER", (.012, .02, .022), .06, spec=.8)
+    # The bare ground of the districts that are not paved all over.
+    ground("PA_LAWN", "grass_ground", 2.6, -1.2, "sparse_grass", grime=.08, tint=(.42, .74, .32))
+    ground("DC_SAND", "damp_beach_sand", 3.0, wet * .5, "coral_mud_01", dark=.6, grime=.25, tint=(1.35, 1.25, 1.1))
+    ground("FU_GROUND", "dirty_concrete", 4.5, wet * .3, "gravelly_sand", dark=.6, grime=.8)
+    ground("GB_SOIL", "red_laterite_soil_stones", 2.8, wet * .5 - .8, "sparse_grass", dark=.6, grime=.15, tint=(1.25, 1.15, 1.05))
+    ground("GB_MUD", "farm_soil", 2.4, wet * .6, "brown_mud_03", dark=.6, grime=.1, tint=(.75, .62, .5))
+    scan_mat("GB_THATCH", "thatch_roof_angled", 1.4, (1.15, .95, .7), rough=1.0, grime=.3, strength=.8)
+    ground("SETTS", "patterned_cobblestone", 2.6, wet * .1, dark=.45, grime=.18, tint=(2.7, 2.6, 2.45))
+    scan_mat("WATER", "dirty_concrete", 5.0, (.045, .085, .08), rough=.09, grime=0, strength=.05, spec=.8)  # murky, never quite flat

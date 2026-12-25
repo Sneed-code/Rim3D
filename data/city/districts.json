@@ -1,58 +1,507 @@
 {
  "about": "What each district of Thalassa builds (docs/design/city-estates.md). A scene names its character; a character gives each plot type a building or an open ground, and the rows that close the streets between. Finishes: 0-7 patched plaster, 8 ivory, 9 white, 10 ash grey, 11 sand, 12 sea green (materials.py FINISHES).",
- "looks": {
-  "CC": {"square": [0, 1, 2, 3, 0, 2], "round": [4, 5], "roundChance": 0.3},
-  "PA": {"square": [6, 0]},
-  "HG": {"square": [7, 3], "round": [4, 5], "roundChance": 0.4}
- },
+ "looks": {"CC": {"square": [0, 1, 2, 3, 0, 2], "round": [4, 5], "roundChance": 0.3}, "PA": {"square": [6, 0]}, "HG": {"square": [7, 3], "round": [4, 5], "roundChance": 0.4}},
  "characters": {
   "crown_centre": {
-   "plots": {"Office": "guild_office", "Arcology": "arcology", "HighRise": "home_tower", "Exchange": "exchange", "Plaza": "ground:plaza", "Yard": "ground:plaza", "Commons": "ground:commons"},
+   "plots": {
+    "Office": "guild_office",
+    "Arcology": "arcology",
+    "HighRise": "home_tower",
+    "Exchange": "exchange",
+    "Plaza": "ground:plaza",
+    "Yard": "ground:plaza",
+    "Commons": "ground:commons"
+   },
    "rows": {"core_row_office": 3, "core_row_homes": 3, "core_row_garden": 2},
-   "rowLeast": 5, "rowMost": 9, "rowDeep": 12, "pavement": 5.0, "alleyChance": 0.05, "street": "avenue",
+   "rowLeast": 5,
+   "rowMost": 9,
+   "rowDeep": 12,
+   "pavement": 5.0,
+   "alleyChance": 0.05,
+   "street": "avenue",
    "road": "SETTS",
    "trees": ["SM_FlameTree_grown_0", "SM_FlameTree_grown_1", "SM_CoconutPalm_grown_1", "SM_SeaHibiscus_grown_0"]
+  },
+  "stacks": {
+   "plots": {
+    "Megablock": "megablock",
+    "Tenement": "tenement",
+    "VertFarm": "farm_tower",
+    "School": "block_school",
+    "Hospital": "block_school",
+    "ShopRow": "block_hall",
+    "HighRise": "tenement",
+    "Arcology": "megablock",
+    "PasteWorks": "block_hall",
+    "Yard": "ground:block_yard",
+    "Park": "ground:block_yard",
+    "Plaza": "ground:block_yard"
+   },
+   "rows": {"stack_row_homes": 3, "stack_row_decks": 2},
+   "rowLeast": 5,
+   "rowMost": 9,
+   "rowDeep": 12,
+   "pavement": 4.0,
+   "alleyChance": 0.12,
+   "street": "list",
+   "road": "ASPHALT",
+   "traffic": 0.7,
+   "folk": 1.6,
+   "bridge": "ST_Bridge",
+   "cars": {"AV_Van": 2, "AV_CarA": 2, "AV_CarB": 1},
+   "things": [
+    {"what": ["ST_Lamp"], "every": 24, "at": 0.5, "room": 0.5, "lit": true, "light": "lamp", "lightZ": 6.2, "lightOut": 1.5, "watts": 170, "reach": 1.3},
+    {
+     "what": {"ST_Stall0": 3, "ST_Stall1": 2, "ST_Stall2": 2},
+     "every": [5, 16],
+     "at": 1.3,
+     "room": 1.5,
+     "turn": 180,
+     "light": "bulb",
+     "lightZ": 1.9,
+     "watts": 30,
+     "lit": true,
+     "people": ["vendor"],
+     "share": 0.75
+    },
+    {"what": ["ST_Seats"], "every": [14, 34], "at": 1.5, "room": 1.9, "people": ["sit", "chat"]},
+    {"what": ["ST_Planter"], "every": [12, 30], "at": 0.9, "room": 1.6},
+    {"what": ["ST_Cabinets"], "every": [30, 60], "at": 0.8, "room": 1.4, "turn": 180},
+    {"what": ["SR_Scooter"], "every": [2, 9], "at": 0.9, "room": 0.5, "turn": 84},
+    {
+     "what": {"SM_FlameTree_grown_0": 1, "SM_CoconutPalm_grown_1": 1, "SM_Banana_grown_0": 2},
+     "every": [18, 44],
+     "at": 0.9,
+     "room": 0.8,
+     "spin": true,
+     "size": [0.6, 0.9]
+    }
+   ]
+  },
+  "palatine": {
+   "plots": {
+    "Palace": "palace",
+    "Chapel": "state_hall",
+    "Garrison": "state_hall",
+    "Vault": "state_vault",
+    "Villa": "state_house",
+    "Apartments": "state_house",
+    "Clinic": "state_house",
+    "Office": "state_hall",
+    "Park": "ground:parterre",
+    "Yard": "ground:parterre",
+    "Plaza": "ground:parterre"
+   },
+   "rows": {"state_hall": 1, "state_house": 2},
+   "rowShare": 0.45,
+   "pavement": 5.0,
+   "street": "list",
+   "road": "SETTS",
+   "traffic": 0.12,
+   "folk": 0.5,
+   "base": "PA_LAWN",
+   "cars": {"AV_CarB": 1},
+   "things": [
+    {"what": ["PA_Lamp"], "every": 18, "at": 0.9, "room": 0.6, "lit": true, "light": "lamp", "lightZ": 6.4, "watts": 240, "reach": 1.4},
+    {"what": ["PA_Flag"], "every": 36, "at": 3.6, "room": 0.8, "narrowest": 16, "reach": 1.6},
+    {"what": ["PA_Basin"], "every": [26, 40], "from": "wall", "at": -3.4, "room": 4.3, "narrowest": 16},
+    {"what": ["PA_Parterre"], "every": [8, 13], "from": "wall", "at": -4.6, "room": 3.2},
+    {"what": ["SM_FountainFanPalm_grown_0"], "every": 9, "at": 2.4, "room": 0.8, "spin": true, "size": [0.9, 1.05], "reach": 1.4},
+    {"what": [""], "every": [30, 50], "from": "wall", "at": 1.0, "room": 0.6, "people": ["guard", "guard"]},
+    {
+     "what": {"SM_FlameTree_grown_0": 2, "SM_SeaHibiscus_grown_0": 1},
+     "every": [9, 15],
+     "from": "wall",
+     "at": -12,
+     "room": 2.5,
+     "spin": true,
+     "size": [0.9, 1.2],
+     "reach": 1.4
+    },
+    {"what": ["HG_Hedge"], "every": 6.02, "from": "wall", "at": -17, "room": 3.0, "reach": 1.2},
+    {
+     "what": {"SM_CoconutPalm_grown_1": 2, "SM_FlameTree_grown_1": 2, "SM_TravellersPalm_grown_0": 1},
+     "every": [8, 16],
+     "from": "wall",
+     "at": -25,
+     "room": 2.5,
+     "spin": true,
+     "size": [0.8, 1.2],
+     "reach": 1.4
+    },
+    {"what": ["HG_Lawn"], "every": 4.0, "room": 0.0, "from": "wall", "at": -7.4, "reach": 0.7},
+    {"what": ["HG_Lawn"], "every": 4.0, "room": 0.0, "from": "wall", "at": -11.4, "reach": 0.6}
+   ]
+  },
+  "highgarden": {
+   "plots": {
+    "Villa": "villa",
+    "Apartments": "villa_flats",
+    "Embassy": "embassy",
+    "HighRise": "home_tower",
+    "Office": "guild_office",
+    "Arcology": "arcology",
+    "Park": "ground:villa_garden",
+    "Yard": "ground:villa_garden",
+    "Plaza": "ground:parterre",
+    "Commons": "ground:villa_garden"
+   },
+   "rows": {"villa_flats": 1},
+   "rowShare": 0.0,
+   "pavement": 2.5,
+   "street": "list",
+   "road": "SETTS",
+   "traffic": 0.35,
+   "folk": 0.35,
+   "base": "PA_LAWN",
+   "cars": {"AV_CarB": 3, "AV_CarA": 1},
+   "things": [
+    {"what": ["HG_Gate"], "every": [34, 58], "from": "wall", "at": -0.35, "room": 3.05, "turn": 0},
+    {"what": {"HG_Wall0": 2, "HG_Wall1": 2, "HG_Hedge": 1}, "every": 6.12, "from": "wall", "at": -0.35, "room": 3.05, "reach": 1.3},
+    {"what": ["HG_Lamp"], "every": 14, "at": 0.4, "room": 0.3, "lit": true, "light": "bulb", "lightZ": 1.3, "watts": 60, "reach": 1.2},
+    {
+     "what": {"SM_FlameTree_grown_1": 2, "SM_RainTree_grown_0": 1, "SM_CoconutPalm_grown_1": 1},
+     "spin": true,
+     "size": [0.8, 1.2],
+     "every": [14, 20],
+     "at": 0.7,
+     "room": 0.6,
+     "reach": 1.3
+    },
+    {
+     "what": {"SM_FlameTree_grown_0": 2, "SM_FlameTree_grown_1": 2, "SM_SeaHibiscus_grown_0": 2},
+     "every": [11, 19],
+     "from": "wall",
+     "at": -3.4,
+     "room": 2.0,
+     "spin": true,
+     "size": [0.9, 1.25],
+     "reach": 1.4
+    },
+    {
+     "what": {"SM_ShrubRoundleaf_grown_0": 2, "SM_ShrubRoundleaf_grown_1": 2, "SM_Bougainvillea_grown_0": 2, "SM_TiPlant_grown_1": 2, "SM_CannaLily_grown_0": 1},
+     "every": [2, 4],
+     "from": "wall",
+     "at": -1.7,
+     "room": 0.7,
+     "spin": true,
+     "size": [0.8, 1.2]
+    },
+    {
+     "what": {"SM_CoconutPalm_grown_1": 2, "SM_TravellersPalm_grown_0": 2, "SM_FountainFanPalm_grown_1": 2, "SM_Banana_grown_0": 1},
+     "every": [7, 14],
+     "from": "wall",
+     "at": -8.5,
+     "room": 1.8,
+     "spin": true,
+     "size": [0.8, 1.2],
+     "reach": 1.3
+    },
+    {"what": ["HG_Pergola"], "every": [40, 80], "from": "wall", "at": -14, "room": 3.0},
+    {
+     "what": {"SM_FlameTree_grown_1": 2, "SM_SeaHibiscus_grown_0": 2, "SM_CoconutPalm_grown_1": 2, "SM_Cecropia_grown_0": 1},
+     "every": [9, 17],
+     "from": "wall",
+     "at": -20,
+     "room": 2.4,
+     "spin": true,
+     "size": [0.9, 1.3],
+     "reach": 1.4
+    },
+    {"what": ["HG_Lawn"], "every": 4.0, "room": 0.0, "from": "wall", "at": -3.4, "reach": 0.7},
+    {"what": ["HG_Lawn"], "every": 4.0, "room": 0.0, "from": "wall", "at": -7.4, "reach": 0.7}
+   ]
+  },
+  "furnace": {
+   "plots": {
+    "Factory": "works",
+    "Warehouse": "brick_works",
+    "ColdStore": "works",
+    "Foundry": "works",
+    "PasteWorks": "brick_works",
+    "Sunhouse": "ground:sunhouse_yard",
+    "Refinery": "ground:refinery_yard",
+    "Substation": "ground:power_yard",
+    "Yard": "ground:works_yard",
+    "Park": "ground:works_yard",
+    "Plaza": "ground:works_yard",
+    "ContainerYard": "ground:box_yard",
+    "Tenement": "tenement"
+   },
+   "rows": {"works_row": 2, "brick_row": 2},
+   "rowShare": 0.62,
+   "rowLeast": 3,
+   "rowMost": 3,
+   "rowDeep": 22,
+   "pavement": 3.0,
+   "street": "list",
+   "road": "ASPHALT",
+   "traffic": 0.8,
+   "folk": 0.55,
+   "base": "FU_GROUND",
+   "cars": {"FU_Lorry": 3, "AV_Van": 2, "AV_CarA": 1},
+   "things": [
+    {"what": {"FU_Rack0": 2, "FU_Rack1": 1}, "every": 6.02, "from": "wall", "at": -3.4, "room": 3.0, "narrowest": 15, "reach": 1.3},
+    {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 42, "at": 0.9, "room": 0.7},
+    {"what": ["FU_Transformer"], "every": [60, 110], "from": "wall", "at": -9, "room": 3.4, "turn": 0},
+    {"what": {"FU_Tank1": 1}, "every": [70, 140], "from": "wall", "at": -13, "room": 4.6},
+    {"what": {"FU_Fence0": 2, "FU_Fence1": 3}, "every": 6.03, "from": "wall", "at": -0.3, "room": 3.0, "share": 0.9, "reach": 1.3},
+    {"what": {"FU_Heap0": 2, "FU_Heap1": 3}, "every": [14, 34], "from": "wall", "at": -6.4, "room": 3.1},
+    {"what": ["FU_Lorry"], "every": [38, 80], "at": -1.5, "room": 4.2, "turn": 0, "share": 0.6},
+    {"what": ["ST_Stall1"], "every": [60, 120], "at": 1.4, "room": 1.6, "turn": 180, "light": "bulb", "lightZ": 1.9, "watts": 30, "lit": true, "people": ["vendor"]},
+    {"what": ["ST_Cabinets"], "every": [30, 60], "at": 0.8, "room": 1.4, "turn": 180},
+    {"what": ["SR_Scooter"], "every": [6, 20], "at": 0.9, "room": 0.5, "turn": 84},
+    {
+     "what": {"SM_ShrubRoundleaf_grown_0": 2, "SM_SwordFern_grown_0": 2, "SM_Banana_grown_0": 1},
+     "spin": true,
+     "size": [0.8, 1.2],
+     "every": [5, 14],
+     "from": "wall",
+     "at": -1.4,
+     "room": 0.6
+    },
+    {"what": ["GB_Grass"], "every": [4, 6], "room": 0, "spin": true, "size": [0.6, 0.9], "on": "land", "from": "wall", "at": -1.6, "share": 0.45},
+    {"what": ["GB_Grass"], "every": [4, 6], "room": 0, "spin": true, "size": [0.8, 1.15], "on": "land", "from": "wall", "at": -8, "share": 0.3}
+   ]
+  },
+  "docks": {
+   "plots": {
+    "ContainerYard": "ground:box_yard",
+    "Yard": "ground:box_yard",
+    "Warehouse": "works",
+    "ColdStore": "works",
+    "Factory": "brick_works",
+    "Shipyard": "works",
+    "Park": "ground:box_yard",
+    "Plaza": "ground:box_yard"
+   },
+   "rows": {"works_row": 1, "brick_row": 2},
+   "rowShare": 0.35,
+   "rowLeast": 3,
+   "rowMost": 3,
+   "rowDeep": 22,
+   "pavement": 3.0,
+   "street": "list",
+   "road": "ASPHALT",
+   "traffic": 0.9,
+   "folk": 0.5,
+   "cars": {"FU_Lorry": 4, "AV_Van": 2},
+   "things": [
+    {"what": ["DO_Customs"], "every": [90, 150], "at": 2.6, "room": 5.6, "turn": 180, "people": ["guard"], "lit": true, "light": "lamp", "lightZ": 4, "watts": 120},
+    {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 40, "at": 0.9, "room": 0.7},
+    {"what": {"FU_Fence0": 3, "FU_Fence1": 2}, "every": 6.03, "from": "wall", "at": -0.3, "room": 3.0, "share": 0.8, "reach": 1.3},
+    {"what": {"DO_Stack0": 2, "DO_Stack1": 2, "DO_Stack2": 3}, "every": [13, 20], "from": "wall", "at": -5, "room": 6.2, "reach": 1.4},
+    {"what": ["FU_Lorry"], "every": [24, 60], "at": -1.5, "room": 4.2, "share": 0.7},
+    {"what": ["VN_PO_BoxesB"], "every": [10, 30], "at": 1.6, "room": 3.2},
+    {"what": ["ST_Stall0"], "every": [50, 100], "at": 1.4, "room": 1.6, "turn": 180, "light": "bulb", "lightZ": 1.9, "watts": 30, "lit": true, "people": ["vendor"]},
+    {"what": ["GB_Grass"], "every": [4, 6], "room": 0, "spin": true, "size": [0.6, 0.8], "on": "land", "from": "wall", "at": -1.4, "share": 0.3}
+   ],
+   "shore": [
+    {"what": ["VN_PO_Quay"], "every": 8.0, "at": 0, "room": 0.1, "reach": 1.6},
+    {"what": ["VN_PO_Ship"], "every": [52, 80], "at": -5.6, "room": 19, "on": "water", "reach": 1.5},
+    {"what": ["VN_PO_Crane"], "every": [44, 60], "at": 9, "room": 6.0, "reach": 1.6},
+    {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 34, "at": 6.8, "room": 0.7},
+    {"what": {"VN_PO_BoxesA": 2, "VN_PO_BoxesB": 2}, "every": [9, 20], "at": 9.5, "room": 3.6, "people": ["lean"]},
+    {"what": ["DO_Carrier"], "every": [60, 110], "at": 20, "room": 6.4},
+    {"what": {"DO_Stack0": 2, "DO_Stack1": 1, "DO_Stack2": 2}, "every": [12.6, 18], "at": 28, "room": 6.2}
+   ]
+  },
+  "drowned_coast": {
+   "plots": {
+    "Resort": "drowned_tower",
+    "Hotel": "drowned_tower",
+    "HighRise": "drowned_tower",
+    "Apartments": "drowned_tower",
+    "Stilt": "ground:stilt_home",
+    "Shack": "ground:stilt_home",
+    "Yard": "ground:reef_garden",
+    "Park": "ground:reef_garden",
+    "Plaza": "ground:reef_garden",
+    "BoatMarket": "ground:boat_market"
+   },
+   "rowShare": 0.0,
+   "street": "track",
+   "road": "PLANKS",
+   "traffic": 0,
+   "folk": 0.3,
+   "base": "DC_SAND",
+   "things": [
+    {"what": {"DC_Walk0": 1, "DC_Walk1": 1}, "every": 6.0, "from": "middle", "at": 0, "room": 2.99, "turn": 0, "reach": 1.4},
+    {"what": ["DC_Lamp"], "every": [15, 22], "at": 0.4, "room": 0.3, "turn": 180, "lit": true, "light": "bulb", "lightZ": 2.9, "lightOut": 0.6, "watts": 45, "reach": 1.2},
+    {"what": ["VN_PO_Boat"], "every": [11, 24], "at": 2.6, "room": 4.6, "on": "water", "turn": 6, "size": [0.8, 1]},
+    {"what": ["DC_Nets"], "every": [16, 40], "at": 2.0, "room": 3, "turn": 180, "people": ["stand"]},
+    {"what": ["ST_Stall0"], "every": [30, 60], "at": 1.6, "room": 1.6, "turn": 180, "light": "bulb", "lightZ": 1.9, "watts": 30, "lit": true, "people": ["vendor"]},
+    {"what": {"SM_Mangrove_grown_0": 3, "SM_CoconutPalm_grown_1": 1}, "spin": true, "size": [0.8, 1.2], "every": [9, 22], "at": 6, "room": 2.4},
+    {"what": {"SM_MangroveArch_grown_0": 2, "SM_Mangrove_grown_1": 2}, "spin": true, "size": [0.8, 1.2], "every": [12, 26], "at": 13, "room": 3}
+   ],
+   "shore": [
+    {"what": {"DC_SeaWall0": 3, "DC_SeaWall1": 2}, "every": 6.0, "at": 1.5, "room": 2.98, "share": 0.78, "reach": 1.3},
+    {"what": ["VN_PO_Boat"], "every": [18, 40], "at": -3, "room": 4.6, "on": "water", "size": [0.8, 1]},
+    {"what": ["DC_Nets"], "every": [18, 44], "at": 6, "room": 3},
+    {
+     "what": {"SM_CoconutPalm_grown_1": 3, "SM_SeaHibiscus_grown_0": 2, "SM_Mangrove_grown_0": 1},
+     "spin": true,
+     "size": [0.8, 1.2],
+     "every": [7, 16],
+     "at": 8,
+     "room": 2.4
+    },
+    {"what": ["GB_Grass"], "every": [4, 6], "room": 0, "spin": true, "size": [0.8, 1.15], "on": "land", "at": 4.2},
+    {"what": ["GB_Grass"], "every": [4, 6], "room": 0, "spin": true, "size": [0.8, 1.15], "on": "land", "at": 9, "share": 0.6}
+   ]
+  },
+  "greenbelt": {
+   "plots": {
+    "Paddy": "ground:paddies",
+    "Plantation": "ground:plantation",
+    "Farm": "ground:plantation",
+    "Hamlet": "ground:hamlet",
+    "Yard": "ground:farmyard",
+    "Park": "ground:plantation",
+    "Plaza": "ground:hamlet"
+   },
+   "rowShare": 0.0,
+   "street": "track",
+   "road": "GB_MUD",
+   "traffic": 0.12,
+   "folk": 0.2,
+   "base": "PA_LAWN",
+   "cars": {"GB_Tractor": 1},
+   "things": [
+    {"what": {"GB_Fence0": 3, "GB_Fence1": 2}, "every": 6.02, "at": 1.6, "room": 3.0, "share": 0.85, "reach": 1.3, "on": "land"},
+    {"what": ["GB_House"], "every": [46, 80], "at": 11, "room": 4.6, "turn": 0, "people": ["sit"], "on": "land"},
+    {"what": ["GB_Barn"], "every": [90, 160], "at": 16, "room": 9.5, "on": "land"},
+    {
+     "what": {"SM_RainTree_grown_0": 2, "SM_Breadfruit_grown_0": 2, "SM_CoconutPalm_grown_1": 3},
+     "every": [16, 34],
+     "at": 9.4,
+     "room": 2.5,
+     "spin": true,
+     "size": [0.9, 1.3],
+     "reach": 1.5,
+     "on": "land"
+    },
+    {"what": ["GB_Scrap"], "every": [50, 110], "at": 6, "room": 2.8, "on": "land"},
+    {"what": {"GB_Beds0": 2, "GB_Beds1": 2, "GB_Beds2": 1}, "every": 6.4, "at": 6.2, "room": 3.1, "share": 0.8, "reach": 1.2, "on": "land"},
+    {"what": {"GB_Paddy0": 2, "GB_Paddy1": 2}, "every": 12.0, "at": 16.5, "room": 5.99, "reach": 1.5, "on": "land"},
+    {"what": {"GB_Paddy0": 1, "GB_Paddy1": 3}, "every": 12.0, "at": 28.6, "room": 5.99, "reach": 1.5, "on": "land"},
+    {"what": {"GB_Paddy0": 3, "GB_Paddy1": 1}, "every": 12.0, "at": 40.7, "room": 5.99, "reach": 1.5, "on": "land"},
+    {"what": ["DC_Lamp"], "every": [34, 60], "at": 0.6, "room": 0.3, "turn": 180, "lit": true, "light": "bulb", "lightZ": 2.9, "lightOut": 0.6, "watts": 45, "on": "land"},
+    {
+     "what": {"SM_CoconutPalm_grown_1": 3, "SM_Breadfruit_grown_0": 2, "SM_Banana_grown_0": 4, "SM_RainTree_grown_0": 1},
+     "spin": true,
+     "size": [0.8, 1.2],
+     "every": [8, 18],
+     "at": 3.2,
+     "room": 1.2,
+     "reach": 1.4,
+     "on": "land"
+    },
+    {"what": ["GB_Grass"], "every": [3, 5], "room": 0, "spin": true, "size": [0.8, 1.15], "on": "land", "at": 2.4, "share": 0.9},
+    {"what": ["GB_Grass"], "every": [4, 6], "room": 0, "spin": true, "size": [0.8, 1.15], "on": "land", "at": 8.5, "share": 0.6},
+    {"what": ["GB_Grass"], "every": [4, 6], "room": 0, "spin": true, "size": [0.8, 1.15], "on": "land", "at": 46, "share": 0.5},
+    {"what": ["GB_Scarecrow"], "every": [50, 120], "at": 18, "room": 0.1, "z": 0.1, "on": "land"}
+   ]
   }
  },
  "buildings": {
   "guild_office": {
-   "grow": 9, "finishes": [8, 9, 10],
+   "grow": 9,
+   "finishes": [8, 9, 10],
    "rings": [
     {"high": 6, "turn": "CC_ArcadeTurn", "deep": 6.3, "faces": {"CC_ArcadeLobby": 3, "CC_ArcadeWall": 2, "CC_ArcadeCafe": 2, "CC_ArcadeShop0": 1}, "corner": "CC_Post"},
-    {"high": 12, "courses": [1, 1], "deep": 0.4, "faces": {"CC_FaceFin1": 3, "CC_FaceFin2": 1}, "corner": "CC_Post", "rims": {"CC_Edge0": 2, "CC_Edge1": 2, "CC_Edge2": 1}},
-    {"high": 12, "fill": true, "inset": 5, "side": 32, "cut": 4.24, "cutSteps": 1, "deep": 0.4, "faces": {"CC_FaceFin0": 6, "CC_FaceFin2": 2, "CC_FaceShaft1": 0.5}, "corner": "CC_Post", "rims": {"CC_Edge2": 1}},
+    {
+     "high": 12,
+     "courses": [1, 1],
+     "deep": 0.4,
+     "faces": {"CC_FaceFin1": 3, "CC_FaceFin2": 1},
+     "corner": "CC_Post",
+     "rims": {"CC_Edge0": 2, "CC_Edge1": 2, "CC_Edge2": 1}
+    },
+    {
+     "high": 12,
+     "fill": true,
+     "inset": 5,
+     "side": 32,
+     "cut": 4.24,
+     "cutSteps": 1,
+     "deep": 0.4,
+     "faces": {"CC_FaceFin0": 6, "CC_FaceFin2": 2, "CC_FaceShaft1": 0.5},
+     "corner": "CC_Post",
+     "rims": {"CC_Edge2": 1}
+    },
     {"high": 3.4, "inset": 3, "deep": 2, "faces": ["CC_Screen"]}
    ],
    "roof": {"CC_Machines0": 3, "CC_Machines1": 2, "CC_Mast": 1}
   },
   "arcology": {
-   "grow": 9, "finishes": [8, 9, 11],
+   "grow": 9,
+   "finishes": [8, 9, 11],
    "rings": [
     {"high": 6, "turn": "CC_ArcadeTurn", "deep": 6.3, "faces": {"CC_ArcadeCafe": 2, "CC_ArcadeShop0": 2, "CC_ArcadeShop1": 2, "CC_ArcadeLobby": 1}, "corner": "CC_Post"},
     {"high": 12, "courses": [1, 2], "deep": 1.3, "cut": 4.24, "faces": {"CC_FaceTray0": 1, "CC_FaceTray1": 1, "CC_FaceTray2": 1}, "rims": {"CC_Edge1": 1}},
-    {"high": 12, "fill": true, "inset": 4, "side": 34, "cut": 17, "cutSteps": 4, "deep": 1.3, "faces": {"CC_FaceTray0": 3, "CC_FaceTray1": 3, "CC_FaceTray2": 3, "CC_FaceShaft0": 0.6}, "rims": {"CC_Edge1": 1}},
+    {
+     "high": 12,
+     "fill": true,
+     "inset": 4,
+     "side": 34,
+     "cut": 17,
+     "cutSteps": 4,
+     "deep": 1.3,
+     "faces": {"CC_FaceTray0": 3, "CC_FaceTray1": 3, "CC_FaceTray2": 3, "CC_FaceShaft0": 0.6},
+     "rims": {"CC_Edge1": 1}
+    },
     {"high": 12, "courses": [1, 1], "inset": 4, "cut": 13, "cutSteps": 3, "deep": 1.3, "faces": {"CC_FaceTray0": 1, "CC_FaceTray2": 1}, "rims": {"CC_Edge1": 1}}
    ],
    "roof": {"CC_Machines1": 1, "CC_Mast": 1},
    "roofGreen": ["SM_ShrubRoundleaf_grown_0", "SM_ShrubRoundleaf_grown_1", "SM_Banana_grown_0", "SM_FountainFanPalm_grown_0", "SM_TravellersPalm_grown_0"]
   },
   "home_tower": {
-   "grow": 9, "finishes": [9, 11, 10, 8],
+   "grow": 9,
+   "finishes": [9, 11, 10, 8],
    "rings": [
     {"high": 6, "turn": "CC_ArcadeTurn", "deep": 6.3, "faces": {"CC_ArcadeShop0": 3, "CC_ArcadeShop1": 3, "CC_ArcadeCafe": 2, "CC_ArcadeLobby": 1}, "corner": "CC_Post"},
-    {"high": 12, "courses": [1, 1], "deep": 1.4, "faces": {"CC_FaceGrid0": 1, "CC_FaceGrid1": 1, "CC_FaceGrid2": 1}, "corner": "CC_Post", "rims": {"CC_Edge0": 2, "CC_Edge1": 2}},
-    {"high": 12, "fill": true, "inset": 5, "side": 30, "deep": 1.4, "faces": {"CC_FaceGrid0": 3, "CC_FaceGrid1": 3, "CC_FaceGrid2": 3, "CC_FaceShaft0": 1}, "corner": "CC_Post", "rims": {"CC_Edge0": 1, "CC_Edge2": 2}}
+    {
+     "high": 12,
+     "courses": [1, 1],
+     "deep": 1.4,
+     "faces": {"CC_FaceGrid0": 1, "CC_FaceGrid1": 1, "CC_FaceGrid2": 1},
+     "corner": "CC_Post",
+     "rims": {"CC_Edge0": 2, "CC_Edge1": 2}
+    },
+    {
+     "high": 12,
+     "fill": true,
+     "inset": 5,
+     "side": 30,
+     "deep": 1.4,
+     "faces": {"CC_FaceGrid0": 3, "CC_FaceGrid1": 3, "CC_FaceGrid2": 3, "CC_FaceShaft0": 1},
+     "corner": "CC_Post",
+     "rims": {"CC_Edge0": 1, "CC_Edge2": 2}
+    }
    ],
    "roof": {"CC_Machines0": 1, "CC_Machines1": 3},
    "roofGreen": ["SM_ShrubRoundleaf_grown_0", "SM_SwordFern_grown_0", "SM_Bougainvillea_grown_0"]
   },
   "exchange": {
-   "grow": 4, "finishes": [8],
+   "grow": 4,
+   "finishes": [8],
    "rings": [
     {"high": 6, "turn": "CC_ArcadeTurn", "deep": 6.3, "faces": {"CC_ArcadeLobby": 3, "CC_ArcadeWall": 1}, "corner": "CC_Post"},
     {"high": 12, "courses": [1, 1], "deep": 0.4, "faces": ["CC_FaceFin1"], "corner": "CC_Post", "rims": {"CC_Edge1": 1}},
     {"high": 12, "courses": [2, 2], "inset": 6, "cut": 8, "cutSteps": 2, "deep": 1.3, "faces": {"CC_FaceTray1": 1}, "rims": {"CC_Edge1": 1}},
-    {"high": 12, "fill": true, "inset": 5, "side": 36, "cut": 18, "cutSteps": 5, "deep": 0.4, "faces": {"CC_FaceFin0": 5, "CC_FaceFin2": 1}, "corner": "CC_Post", "rims": {"CC_Edge1": 1}},
+    {
+     "high": 12,
+     "fill": true,
+     "inset": 5,
+     "side": 36,
+     "cut": 18,
+     "cutSteps": 5,
+     "deep": 0.4,
+     "faces": {"CC_FaceFin0": 5, "CC_FaceFin2": 1},
+     "corner": "CC_Post",
+     "rims": {"CC_Edge1": 1}
+    },
     {"high": 12, "courses": [2, 2], "inset": 4, "cut": 14, "cutSteps": 4, "deep": 0.4, "faces": ["CC_FaceFin1"], "corner": "CC_Post", "rims": {"CC_Edge1": 1}}
    ],
    "roof": {"CC_Mast": 1}
@@ -60,7 +509,13 @@
   "core_row_office": {
    "finishes": [8, 10, 9, 11],
    "rings": [
-    {"high": 6, "turn": "CC_ArcadeTurn", "deep": 5.7, "faces": {"CC_ArcadeShop0": 3, "CC_ArcadeShop1": 3, "CC_ArcadeCafe": 2, "CC_ArcadeLobby": 1, "CC_ArcadeWall": 1}, "corner": "CC_Post"},
+    {
+     "high": 6,
+     "turn": "CC_ArcadeTurn",
+     "deep": 5.7,
+     "faces": {"CC_ArcadeShop0": 3, "CC_ArcadeShop1": 3, "CC_ArcadeCafe": 2, "CC_ArcadeLobby": 1, "CC_ArcadeWall": 1},
+     "corner": "CC_Post"
+    },
     {"high": 12, "fill": true, "deep": 0.4, "faces": {"CC_FaceFin0": 2, "CC_FaceFin1": 2, "CC_FaceFin2": 1}, "corner": "CC_Post", "rims": {"CC_Edge2": 2, "CC_Edge0": 1}}
    ],
    "roof": {"CC_Machines0": 1, "CC_Machines1": 1}
@@ -69,7 +524,14 @@
    "finishes": [9, 11, 8, 10],
    "rings": [
     {"high": 6, "turn": "CC_ArcadeTurn", "deep": 5.7, "faces": {"CC_ArcadeShop0": 3, "CC_ArcadeShop1": 3, "CC_ArcadeCafe": 3, "CC_ArcadeLobby": 1}, "corner": "CC_Post"},
-    {"high": 12, "fill": true, "deep": 1.4, "faces": {"CC_FaceGrid0": 1, "CC_FaceGrid1": 1, "CC_FaceGrid2": 1}, "corner": "CC_Post", "rims": {"CC_Edge0": 2, "CC_Edge1": 1}}
+    {
+     "high": 12,
+     "fill": true,
+     "deep": 1.4,
+     "faces": {"CC_FaceGrid0": 1, "CC_FaceGrid1": 1, "CC_FaceGrid2": 1},
+     "corner": "CC_Post",
+     "rims": {"CC_Edge0": 2, "CC_Edge1": 1}
+    }
    ],
    "roof": {"CC_Machines1": 1, "": 1},
    "roofGreen": ["SM_ShrubRoundleaf_grown_0", "SM_SwordFern_grown_0", "SM_Banana_grown_0"]
@@ -82,6 +544,468 @@
    ],
    "roof": {"CC_Machines1": 1, "": 2},
    "roofGreen": ["SM_ShrubRoundleaf_grown_0", "SM_ShrubRoundleaf_grown_1", "SM_Banana_grown_0", "SM_FountainFanPalm_grown_0"]
+  },
+  "megablock": {
+   "grow": 5,
+   "finishes": [2, 5, 6, 10],
+   "rings": [
+    {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderShop": 3, "ST_UnderCook": 2, "ST_UnderMend": 2, "ST_UnderDoor": 2, "ST_UnderFruit": 2}},
+    {
+     "high": 12,
+     "fill": true,
+     "deep": 1.9,
+     "faces": {"ST_FaceHome0": 3, "ST_FaceHome1": 3, "ST_FaceHome2": 3, "ST_FaceHome3": 3, "ST_FaceDeck0": 2, "ST_FaceDeck1": 2, "ST_FaceCore0": 0.8, "ST_FaceCore1": 0.8},
+     "rims": {"ST_Edge0": 3, "ST_Edge1": 2}
+    }
+   ],
+   "roof": {"ST_RoofTank": 3, "ST_RoofShed": 2, "CC_Machines0": 1, "": 1}
+  },
+  "tenement": {
+   "grow": 5,
+   "finishes": [0, 3, 6, 7],
+   "rings": [
+    {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderShop": 2, "ST_UnderCook": 3, "ST_UnderMend": 3, "ST_UnderDoor": 2, "ST_UnderFruit": 1}},
+    {
+     "high": 12,
+     "fill": true,
+     "deep": 1.9,
+     "faces": {"ST_FaceHome0": 1, "ST_FaceHome2": 1, "ST_FaceHome3": 1, "ST_FaceDeck0": 3, "ST_FaceDeck1": 3, "ST_FaceCore0": 0.7},
+     "rims": {"ST_Edge0": 2, "ST_Edge1": 3}
+    }
+   ],
+   "roof": {"ST_RoofTank": 2, "ST_RoofShed": 3, "": 1}
+  },
+  "farm_tower": {
+   "grow": 4,
+   "finishes": [9, 10],
+   "rings": [
+    {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderFruit": 4, "ST_UnderDoor": 1}},
+    {"high": 12, "fill": true, "inset": 1, "deep": 1.6, "faces": {"ST_FaceFarm0": 1, "ST_FaceFarm1": 1, "ST_FaceCore1": 0.3}, "rims": {"ST_Edge0": 1}}
+   ],
+   "roof": {"ST_RoofTank": 2, "CC_Machines1": 1}
+  },
+  "block_school": {
+   "grow": 3,
+   "finishes": [9, 3, 11],
+   "rings": [
+    {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderDoor": 3, "ST_UnderCook": 1}},
+    {"high": 12, "fill": true, "deep": 1.9, "faces": {"ST_FaceDeck0": 1, "ST_FaceDeck1": 1}, "rims": {"ST_Edge1": 1}}
+   ],
+   "roof": {"ST_RoofShed": 1, "ST_RoofTank": 1}
+  },
+  "block_hall": {
+   "grow": 4,
+   "finishes": [5, 6, 2],
+   "rings": [
+    {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderShop": 3, "ST_UnderCook": 3, "ST_UnderFruit": 3, "ST_UnderMend": 1}},
+    {"high": 12, "fill": true, "deep": 1.9, "faces": {"ST_FaceDeck0": 2, "ST_FaceDeck1": 2, "ST_FaceHome1": 1}, "rims": {"ST_Edge0": 1, "ST_Edge1": 1}},
+    {"high": 12, "courses": [1, 1], "inset": 6, "deep": 1.6, "faces": {"ST_FaceFarm0": 1, "ST_FaceFarm1": 1}, "rims": {"ST_Edge0": 1}}
+   ],
+   "roof": {"ST_RoofTank": 1, "CC_Machines0": 1, "ST_RoofShed": 1}
+  },
+  "stack_row_homes": {
+   "finishes": [2, 5, 6, 0, 7],
+   "rings": [
+    {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderShop": 3, "ST_UnderCook": 2, "ST_UnderMend": 2, "ST_UnderDoor": 2, "ST_UnderFruit": 2}},
+    {"high": 12, "fill": true, "deep": 1.9, "faces": {"ST_FaceHome0": 1, "ST_FaceHome1": 1, "ST_FaceHome2": 1, "ST_FaceHome3": 1}, "rims": {"ST_Edge0": 1, "ST_Edge1": 2}}
+   ],
+   "roof": {"ST_RoofTank": 2, "ST_RoofShed": 2, "": 1}
+  },
+  "stack_row_decks": {
+   "finishes": [3, 0, 6, 5],
+   "rings": [
+    {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderShop": 2, "ST_UnderCook": 2, "ST_UnderMend": 2, "ST_UnderDoor": 2, "ST_UnderFruit": 2}},
+    {"high": 12, "fill": true, "deep": 1.9, "faces": {"ST_FaceDeck0": 1, "ST_FaceDeck1": 1}, "rims": {"ST_Edge0": 2, "ST_Edge1": 1}}
+   ],
+   "roof": {"ST_RoofTank": 1, "ST_RoofShed": 2, "": 1}
+  },
+  "palace": {
+   "grow": 4,
+   "finishes": [8],
+   "front": 56,
+   "forecourt": "state_court",
+   "rings": [
+    {"high": 6, "turn": "PA_UnderEnd", "deep": 3.5, "faces": {"PA_UnderHall": 3, "PA_UnderGlass": 3, "PA_UnderDoor": 2, "PA_UnderStar": 1}},
+    {
+     "high": 12,
+     "courses": [1, 1],
+     "inset": 1,
+     "deep": 1.1,
+     "faces": {"PA_FaceHall0": 4, "PA_FaceHall1": 2, "PA_FaceCloth": 1, "PA_FaceStone": 0.4},
+     "rims": {"PA_Edge0": 1, "PA_Edge1": 1}
+    },
+    {"high": 12, "courses": [1, 1], "inset": 18, "deep": 1.1, "faces": {"PA_FaceHall0": 3, "PA_FaceHall1": 3, "PA_FaceStone": 0.5}, "rims": {"PA_Edge1": 1}},
+    {"high": 12, "courses": [1, 1], "inset": 14, "cut": 14, "cutSteps": 4, "deep": 1.1, "faces": {"PA_FaceHall0": 3, "PA_FaceCloth": 1}, "rims": {"PA_Edge0": 1}},
+    {
+     "high": 12,
+     "courses": [2, 2],
+     "inset": 10,
+     "side": 38,
+     "cut": 12,
+     "cutSteps": 3,
+     "deep": 1.1,
+     "faces": {"PA_FaceHall1": 3, "PA_FaceStone": 1},
+     "rims": {"PA_Edge1": 1}
+    }
+   ],
+   "roof": {"CC_Mast": 1},
+   "roofGreen": ["SM_ShrubRoundleaf_grown_0", "SM_FountainFanPalm_grown_0"]
+  },
+  "state_hall": {
+   "grow": 3,
+   "finishes": [8, 10],
+   "rings": [
+    {"high": 6, "turn": "PA_UnderEnd", "deep": 3.5, "faces": {"PA_UnderHall": 2, "PA_UnderGlass": 3, "PA_UnderDoor": 1, "PA_UnderStar": 1}},
+    {
+     "high": 12,
+     "fill": true,
+     "inset": 0.6,
+     "deep": 1.1,
+     "faces": {"PA_FaceHall0": 3, "PA_FaceHall1": 2, "PA_FaceCloth": 1, "PA_FaceStone": 1},
+     "rims": {"PA_Edge0": 1, "PA_Edge1": 1}
+    }
+   ],
+   "roof": {"CC_Machines0": 1, "CC_Machines1": 1, "": 2}
+  },
+  "state_vault": {"grow": 0, "finishes": [10], "rings": [{"high": 12, "courses": [1, 1], "deep": 0.5, "faces": {"PA_FaceStone": 1}, "rims": {"PA_Edge1": 1}}]},
+  "state_house": {
+   "grow": 1,
+   "finishes": [9, 8, 9, 10],
+   "leastStoreys": 2,
+   "rings": [
+    {"high": 4, "courses": [1, 1], "deep": 2.5, "faces": {"HG_FaceVeranda": 2, "HG_FaceLoggia": 1, "HG_FaceBay": 1}},
+    {"high": 4, "fill": true, "deep": 2.5, "faces": {"HG_FaceLoggia": 2, "HG_FaceBay": 1, "HG_FaceWall": 1}, "rims": {"HG_Edge": 1}}
+   ]
+  },
+  "villa": {
+   "grow": 0,
+   "finishes": [9, 8, 9, 10],
+   "leastStoreys": 2,
+   "rings": [
+    {"high": 4, "courses": [1, 1], "deep": 2.5, "faces": {"HG_FaceVeranda": 3, "HG_FaceLoggia": 1, "HG_FaceBay": 1, "HG_FaceWall": 1}},
+    {"high": 4, "fill": true, "deep": 2.5, "faces": {"HG_FaceLoggia": 3, "HG_FaceBay": 1, "HG_FaceWall": 2}, "rims": {"HG_Edge": 1}}
+   ]
+  },
+  "villa_flats": {
+   "grow": 0,
+   "finishes": [9, 8, 9, 10],
+   "leastStoreys": 3,
+   "rings": [
+    {"high": 4, "courses": [1, 1], "deep": 2.5, "faces": {"HG_FaceVeranda": 2, "HG_FaceBay": 2, "HG_FaceWall": 1}},
+    {"high": 4, "fill": true, "deep": 2.5, "faces": {"HG_FaceLoggia": 3, "HG_FaceBay": 1, "HG_FaceWall": 1}, "rims": {"HG_Edge": 1}}
+   ]
+  },
+  "embassy": {
+   "grow": 0,
+   "finishes": [9, 8],
+   "front": 14,
+   "forecourt": "small_court",
+   "rings": [
+    {"high": 6, "turn": "PA_UnderEnd", "deep": 3.5, "faces": {"PA_UnderHall": 2, "PA_UnderGlass": 2, "PA_UnderDoor": 1}},
+    {"high": 4, "courses": [1, 1], "deep": 2.5, "faces": {"HG_FaceLoggia": 2, "HG_FaceBay": 1, "HG_FaceWall": 1}},
+    {"high": 4, "courses": [1, 1], "deep": 2.5, "faces": {"HG_FaceLoggia": 2, "HG_FaceBay": 1}, "rims": {"HG_Edge": 1}}
+   ]
+  },
+  "works": {
+   "grow": 2,
+   "finishes": [4],
+   "leastStoreys": 3,
+   "rings": [
+    {
+     "high": 12,
+     "courses": [1, 1],
+     "deep": 0.5,
+     "faces": {"FU_FaceShed0": 3, "FU_FaceShed1": 3, "FU_FaceShed2": 2, "FU_FaceDoor": 1},
+     "rims": {"FU_Edge0": 1, "FU_Edge1": 2}
+    }
+   ],
+   "roof": {"FU_Saw": 1},
+   "roofMost": 16
+  },
+  "brick_works": {
+   "grow": 2,
+   "finishes": [4],
+   "leastStoreys": 3,
+   "rings": [{"high": 12, "courses": [1, 1], "deep": 0.6, "faces": {"FU_FaceBrick0": 4, "FU_FaceBrick1": 2, "FU_FaceDoor": 1}, "rims": {"FU_Edge1": 1, "FU_Edge0": 1}}],
+   "roof": {"FU_Saw": 3, "CC_Machines0": 1},
+   "roofMost": 16
+  },
+  "works_row": {
+   "finishes": [4],
+   "leastStoreys": 3,
+   "rings": [
+    {
+     "high": 12,
+     "courses": [1, 1],
+     "deep": 0.5,
+     "faces": {"FU_FaceShed0": 3, "FU_FaceShed1": 3, "FU_FaceShed2": 3, "FU_FaceDoor": 2},
+     "rims": {"FU_Edge0": 1, "FU_Edge1": 1}
+    }
+   ],
+   "roof": {"FU_Saw": 1},
+   "roofMost": 12
+  },
+  "brick_row": {
+   "finishes": [4],
+   "leastStoreys": 3,
+   "rings": [{"high": 12, "courses": [1, 1], "deep": 0.6, "faces": {"FU_FaceBrick0": 4, "FU_FaceBrick1": 2, "FU_FaceDoor": 1}, "rims": {"FU_Edge1": 1}}],
+   "roof": {"FU_Saw": 2, "CC_Machines1": 1},
+   "roofMost": 12
+  },
+  "drowned_tower": {
+   "grow": 0,
+   "finishes": [4, 5, 1, 6],
+   "leastStoreys": 7,
+   "rings": [
+    {"high": 6, "deep": 3.4, "faces": {"DC_UnderRuin0": 2, "DC_UnderRuin1": 2}},
+    {
+     "high": 12,
+     "fill": true,
+     "deep": 3.4,
+     "faces": {"DC_FaceRuin0": 1, "DC_FaceRuin1": 1, "DC_FaceRuin2": 1, "DC_FaceRuin3": 1, "DC_FaceRuin4": 1},
+     "rims": {"DC_Edge0": 1, "DC_Edge1": 1}
+    }
+   ],
+   "roofGreen": ["SM_ShrubRoundleaf_grown_0", "SM_Cecropia_grown_0"],
+   "afloat": true
+  }
+ },
+ "grounds": {
+  "block_yard": {
+   "floor": "commons",
+   "inset": 2.2,
+   "gate": 8,
+   "set": [{"what": ["ST_RoofTank"], "x": 0.6, "y": 0.55, "room": 2.4}, {"what": ["SM_FlameTree_grown_1"], "x": -0.1, "y": 0.1, "room": 1.2, "spin": true}],
+   "edge": [{"what": {"ST_Planter": 3, "ST_Stall0": 1, "ST_Stall1": 1, "ST_Stall2": 1, "ST_Cabinets": 1}, "every": 4.2, "room": 1.6, "turn": 180}],
+   "fill": [
+    {"what": ["ST_Seats"], "every": 7, "room": 2.0, "people": ["sit", "chat"]},
+    {"what": {"SM_Banana_grown_0": 2, "SM_CoconutPalm_grown_1": 1}, "every": 9, "room": 1.0, "spin": true, "size": [0.7, 1.0]},
+    {"what": ["ST_Lamp"], "every": 16, "room": 0.6, "lit": true, "light": "lamp", "lightZ": 6.2, "watts": 150},
+    {"what": ["SR_Scooter"], "every": 8, "room": 0.8, "spin": true}
+   ],
+   "folk": 2.2
+  },
+  "state_court": {
+   "floor": "commons",
+   "inset": 3.2,
+   "gate": 26,
+   "set": [
+    {"what": ["PA_Monument"], "x": 0, "y": 0, "room": 7, "lit": true, "light": "lamp", "lightZ": 2, "watts": 200},
+    {"what": ["PA_Scanner"], "x": -0.06, "y": -0.88, "room": 4},
+    {"what": ["PA_Scanner"], "x": 0.06, "y": -0.88, "room": 4},
+    {"what": ["PA_Basin"], "x": -0.16, "y": -0.2, "room": 4.2},
+    {"what": ["PA_Basin"], "x": 0.16, "y": -0.2, "room": 4.2},
+    {"what": ["PA_Basin"], "x": -0.24, "y": -0.2, "room": 4.2},
+    {"what": ["PA_Basin"], "x": 0.24, "y": -0.2, "room": 4.2},
+    {"what": ["VN_GA_Star"], "x": 0, "y": 0.68, "room": 5.5},
+    {"what": ["VN_GA_Gun"], "x": -0.96, "y": -0.85, "room": 2.4},
+    {"what": ["VN_GA_Gun"], "x": 0.96, "y": -0.85, "room": 2.4},
+    {"what": ["PA_Pylon"], "x": -0.85, "y": 0.4, "room": 3.2},
+    {"what": ["PA_Pylon"], "x": 0.85, "y": 0.4, "room": 3.2}
+   ],
+   "edge": [
+    {"what": {"PA_Parterre": 3, "SM_FountainFanPalm_grown_0": 1}, "every": 7.2, "room": 3.1},
+    {"what": ["PA_Lamp"], "every": 14.5, "room": 0.5, "lit": true, "light": "lamp", "lightZ": 6.4, "watts": 240}
+   ],
+   "fill": [
+    {"what": ["PA_Lamp"], "every": 16, "room": 0.7, "lit": true, "light": "lamp", "lightZ": 6.4, "watts": 240},
+    {"what": ["PA_Flag"], "every": 17, "room": 1.0},
+    {"what": [""], "every": 15, "room": 1.0, "people": ["guard", "guard"]}
+   ],
+   "folk": 0.35
+  },
+  "small_court": {
+   "floor": "commons",
+   "inset": 2,
+   "gate": 10,
+   "set": [{"what": ["PA_Basin"], "x": 0, "y": -0.1, "room": 4.2}],
+   "edge": [{"what": ["PA_Flag"], "every": 11, "room": 0.8}, {"what": ["HG_Lamp"], "every": 5, "room": 0.4, "lit": true, "light": "bulb", "lightZ": 1.3, "watts": 60}],
+   "folk": 0.6
+  },
+  "parterre": {
+   "floor": "commons",
+   "inset": 3.4,
+   "gate": 5,
+   "set": [{"what": ["PA_Basin"], "x": 0, "y": 0, "room": 4.1}],
+   "edge": [
+    {"what": ["PA_Parterre"], "every": 6.6, "room": 3.05, "share": 0.85},
+    {"what": ["PA_Lamp"], "every": 8, "room": 0.5, "lit": true, "light": "lamp", "lightZ": 6.4, "watts": 200}
+   ],
+   "folk": 0.8
+  },
+  "villa_garden": {
+   "floor": "",
+   "inset": 0.5,
+   "gate": 5,
+   "set": [{"what": ["HG_Pool"], "x": 0.15, "y": 0.2, "room": 5.2}, {"what": ["HG_Pergola"], "x": -0.62, "y": -0.4, "room": 2.6, "people": ["sit", "chat"]}],
+   "edge": [{"what": ["HG_Hedge"], "every": 6.02, "room": 2.95}],
+   "fill": [
+    {
+     "what": {"SM_FlameTree_grown_0": 1, "SM_CoconutPalm_grown_1": 2, "SM_FountainFanPalm_grown_1": 1, "SM_TravellersPalm_grown_0": 1},
+     "every": 6.5,
+     "room": 1.6,
+     "spin": true,
+     "size": [0.8, 1.1]
+    },
+    {
+     "what": {"SM_Bougainvillea_grown_0": 2, "SM_ShrubRoundleaf_grown_0": 2, "SM_TiPlant_grown_1": 2, "SM_CannaLily_grown_0": 2, "SM_GiantElephantEar_grown_0": 1},
+     "every": 2.6,
+     "room": 0.7,
+     "spin": true,
+     "size": [0.7, 1.1]
+    },
+    {"what": ["HG_Lamp"], "every": 7, "room": 0.4, "lit": true, "light": "bulb", "lightZ": 1.3, "watts": 60}
+   ],
+   "folk": 0.3
+  },
+  "sunhouse_yard": {
+   "floor": "FU_GROUND",
+   "inset": 3.4,
+   "gate": 30,
+   "set": [
+    {"what": ["FU_Sunhouse"], "x": 0, "y": 0.04, "room": 31},
+    {"what": ["FU_Cooling"], "x": -0.58, "y": 0.1, "room": 25},
+    {"what": ["FU_Cooling"], "x": 0.58, "y": 0.1, "room": 25}
+   ],
+   "edge": [{"what": ["FU_Fence0"], "every": 6.02, "room": 2.9}],
+   "fill": [
+    {"what": ["FU_Transformer"], "every": 20, "room": 3.6},
+    {"what": ["FU_Tank1"], "every": 34, "room": 4.8},
+    {"what": ["FU_Cracker"], "every": 70, "room": 8},
+    {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 26, "room": 0.8},
+    {"what": ["FU_Rack1"], "every": 15, "room": 3.2},
+    {"what": ["FU_Heap1"], "every": 22, "room": 3.2},
+    {"what": ["FU_Lorry"], "every": 30, "room": 4.2}
+   ],
+   "folk": 0.08
+  },
+  "refinery_yard": {
+   "floor": "FU_GROUND",
+   "inset": 2,
+   "gate": 8,
+   "set": [{"what": ["FU_Cracker"], "x": -0.4, "y": 0, "room": 8}, {"what": ["FU_Tank0"], "x": 0.5, "y": 0.1, "room": 7.6}],
+   "edge": [{"what": ["FU_Fence0"], "every": 6.02, "room": 2.0}],
+   "fill": [
+    {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 14, "room": 0.7},
+    {"what": ["FU_Rack1"], "every": 12, "room": 3.1}
+   ],
+   "folk": 0.2
+  },
+  "power_yard": {
+   "floor": "VN_BALLAST",
+   "inset": 1.6,
+   "gate": 6,
+   "rows": [{"what": ["FU_Transformer"], "every": 8.5, "apart": 9, "room": 3.3}],
+   "edge": [{"what": ["FU_Fence0"], "every": 6.02, "room": 0.9}],
+   "fill": [{"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 12, "room": 0.7}]
+  },
+  "works_yard": {
+   "floor": "FU_GROUND",
+   "inset": 2,
+   "gate": 9,
+   "set": [{"what": ["FU_Chimney"], "x": 0.68, "y": 0.5, "room": 3.4}, {"what": {"FU_Hopper": 1, "FU_Tank0": 1}, "x": -0.45, "y": 0.2, "room": 8}],
+   "edge": [{"what": {"FU_Fence0": 1, "FU_Fence1": 1}, "every": 6.02, "room": 2.0}],
+   "fill": [
+    {"what": {"FU_Heap0": 1, "FU_Heap1": 1}, "every": 9, "room": 3.1},
+    {"what": ["FU_Lorry"], "every": 14, "room": 4.2},
+    {"what": {"DO_Stack2": 1}, "every": 24, "room": 6.2},
+    {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 18, "room": 0.7},
+    {"what": ["GB_Scrap"], "every": 16, "room": 2.8},
+    {"what": {"SM_ShrubRoundleaf_grown_0": 2, "SM_SwordFern_grown_0": 2, "SM_Banana_grown_0": 1}, "spin": true, "size": [0.8, 1.2], "every": 7, "room": 0.8},
+    {"what": ["GB_Grass"], "every": 8, "room": 0.1, "spin": true, "size": [0.6, 1]}
+   ],
+   "folk": 0.35
+  },
+  "box_yard": {
+   "floor": "VN_SLAB",
+   "inset": 2,
+   "gate": 12,
+   "set": [{"what": ["DO_Carrier"], "x": 0.1, "y": -0.5, "room": 6}, {"what": ["DO_Reefer"], "x": -0.6, "y": 0.7, "room": 6.2}],
+   "rows": [{"what": {"DO_Stack0": 3, "DO_Stack1": 3, "DO_Stack2": 2}, "every": 13.2, "apart": 10.5, "room": 5.2, "share": 0.8}],
+   "edge": [{"what": ["FU_Fence0"], "every": 6.02, "room": 1.0}],
+   "fill": [
+    {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 22, "room": 0.7},
+    {"what": ["FU_Lorry"], "every": 20, "room": 4.2}
+   ],
+   "folk": 0.15
+  },
+  "stilt_home": {
+   "floor": "",
+   "inset": 2,
+   "set": [
+    {"what": {"DC_Stilt0": 1, "DC_Stilt1": 1, "DC_Stilt2": 1}, "x": -0.42, "y": 0, "room": 4.8, "lit": true},
+    {"what": {"DC_Stilt0": 1, "DC_Stilt1": 1, "DC_Stilt2": 1}, "x": 0.45, "y": 0.1, "room": 4.8, "turn": 4, "lit": true}
+   ],
+   "fill": [
+    {"what": ["VN_PO_Boat"], "every": 17, "room": 4.2, "size": [0.7, 0.95]},
+    {"what": {"SM_Mangrove_grown_0": 2, "SM_CoconutPalm_grown_1": 1}, "spin": true, "size": [0.8, 1.2], "every": 11, "room": 2}
+   ]
+  },
+  "reef_garden": {
+   "floor": "",
+   "inset": 2,
+   "set": [],
+   "fill": [
+    {"what": {"DC_SeaWall1": 2, "DC_Nets": 2}, "every": 13, "room": 3.2},
+    {"what": ["VN_PO_Boat"], "every": 17, "room": 4.4, "size": [0.7, 1]},
+    {
+     "what": {"SM_Mangrove_grown_0": 3, "SM_Mangrove_grown_1": 2, "SM_MangroveArch_grown_0": 2, "SM_CoconutPalm_grown_1": 1},
+     "spin": true,
+     "size": [0.8, 1.2],
+     "every": 7,
+     "room": 2.2
+    }
+   ]
+  },
+  "boat_market": {
+   "floor": "PLANKS",
+   "inset": 2,
+   "gate": 6,
+   "edge": [{"what": {"ST_Stall0": 1, "ST_Stall1": 1, "ST_Stall2": 1}, "every": 4.2, "room": 1.7, "light": "bulb", "lightZ": 1.9, "watts": 30, "lit": true, "people": ["vendor"]}],
+   "fill": [{"what": ["VN_PO_BoxesB"], "every": 9, "room": 3}, {"what": ["DC_Lamp"], "every": 9, "room": 0.5, "lit": true, "light": "bulb", "lightZ": 2.9, "watts": 45}],
+   "folk": 2.0
+  },
+  "paddies": {"floor": "GB_MUD", "inset": 1, "rows": [{"what": {"GB_Paddy0": 1, "GB_Paddy1": 1}, "every": 12.0, "apart": 12.0, "room": 5.9}], "folk": 0},
+  "plantation": {
+   "floor": "GB_MUD",
+   "inset": 2,
+   "rows": [{"what": {"GB_Beds2": 2, "GB_Beds1": 1, "GB_Beds0": 1}, "every": 6.3, "apart": 6.9, "room": 3.0}],
+   "edge": [{"what": ["GB_Fence0"], "every": 6.02, "room": 1.0}],
+   "fill": [],
+   "folk": 0.08
+  },
+  "hamlet": {
+   "floor": "GB_SOIL",
+   "inset": 3,
+   "gate": 6,
+   "set": [{"what": ["GB_Tower"], "x": 0, "y": 0, "room": 3.2, "people": ["stand", "chat"]}, {"what": ["GB_Pump"], "x": 0.3, "y": -0.4, "room": 3.4}],
+   "edge": [{"what": ["GB_House"], "every": 14, "room": 4.7, "turn": 180, "people": ["sit"]}],
+   "fill": [
+    {"what": ["GB_Beds0"], "every": 13, "room": 3.2},
+    {"what": ["GB_Scrap"], "every": 18, "room": 2.8},
+    {"what": ["GB_Tractor"], "every": 40, "room": 2.2},
+    {"what": {"SM_Banana_grown_0": 3, "SM_Breadfruit_grown_0": 1, "SM_CoconutPalm_grown_1": 1}, "spin": true, "size": [0.8, 1.2], "every": 8, "room": 1.5},
+    {"what": ["GB_Grass"], "every": 8, "room": 0.1, "spin": true, "size": [0.6, 1]}
+   ],
+   "folk": 0.5
+  },
+  "farmyard": {
+   "floor": "GB_SOIL",
+   "inset": 2,
+   "gate": 8,
+   "set": [
+    {"what": ["GB_Barn"], "x": -0.4, "y": 0.4, "room": 9.4},
+    {"what": ["GB_House"], "x": 0.45, "y": 0.35, "room": 4.7, "people": ["sit", "chat"]},
+    {"what": ["GB_Pump"], "x": 0.75, "y": -0.35, "room": 3.4},
+    {"what": ["GB_Tractor"], "x": -0.05, "y": -0.2, "room": 2.2, "turn": 30}
+   ],
+   "edge": [{"what": {"GB_Fence1": 2, "GB_Fence0": 1}, "every": 6.02, "room": 1.0}],
+   "fill": [
+    {"what": {"GB_Beds0": 1, "GB_Beds1": 1}, "every": 10, "room": 3.2},
+    {"what": {"SM_Banana_grown_0": 3, "SM_Breadfruit_grown_0": 1, "SM_CoconutPalm_grown_1": 2}, "spin": true, "size": [0.8, 1.2], "every": 9, "room": 1.4},
+    {"what": ["GB_Grass"], "every": 8, "room": 0.1, "spin": true, "size": [0.6, 1]}
+   ],
+   "folk": 0.15
   }
  }
 }

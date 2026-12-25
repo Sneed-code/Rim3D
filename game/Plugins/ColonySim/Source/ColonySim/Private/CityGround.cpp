@@ -61,6 +61,23 @@ bool cityGroundInside(const std::vector<district::Vec2>& ring, double x, double 
     return in;
 }
 
+// A walk of boards, a quay: ground one can stand on though there is water under it.
+bool cityGroundDecked(const std::vector<district::Ribbon>& ribbons, double x, double y) {
+    for (const district::Ribbon& r : ribbons) {
+        for (std::size_t i = 1; r.material != "WATER" && i < r.points.size(); ++i) {
+            const district::Vec2 a = r.points[i - 1];
+            const district::Vec2 b = r.points[i];
+            const double len = std::max(0.01, std::hypot(b.x - a.x, b.y - a.y));
+            const double along = ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / len;
+            const double across = ((y - a.y) * (b.x - a.x) - (x - a.x) * (b.y - a.y)) / len;
+            if (along > 0.0 && along < len && std::fabs(across) < r.width * 0.5) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // Stairs and ledges: the ground under them is raised to their steps. A height is the corner four cells share, so the strip's own cells need
 // the corners a little beyond its edge too; where two strips meet, the nearer one decides.
 void cityGroundRaise(const std::vector<district::Slope>& slopes, double ox, double oy, Map& map) {
@@ -317,7 +334,9 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     for (const std::vector<district::Vec2>& ring : in.water) {
         for (int y = 0; y < h && ring.size() > 2; ++y) {
             for (int x = 0; x < w; ++x) {
-                if (cityGroundInside(ring, x + 0.5 - ox, y + 0.5 - oy)) {
+                const double px = x + 0.5 - ox;
+                const double py = y + 0.5 - oy;
+                if (cityGroundInside(ring, px, py) && !cityGroundDecked(city.ribbons, px, py)) {
                     block(CellPos{x, y, 0}, 0.1f);
                 }
             }

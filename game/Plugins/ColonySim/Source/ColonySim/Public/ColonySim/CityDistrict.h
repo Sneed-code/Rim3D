@@ -126,10 +126,15 @@ struct BuildingRule {
     std::string id;
     double bay = 6.0;              // metres
     double storey = 4.0;
+    int leastStoreys = 4;          // whatever the plan says
+    bool afloat = false;           // may stand in the water
+    double front = 0.0;            // metres of its plot kept open before it, laid out as the ground `forecourt`
+    std::string forecourt;
     double grow = 0.0;             // its plot grows towards the streets by up to this much on each side
     std::vector<int> finishes;
     std::vector<BuildingRing> rings;
     std::vector<Choice> roof;      // what stands on top, in the middle
+    int roofMost = 4;              // how many of them
     std::vector<std::string> roofGreen;  // shrubs and small trees between it
 };
 
@@ -159,6 +164,8 @@ struct Thing {
     double lightOut = 0.0;         // towards the road
     double kelvin = 2900.0;
     double watts = 60.0;
+    std::string on;                // "land" or "water" when it must stand there
+    double apart = 6.0;            // "rows" only: metres from one row to the next
     std::vector<std::string> people;
 };
 
@@ -169,6 +176,7 @@ struct GroundRule {
     double gate = 6.0;             // left open in the front of the edge
     std::vector<Thing> set;        // once, at its place
     std::vector<Thing> edge;       // round the edge, one after another
+    std::vector<Thing> rows;       // in straight rows that fill it, `least` metres apart in a row
     std::vector<Thing> fill;       // scattered, `least` metres apart
     double folk = 0.0;             // people on a hundred square metres
 };
@@ -190,6 +198,8 @@ struct Character {
     double traffic = 1.0;          // how many of them
     double rowShare = 1.0;         // how much of the street wall is built; 0 leaves the plots alone on their ground
     double folk = 1.0;             // people on the pavements
+    std::vector<Thing> shore;      // along the water's edge, facing it; `at` is metres inland
+    std::string base;              // the bare ground between everything, a name of district_materials.json; empty: concrete
     std::string bridge;            // a covered way, 6 m a piece, between tall buildings that face one another
     std::map<std::string, GroundRule> grounds;
 };
@@ -316,6 +326,7 @@ struct Output {
     std::vector<Frontage> frontages;
     std::vector<Commons> commons;
     std::vector<std::string> closedRoutes;  // ramps that gave way to a commons
+    std::string base = "YARD";              // surface of the ground nothing else lies on
     std::vector<Slope> slopes;              // where the ground people walk on is higher than the street (CityGround.cpp)
 };
 

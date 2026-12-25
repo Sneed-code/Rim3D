@@ -127,7 +127,12 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
     b.bay = std::max(1.0, j.value("bay", b.bay));
     b.storey = std::max(1.0, j.value("storey", b.storey));
     b.grow = j.value("grow", b.grow);
+    b.leastStoreys = std::max(1, j.value("leastStoreys", b.leastStoreys));
+    b.front = j.value("front", b.front);
+    b.afloat = j.value("afloat", b.afloat);
+    b.forecourt = j.value("forecourt", b.forecourt);
     b.roof = readChoices(j, "roof");
+    b.roofMost = std::clamp(j.value("roofMost", b.roofMost), 0, 40);
     b.roofGreen = readNames(j, "roofGreen");
     if (j.contains("finishes") && j["finishes"].is_array()) {
         for (const nlohmann::json& f : j["finishes"]) {
@@ -182,6 +187,8 @@ static std::vector<Thing> readThings(const nlohmann::json& j, const char* key) {
         t.most = std::max(t.most, t.least);
         pair(q, "size", t.small, t.large);
         t.from = q.value("from", t.from);
+        t.on = q.value("on", t.on);
+        t.apart = std::max(0.5, q.value("apart", t.apart));
         t.at = q.value("at", t.at);
         t.x = q.value("x", t.x);
         t.y = q.value("y", t.y);
@@ -256,11 +263,13 @@ bool readDistricts(const std::string& text, Rules& rules) {
     c.road = q.value("road", c.road);
     c.trees = readNames(q, "trees");
     c.things = readThings(q, "things");
+    c.shore = readThings(q, "shore");
     c.cars = readChoices(q, "cars");
     c.traffic = q.value("traffic", c.traffic);
     c.rowShare = q.value("rowShare", c.rowShare);
     c.folk = q.value("folk", c.folk);
     c.bridge = q.value("bridge", c.bridge);
+    c.base = q.value("base", c.base);
     if (j.contains("grounds")) {
         for (const auto& [name, g] : j["grounds"].items()) {
             GroundRule ground;
@@ -269,6 +278,7 @@ bool readDistricts(const std::string& text, Rules& rules) {
             ground.gate = g.value("gate", ground.gate);
             ground.set = readThings(g, "set");
             ground.edge = readThings(g, "edge");
+            ground.rows = readThings(g, "rows");
             ground.fill = readThings(g, "fill");
             ground.folk = g.value("folk", ground.folk);
             c.grounds[name] = ground;

@@ -277,7 +277,7 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 			UInstancedStaticMeshComponent* const Component = AddKind(Plane, 0.0f, false, Where, Data);
 			Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, Material), GroundZ));
 		};
-		Strips(TEXT("MI_YARD"), {FTransform(FQuat::Identity, FVector(0.0, 0.0, -2.0), FVector(3000.0, 3000.0, 1.0))});
+		Strips(*(TEXT("MI_") + FString(UTF8_TO_TCHAR(Out.base.c_str()))), {FTransform(FQuat::Identity, FVector(0.0, 0.0, -2.0), FVector(3000.0, 3000.0, 1.0))});
 		TArray<FTransform> Paved;
 		TMap<FString, TArray<FTransform>> Roads;  // by surface: asphalt, or what the district's own streets are laid with
 		for (const district::Ribbon& R : Out.ribbons)
@@ -288,7 +288,7 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 			{
 				const FVector A((R.points[I - 1].x - Rules.focus.x) * 100.0, (R.points[I - 1].y - Rules.focus.y) * 100.0, 0.0);
 				const FVector B((R.points[I].x - Rules.focus.x) * 100.0, (R.points[I].y - Rules.focus.y) * 100.0, 0.0);
-				const double Length = FVector::Dist(A, B) + (bPaved ? 0.0 : R.width * 100.0);  // asphalt runs on round its corners
+				const double Length = FVector::Dist(A, B) + (bPaved || R.material == "WATER" ? 0.0 : R.width * 100.0);  // asphalt runs on round its corners
 				FVector Middle = (A + B) * 0.5;
 				Middle.Z = 0.1 + 0.03 * R.order + (bPaved ? 1.5 : 0.0);
 				(bPaved ? Paved : Roads.FindOrAdd(Surface)).Emplace(FQuat(FVector::ZAxisVector, FMath::Atan2(B.Y - A.Y, B.X - A.X)), Middle, FVector(Length / 100.0, R.width, 1.0));

@@ -84,6 +84,8 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
 void dressThings(const Street& street, std::size_t k, const std::vector<Thing>& things, const Rules& rules, const Packer& packer, int tag, Output& out,
                  std::uint64_t seed);
 void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, const Rules& rules, Output& out, std::uint64_t seed, int& order);
+void dressShore(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
+void layWater(const Input& in, const Rules& rules, Output& out, int& order);
 void bridgeSites(const std::vector<Site>& sites, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 void dressSquare(const Plot& plot, const std::string& kind, const Rules& rules, Output& out, std::uint64_t seed, int& order);
 void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);

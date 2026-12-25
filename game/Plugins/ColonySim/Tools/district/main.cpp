@@ -127,6 +127,7 @@ int main(int argc, char** argv) {
     for (const Light& l : o.lights) {
         j["lights"].push_back({r3(l.x), r3(l.y), r3(l.z), l.kelvin, l.watts, l.kind});
     }
+    j["base"] = o.base;
     for (const Ribbon& r : o.ribbons) {
         json pts = json::array();
         for (const Vec2& p : r.points) {

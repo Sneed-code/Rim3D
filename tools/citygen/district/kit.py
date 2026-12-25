@@ -111,7 +111,7 @@ class Mesh:
         self.smooth += part.smooth
 
     def build(self, name):
-        if name.startswith(("CC_", "AV_", "CT_X_Mag")):
+        if name.startswith(("CC_", "AV_", "CT_X_Mag", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_")):
             import mend
             mend.mend(self)
         me = bpy.data.meshes.new(name)
@@ -1162,6 +1162,10 @@ def all_pieces():
     import core_kit
     import estate_far
     import street_kit
+    import palace_kit
+    import stacks_kit
+    import works_kit
+    import shore_kit
     import landmarks
     import slave_market
     import venue_garrison
@@ -1213,6 +1217,9 @@ def all_pieces():
     LEVELLED.update(estate_far.pieces(Mesh))
     p.update(street_kit.PIECES)
     LEVELLED.update(street_kit.PIECES)
+    for more in (stacks_kit, palace_kit, works_kit, shore_kit):
+        p.update(more.PIECES)
+        LEVELLED.update(more.PIECES)
     p.update(slave_market.PIECES)
     for place in (venue_stadium, venue_garrison, venue_station, rail_kit):
         for name, make in place.PIECES.items():
