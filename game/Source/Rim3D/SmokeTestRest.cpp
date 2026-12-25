@@ -13,6 +13,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/EggLaying.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Needs.h"
@@ -204,6 +205,12 @@ void USmokeTestSubsystem::BuildRestPhases()
 			Look.bFemale = true;
 			Look.Values.Add(RestSmokeKins[Found] == 0 ? TEXT("harpy") : TEXT("kin"), RestSmokeKins[Found] == 0 ? 1.0f : static_cast<float>(RestSmokeKins[Found]));
 			Looks->creator = TCHAR_TO_UTF8(*CreatorPeople::Encode(Look));
+			// For the sim as well: only a woman can be a harpy, and only a woman lays an egg. The three of seed 42 are men.
+			Looks->female = true;
+			if (colony::Colonist* Record = Reg.try_get<colony::Colonist>(View.id))
+			{
+				Record->female = true;
+			}
 			Needs->food = 0.12f;
 			Needs->rest = 0.9f;
 			At->x = static_cast<float>(T - 2 + 2 * Found) + 0.5f;

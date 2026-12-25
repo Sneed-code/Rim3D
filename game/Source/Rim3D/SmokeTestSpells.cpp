@@ -19,6 +19,7 @@
 #include "SpellSubsystem.h"
 
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -344,7 +345,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		// Behind the caster, away from what the fire left.
 		const int32 X = FMath::FloorToInt(Me->x);
 		const int32 Y = FMath::FloorToInt(Me->y);
-		const colony::CellPos At[2] = {colony::CellPos{X - 4, Y, Me->level}, colony::CellPos{X - 5, Y + 1, Me->level}};
+		const colony::CellPos At[2] = {colony::CellPos{X - 3, Y, Me->level}, colony::CellPos{X - 4, Y + 1, Me->level}};
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
 			State->ColdAt[Index] = FVector2D(At[Index].x + 0.5, At[Index].y + 0.5);
@@ -360,6 +361,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 					FVector2D::Distance(State->ColdAt[Index], FVector2D(View.x, View.y)) < 0.6)
 				{
 					State->Cold[Index] = View.id;
+					Bridge()->Submit(colony::DraftCommand{View.id, true});  // they stay where they are
 				}
 			}
 		}
@@ -382,6 +384,16 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	{
 		State->FrostBefore = Frost()->GetStats();
 		State->ColdBefore = Gas()->GetStats().ColdFrames;
+		// They look away: who sees the wind coming jumps aside.
+		entt::registry& Reg = const_cast<colony::Sim*>(Bridge()->GetSim())->things().registry();
+		for (const colony::Entity One : State->Cold)
+		{
+			if (colony::Posture* Stance = Reg.valid(One) ? Reg.try_get<colony::Posture>(One) : nullptr)
+			{
+				Stance->facingX = -1.0f;
+				Stance->facingY = 0.0f;
+			}
+		}
 		const colony::ThingView* Whom = Bridge()->GetCurrentSnapshot().find(State->Cold[0]);
 		const FVector At = Whom ? FVector(Whom->x, Whom->y, Whom->z + 1.1) : FVector(State->ColdAt[0].X, State->ColdAt[0].Y, 1.1);
 		Spells()->CastForTest(7, At);

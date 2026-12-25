@@ -61,3 +61,15 @@ tails of `zapxou` f05642ed). Art steps `kin-parts`, `kin-art` and `creator-bodie
 
 12-25, night: `4h55sp` c2732e0e2 (cone of cold on key 7, casting as a push of the whole body; the one branch for all spells). Art steps `spell-art` and `mind-art` run again. Smokes
 `spells`, `mind`, `profile`, `feel`, `gore`. To measure: the GPU stat `LiveGas` while the cold wind blows, `worstShowMs` in the log of `spells`; first look at the ice in the engine's light.
+
+12-25, night: `uvqf7f` 38e3e42bb (skin that stretches, with the newest egg laying of `x9nzvn` f0f187ccf). Art steps `makehuman-garments` and `suit-art`, then `cloth-art`, run again by themselves.
+
+## The gate before its PC slot, 12-25 (`tools/pack_gate.py --base` the pack sky; lessons: project memory pr-lessons.md)
+
+- Test older than the rule: 34 changed defs are named by tests; what changed is looks, word lists, recoil and a monster flag. `motion` and `idle` read the clips' numbers from the data.
+- Scene that can't work: the sim halves of all nine new tests ran in the cloud. **Three would have failed, fixed:** `convoys` had no world, so no goods on the road;
+  `rest` made three men lay eggs (only women do, now they are); in `spells` the two people who are to be frozen walked off or jumped aside (now they stand and look away).
+  `boats`, `feasts`, `insectlair`, `mind`, `pool`, `scenes` do what their tests wait for.
+- Pointers freed while in use, bones' axes, easing by the frame, clock checks, absolute paths: nothing new. Ragdolls: one new line in `AnimalActor.cpp`, the
+  carcass that already falls by its clip when its model is in other units.
+- Art steps: `child-art`, `mind-art`, `spell-art`, `convoy-packs`, `eggs`: every file they stop on is in Git, made by a step before, or on `assets/pc_files.txt`.

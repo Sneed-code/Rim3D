@@ -139,7 +139,7 @@ bool EggLaying::onBed(Entity pawn, CellPos& cell, Entity& bed) const {
         for (int y = foot.sizeY - 1; y >= 0; --y) {
             const CellPos c = footprintCell(rect, foot.sizeX, foot.sizeY, foot.rotation, static_cast<int>(across), y);
             if (map_.walkable(c) && (!clear || things_.itemsAt(c).empty()) && !jobs_.reservedByOther(JobTarget{kNoEntity, c}, pawn) && jobs_.canReach(from, c) &&
-                !jobs_.dangerAt(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f)) {
+                !jobs_.dangerAt(Position{static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level})) {
                 cell = c;
                 bed = hers;
                 return true;
