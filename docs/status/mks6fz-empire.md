@@ -67,3 +67,9 @@ they are in. **Compiled in Unreal on 12-23 at ab08e8f2c; no smoke has run yet.**
 Added 2026-12-24: the steady test clock (`m1ldco` b3141c487, `docs/setup/steady-clock.md`): a frozen or slow frame counts as one normal step of
 play, so timed checks can't be missed in it. Off until this group's test copy has proved it on the PC (`-SteadyClock` on mechs, feel, levels, newgame),
 then on for every test by `SmokeSwitches.json`. `bigbase` keeps real time: it measures frames.
+
+## First PC test, 12-25: 65 of 68 art steps passed, 3 failed
+
+- animal-pet-prep and animal-art: the dogs' movements lie in `labrador_glb.zip`, which only `pet_rigs.json` names, so it was on no file list. It is on
+  `assets/pc_files.txt` now, `pack_files.py` also looks for every raw file a step's JSON list names, and the step stops when its script does.
+- suit-art: a piece with no lamps (cloth, two torsos) has no glow picture. It gets a black one now instead of being refused.
