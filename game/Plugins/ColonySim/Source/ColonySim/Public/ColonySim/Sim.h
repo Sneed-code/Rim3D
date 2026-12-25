@@ -116,6 +116,7 @@ class RaidSystem;
 class SquadSystem;
 class CommanderSystem;
 class FieldCare;
+class HauntSystem;
 class MonsterSystem;
 class LairSystem;
 class MoundSystem;
@@ -713,6 +714,7 @@ public:
 
     // Brood mounds and Remnant clusters (docs/design/monsters.md).
     MonsterSystem& monsters() { return *monsters_; }
+    HauntSystem& haunts() { return *haunts_; }
     MoundSystem& mounds() { return *mounds_; }
     LairSystem& lair() { return *lair_; }
     const LairSystem& lair() const { return *lair_; }
@@ -1395,6 +1397,7 @@ private:
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
+    std::unique_ptr<HauntSystem> haunts_;
     std::unique_ptr<MoundSystem> mounds_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<Economy> economy_;           // null on other maps and without a world

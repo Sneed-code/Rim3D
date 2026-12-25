@@ -16,6 +16,8 @@ class USimAnimalSubsystem;
 class USimSubsystem;
 class USkeletalMeshComponent;
 class UPoseableMeshComponent;
+class UPointLightComponent;
+class UMaterialInstanceDynamic;
 class UAnimSequence;
 namespace colony { struct AnimalLook; struct ThingView; }
 
@@ -203,6 +205,14 @@ private:
 	/** How fast the leap's clip plays so that it comes down as the sim's spring does. */
 	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
 	float PounceRate = 1.0f;
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> Lamp;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> LampSkins;
+	float LampLevel = 1.0f;
+	float LampRest = 0.0f;
+	float LampClock = 0.0f;
+	float LampShown = -1.0f;
 	bool bGrabbing = false;  // its AttackGrab clip is on, kept to the sim's steps
 	/** A grab is drawn on a poseable copy of the body: the jaws open as wide as whoever is between them is thick, and when the
 	 *  grab ends, on time or cut short, the copy eases from the pose it was in into whatever it does next. */
@@ -369,6 +379,8 @@ private:
 	/** The hive colour its chitin slots were given (for the smoke test), and seconds of the field bubble owed. */
 	FLinearColor ChitinColour = FLinearColor::White;
 	float FieldDebt = 0.0f;
+	/** The lamp some creatures carry (FSimAnimalModel::LampBone): its light and whatever of its skin shines. */
+	void DrawLamp(const colony::ThingView& Now, float GameDelta);
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
 	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */

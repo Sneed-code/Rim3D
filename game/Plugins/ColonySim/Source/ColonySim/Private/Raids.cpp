@@ -353,58 +353,65 @@ struct RaidBeast {
     }
 };
 
-RaidBeast raidBeast(const DefDatabase& defs, const std::string& faction) {
-    RaidBeast out;
+// One or a list of them; each comes with a raid big enough for it.
+std::vector<RaidBeast> raidBeasts(const DefDatabase& defs, const std::string& faction) {
+    std::vector<RaidBeast> out;
     const Def* f = defs.find("Factions", faction);
-    if (f == nullptr || !f->has("brings")) {
-        return out;
+    const size_t n = f != nullptr ? f->count("brings") : 0;
+    for (size_t i = 0; i < n; ++i) {
+        const std::string at = "brings." + std::to_string(i);
+        RaidBeast b;
+        b.def = defs.idOf("Things", f->text((at + ".thing").c_str()));
+        b.minPoints = static_cast<float>(f->number((at + ".minPoints").c_str(), 0.0));
+        b.cost = static_cast<float>(f->number((at + ".cost").c_str(), 0.0));
+        b.after = static_cast<int64_t>(f->number((at + ".afterSeconds").c_str(), 0.0));
+        out.push_back(b);
     }
-    out.def = defs.idOf("Things", f->text("brings.thing"));
-    out.minPoints = static_cast<float>(f->number("brings.minPoints", 0.0));
-    out.cost = static_cast<float>(f->number("brings.cost", 0.0));
-    out.after = static_cast<int64_t>(f->number("brings.afterSeconds", 0.0));
     return out;
 }
 
+// Those whose people have gone, to be sent home.
 template <typename SideOf>
-void raidBeastStep(Things& things, Map& map, FighterSystem& fighters, HealthSystem& health, const DefDatabase& defs,
+std::vector<Entity> raidBeastStep(Things& things, Map& map, FighterSystem& fighters, HealthSystem& health, const DefDatabase& defs,
                    const std::vector<Squad>& squads, int64_t at, const SideOf& sideOf) {
     entt::registry& reg = things.registry();
     for (const Squad& squad : squads) {
-        const RaidBeast beast = raidBeast(defs, squad.faction);
         const int64_t here = at - squad.arrivedAt;
-        if (!beast.comesWith(squad.points, squad.strategy) || here < beast.after || here >= beast.after + kRaidBeastEvery ||
-            squad.state == SquadState::Rout) {
-            continue;
-        }
-        CellPos cell = squad.entry;
-        bool room = false;
-        for (int r = 0; r <= 12 && !room; ++r) {
-            for (int dy = -r; dy <= r && !room; ++dy) {
-                for (int dx = -r; dx <= r && !room; ++dx) {
-                    const CellPos c{squad.entry.x + dx, squad.entry.y + dy, 0};
-                    if (std::max(std::abs(dx), std::abs(dy)) == r && map.inBounds(c) && map.walkable(c) && map.obstacleDm(c) == 0) {
-                        cell = c;
-                        room = true;
+        for (const RaidBeast& beast : raidBeasts(defs, squad.faction)) {
+            if (!beast.comesWith(squad.points, squad.strategy) || here < beast.after || here >= beast.after + kRaidBeastEvery ||
+                squad.state == SquadState::Rout) {
+                continue;
+            }
+            CellPos cell = squad.entry;
+            bool room = false;
+            for (int r = 0; r <= 12 && !room; ++r) {
+                for (int dy = -r; dy <= r && !room; ++dy) {
+                    for (int dx = -r; dx <= r && !room; ++dx) {
+                        const CellPos c{squad.entry.x + dx, squad.entry.y + dy, 0};
+                        if (std::max(std::abs(dx), std::abs(dy)) == r && map.inBounds(c) && map.walkable(c) && map.obstacleDm(c) == 0) {
+                            cell = c;
+                            room = true;
+                        }
                     }
                 }
             }
+            const Entity made = room ? things.spawn(beast.def, cell) : Entity{kNoEntity};
+            if (made == kNoEntity) {
+                continue;
+            }
+            reg.emplace_or_replace<Faction>(made, Faction{squad.side});
+            Fighter& f = fighters.enlist(made, "raiding");
+            f.advances = true;
+            f.hasGoal = true;
+            f.goal = squad.target;
         }
-        const Entity made = room ? things.spawn(beast.def, cell) : Entity{kNoEntity};
-        if (made == kNoEntity) {
-            continue;
-        }
-        reg.emplace_or_replace<Faction>(made, Faction{squad.side});
-        Fighter& f = fighters.enlist(made, "raiding");
-        f.advances = true;
-        f.hasGoal = true;
-        f.goal = squad.target;
     }
     // Those already here: with nobody of theirs left fighting, they go.
+    std::vector<Entity> leaving;
     std::vector<std::pair<Entity, FactionId>> out;
     for (const auto [e, thing, side, f] : reg.view<const Thing, const Faction, const Fighter>().each()) {
         if (thing.def.valid() && f.mode == FightMode::Fight && !reg.all_of<Raider>(e) && thing.category == ThingCategory::Pawn &&
-            !reg.any_of<Colonist, Animal>(e) && defs.get(thing.def).text("race.intelligence") == "Horror") {
+            !reg.any_of<Colonist, Animal>(e) && defs.get(thing.def).text("race.intelligence") == "Horror" && !defs.get(thing.def).has("race.haunt")) {
             out.emplace_back(e, side.id);
         }
     }
@@ -428,32 +435,59 @@ void raidBeastStep(Things& things, Map& map, FighterSystem& fighters, HealthSyst
                 continue;
             }
         }
-        const CellPos from = cellOf(reg.get<Position>(e));
-        const int w = map.width();
-        const int h = map.height();
-        CellPos best;
-        int bestD = -1;
-        for (int i = 0; i < 2 * (w + h); i += 4) {
-            const CellPos c = i < w ? CellPos{i, 0, 0} : i < 2 * w ? CellPos{i - w, h - 1, 0} : i < 2 * w + h ? CellPos{0, i - 2 * w, 0} : CellPos{w - 1, i - 2 * w - h, 0};
-            const int d = std::abs(c.x - from.x) + std::abs(c.y - from.y);
-            if ((bestD < 0 || d < bestD) && map.walkable(c) && map.regions().canReach(from, c)) {
-                best = c;
-                bestD = d;
-            }
-        }
-        if (bestD < 0) {
-            continue;  // no way out: it fights on where it is
-        }
-        Fighter& f = reg.get<Fighter>(e);
-        f.mode = FightMode::Flee;
-        f.hasGoal = true;
-        f.goal = best;
-        f.retreat = false;
-        fighters.replan(e);
+        leaving.push_back(e);
     }
+    return leaving;
 }
 
 }  // namespace
+
+bool RaidSystem::goHome(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    const CellPos from = cellOf(reg.get<Position>(pawn));
+    const int w = map_.width();
+    const int h = map_.height();
+    CellPos best;
+    int bestD = -1;
+    for (int i = 0; i < 2 * (w + h); i += 4) {
+        const CellPos c = i < w ? CellPos{i, 0, 0} : i < 2 * w ? CellPos{i - w, h - 1, 0} : i < 2 * w + h ? CellPos{0, i - 2 * w, 0} : CellPos{w - 1, i - 2 * w - h, 0};
+        const int d = std::abs(c.x - from.x) + std::abs(c.y - from.y);
+        if ((bestD < 0 || d < bestD) && map_.walkable(c) && map_.regions().canReach(from, c)) {
+            best = c;
+            bestD = d;
+        }
+    }
+    Fighter* f = reg.try_get<Fighter>(pawn);
+    if (bestD < 0 || f == nullptr) {
+        return false;  // no way out: it fights on where it is
+    }
+    f->mode = FightMode::Flee;
+    f->hasGoal = true;
+    f->goal = best;
+    f->retreat = false;
+    fighters_.replan(pawn);
+    return true;
+}
+
+bool RaidSystem::takeAboard(Entity beast, Entity prey) {
+    entt::registry& reg = things_.registry();
+    if (!mayTake(std::string(), prey) || !goHome(beast)) {
+        return false;
+    }
+    reg.emplace_or_replace<Kidnapped>(prey, Kidnapped{beast});
+    if (events_ != nullptr) {
+        Event e;
+        e.type = EventType::PawnKidnapped;
+        e.thing = beast;
+        e.target = prey;
+        e.def = reg.get<Thing>(prey).def;
+        e.cell = cellOf(reg.get<Position>(beast));
+        e.message = "lifted";
+        events_->push_back(std::move(e));
+    }
+    callRescue(beast, prey);
+    return true;
+}
 
 // ---- Raid points ------------------------------------------------------------------------------
 
@@ -1102,8 +1136,8 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     }
     std::vector<size_t> chosen;
     float left = points;
-    if (const RaidBeast beast = raidBeast(defs_, faction); beast.comesWith(points, strategy) && party_ == 0) {
-        left -= beast.cost;  // what they bring along is paid for like anybody else (party-line.md)
+    for (const RaidBeast& beast : raidBeasts(defs_, faction)) {
+        left -= beast.comesWith(points, strategy) && party_ == 0 ? beast.cost : 0.0f;  // what they bring along is paid for like anybody else (party-line.md)
     }
     for (int guard = 0; guard < 500 && party_ == 0; ++guard) {
         float total = 0.0f;
@@ -1585,7 +1619,9 @@ void RaidSystem::step() {
         thinkAdaptation();
     }
     if (now() % kRaidBeastEvery == 0) {
-        raidBeastStep(things_, map_, fighters_, health_, defs_, state_.squads, now(), [this](const std::string& name) { return factionId(name); });
+        for (const Entity e : raidBeastStep(things_, map_, fighters_, health_, defs_, state_.squads, now(), [this](const std::string& name) { return factionId(name); })) {
+            goHome(e);
+        }
     }
     for (Squad& squad : state_.squads) {
         if (now() >= squad.nextThink) {
@@ -2092,6 +2128,27 @@ void RaidSystem::leaveMap(Entity pawn) {
     }
     if (leaves_) {
         leaves_(pawn);  // its horse or vehicle goes with it
+    }
+    // Whoever a monster has aboard is home with it, wherever that is.
+    if (const Entity prey = thrown_ != nullptr ? thrown_->aboard(pawn) : Entity{kNoEntity}; prey != kNoEntity && reg.valid(prey) && reg.all_of<Kidnapped>(prey)) {
+        const Def* people = nullptr;
+        for (const DefId id : defs_.idsOfKind("Factions")) {
+            people = factionId(defs_.get(id).defName()) == fighters_.factionOf(pawn) ? &defs_.get(id) : people;
+        }
+        if (events_ != nullptr) {
+            Event e;
+            e.type = EventType::PawnKidnapped;
+            e.thing = pawn;
+            e.target = prey;
+            e.def = reg.get<Thing>(prey).def;
+            e.cell = cellOf(reg.get<Position>(pawn));
+            e.message = "left the map";
+            events_->push_back(std::move(e));
+        }
+        reg.remove<Held>(prey);
+        if (people == nullptr || !taker_ || !taker_(people->defName(), prey)) {
+            removeForGood(prey);
+        }
     }
     // What it carries goes with it: a stolen item vanishes, a kidnapped colonist is gone for good.
     if (Raider* raider = reg.try_get<Raider>(pawn); raider != nullptr && raider->loot != kNoEntity) {

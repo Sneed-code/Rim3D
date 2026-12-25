@@ -70,6 +70,7 @@
 #include "ColonySim/Squads.h"
 #include "ColonySim/Allies.h"
 #include "ColonySim/Commander.h"
+#include "ColonySim/Haunts.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Loot.h"
@@ -1728,6 +1729,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         f.text = mountain ? "Infestation: chitinids are tunnelling up from under the mountain." : "Infestation: chitinids are tunnelling up out of the ground.";
         return true;
     });
+    haunts_ = std::make_unique<HauntSystem>(*things_, map_, *health_, *fighters_, *raids_, *defs_, time_, settings.seed);
+    for (const DefId id : defs_->idsOfKind("Incidents")) {
+        if (defs_->get(id).has("haunt")) {
+            narrator_->setWorker(defs_->get(id).defName(), [this, id](IncidentFiring& f) { return haunts_->come(defs_->get(id), f); });
+        }
+    }
     narrator_->setWorker("CruiseMissileStrike", [this](IncidentFiring& f) {
         // A hostile faction fires a cruise missile at the colony from far away (sneed 2026-12-06): it aims at one of the
         // colony's buildings or colonists, picked by chance, and comes in from a random side about 20 seconds later.
@@ -5092,7 +5099,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
     }
     { SimLap lap(profile_, "clusters"); clusters_->step(); }  // Remnant clusters fall, sleep, wake and work (mech-clusters.md)
-    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); mounds_->step(events_, 0); lair_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
+    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); mounds_->step(events_, 0); lair_->step(events_, 0); haunts_->step(); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
@@ -6988,7 +6995,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         showFlight(entity, view);
         showGlide(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
-            view.grabStep = grab->step;
+            view.grabStep = thrown_->aboard(entity) != kNoEntity ? 0 : grab->step;  // with them aboard its grab is over: it runs
             view.grabPrey = grab->prey;
         }
         if (view.pouncing && view.meleeTarget == kNoEntity && reg.all_of<Animal>(entity)) {

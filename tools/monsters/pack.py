@@ -1,0 +1,167 @@
+"""Puts a monster in one file for the game and writes what the game's data must know about its body (docs/design/monster-making.md).
+
+  python3 tools/monsters/pack.py <PorchLight|Cradle|Undertow> <folder with Body.npz, Moves.npz and T_*.png> <out.glb> [--art] [--only-art]
+
+--art writes, from the same skeleton and movements: its entry in assets/animal_art.json, its hitboxes in
+data/defs/Hitboxes/MonsterHitboxes.json and the path its grip takes in its grab (`grab.track` in data/defs/Things/Monsters.json)."""
+import json
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.append(os.path.join(HERE, "../party_line"))
+import acts  # noqa: E402
+import glb  # noqa: E402
+from look import GLOW  # noqa: E402
+from rig import Rig  # noqa: E402
+
+ROOT = os.path.join(HERE, "../..")
+WHO, FOLDER, OUT = sys.argv[1:4]
+MODEL = {"Cradle": "PartyCradle"}.get(WHO, WHO)
+RIG = Rig(FOLDER, WHO)
+MOVES = np.load(FOLDER + "/Moves.npz")
+STEPS = 30                                                       # the sim's, a second
+
+# What holds somebody: the bone whose turning they follow, how far round they lie on it, and where in the act it shuts,
+# lets go (or has them aboard) and ends.
+GRIP = {"PorchLight": {"bone": "Head", "turn": 0, "shuts": 0.50, "lets": 2.60}, "Cradle": {"bone": "Body", "turn": 90, "shuts": 0.55, "lets": 1.92},
+        "Undertow": {"bone": "FrontR_Hand", "turn": 0, "shuts": 0.45, "lets": 2.45}}[WHO]
+
+# The sim's parts of a four-legged body, by the bones that stand for them. What is left out counts for nothing, as hair does.
+LEG = {"PorchLight": ("Upper", "Mid", "Fore"), "Cradle": ("Upper", "Fore"), "Undertow": ("1", "2", "3", "4", "5")}[WHO]
+ARM = {"PorchLight": ("Upper", "Fore"), "Cradle": ("Upper", "Mid", "Fore"), "Undertow": LEG}[WHO]
+PARTS = {
+    "PorchLight": {"head": ["Head", "Bulb"], "neck": ["Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6"], "torso": ["Body", "Chest1", "Chest2"],
+                   "front left leg": ["ArmL"], "front right leg": ["ArmR"], "rear left leg": ["L"], "rear right leg": ["R"]},
+    "Cradle": {"head": ["Jaw"], "neck": [], "torso": ["Body", "Front", "Hind"], "front left leg": ["ArmL"], "front right leg": ["ArmR"],
+               "rear left leg": ["FrontL", "MidL", "BackL"], "rear right leg": ["FrontR", "MidR", "BackR"]},
+    "Undertow": {"head": ["Crown"], "neck": [], "torso": ["Body"], "front left leg": ["FrontL"], "front right leg": ["FrontR"],
+                 "rear left leg": ["MidL", "BackL"], "rear right leg": ["MidR", "BackR"]},
+}[WHO]
+
+
+def ours(p):
+    """A place as the sim has it: ahead, to its left, up."""
+    return [round(float(q), 3) + 0.0 for q in (-p[1], p[0], p[2])]
+
+
+def pose(clip, seconds):
+    f = min(round(seconds * glb.FPS), len(MOVES[clip + "_G"]) - 1)
+    return MOVES[clip + "_G"][f].astype(float), MOVES[clip + "_J"][f].astype(float)
+
+
+def shapes(G, J, low=1.0):
+    out = []
+    for part, bones in PARTS.items():
+        for b in bones:
+            chain = [b] if b in RIG.at else [f"{b}_{q}" for q in (ARM if part.startswith("front") else LEG)]
+            for name in chain:
+                i = RIG.at[name]
+                a, z = J[i], J[i] + G[i] @ (RIG.tail[i] - RIG.head[i])
+                r = float(RIG.size[i].mean())
+                if name == "Head":                               # the whole lantern, not its bone
+                    a, z, r = a, a + (z - a) * 3.0, 0.17
+                if WHO == "Undertow" and name == "Body":
+                    r = 0.33
+                a, z = a.copy(), z.copy()
+                a[2], z[2] = max(a[2] * low, r * 0.9), max(z[2] * low, r * 0.9)
+                out.append({"part": part, "capsule": ours(a) + ours(z) + [round(r, 3)]})
+    return out
+
+
+def aim(s):
+    t = [q["capsule"] for q in s if q["part"] == "torso"]
+    return [round(float(np.mean([(c[k] + c[k + 3]) / 2 for c in t])), 2) for k in range(3)]
+
+
+def hitboxes():
+    stand = shapes(*pose("Idle", 0.0))
+    stances = {"Standing": stand, "Crouching": shapes(*pose("Idle", 0.0), 0.8), "Prone": shapes(*pose("Death", 9.0))}
+    return {"defName": MODEL + "Hitboxes", "source": "Rim3D", "label": "its hitboxes", "body": "QuadrupedAnimal",
+            "ours": ["stances: measured from the skeleton of its model (tools/monsters/pack.py)"],
+            "stances": {k: {"aimPoint": aim(v), "muzzleHeight": round(aim(v)[2] + 0.2, 2), "shapes": v} for k, v in stances.items()}}
+
+
+def grip(seconds):
+    """The middle of whoever it holds."""
+    G, J = pose("AttackGrab", seconds)
+
+    def at(bone, off):
+        i = RIG.at[bone]
+        return J[i] + G[i] @ (RIG.head[i] * 0 + off)
+    if WHO == "PorchLight":
+        return at("Head", np.array((0, 0, -0.34)))               # in the lantern's lower half, where its jaws close
+    if WHO == "Undertow":
+        i = RIG.at["FrontR_Hand"]
+        return J[i] + G[i] @ (RIG.under["FrontR"] - RIG.head[i]) * 1.1
+    hands = np.mean([J[RIG.at[f"Arm{s}_Hand"]] + G[RIG.at[f"Arm{s}_Hand"]] @ (RIG.under[f"Arm{s}"] * (1, 1, 0) + (0, 0, RIG.head[RIG.at[f"Arm{s}_Hand"]][2] - 0.10) - RIG.head[RIG.at[f"Arm{s}_Hand"]]) for s in "LR"], 0)
+    bed = at("Body", np.array((0, -0.42, 0.30)))
+    k = float(np.clip((seconds - 1.38) / 0.45, 0, 1))
+    k = k * k * (3 - 2 * k)
+    return hands * (1 - k) + bed * k
+
+
+def grab():
+    ends = len(MOVES["AttackGrab_G"]) / glb.FPS
+    shuts, lets, end = (round(GRIP["shuts"] * STEPS), round(GRIP["lets"] * STEPS), round(ends * STEPS))
+    track = []
+    for s in list(range(0, end, 2)) + [end]:
+        track += [s] + ours(grip(s / STEPS))
+    return {"closeStep": shuts, "flingStep": lets, "endStep": end, "track": track}
+
+
+def line_in(path, start, mark, line):
+    lines = [q for q in open(path).read().split("\n") if mark not in q]
+    at = next(i for i, q in enumerate(lines) if q.strip().startswith(start))
+    end = next(i for i in range(at + 1, len(lines)) if lines[i].strip().startswith("]"))
+    if not lines[end - 1].rstrip().endswith((",", "[")):
+        lines[end - 1] = lines[end - 1].rstrip() + ","
+    lines.insert(end, line)
+    text = "\n".join(lines)
+    json.loads(text)
+    open(path, "w").write(text)
+
+
+def art():
+    pace = {str(n): float(p) for n, p in zip(MOVES["names"], MOVES["paces"])}
+    legs = []
+    for leg in RIG.legs:
+        chain = RIG.limbs[leg]
+        t = RIG.under[leg] - RIG.head[RIG.at[chain[-1]]]
+        legs.append({"bones": chain, "tip": [round(float(q), 4) for q in (-t[1], t[0], t[2])], "fingers": [[RIG.names[a], RIG.names[b]] for a, b, _ in RIG.fingers[leg]]})
+    clips = {k: k for k in acts.CLIPS[WHO]}
+    clips.update({"Walk": "Walk", "Gallop": "Run"})
+    strikes = {k: v[2] for k, v in acts.CLIPS[WHO].items() if len(v) > 2}
+    entry = {"model": MODEL, "file": f"assets/raw/codex/{MODEL}/{MODEL}.glb", "credit": "ours (modelled, painted and moved by rule: tools/monsters)", "licence": "ours", "shareable": True,
+             "clips": clips, "strikeAt": strikes, "strikes": list(strikes), "yaw": -90, "walkCm": round(pace["Walk"] * 100, 1), "gallopCm": round(pace["Run"] * 100, 1),
+             "mouth": {"head": GRIP["bone"], "jaw": GRIP["bone"], "turn": GRIP["turn"], "tip": 0},
+             **({"lamp": {"bone": "Bulb", "colour": [1.0, 0.62, 0.27], "candela": 26, "reachM": 16}} if WHO == "PorchLight" else {}),
+             "rig": {"legs": legs, "gait": RIG.rules["gait"], "carry": RIG.rules["carry"], "sever": RIG.rules["sever"]}}
+    path = os.path.join(ROOT, "assets/animal_art.json")
+    line_in(path, '"imports": [', f'{{"model": "{MODEL}", "file"', "    " + json.dumps(entry))
+    line_in(path, '"defs": [', f'{{"def": "{MODEL}"', f'    {{"def": "{MODEL}", "model": "{MODEL}", "scale": 1.0}}')
+
+    path = os.path.join(ROOT, "data/defs/Hitboxes/MonsterHitboxes.json")
+    have = [d for d in (json.load(open(path)) if os.path.exists(path) else []) if d["defName"] != MODEL + "Hitboxes"] + [hitboxes()]
+    have.sort(key=lambda d: d["defName"])
+    open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d) for d in have) + "\n]\n")
+
+    path = os.path.join(ROOT, "data/defs/Things/Monsters.json")
+    if os.path.exists(path):
+        things = json.load(open(path))
+        for d in things:
+            if d["defName"] == MODEL:
+                d["grab"].update(grab())
+        open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d) for d in things) + "\n]\n")
+
+
+if "--only-art" not in sys.argv:
+    os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
+    glb.write(OUT, MODEL, f"{FOLDER}/T_{WHO}", MODEL, RIG, MOVES, GLOW)
+if "--art" in sys.argv or "--only-art" in sys.argv:
+    art()
+g = grab()
+print(WHO, {k: v for k, v in g.items() if k != "track"}, "shuts at", [round(q, 2) for q in ours(grip(GRIP["shuts"]))], "ends at", g["track"][-3:])

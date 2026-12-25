@@ -22,6 +22,7 @@
 #include "ReferenceSkeleton.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Components/PointLightComponent.h"
 #include "Materials/MaterialInterface.h"
 
 #include "AnimalSubsystem.h"
@@ -508,6 +509,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	if (InsectState == 0 && Now.lifeStage >= 0)
 	{
 		TintCoat(Now.animalLook);
+	}
+	if (!Model.LampBone.IsNone())
+	{
+		DrawLamp(Now, DeltaTime * static_cast<float>(FMath::Max(Bridge.GetSpeed(), 0)));
 	}
 	// The remnant seraph's magnetic field while the sim says it is up (docs/design/monsters.md "Seraph"): a shimmering
 	// bubble round its middle (the Codex field effect; nothing without its art).
@@ -1241,7 +1246,7 @@ void ASimAnimalActor::DrawGrab(const USimSubsystem& Bridge, const colony::ThingV
 	}
 	FTransform Mouth;
 	FVector2D Lips;
-	if (FMath::Abs(Open) > 0.05f && GetMouth(Mouth, Lips))
+	if (FMath::Abs(Open) > 0.05f && Model.MouthJaw != Model.MouthHead && GetMouth(Mouth, Lips))  // (one bone: arms or a cage, which their clip shuts)
 	{
 		// Turned about the hinge: about the way to its right, its front goes down, away from the snout.
 		const FTransform Jaw = Eased->GetBoneTransformByName(Model.MouthJaw, EBoneSpaces::WorldSpace);
@@ -2007,6 +2012,51 @@ void ASimAnimalActor::TintChitin(const USimSubsystem& Bridge, const colony::Thin
 			const float Strongest = FMath::Max3(ChitinColour.R, ChitinColour.G, FMath::Max(ChitinColour.B, 0.01f));
 			const FLinearColor Lean = FMath::Lerp(FLinearColor::White, FLinearColor(ChitinColour.R / Strongest, ChitinColour.G / Strongest, ChitinColour.B / Strongest), 0.35f);
 			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), bOwnShell ? Lean : ChitinColour);
+		}
+	}
+}
+
+void ASimAnimalActor::DrawLamp(const colony::ThingView& Now, float GameDelta)
+{
+	if (!Body || !Body->GetSkeletalMeshAsset() || Body->GetBoneIndex(Model.LampBone) == INDEX_NONE)
+	{
+		return;
+	}
+	if (!Lamp)
+	{
+		Lamp = NewObject<UPointLightComponent>(this, TEXT("Lamp"));
+		Lamp->SetupAttachment(Body, Model.LampBone);
+		Lamp->SetMobility(EComponentMobility::Movable);
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetLightColor(Model.LampColour);
+		Lamp->SetAttenuationRadius(Model.LampReachM * 100.0f);
+		Lamp->SetSourceRadius(6.0f);
+		Lamp->SetCastShadows(false);  // it hangs inside its own skin, which would shut it in
+		Lamp->RegisterComponent();
+		for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+		{
+			LampSkins.Add(Body->CreateDynamicMaterialInstance(Slot));
+		}
+	}
+	const bool bOut = Now.dead || Now.downed || Now.grabStep > 0 || Now.pouncing || Now.meleePhase != colony::MeleePhase::Ready;
+	// Out between one frame and the next, as a lamp goes; back slowly, once it has been still a moment.
+	LampRest = bOut ? 0.8f : FMath::Max(0.0f, LampRest - GameDelta);
+	LampLevel = bOut ? FMath::Max(0.0f, LampLevel - GameDelta * 14.0f) : LampRest > 0.0f ? LampLevel : FMath::Min(1.0f, LampLevel + GameDelta * 0.7f);
+	LampClock += GameDelta;
+	const float Flicker = 0.90f + 0.07f * FMath::PerlinNoise1D(LampClock * 2.3f) + 0.05f * FMath::PerlinNoise1D(LampClock * 9.0f + 50.0f);
+	const float Shine = LampLevel * LampLevel * Flicker;
+	if (FMath::Abs(Shine - LampShown) < 0.002f)
+	{
+		return;
+	}
+	LampShown = Shine;
+	Lamp->SetIntensity(Model.LampCandela * Shine);
+	Lamp->SetVisibility(Shine > 0.002f);
+	for (const TObjectPtr<UMaterialInstanceDynamic>& Skin : LampSkins)
+	{
+		if (Skin)
+		{
+			Skin->SetVectorParameterValue(TEXT("EmissiveFactor"), FLinearColor(Shine, Shine, Shine, 1.0f));
 		}
 	}
 }

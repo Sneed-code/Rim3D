@@ -39,6 +39,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Weather.h"
 
 #include <algorithm>
@@ -789,6 +790,9 @@ void FighterSystem::step() {
         if (pouncing(pawn)) {
             continue;  // in the air of a pounce: pounceStep carries it, and it strikes as it lands
         }
+        if (thrown_ != nullptr && thrown_->grabbing(pawn) && thrown_->aboard(pawn) == kNoEntity) {
+            continue;  // someone in its grip, or about to be: ThrowSystem has it
+        }
         if (now() < f.dodgeUntil) {
             continue;  // out of the way of a shot: the plan waits until it has passed
         }
@@ -1199,6 +1203,9 @@ Entity FighterSystem::chooseTarget(Entity pawn, const Fighter& f, const PawnInfo
         // Kidnappers (F12) carry the downed off instead of shooting them, and nobody shoots a colonist being carried off.
         if (!p->able && raider != nullptr && (raider->sparesDowned || raider->goalThing == k.pawn || reg.all_of<Kidnapped>(k.pawn))) {
             continue;
+        }
+        if (const Kidnapped* taken = reg.try_get<Kidnapped>(k.pawn); taken != nullptr && factionOf(taken->by) == self.faction) {
+            continue;  // one of theirs has them already
         }
         if (!p->able && standsOn(p->faction)) {
             continue;
@@ -2452,6 +2459,9 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
     if (startPounce(pawn, f)) {
         return true;  // a pouncing machine springs at its target from a few metres off
     }
+    if (startGrab(pawn, f)) {
+        return true;  // it reaches for its prey, to lift it and fling it or to take it home
+    }
     if (melee_->soulsOn() && info(f.target) != nullptr && melee_->aiLunge(pawn, f.target)) {
         combat_.setStance(pawn, Stance::Standing);
         return true;
@@ -3429,6 +3439,18 @@ bool FighterSystem::startPounce(Entity pawn, Fighter& f) {
     if (f.walk != 0) {
         stop(pawn, f);
     }
+    return true;
+}
+
+// A monster whose def has `grab` (thrown-bodies.md "The grab"; an animal's chase asks for its own).
+bool FighterSystem::startGrab(Entity pawn, Fighter& f) {
+    if (thrown_ == nullptr || !things_.registry().all_of<Hunter>(pawn) || info(f.target) == nullptr || !melee_->ready(pawn) || !thrown_->startGrab(pawn, f.target)) {
+        return false;
+    }
+    if (f.walk != 0) {
+        stop(pawn, f);
+    }
+    combat_.setStance(pawn, Stance::Standing);
     return true;
 }
 

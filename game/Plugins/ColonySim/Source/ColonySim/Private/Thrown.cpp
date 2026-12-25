@@ -162,6 +162,7 @@ ThrowSystem::ThrowSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         s.flingSpeed = throwNumber(def, "grab.flingSpeed", s.flingSpeed);
         s.flingUp = throwNumber(def, "grab.flingUp", s.flingUp);
         s.flingLeft = throwNumber(def, "grab.flingLeft", s.flingLeft);
+        s.keep = def.flag("grab.keep");
         const std::vector<float> flat = throwNumbers(def, "grab.track");  // step, ahead, left, up, again and again
         for (size_t i = 0; i + 3 < flat.size(); i += 4) {
             s.track.push_back(GrabSpec::Key{flat[i], flat[i + 1], flat[i + 2], flat[i + 3]});
@@ -578,6 +579,12 @@ bool ThrowSystem::grabbing(Entity beast) const {
     return g != nullptr && g->step > 0;
 }
 
+Entity ThrowSystem::aboard(Entity beast) const {
+    const GrabSpec* s = grabSpec(beast);
+    const Grab* g = s != nullptr && s->keep ? things_.registry().try_get<Grab>(beast) : nullptr;
+    return g != nullptr && g->caught && g->step > s->endStep ? g->prey : Entity{kNoEntity};
+}
+
 float ThrowSystem::hitPointsOf(Entity pawn) const {
     const size_t parts = health_.bodyParts(things_.registry().get<Thing>(pawn).def).size();
     float sum = 0.0f;
@@ -635,6 +642,9 @@ void ThrowSystem::dropPrey(Entity beast, const GrabSpec& s, const Grab& g) {
     }
     const float up = reg.get<Held>(g.prey).z;
     letGoOf(g.prey);
+    if (freed_) {
+        freed_(g.prey);
+    }
     if (!things_.spawned(g.prey) || !reg.all_of<Position, Posture, Thing>(g.prey) || health_.gibbed(g.prey)) {
         return;  // nothing left to fall
     }
@@ -739,19 +749,23 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
     };
     const bool gone = !reg.valid(g.prey) || !reg.all_of<Position, Posture, Thing>(g.prey) || !things_.spawned(g.prey);
     const bool stopped = !things_.spawned(beast) || !reg.all_of<Position, Posture>(beast) || health_.incapacitated(beast) || reg.any_of<Stunned, KnockedDown, Mount>(beast);
-    if (stopped || (gone && g.step < s.flingStep)) {
+    const bool has = g.caught && (s.keep || g.step < s.flingStep);  // (flung, they are caught no longer)
+    if (stopped || (gone && (has || g.step < s.flingStep))) {
         dropPrey(beast, s, g);
         over(s.cooldown);
         return;
     }
-    throwStop(reg, beast);
-    if (g.caught && g.step < s.flingStep && g.health - hitPointsOf(beast) >= s.letGo) {
+    const bool aboard = s.keep && g.caught && g.step > s.endStep;
+    if (!aboard) {
+        throwStop(reg, beast);
+    }
+    if (has && g.health - hitPointsOf(beast) >= s.letGo) {
         dropPrey(beast, s, g);  // hurt enough to open its mouth
         over(s.cooldown);
         return;
     }
     const auto finished = [&] { return !reg.valid(g.prey) || !reg.all_of<Health>(g.prey) || reg.get<Health>(g.prey).dead || health_.gibbed(g.prey); };
-    if (g.caught && g.step < s.flingStep && finished()) {
+    if (has && finished()) {
         dropPrey(beast, s, g);  // killed as it hung there (a stray shot, blood loss)
         over(s.cooldown);
         return;
@@ -798,7 +812,7 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         tell(g.prey, beast, "jaws", s.bite, map_.heightAt(jx, jy, Map::footLevel(at.level)) + jaws.up);
         bite(beast, g.prey, s, s.bite, 0, map_.heightAt(jx, jy, Map::footLevel(at.level)) + jaws.up, rng);
     }
-    if (g.caught && g.step < s.flingStep && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
+    if (has && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
         // Carried with the head; a wall beside it pulls the body in toward the beast, never through.
         float x = jx;
         float y = jy;
@@ -823,7 +837,7 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
             return;
         }
     }
-    if (g.step == s.flingStep && g.caught && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
+    if (g.step == s.flingStep && g.caught && reg.valid(g.prey) && reg.all_of<Held>(g.prey) && !(s.keep && kept_ && kept_(beast, g.prey))) {
         const float turn = -s.flingLeft * 3.14159265f / 180.0f;  // its own left, as in throwJawsAt
         const float c = std::cos(turn);
         const float sn = std::sin(turn);
@@ -835,7 +849,11 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         fling(g.prey, dirX * s.flingSpeed * easy, dirY * s.flingSpeed * easy, s.flingUp * easy, up, ThrowCause::Beast, beast);
         g.caught = false;
     }
-    if (++g.step > s.endStep) {
+    if (aboard) {
+        reg.get<Grab>(beast) = g;
+        return;
+    }
+    if (++g.step > s.endStep && !(s.keep && g.caught)) {
         over(s.cooldown);
         return;
     }

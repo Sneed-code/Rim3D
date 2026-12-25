@@ -55,7 +55,7 @@ struct Held {
 // On a beast whose def has a `grab` block. Every field is saved.
 struct Grab {
     Entity prey = kNoEntity;
-    int step = 0;             // steps into the grab, 0 between grabs
+    int step = 0;             // steps into the grab, 0 between grabs; past its last step: it walks about with them (GrabSpec::keep)
     int64_t readyAt = 0;      // the step it may grab again
     bool caught = false;      // it has them
     float health = 0.0f;      // its hit points when it caught them
@@ -123,6 +123,7 @@ struct GrabSpec {
     float flingSpeed = 9.0f;
     float flingUp = 5.0f;
     float flingLeft = 50.0f;  // degrees to its left
+    bool keep = false;        // it doesn't fling them: from flingStep on it has them aboard and goes its way with them
     struct Key {
         float step = 0.0f, ahead = 0.0f, left = 0.0f, up = 0.0f;  // left: the beast's own, as the clip has it
     };
@@ -157,6 +158,14 @@ public:
     // A beast tries to grab `prey` (AnimalFights' chase). True when the grab has begun.
     bool startGrab(Entity beast, Entity prey);
     bool grabbing(Entity beast) const;
+    // Whom a beast that keeps its prey is walking about with; kNoEntity for none.
+    Entity aboard(Entity beast) const;
+    // Asked when a beast that keeps its prey has them: false, and it flings them as any other would (RaidSystem says who
+    // may be taken). `freed`: someone who was aboard is out of its hold again.
+    void setKeeper(std::function<bool(Entity beast, Entity prey)> kept, std::function<void(Entity prey)> freed) {
+        kept_ = std::move(kept);
+        freed_ = std::move(freed);
+    }
     const GrabSpec* grabSpec(Entity beast) const;
 
     // Heights that kill, and water that saves (Falls.h). Unset: neither.
@@ -224,6 +233,8 @@ private:
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, Entity, float, float, float)> bump_;
     std::function<void(Entity, float)> settle_;
+    std::function<bool(Entity, Entity)> kept_;
+    std::function<void(Entity)> freed_;
     std::function<float(Entity, Entity, int, const Thrown&, float, Rng&)> blow_;
     std::function<float(Entity, const Position&, const Thrown&, float)> shove_;
     std::vector<Entity> order_;

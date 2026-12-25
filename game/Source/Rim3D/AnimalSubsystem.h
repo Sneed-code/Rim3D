@@ -106,6 +106,13 @@ struct FSimAnimalModel
 	/** Where the gap between its lips is (`lips`), in metres at the model's own size: how far to each side of the middle, and
 	 *  how far over the hinge of the jaw, by the head's own up. Zero: unknown. */
 	FVector2D MouthLipsM = FVector2D::ZeroVector;
+	/** A lamp in it (`lamp` in the art table): the bone it hangs on, its colour, how bright (candela) and how far it reaches
+	 *  (metres). It goes out while the creature strikes or holds somebody, and when it is dead; so do its materials that
+	 *  shine by themselves. */
+	FName LampBone;
+	FLinearColor LampColour = FLinearColor::White;
+	float LampCandela = 0.0f;
+	float LampReachM = 0.0f;
 	FName RideBone;
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;

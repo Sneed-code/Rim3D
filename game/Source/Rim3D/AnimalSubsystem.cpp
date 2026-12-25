@@ -212,6 +212,18 @@ void USimAnimalSubsystem::LoadArtTable()
 						}
 					}
 				}
+				if (const TSharedPtr<FJsonObject>* Lamp = nullptr; Entry->TryGetObjectField(TEXT("lamp"), Lamp))
+				{
+					FString LampBone;
+					const TArray<TSharedPtr<FJsonValue>>* Colour = nullptr;
+					if ((*Lamp)->TryGetStringField(TEXT("bone"), LampBone) && (*Lamp)->TryGetArrayField(TEXT("colour"), Colour) && Colour->Num() == 3)
+					{
+						Ride.LampBone = FName(*LampBone);
+						Ride.LampColour = FLinearColor((*Colour)[0]->AsNumber(), (*Colour)[1]->AsNumber(), (*Colour)[2]->AsNumber());
+						(*Lamp)->TryGetNumberField(TEXT("candela"), Ride.LampCandela);
+						(*Lamp)->TryGetNumberField(TEXT("reachM"), Ride.LampReachM);
+					}
+				}
 				ImportRides.Add(ModelName, Ride);
 			}
 			if (Entry->HasField(TEXT("packs")))
@@ -553,6 +565,10 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.MouthTurnDeg = Ride->MouthTurnDeg;
 			Model.MouthTipDeg = Ride->MouthTipDeg;
 			Model.MouthLipsM = Ride->MouthLipsM;
+			Model.LampBone = Ride->LampBone;
+			Model.LampColour = Ride->LampColour;
+			Model.LampCandela = Ride->LampCandela;
+			Model.LampReachM = Ride->LampReachM;
 		}
 		if (ImportPacks.Contains(ModelName))
 		{
