@@ -127,6 +127,7 @@ class TradeSystem;
 class TownBrain;
 class TownChildren;
 class TownLife;
+class EggLaying;
 struct Town;
 struct TownLost;
 class ArenaSystem;
@@ -924,6 +925,8 @@ public:
     const TownBrain* towns() const { return towns_.get(); }
     TownLife& townLife() { return *townLife_; }
     const TownLife& townLife() const { return *townLife_; }
+    EggLaying& eggLaying() { return *eggLaying_; }
+    const EggLaying& eggLaying() const { return *eggLaying_; }
     bool townsAsleep() const;  // every town here goes on as numbers alone
     // The colony's sim steps another map with these (OtherMaps.cpp): one step of a map whose towns are asleep (false: they
     // are not, step it as ever), and their waking, before anybody of the colony comes.
@@ -1392,6 +1395,7 @@ private:
     std::unique_ptr<Economy> economy_;           // null on other maps and without a world
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
+    std::unique_ptr<EggLaying> eggLaying_;       // the races whose women lay eggs (EggLaying.h)
     std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map

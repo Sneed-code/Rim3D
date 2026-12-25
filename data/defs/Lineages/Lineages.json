@@ -103,9 +103,24 @@
   },
   {
     "defName": "LizardKin", "source": "sneed", "label": "lizard-kin",
-    "description": "Scaled people with a lizard's head, slit eyes, claws and a heavy tail, in green, sand, black or rust.",
+    "description": "Scaled people with slit eyes, claws and a heavy tail, in green, sand, black, rust, gold or bronze. Some have a lizard's head, others a face close to a human's.",
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
     "genes": ["LizardKinBody"],
     "later": ["what they are good and bad at (sneed 2026-12-24: the look first)"]
+  },
+  {
+    "defName": "Serpentrix", "source": "sneed", "label": "Serpentrix",
+    "description": "Winged snake people, women and men: a great snake's head, scales from crown to toe, a long tail and wings of scaled leather. They find their way in the dark by warmth and shrug off poison, but their bones are light and the cold gets to them.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
+    "genes": ["SerpentrixBody", "HeatPits", "VenomBlood", "ColdBlood", "HollowBones"],
+    "note": "They fly by the gene's `flight` block, but have ordinary feet: no talons, and whom they carry off they carry in their arms (docs/design/serpentrix.md)."
+  },
+  {
+    "defName": "Buteos", "source": "sneed", "label": "Buteos",
+    "description": "Women with a buzzard's broad wings and otherwise ordinary bodies, feet and ears. There are no men among them. Nobody aims better, but their bones are light and the dark slows their hands.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1, "womenOnly": true,
+    "genes": ["ButeosBody", "BuzzardEyes", "DayEyes", "HollowBones"],
+    "voice": "Baseline",
+    "note": "They fly like harpies, but have ordinary feet: no talons, and whom they carry off they carry in their arms (docs/design/buteos.md)."
   }
 ]

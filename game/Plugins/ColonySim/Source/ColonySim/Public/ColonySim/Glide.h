@@ -149,6 +149,8 @@ public:
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // As FlightSystem's: the highest solid thing at or under a height, a floating rock's inside with the way out, tree tops.
+    // Who has wings of their own: they hang under nothing else (flight.md "Nothing on the back").
+    void setWinged(std::function<bool(Entity)> winged) { winged_ = std::move(winged); }
     void setSurface(std::function<float(float x, float y, float under)> surface) { surface_ = std::move(surface); }
     void setRocks(std::function<bool(float x, float y, float z, float& outX, float& outY)> rocks) { rocks_ = std::move(rocks); }
     void setTrees(std::function<float(float x, float y)> trees) { trees_ = std::move(trees); }
@@ -244,6 +246,7 @@ private:
     std::function<float(float, float, float)> surface_;
     std::function<float(float, float)> trees_;
     std::function<bool(float, float, float, float&, float&)> rocks_;
+    std::function<bool(Entity)> winged_;
     std::function<bool(Entity, float, float, float, float)> tumble_;
     std::function<bool(Entity)> burning_;
     std::vector<Event>* events_ = nullptr;

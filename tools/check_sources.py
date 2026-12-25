@@ -183,6 +183,7 @@ def grow(kinds, found):
                 found.add(name)
             if thing.get("designationCategory") and known(thing) and all(c in found for c in thing.get("costs") or {}):
                 found.add(name)
+        give([(gene.get("eggs") or {}).get("thing") for gene in kinds.get("Genes", {}).values()])  # laid by people (docs/design/egg-laying.md)
         if kinds.get("Rules", {}).get("FishingRules"):  # caught from a bank with nothing in hand (docs/design/fishing.md)
             give([name for name, thing in things.items() if thing.get("fish")])
         for name, recipe in kinds.get("Recipes", {}).items():

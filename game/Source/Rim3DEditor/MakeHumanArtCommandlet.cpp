@@ -1350,6 +1350,10 @@ namespace
 		"    float g = (t - 0.30 - 0.16 * (f3 - 0.5)) / 0.07; c *= 1.0 + 0.45 * exp(-g * g) * f1;\n"
 		"    c *= 1.0 - 0.55 * (1.0 - smoothstep(0.14, 0.36, fibre(a, t, 19.0, 3.1))) * smoothstep(0.22, 0.36, t) * (1.0 - smoothstep(0.55, 0.80, t));\n"
 		"    c *= 0.25 + 0.75 * smoothstep(0.0, 0.10, t); c *= 1.0 - 0.93 * pow(smoothstep(0.74 + 0.05 * (f1 - 0.5), 1.0, r), 1.3);\n"
+		"    if (pupil.x > 0.77) {\n"  // a snake's (the longest slit): fine metal grains, palest round the pupil, one dark line at the rim
+		"      float m = fibre(a, t, 90.0, 12.0) * 0.55 + fibre(a, t, 190.0, 27.0) * 0.45;\n"
+		"      c = lerp(inner, outer, smoothstep(0.12, 0.95, t + (f3 - 0.5) * 0.18)) * (0.50 + 0.95 * smoothstep(0.15, 0.85, m)) * (1.0 + 0.55 * (1.0 - smoothstep(0.0, 0.16, t))) * (1.0 - 0.92 * smoothstep(0.86, 1.0, r));\n"
+		"    }\n"
 		"    return c * float3(0.80, 0.76, 0.72) * smoothstep(p - 0.012, p + 0.018, r) + 0.0012;\n"
 		"  }\n"
 		"} E;\n");
@@ -1501,6 +1505,7 @@ namespace
 		auto* KinInner = Vector(TEXT("KinEyesInner"), FLinearColor(0.45f, 0.28f, 0.05f), 360);
 		auto* KinPupil = Vector(TEXT("KinPupil"), FLinearColor(0.34f, 0.30f, 0.60f), 380);
 		auto* KinLean = Scalar(TEXT("KinEyeLean"), 0.0f, 390);
+		auto* KinWhite = Scalar(TEXT("KinEyeWhite"), 0.0f, 400);
 
 		// Where the bent view ray meets the iris plane: (x, y) in iris radii from the iris's centre, z how far out this
 		// pixel is from it (also in iris radii, before bending).
@@ -1534,6 +1539,7 @@ namespace
 			"  float lean = UV.x < 0.5 ? Lean : -Lean; float2 k = float2(q.x * cos(lean) + q.y * sin(lean), q.x * sin(lean) - q.y * cos(lean));\n"
 			"  float wide = lerp(KinPupil.y, KinPupil.z, night);\n"
 			"  float3 white = lerp(float3(0.02, 0.013, 0.009), float3(0.13, 0.075, 0.055), smoothstep(1.0, 1.6, r));\n"   // brown round the iris, as on real animals
+			"  float edge = (r - 1.0) / 0.10; white = lerp(white, float3(0.36, 0.28, 0.19) * (1.0 - 0.75 * exp(-edge * edge)), KinWhite);\n"   // a face close to a person's
 			"  return lerp(white, E.iris(k, KinInner, IrisColour, float2(max(KinPupil.x, wide), wide)), (1.0 - smoothstep(0.985, 1.02, rr)) * (1.0 - smoothstep(1.0, 1.05, r)));\n"
 			"}\n"
 			// The base's own iris colour: its texture averaged round the iris.
@@ -1597,7 +1603,7 @@ namespace
 				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), PupilNow, 0},
 				{TEXT("Veins"), Veins, 0}, {TEXT("Limbus"), Limbus, 0}, {TEXT("Corner"), Corner, 0}, {TEXT("PatternAmount"), Pattern, 0},
 				{TEXT("Exposure"), Exposure, 0}, {TEXT("PupilDay"), PupilDay, 0}, {TEXT("PupilNight"), PupilNight, 0}, {TEXT("Caustic"), Caustic, 0},
-				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupilNow, 0}, {TEXT("Lean"), KinLean, 0}},
+				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupilNow, 0}, {TEXT("Lean"), KinLean, 0}, {TEXT("KinWhite"), KinWhite, 0}},
 			-600, -300);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 

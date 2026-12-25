@@ -223,7 +223,7 @@
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
@@ -727,31 +727,34 @@
       "makes": ["game/Content/Rim3D/Generated/Guns"],
       "run": [{"commandlet": "GunArt", "args": ["-nullrhi"]}]
     },
+    {"name": "eggs", "what": "Make the harpies', Serpentrix' and lizard-kin's eggs in Blender", "inputs": ["tools/eggs/eggs.py"], "needs": ["blender"], "cacheDirs": ["assets/raw/eggs"], "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/eggs/eggs.py", "--", "assets/raw/eggs"]}]},
+    {"name": "eggs-prep", "what": "Turn the big eggs into game files in Blender", "inputs": ["tools/codex_prep.py", "assets/eggs_art.json"], "after": ["eggs"], "raw": ["assets/raw/eggs"], "needs": ["blender"], "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/eggs", "-List=assets/eggs_art.json"]}]},
+    {"name": "eggs-art", "what": "The big eggs", "inputs": ["assets/eggs_art.json"], "after": ["lamp-art", "eggs-prep"], "raw": ["assets/raw/codex/EggHarpy", "assets/raw/codex/EggSerpentrix", "assets/raw/codex/EggLizardKin"], "commandletSource": "GunArt", "run": [{"commandlet": "GunArt", "args": ["-List=assets/eggs_art.json", "-nullrhi"]}]},
     {"name": "harpy-nest", "what": "Turn the harpies' nest into a game file in Blender", "inputs": ["tools/codex_prep.py", "assets/harpy_nest_art.json"], "raw": ["assets/raw/harpy/nest"], "needs": ["blender"], "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/harpy/nest", "-List=assets/harpy_nest_art.json"]}]},
     {"name": "harpy-nest-art", "what": "The harpies' nest", "inputs": ["assets/harpy_nest_art.json"], "after": ["lamp-art", "harpy-nest"], "raw": ["assets/raw/codex/Harpy_Nest"], "commandletSource": "GunArt", "run": [{"commandlet": "GunArt", "args": ["-List=assets/harpy_nest_art.json", "-nullrhi"]}]},
     {
       "name": "harpy-art",
-      "what": "The harpy's wings, their fold, and the scale, talon and feather materials (docs/design/harpies.md)",
+      "what": "The harpy's and Buteos' feathered wings, the Serpentrix's leather ones, and their scale, talon, feather and leather materials (docs/design/harpies.md, serpentrix.md)",
       "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/HarpyArt.h"],
       "after": ["makehuman-bodies", "makehuman-garments"],
-      "raw": ["assets/raw/harpy"],
+      "raw": ["assets/raw/harpy", "assets/raw/serpentrix"],
       "makes": ["game/Content/Rim3D/Generated/Harpy"],
       "run": [{"commandlet": "HarpyArt", "args": ["-nullrhi"]}]
     },
     {
       "name": "kin-parts",
-      "what": "Make the panther-, wolf-, fox- and lizard-kin's ears, teeth, claws, horns, whiskers, tails and fur locks on the finished bodies in Blender (docs/design/kin.md)",
+      "what": "Make the panther-, wolf-, fox- and lizard-kin's and the Serpentrix's ears, teeth, claws, horns, whiskers, tails and fur locks on the finished bodies in Blender (docs/design/kin.md)",
       "inputs": ["tools/kin/build_parts.py"],
       "after": ["creator-bodies"],
       "raw": ["assets/raw/kin"],
       "needs": ["blender"],
-      "makes": ["game/Saved/Kin/KinStrands.png", "game/Saved/Kin/KinParts_panther_CreatorFemale.fbx", "game/Saved/Kin/KinParts_panther_CreatorMale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorFemale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorMale.fbx", "game/Saved/Kin/KinParts_fox_CreatorFemale.fbx", "game/Saved/Kin/KinParts_fox_CreatorMale.fbx", "game/Saved/Kin/KinParts_lizard_CreatorFemale.fbx", "game/Saved/Kin/KinParts_lizard_CreatorMale.fbx"],
+      "makes": ["game/Saved/Kin/KinStrands.png", "game/Saved/Kin/KinParts_panther_CreatorFemale.fbx", "game/Saved/Kin/KinParts_panther_CreatorMale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorFemale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorMale.fbx", "game/Saved/Kin/KinParts_fox_CreatorFemale.fbx", "game/Saved/Kin/KinParts_fox_CreatorMale.fbx", "game/Saved/Kin/KinParts_lizard_CreatorFemale.fbx", "game/Saved/Kin/KinParts_lizard_CreatorMale.fbx", "game/Saved/Kin/KinParts_skink_CreatorFemale.fbx", "game/Saved/Kin/KinParts_skink_CreatorMale.fbx", "game/Saved/Kin/KinParts_snake_CreatorFemale.fbx", "game/Saved/Kin/KinParts_snake_CreatorMale.fbx"],
       "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "assets/raw/kin", "game/Saved/Kin"]},
               {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "assets/raw/kin", "game/Saved/Kin"]}]
     },
     {
       "name": "kin-art",
-      "what": "Bring the panther-, wolf-, fox- and lizard-kin's coats, parts and fur materials into the game (docs/design/kin.md)",
+      "what": "Bring the panther-, wolf-, fox- and lizard-kin's and the Serpentrix's coats, parts and fur materials into the game (docs/design/kin.md)",
       "inputs": ["game/Source/Rim3DEditor/KinArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/KinArt.h"],
       "after": ["kin-parts", "makehuman-bodies", "makehuman-garments"],
       "raw": ["assets/raw/kin", "game/Saved/Kin"],

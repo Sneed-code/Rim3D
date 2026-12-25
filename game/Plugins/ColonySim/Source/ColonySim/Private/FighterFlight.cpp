@@ -66,6 +66,16 @@ bool FighterSystem::flyStep(Entity pawn, Fighter& f) {
         f.canFire = false;
         return true;
     }
+    if (wing != nullptr && wing->phase == FlightPhase::Ground && wing->prey != kNoEntity && (raider == nullptr || raider->loot == kNoEntity)) {
+        // Somebody in its arms: up and away with them, or down with them again when it can't.
+        if (!flight_->takeOff(pawn, pos.x + 40.0f * std::cos(wing->yaw), pos.y + 40.0f * std::sin(wing->yaw))) {
+            flight_->putDown(pawn);
+        }
+        stop(pawn, f);
+        f.hasSpot = false;
+        f.canFire = false;
+        return true;
+    }
     if (wing == nullptr || wing->phase == FlightPhase::Ground) {
         if (!flight_->canFly(pawn)) {
             return false;  // a wing gone or broken: it fights on foot like anyone
@@ -74,6 +84,9 @@ bool FighterSystem::flyStep(Entity pawn, Fighter& f) {
         if (f.drafted || f.defending || f.onJob || factionOf(pawn) == kPlayerFaction || f.alert != Alert::Alerted || f.mode == FightMode::Shelter ||
             f.mode == FightMode::Rescue || f.forcedBuilding != kNoEntity || now() < f.panicUntil || (melee_ != nullptr && !melee_->ready(pawn))) {
             return false;
+        }
+        if (!spec->holds() && raider != nullptr && raider->loot != kNoEntity) {
+            return false;  // its arms are full, and its feet hold nothing: it walks off with what it took
         }
         const float breath = wing != nullptr ? wing->stamina : 1.0f;
         float toX = pos.x;
@@ -90,7 +103,7 @@ bool FighterSystem::flyStep(Entity pawn, Fighter& f) {
             }
         } else if (breath >= flight_->rules().rested) {
             const PawnInfo* target = info(f.target);
-            if (f.mode == FightMode::Fight && target != nullptr && flyFightKeeps(f, target->x, target->y)) {
+            if (f.mode == FightMode::Fight && target != nullptr && flyFightKeeps(f, target->x, target->y) && flyArmed(pawn, *spec)) {
                 headFor(target->x, target->y, kFlyFightNear);
             } else if (f.hasGoal) {
                 headFor(static_cast<float>(f.goal.x) + 0.5f, static_cast<float>(f.goal.y) + 0.5f, kFlyFightFar);
@@ -200,6 +213,16 @@ bool FighterSystem::flyRest(Entity pawn) {
     return flight_->land(pawn, bestX, bestY);
 }
 
+// Whether it can hurt anyone from the air: with talons, a weapon in its hands or a stone to drop.
+bool FighterSystem::flyArmed(Entity pawn, const FlightSpec& spec) const {
+    DefId type;
+    float power = 0.0f;
+    float penetration = 0.0f;
+    const Flight* wing = flight_->of(pawn);
+    return spec.talons || weaponRange(pawn) > 0.0f || (melee_ != nullptr && melee_->passingBlow(pawn, type, power, penetration)) ||
+           (wing != nullptr ? wing->stones : spec.stones) > 0;
+}
+
 void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec) {
     const Position pos = things_.registry().get<Position>(pawn);
     // No two hold the same height or ring, so a flock doesn't fly through itself.
@@ -259,14 +282,34 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
     float penetration = 0.0f;
     const bool armed = range <= 0.0f && melee_ != nullptr && melee_->passingBlow(pawn, type, power, penetration);
     // Only one that is down or off balance can be snatched up, and then that is what it goes for.
-    const bool lifts = target->able && !target->turret && f.alert == Alert::Alerted && flight_->open(target->pawn);
+    const bool lifts = spec.holds() && target->able && !target->turret && f.alert == Alert::Alerted && flight_->open(target->pawn);
     FlightAttack attack = FlightAttack::Talons;
     if (lifts && roll < 0.85f) {
+        if (spec.arms && d < kFlyFightLandNear) {
+            // Down beside them, with nothing in the way of its arms.
+            if (flight_->fetch(pawn, target->pawn)) {
+                combat_.cancelAim(pawn);
+                return;
+            }
+        }
         attack = FlightAttack::Grab;
     } else if (flight.stones > 0 && roll < 0.27f && target->able) {
         attack = FlightAttack::Stones;
     } else if (armed && roll < 0.75f) {
         attack = FlightAttack::Weapon;
+    } else if (!spec.talons) {
+        // A person's feet are no weapon: the blade again, or the last stones, or down to fight on foot.
+        if (!armed && (flight.stones <= 0 || !target->able)) {
+            if (range > 0.0f || !flyRest(pawn)) {
+                flight_->circle(pawn, target->x, target->y, height, radius);
+            }
+            return;
+        }
+        attack = armed ? FlightAttack::Weapon : FlightAttack::Stones;
+    }
+    if (attack == FlightAttack::Grab && spec.arms) {
+        flight_->flyTo(pawn, target->x, target->y, height * 0.7f);
+        return;
     }
     const float off = flyFightAngle(flight.yaw, dx, dy);
     if (attack == FlightAttack::Stones) {

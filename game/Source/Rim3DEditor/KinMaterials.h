@@ -141,7 +141,7 @@ namespace KinMaterials
 			Connect(Custom(Material, TEXT("KinSkinRough"), TEXT(
 				"if (On < 0.5) return Skin;\n"
 				"float bare = lerp(Scales > 0.5 ? lerp(0.95, 0.18, smoothstep(0.05, 0.14, Cover.y) * (1.0 - smoothstep(0.3, 0.5, Cover.y))) : 0.34, Skin, saturate(Cover.y * 2.0 - 1.0));\n"  // a wet nose; a lizard's nostril is a dull dark hole, its lids are wet
-				"return lerp(bare, Scales > 0.5 ? lerp(0.41 - 0.12 * Hair.g, 0.22, saturate(Wet)) : lerp(0.68 - 0.12 * Hair.g, 0.42, saturate(Wet)), Cover.x);"),
+				"return lerp(bare, Scales > 0.5 ? lerp((Scales > 1.5 ? 0.54 : 0.41) - 0.12 * Hair.g, 0.22, saturate(Wet)) : lerp(0.68 - 0.12 * Hair.g, 0.42, saturate(Wet)), Cover.x);"),
 				CMOT_Float1, -500, 6200, {Rough, {TEXT("On"), On}, {TEXT("Scales"), Scales}, {TEXT("Cover"), Look}, {TEXT("Hair"), Hair}, {TEXT("Wet"), Wet}}), MP_Roughness);
 		}
 		const FPin Scatter = Into(Material, MP_Opacity, TEXT("Skin"));

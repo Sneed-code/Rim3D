@@ -133,7 +133,7 @@ Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Se
 | (none: the lessons played to frozen sleepers; sneed's "Ordo") | | the Cold Primer | |
 | Ordo Historia (sneed's word 2026-12-24) | | the Ordo Historia, a history of the known worlds, read on data pads | `Pad_OrdoHistoria_1..3` |
 | persona core | | persona (the mind), core (the casting it lives in) | `Personas` defs |
-| (ours) | | Dunnage, the persona of the Long Mercy: the packing that keeps cargo from breaking | `Dunnage` |
+| (ours) | | Tamsin, the persona of the Long Mercy, a she (sneed 2026-12-25; first called Dunnage) | `ShipPersona` (its label) |
 | (none: the Concord's secret order that hunts what the Sleepers touch) | | the Vigil | `Vigil` |
 | (none: where the Vigil studies such people) | | the Still House | |
 | (none: the ship the player fell from, a false hospital ship) | | the *Long Mercy* | |
