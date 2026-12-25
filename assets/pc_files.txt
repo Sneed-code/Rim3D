@@ -3573,3 +3573,4 @@
 6597698	{codex}/TN_Textures/T_TN_Zinc_BaseColor.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
 4672442	{codex}/TN_Textures/T_TN_Zinc_Normal.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
 5563686	{codex}/TN_Textures/T_TN_Zinc_ORM.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+-	assets/raw/sketchfab/goliath-birdeater/source/source/hi-fi-spider.glb	ud3xgp (raw model, downloaded on the PC)
