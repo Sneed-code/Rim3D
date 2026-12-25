@@ -1416,6 +1416,25 @@ TEST_CASE("flight: a wing hacked off is a wound she lives with, but she never fl
     }
     CHECK_FALSE(sim->flight().canFly(h));
     CHECK_FALSE(lost(h));
+    // It is drawn as hurt as it is (WingWoundShader.h), and less and less as it mends; a lost one stays gone.
+    const auto shown = [&](Entity e, int at) {
+        Snapshot now;
+        sim->writeSnapshot(now);
+        const ThingView* const view = now.find(e);
+        return view != nullptr ? static_cast<int>(view->wingHurt[at]) : -1;
+    };
+    const int side = reg.get<Wings>(h).hurt[0] > reg.get<Wings>(h).hurt[1] ? 0 : 1;
+    const int before = shown(h, side);
+    CHECK(before >= 50);
+    CHECK(before <= 100);
+    CHECK(std::max(shown(one, 0), shown(one, 1)) == 100);
+    for (int i = 0; i < 24000 && shown(h, side) >= before; ++i) {  // (a broken one is a little past its hit points at first)
+        sim->step();
+        if (i % 100 == 0) {
+            sim->health().patchUp(h);
+        }
+    }
+    CHECK(shown(h, side) < before);
     // A man has none to lose.
     const Entity man = flightTestMan(*sim, 100.5f, 100.5f);
     sim->health().applyHit(man, cut, 14.0f, 0);

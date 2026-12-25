@@ -38,6 +38,7 @@
 #include "SkeletalMeshEditorSubsystem.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+#include "WingWoundShader.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogHarpyArt, Log, All);
 
@@ -113,6 +114,26 @@ namespace
 		Node->Texture = Texture;
 		Node->SamplerType = UMaterialExpressionTextureBase::GetSamplerTypeForTexture(Texture);
 		return Node;
+	}
+
+	/** How hurt the wing at this pixel is (HarpyWingHurtIndex), and the pawn's own number for it. */
+	UMaterialExpression* HarpyArtHurt(UMaterial* Material, UMaterialExpression* Rest)
+	{
+		using namespace HarpyMaterials;
+		return Custom(Material, TEXT("WingHurt"), TEXT("return Rest.x > 0.0 ? float2(Up, Seed) : float2(Down, Seed + 31.0);"), CMOT_Float2, -1300, 1300,
+			{{TEXT("Rest"), Rest}, {TEXT("Up"), Number(Material, TEXT("WingHurtUp"), HarpyWingHurtIndex, -1700, 1200)},
+				{TEXT("Down"), Number(Material, TEXT("WingHurtDown"), HarpyWingHurtIndex + 1, -1700, 1300)},
+				{TEXT("Seed"), Number(Material, TEXT("WingHurtSeed"), HarpyWingHurtSeedIndex, -1700, 1400)}});
+	}
+
+	/** Blood run down the scales or skin of a hurt wing's arm. */
+	UMaterialExpression* HarpyArtArmBlood(UMaterial* Material, UMaterialExpression* Base, UMaterialExpression* Rest)
+	{
+		using namespace HarpyMaterials;
+		return Custom(Material, TEXT("WingArmBlood"), FString(NoiseCode) + TEXT(
+			"float n = H.n(Rest * 0.11 + Hurt.y) * 0.6 + H.n(Rest * 0.5) * 0.3 + H.n(Rest * 2.4) * 0.1;\n"
+			"return lerp(Base, float3(0.13, 0.007, 0.006) * (0.6 + 0.9 * H.n(Rest * 1.1)), 0.9 * smoothstep(0.80 - 0.40 * Hurt.x, 0.86 - 0.40 * Hurt.x, n));"),
+			CMOT_Float3, -200, -600, {{TEXT("Base"), Base}, {TEXT("Rest"), Rest}, {TEXT("Hurt"), HarpyArtHurt(Material, Rest)}});
 	}
 
 	bool HarpyArtFinish(UMaterial* Material)
@@ -212,6 +233,11 @@ namespace
 		UMaterialExpression* Gloss = Number(Material, TEXT("FeatherGloss"), HarpyWingGlossIndex, -1300, 600);
 		UMaterialExpression* Ragged = Number(Material, TEXT("FeatherRagged"), HarpyWingRaggedIndex, -1300, 700);
 		UMaterialExpression* Wet = Number(Material, TEXT("Wetness"), 12, -1300, 800);
+		// x how far out the feather is broken off, y how bloody at its root, z how far (cm) this place is from a gap shot in the wing.
+		UMaterialExpression* Rest = RestPosition(Material, -2100, 1300);
+		UMaterialExpression* Broken = Custom(Material, TEXT("WingFeatherHurt"), FString(WingWoundCode) + TEXT(
+			"return float3(Wound.Feather(Vert.r, Hurt.x, Hurt.y), Wound.Gap(abs(Rest.xy), Vert.r, Hurt.x, Hurt.y));"), CMOT_Float3, -900, 1300,
+			{{TEXT("Vert"), Vertex}, {TEXT("Rest"), Rest}, {TEXT("Hurt"), HarpyArtHurt(Material, Rest)}});
 		auto* Look = Custom(Material, TEXT("HarpyFeatherColour"), FString(NoiseCode) + TEXT(
 			"float v = 1.0 - UV.y; float own = Vert.r;\n"
 			"float3 c = lerp(Main, Tip, saturate((Vert.g + (v - 0.5) * 0.25 - 0.15) / 0.85));\n"
@@ -231,13 +257,21 @@ namespace
 			"c *= lerp(1.0, tone, 0.75);\n"
 			"c *= Tex.r < 0.62 ? lerp(0.41, 1.0, saturate((Tex.r - 0.25) / 0.37)) : lerp(1.0, 1.47, (Tex.r - 0.62) / 0.38);\n"
 			"c = lerp(c, lerp(Main, float3(0.75, 0.60, 0.50), 0.45), Tex.b * 0.55);\n"
-			"return c * lerp(1.0, 0.6, saturate(Wet));"),
+			"c *= lerp(1.0, 0.6, saturate(Wet));\n"
+			// Blood runs up a hurt feather from its root, and back from where it was shot off.
+			"float b = Broken.y * (1.0 - smoothstep(0.10, 0.62, v + 0.35 * (H.r(float3(floor(UV * float2(9.0, 60.0)), own)) - 0.5)));\n"
+			"b = max(b, Broken.x < 1.5 ? smoothstep(Broken.x - 0.30, Broken.x - 0.08, v) : 0.0);\n"
+			"b = max(b, 1.0 - smoothstep(1.0, 9.0, Broken.z + 9.0 * (H.r(float3(floor(UV * float2(9.0, 40.0)), own)) - 0.4)));\n"
+			"return lerp(c, float3(0.12, 0.006, 0.005) * (0.5 + 0.9 * Tex.r), 0.94 * b);"),
 			CMOT_Float3, -500, -400, {{TEXT("UV"), UV}, {TEXT("Vert"), Vertex}, {TEXT("Tex"), Tex}, {TEXT("Main"), Main}, {TEXT("Tip"), Tip}, {TEXT("Mark"), Mark}, {TEXT("Bands"), Bands},
-				{TEXT("Spots"), Spots}, {TEXT("Fade"), Fade}, {TEXT("Wet"), Wet}});
+				{TEXT("Spots"), Spots}, {TEXT("Fade"), Fade}, {TEXT("Wet"), Wet}, {TEXT("Broken"), Broken}});
 		Connect(Look, MP_BaseColor);
 		Connect(Custom(Material, TEXT("HarpyFeatherThrough"), TEXT("return Look * 0.18;"), CMOT_Float3, -200, -200, {{TEXT("Look"), Look}}), MP_SubsurfaceColor);
-		Connect(Custom(Material, TEXT("HarpyFeatherShape"), TEXT("return A * (Tex.g > Ragged ? 1.0 : 0.0);"), CMOT_Float1, -500, 100,
-			{{TEXT("A"), Tex, 4}, {TEXT("Tex"), Tex}, {TEXT("Ragged"), Ragged}}), MP_OpacityMask);
+		Connect(Custom(Material, TEXT("HarpyFeatherShape"), TEXT(
+			"float v = 1.0 - UV.y;\n"
+			"float end = Broken.x + 0.05 * sin(UV.x * 47.0 + Broken.x * 90.0) + 0.04 * sin(UV.x * 113.0) + (abs(UV.x - 0.5) < 0.03 ? 0.05 : 0.0);\n"
+			"return A * (Tex.g > (Broken.y > 0.3 || Broken.z < 3.0 ? max(Ragged, 0.42) : Ragged) && v < end && Broken.z > 1.2 * sin(UV.x * 39.0 + UV.y * 17.0) ? 1.0 : 0.0);"), CMOT_Float1, -500, 100,
+			{{TEXT("A"), Tex, 4}, {TEXT("Tex"), Tex}, {TEXT("Ragged"), Ragged}, {TEXT("Broken"), Broken}, {TEXT("UV"), UV}}), MP_OpacityMask);
 		Connect(Custom(Material, TEXT("HarpyFeatherRough"), TEXT("float r = 0.62 - 0.3 * Gloss; return lerp(r, min(r, 0.25), saturate(Wet));"), CMOT_Float1, -500, 300,
 			{{TEXT("Gloss"), Gloss}, {TEXT("Wet"), Wet}}), MP_Roughness);
 		return HarpyArtFinish(Material) ? Material : nullptr;
@@ -252,7 +286,8 @@ namespace
 		{
 			return nullptr;
 		}
-		Connect(Custom(Material, TEXT("HarpyArmColour"), TEXT("return Main * 0.45;"), CMOT_Float3, -400, 0, {{TEXT("Main"), Colour(Material, TEXT("FeatherMain"), HarpyWingMainIndex, -900, 0)}}), MP_BaseColor);
+		Connect(HarpyArtArmBlood(Material, Custom(Material, TEXT("HarpyArmColour"), TEXT("return Main * 0.45;"), CMOT_Float3, -400, 0, {{TEXT("Main"), Colour(Material, TEXT("FeatherMain"), HarpyWingMainIndex, -900, 0)}}),
+			RestPosition(Material, -1700, 300)), MP_BaseColor);
 		Connect(Custom(Material, TEXT("HarpyArmRough"), TEXT("return 0.75;"), CMOT_Float1, -400, 200, {}), MP_Roughness);
 		return HarpyArtFinish(Material) ? Material : nullptr;
 	}
@@ -311,23 +346,30 @@ namespace
 		// Thick scales run out from the bones and thin away one by one over the skin, which is finely scaled itself.
 		auto* Cover = Custom(Material, TEXT("LeatherScaled"), TEXT("return smoothstep(0.36, 0.62, Sheet.b + (Scale.r - 0.5) * 0.55);"), CMOT_Float1, -600, 300,
 			{{TEXT("Sheet"), Sheet}, {TEXT("Scale"), Scales}});
+		// A hurt wing's holes and rips, in cm on the sheet: through the skin, only a gash where thick scales lie on a bone.
+		UMaterialExpression* Tear = Custom(Material, TEXT("LeatherTear"), FString(WingWoundCode) + TEXT(
+			"float2 P = UV * float2(236.0, 118.0); float d = Wound.Tear(P, Hurt.x, Hurt.y); return float3(d, Wound.Round(P, d));"),
+			CMOT_Float3, -900, 1300, {{TEXT("UV"), Make<UMaterialExpressionTextureCoordinate>(Material, -1300, 1500)}, {TEXT("Hurt"), HarpyArtHurt(Material, Rest)}});
 		Connect(Custom(Material, TEXT("LeatherColour"), FString(NoiseCode) + ScaleColours + TEXT(
 			"float n = smoothstep(0.38, 0.62, H.n(Rest * 0.045) * 0.6 + H.n(Rest * 0.17) * 0.4);\n"
 			"float3 s = lerp(lerp(Tip * 0.38, Tip * 1.7, n), Tip * 0.25, Sheet.r * 0.75) * (0.55 + 0.5 * Skin.r) * (0.45 + 0.65 * Skin.b) * (0.3 + 1.55 * Scale.b);\n"
-			"return lerp(s, c, Cover) * lerp(1.0, 0.7, saturate(Wet));"),
+			"c = lerp(s, c, Cover) * lerp(1.0, 0.7, saturate(Wet));\n"
+			"c = lerp(c, float3(0.12, 0.006, 0.005) * (0.4 + 1.1 * Scale.b) * (0.6 + 0.8 * Skin.r), Tear.z * 0.88);\n"
+			"return lerp(c, float3(0.34, 0.035, 0.028) * (0.45 + 0.9 * H.n(Rest * 2.6)), Tear.y);"),
 			CMOT_Float3, -300, -400, {{TEXT("Sheet"), Sheet}, {TEXT("Skin"), Grain}, {TEXT("Scale"), Scales}, {TEXT("Cover"), Cover}, {TEXT("Rest"), Rest}, {TEXT("Main"), Main},
-				{TEXT("Tip"), Tip}, {TEXT("Wet"), Wet}}), MP_BaseColor);
+				{TEXT("Tip"), Tip}, {TEXT("Wet"), Wet}, {TEXT("Tear"), Tear}}), MP_BaseColor);
 		Connect(Custom(Material, TEXT("LeatherThrough"), FString(NoiseCode) + TEXT(
 			"float n = smoothstep(0.38, 0.62, H.n(Rest * 0.045) * 0.6 + H.n(Rest * 0.17) * 0.4);\n"
-			"return lerp(lerp(Mark * 0.55, Mark * 1.25, n), Mark * 0.18, Sheet.r * 0.95) * Sheet.g * 0.55 * (1.0 - Cover) * (0.22 + 1.75 * Scale.b);"),
-			CMOT_Float3, -300, -150, {{TEXT("Sheet"), Sheet}, {TEXT("Scale"), Scales}, {TEXT("Cover"), Cover}, {TEXT("Rest"), Rest}, {TEXT("Mark"), Mark}}), MP_SubsurfaceColor);
-		Connect(Custom(Material, TEXT("LeatherRough"), TEXT("float r = lerp(0.58 + 0.22 * Skin.r, 0.46, Cover) - 0.2 * Gloss; return lerp(r, min(r, 0.25), saturate(Wet));"), CMOT_Float1, -300, 50,
-			{{TEXT("Skin"), Grain}, {TEXT("Cover"), Cover}, {TEXT("Gloss"), Gloss}, {TEXT("Wet"), Wet}}), MP_Roughness);
+			"return lerp(lerp(Mark * 0.55, Mark * 1.25, n), Mark * 0.18, Sheet.r * 0.95) * Sheet.g * 0.55 * (1.0 - Cover) * (0.22 + 1.75 * Scale.b) * (1.0 - 0.85 * max(Tear.y, Tear.z));"),
+			CMOT_Float3, -300, -150, {{TEXT("Sheet"), Sheet}, {TEXT("Scale"), Scales}, {TEXT("Cover"), Cover}, {TEXT("Rest"), Rest}, {TEXT("Mark"), Mark}, {TEXT("Tear"), Tear}}), MP_SubsurfaceColor);
+		Connect(Custom(Material, TEXT("LeatherRough"), TEXT("float r = lerp(0.58 + 0.22 * Skin.r, 0.46, Cover) - 0.2 * Gloss; r = lerp(r, 0.30, max(Tear.y, Tear.z * 0.6)); return lerp(r, min(r, 0.25), saturate(Wet));"), CMOT_Float1, -300, 50,
+			{{TEXT("Skin"), Grain}, {TEXT("Cover"), Cover}, {TEXT("Gloss"), Gloss}, {TEXT("Wet"), Wet}, {TEXT("Tear"), Tear}}), MP_Roughness);
 		Connect(Custom(Material, TEXT("LeatherShine"), TEXT("return lerp(0.25, 0.4, Cover);"), CMOT_Float1, -300, 150, {{TEXT("Cover"), Cover}}), MP_Specular);
 		Connect(Custom(Material, TEXT("LeatherBumps"), TEXT("return normalize(float3(Big.xy + Fine.xy * (1.0 - Cover) + Plate.xy * max(Cover, 0.55), Big.z));"), CMOT_Float3, -300, 300,
 			{{TEXT("Big"), HarpyArtSample(Material, TEXT("WingBumps"), WingBumps, 500)}, {TEXT("Fine"), HarpyArtTile(Material, TEXT("SkinBumps"), SkinBumps, 29.5f, 14.75f, 700)},
 				{TEXT("Plate"), HarpyArtTile(Material, TEXT("ScaleBumps"), ScaleBumps, 19.67f, 9.83f, 900)}, {TEXT("Cover"), Cover}}), MP_Normal);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Sheet, TEXT("A"), MP_OpacityMask);
+		Connect(Custom(Material, TEXT("LeatherWhole"), TEXT("return A * (Tear.x > 0.0 || Cover > 0.6 ? 1.0 : 0.0);"), CMOT_Float1, -300, 500,
+			{{TEXT("A"), Sheet, 4}, {TEXT("Tear"), Tear}, {TEXT("Cover"), Cover}}), MP_OpacityMask);
 		if (!HarpyArtFinish(Material))
 		{
 			return false;
@@ -344,8 +386,8 @@ namespace
 		Main = Colour(Material, TEXT("FeatherMain"), HarpyWingMainIndex, -900, -700);
 		Gloss = Number(Material, TEXT("FeatherGloss"), HarpyWingGlossIndex, -900, 500);
 		Wet = Number(Material, TEXT("Wetness"), 12, -900, 600);
-		Connect(Custom(Material, TEXT("LeatherArmColour"), FString(NoiseCode) + ScaleColours + TEXT("return c * lerp(1.0, 0.7, saturate(Wet));"), CMOT_Float3, -400, -400,
-			{{TEXT("Scale"), Scales}, {TEXT("Rest"), Rest}, {TEXT("Main"), Main}, {TEXT("Wet"), Wet}}), MP_BaseColor);
+		Connect(HarpyArtArmBlood(Material, Custom(Material, TEXT("LeatherArmColour"), FString(NoiseCode) + ScaleColours + TEXT("return c * lerp(1.0, 0.7, saturate(Wet));"), CMOT_Float3, -400, -400,
+			{{TEXT("Scale"), Scales}, {TEXT("Rest"), Rest}, {TEXT("Main"), Main}, {TEXT("Wet"), Wet}}), Rest), MP_BaseColor);
 		Connect(Custom(Material, TEXT("LeatherArmRough"), TEXT("float r = lerp(0.62, 0.42, Scale.g) - 0.15 * Gloss; return lerp(r, min(r, 0.25), saturate(Wet));"), CMOT_Float1, -400, 0,
 			{{TEXT("Scale"), Scales}, {TEXT("Gloss"), Gloss}, {TEXT("Wet"), Wet}}), MP_Roughness);
 		UMaterialEditingLibrary::ConnectMaterialProperty(HarpyArtSample(Material, TEXT("ScaleBumps"), ScaleBumps, 0), TEXT("RGB"), MP_Normal);

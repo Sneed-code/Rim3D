@@ -588,6 +588,7 @@ struct ThingView {
     float mechMoveX = 0.0f;
     float mechMoveY = 0.0f;
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
+    uint8_t wingHurt[2] = {0, 0};  // how hurt its left and right wing are, 0 whole to 100 broken or gone (Health.h Wings)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
     // Artificial limbs (docs/design/artificial-limbs.md): the LimbTier fitted in each LimbSlot (Health.h; 0 for flesh or none),
     // and a bit per slot (1 << slot) for one broken at 0 hit points: Unreal draws the fitted limb, and a broken one hangs limp.

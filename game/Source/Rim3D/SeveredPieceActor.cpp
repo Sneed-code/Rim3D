@@ -1459,7 +1459,8 @@ FLinearColor ASimPawnActor::GetSkinColour() const
 {
 	if (Kin.Kin > 0)
 	{
-		return FLinearColor::FromSRGBColor(Kin.Skin.ToFColor(false));  // (the kin's colours are kept as seen)
+		// (the kin's colours are kept as seen; scales tear off with the skin they are, under fur it is the skin itself)
+		return FLinearColor::FromSRGBColor((Kins[Kin.Kin].bScales ? Kin.Base : Kin.Skin).ToFColor(false));
 	}
 	if (Race > 0)
 	{
@@ -1765,6 +1766,7 @@ void ASimPawnActor::ThrowTornWing(uint16 Bit)
 	bWingWhole = true;
 	PoseHarpyWings();
 	const FVector Joint = HarpyWings->GetBoneLocation(bLeft ? TEXT("wing_01_l") : TEXT("wing_01_r"), EBoneSpaces::WorldSpace);
+	SetWingsHurt(1.0f, 1.0f);  // (the wing thrown lies in its own space, where neither side is left or right: the next frame puts the other back)
 	AGoreGibActor* Wing = GoreTearWing(GetWorld(), *HarpyWings, *Skin, bLeft, GetBodyScale(), GetSkinColour(), static_cast<int32>(entt::to_integral(Thing)) * 17 + Bit);
 	bWingWhole = false;
 	PoseHarpyWings();
@@ -2024,7 +2026,9 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 	// wider than the head. The body is still cut at the root, so the lower half of the neck is destroyed: the body ends
 	// flat on its shoulders and the head keeps at most a short, neck-wide stub under the jaw.
 	// (The MakeHuman bodies have one neck bone: those are cut at the skull's root, the neck's skin flattened under it.)
-	if (Bit == colony::kSeveredHead)
+	// An animal's head runs on into its neck, as thick as the skull or thicker (a snake, a wolf's ruff): cut under the skull it was
+	// a hollow shell with the ruff loose behind it. It takes its neck along; the cap's width is the neck's own (below).
+	if (Bit == colony::kSeveredHead && Kin.Kin == 0)
 	{
 		const USkeletalMeshComponent* Drawn = GetDecalMesh();
 		for (const TCHAR* Upper : {TEXT("neck_02"), TEXT("head")})
@@ -2400,8 +2404,9 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 			// the cut, never wider than the neck's own skin there, so it closes the neck and nothing shows past it. Not fitted
 			// to the measured skin edge either: at the neck's root it caught the shoulders' skin, and the cap's edge followed
 			// it out and down as a wide plate with fins hanging under it.
+			// (An animal's neck is far from round: its cap keeps to the narrow way across, or its torn edge stood off the sides.)
 			PieceDome = 0.0f;
-			PieceRadius = PieceSkin > 0.0f ? FMath::Clamp(PieceSkin * 0.95f, 0.55f * PieceRadiusTable, PieceRadiusTable) : 0.8f * PieceRadiusTable;
+			PieceRadius = PieceSkin > 0.0f ? FMath::Clamp(PieceSkin * (Kin.Kin > 0 ? 0.84f : 0.95f), 0.55f * PieceRadiusTable, PieceRadiusTable) : 0.8f * PieceRadiusTable;
 		}
 		UE_LOG(LogTemp, Log, TEXT("Severed piece 0x%x: bulges %.1f cm past the cut (cap radius %.1f cm)"), Bit, PieceDome, PieceRadius);
 		int32 Cuffs = 0;

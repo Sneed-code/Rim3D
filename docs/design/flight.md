@@ -39,13 +39,27 @@ beside the rock, kept until it is below it (`rockUnder`). Out of breath over a r
 `HealthSystem::setWings` gives any flyer two wings that can be hurt (`zones.wing` in `Rules.json`). A blow at the trunk or an arm meets a wing instead now
 and then: seldom while they are folded, over half the time while they are spread (`wingShareFolded`, `wingShareSpread` in `FlightRules.json`).
 
-- A wing has 30 hit points; the body feels 40% of what the wing takes. Past zero it is broken: no flying until it mends.
+- A wing has 30 hit points; the body feels 40% of what the wing takes. Past zero it is broken: no flying until it mends, which it does by itself like any body zone.
 - An edge or a bullet that goes well past that (a quarter more) takes it off. The wound bleeds and hurts, but losing the wing never kills by
   itself. It does not grow back, and `Flight.h` `canFly` is false for good: she walks, and fights on foot.
 - In the air she drops as a thrown body, by the same rule as any other flyer that is shot down.
 
 RimWorld has no wings to lose, so these numbers are ours. On screen: `ASimPawnActor::ThrowTornWing` throws the real wing, cut from the drawn one
 (`GoreTearWing`), and the wing left on the skeleton folds away into the shoulder (`FPawnFlightNode::bLost`).
+
+## A hurt wing (2026-12-25, with the Serpentrix and the Buteos)
+
+A wing shows how hurt it is, on every winged race, and closes again as it mends. The sim sends each wing's hurt with the pawn (`PawnView::wingHurt`, 0 to
+100); `ASimPawnActor::SetWingsHurt` hands it and a number of the pawn's own to the wing's material; `WingWoundShader.h` does the rest per pixel. Nothing
+is painted, stored or spawned, so it costs nothing for a whole wing and next to nothing for a hurt one.
+
+- **Leather**: bullet holes with short splits and long rips that run along the fingers, as skin does; now and then one right out through the free edge.
+  You see through them. Raw wet rim, blood soaked in round it, less light through the skin there. Where thick scales lie on a bone it is a gash, not a hole.
+- **Feathers**: gaps from where the blow went in back through the edge, each feather broken at its own length; others gone, broken off or bloody at the root.
+- **Arm**: blood in patches, more the more it is hurt.
+- A torn-off wing on the ground is drawn at its worst. Feathers fly only off feathered wings.
+
+A new kind of wing needs only `HarpyArtHurt` and one of these shapes in its own material.
 
 ## Attacks
 

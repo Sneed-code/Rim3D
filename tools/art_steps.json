@@ -735,7 +735,7 @@
     {
       "name": "harpy-art",
       "what": "The harpy's and Buteos' feathered wings, the Serpentrix's leather ones, and their scale, talon, feather and leather materials (docs/design/harpies.md, serpentrix.md)",
-      "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/HarpyArt.h"],
+      "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/WingWoundShader.h", "game/Source/Rim3D/HarpyArt.h"],
       "after": ["makehuman-bodies", "makehuman-garments"],
       "raw": ["assets/raw/harpy", "assets/raw/serpentrix"],
       "makes": ["game/Content/Rim3D/Generated/Harpy"],
