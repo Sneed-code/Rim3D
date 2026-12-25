@@ -392,7 +392,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         }
         const bool market = s.kind == "Market";
         const bool highway = s.width >= 12.0 && s.id.rfind(kLinkRoadId, 0) == 0;  // asphalt whatever the district paves with
-        out.ribbons.push_back({market ? "paving" : grand && !highway && !rules.character.road.empty() ? rules.character.road : "asphalt", static_cast<float>(s.width), order++, s.points});
+        out.ribbons.push_back({market ? "paving" : highway ? "ASPHALT" : grand && !rules.character.road.empty() ? rules.character.road : "asphalt", static_cast<float>(s.width), order++, s.points});
         if (market) {
             dressMarket(s, in, rules, packer, out, seed);
         } else if (highway && rules.character.street == "track") {

@@ -425,7 +425,12 @@ Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask) {
         }
         const LinkSide to = linkSide(ask, rules.focus, astray[i + 1].dir, astray[i + 1].cross);
         const double width = std::min(astray[i].width, astray[i + 1].width);
-        std::vector<Vec2> way = linkBestBow(cost, from, to, width * 0.5 + 1.0).points;
+        const std::vector<Vec2> fine = linkEven(linkBestBow(cost, from, to, width * 0.5 + 1.0).points);
+        std::vector<Vec2> way;
+        for (std::size_t k = 0; k + 1 < fine.size(); k += 4) {  // a strip of road every 8 m
+            way.push_back(fine[k]);
+        }
+        way.push_back(fine.back());
         way.insert(way.begin(), {from.at.x - from.in.x * kLinkOutside, from.at.y - from.in.y * kLinkOutside});
         way.push_back({to.at.x - to.in.x * kLinkOutside, to.at.y - to.in.y * kLinkOutside});
         lay(width, std::move(way));

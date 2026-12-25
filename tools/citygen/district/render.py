@@ -254,9 +254,9 @@ def ribbons(d, origin, scene):
     names = {"paving": "LANE", "commons": "LANE"}
     flat("ground", [(origin[0] - s, origin[1] - s), (origin[0] + s, origin[1] - s), (origin[0] + s, origin[1] + s), (origin[0] - s, origin[1] + s)], -.02, d.get("base", "YARD"))
     for w in d.get("water", []):
-        flat("water", w, .0006, "WATER")
+        flat("water", w, -.012, "WATER")
     for r in d["ribbons"]:
-        for a, b in zip(r["points"], r["points"][1:]):
+        for k, (a, b) in enumerate(zip(r["points"], r["points"][1:])):
             dx, dy = b[0] - a[0], b[1] - a[1]
             l = math.hypot(dx, dy) or 1
             nx, ny = -dy / l * r["width"] / 2, dx / l * r["width"] / 2
@@ -264,7 +264,7 @@ def ribbons(d, origin, scene):
             if r["material"] in names or r["material"] == "WATER":
                 ex = ey = 0
             flat("road", [(a[0] - ex - nx, a[1] - ey - ny), (b[0] + ex - nx, b[1] + ey - ny), (b[0] + ex + nx, b[1] + ey + ny), (a[0] - ex + nx, a[1] - ey + ny)],
-                 .001 + .00012 * r["order"] + (.03 if r["material"] in names else 0), names.get(r["material"], r["material"] if r["material"] in bpy.data.materials else "ASPHALT"))
+                 .001 + .00012 * r["order"] + (.0012 * (k % 4) if len(r["points"]) > 9 else 0) + (.03 if r["material"] in names else 0), names.get(r["material"], r["material"] if r["material"] in bpy.data.materials else "ASPHALT"))
 
 
 def cables(d, origin, scene):
