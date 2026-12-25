@@ -163,6 +163,79 @@ void cityGroundRail(const district::Input& in, double ox, double oy, const DefDa
     shapeRailway(map, out, rules);
 }
 
+// What the tile's world roads and railways ask of the district.
+district::LinkAsk cityGroundAsk(const CityRules& rules, const WorldSite& site, int size, const district::Input& in) {
+    district::LinkAsk ask;
+    ask.size = size;
+    ask.railHigh = static_cast<double>(rules.railHighM);
+    ask.railOver = static_cast<double>(rules.railOverM);
+    ask.railSlope = static_cast<double>(rules.railSlope);
+    for (int dir = 0; dir < 8; ++dir) {
+        const std::size_t d = static_cast<std::size_t>(dir);
+        if (site.roadEdges[d] == RoadKind::None) {
+            continue;
+        }
+        // Better than asphalt is a highway.
+        const bool wide = static_cast<int>(site.roadEdges[d]) > static_cast<int>(RoadKind::Asphalt);
+        ask.roads.push_back({dir, static_cast<double>(site.roadCross[d]), static_cast<double>(wide ? rules.highwayM : rules.roadM)});
+    }
+    if (std::any_of(in.venues.begin(), in.venues.end(), [](const district::Venue& v) { return v.type == "Station"; })) {
+        return ask;  // its line is the station's own (cityGroundRail)
+    }
+    for (const std::array<int8_t, 2>& way : site.railWays) {
+        if (way[0] >= 0 && way[1] >= 0) {
+            ask.rails.push_back({way[0], way[1], static_cast<double>(site.railCross[static_cast<std::size_t>(way[0])]),
+                                 static_cast<double>(site.railCross[static_cast<std::size_t>(way[1])])});
+        }
+    }
+    return ask;
+}
+
+// The railway through a district without a station: over the streets, nothing of it on the ground but its piers.
+void cityGroundViaduct(const district::Links& links, double ox, double oy, const Map& map, RailLayout& out) {
+    const double floor = static_cast<double>(map.groundHeight(0, 0));
+    for (const district::Links::Line& l : links.lines) {
+        RailRoute line;
+        line.from = l.from;
+        line.to = l.to;
+        line.ownFrom = l.ownFrom;
+        line.ownTo = static_cast<int>(l.points.size());
+        for (std::size_t i = 0; i < l.points.size(); ++i) {
+            line.x.push_back(static_cast<float>(l.points[i].x + ox));
+            line.y.push_back(static_cast<float>(l.points[i].y + oy));
+            line.z.push_back(static_cast<float>(l.z[i] + floor));
+            line.deck.push_back(1);
+        }
+        out.routes.push_back(std::move(line));
+    }
+    for (const district::Vec2& p : links.piers) {
+        out.piers.push_back({static_cast<float>(p.x + ox), static_cast<float>(p.y + oy)});
+    }
+    out.viaduct = !out.routes.empty();
+    out.width = map.width();
+}
+
+// Its piers as the rail pieces have them (railTrack), for their solid shapes.
+district::Output cityGroundPiers(const district::Links& links) {
+    district::Output out;
+    for (const district::Links::Line& l : links.lines) {
+        for (const int at : l.piers) {
+            const std::size_t i = static_cast<std::size_t>(at);
+            const district::Vec2 a = l.points[i - 1];
+            const district::Vec2 b = l.points[i];
+            district::Instance p{};
+            p.x = static_cast<float>(b.x);
+            p.y = static_cast<float>(b.y);
+            p.z = static_cast<float>(l.z[i]) - 2.9f;
+            p.yaw = static_cast<float>(std::atan2(b.y - a.y, b.x - a.x) * kCityGroundDeg);
+            p.sx = p.sy = 1.0f;
+            p.sz = p.z + 0.8f;  // its shape hangs a metre down from there
+            out.pieces["VN_RW_Pier"].push_back(p);
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 CityRules CityRules::read(const DefDatabase& defs) {
@@ -178,6 +251,11 @@ CityRules CityRules::read(const DefDatabase& defs) {
         r.biomes.push_back(rules->textAt("biomes", i));
     }
     r.mapSize = std::clamp(static_cast<int>(rules->integer("mapSize", r.mapSize)), 256, 1024);
+    r.railHighM = static_cast<float>(rules->number("railHighM", r.railHighM));
+    r.railOverM = static_cast<float>(rules->number("railOverM", r.railOverM));
+    r.railSlope = std::max(0.005f, static_cast<float>(rules->number("railSlope", r.railSlope)));
+    r.highwayM = static_cast<float>(rules->number("highwayM", r.highwayM));
+    r.roadM = static_cast<float>(rules->number("roadM", r.roadM));
     r.people = std::clamp(static_cast<int>(rules->integer("people", r.people)), 1, 400);
     for (const std::string& scene : rules->keys("districts")) {
         const std::string at = "districts." + scene + ".";
@@ -244,7 +322,7 @@ CityDistrictSpot cityDistrictAt(const World& world, const DefDatabase& defs, int
     return {};
 }
 
-bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& error, const std::string& scene) {
+bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& error, const std::string& scene, const WorldSite* site) {
     const CityRules rules = CityRules::read(defs);
     const std::string named = scene.empty() ? rules.scene : scene;
     std::string sceneText;
@@ -264,6 +342,11 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         error = "the city's files are damaged (data/city)";
         return false;
     }
+    district::Links links;
+    if (site != nullptr) {
+        links = district::planLinks(in, how, cityGroundAsk(rules, *site, map.width(), in));
+        district::addLinks(in, links);
+    }
     district::Output city = district::build(in, how, seed);
     district::placeHighway(sceneText, seed, city);
 
@@ -273,6 +356,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     const double oy = h * 0.5 - how.focus.y;
     out = CityGround{};
     out.scene = named;
+    out.links = links;
     out.originX = static_cast<float>(ox);
     out.originY = static_cast<float>(oy);
 
@@ -284,7 +368,14 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     }
     cityGroundRaise(city.slopes, ox, oy, map);
     cityGroundRail(in, ox, oy, defs, map, out.rail);
+    if (!out.rail.any()) {
+        cityGroundViaduct(links, ox, oy, map, out.rail);
+    }
     std::vector<SolidPlate> plates = district::placedSolids(city, book, how.focus, std::hypot(w, h) * 0.5);
+    if (out.rail.viaduct) {
+        const std::vector<SolidPlate> piers = district::placedSolids(cityGroundPiers(links), book, how.focus, std::hypot(w, h) * 0.5);
+        plates.insert(plates.end(), piers.begin(), piers.end());
+    }
     for (SolidPlate& p : plates) {
         for (std::size_t k = 0; k < p.corners; ++k) {
             p.x[k] += out.originX;

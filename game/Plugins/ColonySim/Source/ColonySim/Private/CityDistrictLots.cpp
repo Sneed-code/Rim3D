@@ -159,7 +159,7 @@ Packer::Packer(const Input& in, const Rules& rules, std::uint64_t seed) : in_(in
     }
     if (!rules.character.id.empty()) {
         for (const DeckSpan& d : in.tracks) {
-            blocked_.add(Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5 + 1.0, d.width * 0.5 + 2.5), 0);
+            blocked_.add(Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5 + 1.0, d.width * 0.5 + 2.5), d.route == kLinkRailId ? kUnderRailTag : 0);
         }
     }
     for (const Plot& p : in.plots) {

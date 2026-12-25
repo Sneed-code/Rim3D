@@ -101,6 +101,7 @@ struct RailLayout {
     bool city = false;
     bool port = false;
     bool viaduct = false;            // carried above the streets: nothing of it is on the ground
+    std::vector<std::array<float, 2>> piers;  // on a viaduct: where they stand, x and y (the city keeps those places free)
     std::vector<uint8_t> ground;     // RailGround a ground cell; empty on a viaduct
     int width = 0;
     std::vector<CellPos> bridges;    // cells of water it crosses: each needs its deck, or no train runs

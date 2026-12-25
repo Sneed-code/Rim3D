@@ -254,7 +254,7 @@ def ribbons(d, origin, scene):
     names = {"paving": "LANE", "commons": "LANE"}
     flat("ground", [(origin[0] - s, origin[1] - s), (origin[0] + s, origin[1] - s), (origin[0] + s, origin[1] + s), (origin[0] - s, origin[1] + s)], -.02, d.get("base", "YARD"))
     for w in d.get("water", []):
-        flat("water", w, .02, "WATER")
+        flat("water", w, .0006, "WATER")
     for r in d["ribbons"]:
         for a, b in zip(r["points"], r["points"][1:]):
             dx, dy = b[0] - a[0], b[1] - a[1]

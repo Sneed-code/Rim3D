@@ -10,7 +10,8 @@ What to do when the PC line is clear, and what to look at. Nothing of the distri
 3. Copy the pack: `tools/citygen/district/pack.py --unpack PACK --into Rim3D_Codex/CityDistrict`. Files, sizes and checksums are in
    `data/city/district_files.json` (2,035 files, 1,292 MB, packed 614 MB in 36 parts of at most 24 MB; in project files
    `dhl24z/city-district-pack-2/`; the PC still holds the older first pack); `--check` says whether everything is there. The art step runs that check itself and
-   stops with the names of what is missing.
+   stops with the names of what is missing. The add-on packs go in with the same command, after the first: `--unpack PACK RAILPACK ADDPACK` with
+   `7wu4mf/railway-pack/` and `le650g/city-district-add/` (the other eight districts, 131 MB).
 4. Merge main, cloud tests, read every Unreal function both sides changed, then the PR with the smokes `district devtravel`.
 
 The pack holds only what the art step reads: 312 own pieces (117 of them the stadium's and garrison's) and about 100 ready-made ones at four detail levels, their pictures, 38 scans.

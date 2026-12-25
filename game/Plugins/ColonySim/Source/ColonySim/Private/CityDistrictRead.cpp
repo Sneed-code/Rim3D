@@ -166,8 +166,8 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
 
 }  // namespace
 
-static std::vector<Thing> readThings(const nlohmann::json& j, const char* key) {
-    std::vector<Thing> out;
+static std::vector<Dressing> readThings(const nlohmann::json& j, const char* key) {
+    std::vector<Dressing> out;
     if (!j.contains(key) || !j[key].is_array()) {
         return out;
     }
@@ -180,7 +180,7 @@ static std::vector<Thing> readThings(const nlohmann::json& j, const char* key) {
         b = v.is_array() && v.size() > 1 ? std::max(a, v[1].get<double>()) : a;
     };
     for (const nlohmann::json& q : j[key]) {
-        Thing t;
+        Dressing t;
         t.what = readChoices(q, "what");
         pair(q, "every", t.least, t.most);
         t.least = std::max(t.least, 0.3);
@@ -218,6 +218,7 @@ bool readDistricts(const std::string& text, Rules& rules) {
         return j.is_object() && rules.character.id.empty();
     }
     rules.buildings.clear();
+    rules.underRail = readThings(j, "underRail");
     for (const auto& [id, b] : j["buildings"].items()) {
         rules.buildings[id] = readBuilding(id, b);
     }

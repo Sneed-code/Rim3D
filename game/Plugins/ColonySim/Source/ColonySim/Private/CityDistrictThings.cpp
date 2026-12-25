@@ -15,10 +15,11 @@ constexpr double kDressUnder = 0.2;  // what needs less room than this lies unde
 
 double dressBetween(Rng& rng, double a, double b) { return a + (b - a) * rng.unit(); }
 
-bool dressStands(const Thing& t, const Packer& packer, const Vec2& p) { return t.on.empty() || packer.onWater(p.x, p.y) == (t.on == "water"); }
+bool dressStands(const Dressing& t, const Packer& packer, const Vec2& p) { return t.on.empty() || packer.onWater(p.x, p.y) == (t.on == "water"); }
 
-// One thing with its lamp and whoever uses it. `turn`: the way its front looks.
-void dressPut(Emit& e, const Thing& t, double x, double y, double z, double turn, Rng& rng) {
+}  // namespace
+
+void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double turn, Rng& rng) {
     const std::string what = choose(t.what, rng);
     const double way = t.spin ? 360.0 * rng.unit() : turn + t.turn;
     if (!what.empty()) {
@@ -40,9 +41,7 @@ void dressPut(Emit& e, const Thing& t, double x, double y, double z, double turn
     }
 }
 
-}  // namespace
-
-void dressThings(const Street& street, std::size_t k, const std::vector<Thing>& things, const Rules& rules, const Packer& packer, int tag, Output& out,
+void dressThings(const Street& street, std::size_t k, const std::vector<Dressing>& things, const Rules& rules, const Packer& packer, int tag, Output& out,
                  std::uint64_t seed) {
     const Vec2 a = street.points[k - 1];
     const Vec2 b = street.points[k];
@@ -55,7 +54,7 @@ void dressThings(const Street& street, std::size_t k, const std::vector<Thing>& 
     };
     std::vector<Taken> taken;  // the list's order is its rank: what comes first gets its place
     for (std::size_t n = 0; n < things.size(); ++n) {
-        const Thing& t = things[n];
+        const Dressing& t = things[n];
         if (street.width < t.narrowest || street.width > t.widest) {
             continue;
         }
@@ -115,7 +114,7 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
     const auto free = [&](double x, double y, double room) {
         return !under(x, y, room) && std::none_of(taken.begin(), taken.end(), [&](const Taken& q) { return std::hypot(q.x - x, q.y - y) < q.room + room; });
     };
-    const auto put = [&](const Thing& t, double x, double y, double turn) {
+    const auto put = [&](const Dressing& t, double x, double y, double turn) {
         if (!free(x, y, t.room)) {
             return;
         }
@@ -124,12 +123,12 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
             dressPut(e, t, x, y, kDressGround, turn, rng);
         }
     };
-    for (const Thing& t : rule.set) {
+    for (const Dressing& t : rule.set) {
         put(t, t.x * hw, t.y * hd, 0.0);
     }
     const double ex = hw - rule.inset;
     const double ey = hd - rule.inset;
-    for (const Thing& t : rule.edge) {
+    for (const Dressing& t : rule.edge) {
         for (int side = 0; side < 4; ++side) {
             const double half = side % 2 == 0 ? ex : ey;
             const int count = std::max(1, static_cast<int>(std::floor(2.0 * half / dressBetween(rng, t.least, t.most))));
@@ -145,7 +144,7 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
             }
         }
     }
-    for (const Thing& t : rule.rows) {
+    for (const Dressing& t : rule.rows) {
         const int across = std::max(1, static_cast<int>(2.0 * ex / t.least));
         const int deep = std::max(1, static_cast<int>(2.0 * ey / t.apart));
         for (int j = 0; j < deep; ++j) {
@@ -156,7 +155,7 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
             }
         }
     }
-    for (const Thing& t : rule.fill) {
+    for (const Dressing& t : rule.fill) {
         const double wx = hw - rule.inset - t.room;
         const double wy = hd - rule.inset - t.room;
         if (wx <= 0.0 || wy <= 0.0) {
@@ -185,7 +184,7 @@ void dressShore(const Input& in, const Rules& rules, const Packer& packer, Outpu
     };
     std::vector<Taken> taken;
     for (std::size_t n = 0; n < rules.character.shore.size(); ++n) {
-        const Thing& t = rules.character.shore[n];
+        const Dressing& t = rules.character.shore[n];
         const double reach = rules.detailRadius * t.reach;
         const bool under = t.room < kDressUnder;
         for (std::size_t ring = 0; ring < in.water.size(); ++ring) {

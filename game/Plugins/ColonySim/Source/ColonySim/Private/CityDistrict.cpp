@@ -391,9 +391,12 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             continue;
         }
         const bool market = s.kind == "Market";
-        out.ribbons.push_back({market ? "paving" : grand && !rules.character.road.empty() ? rules.character.road : "asphalt", static_cast<float>(s.width), order++, s.points});
+        const bool highway = s.width >= 12.0 && s.id.rfind(kLinkRoadId, 0) == 0;  // asphalt whatever the district paves with
+        out.ribbons.push_back({market ? "paving" : grand && !highway && !rules.character.road.empty() ? rules.character.road : "asphalt", static_cast<float>(s.width), order++, s.points});
         if (market) {
             dressMarket(s, in, rules, packer, out, seed);
+        } else if (highway && rules.character.street == "track") {
+            dressCauseway(s, in, rules, packer, out, seed);
         } else if (!rules.character.street.empty()) {
             dressAvenue(s, in, rules, packer, out, seed);
         } else {
@@ -428,7 +431,10 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             }
         }
         for (const Plot& p : in.plots) {
-            const auto own = rules.character.plots.find(p.type);
+            auto own = rules.character.plots.find(p.type);
+            if (own != rules.character.plots.end() && own->second.rfind("ground:", 0) != 0 && underRailway(in, p)) {
+                own = rules.character.plots.find("Yard");  // the railway took the house: open ground, used as such
+            }
             if (own != rules.character.plots.end() && own->second.rfind("ground:", 0) == 0 &&
                 std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) < rules.detailRadius * 1.35) {
                 const std::string kind = own->second.substr(7);
@@ -452,6 +458,9 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         if (std::any_of(sites.begin(), sites.end(), [&](const Site& q) { return q.id == p.id; })) {
             continue;
         }
+        if (p.storeys < 60 && underRailway(in, p)) {
+            continue;
+        }
         if (p.storeys <= 15) {  // the streets are lined with houses out to the ring's edge
             continue;
         }
@@ -465,6 +474,8 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             farPlot(p, storeys, rules, out, seed);
         }
     }
+    dressUnderRailway(in, rules, packer, out, seed);
+    clearRailway(in, out);
     out.commons = in.commons;
     return out;
 }

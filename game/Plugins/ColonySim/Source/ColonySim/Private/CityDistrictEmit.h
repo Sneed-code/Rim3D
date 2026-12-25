@@ -78,10 +78,18 @@ void dressMarket(const Street& lane, const Input& in, const Rules& rules, const 
 void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed);
 // Buildings by rule (CityDistrictEstates.cpp).
 void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
+// One thing with its lamp and whoever uses it. `turn`: the way its front looks (CityDistrictThings.cpp).
+void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double turn, Rng& rng);
 std::vector<Site> rowSites(const std::vector<Lot>& lots, const Rules& rules);
 // Streets of a grand district, and its open plots (CityDistrictAvenue.cpp).
+// Under the world's railway (CityDistrictLinks.cpp): the plots it goes over, and no tree or lamp that would reach up into it.
+bool underRailway(const Input& in, const Plot& plot);
+void dressUnderRailway(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
+void clearRailway(const Input& in, Output& out);
+// A world highway through a district of boardwalks and paths (CityDistrictLinks.cpp): walls along it, lamps, lines and traffic.
+void dressCauseway(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void dressAvenue(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
-void dressThings(const Street& street, std::size_t k, const std::vector<Thing>& things, const Rules& rules, const Packer& packer, int tag, Output& out,
+void dressThings(const Street& street, std::size_t k, const std::vector<Dressing>& things, const Rules& rules, const Packer& packer, int tag, Output& out,
                  std::uint64_t seed);
 void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, const Rules& rules, Output& out, std::uint64_t seed, int& order);
 void dressShore(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);

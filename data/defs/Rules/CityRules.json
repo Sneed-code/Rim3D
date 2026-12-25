@@ -18,7 +18,12 @@
   },
   "mapSize": 384,
   "people": 60,
-  "ours": ["scene", "name", "faction", "biomes", "mapSize", "people", "districts"],
-  "notes": "One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns. `districts` are the city's other tiles: scene, name, and how many tiles east and south of the city's own they lie."
+  "railHighM": 9.0,
+  "railOverM": 7.5,
+  "railSlope": 0.04,
+  "highwayM": 14.0,
+  "roadM": 9.0,
+  "ours": ["scene", "name", "faction", "biomes", "mapSize", "people", "districts", "railHighM", "railOverM", "railSlope", "highwayM", "roadM"],
+  "notes": "One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns. `railHighM` and the rest: the world's railway goes over the city on a viaduct, its roads come in over the sides. `districts` are the city's other tiles: scene, name, and how many tiles east and south of the city's own they lie."
  }
 ]

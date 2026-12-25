@@ -107,7 +107,7 @@ void UDistrictSubsystem::FollowMap()
 	}
 	// The scene's focus is the middle of the map (colony::stampCity).
 	const float Middle = Viewed->map().width() * 0.5f;
-	Show(UTF8_TO_TCHAR(City->scene.c_str()), Bridge->SimToWorld(Middle, Middle, 0) + FVector(0.0, 0.0, DistrictLiftCm), Quality, Middle * UE_DOUBLE_SQRT_2);
+	Show(UTF8_TO_TCHAR(City->scene.c_str()), Bridge->SimToWorld(Middle, Middle, 0) + FVector(0.0, 0.0, DistrictLiftCm), Quality, Middle * UE_DOUBLE_SQRT_2, &City->links);
 	CityTile = Tile;  // after Show, which forgets them; also when it failed, so that it isn't tried every frame
 	CityQuality = Quality;
 }
@@ -156,7 +156,7 @@ UInstancedStaticMeshComponent* UDistrictSubsystem::AddKind(UStaticMesh* Mesh, fl
 	return Component;
 }
 
-bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach)
+bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach, const colony::district::Links* Links)
 {
 	namespace district = colony::district;
 	Hide();
@@ -184,6 +184,10 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	{
 		UE_LOG(LogDistrict, Error, TEXT("Cannot use %s for %s"), *Characters, *Scene);
 		return false;
+	}
+	if (Links)
+	{
+		district::addLinks(In, *Links);  // the world's roads and railways, as the sim laid them
 	}
 	district::Output Out = district::build(In, Rules, Seed);
 	district::placeHighway(Json, Seed, Out);

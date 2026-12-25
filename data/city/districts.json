@@ -1,6 +1,17 @@
 {
  "about": "What each district of Thalassa builds (docs/design/city-estates.md). A scene names its character; a character gives each plot type a building or an open ground, and the rows that close the streets between. Finishes: 0-7 patched plaster, 8 ivory, 9 white, 10 ash grey, 11 sand, 12 sea green (materials.py FINISHES).",
  "looks": {"CC": {"square": [0, 1, 2, 3, 0, 2], "round": [4, 5], "roundChance": 0.3}, "PA": {"square": [6, 0]}, "HG": {"square": [7, 3], "round": [4, 5], "roundChance": 0.4}},
+ "underRail": [
+  {"what": ["CC_Kiosk"], "every": [42, 80], "at": 10.2, "room": 2.4, "turn": 180, "people": ["vendor"], "on": "land"},
+  {"what": {"ST_Stall0": 2, "ST_Stall1": 2, "ST_Stall2": 1}, "every": [5, 13], "at": 2.7, "room": 1.6, "share": 0.7, "light": "bulb", "lightZ": 1.9, "watts": 30, "lit": true, "people": ["vendor", "browse"], "on": "land"},
+  {"what": {"AV_Cafe1": 2, "AV_Cafe2": 2, "AV_Cafe0": 1}, "every": [4, 11], "at": 6.4, "room": 1.5, "people": ["sit"], "on": "land"},
+  {"what": {"CC_Tub0": 1, "CC_Tub1": 1}, "every": [7, 12], "at": 9.0, "room": 2.1, "on": "land"},
+  {"what": {"SM_FlameTree_grown_0": 2, "SM_SeaHibiscus_grown_0": 2, "SM_FlameTree_grown_1": 1}, "every": [9, 15], "at": 13.4, "room": 1.2, "spin": true, "size": [0.8, 1.1], "on": "land"},
+  {"what": ["ST_Seats"], "every": [9, 20], "at": 11.6, "room": 2.0, "people": ["sit", "chat"], "on": "land"},
+  {"what": ["SR_Scooter"], "every": [0.9, 5], "at": 4.6, "room": 0.45, "turn": 84, "on": "land"},
+  {"what": [""], "every": [4, 12], "at": 5.4, "room": 0.4, "people": ["walk"], "on": "land"},
+  {"what": [""], "every": [5, 14], "at": 14.6, "room": 0.4, "people": ["walk", "walk"], "on": "land"}
+ ],
  "characters": {
   "crown_centre": {
    "plots": {
