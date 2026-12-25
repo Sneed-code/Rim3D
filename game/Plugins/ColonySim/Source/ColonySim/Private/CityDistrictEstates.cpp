@@ -1,0 +1,340 @@
+// Buildings by rule: a plot of the plan, or a piece of street wall, becomes a stack of rings of bay pieces (docs/design/city-estates.md).
+// The rules are data (data/city/districts.json); a district's own look is its pieces and these numbers, no code of its own.
+#include <algorithm>
+#include <cmath>
+
+#include "CityDistrictEmit.h"
+
+namespace colony::district {
+
+std::string choose(const std::vector<Choice>& from, Rng& rng) {
+    double all = 0.0;
+    for (const Choice& c : from) {
+        all += c.weight;
+    }
+    double at = all * rng.unit();
+    for (const Choice& c : from) {
+        at -= c.weight;
+        if (at < 0.0) {
+            return c.name;
+        }
+    }
+    return from.empty() ? std::string() : from.back().name;
+}
+
+namespace {
+
+constexpr double kEstateRad = 1.0 / kDeg;
+constexpr double kCornerPiece = 3.0;  // the height a corner piece is modelled at
+
+struct Side {
+    Vec2 a;          // seen from outside, its left end
+    double length = 0.0;
+    double yaw = 0.0;  // degrees; it looks along local -Y
+    int of = 0;      // 0 front, 1 right, 2 back, 3 left; -1 a cut corner
+};
+
+// The outline of a ring round the middle of its site, walked with the building on the left.
+std::vector<Side> outline(double w, double d, double cut, int steps) {
+    const double c = std::min(cut, std::min(w, d) * 0.5);
+    std::vector<Vec2> pts;
+    std::vector<int> of;
+    const Vec2 at[4] = {{w * 0.5, -d * 0.5}, {w * 0.5, d * 0.5}, {-w * 0.5, d * 0.5}, {-w * 0.5, -d * 0.5}};
+    pts.push_back({-w * 0.5 + c, -d * 0.5});
+    for (int k = 0; k < 4; ++k) {
+        of.push_back(k);
+        if (c <= 0.01) {
+            pts.push_back(at[k]);
+            continue;
+        }
+        // Round this corner about its own centre.
+        const Vec2 mid{at[k].x - (k == 0 || k == 1 ? c : -c), at[k].y - (k == 1 || k == 2 ? c : -c)};
+        for (int s = 0; s <= steps; ++s) {
+            const double turn = (-90.0 + 90.0 * k + 90.0 * s / steps) * kEstateRad;
+            pts.push_back({mid.x + c * std::cos(turn), mid.y + c * std::sin(turn)});
+            if (s > 0) {
+                of.push_back(-1);
+            }
+        }
+    }
+    std::vector<Side> sides;
+    for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
+        const double dx = pts[i + 1].x - pts[i].x;
+        const double dy = pts[i + 1].y - pts[i].y;
+        const double len = std::hypot(dx, dy);
+        if (len > 0.3) {
+            sides.push_back({pts[i], len, std::atan2(dy, dx) * kDeg, of[i]});
+        }
+    }
+    return sides;
+}
+
+// A level floor under the whole outline: one slab from the middle to each side.
+void estateDeck(Emit& e, const std::vector<Side>& sides, double z, Rng& rng) {
+    for (const Side& s : sides) {
+        const double c = std::cos(s.yaw * kEstateRad);
+        const double n = std::sin(s.yaw * kEstateRad);
+        const Vec2 mid{s.a.x + c * s.length * 0.5, s.a.y + n * s.length * 0.5};
+        const double deep = std::fabs(-mid.x * n + mid.y * c);  // how far this side lies from the middle
+        e.piece("DX_Roof", mid.x - n * deep * 0.5, mid.y + c * deep * 0.5, z, rng, s.yaw, s.length, deep, 1.0);
+    }
+}
+
+// The solid inside a ring, behind its pieces.
+void estateCore(Emit& e, const std::string& finish, double w, double d, double cut, double deep, double z, double high, Rng& rng) {
+    const double iw = w - 2.0 * deep;
+    const double id = d - 2.0 * deep;
+    if (iw < 1.0 || id < 1.0) {
+        return;
+    }
+    if (cut > 0.45 * std::min(w, d)) {  // round: squares inside the circle, turned against each other
+        const double q = std::min(iw, id) * 0.7071;
+        for (int k = 0; k < 3; ++k) {
+            e.piece("DX_Shell" + finish, 0.0, 0.0, z, rng, 30.0 * k, q, q, high);
+        }
+        return;
+    }
+    const double more = std::max(cut - deep, 0.0) * 2.0;
+    if (iw - more > 1.0) {
+        e.piece("DX_Shell" + finish, 0.0, 0.0, z, rng, 0.0, iw - more, id, high);
+    }
+    if (more > 0.1 && id - more > 1.0) {
+        e.piece("DX_Shell" + finish, 0.0, 0.0, z, rng, 0.0, iw, id - more, high);
+    }
+}
+
+void estateRoof(Emit& e, const BuildingRule& rule, double w, double d, double z, Rng& rng) {
+    // Machines in a row along the longer side, slats round them, a mast if the rule has one, the rest a garden.
+    const double long_ = std::max(w, d) - 7.0;
+    const double turn = w >= d ? 0.0 : 90.0;
+    Emit r(e, Frame(e.frame().x, e.frame().y, e.frame().yaw + turn));
+    const int spots = rule.roof.empty() ? 0 : std::clamp(static_cast<int>(long_ / 7.0), 0, 4);
+    const double row = spots * 7.0;
+    for (int i = 0; i < spots; ++i) {
+        const std::string what = choose(rule.roof, rng);
+        if (!what.empty()) {
+            r.piece(what, -row * 0.5 + 3.5 + 7.0 * i, 0.0, z, rng, chance(rng, 0.5) ? 180.0 : 0.0).lit = 1.0f;
+        }
+    }
+    if (rule.roofGreen.empty()) {
+        return;
+    }
+    const double keep = 2.2;
+    for (double x = -w * 0.5 + keep; x < w * 0.5 - keep; x += 2.2 + 1.6 * rng.unit()) {
+        for (double y = -d * 0.5 + keep; y < d * 0.5 - keep; y += 2.2 + 1.6 * rng.unit()) {
+            const double along = turn > 0.0 ? y : x;
+            const double across = turn > 0.0 ? x : y;
+            const bool machines = std::fabs(along) < row * 0.5 + 0.5 && std::fabs(across) < 3.2;
+            if (machines || !chance(rng, 0.5)) {
+                continue;
+            }
+            const double size = 0.7 + 0.5 * rng.unit();
+            e.piece(rule.roofGreen[static_cast<std::size_t>(pick(rng, static_cast<int>(rule.roofGreen.size())))], x, y, z, rng, 360.0 * rng.unit(), size, size, size);
+        }
+    }
+}
+
+}  // namespace
+
+void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
+    if (!site.rule || site.rule->rings.empty()) {
+        return;
+    }
+    const BuildingRule& rule = *site.rule;
+    Rng rng(seedFor(seed, site.id + ".raise"));
+    Emit e(out, Frame(site.x, site.y, site.yaw));
+    const std::string finish = "@" + std::to_string(site.finish);
+    double w = site.w;
+    double d = site.d;
+    double z = 0.0;
+    const double top = site.storeys * rule.storey;
+    for (std::size_t i = 0; i < rule.rings.size(); ++i) {
+        const BuildingRing& ring = rule.rings[i];
+        w -= 2.0 * ring.inset;
+        d -= 2.0 * ring.inset;
+        if (ring.side > 0.0) {
+            w = std::min(w, ring.side);
+            d = std::min(d, ring.side);
+        }
+        if (w < rule.bay || d < rule.bay) {
+            return;
+        }
+        int courses = ring.least + pick(rng, std::max(1, ring.most - ring.least + 1));
+        if (ring.most == 0) {
+            double rest = 0.0;
+            for (std::size_t k = i + 1; k < rule.rings.size(); ++k) {
+                rest += rule.rings[k].high * rule.rings[k].least;
+            }
+            courses = std::max(1, static_cast<int>(std::lround((top - z - rest) / ring.high)));
+        }
+        const std::vector<Side> sides = outline(w, d, ring.cut, ring.cutSteps);
+        const double high = ring.high * courses;
+        estateCore(e, finish, w, d, ring.cut, ring.deep, z, high, rng);
+        for (const Side& s : sides) {
+            const int bays = std::max(1, static_cast<int>(std::lround(s.length / rule.bay)));
+            const double wide = s.length / bays;
+            Emit f(e, Frame(e.frame().at(s.a.x, s.a.y).x, e.frame().at(s.a.x, s.a.y).y, e.frame().yaw + s.yaw));
+            std::vector<std::string> column;
+            for (int b = 0; b < bays; ++b) {
+                column.push_back(choose(ring.faces, rng));
+            }
+            for (int c = 0; c < courses; ++c) {
+                const double foot = z + ring.high * c;
+                const bool covered = s.of >= 0 && foot + ring.high <= site.hidden[s.of] + 0.1;
+                for (int b = 0; b < bays && !covered; ++b) {
+                    // A bay keeps its kind from bottom to top; here and there somebody built it otherwise.
+                    const std::string kind = chance(rng, 0.8) ? column[static_cast<std::size_t>(b)] : choose(ring.faces, rng);
+                    if (kind.empty()) {
+                        continue;
+                    }
+                    Instance& p = f.piece(kind + finish, wide * (b + 0.5), 0.0, foot, rng, 0.0, wide / rule.bay);
+                    p.lit = foot < 1.0 ? 0.8f : roomLight(rng);
+                }
+            }
+            if (!ring.corner.empty()) {
+                f.piece(ring.corner + finish, 0.0, 0.0, z, rng, 0.0, 1.0, 1.0, high / kCornerPiece);
+            }
+        }
+        z += high;
+        const bool last = i + 1 == rule.rings.size();
+        const bool steps = last || rule.rings[i + 1].inset > 0.0 || rule.rings[i + 1].side > 0.0 || rule.rings[i + 1].cut > ring.cut + 0.5;
+        if (!steps) {
+            continue;
+        }
+        estateDeck(e, sides, z, rng);
+        for (const Side& s : sides) {
+            if (ring.rims.empty() || (s.of >= 0 && z + 1.0 <= site.hidden[s.of])) {
+                continue;
+            }
+            const int bays = std::max(1, static_cast<int>(std::lround(s.length / rule.bay)));
+            const Vec2 a = e.frame().at(s.a.x, s.a.y);
+            Emit f(e, Frame(a.x, a.y, e.frame().yaw + s.yaw));
+            for (int b = 0; b < bays; ++b) {
+                const std::string kind = choose(ring.rims, rng);
+                if (!kind.empty()) {
+                    f.piece(kind + finish, s.length / bays * (b + 0.5), 0.0, z, rng, 0.0, s.length / bays / rule.bay);
+                }
+            }
+        }
+        if (last) {
+            estateRoof(e, rule, w, d, z + 0.05, rng);
+        }
+    }
+}
+
+std::vector<Site> rowSites(const std::vector<Lot>& lots, const Rules& rules) {
+    std::vector<Site> out;
+    for (std::size_t i = 0; i < lots.size(); ++i) {
+        const Lot& l = lots[i];
+        const auto rule = rules.buildings.find(l.building);
+        if (l.kind != LotKind::Estate || rule == rules.buildings.end()) {
+            continue;
+        }
+        Site s;
+        s.id = l.id;
+        s.rule = &rule->second;
+        const Vec2 mid = Frame(l.x, l.y, l.yaw).at(l.w * 0.5, l.d * 0.5);
+        s.x = mid.x;
+        s.y = mid.y;
+        s.yaw = l.yaw;
+        s.w = l.w;
+        s.d = l.d;
+        s.storeys = l.storeys;
+        s.finish = l.finish;
+        if (!rule->second.finishes.empty()) {
+            s.finish = rule->second.finishes[static_cast<std::size_t>(l.finish) % rule->second.finishes.size()];
+        }
+        // A wall shared with the house before or after it in the row is built only where it stands higher.
+        const Frame f(l.x, l.y, l.yaw);
+        for (const std::size_t k : {i - 1, i + 1}) {
+            if (k >= lots.size() || lots[k].street != l.street || lots[k].kind != LotKind::Estate) {
+                continue;
+            }
+            const double along = f.c * (lots[k].x - l.x) + f.s * (lots[k].y - l.y);
+            const double covered = std::min(l.storeys, lots[k].storeys) * s.rule->storey - 6.0;
+            if (l.joinLeft && std::fabs(along + lots[k].w) < 0.1) {
+                s.hidden[3] = covered;
+            } else if (l.joinRight && std::fabs(along - l.w) < 0.1) {
+                s.hidden[1] = covered;
+            }
+        }
+        out.push_back(s);
+    }
+    return out;
+}
+
+std::vector<Site> Packer::estates() {
+    std::vector<Site> out;
+    for (const Plot& p : in_.plots) {
+        const auto named = rules_.character.plots.find(p.type);
+        if (named == rules_.character.plots.end() || std::hypot(p.x - rules_.focus.x, p.y - rules_.focus.y) > rules_.detailRadius * 1.35) {
+            continue;
+        }
+        const auto rule = rules_.buildings.find(named->second);
+        if (rule == rules_.buildings.end()) {
+            continue;
+        }
+        const Frame f(p.x, p.y, p.yaw);
+        double x0 = -p.w * 0.5;
+        double x1 = p.w * 0.5;
+        double y0 = -p.d * 0.5;
+        double y1 = p.d * 0.5;
+        const auto free = [&](double a0, double a1, double b0, double b1) {
+            const Vec2 c = f.at((a0 + a1) * 0.5, (b0 + b1) * 0.5);
+            const Box box = Box::fromCentre(c.x, c.y, p.yaw, (a1 - a0) * 0.5, (b1 - b0) * 0.5);
+            if (streets_.hits(box, -1, 0.05) || blocked_.hits(box, -1, 0.05)) {
+                return false;
+            }
+            for (const Vec2 q : {f.at(a0, b0), f.at(a1, b0), f.at(a0, b1), f.at(a1, b1)}) {
+                if (onWater(q.x, q.y)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        for (int k = 0; k < 8 && !free(x0, x1, y0, y1); ++k) {  // the plan leaves less room for the pavement than we do
+            x0 += 0.5;
+            x1 -= 0.5;
+            y0 += 0.5;
+            y1 -= 0.5;
+        }
+        if (!free(x0, x1, y0, y1)) {
+            continue;
+        }
+        const double most = rule->second.grow;
+        for (int k = 0; k < 4; ++k) {  // each side goes out to its street, or keeps its plot when there is none near
+            for (double g = 0.5; g <= most; g += 0.5) {
+                const double a0 = x0 - (k == 3 ? g : 0.0);
+                const double a1 = x1 + (k == 1 ? g : 0.0);
+                const double b0 = y0 - (k == 0 ? g : 0.0);
+                const double b1 = y1 + (k == 2 ? g : 0.0);
+                if (free(a0, a1, b0, b1)) {
+                    continue;
+                }
+                const double back = g - 0.5;
+                x0 -= k == 3 ? back : 0.0;
+                x1 += k == 1 ? back : 0.0;
+                y0 -= k == 0 ? back : 0.0;
+                y1 += k == 2 ? back : 0.0;
+                break;
+            }
+        }
+        Site s;
+        s.id = p.id;
+        s.rule = &rule->second;
+        const Vec2 c = f.at((x0 + x1) * 0.5, (y0 + y1) * 0.5);
+        s.x = c.x;
+        s.y = c.y;
+        s.yaw = p.yaw;
+        s.w = x1 - x0;
+        s.d = y1 - y0;
+        s.storeys = std::max(p.storeys, 4);
+        Rng rng(seedFor(seed_, p.id + ".estate"));
+        s.finish = rule->second.finishes.empty() ? 0 : rule->second.finishes[static_cast<std::size_t>(pick(rng, static_cast<int>(rule->second.finishes.size())))];
+        blocked_.add(Box::fromCentre(s.x, s.y, s.yaw, s.w * 0.5, s.d * 0.5), 0);
+        out.push_back(s);
+    }
+    return out;
+}
+
+}  // namespace colony::district

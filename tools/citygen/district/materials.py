@@ -15,7 +15,12 @@ SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 FINISHES = [("concrete_wall_005", "concrete_wall_007", (1.05, 1.0, .9)), ("worn_mossy_plasterwall", "concrete_layers_02", (.95, .95, .85)),
             ("concrete_wall_008", "concrete_layers_02", (1.0, .97, .9)), ("yellow_plaster_02", "worn_plaster_wall", (.95, .85, .68)),
             ("blue_plaster_weathered", "concrete_wall_005", (.85, .95, .95)), ("worn_plaster_wall", "concrete_wall_005", (1.0, .9, .8)),
-            ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88))]
+            ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88)),
+            # The Concord's own building stone, dealt out by data/city/districts.json: ivory, white, ash grey, sand, sea green. The last
+            # number is how much of the years' dirt it still shows: somebody washes these.
+            ("concrete_wall_007", "concrete_wall_008", (3.0, 2.84, 2.5), .22), ("grey_plaster_03", "concrete_wall_007", (2.15, 2.12, 2.0), .2),
+            ("concrete_wall_005", "concrete_wall_008", (1.75, 1.77, 1.8), .3), ("concrete_layers_02", "concrete_wall_007", (2.35, 2.08, 1.68), .28),
+            ("painted_concrete_02", "concrete_wall_008", (1.65, 2.05, 1.88), .3)]
 
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
 SHIRTS = [(.66, .6, .48), (.5, .5, .34), (.62, .55, .44), (.26, .05, .05), (.7, .66, .56), (.2, .34, .42), (.62, .5, .2), (.18, .28, .2), (.6, .57, .5), (.3, .1, .22)]  # sun-bleached linen, olive, wine, sea colours; nothing near a skin tone, or people look undressed
@@ -260,21 +265,26 @@ def lum(n, col):
 
 def plaster(name, i):
     n = Nodes(name)
-    a, b, tint = FINISHES[i]
+    a, b, tint = FINISHES[i][:3]
+    dirt = FINISHES[i][3] if len(FINISHES[i]) > 3 else 1.0
     p = n.pos()
     ca, ra = n.scan(a, 2.6, p)
     cb, _ = n.scan(b, 3.4, p, rough=False)
     mask = n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .56, .62)
     col = n.mix(mask, ca, cb)
+    if dirt < 1:  # whole render: the second scan only lends it patches of tone
+        mask = n.math("MULTIPLY", mask, .35)
+        col = n.mix(mask, ca, cb)
     near_rim = X(n, n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .535, .56)) * (1.0 - X(n, mask))
     crack = (1.0 - (X(n, n.noise(p, .32, 7, .56)) - .5).abs().step(.0, .0022)) * X(n, n.ramp(n.noise(p, .35, 3), .53, .6))
-    col = n.mix((near_rim * .3).s, col, (.75, .7, .6))
-    col = n.mix((crack * .8).s, col, (.05, .042, .035))
+    col = n.mix((near_rim * .3 * dirt).s, col, (.75, .7, .6))
+    col = n.mix((crack * .8 * dirt).s, col, (.05, .042, .035))
     col = n.mix(1.0, col, tuple(1.35 * t for t in tint), "MULTIPLY")  # sun-bleached: dusk leaves little of it
     col = n.hue(col, .02, .22)
-    col = n.grime(col, 1.0 + .15 * (i % 3))
-    relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8, .02)
-    col, _ = n.weathered(col)
+    col = n.grime(col, (1.0 + .15 * (i % 3)) * dirt)
+    relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8 * dirt, .02)
+    aged, _ = n.weathered(col)
+    col = n.mix(dirt, col, aged) if dirt < 1 else aged
     n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03, relief), spec=.35)
 
 

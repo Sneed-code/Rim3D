@@ -353,14 +353,26 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             yard.finish = static_cast<int>(seedFor(seed, yard.id) % static_cast<std::uint64_t>(kFinishes));
         }
     }
+    const bool grand = !rules.character.id.empty();
+    const std::vector<Site> sites = packer.estates();
     out.lots = packer.pack();
     packer.ring(out.lots);
-    overgrowLots(in, rules, out, seed);
+    if (!grand) {
+        overgrowLots(in, rules, out, seed);
+    }
+    for (const Site& s : sites) {
+        raiseBuilding(s, out, seed);
+    }
+    for (const Site& s : rowSites(out.lots, rules)) {
+        raiseBuilding(s, out, seed);
+    }
     for (const Lot& l : out.gardens) {
         dressGarden(l, out, seed);
     }
     for (const Lot& l : out.lots) {
-        composeFacade(l, out, seed);
+        if (l.kind != LotKind::Estate) {
+            composeFacade(l, out, seed);
+        }
     }
     if (out.slaveMarket.built) {
         dressSlaveMarket(out.slaveMarket.lot, out, seed);
@@ -374,6 +386,8 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         out.ribbons.push_back({market ? "paving" : "asphalt", static_cast<float>(s.width), order++, s.points});
         if (market) {
             dressMarket(s, in, rules, packer, out, seed);
+        } else if (rules.character.street == "avenue") {
+            dressAvenue(s, in, rules, packer, out, seed);
         } else {
             dressStreet(s, in, rules, packer, out, seed);
         }
@@ -398,7 +412,17 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         out.ribbons.push_back({"commons", 8.0f, order++, {f.at(mid, 0.0), f.at(mid, 6.0)}});
         out.ribbons.push_back({"commons", static_cast<float>(kSlaveYardWide - 11.0), order++, {f.at(mid, 6.0), f.at(mid, kSlaveYardDeep - 6.0)}});
     }
-    growGreen(in, rules, packer, out, seed);
+    if (grand) {
+        for (const Plot& p : in.plots) {
+            const auto own = rules.character.plots.find(p.type);
+            if (own != rules.character.plots.end() && own->second.rfind("ground:", 0) == 0 &&
+                std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) < rules.detailRadius * 1.35) {
+                dressSquare(p, own->second.substr(7), rules, out, seed, order);
+            }
+        }
+    } else {
+        growGreen(in, rules, packer, out, seed);
+    }
     dressVenues(in, out, seed);
     if (!ringway) {
         alignVistas(in);
@@ -406,6 +430,9 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     int spire = 0;
     // Skyline: towers keep their plot. Under about 60 storeys they are plain high-rises.
     for (const Plot& p : in.plots) {
+        if (std::any_of(sites.begin(), sites.end(), [&](const Site& q) { return q.id == p.id; })) {
+            continue;
+        }
         if (p.storeys <= 15) {  // the streets are lined with houses out to the ring's edge
             continue;
         }

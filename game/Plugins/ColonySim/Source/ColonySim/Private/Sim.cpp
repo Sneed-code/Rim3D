@@ -622,10 +622,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
     }
     // The big city's tile, when its map was made as one (flat): the district's ground, before anything stands on it.
-    if (world_ && site_ && settings_.world.visit && settings_.flatMap && cityTile(*world_, *defs_) == site_->tile) {
+    const CityDistrictSpot spot = world_ && site_ && settings_.world.visit && settings_.flatMap ? cityDistrictAt(*world_, *defs_, site_->tile) : CityDistrictSpot{};
+    if (spot.any()) {
         city_ = std::make_unique<CityGround>();
         std::string why;
-        if (!stampCity(*defs_, map_, *city_, why)) {
+        if (!stampCity(*defs_, map_, *city_, why, spot.scene)) {
             city_.reset();
             setupErrors_.push_back("city: " + why);
         } else if (city_->rail.any()) {

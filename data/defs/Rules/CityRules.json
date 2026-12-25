@@ -6,9 +6,12 @@
   "name": "Thalassa",
   "faction": "Concord",
   "biomes": ["TropicalRainforest", "TropicalSwamp"],
+  "districts": {
+   "crown_centre": {"name": "Crown Centre", "east": 0, "south": 1}
+  },
   "mapSize": 384,
   "people": 60,
-  "ours": ["scene", "name", "faction", "biomes", "mapSize", "people"],
-  "notes": "One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns."
+  "ours": ["scene", "name", "faction", "biomes", "mapSize", "people", "districts"],
+  "notes": "One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns. `districts` are the city's other tiles: scene, name, and how many tiles east and south of the city's own they lie."
  }
 ]

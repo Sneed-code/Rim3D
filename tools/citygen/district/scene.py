@@ -27,13 +27,17 @@ def pick(row, keys):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tile", action="append", required=True)
-    ap.add_argument("--highway", required=True)
+    ap.add_argument("--highway", action="append", required=True, help="repeatable, one for each tile")
     ap.add_argument("--focus", required=True)
     ap.add_argument("--radius", type=float, default=215)
     ap.add_argument("--seed", type=int, default=6650)
+    ap.add_argument("--character", help="a key of data/city/districts.json: what the district builds")
+    ap.add_argument("--reach", type=float, default=0, help="leave out plots and streets further than this from the focus (0: keep all)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     out = {"focus": [float(v) for v in a.focus.split(",")], "radius": a.radius, "seed": a.seed, "streets": {}, "plots": {}, "terrain": {"water": []}}
+    if a.character:
+        out["character"] = a.character
     for path in a.tile:
         t = json.load(open(path))
         for k, s in t["streets"].items():
@@ -44,7 +48,18 @@ def main():
                 q["arcade"] = pick(p["arcade"], ("freeWidth",))
             out["plots"].setdefault(k, q)
         out["terrain"]["water"] += short(t.get("terrain", {}).get("water", []))
-    out["pieces"] = [pick(p, PIECE) for p in json.load(open(a.highway))["pieces"]]
+    out["pieces"], seen = [], set()
+    for path in a.highway:  # two tiles both hold what lies on their seam
+        for p in json.load(open(path))["pieces"]:
+            key = (p["meshId"], round(p["x"], 1), round(p["y"], 1), round(p["z"], 1))
+            if key not in seen:
+                seen.add(key)
+                out["pieces"].append(pick(p, PIECE))
+    if a.reach:
+        fx, fy = out["focus"]
+        far = lambda x, y: (x - fx) ** 2 + (y - fy) ** 2 > a.reach ** 2
+        out["plots"] = {k: p for k, p in out["plots"].items() if not far(p["x"], p["y"]) or p.get("storeys", 0) >= 60}
+        out["pieces"] = [p for p in out["pieces"] if not far(p["x"], p["y"])]
     with open(a.out, "w") as f:
         json.dump(out, f, separators=(",", ":"))
 

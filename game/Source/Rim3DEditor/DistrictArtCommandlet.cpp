@@ -1156,12 +1156,14 @@ namespace
 			Row.TryGetStringField(TEXT("second"), Second);
 			FLinearColor Tint = DistrictArtColourField(Row, TEXT("tint"), FLinearColor::White);
 			float Tile = DistrictArtNumberField(Row, TEXT("tile"), 1.0f);
+			float Dirt = 1.0f;  // of what the years leave on a wall; washed stone shows less
 			if (Kind == TEXT("plaster"))
 			{
 				const TArray<TSharedPtr<FJsonValue>>& Finish = Root.GetArrayField(TEXT("finishes"))[Row.GetIntegerField(TEXT("i"))]->AsArray();
 				Scan = Finish[0]->AsString();
 				Second = Finish[1]->AsString();
 				DistrictArtColour(Finish[2]->AsArray(), Tint);
+				Dirt = Finish.Num() > 3 ? static_cast<float>(Finish[3]->AsNumber()) : 1.0f;
 				Tile = 3.0f;
 			}
 			else if (Kind == TEXT("tower_shell"))
@@ -1205,13 +1207,13 @@ namespace
 			Set(TEXT("Fine"), DistrictArtNumberField(Row, TEXT("fine"), 1.0f));
 			Set(TEXT("RoughScale"), DistrictArtNumberField(Row, TEXT("rough"), 0.85f));
 			Set(TEXT("Metal"), DistrictArtNumberField(Row, TEXT("metal"), 0.0f));
-			Set(TEXT("Grime"), FMath::Min(DistrictArtNumberField(Row, TEXT("grime"), 0.5f), 1.0f));
+			Set(TEXT("Grime"), FMath::Min(DistrictArtNumberField(Row, TEXT("grime"), 0.5f), 1.0f) * Dirt);
 			const bool bOld = Kind == TEXT("stained_concrete") || Kind == TEXT("tower_shell");
 			const bool bWall = bOld || Kind == TEXT("plaster");
 			Paint(TEXT("UnderTint"), DistrictArtColourField(Row, TEXT("under"), FLinearColor(0.8f, 0.72f, 0.6f)));
-			Set(TEXT("Spall"), bWall ? 1.0f : DistrictArtNumberField(Row, TEXT("mix"), 0.0f));  // where the second scan shows in patches
-			Set(TEXT("Drips"), bOld ? 0.8f : (bWall ? 0.6f : 0.25f));
-			Set(TEXT("Rust"), bOld ? 0.8f : (bWall ? 0.4f : 0.0f));
+			Set(TEXT("Spall"), bWall ? Dirt : DistrictArtNumberField(Row, TEXT("mix"), 0.0f));  // where the second scan shows in patches
+			Set(TEXT("Drips"), bOld ? 0.8f : (bWall ? 0.6f * Dirt : 0.25f));
+			Set(TEXT("Rust"), bOld ? 0.8f : (bWall ? 0.4f * Dirt : 0.0f));
 			Set(TEXT("Moss"), Kind == TEXT("stained_concrete") ? 0.75f : 0.0f);
 			const bool bGround = Kind == TEXT("ground");
 			Set(TEXT("Wet"), bGround ? DistrictArtNumberField(Row, TEXT("wet"), 0.6f) : 0.0f);

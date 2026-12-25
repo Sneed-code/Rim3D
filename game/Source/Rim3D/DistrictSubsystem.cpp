@@ -177,6 +177,14 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 		UE_LOG(LogDistrict, Error, TEXT("%s is not a district scene"), *File);
 		return false;
 	}
+	// What this part of the city builds (docs/design/city-estates.md).
+	const FString Characters = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../data/city/districts.json")));
+	FString CharacterText;
+	if (!FFileHelper::LoadFileToString(CharacterText, *Characters) || !district::readDistricts(std::string(TCHAR_TO_UTF8(*CharacterText)), Rules))
+	{
+		UE_LOG(LogDistrict, Error, TEXT("Cannot use %s for %s"), *Characters, *Scene);
+		return false;
+	}
 	district::Output Out = district::build(In, Rules, Seed);
 	district::placeHighway(Json, Seed, Out);
 	const district::Quality Detail = static_cast<district::Quality>(FMath::Clamp(Quality, 0, 3));
