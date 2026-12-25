@@ -233,6 +233,11 @@ namespace
 		UMaterialExpression* Gloss = Number(Material, TEXT("FeatherGloss"), HarpyWingGlossIndex, -1300, 600);
 		UMaterialExpression* Ragged = Number(Material, TEXT("FeatherRagged"), HarpyWingRaggedIndex, -1300, 700);
 		UMaterialExpression* Wet = Number(Material, TEXT("Wetness"), 12, -1300, 800);
+		UMaterialExpression* Chevrons = Number(Material, TEXT("FeatherChevrons"), HarpyWingMoreIndex, -1600, 300);
+		UMaterialExpression* Edges = Number(Material, TEXT("FeatherEdges"), HarpyWingMoreIndex + 1, -1600, 400);
+		UMaterialExpression* Mottle = Number(Material, TEXT("FeatherMottle"), HarpyWingMoreIndex + 2, -1600, 500);
+		UMaterialExpression* Eyes = Number(Material, TEXT("FeatherEyes"), HarpyWingMoreIndex + 3, -1600, 600);
+		UMaterialExpression* Shoulder = Number(Material, TEXT("FeatherShoulder"), HarpyWingMoreIndex + 4, -1600, 700);
 		// x how far out the feather is broken off, y how bloody at its root, z how far (cm) this place is from a gap shot in the wing.
 		UMaterialExpression* Rest = RestPosition(Material, -2100, 1300);
 		UMaterialExpression* Broken = Custom(Material, TEXT("WingFeatherHurt"), FString(WingWoundCode) + TEXT(
@@ -253,6 +258,27 @@ namespace
 			"  }\n"
 			"  c = lerp(c, Mark, 1.0 - smoothstep(0.22, 0.32, d));\n"
 			"}\n"
+			// The sheet holds eight feathers side by side (tools/harpy/feathers.py). side: how far beside the shaft, in widths of
+			// one feather; edge: 0 at the shaft, 1 where the vane ends at this height.
+			"float cell = floor(UV.x * 8.0);\n"
+			"float side = frac(UV.x * 8.0) - (0.40 + 0.02 * min(cell, 5.0)); float a = abs(side);\n"
+			"float edge = a / max(0.42 * sqrt(saturate((0.985 - v) / 0.45)), 0.02);\n"
+			"if (Chevrons > 0.5) { float t = frac(v * Chevrons - a * Chevrons * 0.22 + own * 0.3); c = lerp(c, Mark, 0.85 * smoothstep(0.54, 0.62, t) * (1.0 - smoothstep(0.86, 0.94, t))); }\n"
+			"if (Mottle > 0.01)\n"
+			"{\n"
+			"  float along = v - a * 0.12;\n"
+			"  c = lerp(c, Mark, Mottle * 0.85 * smoothstep(0.50, 0.62, H.n(float3(UV.x * 40.0, along * 60.0, own * 64.0)) * 0.6 + H.n(float3(UV.x * 110.0, along * 150.0, own * 64.0)) * 0.4));\n"
+			"}\n"
+			"if (Eyes > 0.01)\n"
+			"{\n"
+			"  float e = length(float2(side, (v - 0.80) * 6.0));\n"
+			"  float3 ring = lerp(Mark, c, smoothstep(0.19, 0.25, e));\n"
+			"  ring = lerp(Tip * 1.2, ring, smoothstep(0.12, 0.17, e));\n"
+			"  ring = lerp(Mark * 0.5, ring, smoothstep(0.06, 0.10, e));\n"
+			"  c = lerp(c, ring, Eyes);\n"
+			"}\n"
+			"c = lerp(c, Mark, Shoulder * (1.0 - smoothstep(0.20, 0.36, Vert.g + (own - 0.5) * 0.12)));\n"
+			"c = lerp(c, Tip * 1.25 + 0.07, Edges * 0.85 * max(smoothstep(0.70, 0.92, edge), smoothstep(0.93, 0.965, v)));\n"
 			"float3 tone = own < 0.5 ? lerp(float3(0.62, 0.58, 0.60), 1.0, own * 2.0) : lerp(1.0, float3(1.25, 1.20, 1.20), own * 2.0 - 1.0);\n"
 			"c *= lerp(1.0, tone, 0.75);\n"
 			"c *= Tex.r < 0.62 ? lerp(0.41, 1.0, saturate((Tex.r - 0.25) / 0.37)) : lerp(1.0, 1.47, (Tex.r - 0.62) / 0.38);\n"
@@ -264,7 +290,8 @@ namespace
 			"b = max(b, 1.0 - smoothstep(1.0, 9.0, Broken.z + 9.0 * (H.r(float3(floor(UV * float2(9.0, 40.0)), own)) - 0.4)));\n"
 			"return lerp(c, float3(0.12, 0.006, 0.005) * (0.5 + 0.9 * Tex.r), 0.94 * b);"),
 			CMOT_Float3, -500, -400, {{TEXT("UV"), UV}, {TEXT("Vert"), Vertex}, {TEXT("Tex"), Tex}, {TEXT("Main"), Main}, {TEXT("Tip"), Tip}, {TEXT("Mark"), Mark}, {TEXT("Bands"), Bands},
-				{TEXT("Spots"), Spots}, {TEXT("Fade"), Fade}, {TEXT("Wet"), Wet}, {TEXT("Broken"), Broken}});
+				{TEXT("Spots"), Spots}, {TEXT("Fade"), Fade}, {TEXT("Wet"), Wet}, {TEXT("Broken"), Broken}, {TEXT("Chevrons"), Chevrons}, {TEXT("Edges"), Edges}, {TEXT("Mottle"), Mottle},
+				{TEXT("Eyes"), Eyes}, {TEXT("Shoulder"), Shoulder}});
 		Connect(Look, MP_BaseColor);
 		Connect(Custom(Material, TEXT("HarpyFeatherThrough"), TEXT("return Look * 0.18;"), CMOT_Float3, -200, -200, {{TEXT("Look"), Look}}), MP_SubsurfaceColor);
 		Connect(Custom(Material, TEXT("HarpyFeatherShape"), TEXT(

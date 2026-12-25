@@ -37,7 +37,8 @@ a side, so the same code flies, folds, packs and loses it: guides 1, 3, 5 and 7 
 - folded, the fingers close like an umbrella against the arm instead of sliding over each other.
 
 Thick scales run out from arm and fingers and thin away one by one over the skin, which has fine flat ones all over. Light comes through the thin parts; veins stay dark. Colours use
-the feathers' numbers: main = scales, tip = skin, mark = the light through it. By default they come from the snake's own colouring.
+the feathers' numbers: main = scales, tip = skin, mark = the light through it. They follow the snake's own colouring, the light through them too (its hue, a little blood in it), until the player picks
+others; "Wings like the scales" goes back.
 
 Files: `tools/serpentrix/leather.py` (shape), `leather_paint.py` (pictures), `build_leather.py` (Blender, FBX and three lower levels of detail),
 the `harpy-art` step. 16,900 triangles a wing pair close up, 970 far off.

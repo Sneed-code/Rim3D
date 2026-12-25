@@ -54,6 +54,9 @@ inline constexpr int32 HarpyWingRaggedIndex = 14;
  *  number, so no two tear alike. */
 inline constexpr int32 HarpyWingHurtIndex = 15;  // + 1 the other side
 inline constexpr int32 HarpyWingHurtSeedIndex = 17;
+/** The other markings, in the order of FHarpyLook: Chevrons, Edges, Mottle, Eyes, Shoulder. */
+inline constexpr int32 HarpyWingMoreIndex = 18;
+inline constexpr int32 HarpyWingMoreCount = 5;
 
 /** Where the wings sit on one body: at rest, in its component space (cm), and how far each of the body's sliders moves the
  *  back there at full. Measured from the body's own morphs by the art step, so a changed slider moves the wings too. */
@@ -100,6 +103,11 @@ struct FHarpyLook
 	float Bands = 0.0f;          // bars across each feather
 	float Spots = 0.0f;
 	float Fade = 0.0f;           // the feathers' ends in the markings' colour
+	float Chevrons = 0.0f;       // the same bars, bent to a point
+	float Edges = 0.0f;          // each feather rimmed in the tips' colour, like scales
+	float Mottle = 0.0f;         // fine flecks along the feather
+	float Eyes = 0.0f;           // one round mark near each feather's end
+	float Shoulder = 0.0f;       // the small feathers of the arm in the markings' colour
 	float Gloss = 0.35f;
 	float Ragged = 0.24f;
 	float Toes = 0.0f;           // at rest: -1 flat and spread .. 1 curled
@@ -135,6 +143,7 @@ struct FHarpySlider
 	float Max;
 	float FHarpyLook::* Value;
 	EHarpyPart Part = EHarpyPart::Any;
+	bool bPattern = false;  // one of the feathers' markings (HarpyRollPattern)
 };
 struct FHarpyColour
 {
@@ -155,9 +164,14 @@ inline constexpr FHarpySlider HarpySliders[] = {
 	{TEXT("harpyWings"), TEXT("Wing size"), 0.75f, 1.25f, &FHarpyLook::WingSize},
 	{TEXT("harpyFeatherLength"), TEXT("Feather length"), -1.0f, 1.0f, &FHarpyLook::FeatherLength, EHarpyPart::Feathers},
 	{TEXT("harpyFeatherWidth"), TEXT("Slim to full feathers"), -1.0f, 1.0f, &FHarpyLook::FeatherWidth, EHarpyPart::Feathers},
-	{TEXT("harpyBands"), TEXT("Bars on the feathers"), 0.0f, 12.0f, &FHarpyLook::Bands, EHarpyPart::Feathers},
-	{TEXT("harpySpots"), TEXT("Spots on the feathers"), 0.0f, 14.0f, &FHarpyLook::Spots, EHarpyPart::Feathers},
-	{TEXT("harpyFade"), TEXT("Dark feather ends"), 0.0f, 1.0f, &FHarpyLook::Fade, EHarpyPart::Feathers},
+	{TEXT("harpyBands"), TEXT("Bars on the feathers"), 0.0f, 12.0f, &FHarpyLook::Bands, EHarpyPart::Feathers, true},
+	{TEXT("harpySpots"), TEXT("Spots on the feathers"), 0.0f, 14.0f, &FHarpyLook::Spots, EHarpyPart::Feathers, true},
+	{TEXT("harpyFade"), TEXT("Dark feather ends"), 0.0f, 1.0f, &FHarpyLook::Fade, EHarpyPart::Feathers, true},
+	{TEXT("harpyChevrons"), TEXT("Pointed bars"), 0.0f, 12.0f, &FHarpyLook::Chevrons, EHarpyPart::Feathers, true},
+	{TEXT("harpyEdges"), TEXT("Pale feather edges"), 0.0f, 1.0f, &FHarpyLook::Edges, EHarpyPart::Feathers, true},
+	{TEXT("harpyMottle"), TEXT("Mottled"), 0.0f, 1.0f, &FHarpyLook::Mottle, EHarpyPart::Feathers, true},
+	{TEXT("harpyEyes"), TEXT("Eye marks"), 0.0f, 1.0f, &FHarpyLook::Eyes, EHarpyPart::Feathers, true},
+	{TEXT("harpyShoulder"), TEXT("Dark shoulders"), 0.0f, 1.0f, &FHarpyLook::Shoulder, EHarpyPart::Feathers, true},
 	{TEXT("harpyGloss"), TEXT("Wing gloss"), 0.0f, 1.0f, &FHarpyLook::Gloss},
 	{TEXT("harpyRagged"), TEXT("Ragged feathers"), 0.0f, 0.6f, &FHarpyLook::Ragged, EHarpyPart::Feathers},
 	{TEXT("harpyEars"), TEXT("Ears: normal to harpy"), 0.0f, 1.0f, &FHarpyLook::Ears},
@@ -174,10 +188,17 @@ inline constexpr FHarpyColour HarpyColours[] = {
 inline const TCHAR* const HarpyLegsKey = TEXT("harpyLegs");
 inline const TCHAR* const HarpyLeatherKey = TEXT("harpyLeather");
 
-/** A harpy of its own for a person's seed: one of a few natural colourings, varied. Not on until bOn is set. */
-RIM3D_API FHarpyLook HarpyRandomLook(int32 Seed);
+/** Feathers in the colours of this hair (as seen, sRGB), a little off it: their ends paler, their markings dark or, on dark hair,
+ *  now and then pale. */
+RIM3D_API void HarpyFeathersLikeHair(FHarpyLook& Look, const FLinearColor& Hair, int32 Seed);
+/** Other markings on the feathers: one kind, sometimes a second lightly over it; a buzzard's (bBirdLegs off) are mostly barred and
+ *  mottled. */
+RIM3D_API void HarpyRollPattern(FHarpyLook& Look, int32 Seed);
+/** A harpy of its own for a person's seed. Her feathers mostly go with her hair, now and then they are one of a few natural
+ *  colourings instead. Not on until bOn is set. */
+RIM3D_API FHarpyLook HarpyRandomLook(int32 Seed, const FLinearColor& Hair);
 /** The same with a person's own feet and ears: the Buteos (docs/design/buteos.md), a buzzard's colours. */
-RIM3D_API FHarpyLook ButeosRandomLook(int32 Seed);
+RIM3D_API FHarpyLook ButeosRandomLook(int32 Seed, const FLinearColor& Hair);
 struct FKinLook;
 /** The leather wings that go with a kin's scales (the Serpentrix): its own colours, a person's feet and ears. */
 RIM3D_API FHarpyLook LeatherWingsFor(const FKinLook& Kin, int32 Seed);
