@@ -26,7 +26,11 @@ const DefDatabase& flashDefs() {
 
 GunFlashLook flashOfGun(const char* name, bool friendly = true) {
     const DefId id = flashDefs().idOf("Things", name);
-    REQUIRE_MESSAGE(id.valid(), name);
+    INFO(name);
+    CHECK(id.valid());
+    if (!id.valid()) {
+        return {};
+    }
     return gunFlashOf(flashDefs(), id, friendly);
 }
 
