@@ -72,8 +72,14 @@ namespace
 		OutLevel = FMath::Max(Level, 0);
 		if (Level < 0)
 		{
+			const ULevelsSubsystem* Levels = Bridge.GetWorld() ? Bridge.GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
+			const int32 Column = FMath::FloorToInt32(Local.Y) * Map.width() + FMath::FloorToInt32(Local.X);
 			for (int32 Upper = FMath::Min(TopLevel, colony::Map::kLevels - 1); Upper > 0; --Upper)
 			{
+				if (Levels && Levels->IsOpened(Column, Upper))
+				{
+					continue;  // off to look inside
+				}
 				if (Map.upperFloor(colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Upper}))
 				{
 					OutLevel = Upper;
@@ -95,6 +101,12 @@ namespace SimPicking
 		if (View.inPod)
 		{
 			return false;  // still in its landing pod (crash-landing.md): not clickable until it has stepped out
+		}
+		const ULevelsSubsystem* OpenLevels = Bridge.GetWorld() ? Bridge.GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
+		if (OpenLevels && OpenLevels->HasOpened() && Bridge.GetSim() &&
+			OpenLevels->IsOpened(FMath::FloorToInt32(View.y) * Bridge.GetSim()->map().width() + FMath::FloorToInt32(View.x), View.level))
+		{
+			return false;  // over the building that is open to look into
 		}
 		FVector Location;
 		if (!Bridge.GetBlendedLocation(View.id, Location))
@@ -121,6 +133,14 @@ namespace SimPicking
 					{
 						const float DrawnHeight = Drawn->GetDrawnHeightCm(View.def);
 						Height = DrawnHeight > 0.0f ? DrawnHeight : Height;
+						if (View.level == ULevelsSubsystem::LowWallsLevel(World) && View.stage == colony::ConstructionStage::Built && Drawn->IsLowWithWalls(View.def))
+						{
+							if (Drawn->IsHungOnWall(View.def))
+							{
+								return false;  // put away with the wall it hangs on
+							}
+							Height = FMath::Min(Height, static_cast<double>(ULevelsSubsystem::LowWallCm));
+						}
 					}
 				}
 				break;

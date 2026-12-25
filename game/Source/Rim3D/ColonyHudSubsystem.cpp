@@ -1497,24 +1497,40 @@ void UColonyHudSubsystem::DrawDateBox(USimSubsystem& Bridge, float Scale)
 			}
 			ImGui::SameLine();
 		}
-		// The level looked at (U17), with Up and Down.
-		if (ULevelsSubsystem* Levels = GetWorld()->GetSubsystem<ULevelsSubsystem>())
+		// Seeing inside (sneed 2026-12-25): which storey, roofs on or off, walls low or full.
+		ULevelsSubsystem* Levels = GetWorld()->GetSubsystem<ULevelsSubsystem>();
+		UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+		if (Levels && Overseer)
 		{
-			UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
-			AOverseerPawn* Pawn = Overseer ? Overseer->GetOverseerPawn() : nullptr;
-			ColonyHud::TextColored(ColonyHud::TextDim(), ULevelsSubsystem::DescribeLevel(Levels->GetViewLevel()));
-			ImGui::SameLine();
-			if (ImGui::SmallButton("Up") && Pawn)
+			const bool bRoofs = Overseer->AreRoofsShown();
+			AOverseerPawn* Pawn = Overseer->GetOverseerPawn();
+			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Storey"));
+			for (int32 Level = 0; Level < colony::Map::kLevels; ++Level)
 			{
-				Pawn->StepLevel(1);
+				ImGui::SameLine(0.0f, 5.0f * Scale);
+				const FString Name = Level == 0 ? FString(TEXT("Ground")) : FString::FromInt(Level);
+				if (ColonyHud::Button(Name + TEXT("##HudStorey"), !bRoofs && Levels->GetViewLevel() == Level))
+				{
+					if (Pawn)
+					{
+						Pawn->StepLevel(Level - Levels->GetViewLevel());  // takes the roofs off too
+					}
+				}
+				ColonyHud::Tip((Level == 0 ? FString(TEXT("Look inside the ground floor")) : FString::Printf(TEXT("Look inside storey %d"), Level)) +
+					TEXT(". Everything above it is hidden, and you build there. Page Up and Page Down do the same."));
 			}
-			ColonyHud::Tip(TEXT("Look at the level above (Page Up)"));
-			ImGui::SameLine();
-			if (ImGui::SmallButton("Down") && Pawn)
+			if (ColonyHud::Button(bRoofs ? TEXT("Roofs on##HudRoofs") : TEXT("Roofs off##HudRoofs"), bRoofs))
 			{
-				Pawn->StepLevel(-1);
+				Overseer->ToggleRoofs();
 			}
-			ColonyHud::Tip(TEXT("Look at the level below (Page Down)"));
+			ColonyHud::Tip(FString::Printf(TEXT("Show whole buildings with their roofs, or look inside (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::ToggleRoofs)));
+			ImGui::SameLine(0.0f, 5.0f * Scale);
+			const bool bLow = Levels->AreWallsLow();
+			if (ColonyHud::Button(bLow ? TEXT("Low walls##HudWalls") : TEXT("Full walls##HudWalls"), bLow))
+			{
+				Levels->SetWallsLow(!bLow);
+			}
+			ColonyHud::Tip(TEXT("With the roofs off: draw this storey's walls low, so you see into every room, or at their full height"));
 		}
 		HudLayout::ReportRight(HudLayout::ERightSlot::Date);
 	}

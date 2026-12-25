@@ -715,6 +715,103 @@ void UBuildingSubsystem::SetHiddenThings(const TArray<colony::Entity>& Things)
 	}
 }
 
+void UBuildingSubsystem::SetCutThings(const TSet<uint32>& Ids)
+{
+	if (Ids.Num() != CutThings.Num() || !Ids.Includes(CutThings))
+	{
+		CutThings = Ids;
+		++CutSerial;
+	}
+}
+
+uint32 UBuildingSubsystem::GetCutSerial() const
+{
+	const ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
+	// Both only go up, so their sum changes whenever either does.
+	return CutSerial + (Levels ? Levels->GetOpenedSerial() : 0U);
+}
+
+bool UBuildingSubsystem::IsCut(colony::Entity Thing, float X, float Y, int32 Level) const
+{
+	if (!CutThings.IsEmpty() && CutThings.Contains(static_cast<uint32>(entt::to_integral(Thing))))
+	{
+		return true;
+	}
+	const ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
+	return Levels && Levels->HasOpened() && BuiltSimIsShown() &&
+		Levels->IsOpened(FMath::FloorToInt32(Y) * BuiltSim->map().width() + FMath::FloorToInt32(X), Level);
+}
+
+bool UBuildingSubsystem::IsLowWithWalls(colony::DefId Def) const
+{
+	const FDefLook* Look = LookOfDef(Def);
+	// Fences, sandbags and barricades join up like walls (visual.link) but are low already.
+	return Look && ((Look->bLink && Look->HeightCm > ULevelsSubsystem::LowWallCm * 1.5f) || Look->bWallFitting || Look->bHung);
+}
+
+bool UBuildingSubsystem::IsHungOnWall(colony::DefId Def) const
+{
+	const FDefLook* Look = LookOfDef(Def);
+	return Look && Look->bHung;
+}
+
+void UBuildingSubsystem::GatherWallStubs(int32 Level, const TSet<int32>* Only, TArray<FWallStub>& Out)
+{
+	const USimSubsystem* Sim = Bridge.Get();
+	if (!bBuilt || !Sim || !BuiltSimIsShown())
+	{
+		return;
+	}
+	const colony::Snapshot& Snapshot = Sim->GetCurrentSnapshot();
+	const colony::Map& Map = BuiltSim->map();
+	const bool bLinks = ScanLinks.Num() == static_cast<int32>(Snapshot.things.size());
+	for (int32 I = 0; I < static_cast<int32>(Snapshot.things.size()); ++I)
+	{
+		const colony::ThingView& View = Snapshot.things[static_cast<size_t>(I)];
+		if (View.category != colony::ThingCategory::Building || View.level != Level || View.stage == colony::ConstructionStage::Blueprint || View.toppled)
+		{
+			continue;
+		}
+		const int32 X = FMath::FloorToInt32(View.x);
+		const int32 Y = FMath::FloorToInt32(View.y);
+		if (Only && !Only->Contains(Y * Map.width() + X))
+		{
+			continue;
+		}
+		const FDefLook* Look = LookOfDef(View.def);
+		const bool bDoor = Only && Look && Look->bDoor;
+		if (!Look || Look->bHung || (!bDoor && !IsLowWithWalls(View.def)) || (!bDoor && (!bLinks || ScanLinks[I] < 0)))
+		{
+			continue;
+		}
+		colony::DefId Def = View.def;
+		colony::DefId Stuff = View.stuff;
+		if (Look->bWallFitting)
+		{
+			FittingWallOf(Snapshot, View, Def, Stuff);
+			const FDefLook* Beside = LookOfDef(Def);
+			Look = Beside ? Beside : Look;
+		}
+		FWallStub Stub;
+		Stub.Thing = View.id;
+		Stub.Cell = colony::CellPos{X, Y, Level};
+		Stub.bDoor = bDoor;
+		Stub.bBuilt = View.stage == colony::ConstructionStage::Built;
+		Stub.Link = bDoor ? (BldDoorAlongY(Map, View) ? 5 : 10) : ScanLinks[I];
+		Stub.ThicknessCm = Look->bLink ? Look->LinkThicknessCm : 25.0f;
+		Stub.HeightCm = Look->HeightCm;
+		// At the lowest of the cell's corners, as the wall itself.
+		float Base = View.z;
+		for (int32 K = 0; K < 4; ++K)
+		{
+			Base = FMath::Min(Base, Map.groundHeight(colony::CellPos{FMath::Clamp(X + K % 2, 0, Map.width() - 1), FMath::Clamp(Y + K / 2, 0, Map.height() - 1), Level}));
+		}
+		Stub.Foot = FVector(View.x * 100.0, View.y * 100.0, Base * 100.0);
+		Stub.Surface = GetWallSurface(Def, Stuff);
+		Out.Add(Stub);
+	}
+}
+
 bool UBuildingSubsystem::HasModel(colony::DefId Def) const
 {
 	const FDefLook* Look = LookOfDef(Def);
@@ -904,6 +1001,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 		Look.bFloorPlan = Def.flag("building.floorPlan");
 		Look.bJoinsWalls = Def.flag("visual.joinsWalls");
 		Look.bWallFitting = Def.flag("visual.wallFitting");
+		Look.bHung = Def.flag("building.wallMounted");
 		Look.bPowered = Category == "Building" && Def.has("power");
 		Look.bLamp = Category == "Building" && Def.has("glower");
 		if (Def.has("visual.cable"))
@@ -1648,6 +1746,7 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 		{
 			continue;
 		}
+		const bool bCut = IsCut(View.id, View.x, View.y, View.level);
 		const FDefLook* Look = LookOfDef(View.def);
 		const int32 CX = BldChunkOf(View.x);
 		const int32 CY = BldChunkOf(View.y);
@@ -1760,6 +1859,10 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 				H = BldCombine(H, 0x401EULL);  // beaten to a hole
 			}
 		}
+		if (bCut)
+		{
+			continue;  // off to look inside; its holes and its kit are still known
+		}
 		const int32 Chunk = ChunkIndex(View.level, CX, CY);
 		ScanSignatures[Chunk] += H;
 		ScanLists[Chunk].Add(I);
@@ -1798,16 +1901,25 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 void UBuildingSubsystem::ApplyCut(bool bForce)
 {
 	const int32 Top = ULevelsSubsystem::TopShownLevel(GetWorld());
-	if (!bForce && Top == ShownTop)
+	const int32 Low = ULevelsSubsystem::LowWallsLevel(GetWorld());
+	if (!bForce && Top == ShownTop && Low == ShownLow)
 	{
 		return;
 	}
 	ShownTop = Top;
+	ShownLow = Low;
 	for (int32 Index = 0; Index < Chunks.Num(); ++Index)
 	{
-		const bool bShow = LevelOfChunk(Index) <= Top;
+		const bool bLowLevel = LevelOfChunk(Index) == Low;
 		for (TPair<int32, UInstancedStaticMeshComponent*>& Pair : Chunks[Index].Components)
 		{
+			// The low storey's walls are drawn by URoomViewSubsystem; their blueprints (see-through) stay.
+			const bool bMoving = Pair.Key >= BldMovingKeyBase;
+			const bool bGhost = !bMoving && Pair.Key % BldVariants == BldGhost;
+			const int32 KeyDef = bMoving ? (Pair.Key - BldMovingKeyBase) / BldMaxMovingParts
+				: (Looks.IsValidIndex(Pair.Key / BldVariants) ? Looks[Pair.Key / BldVariants].DefValue : -1);
+			const bool bLowWall = bLowLevel && !bGhost && KeyDef >= 0 && IsLowWithWalls(colony::DefId{static_cast<uint32>(KeyDef)});
+			const bool bShow = LevelOfChunk(Index) <= Top && !bLowWall;
 			if (Pair.Value && Pair.Value->IsVisible() != bShow)
 			{
 				Pair.Value->SetVisibility(bShow);
@@ -2944,9 +3056,10 @@ void UBuildingSubsystem::Tick(float DeltaTime)
 	{
 		RebuildAll();
 	}
-	else if (Sim->GetCurrentSnapshot().gameSeconds != LastSeconds || bHiddenChanged)
+	else if (Sim->GetCurrentSnapshot().gameSeconds != LastSeconds || bHiddenChanged || GetCutSerial() != DrawnCutSerial)
 	{
 		bHiddenChanged = false;
+		DrawnCutSerial = GetCutSerial();
 		Refresh();
 	}
 	if (bBuilt && DrawActor && Sim->GetCurrentSnapshot().floorChanges != BuiltFloorChanges)
