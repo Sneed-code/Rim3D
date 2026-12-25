@@ -243,7 +243,7 @@ void UPitchedRoofSubsystem::ApplyVisibility(bool bForce)
 			continue;
 		}
 		// The roof stands on a ceiling of its level and rises into the one above: shown with that level's floors.
-		const bool bShow = bRoofs && Roof.Level <= Top;
+		const bool bShow = bRoofs && ULevelsSubsystem::IsLevelUnderCut(Roof.Level, Top);
 		const bool bOff = bShow && Levels && Levels->HasOpened() && Roof.Cells.ContainsByPredicate([Levels, &Roof](int32 Cell) { return Levels->IsOpened(Cell, Roof.Level); });
 		Roof.Body->SetVisibility(bShow);
 		Roof.Body->SetHiddenInGame(bOff);

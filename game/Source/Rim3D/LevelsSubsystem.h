@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/Map.h"
+
 #include "LevelsSubsystem.generated.h"
 
 class AActor;
@@ -65,6 +67,8 @@ public:
 	int32 GetTopShownLevel() const;
 	/** The same for any world: every level when there is no levels subsystem. */
 	static int32 TopShownLevel(const UWorld* World);
+	/** Whether what is on `Level` shows with `Top` the highest storey shown. */
+	static bool IsLevelUnderCut(int32 Level, int32 Top) { return Level <= Top; }
 	/** "Ground", "Level 1"... for the overseer's panel. */
 	static FString DescribeLevel(int32 Level);
 
@@ -85,7 +89,7 @@ public:
 	/** Goes up when what is opened changes. */
 	uint32 GetOpenedSerial() const { return OpenedSerial; }
 	/** Whether something standing on `Level` in this column is off to look inside. */
-	bool IsOpened(int32 Column, int32 Level) const { return OpenedLevel >= 0 && Level > OpenedLevel && OpenedColumns.Contains(Column); }
+	bool IsOpened(int32 Column, int32 Level) const { return OpenedLevel >= 0 && Level > OpenedLevel && Level < colony::Map::kLevels && OpenedColumns.Contains(Column); }
 
 	/** Low walls in the colony view (the storey bar): with roofs off, the walls of the storey looked at are cut to 0.9 m. */
 	bool AreWallsLow() const { return bWallsLow; }
@@ -96,7 +100,7 @@ public:
 	/** How high a low wall stands, cm. */
 	static constexpr float LowWallCm = 90.0f;
 	/** Whether a level's floors are visible right now. */
-	bool IsLevelShown(int32 Level) const { return Level <= ShownTop; }
+	bool IsLevelShown(int32 Level) const { return IsLevelUnderCut(Level, ShownTop); }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -138,8 +142,8 @@ private:
 	void Mark(int32 Layer, int32 X, int32 Y, uint8 Bits);
 	/** What a cell of a layer holds: colony::RoofCell's bits, and the ones below. */
 	uint8 MarkAt(int32 Layer, int32 X, int32 Y) const;
-	/** Floors have layers 0 to 3 (their level), the roofs of rooms 4 to 7. */
-	static int32 LayerOf(int32 Level, bool bRoofs) { return Level + (bRoofs ? 4 : 0); }
+	/** Each level has a layer for its floors and one for its rooms' roofs. */
+	static int32 LayerOf(int32 Level, bool bRoofs) { return Level * 2 + (bRoofs ? 1 : 0); }
 	void ApplyVisibility(bool bForce);
 	bool WantRoofs() const;
 	int32 ChunkIndex(int32 Level, int32 ChunkX, int32 ChunkY) const { return (Level * ChunksY + ChunkY) * ChunksX + ChunkX; }

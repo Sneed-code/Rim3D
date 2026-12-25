@@ -1019,7 +1019,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		// Nor somebody upstairs of the building that is open to look into.
 		const bool bOverOpen = CutLevels && CutLevels->HasOpened() && Bridge->GetSim() &&
 			CutLevels->IsOpened(FMath::FloorToInt32(View.y) * Bridge->GetSim()->map().width() + FMath::FloorToInt32(View.x), View.level);
-		Pawn->SetCutAway(View.level > TopLevel || bOverOpen || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
+		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || bOverOpen || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
 		if (const FSimPawnLooks* Override = LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);

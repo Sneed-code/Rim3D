@@ -39,6 +39,9 @@ namespace
 		}));
 
 
+	// Every level that can have floors.
+	constexpr int32 LvlLevels = colony::Map::kLevels;
+
 	// The floor's top is a hair over the sim's floor height, so it covers the tops of the 3 m walls under it instead of
 	// flickering with them; a room's roof lies a little higher and thinner, on the walls.
 	constexpr double LvlFloorLiftCm = 2.0;
@@ -228,8 +231,8 @@ void ULevelsSubsystem::RebuildAll()
 #endif
 	MapWidth = Core.map().width();
 	MapHeight = Core.map().height();
-	Marks.Init(0, MapWidth * MapHeight * 8);
-	Chunks.SetNum(colony::Map::kLevels * ChunksX * ChunksY);
+	Marks.Init(0, MapWidth * MapHeight * LvlLevels * 2);
+	Chunks.SetNum(LvlLevels * ChunksX * ChunksY);
 	bBuilt = true;
 	++Stats.FullBuilds;
 	Refresh();
@@ -343,7 +346,7 @@ void ULevelsSubsystem::Refresh()
 		{
 			continue;
 		}
-		const int32 WallLevel = Layer >= 4 ? Layer - 4 : Layer - 1;
+		const int32 WallLevel = (Layer & 1) != 0 ? Layer / 2 : Layer / 2 - 1;
 		if (HasOpened() && IsOpened(Y * MapWidth + X, WallLevel + 1))
 		{
 			Marks[Marked[I]] |= LvlOpened;
@@ -372,7 +375,7 @@ void ULevelsSubsystem::Refresh()
 		const int32 Layer = Index / LayerCells;
 		const int32 X = Index % LayerCells % MapWidth;
 		const int32 Y = Index % LayerCells / MapWidth;
-		const int32 Level = Layer >= 4 ? Layer - 4 : Layer;
+		const int32 Level = Layer / 2;
 		uint64 Value = LvlMix((static_cast<uint64>(Index) << 8) + Marks[Index]);
 		if ((Marks[Index] & LvlRoofCells) != 0)
 		{
@@ -381,7 +384,7 @@ void ULevelsSubsystem::Refresh()
 			{
 				Cm = Cm * 31 + FMath::RoundToInt32(Map.groundHeight(FMath::Min(X + K % 2, MapWidth - 1), FMath::Min(Y + K / 2, MapHeight - 1)) * 100.0f);
 			}
-			const colony::DefId Style = Layer < 4 ? Map.upperFloorStyle(colony::CellPos{X, Y, Level}) : colony::DefId{};
+			const colony::DefId Style = (Layer & 1) == 0 ? Map.upperFloorStyle(colony::CellPos{X, Y, Level}) : colony::DefId{};
 			Value = LvlMix(Value + static_cast<uint64>(Cm) * 8ULL + (Style.valid() ? (static_cast<uint64>(Style.value) + 1ULL) << 40 : 0ULL));
 		}
 		int32 LastChunk = -1;
@@ -402,7 +405,7 @@ void ULevelsSubsystem::Refresh()
 			}
 		}
 	}
-	for (int32 Level = 0; Level < colony::Map::kLevels; ++Level)
+	for (int32 Level = 0; Level < LvlLevels; ++Level)
 	{
 		for (int32 CY = 0; CY < ChunksY; ++CY)
 		{
@@ -438,9 +441,12 @@ void ULevelsSubsystem::RebuildSlab(FSlab& Slab, int32 Level, int32 ChunkX, int32
 	Deck.onlySizeX = TerrainDraw::ChunkCells;
 	Deck.onlySizeY = TerrainDraw::ChunkCells;
 	// The slab follows the ground under it (the sim's heightAt), 3 m a level up.
-	const int32 TopLevel = bRoofs ? Level + 1 : Level;
 	const float Lift = static_cast<float>((bRoofs ? TerrainDraw::RoofSitCm : LvlFloorLiftCm) * 0.01);
-	const colony::RoofGround Top = [&Map, TopLevel, Lift](float X, float Y) { return Map.heightAt(X, Y, TopLevel) + Lift; };
+	const colony::RoofGround Top = [&Map, Level, bRoofs, Lift](float X, float Y)
+	{
+		// A room's roof on the ground counts from the ground itself, not from a bridge's deck over it.
+		return bRoofs && Level == 0 ? Map.heightAt(X, Y, 1) + Lift : Map.heightAt(X, Y, Level) + (bRoofs ? colony::Map::kLevelHeightM : 0.0f) + Lift;
+	};
 	// The slab as it stands, and the part that is off to look inside: each leaves no edge towards the other.
 	for (int32 Part = 0; Part < 2; ++Part)
 	{
@@ -540,8 +546,8 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY)
 				continue;
 			}
 			// Straight under the ground's corner, 3 m a level up.
-			const float Ground = Map.groundHeight(X, Y);
-			const FVector At(X * 100.0 + 50.0, Y * 100.0 + 50.0, (Ground + Level * colony::Map::kLevelHeightM) * 100.0 + LvlFloorLiftCm);
+			const float Foot = Map.groundHeight(colony::CellPos{X, Y, Level});
+			const FVector At(X * 100.0 + 50.0, Y * 100.0 + 50.0, Foot * 100.0 + LvlFloorLiftCm);
 			if (Style->Tile)
 			{
 				AddStyled(Style->Tile, FTransform(At));
@@ -595,14 +601,14 @@ void ULevelsSubsystem::ApplyVisibility(bool bForce)
 	}
 	ShownTop = Top;
 	bRoofsShown = bRoofs;
-	for (int32 Level = 0; Level < colony::Map::kLevels; ++Level)
+	for (int32 Level = 0; Level < LvlLevels; ++Level)
 	{
 		for (int32 I = Level * ChunksX * ChunksY; I < (Level + 1) * ChunksX * ChunksY; ++I)
 		{
 			const FChunk& Chunk = Chunks[I];
 			for (const TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Pair : Chunk.Styled)
 			{
-				Pair.Value->SetVisibility(Level <= Top);
+				Pair.Value->SetVisibility(IsLevelUnderCut(Level, Top));
 			}
 			for (const FSlab* Slab : {&Chunk.Floors, &Chunk.Roofs})
 			{
@@ -611,16 +617,16 @@ void ULevelsSubsystem::ApplyVisibility(bool bForce)
 				const bool bOff = bRoof && !bRoofs;
 				if (Slab->Body)
 				{
-					Slab->Body->SetVisibility(Level <= Top);
+					Slab->Body->SetVisibility(IsLevelUnderCut(Level, Top));
 					Slab->Body->SetHiddenInGame(bOff);
 				}
 				if (Slab->Trim)
 				{
-					Slab->Trim->SetVisibility(Level <= Top && !bOff);
+					Slab->Trim->SetVisibility(IsLevelUnderCut(Level, Top) && !bOff);
 				}
 				if (Slab->Opened)
 				{
-					Slab->Opened->SetVisibility(Level <= Top);
+					Slab->Opened->SetVisibility(IsLevelUnderCut(Level, Top));
 					Slab->Opened->SetHiddenInGame(true);
 				}
 			}

@@ -1919,7 +1919,7 @@ void UBuildingSubsystem::ApplyCut(bool bForce)
 			const int32 KeyDef = bMoving ? (Pair.Key - BldMovingKeyBase) / BldMaxMovingParts
 				: (Looks.IsValidIndex(Pair.Key / BldVariants) ? Looks[Pair.Key / BldVariants].DefValue : -1);
 			const bool bLowWall = bLowLevel && !bGhost && KeyDef >= 0 && IsLowWithWalls(colony::DefId{static_cast<uint32>(KeyDef)});
-			const bool bShow = LevelOfChunk(Index) <= Top && !bLowWall;
+			const bool bShow = ULevelsSubsystem::IsLevelUnderCut(LevelOfChunk(Index), Top) && !bLowWall;
 			if (Pair.Value && Pair.Value->IsVisible() != bShow)
 			{
 				Pair.Value->SetVisibility(bShow);
