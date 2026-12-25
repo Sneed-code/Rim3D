@@ -59,7 +59,8 @@ namespace
 
 void USmokeTestSubsystem::BuildRidingPhases()
 {
-	// No MaxPhaseStep: the big animals' phase must stay under the 3 s after which an idle rider gets off.
+	// No limit here: the big animals' phase must stay under the 3 s after which an idle rider gets off.
+	MaxPhaseStep = 0.0f;
 	const TSharedRef<FRidingSmokeState> State = MakeShared<FRidingSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Aim = [this, Bridge](colony::Entity Who, float ZoomNotches)
