@@ -80,6 +80,7 @@ private:
     void updateDoors(entt::registry& registry, Map& map);
     void findDoorRows(const entt::registry& registry, const Map& map);
     bool doorClear(const entt::registry& registry, const std::vector<Entity>& row) const;
+    float doorReach(Entity door) const;
     void requestDoorsAlong(float x, float y, float dx, float dy, float far, int level, Entity pawn, const Map& map);
 
     struct Agent {

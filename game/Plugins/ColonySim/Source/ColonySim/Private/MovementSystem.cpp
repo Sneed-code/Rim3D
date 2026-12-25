@@ -92,6 +92,7 @@ constexpr float kMoveCurrentFloor = 0.25f;        // against the current a wader
 constexpr float kMoveCurrentLeast = 0.06f;        // nor does the current alone take it below this share of its pace on dry level ground (ours)
 constexpr float kMoveDoorHalfCell = 0.5f;         // a door's leaf stands this far inside its cells
 constexpr float kMoveDoorBodyMax = 6.0f;          // no body reaches further round its middle
+constexpr float kMoveDoorSlowReach = 1.5f;       // a slow motor's door is asked from this much further away at most
 constexpr float kMoveDoorCraftAheadS = 1.5f;      // seconds of driving a vehicle opens a motor door ahead
 constexpr uint16_t kMoveDoorLookAgain = 15;       // steps until a door with something in it looks again
 constexpr float kMoveDoorLookAhead = 8.0f;        // steps ahead the pawn the player walks asks a door to open
@@ -470,6 +471,12 @@ void MovementSystem::updateDoors(entt::registry& reg, Map& map) {
     }
 }
 
+// From how far a friend's coming opens a motor door by itself: a slow motor starts earlier.
+float MovementSystem::doorReach(Entity door) const {
+    const float speed = doorDrive_ ? doorDrive_(door).speed : 1.0f;
+    return doors_.autoOpenReach * std::clamp(1.0f / std::max(speed, 0.01f), 1.0f, kMoveDoorSlowReach);
+}
+
 // Doors on the straight way from (x, y), `far` metres; those that open ahead for `pawn` only, or any (no pawn).
 void MovementSystem::requestDoorsAlong(float x, float y, float dx, float dy, float far, int level, Entity pawn, const Map& map) {
     Entity last = kNoEntity;
@@ -479,7 +486,7 @@ void MovementSystem::requestDoorsAlong(float x, float y, float dx, float dy, flo
             continue;
         }
         const Entity door = map.buildingAt(c);
-        if (door != kNoEntity && door != last && (pawn == kNoEntity || (doorOpensAhead_ && doorOpensAhead_(door, pawn)))) {
+        if (door != kNoEntity && door != last && (pawn == kNoEntity || (at <= doorReach(door) && doorOpensAhead_ && doorOpensAhead_(door, pawn)))) {
             requestDoor(door);
             last = door;
         }
@@ -487,9 +494,11 @@ void MovementSystem::requestDoorsAlong(float x, float y, float dx, float dy, flo
 }
 
 // A powered autodoor on the pawn's way within `autoOpenReach` metres starts to open for a friend before it gets there
-// (sneed 2026-12-06): the route ahead is walked in half-metre samples, waypoint to waypoint.
+// (sneed 2026-12-06), a slow one (a shutter) from as much further as it takes longer: the route ahead is walked in half-metre
+// samples, waypoint to waypoint.
 void MovementSystem::requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map) {
-    float left = doors_.autoOpenReach;
+    float left = doors_.autoOpenReach * kMoveDoorSlowReach;
+    float gone = 0.0f;
     float fromX = x;
     float fromY = y;
     Entity last = kNoEntity;
@@ -510,12 +519,13 @@ void MovementSystem::requestDoorsAhead(Entity pawn, const Mover& mover, float x,
                 continue;
             }
             const Entity door = map.buildingAt(c);
-            if (door != kNoEntity && door != last && doorOpensAhead_(door, pawn)) {
+            if (door != kNoEntity && door != last && gone + len * std::min(t, 1.0f) <= doorReach(door) && doorOpensAhead_(door, pawn)) {
                 requestDoor(door);
                 last = door;
             }
         }
         left -= len;
+        gone += len;
         fromX = toX;
         fromY = toY;
     }
@@ -583,7 +593,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             }
             const float pace = std::sqrt(a.vx * a.vx + a.vy * a.vy);
             if (doorOpensAhead_ && pace > 1.0e-4f) {
-                requestDoorsAlong(a.x, a.y, a.vx / pace, a.vy / pace, doors_.autoOpenReach, a.level, a.entity, map);
+                requestDoorsAlong(a.x, a.y, a.vx / pace, a.vy / pace, doors_.autoOpenReach * kMoveDoorSlowReach, a.level, a.entity, map);
             }
             a.newVx = a.vx;
             a.newVy = a.vy;

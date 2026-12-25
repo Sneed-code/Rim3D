@@ -359,14 +359,26 @@ TEST_CASE("Premade buildings: the workshop and the robotics hall have daylight a
 TEST_CASE("Floors: laying one takes up the plant under it, and one from before is gone within the day indoors") {
     Sim sim(SimSettings{5, 48, 0, 0, true}, wideDefs());
     const CellPos cell{24, 24, 0};
+    sim.plants().remove(cell);
     WIDE_REQUIRE(sim.plants().place(cell, sim.defs().idOf("Things", "Plant_Dandelion"), 0.8f));
     const DefId floor = sim.defs().idOf("Terrain", "WoodFloor");
     WIDE_REQUIRE(floor.valid());
     // An old game's: floor and plant on one cell, under a roof.
     CHECK(sim.plants().has(cell));
-    const_cast<Floors&>(sim.floors()).set(cell, floor);
+    WIDE_REQUIRE(const_cast<Floors&>(sim.floors()).set(cell, floor));
     CHECK(sim.plants().has(cell));
-    const_cast<Map&>(sim.map()).setRoof(cell, Roof::Thin);
-    sim.stepMany(3700);
+    for (int y = 22; y <= 26; ++y) {
+        for (int x = 22; x <= 26; ++x) {
+            if (x == 22 || x == 26 || y == 22 || y == 26) {
+                sim.things().spawn("Wall", CellPos{x, y, 0});
+            }
+        }
+    }
+    sim.stepMany(120);
+    CHECK(sim.map().roof(cell) != Roof::None);
+    const int64_t from = sim.time().seconds;
+    while (sim.time().seconds < from + kSecondsPerHour + 120) {  // steps run faster than the clock
+        sim.stepMany(60);
+    }
     CHECK_FALSE(sim.plants().has(cell));
 }
