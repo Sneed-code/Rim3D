@@ -216,6 +216,20 @@ TEST_CASE("town life: a broken wall is put back from the stores, and not without
     }
 }
 
+TEST_CASE("town life: a town the colony's people are visiting stays awake") {
+    uint32_t id = 0;
+    auto sim = lifeTown("ClanGentle", "ClanGentle", id, true);
+    TOWNLIFE_REQUIRE(sim != nullptr);
+    // Most colonists carry no side at all; without one they are the colony's (FighterSystem::factionOf).
+    entt::registry& reg = sim->things().registry();
+    const Entity guest = sim->things().spawn("Human", CellPos{3, 3, 0}, 1);
+    TOWNLIFE_REQUIRE(guest != kNoEntity);
+    (void)reg.get_or_emplace<Colonist>(guest);
+    reg.remove<Faction>(guest);
+    for (int i = 0; i < 2 * kSecondsPerHour && !sim->townsAsleep(); ++i) sim->step();
+    CHECK(!sim->townsAsleep());
+}
+
 TEST_CASE("town life: with nobody there a town goes on as numbers, and is as it should be on the return") {
     uint32_t id = 0;
     auto sim = lifeTown("ClanGentle", "ClanGentle", id, true);
