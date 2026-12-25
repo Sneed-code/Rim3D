@@ -14230,29 +14230,30 @@
      "inside": {
       "default": {
        "face": [
-        "PR_I_Wall_A",
-        "PR_I_Wall_A",
-        "PR_I_Wall_B"
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_B"
        ],
-       "window": "PR_I_Window",
-       "door": "PR_I_Door",
-       "corner": "PR_I_Corner",
+       "window": "RT_Ser_I_Window",
+       "door": "RT_Ser_I_Door",
+       "corner": "RT_Ser_I_Corner",
        "stand": [
         {
          "pieces": [
-          "PR_I_Shelf_Tins",
-          "PR_I_Shelf_Tins"
+          "RT_Ser_I_Warm",
+          "RT_Ser_I_Shelf",
+          "RT_Ser_I_Warm",
+          "TR_I_Shelf_Cloth"
          ],
-         "chance": 0.3
+         "chance": 0.4
         }
        ],
        "hang": [
         {
          "pieces": [
-          "RT_Ser_Hang_Slough",
-          "RT_Ser_Hang_Lamp"
+          "RT_Ser_Hang_Slough"
          ],
-         "chance": 0.4
+         "chance": 0.2
         }
        ],
        "foot": [
@@ -14266,50 +14267,49 @@
         }
        ],
        "beam": {
-        "piece": "PR_I_Beam",
+        "piece": "TR_I_Beam",
         "every": 3,
         "hung": [
          {
           "pieces": [
-           "PR_I_Hung_Lamp",
-           "PR_I_Hung_Chain"
+           "RT_Ser_I_Hung_Lamp"
           ],
-          "chance": 0.3
+          "chance": 0.4
          }
         ]
        },
        "rug": [
         {
-         "piece": "PR_I_G_Rug",
-         "long": 2.6,
-         "wide": 1.6
+         "piece": "TR_I_G_Rug_Woven",
+         "long": 2.9,
+         "wide": 1.7,
+         "most": 2
         }
        ],
        "strewn": [
         {
          "pieces": [
-          "PR_I_G_Card",
-          "PR_I_G_Rubbish",
-          "PR_I_G_Rubbish"
+          "TR_I_G_Mat"
          ],
-         "chance": 0.36
+         "chance": 0.25
         }
        ]
       },
       "Workshop": {
        "face": [
-        "PR_I_Wall_B",
-        "PR_I_Wall_A"
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_B"
        ],
-       "window": "PR_I_Window",
-       "door": "PR_I_Door",
-       "corner": "PR_I_Corner",
+       "window": "RT_Ser_I_Window",
+       "door": "RT_Ser_I_Door",
+       "corner": "RT_Ser_I_Corner",
        "stand": [
         {
          "pieces": [
+          "RT_Ser_I_Shelf",
           "PR_I_Shelf_Parts",
-          "PR_I_Shelf_Parts",
-          "PR_I_Shelf_Tins"
+          "RT_Ser_I_Shelf"
          ],
          "chance": 0.5
         }
@@ -14317,10 +14317,9 @@
        "hang": [
         {
          "pieces": [
-          "RT_Ser_Hang_Slough",
-          "RT_Ser_Hang_Lamp"
+          "RT_Ser_Hang_Slough"
          ],
-         "chance": 0.4
+         "chance": 0.2
         }
        ],
        "foot": [
@@ -14334,15 +14333,14 @@
         }
        ],
        "beam": {
-        "piece": "PR_I_Beam",
+        "piece": "TR_I_Beam",
         "every": 3,
         "hung": [
          {
           "pieces": [
-           "PR_I_Hung_Lamp",
-           "PR_I_Hung_Chain"
+           "RT_Ser_I_Hung_Lamp"
           ],
-          "chance": 0.3
+          "chance": 0.4
          }
         ]
        },
@@ -14360,16 +14358,16 @@
       },
       "Power": {
        "face": [
-        "PR_I_Wall_B",
-        "PR_I_Wall_A"
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_B"
        ],
-       "window": "PR_I_Window",
-       "door": "PR_I_Door",
-       "corner": "PR_I_Corner",
+       "window": "RT_Ser_I_Window",
+       "door": "RT_Ser_I_Door",
+       "corner": "RT_Ser_I_Corner",
        "stand": [
         {
          "pieces": [
-          "PR_I_Shelf_Parts",
           "PR_I_Shelf_Parts",
           "PR_I_Shelf_Tins"
          ],
@@ -14379,10 +14377,9 @@
        "hang": [
         {
          "pieces": [
-          "RT_Ser_Hang_Slough",
-          "RT_Ser_Hang_Lamp"
+          "RT_Ser_Hang_Slough"
          ],
-         "chance": 0.4
+         "chance": 0.2
         }
        ],
        "foot": [
@@ -14396,15 +14393,14 @@
         }
        ],
        "beam": {
-        "piece": "PR_I_Beam",
+        "piece": "TR_I_Beam",
         "every": 3,
         "hung": [
          {
           "pieces": [
-           "PR_I_Hung_Lamp",
-           "PR_I_Hung_Chain"
+           "RT_Ser_I_Hung_Lamp"
           ],
-          "chance": 0.3
+          "chance": 0.4
          }
         ]
        },
@@ -14422,17 +14418,18 @@
       },
       "Storage": {
        "face": [
-        "PR_I_Wall_B",
-        "PR_I_Wall_A"
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_B"
        ],
-       "window": "PR_I_Window",
-       "door": "PR_I_Door",
-       "corner": "PR_I_Corner",
+       "window": "RT_Ser_I_Window",
+       "door": "RT_Ser_I_Door",
+       "corner": "RT_Ser_I_Corner",
        "stand": [
         {
          "pieces": [
           "PR_I_Shelf_Tins",
-          "PR_I_Shelf_Parts"
+          "RT_Ser_I_Shelf"
          ],
          "chance": 0.5
         }
@@ -14440,10 +14437,9 @@
        "hang": [
         {
          "pieces": [
-          "RT_Ser_Hang_Slough",
-          "RT_Ser_Hang_Lamp"
+          "RT_Ser_Hang_Slough"
          ],
-         "chance": 0.4
+         "chance": 0.2
         }
        ],
        "foot": [
@@ -14457,15 +14453,14 @@
         }
        ],
        "beam": {
-        "piece": "PR_I_Beam",
+        "piece": "TR_I_Beam",
         "every": 3,
         "hung": [
          {
           "pieces": [
-           "PR_I_Hung_Lamp",
-           "PR_I_Hung_Chain"
+           "RT_Ser_I_Hung_Lamp"
           ],
-          "chance": 0.3
+          "chance": 0.4
          }
         ]
        },
@@ -14482,18 +14477,18 @@
       },
       "Barracks": {
        "face": [
-        "PR_I_Wall_A",
-        "PR_I_Wall_A",
-        "PR_I_Wall_B"
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_B"
        ],
-       "window": "PR_I_Window",
-       "door": "PR_I_Door",
-       "corner": "PR_I_Corner",
+       "window": "RT_Ser_I_Window",
+       "door": "RT_Ser_I_Door",
+       "corner": "RT_Ser_I_Corner",
        "stand": [
         {
          "pieces": [
           "PR_I_Rack",
-          "PR_I_Shelf_Tins"
+          "RT_Ser_I_Warm"
          ],
          "chance": 0.42
         }
@@ -14501,10 +14496,9 @@
        "hang": [
         {
          "pieces": [
-          "RT_Ser_Hang_Slough",
-          "RT_Ser_Hang_Lamp"
+          "RT_Ser_Hang_Slough"
          ],
-         "chance": 0.4
+         "chance": 0.2
         }
        ],
        "foot": [
@@ -14518,102 +14512,97 @@
         }
        ],
        "beam": {
-        "piece": "PR_I_Beam",
+        "piece": "TR_I_Beam",
         "every": 3,
         "hung": [
          {
           "pieces": [
-           "PR_I_Hung_Lamp",
-           "PR_I_Hung_Chain"
+           "RT_Ser_I_Hung_Lamp"
           ],
-          "chance": 0.3
+          "chance": 0.4
          }
         ]
        },
        "rug": [
         {
-         "piece": "PR_I_G_Rug",
-         "long": 2.6,
-         "wide": 1.6
-        }
-       ],
-       "strewn": [
-        {
-         "pieces": [
-          "PR_I_G_Card",
-          "PR_I_G_Rubbish",
-          "PR_I_G_Rubbish"
-         ],
-         "chance": 0.36
-        }
-       ]
-      },
-      "Seat": {
-       "face": [
-        "PR_I_Wall_A",
-        "PR_I_Wall_A",
-        "PR_I_Wall_B"
-       ],
-       "window": "PR_I_Window",
-       "door": "PR_I_Door",
-       "corner": "PR_I_Corner",
-       "stand": [
-        {
-         "pieces": [
-          "PR_I_Rack",
-          "PR_I_Shelf_Tins"
-         ],
-         "chance": 0.42
-        }
-       ],
-       "hang": [
-        {
-         "pieces": [
-          "RT_Ser_Hang_Slough",
-          "RT_Ser_Hang_Lamp"
-         ],
-         "chance": 0.5
-        }
-       ],
-       "foot": [
-        {
-         "pieces": [
-          "RT_Ser_Foot_Pots",
-          "RT_Ser_Foot_Tiles",
-          "PR_I_Boxes"
-         ],
-         "chance": 0.36
-        }
-       ],
-       "beam": {
-        "piece": "PR_I_Beam",
-        "every": 3,
-        "hung": [
-         {
-          "pieces": [
-           "PR_I_Hung_Lamp",
-           "PR_I_Hung_Chain"
-          ],
-          "chance": 0.3
-         }
-        ]
-       },
-       "rug": [
-        {
-         "piece": "PR_I_G_Rug",
-         "long": 2.6,
-         "wide": 1.6,
+         "piece": "TR_I_G_Rug_Woven",
+         "long": 2.9,
+         "wide": 1.7,
          "most": 2
         }
        ],
        "strewn": [
         {
          "pieces": [
-          "PR_I_G_Card",
-          "PR_I_G_Rubbish",
-          "PR_I_G_Rubbish"
+          "TR_I_G_Mat"
+         ],
+         "chance": 0.25
+        }
+       ]
+      },
+      "Seat": {
+       "face": [
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_A",
+        "RT_Ser_I_Wall_B"
+       ],
+       "window": "RT_Ser_I_Window",
+       "door": "RT_Ser_I_Door",
+       "corner": "RT_Ser_I_Corner",
+       "stand": [
+        {
+         "pieces": [
+          "RT_Ser_I_Warm",
+          "RT_Ser_I_Shelf",
+          "PR_I_Rack"
+         ],
+         "chance": 0.45
+        }
+       ],
+       "hang": [
+        {
+         "pieces": [
+          "RT_Ser_Hang_Slough"
+         ],
+         "chance": 0.2
+        }
+       ],
+       "foot": [
+        {
+         "pieces": [
+          "RT_Ser_Foot_Pots",
+          "RT_Ser_Foot_Tiles",
+          "PR_I_Boxes"
          ],
          "chance": 0.36
+        }
+       ],
+       "beam": {
+        "piece": "TR_I_Beam",
+        "every": 3,
+        "hung": [
+         {
+          "pieces": [
+           "RT_Ser_I_Hung_Lamp"
+          ],
+          "chance": 0.4
+         }
+        ]
+       },
+       "rug": [
+        {
+         "piece": "TR_I_G_Rug_Woven",
+         "long": 2.9,
+         "wide": 1.7,
+         "most": 2
+        }
+       ],
+       "strewn": [
+        {
+         "pieces": [
+          "TR_I_G_Mat"
+         ],
+         "chance": 0.25
         }
        ]
       }
@@ -15307,21 +15296,22 @@
      "inside": {
       "default": {
        "face": [
-        "TR_I_Wall_A",
-        "TR_I_Wall_A",
-        "TR_I_Wall_B"
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_B"
        ],
-       "window": "TR_I_Window",
-       "door": "TR_I_Door",
-       "corner": "TR_I_Corner",
+       "window": "RT_But_I_Window",
+       "door": "RT_But_I_Door",
+       "corner": "RT_But_I_Corner",
        "stand": [
         {
          "pieces": [
-          "TR_I_Shelf_Pots",
+          "RT_But_I_Ledgers",
+          "RT_But_I_Glasses",
           "TR_I_Shelf_Cloth",
-          "TR_I_Skin"
+          "RT_But_I_Chart"
          ],
-         "chance": 0.34
+         "chance": 0.38
         }
        ],
        "hang": [
@@ -15350,9 +15340,9 @@
         "hung": [
          {
           "pieces": [
-           "TR_I_Hung_Herbs",
            "TR_I_Hung_Lamp",
-           "TR_I_Hung_Herbs"
+           "RT_But_I_Hung_Floats",
+           "TR_I_Hung_Lamp"
           ],
           "chance": 0.26
          }
@@ -15364,34 +15354,26 @@
          "long": 2.9,
          "wide": 1.7,
          "most": 2
-        },
-        {
-         "piece": "TR_I_G_Rug_Hide",
-         "long": 2.0,
-         "wide": 1.5,
-         "most": 3
         }
        ],
        "strewn": [
         {
          "pieces": [
-          "TR_I_G_Straw",
-          "TR_I_G_Mat",
-          "TR_I_G_Straw"
+          "TR_I_G_Mat"
          ],
-         "chance": 0.3
+         "chance": 0.2
         }
        ]
       },
       "Mess": {
        "face": [
-        "TR_I_Wall_A",
-        "TR_I_Wall_A",
-        "TR_I_Wall_B"
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_B"
        ],
-       "window": "TR_I_Window",
-       "door": "TR_I_Door",
-       "corner": "TR_I_Corner",
+       "window": "RT_But_I_Window",
+       "door": "RT_But_I_Door",
+       "corner": "RT_But_I_Corner",
        "stand": [
         {
          "pieces": [
@@ -15426,9 +15408,9 @@
         "hung": [
          {
           "pieces": [
-           "TR_I_Hung_Meat",
            "TR_I_Hung_Herbs",
-           "TR_I_Hung_Meat"
+           "TR_I_Hung_Meat",
+           "TR_I_Hung_Lamp"
           ],
           "chance": 0.42
          }
@@ -15438,27 +15420,28 @@
        "strewn": [
         {
          "pieces": [
-          "TR_I_G_Straw"
+          "TR_I_G_Mat"
          ],
-         "chance": 0.5
+         "chance": 0.2
         }
        ]
       },
       "Storage": {
        "face": [
-        "TR_I_Wall_A",
-        "TR_I_Wall_A",
-        "TR_I_Wall_B"
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_B"
        ],
-       "window": "TR_I_Window",
-       "door": "TR_I_Door",
-       "corner": "TR_I_Corner",
+       "window": "RT_But_I_Window",
+       "door": "RT_But_I_Door",
+       "corner": "RT_But_I_Corner",
        "stand": [
         {
          "pieces": [
-          "TR_I_Shelf_Pots"
+          "TR_I_Shelf_Pots",
+          "TR_I_Shelf_Cloth"
          ],
-         "chance": 0.4
+         "chance": 0.45
         }
        ],
        "hang": [
@@ -15487,9 +15470,9 @@
         "hung": [
          {
           "pieces": [
-           "TR_I_Hung_Meat",
-           "TR_I_Hung_Herbs",
-           "TR_I_Hung_Meat"
+           "TR_I_Hung_Lamp",
+           "RT_But_I_Hung_Floats",
+           "TR_I_Hung_Lamp"
           ],
           "chance": 0.42
          }
@@ -15499,26 +15482,27 @@
        "strewn": [
         {
          "pieces": [
-          "TR_I_G_Straw"
+          "TR_I_G_Mat"
          ],
-         "chance": 0.5
+         "chance": 0.2
         }
        ]
       },
       "Clinic": {
        "face": [
-        "TR_I_Wall_A",
-        "TR_I_Wall_A",
-        "TR_I_Wall_B"
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_B"
        ],
-       "window": "TR_I_Window",
-       "door": "TR_I_Door",
-       "corner": "TR_I_Corner",
+       "window": "RT_But_I_Window",
+       "door": "RT_But_I_Door",
+       "corner": "RT_But_I_Corner",
        "stand": [
         {
          "pieces": [
-          "TR_I_Shelf_Pots",
-          "TR_I_Skin"
+          "TR_I_Shelf_Cloth",
+          "RT_But_I_Ledgers",
+          "RT_But_I_Glasses"
          ],
          "chance": 0.5
         }
@@ -15549,7 +15533,8 @@
         "hung": [
          {
           "pieces": [
-           "TR_I_Hung_Herbs",
+           "TR_I_Hung_Lamp",
+           "RT_But_I_Hung_Floats",
            "TR_I_Hung_Lamp"
           ],
           "chance": 0.55
@@ -15562,40 +15547,34 @@
          "long": 2.9,
          "wide": 1.7,
          "most": 2
-        },
-        {
-         "piece": "TR_I_G_Rug_Hide",
-         "long": 2.0,
-         "wide": 1.5,
-         "most": 3
         }
        ],
        "strewn": [
         {
          "pieces": [
-          "TR_I_G_Straw",
-          "TR_I_G_Mat",
-          "TR_I_G_Straw"
+          "TR_I_G_Mat"
          ],
-         "chance": 0.3
+         "chance": 0.2
         }
        ]
       },
       "Seat": {
        "face": [
-        "TR_I_Wall_A",
-        "TR_I_Wall_B"
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_B"
        ],
-       "window": "TR_I_Window",
-       "door": "TR_I_Door",
-       "corner": "TR_I_Corner",
+       "window": "RT_But_I_Window",
+       "door": "RT_But_I_Door",
+       "corner": "RT_But_I_Corner",
        "stand": [
         {
          "pieces": [
-          "TR_I_Skin",
-          "TR_I_Shelf_Cloth"
+          "RT_But_I_Chart",
+          "RT_But_I_Ledgers",
+          "RT_But_I_Glasses"
          ],
-         "chance": 0.3
+         "chance": 0.5
         }
        ],
        "hang": [
@@ -15624,9 +15603,9 @@
         "hung": [
          {
           "pieces": [
-           "TR_I_Hung_Herbs",
            "TR_I_Hung_Lamp",
-           "TR_I_Hung_Herbs"
+           "RT_But_I_Hung_Floats",
+           "TR_I_Hung_Lamp"
           ],
           "chance": 0.26
          }
@@ -15638,41 +15617,33 @@
          "long": 2.9,
          "wide": 1.7,
          "most": 2
-        },
-        {
-         "piece": "TR_I_G_Rug_Hide",
-         "long": 2.0,
-         "wide": 1.5,
-         "most": 3
         }
        ],
        "strewn": [
         {
          "pieces": [
-          "TR_I_G_Straw",
-          "TR_I_G_Mat",
-          "TR_I_G_Straw"
+          "TR_I_G_Mat"
          ],
-         "chance": 0.3
+         "chance": 0.2
         }
        ]
       },
       "Barracks": {
        "face": [
-        "TR_I_Wall_A",
-        "TR_I_Wall_A",
-        "TR_I_Wall_B"
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_A",
+        "RT_But_I_Wall_B"
        ],
-       "window": "TR_I_Window",
-       "door": "TR_I_Door",
-       "corner": "TR_I_Corner",
+       "window": "RT_But_I_Window",
+       "door": "RT_But_I_Door",
+       "corner": "RT_But_I_Corner",
        "stand": [
         {
          "pieces": [
           "TR_I_Shelf_Cloth",
-          "TR_I_Skin"
+          "RT_But_I_Chart"
          ],
-         "chance": 0.25
+         "chance": 0.3
         }
        ],
        "hang": [
@@ -15701,9 +15672,9 @@
         "hung": [
          {
           "pieces": [
-           "TR_I_Hung_Herbs",
            "TR_I_Hung_Lamp",
-           "TR_I_Hung_Herbs"
+           "RT_But_I_Hung_Floats",
+           "TR_I_Hung_Lamp"
           ],
           "chance": 0.26
          }
@@ -15715,22 +15686,14 @@
          "long": 2.9,
          "wide": 1.7,
          "most": 2
-        },
-        {
-         "piece": "TR_I_G_Rug_Hide",
-         "long": 2.0,
-         "wide": 1.5,
-         "most": 3
         }
        ],
        "strewn": [
         {
          "pieces": [
-          "TR_I_G_Straw",
-          "TR_I_G_Mat",
-          "TR_I_G_Straw"
+          "TR_I_G_Mat"
          ],
-         "chance": 0.3
+         "chance": 0.2
         }
        ]
       }

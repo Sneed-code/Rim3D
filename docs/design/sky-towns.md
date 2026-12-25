@@ -8,6 +8,8 @@ have bird nests", "buteos serp have buildings". So the two flying peoples with a
 | the Pantiles (`Pantiles`) | Serpentrix | make tiles, sleep warm | winding lane | limewash on a stone foot, a hem of glazed scales; roofs of glazed scales in a snake's diamonds; flat roofs with beds in the sun | coil tower | fire bowls, sun slabs, last year's skins hung out, kilns |
 | the Weather Office (`WeatherOffice`) | Buteos | write down the weather | avenue | split shingles in a buzzard's bars, steep roofs with turned-up ends | weather mast | windsocks, louvred screens, roof decks to come home on, kites |
 
+Inside, both have rooms of their own (`tools/towns/sky_inside.py`): charts, ledgers and weather glasses on cream boards; warm stone beds and shelves of test tiles over a foot of scales.
+
 About 75 plots each, 60 of them buildings, 60 people, like every full town ([faction-towns.md](faction-towns.md)); two or three towns a people, in the tropics where rock hangs. Relations are
 rolled per game, as for all peoples ([race-towns.md](race-towns.md)).
 

@@ -162,6 +162,9 @@ def build(path, scans, size, ground, plants, free, eye, collection, landings=(),
     wall = np.nonzero((np.abs(n[:, 2]) < 0.45) & (mid[:, 2] < -5))[0]
     pick = np.random.default_rng(seed).choice(wall, 520, p=area[wall] / area[wall].sum(), replace=False)
     for k in pick:
+        near = np.linalg.norm(mid - mid[k], axis=1) < 5.5
+        if (n[near] @ n[k]).min() < 0.45:
+            continue  # on a sharp edge a flat scan would stand off the rock like a shard
         me, (lo, hi) = r.choice(faces)
         out = Vector(n[k]).normalized()
         flat = Vector((out.x, out.y, 0)).normalized()
@@ -232,28 +235,18 @@ def build(path, scans, size, ground, plants, free, eye, collection, landings=(),
 
 
 def haze(scene, out, start=140.0, depth=1500.0, most=0.8, colour=(176, 200, 224)):
-    """Air between the eye and what is far, laid over the finished picture `out`: a second quick render says how far everything is."""
+    """Air between the eye and what is far, laid over the finished picture `out`: how far everything is comes from the same render (pip install OpenEXR)."""
+    import OpenEXR
     from PIL import Image
-    m = bpy.data.materials.new("far")
-    m.use_nodes = True
-    t = m.node_tree
-    t.nodes.clear()
-    cam, e, o = t.nodes.new("ShaderNodeCameraData"), t.nodes.new("ShaderNodeEmission"), t.nodes.new("ShaderNodeOutputMaterial")
-    r = t.nodes.new("ShaderNodeMapRange")
-    r.inputs[1].default_value, r.inputs[2].default_value = 0, 4000
-    t.links.new(cam.outputs["View Distance"], r.inputs[0])
-    t.links.new(r.outputs[0], e.inputs["Strength"])
-    t.links.new(e.outputs[0], o.inputs[0])
-    scene.view_layers[0].material_override = m
-    scene.cycles.samples, scene.cycles.use_denoising, scene.render.film_transparent = 4, False, True
-    scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "Raw", "None", 0
     s = scene.render.image_settings
-    s.file_format, s.color_mode, s.color_depth = "PNG", "RGBA", "8"
-    scene.render.filepath = out + ".far.png"
-    bpy.ops.render.render(write_still=True)
-    d = np.asarray(Image.open(out + ".far.png").convert("RGBA")).astype(np.float32)
-    os.remove(out + ".far.png")
-    metres, seen = d[..., 0] / 255 * 4000, d[..., 3:] / 255
-    f = (most * (1 - np.exp(-np.maximum(metres - start, 0) / depth)))[..., None] * seen
+    s.media_type = "MULTI_LAYER_IMAGE"
+    s.file_format, s.color_depth = "OPEN_EXR_MULTILAYER", "32"
+    bpy.data.images["Render Result"].save_render(out + ".far.exr", scene=scene)
+    with OpenEXR.File(out + ".far.exr", separate_channels=True) as f:
+        channels = f.parts[0].channels if len(f.parts) == 1 else {n: c for q in f.parts for n, c in q.channels.items()}
+        metres = np.asarray(next(c.pixels for n, c in channels.items() if "Depth" in n), np.float32)
+    os.remove(out + ".far.exr")
+    seen = metres < 1.0e6
+    f = (most * (1 - np.exp(-np.maximum(np.where(seen, metres, 0) - start, 0) / depth)))[..., None]
     pic = np.asarray(Image.open(out).convert("RGB")).astype(np.float32)
     Image.fromarray((pic * (1 - f) + np.array(colour, np.float32) * f).astype(np.uint8)).save(out, quality=92)

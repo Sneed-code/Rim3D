@@ -37,7 +37,7 @@ raid's budget one of them takes). `tactics` 0 just comes at you, 1 uses memory a
 | **The Party Line** (`PartyLine`), cultists | modern | always | from day 15 |
 | **The Red Ledger** (`RedLedger`), mercenaries | modern | always | from day 18; the most skilled |
 | **The Gorewired** (`Gorewired`), cyberpsychotic cannibals | modern | always | from day 22; cost 1.2 a head |
-| **The races' own peoples**: Third Shift, Ninth Dock, Stokehold, Ropewalk, Gamekeepers, Overland Post, Sixpenny Fair, Sluice Board | medieval to industrial | rolled per game, friend or enemy | [race-towns.md](race-towns.md) |
+| **The races' own peoples**: Third Shift, Ninth Dock, Stokehold, Ropewalk, Gamekeepers, Overland Post, Sixpenny Fair, Sluice Board, and in the air Pantiles and Weather Office ([sky-towns.md](sky-towns.md)) | medieval to industrial | rolled per game, friend or enemy | [race-towns.md](race-towns.md) |
 
 Factions that are at war from the start (not the last four) can be won over. `emerges`: the day **and** the raid points that must be reached, or `anyway` (three times
 the day) for a colony that stays small. Until then `beforeThen` stands in for them, in raids and in quests (`RaidSystem::foeNow`).

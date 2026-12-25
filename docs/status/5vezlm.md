@@ -22,5 +22,9 @@ Design: [race-towns.md](../design/race-towns.md).
   of its line never loaded goods for the way back (both `dprq3q`'s).
 - Existing worlds of the newest kind get the new places when they are made again from their seed: a save from an earlier cloud build could show new towns. Nothing of it was ever merged.
 
+- **Towns in the air** ([sky-towns.md](../design/sky-towns.md)), on `4b78f7`: the Pantiles (Serpentrix) and the Weather Office (Buteos) live on mountain islands with a flat top, about 100 m
+  up, 60 houses a full town, four landing places instead of a wall, gate and roads. One more kind of floating rock on the level the tops already have. 70 new pieces (`RT_Ser_*`, `RT_But_*`), 8 new things,
+  10 pawn kinds, 6 chores. No road and no railway stops there. Harpies keep their nests.
+
 **Before the PC test**: unpack `5vezlm/town-kit.tar.gz` (project files; replaces iytdq6's pack, same content plus these) into `Rim3D_Codex`, then codex-models and codex-art.
-Smokes: buildings, sites, load, trade_gift, hud. Debug scenes: `townthirdshift` and the seven others. Look at first: roofs and corners turned the right way, frame time in a whole town.
+Smokes: buildings, sites, load, trade_gift, hud. Debug scenes: `townthirdshift` and the nine others. Look at first: roofs and corners turned the right way, frame time in a whole town.

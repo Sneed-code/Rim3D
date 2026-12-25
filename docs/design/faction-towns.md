@@ -130,6 +130,8 @@ python3 tools/towns/preview.py t.json t.jpg --kit <out> --sheets <sheets> --scan
 
 Tests: `Tests/TownGenTests.cpp`. In the game: title, Debug, "Clan village", "Pirate den", "Concord garrison town".
 
+A town in the air has a mountain under it: `--island` in both tools ([sky-towns.md](sky-towns.md)).
+
 ## Not yet
 
 - Never compiled or seen in Unreal. Look at first: which way roofs and corners turn, and the frame time with a whole town in view.

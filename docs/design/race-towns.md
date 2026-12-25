@@ -44,6 +44,8 @@ One set of rules for all ([faction-towns.md](faction-towns.md)); a style is one 
 | Sixpenny Fair | rings | painted show boards in three colours, striped canvas | auction stand | living wagons, swing boats, flags and lamps |
 | Sluice Board | rings | rammed silt, flat roofs one can lie on | sluice basin | warm stone slabs, rice, water gauges |
 
+The Serpentrix and the Buteos live in the air: [sky-towns.md](sky-towns.md).
+
 Tests: `Tests/RaceTownTests.cpp`. In the game: title, Debug, one scene for each town.
 
 ## Not yet

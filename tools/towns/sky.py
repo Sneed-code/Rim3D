@@ -22,7 +22,10 @@ def scale(k, at, ways, w, h, thick, sheet, point=0.0, lo=-9.0, hi=9.0):
         t = math.pi * i / 6
         pts.append((-w / 2 * math.cos(t), h * (0.55 + 0.45 * math.sin(t) ** (1.0 + point))))
     pts += [(w / 2, h * 0.55), (w / 2, 0)]
-    out_ = [at + right * min(hi, max(lo, x)) + down * y + out * (thick * (0.4 + 0.9 * y / h)) for x, y in pts]
+    pts = [(min(hi, max(lo, x)), y) for x, y in pts]
+    # A tile cut at the piece's edge keeps the two ends of its cut, not the points between them.
+    pts = [p for i, p in enumerate(pts) if not (0 < i < len(pts) - 1 and p[0] in (lo, hi) and pts[i - 1][0] == p[0] == pts[i + 1][0])]
+    out_ = [at + right * x + down * y + out * (thick * (0.4 + 0.9 * y / h)) for x, y in pts]
     k.plate(out_, thick, sheet)
 
 
@@ -42,6 +45,8 @@ def scale_roof(k, x0, x1, y0, y1, rise, seed):
     e, w = 1 / 7, 0.2
     first, last = math.floor(y0 / e + 0.01), math.ceil(y1 / e - 0.01)
     for j in range(first, last):
+        if j * e + 0.05 >= y1:
+            break  # the row before reaches the edge already
         top = min(y1, (j + 1) * e + 0.05)
         off = 0.0 if j % 2 else 0.5
         for i in range(-1, 7):
@@ -126,6 +131,14 @@ def spiral(k, c, rad, turns, wide, y, sheet, way=1):
 
 @kit
 def RT_Ser_Wall():
+    def a(k):  # nothing on it but its years: a patch where the wash came off, three tiles pressed in to stop a crack, an iron tie
+        k.lump((0.2, -0.062, 0.86), (0.15, 0.018, 0.12), FIRED, 0.3, 11, 4)
+        k.lump((0.2, -0.066, 0.86), (0.11, 0.02, 0.085), CLAY, 0.3, 12, 4)
+        for i, sheet in enumerate((GLAZE_GREEN, GLAZE_BROWN, GLAZE_GREEN)):
+            scale(k, Vector((-0.27 + 0.055 * i, -0.083, 2.02 - 0.15 * i)), (Vector((1, 0, 0.12)).normalized(), Vector((0.12, 0, -1)).normalized(), Vector((0, -1, 0))), 0.12, 0.14, 0.012, sheet)
+        k.tube([(0.3 + 0.045 * math.sin(t * 0.7), -0.092, 2.12 + 0.028 * t) for t in range(-4, 5)], 0.011, IRON, 7, True)
+        k.bolt((0.3, -0.1, 2.12), (0, -1, 0), 0.02, IRON)
+
     def b(k):  # a coil in fired clay
         spiral(k, (0, 1.55), 0.34, 3.4, 0.032, -0.105, CLAY)
         k.disc((0, -0.12, 1.55), (0, 1, 0), 0.03, 0.03, GLAZE_GOLD, 14)
@@ -147,7 +160,7 @@ def RT_Ser_Wall():
                     scale(k, Vector((-0.2 + 0.2 * i, -0.115, 1.88 - 0.18 * j)), (Vector((1, 0, 0)), Vector((0, 0, -1)), Vector((0, -1, 0))), 0.15, 0.15, 0.012,
                           (GLAZE_GREEN, GLAZE_GOLD, GLAZE_BROWN, CLAY, FIRED, LIME)[(i * 2 + j) % 6])
                     k.bolt((-0.2 + 0.2 * i, -0.13, 1.86 - 0.18 * j), (0, -1, 0), 0.006, BRASS)
-    for i, (letter, extra) in enumerate((("A", None), ("B", b), ("C", c), ("D", d))):
+    for i, (letter, extra) in enumerate((("A", a), ("B", b), ("C", c), ("D", d))):
         lime_wall(f"RT_Ser_Wall_{letter}", i, extra)
     lime_wall("RT_Ser_Wall_W", 5, lambda k: slit(k, 0.78, 2.36, 0.2, 0.27), (-0.27, 0.27, 0.78, 2.36))
     k = K("RT_Ser_Fill", 1)  # the gable over the walls
@@ -204,11 +217,17 @@ def RT_Ser_Roof():
     def spine(k, rise, board):  # keeled tiles, each over the next, like a backbone
         for i in range(6):
             x = -0.5 + i / 6
-            up = 0.012 * (i % 2)
-            for s in (-1, 1):
-                q = [(x - 0.02, 0, 0.21 + up), (x + 0.172, 0, 0.165), (x + 0.172, s * 0.17, 0.06 - 0.17 * rise), (x - 0.02, s * 0.17, 0.08 - 0.17 * rise)]
-                k.plate(q[::s], 0.018, GLAZE_BROWN if i % 3 else GLAZE_GREEN)
-        k.tube([(-0.5, 0, 0.175), (0.5, 0, 0.175)], 0.03, GLAZE_BROWN, 8)
+            sheet = GLAZE_GOLD if i == 4 else GLAZE_BROWN if i % 3 else GLAZE_GREEN
+
+            def saddle(u, v, x=x, low=0.0):  # a keel along its middle, the foot lifted off the next one
+                q = u / 6 - 1
+                side = 0.19 * q + 0.02 * math.sin(math.pi * abs(q)) * (1 if q > 0 else -1)
+                return Vector((x - 0.015 + 0.192 * v / 3, side, 0.2 - 0.19 * rise * abs(q) ** 1.25 - 0.05 * abs(q) + 0.024 * (1 - v / 3) - low))
+            k.grid(lambda u, v, f=saddle: f(12 - u, v), 12, 3, sheet)
+            k.plate([saddle(u, 0) for u in range(0, 13, 2)] + [saddle(u, 0, low=0.016) for u in range(12, -1, -2)], 0.004, sheet)
+        for i in range(6):  # the keel: a row of low spines
+            x = -0.5 + (i + 0.5) / 6
+            k.pole((x - 0.04, 0, 0.2), (x + 0.045, 0, 0.255), 0.02, GLAZE_BROWN if i % 3 else GLAZE_GREEN, 8, 0.0, 0.45)
 
     def tail(k, rise, board):  # the ridge ends in a tail curled over itself
         pts = []
@@ -218,7 +237,7 @@ def RT_Ser_Roof():
             pts.append(((0.0), -0.02 - math.cos(a) * q * 1.0 - 0.02, 0.4 + math.sin(a) * q))
         k.tube([(0, 0.18, 0.17), (0, 0.06, 0.18)] + pts, 0.045, GLAZE_BROWN, 10, True)
         k.box((-0.07, -0.05, -0.3), (0.07, 0.04, 0.2), FIRED, 0.02)
-        k.turned((0, -0.04, 0.4), [(0.001, -0.05), (0.05, -0.02), (0.05, 0.02), (0.001, 0.05)], GLAZE_GOLD, 14)
+        k.lump((0, -0.04, 0.4), (0.055, 0.055, 0.055), GLAZE_GOLD, 0.02, 1, 3)
     roofset("Ser", 0.75, scale_roof, FIRED, 0.44, spine, tail, gable=lambda k, x0, x1, z0, z1: k.skin(x0, x1, z0, z1, 0.065, LIME, 8, 8, 0.012, 4))
 
 
@@ -232,7 +251,7 @@ def RT_Ser_Flat():
         S.block(k, (x0 + 0.006, y0 + 0.006, 0.05), (x1 - 0.006, y1 - 0.006, 0.1 + r.uniform(0, 0.008)), 0.01, 0.004, SLATE if i % 3 else STONE)
     k.done()
     k = K("RT_Ser_Parapet", 2)
-    k.box((-0.5, -0.075, -0.3), (0.5, 0.1, 0.36), LIME, 0)
+    k.box((-0.5, -0.08, -0.3), (0.5, 0.1, 0.36), LIME, 0)
     k.skin(-0.5, 0.5, -0.3, 0.36, 0.085, LIME, 8, 5, 0.01, 6)
     scale_band(k, -0.5, 0.5, 0.3, 1, -0.1, lambda i, j: skin_pattern(i, 1, 6, 4))
     for i in range(6):  # tiles lie across its top
@@ -291,9 +310,10 @@ def RT_Ser_Small():
     k = K("RT_Ser_Hang_Lamp")
     k.tube([(0, -0.02, 2.0), (0, -0.06, 2.09), (0, -0.2, 2.14), (0, -0.33, 2.1), (0, -0.36, 2.02), (0, -0.36, 1.96)], 0.014, IRON, 7, True)
     k.turned((0, -0.36, 1.62), [(0.03, 0), (0.1, 0.05), (0.13, 0.14), (0.09, 0.25), (0.04, 0.31), (0.05, 0.33), (0.02, 0.36)], GLAZE_GOLD, 18)
-    for i in range(8):
-        a = TAU * i / 8
-        k.box((math.cos(a) * 0.125 - 0.012 - 0.0, -0.36 + math.sin(a) * 0.125 - 0.012, 1.7), (math.cos(a) * 0.125 + 0.012, -0.36 + math.sin(a) * 0.125 + 0.012, 1.8), FIRE, 0.004)
+    for row, (z, q) in enumerate(((1.7, 0.119), (1.775, 0.128), (1.835, 0.107))):  # pierced all round, the light comes out in spots
+        for i in range(9):
+            a = TAU * (i + 0.5 * (row % 2)) / 9
+            k.disc((math.cos(a) * q, -0.36 + math.sin(a) * q, z), (math.cos(a), math.sin(a), 0), 0.013 - 0.002 * row, 0.006, FIRE, 10)
     k.done()
     k = K("RT_Ser_Foot_Tiles")  # spares, stacked on edge
     for j in range(2):

@@ -55,4 +55,4 @@ foot a sixth of a second after the first, while the knees give a little and come
 
 ## Not yet
 
-What they are good and bad at, towns or raids of their own, and names for their peoples.
+What they are good and bad at. Their people is the Pantiles, on mountain islands in the air ([sky-towns.md](sky-towns.md)).

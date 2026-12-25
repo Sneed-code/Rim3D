@@ -617,6 +617,7 @@ def main():
     import races_more  # noqa: F401
     import trades  # noqa: F401
     import sky  # noqa: F401
+    import sky_inside  # noqa: F401
     import feast  # noqa: F401
     want = ARGS[2:]
     for name, f in MADE.items():

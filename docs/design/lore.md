@@ -75,6 +75,8 @@ powers and leaves room for our own spells and rituals later.
   The **Third Shift** still mines at night and waits for somebody to relieve it. The **Ninth Dock** loads and breaks ships and has not seen one since. The **Stokehold** keeps the
   first fire going and lends nobody a light. The **Ropewalk** makes rope and sleeps above it. The **Gamekeepers** guard the deer of a landlord who died in his bath. The **Overland
   Post** will deliver a letter to an address that burnt down, and wait there for a signature. The **Sixpenny Fair** sells you a thing twice. The **Sluice Board** votes before it opens a gate.
+  Two of them can fly and live on rock that hangs in the air ([sky-towns.md](sky-towns.md)): the **Pantiles** make roof tiles and say the ground is where the broken ones go, the
+  **Weather Office** writes the weather down three times a day for a head office that stopped answering.
 - **Survivors.** Others who came down here with nothing. They want to be left alone.
 - **The Vigil.** A secret order inside the Concord. It hunts whatever the Sleepers have touched, people included, and takes
   them to the **Still House**. Most of the Concord has never heard of it. The main story ([story.md](story.md)) is about

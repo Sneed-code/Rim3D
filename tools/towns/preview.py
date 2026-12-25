@@ -708,6 +708,8 @@ SC.render.image_settings.file_format = "JPEG"
 SC.render.image_settings.quality = 92
 SC.render.filepath = os.path.abspath(A.out)
 print("objects", len(bpy.data.objects), flush=True)
+if A.island:
+    SC.view_layers[0].use_pass_z = True
 bpy.ops.render.render(write_still=True)
 if A.island:
     island.haze(SC, os.path.abspath(A.out))
