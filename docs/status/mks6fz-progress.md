@@ -20,3 +20,13 @@ On top of `mks6fz-empire`, never inside it. Its PR comes after empire's, when th
 - **Changed while merging:** the wreck of the Long Mercy lies on the place the start map keeps for the ship (`holds` on the area); shots at
   somebody up a power pole go up there; a torn wire lies on the floor under its end; poles never need plastic.
 - **Smokes:** quests, trade_gift, wires, oil, power, flymode, devtravel, screens, profile, hud, load, parkour, horizon, orders, jump, saves, devevents, railway, gunrange, melee. `flymode` and devtravel's two fast travel phases are new.
+
+## The gate before its PC slot, 12-25 (`tools/pack_gate.py`; lessons: project memory pr-lessons.md)
+
+- Test older than the rule: 34 changed defs are named by tests. Looked at: the Concord never turns hostile now, `landers` still passes (its lander fires all the
+  same); tanks start full, so the aircraft tests fly; story chapter 1 has 3 steps and chapter 2 has 1, as `quests` wants; no test times a reload.
+- Scene that can't work: the sim halves of `landers`, `devevents`, `wires`, `oil`, `quests` and `railway` ran in the cloud on this pack's data. **Found and
+  fixed:** `devevents` would have failed, its wood left no clear ground for a lander. `flymode` has no sim half; its limits leave wide room at 8 fps.
+- Pointers freed while in use, bones' axes, easing by the frame, clock checks, ragdolls, absolute paths: the script finds nothing new in this pack.
+- Models in other units, unlit models: no new animals in this pack. Rows off the map: no test's list grew.
+- Art steps: the pictures `wire-art` reads and the models of `astra-guns` are on `assets/pc_files.txt`. Blender steps stop on a crash now.
