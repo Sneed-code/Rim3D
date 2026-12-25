@@ -22,6 +22,11 @@ Branch on top of `claude/project-thread-mks6fz-bodies` (49b91b59); no PR until t
   Serpentrix head. Fixed: a broken wing never mended once all other wounds had closed; severed kin heads were hollow (now cut with their neck).
   Two CTest runs fail: `simrun_visit` ("the caravan never came home"; the same hash with this pass's sim change taken out) and `townplan_sound` (two PartyLine
   size 3 towns have no room for a machine shop; this pass touches no town code).
+- **Fifth pass** (2026-12-25, sneed: "angled with a gap and doesn't rest on the ground ... mouth should be open ... with tongue"): the gap in the picture was a pose set by
+  hand, but the game had faults of its own: kin heads and big or slim builds were measured as a plain human, a wolf's fur and whiskers would have held its head up, the torn end wasn't
+  counted. All loose parts now lie on their real skin, on slopes too; jaw, tongue and ears hang and swing by one rule ([loose-things.md](../design/loose-things.md), "What hangs").
+  `gore` smoke (headoff) now fails on a shut jaw or a missing tongue and notes a head more than 2 cm above bare ground. **Look at:** a human, wolf-kin, Serpentrix and a real
+  animal's head up close: jaw, tongue, ears; a head on a slope; ten heads at once (frame rate).
 - **Checked:** pictures drawn in Blender with the game's own shader code and cut maths; `uecheck`, defs and tool tests. **Never compiled in Unreal.**
 - **Needs on the PC:** art steps `stumps-fit` (needs `assets/raw/kin`), makehuman-bodies, makehuman-garments, kin-art, harpy-art, blood-art; run them
   with the bodies group's own art run. Smokes: `gore`, `flight`, `clothes`.

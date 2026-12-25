@@ -35,7 +35,7 @@ struct Quat {
 COLONY_API V3 turn(const Quat& q, const V3& v);
 COLONY_API V3 unturn(const Quat& q, const V3& v);
 
-inline constexpr int kMaxCorners = 32;
+inline constexpr int kMaxCorners = 40;
 
 // A thing's shape: the hull of its model, about its centre of mass.
 struct Shape {
@@ -65,6 +65,7 @@ struct Stuff {
     float friction = 0.6f;
     float bounce = 0.2f;
     float rolls = 1.5f;       // how fast rolling dies out on the ground, per second
+    float grips = 0.0f;       // the slope (rise over run) a round one lies still on: soft things flatten under their own weight
     float density = 700.0f;   // kg per cubic metre of its hull, for a thing nobody weighed
     float squash = 0.0f;      // how far it gives at a 3 m/s landing, share of its size; 0: hard
     float wobbleHz = 6.0f;
@@ -83,6 +84,22 @@ struct JointKind {
     Way way = Way::Ball;
     float bend = 0.6f;   // radians: a hinge from straight, a ball to every side of how it hangs
     float twist = 0.3f;  // to either side, about its own length
+};
+
+// What hangs limp on a thing and is too light to move it: a jaw, a tongue, an ear (LooseRules.json, `hangs`). Found, as joints
+// are, by the words in the names of the shapes (or bones) that move it.
+struct HangKind {
+    struct Way {
+        std::vector<std::string> words;
+        float low = 0.0f, high = 1.0f;  // how far its shape goes
+        float rest = 0.0f;              // where dead flesh leaves it when nothing pulls
+        float hold = 2.0f;              // how stiffly it is held there: swings a second
+        float fade = 4.0f;              // how fast a swing dies, per second
+        float needs = 0.0f;             // how far what it rides on must stand open for it (a tongue between the teeth)
+    };
+    std::string name;
+    std::string on;                     // it rides on this one: a tongue on its jaw
+    std::vector<Way> ways;
 };
 
 struct Rules {
@@ -104,6 +121,7 @@ struct Rules {
     int jointedAwake = 120;     // ...and in the plainer way; more fly as one piece
     float sink = 0.2f;          // how deep a wheel sinks into flesh, share of what lies under it
     std::vector<JointKind> joints;
+    std::vector<HangKind> hangs;
 };
 COLONY_API Rules readRules(const DefDatabase& defs);
 
@@ -183,6 +201,41 @@ struct Pose {
     V3 flop;
 };
 
+// Something that hangs limp on a thing. It is moved by shapes of the model (or by bones, which come to the same): the rule needs
+// to know where its tip is and which way each of them takes the tip, and nothing else about it. How far each is on is what
+// gravity, the thing's own movement, the ground and its hold make of it.
+struct Hang {
+    struct Way {
+        V3 moves;              // where the tip goes when the shape is fully on, metres, the model's own frame
+        HangKind::Way kind;
+    };
+    int part = 0;              // of a thing with joints: the part it hangs on
+    V3 tip;                    // as the model stands with none of its ways on
+    std::vector<Way> ways;
+    int on = -1;               // it rides on this one of the thing's hangs (an earlier one)...
+    V3 carried;                // ...whose first way, fully on, takes its tip along so far
+    std::vector<std::array<V3, 2>> edges;  // more of it than its tip that must stay out of the ground: where, and how far its first way takes it
+};
+// One shape of a model that can be put on by degrees: its name and what it does to the point it moves most.
+struct ShapeMove {
+    std::string name;
+    V3 tip;
+    V3 moves;
+    int part = 0;
+    std::vector<std::array<V3, 2>> skin;  // the points that go with it and how far each goes, or none: a jaw is wide
+};
+// A thing's hangs, found among its model's shapes by their names. `of`: for each shape which hang and which way of it it shows (as
+// many shapes may show one way: a face's and its muzzle's), hang -1: it is none.
+struct Hangs {
+    std::vector<Hang> hangs;
+    std::vector<std::array<int, 2>> of;
+};
+// Which hang of the rules, and which way of it, a shape's name says it is; {-1, 0}: none.
+COLONY_API std::array<int, 2> hangWay(const std::string& shape, const Rules& rules);
+COLONY_API Hangs readHangs(const std::vector<ShapeMove>& shapes, const Rules& rules);
+// How a jaw that is a bone opens: the axis it turns about at its hinge, from where its own skin is and the rest of the head's.
+COLONY_API V3 openingAxis(const V3& hinge, const V3& jawMiddle, const V3& headMiddle);
+
 enum class How : uint8_t { Rest, Arc, Plain, Full };
 
 using Id = uint32_t;  // 0: none
@@ -227,6 +280,10 @@ public:
     int parts(Id id) const;  // 1: a single piece
     // Where one of its parts has the model's own origin: the bones of that part are where the model had them, moved so.
     bool partPose(Id id, int part, Pose& out) const;
+    // What hangs limp on it from now on. It never moves the thing itself.
+    void hang(Id id, std::vector<Hang> hangs);
+    // How far one of its ways is on now; false: it has no such.
+    bool hung(Id id, size_t which, size_t way, float& on) const;
     void remove(Id id);
     bool has(Id id) const { return find(id) != nullptr; }
     void clear();
@@ -300,6 +357,7 @@ private:
     void stepArc(Body& body, float seconds);
     void settle(Body& body);
     void soften(Body& body, float seconds) const;
+    void swing(Body& body, float seconds) const;
     void strike(Body& body, float speed, const V3& where, const V3& out) const;
 
     Rules rules_;

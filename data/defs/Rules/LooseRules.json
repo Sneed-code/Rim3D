@@ -7,8 +7,8 @@
       "metal": { "friction": 0.48, "bounce": 0.16, "rolls": 1.2, "density": 2600 },
       "stone": { "friction": 0.70, "bounce": 0.12, "rolls": 2.0, "density": 2300 },
       "glass": { "friction": 0.42, "bounce": 0.12, "rolls": 1.4, "density": 2500 },
-      "flesh": { "friction": 0.75, "bounce": 0.07, "rolls": 2.6, "density": 1000, "squash": 0.075, "wobbleHz": 7.5, "wobbleFade": 6.5, "flop": 0.32 },
-      "cloth": { "friction": 0.80, "bounce": 0.02, "rolls": 5.0, "density": 200, "squash": 0.12, "wobbleHz": 4.5, "wobbleFade": 9.0, "flop": 0.45 }
+      "flesh": { "friction": 0.75, "bounce": 0.07, "rolls": 2.6, "grips": 0.35, "density": 1000, "squash": 0.075, "wobbleHz": 7.5, "wobbleFade": 6.5, "flop": 0.32 },
+      "cloth": { "friction": 0.80, "bounce": 0.02, "rolls": 5.0, "grips": 0.6, "density": 200, "squash": 0.12, "wobbleHz": 4.5, "wobbleFade": 9.0, "flop": 0.45 }
     },
     "fullAwake": 24, "maxAwake": 64, "maxThings": 900,
     "fullMetres": 14, "nearMetres": 45, "maxSpeed": 14,
@@ -33,6 +33,14 @@
       { "words": ["wing", "feather"], "bend": 60, "twist": 30 },
       { "words": ["ear", "ears", "trunk", "antenna", "tentacle", "strap", "hair"], "bend": 45, "twist": 15 },
       { "words": ["piston", "strut", "ram"], "bend": 8, "twist": 4 }
+    ],
+    "hangs": [
+      { "name": "jaw", "ways": [ { "words": ["jawopen"], "low": 0.55, "high": 0.92, "rest": 0.68, "hold": 2.6, "fade": 5 } ] },
+      { "name": "tongue", "on": "jaw", "ways": [
+        { "words": ["tonguehang"], "low": 0.3, "high": 1, "rest": 0.6, "hold": 1.7, "fade": 4, "needs": 0.6 },
+        { "words": ["tongueside"], "low": -1, "high": 1, "hold": 3, "fade": 3.5 } ] },
+      { "name": "ear", "ways": [ { "words": ["earbackl"], "low": -0.5, "high": 1, "rest": 0.35, "hold": 3, "fade": 5 } ] },
+      { "name": "other ear", "ways": [ { "words": ["earbackr"], "low": -0.5, "high": 1, "rest": 0.35, "hold": 3, "fade": 5 } ] }
     ]
   }
 ]

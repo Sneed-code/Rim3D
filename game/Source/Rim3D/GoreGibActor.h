@@ -7,6 +7,7 @@
 #include "ColonySim/Loose.h"
 
 #include "GoreRag.h"
+#include "GoreSlack.h"
 
 #include "GoreGibActor.generated.h"
 
@@ -34,6 +35,9 @@ public:
 	/** The clothes left on it hang, flutter and settle by themselves until they lie still (GoreRag.h). */
 	void SetRag(TUniquePtr<FGoreRag> InRag) { Rag = MoveTemp(InRag); }
 	bool HasRag() const { return Rag.IsValid(); }
+	/** Its jaw, tongue and ears hang limp (GoreSlack.h). */
+	void SetSlack(TUniquePtr<FGoreSlack> InSlack);
+	bool HasSlack() const { return Slack.IsValid(); }
 	/** Thrown: a speed in cm/s and a spin in degrees a second. `InRadius`: how far its middle rests over the ground, cm.
 	 *  `bInSplat`: it leaves a splat of blood where it first lands. */
 	void Throw(const FVector& InVelocity, const FRotator& InSpin, float InRadius, bool bInSplat);
@@ -105,4 +109,5 @@ private:
 	float Kg = 0.0f;
 	uint32 LooseId = 0;
 	TUniquePtr<FGoreRag> Rag;
+	TUniquePtr<FGoreSlack> Slack;
 };

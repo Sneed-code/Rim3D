@@ -19,7 +19,7 @@ A new item needs nothing: its def says what it is made of, its shape is measured
 nothing of it is saved. An item the sim owns is on a leash (0.36 m, its own cell); its picture may roll, its place may not.
 Numbers: `data/defs/Rules/LooseRules.json` (friction, bounce, density and softness of seven kinds: flesh, metal, wood, stone, glass, cloth, hard).
 
-- **Shape**: at most 32 corners of the hull round the drawn model, with volume and middle of weight. Weight comes from the def, else volume times density.
+- **Shape**: at most 40 corners of the hull round the drawn model, with volume and middle of weight. Weight comes from the def, else volume times density.
 - **Rest**: from the heavy side the shape picks, not the way it was drawn. The last of a roll eases onto that face, so nothing stops on an edge.
 - **Soft**: flesh and cloth squash and wobble for about half a second. Wood and metal don't.
 - **Pushers**: feet, wheels and car bodies, swings. They give what their weight and force allow: a walker moves a head, not an anvil.
@@ -40,6 +40,21 @@ An arm is not a stick. A piece cut from a skeleton is several solid parts held a
   and move as one stiff piece. At rest a jointed piece costs nothing.
 - **Whole bodies**: dead or downed people, carcasses and machine wrecks lie on Unreal's own physics bodies, which ignore vehicles. When a
   vehicle comes near, `TakeLimp` takes the body as it lies, and gives it back after 1.5 s of rest. It stays within 1.6 m of where the sim has it.
+
+## What hangs (sneed, 2026-12-25: "doesn't rest on the ground ... their mouth should be open ... with tongue")
+A loose head's jaw, tongue and ears are pendulums on the part that carries them. The same rule moves all three, on every race and animal.
+- **Found by name**, not by race: `hangs` in `LooseRules.json` (jaw, tonguehang, tongueside, earbackl, earbackr). A new race or animal needs nothing when its
+  face shapes or bones use these words; another word goes in that list. A head whose model has no tongue of its own gets one from `GoreTongue.h`, fitted to its
+  own lower jaw.
+- **Each way** swings between `low` and `high`, rests at `rest` under its own weight (the lower side wins), `hold` is how stiff it is, `fade` how soon it stops.
+  A dead jaw never shuts (low .55). `needs`: the tongue only comes out of an open mouth.
+- **The ground stops them**: tip and edges. What hangs doesn't carry the head. All of it is still at the latest 3 s after the head lies, and then costs nothing.
+- **Animals** without face shapes: the head chunk's own jaw and ear bones fold (`GoreSlack.h`, `MachineWreckFlaps`).
+- **What counts as solid**: the skin with its shapes on, for the kin and body build it really has, and the torn cut end. Fur and whiskers don't count, or a wolf's head
+  stands on its whiskers.
+- **How close**: a hull starts with 14 corners by direction, then takes the points that still stick out most, up to 40. Within 3 mm for limbs, 7 mm for heads
+  (it was 29), about 2.5 ms once per head on the cloud machine.
+- **`grips`**: soft things flatten under their own weight, so a round head lies still on a slope of 0.35 instead of rolling to the bottom.
 
 ## Wheels
 
@@ -67,7 +82,7 @@ skeleton), `TakeLimp` (a whole body), `GetPartMove` (where one part is). The oth
 `tools/loose/`: `film_sim.cpp` runs this very code over a script, `film.py` draws it in Blender. The man and the truck are stand-ins.
 It is worth running after a change to the rule: it found that feet and wheels ignored flat things, which no test had.
 `film_limp.py` does the same for joints and wheels: an arm, a leg and a pig thrown, kicked and driven over. The pig is "Pig" by bokadigimon
-(Sketchfab, CC BY 4.0), used in the film only. Command lines are at the top of both files.
+(Sketchfab, CC BY 4.0), used in the film only. `film_slack.py` drops heads and an arm cut from the pawns' own bodies, with what hangs on them. Command lines are at the top of both files.
 
 ## Where it falls short
 

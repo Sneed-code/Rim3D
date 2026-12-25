@@ -1,6 +1,7 @@
 #include "ColonySim/Loose.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <memory>
@@ -239,6 +240,85 @@ Limbs readLimbs(const std::vector<Bone>& bones, const Rules& rules, int most) {
         limbs.parts.push_back(std::move(part));
     }
     return limbs;
+}
+
+std::array<int, 2> hangWay(const std::string& shape, const Rules& rules) {
+    const std::string all = limbName(shape).all;
+    for (size_t k = 0; k < rules.hangs.size(); ++k) {
+        for (size_t w = 0; w < rules.hangs[k].ways.size(); ++w) {
+            for (const std::string& word : rules.hangs[k].ways[w].words) {
+                if (all.find(word) != std::string::npos) return {static_cast<int>(k), static_cast<int>(w)};
+            }
+        }
+    }
+    return {-1, 0};
+}
+
+Hangs readHangs(const std::vector<ShapeMove>& shapes, const Rules& rules) {
+    Hangs found;
+    found.of.assign(shapes.size(), {-1, 0});
+    std::vector<int> number(rules.hangs.size(), -1);
+    std::vector<std::array<int, 2>> named;
+    for (const ShapeMove& shape : shapes) named.push_back(hangWay(shape.name, rules));
+    for (size_t k = 0; k < rules.hangs.size(); ++k) {
+        const HangKind& kind = rules.hangs[k];
+        Hang hang;
+        std::vector<std::array<int, 2>> mine;  // the shape, and its way
+        float farthest = 0.0f;
+        const ShapeMove* biggest = nullptr;
+        for (size_t w = 0; w < kind.ways.size(); ++w) {
+            Hang::Way way;
+            way.kind = kind.ways[w];
+            bool any = false;
+            for (size_t i = 0; i < shapes.size(); ++i) {
+                const float far = limbLong(shapes[i].moves);
+                if (named[i][0] != static_cast<int>(k) || named[i][1] != static_cast<int>(w) || far < 1e-4f) continue;
+                // Shapes that show one way together add up; its tip is what the biggest of them moves most.
+                way.moves = {way.moves.x + shapes[i].moves.x, way.moves.y + shapes[i].moves.y, way.moves.z + shapes[i].moves.z};
+                if (far > farthest) {
+                    farthest = far;
+                    hang.tip = shapes[i].tip;
+                    hang.part = shapes[i].part;
+                    biggest = &shapes[i];
+                }
+                mine.push_back({static_cast<int>(i), static_cast<int>(hang.ways.size())});
+                any = true;
+            }
+            if (any) hang.ways.push_back(std::move(way));
+        }
+        if (hang.ways.empty()) continue;
+        if (biggest != nullptr && !biggest->skin.empty()) {
+            // Its outermost points every way round.
+            for (int x = -1; x <= 1; ++x) {
+                for (int y = -1; y <= 1; ++y) {
+                    for (int z = -1; z <= 1; ++z) {
+                        const std::array<V3, 2>* out = nullptr;
+                        float most = -1e9f;
+                        for (const auto& p : biggest->skin) {
+                            const float far = p[0].x * static_cast<float>(x) + p[0].y * static_cast<float>(y) + p[0].z * static_cast<float>(z);
+                            if (far > most && limbLong(p[1]) > 0.5f * farthest) {
+                                most = far;
+                                out = &p;
+                            }
+                        }
+                        if (out != nullptr && (x != 0 || y != 0 || z != 0)) hang.edges.push_back(*out);
+                    }
+                }
+            }
+        }
+        for (size_t o = 0; o < k; ++o) {
+            if (!kind.on.empty() && rules.hangs[o].name == kind.on) hang.on = number[o];
+        }
+        if (hang.on >= 0) hang.carried = found.hangs[static_cast<size_t>(hang.on)].ways[0].moves;
+        number[k] = static_cast<int>(found.hangs.size());
+        for (const auto& m : mine) found.of[static_cast<size_t>(m[0])] = {number[k], m[1]};
+        found.hangs.push_back(std::move(hang));
+    }
+    return found;
+}
+
+V3 openingAxis(const V3& hinge, const V3& jawMiddle, const V3& headMiddle) {
+    return limbUnit(limbCross(limbLess(headMiddle, hinge), limbLess(jawMiddle, hinge)), {0.0f, 1.0f, 0.0f});
 }
 
 }  // namespace colony::loose

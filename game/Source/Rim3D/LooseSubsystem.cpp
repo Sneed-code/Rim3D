@@ -358,7 +358,7 @@ std::shared_ptr<const colony::loose::Shape> ULooseSubsystem::MeasureActor(const 
 	Thing.GetComponents(Drawn);
 	for (const UPrimitiveComponent* Part : Drawn)
 	{
-		if (!Part || !Part->IsVisible())
+		if (!Part || !Part->IsVisible() || Part->ComponentHasTag(HangsTag))
 		{
 			continue;
 		}
@@ -507,6 +507,22 @@ bool ULooseSubsystem::GetPartMove(uint32 Id, int32 Part, FTransform& Out) const
 	}
 	Out = Out.GetRelativeTransform(First);
 	return true;
+}
+
+const FName ULooseSubsystem::HangsTag(TEXT("LooseHangs"));
+
+void ULooseSubsystem::Hang(uint32 Id, const colony::loose::Hangs& What)
+{
+	if (Rule && !What.hangs.empty())
+	{
+		Rule->hang(Id, What.hangs);
+	}
+}
+
+float ULooseSubsystem::GetHung(uint32 Id, const std::array<int, 2>& Of, float Without) const
+{
+	float On = Without;
+	return Rule && Of[0] >= 0 && Rule->hung(Id, static_cast<size_t>(Of[0]), static_cast<size_t>(Of[1]), On) ? On : Without;
 }
 
 bool ULooseSubsystem::TakeLimp(USkeletalMeshComponent* Mesh, colony::loose::Kind Kind, float Kg, const FVector2D& Home)
