@@ -6,6 +6,8 @@ Serpentrix have a snake's voice of their own from eight new hiss recordings. Onl
 
 Since then also `Strain` and `Relief` for the egg laying (women of the harpies, Serpentrix and lizard-kin); the egg-laying branch plays them.
 
+2026-12-25: egg-laying sounds remade from women only (sneed: too masculine), and the women's grunts, moans and last breaths that came from men too.
+
 First on top of `mks6fz-more` (which holds the first round). Built in the cloud, **no PR until the line is clear, never compiled in Unreal**.
 
 - sneed liked the first set but heard abrupt endings and a tinny, robotic tone: all sounds made anew, with a check that turns such sounds down.

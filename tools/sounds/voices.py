@@ -48,7 +48,7 @@ CUE = {"Hurt": {"label": "grunts at a hit", "volume": 0.75, "range": 80, "near":
        "Strain": {"label": "presses as if lifting something heavy", "volume": 0.6, "range": 40, "near": 1.5, "priority": 1},
        "Relief": {"label": "breathes out, relieved", "volume": 0.5, "range": 25, "near": 1.5, "priority": 1}}
 ANIMAL = {"Attack": "Effort", "Strong": "Effort", "Vicious": "Anger", "Block": "Hurt", "Plead": "Fear", "Last": "Downed", "Strain": "Effort", "Relief": "Downed"}  # what the animal does meanwhile
-QUIET_ANIMAL = {"Attack": 0.7, "Block": 0.7, "Plead": 0.2, "Last": 0.2, "Strain": 0.35, "Relief": 0.2}  # how much of the animal is left: begging is the person's
+QUIET_ANIMAL = {"Attack": 0.7, "Block": 0.7, "Plead": 0.2, "Last": 0.2, "Strain": 0.2, "Relief": 0.12}  # how much of the animal is left: begging is the person's
 HZ = {"F": 480, "M": 240}
 GUESS = {"Idle": ({"label": "the Guess, to itself", "volume": 0.55, "range": 45, "near": 2.5, "priority": 1}, 5, 5.0, -19.0),
          "Hurt": ({"label": "the Guess is hit", "volume": 0.8, "range": 90, "near": 3, "priority": 1}, 5, 0.9, -13.0),
@@ -101,13 +101,14 @@ def stretch(x, factor):
 
 def read(raw, takes, take):
     """One take: mono, its rumble gone, starting on the sound and running on until it has died away by itself.
-    A take of `parts` is several of them on one breath (in, hold, let go), each `gain` dB louder than the usual."""
+    A take of `parts` is several of them on one breath (in, hold, let go), each `gain` dB louder than the usual
+    and played `higher` times faster."""
     if "parts" in take:
         out, lap = np.zeros(0), RATE // 25
         for part in take["parts"]:
             y = read(raw, takes, part)
-            y = stretch(y, 0.8) if part.get("sex") == "male" else y
-            y = y[:int((part["seconds"] * (0.8 if part.get("sex") == "male" else 1.0) + 0.12) * RATE)].copy()
+            y = stretch(y, 1 / part.get("higher", 1.0))
+            y = y[:int((part["seconds"] / part.get("higher", 1.0) + 0.12) * RATE)].copy()
             y[-lap * 2:] *= np.linspace(1, 0, lap * 2) ** 2
             y = y * 10 ** (part.get("gain", 0.0) / 20) * 0.2 / np.sqrt(np.mean(y ** 2) + 1e-12)
             y[:lap // 2] *= np.linspace(0, 1, lap // 2)
@@ -384,7 +385,9 @@ def make_cry(raw, takes, rule, race, sex, kind, take, number, animal, again=0):
     if sex == "F":  # the women of a deep-voiced race go down less far, so they still sound like women
         throat, pitch = [v if v == lift else 1 + (v - 1) * rule["womenShare"] for v, lift in ((throat, min(throat, 1.0)), (pitch, max(pitch, 1.0)))]
     # Pitch and throat move together, by speed alone: shifting them apart is what makes a voice sound like a machine's.
-    slower = float(np.sqrt(throat / pitch)) * (0.8 if take.get("sex") == "male" and sex == "F" else 1.0)
+    slower = float(np.sqrt(throat / pitch))
+    if kind in EGGS:  # a woman's strain in a deeper throat is taken for a man's (sneed, 2026-12-25)
+        slower = min(slower, 1.0)
     x = stretch(x, slower * (1 + rng.uniform(-0.03, 0.03)))
     if rule["breath"]:
         x = airy(x, rule["breath"] * 0.7, rng)
@@ -395,7 +398,7 @@ def make_cry(raw, takes, rule, race, sex, kind, take, number, animal, again=0):
     if animal is not None:
         a = stretch(read(raw, takes, animal), 1 / (rule["animal"]["pitch"] * (1.06 if sex == "F" else 0.96)))
         how, loud_ = rule["animal"], rule["animal"]["gain"] * QUIET_ANIMAL.get(kind, 1.0)
-        if how.get("fused"):
+        if how.get("fused") and kind not in EGGS:  # fused, the animal's rasp and colour make a man of her
             brief = {"Attack": 0.5, "Block": 0.5, "Hurt": 0.5, "Plead": 0.0, "Strain": 0.0, "Relief": 0.3}.get(kind, 1.0)
             x = fuse(x, a, loud_, how.get("own", 0.2), how.get("lead", 0.0) * brief, how.get("tail", 0.0) * brief)
         else:

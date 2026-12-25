@@ -65,7 +65,10 @@ checked with a sound classifier for laughter, a sexual tone and robots.
 
 `Strain` (a breath in, a held push, letting go; 3 takes, about 2.4 s) and `Relief` (one long breath out, 3) exist for the women of a voice
 with `eggs`: harpies (all four voices), Serpentrix, lizard-kin. Heavy work and then relief, nothing else: checked against a sexual tone.
-A `Strain` is put together from `parts` in `assets/sound_voices.json`. The egg-laying work plays them.
+They must sound clearly like a woman (sneed, 2026-12-25: the first ones "sounds like a guy doing it almost"; they were a man's lifting grunts,
+played faster). So they are never slowed down for a big throat, and the animal only lies quietly under them instead of being fused in.
+**Women's cries are made from women's recordings only**, for every kind and race; `tools/tests/test_voices.py` checks it.
+A part may be played a little `higher`. A `Strain` is put together from `parts` in `assets/sound_voices.json`. The egg-laying work plays them.
 
 ## What the game does (`Sound.cpp`, `SoundSubsystem.cpp`)
 
