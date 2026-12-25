@@ -148,7 +148,7 @@ class PrLineTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(backlog.fastLane(7), fast)
 
-    def runOne(self, ci, fast=False, missing=()):
+    def runOne(self, ci, fast=False, missing=(), smokes=()):
         """one() up to the compile, with GitHub's checks in state `ci`; returns (what happened, the PR's entry)."""
         seen = []
         gh = dict(state="open", head=dict(ref="b", sha="abc"))
@@ -169,7 +169,8 @@ class PrLineTest(unittest.TestCase):
 
         fakes = dict(warmCfg=lambda _q: dict(repo="r", game=str(self.home / "game")), Warm=Warm,
                      ghJson=lambda *_a: gh, ciState=lambda *_a: ci, noChecks=lambda *_a: False,
-                     git=lambda *_a, **_kw: types.SimpleNamespace(returncode=0), gitOut=lambda *_a: "base",
+                     git=lambda *_a, **_kw: types.SimpleNamespace(returncode=0, stdout=""), gitOut=lambda *_a: "base",
+                     ptBadSmokes=lambda specs, _hub: [x for x in specs if x == "sites"],
                      errorLines=lambda _l: [], mergePr=lambda *_a, **_kw: seen.append("merge") or (False, "red"))
         old = backlog.prtest
         self.addCleanup(setattr, backlog, "prtest", old)
@@ -182,7 +183,7 @@ class PrLineTest(unittest.TestCase):
         env = {k: os.environ.get(k) for k in ("TMP", "TEMP")}
         self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
                                  for k, v in env.items()])
-        backlog.writeTodo([dict(pr=1, status="running")])
+        backlog.writeTodo([dict(pr=1, status="running", smokes=list(smokes))])
         with redirect_stdout(io.StringIO()):
             backlog.one(1)
         return seen, backlog.readTodo()[0]
@@ -191,11 +192,13 @@ class PrLineTest(unittest.TestCase):
              "LogSmoke: Display: Phase 1/3 'a'\nLogEngine: Ignoring very large delta of 3.1 seconds in calls\n"
              "LogEngine: Ignoring very large delta of 31.5 seconds in calls\n")
 
-    def finishWith(self, specs, results, entry=None, ulog="", free=20.0, programs=()):
-        """finish() with made-up smokes: results = {name: [(passed, log text), ...]}. Returns (order run, end, entry)."""
+    def finishWith(self, specs, results, entry=None, ulog="", free=20.0, programs=(), touched=None, moved=False, **kw):
+        """finish() with made-up smokes: results = {name: [(passed, log text), ...]}, what the fix touched (None: everything).
+        Returns (order run, end, entry); self.told = the comments sent while the test went on."""
         ran, copy, end = [], self.home / "copy", []
         logs = copy / "game" / "Saved" / "Logs"
-        logs.mkdir(parents=True)
+        logs.mkdir(parents=True, exist_ok=True)
+        self.told, self.failed = [], {}
         warm = types.SimpleNamespace(w=copy, changed=lambda *_a: [])
 
         def smoke(spec, _tag):
@@ -212,16 +215,20 @@ class PrLineTest(unittest.TestCase):
         self.addCleanup(lambda: (setattr(backlog, "prtest", old[0]), setattr(backlog, "pcqueue", old[1])))
         backlog.prtest = types.SimpleNamespace(ptSmokeMap=lambda _p: {}, ptSmokesFor=lambda *_a: [],
                                                ptSmokeName=lambda s: s.split()[0], ciState=lambda *_a: "green",
-                                               freeRamGb=lambda: free)
+                                               freeRamGb=lambda: free, gitOut=lambda *_a: "new",
+                                               ghJson=lambda *_a: dict(head=dict(sha="other" if moved else "abc")),
+                                               git=lambda *_a, **_kw: types.SimpleNamespace(returncode=0, stdout="x\n"))
         backlog.pcqueue = types.SimpleNamespace(pcqSnapshot=lambda: {i: (0, 0, 0, 0, n) for i, n in enumerate(programs)})
-        for k, v in dict(waitDay=lambda *_a: None, waitQueue=lambda *_a: None,
+        for k, v in dict(waitDay=lambda *_a: None, waitQueue=lambda *_a: None, touchedSmokes=lambda *_a: touched,
+                         earlyComment=lambda _pr, _cfg, _sha, note, *_a: self.told.append(note),
                          mergeAndUpdate=lambda *a: end.append(("pass", a[-1]))).items():
             self.addCleanup(setattr, backlog, k, getattr(backlog, k))
             setattr(backlog, k, v)
         e = dict(pr=1, status="running", smokes=specs, **(entry or {}))
         backlog.writeTodo([e])
         with redirect_stdout(io.StringIO()):
-            backlog.finish(1, e, "pr1", {}, copy, warm, "b", "abc", "base", lambda note, **_kw: end.append(("fail", note)))
+            backlog.finish(1, e, "pr1", dict(repo="r"), copy, warm, "b", "abc", "base",
+                           lambda note, **extra: (self.failed.update(extra), end.append(("fail", note))), **kw)
         return ran, end[0], backlog.readTodo()[0]
 
     def test_a_smoke_the_pc_froze_in_runs_once_more(self):
@@ -232,28 +239,111 @@ class PrLineTest(unittest.TestCase):
 
     def test_failing_twice_in_frozen_runs_is_a_fail(self):
         ran, end, _ = self.finishWith(["a"], {"a": [(False, "x"), (False, "x")]}, ulog=self.FROZE)
-        self.assertEqual((ran, end), (["a", "a"], ("fail", "smoke failed: a")))
+        self.assertEqual((ran, end), (["a", "a"], ("fail", "smoke failed: a (every time)")))
 
     def test_a_fail_without_a_freeze_and_a_crash_stay_fails(self):
-        ran, end, _ = self.finishWith(["a", "b"], {"a": [(False, "blow missed")]})
-        self.assertEqual((ran, end), (["a", "b"], ("fail", "smoke failed: a")))
+        """The second run only says how it fails; passing it changes nothing."""
+        ran, end, _ = self.finishWith(["a", "b"], {"a": [(False, "blow missed"), (True, "")]})
+        self.assertEqual((ran, end), (["a", "a", "b"], ("fail", "smoke failed: a (sometimes)")))
+        self.assertEqual(Path(self.failed["logs"]["a"]).read_text(), "blow missed")  # the log of the fail, not of the pass
 
     def test_a_crash_in_a_frozen_run_is_a_fail(self):
-        ran, end, _ = self.finishWith(["a"], {"a": [(False, "CRASH: access violation")]}, ulog=self.FROZE)
-        self.assertEqual((ran, end), (["a"], ("fail", "smoke failed: a")))
+        ran, end, _ = self.finishWith(["a"], {"a": [(False, "CRASH: access violation"), (True, "")]}, ulog=self.FROZE)
+        self.assertEqual((ran, end), (["a", "a"], ("fail", "smoke failed: a (sometimes)")))
 
     def test_too_little_memory_runs_once_more(self):
         ran, end, _ = self.finishWith(["a"], {"a": [(False, "x"), (True, "")]}, free=1.0)
         self.assertEqual((ran, end[0]), (["a", "a"], "pass"))  # and doesn't wait: none of the programs is ours
 
     def test_what_failed_last_time_runs_first(self):
-        last = dict(failedSmokes=["c"])
+        last = dict(failedSmokes=["c"], failKinds={"c": "every time"})
         ran, end, e = self.finishWith(["a", "b", "c"], {}, last)
         self.assertEqual((ran, end[0], e["failedSmokes"]), (["c", "a", "b"], "pass", []))
 
-    def test_failing_again_skips_the_rest(self):
-        ran, end, _ = self.finishWith(["a", "b", "c", "d"], {"d": [(False, "x")]}, dict(failedSmokes=["c", "d"]))
-        self.assertEqual((ran, end), (["c", "d"], ("fail", "smoke failed: d")))
+    def test_a_round_goes_to_its_end_and_tells_the_first_fail_at_once(self):
+        """Failing again used to end the round: the next fault showed only a round later."""
+        bad = {"d": [(False, "x"), (False, "x")], "b": [(False, "y"), (False, "y")]}
+        ran, end, _ = self.finishWith(["a", "b", "c", "d", "e", "f"], bad, dict(failedSmokes=["d"]))
+        self.assertEqual((ran, end), (["d", "d", "a", "b", "b", "c", "e", "f"], ("fail", "smoke failed: d (every time), b (every time)")))
+        self.assertEqual((self.told, self.failed["kinds"]), (["smoke failed: d (every time)"], {"d": "every time", "b": "every time"}))
+
+    def test_no_early_word_when_the_test_is_nearly_done(self):
+        self.finishWith(["a", "b"], {"a": [(False, "x"), (False, "x")]})
+        self.assertEqual(self.told, [])
+
+    PASSED = {n: dict(head="old", spec=n) for n in ("load", "a", "b", "c")}
+
+    def test_passes_the_fix_does_not_touch_are_kept(self):
+        last = dict(failedSmokes=["c"], failKinds={"c": "every time"}, passes=self.PASSED)
+        ran, end, e = self.finishWith(["load", "a", "b", "c", "d"], {}, last, touched={"b"})
+        self.assertEqual(ran, ["c", "load", "b", "d"])  # d never ran before; load and what failed always run
+        self.assertEqual(end, ("pass", "c, load, b, d, a; passes kept from the last test: a"))
+        self.assertEqual((e["passes"]["a"]["head"], e["passes"]["b"]["head"]), ("old", "new"))
+
+    def test_a_change_that_may_touch_anything_runs_everything(self):
+        ran, _, _ = self.finishWith(["load", "a", "b"], {}, dict(passes=self.PASSED), touched=None)
+        self.assertEqual(sorted(ran), ["a", "b", "load"])
+
+    def test_a_smoke_with_other_options_runs_again(self):
+        ran, _, _ = self.finishWith(["a -X", "b"], {}, dict(passes=self.PASSED), touched=set())
+        self.assertEqual(ran, ["a"])
+
+    def test_a_pass_is_kept_at_once_and_a_fail_never(self):
+        _, _, e = self.finishWith(["a", "b"], {"b": [(False, "x"), (True, "")]})
+        self.assertEqual(e["passes"], {"a": dict(head="new", spec="a")})
+
+    def test_a_fail_stands_when_the_pc_goes_off_in_the_middle(self):
+        """The fail came before the shutdown; the test goes on the next morning with the same commit."""
+        _, _, e = self.finishWith(["a", "b"], {"a": [(False, "x"), (True, "")]})
+        self.assertEqual(e["roundFails"]["abc"]["a"][0], "sometimes")
+        ran, end, _ = self.finishWith(["a", "b", "c"], {}, dict(roundFails=e["roundFails"], passes=e["passes"]), touched=set())
+        self.assertEqual((ran, end), (["c"], ("fail", "smoke failed: a (sometimes)")))
+        ran, end, _ = self.finishWith(["a"], {}, dict(roundFails={"an older commit": e["roundFails"]["abc"]}))
+        self.assertEqual((ran, end[0]), (["a"], "pass"))
+
+    def test_a_fault_that_comes_and_goes_must_pass_three_times(self):
+        ran, end, _ = self.finishWith(["a"], {"a": [(True, "")] * 3}, dict(failedSmokes=["a"], failKinds={"a": "sometimes"}))
+        self.assertEqual((ran, end[0]), (["a"] * 3, "pass"))
+        ran, end, _ = self.finishWith(["a"], {"a": [(True, ""), (False, "x"), (False, "x")]}, dict(failedSmokes=["a"]))
+        self.assertEqual((ran, end), (["a"] * 3, ("fail", "smoke failed: a (sometimes)")))
+
+    def test_after_a_failed_art_step_the_smokes_still_tell(self):
+        ran, end, e = self.finishWith(["a", "b"], {"b": [(False, "x"), (False, "x")]}, badArt=True)
+        self.assertEqual((ran, end, e.get("passes")), (["a", "b", "b"], ("fail", "smoke failed: b (every time)"), None))
+        ran, end, _ = self.finishWith(["a", "b"], {}, badArt=True, moved=True)
+        self.assertEqual((ran, end), ([], ("fail", "no smoke failed")))  # its fix was pushed: on to the new test
+
+    def test_what_a_change_touches(self):
+        game = self.home / "copy" / "game" / "Source" / "Rim3D"
+        game.mkdir(parents=True)
+        files = {"SmokeTest.cpp": 'if (TestName == TEXT("load"))\n{\n Load();\n}\nelse if (TestName == TEXT("mechs"))\n{\n Mechs();\n}\n'
+                                  'else if (TestName == TEXT("riding"))\n{\n Riding();\n}\nvoid USmokeTestSubsystem::Load()',
+                 "SmokeTestMechs.cpp": '#include "AnimalActor.h"\nvoid USmokeTestSubsystem::Mechs()',
+                 "SmokeTestRiding.cpp": '#include "RideDraw.h"\nvoid USmokeTestSubsystem::Riding()', "RideDraw.h": '#include "AnimalActor.h"',
+                 "AnimalActor.h": "", "AnimalActor.cpp": "", "Lonely.h": "", "Shared.h": "", "RideDraw.cpp": "",
+                 **{f"User{n}.cpp": '#include "Shared.h"' for n in range(40)}}
+        for name, text in files.items():
+            (game / name).write_text(text)
+        smap = dict(rules=[dict(paths=["game/Source/*"], smokes=["load"]), dict(paths=["*Animal*"], smokes=["animals -X"])])
+
+        def touched(*names):
+            return backlog.touchedSmokes(names, self.home / "copy", smap)
+        src = "game/Source/Rim3D/"
+        self.assertEqual(touched("docs/a.md", "tools/tests/x.py", "assets/pc_files.txt"), set())
+        self.assertEqual(touched(src + "AnimalActor.cpp"), {"mechs", "riding", "animals"})
+        self.assertEqual(touched(src + "RideDraw.cpp", "docs/a.md"), {"riding"})
+        self.assertEqual(touched(src + "SmokeTestMechs.cpp"), {"mechs"})
+        for f in (src + "SmokeTest.cpp", src + "SmokeTestHelp.cpp", src + "Lonely.h", src + "Shared.h", src + "AnimalActorParts.cpp",
+                  "game/Plugins/ColonySim/Source/ColonySim/Private/Sim.cpp", "game/Source/Rim3DEditor/AnimalArt.cpp", "data/defs/a.json",
+                  "tools/art_steps.json", "tools/smoke.ps1", "assets/x.json"):
+            self.assertIsNone(touched(src + "AnimalActor.cpp", f), f)
+
+    def test_passes_of_an_older_version_come_from_its_log(self):
+        (self.home / "logs" / "pr1.log").write_text(
+            "PR 1 b 11111111 in C:\\x\n10:00:00 smoke a: pass\nPR 1 b 22222222 in C:\\x\n10:00:00 smoke b: pass\n"
+            "10:00:00 smoke c: FAIL (exit 1)\n10:00:00 smoke d: FAIL (exit 1)\n10:00:00 smoke d: pass\nsmoke d: memory free 9 GB\n")
+        self.assertEqual(backlog.passesFromLog(1, "2222222233", "h"), {"b": dict(head="h"), "d": dict(head="h")})
+        self.assertEqual((backlog.passesFromLog(1, "33333333", "h"), backlog.passesFromLog(2, "2222222233", "h")), ({}, {}))
 
     def test_never_passed_smokes_run_before_proven_ones(self):
         backlog.EVENTS.write_text("PR 5 MERGED (passed with load, a, c; ran twice: b (the PC froze for 9 s))\n")
@@ -338,6 +428,12 @@ class PrLineTest(unittest.TestCase):
     def test_compiles_while_github_checks_run(self):
         self.assertEqual(self.runOne("pending")[0], ["compile", "comment"])
 
+    def test_an_older_prtest_without_the_name_check_does_no_harm(self):
+        old = backlog.prtest
+        self.addCleanup(setattr, backlog, "prtest", old)
+        backlog.prtest = types.SimpleNamespace()
+        self.assertEqual(backlog.badSmokes(["sites"], "abc"), [])
+
     def test_missing_files_stop_a_pr_before_anything_is_built(self):
         seen, e = self.runOne("green", missing=["MISSING: assets/raw/kin/a.fbx: not there (from kin_pack.zip)"])
         self.assertEqual((seen, e["status"], e["failedSha"]), (["comment"], "failed", "abc"))
@@ -362,6 +458,10 @@ class PrLineTest(unittest.TestCase):
         self.assertEqual(backlog.missingFiles("abc", "b", self.home, "pr1"), ["MISSING: x: not there (from p)"])
         files.pop("tools/pack_files.py")
         self.assertEqual(backlog.missingFiles("abc", "b", self.home, "pr1"), [])
+
+    def test_a_wrong_smoke_name_fails_before_the_compile(self):
+        seen, e = self.runOne("green", smokes=["sites"])
+        self.assertEqual((seen, e["status"]), (["comment"], "failed"))
 
     def test_a_red_github_check_fails_the_pr_without_a_compile(self):
         seen, e = self.runOne("red")
