@@ -211,7 +211,7 @@ bool Farming::sunLampLit(size_t cellIndex) const {
         return false;
     }
     for (const LightSource& source : lights_->sources()) {
-        if (source.cell.level != c.level) {
+        if (source.cell.level != c.level || source.building == kNoEntity) {
             continue;
         }
         const Def& def = defs_.get(things_->registry().get<Thing>(source.building).def);

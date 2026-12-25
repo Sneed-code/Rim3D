@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Doors.h"
+#include "ColonySim/Grid.h"
 #include "ColonySim/Entity.h"
 
 #include <entt/entity/fwd.hpp>
@@ -39,8 +40,20 @@ public:
     void setSpeedFactor(std::function<float(Entity)> factor) { speedFactor_ = std::move(factor); }
     // Rain, snow and the rest slow a pawn under the open sky (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
-    // How many times faster a door opens than a plain one (an autodoor with power: 4); 1 if none set.
-    void setDoorSpeed(std::function<int(Entity)> speed) { doorSpeed_ = std::move(speed); }
+    // How a door moves now (Doors.h DoorDrive); a plain door if none set.
+    void setDoorDrive(std::function<DoorDrive(Entity)> drive) { doorDrive_ = std::move(drive); }
+    // How far a pawn's body reaches round its middle, metres (a door never shuts on one); kPawnRadius if none set.
+    void setDoorBody(std::function<float(Entity)> radius) { doorBody_ = std::move(radius); }
+    // Whether something lies in a cell that a door can't shut on (an item); nothing if none set.
+    void setDoorLitter(std::function<bool(CellPos)> litter) { doorLitter_ = std::move(litter); }
+    // The vehicles standing or driving on the ground, in round parts (Doors.h DoorCraft); none if not set.
+    void setDoorCraft(std::function<void(std::vector<DoorCraft>&)> craft) { doorCraft_ = std::move(craft); }
+    // The doors of the row `door` is part of, itself included, in order along the row (Doors.h); at least itself.
+    std::vector<Entity> doorRow(const entt::registry& registry, const Map& map, Entity door) const;
+    // The first door of that row and how many it has, as of the last step (cheap: for the snapshot).
+    void doorRowOf(Entity door, Entity& first, int& count) const;
+    // Tells the whole row what to do (ThingMark::DoorAuto and the others).
+    void orderDoor(entt::registry& registry, const Map& map, Entity door, DoorOrder order);
     // Whether `door` opens ahead for `pawn` walking towards it (a powered autodoor and a friend, Doors.h); none if not set.
     void setDoorOpensAhead(std::function<bool(Entity door, Entity pawn)> ahead) { doorOpensAhead_ = std::move(ahead); }
     // How tall a pawn is, metres, which decides how deep water is for it (docs/design/water.md); 1.8 if none set.
@@ -65,6 +78,10 @@ private:
     void movePawns(entt::registry& registry, const Map& map);
     void requestDoor(Entity door) { doorRequests_.push_back(door); }
     void updateDoors(entt::registry& registry, Map& map);
+    void findDoorRows(const entt::registry& registry, const Map& map);
+    bool doorClear(const entt::registry& registry, const std::vector<Entity>& row) const;
+    float doorReach(Entity door) const;
+    void requestDoorsAlong(float x, float y, float dx, float dy, float far, int level, Entity pawn, const Map& map);
 
     struct Agent {
         Entity entity = kNoEntity;
@@ -92,7 +109,16 @@ private:
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> speedFactor_;
     const Weather* weather_ = nullptr;
-    std::function<int(Entity)> doorSpeed_;
+    std::function<DoorDrive(Entity)> doorDrive_;
+    std::function<float(Entity)> doorBody_;
+    std::function<bool(CellPos)> doorLitter_;
+    std::function<void(std::vector<DoorCraft>&)> doorCraft_;
+    std::vector<DoorCraft> craftNow_;
+    std::vector<std::vector<Entity>> doorRows_;            // every door is in one
+    std::vector<std::pair<Entity, uint32_t>> doorRowAt_;   // door -> its row, sorted by door
+    uint64_t doorRowsAt_ = 0;                              // Map::buildingChanges() the rows were found at
+    size_t doorCount_ = 0;
+    bool doorRowsFound_ = false;
     std::function<bool(Entity, Entity)> doorOpensAhead_;
     void requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map);
     std::function<float(Entity)> bodyHeight_;

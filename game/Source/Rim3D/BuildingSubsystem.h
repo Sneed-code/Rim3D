@@ -420,6 +420,11 @@ private:
 		float HingeYCm = 0.0f;
 		float HingeCm = 0.0f;
 		float TiltCm = 0.0f;
+		/** A leaf that goes up (a shutter): where its top edge is, and whether the storey over it hides it as it goes. */
+		bool bLift = false;
+		bool bRolls = false;
+		float TopCm = 0.0f;
+		colony::CellPos Cell;
 	};
 
 	/** A turning part (visual.rotor), for the animation. */

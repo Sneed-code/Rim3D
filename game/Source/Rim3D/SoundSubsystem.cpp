@@ -30,6 +30,7 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "WeaponDrawSubsystem.h"
+#include "WideDoor.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -2027,14 +2028,20 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 		const FVector Location = Source.SimToWorld(View.x, View.y, View.level) + FVector(0.0, 0.0, 100.0);
 		if (!Slots.Open.IsEmpty())
 		{
-			// A door opening from shut, and shutting again.
+			// A door opening from shut, and shutting again. A wide door is heard once, from its middle.
 			const uint32 Id = SoundEntityId(View.id);
 			Doors.Add(Id);
 			float& Was = DoorOpen.FindOrAdd(Id, View.doorOpen);
-			const FString* Cue = Was <= 0.05f && View.doorOpen > 0.05f ? &Slots.Open : (Was > 0.05f && View.doorOpen <= 0.05f ? &Slots.Close : nullptr);
-			if (Cue && !Cue->IsEmpty() && FVector::DistSquared(Location, Ears) < FMath::Square(4000.0f))
+			FVector From = Location;
+			if (View.doorCount > 1 && WideDoor::IsFirst(View) && Source.GetSim())
 			{
-				PlayCue(*Cue, Location);
+				const FVector2f Mid = WideDoor::Middle(View, WideDoor::RunsAlongY(Source.GetSim()->map(), Snap, View));
+				From = Source.SimToWorld(Mid.X, Mid.Y, View.level) + FVector(0.0, 0.0, 100.0);
+			}
+			const FString* Cue = !WideDoor::IsFirst(View) ? nullptr : Was <= 0.05f && View.doorOpen > 0.05f ? &Slots.Open : (Was > 0.05f && View.doorOpen <= 0.05f ? &Slots.Close : nullptr);
+			if (Cue && !Cue->IsEmpty() && FVector::DistSquared(From, Ears) < FMath::Square(4000.0f))
+			{
+				PlayCue(*Cue, From);
 			}
 			Was = View.doorOpen;
 		}

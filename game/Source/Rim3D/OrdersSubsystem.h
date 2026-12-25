@@ -212,6 +212,8 @@ public:
 	int32 ToggleDeconstruct(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	/** Takes back the plans and frames among them. Count of commands. */
 	int32 ToggleRepair(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+	/** Tells every selected door, each with its whole row, to stay open, stay shut or go by itself (doors.md). */
+	void OrderDoors(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things, colony::ThingMark Mark);
 	/** U on knocked-over buildings (docs/design/solids.md): a builder stands them up; again calls it off. */
 	int32 ToggleUpright(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	/** M on a selected building: the Build tool carries its ghost until a click picks the new place. */

@@ -10,6 +10,7 @@
 #include "ColonySim/CorpseStage.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
+#include "ColonySim/Doors.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/JobType.h"
@@ -270,6 +271,10 @@ struct ThingView {
     Rot4 moveRot = Rot4::North;
     // Doors: 0 closed to 1 open (it opens over about 0.75 real seconds while a pawn waits).
     float doorOpen = 0.0f;
+    // A wide door made of several doors side by side (Doors.h): its first door and how many there are; they all move as one.
+    Entity doorFirst = kNoEntity;
+    uint16_t doorCount = 1;
+    DoorOrder doorOrder = DoorOrder::Auto;  // what the player told it (ThingMark::DoorStayOpen...)
     WindowState window = WindowState::None;  // walls: a window with glass, or with the glass broken
     // Work buildings with bills (docs/design/bills.md): `billCount` bills from Snapshot::bills[firstBill].
     uint32_t firstBill = 0;

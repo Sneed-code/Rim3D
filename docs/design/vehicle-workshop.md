@@ -44,4 +44,5 @@ chunk and leaf FBXs (`keepOrigin`, shared material slots into `assets/raw/codex/
 
 `-SmokeTest=workshop` builds the kit at once on a flat map, takes pictures outside, inside (levels 0 and 1) and after two
 big blasts (the bay column and the south wall), and fails if a part will not go in, anything stands unsupported, or the
-blasts break nothing and bring nothing down.
+blasts break nothing and bring nothing down. Phase "shutter": the big roller door is told to stay open; it fails if its cells
+ever stand apart ([doors.md](doors.md)), or if the hall has no lamps or daylight of its own ([light.md](light.md)).

@@ -1419,8 +1419,9 @@ struct PrioritizeWorkCommand {
 // (thingNeedsHaulMark). Fails for anything else (a building, a living pawn, a chunk for Forbid). Upright (docs/design/solids.md)
 // sets or clears the order to stand a knocked-over building up again; fails for a building that is standing.
 // GlassRoofGable/Arch/Dome on a glass house wall or door (docs/design/glass-houses.md) gives that house's roof the shape;
-// fails for anything that isn't part of a glass house.
-enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome };
+// fails for anything that isn't part of a glass house. DoorAuto/DoorStayOpen/DoorStayShut tell a door, with every door
+// beside it in the same row (docs/design/doors.md), what to do; fails for anything that isn't the colony's own door.
+enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DoorAuto, DoorStayOpen, DoorStayShut };
 struct ThingMarkCommand {
     Entity thing = kNoEntity;
     ThingMark mark = ThingMark::Forbid;
