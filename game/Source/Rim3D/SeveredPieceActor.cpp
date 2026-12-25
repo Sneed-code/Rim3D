@@ -2404,8 +2404,9 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 			// the cut, never wider than the neck's own skin there, so it closes the neck and nothing shows past it. Not fitted
 			// to the measured skin edge either: at the neck's root it caught the shoulders' skin, and the cap's edge followed
 			// it out and down as a wide plate with fins hanging under it.
+			// (An animal's neck is far from round: its cap keeps to the narrow way across, or its torn edge stood off the sides.)
 			PieceDome = 0.0f;
-			PieceRadius = PieceSkin > 0.0f ? FMath::Clamp(PieceSkin * 0.95f, 0.55f * PieceRadiusTable, PieceRadiusTable) : 0.8f * PieceRadiusTable;
+			PieceRadius = PieceSkin > 0.0f ? FMath::Clamp(PieceSkin * (Kin.Kin > 0 ? 0.84f : 0.95f), 0.55f * PieceRadiusTable, PieceRadiusTable) : 0.8f * PieceRadiusTable;
 		}
 		UE_LOG(LogTemp, Log, TEXT("Severed piece 0x%x: bulges %.1f cm past the cut (cap radius %.1f cm)"), Bit, PieceDome, PieceRadius);
 		int32 Cuffs = 0;
