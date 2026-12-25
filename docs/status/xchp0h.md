@@ -22,7 +22,7 @@ didn't work." The METAHUMAN MESH box in the creator switched to another person's
   the mouth wide open; look at those four pictures and the `newgame_mhmesh_*` ones.
 - **PC needs:** art steps `creator-bodies` (38 to 55 min) and `makehuman-bodies` again, then smoke `newgame`. Until they
   have run, the box shows the older mesh without the other person's face.
-- **`creator-bodies` ran whole in the cloud** (2026-12-25, Blender 5.3.1, MPFB 2.0.18, exit 0): both bases, all 506
+- **`creator-bodies` ran whole in the cloud** (2026-12-25, Blender 5.3.1, MPFB 2.0.18, exit 0): both bases, all 501
   variant builds, the four FBX files and the 4K skins; the finished files opened again and looked at (rest, mouth open,
   smile, blink). Stand-ins for what only the PC has: sneed's two anatomy body meshes and pale skin, the engine's
   `f_med_nrw`/`m_med_nrw`, the faceunits01 pack, one short hair. So the head weld on the anatomy meshes themselves is
