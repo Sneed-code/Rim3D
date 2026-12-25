@@ -353,10 +353,10 @@ def draw(folder, frame, count):
 
 def setup(exposure):
     r = S.render
-    r.engine, S.cycles.samples, S.cycles.use_denoising, S.cycles.transparent_max_bounces = "CYCLES", A.samples, True, 12
-    S.cycles.use_adaptive_sampling, S.cycles.adaptive_threshold, S.cycles.max_bounces = True, 0.08, 3
+    r.engine, S.cycles.samples, S.cycles.use_denoising, S.cycles.transparent_max_bounces = "CYCLES", A.samples, True, 6
+    S.cycles.use_adaptive_sampling, S.cycles.adaptive_threshold, S.cycles.max_bounces = True, 0.08, 2
     S.cycles.caustics_reflective = S.cycles.caustics_refractive = False
-    r.use_simplify, S.cycles.texture_limit_render, r.use_persistent_data = True, "2048", True
+    r.use_simplify, S.cycles.texture_limit_render, r.use_persistent_data = True, "4096", True
     r.resolution_x, r.resolution_y = map(int, A.size.split("x"))
     S.view_settings.view_transform, S.view_settings.look, S.view_settings.exposure = "AgX", "AgX - Medium High Contrast", exposure
     r.image_settings.file_format, r.image_settings.quality = "JPEG", 92
@@ -579,7 +579,7 @@ SHOTS = {
     "ClatterBreak": clatter_break,
     "WidowFig": lambda: stands_up(CLEARING, [("Still", 1.0, 0), ("Roar", 2.2, 0), ("Run", 0.9, 4.5), ("Attack", 0.95, 0)], (0.7, -8.4, 1.6), 26, 2.3, "Amb_Tropical_Day"),
     "WidowFigBreak": lambda: falls(CLEARING, (3.6, -5.6, 1.6), 24, [(1.15, lambda n: n.startswith(("Bough", "Arm")), 0.8, 2.6, 1.6, 90, 0.07)], 2.9, 2.2, "Amb_Tropical_Day"),
-    "Tollgate": lambda: stands_up(TRACK, [("Still", 0.8, 0), ("Roar", 2.35, 0), ("Walk", 1.45, 1.6), ("Attack", 1.1, 0)], (0.35, -5.4, 1.6), 24, 1.9, "Amb_WindTrees"),
+    "Tollgate": lambda: stands_up(TRACK, [("Still", 0.8, 0), ("Roar", 2.35, 0), ("Walk", 1.45, 1.6), ("Attack", 1.1, 0)], (0.35, -6.3, 1.6), 24, 1.95, "Amb_WindTrees"),
     "TollgateBreak": lambda: falls(TRACK, (3.4, -5.9, 1.6), 24, [(0.95, lambda n: n.startswith(("Door", "Leaf", "Ring")), 0.6, 1.8, 1.2, 30, 0.06), (1.42, lambda n: True, 0.6, 2.4, 1.4, 120, 0.10)], 2.7, 1.9, "Amb_WindTrees"),
 }
 
