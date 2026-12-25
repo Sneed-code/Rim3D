@@ -1,0 +1,55 @@
+"""Every animal and every door of data/defs/Things has a model on an art list, and every model an animal names is on it too.
+
+PR 730's second test (2026-12-25): five town doors and an animal stood there undrawn. A def without a model is found here, a model file that
+isn't on the PC by tools/pack_files.py, a model that can't be made by the art step itself (tools/codex_prep.py stops)."""
+
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+# Drawn by the game's own code from a kit, not from a model of their own.
+DRAWN_BY_CODE = {"GlassDoor", "GlassDoubleDoor", "SS_DeckDoor", "IS_DeckDoor"}
+
+
+def load():
+    things = {}
+    for f in sorted((ROOT / "data/defs/Things").glob("*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for t in d if isinstance(d, list) else [d]:
+            things[t["defName"]] = t
+    return things
+
+
+def resolved(things, name, key):
+    while name in things:
+        if key in things[name]:
+            return things[name][key]
+        name = things[name].get("parent")
+    return None
+
+
+class ModelsNamedTest(unittest.TestCase):
+    def setUp(self):
+        self.things = load()
+        self.real = [n for n, t in self.things.items() if not t.get("abstract")]
+
+    def test_animals(self):
+        art = json.loads((ROOT / "assets/animal_art.json").read_text(encoding="utf-8"))
+        drawn = {d["def"]: d for d in art["defs"]}
+        animals = [n for n in self.real if resolved(self.things, n, "category") == "Pawn" and n != "Human"]
+        self.assertGreater(len(animals), 50)
+        self.assertEqual([n for n in animals if n not in drawn], [], "animals without a model in assets/animal_art.json")
+        have = set(art["models"]) | {i["model"] for i in art["imports"]}
+        self.assertEqual([m for d in drawn.values() for m in (d.get("model"), d.get("femaleModel")) if m and m not in have], [],
+                         "models that animals name and nothing imports")
+
+    def test_doors(self):
+        lists = "".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "assets").glob("*.json")))
+        doors = [n for n in self.real if resolved(self.things, n, "thingClass") == "Building_Door" and n not in DRAWN_BY_CODE]
+        self.assertGreater(len(doors), 10)
+        self.assertEqual([n for n in doors if f'"{n}"' not in lists], [], "doors without a model on an art list")
+
+
+if __name__ == "__main__":
+    unittest.main()

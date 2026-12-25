@@ -111,6 +111,7 @@ namespace
 	constexpr float WreckLimpSwingDeg = 75.0f;
 	constexpr float WreckLimpTwistDeg = 45.0f;
 	constexpr float WreckLegShare = 0.6f;              // bodies whose middle is under this share of its height are legs
+	constexpr float CarcassPartMaxSpeed = 900.0f;      // no part of a falling carcass goes faster than this (cm/s)
 	constexpr float CarcassFreezeAtLatest = 6.0f;      // a carcass still moving after this (s) is frozen as it lies
 	constexpr double TackSwitchCm[] = {900.0, 3500.0};  // a saddle in full, then with fewer triangles, then with very few
 	constexpr double TackReinsCm = 5000.0;             // reins are thinner than a pixel beyond this
@@ -2702,10 +2703,25 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 		return true;  // driven over: the rule for loose things has it
 	}
 	UpdateWreckRagdoll(Bridge, GameDelta);
-	// Fallen through the ground (the slab missed it): give up the ragdoll, it lies in its dead pose where the sim has it.
+	// Two parts that lie in each other when it goes limp are pushed apart hard; nothing in a falling body moves this fast.
+	for (FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsInstanceSimulatingPhysics())
+		{
+			const FVector Speed = Instance->GetUnrealWorldVelocity();
+			if (Speed.SizeSquared() > FMath::Square(CarcassPartMaxSpeed))
+			{
+				Instance->SetLinearVelocity(Speed.GetClampedToMaxSize(CarcassPartMaxSpeed), false);
+			}
+		}
+	}
+	// Fallen through the ground (the slab missed it), or a part thrown clear of it (a deer's went 76 m up, PR 730): give up the
+	// ragdoll, it lies in its dead pose where the sim has it.
 	const FBox Bones = GetCarcassBoneBox();
 	const double GroundZ = Bridge.SimToWorld(Now.x, Now.y, Now.level).Z;
-	if (Bones.IsValid && Bones.Max.Z < GroundZ - 30.0)
+	const double Whole = Body->GetSkeletalMeshAsset() ? Body->GetSkeletalMeshAsset()->GetBounds().SphereRadius * Body->GetComponentScale().GetAbsMax() : 0.0;
+	const bool bTornApart = Bones.IsValid && Whole > 1.0 && Bones.GetSize().GetMax() > FMath::Max(6.0 * Whole, 300.0);
+	if (Bones.IsValid && (Bones.Max.Z < GroundZ - 30.0 || bTornApart))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("CarcassFellThrough %s after %.1f s: %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckRagdollSeconds, *DescribeWreck());
 		StopCarcassRagdoll();

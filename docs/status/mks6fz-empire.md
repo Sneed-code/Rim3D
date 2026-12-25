@@ -22,7 +22,7 @@ Fifth round (12-23 evening): the district again (`dhl24z` 408d8a09c: the far cit
 compiled and linked in Unreal without errors; what came in since has not been compiled.
 
 - **New packs for the PC:** `sodt7p/town-kit.tar.gz` into `Rim3D_Codex`; `gv5x58/kit/` into `Rim3D_Codex\ConcordShuttle`; `epkn8q/kit/` into
-  `Rim3D_Codex\Starship`. New art steps `concord-shuttle-art`, `starship-art`. More smokes: `landers`, `starship`, `buildings`, `sites`.
+  `Rim3D_Codex\Starship`. New art steps `concord-shuttle-art`, `starship-art`. More smokes: `landers`, `starship`, `buildings`.
 - **Mech clusters** (`r1vdkm` 25712dd0) are in too: `r1vdkm/RemnantCluster.tar.gz` and `r1vdkm/RemnantMechs.tar` (third version) into `Rim3D_Codex`;
   smokes `clusters mechs`. Joined on purpose: flying machines and landed shuttles leave a sleeping cluster alone.
 - **Lamps** (`23sno8` 933514d9) are in too: `23sno8/RimLamp/` into `Rim3D_Codex\RimLamp`; art step `lamp-art` runs first. The packs with their own
@@ -36,7 +36,7 @@ compiled and linked in Unreal without errors; what came in since has not been co
   to `ImperialShip`. (3) `v4wpke/` models, suits, the new folder `micro/` and SHA256SUMS.txt to `_claude_concord`. (4) `g39irc/Mech_Tunneler` to `_claude_workers\Mech_Tunneler`.
 - **Art steps that are new or must run again:** `micro-surfaces`, `skin-rules`, `animal-wild-prep` (clip AttackGrab), `wet-look` (every material once).
 - `newgame` gets 600 s instead of 480: on 727 it ran out of time at its last step while the PC was busy, then passed in 408 s.
-- **More smokes:** `aboard`, `creator`, `newgame`. Compiled and linked in Unreal without errors on 12-24 (c47c7ca37); since then only main came in (PR 729).
+- **More smokes:** `aboard`, `newgame`. Compiled and linked in Unreal without errors on 12-24 (c47c7ca37); since then only main came in (PR 729).
 - The slave market is a second visit with the same settlement at range 0: code that looks for "a settlement on this map" must skip `range == 0`.
 - **Files for the PC first (first round, already there):** `bhmdtz/kit/imperial_ship_kit.tar.xz` (project files) unpacked to `Rim3D_Codex\ImperialShip`; the 38 downloads and
   the `pets` folder of `Desktop\Rim3D_animals_3` into `assets\raw\sketchfab\rim3d-animals-3` of the tested folder (details in `f103ru.md`).
@@ -47,7 +47,7 @@ compiled and linked in Unreal without errors; what came in since has not been co
   Janissaries (project files, about 1.8 GB): `v4wpke/models/concord` to `Rim3D_Codex\_claude_concord\models`, `v4wpke/suits` to
   `_claude_concord\suits`, `v4wpke/SHA256SUMS.txt` to `_claude_concord`; the robots' pack from `bases` too.
   New art steps: `concord-pack`, `concord-models`, `suit-art`, `concord-art`, `animal-body`, `animal-coat`, `animal-tack`, `district-art`, `animal-wild-prep`, `animal-pet-prep`, `imperial-art`; `animal-art` runs again.
-- **Smokes:** load, parkour, animals, imperial, hud, devtravel, screens, district, saves, profile, riding, aircraft, motion, melee, gunrange, jump, roads, suits, holsters.
+- **Smokes:** load, parkour, animals, imperial, hud, devtravel, screens, district, saves, profile, riding, aircraft, motion, melee, "gunrange -GunRangeScript", jump, roads, suits, holsters. (`sites` is no smoke; `creator`, `showcase` and `duel` are play modes that never end: `backlog.py add` refuses such names now.)
 - **Merged on purpose:** both events of tame animals coming in stay (farm animals from `eetunu`, stray dogs and cats from here); an animal
   going round an enemy, drinking or watching doesn't fall asleep; the AI-made sphynx cat stays out. Save section `animals` is version 4. Thalassa's tile
   is always the district, even when the town rules would give that settlement one of the town layouts; ruins still show as ruins.
@@ -73,3 +73,14 @@ then on for every test by `SmokeSwitches.json`. `bigbase` keeps real time: it me
 - animal-pet-prep and animal-art: the dogs' movements lie in `labrador_glb.zip`, which only `pet_rigs.json` names, so it was on no file list. It is on
   `assets/pc_files.txt` now, `pack_files.py` also looks for every raw file a step's JSON list names, and the step stops when its script does.
 - suit-art: a piece with no lamps (cloth, two torsos) has no glow picture. It gets a black one now instead of being refused.
+
+## Second PC test, 12-25: all art steps passed, 7 of 39 smokes failed
+
+- `riding`: the test took the rider over in the same phase that started the game, so the player's view took the horse and stopped it. A phase of its own now.
+- `sites`, `creator`, `gunrange`: wrong names on the list (see above).
+- `suits`: a small person's supporting hand didn't reach the weapon; it slides back along it now, just as far as needed.
+- `animals`: three rows stood off the map's edge; an elk's body part flew 76 m off, so a carcass part's speed has a limit and a burst one lies in its dead pose.
+- `buildings`: five town doors of only a leaf and a frame came out of Blender without a body. The step also stops now when a new model can't be made.
+- Found in the pictures and logs: the towns were plain grey (their surface pictures, `tools/towns/sheets.py`, had never been sent: `{codex}/TN_Textures`, there now),
+  a crash when the game closes after a fire, a black anteater (a model saved without lighting), cat ears and a tail on people without generated looks.
+- New checks: `control-at-start` in `check_lessons.py`, smoke names in `backlog.py` (version 10), surfaces a kit only names in `pack_files.py`, animals and doors without a model in `tools/tests/test_models_named.py`.

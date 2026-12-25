@@ -2223,7 +2223,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			}
 		}
 		// Still out of reach with the other hand on the same weapon: the second hand (the support hand) slides back along the weapon towards
-		// the other grip (a support hand further back on the fore-end), at most 15 cm.
+		// the other grip (a support hand further back on the fore-end), at most 20 cm.
 		{
 			const double MaxReach = (UpperLen + LowerLen) * Human.reachShare;
 			const double Over = FVector::Dist(UpperT.GetLocation(), Target.GetLocation()) - MaxReach;
@@ -2232,10 +2232,16 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			if (!Goal.bFixedGrip && Side == Order[1] && Over > 0.0 && Arms[Other].bValid && Goals[Other].Alpha > 0.0f && GoalInComponent(Goals[Other], OtherGoal))
 			{
 				const FVector Along = OtherGoal.GetLocation() - Target.GetLocation();
-				const double Slide = FMath::Min3(Over, 15.0, Along.Size() * 0.6);
+				const FVector Way = Along.GetSafeNormal();
+				// As far back as brings the grip onto the arm's reach, which is more than the shortfall where the arm crosses the weapon
+				// at a slant (a small body with a carbine stayed 4 cm short, PR 730); where no point of the weapon is in reach, the nearest.
+				const FVector Out = Target.GetLocation() - UpperT.GetLocation();
+				const double Toward = -FVector::DotProduct(Out, Way);
+				const double Root = Toward * Toward - (Out.SizeSquared() - MaxReach * MaxReach);
+				const double Slide = FMath::Min3(Root > 0.0 ? Toward - FMath::Sqrt(Root) : Toward, 20.0, FMath::Max(Along.Size() * 0.6, Along.Size() - 10.0));
 				if (Slide > 0.0)
 				{
-					Target.AddToTranslation(Along.GetSafeNormal() * Slide);
+					Target.AddToTranslation(Way * Slide);
 					GoalCS[Side] = Target;
 				}
 			}
