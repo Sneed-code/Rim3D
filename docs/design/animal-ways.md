@@ -9,7 +9,7 @@ Basics (feeding, sleep, leaving the map): [animal-life.md](animal-life.md). Figh
 
 | What | How | Keys |
 | --- | --- | --- |
-| Pace | Wild animals stroll at a walk (bigger ones step longer), trot only over long ways or when starving. They stand 5 to 30 real seconds between walks (it was one or two) and never stroll twice in a row. A meal takes 5 seconds, so the eating movement shows | `strollPace`, `trotBeyond`, `starvingBelow`, `idleMin`, `idleMax`, `eatSeconds` |
+| Pace | (Speeds, turning, room and herd shapes by size: `big-animals.md`, which wins.) Wild animals stroll at a walk (bigger ones step longer), trot only over long ways or when starving. They stand 5 to 30 real seconds between walks (it was one or two) and never stroll twice in a row. A meal takes 5 seconds, so the eating movement shows | `strollPace`, `trotBeyond`, `starvingBelow`, `idleMin`, `idleMax`, `eatSeconds` |
 | Drinking | About every 10 game hours the leader looks for a bank cell within 45 m (one breadth-first search, never wading), its herd follows, each faces the water and drinks | `drinkEvery`, `drinkSeconds`, `drinkRadius`, `drinkRetry` |
 | Rest | Day animals lie down round midday; fed predators most of the time | `restChance`, `restMin`, `restMax`, `restStartHour`, `restEndHour` |
 | Hours | `race.activity`: `Day` (default), `Night`, `Dusk` (up at dawn and dusk, asleep at noon and deep night) | `duskNightStart` ... `duskDayEnd` |

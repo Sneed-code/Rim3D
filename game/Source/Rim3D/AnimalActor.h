@@ -162,6 +162,8 @@ private:
 	/** The body's place under the actor: zero, or back by PoseCentre at the drawn scale. */
 	FVector BodyOffset(const FQuat& Facing) const;
 	float Yaw = 0.0f;
+	float YoungStride = 1.0f;  // times the speeds at which it trots and runs: below 1 for the young
+	float HeavyTurnRate = 0.0f;  // degrees a second a heavy animal is turning at
 	/** A flying machine's height above the ground now (cm), easing to its def's `flight.height`. */
 	float HoverCm = 0.0f;
 	bool bArmedSeen = false;

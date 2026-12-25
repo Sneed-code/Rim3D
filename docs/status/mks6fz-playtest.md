@@ -6,12 +6,12 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   full grown at once), `xchp0h` 4f702779 (the person's own face and skin on the MetaHuman mesh), `xwjtwz` 57a22234f (no
   more white tree trunks), `ufutwf` e6b984c84 (shutter doors as one piece, light in the premade buildings, plants out of floors), `7nctnj` cf52336e (build menu, roads crash, premade
   buildings lock onto a damaged one), `816wfz` b760149a (gunfire lights up the dark), `0q341w` 114817dad
-  (roofs that close, seeing every floor), `uqtem8` 747edf391 (shields sit right, clear back while carrying). Each has its own note here.
-- **Still to come:** big animals.
-- **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders fights levels buildings walls holes bigbase carry melee holsters`.
+  (roofs that close, seeing every floor), `uqtem8` 747edf391 (shields sit right, clear back while carrying), `rzvh15` a5b564cf
+  (big animals keep apart and move like big animals). Each has its own note here.
+- **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders fights levels buildings walls holes bigbase carry melee holsters animals riding`.
 - **`xwjtwz` fails any smoke with a map** where a plant or rock stands without its colour picture. Checked against the files on the PC, 12-25: every plant and tree material made
   by `placeholder-art` and `tree-art` has its picture under the name the check looks for. A line "plant drawn plain" goes to that thread.
-- **Art steps, long:** creator-bodies (38 to 55 minutes), makehuman-bodies, stuff-textures, surface-materials.
+- **Art steps, long:** creator-bodies (38 to 55 minutes), makehuman-bodies, stuff-textures, surface-materials; new: heavy-walk.
 - **Merging it into bodies and later packs:** `SmokeTestCreator.cpp` (`CreatorApply`) clashes: keep the pack's side, `MetaHumanHead` always 0.0f, `CreatorSkinMaterial` with
   two arguments, without the leftover `MetaHumanBody` line that uses `P.bMhMesh`. In `tools/art_steps.json` keep the pack's inputs of creator-bodies and add
   `tools/makehuman/mh_mouth.py`.
@@ -22,3 +22,5 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
 - No frame uses up more than half a second of any smoke's phase (as in progress).
 - **`uqtem8` in later packs:** only `WeaponDrawSubsystem.cpp` clashes: project files `uqtem8/join.py`. From `4b78f7` on (pack more) `Use.carrying` must also count `View.flying.arms` with a prey (its note has the line).
   The sim half of `carry`'s new kit (rifle and shield on the carrier) ran in the cloud.
+- **`rzvh15` in later packs:** its note says what moved; for `more` run project files `rzvh15/merge/resolve_more.py` in the middle of the merge. Changed here: `heavy-walk` no longer counts as failed when
+  neither walk can be made (it leaves a mark in its folder; its messages are warnings).

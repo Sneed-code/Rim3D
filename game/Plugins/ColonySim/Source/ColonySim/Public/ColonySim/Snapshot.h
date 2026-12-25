@@ -453,6 +453,7 @@ struct ThingView {
     // `animalMode` is the AnimalMode number (Flee to Seized are fights; GoToWater, Drink, Rest, Alert, Stalk after them).
     int animalTemper = 0;
     int animalMode = 0;
+    float turnPerStep = 0.0f;  // radians: a heavy animal turns no faster, and `facing` is the way its body points (docs/design/big-animals.md); 0 for the rest
     AnimalLook animalLook;  // its own size, build and colours (docs/design/animal-ways.md "Looks"); plain for other things
     // Animals and husbandry (docs/design/husbandry.md): marked to be tamed (wild) or slaughtered (tame), the animal zone it
     // stays in (0 none), and the tricks it has learned and that are wanted, a bit per Trainable (Obedience 1, Release 2,

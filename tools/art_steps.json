@@ -363,6 +363,14 @@
       "run": [{"commandlet": "AnimalBody", "args": ["-nullrhi"]}]
     },
     {
+      "name": "heavy-walk",
+      "what": "Make the elephant's and the rhinoceros' own slow, heavy walk from their skeletons (docs/design/big-animals.md)",
+      "inputs": ["game/Source/Rim3DEditor/HeavyWalkCommandlet.cpp", "game/Plugins/ColonySim/Source/ColonySim/Private/HeavyWalk.cpp", "assets/animal_art.json"],
+      "raw": ["game/Content/AfricanAnimalsPack/Elephant", "game/Content/AfricanAnimalsPack/Rhinoceros"],
+      "makes": ["game/Content/Rim3D/Generated/HeavyWalk"],
+      "run": [{"commandlet": "HeavyWalk", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "animal-coat", "cacheDirs": ["assets/raw/coat"],
       "what": "Clean the horse's coat, give it short hair and a new mane and tail (docs/design/animals.md)",
       "inputs": ["tools/animals/coat.py", "assets/animal_art.json"],

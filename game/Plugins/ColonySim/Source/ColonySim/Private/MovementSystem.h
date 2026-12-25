@@ -61,6 +61,24 @@ public:
     // A body lying on the ground that is solid to walk into (a machine's wreck: sneed 2026-12-07, "I can still walk inside
     // mech corpses"): its radius, metres; 0 for one that is stepped over (people, animals). None if not set.
     void setSolidBody(std::function<float(Entity)> radius) { solidBody_ = std::move(radius); }
+    // How far a big body reaches from its middle: `ahead` (and behind) and to the `side`, metres; both 0 for one that is
+    // person-sized (a person, a cat), which keeps the usual room. Two big ones never walk into each other, whichever way
+    // they face (docs/design/big-animals.md). `calm`: people who have no business with it walk round the whole of it.
+    struct BodySpan {
+        float ahead = 0.0f, side = 0.0f;
+        bool calm = false;
+    };
+    void setFootprint(std::function<BodySpan(Entity)> footprint) { footprint_ = std::move(footprint); }
+    // How a heavy body turns and gathers speed (docs/design/big-animals.md): at most `perStep` radians a step, walking the
+    // way it faces, and `gather` of its pace a step; 0 for one that turns at once and starts like a person.
+    struct BodyTurn {
+        float perStep = 0.0f, gather = 0.0f;
+    };
+    void setBodyTurn(std::function<BodyTurn(Entity)> turn) { bodyTurn_ = std::move(turn); }
+    // Whether `after` has business with the big `body` (hunts it, milks it, is hunted by it): it may come right up to it.
+    void setAfter(std::function<bool(Entity after, Entity body)> after) { after_ = std::move(after); }
+    // Whether this step turned the pawn's Posture itself, so nothing else may point it the way it moves.
+    bool turnedItself(Entity pawn) const;
     // A pawn on a mount goes at the mount's pace (Riding.h movePace: metres a step, 0 stays, below 0 on foot), and gathers
     // and loses speed no faster than `accel` metres a step, each step; none rides if not set.
     void setRiding(std::function<float(Entity)> pace, float accel) {
@@ -93,13 +111,26 @@ private:
         float newVx = 0.0f;
         float newVy = 0.0f;
         int bucket = 0;
+        BodySpan body;        // a big body's, else 0
+        float faceX = 1.0f;   // the way a big body faces
+        float faceY = 0.0f;
+        bool goes = false;    // on a walk, whose end is at goalX, goalY
+        float goalX = 0.0f;
+        float goalY = 0.0f;
         bool climbed = false;  // came to the end of stairs or a ladder this step: stands at `to`
         float toX = 0.0f;
         float toY = 0.0f;
         int toLevel = 0;
     };
 
+    static float bodyTowards(const Agent& a, float dx, float dy);
+    static float ovalGap(const Agent& a, const Agent& b, float& nx, float& ny);
+    float pairReach(const Agent& a, const Agent& b) const;
+    bool businessWith(const Agent& small, const Agent& big, float whole) const;
+
     std::vector<Agent> agents_;
+    std::vector<int> bigAgents_;     // indexes of those whose body reaches out of the buckets round a pawn
+    std::vector<Entity> turned_;     // in id order: pawns whose Posture this step turned
     std::vector<int> bucketHead_;  // first agent index in each bucket, or -1
     std::vector<int> nextInBucket_;
     uint64_t heldUp_ = 0;
@@ -123,6 +154,9 @@ private:
     void requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map);
     std::function<float(Entity)> bodyHeight_;
     std::function<float(Entity)> solidBody_;
+    std::function<BodySpan(Entity)> footprint_;
+    std::function<BodyTurn(Entity)> bodyTurn_;
+    std::function<bool(Entity, Entity)> after_;
     std::function<float(Entity)> ridePace_;
     float rideAccel_ = 0.02f;
     std::vector<Entity> doorRequests_;  // doors a pawn is in, waiting at or about to walk into this step
