@@ -7,7 +7,7 @@
       "narrowM": 1.30, "narrowAgainM": 1.55, "crowdM": 0.75,
       "backFlat": 0.80, "backFlattest": 0.55, "packedRise": 0.52, "packedAcross": 0.80,
       "lieAcross": 0.66, "lieLength": 0.62, "seatForwardM": 0.085,
-      "squash": 0.80, "tightElbow": 0.70, "packedElbow": 0.25, "packedThin": 0.50
+      "squash": 0.80, "tightElbow": 0.70, "packedElbow": 0.25, "packedThin": 0.50, "squatSwing": 0.40
     },
     "tails": {
       "thinM": 0.034, "thickM": 0.058, "furGives": 0.65,

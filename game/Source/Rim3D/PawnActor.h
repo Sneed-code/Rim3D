@@ -31,6 +31,7 @@
 class UAnimSequence;
 class USimPawnSubsystem;
 class USimSubsystem;
+class UInstancedStaticMeshComponent;
 class USkeletalMeshComponent;
 class UMeshComponent;
 class UStaticMeshComponent;
@@ -381,6 +382,8 @@ public:
 	float GetFlightWeight() const { return FlightBody; }
 	/** How much of the body the egg-laying pose has, 0 to 1 (docs/design/egg-laying.md). */
 	float GetEggWeight() const { return EggWeight; }
+	/** How high the bed she lays on carries her now (cm). */
+	float GetEggLift() const { return EggLiftCm; }
 	/** How much it hangs from its glider now (0 to 1), and whether that has its model and its moving cloth. */
 	float GetGliderWeight() const { return GliderWeight; }
 	bool HasGliderModel() const { return GliderFrame && GliderSailStill; }
@@ -749,10 +752,25 @@ private:
 	void UpdateRestPose(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
 	// Laying an egg (PawnEgg.cpp, docs/design/egg-laying.md).
 	void UpdateEggLaying(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bFlies, float DeltaTime);
+	/** The egg under the skin of her belly, until it is out (EggBelly.h, USkinStretchSubsystem). */
+	void ShowEggBelly(bool bLays);
 	float EggWeight = 0.0f;       // how much of the body the egg pose has, eased
 	colony::EggPoseIn EggLast;
 	colony::EggLook EggFace;
 	uint32 EggSeen = 0;           // the egg let go of already
+	/** On her bed for it: how high the mattress carries her, and the step up and down over its edge. */
+	void UpdateEggBed(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bOff, float DeltaTime);
+	/** The egg is wet when it comes and dries as it lies there. */
+	void DryEgg(float DeltaTime);
+	colony::Entity EggBed = colony::kNoEntity;  // kept until she is off it again
+	FBox2f EggBedPlan = FBox2f(ForceInit);      // its plan, sim metres
+	float EggBedTopCm = 0.0f;
+	float EggBedShare = 0.0f;     // eased in when she is on it already as it begins
+	float EggLiftCm = 0.0f;
+	float EggStepWeight = 0.0f;
+	colony::EggStep EggStepNow;
+	TWeakObjectPtr<UInstancedStaticMeshComponent> EggFilm;
+	float EggFilmLeft = 0.0f;     // 1 wet, 0 dry
 	bool FindRestSeat(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	static float GetSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void SetHarpyLine(UMeshComponent* Mesh) const;

@@ -33,6 +33,9 @@ People: `UWetnessSubsystem` writes each pawn's wetness into custom primitive dat
 MakeHuman skin, hair and jewellery already read it (`MhAddWetness`, the creator's Wet slider); clothes read it after
 `-run=WetLook` (worn mode). A pawn counts as outdoors when the middle of the body (1 m over the feet) is not under cover.
 
+**One thing wet by itself** (a freshly laid egg): custom primitive data 12, "OwnWetness" (`WetnessShared::OwnDataIndex`), 0 to 1, is added to what the rain
+does. `-run=WetLook` builds it into the world materials; set it on the component, nothing else is needed.
+
 ## Assets (not in Git)
 
 `-run=WetLook` makes, in `/Game/Rim3D/Generated/Weather`:

@@ -299,7 +299,15 @@ void ULooseSubsystem::Rebuild()
 		const colony::Thing* Standing = Sim->things().exists(Building) ? Sim->things().registry().try_get<colony::Thing>(Building) : nullptr;
 		return Standing && Sim->defs().get(Standing->def).has("visual.link");
 	};
-	Rule->setPlace(colony::loose::mapPlace(Sim->map(), Raise, Thin));
+	// A bed's bedding is what things lie on there, not the outline of its frame.
+	const TWeakObjectPtr<UBuildingSubsystem> Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>();
+	const auto Soft = [Buildings](colony::Entity Building, float X, float Y) -> float
+	{
+		float Top = 0.0f;
+		float Roof = 0.0f;
+		return Buildings.IsValid() && Buildings->GetBedding(Building, X, Y, 0.08f, Top, Roof) ? Top : -1.0f;
+	};
+	Rule->setPlace(colony::loose::mapPlace(Sim->map(), Raise, Thin, Soft));
 }
 
 colony::loose::V3 ULooseSubsystem::ToRule(const FVector& World) const

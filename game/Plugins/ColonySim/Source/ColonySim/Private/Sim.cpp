@@ -6112,6 +6112,12 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.x = pos.x;
         view.y = pos.y;
         view.z = map_.heightAt(pos.x, pos.y, pos.level);
+        if (thing.category == ThingCategory::Item) {
+            // On a bed it lies on the mattress, not under it.
+            if (const Entity under = map_.buildingAt(cellOf(pos)); under != kNoEntity && reg.all_of<Bed, Thing>(under) && !reg.all_of<Toppled>(under)) {
+                view.z += mattressTop(defs_->get(reg.get<Thing>(under).def));
+            }
+        }
         view.level = pos.level;
         view.outside = OutlandSystem::offMap(map_, pos.x, pos.y);
         if (const Outing* outing = reg.try_get<Outing>(entity)) {
@@ -6598,6 +6604,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.eggPhase = static_cast<uint8_t>(eggLaying_->phase(job, view.eggShare));
                 view.eggBare = eggBare(static_cast<EggPhase>(view.eggPhase), view.eggShare);
                 view.egg = job.thing;
+                view.eggBed = job.site;
             }
         }
         if (const Talking* talk = social_->talking(entity)) {
@@ -6653,6 +6660,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                                                                        cellOf(reg.get<Position>(entity)) == place->cell) {
                 view.facingX = place->faceX;
                 view.facingY = place->faceY;
+            }
+            if (const Worker* lays = view.eggPhase != 0 ? reg.try_get<Worker>(entity) : nullptr) {
+                (void)eggLaying_->faces(lays->job, view.facingX, view.facingY);
             }
             view.shotReadyIn = combat_->shotReadyIn(entity);
             view.rounds = combat_->roundsLeft(entity);

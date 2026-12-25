@@ -47,8 +47,6 @@ EggLayingRules EggLayingRules::read(const DefDatabase& defs) {
     }
     num("afterWakingHours", r.afterWakingHours);
     num("retryHours", r.retryHours);
-    num("lateDays", r.lateDays);
-    num("eatFirst", r.eatFirst);
     num("spotApart", r.spotApart);
     r.spotCells = std::max(1, static_cast<int>(def->integer("spotCells", r.spotCells)));
     r.mood = def->text("mood", r.mood);
@@ -56,7 +54,7 @@ EggLayingRules EggLayingRules::read(const DefDatabase& defs) {
 }
 
 EggLaying::EggLaying(Things& things, Map& map, JobSystem& jobs, MoodSystem& mood, Rooms& rooms, const DefDatabase& defs, const GameTime& time, uint64_t seed)
-    : things_(things), map_(map), jobs_(jobs), mood_(mood), rooms_(rooms), time_(time), seed_(seed), rules_(EggLayingRules::read(defs)) {
+    : things_(things), map_(map), jobs_(jobs), mood_(mood), rooms_(rooms), defs_(defs), time_(time), seed_(seed), rules_(EggLayingRules::read(defs)) {
     for (const DefId id : defs.idsOfKind("Genes")) {
         const Def& gene = defs.get(id);
         if (!gene.has("eggs.thing")) {
@@ -123,8 +121,52 @@ bool EggLaying::free(Entity pawn, CellPos cell) const {
            !jobs_.reservedByOther(here, pawn) && !jobs_.avoiding(pawn, here);
 }
 
-// Beside her bed, where there is most room; without one a quiet spot near by, under a roof if there is one.
-bool EggLaying::spot(Entity pawn, CellPos& cell, Entity& bed) const {
+bool EggLaying::onBed(Entity pawn, CellPos& cell, Entity& bed) const {
+    const entt::registry& reg = things_.registry();
+    const Entity hers = jobs_.bedOf(pawn);
+    CellPos slot;
+    if (hers == kNoEntity || !jobs_.bedSlotCell(hers, pawn, slot) || defs_.get(reg.get<Thing>(hers).def).flag("building.bunk")) {
+        return false;  // under or on top of another bunk there is no room to squat
+    }
+    const Footprint& foot = reg.get<Footprint>(hers);
+    const CellRect rect = foot.rect();
+    float across = 0.0f;
+    float along = 0.0f;
+    footprintLocal(rect, foot.sizeX, foot.sizeY, foot.rotation, static_cast<float>(slot.x) + 0.5f, static_cast<float>(slot.y) + 0.5f, across, along);
+    const CellPos from = cellOf(reg.get<Position>(pawn));
+    // From the foot end up (the pillow is at y 0 of every bed). An egg nobody has fetched yet is left lying if there is room beside it.
+    for (const bool clear : {true, false}) {
+        for (int y = foot.sizeY - 1; y >= 0; --y) {
+            const CellPos c = footprintCell(rect, foot.sizeX, foot.sizeY, foot.rotation, static_cast<int>(across), y);
+            if (map_.walkable(c) && (!clear || things_.itemsAt(c).empty()) && !jobs_.reservedByOther(JobTarget{kNoEntity, c}, pawn) && jobs_.canReach(from, c) &&
+                !jobs_.dangerAt(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f)) {
+                cell = c;
+                bed = hers;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool EggLaying::faces(const Job& job, float& x, float& y) const {
+    const Footprint* foot = job.type == JobType::LayEgg && job.site != kNoEntity ? things_.registry().try_get<Footprint>(job.site) : nullptr;
+    if (foot == nullptr) {
+        return false;
+    }
+    float x0 = 0.0f;
+    float y0 = 0.0f;
+    float x1 = 0.0f;
+    float y1 = 0.0f;
+    footprintPoint(foot->rect(), foot->sizeX, foot->sizeY, foot->rotation, 0.0f, 1.0f, x0, y0);
+    footprintPoint(foot->rect(), foot->sizeX, foot->sizeY, foot->rotation, 0.0f, 0.0f, x1, y1);
+    x = x1 - x0;
+    y = y1 - y0;
+    return true;
+}
+
+// Without a bed: a quiet spot near by, under a roof if there is one.
+bool EggLaying::spot(Entity pawn, CellPos& cell) const {
     const entt::registry& reg = things_.registry();
     const Position& at = reg.get<Position>(pawn);
     const CellPos from = cellOf(at);
@@ -147,27 +189,6 @@ bool EggLaying::spot(Entity pawn, CellPos& cell, Entity& bed) const {
             cell = c;
         }
     };
-    bed = jobs_.bedOf(pawn);
-    CellPos slot;
-    if (bed != kNoEntity && jobs_.bedSlotCell(bed, pawn, slot) && reg.all_of<Footprint>(bed)) {
-        const CellRect rect = reg.get<Footprint>(bed).rect();
-        for (int out = 1; out <= 2 && !found; ++out) {
-            for (int y = rect.minY - out; y < rect.minY + rect.sizeY + out; ++y) {
-                for (int x = rect.minX - out; x < rect.minX + rect.sizeX + out; ++x) {
-                    const CellPos c{x, y, rect.level};
-                    if (!rect.contains(c) && free(pawn, c)) {
-                        const float dx = static_cast<float>(x - slot.x);
-                        const float dy = static_cast<float>(y - slot.y);
-                        look(c, std::sqrt(dx * dx + dy * dy) - 0.4f * room(c));
-                    }
-                }
-            }
-        }
-    }
-    if (found) {
-        return true;
-    }
-    bed = kNoEntity;
     std::vector<Position> others;
     const float wide = static_cast<float>(rules_.spotCells) + rules_.spotApart + 1.0f;
     for (const auto [e, who, pos] : reg.view<const Colonist, const Position>().each()) {
@@ -190,6 +211,34 @@ bool EggLaying::spot(Entity pawn, CellPos& cell, Entity& bed) const {
     return found;
 }
 
+// No room in any store: off the bed with it at least, onto the floor beside it.
+bool EggLaying::clearBed(Entity pawn, Entity egg, Job& out) const {
+    const entt::registry& reg = things_.registry();
+    const CellPos lies = cellOf(reg.get<Position>(egg));
+    const Entity bed = map_.buildingAt(lies);
+    if (bed == kNoEntity || !reg.all_of<Bed, Footprint>(bed)) {
+        return false;
+    }
+    const CellRect rect = reg.get<Footprint>(bed).rect();
+    float best = 0.0f;
+    for (int y = rect.minY - 1; y <= rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX - 1; x <= rect.minX + rect.sizeX; ++x) {
+            const CellPos c{x, y, rect.level};
+            const float far = std::hypot(static_cast<float>(x - lies.x), static_cast<float>(y - lies.y));
+            if (!rect.contains(c) && free(pawn, c) && (out.type != JobType::HaulToCell || far < best) && jobs_.canReach(lies, c)) {
+                best = far;
+                out = Job{};
+                out.type = JobType::HaulToCell;
+                out.thing = egg;
+                out.cell = c;
+                out.site = bed;
+                out.count = 1;
+            }
+        }
+    }
+    return out.type == JobType::HaulToCell;
+}
+
 bool EggLaying::think(Entity pawn, Job& out, bool toBed) {
     entt::registry& reg = things_.registry();
     const EggSpec* spec = specOf(pawn);
@@ -198,33 +247,31 @@ bool EggLaying::think(Entity pawn, Job& out, bool toBed) {
     }
     EggClock& clock = clockOf(pawn, *spec);
     if (clock.egg != kNoEntity) {
-        // Hers to put away, once; if there is no room, or something comes between, it lies there for whoever hauls next.
+        // Hers to put away, once; if something comes between, it lies there for whoever hauls next.
         const Entity egg = std::exchange(clock.egg, kNoEntity);
+        out = Job{};
         if (reg.valid(egg) && reg.all_of<Thing, StackCount, Position>(egg) && things_.spawned(egg) && !reg.all_of<Prisoner>(pawn) &&
             !jobs_.reservedByOther(JobTarget{egg, CellPos{}}, pawn) && jobs_.canReach(cellOf(reg.get<Position>(pawn)), cellOf(reg.get<Position>(egg))) &&
-            makeHaulJob(jobs_, pawn, egg, out)) {
+            (makeHaulJob(jobs_, pawn, egg, out) || clearBed(pawn, egg, out))) {
             return true;
         }
     }
+    // Held for as long as it takes: only waking and going to sleep bring it on, and only when nothing threatens.
     const int64_t now = time_.seconds;
-    const int64_t over = now - clock.laidAt - spec->intervalSeconds;
-    if (over < 0 || now < clock.tryAt) {
+    if (now - clock.laidAt < spec->intervalSeconds || now < clock.tryAt) {
         return false;
     }
     const bool justUp = clock.wokeAt >= 0 && static_cast<float>(now - clock.wokeAt) <= rules_.afterWakingHours * static_cast<float>(kSecondsPerHour);
-    const bool late = static_cast<float>(over) > rules_.lateDays * static_cast<float>(kSecondsPerDay);
-    if (!toBed && !justUp && !late) {
-        return false;
-    }
     const Position& at = reg.get<Position>(pawn);
-    const Needs* needs = reg.try_get<Needs>(pawn);
-    if ((needs != nullptr && needs->food < rules_.eatFirst) || jobs_.dangerAt(at)) {
+    if ((!toBed && !justUp) || jobs_.dangerAt(at)) {
         return false;
     }
+    // This waking or bedtime has its turn now; called away from it, she holds the egg until the next.
+    clock.wokeAt = -1;
     clock.tryAt = now + static_cast<int64_t>(rules_.retryHours * static_cast<float>(kSecondsPerHour));
     out = Job{};
     Entity bed = kNoEntity;
-    if (!spot(pawn, out.cell, bed)) {
+    if (!onBed(pawn, out.cell, bed) && !spot(pawn, out.cell)) {
         return false;
     }
     out.type = JobType::LayEgg;
@@ -318,7 +365,14 @@ void EggLaying::hashThing(Entity thing, StateHasher& hasher) const {
 
 bool JobSystem::thinkEggs(Entity pawn, Job& out) { return eggs_ != nullptr && eggs_->think(pawn, out, false); }
 
-bool JobSystem::goToBed(Entity pawn, Job& out) { return (eggs_ != nullptr && eggs_->think(pawn, out, true)) || makeSleepJob(pawn, out); }
+bool JobSystem::goToBed(Entity pawn, Job& out) {
+    if (eggs_ != nullptr && eggs_->due(pawn)) {
+        Entity bed = kNoEntity;  // she takes a free bed first, as she would to sleep, and lays on that
+        CellPos cell;
+        (void)findBed(pawn, bed, cell);
+    }
+    return (eggs_ != nullptr && eggs_->think(pawn, out, true)) || makeSleepJob(pawn, out);
+}
 
 JobSystem::StepResult JobSystem::eggWork(Entity pawn, Job& job) {
     const bool had = job.thing != kNoEntity;

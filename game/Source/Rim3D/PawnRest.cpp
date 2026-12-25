@@ -42,7 +42,7 @@ namespace
 	/** The hips' joints over a seat (cm, at height 1), as the sitting clips are placed (PawnHipsOverSeatCm). */
 	constexpr float PawnRestHipsCm = 10.0f;
 	/** And over the ground in a deep squat (EggPose.h). */
-	constexpr float PawnRestSquatCm = 30.0f;
+	constexpr float PawnRestSquatCm = 10.0f;
 	/** A tail shorter than this (cm) stays as it is: it has nothing to lay down. */
 	constexpr float PawnRestShortestCm = 14.0f;
 
@@ -179,50 +179,6 @@ namespace
 		return Made;
 	}
 
-	/** A seat's model from above, in the frame it is placed in (metres). Read once a def. */
-	const colony::SeatShape& PawnRestSeatShape(UBuildingSubsystem& Buildings, const colony::ThingView& Seat)
-	{
-		static TMap<FObjectKey, colony::SeatShape> Known;
-		static const colony::SeatShape Nothing;
-		const UStaticMesh* Mesh = Buildings.GetDrawnMesh(Seat.def, Seat.stuff);
-		const FStaticMeshRenderData* Data = Mesh ? Mesh->GetRenderData() : nullptr;
-		if (!Data || Data->LODResources.Num() == 0 || FPlatformProperties::RequiresCookedData())
-		{
-			return Nothing;
-		}
-		if (const colony::SeatShape* Found = Known.Find(FObjectKey(Mesh)))
-		{
-			return *Found;
-		}
-		colony::SeatShape& Made = Known.Add(FObjectKey(Mesh));
-		const FStaticMeshLODResources& Lod = Data->LODResources[0];
-		const FPositionVertexBuffer& Positions = Lod.VertexBuffers.PositionVertexBuffer;
-		if (!Positions.GetVertexData() || Positions.GetNumVertices() == 0)
-		{
-			return Made;
-		}
-		const FTransform Art = Buildings.GetArtOffset(Seat.def);
-		const double Scale = Buildings.GetArtScale(Seat.def);
-		const auto At = [&](uint32 V)
-		{
-			const FVector P = Art.TransformPosition(FVector(Positions.VertexPosition(V)) * Scale) * 0.01;
-			return colony::PoseVec{static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z)};
-		};
-		FBox Bounds(ForceInit);
-		for (uint32 V = 0; V < Positions.GetNumVertices(); ++V)
-		{
-			const colony::PoseVec P = At(V);
-			Bounds += FVector(P.x, P.y, P.z);
-		}
-		Made.start(static_cast<float>(Bounds.Min.X), static_cast<float>(Bounds.Min.Y), static_cast<float>(Bounds.Max.X), static_cast<float>(Bounds.Max.Y));
-		const FIndexArrayView Corners = Lod.IndexBuffer.GetArrayView();
-		for (int32 I = 0; I + 2 < Corners.Num(); I += 3)
-		{
-			Made.triangle(At(Corners[I]), At(Corners[I + 1]), At(Corners[I + 2]));
-		}
-		return Made;
-	}
-
 	/** A sitter's or sleeper's frame: where they are over the floor, looking along Ahead. */
 	FTransform PawnRestFrame(const FVector& At, const FVector& Ahead)
 	{
@@ -312,7 +268,7 @@ bool ASimPawnActor::FindRestSeat(const USimSubsystem& Bridge, const colony::Thin
 	if (RestSeatId != Seat->id || RestSeat.kind != colony::RestSeat::Kind::Seat || !Frame.Equals(RestFrame, 0.1))
 	{
 		const float Top = static_cast<float>(Def.number("visual.seatHeight", 0.45));
-		const colony::SeatShape& Shape = PawnRestSeatShape(*Buildings, *Seat);
+		const colony::SeatShape& Shape = Buildings->GetShapeFromAbove(Seat->def, Seat->stuff);
 		const FVector Here = Placed.InverseTransformPositionNoScale(Middle) * 0.01;
 		const FVector Behind = Placed.InverseTransformVectorNoScale(-Frame.GetUnitAxis(EAxis::X));
 		RestSeat = colony::RestSeat();
@@ -389,7 +345,8 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 	{
 		RestSeat = colony::RestSeat();
 		RestSeatId = colony::kNoEntity;
-		RestFrame = FTransform(GetActorRotation(), GetActorLocation());
+		// Squatting on her bed to lay an egg, the bedding is the ground a tail lies down on.
+		RestFrame = FTransform(GetActorRotation(), GetActorLocation() + FVector(0.0, 0.0, EggLiftCm));
 		if (bSeated && LastSeat.bSet)
 		{
 			// On an animal, a machine or in a craft: a seat that moves. Only a machine's has a back.
@@ -476,6 +433,7 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 		// At a seat as well, on the way down to it and up from it: open wings reach through the chair behind her.
 		const bool bAtSeat = bSeat && RestSeat.kind == colony::RestSeat::Kind::Seat;
 		Room.packs = Room.lies || bSeated || bAtSeat || Now.eggPhase != 0 || Now.posture == colony::PawnPosture::Sit || Now.carriedBy != colony::kNoEntity;
+		Room.squats = Now.eggPhase != 0;
 		Room.backed = bBacked;
 		Room.wide = RestWideM;
 		Room.nearest = RestNearM;

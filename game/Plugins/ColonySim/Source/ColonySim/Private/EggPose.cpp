@@ -14,16 +14,31 @@ constexpr float kEggSquatHips = 0.36f;  // how high the pelvis is squatting, of 
 constexpr float kEggLean = 0.26f;       // radians the trunk leans forward squatting
 constexpr float kEggStance = 0.205f;    // metres each ankle is to the side
 constexpr float kEggToesOut = 0.42f;    // radians the feet and knees turn out
+constexpr float kEggStepHigh = 0.20f;   // where the foot on the bed stands, metres in from the edge
+constexpr float kEggStepLow = -0.28f;   // and the one on the floor
+constexpr float kEggStepClose = -0.21f;  // before a high edge the foot goes up here
+constexpr float kEggLag = 0.06f;        // the hips stay back meanwhile
 
+// The turn that brings y to `along` and z to `up`. Straight from its three axes: a swing from y has no answer for a thigh held straight out ahead (-y).
 PoseTurn eggFrame(const PoseVec& along, const PoseVec& up) {
     const PoseVec y = poseUnit(along);
     const PoseVec z = poseUnit(up - y * poseDot(up, y));
-    // The turn that brings y to `along` and z to `up`.
-    const PoseTurn first = poseSwing(PoseVec{0.0f, 1.0f, 0.0f}, y);
-    const PoseVec over = first.turn(PoseVec{0.0f, 0.0f, 1.0f});
-    const float c = poseClamp(poseDot(over, z), -1.0f, 1.0f);
-    const float s = poseDot(poseCross(over, z), y);
-    return poseAbout(y, std::atan2(s, c)) * first;
+    const PoseVec x = poseCross(y, z);
+    const std::array<float, 4> four{1.0f + x.x + y.y + z.z, 1.0f + x.x - y.y - z.z, 1.0f - x.x + y.y - z.z, 1.0f - x.x - y.y + z.z};
+    const auto most = static_cast<size_t>(std::max_element(four.begin(), four.end()) - four.begin());
+    const float half = 0.5f / std::sqrt(four[most]);
+    const float whole = four[most] * half;
+    PoseTurn t;
+    if (most == 0) {
+        t = PoseTurn{(y.z - z.y) * half, (z.x - x.z) * half, (x.y - y.x) * half, whole};
+    } else if (most == 1) {
+        t = PoseTurn{whole, (x.y + y.x) * half, (x.z + z.x) * half, (y.z - z.y) * half};
+    } else if (most == 2) {
+        t = PoseTurn{(x.y + y.x) * half, whole, (y.z + z.y) * half, (z.x - x.z) * half};
+    } else {
+        t = PoseTurn{(x.z + z.x) * half, (y.z + z.y) * half, whole, (x.y - y.x) * half};
+    }
+    return t;
 }
 
 // Bends a limb of two parts so that its end comes to `end` with the middle joint towards `bend`. All from the body's point.
@@ -41,12 +56,19 @@ void eggReach(FlightPose& pose, const std::array<PoseVec, kPoseBones>& at, int u
     const PoseVec knee = way * along + side * std::sqrt(std::max(0.0f, a * a - along * along));
     // The hinge keeps its axis: first the whole limb turned so that its own bending plane is the wanted one.
     const PoseVec front = upper == static_cast<int>(PoseBone::ThighL) || upper == static_cast<int>(PoseBone::ThighR) ? PoseVec{0.0f, -1.0f, 0.0f} : PoseVec{0.0f, 1.0f, 0.0f};
-    const auto aim = [&front](const PoseVec& rest, const PoseVec& now, const PoseVec& ahead) {
-        return eggFrame(now, ahead) * eggFrame(rest, front).back();
+    // Ahead of each part is square to it in that plane, also when a leg is folded so far that the thigh points back past the foot.
+    const PoseVec hinge = poseCross(way, side);
+    const auto aim = [&front, &hinge](const PoseVec& rest, const PoseVec& now) {
+        return eggFrame(now, poseCross(hinge, now)) * eggFrame(rest, front).back();
     };
-    pose.bone[up] = aim(restUp, knee, side);
-    const PoseVec low = way * far - knee;
-    pose.bone[up + 1] = aim(restLow, low, side);
+    pose.bone[up] = aim(restUp, knee);
+    pose.bone[up + 1] = aim(restLow, way * far - knee);
+}
+
+// How far down she has to stay under something low, of a whole squat. Standing she is about 1.76 m high (at height 1), squatting 1.14.
+float eggCrouch(const EggPoseIn& in) {
+    const float tall = 1.76f + 0.9f * (in.legs - 1.0f);
+    return in.room > 0.0f ? poseClamp((tall + 0.04f - in.room) / 0.62f, 0.0f, 1.0f) : 0.0f;
 }
 
 // Up at `from`, down at `to`, both softly.
@@ -65,7 +87,8 @@ void eggPose(const EggPoseIn& in, FlightPose& pose, EggLook& look) {
 
     // ---- What she does ----
     look.bare = eggBare(in.phase, in.share);
-    const float squat = poseEase(within(EggPhase::Squat), 0.0f, 1.0f) * (1.0f - poseEase(within(EggPhase::Rise), 0.0f, 1.0f));
+    const float down = poseEase(within(EggPhase::Squat), 0.0f, 1.0f) * (1.0f - poseEase(within(EggPhase::Rise), 0.0f, 1.0f));
+    const float squat = down + (1.0f - down) * eggCrouch(in);
     // Bent down to the ankles and up again, once for off and once for on.
     const float stoop = std::max(eggBump(undress, 0.22f, 0.58f, 0.64f, 1.0f), eggBump(dress, 0.0f, 0.36f, 0.42f, 0.78f));
     // Each push: a breath in, held, and let go; the last one the longest.
@@ -138,10 +161,10 @@ void eggPose(const EggPoseIn& in, FlightPose& pose, EggLook& look) {
         const PoseVec ahead = poseZ(out).turn(PoseVec{0.0f, -1.0f, 0.0f});
         eggReach(pose, at, thigh, thighLong, shinLong, foot, ahead + PoseVec{0.0f, 0.0f, 0.05f});
         knee[static_cast<size_t>(side)] = at[t] + pose.bone[t].turn((FlightPoser::jointAtRest(thigh + 1) - FlightPoser::jointAtRest(thigh)) * thighLong);
-        pose.bone[t + 2] = poseZ(out);
+        pose.bone[t + 2] = poseZ(in.onBed && !in.human ? 0.1f * out : out);
         pose.bone[t + 3] = pose.bone[t + 2];
         pose.foot[static_cast<size_t>(side)] = foot;
-        pose.toe[static_cast<size_t>(side)].fill(in.human ? 0.0f : poseMix(in.toes, 0.30f, push));  // the talons dig in
+        pose.toe[static_cast<size_t>(side)].fill(in.human ? 0.0f : in.toes + 0.04f * push);  // the talons take hold: a centimetre, no more, or they go through what she squats on
     }
 
     // ---- The arms: hands at the waistband and down with it; squatting, on the knees ----
@@ -177,7 +200,71 @@ void eggStart(const EggPoseIn& in, PoseVec& at, PoseVec& speed) {
     EggLook look;
     eggPose(then, pose, look);
     at = PoseVec{0.0f, pose.hips.y - 0.02f, std::max(0.12f, pose.hips.z - 0.13f)};
-    speed = PoseVec{0.0f, -0.8f, -0.3f};
+    // Bedding gives and holds it: it stays between her feet, clear of the talons. On hard ground it rolls out in front of them.
+    speed = PoseVec{0.0f, in.onBed ? -0.6f : -0.8f, -0.3f};
+}
+
+float eggStepBefore(float rise) { return kEggStepReach + 0.30f * poseEase(rise, 0.10f, 0.55f); }
+
+float eggStepLift(const EggStep& step) { return step.rise * poseEase(step.at, -0.10f, 0.32f); }
+
+void eggStepPose(const EggPoseIn& in, const EggStep& step, FlightPose& pose) {
+    const float before = eggStepBefore(step.rise);
+    const float high = (before - kEggStepReach) / 0.30f;  // 0 for a low step, 1 for a high one
+    const float at = poseClamp(step.at, -before, kEggStepReach);
+    const float lift = eggStepLift(step);
+    const float busy = poseEase(at, -before, -0.10f) * (1.0f - poseEase(at, 0.10f, kEggStepReach));
+    const PoseVec rest = FlightPoser::jointAtRest(0);
+    const float ankle = 0.0668f + in.heel;
+    const float standing = ankle + (rest.z - 0.0668f) * in.legs;
+    const float bent = eggCrouch(in) * poseEase(at, -0.10f, 0.34f);  // under a canopy she goes in stooping
+    pose.hips = PoseVec{0.0f, rest.y + 0.10f * bent + kEggLag * high * busy * (step.down ? -1.0f : 1.0f), poseMix(standing - 0.05f * busy, std::max(ankle + 0.17f, standing * kEggSquatHips), bent)};
+    pose.bone[0] = poseX(0.16f * busy + kEggLean * bent);
+    for (size_t i = 1; i <= 3; ++i) {
+        pose.bone[i] = pose.bone[i - 1] * poseX(0.05f * busy);
+    }
+    pose.bone[4] = pose.bone[3] * poseX(-0.05f * busy);
+    pose.bone[5] = pose.bone[4] * poseX(0.04f * busy);
+
+    std::array<PoseVec, kPoseBones> joint{};
+    joint[0] = pose.hips;
+    const auto put = [&](size_t i, size_t parent) {
+        joint[i] = joint[parent] + pose.bone[parent].turn(FlightPoser::jointAtRest(static_cast<int>(i)) - FlightPoser::jointAtRest(static_cast<int>(parent)));
+    };
+    for (size_t i = 1; i <= 3; ++i) {
+        put(i, i - 1);
+    }
+    const float thighRest = poseLen(FlightPoser::jointAtRest(11) - FlightPoser::jointAtRest(10));
+    const float shinRest = poseLen(FlightPoser::jointAtRest(12) - FlightPoser::jointAtRest(11));
+    const float thighLong = in.legs * (thighRest + shinRest) / (thighRest + shinRest * in.shin);
+    for (int side = 0; side < 2; ++side) {
+        const float way = side == 0 ? 1.0f : -1.0f;
+        const auto s = static_cast<size_t>(side);
+        // The left foot is the one that is up first and down last. Each goes up before it goes in over the edge.
+        const float moved = side == 0 ? (at + before) / (0.32f + before - kEggStepReach) : (at + 0.08f) / 0.42f;
+        const float in01 = poseEase(moved, poseMix(0.30f, 0.48f, high), 1.0f);
+        const float near01 = poseEase(moved, 0.0f, 0.45f) * high;
+        const float up01 = poseEase(moved, 0.0f, 0.55f);
+        const float over = side == 0 ? poseMix(poseMix(-before, kEggStepClose, near01), kEggStepHigh, in01) : poseMix(kEggStepLow, kEggStepReach - 0.02f, in01);
+        const float clear = poseMix(0.07f, 0.04f, high) * eggBump(moved, 0.0f, 0.5f, 0.55f, 1.0f);
+        const PoseVec foot{way * 0.105f, -0.0271f - (over - at) * (step.down ? -1.0f : 1.0f), ankle + step.rise * up01 + clear - lift};
+        const auto t = static_cast<size_t>(side == 0 ? PoseBone::ThighL : PoseBone::ThighR);
+        put(t, 0);
+        // The knee comes up in front of a leg that hangs, and above one that is held out ahead: always square to the leg.
+        const PoseVec leg = poseUnit(foot - joint[t]);
+        const PoseVec ahead = poseUnit(PoseVec{0.0f, leg.z, -leg.y}) + PoseVec{way * 0.08f, 0.0f, 0.0f};
+        eggReach(pose, joint, static_cast<int>(t), thighLong, thighLong * in.shin, foot, ahead);
+        pose.bone[t + 2] = PoseTurn{};
+        pose.bone[t + 3] = PoseTurn{};
+        pose.foot[s] = foot;
+        pose.toe[s].fill(in.human ? 0.0f : in.toes);
+        const auto c = static_cast<size_t>(side == 0 ? PoseBone::ClavicleL : PoseBone::ClavicleR);
+        pose.bone[c] = pose.bone[3];
+        put(c, 3);
+        put(c + 1, c);
+        eggReach(pose, joint, static_cast<int>(c) + 1, 1.0f, 1.0f, joint[c + 1] + PoseVec{way * (0.10f + 0.07f * busy), -0.05f - 0.06f * busy, -0.44f}, PoseVec{way * 0.55f, 1.0f, -0.25f});
+        pose.bone[c + 3] = pose.bone[c + 2];
+    }
 }
 
 }  // namespace colony

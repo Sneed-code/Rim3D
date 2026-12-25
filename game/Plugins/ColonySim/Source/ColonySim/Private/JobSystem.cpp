@@ -2789,7 +2789,7 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
             return false;
         }
         const DefId def = reg.get<Thing>(job.thing).def;
-        if (!storageCellTakes(job.cell, def) || roomFor(def, job.cell) <= 0) {
+        if ((job.site == kNoEntity && !storageCellTakes(job.cell, def)) || roomFor(def, job.cell) <= 0) {  // (`site`: only off that bed, EggLaying::clearBed)
             why = "the stockpile can't take it any more";
             return false;
         }
@@ -2801,7 +2801,7 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
         return false;
     }
     const DefId def = reg.get<Thing>(job.thing).def;
-    if ((!storageCellTakes(job.cell, def) || roomFor(def, job.cell) <= 0) && !retargetStorage(pawn, job)) {
+    if (((job.site == kNoEntity && !storageCellTakes(job.cell, def)) || roomFor(def, job.cell) <= 0) && !retargetStorage(pawn, job)) {
         why = "no stockpile can take it any more";
         return false;
     }

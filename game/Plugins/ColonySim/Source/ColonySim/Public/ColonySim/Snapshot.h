@@ -322,6 +322,7 @@ struct ThingView {
     bool eggBare = false;
     float eggShare = 0.0f;
     Entity egg = kNoEntity;
+    Entity eggBed = kNoEntity;  // the bed she lays it on, from the walk there on; kNoEntity: on the ground
     // Libido, 0 to 1 (sneed 2026-12-04, docs/design/lovin.md "Libido"); below 0: this pawn has none.
     float libido = -1.0f;
     // Recreation, comfort and outdoors needs (docs/design/recreation.md): 0 empty to 1 full, else -1.

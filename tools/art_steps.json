@@ -592,7 +592,7 @@
     {
       "name": "makehuman-garments",
       "what": "Bring the fitted clothes, artificial limbs and stump ends into the game",
-      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3D/KinArt.h", "game/Source/Rim3DEditor/RaceMaterials.h", "game/Source/Rim3D/RaceArt.h", "game/Source/Rim3DEditor/EyeTurn.h"],
+      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3D/KinArt.h", "game/Source/Rim3DEditor/RaceMaterials.h", "game/Source/Rim3D/RaceArt.h", "game/Source/Rim3DEditor/EyeTurn.h", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/SkinStretch.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Private/StretchTable.cpp"],
       "after": ["garments-fit", "stumps-fit"],
       "coveredBy": ["makehuman-bodies"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
@@ -791,7 +791,7 @@
     {
       "name": "suit-art",
       "what": "Bring the Concord's suits into the game on the body's own skeleton",
-      "inputs": ["game/Source/Rim3DEditor/SuitArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h"],
+      "inputs": ["game/Source/Rim3DEditor/SuitArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/SkinStretch.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Private/StretchTable.cpp"],
       "after": ["concord-pack", "suit-builds", "makehuman-bodies"],
       "raw": ["assets/raw/suits"],
       "makes": ["game/Content/Rim3D/Generated/Suits"],
@@ -1093,7 +1093,7 @@
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "wire-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "harpy-art", "harpy-nest-art", "kin-art", "race-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
+                "makehuman-garments", "harpy-art", "harpy-nest-art", "eggs-art", "kin-art", "race-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
                 "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces", "cloth-art"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
                  "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],

@@ -73,6 +73,7 @@
 #include "GarmentCoverData.h"
 #include "PawnLooks.h"
 #include "SkinBloodMaterial.h"
+#include "StretchMaterials.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMakeHumanArt, Log, All);
 
@@ -2848,7 +2849,8 @@ namespace
 			}
 			const bool bRace = RaceMaterials::AddSkin(Material);
 			const bool bFur = KinMaterials::AddFur(Material);
-			if (!Old && !bFur && !bRace)
+			const bool bStretch = StretchMaterials::Add(Material);
+			if (!Old && !bFur && !bRace && !bStretch)
 			{
 				return false;
 			}
@@ -2889,6 +2891,7 @@ namespace
 		HarpyMaterials::AddSkin(Material);
 		RaceMaterials::AddSkin(Material);
 		KinMaterials::AddFur(Material);
+		StretchMaterials::Add(Material);
 		SkinBloodMaterial::PutOnTop(Material);
 		UMaterialExpression* Result = Cut;
 		if (UMaterialExpression* Existing = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask))
@@ -3071,6 +3074,7 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(PuffOffset, TEXT(""), MP_WorldPositionOffset);
 		MhAddWetness(Material, 0.45f, 0.35f);
 		HarpyMaterials::AddWornCut(Material);  // on a harpy, nothing worn goes below the scales
+		StretchMaterials::Add(Material);  // and what moves under her skin moves her clothes
 		Material->PostEditChange();
 		MhSave(Material);
 		return Material;
