@@ -118,7 +118,7 @@ def fig(root, eye):
     return track(root, eye, open_=True)
 
 
-def track(root, eye, open_=False):
+def track(root, eye, open_=False, alone=False):
     r = random.Random(8)
     way = (lambda x, y: np.maximum(np.hypot(x, y) - 1.4, 0) * (0.6 + 0.4 * (y > 0)) if np.ndim(x) == 0 and y > -1.5 else np.abs(x) * 0.62) if open_ else lambda x, y: np.abs(x - 0.35 * np.sin(y * 0.22))
 
@@ -139,11 +139,13 @@ def track(root, eye, open_=False):
             away = math.dist((x, y), eye[:2])
             plant(r.choice(names), x, y, float(z(np.float64(x), np.float64(y))) - 0.03, r.uniform(0, 6.283), r.uniform(lo, hi), 0 if away < 5 else 1 if away < 12 else 2)
     if open_:
-        person((1.95, -2.4, 0), 140)
+        if not alone:
+            person((1.95, -2.4, 0), 140)
         sky("kloofendal_48d_partly_cloudy_puresky", 0.75, 60, (0.85, 0.95, 0.92))
         light("SUN", (-6, -9, 9), (0, 0, 1.5), 4.4, (1.0, 0.89, 0.72), 0.012)
         return 0.5
-    person((0.45, -2.7, 0), 170)
+    if not alone:
+        person((0.45, -2.7, 0), 170)
     sky("belfast_sunset_puresky", 0.8, 200, (0.95, 0.95, 1.0))
     light("SUN", (-8, -6, 6), (0, 0, 1), 3.4, (1.0, 0.80, 0.56), 0.012)
     return 0.45
@@ -172,4 +174,5 @@ def main():
     bpy.ops.render.render(write_still=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

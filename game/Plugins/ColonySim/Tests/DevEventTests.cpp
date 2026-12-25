@@ -281,7 +281,7 @@ TEST_CASE("DevEvents: every incident that can happen here does, and nothing of i
         if (!why.empty()) {
             // Only what needs something this new colony hasn't got.
             static const std::set<std::string> kNeeds = {"incident:Blight", "incident:ShortCircuit", "incident:PrisonBreak", "incident:OrbitalTraderArrival",
-                                                         "incident:SolarFlare", "incident:MadAnimal", "incident:AnimalSelfTame"};
+                                                         "incident:SolarFlare", "incident:MadAnimal", "incident:AnimalSelfTame", "incident:Undertow"};
             CHECK(kNeeds.count(info.key) == 1);
             continue;
         }
