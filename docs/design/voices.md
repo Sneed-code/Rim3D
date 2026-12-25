@@ -107,3 +107,10 @@ them in `visual.sound`; `Strong`, `Vicious` and `Block` are not used yet.
 
 Cries (idle, hurt, effort, death) are named in the def; everything that belongs to a movement (knocks, the ribs shutting, the dunking, every step) in `sounds` in
 `assets/animal_art.json`, written by `tools/monsters/pack.py`.
+
+## Things that have no throat (sneed 2026-12-25)
+
+`python3 tools/sounds/monsters_hard.py --raw FOLDER` makes `Clatter_*`, `WidowFig_*`, `Tollgate_*` and `Hit_China|Wood|Stone` (150 files, 33 cues) from
+`assets/sound_monsters_hard.json` and the wood and thuds of the three before. None of them has a voice: what they say is said with what they are made of. The Clatter's roar is every
+plate it has, shaken, and then silence; the Widow Fig pulls roots out of wet ground; the Tollgate knocks on its own door three times. Loudness is set per piece, so leaves are kept 5 dB
+under the rest or they hiss over everything.

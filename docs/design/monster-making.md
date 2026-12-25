@@ -14,7 +14,7 @@ model of a living thing goes in, and no AI-made one.
 4. **Pack**: `pack.py` writes the GLB (`tools/party_line/glb.py`) and, with `--art`, everything the game must know: the entry in
    `assets/animal_art.json`, hitboxes from the skeleton, the `grab` track, which sound at which moment of which clip, and a step sound where each foot lands.
 5. **Sound**: `tools/sounds/monsters.py` ([voices.md](voices.md) "The other three monsters").
-6. **Film**: `film.py`, with those sounds at those moments.
+6. **Film**: `film_hard.py`, with those sounds at those moments; on walls it follows the sim's own way (`film_walls.cpp`).
 
 `sheet.py` draws any frames of a clip side by side in plain clay. Look at it after every change: the checks don't see an ugly pose.
 
@@ -24,3 +24,9 @@ Model space faces -y; the movements face +x. The sim wants ahead, left, up, whic
 
 White on a `_Glow` picture shines 4 times (`look.GLOW`, `KHR_materials_emissive_strength`). `lamp` in the art entry ({bone, colour, candela, reachM}) hangs a real
 light on that bone, and `ASimAnimalActor::DrawLamp` turns both out while it strikes or holds somebody, and for good when it dies.
+
+## Hard ones
+
+The Clatter, the Widow Fig and the Tollgate: `pieces.py` builds a body from pieces that never bend, `made_of.py` is its glazes, bark and stone, `acts_hard.py` its movements, `show_hard.py` its
+pictures. Differences: each piece hangs on one bone, whole (`body.py` does this by itself when a shape has no flesh); movement has the stuff in it, so china ticks from hold to hold, wood comes
+round late, stone stops dead. A door between two walking legs needs its clearance measured on the triangles, bones alone are too thin.

@@ -386,3 +386,22 @@ order). Tests: `MoundTests.cpp`. Numbers: `nest` on the Hive def.
   then those the order called up go back to work. Undraft somebody to take them out of it.
 
 Not done: idle insects digging at random walls, a nest that repairs itself, insects opening up a new tunnel to a noise.
+
+## China, wood and stone (sneed 2026-12-25: "three more that are different types")
+
+Nothing of flesh in them. Data: `Things/MonstersHard.json`; made with [monster-making.md](monster-making.md); all three `race.monster` and `race.hunter`, all melee.
+
+| | the Clatter | the Widow Fig | the Tollgate |
+|---|---|---|---|
+| is | a dinner service mended with gold so often it mends itself, dog size, never alone | a strangler fig with nothing left inside but a kitchen chair, 5.2 m | a stone gateway on two paws, 4.3 m |
+| runs (a real second) | 7.5 m, on walls 9.5 m ([wall-running.md](wall-running.md)) | 4.5 m, six roots | 4 m |
+| blows | teeth 9, plate claws 8, knife tail 12, leap off a wall 11 | either arm 17, both 28; reaches 3.3 m | both doors 32, one door 20, paw 24 |
+| comes | at night over the roofs, three to five | stands among the trees until somebody is 4 m off | stands across the track until somebody is 5 m off |
+| weak to | clubs; a blade slides off it | fire (+60 %), axes | blasts and hammers; blades and rifles do little |
+
+**What they are made of** (`race.madeOf`: china, wood, stone; the same word in the art entry's `rig.carry.madeOf`). Any later monster gets this by the word alone:
+
+- Hit: china and stone chip and the shot may ring off; wood splinters and shows a little white sap. Never blood. `race.bloodFilth` says what lies about after (`BrokenChina`, `FigSap`, `StoneChips`).
+- The rule of all monsters holds: never downed, nothing lost while alive, the killing blow takes the part it hit (`rig.sever`).
+- Dead: china all at once into its pieces. Wood goes over first, and as it lands boughs and arms break off and leaves fly. Stone loses its doors, then comes apart in blocks, with dust and coins.
+- Code: `HardBreak.h/.cpp` (stuff, bits, spills), `ASimAnimalActor::BreakHard`. Pieces are real ones of the model, by bone, through the same code as the machines' lost parts.
