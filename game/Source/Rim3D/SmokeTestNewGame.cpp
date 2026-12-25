@@ -15,6 +15,7 @@
 #include "Misc/Parse.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstance.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
@@ -687,8 +688,9 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		}
 	}
 	// 3z. MetaHuman mesh tick box (sneed 2026-12-16: "a new one metahuman mesh body so i can tick and compare"): a woman
-	// (Ada's head) and a man (Taro's) close up from the front, three-quarter and side, so the viewer's light falls three
-	// ways, each first with our own head and then ticked. newgame_mhmesh_<woman|man>_<angle>_<ours|mh> side by side.
+	// and a man close up from the front, three-quarter and side, so the viewer's light falls three ways, each first with
+	// our own head and then ticked: the same person both times (sneed 2026-12-25: ticked, it was another, eyeless face with
+	// messed up hair). newgame_mhmesh_<woman|man>_<angle>_<ours|mh> side by side; every second one also proves the way back.
 	struct FMhMeshShot
 	{
 		const TCHAR* Name;
@@ -712,8 +714,9 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Phase.WarmupSeconds = 3.0f;
 			Phase.MeasureSeconds = 0.3f;
 			const FString PhaseName = Phase.Name;
-			// What any frame of the phase saw (1: the body has the shape, 2: its weight as wanted), so a slow PC that
-			// swaps the body late in the phase still passes: the check never depends on the frame rate.
+			// What any frame of the phase saw, so a slow PC that swaps the body late in the phase still passes: the check
+			// never depends on the frame rate. 1: the wanted mesh is on, 2: with the person's own head shape and own skin,
+			// 4: the MetaHuman-layout mesh, 8 and 16: the body form and its weight.
 			const TSharedRef<int32> MhMeshSeen = MakeShared<int32>(0);
 			Phase.Setup = [=, this]()
 			{
@@ -746,10 +749,17 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
 				USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
 				const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
-				if (Asset && Asset->FindMorphTarget(TEXT("MetaHumanHead")) != nullptr)
+				if (Asset && Asset->GetName().EndsWith(TEXT("MH")) == (Mh != 0))
 				{
-					const float Weight = Mesh->GetMorphTarget(TEXT("MetaHumanHead"));
-					*MhMeshSeen |= 1 | ((Mh ? Weight >= 0.99f : Weight <= 0.01f) ? 2 : 0);
+					bool bOwnSkin = true;
+					for (int32 i = 0; i < Mesh->GetNumMaterials(); ++i)
+					{
+						const UMaterialInterface* Now = Mesh->GetMaterial(i);
+						const UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Now);
+						const UMaterialInterface* Base = Dynamic ? Dynamic->Parent.Get() : Now;
+						bOwnSkin &= !Base || !Base->GetName().EndsWith(TEXT("4KMH"));
+					}
+					*MhMeshSeen |= 1 | (bOwnSkin && Mesh->GetMorphTarget(TEXT("MetaHumanHead")) <= 0.01f ? 2 : 0);
 				}
 				// With the box ticked the pawn wears the MetaHuman-layout mesh (SK_MH_<base>MH, mh_headtopo.py); the
 				// MetaHuman body form (mh_bodyform.py) is on with it and off without.
@@ -766,22 +776,18 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Phase.Verify = [=, this]()
 			{
 				const int32 Seen = *MhMeshSeen;
-				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has the MetaHuman head %d, weight as wanted %d"), *PhaseName,
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: wanted head mesh on %d, own face and skin %d"), *PhaseName,
 					(Seen & 1) ? 1 : 0, (Seen & 2) ? 1 : 0);
 				if (!(Seen & 1))
 				{
-					Fail(FString::Printf(TEXT("%s: the body has no MetaHumanHead shape (creator-bodies step)"), *PhaseName));
+					Fail(FString::Printf(TEXT("%s: the wanted head mesh is not on (MetaHuman mesh: creator-bodies + makehuman-bodies steps)"), *PhaseName));
 				}
 				else if (!(Seen & 2))
 				{
-					Fail(FString::Printf(TEXT("%s: the MetaHuman head should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
+					Fail(FString::Printf(TEXT("%s: the head should keep the person's own shape and skin"), *PhaseName));
 				}
 				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: MetaHuman layout mesh %d, body form %d, its weight as wanted %d"), *PhaseName,
 					(Seen & 4) ? 1 : 0, (Seen & 8) ? 1 : 0, (Seen & 16) ? 1 : 0);
-				if (Mh && !(Seen & 4))
-				{
-					Fail(FString::Printf(TEXT("%s: the pawn should wear the MetaHuman-layout head mesh (creator-bodies + makehuman-bodies steps)"), *PhaseName));
-				}
 				if (!(Seen & 8))
 				{
 					Fail(FString::Printf(TEXT("%s: the body has no MetaHumanBody shape (creator-bodies step)"), *PhaseName));
