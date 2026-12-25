@@ -7,7 +7,7 @@ while drawn. One rule: `ColonySim/GearShown.h`, design in `docs/design/shields.m
   point stood 5.5 cm outside the forearm bone, and the shield flipped over as the arm swung.
 - **Protection is unchanged.** A shield beside a two-handed weapon already gave neither protection nor block (`ApparelStats::activeShield`, ShieldTests).
 - **Checked in the cloud:** the rule and the fit (GearShownTests), the fit on 12 generated shield models, stills on small to huge bodies
-  (project files `uqtem8/shield-before-now.jpg`, a copy of the rule in Blender), uecheck. **Never compiled in Unreal, never seen in the game.**
+  (project files `uqtem8/shield-before-now.jpg`, a copy of the rule in Blender), uecheck, all unit tests and simrun checks. **Never compiled in Unreal, never seen in the game.**
 - **Not explained:** why the rifle was still drawn over the carried body in sneed's picture; the code before this should have hidden it already. The
   hiding is stricter now (it also covers the moment of picking up), and smoke `carry` fails if a shield or back weapon is drawn while a body is held.
 - **PC:** smokes `carry melee holsters`. Look at: the round steel medium shield (a downloaded model, fitted at run time; log line `SHIELD FIT`), the
