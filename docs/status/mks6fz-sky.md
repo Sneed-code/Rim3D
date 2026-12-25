@@ -19,3 +19,9 @@ On the PC: the packs of both groups, then `x9nzvn/harpy_pack.zip`, `t39zkd/kin_p
 
 Insects and lair: finished models in project files `ud3xgp/insects/`; art steps `insect-shells`, `cave-kit-models`, `cave-kit-art`, `lair-kit-models`,
 `lair-kit-art`, `lair-hide-tex`, `lair-hide-art` have never run on the PC; `python tools/sound_assets.py --freesound` once. What to look at: `ud3xgp.md`.
+
+## The gate before its PC slot, 12-25 (`tools/pack_gate.py`, against `mks6fz-progress` and `mks6fz-bodies`; lessons: project memory pr-lessons.md)
+
+- Test older than the rule: the insects' new bodies (`tracker`, `bodyAheadM`, `reach`) are named by `aircraft` and `animals`; both only let them stand or be shot at and
+  look at whether they are drawn, no number of theirs is tested.
+- The other smokes' sim halves (`gliders`, `lair`) ran in the cloud with `mks6fz-more`, which holds this pack. The scripts find nothing else new here.
