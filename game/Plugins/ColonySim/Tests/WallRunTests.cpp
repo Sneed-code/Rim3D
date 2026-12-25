@@ -228,7 +228,9 @@ TEST_CASE("Wall running: through trees it goes from trunk to trunk") {
     WALLRUN_REQUIRE(tree.valid());
     int stands = 0;
     for (int i = 0; i < 9; ++i) {
-        stands += w.sim->plants().place(CellPos{58 + (i % 2) * 3, 46 + i * 4, 0}, tree, 1.0f) ? 1 : 0;
+        const CellPos at{58 + (i % 2) * 3, 46 + i * 4, 0};
+        w.sim->plants().remove(at);
+        stands += w.sim->plants().place(at, tree, 1.0f) ? 1 : 0;
     }
     WALLRUN_REQUIRE(stands >= 7);
     const Entity prey = w.person(60, 84);

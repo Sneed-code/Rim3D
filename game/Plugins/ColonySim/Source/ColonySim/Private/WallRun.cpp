@@ -42,6 +42,7 @@ constexpr float kWallNose = 0.4f;       // it looks this far ahead along its way
 constexpr float kWallTrunkThick = 0.14f;  // the thinnest trunk it runs round, metres of radius
 constexpr float kWallTrunkHigh = 2.4f;
 constexpr float kWallBodyUp = 0.3f;     // the middle of a body over its feet
+constexpr float kWallTurnStep = 0.8f;   // cosine of the most its up turns in one step
 constexpr int kWallWindow = 26;         // cells looked at round the two ends of a way
 constexpr int kWallWindowMost = 72;     // cells across, at most
 constexpr int kWallPops = 9000;
@@ -942,6 +943,25 @@ bool WallRunSystem::plan(Entity pawn, Aim aim, Entity prey, float goalX, float g
     if (way.empty()) {
         return false;
     }
+    // Its body starts to turn before a corner and is done after it, however short the leg between two of them.
+    for (int round = 0; round < 10; ++round) {
+        WallPoint before = start;
+        for (size_t i = 0; i + 1 < way.size(); ++i) {
+            const WallPoint own = way[i];
+            const WallPoint& after = way[i + 1];
+            if (!own.leap && !after.leap) {
+                WallPoint& p = way[i];
+                p.nx = 0.25f * before.nx + 0.5f * own.nx + 0.25f * after.nx;
+                p.ny = 0.25f * before.ny + 0.5f * own.ny + 0.25f * after.ny;
+                p.nz = 0.25f * before.nz + 0.5f * own.nz + 0.25f * after.nz;
+                if (wallLen(p.nx, p.ny, p.nz) < 1.0e-3f) {
+                    p = own;
+                }
+                wallUnit(p.nx, p.ny, p.nz);
+            }
+            before = own;
+        }
+    }
 
     WallRunner& w = reg.get_or_emplace<WallRunner>(pawn);
     if (!under) {
@@ -1073,6 +1093,21 @@ void WallRunSystem::advance(Entity pawn, WallRunner& w, const WallRunSpec& spec,
             left = 0.0f;
         }
     }
+    // No body goes over in one step, however sharp the corner.
+    const float with = w.at.nx * p.nx + w.at.ny * p.ny + w.at.nz * p.nz;
+    if (with < kWallTurnStep) {
+        const WallPoint own = p;
+        float lo = 0.0f;
+        float hi = 1.0f;
+        for (int k = 0; k < 8; ++k) {
+            const float t = 0.5f * (lo + hi);
+            p.nx = w.at.nx + (own.nx - w.at.nx) * t;
+            p.ny = w.at.ny + (own.ny - w.at.ny) * t;
+            p.nz = w.at.nz + (own.nz - w.at.nz) * t + (with < -0.95f ? 0.2f * t : 0.0f);
+            wallUnit(p.nx, p.ny, p.nz);
+            (w.at.nx * p.nx + w.at.ny * p.ny + w.at.nz * p.nz < kWallTurnStep ? hi : lo) = t;
+        }
+    }
     // Its nose follows the way a little ahead of it.
     float ahead = kWallNose;
     WallPoint look = p;
@@ -1172,17 +1207,22 @@ void WallRunSystem::airStep(Entity pawn, WallRunner& w, const WallRunSpec& spec,
         w.fx += (fx - w.fx) * 0.3f;
         w.fy += (fy - w.fy) * 0.3f;
         w.fz += (fz - w.fz) * 0.3f;
-        const float along = w.fx * p.nx + w.fy * p.ny + w.fz * p.nz;
-        w.fx -= along * p.nx;
-        w.fy -= along * p.ny;
-        w.fz -= along * p.nz;
-        if (wallLen(w.fx, w.fy, w.fz) < 0.1f) {
-            w.fx = fx;
-            w.fy = fy;
-            w.fz = fz;
-        }
-        wallUnit(w.fx, w.fy, w.fz);
     }
+    const float along = w.fx * p.nx + w.fy * p.ny + w.fz * p.nz;  // straight at a wall there is nothing ahead, only this to keep
+    w.fx -= along * p.nx;
+    w.fy -= along * p.ny;
+    w.fz -= along * p.nz;
+    if (wallLen(w.fx, w.fy, w.fz) < 0.1f) {
+        w.fx = fx;
+        w.fy = fy;
+        w.fz = fz;
+        if (wallLen(fx, fy, fz) < 0.1f) {  // head on: it lands with its nose up
+            w.fx = -p.nz * p.nx;
+            w.fy = -p.nz * p.ny;
+            w.fz = 1.0f - p.nz * p.nz;
+        }
+    }
+    wallUnit(w.fx, w.fy, w.fz);
     put(pawn, w, p);
     if (done < w.leapSteps) {
         return;
