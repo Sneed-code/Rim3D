@@ -962,10 +962,16 @@ float UBuildingSubsystem::GetArtScale(colony::DefId Def) const
 	return Look && Look->ArtMesh ? Look->ArtScale : 1.0f;
 }
 
+bool UBuildingSubsystem::BuiltSimIsShown() const
+{
+	const USimSubsystem* const Now = Bridge.Get();
+	return BuiltSim && Now && Now->GetSim() == BuiltSim;
+}
+
 bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const
 {
 	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;
-	if (!Look || Look->bItem || !BuiltSim)
+	if (!Look || Look->bItem || !BuiltSimIsShown())
 	{
 		return false;
 	}
@@ -1010,7 +1016,7 @@ void UBuildingSubsystem::FittingWallOf(const colony::Snapshot& Shot, const colon
 {
 	OutDef = colony::DefId();
 	OutStuff = colony::DefId();
-	if (!BuiltSim)
+	if (!BuiltSimIsShown())
 	{
 		return;
 	}
@@ -1265,7 +1271,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 
 UMaterialInterface* UBuildingSubsystem::SurfaceOf(colony::DefId Stuff)
 {
-	if (!Stuff.valid() || !BuiltSim)
+	if (!Stuff.valid() || !BuiltSimIsShown())
 	{
 		return nullptr;
 	}
@@ -1293,14 +1299,14 @@ UMaterialInterface* UBuildingSubsystem::SurfaceOf(colony::DefId Stuff)
 UMaterialInterface* UBuildingSubsystem::GetWallSurface(colony::DefId Def, colony::DefId Stuff)
 {
 	// An old wall of a place to explore has a face of its own (visual.surface on the wall); any other wall its stuff's.
-	const bool bOwn = Def.valid() && BuiltSim && BuiltSim->defs().get(Def).has("visual.link") && BuiltSim->defs().get(Def).has("visual.surface");
+	const bool bOwn = Def.valid() && BuiltSimIsShown() && BuiltSim->defs().get(Def).has("visual.link") && BuiltSim->defs().get(Def).has("visual.surface");
 	return SurfaceOf(bOwn ? Def : Stuff);
 }
 
 int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link, int32 Window, bool bKit)
 {
 	const FDefLook* DefLook = LookOfDef(Def);
-	if (!DefLook || !BuiltSim)
+	if (!DefLook || !BuiltSimIsShown())
 	{
 		return -1;
 	}
@@ -1770,7 +1776,7 @@ void UBuildingSubsystem::Refresh()
 float UBuildingSubsystem::LampOf(const colony::ThingView& View) const
 {
 	const FDefLook* Look = LookOfDef(View.def);
-	if (!Look || !BuiltSim)
+	if (!Look || !BuiltSimIsShown())
 	{
 		return LampShared::Auto;
 	}
@@ -3032,7 +3038,7 @@ void UBuildingSubsystem::SetBlueprintOutlines(bool bOn)
 void UBuildingSubsystem::DrawBlueprintOutlines(const colony::Snapshot& Snapshot)
 {
 	UWorld* World = GetWorld();
-	if (!World || !BuiltSim)
+	if (!World || !BuiltSimIsShown())
 	{
 		return;
 	}
@@ -3127,7 +3133,7 @@ void UBuildingSubsystem::GetWallParts(const FHoleWall& Wall, TArray<VisualMesh::
 {
 	OutParts.Reset();
 	const FDefLook* DefLook = LookOfDef(Wall.Def);
-	if (!DefLook || !BuiltSim)
+	if (!DefLook || !BuiltSimIsShown())
 	{
 		return;
 	}

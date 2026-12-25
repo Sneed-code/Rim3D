@@ -946,9 +946,15 @@ void UTerrainSubsystem::MarkPlantDirty(colony::CellPos Cell)
 	}
 }
 
+bool UTerrainSubsystem::BuiltSimIsShown() const
+{
+	const USimSubsystem* const Now = Bridge.Get();
+	return BuiltSim && Now && Now->GetSim() == BuiltSim && Now->GetSimGeneration() == BuiltGeneration;
+}
+
 void UTerrainSubsystem::SetPlantSuppressed(colony::CellPos Cell, bool bSuppressed)
 {
-	if (!BuiltSim)
+	if (!BuiltSimIsShown())
 	{
 		return;
 	}
@@ -1953,7 +1959,7 @@ FTransform UTerrainSubsystem::PlantTransform(const colony::Map& Map, int32 Kind,
 
 bool UTerrainSubsystem::GetPlantLook(colony::CellPos Cell, colony::DefId Def, uint32 GrowthPpm, FTerrainPlantLook& Out) const
 {
-	if (!BuiltSim || !TerrainActor || !Def.valid() || Def.value >= static_cast<uint32>(VisualOfDef.Num()))
+	if (!BuiltSimIsShown() || !TerrainActor || !Def.valid() || Def.value >= static_cast<uint32>(VisualOfDef.Num()))
 	{
 		return false;
 	}
@@ -2200,7 +2206,7 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 void UTerrainSubsystem::GetEdgeKinds(TArray<FTerrainEdgeKind>& Out) const
 {
 	Out.Reset();
-	if (!BuiltSim || PlantVisuals.IsEmpty())
+	if (!BuiltSimIsShown() || PlantVisuals.IsEmpty())
 	{
 		return;
 	}

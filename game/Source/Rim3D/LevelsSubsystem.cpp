@@ -587,7 +587,7 @@ void ULevelsSubsystem::ApplyVisibility(bool bForce)
 
 const ULevelsSubsystem::FFloorStyle* ULevelsSubsystem::StyleOf(uint32 DefValue)
 {
-	if (DefValue == UINT32_MAX || !BuiltSim)
+	if (DefValue == UINT32_MAX || !Bridge.IsValid() || Bridge->GetSim() != BuiltSim || BuiltSim == nullptr)
 	{
 		return nullptr;
 	}
