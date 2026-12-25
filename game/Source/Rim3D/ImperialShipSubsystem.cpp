@@ -2,6 +2,7 @@
 
 #include "BlastFxSubsystem.h"
 #include "FrameCost.h"
+#include "GunFlashSubsystem.h"
 #include "ShipDraw.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
@@ -29,6 +30,7 @@
 #include "Serialization/JsonSerializer.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/GunFlash.h"
 #include "ColonySim/ShipGuns.h"
 
 #include <memory>
@@ -586,9 +588,9 @@ void UImperialShipSubsystem::Fire(const colony::ShipShot& Shot)
 		Shell.LengthM = static_cast<float>(Reach * 0.6);
 		Shell.WidthM = static_cast<float>(FMath::Clamp(Reach * 0.03, 0.08, 0.35));
 	}
-	if (UBlastFxSubsystem* const Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+	if (UGunFlashSubsystem* const GunFlash = GetWorld()->GetSubsystem<UGunFlashSubsystem>())
 	{
-		Blast->SpawnMuzzleFlash(Muzzle, Way, static_cast<float>(Reach * 60.0));
+		GunFlash->Fire(0xF0000000u + static_cast<uint32>(Gun), Muzzle, Way, colony::draw::powderFlash(static_cast<float>(Reach * 60.0)));
 	}
 	USoundSubsystem* const Sound = GetWorld()->GetSubsystem<USoundSubsystem>();
 	const FString* const Cue = ShotCues.Find(Key);

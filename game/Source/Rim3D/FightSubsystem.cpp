@@ -19,6 +19,7 @@
 #include "ShooterFeelSubsystem.h"
 
 #include "BlastFxSubsystem.h"
+#include "GunFlashSubsystem.h"
 #include "SeveredPieceActor.h"
 
 #include "BloodSubsystem.h"
@@ -54,6 +55,7 @@
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
+#include "RobotSubsystem.h"
 #include "SimSubsystem.h"
 #include "StarshipSubsystem.h"
 #include "VisualMesh.h"
@@ -71,6 +73,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/GunFlash.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -91,7 +94,6 @@ namespace
 	constexpr float FightDamageNumberSeconds = 1.0f;
 	constexpr float FightAlertFlashSeconds = 2.5f;  // how long the "!" stays over a newly alerted enemy
 
-	const float FightMuzzleSmokeMinCameraCm = 150.0f;
 	const TCHAR* const FightSolidMaterialPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 	const TCHAR* const FightDecalMaterialPath = TEXT("/Game/Rim3D/Generated/Fights/M_WoundDecal.M_WoundDecal");
 
@@ -156,9 +158,7 @@ namespace
 	constexpr float FightBeamLingerSeconds = 0.18f;
 	constexpr int32 FightMaxParticles = 1800;
 	constexpr int32 FightMaxDecals = 160;
-	constexpr int32 FightLightCount = 6;
-	constexpr float FightLightSeconds = 0.09f;
-	constexpr float FightLightIntensity = 2500.0f;
+	constexpr float FightLightIntensity = 2500.0f;  // a rifle flash's; UGunFlashSubsystem fits it to the camera
 	/** Lights riding bullets, bolts and lasers in flight (sneed 2026-12-09: "bullets have lighting as well / lasers"). */
 	constexpr int32 FightTracerLightCount = 6;
 	constexpr float FightTracerLightBullet = 220.0f;
@@ -558,24 +558,6 @@ void UFightSubsystem::EnsureEffects()
 		CasingInstances.Add(MakeInstanced(MakeBox(6.0f, 1.9f, 1.9f, FLinearColor(0.55f, 0.06f, 0.05f), false)));
 	}
 
-	Lights.Reset();
-	LightAges.Reset();
-	for (int32 I = 0; I < FightLightCount; ++I)
-	{
-		UPointLightComponent* Light = NewObject<UPointLightComponent>(Holder);
-		Light->SetMobility(EComponentMobility::Movable);
-		Light->SetIntensityUnits(ELightUnits::Candelas);
-		Light->SetIntensity(0.0f);
-		Light->SetLightColor(FLinearColor(1.0f, 0.72f, 0.38f));
-		Light->SetAttenuationRadius(700.0f);
-		Light->SetCastShadows(false);
-		Light->SetupAttachment(Holder->GetRootComponent());
-		Light->RegisterComponent();
-		Light->SetVisibility(false);
-		Lights.Add(Light);
-		LightAges.Add(FightLightSeconds);
-		LightPeaks.Add(FightLightIntensity);
-	}
 	TracerLights.Reset();
 	for (int32 I = 0; I < FightTracerLightCount; ++I)
 	{
@@ -646,13 +628,6 @@ void UFightSubsystem::ResetEffects()
 		if (Component)
 		{
 			Component->ClearInstances();
-		}
-	}
-	for (UPointLightComponent* Light : Lights)
-	{
-		if (Light)
-		{
-			Light->SetVisibility(false);
 		}
 	}
 }
@@ -763,6 +738,9 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	}
 	// The bullet leaves from the drawn gun's muzzle (sneed): the flash and the tracer start there and fly to where the
 	// sim's bullet lands. An arrow leaves from the nocked arrow's point, with no flash (docs/design/bows.md).
+	const colony::ThingView* ShooterView = Bridge->GetCurrentSnapshot().find(Event.thing);
+	// A vehicle's gun fired by its rider: not the one in the rider's own hands.
+	const bool bOtherGun = ShooterView && ShooterView->weapon.valid() && Event.def.valid() && ShooterView->weapon != Event.def;
 	const UWeaponDrawSubsystem* BowDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
 	FVector ArrowTip;
 	const bool bBow = BowDraw && BowDraw->GetBowArrowTip(Event.thing, ArrowTip);
@@ -781,19 +759,29 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 		++MuzzleShots;
 		++PilasFromHand;
 	}
-	else if (!bBow && FindDrawnMuzzle(Event.thing, Muzzle))
+	else if (!bBow && !bOtherGun && FindDrawnMuzzle(Event.thing, Muzzle))
 	{
 		++MuzzleShots;
 	}
+	else if (Event.thing == colony::kNoEntity)
+	{
+		// A guard robot's gun: nobody's hands, its own turned barrel.
+		if (const URobotSubsystem* Robots = GetWorld()->GetSubsystem<URobotSubsystem>())
+		{
+			FVector Tip;
+			Muzzle = Robots->FindMuzzle(Muzzle, Tip) ? Tip : Muzzle;
+		}
+	}
 	// A war machine's gun (sneed 2026-12-03: "miltors dont have any gun muzzle flash, nor do scorchers who are supposed
 	// to spew out a stream of sustained napalm"): a flame stream from a flamethrower, a big flash from the rest.
-	const colony::ThingView* ShooterView = Bridge->GetCurrentSnapshot().find(Event.thing);
 	const USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	const ASimAnimalActor* Machine = Machines ? Machines->FindAnimal(Event.thing) : nullptr;
-	const colony::Def* GunDef = ShooterView && ShooterView->weapon.valid() && Bridge->GetDefs() ? &Bridge->GetDefs()->get(ShooterView->weapon) : nullptr;
+	// The gun that fired is the event's own (a turret, a robot or a machine's gun is in nobody's hands).
+	const colony::DefId GunId = Event.def.valid() ? Event.def : ShooterView ? ShooterView->weapon : colony::DefId{};
+	const colony::Def* GunDef = GunId.valid() && Bridge->GetDefs() ? &Bridge->GetDefs()->get(GunId) : nullptr;
 	// The incinerator (visual.flameStream "napalm", sneed 2026-12-06) throws liquid burning gel, in anyone's hands.
 	const bool bNapalm = GunDef && GunDef->text("visual.flameStream") == "napalm";
-	if (GunDef && (GunDef->flag("visual.flameStream") || bNapalm))
+	if (GunDef && ShooterView && (GunDef->flag("visual.flameStream") || bNapalm))
 	{
 		const FVector Facing = Machine ? Machine->GetActorForwardVector()
 			: FVector(ShooterView->facingX, ShooterView->facingY, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
@@ -824,7 +812,7 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	}
 	if (!bBow && !bPilaThrow)
 	{
-		// Which way the gun points: at the shooter's target when it has one, else the way it faces.
+		// Which way the gun points: along the shot itself; else at the shooter's target, else the way it faces.
 		FVector Aim = Machine ? Machine->GetActorForwardVector()
 			: ShooterView ? FVector(ShooterView->facingX, ShooterView->facingY, 0.0f).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector)
 			: FVector::ForwardVector;
@@ -833,38 +821,29 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 		{
 			Aim = (Target + FVector(0.0, 0.0, Machine ? 100.0 : 110.0) - Muzzle).GetSafeNormal(UE_SMALL_NUMBER, Aim);
 		}
-		// Each gun its own flash (sneed 2026-12-09): visual.muzzleFlashCm when the def gives one, else by kind of gun.
-		float FlashCm = 28.0f;
-		bool bEnergy = false;
-		if (Machine)
+		if (Event.target != colony::kNoEntity)
 		{
-			FlashCm = FMath::Clamp(Machine->GetDrawLengthCm() * 0.35f, 35.0f, 90.0f);
+			for (const colony::ProjectileView& Shot : Bridge->GetCurrentSnapshot().projectiles)
+			{
+				if (Shot.id == Event.target)
+				{
+					Aim = FVector(Shot.vx, Shot.vy, Shot.vz).GetSafeNormal(UE_SMALL_NUMBER, Aim);
+					break;
+				}
+			}
 		}
-		else if (GunDef)
+		// Every gun's flash and its light by one rule (docs/design/gun-flash.md).
+		colony::draw::GunFlashLook Look = Bridge->GetDefs() ? colony::draw::gunFlashOf(*Bridge->GetDefs(), GunId, ShooterView && ShooterView->faction == 1)
+			: colony::draw::GunFlashLook{};
+		if (Machine && Look.kind == colony::draw::FlashKind::Powder)
 		{
-			const std::string& Name = GunDef->defName();
-			auto Has = [&Name](const char* Part) { return Name.find(Part) != std::string::npos; };
-			bEnergy = GunDef->flag("visual.plasma") || Has("Charge") || Has("Pulse") || Has("Laser") ||
-				GunDef->text("verbs.0.defaultProjectile").find("Charge") != std::string::npos;
-			FlashCm = Has("Shotgun") ? 46.0f
-				: (Has("Pistol") || Has("Revolver") || Has("Autopistol")) ? 18.0f
-				: (Has("Sniper") || Has("Minigun") || Has("LMG") || Has("Heavy")) ? 40.0f
-				: Has("SMG") ? 22.0f
-				: 28.0f;
-			FlashCm = static_cast<float>(GunDef->number("visual.muzzleFlashCm", FlashCm));
+			// A war machine's gun is at least as big as the machine says.
+			Look = colony::draw::powderFlash(FMath::Max(Look.sizeCm, FMath::Clamp(Machine->GetDrawLengthCm() * 0.35f, 35.0f, 90.0f)));
 		}
-		if (bEnergy)
+		if (UGunFlashSubsystem* GunFlash = GetWorld()->GetSubsystem<UGunFlashSubsystem>(); GunFlash && Look.kind != colony::draw::FlashKind::None)
 		{
-			// A charge or laser gun has no burning powder: no fire tongue, only its own coloured light.
 			++Flashes;
-			const bool bLaserGun = GunDef && GunDef->text("verbs.0.defaultProjectile").find("Laser") != std::string::npos;
-			const bool bFriendlyShot = ShooterView && ShooterView->faction == 1;
-			FlashLight(Muzzle + Aim * 10.0f, !bLaserGun ? FLinearColor(0.45f, 0.78f, 1.0f)
-				: bFriendlyShot ? FLinearColor(0.25f, 1.0f, 0.35f) : FLinearColor(1.0f, 0.15f, 0.1f), FightLightIntensity * 1.2f, 700.0f);
-		}
-		else
-		{
-			SpawnFlash(Muzzle, Aim, FlashCm, FLinearColor(1.0f, 0.62f, 0.28f));
+			GunFlash->Fire(entt::to_integral(Event.thing) + 1u, Muzzle, Aim, Look);  // + 1: nobody (all ones) becomes 0
 		}
 	}
 	EjectCasing(Event);
@@ -1214,53 +1193,11 @@ void UFightSubsystem::SpawnMachineBreakdown(const FVector& At, float SizeScale)
 	}
 }
 
-void UFightSubsystem::SpawnFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm, const FLinearColor& Color)
+void UFightSubsystem::FlashLight(const FVector& At, const FLinearColor& Color, float Intensity)
 {
-	++Flashes;
-	// The photographed fire tongue and ball (sneed 2026-12-09: no more low-poly puffs): soft, see-through sprites, so they
-	// are fine near the camera too. The old opaque flash shapes are drawn only if the photo sprites can't be.
-	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
-	if (!Blast || !Blast->SpawnMuzzleFlash(Muzzle, Direction, SizeCm))
+	if (UGunFlashSubsystem* GunFlash = GetWorld()->GetSubsystem<UGunFlashSubsystem>())
 	{
-		const APlayerCameraManager* FlashCamera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
-		const bool bNearCamera = FlashCamera && FVector::Dist(FlashCamera->GetCameraLocation(), Muzzle) <= FightMuzzleSmokeMinCameraCm;
-		if (!bNearCamera && Particles.Num() + 2 < FightMaxParticles)
-		{
-			FParticle Big;
-			Big.Kind = EFightParticle::Flash;
-			Big.Position = Muzzle;
-			Big.SizeCm = 9.0f;
-			Big.Life = 0.04f;
-			Big.Gravity = 0.0f;
-			Particles.Add(Big);
-		}
-	}
-	// A real muzzle flash lights the shooter, the gun and the walls around for a frame or two: brighter and wider for a
-	// bigger flash (a rifle's ~30 cm tongue gives the old 2500 cd, a shotgun's or a heavy's more).
-	const float Scale = FMath::Clamp(SizeCm / 30.0f, 0.5f, 3.0f);
-	FlashLight(Muzzle + Direction.GetSafeNormal() * SizeCm * 0.3f, Color, FightLightIntensity * Scale, 500.0f + 400.0f * Scale);
-}
-
-void UFightSubsystem::FlashLight(const FVector& At, const FLinearColor& Color, float Intensity, float RadiusCm)
-{
-	if (Lights.Num() == 0)
-	{
-		return;
-	}
-	const int32 Index = NextLight++ % Lights.Num();
-	if (!Lights[Index])
-	{
-		return;
-	}
-	Lights[Index]->SetWorldLocation(At);
-	Lights[Index]->SetVisibility(true);
-	Lights[Index]->SetLightColor(Color);
-	Lights[Index]->SetIntensity(Intensity);
-	Lights[Index]->SetAttenuationRadius(RadiusCm);
-	LightAges[Index] = 0.0f;
-	if (LightPeaks.IsValidIndex(Index))
-	{
-		LightPeaks[Index] = Intensity;
+		GunFlash->Glint(At, Color, Intensity / FightLightIntensity);
 	}
 }
 
@@ -1273,6 +1210,9 @@ void UFightSubsystem::UpdateTracerLights(const TArray<TPair<FVector, FLinearColo
 	// The nearest glows to the camera get the lights (a handful is all a firefight needs; far ones would not show).
 	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
 	const FVector Eye = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
+	// As bright as the camera needs to see them (docs/design/gun-flash.md).
+	const UGunFlashSubsystem* GunFlash = GetWorld()->GetSubsystem<UGunFlashSubsystem>();
+	const float ForCamera = GunFlash && !Glows.IsEmpty() ? GunFlash->GetLightScale() : 1.0f;
 	TArray<int32> Order;
 	Order.Reserve(Glows.Num());
 	for (int32 I = 0; I < Glows.Num(); ++I)
@@ -1298,7 +1238,7 @@ void UFightSubsystem::UpdateTracerLights(const TArray<TPair<FVector, FLinearColo
 		const int32 G = Order[L];
 		Light->SetWorldLocation(Glows[G].Key);
 		Light->SetLightColor(Glows[G].Value);
-		Light->SetIntensity(Strengths[G]);
+		Light->SetIntensity(Strengths[G] * ForCamera);
 		if (!Light->IsVisible())
 		{
 			Light->SetVisibility(true);
@@ -2180,7 +2120,6 @@ void UFightSubsystem::Tick(float DeltaTime)
 			UpdateParticles(GameDelta);
 			UpdateCasings(GameDelta);
 			UpdateTreeScars(DeltaTime);
-			UpdateLights(GameDelta);
 			SyncPawns();
 		}
 	}
@@ -3088,26 +3027,6 @@ void UFightSubsystem::UpdateCasings(float GameDelta)
 		if (!ByKind[Kind].IsEmpty())
 		{
 			Component->AddInstances(ByKind[Kind], false, true);
-		}
-	}
-}
-
-void UFightSubsystem::UpdateLights(float GameDelta)
-{
-	for (int32 Index = 0; Index < Lights.Num(); ++Index)
-	{
-		if (!Lights[Index] || LightAges[Index] >= FightLightSeconds)
-		{
-			continue;
-		}
-		LightAges[Index] += GameDelta;
-		if (LightAges[Index] >= FightLightSeconds)
-		{
-			Lights[Index]->SetVisibility(false);
-		}
-		else
-		{
-			Lights[Index]->SetIntensity((LightPeaks.IsValidIndex(Index) ? LightPeaks[Index] : FightLightIntensity) * FMath::Square(1.0f - LightAges[Index] / FightLightSeconds));
 		}
 	}
 }

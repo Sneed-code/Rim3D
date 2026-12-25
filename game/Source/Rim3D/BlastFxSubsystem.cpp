@@ -1057,36 +1057,128 @@ void UBlastFxSubsystem::SpawnMegaBlast(const FVector& Centre, const FVector& Gro
 	FlashScale = 12.0f;
 }
 
-bool UBlastFxSubsystem::SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm)
+bool UBlastFxSubsystem::SpawnGunFlash(const FVector& Muzzle, const FVector& Direction, const colony::draw::GunFlashLook& Look, bool bHeld)
 {
-	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 10)
+	if (Look.kind == colony::draw::FlashKind::None || !EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 10)
 	{
 		return false;
 	}
 	const FVector Dir = Direction.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const float Cm = Look.sizeCm;
 	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
-	FSprite& Tongue = Add(EKind::Fire);
-	Tongue.Position = Muzzle + Dir * SizeCm * 0.35f;
-	Tongue.Axis = Dir;
-	Tongue.Stretch = 2.2f;
-	Tongue.StartCm = SizeCm * 0.5f;
-	Tongue.EndCm = SizeCm * 0.6f;
-	Tongue.Life = 0.05f;
-	Tongue.FrameFrom = 0.0f;
-	Tongue.FrameTo = 3.0f;
-	Tongue.FireGain = FireGain * 3.5f;
-	Tongue.Roll = Random.FRandRange(-15.0f, 15.0f);
-	Tongue.Tint = BlastSoot;
-	FSprite& Ball = Add(EKind::Fire);
-	Ball.Position = Muzzle + Dir * SizeCm * 0.1f;
-	Ball.StartCm = SizeCm * 0.55f;
-	Ball.EndCm = SizeCm * 0.7f;
-	Ball.Life = 0.04f;
-	Ball.FrameFrom = 0.0f;
-	Ball.FrameTo = 2.0f;
-	Ball.FireGain = FireGain * 4.0f;
+	const int32 Frames = bHeld ? MAX_int32 : colony::draw::kFlashFrames;
+	const auto Start = [this, Frames](EKind Kind, float Seconds) -> FSprite&
+	{
+		FSprite& Sprite = Add(Kind);
+		Sprite.Life = Seconds;
+		Sprite.FadeIn = 0.0f;
+		Sprite.Drag = 0.0f;
+		Sprite.Hold = Frames;
+		return Sprite;
+	};
+	if (Look.kind == colony::draw::FlashKind::Energy)
+	{
+		// The plasma burst's own middle frames (it opens dark), one round the muzzle and one drawn out along the shot.
+		if (HasFx(EFx::PlasmaImpact))
+		{
+			for (int32 I = 0; I < 2; ++I)
+			{
+				FSprite& Burst = Start(EKind::FxPlasma, 0.07f);
+				Burst.Position = Muzzle + Dir * Cm * (I == 0 ? 0.1f : 0.6f);
+				Burst.StartCm = Burst.EndCm = Cm * (I == 0 ? 1.3f : 0.7f);
+				Burst.FrameFrom = 10.0f;
+				Burst.FrameTo = 34.0f;
+				Burst.Tint = FLinearColor(Look.r, Look.g, Look.b);
+				Burst.FireGain = 3.0f;
+				if (I == 1)
+				{
+					Burst.Axis = Dir;
+					Burst.Stretch = 2.0f;
+					Burst.Roll = 0.0f;
+				}
+			}
+			return true;
+		}
+	}
+	if (bPlumeArt)
+	{
+		// Burning gas out of the barrel (the rocket motor's flame, M_BlastPlume, whose hot end sits at the muzzle): one long
+		// tongue, and shorter ones thrown out to the sides, more of them the bigger the gun.
+		const auto Tongue = [this, &Start, &Muzzle, FireGain](const FVector& Way, float Length, float Width, float Gain)
+		{
+			FSprite& Flame = Start(EKind::Plume, 0.055f);
+			Flame.Position = Muzzle + Way * Length * 0.5f;
+			Flame.Axis = Way;
+			Flame.Stretch = Length / Width;
+			Flame.StartCm = Width * 0.9f;
+			Flame.EndCm = Width * 1.1f;
+			Flame.FireGain = FireGain * Gain;
+			Flame.Flip = Random.FRand() * 100.0f;
+			Flame.Roll = Random.FRandRange(-4.0f, 4.0f);
+		};
+		Tongue(Dir, Cm * Random.FRandRange(1.2f, 1.6f), Cm * 0.55f, 2.2f);
+		const FVector Side = FVector::CrossProduct(Dir, FMath::Abs(Dir.Z) < 0.9 ? FVector::UpVector : FVector::RightVector).GetSafeNormal();
+		const FVector Up = FVector::CrossProduct(Side, Dir);
+		const int32 Jets = Cm < 24.0f ? 2 : Cm < 45.0f ? 3 : 5;
+		const float Turn = Random.FRandRange(0.0f, 360.0f);
+		for (int32 I = 0; I < Jets; ++I)
+		{
+			const float Round = FMath::DegreesToRadians(Turn + 360.0f * I / Jets + Random.FRandRange(-20.0f, 20.0f));
+			const FVector Out = Side * FMath::Cos(Round) + Up * FMath::Sin(Round);
+			Tongue((Dir + Out * Random.FRandRange(0.5f, 1.1f)).GetSafeNormal(), Cm * Random.FRandRange(0.4f, 0.75f), Cm * 0.3f, 1.8f);
+		}
+	}
+	else
+	{
+		FSprite& Long = Start(EKind::Fire, 0.055f);
+		Long.Position = Muzzle + Dir * Cm * 0.4f;
+		Long.Axis = Dir;
+		Long.Stretch = 2.2f;
+		Long.StartCm = Cm * 0.5f;
+		Long.EndCm = Cm * 0.6f;
+		Long.FrameFrom = 3.0f;
+		Long.FrameTo = 7.0f;
+		Long.FireGain = FireGain * 3.5f;
+		Long.Roll = Random.FRandRange(-15.0f, 15.0f);
+		Long.Tint = BlastSoot;
+	}
+	// The hot ball of gas at the muzzle.
+	FSprite& Ball = Start(EKind::Fire, 0.05f);
+	Ball.Position = Muzzle + Dir * Cm * 0.15f;
+	Ball.StartCm = Cm * 0.45f;
+	Ball.EndCm = Cm * 0.6f;
+	Ball.FrameFrom = 3.0f;
+	Ball.FrameTo = 6.0f;
+	Ball.FireGain = FireGain * 3.5f;
 	Ball.Tint = BlastSoot;
+	// A thin wisp of its smoke hangs a moment, for the next flash to light. Only near: nobody sees it from afar.
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+	if (Camera && FVector::DistSquared(Camera->GetCameraLocation(), Muzzle) < FMath::Square(3000.0) && Sprites.Num() < GBlastMaxSprites.GetValueOnGameThread() / 2)
+	{
+		FSprite& Wisp = Add(EKind::Smoke);
+		Wisp.Position = Muzzle + Dir * Cm * 0.8f;
+		Wisp.Velocity = Dir * 90.0f;
+		Wisp.Drag = 3.0f;
+		Wisp.Gravity = -25.0f;
+		Wisp.Wind = 1.0f;
+		Wisp.StartCm = Cm * 0.5f;
+		Wisp.EndCm = Cm * 2.0f;
+		Wisp.Life = Random.FRandRange(0.6f, 0.9f);
+		Wisp.FadeIn = 0.04f;
+		Wisp.Opacity = 0.12f;
+		Wisp.FrameFrom = 6.0f;
+		Wisp.FrameTo = 40.0f;
+		Wisp.Tint = FLinearColor(0.4f, 0.39f, 0.37f);
+	}
 	return true;
+}
+
+void UBlastFxSubsystem::ReleaseGunFlashes()
+{
+	for (FSprite& Sprite : Sprites)
+	{
+		Sprite.Hold = FMath::Min(Sprite.Hold, colony::draw::kFlashFrames);
+	}
 }
 
 void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground, float RadiusM, bool bFire)
@@ -2984,7 +3076,16 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 	for (int32 Index = Sprites.Num() - 1; Index >= 0; --Index)
 	{
 		FSprite& Sprite = Sprites[Index];
-		Sprite.Age += DeltaTime;
+		if (Sprite.Hold > 0 && DeltaTime > 0.0f)
+		{
+			// A flash shorter than a slow frame would never be seen.
+			--Sprite.Hold;
+			Sprite.Age = FMath::Min(Sprite.Age + DeltaTime, Sprite.Life * 0.4f);
+		}
+		else
+		{
+			Sprite.Age += DeltaTime;
+		}
 		if (Sprite.Age >= Sprite.Life)
 		{
 			Sprites.RemoveAtSwap(Index);

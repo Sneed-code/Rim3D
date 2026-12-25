@@ -7,6 +7,7 @@
     {"paths": ["game/Source/Rim3D/OrdersSubsystem*", "game/Source/Rim3D/BlueprintSubsystem*", "game/Source/Rim3D/RoadSubsystem*", "data/defs/Roads/*"], "smokes": ["hud"]},
     {"paths": ["game/Source/Rim3D/BlueprintSubsystem*"], "smokes": ["orders"]},
     {"paths": ["game/Source/Rim3D/*GunRange*", "game/Source/Rim3D/*Shooter*", "game/Source/Rim3D/*WeaponDraw*", "game/Source/Rim3D/*WeaponHolster*", "game/Source/Rim3D/*HoldDraw*", "game/Source/Rim3D/*GunView*", "data/defs/Things/Weapons*", "data/defs/HoldStyles/*", "assets/guns.json"], "smokes": ["gunrange -GunRangeScript"]},
+    {"paths": ["game/Source/Rim3D/*GunFlash*", "game/Plugins/ColonySim/Source/*GunFlash*"], "smokes": ["gunflash"]},
     {"paths": ["game/Source/Rim3D/*Battle*"], "smokes": ["battle -BattleMinutes=3"]},
     {"paths": ["game/Source/Rim3D/*Parkour*", "game/Source/Rim3D/*Climb*", "game/Plugins/ColonySim/Source/*Parkour*", "game/Plugins/ColonySim/Source/*Solids.*"], "smokes": ["parkour"]},
     {"paths": ["game/Source/Rim3D/*Protagonist*", "game/Source/Rim3D/*SmokeTestJump*"], "smokes": ["jump"]},

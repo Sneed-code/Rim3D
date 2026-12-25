@@ -5,9 +5,9 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
 - **Holds:** `ekemkj` b6274219 (the colony view's frame rate: every panel in the game's one window; smoke `colonyview`), `lsm3rl` ea4dfc01 (god mode: growing zones stand
   full grown at once), `xchp0h` 4f702779 (the person's own face and skin on the MetaHuman mesh), `xwjtwz` 57a22234f (no
   more white tree trunks), `ufutwf` e6b984c84 (shutter doors as one piece, light in the premade buildings, plants out of floors), `7nctnj` cf52336e (build menu, roads crash, premade
-  buildings lock onto a damaged one). Each has its own note here.
-- **Still to come:** roofs and seeing inside, big animals, gunfire light.
-- **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders`.
+  buildings lock onto a damaged one), `816wfz` b760149a (gunfire lights up the dark). Each has its own note here.
+- **Still to come:** roofs and seeing inside, big animals.
+- **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders fights`.
 - **`xwjtwz` fails any smoke with a map** where a plant or rock stands without its colour picture. Checked against the files on the PC, 12-25: every plant and tree material made
   by `placeholder-art` and `tree-art` has its picture under the name the check looks for. A line "plant drawn plain" goes to that thread.
 - **Art steps, long:** creator-bodies (38 to 55 minutes), makehuman-bodies.

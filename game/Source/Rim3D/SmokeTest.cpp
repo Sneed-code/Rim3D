@@ -437,6 +437,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildOutlandPhases();
 	}
+	else if (TestName == TEXT("gunflash"))
+	{
+		BuildGunFlashPhases();
+	}
 	else if (TestName == TEXT("perf"))
 	{
 		BuildPerfPhases();

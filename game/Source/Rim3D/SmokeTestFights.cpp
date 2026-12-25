@@ -10,6 +10,7 @@
 
 #include "BloodSubsystem.h"
 #include "FightSubsystem.h"
+#include "GunFlashSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
@@ -591,9 +592,10 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			State->bFired = F->Fire();
 			return;
 		}
+		const UGunFlashSubsystem* Flash = GetWorld()->GetSubsystem<UGunFlashSubsystem>();
 		// Once the streak is on its way and the flash is still up, stop the clock. (Not "well on its way": a target close by ends
 		// the streak within a few frames, so the first frames after it leaves the muzzle are all there is.)
-		if (F->GetActiveTracers() > 0 && F->GetParticlesOfKind(EFightParticle::Flash) > 0 && F->GetTracers()[0].Distance > 60.0f)
+		if (F->GetActiveTracers() > 0 && Flash && Flash->GetLitNow() > 0 && F->GetTracers()[0].Distance > 60.0f)
 		{
 			State->bPaused = true;
 			State->TracersAtPause = F->GetActiveTracers();

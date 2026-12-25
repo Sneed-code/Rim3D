@@ -182,7 +182,6 @@ void URobotSubsystem::ReadConfig()
 		C->RingDegrees = static_cast<float>(RobotNum(J, TEXT("ringDegrees"), 0.0));
 		C->GearDegrees = static_cast<float>(RobotNum(J, TEXT("gearDegrees"), 0.0));
 		C->SizeM = static_cast<float>(RobotNum(J, TEXT("sizeM"), 1.0));
-		J->TryGetBoolField(TEXT("energy"), C->bEnergy);
 		Configs.Add(Pair.Key, MoveTemp(C));
 	}
 }
@@ -472,22 +471,7 @@ void URobotSubsystem::Effects(FRobot& R, const colony::AircraftView& View, float
 		}
 	};
 	const auto Pick = [this](const TArray<FVector>& Points) { return Points.IsEmpty() ? FVector::ZeroVector : Points[FMath::Min(Points.Num() - 1, static_cast<int32>(NextRandom() * Points.Num()))]; };
-	// The gun's flash, out of the barrel that fired.
-	if (View.firing && bNewStep && Fx && !C.Muzzles.IsEmpty() && bNear)
-	{
-		const int32 M = C.Muzzles.Num() > 1 ? (R.NextBarrel + 1) % C.Muzzles.Num() : 0;
-		const int32 GunPart = C.Parts.IndexOfByPredicate([](const FPartConfig& P) { return P.Role == ERole::Pitch; });
-		const FTransform& At = R.Placed.IsValidIndex(GunPart) ? R.Placed[GunPart] : Body;
-		const FVector From = At.TransformPosition(C.Muzzles[M]);
-		if (C.bEnergy)
-		{
-			Fx->SpawnFx(UBlastFxSubsystem::EFx::PlasmaImpact, From, 34.0f + 14.0f * C.SizeM, 0.12f, FLinearColor(0.55f, 0.85f, 1.0f), 1.2f);
-		}
-		else
-		{
-			Fx->SpawnMuzzleFlash(From, At.TransformVectorNoScale(FVector(1.0, 0.0, 0.0)), 38.0f + 12.0f * C.SizeM);
-		}
-	}
+	// (Its gun's flash is every gun's: UFightSubsystem draws it from the shot itself, docs/design/gun-flash.md.)
 	const bool bTarget = View.target != colony::kNoEntity;
 	if (bTarget && !R.bHadTarget && !bWreck && !bCrashing)
 	{
@@ -811,6 +795,32 @@ void URobotSubsystem::Tick(float DeltaTime)
 	}
 	MovePieces(*Source, Delta);
 	Flush();
+}
+
+bool URobotSubsystem::FindMuzzle(const FVector& SimMuzzle, FVector& Out) const
+{
+	double Best = FMath::Square(120.0);
+	bool bFound = false;
+	for (const TPair<uint32, FRobot>& Entry : Robots)
+	{
+		const FRobot& R = Entry.Value;
+		if (!R.Config || R.Placed.IsEmpty())
+		{
+			continue;
+		}
+		const FVector Local = R.Placed[0].InverseTransformPosition(SimMuzzle);
+		for (const FVector& Tip : R.Config->Muzzles)
+		{
+			if (const double Away = FVector::DistSquared(Tip, Local); Away < Best)
+			{
+				const int32 GunPart = R.Config->Parts.IndexOfByPredicate([](const FPartConfig& P) { return P.Role == ERole::Pitch; });
+				Best = Away;
+				Out = (R.Placed.IsValidIndex(GunPart) ? R.Placed[GunPart] : R.Placed[0]).TransformPosition(Tip);
+				bFound = true;
+			}
+		}
+	}
+	return bFound;
 }
 
 bool URobotSubsystem::GetPart(uint32 Id, const FString& Part, FTransform& Out) const

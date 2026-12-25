@@ -113,6 +113,7 @@ private:
 	void BuildPawnsPhases();
 	void BuildSavesPhases();
 	void BuildProtagonistPhases();  // SmokeTestProtagonist.cpp
+	void BuildGunFlashPhases();     // SmokeTestGunFlash.cpp (docs/design/gun-flash.md)
 	void BuildLooksPhases();        // SmokeTestLooks.cpp
 	void BuildWorldPhases();        // SmokeTestWorld.cpp
 	void BuildBuildingsPhases();    // SmokeTestBuildings.cpp
