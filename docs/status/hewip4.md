@@ -4,6 +4,8 @@
 Serpentrix have a snake's voice of their own from eight new hiss recordings. Only data, sounds and `tools/sounds/voices.py` changed. The
 `voices:` tests pass on the new data with the test program built before the merge; the C++ of `4b78f7` was not rebuilt here.
 
+Since then also `Strain` and `Relief` for the egg laying (women of the harpies, Serpentrix and lizard-kin); the egg-laying branch plays them.
+
 First on top of `mks6fz-more` (which holds the first round). Built in the cloud, **no PR until the line is clear, never compiled in Unreal**.
 
 - sneed liked the first set but heard abrupt endings and a tinny, robotic tone: all sounds made anew, with a check that turns such sounds down.

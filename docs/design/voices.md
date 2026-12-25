@@ -61,6 +61,12 @@ the sim plays them yet**: they are for the executions on downed people, whose ow
 anyone under 18. Little of the race's shaping is left in them, because a shaped sob soon sounds like laughter or a machine; every take was
 checked with a sound classifier for laughter, a sexual tone and robots.
 
+## Laying an egg
+
+`Strain` (a breath in, a held push, letting go; 3 takes, about 2.4 s) and `Relief` (one long breath out, 3) exist for the women of a voice
+with `eggs`: harpies (all four voices), Serpentrix, lizard-kin. Heavy work and then relief, nothing else: checked against a sexual tone.
+A `Strain` is put together from `parts` in `assets/sound_voices.json`. The egg-laying work plays them.
+
 ## What the game does (`Sound.cpp`, `SoundSubsystem.cpp`)
 
 - `soundRaceCue` finds the cue: the Voices def with the lineage's name, else the one its lineage names in `voice`, else
