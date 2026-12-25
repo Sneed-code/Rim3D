@@ -3055,6 +3055,15 @@ void Map::setRailGround(std::vector<uint8_t> ground) {
     }
 }
 
+void Map::setHighwayGround(std::vector<uint8_t> ground) {
+    highwayGround_ = std::move(ground);
+    for (size_t i = 0; i < highwayGround_.size() && i < firm_.size(); ++i) {
+        if (highwayGround_[i] != 0) {
+            setFirm(cellAt(static_cast<int>(i)), kFirmWorks, true);
+        }
+    }
+}
+
 float Map::curvedAt(int x0, int y0, float fx, float fy) const {
     const int x1 = std::min(x0 + 1, width_ - 1);
     const int y1 = std::min(y0 + 1, height_ - 1);

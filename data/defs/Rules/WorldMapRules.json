@@ -1,0 +1,34 @@
+[
+  {
+    "defName": "WorldMapRules",
+    "source": "ours",
+    "note": "How the world map shows who lives where (docs/design/home-atlas.md, ColonySim/WorldMapMarks.h). Looks only. ink: a faction's colour for its places and its land. land false: its places claim no country round them (free towns, people who hide, towns in the air). reach: how many flat tiles a place's country reaches; ranges stop it sooner.",
+    "reach": {"Camp": 2.0, "Village": 3.2, "Town": 4.5, "City": 5.5},
+    "factions": {
+      "Concord": {"ink": [126, 92, 190]},
+      "SevenShores": {"ink": [44, 132, 206]},
+      "FreeHold": {"ink": [222, 170, 52]},
+      "FrayCompact": {"ink": [72, 158, 96]},
+      "ClanGentle": {"ink": [162, 196, 84]},
+      "ClanFierce": {"ink": [204, 110, 52]},
+      "ClanSavage": {"ink": [150, 44, 40]},
+      "ValeWardens": {"ink": [62, 88, 168]},
+      "BlackBanner": {"ink": [58, 54, 62]},
+      "Breakaway": {"ink": [204, 92, 128]},
+      "Pirate": {"ink": [190, 34, 34], "land": false},
+      "RedLedger": {"ink": [112, 14, 22], "land": false},
+      "PartyLine": {"ink": [232, 120, 170], "land": false},
+      "Survivors": {"ink": [204, 196, 178], "land": false},
+      "ThirdShift": {"ink": [104, 74, 132]},
+      "NinthDock": {"ink": [96, 124, 72]},
+      "Stokehold": {"ink": [214, 74, 30]},
+      "Ropewalk": {"ink": [226, 186, 122]},
+      "Gamekeepers": {"ink": [44, 100, 82]},
+      "OverlandPost": {"ink": [132, 150, 168]},
+      "SixpennyFair": {"ink": [236, 138, 58]},
+      "SluiceBoard": {"ink": [60, 164, 158]},
+      "Pantiles": {"ink": [198, 84, 66], "land": false},
+      "WeatherOffice": {"ink": [120, 176, 220], "land": false}
+    }
+  }
+]

@@ -4,6 +4,7 @@
 
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Highway.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/RailDress.h"
 #include "ColonySim/Railway.h"
@@ -55,6 +56,9 @@ CellPos Sim::townSquare(int sizeX, int sizeY, int margin) const {
     if (railway_ && railway_->town.x >= 0 && sizeX <= railway_->townSize && sizeY <= railway_->townSize) {
         return CellPos{railway_->town.x + (railway_->townSize - sizeX) / 2, railway_->town.y + (railway_->townSize - sizeY) / 2, 0};
     }
+    if (highway_ && highway_->town.x >= 0 && sizeX <= highway_->townSize && sizeY <= highway_->townSize) {
+        return CellPos{highway_->town.x + (highway_->townSize - sizeX) / 2, highway_->town.y + (highway_->townSize - sizeY) / 2, 0};
+    }
     return openSquare(sizeX, sizeY, margin);
 }
 
@@ -69,6 +73,19 @@ std::unique_ptr<RailLayout> Sim::makeRailway() {
     }
     shapeRailway(map_, *layout, rules);
     railSolids(map_, *defs_, railStands(map_, *layout, rules, site_->mapSeed));
+    return layout;
+}
+
+std::unique_ptr<HighwayLayout> Sim::makeHighway() {
+    if (settings_.flatMap || !world_ || !site_ || std::find(site_->roadEdges.begin(), site_->roadEdges.end(), RoadKind::Highway) == site_->roadEdges.end()) {
+        return nullptr;
+    }
+    const HighwayRules rules = HighwayRules::read(*defs_);
+    auto layout = std::make_unique<HighwayLayout>(planHighway(map_, *site_, rules, townSizeHere(), railway_.get()));
+    if (!layout->any()) {
+        return nullptr;
+    }
+    shapeHighway(map_, *layout, rules);
     return layout;
 }
 

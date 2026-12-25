@@ -508,6 +508,11 @@ public:
     // Whoever puts something on a new map keeps off it.
     void setRailGround(std::vector<uint8_t> ground);
     bool onRailway(CellPos c) const { return c.level == 0 && !railGround_.empty() && railGround_[static_cast<size_t>(index(c))] != 0; }
+    // On the ballast or a platform, not only beside it.
+    bool onRailBed(CellPos c) const { return onRailway(c) && railGround_[static_cast<size_t>(index(c))] < 3; }
+    // The same for a highway (Highway.cpp): its paving and the shoulders beside it.
+    void setHighwayGround(std::vector<uint8_t> ground);
+    bool onHighway(CellPos c) const { return c.level == 0 && !highwayGround_.empty() && highwayGround_[static_cast<size_t>(index(c))] != 0; }
     void setOuterLand(const OuterLand* outer, float reachM) {
         outer_ = outer;
         outerReach_ = reachM;
@@ -936,6 +941,7 @@ private:
     std::vector<float> deckWant_;   // per ground cell: setDeckHeight; empty until the first
     std::vector<MapRailExit> railExits_;
     std::vector<uint8_t> railGround_;
+    std::vector<uint8_t> highwayGround_;
     size_t deckCount_ = 0;
     std::vector<uint32_t> poolOf_;  // per ground cell: its place in pools_ plus one, 0 where none; empty until the first pool
     std::vector<PoolFloor> pools_;

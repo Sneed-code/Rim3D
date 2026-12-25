@@ -21,10 +21,12 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Trains.h"
 #include "ColonySim/World.h"
+#include "ColonySim/WorldMapMarks.h"
 #include "ColonySim/WorldPicture.h"
 #include "ColonySim/WorldRailMap.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <string>
 
@@ -173,13 +175,36 @@ namespace
 		return Texture;
 	}
 
-	ImU32 RoadColor(colony::RoadKind Kind)
+	ImU32 WmInk(const colony::WorldMapInk& Ink, int32 Alpha = 255)
+	{
+		return IM_COL32(Ink.r, Ink.g, Ink.b, Alpha);
+	}
+
+	/** A name with its letters set apart, as maps write seas and ranges; its width when Draw is null. */
+	float WmSpaced(ImDrawList* Draw, const std::string& Text, float Size, float Gap, const ImVec2& At, ImU32 Ink, ImU32 Rim)
+	{
+		ImFont* const Font = ImGui::GetFont();
+		float X = At.x;
+		for (const char& Letter : Text)
+		{
+			if (Draw)
+			{
+				Draw->AddText(Font, Size, ImVec2(X + 1.0f, At.y + 1.0f), Rim, &Letter, &Letter + 1);
+				Draw->AddText(Font, Size, ImVec2(X, At.y), Ink, &Letter, &Letter + 1);
+			}
+			X += Font->CalcTextSizeA(Size, FLT_MAX, 0.0f, &Letter, &Letter + 1).x + Gap;
+		}
+		return X - At.x;
+	}
+
+	const TCHAR* WmPlaceWord(colony::PlaceKind Kind)
 	{
 		switch (Kind)
 		{
-		case colony::RoadKind::Dirt: return IM_COL32(150, 100, 50, 255);
-		case colony::RoadKind::Stone: return IM_COL32(90, 70, 50, 255);
-		default: return IM_COL32(30, 25, 25, 255);
+		case colony::PlaceKind::Camp: return TEXT("Camp");
+		case colony::PlaceKind::Village: return TEXT("Village");
+		case colony::PlaceKind::City: return TEXT("City");
+		default: return TEXT("Town");
 		}
 	}
 
@@ -467,6 +492,17 @@ void UWorldScreenSubsystem::BuildMapPicture(const colony::World& World)
 	UE_LOG(LogTemp, Display, TEXT("World map picture: %d x %d (%d px a hexagon), %d levels"), PicW, PicH, PerHex, MapPictures.Num());
 }
 
+const colony::WorldMapMarks& UWorldScreenSubsystem::MapMarks(const colony::World& World, const USimSubsystem& Bridge)
+{
+	// BuildMapPicture has just said which world it is.
+	if (!MadeMarks.IsValid() || MadeMarksKey != MapPictureKey)
+	{
+		MadeMarks = MakeShared<colony::WorldMapMarks>(colony::worldMapMarks(World, *Bridge.GetDefs()));
+		MadeMarksKey = MapPictureKey;
+	}
+	return *MadeMarks;
+}
+
 FString UWorldScreenSubsystem::WhyNotStart(int32 Tile) const
 {
 	const colony::World* World = GetShownWorld();
@@ -554,11 +590,24 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 	}
 	if (T.road != colony::RoadKind::None)
 	{
-		Lines.Add(FString::Printf(TEXT("Road: %s"), UTF8_TO_TCHAR(colony::roadKindName(T.road))));
+		std::string Route;  // the best named road here
+		for (const colony::WorldRoad& Road : World->roads())
+		{
+			if ((Road.tileA == Tile || Road.tileB == Tile) && Road.route >= 0 && Road.kind == T.road)
+			{
+				Route = World->routes()[static_cast<size_t>(Road.route)].name;
+				break;
+			}
+		}
+		Lines.Add(FString::Printf(TEXT("Road: %s%s"), *Words(colony::roadKindName(T.road)), Route.empty() ? TEXT("") : *FString::Printf(TEXT(", the %s"), UTF8_TO_TCHAR(Route.c_str()))));
 	}
 	if (const USimSubsystem* const OilBridge = GetBridge(); OilBridge && OilBridge->GetSim() && colony::oilFieldOnTile(*World, OilBridge->GetSim()->defs(), Tile))
 	{
 		Lines.Add(TEXT("Oil field: three tar patches"));
+	}
+	if (MadeMarks.IsValid() && static_cast<size_t>(Tile) < MadeMarks->owner.size() && MadeMarks->owner[static_cast<size_t>(Tile)] >= 0)
+	{
+		Lines.Add(FString::Printf(TEXT("Land of: %s"), UTF8_TO_TCHAR(MadeMarks->factions[static_cast<size_t>(MadeMarks->owner[static_cast<size_t>(Tile)])].label.c_str())));
 	}
 	if (T.rail)
 	{
@@ -576,7 +625,7 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 		const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 		const colony::Sim* const Colony = Bridge ? Bridge->GetColonySim() : nullptr;
 		const std::string Name = Colony && Colony->world() == World ? Colony->placeName(Tile) : S.name;  // the big city has its own name
-		Lines.Add(FString::Printf(TEXT("Settlement: %s (%s)%s"), UTF8_TO_TCHAR(Name.c_str()), *Words(S.faction),
+		Lines.Add(FString::Printf(TEXT("%s: %s (%s)%s"), WmPlaceWord(S.kind), UTF8_TO_TCHAR(Name.c_str()), *Words(S.faction),
 			IsRazed(Tile) ? TEXT(", ruins: your colony took it") : TEXT("")));
 		// What to bring there and what to fetch (docs/design/economy.md).
 		const colony::Economy* const Economy = Colony && Colony->world() == World ? Colony->economy() : nullptr;
@@ -933,76 +982,50 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				}
 			}
 
-			// Roads: smooth curves through the hexagons' middles (not across the wrap). A tile two roads meet in bends them
-			// into each other; at an end or a crossing they run straight to its middle. Rivers are in the picture.
-			const auto Mid = [](const ImVec2& A, const ImVec2& B) { return ImVec2((A.x + B.x) * 0.5f, (A.y + B.y) * 0.5f); };
-			struct FWmJoin
+			// Whose land it is, then the roads: the sim lays both out (ColonySim/WorldMapMarks.h), simrun --world draws the same.
+			const colony::WorldMapMarks& Marks = MapMarks(*World, Bridge);
+			const auto MarkAt = [&](const colony::WorldRailPoint& P) { return ImVec2(Left + P.x * TileSize, Top + P.y * TileSize); };
+			for (int32 Tile = 0; Tile < World->tileCount(); ++Tile)
 			{
-				int32 Count = 0;
-				int32 Other[2] = {-1, -1};
-				colony::RoadKind Kind = colony::RoadKind::None;
-			};
-			TMap<int32, FWmJoin> Joins;
-			for (const colony::WorldRoad& Road : World->roads())
-			{
-				if (std::abs(World->tileX(Road.tileA) - World->tileX(Road.tileB)) > 1)
+				const int32 Owner = Marks.owner[static_cast<size_t>(Tile)];
+				const ImVec2 C = Center(Tile);
+				if (Owner >= 0 && OnScreen(C))
 				{
-					continue;
-				}
-				for (int32 End = 0; End < 2; ++End)
-				{
-					FWmJoin& Join = Joins.FindOrAdd(End == 0 ? Road.tileA : Road.tileB);
-					if (Join.Count < 2)
-					{
-						Join.Other[Join.Count] = End == 0 ? Road.tileB : Road.tileA;
-					}
-					++Join.Count;
-					Join.Kind = FMath::Max(Join.Kind, Road.kind);
+					WmCorners(C, TileSize, Corners);
+					Draw->AddConvexPolyFilled(Corners, 6, WmInk(Marks.factions[static_cast<size_t>(Owner)].ink, 44));
 				}
 			}
-			const float RoadThick = FMath::Max(1.0f, TileSize * 0.06f);
-			for (int32 Pass = 0; Pass < 2; ++Pass)  // the dark edges first, so no road is cut by another's
+			const float BorderThick = FMath::Max(1.0f, TileSize * 0.05f);
+			for (const colony::WorldMapBorder& Border : Marks.borders)
 			{
-				for (const TPair<int32, FWmJoin>& Item : Joins)
+				const ImVec2 A = MarkAt(Border.a);
+				if (OnScreen(A))
 				{
-					const ImVec2 C = Center(Item.Key);
-					if (!OnScreen(C))
-					{
-						continue;
-					}
-					const FWmJoin& Join = Item.Value;
-					const ImU32 Ink = Pass == 0 ? IM_COL32(20, 14, 10, 120) : RoadColor(Join.Kind);
-					const float Thick = Pass == 0 ? RoadThick + 1.5f : RoadThick;
-					if (Join.Count == 2)
-					{
-						Draw->AddBezierQuadratic(Mid(C, Center(Join.Other[0])), C, Mid(C, Center(Join.Other[1])), Ink, Thick, 8);
-					}
-					else if (Join.Count == 1)
-					{
-						Draw->AddLine(C, Mid(C, Center(Join.Other[0])), Ink, Thick);
-					}
+					Draw->AddLine(A, MarkAt(Border.b), WmInk(Marks.factions[static_cast<size_t>(Border.faction)].ink, 230), BorderThick);
 				}
-				for (const colony::WorldRoad& Road : World->roads())
+			}
+			for (const colony::RoadKind Kind : {colony::RoadKind::Dirt, colony::RoadKind::Stone, colony::RoadKind::Asphalt, colony::RoadKind::Highway})
+			{
+				const colony::WorldMapRoadLook Look = colony::worldMapRoadLook(Kind);
+				const float Wide = FMath::Max(Kind == colony::RoadKind::Highway ? 2.5f : 1.0f, TileSize * Look.width);
+				const float Rim = FMath::Max(0.75f, TileSize * Look.rim);
+				const int32 Passes = Look.middle && Wide > 5.0f ? 3 : 2;
+				for (int32 Pass = 0; Pass < Passes; ++Pass)  // the dark edges first, so no road is cut by another of its kind
 				{
-					if (std::abs(World->tileX(Road.tileA) - World->tileX(Road.tileB)) > 1)
+					for (const colony::WorldMapRoad& Road : Marks.roads)
 					{
-						continue;
-					}
-					const ImVec2 A = Center(Road.tileA);
-					const ImVec2 B = Center(Road.tileB);
-					if (!OnScreen(A) && !OnScreen(B))
-					{
-						continue;
-					}
-					const ImU32 Ink = Pass == 0 ? IM_COL32(20, 14, 10, 120) : RoadColor(Road.kind);
-					const float Thick = Pass == 0 ? RoadThick + 1.5f : RoadThick;
-					if (Joins[Road.tileA].Count > 2)
-					{
-						Draw->AddLine(A, Mid(A, B), Ink, Thick);
-					}
-					if (Joins[Road.tileB].Count > 2)
-					{
-						Draw->AddLine(B, Mid(A, B), Ink, Thick);
+						if (Road.kind != Kind || Road.line.size() < 2 || (!OnScreen(MarkAt(Road.line.front())) && !OnScreen(MarkAt(Road.line.back()))))
+						{
+							continue;
+						}
+						ImVec2 Points[16];
+						const int32 Count = FMath::Min<int32>(16, static_cast<int32>(Road.line.size()));
+						for (int32 I = 0; I < Count; ++I)
+						{
+							Points[I] = MarkAt(Road.line[static_cast<size_t>(I)]);
+						}
+						Draw->AddPolyline(Points, Count, WmInk(Pass == 1 ? Look.fill : Look.edge, Pass == 0 ? 200 : 255),
+							Pass == 0 ? Wide + 2.0f * Rim : Pass == 1 ? Wide : FMath::Max(1.0f, Wide * 0.16f), ImDrawFlags_None);
 					}
 				}
 			}
@@ -1057,8 +1080,6 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 					}
 				}
 			}
-			// Settlements: a dark-ringed red marker with a light middle; named once there is room.
-			const bool bNames = TileSize >= 30.0f * Scale;
 			// Goods between the towns nearby (docs/design/convoys.md): where to go to meet them. Gold: the colony guards it.
 			if (const colony::Economy* const Goods = Bridge.GetColonySim() && Bridge.GetColonySim()->world() == World ? Bridge.GetColonySim()->economy() : nullptr;
 				Goods && World->startTile() >= 0 && TileSize >= 5.0f)
@@ -1093,39 +1114,110 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 					}
 				}
 			}
-			for (const colony::WorldSettlement& Settlement : World->settlements())
+			// Places: a marker as big as the place, in its people's colour; the biggest on top. Names once there is room for them.
+			colony::WorldMapRoom Room;
+			const float Seen = TileSize / Scale;  // how big a tile looks, whatever the screen
+			const auto MarkerSize = [&](const colony::WorldMapPlace& Place) { return FMath::Max(Place.kind == colony::PlaceKind::Camp ? 2.0f : 3.0f, TileSize * Place.radius); };
+			for (auto It = Marks.places.rbegin(); It != Marks.places.rend(); ++It)
 			{
-				const ImVec2 C = Center(Settlement.tile);
+				const ImVec2 C = MarkAt(It->at);
 				if (!OnScreen(C))
 				{
 					continue;
 				}
-				const float Radius = FMath::Max(3.0f, TileSize * 0.24f);
-				if (IsRazed(Settlement.tile))
+				const float Radius = MarkerSize(*It);
+				Room.block(C.x - Radius, C.y - Radius, C.x + Radius, C.y + Radius);
+				Draw->AddCircleFilled(C, Radius + 1.5f, IM_COL32(20, 16, 14, 230));
+				if (IsRazed(World->settlements()[static_cast<size_t>(It->settlement)].tile))
 				{
 					// Ruins of a settlement the colony took: a grey marker crossed out in soot.
 					const float Arm = Radius * 0.75f;
 					const float SootWidth = FMath::Max(1.5f, Radius * 0.28f);
-					Draw->AddCircleFilled(C, Radius + 1.5f, IM_COL32(20, 18, 16, 230));
 					Draw->AddCircleFilled(C, Radius, IM_COL32(118, 112, 104, 255));
 					Draw->AddLine(ImVec2(C.x - Arm, C.y - Arm), ImVec2(C.x + Arm, C.y + Arm), IM_COL32(30, 26, 22, 255), SootWidth);
 					Draw->AddLine(ImVec2(C.x - Arm, C.y + Arm), ImVec2(C.x + Arm, C.y - Arm), IM_COL32(30, 26, 22, 255), SootWidth);
+					continue;
 				}
-				else
+				Draw->AddCircleFilled(C, Radius, IM_COL32(250, 244, 232, 255));
+				Draw->AddCircleFilled(C, Radius * 0.76f, WmInk(Marks.factions[static_cast<size_t>(It->faction)].ink));
+				if (It->kind == colony::PlaceKind::City)
 				{
-					Draw->AddCircleFilled(C, Radius + 1.5f, IM_COL32(20, 8, 8, 230));
-					Draw->AddCircleFilled(C, Radius, IM_COL32(214, 52, 44, 255));
-					Draw->AddCircleFilled(C, Radius * 0.4f, IM_COL32(255, 214, 190, 255));
-				}
-				if (bNames)
-				{
-					const char* Name = Settlement.name.c_str();
-					const ImVec2 TextSize = ImGui::CalcTextSize(Name);
-					const ImVec2 At(C.x - TextSize.x * 0.5f, C.y + Radius + 2.0f);
-					Draw->AddText(ImVec2(At.x + 1.0f, At.y + 1.0f), IM_COL32(0, 0, 0, 200), Name);
-					Draw->AddText(At, IM_COL32(245, 235, 220, 255), Name);
+					Draw->AddCircleFilled(C, Radius * 0.30f, IM_COL32(250, 244, 232, 255));
 				}
 			}
+			const auto Names = [&](colony::PlaceKind From, colony::PlaceKind To)
+			{
+				for (const colony::WorldMapPlace& Place : Marks.places)
+				{
+					const ImVec2 C = MarkAt(Place.at);
+					if (Place.kind < From || Place.kind > To || Seen < Place.namedFrom || !OnScreen(C))
+					{
+						continue;
+					}
+					const char* const Name = World->settlements()[static_cast<size_t>(Place.settlement)].name.c_str();
+					const float Size = ImGui::GetFontSize() * (Place.kind == colony::PlaceKind::City ? 1.25f : Place.kind == colony::PlaceKind::Town ? 1.05f : 0.9f);
+					const ImVec2 Box = ImGui::GetFont()->CalcTextSizeA(Size, FLT_MAX, 0.0f, Name);
+					ImVec2 At;
+					if (Room.place(C.x, C.y, MarkerSize(Place) + 2.0f, Box.x, Box.y, At.x, At.y))
+					{
+						Draw->AddText(ImGui::GetFont(), Size, ImVec2(At.x + 1.0f, At.y + 1.0f), IM_COL32(0, 0, 0, 220), Name);
+						Draw->AddText(ImGui::GetFont(), Size, At, IM_COL32(250, 244, 230, 255), Name);
+					}
+				}
+			};
+			Names(colony::PlaceKind::Town, colony::PlaceKind::City);
+			// The named roads' plates: green for a highway, grey for the others.
+			for (const colony::WorldMapSign& Sign : Marks.signs)
+			{
+				const bool bHighway = Sign.kind == colony::RoadKind::Highway;
+				const ImVec2 C = MarkAt(Sign.at);
+				if (Seen < (bHighway ? 16.0f : 28.0f) || !OnScreen(C))
+				{
+					continue;
+				}
+				const float Size = ImGui::GetFontSize() * (bHighway ? 0.95f : 0.8f);
+				const ImVec2 Box = ImGui::GetFont()->CalcTextSizeA(Size, FLT_MAX, 0.0f, Sign.text.c_str());
+				const float Pad = 4.0f * Scale;
+				ImVec2 At;
+				if (Room.placeAt(C.x, C.y, Box.x + 2.0f * Pad, Box.y + Pad, At.x, At.y))
+				{
+					const ImVec2 End(At.x + Box.x + 2.0f * Pad, At.y + Box.y + Pad);
+					Draw->AddRectFilled(At, End, bHighway ? IM_COL32(20, 92, 62, 240) : IM_COL32(52, 56, 62, 225), 3.0f * Scale);
+					Draw->AddRect(At, End, IM_COL32(240, 240, 230, 255), 3.0f * Scale);
+					Draw->AddText(ImGui::GetFont(), Size, ImVec2(At.x + Pad, At.y + Pad * 0.5f), IM_COL32(248, 248, 240, 255), Sign.text.c_str());
+				}
+			}
+			Names(colony::PlaceKind::Village, colony::PlaceKind::Village);
+			// Seas, ranges and countries, in letters as big as they are.
+			for (const colony::WorldLandmark& Mark : World->landmarks())
+			{
+				const ImVec2 C(Left + Mark.x * TileSize, Top + Mark.y * TileSize);
+				const bool bBig = Mark.span >= 7.0f;
+				if (!OnScreen(C) || Mark.span * Seen < 90.0f)
+				{
+					continue;
+				}
+				const bool bWet = Mark.kind == "Sea" || Mark.kind == "Lake";
+				const float Size = FMath::Clamp(Mark.span * TileSize * 0.055f, ImGui::GetFontSize() * 0.85f, ImGui::GetFontSize() * 2.0f);
+				std::string Text = Mark.name;
+				if (bBig)
+				{
+					std::transform(Text.begin(), Text.end(), Text.begin(), [](unsigned char L) { return static_cast<char>(std::toupper(L)); });
+				}
+				const float Gap = Size * (bBig ? 0.22f : 0.04f);
+				const float Wide = WmSpaced(nullptr, Text, Size, Gap, C, 0, 0);
+				for (const float Shift : {0.0f, -1.4f, 1.4f, -2.8f, 2.8f})
+				{
+					ImVec2 At;
+					if (Room.placeAt(C.x, C.y + Shift * Size, Wide, Size, At.x, At.y))
+					{
+						WmSpaced(Draw, Text, Size, Gap, At, bWet ? IM_COL32(186, 220, 240, 235) : IM_COL32(246, 236, 208, 235),
+							bWet ? IM_COL32(14, 30, 48, 190) : IM_COL32(40, 28, 14, 210));
+						break;
+					}
+				}
+			}
+			Names(colony::PlaceKind::Camp, colony::PlaceKind::Camp);
 			// Stations: a white sign on the line over the town; an anchor's blue one at the port.
 			for (const colony::WorldRailStop& Stop : World->railStops())
 			{
@@ -1266,8 +1358,8 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				}
 			}
 			ImGui::Separator();
-			ImGui::TextUnformatted("Red markers: settlements (grey, crossed: ruins you took). Blue: rivers.");
-			ImGui::TextUnformatted("Brown to black lines: roads.");
+			ImGui::TextUnformatted("Round markers: cities, towns, villages and camps, by size, in their people's colour (grey, crossed: ruins you took). The same colour round them: their land.");
+			ImGui::TextUnformatted("Wide orange lines: highways. Pale lines: paved roads. Thin brown lines: stone and dirt roads. Blue: rivers.");
 			ImGui::TextUnformatted("Small carts: goods between towns within 20 tiles, grey ones by train. Go to the road ahead of them to meet them.");
 			if (!World->rails().empty())
 			{

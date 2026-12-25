@@ -29,7 +29,8 @@ struct MapRoadWays {
     Mineables* rock = nullptr;      // what is cut away; null: not a planet's roads
     CellPos town{-1, -1, 0};        // the town they lead to, its corner and size; x -1: they meet near the middle
     int townSize = 0;
-    std::vector<std::array<float, 2>> places;  // more places a road leads to from there: a station, a quay
+    std::vector<std::array<float, 2>> places;  // more places a road leads to from there: a station, a quay, the highway
+    RoadKind placeRoad = RoadKind::Stone;      // the least such a road is
 };
 
 // Lays the roads of a new map (docs/design/roads-bridges.md): one in from each side of the tile that has a road on

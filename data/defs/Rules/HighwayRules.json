@@ -1,0 +1,15 @@
+[
+  {
+    "defName": "HighwayRules",
+    "source": "sneed 2026-12-25 (roads and highways, so the world is more structured). RimWorld has no highways, so every number is ours; docs/design/home-atlas.md.",
+    "widthM": 14,
+    "curveM": 110,
+    "grade": 0.05,
+    "shoulderM": 2.5,
+    "clearM": 4,
+    "bridgeLiftM": 1.5,
+    "bankRun": 2.5,
+    "townGapM": 14,
+    "mapSize": 512
+  }
+]

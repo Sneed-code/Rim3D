@@ -1,0 +1,42 @@
+# The home world, set by hand
+
+sneed 2026-12-25: one believable world whose towns, roads, highways and railways each have a set place, with the preset start in the tropics.
+The land is still `WorldGen/Homeworld` ([start-location.md](start-location.md)); everything people built on it is `WorldGen/HomeAtlas.json`.
+
+## The atlas (`data/defs/WorldGen/HomeAtlas.json`, `World::kHomeGenerator` = 5)
+
+| Key | Holds |
+| --- | --- |
+| `places` | 122 places: name, faction, `kind` (Camp, Village, Town, City), column `x`, row `y`; `city` marks Thalassa, `hidden` one no road goes to |
+| `routes` | the named roads, best first: `kind` and the places or `x,y` tiles they go `through`; between those the cheapest way over land |
+| `rail` | the stops in order from the city, and the port |
+| `reserved` | tiles kept empty for later: `World::reservedTile("lizard village")` is 76,30. No place, road or railway comes there |
+| `joinBy` | the road everybody else gets to the nearest road: City Asphalt, Town Stone, Village and Camp Dirt |
+| `landmarks` | names of seas, ranges, countries, lakes and passes with their size; looks only |
+
+- **Rules it follows**: big towns on coasts, rivers and crossings; highways join the big towns, paved roads the regions, tracks the camps; each people lives in one stretch of
+  land; ranges part them. The start (77,29) and 76,30 stay wild: the Coast Highway and the railway pass one row north of the start.
+- A race's FIRST place in the list is its one full town. How big a visited town is follows `kind` (`townPlanFor`, `townLayoutOf`).
+- **FROZEN once a save exists on it.** To change a place later: copy both the def and the generator number. That is why the first home world (generator 3, towns by rule)
+  is still there for games saved on it, as `kFirstHomeGenerator`. "Random world" (generator 4) is unchanged.
+- A new faction goes in here by hand (and last in `Factions.json`, for the worlds by rule).
+
+## Highways (`Highway.h`, `Rules/HighwayRules.json`)
+
+- The best kind of road, `RoadKind::Highway`. On a tile's map it is planned as the railway is (`railLineAcross` in `Railway.cpp`): curves of 110 m, at most 5 % steep, banks 1 in 2.5, bridges
+  1.5 m over the water, rock cut away. It is laid as a road of the kind `Highway` (`Roads.json`): 14 m, four lanes, lines, no kerbs, so Unreal draws it and lanes are data.
+- Two sides: right through. A third side ends on it as a junction. One side: it ends at the town. A town (map at least 512 m) stands beside it with a paved road in; on open land the map's
+  small roads meet at it. It crosses the railway on the level.
+- `Map::onHighway` marks its ground, so ruins, hives and towns keep off it. `Sim::highway()` is the line itself, for traffic.
+- Thalassa's own streets carry it inside the city; Coast Highway comes from the west (83,27), Southern Highway leaves to the south-east (85,28).
+
+## On the map (`WorldMapMarks.h`, `Rules/WorldMapRules.json`)
+
+`worldMapMarks` lays out what is drawn over the painted planet: whose land each tile is (each town spreads over the land by its size, ranges stop it), borders, roads as smooth
+lines by kind, a marker by size in the faction's colour, plates with road names. `WorldMapRoom` finds room for names, big places first. The world screen and
+`simrun --world map.png` use the same data. Names over a simrun picture: `python3 tools/world_map_picture.py map.png out.png --crop 47 6 103 46 --legend`.
+
+## Not done
+
+Traffic of its own on the highways (only goods wagons and trucks of the economy), crash barriers, road signs and petrol stops as models, driving on from tile to tile outside the connected world
+([joined-world.md](joined-world.md)).

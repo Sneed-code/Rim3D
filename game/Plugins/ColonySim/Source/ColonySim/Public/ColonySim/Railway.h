@@ -120,6 +120,13 @@ COLONY_API void shapeRailway(Map& map, RailLayout& layout, const RailRules& rule
 // Lays ballast, platforms and bridges on a new map, and clears what grows there. Returns the cells laid.
 COLONY_API int layRailway(Map& map, Things& things, Plants& plants, Floors& floors, const RailLayout& layout);
 
+// For other ways planned as the railway is, in the same wide curves and with their own rules (Highway.h). From one side of the map to
+// another, clear of a `keepSize` square at `keep` (0: none); `cost` is what it went through. False: no way.
+COLONY_API bool railLineAcross(const Map& map, const RailRules& rules, int fromSide, float fromCross, int toSide, float toCross, CellPos keep, int keepSize,
+                               bool keepMiddle, RailRoute& out, int64_t& cost);
+// From one side to the nearest point of `onto`; without it to the edge of the square, or to the map's middle.
+COLONY_API bool railLineTo(const Map& map, const RailRules& rules, int fromSide, float fromCross, CellPos keep, int keepSize, const RailRoute* onto, RailRoute& out);
+
 // Where the roads of a map with a station come to it: behind the platform on the town's side, and at the back of the quay.
 COLONY_API std::vector<std::array<float, 2>> railRoadEnds(const RailLayout& layout, const RailRules& rules);
 

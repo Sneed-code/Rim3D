@@ -4,7 +4,9 @@ sneed 2026-12-23: for now every new game starts at the same place. One tile from
 Thalassa on the same supercontinent, on the ocean, fixed; big mountains to the south; the middle 500 x 500 m made by hand,
 the rest of the kilometre by rules; pawns on foot stay inside a square sneed can resize.
 
-## The world (`World::kHomeGenerator` = 3, `data/defs/WorldGen/Homeworld.json`)
+## The world (`World::kHomeGenerator` = 5, `data/defs/WorldGen/Homeworld.json`)
+
+Since 2026-12-25 every place, road and railway stop is set by hand: [home-atlas.md](home-atlas.md). Generator 3 is the same land with its towns by rule, for older saves.
 
 One world whatever the game's seed: its own seed, size, continent and island ellipses, mountain chains and own towns are in
 the def (columns and rows of the 120 x 60 grid). `World::homeTile()` and `World::cityTile()` answer -1 on other worlds.
@@ -18,7 +20,7 @@ the def (columns and rows of the 120 x 60 grid). `World::homeTile()` and `World:
 | Gallows Cay | 79,22 | Pirate |
 | Ashfen | 80,34 | ClanFierce |
 
-The other settlements find their places by the usual rules. Roads never cross the start tile. New game picks this world
+The other places are in the atlas. Roads never cross the start tile. New game picks this world
 unless "random world" is ticked under *Map size and world*; saves keep the world they were made on (`generator` is in the save).
 
 ## The start map (`data/defs/MapPlans/Homeland.json`, `MapPlan.h`)

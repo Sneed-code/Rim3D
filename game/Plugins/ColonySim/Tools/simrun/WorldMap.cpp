@@ -1,6 +1,7 @@
 #include "WorldMap.h"
 
 #include "ColonySim/World.h"
+#include "ColonySim/WorldMapMarks.h"
 #include "ColonySim/WorldPicture.h"
 #include "ColonySim/WorldRailMap.h"
 
@@ -21,6 +22,41 @@ namespace {
 struct WorldRgb {
     unsigned char r, g, b;
 };
+
+WorldRgb inkOf(colony::WorldMapInk c) {
+    return WorldRgb{c.r, c.g, c.b};
+}
+
+// The names, for tools/world_map_picture.py to write over the picture (simrun has no letters).
+void writeNames(const colony::World& world, const colony::WorldMapMarks& marks, const std::string& file) {
+    std::FILE* f = std::fopen(file.c_str(), "wb");
+    if (f == nullptr) {
+        return;
+    }
+    std::fprintf(f, "{\"places\": [");
+    for (size_t i = 0; i < marks.places.size(); ++i) {
+        const colony::WorldMapPlace& p = marks.places[i];
+        std::fprintf(f, "%s[\"%s\", %.3f, %.3f, \"%s\", %.2f, %.0f, %d]", i > 0 ? ", " : "", world.settlements()[static_cast<size_t>(p.settlement)].name.c_str(),
+                     static_cast<double>(p.at.x), static_cast<double>(p.at.y), colony::placeKindName(p.kind), static_cast<double>(p.radius), static_cast<double>(p.namedFrom), p.faction);
+    }
+    std::fprintf(f, "],\n\"signs\": [");
+    for (size_t i = 0; i < marks.signs.size(); ++i) {
+        const colony::WorldMapSign& s = marks.signs[i];
+        std::fprintf(f, "%s[\"%s\", %.3f, %.3f, \"%s\"]", i > 0 ? ", " : "", s.text.c_str(), static_cast<double>(s.at.x), static_cast<double>(s.at.y), colony::roadKindName(s.kind));
+    }
+    std::fprintf(f, "],\n\"landmarks\": [");
+    for (size_t i = 0; i < world.landmarks().size(); ++i) {
+        const colony::WorldLandmark& m = world.landmarks()[i];
+        std::fprintf(f, "%s[\"%s\", %.3f, %.3f, \"%s\", %.1f]", i > 0 ? ", " : "", m.name.c_str(), static_cast<double>(m.x), static_cast<double>(m.y), m.kind.c_str(), static_cast<double>(m.span));
+    }
+    std::fprintf(f, "],\n\"factions\": [");
+    for (size_t i = 0; i < marks.factions.size(); ++i) {
+        const colony::WorldMapFaction& c = marks.factions[i];
+        std::fprintf(f, "%s[\"%s\", %d, %d, %d, %d, %.3f, %.3f]", i > 0 ? ", " : "", c.label.c_str(), c.ink.r, c.ink.g, c.ink.b, c.tiles, static_cast<double>(c.at.x), static_cast<double>(c.at.y));
+    }
+    std::fprintf(f, "],\n\"start\": %d, \"width\": %d}\n", world.homeTile(), world.width());
+    std::fclose(f);
+}
 
 }  // namespace
 
@@ -121,15 +157,55 @@ int run(unsigned long long seed, int width, int height, const std::string& png, 
         const float per = static_cast<float>(pixelsPerTile);
         const auto centreX = [&](int tile) { return (static_cast<float>(world.tileX(tile)) + ((world.tileY(tile) & 1) != 0 ? 1.0f : 0.5f)) * per; };
         const auto centreY = [&](int tile) { return (0.5773503f + static_cast<float>(world.tileY(tile)) * 0.8660254f) * per; };
-        for (const colony::WorldRoad& r : world.roads()) {
-            if (std::abs(world.tileX(r.tileA) - world.tileX(r.tileB)) > 1) {  // across the seam: skip
-                continue;
+        const colony::WorldMapMarks marks = colony::worldMapMarks(world, *defs);
+        // Whose land it is: a wash of their colour, and a line where it ends.
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const float v = (static_cast<float>(y) + 0.5f) / per;
+                const float u = (static_cast<float>(x) + 0.5f) / per;
+                const int row = static_cast<int>(std::floor((v - 0.5773503f) / 0.8660254f));
+                float least = 1e9f;
+                int tile = -1;
+                for (int r = std::max(row, 0); r <= std::min(row + 1, world.height() - 1); ++r) {
+                    const int c = std::clamp(static_cast<int>(std::floor(u - ((r & 1) != 0 ? 0.5f : 0.0f))), 0, world.width() - 1);
+                    const float dx = u - centreX(world.index(c, r)) / per;
+                    const float dy = v - centreY(world.index(c, r)) / per;
+                    if (dx * dx + dy * dy < least) {
+                        least = dx * dx + dy * dy;
+                        tile = world.index(c, r);
+                    }
+                }
+                const int owner = tile < 0 ? -1 : marks.owner[static_cast<size_t>(tile)];
+                if (owner < 0) {
+                    continue;
+                }
+                const WorldRgb c = inkOf(marks.factions[static_cast<size_t>(owner)].ink);
+                unsigned char* p = &px[(static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 3];
+                p[0] = static_cast<unsigned char>(static_cast<float>(p[0]) * 0.80f + static_cast<float>(c.r) * 0.20f);
+                p[1] = static_cast<unsigned char>(static_cast<float>(p[1]) * 0.80f + static_cast<float>(c.g) * 0.20f);
+                p[2] = static_cast<unsigned char>(static_cast<float>(p[2]) * 0.80f + static_cast<float>(c.b) * 0.20f);
             }
-            const WorldRgb c = r.kind == colony::RoadKind::Asphalt ? WorldRgb{38, 34, 32}
-                               : r.kind == colony::RoadKind::Stone ? WorldRgb{84, 68, 52} : WorldRgb{122, 88, 54};
-            for (int s = 0; s <= pixelsPerTile; ++s) {
-                const float k = static_cast<float>(s) / per;
-                blend(centreX(r.tileA) * (1.0f - k) + centreX(r.tileB) * k, centreY(r.tileA) * (1.0f - k) + centreY(r.tileB) * k, per * 0.03f, c);
+        }
+        const auto stroke = [&](colony::WorldRailPoint a, colony::WorldRailPoint b, float width, WorldRgb c) {
+            const int n = std::max(1, static_cast<int>(std::hypot(b.x - a.x, b.y - a.y) * per / std::max(0.5f, width * per * 0.25f)));
+            for (int i = 0; i <= n; ++i) {
+                const float k = static_cast<float>(i) / static_cast<float>(n);
+                blend((a.x + (b.x - a.x) * k) * per, (a.y + (b.y - a.y) * k) * per, width * per * 0.5f, c);
+            }
+        };
+        for (const colony::WorldMapBorder& b : marks.borders) {
+            stroke(b.a, b.b, 0.05f, inkOf(marks.factions[static_cast<size_t>(b.faction)].ink));
+        }
+        // Per kind of road, first the edges, then the roads, so none is cut by its own kind.
+        for (const colony::RoadKind kind : {colony::RoadKind::Dirt, colony::RoadKind::Stone, colony::RoadKind::Asphalt, colony::RoadKind::Highway}) {
+            const colony::WorldMapRoadLook look = colony::worldMapRoadLook(kind);
+            for (int pass = 0; pass < (look.middle ? 3 : 2); ++pass) {
+                for (const colony::WorldMapRoad& r : marks.roads) {
+                    for (size_t i = 0; r.kind == kind && i + 1 < r.line.size(); ++i) {
+                        stroke(r.line[i], r.line[i + 1], pass == 0 ? look.width + 2.0f * look.rim : pass == 1 ? look.width : look.width * 0.16f,
+                               inkOf(pass == 1 ? look.fill : look.edge));
+                    }
+                }
             }
         }
         // The railway: a dark line with light sleepers' gaps, as maps draw them.
@@ -149,20 +225,29 @@ int run(unsigned long long seed, int width, int height, const std::string& png, 
                 }
             }
         }
-        for (const colony::WorldSettlement& s : world.settlements()) {
-            blend(centreX(s.tile), centreY(s.tile), per * 0.20f, {20, 8, 8});
-            blend(centreX(s.tile), centreY(s.tile), per * 0.15f, {214, 52, 44});
+        for (auto it = marks.places.rbegin(); it != marks.places.rend(); ++it) {  // the big ones on top
+            const float x = it->at.x * per;
+            const float y = it->at.y * per;
+            blend(x, y, per * (it->radius + 0.045f), {20, 16, 14});
+            blend(x, y, per * it->radius, {250, 244, 232});
+            blend(x, y, per * it->radius * 0.76f, inkOf(marks.factions[static_cast<size_t>(it->faction)].ink));
+            if (it->kind == colony::PlaceKind::City) {
+                blend(x, y, per * it->radius * 0.30f, {250, 244, 232});
+            }
         }
+        writeNames(world, marks, png + ".names.json");
         for (const colony::WorldRailStop& s : world.railStops()) {
-            const float x = centreX(s.tile);
-            const float y = centreY(s.tile);
-            blend(x, y, per * (s.city ? 0.30f : 0.22f), {16, 16, 20});
-            blend(x, y, per * (s.city ? 0.24f : 0.16f), s.port ? WorldRgb{70, 150, 226} : s.city ? WorldRgb{240, 206, 120} : WorldRgb{240, 236, 226});
-            blend(x, y, per * 0.07f, {214, 52, 44});
+            const colony::WorldRailPoint p = colony::worldRailSign(world, s.tile);
+            const float x = (p.x + 0.27f) * per;
+            const float y = (p.y - 0.10f) * per;
+            blend(x, y, per * 0.17f, {16, 16, 20});
+            blend(x, y, per * 0.13f, s.port ? WorldRgb{150, 196, 232} : WorldRgb{240, 236, 226});
+            blend(x, y, per * 0.05f, {16, 16, 20});
         }
-        if (start >= 0) {
-            blend(centreX(start), centreY(start), per * 0.28f, {20, 16, 4});
-            blend(centreX(start), centreY(start), per * 0.22f, {255, 222, 40});
+        const int shown = world.homeTile() >= 0 ? world.homeTile() : start;
+        if (shown >= 0) {
+            blend(centreX(shown), centreY(shown), per * 0.30f, {20, 16, 4});
+            blend(centreX(shown), centreY(shown), per * 0.24f, {255, 222, 40});
         }
         if (stbi_write_png(png.c_str(), w, h, 3, px.data(), w * 3) == 0) {
             std::fprintf(stderr, "could not write %s\n", png.c_str());

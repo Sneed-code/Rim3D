@@ -110,6 +110,7 @@ class TravelSystem;
 class OuterLand;
 class TrainSystem;
 struct RailLayout;
+struct HighwayLayout;
 class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
@@ -218,7 +219,7 @@ struct WorldSettings {
 // Sizes a world can have (0 takes the def's) and a start tile that is a tile or -1. Saves and replays
 // refuse other settings.
 inline bool worldSettingsValid(const WorldSettings& w) {
-    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kPlanetGenerator &&
+    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kHomeGenerator &&
            (w.startTile < 0 || w.width == 0 || w.height == 0 || w.startTile < w.width * w.height);
 }
 
@@ -960,6 +961,7 @@ public:
     const ErrandSystem& errands() const { return *errands_; }
     // The railway over this map and its trains (Railway.h, Trains.h); null where none runs.
     const RailLayout* railway() const { return railway_.get(); }
+    const HighwayLayout* highway() const { return highway_.get(); }  // the home world's (Highway.h); null where none runs
     const TrainSystem* trains() const { return trains_.get(); }
     // The city district this map is the ground of (CityGround.h); null on every other map.
     const CityGround* city() const { return city_.get(); }
@@ -1298,6 +1300,7 @@ private:
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
     // The railway of this map, laid into its ground (SimRailway.cpp); null where none runs. For the constructor.
     std::unique_ptr<RailLayout> makeRailway();
+    std::unique_ptr<HighwayLayout> makeHighway();
     // Trains move, people wait for them to pass.
     void stepTrains();
     // How many metres a side the town on this tile takes up, 0 without one.
@@ -1323,6 +1326,7 @@ private:
     std::unique_ptr<TerrainRules> terrainRules_;
     Map map_;
     std::unique_ptr<RailLayout> railway_;  // shaped into the map before anything reads it
+    std::unique_ptr<HighwayLayout> highway_;  // the same, after the railway
     std::unique_ptr<TerrainDress> terrainDress_;
     Pathfinder pathfinder_;
     DangerMaps dangerMaps_;  // danger-aware paths: one shared map per side (docs/design/danger-paths.md)

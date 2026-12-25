@@ -57,6 +57,7 @@ struct MapRoadPoint {
 // Width in metres of a road of this kind (ours: RimWorld draws them about this wide).
 int mapRoadWidth(RoadKind kind) {
     switch (kind) {
+        case RoadKind::Highway:  // laid by itself (Highway.cpp); a map too small for it gets a paved road
         case RoadKind::Asphalt: return 6;
         case RoadKind::Stone: return 4;
         case RoadKind::Dirt:
@@ -67,6 +68,7 @@ int mapRoadWidth(RoadKind kind) {
 
 const char* mapRoadFloor(RoadKind kind) {
     switch (kind) {
+        case RoadKind::Highway:
         case RoadKind::Asphalt: return "BrokenAsphalt";
         case RoadKind::Stone: return "Flagstone";
         case RoadKind::Dirt:
@@ -594,7 +596,7 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
         }
         const std::vector<int> nodes = grid.route(from, meetNode);
         if (!nodes.empty()) {
-            layRoad(at, nodes, dirs.empty() ? RoadKind::Stone : std::max(RoadKind::Stone, roadEdges[static_cast<size_t>(dirs.front())]));
+            layRoad(at, nodes, dirs.empty() ? ways.placeRoad : std::max(ways.placeRoad, roadEdges[static_cast<size_t>(dirs.front())]));
         }
     }
 
@@ -618,8 +620,8 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
             }
         }
     }
-    DefId floorDefs[4];
-    for (int k = 1; k < 4; ++k) {
+    DefId floorDefs[5];
+    for (int k = 1; k < 5; ++k) {
         floorDefs[k] = defs.idOf("Terrain", mapRoadFloor(static_cast<RoadKind>(k)));
     }
     // Water under the road is bridged within the road's half width of water under the road's middle: a crossing. A

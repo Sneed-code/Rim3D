@@ -230,6 +230,7 @@ private:
         int deep = 0;
         int shallow = 0;
         int wet = 0;
+        int rail = 0;  // laid already: another way crosses it square on and keeps off it otherwise
         float lo = 1.0e9f;
         float hi = -1.0e9f;
         for (int y = by * kRailBlock; y < (by + 1) * kRailBlock; ++y) {
@@ -243,12 +244,13 @@ private:
                     case Terrain::Mud: ++wet; break;
                     default: break;
                 }
+                rail += map_.onRailway(c) ? 1 : 0;
                 lo = std::min(lo, map_.groundHeight(c));
                 hi = std::max(hi, map_.groundHeight(c));
             }
         }
         const int rise = hi > lo ? static_cast<int>((hi - lo) * 10.0f) : 0;
-        int cost = std::min(rise * 2, 60) + rock * 7 + deep * 5 + shallow * 3 + wet / 2;
+        int cost = std::min(rise * 2, 60) + rock * 7 + deep * 5 + shallow * 3 + wet / 2 + rail * 5;
         if (keepMiddle) {  // a colony lands in the middle of its map
             const float dx = (static_cast<float>(bx) + 0.5f) * kRailBlock - static_cast<float>(map_.width()) * 0.5f;
             const float dy = (static_cast<float>(by) + 0.5f) * kRailBlock - static_cast<float>(map_.height()) * 0.5f;
@@ -1110,6 +1112,116 @@ int layRailway(Map& map, Things& things, Plants& plants, Floors& floors, const R
         }
     }
     return laid;
+}
+
+// ---- Ways planned like the railway's (Highway.h) ---------------------------------------------------------------------------
+
+namespace {
+
+// Even points, eased bends, heights that meet the railway's bed where they cross it.
+void railFinish(const Map& map, const RailRules& rules, float radius, std::vector<RailPoint> line, float endZ, RailRoute& out) {
+    const int ease = static_cast<int>(radius * 0.16f / kRailStepM) + 1;
+    line = railEven(line, kRailStepM);
+    line = railEase(line, ease, 0, line.size());
+    line = railEase(line, ease, 0, line.size());
+    line = railEven(line, kRailStepM);
+    for (RailPoint& p : line) {
+        p.x = std::clamp(p.x, 0.0f, static_cast<float>(map.width()));
+        p.y = std::clamp(p.y, 0.0f, static_cast<float>(map.height()));
+    }
+    railTake(out, line);
+    std::vector<float> fixed(line.size(), std::nanf(""));
+    for (size_t i = 0; i < line.size(); ++i) {
+        size_t to = i;
+        float bed = -1.0e9f;
+        for (; to < line.size() && map.onRailway(railCellAt(map, line[to].x, line[to].y)); ++to) {
+            bed = std::max(bed, map.groundHeight(railCellAt(map, line[to].x, line[to].y)));
+        }
+        std::fill(fixed.begin() + static_cast<std::ptrdiff_t>(i), fixed.begin() + static_cast<std::ptrdiff_t>(to), bed);  // level right across it
+        i = to;
+    }
+    if (!std::isnan(endZ)) {
+        for (size_t i = line.size() - std::min<size_t>(line.size(), 5); i < line.size(); ++i) {
+            fixed[i] = endZ;
+        }
+    }
+    railHeights(map, out, rules, fixed);
+    out.ownFrom = 0;
+    out.ownTo = static_cast<int>(out.x.size());
+}
+
+RailStart railInside(const RailStart& in) {
+    return RailStart{{in.at.x + railCos(in.heading) * kRailStub, in.at.y + railSin(in.heading) * kRailStub}, in.heading};
+}
+
+}  // namespace
+
+bool railLineAcross(const Map& map, const RailRules& rules, int fromSide, float fromCross, int toSide, float toCross, CellPos keep, int keepSize,
+                    bool keepMiddle, RailRoute& out, int64_t& cost) {
+    const RailStart in = railEntry(map, fromSide, fromCross);
+    const RailStart far = railEntry(map, toSide, toCross);
+    const RailStart start = railInside(in);
+    const RailPoint goal = railInside(far).at;
+    const int goalHeading = (far.heading + 8) % kRailHeadings;
+    const RailRect room{keep.x, keep.y, keep.x >= 0 ? keepSize : 0};
+    if (room.holds(start.at.x, start.at.y, rules.fieldM * 0.5f) || room.holds(goal.x, goal.y, rules.fieldM * 0.5f)) {
+        return false;
+    }
+    for (const float share : {1.0f, 0.75f, 0.55f, 0.42f}) {
+        const RailSearch search(map, rules, keepMiddle, share);
+        int spent = 0;
+        std::vector<RailPoint> line =
+            search.run(start, [&](RailPoint p, int heading) { return heading == goalHeading && railDistance(p, goal) < static_cast<float>(kRailCell); }, room, spent);
+        if (line.empty() || railCrosses(line, 26.0f)) {
+            continue;
+        }
+        railMeet(line, goal);
+        line.insert(line.begin(), in.at);
+        line.push_back(far.at);
+        railFinish(map, rules, search.radius(), std::move(line), std::nanf(""), out);
+        out.from = fromSide;
+        out.to = toSide;
+        cost = spent;
+        return true;
+    }
+    return false;
+}
+
+bool railLineTo(const Map& map, const RailRules& rules, int fromSide, float fromCross, CellPos keep, int keepSize, const RailRoute* onto, RailRoute& out) {
+    const RailStart in = railEntry(map, fromSide, fromCross);
+    const RailStart start = railInside(in);
+    const RailRect room{keep.x, keep.y, keep.x >= 0 ? keepSize : 0};
+    const RailPoint middle{0.5f * static_cast<float>(map.width()), 0.5f * static_cast<float>(map.height())};
+    size_t met = 0;
+    const auto there = [&](RailPoint p, int) {
+        if (onto != nullptr) {
+            for (size_t i = 20; i + 20 < onto->x.size(); i += 2) {  // never right at the map's edge
+                if (railDistance(p, RailPoint{onto->x[i], onto->y[i]}) < 7.0f && onto->deck[i] == 0 && !map.onRailway(railCellAt(map, onto->x[i], onto->y[i]))) {
+                    met = i;
+                    return true;
+                }
+            }
+            return false;
+        }
+        return room.size > 0 ? room.holds(p.x, p.y, rules.fieldM * 0.5f + 14.0f) : railDistance(p, middle) < 14.0f;
+    };
+    for (const float share : {1.0f, 0.75f, 0.55f, 0.42f}) {
+        const RailSearch search(map, rules, false, share);
+        int spent = 0;
+        std::vector<RailPoint> line = search.run(start, there, room, spent);
+        if (line.size() < 2 || railCrosses(line, 26.0f)) {
+            continue;
+        }
+        if (onto != nullptr) {
+            railMeet(line, RailPoint{onto->x[met], onto->y[met]});
+        }
+        line.insert(line.begin(), in.at);
+        railFinish(map, rules, search.radius(), std::move(line), onto != nullptr ? onto->z[met] : std::nanf(""), out);
+        out.from = fromSide;
+        out.to = -1;
+        return true;
+    }
+    return false;
 }
 
 }  // namespace colony

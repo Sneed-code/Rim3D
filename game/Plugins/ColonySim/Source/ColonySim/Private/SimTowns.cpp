@@ -1303,6 +1303,10 @@ TownPlan townPlanFor(const World& world, const DefDatabase& defs, int settlement
     // The world and the tile decide its size and its streets: it is the same town at every visit.
     const uint64_t seed = splitMix64(world.seed() ^ 0x7374796C65ULL ^ (static_cast<uint64_t>(home.tile) << 20));
     int largest = townTierFor(defs, style, seed);
+    if (world.generator() == World::kHomeGenerator) {  // set by hand: as big as the map says
+        const int top = townTiers(defs, style) - 1;
+        largest = home.kind >= PlaceKind::Town ? top : home.kind == PlaceKind::Village ? std::min(1, top) : 0;
+    }
     if (const Def* faction = defs.find("Factions", home.faction); faction != nullptr && (faction->has("hideouts") || faction->has("homes"))) {
         // Peoples with places of their own: the first is their one full town, the others are outposts.
         const std::vector<WorldSettlement>& all = world.settlements();
@@ -1344,6 +1348,15 @@ std::string Sim::townLayoutOf(int settlement) const {
     const TownRules rules = TownRules::read(*defs_);
     static constexpr const char* kHilliness[] = {"Flat", "SmallHills", "LargeHills", "Mountainous", "Impassable"};
     const std::vector<WorldSettlement>& all = world_->settlements();
+    const WorldSettlement& asked = all[static_cast<size_t>(settlement)];
+    if (world_->generator() == World::kHomeGenerator) {  // the map itself says which are towns
+        const Def* own = defs_->find("Factions", asked.faction);
+        const auto it = own == nullptr ? rules.worldLayouts.end() : rules.worldLayouts.find(own->text("techLevel", "Industrial"));
+        if (asked.kind < PlaceKind::Town || it == rules.worldLayouts.end() || it->second.empty() || !townStyleOf(*defs_, asked.faction).empty()) {
+            return std::string();
+        }
+        return it->second[static_cast<size_t>(splitMix64(world_->seed() ^ 0x746F776E73ULL ^ (static_cast<uint64_t>(settlement) << 24)) % it->second.size())];
+    }
     // The settlements that can be towns: a faction whose tech level has layouts, on ground flat enough.
     struct Pick {
         uint64_t order = 0;

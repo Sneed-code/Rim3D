@@ -17,6 +17,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Highway.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Research.h"
@@ -115,6 +116,9 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
         if (std::any_of(world_->railStops().begin(), world_->railStops().end(), [tile](const WorldRailStop& stop) { return stop.tile == tile; })) {
             s.mapSize = std::max(s.mapSize, RailRules::read(*defs_).mapSize);  // room for the town and its station
+        }
+        if (world_->tile(tile).road == RoadKind::Highway && world_->tile(tile).settlement != kNoSettlement) {
+            s.mapSize = std::max(s.mapSize, HighwayRules::read(*defs_).mapSize);  // and for the highway past it
         }
         s.pathBudget = settings_.pathBudget;
         s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
