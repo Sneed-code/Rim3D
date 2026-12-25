@@ -9,7 +9,7 @@ The land is still `WorldGen/Homeworld` ([start-location.md](start-location.md));
 | --- | --- |
 | `places` | 123 places: name, faction, `kind` (Camp, Village, Town, City), column `x`, row `y`; `city` marks Thalassa, `hidden` one no road goes to |
 | `routes` | the named roads, best first: `kind` and the places or `x,y` tiles they go `through`; between those the cheapest way over land |
-| `rail` | the stops in order from the city, and the port |
+| `rail` | the stops in order from the city, the port, and `sides`: where the line goes over the side between two tiles when the rule won't do (0 its west or north end); 0.68 leaves Crown Centre its corner tower |
 | `reserved` | tiles kept empty for later: `World::reservedTile("lizard village")` is 76,30. No place, road or railway comes there |
 | `joinBy` | the road everybody else gets to the nearest road: City Asphalt, Town Stone, Village and Camp Dirt |
 | `landmarks` | names of seas, ranges, countries, lakes and passes with their size; looks only |

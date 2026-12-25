@@ -247,6 +247,12 @@ struct WorldRouter {
 
     // The railway with the stops the def names, in its order; the first is the city.
     void atlasRailway(const Def& atlas) {
+        for (size_t i = 0; i < atlas.count("rail.sides"); ++i) {
+            const std::string base = "rail.sides." + std::to_string(i) + ".";
+            const int a = atlasTile(atlas.text((base + "from").c_str()));
+            const int b = atlasTile(atlas.text((base + "to").c_str()));
+            w.railSides_.push_back({a, b, static_cast<float>(atlas.number((base + "at").c_str(), 0.5))});
+        }
         const size_t stops = atlas.count("rail.stops");
         const int city = stops > 1 ? atlasTile(atlas.textAt("rail.stops", 0)) : -1;
         if (city < 0) {
@@ -613,7 +619,8 @@ void worldRouteSides(const World& world, int index, WorldSite& site) {
                 break;
             }
         }
-        site.railCross[d] = put(dir, at);
+        const float byHand = world.railSideAt(index, other);
+        site.railCross[d] = put(dir, byHand >= 0.0f ? byHand : at);
     }
     for (const std::vector<int>& line : world.railLines()) {
         for (size_t i = 0; i < line.size(); ++i) {

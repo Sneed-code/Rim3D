@@ -180,6 +180,8 @@ public:
     const std::vector<WorldLandmark>& landmarks() const { return landmarks_; }
     // A tile the home world keeps free for something that comes later in the story ("lizard village"); -1 if there is none.
     int reservedTile(const std::string& what) const;
+    // Where the atlas puts the railway over the side between two tiles, below 0 where it leaves that to the rule.
+    float railSideAt(int a, int b) const;
     bool isReserved(int index) const;
     // The railway (docs/design/railway.md): empty on worlds without a city, and on the older noise worlds.
     const std::vector<WorldRail>& rails() const { return rails_; }
@@ -228,6 +230,12 @@ private:
     std::vector<WorldRoute> routes_;
     std::vector<WorldLandmark> landmarks_;
     std::vector<std::pair<std::string, int>> reserved_;
+    struct RailSide {
+        int a = -1;
+        int b = -1;
+        float at = 0.5f;  // along the side they share, from its west or north end
+    };
+    std::vector<RailSide> railSides_;  // where the railway goes over it, set by hand
     int cityTile_ = -1;
     int maxStartHilliness_ = 2;
 

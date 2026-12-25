@@ -142,7 +142,7 @@
       {"name": "Harford Road", "kind": "Asphalt", "through": ["Dead Letter", "Harford", "Marford"]},
       {"name": "Bay Road", "kind": "Asphalt", "through": ["Tormere", "Upper Gate", "Ulfell", "Orholm", "Lormere", "Norford", "Marwick", "Highnet"]}
     ],
-    "rail": {"stops": ["Thalassa", "Saltreach", "Mossgate", "Verhaven", "Kelwick", "Pelford", "Longacre", "Tormere", "Sestos"], "port": "Saltreach"},
+    "rail": {"stops": ["Thalassa", "Saltreach", "Mossgate", "Verhaven", "Kelwick", "Pelford", "Longacre", "Tormere", "Sestos"], "port": "Saltreach", "sides": [{"from": "74,28", "to": "75,28", "at": 0.68}]},
     "reserved": [
       {"for": "lizard village", "x": 76, "y": 30}
     ],

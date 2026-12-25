@@ -145,6 +145,13 @@ TEST_CASE("home atlas: the highways run unbroken between the towns they are name
     }
     CHECK(beside >= 1);
     CHECK(w.railStops().size() == atlas->count("rail.stops"));
+    // The side set by hand is the same place for both tiles beside it.
+    CHECK(atlas->count("rail.sides") >= 1);
+    const int west = w.neighbour(w.cityTile(), 5);
+    const int centre = west >= 0 ? w.neighbour(west, 2) : -1;
+    CHECK(w.railSideAt(west, centre) == doctest::Approx(0.68f));
+    CHECK(w.siteFor(west).railCross[2] == doctest::Approx(0.68f));
+    CHECK(w.siteFor(centre).railCross[6] == doctest::Approx(0.68f));
 }
 
 TEST_CASE("home atlas: the world map's lands, lines and names") {

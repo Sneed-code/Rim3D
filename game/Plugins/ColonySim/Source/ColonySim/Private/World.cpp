@@ -191,6 +191,15 @@ const char* placeKindName(PlaceKind k) {
     return "Town";
 }
 
+float World::railSideAt(int a, int b) const {
+    for (const RailSide& s : railSides_) {
+        if ((s.a == a && s.b == b) || (s.a == b && s.b == a)) {
+            return s.at;
+        }
+    }
+    return -1.0f;
+}
+
 int World::reservedTile(const std::string& what) const {
     for (const auto& [use, tile] : reserved_) {
         if (use == what) {
