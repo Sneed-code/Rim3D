@@ -28,10 +28,10 @@ SLIDERS = {
 # Where a head would stop being that animal, or has little to move.
 SHARE = {
     # Nearly a person's face, and read as one: a little goes a long way.
-    "skink": {"EyeSize": 0.6, "EyeSpacing": 0.6, "EyeTilt": 0.7, "Brow": 0.7, "BrowRidge": 0.6, "MuzzleLength": 0.7, "MuzzleWidth": 0.6,
-              "MuzzleDepth": 0.4, "Bridge": 0.7, "Nose": 0.55, "Cheeks": 0.5, "Jaw": 0.6, "Chin": 0.7, "MouthCorners": 0.6},
+    "skink": {"EyeSize": 0.6, "EyeSpacing": 0.7, "EyeTilt": 0.8, "Brow": 0.9, "BrowRidge": 0.8, "MuzzleLength": 0.8, "MuzzleWidth": 0.8,
+              "MuzzleDepth": 0.5, "Bridge": 0.9, "Nose": 0.75, "Cheeks": 0.7, "Jaw": 0.85, "Chin": 0.9, "MouthCorners": 0.8},
     # The roof of the snake's eye is thin.
-    "snake": {"MuzzleLength": 0.7, "Nose": 0.6, "Chin": 0.6, "Brow": 0.4, "BrowRidge": 0.6},
+    "snake": {"MuzzleLength": 0.9, "Nose": 0.8, "Chin": 0.8, "Brow": 0.4, "BrowRidge": 0.6},
     "lizard": {"EyeSize": 0.7, "MuzzleLength": 0.8, "Nose": 0.8, "Brow": 0.7, "BrowRidge": 0.7},
     "fox": {"MuzzleLength": 0.8},
 }

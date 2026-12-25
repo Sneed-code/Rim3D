@@ -44,6 +44,24 @@ the outline of ears and tail are left.
 `KinArt.h` lists the kins, sliders and colours once; the character screens, the saved look (`kin=Panther;kinBase=...`) and
 `KinRandomLook` read it. Coats: panther-kin black, leopard, snow leopard, cougar; wolf-kin grey, black, white, red; fox-kin red, silver, arctic, sand (its tail ends in a colour of its own, `kinTip`).
 
+## Faces of their own
+
+Panther-, wolf- and fox-kin, both lizard-kin faces and the Serpentrix differ from person to person as people do: 14 sliders (-1 to 1) for
+eyes (size, spacing, tilt), brows (height, ridge), muzzle (length, width, depth), bridge, nose, cheeks, jaw, chin and corners of the mouth, and
+two for the ears (size, spread; furred kin only). Never another build of head: no slider adds a crest, horn or frill.
+
+- **One rule for all** (`tools/makehuman/mh_kin_faces.py`): each slider is a smooth push of the space round the finished head, placed by that head's
+  own landmarks. Skin, eyeballs, teeth, tongue, fur and earrings take the same push, so nothing comes apart. `SLIDERS` = how far at full,
+  `SHARE` = less of it for one kin (the human-like lizard face, the thin roof over the snake's eye).
+- **Shapes**: `Kin<Kin>Look<Slider>` on body, eyes, garments and parts; `KinEarSize` and `KinEarSpread` on the parts only. `KinSliders` in
+  `KinArt.h` lists them for both character screens and the saved look (`kinEyeSize=0.4;...`).
+- **People met** get a mix of their own from their seed (`KinRollFace`: two dice per slider, few at the far ends).
+- **Lids**: larger eyes need more lid. Blink, squint and wide are multiplied by `KinLidReach`; without it large eyes stay open a slit.
+- **Off** under a closed helmet (the head is a person's there) and, for the ears, under hats. Hats keep their own shape.
+- The human face sliders do nothing good on an animal's head, so they are zero on a kin. **Harpies and Buteos have ordinary human heads:
+  the human sliders are theirs.**
+- Checked at 24 random mixes of far ends per kin and sex: closed lids, teeth behind closed lips.
+
 ## Eyes
 
 One rule for every kin (`eyes.py`, and the same maths in `MhKinEyeCode`, MakeHumanArtCommandlet.cpp: change both). sneed, 2026-12-23:
@@ -104,6 +122,7 @@ A short frill stands round a lizard-kin woman's head from jaw to jaw over the cr
   surprise, folds slowly, lies flat when calm, sad or asleep, and quivers in between.
 - **Skin** (`T_KinWeb.png`: veins, height, thickness): light comes through it, so `M_KinSolid` is two-sided foliage with a zero colour for everything else.
 - **Clearance:** no point goes under the skin folded, half or open with the head turned 60 degrees, down 35, up 40 or tilted 30.
+- **Colour**: the web has the scales' own hue, brighter, with a third of their second colour, so it always goes with the skin.
 - Five raised lines with small spines run over the forehead of both sexes to where the frill starts.
 
 Lizard-kin women lay an egg every few days: egg-laying.md.

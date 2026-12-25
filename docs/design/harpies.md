@@ -28,7 +28,16 @@ The character screens offer the harpy to women only, and a look's `harpy=1` does
 `HarpyArt.h` lists every slider and colour once (`HarpySliders`, `HarpyColours`); both character screens, the saved look text
 (`CreatorPeople.h`: `harpy=1;harpyTalon=0.4;...`) and `HarpyRandomLook` read that list. Scale height, shin length, foot size, flat or raised
 ankle, talon length, toes, wing size, feather length and width, bars, spots, dark ends, gloss, raggedness, ears; colours of feathers, tips,
-markings, scales and talons. Every person's seed has a harpy of its own ready, one of seven natural colourings, varied.
+markings, scales and talons. Every person's seed has a harpy of its own ready.
+
+**Feathers and hair** (`HarpyFeathersLikeHair`): 72 of 100 have feathers in the colour of their hair, a little off it, ends paler, markings
+darker (on black hair now and then pale). The others have one of seven natural colourings. **Markings** (`HarpyRollPattern`): plain, bars, spots, dark
+ends, pointed bars, pale edges, mottled, eye marks, dark shoulders; a third have a second one lightly over it. Buteos are mostly barred,
+mottled or edged. The buttons "Feathers like the hair" and "Another pattern" roll them on both character screens.
+A marking is placed by the feather's own shaft: the sheet has eight feathers side by side, so across one feather is `frac(UV.x * 8)`.
+
+**Size**: the wings hang on the chest bone, so they grow with the body's height, and their root goes out with the back's flesh. "Wing size"
+comes on top. No slider changes a wing's shape beyond that, so folding and flight stay as they are.
 
 Leg and arm length (`legLength`, `armLength`) are new sliders for **every** pawn; the shin length is the harpy's own on top.
 
