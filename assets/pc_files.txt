@@ -2740,6 +2740,7 @@
 46984	{codex}/RT_But_Finial/RT_But_Finial.glb	5vezlm/town-kit.tar.gz
 82824	{codex}/RT_But_Foot_Gauge/RT_But_Foot_Gauge.glb	5vezlm/town-kit.tar.gz
 90104	{codex}/RT_But_Foot_Line/RT_But_Foot_Line.glb	5vezlm/town-kit.tar.gz
+51416	{codex}/RT_But_G_Feathers/RT_But_G_Feathers.glb	5vezlm/town-kit.tar.gz
 19864	{codex}/RT_But_Hang_Chimes/RT_But_Hang_Chimes.glb	5vezlm/town-kit.tar.gz
 32076	{codex}/RT_But_Hang_Kites/RT_But_Hang_Kites.glb	5vezlm/town-kit.tar.gz
 84372	{codex}/RT_But_I_Chart/RT_But_I_Chart.glb	5vezlm/town-kit.tar.gz
@@ -3009,6 +3010,7 @@
 28312	{codex}/RT_Ser_Flat/RT_Ser_Flat.glb	5vezlm/town-kit.tar.gz
 197384	{codex}/RT_Ser_Foot_Pots/RT_Ser_Foot_Pots.glb	5vezlm/town-kit.tar.gz
 25800	{codex}/RT_Ser_Foot_Tiles/RT_Ser_Foot_Tiles.glb	5vezlm/town-kit.tar.gz
+48112	{codex}/RT_Ser_G_Shards/RT_Ser_G_Shards.glb	5vezlm/town-kit.tar.gz
 98452	{codex}/RT_Ser_Hang_Lamp/RT_Ser_Hang_Lamp.glb	5vezlm/town-kit.tar.gz
 46788	{codex}/RT_Ser_Hang_Slough/RT_Ser_Hang_Slough.glb	5vezlm/town-kit.tar.gz
 89276	{codex}/RT_Ser_I_Corner/RT_Ser_I_Corner.glb	5vezlm/town-kit.tar.gz
@@ -3018,7 +3020,7 @@
 108028	{codex}/RT_Ser_I_Wall_A/RT_Ser_I_Wall_A.glb	5vezlm/town-kit.tar.gz
 243864	{codex}/RT_Ser_I_Wall_B/RT_Ser_I_Wall_B.glb	5vezlm/town-kit.tar.gz
 106896	{codex}/RT_Ser_I_Warm/RT_Ser_I_Warm.glb	5vezlm/town-kit.tar.gz
-170680	{codex}/RT_Ser_I_Window/RT_Ser_I_Window.glb	5vezlm/town-kit.tar.gz
+180904	{codex}/RT_Ser_I_Window/RT_Ser_I_Window.glb	5vezlm/town-kit.tar.gz
 1530932	{codex}/RT_Ser_Landing_A/RT_Ser_Landing_A.glb	5vezlm/town-kit.tar.gz
 1530772	{codex}/RT_Ser_Landing_B/RT_Ser_Landing_B.glb	5vezlm/town-kit.tar.gz
 25752	{codex}/RT_Ser_Parapet/RT_Ser_Parapet.glb	5vezlm/town-kit.tar.gz
@@ -3035,7 +3037,7 @@
 1124912	{codex}/RT_Ser_Wall_B/RT_Ser_Wall_B.glb	5vezlm/town-kit.tar.gz
 388588	{codex}/RT_Ser_Wall_C/RT_Ser_Wall_C.glb	5vezlm/town-kit.tar.gz
 264584	{codex}/RT_Ser_Wall_D/RT_Ser_Wall_D.glb	5vezlm/town-kit.tar.gz
-252104	{codex}/RT_Ser_Wall_W/RT_Ser_Wall_W.glb	5vezlm/town-kit.tar.gz
+262368	{codex}/RT_Ser_Wall_W/RT_Ser_Wall_W.glb	5vezlm/town-kit.tar.gz
 189904	{codex}/RT_Wolf_Corner/RT_Wolf_Corner.glb	5vezlm/town-kit.tar.gz
 180328	{codex}/RT_Wolf_Crown_Bell/RT_Wolf_Crown_Bell.glb	5vezlm/town-kit.tar.gz
 118156	{codex}/RT_Wolf_Door_A/RT_Wolf_Door_A.glb	5vezlm/town-kit.tar.gz

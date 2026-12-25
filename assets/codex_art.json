@@ -11244,6 +11244,11 @@
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
   },
+  "RT_But_G_Feathers": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
   "RT_But_Hang_Chimes": {
    "kind": "building",
    "keepOrigin": true,
@@ -12550,6 +12555,11 @@
    "sharedSlots": "TN_Textures"
   },
   "RT_Ser_Foot_Tiles": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "RT_Ser_G_Shards": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
@@ -35161,6 +35171,19 @@
    }
   },
   {
+   "def": "RT_But_G_Feathers",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_But_G_Feathers",
+    "fbx": "assets/raw/codex/RT_But_G_Feathers/RT_But_G_Feathers_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "RT_But_Hang_Chimes",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -38559,6 +38582,19 @@
    "art": {
     "name": "RT_Ser_Foot_Tiles",
     "fbx": "assets/raw/codex/RT_Ser_Foot_Tiles/RT_Ser_Foot_Tiles_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RT_Ser_G_Shards",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "RT_Ser_G_Shards",
+    "fbx": "assets/raw/codex/RT_Ser_G_Shards/RT_Ser_G_Shards_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
