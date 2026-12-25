@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
         if (LiveGasPlan::StageOf(t) != stage) {
             stage = LiveGasPlan::StageOf(t); OldLow = Low; OldCell = Cell; place(t); wall(); opening(); VelIn = &V; GasIn = &G; OutA = &V1; OutB = &G1; run(n, KAgain); std::swap(V, V1); std::swap(G, G1);
         }
-        Dt = LiveGasPlan::StepAt(t); Blow = LiveGasPlan::BlowAt(t, Dt, reach); Rough = max(0.0f, 1 - t / 0.35f); Quick = 1.0f; Clock = t; Ring = float3(LiveGasPlan::FrontAt(t, reach), LiveGasPlan::FrontPull(t), 0);
+        Dt = LiveGasPlan::StepFor(t, std::max(float(frame) / perSecond - t, 0.001f), 6); if (Dt <= 0) Dt = LiveGasPlan::StepAt(t); Blow = LiveGasPlan::BlowAt(t, Dt, reach); Rough = max(0.0f, 1 - t / 0.35f); Quick = 1.0f; Clock = t; Ring = float3(LiveGasPlan::FrontAt(t, reach), LiveGasPlan::FrontPull(t), 0);
         VelIn = &V; GasIn = &G; VelFrom = &V; GasFrom = &G; Way = 1; OutA = &V1; OutB = &G1; run(n, KCarry);
         VelFrom = &V1; GasFrom = &G1; Way = -1; OutA = &V2; OutB = &G2; run(n, KCarry);
         VelOn = &V1; GasOn = &G1; VelBack = &V2; GasBack = &G2; Volume V3(n), G3(n); OutA = &V3; OutB = &G3; run(n, KPutRight);

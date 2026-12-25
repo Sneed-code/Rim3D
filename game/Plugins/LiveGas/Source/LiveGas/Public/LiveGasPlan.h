@@ -73,6 +73,23 @@ namespace LiveGasPlan
 		return T < 0.045f ? 1.0f / 240.0f : T < 0.25f ? 1.0f / 120.0f : 1.0f / 60.0f;
 	}
 
+	/**
+	 * The next step when that many seconds are still owed to what is on the screen; 0: wait for the next frame. A frame's time is cut into
+	 * even parts, none left over: steps of a fixed length give two in one frame and three in the next, which is seen as a stutter.
+	 */
+	inline float StepFor(float T, float Owed, int MostSteps)
+	{
+		const float Usual = StepAt(T);
+		if (Owed < Usual * 0.5f || MostSteps <= 0)
+		{
+			return 0.0f;
+		}
+		int Parts = static_cast<int>(Owed / Usual + 0.749f);
+		Parts = Parts < 1 ? 1 : Parts > MostSteps ? MostSteps : Parts;
+		const float Each = Owed / static_cast<float>(Parts);
+		return Each < 1.0f / 30.0f ? Each : 1.0f / 30.0f;
+	}
+
 	/** How often the pressure goes down through the grids and up again in one step. */
 	inline int RoundsAt(float T)
 	{

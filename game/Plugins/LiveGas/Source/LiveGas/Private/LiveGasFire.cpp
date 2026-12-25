@@ -472,13 +472,13 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 	int32 Room = LiveGasMostSteps;
 	while (Room > 0 && !IsOver())
 	{
-		const float Usual = LiveGasPlan::StepAt(Age);
-		if (Owed < Usual * 0.5f && !(Steps == 0 && Work.IsEmpty()))
+		// The very first at once, so that something is there.
+		const float First = Steps == 0 && Work.IsEmpty() ? LiveGasPlan::StepAt(Age) : 0.0f;
+		const float Dt = LiveGasPlan::StepFor(Age, FMath::Max(Owed, First), Room);
+		if (Dt <= 0.0f)
 		{
 			break;
 		}
-		// Too many for one frame: fewer, longer ones.
-		const float Dt = FMath::Clamp(FMath::Max(Usual, Owed / static_cast<float>(Room)), Usual, 1.0f / 30.0f);
 		const int32 Now = LiveGasPlan::StageOf(Age);
 		if (!HasCells(Now))
 		{
