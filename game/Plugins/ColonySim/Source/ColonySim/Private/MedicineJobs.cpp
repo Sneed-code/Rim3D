@@ -616,7 +616,7 @@ bool JobSystem::carriesInFront(Entity pawn, const Job& job) const {
     }
     const Fighter* fighter = reg.try_get<Fighter>(pawn);
     const Position* at = reg.try_get<Position>(pawn);
-    const bool fights = (fighter != nullptr && fighter->drafted) || (dangerNear_ && at != nullptr && dangerNear_(at->x, at->y));
+    const bool fights = (fighter != nullptr && fighter->drafted) || (dangerNear_ && at != nullptr && dangerNear_(*at));
     return fights ? frontInDanger_ : frontRescue_;
 }
 
