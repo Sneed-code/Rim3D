@@ -16,3 +16,7 @@ Joined by hand: a pawn's pace counts the rift and the storm (`Sim.cpp`), the com
 - Smokes by hand: `"gunrange -GunRangeScript" inventory profile orders hud spells animals devevents clothes load newgame cyclone`.
 - Look at: pictures newgame_lifelike_*, fireball, cone of cold and maw (their live gas code changed), the climbs of OnlookerYoung and PartyGuess, plants round a storm.
 - Compile: watch SkinRulesCommandlet.cpp, SmokeTestCreator.cpp.
+
+## The gate (project memory pr-lessons.md, `tools/pack_gate.py --base 7e01f4bee`)
+2 the sim half of the new smoke `cyclone` played on this pack (seeds 42 and 7): 14 of 28 wooden walls fall by step 300, all 28 stone ones stand, the wide cyclone comes; `spells_rift` was played by its own thread. 3 both wait for the sim's steps, not for seconds.
+1 the only changed numbers a smoke names are the T-shirt's cuts and the price of two grenades: no smoke judges either. 7 every file that isn't in Git is in `assets/pc_files.txt`. 18 `cyclone` has its rule. 9 uecheck 0, no function without a body, the sim as one file has no errors.
