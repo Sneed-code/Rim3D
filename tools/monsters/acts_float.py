@@ -72,20 +72,21 @@ def mouth(a, t, round_, much=1.0, hunts=0.0):
     k = much * (1 + 0.6 * hunts)
     slow, quick = math.sin(w * q + 0.4), math.sin(w * (2 * q + 1) + 1.9)
     chew = max(0.0, math.sin(w * q * 4)) ** 2 * (0.5 + 0.5 * math.sin(w * q - 2.6))
-    hangs = k * (6.0 + 3.6 * slow + 2.0 * quick - 4.5 * chew) + 3.0 * hunts * much
+    hangs = much * ((8.5 + 6.0 * slow + 3.0 * quick - 6.5 * chew) * (1 + 0.25 * hunts) + 4.0 * hunts)
+    hangs = 1.5 * math.log1p(math.exp((hangs + 1.5) / 1.5)) - 1.5        # its teeth meet softly and no further
     jaw(a, hangs)
     room = min(1.0, max(0.1, (hangs - 1.5) / 7.0))          # the tongue only lifts where the teeth above leave it room
-    a.turn("Jaw", "Z", k * (1.7 * math.sin(w * (q + 1) + 0.7) + 1.1 * math.sin(w * q * 4 + 1.5) * chew))
+    a.turn("Jaw", "Z", k * (2.4 * math.sin(w * (q + 1) + 0.7) + 1.8 * math.sin(w * q * 4 + 1.5) * chew))
     a.turn("Jaw", "Y", k * 1.3 * math.sin(w * (2 * q - 1) + 2.0))
     lick = max(0.0, math.sin(w * q + 0.2)) ** 3
     for j in (1, 2, 3):                                    # a wave runs out along it, it rolls and bends as it goes
         p = 1.05 * j
-        lift = 1.5 + 5.5 * lick * j / 2 + (3.0 + 1.6 * slow) * math.sin(w * (2 * q + 1) - p) + 2.0 * math.sin(w * (3 * q + 1) - 1.6 * p)
+        lift = 2.0 + 8.0 * lick * j / 2 + (4.0 + 2.2 * slow) * math.sin(w * (2 * q + 1) - p) + 2.0 * math.sin(w * (3 * q + 1) - 1.6 * p)
         a.turn(f"Tongue{j}", "X", -much * ((lift * room if lift > 0 else lift) - 4.5 * (1 - room)))
         a.turn(f"Tongue{j}", "Z", much * (0.3 + 0.7 * room) * (6.5 * math.sin(w * (q + 1) - 0.8 * p) + 3.0 * math.sin(w * (3 * q) - p)))
         a.turn(f"Tongue{j}", "Y", much * room * 5.0 * math.sin(w * (2 * q - 1) - p))
     at = a.rig.at
-    curls = much * (0.64 - 0.08 * hunts)
+    curls = much * (0.57 - 0.07 * hunts)
     if "LipU" in at:
         up, sides = 0.5 + 0.5 * math.sin(w * (q + 1) + 2.4), [0.5 + 0.5 * math.sin(w * (2 * q - 1) + z) for z in (0.3, 3.9)]
         twitch = [max(0.0, math.sin(w * (5 * q + n) + z)) ** 6 for n, z in ((1, 0.0), (2, 2.2), (3, 4.0))]
@@ -278,7 +279,7 @@ def gaze(rig, t):
     kick = pulse(t, 0.76, wide=0.10) + 0.6 * pulse(t, 1.16, wide=0.10)
     a.body(ahead=-0.10 * up - 0.05 * kick, up=0.10 * up, pitch=7 * up + 3 * kick)
     jaw(a, 9 * up + 4 * kick)
-    tongue(a, 4 * up, 0, 3, TAU * t)
+    tongue(a, -1 * up, 0, 2, TAU * t)
     sway(a, 0, 12, 0, reach=7.0 * up, back=9 * kick)
     look(a, {"Eye": (0, -7 * up), **aimed(rig, t, (0, -9.0, 0.9), up)})
     narrow = key(t, (0, 0), (0.30, 1), (0.70, 1.15), (0.80, 0), (1.75, 0), (2.2, 0))          # it squints while its eyes fill, and flies open as they burn
