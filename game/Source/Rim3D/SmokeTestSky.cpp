@@ -13,7 +13,6 @@
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
-#include "ToneLook.h"
 #include "GroundSurfaceSubsystem.h"
 #include "WetnessSubsystem.h"
 #include "ClothSubsystem.h"
@@ -39,7 +38,6 @@ namespace
 
 	struct FSkySmokeState
 	{
-		int32 Tone = 1;
 		/** Game seconds the phase still has to run, and how many it ran. */
 		int64 StepsWanted = 0;
 		int64 StepsRun = 0;
@@ -698,30 +696,6 @@ void USmokeTestSubsystem::BuildSkyPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Dusk));
-
-	// 9b. The same dusk through each tone curve (Settings > Graphics "Picture"), for a picture of each side by side.
-	State->Tone = static_cast<int32>(ToneLook::Wanted());
-	const TCHAR* const ToneNames[] = {TEXT("sky_tone_unreal"), TEXT("sky_tone_natural"), TEXT("sky_tone_film")};
-	for (int32 Tone = 0; Tone < 3; ++Tone)
-	{
-		FPhase Curve;
-		Curve.Name = ToneNames[Tone];
-		Curve.WarmupSeconds = 1.0f;
-		Curve.MeasureSeconds = 1.0f;
-		Curve.Setup = [=]() { SkySmokeSet(ToneLook::Variable, static_cast<float>(Tone)); };
-		Curve.Verify = [=, this]()
-		{
-			const USkySubsystem* S = Sky();
-			const FPostProcessSettings* Post = S ? S->GetPostProcess() : nullptr;
-			const bool bTable = Post && Post->bOverride_ColorGradingLUT && Post->ColorGradingLUT;
-			if (!Post || static_cast<int32>(S->GetToneLook()) != Tone || bTable != (Tone != 0))
-			{
-				Fail(FString::Printf(TEXT("%s: tone curve %d wanted, %d drawn, table %d"), ToneNames[Tone], Tone, S ? static_cast<int32>(S->GetToneLook()) : -1, bTable ? 1 : 0));
-			}
-			SkySmokeSet(ToneLook::Variable, static_cast<float>(State->Tone));
-		};
-		Phases.Add(MoveTemp(Curve));
-	}
 
 	// 10. Night over the colony, then the moon.
 	FPhase NightGround;

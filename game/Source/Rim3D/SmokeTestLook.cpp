@@ -22,6 +22,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "ToneLook.h"
 #include "WindowLightSubsystem.h"
 #include "SnowSubsystem.h"
 
@@ -64,6 +65,8 @@ namespace
 		colony::CellPos Home = colony::CellPos{128, 128, 0};
 		colony::CellPos Room = colony::CellPos{128, 128, 0};
 		bool bRoomBuilt = false;
+		/** The player's own tone curve, put back after the pictures of all three. */
+		int32 Tone = ToneLook::Default;
 		uint32 CloseUpPawn = 0;
 		bool bCloseUpFramed = false;
 		/** The exposure (EV100) each shot was taken at, for the notes. */
@@ -204,6 +207,40 @@ void USmokeTestSubsystem::BuildLookPhases()
 		Notes.Add(FString::Printf(TEXT("%s: %02d:%02d day %.1f, sun %.1f deg %.0f lux, moon %.2f lux, sky light %.2f, fog %.4f, exposure EV %.2f"), Shot,
 			FMath::FloorToInt32(K.Hour), FMath::FloorToInt32(FMath::Frac(K.Hour) * 60.0f), K.DayOfYear, K.SunElevation, K.SunLux, K.MoonLux, K.SkyLightIntensity,
 			K.FogDensity, Exposure()));
+	};
+
+	// The shot just taken once more through each tone curve (Settings > Graphics "Picture"), so sneed can compare them on the
+	// same spot: tone_<spot>_unreal, _natural, _film. Only a console variable changes, the view stays.
+	State->Tone = static_cast<int32>(ToneLook::Wanted());
+	const auto ToneShots = [=, this](const TCHAR* Spot, bool bRoofs)
+	{
+		const TCHAR* const ToneNames[] = {TEXT("unreal"), TEXT("natural"), TEXT("film")};
+		for (int32 Tone = 0; Tone < 3; ++Tone)
+		{
+			FPhase Curve;
+			Curve.Name = FString::Printf(TEXT("tone_%s_%s"), Spot, ToneNames[Tone]);
+			Curve.WarmupSeconds = 1.0f;
+			Curve.MeasureSeconds = 1.0f;
+			const FString ShotName = Curve.Name;
+			Curve.Setup = [=]()
+			{
+				LookSmokeSet(ToneLook::Variable, static_cast<float>(Tone));
+				LookSmokeSet(TEXT("Terrain.Roofs"), bRoofs ? 1.0f : -1.0f);
+			};
+			Curve.Verify = [=, this]()
+			{
+				const USkySubsystem* S = Sky();
+				const FPostProcessSettings* Post = S ? S->GetPostProcess() : nullptr;
+				const bool bTable = Post && Post->bOverride_ColorGradingLUT && Post->ColorGradingLUT;
+				if (!Post || static_cast<int32>(S->GetToneLook()) != Tone || bTable != (Tone != 0))
+				{
+					Fail(FString::Printf(TEXT("%s: tone curve %d wanted, %d drawn, table %d"), *ShotName, Tone, S ? static_cast<int32>(S->GetToneLook()) : -1, bTable ? 1 : 0));
+				}
+				LookSmokeSet(ToneLook::Variable, static_cast<float>(State->Tone));
+				LookSmokeSet(TEXT("Terrain.Roofs"), -1.0f);
+			};
+			Phases.Add(MoveTemp(Curve));
+		}
 	};
 
 	// The sim, the colony's home, a room with lamps, then the clock run on to 10:00 so the colonists are up.
@@ -446,6 +483,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 	};
 	Low.Verify = [=]() { NoteShot(TEXT("overseer_low")); };
 	Phases.Add(MoveTemp(Low));
+	ToneShots(TEXT("day"), false);
 
 	// 3. A colonist close up: head and shoulders from in front, at ten in the morning.
 	FPhase Close;
@@ -518,6 +556,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Room));
+	ToneShots(TEXT("indoors"), true);
 
 	// 5. Dusk: the low sun in the west, seen from a little above the field east of the room.
 	FPhase Dusk;
@@ -542,6 +581,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Dusk));
+	ToneShots(TEXT("dusk"), false);
 
 	// 6. A rainy night: an hour of rain, the overseer over the room with its lamps lit.
 	FPhase Rain;
@@ -640,6 +680,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Night));
+	ToneShots(TEXT("night"), false);
 
 	// 8. The walls (L4): the sample wall of every building stuff, from the west at noon.
 	FPhase Walls;
