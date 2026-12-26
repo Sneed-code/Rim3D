@@ -325,7 +325,7 @@ class PrLineTest(unittest.TestCase):
         copy = self.home / "copy"
         f = copy / "game" / "Saved" / "ArtSteps" / "stamps.json"
         f.parent.mkdir(parents=True)
-        f.write_text(json.dumps({"late": dict(failed="same"), "other": dict(done="x")}))
+        f.write_text(json.dumps({"late": dict(failed="same", failedBy=update.OWN_TAG), "other": dict(done="x")}))
 
         def decision():
             return update.plan([self.STEP], json.loads(f.read_text()), {"late": "same"}, root=copy)[0][1]
