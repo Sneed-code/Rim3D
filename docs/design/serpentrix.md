@@ -17,6 +17,7 @@ Row 5 of `Kins` (`KinArt.h`), made like the lizard-kin (`KIN=snake python3 lizar
   of them, so faces and speech work. A long flat wedge with a low crown, wide jaws, a long mouth full of teeth, forked tongue, thick neck.
 - **Never to be taken for a lizard-kin** (sneed 2026-12-24: "more snake like head - so no frills ... including eyes"): no frill, crest, horn or hooded
   brow; big flat head plates and one row of tall lip plates with heat pits; a dark band through the eye and a dark arrowhead on the crown.
+- **Bigger than its art** (sneed 2026-12-26): drawn 1.30 times, on a neck 1.20 times as thick, both sexes (`kin.md` "The head's size").
 - **No sharp corners** (sneed 2026-12-24): the crown is rounded (`dome`), the whole head eased in and out (`soft`), and the creases between scales are shallower than the
   scan's. The woman's head is sleeker than the man's: narrower, a finer jaw and neck, larger eyes (`STY` in `lizd.py`).
 - **Eyes**: set further to the sides, wide round openings without painted lids, a needle-thin slit nearly as tall as the iris, and an iris of fine metal

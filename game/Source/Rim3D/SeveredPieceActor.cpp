@@ -28,6 +28,7 @@
 #include "HarpyArt.h"
 #include "KinArt.h"
 #include "LooseSubsystem.h"
+#include "BodyTubes.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "PawnActor.h"
@@ -2762,6 +2763,11 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 			// (An animal's neck is far from round: its cap keeps to the narrow way across, or its torn edge stood off the sides.)
 			PieceDome = 0.0f;
 			PieceRadius = PieceSkin > 0.0f ? FMath::Clamp(PieceSkin * (Kin.Kin > 0 ? 0.84f : 0.95f), 0.55f * PieceRadiusTable, PieceRadiusTable) : 0.8f * PieceRadiusTable;
+			// Measured on the body as it was made: a neck drawn thicker ends in a wider cap.
+			if (const FVector4f* Size = SeveredLimbSizes.Find(Bone))
+			{
+				PieceRadius *= static_cast<float>(BodyTubes::Thickness(FVector(Size->X, Size->Y, Size->Z)));
+			}
 		}
 		UE_LOG(LogTemp, Log, TEXT("Severed piece 0x%x: bulges %.1f cm past the cut (cap radius %.1f cm)"), Bit, PieceDome, PieceRadius);
 		int32 Cuffs = 0;

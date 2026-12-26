@@ -401,7 +401,7 @@ void FMakeHumanTailNode::LayDown(FComponentSpacePoseContext& Output, const FTran
 			}
 			const FString Name = Ref.GetBoneName(Tubes[I].bone).ToString();
 			const colony::unclip::Frame Bone = BodyTubes::FrameOf(Output.Pose.GetComponentSpaceTransform(Compact));
-			Add(BodyTubes::F(colony::unclip::toWorld(Bone, Tubes[I].tube.a)), BodyTubes::F(colony::unclip::toWorld(Bone, Tubes[I].tube.b)), Tubes[I].tube.ra, Tubes[I].tube.rb,
+			Add(BodyTubes::F(colony::unclip::toWorld(Bone, Tubes[I].tube.a)), BodyTubes::F(colony::unclip::toWorld(Bone, Tubes[I].tube.b)), Tubes[I].tube.ra * Bone.size, Tubes[I].tube.rb * Bone.size,
 				Name == TEXT("pelvis") || Name == TEXT("spine_01") || Name == TEXT("spine_02"));
 		}
 		for (const FUnclipInput::FOther& One : Bodies->Others)
@@ -788,6 +788,8 @@ void FMakeHumanTwistNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseC
 void FMakeHumanSuitNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
 {
 	Root.Initialize(RequiredBones);
+	Neck.Initialize(RequiredBones);
+	Head.Initialize(RequiredBones);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		Upper[Side].Initialize(RequiredBones);
@@ -874,7 +876,7 @@ namespace
 
 bool FMakeHumanSuitNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-	if ((!Suit.changes() && !HasLengths() && !Build.changes() && !bHarpyFeet) || !Root.IsValidToEvaluate(RequiredBones))
+	if ((!Suit.changes() && !HasLengths() && !Build.changes() && !bHarpyFeet && HeadSize == 1.0f && NeckSize == 1.0f) || !Root.IsValidToEvaluate(RequiredBones))
 	{
 		return false;
 	}
@@ -1021,6 +1023,21 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	FTransform RootT = Pose(Root);
 	RootT.AddToTranslation(Lift);
 	OutBoneTransforms.Add(FBoneTransform(Root.GetCompactPoseIndex(Container), RootT));
+	// A bigger head on a thicker neck: the head about its own joint, with all that hangs on it; the neck only across its length, so
+	// that joint stays where it is and the throat widens into the head without a step.
+	if ((HeadSize != 1.0f || NeckSize != 1.0f) && Neck.IsValidToEvaluate(Container) && Head.IsValidToEvaluate(Container))
+	{
+		FTransform NeckT = Pose(Neck);
+		FTransform HeadT = Pose(Head);
+		const FVector Along = HeadT.GetLocation() - NeckT.GetLocation();
+		NeckT.SetScale3D(NeckT.GetScale3D() * NeckSize);
+		MakeHumanStretchAlong(NeckT, Along, 1.0 / NeckSize);
+		HeadT.SetScale3D(HeadT.GetScale3D() * HeadSize);
+		NeckT.AddToTranslation(Lift);
+		HeadT.AddToTranslation(Lift);
+		OutBoneTransforms.Add(FBoneTransform(Neck.GetCompactPoseIndex(Container), NeckT));
+		OutBoneTransforms.Add(FBoneTransform(Head.GetCompactPoseIndex(Container), HeadT));
+	}
 	// Outward is the line from the right joint to the left one, so it turns with the chest and the hips in any pose.
 	const FVector ShouldersOut = (Pose(Upper[0]).GetLocation() - Pose(Upper[1]).GetLocation()).GetSafeNormal() * (100.0 * (Suit.arm + Build.arm));
 	const FVector BodyDown = ((Pose(Thigh[0]).GetLocation() + Pose(Thigh[1]).GetLocation()) - (Pose(Upper[0]).GetLocation() + Pose(Upper[1]).GetLocation())).GetSafeNormal();
@@ -1823,6 +1840,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		Bones.chest = ChestTop;
 		Bones.neck = At(Neck);
 		Bones.head = At(Head);
+		Bones.headSize = ::BodyTubes::Thickness(Output.Pose.GetComponentSpaceTransform(Head.GetCompactPoseIndex(Container)).GetScale3D());
 		Bones.shoulderL = At(Arms[0].Upper);
 		Bones.shoulderR = At(Arms[1].Upper);
 		Bones.bLegs = ThighL.IsValidToEvaluate(Container) && ThighR.IsValidToEvaluate(Container) && CalfL.IsValidToEvaluate(Container) &&
@@ -2882,6 +2900,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 	if (bSuitBones)
 	{
 		Suit.Root.BoneName = Asset->GetRefSkeleton().GetBoneName(0);
+		Suit.Neck.BoneName = TEXT("neck_01");
+		Suit.Head.BoneName = TEXT("head");
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const TCHAR* S = Side == 1 ? TEXT("r") : TEXT("l");
@@ -3077,6 +3097,8 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		LimpArms.DeltaTime = DeltaSeconds;
 		Suit.Suit = MakeHuman->GetSuitBody();
 		Suit.Build = MakeHuman->BodyPose;
+		Suit.HeadSize = MakeHuman->HeadSize;
+		Suit.NeckSize = MakeHuman->NeckSize;
 		Suit.LegLength = MakeHuman->LegLength;
 		Suit.ShinLength = MakeHuman->ShinLength;
 		Suit.ArmLength = MakeHuman->ArmLength;

@@ -36,6 +36,13 @@ namespace BodyTubes
 
 	inline colony::arm::V3 V(const FVector& P) { return colony::arm::V3{P.X, P.Y, P.Z}; }
 	inline FVector F(const colony::arm::V3& P) { return FVector(P.x, P.y, P.z); }
-	/** A transform without its scale. */
+	/**
+	 * How much thicker a bone is drawn than it was made, from its own scale (component space): the middle one of its three sizes, so
+	 * that a limb only stretched along its length counts as it was. 1 for one folded away (cut off).
+	 */
+	RIM3D_API double Thickness(const FVector& Scale);
+	/** The same of a mesh's bone as it is drawn now, whatever the size of the whole body; 1 for a bone it doesn't have. */
+	RIM3D_API double Thickness(const USkeletalMeshComponent& Mesh, FName Bone);
+	/** A transform as a frame, with its thickness for a size. */
 	RIM3D_API colony::unclip::Frame FrameOf(const FTransform& T);
 }

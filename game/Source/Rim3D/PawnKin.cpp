@@ -12,6 +12,7 @@
 
 #include "ColonySim/BodyLife.h"
 #include "KinArt.h"
+#include "MakeHumanAnimInstance.h"
 #include "PawnFaceMocap.h"
 #include "MakeHumanArt.h"
 
@@ -293,7 +294,12 @@ void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights)
 
 float ASimPawnActor::GetMuzzleReach() const
 {
-	return Kin.Kin > 0 && !Kins[Kin.Kin].bPersonFace ? (Looks.MakeHuman.Contains(TEXT("Female")) ? KinMuzzleCmWoman : KinMuzzleCmMan) * KinHeadWeight * GetBodyScale() : 0.0f;
+	if (Kin.Kin <= 0 || Kins[Kin.Kin].bPersonFace)
+	{
+		return 0.0f;
+	}
+	const float Muzzle = (Looks.MakeHuman.Contains(TEXT("Female")) ? KinMuzzleCmWoman : KinMuzzleCmMan) * KinHeadWeight;
+	return (Muzzle + (KinHeadSize(Kin.Kin) - 1.0f) * KinHeadWeight * (KinNoseCm + Muzzle)) * GetBodyScale();
 }
 
 void ASimPawnActor::DestroyKin()
@@ -485,6 +491,11 @@ void ASimPawnActor::UpdateKinCover()
 	}
 	bKinShaped = bOn;
 	KinHeadWeight = Head;
+	// As big as the head is the animal's: a softer one is nearer the pawn's own size, under a closed helmet it is that.
+	if (UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()))
+	{
+		Anim->SetHeadSize(1.0f + (KinHeadSize(Kin.Kin) - 1.0f) * Head, 1.0f + (KinNeckSize(Kin.Kin) - 1.0f) * Head);
+	}
 	for (int32 I = 0; KinParts && I < KinParts->GetNumMaterials(); ++I)
 	{
 		if (UMaterialInstanceDynamic* Part = Cast<UMaterialInstanceDynamic>(KinParts->GetMaterial(I)))

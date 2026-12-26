@@ -47,8 +47,8 @@ void FUnclipNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& 
 			continue;
 		}
 		const Frame& From = Pose[static_cast<size_t>(Above)];
-		const auto Turned = [&From](const colony::arm::V3& P) { return colony::arm::sub(toWorld(From, P), From.at); };
-		Now = Frame{toWorld(From, Local.at), Turned(Local.x), Turned(Local.y), Turned(Local.z)};
+		const auto Turned = [&From](const colony::arm::V3& P) { return colony::arm::mul(colony::arm::sub(toWorld(From, P), From.at), 1.0 / From.size); };
+		Now = Frame{toWorld(From, Local.at), Turned(Local.x), Turned(Local.y), Turned(Local.z), From.size * Local.size};
 	}
 	const std::vector<Frame> Was = Pose;
 	std::vector<Other> Others;
