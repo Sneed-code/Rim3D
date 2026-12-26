@@ -1,5 +1,5 @@
-commit 6facda7e78b32aeeb9de1dfef86736e0b5421798
-Sim halves of playtest's new and changed PC tests, played in the cloud on this commit's sim and data, 2026-12-26 9:25pm QLD.
+commit a9bd3e83b4199a29b1ea1883548ed831a4c6959e
+Sim halves of playtest's new and changed PC tests, played in the cloud on this commit's sim and data (the carry fix and PR 733 in), 2026-12-27 1:35am QLD; the results are the same as on 6facda7e7.
 Sources: project files mks6fz-tools/sim-halves/<name>.cpp
 
 == anim
