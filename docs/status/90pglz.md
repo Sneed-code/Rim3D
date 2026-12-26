@@ -10,3 +10,7 @@ PR 730.**
 **Version 12 (12-26):** 730's retest under version 11 kept neither copy nor passes, because the line merged main into the old commit before the fix,
 and both had changed `backlog.py`. The fix had that clash solved already. Now the fix is merged first, main after it, and the log says why a
 copy can't be kept.
+An art step that failed is now tried again in the next test: `update.py` passes over a step that failed on the same inputs and still ends well, so a
+fix that only changed the steps' order (730, 12-26) would have been tested without that art. A failed art step is told at once, not after all
+the others. No pass is kept from a test with a failed art step: nothing records which art a smoke looks at, and a missing broken-building model is
+replaced by plain cubes without a word.

@@ -61,6 +61,7 @@ NO_EFFECT = ("*.md", "docs/*", ".github/*", "tools/tests/*", "tools/prline/*", "
 GAME_CODE = "game/Source/Rim3D/"
 SHARED_BY = 40  # a header this many files of the game include is everybody's: its change reruns every smoke
 AFTER_SOMETIMES = 3  # passes in a row a smoke needs that failed only now and then
+ART_LOOK_S = 20  # how often the art steps' log is looked at for a failed one
 EARLY_LEFT = 3  # more smokes than this still to run: the first fail is told at once
 ALERT_AFTER_S = 1800  # fix 7: silent or held this long during PC hours -> one alert
 
@@ -489,6 +490,49 @@ def runUpd(root, args, logf):
     with open(logf, "w", encoding="utf-8", errors="replace") as f:
         return subprocess.run([sys.executable, str(HOME / "upd.py"), str(root)] + args, cwd=str(root), stdout=f,
                               stderr=subprocess.STDOUT, creationflags=NOWIN).returncode
+
+
+def tryFailedStepsAgain(copy):
+    """update.py leaves a step alone that failed on the same inputs, and still ends well. After a fix that isn't among the step's
+    inputs (730, 2026-12-26: only the order of the steps), or a test picked up again, the failed step would be passed over in silence
+    and the smokes would judge a game without its art."""
+    f = copy / "game" / "Saved" / "ArtSteps" / "stamps.json"
+    try:
+        stamps = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    names = sorted(n for n, st in stamps.items() if "failed" in st)
+    if names:
+        for n in names:
+            del stamps[n]["failed"]
+        f.write_text(json.dumps(stamps, indent=2, sort_keys=True), encoding="utf-8")
+        log(f"art steps that failed before are tried again: {', '.join(names)}")
+    return names
+
+
+def runArt(root, logf, tell):
+    """The art steps. tell() is called at the first failed step, while the others go on: they can take two hours more, and the fix can
+    be written meanwhile. Returns (exit code, told)."""
+    done, told = threading.Event(), []
+
+    def look():
+        while not done.wait(ART_LOOK_S):
+            try:
+                text = Path(logf).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if re.search(r"^\[update\] +[\w-]+ FAILED, log:", text, re.M):
+                told.append(True)
+                tell()
+                return
+    watcher = threading.Thread(target=look, daemon=True)
+    watcher.start()
+    try:
+        code = runUpd(root, ["--no-pull", "--no-build"], logf)
+    finally:
+        done.set()
+        watcher.join(60)
+    return code, bool(told)
 
 
 def repoFile(rel):
@@ -937,12 +981,19 @@ def one(pr):
     if prtest.ciState(sha, cfg) == "red":
         return fail(CHECKS_FAILED, sha=sha)
 
+    def artFailed(note):
+        earlyComment(pr, cfg, sha, note, alog, "The other art steps and the smokes run all the same, to show what else is wrong (some may only "
+                     "miss that art), but no pass of this test is kept. Push the fix as soon as it is ready, don't wait for the end: the next "
+                     "smoke isn't started then and the new test begins.")
+
     with ArtSlot():
         waitDay("art steps")
         waitQueue("art steps")
         waitRam(6, "art steps")
         alog = RESULTS / f"{tag}-art.log"
-        code = runUpd(warm.w, ["--no-pull", "--no-build"], alog)
+        tryFailedStepsAgain(copy)
+        # In a kept copy a fail only means a new copy, so nothing is told yet.
+        code, told = runArt(warm.w, alog, lambda: None if kept else artFailed("an art step failed, others still run"))
     if code != 0 and kept:
         log(f"an art step failed (exit {code}) in the copy kept from last time: once more in a new copy")
         setup.unlink(missing_ok=True)
@@ -950,8 +1001,8 @@ def one(pr):
     if code != 0:
         # The smokes still run: 730's first test told of three art steps only, and its seven failing smokes came a round later.
         note = f"an art step failed (exit {code})"
-        earlyComment(pr, cfg, sha, note, alog, "The smokes run all the same, to show what else is wrong (some may only miss that art). Push the "
-                     "fix as soon as it is ready: this test ends then and the new one starts.")
+        if not told:
+            artFailed(note)
         return finish(pr, e, tag, cfg, copy, warm, branch, sha, base, lambda n, **kw: fail(
             f"{note}; {n}" if kw.get("logs") or n == CHECKS_FAILED else note, **{"sha": sha, "log": str(alog), **kw, "slow": False}), badArt=True)
     made = re.findall(r"^\[update\] \+ ([\w-]+):", alog.read_text(encoding="utf-8", errors="replace"), re.M)

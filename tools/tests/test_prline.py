@@ -1,11 +1,13 @@
 """Tests for tools/prline/backlog.py: the line works on one PR until it is merged, and only exit 0 is the fast lane."""
 
+import importlib.util
 import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from contextlib import redirect_stdout
@@ -312,6 +314,47 @@ class PrLineTest(unittest.TestCase):
         self.assertEqual((ran, end, e.get("passes")), (["a", "b", "b"], ("fail", "smoke failed: b (every time)"), None))
         ran, end, _ = self.finishWith(["a", "b"], {}, badArt=True, moved=True)
         self.assertEqual((ran, end), ([], ("fail", "no smoke failed")))  # its fix was pushed: on to the new test
+
+    STEP = dict(name="late", run=[], after=["other"], makes=["made.txt"])
+
+    def test_a_failed_art_step_is_tried_again_after_a_fix_outside_its_inputs(self):
+        """730, 12-26: only the order of the steps changed. update.py skips such a step and ends with 0."""
+        spec = importlib.util.spec_from_file_location("upd730", Path(backlog.__file__).resolve().parents[1] / "update.py")
+        update = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(update)
+        copy = self.home / "copy"
+        f = copy / "game" / "Saved" / "ArtSteps" / "stamps.json"
+        f.parent.mkdir(parents=True)
+        f.write_text(json.dumps({"late": dict(failed="same"), "other": dict(done="x")}))
+
+        def decision():
+            return update.plan([self.STEP], json.loads(f.read_text()), {"late": "same"}, root=copy)[0][1]
+        self.assertEqual(decision(), "failed")  # passed over
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(backlog.tryFailedStepsAgain(copy), ["late"])
+            self.assertEqual(backlog.tryFailedStepsAgain(copy), [])
+            self.assertEqual(backlog.tryFailedStepsAgain(self.home / "none"), [])
+        self.assertEqual((decision(), json.loads(f.read_text())["other"]), ("run", dict(done="x")))
+
+    def test_a_failed_art_step_is_told_while_the_others_run(self):
+        """And once only, with the steps' own exit code."""
+        log_file, said = self.home / "art.log", []
+
+        def steps(root, args, logf):
+            Path(logf).write_text("[update] + a: x (first run here)\n[update]   a FAILED, log: a-1.log\n")
+            for _ in range(200):
+                if said:
+                    break
+                time.sleep(0.02)
+            said.append("end")
+            return 1
+        for k, v in dict(runUpd=steps, ART_LOOK_S=0.01).items():
+            self.addCleanup(setattr, backlog, k, getattr(backlog, k))
+            setattr(backlog, k, v)
+        self.assertEqual(backlog.runArt(self.home, log_file, lambda: said.append("told")), (1, True))
+        self.assertEqual(said, ["told", "end"])
+        backlog.runUpd = lambda root, args, logf: Path(logf).write_text("[update]   a done in 3 s\n") and 0
+        self.assertEqual(backlog.runArt(self.home, log_file, lambda: said.append("told")), (0, False))
 
     def test_what_a_change_touches(self):
         game = self.home / "copy" / "game" / "Source" / "Rim3D"
