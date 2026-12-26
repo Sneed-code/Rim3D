@@ -78,3 +78,6 @@ tails of `zapxou` f05642ed). Art steps `kin-parts`, `kin-art` and `creator-bodie
 and `harpy-art` run again, once for all the races' branches here. Smoke `rest`; `creator` is a play mode without an end, never in the line.
 Two faults of the game found by a caravan's visit to a town (seed 42) and fixed: the town fell asleep round its visitors after an hour, so they could never leave (most colonists carry
 no side, the check looked only for those with one); and a town beside a river was levelled lower than its water and flooded (fixed in the pack progress).
+
+12-26: the smoke `flight` made its Serpentrix from a bare pawn, which can't become another people: `flight_arms` could never have passed. Fixed (they get looks first), its two carrying phases played through in the
+cloud: 336 steps in the air, 65 walking with somebody in both arms. New automatic check `bare-pawn` in `tools/check_lessons.py`.
