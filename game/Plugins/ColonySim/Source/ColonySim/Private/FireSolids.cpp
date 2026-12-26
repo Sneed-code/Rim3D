@@ -330,19 +330,5 @@ FireGround fireCellsOver(const std::vector<FireBlock>& blocks, const std::vector
     }
     return about;
 }
-    const auto [least, most] = std::minmax_element(ground.begin(), ground.end());
-    out.low = *least;
-    out.span = std::max(0.05f, *most - *least);
-    for (int y = 0; y < n; ++y) {
-        for (int x = 0; x < n; ++x) {
-            const float share = std::clamp((fireGroundAt(ground, net, n, x, y) - out.low) / out.span, 0.0f, 1.0f);
-            const int step = static_cast<int>(share * 102.0f + 0.5f);
-            for (size_t i = static_cast<size_t>(y) * static_cast<size_t>(n) + static_cast<size_t>(x); i < cells.size(); i += floor) {
-                cells[i] = static_cast<uint8_t>(cells[i] > 127 ? 153 + step : step);
-            }
-        }
-    }
-    return out;
-}
 
 }  // namespace colony

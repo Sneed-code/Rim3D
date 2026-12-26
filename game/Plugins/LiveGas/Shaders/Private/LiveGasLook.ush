@@ -347,7 +347,7 @@ float4 LiveMiasma(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float 
 			at += pace;
 			continue;
 		}
-		u.z = max(over, 0.0) / High;
+		u.z = max(over, 0.11) / High;  // its lowest cells are swept thin by the ground: they look like those above
 		if (LOOK(u).y < 0.05)
 		{
 			at += pace * 0.6;
@@ -368,7 +368,7 @@ float4 LiveMiasma(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float 
 		float3 f2 = q2 * 2.9 + push2 * 1.6;
 		float curl = lerp(0.62 * LgLump(f1) + 0.38 * LgLump(f1 * 2.4), 0.62 * LgLump(f2) + 0.38 * LgLump(f2 * 2.4), share);
 		u = u + float3(push.x, push.y, 0.0) * (3.2 * Grain / Wide);
-		u.z = max(0.0, u.z + push.z * 2.6 * Grain / High);
+		u.z = max(0.11 / High, u.z + push.z * 2.6 * Grain / High);
 		float4 g = LOOK(u);
 		float4 m = MORE(u);
 		float fog = g.y * g.y * 2.0;
