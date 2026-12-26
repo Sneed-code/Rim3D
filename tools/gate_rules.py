@@ -46,6 +46,7 @@ RULES = [
      "an art step comes after those who make what it reads"),
     ("blender-exit", "8", "auto", "tools/known_fixes.json|--python-exit-code", "a crashed Blender script is a failed step"),
     ("shadowed", "9", "auto", "tools/uecheck.py|def ", "no shadowed or twice used names, every sim header included"),
+    ("sim-names", "9, 45", "auto", "tools/simcheck/simcheck.py|def sure", "Unreal's side names only what the sim and our own headers really have"),
     ("links", "9", "auto", "tools/check_lessons.py|no-api", "sim functions Unreal calls have COLONY_API; GetSim is const; known headers only"),
     ("else-ifs", "9", "auto", "tools/pack_gate.py|def longestElseIf", "no chain of more than 128 else-ifs"),
     ("collections", "14", "auto", "game/Source/Rim3DEditor/WetLookCommandlet.cpp|ollection", "a material reads two parameter collections at most"),
