@@ -656,6 +656,7 @@
       "after": ["lamp-art", "codex-models", "prop-detail"],
       "raw": ["assets/raw/codex"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
+      "rawNamedIn": {"assets/raw/codex": "assets/codex_art.json"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
     },
@@ -783,6 +784,7 @@
       "after": ["codex-models"],
       "raw": ["assets/raw/codex"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
+      "rawNamedIn": {"assets/raw/codex": "assets/codex_art.json"},
       "makes": ["game/Content/Rim3D/Generated/Fx"],
       "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
     },
