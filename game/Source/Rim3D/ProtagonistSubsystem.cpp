@@ -178,6 +178,7 @@ void UProtagonistSubsystem::Deinitialize()
 		Bridge->OnSimEvent.Remove(EventHandle);
 	}
 	Body = nullptr;
+	LastSim = nullptr;
 	if (FSlateApplication::IsInitialized() && PreviousNavigation.IsValid())
 	{
 		FSlateApplication::Get().SetNavigationConfig(PreviousNavigation.ToSharedRef());

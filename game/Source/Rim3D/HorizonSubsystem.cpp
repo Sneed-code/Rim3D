@@ -433,6 +433,8 @@ void UHorizonSubsystem::Deinitialize()
 	Blocks.Reset();
 	PendingTiles.Reset();
 	PendingBlocks.Reset();
+	bBuilt = false;
+	BuiltGeneration = -1;
 	Super::Deinitialize();
 }
 
