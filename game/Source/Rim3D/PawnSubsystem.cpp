@@ -174,6 +174,7 @@ void USimPawnSubsystem::Deinitialize()
 	// The world is going away and takes the actors with it.
 	Pawns.Reset();
 	BeyondPawns.Maps.Reset();
+	LastSim = nullptr;
 	Super::Deinitialize();
 }
 
