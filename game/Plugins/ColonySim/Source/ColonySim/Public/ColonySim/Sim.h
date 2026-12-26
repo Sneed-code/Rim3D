@@ -19,6 +19,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/MechMoves.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
 #include "ColonySim/Travellers.h"
@@ -1020,6 +1021,13 @@ public:
     bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
                      float& t, bool shell = false);
     int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction, bool quiet = false);
+    // Shield belts (ShieldBelt.h, SimShieldBelts.cpp): the belt a pawn wears (kNoEntity none), whether its field is up,
+    // whether it stops something (CombatSystem::beltStops asks this), and one burst at once by an EMP (false: none to burst).
+    Entity beltWorn(Entity pawn) const;
+    bool beltUp(Entity pawn) const;
+    BeltResult beltStops(const BeltHit& hit);
+    bool breakBelt(Entity pawn, float x, float y, float z);
+    const BeltModel& belts() const;
     ClusterSystem& clusters() { return *clusters_; }
     const ClusterSystem& clusters() const { return *clusters_; }
     // A quest asks for one, on the colony's sim: on the home map it is built at once, on another tile when that tile's map
@@ -1099,6 +1107,11 @@ private:
     void empFromBlast(const Explosion& ex);
     void collapseShield(Entity pawn);
     void mechWarfareView(Entity entity, ThingView& view) const;
+    // Shield belts (SimShieldBelts.cpp, docs/design/shield-belts.md).
+    void shieldBeltStep();
+    bool beltMayBeUp(Entity pawn) const;
+    void beltEvent(EventType type, Entity pawn, Entity belt, float x, float y, float z, float amount);
+    void shieldBeltView(Entity pawn, ThingView& view) const;
     // The war machines' own moves (SimMechMoves.cpp, docs/design/mech-moves.md).
     void mechMovesStep(size_t eventsFrom);
     const MechMoveSet& mechMovesOf(DefId def) const;
@@ -1467,6 +1480,7 @@ private:
     std::unique_ptr<TalentSystem> talents_;
     std::unique_ptr<TraitBook> traits_;
     std::unique_ptr<CombatSystem> combat_;
+    std::vector<Entity> beltScratch_;
     std::unique_ptr<ExplosiveSystem> explosives_;  // after combat_ and health_
     std::unique_ptr<ApparelSystem> apparel_;  // after combat, which it uses
     std::unique_ptr<CraftingSystem> crafting_;  // after apparel_ and zones_

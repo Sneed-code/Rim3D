@@ -455,13 +455,13 @@
   {
     "defName": "QualityRules", "source": "RimWorld wiki",
     "levels": [
-      { "def": "Awful", "label": "awful", "armorFactor": 0.5, "insulationFactor": 0.8, "marketValueFactor": 0.5, "deteriorationFactor": 2, "beautyOffset": -0.1, "meleeDamageFactor": 0.8, "rangedAccuracyFactor": 0.8, "rangedDamageFactor": 0.9 },
-      { "def": "Poor", "label": "poor", "armorFactor": 0.75, "insulationFactor": 0.9, "marketValueFactor": 0.75, "deteriorationFactor": 1.5, "beautyOffset": 0.5, "meleeDamageFactor": 0.9, "rangedAccuracyFactor": 0.9, "rangedDamageFactor": 1.0 },
-      { "def": "Normal", "label": "normal", "armorFactor": 1.0, "insulationFactor": 1.0, "marketValueFactor": 1.0, "deteriorationFactor": 1, "beautyOffset": 1, "meleeDamageFactor": 1, "rangedAccuracyFactor": 1, "rangedDamageFactor": 1 },
-      { "def": "Good", "label": "good", "armorFactor": 1.25, "insulationFactor": 1.1, "marketValueFactor": 1.25, "deteriorationFactor": 0.8, "beautyOffset": 2, "meleeDamageFactor": 1.1, "rangedAccuracyFactor": 1.1, "rangedDamageFactor": 1.0 },
-      { "def": "Excellent", "label": "excellent", "armorFactor": 1.5, "insulationFactor": 1.2, "marketValueFactor": 1.5, "deteriorationFactor": 0.6, "beautyOffset": 3, "meleeDamageFactor": 1.2, "rangedAccuracyFactor": 1.2, "rangedDamageFactor": 1.0 },
-      { "def": "Masterwork", "label": "masterwork", "armorFactor": 1.75, "insulationFactor": 1.5, "marketValueFactor": 2.5, "deteriorationFactor": 0.3, "beautyOffset": 5, "meleeDamageFactor": 1.45, "rangedAccuracyFactor": 1.35, "rangedDamageFactor": 1.25 },
-      { "def": "Legendary", "label": "legendary", "armorFactor": 2.0, "insulationFactor": 1.8, "marketValueFactor": 5, "deteriorationFactor": 0.1, "beautyOffset": 8, "meleeDamageFactor": 1.65, "rangedAccuracyFactor": 1.5, "rangedDamageFactor": 1.5 }
+      { "def": "Awful", "label": "awful", "armorFactor": 0.5, "insulationFactor": 0.8, "marketValueFactor": 0.5, "deteriorationFactor": 2, "beautyOffset": -0.1, "meleeDamageFactor": 0.8, "rangedAccuracyFactor": 0.8, "rangedDamageFactor": 0.9, "shieldEnergy": 0.6 },
+      { "def": "Poor", "label": "poor", "armorFactor": 0.75, "insulationFactor": 0.9, "marketValueFactor": 0.75, "deteriorationFactor": 1.5, "beautyOffset": 0.5, "meleeDamageFactor": 0.9, "rangedAccuracyFactor": 0.9, "rangedDamageFactor": 1.0, "shieldEnergy": 0.8 },
+      { "def": "Normal", "label": "normal", "armorFactor": 1.0, "insulationFactor": 1.0, "marketValueFactor": 1.0, "deteriorationFactor": 1, "beautyOffset": 1, "meleeDamageFactor": 1, "rangedAccuracyFactor": 1, "rangedDamageFactor": 1, "shieldEnergy": 1.0 },
+      { "def": "Good", "label": "good", "armorFactor": 1.25, "insulationFactor": 1.1, "marketValueFactor": 1.25, "deteriorationFactor": 0.8, "beautyOffset": 2, "meleeDamageFactor": 1.1, "rangedAccuracyFactor": 1.1, "rangedDamageFactor": 1.0, "shieldEnergy": 1.2 },
+      { "def": "Excellent", "label": "excellent", "armorFactor": 1.5, "insulationFactor": 1.2, "marketValueFactor": 1.5, "deteriorationFactor": 0.6, "beautyOffset": 3, "meleeDamageFactor": 1.2, "rangedAccuracyFactor": 1.2, "rangedDamageFactor": 1.0, "shieldEnergy": 1.4 },
+      { "def": "Masterwork", "label": "masterwork", "armorFactor": 1.75, "insulationFactor": 1.5, "marketValueFactor": 2.5, "deteriorationFactor": 0.3, "beautyOffset": 5, "meleeDamageFactor": 1.45, "rangedAccuracyFactor": 1.35, "rangedDamageFactor": 1.25, "shieldEnergy": 1.7 },
+      { "def": "Legendary", "label": "legendary", "armorFactor": 2.0, "insulationFactor": 1.8, "marketValueFactor": 5, "deteriorationFactor": 0.1, "beautyOffset": 8, "meleeDamageFactor": 1.65, "rangedAccuracyFactor": 1.5, "rangedDamageFactor": 1.5, "shieldEnergy": 2.1 }
     ],
     "defaultLevel": "Normal",
     "unverified": ["levels.beautyOffset", "levels.deteriorationFactor"],

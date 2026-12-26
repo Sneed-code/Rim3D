@@ -479,6 +479,9 @@ const char* eventTypeName(EventType type) {
         case EventType::DomeBlocked: return "DomeBlocked";
         case EventType::DomeBroken: return "DomeBroken";
         case EventType::DomeRestored: return "DomeRestored";
+        case EventType::BeltBlocked: return "BeltBlocked";
+        case EventType::BeltBroken: return "BeltBroken";
+        case EventType::BeltRaised: return "BeltRaised";
         case EventType::EmpBlast: return "EmpBlast";
         case EventType::MechHacked: return "MechHacked";
         case EventType::MechMoveStruck: return "MechMoveStruck";

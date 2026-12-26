@@ -2921,6 +2921,13 @@ void CombatSystem::impact(Entity projectile, Projectile& p, const TraceHit& hit)
                 emitHit(projectile, p, h, 0.0f);
                 break;
             }
+            // A shield belt's field (ShieldBelt.h). A beam that goes through domes goes through it too.
+            if (reg.valid(hit.thing) && !things_.defs().get(p.def).flag("projectile.passesDomes") &&
+                beltStops(BeltHit{hit.thing, damage * p.damageFactor, h.x, h.y, h.z, false}) != BeltResult::None) {
+                h.kind = ProjectileHitKind::Field;
+                emitHit(projectile, p, h, 0.0f);
+                break;
+            }
             // RimWorld's stagger: before the damage, armor or not, a bullet with the stopping power for the body. A body
             // with zones uses sneed's poise and stagger rules instead (jolt, after the damage).
             const bool zoned = reg.valid(hit.thing) && health_.partZoneHp(hit.thing, 0) > 0.0f;
@@ -4067,9 +4074,24 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         if (amount < 1.0f) {
             continue;
         }
+        // A shield belt (ShieldBelt.h) takes a blast's shock and splinters, all of it at once; fire, cold and gas go
+        // through. One that breaks under it leaves its wearer whole but no longer on its feet.
+        BeltResult belt = BeltResult::None;
+        if (!corpse && ex.damageType.valid() && ex.damageType.value < model_->blastMix.size()) {
+            const DamageMix& mix = model_->blastMix[ex.damageType.value];
+            const bool shock = mix.sub == DamageSub::Electric && mix.share[2] > 0.0f;
+            if (shock || mix.share[2] <= 0.5f * mix.total()) {
+                belt = beltStops(BeltHit{pawn, amount, bx, by, bz, shock});
+                if (belt == BeltResult::Stopped) {
+                    continue;
+                }
+            }
+        }
         // Fragments: a hard enough blast splits into 2 to 4 pieces, each on a part of its own.
         int pieces = 1;
-        if (corpse) {
+        if (belt == BeltResult::Broke) {
+            pieces = 0;
+        } else if (corpse) {
             // A blast at a corpse tears it whole (sneed, 2026-11-20: a rocket at a corpse must take it apart): one piece,
             // all of it piling past 0 on the part it meets.
         } else if (amount >= blast.fragmentMinDamage && blast.fragmentsMax > blast.fragmentsMin) {

@@ -4,6 +4,7 @@
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/MechMoves.h"
 #include "ColonySim/MechWarfare.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Oil.h"
 #include "ColonySim/Pools.h"
 #include "ColonySim/Procgen.h"
@@ -666,6 +667,7 @@ struct SaveEntity {
     std::optional<InPod> inPod;                  // section "magnet": a colonist still in its landing pod (crash-landing.md)
     std::optional<SaveMark> podOpen;             // section "magnet": a landing pod whose hatch has blown
     std::optional<EnergyShield> energyShield;    // section "mechWarfare": a machine's dome (mech-warfare.md)
+    std::optional<BeltCharge> beltCharge;        // section "shieldBelts": a shield belt's charge (shield-belts.md)
     std::optional<Biocode> biocode;              // section "biocode": the one pawn a locked weapon answers to
     std::optional<WorkRecord> workRecord;        // section "jobTitles": what work a person has done (job-titles.md)
     std::optional<MechMove> mechMove;    // section "mechMoves": a war machine's own moves (mech-moves.md)
@@ -7363,6 +7365,13 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hackLeft", w.hackLeft);
         });
     });
+    ar.section("shieldBelts", 1, [&] {  // shield belts' charge (shield-belts.md)
+        saveParts(ar, "charge", e, &SaveEntity::beltCharge, [&](BeltCharge& c) {
+            ar.value("fill", c.fill);
+            ar.value("broken", c.broken);
+            ar.value("raise", c.raise);
+        });
+    });
     ar.section("mechMoves", 1, [&] {  // war machines' own moves and the commanders called so far (mech-moves.md)
         saveParts(ar, "moves", e, &SaveEntity::mechMove, [&](MechMove& m) {
             ar.value("move", m.move);
@@ -7928,6 +7937,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const EnergyShield* dome = reg.try_get<EnergyShield>(e)) {
         out.energyShield = *dome;
+    }
+    if (const BeltCharge* charge = reg.try_get<BeltCharge>(e)) {
+        out.beltCharge = *charge;
     }
     if (const WorkRecord* record = reg.try_get<WorkRecord>(e)) {
         out.workRecord = *record;
@@ -8626,6 +8638,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.energyShield) {
         reg.emplace<EnergyShield>(entity, *e.energyShield);
+    }
+    if (e.beltCharge) {
+        reg.emplace<BeltCharge>(entity, *e.beltCharge);
     }
     if (e.workRecord) {
         reg.emplace<WorkRecord>(entity, std::move(*e.workRecord));

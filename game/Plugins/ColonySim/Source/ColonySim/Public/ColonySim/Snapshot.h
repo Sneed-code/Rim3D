@@ -581,6 +581,15 @@ struct ThingView {
     float domeRadius = 0.0f;
     float domeFill = 0.0f;
     bool domeUp = false;
+    // A worn shield belt (docs/design/shield-belts.md): its def (invalid: none), whether its field is up, how full it is (0 to
+    // 1), whether it is broken and charging, the damage it stops full, the real seconds until it is full, the field's size.
+    DefId belt;
+    bool beltUp = false;
+    bool beltBroken = false;
+    float beltFill = 0.0f;
+    float beltHolds = 0.0f;
+    float beltSeconds = 0.0f;
+    float beltSize = 1.0f;
     Entity hackTarget = kNoEntity;
     int pulseWait = 0;  // a disruptor's steps until it may pulse again: it jumps up the step it pulses (0 for none)
     // A war machine's own move under way (docs/design/mech-moves.md): the clip it plays (empty: none), the steps into it, a

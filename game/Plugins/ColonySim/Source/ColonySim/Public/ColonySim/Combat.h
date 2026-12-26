@@ -7,6 +7,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/WeaponSlot.h"
 
 #include <cstdint>
@@ -672,6 +673,10 @@ public:
     void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> test) {
         shieldTest_ = std::move(test);
     }
+    // Shield belts (ShieldBelt.h): asked for everything that flies at a pawn and every blast that reaches it; anything but
+    // None and it does no harm. Whoever adds a new thing that flies at people calls beltStops first. Unset: never.
+    void setBeltTest(std::function<BeltResult(const BeltHit&)> test) { beltTest_ = std::move(test); }
+    BeltResult beltStops(const BeltHit& hit) const { return beltTest_ ? beltTest_(hit) : BeltResult::None; }
     // Every explosion before it does anything, harmless ones too (MechWarfare.h: an EMP blast stuns machines and turrets).
     // Drums lying about (Oil.h): the first one a shot's way this step meets, and what it does to it.
     void setBarrels(std::function<bool(float, float, float, float, float, float, float&, Entity&)> test, std::function<void(Entity, float)> hit) {
@@ -900,6 +905,7 @@ private:
     std::function<bool(float, float, float, float, float, float, float&, Entity&)> barrelTest_;
     std::function<void(Entity, float)> barrelHit_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
+    std::function<BeltResult(const BeltHit&)> beltTest_;
     std::function<void(const AirHit&)> airHit_;
     std::function<void(float, float, float, float, float, float, float, float)> wireHook_;
     uint64_t airHits_ = 0;

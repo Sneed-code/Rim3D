@@ -149,7 +149,7 @@ ShieldRules ShieldRules::read(const DefDatabase& defs) {
 
 // ---- ApparelStats ---------------------------------------------------------------------------
 
-ApparelStats::ApparelStats(const DefDatabase& defs) {
+ApparelStats::ApparelStats(const DefDatabase& defs) : belts_(defs) {
     apparel_.resize(defs.size());
     stuff_.resize(defs.size());
     if (const Def* rules = defs.find("Rules", "QualityRules")) {
@@ -846,6 +846,9 @@ float ApparelSystem::score(Entity item) const {
                   fills * (rules_.scoreSharp * m.pct[1] + rules_.scoreBlunt * m.pct[0] + rules_.scoreHeat * m.pct[2]) / 50.0f +
                   rules_.scoreInsulationPerDegree * (stats().insulationCold(reg, item) + stats().insulationHeat(reg, item));
     value *= rules_.scoreHpFloor + (1.0f - rules_.scoreHpFloor) * ApparelStats::condition(reg, item);
+    if (stats().belts().isBelt(reg.get<Thing>(item).def)) {
+        value += stats().belts().holds(reg.get<Thing>(item).def, stats().qualityOf(reg, item)) / 100.0f;  // the stronger belt
+    }
     if (reg.all_of<Tainted>(item)) {
         value -= rules_.taintedScorePenalty;
     }
@@ -931,6 +934,11 @@ Entity ApparelSystem::bestToWear(Entity pawn, const std::function<bool(Entity)>&
         // A shield is no use with a two-handed weapon in the hands (docs/design/shields.md).
         if (stats().isShield(thing.def) && gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) &&
             stats().twoHanded(reg.get<Thing>(gear->weapon).def)) {
+            continue;
+        }
+        // Nor is a shield belt with a gun in them (docs/design/shield-belts.md).
+        if (stats().belts().isBelt(thing.def) && gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) &&
+            combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
             continue;
         }
         // Fight gear is weighed against what is in the bag, the rest against what is worn.
@@ -1415,6 +1423,9 @@ void ApparelSystem::step(int64_t now, Rng& rng, const std::vector<Event>& events
         const bool human = reg.all_of<PawnLooks>(pawn) || reg.all_of<Colonist>(pawn);
         const std::vector<Entity> pieces = worn(pawn);
         for (const Entity piece : pieces) {
+            if (stats().belts().isBelt(reg.get<Thing>(piece).def)) {
+                continue;  // RimWorld: a belt neither wears out nor is spoiled by a death
+            }
             wearDown(piece, ApparelStats::condition(reg, piece) * rng.range(rules_.deathHpLossMin, rules_.deathHpLossMax));
             if (human && reg.valid(piece) && reg.all_of<EquippedBy>(piece)) {
                 reg.emplace_or_replace<Tainted>(piece);
@@ -1438,7 +1449,7 @@ void ApparelSystem::step(int64_t now, Rng& rng, const std::vector<Event>& events
             }
             for (const Entity piece : worn(pawn)) {
                 const HitPoints* hp = reg.try_get<HitPoints>(piece);
-                if (hp != nullptr && hp->max > 0) {
+                if (hp != nullptr && hp->max > 0 && !stats().belts().isBelt(reg.get<Thing>(piece).def)) {
                     wearDown(piece, perHour / static_cast<float>(hp->max));
                 }
             }

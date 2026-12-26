@@ -192,6 +192,19 @@ int Sim::empBurst(float x, float y, float z, int level, float radius, int stunSt
         hit.push_back(e);
     }
     std::sort(hit.begin(), hit.end());
+    // Shield belts in reach burst (RimWorld's EMP does the same).
+    std::vector<Entity> belted;
+    for (const auto [e, gear, pos] : reg.view<const Gear, const Position>().each()) {
+        const float ddx = pos.x - x, ddy = pos.y - y;
+        if (e != source && pos.level == level && ddx * ddx + ddy * ddy <= radius * radius && beltWorn(e) != kNoEntity &&
+            (anyFaction || mechWarFactionOf(reg, e) != sourceFaction)) {
+            belted.push_back(e);
+        }
+    }
+    std::sort(belted.begin(), belted.end());
+    for (const Entity e : belted) {
+        breakBelt(e, x, y, z);
+    }
     for (const Entity e : hit) {
         Stunned& s = reg.get_or_emplace<Stunned>(e);
         s.stepsLeft = std::max(s.stepsLeft, stunSteps);

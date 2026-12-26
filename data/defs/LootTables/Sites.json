@@ -120,6 +120,7 @@
    {"thing": "Grenade_Frag", "chance": 0.2, "count": [1, 1]},
    {"thing": "Apparel_FlakVest", "chance": 0.3, "count": [1, 1]},
    {"thing": "Apparel_FlakHelmet", "chance": 0.25, "count": [1, 1]},
+   {"thing": "Apparel_ShieldBelt", "chance": 0.05, "count": [1, 1]},
    {"thing": "Shell_HighExplosive", "chance": 0.2, "count": [1, 4]},
    {"thing": "Steel", "chance": 0.6, "count": [15, 45]}
   ]

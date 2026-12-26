@@ -12,6 +12,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Topple.h"
@@ -474,6 +475,14 @@ float FlungSystem::strikePawn(Entity pawn, int part, const Blow& blow, Rng& rng)
     ++blows_;
     const float body = pawnKg(pawn);
     const float speed = flungLen(blow.vx, blow.vy, blow.vz);
+    // Something hurled at it stops dead on a shield belt's field (ShieldBelt.h); what is only pushed or carried goes in.
+    if (speed >= kBeltStopsSpeed) {
+        const Position& spot = reg.get<Position>(pawn);
+        if (combat_.beltStops(BeltHit{pawn, damageOn(blow.kg, speed, blow.hardness, body), spot.x - blow.vx * 0.02f, spot.y - blow.vy * 0.02f,
+                                      map_.heightAt(spot.x, spot.y, spot.level) + 1.1f, false}) != BeltResult::None) {
+            return 0.0f;
+        }
+    }
     const float push = (1.0f + rules_.give) * speed;
     const float given = push * blow.kg / (blow.kg + body);
     const float lost = push * body / (blow.kg + body);
