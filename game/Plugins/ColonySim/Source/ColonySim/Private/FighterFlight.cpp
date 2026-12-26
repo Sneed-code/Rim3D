@@ -31,6 +31,7 @@ constexpr float kFlyFightFar = 15.0f;      // further than this from where it is
 constexpr float kFlyFightLine = 0.6f;      // radians off its heading at which it goes into its dive
 constexpr float kFlyFightOut = 28.0f;      // metres it draws off to for the next run
 constexpr float kFlyFightLandNear = 24.0f; // from what it has come to carry off it starts down
+constexpr float kFlyFightStoneFalls = 45.0f;  // steps, about, from its height
 constexpr int64_t kFlyFightRunMost = 420;  // steps it tries for one attack before it thinks of another
 
 float flyFightDist(float ax, float ay, float bx, float by) { return std::sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
@@ -326,8 +327,15 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
     if (attack == FlightAttack::Stones) {
         // Over them in a straight line, letting go when what it lets go would strike.
         if (off < 1.4f || d > kFlyFightOut) {
-            const float reach = 25.0f / std::max(1.0f, d);
-            flight_->flyTo(pawn, target->x + dx * reach, target->y + dy * reach, height * 0.85f);
+            // Whoever walks is somewhere else by the time a stone is down.
+            const Mover* walks = things_.registry().try_get<Mover>(target->pawn);
+            const float toX = dx + (walks != nullptr ? walks->vx * kFlyFightStoneFalls : 0.0f);
+            const float toY = dy + (walks != nullptr ? walks->vy * kFlyFightStoneFalls : 0.0f);
+            // It steers past the line to them by as much as it is still off it, or it would come round too late and pass beside them.
+            const float line = std::max(1.0f, flyFightDist(0.0f, 0.0f, toX, toY));
+            const float wayX = 2.0f * toX / line - std::cos(flight.yaw);
+            const float wayY = 2.0f * toY / line - std::sin(flight.yaw);
+            flight_->flyTo(pawn, pos.x + wayX * (line + 25.0f), pos.y + wayY * (line + 25.0f), height * 0.85f);
         } else {
             flight_->flyTo(pawn, pos.x + 30.0f * std::cos(flight.yaw), pos.y + 30.0f * std::sin(flight.yaw), height);
         }
@@ -336,7 +344,12 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
         }
         return;
     }
-    // One on its feet is taken from where it isn't looking, when there is time for that.
+    // One on its feet is taken from where it isn't looking, when there is time for that: any other near by whose back is already
+    // turned to it as it comes along will do as well.
+    if (target->able && !target->turret && attack != FlightAttack::Grab && flyUnseen(pawn, f, flight, attack)) {
+        combat_.cancelAim(pawn);
+        return;
+    }
     if (target->able && !target->turret && flyRound(pawn, f, flight, *target, height)) {
         return;
     }
@@ -371,12 +384,47 @@ void FighterSystem::flyAbout(Entity pawn, const Flight& flight, const FlightSpec
     flight_->flyTo(pawn, toX, toY, up, spec.glideSpeed * (0.9f + 0.3f * flyFightRoll(pawn, leg, 0xC5ULL)));
 }
 
+// What it wants to come from this time, radians off the way they face: behind them, their side, or 0 for wherever it is.
+float FighterSystem::flyNeed(Entity pawn, const Flight& flight) const {
+    const FlightRules& r = flight_->rules();
+    const float roll = flyFightRoll(pawn, flight.attacks, 0xD1ULL);
+    return roll < r.behindShare ? r.behindFrom : (roll < r.behindShare + r.flankShare ? r.flankFrom : 0.0f);
+}
+
+// Straight down on somebody before it who looks the other way. False when there is nobody like that.
+bool FighterSystem::flyUnseen(Entity pawn, const Fighter& f, const Flight& flight, FlightAttack attack) {
+    const float need = flyNeed(pawn, flight);
+    if (need <= 0.0f) {
+        return false;
+    }
+    const entt::registry& reg = things_.registry();
+    const Position& pos = reg.get<Position>(pawn);
+    const PawnInfo* best = nullptr;
+    float bestOff = kFlyFightLine;
+    for (const KnownEnemy& k : f.known) {
+        const PawnInfo* p = info(k.pawn);
+        if (p == nullptr || !p->able || p->turret || p->animal || p->level != 0 || !flyFightKeeps(f, p->x, p->y)) {
+            continue;
+        }
+        const float off = flyFightAngle(flight.yaw, p->x - pos.x, p->y - pos.y);
+        const float d = flyFightDist(pos.x, pos.y, p->x, p->y);
+        if (off >= bestOff || d < flight.lift * 1.05f || d > flight.lift * 3.0f) {
+            continue;
+        }
+        const Posture* them = reg.try_get<Posture>(k.pawn);
+        if (them != nullptr && flyFightAngle(std::atan2(them->facingY, them->facingX), pos.x - p->x, pos.y - p->y) >= need && flight_->hunters(k.pawn) < flight_->rules().preyMost) {
+            best = p;
+            bestOff = off;
+        }
+    }
+    return best != nullptr && flight_->dive(pawn, best->pawn, attack);
+}
+
 // On its way round to their side or their back before it dives (flight.md "Round behind them"). False when it is where it wants to
 // come from, wants to come as it is, or has tried for long enough.
 bool FighterSystem::flyRound(Entity pawn, const Fighter& f, const Flight& flight, const PawnInfo& target, float height) {
     const FlightRules& r = flight_->rules();
-    const float roll = flyFightRoll(pawn, flight.attacks, 0xD1ULL);
-    const float need = roll < r.behindShare ? r.behindFrom : (roll < r.behindShare + r.flankShare ? r.flankFrom : 0.0f);
+    const float need = flyNeed(pawn, flight);
     const Posture* them = things_.registry().try_get<Posture>(target.pawn);
     if (need <= 0.0f || them == nullptr || now() - flight.readyAt >= r.roundSteps) {
         return false;

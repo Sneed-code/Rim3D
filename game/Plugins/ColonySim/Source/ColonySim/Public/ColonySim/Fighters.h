@@ -38,6 +38,7 @@ class FlightSystem;
 struct Flight;
 struct FlightSpec;
 enum class FlightAimKind : uint8_t;
+enum class FlightAttack : uint8_t;
 class StateHasher;
 class Things;
 class Weather;
@@ -607,6 +608,8 @@ private:
     bool flyStep(Entity pawn, Fighter& f);
     void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
     void flyAbout(Entity pawn, const Flight& flight, const FlightSpec& spec, float x, float y);
+    float flyNeed(Entity pawn, const Flight& flight) const;
+    bool flyUnseen(Entity pawn, const Fighter& f, const Flight& flight, FlightAttack attack);
     bool flyRound(Entity pawn, const Fighter& f, const Flight& flight, const PawnInfo& target, float height);
     bool flyRest(Entity pawn);
     bool flyArmed(Entity pawn, const FlightSpec& spec) const;

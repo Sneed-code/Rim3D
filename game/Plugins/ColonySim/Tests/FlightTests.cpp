@@ -1486,7 +1486,8 @@ TEST_CASE("flight pose: aiming on the wing the weapon points at the target, clea
     poser.pose(none, same);
     CHECK(same.hips.z == was.hips.z);  // the flight as it was approved, to the bit, when nobody aims
     for (size_t b = 0; b < was.bone.size(); ++b) {
-        CHECK(flightTestApart(same.bone[b], was.bone[b]) < 1.0e-6f);
+        CHECK(same.bone[b].x == was.bone[b].x);
+        CHECK(same.bone[b].w == was.bone[b].w);
     }
     const float arc = flightTestSim()->flight().rules().fireArc;
     for (const FlightAimKind kind : {FlightAimKind::Long, FlightAimKind::Pistol, FlightAimKind::Bow}) {
@@ -1583,8 +1584,6 @@ TEST_CASE("flight: a flyer with a gun moves about them like a crow, never on a r
         for (int i = 0; i < 30 * 80; ++i) {
             reg.replace<Health>(man, Health{});
             sim->health().refresh(man);
-            const Shooter* s = reg.try_get<Shooter>(h);
-            const bool fired = s != nullptr && s->phase == ShotPhase::Firing;
             sim->step();
             if (!reg.valid(h) || sim->flight().of(h) == nullptr) {
                 break;
@@ -1593,10 +1592,11 @@ TEST_CASE("flight: a flyer with a gun moves about them like a crow, never on a r
             const Position& her = reg.get<Position>(h);
             const Position& him = reg.get<Position>(man);
             const float off = std::fabs(flightTestWrap(std::atan2(him.y - her.y, him.x - her.x) - f.yaw));
-            const Shooter* now = reg.try_get<Shooter>(h);
-            if (f.phase == FlightPhase::Fly && !fired && now != nullptr && now->phase == ShotPhase::Firing) {
-                ++shots;
-                CHECK(off < sim->flight().rules().fireArc + 0.45f);
+            for (const Event& e : sim->events()) {
+                if (e.type == EventType::ShotFired && e.thing == h && f.phase == FlightPhase::Fly) {
+                    ++shots;
+                    CHECK(off < sim->flight().rules().fireArc + 0.45f);
+                }
             }
             const FighterSystem::FlyAim aim = sim->fighters().flyAim(h);
             aims += aim.on ? 1 : 0;

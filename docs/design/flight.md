@@ -85,11 +85,13 @@ it has ai". One rule for everything that flies and fights, now and later; number
 - Before a dive at somebody on their feet it draws from where: `behindShare` (45%) behind them, `flankShare` (35%) their side, the rest as it comes.
   `flyRound` takes it round outside, by the shorter way with the fewest of their friends below, and only then it dives.
   They turn to look: after `roundSteps` (10 s) it comes as it is.
+- In a crowd it doesn't insist on one: whoever else is ahead of it with their back turned will do (`flyUnseen`). In the 100 a side battle about 85 of 100
+  dives come from behind or the side (12 to 24 dives in 80 s).
 - Who is struck from behind dodges far less (`dodgeBehind`).
 
 ### Aiming on the wing
 
-A gun or a bow is aimed whichever way it flies, to `fireArc` (100 degrees) either side of its heading; further back its own wings are in the way, so it doesn't fire
+A gun or a bow is aimed whichever way it flies, to `fireArc` (about 90 degrees) either side of its heading; further back its own wings are in the way, so it doesn't fire
 there. `FighterSystem::flyAim` says at whom, from the moment they are in reach, not only for the shot; `ThingView::flying.aims` carries it out.
 `FlightPoser` does the rest over the flight as it was approved (aim 0 changes nothing): the hips hang a little steeper, the back bends and turns to them, the
 head looks along, both arms bring the weapon to the line (`poseAimArms`: long gun, pistol, bow), and the wing on that side beats higher so that no

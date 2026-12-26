@@ -574,6 +574,17 @@ PoseAim poseAimFrom(const PoseTurn& chest, const PoseVec& at) {
 constexpr float kPoseAimReach = 1.30f;  // radians off straight before the chest at which arms can still hold a weapon to the eye
 
 // The arms bring the weapon up before the eye, whichever way the body lies. The bones above them are made.
+constexpr float kBowSlant = 0.5f;
+
+// From one turn to another at an even pace: a hand that comes round by half a turn doesn't do it all in the middle.
+PoseTurn poseEven(const PoseTurn& a, const PoseTurn& b, float t) {
+    const PoseTurn way = a.back() * b;
+    const float sign = way.w < 0.0f ? -1.0f : 1.0f;
+    const PoseVec axis{way.x * sign, way.y * sign, way.z * sign};
+    const float size = poseLen(axis);
+    return size < 1.0e-4f ? poseBlend(a, b, t) : a * poseAbout(axis * (1.0f / size), 2.0f * std::atan2(size, way.w * sign) * t);
+}
+
 void poseAimArms(const FlightPoseIn& in, float aim, FlightPose& out) {
     const PoseTurn& chest = out.bone[static_cast<size_t>(PoseBone::Spine3)];
     const PoseVec before = chest.turn(PoseVec{0.0f, -1.0f, 0.0f});
@@ -582,7 +593,14 @@ void poseAimArms(const FlightPoseIn& in, float aim, FlightPose& out) {
     out.aimWay = off > kPoseAimReach ? poseUnit(poseBlend(PoseTurn{}, poseSwing(before, wants), kPoseAimReach / off).turn(before)) : wants;
     const PoseVec& way = out.aimWay;
     // Up for the weapon is toward its head, or its back where its head is where it aims.
-    const PoseVec top = chest.turn(PoseVec{0.0f, 1.0f, 1.0f});
+    PoseVec top = chest.turn(PoseVec{0.0f, 1.0f, 1.0f});
+    if (in.aims == FlightAimKind::Bow) {
+        // A bow is held aslant, across its legs and not along them: its lower end goes by beside the knees. Level with it, upright, clear of the wings.
+        const PoseVec legs = out.bone[0].turn(PoseVec{0.0f, 0.0f, -1.0f});
+        const PoseVec across = poseCross(way, legs);
+        const float slant = kBowSlant * poseEase(poseDot(way, legs), -0.15f, 0.45f);
+        top = poseUnit(top) * 0.5f + across * (poseDot(across, top) < 0.0f ? -slant : slant);
+    }
     out.aimUp = poseUnit(top - way * poseDot(top, way));
     const PoseVec& up = out.aimUp;
     const PoseVec right = poseCross(way, up);
@@ -595,8 +613,17 @@ void poseAimArms(const FlightPoseIn& in, float aim, FlightPose& out) {
         std::array<PoseTurn, 3> arm;
         armsReach(side, from, wrist, elbow, palm, fingers, arm[0], arm[1], arm[2]);
         const size_t first = side == 0 ? 7 : 15;
+        // Joint by joint, each against the one before it: the elbow never takes the long way round.
+        PoseTurn was;
+        PoseTurn is;
         for (size_t i = 0; i < 3; ++i) {
-            out.bone[first + i] = poseBlend(out.bone[first + i], arm[i], aim);
+            PoseTurn& bone = out.bone[first + i];
+            const PoseTurn old = bone;
+            const PoseTurn loose = i == 0 ? old : was.back() * old;
+            const PoseTurn held = i == 0 ? arm[0] : arm[i - 1].back() * arm[i];
+            bone = i == 0 ? poseEven(loose, held, aim) : is * poseEven(loose, held, aim);
+            was = old;
+            is = bone;
         }
     };
     if (in.aims == FlightAimKind::Bow) {
@@ -611,7 +638,7 @@ void poseAimArms(const FlightPoseIn& in, float aim, FlightPose& out) {
     }
     const PoseVec grip = right0 + way * 0.215f - up * 0.045f - right * 0.035f;
     lay(1, right0, grip, right * 0.7f - up, right * -1.0f, way + up * 0.25f);
-    lay(0, left0, grip + way * 0.17f + up * 0.02f, up * -1.0f - right * 0.3f, up, way + right * 0.35f);
+    lay(0, left0, grip + way * 0.17f + up * 0.02f, up * -1.0f - right * 0.3f, up * 0.8f + right * 0.6f, way + right * 0.35f);
 }
 
 }  // namespace
@@ -669,6 +696,7 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     if (aim > 0.0f) {
         const float ahead = std::atan2(in.aimAt.z, std::max(0.0f, -in.aimAt.y)) + lean;  // over where its chest looks
         lean -= aim * poseClamp(0.6f * (ahead - 0.35f), 0.0f, 0.50f) * poseEase(-in.aimAt.y, -0.2f, 0.5f);
+        lean += aim * poseClamp(0.9f * (-ahead - 0.15f), 0.0f, 0.60f);  // hanging upright over them: its legs go back out of the way
     }
     lean = lean + 0.62f * crouch - 0.10f * thrust + 0.38f * swing.touch;
     const auto take = [&](const Take& t, PoseBone bone, float share) { return poseBlend(PoseTurn{}, t.at(poseAt(bone), in.blow), share * strike); };

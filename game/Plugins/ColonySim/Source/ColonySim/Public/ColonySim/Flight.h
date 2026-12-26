@@ -179,7 +179,7 @@ struct FlightRules {
     float crowFar = 1.25f;        // ...to
     float crowLow = 0.55f;        // and how high, in cruising heights: from...
     float crowHigh = 1.35f;       // ...to
-    float fireArc = 1.75f;        // radians to either side of its heading its arms and chest can bring a weapon round
+    float fireArc = 1.6f;        // radians to either side of its heading its arms and chest can bring a weapon round
     // Where a dive comes from (flight.md "Round behind them"): the share of its attacks it wants to make from...
     float behindShare = 0.45f;    // ...behind them
     float flankShare = 0.35f;     // ...or their side; the rest come from wherever it is
