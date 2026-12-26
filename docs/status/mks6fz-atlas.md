@@ -16,7 +16,8 @@ Made to fit here:
 ## Before its PC test
 - Files: `le650g/city-district-add/` (6 parts), `vxlrzf/longnoon-models.tar.gz` into `Rim3D_Codex`. `pack_files.py` must find nothing missing.
 - Art steps: `district-art` once, `codex-models` and `codex-art` for the three pieces of quest three.
-- Smokes by hand: `worldmap devtravel railway joinedwalk quests scenes profile load handson`.
+- **Smokes to add by hand:** `devtravel railway joinedwalk quests scenes profile load`.
+- Not asked for, no pass on main yet (pr-lessons 43): `worldmap`, `handson`. `worldmap` is the only one that draws the new map: play it once by itself on the compile copy first and look at its pictures.
 - Look at: `worldmap` (borders, road plates, names), tile 77,28 (a highway), a tile of each district, frame time on Low in Crown Centre and the Stacks, `scenes_held`, `quests_call`.
 
 ## Gate (2026-12-26, only what this pack changes)
