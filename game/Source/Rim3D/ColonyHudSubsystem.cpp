@@ -1,4 +1,6 @@
 #include "ColonyHudSubsystem.h"
+
+#include "ActionBar.h"
 #include "AnimationRuntime.h"
 #include "Engine/SkeletalMesh.h"
 
@@ -1961,6 +1963,9 @@ void UColonyHudSubsystem::DrawKeyListPage(float Scale)
 	ColonyHud::Text(FString::Printf(TEXT("Right click  order a drafted colonist        %s  take control of the selected colonist"),
 		*Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode)));
 	ColonyHud::Text(TEXT("Space  pause        1, 2, 3  speed        M  world map"));
+	ImGui::Spacing();
+	ColonyHud::Heading(TEXT("Action bar"));
+	Rim3DBar::DrawPage(Scale);
 	ImGui::Spacing();
 	ColonyHud::Heading(TEXT("Playing as a pawn (click a key to change it)"));
 	Rim3DKeys::DrawControlsPage(Scale);

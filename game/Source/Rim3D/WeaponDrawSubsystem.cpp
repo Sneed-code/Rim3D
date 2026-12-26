@@ -40,6 +40,7 @@
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "SlowTime.h"
 #include "VisualMesh.h"
 #include "WeaponHolster.h"
 
@@ -1768,6 +1769,7 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	}
 	// A pistol comes up a little slower (sneed 2026-12-07: "pistols still twitch when I move to aim them"): the one hand
 	// swings from the chest to the eye over about a fifth of a second, not an eighth.
+	const float AimDelta = Body ? Rim3DSlowTime::OwnSeconds(GetWorld(), FrameDelta) : FrameDelta;  // yours keeps up with your hand (focus)
 	const float AimRate = Body ? (bGun && Hold.hands == 1 ? 5.0f : 8.0f) : 4.0f;
 	// The gun comes down off the eye to be reloaded, and back up after.
 	if (bGun && View.reloading)
@@ -1775,7 +1777,7 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		AimWant = 0.0f;
 	}
 	const bool bWithView = Body && AimWant <= Body->GetAimBlend() && !View.reloading && FMath::Abs(Pawn.AimBlend - AimWant) < WeaponAimCaughtUp;
-	Pawn.AimBlend = bWithView ? AimWant : FMath::FInterpConstantTo(Pawn.AimBlend, AimWant, FrameDelta, AimRate);
+	Pawn.AimBlend = bWithView ? AimWant : FMath::FInterpConstantTo(Pawn.AimBlend, AimWant, AimDelta, AimRate);
 	Pawn.BlockBlend = FMath::FInterpConstantTo(Pawn.BlockBlend, !bGun && (View.blocking || View.shieldUp) ? 1.0f : 0.0f, FrameDelta, 6.0f);
 	// A swing whose clip moves the arm frees the main hand (the weapon stays in it). A swing with no clip on the body
 	// (no measured clip for it, or a body that can't play one) moves the weapon itself along the procedural swing
@@ -1829,7 +1831,7 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		const FTransform ActorFrame = Actor.GetActorTransform();
 		const FVector HeadLocal = ActorFrame.InverseTransformPosition(Head);
 		const FVector ShoulderLocal = ActorFrame.InverseTransformPosition(ShoulderR);
-		const float Follow = Pawn.bSteadyValid && Pawn.AimBlend > 0.01f ? 1.0f - FMath::Exp(-WeaponDrawSteadyRate * FrameDelta) : 1.0f;
+		const float Follow = Pawn.bSteadyValid && Pawn.AimBlend > 0.01f ? 1.0f - FMath::Exp(-WeaponDrawSteadyRate * AimDelta) : 1.0f;
 		Pawn.SteadyHead = FMath::Lerp(Pawn.SteadyHead, HeadLocal, static_cast<double>(Follow));
 		Pawn.SteadyShoulder = FMath::Lerp(Pawn.SteadyShoulder, ShoulderLocal, static_cast<double>(Follow));
 		const double SteadyMost = WeaponDrawSteadyMost * Actor.GetBodyScale();
@@ -2557,7 +2559,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		Pawn.BowUp = FMath::FInterpConstantTo(Pawn.BowUp, bBowUp ? 1.0f : 0.0f, FrameDelta, 4.0f);
 		if (bBowUp)
 		{
-			Pawn.BowPitch = FMath::FInterpTo(Pawn.BowPitch, BowAimPitch(Actor, View, bControlled), FrameDelta, WeaponBowPitchRate);
+			Pawn.BowPitch = FMath::FInterpTo(Pawn.BowPitch, BowAimPitch(Actor, View, bControlled), bControlled ? Rim3DSlowTime::OwnSeconds(GetWorld(), FrameDelta) : FrameDelta, WeaponBowPitchRate);
 		}
 	}
 	Anim->SetUpperUpright(Upright);

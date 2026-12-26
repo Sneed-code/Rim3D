@@ -10,6 +10,8 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Spells.h"
 
+#include "KeyBindings.h"
+
 #include "SpellSubsystem.generated.h"
 
 class AActor;
@@ -148,6 +150,8 @@ private:
 	const colony::AbilityDef* DefOf(int32 Slot) const;
 	void PressSpell(int32 Slot);
 	void StopAiming();
+	/** The key of the action bar's slot this spell sits in. */
+	ERim3DAction KeyOf(int32 Slot) const;
 	void Say(const FString& What);
 	/** Where the crosshair is, metres: a point, or with bOpen a direction. */
 	void Aim(int32 Slot);

@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "ActionBar.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -175,7 +176,7 @@ void UDarkSightSubsystem::Tick(float DeltaTime)
 	}
 	else if (bOnFoot && !Rim3DKeys::AreGameKeysBlocked())
 	{
-		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && Rim3DKeys::WasPressed(PC, ERim3DAction::NightVision))
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && Rim3DKeys::WasPressed(PC, Rim3DBar::ActionOf(TEXT("talent:DarkVision"))))
 		{
 			ToggleNightVision();
 		}

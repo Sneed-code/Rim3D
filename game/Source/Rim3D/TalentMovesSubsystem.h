@@ -1,13 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "InputCoreTypes.h"
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
-
-#include "KeyBindings.h"
 
 #include "TalentMovesSubsystem.generated.h"
 
@@ -28,8 +25,9 @@ struct FTalentMovesStats
 };
 
 /**
- * The main character's talent moves in play (docs/design/talents.md, "Moves"): one a tree, on the number keys 1 to 4 in the
- * order of the trees (rebindable), their tiles on the abilities' bar (UAbilitySubsystem, abilities.md), and how they look going off.
+ * The main character's talent moves in play (docs/design/talents.md, "Moves"): one a tree, each in a slot of
+ * the action bar (Rim3DBar), their tiles on it (UAbilitySubsystem, abilities.md), and how they look going off. Focus, which is switched
+ * on and off, is UFocusTimeSubsystem's; only its tile comes from here.
  *
  * - A tile shows the talent's picture, its key, a dark cover that runs down while it comes back, and a bright edge while it works.
  * - While one works the edges of the screen glow in its colour; the field barrier has a bar of what it still holds under the health and stamina bars.
@@ -50,12 +48,8 @@ public:
 
 	/** Uses the move of the tree at this place (0 to 3). False (nothing sent) when it isn't learned. */
 	bool UseMove(int32 TreeIndex);
-	/** True when this key is a learned move's while walking: the speed keys 1 to 3 stay quiet then (USimSubsystem::HandleKey). */
-	bool TakesKey(const FKey& Key) const;
-	/** The key action of the tree at this place (0 to 3). */
-	static ERim3DAction ActionOf(int32 TreeIndex);
 
-	/** The learned moves' tiles for the bar at the foot of the screen (UAbilitySubsystem draws it), in the order of their keys. */
+	/** The tiles of the learned moves, focus and night vision for the bar at the foot of the screen (UAbilitySubsystem draws it). */
 	void GetTiles(TArray<FAbilityTile>& Out) const;
 
 	const FTalentMovesStats& GetStats() const { return Stats; }

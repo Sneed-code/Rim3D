@@ -26,7 +26,7 @@
 #include "ProtagonistSubsystem.h"
 #include "ShieldBeltText.h"
 #include "SimSubsystem.h"
-#include "TalentMovesSubsystem.h"
+#include "ActionBar.h"
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
@@ -1441,7 +1441,7 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		{
 			// Used with a key, unlike the rest, and how often.
 			Page2.Text(X + CardWide - 10.0f, Y + 10.0f, 18.0f, ColonyHud::Ember(),
-				FString::Printf(TEXT("Move, key %s"), *Rim3DKeys::GetKeyLabel(UTalentMovesSubsystem::ActionOf(TreeIndex))), 1.0f);
+				FString::Printf(TEXT("Move, key %s"), *Rim3DBar::KeyLabel(FString(TEXT("talent:")) + UTF8_TO_TCHAR(Def.defName().c_str()))), 1.0f);
 			const int32 Steps = static_cast<int32>(Def.count("move.cooldown"));
 			if (Steps > 0)
 			{
@@ -1459,7 +1459,7 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		Page2.Text(TextLeft + MaxRank * Block + 4.0f, Y + 31.0f, 17.0f, ColonyHud::TextDim(), FString::Printf(TEXT("%d/%d"), Rank, MaxRank));
 		FString About = UTF8_TO_TCHAR(Def.text("description").c_str());
 		About.ReplaceInline(TEXT("{jump}"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Jump));
-		About.ReplaceInline(TEXT("{nightVision}"), *Rim3DKeys::GetKeyLabel(ERim3DAction::NightVision));
+		About.ReplaceInline(TEXT("{key}"), *Rim3DBar::KeyLabel(FString(TEXT("talent:")) + UTF8_TO_TCHAR(Def.defName().c_str())));
 		Page2.Text(X + 10.0f, Y + 56.0f, 16.0f, ColonyHud::TextDim(), About, 0.0f, CardWide - 18.0f);
 		if (bLocked)
 		{

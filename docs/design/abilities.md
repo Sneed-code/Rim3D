@@ -7,6 +7,8 @@ It isn't tied to a talent or the story yet: turn it on under Developer options, 
 
 ## Playing it
 
+Keys are the first ones: every ability sits in a slot of the action bar (controls.md), where its key can be changed.
+
 | Do | What happens |
 |---|---|
 | Press 0 | Takes aim. What you could lift within 20 m gets a thin outline and its weight; too heavy or fixed goes red with the reason |

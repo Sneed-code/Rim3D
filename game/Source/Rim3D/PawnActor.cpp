@@ -53,6 +53,7 @@
 #include "PawnSubsystem.h"
 #include "PhysicsClock.h"
 #include "RideDraw.h"
+#include "SlowTime.h"
 #include "AircraftSubsystem.h"
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
@@ -627,7 +628,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// The player's colonist aiming a gun: the body turns with the view and strafes, as in any over-the-shoulder
 		// shooter (PC run 11: standing still it kept its old facing and the rifle pointed off to the side of the view).
 		const float Wanted = Aimer->GetYaw();
-		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
+		const float AimTurnDt = Rim3DSlowTime::OwnSeconds(GetWorld(), TurnDt);  // the body follows the player's aim, not the slowed world
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * AimTurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
 	else if (Now.focusTarget != colony::kNoEntity && Now.rollPhase == 0 && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
