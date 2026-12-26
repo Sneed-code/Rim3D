@@ -83,7 +83,7 @@ def fallen():
 
 # shot: seconds, clips, camera from and to and lens, how it moves (seconds -> place, facing), which eyes look when, its size
 SHOTS = {
-    "hang": dict(seconds=4.0, does=[(0, "Idle")], eye=((2.0, -3.6, 1.55), (0.9, -3.9, 1.35)), to=(0, 0, 1.42), lens=44, cries=[(0.1, "Idle")]),
+    "hang": dict(seconds=4.0, does=[(0, "Idle")], eye=((2.0, -3.6, 1.55), (0.9, -3.9, 1.35)), to=(0.05, 0, 1.46), lens=33, cries=[(0.1, "Idle")]),
     "come": dict(seconds=2.6, does=[(0, "Go"), (1.75, "Attack")], eye=((-2.5, -3.4, 1.2), (-2.5, -3.4, 1.2)), to=(0.2, -0.6, 1.35), lens=30, way=((5.2, 3.6), (0.2, -0.3), 1.75, -112), cries=[(1.72, "Effort"), (2.06, "Bite")]),
     "gaze": dict(seconds=3.3, does=[(0, "Idle"), (0.35, "Gaze")], eye=((-5.8, -5.5, 1.8), (-5.5, -5.6, 1.75)), to=(0.0, -2.95, 1.45), lens=26, target=True, dim=0.42,
                  looks=[(0.35, 1.15, 1.85, "StalkB", 0), (0.62, 1.42, 2.1, "StalkH", 1), (1.5, 2.2, 2.75, "StalkC", 3)], cries=[]),
@@ -195,7 +195,8 @@ def picture(shot, times, out, size, samples):
         slab.data.materials.append(stone.m)
         bpy.ops.object.shade_smooth()
     show.setup(size, samples)
-    bpy.context.scene.cycles.max_bounces = 3
+    c = bpy.context.scene.cycles
+    c.max_bounces, c.denoising_prefilter = 3, "FAST"
     lamps = []
     for _ in range(4):
         d = bpy.data.lights.new("ray", "POINT")
