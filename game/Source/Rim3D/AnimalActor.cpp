@@ -28,6 +28,7 @@
 #include "AnimalSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "PhysicsClock.h"
 #include "RideDraw.h"
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
@@ -58,6 +59,9 @@ namespace
 	constexpr float AnimalTurnSpeed = 15.0f;
 	// Farther than this in one frame is a jump (spawn, load), not a walk.
 	constexpr float AnimalTeleportDistance = 300.0f;
+	constexpr float AnimalSlowestRun = 0.45f;  // of its run clip's own speed: below it an animal still walks
+	// A heavy animal that turns faster than this on the spot (degrees a second) moves its feet.
+	constexpr float AnimalHeavyShuffleRate = 6.0f;
 	// Moving slower than this (cm/s) counts as standing.
 	constexpr float AnimalStandingSpeed = 8.0f;
 	// Mid-distance animals update their pose this often (seconds).
@@ -458,6 +462,22 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// Under a rider: exactly the way the sim has it point, as the rider reckons it too (RideDraw::MountYaw).
 		Yaw = RideDraw::MountYaw(Now, Before, Alpha);
 	}
+	else if (Now.turnPerStep > 0.0f && !Now.dead && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
+	{
+		// A heavy one turns slowly, as the sim turns it (docs/design/big-animals.md): it walks the way it points, and a step
+		// aside doesn't spin it round. What the sim points at once (looking up, drinking) it turns to at its own pace.
+		const float SimYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
+		const float BeforeYaw = Before && FMath::Abs(Before->facingX) + FMath::Abs(Before->facingY) > 0.1f
+			? FMath::RadiansToDegrees(FMath::Atan2(Before->facingY, Before->facingX)) : SimYaw;
+		const float Between = BeforeYaw + FMath::FindDeltaAngleDegrees(BeforeYaw, SimYaw) * Alpha;
+		const float Fastest = 1.5f * FMath::RadiansToDegrees(Now.turnPerStep) * colony::kStepsPerRealSecondAt1x * DeltaTime * FMath::Max(Speed, 1);
+		const float Was = Yaw;
+		Yaw = bTeleported ? Between : FMath::FixedTurn(Yaw, Between, Fastest);
+		if (DeltaTime > 0.0f && !bTeleported)
+		{
+			HeavyTurnRate = FMath::Abs(FMath::FindDeltaAngleDegrees(Was, Yaw)) / (DeltaTime * FMath::Max(Speed, 1));
+		}
+	}
 	else if (Moving > AnimalTurnSpeed)
 	{
 		const float Wanted = Velocity.Rotation().Yaw;
@@ -475,6 +495,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		const float FaceYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		Yaw = FMath::FixedTurn(Yaw, FaceYaw, AnimalLookRate * DeltaTime * FMath::Max(Speed, 1));
+	}
+	if (Now.turnPerStep <= 0.0f || bTeleported)
+	{
+		HeavyTurnRate = 0.0f;
 	}
 	// A war machine standing to fight turns its whole body round to face its target (or the way the sim faces it), at a
 	// heavy pace, its legs walking it round (below), instead of only its turret.
@@ -1029,6 +1053,8 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		bOneShot = false;
 	}
 	BodyRole = NAME_None;
+	// The young break into a trot and a run sooner than the grown: by the root of their size, as legs do.
+	YoungStride = Now.lifeStage >= 0 ? FMath::Sqrt(FMath::Clamp(DrawScale, 0.1f, 1.0f)) : 1.0f;
 	const FName Working = WorkRole(Now, Moving);
 	if (Now.dead || (Now.lifeStage < 0 && Now.downed))
 	{
@@ -1065,16 +1091,23 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	else if (Moving > GallopFrom())
 	{
 		BodyRole = CarryRole(Now, TEXT("Run_Carry"));
-		SetPose(ESimAnimalPose::Gallop, FMath::Clamp(Moving / (Model.GallopClipSpeed * DrawScale), 0.5f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
+		SetPose(ESimAnimalPose::Gallop, FMath::Clamp(Moving / (Model.GallopClipSpeed * DrawScale), 0.4f, Now.lifeStage >= 0 ? 3.0f : 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
 	}
-	else if (Model.TrotFrom > 0.0f && Moving > Model.TrotFrom && ExtraClip(TEXT("Trot")))
+	else if (Model.TrotFrom > 0.0f && Moving > Model.TrotFrom * YoungStride && ExtraClip(TEXT("Trot")))
 	{
 		SetPose(ESimAnimalPose::Trot, FMath::Clamp(Moving / (Model.TrotClipSpeed * DrawScale), 0.5f, 2.0f));
 	}
 	else if (Moving > AnimalStandingSpeed)
 	{
 		BodyRole = CarryRole(Now, TEXT("Walk_Carry"));
-		SetPose(ESimAnimalPose::Walk, FMath::Clamp(Moving / (Model.WalkClipSpeed * DrawScale), 0.4f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
+		// An animal's legs keep up with the ground however short the model's step is: held at twice the clip's pace it slid.
+		const float Quickest = Now.lifeStage >= 0 ? 6.5f : 2.0f;  // (the cow's clip is a very slow one)
+		const float Slowest = Now.lifeStage >= 0 ? 0.2f : 0.4f;
+		SetPose(ESimAnimalPose::Walk, FMath::Clamp(Moving / (Model.WalkClipSpeed * DrawScale), Slowest, Quickest) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
+	}
+	else if (HeavyTurnRate > AnimalHeavyShuffleRate)
+	{
+		SetPose(ESimAnimalPose::Walk, 0.45f);  // a heavy animal turning on the spot steps round
 	}
 	else if (TurnLeftDeg > MachineTurnShuffleDeg)
 	{
@@ -2883,6 +2916,12 @@ void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float Game
 	{
 		return;
 	}
+	if (GameDelta > 0.0f)
+	{
+		// The physics' own time: it knows no triple speed, and gets only a part of a very long frame. On the game's clock a
+		// machine was helped down before its last push had moved it, and put to sleep before it lay.
+		GameDelta = RimPhysics::FrameSeconds(GetWorld()->GetDeltaSeconds());
+	}
 	WreckRagdollSeconds += GameDelta;
 	// Still on its feet a while after it died: its legs give way and it is tipped again (a few times at most).
 	const bool bStanding = WreckCollapseSteps < static_cast<int32>(UE_ARRAY_COUNT(WreckCollapseAt)) && IsWreckStillStanding();
@@ -3223,8 +3262,10 @@ UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* ClipRole) const
 
 float ASimAnimalActor::GallopFrom() const
 {
-	// A worker machine changes from its walk to its run half way between the two; the rest at a fixed speed.
-	return ExtraClip(TEXT("Work")) ? FMath::Sqrt(Model.WalkClipSpeed * Model.GallopClipSpeed) * DrawScale : Model.GallopFrom;
+	// A worker machine changes from its walk to its run half way between the two; the rest at a fixed speed, but none shows a
+	// fast run in slow motion (tools/animal_paces.py lists what each large animal shows).
+	return ExtraClip(TEXT("Work")) ? FMath::Sqrt(Model.WalkClipSpeed * Model.GallopClipSpeed) * DrawScale
+								   : FMath::Max(Model.GallopFrom, AnimalSlowestRun * Model.GallopClipSpeed) * YoungStride;
 }
 
 void ASimAnimalActor::UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Since, float Moving, float GameDelta)

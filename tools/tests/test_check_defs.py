@@ -37,6 +37,24 @@ class ReferenceTests(unittest.TestCase):
             self.assertIn("unknown Skills def 'Minnig'", result.stdout)
             self.assertEqual(run_checker(root, "--no-references").returncode, 0)
 
+    def test_blueprint_pieces_stay_off_the_build_menu(self):
+        def check(kit_category, categories=10, blueprint_pieces=12):
+            with tempfile.TemporaryDirectory() as folder:
+                root = Path(folder) / "defs"
+                menu = ["Structure"] + [f"C{i}" for i in range(categories - 1)]
+                write_defs(root, {
+                    "Rules/Rules.json": [{"defName": "ConstructionRules", "architectCategories": menu}],
+                    "Things/Kit.json": [{"defName": "KitBase", "abstract": True, "designationCategory": "Kit"}] +
+                                       [{"defName": f"Kit{i}", "parent": "KitBase"} for i in range(11)] +
+                                       [{"defName": "Kit11", "parent": "KitBase", "designationCategory": kit_category}],
+                    "../blueprints/Kit.json": {"parts": [{"def": f"Kit{i}"} for i in range(blueprint_pieces)]},
+                })
+                return run_checker(root)
+        self.assertEqual(check("Kit").returncode, 0, check("Kit").stdout)
+        self.assertIn("'Kit11' is in the kit of Kit.json but on the Build menu", check("Structure").stdout)
+        self.assertIn("'Kit11' can't be built", check("Kit", blueprint_pieces=11).stdout)
+        self.assertIn("11 architectCategories", check("Kit", categories=11).stdout)
+
     def test_abstract_reference_fails(self):
         with tempfile.TemporaryDirectory() as root:
             write_defs(root, {

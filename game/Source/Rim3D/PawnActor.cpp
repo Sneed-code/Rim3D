@@ -51,6 +51,7 @@
 #include "PawnFaces.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
+#include "PhysicsClock.h"
 #include "RideDraw.h"
 #include "AircraftSubsystem.h"
 #include "AnimalActor.h"
@@ -7390,7 +7391,8 @@ void ASimPawnActor::UpdateRagdollTether(const FVector& SimSpot, float DeltaTime)
 	{
 		return;
 	}
-	const FVector Accel = (Want - Velocity) * TetherGrip;
+	// (Held for the whole frame: never more than takes it to that speed within it, or it swings to and fro at 10 fps.)
+	const FVector Accel = (Want - Velocity) * FMath::Min(TetherGrip, 1.0 / static_cast<double>(RimPhysics::FrameSeconds(DeltaTime)));
 	// On every part alike (the pelvis alone, pulling a whole body against the ground's grip, barely moved it: PC round 5).
 	Body->AddForceToAllBodiesBelow(FVector(Accel.X, Accel.Y, 0.0), TEXT("pelvis"), true, true);
 	++RagdollTethers;

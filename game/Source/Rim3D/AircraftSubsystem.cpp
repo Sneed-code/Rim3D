@@ -1,10 +1,10 @@
 #include "AircraftSubsystem.h"
+#include "FrameCost.h"
 #include "LampShared.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Components/PointLightComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -437,16 +437,6 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 		}
 		UE_LOG(LogAircraftDraw, Warning, TEXT("No model for %hs yet (codex-art art step): a box stands in"), DefName.c_str());
 	}
-	M.GunLight = NewObject<UPointLightComponent>(M.Actor);
-	M.GunLight->SetMobility(EComponentMobility::Movable);
-	M.GunLight->SetIntensityUnits(ELightUnits::Candelas);
-	M.GunLight->SetIntensity(0.0f);
-	M.GunLight->SetAttenuationRadius(900.0f);
-	M.GunLight->SetCastShadows(false);
-	M.GunLight->SetLightColor(FLinearColor(1.0f, 0.75f, 0.4f));
-	M.GunLight->SetupAttachment(M.Model);
-	M.GunLight->SetRelativeLocation(M.Config && !M.Config->Muzzles.IsEmpty() ? M.Config->Muzzles[0] : FVector(300.0, 0.0, 50.0));
-	M.GunLight->RegisterComponent();
 }
 
 FTransform UAircraftSubsystem::MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source)
@@ -741,11 +731,6 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 			LampMesh->SetCustomPrimitiveDataFloat(LampShared::PrimitiveDataIndex, LampState);
 		}
 	}
-	if (M.GunLight)
-	{
-		const float Flash = View.firing ? (0.6f + 0.4f * FMath::Abs(FMath::Sin(M.Clock * 47.0f))) : 0.0f;
-		M.GunLight->SetIntensity(4000.0f * Flash);
-	}
 }
 
 void UAircraftSubsystem::EmitDust(const FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Delta)
@@ -958,6 +943,7 @@ void UAircraftSubsystem::ClearAll()
 
 void UAircraftSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("aircraft");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	if (!Source || !Sim || GAircraftEnable.GetValueOnGameThread() == 0)

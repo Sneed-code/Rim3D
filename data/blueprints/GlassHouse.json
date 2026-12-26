@@ -276,6 +276,14 @@
    "rot": "E",
    "sizeX": 1,
    "sizeY": 2
+  },
+  {
+   "def": "StandingLamp",
+   "x": 5,
+   "y": 3,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
   }
  ]
 }

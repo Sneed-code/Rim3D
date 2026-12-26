@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 
+#include "FrameCost.h"
 #include "PanelsSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -138,6 +139,7 @@ void UKillFeedSubsystem::OnSimEvent(const colony::Event& Event)
 
 void UKillFeedSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("kill feed");
 	Super::Tick(DeltaTime);
 	if (USimSubsystem* Bridge = BridgeSource.Get(); Bridge && Bridge->GetLandGeneration() != LastGeneration)
 	{

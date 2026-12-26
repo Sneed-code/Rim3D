@@ -14,7 +14,7 @@ fight is a `ShootCommand` (and `ReloadCommand`, `SetStanceCommand`, `EquipComman
 
 | Effect | When | How |
 | --- | --- | --- |
-| Muzzle flash | `ShotFired` | two bright blobs (0.05 s and 0.1 s) at the muzzle the sim reports, a short point light (six in a pool, no shadows), two puffs of smoke |
+| Muzzle flash | `ShotFired` | [gun-flash.md](gun-flash.md): a flash that fits the gun and a short real light, both fitted to the camera's exposure |
 | Tracer | `ShotFired` to `ProjectileHit` | a thin streak that flies from the muzzle to where the bullet ended, at the bullet's own speed in **real time** (not one jump per sim step), 1.5 to 18 m long, longer when it is faster; follows the game speed and freezes when paused |
 | Impact | the streak arrives | ground, rock, walls and trees (every gun, bow and blade; sneed 2026-12-04: "white uncoloured polygons ... photo realistic dust"): `UBlastFxSubsystem::AddSurfaceImpact`, the photographed smoke flipbook in the colour of what was struck (the floor, else the terrain: soil, sand, mud, stone, water; a wall's stuff, its `visual.surface` and `visual.color`; a tree's wood): a jet of dust back toward the shooter, a spray of small dense grit clumps that arc and fall, and a thin haze on the wind; metal adds sparks, a stone wall a few. The old box clods and chips (flat vertex colour, lit white by the sun) are gone everywhere, machine plating included (a faint grey puff). Armor: sparks and a small flinch; flesh: a spray of blood. Bullets that fly off the map draw nothing |
 | Hit reaction | a bullet hits a pawn | the pawn leans away from the shot (up to 14 degrees, snapping over in 0.08 s and settling in half a second; 30% of that for armor that stopped the bullet) |
@@ -112,13 +112,7 @@ try the left mouse button, R, C, Z and E once.
 "make sure guns have muzzle flash with realistic lighting and bullets have lighting as well / lasers etc ... many guns
 still do placeholder low poly puffs fired and dust hitting stuff fix this! no more!"
 
-- Every gun's flash is the photographed fire tongue and ball (`UBlastFxSubsystem::SpawnMuzzleFlash`), aimed at the
-  target (else the way the shooter faces) and sized per gun: `visual.muzzleFlashCm` if the def gives it, else pistols 18 cm,
-  SMGs 22, rifles 28, heavies and snipers 40, shotguns 46 (war machines by their size). The opaque flash shapes are drawn
-  only if the photo art is missing; the muzzle smoke puff is gone.
-- Its light is a pooled point light (`FlashLight`) at the flash, 2500 cd x size/30 cm (clamped 0.5-3x), reach 5-17 m,
-  fading over 0.09 s from its own peak (it used to reset to one fixed brightness and colour). Charge, pulse and laser guns
-  have no fire: a blue (charge) or green/red (laser, friend/foe) light only.
+- Every gun's flash and its light: one rule for all guns since 2026-12-25, [gun-flash.md](gun-flash.md).
 - Shots in flight light what they pass (`UpdateTracerLights`): six moving lights on the shots nearest the camera, warm
   for bullets (220 cd), blue for charge bolts and red/green for lasers (900 cd), and charge-lance beams (1800 cd, at the
   beam's middle).

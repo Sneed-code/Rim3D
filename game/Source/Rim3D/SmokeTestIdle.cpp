@@ -672,6 +672,7 @@ void USmokeTestSubsystem::BuildIdlePhases()
 	{
 		FPhase Phase;
 		Phase.Name = TEXT("swings");
+		const TSharedRef<bool> bSentHome = MakeShared<bool>(false);
 		Phase.Setup = [=]() { State->Step = 0; };
 		Phase.WarmupSeconds = 0.0f;
 		Phase.MeasureSeconds = 9.0f;
@@ -686,8 +687,9 @@ void USmokeTestSubsystem::BuildIdlePhases()
 			// Back home first (2.5 s), then a jab, a cross 0.35 s later (while the jab still plays), and a hook at 2 s after.
 			const double Times[3] = {2.5, 2.85, 4.5};
 			const TCHAR* const Clips[3] = {TEXT("Motion_Unarmed_Jab"), TEXT("Motion_Unarmed_Cross"), TEXT("Motion_Unarmed_Hook")};
-			if (State->Step == 0 && PhaseTime < 0.1f)
+			if (!*bSentHome)  // (by a flag: a first frame over 0.1 s skipped it)
 			{
+				*bSentHome = true;
 				B->Submit(colony::MoveOrderCommand{State->Pawn, Cell(0, 0)});
 			}
 			if (State->Step < 3 && PhaseTime >= Times[State->Step])

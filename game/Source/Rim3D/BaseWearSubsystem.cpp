@@ -17,6 +17,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "WetnessShared.h"
 
@@ -241,6 +242,7 @@ void UBaseWearSubsystem::PushParameters()
 
 void UBaseWearSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("base wear");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	if (!Sim)

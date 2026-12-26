@@ -20,6 +20,7 @@
 #include "ProceduralMeshComponent.h"
 #include "StaticMeshAttributes.h"
 
+#include "FrameCost.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -118,8 +119,6 @@ namespace
 	const FColor TerrRockTopColor(122, 117, 112);
 	const FColor TerrRockSideColor(92, 88, 84);
 	const FColor TerrThickRoofUnderColor(62, 60, 58);
-	const FColor TerrThinRoofColor(132, 104, 78);
-	const FColor TerrThinRoofUnderColor(92, 78, 64);
 
 	uint64 TerrHash(uint64 Value)
 	{
@@ -401,7 +400,7 @@ namespace
 
 	/** The ground of a chunk (section 0) and its roofs (section 1), as vertices in cm from the map's corner. The ground and the
 	 *  rock's tops are the sim's curves (docs/design/smooth-ground.md), drawn with Split pieces to a metre each way. */
-	void TerrBuildChunkMeshes(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, const TArray<uint8>& ThinRoof, bool bTextured,
+	void TerrBuildChunkMeshes(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, bool bTextured,
 		int32 ChunkX, int32 ChunkY, FTerrMesh& Ground, FTerrMesh& Roof, const colony::TerrainDress* Dress, int32 Split)
 	{
 		const int32 MapW = Map.width();
@@ -416,7 +415,6 @@ namespace
 		const bool bDressed = Dress && Dress->dressed() && GTerrRockRecessCm.GetValueOnAnyThread() > 0.0f;
 		const double RecessCm = GTerrRockRecessCm.GetValueOnAnyThread();
 		const double RockCm = TerrainDraw::RockHeightM * 100.0;
-		const double RoofCm = TerrainDraw::RoofHeightM * 100.0 + TerrainDraw::RoofSitCm;
 
 		// Ground height of a cell corner in cm (the map's last corner reuses the last cell's).
 		const auto Height = [&Map, MapW, MapH](int32 X, int32 Y)
@@ -778,30 +776,6 @@ namespace
 					const FVector Below(0.0, 0.0, -1.0);
 					Roof.AddFlatQuad(Low00 + UnderRock, Low01 + UnderRock, Low11 + UnderRock, Low10 + UnderRock, Below, ThickUnder);
 				}
-			}
-		}
-
-		// Built (thin) roofs over rooms: a slab seen from above and from below.
-		const FVector Down(0.0, 0.0, -1.0);
-		for (int32 Y = Y0; Y < Y1; ++Y)
-		{
-			for (int32 X = X0; X < X1; ++X)
-			{
-				const colony::CellPos Cell{X, Y, 0};
-				// Under an upper floor, the floor's own slab is the roof: two surfaces 4 cm apart would shimmer.
-				const bool bThin = Map.roof(Cell) != colony::Roof::Thick && ThinRoof[Map.index(Cell)] != 0 && !Map.upperFloor(colony::CellPos{X, Y, 1});
-				if (!bThin)
-				{
-					continue;
-				}
-				const FVector A = Corner(X, Y, RoofCm);
-				const FVector B = Corner(X, Y + 1, RoofCm);
-				const FVector C = Corner(X + 1, Y + 1, RoofCm);
-				const FVector D = Corner(X + 1, Y, RoofCm);
-				Roof.AddFlatQuad(A, B, C, D, Up, FTerrLook(TerrThinRoofColor));
-				// The engine's vertex colour material draws both sides, so the underside sits a hand below the top.
-				const FVector Thickness(0.0, 0.0, -4.0);
-				Roof.AddFlatQuad(A + Thickness, B + Thickness, C + Thickness, D + Thickness, Down, FTerrLook(TerrThinRoofUnderColor));
 			}
 		}
 	}
@@ -1226,7 +1200,15 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 			const float HeightCm = Mesh->GetBounds().GetBox().Max.Z;
 			if (FitHeightCm > 0.0f && HeightCm > 1.0f)
 			{
-				Variant.Scale *= FMath::Clamp(FitHeightCm / HeightCm, 0.3f, 4.0f);
+				float Fit = FMath::Clamp(FitHeightCm / HeightCm, 0.3f, 4.0f);
+				// visual.maxWidth (metres): a low flat scan made tall enough would have flowers as wide as plates (sneed
+				// 2026-12-25: white blobs among the plants), so it stops growing at this width.
+				if (const float MostCm = static_cast<float>(Def.number("visual.maxWidth", 0.0) * 100.0); MostCm > 0.0f)
+				{
+					const FVector Extent = Mesh->GetBounds().BoxExtent;
+					Fit = FMath::Min(Fit, MostCm / FMath::Max(2.0f * static_cast<float>(FMath::Max(Extent.X, Extent.Y)), 1.0f));
+				}
+				Variant.Scale *= Fit;
 			}
 			Variant.bCastShadow = HeightCm * Variant.Scale >= 150.0f;
 			PlantMeshes.Add(Mesh);
@@ -1272,6 +1254,7 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 				Parts.Add(Cone);
 			}
 			Visual.Mesh = VisualMesh::MakeMesh(this, PlantMaterial, Parts, VisualMesh::EPartSet::All, nullptr, true);
+			Visual.bShapes = true;
 		}
 		if (!Visual.Mesh)
 		{
@@ -1279,7 +1262,8 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 		}
 		// Plants made from shapes (pine, cactus, agave) sway too: M_PlantShapes draws the vertex colours and bends with the
 		// wind (docs/design/weather.md "Wind"), told how tall this one is. Without it, the plain vertex colour, still.
-		if (Visual.Materials.IsEmpty())
+		// Never on a model: it has no vertex colours, and its bark (the first material) came out plain white (12-25).
+		if (Visual.bShapes)
 		{
 			static const TCHAR* const ShapesPath = TEXT("/Game/Rim3D/Generated/Foliage/M_PlantShapes.M_PlantShapes");
 			if (UMaterialInterface* Shapes = LoadObject<UMaterialInterface>(nullptr, ShapesPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
@@ -1306,6 +1290,52 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 	LoadGroundCover(Source ? Source->GetDataRoot() / TEXT("look.json") : FString());
 	LoadRockScatter(Source ? Source->GetDataRoot() / TEXT("look.json") : FString());
 	Stats.PlantKinds = PlantVisuals.Num();
+	CheckPlantPictures();
+}
+
+void UTerrainSubsystem::CheckPlantPictures()
+{
+	// The colour picture's name in each family of plant and rock materials (FoliageMaterials and PlantArt; PlaceholderArt).
+	static const TCHAR* const PictureNames[] = {TEXT("Albedo"), TEXT("BaseColorTexture")};
+	const auto HasPicture = [](const UMaterialInterface* Material)
+	{
+		for (const TCHAR* Name : PictureNames)
+		{
+			// The engine's own pictures are the plain stand-ins a master starts with.
+			UTexture* Picture = nullptr;
+			if (Material->GetTextureParameterValue(FHashedMaterialParameterInfo(Name), Picture) && Picture && !Picture->GetPathName().StartsWith(TEXT("/Engine/")))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	Stats.PlainPlants.Reset();
+	for (const FPlantVisual& Visual : PlantVisuals)
+	{
+		if (Visual.bShapes || !Visual.Mesh)
+		{
+			continue;  // drawn in its vertex colours
+		}
+		for (int32 Slot = 0; Slot < Visual.Mesh->GetStaticMaterials().Num(); ++Slot)
+		{
+			const UMaterialInterface* Mine = Visual.Materials.IsValidIndex(Slot) ? Visual.Materials[Slot] : nullptr;
+			const UMaterialInterface* Drawn = Mine ? Mine : Visual.Mesh->GetMaterial(Slot);
+			if (Drawn && HasPicture(Drawn))
+			{
+				continue;
+			}
+			const FString What = FString::Printf(TEXT("%s, material %d (%s)"), *Visual.Mesh->GetName(), Slot, Drawn ? *Drawn->GetPathName() : TEXT("none"));
+			if (Drawn && !Mine && !Drawn->GetPathName().StartsWith(TEXT("/Game/Rim3D/")))
+			{
+				// A bought plant's own material, whose picture may go by another name.
+				UE_LOG(LogSimTerrain, Warning, TEXT("Plant picture not known: %s"), *What);
+				continue;
+			}
+			UE_LOG(LogSimTerrain, Error, TEXT("Plant drawn plain, without its picture: %s"), *What);
+			Stats.PlainPlants.AddUnique(What);
+		}
+	}
 }
 
 void UTerrainSubsystem::LoadPlantLibrary(const colony::Sim& Sim)
@@ -1671,69 +1701,22 @@ void UTerrainSubsystem::ReadThinRoof(bool& bOutChanged)
 	}
 	const colony::Snapshot& Snapshot = Sim->GetCurrentSnapshot();
 	const colony::Map& Map = Sim->GetSim()->map();
-	// sneed 2026-12-06: "when a pawn is in a room you can see inside it". With roofs shown in the overseer view, the roof
-	// over the room a selected pawn stands in (and over its walls) stays off.
-	TArray<colony::RoomId> HideRooms;
-	const UOverseerSubsystem* Overseer = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
-	if (Overseer && Overseer->IsOverseerCamera() && Overseer->AreRoofsShown())
-	{
-		TArray<colony::Entity> Picked;
-		Overseer->GetSelectedThings(Picked);
-		const entt::registry& Reg = Sim->GetSim()->things().registry();
-		for (const colony::Entity Thing : Picked)
-		{
-			const colony::Position* At = Reg.valid(Thing) ? Reg.try_get<colony::Position>(Thing) : nullptr;
-			if (At && At->level == 0 && Reg.all_of<colony::Mover>(Thing))
-			{
-				const colony::RoomId Room = Sim->GetSim()->rooms().roomAtLast(colony::cellOf(*At));
-				if (Room != colony::kNoRoom && Sim->GetSim()->rooms().room(Room).enclosed())
-				{
-					HideRooms.AddUnique(Room);
-				}
-			}
-		}
-		HideRooms.Sort();
-	}
-	uint64 HideSignature = HideRooms.IsEmpty() ? 0 : 1469598103934665603ULL;
-	for (const colony::RoomId Room : HideRooms)
-	{
-		HideSignature = (HideSignature ^ static_cast<uint64>(Room)) * 1099511628211ULL;
-	}
-	// Glass houses (glass-houses.md) draw their own glass roofs: no thin roof over their floors or walls.
+	// Which ground is under a room's roof, for the plants (the roofs themselves are drawn by ULevelsSubsystem). Not under a
+	// glass house (glass-houses.md): its plants grow.
 	const colony::GlassHouses& Glass = Sim->GetSim()->glassHouses();
-	HideSignature = (HideSignature ^ (Glass.changes() + 0x9E37ULL)) * 1099511628211ULL;
-	if (bBuilt && Snapshot.roofChanges == LastRoofChanges && HideSignature == LastRoofHideSignature)
+	if (bBuilt && Snapshot.roofChanges == LastRoofChanges && Glass.changes() == LastRoofGlassChanges)
 	{
 		return;
 	}
 	LastRoofChanges = Snapshot.roofChanges;
-	LastRoofHideSignature = HideSignature;
-	TSet<int32> Hidden;
-	for (const colony::RoomId Room : HideRooms)
-	{
-		for (const colony::CellPos& Cell : Sim->GetSim()->rooms().cellsOf(Sim->GetSim()->rooms().room(Room)))
-		{
-			for (int32 DY = -1; DY <= 1; ++DY)
-			{
-				for (int32 DX = -1; DX <= 1; ++DX)
-				{
-					const colony::CellPos Side{Cell.x + DX, Cell.y + DY, 0};
-					if (Map.inBounds(Side))
-					{
-						Hidden.Add(Map.index(Side));
-					}
-				}
-			}
-		}
-	}
+	LastRoofGlassChanges = Glass.changes();
 	TArray<uint8> Flags;
 	Flags.Init(0, Map.width() * Map.height());
 	TArray<int32> Cells;
 	Cells.Reserve(static_cast<int32>(Snapshot.roofCells.size()));
 	for (const colony::CellPos& Cell : Snapshot.roofCells)
 	{
-		// The roofs of rooms upstairs are drawn with the upper floors (ULevelsSubsystem).
-		if (Map.onGround(Cell) && !Hidden.Contains(Map.index(Cell)) && Glass.houseOfWallOrFloor(Cell) == nullptr)
+		if (Map.onGround(Cell) && Glass.houseOfWallOrFloor(Cell) == nullptr)
 		{
 			const int32 Index = Map.index(Cell);
 			Flags[Index] = 1;
@@ -1889,7 +1872,7 @@ void UTerrainSubsystem::RebuildChunkGround(int32 ChunkX, int32 ChunkY)
 	FChunk& Chunk = Chunks[ChunkIndex(ChunkX, ChunkY)];
 	FTerrMesh Ground;
 	FTerrMesh Roof;
-	TerrBuildChunkMeshes(Sim.map(), Sim.plants(), TerrRoadsOf(Sim), ThinRoof, bTextured, ChunkX, ChunkY, Ground, Roof, &Sim.terrainDress(), Chunk.Split);
+	TerrBuildChunkMeshes(Sim.map(), Sim.plants(), TerrRoadsOf(Sim), bTextured, ChunkX, ChunkY, Ground, Roof, &Sim.terrainDress(), Chunk.Split);
 	Stats.GroundVertices += Ground.Num() - Chunk.GroundVertices;
 	Stats.RoofVertices += Roof.Num() - Chunk.RoofVertices;
 	Chunk.GroundVertices = Ground.Num();
@@ -2493,7 +2476,7 @@ void UTerrainSubsystem::Exchange(FPicture& Other)
 	Swap(ThinRoof, Other.ThinRoof);
 	Swap(ThinRoofCells, Other.ThinRoofCells);
 	Swap(LastRoofChanges, Other.LastRoofChanges);
-	Swap(LastRoofHideSignature, Other.LastRoofHideSignature);
+	Swap(LastRoofGlassChanges, Other.LastRoofGlassChanges);
 	Swap(SuppressedPlants, Other.SuppressedPlants);
 	Swap(PlantClearings, Other.PlantClearings);
 	Swap(LibraryCellKind, Other.LibraryCellKind);
@@ -2952,7 +2935,7 @@ void UTerrainSubsystem::RebuildAll()
 			const int32 CX = (First + I) % ChunksX;
 			const int32 CY = (First + I) / ChunksX;
 			FTerrChunkBuild& Build = Builds[I];
-			TerrBuildChunkMeshes(Core.map(), Core.plants(), Roads, ThinRoof, bTextured, CX, CY, Build.Ground, Build.Roof, &Core.terrainDress(), 1);
+			TerrBuildChunkMeshes(Core.map(), Core.plants(), Roads, bTextured, CX, CY, Build.Ground, Build.Roof, &Core.terrainDress(), 1);
 			Build.Plants.SetNum(PlantVisuals.Num());
 			Build.PlantSignature = GatherChunkPlants(CX, CY, &Build.Plants);
 		});
@@ -2986,6 +2969,7 @@ void UTerrainSubsystem::RebuildAll()
 
 void UTerrainSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("terrain");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || GTerrainEnable.GetValueOnGameThread() == 0)

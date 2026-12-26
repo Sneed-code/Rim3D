@@ -9,6 +9,8 @@ Code: `ColonySim/Doors.h`, `Private/Doors.cpp` and the door part of `Private/Mov
 
 ## Doors
 
+Doors of several cells, orders to stay open or shut, motors and vehicles: [doors.md](doors.md).
+
 A door is a Things def with `thingClass` `Building_Door`. It never blocks the path (regions and the
 pathfinder treat it as a walkable cell and a region of its own) but it is **physically closed until a
 pawn opens it**, and that costs time, as in RimWorld.

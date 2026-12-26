@@ -245,14 +245,21 @@ void UWallHoleSubsystem::Tick(float DeltaTime)
 	StepChunks(DeltaTime);
 	// Levels cut away above the one looked at hide their walls too.
 	const int32 Top = ULevelsSubsystem::TopShownLevel(GetWorld());
-	if (Top != ShownTop)
+	const int32 Low = ULevelsSubsystem::LowWallsLevel(GetWorld());
+	const UBuildingSubsystem* CutBuildings = GetWorld()->GetSubsystem<UBuildingSubsystem>();
+	const uint32 CutNow = CutBuildings ? CutBuildings->GetCutSerial() : 0;
+	if (Top != ShownTop || Low != ShownLow || CutNow != ShownCut)
 	{
 		ShownTop = Top;
+		ShownLow = Low;
+		ShownCut = CutNow;
 		for (TPair<uint32, FHoled>& Pair : Walls)
 		{
 			if (Pair.Value.Mesh)
 			{
-				Pair.Value.Mesh->SetVisibility(Pair.Value.Level <= Top);
+				const FVector At = (Pair.Value.World.GetLocation() - Sim->GetWorldOrigin()) * 0.01;
+				const bool bCut = CutBuildings && CutBuildings->IsCut(static_cast<colony::Entity>(Pair.Key), static_cast<float>(At.X), static_cast<float>(At.Y), Pair.Value.Level);
+				Pair.Value.Mesh->SetVisibility(Pair.Value.Level <= Top && Pair.Value.Level != Low && !bCut);
 			}
 		}
 	}
@@ -656,6 +663,7 @@ void UWallHoleSubsystem::DrawWall(uint32 Id, FHoled& Wall, const wfx::Carved& Ca
 		Wall.Mesh->bUseAsyncCooking = true;
 		Wall.Mesh->RegisterComponent();
 		Wall.Mesh->SetVisibility(ShownTop < 0 || Wall.Level <= ShownTop);
+		ShownTop = -2;  // the rest of the cut is worked out again this frame
 	}
 	Wall.Mesh->SetWorldTransform(Wall.World);
 	TArray<FVector> Pos[3];

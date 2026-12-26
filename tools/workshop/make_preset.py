@@ -19,6 +19,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "presets"))
+from light_door import with_extras  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = 16
 ROT = {"S": "N", "E": "W", "N": "S", "W": "E"}  # the blueprint file's N, E, S, W
@@ -185,7 +187,7 @@ def main():
         sizes[inst["piece"]] = inst["size"]
     defs = [make_def(n, kinds[n], sizes[n], pieces.get(n)) for n in sorted(kinds)]
     with open(os.path.join(ROOT, "data", "defs", "Things", "Workshop.json"), "w") as f:
-        f.write("[\n" + ",\n".join("  " + json.dumps(d) for d in defs) + "\n]\n")
+        f.write("[\n" + ",\n".join("  " + json.dumps(with_extras(d)) for d in defs) + "\n]\n")
 
     # The blueprint: per level, the ground's concrete first, then ceilings (floors), then what stands on them.
     order = {"floor": 0, "wall": 1, "door": 2, "stairs": 3, "prop": 4}

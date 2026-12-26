@@ -56,6 +56,9 @@ class RIM3D_API UBuildingAheadSubsystem : public UBuildingSubsystem
 public:
 	virtual void Tick(float DeltaTime) override;
 
+protected:
+	virtual bool FollowsLooks() const override { return false; }
+
 private:
 	FJoinedAheadTurn Turn;
 };

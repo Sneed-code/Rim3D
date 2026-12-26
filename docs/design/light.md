@@ -66,3 +66,38 @@ in a roofed cell whose `lightAt` is under 0.25 (full at 0). Settings > Graphics 
 says; the sim no longer slows her in the dark. The key NightVision (5) turns **night vision** on and off: a second post-process
 volume over the sky's (3.2 stops brighter in the dark, 0.8 by day, nearly one colour, green, some grain), faded over a third of a
 second. It goes off when the talent does and rests in the overseer view. The strengths are a first guess, never seen in Unreal.
+## Glass, skylights and ceiling lamps of the premade buildings (sneed 2026-12-25)
+
+"its pitch black inside with no lighting.. in the workshop". The premade halls had glass, skylights and roof lamps that were
+only looks: the sim counted their rooms as dark and Unreal gave them no light.
+
+- `building.daylight` (0 to 1) on a wall or a roof tile: the share of the sky's light its glass lets in (0.8 a window or
+  skylight, 0.35 louvres). `Lights::daylight()` lists every pane with the open sky outside it, on any storey, with the way in
+  and the storey whose floor it lights; on the ground floor it fills the same share as a window (`windowShareAt`), reaching
+  2 m further for every storey it stands higher. Glass houses keep their own rule (`setSkyThrough`).
+- `glower` on a floor style (`WS_F_RoofLamp`, `RF_R_S2_Lamp`): lamps built into a ceiling. Tiles side by side (up to 4 x 4) are
+  one `LightSource` with no building (`building` is `kNoEntity`, `def` says which). They need no wire: the hall's own roof
+  panels feed them. **Anything that reads `lights().sources()` must allow for a source without a building.**
+- The star port and the glass houses have standing lamps as parts of their blueprints (they need power like any lamp).
+- What the kits' generators add by name is in `tools/presets/light_door.py`.
+
+## What lights the game, and why a room was black by day
+
+The game uses **Lumen**, Unreal's global illumination: sun and sky light bounce off ground and walls into rooms, with ray
+tracing on RTX cards. It runs at quality High and Epic (Low and Medium have none). Settings > Graphics "Bounced light, global
+illumination" turns it off (`Gfx.BouncedLight`: `r.DynamicGlobalIlluminationMethod` and `r.ReflectionMethod`).
+
+It was on, and rooms were still black, for three reasons, all changed:
+
+1. **The eye.** Outdoors the camera may open up 0.75 stops only. The allowance for rooms counted only with the camera itself
+   under the roof, and was 5 stops; now also when the pawn you play is under one, and in high halls, and it is 8 stops
+   (never more than 5 under the night's). `USkySubsystem::GetIndoorMinEV`.
+2. **The lamps.** 40 candelas is right at night and 7 stops too weak for an eye used to noon. A lamp under a roof now shines up to
+   about 170 times brighter by day (`GetLampBoost`, 1 at night), and dark sight's glow follows the day a little.
+3. **The daylight** through glass and doors, above. Unreal gives the nearest 24 openings a light (`UWindowLightSubsystem`): panes
+   side by side share one, a skylight's faces down, a door standing open to the day gets one as wide as the door. Only those
+   within 30 m cast shadows, 8 at most.
+
+"Light in pitch-black rooms" (on by default) also softens the darkest corners under a roof: more sky light seeps in
+(`SkyIndoorLeaking`) and shadows are less hard (`SkyIndoorShadows`). Off: true darkness where no light gets in.
+None of this has been looked at in the game yet; the numbers to turn are named above.

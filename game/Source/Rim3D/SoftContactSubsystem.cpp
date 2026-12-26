@@ -7,6 +7,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "FrameCost.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -117,6 +118,7 @@ void USoftContactSubsystem::AddAttachedCapsules(const USkeletalMeshComponent* Me
 
 void USoftContactSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("soft contact");
 	UWorld* World = GetWorld();
 	if (!World || bTableMissing)
 	{

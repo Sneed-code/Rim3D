@@ -18,6 +18,7 @@
 
 #include "AnimalSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "FrameCost.h"
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "CrowdTiming.h"
@@ -37,6 +38,8 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Genes.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimPawns, Log, All);
@@ -1135,6 +1138,7 @@ void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
 
 void USimPawnSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("people");
 	RIM_CROWD_SCOPE(PawnTick);
 	USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	if (!Bridge || !Bridge->GetSim())
@@ -1212,6 +1216,7 @@ void USimPawnSubsystem::DrawShown(USimSubsystem& Source, float DeltaTime)
 	USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	// The levels above the one the overseer looks at are cut away (docs/design/levels-draw.md).
 	const int32 TopLevel = ULevelsSubsystem::TopShownLevel(GetWorld());
+	const ULevelsSubsystem* CutLevels = GetWorld()->GetSubsystem<ULevelsSubsystem>();
 	const UColonyHudSubsystem* PregameHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	const bool bPregame = PregameHud && PregameHud->IsPregameColony();
 	if (UBuildingSubsystem* PodBuildings = bBeyond ? nullptr : GetWorld()->GetSubsystem<UBuildingSubsystem>())
@@ -1277,7 +1282,10 @@ void USimPawnSubsystem::DrawShown(USimSubsystem& Source, float DeltaTime)
 		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
 		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
 		// The character screen (before landing) shows them on the spot, pods or not.
-		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
+		// Nor somebody upstairs of the building that is open to look into.
+		const bool bOverOpen = CutLevels && CutLevels->HasOpened() && Bridge->GetSim() &&
+			CutLevels->IsOpened(FMath::FloorToInt32(View.y) * Bridge->GetSim()->map().width() + FMath::FloorToInt32(View.x), View.level);
+		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || bOverOpen || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
 		if (const FSimPawnLooks* Override = bBeyond ? nullptr : LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);
