@@ -53,6 +53,7 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ./build/simrun --seed 42 --size 512 --days 1 --png map.png   # then look at map.png
 python3 tools/check_defs.py
+python3 tools/simcheck/simcheck.py --only A.cpp,B.cpp   # Unreal-side C++ against the real sim headers (all files: 6 min)
 python3 tools/uecheck.py     # Unreal-side C++: the usual PC build breakers (pip install tree-sitter==0.25.2 tree-sitter-cpp==0.23.4)
 ```
 
