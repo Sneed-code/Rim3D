@@ -91,7 +91,8 @@ Runner version 3 makes that impossible:
   (old ones kept as `*.prev`) and restarts. So a merged runner change goes live by itself; no install paste.
 - `python C:\Tools\PcQueue\pcqueue.py selftest` checks all of this on the PC in a temp queue (about 30 s).
   `tools/pcqueue/switch.py [--ref origin/<branch>]` switches the runner now, even mid-job (selftest first; running jobs
-  are adopted, not restarted).
+  are adopted, not restarted). An adopted job keeps its real result (ok, failed, paused): the new runner holds the
+  process open to read its exit code (v24). `ended` means the code could not be read; look at the job's log.
 - A PR that merges by GitHub auto-merge (no PC test) gets its game update from a side-lane job:
   `pcqueue.py add --name <tag>-after-merge --lane side --light -- python C:\Tools\PcQueue\prtest.py --queue
   C:\Dev\Rim3D\game\Saved\PcQueue --update-after-merge <PR>` (waits up to 4 h, then queues one game update).
