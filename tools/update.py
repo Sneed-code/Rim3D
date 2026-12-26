@@ -303,6 +303,21 @@ def raw_subdirs(step, root=ROOT):
     return names
 
 
+def raw_named(step, folder, root=ROOT):
+    """A step's "rawNamedIn": {<raw folder>: <repo json>}: of that raw folder it reads only the subfolders the JSON names in
+    its paths ("<raw folder>/<Name>/..."). Many steps write their models side by side in assets/raw/codex, afresh each time
+    they run: a step that listed the whole folder ran again after any of them (50 minutes in PR 733's test, 2026-12-26).
+    None = list everything (also when the file can't be read or names none)."""
+    file = (step.get("rawNamedIn") or {}).get(folder)
+    if not file:
+        return None
+    try:
+        text = (Path(root) / file).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    return set(re.findall(re.escape(folder) + r'/([^/"]+)', text)) or None
+
+
 def raw_listing(folders, root=ROOT, only=None):
     """Names, sizes and modified times of every file under the folders (downloads and Blender output, not in Git).
     only: the set of top-level subfolders to list (files right in the folder are always listed); None = all."""
@@ -344,8 +359,11 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, blobs=None):
     found.update({k: v for k, v in (blobs or {}).items() if k in found})
     for path, blob in sorted(found.items()):
         h.update(f"{path} {blob}\n".encode())
-    for row in raw_listing(step.get("raw", []), root, raw_subdirs(step, root)):
-        h.update((row + "\n").encode())
+    only = raw_subdirs(step, root)
+    for folder in step.get("raw", []):
+        named = raw_named(step, folder, root)
+        for row in raw_listing([folder], root, only if named is None else named):
+            h.update((row + "\n").encode())
     return h.hexdigest()
 
 
