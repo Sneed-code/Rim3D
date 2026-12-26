@@ -23,6 +23,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -45,6 +46,7 @@ RULES = [
      "an art step comes after those who make what it reads"),
     ("blender-exit", "8", "auto", "tools/known_fixes.json|--python-exit-code", "a crashed Blender script is a failed step"),
     ("shadowed", "9", "auto", "tools/uecheck.py|def ", "no shadowed or twice used names, every sim header included"),
+    ("sim-names", "9, 45", "auto", "tools/simcheck/simcheck.py|def sure", "Unreal's side names only what the sim and our own headers really have"),
     ("links", "9", "auto", "tools/check_lessons.py|no-api", "sim functions Unreal calls have COLONY_API; GetSim is const; known headers only"),
     ("else-ifs", "9", "auto", "tools/pack_gate.py|def longestElseIf", "no chain of more than 128 else-ifs"),
     ("collections", "14", "auto", "game/Source/Rim3DEditor/WetLookCommandlet.cpp|ollection", "a material reads two parameter collections at most"),
@@ -126,15 +128,17 @@ def packName(ref):
 
 
 class Gate:
-    def __init__(self, base, ref, pack=None, fetch=None):
+    def __init__(self, base, ref, pack=None, fetch=None, pr=0):
         self.ref, self.sha, self.base = ref, git("rev-parse", ref).strip(), git("merge-base", base, ref).strip()
         self.pack = pack or packName(ref)
-        self.fetch = fetch or self.online
+        self.fetch = fetch or self.askGitHub
         self.status = [ln.split("\t") for ln in git("diff", "--name-status", "--no-renames", self.base, self.sha).splitlines()]
         self.changed = [s[-1] for s in self.status]
         self.new = [s[-1] for s in self.status if s[0] == "A"]
         self.added = pack_gate.added(self.base, self.sha)
         self.texts = {}
+        self.pr = pr
+        self.tested = pr and self.testedOnPc()
 
     # ---- helpers
     def read(self, path, rev=None):
@@ -142,6 +146,14 @@ class Gate:
         if key not in self.texts:
             self.texts[key] = git("show", f"{key[0]}:{path}")
         return self.texts[key]
+
+    def askGitHub(self, path):
+        """Asked again when GitHub stumbles: on a PR a false FAIL would end its PC test."""
+        for wait in (0, 5, 15, 30):
+            time.sleep(wait)
+            if (got := self.online(path)) is not None:
+                return got
+        return None
 
     @staticmethod
     def online(path):
@@ -160,6 +172,16 @@ class Gate:
     def files(self, pattern, among=None):
         return [f for f in (self.changed if among is None else among) if re.search(pattern, f)]
 
+    def testedOnPc(self):
+        """Has the PC's line already tested a commit of this PR (it says so in a comment)?"""
+        said = self.fetch(f"issues/{self.pr}/comments?per_page=100") or []
+        said = [c.get("body") or "" for c in said if c.get("author_association") == "OWNER"]
+        shas = [m.group(1) for body in said for m in [re.match(r"\*\*PC test[^(]*\((?:sha )?([0-9a-f]{8,40})\)", body)] if m]
+        return any(self.inside(s) for s in shas)
+
+    def inside(self, sha):
+        return subprocess.run(["git", "merge-base", "--is-ancestor", sha, self.sha], capture_output=True).returncode == 0
+
     # ---- the checks: each gives a list of what is wrong
     def check_on_main(self):
         main = git("rev-parse", "origin/main").strip()
@@ -167,7 +189,10 @@ class Gate:
         return [] if main and inside else [f"main {main[:9]} isn't in it: merge main first"]
 
     def check_online_run(self):
-        """A green full run on this very code; only notes may have changed since. A PR's run may skip the C++ jobs, a dispatched one never does."""
+        """A green full run on this very code; only notes may have changed since. A PR's run may skip the C++ jobs, a dispatched one never does.
+        On a PR the check is part of the run itself, whose summary is only green when every other job is."""
+        if self.pr:
+            return []
         runs = (self.fetch(f"actions/workflows/sim.yml/runs?status=success&event=workflow_dispatch&branch={self.branch()}&per_page=30") or {}).get("workflow_runs")
         if runs is None:
             return ["GitHub didn't answer, so nothing is known"]
@@ -184,6 +209,8 @@ class Gate:
         return self.ref.removeprefix("refs/remotes/").removeprefix("origin/")
 
     def check_on_github(self):
+        if self.pr:
+            return []  # GitHub runs this on what it has
         there = (self.fetch(f"commits/{self.branch()}") or {}).get("sha")
         return [] if there == self.sha else [f"GitHub's {self.branch()} is {str(there)[:9]}, this is {self.sha[:9]}"]
 
@@ -387,7 +414,9 @@ class Gate:
             if not text.strip():
                 return f"no log {what} in the pack"
             shas = {git("rev-parse", "--verify", "--quiet", f"{s}^{{commit}}").strip() for s in set(re.findall(r"\b[0-9a-f]{8,40}\b", text))} - {""}
-            if not any(self.sameThere(rule, sha) for sha in sorted(shas)):
+            # A fix after a failed PC test: the retest looks for the files and compiles before anything else, so the log from before counts.
+            again = self.tested and rule in ("compiled", "files-there")
+            if not any(self.inside(sha) if again else self.sameThere(rule, sha) for sha in sorted(shas)):
                 return f"{what} names no commit where this was the same as now"
             if rule in LOG_ONLY and not re.search(LOG_ONLY[rule], text, re.M):
                 return f"{what} doesn't say {LOG_ONLY[rule]}"
@@ -477,9 +506,9 @@ def brokenTable(read):
     return out
 
 
-def check(base, ref, pack=None, fetch=None, say=print):
+def check(base, ref, pack=None, fetch=None, say=print, pr=0):
     """Runs everything; the number of faults."""
-    gate, bad = Gate(base, ref, pack, fetch), 0
+    gate, bad = Gate(base, ref, pack, fetch, pr), 0
     if not gate.sha or not gate.base:
         say(f"FAIL {ref} or {base} isn't here: git fetch origin")
         return 1
