@@ -19,4 +19,6 @@ replaced by plain cubes without a word.
 **The gate (12-26):** sneed: "you have rules and keep forgetting them". Every pre-flight rule is now in one table, `tools/gate_rules.py`: 28 were held by a
 check already, 14 got one (main merged in, full online run green on this code, functions without a body, art steps nothing starts, panels no test draws,
 and so on), 15 can't be judged by a script and need a written answer with proof in `docs/gate/<pack>.json`. `tools/pack_gate.py` ends with it and one
-FAIL keeps the pack out. How: `docs/setup/pack-gate.md`. Nothing starts it by itself yet: that would take a job in `sim.yml` or a line in `backlog.py`.
+FAIL keeps the pack out. How: `docs/setup/pack-gate.md`.
+GitHub starts it by itself: job `gate` in `sim.yml`, for every PR that changes the game. It comes to main with the playtest pack, so nothing on main
+changes while another PR is on test, and the playtest PR is the first one it holds back.

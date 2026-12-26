@@ -103,6 +103,20 @@ class GateRulesTest(unittest.TestCase):
         self.put({"tools/x.py": "1\n"})
         self.assertTrue(runs(sha))
 
+    def test_on_a_pr_the_run_is_its_own_and_a_fix_needs_no_new_compile(self):
+        old = self.put({"game/Source/Rim3D/Old.cpp": "// new\n"})
+        self.put({"docs/gate/logs/c.txt": f"commit {old}\nResult: Succeeded\n"})
+        self.put({"game/Source/Rim3D/Old.cpp": "// the fix\n"})
+
+        def gate(body, who="OWNER"):
+            said = [{"body": body, "author_association": who}]
+            return gate_rules.Gate("origin/main", "claude/project-thread-mks6fz-x", pr=7, fetch=lambda path: said if path.startswith("issues/7/") else None)
+        failed = f"**PC test failed** ({old[:8]}): walls"
+        self.assertEqual(gate(failed).check_online_run(), [])
+        self.assertEqual(gate(failed).proofFault("compiled", "log:docs/gate/logs/c.txt"), "")
+        for other in (gate("a comment"), gate(failed, "NONE"), gate("**PC test failed** (0123456789): x"), self.gate()):
+            self.assertIn("no commit where", other.proofFault("compiled", "log:docs/gate/logs/c.txt"))
+
     def test_a_merge_both_sides_and_a_dropped_line(self):
         def body(a, b):
             return f"void UOld::Tick()\n{{\n\tint A = {a};\n\n\n\n\tint B = {b};\n}}\n"
