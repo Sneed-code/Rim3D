@@ -976,7 +976,9 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 		FCpCanvas Bag = C;
 		Bag.Draw = ImGui::GetWindowDrawList();
 		Bag.Origin = ImGui::GetCursorScreenPos();
-		const int32 Boxes = FMath::Max(Across * 5, FMath::DivideAndRoundUp(Filled, Across) * Across);
+		// What belongs to the story sits behind the rest, edged: it can't be dropped, sold or lost (docs/design/story.md).
+		const int32 QuestThings = static_cast<int32>(Snap.questItems.size());
+		const int32 Boxes = FMath::Max(Across * 5, FMath::DivideAndRoundUp(Filled + QuestThings, Across) * Across);
 		for (int32 Index = 0; Index < Boxes; ++Index)
 		{
 			const float X = (Index % Across) * (Cell + Gap);
@@ -1003,6 +1005,23 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 					SendInventory("Drop", Item.item, bShift && Item.count > 1 ? 1 : 0);
 				}
 				++Stats.BagCells;
+			}
+			else if (Index < Filled + QuestThings && Sim.defs().find("QuestItems", Snap.questItems[static_cast<size_t>(Index - Filled)].name))
+			{
+				const std::string& Its = Snap.questItems[static_cast<size_t>(Index - Filled)].name;
+				const FCpClick Click = CpItemBox(Bag, World, Sim, "##quest", Sim.defs().idOf("QuestItems", Its), 1, -1, X, Y, Cell);
+				Bag.Edge(X, Y, Cell, Cell, ColonyHud::Ember());
+				if (Click.bHovered)
+				{
+					const colony::Def& What = *Sim.defs().find("QuestItems", Its);
+					ImGui::BeginTooltip();
+					ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+					ImGui::TextUnformatted(What.label().c_str());
+					ImGui::TextUnformatted(What.text("text").c_str());
+					ImGui::TextUnformatted("Part of your story: it can't be dropped, sold or lost.");
+					ImGui::PopTextWrapPos();
+					ImGui::EndTooltip();
+				}
 			}
 			else
 			{

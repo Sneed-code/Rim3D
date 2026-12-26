@@ -161,6 +161,9 @@ void Sim::adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool
     linkOtherMap(*sim, tile);
     sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
     sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
+    for (const StoryVillage& v : quests_->state().villages) {
+        sim->settleVillage(v);  // its world is made anew from the seed, without them
+    }
     if (fresh) {
         sim->animals_->thinToWildlife();  // fewer herds where the colony has hunted
         std::string unbuilt;

@@ -70,7 +70,43 @@
     "notes": "sneed 2026-12-24: the quest after investigating the ship is where talents open and the first point comes, even at level 1. The machine is the core of the ship's persona: `persona` makes her the player's for good (docs/design/persona.md). Touching it plays data/defs/Scenes/ShipCore.json, which can be skipped."
   },
   {
-    "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 4, "after": "Story_ShipCore", "weight": 0, "inOrder": true,
+    "defName": "Story_Stranger", "source": "ours", "label": "somebody who knows the ship", "questType": "Story", "story": true, "chapter": 4, "after": "Story_ShipCore", "weight": 0, "inOrder": true, "effort": 3,
+    "text": "Somebody built the Long Mercy, somebody loaded her, and somebody signed for it. {persona:ShipPersona} can't remember who. One of them may still be listening.",
+    "sites": [
+      {
+        "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home",
+        "minDistanceM": 130, "maxDistanceM": 230, "guards": "ShipSecurity",
+        "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon",
+          "Pad_OrdoHistoria_1", "Pad_OrdoHistoria_2", "Pad_OrdoHistoria_3",
+          "Pad_LongMercy_Galley", "Pad_LongMercy_Fault", "Pad_LongMercy_Nurse", "Pad_LongMercy_PodRow", "Pad_LongMercy_Lesson",
+          "Pad_LongMercy_World", "Pad_LongMercy_Letter", "Pad_LongMercy_Remnant", "Pad_LongMercy_Key"],
+        "uses": [{ "id": "core", "thing": "ShipCore", "room": "record" }, { "id": "radio", "thing": "ShipRadio", "room": "bridge" }]
+      }
+    ],
+    "village": {
+      "faction": "LowWater", "name": "Bask", "minHops": 1, "maxHops": 2, "prefer": [76, 30], "days": 3, "points": 700,
+      "raidText": "Your three days are up. The people of Bask have come to you instead, with Marl Longnoon in front.",
+      "awayText": "Longnoon got away and will be back in Bask by nightfall. The village is on your map. Nobody has said there's a hurry any more."
+    },
+    "steps": [
+      { "goal": "Ask", "label": "Ask {persona:ShipPersona} who might know about the ship", "topic": "radio" },
+      { "goal": "Use", "label": "Put out a call from the radio in the wreck of the Long Mercy", "site": "story.long_mercy", "use": "radio",
+        "notYet": "it hums, and that's all it does: {persona:ShipPersona} might know more about it" },
+      { "goal": "Wait", "label": "Wait for somebody to answer", "hours": [8, 20], "logs": ["Call_Stranger_1"] },
+      { "goal": "People", "label": "Have nine people in your colony, counting you", "count": 9, "afterHours": 3, "logs": ["Call_Stranger_2"] },
+      { "goal": "Reach", "label": "Get to Bask before its people get to you" },
+      { "goal": "Kill", "label": "Kill Marl Longnoon" },
+      { "goal": "Head", "label": "Take Longnoon's head", "gives": "LongnoonHead", "logs": ["Call_Stranger_3"] },
+      { "goal": "Scene", "label": "Go somewhere quiet and answer the call", "scene": "TheChip", "button": "Answer the call" }
+    ],
+    "rewards": [],
+    "itemsTurn": [{ "from": "LongnoonHead", "to": "LongnoonChip" }],
+    "doneLogs": ["Call_Stranger_4"],
+    "doneText": "The chip has gone dark. Everything Marl Longnoon saw in eleven years belongs to somebody whose name you don't have. They say you both want the same thing. They haven't said what it is.",
+    "notes": "sneed 2026-12-25: find somebody who knows about the ship. The persona suggests the radio; a while later a masked voice answers, wants the colony at nine people first, then the head of a village's leader within three days, or the village comes to you. The village is not on the world map until it is asked for. Who the voice is, what they are and which side they are on is said nowhere: always 'they'. docs/design/story.md."
+  },
+  {
+    "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 5, "after": "Story_Stranger", "weight": 0, "inOrder": true,
     "text": "The rear half of the Long Mercy holds the sealed deck where the subject was kept. It came down a few days' travel away, and war machines have moved in.",
     "sites": [
       {
@@ -86,7 +122,7 @@
     "rewards": [],
     "effort": 3,
     "doneText": "The Vigil hunts whatever the Sleepers touch. Their subject was a person once, until a Sleeper changed it. They never wrote down a name.",
-    "notes": "The trail of who sent the ship leads on to chapter 5 (docs/design/story.md), not built yet."
+    "notes": "The trail of who sent the ship leads on to chapter 6 (docs/design/story.md), not built yet."
   },
   {
     "defName": "Side_DataPack", "side": true, "source": "ours", "label": "nobody told the laboratory", "questType": "Story", "story": true, "weight": 0, "inOrder": true, "effort": 2,

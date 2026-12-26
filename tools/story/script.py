@@ -19,7 +19,7 @@ WHAT = ["High corner of the dark room. The player walks up to a round steel well
 WHEN = {"start": "Just after you pick her up", "event:raid": "First raid", "event:death": "First death", "event:remnant": "First war machines", "event:trader": "First traders",
         "event:research": "First research done", "event:slave": "If you take a slave", "event:executed": "If you execute a prisoner", "event:keel": "When you start your own ship",
         "chapter:Story_ColdDeck": "The next chapter begins", "step:Story_ColdDeck:0": "At the other half of the ship", "done:Story_ColdDeck": "After reading the sealed deck's records",
-        "step:Side_DataPack:0": "At the old laboratory", "done:Side_DataPack": "Data pack found", "done:Story_VigilScouts": "After the first scouts", "days:3": "Day 3", "days:10": "Day 10"}
+        "step:Side_DataPack:0": "At the old laboratory", "done:Side_DataPack": "Data pack found", "chapter:Story_Stranger": "The next chapter begins", "step:Story_Stranger:5": "When Longnoon is dead", "done:Story_Stranger": "After the call about the chip", "done:Story_VigilScouts": "After the first scouts", "days:3": "Day 3", "days:10": "Day 10"}
 
 
 def load(path):
@@ -51,6 +51,16 @@ for shot, what in zip(scene["shots"], WHAT, strict=True):
     o += textwrap.wrap(f"[{what}]", 76, initial_indent="  ", subsequent_indent="   ")
     o += [f"    {(scene['speakers'][ln['who']]['name'] or 'Narrator').upper()}: {ln['text']}" for ln in shot["lines"]] + [""]
     at += shot["seconds"]
+for name, title in (("TheRadio", "THE SCENE AT THE RADIO"), ("TheChip", "THE SCENE WITH THE HEAD")):   # chapter 4, somebody who knows the ship
+    film, at = load(f"Scenes/{name}.json")[0], 0
+    o += head(title)
+    for shot in film["shots"]:
+        o.append(f"{shot['name'].upper()}   ({int(at) // 60}:{int(at) % 60:02d}, {shot['seconds']} s)")
+        o += [f"    {(film['speakers'][ln['who']]['name'] or 'Narrator').upper()}: {ln['text']}" for ln in shot["lines"]] + [""]
+        at += shot["seconds"]
+o += head("THE STRANGER'S CALLS")
+for name in ("Call_Stranger_1", "Call_Stranger_2", "Call_Stranger_3"):
+    o += [logs[name]["label"].upper()] + para(logs[name]["text"])
 o += head("AFTERWARDS: HER PAGE") + ["You ask, she answers, and the page keeps all of it.", ""]
 for t in persona["topics"]:
     o += [t["ask"].upper() + ("   (after something else was found or asked)" if t.get("needs") else "")] + para(t["text"])

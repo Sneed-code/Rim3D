@@ -598,6 +598,7 @@ const char* eventTypeName(EventType type) {
         case EventType::QuestFailed: return "QuestFailed";
         case EventType::StoryStepDone: return "StoryStepDone";
         case EventType::StoryLogFound: return "StoryLogFound";
+        case EventType::StoryScene: return "StoryScene";
         case EventType::InspirationStarted: return "InspirationStarted";
         case EventType::InspirationEnded: return "InspirationEnded";
         case EventType::ShipReactorStarted: return "ShipReactorStarted";

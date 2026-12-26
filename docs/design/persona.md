@@ -40,6 +40,8 @@ filled in as the files are read. To rename her, change that one word. She was ca
 
 A new event: call `QuestSystem::personaNews("<name>")` from `Sim::personaHears` and add the name to the list in `Persona.cpp`.
 
+A quest's step can wait for a talk: goal `Ask` with the `topic`'s id ([story.md](story.md)).
+
 ## In the game
 
 - Found when the quest whose def has `"persona": "ShipPersona"` is done (`Story_ShipCore`). Saved with the quests.

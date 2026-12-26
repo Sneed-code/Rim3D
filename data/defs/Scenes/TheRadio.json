@@ -1,0 +1,115 @@
+[
+  {
+    "defName": "TheRadio",
+    "source": "ours",
+    "label": "on all channels",
+    "note": "The call that goes out in Story_Stranger. 'The Long Mercy' is {persona:ShipPersona} in her official voice.",
+    "skipHoldSeconds": 0.6,
+    "aspect": 2.39,
+    "speakers": {
+      "persona": {
+        "name": "{persona:ShipPersona}",
+        "color": [
+          1.0,
+          0.82,
+          0.55
+        ],
+        "machine": true
+      },
+      "ship": {
+        "name": "The Long Mercy",
+        "color": [
+          0.85,
+          0.87,
+          0.9
+        ],
+        "machine": true
+      },
+      "narrator": {
+        "name": "",
+        "color": [
+          1.0,
+          0.95,
+          0.84
+        ],
+        "narrator": true
+      }
+    },
+    "places": {
+      "hand": [
+        0.75,
+        -0.25,
+        1.05
+      ],
+      "crystal": [
+        0.3,
+        0,
+        1.15
+      ]
+    },
+    "solids": [
+      {
+        "low": [
+          -1.1,
+          -1.6,
+          0
+        ],
+        "high": [
+          1.0,
+          1.6,
+          1.15
+        ]
+      }
+    ],
+    "sounds": [
+      {
+        "name": "room",
+        "cue": "Scene_Room",
+        "at": [
+          2,
+          1,
+          2
+        ]
+      },
+      {
+        "name": "fan",
+        "cue": "Scene_Fan",
+        "at": [
+          0,
+          0.5,
+          1.0
+        ]
+      }
+    ],
+    "shots": [
+        {"name": "1 your other left", "seconds": 11, "lens": 35, "camera": [2.6, 1.1, 1.75], "cameraTo": [2.4, 1.0, 1.65], "look": [0.6, 0, 1.1], "ease": "soft", "fstop": 4, "focus": "you", "shake": 0.15,
+          "lines": [
+            {"at": 2.0, "for": 3.0, "who": "persona", "text": "Big switch on the left."},
+            {"at": 6.2, "for": 3.0, "who": "persona", "text": "No. Your other left."}
+          ],
+          "cues": [{"at": 3.4, "do": "hand"}, {"at": 5.0, "do": "sound", "sound": "Scene_Relay"}, {"at": 8.2, "do": "sound", "sound": "Scene_Relay"}, {"at": 9.6, "do": "handDown"}],
+          "tracks": {
+            "fade": [[0, 1], [1.0, 0]],
+            "light": [[0, 0.05], [8.2, 0.05], [8.3, 0.5]],
+            "white": [[0, 0.5]],
+            "sound:room": [[0, 1]],
+            "sound:fan": [[0, 0], [8.2, 0], [9.6, 0.7]]
+          }},
+        {"name": "2 all channels", "seconds": 14, "lens": 50, "camera": {"near": "face", "at": [-1.0, 0.75, -0.05]}, "cameraTo": {"near": "face", "at": [-0.9, 0.65, -0.05]}, "look": {"near": "face", "at": [0, 0, -0.05]}, "ease": "even", "fstop": 2.8, "focus": "face", "shake": 0.12,
+          "lines": [
+            {"at": 0.5, "for": 4.4, "who": "ship", "text": "This is the hospital ship Long Mercy, on all channels."},
+            {"at": 5.2, "for": 3.4, "who": "ship", "text": "She came down. Some of us didn't."},
+            {"at": 9.2, "for": 4.0, "who": "ship", "text": "If you knew her, say so."}
+          ]},
+        {"name": "3 a big nothing", "seconds": 13, "lens": 35, "camera": [1.0, 2.2, 1.55], "cameraTo": [1.1, 2.6, 1.6], "look": [0.9, 0, 1.25], "ease": "even", "fstop": 4, "focus": "you", "shake": 0.12,
+          "lines": [
+            {"at": 1.6, "for": 4.6, "who": "narrator", "text": "Nothing answers. It's a big nothing, and it goes on for a while."},
+            {"at": 7.2, "for": 4.4, "who": "persona", "text": "Give it a day. Guilty people take a while to find the microphone."}
+          ],
+          "tracks": {
+            "light": [[0, 0.5], [13, 0.35]],
+            "fade": [[0, 0], [11.6, 0], [12.9, 1]]
+          }}
+    ]
+  }
+]

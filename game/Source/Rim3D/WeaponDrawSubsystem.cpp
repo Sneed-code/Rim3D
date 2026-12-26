@@ -2,6 +2,7 @@
 
 #include "GameClock.h"
 
+#include "FilmSubsystem.h"
 #include "FreeHandSubsystem.h"
 
 #include "BodyCarrySubsystem.h"
@@ -1053,7 +1054,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
 	// Climbing (a wall's face, a ladder, a parkour climb or hang) puts it away too (sneed 2026-12-09: "when you climb you
 	// holster whatever you're holding").
-	const bool bClimbing = View.wallClimb || (View.climb > 0.0f && View.ladder) || View.onPole || View.hang.on || View.gliding.open > 0.0f ||
+	// So does a scene in which something else is in the hand.
+	const bool bClimbing = UFilmSubsystem::HandsFull(GetWorld(), View.id) || View.wallClimb || (View.climb > 0.0f && View.ladder) || View.onPole || View.hang.on || View.gliding.open > 0.0f ||
 		View.traverse.kind == colony::TraverseKind::Climb || View.traverse.kind == colony::TraverseKind::Mantle ||
 		View.traverse.kind == colony::TraverseKind::HangUp || View.traverse.kind == colony::TraverseKind::HangDown ||
 		View.traverse.kind == colony::TraverseKind::DownFace;

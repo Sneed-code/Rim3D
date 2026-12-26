@@ -203,6 +203,7 @@ struct ThingView {
     // stays where it fell. A full health report is `Sim::healthReport`.
     bool downed = false;
     bool dead = false;
+    bool questBody = false;    // a dead body the story wants something of: F at it takes that (docs/design/story.md)
     bool downedAwake = false;  // downed but conscious (not knocked out): Unreal lets it moan and beg
     // Dead bodies (docs/design/spoilage.md "Corpses"): rot-days so far, the rot stage, and the flies and
     // maggots to draw on it, 0 none to 1 a full swarm; `fliesFlying` is the share of the flies on the
@@ -1110,6 +1111,9 @@ struct QuestView {
     float siteX = 0.0f;
     float siteY = 0.0f;
     float siteRadius = 0.0f;
+    // A scene that waits for the player to begin it (QuestCommand "scene"): its Scenes def and what the button says.
+    std::string scene;
+    std::string sceneButton;
     // A quest that uses the world (docs/design/world-quests.md): `label` is its own title and `rewards` what it pays by now.
     bool errand = false;
     std::string text;    // the offer
@@ -1159,6 +1163,12 @@ struct KnownPlaceView {
 };
 
 // Something written the player has found: `name` is a StoryLogs defName (its label, sender, date and text are in the def).
+// Something of the story the player has for good (`name`: a QuestItems def): no thing, so nothing can happen to it.
+struct QuestItemView {
+    std::string name;
+    int64_t at = 0;
+};
+
 struct StoryLogView {
     std::string name;
     int64_t at = 0;
@@ -1911,6 +1921,7 @@ struct Snapshot {
     std::vector<StoryPlaceView> storyPlaces;
     std::vector<KnownPlaceView> knownPlaces;  // every map's, on the colony's snapshot
     std::vector<StoryLogView> storyLogs;   // in the order they were found
+    std::vector<QuestItemView> questItems; // in the order they were got
     PersonaView persona;
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
     std::vector<ClothMark> clothMarks;     // see ApparelView

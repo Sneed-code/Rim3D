@@ -207,6 +207,9 @@ public:
     bool chooseVisitTile(int index);
     // The same for the open water a ship floats over (ShipDeck.h): nobody can walk there, but one can be aboard.
     bool boardTile(int index);
+    // A place that comes up during the game (a village of the story, docs/design/story.md), last in the list so that nobody
+    // else's number changes. False when nobody can live there or somebody does already.
+    bool addSettlement(int tile, const std::string& faction, const std::string& name);
     int suggestStartTile(const StartCriteria& criteria) const;  // -1 if nothing matches
 
     WorldSite siteFor(int index) const;

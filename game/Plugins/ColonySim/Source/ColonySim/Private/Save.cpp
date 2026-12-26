@@ -657,6 +657,7 @@ struct SaveEntity {
     std::optional<ClusterPart> clusterPart;      // section "clusters": of a Remnant cluster
     std::optional<HouseGuest> houseGuest;        // section "travellers"
     std::optional<QuestPrey> questPrey;
+    std::optional<StoryChief> storyChief;        // the same: a chief the story is about
     std::optional<QuestGuest> questGuest;        // section "sites": somebody a quest is about
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
     std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
@@ -4366,6 +4367,23 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
             ar.list("happened", q.persona.happened, [&](std::string& what) { ar.text(nullptr, what); });
         });
     }
+    if (ar.sectionVersion() >= 7) {  // 7: the story's own things, and villages that come up
+        ar.list("items", q.items, [&](QuestItem& item) {
+            ar.text("name", item.name);
+            ar.value("at", item.at);
+        });
+        ar.list("villages", q.villages, [&](StoryVillage& v) {
+            ar.text("quest", v.quest);
+            ar.text("faction", v.faction);
+            ar.text("name", v.name);
+            ar.value("tile", v.tile);
+            ar.value("since", v.since);
+            ar.value("entered", v.entered);
+            ar.value("chiefDead", v.chiefDead);
+            ar.value("headTaken", v.headTaken);
+            ar.value("toldAway", v.toldAway);
+        });
+    }
 }
 
 // Remnant clusters (docs/design/mech-clusters.md): those on the map and what is still falling.
@@ -6030,7 +6048,7 @@ void saveSections(Ar& ar, SaveData& d) {
     if (Ar::kReading || !d.towns.empty()) {
         ar.section("towns", 1, [&] { ar.text("brain", d.towns); });
     }
-    ar.section("quests", 6, [&] { saveQuests(ar, d.quests); });
+    ar.section("quests", 7, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
             ar.text("def", i.def);
@@ -7250,6 +7268,12 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
+    ar.section("storyChiefs", 1, [&] {
+        saveParts(ar, "storyChief", e, &SaveEntity::storyChief, [&](StoryChief& c) {
+            ar.text("faction", c.faction);
+            ar.value("headTaken", c.headTaken);
+        });
+    });
     ar.section("travellers", 1, [&] {  // guests nobody orders about, and the animal one of them is after (Travellers.h)
         saveParts(ar, "houseGuest", e, &SaveEntity::houseGuest, [&](HouseGuest& g) { ar.value("quest", g.quest); });
         saveParts(ar, "questPrey", e, &SaveEntity::questPrey, [&](QuestPrey& p) {
@@ -7882,6 +7906,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
         out.questGuest = *guest;
+    }
+    if (const StoryChief* chief = reg.try_get<StoryChief>(e)) {
+        out.storyChief = *chief;
     }
     if (reg.all_of<CoreTaken>(e)) {
         out.coreTaken = SaveMark{};
@@ -8575,6 +8602,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.questGuest) {
         reg.emplace<QuestGuest>(entity, *e.questGuest);
+    }
+    if (e.storyChief) {
+        reg.emplace<StoryChief>(entity, *e.storyChief);
     }
     if (e.coreTaken) {
         reg.emplace<CoreTaken>(entity);
@@ -10390,6 +10420,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.sleeping_ = std::move(d.asleep);
     sim.freshPrint_ = d.freshPrint;
     sim.chases_ = std::move(d.chases);
+    for (const StoryVillage& v : sim.quests_->state().villages) {
+        sim.settleVillage(v);  // the world is made anew from its seed, without them
+    }
     sim.shuttleTrips_ = std::move(d.shuttleTrips);
     if (!sim.sites_->restore(std::move(d.sites), error)) {
         return false;

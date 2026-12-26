@@ -14,6 +14,10 @@ Code: `ColonySim/Film.h/.cpp` reads a scene and works out the picture for any mo
 
 A thing whose def has `"use": { "scene": "<name>" }` plays it when the player uses it (`SiteThingUsed`). The quest step is done
 at that moment, not at the end of the film. To look at one at any time, open the console and type `Scene.Play ShipCore`;
+The other way: a step of the story with the goal `Scene` ([story.md](story.md)), an event `StoryScene`. Such a scene is `"loose": true`: it
+belongs to no thing and plays where the player stands. The middle of the stage is then 1.5 m in front of her, on the side with the most room.
+`TheChip` is one (9 shots, 1 min 52 s: the head and what was in it); `TheRadio` (38 s) belongs to the radio in the wreck.
+
 `Scene.Seek 40` jumps to second 40, `Scene.Play` alone stops it. **Hold Space** to skip, Esc for the menu.
 
 ## Changing the shots
@@ -35,7 +39,7 @@ side with more room, **z** up. `{"near": "face"}` is a place too: `face` (hers),
 | `fstop`, `focus` | small number: soft background; what is sharp |
 | `shake`, `roll` | 0 is a stand, 1 a hand; tilt in degrees |
 | `lines` | `at` (second), `for` (seconds), `who` (a key of `speakers`), `text`; `voice` later names a sound |
-| `cues` | one thing at one moment: `kneel`, `stand`, `hand` (reaches out), `handDown`, `dust`, `sound`, `feel` |
+| `cues` | one thing at one moment: `kneel`, `stand`, `hand` (reaches out), `grip` (the fist is shut round something, there from the first picture), `handDown`, `dust`, `sound`, `feel` |
 | `tracks` | things that go up and down: lists of `[second, value]` |
 
 Feelings: neutral, happiness, anger, sadness, contempt, surprise, fear, disgust.
@@ -51,6 +55,10 @@ The camera is kept out of the walls and the scene's `solids` by itself, and smal
 
 `actor.parts`: each a mesh, a `pivot` it turns about and a `parent` that carries it. The meshes are modelled where they belong,
 so with every pose at 0 they fit together. While the scene plays they stand in for the thing itself, which is one still mesh.
+
+A part with `at` instead of a `pivot` is modelled about its own middle and stands there; `"held": true` hangs it from her right fist, wherever that
+is (place `hand` says where she holds it). Model such a thing with the point it is held at in the origin and a cord or wire through it, so nothing
+runs through the fingers: `tools/story/longnoon.py`. Her weapon is put away for as long as a loose scene plays.
 
 The thing may be another one afterwards: `use.becomes` names the def that takes its place 90 game seconds after the use (three
 seconds at normal speed; the game stands still while the scene runs, so nobody sees it happen). Its still mesh must look like the

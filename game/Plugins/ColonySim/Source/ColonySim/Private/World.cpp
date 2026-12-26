@@ -975,6 +975,19 @@ bool World::canVisit(int index) const {
     return !t.water && t.biome != kNoBiome && t.hilliness != Hilliness::Impassable;
 }
 
+bool World::addSettlement(int tile, const std::string& faction, const std::string& name) {
+    if (!canVisit(tile) || tiles_[static_cast<size_t>(tile)].settlement != kNoSettlement) {
+        return false;
+    }
+    WorldSettlement s;
+    s.tile = tile;
+    s.faction = faction;
+    s.name = name;
+    tiles_[static_cast<size_t>(tile)].settlement = static_cast<int32_t>(settlements_.size());
+    settlements_.push_back(std::move(s));
+    return true;
+}
+
 bool World::chooseVisitTile(int index) {
     if (!canVisit(index)) {
         return false;

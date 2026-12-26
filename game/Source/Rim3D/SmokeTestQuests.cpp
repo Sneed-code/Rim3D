@@ -371,6 +371,45 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 	};
 	Phases.Add(MoveTemp(SmallMap));
 
+	// 5b. Step by step through the story to the first call somebody has to take: the window offers to take it, and what was won is among
+	// the quest items.
+	FPhase Call;
+	Call.Name = TEXT("quests_call");
+	Call.WarmupSeconds = 1.5f;
+	Call.MeasureSeconds = 1.0f;
+	Call.Setup = [=, this]()
+	{
+		if (!Quests() || !SimOf())
+		{
+			return;
+		}
+		Quests()->SetOpen(true);
+		for (int32 I = 0; I < 80; ++I)
+		{
+			const colony::QuestView* Open = Quests()->GetChapter();
+			if (Open && Open->chapter == 4 && !Open->scene.empty())
+			{
+				return;
+			}
+			StoryCommand("advanceStep", "");
+			Bridge()->StepOnce();
+		}
+	};
+	Call.Verify = [=, this]()
+	{
+		const colony::QuestView* Open = Quests()->GetChapter();
+		if (!Open || Open->chapter != 4 || Open->scene.empty() || Quests()->GetStats().CallFrames == 0)
+		{
+			Fail(FString::Printf(TEXT("quests_call: chapter %d, a call %s, offered in %d frames"), Open ? Open->chapter : 0,
+				Open && !Open->scene.empty() ? TEXT("is waiting") : TEXT("is not waiting"), Quests()->GetStats().CallFrames));
+		}
+		if (Bridge()->GetCurrentSnapshot().questItems.empty())
+		{
+			Fail(TEXT("quests_call: the head is not among the quest items"));
+		}
+	};
+	Phases.Add(MoveTemp(Call));
+
 	// 6. A quest that uses the world (docs/design/world-quests.md), in a game with one: offered, taken, its place marked, and
 	// the choice that ends it answered by its button.
 	FPhase Errand;

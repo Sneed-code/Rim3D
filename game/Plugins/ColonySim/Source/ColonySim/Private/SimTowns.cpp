@@ -1314,6 +1314,9 @@ TownPlan townPlanFor(const World& world, const DefDatabase& defs, int settlement
         const int top = townTiers(defs, style) - 1;
         largest = first ? top : std::min(largest, top - 1);
     }
+    if (const Def* faction = defs.find("Factions", home.faction); faction != nullptr && faction->has("townTier")) {
+        largest = std::clamp(static_cast<int>(faction->integer("townTier", 0)), 0, townTiers(defs, style) - 1);  // always this size
+    }
     // Round the town on an island comes the rim, and the rock leans out under it.
     const int most = townInTheAir(defs, style) ? room * 4 / 5 : room;
     for (int tier = largest; tier >= 0; --tier) {
