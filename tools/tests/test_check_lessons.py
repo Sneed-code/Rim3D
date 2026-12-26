@@ -131,6 +131,9 @@ class CheckLessons(unittest.TestCase):
         self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
         self.write("game/Source/Rim3D/Wolf.cpp", body % ("Since", "Since"))
         self.assertNotIn("step-edge", [c for _p, _l, c in self.codes()])
+        eyes = "void AWolf::Draw(const FView& Now, const FView* %s)\n{\n\tif (!Now.looks.empty() && %s->looks.empty()) { Rear(); }\n}\n"
+        self.write("game/Source/Rim3D/Wolf.cpp", eyes % ("Before", "Before"))
+        self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
 
     def test_slow_physics(self):
         head = "[/Script/Engine.PhysicsSettings]\nbSubstepping=True\nMaxSubstepDeltaTime=0.016667\nMaxSubsteps=16\n"
