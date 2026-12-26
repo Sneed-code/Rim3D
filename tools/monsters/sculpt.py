@@ -320,8 +320,25 @@ def soft(places, P):
     return out
 
 
-def save(path, marks=(), blur=0.55, **more):
-    """Marching cubes over the field; `marks`: names of marks the skin's paint asks for."""
+def split(P, tris):
+    """Every triangle in four: room for detail finer than the field."""
+    e = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), 1)
+    key, back = np.unique(e[:, 0].astype(np.int64) * len(P) + e[:, 1], return_inverse=True)
+    mid = (P[key // len(P)] + P[key % len(P)]) / 2
+    m = back.reshape(3, -1).T + len(P)
+    a, b, c = tris.T
+    return np.concatenate([P, mid]), np.concatenate([np.stack(q, 1) for q in ((a, m[:, 0], m[:, 2]), (m[:, 0], b, m[:, 1]), (m[:, 2], m[:, 1], c), (m[:, 0], m[:, 1], m[:, 2]))])
+
+
+def normals(P, tris):
+    n = np.cross(P[tris[:, 1]] - P[tris[:, 0]], P[tris[:, 2]] - P[tris[:, 0]])
+    out = np.stack([np.bincount(tris.ravel(), np.repeat(n[:, i], 3), len(P)) for i in range(3)], 1)
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+
+
+def save(path, marks=(), blur=0.55, fine=None, splits=0, **more):
+    """Marching cubes over the field; `marks`: names of marks the skin's paint asks for. `fine(P, normals, marks)` gives how far each
+    point stands out or in (scales, folds) and more marks; `splits`: how often the mesh is made finer for that."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     from skimage.measure import marching_cubes
@@ -335,7 +352,18 @@ def save(path, marks=(), blur=0.55, **more):
     new = np.cumsum(keep) - 1
     tris = new[tris[keep[tris].all(1)]]
     P = P[keep]
+    for _ in range(splits):
+        P, tris = split(P, tris)
     out = {f"M_{k}": np.clip(soft(MARKS.get(k, []), P), 0, 1) for k in marks}
+    if fine:
+        N = normals(P, tris)
+        out_there = lambda q: ndimage.map_coordinates(f, ((q[::97] - LO) / STEP).T, order=1, mode="nearest")
+        flip = 1 if (out_there(P + N * STEP) - out_there(P - N * STEP)).sum() > 0 else -1
+        far, extra = fine(P, N * flip, {k[2:]: v for k, v in out.items()})
+        P = P + N * flip * far[:, None]
+        extra = {(k if k.startswith("HOLD_") else f"M_{k}"): v for k, v in extra.items()}
+        out.update(extra)
+        marks = [*marks, *(k[2:] for k in extra if k.startswith("M_") and k[2:] not in marks)]
     kinds = sorted({h[0] for h in HARD})
     done, left = {""}, list(BONES)                                                            # every bone after the one it hangs from
     BONES.clear()

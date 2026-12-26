@@ -55,7 +55,13 @@ def stood(p):
 
 def made(name, p, f, mat, marks=(), of=""):
     me = bpy.data.meshes.new(name)
-    me.from_pydata(p.tolist(), [], [[int(i) for i in q if i >= 0] for q in f])
+    f = np.asarray(f)
+    count = (f >= 0).sum(1)
+    me.vertices.add(len(p)), me.loops.add(int(count.sum())), me.polygons.add(len(f))
+    me.vertices.foreach_set("co", np.asarray(p, np.float32).ravel())
+    me.loops.foreach_set("vertex_index", f[f >= 0].astype(np.int32))
+    me.polygons.foreach_set("loop_start", np.r_[0, np.cumsum(count)[:-1]].astype(np.int32))
+    me.update(calc_edges=True)
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     for k in marks:
         me.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", G[of + k].astype(np.float32))
@@ -81,7 +87,7 @@ high = made("high", HP, G["F"], SKIN(), MARKS)
 thin = [i for i in range(len(NAME)) if SIZE[i].min() < 0.024]
 spots = np.concatenate([HEAD[thin] * (1 - t) + TAIL[thin] * t for t in np.linspace(0, 1, 5)])
 keep = np.clip(1.2 - cKDTree(spots).query(HP)[0] / 0.05, 0, 1) * 0.6 + 0.15
-for k in ("M_lips", "M_lip", "M_gum", "M_tongue", "M_fungus", "M_pane"):
+for k in ("M_lids", "M_lips", "M_lip", "M_gum", "M_tongue", "M_fungus", "M_pane"):
     if k in G:
         keep = np.maximum(keep, 0.15 + 0.35 * np.clip(G[k], 0, 1))
 less = high.vertex_groups.new(name="keep")
@@ -207,6 +213,14 @@ if STIFF:
         W[np.arange(len(lowP)), G["B"][near]] = 1
 else:
     W = weigh(lowP.astype(float), lowF)
+holds = [k for k in G if k.startswith("HOLD_")]              # what a bone has by where it lies, not by its own girth: a lid, a jaw (its shape says how much)
+if holds:
+    near = cKDTree(HP).query(lowP)[1]
+    much = np.stack([G[k][near] for k in holds], 1).astype(float)
+    much /= np.maximum(much.sum(1, keepdims=True), 1)
+    W = W / np.maximum(W.sum(1, keepdims=True), 1e-9) * (1 - much.sum(1, keepdims=True))
+    for q, k in enumerate(holds):
+        W[:, NAME.index(k[5:])] += much[:, q]
 KW = np.zeros((len(hardP), len(NAME)))
 tree = cKDTree(lowP)
 PARENT = G["parents"]
@@ -227,7 +241,7 @@ I0, V0 = four(W)
 I1, V1 = four(KW)
 np.savez_compressed(A.folder + "/Body.npz", names=NAME, parents=G["parents"], head=HEAD.astype(np.float32), tail=TAIL.astype(np.float32), size=SIZE.astype(np.float32), legs=G["legs"],
                     P=np.concatenate([lowP[sm], hardP[km]]), F=np.concatenate([sf, kf + len(sm)]), UV=np.concatenate([suv, kuv]).astype(np.float32), slot=np.r_[np.zeros(len(sf), np.int32), np.ones(len(kf), np.int32)],
-                    I=np.concatenate([I0[sm], I1[km]]), W=np.concatenate([V0[sm], V1[km]]), **{k: G[k] for k in G if k.endswith("_at")})
+                    I=np.concatenate([I0[sm], I1[km]]), W=np.concatenate([V0[sm], V1[km]]), **{k: G[k] for k in G if k.endswith("_at") or k.startswith("eye")})
 print(len(NAME), "bones,", len(sf), "+", len(kf), "triangles", flush=True)
 if A.no_bake:
     sys.exit()
