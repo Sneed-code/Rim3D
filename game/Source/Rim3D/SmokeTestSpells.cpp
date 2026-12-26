@@ -55,6 +55,7 @@ namespace
 		FVector2D ColdAt[2] = {FVector2D::ZeroVector, FVector2D::ZeroVector};
 		FVector LastHead[2] = {FVector::ZeroVector, FVector::ZeroVector};
 		bool bHaveHead[2] = {false, false};
+		float LastFrame = 0.0f;       // seconds of the frame before: a pose seen now was made with its length
 		float WorstJump = 0.0f;       // cm of a head in one frame, past what a running body does in that time
 		float WorstStiffDrift = 0.0f; // cm of a head while the body is shut in ice
 		bool bWasStiff[2] = {false, false};
@@ -337,7 +338,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			if (State->bHaveHead[Index])
 			{
 				const float Moved = static_cast<float>(FVector::Distance(Head, State->LastHead[Index]));
-				State->WorstJump = FMath::Max(State->WorstJump, Moved - 700.0f * GetWorld()->GetDeltaSeconds());
+				State->WorstJump = FMath::Max(State->WorstJump, Moved - 700.0f * FMath::Max(GetWorld()->GetDeltaSeconds(), State->LastFrame));
 				if (bNowStiff && State->bWasStiff[Index])
 				{
 					State->WorstStiffDrift = FMath::Max(State->WorstStiffDrift, Moved);
@@ -347,6 +348,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			State->bHaveHead[Index] = true;
 			State->bWasStiff[Index] = bNowStiff;
 		}
+		State->LastFrame = GetWorld()->GetDeltaSeconds();
 	};
 	const auto ColdBodies = [=, this](const TCHAR* Phase)
 	{

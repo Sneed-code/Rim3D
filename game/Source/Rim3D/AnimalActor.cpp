@@ -2450,9 +2450,15 @@ void ASimAnimalActor::DrawLamp(const colony::ThingView& Now, float GameDelta)
 		Lamp->SetSourceRadius(6.0f);
 		Lamp->SetCastShadows(false);  // it hangs inside its own skin, which would shut it in
 		Lamp->RegisterComponent();
-		for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+		// With a rig the clips' own body is hidden and its poseable copy is what one sees: the glow belongs on that skin.
+		UMeshComponent* Seen = Body;
+		if (Posed)
 		{
-			LampSkins.Add(Body->CreateDynamicMaterialInstance(Slot));
+			Seen = Posed;
+		}
+		for (int32 Slot = 0; Slot < Seen->GetNumMaterials(); ++Slot)
+		{
+			LampSkins.Add(Seen->CreateDynamicMaterialInstance(Slot));
 		}
 	}
 	const bool bOut = Now.dead || Now.downed || Now.grabStep > 0 || Now.pouncing || Now.meleePhase != colony::MeleePhase::Ready;
