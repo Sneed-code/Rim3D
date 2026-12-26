@@ -10,6 +10,7 @@ On top of 4h55sp (cone of cold; holds fireball, thunderbolt, telekinesis). sneed
   `LiveGasKernels.ush`, `LiveGasLook.ush`, `SpellArtCommandlet`, `SpellGuideShader.h`, `SpellGuideSubsystem`, `SpellGasSubsystem`, `SpellSubsystem`, `ProtagonistPawn` (`BlinkTo`), `KeyBindings`, `SoundCues/Cues.json`, `check_defs.py`.
   New: `ArcaneFxSubsystem`, `FrostShard.h`, `SpellStreak.ush`.
 - **Never compiled or seen in Unreal.** Look at first: how black the maw is from inside and out, by day and by night; the camera's glide after a blink; whether slowed time feels right; the ice material on the splinter.
+- 2026-12-26: all 3,520 unit tests and the 48 other tests pass in the cloud, check_defs, uecheck, shader check, 180 casting runs; sim halves of the four smoke phases on seeds 42, 7, 3 (mks6fz-tools/sim-halves/spells4.cpp).
 - To measure on the PC: GPU stat `LiveGas` with a maw open at 4K and the camera inside it.
 - Sounds are stand-in tones for all 17 new cues, for the sound trial with Astra.
 - On the PC: art steps `spell-art` and `mind-art` once. Smokes: `spells`, `mind`, `profile`, `feel`.
