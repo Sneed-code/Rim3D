@@ -558,6 +558,64 @@ void poseReach(FlightPose& pose, int thigh, const std::array<float, 2>& legs, Po
 
 }  // namespace
 
+namespace {
+
+// Where a way lies seen from a turned chest: radians up from straight ahead of it, and round to its left.
+struct PoseAim {
+    float up = 0.0f;
+    float left = 0.0f;
+};
+PoseAim poseAimFrom(const PoseTurn& chest, const PoseVec& at) {
+    const PoseVec d = chest.back().turn(at);
+    const float flat = std::sqrt(d.x * d.x + d.y * d.y);
+    return PoseAim{std::atan2(d.z, flat), std::atan2(d.x, -d.y) * poseEase(flat, 0.10f, 0.50f)};
+}
+
+constexpr float kPoseAimReach = 1.30f;  // radians off straight before the chest at which arms can still hold a weapon to the eye
+
+// The arms bring the weapon up before the eye, whichever way the body lies. The bones above them are made.
+void poseAimArms(const FlightPoseIn& in, float aim, FlightPose& out) {
+    const PoseTurn& chest = out.bone[static_cast<size_t>(PoseBone::Spine3)];
+    const PoseVec before = chest.turn(PoseVec{0.0f, -1.0f, 0.0f});
+    const PoseVec wants = poseUnit(in.aimAt);
+    const float off = std::acos(poseClamp(poseDot(before, wants), -1.0f, 1.0f));
+    out.aimWay = off > kPoseAimReach ? poseUnit(poseBlend(PoseTurn{}, poseSwing(before, wants), kPoseAimReach / off).turn(before)) : wants;
+    const PoseVec& way = out.aimWay;
+    // Up for the weapon is toward its head, or its back where its head is where it aims.
+    const PoseVec top = chest.turn(PoseVec{0.0f, 1.0f, 1.0f});
+    out.aimUp = poseUnit(top - way * poseDot(top, way));
+    const PoseVec& up = out.aimUp;
+    const PoseVec right = poseCross(way, up);
+    const auto shoulderAt = [&](size_t clavicle) {
+        return chest.turn(kPoseRig[clavicle].at - kPoseRig[3].at) + out.bone[clavicle].turn(kPoseRig[clavicle + 1].at - kPoseRig[clavicle].at);
+    };
+    const PoseVec left0 = shoulderAt(6);
+    const PoseVec right0 = shoulderAt(14);
+    const auto lay = [&](int side, const PoseVec& from, const PoseVec& wrist, const PoseVec& elbow, const PoseVec& palm, const PoseVec& fingers) {
+        std::array<PoseTurn, 3> arm;
+        armsReach(side, from, wrist, elbow, palm, fingers, arm[0], arm[1], arm[2]);
+        const size_t first = side == 0 ? 7 : 15;
+        for (size_t i = 0; i < 3; ++i) {
+            out.bone[first + i] = poseBlend(out.bone[first + i], arm[i], aim);
+        }
+    };
+    if (in.aims == FlightAimKind::Bow) {
+        lay(0, left0, left0 + way * 0.425f, right * -1.0f - up * 0.4f, right, way);
+        // The string drawn to the cheek, the elbow behind it.
+        lay(1, right0, right0 + way * 0.10f + up * 0.09f - right * 0.10f, right - way * 0.5f + up * 0.2f, right * -1.0f - way * 0.2f, way - right * 0.6f);
+        return;
+    }
+    if (in.aims == FlightAimKind::Pistol) {
+        lay(1, right0, right0 + way * 0.385f + up * 0.06f - right * 0.10f, right * 0.6f - up, right * -1.0f, way);
+        return;
+    }
+    const PoseVec grip = right0 + way * 0.215f - up * 0.045f - right * 0.035f;
+    lay(1, right0, grip, right * 0.7f - up, right * -1.0f, way + up * 0.25f);
+    lay(0, left0, grip + way * 0.17f + up * 0.02f, up * -1.0f - right * 0.3f, up, way + right * 0.35f);
+}
+
+}  // namespace
+
 void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     // How much of a strike it is now: the body comes round for it, the blow falls, the body goes back to flying.
     const bool feet = in.attack == FlightAttack::Talons || in.attack == FlightAttack::Grab;
@@ -605,6 +663,13 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         const float big = poseClamp(in.held.size * in.held.girth / std::max(0.2f, in.self.size) - 1.2f, 0.0f, 1.0f);
         lean += ((0.10f + 0.9f * in.from->room()) * (1.0f - big) - 0.45f * big) * poseEase(holds, 0.4f * kHoldTouch, 1.2f * kHoldTouch) * (1.0f - poseEase(holds, 0.8f * kHoldFlat, 1.2f * kHoldFlat)) * grounded;
     }
+    // Aiming, the whole body helps: the hips come up for a target ahead, the back bends and turns the chest to it, the head looks
+    // along the weapon, and the arms do the rest.
+    const float aim = poseClamp(in.aim, 0.0f, 1.0f) * (1.0f - strike) * (1.0f - hugs) * (1.0f - landing);
+    if (aim > 0.0f) {
+        const float ahead = std::atan2(in.aimAt.z, std::max(0.0f, -in.aimAt.y)) + lean;  // over where its chest looks
+        lean -= aim * poseClamp(0.6f * (ahead - 0.35f), 0.0f, 0.50f) * poseEase(-in.aimAt.y, -0.2f, 0.5f);
+    }
     lean = lean + 0.62f * crouch - 0.10f * thrust + 0.38f * swing.touch;
     const auto take = [&](const Take& t, PoseBone bone, float share) { return poseBlend(PoseTurn{}, t.at(poseAt(bone), in.blow), share * strike); };
     const Take& clip = blade ? *swing_ : *kick_;
@@ -629,6 +694,16 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             local[static_cast<size_t>(bone)] = poseY(outside / 3.0f + 0.12f * swing.knocked) * local[static_cast<size_t>(bone)] * poseZ(swing.twist / 3.0f) * poseX(swing.bow / 3.0f);
         }
     }
+    float aimTurn = 0.0f;  // radians the back has turned the chest to its left for its aim
+    if (aim > 0.0f) {
+        const PoseAim to = poseAimFrom(local[0] * local[1] * local[2] * local[3], in.aimAt);
+        // A long gun and a bow are held side on, the left shoulder ahead.
+        aimTurn = aim * poseClamp(0.55f * to.left - (in.aims == FlightAimKind::Pistol ? 0.0f : 0.30f), -0.75f, 0.60f);
+        const float bends = aim * poseClamp(0.75f * to.up, -0.30f, 0.60f);
+        for (size_t i = 1; i < 4; ++i) {
+            local[i] = local[i] * poseX(-bends / 3.0f) * poseZ(aimTurn / 3.0f);
+        }
+    }
     // It looks where it goes; before a blow, at whom it is for.
     const PoseTurn chest = local[0] * local[1] * local[2] * local[3];
     const PoseVec faced = poseY(-in.bank).back().turn(chest.turn(PoseVec{0.0f, -1.0f, 0.0f}));
@@ -638,6 +713,13 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     // The head keeps still while the shoulders turn and the hips tip under it.
     local[4] = poseZ(-0.45f * swing.twist) * poseY(-0.4f * swing.tilt) * poseX(nod * 0.45f);
     local[5] = poseZ(-0.45f * swing.twist) * poseY(-0.4f * swing.tilt) * poseX(nod * 0.55f);
+
+    if (aim > 0.0f) {
+        const PoseAim eyes = poseAimFrom(chest, in.aimAt);
+        const PoseTurn half = poseZ(0.5f * poseClamp(eyes.left, -1.25f, 1.25f)) * poseX(-0.5f * poseClamp(eyes.up, -0.7f, 1.25f));
+        local[4] = poseBlend(local[4], half, aim);
+        local[5] = poseBlend(local[5], half, aim);
+    }
 
     // What the toes do: closed in flight, wide open before a blow, shut on whom it holds; the fluid flight has them by themselves
     // near the ground.
@@ -808,6 +890,10 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         out.bone[bone] = parent < 0 ? local[bone] : out.bone[static_cast<size_t>(parent)] * local[bone];
     }
 
+    if (aim > 0.0f) {
+        poseAimArms(in, aim, out);
+    }
+
     // ---- Where the hips are: over the ground while it stands on it, in reach of whom it strikes, else at their own height ----
     const float shins = swing.on ? in.shin : 1.0f;
     const std::array<float, 2> legs{2.0f * in.legs / (1.0f + shins), 2.0f * in.legs / (1.0f + shins) * shins};  // thigh and shin
@@ -931,7 +1017,9 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         const float lag = std::cos(2.0f * kPosePi * round - 0.55f) - wave;  // the hand comes after the arm
         // The wing over whom she strikes in passing is held up clear of their head (the weapon is in the right hand).
         const float clear = blade && side == 1 ? 0.95f * strike : 0.0f;
-        const float high = 0.10f + 0.22f * brake + 0.10f * crouch + clear + (swing.on ? 0.40f * crouch : 0.0f) + 0.35f * swing.touch;
+        // And the one on the side it aims to beats higher, over the barrel.
+        const float barrel = aim * 0.55f * poseEase(way * in.aimAt.x, 0.15f, 0.85f);
+        const float high = 0.10f + 0.22f * brake + 0.10f * crouch + clear + barrel + (swing.on ? 0.40f * crouch : 0.0f) + 0.35f * swing.touch;
         const float still = high + 0.45f * crouch + stroke * kSoftHigh;
         const float arm = high + stroke * (wave * 0.86f + 0.02f) + 0.45f * crouch;
         const std::array<float, 3> raised{arm * 0.72f, arm, arm + stroke * lag * 0.75f + 0.06f * open};
@@ -975,6 +1063,14 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         const float folded = (1.0f - poseEase(in.spread, 0.02f, swing.on ? poseMix(0.34f, 0.90f, grounded) : 0.34f)) * (1.0f - strike);
         WingPose& made = out.wing[static_cast<size_t>(side)];
         wingBones(folded > 0.0f ? wingMix(s, leather ? kLeatherFolded : kWingFolded, folded) : s, made);
+        if (aimTurn != 0.0f) {
+            // The wings stay square to the way it flies while the chest turns between them.
+            const PoseTurn square = poseZ(-0.8f * way * aimTurn);
+            for (size_t i = 0; i < kWingBones; ++i) {
+                made.at[i] = square.turn(made.at[i]);
+                made.turn[i] = square * made.turn[i];
+            }
+        }
         if (tailed > 0.0f && folded < 1.0f) {
             // The skin next to the body stays over the tail: its hind edge never dips to where the tail comes out.
             const PoseVec rib = back.turn(made.at[3 + kWingGuides] - made.at[3]);
@@ -1103,6 +1199,8 @@ void FlightFlow::follow(FlightPoseIn& in, float seconds) {
         slope_.at = trails_.at = in.slope;
         pitch_.at = in.pitch;
         spread_.at = in.spread;
+        aim_.at = poseClamp(in.aim, 0.0f, 1.0f);
+        aimAt_ = in.aimAt;
         for (size_t side = 0; side < 2; ++side) {
             tips_[side].at = 0.6f * in.slope + (side == 0 ? 0.5f : -0.5f) * in.bank;
         }
@@ -1150,6 +1248,16 @@ void FlightFlow::follow(FlightPoseIn& in, float seconds) {
         beat_ = 0.0f;
     }
 
+    // The weapon comes up and goes down in its own time, and the aim follows whom it is on a little behind.
+    aim_.toward(poseClamp(in.aim, 0.0f, 1.0f), 9.0f, 1.0f, seconds);
+    if (in.aim > 0.0f) {
+        const PoseVec nearer = aimAt_ + (in.aimAt - aimAt_) * (aim_.at < 0.05f ? 1.0f : 1.0f - std::exp(-12.0f * seconds));
+        const float long2 = poseDot(nearer, nearer);
+        aimAt_ = long2 > 0.01f ? nearer * (1.0f / std::sqrt(long2)) : in.aimAt;
+    }
+
+    in.aim = aim_.at > 0.002f ? poseClamp(aim_.at, 0.0f, 1.0f) : 0.0f;
+    in.aimAt = aimAt_;
     in.soft = true;
     in.beat = beat_;
     in.time = time_;
@@ -1557,6 +1665,9 @@ FlightPoseIn flightPoseIn(const ThingView& view) {
         in.attack = static_cast<FlightAttack>(fly.blow);
         in.blow = static_cast<float>(fly.sinceBlow) / 30.0f;
     }
+    if (fly.aims) {
+        flightPoseAim(in, static_cast<FlightAimKind>(fly.aimKind), fly.aimX, fly.aimY, fly.aimZ, fly.yaw);
+    }
     in.carries = fly.prey != kNoEntity && !fly.arms ? 1.0f : 0.0f;
     in.holds = fly.prey != kNoEntity && fly.arms ? std::max(0.001f, fly.held) : 0.0f;
     return in;
@@ -1587,6 +1698,19 @@ FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, fl
         out.blow = std::fabs(b.blow - a.blow) < 0.3f ? poseMix(a.blow, b.blow, t) : b.blow;
     }
     return out;
+}
+
+void flightPoseAim(FlightPoseIn& in, FlightAimKind kind, float dx, float dy, float dz, float yaw) {
+    const float far = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (far < 0.2f) {
+        in.aim = 0.0f;
+        return;
+    }
+    const float ahead = dx * std::cos(yaw) + dy * std::sin(yaw);
+    const float toRight = -dx * std::sin(yaw) + dy * std::cos(yaw);
+    in.aim = 1.0f;
+    in.aims = kind;
+    in.aimAt = PoseVec{-toRight / far, -ahead / far, dz / far};
 }
 
 void flightPoseGround(const Map& map, float x, float y, int level, float yaw, FlightPoseIn& in) {

@@ -34,6 +34,14 @@ last expression for one frame. `Pawns.CrowdSavings 0` switches 3 to 6 off, for c
 Looked at and small: strand hair (at most 6 people within 10 m), blood, grime, sounds, fires, the overseer's panels,
 animals. The sim's fighter AI and player buildings belong to other tasks.
 
+## 100 against 100 (2026-12-26)
+
+Three times the people of the measured battle, so without help about 90 ms a frame for bodies and clothes: some 10 fps. New rule
+`Pawns.BigCrowd` (100, 0 never): with that many people or more, whoever is past `Pawns.NearDistance` (40 m) is posed 8 times a second and
+left out of ray tracing; flyers in the air keep every frame, their wings sweep too far for steps. Near people look as ever. Gain not
+measured: only the PC can tell (row `far` against `new` below). Fix 1 (simpler far bodies and clothes) stays the largest one open.
+The sim's share is known from the cloud: see [big-battles.md](big-battles.md).
+
 ## The one PC run
 
 From a built checkout with the PC free (about 20 minutes, offscreen, no windows):
@@ -48,7 +56,7 @@ It plays the same battle (seed 4242, 1 minute, 2560 x 1440) nine times and write
 |---|---|
 | old and new | what 3 to 6 gave (columns PawnLooks, PawnGarments, LiveFace, Weapons, and fps) |
 | new and new again | how much two equal runs differ: smaller gains than this are not proven |
-| new and far | what the tick box gives (fix 2); look at its screenshot too |
+| new and far | what the big crowd rule gives; look at its screenshot too |
 | new and mannequins | everything MakeHuman bodies and clothes cost |
 | new, no bodies, no shadows | whether fix 1 is worth making, and for which part |
 | new, no bends, no faces | what bend shapes and moving faces cost |

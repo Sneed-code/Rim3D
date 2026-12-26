@@ -753,11 +753,13 @@ public:
 	float ToesForwardCm = 0.0f;
 	float ClawBehindCm = 1.0f;
 	/** Flying on its own wings (FPawnFlightNode): how much of the body the flight pose has, 0 none .. 1 all of it. */
-	void SetFlight(float Weight, const colony::FlightPose& Pose)
+	void SetFlight(float Weight, const colony::FlightPose& Pose, float Aim = 0.0f)
 	{
 		FlightWeight = Weight;
 		FlightPose = Pose;
+		FlightAim = Aim;
 	}
+	float FlightAim = 0.0f;  // ...and how far its hands are on a weapon it aims meanwhile
 	float FlightWeight = 0.0f;
 	colony::FlightPose FlightPose;
 	/** Astride a seat (FMakeHumanSeatNode), all in world space: the saddle's top, the foot pads, the hand grips and the

@@ -6,12 +6,15 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/FlightPose.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Hold.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 
@@ -271,7 +274,15 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
     const bool may = (target->level == 0 || target->level == f.goal.level) && now() >= flight.readyAt && now() >= f.reactUntil && !panicked(pawn, f) &&
                      flight.stamina > flight_->rules().tired * 1.4f && flight_->hunters(target->pawn) < flight_->rules().preyMost;
     if (!may || (range > 0.0f && flyFightRoll(pawn, flight.attacks, 0xB0ULL) < 0.7f && target->able)) {
-        flight_->circle(pawn, target->x, target->y, height, radius);
+        const Shooter* shooter = things_.registry().try_get<Shooter>(pawn);
+        if (range > 0.0f && shooter != nullptr && (shooter->phase == ShotPhase::Aiming || shooter->phase == ShotPhase::Firing)) {
+            // On its run with the weapon up: past them on the side it is already going, so that they stay before its chest.
+            const float across = -dx * std::sin(flight.yaw) + dy * std::cos(flight.yaw);
+            const float side = (across > 0.0f ? 1.0f : -1.0f) * radius * 0.4f / std::max(1.0f, d);
+            flight_->flyTo(pawn, target->x + dy * side + dx * 0.5f, target->y - dx * side + dy * 0.5f, height * 0.9f);
+        } else {
+            flyAbout(pawn, flight, spec, target->x, target->y);
+        }
         return;
     }
     // Which attack: drawn anew after each one, and again when a run comes to nothing.
@@ -301,7 +312,7 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
         // A person's feet are no weapon: the blade again, or the last stones, or down to fight on foot.
         if (!armed && (flight.stones <= 0 || !target->able)) {
             if (range > 0.0f || !flyRest(pawn)) {
-                flight_->circle(pawn, target->x, target->y, height, radius);
+                flyAbout(pawn, flight, spec, target->x, target->y);
             }
             return;
         }
@@ -325,6 +336,10 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
         }
         return;
     }
+    // One on its feet is taken from where it isn't looking, when there is time for that.
+    if (target->able && !target->turret && flyRound(pawn, f, flight, *target, height)) {
+        return;
+    }
     if (off <= kFlyFightLine && (flight_->dive(pawn, target->pawn, attack) || (attack == FlightAttack::Grab && flight_->dive(pawn, target->pawn, FlightAttack::Talons)))) {
         combat_.cancelAim(pawn);
         return;
@@ -337,20 +352,139 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
     flight_->flyTo(pawn, target->x, target->y, height);
 }
 
+// About somebody as crows are about a hawk: never an even ring, but from one place round or over them to the next, higher and lower,
+// each flyer in its own time. The places come from the clock and who it is, so nothing has to be remembered.
+void FighterSystem::flyAbout(Entity pawn, const Flight& flight, const FlightSpec& spec, float x, float y) {
+    const FlightRules& r = flight_->rules();
+    const int64_t shift = static_cast<int64_t>(flyFightRoll(pawn, 0U, 0xC1ULL) * static_cast<float>(r.crowSteps));
+    const uint32_t leg = static_cast<uint32_t>((now() + shift) / r.crowSteps);
+    const float bearing = 6.2831853f * flyFightRoll(pawn, leg, 0xC2ULL);
+    const float out = spec.circleRadius * (r.crowNear + (r.crowFar - r.crowNear) * flyFightRoll(pawn, leg, 0xC3ULL));
+    const float up = spec.cruiseHeight * (r.crowLow + (r.crowHigh - r.crowLow) * flyFightRoll(pawn, leg, 0xC4ULL));
+    float toX = std::clamp(x + out * std::cos(bearing), 4.0f, static_cast<float>(map_.width()) - 4.0f);
+    float toY = std::clamp(y + out * std::sin(bearing), 4.0f, static_cast<float>(map_.height()) - 4.0f);
+    const Position& pos = things_.registry().get<Position>(pawn);
+    if (flyFightDist(pos.x, pos.y, toX, toY) < 6.0f) {
+        toX = pos.x + 20.0f * std::cos(flight.yaw);  // there already: straight on until the next
+        toY = pos.y + 20.0f * std::sin(flight.yaw);
+    }
+    flight_->flyTo(pawn, toX, toY, up, spec.glideSpeed * (0.9f + 0.3f * flyFightRoll(pawn, leg, 0xC5ULL)));
+}
+
+// On its way round to their side or their back before it dives (flight.md "Round behind them"). False when it is where it wants to
+// come from, wants to come as it is, or has tried for long enough.
+bool FighterSystem::flyRound(Entity pawn, const Fighter& f, const Flight& flight, const PawnInfo& target, float height) {
+    const FlightRules& r = flight_->rules();
+    const float roll = flyFightRoll(pawn, flight.attacks, 0xD1ULL);
+    const float need = roll < r.behindShare ? r.behindFrom : (roll < r.behindShare + r.flankShare ? r.flankFrom : 0.0f);
+    const Posture* them = things_.registry().try_get<Posture>(target.pawn);
+    if (need <= 0.0f || them == nullptr || now() - flight.readyAt >= r.roundSteps) {
+        return false;
+    }
+    const Position& pos = things_.registry().get<Position>(pawn);
+    const float d = flyFightDist(pos.x, pos.y, target.x, target.y);
+    const float looks = std::atan2(them->facingY, them->facingX);
+    const float here = std::atan2(pos.y - target.y, pos.x - target.x);
+    const float run = std::max(16.0f, flight.lift * r.runOut);
+    if (flyFightAngle(looks, pos.x - target.x, pos.y - target.y) >= need && d >= flight.lift * 1.15f) {
+        return false;
+    }
+    // The way in: out of their sight, over as few of their friends as may be, and not far round.
+    float bestScore = -1.0e9f;
+    float bestTurn = 0.0f;
+    for (int i = -8; i <= 8; ++i) {
+        const float turn = 0.3926991f * static_cast<float>(i);
+        const float a = here + turn;
+        const float cx = std::cos(a);
+        const float cy = std::sin(a);
+        const float ex = target.x + run * cx;
+        const float ey = target.y + run * cy;
+        if (flyFightAngle(looks, cx, cy) < need + 0.15f || ex < 4.0f || ey < 4.0f || ex > static_cast<float>(map_.width()) - 4.0f ||
+            ey > static_cast<float>(map_.height()) - 4.0f) {
+            continue;
+        }
+        float under = 0.0f;
+        for (const KnownEnemy& k : f.known) {
+            under += k.pawn != target.pawn && flyFightDist(k.x, k.y, target.x + 0.5f * run * cx, target.y + 0.5f * run * cy) < 0.5f * run ? 1.0f : 0.0f;
+        }
+        const float score = -std::fabs(turn) - 0.25f * std::min(under, 6.0f);
+        if (score > bestScore) {
+            bestScore = score;
+            bestTurn = turn;
+        }
+    }
+    if (bestScore <= -1.0e9f) {
+        return false;
+    }
+    // Round them at its run's length, a part of the way at a time, so that it never crosses before their eyes.
+    const float next = here + std::clamp(bestTurn, -0.9f, 0.9f);
+    flight_->flyTo(pawn, target.x + run * 1.1f * std::cos(next), target.y + run * 1.1f * std::sin(next), height);
+    return true;
+}
+
+// Whom a flyer has its gun or bow up for now, for whoever draws it: it takes aim as soon as they come within its arms' reach and
+// its weapon's, and holds it until they are behind it, not only for the moment of a shot.
+FighterSystem::FlyAim FighterSystem::flyAim(Entity pawn) const {
+    FlyAim aim;
+    const Flight* wing = flight_->of(pawn);
+    const entt::registry& reg = things_.registry();
+    const Fighter* f = reg.try_get<Fighter>(pawn);
+    const Shooter* shooter = reg.try_get<Shooter>(pawn);
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    const Position* pos = reg.try_get<Position>(pawn);
+    const float range = weaponRange(pawn);
+    if (wing == nullptr || wing->phase == FlightPhase::Ground || wing->phase == FlightPhase::Dive || wing->phase == FlightPhase::Land || wing->prey != kNoEntity ||
+        range <= 0.0f || f == nullptr || gear == nullptr || pos == nullptr || !reg.valid(gear->weapon) || f->mode == FightMode::Flee) {
+        return aim;
+    }
+    const bool shoots = shooter != nullptr && (shooter->phase == ShotPhase::Aiming || shooter->phase == ShotPhase::Firing);
+    const Entity target = shoots && shooter->target != kNoEntity ? shooter->target : f->target;
+    if ((shooter != nullptr && shooter->phase == ShotPhase::Reloading) || !reg.valid(target) || !things_.spawned(target)) {
+        return aim;
+    }
+    const Position* them = reg.try_get<Position>(target);
+    if (them == nullptr) {
+        return aim;
+    }
+    const float dx = them->x - pos->x;
+    const float dy = them->y - pos->y;
+    if (flyFightDist(0.0f, 0.0f, dx, dy) > range || flyFightAngle(wing->yaw, dx, dy) > flight_->rules().fireArc + (shoots ? 0.35f : 0.0f)) {
+        return aim;
+    }
+    WeaponHold hold;
+    if (!holdFor(defs_, reg.get<Thing>(gear->weapon).def, hold) || (hold.grip != HoldGrip::Bow && hold.grip != HoldGrip::Gun)) {
+        return aim;  // a spear to throw is thrown by its own clip
+    }
+    aim.on = true;
+    aim.kind = hold.grip == HoldGrip::Bow ? FlightAimKind::Bow : (hold.hands == 1 ? FlightAimKind::Pistol : FlightAimKind::Long);
+    aim.x = dx;
+    aim.y = dy;
+    aim.z = map_.heightAt(them->x, them->y, them->level) + rideLift(reg, target) - wing->z;  // from chest to chest
+    return aim;
+}
+
 // A bow on the wing: it draws while it circles and looses when nothing is in the way.
 void FighterSystem::flyShoot(Entity pawn, Fighter& f, const PawnInfo& target) {
     entt::registry& reg = things_.registry();
     const Shooter* shooter = reg.try_get<Shooter>(pawn);
     const ShotPhase phase = shooter != nullptr ? shooter->phase : ShotPhase::Ready;
+    const Flight* wing = flight_->of(pawn);
+    const Position& pos = reg.get<Position>(pawn);
+    const float off = wing != nullptr ? flyFightAngle(wing->yaw, target.x - pos.x, target.y - pos.y) : 0.0f;
+    if (phase == ShotPhase::Aiming && off > flight_->rules().fireArc + 0.35f) {
+        combat_.cancelAim(pawn);  // past them: its arms don't reach round behind its own wings
+        return;
+    }
+    if (off > flight_->rules().fireArc) {
+        return;
+    }
     if (phase != ShotPhase::Ready || !(target.able || f.forcedTarget == target.pawn) || panicked(pawn, f) || combat_.switching(pawn) || now() < f.reactUntil) {
         return;
     }
-    const Position& pos = reg.get<Position>(pawn);
     if (flyFightDist(pos.x, pos.y, target.x, target.y) > weaponRange(pawn)) {
         return;
     }
     ++sightChecks_;
-    const Flight* wing = flight_->of(pawn);
     const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing, wing != nullptr ? wing->lift : 0.0f};
     const Viewpoint them{target.x, target.y, target.level, target.able ? Stance::Standing : target.stance, target.lift};
     if (!map_.cover().lineOfSight(eye, them) || friendInLine(pawn, pos.x, pos.y, pos.level, Stance::Standing, target)) {

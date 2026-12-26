@@ -1699,6 +1699,10 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		AimWant = FMath::Max(Body->GetAimBlend(), View.refillLeft > 0 || bJustShot ? 1.0f : 0.0f);
 		AimPitch = Body->GetPitch();
 	}
+	else if (bGun && View.flying.on)
+	{
+		AimWant = View.flying.aims ? 1.0f : 0.0f;  // which way: the flight's own aim (FlightFrame)
+	}
 	else if (bGun && View.fightTarget != colony::kNoEntity)
 	{
 		AimWant = 1.0f;
@@ -1803,6 +1807,10 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 			bCrosshair = Fight->ComputeAimPoint(CrosshairPoint) && FVector::DistSquared(CrosshairPoint, Head) > FMath::Square(60.0);
 		}
 	}
+	// On the wing the whole body lies some way or other, and its aim is the flight pose's (docs/design/flight.md, "Aiming on the wing").
+	FQuat FlightFrame = FQuat::Identity;
+	const bool bFlightAim = bGun && !bCrosshair && Actor.GetFlightAim(FlightFrame) > 0.0f;
+	const FVector HeadUp = bFlightAim ? FlightFrame.GetAxisZ() : Actor.GetActorUpVector();
 	const auto AimAt = [&](const FVector& From)
 	{
 		FVector Dir = (CrosshairPoint - From).GetSafeNormal();
@@ -1855,6 +1863,10 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 			Frame = AimAt(AnchorAt);
 			const FTransform First = HoldDraw::PlaceInAnchor(P, Points, Size, BodyPlace) * FTransform(Frame, AnchorAt);
 			Frame = AimAt(First.TransformPosition(Points.Sight * Size));
+		}
+		if (bFlightAim && &P == Aim)
+		{
+			Frame = FlightFrame;
 		}
 		return HoldDraw::PlaceInAnchor(P, Points, Size, BodyPlace) * FTransform(Frame, AnchorAt);
 	};
@@ -1947,7 +1959,7 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		// aim line doesn't change), at most 12 cm; the hands follow. The skull is small (7.5 cm round its centre): the
 		// cheek rests on the stock, so an 11.5 cm skull slid every aimed rifle 28 cm forward, out of the hands (PC, #437).
 		const float BodyScale = Actor.GetBodyScale();
-		const FVector Skull = Head + Actor.GetActorUpVector() * (9.0 * BodyScale);
+		const FVector Skull = Head + HeadUp * (9.0 * BodyScale);
 		const double Clear = 7.5 * BodyScale;
 		const FVector Barrel = Weapon.GetRotation().GetAxisX();
 		const FVector Butt = Weapon.TransformPosition(Points.Stock * Size);

@@ -23,6 +23,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Snapshot.h"
 
+#include <array>
 #include <memory>
 
 namespace
@@ -503,11 +504,50 @@ void ASimPawnActor::PoseHarpyWings()
 		WingsAtRest.pose(Anim->Wings[0]);
 		Anim->Wings[1] = Anim->Wings[0];
 	}
+	if (WingsLimp.on())
+	{
+		std::array<colony::WingPose, 2> Both{Anim->Wings[0], Anim->Wings[1]};
+		WingsLimp.over(Both);
+		Anim->Wings[0] = Both[0];
+		Anim->Wings[1] = Both[1];
+	}
 	Anim->bLost[0] = (SeveredShown & colony::kSeveredLeftWing) != 0 && !bWingWhole;
 	Anim->bLost[1] = (SeveredShown & colony::kSeveredRightWing) != 0 && !bWingWhole;
 	HarpyWings->TickAnimation(0.0f, false);
 	HarpyWings->RefreshBoneTransforms();
 	HarpyWings->MarkRenderDynamicDataDirty();
+}
+
+bool ASimPawnActor::UpdateLimpWings(const colony::ThingView& Now, float DeltaTime)
+{
+	UHarpyWingAnimInstance* Anim = HarpyWings ? Cast<UHarpyWingAnimInstance>(HarpyWings->GetAnimInstance()) : nullptr;
+	const USkeletalMesh* BodyMesh = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	const int32 Bone = BodyMesh ? BodyMesh->GetRefSkeleton().FindBoneIndex(HarpyWingBone) : INDEX_NONE;
+	const bool bLimp = bRagdoll || ((Now.dead || Now.downed) && !Now.crawling && Now.posture != colony::PawnPosture::Lie);
+	if (!Anim || Bone == INDEX_NONE || !bLimp || Now.carriedBy != colony::kNoEntity)
+	{
+		WingsLimp.leave();
+		return WingsLimp.step(colony::WingLimp::Body(), DeltaTime);
+	}
+	// The map in the body frame's hand: y the other way round, as PawnFlightNode.cpp has it for the bones.
+	const auto At = [](const FVector& V) { return colony::PoseVec{static_cast<float>(V.X * 0.01), static_cast<float>(V.Y * -0.01), static_cast<float>(V.Z * 0.01)}; };
+	const FQuat Rest = FAnimationRuntime::GetComponentSpaceTransformRefPose(BodyMesh->GetRefSkeleton(), Bone).GetRotation();
+	const FQuat Back = (MakeHumanMesh->GetSocketTransform(HarpyWingBone).GetRotation() * Rest.Inverse()).GetNormalized();
+	const FVector Floor = bRagdoll ? RagdollGround : GetActorLocation();
+	const FVector Up = bRagdoll ? RagdollGroundNormal : FVector::UpVector;
+	// From the map's corner nearby, so that no centimetre gets lost far out.
+	const FVector Near(FMath::GridSnap(Floor.X, 100000.0), FMath::GridSnap(Floor.Y, 100000.0), 0.0);
+	colony::WingLimp::Body Limp;
+	Limp.back = colony::PoseTurn{static_cast<float>(-Back.X), static_cast<float>(Back.Y), static_cast<float>(-Back.Z), static_cast<float>(Back.W)};
+	Limp.root = {At(HarpyWings->GetSocketLocation(TEXT("wing_01_l")) - Near), At(HarpyWings->GetSocketLocation(TEXT("wing_01_r")) - Near)};
+	Limp.ground = At(Floor - Near);
+	Limp.up = colony::PoseVec{static_cast<float>(Up.X), static_cast<float>(-Up.Y), static_cast<float>(Up.Z)};
+	Limp.size = static_cast<float>(HarpyWings->GetComponentScale().Z);
+	if (!WingsLimp.on())
+	{
+		WingsLimp.start(Limp, {Anim->Wings[0], Anim->Wings[1]}, Harpy.bLeather ? colony::WingKind::Leather : colony::WingKind::Feather);
+	}
+	return WingsLimp.step(Limp, DeltaTime);
 }
 
 void ASimPawnActor::SetWingsHurt(float Left, float Right)
@@ -568,6 +608,20 @@ bool ASimPawnActor::GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const
 	OutMiddle = 0.5 * (Left + Right);
 	OutAcross = (Right - Left).GetSafeNormal(UE_SMALL_NUMBER, GetActorRightVector());
 	return true;
+}
+
+float ASimPawnActor::GetFlightAim(FQuat& OutFrame) const
+{
+	if (FlightBody <= 0.0f || FlightLast.aim <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const auto InWorld = [this](const colony::PoseVec& V)
+	{
+		return GetActorRotation().RotateVector(FVector(-V.y, -V.x, V.z));  // the pose: x to its left, y behind it
+	};
+	OutFrame = FRotationMatrix::MakeFromXZ(InWorld(FlightPose.aimWay), InWorld(FlightPose.aimUp)).ToQuat();
+	return FlightLast.aim * FMath::SmoothStep(0.0f, 1.0f, FlightBody);
 }
 
 colony::HoldBody ASimPawnActor::GetHoldBody() const
@@ -741,7 +795,7 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 			}
 			Anim->SetTailFlight(FMath::SmoothStep(0.0f, 1.0f, FlightBody), FlightTail);
 		}
-		Anim->SetFlight(FMath::SmoothStep(0.0f, 1.0f, FlightBody), FlightPose);
+		Anim->SetFlight(FMath::SmoothStep(0.0f, 1.0f, FlightBody), FlightPose, FlightLast.aim);
 	}
 	if (HarpyWings)
 	{

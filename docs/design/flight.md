@@ -70,7 +70,38 @@ A new kind of wing needs only `HarpyArtHurt` and one of these shapes in its own 
 | Grab | Only somebody down, stunned or with broken poise. It takes hold and stays over them for 1 s (`gripSteps`), then climbs and flies at half of what it could with them (`gripSlow`) until it has its height, or for 10 s. It lets go at 7 m or after 13 s, unless its people carry captives off (harpies.md). The one held can kick free; hurting the flyer makes it let go. Too heavy a target can't be lifted |
 | Stones | Dropped from above, led by the target's walk |
 
-`FighterFlight.cpp` picks among them, circles between dives, breaks off to rest when tired, and comes down to fight on foot under a roof.
+`FighterFlight.cpp` picks among them, moves about like a crow between dives, breaks off to rest when tired, and comes down to fight on foot under a roof.
+
+### Like crows
+
+sneed 2026-12-26: "fliers harpy etc also fly around like crows with ranged weapon and even melee try to flank their target going behind sometimes but
+it has ai". One rule for everything that flies and fights, now and later; numbers `crow...` in `FlightRules.json`.
+- `flyAbout`: never an even ring. Every 2 to 3 seconds it makes for another place round or over whom it fights: another side, near or far, high or
+  low, another pace. The places come from the clock and who it is (a hash, nothing remembered or saved), so no two flyers move alike.
+- With the weapon up it goes past them on the side it is already on, so that they stay before its chest.
+
+### Round behind them
+
+- Before a dive at somebody on their feet it draws from where: `behindShare` (45%) behind them, `flankShare` (35%) their side, the rest as it comes.
+  `flyRound` takes it round outside, by the shorter way with the fewest of their friends below, and only then it dives.
+  They turn to look: after `roundSteps` (10 s) it comes as it is.
+- Who is struck from behind dodges far less (`dodgeBehind`).
+
+### Aiming on the wing
+
+A gun or a bow is aimed whichever way it flies, to `fireArc` (100 degrees) either side of its heading; further back its own wings are in the way, so it doesn't fire
+there. `FighterSystem::flyAim` says at whom, from the moment they are in reach, not only for the shot; `ThingView::flying.aims` carries it out.
+`FlightPoser` does the rest over the flight as it was approved (aim 0 changes nothing): the hips hang a little steeper, the back bends and turns to them, the
+head looks along, both arms bring the weapon to the line (`poseAimArms`: long gun, pistol, bow), and the wing on that side beats higher so that no
+feather sweeps through the barrel. `FlightFlow` eases it up, across and down. In the game the hands and the weapon take that line (`GetFlightAim`).
+
+### Limp
+
+sneed 2026-12-26: "make sure when dead etc too they have weighted ragdoll physics etc and relaxed arms joints etc so its not rigid". Shot out of the air it is a
+thrown body in the sim and the weighed physics body of everybody else in the game. Its wings are no part of that body, and used to fold
+neatly shut. Now `WingLimp` (`RestPose.h`) has them for anybody down or dead: shoulder, elbow, wrist, the outermost and the innermost feather
+(or finger) hang by their own weight, trail in a fall, are flung about as the body rolls, and lie down on the ground there is, never through it
+or the back. They come to rest with the body and cost nothing after that. Getting up, the ordinary folded wings take over in 0.7 s.
 
 ### In its arms
 

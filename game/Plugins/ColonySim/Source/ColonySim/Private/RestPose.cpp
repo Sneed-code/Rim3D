@@ -407,6 +407,322 @@ bool WingRest::over(WingPose& wing) const {
     return true;
 }
 
+// ---- Limp wings
+
+namespace {
+
+constexpr float kLimpStep = 1.0f / 120.0f;
+constexpr float kLimpOff = 0.02f;            // the arm and the feathers have a thickness: this far off the ground and the back
+constexpr float kLimpEase = 0.25f;           // seconds out of the pose it was in
+constexpr float kLimpFastest = 24.0f;        // metres a second
+constexpr float kLimpTurns = 18.0f;          // and radians a second a joint turns
+constexpr float kLimpLeave = 0.7f;           // and into the next one
+constexpr float kLimpSleep = 0.5f;
+constexpr float kLimpLies = 3.0f;            // so long after its owner, at most, it still moves
+constexpr size_t kLimpInner = 1;             // the innermost guide that is carried by a point of its own, and the outermost
+constexpr size_t kLimpOuter = 7;
+constexpr std::array<float, 5> kLimpDrag{0.0f, 1.2f, 2.2f, 3.6f, 3.6f};  // of the air on arm and feathers, a second
+constexpr std::array<float, 5> kLimpLight{0.0f, 0.5f, 1.0f, 1.6f, 1.6f};  // how easily each point gives way to the next
+
+struct LimpReach {
+    float upper = 0.0f;
+    float fore = 0.0f;
+    std::array<float, 8> along{};    // where on the forearm each guide grows: 1 at the wrist
+    std::array<PoseVec, 8> off{};    // and how far off it, in the slack wing
+    std::array<PoseVec, 8> way{};
+    std::array<float, 8> inner{};    // its two halves' lengths
+    std::array<float, 8> outer{};
+};
+
+LimpReach limpReach(const WingPose& slack, WingKind kind) {
+    LimpReach r;
+    const PoseVec arm = slack.at[2] - slack.at[1];
+    r.upper = poseLen(slack.at[1] - slack.at[0]);
+    r.fore = poseLen(arm);
+    for (size_t g = 0; g < 8; ++g) {
+        const PoseVec root = slack.at[3 + g];
+        r.along[g] = poseClamp(poseDot(root - slack.at[1], arm) / std::max(1.0e-4f, poseDot(arm, arm)), 0.0f, 1.0f);
+        r.off[g] = root - (slack.at[1] + arm * r.along[g]);
+        r.inner[g] = poseLen(slack.at[11 + g] - root);
+        r.outer[g] = std::max(0.02f, FlightPoser::guideLength(static_cast<int>(g), kind) - r.inner[g]);
+        r.way[g] = poseUnit(slack.at[11 + g] - root);
+    }
+    return r;
+}
+
+// Between two lengths: both ends give way, each by its share.
+void limpBetween(PoseVec& a, PoseVec& b, float lightA, float lightB, float least, float most) {
+    const PoseVec d = b - a;
+    const float now = std::max(1.0e-5f, poseLen(d));
+    const float want = poseClamp(now, least, most);
+    const float all = lightA + lightB;
+    if (want == now || all <= 0.0f) {
+        return;
+    }
+    const PoseVec move = d * ((want - now) / (now * all));
+    a = a - move * lightA;
+    b = b + move * lightB;
+}
+
+// The turn whose y is `way` and whose z is as near `up` as can be.
+PoseTurn limpTurn(const PoseVec& way, const PoseVec& up) {
+    const PoseTurn swing = poseSwing(PoseVec{0.0f, 1.0f, 0.0f}, way);
+    const PoseVec x = swing.turn(PoseVec{1.0f, 0.0f, 0.0f});
+    const PoseVec z = swing.turn(PoseVec{0.0f, 0.0f, 1.0f});
+    return poseAbout(way, std::atan2(poseDot(up, x), poseDot(up, z))) * swing;
+}
+
+PoseVec limpMirror(const PoseVec& v, size_t side) { return side == 0 ? v : PoseVec{-v.x, v.y, v.z}; }
+
+}  // namespace
+
+void WingLimp::start(const Body& body, const std::array<WingPose, 2>& shown, WingKind kind) {
+    WingFold loose;
+    loose.arm.fill(-0.45f);
+    loose.guide.fill(-0.45f);
+    FlightPoser::foldedWing(loose, slack_, kind);
+    kind_ = kind;
+    from_ = shown;
+    last_ = body;
+    eased_ = 0.0f;
+    still_ = 0.0f;
+    left_ = 0.0f;
+    leaves_ = false;
+    lain_ = 0.0f;
+    shown_ = shown;
+    placed_ = false;
+    first_ = true;
+    on_ = true;
+    for (size_t side = 0; side < 2; ++side) {
+        const WingPose& w = shown[side];
+        const auto out = [&](const PoseVec& v) { return body.root[side] + body.back.turn(limpMirror(v, side)) * body.size; };
+        const auto end = [&](size_t g) { return w.at[11 + g] + w.turn[11 + g].turn(PoseVec{0.0f, std::max(0.02f, FlightPoser::guideLength(static_cast<int>(g), kind) - poseLen(slack_.at[11 + g] - slack_.at[3 + g])), 0.0f}); };
+        wing_[side].at = {body.root[side], out(w.at[1] - w.at[0]), out(w.at[2] - w.at[0]), out(end(kLimpOuter) - w.at[0]), out(end(kLimpInner) - w.at[0])};
+        wing_[side].was = wing_[side].at;
+    }
+}
+
+void WingLimp::hold(Wing& wing, size_t side, const PoseVec& root, const PoseTurn& back, const Body& body, bool ends) const {
+    const LimpReach reach = limpReach(slack_, kind_);
+    const float s = body.size;
+    std::array<PoseVec, kPoints>& p = wing.at;
+    p[0] = root;
+    const auto& l = kLimpLight;
+    limpBetween(p[0], p[1], 0.0f, 1.0f, reach.upper * s, reach.upper * s);
+    limpBetween(p[1], p[2], l[1], l[2], reach.fore * s, reach.fore * s);
+    limpBetween(p[0], p[2], 0.0f, 1.0f, 0.40f * (reach.upper + reach.fore) * s, 0.985f * (reach.upper + reach.fore) * s);
+    const float outer = (reach.inner[kLimpOuter] + reach.outer[kLimpOuter]) * s;
+    const float inner = (reach.inner[kLimpInner] + reach.outer[kLimpInner]) * s;
+    limpBetween(p[2], p[3], l[2], l[3], outer, outer);
+    limpBetween(p[1], p[3], l[1], l[3], 0.45f * (reach.fore * s + outer), 0.99f * (reach.fore * s + outer));
+    PoseVec grows = p[1] + (p[2] - p[1]) * reach.along[kLimpInner];
+    limpBetween(grows, p[4], 0.0f, 1.0f, inner, inner);
+    // The skin or the feathers between the two: they open so far and no further, and don't pass each other.
+    const PoseVec innerEnd = slack_.at[3 + kLimpInner] + reach.way[kLimpInner] * (inner / s);
+    const PoseVec outerEnd = slack_.at[3 + kLimpOuter] + reach.way[kLimpOuter] * (outer / s);
+    const float apart = poseLen(outerEnd - innerEnd) * s;
+    limpBetween(p[3], p[4], 1.0f, 1.0f, 0.55f * apart, 1.7f * apart);
+    limpBetween(p[1], p[4], l[1], l[4], 0.6f * poseLen(innerEnd - slack_.at[1]) * s, 1.25f * poseLen(innerEnd - slack_.at[1]) * s);
+    for (size_t i = 1; i < kPoints; ++i) {
+        // Not into its owner's back or chest, and the shoulder doesn't go round to the front.
+        PoseVec in = limpMirror(back.back().turn(p[i] - root), side) * (1.0f / s);
+        const bool high = in.z < 0.32f && in.z > -0.75f;
+        if (i == 1) {
+            in.x = std::max(in.x, 0.01f);
+            in.y = std::max(in.y, -0.06f);
+        }
+        if (high && in.x < 0.15f && in.y < kLimpOff && in.y > -0.30f) {
+            if (kLimpOff - in.y < 0.15f - in.x || in.x < 0.0f) {
+                in.y = kLimpOff;
+            } else {
+                in.x = 0.15f;
+            }
+        }
+        p[i] = root + back.turn(limpMirror(in, side)) * s;
+        const float under = kLimpOff - poseDot(p[i] - body.ground, body.up);
+        if (under > 0.0f) {
+            p[i] = p[i] + body.up * under;
+            if (ends) {
+                // It lies there: it no longer slides about, and doesn't bounce.
+                const PoseVec went = p[i] - wing.was[i];
+                const PoseVec aside = went - body.up * poseDot(went, body.up);
+                wing.was[i] = p[i] - aside * 0.72f;
+            }
+        }
+    }
+}
+
+bool WingLimp::step(const Body& body, float dt) {
+    if (!on_ || dt <= 0.0f) {
+        return false;
+    }
+    if (leaves_) {
+        left_ += dt / kLimpLeave;
+        on_ = leaves_ = left_ < 1.0f;
+        return true;
+    }
+    const float went = std::max(poseLen(body.root[0] - last_.root[0]), poseLen(body.root[1] - last_.root[1]));
+    lain_ = went < 0.05f * dt + 0.0005f ? lain_ + dt : 0.0f;
+    if (lain_ > 0.2f && eased_ >= 1.0f && (still_ > kLimpSleep || lain_ > kLimpLies)) {
+        return false;
+    }
+    if (went > 3.0f) {
+        // Put down somewhere else altogether: the wings go with it.
+        for (size_t side = 0; side < 2; ++side) {
+            for (size_t i = 0; i < kPoints; ++i) {
+                wing_[side].at[i] = wing_[side].at[i] + body.root[side] - last_.root[side];
+                wing_[side].was[i] = wing_[side].at[i];
+            }
+        }
+        last_ = body;
+    }
+    const float time = std::min(dt, 0.1f);
+    const int steps = std::max(1, static_cast<int>(std::ceil(time / kLimpStep)));
+    const float h = time / static_cast<float>(steps);
+    if (first_) {
+        // Already as fast as its owner.
+        for (size_t side = 0; side < 2; ++side) {
+            const PoseVec each = (body.root[side] - last_.root[side]) * (1.0f / static_cast<float>(steps));
+            for (size_t i = 0; i < kPoints; ++i) {
+                wing_[side].was[i] = wing_[side].at[i] - each;
+            }
+        }
+        first_ = false;
+    }
+    float fastest = 0.0f;
+    for (int n = 1; n <= steps; ++n) {
+        const float t = static_cast<float>(n) / static_cast<float>(steps);
+        const PoseTurn back = poseBlend(last_.back, body.back, t);
+        for (size_t side = 0; side < 2; ++side) {
+            Wing& w = wing_[side];
+            const PoseVec root = restMix(last_.root[side], body.root[side], t);
+            for (size_t i = 1; i < kPoints; ++i) {
+                PoseVec move = w.at[i] - w.was[i];
+                const float length = poseLen(move);
+                const float most = kLimpFastest * h;
+                move = move * (std::exp(-(kLimpDrag[i] + 5.0f * std::min(1.0f, lain_)) * h) * (length > most ? most / length : 1.0f));
+                w.was[i] = w.at[i];
+                w.at[i] = w.at[i] + move + PoseVec{0.0f, 0.0f, -9.81f * h * h};
+            }
+            for (int k = 0; k < 6; ++k) {
+                hold(w, side, root, back, body, k == 5);
+            }
+            for (size_t i = 1; i < kPoints; ++i) {
+                // Whatever pushes it, no part of a wing is anywhere at once; what is left over the next steps make good.
+                const PoseVec move = w.at[i] - w.was[i];
+                w.at[i] = w.was[i] + move * std::min(1.0f, kLimpFastest * h / std::max(1.0e-6f, poseLen(move)));
+            }
+            for (size_t i = 1; n == steps && i < kPoints; ++i) {
+                fastest = std::max(fastest, poseLen(w.at[i] - w.was[i]) / h);
+            }
+        }
+    }
+    last_ = body;
+    eased_ = std::min(1.0f, eased_ + time / kLimpEase);
+    still_ = fastest < 0.15f ? still_ + time : 0.0f;
+    solve(time);
+    return true;
+}
+
+void WingLimp::solve(float dt) {
+    const LimpReach reach = limpReach(slack_, kind_);
+    // Which side of the plane through the outermost and the innermost guide is its upper one.
+    const PoseVec flat = poseCross(reach.way[kLimpOuter], reach.way[kLimpInner]);
+    const float upper = poseDot(flat, slack_.turn[3 + kLimpOuter].turn(PoseVec{0.0f, 0.0f, 1.0f})) >= 0.0f ? 1.0f : -1.0f;
+    for (size_t side = 0; side < 2; ++side) {
+        // Seen from its root, and as if it were a left one.
+        const auto in = [&](const PoseVec& v) { return limpMirror(last_.back.back().turn(v), side); };
+        const float each = 1.0f / last_.size;
+        std::array<PoseVec, kPoints> p;
+        for (size_t i = 0; i < kPoints; ++i) {
+            p[i] = in(wing_[side].at[i] - last_.root[side]) * each + slack_.at[0];
+        }
+        const PoseVec up = in(last_.up);
+        const float ground = poseDot(in(last_.ground - last_.root[side]) * each + slack_.at[0], up) + 0.5f * kLimpOff;
+        WingPose w = slack_;
+        const PoseTurn upperArm = poseSwing(poseUnit(slack_.at[1] - slack_.at[0]), poseUnit(p[1] - p[0]));
+        const PoseTurn foreArm = poseSwing(upperArm.turn(poseUnit(slack_.at[2] - slack_.at[1])), poseUnit(p[2] - p[1])) * upperArm;
+        const PoseVec outer = poseUnit(p[3] - p[2]);
+        const PoseTurn hand = poseSwing(foreArm.turn(reach.way[kLimpOuter]), outer) * foreArm;
+        w.turn[0] = upperArm * slack_.turn[0];
+        w.turn[1] = foreArm * slack_.turn[1];
+        w.turn[2] = hand * slack_.turn[2];
+        const PoseVec inner = poseUnit(p[4] - (p[1] + (p[2] - p[1]) * reach.along[kLimpInner]));
+        const PoseVec cross = poseCross(outer, inner) * upper;
+        const PoseVec top = poseLen(cross) > 0.05f ? poseUnit(cross) : hand.turn(slack_.turn[3 + kLimpOuter].turn(PoseVec{0.0f, 0.0f, 1.0f}));
+        for (size_t g = 0; g < 8; ++g) {
+            PoseVec root = p[1] + (p[2] - p[1]) * reach.along[g] + poseBlend(foreArm, hand, reach.along[g] >= 0.97f ? 1.0f : 0.0f).turn(reach.off[g]);
+            root = root + up * std::max(0.0f, ground - poseDot(root, up));
+            // As far between the innermost and the outermost as it is in the slack wing.
+            const float whole = std::acos(poseClamp(poseDot(reach.way[kLimpInner], reach.way[kLimpOuter]), -1.0f, 1.0f));
+            const float mine = std::acos(poseClamp(poseDot(reach.way[g], reach.way[kLimpOuter]), -1.0f, 1.0f));
+            const PoseVec way = poseUnit(restMix(outer, inner, whole > 0.01f ? poseClamp(mine / whole, 0.0f, 1.15f) : 0.0f));
+            // Each half lies down on the ground by itself.
+            const auto lay = [&](const PoseVec& from, const PoseVec& along, float length) {
+                const float rise = poseClamp((ground - poseDot(from, up)) / std::max(0.01f, length), -1.0f, 0.98f);
+                if (poseDot(along, up) >= rise) {
+                    return along;
+                }
+                const PoseVec level = along - up * poseDot(along, up);
+                return poseUnit(poseLen(level) > 0.01f ? level : up * 0.01f + outer - up * poseDot(outer, up)) * std::sqrt(1.0f - rise * rise) + up * rise;
+            };
+            const PoseVec first = lay(root, way, reach.inner[g]);
+            const PoseVec second = lay(root + first * reach.inner[g], first, reach.outer[g]);
+            w.turn[3 + g] = limpTurn(first, top);
+            w.turn[11 + g] = limpTurn(second, top);
+        }
+        // A joint that folds over the other way takes its time for it, however suddenly the points say so.
+        WingPose& show = shown_[side];
+        for (size_t i = 0; i < kWingBones; ++i) {
+            const PoseTurn& a = show.turn[i];
+            const PoseTurn& b = w.turn[i];
+            const float same = std::min(1.0f, std::fabs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w));
+            const float angle = 2.0f * std::acos(same);
+            const float part = placed_ ? std::min(1.0f, kLimpTurns * dt / std::max(1.0e-4f, angle)) : 1.0f;
+            show.turn[i] = poseBlend(a, b, part);
+        }
+        const auto bone = [&](size_t i) { return show.turn[i] * slack_.turn[i].back(); };
+        show.at[0] = slack_.at[0];
+        show.at[1] = show.at[0] + bone(0).turn(slack_.at[1] - slack_.at[0]);
+        show.at[2] = show.at[1] + bone(1).turn(slack_.at[2] - slack_.at[1]);
+        for (size_t g = 0; g < 8; ++g) {
+            const PoseVec root = show.at[1] + (show.at[2] - show.at[1]) * reach.along[g] + bone(reach.along[g] >= 0.97f ? 2 : 1).turn(reach.off[g]);
+            show.at[3 + g] = root + up * std::max(0.0f, ground - poseDot(root, up));
+            show.at[11 + g] = show.at[3 + g] + show.turn[3 + g].turn(PoseVec{0.0f, reach.inner[g], 0.0f});
+        }
+    }
+    placed_ = true;
+}
+
+void WingLimp::pose(std::array<WingPose, 2>& out) const {
+    const float t = eased_ * eased_ * (3.0f - 2.0f * eased_);
+    for (size_t side = 0; side < 2; ++side) {
+        for (size_t i = 0; i < kWingBones; ++i) {
+            out[side].at[i] = restMix(from_[side].at[i], shown_[side].at[i], t);
+            out[side].turn[i] = poseBlend(from_[side].turn[i], shown_[side].turn[i], t);
+            out[side].drawn[i] = from_[side].drawn[i] * (1.0f - t);
+            out[side].thin[i] = from_[side].thin[i] * (1.0f - t);
+        }
+    }
+}
+
+void WingLimp::over(std::array<WingPose, 2>& wings) const {
+    if (!on_) {
+        return;
+    }
+    std::array<WingPose, 2> mine;
+    pose(mine);
+    const float t = 1.0f - left_ * left_ * (3.0f - 2.0f * left_);
+    for (size_t side = 0; side < 2; ++side) {
+        for (size_t i = 0; i < kWingBones; ++i) {
+            wings[side].at[i] = restMix(wings[side].at[i], mine[side].at[i], t);
+            wings[side].turn[i] = poseBlend(wings[side].turn[i], mine[side].turn[i], t);
+            wings[side].drawn[i] = poseMix(wings[side].drawn[i], mine[side].drawn[i], t);
+            wings[side].thin[i] = poseMix(wings[side].thin[i], mine[side].thin[i], t);
+        }
+    }
+}
+
 // ---- Tails
 
 void TailRest::start(uint32_t seed) {

@@ -37,6 +37,7 @@ class Rng;
 class FlightSystem;
 struct Flight;
 struct FlightSpec;
+enum class FlightAimKind : uint8_t;
 class StateHasher;
 class Things;
 class Weather;
@@ -321,6 +322,17 @@ struct FighterMachine {
 
 class COLONY_API FighterSystem {
 public:
+    // Whom a flyer has its gun or bow up for (docs/design/flight.md "Aiming on the wing"), for whoever draws it: where they are
+    // from it, metres. Not on: nobody it can aim at from here.
+    struct FlyAim {
+        bool on = false;
+        FlightAimKind kind{};
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+    };
+    FlyAim flyAim(Entity pawn) const;
+
     FighterSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, JobSystem& jobs,
                   Pathfinder& pathfinder, const DefDatabase& defs, const GameTime& time);
     ~FighterSystem();
@@ -594,6 +606,8 @@ private:
     // On its own wings (FighterFlight.cpp): a step of a flyer's fight; false for one that is on its feet and stays there.
     bool flyStep(Entity pawn, Fighter& f);
     void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
+    void flyAbout(Entity pawn, const Flight& flight, const FlightSpec& spec, float x, float y);
+    bool flyRound(Entity pawn, const Fighter& f, const Flight& flight, const PawnInfo& target, float height);
     bool flyRest(Entity pawn);
     bool flyArmed(Entity pawn, const FlightSpec& spec) const;
     void flyShoot(Entity pawn, Fighter& f, const PawnInfo& target);

@@ -173,6 +173,21 @@ struct FlightRules {
     float workBreath = 0.8f;      // of its breath: it sets out on no errand up a floating rock that takes more...
     float workTrip = 500.0f;      // ...or is further off, metres
     int preyMost = 2;             // flyers that go for the same one at once
+    // How it moves about whom it fights (flight.md "Like crows"): never an even ring, but from place to place round and over them.
+    int crowSteps = 80;           // about how long it makes for one place before it makes for the next
+    float crowNear = 0.3f;        // how far from them such a place is, in circle radii: from...
+    float crowFar = 1.25f;        // ...to
+    float crowLow = 0.55f;        // and how high, in cruising heights: from...
+    float crowHigh = 1.35f;       // ...to
+    float fireArc = 1.75f;        // radians to either side of its heading its arms and chest can bring a weapon round
+    // Where a dive comes from (flight.md "Round behind them"): the share of its attacks it wants to make from...
+    float behindShare = 0.45f;    // ...behind them
+    float flankShare = 0.35f;     // ...or their side; the rest come from wherever it is
+    float behindFrom = 2.1f;      // radians off the way they face at which behind them begins...
+    float flankFrom = 1.05f;      // ...and their side
+    float runOut = 1.7f;          // metres it draws out for its run, for each metre it is up
+    int roundSteps = 300;         // it gives up getting round them after this long and comes as it is
+    float dodgeBehind = 0.3f;     // of their chance to dodge, when it comes from behind them
     std::string stone;            // the Things def it drops stones as
 };
 
