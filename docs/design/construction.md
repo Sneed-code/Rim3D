@@ -246,6 +246,8 @@ wall from above or below... walls can always be built as long as there's one adj
   ordinary wall plan one level up, on open air right over the wall (`Construction::stackedWall`): it may go over a wall
   that is built or only planned, never over nothing, and no higher than the third storey (`kWallStoreys`).
 - **Bottom up.** A storey waits (`waitingForSupport`: no materials, no work) until the storey under it is finished.
+- **When the lowest part goes.** Storeys over a wall that is destroyed or taken down come down with it
+  (`Rooms::unsupportedStructures`, one storey after another). A door put in the lowest storey holds up the rest.
 - **Where the builder stands.** A storey is built from on top of a finished storey one level down: one **beside** it
   (4-way, with nothing built on its top) first, else the one **under** it. The builder walks to the foot of that wall
   column (`wallTopWorkCell`) and, while it works, is drawn standing up on that wall's top (`wallTopPerch`; the snapshot

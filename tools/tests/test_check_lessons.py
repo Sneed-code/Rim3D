@@ -128,6 +128,16 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/Wolf.cpp", body % ("Since", "Since"))
         self.assertNotIn("step-edge", [c for _p, _l, c in self.codes()])
 
+    def test_slow_physics(self):
+        head = "[/Script/Engine.PhysicsSettings]\nbSubstepping=True\nMaxSubstepDeltaTime=0.016667\nMaxSubsteps=16\n"
+        self.write("game/Source/Rim3D/PhysicsClock.h", "constexpr float MaxFrameSeconds = 0.1f;\n")
+        self.write("game/Config/DefaultEngine.ini", head + "\n[Other]\nMaxPhysicsDeltaTime=0.1\n")
+        self.assertEqual(self.codes(), [("PhysicsClock.h", 1, "slow-physics")])
+        self.write("game/Config/DefaultEngine.ini", head + "MaxPhysicsDeltaTime=0.100000\n\n[Other]\n")
+        self.assertEqual(self.codes(), [])
+        self.write("game/Config/DefaultEngine.ini", head.replace("=16", "=4") + "MaxPhysicsDeltaTime=0.1\n")
+        self.assertEqual(self.codes(), [("PhysicsClock.h", 1, "slow-physics")])
+
     def test_the_game_is_clean(self):
         self.assertEqual(check_lessons.Lessons().run(), [])
 
