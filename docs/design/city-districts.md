@@ -1,5 +1,7 @@
 # City districts: Thalassa, a vassal city of the Concord (sneed 2026-12-20, third version)
 
+Built (2026-12-25): all nine districts of layout A, from lists: [city-estates.md](city-estates.md).
+
 The world's big city is **Thalassa**: a sprawl-world city (RimWorld's urbworld) on a tropical coast, and one of the
 **Seven Shores**, the seven vassal cities that the **Concord** (our Empire) holds on this planet. It is a megacity in
 the Night City *kind* of layout: a dense tower core on the water, elevated highways looping round it and spoking out,

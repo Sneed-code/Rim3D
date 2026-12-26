@@ -58,6 +58,11 @@ namespace
 	 *  road (it is firm ground, docs/design/smooth-ground.md), the land's curve beside it. */
 	double RdGround(const colony::Map& Map, double X, double Y)
 	{
+		const colony::CellPos Cell{FMath::FloorToInt32(X), FMath::FloorToInt32(Y), 0};
+		if (Map.inBounds(Cell) && Map.onHighway(Cell) && Map.hasDeck(Cell))
+		{
+			return static_cast<double>(Map.deckHeight(Cell));  // a highway's paving runs on over its bridges (Highway.h)
+		}
 		return static_cast<double>(Map.landHeight(static_cast<float>(X), static_cast<float>(Y)));
 	}
 
@@ -128,6 +133,12 @@ namespace
 			if (!Map->inBounds(C))
 			{
 				return true;
+			}
+			if (Map->onHighway(C))
+			{
+				const colony::Terrain Ground = Map->terrain(C);
+				const bool bWater = Ground == colony::Terrain::Water || Ground == colony::Terrain::ShallowWater;
+				return Cells.Contains(Map->index(C)) || (bWater && !Map->hasDeck(C));  // a bridge blown away leaves a gap
 			}
 			return Cells.Contains(Map->index(C)) || Map->hasDeck(C);
 		}

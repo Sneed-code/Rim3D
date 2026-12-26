@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -17,11 +18,13 @@ namespace colony {
 
 enum class Hilliness : uint8_t { Flat, SmallHills, LargeHills, Mountainous, Impassable };
 enum class RiverSize : uint8_t { None, Creek, River, LargeRiver, HugeRiver };
-enum class RoadKind : uint8_t { None, Dirt, Stone, Asphalt };
+enum class RoadKind : uint8_t { None, Dirt, Stone, Asphalt, Highway };
+enum class PlaceKind : uint8_t { Camp, Village, Town, City };
 
 COLONY_API const char* hillinessName(Hilliness h);
 COLONY_API const char* riverSizeName(RiverSize r);
 COLONY_API const char* roadKindName(RoadKind r);
+COLONY_API const char* placeKindName(PlaceKind k);
 
 constexpr uint8_t kNoBiome = 255;
 constexpr int kNoSettlement = -1;
@@ -46,12 +49,29 @@ struct WorldSettlement {
     int tile = 0;
     std::string faction;  // Factions defName
     std::string name;
+    PlaceKind kind = PlaceKind::Town;  // how big it is; worlds made by rule have only towns and their city
 };
 
 struct WorldRoad {  // one road edge between two neighbouring tiles
     int tileA = 0;
     int tileB = 0;
     RoadKind kind = RoadKind::Dirt;
+    int route = -1;  // index into World::routes() of the named road it belongs to; -1: a road without a name
+};
+
+// A road with a name (docs/design/home-atlas.md): only the home world has them.
+struct WorldRoute {
+    std::string name;
+    RoadKind kind = RoadKind::Asphalt;
+};
+
+// A name on the map: a sea, a range, a country. Looks only.
+struct WorldLandmark {
+    std::string name;
+    std::string kind;    // Sea, Lake, Range, Pass, Land
+    float x = 0.0f;      // its middle, in tiles across (as WorldRailPoint)
+    float y = 0.0f;
+    float span = 4.0f;   // how many tiles across it is
 };
 
 struct WorldRail {  // one stretch of railway between two neighbouring tiles
@@ -124,7 +144,10 @@ public:
     static constexpr int kFirstCastPlanet = 2;  // WorldGen "Planet" with the first factions only
     // WorldGen "Homeworld": the one world every new game is on (docs/design/start-location.md). The same planet maths
     // with the continent, ranges, towns and start tile laid down in the def, and the def's own seed whatever `seed` says.
-    static constexpr int kHomeGenerator = 3;
+    static constexpr int kFirstHomeGenerator = 3;
+    // The same land with every place, road and railway stop set by hand (WorldGen "HomeAtlas", docs/design/home-atlas.md): what new
+    // games are on. Games saved on the first home world keep its towns by rule.
+    static constexpr int kHomeGenerator = 5;
     static constexpr int kPlanetGenerator = 4;  // WorldGen "Planet": plates, wind, running water (docs/design/world-map.md)
 
     // Empty world (no tiles) when the defs have no WorldGen def for the generator. width and height 0 take the def's.
@@ -153,6 +176,13 @@ public:
     const std::vector<std::string>& biomeNames() const { return biomes_; }
     const std::vector<WorldSettlement>& settlements() const { return settlements_; }
     const std::vector<WorldRoad>& roads() const { return roads_; }
+    const std::vector<WorldRoute>& routes() const { return routes_; }
+    const std::vector<WorldLandmark>& landmarks() const { return landmarks_; }
+    // A tile the home world keeps free for something that comes later in the story ("lizard village"); -1 if there is none.
+    int reservedTile(const std::string& what) const;
+    // Where the atlas puts the railway over the side between two tiles, below 0 where it leaves that to the rule.
+    float railSideAt(int a, int b) const;
+    bool isReserved(int index) const;
     // The railway (docs/design/railway.md): empty on worlds without a city, and on the older noise worlds.
     const std::vector<WorldRail>& rails() const { return rails_; }
     const std::vector<WorldRailStop>& railStops() const { return railStops_; }
@@ -197,6 +227,15 @@ private:
     std::vector<std::vector<int>> railLines_;
     int startTile_ = -1;
     int homeTile_ = -1;
+    std::vector<WorldRoute> routes_;
+    std::vector<WorldLandmark> landmarks_;
+    std::vector<std::pair<std::string, int>> reserved_;
+    struct RailSide {
+        int a = -1;
+        int b = -1;
+        float at = 0.5f;  // along the side they share, from its west or north end
+    };
+    std::vector<RailSide> railSides_;  // where the railway goes over it, set by hand
     int cityTile_ = -1;
     int maxStartHilliness_ = 2;
 

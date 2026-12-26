@@ -438,7 +438,7 @@ namespace
 		"int pickAt = (int)fmod(round(Style), max(Colours, 1.0));\n"
 		"float3 paints[10] = {Paint0.rgb, Paint1.rgb, Paint2.rgb, Paint3.rgb, Paint4.rgb, Paint5.rgb, Paint6.rgb, Paint7.rgb, Paint8.rgb, Paint9.rgb};\n"
 		"float3 c = scan * Tint.rgb * Vertex.rgb;\n"
-		"float chips = smoothstep(0.52, 0.62, Noise.Rough(p * 2.2));\n"
+		"float chips = smoothstep(Worn + 0.02, Worn + 0.12, Noise.Rough(p * 2.2));\n"
 		"c = lerp(c, lerp(paints[pickAt] * Vertex.rgb * (0.55 + 0.9 * dot(scan, 0.333)), c, chips), Painted);\n"
 		"c *= 0.86 + 0.28 * frac(Seed * 7.31);\n"
 		// Where the top layer is gone, the second scan shows.
@@ -564,6 +564,7 @@ namespace
 			Code.Vector(*FString::Printf(TEXT("Paint%d"), I), FLinearColor::White);
 		}
 		Code.Scalar(TEXT("Colours"), 1.0f);
+		Code.Scalar(TEXT("Worn"), 0.5f);  // how little of the paint is gone: 1 none
 		Code.Scalar(TEXT("Painted"), 0.0f);
 		Code.Scalar(TEXT("Tile"), 2.0f);
 		Code.Scalar(TEXT("Fine"), 1.0f);
@@ -1156,12 +1157,14 @@ namespace
 			Row.TryGetStringField(TEXT("second"), Second);
 			FLinearColor Tint = DistrictArtColourField(Row, TEXT("tint"), FLinearColor::White);
 			float Tile = DistrictArtNumberField(Row, TEXT("tile"), 1.0f);
+			float Dirt = 1.0f;  // of what the years leave on a wall; washed stone shows less
 			if (Kind == TEXT("plaster"))
 			{
 				const TArray<TSharedPtr<FJsonValue>>& Finish = Root.GetArrayField(TEXT("finishes"))[Row.GetIntegerField(TEXT("i"))]->AsArray();
 				Scan = Finish[0]->AsString();
 				Second = Finish[1]->AsString();
 				DistrictArtColour(Finish[2]->AsArray(), Tint);
+				Dirt = Finish.Num() > 3 ? static_cast<float>(Finish[3]->AsNumber()) : 1.0f;
 				Tile = 3.0f;
 			}
 			else if (Kind == TEXT("tower_shell"))
@@ -1205,13 +1208,13 @@ namespace
 			Set(TEXT("Fine"), DistrictArtNumberField(Row, TEXT("fine"), 1.0f));
 			Set(TEXT("RoughScale"), DistrictArtNumberField(Row, TEXT("rough"), 0.85f));
 			Set(TEXT("Metal"), DistrictArtNumberField(Row, TEXT("metal"), 0.0f));
-			Set(TEXT("Grime"), FMath::Min(DistrictArtNumberField(Row, TEXT("grime"), 0.5f), 1.0f));
+			Set(TEXT("Grime"), FMath::Min(DistrictArtNumberField(Row, TEXT("grime"), 0.5f), 1.0f) * Dirt);
 			const bool bOld = Kind == TEXT("stained_concrete") || Kind == TEXT("tower_shell");
 			const bool bWall = bOld || Kind == TEXT("plaster");
 			Paint(TEXT("UnderTint"), DistrictArtColourField(Row, TEXT("under"), FLinearColor(0.8f, 0.72f, 0.6f)));
-			Set(TEXT("Spall"), bWall ? 1.0f : DistrictArtNumberField(Row, TEXT("mix"), 0.0f));  // where the second scan shows in patches
-			Set(TEXT("Drips"), bOld ? 0.8f : (bWall ? 0.6f : 0.25f));
-			Set(TEXT("Rust"), bOld ? 0.8f : (bWall ? 0.4f : 0.0f));
+			Set(TEXT("Spall"), bWall ? Dirt : DistrictArtNumberField(Row, TEXT("mix"), 0.0f));  // where the second scan shows in patches
+			Set(TEXT("Drips"), bOld ? 0.8f : (bWall ? 0.6f * Dirt : 0.25f));
+			Set(TEXT("Rust"), bOld ? 0.8f : (bWall ? 0.4f * Dirt : 0.0f));
 			Set(TEXT("Moss"), Kind == TEXT("stained_concrete") ? 0.75f : 0.0f);
 			const bool bGround = Kind == TEXT("ground");
 			Set(TEXT("Wet"), bGround ? DistrictArtNumberField(Row, TEXT("wet"), 0.6f) : 0.0f);
@@ -1237,6 +1240,7 @@ namespace
 			}
 			Set(TEXT("Colours"), static_cast<float>(Count));
 			Set(TEXT("Painted"), 1.0f);
+			Set(TEXT("Worn"), DistrictArtNumberField(Row, TEXT("worn"), 0.5f));
 		}
 		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
 		Look.Failures += DistrictArtSave(Out) ? 0 : 1;

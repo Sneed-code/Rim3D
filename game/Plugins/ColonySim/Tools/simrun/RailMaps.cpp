@@ -4,6 +4,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Highway.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -61,7 +62,7 @@ bool draw(const colony::Sim& sim, const std::string& file) {
             if (const colony::DefId floor = sim.floors().at(c); floor.valid()) {
                 const std::string& name = sim.defs().get(floor).defName();
                 col = name == "RailBallast" ? RailRgb{112, 104, 98} : name == "RailPlatform" ? RailRgb{206, 202, 192}
-                      : name == "BrokenAsphalt" ? RailRgb{62, 60, 60} : name == "PackedDirt" ? RailRgb{150, 116, 78} : RailRgb{160, 152, 138};
+                      : name == "RoadAsphalt" ? RailRgb{46, 46, 50} : name == "BrokenAsphalt" ? RailRgb{62, 60, 60} : name == "PackedDirt" ? RailRgb{150, 116, 78} : RailRgb{160, 152, 138};
             } else if (sim.plants().isTree(c)) {
                 col = {58, 92, 48};
             }
@@ -133,6 +134,14 @@ int run(unsigned long long seed, const std::string& dir, bool check, std::shared
             }
         }
     }
+    // And along the highways from the start (Highway.h).
+    size_t highways = 0;
+    for (const colony::WorldRoad& r : world->roads()) {
+        if (r.kind == colony::RoadKind::Highway && highways < 14 && (highways % 2 == 0 || world->tile(r.tileA).settlement != colony::kNoSettlement) && r.tileA != world->cityTile() && seen.insert(r.tileA).second) {
+            tiles.push_back(r.tileA);
+        }
+        highways += r.kind == colony::RoadKind::Highway ? 1 : 0;
+    }
     // The traveller stands about in towns that may be at war with the colony.
     for (const colony::GodModeAction guard : {colony::GodModeAction::SafeOn, colony::GodModeAction::PeaceOn}) {
         colony::GodModeCommand on;
@@ -166,7 +175,21 @@ int run(unsigned long long seed, const std::string& dir, bool check, std::shared
                     world->tileY(tile), sim.placeName(tile).c_str(), there->map().width(), ms, rail != nullptr ? rail->routes.size() : 0,
                     rail != nullptr ? rail->townSize : 0, rail != nullptr ? rail->town.x : 0, rail != nullptr ? rail->town.y : 0,
                     rail != nullptr ? rail->bridges.size() : 0, there->trains() != nullptr && there->trains()->blocked() ? "BLOCKED" : "clear", static_cast<long long>(wait));
-        failures += rail == nullptr || (there->trains() != nullptr && there->trains()->blocked()) ? 1 : 0;
+        if (const colony::HighwayLayout* road = there->highway()) {
+            float steep = 0.0f;
+            float metres = 0.0f;
+            for (const colony::RailRoute& r : road->lines) {
+                for (size_t i = 1; i < r.z.size(); ++i) {
+                    steep = std::max(steep, std::fabs(r.z[i] - r.z[i - 1]) / colony::kRailStepM);
+                }
+                metres += r.length();
+            }
+            std::printf("  highway: %zu lines, %.0f m, steepest %.1f %%\n", road->lines.size(), static_cast<double>(metres), 100.0 * static_cast<double>(steep));
+        }
+        if (world->tile(tile).road == colony::RoadKind::Highway && tile != world->cityTile()) {
+            failures += there->highway() == nullptr ? 1 : 0;
+        }
+        failures += (rail == nullptr && world->tile(tile).rail) || (there->trains() != nullptr && there->trains()->blocked()) ? 1 : 0;
         for (int64_t i = 0; i < std::min<int64_t>(wait, 1500); ++i) {
             sim.step();
         }

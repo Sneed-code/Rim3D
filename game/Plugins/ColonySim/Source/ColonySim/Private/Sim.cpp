@@ -66,6 +66,7 @@
 #include "ColonySim/Roads.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Highway.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Squads.h"
 #include "ColonySim/Allies.h"
@@ -507,7 +508,28 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
                     ways.townSize = railway_->townSize;
                     ways.places = railRoadEnds(*railway_, RailRules::read(*defs_));
                 }
-                placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(simLandSeed(settings_, site_) ^ 0x726F6164ULL), ways);
+                std::array<RoadKind, 8> edges = site_->roadEdges;
+                if (highway_) {
+                    // The highway is laid by itself; the others come to it, and the town has its own road from it.
+                    std::replace(edges.begin(), edges.end(), RoadKind::Highway, RoadKind::None);
+                    if (highway_->town.x >= 0) {
+                        ways.town = highway_->town;
+                        ways.townSize = highway_->townSize;
+                        ways.places.push_back({highway_->joinX, highway_->joinY});
+                        ways.placeRoad = RoadKind::Asphalt;
+                    } else if (highway_->joinX >= 0.0f) {
+                        ways.town = CellPos{static_cast<int>(highway_->joinX), static_cast<int>(highway_->joinY), 0};
+                        ways.townSize = 0;
+                    }
+                }
+                placeMapRoads(map_, *things_, *plants_, *floors_, edges, splitMix64(simLandSeed(settings_, site_) ^ 0x726F6164ULL), ways);
+                if (highway_) {
+                    std::string why;
+                    layHighway(map_, *things_, *plants_, *floors_, *roads_, *highway_, why);
+                    if (!why.empty()) {
+                        setupErrors_.push_back(why);
+                    }
+                }
             }
             thick.erase(std::remove_if(thick.begin(), thick.end(), [this](int i) { return map_.roof(map_.cellAt(i)) == Roof::Thick; }), thick.end());
             roofCollapse_->noteOpened(thick);
@@ -569,6 +591,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
                          site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), LairRules::read(*defs_), site_, simSkyTown(settings, *defs_, world_.get()))),
       railway_(makeRailway()),
+      highway_(makeHighway()),
       terrainDress_(simTerrainDress(map_, *terrainRules_, *defs_, biome_)),
       pathfinder_(map_),
       dangerMaps_(map_),
@@ -622,10 +645,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
     }
     // The big city's tile, when its map was made as one (flat): the district's ground, before anything stands on it.
-    if (world_ && site_ && settings_.world.visit && settings_.flatMap && cityTile(*world_, *defs_) == site_->tile) {
+    const CityDistrictSpot spot = world_ && site_ && settings_.world.visit && settings_.flatMap ? cityDistrictAt(*world_, *defs_, site_->tile) : CityDistrictSpot{};
+    if (spot.any()) {
         city_ = std::make_unique<CityGround>();
         std::string why;
-        if (!stampCity(*defs_, map_, *city_, why)) {
+        if (!stampCity(*defs_, map_, *city_, why, spot.scene, &*site_)) {
             city_.reset();
             setupErrors_.push_back("city: " + why);
         } else if (city_->rail.any()) {

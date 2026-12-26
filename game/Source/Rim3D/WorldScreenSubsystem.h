@@ -5,6 +5,7 @@
 
 #include "ColonySim/Trains.h"
 #include "ColonySim/World.h"
+#include "ColonySim/WorldMapMarks.h"
 
 #include <optional>
 
@@ -36,7 +37,7 @@ struct FWorldScreenStats
  *   neighbours; only the picture is hexagonal). The map is painted once per world into a picture (BuildMapPicture):
  *   biome colours with their own texture (trees, dunes, ice), shaded relief from the tiles' heights (hills and
  *   mountains, snowy peaks where it is cold), seas by depth with shallows and foam along the coasts, and a fine hex
- *   grid. Rivers (smooth blue curves), roads (brown to black: dirt, stone, asphalt), settlements, the colony's tile, the
+ *   grid. Rivers (smooth blue curves), each people's land, roads by kind up to the orange highways, places by size, names, the colony's tile, the
  *   hovered and the picked hexagon are drawn over it every frame. Mouse wheel zooms (at the pointer), dragging moves.
  * - A click picks a tile; the panel gives its biome, hills, height, climate, river, road and settlement.
  * - "Start colony here" restarts the sim on this world with that start tile (the same scenario as the
@@ -118,6 +119,10 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTexture2D>> MapPictures;
 	FString MapPictureKey;
+	/** The lands, roads, places and names drawn over the picture, laid out by the sim once a world. */
+	const colony::WorldMapMarks& MapMarks(const colony::World& World, const USimSubsystem& Bridge);
+	TSharedPtr<colony::WorldMapMarks> MadeMarks;
+	FString MadeMarksKey;
 	/** The view: zoom (1 shows the whole map) and the map point at the middle of the view, in hexagon widths. */
 	float MapZoom = 1.0f;
 	FVector2D MapViewCentre = FVector2D(-1.0, -1.0);

@@ -78,6 +78,7 @@ struct OuterLandSettings {
     // ...and one square is level, for the big city's paving, with the land coming up to it over `rim` metres.
     struct Flat {
         double x = 0.0, y = 0.0, size = 0.0;  // no size: none
+        std::vector<std::array<double, 2>> also;  // corners of more squares, as big and as high (the city's other districts)
         float height = 0.0f;
         double rim = 160.0;
         // A harbour town lies low: land over the sea stands only `lowShare` of its height here, all of it `lowReach` metres out.

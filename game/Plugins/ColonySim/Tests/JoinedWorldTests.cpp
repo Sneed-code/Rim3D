@@ -677,7 +677,7 @@ TEST_CASE("joined world: the railway runs on over the line without a step") {
                     const float gap = std::hypot(a.x[i] - b.x[j] - static_cast<float>(ox), a.y[i] - b.y[j] - static_cast<float>(oy));
                     if (gap < best) {
                         best = gap;
-                        step = std::fabs(a.z[i] - b.z[j]);
+                        step = std::fabs(a.z[i] + sim.tileRise(start) - b.z[j] - sim.tileRise(next));  // a city district has its own height 0
                     }
                 }
             }
@@ -748,13 +748,16 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
     int to = -1;
     size_t tiles = 0;
     int64_t ride = 0;
-    for (const std::vector<int>& line : world.railLines()) {
+    int by = -1;  // the line that goes there
+    for (size_t l = 0; l < world.railLines().size(); ++l) {
+        const std::vector<int>& line = world.railLines()[l];
         for (size_t i = 1; i < line.size() && line.front() == from; ++i) {
             const int64_t steps = world.canVisit(line[i]) ? table.travelSteps(from, line[i]) : -1;
             if (steps > 0 && (to < 0 || steps < ride)) {
                 to = line[i];
                 ride = steps;
                 tiles = i;
+                by = static_cast<int>(l);
             }
         }
     }
@@ -797,7 +800,7 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
         sim.step();
         for (const TrainView& v : here().trains()->trains()) {
             TrainSeat seat;
-            if (v.standing && v.outward && here().trains()->seatAt(TrainSystem::craftOf(v), 1, seat)) {
+            if (v.standing && v.outward && v.line == by && here().trains()->seatAt(TrainSystem::craftOf(v), 1, seat)) {
                 craft = TrainSystem::craftOf(v);
             }
         }

@@ -18,6 +18,7 @@
 #include "ColonySim/JoinedWorld.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Highway.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Research.h"
@@ -84,8 +85,8 @@ std::string Sim::placeName(int tile) const {
         return std::string();
     }
     const WorldTile& t = world_->tile(tile);
-    if (t.settlement != kNoSettlement && tile == cityTile(*world_, *defs_)) {
-        return CityRules::read(*defs_).name;
+    if (const CityDistrictSpot spot = cityDistrictAt(*world_, *defs_, tile); spot.any()) {
+        return spot.name;
     }
     if (t.settlement != kNoSettlement) {
         return world_->settlements()[static_cast<size_t>(t.settlement)].name;
@@ -108,6 +109,9 @@ SimSettings Sim::otherMapSettings(int tile) const {
     if (std::any_of(world_->railStops().begin(), world_->railStops().end(), [tile](const WorldRailStop& stop) { return stop.tile == tile; })) {
         s.mapSize = std::max(s.mapSize, RailRules::read(*defs_).mapSize);  // room for the town and its station
     }
+    if (world_->tile(tile).road == RoadKind::Highway && world_->tile(tile).settlement != kNoSettlement) {
+        s.mapSize = std::max(s.mapSize, HighwayRules::read(*defs_).mapSize);  // and for the highway past it
+    }
     s.pathBudget = settings_.pathBudget;
     s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
     s.wildAnimals = settings_.wildAnimals;
@@ -122,7 +126,7 @@ SimSettings Sim::otherMapSettings(int tile) const {
         s.mapSize = shipDeckMapSize(*defs_, aboard);
         s.flatMap = true;
         s.wildAnimals = 0;
-    } else if (tile == cityTile(*world_, *defs_)) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
+    } else if (cityDistrictAt(*world_, *defs_, tile).any()) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
         s.mapSize = CityRules::read(*defs_).mapSize;
         s.flatMap = true;
         s.wildAnimals = 0;

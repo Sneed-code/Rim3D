@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <initializer_list>
 #include <limits>
@@ -55,14 +56,15 @@ struct WorldRouter {
 
     // ---- Roads: every town that can be walked to has one -----------------------------------------------------------
 
-    void addRoad(int a, int b, RoadKind kind, std::map<std::pair<int, int>, size_t>& known) {
+    void addRoad(int a, int b, RoadKind kind, std::map<std::pair<int, int>, size_t>& known, int route = -1) {
         const std::pair<int, int> key{std::min(a, b), std::max(a, b)};
         const auto it = known.find(key);
         if (it == known.end()) {
             known[key] = w.roads_.size();
-            w.roads_.push_back(WorldRoad{key.first, key.second, kind});
+            w.roads_.push_back(WorldRoad{key.first, key.second, kind, route});
         } else if (w.roads_[it->second].kind < kind) {
             w.roads_[it->second].kind = kind;
+            w.roads_[it->second].route = route;
         }
         for (const int t : {a, b}) {
             tile(t).road = std::max(tile(t).road, kind);
@@ -128,9 +130,9 @@ struct WorldRouter {
         }
         std::set<int> hanging;  // towns in the air: no road goes to them, and past the foot of their rock only where there is no other way (docs/design/sky-towns.md)
         for (const WorldSettlement& s : w.settlements_) {
-            if (const Def* f = defs.find("Factions", s.faction); f != nullptr && f->flag("homes.air")) hanging.insert(s.tile);
+            if (const Def* f = defs.find("Factions", s.faction); f != nullptr && (f->flag("homes.air") || (w.generator() == World::kHomeGenerator && tile(s.tile).road == RoadKind::None))) hanging.insert(s.tile);
         }
-        const auto cost = [&](int, int to) { return to == w.homeTile() ? -1 : hanging.count(to) != 0 ? 4000 : tile(to).road != RoadKind::None ? 4 : worldRoadStepCost(tile(to)); };
+        const auto cost = [&](int, int to) { return to == w.homeTile() || w.isReserved(to) ? -1 : hanging.count(to) != 0 ? 4000 : tile(to).road != RoadKind::None ? 4 : worldRoadStepCost(tile(to)); };
         std::set<int> alone;  // nets nothing on this land can be joined to: islands
         for (;;) {
             int root = -1;
@@ -162,6 +164,115 @@ struct WorldRouter {
         }
     }
 
+    // ---- The home world's roads, by name (WorldGen "HomeAtlas", docs/design/home-atlas.md) ---------------------------------
+
+    int atlasTile(const std::string& place) const {  // a town's name, or "column,row"
+        for (const WorldSettlement& s : w.settlements_) {
+            if (s.name == place) {
+                return s.tile;
+            }
+        }
+        const size_t comma = place.find(',');
+        return comma == std::string::npos ? -1 : w.index(std::atoi(place.c_str()), std::atoi(place.c_str() + comma + 1));
+    }
+
+    static RoadKind roadKindOf(const std::string& name, RoadKind fallback) {
+        for (const RoadKind k : {RoadKind::Dirt, RoadKind::Stone, RoadKind::Asphalt, RoadKind::Highway}) {
+            if (name == roadKindName(k)) {
+                return k;
+            }
+        }
+        return fallback;
+    }
+
+    void atlasRoads(const Def& atlas) {
+        std::map<std::pair<int, int>, size_t> known;
+        std::set<int> shut;  // no road comes here: towns in the air, and those who hide
+        for (size_t i = 0; i < atlas.count("places"); ++i) {
+            const std::string base = "places." + std::to_string(i) + ".";
+            const Def* f = defs.find("Factions", atlas.text((base + "faction").c_str()));
+            if (f != nullptr && (f->flag("homes.air") || f->has("hideouts") || atlas.flag((base + "hidden").c_str()))) {
+                shut.insert(atlasTile(atlas.text((base + "name").c_str())));
+            }
+        }
+        const auto closed = [&](int to) { return to == w.homeTile() || w.isReserved(to) || shut.count(to) != 0; };
+        const auto edge = [&](int a, int b) {
+            const auto it = known.find({std::min(a, b), std::max(a, b)});
+            return it == known.end() ? RoadKind::None : w.roads_[it->second].kind;
+        };
+        // The named ones, the best first as the def lists them. A road goes along one that is there already for half the price.
+        for (size_t i = 0; i < atlas.count("routes"); ++i) {
+            const std::string base = "routes." + std::to_string(i) + ".";
+            WorldRoute route;
+            route.name = atlas.text((base + "name").c_str());
+            route.kind = roadKindOf(atlas.text((base + "kind").c_str()), RoadKind::Asphalt);
+            const int index = static_cast<int>(w.routes_.size());
+            const std::string through = base + "through";
+            for (size_t k = 0; k + 1 < atlas.count(through.c_str()); ++k) {
+                const int from = atlasTile(atlas.textAt(through.c_str(), k));
+                const int goal = atlasTile(atlas.textAt(through.c_str(), k + 1));
+                if (from < 0 || goal < 0) {
+                    continue;
+                }
+                const std::vector<int> path = cheapest({from}, [&](int t) { return t == goal; }, [&](int at, int to) {
+                    const int step = worldRoadStepCost(tile(to));
+                    if (step < 0 || closed(to)) {
+                        return -1;
+                    }
+                    const int past = tile(to).settlement != kNoSettlement && to != goal ? 40 : 0;  // round a town it isn't for
+                    return edge(at, to) != RoadKind::None ? step / 2 + past : step + past;
+                });
+                for (size_t p = 0; p + 1 < path.size(); ++p) {
+                    addRoad(path[p], path[p + 1], route.kind, known, index);
+                }
+            }
+            w.routes_.push_back(std::move(route));
+        }
+        // Everybody else by the shortest way to a road or a neighbour, the biggest places first, on a road that suits their size.
+        for (const PlaceKind size : {PlaceKind::City, PlaceKind::Town, PlaceKind::Village, PlaceKind::Camp}) {
+            const RoadKind kind = roadKindOf(atlas.text((std::string("joinBy.") + placeKindName(size)).c_str()), RoadKind::Dirt);
+            for (const WorldSettlement& s : w.settlements_) {
+                if (s.kind != size || shut.count(s.tile) != 0 || tile(s.tile).road != RoadKind::None) {
+                    continue;
+                }
+                const std::vector<int> path = cheapest({s.tile}, [&](int t) {
+                    return t != s.tile && (tile(t).road != RoadKind::None || (tile(t).settlement != kNoSettlement && shut.count(t) == 0));
+                }, [&](int, int to) { return closed(to) ? -1 : worldRoadStepCost(tile(to)); });
+                for (size_t p = 0; p + 1 < path.size(); ++p) {
+                    addRoad(path[p], path[p + 1], kind, known);
+                }
+            }
+        }
+    }
+
+    // The railway with the stops the def names, in its order; the first is the city.
+    void atlasRailway(const Def& atlas) {
+        for (size_t i = 0; i < atlas.count("rail.sides"); ++i) {
+            const std::string base = "rail.sides." + std::to_string(i) + ".";
+            const int a = atlasTile(atlas.text((base + "from").c_str()));
+            const int b = atlasTile(atlas.text((base + "to").c_str()));
+            w.railSides_.push_back({a, b, static_cast<float>(atlas.number((base + "at").c_str(), 0.5))});
+        }
+        const size_t stops = atlas.count("rail.stops");
+        const int city = stops > 1 ? atlasTile(atlas.textAt("rail.stops", 0)) : -1;
+        if (city < 0) {
+            return;
+        }
+        cityward_.assign(static_cast<size_t>(w.tileCount()), -1);
+        w.railStops_.push_back(WorldRailStop{city, true, false});
+        tile(city).rail = true;
+        const std::string port = atlas.text("rail.port");
+        for (size_t i = 1; i < stops; ++i) {
+            const std::string name = atlas.textAt("rail.stops", i);
+            const int town = atlasTile(name);
+            const Way way = town >= 0 && !tile(town).rail ? railTo(town) : Way{};
+            if (!way.tiles.empty()) {
+                lay(way.tiles, name == port);
+            }
+        }
+        lines();
+    }
+
     // The highway: the road from the city to each town on the railway is asphalt all the way.
     void highways() {
         std::map<std::pair<int, int>, size_t> known;
@@ -186,7 +297,7 @@ struct WorldRouter {
 
     int railStepCost(int i, int goal) {
         const WorldTile& t = tile(i);
-        if (t.water || t.hilliness == Hilliness::Impassable || i == w.homeTile()) {  // the home world's start is wild land
+        if (t.water || t.hilliness == Hilliness::Impassable || i == w.homeTile() || w.isReserved(i)) {  // the home world's start is wild land
             return -1;
         }
         int cost = 10;
@@ -397,6 +508,12 @@ void layWorldRoutes(World& world, const DefDatabase& defs, const Def& cfg) {
         return;
     }
     WorldRouter router{world, defs, cfg, {}};
+    if (const Def* atlas = world.generator() == World::kHomeGenerator ? defs.find("WorldGen", "HomeAtlas") : nullptr; atlas != nullptr) {
+        router.atlasRoads(*atlas);
+        router.joinTowns();
+        router.atlasRailway(*atlas);
+        return;
+    }
     router.joinTowns();
     router.railway();
     router.highways();
@@ -427,6 +544,22 @@ float routeChance(uint64_t seed, int a, int b, uint64_t salt) {
     const uint64_t lo = static_cast<uint64_t>(std::min(a, b));
     const uint64_t hi = static_cast<uint64_t>(std::max(a, b));
     return static_cast<float>(splitMix64(seed ^ salt ^ splitMix64(lo * 0x9E3779B1ULL + hi)) >> 40) * (1.0f / 16777216.0f);
+}
+
+// Two tiles side by side and a railway over the side between them: which end of the side leaves `tile` the wider bend to where
+// its lines go next. Over 0 the south end (they go north), under 0 the north end.
+int railBend(const World& world, int tile, int other) {
+    const int east = World::kNeighbourDx[world.directionTo(tile, other)];
+    int bend = 0;
+    for (const WorldRail& rail : world.rails()) {
+        if (rail.tileA != tile && rail.tileB != tile) {
+            continue;
+        }
+        const int dir = world.directionTo(tile, rail.tileA == tile ? rail.tileB : rail.tileA);
+        const int far = World::kNeighbourDx[dir] == east ? 2 : 1;
+        bend -= World::kNeighbourDy[dir] * far;
+    }
+    return bend;
 }
 
 }  // namespace
@@ -476,7 +609,8 @@ void worldRouteSides(const World& world, int index, WorldSite& site) {
         static constexpr float kStraight[5] = {0.20f, 0.80f, 0.14f, 0.86f, 0.70f};
         static constexpr float kSlant[4] = {0.44f, 0.16f, 0.50f, 0.22f};
         const int count = dir % 2 == 0 ? 5 : 4;
-        const int first = dir % 2 == 0 && routeChance(world.seed(), index, other, 0x7261696CULL) >= 0.5f ? 1 : 0;
+        const int bend = dir % 2 == 0 ? railBend(world, index, other) + railBend(world, other, index) : 0;
+        const int first = dir % 2 == 0 && (bend > 0 || (bend == 0 && routeChance(world.seed(), index, other, 0x7261696CULL) >= 0.5f)) ? 1 : 0;
         float at = dir % 2 == 0 ? kStraight[first] : kSlant[0];
         for (int k = 0; k < count; ++k) {
             const float c = dir % 2 == 0 ? kStraight[(k ^ first) % 5] : kSlant[k];
@@ -485,7 +619,8 @@ void worldRouteSides(const World& world, int index, WorldSite& site) {
                 break;
             }
         }
-        site.railCross[d] = put(dir, at);
+        const float byHand = world.railSideAt(index, other);
+        site.railCross[d] = put(dir, byHand >= 0.0f ? byHand : at);
     }
     for (const std::vector<int>& line : world.railLines()) {
         for (size_t i = 0; i < line.size(); ++i) {
