@@ -103,17 +103,23 @@ CyPlace CyAt(CY_ARGS float3 p, float Core, float Ends, float Peak, float Spin, f
 		}
 		return o;
 	}
-	// A cyclone: a ring of cloud round the eye from the ground to the sky, and bands of rain that wind out from it.
-	float2 n = CyWound(CY_PASS turn, r, h, Spin, rate, Peak * 0.08, Clock, 5.0, 60.0, 5.0, Seed);
-	float2 m = CyWound(CY_PASS turn, r, h, Spin, rate, Peak * 0.10, Clock + 0.9, 17.0, 18.0, 2.2, Seed + 0.31);
-	float wall = smoothstep(0.62 + 0.55 * u, 1.05 + 0.55 * u, s + (n.y - 0.5) * 0.22);
-	float away = smoothstep(Ends, 0.35 * Ends, s);
-	float arm = 0.5 + 0.5 * sin(6.2831853 * (turn * 2.0 - Spin * 0.34 * log(max(s, 0.2)) * 2.0) - Spin * Clock * 0.10);
-	float thick = wall * away * (0.35 + 0.65 * exp(-(s - 1.1) * 1.3) + 0.45 * arm * arm);
-	o.Cloud = 0.030 * Strong * thick * saturate(n.y * 2.6 + m.y * 1.6 - 1.75) * (0.55 + 0.9 * smoothstep(0.25, 0.9, u));
-	// Sheets of rain and spray along the ground, blown flat.
-	o.Cloud += 0.014 * Strong * wind * wall * exp(-h / 9.0) * smoothstep(0.50, 0.8, m.x);
-	o.Dirt = 0.006 * Dry * Strong * wind * wall * exp(-h / 5.0) * smoothstep(0.4, 0.8, n.x);
+	// A cyclone: a dark turning wall round the eye, wider the higher up, and bands of rain that wind out from it with clear air between
+	// them, so that the wall is seen from afar.
+	float2 n = CyWound(CY_PASS turn, r, h, Spin, rate, Peak * 0.08, Clock, 4.0, 85.0, 6.0, Seed);
+	float2 m = CyWound(CY_PASS turn, r, h, Spin, rate, Peak * 0.12, Clock + 0.9, 13.0, 24.0, 2.6, Seed + 0.31);
+	float flare = 1.0 + 0.55 * u * u;  // the eye opens like a stadium
+	float q = s / flare + (n.y - 0.5) * 0.30 + (m.y - 0.5) * 0.12;
+	float inside = smoothstep(0.80, 1.00, q);
+	float ring = inside * smoothstep(1.95, 1.15, q);
+	float arm = 0.5 + 0.5 * sin(6.2831853 * (turn * 2.0 - Spin * 0.34 * log(max(s, 0.2)) * 2.0) - Spin * Clock * 0.10 + (n.x - 0.5) * 2.5);
+	float bands = inside * smoothstep(Ends, 0.35 * Ends, s) * smoothstep(0.55, 0.95, arm);
+	float lumps = saturate(n.y * 2.4 + m.y * 1.9 - 1.85);
+	// Its underside: a low dark roof of cloud that the rain falls out of.
+	float roof = smoothstep(0.28, 0.42, u + (n.x - 0.5) * 0.22) * smoothstep(Ends, 0.5 * Ends, s) * inside;
+	o.Cloud = Strong * (0.085 * ring * (0.12 + lumps) + 0.016 * bands * lumps + 0.040 * roof * lumps);
+	// Rain and spray along the ground, in gusts.
+	o.Cloud += 0.016 * Strong * wind * inside * exp(-h / 7.0) * smoothstep(0.50, 0.8, m.x);
+	o.Dirt = 0.010 * Dry * Strong * wind * inside * exp(-h / 6.0) * smoothstep(0.45, 0.8, n.x);
 	return o;
 }
 
@@ -174,13 +180,14 @@ float4 CycloneLook(CY_ARGS float3 Eye, float3 Way, float Stop, float Core, float
 			float go = reach;
 			for (int j = 0; j < 3; ++j)
 			{
+				if (Wide > 0.5 && j > 1) { break; }  // little sun gets through a big one anyway
 				CyPlace t = CyAt(CY_PASS p + Sun * go, Core, Ends, Peak, Spin, Strong, Clock, Wide, Top, Seed, Dry);
 				shade += (t.Cloud + t.Dirt) * go * 0.8;
 				go = go * 2.0;
 			}
 			float sun = exp(-shade) * 0.80 + exp(-shade * 0.22) * 0.12;
-			float sky = 0.35 + 0.65 * saturate(p.z / (Top * 0.45));
-			float3 hue = (lerp(float3(0.40, 0.42, 0.45), float3(0.27, 0.29, 0.32), Wide) * k.Cloud + DirtHue * k.Dirt) / thick;
+			float sky = lerp(0.35, 0.16, Wide) + lerp(0.65, 0.84, Wide) * saturate(p.z / (Top * lerp(0.45, 0.9, Wide)));
+			float3 hue = (lerp(float3(0.40, 0.42, 0.45), float3(0.25, 0.27, 0.30), Wide) * k.Cloud + DirtHue * k.Dirt) / thick;
 			float3 lit = hue * (SunLight * (sun * forward) + SkyLight * (sky * (0.30 + 0.70 * exp(-shade * 0.35))));
 			float part = left * (1.0 - exp(-thick * pace));
 			light = light + lit * part;
