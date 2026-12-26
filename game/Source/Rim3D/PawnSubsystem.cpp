@@ -168,6 +168,7 @@ void USimPawnSubsystem::Deinitialize()
 	}
 	// The world is going away and takes the actors with it.
 	Pawns.Reset();
+	LastSim = nullptr;  // not built any more (pr-lessons 25)
 	Super::Deinitialize();
 }
 
