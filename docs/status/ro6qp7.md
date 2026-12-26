@@ -1,0 +1,21 @@
+# New sounds for every weapon, explosions and fire (2026-12-26)
+
+sneed: "they dont sound great (gunpowder)", then of Astra's trial "sounds are great. get it to do all weapons".
+Built on `mks6fz-more`. No PR of its own: goes in with a pack. **Not compiled in Unreal yet, not heard in the game.**
+
+- **193 cues, 558 files** made by Astra (original audio): all 25 hand guns with their own shot, distant shot and reload
+  actions, turrets, mortar, rockets, bows, flamethrower, every explosion, fire.
+- **To the PC:** unpack project file `ro6qp7/Weapon_Sounds_2.tar.gz` into `Rim3D_Codex\_backlog\` (makes
+  `Weapon_Sounds_2\` with `DONE.txt`), then art step `astra-gun-sounds`. Until then the older sounds play, as now.
+- `tools/astra_guns/install_sounds.py`: of two sets with the same cue the later one is installed. Older sets stay.
+  `pack_sounds.py` (cloud) gathers finished sound jobs into the set.
+- **Faults fixed** (`SoundSubsystem.cpp`): a cue with Astra files now plays only those, so a gun no longer mixes the
+  recordings of several guns; and the outdoor tails were in `alsoPlays`, which means "pick from these files too", so
+  about half of all shots would have been a bare tail with no shot. The tails are now part of each shot.
+- **Tech shotgun**: `shotTap` (let go under half a charge) and the full blast; `ShotFired.amount` says how far it was
+  charged. `chargeHold` is back as a quiet strain with faint ticks, no hum. It vents after each shot (the `pump` slot).
+- Turrets, mortar, rocket and charge turrets have their own distant shots.
+- Spare, nothing plays them: `Fire_Burning_Big`, `Flame_Stop` (project files `ro6qp7/sound-jobs/spare`).
+
+**Listen for on the PC:** loudness against the other sounds, minigun and LMG in long bursts, the flamethrower joining its
+2 s pieces, reload clicks landing on the motion.
