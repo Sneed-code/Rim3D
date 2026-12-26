@@ -189,15 +189,18 @@ void FSimPawnLifeNode::Evaluate_AnyThread(FPoseContext& Output)
 	{
 		return;
 	}
+	const float Braced = FMath::Clamp(Now.braced, 0.0f, 1.0f);
+	const float ChestLook = PawnLifeChestLook * (1.0f - Braced);
 	// The back, from the bottom up: each bone carries those above it.
 	for (int32 I = 0; I < 3; ++I)
 	{
-		const float Share = PawnLifeSpineShare[I];
+		// With somebody on it the back stays one piece and leans from its lowest joint.
+		const float Share = FMath::Lerp(PawnLifeSpineShare[I], I == 0 ? 1.0f : 0.0f, Braced);
 		FQuat Turn = PawnLifeForward(Now.lean * Share) * PawnLifeSide(Now.leanSide * Share);
 		if (I == 2)
 		{
 			// The chest: opens as it breathes in, shivers, and gives a little of the look.
-			Turn = PawnLifeTurn(Now.headYaw * PawnLifeChestLook + Now.shiver) * PawnLifeForward(-Now.breath) * Turn;
+			Turn = PawnLifeTurn(Now.headYaw * ChestLook + Now.shiver) * PawnLifeForward(-Now.breath) * Turn;
 		}
 		PawnLifeApply(Output.Pose, Spine[I], Turn);
 	}
@@ -211,7 +214,7 @@ void FSimPawnLifeNode::Evaluate_AnyThread(FPoseContext& Output)
 	{
 		return PawnLifeTurn(Now.headYaw * YawShare) * PawnLifeForward(Level * Share - Now.headPitch * Share) * PawnLifeSide(LevelSide * Share);
 	};
-	PawnLifeApply(Output.Pose, Neck, Look(PawnLifeNeckLook, 0.4f));
+	PawnLifeApply(Output.Pose, Neck, Look(PawnLifeNeckLook + PawnLifeChestLook - ChestLook, 0.4f));
 	PawnLifeApply(Output.Pose, Head, Look(PawnLifeHeadLook, 0.6f));
 	if (Now.groom > 0.001f)
 	{
