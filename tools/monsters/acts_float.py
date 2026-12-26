@@ -8,6 +8,7 @@ import numpy as np
 from rig import Act, between, blend, rot
 
 TAU = 2 * math.pi
+LIFT, LIFT_SMALL = 0.018, (0.70, 0.60, 0.33)            # metres; shares of the eye's size: the lid ahead and up, the ball back
 key = jerk = None                                         # acts.py's own, given by it
 AHEAD = np.array((0.0, -1.0, 0.0))
 
@@ -40,7 +41,9 @@ def lids(a, shut=0.0, squint=0.0, wide=0.0, up=0.0):
     e = a.rig.eye_at["Eye"]
     about(a, "LidU", e, "X", 33 * shut + 10 * squint - 9 * wide - 0.45 * up * (1 - shut))
     about(a, "LidD", e, "X", -(24 * shut + 11 * squint - 6 * wide) - 0.25 * up * (1 - shut))
-    a.T[a.rig.at["Brow"]] += np.array((0, -0.012, -0.030)) * (shut * 0.7 + squint) + np.array((0, 0, 0.030)) * wide
+    for n, deg in (("LidU", 33 * shut + 10 * squint), ("LidD", 24 * shut + 11 * squint)):          # half-held skin draws in when it turns: it lifts as it slides over the ball
+        a.T[a.rig.at[n]] += np.array((0, -1, 0)) * LIFT * deg / 33
+    a.T[a.rig.at["Brow"]] += np.array((0, -0.030, -0.012)) * (shut * 0.7 + squint) + np.array((0, 0, 0.030)) * wide
 
 
 def breath(a, t, beat, much=1.0):
@@ -128,7 +131,11 @@ def blink(a, n, s):
     rig = a.rig
     lk = rig.eye_look[n + "_Eye"]
     side = np.cross(lk, (0, 0, 1.0))                      # turning about it takes the upper lid down over the eye
-    about(a, n + "_Lid", rig.eye_at[n + "_Eye"], -side / np.linalg.norm(side), 62 * s)
+    about(a, n + "_Lid", rig.eye_at[n + "_Eye"], -side / np.linalg.norm(side), 91 * s)
+    soon = s * (1.6 - 0.6 * s)
+    over = np.cross(side, lk) / np.linalg.norm(side)      # up, as the eye has it: the crease above it would pinch the ball
+    a.T[rig.at[n + "_Lid"]] += (lk * LIFT_SMALL[0] + over * LIFT_SMALL[1]) * rig.eye_size[n + "_Eye"] * soon
+    a.T[rig.at[n + "_Eye"]] -= lk * LIFT_SMALL[2] * rig.eye_size[n + "_Eye"] * soon      # it sinks in to let the lid by, as a frog's does
 
 
 def hang(a, t, round_, much=1.0):
@@ -235,8 +242,11 @@ def gaze(rig, t):
     tongue(a, 4 * up, 0, 3, TAU * t)
     sway(a, 0, 12, 0, reach=7.0 * up, back=9 * kick)
     look(a, {"Eye": (0, -7 * up), **aimed(rig, t, (0, -9.0, 0.9), up)})
-    lids(a, 0, 0.18 * (1 - up), 0.9 * up, -7 * up)
-    blinks(a, 0.02, 12)
+    narrow = key(t, (0, 0), (0.30, 1), (0.70, 1.15), (0.80, 0), (1.75, 0), (2.2, 0))          # it squints while its eyes fill, and flies open as they burn
+    burn = key(t, (0, 0), (0.70, 0), (0.82, 1), (1.75, 1), (2.2, 0))
+    lids(a, 0.20 * narrow, 0.18 * (1 - up) + 0.55 * narrow, 0.9 * burn, -7 * up)
+    for n in stalks(rig):
+        blink(a, n, 0.42 * narrow)
     return a
 
 

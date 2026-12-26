@@ -3,6 +3,7 @@
 sneed (2026-12-26): "can you make a monster thats basically a dnd beholder in great detail etc? ... it has size, scale skin varieties".
 
 - **The monster**: shape, scaled hide, wet eyes, teeth, horns, ten movements, 13 sound cues. Three sizes (a young one that comes in threes, a grown one, an old one) and five hides. [onlooker.md](../design/onlooker.md).
+- **Lids** (sneed: yes to a moving lid): blinks, a squint before a ray, a flinch; `lids.py` proves no lid touches an eye.
 - **Looks that hurt** are one rule for any creature: a `gaze` block on its def (Gaze.h). Fire, ice, a shove, rot; an eye fills with light first, and running across the line gets you out of it.
 - **On screen**: every eye looks for itself (AnimalActorGaze.cpp), rays with real light (GazeRaySubsystem, new material `M_SpellRay` in the art step `spell-art`).
 - **Dead** it falls limp: new joint kind `stalk` in LooseRules.json.

@@ -1,6 +1,6 @@
 """The last touch on a body's painted sheets (docs/design/monster-making.md "Floating ones"): what the bake missed is filled from around it (a light
 tooth lies further from the sculpted one than the bake looks, which leaves black slots), every iris gets a dark rim and the shade of its lid, spit is
-clear rather than white, and the shadow map knows that a wet dome doesn't shade the eye under it.
+clear rather than white, an eyeball is round enough to turn under its lids, and the shadow map knows that a wet dome doesn't shade the eye under it.
 
   python3 tools/monsters/finish.py <who> <folder with Shape.npz, Body.npz and T_*.png> <out folder> [sheet ...]     sheets like Skin_BaseColor, bog_Hard_BaseColor"""
 import glob
@@ -86,8 +86,21 @@ def step(x, a, b):
     return x * x * (3 - 2 * x)
 
 
+def round_eyes():
+    """The light body's eyeballs without the bulge of their wet dome, a touch smaller than their socket: then a lid slides over them wherever they look (lids.py)."""
+    q = P.copy()
+    hard = np.unique(F[SLOT == 1])
+    for at, size in zip(z["eye_at"], z["eye_size"]):
+        d = P[hard] - at
+        r = np.linalg.norm(d, axis=1)
+        on = (r < 1.12 * size) & (r > 0.9 * size)
+        q[hard[on]] = at + d[on] / r[on, None] * (size * (0.985 + 0.15 * np.maximum(r[on] / size - 1, 0)) - 0.0025)[:, None]
+    np.savez_compressed(f"{OUT}/Body.npz", **{k: z[k] if k != "P" else q.astype(np.float32) for k in z.files})
+
+
 sheets = [os.path.basename(f)[len(WHO) + 3:-4] for f in sorted(glob.glob(f"{FOLDER}/T_{WHO}_*.png"))]
 os.makedirs(OUT, exist_ok=True)
+round_eyes()
 missed = {}
 for tag, slot in (("Skin", 0), ("Hard", 1)):
     faces = F[SLOT == slot]

@@ -52,6 +52,7 @@ the runner that fits, and `acts_float.py` has its movements.
 - Its fall is `Act.falls` and `Act.limp`: it lands on whatever is lowest, and slack parts hang until the ground or the body holds them.
 - Several sizes and hides of one body: `SIZES` and `COATS` in `pack.py`, `body.py --coats`. A hide costs one picture of colour per sheet, a minute or two.
 - `finish.py` goes over the sheets once: a light tooth lies further from the sculpted one than the bake looks, which leaves black slots; the iris gets its dark rim, the lid its shade. Look at the teeth from 2 m.
+- Lids: skin held half by the lid and half by the head draws in when the lid turns, straight into the eye. Lift the lid as it turns, and run `lids.py`; `moves.py` doesn't look at eyes.
 - An eyeball hangs on its own bone (`..._Eye`), not on the skin round it, or it never turns.
 - A new monster's models go in `assets/codex_art.json` as `creature`, or the PC never gets them.
 - A raised lip painted wet and red reads as lipstick. Keep the red behind the teeth and the lip the colour of the hide.

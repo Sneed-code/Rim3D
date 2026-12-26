@@ -47,6 +47,12 @@ Its hunting before that is `race.hunter`, as with the others.
   from the eye and from where the line lands. Fire licks, frost glitters, a shove goes out in rings, rot is two ropes wound round each other.
 - It has no legs, so no foot rule; its height is in the model, not `flight.height`.
 
+## Lids (sneed 2026-12-26: "sure fore the mosnter eye")
+
+The great eye blinks, squints while its eyes fill and flies open as they burn (`gaze` in `acts_float.py`), snaps shut when it bites or is hit, and scowls and widens with its mood. Every small
+eye blinks at its own time. No lid may touch an eyeball, whichever way it looks: `tools/monsters/lids.py` measures every eye in every clip. What makes it so: the light body's eyeballs are
+all but round (`finish.py` takes off the bulge of the wet dome), a closing lid lifts forwards as it slides over, and a small eye sinks a third of itself into its socket meanwhile, as a frog's does.
+
 ## Dead
 
 It falls limp by the rule for loose things, from the pose it died in: the body rolls, every stalk hangs (`stalk` in `LooseRules.json`, 85 degrees a joint), the jaw drops.
@@ -54,5 +60,5 @@ Checked with `limp.py`. Gore as [monsters.md](monsters.md) "Never down, gored on
 
 ## Made with
 
-`tools/monsters/`: `sculpt.py` and `onlooker.py` (the shape), `look.py` (hide, eyes, teeth), `body.py`, `finish.py` (the last touch on the sheets), `acts_float.py`, `pack.py`, `film_float.py`; sounds `tools/sounds/monsters_float.py`.
+`tools/monsters/`: `sculpt.py` and `onlooker.py` (the shape), `look.py` (hide, eyes, teeth), `body.py`, `finish.py` (the last touch on the sheets), `acts_float.py`, `lids.py` (the check of the lids), `pack.py`, `film_float.py`; sounds `tools/sounds/monsters_float.py`.
 How: [monster-making.md](monster-making.md) "Floating ones".
