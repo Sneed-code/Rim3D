@@ -1,0 +1,3 @@
+# THIS PART: WHAT LIES ABOUT IN THE RUINS
+
+Each heading (BunkerWinter, ShipLate...) is one place the player walks through, and its five entries are found in that order, from the door to the deepest room: scratches, logs, slips, notes. Together they tell one small story that the player puts together alone. Keep each story and the order it comes out in, the last entry above all: that one has to hit. {name} and {name2} are two people, any names, men or women: never he or she for them. {year} is a year. Different hands wrote these, some educated, some barely literate, some in the last hour of their lives. This is where to go darkest. Many of the old ones end on something sweet and wise: keep that where it is earned, and otherwise let it be ugly.
