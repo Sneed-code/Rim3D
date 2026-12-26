@@ -146,6 +146,9 @@ struct HoldBody {
 
 struct HoldFrom;  // ArmsHold.h
 
+// What it aims with on the wing (flight.md "Aiming on the wing"): a long gun in both hands, a pistol, or a bow.
+enum class FlightAimKind : uint8_t { Long, Pistol, Bow };
+
 struct FlightPoseIn {
     FlightPhase phase = FlightPhase::Fly;
     float seconds = 0.0f;  // in this phase
@@ -166,6 +169,10 @@ struct FlightPoseIn {
     HoldBody held;
     const HoldFrom* from = nullptr;  // how whom it holds lay before; only read while the pose is made
     float armed = 0.0f;    // 0 to 1: a weapon in its right hand
+    // 0 to 1: it aims what it holds, whichever way it flies: at whom, seen from its chest (a unit vector, flightPoseAim).
+    float aim = 0.0f;
+    PoseVec aimAt{0.0f, -1.0f, 0.0f};
+    FlightAimKind aims = FlightAimKind::Long;
     float legs = 1.0f;     // its legs' length, times the rig's
     float shin = 1.0f;     // its shins' length against its thighs', times the rig's
     float heel = 0.0f;     // metres its heels stand off the ground at rest
@@ -196,6 +203,9 @@ struct FlightPose {
     std::array<PoseVec, 2> foot{};            // where the ankles are, the same way (left, right)
     std::array<WingPose, 2> wing{};           // left, right; the right one as if it were a left one, to be mirrored
     std::array<ToePose, 2> toe{};             // left, right
+    // While it aims: the way its weapon points (its aim as far as arms and back can bring it), and which way is up for the weapon.
+    PoseVec aimWay{0.0f, -1.0f, 0.0f};
+    PoseVec aimUp{0.0f, 0.0f, 1.0f};
 };
 
 class COLONY_API FlightPoser {
@@ -266,6 +276,8 @@ private:
     std::array<Spring, 2> tips_;
     std::array<Spring, 2> back_, fore_, aside_;  // the arms in a leap and a landing
     Spring bow_, twist_, tilt_, look_;           // the chest, the hips and the eyes in them
+    Spring aim_;            // how far its weapon is up...
+    PoseVec aimAt_{0.0f, -1.0f, 0.0f};  // ...and where it has got to on its way to its target
     std::array<Spring, 8> skins_;  // a leather wing's skin: the left's four parts, then the right's
     FlightPose last_;
 };
@@ -307,6 +319,9 @@ struct ThingView;
 COLONY_API FlightPoseIn flightPoseIn(const ThingView& view);
 // The same between two steps, `t` of the way from `before` to `now`.
 COLONY_API FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, float t);
+
+// It aims at a point that lies (dx, dy, dz) metres from its chest on the map, headed `yaw` (radians, from x toward y).
+COLONY_API void flightPoseAim(FlightPoseIn& in, FlightAimKind kind, float dx, float dy, float dz, float yaw);
 
 // How the ground lies under its feet at a place of the map, facing `yaw` (radians, from x toward y): `ground` and `falls`.
 COLONY_API void flightPoseGround(const Map& map, float x, float y, int level, float yaw, FlightPoseIn& in);

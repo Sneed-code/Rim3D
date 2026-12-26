@@ -526,6 +526,7 @@ public:
     struct SkirmishFighter {
         std::string weapon;
         std::vector<SkirmishWear> apparel;
+        std::string lineage;  // Lineages defName; empty: its faction's own people
     };
     // A squad of `faction` set down one pawn to each of `cells`, armed and dressed as `fighters` says (one to each cell, in
     // order), every pawn a whole person made as a raider is (traits, looks), fighting as an Assault raid that goes for
@@ -623,7 +624,7 @@ private:
     // A raider of `race` at `cell` for `squad`: a whole person made like a colonist (made again if it won't fight), with
     // looks, faction and Raider; kNoEntity if it can't stand there.
     Entity makeRaider(const std::string& race, CellPos cell, const Squad& squad, const std::string& kind, bool kidnapper, const TroopSpec* troops = nullptr,
-                      uint64_t* seed = nullptr);
+                      uint64_t* seed = nullptr, const std::string& people = std::string());
     // Puts a thing (a weapon or apparel; `stuff` empty: made of none) on `pawn`, or destroys it if it can't be equipped.
     bool atHome(const Squad& squad, Entity pawn) const;
     void giveGear(Entity pawn, CellPos cell, const std::string& thing, const std::string& stuff);

@@ -3105,8 +3105,10 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		if (Flight.Alpha > 0.0f)
 		{
 			Flight.Pose = MakeHuman->FlightPose;
-			ArmsIK.Goals[0].Alpha *= 1.0f - Flight.Alpha;
-			ArmsIK.Goals[1].Alpha *= 1.0f - Flight.Alpha;
+			// ...but for a gun it aims: the pose has brought the arms there, and the hands close on it as they do on the ground.
+			const float OffGun = 1.0f - Flight.Alpha * (1.0f - FMath::Clamp(MakeHuman->FlightAim, 0.0f, 1.0f));
+			ArmsIK.Goals[0].Alpha *= OffGun;
+			ArmsIK.Goals[1].Alpha *= OffGun;
 		}
 		// Feet that belong somewhere: the spots into component space.
 		for (int32 Side = 0; Side < 2; ++Side)
@@ -3175,6 +3177,19 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 				ArmsIK.Up = C.InverseTransformVectorNoScale(WUp).GetSafeNormal();
 				ArmsIK.Forward = C.InverseTransformVectorNoScale(WForward).GetSafeNormal();
 				ArmsIK.Right = C.InverseTransformVectorNoScale(WRight).GetSafeNormal();
+				if (Flight.Alpha > 0.5f && MakeHuman->FlightAim > 0.0f)
+				{
+					// Lying on the air: what an arm can do goes by the chest, not by which way the pawn stands.
+					const colony::PoseTurn& Chest = Flight.Pose.bone[static_cast<size_t>(colony::PoseBone::Spine3)];
+					const auto Axis = [&Chest](float X, float Y, float Z)
+					{
+						const colony::PoseVec V = Chest.turn(colony::PoseVec{X, Y, Z});
+						return FVector(V.x, -V.y, V.z);  // as FPawnFlightNode has it
+					};
+					ArmsIK.Up = Axis(0.0f, 0.0f, 1.0f);
+					ArmsIK.Forward = Axis(0.0f, -1.0f, 0.0f);
+					ArmsIK.Right = Axis(-1.0f, 0.0f, 0.0f);
+				}
 				NeckTip.Up = ArmsIK.Up;
 				NeckTip.Forward = ArmsIK.Forward;
 				NeckTip.Right = ArmsIK.Right;

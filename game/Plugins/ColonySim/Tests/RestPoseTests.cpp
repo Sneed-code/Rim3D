@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -74,6 +75,20 @@ RestSitter restSitter(float down, float thick, float backTop, float armTop) {
         s.shape.core[i] = thick * (1.0f - 0.85f * t);
     }
     return s;
+}
+
+std::shared_ptr<const DefDatabase> restDefsOnce() {
+    static const std::shared_ptr<const DefDatabase> defs = [] {
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::loadDirectory(COLONY_DATA_DIR, *db, errors);
+        return std::shared_ptr<const DefDatabase>(db);
+    }();
+    return defs;
+}
+
+float restApart(const PoseVec& a, const PoseVec& b) {
+    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
 }
 
 float restIntoSeat(const RestSitter& s, const std::array<PoseVec, kTailPoints>& at) {
@@ -507,5 +522,83 @@ TEST_CASE("rest pose: a tail keeps its place when its frame changes") {
     rest.step(moved.body, moved.shape, moved.seat, true, true, {2.0f, 2.0f}, rules, kRestFrame, now);
     for (size_t i = 0; i < now.size(); ++i) {
         CHECK(restFar(restSum(now[i], by, -1.0f), at[i]) < 0.01f);
+    }
+}
+
+TEST_CASE("limp wings: shot out of the air they stream behind, then lie down loose on the ground and stay there") {
+    const FlightPoser poser(*restDefsOnce());
+    for (const WingKind kind : {WingKind::Feather, WingKind::Leather}) {
+        for (const int rate : {120, 60, 12}) {
+            for (int way = 0; way < 4; ++way) {
+                // In full flight, wings spread; hit, it turns over and over on the way down and comes to lie on its back, front or side.
+                FlightPoseIn in;
+                in.wings = kind;
+                in.pitch = 1.2f;
+                FlightPose flying;
+                poser.pose(in, flying);
+                const float dt = 1.0f / static_cast<float>(rate);
+                const float fall = std::sqrt(2.0f * 12.0f / 9.81f);
+                const float lies = 1.5707963f * static_cast<float>(way);
+                const auto body = [&](float t) {
+                    WingLimp::Body b;
+                    const float down = std::min(t, fall);
+                    const float height = std::max(0.12f, 12.0f - 4.905f * down * down);
+                    const PoseTurn over{std::sin(0.5f * (1.5707963f)), 0.0f, 0.0f, std::cos(0.5f * (1.5707963f))};  // flat, face down or up
+                    const float roll = lies - 4.0f * (fall - down);
+                    const PoseTurn about{0.0f, std::sin(0.5f * roll), 0.0f, std::cos(0.5f * roll)};  // about the map's own y, along its body
+                    b.back = about * over;
+                    const PoseVec chest{0.0f, 7.0f * down, height};
+                    for (size_t side = 0; side < 2; ++side) {
+                        const PoseVec o = b.back.turn(PoseVec{side == 0 ? 0.055f : -0.055f, 0.075f, 0.0f});
+                        b.root[side] = PoseVec{chest.x + o.x, chest.y + o.y, std::max(0.03f, chest.z + o.z)};
+                    }
+                    return b;
+                };
+                WingLimp limp;
+                limp.start(body(0.0f), flying.wing, kind);
+                std::array<WingPose, 2> before = flying.wing;
+                std::array<WingPose, 2> now;
+                limp.pose(now);
+                CHECK(restApart(now[0].at[18], before[0].at[18]) < 1.0e-4f);  // from exactly where they were
+                float streams = -9.0f;
+                float jump = 0.0f;
+                float under = 0.0f;
+                float highest = 0.0f;
+                bool moves = true;
+                for (int i = 1; i <= static_cast<int>((fall + 4.0f) * static_cast<float>(rate)); ++i) {
+                    const float t = static_cast<float>(i) * dt;
+                    const WingLimp::Body b = body(t);
+                    moves = limp.step(b, dt);
+                    limp.pose(now);
+                    highest = 0.0f;
+                    for (size_t side = 0; side < 2; ++side) {
+                        for (size_t k = 0; k < kWingBones; ++k) {
+                            const PoseTurn& q = now[side].turn[k];
+                            CHECK(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w == doctest::Approx(1.0f).epsilon(0.002));
+                            PoseVec p = now[side].at[k];
+                            p.x = side == 0 ? p.x : -p.x;
+                            const PoseVec at = b.back.turn(p);
+                            const float z = b.root[side].z + at.z;
+                            highest = std::max(highest, z);
+                            if (t > fall + 0.3f && k > 0) {
+                                under = std::min(under, z);
+                            }
+                            if (t > 0.9f && t < fall && k > 10) {
+                                streams = std::max(streams, at.z);
+                            }
+                        }
+                        jump = std::max(jump, restApart(now[side].at[18], before[side].at[18]));
+                    }
+                    before = now;
+                }
+                const std::string made = kind == WingKind::Leather ? "leather " : "feathers ";
+                MESSAGE(made, rate, " a second, lying ", way, ": ends ", streams, " m over the back in the fall, fastest ", jump * static_cast<float>(rate), " m/s, ", under, " m under the ground, highest ", highest, " m");
+                CHECK(streams > 0.25f);
+                CHECK(jump * static_cast<float>(rate) < 30.0f);
+                CHECK(under > -0.03f);
+                CHECK(highest < 0.62f);  // nothing stands up stiff
+                CHECK_FALSE(moves);      // and it is at rest: nothing more is worked out
+            }
+        }
     }
 }

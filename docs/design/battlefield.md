@@ -7,11 +7,20 @@ apply to this, so don't make it a separate project: it's just placing pawns that
 
 ## How to start it
 
-Title screen > **Debug** > **Battle, 30 against 30**. It loads inside the one game (`DebugScenes.cpp`, scene `battle`,
+Title screen > **Debug** > **Battle, 100 against 100**. It loads inside the one game (`DebugScenes.cpp`, scene `battle`,
 smoke test `battle` in `SmokeTestBattle.cpp`), so every change to fighting, bodies, gear and drawing shows here too.
 The overseer camera starts over the middle of the field and the speed buttons work. A line at the top says how many of
 each side still stand, are down, dead or fleeing, and the shots fired. **K** starts a new battle (a new seed: new people,
 new gear deal, new layout). **F10** goes back to the title.
+
+## 100 a side, every race (sneed 2026-12-26)
+
+"add in the battle scene pawns of all races and increase the size to 100 vs 100". `perSide` (100) sets the size; the numbers of a side,
+its gear, grenadiers, front and cover are written for `sides.count` (30) and grow with it. `lineages` lists who stands on both sides, dealt
+round so that each side has about as many of each: 16 peoples, 6 or 7 of each, about 19 winged (harpies, Serpentrix, Buteos). A new race
+needs its name in that list and nothing else. Winged people get every kind of weapon like the rest (guns, bows, blades) but no shield and
+nothing on the back. How they fight in the air: [flight.md](flight.md) "Like crows", "Round behind them". What it costs:
+[crowd-fps.md](crowd-fps.md) "100 against 100".
 
 ## You in the battle
 
@@ -45,7 +54,7 @@ protagonist, a flat rainforest map of `BattlefieldRules.mapSize`, no wild animal
   to zeushammer) shuffled per side.
 
 Everything above is data in `data/defs/Rules/BattlefieldRules.json` (sides and factions, counts, gear sets, weapons,
-cover). Tests: `Tests/BattlefieldTests.cpp` (30 a side, 15 naked, at least one marine, 30 different weapons a side,
+cover). Tests: `Tests/BattlefieldTests.cpp` (the scene itself: 100 a side, every race, the winged ones shoot from the air and dive; and with 30 a side: 15 naked, at least one marine, 30 different weapons a side,
 cover built, a new seed is a new battle, the sides close in and fight).
 
 - **Drawn as real people** (sneed 2026-12-04: "I don't see any marine armour, just normal clothes, and no one naked"):

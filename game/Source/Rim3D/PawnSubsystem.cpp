@@ -69,6 +69,11 @@ namespace
 		TEXT("Pawns.FarBodiesSlow"), 0,
 		TEXT("1 poses the bodies of pawns past Pawns.NearDistance 8 times a second, like the hidden animation they copy; 0 every frame."), ECVF_Default);
 
+	TAutoConsoleVariable<int32> GPawnsBigCrowd(
+		TEXT("Pawns.BigCrowd"), 100,
+		TEXT("With this many people or more, those past Pawns.NearDistance are posed 8 times a second (flyers in the air every frame) and ")
+		TEXT("left out of ray tracing; 0 never (docs/design/crowd-fps.md)."), ECVF_Default);
+
 	constexpr float PawnNearTickInterval = 1.0f / 20.0f;
 	constexpr float PawnFarTickInterval = 1.0f / 8.0f;
 
@@ -1388,7 +1393,9 @@ void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
 	const int32 FullCount = FMath::Max(0, GPawnsFullDetail.GetValueOnGameThread());
 	const double Near = FMath::Square(GPawnsNearDistance.GetValueOnGameThread() * 100.0);
 	const bool bShow = GPawnsShowDetail.GetValueOnGameThread() != 0;
-	const float FarBodyInterval = GPawnsFarBodies.GetValueOnGameThread() != 0 ? PawnFarTickInterval : 0.0f;
+	const int32 BigCrowd = GPawnsBigCrowd.GetValueOnGameThread();
+	const bool bBigCrowd = BigCrowd > 0 && ByDistance.Num() >= BigCrowd;
+	const float FarBodyInterval = bBigCrowd || GPawnsFarBodies.GetValueOnGameThread() != 0 ? PawnFarTickInterval : 0.0f;
 	DetailCounts = FSimPawnDetailCounts();
 	for (int32 i = 0; i < ByDistance.Num(); ++i)
 	{
@@ -1408,10 +1415,13 @@ void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
 		}
 		else
 		{
-			Pawn->SetDetail(ESimPawnDetail::Simple, PawnFarTickInterval, FarBodyInterval);
+			// Wings beat too wide a way for 8 poses a second.
+			Pawn->SetDetail(ESimPawnDetail::Simple, PawnFarTickInterval, Pawn->GetFlightWeight() > 0.0f ? 0.0f : FarBodyInterval);
 			++DetailCounts.Far;
 			Mark = FColor::Red;
 		}
+		// Out a little later than back in, so that nobody at the edge goes in and out all the time.
+		Pawn->SetInRays(!bBigCrowd || i < FullCount || ByDistance[i].Key < Near * (Pawn->IsInRays() ? 1.3 : 1.0));
 		if (bShow)
 		{
 			DrawDebugPoint(GetWorld(), Pawn->GetActorLocation() + FVector(0.0, 0.0, 220.0), 12.0f, Mark);

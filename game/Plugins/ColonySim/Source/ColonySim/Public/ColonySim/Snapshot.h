@@ -546,6 +546,12 @@ struct ThingView {
         Entity prey = kNoEntity;
         bool arms = false;      // whom it carries is in its arms, not its feet...
         float held = 0.0f;      // ...and this far up from the ground into them, 0 to 1
+        // It has a gun or a bow up for somebody within the reach of its arms: where the middle of them is from its own chest, metres.
+        bool aims = false;
+        uint8_t aimKind = 0;    // FlightAimKind
+        float aimX = 0.0f;
+        float aimY = 0.0f;
+        float aimZ = 0.0f;
     };
     Flying flying;
     // Running on walls and roofs (docs/design/wall-running.md); z is where its feet are.

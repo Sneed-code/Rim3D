@@ -1039,6 +1039,20 @@ void ASimPawnActor::SetDetail(ESimPawnDetail InDetail, float TickInterval, float
 	}
 }
 
+void ASimPawnActor::SetInRays(bool bIn)
+{
+	if (bInRays == bIn)
+	{
+		return;
+	}
+	bInRays = bIn;
+	TInlineComponentArray<USkeletalMeshComponent*> Meshes(this);
+	for (USkeletalMeshComponent* Mesh : Meshes)
+	{
+		Mesh->SetVisibleInRayTracing(bIn);
+	}
+}
+
 void ASimPawnActor::PlayAction(colony::PawnAction Action)
 {
 	USimPawnAnimInstance* Anim = GetAnim();

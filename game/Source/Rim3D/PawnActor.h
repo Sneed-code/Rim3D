@@ -72,6 +72,9 @@ public:
 	 *  shows only at full detail. */
 	/** `DrawnInterval`: seconds between poses of the MakeHuman body that copies the hidden one (0 every frame). */
 	void SetDetail(ESimPawnDetail InDetail, float TickInterval, float DrawnInterval = 0.0f);
+	/** Whether reflections and bounced light see it: every body there is costs its share each frame, however far. */
+	void SetInRays(bool bIn);
+	bool IsInRays() const { return bInRays; }
 
 	/** Plays the short animation for what the pawn did (picked up, put down). */
 	void PlayAction(colony::PawnAction Action);
@@ -380,6 +383,9 @@ public:
 	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
 	float GetFlightWeight() const { return FlightBody; }
+	/** How far it has its gun or bow up on the wing (0 on the ground or when it aims at nobody), and the way that points in the
+	 *  world: X along the barrel, Z up for the weapon (docs/design/flight.md, "Aiming on the wing"). */
+	float GetFlightAim(FQuat& OutFrame) const;
 	/** How much of the body the egg-laying pose has, 0 to 1 (docs/design/egg-laying.md). */
 	float GetEggWeight() const { return EggWeight; }
 	/** How high the bed she lays on carries her now (cm). */
@@ -680,6 +686,9 @@ private:
 	TObjectPtr<USkeletalMeshComponent> HarpyWings;
 	// Wings and tails out of the way (PawnRest.cpp, docs/design/wings-tails-rest.md).
 	colony::WingRest WingsAtRest;
+	/** Down or dead nothing holds the wings: they hang, trail and lie by their own weight (docs/design/flight.md "Limp"). */
+	colony::WingLimp WingsLimp;
+	bool UpdateLimpWings(const colony::ThingView& Now, float DeltaTime);
 	bool bRestWings = false;      // ...and they have been folded once
 	TWeakObjectPtr<const USkeletalMesh> TailBindFrom;  // the mesh whose tail the pose moves, and the body it is on...
 	TWeakObjectPtr<const USkeletalMesh> TailBindBody;
@@ -1338,6 +1347,7 @@ private:
 
 	colony::Entity Thing = colony::kNoEntity;
 	ESimPawnDetail Detail = ESimPawnDetail::Full;
+	bool bInRays = true;
 	float CruiseSpeed = 400.0f;
 	float Yaw = 0.0f;
 	/** The facing drawn (degrees): Yaw, through a damped spring, so a body the sim turns 30 degrees in a few frames

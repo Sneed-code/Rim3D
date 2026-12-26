@@ -1306,7 +1306,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
 }
 
 Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad& squad, const std::string& kind, bool kidnapper,
-                              const TroopSpec* troops, uint64_t* seed) {
+                              const TroopSpec* troops, uint64_t* seed, const std::string& people) {
     entt::registry& reg = things_.registry();
     const Entity pawn = things_.spawn(race, cell);
     if (pawn == kNoEntity || !reg.all_of<Mover, Posture>(pawn)) {
@@ -1316,7 +1316,7 @@ Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad
     // A whole person, made like a colonist; raiders who won't fight are made again.
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
     const Def* kindDef = defs_.find("PawnKinds", kind);
-    const std::string lineage = troopLineage(defs_, squad.faction, kindDef);
+    const std::string lineage = people.empty() ? troopLineage(defs_, squad.faction, kindDef) : people;
     Colonist person;
     for (uint64_t tries = 0; tries < 20; ++tries) {
         std::string ignored;
@@ -1449,7 +1449,7 @@ uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector
     const std::string race = "Human";
     for (size_t i = 0; i < fighters.size(); ++i) {
         const CellPos cell = cells[i];
-        const Entity pawn = makeRaider(race, cell, squad, "Skirmisher", false);
+        const Entity pawn = makeRaider(race, cell, squad, "Skirmisher", false, nullptr, nullptr, fighters[i].lineage);
         if (pawn == kNoEntity) {
             continue;
         }
@@ -1459,7 +1459,9 @@ uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector
         for (const SkirmishWear& wear : fighters[i].apparel) {
             giveGear(pawn, cell, wear.thing, wear.stuff);
         }
-        giveDefaultShield(pawn, cell, faction);
+        if (!lineageFlies(defs_, fighters[i].lineage)) {
+            giveDefaultShield(pawn, cell, faction);  // nothing on the arm of one that flies
+        }
         Fighter& f = fighters_.enlist(pawn, "raiding");
         f.advances = true;
         f.squad = squad.id;

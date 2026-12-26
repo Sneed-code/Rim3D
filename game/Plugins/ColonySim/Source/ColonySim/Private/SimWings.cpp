@@ -256,6 +256,13 @@ void Sim::showFlight(Entity entity, ThingView& view) const {
         fly.held = flight_->holdShare(entity);
     }
     fly.strikeIn = flight_->strikeIn(entity);
+    if (const FighterSystem::FlyAim aim = fighters_->flyAim(entity); aim.on) {
+        fly.aims = true;
+        fly.aimKind = static_cast<uint8_t>(aim.kind);
+        fly.aimX = aim.x;
+        fly.aimY = aim.y;
+        fly.aimZ = aim.z;
+    }
     fly.blow = static_cast<uint8_t>(wing->blow);
     const int64_t since = time_.steps - wing->blowAt;
     fly.sinceBlow = wing->blowAt >= 0 && since < 60 ? static_cast<int>(since) : -1;

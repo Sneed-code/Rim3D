@@ -1440,3 +1440,225 @@ TEST_CASE("flight: a wing hacked off is a wound she lives with, but she never fl
     sim->health().applyHit(man, cut, 14.0f, 0);
     CHECK_FALSE(reg.all_of<Wings>(man));
 }
+
+namespace {
+
+float flightTestWrap(float a) { return std::remainder(a, 6.2831853f); }
+
+PoseVec flightTestJoint(const FlightPose& pose, PoseBone bone) {
+    int b = static_cast<int>(bone);
+    PoseVec at{0.0f, 0.0f, 0.0f};
+    while (b >= 0) {
+        const int up = poseBoneParent(b);
+        if (up < 0) {
+            at = PoseVec{at.x + pose.hips.x, at.y + pose.hips.y, at.z + pose.hips.z};
+        } else {
+            const PoseVec a = FlightPoser::jointAtRest(b);
+            const PoseVec c = FlightPoser::jointAtRest(up);
+            const PoseVec o = pose.bone[static_cast<size_t>(up)].turn(PoseVec{a.x - c.x, a.y - c.y, a.z - c.z});
+            at = PoseVec{at.x + o.x, at.y + o.y, at.z + o.z};
+        }
+        b = up;
+    }
+    return at;
+}
+
+// How near a point comes to the line from `a` on along `way`, `length` long.
+float flightTestOffLine(const PoseVec& p, const PoseVec& a, const PoseVec& way, float length) {
+    const PoseVec d{p.x - a.x, p.y - a.y, p.z - a.z};
+    const float t = std::clamp(d.x * way.x + d.y * way.y + d.z * way.z, 0.0f, length);
+    const PoseVec o{d.x - way.x * t, d.y - way.y * t, d.z - way.z * t};
+    return std::sqrt(o.x * o.x + o.y * o.y + o.z * o.z);
+}
+
+}  // namespace
+
+TEST_CASE("flight pose: aiming on the wing the weapon points at the target, clear of wings and legs, and lowers without a jump") {
+    const FlightPoser poser(*flightTestDefs());
+    FlightPoseIn plain;
+    plain.armed = 1.0f;
+    FlightPose was;
+    poser.pose(plain, was);
+    FlightPoseIn none = plain;
+    flightPoseAim(none, FlightAimKind::Long, 3.0f, 9.0f, -4.0f, 0.0f);
+    none.aim = 0.0f;
+    FlightPose same;
+    poser.pose(none, same);
+    CHECK(same.hips.z == was.hips.z);  // the flight as it was approved, to the bit, when nobody aims
+    for (size_t b = 0; b < was.bone.size(); ++b) {
+        CHECK(same.bone[b].x == was.bone[b].x);
+        CHECK(same.bone[b].w == was.bone[b].w);
+    }
+    const float arc = flightTestSim()->flight().rules().fireArc;
+    for (const FlightAimKind kind : {FlightAimKind::Long, FlightAimKind::Pistol, FlightAimKind::Bow}) {
+        float off = 0.0f;
+        float wing = 9.0f;
+        float legs = 9.0f;
+        float hand = 0.0f;
+        for (const WingKind wings : {WingKind::Feather, WingKind::Leather}) {
+            for (const float side : {-arc, -0.8f, 0.0f, 0.8f, arc}) {
+                for (const float down : {0.25f, 0.6f, 1.1f}) {
+                    for (int beat = 0; beat < 8; ++beat) {
+                        FlightPoseIn in;
+                        in.soft = in.swing.on = true;
+                        in.armed = 1.0f;
+                        in.wings = wings;
+                        in.human = wings == WingKind::Leather;
+                        in.beat = static_cast<float>(beat) / 8.0f;
+                        flightPoseAim(in, kind, 10.0f * std::cos(side) * std::cos(down), 10.0f * std::sin(side) * std::cos(down), -10.0f * std::sin(down), 0.0f);
+                        FlightPose pose;
+                        poser.pose(in, pose);
+                        off = std::max(off, std::acos(std::clamp(pose.aimWay.x * in.aimAt.x + pose.aimWay.y * in.aimAt.y + pose.aimWay.z * in.aimAt.z, -1.0f, 1.0f)));
+                        const PoseVec grip = flightTestJoint(pose, PoseBone::HandR);
+                        if (kind == FlightAimKind::Long) {
+                            hand = std::max(hand, flightTestOffLine(flightTestJoint(pose, PoseBone::HandL), grip, pose.aimWay, 0.7f));
+                        }
+                        if (kind != FlightAimKind::Bow) {
+                            const float length = kind == FlightAimKind::Long ? 0.65f : 0.25f;
+                            const PoseTurn& back = pose.bone[static_cast<size_t>(PoseBone::Spine3)];
+                            const PoseVec chest = flightTestJoint(pose, PoseBone::Spine3);
+                            const PoseVec rest = FlightPoser::jointAtRest(static_cast<int>(PoseBone::Spine3));
+                            for (size_t s = 0; s < 2; ++s) {
+                                for (size_t w = 1; w < kWingBones; ++w) {
+                                    const PoseVec p = pose.wing[s].at[w];
+                                    const PoseVec o = back.turn(PoseVec{(s == 0 ? 1.0f : -1.0f) * (p.x + 0.055f), p.y + 0.075f - rest.y, p.z + 1.215f - rest.z});
+                                    wing = std::min(wing, flightTestOffLine(PoseVec{chest.x + o.x, chest.y + o.y, chest.z + o.z}, grip, pose.aimWay, length));
+                                }
+                            }
+                            legs = std::min(legs, flightTestOffLine(flightTestJoint(pose, PoseBone::CalfL), grip, pose.aimWay, length));
+                            legs = std::min(legs, flightTestOffLine(flightTestJoint(pose, PoseBone::CalfR), grip, pose.aimWay, length));
+                        }
+                    }
+                }
+            }
+        }
+        MESSAGE("weapon ", static_cast<int>(kind), ": ", off, " rad off, ", wing, " m from the wings, ", legs, " m from the knees, other hand ", hand, " m off it");
+        CHECK(off < 0.02f);
+        CHECK(wing > 0.12f);
+        CHECK(legs > 0.15f);
+        CHECK(hand < 0.09f);
+    }
+    // Up, across from one side to the other, and down again.
+    FlightFlow flow;
+    flow.start(11);
+    FlightPose before;
+    float turned = 0.0f;
+    for (int i = 0; i < 60 * 6; ++i) {
+        FlightPoseIn in;
+        in.armed = 1.0f;
+        in.seconds = static_cast<float>(i) / 60.0f + 3.0f;
+        in.lift = 10.0f;
+        if (i > 60 && i < 270) {
+            flightPoseAim(in, FlightAimKind::Long, 5.0f, i < 160 ? 9.0f : -9.0f, -6.0f, 0.0f);
+        }
+        flow.follow(in, 1.0f / 60.0f);
+        FlightPose pose;
+        poser.pose(in, pose);
+        flow.settle(in, pose, 1.0f / 60.0f);
+        for (size_t b = 0; i > 1 && b < pose.bone.size(); ++b) {
+            turned = std::max(turned, flightTestApart(before.bone[b], pose.bone[b]) * 60.0f);
+        }
+        before = pose;
+    }
+    MESSAGE("quickest bone ", turned, " rad a second");
+    CHECK(turned < 25.0f);
+}
+
+TEST_CASE("flight: a flyer with a gun moves about them like a crow, never on a ring, and only fires where its arms reach") {
+    int shots = 0;
+    for (uint64_t seed = 1; seed <= 3; ++seed) {
+        auto sim = flightTestSim(seed);
+        entt::registry& reg = sim->things().registry();
+        const Entity h = flightTestHarpy(*sim, 40.5f, 80.5f, "HarpyBow");
+        FLIGHT_REQUIRE(h != kNoEntity);
+        flightTestRouse(*sim, h, CellPos{90, 80, 0});
+        const Entity man = flightTestMan(*sim, 90.5f, 80.5f);
+        float near = 999.0f;
+        float far = 0.0f;
+        float low = 999.0f;
+        float high = 0.0f;
+        int lefts = 0;
+        int rights = 0;
+        int aims = 0;
+        int behind = 0;
+        for (int i = 0; i < 30 * 80; ++i) {
+            reg.replace<Health>(man, Health{});
+            sim->health().refresh(man);
+            sim->step();
+            if (!reg.valid(h) || sim->flight().of(h) == nullptr) {
+                break;
+            }
+            const Flight& f = *sim->flight().of(h);
+            const Position& her = reg.get<Position>(h);
+            const Position& him = reg.get<Position>(man);
+            const float off = std::fabs(flightTestWrap(std::atan2(him.y - her.y, him.x - her.x) - f.yaw));
+            for (const Event& e : sim->events()) {
+                if (e.type == EventType::ShotFired && e.thing == h && f.phase == FlightPhase::Fly) {
+                    ++shots;
+                    CHECK(off < sim->flight().rules().fireArc + 0.45f);
+                }
+            }
+            const FighterSystem::FlyAim aim = sim->fighters().flyAim(h);
+            aims += aim.on ? 1 : 0;
+            if (aim.on) {
+                CHECK(aim.kind == FlightAimKind::Bow);
+                CHECK(aim.z < 0.0f);
+                behind += off > sim->flight().rules().fireArc + 0.4f ? 1 : 0;
+            }
+            const float d = std::hypot(her.x - him.x, her.y - him.y);
+            if (i > 30 * 20 && f.phase == FlightPhase::Fly) {
+                near = std::min(near, d);
+                far = std::max(far, d);
+                low = std::min(low, f.lift);
+                high = std::max(high, f.lift);
+                lefts += f.bank > 0.15f ? 1 : 0;
+                rights += f.bank < -0.15f ? 1 : 0;
+            }
+        }
+        MESSAGE("seed ", seed, ": ", near, " to ", far, " m off, ", low, " to ", high, " m up, banked left ", lefts, ", right ", rights, ", aimed ", aims, " steps");
+        CHECK(far - near > 12.0f);
+        CHECK(high - low > 4.0f);
+        CHECK(lefts > 60);
+        CHECK(rights > 60);
+        CHECK(aims > 200);
+        CHECK(behind == 0);
+    }
+    CHECK(shots >= 6);
+}
+
+TEST_CASE("flight: one with a blade goes round to their side or their back before it dives, and they see it less") {
+    int behind = 0;
+    int flank = 0;
+    int all = 0;
+    for (uint64_t seed = 1; seed <= 8; ++seed) {
+        auto sim = flightTestSim(seed);
+        entt::registry& reg = sim->things().registry();
+        const Entity h = flightTestHarpy(*sim, 50.5f, 80.5f);
+        FLIGHT_REQUIRE(h != kNoEntity);
+        flightTestRouse(*sim, h, CellPos{90, 80, 0});
+        const Entity man = flightTestMan(*sim, 90.5f, 80.5f);
+        float before = 0.0f;
+        for (int i = 0; i < 30 * 70; ++i) {
+            reg.replace<Health>(man, Health{});
+            sim->health().refresh(man);
+            Posture& p = reg.get_or_emplace<Posture>(man);
+            p.facingX = -1.0f;  // he looks to where she first came from
+            p.facingY = 0.0f;
+            const Position& her = reg.get<Position>(h);
+            const Position& him = reg.get<Position>(man);
+            before = std::fabs(flightTestWrap(std::atan2(her.y - him.y, her.x - him.x) - 3.1415927f));
+            sim->step();
+            const int dives = flightTestCount(*sim, "dive") + flightTestCount(*sim, "dive with weapon");
+            if (dives > 0) {
+                ++all;
+                behind += before >= sim->flight().rules().behindFrom - 0.1f ? 1 : 0;
+                flank += before >= sim->flight().rules().flankFrom - 0.1f && before < sim->flight().rules().behindFrom - 0.1f ? 1 : 0;
+            }
+        }
+    }
+    MESSAGE(all, " dives, from behind ", behind, ", from the side ", flank);
+    CHECK(all >= 12);
+    CHECK(behind * 3 >= all);
+    CHECK(flank >= 1);
+    CHECK((behind + flank) * 3 >= all * 2);
+}
