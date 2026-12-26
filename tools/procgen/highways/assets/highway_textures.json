@@ -1,0 +1,2314 @@
+{
+  "schemaVersion": 2,
+  "source": "Verified free photo scans: 59 Poly Haven CC0 sets (polyhaven_index.json), 45 Quixel Megascans 4K sets already downloaded on PC (megascans_catalogue.json), plus 1 procedural highway lane/gore thermoplastic paint mask.",
+  "swap": "Shares the exact loader schema of assets/terrain_textures.json and data/streets/street_textures.json: set any layer's source to local and drop <layer>_color + <layer>_normal (DX) in game/Content/ThirdParty/HighwayTextures/.",
+  "fields": "source: polyhaven, megascans, local, or procedural. id: verified asset id on that source. tileMetres: metres per repeat. roughness: dry roughness. wetRoughness: monsoon rain-slick roughness. wetDarken: porous diffuse darkening fraction.",
+  "layers": {
+    "hw_asphalt_clean_01": {
+      "source": "polyhaven",
+      "id": "clean_asphalt",
+      "tileMetres": 2.1,
+      "roughness": 0.72,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/clean_asphalt"
+    },
+    "hw_asphalt_01": {
+      "source": "polyhaven",
+      "id": "asphalt_01",
+      "tileMetres": 2.1,
+      "roughness": 0.76,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_01"
+    },
+    "hw_asphalt_02": {
+      "source": "polyhaven",
+      "id": "asphalt_02",
+      "tileMetres": 3.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_02"
+    },
+    "hw_asphalt_03": {
+      "source": "polyhaven",
+      "id": "asphalt_03",
+      "tileMetres": 2.05,
+      "roughness": 0.81,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_03"
+    },
+    "hw_asphalt_04": {
+      "source": "polyhaven",
+      "id": "asphalt_04",
+      "tileMetres": 4.0,
+      "roughness": 0.78,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_04"
+    },
+    "hw_asphalt_05": {
+      "source": "polyhaven",
+      "id": "asphalt_05",
+      "tileMetres": 2.0,
+      "roughness": 0.75,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_05"
+    },
+    "hw_asphalt_06": {
+      "source": "polyhaven",
+      "id": "asphalt_06",
+      "tileMetres": 3.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_06"
+    },
+    "hw_asphalt_07": {
+      "source": "polyhaven",
+      "id": "asphalt_07",
+      "tileMetres": 2.5,
+      "roughness": 0.77,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_07"
+    },
+    "hw_asphalt_track": {
+      "source": "polyhaven",
+      "id": "asphalt_track",
+      "tileMetres": 2.0,
+      "roughness": 0.74,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_track"
+    },
+    "hw_asphalt_pit": {
+      "source": "polyhaven",
+      "id": "asphalt_pit_lane",
+      "tileMetres": 2.0,
+      "roughness": 0.73,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_pit_lane"
+    },
+    "hw_asphalt_worn": {
+      "source": "polyhaven",
+      "id": "worn_asphalt",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_asphalt"
+    },
+    "hw_asphalt_damaged_01": {
+      "source": "polyhaven",
+      "id": "road_damaged",
+      "tileMetres": 2.2,
+      "roughness": 0.86,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/road_damaged"
+    },
+    "hw_asphalt_damaged_02": {
+      "source": "polyhaven",
+      "id": "road_damaged_2",
+      "tileMetres": 2.2,
+      "roughness": 0.85,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/road_damaged_2"
+    },
+    "hw_asphalt_ms_fresh": {
+      "source": "megascans",
+      "id": "sfrofg0a",
+      "name": "Asphalt Fresh",
+      "path": "Megascans/urban_surface/asphalt_fresh_sfrofg0a_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.74,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_asphalt_ms_road_01": {
+      "source": "megascans",
+      "id": "rltw3fp0",
+      "name": "Asphalt Road",
+      "path": "Megascans/urban_surface/asphalt_road_rltw3fp0_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_asphalt_ms_road_02": {
+      "source": "megascans",
+      "id": "rltw3lp0",
+      "name": "Asphalt Road",
+      "path": "Megascans/urban_surface/asphalt_road_rltw3lp0_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_asphalt_ms_gothenburg_01": {
+      "source": "megascans",
+      "id": "tiggcjdo",
+      "name": "Asphalt Road",
+      "path": "Megascans/urban_surface/asphalt_road_tiggcjdo_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.78,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_asphalt_ms_gothenburg_02": {
+      "source": "megascans",
+      "id": "tigkfb3o",
+      "name": "Asphalt Road",
+      "path": "Megascans/urban_surface/asphalt_road_tigkfb3o_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_asphalt_ms_cracked_01": {
+      "source": "megascans",
+      "id": "sivodcfa",
+      "name": "Cracked Asphalt",
+      "path": "Megascans/urban_surface/cracked_asphalt_sivodcfa_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.85,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_asphalt_ms_cracked_02": {
+      "source": "megascans",
+      "id": "vi4hcfo",
+      "name": "Cracked Asphalt",
+      "path": "Megascans/urban_surface/cracked_asphalt_vi4hcfo_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_asphalt_ms_cracked_03": {
+      "source": "megascans",
+      "id": "viucdag",
+      "name": "Cracked Asphalt",
+      "path": "Megascans/urban_surface/cracked_asphalt_viucdag_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.86,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_asphalt_ms_striped": {
+      "source": "megascans",
+      "id": "ufoidcskw",
+      "name": "Striped Asphalt",
+      "path": "Megascans/urban_surface/striped_asphalt_ufoidcskw_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.77,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_conc_clean_01": {
+      "source": "polyhaven",
+      "id": "concrete",
+      "tileMetres": 4.0,
+      "roughness": 0.82,
+      "wetRoughness": 0.24,
+      "wetDarken": 0.28,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete"
+    },
+    "hw_conc_brushed_01": {
+      "source": "polyhaven",
+      "id": "brushed_concrete",
+      "tileMetres": 2.5,
+      "roughness": 0.8,
+      "wetRoughness": 0.22,
+      "wetDarken": 0.28,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brushed_concrete"
+    },
+    "hw_conc_brushed_02": {
+      "source": "polyhaven",
+      "id": "brushed_concrete_2",
+      "tileMetres": 2.5,
+      "roughness": 0.81,
+      "wetRoughness": 0.23,
+      "wetDarken": 0.29,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brushed_concrete_2"
+    },
+    "hw_conc_brushed_03": {
+      "source": "polyhaven",
+      "id": "brushed_concrete_03",
+      "tileMetres": 2.0,
+      "roughness": 0.82,
+      "wetRoughness": 0.24,
+      "wetDarken": 0.28,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brushed_concrete_03"
+    },
+    "hw_conc_brushed_04": {
+      "source": "polyhaven",
+      "id": "brushed_concrete_04",
+      "tileMetres": 2.0,
+      "roughness": 0.83,
+      "wetRoughness": 0.24,
+      "wetDarken": 0.29,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brushed_concrete_04"
+    },
+    "hw_conc_panels": {
+      "source": "polyhaven",
+      "id": "concrete_panels",
+      "tileMetres": 4.0,
+      "roughness": 0.78,
+      "wetRoughness": 0.22,
+      "wetDarken": 0.26,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_panels"
+    },
+    "hw_conc_slab_01": {
+      "source": "polyhaven",
+      "id": "concrete_slab_wall",
+      "tileMetres": 2.3,
+      "roughness": 0.84,
+      "wetRoughness": 0.25,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_slab_wall"
+    },
+    "hw_conc_slab_02": {
+      "source": "polyhaven",
+      "id": "concrete_slab_wall_02",
+      "tileMetres": 2.1,
+      "roughness": 0.85,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_slab_wall_02"
+    },
+    "hw_conc_wall_01": {
+      "source": "polyhaven",
+      "id": "concrete_wall_001",
+      "tileMetres": 1.5,
+      "roughness": 0.83,
+      "wetRoughness": 0.24,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_001"
+    },
+    "hw_conc_wall_03": {
+      "source": "polyhaven",
+      "id": "concrete_wall_003",
+      "tileMetres": 3.0,
+      "roughness": 0.85,
+      "wetRoughness": 0.25,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_003"
+    },
+    "hw_conc_wall_04": {
+      "source": "polyhaven",
+      "id": "concrete_wall_004",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.25,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_004"
+    },
+    "hw_conc_wall_06": {
+      "source": "polyhaven",
+      "id": "concrete_wall_006",
+      "tileMetres": 2.0,
+      "roughness": 0.86,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_006"
+    },
+    "hw_conc_wall_07": {
+      "source": "polyhaven",
+      "id": "concrete_wall_007",
+      "tileMetres": 2.16,
+      "roughness": 0.84,
+      "wetRoughness": 0.25,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_007"
+    },
+    "hw_conc_wall_08": {
+      "source": "polyhaven",
+      "id": "concrete_wall_008",
+      "tileMetres": 2.71,
+      "roughness": 0.85,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_008"
+    },
+    "hw_conc_dirty": {
+      "source": "polyhaven",
+      "id": "dirty_concrete",
+      "tileMetres": 3.0,
+      "roughness": 0.88,
+      "wetRoughness": 0.28,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dirty_concrete"
+    },
+    "hw_conc_cracked_01": {
+      "source": "polyhaven",
+      "id": "cracked_concrete",
+      "tileMetres": 2.0,
+      "roughness": 0.89,
+      "wetRoughness": 0.28,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cracked_concrete"
+    },
+    "hw_conc_cracked_02": {
+      "source": "polyhaven",
+      "id": "cracked_concrete_02",
+      "tileMetres": 2.23,
+      "roughness": 0.89,
+      "wetRoughness": 0.29,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cracked_concrete_02"
+    },
+    "hw_conc_chipped": {
+      "source": "polyhaven",
+      "id": "chipped_concrete",
+      "tileMetres": 2.0,
+      "roughness": 0.88,
+      "wetRoughness": 0.28,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/chipped_concrete"
+    },
+    "hw_conc_layers_01": {
+      "source": "polyhaven",
+      "id": "concrete_layers",
+      "tileMetres": 1.55,
+      "roughness": 0.87,
+      "wetRoughness": 0.27,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_layers"
+    },
+    "hw_conc_layers_02": {
+      "source": "polyhaven",
+      "id": "concrete_layers_02",
+      "tileMetres": 2.0,
+      "roughness": 0.87,
+      "wetRoughness": 0.27,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_layers_02"
+    },
+    "hw_conc_moss": {
+      "source": "polyhaven",
+      "id": "concrete_moss",
+      "tileMetres": 3.0,
+      "roughness": 0.9,
+      "wetRoughness": 0.3,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_moss"
+    },
+    "hw_conc_ms_precast": {
+      "source": "megascans",
+      "id": "vdqhbg0",
+      "name": "Precast Concrete Wall",
+      "path": "Megascans/urban_surface/precast_concrete_wall_vdqhbg0_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.81,
+      "wetRoughness": 0.23,
+      "wetDarken": 0.28,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_conc_ms_stained": {
+      "source": "megascans",
+      "id": "vcrhdja",
+      "name": "Stained Concrete Wall",
+      "path": "Megascans/urban_surface/stained_concrete_wall_vcrhdja_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.86,
+      "wetRoughness": 0.27,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_conc_ms_damaged": {
+      "source": "megascans",
+      "id": "vdcnfcd",
+      "name": "Damaged Concrete Wall",
+      "path": "Megascans/urban_surface/damaged_concrete_wall_vdcnfcd_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.89,
+      "wetRoughness": 0.29,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_conc_ms_dirty_01": {
+      "source": "megascans",
+      "id": "sbwhxvp0",
+      "name": "Dirty Concrete",
+      "path": "Megascans/urban_surface/dirty_concrete_sbwhxvp0_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.87,
+      "wetRoughness": 0.28,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_conc_ms_dirty_02": {
+      "source": "megascans",
+      "id": "teriedeg",
+      "name": "Dirty Concrete",
+      "path": "Megascans/urban_surface/dirty_concrete_teriedeg_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.88,
+      "wetRoughness": 0.28,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_conc_ms_dirty_03": {
+      "source": "megascans",
+      "id": "ueypchdcw",
+      "name": "Dirty Concrete",
+      "path": "Megascans/urban_surface/dirty_concrete_ueypchdcw_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.87,
+      "wetRoughness": 0.27,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_conc_ms_wall_rough": {
+      "source": "megascans",
+      "id": "ubvjdgfew",
+      "name": "Concrete Wall",
+      "path": "Megascans/urban_surface/concrete_wall_ubvjdgfew_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.88,
+      "wetRoughness": 0.28,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_steel_plate_01": {
+      "source": "polyhaven",
+      "id": "metal_plate",
+      "tileMetres": 1.0,
+      "roughness": 0.42,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.18,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/metal_plate"
+    },
+    "hw_steel_plate_02": {
+      "source": "polyhaven",
+      "id": "metal_plate_02",
+      "tileMetres": 2.0,
+      "roughness": 0.46,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.18,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/metal_plate_02"
+    },
+    "hw_steel_blue_plate": {
+      "source": "polyhaven",
+      "id": "blue_metal_plate",
+      "tileMetres": 2.5,
+      "roughness": 0.48,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.2,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/blue_metal_plate"
+    },
+    "hw_steel_box_profile": {
+      "source": "polyhaven",
+      "id": "box_profile_metal_sheet",
+      "tileMetres": 2.0,
+      "roughness": 0.44,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.18,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/box_profile_metal_sheet"
+    },
+    "hw_steel_corrugated_01": {
+      "source": "polyhaven",
+      "id": "corrugated_iron",
+      "tileMetres": 1.12,
+      "roughness": 0.56,
+      "wetRoughness": 0.2,
+      "wetDarken": 0.22,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/corrugated_iron"
+    },
+    "hw_steel_corrugated_02": {
+      "source": "polyhaven",
+      "id": "corrugated_iron_02",
+      "tileMetres": 2.7,
+      "roughness": 0.58,
+      "wetRoughness": 0.2,
+      "wetDarken": 0.22,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/corrugated_iron_02"
+    },
+    "hw_steel_corrugated_03": {
+      "source": "polyhaven",
+      "id": "corrugated_iron_03",
+      "tileMetres": 2.0,
+      "roughness": 0.55,
+      "wetRoughness": 0.19,
+      "wetDarken": 0.21,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/corrugated_iron_03"
+    },
+    "hw_steel_grate_rusty": {
+      "source": "polyhaven",
+      "id": "metal_grate_rusty",
+      "tileMetres": 1.0,
+      "roughness": 0.62,
+      "wetRoughness": 0.22,
+      "wetDarken": 0.24,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/metal_grate_rusty"
+    },
+    "hw_steel_grid_rusty": {
+      "source": "polyhaven",
+      "id": "rusty_metal_grid",
+      "tileMetres": 1.8,
+      "roughness": 0.64,
+      "wetRoughness": 0.23,
+      "wetDarken": 0.25,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_grid"
+    },
+    "hw_steel_painted_rusty": {
+      "source": "polyhaven",
+      "id": "rusty_painted_metal",
+      "tileMetres": 2.2,
+      "roughness": 0.66,
+      "wetRoughness": 0.24,
+      "wetDarken": 0.26,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_painted_metal"
+    },
+    "hw_steel_green_rust": {
+      "source": "polyhaven",
+      "id": "green_metal_rust",
+      "tileMetres": 1.0,
+      "roughness": 0.68,
+      "wetRoughness": 0.25,
+      "wetDarken": 0.26,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/green_metal_rust"
+    },
+    "hw_steel_rust_coarse": {
+      "source": "polyhaven",
+      "id": "rust_coarse_01",
+      "tileMetres": 2.2,
+      "roughness": 0.78,
+      "wetRoughness": 0.28,
+      "wetDarken": 0.28,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rust_coarse_01"
+    },
+    "hw_steel_rust_02": {
+      "source": "polyhaven",
+      "id": "rusty_metal_02",
+      "tileMetres": 1.0,
+      "roughness": 0.74,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.26,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_02"
+    },
+    "hw_steel_rust_03": {
+      "source": "polyhaven",
+      "id": "rusty_metal_03",
+      "tileMetres": 1.35,
+      "roughness": 0.76,
+      "wetRoughness": 0.27,
+      "wetDarken": 0.27,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_03"
+    },
+    "hw_steel_rust_04": {
+      "source": "polyhaven",
+      "id": "rusty_metal_04",
+      "tileMetres": 2.0,
+      "roughness": 0.75,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.26,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_04"
+    },
+    "hw_steel_ms_corrugated_blue": {
+      "source": "megascans",
+      "id": "tdhnebok",
+      "name": "Corrugated Metal Sheet",
+      "path": "Megascans/urban_surface/corrugated_metal_sheet_tdhnebok_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.54,
+      "wetRoughness": 0.18,
+      "wetDarken": 0.22,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_steel_ms_corrugated_rust": {
+      "source": "megascans",
+      "id": "teendf3q",
+      "name": "Corrugated Metal Sheet",
+      "path": "Megascans/urban_surface/corrugated_metal_sheet_teendf3q_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.68,
+      "wetRoughness": 0.24,
+      "wetDarken": 0.26,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_steel_ms_corrugated_faded": {
+      "source": "megascans",
+      "id": "teimcgup",
+      "name": "Corrugated Metal Sheet",
+      "path": "Megascans/urban_surface/corrugated_metal_sheet_teimcgup_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.6,
+      "wetRoughness": 0.21,
+      "wetDarken": 0.24,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_steel_ms_rusty_metal": {
+      "source": "megascans",
+      "id": "teckfepq",
+      "name": "Rusty Corrugated Metal",
+      "path": "Megascans/urban_surface/rusty_corrugated_metal_teckfepq_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.72,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.26,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_under_pave_01": {
+      "source": "polyhaven",
+      "id": "concrete_pavement",
+      "tileMetres": 1.8,
+      "roughness": 0.84,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_pavement"
+    },
+    "hw_under_pave_02": {
+      "source": "polyhaven",
+      "id": "concrete_pavement_02",
+      "tileMetres": 1.8,
+      "roughness": 0.85,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_pavement_02"
+    },
+    "hw_under_pave_03": {
+      "source": "polyhaven",
+      "id": "concrete_pavement_03",
+      "tileMetres": 2.1,
+      "roughness": 0.83,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_pavement_03"
+    },
+    "hw_under_floor_worn": {
+      "source": "polyhaven",
+      "id": "concrete_floor_worn_001",
+      "tileMetres": 3.0,
+      "roughness": 0.86,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_worn_001"
+    },
+    "hw_under_floor_dmg_01": {
+      "source": "polyhaven",
+      "id": "damaged_concrete_floor",
+      "tileMetres": 4.5,
+      "roughness": 0.88,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/damaged_concrete_floor"
+    },
+    "hw_under_floor_dmg_02": {
+      "source": "polyhaven",
+      "id": "damaged_concrete_floor_02",
+      "tileMetres": 3.5,
+      "roughness": 0.87,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/damaged_concrete_floor_02"
+    },
+    "hw_under_ms_pave_01": {
+      "source": "megascans",
+      "id": "wjvnbdv",
+      "name": "Concrete Pavement",
+      "path": "Megascans/urban_surface/concrete_pavement_wjvnbdv_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_under_ms_pave_02": {
+      "source": "megascans",
+      "id": "wjwjcis",
+      "name": "Concrete Pavement",
+      "path": "Megascans/urban_surface/concrete_pavement_wjwjcis_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.86,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_under_ms_dirty": {
+      "source": "megascans",
+      "id": "vj1tcjr",
+      "name": "Dirty Concrete Floor",
+      "path": "Megascans/urban_surface/dirty_concrete_floor_vj1tcjr_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.88,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_under_ms_stained": {
+      "source": "megascans",
+      "id": "tk4lecig",
+      "name": "Concrete Floor",
+      "path": "Megascans/urban_surface/concrete_floor_tk4lecig_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.87,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_overgrowth_conc_moss": {
+      "source": "polyhaven",
+      "id": "concrete_moss",
+      "tileMetres": 3.0,
+      "roughness": 0.91,
+      "wetRoughness": 0.32,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_moss"
+    },
+    "hw_overgrowth_moss_wall": {
+      "source": "polyhaven",
+      "id": "mossy_stone_wall",
+      "tileMetres": 2.0,
+      "roughness": 0.92,
+      "wetRoughness": 0.34,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/mossy_stone_wall"
+    },
+    "hw_overgrowth_lichen": {
+      "source": "polyhaven",
+      "id": "lichen_rock",
+      "tileMetres": 2.0,
+      "roughness": 0.9,
+      "wetRoughness": 0.32,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/lichen_rock"
+    },
+    "hw_overgrowth_plaster_moss": {
+      "source": "polyhaven",
+      "id": "worn_mossy_plasterwall",
+      "tileMetres": 1.8,
+      "roughness": 0.91,
+      "wetRoughness": 0.33,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_mossy_plasterwall"
+    },
+    "hw_overgrowth_ms_ivy_01": {
+      "source": "megascans",
+      "id": "thik2wh",
+      "name": "Ivy",
+      "path": "Megascans/plant/ivy_thik2wh_4k/",
+      "tileMetres": 1.5,
+      "roughness": 0.72,
+      "wetRoughness": 0.22,
+      "wetDarken": 0.25,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_overgrowth_ms_vine_01": {
+      "source": "megascans",
+      "id": "tfynwbh",
+      "name": "Hanging Vine",
+      "path": "Megascans/plant/hanging_vine_tfynwbh_4k/",
+      "tileMetres": 1.5,
+      "roughness": 0.7,
+      "wetRoughness": 0.2,
+      "wetDarken": 0.24,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "hw_decal_leak_01": {
+      "source": "megascans",
+      "id": "tdlodebc",
+      "name": "Industrial Decal Leak 02",
+      "path": "Megascans/decal/industrial_decal_leak_02_tdlodebc_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.7,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "Basecolor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_leak_02": {
+      "source": "megascans",
+      "id": "tcumebvc",
+      "name": "Leakage",
+      "path": "Megascans/decal/leakage_tcumebvc_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.72,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_leak_03": {
+      "source": "megascans",
+      "id": "tdcafitc",
+      "name": "Leakage",
+      "path": "Megascans/decal/leakage_tdcafitc_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.72,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_leak_tile": {
+      "source": "megascans",
+      "id": "tc1fdi2c",
+      "name": "Tileable Leakage",
+      "path": "Megascans/decal/tileable_leakage_tc1fdi2c_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.74,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_leak_grime_01": {
+      "source": "megascans",
+      "id": "skitfhqc",
+      "name": "Leakage",
+      "path": "Megascans/decal/leakage_skitfhqc_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "wetRoughness": 0.18,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_leak_grime_02": {
+      "source": "megascans",
+      "id": "skivejqc",
+      "name": "Leakage",
+      "path": "Megascans/decal/leakage_skivejqc_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "wetRoughness": 0.18,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Cavity",
+        "Normal",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_leak_grime_03": {
+      "source": "megascans",
+      "id": "skphbg3c",
+      "name": "Leakage",
+      "path": "Megascans/decal/leakage_skphbg3c_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.78,
+      "wetRoughness": 0.19,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Cavity",
+        "Normal",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_rust_01": {
+      "source": "megascans",
+      "id": "ydzmbgd",
+      "name": "military_trenches_decal_metal_rust_01_ydzmbgd_4k",
+      "path": "Megascans/decal/military_trenches_decal_metal_rust_01_ydzmbgd_4k/",
+      "tileMetres": 1.5,
+      "roughness": 0.78,
+      "wetRoughness": 0.24,
+      "wetDarken": 0.3,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "Basecolor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_rust_02": {
+      "source": "megascans",
+      "id": "ydzmaf2",
+      "name": "military_trenches_decal_metal_rust_02_ydzmaf2_4k",
+      "path": "Megascans/decal/military_trenches_decal_metal_rust_02_ydzmaf2_4k/",
+      "tileMetres": 1.5,
+      "roughness": 0.79,
+      "wetRoughness": 0.25,
+      "wetDarken": 0.3,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "Basecolor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_crack_01": {
+      "source": "megascans",
+      "id": "seznlkg",
+      "name": "Concrete Crack",
+      "path": "Megascans/decal/concrete_crack_seznlkg_4k/",
+      "tileMetres": 1.8,
+      "roughness": 0.85,
+      "wetRoughness": 0.22,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_crack_02": {
+      "source": "megascans",
+      "id": "sfelnxg",
+      "name": "Concrete Crack",
+      "path": "Megascans/decal/concrete_crack_sfelnxg_4k/",
+      "tileMetres": 1.8,
+      "roughness": 0.86,
+      "wetRoughness": 0.22,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_crack_03": {
+      "source": "megascans",
+      "id": "sf2moag",
+      "name": "Industrial Decal Concrete Crack 01",
+      "path": "Megascans/decal/industrial_decal_concrete_crack_01_sf2moag_4k/",
+      "tileMetres": 1.8,
+      "roughness": 0.85,
+      "wetRoughness": 0.22,
+      "wetDarken": 0.34,
+      "resolution": "2K",
+      "maps": [
+        "AO",
+        "Basecolor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_asphalt_patch": {
+      "source": "megascans",
+      "id": "uduncigcw",
+      "name": "Asphalt Patch",
+      "path": "Megascans/decal/asphalt_patch_uduncigcw_4k/",
+      "tileMetres": 2.5,
+      "roughness": 0.82,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_oil_01": {
+      "source": "megascans",
+      "id": "sdfplbi",
+      "name": "Oil Stain",
+      "path": "Megascans/decal/oil_stain_sdfplbi_4k/",
+      "tileMetres": 1.6,
+      "roughness": 0.3,
+      "wetRoughness": 0.08,
+      "wetDarken": 0.38,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_oil_02": {
+      "source": "megascans",
+      "id": "seqlq3d",
+      "name": "Large Oil Stain",
+      "path": "Megascans/decal/large_oil_stain_seqlq3d_4k/",
+      "tileMetres": 2.2,
+      "roughness": 0.28,
+      "wetRoughness": 0.08,
+      "wetDarken": 0.38,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_graffiti_01": {
+      "source": "megascans",
+      "id": "vcqhadvl",
+      "name": "Graffiti Tag",
+      "path": "Megascans/decal/graffiti_tag_vcqhadvl_4k/",
+      "tileMetres": 2.4,
+      "roughness": 0.76,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.22,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_graffiti_02": {
+      "source": "megascans",
+      "id": "vlmpfhuc",
+      "name": "Graffiti",
+      "path": "Megascans/decal/graffiti_vlmpfhuc_4k/",
+      "tileMetres": 2.8,
+      "roughness": 0.76,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.22,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_graffiti_03": {
+      "source": "megascans",
+      "id": "wb1kah1l",
+      "name": "Graffiti",
+      "path": "Megascans/decal/graffiti_wb1kah1l_4k/",
+      "tileMetres": 2.6,
+      "roughness": 0.78,
+      "wetRoughness": 0.28,
+      "wetDarken": 0.22,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_decal_graffiti_04": {
+      "source": "megascans",
+      "id": "wdcpdgzv",
+      "name": "Graffiti",
+      "path": "Megascans/decal/graffiti_wdcpdgzv_4k/",
+      "tileMetres": 2.5,
+      "roughness": 0.77,
+      "wetRoughness": 0.27,
+      "wetDarken": 0.22,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)",
+      "decal": true
+    },
+    "hw_markings_thermoplastic": {
+      "source": "procedural",
+      "id": "proc_highway_thermoplastic_markings",
+      "tileMetres": 4.0,
+      "roughness": 0.55,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.15,
+      "licence": "Project",
+      "reason": "Procedural high-contrast highway lane dashes, solid edge lines, ramp gore chevrons, and speed numerals cannot be satisfied cleanly by a general photo scan."
+    }
+  },
+  "variantGroups": {
+    "hw_asphalt_deck": {
+      "layers": [
+        "hw_asphalt_clean_01",
+        "hw_asphalt_01",
+        "hw_asphalt_02",
+        "hw_asphalt_03",
+        "hw_asphalt_04",
+        "hw_asphalt_05",
+        "hw_asphalt_06",
+        "hw_asphalt_07",
+        "hw_asphalt_track",
+        "hw_asphalt_ms_fresh",
+        "hw_asphalt_ms_road_01",
+        "hw_asphalt_ms_gothenburg_01"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 7.0,
+      "bias": "wheel_rut_and_joint_wear"
+    },
+    "hw_asphalt_ramp": {
+      "layers": [
+        "hw_asphalt_02",
+        "hw_asphalt_03",
+        "hw_asphalt_06",
+        "hw_asphalt_pit",
+        "hw_asphalt_worn",
+        "hw_asphalt_damaged_01",
+        "hw_asphalt_damaged_02",
+        "hw_asphalt_ms_road_02",
+        "hw_asphalt_ms_gothenburg_02",
+        "hw_asphalt_ms_cracked_01",
+        "hw_asphalt_ms_cracked_02",
+        "hw_asphalt_ms_cracked_03"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 6.5,
+      "bias": "braking_and_grade_wear"
+    },
+    "hw_concrete_structure": {
+      "layers": [
+        "hw_conc_clean_01",
+        "hw_conc_brushed_01",
+        "hw_conc_brushed_02",
+        "hw_conc_brushed_03",
+        "hw_conc_brushed_04",
+        "hw_conc_panels",
+        "hw_conc_slab_01",
+        "hw_conc_slab_02",
+        "hw_conc_ms_precast",
+        "hw_conc_ms_stained"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 7.0,
+      "bias": "formwork_and_deck_soffit"
+    },
+    "hw_concrete_pier": {
+      "layers": [
+        "hw_conc_wall_01",
+        "hw_conc_wall_03",
+        "hw_conc_wall_04",
+        "hw_conc_wall_06",
+        "hw_conc_wall_07",
+        "hw_conc_wall_08",
+        "hw_conc_dirty",
+        "hw_conc_cracked_01",
+        "hw_conc_cracked_02",
+        "hw_conc_chipped",
+        "hw_conc_layers_01",
+        "hw_conc_moss",
+        "hw_conc_ms_stained",
+        "hw_conc_ms_damaged",
+        "hw_conc_ms_dirty_01",
+        "hw_conc_ms_dirty_02",
+        "hw_conc_ms_dirty_03",
+        "hw_conc_ms_wall_rough"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 5.5,
+      "bias": "splash_zone_and_rain_streaks"
+    },
+    "hw_steel_girder": {
+      "layers": [
+        "hw_steel_plate_01",
+        "hw_steel_plate_02",
+        "hw_steel_blue_plate",
+        "hw_steel_grate_rusty",
+        "hw_steel_grid_rusty",
+        "hw_steel_painted_rusty",
+        "hw_steel_green_rust",
+        "hw_steel_rust_coarse",
+        "hw_steel_rust_02",
+        "hw_steel_rust_03",
+        "hw_steel_rust_04",
+        "hw_steel_ms_rusty_metal"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 6.0,
+      "bias": "salt_spray_and_weld_rust"
+    },
+    "hw_noise_wall": {
+      "layers": [
+        "hw_conc_panels",
+        "hw_conc_brushed_01",
+        "hw_conc_slab_01",
+        "hw_steel_box_profile",
+        "hw_steel_corrugated_01",
+        "hw_steel_corrugated_02",
+        "hw_steel_corrugated_03",
+        "hw_steel_ms_corrugated_blue",
+        "hw_steel_ms_corrugated_rust",
+        "hw_steel_ms_corrugated_faded"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 6.0,
+      "bias": "acoustic_panel_rhythm"
+    },
+    "hw_underdeck_paving": {
+      "layers": [
+        "hw_under_pave_01",
+        "hw_under_pave_02",
+        "hw_under_pave_03",
+        "hw_under_floor_worn",
+        "hw_under_floor_dmg_01",
+        "hw_under_floor_dmg_02",
+        "hw_under_ms_pave_01",
+        "hw_under_ms_pave_02",
+        "hw_under_ms_dirty",
+        "hw_under_ms_stained"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 6.0,
+      "bias": "shadow_damp_and_market_traffic"
+    },
+    "hw_overgrowth_pier": {
+      "layers": [
+        "hw_overgrowth_conc_moss",
+        "hw_overgrowth_moss_wall",
+        "hw_overgrowth_lichen",
+        "hw_overgrowth_plaster_moss",
+        "hw_overgrowth_ms_ivy_01",
+        "hw_overgrowth_ms_vine_01"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 4.5,
+      "bias": "tropical_drip_line_growth"
+    }
+  },
+  "variantPools": {
+    "asphalt": [
+      "hw_asphalt_clean_01",
+      "hw_asphalt_01",
+      "hw_asphalt_02",
+      "hw_asphalt_03",
+      "hw_asphalt_04",
+      "hw_asphalt_05",
+      "hw_asphalt_06",
+      "hw_asphalt_07",
+      "hw_asphalt_track",
+      "hw_asphalt_ms_fresh",
+      "hw_asphalt_ms_road_01",
+      "hw_asphalt_ms_gothenburg_01"
+    ],
+    "ramp_asphalt": [
+      "hw_asphalt_02",
+      "hw_asphalt_03",
+      "hw_asphalt_06",
+      "hw_asphalt_pit",
+      "hw_asphalt_worn",
+      "hw_asphalt_damaged_01",
+      "hw_asphalt_damaged_02",
+      "hw_asphalt_ms_road_02",
+      "hw_asphalt_ms_gothenburg_02",
+      "hw_asphalt_ms_cracked_01",
+      "hw_asphalt_ms_cracked_02",
+      "hw_asphalt_ms_cracked_03"
+    ],
+    "concrete_deck": [
+      "hw_conc_clean_01",
+      "hw_conc_brushed_01",
+      "hw_conc_brushed_02",
+      "hw_conc_brushed_03",
+      "hw_conc_brushed_04",
+      "hw_conc_panels",
+      "hw_conc_slab_01",
+      "hw_conc_slab_02",
+      "hw_conc_ms_precast",
+      "hw_conc_ms_stained"
+    ],
+    "concrete_pier": [
+      "hw_conc_wall_01",
+      "hw_conc_wall_03",
+      "hw_conc_wall_04",
+      "hw_conc_wall_06",
+      "hw_conc_wall_07",
+      "hw_conc_wall_08",
+      "hw_conc_dirty",
+      "hw_conc_cracked_01",
+      "hw_conc_cracked_02",
+      "hw_conc_chipped",
+      "hw_conc_layers_01",
+      "hw_conc_moss",
+      "hw_conc_ms_stained",
+      "hw_conc_ms_damaged",
+      "hw_conc_ms_dirty_01",
+      "hw_conc_ms_dirty_02",
+      "hw_conc_ms_dirty_03",
+      "hw_conc_ms_wall_rough"
+    ],
+    "steel_girder": [
+      "hw_steel_plate_01",
+      "hw_steel_plate_02",
+      "hw_steel_blue_plate",
+      "hw_steel_grate_rusty",
+      "hw_steel_grid_rusty",
+      "hw_steel_painted_rusty",
+      "hw_steel_green_rust",
+      "hw_steel_rust_coarse",
+      "hw_steel_rust_02",
+      "hw_steel_rust_03",
+      "hw_steel_rust_04",
+      "hw_steel_ms_rusty_metal"
+    ],
+    "noise_wall": [
+      "hw_conc_panels",
+      "hw_conc_brushed_01",
+      "hw_conc_slab_01",
+      "hw_steel_box_profile",
+      "hw_steel_corrugated_01",
+      "hw_steel_corrugated_02",
+      "hw_steel_corrugated_03",
+      "hw_steel_ms_corrugated_blue",
+      "hw_steel_ms_corrugated_rust",
+      "hw_steel_ms_corrugated_faded"
+    ],
+    "underdeck_paving": [
+      "hw_under_pave_01",
+      "hw_under_pave_02",
+      "hw_under_pave_03",
+      "hw_under_floor_worn",
+      "hw_under_floor_dmg_01",
+      "hw_under_floor_dmg_02",
+      "hw_under_ms_pave_01",
+      "hw_under_ms_pave_02",
+      "hw_under_ms_dirty",
+      "hw_under_ms_stained"
+    ],
+    "overgrowth": [
+      "hw_overgrowth_conc_moss",
+      "hw_overgrowth_moss_wall",
+      "hw_overgrowth_lichen",
+      "hw_overgrowth_plaster_moss",
+      "hw_overgrowth_ms_ivy_01",
+      "hw_overgrowth_ms_vine_01"
+    ],
+    "decals_leak": [
+      "hw_decal_leak_01",
+      "hw_decal_leak_02",
+      "hw_decal_leak_03",
+      "hw_decal_leak_tile",
+      "hw_decal_leak_grime_01",
+      "hw_decal_leak_grime_02",
+      "hw_decal_leak_grime_03"
+    ],
+    "decals_rust": [
+      "hw_decal_rust_01",
+      "hw_decal_rust_02"
+    ],
+    "decals_crack": [
+      "hw_decal_crack_01",
+      "hw_decal_crack_02",
+      "hw_decal_crack_03",
+      "hw_decal_asphalt_patch"
+    ],
+    "decals_oil": [
+      "hw_decal_oil_01",
+      "hw_decal_oil_02"
+    ],
+    "decals_graffiti": [
+      "hw_decal_graffiti_01",
+      "hw_decal_graffiti_02",
+      "hw_decal_graffiti_03",
+      "hw_decal_graffiti_04"
+    ]
+  }
+}

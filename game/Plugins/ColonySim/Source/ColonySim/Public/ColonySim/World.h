@@ -34,7 +34,8 @@ struct WorldTile {
     uint8_t biome = kNoBiome;      // index into World::biomeName; kNoBiome for open water
     Hilliness hilliness = Hilliness::Flat;
     RiverSize river = RiverSize::None;
-    uint8_t riverFlowsTo = kNoDirection;  // 0..7 into World::kNeighbourDx/Dy; kNoDirection if no river
+    // 0..7 into World::kNeighbourDx/Dy; kNoDirection if no river. On a lake (no river of its own): where it spills over.
+    uint8_t riverFlowsTo = kNoDirection;
     RoadKind road = RoadKind::None;       // best road on any edge of this tile
     bool water = false;            // ocean or lake (sea ice is water with a biome)
     int32_t settlement = kNoSettlement;  // index into World::settlements()
@@ -62,9 +63,19 @@ struct WorldSite {
     // The road on each of the tile's eight edges (by World::kNeighbourDx/Dy direction), None where there is none:
     // the map's roads come in from those sides (docs/design/roads-bridges.md).
     std::array<RoadKind, 8> roadEdges{};
+    // Which of the eight neighbouring tiles (same order) are sea or lake: the map gets a coast on that side
+    // (docs/design/coast-farms.md).
+    std::array<bool, 8> waterEdges{};
     float temperature = 0.0f;
     float rainfall = 0.0f;
     int elevation = 0;
+    // The rivers over each of the tile's edges (same order), the one it leaves by, and where along that side of the
+    // map each crosses, 0..1 (west to east, or by rising y): the neighbour's map has it at the same place. For a slanting
+    // neighbour that is near the corner of the north or south side. All None on a tile without a river.
+    std::array<RiverSize, 8> riverEdges{};
+    std::array<float, 8> riverCross{};
+    uint8_t riverFlowsTo = kNoDirection;
+    bool planet = false;   // made by the planet generator: the map has the world's rivers and no others
     uint64_t mapSeed = 0;  // seeds the tile's 1 km map: same world and tile give the same map
 };
 
@@ -83,10 +94,15 @@ public:
     static constexpr int kNeighbourDx[8] = {0, 1, 1, 1, 0, -1, -1, -1};  // N, NE, E, SE, S, SW, W, NW
     static constexpr int kNeighbourDy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
 
-    // Empty world (no tiles) when the defs have no WorldGen "Default". width and height 0 take the def's.
-    static World generate(const DefDatabase& defs, uint64_t seed, int width = 0, int height = 0);
+    // The ways a world is made. Games saved before the planet generator (2026-12-22) keep their noise worlds.
+    static constexpr int kNoiseGenerator = 1;   // WorldGen "Default"
+    static constexpr int kPlanetGenerator = 2;  // WorldGen "Planet": plates, wind, running water (docs/design/world-map.md)
+
+    // Empty world (no tiles) when the defs have no WorldGen def for the generator. width and height 0 take the def's.
+    static World generate(const DefDatabase& defs, uint64_t seed, int width = 0, int height = 0, int generator = kPlanetGenerator);
 
     uint64_t seed() const { return seed_; }
+    int generator() const { return generator_; }
     int width() const { return width_; }
     int height() const { return height_; }
     int tileCount() const { return width_ * height_; }
@@ -119,6 +135,8 @@ public:
     bool canVisit(int index) const;
     // Makes `index` the tile this world's sim is the map of, for a visit; false (and nothing changes) if it can't be visited.
     bool chooseVisitTile(int index);
+    // The same for the open water a ship floats over (ShipDeck.h): nobody can walk there, but one can be aboard.
+    bool boardTile(int index);
     int suggestStartTile(const StartCriteria& criteria) const;  // -1 if nothing matches
 
     WorldSite siteFor(int index) const;
@@ -127,6 +145,7 @@ public:
 
 private:
     uint64_t seed_ = 0;
+    int generator_ = kPlanetGenerator;
     int width_ = 0;
     int height_ = 0;
     std::vector<WorldTile> tiles_;

@@ -1,0 +1,305 @@
+{
+ "about": "Free fonts for shop signs and street paint (docs/design/shop-fronts.md). All SIL Open Font License 1.1 or Apache 2.0 from the Google Fonts repository: free to use and ship in a game. tools/signs/get_fonts.py downloads them.",
+ "fonts": {
+  "AbrilFatface": {
+   "file": "AbrilFatface-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/abrilfatface/AbrilFatface-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "AlfaSlabOne": {
+   "file": "AlfaSlabOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alfaslabone/AlfaSlabOne-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "AllertaStencil": {
+   "file": "AllertaStencil-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/allertastencil/AllertaStencil-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Anton": {
+   "file": "Anton-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "ArchivoBlack": {
+   "file": "ArchivoBlack-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Audiowide": {
+   "file": "Audiowide-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/audiowide/Audiowide-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Bangers": {
+   "file": "Bangers-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bangers/Bangers-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "BarlowCondensed": {
+   "file": "BarlowCondensed-Bold.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Bold.ttf",
+   "license": "OFL-1.1"
+  },
+  "BebasNeue": {
+   "file": "BebasNeue-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "BlackOpsOne": {
+   "file": "BlackOpsOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/blackopsone/BlackOpsOne-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "BowlbyOneSC": {
+   "file": "BowlbyOneSC-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bowlbyonesc/BowlbyOneSC-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Bungee": {
+   "file": "Bungee-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bungee/Bungee-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "BungeeInline": {
+   "file": "BungeeInline-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bungeeinline/BungeeInline-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "BungeeShade": {
+   "file": "BungeeShade-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bungeeshade/BungeeShade-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "CaveatBrush": {
+   "file": "CaveatBrush-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/caveatbrush/CaveatBrush-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Cinzel": {
+   "file": "Cinzel.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf",
+   "license": "OFL-1.1"
+  },
+  "CinzelDecorative": {
+   "file": "CinzelDecorative-Bold.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cinzeldecorative/CinzelDecorative-Bold.ttf",
+   "license": "OFL-1.1"
+  },
+  "Creepster": {
+   "file": "Creepster-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/creepster/Creepster-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Fascinate": {
+   "file": "Fascinate-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/fascinate/Fascinate-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "FjallaOne": {
+   "file": "FjallaOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/fjallaone/FjallaOne-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "FrederickatheGreat": {
+   "file": "FrederickatheGreat-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/frederickathegreat/FrederickatheGreat-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "GochiHand": {
+   "file": "GochiHand-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/gochihand/GochiHand-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "GreatVibes": {
+   "file": "GreatVibes-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/greatvibes/GreatVibes-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Gruppo": {
+   "file": "Gruppo-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/gruppo/Gruppo-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "KaushanScript": {
+   "file": "KaushanScript-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/kaushanscript/KaushanScript-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Limelight": {
+   "file": "Limelight-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/limelight/Limelight-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Lobster": {
+   "file": "Lobster-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lobster/Lobster-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "LondrinaSketch": {
+   "file": "LondrinaSketch-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/londrinasketch/LondrinaSketch-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "LondrinaSolid": {
+   "file": "LondrinaSolid-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/londrinasolid/LondrinaSolid-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "LuckiestGuy": {
+   "file": "LuckiestGuy-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/apache/luckiestguy/LuckiestGuy-Regular.ttf",
+   "license": "Apache-2.0"
+  },
+  "MarckScript": {
+   "file": "MarckScript-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/marckscript/MarckScript-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Monoton": {
+   "file": "Monoton-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/monoton/Monoton-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Neonderthaw": {
+   "file": "Neonderthaw-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/neonderthaw/Neonderthaw-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Nosifer": {
+   "file": "Nosifer-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/nosifer/Nosifer-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "NotoSans": {
+   "file": "NotoSans.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth,wght%5D.ttf",
+   "license": "OFL-1.1"
+  },
+  "Orbitron": {
+   "file": "Orbitron.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/orbitron/Orbitron%5Bwght%5D.ttf",
+   "license": "OFL-1.1"
+  },
+  "Oswald": {
+   "file": "Oswald.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf",
+   "license": "OFL-1.1"
+  },
+  "Pacifico": {
+   "file": "Pacifico-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/pacifico/Pacifico-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "PassionOne": {
+   "file": "PassionOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/passionone/PassionOne-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "PermanentMarker": {
+   "file": "PermanentMarker-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/apache/permanentmarker/PermanentMarker-Regular.ttf",
+   "license": "Apache-2.0"
+  },
+  "PoiretOne": {
+   "file": "PoiretOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poiretone/PoiretOne-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Righteous": {
+   "file": "Righteous-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/righteous/Righteous-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "RockSalt": {
+   "file": "RockSalt-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/apache/rocksalt/RockSalt-Regular.ttf",
+   "license": "Apache-2.0"
+  },
+  "RubikMonoOne": {
+   "file": "RubikMonoOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/rubikmonoone/RubikMonoOne-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "RussoOne": {
+   "file": "RussoOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/russoone/RussoOne-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Rye": {
+   "file": "Rye-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/rye/Rye-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Sacramento": {
+   "file": "Sacramento-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sacramento/Sacramento-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "SedgwickAve": {
+   "file": "SedgwickAve-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sedgwickave/SedgwickAve-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "SedgwickAveDisplay": {
+   "file": "SedgwickAveDisplay-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sedgwickavedisplay/SedgwickAveDisplay-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "ShareTechMono": {
+   "file": "ShareTechMono-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "Shrikhand": {
+   "file": "Shrikhand-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/shrikhand/Shrikhand-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "SixCaps": {
+   "file": "SixCaps.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sixcaps/SixCaps.ttf",
+   "license": "OFL-1.1"
+  },
+  "SpecialElite": {
+   "file": "SpecialElite-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/apache/specialelite/SpecialElite-Regular.ttf",
+   "license": "Apache-2.0"
+  },
+  "Staatliches": {
+   "file": "Staatliches-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/staatliches/Staatliches-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "StardosStencil": {
+   "file": "StardosStencil-Bold.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/stardosstencil/StardosStencil-Bold.ttf",
+   "license": "OFL-1.1"
+  },
+  "Teko": {
+   "file": "Teko.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/teko/Teko%5Bwght%5D.ttf",
+   "license": "OFL-1.1"
+  },
+  "TiltNeon": {
+   "file": "TiltNeon.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/tiltneon/TiltNeon%5BXROT,YROT%5D.ttf",
+   "license": "OFL-1.1"
+  },
+  "VT323": {
+   "file": "VT323-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "VastShadow": {
+   "file": "VastShadow-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/vastshadow/VastShadow-Regular.ttf",
+   "license": "OFL-1.1"
+  },
+  "YesevaOne": {
+   "file": "YesevaOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/yesevaone/YesevaOne-Regular.ttf",
+   "license": "OFL-1.1"
+  }
+ }
+}

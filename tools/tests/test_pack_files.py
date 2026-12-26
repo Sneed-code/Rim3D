@@ -1,6 +1,7 @@
 """Tests for tools/pack_files.py: files a branch needs that aren't on the PC."""
 
 import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -29,6 +30,23 @@ class PackFilesTest(unittest.TestCase):
         prep = {"A": dict(kind="gun"), "Tool": {"kind": "item", "from": "Set"}, "Fx": dict(kind="fx"), "Gone": dict(kind="item"),
                 "Boom": dict(kind="fx"), "Old": dict(kind="item", file="Old_New.glb")}
         self.assertEqual([n for n, _ in pack_files.models(prep, self.codex)], ["Boom", "Gone", "Old"])
+        given = "9\tassets/raw/codex/Gone/Gone_Game.fbx\ttools\n"  # its finished files are handed over instead
+        self.assertEqual([n for n, _ in pack_files.models(prep, self.codex, given)], ["Boom", "Old"])
+
+    def test_bare_sheets(self):
+        def glb(name, doc):
+            head = json.dumps(doc).encode()
+            f = self.codex / name / f"{name}.glb"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b"glTF" + bytes(8) + len(head).to_bytes(4, "little") + b"JSON" + head)
+        glb("Wall", {"materials": [{"name": "TN_Mud.001"}, {"name": "TN_Bark", "pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.8, 0.8, 1]}},
+                                   {"name": "TN_Lamp", "emissiveFactor": [1, 1, 1]}, {"name": "TN_Red", "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 1]}}]})
+        glb("Own", {"materials": [{"name": "TN_Own"}], "images": [{}]})
+        glb("First", {"materials": [{"name": "TN_Tile", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}], "images": [{}]})
+        glb("Second", {"materials": [{"name": "TN_Tile"}]})
+        prep = {"Wall": {"sharedSlots": "TN"}, "First": {"sharedSlots": "TN"}, "Second": {"sharedSlots": "TN"}, "Own": {"sharedSlots": "TN"}, "Gone": {"sharedSlots": "TN"}, "Single": {}}
+        self.put("Codex/TN/T_TN_Mud_BaseColor.png")
+        self.assertEqual(pack_files.bareSheets(prep, self.codex), [("Wall", "TN/T_TN_Bark_BaseColor.png")])
 
     def test_raw_folders(self):
         self.put("Codex/Here/a.glb")
@@ -39,6 +57,12 @@ class PackFilesTest(unittest.TestCase):
                  dict(name="d", run=[dict(commandlet="D", args=["-maps={codex}/Maps", "-nullrhi"])])]
         self.assertEqual(pack_files.rawFolders(steps, self.root, self.codex), [("a", "{codex}/Gone"), ("a", "assets/raw/empty"),
                                                                              ("d", "{codex}/Maps")])
+
+    def test_named_files(self):
+        self.put("assets/raw/pets/a.glb")
+        steps = [dict(name="pets", inputs=["rigs.json", "x.py"], makes=["assets/raw/clean"]), dict(name="b", inputs=["b.json"])]
+        text = {"rigs.json": '{"a": "assets/raw/pets/a.glb", "z": "assets/raw/pets/d.zip!In/A.glb", "out": "assets/raw/clean/a.glb", "t": "assets/raw/pets"}'}
+        self.assertEqual(pack_files.namedFiles(steps, self.root, text.get), [("pets", "assets/raw/pets/d.zip")])
 
     def test_sums(self):
         self.put("p/a.bin", "a")

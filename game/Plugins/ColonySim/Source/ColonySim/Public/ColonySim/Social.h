@@ -130,6 +130,7 @@ struct SocialInteraction {
     float opinionDays = 0.0f;
     int stackLimit = 0;            // 0: SocialRules' stackLimit
     float xp = 0.0f;
+    float showSeconds = 0.0f;      // how long it shows on the two, game seconds; 0: SocialRules' talkShowSeconds
     std::string initiatorTrigger;  // mood thought triggers, empty for none
     std::string recipientTrigger;
     bool hasMinOpinion = false;
@@ -242,6 +243,8 @@ struct COLONY_API SocialRules {
 
     static SocialRules read(const DefDatabase& defs);
     const SocialInteraction* find(const std::string& defName) const;
+    // How long an interaction (its def) shows on the two, game seconds.
+    float showSeconds(DefId interaction) const;
 };
 
 // Keeps opinions, bonds, interactions and fights. One `step` per game second.

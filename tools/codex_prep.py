@@ -15,7 +15,7 @@ Kinds ("kind" in the prep entry):
                    in z (a model saved lying on its side is stood up), its footprint middle at x = y = 0 and its bottom
                    at z = 0. The front faces Blender -Y, which the import makes Unreal +Y: the sim's north, the way
                    building meshes face (docs/design/building-draw.md).
-  gun              ("turn": "xz-swap" swaps X and Z about the grip, for bows) the origin is kept (the firing hand's palm on the grip), +X out of the muzzle; the named "parts" are
+  gun              ("turn": "xz-swap" swaps X and Z about the grip, for bows; "z+90" for a model pointing to -Y) the origin is kept (the firing hand's palm on the grip), +X out of the muzzle; the named "parts" are
                    kept as their own objects and everything else is joined into "Body".
   creature         a rigged, animated creature (the Neon remnants and chitinids): the GLB is copied as it is to
                    assets/raw/codex/<Name>/<Name>.glb for the AnimalArt commandlet (assets/animal_art.json "imports");
@@ -453,6 +453,25 @@ def see_through(glb):
     return out
 
 
+def with_lamps(name, glb):
+    """The model with its glowing patches swapped for lamps from the kit, or the file as it came if it has none."""
+    import tempfile
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lamps")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import fit
+    out = os.path.join(tempfile.gettempdir(), "rim3d_lamps", f"{name}.glb")
+    try:
+        lamps = fit.fit(glb, out, name)
+    except (ValueError, KeyError, IndexError) as e:
+        print(f"CODEXPREP {name}: lamps left as they are ({type(e).__name__}: {e})")
+        return glb
+    if lamps:
+        print(f"CODEXPREP {name}: {lamps} lamp(s) from the kit")
+        return out
+    return glb
+
+
 def write_textures(mat, slot, folder, look=None):
     """T_<slot>_BaseColor / _Normal / _ORM / _Emissive from a glTF-imported material. Returns the files written.
     With a look (see_through) the opacity goes into BaseColor's alpha and the look into T_<slot>_Look.txt for GunArt."""
@@ -545,6 +564,9 @@ def prep(src_root, name, entry):
         print(f"CODEXPREP {name}: no {glb}")
         return False
     kind = entry["kind"]
+    # Flat glowing discs and balls become real lamps (tools/lamps, docs/design/lamps.md); "lamps": false leaves a model as it is.
+    if entry.get("lamps", True):
+        glb = with_lamps(name, glb)
     if kind == "creature":
         out = os.path.join(OUT, name)
         os.makedirs(out, exist_ok=True)
@@ -639,6 +661,10 @@ def prep(src_root, name, entry):
         # arrow along Z: half a turn about the X/Z diagonal swaps the two, top limb staying at +X, about the grip.
         transform_all(meshes, empties, mathutils.Matrix.Rotation(math.pi, 4, mathutils.Vector((1, 0, 1)).normalized()))
         turn = "xz-swap"
+    if kind == "gun" and entry.get("turn") == "z+90":
+        # Models whose muzzle or point faces Blender -Y, as the buildings' fronts do (the Concord's arms).
+        transform_all(meshes, empties, mathutils.Matrix.Rotation(math.radians(90), 4, "Z"))
+        turn = "z+90"
     if kind in ("building", "item"):
         turn = stand_up(meshes, empties, entry.get("size"), entry.get("turn"))
         # "centerOn": the footprint is the bounds of the objects whose name starts with it (a turret's base), so an
@@ -692,6 +718,13 @@ def prep(src_root, name, entry):
                 meshes = [o for o in meshes if o not in objs]
             else:
                 print(f"CODEXPREP {name}: no object for part {part}")
+        frame = next((o for o in kept if o.name == f"{name}__Frame"), None)
+        if not meshes and frame:
+            # A door of only a frame and a leaf (the faction towns' TW_D_): what stands when it is built is its frame.
+            body = frame.copy()
+            body.data = frame.data.copy()
+            bpy.context.scene.collection.objects.link(body)
+            meshes = [body]
         kept.insert(0, join(meshes, name))
     else:
         kept = []
@@ -715,6 +748,12 @@ def prep(src_root, name, entry):
             if s.material and s.material not in mats:
                 mats.append(s.material)
     slots = {}
+    # The lamps' own slot (tools/lamps/fit.py) keeps its name and has no maps here: every lamp shares M_RimLamp.
+    lamps = [m for m in mats if re.sub(r"\.\d+$", "", m.name) == "RimLamp"]
+    mats = [m for m in mats if m not in lamps]
+    for m in lamps:
+        slots["RimLamp"] = {"from": "RimLamp", "maps": []}
+        m.name = "RimLamp"
     # "sharedSlots": <folder> (the vehicle workshop kit): every material keeps its own name as its slot and its maps are
     # written once to assets/raw/codex/<folder>/, shared by all pieces that use it (GunArt "sharedMaterialDir").
     shared = entry.get("sharedSlots")
@@ -812,13 +851,21 @@ def main():
     with open(config) as f:
         table = json.load(f)["prep"]
     ok = 0
+    failed = []
     for name in names or list(table):
         # One model that can't be read must not stop the ones after it (12-20: one kit piece stopped the other 600).
         try:
             ok += 1 if prep(src, name, table[name]) else 0
         except Exception as e:  # noqa: BLE001 (Blender raises RuntimeError and others)
             print(f"CODEXPREP {name}: FAILED: {type(e).__name__}: {e}")
+            if not os.path.exists(os.path.join(OUT, name, f"{name}_Game.fbx")):  # else the one made before stays in use
+                failed.append(name)
     print(f"CODEXPREP done: {ok} of {len(names or table)}")
+    if failed:
+        # The art step stops here and says so, not a game test an hour later (PR 730: five town doors without a model).
+        print(f"CODEXPREP ERROR: {len(failed)} models could not be made: {', '.join(failed)}")
+        sys.stdout.flush()
+        os._exit(1)
 
 
 main()

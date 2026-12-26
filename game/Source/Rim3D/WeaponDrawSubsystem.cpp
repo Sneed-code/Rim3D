@@ -1,5 +1,7 @@
 #include "WeaponDrawSubsystem.h"
 
+#include "GameClock.h"
+
 #include "FreeHandSubsystem.h"
 
 #include "BodyCarrySubsystem.h"
@@ -34,6 +36,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
 #include "VisualMesh.h"
 #include "WeaponHolster.h"
@@ -993,6 +996,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	// swinging, reloading or switching, or is the player's own; otherwise it rides in its holster, so a colonist
 	// at work has free hands. Carrying a body on the back always holsters it.
 	// Riding a drone, too: the hands are on its grips and its own gun fires (sneed 2026-12-03).
+	// On a horse, or a seat it may shoot from, the gun comes out to fight (riding.md).
 	// The free hand (J) holsters it too (sneed 2026-12-07: "when i use j i holster weapon so its not messing up the movement").
 	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
 	// Climbing (a wall's face, a ladder, a parkour climb or hang) puts it away too (sneed 2026-12-09: "when you climb you
@@ -1001,7 +1005,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		View.traverse.kind == colony::TraverseKind::Climb || View.traverse.kind == colony::TraverseKind::Mantle ||
 		View.traverse.kind == colony::TraverseKind::HangUp || View.traverse.kind == colony::TraverseKind::HangDown ||
 		View.traverse.kind == colony::TraverseKind::DownFace;
-	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0 || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
+	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.climbing != 0 || (RideDraw::Rides(View) && !(Bridge && RideDraw::HasGunUp(*GetWorld(), *Bridge, View))) || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
@@ -1079,6 +1083,12 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		float TorsoBulk = 0.0f;
 		float HipBulk = 0.0f;
 		HolsterBulk(*Defs, Bridge->GetCurrentSnapshot(), View, TorsoBulk, HipBulk);
+		if (Actor.IsSuitDrawn())
+		{
+			// A whole suit: over its back pack, and out past its hips' plates and skirts.
+			TorsoBulk = FMath::Max(TorsoBulk, Actor.GetSuitBackCm());
+			HipBulk = FMath::Max(HipBulk, 5.0f + 100.0f * Actor.GetSuitBody().leg);
+		}
 		bHolsterBody = WeaponHolster::MeasureBody(*Mesh, Actor.GetActorForwardVector(), Actor.GetLooks().Weight, TorsoBulk, HipBulk, HolsterBody);
 	}
 	// A slung shield lies on the back first: long weapons go over it.
@@ -2292,7 +2302,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	float HoldAt = -1.0f;
 	float Upright = -1.0f;
 	colony::WeaponHold Hold;
-	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && View.riding == 0 && HoldOf(Defs, View.weapon, Hold))
+	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && View.climbing == 0 && (!RideDraw::Rides(View) || RideDraw::HasGunUp(*GetWorld(), *Bridge, View)) && HoldOf(Defs, View.weapon, Hold))
 	{
 		const bool bShieldArm = HasShieldOnArm(View);
 		const bool bGun = IsGun(View.weapon);
@@ -2382,6 +2392,12 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	// A body on the back: bent forward under it (docs/design/weapon-hold.md, "Carrying a body").
 	// Deep over the lift and the lay, a steady lean between (pawn-carry.md).
 	float Bend = UBodyCarrySubsystem::CarrierBend(View);
+	if (View.carryingPawn != colony::kNoEntity && View.motion >= 0 && Actor.GetMotionTrack().atMain())
+	{
+		// The captured lift bends the body itself: only the lean under the weight goes on top, more the higher the load is.
+		const float Up = View.carryPhase == 1 ? View.carryShare : 1.0f - View.carryShare;
+		Bend *= FMath::SmoothStep(0.55f, 1.0f, Up);
+	}
 	// Through a finisher: bent over the body on the ground, most at the blow (sneed 2026-11-20).
 	const std::vector<colony::MeleeFinisher>& Finishers = Bridge->GetSim() ? Bridge->GetSim()->melee().rules().finishers : std::vector<colony::MeleeFinisher>{};
 	if (View.meleeFinisher != 0 && static_cast<size_t>(View.meleeFinisher) <= Finishers.size() && !View.downed && Bridge->GetSim() &&
@@ -3435,7 +3451,7 @@ void UWeaponDrawSubsystem::UpdatePlayerInput()
 		HoldShield(false);
 		return;
 	}
-	const double RealNow = FPlatformTime::Seconds();
+	const double RealNow = GameClock::Seconds();
 	// Elden Ring style input for a weapon with a souls moveset (the gladius first); other weapons keep the old swing.
 	USimSubsystem* SoulsBridge = nullptr;
 	const colony::ThingView* SoulsMe = ControlledView(SoulsBridge);

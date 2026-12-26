@@ -123,9 +123,10 @@ public:
 
     void scan(JobSystem& jobs, Entity pawn, std::vector<WorkCandidate>& out) override {
         const entt::registry& reg = jobs.things().registry();
+        const int skill = jobs.skillLevel(pawn, "Animals");
         husbandryScan(jobs, pawn, out, [&](Entity animal) {
             const AnimalCare* care = reg.try_get<AnimalCare>(animal);
-            return care != nullptr && care->markTame && reg.get<Animal>(animal).wild;
+            return care != nullptr && care->markTame && reg.get<Animal>(animal).wild && jobs.husbandry()->tameDue(skill, animal);
         });
     }
 

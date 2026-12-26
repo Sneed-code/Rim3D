@@ -1,0 +1,337 @@
+[
+ {
+  "defName": "ShopTradeBase",
+  "abstract": true,
+  "source": "ours",
+  "hours": [8, 20],
+  "cluster": false,
+  "fronts": { "RollerShutter": 3, "Vitrine": 1, "OpenStall": 1, "GrilleGate": 1 },
+  "signs": { "FasciaPanel": 3, "FasciaLightbox": 2, "BladeLightbox": 2, "BladeEnamel": 1, "HangingBoard": 1, "AwningPrint": 1 },
+  "districts": { "HA": 2, "CC": 1, "ST": 2, "NA": 1, "DC": 1, "FU": 1, "HG": 0.3, "PA": 0.1, "GB": 0.5 },
+  "ours": ["Thalassa street shops (sneed 2026-12-21: signs, shop fronts and graffiti so city streets don't repeat). RimWorld has no city shops; weights and hours are ours."]
+ },
+ {
+  "defName": "NoodleBar", "parent": "ShopTradeBase", "label": "noodle bar",
+  "words": ["Noodles", "Noodle Bar", "Broth House", "Noodle Kitchen", "Hand-Pulled Noodles", "Soup Counter"],
+  "icon": "bowl", "hours": [10, 26], "cluster": true,
+  "fronts": { "OpenStall": 3, "CounterHatch": 2, "RollerShutter": 2, "CurtainDoorway": 2 },
+  "signs": { "BladeLightbox": 4, "PaperLanterns": 3, "FasciaLightbox": 2, "ClothBanner": 2, "NeonScript": 1, "MenuBoard": 2 },
+  "districts": { "HA": 4, "CC": 2, "ST": 4, "NA": 2, "DC": 2, "FU": 2, "HG": 0.2, "PA": 0, "GB": 0.4 },
+  "goods": ["steam", "bowls", "stools"]
+ },
+ {
+  "defName": "DumplingHouse", "parent": "ShopTradeBase", "label": "dumpling house",
+  "words": ["Dumplings", "Dumpling House", "Steam Baskets", "Bao & Dumpling", "Parcels"],
+  "icon": "bowl", "hours": [7, 23], "cluster": true,
+  "fronts": { "OpenStall": 3, "CounterHatch": 3, "RollerShutter": 1 },
+  "signs": { "BladeLightbox": 3, "PaperLanterns": 3, "FasciaPanel": 2, "MenuBoard": 2 },
+  "districts": { "HA": 3, "CC": 1, "ST": 3, "NA": 1, "DC": 1, "FU": 1, "HG": 0, "PA": 0, "GB": 0.2 },
+  "goods": ["steam", "baskets"]
+ },
+ {
+  "defName": "SkewerGrill", "parent": "ShopTradeBase", "label": "skewer grill",
+  "words": ["Skewers", "Grill", "Charcoal Grill", "Satay", "Smoke Pit", "Fire Kitchen"],
+  "icon": "flame", "hours": [16, 27], "cluster": true,
+  "fronts": { "OpenStall": 5, "CounterHatch": 1 },
+  "signs": { "ClothBanner": 3, "HandLettered": 2, "BladeLightbox": 2, "BulbMarquee": 1, "MenuBoard": 2 },
+  "districts": { "HA": 4, "CC": 1, "ST": 3, "NA": 2, "DC": 3, "FU": 2, "HG": 0, "PA": 0, "GB": 1 },
+  "goods": ["smoke", "grill"]
+ },
+ {
+  "defName": "FishMonger", "parent": "ShopTradeBase", "label": "fishmonger",
+  "words": ["Fish", "Fresh Fish", "Catch of the Day", "Seafood", "Fish Market", "Reef Catch", "Shellfish"],
+  "icon": "fish", "hours": [4, 14], "cluster": true,
+  "fronts": { "OpenStall": 5, "RollerShutter": 2 },
+  "signs": { "HandLettered": 3, "FasciaPanel": 2, "ClothBanner": 1, "BladeEnamel": 2 },
+  "districts": { "HA": 5, "CC": 0.3, "ST": 1, "NA": 3, "DC": 4, "FU": 0, "HG": 0, "PA": 0, "GB": 0.3 },
+  "goods": ["ice", "fish"]
+ },
+ {
+  "defName": "FruitStall", "parent": "ShopTradeBase", "label": "fruit and veg",
+  "words": ["Fruit", "Fruit & Veg", "Greengrocer", "Fresh Produce", "Market Garden", "Tropical Fruit"],
+  "icon": "leaf", "hours": [5, 19], "cluster": true,
+  "fronts": { "OpenStall": 6, "RollerShutter": 1 },
+  "signs": { "HandLettered": 4, "ClothBanner": 2, "FasciaPanel": 2, "AwningPrint": 2 },
+  "districts": { "HA": 4, "CC": 1, "ST": 4, "NA": 1, "DC": 3, "FU": 0.5, "HG": 0.5, "PA": 0, "GB": 3 },
+  "goods": ["crates", "fruit"]
+ },
+ {
+  "defName": "Butcher", "parent": "ShopTradeBase", "label": "butcher",
+  "words": ["Butcher", "Meats", "Family Butcher", "Smallgoods", "Cold Cuts"],
+  "icon": "cleaver", "hours": [6, 17],
+  "fronts": { "OpenStall": 3, "Vitrine": 2, "RollerShutter": 2 },
+  "signs": { "FasciaPanel": 3, "BladeEnamel": 2, "HandLettered": 2, "FasciaLightbox": 1 },
+  "districts": { "HA": 3, "CC": 0.5, "ST": 3, "NA": 1, "DC": 1, "FU": 1, "HG": 0.3, "PA": 0, "GB": 1 },
+  "goods": ["hooks"]
+ },
+ {
+  "defName": "Bakery", "parent": "ShopTradeBase", "label": "bakery",
+  "words": ["Bakery", "Bread", "Ovens", "Bakehouse", "Buns & Loaves", "Pastry"],
+  "icon": "wheat", "hours": [5, 15],
+  "fronts": { "Vitrine": 3, "CounterHatch": 2, "RollerShutter": 2 },
+  "signs": { "FasciaPanel": 3, "HangingBoard": 2, "WindowVinyl": 2, "ChannelLetters": 1 },
+  "districts": { "HA": 2, "CC": 2, "ST": 3, "NA": 0.5, "DC": 0.5, "FU": 1, "HG": 1.5, "PA": 0.3, "GB": 0.5 },
+  "goods": ["shelves"]
+ },
+ {
+  "defName": "TeaHouse", "parent": "ShopTradeBase", "label": "tea house",
+  "words": ["Tea House", "Teas", "Tea Room", "Kettle", "Leaf & Cup", "Infusions"],
+  "icon": "cup", "hours": [7, 22],
+  "fronts": { "FoldingTimber": 3, "Vitrine": 2, "CurtainDoorway": 2, "StoneArcade": 1 },
+  "signs": { "HangingBoard": 3, "PaperLanterns": 3, "ClothBanner": 2, "FasciaPanel": 2, "NeonScript": 1 },
+  "districts": { "HA": 2, "CC": 2, "ST": 2, "NA": 0.5, "DC": 1, "FU": 0.5, "HG": 2, "PA": 0.5, "GB": 0.5 },
+  "goods": ["tables"]
+ },
+ {
+  "defName": "Cafe", "parent": "ShopTradeBase", "label": "cafe",
+  "words": ["Cafe", "Coffee", "Espresso Bar", "Roastery", "Brew", "Kaffee"],
+  "icon": "cup", "hours": [6, 21],
+  "fronts": { "Vitrine": 4, "FoldingTimber": 2, "StoneArcade": 1 },
+  "signs": { "ChannelLetters": 2, "NeonScript": 3, "WindowVinyl": 3, "FasciaPanel": 2, "MenuBoard": 2 },
+  "districts": { "HA": 1, "CC": 4, "ST": 1.5, "NA": 0.5, "DC": 0.2, "FU": 0.5, "HG": 3, "PA": 1, "GB": 0.2 },
+  "goods": ["tables"]
+ },
+ {
+  "defName": "Bar", "parent": "ShopTradeBase", "label": "bar",
+  "words": ["Bar", "Tavern", "Saloon", "Lounge", "Taproom", "Grog Shop", "Drinking Hall", "Cantina"],
+  "icon": "glass", "hours": [17, 28],
+  "fronts": { "Vitrine": 2, "CurtainDoorway": 2, "FoldingTimber": 2, "RollerShutter": 1 },
+  "signs": { "NeonScript": 5, "BladeLightbox": 2, "ChannelLetters": 2, "BulbMarquee": 1, "FasciaLightbox": 1 },
+  "districts": { "HA": 4, "CC": 2, "ST": 2, "NA": 3, "DC": 3, "FU": 2, "HG": 0.5, "PA": 0, "GB": 0.3 },
+  "goods": ["bottles"]
+ },
+ {
+  "defName": "DreamleafLounge", "parent": "ShopTradeBase", "label": "dreamleaf lounge",
+  "words": ["Dreamleaf", "Smoke Lounge", "Haze Room", "Leaf Den", "Cloud Lounge"],
+  "icon": "leaf", "hours": [18, 29],
+  "fronts": { "CurtainDoorway": 4, "GrilleGate": 2 },
+  "signs": { "NeonScript": 4, "PaperLanterns": 2, "HandLettered": 1, "BladeLightbox": 2 },
+  "districts": { "HA": 2, "CC": 0, "ST": 1, "NA": 1, "DC": 4, "FU": 1, "HG": 0, "PA": 0, "GB": 0.5 }
+ },
+ {
+  "defName": "GamingDen", "parent": "ShopTradeBase", "label": "gaming den",
+  "words": ["Games", "Arcade", "Dice Hall", "Mahjong", "Card Room", "Lucky Tables", "Fortune Hall"],
+  "icon": "dice", "hours": [14, 28],
+  "fronts": { "Vitrine": 2, "CurtainDoorway": 2, "RollerShutter": 2 },
+  "signs": { "BulbMarquee": 3, "NeonScript": 3, "LedTicker": 2, "ChannelLetters": 2, "BladeLightbox": 2 },
+  "districts": { "HA": 3, "CC": 1, "ST": 2, "NA": 1, "DC": 2, "FU": 1, "HG": 0, "PA": 0, "GB": 0 }
+ },
+ {
+  "defName": "Tailor", "parent": "ShopTradeBase", "label": "tailor",
+  "words": ["Tailor", "Alterations", "Tailoring", "Bespoke", "Needle & Thread", "Outfitters"],
+  "icon": "needle",
+  "fronts": { "Vitrine": 4, "RollerShutter": 2, "GrilleGate": 1 },
+  "signs": { "FasciaPanel": 3, "BladeEnamel": 2, "WindowVinyl": 2, "ChannelLetters": 1, "HangingBoard": 1 },
+  "districts": { "HA": 2, "CC": 3, "ST": 2, "NA": 0.5, "DC": 0.5, "FU": 0.5, "HG": 2, "PA": 0.5, "GB": 0.2 },
+  "goods": ["mannequins"]
+ },
+ {
+  "defName": "TextileShop", "parent": "ShopTradeBase", "label": "cloth merchant",
+  "words": ["Cloth", "Textiles", "Silks", "Bolt & Weave", "Fabrics", "Dyed Cloth"],
+  "icon": "needle", "cluster": true,
+  "fronts": { "OpenStall": 3, "RollerShutter": 2, "Vitrine": 1 },
+  "signs": { "ClothBanner": 4, "FasciaPanel": 2, "BladeEnamel": 1, "AwningPrint": 2 },
+  "districts": { "HA": 3, "CC": 2, "ST": 2, "NA": 1, "DC": 1, "FU": 0, "HG": 0.5, "PA": 0, "GB": 0.3 },
+  "goods": ["bolts"]
+ },
+ {
+  "defName": "Cobbler", "parent": "ShopTradeBase", "label": "cobbler",
+  "words": ["Cobbler", "Shoes", "Boots & Soles", "Shoe Repair", "Leatherworks"],
+  "icon": "boot",
+  "fronts": { "CounterHatch": 3, "RollerShutter": 2, "Vitrine": 1 },
+  "signs": { "BladeEnamel": 3, "FasciaPanel": 2, "HandLettered": 2 },
+  "districts": { "HA": 2, "CC": 1, "ST": 2, "NA": 1, "DC": 1, "FU": 1, "HG": 0.3, "PA": 0, "GB": 0.3 }
+ },
+ {
+  "defName": "Laundry", "parent": "ShopTradeBase", "label": "laundry",
+  "words": ["Laundry", "Wash House", "Launderette", "Clean & Press", "Washers"],
+  "icon": "drop", "hours": [6, 23],
+  "fronts": { "Vitrine": 4, "RollerShutter": 2 },
+  "signs": { "FasciaLightbox": 3, "WindowVinyl": 3, "BladeLightbox": 2, "LedTicker": 1 },
+  "districts": { "HA": 2, "CC": 1, "ST": 4, "NA": 0.5, "DC": 0.5, "FU": 1, "HG": 0.3, "PA": 0, "GB": 0 }
+ },
+ {
+  "defName": "Barber", "parent": "ShopTradeBase", "label": "barber",
+  "words": ["Barber", "Cuts", "Shave & Trim", "Hair", "Clippers", "Salon"],
+  "icon": "scissors", "hours": [8, 21],
+  "fronts": { "Vitrine": 4, "CurtainDoorway": 1, "RollerShutter": 1 },
+  "signs": { "BladeLightbox": 2, "NeonScript": 2, "WindowVinyl": 3, "FasciaPanel": 2, "HandLettered": 1 },
+  "districts": { "HA": 3, "CC": 2, "ST": 3, "NA": 1, "DC": 1, "FU": 1, "HG": 1, "PA": 0, "GB": 0.3 }
+ },
+ {
+  "defName": "TattooParlour", "parent": "ShopTradeBase", "label": "tattoo parlour",
+  "words": ["Tattoo", "Ink", "Skin Art", "Needlework", "Ink Den"],
+  "icon": "needle", "hours": [12, 26],
+  "fronts": { "Vitrine": 3, "CurtainDoorway": 2, "GrilleGate": 1 },
+  "signs": { "NeonScript": 5, "BladeLightbox": 2, "WindowVinyl": 2 },
+  "districts": { "HA": 3, "CC": 1, "ST": 2, "NA": 2, "DC": 2, "FU": 1, "HG": 0, "PA": 0, "GB": 0 }
+ },
+ {
+  "defName": "Apothecary", "parent": "ShopTradeBase", "label": "apothecary",
+  "words": ["Apothecary", "Pharmacy", "Remedies", "Chemist", "Herbalist", "Medicines", "Dispensary"],
+  "icon": "cross", "hours": [7, 24],
+  "fronts": { "Vitrine": 4, "GrilleGate": 2, "CounterHatch": 1 },
+  "signs": { "FasciaLightbox": 3, "BladeLightbox": 3, "ChannelLetters": 1, "WindowVinyl": 2, "LedTicker": 1 },
+  "districts": { "HA": 2, "CC": 3, "ST": 3, "NA": 1, "DC": 1, "FU": 1, "HG": 2, "PA": 0.5, "GB": 0.5 },
+  "goods": ["shelves"]
+ },
+ {
+  "defName": "StreetClinic", "parent": "ShopTradeBase", "label": "street clinic",
+  "words": ["Clinic", "Doctor", "Bonesetter", "Medic", "Surgery", "Charity Clinic", "Stitches"],
+  "icon": "cross", "hours": [8, 22],
+  "fronts": { "Vitrine": 2, "GrilleGate": 2, "CurtainDoorway": 1 },
+  "signs": { "FasciaLightbox": 3, "BladeLightbox": 2, "HandLettered": 1, "WindowVinyl": 2 },
+  "districts": { "HA": 1.5, "CC": 1, "ST": 3, "NA": 1, "DC": 2, "FU": 1, "HG": 0.5, "PA": 0, "GB": 0.5 }
+ },
+ {
+  "defName": "MechRepair", "parent": "ShopTradeBase", "label": "machine repair",
+  "words": ["Repairs", "Mech Repair", "Motor Works", "Engine Shop", "Garage", "Fix-It", "Machine Shop"],
+  "icon": "gear", "hours": [7, 20],
+  "fronts": { "GarageBay": 5, "RollerShutter": 2 },
+  "signs": { "FasciaPanel": 3, "PaintedWall": 2, "BladeEnamel": 2, "HandLettered": 2 },
+  "districts": { "HA": 2, "CC": 0.3, "ST": 2, "NA": 3, "DC": 1, "FU": 4, "HG": 0, "PA": 0, "GB": 1 },
+  "goods": ["tyres", "parts"]
+ },
+ {
+  "defName": "ComponentShop", "parent": "ShopTradeBase", "label": "components and electronics",
+  "words": ["Components", "Electronics", "Circuits", "Comms & Parts", "Radio", "Spare Parts", "Wire & Board"],
+  "icon": "bolt", "hours": [9, 22],
+  "fronts": { "Vitrine": 2, "RollerShutter": 3, "CounterHatch": 2, "GrilleGate": 1 },
+  "signs": { "FasciaLightbox": 3, "LedTicker": 2, "BladeLightbox": 3, "ChannelLetters": 1, "HandLettered": 1 },
+  "districts": { "HA": 3, "CC": 2, "ST": 3, "NA": 2, "DC": 1, "FU": 2, "HG": 0.2, "PA": 0, "GB": 0.2 },
+  "goods": ["boxes", "screens"]
+ },
+ {
+  "defName": "Hardware", "parent": "ShopTradeBase", "label": "hardware",
+  "words": ["Hardware", "Tools", "Ironmonger", "Nuts & Bolts", "Building Supplies", "Pipes & Fittings"],
+  "icon": "gear",
+  "fronts": { "RollerShutter": 4, "OpenStall": 1, "GarageBay": 1 },
+  "signs": { "FasciaPanel": 4, "PaintedWall": 2, "BladeEnamel": 2 },
+  "districts": { "HA": 2, "CC": 0.5, "ST": 2, "NA": 2, "DC": 1, "FU": 3, "HG": 0.2, "PA": 0, "GB": 1 },
+  "goods": ["buckets", "pipes"]
+ },
+ {
+  "defName": "ScrapDealer", "parent": "ShopTradeBase", "label": "scrap dealer",
+  "words": ["Scrap", "Salvage", "Scrap Metal", "Bits & Salvage", "Reclaim", "Junk Yard"],
+  "icon": "gear", "hours": [6, 19],
+  "fronts": { "GarageBay": 3, "OpenStall": 2, "GrilleGate": 1 },
+  "signs": { "HandLettered": 4, "PaintedWall": 3 },
+  "districts": { "HA": 1, "CC": 0, "ST": 1, "NA": 2, "DC": 3, "FU": 3, "HG": 0, "PA": 0, "GB": 2 }
+ },
+ {
+  "defName": "Gunsmith", "parent": "ShopTradeBase", "label": "gunsmith",
+  "words": ["Guns", "Gunsmith", "Arms", "Firearms", "Ammunition", "Armoury", "Hunting Supplies"],
+  "icon": "target", "hours": [9, 19],
+  "fronts": { "GrilleGate": 4, "Vitrine": 1, "RollerShutter": 2 },
+  "signs": { "FasciaPanel": 2, "BladeEnamel": 2, "FasciaLightbox": 2, "ChannelLetters": 1 },
+  "districts": { "HA": 1, "CC": 1, "ST": 1, "NA": 2, "DC": 1.5, "FU": 1, "HG": 0.3, "PA": 0, "GB": 1 }
+ },
+ {
+  "defName": "PawnShop", "parent": "ShopTradeBase", "label": "pawnbroker",
+  "words": ["Pawn", "Pawnbroker", "Buy & Sell", "Loans", "Trade-In", "Second Hand"],
+  "icon": "coin", "hours": [9, 22],
+  "fronts": { "GrilleGate": 4, "Vitrine": 2 },
+  "signs": { "FasciaLightbox": 2, "BladeLightbox": 2, "LedTicker": 2, "HandLettered": 1, "NeonScript": 1 },
+  "districts": { "HA": 2, "CC": 1, "ST": 2, "NA": 1, "DC": 2, "FU": 1, "HG": 0, "PA": 0, "GB": 0.2 }
+ },
+ {
+  "defName": "MoneyChanger", "parent": "ShopTradeBase", "label": "money changer",
+  "words": ["Exchange", "Money Changer", "Silver Exchange", "Remittance", "Bureau"],
+  "icon": "coin", "hours": [8, 21],
+  "fronts": { "CounterHatch": 3, "Vitrine": 2, "GrilleGate": 2 },
+  "signs": { "LedTicker": 3, "FasciaLightbox": 3, "ChannelLetters": 1, "BladeLightbox": 1 },
+  "districts": { "HA": 2, "CC": 3, "ST": 1, "NA": 2, "DC": 1, "FU": 0.3, "HG": 0.5, "PA": 0.5, "GB": 0 }
+ },
+ {
+  "defName": "Jeweller", "parent": "ShopTradeBase", "label": "jeweller",
+  "words": ["Jeweller", "Gold & Silver", "Gems", "Goldsmith", "Fine Jewels"],
+  "icon": "gem", "hours": [10, 19],
+  "fronts": { "Vitrine": 4, "StoneArcade": 2, "GrilleGate": 1 },
+  "signs": { "ChannelLetters": 3, "BrassPlaque": 2, "FasciaPanel": 2, "NeonScript": 1 },
+  "districts": { "HA": 1, "CC": 3, "ST": 0.5, "NA": 0.3, "DC": 0, "FU": 0, "HG": 3, "PA": 2, "GB": 0 }
+ },
+ {
+  "defName": "Bookseller", "parent": "ShopTradeBase", "label": "bookseller",
+  "words": ["Books", "Bookseller", "Archive", "Maps & Charts", "Paper & Ink", "Scrolls"],
+  "icon": "book",
+  "fronts": { "Vitrine": 3, "FoldingTimber": 2, "StoneArcade": 1 },
+  "signs": { "HangingBoard": 3, "FasciaPanel": 3, "BrassPlaque": 1, "WindowVinyl": 1 },
+  "districts": { "HA": 1, "CC": 2, "ST": 1, "NA": 0.3, "DC": 0.2, "FU": 0, "HG": 2, "PA": 1, "GB": 0 }
+ },
+ {
+  "defName": "Florist", "parent": "ShopTradeBase", "label": "florist",
+  "words": ["Flowers", "Florist", "Blooms", "Orchids", "Garlands"],
+  "icon": "flower", "hours": [6, 18],
+  "fronts": { "OpenStall": 3, "Vitrine": 2 },
+  "signs": { "HandLettered": 2, "HangingBoard": 2, "FasciaPanel": 2, "NeonScript": 1 },
+  "districts": { "HA": 1.5, "CC": 2, "ST": 1.5, "NA": 0, "DC": 0.5, "FU": 0, "HG": 2, "PA": 1, "GB": 1 },
+  "goods": ["buckets", "flowers"]
+ },
+ {
+  "defName": "SpiceTrader", "parent": "ShopTradeBase", "label": "spice trader",
+  "words": ["Spices", "Spice Merchant", "Pepper & Salt", "Chillies", "Dry Goods", "Grains & Spice"],
+  "icon": "leaf", "cluster": true,
+  "fronts": { "OpenStall": 4, "RollerShutter": 2 },
+  "signs": { "ClothBanner": 3, "HandLettered": 3, "FasciaPanel": 2 },
+  "districts": { "HA": 3, "CC": 1, "ST": 2, "NA": 1, "DC": 2, "FU": 0.3, "HG": 0.2, "PA": 0, "GB": 1 },
+  "goods": ["sacks"]
+ },
+ {
+  "defName": "ShrineSupplies", "parent": "ShopTradeBase", "label": "shrine supplies",
+  "words": ["Incense", "Candles", "Offerings", "Shrine Goods", "Prayer Papers", "Votives"],
+  "icon": "flame", "hours": [6, 20],
+  "fronts": { "OpenStall": 2, "FoldingTimber": 2, "CurtainDoorway": 2 },
+  "signs": { "PaperLanterns": 3, "ClothBanner": 2, "HangingBoard": 2 },
+  "districts": { "HA": 2, "CC": 1, "ST": 3, "NA": 0.5, "DC": 2, "FU": 0.3, "HG": 0.5, "PA": 0.5, "GB": 1 }
+ },
+ {
+  "defName": "Boatwright", "parent": "ShopTradeBase", "label": "boat chandler",
+  "words": ["Chandlery", "Boat Parts", "Ropes & Nets", "Marine Supply", "Outboards", "Nets"],
+  "icon": "anchor",
+  "fronts": { "GarageBay": 2, "OpenStall": 2, "RollerShutter": 2 },
+  "signs": { "PaintedWall": 2, "FasciaPanel": 2, "HandLettered": 2, "BladeEnamel": 1 },
+  "districts": { "HA": 2, "CC": 0, "ST": 0, "NA": 4, "DC": 4, "FU": 0.5, "HG": 0, "PA": 0, "GB": 0.3 }
+ },
+ {
+  "defName": "RationDepot", "parent": "ShopTradeBase", "label": "Concord ration depot",
+  "words": ["Ration Depot", "Paste Hall", "Ration Office", "Allotment Store"],
+  "icon": "star", "hours": [6, 18], "civic": true,
+  "fronts": { "GrilleGate": 3, "CounterHatch": 3 },
+  "signs": { "BrassPlaque": 2, "FasciaLightbox": 3, "LedTicker": 2 },
+  "districts": { "HA": 0.5, "CC": 0.5, "ST": 2, "NA": 0.3, "DC": 0.5, "FU": 1, "HG": 0, "PA": 0, "GB": 0.3 }
+ },
+ {
+  "defName": "GuildOffice", "parent": "ShopTradeBase", "label": "guild office",
+  "words": ["Guild Hall", "Factors", "Shipping Agents", "Notary", "Brokers", "Assessors", "Counting House"],
+  "icon": "star", "hours": [8, 18], "civic": true,
+  "fronts": { "StoneArcade": 3, "Vitrine": 2 },
+  "signs": { "BrassPlaque": 4, "ChannelLetters": 3, "FasciaPanel": 1 },
+  "districts": { "HA": 0.3, "CC": 3, "ST": 0, "NA": 1, "DC": 0, "FU": 0.2, "HG": 2, "PA": 3, "GB": 0 }
+ },
+ {
+  "defName": "Boutique", "parent": "ShopTradeBase", "label": "boutique",
+  "words": ["Atelier", "Boutique", "Couture", "Maison", "Fine Garments", "Perfumery"],
+  "icon": "gem", "hours": [10, 20],
+  "fronts": { "Vitrine": 4, "StoneArcade": 2 },
+  "signs": { "ChannelLetters": 4, "BrassPlaque": 2, "NeonScript": 1, "WindowVinyl": 1 },
+  "districts": { "HA": 0.2, "CC": 3, "ST": 0, "NA": 0, "DC": 0, "FU": 0, "HG": 3, "PA": 2, "GB": 0 },
+  "goods": ["mannequins"]
+ },
+ {
+  "defName": "GeneralStore", "parent": "ShopTradeBase", "label": "general store",
+  "words": ["Store", "Sundries", "General Store", "Mini Mart", "Provisions", "Corner Shop", "Everything"],
+  "icon": "box", "hours": [6, 24],
+  "fronts": { "RollerShutter": 3, "Vitrine": 2, "GrilleGate": 1 },
+  "signs": { "FasciaLightbox": 4, "FasciaPanel": 2, "LedTicker": 1, "WindowVinyl": 2 },
+  "districts": { "HA": 2, "CC": 1, "ST": 3, "NA": 1, "DC": 2, "FU": 2, "HG": 0.5, "PA": 0, "GB": 1.5 },
+  "goods": ["shelves", "crates"]
+ },
+ {
+  "defName": "Vacant", "parent": "ShopTradeBase", "label": "empty unit",
+  "words": ["To Let", "Closed", "Space Available", "For Lease"],
+  "icon": "none", "hours": [0, 0], "vacant": true,
+  "fronts": { "RollerShutter": 4, "BoardedUp": 3, "GrilleGate": 1 },
+  "signs": { "FadedFascia": 4, "HandLettered": 1 },
+  "districts": { "HA": 1, "CC": 0.4, "ST": 1, "NA": 1, "DC": 2.5, "FU": 1.5, "HG": 0.2, "PA": 0, "GB": 0.5 }
+ }
+]

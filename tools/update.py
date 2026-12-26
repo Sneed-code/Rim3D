@@ -475,7 +475,7 @@ def command_line(command, engine, blender):
     if "blender" in command:
         return [blender] + [expand(a) for a in command["blender"]]
     editor_cmd = Path(engine) / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
-    return [editor_cmd, PROJECT, f"-run={command['commandlet']}", "-unattended", "-nosplash"] + command.get("args", [])
+    return [editor_cmd, PROJECT, f"-run={command['commandlet']}", "-unattended", "-nosplash"] + [expand(a) for a in command.get("args", [])]
 
 
 LOCK_FILE = STATE_DIR / "update.lock"

@@ -8988,6 +8988,1687 @@
      "bone": "ClawTipL"
     }
    ]
+  },
+  "Mech_Searer": {
+   "states": {
+    "aggro": "Mech_Lancer_Aggro",
+    "alert": "Mech_Lancer_Alert",
+    "hurt": "Mech_Lancer_Hurt",
+    "hurtBad": "Mech_Lancer_HurtBad",
+    "stagger": "Mech_Lancer_Stagger",
+    "stunned": "Mech_Lancer_StunnedLoop",
+    "reboot": "Mech_Lancer_Reboot",
+    "death": "Mech_Lancer_Death",
+    "idleLoop": "Mech_Lancer_IdleLoop",
+    "scan": "Mech_Lancer_Scan",
+    "turn": "Mech_Lancer_Turn",
+    "step": "Mech_Lancer_Step",
+    "stepRun": "Mech_Lancer_StepRun",
+    "servo": "Mech_Lancer_Servo",
+    "servoAim": "Mech_Lancer_Shared_Servo_Generic",
+    "domeUp": "Mech_Lancer_Shared_Shield_Up",
+    "domeLoop": "Mech_Lancer_Shared_Shield_Loop",
+    "domeHit": "Mech_Lancer_Shared_Shield_Hit",
+    "domeDown": "Mech_Lancer_Shared_Shield_Down",
+    "sparks": "Mech_Lancer_Shared_Sparks_Loop",
+    "fire": "Mech_Lancer_Shared_Fire_Loop",
+    "leak": "Mech_Lancer_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Lancer_Shared_ShortCircuit",
+    "plateOff": "Mech_Lancer_Shared_PlateOff",
+    "coreBlast": "Mech_Lancer_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Lancer_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Lancer_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Lancer_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Lancer_Shared_Hit_Heavy",
+    "ricochet": "Mech_Lancer_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.1,
+     "cue": "Mech_Lancer_Aggro"
+    },
+    {
+     "role": "Aim",
+     "t": 0,
+     "cue": "Mech_Lancer_Servo",
+     "bone": "Head"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.38,
+     "cue": "Mech_Lancer_ButtStrike"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.05,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.38,
+     "cue": "Mech_Lancer_ButtStrike"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Mech_Lancer_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.8,
+     "cue": "Mech_Lancer_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Mech_Lancer_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.8,
+     "cue": "Mech_Lancer_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Lancer_StepRun",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.233,
+     "cue": "Mech_Lancer_StepRun",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Mech_Lancer_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 3.4,
+     "cue": "Mech_Lancer_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Shoot",
+     "t": 0,
+     "cue": "Mech_Lancer_LanceCharge",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Mech_Lancer_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.4,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.18,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Mech_Lancer_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.4,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.18,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.05,
+     "cue": "Mech_Lancer_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.6,
+     "cue": "Mech_Lancer_Stomp"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0,
+     "cue": "Mech_Lancer_Reboot"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.4,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_R"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2"
+   ]
+  },
+  "Mech_Gazer": {
+   "states": {
+    "aggro": "Mech_Dragoon_Aggro",
+    "alert": "Mech_Dragoon_Alert",
+    "hurt": "Mech_Dragoon_Hurt",
+    "hurtBad": "Mech_Dragoon_HurtBad",
+    "stagger": "Mech_Dragoon_Stagger",
+    "stunned": "Mech_Dragoon_StunnedLoop",
+    "reboot": "Mech_Dragoon_Reboot",
+    "death": "Mech_Dragoon_Death",
+    "idleLoop": "Mech_Dragoon_IdleLoop",
+    "scan": "Mech_Dragoon_Scan",
+    "turn": "Mech_Dragoon_Turn",
+    "step": "Mech_Dragoon_Step",
+    "stepRun": "Mech_Dragoon_StepRun",
+    "servo": "Mech_Dragoon_Servo",
+    "servoAim": "Mech_Dragoon_Shared_Servo_Generic",
+    "domeUp": "Mech_Dragoon_Shared_Shield_Up",
+    "domeLoop": "Mech_Dragoon_Shared_Shield_Loop",
+    "domeHit": "Mech_Dragoon_Shared_Shield_Hit",
+    "domeDown": "Mech_Dragoon_Shared_Shield_Down",
+    "sparks": "Mech_Dragoon_Shared_Sparks_Loop",
+    "fire": "Mech_Dragoon_Shared_Fire_Loop",
+    "leak": "Mech_Dragoon_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Dragoon_Shared_ShortCircuit",
+    "plateOff": "Mech_Dragoon_Shared_PlateOff",
+    "coreBlast": "Mech_Dragoon_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Dragoon_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Dragoon_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Dragoon_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Dragoon_Shared_Hit_Heavy",
+    "ricochet": "Mech_Dragoon_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.1,
+     "cue": "Mech_Dragoon_Aggro"
+    },
+    {
+     "role": "Aggro",
+     "t": 0.88,
+     "cue": "Mech_Dragoon_Step"
+    },
+    {
+     "role": "Aim",
+     "t": 0,
+     "cue": "Mech_Dragoon_Rangefinder",
+     "bone": "Eye"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Mech_Dragoon_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.497,
+     "cue": "Mech_Dragoon_LegStab"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.05,
+     "cue": "Mech_Dragoon_Servo"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.497,
+     "cue": "Mech_Dragoon_LegStab"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Mech_Dragoon_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.756,
+     "cue": "Mech_Dragoon_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Mech_Dragoon_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.756,
+     "cue": "Mech_Dragoon_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.192,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.392,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Mech_Dragoon_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 3.4,
+     "cue": "Mech_Dragoon_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Shoot",
+     "t": 0,
+     "cue": "Mech_Lancer_LanceShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Mech_Dragoon_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.454,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.21,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Mech_Dragoon_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.454,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.21,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.05,
+     "cue": "Mech_Dragoon_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.778,
+     "cue": "Mech_Dragoon_LegStab"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0,
+     "cue": "Mech_Dragoon_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0,
+     "cue": "Mech_Dragoon_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.54,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.058,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0,
+     "cue": "Mech_Dragoon_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.54,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.058,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.336,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.35,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.686,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2R"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2"
+   ]
+  },
+  "Mech_Furnace": {
+   "states": {
+    "aggro": "Mech_Centurion_Aggro",
+    "alert": "Mech_Centurion_Alert",
+    "hurt": "Mech_Centurion_Hurt",
+    "hurtBad": "Mech_Centurion_HurtBad",
+    "stagger": "Mech_Centurion_Stagger",
+    "stunned": "Mech_Centurion_StunnedLoop",
+    "reboot": "Mech_Centurion_Reboot",
+    "death": "Mech_Centurion_Death",
+    "idleLoop": "Mech_Centurion_IdleLoop",
+    "scan": "Mech_Centurion_Scan",
+    "turn": "Mech_Centurion_Turn",
+    "step": "Mech_Centurion_Step",
+    "stepRun": "Mech_Centurion_StepRun",
+    "servo": "Mech_Centurion_Servo",
+    "servoAim": "Mech_Centurion_Shared_Servo_Generic",
+    "domeUp": "Mech_Centurion_ShieldRaise",
+    "domeLoop": "Mech_Centurion_ShieldLoop",
+    "domeHit": "Mech_Centurion_ShieldHit",
+    "domeDown": "Mech_Centurion_ShieldBreak",
+    "sparks": "Mech_Centurion_Shared_Sparks_Loop",
+    "fire": "Mech_Centurion_Shared_Fire_Loop",
+    "leak": "Mech_Centurion_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Centurion_Shared_ShortCircuit",
+    "plateOff": "Mech_Centurion_Shared_PlateOff",
+    "coreBlast": "Mech_Centurion_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Centurion_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Centurion_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Centurion_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Centurion_Shared_Hit_Heavy",
+    "ricochet": "Mech_Centurion_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.1,
+     "cue": "Mech_Centurion_Aggro"
+    },
+    {
+     "role": "Aggro",
+     "t": 0.88,
+     "cue": "Mech_Centurion_Step"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Mech_Centurion_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.754,
+     "cue": "Mech_Centurion_Stomp"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.05,
+     "cue": "Mech_Centurion_Servo"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.754,
+     "cue": "Mech_Centurion_Stomp"
+    },
+    {
+     "role": "Cannon_Charge",
+     "t": 0,
+     "cue": "Mech_Centurion_ServoBig",
+     "bone": "Bore"
+    },
+    {
+     "role": "Cannon_Charge",
+     "t": 0.6,
+     "cue": "Mech_Centurion_ShieldRaise",
+     "bone": "Fx_Cannon"
+    },
+    {
+     "role": "Cannon_Charge",
+     "t": 2.4,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Smoke_1"
+    },
+    {
+     "role": "Cannon_Charge",
+     "t": 3.6,
+     "cue": "Mech_Centurion_BlasterCharge",
+     "bone": "Fx_Cannon"
+    },
+    {
+     "role": "Cannon_Charge",
+     "t": 5.4,
+     "cue": "Mech_Centurion_BlasterCharge",
+     "bone": "Fx_Cannon"
+    },
+    {
+     "role": "Cannon_Charge",
+     "t": 6.6,
+     "cue": "Mech_Lancer_LanceCharge",
+     "bone": "Fx_Cannon"
+    },
+    {
+     "role": "Cannon_Fire",
+     "t": 0,
+     "cue": "Mech_Centurion_Shared_CoreBlast",
+     "bone": "Fx_Cannon"
+    },
+    {
+     "role": "Cannon_Fire",
+     "t": 0.25,
+     "cue": "Mech_Juggernaut_Land"
+    },
+    {
+     "role": "Cannon_Fire",
+     "t": 0.9,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Smoke_2"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Mech_Centurion_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.148,
+     "cue": "Mech_Centurion_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Mech_Centurion_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.148,
+     "cue": "Mech_Centurion_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Fire_Burst",
+     "t": 0,
+     "cue": "Mech_Scorcher_TankHiss",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Fire_Burst",
+     "t": 1.4,
+     "cue": "Mech_Scorcher_TankHiss",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Fire_Burst",
+     "t": 3.0,
+     "cue": "Mech_Scorcher_FlameStart",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Fire_Burst",
+     "t": 3.8,
+     "cue": "Mech_Scorcher_FlameEnd",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.25,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.5,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.75,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Mech_Centurion_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 3.4,
+     "cue": "Mech_Centurion_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Shoot",
+     "t": 0,
+     "cue": "Mech_Centurion_BlasterShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Mech_Centurion_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.689,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.837,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Mech_Centurion_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.689,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.837,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.05,
+     "cue": "Mech_Centurion_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.181,
+     "cue": "Mech_Centurion_Stomp"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0,
+     "cue": "Mech_Centurion_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0,
+     "cue": "Mech_Centurion_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.82,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.607,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0,
+     "cue": "Mech_Centurion_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.82,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.607,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.4,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.8,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Walk",
+     "t": 1.2,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2R"
+    }
+   ],
+   "fx": [
+    "Fx_Cannon",
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Fire_2",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3"
+   ]
+  },
+  "Mech_Matriarch": {
+   "states": {
+    "aggro": "Mech_Centurion_Aggro",
+    "alert": "Mech_Centurion_Alert",
+    "hurt": "Mech_Centurion_Hurt",
+    "hurtBad": "Mech_Centurion_HurtBad",
+    "stagger": "Mech_Centurion_Stagger",
+    "stunned": "Mech_Centurion_StunnedLoop",
+    "reboot": "Mech_Centurion_Reboot",
+    "death": "Mech_Centurion_Death",
+    "idleLoop": "Mech_Centurion_IdleLoop",
+    "scan": "Mech_Centurion_Scan",
+    "turn": "Mech_Centurion_Turn",
+    "step": "Mech_Centurion_Step",
+    "stepRun": "Mech_Centurion_StepRun",
+    "servo": "Mech_Centurion_Servo",
+    "servoAim": "Mech_Centurion_Shared_Servo_Generic",
+    "domeUp": "Mech_Centurion_ShieldRaise",
+    "domeLoop": "Mech_Centurion_ShieldLoop",
+    "domeHit": "Mech_Centurion_ShieldHit",
+    "domeDown": "Mech_Centurion_ShieldBreak",
+    "sparks": "Mech_Centurion_Shared_Sparks_Loop",
+    "fire": "Mech_Centurion_Shared_Fire_Loop",
+    "leak": "Mech_Centurion_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Centurion_Shared_ShortCircuit",
+    "plateOff": "Mech_Centurion_Shared_PlateOff",
+    "coreBlast": "Mech_Centurion_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Centurion_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Centurion_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Centurion_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Centurion_Shared_Hit_Heavy",
+    "ricochet": "Mech_Centurion_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.1,
+     "cue": "Mech_Centurion_Aggro"
+    },
+    {
+     "role": "Aggro",
+     "t": 0.88,
+     "cue": "Mech_Centurion_Step"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Mech_Centurion_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.68,
+     "cue": "Mech_Centurion_LegSwipe"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.05,
+     "cue": "Mech_Centurion_Servo"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.718,
+     "cue": "Mech_Centurion_LegSwipe"
+    },
+    {
+     "role": "Birth",
+     "t": 0,
+     "cue": "Mech_Centurion_ServoBig",
+     "bone": "Belly"
+    },
+    {
+     "role": "Birth",
+     "t": 0.7,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Birth"
+    },
+    {
+     "role": "Birth",
+     "t": 1.9,
+     "cue": "Mech_Scorcher_Pounce",
+     "bone": "Fx_Birth"
+    },
+    {
+     "role": "Birth",
+     "t": 2.7,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Belly"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Mech_Centurion_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.092,
+     "cue": "Mech_Centurion_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Mech_Centurion_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.092,
+     "cue": "Mech_Centurion_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.42,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_3R"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.46,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.5,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.92,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_3L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.96,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Mech_Centurion_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 3.4,
+     "cue": "Mech_Centurion_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Shoot",
+     "t": 0,
+     "cue": "Mech_Centurion_BlasterShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Mech_Centurion_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.655,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.747,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Mech_Centurion_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.655,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.747,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3R"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.05,
+     "cue": "Mech_Centurion_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.123,
+     "cue": "Mech_Centurion_Stomp"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0,
+     "cue": "Mech_Centurion_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0,
+     "cue": "Mech_Centurion_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.78,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.529,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0,
+     "cue": "Mech_Centurion_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.78,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.529,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.588,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.644,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.7,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Walk",
+     "t": 1.288,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3L"
+    },
+    {
+     "role": "Walk",
+     "t": 1.344,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2R"
+    }
+   ],
+   "fx": [
+    "Fx_Birth",
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Fire_2",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3"
+   ]
+  },
+  "Mech_Spiker": {
+   "states": {
+    "aggro": "Mech_Militor_Aggro",
+    "alert": "Mech_Militor_Alert",
+    "hurt": "Mech_Militor_Hurt",
+    "hurtBad": "Mech_Militor_HurtBad",
+    "stagger": "Mech_Militor_Stagger",
+    "stunned": "Mech_Militor_StunnedLoop",
+    "reboot": "Mech_Militor_Reboot",
+    "death": "Mech_Militor_Death",
+    "idleLoop": "Mech_Militor_IdleLoop",
+    "scan": "Mech_Militor_Scan",
+    "turn": "Mech_Militor_Turn",
+    "step": "Mech_Militor_Step",
+    "stepRun": "Mech_Militor_StepRun",
+    "servo": "Mech_Militor_Servo",
+    "domeUp": "Mech_Militor_Shared_Shield_Up",
+    "domeLoop": "Mech_Militor_Shared_Shield_Loop",
+    "domeHit": "Mech_Militor_Shared_Shield_Hit",
+    "domeDown": "Mech_Militor_Shared_Shield_Down",
+    "sparks": "Mech_Militor_Shared_Sparks_Loop",
+    "fire": "Mech_Militor_Shared_Fire_Loop",
+    "leak": "Mech_Militor_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Militor_Shared_ShortCircuit",
+    "plateOff": "Mech_Militor_Shared_PlateOff",
+    "coreBlast": "Mech_Militor_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Militor_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Militor_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Militor_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Militor_Shared_Hit_Heavy",
+    "ricochet": "Mech_Militor_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.1,
+     "cue": "Mech_Militor_Aggro"
+    },
+    {
+     "role": "Aggro",
+     "t": 0.88,
+     "cue": "Mech_Militor_Step"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Mech_Militor_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.46,
+     "cue": "Mech_Militor_Headbutt"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.05,
+     "cue": "Mech_Militor_Servo"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.46,
+     "cue": "Mech_Militor_Headbutt"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Mech_Militor_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.7,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Mech_Militor_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.7,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Emerge",
+     "t": 0,
+     "cue": "Mech_Militor_Hop"
+    },
+    {
+     "role": "Emerge",
+     "t": 0.7,
+     "cue": "Mech_Militor_Servo"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Militor_StepRun",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.112,
+     "cue": "Mech_Militor_StepRun",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.117,
+     "cue": "Mech_Militor_StepRun",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.229,
+     "cue": "Mech_Militor_StepRun",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Mech_Militor_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 3.4,
+     "cue": "Mech_Militor_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Shoot",
+     "t": 0,
+     "cue": "Mech_Dragoon_NeedleShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Mech_Militor_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.42,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.12,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Mech_Militor_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.42,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.12,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_2R"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.05,
+     "cue": "Mech_Militor_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.72,
+     "cue": "Mech_Militor_Headbutt"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0,
+     "cue": "Mech_Militor_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0,
+     "cue": "Mech_Militor_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.5,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.98,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0,
+     "cue": "Mech_Militor_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.5,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.98,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.192,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.392,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_2R"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Smoke_1",
+    "Fx_Spark_1",
+    "Fx_Spark_2"
+   ]
+  },
+  "Mech_Regent": {
+   "states": {
+    "aggro": "Mech_Legionary_Aggro",
+    "alert": "Mech_Legionary_Alert",
+    "hurt": "Mech_Legionary_Hurt",
+    "hurtBad": "Mech_Legionary_HurtBad",
+    "stagger": "Mech_Legionary_Stagger",
+    "stunned": "Mech_Legionary_StunnedLoop",
+    "reboot": "Mech_Legionary_Reboot",
+    "death": "Mech_Legionary_Death",
+    "idleLoop": "Mech_Legionary_IdleLoop",
+    "scan": "Mech_Legionary_Scan",
+    "turn": "Mech_Legionary_Turn",
+    "step": "Mech_Legionary_Step",
+    "stepRun": "Mech_Legionary_StepRun",
+    "servo": "Mech_Legionary_Servo",
+    "servoAim": "Mech_Legionary_Shared_Servo_Generic",
+    "domeUp": "Mech_Legionary_Shared_Shield_Up",
+    "domeLoop": "Mech_Legionary_Shared_Shield_Loop",
+    "domeHit": "Mech_Legionary_Shared_Shield_Hit",
+    "domeDown": "Mech_Legionary_Shared_Shield_Down",
+    "sparks": "Mech_Legionary_Shared_Sparks_Loop",
+    "fire": "Mech_Legionary_Shared_Fire_Loop",
+    "leak": "Mech_Legionary_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Legionary_Shared_ShortCircuit",
+    "plateOff": "Mech_Legionary_Shared_PlateOff",
+    "coreBlast": "Mech_Legionary_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Legionary_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Legionary_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Legionary_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Legionary_Shared_Hit_Heavy",
+    "ricochet": "Mech_Legionary_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.1,
+     "cue": "Mech_Legionary_Aggro"
+    },
+    {
+     "role": "Aim",
+     "t": 0,
+     "cue": "Mech_Legionary_Servo",
+     "bone": "HandR"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Mech_Legionary_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.4,
+     "cue": "Mech_Legionary_BarrelClub"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Mech_Legionary_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.8,
+     "cue": "Mech_Legionary_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Mech_Legionary_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.8,
+     "cue": "Mech_Legionary_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Dodge_Back",
+     "t": 0.1,
+     "cue": "Mech_Legionary_ServoBig"
+    },
+    {
+     "role": "Dodge_Back",
+     "t": 0.95,
+     "cue": "Mech_Legionary_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Legionary_StepRun",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.3,
+     "cue": "Mech_Legionary_StepRun",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Mech_Legionary_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 3.4,
+     "cue": "Mech_Legionary_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Raise",
+     "t": 0,
+     "cue": "Mech_Legionary_ShieldDeploy",
+     "bone": "Fx_Hand"
+    },
+    {
+     "role": "Raise",
+     "t": 1.2,
+     "cue": "Mech_Centurion_BlasterCharge",
+     "bone": "Fx_Hand"
+    },
+    {
+     "role": "Raise",
+     "t": 2.8,
+     "cue": "Mech_Centurion_BlasterCharge",
+     "bone": "Fx_Hand"
+    },
+    {
+     "role": "Raise",
+     "t": 4.0,
+     "cue": "Mech_Legionary_Reboot",
+     "bone": "Fx_Hand"
+    },
+    {
+     "role": "Shoot",
+     "t": 0,
+     "cue": "Mech_Legionary_NeedleShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Mech_Legionary_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.4,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.18,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Mech_Legionary_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.4,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.18,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.05,
+     "cue": "Mech_Legionary_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.62,
+     "cue": "Mech_Legionary_Kick"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0,
+     "cue": "Mech_Legionary_Reboot"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.5,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_R"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Hand",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2"
+   ]
   }
  }
 }

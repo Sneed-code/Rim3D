@@ -20,7 +20,7 @@ thirteen (super towers, megablocks, the Concord's buildings, transport and utili
 
 ## Style: "Tropic Metro"
 A worn, crowded tropical port city that grew in layers over 750 years. Three eras show in its buildings:
-- **Lattice era (Crown Centre's super towers, the maglev, the Sunhouse):** the oldest and tallest. Pale ceramic-clad precast towers with fine joints,
+- **Lattice era (Concord Core's super towers, the maglev, the Sunhouse):** the oldest and tallest. Pale ceramic-clad precast towers with fine joints,
   deep sun fins and recessed glass, built to a standard nobody can match now; their upper floors are dark, stripped
   and weed-grown (shell storeys), their lower floors patched and lived in.
 - **Fray era (Harbourside, the Stacks' infill, the Drowned Coast, the wall):** whatever people could build: rendered block, salvaged tower
@@ -28,7 +28,7 @@ A worn, crowded tropical port city that grew in layers over 750 years. Three era
 - **Reach era (the docks, the Furnace, Highgarden):** new money: steel, cladding, glass offices, Frontier
   Tropical presets (the same kit the colonies use), cranes.
 - **Concord (the Palatine, checkpoints, the Tithe Court, the garrison):** white honed stone, gold inlay, bronze doors,
-  blue-and-gold banners with the Concord's emblem (a sunburst in a ring of seven stars), mosaic floors, domes. The only
+  blue-and-gold banners with the Concord's emblem (the orbit star, `imperial-style.md`), mosaic floors, domes. The only
   buildings in the city that are clean and kept up.
 
 The materials, in short: Same climate as the Frontier Tropical kit, so the
@@ -42,7 +42,7 @@ same staining (rain streaks, black mould, red dust at the foot), but city materi
 - **Industry:** ribbed steel cladding, sawtooth roofs, pipe racks, chain-link.
 - **Slums:** salvaged sheet, plywood, tarps, cable tangles, washing.
 - **Signs:** blank sign bands and billboard frames with decal slots for our own generic, faded signs. **No real
-  brands, no logos copied from anything, not neon everywhere**: a few lit signs in Crown Centre and the Night Market at night is the limit.
+  brands, no logos copied from anything, not neon everywhere**: a few lit signs in Concord Core and the Night Market at night is the limit.
 - Same rules as the FT kit: separate moving parts, `Slot` sockets on storage, tint masks, A/B variants and UV
   offsets so long walls never repeat, pre-fractured chunks, `__Frame` build stages.
 
@@ -117,9 +117,15 @@ Same rules as the thirteen. "v1" = needed for the first three tiles (B3, C3, C4)
 | CT_Villa | Guild villa | 30 x 24 | 0-1 | none | later | cottage 18 grown: walled garden, pool, guard hut, 6 rooms | 6 / 2 |
 | CT_ShuttlePad | Shuttle pad | 40 x 40 | 0 | none | later (A4) | pad with landing lights, fuel post, blast fence, control booth | 0 / 2 |
 | CT_Chapel | Chapel of Resonance | 40 x 30 | 0-1 | dome | later (A3) | domed nave with meditation spots (resonance focus), choir gallery, student cells | 12 / 4 |
-| CT_Palace | Count's Palace | 140 x 100, several blueprints | 0-3 | domes | later (A3) | throne hall (domed, double height), court rooms, banquet hall, count's apartments, vault stair to the Sleeper gate, gardens | 20 / 30 |
+| CT_Palace | Concord Governance | 140 x 100, several blueprints | 0-3 | sensor mast, sky guns | later (A3) | link hall (double height: the governor's command seat wired to the Sleeper, live map of the city), petition rooms, operations floor, mess, governor's quarters, vault lift to the Sleeper gate, roof gardens | 20 / 30 |
 | CT_ShieldPylon | Shield pylon and sky guns | 20 x 20 | 0 | tower 35 m | later (A3) | RimWorld low-shield idea at city scale (cosmetic dome in v1) | 0 / 2 |
 | CT_PasteWorks, CT_Arena, CT_Shrine, CT_Sunhouse, CT_Desal, CT_PumpStation, CT_BarrierSegment, sewage works, crematorium | utilities and services | see `city-districts.md` | | | later | skyline massing first | |
+
+**Concord Governance (sneed 2026-12-22: spacer empire, not a medieval monarchy).** No palace: a command building. Stacked, stepped
+plates of worn off-white over a dark core, corners cut at 45 degrees, tall narrow windows, a landing deck, a sensor mast, the shield
+field over it. One orbit star over the entrance; crimson only as cloth panels indoors. No crowns, king's chairs, classical domes or
+columns. Look: `imperial-style.md` (branch bhmdtz). The layout tools in `tools/citygen/astra_*` still call the plot type `Palace` and
+put domes on it: use only its place and size, not its shape.
 
 Transport pieces (not buildings): the expressway deck on piers (`CT_X_*`, road kind `Expressway`) and the maglev
 (`CT_X_Mag*`, train `CT_P_MagTrain`), job CT_20 and CT_21.
@@ -234,7 +240,7 @@ adds them to `kit.py` (the FT letters stay as they are).
 | `CT_U_Boardwalk` | CT_19 | upper | 1 x 1 | - | timber | Boardwalk deck cell: weathered timber planks with gaps (water shows through), rope handrail posts on the edge cells, a lost sandal;... |
 | `CT_P_Boat` | CT_19 | prop | 6 x 2 | - | timber | Small fishing boat 6 x 1.8 m pulled up or moored: painted planks (tint mask), outboard motor, nets and floats, bilge water; a hull of... |
 | `CT_P_RelayMast` | CT_19 | prop | 12 x 12 | - | steel | The dead Lattice relay mast: 40 m triangular lattice tower of pale ceramic-clad struts on a 12 x 12 m plinth, a broken relay dish... |
-| `CT_P_VaultGate` | CT_19 | prop | 8 x 6 | - | concrete | Sealed Sleeper vault entrance on the Crown: a sloping ceramic-and-concrete portal 8 x 6 m sunk into the hilltop, a round door... |
+| `CT_P_VaultGate` | CT_19 | prop | 8 x 6 | - | concrete | Sealed Sleeper vault entrance on the Palatine: a sloping ceramic-and-concrete portal 8 x 6 m sunk into the hilltop, a round door... |
 | `CT_W_FrayWall` | CT_19 | wall | 1 x 1 | Wall | block | The old Fray-era city wall: 4 m of mixed block, salvaged tower panels and scrap steel, a timber firing step inside at 1.5 m, broken... |
 
 Full descriptions (what Astra models) are in the job briefs. Facade pieces (`facade`) are 4 m x 3 m bays drawn by the

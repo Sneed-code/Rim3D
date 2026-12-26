@@ -29,6 +29,7 @@ struct SiteDressPiece {
     float z = 0.0f;         // over the floor
     float yaw = 0.0f;       // degrees anticlockwise seen from above (x east, y north); at 0 the piece's back is to the north
     float scale = 1.0f;
+    float tall = 1.0f;      // its height times this: a gable's boards reach up to the slope over them
     bool overhead = false;  // ceiling, beam or outer roof: gone from view whenever the roofs are
 };
 

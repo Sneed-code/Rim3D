@@ -1,4 +1,8 @@
 #include "ColonySim/Sim.h"
+#include "ColonySim/MechClusters.h"
+#include "ColonySim/TerrainDress.h"
+#include "ColonySim/TerrainRules.h"
+#include "ColonySim/Procgen.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechWarfare.h"
 #include "ColonySim/Landings.h"
@@ -6,7 +10,10 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/Arena.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/TransportPods.h"
 
 #include "ColonySim/Animals.h"
@@ -57,6 +64,7 @@
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
 #include "ColonySim/StarPorts.h"
+#include "ColonySim/Starship.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
@@ -76,6 +84,7 @@
 #include "ColonySim/Quests.h"
 #include "ColonySim/Ship.h"
 #include "ColonySim/Research.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Talents.h"
@@ -102,6 +111,7 @@
 #include "ColonySim/Monsters.h"
 #include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Topple.h"
 #include "ColonySim/RoofCollapse.h"
 #include "ColonySim/PitchedRoofs.h"
@@ -211,7 +221,8 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
     if (w.seed == 0) {
         w.seed = settings.seed;
     }
-    auto world = std::make_unique<World>(World::generate(defs, w.seed, w.width, w.height));
+    auto world = std::make_unique<World>(World::generate(defs, w.seed, w.width, w.height, w.generator > 0 ? w.generator : World::kPlanetGenerator));
+    w.generator = world->empty() ? w.generator : world->generator();
     w.width = world->width();
     w.height = world->height();
     if (world->empty()) {
@@ -229,7 +240,10 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
         }
     }
     if (w.visit) {
-        world->chooseVisitTile(w.startTile);  // another map (W5): any land a caravan can stand on
+        // Another map (W5): any land a caravan can stand on, or the water that stands for a ship's inside (ShipDeck.h).
+        if (!world->chooseVisitTile(w.startTile) && shipDeckAt(*world, defs, w.startTile) != nullptr) {
+            world->boardTile(w.startTile);
+        }
     } else if (w.startTile >= 0) {
         world->chooseStartTile(w.startTile);  // refused (the tile stays -1) if a colony can't start there
     }
@@ -245,16 +259,70 @@ std::optional<WorldSite> simStartSite(const World* world) {
 
 // The map's size and seed, how wet the biome makes it (`mapGen` in the Biomes def) and how much of
 // it is hills (the world tile's hilliness; flat with no world).
+// The sea coast (docs/design/coast-farms.md): forced by the settings, else toward the world tile's sea or lake
+// neighbours, more of the map under water the more of them there are.
+void simCoast(MapSettings& map, const SimSettings& settings, const std::optional<WorldSite>& site, const TerrainRules& rules) {
+    // Reefs need warm sea; a map with no world tile (tools, tests) keeps them.
+    map.coastReefs = !site || site->temperature >= rules.coastReefMinTempC;
+    if (settings.coastDeg == settings.coastDeg && settings.coastShare > 0.0f) {
+        map.coastDeg = settings.coastDeg;
+        map.coastShare = settings.coastShare;
+        return;
+    }
+    if (!site) {
+        return;
+    }
+    float vx = 0.0f;
+    float vy = 0.0f;
+    int count = 0;
+    for (int dir = 0; dir < 8; ++dir) {
+        if (site->waterEdges[static_cast<size_t>(dir)]) {
+            // World north is the map's y = 0 side, as for the roads (MapRoads.cpp).
+            const float dx = static_cast<float>(World::kNeighbourDx[dir]);
+            const float dy = static_cast<float>(World::kNeighbourDy[dir]);
+            const float len = std::sqrt(dx * dx + dy * dy);
+            vx += dx / len;
+            vy += dy / len;
+            ++count;
+        }
+    }
+    if (count == 0 || count == 8 || vx * vx + vy * vy < 1.0e-4f) {
+        return;  // inland, or water all round (an island tile keeps its plain land)
+    }
+    map.coastDeg = std::atan2(vy, vx) * 180.0f / 3.14159265f;
+    map.coastShare = rules.coastShareMin + (rules.coastShareMax - rules.coastShareMin) * std::min(1.0f, static_cast<float>(count - 1) / 4.0f);
+}
+
 MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const std::string& biomeName, const DefDatabase& defs,
-                           Hilliness hilliness) {
+                           Hilliness hilliness, const TerrainRules& rules, const std::optional<WorldSite>& site) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
+    simCoast(map, settings, site, rules);
+    map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
     map.mountains = mapMountainShare(static_cast<int>(hilliness));
+    if (site && site->planet) {
+        // The world's rivers, where the world has them (docs/design/world-map.md "What a tile gives its map").
+        map.worldRiver.on = true;
+        map.worldRiver.out = site->riverFlowsTo == kNoDirection ? -1 : site->riverFlowsTo;
+        map.worldRiver.cross = site->riverCross;
+        for (size_t dir = 0; dir < 8; ++dir) {
+            map.worldRiver.size[dir] = static_cast<uint8_t>(site->riverEdges[dir]);
+        }
+    }
     if (const Def* biome = defs.find("Biomes", biomeName)) {
         map.river = static_cast<float>(biome->number("mapGen.river", 1.0));
         map.marsh = static_cast<float>(biome->number("mapGen.marsh", 1.0));
     }
     return map;
+}
+
+constexpr int kSimDressChunksAStep = 32;  // of the generators' pieces: a 1 km map is looked over in a second
+
+std::unique_ptr<TerrainDress> simTerrainDress(const Map& map, const TerrainRules& rules, const DefDatabase& defs, const std::string& biome) {
+    const Def* def = defs.find("Biomes", biome);
+    auto dress = std::make_unique<TerrainDress>();
+    dress->build(map, rules, map.seed(), def ? static_cast<float>(def->number("plantDensity", 1.0)) : 1.0f);
+    return dress;
 }
 
 void simHashCell(StateHasher& h, CellPos c) {
@@ -287,15 +355,39 @@ private:
 
 }  // namespace
 
+void Sim::refreshTerrainDress() {
+    terrainDress_->refresh(map_);
+    if (procgen_) {
+        procgen_->dress().refreshSome(map_, *plants_, *floors_, kSimDressChunksAStep);
+    }
+}
+
+const TerrainDress& Sim::terrainDress() const {
+    return *terrainDress_;
+}
+
 Sim::Sim(const SimSettings& settings) : Sim(settings, nullptr) {}
 
 Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     : Sim(settings, std::move(defs), EmptyStart{}) {
     if (!settings_.flatMap) {
-        placeMapFeatures(map_, *things_, splitMix64(settings_.seed ^ 0x66656174ULL));
-        if (site_) {
-            // The world map's roads come onto the map from the tile's sides (docs/design/roads-bridges.md).
-            placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(settings_.seed ^ 0x726F6164ULL));
+        const auto roads = [this] {
+            if (site_) {
+                // The world map's roads come onto the map from the tile's sides (docs/design/roads-bridges.md).
+                placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(settings_.seed ^ 0x726F6164ULL));
+            }
+        };
+        const bool ruins = settings_.ruins && procgen_ != nullptr && procgen_->ruins();
+        if (ruins) {
+            roads();  // first, so no wall of a ruin is left standing in one
+            procgen_->buildRuins(map_, *things_, *plants_, *floors_, *upperFloors_, *loot_);
+        }
+        placeMapFeatures(map_, *things_, splitMix64(settings_.seed ^ 0x66656174ULL), ruins ? procgen_.get() : nullptr, floors_.get());
+        if (!ruins) {
+            roads();
+        }
+        if (procgen_) {
+            procgen_->placeHives(map_, *things_);
         }
     }
     // A scenario may land at an hour of the morning (Crash Landed: 7:00, by daylight) instead of midnight. Only the
@@ -321,6 +413,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     power_->update();
     lights_->update();
     roomStats_->refresh();
+    refreshTerrainDress();
+    if (procgen_) {
+        procgen_->dress().refreshAll(map_, *plants_, *floors_);
+    }
     weather_->startAt(time_.seconds);  // again, in case the scenario moved the calendar (a morning landing)
 }
 
@@ -328,17 +424,20 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     : settings_(settings),
       // No defs: share a static empty database, owned by nobody.
       defs_(defs ? std::move(defs) : std::shared_ptr<const DefDatabase>(std::shared_ptr<const DefDatabase>(), &simEmptyDefs())),
+      motionBook_(MotionBook::read(*defs_)),
       world_(simMakeWorld(settings_, *defs_)),
       site_(simStartSite(world_.get())),
       biome_(site_ && !site_->biome.empty() ? site_->biome : std::string("TemperateForest")),
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
+      terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
-                         site_ ? site_->hilliness : Hilliness::Flat)),
+                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, site_)),
+      terrainDress_(simTerrainDress(map_, *terrainRules_, *defs_, biome_)),
       pathfinder_(map_),
       dangerMaps_(map_),
       zones_(std::make_unique<Zones>(map_)),
       things_(std::make_unique<Things>(map_, defs_)),
-      plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(settings.seed ^ 0x706C616E74ULL), biome_)),
+      plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(settings.seed ^ 0x706C616E74ULL), biome_, terrainDress_.get())),
       mineables_(std::make_unique<Mineables>(map_, *defs_, splitMix64(settings.seed ^ 0x6D696E65ULL))),
       deepResources_(std::make_unique<DeepResources>(map_, *defs_, splitMix64(settings.seed ^ 0x64656570ULL))),
       designations_(std::make_unique<Designations>(map_)),
@@ -348,6 +447,14 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       time_(),
       rng_(splitMix64(settings.seed ^ 0x7061776EULL)),
       groundHash_(map_.contentHash()) {
+    if (!settings_.flatMap) {
+        // Caves, crash gouges and the jungle: part of the land, so a loaded game makes them again from the seed.
+        auto made = std::make_unique<Procgen>(*defs_, map_.seed());
+        if (made->shapeLand(map_, *mineables_, *plants_, *terrainDress_, biome_)) {
+            procgen_ = std::move(made);
+            groundHash_ = map_.contentHash();
+        }
+    }
     time_.seconds = settings_.startSecond;
     time_.steps = settings_.startSecond;
     time_.dayMinutes = std::clamp(settings_.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
@@ -357,6 +464,29 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             setupErrors_.push_back("world: no WorldGen def 'Default'");
         } else if (!site_) {
             setupErrors_.push_back("world: tile " + std::to_string(settings_.world.startTile) + " can't start a colony");
+        }
+    }
+    // The big city's tile, when its map was made as one (flat): the district's ground, before anything stands on it.
+    if (world_ && site_ && settings_.world.visit && settings_.flatMap && cityTile(*world_, *defs_) == site_->tile) {
+        city_ = std::make_unique<CityGround>();
+        std::string why;
+        if (!stampCity(*defs_, map_, *city_, why)) {
+            city_.reset();
+            setupErrors_.push_back("city: " + why);
+        }
+        for (int i = 0; i < map_.width() * map_.height(); ++i) {
+            plants_->remove(map_.cellAt(i));
+        }
+    }
+    if (world_ && site_ && settings_.world.visit && settings_.flatMap && !city_ && shipDeckAt(*world_, *defs_, site_->tile) != nullptr) {
+        shipDeck_ = std::make_unique<ShipDeck>();  // a ship's inside (ShipDeck.h)
+        std::string why;
+        if (!stampShipDeck(*defs_, map_, *shipDeck_, why, shipDeckAt(*world_, *defs_, site_->tile))) {
+            shipDeck_.reset();
+            setupErrors_.push_back("ship: " + why);
+        }
+        for (int i = 0; i < map_.width() * map_.height(); ++i) {
+            plants_->remove(map_.cellAt(i));
         }
     }
     things_->setEventLog(&events_);
@@ -380,6 +510,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setWeather(weather_.get());
     combat_->setPlants(plants_.get());
     plants_->attachTrunks(&map_);  // trunks are solid: walkers steer round them, paths avoid them
+    if (procgen_) {
+        procgen_->placeSolids(map_);
+    }
     construction_ = std::make_unique<Construction>(map_, *things_, *plants_, *defs_, rng_, events_);
     needs_ = std::make_unique<NeedsSystem>(*things_, *health_, *defs_);
     mood_ = std::make_unique<MoodSystem>(*things_, *needs_, *defs_);
@@ -400,6 +533,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     pathfinder_.setDanger(&dangerMaps_);
     pathfinder_.setDangerCost(static_cast<float>(Pathfinder::kDefaultDangerCost * defs_->tuning("dangerPathCost")));
     rooms_ = std::make_unique<Rooms>(map_, *things_, *defs_);
+    rooms_->setHull(shipDeck_ != nullptr);
     mood_->setRooms(rooms_.get());
     floors_ = std::make_unique<Floors>(map_, *defs_);
     roads_ = std::make_unique<Roads>(map_, *defs_);
@@ -412,6 +546,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     mood_->setRoomStats(roomStats_.get());
     power_ = std::make_unique<PowerGrid>(map_, *things_, *rooms_, *defs_, events_);
     lights_ = std::make_unique<Lights>(map_, *things_, *rooms_, *defs_, time_);
+    lights_->setHouseGlow(shipDeck_ ? ShipDeckRules::read(*defs_, shipDeck_->rules.c_str()).glow : 0.0f);
     windows_ = std::make_unique<Windows>(map_, *things_, *defs_);
     // Glass houses (docs/design/glass-houses.md): daylight through the glass roof, irrigation units on power.
     glassHouses_ = std::make_unique<GlassHouses>(map_, *things_, *rooms_, *windows_, *defs_);
@@ -577,6 +712,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return combat_->hurtPawn(pawn, type, amount * (genes != nullptr ? genes->effects.thermalDamage : 1.0f), rng);
     });
     jobs_->setFire(fire_.get());
+    map_.setFireLayer(&fire_->layer());
+    weather_->setFireDanger([this] { return fire_->danger(); });
+    jobs_->setEmergency([this] {
+        return raids_->state().alarm || std::any_of(fire_->all().begin(), fire_->all().end(), [this](const auto& burning) {
+                   return burning.first < map_.width() * map_.height() && fire_->home(map_.cellAt(burning.first));
+               });
+    });
     fire_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     gas_ = std::make_unique<Gas>(map_, *things_, *health_, *defs_, settings.seed);
     gas_->setRoofed([this](CellPos c) { return map_.roof(c) != Roof::None; });
@@ -602,6 +744,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setEventLog(&events_);
     combat_->setTalents(talents_.get());
     health_->setTalents(talents_.get());
+    talents_->setMoveHook([this](Entity pawn, const TalentSystem::MoveEffect& effect) { talentMoveEffect(pawn, effect.heal, effect.radius, effect.knockSteps); });
     combat_->setTraits(traits_.get());
     explosives_->setEventLog(&events_);
     fighters_->setEventLog(&events_);
@@ -635,6 +778,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (allies_) {
             allies_->hurt(victim, attacker);
         }
+        if (clusters_) {
+            clusters_->hurt(victim);
+        }
+        if (MechMove* move = things_->registry().valid(victim) ? things_->registry().try_get<MechMove>(victim) : nullptr) {
+            move->struck = 90;  // three seconds of "under attack" for a move that answers one
+        }
     });
     jobs_->setHusbandry(husbandry_.get());
     jobs_->setCombat(combat_.get());
@@ -664,6 +813,18 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     prisoners_->setRooms(rooms_.get());
     trade_ = std::make_unique<TradeSystem>(*things_, map_, *combat_, *fighters_, *health_, *jobs_, *raids_, *defs_, time_, rng_, settings.seed);
     trade_->setEventLog(&events_);
+    if (city_) {  // its people keep to the crowd places round the square
+        std::vector<CellPos> places;
+        for (const CrowdPlace& p : city_->places) {
+            const int dx = p.cell.x - city_->arrival.x;
+            const int dy = p.cell.y - city_->arrival.y;
+            if (dx * dx + dy * dy <= TradeSystem::kCrowdRangeM * TradeSystem::kCrowdRangeM) {
+                places.push_back(p.cell);
+            }
+        }
+        trade_->setCrowdPlaces(std::move(places));
+        trade_->setMarketSpots(city_->market);
+    }
     trade_->setTalents(talents_.get());
     trade_->setRunning([this](Entity building) { return power_->running(building); });
     trade_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, "Baseline"); });
@@ -694,19 +855,20 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
-    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe); });
+    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe) && starship_->canWork(building, recipe); });
     jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
         std::string why;
         starPorts_->finish(building, recipe, why);  // a pad taken meanwhile: the work is lost (rare; the gate waits for it)
         facilities_->grow(building, recipe, why);
+        starship_->finish(building, recipe, why);
     });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
         if (dev_.peace || !reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
             return false;
         }
-        if (reg.any_of<Visitor, Prisoner>(pawn)) {
-            return false;
+        if (reg.any_of<Visitor, Prisoner>(pawn) || clusterAsleep(reg, pawn)) {
+            return false;  // a cluster still asleep is left asleep: one shot wakes all of it
         }
         if (const Animal* animal = reg.try_get<Animal>(pawn)) {
             return animal->temper != AnimalTemper::Calm && faction == kPlayerFaction;
@@ -735,6 +897,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     fighters_->setMachines([this](FactionId side, float x, float y, float range, FighterMachine& out) {
+        if (starshipOwner().starshipInReach(*this, side, x, y, range, out)) {
+            return true;
+        }
         HostileMachine machine;
         if (!aircraft_->nearestHostile(static_cast<uint32_t>(side), x, y, range, machine)) {
             return false;
@@ -763,20 +928,59 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return static_cast<float>(splitMix64(seed ^ 0xF1E1DULL) >> 40) / static_cast<float>(1ULL << 24) < chance;
     });
     aircraft_->setDropRider([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
-    aircraft_->setThrowRider([this](Entity pawn, float x, float y, float fromX, float fromY, float speed) {
-        throwRiderDown(pawn, x, y, fromX, fromY, speed);
+    aircraft_->setThrowRider([this](Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {
+        throwRiderDown(pawn, x, y, fromX, fromY, vx, vy);
     });
     combat_->setAirTargets(
         [this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& airId) {
-            return aircraft_->hitTest(x0, y0, z0, x1, y1, z1, launcher, t, airId);
+            const Rider* rider = riding_->of(launcher);  // a passenger doesn't shoot its own vehicle
+            return aircraft_->hitTest(x0, y0, z0, x1, y1, z1, launcher, t, airId, rider != nullptr ? rider->craft : 0);
         },
-        [this](uint32_t airId, float amount, Entity by) { aircraft_->damage(airId, amount, by); });
+        [this](const AirHit& hit) {
+            aircraft_->damage(hit.id, hit.amount, hit.by);
+            starshipOwner().starshipStruck(*this, hit);
+        });
     trade_->setLanding(landing_.get());
-    landing_->setOnLanded([this](const Shuttle& shuttle) { trade_->shuttleLanded(shuttle); });
+    raids_->setLanding(landing_.get());
+    landing_->setOnLanded([this](const Shuttle& shuttle) {
+        if (shuttle.squad != 0) {
+            raids_->disembark(shuttle);
+        } else if (shuttle.quest != 0) {
+            quests_->shuttleLanded(shuttle.quest, landing_->inside(shuttle), landing_->door(shuttle), static_cast<int>(shuttle.passengers.size()));
+        } else {
+            trade_->shuttleLanded(shuttle);
+        }
+    });
+    landing_->setOnLost([this](const Shuttle& shuttle) {
+        if (shuttle.squad != 0) {
+            raids_->landerLost(shuttle);
+        } else if (shuttle.quest != 0) {
+            quests_->shuttleLost(shuttle.quest);
+        }
+    });
+    landing_->setOnCrash([this](const Shuttle& shuttle, const ShuttleCraft& craft) {
+        if (craft.blastRadius <= 0.0f || !craft.blastType.valid()) {
+            return;
+        }
+        Explosion ex;
+        ex.x = landing_->centreX(shuttle);
+        ex.y = landing_->centreY(shuttle);
+        ex.z = map_.heightAt(ex.x, ex.y) + 1.0f;
+        ex.radius = craft.blastRadius;
+        ex.damage = craft.blastDamage;
+        ex.damageType = craft.blastType;
+        ex.penetration = 0.2f;
+        ex.seed = splitMix64(static_cast<uint64_t>(time_.steps) * 0x9E3779B97F4A7C15ULL ^ shuttle.id);
+        combat_->explode(ex);
+        fire_->igniteRadius(ex.x, ex.y, 0, craft.blastRadius * 1.5f, 0.35f, time_.steps);  // its fuel, over the grass around
+    });
     prisoners_->setTrade(trade_.get());
+    trade_->setPrisoners(prisoners_.get());
     jobs_->setPrisoners(prisoners_.get());
     quests_ = std::make_unique<QuestSystem>(*things_, map_, *raids_, *fighters_, *health_, *defs_, time_, rng_);
     quests_->setEventLog(&events_);
+    quests_->setLanding(landing_.get());
+    quests_->setRelation([this](const std::string& faction) { return static_cast<int>(trade_->relation(faction)); });
     // Whoever joins walked here through this weather, as raiders and traders do.
     quests_->setJoinMaker([this](CellPos cell, uint64_t seed) {
         const Entity pawn = makeJoiner(cell, seed);
@@ -859,6 +1063,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
+    starship_ = std::make_unique<StarshipSystem>(*things_, *raids_, *starPorts_, *aircraft_, *defs_, time_);
+    guardPawns();
+    starship_->setEventLog(&events_);
+    starPorts_->setTaken([this](float x, float y) { return starship_->holdsDock(x, y); });
+    aircraft_->setRoomToLand([this](float x, float y, float yaw, float length, float width) { return roomToLand(x, y, yaw, length, width); });
     caravans_ = std::make_unique<CaravanSystem>(*things_, map_, pathfinder_, *health_, *needs_, *defs_, time_, world_.get());
     caravans_->setEventLog(&events_);
     caravans_->setJobs(jobs_.get());
@@ -921,6 +1130,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         raids_->forget(thing);
         trade_->forget(thing);
         defense_->onDestroy(thing);
+        clusters_->wrecked(thing);
         fire_->onDestroy(thing);
         mentalBreaks_->forget(thing);
         caravans_->forget(thing);
@@ -931,6 +1141,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setStaysAlerted(settings.world.visit);  // another map is a mission site (stealth.md)
     melee_ = std::make_unique<MeleeSystem>(*things_, map_, *combat_, *health_, *defs_, time_,
                                            splitMix64(settings.seed ^ 0x6D656C6565ULL));
+    arena_ = std::make_unique<ArenaSystem>(*things_, map_, *trade_, *fighters_, *health_, *melee_, *defs_, time_);
+    if (city_) {
+        arena_->setSpots(city_->arena);
+    }
+    melee_->setPulled([this](Entity attacker, Entity victim) { return arena_->bout(attacker, victim); });
     melee_->setEventLog(&events_);
     // Elden Ring style melee (souls-combat.md): rolls and raised guards ask the melee system first (stamina, attacks).
     combat_->setRollGate([this](Entity pawn, std::string* why) { return melee_->soulsRollGate(pawn, why); });
@@ -954,7 +1169,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             topple_->bump(struck, dx, dy, bodyMassKg(defs_->get(thing->def)), speed, time_.steps);
         }
     });
-    combat_->setBlastHook([this](const Explosion& ex) { topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps); });
+    combat_->setBlastHook([this](const Explosion& ex) {
+        topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps);
+        starshipOwner().starshipBlast(*this, ex);
+    });
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
@@ -973,8 +1191,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     pawnCarrier_->setBusyCheck([this](Entity body) {
         const entt::registry& reg = things_->registry();
-        if (reg.all_of<Kidnapped>(body)) {
-            return true;
+        if (reg.any_of<Kidnapped, Held, Thrown>(body)) {
+            return true;  // carried off, in a beast's jaws or in the air
         }
         for (const auto [pawn, fighter] : reg.view<const Fighter>().each()) {
             if (fighter.mode == FightMode::Rescue && fighter.rescuing == body) {
@@ -1008,6 +1226,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     construction_->setFloors(floors_.get());
     animals_->setMelee(melee_.get());
     animals_->setCombat(combat_.get());
+    animals_->setFighters(fighters_.get());
     // Tab picks enemies first (docs/design/focus.md): another side's pawn that isn't a visitor or prisoner, or a mad animal.
     melee_->setHostile([this](Entity pawn, Entity other) {
         const entt::registry& reg = things_->registry();
@@ -1046,6 +1265,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setDefense(defense_.get());
     fighters_->setDanger(&dangerMaps_);
     jobs_->setDefense(defense_.get());
+    setUpRiding();
     artillery_ = std::make_unique<ArtillerySystem>(*things_, map_, *combat_, *health_, *power_, *jobs_, *defs_, time_);
     artillery_->setRoofCover([this](float x, float y, int level, int& roofLevel, float& roofZ) {
         return pitchedRoofs_ != nullptr && pitchedRoofs_->coverAt(x, y, level, roofLevel, roofZ);
@@ -1090,15 +1310,17 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
     sites_ = std::make_unique<SiteSystem>(*this);
-    raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell); });
-    jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell); });
-    errands_ = std::make_unique<ErrandSystem>(*this);
-    quests_->setErrands(errands_.get());
+    clusters_ = std::make_unique<ClusterSystem>(*this, splitMix64(settings.seed ^ 0x636C7573746572ULL));
+    raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
+    jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
     jobs_->setFarDanger([this](float x, float y) { return raids_->farFromHomeInDanger(x, y, fieldCare_->rules().rescueEnemyRadius); });
     jobs_->setDangerNear([this](float x, float y) { return raids_->dangerNear(x, y, fieldCare_->rules().rescueEnemyRadius); });
+    errands_ = std::make_unique<ErrandSystem>(*this);
+    quests_->setErrands(errands_.get());
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
+    disasters_->setCauses([this](DisasterKind kind) { return clusters_->causes(kind); }, [this](bool female) { return std::max(clusters_->droneOn(female), mechDrone()); });
     disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     narrator_->setQuestPace([this] {
         return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 3.0f), quests_->tuned("offers.chance")};
@@ -1120,8 +1342,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         dressForCold(pawn);
         return pawn;
     });
-    weather_->setConditions([this](int64_t seconds) { return nature_->temperatureOffset(seconds); },
-                            [this]() { return nature_->skyFactor(); });
+    weather_->setConditions([this](int64_t seconds) { return nature_->temperatureOffset(seconds) + clusters_->temperatureOffset(); },
+                            [this]() { return nature_->skyFactor() * clusters_->skyFactor(); });
     lights_->setSkyFloor([this]() { return nature_->skyFloor(); });
     // Trouble that other systems carry out (T3): diseases (H2), chitinid infestations and remnant clusters (monsters),
     // and prison breaks (C22). The narrator picks them by their Incidents defs.
@@ -1201,10 +1423,22 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     narrator_->setWorker("RemnantCluster", [this](IncidentFiring& f) {
-        if (!monsters_->remnantCluster(f.points, -1, f.error)) {
+        if (!clusters_->drop(f.points, f.error)) {
             return false;
         }
-        f.text = "Remnant cluster: mechanoids are coming for the colony.";
+        f.hasCell = true;
+        f.cell = clusters_->clusters().back().centre;
+        f.text = "Remnant cluster: a fortress of the Remnant is falling out of the sky. It comes down asleep. Anything that touches it wakes all of it.";
+        return true;
+    });
+    // The Remnant without a fortress: out of the sky close by, or walking in from the map's edge (half and half).
+    narrator_->setWorker("RemnantRaid", [this, seed = settings.seed](IncidentFiring& f) {
+        Rng rng(splitMix64(seed ^ static_cast<uint64_t>(time_.steps) ^ 0x72656D72616964ULL));
+        const bool sky = rng.below(2) == 0 && clusters_->raidFromSky(f.points, f.error);
+        if (!sky && !monsters_->remnantCluster(f.points, -1, f.error)) {
+            return false;
+        }
+        f.text = sky ? "Remnant raid: war machines are dropping out of the sky, close to the colony." : "Remnant raid: war machines are walking on the colony.";
         return true;
     });
     // Traders and visitors (C23): trade caravans, orbital traders and visitor groups. The incident def names the way
@@ -1325,6 +1559,17 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setPauseGate([this](Entity pawn) { return things_->registry().any_of<Stunned, Casting, Patching, InPod>(pawn); });
     combat_->setShieldTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT,
                                   float damage, float& t) { return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t); });
+    artillery_->setSkyShield([this](const std::array<float, 3>& a, const std::array<float, 3>& b, Entity launcher, DefId shell, float& t) {
+        const bool emp = defs_->get(shell).flag("explosion.emp");
+        const size_t before = events_.size();
+        if (!shieldStops(a[0], a[1], a[2], b[0], b[1], b[2], launcher, 1.0f, 0.0f, t, true)) {
+            return false;
+        }
+        if (emp && before < events_.size()) {
+            collapseShield(events_[before].thing);  // the pulse takes the whole field down
+        }
+        return true;
+    });
     combat_->setBurstHook([this](const Explosion& ex) { empFromBlast(ex); });
     combat_->setMagnetHook([this](Entity pawn, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell, float x,
                                   float y, float z, bool player) {
@@ -1353,7 +1598,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     }
     outland_->setBusy([this](Entity pawn) {
         const entt::registry& reg = things_->registry();
-        return reg.any_of<PlayerControl, CaravanMember, PodPassenger>(pawn) || aircraft_->ridden(pawn) != nullptr ||
+        return reg.any_of<PlayerControl, CaravanMember, PodPassenger, Rider>(pawn) || aircraft_->ridden(pawn) != nullptr ||
                (reg.all_of<MentalBreaker>(pawn) && reg.get<MentalBreaker>(pawn).active);
     });
     outland_->setNeeds([this](Entity pawn, float& food, float& rest) {
@@ -1527,6 +1772,7 @@ Entity Sim::makeJoiner(CellPos cell, uint64_t seed) {
 
 Entity Sim::makeQuestGuest(CellPos cell, const GuestInfo& who) {
     const Entity pawn = makeJoiner(cell, who.seed);
+    dressForCold(pawn);
     if (pawn == kNoEntity) {
         return kNoEntity;
     }
@@ -1731,6 +1977,46 @@ void Sim::creditKills() {
             continue;
         }
         event.target = credit->by;
+    }
+}
+
+// What a talent move does at once: mends her wounds, and throws the enemies round her off their feet. Those that can't be
+// knocked down (machines and beasts without body zones) are stunned as long.
+void Sim::talentMoveEffect(Entity pawn, float heal, float radius, int knockSteps) {
+    health_->mend(pawn, heal);
+    if (radius <= 0.0f || knockSteps <= 0) {
+        return;
+    }
+    entt::registry& reg = things_->registry();
+    const Position at = reg.get<Position>(pawn);
+    std::vector<Entity> struck;
+    for (const auto [other, mover, pos] : reg.view<const Mover, const Position>().each()) {
+        (void)mover;
+        const float dx = pos.x - at.x;
+        const float dy = pos.y - at.y;
+        if (other != pawn && pos.level == at.level && dx * dx + dy * dy <= radius * radius && things_->spawned(other) &&
+            !health_->incapacitated(other) && killSideOf(other) == KillSide::Enemy) {
+            struck.push_back(other);
+        }
+    }
+    std::sort(struck.begin(), struck.end());
+    for (const Entity other : struck) {
+        const Position to = reg.get<Position>(other);
+        const Posture* posture = reg.try_get<Posture>(other);
+        if (!map_.cover().lineOfSight(Viewpoint{at.x, at.y, at.level, Stance::Standing},
+                                      Viewpoint{to.x, to.y, to.level, posture != nullptr ? posture->stance : Stance::Standing})) {
+            continue;
+        }
+        if (health_->zoneNames(other).empty() || !combat_->knockDown(other, HitFrom{true, at.x, at.y, true}, 0.0f, knockSteps)) {
+            Stunned& stunned = reg.get_or_emplace<Stunned>(other);
+            stunned.stepsLeft = std::max(stunned.stepsLeft, knockSteps);
+            Mover& mover = reg.get<Mover>(other);
+            mover.vx = 0.0f;
+            mover.vy = 0.0f;
+        }
+        if (reg.all_of<Fighter>(other)) {
+            fighters_->replan(other);
+        }
     }
 }
 
@@ -2003,7 +2289,22 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "carrying someone: put them down first");
             return;
         }
-        if (actor != kNoEntity && aircraft_->ridden(actor) != nullptr) {
+        if (actor != kNoEntity && riding_->boarding(actor)) {
+            commandFailed(id, "riding: still getting on");
+            return;
+        }
+        riding_->cutGettingOff(actor);
+        if (actor != kNoEntity && std::holds_alternative<ShootCommand>(command) && riding_->shootsOwnGun(actor)) {
+            const ShootCommand& shot = std::get<ShootCommand>(command);
+            if (shot.target == kNoEntity && !riding_->inArc(actor, shot.x, shot.y)) {
+                commandFailed(id, "riding: that is further round than it can turn");
+                return;
+            }
+            // From the saddle, or a seat whose hands are free: its own gun (riding.md).
+        } else if (actor != kNoEntity && riding_->onAnimal(actor)) {
+            commandFailed(id, "riding: get off first");
+            return;
+        } else if (actor != kNoEntity && (aircraft_->ridden(actor) != nullptr || riding_->of(actor) != nullptr)) {
             commandFailed(id, "riding: the machine's guns are the hands' now");
             return;
         }
@@ -2011,10 +2312,23 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     // Jump packs and flying machines (docs/design/aircraft.md); a rider's walking moves are the machine's.
     if (std::holds_alternative<JetJumpCommand>(command) || std::holds_alternative<AircraftCommand>(command) ||
         std::holds_alternative<PilotCommand>(command)) {
+        if (const auto* early = std::get_if<PilotCommand>(&command); early != nullptr && riding_->boarding(early->pawn)) {
+            return;  // not in the saddle yet
+        }
+        if (const auto* reins = std::get_if<PilotCommand>(&command); reins != nullptr && riding_->onAnimal(reins->pawn)) {
+            std::string ignored;
+            riding_->pilot(reins->pawn, reins->fx, reins->fy, reins->boost, ignored);
+            return;
+        }
         applyFlightCommand(command, id);
         return;
     }
-    if (const auto* riderMove = std::get_if<DirectMoveCommand>(&command); riderMove != nullptr && aircraft_->ridden(riderMove->pawn) != nullptr) {
+    if (const auto* riderMove = std::get_if<DirectMoveCommand>(&command); riderMove != nullptr &&
+        (aircraft_->ridden(riderMove->pawn) != nullptr || riding_->of(riderMove->pawn) != nullptr || riding_->gettingOff(riderMove->pawn))) {
+        return;
+    }
+    if (const auto* ride = std::get_if<RideCommand>(&command)) {
+        applyRideCommand(*ride, id);
         return;
     }
     // Slides and cover (parkour.md "More moves", take-cover.md): apart from the chain below too.
@@ -2709,6 +3023,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else if (!there->trade_->trade(tradeCommand->visit, tradeCommand->negotiator, tradeCommand->buy, tradeCommand->sell, why)) {
             commandFailed(id, why);
         }
+    } else if (const auto* person = std::get_if<TradePersonCommand>(&command)) {
+        std::string why;
+        Sim* there = person->map < 0 ? this : otherMap(person->map);
+        if (there == nullptr) {
+            commandFailed(id, "no caravan has been to that tile");
+        } else if (!there->trade_->tradePerson(person->visit, person->negotiator, person->pawn, person->buy, why)) {
+            commandFailed(id, why);
+        }
     } else if (const auto* giftCommand = std::get_if<GiftCommand>(&command)) {
         std::string why;
         Sim* there = giftCommand->map < 0 ? this : otherMap(giftCommand->map);
@@ -2932,6 +3254,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* castPower = std::get_if<CastPowerCommand>(&command)) {
         if (!resonance_->cast(castPower->pawn, defs_->idOf("Powers", castPower->power), castPower->target, castPower->cell,
                               castPower->player, error)) {
+            commandFailed(id, error);
+        }
+    } else if (const auto* talentMove = std::get_if<UseTalentMoveCommand>(&command)) {
+        if (!talents_->useMove(talentMove->pawn, talentMove->talent, events_, error)) {
             commandFailed(id, error);
         }
     } else if (const auto* talentXp = std::get_if<AddTalentXpCommand>(&command)) {
@@ -3421,7 +3747,11 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
     } else if (const auto* threat = std::get_if<StartThreatCommand>(&command)) {
         const bool ok = threat->kind == "Infestation"      ? monsters_->infest(threat->points, error)
-                        : threat->kind == "RemnantCluster" ? monsters_->remnantCluster(threat->points, threat->edge, error)
+                        : threat->kind == "RemnantCluster" ? clusters_->drop(threat->points, error)
+                        : threat->kind == "RemnantRaid"    ? monsters_->remnantCluster(threat->points, threat->edge, error)
+                        : threat->kind == "RemnantSkyRaid" ? clusters_->raidFromSky(threat->points, error)
+                        : threat->kind.rfind("CallBoss:", 0) == 0 ? clusters_->callBoss(threat->kind.substr(9), true, error)
+                        : threat->kind.rfind("Boss:", 0) == 0 ? clusters_->callBoss(threat->kind.substr(5), false, error)
                                                            : (error = "no such threat '" + threat->kind + "'", false);
         if (!ok) {
             commandFailed(id, error);
@@ -3559,6 +3889,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (!rerollColonist(reroll->slot, error)) {
             commandFailed(id, error);
         }
+    } else if (const auto* star = std::get_if<StarshipCommand>(&command)) {
+        if (!starshipCommand(*star, error)) {
+            commandFailed(id, error);
+        }
     } else if (const auto* ship = std::get_if<ShipCommand>(&command)) {
         bool ok = false;
         if (ship->action == "StartReactor") {
@@ -3634,12 +3968,46 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
 }
 
+// Landers that stand with the ramp down cover their troops with the nose gun.
+void Sim::stepShuttleGuns() {
+    landing_->stepGuns(
+        [this](const Shuttle& s, const ShuttlePoint& from, float range, std::vector<ShuttlePoint>& out) {
+            const uint32_t faction = raids_->factionId(s.faction);
+            const CellRect own = landing_->footprint(s);
+            for (const auto [e, health, pos] : things_->registry().view<const Health, const Position>().each()) {
+                (void)health;
+                const float dx = pos.x - from.x;
+                const float dy = pos.y - from.y;
+                if (pos.level != 0 || dx * dx + dy * dy > range * range || !aircraft_->hostile(faction, e)) {
+                    continue;
+                }
+                // Its own hull is no cover against itself: the line starts where it leaves the footprint.
+                const float far = std::max(0.01f, std::sqrt(dx * dx + dy * dy));
+                float out0 = 0.0f;
+                while (out0 < far && own.contains(CellPos{static_cast<int>(std::floor(from.x + dx / far * out0)), static_cast<int>(std::floor(from.y + dy / far * out0)), 0})) {
+                    out0 += 0.5f;
+                }
+                const float z = map_.heightAt(pos.x, pos.y) + 1.0f;
+                if (out0 < far && aircraft_->sees(from.x + dx / far * out0, from.y + dy / far * out0, from.z, pos.x, pos.y, z)) {
+                    out.push_back(ShuttlePoint{pos.x, pos.y, z});
+                }
+            }
+        },
+        [this](const Shuttle& s, DefId gun, const ShuttlePoint& from, const ShuttlePoint& to) {
+            const CellPos cell{static_cast<int>(std::floor(from.x)), static_cast<int>(std::floor(from.y)), 0};
+            combat_->fireFrom(s.building, gun, from.x, from.y, from.z, 0, cell, to.x, to.y, to.z, 0.02f, rng_);
+        });
+}
+
 void Sim::noteWreck(Entity building) {
     const entt::registry& reg = things_->registry();
     const Footprint* footprint = reg.valid(building) ? reg.try_get<Footprint>(building) : nullptr;
     const Thing* thing = footprint != nullptr ? reg.try_get<Thing>(building) : nullptr;
     if (thing == nullptr || thing->category != ThingCategory::Building) {
         return;  // only buildings (and frames) leave a wreck
+    }
+    if (!defs_->get(thing->def).text("shuttle.wreck").empty()) {
+        return;  // a shuttle: LandingSystem sees to what is left of it
     }
     const BuiltOf* made = reg.try_get<BuiltOf>(building);
     PendingWreck wreck;
@@ -3717,6 +4085,7 @@ bool Sim::applyPregameCommands() {
         applyCommand(command, id);
         commandLog_.push_back(LoggedCommand{time_.steps, std::move(command)});
     }
+    refreshTerrainDress();
     return true;
 }
 
@@ -3894,7 +4263,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "squads"); squads_->step(); }  // sets the squad members' places before they plan
     { SimLap lap(profile_, "fighters"); fighters_->step(); }
     { SimLap lap(profile_, "danger"); fighters_->rebuildDanger(); }  // every kDangerRebuildSteps; paths pay from next update
-    { SimLap lap(profile_, "landing"); landing_->step(); }
+    { SimLap lap(profile_, "riding"); riding_->prepare(); }  // riders get on and off, set their pace, drive (riding.md)
+    { SimLap lap(profile_, "landing"); landing_->step(); stepShuttleGuns(); }
     { SimLap lap(profile_, "resonance"); resonance_->step(); }
     { SimLap lap(profile_, "patches"); patches_->step(); }
     if (calendar) {
@@ -3921,7 +4291,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             stepTowns();
         }
         { SimLap lap(profile_, "quests"); quests_->step(); }
-        { SimLap lap(profile_, "ship"); ship_->step(); }
+        { SimLap lap(profile_, "ship"); ship_->step(); starship_->step(); }
         { SimLap lap(profile_, "recreation"); recreation_->step(); }
         { SimLap lap(profile_, "drugs"); drugs_->step(time_.seconds); }
         if (time_.seconds % kSecondsPerHour == 0) {
@@ -3945,7 +4315,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
-    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
+    { SimLap lap(profile_, "thrown"); thrown_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
     { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)
@@ -3955,8 +4327,13 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
+    { SimLap lap(profile_, "mechMoves"); mechMovesStep(eventsBefore); }  // slams, throws, rams, the commanders' abilities (mech-moves.md)
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
+    { SimLap lap(profile_, "arena"); arena_->step(events_, eventsBefore); }  // the pit counts this step's blows
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
+    if (fire_->count() > 0 && time_.steps % 15 == 0) {
+        animals_->fearFire(fire_->all());  // and flames (animal-ways.md)
+    }
     fighters_->hear(events_, eventsBefore);  // and fighters in earshot hear them (stealth.md)
     fighters_->noteLosses(events_, eventsBefore);  // friends going down shake those near (team-play.md)
     { SimLap lap(profile_, "defense"); defense_->step(rng_); }
@@ -3971,6 +4348,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             hp->current = std::max(1, static_cast<int>(std::lround(static_cast<float>(hp->max) * dropped.hpShare)));
         }
     }
+    { SimLap lap(profile_, "clusters"); clusters_->step(); }  // Remnant clusters fall, sleep, wake and work (mech-clusters.md)
     { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
@@ -4055,6 +4433,13 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     settleWrecks();
     creditKills();
+    for (const Event& event : events_) {  // her talents count for a moment after killing an enemy
+        if (event.type == EventType::PawnDied && event.target != kNoEntity && talents_->state(event.target) != nullptr &&
+            killSideOf(event.thing) == KillSide::Enemy) {
+            talents_->noteKill(event.target);
+        }
+    }
+    talents_->step();
     allies_->settle(events_);  // how those who came to help were treated
     glassHouses_->noteEvents(events_, firstEvent);  // broken glass house panes call the builders (glass-houses.md)
     travel_->afterStep();
@@ -4066,6 +4451,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
     health_->settlePending();  // a game saved now would walk its first step with these
+    refreshTerrainDress();
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
         checkpoints_.push_back(Checkpoint{time_.steps, stateHash()});
     }
@@ -4302,7 +4688,7 @@ void Sim::writePlaces(std::vector<KnownPlaceView>& out) const {
                 continue;
             }
             KnownPlaceView v;
-            const Def* kind = defs_->find("SiteKinds", s.kind);
+            const Def* kind = SiteSystem::kindDef(*defs_, s.kind);
             v.name = kind != nullptr ? kind->label() : s.kind;
             v.kind = s.kind;
             v.tile = tile;
@@ -4329,6 +4715,7 @@ void Sim::writePlaces(std::vector<KnownPlaceView>& out) const {
 }
 
 void Sim::writeSnapshot(Snapshot& out) const {
+    out.motions.clear();
     out.gameSeconds = time_.seconds;
     out.steps = time_.steps;
     out.dayMinutes = time_.dayMinutes;
@@ -4393,6 +4780,27 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.storyLocked.push_back(talent.def);
             }
         }
+        for (const TalentDef& talent : talents_->talents()) {
+            const int rank = talent.isMove ? talents_->rank(pawn, talent.defName) : 0;
+            if (rank <= 0) {
+                continue;
+            }
+            TalentMoveView move;
+            move.talent = talent.def;
+            move.rank = rank;
+            move.activeFor = static_cast<float>(TalentMove::at(talent.move.seconds, rank));
+            if (state != nullptr) {
+                if (const auto now = state->moves.find(talent.defName); now != state->moves.end()) {
+                    move.activeLeft = static_cast<float>(now->second.active) / 30.0f;
+                    move.cooldownLeft = static_cast<float>(now->second.cooldown) / 30.0f;
+                    move.cooldownFor = static_cast<float>(now->second.cooldownFrom) / 30.0f;
+                }
+            }
+            view.moves.push_back(move);
+        }
+        view.barrier = state != nullptr ? state->barrier : 0.0f;
+        view.barrierFull = talents_->barrierFull(pawn);
+        view.killStreak = state != nullptr && state->killLeft > 0;
         out.talents.push_back(std::move(view));
     }
     for (const ResearchProject& project : research_->projects()) {
@@ -4480,6 +4888,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             s.aboard.emplace_back(ship_->state().caskets[i], ship_->state().riders[i]);
         }
     }
+    writeStarship(out.starship);
     out.apparel.clear();
     out.inventory.clear();
     out.fittedParts.clear();
@@ -4698,6 +5107,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.uprightMarked = reg.all_of<UprightMarked>(entity);
             }
             view.unowned = reg.all_of<Unowned>(entity);
+            if (reg.all_of<ClusterPart>(entity)) {
+                mechWarfareView(entity, view);  // a Remnant cluster's: its field, and what it is doing
+            }
             if (const MovePlan* plan = reg.try_get<MovePlan>(entity)) {
                 view.moving = true;
                 view.moveTo = plan->to;
@@ -5196,6 +5608,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.animalBed = care->bed;
             }
             view.sex = static_cast<int>(breeding_->sexOf(entity));
+            view.animalLook = animals_->look(entity, breeding_->female(entity));
             view.pregnant = breeding_->pregnant(entity);
             view.milkFullness = breeding_->fullness(entity, AnimalProduct::Milk);
             view.woolFullness = breeding_->fullness(entity, AnimalProduct::Wool);
@@ -5254,6 +5667,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.suicideArmed = !suicide->fired;
         }
         view.magField = thing.category == ThingCategory::Pawn && magFieldUp(entity);
+        mechMoveView(entity, view);
         mechWarfareView(entity, view);
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;
@@ -5276,6 +5690,25 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.meleeCombo = melee->combo;
             view.meleeCharging = melee_->charging(entity);
             view.meleeStunned = melee_->soulsStunned(entity);
+        }
+        if (const Thrown* t = reg.try_get<Thrown>(entity)) {
+            view.thrown = true;
+            view.thrownLift = std::max(0.0f, t->z - map_.heightAt(view.x, view.y));
+            view.thrownVx = t->vx;
+            view.thrownVy = t->vy;
+            view.thrownVz = t->vz;
+            view.thrownSteps = t->steps;
+        }
+        if (const Held* held = reg.try_get<Held>(entity)) {
+            view.heldBy = held->by;
+            view.thrownLift = held->z;
+        }
+        if (const Grab* grab = reg.try_get<Grab>(entity)) {
+            view.grabStep = grab->step;
+            view.grabPrey = grab->prey;
+        }
+        if (view.pouncing && view.meleeTarget == kNoEntity && reg.all_of<Animal>(entity)) {
+            view.meleeTarget = reg.get<Animal>(entity).enemy;  // what it springs at, so its leap is drawn to land there
         }
         if (melee_->soulsOn() && reg.any_of<Stamina, PoiseMeter>(entity)) {
             view.stamina = melee_->staminaShare(entity);
@@ -5451,8 +5884,20 @@ void Sim::writeSnapshot(Snapshot& out) const {
         for (const TradeLine& line : visit.stock) {
             view.stock.push_back(StockView{line.thing, line.count});
         }
+        view.buysPeople = trade_->dealsInPeople(visit, true);
+        for (const Entity pawn : trade_->peopleForSale(visit)) {
+            view.people.push_back(PersonForSaleView{pawn, trade_->personValue(pawn), false});
+        }
+        if (view.buysPeople && visit.phase == VisitPhase::Staying) {
+            for (const auto [pawn, thing] : things_->registry().view<const Thing>().each()) {
+                if (thing.category == ThingCategory::Pawn && things_->spawned(pawn) && (prisoners_->isPrisoner(pawn) || prisoners_->isSlave(pawn))) {
+                    view.people.push_back(PersonForSaleView{pawn, trade_->personValue(pawn), true});
+                }
+            }
+        }
         out.visits.push_back(std::move(view));
     }
+    arena_->view(out.arena);
     out.severedPieces.clear();
     for (const SeveredPiece& p : health_->severedPieces()) {
         SeveredPieceView view;
@@ -5520,6 +5965,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             }
         }
     }
+    writeRiders(out);
     out.shuttles.clear();
     for (const Shuttle& s : landing_->shuttles()) {
         ShuttleView view;
@@ -5533,6 +5979,15 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.progress = landing_->progress(s);
         view.visit = s.visit;
         view.door = landing_->door(s);
+        view.craft = s.craft.empty() ? landing_->rules().shuttleDef : s.craft;
+        view.faction = s.faction;
+        view.purpose = s.squad != 0 ? 1 : s.quest != 0 ? 2 : 0;
+        view.aboard = static_cast<int>(s.passengers.size());
+        if (!s.guns.empty()) {
+            view.gunYaw = static_cast<float>(s.guns.front().yaw);
+            view.gunPitch = static_cast<float>(s.guns.front().pitch);
+            view.gunBusy = s.guns.front().hasTarget;
+        }
         out.shuttles.push_back(view);
     }
     if (out.landingZoneChanges != landing_->zoneChanges()) {
@@ -5548,6 +6003,30 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
     }
+    out.skyFalls.clear();
+    for (const SkyFall& f : clusters_->falls()) {
+        SkyFallView view;
+        view.id = f.id;
+        view.def = f.def;
+        view.stuff = f.stuff;
+        view.machine = f.role == ClusterRole::None;
+        view.rides = f.rides;
+        view.rot = f.rot;
+        view.startsAt = f.startsAt;
+        view.landsAt = f.landsAt;
+        view.cluster = f.cluster;
+        const Def& def = defs_->get(f.def);
+        const CellRect r = view.machine ? CellRect{f.cell.x, f.cell.y, 1, 1, 0}
+                                        : footprintRect(f.cell, static_cast<int>(def.number("size.0", 1.0)), static_cast<int>(def.number("size.1", 1.0)), f.rot);
+        view.x = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f;
+        view.y = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f;
+        view.z = map_.heightAt(view.x, view.y, 0);
+        out.skyFalls.push_back(view);
+    }
+    out.clusters.clear();
+    for (const MechCluster& c : clusters_->clusters()) {
+        out.clusters.push_back(ClusterView{c.id, static_cast<uint8_t>(c.phase), static_cast<float>(c.centre.x) + 0.5f, static_cast<float>(c.centre.y) + 0.5f, c.radius});
+    }
     out.sites.clear();
     for (const Site& site : sites_->sites()) {
         if (!site.stocked) {
@@ -5556,14 +6035,14 @@ void Sim::writeSnapshot(Snapshot& out) const {
         SiteView view;
         view.key = site.key;
         view.kind = site.kind;
-        const Def* siteDef = defs_->find("SiteKinds", site.kind);
+        const Def* siteDef = SiteSystem::kindDef(*defs_, site.kind);
         view.label = siteDef != nullptr ? siteDef->label() : site.kind;
         view.rect = site.rect;
         view.entrance = site.entrance;
         view.entered = site.entered;
         view.cleared = site.cleared;
         view.claimed = site.claimed;
-        view.canClaim = SiteSystem::whyNotClaim(site).empty();
+        view.canClaim = SiteSystem::whyNotClaim(site).empty() && (siteDef == nullptr || !siteDef->flag("noClaim"));
         view.clues = static_cast<int>(site.clues.size());
         for (const SiteClue& clue : site.clues) {
             if (clue.read) {
@@ -5745,6 +6224,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         t.visitedBlocks = static_cast<uint32_t>(travel_->visitedCount());
         t.visitedBlockSize = travel_->rules().visitedBlock;
     }
+    addMotions(out);
 }
 
 uint64_t Sim::stateHash() const {
@@ -5806,12 +6286,15 @@ uint64_t Sim::stateHash() const {
     commander_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
+    arena_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);
+    starship_->hashState(h);
     caravans_->hashState(h);
     outland_->hashState(h);
     pods_->hashState(h);
     sites_->hashState(h);
+    clusters_->hashState(h);
     hashOtherMaps(h);
     hashAssault(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));
@@ -6110,6 +6593,8 @@ uint64_t Sim::stateHash() const {
             h.add(guest->quest);
             h.add(guest->leaving);
         }
+        clusters_->hashPart(e, h);
+        hashMechMove(e, h);
         if (reg.any_of<SiteStock, SitePost>(e)) {
             h.add(static_cast<uint64_t>(0x5369746553746bULL));
         }
@@ -6319,7 +6804,10 @@ uint64_t Sim::stateHash() const {
         apparel_->hashThing(e, h);
         mentalBreaks_->hashThing(e, h);
         inspirations_->hashThing(e, h);
+        riding_->hashThing(e, h);
+        thrown_->hashThing(e, h);
     }
+    riding_->hashState(h);
     apparel_->hashState(h);
     parkour_->hash(h);  // adds nothing while nobody vaults, climbs or stands on a top, so older hashes stay
     coverTaker_->hash(h);  // nothing while nobody is in cover

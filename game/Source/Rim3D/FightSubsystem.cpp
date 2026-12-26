@@ -1,4 +1,6 @@
 #include "FightSubsystem.h"
+
+#include "GameClock.h"
 #include "HandsOnSubsystem.h"
 
 #include "LovinHearts.h"
@@ -50,7 +52,9 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 #include "VisualMesh.h"
 #include "WeaponDrawSubsystem.h"
 
@@ -66,10 +70,12 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
 #include <algorithm>
+#include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogFights, Log, All);
 
@@ -516,6 +522,7 @@ void UFightSubsystem::EnsureEffects()
 	TracerInstances = MakeInstanced(MakeBox(1.6f, 1.6f, 100.0f, FLinearColor(1.0f, 0.78f, 0.3f), false));
 	// A beam (the charge lance): a blue sheath round a white-hot core, both 1 cm across and widened per instance.
 	BeamInstances = MakeInstanced(MakeBox(1.0f, 1.0f, 100.0f, FLinearColor(0.35f, 0.75f, 1.0f), false));
+	HotBeamInstances = MakeInstanced(MakeBox(1.0f, 1.0f, 100.0f, FLinearColor(1.0f, 0.24f, 0.05f), false));
 	BeamCoreInstances = MakeInstanced(MakeBox(1.0f, 1.0f, 100.0f, FLinearColor(0.92f, 0.97f, 1.0f), false));
 	ParticleInstances.Reset();
 	for (int32 Kind = 0; Kind < static_cast<int32>(EFightParticle::Count); ++Kind)
@@ -629,6 +636,10 @@ void UFightSubsystem::ResetEffects()
 	{
 		BeamCoreInstances->ClearInstances();
 	}
+	if (HotBeamInstances)
+	{
+		HotBeamInstances->ClearInstances();
+	}
 	for (UInstancedStaticMeshComponent* Component : ParticleInstances)
 	{
 		if (Component)
@@ -671,6 +682,10 @@ void UFightSubsystem::OnSimEvent(const colony::Event& Event)
 	else if (Event.type == colony::EventType::ProjectileHit)
 	{
 		OnProjectileHit(Event);
+	}
+	else if (Event.type == colony::EventType::BodyImpact)
+	{
+		OnBodyImpact(Event);
 	}
 	else if (Event.type == colony::EventType::PawnGibbed)
 	{
@@ -732,6 +747,19 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	}
 	EnsureEffects();
 	FVector Muzzle = FightSimToWorldUnits(*Bridge, Event.x, Event.y, Event.z);
+	// One of the starship's guns (docs/design/starship.md): its own flash at its own muzzle, not the pilot's.
+	if (UStarshipSubsystem* Starship = GetWorld()->GetSubsystem<UStarshipSubsystem>(); Starship && Starship->DrawShot(Event, Muzzle))
+	{
+		if (Tracers.Num() < FightMaxTracers)
+		{
+			FFightTracer& Tracer = Tracers.AddDefaulted_GetRef();
+			Tracer.Id = Event.target;
+			Tracer.Start = Muzzle;
+			Tracer.bFriendly = true;
+			++TracersSpawned;
+		}
+		return;
+	}
 	// The bullet leaves from the drawn gun's muzzle (sneed): the flash and the tracer start there and fly to where the
 	// sim's bullet lands. An arrow leaves from the nocked arrow's point, with no flash (docs/design/bows.md).
 	const UWeaponDrawSubsystem* BowDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
@@ -851,6 +879,7 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 			if (BeamWidth > 0.0)
 			{
 				Tracer.bBeam = true;
+				Tracer.bHotBeam = Bridge->GetDefs()->get(Shooter->weapon).flag("visual.beam.hot");
 				Tracer.BeamWidthCm = static_cast<float>(BeamWidth * 100.0);
 			}
 			const colony::Def& WeaponDef = Bridge->GetDefs()->get(Shooter->weapon);
@@ -1743,7 +1772,7 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 				float Knock = 0.0f;
 				if (Actor && Tracer.MomentumKgMs > 0.0f && StaggerBridge && StaggerBridge->GetDefs() && HitView && HitView->def.valid())
 				{
-					Knock = Tracer.MomentumKgMs / colony::bodyMassKg(StaggerBridge->GetDefs()->get(HitView->def), Actor->GetBodyScale());
+					Knock = Tracer.MomentumKgMs / colony::bodyMassKg(StaggerBridge->GetDefs()->get(HitView->def), Actor->GetOwnScale());
 					Strength = FMath::Max(Strength, FMath::Clamp(Knock / FightMomentumFullReactMs, 0.0f, 1.0f));
 				}
 				if (Actor)
@@ -2181,6 +2210,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 	Transforms.Reserve(Tracers.Num());
 	TArray<FTransform> Beams;
 	TArray<FTransform> BeamCores;
+	TArray<FTransform> HotBeams;
 	TArray<TArray<FTransform>> ByArrowModel;
 	TArray<TPair<FVector, FLinearColor>> Glows;
 	TArray<float> GlowStrengths;
@@ -2193,7 +2223,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		GlowStrengths.Add(Strength);
 	};
 	ByArrowModel.SetNum(ArrowModels.Num());
-	const auto AddBeam = [&Beams, &BeamCores](const FVector& From, const FVector& To, float WidthCm)
+	const auto AddBeam = [&Beams, &BeamCores, &HotBeams](const FVector& From, const FVector& To, float WidthCm, bool bHot)
 	{
 		const FVector Line = To - From;
 		const double Length = Line.Size();
@@ -2202,7 +2232,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			return;
 		}
 		const FQuat Along = FRotationMatrix::MakeFromZ(Line / Length).ToQuat();
-		Beams.Add(FTransform(Along, From, FVector(WidthCm, WidthCm, Length / 100.0)));
+		(bHot ? HotBeams : Beams).Add(FTransform(Along, From, FVector(WidthCm, WidthCm, Length / 100.0)));
 		BeamCores.Add(FTransform(Along, From, FVector(WidthCm * 0.35f, WidthCm * 0.35f, Length / 100.0)));
 	};
 
@@ -2364,7 +2394,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracers.RemoveAtSwap(Index);
 				continue;
 			}
-			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm * (Tracer.BeamLinger / FightBeamLingerSeconds));
+			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm * (Tracer.BeamLinger / FightBeamLingerSeconds), Tracer.bHotBeam);
 			continue;
 		}
 		if (Tracer.bBeam && Tracer.bEnded && Tracer.Distance >= ChordLength)
@@ -2372,7 +2402,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			++TracersArrived;
 			SpawnImpact(Tracer);
 			Tracer.BeamLinger = FightBeamLingerSeconds;
-			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm);
+			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm, Tracer.bHotBeam);
 			continue;
 		}
 		if (Tracer.ArrivedShow >= 0.0f || (Tracer.bEnded && Tracer.Distance >= ChordLength && Tracer.Model >= 0 && !Tracer.bStick &&
@@ -2436,7 +2466,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 
 		if (Tracer.bBeam)
 		{
-			AddBeam(Tracer.Start, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength), Tracer.BeamWidthCm);
+			AddBeam(Tracer.Start, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength), Tracer.BeamWidthCm, Tracer.bHotBeam);
 			FFightTracer Lit = Tracer;
 			Lit.bPlasma = !Tracer.bLaser;
 			AddGlow(Lit, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength) * 0.5f, FightTracerLightBeam);
@@ -2523,6 +2553,17 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		if (!Beams.IsEmpty())
 		{
 			BeamInstances->AddInstances(Beams, false, true);
+		}
+		if (HotBeamInstances)
+		{
+			HotBeamInstances->ClearInstances();
+			if (!HotBeams.IsEmpty())
+			{
+				HotBeamInstances->AddInstances(HotBeams, false, true);
+			}
+		}
+		if (!BeamCores.IsEmpty())
+		{
 			BeamCoreInstances->AddInstances(BeamCores, false, true);
 		}
 	}
@@ -3279,6 +3320,55 @@ void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Gr
 	}
 }
 
+void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	// The sim's height, kept over the drawn ground.
+	const float GroundM = Bridge->GetSim()->map().heightAt(Event.x, Event.y);
+	const FVector Ground = Bridge->SimToWorld(Event.x, Event.y, 0);
+	const FVector At = Ground + FVector(0.0, 0.0, FMath::Max(0.0f, Event.z - GroundM) * 100.0f);
+	const FString What = UTF8_TO_TCHAR(Event.message.c_str());
+	const bool bGround = What == TEXT("ground");
+	const bool bWall = What == TEXT("wall");
+	const bool bJaws = What == TEXT("jaws") || What == TEXT("shake") || What == TEXT("snap");
+	const float Hard = FMath::Clamp(Event.amount / 14.0f, 0.0f, 1.0f);  // metres a second, for the ones that strike something
+	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
+	if (bGround && Event.amount > 2.5f)
+	{
+		FLinearColor Tint;
+		bool bTint = false;
+		const EImpactDust Dust = FightImpactDust(Bridge, colony::ProjectileHitKind::Ground, colony::kNoEntity, Ground, Tint, bTint);
+		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		{
+			Blast->AddSlamImpact(Ground, FVector::ZeroVector, 0.5f + 0.5f * Hard, Dust);
+		}
+	}
+	// Teeth that find someone sound as the melee blow they are (MeleeHit); only a snap at the air is heard from here.
+	if (Sounds && (!bJaws || What == TEXT("snap")))
+	{
+		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
+		if (Event.amount > 1.5f || bJaws)
+		{
+			Sounds->PlayCue(Sounds->HasCue(Cue) ? Cue : TEXT("Flesh_Blunt"), At);
+		}
+	}
+	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())
+	{
+		const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+		const FVector Eye = Controller && Controller->PlayerCameraManager ? Controller->PlayerCameraManager->GetCameraLocation() : At;
+		const float Near = FMath::Clamp(1.0f - static_cast<float>(FVector::Dist(Eye, At)) / 1800.0f, 0.0f, 1.0f);
+		const float Shake = bJaws ? 0.6f : Hard;
+		if (Near * Shake > 0.05f)
+		{
+			Feel->AddShake(1.1f * Near * Shake, 0.25f, 16.0f);
+		}
+	}
+}
+
 // Downed and dead pawns fall; pawns that get up are put back on their feet; armed pawns show their gun.
 void UFightSubsystem::SyncPawns()
 {
@@ -3321,7 +3411,7 @@ void UFightSubsystem::SyncPawns()
 			}
 			if (Bridge->GetDefs() && View.def.valid())
 			{
-				Actor->SetBodyMassKg(colony::bodyMassKg(Bridge->GetDefs()->get(View.def), Actor->GetBodyScale()));  // body-weights.md
+				Actor->SetBodyMassKg(colony::bodyMassKg(Bridge->GetDefs()->get(View.def), Actor->GetOwnScale()));  // body-weights.md
 			}
 			Actor->StartRagdoll(Impulse);
 			if (Actor->IsRagdoll())
@@ -3441,7 +3531,7 @@ void UFightSubsystem::UpdateLooseKicks(const USimSubsystem& Bridge)
 		LastKicked.Reset();
 		return;
 	}
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	for (auto It = LastKicked.CreateIterator(); It; ++It)
 	{
 		if (!It.Key().IsValid() || Now - It.Value() > 2.0)
@@ -3716,6 +3806,10 @@ bool UFightSubsystem::Fire(float ChargeSeconds)
 	bTurnShotPending = false;
 	TurnToShootLeft = 0.0f;
 	const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
+	if (RideDraw::Rides(*View) && !Bridge->GetSim()->riding().inArc(Pawn, static_cast<float>(Sim.X), static_cast<float>(Sim.Y)))
+	{
+		return false;  // further round than a rider can turn (riding.md)
+	}
 	colony::ShootCommand Shot{Pawn, colony::kNoEntity, static_cast<float>(Sim.X), static_cast<float>(Sim.Y), static_cast<float>(Sim.Z), true};
 	Shot.aimPawn = Drawn.pawn;
 	Shot.aimPart = Drawn.part;
@@ -3888,7 +3982,7 @@ void UFightSubsystem::UpdatePlayerInput()
 	if (const USimSubsystem* RideBridge = BridgeSource.Get(); RideBridge && RideBridge->GetSim())
 	{
 		const colony::ThingView* Rider = RideBridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
-		if (Rider && Rider->riding != 0)
+		if (Rider && Rider->riding != 0 && !RideDraw::HasGunUp(*GetWorld(), *RideBridge, *Rider))
 		{
 			return;  // riding a drone: its minigun takes the mouse, Z/X fly it and E gets off (UProtagonistSubsystem, aircraft.md)
 		}
@@ -4005,6 +4099,16 @@ void UFightSubsystem::UpdatePlayerInput()
 	if (WasPressed(PC, ERim3DAction::Patch))
 	{
 		Patch();
+	}
+	// In the saddle or a seat (riding.md) there is no crouching, cover, rolling or throwing.
+	if (const USimSubsystem* SeatBridge = BridgeSource.Get())
+	{
+		const colony::ThingView* Seated = SeatBridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
+		if (Seated && RideDraw::Rides(*Seated))
+		{
+			bAimingGrenade = false;
+			return;
+		}
 	}
 	if (WasPressed(PC, ERim3DAction::Crouch))
 	{
@@ -4408,18 +4512,55 @@ void UFightSubsystem::DrawHud()
 	const bool bBleeding = View && View->patchZone < 0 && !View->downed && !View->dead && Sim.health().worstBleedingZone(Pawn) >= 0;
 	const bool bGunBox = View && !Protagonist->IsBuildUiOpen() && (bGun || bMeleeWeapon || EquipMessageSeconds > 0.0f || View->grenades > 0 || View->patchZone >= 0 || bBleeding || !Slots.IsEmpty());
 	// Riding a drone: its keys instead of the gun's (sneed 2026-12-03, aircraft.md).
-	const bool bRiding = View && View->riding != 0;
-	if (bRiding && !Protagonist->IsBuildUiOpen())
+	// On a horse, or in a seat where it shoots its own gun, the gun's box stays and the riding keys go above it (riding.md).
+	const bool bRides = View && RideDraw::Rides(*View);
+	const bool bRiding = bRides && !RideDraw::HasGunUp(*GetWorld(), *Bridge, *View);
+	const bool bMachineGun = bRides && View->riding != 0 && View->rideSeat == 0 && !Sim.riding().shootsOwnGun(View->id);
+	if (bRides && !Protagonist->IsBuildUiOpen())
 	{
-		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		const float RideLift = bRiding || !bGunBox ? 0.0f : 90.0f * Scale;  // over the gun's box
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin - RideLift), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
 		ImGui::SetNextWindowBgAlpha(0.6f);
 		if (ImGui::Begin("##FightRide", nullptr, PanelFlags))
 		{
 			const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
-			ImGui::TextUnformatted("skyrider minigun");
-			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   hold right mouse: steer and aim   WASD move   %s up   %s down"),
-				*KeyOf(ERim3DAction::FlyUp), *KeyOf(ERim3DAction::FlyDown))));
-			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s boost   %s get off"), *KeyOf(ERim3DAction::Sprint), *KeyOf(ERim3DAction::Dismount))));
+			if (!bMachineGun)
+			{
+				const colony::DefDatabase& RideDefs = *Bridge->GetDefs();
+				std::string Name = "vehicle";
+				if (const colony::ThingView* Beast = View->mount != colony::kNoEntity ? Bridge->GetCurrentSnapshot().find(View->mount) : nullptr)
+				{
+					Name = RideDefs.get(Beast->def).label();
+				}
+				for (const colony::AircraftView& Air : Bridge->GetCurrentSnapshot().aircraft)
+				{
+					if (View->riding != 0 && Air.id == View->riding)
+					{
+						Name = RideDefs.get(Air.def).label();
+					}
+				}
+				ImGui::TextUnformatted(Name.c_str());
+				if (View->riding != 0 && View->rideSeat > 0)
+				{
+					ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("riding along   %s get off"), *KeyOf(ERim3DAction::Dismount))));
+				}
+				else
+				{
+					ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("WASD %s   %s %s   %s get off"), View->mount != colony::kNoEntity ? TEXT("ride") : TEXT("drive"),
+						*KeyOf(ERim3DAction::Sprint), View->mount != colony::kNoEntity ? TEXT("gallop") : TEXT("boost"), *KeyOf(ERim3DAction::Dismount))));
+				}
+				if (View->mount != colony::kNoEntity)
+				{
+					ImGui::ProgressBar(View->rideWind, ImVec2(160.0f * Scale, 6.0f * Scale), "");  // its breath for a gallop
+				}
+			}
+			else
+			{
+				ImGui::TextUnformatted("skyrider minigun");
+				ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   hold right mouse: steer and aim   WASD move   %s up   %s down"),
+					*KeyOf(ERim3DAction::FlyUp), *KeyOf(ERim3DAction::FlyDown))));
+				ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s boost   %s get off"), *KeyOf(ERim3DAction::Sprint), *KeyOf(ERim3DAction::Dismount))));
+			}
 		}
 		ImGui::End();
 	}

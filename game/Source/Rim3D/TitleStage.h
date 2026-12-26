@@ -42,6 +42,9 @@ public:
 
 	/** Builds the cabin, planet, galaxy and lights. Call once after spawning. */
 	void Build();
+	/** Only what is outside the title's window: the planet, the galaxy, their sun and the held exposure. What one sees from the
+	 *  colony's own starship in orbit (UImperialDeckSubsystem). The actor's +X is the way one looks out. */
+	void BuildOutside();
 
 	/** Where the title camera is now (world), with its slow drift of a few centimetres, and its field of view. */
 	FTransform GetCameraTransform() const;
@@ -88,6 +91,8 @@ private:
 	void BuildPlanet(UMaterialInterface* Pbr, UMaterialInterface* Plain, UMaterialInterface* Ghost);
 	void BuildGalaxy(UMaterialInterface* Pbr, UMaterialInterface* Plain);
 	void BuildLights();
+	void BuildPlanetSun();
+	void BuildExposure();
 	void PickLook();
 	void UpdatePawn();
 	void Dress(USimPawnSubsystem& Pawns);
@@ -133,6 +138,7 @@ private:
 	FString LookText;
 	FString LookSource;
 	FString Outfit;
+	bool bOnlyOutside = false;  // no cabin and nobody in it
 	bool bLookFemale = true;
 	bool bDressed = false;
 	bool bPlanetMap = false;

@@ -4,6 +4,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
@@ -187,7 +188,9 @@ struct MonsterSystem::Impl {
         return n;
     }
 
-    void dropJelly(CellPos hive, int amount) {
+    // What a living hive makes lies forbidden, as in RimWorld (`spawnForbidden`): no cook walks into the nest for it. What is
+    // left of a destroyed hive is free to take.
+    void dropJelly(CellPos hive, int amount, bool forbidden) {
         if (!jellyDef.valid()) {
             return;
         }
@@ -197,7 +200,10 @@ struct MonsterSystem::Impl {
         }
         while (amount > 0) {
             const int stack = std::min(amount, 75);
-            things.spawn(jellyDef, at, stack);
+            const Entity jelly = things.spawn(jellyDef, at, stack);
+            if (forbidden && jelly != kNoEntity) {
+                things.registry().emplace_or_replace<Forbidden>(jelly);
+            }
             amount -= stack;
         }
     }
@@ -270,7 +276,7 @@ struct MonsterSystem::Impl {
         std::vector<MonsterKind> kinds;
         for (const DefId id : defs.idsOfKind("Things")) {
             const Def& def = defs.get(id);
-            if (def.text("race.intelligence") == "Mechanoid" && def.number("race.combatPower") > 0.0) {
+            if (def.text("race.intelligence") == "Mechanoid" && def.number("race.combatPower") > 0.0 && !def.flag("race.neverRaids")) {
                 kinds.push_back(MonsterKind{def.defName(), static_cast<float>(def.number("race.combatPower")), def.text("race.weapon")});
             }
         }
@@ -313,6 +319,15 @@ MonsterSystem::MonsterSystem(Things& things, Map& map, CombatSystem& combat, Hea
                              RaidSystem& raids, AnimalSystem& animals, const DefDatabase& defs, const GameTime& time, Rng& rng)
     : impl_(new Impl(things, map, combat, health, fighters, raids, animals, defs, time, rng)) {}
 
+std::string machineWeapon(const Def& def, Entity machine) {
+    const size_t n = def.count("race.weapons");
+    if (n == 0) {
+        return def.text("race.weapon");
+    }
+    const uint32_t mixed = static_cast<uint32_t>(entt::to_integral(machine)) * 2654435761U;
+    return def.textAt("race.weapons", (mixed >> 16) % n);
+}
+
 MonsterSystem::~MonsterSystem() {
     delete impl_;
 }
@@ -327,6 +342,9 @@ Entity MonsterSystem::spawnHive(CellPos cell) {
         return kNoEntity;
     }
     const Entity hive = s.things.spawn(s.hiveDef, cell);
+    if (hive != kNoEntity) {
+        s.things.registry().emplace_or_replace<Unowned>(hive);  // no home area round it: colonists have no business there
+    }
     if (hive == kNoEntity || s.propDefs.empty() || s.propsPerHive <= 0) {
         return hive;
     }
@@ -352,7 +370,10 @@ Entity MonsterSystem::spawnHive(CellPos cell) {
             }
         }
         if (free) {
-            s.things.spawn(def, at);
+            const Entity prop = s.things.spawn(def, at);
+            if (prop != kNoEntity) {
+                s.things.registry().emplace_or_replace<Unowned>(prop);
+            }
         }
     }
     return hive;
@@ -522,7 +543,7 @@ bool MonsterSystem::remnantCluster(float points, int edge, std::string& error) {
         entt::registry& r = s.things.registry();
         r.emplace_or_replace<Faction>(mech, Faction{side});
         if (!kinds[i].weapon.empty()) {
-            const Entity gun = s.things.spawn(kinds[i].weapon, at);
+            const Entity gun = s.things.spawn(machineWeapon(s.defs.get(r.get<Thing>(mech).def), mech), at);
             if (gun != kNoEntity && !s.combat.equip(mech, gun)) {
                 s.things.destroy(gun);
             }
@@ -548,7 +569,7 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
     for (size_t i = from; i < events.size(); ++i) {
         const Event& ev = events[i];
         if (ev.type == EventType::ThingDespawned && ev.def == s.hiveDef) {
-            s.dropJelly(ev.cell, s.destroyJelly);
+            s.dropJelly(ev.cell, s.destroyJelly, false);
         }
     }
     if (!s.time.tick || s.time.seconds % kMonsterCheckEvery != 0) {  // by the calendar, once a second at most
@@ -563,7 +584,7 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
         const uint64_t h = splitMix64(static_cast<uint64_t>(entt::to_integral(hive)) + 0x51ull);
         const CellPos at = cellOf(reg.get<Position>(hive));
         if (s.due(h, 1, s.jellyDaysMin, s.jellyDaysMax) && s.jelliesAround(at) < s.jellyCap) {
-            s.dropJelly(at, static_cast<int>(s.jellyAmount));
+            s.dropJelly(at, static_cast<int>(s.jellyAmount), true);
         }
         if (s.due(h, 2, s.broodDaysMin, s.broodDaysMax) && insects < hives.size() * s.insectsPerHive) {
             if (s.spawnInsect(at, colony) != kNoEntity) {

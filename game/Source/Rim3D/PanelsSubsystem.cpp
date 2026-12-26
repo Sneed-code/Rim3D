@@ -1,5 +1,7 @@
 #include "PanelsSubsystem.h"
 
+#include "GameClock.h"
+
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/ConfigCacheIni.h"
@@ -296,7 +298,7 @@ void UPanelsSubsystem::AddLog(const FString& Text, uint8 Severity, colony::Entit
 void UPanelsSubsystem::AddAlert(const FString& Title, const FString& Kind, const FString& Text, uint8 Severity, colony::Entity Subject, bool bAlert)
 {
 	const USimSubsystem* Bridge = GetBridge();
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	// The same alert again within a few seconds (a refused order clicked twice, a run of hurts) is counted on the last one.
 	if (!Log.IsEmpty())
 	{
@@ -342,7 +344,7 @@ double UPanelsSubsystem::AlertSeconds(uint8 Severity)
 void UPanelsSubsystem::GetLiveAlerts(TArray<int32>& Out) const
 {
 	Out.Reset();
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	for (int32 Index = Log.Num() - 1; Index >= 0; --Index)
 	{
 		const FColonyLogLine& Line = Log[Index];
@@ -574,11 +576,55 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::ShipReactorLost:
 			AddAlert(TEXT("Reactor lost"), TEXT("ShipLost"), TEXT("The ship reactor is lost. It must be started again."), 2);
 			break;
+		case colony::EventType::StarshipSectionDone:
+			AddAlert(TEXT("Starship"), TEXT("StarshipSection"), FString::Printf(TEXT("The starship's %s: done. Raiders will have seen it."), UTF8_TO_TCHAR(Event.message.c_str())), 2);
+			break;
+		case colony::EventType::StarshipChanged:
+			OnStarshipChanged(Event);
+			break;
 		case colony::EventType::ShipLaunched:
 			AddAlert(TEXT("Ship launched"), TEXT("ShipLaunched"), FString::Printf(TEXT("The ship has launched with %.0f aboard."), Event.amount), 3);
 			break;
 		default:
 			break;
+	}
+}
+
+/** What the colony's starship tells (docs/design/starship.md). */
+void UPanelsSubsystem::OnStarshipChanged(const colony::Event& Event)
+{
+	const struct
+	{
+		const char* What;
+		const TCHAR* Title;
+		const TCHAR* Text;
+		int32 Kind;
+	} Rows[] = {
+		{"laid down", TEXT("Starship"), TEXT("The keel of a starship lies in the dock."), 1},
+		{"finished", TEXT("Starship built"), TEXT("The starship is whole. Open Ship and start its reactor."), 3},
+		{"reactor started", TEXT("Reactor starting"), TEXT("The starship's reactor is warming up. Raiders will come until it is done."), 1},
+		{"wave", TEXT("Raid on the starship"), TEXT("Raiders are coming for the starship."), 2},
+		{"last siege", TEXT("Last siege"), TEXT("The reactor is nearly up. Everyone who wants this ship is coming for it now."), 2},
+		{"ready", TEXT("Starship ready"), TEXT("The starship can fly. Get in at the ramp."), 3},
+		{"out of fuel", TEXT("Out of fuel"), TEXT("The starship's tanks are dry. It is coming down."), 2},
+		{"limping down", TEXT("Starship badly hit"), TEXT("The starship's hull is failing. It is coming down."), 2},
+		{"gun shot off", TEXT("Gun lost"), TEXT("A gun has been shot off the starship. It can be mended at the dock crane."), 2},
+		{"engine shot off", TEXT("Engine lost"), TEXT("An engine has been shot off the starship. It can't hold itself up without it. The dock crane mends it, or its crew by itself in time."), 2},
+		{"mast shot off", TEXT("Mast lost"), TEXT("A sensor mast has been shot off the starship. With both gone its guns see only half as far."), 2},
+		{"part mended", TEXT("Starship mended"), TEXT("A part of the starship is back in its place."), 1},
+		{"stores loaded", TEXT("Hold loaded"), TEXT("What lay at the foot of the ramp is in the starship's hold."), 1},
+		{"stores unloaded", TEXT("Hold unloaded"), TEXT("The starship's hold is empty. Everything lies at the foot of the ramp."), 1},
+		{"in orbit", TEXT("In orbit"), TEXT("The starship is in orbit."), 3},
+		{"coming down", TEXT("Starship landing"), TEXT("The starship is coming down from orbit."), 1},
+		{"jumped", TEXT("Gone"), TEXT("The starship has left for another star."), 3},
+	};
+	for (const auto& Row : Rows)
+	{
+		if (Event.message == Row.What)
+		{
+			AddAlert(Row.Title, FString::Printf(TEXT("Starship%hs"), Row.What), Row.Text, static_cast<uint8>(Row.Kind));
+			return;
+		}
 	}
 }
 
@@ -1472,7 +1518,7 @@ void UPanelsSubsystem::DrawAlerts(USimSubsystem& Bridge, float Scale)
 		return;
 	}
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Alerts, Scale);
 	ImGui::SetNextWindowBgAlpha(0.0f);
 	if (ImGui::Begin("##PanelsAlerts", nullptr, PanelFlags() | ImGuiWindowFlags_NoBackground))

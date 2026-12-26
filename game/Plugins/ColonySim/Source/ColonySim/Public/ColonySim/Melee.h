@@ -587,6 +587,8 @@ public:
     // Who the player's swing may be steered at without a lock (sneed 2026-11-20: "a non-friendly, even neutral"): Sim sets
     // it (another side, a visitor, a wild animal; not its own side, tame animals or prisoners). Unset: hostile ones.
     void setNotFriendly(std::function<bool(Entity, Entity)> notFriendly) { notFriendly_ = std::move(notFriendly); }
+    // Blows between these two are pulled before they kill (a bout in the arena, docs/design/arena.md).
+    void setPulled(std::function<bool(Entity attacker, Entity victim)> pulled) { pulled_ = std::move(pulled); }
     // Footwork (the fighter AI between swings, in reach of `target`): maybe a step round it, or back out of a blow it
     // can't stop. True if it moved. `reckless`: its side presses (moves less).
     bool footwork(Entity pawn, Entity target, bool reckless);
@@ -649,6 +651,7 @@ private:
     struct ToolSet {
         std::vector<Tool> tools;
         float reach = 0.0f;
+        float grownReach = 0.0f;         // metres more a grown animal's mouth reaches (`race.reach`), less while it is young
         std::vector<DefId> attackClips;  // MotionClips of its style that are short enough
         std::vector<DefId> lowAttackClips;  // the same for blows at a body on the ground (MeleeRules lowAttacks)
         int finisher = 0;                // 1 + its MeleeRules finishers index (0: none): its blow at a body on the ground
@@ -737,6 +740,7 @@ private:
     std::vector<Event>* events_ = nullptr;
     std::function<bool(Entity, Entity)> hostile_;
     std::function<bool(Entity, Entity)> notFriendly_;
+    std::function<bool(Entity, Entity)> pulled_;
     uint64_t swings_ = 0;
     uint64_t hits_ = 0;
     uint64_t structureHits_ = 0;  // blows that hurt a building or a tree

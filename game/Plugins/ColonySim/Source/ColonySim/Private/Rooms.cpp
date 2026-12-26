@@ -317,7 +317,7 @@ bool Rooms::roofSupported(CellPos c) const {
     if (!map_.inBounds(c)) {
         return false;
     }
-    if (roofHolderAt(c)) {
+    if (hull_ || roofHolderAt(c)) {
         return true;
     }
     for (const auto& [dx, dy] : supportOffsets_) {
@@ -696,6 +696,20 @@ void Rooms::putThinRoof(CellPos c) {
         return a.level != b.level ? a.level < b.level : map_.index(a) < map_.index(b);
     };
     thinCells_.insert(std::lower_bound(thinCells_.begin(), thinCells_.end(), c, less), c);
+}
+
+int Rooms::addThinRoofs(const std::vector<CellPos>& cells) {
+    int count = 0;
+    for (const CellPos& c : cells) {
+        if (map_.inBounds(c) && map_.roof(c) == Roof::None && roofSupported(c)) {
+            putThinRoof(c);
+            ++count;
+        }
+    }
+    if (count > 0) {
+        ++roofChanges_;
+    }
+    return count;
 }
 
 int Rooms::affectRoof(CellPos c) {

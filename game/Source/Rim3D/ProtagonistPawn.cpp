@@ -18,7 +18,9 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "ShooterFeelSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
@@ -80,6 +82,9 @@ namespace
 	constexpr float ProtagonistReconcileDistance = 1.0f;
 	// The camera never goes lower than this above the ground (cm).
 	constexpr double ProtagonistMinCameraHeight = 30.0;
+	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
+	constexpr float ProtagonistStarshipArm = 26.0f;
+	constexpr double ProtagonistStarshipLift = 900.0;
 	// First person: how far in front of the head the camera sits (cm).
 	constexpr double ProtagonistEyeForward = 12.0;
 	// Third person looks at a point this far above the feet (cm).
@@ -332,7 +337,7 @@ bool AProtagonistPawn::TryJet()
 	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const ASimPawnActor* Actor = Pawns && Thing != colony::kNoEntity ? Pawns->FindPawn(Thing) : nullptr;
 	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
-	if (!Actor || !View || View->jumpPackFuel <= 0.0f || View->riding != 0 || Bridge->GetSpeed() == 0)
+	if (!Actor || !View || View->jumpPackFuel <= 0.0f || RideDraw::Rides(*View) || Bridge->GetSpeed() == 0)
 	{
 		return false;
 	}
@@ -361,7 +366,7 @@ void AProtagonistPawn::TickJetAim()
 	const USimSubsystem* Bridge = GetBridge();
 	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
 	APlayerController* PC = GetPlayerController();
-	if (!View || !PC || View->jumpPackFuel <= 0.0f || View->riding != 0 || View->downed || View->dead)
+	if (!View || !PC || View->jumpPackFuel <= 0.0f || RideDraw::Rides(*View) || View->downed || View->dead)
 	{
 		StopJetAim();
 		return;
@@ -1111,6 +1116,14 @@ void AProtagonistPawn::UpdateCamera()
 		LockShoulderNow = FMath::FInterpTo(LockShoulderNow, WantShoulder, CameraDelta, ProtagonistMeleeLockShoulderEase);
 		Location = Pivot - Look.Vector() * EffectiveArm + Right * (AimCameraNow.X * Blend + LockShoulderNow * (1.0f - Blend)) +
 			FVector(0.0, 0.0, AimCameraNow.Y * BodyScale * Blend);
+		// Flying the starship: behind and above the whole hull, the wheel's zoom as it is (docs/design/starship.md).
+		FVector ShipMiddle;
+		if (const UStarshipSubsystem* Starship = GetWorld() ? GetWorld()->GetSubsystem<UStarshipSubsystem>() : nullptr;
+			Starship && Starship->GetPilotView(Thing, ShipMiddle))
+		{
+			EffectiveArm = ArmLength * ProtagonistStarshipArm;
+			Location = ShipMiddle + FVector(0.0, 0.0, ProtagonistStarshipLift) - Look.Vector() * EffectiveArm;
+		}
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();

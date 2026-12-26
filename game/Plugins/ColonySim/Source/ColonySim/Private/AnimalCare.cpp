@@ -546,6 +546,11 @@ void AnimalSystem::decideTamed(Entity e, Animal& a, const Kind& kind, Rng& rng) 
         }
     }
 
+    // Now and then it goes to somebody it likes, to be petted (AnimalWays.cpp).
+    if (startNuzzle(e, a, kind, rng)) {
+        return;
+    }
+
     // Wander about where it may be.
     const bool zoned = care->zone != kNoAnimalZone;
     const float reachMax = a.feeding ? 2.0f * rules_.wanderMax : rules_.wanderMax;

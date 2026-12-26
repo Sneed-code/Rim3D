@@ -16,6 +16,8 @@
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/World.h"
+#include "ColonySim/WorldPicture.h"
 
 #include <algorithm>
 #include <cmath>
@@ -32,24 +34,6 @@ namespace
 				Screen->SetOpen(Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !Screen->IsOpen());
 			}
 		}));
-
-	std::string Lower(const std::string& Text)
-	{
-		std::string Out;
-		for (const char C : Text)
-		{
-			if (C != ' ' && C != '_')
-			{
-				Out.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(C))));
-			}
-		}
-		return Out;
-	}
-
-	bool Has(const std::string& Name, const char* Part)
-	{
-		return Name.find(Part) != std::string::npos;
-	}
 
 	// ---- Hexagons ----------------------------------------------------------------------------------------------
 	// Pointy-top hexagons one unit wide; row y's middles sit kWmRowStep apart, odd rows shifted half a unit right.
@@ -112,49 +96,6 @@ namespace
 		return Ax <= 0.5f + 1e-4f && Ay <= kWmRadius * (1.0f - Ax) + 1e-4f;
 	}
 
-	/** The neighbour across side Side of hexagon (X, Y): 0 east, then clockwise on screen (y down) every 60 degrees:
-	 *  1 south-east, 2 south-west, 3 west, 4 north-west, 5 north-east. -1 past a pole; east and west wrap. */
-	int32 WmAcross(int32 Width, int32 Height, int32 X, int32 Y, int32 Side)
-	{
-		const int32 Odd = Y & 1;
-		int32 Nx = X;
-		int32 Ny = Y;
-		switch (Side)
-		{
-		case 0: Nx = X + 1; break;
-		case 1: Nx = X + Odd; Ny = Y + 1; break;
-		case 2: Nx = X - 1 + Odd; Ny = Y + 1; break;
-		case 3: Nx = X - 1; break;
-		case 4: Nx = X - 1 + Odd; Ny = Y - 1; break;
-		default: Nx = X + Odd; Ny = Y - 1; break;
-		}
-		if (Ny < 0 || Ny >= Height)
-		{
-			return -1;
-		}
-		Nx = ((Nx % Width) + Width) % Width;
-		return Ny * Width + Nx;
-	}
-
-	/** How far (hexagon widths) a point Dx, Dy from a middle is inside its hexagon, and which side is nearest. */
-	float WmEdgeDistance(float Dx, float Dy, int32& OutSide)
-	{
-		static const float Cos[6] = {1.0f, 0.5f, -0.5f, -1.0f, -0.5f, 0.5f};
-		static const float Sin[6] = {0.0f, 0.8660254f, 0.8660254f, 0.0f, -0.8660254f, -0.8660254f};
-		float Most = -1e9f;
-		OutSide = 0;
-		for (int32 Side = 0; Side < 6; ++Side)
-		{
-			const float Along = Dx * Cos[Side] + Dy * Sin[Side];
-			if (Along > Most)
-			{
-				Most = Along;
-				OutSide = Side;
-			}
-		}
-		return 0.5f - Most;
-	}
-
 	/** The six corners of a hexagon on screen, its middle at C, Size wide (pointy top, clockwise from the top). */
 	void WmCorners(const ImVec2& C, float Size, ImVec2 (&Out)[6])
 	{
@@ -169,140 +110,6 @@ namespace
 	}
 
 	// ---- Painting the map picture ---------------------------------------------------------------------------------
-
-	/** A smooth value noise in the plane (0..1), from a seeded hash; fractal sums of it. */
-	float WmHash(int32 X, int32 Y, uint32 Seed)
-	{
-		uint32 H = static_cast<uint32>(X) * 374761393u + static_cast<uint32>(Y) * 668265263u + Seed * 2246822519u;
-		H = (H ^ (H >> 13)) * 1274126177u;
-		H ^= H >> 16;
-		return static_cast<float>(H & 0xFFFFFFu) / 16777215.0f;
-	}
-
-	float WmValue(float X, float Y, uint32 Seed)
-	{
-		const float Fx = std::floor(X);
-		const float Fy = std::floor(Y);
-		const int32 Ix = static_cast<int32>(Fx);
-		const int32 Iy = static_cast<int32>(Fy);
-		float Tx = X - Fx;
-		float Ty = Y - Fy;
-		Tx = Tx * Tx * (3.0f - 2.0f * Tx);
-		Ty = Ty * Ty * (3.0f - 2.0f * Ty);
-		const float A = WmHash(Ix, Iy, Seed);
-		const float B = WmHash(Ix + 1, Iy, Seed);
-		const float C = WmHash(Ix, Iy + 1, Seed);
-		const float D = WmHash(Ix + 1, Iy + 1, Seed);
-		return FMath::Lerp(FMath::Lerp(A, B, Tx), FMath::Lerp(C, D, Tx), Ty);
-	}
-
-	float WmFbm(float X, float Y, uint32 Seed, int32 Octaves)
-	{
-		float Sum = 0.0f;
-		float Amp = 1.0f;
-		float Norm = 0.0f;
-		for (int32 O = 0; O < Octaves; ++O)
-		{
-			Sum += Amp * WmValue(X, Y, Seed + static_cast<uint32>(O) * 101u);
-			Norm += Amp;
-			Amp *= 0.5f;
-			X = X * 2.03f + 17.1f;
-			Y = Y * 2.03f - 9.3f;
-		}
-		return Sum / Norm;
-	}
-
-	/** Sharp crests for mountains (0..1). */
-	float WmRidged(float X, float Y, uint32 Seed, int32 Octaves)
-	{
-		float Sum = 0.0f;
-		float Amp = 1.0f;
-		float Norm = 0.0f;
-		float Weight = 1.0f;
-		for (int32 O = 0; O < Octaves; ++O)
-		{
-			float N = 1.0f - std::fabs(WmValue(X, Y, Seed + static_cast<uint32>(O) * 131u) * 2.0f - 1.0f);
-			N = N * N * Weight;
-			Weight = FMath::Clamp(N * 1.8f, 0.0f, 1.0f);
-			Sum += Amp * N;
-			Norm += Amp;
-			Amp *= 0.5f;
-			X = X * 2.1f + 3.7f;
-			Y = Y * 2.1f - 5.1f;
-		}
-		return Sum / Norm;
-	}
-
-	float WmSmooth(float E0, float E1, float X)
-	{
-		const float T = FMath::Clamp((X - E0) / (E1 - E0), 0.0f, 1.0f);
-		return T * T * (3.0f - 2.0f * T);
-	}
-
-	/** What a tile's ground looks like up close. */
-	enum class EWmGround : uint8 { Plain, Forest, Jungle, Desert, Ice, Swamp, Tundra };
-
-	struct FWmTileLook
-	{
-		FLinearColor Colour = FLinearColor::Gray;  // sRGB 0..1
-		EWmGround Ground = EWmGround::Plain;
-		bool bWater = false;
-		bool bDim = false;
-	};
-
-	/** A biome's colour (sRGB 0..255) and ground; unknown biomes a grey plain. */
-	void WmBiomeLook(const std::string& DefName, FLinearColor& Colour, EWmGround& Ground)
-	{
-		const std::string N = Lower(DefName);
-		const auto Rgb = [&Colour](int32 R, int32 G, int32 B) { Colour = FLinearColor(R / 255.0f, G / 255.0f, B / 255.0f, 1.0f); };
-		Ground = EWmGround::Plain;
-		if (Has(N, "seaice")) { Rgb(196, 218, 232); Ground = EWmGround::Ice; }
-		else if (Has(N, "icesheet")) { Rgb(232, 238, 245); Ground = EWmGround::Ice; }
-		else if (Has(N, "tundra")) { Rgb(146, 146, 118); Ground = EWmGround::Tundra; }
-		else if (Has(N, "boreal")) { Rgb(62, 94, 72); Ground = EWmGround::Forest; }
-		else if (Has(N, "coldbog")) { Rgb(92, 106, 86); Ground = EWmGround::Swamp; }
-		else if (Has(N, "temperateforest")) { Rgb(84, 128, 60); Ground = EWmGround::Forest; }
-		else if (Has(N, "temperateswamp")) { Rgb(86, 110, 64); Ground = EWmGround::Swamp; }
-		else if (Has(N, "tropicalrain")) { Rgb(38, 110, 46); Ground = EWmGround::Jungle; }
-		else if (Has(N, "tropicalswamp")) { Rgb(48, 96, 72); Ground = EWmGround::Swamp; }
-		else if (Has(N, "extremedesert")) { Rgb(226, 198, 142); Ground = EWmGround::Desert; }
-		else if (Has(N, "desert")) { Rgb(212, 184, 122); Ground = EWmGround::Desert; }
-		else if (Has(N, "aridshrub")) { Rgb(170, 152, 94); }
-		else { Rgb(140, 140, 140); }
-	}
-
-	float WmHills(colony::Hilliness H)
-	{
-		switch (H)
-		{
-		case colony::Hilliness::Flat: return 0.0f;
-		case colony::Hilliness::SmallHills: return 0.25f;
-		case colony::Hilliness::LargeHills: return 0.5f;
-		case colony::Hilliness::Mountainous: return 0.78f;
-		default: return 1.0f;
-		}
-	}
-
-	/** A field of per-tile values read smoothly between hexagon middles (along each row, then between rows). */
-	float WmSmoothField(const TArray<float>& Field, int32 Width, int32 Height, float U, float V)
-	{
-		const float RowF = FMath::Clamp((V - kWmRadius) / kWmRowStep, 0.0f, static_cast<float>(Height - 1));
-		const int32 R0 = FMath::Min(static_cast<int32>(RowF), Height - 1);
-		const int32 R1 = FMath::Min(R0 + 1, Height - 1);
-		float T = RowF - static_cast<float>(R0);
-		T = T * T * (3.0f - 2.0f * T);
-		const auto AlongRow = [&Field, Width, U](int32 Row)
-		{
-			const float Xf = U - 0.5f - ((Row & 1) != 0 ? 0.5f : 0.0f);
-			const float Fx = std::floor(Xf);
-			const int32 C0 = ((static_cast<int32>(Fx) % Width) + Width) % Width;
-			const int32 C1 = (C0 + 1) % Width;
-			float S = Xf - Fx;
-			S = S * S * (3.0f - 2.0f * S);
-			return FMath::Lerp(Field[Row * Width + C0], Field[Row * Width + C1], S);
-		};
-		return FMath::Lerp(AlongRow(R0), AlongRow(R1), T);
-	}
 
 	/** Halves a BGRA picture, colour weighted by alpha (the map's ragged edge is see-through). */
 	TArray<uint8> WmHalve(const TArray<uint8>& Src, int32 Width, int32 Height, int32& OutW, int32& OutH)
@@ -369,6 +176,24 @@ namespace
 		case colony::RoadKind::Stone: return IM_COL32(90, 70, 50, 255);
 		default: return IM_COL32(30, 25, 25, 255);
 		}
+	}
+
+	/** The sides of a tile `IsSide` says yes to, in words: "north, south-east". Directions as World::kNeighbourDx/Dy. */
+	template <typename TSide>
+	FString WmSides(const TSide& IsSide)
+	{
+		static const TCHAR* const Names[8] = {TEXT("north"), TEXT("north-east"), TEXT("east"), TEXT("south-east"),
+			TEXT("south"), TEXT("south-west"), TEXT("west"), TEXT("north-west")};
+		FString Out;
+		for (int32 Dir = 0; Dir < 8; ++Dir)
+		{
+			if (IsSide(Dir))
+			{
+				Out += (Out.IsEmpty() ? TEXT("") : TEXT(", "));
+				Out += Names[Dir];
+			}
+		}
+		return Out;
 	}
 
 	FString Words(const std::string& DefName)
@@ -578,7 +403,7 @@ FVector2D UWorldScreenSubsystem::MapSizeInTiles(const colony::World& World)
 
 void UWorldScreenSubsystem::BuildMapPicture(const colony::World& World)
 {
-	FString Key = FString::Printf(TEXT("%llu %d %d %d|"), static_cast<unsigned long long>(World.seed()), World.width(), World.height(), bNewGame ? 1 : 0);
+	FString Key = FString::Printf(TEXT("%llu %d %d %d %d|"), static_cast<unsigned long long>(World.seed()), World.generator(), World.width(), World.height(), bNewGame ? 1 : 0);
 	if (bNewGame)
 	{
 		Key += FString::Join(NewGameBiomes, TEXT(","));
@@ -590,36 +415,6 @@ void UWorldScreenSubsystem::BuildMapPicture(const colony::World& World)
 	MapPictureKey = Key;
 	MapPictures.Reset();
 
-	// Each tile's look, and the fields read smoothly between hexagon middles: relief (land 0..1 of 4500 m, sea -1..0 of
-	// 4000 m), hills (0 flat .. 1 impassable) and the yearly temperature.
-	const int32 Width = World.width();
-	const int32 Height = World.height();
-	const int32 Count = World.tileCount();
-	TArray<FWmTileLook> Looks;
-	Looks.SetNum(Count);
-	TArray<float> Relief;
-	TArray<float> Hills;
-	TArray<float> Warmth;
-	Relief.SetNumZeroed(Count);
-	Hills.SetNumZeroed(Count);
-	Warmth.SetNumZeroed(Count);
-	for (int32 Tile = 0; Tile < Count; ++Tile)
-	{
-		const colony::WorldTile& T = World.tile(Tile);
-		FWmTileLook& Look = Looks[Tile];
-		// Open water has no biome; sea ice is water with a biome, drawn as ice.
-		Look.bWater = T.biome == colony::kNoBiome;
-		if (!Look.bWater)
-		{
-			WmBiomeLook(World.biomeName(T), Look.Colour, Look.Ground);
-		}
-		Look.bDim = bNewGame && !T.water && !NewGameAllows(World, Tile);
-		Relief[Tile] = T.elevation >= 0 ? FMath::Clamp(static_cast<float>(T.elevation) / 4500.0f, 0.0f, 1.0f)
-			: FMath::Clamp(static_cast<float>(T.elevation) / 4000.0f, -1.0f, 0.0f);
-		Hills[Tile] = T.water ? 0.0f : WmHills(T.hilliness);
-		Warmth[Tile] = T.temperature;
-	}
-
 	// Pixels per hexagon width: about 4800 pixels across the map, from 12 to 48 a hexagon, no side over 8192.
 	const FVector2D Units = MapSizeInTiles(World);
 	int32 PerHex = FMath::Clamp(static_cast<int32>(4800.0 / Units.X), 12, 48);
@@ -627,205 +422,26 @@ void UWorldScreenSubsystem::BuildMapPicture(const colony::World& World)
 	{
 		--PerHex;
 	}
-	const int32 PicW = FMath::Max(4, static_cast<int32>(std::ceil(Units.X * PerHex)));
-	const int32 PicH = FMath::Max(4, static_cast<int32>(std::ceil(Units.Y * PerHex)));
-	const float Step = 1.0f / static_cast<float>(PerHex);
-	const uint32 NoiseSeed = static_cast<uint32>(World.seed() & 0xFFFFFFFFu) ^ 0x9E3779B9u;
 
-	// 1. Heights for the shading: the smooth relief plus hills and ridged mountains where the tiles are rough.
-	TArray<float> Lift;
-	Lift.SetNumZeroed(PicW * PicH);
-	ParallelFor(PicH, [&](int32 Py)
+	// The sim's own painter (simrun --world draws the same): coasts, relief, climates, rivers and the hexagon grid.
+	colony::WorldPicture Painter(World, PerHex);
+	const int32 PicW = Painter.width();
+	const int32 PicH = Painter.height();
+	TArray<uint8> Dim;  // a new game's tiles that can't be settled yet: greyed, so the open land stands out
+	if (bNewGame)
 	{
-		const float V = (static_cast<float>(Py) + 0.5f) * Step;
-		for (int32 Px = 0; Px < PicW; ++Px)
+		Dim.SetNumZeroed(World.tileCount());
+		for (int32 Tile = 0; Tile < World.tileCount(); ++Tile)
 		{
-			const float U = (static_cast<float>(Px) + 0.5f) * Step;
-			const float Base = WmSmoothField(Relief, Width, Height, U, V);
-			const float Rough = WmSmoothField(Hills, Width, Height, U, V);
-			float H = Base * 0.8f;
-			if (Base > 0.0f)
-			{
-				const float Bumps = WmFbm(U * 1.7f, V * 1.7f, NoiseSeed + 7u, 4) - 0.5f;
-				const float Crests = WmRidged(U * 1.1f, V * 1.1f, NoiseSeed + 31u, 5);
-				H += Rough * (0.22f * Bumps + 0.55f * Rough * Crests);
-			}
-			else
-			{
-				H += 0.02f * (WmFbm(U * 3.0f, V * 3.0f, NoiseSeed + 3u, 3) - 0.5f);  // the sea floor, barely
-			}
-			Lift[Py * PicW + Px] = H;
+			Dim[Tile] = !World.tile(Tile).water && !NewGameAllows(World, Tile) ? 1 : 0;
 		}
-	});
-
-	// 2. Colour: the hexagon's biome with its ground's texture, shaded, the sea by depth, coasts, the grid.
+	}
 	TArray<uint8> Pixels;
 	Pixels.SetNumZeroed(PicW * PicH * 4);
-	const FVector LightDir = FVector(-1.0, -1.0, 1.25).GetSafeNormal();  // from the top left, as maps are lit
-	ParallelFor(PicH, [&](int32 Py)
+	ParallelFor(PicH, [&Painter](int32 Row) { Painter.liftRow(Row); });
+	ParallelFor(PicH, [&Painter, &Pixels, &Dim, PicW](int32 Row)
 	{
-		const float V = (static_cast<float>(Py) + 0.5f) * Step;
-		for (int32 Px = 0; Px < PicW; ++Px)
-		{
-			const float U = (static_cast<float>(Px) + 0.5f) * Step;
-			uint8* Out = &Pixels[(Py * PicW + Px) * 4];
-			FWmHex Hex;
-			if (!WmHexAt(Width, Height, U, V, Hex))
-			{
-				continue;  // past the ragged edge: see-through
-			}
-			const int32 Tile = Hex.Y * Width + Hex.X;
-			const FWmTileLook& Look = Looks[Tile];
-			int32 Side = 0;
-			const float Edge = WmEdgeDistance(Hex.Dx, Hex.Dy, Side);
-			const int32 Across = WmAcross(Width, Height, Hex.X, Hex.Y, Side);
-			const bool bAcrossWater = Across >= 0 && Looks[Across].bWater;
-
-			// The slope from the heights around this pixel.
-			const int32 L = FMath::Max(Px - 1, 0);
-			const int32 R = FMath::Min(Px + 1, PicW - 1);
-			const int32 Up = FMath::Max(Py - 1, 0);
-			const int32 Dn = FMath::Min(Py + 1, PicH - 1);
-			const float Gx = (Lift[Py * PicW + R] - Lift[Py * PicW + L]) / (static_cast<float>(R - L) * Step);
-			const float Gy = (Lift[Dn * PicW + Px] - Lift[Up * PicW + Px]) / (static_cast<float>(Dn - Up) * Step);
-			const FVector Normal = FVector(-Gx * 0.9f, -Gy * 0.9f, 1.0f).GetSafeNormal();
-			const float Lit = static_cast<float>(FVector::DotProduct(Normal, LightDir));
-			const float Flat = static_cast<float>(LightDir.Z);
-			const float Temp = WmSmoothField(Warmth, Width, Height, U, V);
-			const float Grain = WmFbm(U * 9.0f, V * 9.0f, NoiseSeed + 11u, 3);
-			const float Fine = WmValue(U * 34.0f, V * 34.0f, NoiseSeed + 13u);
-
-			float Rc = 0.0f;
-			float Gc = 0.0f;
-			float Bc = 0.0f;
-			if (Look.bWater)
-			{
-				// Sea: shallow teal by the shore to deep blue, read smoothly so the coasts shade off; faint swell.
-				const float Depth = FMath::Clamp(-WmSmoothField(Relief, Width, Height, U, V), 0.0f, 1.0f);
-				const float Shelf = WmSmooth(0.0f, 0.18f, Depth);
-				const float Abyss = WmSmooth(0.2f, 0.9f, Depth);
-				Rc = FMath::Lerp(FMath::Lerp(0.30f, 0.12f, Shelf), 0.05f, Abyss);
-				Gc = FMath::Lerp(FMath::Lerp(0.56f, 0.32f, Shelf), 0.13f, Abyss);
-				Bc = FMath::Lerp(FMath::Lerp(0.62f, 0.52f, Shelf), 0.30f, Abyss);
-				const float Swell = 0.94f + 0.08f * Grain + 0.03f * (Lit - Flat);
-				Rc *= Swell;
-				Gc *= Swell;
-				Bc *= Swell;
-				if (Temp < -6.0f)
-				{
-					const float Floe = WmSmooth(-6.0f, -14.0f, Temp) * WmSmooth(0.42f, 0.62f, WmFbm(U * 2.5f, V * 2.5f, NoiseSeed + 23u, 3));
-					Rc = FMath::Lerp(Rc, 0.80f, Floe);
-					Gc = FMath::Lerp(Gc, 0.87f, Floe);
-					Bc = FMath::Lerp(Bc, 0.93f, Floe);
-				}
-				if (Across >= 0 && !bAcrossWater && Edge < 0.16f)
-				{
-					// Surf along the coast.
-					const float Surf = FMath::Square(1.0f - Edge / 0.16f) * (0.55f + 0.45f * Fine);
-					Rc = FMath::Lerp(Rc, 0.62f, Surf * 0.7f);
-					Gc = FMath::Lerp(Gc, 0.80f, Surf * 0.7f);
-					Bc = FMath::Lerp(Bc, 0.82f, Surf * 0.7f);
-				}
-			}
-			else
-			{
-				Rc = Look.Colour.R;
-				Gc = Look.Colour.G;
-				Bc = Look.Colour.B;
-				// Each hexagon a touch lighter or darker than its neighbours, the way RimWorld's tiles read.
-				const float Jitter = 0.96f + 0.08f * WmHash(Hex.X, Hex.Y, NoiseSeed + 5u);
-				float Texture = 1.0f;
-				switch (Look.Ground)
-				{
-				case EWmGround::Forest:
-				case EWmGround::Jungle:
-				{
-					// Tree crowns: dark dots on the green.
-					const float Crowns = WmValue(U * 26.0f, V * 26.0f, NoiseSeed + 17u);
-					Texture = 0.80f + 0.30f * WmSmooth(0.35f, 0.75f, Crowns) + 0.06f * Grain;
-					break;
-				}
-				case EWmGround::Desert:
-				{
-					// Dunes: soft diagonal streaks.
-					const float Dune = std::sin((U * 0.8f + V * 1.6f) * 18.0f + Grain * 6.0f);
-					Texture = 0.95f + 0.06f * Dune + 0.05f * Grain;
-					break;
-				}
-				case EWmGround::Ice:
-					Texture = 0.96f + 0.06f * Grain;
-					break;
-				case EWmGround::Swamp:
-				{
-					// Pools of standing water.
-					const float Pool = WmSmooth(0.62f, 0.7f, WmFbm(U * 7.0f, V * 7.0f, NoiseSeed + 19u, 3));
-					Texture = 0.92f + 0.10f * Grain;
-					Rc = FMath::Lerp(Rc, 0.20f, Pool * 0.6f);
-					Gc = FMath::Lerp(Gc, 0.30f, Pool * 0.6f);
-					Bc = FMath::Lerp(Bc, 0.32f, Pool * 0.6f);
-					break;
-				}
-				case EWmGround::Tundra:
-					Texture = 0.92f + 0.12f * Grain;
-					break;
-				default:
-					Texture = 0.92f + 0.12f * Grain + 0.04f * (Fine - 0.5f);
-					break;
-				}
-				const float Tone = Jitter * Texture;
-				Rc *= Tone;
-				Gc *= Tone;
-				Bc *= Tone;
-				// Rock showing on the steep and high ground; snow on the cold peaks.
-				const float Rough = WmSmoothField(Hills, Width, Height, U, V);
-				const float Height01 = Lift[Py * PicW + Px];
-				const float Rock = WmSmooth(0.45f, 0.95f, Rough) * WmSmooth(0.15f, 0.55f, Height01) * 0.7f;
-				Rc = FMath::Lerp(Rc, 0.46f, Rock);
-				Gc = FMath::Lerp(Gc, 0.42f, Rock);
-				Bc = FMath::Lerp(Bc, 0.38f, Rock);
-				const float SnowLine = 0.55f + FMath::Clamp(Temp, -20.0f, 30.0f) * 0.02f;
-				const float Snow = WmSmooth(SnowLine, SnowLine + 0.2f, Height01) * WmSmooth(0.3f, 0.7f, Rough);
-				Rc = FMath::Lerp(Rc, 0.93f, Snow);
-				Gc = FMath::Lerp(Gc, 0.95f, Snow);
-				Bc = FMath::Lerp(Bc, 0.97f, Snow);
-				// Light and shade of the relief (flat ground keeps its colour).
-				const float Shade = FMath::Clamp(1.0f + (Lit - Flat) * 1.25f, 0.35f, 1.45f);
-				Rc *= Shade;
-				Gc *= Shade;
-				Bc *= Shade;
-				if (bAcrossWater && Edge < 0.07f)
-				{
-					// A beach (or a rocky shore where it is cold) along the sea.
-					const float Sand = FMath::Square(1.0f - Edge / 0.07f);
-					const bool bCold = Temp < 0.0f;
-					Rc = FMath::Lerp(Rc, bCold ? 0.55f : 0.86f, Sand * 0.75f);
-					Gc = FMath::Lerp(Gc, bCold ? 0.55f : 0.80f, Sand * 0.75f);
-					Bc = FMath::Lerp(Bc, bCold ? 0.52f : 0.62f, Sand * 0.75f);
-				}
-			}
-
-			// The grid: a fine dark line round every hexagon; the coastline a little stronger.
-			const bool bCoast = Across >= 0 && bAcrossWater != Look.bWater;
-			const float LineWidth = bCoast ? 0.045f : 0.032f;
-			const float Line = 1.0f - WmSmooth(0.0f, LineWidth, Edge);
-			const float LineDark = Line * (bCoast ? 0.45f : (Look.bWater ? 0.12f : 0.22f));
-			Rc *= 1.0f - LineDark;
-			Gc *= 1.0f - LineDark;
-			Bc *= 1.0f - LineDark;
-
-			if (Look.bDim)
-			{
-				// Not settleable yet (new game): greyed and darkened, so the open land stands out.
-				const float Grey = Rc * 0.3f + Gc * 0.59f + Bc * 0.11f;
-				Rc = FMath::Lerp(Grey, Rc, 0.35f) * 0.55f;
-				Gc = FMath::Lerp(Grey, Gc, 0.35f) * 0.55f;
-				Bc = FMath::Lerp(Grey, Bc, 0.35f) * 0.55f;
-			}
-			Out[0] = static_cast<uint8>(FMath::Clamp(Bc, 0.0f, 1.0f) * 255.0f + 0.5f);
-			Out[1] = static_cast<uint8>(FMath::Clamp(Gc, 0.0f, 1.0f) * 255.0f + 0.5f);
-			Out[2] = static_cast<uint8>(FMath::Clamp(Rc, 0.0f, 1.0f) * 255.0f + 0.5f);
-			Out[3] = 255;
-		}
+		Painter.paintRow(Row, &Pixels[Row * PicW * 4], Dim.Num() > 0 ? Dim.GetData() : nullptr);
 	});
 
 	// The picture and its halves (each level is drawn when it is at least as big on screen: sharp, no shimmer).
@@ -918,7 +534,18 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 	Lines.Add(FString::Printf(TEXT("Rainfall: %.0f mm a year"), T.rainfall));
 	if (T.river != colony::RiverSize::None)
 	{
-		Lines.Add(FString::Printf(TEXT("River: %s"), UTF8_TO_TCHAR(colony::riverSizeName(T.river))));
+		const FString Flows = T.riverFlowsTo < 8 ? WmSides([&T](int32 Dir) { return Dir == T.riverFlowsTo; }) : FString();
+		Lines.Add(FString::Printf(TEXT("River: %s%s"), *Words(colony::riverSizeName(T.river)),
+			Flows.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(", flows %s"), *Flows)));
+	}
+	if (!T.water)
+	{
+		const colony::WorldSite Site = World->siteFor(Tile);
+		const FString Shores = WmSides([&Site](int32 Dir) { return Site.waterEdges[static_cast<size_t>(Dir)]; });
+		if (!Shores.IsEmpty())
+		{
+			Lines.Add(FString::Printf(TEXT("Water to the: %s"), *Shores));
+		}
 	}
 	if (T.road != colony::RoadKind::None)
 	{
@@ -927,7 +554,10 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 	if (T.settlement != colony::kNoSettlement)
 	{
 		const colony::WorldSettlement& S = World->settlements()[static_cast<size_t>(T.settlement)];
-		Lines.Add(FString::Printf(TEXT("Settlement: %s (%s)%s"), UTF8_TO_TCHAR(S.name.c_str()), *Words(S.faction),
+		const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+		const colony::Sim* const Colony = Bridge ? Bridge->GetColonySim() : nullptr;
+		const std::string Name = Colony && Colony->world() == World ? Colony->placeName(Tile) : S.name;  // the big city has its own name
+		Lines.Add(FString::Printf(TEXT("Settlement: %s (%s)%s"), UTF8_TO_TCHAR(Name.c_str()), *Words(S.faction),
 			IsRazed(Tile) ? TEXT(", ruins: your colony took it") : TEXT("")));
 	}
 	return Lines;
@@ -955,6 +585,7 @@ bool UWorldScreenSubsystem::StartHere()
 	FSimStartOptions Options = Bridge->GetStartOptions();
 	Options.bWorld = true;
 	Options.WorldSeed = World->seed();
+	Options.WorldGenerator = World->generator();
 	Options.WorldWidth = World->width();
 	Options.WorldHeight = World->height();
 	Options.WorldStartTile = Selected;
@@ -1248,74 +879,78 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				}
 			}
 
-			// Rivers: smooth curves through the hexagons' middles, wider downstream (not across the wrap).
-			const auto RiverFlow = [&](int32 Tile)
-			{
-				const colony::WorldTile& T = World->tile(Tile);
-				if (T.river == colony::RiverSize::None || T.riverFlowsTo == colony::kNoDirection || T.water)
-				{
-					return -1;
-				}
-				const int32 To = World->neighbour(Tile, T.riverFlowsTo);
-				return To >= 0 && std::abs(World->tileX(To) - World->tileX(Tile)) <= 1 ? To : -1;
-			};
-			TArray<uint8> HasInflow;
-			HasInflow.SetNumZeroed(World->tileCount());
-			for (int32 Tile = 0; Tile < World->tileCount(); ++Tile)
-			{
-				const int32 To = RiverFlow(Tile);
-				if (To >= 0)
-				{
-					HasInflow[To] = 1;
-				}
-			}
+			// Roads: smooth curves through the hexagons' middles (not across the wrap). A tile two roads meet in bends them
+			// into each other; at an end or a crossing they run straight to its middle. Rivers are in the picture.
 			const auto Mid = [](const ImVec2& A, const ImVec2& B) { return ImVec2((A.x + B.x) * 0.5f, (A.y + B.y) * 0.5f); };
-			for (int32 Tile = 0; Tile < World->tileCount(); ++Tile)
+			struct FWmJoin
 			{
-				const int32 To = RiverFlow(Tile);
-				if (To < 0)
-				{
-					continue;
-				}
-				const ImVec2 From = Center(Tile);
-				const ImVec2 Into = Center(To);
-				if (!OnScreen(From) && !OnScreen(Into))
-				{
-					continue;
-				}
-				const float Size = static_cast<float>(static_cast<int32>(World->tile(Tile).river));
-				const float Thick = FMath::Max(1.0f, TileSize * (0.05f + 0.035f * Size));
-				const ImU32 Blue = IM_COL32(64, 128, 214, 235);
-				const ImVec2 Start = Mid(From, Into);
-				if (HasInflow[Tile] == 0)
-				{
-					Draw->AddLine(From, Start, Blue, Thick * 0.8f);  // the spring
-				}
-				const int32 Next = RiverFlow(To);
-				if (Next >= 0)
-				{
-					Draw->AddBezierQuadratic(Start, Into, Mid(Into, Center(Next)), Blue, Thick, 10);
-				}
-				else
-				{
-					Draw->AddLine(Start, Into, Blue, Thick);  // into the sea or a lake
-				}
-			}
+				int32 Count = 0;
+				int32 Other[2] = {-1, -1};
+				colony::RoadKind Kind = colony::RoadKind::None;
+			};
+			TMap<int32, FWmJoin> Joins;
 			for (const colony::WorldRoad& Road : World->roads())
 			{
 				if (std::abs(World->tileX(Road.tileA) - World->tileX(Road.tileB)) > 1)
 				{
 					continue;
 				}
-				const ImVec2 A = Center(Road.tileA);
-				const ImVec2 B = Center(Road.tileB);
-				if (!OnScreen(A) && !OnScreen(B))
+				for (int32 End = 0; End < 2; ++End)
 				{
-					continue;
+					FWmJoin& Join = Joins.FindOrAdd(End == 0 ? Road.tileA : Road.tileB);
+					if (Join.Count < 2)
+					{
+						Join.Other[Join.Count] = End == 0 ? Road.tileB : Road.tileA;
+					}
+					++Join.Count;
+					Join.Kind = FMath::Max(Join.Kind, Road.kind);
 				}
-				const float Thick = FMath::Max(1.0f, TileSize * 0.07f);
-				Draw->AddLine(A, B, IM_COL32(20, 14, 10, 120), Thick + 1.5f);
-				Draw->AddLine(A, B, RoadColor(Road.kind), Thick);
+			}
+			const float RoadThick = FMath::Max(1.0f, TileSize * 0.06f);
+			for (int32 Pass = 0; Pass < 2; ++Pass)  // the dark edges first, so no road is cut by another's
+			{
+				for (const TPair<int32, FWmJoin>& Item : Joins)
+				{
+					const ImVec2 C = Center(Item.Key);
+					if (!OnScreen(C))
+					{
+						continue;
+					}
+					const FWmJoin& Join = Item.Value;
+					const ImU32 Ink = Pass == 0 ? IM_COL32(20, 14, 10, 120) : RoadColor(Join.Kind);
+					const float Thick = Pass == 0 ? RoadThick + 1.5f : RoadThick;
+					if (Join.Count == 2)
+					{
+						Draw->AddBezierQuadratic(Mid(C, Center(Join.Other[0])), C, Mid(C, Center(Join.Other[1])), Ink, Thick, 8);
+					}
+					else if (Join.Count == 1)
+					{
+						Draw->AddLine(C, Mid(C, Center(Join.Other[0])), Ink, Thick);
+					}
+				}
+				for (const colony::WorldRoad& Road : World->roads())
+				{
+					if (std::abs(World->tileX(Road.tileA) - World->tileX(Road.tileB)) > 1)
+					{
+						continue;
+					}
+					const ImVec2 A = Center(Road.tileA);
+					const ImVec2 B = Center(Road.tileB);
+					if (!OnScreen(A) && !OnScreen(B))
+					{
+						continue;
+					}
+					const ImU32 Ink = Pass == 0 ? IM_COL32(20, 14, 10, 120) : RoadColor(Road.kind);
+					const float Thick = Pass == 0 ? RoadThick + 1.5f : RoadThick;
+					if (Joins[Road.tileA].Count > 2)
+					{
+						Draw->AddLine(A, Mid(A, B), Ink, Thick);
+					}
+					if (Joins[Road.tileB].Count > 2)
+					{
+						Draw->AddLine(B, Mid(A, B), Ink, Thick);
+					}
+				}
 			}
 			// Settlements: a dark-ringed red marker with a light middle; named once there is room.
 			const bool bNames = TileSize >= 30.0f * Scale;

@@ -52,6 +52,14 @@ inline constexpr int32 MakeHumanCrotchCoverBit = 31;
 inline constexpr int32 MakeHumanLimbCoverBit = 27;
 inline FString MakeHumanCoverTextureName(const FString& Base) { return TEXT("T_MHG_") + Base + TEXT("_Cover"); }
 
+/** Worn suits (docs/design/suit-body.md, `visual.suit`): skinned plate and cloth on the creator's skeleton, one set for every
+ *  base (the SuitArt commandlet makes them from assets/raw/suits). Not under MakeHumanFolder, which its own importer empties. */
+inline const TCHAR* const MakeHumanSuitFolder = TEXT("/Game/Rim3D/Generated/Suits");
+inline FString MakeHumanSuitName(const FString& Piece) { return TEXT("SK_Suit_") + Piece; }
+/** The base whose skeleton the suits are made on, and the morph that gives the thin suits a woman's shape. */
+inline const TCHAR* const MakeHumanSuitBase = TEXT("CreatorMale");
+inline const TCHAR* const MakeHumanSuitWomanMorph = TEXT("Womens");
+
 /** "/Game/.../Name.Name" in a folder. */
 inline FString MakeHumanAssetPath(const TCHAR* Folder, const FString& Name)
 {

@@ -4,6 +4,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
+#include "ReferenceSkeleton.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -162,6 +163,61 @@ void USimAnimalSubsystem::LoadArtTable()
 			Entry->TryGetNumberField(TEXT("gallopCm"), Gallop);
 			const FName ModelName(*Entry->GetStringField(TEXT("model")));
 			ImportLooks.Add(ModelName, FVector3f(YawValue, Walk, Gallop));
+			{
+				FSimAnimalModel Ride;
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("trotFrom"), Speed))
+				{
+					Ride.TrotFrom = static_cast<float>(Speed);
+				}
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("trotCm"), Speed))
+				{
+					Ride.TrotClipSpeed = FMath::Max(static_cast<float>(Speed), 10.0f);
+				}
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("gallopFrom"), Speed))
+				{
+					Ride.GallopFrom = static_cast<float>(Speed);
+				}
+				if (const TSharedPtr<FJsonObject>* Rider = nullptr; Entry->TryGetObjectField(TEXT("rider"), Rider))
+				{
+					const auto Point = [Rider](const TCHAR* Key, FVector& Into)
+					{
+						const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+						if (!(*Rider)->TryGetArrayField(Key, Values) || Values->Num() != 3)
+						{
+							return false;
+						}
+						Into = FVector((*Values)[0]->AsNumber(), (*Values)[1]->AsNumber(), (*Values)[2]->AsNumber());
+						return true;
+					};
+					Ride.bRideSeat = Point(TEXT("seatM"), Ride.RideSeatM) && Point(TEXT("footM"), Ride.RideFootM) && Point(TEXT("handM"), Ride.RideHandM);
+					if (FString Bone; (*Rider)->TryGetStringField(TEXT("bone"), Bone))
+					{
+						Ride.RideBone = FName(*Bone);
+					}
+				}
+				if (const TSharedPtr<FJsonObject>* Mouth = nullptr; Entry->TryGetObjectField(TEXT("mouth"), Mouth))
+				{
+					FString HeadBone;
+					FString JawBone;
+					if ((*Mouth)->TryGetStringField(TEXT("head"), HeadBone) && (*Mouth)->TryGetStringField(TEXT("jaw"), JawBone))
+					{
+						Ride.MouthHead = FName(*HeadBone);
+						Ride.MouthJaw = FName(*JawBone);
+						(*Mouth)->TryGetNumberField(TEXT("turn"), Ride.MouthTurnDeg);
+						(*Mouth)->TryGetNumberField(TEXT("tip"), Ride.MouthTipDeg);
+						const TArray<TSharedPtr<FJsonValue>>* Lips = nullptr;
+						if ((*Mouth)->TryGetArrayField(TEXT("lips"), Lips) && Lips->Num() == 2)
+						{
+							Ride.MouthLipsM = FVector2D((*Lips)[0]->AsNumber(), (*Lips)[1]->AsNumber());
+						}
+					}
+				}
+				ImportRides.Add(ModelName, Ride);
+			}
+			if (Entry->HasField(TEXT("tack")))
+			{
+				ImportTacks.Add(ModelName);
+			}
 			if (FString Fit; Entry->TryGetStringField(TEXT("fit"), Fit) && Fit == TEXT("pose"))
 			{
 				FitFromPose.Add(ModelName);
@@ -196,6 +252,23 @@ void USimAnimalSubsystem::LoadArtTable()
 				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*ClipRoles)->Values)
 				{
 					Roles.Add(Pair.Key);
+				}
+			}
+			// A living animal's roar and call, timed to its clips (the machines' are in mech_sounds.json).
+			if (const TArray<TSharedPtr<FJsonValue>>* ClipSounds = nullptr; Entry->TryGetArrayField(TEXT("sounds"), ClipSounds))
+			{
+				FSimMechSounds& Heard = MechSounds.FindOrAdd(ModelName);
+				for (const TSharedPtr<FJsonValue>& HeardValue : *ClipSounds)
+				{
+					const TSharedPtr<FJsonObject> Ev = HeardValue->AsObject();
+					FSimMechClipSound One;
+					One.Time = static_cast<float>(Ev->GetNumberField(TEXT("t")));
+					One.Cue = Ev->GetStringField(TEXT("cue"));
+					if (FString Bone; Ev->TryGetStringField(TEXT("bone"), Bone))
+					{
+						One.Bone = FName(*Bone);
+					}
+					Heard.ByRole.FindOrAdd(FName(*Ev->GetStringField(TEXT("role")))).Add(One);
 				}
 			}
 			if (const TSharedPtr<FJsonObject>* Strikes = nullptr; Entry->TryGetObjectField(TEXT("strikeAt"), Strikes))
@@ -240,6 +313,18 @@ void USimAnimalSubsystem::LoadArtTable()
 		Item.Model = FName(*Entry->GetStringField(TEXT("model")));
 		Item.Scale = Entry->HasField(TEXT("scale")) ? static_cast<float>(Entry->GetNumberField(TEXT("scale"))) : 1.0f;
 		Item.bStandIn = Entry->HasField(TEXT("stand_in")) && Entry->GetBoolField(TEXT("stand_in"));
+		if (FString Female; Entry->TryGetStringField(TEXT("femaleModel"), Female))
+		{
+			Item.FemaleModel = FName(*Female);
+			Item.FemaleScale = Entry->HasField(TEXT("femaleScale")) ? static_cast<float>(Entry->GetNumberField(TEXT("femaleScale"))) : Item.Scale;
+		}
+		if (const TArray<TSharedPtr<FJsonValue>>* More = nullptr; Entry->TryGetArrayField(TEXT("variants"), More))
+		{
+			for (const TSharedPtr<FJsonValue>& One : *More)
+			{
+				Item.Variants.Add(FName(*One->AsString()));
+			}
+		}
 		Art.Add(FName(*Entry->GetStringField(TEXT("def"))), Item);
 	}
 }
@@ -265,10 +350,97 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 			UE_LOG(LogSimAnimals, Display, TEXT("%s has no model in assets/animal_art.json; drawn as a %s"), *DefName.ToString(), AnimalFallbackModel);
 		}
 	}
-	FSimAnimalModel& Model = Models.FindOrAdd(OutArt.Model);
-	if (!Model.bLoaded && !Warned.Contains(OutArt.Model))
+	return LoadModel(OutArt.Model);
+}
+
+const FSimAnimalModel* USimAnimalSubsystem::GetModelForAnimal(FName DefName, const colony::ThingView& View, FSimAnimalArt& OutArt)
+{
+	const FSimAnimalModel* Usual = GetModelFor(DefName, OutArt);
+	FName Own = OutArt.Model;
+	float OwnScale = OutArt.Scale;
+	if (View.sex == 1 && !OutArt.FemaleModel.IsNone())
 	{
-		const FString Name = OutArt.Model.ToString();
+		Own = OutArt.FemaleModel;
+		OwnScale = OutArt.FemaleScale;
+	}
+	else if (const int32 Choices = OutArt.Variants.Num(); Choices > 0)
+	{
+		const int32 Pick = static_cast<int32>(View.animalLook.variant) % (Choices + 1);
+		Own = Pick > 0 ? OutArt.Variants[Pick - 1] : OutArt.Model;
+	}
+	if (Own == OutArt.Model)
+	{
+		return Usual;
+	}
+	if (const FSimAnimalModel* Mine = LoadModel(Own))
+	{
+		OutArt.Model = Own;
+		OutArt.Scale = OwnScale;
+		return Mine;
+	}
+	return LoadModel(OutArt.Model);  // asked again: loading the other one can have moved the usual one in memory
+}
+
+void USimAnimalSubsystem::LoadTack(const FString& Name, FSimAnimalModel& Model)
+{
+	const auto Load = [this, &Name](const TCHAR* Piece)
+	{
+		USkeletalMesh* Mesh = AnimalLoad<USkeletalMesh>(Name + TEXT("_Tack"), Name + TEXT("_") + Piece);
+		if (Mesh)
+		{
+			KeepAlive.Add(Mesh);
+		}
+		return Mesh;
+	};
+	Model.Tack[0] = Load(TEXT("Tack"));
+	Model.Tack[1] = Load(TEXT("Tack_Mid"));
+	Model.Tack[2] = Load(TEXT("Tack_Far"));
+	Model.ReinsHeld = Load(TEXT("Tack_ReinsHeld"));
+	Model.ReinsRest = Load(TEXT("Tack_ReinsRest"));
+	if (!Model.Tack[0])
+	{
+		UE_LOG(LogSimAnimals, Warning, TEXT("Model %s has no saddle yet: run the art steps animal-tack and animal-art"), *Name);
+		return;
+	}
+	if (Model.bRideSeat)
+	{
+		return;
+	}
+	// A saddle fitted to a body only Unreal has (the elephant) says itself where the rider goes, by bones nothing hangs on.
+	const FReferenceSkeleton& Ref = Model.Tack[0]->GetRefSkeleton();
+	const auto Point = [&Ref, &Model](const TCHAR* BoneName, FVector& Into, int32& OutParent)
+	{
+		const int32 Bone = Ref.FindBoneIndex(FName(BoneName));
+		if (Bone == INDEX_NONE)
+		{
+			return false;
+		}
+		FTransform Rest = FTransform::Identity;
+		for (int32 I = Bone; I != INDEX_NONE; I = Ref.GetParentIndex(I))
+		{
+			Rest = Rest * Ref.GetRefBonePose()[I];
+		}
+		Into = FRotator(0.0, Model.YawOffset, 0.0).RotateVector(Rest.GetLocation()) * 0.01;
+		Into.Y = FMath::Abs(Into.Y);  // told for the right side
+		OutParent = Ref.GetParentIndex(Bone);
+		return true;
+	};
+	int32 Back = INDEX_NONE;
+	int32 Other = INDEX_NONE;
+	Model.bRideSeat = Point(TEXT("Rider_Seat"), Model.RideSeatM, Back) && Point(TEXT("Rider_Foot"), Model.RideFootM, Other) && Point(TEXT("Rider_Hand"), Model.RideHandM, Other);
+	if (Model.bRideSeat && Back != INDEX_NONE)
+	{
+		Model.RideBone = Ref.GetBoneName(Back);
+		UE_LOG(LogSimAnimals, Display, TEXT("Model %s: its saddle seats a rider %.2f m up on %s"), *Name, Model.RideSeatM.Z, *Model.RideBone.ToString());
+	}
+}
+
+const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
+{
+	FSimAnimalModel& Model = Models.FindOrAdd(ModelName);
+	if (!Model.bLoaded && !Warned.Contains(ModelName))
+	{
+		const FString Name = ModelName.ToString();
 		Model.Mesh = AnimalLoad<USkeletalMesh>(Name, Name);
 		for (int32 Part = 0; Part < 32; ++Part)
 		{
@@ -308,7 +480,7 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		static const TSet<FString> AnimalFixedRoles = {TEXT("Idle"), TEXT("Walk"), TEXT("Gallop"), TEXT("Eating"), TEXT("Death"),
 			TEXT("Attack"), TEXT("Shoot"), TEXT("AttackL"), TEXT("AttackStab"), TEXT("AttackBite"), TEXT("AttackSlam"), TEXT("Charge"),
 			TEXT("Burrow"), TEXT("Emerge"), TEXT("Hit")};
-		for (const FString& Role : ImportRoles.FindRef(OutArt.Model))
+		for (const FString& Role : ImportRoles.FindRef(ModelName))
 		{
 			if (AnimalFixedRoles.Contains(Role))
 			{
@@ -320,10 +492,10 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 				KeepAlive.Add(Clip);
 			}
 		}
-		Model.Sounds = MechSounds.FindRef(OutArt.Model);
-		Model.StrikeAt = ImportStrikeAt.FindRef(OutArt.Model);
-		Model.StrikeByTool = ImportStrikes.FindRef(OutArt.Model);
-		if (const TMap<FString, FString>* Paths = ImportAssets.Find(OutArt.Model))
+		Model.Sounds = MechSounds.FindRef(ModelName);
+		Model.StrikeAt = ImportStrikeAt.FindRef(ModelName);
+		Model.StrikeByTool = ImportStrikes.FindRef(ModelName);
+		if (const TMap<FString, FString>* Paths = ImportAssets.Find(ModelName))
 		{
 			// A pack already in Unreal's format: the art table names each asset by its path.
 			const auto Clip = [Paths](const TCHAR* Role) { return Paths->Contains(Role) ? AnimalLoadPath<UAnimSequence>((*Paths)[Role]) : nullptr; };
@@ -334,7 +506,7 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 			Model.Eat = Clip(TEXT("Eating"));
 			Model.Death = Clip(TEXT("Death"));
 			Model.Parts.Reset();
-			for (const FString& Path : ImportParts.FindRef(OutArt.Model))
+			for (const FString& Path : ImportParts.FindRef(ModelName))
 			{
 				if (USkeletalMesh* Piece = AnimalLoadPath<USkeletalMesh>(Path))
 				{
@@ -348,7 +520,7 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		if (!Model.Mesh || !Model.Idle)
 		{
 			UE_LOG(LogSimAnimals, Error, TEXT("Model %s is missing its mesh or idle clip: run the AnimalArt commandlet (assets/animal_art.json)"), *Name);
-			Warned.Add(OutArt.Model);
+			Warned.Add(ModelName);
 			return nullptr;
 		}
 		// A clip that is missing falls back on the idle.
@@ -356,24 +528,44 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		if (!Model.Eat) { Model.Eat = Model.Idle; }
 		Model.bHasDeath = Model.Death != nullptr;
 		if (!Model.Death) { Model.Death = Model.Idle; }
-		if (const FVector3f* Looks = ImportLooks.Find(OutArt.Model))
+		if (const FVector3f* Looks = ImportLooks.Find(ModelName))
 		{
 			Model.YawOffset = Looks->X;
 			Model.WalkClipSpeed = FMath::Max(Looks->Y, 10.0f);
 			Model.GallopClipSpeed = FMath::Max(Looks->Z, 10.0f);
 		}
-		if (const FSimMachineRig* Rig = Rigs.Find(OutArt.Model))
+		if (const FSimAnimalModel* Ride = ImportRides.Find(ModelName))
+		{
+			Model.bRideSeat = Ride->bRideSeat;
+			Model.RideBone = Ride->RideBone;
+			Model.RideSeatM = Ride->RideSeatM;
+			Model.RideFootM = Ride->RideFootM;
+			Model.RideHandM = Ride->RideHandM;
+			Model.TrotFrom = Ride->TrotFrom;
+			Model.TrotClipSpeed = Ride->TrotClipSpeed;
+			Model.GallopFrom = Ride->GallopFrom;
+			Model.MouthHead = Ride->MouthHead;
+			Model.MouthJaw = Ride->MouthJaw;
+			Model.MouthTurnDeg = Ride->MouthTurnDeg;
+			Model.MouthTipDeg = Ride->MouthTipDeg;
+			Model.MouthLipsM = Ride->MouthLipsM;
+		}
+		if (ImportTacks.Contains(ModelName))
+		{
+			LoadTack(Name, Model);
+		}
+		if (const FSimMachineRig* Rig = Rigs.Find(ModelName))
 		{
 			Model.Rig = *Rig;
 		}
 		Model.Extent = Model.Mesh->GetBounds().BoxExtent;
 		const float NativeLength = FMath::Max(Model.Extent.X, Model.Extent.Y) * 2.0f;
-		const float* WantedLength = LengthsCm.Find(OutArt.Model);
+		const float* WantedLength = LengthsCm.Find(ModelName);
 		Model.FitScale = WantedLength && NativeLength > 1.0f ? *WantedLength / NativeLength : 1.0f;
 		Model.WantedLengthCm = WantedLength ? *WantedLength : 0.0f;
-		Model.bFitFromPose = Model.WantedLengthCm > 0.0f && FitFromPose.Contains(OutArt.Model);
-		Model.SizeFix = SizeFixes.Contains(OutArt.Model) ? SizeFixes[OutArt.Model] : 1.0f;
-		Model.bRecentre = Model.bFitFromPose && Recentred.Contains(OutArt.Model);
+		Model.bFitFromPose = Model.WantedLengthCm > 0.0f && FitFromPose.Contains(ModelName);
+		Model.SizeFix = SizeFixes.Contains(ModelName) ? SizeFixes[ModelName] : 1.0f;
+		Model.bRecentre = Model.bFitFromPose && Recentred.Contains(ModelName);
 		Model.FitScale *= Model.SizeFix;
 		Model.bLoaded = true;
 		KeepAlive.Add(Model.Mesh);
@@ -472,7 +664,7 @@ void USimAnimalSubsystem::Tick(float DeltaTime)
 		if (!Existing || !IsValid(*Existing))
 		{
 			FSimAnimalArt Looks;
-			const FSimAnimalModel* Model = GetModelFor(FName(UTF8_TO_TCHAR(Defs->get(View.def).defName().c_str())), Looks);
+			const FSimAnimalModel* Model = GetModelForAnimal(FName(UTF8_TO_TCHAR(Defs->get(View.def).defName().c_str())), View, Looks);
 			if (!Model)
 			{
 				continue;  // the log says which model is missing
@@ -518,6 +710,7 @@ void USimAnimalSubsystem::AssignDetail(const FVector& CameraLocation)
 	{
 		ASimAnimalActor* Animal = Pair.Value;
 		const double Distance = FVector::DistSquared(Animal->GetActorLocation(), CameraLocation);
+		Animal->SetTackDistance(FMath::Sqrt(Distance));
 		if (Distance < Near)
 		{
 			Animal->SetDetail(ESimAnimalDetail::Near);

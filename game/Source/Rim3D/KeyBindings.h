@@ -58,12 +58,17 @@ enum class ERim3DAction : uint8
 	FlyUp,           // Z riding a drone: up (aircraft.md)
 	FlyDown,         // X riding a drone: down
 	Dismount,        // E riding a drone: get off (F still works too)
+	ToOrbit,         // U (held) flying the starship: up to orbit (starship.md)
 	ToggleRoofs,     // \ (sneed 2026-12-06): the overseer view shows roofs, ceilings and upper floors, or cuts them away (off at start)
 	ToggleResources, // U (sneed 2026-12-07): the overseer view outlines resources to grab, through trees and roofs (off at start)
 	PowersWindow,    // Caps Lock: resonance powers and machines (PowersPanelSubsystem)
 	UsePower,        // Left Alt: the chosen power, at the crosshair
 	NextPower,       // , (comma): choose the next power
 	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
+	TalentMove1,     // 1 to 4 on foot: the talent moves, one a tree (talents.md); the speed keys until one is learned
+	TalentMove2,
+	TalentMove3,
+	TalentMove4,
 	Count
 };
 

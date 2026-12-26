@@ -1,0 +1,50 @@
+{
+  "about": "Which bone of each source skeleton is which joint of the shared dog-and-cat skeleton (tools/animals/pet_prep.py). ? is the side. `joints`: joint to bone. `at`: a joint that sits at another bone's root. `place`: a joint between two others [from, to, share, extra move in hip heights]. `also`: bones (by the start of their name) whose skin goes to a joint. `split`: skin of one joint shared with the next, across the line between two joints [first, second, from, to, middle, softness].",
+  "feral": {
+    "file": "assets/raw/sketchfab/rim3d-animals-3/pets/labrador_glb.zip!Labrador/GLB/Labrador_AllAnimations.glb",
+    "credit": "movements only, from Realistic Labrador by FeralMotion, free on Fab, Fab Standard License (hand-animated in Blender; its AI-made body is not used)",
+    "stand": "Idle",
+    "walkM": {"Walk": 0.98, "Trot": 3.43, "Gallop": 4.14},
+    "joints": {"cog": "cog", "pelvis": "pelvis", "spine01": "spine01", "spine02": "spine02", "spine03": "spine03", "neck01": "neck01", "neck02": "neck02", "head": "head", "jaw": "jaw", "ear.?": "ear.?",
+      "tail01": "tail01", "tail02": "tail02", "tail03": "tail04", "tail04": "tail06", "tail05": "tail07",
+      "scapula.?": "scapula.?", "upperarm.?": "upperarm.?", "forearm.?": "forearm.?", "hand.?": "hand.?", "frontpaw.?": "frontpaw.?",
+      "thigh.?": "thigh.?", "shin.?": "shin.?", "foot.?": "foot.?", "hindpaw.?": "hindpaw.?"}
+  },
+  "shepherd": {
+    "file": "assets/raw/sketchfab/rim3d-animals-3/pets/Rim3D_pet_PoliceDog.glb",
+    "joints": {"pelvis": "DEF-spine.004", "spine01": "DEF-spine.005", "spine02": "DEF-spine.006", "spine03": "DEF-spine.008", "neck01": "DEF-spine.009", "neck02": "DEF-spine.010", "head": "DEF-spine.011", "jaw": "DEF-jaw", "ear.?": "DEF-ear.?",
+      "tail01": "DEF-spine.003", "tail02": "DEF-spine.002", "tail03": "DEF-spine.001", "tail04": "DEF-spine",
+      "scapula.?": "DEF-shoulder.?", "upperarm.?": "DEF-front_thigh.?", "forearm.?": "DEF-front_shin.?", "hand.?": "DEF-front_foot.?", "frontpaw.?": "DEF-front_toe.?",
+      "thigh.?": "DEF-thigh.?", "shin.?": "DEF-shin.?", "foot.?": "DEF-foot.?", "hindpaw.?": "DEF-toe.?"},
+    "at": {"tail01": "DEF-spine.004", "tail02": "DEF-spine.003", "tail03": "DEF-spine.002", "tail04": "DEF-spine.001"},
+    "eyes": {"bone": "DEF-eye.?"},
+    "place": {"tail05": ["tail03", "tail04", 1.6], "jaw": ["head", "jaw", 0.35]},
+    "also": {"DEF-spine.007": "spine02", "DEF-breast": "spine03", "DEF-pelvis": "pelvis", "DEF-ear.?": "ear.?", "DEF-jaw_": "jaw", "DEF-chin": "jaw", "DEF-tongue": "jaw", "DEF-teeth.B": "jaw", "DEF-lip.B": "jaw", "DEF-brow": "head", "DEF-cheek": "head", "DEF-forehead": "head", "DEF-temple": "head", "DEF-eye": "head", "DEF-lid": "head", "DEF-lip.T": "head", "DEF-nose": "head", "DEF-teeth.T": "head", "DEF-jaw.": "head"}
+  },
+  "shiba": {
+    "joints": {"pelvis": "pelvis_jnt", "spine01": "spine_1_jnt", "spine02": "spine_2_jnt", "spine03": "chest_jnt", "neck01": "neck_base_jnt", "neck02": "neck_mid_jnt", "head": "head_jnt", "jaw": "jaw_jnt", "ear.?": "?_ear_base_jnt",
+      "tail01": "tail_1_jnt", "tail02": "tail_2_jnt", "tail03": "tail_4_jnt", "tail04": "tail_5_jnt", "tail05": "tail_6_jnt",
+      "scapula.?": "?_clavicle_jnt", "upperarm.?": "?_shoulder_jnt", "forearm.?": "?_elbow_jnt", "hand.?": "?_wrist_jnt", "frontpaw.?": "?_hand_jnt",
+      "thigh.?": "?_hip_jnt", "shin.?": "?_knee_jnt", "foot.?": "?_ankle_jnt", "hindpaw.?": "?_foot_jnt"}
+  },
+  "labrador": {
+    "joints": {"pelvis": "Back", "spine01": "Torso", "spine02": "Torso2", "spine03": "Torso3", "neck01": "Neck1", "neck02": "Neck2", "head": "Neck3", "ear.?": "Ear1.?",
+      "tail01": "Tail1", "tail02": "Tail2", "tail03": "Tail3", "tail04": "Tail4", "tail05": "Tail5",
+      "scapula.?": "FrontShoulder.?", "upperarm.?": "FrontUpperLeg.?", "forearm.?": "FrontLowerLeg.?", "hand.?": "IKFrontLeg.?", "frontpaw.?": "FF.?",
+      "thigh.?": "BackLeg.?", "foot.?": "BackLowerLeg.?", "hindpaw.?": "FFB.?"},
+    "place": {"shin.?": ["thigh.?", "foot.?", 0.5, [0, -0.28, 0.03]], "jaw": ["head", "head", 0, [0, -0.06, -0.02]]},
+    "ignore": ["neutral_bone"],
+    "also": {"BackUpperLeg.?": "thigh.?", "Neck3.002": "jaw", "Neck3.001": "head", "IKBackLeg.?": "foot.?"},
+    "split": {"thigh.?": ["shin.?", "thigh.?", "foot.?", 0.5, 0.2]}
+  },
+  "tabby": {
+    "joints": {"pelvis": "pelvis", "spine02": "Bone.001", "spine03": "Bone.002", "neck01": "Bone.004",
+      "tail01": "tail1", "tail02": "tail2", "tail03": "tail3", "tail04": "tail4", "tail05": "tail5",
+      "upperarm.?": "paw1_?", "forearm.?": "paw2_?", "frontpaw.?": "paw3_?",
+      "thigh.?": "leg1_?", "shin.?": "leg2_?", "foot.?": "leg3_?", "hindpaw.?": "feet_?"},
+    "eyes": {"material": "eyes"},
+    "place": {"spine01": ["pelvis", "spine02", 0.1], "neck02": ["neck01", "neck01", 0, [0, -0.1, 0.12]], "head": ["neck01", "neck01", 0, [0, -0.2, 0.24]],
+      "scapula.?": ["spine03", "upperarm.?", 0.5], "hand.?": ["forearm.?", "frontpaw.?", 0.8]},
+    "split": {"neck01": ["head", "neck01", "head", 0.75, 0.4]}
+  }
+}

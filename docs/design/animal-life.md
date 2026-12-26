@@ -1,5 +1,7 @@
 # Animal life (animals on the map)
 
+Newer: strolling, drinking, resting, alertness, stalking and looks are in [animal-ways.md](animal-ways.md), which wins.
+
 Code: `ColonySim/Animals.h`, `Private/Animals.cpp`. Tests: `Tests/AnimalTests.cpp`, the ctest
 `simrun_animals`. Rules: `data/defs/Rules/AnimalRules.json` (all ours). Stage 2 task N1. The animal
 data is [animals.md](animals.md) (D5); hunting and butchering are [hunting.md](hunting.md) (N2); taming, breeding and fighting are N3 to N5.
@@ -122,7 +124,7 @@ Size is the table's scale times 0.5 / 0.75 / 1 for baby / juvenile / adult.
 
 Realistic models (Z2, 2026-11-16): the table's `imports` list rigged Sketchfab models (Animal Animator,
 CC BY, real size, so no `lengthM`) that the AnimalArt commandlet imports from `assets/raw/sketchfab` on the
-PC (`-run=AnimalArt -Models=Chimpanzee,SphynxCat,Hyena,AkhalTeke`): it renames the clips named in `clips`
+PC (`-run=AnimalArt -Models=Chimpanzee,Hyena,AkhalTeke`): it renames the clips named in `clips`
 to `<model>AnimalArmature_<role>`, and since these files keep body, eyes, teeth, tongue and fur cards as
 separate skinned meshes, the body is `<model>` and the rest `<model>_Part<N>`, drawn by extra components
 that follow the body's pose. `yaw`, `walkCm` and `gallopCm` set the facing and clip speeds per model. A

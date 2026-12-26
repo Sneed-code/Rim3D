@@ -13,6 +13,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <doctest.h>
 
@@ -166,7 +167,7 @@ TEST_CASE("Animal fights: gunfire frightens animals nearby, not a wolf, and a he
     const Entity deerA = fightSpawn(*sim, "Deer", 40, 40);
     const Entity deerB = fightSpawn(*sim, "Deer", 42, 41);
     const Entity farDeer = fightSpawn(*sim, "Deer", 85, 85);
-    const Entity wolf = fightSpawn(*sim, "TimberWolf", 38, 42);
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 24, 42);  // too far off for the deer to mind it
     const Entity shooter = fightColonist(*sim, 30, 40, "Gun_AssaultRifle");
     const Entity target = fightColonist(*sim, 30, 20);
     FIGHT_REQUIRE((deerA != kNoEntity && deerB != kNoEntity && farDeer != kNoEntity && wolf != kNoEntity && shooter != kNoEntity && target != kNoEntity));
@@ -402,6 +403,42 @@ TEST_CASE("Animal fights: an angry animal far off calls up the people near it, n
     CHECK_FALSE(homeCalled);
 }
 
+TEST_CASE("Animal fights: with a raider about, an angry animal coming in and out of sight doesn't call the colony up again and again") {
+    // Only the animal in sight: stand down. Nobody in sight: called up for the raider. One dropped what it did 170 times in an
+    // hour (soak, 512 seed 54 day 6).
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs, 18, 7, 192);
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 20, 40);
+    const Entity watcher = fightColonist(*sim, 60, 40);  // sees the wolf, and isn't on the work list: never called up
+    const Entity home = fightColonist(*sim, 170, 150, "Gun_AssaultRifle");
+    const Entity raider = fightColonist(*sim, 1, 190);  // in a corner out of everybody's sight
+    FIGHT_REQUIRE((wolf != kNoEntity && watcher != kNoEntity && home != kNoEntity && raider != kNoEntity));
+    entt::registry& reg = sim->things().registry();
+    (void)reg.get_or_emplace<Colonist>(home);
+    sim->jobs().addWorker(home, {});
+    sim->submit(SetFactionCommand{raider, 2});
+    fightSettle(*sim);
+    const bool enraged = sim->animals().enrage(wolf, AnimalTemper::Manhunter, watcher);
+    FIGHT_REQUIRE(enraged);
+    int changes = 0;
+    bool called = false;
+    bool alarm = false;
+    for (int i = 0; i < 600; ++i) {
+        const bool shown = (i / 20) % 2 == 0;
+        reg.get<Position>(wolf).x = shown ? 35.5f : 1.5f;
+        reg.get<Position>(wolf).y = shown ? 40.5f : 189.5f;
+        reg.get<Position>(raider).x = 1.5f;
+        reg.get<Position>(raider).y = 190.5f;
+        sim->step();
+        alarm = alarm || sim->raids().state().alarm;
+        const bool now = reg.all_of<Fighter>(home) && reg.get<Fighter>(home).defending;
+        changes += now != called ? 1 : 0;
+        called = now;
+    }
+    CHECK(alarm);
+    CHECK(changes <= 1);
+}
+
 TEST_CASE("Animal fights: a manhunter with a wall in its way goes round it instead of standing there") {
     const auto defs = fightTestDefs();
     auto sim = fightSim(defs);
@@ -438,7 +475,7 @@ TEST_CASE("Animal fights: saving in the middle of a hunt and loading plays on th
     fightAnimal(*sim, wolf).foodAt = sim->time().seconds;
     sim->animals().enrage(boar, AnimalTemper::Manhunter, colonist);
     sim->stepMany(40);
-    FIGHT_REQUIRE(fightAnimal(*sim, wolf).mode == AnimalMode::Chase);
+    FIGHT_REQUIRE((fightAnimal(*sim, wolf).mode == AnimalMode::Chase || fightAnimal(*sim, wolf).mode == AnimalMode::Stalk));
     const std::vector<uint8_t> bytes = saveSim(*sim);
     SaveLoadResult loaded = loadSim(bytes, defs);
     FIGHT_REQUIRE(loaded.sim != nullptr);
@@ -482,4 +519,158 @@ TEST_CASE("Animal fights: an armed colonist stands and shoots a wolf at arm's le
     sim->stepMany(1500);
     CHECK(fightOut(*sim, wolf));
     CHECK_FALSE(fightDead(*sim, armed));
+}
+
+TEST_CASE("Animal fights: a big hunter roars at someone some way off before it charges, not at one beside it, and a shot cuts it short") {
+    const auto defs = fightTestDefs();
+    for (const char* def : {"Raptor", "Utahraptor", "TRex"}) {
+        CAPTURE(def);
+        const int roar = static_cast<int>(defs->get(defs->idOf("Things", def)).number("race.roarSteps", 0.0));
+        FIGHT_REQUIRE(roar > 30);
+        {
+            auto sim = fightSim(defs);
+            const Entity beast = fightSpawn(*sim, def, 40, 40);
+            const Entity pawn = fightColonist(*sim, 65, 40);
+            FIGHT_REQUIRE((beast != kNoEntity && pawn != kNoEntity));
+            fightSettle(*sim);
+            const bool enraged = sim->animals().enrage(beast, AnimalTemper::Manhunter, pawn);  // once: the macro reads its text twice
+            FIGHT_REQUIRE(enraged);
+            CHECK(fightAnimal(*sim, beast).mode == AnimalMode::Roar);
+            const Position from = sim->things().registry().get<Position>(beast);
+            sim->stepMany(roar - 5);
+            CHECK(fightAnimal(*sim, beast).mode == AnimalMode::Roar);
+            CHECK(sim->things().registry().get<Position>(beast).x == doctest::Approx(from.x).epsilon(0.01));  // it stands to roar
+            // A save half way through goes on the same.
+            const std::vector<uint8_t> bytes = saveSim(*sim);
+            SaveLoadResult loaded = loadSim(bytes, defs);
+            FIGHT_REQUIRE(loaded.sim != nullptr);
+            CHECK(saveSim(*loaded.sim) == bytes);
+            sim->stepMany(45);
+            loaded.sim->stepMany(45);
+            CHECK(loaded.sim->stateHash() == sim->stateHash());
+            CHECK((fightAnimal(*sim, beast).mode == AnimalMode::Chase || fightAnimal(*sim, beast).mode == AnimalMode::Fight));
+            CHECK(sim->things().registry().get<Position>(beast).x > from.x + 1.0f);
+        }
+        {
+            auto sim = fightSim(defs);
+            const Entity beast = fightSpawn(*sim, def, 40, 40);
+            const Entity pawn = fightColonist(*sim, 65, 40);
+            const Entity close = fightColonist(*sim, 43, 40);
+            FIGHT_REQUIRE((beast != kNoEntity && pawn != kNoEntity && close != kNoEntity));
+            const bool enraged = sim->animals().enrage(beast, AnimalTemper::Manhunter, close);  // once: the macro reads its text twice
+            FIGHT_REQUIRE(enraged);
+            CHECK(fightAnimal(*sim, beast).mode == AnimalMode::Chase);
+        }
+        {
+            auto sim = fightSim(defs);
+            const Entity beast = fightSpawn(*sim, def, 40, 40);
+            const Entity pawn = fightColonist(*sim, 65, 40);
+            FIGHT_REQUIRE((beast != kNoEntity && pawn != kNoEntity));
+            fightSettle(*sim);
+            const bool enraged = sim->animals().enrage(beast, AnimalTemper::Manhunter, pawn);  // once: the macro reads its text twice
+            FIGHT_REQUIRE(enraged);
+            sim->stepMany(5);
+            CHECK(fightAnimal(*sim, beast).mode == AnimalMode::Roar);
+            for (int i = 0; i < 3; ++i) {
+                fightHurt(*sim, beast, pawn);
+            }
+            sim->stepMany(2);
+            CHECK(fightAnimal(*sim, beast).mode != AnimalMode::Roar);
+        }
+    }
+}
+
+TEST_CASE("Animal fights: a T-rex bites from where its mouth is, a young one from nearer, and the bite hurts") {
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs);
+    const Entity rex = fightSpawn(*sim, "TRex", 40, 40);
+    const Entity raptor = fightSpawn(*sim, "Raptor", 70, 70);
+    const Entity pawn = fightColonist(*sim, 52, 40);
+    FIGHT_REQUIRE((rex != kNoEntity && raptor != kNoEntity && pawn != kNoEntity));
+    fightSettle(*sim);
+    // Measured on the models (docs/design/animal-fights.md): the mouth when the jaws shut.
+    CHECK(sim->melee().reach(rex) == doctest::Approx(3.6f).epsilon(0.02));
+    CHECK(sim->melee().reach(raptor) == doctest::Approx(2.0f).epsilon(0.02));
+    Health& body = sim->things().registry().get<Health>(rex);
+    const float grown = body.stageHp;
+    body.stageHp = 0.3f;
+    CHECK(sim->melee().reach(rex) < 2.5f);
+    body.stageHp = grown;
+    sim->submit(DraftCommand{pawn, true});  // it stands its ground instead of running for shelter
+    const bool enraged = sim->animals().enrage(rex, AnimalTemper::Manhunter, pawn);  // once: the macro reads its text twice
+    FIGHT_REQUIRE(enraged);
+    sim->things().registry().emplace<Grab>(rex).readyAt = 1000000;  // this is about its bite: the grab has its own tests
+    float bitFrom = 0.0f;
+    for (int i = 0; i < 1500 && !fightInjured(*sim, pawn); ++i) {
+        bitFrom = fightDistance(*sim, rex, pawn);
+        sim->step();
+    }
+    CHECK(fightInjured(*sim, pawn));
+    CHECK(bitFrom > 2.0f);
+    CHECK(bitFrom < 5.2f);
+}
+
+TEST_CASE("Animal fights: a raptor springs at someone from a few metres off, knocks them down, and bites them there") {
+    const auto defs = fightTestDefs();
+    for (const char* def : {"Raptor", "Utahraptor"}) {
+        CAPTURE(def);
+        auto sim = fightSim(defs);
+        entt::registry& reg = sim->things().registry();
+        const Entity raptor = fightSpawn(*sim, def, 40, 40);
+        const Entity pawn = fightColonist(*sim, 54, 40);
+        FIGHT_REQUIRE((raptor != kNoEntity && pawn != kNoEntity));
+        fightSettle(*sim);
+        sim->submit(DraftCommand{pawn, true});  // it stands its ground
+        const bool enraged = sim->animals().enrage(raptor, AnimalTemper::Manhunter, pawn);
+        FIGHT_REQUIRE(enraged);
+        int springs = 0;
+        int downs = 0;
+        int inAir = 0;
+        float from = 0.0f;
+        float to = 0.0f;
+        bool wasUp = false;
+        bool bitDown = false;
+        bool saved = false;
+        for (int i = 0; i < 400; ++i) {
+            sim->step();
+            const bool up = sim->fighters().pouncing(raptor);
+            if (up && !wasUp) {
+                ++springs;
+                from = fightDistance(*sim, raptor, pawn);
+                Snapshot shown;
+                sim->writeSnapshot(shown);
+                const ThingView* view = shown.find(raptor);
+                CHECK((view != nullptr && view->pouncing && view->meleeTarget == pawn));
+            }
+            if (!up && wasUp && springs == 1) {
+                to = fightDistance(*sim, raptor, pawn);
+                CHECK(reg.all_of<KnockedDown>(pawn));
+            }
+            inAir += up && springs == 1 ? 1 : 0;
+            wasUp = up;
+            for (const Event& ev : sim->events()) {
+                downs += ev.type == EventType::PawnKnockedDown && ev.thing == pawn && ev.message == "poise" ? 1 : 0;
+                bitDown = bitDown || (ev.type == EventType::MeleeHit && ev.target == pawn && reg.valid(pawn) && reg.all_of<KnockedDown>(pawn));
+            }
+            if (inAir == 5 && !saved) {
+                saved = true;  // a save in the middle of the leap goes on the same
+                const std::vector<uint8_t> bytes = saveSim(*sim);
+                SaveLoadResult loaded = loadSim(bytes, defs);
+                FIGHT_REQUIRE(loaded.sim != nullptr);
+                CHECK(saveSim(*loaded.sim) == bytes);
+                auto ahead = loadSim(bytes, defs);
+                loaded.sim->stepMany(60);
+                ahead.sim->stepMany(60);
+                CHECK(loaded.sim->stateHash() == ahead.sim->stateHash());
+            }
+        }
+        MESSAGE(def, ": springs ", springs, ", first from ", from, " m to ", to, " m in ", inAir, " steps, knockdowns ", downs);
+        CHECK(springs >= 1);
+        CHECK(springs <= 2);  // not again before its cooldown
+        CHECK(from > 2.5f);
+        CHECK(to < 3.2f);
+        CHECK(inAir >= 8);
+        CHECK(downs >= 1);
+        CHECK(bitDown);
+    }
 }

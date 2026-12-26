@@ -6,6 +6,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/TerrainRules.h"
 #include "ColonySim/Regions.h"
 
 #include <algorithm>
@@ -122,11 +123,28 @@ constexpr int kFallStreamCells = 14;       // the stream over the rock above the
 // The clear middle's radius on a map (smaller maps keep a smaller middle clear, so they still have room for a range).
 float mapGenMountainClear(int width, int height) { return std::min(kMtnClearM, 0.35f * static_cast<float>(std::min(width, height))); }
 
+// Rock outlines are broken, never one long smooth curve: the point a field is read at wanders by up to about 20 m, so
+// a range's foot has bays, spurs and the odd outlier (docs/design/natural-cliffs.md).
+constexpr float kOutlineM = 34.0f;      // the broad wander, side to side, metres
+constexpr float kOutlineFineM = 13.0f;  // the small one
+constexpr float kRockEdgeM = 17.0f;     // a hilltop's rock starts this much higher or lower along its rim
+
+float mapGenOutline(uint64_t seed, float fx, float fy, uint64_t octave) {
+    return kOutlineM * (mapGenValueNoise(seed, fx, fy, 52.0f, octave) - 0.5f) +
+           kOutlineFineM * (mapGenValueNoise(seed, fx, fy, 17.0f, octave + 1) - 0.5f);
+}
+
+float mapGenRockEdge(uint64_t seed, float fx, float fy) {
+    return kRockEdgeM * (0.65f * mapGenValueNoise(seed, fx, fy, 40.0f, 110) + 0.35f * mapGenValueNoise(seed, fx, fy, 14.0f, 111) - 0.5f);
+}
+
 float mapGenMountainField(uint64_t seed, float angle, float fx, float fy, float edgeIn, float fromMiddle, float clearM) {
     const float c = std::cos(angle);
     const float s = std::sin(angle);
-    const float u = fx * c + fy * s;
-    const float v = (-fx * s + fy * c) * 2.6f;  // stretched across: ranges run long along u
+    const float wx = fx + mapGenOutline(seed, fx, fy, 112);
+    const float wy = fy + mapGenOutline(seed, fx, fy, 114);
+    const float u = wx * c + wy * s;
+    const float v = (-wx * s + wy * c) * 2.6f;  // stretched across: ranges run long along u
     const float ridge = 1.0f - std::fabs(2.0f * mapGenValueNoise(seed, u, v, 420.0f, 90) - 1.0f);
     const float ridge2 = 1.0f - std::fabs(2.0f * mapGenValueNoise(seed, u, v, 190.0f, 91) - 1.0f);
     const float cluster = mapGenValueNoise(seed, fx, fy, 700.0f, 92);
@@ -147,6 +165,30 @@ float mapGenMountainPeak(uint64_t seed, float fx, float fy, float depth) {
     return kMountainTopM * (0.15f + 0.85f * mapGenSmooth(depth)) * (0.65f + 0.35f * detail);
 }
 
+// Mountains aren't domes: sharp crests run down from the top with gullies between them (ridged noise), 0 in a gully to
+// 1 on a crest.
+float mapGenCrest(uint64_t seed, float fx, float fy) {
+    const float wx = fx + mapGenOutline(seed, fx, fy, 116);
+    const float wy = fy + mapGenOutline(seed, fx, fy, 118);
+    const float broad = 1.0f - std::fabs(2.0f * mapGenValueNoise(seed, wx, wy, 62.0f, 120) - 1.0f);
+    const float fine = 1.0f - std::fabs(2.0f * mapGenValueNoise(seed, wx, wy, 23.0f, 121) - 1.0f);
+    return 0.7f * broad * broad + 0.3f * fine * broad;
+}
+
+// Beds of hard and soft rock: hard ones stand as cliff bands, soft ones weather back to ledges between. Turns a height
+// over the foot into the stepped one; the beds dip and thin along the range, and fade out in places.
+float mapGenBeds(uint64_t seed, float fx, float fy, float h) {
+    const float thick = 9.0f + 6.0f * mapGenValueNoise(seed, fx, fy, 260.0f, 122);
+    const float dip = 16.0f * mapGenValueNoise(seed, fx, fy, 95.0f, 123) + 2.5f * mapGenValueNoise(seed, fx, fy, 14.0f, 124);
+    const float strength = mapGenSmooth(mapGenClamp01(1.8f * mapGenValueNoise(seed, fx, fy, 75.0f, 125) - 0.25f));
+    const float at = (h + dip) / thick;
+    const float bed = std::floor(at);
+    const float t = at - bed;
+    constexpr float kLedge = 0.62f;  // of a bed's height on the old slope: the ledge, gently rising
+    const float step = t < kLedge ? 0.22f * t / kLedge : 0.22f + 0.78f * mapGenSmooth((t - kLedge) / (1.0f - kLedge));
+    return std::max(0.0f, std::lerp(h, (bed + step) * thick - dip, strength * mapGenClamp01(h / 8.0f)));
+}
+
 // The slope factor (0.7..1.4) and the cliff share (0..1) of a range's foot here.
 float mapGenMountainSlope(uint64_t seed, float fx, float fy) { return kMtnSlope * (0.7f + 0.7f * mapGenValueNoise(seed, fx, fy, 90.0f, 97)); }
 float mapGenCliff(uint64_t seed, float fx, float fy) {
@@ -160,6 +202,13 @@ float mapMountainShare(int hilliness) {
     return kShares[std::clamp(hilliness, 0, 4)];
 }
 
+void Map::noteTerrain(CellPos c) {
+    if (terrainBlocks_.empty()) {
+        terrainBlocks_.resize(static_cast<size_t>(chunksX_ * chunksY_));
+    }
+    terrainBlocks_[static_cast<size_t>((c.y / kUpperChunk) * chunksX_ + c.x / kUpperChunk)] = ++terrainRevision_;
+}
+
 void Map::setRockHeight(CellPos c, float metres) {
     if (c.level != 0 || !inBounds(c)) {
         return;
@@ -168,6 +217,7 @@ void Map::setRockHeight(CellPos c, float metres) {
         rockHeight_.assign(static_cast<size_t>(width_) * static_cast<size_t>(height_), kRockBlockM);
     }
     rockHeight_[static_cast<size_t>(index(c))] = std::max(kRockBlockM, metres);
+    noteTerrain(c);
     ++rockChanges_;
 }
 
@@ -192,8 +242,12 @@ Map::Map(const MapSettings& settings)
       // Maps under 400 m have no room for a range and a colony (they still see the distant ranges past the edge).
       mountains_(std::min(settings.width, settings.height) >= kMountainMapMin ? settings.mountains : 0.0f) {
     solids_->resize(width_, height_);
+    if (!settings.flat && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
+        coast_ = mapCoastFor(settings.terrainRules->coastShape, settings.coastDeg, settings.coastShare, settings.terrainRules->coastKeepMiddleM,
+                             width_, height_, seed_, settings.coastReefs, settings.terrainRules->coastCoolShelfShare);
+    }
     if (!settings.flat) {
-        generate();
+        generate(settings.terrainRules, settings.worldRiver);
     }
 }
 
@@ -320,6 +374,7 @@ void Map::setDeck(CellPos c) {
     }
     const bool had = !std::isnan(deck_[i]);
     deck_[i] = top + kDeckLiftM;
+    noteTerrain(c);
     if (!had) {
         ++deckCount_;
         noteWalkable(c);
@@ -333,6 +388,7 @@ void Map::clearDeck(CellPos c) {
     }
     const size_t i = static_cast<size_t>(index(c));
     deck_[i] = std::nanf("");
+    noteTerrain(c);
     --deckCount_;
     deckLost_.push_back(static_cast<uint32_t>(i));
     noteWalkable(c);
@@ -407,6 +463,7 @@ void Map::setLevelCorner(int corner, float metres) {
         levelMoved_.assign(groundHeight_.size(), 0);
     }
     groundHeight_[i] = metres;
+    noteTerrain(cellAt(static_cast<int>(i)));
     levelMoved_[i] = 1;
     levelLog_.push_back(static_cast<uint32_t>(corner));
     // A corner is shared by the four cells round it; cover and sight look at all of them.
@@ -1050,11 +1107,24 @@ void Map::setFence(CellPos c, int kind) {
     }
 }
 
+void Map::setStandingSolid(CellPos c, float radius) {
+    if (c.level != 0 || !inBounds(c) || radius <= 0.0f) {
+        return;
+    }
+    standing_[index(c)] = static_cast<uint8_t>(std::clamp(std::lround(radius * 100.0f), 1L, 255L));
+    setTrunk(c, 0.0f);
+}
+
 bool Map::setTrunk(CellPos c, float radius) {
     if (c.level != 0 || !inBounds(c)) {
         return false;
     }
-    const uint8_t cm = radius > 0.0f ? static_cast<uint8_t>(std::clamp(std::lround(radius * 100.0f), 1L, 255L)) : uint8_t{0};
+    uint8_t cm = radius > 0.0f ? static_cast<uint8_t>(std::clamp(std::lround(radius * 100.0f), 1L, 255L)) : uint8_t{0};
+    if (!standing_.empty()) {
+        if (const auto it = standing_.find(index(c)); it != standing_.end()) {
+            cm = std::max(cm, it->second);
+        }
+    }
     if (trunk_.empty()) {
         if (cm == 0) {
             return false;
@@ -1101,6 +1171,7 @@ void Map::setGroundHeight(CellPos c, float metres) {
         return;
     }
     groundHeight_[static_cast<size_t>(index(c))] = metres;
+    noteTerrain(c);
     cover_->markDirty(c);
     // A height is a corner shared by the four cells round it.
     noteFlood(c);
@@ -1121,6 +1192,7 @@ void Map::setTerrain(CellPos c, Terrain terrain) {
     const uint8_t obstacleBefore = obstacleDm(c);
     const bool wasRock = terrain_[i] == Terrain::Rock;
     terrain_[i] = terrain;
+    noteTerrain(c);
     noteFlood(c);
     if (wasRock && terrain != Terrain::Rock && roof_[i] == Roof::Thick) {
         hollow_.push_back(static_cast<int>(i));  // mined out under the mountain's roof
@@ -1145,6 +1217,7 @@ void Map::setThickRoof(CellPos c, bool thick) {
     if ((roof_[i] == Roof::Thick) == thick) {
         return;
     }
+    noteTerrain(c);
     roof_[i] = thick ? Roof::Thick : Roof::None;
     ++rockChanges_;
     if (terrain_[i] != Terrain::Rock) {
@@ -1276,7 +1349,7 @@ float mapGenThreshold(const std::vector<float>& field, int width, int height, fl
 
 }  // namespace
 
-void Map::generateFlatLand() {
+std::vector<float> Map::generateFlatLand() {
     const size_t cells = static_cast<size_t>(width_) * static_cast<size_t>(height_);
     const float midX = static_cast<float>(width_) * 0.5f;
     const float midY = static_cast<float>(height_) * 0.5f;
@@ -1356,7 +1429,8 @@ void Map::generateFlatLand() {
             terrain_[i] = Terrain::ShallowWater;
         } else if (ground < waterTable_ + kBeachAboveWaterM) {
             terrain_[i] = Terrain::Sand;
-        } else if (rise[i] > rockAt || (!mtn.empty() && mtn[i] > mtnAt)) {
+        } else if ((rise[i] > 0.0f && rise[i] + mapGenRockEdge(seed_, static_cast<float>(i % static_cast<size_t>(width_)),
+                                                              static_cast<float>(i / static_cast<size_t>(width_))) > rockAt) || (!mtn.empty() && mtn[i] > mtnAt)) {
             terrain_[i] = Terrain::Rock;
             roof_[i] = Roof::Thick;
         } else {
@@ -1371,6 +1445,7 @@ void Map::generateFlatLand() {
             }
         }
     }
+    return rise;
 }
 
 // The ranges' rock rises (docs/design/mountains.md): each rock cell of a range stands as high as its slope from the
@@ -1441,7 +1516,8 @@ void Map::raiseMountains() {
             const float rise = cliff * kCliffM + mapGenMountainSlope(seed_, fx, fy) * in;
             // Rough rock: the surface wanders a little, more the higher it stands.
             const float rough = 0.7f * mapGenValueNoise(seed_, fx, fy, 23.0f, 87) + 0.3f * mapGenValueNoise(seed_, fx, fy, 8.0f, 88) - 0.5f;
-            const float h = std::max(0.0f, std::min(peak, rise));
+            const float crest = 0.5f + 0.75f * mapGenCrest(seed_, fx, fy);
+            const float h = std::max(0.0f, std::min(peak * crest, cliff * kCliffM + (rise - cliff * kCliffM) * std::lerp(1.0f, crest, 0.7f)));
             rockHeight_[i] = kRockBlockM + std::max(0.0f, h + rough * 0.25f * std::min(h, 40.0f));
         }
     }
@@ -1470,6 +1546,20 @@ void Map::raiseMountains() {
                 }
                 rockHeight_[i] = std::max(kRockBlockM, sum / static_cast<float>(n) - groundHeight_[i]);
             }
+        }
+    }
+    // The rock's beds step the slopes into cliff bands and ledges. Fading out at the map's edge, where the land beyond
+    // is drawn from the plain field.
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
+            const size_t i = static_cast<size_t>(y * width_ + x);
+            if (terrain_[i] != Terrain::Rock || mountainDepth_[i] < 0.0f || dist[i] < 1.5f) {
+                continue;
+            }
+            const float over = rockHeight_[i] - kRockBlockM;
+            const float edgeIn = static_cast<float>(std::min({x, y, width_ - 1 - x, height_ - 1 - y}));
+            const float stepped = mapGenBeds(seed_, static_cast<float>(x), static_cast<float>(y), over);
+            rockHeight_[i] = kRockBlockM + std::lerp(over, stepped, mapGenClamp01(edgeIn / 24.0f));
         }
     }
 }
@@ -1781,6 +1871,7 @@ MapGenField Map::genField() const {
     }
     f.width_ = static_cast<float>(width_);
     f.height_ = static_cast<float>(height_);
+    f.coast_ = coast_;
     f.valid_ = true;
     return f;
 }
@@ -1819,12 +1910,13 @@ MapGenLand MapGenField::at(double x, double y) const {
         ground += (kLakeBedM - ground) * mapGenSmooth(down);
     }
     out.ground = ground;
-    out.rock = mapGenSmooth(mapGenClamp01((out.rise - gRockAt + 2.0f) / 4.0f));
+    const float rocky = out.rise > 0.0f ? out.rise + mapGenRockEdge(seed_, fx, fy) : out.rise;
+    out.rock = mapGenSmooth(mapGenClamp01((rocky - gRockAt + 2.0f) / 4.0f));
     const float deepBelowM = kDeepBelow * kMapGenMaxHeight;
     out.terrain = ground < deepBelowM                                ? Terrain::Water
                   : ground < out.waterTable                         ? Terrain::ShallowWater
                   : ground < out.waterTable + kBeachAboveWaterM     ? Terrain::Sand
-                  : out.rise > gRockAt                               ? Terrain::Rock
+                  : rocky > gRockAt                                  ? Terrain::Rock
                                                                      : Terrain::Soil;
     if (mountains_ > 0.0f && ground >= out.waterTable + kBeachAboveWaterM) {
         // A range: as on the map, but with no distance field out here its foot is judged from how far over the
@@ -1845,18 +1937,44 @@ MapGenLand MapGenField::at(double x, double y) const {
             }
         }
     }
+    // The sea coast goes on past the edge, as on the map: everything but range rock takes the coast's ground.
+    if (coast_.on && out.mountainM <= 0.0f) {
+        const MapCoast::Here h = coast_.at(fx, fy);
+        if (h.zone != CoastZone::Inland) {
+            const float shaped = coast_.ground(h, out.ground);
+            out.ground = out.ground < out.waterTable && h.s < 0.0f ? std::min(shaped, out.ground) : shaped;  // lakes keep their beds
+            if (h.s > 0.0f) {
+                out.rise = 0.0f;
+                out.rock = 0.0f;
+            }
+            out.terrain = out.ground < deepBelowM                          ? Terrain::Water
+                          : out.ground < out.waterTable                     ? Terrain::ShallowWater
+                          : h.rocky && h.s < 0.0f && h.s >= -h.beachW       ? Terrain::RoughStone
+                          : out.ground < out.waterTable + kBeachAboveWaterM ? Terrain::Sand
+                                                                            : Terrain::Soil;
+        }
+    }
     return out;
 }
 
-void Map::generate() {
+void Map::generate(const TerrainRules* rules, const MapWorldRiver& river) {
     const bool world = std::min(width_, height_) >= kMapGenWorldMin;
     waterTable_ = kWaterBelow * kMapGenMaxHeight;  // every water cell lies below it (docs/design/water.md)
     if (world) {
         worldGenerated_ = true;
-        generateFlatLand();
-        carveRivers();
+        const auto rise = generateFlatLand();
+        if (river.on) {
+            carveWorldRiver(river);
+        } else {
+            carveRivers();
+        }
         raiseMountains();
         addWaterfalls();
+        if (rules) {
+            shapeTerrain(*rules, rise);
+        }
+        coast_.waterTable = waterTable_;
+        shapeCoast();
         mountainDepth_.clear();
         mountainDepth_.shrink_to_fit();
         addWetlands();
@@ -1985,6 +2103,233 @@ void Map::carveRivers() {
                         roof_[i] = Roof::None;
                     }
                 }
+            }
+        }
+    }
+}
+
+// The world map's river on this map: in over the sides it comes from, out over the side it leaves by, at the places the
+// neighbouring tiles' maps have it too; a tributary joins the main stream inside the map, a spring starts there.
+void Map::carveWorldRiver(const MapWorldRiver& river) {
+    if (river.out < 0 || river.out > 7) {
+        return;
+    }
+    const float w = static_cast<float>(width_);
+    const float h = static_cast<float>(height_);
+    const float side = std::min(w, h);
+    // Half the width of a creek, river, large river, huge river on a full 1 km map; less on a small one.
+    static constexpr float kHalfWidth[5] = {0.0f, 2.4f, 6.0f, 13.0f, 24.0f};
+    const float scale = 0.4f + 0.6f * std::min(1.0f, side / 1000.0f);
+    const auto halfOf = [&](uint8_t size) { return kHalfWidth[std::min<size_t>(size, 4)] * scale; };
+    struct Point {
+        float x = 0.0f;
+        float y = 0.0f;
+    };
+    const auto edgePoint = [&](int dir) {
+        const float at = river.cross[static_cast<size_t>(dir)];
+        switch (dir) {  // 0 N, 1 NE, 2 E, 3 SE, 4 S, 5 SW, 6 W, 7 NW; a slanting side's river crosses north or south
+            case 2: return Point{w, at * h};
+            case 6: return Point{0.0f, at * h};
+            case 0: case 1: case 7: return Point{at * w, 0.0f};
+            default: return Point{at * w, h};
+        }
+    };
+    struct Stream {
+        Point a, c, b;  // a curve from a to b, pulled toward c
+        float from = 0.0f;  // half width at a and at b
+        float to = 0.0f;
+        bool spring = false;
+    };
+    std::vector<Stream> streams;
+    const Point out = edgePoint(river.out);
+    const Point middle{w * 0.5f, h * 0.5f};
+    const float outHalf = halfOf(river.size[static_cast<size_t>(river.out)]);
+    int trunk = -1;
+    for (int dir = 0; dir < 8; ++dir) {
+        if (dir != river.out && river.size[static_cast<size_t>(dir)] > 0 &&
+            (trunk < 0 || river.size[static_cast<size_t>(dir)] > river.size[static_cast<size_t>(trunk)])) {
+            trunk = dir;
+        }
+    }
+    Stream main;
+    main.b = out;
+    main.to = outHalf;
+    if (trunk >= 0) {
+        main.a = edgePoint(trunk);
+        main.from = std::min(outHalf, halfOf(river.size[static_cast<size_t>(trunk)]));
+    } else {
+        // A spring in the far part of the map.
+        main.a = Point{middle.x + (middle.x - out.x) * (0.45f + 0.2f * mapGenLattice(seed_, 1, 1, 120)),
+                       middle.y + (middle.y - out.y) * (0.45f + 0.2f * mapGenLattice(seed_, 1, 2, 120))};
+        main.a.x = std::clamp(main.a.x + (mapGenLattice(seed_, 1, 3, 120) - 0.5f) * 0.4f * w, 0.1f * w, 0.9f * w);
+        main.a.y = std::clamp(main.a.y + (mapGenLattice(seed_, 1, 4, 120) - 0.5f) * 0.4f * h, 0.1f * h, 0.9f * h);
+        main.from = 0.8f;
+        main.spring = true;
+    }
+    {
+        // Bowed well off the map's middle, where a colony lands.
+        const Point mid{(main.a.x + main.b.x) * 0.5f, (main.a.y + main.b.y) * 0.5f};
+        const float ox = mid.x - middle.x;
+        const float oy = mid.y - middle.y;
+        const float off = std::sqrt(ox * ox + oy * oy);
+        if (off < 0.2f * side) {
+            const float lx = main.b.x - main.a.x;
+            const float ly = main.b.y - main.a.y;
+            const float len = std::max(1.0f, std::sqrt(lx * lx + ly * ly));
+            float sign = (mapGenHash(seed_, 2, 2, 120) & 1) == 0 ? 1.0f : -1.0f;
+            if (off > 0.05f * side) {  // to the side it already lies on
+                sign = -ly * ox + lx * oy > 0.0f ? 1.0f : -1.0f;
+            }
+            const float pull = (0.42f + 0.12f * mapGenLattice(seed_, 2, 3, 120)) * side;
+            main.c = Point{middle.x - ly / len * sign * pull, middle.y + lx / len * sign * pull};
+        } else {
+            main.c = Point{mid.x - ox * 0.5f, mid.y - oy * 0.5f};
+        }
+    }
+    streams.push_back(main);
+    const auto curveAt = [](const Stream& s, float t) {
+        const float u = 1.0f - t;
+        return Point{u * u * s.a.x + 2.0f * u * t * s.c.x + t * t * s.b.x, u * u * s.a.y + 2.0f * u * t * s.c.y + t * t * s.b.y};
+    };
+    // The bends: a stream strays from its curve most in the middle and not at all where it meets a side or another stream.
+    const auto strayAt = [&](const Stream& s, size_t id, float t) {
+        const float len = std::max(1.0f, std::sqrt((s.b.x - s.a.x) * (s.b.x - s.a.x) + (s.b.y - s.a.y) * (s.b.y - s.a.y)));
+        const float free = std::min(1.0f, 5.0f * t * (1.0f - t));
+        const uint64_t salt = 130 + static_cast<uint64_t>(id) * 4;
+        return free * ((mapGenValueNoise(seed_, t * len, 0.0f, 170.0f, salt) - 0.5f) * 0.16f * side +
+                       (mapGenValueNoise(seed_, t * len, 0.0f, 55.0f, salt + 1) - 0.5f) * 34.0f * scale);
+    };
+    const auto place = [&](const Stream& s, size_t id, float t) {
+        Point p = curveAt(s, t);
+        const Point n = curveAt(s, std::min(1.0f, t + 0.01f));
+        const Point l = curveAt(s, std::max(0.0f, t - 0.01f));
+        const float dx = n.x - l.x;
+        const float dy = n.y - l.y;
+        const float len = std::max(1e-3f, std::sqrt(dx * dx + dy * dy));
+        const float stray = strayAt(s, id, t);
+        p.x += -dy / len * stray;
+        p.y += dx / len * stray;
+        return p;
+    };
+    float join = 0.42f;
+    for (int dir = 0; dir < 8; ++dir) {
+        if (dir == river.out || dir == trunk || river.size[static_cast<size_t>(dir)] == 0) {
+            continue;
+        }
+        Stream s;
+        s.a = edgePoint(dir);
+        s.b = place(main, 0, join);
+        const Point ahead = place(main, 0, std::min(1.0f, join + 0.12f));
+        // Comes in slanting downstream, as tributaries do.
+        s.c = Point{(s.a.x + s.b.x) * 0.5f - (ahead.x - s.b.x) * 0.8f, (s.a.y + s.b.y) * 0.5f - (ahead.y - s.b.y) * 0.8f};
+        s.from = halfOf(river.size[static_cast<size_t>(dir)]);
+        s.to = s.from;
+        streams.push_back(s);
+        join = std::min(0.75f, join + 0.13f);
+    }
+
+    // For every cell near a stream: how far it is past the water's edge, and the nearest stream's shape there.
+    struct Near {
+        float past = 1e9f;  // metres from the water's edge; under 0 in the water
+        float middle = 0.0f;
+        float deep = 0.0f;
+        float half = 0.0f;
+        float vx = 0.0f;
+        float vy = 0.0f;
+    };
+    std::vector<Near> near(static_cast<size_t>(width_) * static_cast<size_t>(height_));
+    for (size_t id = 0; id < streams.size(); ++id) {
+        const Stream& s = streams[id];
+        const float len = std::sqrt((s.c.x - s.a.x) * (s.c.x - s.a.x) + (s.c.y - s.a.y) * (s.c.y - s.a.y)) +
+                          std::sqrt((s.b.x - s.c.x) * (s.b.x - s.c.x) + (s.b.y - s.c.y) * (s.b.y - s.c.y));
+        const int steps = std::max(8, static_cast<int>(len / 5.0f));
+        const float fordAt = (0.2f + 0.15f * mapGenLattice(seed_, static_cast<int>(id), 5, 120)) * len;
+        const float fordAt2 = (0.68f + 0.15f * mapGenLattice(seed_, static_cast<int>(id), 6, 120)) * len;
+        const auto shape = [&](float t, float& half, float& deep) {
+            const float along = t * len;
+            const float vary = 0.8f + 0.4f * mapGenValueNoise(seed_, along, 0.0f, 90.0f, 133 + static_cast<uint64_t>(id) * 4);
+            // Full width at the sides, so it meets the neighbour's.
+            const float free = std::min(1.0f, 12.0f * t * (1.0f - t));
+            half = (s.from + (s.to - s.from) * t) * (1.0f + (vary - 1.0f) * free);
+            const float ford = std::min(mapGenClamp01((std::fabs(along - fordAt) - kRiverFordHalf) / kRiverFordFade),
+                                        mapGenClamp01((std::fabs(along - fordAt2) - kRiverFordHalf) / kRiverFordFade));
+            const float shelf = 1.8f + 0.12f * half;
+            deep = half < 3.2f ? 0.0f : (half - shelf) * ford;
+        };
+        Point a = place(s, id, 0.0f);
+        float halfA = 0.0f;
+        float deepA = 0.0f;
+        shape(0.0f, halfA, deepA);
+        for (int k = 1; k <= steps; ++k) {
+            const float t = static_cast<float>(k) / static_cast<float>(steps);
+            const Point b = place(s, id, t);
+            float halfB = 0.0f;
+            float deepB = 0.0f;
+            shape(t, halfB, deepB);
+            const float lx = b.x - a.x;
+            const float ly = b.y - a.y;
+            const float len2 = std::max(1e-3f, lx * lx + ly * ly);
+            const float segment = std::sqrt(len2);
+            const float reach = std::max(halfA, halfB) + kRiverBankMax;
+            const int x0 = std::max(0, static_cast<int>(std::floor(std::min(a.x, b.x) - reach)));
+            const int x1 = std::min(width_ - 1, static_cast<int>(std::ceil(std::max(a.x, b.x) + reach)));
+            const int y0 = std::max(0, static_cast<int>(std::floor(std::min(a.y, b.y) - reach)));
+            const int y1 = std::min(height_ - 1, static_cast<int>(std::ceil(std::max(a.y, b.y) + reach)));
+            for (int y = y0; y <= y1; ++y) {
+                for (int x = x0; x <= x1; ++x) {
+                    const float px = static_cast<float>(x) + 0.5f - a.x;
+                    const float py = static_cast<float>(y) + 0.5f - a.y;
+                    const float on = mapGenClamp01((px * lx + py * ly) / len2);
+                    const float ex = px - lx * on;
+                    const float ey = py - ly * on;
+                    const float d = std::sqrt(ex * ex + ey * ey);
+                    const float half = halfA + (halfB - halfA) * on;
+                    Near& n = near[static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x)];
+                    if (d - half < n.past) {
+                        n = Near{d - half, d, deepA + (deepB - deepA) * on, half, lx / segment, ly / segment};
+                    }
+                }
+            }
+            a = b;
+            halfA = halfB;
+            deepA = deepB;
+        }
+    }
+
+    if (flow_.empty()) {
+        flow_.assign(near.size() * 2, 0);
+    }
+    flowing_.assign(near.size(), 0);  // where a watermill can stand
+    const float bankFoot = waterTable_ + kRiverBankLift;  // dry banks stand above the water
+    for (size_t i = 0; i < near.size(); ++i) {
+        const Near& n = near[i];
+        if (n.past > kRiverBankMax) {
+            continue;
+        }
+        const float old = groundHeight_[i];
+        if (n.past <= 0.0f) {
+            const bool deep = n.middle < n.deep;
+            const float shelf = n.half > n.deep ? mapGenClamp01((n.middle - n.deep) / (n.half - n.deep)) : 1.0f;
+            const float shallowBed = kRiverShallowBed * kMapGenMaxHeight + (waterTable_ - kRiverEdgeDepth - kRiverShallowBed * kMapGenMaxHeight) * shelf;
+            groundHeight_[i] = std::min(old, deep ? kRiverDeepBed * kMapGenMaxHeight : shallowBed);
+            terrain_[i] = deep ? Terrain::Water : Terrain::ShallowWater;
+            flowing_[i] = 1;
+            roof_[i] = Roof::None;
+            const float across = n.middle / std::max(n.half, 0.5f);
+            const float speed = kRiverFlowMax * (kRiverFlowEdge + (1.0f - kRiverFlowEdge) * (1.0f - across * across));
+            flow_[i * 2] = static_cast<int16_t>(std::lround(n.vx * speed * 100.0f));
+            flow_[i * 2 + 1] = static_cast<int16_t>(std::lround(n.vy * speed * 100.0f));
+        } else {
+            // The bank widens where the ground stands high (a hill), so it never drops as a cliff.
+            const float bank = std::clamp((old - bankFoot) / kRiverBankSlope, kRiverBank, kRiverBankMax);
+            if (n.past > bank) {
+                continue;
+            }
+            const float t = 1.0f - mapGenSmooth(mapGenClamp01(n.past / bank));
+            groundHeight_[i] = old + (std::min(old, bankFoot) - old) * t;
+            if (terrain_[i] == Terrain::Rock && t > 0.2f) {
+                terrain_[i] = Terrain::Soil;  // the river cuts a valley through the mountain
+                roof_[i] = Roof::None;
             }
         }
     }

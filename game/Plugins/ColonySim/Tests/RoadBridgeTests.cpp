@@ -233,7 +233,7 @@ TEST_CASE("Roads: a world tile's roads come in from its sides and bridge the riv
     int tried = 0;
     int bridged = 0;
     for (int tile = 0; tile < world.tileCount() && tried < 3; ++tile) {
-        if (!world.canStartAt(tile) || world.tile(tile).road == RoadKind::None) {
+        if (!world.canStartAt(tile) || world.tile(tile).road == RoadKind::None || world.tile(tile).river == RiverSize::None) {
             continue;
         }
         ++tried;

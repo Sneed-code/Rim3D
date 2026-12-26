@@ -11,6 +11,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -85,6 +86,22 @@ Entity travelPlanStack(const Sim& sim, const char* def) {
         }
     }
     return best;
+}
+
+// An open cell without items that `pawn` can walk to, the nearest first (rock may stand in the middle of the map).
+CellPos travelPlanOpen(Sim& sim, Entity pawn) {
+    const CellPos from = cellOf(sim.things().registry().get<Position>(pawn));
+    for (int ring = 1; ring < 30; ++ring) {
+        for (int dy = -ring; dy <= ring; ++dy) {
+            for (int dx = -ring; dx <= ring; ++dx) {
+                const CellPos c{from.x + dx, from.y + dy, 0};
+                if (sim.map().inBounds(c) && sim.map().walkable(c) && sim.things().itemsAt(c).empty() && sim.regions().canReach(from, c)) {
+                    return c;
+                }
+            }
+        }
+    }
+    return from;
 }
 
 // The nearest settlement that trades (or plain land) a caravan can walk to.
@@ -212,7 +229,7 @@ TEST_CASE("Travel plan: a caravan that can't go says why, in the command's own w
     form.tile = tile;
     const Entity steel = sim.things().spawn("Steel", cellOf(sim.things().registry().get<Position>(pawns[0])), 75);
     const Entity more = sim.things().spawn("Steel", cellOf(sim.things().registry().get<Position>(pawns[1])), 75);
-    const Entity most = sim.things().spawn("Steel", CellPos{32, 32, 0}, 75);
+    const Entity most = sim.things().spawn("Steel", travelPlanOpen(sim, pawns[0]), 75);
     form.items = {steel, more, most};
     const TravelPlan heavy = planCaravan(sim, form);
     CHECK(heavy.massKg > heavy.capacityKg);
@@ -354,7 +371,7 @@ TEST_CASE("Travel plan: pods show weight, fuel and time, and the launch's own re
     Entity pod = kNoEntity;
     for (int y = 6; y < 56 && launcher == kNoEntity; y += 3) {
         for (int x = 6; x < 56 && launcher == kNoEntity; x += 3) {
-            bool free = true;
+            bool free = sim.regions().canReach(cellOf(sim.things().registry().get<Position>(pawns[0])), CellPos{x, y, 0});
             for (int dy = 0; dy < 2; ++dy) {
                 for (int dx = -1; dx < 3; ++dx) {
                     const CellPos c{x + dx, y + dy, 0};
@@ -381,8 +398,8 @@ TEST_CASE("Travel plan: pods show weight, fuel and time, and the launch's own re
     CHECK(plan.capacityKg == doctest::Approx(150.0));
     CHECK(plan.massKg > 50.0);
     const Entity heavy = sim.things().spawn("Steel", cellOf(sim.things().registry().get<Position>(pawns[0])), 75);
-    const Entity heavier = sim.things().spawn("Steel", CellPos{32, 32, 0}, 75);
-    const Entity heaviest = sim.things().spawn("Steel", CellPos{33, 32, 0}, 75);
+    const Entity heavier = sim.things().spawn("Steel", travelPlanOpen(sim, pawns[0]), 75);
+    const Entity heaviest = sim.things().spawn("Steel", travelPlanOpen(sim, pawns[0]), 75);
     load.items = {heavy, heavier, heaviest};
     travelPlanAgrees(sim, load, planPods(sim, load), "too heavy");
     load.items.clear();

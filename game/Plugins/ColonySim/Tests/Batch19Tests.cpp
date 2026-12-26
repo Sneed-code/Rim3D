@@ -9,6 +9,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -72,6 +73,9 @@ void b19Mount(Sim& sim, uint32_t id, Entity pawn) {
     m.pawn = pawn;
     sim.submit(m);
     sim.step();
+    for (int i = 0; i < 300 && sim.riding().boarding(pawn); ++i) {
+        sim.step();  // climbing on takes a moment (docs/design/riding.md)
+    }
 }
 
 void b19Drive(Sim& sim, Entity pawn, float fx, float fy, int steps, bool boost = false) {

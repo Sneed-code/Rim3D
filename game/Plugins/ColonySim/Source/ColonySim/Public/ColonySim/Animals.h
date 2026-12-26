@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AnimalLook.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
@@ -10,6 +11,8 @@
 #include "ColonySim/ThreatMap.h"
 
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -18,7 +21,10 @@ namespace colony {
 
 struct AnimalCare;
 class CombatSystem;
+struct FireCell;
 class Fire;
+class FighterSystem;
+class ThrowSystem;
 class HealthSystem;
 class Husbandry;
 class Map;
@@ -63,7 +69,16 @@ enum class AnimalMode : uint8_t {
     Fight,     // in reach of `enemy`, swinging (stands still)
     Feast,     // a predator walking to the corpse of its kill
     Gorge,     // a predator eating the corpse of `enemy` until `until`
-    Seized     // prey caught by a predator: frozen with fear until `until` (the predator renews it while it fights)
+    Seized,    // prey caught by a predator: frozen with fear until `until` (the predator renews it while it fights)
+    // Animal ways (docs/design/animal-ways.md). Saved as numbers: add at the end only.
+    GoToWater, // walking to the bank cell in `goal`
+    Drink,     // drinking there until `until`
+    Rest,      // fed and at ease, standing or lying about until `until`
+    Alert,     // head up, facing what it heard or saw, until `until`
+    Stalk,     // a predator creeping up on `enemy`, before the chase
+    Roar = 20, // standing and roaring at `enemy` (`race.roarSteps`) until `nextThink`, then the chase (`until` is the chase's end)
+    Nuzzle = 21, // a tame animal on its way to a person it likes (`enemy`, no enemy at all) to be petted
+    Petted = 22  // beside that person, being petted, until `until`
 };
 
 // A burrowing creature's way through the ground (the tunnel wyrm, docs/design/monsters.md "Burrowers"). Saved as a
@@ -110,7 +125,17 @@ struct Animal {
     float burrowX = 0.0f;      // metres: where it is under the ground (Under), level 0
     float burrowY = 0.0f;
     int64_t burrowAfter = 0;   // it may dig in again from this game second
+    // Animal ways (docs/design/animal-ways.md).
+    int64_t drinkAt = 0;       // game second it gets thirsty
+    int64_t alertAfter = 0;    // it doesn't look up at the same kind of thing again before this
+    float fleeX = 0.0f;        // what it runs from (metres), for the next leg of a long flight
+    float fleeY = 0.0f;
+    uint8_t fleeLegs = 0;      // legs left to run after this one
+    float bodyShare = 1.0f;    // the share of its adult hit points last given to its Health (`stageHp`), for the save
 };
+
+// When an animal is up and about.
+enum class AnimalHours : uint8_t { Day, Night, Dusk };
 
 struct BurrowView;  // Snapshot.h
 
@@ -169,6 +194,48 @@ struct AnimalRules {
     int gorgeSteps = 240;          // eating a kill
     int seizedSteps = 90;          // prey in a predator's jaws stands frozen this long, renewed while the predator keeps at it
     float meatNutrition = 0.05f;   // nutrition per unit of meat (RimWorld's raw meat)
+    // Animal ways (docs/design/animal-ways.md, all ours; RimWorld's animals don't drink, look up or creep).
+    float strollPace = 0.04f;      // metres a step an animal of a person's size walks at when nothing hurries it (1.2 m/s)
+    float trotBeyond = 20.0f;      // metres: a longer way than this is trotted (wanderSpeed)
+    float starvingBelow = 0.2f;    // share of its food capacity under which it trots to its food
+    float youngShare = 0.25f;      // of a herd's members after the second, the share that are young
+    int nuzzleRange = 40;          // metres a tame animal goes to a person to be petted
+    int nuzzleWalkSeconds = 900;   // it gives up when it has not caught up with them by then
+    int pettedSeconds = 150;       // how long it is petted
+    int drinkEvery = 36000;        // game seconds between drinks, about
+    int drinkSeconds = 240;
+    int drinkRadius = 45;          // cells it looks for water within
+    int drinkRetry = 10800;        // and how long until it looks again when there is none
+    float restChance = 0.7f;       // of lying about instead of standing, at midday or for a fed predator
+    int restMin = 600;
+    int restMax = 2400;
+    int restStartHour = 11;        // midday, for those that are about by day
+    int restEndHour = 14;
+    int duskNightStart = 23;       // animals of dusk and dawn sleep in the dead of night ...
+    int duskNightEnd = 3;
+    int duskDayStart = 10;         // ... and through the heat of the day
+    int duskDayEnd = 16;
+    float noticePredator = 12.0f;  // metres prey sees a predator that is about at
+    float noticeStalker = 7.0f;    // and one that is creeping up
+    float noticeChase = 24.0f;     // and one that is running something down
+    float noticePerson = 9.0f;     // and a person on foot, for an animal of wildness 0.7
+    float noticeAsleep = 0.4f;     // share of those for a sleeping animal
+    float bolderAt = 2.0f;         // body size from which it stands its ground against a person
+    float shyDistance = 12.0f;     // metres it goes when a person comes too near
+    float shySpeed = 0.5f;         // share of its top speed
+    int alertSeconds = 120;        // how long it keeps its head up
+    int alertCooldown = 600;
+    float hearShot = 60.0f;        // metres at which a shot (or a blast, x2) makes it look up
+    float blastScare = 45.0f;      // metres it runs from a blast at
+    float quietScare = 0.6f;       // a weapon with its own noiseRadius scares within this share of it
+    float fireRadius = 12.0f;      // metres it runs from flames at
+    float pounceRange = 10.0f;     // a creeping predator breaks into its run this close
+    float roarBeyond = 7.0f;       // metres: one that roars (`race.roarSteps`) does so at a person further off than this
+    float stalkSpeed = 0.28f;      // share of its top speed it creeps at
+    int stalkSteps = 1800;         // the longest creep
+    int sprintSteps = 450;         // a predator that hunts alone gives up its run after this long
+    float packRange = 30.0f;       // pack mates this close join the hunt, and share the kill
+    float packPrey = 0.25f;        // and each lets them take prey this much bigger
 };
 
 struct AnimalStats {
@@ -182,6 +249,12 @@ struct AnimalStats {
     uint64_t kills = 0;       // hunted prey that died
     uint64_t meals = 0;       // kills eaten
     uint64_t scares = 0;      // animals that ran from a fight
+    uint64_t drinks = 0;      // drinks taken
+    uint64_t alerts = 0;      // times one looked up
+    uint64_t shied = 0;       // times one moved off from a person
+    uint64_t stalks = 0;      // hunts begun by creeping up
+    uint64_t packHunts = 0;   // pack mates that joined one
+    uint64_t fireFlights = 0; // flights from flames
 };
 
 // What the save keeps of the system itself; the animals are components.
@@ -239,6 +312,10 @@ public:
     // The emergence of a burrower knocks down and hurts those over it (docs/design/monsters.md "Burrowers"). Null: it
     // comes up harmlessly.
     void setCombat(CombatSystem* combat) { combat_ = combat; }
+    // Carries a raptor's spring (`pounce`). Null: it runs all the way.
+    void setFighters(FighterSystem* fighters) { fighters_ = fighters; }
+    // Grabs and flings (Thrown.h).
+    void setThrown(ThrowSystem* thrown) { thrown_ = thrown; }
     // Burrowers under the ground now (off the map), in id order.
     std::vector<BurrowView> burrows() const;
     // Whether the animal is in a dive, a tunnel or an emergence (its own moves are the burrow's then).
@@ -253,6 +330,11 @@ public:
     float manhunterChanceOf(Entity animal) const;
     // Calm animals near the shots and blows among `events[from..]` run from them.
     void scare(const std::vector<Event>& events, size_t from);
+    // ---- Animal ways (AnimalWays.cpp, docs/design/animal-ways.md)
+    // Animals near flames run from them; `fires` is Fire::all(), keyed by ground cell index.
+    void fearFire(const std::map<int, FireCell>& fires);
+    // How the animal looks: its own size, build and colours (cosmetic, from the game's seed and its id; AnimalLook.h).
+    AnimalLook look(Entity animal, bool female) const;
     // Makes the animal an enemy of `target` (and of every colonist if `temper` is Manhunter) at once;
     // the incident tasks use it. False if it is no living animal that could.
     bool enrage(Entity animal, AnimalTemper temper, Entity target);
@@ -338,7 +420,9 @@ private:
         float bodySize = 1.0f;
         float foodPerDay = 1.0f;
         bool grazer = false;       // eats plants: herbivores and omnivores
-        bool nocturnal = false;
+        AnimalHours hours = AnimalHours::Day;
+        float wildness = 0.5f;       // `race.wildness`: how shy of people it is
+        AnimalLookRules look;        // `race.look`
         bool domestic = false;
         int herdMin = 1;
         int herdMax = 1;
@@ -347,6 +431,9 @@ private:
         double lifeExpectancyDays = 0.0;
         bool predator = false;       // N5: hunts when hungry
         bool tusker = false;         // `race.manhunterOnDamage`
+        int roarSteps = 0;           // `race.roarSteps` (ours): how long it stands and roars at a person before it charges
+        bool pounces = false;        // it has a `pounce` block: springs the last metres (FighterSystem::spring)
+        double nuzzleHours = 0.0;    // `race.nuzzleMtbHours`: hours between its visits to people to be petted, on average; 0 never
         // Burrowing (`burrow` block, all ours: RimWorld has no burrowers): steps of the Burrow and Emerge clips, the
         // longest tunnel, the wait above ground before the next; metres a step under the ground; the enemy must be at
         // least `minDistance` off for it to dig in, and it comes up within `emergeDistance`; the burst as it comes up.
@@ -374,7 +461,8 @@ private:
     // Fights (AnimalFights.cpp).
     bool thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now);
     bool startHunt(Entity e, Animal& a, const Kind& kind, Rng& rng);
-    void startFlee(Entity e, Animal& a, const Kind& kind, float fromX, float fromY, Rng& rng, float speedShare = 1.0f);
+    void startFlee(Entity e, Animal& a, const Kind& kind, float fromX, float fromY, Rng& rng, float speedShare = 1.0f,
+                   float distance = 0.0f, int legs = 0);
     void beginChase(Entity e, Animal& a, const Kind& kind, Entity enemy, AnimalTemper temper, int64_t chaseUntil);
     bool chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     void goRound(Entity e, Animal& a, const Kind& kind, int64_t now, Entity enemy);
@@ -403,7 +491,8 @@ private:
     void finishEatingItem(Entity e, Animal& a, const Kind& kind);
     void starveCheck(Entity e, Animal& a, const Kind& kind, AnimalCare& care);
     void begin(Entity e, Animal& a, const Kind& kind);
-    void decide(Entity e, Animal& a, const Kind& kind, Rng& rng);
+    // `strolled`: it has just walked somewhere for no reason, so it stands a while before it does that again.
+    void decide(Entity e, Animal& a, const Kind& kind, Rng& rng, bool strolled = false);
     bool walkTo(Entity e, Animal& a, const Kind& kind, float x, float y, AnimalMode mode);
     // Standing in a building or rock (it got past its last wall and stopped there, or the thing was put where it slept): no
     // walk of its own starts from there, so it goes straight to the nearest free cell. False when it stands free.
@@ -421,6 +510,25 @@ private:
     bool pickGroundCell(Rng& rng, bool clearOfColonists, CellPos& out) const;
     bool pickEdgeCell(Rng& rng, CellPos& out) const;
     void rebuildLeaders();
+    // Animal ways (AnimalWays.cpp).
+    float walkPace(const Kind& kind, const Animal& a, float distance, float food, float cap) const;
+    // The nearest cell for which `want` is true that the animal can walk to within `radius` cells, and the way there.
+    bool searchNear(Entity e, int radius, const std::function<bool(CellPos)>& want, std::vector<CellPos>& route) const;
+    void walkRoute(Entity e, Animal& a, const Kind& kind, std::vector<CellPos> route, float metresPerStep, AnimalMode mode);
+    bool bankCell(CellPos c) const;
+    bool startDrink(Entity e, Animal& a, const Kind& kind, Rng& rng);
+    void faceToward(Entity e, float x, float y);
+    void lookUp(Entity e, Animal& a, float x, float y, int64_t seconds);
+    void callHerd(Entity leader, const Animal& a);
+    void herdPlace(Entity e, const Kind& kind, const Animal& a, float& dx, float& dy) const;
+    void notice();
+    Entity nuzzleFriend(Entity e) const;
+    bool walkToFriend(Entity e, Animal& a, const Kind& kind);
+    bool startNuzzle(Entity e, Animal& a, const Kind& kind, Rng& rng);
+    bool nuzzleStep(Entity e, Animal& a, const Kind& kind, int64_t now);
+    bool stalkStep(Entity e, Animal& a, const Kind& kind, int64_t now);
+    void callPack(Entity e, const Animal& a, const Kind& kind, Entity prey, int64_t until);
+    int packSize(Entity e, const Animal& a) const;
 
     Things& things_;
     const Map& map_;
@@ -446,8 +554,13 @@ private:
     Pathfinder* pathfinder_ = nullptr;
     MeleeSystem* melee_ = nullptr;
     CombatSystem* combat_ = nullptr;
+    FighterSystem* fighters_ = nullptr;
+    ThrowSystem* thrown_ = nullptr;
     uint64_t dives_ = 0;
     uint64_t emergences_ = 0;
+    std::vector<float> noise_;      // by DefId.value: a weapon's own `noiseRadius`, 0 for none
+    mutable std::vector<uint8_t> searchFrom_;  // scratch of searchNear: the step each cell was reached by, 0 unseen
+    mutable std::vector<int> searchQueue_;
     std::vector<Entity> burning_;   // scratch: animals alight
     std::vector<Entity> due_;       // scratch: animals to decide this step, in id order
     std::unordered_map<uint32_t, Entity> leaders_;  // scratch: herd id to its leader, rebuilt when needed

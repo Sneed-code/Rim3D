@@ -65,6 +65,17 @@ up there). It fades after `burntFadeDays` (6, ours). The sim does nothing else w
 draws it, and later tasks can slow regrowth. Ash is the existing `Ash` filth (C17), cleaned by the
 Cleaning work type.
 
+**Going round a fire.** `Fire` keeps a layer of the cells that are alight and how many neighbours of each cell are
+(`FireLayer`, `Map::fireLayer`). In a path a cell that is alight costs 77 m more and one beside a fire 11.5 m more for each
+(RimWorld's path cost of 1000 and 150 ticks over the 13 of a step, unverified), so people go round when they can and through
+when there is no other way. Straightening a path counts the same. A search that was half done when a fire started or went out
+starts again.
+
+**Large fires bring rain** (the wiki's "Firewatcher"). `Fire::danger()` is half a point plus its size for every fire. From
+`fireDangerLimit` (90) on, weather with rain is `fireRainFactor` (15) times likelier, and the weather that is on lasts only
+`fireWeatherLength` (0.25) of its time (`ClimateRules`, looked at every ten minutes). Weather ordered for longer than its kind
+ever lasts stays. Rain is likely, not certain.
+
 ## Pawns on fire
 
 A pawn in a burning cell catches fire with `catchPerTick x ticks x size x its flammability` per

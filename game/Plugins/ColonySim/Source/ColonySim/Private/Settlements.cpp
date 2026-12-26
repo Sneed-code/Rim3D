@@ -2,23 +2,32 @@
 // map gets the faction's base (walled rooms round a yard, furniture, a wall round it for industrial factions) and its
 // people (TradeSystem::startSettlement): a trader to deal with, guards and villagers, or defenders if the faction is
 // the colony's enemy. Built once; the map keeps it like anything else on it.
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Farmland.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Fuel.h"
+#include "ColonySim/InteriorGen.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/TerrainRules.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/TownGen.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Windows.h"
 #include "ColonySim/World.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -68,6 +77,16 @@ SettlementRules SettlementRules::read(const DefDatabase& defs) {
         room.beds = rules->flag((at + ".beds").c_str());
         room.things = settlementTexts(*rules, at + ".things");
         r.rooms.push_back(std::move(room));
+    }
+    for (size_t i = 0; i < rules->count("houses"); ++i) {
+        const std::string at = "houses." + std::to_string(i);
+        House house;
+        house.type = rules->text((at + ".type").c_str());
+        house.weight = std::max(0.0f, static_cast<float>(rules->number((at + ".weight").c_str(), 1.0)));
+        r.houses.push_back(std::move(house));
+    }
+    for (const std::string& prop : rules->keys("houseStandIns")) {
+        r.houseStandIns[prop] = rules->text(("houseStandIns." + prop).c_str());
     }
     r.yard = settlementTexts(*rules, "yard");
     return r;
@@ -126,6 +145,14 @@ bool Sim::buildSettlement(std::string& error) {
         error = "no Factions def '" + home.faction + "'";
         return false;
     }
+    if (city_) {  // the town stands already; only its people come, to the crowd places round the square
+        uint32_t stay = 0;
+        if (!trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error)) {
+            return false;
+        }
+        uint32_t market = 0;
+        return !city_->hasMarket || trade_->startSlaveMarket(home.faction, market, error);
+    }
     // One of the world's towns (towns step 4, docs/design/town-ai.md): its layout, on the most open ground.
     if (const std::string layoutName = townLayoutOf(world_->tile(tile).settlement); !layoutName.empty()) {
         if (const Def* layout = defs_->find("TownLayouts", layoutName)) {
@@ -139,6 +166,12 @@ bool Sim::buildSettlement(std::string& error) {
             }
         }
         // A map too small for the town: the faction's ordinary base.
+    }
+    // A clan, a pirate gang, the Concord: a town of its own kind, planned by its style (docs/design/faction-towns.md).
+    if (const TownPlan plan = townPlanOf(world_->tile(tile).settlement); plan.size > 0) {
+        uint32_t town = 0;
+        const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
+        return stampTown(plan.layout, home.faction, openSquare(plan.size, plan.size, 8), townSeed, town, error);
     }
     const SettlementRules rules = SettlementRules::read(*defs_);
     // The base's own stream, from the world and the tile: the same settlement is always laid out the same way.
@@ -187,7 +220,7 @@ bool Sim::buildSettlement(std::string& error) {
     const DefId furnitureStuff = pickStuff(rules.furnitureStuff, DefId{});
 
     // Builds a thing at once, as if colonists had brought everything and done the work; kNoEntity if it can't stand there.
-    const auto build = [&](const std::string& defName, DefId stuff, CellPos cell) -> Entity {
+    const auto build = [&](const std::string& defName, DefId stuff, CellPos cell, Rot4 rot = Rot4::North) -> Entity {
         const DefId def = defs_->idOf("Things", defName);
         if (!def.valid() || !construction_->buildable(def)) {
             return kNoEntity;
@@ -203,7 +236,7 @@ bool Sim::buildSettlement(std::string& error) {
             }
         }
         std::string why;
-        const Entity site = construction_->placeBlueprint(def, use, cell, Rot4::North, why);
+        const Entity site = construction_->placeBlueprint(def, use, cell, rot, why);
         if (site == kNoEntity) {
             return kNoEntity;
         }
@@ -271,7 +304,134 @@ bool Sim::buildSettlement(std::string& error) {
     for (const SettlementRules::Room& room : rules.rooms) {
         roomWeights += room.weight;
     }
-    for (int gy = 0; gy < rules.blocks; ++gy) {
+
+    // ---- Houses with real rooms (docs/design/procgen.md): walled-in factions with a 3 x 3 base get four long houses round
+    // the yard, two blocks each, planned by the interior generator (kitchens, bedrooms, workshops, bars). -----------------
+    interiors::RuleDatabase houseRules;
+    float houseWeights = 0.0f;
+    for (const SettlementRules::House& house : rules.houses) {
+        houseWeights += house.weight;
+    }
+    if (perimeter && rules.blocks == 3 && block >= 10 && houseWeights > 0.0f) {
+        const Def* rooms = defs_->find("Rules", "InteriorRules");
+        const Def* props = defs_->find("Rules", "InteriorProps");
+        if (rooms != nullptr && props != nullptr) {
+            houseRules.loadFromText(rooms->json(), props->json(), "");
+        }
+    }
+    const auto buildHouse = [&](const CellRect& plot, interiors::FacadeSide front, int which) {
+        interiors::FootprintSpec spec;
+        spec.seed = splitMix64((static_cast<uint64_t>(rng.next()) << 8) ^ static_cast<uint64_t>(which));
+        spec.width = plot.sizeX;
+        spec.depth = plot.sizeY;
+        spec.frontSide = front;
+        spec.wealth = tech == "Spacer" ? interiors::WealthTier::Rich : interiors::WealthTier::Middle;
+        spec.state = interiors::BuildingState::LivedIn;
+        // The first house always has beds; the others by weight.
+        spec.buildingType = "barracks";
+        if (which > 0) {
+            float pick = rng.unit() * houseWeights;
+            for (const SettlementRules::House& house : rules.houses) {
+                spec.buildingType = house.type;
+                if (pick < house.weight) {
+                    break;
+                }
+                pick -= house.weight;
+            }
+        }
+        const interiors::InteriorPlan plan = interiors::generateInterior(houseRules, spec);
+        if (!plan.valid || plan.levels.empty()) {
+            return false;
+        }
+        const interiors::LevelGrid& grid = plan.levels.front();
+        const auto cellOf = [&](int x, int y) { return CellPos{plot.minX + x, plot.minY + y, 0}; };
+        // Floors first: nothing stands on them yet.
+        for (int y = 0; y < grid.depth; ++y) {
+            for (int x = 0; x < grid.width; ++x) {
+                const int roomId = grid.roomIds[static_cast<size_t>(y * grid.width + x)];
+                if (roomId < 0) {
+                    continue;
+                }
+                for (const interiors::RoomRecord& room : plan.rooms) {
+                    if (room.id == roomId) {
+                        const DefId floor = defs_->idOf("Terrain", room.floorDef);
+                        if (floor.valid()) {
+                            floors_->set(cellOf(x, y), floor);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        for (int y = 0; y < grid.depth; ++y) {
+            for (int x = 0; x < grid.width; ++x) {
+                const interiors::CellKind kind = grid.cells[static_cast<size_t>(y * grid.width + x)];
+                const CellPos c = cellOf(x, y);
+                if (map_.buildingAt(c) != kNoEntity) {
+                    continue;
+                }
+                if (kind == interiors::CellKind::OuterWall || kind == interiors::CellKind::InnerWall || kind == interiors::CellKind::Window) {
+                    build("Wall", wallStuff, c);
+                    if (kind == interiors::CellKind::Window) {
+                        windows_->add(c);
+                    }
+                } else if (kind == interiors::CellKind::Door) {
+                    const bool archway = std::any_of(plan.openings.begin(), plan.openings.end(), [&](const interiors::OpeningRecord& o) {
+                        return o.level == 0 && o.x == x && o.y == y && o.isArch;
+                    });
+                    if (!archway) {
+                        build("Door", wallStuff, c);
+                    }
+                }
+            }
+        }
+        for (const interiors::PlacedPiece& piece : plan.pieces) {
+            const bool stands = piece.mount == interiors::MountMode::Floor || piece.mount == interiors::MountMode::Rug;
+            if (piece.level != 0 || !stands) {
+                continue;  // clutter, wall and ceiling fittings have no thing in the sim
+            }
+            // A bunk or a shop shelf has no thing of its own yet: the nearest one the game has stands in for it.
+            const auto standIn = rules.houseStandIns.find(piece.propId);
+            const std::string thing = standIn != rules.houseStandIns.end() ? standIn->second : piece.defName;
+            const Def* def = defs_->find("Things", thing);
+            if (def == nullptr) {
+                continue;
+            }
+            int sx = 1;
+            int sy = 1;
+            settlementSize(*def, sx, sy);
+            // Yaw 0 looks to -Y, counter-clockwise: South, East, North, West.
+            constexpr Rot4 kFacing[4] = {Rot4::South, Rot4::East, Rot4::North, Rot4::West};
+            const int turn = ((static_cast<int>(std::lround(piece.yawDeg / 90.0f)) % 4) + 4) % 4;
+            if (turn % 2 == 1) {
+                std::swap(sx, sy);
+            }
+            if (sx != piece.footprintW || sy != piece.footprintD) {
+                continue;
+            }
+            build(thing, furnitureStuff, cellOf(piece.cellX, piece.cellY), kFacing[turn]);
+        }
+        return true;
+    };
+    bool housed = false;
+    if (houseRules.loaded) {
+        // A pinwheel: each house lies along one side and looks onto the yard or the lane beside it.
+        const int lo = 3;
+        const int longSide = 2 * block - 2;
+        const int shortSide = std::max(9, block - 2);  // under 9 the generator has no room for a second row of rooms
+        const int second = 2 + block + 1;
+        const int last = 2 + 2 * block + 1;
+        const CellRect plots[4] = {{bx + lo, by + lo, longSide, shortSide, 0},
+                                   {bx + last, by + lo, shortSide, longSide, 0},
+                                   {bx + second, by + last, longSide, shortSide, 0},
+                                   {bx + lo, by + second, shortSide, longSide, 0}};
+        const interiors::FacadeSide fronts[4] = {interiors::FacadeSide::North, interiors::FacadeSide::West, interiors::FacadeSide::South,
+                                                 interiors::FacadeSide::East};
+        for (int i = 0; i < 4; ++i) {
+            housed = buildHouse(plots[i], fronts[i], i) || housed;
+        }
+    }
+    for (int gy = 0; gy < rules.blocks && !housed; ++gy) {
         for (int gx = 0; gx < rules.blocks; ++gx) {
             if ((gx == middle && gy == middle) || block < 5 || rules.rooms.empty() || roomWeights <= 0.0f || rng.unit() >= rules.roomChance) {
                 continue;
@@ -351,6 +511,56 @@ bool Sim::buildSettlement(std::string& error) {
     }
 
     // ---- Its people ----------------------------------------------------------------------------------------------------
+    // Crop fields round the base (docs/design/coast-farms.md): sown at a growth each, some fenced, a harvested stack
+    // by some gates.
+    const float temperature = world_->tile(tile).temperature;
+    const auto good = [&](CellPos c) {
+        return map_.terrain(c) == Terrain::Soil && map_.groundWalkable(c) && map_.buildingAt(c) == kNoEntity && !mineables_->has(c) &&
+               !floors_->at(c).valid() && plants_->fertility(c) >= 0.7f;  // not on the roads
+    };
+    const auto known = [&](const std::string& plant) {
+        const Def* def = defs_->find("Things", plant);
+        return def != nullptr && def->has("plant");
+    };
+    const CellRect baseRect{bx, by, size, size, 0};
+    for (const FarmField& field : planFarmFields(map_, baseRect, *terrainRules_, temperature, rng.next(), good, known)) {
+        const DefId plant = field.plant.empty() ? DefId{} : defs_->idOf("Things", field.plant);
+        for (int y = field.rect.minY; y < field.rect.minY + field.rect.sizeY; ++y) {
+            for (int x = field.rect.minX; x < field.rect.minX + field.rect.sizeX; ++x) {
+                const CellPos c{x, y, 0};
+                if (!good(c)) {
+                    continue;
+                }
+                plants_->remove(c);
+                if (plant.valid()) {
+                    plants_->place(c, plant, field.growth);
+                }
+            }
+        }
+        if (field.fence) {
+            const CellRect& r = field.rect;
+            for (int y = r.minY - 1; y <= r.minY + r.sizeY; ++y) {
+                for (int x = r.minX - 1; x <= r.minX + r.sizeX; ++x) {
+                    const CellPos c{x, y, 0};
+                    if (r.contains(c) || !map_.inBounds(c) || !map_.groundWalkable(c) || map_.buildingAt(c) != kNoEntity ||
+                        floors_->at(c).valid()) {
+                        continue;
+                    }
+                    plants_->remove(c);
+                    build(c.x == field.gate.x && c.y == field.gate.y ? "FenceGate" : "Fence", furnitureStuff, c);
+                }
+            }
+        }
+        if (field.stack && map_.inBounds(field.stackCell) && map_.walkable(field.stackCell) && map_.buildingAt(field.stackCell) == kNoEntity) {
+            const Def* def = defs_->find("Things", field.plant);
+            const std::string crop = def != nullptr ? def->text("plant.harvestedThingDef") : std::string();
+            const int count = def != nullptr ? static_cast<int>(def->number("plant.harvestYield", 0.0)) : 0;
+            if (!crop.empty() && count > 0 && defs_->find("Things", crop) != nullptr) {
+                things_->spawn(crop, field.stackCell, count);
+            }
+        }
+    }
+
     const int residents =
         rules.residentsMin + static_cast<int>(rng.below(static_cast<uint32_t>(rules.residentsMax - rules.residentsMin + 1)));
     CellPos middleCell = spot;

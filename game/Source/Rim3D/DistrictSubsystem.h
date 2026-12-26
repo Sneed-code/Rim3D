@@ -1,0 +1,119 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+
+#include "DistrictSubsystem.generated.h"
+
+class AActor;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UMaterialParameterCollection;
+class UPointLightComponent;
+class UStaticMesh;
+
+/** What a drawn district holds (smoke test `district`). */
+struct FDistrictStats
+{
+	int32 Kinds = 0;
+	int32 Instances = 0;
+	int32 Cables = 0;
+	int32 People = 0;
+	int32 Lamps = 0;
+	int32 LitLamps = 0;
+	TArray<FString> Missing;
+	double RulesMs = 0.0;
+	double DrawMs = 0.0;
+	/** The concept picture's own viewpoint on the ringway commons, in world cm. */
+	bool bHasCommons = false;
+	FVector Eye = FVector::ZeroVector;
+	FVector Target = FVector::ZeroVector;
+};
+
+/** One seated spectator of the stadium's stands, an instance of a cheap model (ArenaShowSubsystem puts a real pawn there close by). */
+struct FDistrictSeat
+{
+	TWeakObjectPtr<UInstancedStaticMeshComponent> Fans;
+	int32 Index = 0;
+	/** Which of the twelve figures (VN_Fan0 .. VN_Fan11). */
+	int32 Figure = 0;
+	FTransform Local;  // in the component's space
+	FVector At = FVector::ZeroVector;  // world cm, the ground under the seat
+	float Yaw = 0.0f;  // world degrees, where the spectator looks
+};
+
+/**
+ * Draws a city district (docs/design/city-district-rules.md): the sim's rules (ColonySim/CityDistrict.h) place the kit's
+ * pieces on a scene file of the city generator (data/city/scenes/<Name>.json), this puts them in the world as instanced
+ * meshes made by the DistrictArt commandlet, with real lamps only near the camera. The graphics setting (0 low .. 3 ultra)
+ * says how much filling there is, how far each piece is seen and how many lamps are real.
+ *
+ * On the big city's tile (colony::CityGround, reached by developer travel) it draws itself over that map's ground while the
+ * map is viewed; Debug > City district shows a scene anywhere, to look at.
+ */
+UCLASS()
+class RIM3D_API UDistrictSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	/** Builds the scene with its focus at Origin (world cm). Quality 0..3; whatever was drawn before goes first. */
+	bool Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach = 0.0);
+	void Hide();
+	const FDistrictStats& GetStats() const { return Stats; }
+	/** The stadium's spectators, its lamp screens (world boxes) and their material; a new Generation says they were made anew. */
+	const TArray<FDistrictSeat>& GetSeats() const { return Seats; }
+	const TArray<FBox>& GetScreens() const { return Screens; }
+	UMaterialInstanceDynamic* GetScreenMaterial() const { return ScreenMaterial; }
+	int32 GetGeneration() const { return Generation; }
+
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool IsTickable() const override { return !IsTemplate(); }
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+private:
+	struct FLamp
+	{
+		FVector At = FVector::ZeroVector;
+		float Kelvin = 2700.0f;
+		float Lumens = 800.0f;
+	};
+
+	UInstancedStaticMeshComponent* AddKind(UStaticMesh* Mesh, float CullCm, bool bShadow, const TArray<FTransform>& Where, const TArray<float>& Data);
+	UMaterialInterface* Grounded(UMaterialInterface* Material, float GroundZ);
+	/** Shows the viewed map's city, and takes it away when another map is viewed. */
+	void FollowMap();
+	/** Every lamp, sign and lit room of the city follows the sun. */
+	void TurnLampsWithSun();
+
+	UPROPERTY()
+	TObjectPtr<AActor> Stage;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> Lights;
+
+	UPROPERTY()
+	TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<UMaterialInstanceDynamic>> OnGround;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialParameterCollection> NightCollection;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> ScreenMaterial;
+
+	TArray<FLamp> Lamps;
+	TArray<FDistrictSeat> Seats;
+	TArray<FBox> Screens;
+	int32 Generation = 0;
+	/** 0 by day .. 1 after dark. */
+	float Night = 1.0f;
+	FDistrictStats Stats;
+	float SinceLamps = 1.0f;
+	/** The city drawn over a map: its tile (-1: none, or a scene shown by hand) and setting. */
+	int32 CityTile = -1;
+	int32 CityQuality = -1;
+};

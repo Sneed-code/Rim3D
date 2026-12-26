@@ -42,7 +42,7 @@ the protagonist). If the viewed map is dropped, the view goes home. Smoke test `
 ## What there is to see
 
 The bases that settlement maps make: about 35 m across, 8 to 12 people. Bigger towns come with the town AI branch
-(ce4ogk). The Thalassa district is a scene of its own (Debug on the title, branch dhl24z), not yet ground on any tile's map; once
-a tile's map is made with it, this travel goes there without a change.
+(ce4ogk). One coastal town is **Thalassa**: its map is the city district of `city-district-rules.md` ("On a tile's map"), 384 m of
+streets with 60 people, and the travel lands on the square.
 
 Tests: `Tests/DevTravelTests.cpp`.

@@ -342,6 +342,10 @@ struct Town {
     int mapX = 0, mapY = 0;
     int mapW = 0, mapH = 0;  // the town's whole rectangle on the map (its wall), from mapX, mapY
     uint32_t visit = 0;
+    // A town planned by a faction's style (TownGen.h, TownDress.h): its look comes from these.
+    std::string style;
+    uint64_t styleSeed = 0;
+    int wallX = 0, wallY = 0, wallW = 0, wallH = 0;  // the town wall in the layout; no size: none
     std::map<std::string, int> offered;  // the trader's stock as last set from the stores (T5)
     int offeredSilver = 0;
     uint32_t nextResident = 1;
@@ -389,6 +393,7 @@ public:
     // Reports from the map while the town is live.
     void reportHostiles(uint32_t townId, int seen);                 // T6: hostiles near or inside the town
     void reportAttackByColony(uint32_t townId);                     // T6: the colony hurt a resident or building
+    void reportPeace(uint32_t townId);                              // the faction is not at war with the colony any more
     void reportDeath(uint32_t townId, uint32_t residentId);         // T8
     void reportInjury(uint32_t townId, uint32_t residentId, float share);
     void reportSiteDamage(uint32_t townId, uint32_t siteId, float hpShare, bool destroyed);

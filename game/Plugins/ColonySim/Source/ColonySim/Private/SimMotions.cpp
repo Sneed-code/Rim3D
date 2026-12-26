@@ -1,0 +1,442 @@
+// Which everyday motion each pawn plays and where its body goes while it does (docs/design/mocap-clips.md "In the game"):
+// up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
+// from the finished snapshot, and nothing in the sim reads it.
+#include "ColonySim/Grid.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Looks.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Needs.h"
+#include "ColonySim/PawnCarry.h"
+#include "ColonySim/Recreation.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Social.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/Water.h"
+#include "ColonySim/WorkMotions.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace colony {
+
+namespace {
+
+constexpr float kMotionPairStep = 0.75f;    // a pair's two take at most this many metres to each other (ours)
+constexpr float kMotionNearest = 0.28f;     // a body never goes nearer than this to the side of what it works at (ours)
+constexpr float kMotionSeatM = 0.45f;       // a seat without `visual.seatHeight`: a chair's usual height
+constexpr float kMotionBedM = 0.45f;        // a bed without `visual.sleepHeight`: its mattress's height (as Unreal's PawnSleepLiftCm)
+constexpr int64_t kMotionClockSteps = 720 * 185;  // a couch pair's clock starts over: whole loops of its 6.1667 s clip
+constexpr float kMotionStill = 1.0e-4f;     // metres per step
+
+// Its body is its own: on its feet or in bed, standing still, and no fight, climb, swim or hurt under way.
+bool motionAble(const ThingView& v) {
+    return !v.dead && !v.downed && !v.knockedDown && v.fightTarget == kNoEntity && !v.fighting && !v.cover.on && !v.hang.on &&
+           !v.wallClimb && v.climb <= 0.0f && v.traverse.kind == TraverseKind::None && v.rollPhase == 0 && v.riding == 0 && !v.swimming &&
+           v.carriedBy == kNoEntity && !v.motionClip.valid() && !v.lovin && v.stunnedFor <= 0 &&
+           std::fabs(v.vx) < kMotionStill && std::fabs(v.vy) < kMotionStill;
+}
+
+// Fit to play an everyday motion: that, not called up and with nobody on its back.
+bool motionFree(const ThingView& v) { return motionAble(v) && !v.drafted && v.carryingPawn == kNoEntity; }
+
+// How much it has of a drug's high, a hangover or a disease, whichever a motion asks about.
+float motionSeverity(const HealthSystem& health, Entity pawn, const std::vector<DefId>& hediffs) {
+    float most = 0.0f;
+    for (const DefId id : hediffs) {
+        most = std::max({most, health.environmentSeverity(pawn, id), health.diseaseSeverity(pawn, id)});
+    }
+    return most;
+}
+
+void motionFace(MotionView& out, float dx, float dy) {
+    const float d = std::sqrt(dx * dx + dy * dy);
+    if (d > 0.01f) {
+        out.faceX = dx / d;
+        out.faceY = dy / d;
+    }
+}
+
+// The way a building's own front (+y) or back looks on the map.
+void motionAlong(const Footprint& f, float sign, float& outX, float& outY) {
+    const CellRect rect = f.rect();
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float bx = 0.0f;
+    float by = 0.0f;
+    footprintPoint(rect, f.sizeX, f.sizeY, f.rotation, 0.0f, 0.0f, ax, ay);
+    footprintPoint(rect, f.sizeX, f.sizeY, f.rotation, 0.0f, sign, bx, by);
+    outX = bx - ax;
+    outY = by - ay;
+}
+
+// How much further apart than their height says two people stand for their build, metres.
+float motionGirth(const PawnLooks* a, const PawnLooks* b) {
+    return a != nullptr && b != nullptr ? static_cast<float>(pairfit::pairApart(0.0, static_cast<double>(a->height), static_cast<double>(b->height),
+                                                                                static_cast<double>(a->weight), static_cast<double>(b->weight)))
+                                        : 0.0f;
+}
+
+}  // namespace
+
+void Sim::addMotions(Snapshot& out) const {
+    if (motionBook_.motions.empty()) {
+        return;
+    }
+    const entt::registry& reg = things_->registry();
+    const auto viewOf = [&out](Entity e) -> ThingView* {
+        const auto it = std::lower_bound(out.things.begin(), out.things.end(), e, [](const ThingView& v, Entity value) { return v.id < value; });
+        return it != out.things.end() && it->id == e ? &*it : nullptr;
+    };
+    const auto add = [&out, this](ThingView& v, const MotionView& motionView) {
+        v.motion = static_cast<int32_t>(out.motions.size());
+        const WorkMotion* motion = motionBook_.find(motionView.def);
+        v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty();
+        out.motions.push_back(motionView);
+    };
+    const auto defOf = [&reg](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e) ? reg.get<Thing>(e).def : DefId{}; };
+
+    for (const auto [entity, worker] : reg.view<const Worker>().each()) {
+        ThingView* v = viewOf(entity);
+        if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr || !motionAble(*v)) {
+            continue;
+        }
+        if (v->carryingPawn != kNoEntity) {
+            // Getting a body up onto the back, or down off it: the one clip, forwards or backwards, as far as the sim is.
+            const bool lifting = v->carryPhase == static_cast<uint8_t>(CarryPhase::Lift);
+            const WorkMotion* carry = lifting || v->carryPhase == static_cast<uint8_t>(CarryPhase::Lay) ? motionBook_.during("carrying") : nullptr;
+            if (carry != nullptr && !v->drafted) {
+                const float end = carry->to > 0.0f ? carry->to : motionBook_.takes[static_cast<size_t>(carry->main)].seconds;
+                const float share = std::clamp(v->carryShare, 0.0f, 1.0f);
+                MotionView m;
+                m.def = carry->def;
+                m.sync = (lifting ? share : 1.0f - share) * (end - carry->from) / carry->rate;
+                add(*v, m);
+            }
+            continue;
+        }
+        if (v->sheltering && !v->weapon.valid() && !reg.all_of<PlayerControl>(entity)) {
+            if (const WorkMotion* cower = motionBook_.during("sheltering")) {
+                MotionView m;
+                m.def = cower->def;
+                add(*v, m);
+            }
+            continue;
+        }
+        if (!motionFree(*v)) {
+            continue;
+        }
+        const Job& job = worker.job;
+        const bool rising = jobIsRising(job);
+        const bool working = !rising && jobs_->atItsPlace(entity);
+        const bool played = reg.all_of<PlayerControl>(entity);  // the body the player drives is never moved or turned
+
+        // Two who talk, both standing about: one motion for the pair, about the middle between them.
+        if (!working && !rising && !played && v->talkWith != kNoEntity && v->talkSecondsLeft > 0 && !v->mentalBreak.valid()) {
+            const Worker* otherWorker = reg.valid(v->talkWith) ? reg.try_get<Worker>(v->talkWith) : nullptr;
+            ThingView* o = otherWorker != nullptr && looksOf(v->talkWith) != nullptr ? viewOf(v->talkWith) : nullptr;
+            if (o != nullptr && o->motion < 0 && motionFree(*o) && o->level == v->level && o->talkWith == entity && o->talkSecondsLeft > 0 &&
+                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && !jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id)) {
+                ThingView& lead = v->talkStarted ? *v : *o;
+                ThingView& partner = v->talkStarted ? *o : *v;
+                MotionView a;
+                a.with = partner.id;
+                a.side = static_cast<uint8_t>(MotionSide::Lead);
+                a.placed = true;
+                a.x = lead.x;
+                a.y = lead.y;
+                MotionView b = a;
+                b.with = lead.id;
+                b.side = static_cast<uint8_t>(MotionSide::Partner);
+                b.x = partner.x;
+                b.y = partner.y;
+                motionFace(a, partner.x - lead.x, partner.y - lead.y);
+                motionFace(b, lead.x - partner.x, lead.y - partner.y);
+                const WorkMotion* pair = lead.talkOk ? motionBook_.pair(lead.talkDef) : nullptr;
+                const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f;
+                const PairPlace place = pair != nullptr
+                                            ? placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep,
+                                                        motionGirth(looksOf(lead.id), looksOf(partner.id)))
+                                            : PairPlace{};
+                if (place.ok) {
+                    a.def = b.def = pair->def;
+                    a.sync = b.sync = std::max(0.0f, social_->rules().showSeconds(lead.talkDef) - static_cast<float>(lead.talkSecondsLeft)) /
+                                      static_cast<float>(kStepsPerRealSecondAt1x);
+                    a.x = place.leadX;
+                    a.y = place.leadY;
+                    a.faceX = place.leadFaceX;
+                    a.faceY = place.leadFaceY;
+                    b.x = place.partnerX;
+                    b.y = place.partnerY;
+                    b.faceX = place.partnerFaceX;
+                    b.faceY = place.partnerFaceY;
+                }
+                add(lead, a);  // too far apart for a motion together, they still turn to each other
+                add(partner, b);
+                continue;
+            }
+        }
+        const bool idle = job.type == JobType::Wait && !v->mentalBreak.valid() && v->talkWith == kNoEntity && !played;
+        if (!working && !rising && !idle && !v->mentalBreak.valid()) {
+            continue;
+        }
+
+        // Two who are together, side by side on one couch: close, facing the way it does.
+        if (working && !played && job.type == JobType::Recreate && v->partner != kNoEntity) {
+            const Worker* otherWorker = reg.valid(v->partner) ? reg.try_get<Worker>(v->partner) : nullptr;
+            ThingView* o = otherWorker != nullptr && looksOf(v->partner) != nullptr ? viewOf(v->partner) : nullptr;
+            const WorkMotion* couple = motionBook_.during("couple");
+            const CellPos mine = cellOf(reg.get<Position>(entity));
+            if (couple != nullptr && o != nullptr && o->motion < 0 && motionFree(*o) && otherWorker->job.type == JobType::Recreate &&
+                jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id) && o->level == v->level) {
+                const CellPos theirs = cellOf(reg.get<Position>(o->id));
+                const Entity couch = map_.inBounds(mine) ? map_.buildingAt(mine) : kNoEntity;
+                const Footprint* f = couch != kNoEntity && map_.inBounds(theirs) && theirs != mine && map_.buildingAt(theirs) == couch
+                                         ? reg.try_get<Footprint>(couch)
+                                         : nullptr;
+                const Def* seat = f != nullptr ? &defs_->get(defOf(couch)) : nullptr;
+                if (seat != nullptr && seat->flag("building.isSittable")) {
+                    const auto placeOf = [&](CellPos c, float& x, float& y) {
+                        float lx = 0.0f;
+                        float ly = 0.0f;
+                        footprintLocal(f->rect(), f->sizeX, f->sizeY, f->rotation, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, lx, ly);
+                        footprintPoint(f->rect(), f->sizeX, f->sizeY, f->rotation, lx, static_cast<float>(f->sizeY) * 0.5f, x, y);
+                    };
+                    float vx = 0.0f;
+                    float vy = 0.0f;
+                    float ox = 0.0f;
+                    float oy = 0.0f;
+                    placeOf(mine, vx, vy);
+                    placeOf(theirs, ox, oy);
+                    float fx = 0.0f;
+                    float fy = 0.0f;
+                    motionAlong(*f, 1.0f, fx, fy);
+                    const float height = (bodyHeightM(v->id) + bodyHeightM(o->id)) * 0.5f / motionBook_.bodyHeightM;
+                    const float girth = motionGirth(looksOf(v->id), looksOf(o->id));
+                    // Whichever way round the clip's two look out from the couch.
+                    ThingView* lead = v;
+                    ThingView* partner = o;
+                    PairPlace place = placePair(*couple, vx, vy, ox, oy, height, kMotionPairStep, girth);
+                    if (place.leadFaceX * fx + place.leadFaceY * fy < 0.0f) {
+                        lead = o;
+                        partner = v;
+                        place = placePair(*couple, ox, oy, vx, vy, height, kMotionPairStep, girth);
+                    }
+                    if (place.ok) {
+                        MotionView a;
+                        a.def = couple->def;
+                        a.with = partner->id;
+                        a.side = static_cast<uint8_t>(MotionSide::Lead);
+                        a.placed = true;
+                        a.x = place.leadX;
+                        a.y = place.leadY;
+                        a.faceX = place.leadFaceX;
+                        a.faceY = place.leadFaceY;
+                        a.seatM = static_cast<float>(seat->number("visual.seatHeight", static_cast<double>(kMotionSeatM)));
+                        a.sync = static_cast<float>(time_.steps % kMotionClockSteps) / static_cast<float>(kStepsPerRealSecondAt1x);
+                        MotionView b = a;
+                        b.with = lead->id;
+                        b.side = static_cast<uint8_t>(MotionSide::Partner);
+                        b.x = place.partnerX;
+                        b.y = place.partnerY;
+                        b.faceX = place.partnerFaceX;
+                        b.faceY = place.partnerFaceY;
+                        add(*lead, a);
+                        add(*partner, b);
+                        continue;
+                    }
+                }
+            }
+        }
+
+        // Standing about with too much drink or bad food in it: swaying, or sick now and then.
+        if (idle) {
+            const WorkMotion* ill = nullptr;
+            for (const WorkMotion& w : motionBook_.motions) {
+                if (w.hediffs.empty() || w.main < 0 || motionSeverity(*health_, entity, w.hediffs) < std::max(0.001f, w.fromSeverity)) {
+                    continue;
+                }
+                if (w.every > 0) {
+                    const int64_t at = (time_.steps + static_cast<int64_t>((static_cast<uint32_t>(entity) * 2654435761u) >> 12)) % w.every;
+                    const float seconds = motionBook_.takes[static_cast<size_t>(w.main)].seconds / w.rate;
+                    if (at >= static_cast<int64_t>(seconds * static_cast<float>(kStepsPerRealSecondAt1x))) {
+                        continue;
+                    }
+                }
+                ill = &w;
+                break;
+            }
+            if (ill != nullptr) {
+                MotionView m;
+                m.def = ill->def;
+                add(*v, m);
+                continue;
+            }
+            if (!working) {
+                continue;
+            }
+        }
+
+        MotionAsk ask;
+        ask.job = job.type;
+        ask.working = working;
+        ask.rising = rising;
+        ask.mentalBreak = v->mentalBreak;
+        ask.activity = job.type == JobType::Recreate ? job.activity : DefId{};
+        ask.high = v->workHigh;
+        ask.talking = v->talkWith != kNoEntity && v->talkSecondsLeft > 0;
+        ask.who = static_cast<uint32_t>(entity);
+        MotionView m;
+        m.x = v->x;
+        m.y = v->y;
+
+        // What it works at: the building, body or cell.
+        const Entity self = entity;
+        Entity target = kNoEntity;
+        for (const Entity e : {job.site, job.thing}) {
+            if (e == self) {
+                ask.self = true;
+            } else if (target == kNoEntity && e != kNoEntity && reg.valid(e) && reg.any_of<Position, Footprint>(e)) {
+                target = e;
+            }
+        }
+        ask.at = defOf(target);
+        const CellPos here = cellOf(reg.get<Position>(entity));
+        const Entity under = map_.inBounds(here) ? map_.buildingAt(here) : kNoEntity;
+        const Footprint* underAt = under != kNoEntity && reg.valid(under) ? reg.try_get<Footprint>(under) : nullptr;
+        const Def* underDef = underAt != nullptr ? &defs_->get(defOf(under)) : nullptr;
+        const bool lying = jobIsLyingDown(job) || rising || job.type == JobType::BedRest;
+        const bool patient = job.type == JobType::TendPatient || job.type == JobType::Operate || job.type == JobType::FeedPatient;
+
+        if (lying) {
+            // Along the bed: the hips over the middle of its own place in it, the head on the pillow.
+            const Bed* bed = under != kNoEntity && under == job.thing ? reg.try_get<Bed>(under) : nullptr;
+            ask.bed = bed != nullptr && underAt != nullptr;
+            if (ask.bed) {
+                const auto slot = std::find(bed->owners.begin(), bed->owners.end(), entity);
+                float lx = 0.0f;
+                float ly = 0.0f;
+                const CellRect rect = underAt->rect();
+                footprintLocal(rect, underAt->sizeX, underAt->sizeY, underAt->rotation, static_cast<float>(here.x) + 0.5f,
+                               static_cast<float>(here.y) + 0.5f, lx, ly);
+                const bool bunk = underDef->flag("building.bunk");
+                const int column = slot != bed->owners.end() ? static_cast<int>(slot - bed->owners.begin()) % underAt->sizeX : static_cast<int>(lx);
+                lx = bunk ? static_cast<float>(underAt->sizeX) * 0.5f : static_cast<float>(column) + 0.5f;
+                ly = static_cast<float>(underAt->sizeY) * 0.5f;
+                footprintPoint(rect, underAt->sizeX, underAt->sizeY, underAt->rotation, lx, ly, m.x, m.y);
+                float fx = 0.0f;
+                float fy = 0.0f;
+                motionAlong(*underAt, -1.0f, fx, fy);
+                motionFace(m, fx, fy);
+                m.placed = true;
+                // One sits down on a bed's edge, not on a bedroll's, and nobody climbs to an upper bunk with a clip.
+                m.seatM = underDef->count("visual.sleepHeights") > v->bunkTier
+                              ? static_cast<float>(underDef->numberAt("visual.sleepHeights", v->bunkTier, 0.0))
+                              : static_cast<float>(underDef->number("visual.sleepHeight", static_cast<double>(kMotionBedM)));
+                ask.low = m.seatM < 0.25f;
+                ask.tight = m.seatM > 0.75f;
+            }
+        } else if (underDef != nullptr && underDef->flag("building.isSittable")) {
+            // On the seat: over the middle of its cell across, its back to the backrest. A stool is sat on facing the table.
+            ask.seated = true;
+            float lx = 0.0f;
+            float ly = 0.0f;
+            const CellRect rect = underAt->rect();
+            footprintLocal(rect, underAt->sizeX, underAt->sizeY, underAt->rotation, static_cast<float>(here.x) + 0.5f, static_cast<float>(here.y) + 0.5f,
+                           lx, ly);
+            footprintPoint(rect, underAt->sizeX, underAt->sizeY, underAt->rotation, lx, static_cast<float>(underAt->sizeY) * 0.5f, m.x, m.y);
+            motionAlong(*underAt, 1.0f, m.faceX, m.faceY);
+            if (underDef->flag("visual.seatAnyWay")) {
+                if (target != kNoEntity && target != under && reg.all_of<Footprint>(target)) {
+                    const CellRect r = reg.get<Footprint>(target).rect();  // what it watches, unless a table is beside it
+                    motionFace(m, static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f - v->x,
+                               static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f - v->y);
+                }
+                for (const Dir8 dir : {Dir8::N, Dir8::E, Dir8::S, Dir8::W}) {
+                    const Dir8Step st = dir8Step(dir);
+                    const CellPos c{here.x + st.dx, here.y + st.dy, here.level};
+                    const Entity beside = map_.inBounds(c) ? map_.buildingAt(c) : kNoEntity;
+                    if (beside != kNoEntity && (beside == target || defs_->get(defOf(beside)).flag("building.isTable"))) {
+                        m.faceX = static_cast<float>(st.dx);
+                        m.faceY = static_cast<float>(st.dy);
+                        break;
+                    }
+                }
+            }
+            m.seatM = static_cast<float>(underDef->number("visual.seatHeight", static_cast<double>(kMotionSeatM)));
+            m.placed = true;
+        } else if (working && !ask.self) {
+            // Turned to its work, and up to it if the motion says so.
+            float tx = v->x;
+            float ty = v->y;
+            if (target != kNoEntity && reg.all_of<Footprint>(target)) {
+                const CellRect r = reg.get<Footprint>(target).rect();
+                tx = std::clamp(v->x, static_cast<float>(r.minX), static_cast<float>(r.minX + r.sizeX));
+                ty = std::clamp(v->y, static_cast<float>(r.minY), static_cast<float>(r.minY + r.sizeY));
+                if (tx == v->x && ty == v->y) {  // on it (a rug, a crop bed)
+                    tx = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f;
+                    ty = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f;
+                }
+            } else if (target != kNoEntity) {
+                const Position& at = reg.get<Position>(target);
+                tx = at.x;
+                ty = at.y;
+            } else if (job.cell.level == here.level && job.type != JobType::Wait) {
+                tx = static_cast<float>(job.cell.x) + 0.5f;
+                ty = static_cast<float>(job.cell.y) + 0.5f;
+            }
+            int castX = 0;
+            int castY = 0;
+            if (ask.activity.valid() && defs_->get(ask.activity).flag("waterside") && fishingWay(map_, here, castX, castY)) {
+                const CellPos water{here.x + castX * 2, here.y + castY * 2, here.level};
+                const float feet = map_.hasDeck(here) ? map_.deckHeight(here) : map_.heightAt(v->x, v->y, here.level);
+                tx = v->x + static_cast<float>(castX);
+                ty = v->y + static_cast<float>(castY);
+                m.seatM = map_.waterSurface(water) - feet;
+            }
+            motionFace(m, tx - v->x, ty - v->y);
+            m.placed = true;
+            if (patient && target != kNoEntity) {
+                ask.bed = jobs_->bedUnder(target) != kNoEntity;
+            }
+        }
+
+        const WorkMotion* motion = motionBook_.solo(ask);
+        if (motion != nullptr && motion->sideways != 0.0f && ask.bed && m.placed && !ask.tight) {
+            // Room beside the bed to stand up in? The body faces the bed's foot; its left is a quarter turn on.
+            const CellPos side{static_cast<int>(std::floor(m.x + m.faceY * motion->sideways)), static_cast<int>(std::floor(m.y - m.faceX * motion->sideways)),
+                               here.level};
+            if (!map_.walkable(side) || map_.buildingAt(side) != kNoEntity) {
+                ask.tight = true;
+                motion = motionBook_.solo(ask);
+            }
+        }
+        if (motion != nullptr) {
+            m.def = motion->def;
+            if (patient && !motion->touches.empty() && target != kNoEntity && looksOf(target) != nullptr) {
+                m.with = target;  // its hands go to this body, wherever and however big it lies
+            }
+            if (motion->anchor == MotionAnchor::Feet && m.placed && motion->forward != 0.0f && (m.faceX != 0.0f || m.faceY != 0.0f)) {
+                float go = motion->forward;
+                if (target != kNoEntity && reg.all_of<Footprint>(target)) {
+                    const CellRect r = reg.get<Footprint>(target).rect();
+                    const float dx = std::clamp(v->x, static_cast<float>(r.minX), static_cast<float>(r.minX + r.sizeX)) - v->x;
+                    const float dy = std::clamp(v->y, static_cast<float>(r.minY), static_cast<float>(r.minY + r.sizeY)) - v->y;
+                    go = std::clamp(std::sqrt(dx * dx + dy * dy) - kMotionNearest, 0.0f, go);
+                }
+                m.x += m.faceX * go;
+                m.y += m.faceY * go;
+            }
+        } else if (!m.placed || (m.faceX == 0.0f && m.faceY == 0.0f)) {
+            continue;
+        }
+        if (played) {
+            m.placed = false;
+        }
+        add(*v, m);
+    }
+}
+
+}  // namespace colony

@@ -21,6 +21,7 @@ namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr const char* kHealthThingsKind = "Things";
+constexpr float kPulledShare = 0.9f;  // the most of a zone's life a pulled blow takes
 constexpr const char* kHealthBodiesKind = "Bodies";
 constexpr const char* kHealthBodyPartsKind = "BodyParts";
 constexpr const char* kHealthCapacitiesKind = "Capacities";
@@ -1881,6 +1882,10 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
     }
     if (talents_ != nullptr) {
         amount *= static_cast<float>(talents_->statFactor(pawn, "damageTaken"));
+        amount = talents_->absorb(pawn, amount);
+        if (amount <= 0.0f) {
+            return false;  // the barrier swallowed it whole
+        }
     }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     // Artificial limbs (artificial-limbs.md): a hit on a part an artificial one stands for (the hand of a mechanical arm)
@@ -1919,6 +1924,14 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
             zoneLeft = health.zones[static_cast<size_t>(zone)] * body.zones[static_cast<size_t>(zone)].hp * healthHpFactor(*model_, body, health);
             if (tear && health.dead) {
                 zoneLeft = 0.0f;
+            }
+            if (pulledBlow_ && !health.dead) {
+                // Something inside hurts what covers it as well, so it may take only half as much.
+                const bool twice = hurtOuter && model_->innerHurtsOuter && body.parts[static_cast<size_t>(target)].inside;
+                amount = std::min(amount, zoneLeft * (twice ? kPulledShare * 0.5f : kPulledShare));
+                if (!(amount > 0.0f)) {
+                    return false;
+                }
             }
         }
         // Healing waits 10 real seconds from the last hurt (sneed).
@@ -2487,6 +2500,23 @@ void HealthSystem::destroyPart(Entity pawn, Health& health, int part, float amou
     emit(EventType::PawnPartLost, pawn, model_->missingHediff, part, amount, body.parts[static_cast<size_t>(part)].def.c_str());
 }
 
+bool HealthSystem::patchUp(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (healthKindOf(*model_, reg, pawn) == nullptr) {
+        return false;
+    }
+    Health& health = reg.get<Health>(pawn);
+    if (health.dead) {
+        return false;
+    }
+    std::erase_if(health.injuries, [&](const Injury& injury) { return !model_->hediffs[injury.hediff.value].permanent; });
+    health.bloodLoss = 0.0f;
+    health.zoneHurtAt.clear();
+    health.zoneOverkill.clear();
+    recompute(pawn, health, true);
+    return true;
+}
+
 int HealthSystem::tendAll(Entity pawn, float quality) {
     entt::registry& reg = things_.registry();
     if (healthKindOf(*model_, reg, pawn) == nullptr) {
@@ -2691,6 +2721,26 @@ void HealthSystem::makeWell(Entity pawn) {
     std::erase_if(health.environment, [&](const EnvironmentHediff& e) { return environmentLethalSeverity(e.def) > 0.0f; });
     health.diseases.clear();
     std::fill(health.zoneOverkill.begin(), health.zoneOverkill.end(), 0.0f);
+    recompute(pawn, health, true);
+}
+
+void HealthSystem::mend(Entity pawn, float share) {
+    entt::registry& reg = things_.registry();
+    if (share <= 0.0f || !tracks(pawn) || !reg.all_of<Health>(pawn) || reg.get<Health>(pawn).dead) {
+        return;
+    }
+    Health& health = reg.get<Health>(pawn);
+    const float keep = 1.0f - std::min(1.0f, share);
+    std::erase_if(health.injuries, [&](Injury& injury) {
+        const bool artificial = std::any_of(health.added.begin(), health.added.end(), [&](const AddedPart& a) { return a.part == injury.part; });
+        if (artificial || model_->hediffs[injury.hediff.value].permanent) {
+            return false;
+        }
+        injury.peak = std::max(injury.peak, injury.severity);
+        injury.severity *= keep;
+        return injury.severity < model_->healGoneBelow;
+    });
+    health.bloodLoss *= keep;
     recompute(pawn, health, true);
 }
 

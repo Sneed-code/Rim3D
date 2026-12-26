@@ -7,6 +7,8 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Construction.h"
+#include "ColonySim/Grid.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Random.h"
@@ -56,7 +58,7 @@ bool JobSystem::isOutdoorsCell(CellPos cell) const {
 }
 
 // The best activity this pawn can do now: the most joy an hour with its tolerance counted and the
-// building's own factor, the nearest on a tie, then the first by name. A pawn with its recreation
+// building's own factor; on a tie a game at a building (the nearest), else whichever pastime takes its fancy now. A pawn with its recreation
 // at `playUntil` or more wants nothing.
 bool JobSystem::makeRecreationJob(Entity pawn, Job& out, float playUntil) {
     const entt::registry& reg = things_.registry();
@@ -69,6 +71,7 @@ bool JobSystem::makeRecreationJob(Entity pawn, Job& out, float playUntil) {
     float bestGain = 0.0f;
     float bestDist = 0.0f;
     bool bestPlaced = false;
+    double bestFancy = 0.0;
     // Kinds the pawn is bored of come last: only when nothing else can be done now.
     for (int pass = 0; pass < 2 && !found; ++pass)
     for (const RecreationActivity& activity : recreation_.activities) {
@@ -86,14 +89,18 @@ bool JobSystem::makeRecreationJob(Entity pawn, Job& out, float playUntil) {
         }
         const float gain = recreation_.gainPerHour(activity, *joy) * factor;
         const float dist = recJobsDistSq(at, job.cell);
-        // On equal joy a game at a building beats a stroll or stargazing (they cost no walk), then the nearest.
-        const bool placed = job.thing != kNoEntity;
+        // On equal joy a game at a building beats a stroll or stargazing (they cost no walk).
+        // Alone on a chair with a ukulele is a pastime like the stroll, not a game to go to.
+        const bool placed = job.thing != kNoEntity && !(activity.chairs && activity.usersMax == 1);
+        const double fancy = recJobsUnit(pawn, now(), 1000 + static_cast<uint64_t>(&activity - recreation_.activities.data()));
         const bool tie = std::fabs(gain - bestGain) <= 1e-6f;
-        if (!found || gain > bestGain + 1e-6f || (tie && ((placed && !bestPlaced) || (placed == bestPlaced && dist < bestDist)))) {
+        if (!found || gain > bestGain + 1e-6f || (tie && ((placed && !bestPlaced) || (placed && bestPlaced && dist < bestDist) ||
+                                                            (!placed && !bestPlaced && fancy > bestFancy)))) {
             bestPlaced = placed;
             found = true;
             bestGain = gain;
             bestDist = dist;
+            bestFancy = fancy;
             out = std::move(job);
         }
     }
@@ -158,6 +165,31 @@ bool JobSystem::strollCell(Entity pawn, CellPos& out, bool wander) {
     return false;
 }
 
+// The nearest bank or jetty to fish from, looked for in rings as far as a stroll goes.
+bool JobSystem::fishingCell(Entity pawn, CellPos& out) {
+    const CellPos from = cellOf(things_.registry().get<Position>(pawn));
+    const int reach = static_cast<int>(recreation_.walkRadius);
+    for (int ring = 0; ring <= reach; ++ring) {
+        for (int dy = -ring; dy <= ring; ++dy) {
+            for (int dx = -ring; dx <= ring; ++dx) {
+                if (std::max(std::abs(dx), std::abs(dy)) != ring) {
+                    continue;
+                }
+                const CellPos c{from.x + dx, from.y + dy, from.level};
+                int wx = 0;
+                int wy = 0;
+                if (map_.inBounds(c) && map_.walkable(c) && isOutdoorsCell(c) && fishingWay(map_, c, wx, wy) &&
+                    !reservedByOther(JobTarget{kNoEntity, c}, pawn) && !avoiding(pawn, JobTarget{kNoEntity, c}) &&
+                    (areas_ == nullptr || areas_->allows(pawn, c)) && canReach(from, c)) {
+                    out = c;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 // The job for one activity, or false if the pawn can't do it now: no building with a free place,
 // no open air nearby, the wrong time of day.
 bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, Job& out) {
@@ -180,7 +212,10 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
     out.type = JobType::Recreate;
     out.activity = activity.def;
     if (activity.building.empty() && activity.buildingFlag.empty() && !activity.chairs) {
-        if (!strollCell(pawn, out.cell, activity.walks)) {
+        if (activity.exerts && (health_.needsTending(pawn) || health_.needsRest(pawn))) {
+            return false;
+        }
+        if (activity.waterside ? !fishingCell(pawn, out.cell) : !strollCell(pawn, out.cell, activity.walks)) {
             return false;
         }
         out.count = activity.walks ? 1 : 0;
@@ -228,34 +263,37 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
             if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.any_of<Toppled, Unowned>(chair)) {
                 continue;
             }
+            // Every place on it: a couch has two.
             const CellRect rect = footprint.rect();
-            const CellPos c{rect.minX, rect.minY, rect.level};
-            float score = recJobsDistSq(at, c);
-            Entity group = chair;
-            if (!mates.empty()) {
-                // Next to the nearest mate, not across the map: their distance first.
-                float nearest = 1e30f;
-                for (const Mate& m : mates) {
-                    const float dx = static_cast<float>(c.x - m.cell.x);
-                    const float dy = static_cast<float>(c.y - m.cell.y);
-                    if (dx * dx + dy * dy < nearest) {
-                        nearest = dx * dx + dy * dy;
-                        group = m.group;
+            for (int i = 0; i < rect.sizeX * rect.sizeY; ++i) {
+                const CellPos c{rect.minX + i % rect.sizeX, rect.minY + i / rect.sizeX, rect.level};
+                float score = recJobsDistSq(at, c);
+                Entity group = chair;
+                if (!mates.empty()) {
+                    // Next to the nearest mate, not across the map: their distance first.
+                    float nearest = 1e30f;
+                    for (const Mate& m : mates) {
+                        const float dx = static_cast<float>(c.x - m.cell.x);
+                        const float dy = static_cast<float>(c.y - m.cell.y);
+                        if (dx * dx + dy * dy < nearest) {
+                            nearest = dx * dx + dy * dy;
+                            group = m.group;
+                        }
                     }
+                    if (nearest > 25.0f) {
+                        continue;
+                    }
+                    score = nearest * 1000.0f + score;
                 }
-                if (nearest > 25.0f) {
+                if ((found && score >= bestDist) || !free(chair, c)) {
                     continue;
                 }
-                score = nearest * 1000.0f + score;
+                found = true;
+                bestDist = score;
+                out.thing = group;
+                out.chair = chair;
+                out.cell = c;
             }
-            if ((found && score >= bestDist) || !free(chair, c)) {
-                continue;
-            }
-            found = true;
-            bestDist = score;
-            out.thing = group;
-            out.chair = chair;
-            out.cell = c;
         }
         return found;
     }
@@ -294,6 +332,28 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
         return found;
     }
 
+    // The chair or sofa in a cell if it looks at what stands in `there` (a stool looks any way), or none.
+    const auto seatFacing = [&](CellPos c, const CellRect& there) {
+        const Entity chair = map_.inBounds(c) ? map_.buildingAt(c) : kNoEntity;
+        const Footprint* own = chair != kNoEntity ? reg.try_get<Footprint>(chair) : nullptr;
+        if (own == nullptr || isChair_[reg.get<Thing>(chair).def.value] == 0 || reg.any_of<Toppled, Unowned>(chair)) {
+            return kNoEntity;
+        }
+        if (defs_.get(reg.get<Thing>(chair).def).flag("visual.seatAnyWay")) {
+            return chair;
+        }
+        float ax = 0.0f;
+        float ay = 0.0f;
+        float bx = 0.0f;
+        float by = 0.0f;
+        footprintPoint(own->rect(), own->sizeX, own->sizeY, own->rotation, 0.0f, 0.0f, ax, ay);
+        footprintPoint(own->rect(), own->sizeX, own->sizeY, own->rotation, 0.0f, 1.0f, bx, by);
+        const float toX = static_cast<float>(there.minX) + static_cast<float>(there.sizeX) * 0.5f - (static_cast<float>(c.x) + 0.5f);
+        const float toY = static_cast<float>(there.minY) + static_cast<float>(there.sizeY) * 0.5f - (static_cast<float>(c.y) + 0.5f);
+        const float ahead = (bx - ax) * toX + (by - ay) * toY;
+        return ahead > 0.0f && ahead * ahead * 2.0f >= toX * toX + toY * toY ? chair : kNoEntity;  // within 45 degrees
+    };
+
     // A game at a building: a free cell beside it.
     for (const auto [building, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
         if (!isTheBuilding(thing.def) || !things_.spawned(building) || reg.all_of<Unowned>(building)) {
@@ -324,13 +384,19 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
                     continue;  // not where the pawn goes: the building itself, or a corner beside a small one
                 }
                 const CellPos c{x, y, rect.level};
-                const float dist = recJobsDistSq(at, c);
+                float dist = recJobsDistSq(at, c);
+                // To watch from a little way off, a seat that looks that way before any place to stand.
+                const Entity seat = reach > 1 ? seatFacing(c, rect) : kNoEntity;
+                if (reach > 1 && seat == kNoEntity) {
+                    dist += 2.0f * radiusSq;
+                }
                 if ((found && dist >= bestDist) || !free(building, c)) {
                     continue;
                 }
                 found = true;
                 bestDist = dist;
                 out.thing = building;
+                out.chair = seat;
                 out.cell = c;
             }
         }

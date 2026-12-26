@@ -1,0 +1,257 @@
+// District rules: turns a city tile (tools/citygen, exported JSON) into a dense, dressed street district.
+// The city generator decides where streets, plots, landmarks and highways are; this layer packs continuous
+// street walls along every street, runs the market lane, composes each facade from kit pieces and dresses the
+// ground. Plain C++20, no engine code; everything is a pure function of the input and the seed.
+// Design: docs/design/city-district-rules.md
+#pragma once
+
+#include "ColonySim/Api.h"
+#include "ColonySim/Solids.h"
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace colony::district {
+
+struct Vec2 {
+    double x = 0.0;
+    double y = 0.0;
+};
+
+// ---- input: what the city generator already decided ----
+
+struct Street {
+    std::string id;
+    std::string kind;      // Lane, Street, Avenue, Expressway, Market
+    std::string district;
+    double width = 8.0;
+    std::vector<Vec2> points;
+};
+
+struct Plot {
+    std::string id;
+    std::string type;
+    double x = 0.0;
+    double y = 0.0;
+    double w = 0.0;
+    double d = 0.0;
+    double yaw = 0.0;      // degrees; the facade looks along local -Y
+    int storeys = 0;
+    std::string access;
+    double freeWidth = 0.0;  // market plots: clear walkway
+};
+
+struct DeckSpan {          // a piece of raised road; nothing tall may stand under it
+    double x = 0.0;
+    double y = 0.0;
+    double yaw = 0.0;      // degrees, along the road
+    double length = 0.0;
+    double width = 0.0;
+    double z = 0.0;
+    std::string route;
+    bool ramp = false;     // comes down to the ground
+};
+
+struct Venue {             // one big place on its own ground, by the rules of ColonySim/CityVenues.h
+    std::string id;
+    std::string type;
+    double x = 0.0;            // the middle of its ground
+    double y = 0.0;
+    double yaw = 0.0;          // degrees; its front looks along local -Y
+};
+
+struct Ground {            // an oblong of open ground
+    double x = 0.0;
+    double y = 0.0;
+    double yaw = 0.0;
+    double halfLength = 0.0;
+    double halfWidth = 0.0;
+};
+
+struct Commons {           // open ground under a raised road at the end of a market lane
+    std::string id;
+    double x = 0.0;            // centre
+    double y = 0.0;
+    double yaw = 0.0;          // degrees, along the lane
+    double halfLength = 0.0;
+    double halfWidth = 0.0;
+    double hallDepth = 0.0;    // at the far end
+    // Ringway commons only: open ground inside a bend of a raised road. x, y is then the spot under the deck where one
+    // walks out onto it, yaw looks across to the hall, and `inner` says which side the bend curls to.
+    bool ringway = false;
+    double inner = -1.0;       // +1 left, -1 right
+    double hallAhead = 0.0;
+    double hallAside = 0.0;    // towards the inner side
+    std::vector<Ground> ground;
+    std::vector<Vec2> edge;    // building line on the inner side
+};
+
+struct Input {
+    std::vector<Street> streets;
+    std::vector<Commons> commons;  // filled in by the rules
+    std::vector<Venue> venues;
+    std::vector<Plot> plots;
+    std::vector<DeckSpan> decks;
+    std::vector<Vec2> piers;
+    std::vector<std::vector<Vec2>> water;
+};
+
+// ---- rules (defaults follow docs/design/city-district-rules.md) ----
+
+struct Rules {
+    Vec2 focus;                    // full facades near here, simple shells further out
+    double detailRadius = 170.0;
+    double packRadius = 900.0;     // no packed street walls beyond this
+    double ringRadius = 1500.0;    // looser rows of houses out to here
+    double pavement = 2.5;
+    double alleyChance = 0.10;
+    double marketStallDepth = 2.5;
+    double marketServiceGap = 1.8; // between the stalls and the shop fronts
+    double commonsLength = 118.0;  // forecourt past a market lane's mouth, reaching under and beyond the raised road
+    double commonsHallDepth = 17.0;  // its far end is closed by the old market hall
+    double commonsHalfWidth = 21.0;
+    double spireStorey = 3.55;  // height of a storey in a spire, metres: taller than in a house
+    double bendTurn = 98.0;          // a ringway commons wants this much bend ahead of where one enters it, degrees
+    double hallWidth = 49.0;
+    bool slaveMarket = true;         // one slave market on a street this far from the square (docs/design/slave-market.md)
+    double slaveMarketNear = 45.0;
+    double slaveMarketFar = 130.0;
+    int lotMin = 6;
+    int lotMax = 13;
+};
+
+// ---- output ----
+
+enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far, Office };  // Office: no shops on the ground floor
+
+struct Lot {
+    std::string id;
+    std::string street;
+    LotKind kind = LotKind::Frame;
+    double x = 0.0;                // front left corner as seen from the street
+    double y = 0.0;
+    double yaw = 0.0;              // degrees; facade looks along local -Y
+    int w = 8;
+    int d = 12;
+    int storeys = 4;
+    int finish = 0;
+    bool joinLeft = false;         // shares a wall with the next lot on that side
+    bool joinRight = false;
+    int order = 0;
+    double height() const;
+};
+
+struct Instance {
+    float x, y, z, yaw, pitch, roll, sx, sy, sz;
+    float seed;                    // 0..1 random, for tint and lit windows
+    float style;                   // colour index, piece specific
+    float lit;                     // 0 off .. 1 on
+};
+
+struct Cable {
+    float ax, ay, az, bx, by, bz, sag, radius;
+};
+
+struct Person {
+    float x, y, z, yaw;
+    std::string action;            // walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
+    std::uint32_t seed = 0;
+};
+
+struct Light {
+    float x, y, z, kelvin, watts;
+    std::string kind;              // bulb, lantern, basket, lamp, tube, sign
+};
+
+struct Ribbon {                    // ground strip
+    std::string material;          // asphalt, paving
+    float width = 0.0f;
+    int order = 0;
+    std::vector<Vec2> points;
+};
+
+struct Frontage {                  // ground floor for ColonySim/ShopFronts
+    std::string id, street, district;
+    double x, y, z, yaw;
+    float width;
+    int storeys, order;
+};
+
+// The slave market's plot: gate in the middle of its front. `lot` is its front left corner, as for a house.
+inline constexpr double kSlaveYardWide = 34.0;
+inline constexpr double kSlaveYardDeep = 29.0;
+struct SlaveYard {
+    bool built = false;
+    Lot lot;
+};
+
+// A stair or a ledge people walk on above the street: a straight strip whose height goes evenly from za at a to zb at b.
+struct Slope {
+    Vec2 a;
+    Vec2 b;
+    double za = 0.0;
+    double zb = 0.0;
+    double half = 1.0;  // half its width
+};
+
+struct Output {
+    SlaveYard slaveMarket;
+    std::vector<Lot> lots;
+    std::vector<Lot> gardens;               // plots whose house is gone: overgrown, nothing built on them
+    std::map<std::string, std::vector<Instance>> pieces;
+    std::vector<Cable> cables;
+    std::vector<Person> people;
+    std::vector<Light> lights;
+    std::vector<Ribbon> ribbons;
+    std::vector<Frontage> frontages;
+    std::vector<Commons> commons;
+    std::vector<std::string> closedRoutes;  // ramps that gave way to a commons
+    std::vector<Slope> slopes;              // where the ground people walk on is higher than the street (CityGround.cpp)
+};
+
+// Adds a layout tile of the city generator (streets, plots, water) to the input; false when the text is not one.
+COLONY_API bool readLayoutTile(const std::string& json, Input& in);
+// Adds the decks, ramps and piers of the highways module's output.
+COLONY_API bool readHighway(const std::string& json, Input& in);
+
+// A scene file (tools/citygen/district/scene.py): tile and highway in one, with where to look and the seed.
+COLONY_API bool readScene(const std::string& json, Input& in, Rules& rules, std::uint64_t& seed);
+
+COLONY_API Output build(const Input& in, const Rules& rules, std::uint64_t seed);
+
+// Rows of real house walls for tools/citygen/district/far_kit.py to photograph: the far city's houses wear those pictures. One row
+// per finish, 60 m apart along Y and all alike: 24 m of frame house, 15 m of market house, 12 m of walk-up, 12 m of a free side and
+// 12 m of a back, all looking along -Y.
+COLONY_API Output wallSheet(std::uint64_t seed);
+
+// Adds the raised road's own pieces to the output, with the cars on it: not on closed ramps, and not the piers a commons
+// has its own kind for. `json` is the highways module's output.
+COLONY_API bool placeHighway(const std::string& json, std::uint64_t seed, Output& out);
+
+enum class Quality { Low, Medium, High, Ultra };
+// Takes away what a graphics setting does not show. Structure always stays; the same seed always loses the same pieces.
+// Drops what a setting does not show. With a reach (metres from the focus that a player can stand), also what nobody could ever
+// come close enough to see.
+COLONY_API void applyDetail(Output& out, Quality quality, Vec2 focus = {}, double reach = 0.0);
+// How far a piece is drawn, in metres; 0 = as far as one can see.
+COLONY_API float viewDistance(const std::string& mesh, Quality quality);
+// Real lights near the player; the rest only glow.
+COLONY_API int lightBudget(Quality quality);
+
+// What the exporter measured about each kit piece (data/city/district_pieces.json): its convex solids, corners as x, y, z.
+struct PieceInfo {
+    std::vector<std::vector<float>> solids;
+    float box[6] = {};             // min x, y, z, max x, y, z
+    bool nanite = false;
+};
+using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
+COLONY_API bool readPieceBook(const std::string& json, PieceBook& book);
+// The solid shapes of all placed pieces within `radius` of a point, where walkers and physics meet them.
+COLONY_API std::vector<SolidPlate> placedSolids(const Output& out, const PieceBook& book, Vec2 at, double radius);
+
+// True when two lots' floor plans overlap by more than a hair; exposed for the tests.
+COLONY_API bool lotsOverlap(const Lot& a, const Lot& b);
+
+}  // namespace colony::district

@@ -1,0 +1,357 @@
+#include "ColonySim/CityGround.h"
+
+#include "ColonySim/CityDistrict.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Regions.h"
+#include "ColonySim/Solids.h"
+#include "ColonySim/World.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <fstream>
+#include <iterator>
+#include <utility>
+
+namespace colony {
+
+namespace {
+
+constexpr double kCityGroundDeg = 57.29577951308232;
+
+bool cityGroundRead(const std::string& path, std::string& text) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        return false;
+    }
+    text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return !text.empty();
+}
+
+// A building of the street walls: its whole floor plan is solid, whatever its facade is made of.
+bool cityGroundLotPlate(const district::Lot& lot, double ox, double oy, SolidPlate& plate) {
+    const double c = std::cos(lot.yaw / kCityGroundDeg);
+    const double s = std::sin(lot.yaw / kCityGroundDeg);
+    const double corners[4][2] = {{0.0, 0.0}, {static_cast<double>(lot.w), 0.0}, {static_cast<double>(lot.w), static_cast<double>(lot.d)},
+                                  {0.0, static_cast<double>(lot.d)}};
+    std::vector<float> points;
+    for (const double z : {0.0, lot.height()}) {
+        for (const auto& p : corners) {
+            points.push_back(static_cast<float>(ox + lot.x + p[0] * c - p[1] * s));
+            points.push_back(static_cast<float>(oy + lot.y + p[0] * s + p[1] * c));
+            points.push_back(static_cast<float>(z));
+        }
+    }
+    return solidPlateFromPoints(points.data(), points.size() / 3, plate);
+}
+
+bool cityGroundInside(const std::vector<district::Vec2>& ring, double x, double y) {
+    bool in = false;
+    for (std::size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++) {
+        if ((ring[i].y > y) != (ring[j].y > y) && x < (ring[j].x - ring[i].x) * (y - ring[i].y) / (ring[j].y - ring[i].y) + ring[i].x) {
+            in = !in;
+        }
+    }
+    return in;
+}
+
+// Stairs and ledges: the ground under them is raised to their steps. A height is the corner four cells share, so the strip's own cells need
+// the corners a little beyond its edge too; where two strips meet, the nearer one decides.
+void cityGroundRaise(const std::vector<district::Slope>& slopes, double ox, double oy, Map& map) {
+    constexpr double kEdge = 0.72;    // the farthest corner of a cell somebody can stand in the middle of
+    constexpr double kSunk = 0.1;     // under the noses of the steps, so that no earth shows on them
+    for (const district::Slope& s : slopes) {
+        const double reach = s.half + 2.0;
+        const int x0 = std::max(0, static_cast<int>(std::floor(std::min(s.a.x, s.b.x) + ox - reach)));
+        const int x1 = std::min(map.width() - 1, static_cast<int>(std::ceil(std::max(s.a.x, s.b.x) + ox + reach)));
+        const int y0 = std::max(0, static_cast<int>(std::floor(std::min(s.a.y, s.b.y) + oy - reach)));
+        const int y1 = std::min(map.height() - 1, static_cast<int>(std::ceil(std::max(s.a.y, s.b.y) + oy + reach)));
+        // How far a point lies outside a strip, and the strip's height there.
+        const auto outside = [&](const district::Slope& q, double x, double y, double& z) {
+            const double len = std::max(0.01, std::hypot(q.b.x - q.a.x, q.b.y - q.a.y));
+            const double ux = (q.b.x - q.a.x) / len;
+            const double uy = (q.b.y - q.a.y) / len;
+            const double along = (x - q.a.x) * ux + (y - q.a.y) * uy;
+            const double across = std::fabs((y - q.a.y) * ux - (x - q.a.x) * uy);
+            z = std::max(0.0, q.za + (q.zb - q.za) * std::clamp(along / len, 0.0, 1.0) - (std::fabs(q.zb - q.za) > 0.1 ? kSunk : 0.03));
+            return std::max({0.0, across - q.half, -along, along - len});
+        };
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                double z = 0.0;
+                const double mine = outside(s, x - ox, y - oy, z);
+                if (mine > kEdge) {
+                    continue;
+                }
+                const bool nearest = std::none_of(slopes.begin(), slopes.end(), [&](const district::Slope& q) {
+                    double other = 0.0;
+                    return &q != &s && outside(q, x - ox, y - oy, other) < mine;
+                });
+                if (nearest) {
+                    map.setGroundHeight(CellPos{x, y, 0}, static_cast<float>(z) + map.groundHeight(0, 0));
+                }
+            }
+        }
+    }
+}
+
+}  // namespace
+
+CityRules CityRules::read(const DefDatabase& defs) {
+    CityRules r;
+    const Def* rules = defs.find("Rules", "CityRules");
+    if (rules == nullptr) {
+        return r;
+    }
+    r.scene = rules->text("scene");
+    r.name = rules->text("name");
+    r.faction = rules->text("faction");
+    for (std::size_t i = 0; i < rules->count("biomes"); ++i) {
+        r.biomes.push_back(rules->textAt("biomes", i));
+    }
+    r.mapSize = std::clamp(static_cast<int>(rules->integer("mapSize", r.mapSize)), 256, 1024);
+    r.people = std::clamp(static_cast<int>(rules->integer("people", r.people)), 1, 400);
+    return r;
+}
+
+int cityTile(const World& world, const DefDatabase& defs) {
+    const CityRules rules = CityRules::read(defs);
+    if (rules.scene.empty() || defs.dataRoot().empty()) {
+        return -1;  // no city, or defs made from texts with no data folder to read the scene from
+    }
+    int best = -1;
+    int bestScore = -1;
+    for (const WorldSettlement& s : world.settlements()) {
+        const Def* faction = defs.find("Factions", s.faction);
+        if (faction == nullptr || !world.canVisit(s.tile) || faction->flag("permanentEnemy") || faction->count("visitorKinds") == 0) {
+            continue;  // an enemy's for good, or nobody's: a faction with no people to live there
+        }
+        const WorldTile& t = world.tile(s.tile);
+        bool coast = false;
+        for (int dir = 0; dir < 8; ++dir) {
+            const int n = world.neighbour(s.tile, dir);
+            coast = coast || (n >= 0 && world.tile(n).water);
+        }
+        const bool biome = std::find(rules.biomes.begin(), rules.biomes.end(), world.biomeName(t)) != rules.biomes.end();
+        const int score = (coast ? 8 : 0) + (biome ? 4 : 0) + (s.faction == rules.faction ? 2 : 0) + (t.hilliness == Hilliness::Flat ? 1 : 0);
+        if (score > bestScore) {
+            bestScore = score;
+            best = s.tile;
+        }
+    }
+    return best;
+}
+
+bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& error) {
+    const CityRules rules = CityRules::read(defs);
+    std::string sceneText;
+    std::string bookText;
+    if (rules.scene.empty() || !cityGroundRead(defs.dataRoot() + "/city/scenes/" + rules.scene + ".json", sceneText) ||
+        !cityGroundRead(defs.dataRoot() + "/city/district_pieces.json", bookText)) {
+        error = "the city's files can't be read (data/city)";
+        return false;
+    }
+    district::Input in;
+    district::Rules how;
+    std::uint64_t seed = 0;
+    district::PieceBook book;
+    if (!district::readScene(sceneText, in, how, seed) || !district::readPieceBook(bookText, book)) {
+        error = "the city's files are damaged (data/city)";
+        return false;
+    }
+    district::Output city = district::build(in, how, seed);
+    district::placeHighway(sceneText, seed, city);
+
+    const int w = map.width();
+    const int h = map.height();
+    const double ox = w * 0.5 - how.focus.x;
+    const double oy = h * 0.5 - how.focus.y;
+    out = CityGround{};
+    out.scene = rules.scene;
+    out.originX = static_cast<float>(ox);
+    out.originY = static_cast<float>(oy);
+
+    // ---- Paving, and every solid shape ---------------------------------------------------------------------------------
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            map.setTerrain(CellPos{x, y, 0}, Terrain::RoughStone);  // walked and built on, and nothing grows
+        }
+    }
+    cityGroundRaise(city.slopes, ox, oy, map);
+    std::vector<SolidPlate> plates = district::placedSolids(city, book, how.focus, std::hypot(w, h) * 0.5);
+    for (SolidPlate& p : plates) {
+        for (std::size_t k = 0; k < p.corners; ++k) {
+            p.x[k] += out.originX;
+            p.y[k] += out.originY;
+        }
+        p.minX += out.originX;
+        p.maxX += out.originX;
+        p.minY += out.originY;
+        p.maxY += out.originY;
+    }
+    for (const district::Lot& lot : city.lots) {
+        SolidPlate p;
+        if (cityGroundLotPlate(lot, ox, oy, p)) {
+            plates.push_back(p);
+        }
+    }
+    std::erase_if(plates, [&](const SolidPlate& p) {
+        return p.maxX <= 0.0f || p.maxY <= 0.0f || p.minX >= static_cast<float>(w) || p.minY >= static_cast<float>(h);
+    });
+    for (std::size_t i = 0; i < plates.size(); ++i) {
+        plates[i].building = kCitySolids;
+        plates[i].level = 0;
+        plates[i].piece = static_cast<uint16_t>(i & 0xFFFFu);
+    }
+    out.shapes = static_cast<int>(plates.size());
+
+    // ---- Cells nobody fits in are walls to the paths, the regions and to sight; so is water, for now ----------------------
+    const auto block = [&](CellPos c, float top) {
+        if (map.walkable(c)) {
+            map.setBuilding(c, kNoEntity, Passage::Blocked, static_cast<uint8_t>(std::clamp(top * 10.0f, 1.0f, 254.0f)));
+            ++out.blockedCells;
+            return true;
+        }
+        return false;
+    };
+    for (const std::vector<district::Vec2>& ring : in.water) {
+        for (int y = 0; y < h && ring.size() > 2; ++y) {
+            for (int x = 0; x < w; ++x) {
+                if (cityGroundInside(ring, x + 0.5 - ox, y + 0.5 - oy)) {
+                    block(CellPos{x, y, 0}, 0.1f);
+                }
+            }
+        }
+    }
+    // Blocking a cell takes room from its neighbours, so look again until nothing changes.
+    for (int round = 0; round < 6; ++round) {
+        map.solids().set(kCitySolids, plates, map);
+        bool changed = false;
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const CellPos c{x, y, 0};
+                if (map.solids().cellState(c) != SolidCell::Full) {
+                    continue;
+                }
+                float top = 0.0f;
+                for (const int index : map.solids().platesInCell(c)) {
+                    const SolidPlate& p = map.solids().plate(index);
+                    if (p.blocksWalkers()) {
+                        top = std::max(top, p.zMax);
+                    }
+                }
+                changed = block(c, top) || changed;
+            }
+        }
+        if (!changed) {
+            break;
+        }
+    }
+
+    // ---- Where one arrives, and where people are ----------------------------------------------------------------------------
+    const district::Commons* square = nullptr;
+    for (const district::Commons& c : city.commons) {
+        square = square == nullptr || (c.ringway && !square->ringway) ? &c : square;
+    }
+    const double ax = square != nullptr ? square->x + ox : w * 0.5;
+    const double ay = square != nullptr ? square->y + oy : h * 0.5;
+    out.arrivalYaw = square != nullptr ? static_cast<float>(square->yaw) : 0.0f;
+    out.arrival = CellPos{-1, -1, 0};
+    double nearest = 1.0e18;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const double d = (x + 0.5 - ax) * (x + 0.5 - ax) + (y + 0.5 - ay) * (y + 0.5 - ay);
+            const CellPos c{x, y, 0};
+            if (d < nearest && map.walkable(c) && map.solids().cellState(c) == SolidCell::Clear) {
+                nearest = d;
+                out.arrival = c;
+            }
+        }
+    }
+    if (out.arrival.x < 0) {
+        error = "the city has no open ground";
+        return false;
+    }
+    // Closed yards nobody can get to are no ground at all: they would count as rooms waiting for a roof.
+    Regions& regions = map.regions();
+    std::vector<CellPos> shut;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const CellPos c{x, y, 0};
+            if (map.walkable(c) && !regions.canReach(out.arrival, c)) {
+                shut.push_back(c);
+            }
+        }
+    }
+    for (const CellPos& c : shut) {
+        block(c, 0.1f);
+    }
+    // Whoever stands in the slave market has a place of its own: the nearest cell one can stand on and walk to.
+    const auto marketCell = [&](const district::Person& p, CellPos& cell) {
+        const CellPos c{static_cast<int>(std::floor(p.x + ox)), static_cast<int>(std::floor(p.y + oy)), 0};
+        double closest = 1.6 * 1.6;
+        bool found = false;
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                const CellPos n{c.x + dx, c.y + dy, 0};
+                const double ax2 = n.x + 0.5 - p.x - ox;
+                const double ay2 = n.y + 0.5 - p.y - oy;
+                if (ax2 * ax2 + ay2 * ay2 < closest && map.inBounds(n) && map.walkable(n) && regions.canReach(out.arrival, n)) {
+                    closest = ax2 * ax2 + ay2 * ay2;
+                    cell = n;
+                    found = true;
+                }
+            }
+        }
+        return found;
+    };
+    std::vector<CellPos> ring;     // where the two fighters of the arena meet
+    std::vector<CellPos> corners;  // the judge and who waits for the next bout
+    for (const district::Person& p : city.people) {
+        if (p.action == "captive" || p.action == "dealer" || p.action == "warden") {
+            CellPos cell;
+            if (p.z < 0.5f && marketCell(p, cell)) {
+                if (p.action == "dealer") {
+                    out.market.dealer = cell;
+                    out.hasMarket = true;
+                } else {
+                    (p.action == "captive" ? out.market.stalls : out.market.guards).push_back(cell);
+                }
+            }
+            continue;
+        }
+        if (p.action == "fight" || p.action == "second") {  // the pit's own people (docs/design/arena.md)
+            CellPos cell;
+            if (p.z < 1.0f && marketCell(p, cell)) {
+                (p.action == "fight" ? ring : corners).push_back(cell);
+            }
+            continue;
+        }
+        CrowdPlace place;
+        place.x = static_cast<float>(p.x + ox);
+        place.y = static_cast<float>(p.y + oy);
+        place.yaw = p.yaw;
+        place.action = p.action;
+        place.cell = CellPos{static_cast<int>(std::floor(place.x)), static_cast<int>(std::floor(place.y)), 0};
+        if (p.z < 1.0f && map.walkable(place.cell) && map.solids().cellState(place.cell) != SolidCell::Full && regions.canReach(out.arrival, place.cell)) {
+            out.places.push_back(std::move(place));
+        }
+    }
+    if (ring.size() >= 2) {
+        out.arena.centre = ring[0];
+        for (const CellPos& c : corners) {
+            if (std::hypot(c.x - ring[0].x, c.y - ring[0].y) >= 5.0) {
+                out.arena.waiting.push_back(c);
+            }
+        }
+    }
+    if (out.places.empty()) {
+        error = "the city has no place for its people";
+        return false;
+    }
+    return true;
+}
+
+}  // namespace colony

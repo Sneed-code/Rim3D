@@ -107,6 +107,8 @@ public:
         skyFactor_ = std::move(skyFactor);
         cacheAt_ = -1;
     }
+    // How much is burning (Fire::danger). A large fire makes rain likelier and hurries the weather on. Set once; none: no fires.
+    void setFireDanger(std::function<double()> danger) { fireDanger_ = std::move(danger); }
     double outdoorTemperature() const { return temperatureAt(now_); }
     // Degrees added to the outdoor temperature at a game second (a volcanic winter's -7). Set by the disaster system
     // from its own saved state, so it is not saved here; without one it is 0.
@@ -228,6 +230,8 @@ private:
     // The weighted draw for the weather that begins at `seconds`; null without climate data.
     const Kind* pick(int64_t seconds, Rng& rng) const;
     void chooseNext(int64_t seconds);
+    bool largeFire() const;
+    bool cutShort(int64_t seconds) const;
     void begin(const Kind* kind, int64_t seconds, double hours);
     void updateSnow();
     bool holdsSnow(int index) const;
@@ -277,6 +281,12 @@ private:
     double snowPerHour_ = 5.0;
     double meltLow_ = 0.058;
     double meltHigh_ = 0.58;
+
+    // Large fires (Firewatcher).
+    std::function<double()> fireDanger_;
+    double fireDangerLimit_ = 90.0;
+    double fireRainFactor_ = 15.0;
+    double fireWeatherLength_ = 0.25;
 };
 
 }  // namespace colony

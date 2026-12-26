@@ -108,6 +108,15 @@ sc.cycles.device = "CPU"
 sc.render.bake.margin = 0
 for n, p in M.parts.items():
     obs[n].hide_render = n in uniq or bool(p.uvfrom) or (bool(p.like) and p.like[0] not in uniq) or n[-1:] in "123" and n.startswith("Track")
+# one joined object with a part number on it: Blender bakes many objects one after the other, each over the whole sheet
+for o in B:
+    a = o.data.attributes.new("pid", "FLOAT", "POINT")
+    a.data.foreach_set("value", np.full(len(o.data.vertices), o.pass_index, np.float32))
+if len(B) > 1:
+    select(B)
+    bpy.context.view_layer.objects.active = B[0]
+    bpy.ops.object.join()
+    B = [bpy.context.view_layer.objects.active]
 def bake(kind, size, samples):
     img = bpy.data.images.new("bake_" + kind, size, size, float_buffer=True, alpha=True)
     img.colorspace_settings.name = "Non-Color"
@@ -123,15 +132,15 @@ def bake(kind, size, samples):
             g = nt.nodes.new("ShaderNodeNewGeometry")
             ln(g.outputs["Position" if kind == "pos" else "Normal"], em.inputs[0])
         elif kind == "ids":
-            c = nt.nodes.new("ShaderNodeCombineColor"); o = nt.nodes.new("ShaderNodeObjectInfo")
+            c = nt.nodes.new("ShaderNodeCombineColor"); o = nt.nodes.new("ShaderNodeAttribute"); o.attribute_name = "pid"
             c.inputs[0].default_value = i / 64
             mu = nt.nodes.new("ShaderNodeMath"); mu.operation = "DIVIDE"; mu.inputs[1].default_value = 64
-            ln(o.outputs["Object Index"], mu.inputs[0]); ln(mu.outputs[0], c.inputs[1])
+            ln(o.outputs["Fac"], mu.inputs[0]); ln(mu.outputs[0], c.inputs[1])
             c.inputs[2].default_value = 1
             ln(c.outputs[0], em.inputs[0])
         else:
             c = nt.nodes.new("ShaderNodeCombineColor")
-            for j, (ins, d) in enumerate(((False, 0.10), (True, 0.0055), (False, 0.015))):
+            for j, (ins, d) in enumerate(((False, 0.10), (True, getattr(M, "edge_reach", 0.0055)), (False, 0.015))):
                 a = nt.nodes.new("ShaderNodeAmbientOcclusion"); a.inside = ins; a.samples = 1; a.inputs["Distance"].default_value = d
                 ln(a.outputs["AO"], c.inputs[j])
             ln(c.outputs[0], em.inputs[0])
@@ -242,6 +251,8 @@ for part, ax, at in getattr(M, "seams", []):  # skin joints: a groove, and a row
         H[s] += 0.0006 * step(r, 0.0062, 0.0048); C[s] *= (1 - 0.4 * step(np.abs(r - 0.0065), 0.0016, 0.0004))[:, None]; edge[s] = np.maximum(edge[s], 0.40 * step(r, 0.006, 0.004))
 # stencils
 for text, part, at, face, size in getattr(M, "decals", []):
+    if part not in M.parts:  # this sheet holds only some of the machine's parts
+        continue
     pid = list(M.parts).index(part) + 1
     F = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 160)
     bb = F.getbbox(text); im = Image.new("L", (bb[2] + 40, bb[3] + 40)); ImageDraw.Draw(im).text((20, 10), text, 255, font=F); im = np.asarray(im) / 255.0
@@ -272,13 +283,36 @@ def wear(chips, dirt, seed=0):
     e = step(edge, 0.10, 0.55)
     ch = step(e * 0.85 + 0.17 * grit + 0.30 * (low - 0.5) + chips, 0.62, 0.70) * paint
     ring = step(e * 0.85 + 0.17 * grit + 0.30 * (low - 0.5) + chips, 0.52, 0.62) * paint
-    scr = step(sc1, 0.35, 0.8) * paint * (0.25 + 0.75 * step(low, 0.4, 0.7))
+    scr = step(sc1, 0.35, 0.8) * paint * (0.25 + 0.75 * step(low, 0.4, 0.7)) * getattr(M, "flake", 1)
     C = mix(C, C * 0.62 + lin(np.array([92, 58, 40], np.float32) / 255) * 0.22, ring * 0.75)
     C = mix(C, steel, np.clip(ch + scr * 0.5, 0, 1)); Me = mix(Me, np.ones_like(Me), np.clip(ch + scr * 0.4, 0, 1)); Ro = mix(Ro, 0.36 + 0.10 * grit.clip(-1, 2), ch)
     H -= ch * 0.00009 + scr * 0.00003
     # bare metal shines on its edges, dulls elsewhere
     bare = (Me > 0.5) & (paint < 0.5)
     Ro = np.where(bare, np.clip(Ro - 0.14 * e + 0.12 * im13, 0.12, 1), Ro); C = np.where(bare[:, None], C * (1 + 0.45 * e)[:, None], C)
+    # old polish: tarnish left in the corners of the ornament, rubbed bright on what sticks out
+    if "patina" in pal:
+        t = np.clip(0.9 * step(1 - ao, 0.18, 0.75) + 0.8 * step(crev, 0.12, 0.7) + 0.45 * step(low * 0.5 + im13 * 0.8, 0.45, 0.9), 0, 0.85) * (mt == kit.MI["brass"]) * (1 - 0.7 * e)
+        C = mix(C, C * lin(np.array(pal["patina"], np.float32) / 255), t); Ro = np.clip(Ro + 0.22 * t, 0, 1)
+    # a campaign's wear (M.grit): paint flaked off in islands with a burnt rim, brown stain, runs down from every ledge
+    gr_ = getattr(M, "grit", 0)
+    if gr_:
+        run = nd.map_coordinates(np.random.default_rng(55 + seed).random((64, 64, 64)).astype(np.float32), ((P / (0.011, 0.011, 0.15) + 70) % 64).T, order=1, mode="grid-wrap")
+        isl = 0.46 * noise(0.030, seed=21 + seed) + 0.24 * noise(0.008, seed=22) + 0.16 * noise(0.0035, seed=23) + 0.26 * e + 0.16 * low + 0.05 * grit.clip(-2, 2)
+        cut_ = 0.735 - 0.055 * gr_ + 0.055 * (1 - getattr(M, "flake", 1))
+        fl, rim = step(isl, cut_, cut_ + 0.010) * paint, step(isl, cut_ - 0.030, cut_) * paint
+        C = mix(C, C * 0.45 + 0.004, rim * 0.6); C = mix(C, lin(np.array([58, 53, 49], np.float32) / 255)[None] * (0.6 + 0.8 * fine)[:, None], fl)
+        Me = mix(Me, np.full_like(Me, 0.8), fl); Ro = mix(Ro, 0.50 + 0.12 * fine, fl); H -= fl * 0.00022
+        stain = step(0.55 * low + 0.45 * midn, 0.38, 0.72) * 0.42 + step(run * 0.75 + 0.35 * low, 0.62, 0.92) * (1 - up) * 0.62
+        soft = np.clip(stain * gr_ * (0.35 + 0.65 * np.maximum(paint, (mt == kit.MI["fabric"]) * 0.9)), 0, 0.85)
+        C = mix(C, C * lin(np.array([176, 142, 104], np.float32) / 255), soft); Ro = np.clip(Ro + 0.12 * soft, 0, 1)
+        # broad tone: plates darker towards the ground and in slow patches, so nothing is one flat colour
+        C *= (1 - paint * (0.26 * step(0.55 * low + 0.45 * midn, 0.56, 0.36) + (0.24 * step(P[:, 2], 1.25, 0.25) if getattr(M, "info_mud", 0) else 0)))[:, None]
+        # bare metal: rubbed bright along its edges, blotched dull and brown between, fine scratches everywhere
+        mb = bare & ~np.isin(mt, [kit.MI[m] for m in ("glass", "glow", "lamp")])
+        hot_ = step(e + 0.25 * (fine - 0.5), 0.25, 0.8); bl = step(0.6 * midn + 0.4 * fine, 0.42, 0.62); sx = step(sc1, 0.30, 0.8)
+        C = np.where(mb[:, None], C * (0.72 + 0.40 * bl + 0.75 * hot_ + 0.35 * sx)[:, None], C); Ro = np.where(mb, np.clip(Ro + 0.16 * (1 - bl) - 0.10 * hot_, 0.1, 1), Ro)
+        C *= (1 - (0.40 * step(crev, 0.10, 0.55) + 0.36 * step(1 - ao, 0.18, 0.75)) * np.where(mt == kit.MI["mesh"], 0.3, 1))[:, None].clip(0.15, 1)
     # grease and handling on the paint
     Ro = np.clip(Ro + 0.16 * (im7 - im7.mean()) + 0.10 * (im13 - im13.mean()), 0.05, 1)
     # dirt: corners, streaks down the sides, dust on top, mud low down
@@ -290,7 +324,13 @@ def wear(chips, dirt, seed=0):
     d += 0.55 * step(leak, 0.25, 0.9) * (1 - up) * step(midn, 0.3, 0.7)
     d += up * (0.22 + 0.30 * im13)
     d += step(z, M.info_mud, 0.0) * (0.55 + 0.6 * step(low * 0.5 + midn * 0.5, 0.35, 0.62)) if getattr(M, "info_mud", 0) else 0
-    d = np.clip(d * dirt * (0.75 + 0.5 * midn), 0, 0.94) * np.where(clean, 0.12, 1)
+    d = np.clip(d * dirt * (0.75 + 0.5 * midn), 0, 0.94) * np.where(clean, 0.12, 1) * np.where(mt == kit.MI["mesh"], 0.10, 1)
+    if getattr(M, "grit", 0):  # cloth: sun-faded folds, dark sweat and oil, hems stiff with mud
+        cl_ = (mt == kit.MI["fabric"]) | (mt == kit.MI["mesh"])
+        blot = step(0.6 * noise(0.075, seed=31) + 0.4 * noise(0.020, seed=32), 0.44, 0.62)
+        C = np.where(cl_[:, None], C * (0.62 + 0.62 * (1 - blot))[:, None], C)
+        hem = step(z + 0.10 * (blot - 0.5) + 0.10 * (midn - 0.5), 0.80, 0.42) * cl_
+        d = np.clip(d + hem * 0.55 * (0.5 + 0.7 * blot), 0, 0.92)
     C = mix(C, soil, d); Ro = mix(Ro, np.full_like(Ro, 0.88), d); Me = mix(Me, np.zeros_like(Me), d); H += d * 0.00012 * (0.5 + fine)
     return C, Ro, Me, H
 def sheet(a, fill=0.0):
@@ -313,6 +353,7 @@ save(fill(sheet(srgb(E))), "Emissive", N // 2)
 say("clean set saved")
 # ---- shot up: bullet strikes with torn paint, soot, more bare metal ----
 s = np.flatnonzero(((paint > 0.5) | (mt == kit.MI["shell"])) & (ao > 0.6))
+if not len(s): s = np.arange(len(P))  # a piece without paint, such as a scabbard
 hits = P[rg.choice(s, 90)] ; rad = rg.uniform(0.006, 0.013, 90)
 C2, R2, M2, H2 = wear(getattr(M, "chips", 0.0) + 0.09, getattr(M, "dirt", 1.0), 1)
 dist, who = cKDTree(hits).query(P, workers=-1, distance_upper_bound=0.09); who = np.minimum(who, 89)

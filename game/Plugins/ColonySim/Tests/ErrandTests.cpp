@@ -89,6 +89,16 @@ Quest errandTestDraw(Sim& sim, const std::string& kind, uint32_t id) {
     return q;
 }
 
+// A colony with towns of several factions within reach, one of them its enemy.
+SimSettings errandTestNeighbours() { return errandTestSettings(4); }
+
+void errandTestFoes(Sim& sim) {
+    std::string ignored;
+    for (const char* side : {"FreeHold", "ClanFierce"}) {
+        sim.trade().adjustGoodwill(side, -100.0f, ignored);
+    }
+}
+
 // Puts a drawn offer in the list and takes it; nullptr if that fails.
 Quest* errandTestTake(Sim& sim, const std::string& kind, const std::string& twist = std::string()) {
     QuestSystemState& state = sim.quests().state();
@@ -347,12 +357,9 @@ TEST_CASE("errands: every job, choice and twist has its words, and none of them 
 }
 
 TEST_CASE("errands: few rules make many quests, and no slot is left empty") {
-    Sim sim(errandTestSettings(), errandTestDefs());
+    Sim sim(errandTestNeighbours(), errandTestDefs());
     ERRAND_REQUIRE(sim.setupErrors().empty());
-    std::string ignored;
-    for (const char* side : {"FreeHold", "ClanFierce"}) {
-        sim.trade().adjustGoodwill(side, -100.0f, ignored);  // a hostile town within reach
-    }
+    errandTestFoes(sim);
     ErrandSystem draws(sim);
     std::set<std::string> kinds;
     std::set<std::string> stories;
@@ -408,6 +415,14 @@ TEST_CASE("errands: a rescue: into the place, home with whoever was held, and th
     const Site* site = errandTestSite(*map, key);
     ERRAND_REQUIRE(site != nullptr);
     ERRAND_REQUIRE(site->captives.size() == 1);
+    // The way in was fought clear: its turrets too, or they shoot whoever is led out.
+    std::vector<Entity> turrets;
+    for (const auto [e, turret] : map->things().registry().view<const Turret>().each()) {
+        turrets.push_back(e);
+    }
+    for (const Entity e : turrets) {
+        map->things().destroy(e);
+    }
     errandTestHold(sim, *map, lead, site->entrance, 60, [&] { return site->captives[0].pawn != kNoEntity; });
     const Entity held = site->captives[0].pawn;
     ERRAND_REQUIRE(held != kNoEntity);
@@ -433,6 +448,9 @@ TEST_CASE("errands: a rescue: into the place, home with whoever was held, and th
     map->submit(form);
     const size_t away = sim.caravans().caravans().size();
     for (int i = 0; i < kSecondsPerDay && sim.caravans().caravans().size() == away; ++i) {
+        if (i % 600 == 599 && map->caravans().caravans().empty()) {
+            map->submit(form);  // it had a breakdown on the way out: off again once that is over
+        }
         sim.step();  // it packs, walks off that map and is on the colony's world map
     }
     ERRAND_REQUIRE(!sim.caravans().caravans().empty());
@@ -659,11 +677,8 @@ TEST_CASE("errands: a place is held against an attack that comes when somebody s
 }
 
 TEST_CASE("errands: beating a hostile town down is noticed") {
-    Sim sim(errandTestSettings(), errandTestDefs());
-    std::string ignored;
-    for (const char* side : {"FreeHold", "ClanFierce"}) {
-        sim.trade().adjustGoodwill(side, -100.0f, ignored);
-    }
+    Sim sim(errandTestNeighbours(), errandTestDefs());
+    errandTestFoes(sim);
     Quest* q = errandTestTake(sim, "Errand_BreakTown");
     ERRAND_REQUIRE(q != nullptr);
     const uint32_t id = q->id;
@@ -696,11 +711,9 @@ TEST_CASE("errands: beating a hostile town down is noticed") {
 
 TEST_CASE("errands: every twist of every job can come up, be saved and be answered each way") {
     const DefDatabase& defs = *errandTestDefs();
-    Sim sim(errandTestSettings(), errandTestDefs());
+    Sim sim(errandTestNeighbours(), errandTestDefs());
     std::string ignored;
-    for (const char* side : {"FreeHold", "ClanFierce"}) {
-        sim.trade().adjustGoodwill(side, -100.0f, ignored);
-    }
+    errandTestFoes(sim);
     int answered = 0;
     for (const DefId twistId : defs.idsOfKind("ErrandTwists")) {
         const Def& twist = defs.get(twistId);

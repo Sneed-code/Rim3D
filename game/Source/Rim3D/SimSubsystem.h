@@ -9,6 +9,7 @@
 #include "ColonySim/Snapshot.h"
 
 #include <memory>
+#include <vector>
 
 #include "SimSubsystem.generated.h"
 
@@ -46,6 +47,8 @@ struct FSimStartOptions
 	int32 WorldWidth = 0;
 	int32 WorldHeight = 0;
 	int32 WorldStartTile = -1;
+	/** How the world is made (colony::World::kPlanetGenerator...). 0: the newest; a game begun before keeps its own. */
+	int32 WorldGenerator = 0;
 	/** Real minutes a game day lasts at 1x, 48 to 120 (docs/design/day-length.md). The game's own start takes the
 	 *  player's setting (the Settings window); command line: -SimDayMinutes=<n>. */
 	int32 DayMinutes = 48;
@@ -284,6 +287,16 @@ private:
 	void DrawDebug() const;
 
 	std::unique_ptr<colony::Sim> Sim;
+	/** Sims that were replaced (a new game, a loaded save), kept for two frames more: the terrain, the buildings and others
+	 *  hold a pointer to the sim they were built from until their own next tick, and may be asked before it. */
+	struct FRetiredSim
+	{
+		std::unique_ptr<colony::Sim> Sim;
+		uint64 Frame = 0;
+	};
+	std::vector<FRetiredSim> Retired;
+	/** Call before Sim gets another one. */
+	void RetireSim();
 	std::shared_ptr<const colony::DefDatabase> Defs;
 	FSimStartOptions StartOptions;
 	bool bTitleRunning = false;  // the running sim was started as the title's backdrop

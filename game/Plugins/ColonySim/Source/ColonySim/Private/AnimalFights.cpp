@@ -8,7 +8,9 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
@@ -27,6 +29,7 @@ constexpr int kFightFarCheck = 3;      // and at a chasing one that is still far
 constexpr float kFightFarMetres = 8.0f;
 constexpr float kFightEatReach = 1.2f; // a predator eats a corpse from this close
 constexpr float kFightRetarget = 0.5f; // a chaser sets off again when its enemy is this far from the goal
+constexpr int kFightStalkCheck = 10;   // steps between looks of a creeping predator
 constexpr int kFightGiveUpWait = 20;   // a chaser that cannot get to its enemy stops for this long
 
 constexpr int64_t kFightSecondsPerYear = kDaysPerYear * kSecondsPerDay;
@@ -95,7 +98,7 @@ bool AnimalSystem::enrage(Entity animal, AnimalTemper temper, Entity target) {
 
 void AnimalSystem::beginChase(Entity e, Animal& a, const Kind& kind, Entity enemy, AnimalTemper temper, int64_t chaseUntil) {
     entt::registry& reg = things_.registry();
-    (void)kind;
+    const bool already = a.mode == AnimalMode::Chase || a.mode == AnimalMode::Fight || a.mode == AnimalMode::Roar;
     // A manhunter that picks a new target stays a manhunter; a prey chase keeps the animal calm.
     if (temper != AnimalTemper::Calm || a.temper == AnimalTemper::Calm) {
         a.temper = temper;
@@ -107,6 +110,17 @@ void AnimalSystem::beginChase(Entity e, Animal& a, const Kind& kind, Entity enem
     a.feeding = false;
     if (Mover* mover = reg.try_get<Mover>(e)) {
         fightStop(*mover);
+    }
+    // A big hunter turning on a person some way off stands and roars at them first. A new blow or shot cuts it short: it
+    // is hurt again, and that begins the chase at once.
+    if (kind.roarSteps > 0 && !already && temper != AnimalTemper::Calm && a.burrow == BurrowPhase::None && !reg.all_of<Animal>(enemy) && isAdult(e)) {
+        const Position& own = reg.get<Position>(e);
+        const Position& at = reg.get<Position>(enemy);
+        if (own.level == at.level && fightDist2(own.x, own.y, at.x, at.y) > rules_.roarBeyond * rules_.roarBeyond) {
+            a.mode = AnimalMode::Roar;
+            a.nextThink = time_.seconds + kind.roarSteps;
+            faceToward(e, at.x, at.y);
+        }
     }
 }
 
@@ -124,7 +138,7 @@ float AnimalSystem::manhunterChanceOf(Entity animal) const {
 void AnimalSystem::hurt(Entity victim, Entity attacker) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(victim) || !reg.valid(attacker) || victim == attacker || !reg.all_of<Animal, Position>(victim) ||
-        !reg.all_of<Position>(attacker) || fightDead(reg, victim)) {
+        !reg.all_of<Position>(attacker) || fightDead(reg, victim) || reg.all_of<Mount>(victim)) {
         return;
     }
     const Kind* kindPtr = kindOf(victim);
@@ -143,7 +157,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
     // Its herd mates run.
     if (a.herd != 0) {
         for (const auto [mate, ma, mp] : reg.view<Animal, const Position>().each()) {
-            if (mate == victim || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
+            if (mate == victim || reg.all_of<Mount>(mate) || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
                 ma.mode == AnimalMode::Chase || ma.mode == AnimalMode::Fight || fightDead(reg, mate) ||
                 fightDist2(mp.x, mp.y, reg.get<Position>(victim).x, reg.get<Position>(victim).y) > rules_.herdAlert * rules_.herdAlert) {
                 continue;
@@ -169,6 +183,9 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
     if (a.temper == AnimalTemper::Manhunter) {
         if (a.enemy == kNoEntity || !reg.valid(a.enemy) || fightDead(reg, a.enemy)) {
             beginChase(victim, a, kind, attacker, AnimalTemper::Manhunter, a.temperUntil);
+        } else if (a.mode == AnimalMode::Roar) {
+            a.mode = AnimalMode::Chase;  // shot as it roars: it charges at once
+            a.nextThink = now;
         }
         return;
     }
@@ -192,16 +209,21 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
 void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
     struct Point {
         float x, y;
+        float run;   // metres within which an animal runs from it
+        float hear;  // and within which it looks up
+        int legs;    // how many more legs it runs
     };
     std::vector<Point> points;
     for (size_t i = from; i < events.size(); ++i) {
         const Event& ev = events[i];
         if (ev.type == EventType::ShotFired) {
-            points.push_back(Point{ev.x, ev.y});
+            const float own = ev.def.valid() && ev.def.value < noise_.size() ? noise_[ev.def.value] : 0.0f;  // a bow is quiet
+            const float run = own > 0.0f ? std::min(rules_.scareRadius, own * rules_.quietScare) : rules_.scareRadius;
+            points.push_back(Point{ev.x, ev.y, run, own > 0.0f ? std::min(own, rules_.hearShot) : rules_.hearShot, own > 0.0f ? 0 : 1});
         } else if (ev.type == EventType::MeleeHit && (ev.hit == ProjectileHitKind::Pawn || ev.hit == ProjectileHitKind::Armor)) {
-            points.push_back(Point{ev.x, ev.y});
+            points.push_back(Point{ev.x, ev.y, rules_.scareRadius, rules_.scareRadius, 0});
         } else if (ev.type == EventType::Explosion) {
-            points.push_back(Point{ev.x, ev.y});
+            points.push_back(Point{ev.x, ev.y, std::max(rules_.scareRadius, rules_.blastScare), 2.0f * rules_.hearShot, 2});
         }
     }
     if (points.empty()) {
@@ -209,17 +231,16 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
     }
     entt::registry& reg = things_.registry();
     const int64_t now = time_.seconds;
-    const float r2 = rules_.scareRadius * rules_.scareRadius;
     std::vector<Entity> scared;
     for (const auto [e, a, pos] : reg.view<Animal, const Position>().each()) {
         if (!a.started || a.temper != AnimalTemper::Calm || a.mode == AnimalMode::Flee || a.mode == AnimalMode::Chase ||
             a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Feast || a.mode == AnimalMode::Leave ||
-            a.mode == AnimalMode::Seized) {
+            a.mode == AnimalMode::Seized || reg.all_of<Mount>(e)) {
             continue;
         }
         bool near = false;
         for (const Point& p : points) {
-            near = near || fightDist2(pos.x, pos.y, p.x, p.y) <= r2;
+            near = near || fightDist2(pos.x, pos.y, p.x, p.y) <= std::max(p.run, p.hear) * std::max(p.run, p.hear);
         }
         if (near) {
             scared.push_back(e);
@@ -242,14 +263,24 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
             continue;  // busy hauling
         }
         const Position& pos = reg.get<Position>(e);
-        const Point* nearest = &points.front();
+        // The nearest it runs from, else the nearest it only hears.
+        const Point* run = nullptr;
+        const Point* heard = nullptr;
         for (const Point& p : points) {
-            if (fightDist2(pos.x, pos.y, p.x, p.y) < fightDist2(pos.x, pos.y, nearest->x, nearest->y)) {
-                nearest = &p;
+            const float d2 = fightDist2(pos.x, pos.y, p.x, p.y);
+            if (d2 <= p.run * p.run && (run == nullptr || d2 < fightDist2(pos.x, pos.y, run->x, run->y))) {
+                run = &p;
+            }
+            if (d2 <= p.hear * p.hear && (heard == nullptr || d2 < fightDist2(pos.x, pos.y, heard->x, heard->y))) {
+                heard = &p;
             }
         }
-        Rng rng = fightRngFor(seed_, e, now);
-        startFlee(e, a, *kind, nearest->x, nearest->y, rng);
+        if (run != nullptr) {
+            Rng rng = fightRngFor(seed_, e, now);
+            startFlee(e, a, *kind, run->x, run->y, rng, 1.0f, 0.0f, a.wild ? run->legs : 0);
+        } else if (heard != nullptr && a.wild && now >= a.alertAfter) {
+            lookUp(e, a, heard->x, heard->y, rules_.alertSeconds);
+        }
     }
 }
 
@@ -278,7 +309,9 @@ bool AnimalSystem::walkAt(Entity e, Animal& a, const Kind& kind, float x, float 
 }
 
 // Runs from (fromX, fromY): the straight line away if it is clear, else the nearest turn from it that is.
-void AnimalSystem::startFlee(Entity e, Animal& a, const Kind& kind, float fromX, float fromY, Rng& rng, float speedShare) {
+void AnimalSystem::startFlee(Entity e, Animal& a, const Kind& kind, float fromX, float fromY, Rng& rng, float speedShare,
+                             float distance, int legs) {
+    const float reach = distance > 0.0f ? distance : rules_.fleeDistance;
     entt::registry& reg = things_.registry();
     const Position pos = reg.get<Position>(e);
     float dx = pos.x - fromX;
@@ -297,12 +330,15 @@ void AnimalSystem::startFlee(Entity e, Animal& a, const Kind& kind, float fromX,
         for (const float turn : kTurns) {
             const float c = std::cos(turn);
             const float s = std::sin(turn);
-            const float tx = pos.x + (dx * c - dy * s) * rules_.fleeDistance * share;
-            const float ty = pos.y + (dx * s + dy * c) * rules_.fleeDistance * share;
+            const float tx = pos.x + (dx * c - dy * s) * reach * share;
+            const float ty = pos.y + (dx * s + dy * c) * reach * share;
             if (walkAt(e, a, kind, tx, ty, speedShare, AnimalMode::Flee)) {
                 a.until = time_.seconds + rules_.fleeSteps;
                 a.nextThink = time_.seconds + kFightFleeCheck;
                 a.feeding = false;
+                a.fleeX = fromX;
+                a.fleeY = fromY;
+                a.fleeLegs = static_cast<uint8_t>(std::clamp(legs, 0, 5));
                 ++saved_.stats.scares;
                 return;
             }
@@ -359,7 +395,7 @@ int AnimalSystem::spawnManhunters(DefId def, int count, double hours, Entity tar
             a.staysUntil = until;  // it does not walk off the edge again before the pack is done
             if (enrage(e, AnimalTemper::Manhunter, placed == 0 ? target : kNoEntity)) {
                 a.temperUntil = until;
-                if (a.mode == AnimalMode::Chase) {
+                if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Roar) {
                     a.until = std::max(a.until, until);
                 }
             }
@@ -449,7 +485,7 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
     // A temper that has run its time.
     if ((a.temper == AnimalTemper::Revenge || a.temper == AnimalTemper::Manhunter) && now >= a.temperUntil) {
         a.temper = AnimalTemper::Calm;
-        if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Fight) {
+        if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Fight || a.mode == AnimalMode::Roar) {
             fightStop(mover);
             a.mode = AnimalMode::Idle;
         }
@@ -464,8 +500,27 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
             mover.gaveUp = false;
             fightStop(mover);
             a.mode = AnimalMode::Idle;
+            if (a.fleeLegs > 0) {
+                // A long flight: on from the same place, then it stops and looks back.
+                Rng rng = fightRngFor(seed_, e, now);
+                const int legs = a.fleeLegs - 1;
+                const float speed = mover.metresPerStep / std::max(0.001f, kind.topSpeed);
+                a.fleeLegs = 0;
+                startFlee(e, a, kind, a.fleeX, a.fleeY, rng, speed, 0.0f, legs);
+                if (a.mode == AnimalMode::Flee) {
+                    return true;
+                }
+            }
+            if (a.wild && !kind.predator && a.temper == AnimalTemper::Calm) {
+                lookUp(e, a, a.fleeX, a.fleeY, rules_.alertSeconds);
+                return true;
+            }
             return false;
+        case AnimalMode::Stalk: return stalkStep(e, a, kind, now);
+        case AnimalMode::Nuzzle:
+        case AnimalMode::Petted: return nuzzleStep(e, a, kind, now);
         case AnimalMode::Chase:
+        case AnimalMode::Roar:  // roared out: chaseStep sets off
         case AnimalMode::Fight: return chaseStep(e, a, kind, now);
         case AnimalMode::Feast:
         case AnimalMode::Gorge: return feastStep(e, a, kind, now);
@@ -487,7 +542,7 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
         const Entity target = now >= a.huntAfter ? nearestColonist(e, rules_.manhunterSight) : kNoEntity;
         if (target != kNoEntity) {
             beginChase(e, a, kind, target, AnimalTemper::Manhunter, a.temperUntil);
-            return chaseStep(e, a, kind, now);
+            return a.mode == AnimalMode::Roar || chaseStep(e, a, kind, now);
         }
     }
     return false;
@@ -526,6 +581,16 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     }
     if (a.burrow != BurrowPhase::None) {
         a.nextThink = now + 1;  // the burrow has it (AnimalBurrow.cpp)
+        return true;
+    }
+    if (fighters_ != nullptr && fighters_->pouncing(e)) {
+        a.nextThink = now + 1;  // in the air: FighterSystem::pounceStep has it
+        return true;
+    }
+    if (thrown_ != nullptr && thrown_->grabbing(e)) {
+        fightStop(mover);  // someone in its jaws, or about to be: ThrowSystem has it
+        a.mode = AnimalMode::Fight;
+        a.nextThink = now + 1;
         return true;
     }
     const Entity enemy = a.enemy;
@@ -571,6 +636,18 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         finish(false);
         return true;
     }
+    // A beast with a `grab` plunges at someone a few metres off, picks them up and flings them (thrown-bodies.md).
+    if (thrown_ != nullptr && isAdult(e) && (melee_ == nullptr || melee_->ready(e)) && thrown_->startGrab(e, enemy)) {
+        fightStop(mover);
+        a.mode = AnimalMode::Fight;
+        a.nextThink = now + 1;
+        return true;
+    }
+    if (reg.any_of<Held, Thrown>(enemy)) {
+        fightStop(mover);  // in another's jaws, or still in the air: it waits
+        a.nextThink = now + 2;
+        return true;
+    }
     const Position& pos = reg.get<Position>(e);
     const Position& target = reg.get<Position>(enemy);
     // Prey keeps running while it is hunted.
@@ -609,6 +686,12 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     if (kind.burrower && target.level == 0 && startDive(e, a, kind, d, now)) {
         return true;
     }
+    // A raptor springs the last few metres (`pounce`, animal-fights.md): not the young, not at someone on a horse.
+    if (kind.pounces && fighters_ != nullptr && isAdult(e) && !reg.all_of<Rider>(enemy) && fighters_->spring(e, enemy)) {
+        a.mode = AnimalMode::Chase;
+        a.nextThink = now + 1;
+        return true;
+    }
     const bool moved = fightDist2(static_cast<float>(a.goal.x) + 0.5f, static_cast<float>(a.goal.y) + 0.5f, target.x, target.y) >
                        kFightRetarget * kFightRetarget;
     if (a.mode != AnimalMode::Chase || mover.arrived() || mover.gaveUp || moved) {
@@ -630,11 +713,12 @@ bool AnimalSystem::startHunt(Entity e, Animal& a, const Kind& kind, Rng& rng) {
     const int64_t now = time_.seconds;
     const Position& pos = reg.get<Position>(e);
     const float myCap = capacity(kind, now - a.bornAt);
-    const float maxSize = myCap * rules_.preyMaxRatio;
+    const float maxSize = myCap * rules_.preyMaxRatio * (1.0f + rules_.packPrey * static_cast<float>(packSize(e, a) - 1));
+    const float maxPerson = myCap * rules_.preyMaxRatio;
     const float r2 = rules_.huntRadius * rules_.huntRadius;
     struct Candidate {
         Entity pawn;
-        float d2;
+        float d2;       // the distance squared, less for easy prey (the young, the hurt, one on its own)
         bool colonist;
     };
     std::vector<Candidate> found;
@@ -655,9 +739,12 @@ bool AnimalSystem::startHunt(Entity e, Animal& a, const Kind& kind, Rng& rng) {
             if (capacity(*ok, now - oa->bornAt) > maxSize) {
                 continue;
             }
-            found.push_back(Candidate{other, d2, false});
+            const Health* oh = reg.try_get<Health>(other);
+            const bool hurtPrey = oh != nullptr && !oh->injuries.empty();
+            const bool young = stageAt(*ok, now - oa->bornAt) + 1 < static_cast<int>(ok->stages.size());
+            found.push_back(Candidate{other, d2 * (young ? 0.5f : 1.0f) * (hurtPrey ? 0.5f : 1.0f) * (oa->herd == 0 ? 0.8f : 1.0f), false});
         } else if (fightPlayerSide(reg, other)) {
-            if (defs_.get(thing.def).number("race.baseBodySize", 1.0) > static_cast<double>(maxSize)) {
+            if (defs_.get(thing.def).number("race.baseBodySize", 1.0) > static_cast<double>(maxPerson)) {
                 continue;
             }
             // Alone: no other colonist who can fight within loneRadius.
@@ -690,7 +777,22 @@ bool AnimalSystem::startHunt(Entity e, Animal& a, const Kind& kind, Rng& rng) {
             continue;
         }
         ++saved_.stats.hunts;
-        beginChase(e, a, kind, c.pawn, c.colonist ? AnimalTemper::Hunting : AnimalTemper::Calm, now + rules_.huntChaseSteps);
+        // One that hunts in a pack runs its prey down over a long way; one that hunts alone has a short sprint in it.
+        const int64_t chaseUntil = now + (kind.herdMax > 1 || c.colonist ? rules_.huntChaseSteps : std::min(rules_.sprintSteps, rules_.huntChaseSteps));
+        const float dx = op.x - pos.x;
+        const float dy = op.y - pos.y;
+        const AnimalMode preyMode = c.colonist ? AnimalMode::Idle : reg.get<Animal>(c.pawn).mode;
+        if (!c.colonist) {
+            callPack(e, a, kind, c.pawn, now + rules_.stalkSteps);
+            if (dx * dx + dy * dy > rules_.pounceRange * rules_.pounceRange && preyMode != AnimalMode::Flee && preyMode != AnimalMode::Alert) {
+                // It creeps up first; the prey and its herd know nothing yet.
+                ++saved_.stats.stalks;
+                beginChase(e, a, kind, c.pawn, AnimalTemper::Calm, now + rules_.stalkSteps);
+                a.mode = AnimalMode::Stalk;
+                return true;
+            }
+        }
+        beginChase(e, a, kind, c.pawn, c.colonist ? AnimalTemper::Hunting : AnimalTemper::Calm, chaseUntil);
         if (c.colonist) {
             a.temperUntil = now + rules_.huntChaseSteps;
         } else {
@@ -752,7 +854,29 @@ bool AnimalSystem::feastStep(Entity e, Animal& a, const Kind& kind, int64_t now)
             return true;
         }
         const float cap = capacity(kind, now - a.bornAt);
-        a.food = std::min(cap, a.food - foodFallPerSecond(kind, now - a.bornAt) * static_cast<float>(now - a.foodAt) + meatNutritionOf(corpse));
+        // Its pack mates at the kill have had their share.
+        std::vector<Entity> mates;
+        if (a.herd != 0) {
+            for (const auto [mate, ma, mp] : reg.view<Animal, const Position>().each()) {
+                if (mate != e && ma.herd == a.herd && ma.enemy == corpse && (ma.mode == AnimalMode::Feast || ma.mode == AnimalMode::Gorge) &&
+                    fightDist2(mp.x, mp.y, cp.x, cp.y) <= rules_.packRange * rules_.packRange) {
+                    mates.push_back(mate);
+                }
+            }
+        }
+        const float each = meatNutritionOf(corpse) / static_cast<float>(1 + mates.size());
+        for (const Entity mate : mates) {
+            Animal& ma = reg.get<Animal>(mate);
+            if (const Kind* mk = kindOf(mate)) {
+                ma.food = std::clamp(ma.food - foodFallPerSecond(*mk, now - ma.bornAt) * static_cast<float>(now - ma.foodAt) + each, 0.0f, capacity(*mk, now - ma.bornAt));
+                ma.foodAt = now;
+            }
+            fightStop(reg.get<Mover>(mate));
+            ma.mode = AnimalMode::Idle;
+            ma.enemy = kNoEntity;
+            ma.nextThink = now + 2;
+        }
+        a.food = std::min(cap, a.food - foodFallPerSecond(kind, now - a.bornAt) * static_cast<float>(now - a.foodAt) + each);
         a.foodAt = now;
         a.feeding = false;
         ++saved_.stats.meals;

@@ -17,7 +17,9 @@ namespace {
 // is at the limit. New commands go here.
 template <typename Type>
 const char* bridgeLateCommandName() {
-    if constexpr (std::is_same_v<Type, ScannerCommand>) {
+    if constexpr (std::is_same_v<Type, TradePersonCommand>) {
+        return "TradePerson";
+    } else if constexpr (std::is_same_v<Type, ScannerCommand>) {
         return "Scanner";
     } else if constexpr (std::is_same_v<Type, InventoryCommand>) {
         return "Inventory";
@@ -112,9 +114,9 @@ const char* bridgeLateCommandName() {
     } else if constexpr (std::is_same_v<Type, SetColonistTraitsCommand>) {
         return "SetColonistTraits";
     } else {
-        // FocusCommand and SetFightResponseCommand are named before the visit (commandName).
+        // FocusCommand, RideCommand and SetFightResponseCommand are named before the visit (commandName).
         static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
-                          std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand>,
+                          std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, RideCommand> || std::is_same_v<Type, SetFightResponseCommand>,
                       "name every command type");
         return std::is_same_v<Type, SetLandingZoneCommand> ? "SetLandingZone" : "RerollColonist";
     }
@@ -123,6 +125,9 @@ const char* bridgeLateCommandName() {
 }  // namespace
 
 const char* commandName(const Command& command) {
+    if (std::holds_alternative<RideCommand>(command)) {
+        return "Ride";  // outside the chain below (MSVC's nesting limit)
+    }
     if (std::holds_alternative<FocusCommand>(command)) {
         return "Focus";
     }
@@ -290,6 +295,8 @@ const char* commandName(const Command& command) {
                 return "RemoveGrowingZoneCells";
             } else if constexpr (std::is_same_v<Type, SetGrowingZoneCropCommand>) {
                 return "SetGrowingZoneCrop";
+            } else if constexpr (std::is_same_v<Type, UseTalentMoveCommand>) {
+                return "UseTalentMove";
             } else if constexpr (std::is_same_v<Type, AddTalentXpCommand>) {
                 return "AddTalentXp";
             } else if constexpr (std::is_same_v<Type, CarryWeaponCommand>) {
@@ -340,6 +347,8 @@ const char* commandName(const Command& command) {
                 return "StartStrategyRaid";
             } else if constexpr (std::is_same_v<Type, ShipCommand>) {
                 return "Ship";
+            } else if constexpr (std::is_same_v<Type, StarshipCommand>) {
+                return "Starship";
             } else if constexpr (std::is_same_v<Type, QuestCommand>) {
                 return "Quest";
             } else if constexpr (std::is_same_v<Type, AttuneCommand>) {
@@ -429,6 +438,8 @@ const char* eventTypeName(EventType type) {
         case EventType::GrenadeLanded: return "GrenadeLanded";
         case EventType::Explosion: return "Explosion";
         case EventType::PawnKnockedDown: return "PawnKnockedDown";
+        case EventType::BodyThrown: return "BodyThrown";
+        case EventType::BodyImpact: return "BodyImpact";
         case EventType::PawnDismembered: return "PawnDismembered";
         case EventType::WindowBroken: return "WindowBroken";
         case EventType::MagnetGrabbed: return "MagnetGrabbed";
@@ -442,7 +453,13 @@ const char* eventTypeName(EventType type) {
         case EventType::DomeRestored: return "DomeRestored";
         case EventType::EmpBlast: return "EmpBlast";
         case EventType::MechHacked: return "MechHacked";
+        case EventType::MechMoveStruck: return "MechMoveStruck";
         case EventType::FacilityNote: return "FacilityNote";
+        case EventType::AnimalNuzzled: return "AnimalNuzzled";
+        case EventType::SkyFallLanded: return "SkyFallLanded";
+        case EventType::ClusterNoticed: return "ClusterNoticed";
+        case EventType::ClusterWoke: return "ClusterWoke";
+        case EventType::ClusterBeaten: return "ClusterBeaten";
         case EventType::WindowChanged: return "WindowChanged";
         case EventType::PrisonerEnslaved: return "PrisonerEnslaved";
         case EventType::SlaveSuppressed: return "SlaveSuppressed";
@@ -474,6 +491,7 @@ const char* eventTypeName(EventType type) {
         case EventType::WeatherChanged: return "WeatherChanged";
         case EventType::SeasonChanged: return "SeasonChanged";
         case EventType::TalentPoint: return "TalentPoint";
+        case EventType::TalentMoveUsed: return "TalentMoveUsed";
         case EventType::AnimalMated: return "AnimalMated";
         case EventType::AnimalBorn: return "AnimalBorn";
         case EventType::EggLaid: return "EggLaid";
@@ -549,6 +567,8 @@ const char* eventTypeName(EventType type) {
         case EventType::ShipReactorReady: return "ShipReactorReady";
         case EventType::ShipReactorLost: return "ShipReactorLost";
         case EventType::ShipLaunched: return "ShipLaunched";
+        case EventType::StarshipSectionDone: return "StarshipSectionDone";
+        case EventType::StarshipChanged: return "StarshipChanged";
         case EventType::OperationDone: return "OperationDone";
         case EventType::CaravanFormed: return "CaravanFormed";
         case EventType::CaravanMemberLost: return "CaravanMemberLost";
@@ -580,6 +600,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ShuttleLanded: return "ShuttleLanded";
         case EventType::ShuttleLost: return "ShuttleLost";
         case EventType::BurrowDived: return "BurrowDived";
+        case EventType::PersonTraded: return "PersonTraded";
         case EventType::BurrowEmerged: return "BurrowEmerged";
         case EventType::MissileLaunched: return "MissileLaunched";
         case EventType::ArtificialLimbBroken: return "ArtificialLimbBroken";

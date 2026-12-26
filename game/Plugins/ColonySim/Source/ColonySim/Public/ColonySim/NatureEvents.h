@@ -43,7 +43,7 @@ struct NatureState {
 };
 
 // Events: nature and good news (task T2, docs/design/nature-events.md). The workers for the Incidents
-// WandererJoin, ResourcePodCrash, RefugeePodCrash, HerdMigration, AnimalSelfTame, FarmAnimalsWanderIn,
+// WandererJoin, ResourcePodCrash, RefugeePodCrash, HerdMigration, AnimalSelfTame, FarmAnimalsWanderIn, StrayPet,
 // ColdSnap, HeatWave, Eclipse, Aurora, BerryBloom and HealrootBloom, registered with the narrator when this is made. Each
 // does its thing and writes the letter's text; the narrator sends the letter.
 //
@@ -86,6 +86,7 @@ private:
     bool farmAnimals(IncidentFiring& f);
     // The chunk of slag a crashed pod leaves (the def's `leaves`), beside `spot`.
     void podWreck(const Def& def, CellPos spot);
+    bool strayPet(IncidentFiring& f);
     bool spell(IncidentFiring& f);
     bool bloom(IncidentFiring& f);
     // An open-sky cell `lo` to `hi` metres from the colony's middle (the player's colonist nearest the map's).

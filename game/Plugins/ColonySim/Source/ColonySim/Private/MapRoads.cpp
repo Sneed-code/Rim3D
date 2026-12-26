@@ -516,34 +516,39 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
         const RoadKind kind = roadEdges[static_cast<size_t>(dir)];
         MapRoadPoint entry = mapRoadEntry(map, dir, rng);
         int from = mapRoadNodeAt(grid, entry);
-        if (!grid.open(from)) {
-            // Rock where it would come in: slide along the map's edge to the nearest open block, and come in there.
+        std::vector<int> nodes;
+        if (meetNode >= 0 && grid.open(from)) {
+            nodes = grid.route(from, meetNode);
+        }
+        if (meetNode >= 0 && nodes.empty()) {
+            // Rock where it would come in, or a hollow with no way on: slide along the map's edge to the nearest open block
+            // that has a way to the middle, and come in there.
             const int ex = from % grid.nx();
             const int ey = from / grid.nx();
             const bool alongX = ey == 0 || ey == grid.ny() - 1;
-            int found = -1;
-            for (int r = 1; r < std::max(grid.nx(), grid.ny()) && found < 0; ++r) {
+            const int span = std::max(grid.nx(), grid.ny());
+            for (int r = 1; r < span && nodes.empty(); ++r) {
                 for (const int sign : {-1, 1}) {
                     const int x = alongX ? ex + sign * r : ex;
                     const int y = alongX ? ey : ey + sign * r;
-                    if (found < 0 && x >= 0 && y >= 0 && x < grid.nx() && y < grid.ny() && grid.open(y * grid.nx() + x)) {
-                        found = y * grid.nx() + x;
+                    if (!nodes.empty() || x < 0 || y < 0 || x >= grid.nx() || y >= grid.ny() || !grid.open(y * grid.nx() + x)) {
+                        continue;
+                    }
+                    nodes = grid.route(y * grid.nx() + x, meetNode);
+                    const float nx = static_cast<float>(x * kMapRoadNode) + kMapRoadNode * 0.5f;
+                    const float ny = static_cast<float>(y * kMapRoadNode) + kMapRoadNode * 0.5f;
+                    if (!nodes.empty()) {
+                        entry = alongX ? MapRoadPoint{nx, entry.y} : MapRoadPoint{entry.x, ny};
                     }
                 }
             }
-            if (found >= 0) {
-                const float nx = static_cast<float>((found % grid.nx()) * kMapRoadNode) + kMapRoadNode * 0.5f;
-                const float ny = static_cast<float>((found / grid.nx()) * kMapRoadNode) + kMapRoadNode * 0.5f;
-                entry = alongX ? MapRoadPoint{nx, entry.y} : MapRoadPoint{entry.x, ny};
-                from = found;
-            } else {
+            if (nodes.empty()) {
                 from = grid.nearestOpen(from);
+                if (from >= 0) {
+                    nodes = grid.route(from, meetNode);
+                }
             }
         }
-        if (from < 0 || meetNode < 0) {
-            continue;
-        }
-        const std::vector<int> nodes = grid.route(from, meetNode);
         if (nodes.empty()) {
             continue;
         }

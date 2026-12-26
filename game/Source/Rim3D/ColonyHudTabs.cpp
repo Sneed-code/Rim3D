@@ -23,6 +23,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Drugs.h"
+#include "ColonySim/Husbandry.h"
 #include "ColonySim/Medicine.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -430,6 +431,12 @@ void UColonyHudSubsystem::DrawAnimalsTab(USimSubsystem& Bridge, float Scale, boo
 					if (ColonyHud::Button(TEXT("Tame"), View.markTame))
 					{
 						Submit(colony::MarkAnimalCommand{View.id, "Tame", !View.markTame});
+					}
+					if (const int32 TameSkill = static_cast<int32>(Def.integer("race.tameSkill", 0)); TameSkill > 0)
+					{
+						const colony::AnimalCare* const TameCare = Sim.husbandry().care(View.id);
+						ColonyHud::Tip(FString::Printf(TEXT("Needs a handler with Animals %d or more. It takes one meal every quarter of a day; every meal makes the next try likelier, but it may attack the handler. Meals so far: %d"),
+							TameSkill, TameCare ? static_cast<int32>(TameCare->meals) : 0));
 					}
 					ImGui::SameLine();
 					if (ColonyHud::Button(TEXT("Hunt"), View.markHunt))

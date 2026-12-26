@@ -196,6 +196,7 @@ TradeSystem::TradeSystem(Things& things, Map& map, CombatSystem& combat, Fighter
       rng_(rng),
       seed_(seed) {
     rules_ = TradeRules::read(defs_);
+    marketRules_ = SlaveMarketRules::read(defs_);
 }
 
 int64_t TradeSystem::now() const {
@@ -664,7 +665,7 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
     // By shuttle or on foot (docs/design/landing.md). The draw is made only when shuttles can come at all.
     bool byShuttle = edge == kShuttleEdge;
     if (edge == -1 && shuttles) {
-        byShuttle = rng_.unit() < landing_->rules().visitShuttleChance;
+        byShuttle = rng_.unit() < landing_->factionChance(faction, kind == VisitKind::Caravan ? "trade" : "visit", landing_->rules().visitShuttleChance);
     }
     if (!byShuttle && !pickEntry(spot, edge, visit.entry)) {
         error = "no way in from that edge to the colony";
@@ -679,6 +680,7 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
             !pickKinds(*factionDef, "traderGuardKinds", VisitorRole::Guard, guards, bring, error)) {
             return false;
         }
+        bringPeople(visit.traderKind, bring);
     } else {
         const int count = rules_.visitorCountMin + static_cast<int>(rng_.below(static_cast<uint32_t>(rules_.visitorCountMax - rules_.visitorCountMin + 1)));
         if (!pickKinds(*factionDef, "visitorKinds", VisitorRole::Visitor, count, bring, error)) {
@@ -702,7 +704,16 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
         }
         uint32_t shuttle = 0;
         std::string why;
-        if (landing_->land(state_.nextVisit, std::move(passengers), mx, my, shuttle, why)) {
+        ShuttleOrder order;
+        if (const ShuttleCraft* craft = landing_->factionCraft(faction, kind == VisitKind::Caravan ? "trade" : "visit")) {
+            order.craft = craft->def;
+        }
+        order.faction = faction;
+        order.visit = state_.nextVisit;
+        order.passengers = std::move(passengers);
+        order.nearX = mx;
+        order.nearY = my;
+        if (landing_->land(order, shuttle, why)) {
             const Shuttle* s = landing_->find(shuttle);
             const CellPos door = landing_->door(*s);
             visit.entry = door;
@@ -822,6 +833,19 @@ void TradeSystem::spawnGroup(Visit& visit, const std::vector<std::pair<std::stri
     }
 }
 
+void TradeSystem::bringPeople(const std::string& traderKind, std::vector<std::pair<std::string, VisitorRole>>& bring) {
+    Visit probe;
+    probe.traderKind = traderKind;
+    probe.kind = VisitKind::Caravan;
+    if (!marketRules_.present || !dealsInPeople(probe, false) || defs_.find("PawnKinds", marketRules_.slaveKind) == nullptr) {
+        return;
+    }
+    const int count = marketRules_.broughtMin + static_cast<int>(rng_.below(static_cast<uint32_t>(marketRules_.broughtMax - marketRules_.broughtMin + 1)));
+    for (int i = 0; i < count; ++i) {
+        bring.emplace_back(marketRules_.slaveKind, VisitorRole::Slave);
+    }
+}
+
 void TradeSystem::rollStock(Visit& visit) {
     visit.stock.clear();
     const Def* traderDef = defs_.find("TraderKinds", visit.traderKind);
@@ -901,6 +925,7 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
             !pickKinds(*factionDef, villagerList, VisitorRole::Visitor, left - guards, bring, error)) {
             return false;
         }
+        bringPeople(visit.traderKind, bring);
     }
     std::vector<KindInfo> infos;
     for (const auto& m : bring) {
@@ -910,7 +935,19 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
         }
         infos.push_back(std::move(info));
     }
-    const std::vector<CellPos> cells = cellsAround(spot, bring.size());
+    std::vector<CellPos> cells;
+    if (crowdPlaces_.empty()) {
+        cells = cellsAround(spot, bring.size());
+    } else {
+        cells.push_back(spot);  // the trader, or whoever is first
+        std::set<int> taken{map_.index(spot)};
+        for (size_t tries = 0; tries < bring.size() * 40 && cells.size() < bring.size(); ++tries) {
+            const CellPos c = crowdPlaces_[rng_.below(static_cast<uint32_t>(crowdPlaces_.size()))];
+            if (map_.walkable(c) && taken.insert(map_.index(c)).second) {
+                cells.push_back(c);
+            }
+        }
+    }
     if (cells.size() < bring.size()) {
         error = "no room in the settlement for its people";
         return false;
@@ -991,6 +1028,12 @@ void TradeSystem::setVisitStock(uint32_t id, std::vector<TradeLine> stock, int s
 }
 
 bool TradeSystem::settlementCell(const Visit& visit, CellPos& out) const {
+    for (int attempt = 0; attempt < 8 && !crowdPlaces_.empty(); ++attempt) {
+        const CellPos c = crowdPlaces_[rng_.below(static_cast<uint32_t>(crowdPlaces_.size()))];
+        if (nearestFree(tradeCentre(c.x), tradeCentre(c.y), visit.spot, 2, out)) {
+            return true;
+        }
+    }
     for (int attempt = 0; attempt < 8; ++attempt) {
         const float x = tradeCentre(visit.spot.x) + (rng_.unit() * 2.0f - 1.0f) * static_cast<float>(visit.range);
         const float y = tradeCentre(visit.spot.y) + (rng_.unit() * 2.0f - 1.0f) * static_cast<float>(visit.range);
@@ -1005,6 +1048,9 @@ void TradeSystem::defend(Visit& visit) {
     entt::registry& reg = things_.registry();
     visit.phase = VisitPhase::Defending;
     for (const Entity m : visit.members) {
+        if (const Visitor* v = reg.try_get<Visitor>(m); v != nullptr && (v->role == VisitorRole::Slave || v->role == VisitorRole::Arena)) {
+            continue;  // the people for sale (and the pit's fighters) have no part in it: nobody shoots them
+        }
         reg.remove<Visitor>(m);
         Fighter* f = reg.try_get<Fighter>(m);
         if (f == nullptr || !things_.spawned(m)) {
@@ -1015,8 +1061,8 @@ void TradeSystem::defend(Visit& visit) {
         f->anchor = visit.spot;
         f->hasGoal = true;
         CellPos post;
-        if (settlementCell(visit, post)) {
-            f->goal = post;
+        if (visit.range > 0 && settlementCell(visit, post)) {
+            f->goal = post;  // a market's guards hold where they stand
         }
         fighters_.replan(m);
     }
@@ -1612,7 +1658,7 @@ CellPos TradeSystem::edgeGoal(Entity pawn) const {
 
 CellPos TradeSystem::leaveGoal(const Visit& visit, Entity pawn) const {
     if (const Shuttle* s = landing_ != nullptr ? landing_->ofVisit(visit.id) : nullptr; s != nullptr && s->phase == ShuttlePhase::Landed) {
-        const CellPos door = landing_->door(*s);
+        const CellPos door = landing_->inside(*s);
         const CellPos here = cellOf(things_.registry().get<Position>(pawn));
         if (map_.regions().canReach(here, door)) {
             return door;
@@ -1661,7 +1707,7 @@ void TradeSystem::shuttleLanded(const Shuttle& shuttle) {
         bring.emplace_back(p.kind, static_cast<VisitorRole>(p.role));
         infos.push_back(std::move(info));
     }
-    const std::vector<CellPos> cells = cellsAround(landing_->door(shuttle), bring.size());
+    const std::vector<CellPos> cells = cellsAround(landing_->inside(shuttle), bring.size());
     spawnGroup(*visit, bring, infos, cells, false);
     std::sort(visit->members.begin(), visit->members.end());
     // Their stay is counted from the moment they step out.
@@ -1727,7 +1773,8 @@ void TradeSystem::step(const std::vector<Event>& events) {
             if (!faction.empty()) {
                 adjustGoodwill(faction, rules_.releaseGoodwill, ignored, "a prisoner released");
             }
-        } else if (e.type == EventType::PawnDied && eventReg.valid(e.thing) && eventReg.all_of<Visitor>(e.thing)) {
+        } else if (e.type == EventType::PawnDied && eventReg.valid(e.thing) && eventReg.all_of<Visitor>(e.thing) &&
+                   eventReg.get<Visitor>(e.thing).role != VisitorRole::Arena) {  // a death in the pit is nobody's fault
             std::string ignored;
             adjustGoodwill(factionOf(e.thing), rules_.visitorKilledGoodwill, ignored, "a visitor died");
         }
@@ -1786,13 +1833,17 @@ void TradeSystem::step(const std::vector<Event>& events) {
                 if (hostile(visit.faction)) {
                     defend(visit);
                 } else {
-                    if (t >= visit.nextWander) {
+                    if (t >= visit.nextWander && visit.range > 0) {
                         wander(visit);
                     }
                     if (t >= visit.restockAt) {
                         visit.restockAt = t + static_cast<int64_t>(rules_.settlementRestockDays * static_cast<float>(kSecondsPerDay));
                         if (!visit.traderKind.empty()) {
                             rollStock(visit);
+                        }
+                        std::string ignored;
+                        if (visit.range == 0) {
+                            fillStalls(visit, ignored);
                         }
                     }
                 }
@@ -1809,7 +1860,7 @@ void TradeSystem::step(const std::vector<Event>& events) {
             std::vector<Entity> gone;
             const bool timedOut = t >= visit.leaveAt + rules_.leaveTimeoutSeconds;
             const bool boarding = shuttle != nullptr && shuttle->phase == ShuttlePhase::Landed;
-            const CellPos door = boarding ? landing_->door(*shuttle) : CellPos{};
+            const CellPos door = boarding ? landing_->inside(*shuttle) : CellPos{};
             for (const Entity m : visit.members) {
                 const CellPos c = cellOf(reg.get<Position>(m));
                 if (boarding) {

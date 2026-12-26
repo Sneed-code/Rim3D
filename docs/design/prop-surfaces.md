@@ -6,7 +6,8 @@ Why: sneed (2026-12-22) wants no plain steel, glass or floors in the game. Every
 - **Shared wear.** `tools/prop_detail.py` packs CC0 ambientCG scans into two 1024 sheets: scratches, finger marks, grime and
   chips (`T_PropWear`), dents, drips and rust grain (`T_PropGrain`). The materials lay them over every model by world
   position, so two racks side by side are never the same, and one pair of textures serves them all. Dust lies on tops,
-  grime gathers low down, paint chips to metal and rust. `WearAmount` (0.75) turns it up or down.
+  grime gathers low down, paint chips to metal and rust. `WearAmount` (scratches, dents, chips)
+  and `DirtAmount` (dust, grime, drips, rust) turn them up or down apart; which models are clean or old: `micro-surfaces.md`.
 - **Five masters**, made by the GunArt commandlet (`game/Source/Rim3DEditor/PropMaterials.h`): `M_PropPBR` (solid),
   `M_PropPBR_Cutout` (mesh doors), `M_PropGlass` (smears, drips and scratches that catch the light), `M_PropFluid` (cloudy,
   denser in the middle, bubbles, a slight glow), `M_PropDecal` (flat marks). Guns keep `M_GunPBR`.

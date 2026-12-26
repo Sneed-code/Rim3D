@@ -131,7 +131,7 @@ SolidShape solidShapeRaw(const DefDatabase& defs, const Def& def) {
     // system or that says so.
     if (def.text("thingClass") == "Building_Door" || def.text("passability") == "Impassable" || def.has("building.bridge") ||
         def.has("building.climb") || def.flag("building.fence") || def.has("trap") || def.flag("building.floorPlan") ||
-        !def.text("visual.drawnBy").empty() || !def.flag("building.solid", true)) {
+        !def.flag("building.solid", def.text("visual.drawnBy").empty())) {
         return shape;
     }
     const Def* measured = defs.find("Solids", def.defName());

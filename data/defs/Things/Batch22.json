@@ -270,7 +270,7 @@
   "label": "couch",
   "description": "A deep upholstered couch for two. Comfortable to sit on.",
   "source": "ours (batch 22); model: Poly Haven, CC0",
-  "visual": {
+  "visual": {"seatHeight": 0.41,
    "mesh": "/Game/Rim3D/Generated/Buildings/Couch/SM_Couch.SM_Couch"
   },
   "researchPrerequisite": "ComplexFurniture",
@@ -307,7 +307,7 @@
   "label": "ottoman",
   "description": "A padded footstool that doubles as a low seat.",
   "source": "ours (batch 22); model: Poly Haven, CC0",
-  "visual": {
+  "visual": {"seatHeight": 0.61, "seatAnyWay": true,
    "mesh": "/Game/Rim3D/Generated/Buildings/Ottoman/SM_Ottoman.SM_Ottoman"
   },
   "researchPrerequisite": "ComplexFurniture",

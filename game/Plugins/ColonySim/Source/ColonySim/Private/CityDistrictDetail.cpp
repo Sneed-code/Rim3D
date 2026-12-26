@@ -1,0 +1,128 @@
+// What each graphics setting shows of a district. Low keeps every building, landmark and place and drops what only fills
+// them; Ultra shows all. The same pieces stay on every setting: a higher setting adds, it never swaps.
+#include <cmath>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "ColonySim/CityDistrict.h"
+
+namespace colony::district {
+
+namespace {
+
+struct Tier {
+    const char* prefix;
+    float share[4];  // of the pieces: low, medium, high, ultra
+    float see[4];    // metres; 0 = always
+};
+
+// First match wins. Anything not listed is structure: always there.
+constexpr Tier kTiers[] = {
+    {"DX_StringBulb", {0.0f, 0.5f, 1.0f, 1.0f}, {0, 60, 120, 220}},
+    {"DX_BrickPatch", {0.5f, 0.8f, 1.0f, 1.0f}, {50, 80, 140, 240}},
+    {"DX_WallVent", {0.0f, 0.6f, 1.0f, 1.0f}, {0, 35, 60, 100}},
+    {"DX_TiePlate", {0.0f, 0.6f, 1.0f, 1.0f}, {0, 35, 60, 100}},
+    {"DX_Conduit", {0.0f, 0.7f, 1.0f, 1.0f}, {0, 40, 70, 120}},
+    {"DX_Steam", {0.0f, 0.6f, 1.0f, 1.0f}, {0, 40, 80, 120}},
+    {"DX_VentSteam", {0.0f, 1.0f, 1.0f, 1.0f}, {0, 60, 120, 160}},
+    {"DX_Cloth", {0.4f, 0.7f, 1.0f, 1.0f}, {60, 90, 160, 260}},
+    {"DX_Heap", {0.7f, 1.0f, 1.0f, 1.0f}, {25, 40, 70, 110}},
+    {"DX_Basket", {0.7f, 1.0f, 1.0f, 1.0f}, {25, 40, 70, 110}},
+    {"DX_Fish", {0.4f, 0.7f, 1.0f, 1.0f}, {15, 25, 45, 70}},
+    {"DX_HangingMeat", {0.5f, 1.0f, 1.0f, 1.0f}, {25, 45, 80, 120}},
+    {"DX_Drain", {1.0f, 1.0f, 1.0f, 1.0f}, {30, 50, 80, 120}},
+    {"SM_FlameTree", {1.0f, 1.0f, 1.0f, 1.0f}, {150, 260, 450, 0}},
+    {"SM_SeaHibiscus", {1.0f, 1.0f, 1.0f, 1.0f}, {150, 260, 450, 0}},
+    {"SM_Cecropia", {1.0f, 1.0f, 1.0f, 1.0f}, {150, 260, 450, 0}},
+    {"SM_FountainFanPalm", {1.0f, 1.0f, 1.0f, 1.0f}, {110, 200, 350, 0}},
+    {"SM_TravellersPalm", {1.0f, 1.0f, 1.0f, 1.0f}, {110, 200, 350, 0}},
+    {"SM_UnderstoreySapling", {1.0f, 1.0f, 1.0f, 1.0f}, {70, 120, 220, 400}},
+    {"SM_Climbing", {0.4f, 0.7f, 1.0f, 1.0f}, {50, 90, 160, 280}},
+    {"SM_CreepingVine", {0.0f, 0.5f, 1.0f, 1.0f}, {0, 25, 45, 70}},
+    {"SM_SeedGrass", {0.0f, 0.5f, 1.0f, 1.0f}, {0, 25, 45, 70}},
+    {"SM_BrownLitter", {0.0f, 0.5f, 1.0f, 1.0f}, {0, 25, 45, 70}},
+    {"DX_Moss", {0.4f, 0.8f, 1.0f, 1.0f}, {20, 40, 70, 120}},
+    {"DX_LotRubble", {1.0f, 1.0f, 1.0f, 1.0f}, {80, 140, 240, 400}},
+    {"SM_CoconutPalm", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"SM_VineCurtain", {0.35f, 0.65f, 1.0f, 1.0f}, {70, 120, 220, 400}},
+    {"SM_", {0.3f, 0.6f, 1.0f, 1.0f}, {40, 70, 140, 240}},
+    {"UR_Palm", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"VN_Fan", {0.35f, 0.6f, 1.0f, 1.0f}, {90, 130, 200, 320}},
+    {"VN_ST_SailTorn", {1.0f, 1.0f, 1.0f, 1.0f}, {150, 250, 400, 0}},
+    {"VN_GA_Rack", {1.0f, 1.0f, 1.0f, 1.0f}, {40, 70, 120, 200}},
+    {"VN_GA_Crate", {1.0f, 1.0f, 1.0f, 1.0f}, {40, 70, 120, 200}},
+    {"VN_GA_Dummy", {1.0f, 1.0f, 1.0f, 1.0f}, {40, 70, 120, 200}},
+    {"VN_ST_Litter", {1.0f, 1.0f, 1.0f, 1.0f}, {30, 50, 90, 150}},
+    {"VN_GA_Drain", {1.0f, 1.0f, 1.0f, 1.0f}, {25, 45, 80, 140}},
+    {"VN_GA_Sandbags", {1.0f, 1.0f, 1.0f, 1.0f}, {40, 70, 120, 200}},
+    {"VN_GA_Genset", {1.0f, 1.0f, 1.0f, 1.0f}, {40, 70, 120, 200}},
+    {"VN_GA_Cart", {1.0f, 1.0f, 1.0f, 1.0f}, {40, 70, 120, 200}},
+    {"VN_GA_WingGear", {1.0f, 1.0f, 1.0f, 1.0f}, {60, 100, 180, 300}},
+    {"VN_", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"DX_", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"CT_", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"IS_", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},  // the empire emblem
+    {"TC_Stockpot", {0.3f, 0.6f, 1.0f, 1.0f}, {15, 30, 55, 90}},
+    {"TC_", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"UR_Crates", {0.6f, 1.0f, 1.0f, 1.0f}, {30, 50, 90, 140}},
+    {"UR_Weed", {0.3f, 0.6f, 1.0f, 1.0f}, {30, 60, 120, 200}},
+    {"UR_Plant", {0.4f, 0.7f, 1.0f, 1.0f}, {50, 90, 180, 300}},
+    {"UR_Tank", {1.0f, 1.0f, 1.0f, 1.0f}, {250, 400, 700, 0}},
+    {"UR_", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"HW_", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"TR_", {0.5f, 0.8f, 1.0f, 1.0f}, {200, 400, 800, 0}},
+    {"SR_RoofHut", {1.0f, 1.0f, 1.0f, 1.0f}, {300, 500, 900, 0}},
+    {"SR_WaterTank", {1.0f, 1.0f, 1.0f, 1.0f}, {250, 400, 700, 0}},
+    {"SR_", {0.6f, 0.85f, 1.0f, 1.0f}, {60, 110, 200, 350}},
+    {"exterior_aircon", {0.5f, 0.8f, 1.0f, 1.0f}, {50, 90, 160, 260}},
+    {"wooden_stool", {1.0f, 1.0f, 1.0f, 1.0f}, {25, 45, 80, 120}},
+    {"", {0.25f, 0.6f, 1.0f, 1.0f}, {18, 35, 60, 100}},  // bowls, pots, bottles, crates, potted plants
+};
+
+const Tier& tierOf(const std::string& mesh) {
+    for (const Tier& t : kTiers) {
+        if (mesh.rfind(t.prefix, 0) == 0) {
+            return t;
+        }
+    }
+    return kTiers[0];  // not reached: the last prefix matches everything
+}
+
+// A second random number from the piece's own seed, so tint and staying do not go together.
+bool stays(float seed, float share) {
+    const float v = seed * 37.719f;
+    return v - static_cast<float>(static_cast<int>(v)) < share;
+}
+
+}  // namespace
+
+float viewDistance(const std::string& mesh, Quality quality) { return tierOf(mesh).see[static_cast<int>(quality)]; }
+
+void applyDetail(Output& out, Quality quality, Vec2 focus, double reach) {
+    const int q = static_cast<int>(quality);
+    for (auto it = out.pieces.begin(); it != out.pieces.end();) {
+        const float share = tierOf(it->first).share[q];
+        std::vector<Instance>& list = it->second;
+        if (share < 1.0f) {
+            std::erase_if(list, [&](const Instance& i) { return !stays(i.seed, share); });
+        }
+        const double see = tierOf(it->first).see[q];
+        if (reach > 0.0 && see > 0.0) {
+            std::erase_if(list, [&](const Instance& i) { return std::hypot(i.x - focus.x, i.y - focus.y) > reach + see; });
+        }
+        it = list.empty() ? out.pieces.erase(it) : std::next(it);
+    }
+    const std::size_t cableStep[] = {3, 2, 1, 1};
+    if (cableStep[q] > 1) {
+        std::size_t n = 0;
+        std::erase_if(out.cables, [&](const Cable& c) { return c.radius < 0.012f && n++ % cableStep[q] != 0; });
+    }
+}
+
+int lightBudget(Quality quality) {
+    const int budget[] = {16, 48, 128, 320};
+    return budget[static_cast<int>(quality)];
+}
+
+}  // namespace colony::district

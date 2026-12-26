@@ -253,6 +253,57 @@ bool Fire::foamAt(CellPos c) const {
     return false;
 }
 
+void Fire::mark(int index, bool alight) {
+    const int w = map_.width();
+    const int h = map_.height();
+    layer_.cells.resize(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
+    uint8_t& here = layer_.cells[static_cast<size_t>(index)];
+    if (((here & FireLayer::kAlight) != 0) == alight) {
+        return;
+    }
+    here = static_cast<uint8_t>(here ^ FireLayer::kAlight);
+    layer_.alight += alight ? size_t{1} : ~size_t{0};
+    ++layer_.changes;
+    const int cx = index % w;
+    const int cy = index / w;
+    for (int y = std::max(0, cy - 1); y <= std::min(h - 1, cy + 1); ++y) {
+        for (int x = std::max(0, cx - 1); x <= std::min(w - 1, cx + 1); ++x) {
+            if (x != cx || y != cy) {
+                uint8_t& beside = layer_.cells[static_cast<size_t>(y * w + x)];
+                beside = static_cast<uint8_t>(alight ? beside + 1 : beside - 1);
+            }
+        }
+    }
+}
+
+void Fire::layerFrom(const FireSaved& saved) {
+    // Loading sets it before the path queue and comes by again with the fires: the same fires are no change, which would
+    // start a half-done search again.
+    const auto marked = [&](const FireRecord& r) {
+        return r.cell >= 0 && static_cast<size_t>(r.cell) < layer_.cells.size() && (layer_.cells[static_cast<size_t>(r.cell)] & FireLayer::kAlight) != 0;
+    };
+    if (layer_.alight == saved.fires.size() && std::all_of(saved.fires.begin(), saved.fires.end(), marked)) {
+        return;
+    }
+    std::fill(layer_.cells.begin(), layer_.cells.end(), uint8_t{0});
+    layer_.alight = 0;
+    ++layer_.changes;
+    for (const FireRecord& r : saved.fires) {
+        if (r.cell >= 0 && r.cell < map_.width() * map_.height()) {
+            mark(r.cell, true);
+        }
+    }
+}
+
+double Fire::danger() const {
+    double sum = 0.0;
+    for (const auto& [index, fire] : fires_) {
+        (void)index;
+        sum += 0.5 + static_cast<double>(fire.size);
+    }
+    return sum;
+}
+
 bool Fire::wetAt(CellPos c) const {
     if (foamAt(c)) {
         return true;  // firefoam lying there: nothing catches
@@ -283,6 +334,7 @@ bool Fire::ignite(CellPos cell, float size, bool force) {
     FireCell fire;
     fire.size = std::clamp(size > 0.0f ? size : numbers_.startSize, 0.01f, numbers_.maxSize);
     fires_[index] = fire;
+    mark(index, true);
     ++started_;
     ++changes_;
     emit(EventType::FireStarted, kNoEntity, cell, DefId{}, fire.size);
@@ -391,6 +443,7 @@ bool Fire::extinguish(CellPos cell, float amount, const char* how) {
         markBurnt(index, now_);
     }
     fires_.erase(it);
+    mark(index, false);
     emit(EventType::FireOut, kNoEntity, cell, DefId{}, 0.0f, how);
     // Whoever stood in it is put out with it.
     std::vector<Entity> here;
@@ -491,6 +544,7 @@ void Fire::step(int64_t now, size_t from) {
         homeStarted_ = true;
         if (autoHome_) {
             for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
+                // A ruin or a hive somewhere on the map is not home: nobody is to clean it or fight its fires.
                 if (thing.category == ThingCategory::Building && !reg.all_of<Unowned>(e)) {
                     stampHome(footprint.origin, numbers_.autoHomeRadius);
                 }
@@ -1037,6 +1091,7 @@ void Fire::pass(int64_t now) {
             }
         }
         fires_.erase(it);
+        mark(index, false);
         emit(EventType::FireOut, kNoEntity, c, DefId{}, 0.0f, "burnt out");
     }
 
@@ -1126,6 +1181,7 @@ FireSaved Fire::saved() const {
 bool Fire::restore(const FireSaved& saved, std::string& error) {
     const int cells = map_.width() * map_.height();
     fires_.clear();
+    layerFrom(saved);
     burnt_.clear();
     std::fill(home_.begin(), home_.end(), uint8_t{0});
     homeCount_ = 0;

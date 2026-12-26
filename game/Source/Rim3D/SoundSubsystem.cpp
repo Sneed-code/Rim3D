@@ -1003,6 +1003,7 @@ void USoundSubsystem::UpdateWorkBeats(const colony::Snapshot& Snap)
 		if (Now >= Beat.NextAt)
 		{
 			AddSound(*Beat.Cue, At, false, View->id, 0);
+			OnWorkBeat.Broadcast(View->id);
 			Beat.NextAt = Now + Beat.Cue->RepeatS * Random.FRandRange(0.85f, 1.15f);
 		}
 	}
@@ -1883,7 +1884,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 	const colony::Entity Me = ControlledPawn();
 	for (const colony::ThingView& View : Snap.things)
 	{
-		if (View.category != colony::ThingCategory::Pawn || View.dead || View.id == Me)
+		if (View.category != colony::ThingCategory::Pawn || View.dead || View.id == Me || View.riding != 0 || View.mount != colony::kNoEntity)  // a rider's feet are off the ground
 		{
 			continue;
 		}

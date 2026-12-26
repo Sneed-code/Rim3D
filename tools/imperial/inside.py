@@ -1,0 +1,449 @@
+"""The imperial ship's inside: hangar, one corridor, the bridge (the other rooms are in decks.py). Same kit, sheets and rules as the outside.
+
+Every room is its own set of pieces, so the game can load a section when somebody is near it. Metres, z = 0 the floor.
+    python3 tools/imperial/inside.py <sheets> <out.png> --room hangar|corridor|bridge|engine|quarters|mess|armoury [--w 1000] [--spp 12] [--view 2]
+"""
+import argparse
+import glob
+import math
+import os
+import sys
+import time
+
+import bpy  # noqa: I001
+from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import furniture as fur  # noqa: E402
+import ornaments as orn  # noqa: E402
+import decks  # noqa: E402
+import passages  # noqa: E402
+from islib import R, T, Kit, basis  # noqa: E402
+from roomkit import WARM, COOL, LAMPS, SCREEN, ceiling, crate, floor, lamp, wall  # noqa: E402
+
+
+# ---------------------------------------------------------------- rooms
+
+def hangar():
+    """Hangar 23 m deep, 15 m wide, 7 m high: open to space at +x (doorway of force field), cradle, crane, control window."""
+    k = Kit("IS_Hangar")
+    k.fine = 1.8
+    X, Y, H = 11.5, 7.5, 6.6
+    floor(k, [(-X, -Y), (X, -Y), (X, Y), (-X, Y)], "IS_Floor", (1.8, 3.2))
+    ceiling(k, [(-X, -Y), (X, -Y), (X, Y), (-X, Y)], H + .5)
+    wall(k, (-X, -Y), (-X, Y), H + .5, "IS_White", 1.2, size=(1.6, 3), doors=(Y,))
+    wall(k, (-X, Y), (X, Y), H + .5, "IS_White", 1.2, size=(1.6, 3))
+    wall(k, (X, -Y), (-X, -Y), H + .5, "IS_White", 1.2, size=(1.6, 3))
+    for i in range(6):                                                                  # great leaning ribs
+        x = -X + .5 + i * (2 * X - 1) / 5
+        for s in (-1, 1):
+            P = [(s * Y, 0), (s * (Y - .7), 0), (s * (Y - .85), H * .5), (s * (Y - 2.4), H), (s * (Y - 2.4), H + .5), (s * Y, H + .5)]
+            k.solid([(x + e, y, z) for y, z in (P[0], P[1], P[2], (s * Y, H * .5)) for e in (-.35, .35)], "IS_Grey", .06)
+            k.solid([(x + e, y, z) for y, z in ((s * Y, H * .5), P[2], P[3], P[4], P[5]) for e in (-.35, .35)], "IS_Grey", .06)
+            k.box((x, s * (Y - .55), .4), (.9, 1.0, .8), "IS_Bronze", .08)
+            k.box((x, s * (Y - .75), H * .5), (.82, .5, .4), "IS_Gold", .07)
+            for e in (-.38, .38):
+                k.box((x + e, s * (Y - .5), 2.0), (.05, .14, 1.5), "IS_Lit", 0, .85)
+            for z in (1.2, 2.8, 4.4):
+                k.box((x, s * (Y - .82 - max(0, z - 3.3) * .5), z), (.5, .06, .5), "IS_Dark", .02)
+        k.box((x, 0, H + .18), (.6, 2 * Y - 4.6, .55), "IS_Grey", .06)
+        k.box((x, 0, H - .1), (.24, 2 * Y - 5.0, .06), "IS_Bronze", .02)
+        if i < 5:
+            for y in (-3.2, 0, 3.2):
+                xx = x + (2 * X - 1) / 10
+                k.box((xx, y, H + .42), (2.0, .7, .16), "IS_Dark", .04)
+                k.box((xx, y, H + .33), (1.8, .5, .05), "IS_LitBig" if y else "IS_White", .01, .95)
+                if y:
+                    lamp(k, (xx, y, H + .25), 1.8, .5, (0, 0, -1), 330, COOL if i % 2 else WARM)
+    for s in (-1, 1):                                                                   # machinery between the ribs
+        for i in range(5):
+            x0 = -X + 1.1 + i * 4.4
+            Q = [(x0, s * (Y - .05), .3), (x0 + 3.2, s * (Y - .05), .3), (x0 + 3.2, s * (Y - .05), 2.9), (x0, s * (Y - .05), 2.9)]
+            if (i + (s > 0)) % 2:
+                k.works(Q if s > 0 else [Q[1], Q[0], Q[3], Q[2]], .55, .75, ("IS_Dark", "IS_Grey", "IS_Steel"), .12)
+            else:
+                for j in range(3):                                                      # racks of tanks
+                    k.cyl((x0 + .6 + j * .8, s * (Y - .45), .15), (x0 + .6 + j * .8, s * (Y - .45), 1.9), .32, "IS_Bronze" if j == 1 else "IS_White", 16, ch=.08)
+                    k.box((x0 + .6 + j * .8, s * (Y - .45), 2.0), (.16, .16, .2), "IS_Steel", .02)
+                for z in (.5, 1.5):
+                    k.box((x0 + 1.4, s * (Y - .82), z), (2.6, .06, .1), "IS_Steel", .01)
+    # crane on two rails
+    for y in (-4.4, 4.4):
+        k.bar((-X, y, H - .25), (X, y, H - .25), .3, .4, "IS_Dark", .04)
+        k.bar((-X, y, H - .5), (X, y, H - .5), .44, .08, "IS_Steel", .02)
+    for e in (-.5, .5):
+        k.bar((3.4 + e, -4.6, H - .85), (3.4 + e, 4.6, H - .85), .28, .5, "IS_Hazard", .04)
+    k.box((3.4, 1.4, H - 1.05), (1.5, 1.2, .6), "IS_Grey", .08)
+    for e in (-.2, .2):
+        k.cyl((3.4 + e, 1.4, H - 1.3), (3.4 + e, 1.4, 4.0), .025, "IS_Steel", 6, ch=0)
+    k.box((3.4, 1.4, 3.85), (.7, .4, .45), "IS_Hazard", .06)
+    k.tube([(3.4, 1.4, 3.65), (3.4, 1.4, 3.45), (3.25, 1.4, 3.3), (3.35, 1.4, 3.12), (3.55, 1.4, 3.2)], [.05, .05, .05, .045, .03], "IS_Steel", 8)
+    # back wall: door, control window, star
+    with k.at(basis((-X + .08, 0, 0), (1, 0, 0))):
+        for s in (-1, 1):
+            k.windows((s * 4.2 - 1.7, 3.5, .06), (s * 4.2 + 1.7, 3.5, .06), 1.1, 4, "IS_Gold", .16, "IS_LitBig", .08, (0, 1, 0), .16)
+        with k.at(T(0, 5.25, .1)):
+            orn.orbit_star(k, .72, .16)
+    with k.at(basis((-X + .1, 0, 0), (1, 0, 0))):
+        for s in (-1, 1):
+            with k.at(T(s * 2.05, 5.9, .05)):
+                fur.cloth_panel(k, .9, 2.6)
+    for i in range(5):
+        for s in (-1, 1):
+            with k.at(basis((-X + 2.7 + i * 4.4, s * (Y - .08), 6.3), (0, -s, 0))):
+                fur.cloth_panel(k, 1.5, 2.7)
+    for s in (-1, 1):                                                                   # walk along the back wall under the windows
+        k.box((-X + .8, s * 4.6, 3.05), (1.5, 5.2, .14), "IS_Deck", .03)
+        k.rail([(-X + 1.5, s * 2.05, 3.12), (-X + 1.5, s * 7.0, 3.12)], 1.05, 1.2)
+        for y in (2.6, 6.4):
+            k.bar((-X + .1, s * y, 2.0), (-X + 1.4, s * y, 3.0), .12, .16, "IS_Steel", .02)
+    # floor marks
+    for y in (-3.9, 3.9):
+        k.box((0, y, .008), (2 * X - 1.6, .14, .008), "IS_Mark", 0)
+    for i in range(9):
+        k.box((-X + 2.2 + i * 2.4, 0, .008), (1.1, .12, .008), "IS_Mark", 0)
+    k.box((X - .5, 0, .012), (.7, 2 * Y - 1.8, .012), "IS_Hazard", 0)
+    for i in range(4):                                                                  # tie-downs
+        for y in (-2.4, 2.4):
+            k.cyl((-6 + i * 3.6, y, 0), (-6 + i * 3.6, y, .03), .16, "IS_Steel", 14, ch=.01)
+            k.cyl((-6 + i * 3.6, y, .03), (-6 + i * 3.6, y, .036), .09, "IS_Dark", 12, ch=0)
+    # work places
+    for x, y, a in ((-8.2, -5.0, 8), (-7.0, -5.3, -4), (-7.6, -5.1, 12), (6.6, 5.4, 5), (7.9, 5.2, -9)):
+        crate(k, x, y, 1.1, .8, .7, .7 if (x, y) == (-7.6, -5.1) else 0, a, "IS_Dark" if x < 0 else "IS_Grey")
+    crate(k, -9.6, 5.2, 1.6, 1.0, 1.1, 0, 90, "IS_White")
+    with k.at(T(4.6, -4.6, 0) @ R(0, 0, 14)):                                            # tool trolley
+        for z in (.35, .75, 1.05):
+            k.box((0, 0, z), (1.3, .65, .06), "IS_Steel", .02)
+        for sx in (-.6, .6):
+            for sy in (-.28, .28):
+                k.box((sx, sy, .6), (.05, .05, .95), "IS_Dark", .01)
+                k.cyl((sx, sy - .03, .09), (sx, sy + .03, .09), .09, "IS_Dark", 12, ch=.01)
+        for i in range(7):
+            k.box((-.5 + i * .16, k.rng.uniform(-.12, .12), 1.11), (.05, .3, .05), k.rng.choice(("IS_Steel", "IS_Bronze", "IS_White")), .01, None, (0, 0, k.rng.uniform(-20, 20)))
+        k.box((.1, 0, .5), (.9, .5, .24), "IS_White", .03)
+    with k.at(T(-3.6, 5.1, 0) @ R(0, 0, 180)):
+        fur.desk(k, 1.6, ("hull", "log"), hood=False)
+    k.tube([(-4.2, 6.9, 1.2), (-4.0, 5.9, .06), (-3.0, 4.6, .05), (-1.4, 4.3, .05), (-.4, 3.0, .05), (-.2, 2.2, .5), (-.1, 1.9, 1.1)], [.05] * 7, "IS_Dark", 8)   # fuel hose
+    for s in (-1, 1):
+        k.box((0, s * (Y - .2), 3.35), (2 * X - 1, .22, .16), "IS_Steel", .03)
+        for i in range(5):
+            x = -X + 2.7 + i * 4.4
+            k.box((x, s * (Y - .33), 3.33), (2.4, .05, .08), "IS_Lit", 0, .95)
+            lamp(k, (x, s * (Y - .45), 3.3), 2.4, .1, (0, -s, -.7), 45)
+    for x, y, a in ((-2.2, -4.7, 35), (5.0, 3.9, 200)):                                  # work lamps on stands
+        for i in range(3):
+            t = math.radians(a + 120 * i)
+            k.bar((x + .45 * math.cos(t), y + .45 * math.sin(t), .02), (x, y, .7), .04, .04, "IS_Steel", .005)
+        k.cyl((x, y, .5), (x, y, 2.0), .025, "IS_Steel", 8, ch=0)
+        d = Vector((-x * .3, -y, -.2)).normalized()
+        for e in (-.22, .22):
+            c = Vector((x, y, 2.05)) + d.cross(Vector((0, 0, 1))).normalized() * e
+            with k.at(basis(c, d)):
+                k.box((0, 0, 0), (.36, .28, .14), "IS_Hazard", .03)
+                k.box((0, 0, .075), (.3, .22, .02), "IS_LitBig", .004, .95)
+        lamp(k, Vector((x, y, 2.05)) + d * .2, .7, .25, d, 90)
+    # frame of the way out, with the field's emitters
+    for s in (-1, 1):
+        k.box((X - .15, s * (Y - .5), H / 2), (.5, 1.1, H + 1), "IS_Dark", .08)
+        k.box((X - .45, s * (Y - 1.1), H / 2), (.14, .18, H), "IS_Gold", .04)
+        k.box((X - .45, s * (Y - 1.24), H / 2), (.06, .06, H - .4), "IS_Cyan", 0)
+        lamp(k, (X - .6, s * (Y - 1.4), H / 2), .3, H - 1, (-.6, -s, 0), 60, SCREEN)
+    k.box((X - .2, 0, H + .1), (.6, 2 * Y - 2, .9), "IS_Dark", .08)
+    with k.at(basis((X - .52, 0, H + .1), (-1, 0, 0))):
+        orn.nameplate(k, 6, .5, 1)
+    return k
+
+
+def bridge():
+    """The bridge deck: same plan as the outside piece, a band of tall panes, two rows of desks, throne and chart table."""
+    k = Kit("IS_BridgeIn")
+    k.fine = 2.6
+    P = [(-4.4, 0), (4.4, 0), (8.6, 4.2), (8.6, 9.4), (12.6, 9.4), (13.4, 10.6), (13.4, 17.4), (12.6, 18.6), (8.6, 18.6), (7.0, 21.5), (-7.0, 21.5), (-8.6, 18.6), (-12.6, 18.6), (-13.4, 17.4), (-13.4, 10.6), (-12.6, 9.4), (-8.6, 9.4), (-8.6, 4.2)]
+    A = [(x * .84, 11 + (y - 11) * .90) for x, y in P]                                    # inside the walls of the outside piece
+    H, n = 3.5, len(A)
+    centre = [A[i] for i in (17, 0, 1, 2, 3, 8, 9, 10, 11, 16)]
+    wings = [[A[i] for i in (3, 4, 5, 6, 7, 8)], [A[i] for i in (11, 12, 13, 14, 15, 16)]]
+    for Q in (centre, *wings):
+        floor(k, Q, "IS_Dark", (1.2, 2.4), [("IS_Deck", .16), ("IS_Floor", .2)])
+        ceiling(k, Q, H)
+    for i in range(n):
+        a, b = Vector(A[i]), Vector(A[(i + 1) % n])
+        L = (b - a).length
+        if i in (9,):                                                                   # the back wall: the way in
+            wall(k, b, a, H, "IS_Grey", .9, ribs=2.4, doors=(L / 2,))
+            continue
+        d = (b - a) / L
+        nn = Vector((-d.y, d.x))                                                        # into the room
+        f = basis((*b, 0), (*nn, 0))
+        with k.at(f):                                                                   # x from b to a, y up, z into the room
+            k.box((L / 2, .5, .0), (L, 1.0, .3), "IS_Dark", .04)
+            k.box((L / 2, 1.0, .06), (L, .1, .5), "IS_Bronze", .03)
+            k.box((L / 2, 2.62, .02), (L, .16, .34), "IS_Gold", .04)
+            k.box((L / 2, 3.1, .0), (L, .9, .3), "IS_Grey", .04)
+            m = max(1, round(L / 1.45))
+            for j in range(m + 1):
+                x = L * j / m
+                k.box((x, 1.8, .0), (.16, 1.6, .3), "IS_Bronze", .04)
+                k.box((x, 1.8, .17), (.07, 1.5, .06), "IS_Gold", .015)
+            for j in range(m):
+                x = L * (j + .5) / m
+                fur.panel(k, x, .5, L / m - .20, .74, .15, k.rng.choice(("IS_Grey", "IS_Grey", "IS_Dark", "IS_White")))
+                fur.panel(k, x, 3.05, L / m - .14, .56, .15, "IS_White" if j % 3 else "IS_Grey")
+                k.box((x, 2.72, .26), (L / m - .5, .05, .06), "IS_Lit", 0, .8)
+                if j % 3 == 1 and L > 2:                                                # a small picture on the sill
+                    with k.at(T(x, 1.17, .16) @ R(-24, 0, 0)):
+                        fur.display(k, .38, .24)
+            for y, r_, m_ in ((.93, .022, "IS_Steel"), (.89, .014, "IS_Bronze"), (3.38, .035, "IS_Dark"), (3.30, .022, "IS_Steel")):
+                k.cyl((.05, y, .24), (L - .05, y, .24), r_, m_, 8, ch=0)
+                for j in range(m + 1):
+                    k.box((min(L - .05, max(.05, L * j / m)), y, .22), (.05, r_ * 3, .09), "IS_Steel", .006)
+            lamp(k, (L / 2, 2.6, .35), L * .8, .1, (0, -1, .5), 9 * L / 2)
+    c = Vector((0, 9.6))
+    for i in range(10):                                                                 # ceiling beams to a gold ring
+        q = Vector(centre[i])
+        k.bar((*c.lerp(q, .16), H - .08), (*c.lerp(q, .99), H - .08), .3, .26, "IS_Dark", .04)
+        k.bar((*c.lerp(q, .2), H - .23), (*c.lerp(q, .97), H - .23), .1, .05, "IS_Gold", .012)
+        z_ = c.lerp((q + Vector(centre[(i + 1) % 10])) / 2, .56)
+        k.cyl((*z_, H + .04), (*z_, H - .1), .44, "IS_Bronze", 20, ch=.03)
+        k.cyl((*z_, H - .1), (*z_, H - .112), .33, "IS_LitBig", 20, ch=0)
+        for e in range(-3, 4):                                                          # grille over the lamp
+            u = 2 * math.sqrt(max(.01, .35 ** 2 - (e * .095) ** 2))
+            k.box((z_[0], z_[1] + e * .095, H - .135), (u, .022, .05), "IS_Bronze", .005)
+        k.box((z_[0], z_[1], H - .14), (.03, .7, .06), "IS_Gold", .005)
+        for e in range(8):
+            v = (z_[0] + .4 * math.cos(e * math.pi / 4), z_[1] + .4 * math.sin(e * math.pi / 4))
+            k.cyl((*v, H - .1), (*v, H - .125), .022, "IS_Steel", 6, ch=.005)
+        lamp(k, (*z_, H - .16), .6, .6, (0, 0, -1), 105)
+        lamp(k, (*c.lerp(q, .75), H - .4), .3, .3, (0, 0, 1), 7)
+        u_ = (Vector(centre[(i + 1) % 10]) - q).normalized()
+        for e in (-.34, -.24, .3):                                                      # pipes along each beam
+            k.cyl((*(c.lerp(q, .22) + u_ * e), H - .02), (*(c.lerp(q, .97) + u_ * e), H - .02), .045 if e > 0 else .03, "IS_Steel" if e > 0 else "IS_Bronze", 8, ch=0)
+        way = math.degrees(math.atan2((q - c).y, (q - c).x))
+        for f_ in (.30, .50, .72, .90):                                                 # bolted clamps where the beam is hung
+            with k.at(T(*c.lerp(q, f_), H - .1) @ R(0, 0, way)):
+                for e in (-1, 1):
+                    k.solid([(x, e * y, z) for x in (-.13, .13) for y, z in ((.13, .12), (.30, .12), (.13, -.11), (.19, -.11), (.30, .06))], "IS_Grey", .010)
+                    for x in (-.08, .08):
+                        with k.at(basis((x, e * .245, -.02), (0, e, -1.3))):
+                            k.bolt(.014)
+                k.box((0, 0, -.14), (.16, .28, .03), "IS_Steel", .008)
+                if f_ == .50:                                                           # an air outlet under some
+                    k.lathe([(.12, 0), (.14, .05), (.13, .07), (.09, .06), (.08, .02), (.001, .015)], "IS_Steel", 20, basis((0, 0, -.155), (0, 0, -1)), .5, False)
+        a_, b_ = c.lerp(q, .22), c.lerp(q, .97)
+        side = Vector((-(q - c).y, (q - c).x)).normalized()
+        for e in range(4):                                                              # loose cables in a tray beside the beam
+            P_ = [(*(a_.lerp(b_, t_ / 6) + side * (.42 + .045 * e + k.rng.uniform(-.012, .012))), H - .03 - k.rng.uniform(0, .02)) for t_ in range(7)]
+            fur.hose(k, P_, .016 if e % 2 else .022, ("IS_Dark", "IS_Dark", "IS_Cloth", "IS_Bronze")[e], 6, 18)
+        for t_ in range(9):
+            p_ = a_.lerp(b_, (t_ + .5) / 9)
+            k.bar((*(p_ + side * .37), H - .075), (*(p_ + side * .62), H - .075), .03, .012, "IS_Steel", .003)
+    for s in (-1, 1):                                                                   # second row: low desks with their crew seats facing the chart table
+        for x, y, a in ((3.3, 6.2, -78), (2.7, 9.0, -115)):
+            with k.at(T(s * x, y, 0) @ R(0, 0, a * s + 180)):
+                fur.desk(k, 1.55, ("ship", "reactor") if y < 8 else ("guns", "radar") if s > 0 else ("waves", "alarm"), hood=y > 8)
+                with k.at(T(0, -.72, 0) @ R(0, 0, 180)):
+                    fur.crew_seat(k)
+    with k.at(basis((*c, H + .06), (0, 0, -1))):
+        fur.sensor_ring(k)
+    for i in range(6):
+        a_ = math.tau * i / 6 + math.pi / 2
+        lamp(k, (c.x + 1.28 * math.cos(a_), c.y + 1.28 * math.sin(a_), H - .24), .1, .1, (0, 0, -1), 9)
+    with k.at(T(0, 12.4, 0)):
+        fur.cradle(k)
+    for s in (-1, 1):                                                                   # its feed: covered cable trench to the racks at the back
+        k.box((s * .57, 17.6, .03), (.36, 4.8, .06), "IS_Dark", .012)
+        for i in range(8):
+            k.box((s * .57, 15.5 + i * .6, .066), (.32, .56, .016), "IS_Deck", .005, .5 + k.rng.uniform(-.06, .06))
+    lamp(k, (-1.3, 10.6, 3.2), .5, .3, (.35, .7, -.75), 42)
+    lamp(k, (1.7, 14.6, 3.2), .4, .4, (-.45, -.55, -.8), 30, COOL)
+    with k.at(T(0, 7.2, 0)):
+        fur.chart_table(k)
+        for i in range(20):                                                             # grating round it, over lit cable ducts
+            a0, a1 = math.tau * i / 20 + .010, math.tau * (i + 1) / 20 - .010
+            for q in (1.52, 1.98):
+                k.lathe([(q - .02, 0), (q - .02, .016), (q + .02, .016), (q + .02, 0)], "IS_Bronze" if q > 1.6 else "IS_Steel", 4, None, .5, False, a0, a1)
+            for j in range(9):
+                a = a0 + (a1 - a0) * (j + .5) / 9
+                k.box((1.75 * math.cos(a), 1.75 * math.sin(a), .008), (.44, .020, .016), "IS_Steel", .003, rot=(0, 0, math.degrees(a)))
+            for q in (1.67, 1.83):
+                k.lathe([(q - .008, .006), (q - .008, .013), (q + .008, .013), (q + .008, .006)], "IS_Steel", 4, None, .45, False, a0, a1)
+            if i % 2:
+                a = (a0 + a1) / 2
+                k.box((1.75 * math.cos(a), 1.75 * math.sin(a), .003), (.05, .34, .004), "IS_Cyan", 0, rot=(0, 0, math.degrees(a)))
+    for s in (-1, 1):
+        for x, y, a, q in ((2.0, 2.35, 0, ("coast", "log")), (4.5, 3.7, 40, ("radar", "stars")), (5.9, 6.7, 80, ("orbit", "waves"))):  # front row, facing the panes
+            with k.at(T(s * x, y, 0) @ R(0, 0, 180 + a * s)):
+                fur.desk(k, 1.75, q if s > 0 else q[::-1], hood=False)
+                with k.at(T(0, -.74, 0) @ R(0, 0, 180 + k.rng.uniform(-14, 14))):
+                    fur.crew_seat(k)
+        for y in (12.0, 15.0):
+            with k.at(T(s * 9.2, y, 0) @ R(0, 0, -90 * s)):
+                fur.desk(k, 1.9, ("hull", "faces", "guns") if y < 13 else ("log", "coast", "reactor"))
+                with k.at(T(0, -.76, 0) @ R(0, 0, 180 + k.rng.uniform(-10, 10))):
+                    fur.crew_seat(k)
+        for x, y in ((3.6, 9.6), (4.6, 13.2)):                                            # tall pillars
+            with k.at(T(s * x, y, 0)):
+                fur.column(k, H, math.degrees(math.atan2(-.66, -s * .75)))
+        k.rail([(s * 2.6, 10.2, 0), (s * 2.6, 14.6, 0)], 1.0, 1.1)
+    for s in (-1, 1):                                                                   # wall of instruments either side of the way in
+        for i in range(3):
+            with k.at(T(s * (2.6 + i * 1.15), A[10][1] - .55, 0)):
+                fur.rack(k, (("guns", "log"), ("reactor", "waves"), ("faces", "radar"))[i] if s > 0 else (("ship", "alarm"), ("hull", "stars"), ("coast", "log"))[i])
+                lamp(k, (0, -.45, 1.7), .7, .6, (0, -1, 0), 6, SCREEN)
+    for i in range(28):                                                                 # small lamps let into the deck round the platform
+        a_ = math.tau * i / 28
+        k.lathe([(.034, 0), (.034, .006), (.024, .007), (.022, .003)], "IS_Steel", 12, T(2.42 * math.cos(a_), 12.4 + 2.42 * math.sin(a_), .002), .5, False)
+        k.lathe([(.022, .004), (.001, .004)], "IS_Lit", 10, T(2.42 * math.cos(a_), 12.4 + 2.42 * math.sin(a_), .002), .8, False)
+    for s in (-1, 1):
+        for x, y in ((3.6, 9.6), (4.6, 13.2)):
+            d = Vector((-s * .75, -.66, 0)).normalized()
+            with k.at(basis(Vector((s * x, y, 2.86)) + d * .235, d)):
+                fur.cloth_panel(k, .60, 1.95)
+            lamp(k, Vector((s * x, y, 3.2)) + d * 1.0, .4, .2, -d + Vector((0, 0, -1.2)), 14)
+    return k
+
+
+def trial():
+    """Furniture by itself on a bare deck, to look at (--room trial, views 1 to 6)."""
+    k = Kit("IS_Trial")
+    k.fine = 2.6
+    floor(k, [(-9, -5), (9, -5), (9, 5), (-9, 5)], "IS_Dark", (1.2, 2.4))
+    for x, make in ((0, fur.cradle), (3.6, fur.desk), (5.6, fur.crew_seat), (-4.0, fur.chart_table), (-6.4, fur.column)):
+        with k.at(T(x, 0, 0)):
+            make(k)
+    with k.at(T(7.4, 0, 0)):
+        fur.rack(k, ("guns", "log"))
+    with k.at(T(-7.6, 0, 0) @ basis((0, 0, 2.4), (0, -1, 0))):
+        fur.cloth_panel(k, .8, 1.9)
+    with k.at(T(-8.35, 0, 1.2) @ basis((0, 0, 0), (0, -1, 0))):                         # one of each metal and paint, with bolts
+        for i, m in enumerate(("IS_Bronze", "IS_White", "IS_Steel", "IS_Dark", "IS_Gold", "IS_Grey")):
+            with k.at(T(-.09 + .18 * (i % 2), .18 - .18 * (i // 2), 0)):
+                k.box((0, 0, 0), (.17, .17, .03), m, .006)
+                for x, y in ((-.055, -.055), (.055, .055)):
+                    with k.at(T(x, y, .015)):
+                        k.bolt(.014)
+                k.cyl((-.05, .03, .03), (.02, .03, .03), .013, "IS_Steel", 14, ch=.002)
+    for x in (-7, -4, -1.2, 1.6, 4.4, 7):
+        lamp(k, (x, -3.0, 3.4), 1.2, .5, (.1, 1.0, -.8), 130)
+        lamp(k, (x + 1, 3.0, 3.0), 1.2, .5, (0, -1, -.6), 60, COOL)
+    return k
+
+
+TRIALS = {"trial": trial}
+ROOMS = {"corridor": passages.corridor, "hangar": hangar, "bridge": bridge, **decks.ROOMS}
+VIEWS = {**decks.VIEWS, "trial": [((-2.2, -4.1, 1.7), (0, .35, 1.4), 50), ((2.6, 3.0, 2.0), (0, .4, 1.4), 48), ((2.9, -1.7, 1.75), (3.8, .3, .85), 48), ((-2.9, -2.6, 1.75), (-4.1, 0, 1.0), 52), ((5.0, -1.9, 1.5), (6.6, 0, 1.0), 62), ((-6.0, -2.4, 1.6), (-6.9, 0, 1.5), 62), ((-7.62, -.62, 1.02), (-7.90, 0, .92), 48), ((-8.2, -.5, 1.35), (-8.35, 0, 1.24), 48)],
+         "corridor": [((.35, .7, 1.68), (-.1, 9, 1.45), 68), ((-.7, 10.5, 1.68), (.5, 3, 1.4), 65)],
+         "hangar": [((9.6, -4.9, 1.7), (-7, 1.4, 2.6), 72), ((-9.4, 3.2, 4.8), (7, -1.2, 1.6), 70)],
+         "bridge": [((-1.7, 18.6, 1.72), (.6, 5, 1.55), 72), ((3.1, 3.4, 1.72), (-1.2, 13.5, 1.45), 74), ((-1.75, 9.35, 1.68), (.12, 12.7, 1.42), 60)]}
+
+
+def aboard(scene, view):
+    """The whole deck as deck_plan.py lays it, with the leaves of its doors (the one looked at half up) and the lamps near the camera."""
+    import deck_plan
+    eye, at, _ = deck_plan.VIEWS[view]
+    got = deck_plan.pieces()
+    mesh = {n: k.mesh() for n, (k, _) in got.items()}
+    near = []
+    for n, m in deck_plan.places():
+        scene.put(mesh[n], m, n)
+        near += [(m @ Vector(p), sx, sy, (m.to_3x3() @ Vector(d)).normalized(), w, c) for p, sx, sy, d, w, c in got[n][1]]
+    for m in deck_plan.leaves():
+        c = m.translation - Vector(eye)
+        c.z = 0
+        ahead = c.normalized().dot((Vector(at) - Vector(eye)).normalized()) if c.length > .1 else 1
+        scene.put(mesh["IS_DoorSill"], m, "sill")
+        scene.put(mesh["IS_DoorLeaf"], T(0, 0, 2.2 if c.length < 1.2 or ("door" in view and ahead > .85 and c.length < 9) else 0) @ m, "leaf")
+    x, y, z, a = deck_plan.FIGHTER
+    scene.put(scene.piece("fighter")[0], deck_plan.place(x, y, a, z), "fighter")
+    LAMPS[:] = [q for q in near if (q[0] - Vector(eye)).length < 26]
+
+
+def main():
+    import scene
+    p = argparse.ArgumentParser()
+    p.add_argument("tex")
+    p.add_argument("out")
+    p.add_argument("--room", required=True)
+    p.add_argument("--view", default="1", help="which of VIEWS; for the room \"deck\" (all of them joined) a name of deck_plan.VIEWS")
+    p.add_argument("--suits", default="")
+    p.add_argument("--w", type=int, default=1000)
+    p.add_argument("--spp", type=int, default=12)
+    a = p.parse_args()
+    t0 = time.time()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    if a.room == "deck":
+        aboard(scene, a.view)
+    else:
+        k = {**ROOMS, **TRIALS}[a.room]()
+        scene.put(k.mesh(), T(), k.name)
+    if a.room == "hangar":
+        scene.put(scene.piece("fighter")[0], T(.4, 0, 1.95) @ R(0, 0, 90), "fighter")
+        scene.put(passages.cradle().mesh(), T(), "cradle")
+    scene.LIT.update({"IS_LitBig": ((1.0, .78, .5), 2.6), "IS_Lit": ((1.0, .62, .25), 4.0), "IS_Cyan": ((.25, .8, 1.0), 3.0)})
+    scene.materials(a.tex)
+    if a.room == "armoury" and a.suits:                                                 # the guards' own suits (tools of branch v4wpke), only for the picture
+        for f_ in sorted(glob.glob(f"{a.suits}/Guard_*/*.glb")):
+            had = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=f_)
+            new = [o for o in bpy.data.objects if o not in had]
+            bpy.context.view_layer.update()
+            for o in new:
+                if o.type == "MESH":
+                    w_ = o.matrix_world.copy()
+                    for x, y, z in decks.SUITS:
+                        q_ = bpy.data.objects.new("suit", o.data)
+                        q_.matrix_world = T(x, y, z) @ w_
+                        sc.collection.objects.link(q_)
+            for o in new:
+                bpy.data.objects.remove(o)
+    for q, sx, sy, d, w, c in LAMPS:
+        ld = bpy.data.lights.new("l", "AREA")
+        ld.shape, ld.size, ld.size_y, ld.energy, ld.color = "RECTANGLE", sx, sy, w, c
+        lo = bpy.data.objects.new("l", ld)
+        lo.location, lo.rotation_euler = q, d.to_track_quat("-Z", "Y").to_euler()
+        sc.collection.objects.link(lo)
+    w = sc.world = bpy.data.worlds.new("w")
+    w.use_nodes = True
+    t = w.node_tree
+    bg = t.nodes["Background"] if "Background" in t.nodes else t.nodes.new("ShaderNodeBackground")
+    g, sx, rp = t.nodes.new("ShaderNodeTexCoord"), t.nodes.new("ShaderNodeSeparateXYZ"), t.nodes.new("ShaderNodeValToRGB")
+    t.links.new(g.outputs["Generated"], sx.inputs[0])
+    mr = t.nodes.new("ShaderNodeMath")
+    mr.operation = "MULTIPLY_ADD"
+    mr.inputs[1].default_value = mr.inputs[2].default_value = .5
+    t.links.new(sx.outputs[2], mr.inputs[0])
+    t.links.new(mr.outputs[0], rp.inputs[0])
+    e = rp.color_ramp.elements                                                          # outside: planet below, its thin air, black sky
+    e[0].position, e[0].color = .30, (.10, .22, .40, 1)
+    e[1].position, e[1].color = .62, (.002, .003, .006, 1)
+    for p_, c in ((.46, (.30, .42, .55, 1)), (.485, (.22, .5, .95, 1)), (.52, (.01, .03, .09, 1))):
+        e.new(p_).color = c
+    t.links.new(rp.outputs[0], bg.inputs[0])
+    if not any(n.type == "OUTPUT_WORLD" for n in t.nodes):
+        t.links.new(bg.outputs[0], t.nodes.new("ShaderNodeOutputWorld").inputs[0])
+    if a.room == "deck":
+        import deck_plan
+        eye, at, fov = deck_plan.VIEWS[a.view]
+    else:
+        eye, at, fov = VIEWS[a.room][int(a.view) - 1]
+    cd = bpy.data.cameras.new("c")
+    co = bpy.data.objects.new("c", cd)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    co.location, co.rotation_euler, cd.angle, cd.clip_start = eye, (Vector(eye) - Vector(at)).to_track_quat("Z", "Y").to_euler(), math.radians(fov), .05
+    r, c = sc.render, sc.cycles
+    r.engine = "CYCLES"
+    r.resolution_x, r.resolution_y = a.w, round(a.w * 9 / 16)
+    c.device, c.samples, c.use_adaptive_sampling, c.use_light_tree = "CPU", a.spp, True, True
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.sample_clamp_indirect = 4, 3, 2, 4
+    c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
+    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = "AgX", "AgX - Medium High Contrast", .6
+    r.image_settings.file_format, r.filepath = "PNG", a.out
+    print(a.room, "triangles", sum(len(o.data.polygons) for o in sc.objects if o.type == "MESH"), "lamps", len(LAMPS), "built in", round(time.time() - t0), "s", flush=True)
+    bpy.ops.render.render(write_still=True)
+    print("done", a.out, round(time.time() - t0), "s", flush=True)
+
+
+if __name__ == "__main__":
+    main()

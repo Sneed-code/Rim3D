@@ -1,4 +1,5 @@
 #include "ColonySim/Plants.h"
+#include "ColonySim/TerrainDress.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Map.h"
@@ -51,7 +52,7 @@ double plantsTerrainFertility(const DefDatabase& defs, const char* name) {
 
 }  // namespace
 
-Plants::Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std::string& biome)
+Plants::Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std::string& biome, const TerrainDress* dress)
     : map_(map),
       fertility_(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()), 0.0f),
       kind_(fertility_.size(), 0),
@@ -89,6 +90,7 @@ Plants::Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std
         k.trunkRadius = static_cast<float>(def.number("visual.stem.radius", 0.25));
         k.trunkHeight = static_cast<float>(def.number("visual.stem.height", 3.0));
         if (biomeDef != nullptr) {
+            k.habitat = dress ? dress->habitat(def.defName()) : -1;
             k.commonality = biomeDef->number(("wildPlants." + def.defName()).c_str(), 0.0);
         }
         kindOfDef_[id.value] = static_cast<int>(kinds_.size());
@@ -135,7 +137,7 @@ Plants::Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std
             patches.denseTrees = biomeDef->number("forestPatches.denseTrees", patches.denseTrees);
             patches.cellMetres = static_cast<float>(std::max(1.0, biomeDef->number("forestPatches.cellMetres", patches.cellMetres)));
         }
-        generate(seed, biomeDef->number("plantDensity", 0.0), patches);
+        generate(seed, biomeDef->number("plantDensity", 0.0), patches, dress);
     }
 }
 
@@ -367,7 +369,7 @@ void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
     }
 }
 
-void Plants::generate(uint64_t seed, double density, const ForestPatches& patches) {
+void Plants::generate(uint64_t seed, double density, const ForestPatches& patches, const TerrainDress* dress) {
     Rng rng(splitMix64(seed ^ 0x706C616E74ULL), 7);
     const uint64_t forestSeed = splitMix64(seed ^ 0x666F72657374ULL);
     // Forest patches: the noise value below which ground is open, taken from this map's own noise so the
@@ -417,10 +419,14 @@ void Plants::generate(uint64_t seed, double density, const ForestPatches& patche
             } else {
                 forest = 0.2 + 1.6 * static_cast<double>(plantsNoise(forestSeed, x, y, kPlantsForestCell));
             }
+            const CellCover weights = dress ? dress->cover({x, y}) : CellCover{};
             double total = 0.0;
             for (size_t k = 0; k < kinds_.size(); ++k) {
                 const Kind& kind = kinds_[k];
                 weight[k] = fertility >= kind.fertilityMin ? kind.commonality * (kind.isTree ? forest : 1.0) : 0.0;
+                if (kind.habitat >= 0 && weight[k] > 0.0) {
+                    weight[k] *= dress->commonality(kind.habitat, weights);
+                }
                 total += weight[k];
             }
             if (total <= 0.0) {

@@ -245,9 +245,10 @@ void Pathfinder::hashState(StateHasher& h) const {
 }
 
 bool Pathfinder::stale() const {
-    // Its region ids, the danger it pays for, or the shapes it goes round are not the ones it began with.
+    // Its region ids, the danger or fire it pays for, or the shapes it goes round are not the ones it began with.
     return phase_ != Phase::Idle &&
-           (map_.regions().changeCount() != regionsChangeCount_ || map_.solids().changes() != solidsChangeCount_ ||
+           (map_.regions().changeCount() != regionsChangeCount_ || map_.fireChanges() != fireChangeCount_ ||
+            map_.solids().changes() != solidsChangeCount_ ||
             (avoid_ != 0 && danger_ != nullptr && danger_->changeCount() != dangerChangeCount_));
 }
 
@@ -395,6 +396,7 @@ bool Pathfinder::beginSearch(CellPos start, CellPos goal, FactionId avoid) {
     avoid_ = danger_ != nullptr ? avoid : 0;
     dangerBlocks_ = avoid_ != 0 && dangerCost_ > 0.0f ? danger_->blocks(avoid_) : nullptr;
     dangerChangeCount_ = danger_ != nullptr ? danger_->changeCount() : 0;
+    fireChangeCount_ = map_.fireChanges();
     solidsChangeCount_ = map_.solids().changes();
     start_ = start;
     goal_ = goal;
@@ -667,6 +669,7 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
         // Danger-aware paths: the side's danger in the block of the cell stepped into (level 0 only).
         const uint8_t* danger = level == 0 ? dangerBlocks_ : nullptr;
         const int dangerWide = danger != nullptr ? danger_->blocksWide() : 0;
+        const FireLayer* fires = level == 0 ? map_.fireLayer() : nullptr;
         for (int d = 0; d < 8; ++d) {
             const int nx = cx + kDx[d];
             const int ny = cy + kDy[d];
@@ -702,7 +705,8 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
             }
             const float road = extra != nullptr && extra[i] != 0 ? 0.1f * static_cast<float>(extra[i]) : 0.0f;
             const float risk = danger != nullptr ? dangerCost_ * static_cast<float>(danger[(ny / kDangerBlock) * dangerWide + nx / kDangerBlock]) : 0.0f;
-            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road + risk, nx, ny);
+            const float heat = fires != nullptr ? fires->cost(static_cast<size_t>(i)) : 0.0f;
+            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road + risk + heat, nx, ny);
         }
 
         // Up or down stairs and ladders that start or end here.

@@ -34,6 +34,9 @@
       }
     },
     "rainDeteriorationFactor": 5,
+    "fireDangerLimit": 90,
+    "fireRainFactor": 15,
+    "fireWeatherLength": 0.25,
     "snowMeltBelow10PerDegreeSquared": 0.058,
     "snowMeltAbove10PerDegree": 0.58,
     "unverified": ["dayCyclePhase", "randomVariationAmplitude", "transitionHours"],

@@ -39,7 +39,8 @@
    "plant": "Plant_Rice",
    "fertility": 2.8,
    "cells": {
-    "10_hydroponics": 96
+    "10_hydroponics": 96,
+    "cr_gardens": 96
    }
   },
   "presets": {
@@ -220,6 +221,255 @@
      "Steel": 300,
      "BlocksGranite": 500
     }
+   },
+   "tw_gate": {
+    "kind": "Gate",
+    "guardPosts": 2,
+    "buildWork": 6000,
+    "buildCost": {
+     "WoodLog": 60
+    }
+   },
+   "tr_longhouse": {
+    "kind": "Seat",
+    "beds": 6,
+    "guardPosts": 1,
+    "buildWork": 24000,
+    "buildCost": {
+     "WoodLog": 420
+    }
+   },
+   "tr_cook": {
+    "kind": "Mess",
+    "buildWork": 9000,
+    "buildCost": {
+     "WoodLog": 160
+    }
+   },
+   "tr_store": {
+    "kind": "Storage",
+    "buildWork": 7000,
+    "buildCost": {
+     "WoodLog": 120
+    }
+   },
+   "tr_shaman": {
+    "kind": "Clinic",
+    "beds": 1,
+    "buildWork": 8000,
+    "buildCost": {
+     "WoodLog": 130
+    }
+   },
+   "tr_workshop": {
+    "kind": "Workshop",
+    "buildWork": 9000,
+    "buildCost": {
+     "WoodLog": 160
+    }
+   },
+   "tr_trade": {
+    "kind": "Trade",
+    "buildWork": 8000,
+    "buildCost": {
+     "WoodLog": 130
+    }
+   },
+   "tr_hut": {
+    "kind": "Housing",
+    "beds": 3,
+    "buildWork": 9000,
+    "buildCost": {
+     "WoodLog": 160
+    }
+   },
+   "tr_hut_small": {
+    "kind": "Housing",
+    "beds": 2,
+    "buildWork": 7500,
+    "buildCost": {
+     "WoodLog": 130
+    }
+   },
+   "tr_lodge": {
+    "kind": "Barracks",
+    "beds": 4,
+    "buildWork": 11000,
+    "buildCost": {
+     "WoodLog": 190
+    }
+   },
+   "pr_hall": {
+    "kind": "Seat",
+    "beds": 5,
+    "guardPosts": 1,
+    "buildWork": 22000,
+    "buildCost": {
+     "Steel": 300,
+     "WoodLog": 120
+    }
+   },
+   "pr_power": {
+    "kind": "Power",
+    "buildWork": 6000,
+    "buildCost": {
+     "Steel": 120,
+     "ComponentIndustrial": 2
+    }
+   },
+   "pr_canteen": {
+    "kind": "Mess",
+    "buildWork": 9000,
+    "buildCost": {
+     "Steel": 120,
+     "WoodLog": 60
+    }
+   },
+   "pr_loot": {
+    "kind": "Storage",
+    "buildWork": 10000,
+    "buildCost": {
+     "Steel": 160
+    }
+   },
+   "pr_chop": {
+    "kind": "Workshop",
+    "buildWork": 14000,
+    "buildCost": {
+     "Steel": 220,
+     "ComponentIndustrial": 2
+    }
+   },
+   "pr_bar": {
+    "kind": "Recreation",
+    "buildWork": 9000,
+    "buildCost": {
+     "Steel": 80,
+     "WoodLog": 120
+    }
+   },
+   "pr_doc": {
+    "kind": "Clinic",
+    "buildWork": 8000,
+    "buildCost": {
+     "Steel": 120
+    }
+   },
+   "pr_cells": {
+    "kind": "Barracks",
+    "buildWork": 8000,
+    "buildCost": {
+     "Steel": 180
+    }
+   },
+   "pr_bunk": {
+    "kind": "Barracks",
+    "beds": 4,
+    "buildWork": 9000,
+    "buildCost": {
+     "Steel": 140,
+     "WoodLog": 40
+    }
+   },
+   "pr_shack": {
+    "kind": "Housing",
+    "beds": 2,
+    "buildWork": 6500,
+    "buildCost": {
+     "Steel": 70,
+     "WoodLog": 60
+    }
+   },
+   "cr_command": {
+    "kind": "Seat",
+    "beds": 4,
+    "guardPosts": 2,
+    "buildWork": 60000,
+    "buildCost": {
+     "Steel": 700,
+     "Plasteel": 120,
+     "ComponentIndustrial": 8
+    }
+   },
+   "cr_barracks": {
+    "kind": "Barracks",
+    "beds": 8,
+    "buildWork": 24000,
+    "buildCost": {
+     "Steel": 360,
+     "Plasteel": 30
+    }
+   },
+   "cr_refectory": {
+    "kind": "Mess",
+    "buildWork": 22000,
+    "buildCost": {
+     "Steel": 320,
+     "ComponentIndustrial": 2
+    }
+   },
+   "cr_infirmary": {
+    "kind": "Clinic",
+    "buildWork": 24000,
+    "buildCost": {
+     "Steel": 320,
+     "ComponentIndustrial": 4
+    }
+   },
+   "cr_depot": {
+    "kind": "Storage",
+    "buildWork": 22000,
+    "buildCost": {
+     "Steel": 420
+    }
+   },
+   "cr_arsenal": {
+    "kind": "Workshop",
+    "buildWork": 28000,
+    "buildCost": {
+     "Steel": 420,
+     "ComponentIndustrial": 6
+    }
+   },
+   "cr_quarters": {
+    "kind": "Housing",
+    "beds": 4,
+    "buildWork": 20000,
+    "buildCost": {
+     "Steel": 300
+    }
+   },
+   "cr_gardens": {
+    "kind": "Hydroponics",
+    "buildWork": 22000,
+    "buildCost": {
+     "Steel": 360,
+     "ComponentIndustrial": 4
+    }
+   },
+   "cr_reactor": {
+    "kind": "Power",
+    "buildWork": 30000,
+    "buildCost": {
+     "Steel": 420,
+     "Plasteel": 60,
+     "ComponentIndustrial": 10
+    }
+   },
+   "cr_lounge": {
+    "kind": "Recreation",
+    "buildWork": 18000,
+    "buildCost": {
+     "Steel": 260
+    }
+   },
+   "cr_lab": {
+    "kind": "Lab",
+    "buildWork": 24000,
+    "buildCost": {
+     "Steel": 300,
+     "ComponentIndustrial": 6
+    }
    }
   },
   "roles": [
@@ -365,6 +615,100 @@
      "thing": "WoodLog",
      "keep": 300
     }
+   ],
+   "ClanGentle": [
+    {
+     "thing": "MealSimple",
+     "recipe": "CookMealSimple",
+     "at": "Mess",
+     "keep": 30
+    },
+    {
+     "thing": "MedicineHerbal",
+     "keep": 15
+    },
+    {
+     "thing": "WoodLog",
+     "keep": 300
+    }
+   ],
+   "ClanFierce": [
+    {
+     "thing": "MealSimple",
+     "recipe": "CookMealSimple",
+     "at": "Mess",
+     "keep": 30
+    },
+    {
+     "thing": "MedicineHerbal",
+     "keep": 15
+    },
+    {
+     "thing": "WoodLog",
+     "keep": 300
+    }
+   ],
+   "ClanSavage": [
+    {
+     "thing": "MealSimple",
+     "recipe": "CookMealSimple",
+     "at": "Mess",
+     "keep": 30
+    },
+    {
+     "thing": "MedicineHerbal",
+     "keep": 15
+    },
+    {
+     "thing": "WoodLog",
+     "keep": 300
+    }
+   ],
+   "Pirate": [
+    {
+     "thing": "MealSimple",
+     "recipe": "CookMealSimple",
+     "at": "Mess",
+     "keep": 30
+    },
+    {
+     "thing": "MedicineIndustrial",
+     "keep": 8
+    },
+    {
+     "thing": "Steel",
+     "keep": 250
+    },
+    {
+     "thing": "ComponentIndustrial",
+     "keep": 6
+    }
+   ],
+   "Concord": [
+    {
+     "thing": "MealSimple",
+     "recipe": "CookMealSimple",
+     "at": "Mess",
+     "keep": 50
+    },
+    {
+     "thing": "MedicineIndustrial",
+     "keep": 25
+    },
+    {
+     "thing": "ComponentIndustrial",
+     "keep": 15,
+     "recipe": "MakeComponentIndustrial",
+     "at": "Workshop"
+    },
+    {
+     "thing": "Steel",
+     "keep": 500
+    },
+    {
+     "thing": "Plasteel",
+     "keep": 80
+    }
    ]
   },
   "startStock": {
@@ -381,6 +725,60 @@
     "Silver": 2500,
     "Cloth": 150,
     "Chemfuel": 80
+   },
+   "ClanGentle": {
+    "MealSimple": 40,
+    "RawCorn": 350,
+    "RawRice": 250,
+    "MedicineHerbal": 25,
+    "WoodLog": 500,
+    "Leather_Plain": 120,
+    "Cloth": 60,
+    "Silver": 600
+   },
+   "ClanFierce": {
+    "MealSimple": 40,
+    "RawCorn": 350,
+    "RawRice": 250,
+    "MedicineHerbal": 25,
+    "WoodLog": 500,
+    "Leather_Plain": 120,
+    "Cloth": 60,
+    "Silver": 600
+   },
+   "ClanSavage": {
+    "MealSimple": 40,
+    "RawCorn": 350,
+    "RawRice": 250,
+    "MedicineHerbal": 25,
+    "WoodLog": 500,
+    "Leather_Plain": 120,
+    "Cloth": 60,
+    "Silver": 600
+   },
+   "Pirate": {
+    "MealSimple": 60,
+    "RawPotatoes": 900,
+    "RawRice": 500,
+    "MedicineIndustrial": 10,
+    "Steel": 500,
+    "ComponentIndustrial": 10,
+    "Chemfuel": 150,
+    "Silver": 1800,
+    "Cloth": 80,
+    "Beer": 40,
+    "WoodLog": 300
+   },
+   "Concord": {
+    "MealSimple": 90,
+    "RawRice": 1200,
+    "MedicineIndustrial": 35,
+    "Steel": 900,
+    "Plasteel": 160,
+    "ComponentIndustrial": 30,
+    "Silver": 3500,
+    "Cloth": 200,
+    "Chemfuel": 120
    }
   },
   "unverified": [

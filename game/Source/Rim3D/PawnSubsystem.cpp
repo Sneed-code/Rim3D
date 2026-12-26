@@ -488,6 +488,16 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 				Worn.Cuts.Add(UTF8_TO_TCHAR(Cut.c_str()));
 			}
 		}
+		for (size_t M = 0; M < Def.count("visual.suit.meshes"); ++M)
+		{
+			Worn.SuitMeshes.Add(UTF8_TO_TCHAR(Def.textAt("visual.suit.meshes", M).c_str()));
+		}
+		for (size_t H = 0; H < Def.count("visual.suit.hides"); ++H)
+		{
+			Worn.SuitHides.Add(UTF8_TO_TCHAR(Def.textAt("visual.suit.hides", H).c_str()));
+		}
+		Worn.SuitBody = colony::suitBodyOf(Def);
+		Worn.SuitBackCm = 100.0f * static_cast<float>(Def.number("visual.suit.back", 0.0));
 		Worn.HeadProp = UTF8_TO_TCHAR(Def.text("visual.headProp.mesh").c_str());
 		Worn.HeadPropAt = FVector(Def.numberAt("visual.headProp.at", 0, 0.0), Def.numberAt("visual.headProp.at", 1, 0.0), Def.numberAt("visual.headProp.at", 2, 0.0));
 		Worn.HeadPropYaw = static_cast<float>(Def.number("visual.headProp.yaw", 0.0));
@@ -734,6 +744,40 @@ UObject* USimPawnSubsystem::GetFacesAsset(const FString& Name)
 	return Asset;
 }
 
+const colony::MotionBook& USimPawnSubsystem::GetMotionBook()
+{
+	const USimSubsystem* Bridge = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	if (Defs && Defs != MotionBookDefs)
+	{
+		MotionBook = colony::MotionBook::read(*Defs);
+		MotionBookDefs = Defs;
+		MotionClips.Reset();
+	}
+	return MotionBook;
+}
+
+UAnimSequence* USimPawnSubsystem::GetMotionClip(int32 Take)
+{
+	if (const TObjectPtr<UAnimSequence>* Found = MotionClips.Find(Take))
+	{
+		return *Found;
+	}
+	if (Take < 0 || Take >= static_cast<int32>(MotionBook.takes.size()))
+	{
+		return nullptr;
+	}
+	const FString Name = UTF8_TO_TCHAR(MotionBook.takes[static_cast<size_t>(Take)].name.c_str());
+	const FString Path = FString::Printf(TEXT("/Game/Rim3D/Generated/Animations/%s/A_%s.A_%s"), *Name, *Name, *Name);
+	UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Clip)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Everyday motions: no clip at %s (MakeHumanArt -Clips makes it): the older motion plays"), *Path);
+	}
+	MotionClips.Add(Take, Clip);
+	return Clip;
+}
+
 UAnimSequence* USimPawnSubsystem::GetActionAnimation(colony::PawnAction Action) const
 {
 	switch (Action)
@@ -755,6 +799,22 @@ UAnimSequence* USimPawnSubsystem::GetActionAnimation(colony::PawnAction Action) 
 	// called out, and slid along the ground on crouched legs if they moved meanwhile (sneed 2026-11-22: "if enemies
 	// crouch and move they slide").
 	return nullptr;
+}
+
+USkeletalMesh* USimPawnSubsystem::GetSuitMesh(const FString& Piece)
+{
+	const FString Name = MakeHumanSuitName(Piece);
+	if (const TObjectPtr<USkeletalMesh>* Found = GarmentMeshes.Find(Name))
+	{
+		return *Found;
+	}
+	USkeletalMesh* Mesh = nullptr;
+	if (FPackageName::DoesPackageExist(FString(MakeHumanSuitFolder) / Name))
+	{
+		Mesh = LoadObject<USkeletalMesh>(nullptr, *MakeHumanAssetPath(MakeHumanSuitFolder, Name));
+	}
+	GarmentMeshes.Add(Name, Mesh);
+	return Mesh;
 }
 
 USkeletalMesh* USimPawnSubsystem::GetGarmentMesh(const FString& Base, const FString& Garment)

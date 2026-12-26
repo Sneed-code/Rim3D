@@ -10,6 +10,7 @@ import json
 import math
 import os
 import random
+import re
 
 import bpy
 from mathutils import Matrix, Vector
@@ -27,6 +28,33 @@ def image(path, data=False):
             im.colorspace_settings.name = "Non-Color"
         _images[key] = im
     return _images[key]
+
+
+def cut_level(path):
+    """Leaf cut-out level: some Megascans opacity maps peak far below white, so cut at a share of the brightest texel."""
+    import numpy as np
+    im = image(path, True)
+    a = np.empty(len(im.pixels), dtype="f")
+    im.pixels.foreach_get(a)
+    return max(0.02, 0.42 * float(np.percentile(a.reshape(-1, im.channels)[::7, 0], 99.9)))
+
+
+def leaf_gain(maps, target=0.085):
+    """Scans were shot in different light. Returns the gain that brings a leaf's average brightness to a common level."""
+    import numpy as np
+    im = image(maps["BaseColor"])
+    a = np.empty(len(im.pixels), dtype="f")
+    im.pixels.foreach_get(a)
+    c = a.reshape(im.size[1], im.size[0], im.channels)[::8, ::8, :3]
+    lum = (np.where(c < 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) * (0.21, 0.72, 0.07)).sum(-1)
+    if "Opacity" in maps:
+        om = image(maps["Opacity"], True)
+        o = np.empty(len(om.pixels), dtype="f")
+        om.pixels.foreach_get(o)
+        o = o.reshape(om.size[1], om.size[0], om.channels)[..., 0]
+        ky, kx = (np.arange(k) * n // k for k, n in zip(lum.shape, o.shape))
+        lum = lum[o[ky][:, kx] > cut_level(maps["Opacity"])]
+    return float(np.clip(target / max(1e-4, lum.mean()), 0.6, 3.2)) if lum.size else 1.0
 
 
 def ms_dir(asset_id):
@@ -87,7 +115,7 @@ class Nodes:
         n = self.new("ShaderNodeMix", data_type="RGBA", blend_type=mode)
         for sock, v in ((n.inputs[0], fac), (n.inputs[6], a), (n.inputs[7], b)):
             if isinstance(v, (int, float)):
-                sock.default_value = v
+                sock.default_value = v if sock is n.inputs[0] or sock.type == "VALUE" else (v, v, v, 1.0)
             elif isinstance(v, (tuple, list)):
                 sock.default_value = (*v, 1.0)[:4]
             else:
@@ -160,7 +188,7 @@ def leaf_material(name, maps, translucent=0.45, tint=(1, 1, 1), sat=1.0, val=1.0
     if alpha and "Opacity" in maps:
         tp = n.new("ShaderNodeBsdfTransparent")
         mx = n.new("ShaderNodeMixShader")
-        n.link(n.math("GREATER_THAN", n.tex(maps["Opacity"], True), 0.4), mx.inputs[0])
+        n.link(n.math("GREATER_THAN", n.tex(maps["Opacity"], True), cut_level(maps["Opacity"])), mx.inputs[0])
         n.link(tp.outputs[0], mx.inputs[1])
         n.link(sh, mx.inputs[2])
         sh = mx.outputs[0]
@@ -282,6 +310,8 @@ def ms_model(asset_id, leaf=None, **mat):
     is_leaf = ("Opacity" in maps and "3dplant" in open(glob.glob(f"{d}/*.json")[0]).read()[:200000].lower()) if leaf is None else leaf
     if leaf is None and os.path.basename(os.path.dirname(d)) == "plant" and "Opacity" in maps:
         is_leaf = True
+    if is_leaf and "dead" not in d and "dry" not in d:
+        mat["val"] = mat.get("val", 1.0) * leaf_gain(maps)
     m = leaf_material(f"MS_{asset_id}", maps, **mat) if is_leaf else solid_material(f"MS_{asset_id}", maps, **mat)
     out = []
     for f in sorted(glob.glob(f"{d}/*.fbx")):
@@ -289,7 +319,9 @@ def ms_model(asset_id, leaf=None, **mat):
         bpy.ops.import_scene.fbx(filepath=f)
         new = [o for o in bpy.data.objects if o not in before]
         bpy.context.view_layer.update()
-        ms = [o for o in new if o.type == "MESH" and "LOD" not in o.name.upper().replace("LOD0", "")]
+        ms = [o for o in new if o.type == "MESH"]
+        lod = [int(hit.group(1)) if (hit := re.search(r"LOD(\d)", o.name.upper())) else 0 for o in ms]
+        ms = [o for o, k in zip(ms, lod) if k == min(lod)]  # some packs name their only mesh LOD1 or LOD5
         for o in new:
             if o not in ms:
                 bpy.data.objects.remove(o, do_unlink=True)
@@ -425,6 +457,28 @@ def sun(direction, strength=4.0, angle=0.6, color=(1, 0.95, 0.86)):
     o.rotation_euler = Vector(direction).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.collection.objects.link(o)
     return o
+
+
+def auto_expose(target=0.30, tries=2):
+    """Meters the shot like a camera: tiny test renders set the exposure so the middle of the picture is `target` bright."""
+    import numpy as np
+    s = bpy.context.scene
+    keep = (s.render.resolution_percentage, s.cycles.samples, s.cycles.use_denoising)
+    s.render.resolution_percentage = max(8, int(15000 / s.render.resolution_x))
+    s.cycles.samples, s.cycles.use_denoising = 6, False
+    s.render.image_settings.file_format = "PNG"
+    s.render.filepath = f"/tmp/meter_{os.getpid()}.png"
+    for _ in range(tries):
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(s.render.filepath)
+        a = np.empty(len(im.pixels), dtype="f")
+        im.pixels.foreach_get(a)
+        a = a.reshape(im.size[1], im.size[0], -1)[..., :3].mean(-1)
+        bpy.data.images.remove(im)
+        m = float(a[: int(a.shape[0] * 0.8)].mean())
+        s.view_settings.exposure += max(-2.5, min(2.5, math.log2(target / max(0.01, m)) * 1.7))
+        print("exposure", round(m, 3), round(s.view_settings.exposure, 2), flush=True)
+    s.render.resolution_percentage, s.cycles.samples, s.cycles.use_denoising = keep
 
 
 def render(path):

@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
 
 #include <cstdint>
@@ -18,7 +19,6 @@ namespace colony {
 class Filth;
 class Floors;
 class HealthSystem;
-class Map;
 class Plants;
 class Rooms;
 class StateHasher;
@@ -158,6 +158,12 @@ public:
     bool burning(CellPos cell) const;
     float sizeAt(CellPos cell) const;
     size_t count() const { return fires_.size(); }
+    // RimWorld's fire danger: half a point and its size for every fire. From 90 on the weather turns to rain sooner.
+    double danger() const;
+    // Where it burns, for the pathfinder (Map::setFireLayer).
+    const FireLayer& layer() const { return layer_; }
+    // The layer of a save's fires, before the fires themselves are put back: a half-done path search is redone on it.
+    void layerFrom(const FireSaved& saved);
     // Every fire by cell index, in cell order.
     const std::map<int, FireCell>& all() const { return fires_; }
     // Goes up whenever a fire starts, is put out or changes size (sizes are rounded to hundredths for this).
@@ -259,6 +265,8 @@ private:
     std::function<bool(Entity, DefId, float, Rng&)> pawnHurt_;
     std::vector<Event>* events_ = nullptr;
 
+    void mark(int index, bool alight);  // in the layer; with every change of which cells are in fires_
+    FireLayer layer_;
     std::map<int, FireCell> fires_;
     std::map<int, int64_t> burnt_;
     std::vector<uint8_t> home_;

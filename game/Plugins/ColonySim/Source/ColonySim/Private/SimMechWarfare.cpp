@@ -7,7 +7,9 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/MechWarfare.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -30,17 +32,29 @@ bool mechWarIsMachine(const Def& def) {
 
 FactionId mechWarFactionOf(const entt::registry& reg, Entity e) {
     const Faction* f = reg.try_get<Faction>(e);
+    if (const Rigged* rig = f == nullptr ? reg.try_get<Rigged>(e) : nullptr) {
+        return rig->side;  // another side's turret
+    }
     return f != nullptr ? f->id : kPlayerFaction;  // buildings and pawns without one are the player's
 }
 
 }  // namespace
 
 bool Sim::shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
-                      float& t) {
+                      float& t, bool shell) {
     entt::registry& reg = things_->registry();
     const auto domes = reg.view<EnergyShield, Position, Thing>();
     if (domes.begin() == domes.end()) {
         return false;
+    }
+    // A beam goes through (`projectile.passesDomes`: the searer's and the gazer's).
+    if (const Entity gun = !shell && launcher != kNoEntity && reg.valid(launcher) ? combat_->weaponIn(launcher, WeaponSlot::Primary) : kNoEntity;
+        gun != kNoEntity && reg.valid(gun)) {
+        const std::string bullet = defs_->get(reg.get<Thing>(gun).def).text("verbs.0.defaultProjectile");
+        const DefId id = bullet.empty() ? DefId{} : defs_->idOf("Projectiles", bullet);
+        if (id.valid() && defs_->get(id).flag("projectile.passesDomes")) {
+            return false;
+        }
     }
     Entity best = kNoEntity;
     float bestT = maxT;
@@ -58,9 +72,21 @@ bool Sim::shieldStops(float x0, float y0, float z0, float x1, float y1, float z1
         if (dome.downLeft > 0 || dome.hp <= 0.0f || health_->incapacitated(owner) || reg.all_of<Stunned>(owner)) {
             continue;
         }
-        const float r = static_cast<float>(defs_->get(domes.get<Thing>(owner).def).number("energyShield.radius", 0.0));
-        if (r <= 0.0f) {
+        const Def& def = defs_->get(domes.get<Thing>(owner).def);
+        const float r = static_cast<float>(def.number("energyShield.radius", 0.0));
+        // `energyShield.stops` (a building's): "ground" lets shells through from above, "sky" stops nothing else.
+        const std::string stops = def.text("energyShield.stops");
+        if (r <= 0.0f || (shell ? stops != "sky" : stops == "sky")) {
             continue;
+        }
+        if (!stops.empty() && launcher != kNoEntity && reg.valid(launcher) && mechWarFactionOf(reg, launcher) != kPlayerFaction &&
+            reg.all_of<ClusterPart>(owner)) {
+            const Faction* f = reg.try_get<Faction>(launcher);
+            const Rigged* rig = reg.try_get<Rigged>(launcher);
+            const FactionId remnant = raids_->factionId("Remnant");
+            if ((f != nullptr && f->id == remnant) || (rig != nullptr && rig->side == remnant) || reg.all_of<ClusterPart>(launcher)) {
+                continue;  // its own machines shoot through it
+            }
         }
         const Position& at = domes.get<Position>(owner);
         const float cz = map_.heightAt(at.x, at.y, at.level);
@@ -93,7 +119,9 @@ bool Sim::shieldStops(float x0, float y0, float z0, float x1, float y1, float z1
     }
     EnergyShield& dome = reg.get<EnergyShield>(best);
     const float soaked = std::min(dome.hp, std::max(0.0f, damage));
-    dome.hp = std::max(0.0f, dome.hp - std::max(0.0f, damage));
+    if (!defs_->get(reg.get<Thing>(best).def).flag("energyShield.endless")) {
+        dome.hp = std::max(0.0f, dome.hp - std::max(0.0f, damage));
+    }
     Event e;
     e.type = EventType::DomeBlocked;
     e.thing = best;
@@ -144,7 +172,8 @@ int Sim::empBurst(float x, float y, float z, int level, float radius, int stunSt
             continue;
         }
         const bool turret = reg.all_of<Turret>(e);
-        if (!turret && (thing.category != ThingCategory::Pawn || !mechWarIsMachine(defs_->get(thing.def)))) {
+        const bool dome = thing.category == ThingCategory::Building && reg.all_of<EnergyShield>(e);  // a shield building
+        if (!turret && !dome && (thing.category != ThingCategory::Pawn || !mechWarIsMachine(defs_->get(thing.def)))) {
             continue;
         }
         if (!anyFaction && mechWarFactionOf(reg, e) == sourceFaction) {
@@ -199,7 +228,7 @@ void Sim::mechWarfareStep() {
     std::vector<Entity> fresh;
     for (const Entity e : reg.view<const Thing, const Position, const Health>(entt::exclude<EnergyShield>)) {
         const Thing& thing = reg.get<Thing>(e);
-        if (thing.category == ThingCategory::Pawn && defs_->get(thing.def).has("energyShield")) {
+        if (thing.category == ThingCategory::Pawn && defs_->get(thing.def).has("energyShield") && !clusterAsleep(reg, e)) {
             fresh.push_back(e);
         }
     }
@@ -266,7 +295,7 @@ void Sim::mechWarfareStep() {
             w.hackTarget = kNoEntity;
             w.hackBeamLeft = 0;
         }
-        if (!reg.all_of<Position>(e) || health_->incapacitated(e) || reg.all_of<Stunned>(e)) {
+        if (!reg.all_of<Position>(e) || health_->incapacitated(e) || reg.all_of<Stunned>(e) || clusterAsleep(reg, e)) {
             continue;
         }
         const Def& def = defs_->get(reg.get<Thing>(e).def);
@@ -279,7 +308,7 @@ void Sim::mechWarfareStep() {
         float nearestD = hackRange * hackRange;
         bool foeClose = false;
         for (const auto [o, thing, pos] : reg.view<const Thing, const Position>().each()) {
-            if (o == e || pos.level != at.level) {
+            if (o == e || pos.level != at.level || clusterAsleep(reg, o)) {
                 continue;
             }
             const bool turret = reg.all_of<Turret>(o);
@@ -342,6 +371,12 @@ void Sim::mechWarfareStep() {
 void Sim::mechWarfareView(Entity entity, ThingView& view) const {
     const entt::registry& reg = things_->registry();
     view.stunned = reg.all_of<Stunned>(entity);
+    if (const ClusterPart* part = reg.try_get<ClusterPart>(entity)) {
+        view.clusterPart = true;
+        view.clusterAsleep = part->asleep;
+        view.clusterWorking = part->on;
+        view.clusterNote = clusters_->statusOf(entity);
+    }
     if (const EnergyShield* dome = reg.try_get<EnergyShield>(entity)) {
         const Def& def = defs_->get(reg.get<Thing>(entity).def);
         view.domeRadius = static_cast<float>(def.number("energyShield.radius", 0.0));

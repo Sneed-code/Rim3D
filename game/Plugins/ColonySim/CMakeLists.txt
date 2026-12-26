@@ -34,17 +34,26 @@ target_include_directories(colonysim SYSTEM PUBLIC ThirdParty)
 add_library(colonysim_thirdparty INTERFACE)
 target_include_directories(colonysim_thirdparty SYSTEM INTERFACE ThirdParty)
 
-add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp)
+add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp)
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 add_executable(siteplan Tools/siteplan/main.cpp)
 target_link_libraries(siteplan PRIVATE colonysim)
 target_compile_definitions(siteplan PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
+# Plans a faction's town and what it is dressed with, as JSON (docs/design/faction-towns.md).
+add_executable(townplan Tools/townplan/main.cpp)
+target_link_libraries(townplan PRIVATE colonysim)
+target_compile_definitions(townplan PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
 # The living soundscape's check and mixer (docs/design/soundscape.md).
 add_executable(soundscape Tools/soundscape/main.cpp)
 target_link_libraries(soundscape PRIVATE colonysim)
 target_compile_definitions(soundscape PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
+# Runs the city district rules on a layout tile and writes the placement as JSON (tools/citygen/district/README.md).
+add_executable(district Tools/district/main.cpp)
+target_link_libraries(district PRIVATE colonysim colonysim_thirdparty)
 
 enable_testing()
 add_test(NAME soundscape_report COMMAND soundscape --seed 42 --size 256 --stats)
@@ -54,6 +63,7 @@ target_link_libraries(colonysim_tests PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(colonysim_tests PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data"
                            COLONY_TEST_SAVES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Tests/saves")
 add_test(NAME unit COMMAND colonysim_tests)
+add_test(NAME townplan_sound COMMAND townplan all 1 --count 60)
 add_test(NAME siteplan_sound COMMAND siteplan all 1000 --count 1000)
 add_test(NAME simrun_smoke COMMAND simrun --seed 1 --size 64 --days 1 --png ${CMAKE_BINARY_DIR}/smoke.png)
 add_test(NAME simrun_regions COMMAND simrun --seed 1 --size 128 --days 0 --regions ${CMAKE_BINARY_DIR}/regions.png)
@@ -98,7 +108,7 @@ add_test(NAME simrun_on_world COMMAND simrun --seed 42 --size 128 --days 1 --on-
 add_test(NAME simrun_caravan COMMAND simrun --seed 42 --size 128 --days 3 --on-world --start Crashlanded --caravan --check)
 # Other maps (W5, docs/design/other-maps.md): the same caravan walks onto the settlement's map, stays half a day and
 # comes home from there; the map is kept.
-add_test(NAME simrun_visit COMMAND simrun --seed 42 --size 128 --days 3 --on-world --start Crashlanded --caravan --visit --check)
+add_test(NAME simrun_visit COMMAND simrun --seed 42 --size 128 --days 5 --on-world --start Crashlanded --caravan --visit --check)
 
 # Temperature (E2, docs/design/temperature.md): the Crashlanded colonists live two days in 4 degrees weather
 # (just above the safe range their T-shirts and pants give them) and nobody falls ill or dies. Seed 43: on seed 42

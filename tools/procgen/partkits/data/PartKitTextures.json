@@ -1,0 +1,3543 @@
+{
+  "version": 1,
+  "source": "Poly Haven (CC0, /work/neon3/_common/polyhaven_index.json), Quixel Megascans (Fab Standard License, /work/neon3/_common/megascans_catalogue.json), and reused ambientCG metal sets from assets/stuff_textures.json",
+  "schemaNote": "Follows assets/terrain_textures.json (layers + variantGroups + variantPools) extended with decalPools, gunFinishes, vehicleLiveries and vehicleDamageStates so Unreal can share the same texture-array loader.",
+  "layers": {
+    "gun_steel_plate": {
+      "source": "polyhaven",
+      "id": "metal_plate",
+      "name": "Metal Plate",
+      "tileMetres": 0.45,
+      "roughness": 0.42,
+      "metallic": 0.88,
+      "tint": [
+        0.34,
+        0.36,
+        0.4
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/metal_plate",
+      "note": "Blued / dark forged receiver steel"
+    },
+    "gun_steel_worn": {
+      "source": "polyhaven",
+      "id": "metal_plate_02",
+      "name": "Metal Plate 02",
+      "tileMetres": 0.45,
+      "roughness": 0.52,
+      "metallic": 0.82,
+      "tint": [
+        0.44,
+        0.46,
+        0.49
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/metal_plate_02",
+      "note": "Worn parkerized gun steel"
+    },
+    "gun_steel_blue_coat": {
+      "source": "polyhaven",
+      "id": "blue_metal_plate",
+      "name": "Blue Metal Plate",
+      "tileMetres": 0.5,
+      "roughness": 0.48,
+      "metallic": 0.65,
+      "tint": [
+        0.42,
+        0.48,
+        0.56
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/blue_metal_plate",
+      "note": "Painted / anodized slate metal"
+    },
+    "gun_steel_olive_coat": {
+      "source": "polyhaven",
+      "id": "green_metal_rust",
+      "name": "Green Metal Rust",
+      "tileMetres": 0.55,
+      "roughness": 0.62,
+      "metallic": 0.42,
+      "tint": [
+        0.42,
+        0.48,
+        0.36
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/green_metal_rust",
+      "note": "Olive drab enamel over steel"
+    },
+    "gun_steel_shutter": {
+      "source": "polyhaven",
+      "id": "painted_metal_shutter",
+      "name": "Painted Metal Shutter",
+      "tileMetres": 0.6,
+      "roughness": 0.58,
+      "metallic": 0.45,
+      "tint": [
+        0.56,
+        0.55,
+        0.52
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/painted_metal_shutter",
+      "note": "Chipped field-painted receiver"
+    },
+    "gun_steel_container": {
+      "source": "polyhaven",
+      "id": "container_side",
+      "name": "Container Side",
+      "tileMetres": 0.7,
+      "roughness": 0.55,
+      "metallic": 0.5,
+      "tint": [
+        0.5,
+        0.46,
+        0.42
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/container_side",
+      "note": "Industrial stamped sheet metal"
+    },
+    "gun_steel_corrugated": {
+      "source": "polyhaven",
+      "id": "corrugated_iron_02",
+      "name": "Corrugated Iron 02",
+      "tileMetres": 0.5,
+      "roughness": 0.45,
+      "metallic": 0.85,
+      "tint": [
+        0.64,
+        0.66,
+        0.68
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/corrugated_iron_02",
+      "note": "Brushed galvanized steel"
+    },
+    "gun_steel_worn_coat": {
+      "source": "polyhaven",
+      "id": "worn_shutter",
+      "name": "Worn Shutter",
+      "tileMetres": 0.6,
+      "roughness": 0.64,
+      "metallic": 0.48,
+      "tint": [
+        0.5,
+        0.49,
+        0.46
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_shutter",
+      "note": "Scuffed utility enamel"
+    },
+    "gun_steel_stuff_raw": {
+      "source": "ambientcg",
+      "id": "MetalPlates013",
+      "reusedFromStuffTextures": true,
+      "tileMetres": 0.5,
+      "roughness": 0.4,
+      "metallic": 0.85,
+      "tint": [
+        0.85,
+        0.88,
+        0.92
+      ],
+      "resolution": "2k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "Metalness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=MetalPlates013_2K-JPG.zip",
+      "note": "Reused from assets/stuff_textures.json steel"
+    },
+    "gun_vantium_stuff": {
+      "source": "ambientcg",
+      "id": "MetalPlates004",
+      "reusedFromStuffTextures": true,
+      "tileMetres": 0.45,
+      "roughness": 0.32,
+      "metallic": 0.6,
+      "tint": [
+        0.88,
+        0.92,
+        0.96
+      ],
+      "resolution": "2k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "Metalness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=MetalPlates004_2K-JPG.zip",
+      "note": "Reused from assets/stuff_textures.json plasteel/vantium"
+    },
+    "gun_steel_ms_galv": {
+      "source": "megascans",
+      "id": "tdhnebok",
+      "name": "Corrugated Metal Sheet",
+      "megascansPath": "Megascans/urban_surface/corrugated_metal_sheet_tdhnebok_4k/",
+      "tileMetres": 0.65,
+      "roughness": 0.48,
+      "metallic": 0.75,
+      "tint": [
+        0.68,
+        0.72,
+        0.76
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)",
+      "note": "Megascans galvanized blue-tint metal"
+    },
+    "gun_steel_ms_faded": {
+      "source": "megascans",
+      "id": "teimcgup",
+      "name": "Corrugated Metal Sheet",
+      "megascansPath": "Megascans/urban_surface/corrugated_metal_sheet_teimcgup_4k/",
+      "tileMetres": 0.65,
+      "roughness": 0.56,
+      "metallic": 0.68,
+      "tint": [
+        0.7,
+        0.7,
+        0.72
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)",
+      "note": "Megascans faded sheet metal"
+    },
+    "rust_coarse": {
+      "source": "polyhaven",
+      "id": "rust_coarse_01",
+      "name": "Rust Coarse 01",
+      "tileMetres": 0.5,
+      "roughness": 0.88,
+      "metallic": 0.18,
+      "tint": [
+        0.72,
+        0.42,
+        0.26
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rust_coarse_01"
+    },
+    "rust_sheet_01": {
+      "source": "polyhaven",
+      "id": "rusty_metal",
+      "name": "Rusty Metal",
+      "tileMetres": 0.55,
+      "roughness": 0.84,
+      "metallic": 0.25,
+      "tint": [
+        0.68,
+        0.44,
+        0.3
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal"
+    },
+    "rust_sheet_02": {
+      "source": "polyhaven",
+      "id": "rusty_metal_02",
+      "name": "Rusty Metal 02",
+      "tileMetres": 0.55,
+      "roughness": 0.8,
+      "metallic": 0.3,
+      "tint": [
+        0.65,
+        0.46,
+        0.34
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_02"
+    },
+    "rust_sheet_03": {
+      "source": "polyhaven",
+      "id": "rusty_metal_03",
+      "name": "Rusty Metal 03",
+      "tileMetres": 0.5,
+      "roughness": 0.82,
+      "metallic": 0.28,
+      "tint": [
+        0.62,
+        0.42,
+        0.28
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_03"
+    },
+    "rust_sheet_04": {
+      "source": "polyhaven",
+      "id": "rusty_metal_04",
+      "name": "Rusty Metal 04",
+      "tileMetres": 0.5,
+      "roughness": 0.85,
+      "metallic": 0.24,
+      "tint": [
+        0.66,
+        0.4,
+        0.24
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_04"
+    },
+    "rust_sheet_05": {
+      "source": "polyhaven",
+      "id": "rusty_metal_05",
+      "name": "Rusty Metal 05",
+      "tileMetres": 0.55,
+      "roughness": 0.86,
+      "metallic": 0.22,
+      "tint": [
+        0.6,
+        0.38,
+        0.24
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_05"
+    },
+    "rust_metal_sheet": {
+      "source": "polyhaven",
+      "id": "rusty_metal_sheet",
+      "name": "Rusty Metal Sheet",
+      "tileMetres": 0.6,
+      "roughness": 0.84,
+      "metallic": 0.26,
+      "tint": [
+        0.64,
+        0.42,
+        0.28
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_sheet"
+    },
+    "rust_painted": {
+      "source": "polyhaven",
+      "id": "rusty_painted_metal",
+      "name": "Rusty Painted Metal",
+      "tileMetres": 0.65,
+      "roughness": 0.78,
+      "metallic": 0.32,
+      "tint": [
+        0.7,
+        0.54,
+        0.42
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_painted_metal"
+    },
+    "rust_shutter": {
+      "source": "polyhaven",
+      "id": "rusted_shutter",
+      "name": "Rusted Shutter",
+      "tileMetres": 0.7,
+      "roughness": 0.86,
+      "metallic": 0.22,
+      "tint": [
+        0.66,
+        0.44,
+        0.3
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusted_shutter"
+    },
+    "rust_corrugated": {
+      "source": "polyhaven",
+      "id": "rusty_corrugated_iron",
+      "name": "Rusty Corrugated Iron",
+      "tileMetres": 0.8,
+      "roughness": 0.85,
+      "metallic": 0.25,
+      "tint": [
+        0.62,
+        0.42,
+        0.28
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_corrugated_iron"
+    },
+    "rust_ms_sheet": {
+      "source": "megascans",
+      "id": "teendf3q",
+      "name": "Corrugated Metal Sheet",
+      "megascansPath": "Megascans/urban_surface/corrugated_metal_sheet_teendf3q_4k/",
+      "tileMetres": 0.75,
+      "roughness": 0.84,
+      "metallic": 0.25,
+      "tint": [
+        0.72,
+        0.48,
+        0.34
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)"
+    },
+    "rust_ms_corrugated": {
+      "source": "megascans",
+      "id": "teckfepq",
+      "name": "Rusty Corrugated Metal",
+      "megascansPath": "Megascans/urban_surface/rusty_corrugated_metal_teckfepq_4k/",
+      "tileMetres": 0.8,
+      "roughness": 0.86,
+      "metallic": 0.22,
+      "tint": [
+        0.68,
+        0.44,
+        0.28
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)"
+    },
+    "wood_walnut_american": {
+      "source": "polyhaven",
+      "id": "american_walnut_veneer",
+      "name": "American Walnut Veneer",
+      "tileMetres": 0.4,
+      "roughness": 0.48,
+      "metallic": 0.0,
+      "tint": [
+        0.86,
+        0.74,
+        0.62
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/american_walnut_veneer"
+    },
+    "wood_walnut_black_01": {
+      "source": "polyhaven",
+      "id": "black_walnut_veneer_01",
+      "name": "Black Walnut Veneer 01",
+      "tileMetres": 0.4,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "tint": [
+        0.74,
+        0.62,
+        0.5
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/black_walnut_veneer_01"
+    },
+    "wood_walnut_black_02": {
+      "source": "polyhaven",
+      "id": "black_walnut_veneer_02",
+      "name": "Black Walnut Veneer 02",
+      "tileMetres": 0.4,
+      "roughness": 0.5,
+      "metallic": 0.0,
+      "tint": [
+        0.7,
+        0.58,
+        0.46
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/black_walnut_veneer_02"
+    },
+    "wood_walnut_euro_04": {
+      "source": "polyhaven",
+      "id": "european_walnut_veneer_04",
+      "name": "European Walnut Veneer 04",
+      "tileMetres": 0.4,
+      "roughness": 0.46,
+      "metallic": 0.0,
+      "tint": [
+        0.88,
+        0.76,
+        0.64
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/european_walnut_veneer_04"
+    },
+    "wood_walnut_euro_05": {
+      "source": "polyhaven",
+      "id": "european_walnut_veneer_05",
+      "name": "European Walnut Veneer 05",
+      "tileMetres": 0.4,
+      "roughness": 0.48,
+      "metallic": 0.0,
+      "tint": [
+        0.84,
+        0.7,
+        0.58
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/european_walnut_veneer_05"
+    },
+    "wood_walnut_natural": {
+      "source": "polyhaven",
+      "id": "natural_walnut_veneer",
+      "name": "Natural Walnut Veneer",
+      "tileMetres": 0.4,
+      "roughness": 0.52,
+      "metallic": 0.0,
+      "tint": [
+        0.86,
+        0.72,
+        0.58
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/natural_walnut_veneer"
+    },
+    "wood_walnut_smoked": {
+      "source": "polyhaven",
+      "id": "smoked_walnut_veneer",
+      "name": "Smoked Walnut Veneer",
+      "tileMetres": 0.4,
+      "roughness": 0.46,
+      "metallic": 0.0,
+      "tint": [
+        0.66,
+        0.54,
+        0.44
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/smoked_walnut_veneer"
+    },
+    "wood_walnut_smooth": {
+      "source": "polyhaven",
+      "id": "walnut_veneer",
+      "name": "Walnut Veneer",
+      "tileMetres": 0.38,
+      "roughness": 0.42,
+      "metallic": 0.0,
+      "tint": [
+        0.84,
+        0.7,
+        0.56
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/walnut_veneer"
+    },
+    "wood_rosewood": {
+      "source": "polyhaven",
+      "id": "rosewood_veneer_02",
+      "name": "Rosewood Veneer 02",
+      "tileMetres": 0.38,
+      "roughness": 0.38,
+      "metallic": 0.0,
+      "tint": [
+        0.78,
+        0.46,
+        0.38
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rosewood_veneer_02",
+      "note": "Concord / fine hardwood stock"
+    },
+    "wood_dark": {
+      "source": "polyhaven",
+      "id": "dark_wood",
+      "name": "Dark Wood",
+      "tileMetres": 0.45,
+      "roughness": 0.58,
+      "metallic": 0.0,
+      "tint": [
+        0.68,
+        0.56,
+        0.46
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dark_wood"
+    },
+    "wood_fine_grain": {
+      "source": "polyhaven",
+      "id": "fine_grained_wood",
+      "name": "Fine Grained Wood",
+      "tileMetres": 0.42,
+      "roughness": 0.55,
+      "metallic": 0.0,
+      "tint": [
+        0.82,
+        0.7,
+        0.56
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/fine_grained_wood"
+    },
+    "wood_plywood_field": {
+      "source": "polyhaven",
+      "id": "plywood",
+      "name": "Plywood",
+      "tileMetres": 0.5,
+      "roughness": 0.68,
+      "metallic": 0.0,
+      "tint": [
+        0.86,
+        0.76,
+        0.62
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plywood",
+      "note": "Field-repaired / laminated stock"
+    },
+    "grip_rubber_tiles": {
+      "source": "polyhaven",
+      "id": "rubber_tiles",
+      "name": "Rubber Tiles",
+      "tileMetres": 0.25,
+      "roughness": 0.68,
+      "metallic": 0.0,
+      "tint": [
+        0.18,
+        0.19,
+        0.2
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rubber_tiles",
+      "note": "Knurled black polymer/rubber grip & tire sidewall"
+    },
+    "grip_rubber_track": {
+      "source": "polyhaven",
+      "id": "rubberized_track",
+      "name": "Rubberized Track",
+      "tileMetres": 0.3,
+      "roughness": 0.76,
+      "metallic": 0.0,
+      "tint": [
+        0.2,
+        0.2,
+        0.21
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rubberized_track",
+      "note": "Stippled rubberized polymer & tire tread"
+    },
+    "grip_leather_brown": {
+      "source": "polyhaven",
+      "id": "brown_leather",
+      "name": "Brown Leather",
+      "tileMetres": 0.3,
+      "roughness": 0.58,
+      "metallic": 0.0,
+      "tint": [
+        0.66,
+        0.48,
+        0.34
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_leather",
+      "note": "Saddle-leather grip wrap / vehicle seat"
+    },
+    "grip_leather_01": {
+      "source": "polyhaven",
+      "id": "fabric_leather_01",
+      "name": "Fabric Leather 01",
+      "tileMetres": 0.3,
+      "roughness": 0.54,
+      "metallic": 0.0,
+      "tint": [
+        0.48,
+        0.38,
+        0.3
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/fabric_leather_01"
+    },
+    "grip_leather_02": {
+      "source": "polyhaven",
+      "id": "fabric_leather_02",
+      "name": "Fabric Leather 02",
+      "tileMetres": 0.3,
+      "roughness": 0.6,
+      "metallic": 0.0,
+      "tint": [
+        0.36,
+        0.3,
+        0.26
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/fabric_leather_02"
+    },
+    "grip_leather_red": {
+      "source": "polyhaven",
+      "id": "leather_red_02",
+      "name": "Leather Red 02",
+      "tileMetres": 0.3,
+      "roughness": 0.5,
+      "metallic": 0.0,
+      "tint": [
+        0.58,
+        0.24,
+        0.2
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/leather_red_02",
+      "note": "Concord ceremonial grip / saddle trim"
+    },
+    "grip_leather_white": {
+      "source": "polyhaven",
+      "id": "leather_white",
+      "name": "Leather White",
+      "tileMetres": 0.3,
+      "roughness": 0.52,
+      "metallic": 0.0,
+      "tint": [
+        0.88,
+        0.86,
+        0.82
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/leather_white",
+      "note": "Concord white composite wrap"
+    },
+    "grip_canvas_denim": {
+      "source": "polyhaven",
+      "id": "denim_fabric",
+      "name": "Denim Fabric",
+      "tileMetres": 0.25,
+      "roughness": 0.84,
+      "metallic": 0.0,
+      "tint": [
+        0.38,
+        0.4,
+        0.36
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/denim_fabric",
+      "note": "Field-wrapped cloth sling / barrel wrap"
+    },
+    "grip_canvas_worn": {
+      "source": "polyhaven",
+      "id": "denim_fabric_04",
+      "name": "Denim Fabric 04",
+      "tileMetres": 0.25,
+      "roughness": 0.86,
+      "metallic": 0.0,
+      "tint": [
+        0.46,
+        0.42,
+        0.34
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/denim_fabric_04"
+    },
+    "grip_cotton_wrap": {
+      "source": "polyhaven",
+      "id": "cotton_jersey",
+      "name": "Cotton Jersey",
+      "tileMetres": 0.25,
+      "roughness": 0.88,
+      "metallic": 0.0,
+      "tint": [
+        0.68,
+        0.62,
+        0.5
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cotton_jersey",
+      "note": "Clan/freehold cloth grip wrap"
+    },
+    "veh_paint_blue": {
+      "source": "polyhaven",
+      "id": "blue_metal_plate",
+      "name": "Blue Metal Plate",
+      "tileMetres": 1.2,
+      "roughness": 0.44,
+      "metallic": 0.45,
+      "tint": [
+        0.48,
+        0.6,
+        0.72
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/blue_metal_plate"
+    },
+    "veh_paint_olive": {
+      "source": "polyhaven",
+      "id": "green_metal_rust",
+      "name": "Green Metal Rust",
+      "tileMetres": 1.2,
+      "roughness": 0.58,
+      "metallic": 0.35,
+      "tint": [
+        0.46,
+        0.54,
+        0.38
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/green_metal_rust"
+    },
+    "veh_paint_container": {
+      "source": "polyhaven",
+      "id": "container_side",
+      "name": "Container Side",
+      "tileMetres": 1.5,
+      "roughness": 0.54,
+      "metallic": 0.42,
+      "tint": [
+        0.72,
+        0.66,
+        0.58
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/container_side"
+    },
+    "veh_paint_shutter": {
+      "source": "polyhaven",
+      "id": "painted_metal_shutter",
+      "name": "Painted Metal Shutter",
+      "tileMetres": 1.3,
+      "roughness": 0.56,
+      "metallic": 0.4,
+      "tint": [
+        0.78,
+        0.76,
+        0.72
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/painted_metal_shutter"
+    },
+    "veh_paint_rusty": {
+      "source": "polyhaven",
+      "id": "rusty_painted_metal",
+      "name": "Rusty Painted Metal",
+      "tileMetres": 1.3,
+      "roughness": 0.7,
+      "metallic": 0.34,
+      "tint": [
+        0.74,
+        0.62,
+        0.5
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_painted_metal"
+    },
+    "veh_paint_worn": {
+      "source": "polyhaven",
+      "id": "worn_shutter",
+      "name": "Worn Shutter",
+      "tileMetres": 1.3,
+      "roughness": 0.62,
+      "metallic": 0.42,
+      "tint": [
+        0.66,
+        0.64,
+        0.6
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_shutter"
+    },
+    "veh_scrap_corrug_01": {
+      "source": "polyhaven",
+      "id": "corrugated_iron",
+      "name": "Corrugated Iron",
+      "tileMetres": 1.1,
+      "roughness": 0.6,
+      "metallic": 0.72,
+      "tint": [
+        0.66,
+        0.68,
+        0.7
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/corrugated_iron"
+    },
+    "veh_scrap_corrug_03": {
+      "source": "polyhaven",
+      "id": "corrugated_iron_03",
+      "name": "Corrugated Iron 03",
+      "tileMetres": 1.1,
+      "roughness": 0.56,
+      "metallic": 0.74,
+      "tint": [
+        0.62,
+        0.64,
+        0.66
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/corrugated_iron_03"
+    },
+    "veh_scrap_worn": {
+      "source": "polyhaven",
+      "id": "worn_corrugated_iron",
+      "name": "Worn Corrugated Iron",
+      "tileMetres": 1.1,
+      "roughness": 0.72,
+      "metallic": 0.55,
+      "tint": [
+        0.64,
+        0.56,
+        0.48
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_corrugated_iron"
+    },
+    "veh_scrap_box_sheet": {
+      "source": "polyhaven",
+      "id": "box_profile_metal_sheet",
+      "name": "Box Profile Metal Sheet",
+      "tileMetres": 1.2,
+      "roughness": 0.52,
+      "metallic": 0.68,
+      "tint": [
+        0.72,
+        0.74,
+        0.76
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/box_profile_metal_sheet"
+    },
+    "veh_ms_sheet_drip": {
+      "source": "megascans",
+      "id": "vlxldfs",
+      "name": "Corrugated Metal Sheet",
+      "megascansPath": "Megascans/urban_surface/corrugated_metal_sheet_vlxldfs_4k/",
+      "tileMetres": 1.4,
+      "roughness": 0.6,
+      "metallic": 0.6,
+      "tint": [
+        0.66,
+        0.66,
+        0.68
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)"
+    },
+    "veh_factory_panel": {
+      "source": "polyhaven",
+      "id": "factory_wall",
+      "name": "Factory Wall",
+      "tileMetres": 1.5,
+      "roughness": 0.46,
+      "metallic": 0.58,
+      "tint": [
+        0.82,
+        0.84,
+        0.86
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/factory_wall"
+    },
+    "mud_brown_01": {
+      "source": "polyhaven",
+      "id": "brown_mud",
+      "name": "Brown Mud",
+      "tileMetres": 1.0,
+      "roughness": 0.86,
+      "metallic": 0.0,
+      "tint": [
+        0.48,
+        0.36,
+        0.24
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud"
+    },
+    "mud_brown_02": {
+      "source": "polyhaven",
+      "id": "brown_mud_02",
+      "name": "Brown Mud 02",
+      "tileMetres": 1.0,
+      "roughness": 0.84,
+      "metallic": 0.0,
+      "tint": [
+        0.44,
+        0.32,
+        0.22
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_02"
+    },
+    "mud_brown_dry": {
+      "source": "polyhaven",
+      "id": "brown_mud_dry",
+      "name": "Brown Mud Dry",
+      "tileMetres": 1.0,
+      "roughness": 0.92,
+      "metallic": 0.0,
+      "tint": [
+        0.58,
+        0.48,
+        0.36
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_dry"
+    },
+    "mud_red_tropical": {
+      "source": "polyhaven",
+      "id": "red_dirt_mud_01",
+      "name": "Red Dirt Mud 01",
+      "tileMetres": 1.0,
+      "roughness": 0.88,
+      "metallic": 0.0,
+      "tint": [
+        0.62,
+        0.34,
+        0.22
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/red_dirt_mud_01",
+      "note": "Tropical laterite red mud"
+    },
+    "mud_forest": {
+      "source": "polyhaven",
+      "id": "mud_forest",
+      "name": "Mud Forest",
+      "tileMetres": 1.0,
+      "roughness": 0.82,
+      "metallic": 0.0,
+      "tint": [
+        0.36,
+        0.28,
+        0.2
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/mud_forest"
+    },
+    "mud_cracked": {
+      "source": "polyhaven",
+      "id": "mud_cracked_dry_03",
+      "name": "Mud Cracked Dry 03",
+      "tileMetres": 1.0,
+      "roughness": 0.94,
+      "metallic": 0.0,
+      "tint": [
+        0.62,
+        0.54,
+        0.44
+      ],
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/mud_cracked_dry_03"
+    },
+    "mud_ms_dried": {
+      "source": "megascans",
+      "id": "vl0mejilw",
+      "name": "Dried Muddy Ground",
+      "megascansPath": "Megascans/ground/dried_muddy_ground_vl0mejilw_4k/",
+      "tileMetres": 1.2,
+      "roughness": 0.9,
+      "metallic": 0.0,
+      "tint": [
+        0.54,
+        0.44,
+        0.34
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)"
+    },
+    "mud_ms_chunky": {
+      "source": "megascans",
+      "id": "sb0oaalp",
+      "name": "Moist Chunky Mud",
+      "megascansPath": "Megascans/ground/moist_chunky_mud_sb0oaalp_4k/",
+      "tileMetres": 1.1,
+      "roughness": 0.78,
+      "metallic": 0.0,
+      "tint": [
+        0.46,
+        0.36,
+        0.26
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)"
+    },
+    "mud_ms_wet": {
+      "source": "megascans",
+      "id": "sjzjejua",
+      "name": "Wet Soil",
+      "megascansPath": "Megascans/ground/wet_soil_sjzjejua_4k/",
+      "tileMetres": 1.1,
+      "roughness": 0.72,
+      "metallic": 0.0,
+      "tint": [
+        0.38,
+        0.3,
+        0.22
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)"
+    },
+    "mud_ms_clay": {
+      "source": "megascans",
+      "id": "vbwpeabo",
+      "name": "Hard Clay Ground",
+      "megascansPath": "Megascans/ground/hard_clay_ground_vbwpeabo_4k/",
+      "tileMetres": 1.2,
+      "roughness": 0.92,
+      "metallic": 0.0,
+      "tint": [
+        0.6,
+        0.48,
+        0.36
+      ],
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal, downloaded)"
+    }
+  },
+  "variantGroups": {
+    "gun_metal": {
+      "layers": [
+        "gun_steel_plate",
+        "gun_steel_worn",
+        "gun_steel_blue_coat",
+        "gun_steel_olive_coat",
+        "gun_steel_shutter",
+        "gun_steel_container",
+        "gun_steel_corrugated",
+        "gun_steel_worn_coat",
+        "gun_steel_stuff_raw",
+        "gun_vantium_stuff",
+        "gun_steel_ms_galv",
+        "gun_steel_ms_faded"
+      ],
+      "patchSpanM": 0.35,
+      "detailSpanM": 0.12,
+      "bias": "edge_wear_and_machining"
+    },
+    "rust_corrosion": {
+      "layers": [
+        "rust_coarse",
+        "rust_sheet_01",
+        "rust_sheet_02",
+        "rust_sheet_03",
+        "rust_sheet_04",
+        "rust_sheet_05",
+        "rust_metal_sheet",
+        "rust_painted",
+        "rust_shutter",
+        "rust_corrugated",
+        "rust_ms_sheet",
+        "rust_ms_corrugated"
+      ],
+      "patchSpanM": 0.55,
+      "detailSpanM": 0.18,
+      "bias": "cavity_and_coastal_salt"
+    },
+    "gunstock_wood": {
+      "layers": [
+        "wood_walnut_american",
+        "wood_walnut_black_01",
+        "wood_walnut_black_02",
+        "wood_walnut_euro_04",
+        "wood_walnut_euro_05",
+        "wood_walnut_natural",
+        "wood_walnut_smoked",
+        "wood_walnut_smooth",
+        "wood_rosewood",
+        "wood_dark",
+        "wood_fine_grain",
+        "wood_plywood_field"
+      ],
+      "patchSpanM": 0.4,
+      "detailSpanM": 0.14,
+      "bias": "grain_along_x"
+    },
+    "grip_polymer_leather": {
+      "layers": [
+        "grip_rubber_tiles",
+        "grip_rubber_track",
+        "grip_leather_brown",
+        "grip_leather_01",
+        "grip_leather_02",
+        "grip_leather_red",
+        "grip_leather_white",
+        "grip_canvas_denim",
+        "grip_canvas_worn",
+        "grip_cotton_wrap"
+      ],
+      "patchSpanM": 0.25,
+      "detailSpanM": 0.08,
+      "bias": "hand_polish"
+    },
+    "vehicle_paint": {
+      "layers": [
+        "veh_paint_blue",
+        "veh_paint_olive",
+        "veh_paint_container",
+        "veh_paint_shutter",
+        "veh_paint_rusty",
+        "veh_paint_worn",
+        "veh_scrap_corrug_01",
+        "veh_scrap_corrug_03",
+        "veh_scrap_worn",
+        "veh_scrap_box_sheet",
+        "veh_ms_sheet_drip",
+        "veh_factory_panel"
+      ],
+      "patchSpanM": 1.6,
+      "detailSpanM": 0.45,
+      "bias": "panel_edge_chipping"
+    },
+    "tropical_mud": {
+      "layers": [
+        "mud_brown_01",
+        "mud_brown_02",
+        "mud_brown_dry",
+        "mud_red_tropical",
+        "mud_forest",
+        "mud_cracked",
+        "mud_ms_dried",
+        "mud_ms_chunky",
+        "mud_ms_wet",
+        "mud_ms_clay"
+      ],
+      "patchSpanM": 0.9,
+      "detailSpanM": 0.25,
+      "bias": "lower_chassis_height"
+    }
+  },
+  "variantPools": {
+    "note": "Same schema as assets/terrain_textures.json: Unreal's PartKitMaterials commandlet packs each group's downloaded 1k/2k scan sets into texture arrays and layers wear/rust/mud/decals by per-instance params.",
+    "gun_receiver_array": {
+      "groups": [
+        "gun_metal",
+        "rust_corrosion"
+      ],
+      "patchMetres": 0.35
+    },
+    "gun_furniture_array": {
+      "groups": [
+        "gunstock_wood",
+        "grip_polymer_leather"
+      ],
+      "patchMetres": 0.3
+    },
+    "vehicle_hull_array": {
+      "groups": [
+        "vehicle_paint",
+        "rust_corrosion",
+        "tropical_mud"
+      ],
+      "patchMetres": 1.5
+    }
+  },
+  "decalPools": {
+    "rust_streaks": [
+      {
+        "source": "megascans",
+        "id": "ydzmbgd",
+        "name": "military_trenches_decal_metal_rust_01_ydzmbgd_4k",
+        "megascansPath": "Megascans/decal/military_trenches_decal_metal_rust_01_ydzmbgd_4k/",
+        "role": "rust_patch",
+        "scaleM": 0.35,
+        "opacityRange": [
+          0.35,
+          0.85
+        ],
+        "maps": [
+          "AO",
+          "Basecolor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Metal rust crack decal 01"
+      },
+      {
+        "source": "megascans",
+        "id": "ydzmaf2",
+        "name": "military_trenches_decal_metal_rust_02_ydzmaf2_4k",
+        "megascansPath": "Megascans/decal/military_trenches_decal_metal_rust_02_ydzmaf2_4k/",
+        "role": "rust_patch",
+        "scaleM": 0.35,
+        "opacityRange": [
+          0.35,
+          0.85
+        ],
+        "maps": [
+          "AO",
+          "Basecolor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Metal rust crack decal 02"
+      },
+      {
+        "source": "megascans",
+        "id": "skitfhqc",
+        "name": "Leakage",
+        "megascansPath": "Megascans/decal/leakage_skitfhqc_4k/",
+        "role": "rust_drip",
+        "scaleM": 0.45,
+        "opacityRange": [
+          0.25,
+          0.7
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity"
+        ],
+        "note": "Downward rust/mineral streak"
+      },
+      {
+        "source": "megascans",
+        "id": "skiubhzc",
+        "name": "Leakage",
+        "megascansPath": "Megascans/decal/leakage_skiubhzc_4k/",
+        "role": "rust_drip",
+        "scaleM": 0.45,
+        "opacityRange": [
+          0.25,
+          0.7
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity"
+        ],
+        "note": "Weathered seam drip"
+      },
+      {
+        "source": "megascans",
+        "id": "tdlodebc",
+        "name": "Industrial Decal Leak 02",
+        "megascansPath": "Megascans/decal/industrial_decal_leak_02_tdlodebc_4k/",
+        "role": "rust_drip",
+        "scaleM": 0.4,
+        "opacityRange": [
+          0.2,
+          0.65
+        ],
+        "maps": [
+          "Basecolor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Industrial bolt leak"
+      }
+    ],
+    "mud_splashes": [
+      {
+        "source": "megascans",
+        "id": "vlmqaiov",
+        "name": "Mud Splash",
+        "megascansPath": "Megascans/ground/mud_splash_vlmqaiov_4k/",
+        "role": "mud_splash",
+        "scaleM": 0.55,
+        "opacityRange": [
+          0.4,
+          0.9
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Wheel-arch mud spray 01"
+      },
+      {
+        "source": "megascans",
+        "id": "vlpgefev",
+        "name": "Mud Splash",
+        "megascansPath": "Megascans/ground/mud_splash_vlpgefev_4k/",
+        "role": "mud_splash",
+        "scaleM": 0.55,
+        "opacityRange": [
+          0.4,
+          0.9
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Wheel-arch mud spray 02"
+      },
+      {
+        "source": "megascans",
+        "id": "vlpgegov",
+        "name": "Mud Splash",
+        "megascansPath": "Megascans/ground/mud_splash_vlpgegov_4k/",
+        "role": "mud_splash",
+        "scaleM": 0.55,
+        "opacityRange": [
+          0.4,
+          0.9
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Wheel-arch mud spray 03"
+      },
+      {
+        "source": "megascans",
+        "id": "wbhtagkv",
+        "name": "Mud Stain",
+        "megascansPath": "Megascans/ground/mud_stain_wbhtagkv_4k/",
+        "role": "mud_stain",
+        "scaleM": 0.5,
+        "opacityRange": [
+          0.3,
+          0.8
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Lower-body mud stain 01"
+      },
+      {
+        "source": "megascans",
+        "id": "wbhtahpv",
+        "name": "Mud Stain",
+        "megascansPath": "Megascans/ground/mud_stain_wbhtahpv_4k/",
+        "role": "mud_stain",
+        "scaleM": 0.5,
+        "opacityRange": [
+          0.3,
+          0.8
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Lower-body mud stain 02"
+      },
+      {
+        "source": "megascans",
+        "id": "wbhtaiav",
+        "name": "Mud Stain",
+        "megascansPath": "Megascans/ground/mud_stain_wbhtaiav_4k/",
+        "role": "mud_stain",
+        "scaleM": 0.5,
+        "opacityRange": [
+          0.3,
+          0.8
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Lower-body mud stain 03"
+      },
+      {
+        "source": "megascans",
+        "id": "wbhtbcev",
+        "name": "Mud Stain",
+        "megascansPath": "Megascans/ground/mud_stain_wbhtbcev_4k/",
+        "role": "mud_stain",
+        "scaleM": 0.5,
+        "opacityRange": [
+          0.3,
+          0.8
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Lower-body mud stain 04"
+      },
+      {
+        "source": "megascans",
+        "id": "wbhtbcov",
+        "name": "Mud Stain",
+        "megascansPath": "Megascans/ground/mud_stain_wbhtbcov_4k/",
+        "role": "mud_stain",
+        "scaleM": 0.5,
+        "opacityRange": [
+          0.3,
+          0.8
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Lower-body mud stain 05"
+      }
+    ],
+    "oil_and_scratches": [
+      {
+        "source": "megascans",
+        "id": "seqlq3d",
+        "name": "Large Oil Stain",
+        "megascansPath": "Megascans/decal/large_oil_stain_seqlq3d_4k/",
+        "role": "oil_grime",
+        "scaleM": 0.3,
+        "opacityRange": [
+          0.25,
+          0.75
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Engine/breech oil stain"
+      },
+      {
+        "source": "megascans",
+        "id": "sdfplbi",
+        "name": "Oil Stain",
+        "megascansPath": "Megascans/decal/oil_stain_sdfplbi_4k/",
+        "role": "oil_grime",
+        "scaleM": 0.28,
+        "opacityRange": [
+          0.25,
+          0.7
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Dark grease smear"
+      },
+      {
+        "source": "megascans",
+        "id": "sdjmigi",
+        "name": "Oil Stain",
+        "megascansPath": "Megascans/decal/oil_stain_sdjmigi_4k/",
+        "role": "oil_grime",
+        "scaleM": 0.25,
+        "opacityRange": [
+          0.2,
+          0.65
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Soot / carbon fouling"
+      },
+      {
+        "source": "megascans",
+        "id": "semlsbi",
+        "name": "Oil Stain",
+        "megascansPath": "Megascans/decal/oil_stain_semlsbi_4k/",
+        "role": "oil_grime",
+        "scaleM": 0.25,
+        "opacityRange": [
+          0.2,
+          0.65
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Fuel drip stain"
+      },
+      {
+        "source": "megascans",
+        "id": "skivejqc",
+        "name": "Leakage",
+        "megascansPath": "Megascans/decal/leakage_skivejqc_4k/",
+        "role": "grime_run",
+        "scaleM": 0.4,
+        "opacityRange": [
+          0.25,
+          0.7
+        ],
+        "maps": [
+          "BaseColor",
+          "Cavity",
+          "Normal",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Vertical oil/grime run"
+      },
+      {
+        "source": "megascans",
+        "id": "skphbg3c",
+        "name": "Leakage",
+        "megascansPath": "Megascans/decal/leakage_skphbg3c_4k/",
+        "role": "grime_run",
+        "scaleM": 0.4,
+        "opacityRange": [
+          0.25,
+          0.7
+        ],
+        "maps": [
+          "BaseColor",
+          "Cavity",
+          "Normal",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Exhaust soot run"
+      },
+      {
+        "source": "megascans",
+        "id": "tc1fdi2c",
+        "name": "Tileable Leakage",
+        "megascansPath": "Megascans/decal/tileable_leakage_tc1fdi2c_4k/",
+        "role": "grime_band",
+        "scaleM": 0.5,
+        "opacityRange": [
+          0.2,
+          0.6
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Tileable wear/edge-scratch grime"
+      }
+    ],
+    "faction_stripes": [
+      {
+        "source": "megascans",
+        "id": "sblqjrp2",
+        "name": "Damaged Road Marking",
+        "megascansPath": "Megascans/urban_surface/damaged_road_marking_sblqjrp2_4k/",
+        "role": "stripe",
+        "scaleM": 0.65,
+        "opacityRange": [
+          0.55,
+          0.9
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Chipped tactical identification stripe 01"
+      },
+      {
+        "source": "megascans",
+        "id": "sbmpf2p2",
+        "name": "Damaged Road Marking",
+        "megascansPath": "Megascans/urban_surface/damaged_road_marking_sbmpf2p2_4k/",
+        "role": "stripe",
+        "scaleM": 0.65,
+        "opacityRange": [
+          0.55,
+          0.9
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Chipped tactical identification stripe 02"
+      },
+      {
+        "source": "megascans",
+        "id": "sbmr0vp2",
+        "name": "Damaged Road Marking",
+        "megascansPath": "Megascans/urban_surface/damaged_road_marking_sbmr0vp2_4k/",
+        "role": "stripe",
+        "scaleM": 0.65,
+        "opacityRange": [
+          0.55,
+          0.9
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Chipped warning band"
+      },
+      {
+        "source": "megascans",
+        "id": "vh2neie",
+        "name": "Road Marking Line",
+        "megascansPath": "Megascans/urban_surface/road_marking_line_vh2neie_4k/",
+        "role": "stripe",
+        "scaleM": 0.75,
+        "opacityRange": [
+          0.6,
+          0.95
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Clean hull stripe (Concord / Fray Compact)"
+      },
+      {
+        "source": "megascans",
+        "id": "rj3qrcp2",
+        "name": "Road Marking",
+        "megascansPath": "Megascans/urban_surface/road_marking_rj3qrcp2_4k/",
+        "role": "stripe",
+        "scaleM": 0.6,
+        "opacityRange": [
+          0.5,
+          0.85
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Displacement",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Weathered hull marking"
+      },
+      {
+        "source": "megascans",
+        "id": "sf3nq1d",
+        "name": "Road Marking",
+        "megascansPath": "Megascans/urban_surface/road_marking_sf3nq1d_4k/",
+        "role": "stripe",
+        "scaleM": 0.55,
+        "opacityRange": [
+          0.5,
+          0.85
+        ],
+        "maps": [
+          "AO",
+          "BaseColor",
+          "Bump",
+          "Cavity",
+          "Gloss",
+          "Normal",
+          "Opacity",
+          "Roughness",
+          "Specular"
+        ],
+        "note": "Unit chevron / trim line"
+      }
+    ],
+    "pirate_graffiti": [
+      {
+        "source": "megascans",
+        "id": "vcqhadvl",
+        "name": "Graffiti Tag",
+        "megascansPath": "Megascans/decal/graffiti_tag_vcqhadvl_4k/",
+        "role": "graffiti",
+        "scaleM": 0.6,
+        "opacityRange": [
+          0.6,
+          0.95
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Hand-sprayed raider tag"
+      },
+      {
+        "source": "megascans",
+        "id": "vlmpfhuc",
+        "name": "Graffiti",
+        "megascansPath": "Megascans/decal/graffiti_vlmpfhuc_4k/",
+        "role": "graffiti",
+        "scaleM": 0.7,
+        "opacityRange": [
+          0.55,
+          0.9
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Raider warpaint splash 01"
+      },
+      {
+        "source": "megascans",
+        "id": "vlrkdiyc",
+        "name": "Graffiti",
+        "megascansPath": "Megascans/decal/graffiti_vlrkdiyc_4k/",
+        "role": "graffiti",
+        "scaleM": 0.7,
+        "opacityRange": [
+          0.55,
+          0.9
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Raider warpaint splash 02"
+      },
+      {
+        "source": "megascans",
+        "id": "vlrvefxc",
+        "name": "Graffiti",
+        "megascansPath": "Megascans/decal/graffiti_vlrvefxc_4k/",
+        "role": "graffiti",
+        "scaleM": 0.7,
+        "opacityRange": [
+          0.55,
+          0.9
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Raider hazard paint 03"
+      },
+      {
+        "source": "megascans",
+        "id": "wb1kah1l",
+        "name": "Graffiti",
+        "megascansPath": "Megascans/decal/graffiti_wb1kah1l_4k/",
+        "role": "graffiti",
+        "scaleM": 0.65,
+        "opacityRange": [
+          0.6,
+          0.92
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Stencil spray tag 01"
+      },
+      {
+        "source": "megascans",
+        "id": "wb2hedll",
+        "name": "Graffiti",
+        "megascansPath": "Megascans/decal/graffiti_wb2hedll_4k/",
+        "role": "graffiti",
+        "scaleM": 0.65,
+        "opacityRange": [
+          0.6,
+          0.92
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Stencil spray tag 02"
+      },
+      {
+        "source": "megascans",
+        "id": "wdcpdgzv",
+        "name": "Graffiti",
+        "megascansPath": "Megascans/decal/graffiti_wdcpdgzv_4k/",
+        "role": "graffiti",
+        "scaleM": 0.65,
+        "opacityRange": [
+          0.6,
+          0.92
+        ],
+        "maps": [
+          "BaseColor",
+          "Opacity",
+          "Specular"
+        ],
+        "note": "Hard-edge paint slash"
+      }
+    ]
+  },
+  "gunFinishes": [
+    {
+      "id": "Finish_BluedWalnut",
+      "label": "blued steel & oiled walnut",
+      "metalLayer": "gun_steel_plate",
+      "furnitureLayer": "wood_walnut_american",
+      "accentLayer": "gun_steel_stuff_raw",
+      "metalTint": [
+        0.16,
+        0.19,
+        0.24
+      ],
+      "furnitureTint": [
+        0.42,
+        0.24,
+        0.13
+      ],
+      "accentTint": [
+        0.52,
+        0.54,
+        0.56
+      ],
+      "wearRange": [
+        0.08,
+        0.35
+      ],
+      "rustRange": [
+        0.0,
+        0.1
+      ],
+      "scratchRange": [
+        0.08,
+        0.3
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "FrayCompact",
+        "Colony",
+        "FreeHold"
+      ],
+      "decalPools": [
+        "oil_and_scratches"
+      ],
+      "valueFactor": 1.0
+    },
+    {
+      "id": "Finish_ParkerizedPolymer",
+      "label": "parkerized matte & black polymer",
+      "metalLayer": "gun_steel_worn",
+      "furnitureLayer": "grip_rubber_tiles",
+      "accentLayer": "gun_steel_plate",
+      "metalTint": [
+        0.22,
+        0.23,
+        0.24
+      ],
+      "furnitureTint": [
+        0.13,
+        0.14,
+        0.15
+      ],
+      "accentTint": [
+        0.3,
+        0.32,
+        0.34
+      ],
+      "wearRange": [
+        0.1,
+        0.4
+      ],
+      "rustRange": [
+        0.0,
+        0.08
+      ],
+      "scratchRange": [
+        0.1,
+        0.35
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "FrayCompact",
+        "Colony",
+        "OldCrews"
+      ],
+      "decalPools": [
+        "oil_and_scratches"
+      ],
+      "valueFactor": 1.02
+    },
+    {
+      "id": "Finish_JungleOlive",
+      "label": "tropical olive drab",
+      "metalLayer": "gun_steel_olive_coat",
+      "furnitureLayer": "grip_rubber_track",
+      "accentLayer": "gun_steel_worn",
+      "metalTint": [
+        0.27,
+        0.33,
+        0.22
+      ],
+      "furnitureTint": [
+        0.18,
+        0.2,
+        0.16
+      ],
+      "accentTint": [
+        0.24,
+        0.25,
+        0.24
+      ],
+      "wearRange": [
+        0.18,
+        0.52
+      ],
+      "rustRange": [
+        0.04,
+        0.18
+      ],
+      "scratchRange": [
+        0.15,
+        0.45
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "FrayCompact",
+        "FreeHold",
+        "Colony"
+      ],
+      "decalPools": [
+        "oil_and_scratches",
+        "mud_splashes"
+      ],
+      "valueFactor": 1.03
+    },
+    {
+      "id": "Finish_SavannaTan",
+      "label": "savanna khaki rattle-can",
+      "metalLayer": "gun_steel_shutter",
+      "furnitureLayer": "grip_canvas_worn",
+      "accentLayer": "gun_steel_worn",
+      "metalTint": [
+        0.58,
+        0.51,
+        0.38
+      ],
+      "furnitureTint": [
+        0.46,
+        0.4,
+        0.3
+      ],
+      "accentTint": [
+        0.26,
+        0.25,
+        0.23
+      ],
+      "wearRange": [
+        0.2,
+        0.58
+      ],
+      "rustRange": [
+        0.02,
+        0.15
+      ],
+      "scratchRange": [
+        0.2,
+        0.55
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "FreeHold",
+        "FrayCompact",
+        "Pirate",
+        "Colony"
+      ],
+      "decalPools": [
+        "oil_and_scratches",
+        "faction_stripes"
+      ],
+      "valueFactor": 1.0
+    },
+    {
+      "id": "Finish_RustedScrap",
+      "label": "salt-pitted rust & salvaged plank",
+      "metalLayer": "rust_sheet_03",
+      "furnitureLayer": "wood_plywood_field",
+      "accentLayer": "rust_coarse",
+      "metalTint": [
+        0.42,
+        0.26,
+        0.18
+      ],
+      "furnitureTint": [
+        0.5,
+        0.39,
+        0.27
+      ],
+      "accentTint": [
+        0.52,
+        0.28,
+        0.16
+      ],
+      "wearRange": [
+        0.55,
+        0.92
+      ],
+      "rustRange": [
+        0.45,
+        0.88
+      ],
+      "scratchRange": [
+        0.45,
+        0.85
+      ],
+      "techLevel": "Neolithic",
+      "rarity": "Common",
+      "factions": [
+        "Pirate",
+        "ClanFierce",
+        "ClanSavage",
+        "FreeHold"
+      ],
+      "decalPools": [
+        "rust_streaks",
+        "oil_and_scratches"
+      ],
+      "valueFactor": 0.86
+    },
+    {
+      "id": "Finish_PirateHazard",
+      "label": "raider hazard-stripe & blackened iron",
+      "metalLayer": "gun_steel_container",
+      "furnitureLayer": "grip_leather_02",
+      "accentLayer": "rust_painted",
+      "metalTint": [
+        0.22,
+        0.2,
+        0.19
+      ],
+      "furnitureTint": [
+        0.34,
+        0.22,
+        0.16
+      ],
+      "accentTint": [
+        0.8,
+        0.58,
+        0.14
+      ],
+      "wearRange": [
+        0.42,
+        0.82
+      ],
+      "rustRange": [
+        0.22,
+        0.58
+      ],
+      "scratchRange": [
+        0.4,
+        0.8
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Uncommon",
+      "factions": [
+        "Pirate",
+        "FreeHold"
+      ],
+      "decalPools": [
+        "pirate_graffiti",
+        "rust_streaks",
+        "faction_stripes"
+      ],
+      "valueFactor": 0.94
+    },
+    {
+      "id": "Finish_ClanWrapped",
+      "label": "charred iron & cord-wrapped hardwood",
+      "metalLayer": "rust_sheet_02",
+      "furnitureLayer": "wood_dark",
+      "accentLayer": "grip_cotton_wrap",
+      "metalTint": [
+        0.26,
+        0.23,
+        0.21
+      ],
+      "furnitureTint": [
+        0.36,
+        0.23,
+        0.15
+      ],
+      "accentTint": [
+        0.62,
+        0.52,
+        0.38
+      ],
+      "wearRange": [
+        0.45,
+        0.8
+      ],
+      "rustRange": [
+        0.2,
+        0.52
+      ],
+      "scratchRange": [
+        0.35,
+        0.72
+      ],
+      "techLevel": "Neolithic",
+      "rarity": "Common",
+      "factions": [
+        "ClanGentle",
+        "ClanFierce",
+        "ClanSavage"
+      ],
+      "decalPools": [
+        "rust_streaks",
+        "mud_splashes"
+      ],
+      "valueFactor": 0.9
+    },
+    {
+      "id": "Finish_BrushedStainless",
+      "label": "brushed alloy & smoked walnut",
+      "metalLayer": "gun_steel_corrugated",
+      "furnitureLayer": "wood_walnut_smoked",
+      "accentLayer": "gun_steel_stuff_raw",
+      "metalTint": [
+        0.64,
+        0.67,
+        0.7
+      ],
+      "furnitureTint": [
+        0.32,
+        0.21,
+        0.14
+      ],
+      "accentTint": [
+        0.76,
+        0.78,
+        0.8
+      ],
+      "wearRange": [
+        0.05,
+        0.25
+      ],
+      "rustRange": [
+        0.0,
+        0.04
+      ],
+      "scratchRange": [
+        0.08,
+        0.25
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Uncommon",
+      "factions": [
+        "FrayCompact",
+        "Colony",
+        "Concord"
+      ],
+      "decalPools": [
+        "oil_and_scratches"
+      ],
+      "valueFactor": 1.12
+    },
+    {
+      "id": "Finish_ConcordPalatine",
+      "label": "Concord ivory-ceramic & rosewood",
+      "metalLayer": "gun_vantium_stuff",
+      "furnitureLayer": "wood_rosewood",
+      "accentLayer": "grip_leather_red",
+      "metalTint": [
+        0.84,
+        0.83,
+        0.78
+      ],
+      "furnitureTint": [
+        0.46,
+        0.18,
+        0.14
+      ],
+      "accentTint": [
+        0.78,
+        0.62,
+        0.24
+      ],
+      "wearRange": [
+        0.02,
+        0.16
+      ],
+      "rustRange": [
+        0.0,
+        0.02
+      ],
+      "scratchRange": [
+        0.03,
+        0.15
+      ],
+      "techLevel": "Spacer",
+      "rarity": "Rare",
+      "factions": [
+        "Concord",
+        "OldCrews"
+      ],
+      "decalPools": [
+        "faction_stripes"
+      ],
+      "valueFactor": 1.24
+    },
+    {
+      "id": "Finish_LumenAlloy",
+      "label": "lumen slate-vantium & white polymer",
+      "metalLayer": "gun_steel_ms_galv",
+      "furnitureLayer": "grip_leather_white",
+      "accentLayer": "gun_vantium_stuff",
+      "metalTint": [
+        0.3,
+        0.36,
+        0.44
+      ],
+      "furnitureTint": [
+        0.82,
+        0.84,
+        0.86
+      ],
+      "accentTint": [
+        0.36,
+        0.74,
+        0.92
+      ],
+      "wearRange": [
+        0.02,
+        0.18
+      ],
+      "rustRange": [
+        0.0,
+        0.02
+      ],
+      "scratchRange": [
+        0.04,
+        0.18
+      ],
+      "techLevel": "Spacer",
+      "rarity": "Rare",
+      "factions": [
+        "Concord",
+        "OldCrews",
+        "Colony"
+      ],
+      "decalPools": [
+        "faction_stripes"
+      ],
+      "valueFactor": 1.28
+    },
+    {
+      "id": "Finish_SevenShoresNaval",
+      "label": "Seven Shores maritime blue-grey",
+      "metalLayer": "gun_steel_blue_coat",
+      "furnitureLayer": "wood_walnut_black_01",
+      "accentLayer": "gun_steel_ms_faded",
+      "metalTint": [
+        0.28,
+        0.36,
+        0.45
+      ],
+      "furnitureTint": [
+        0.28,
+        0.2,
+        0.15
+      ],
+      "accentTint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "wearRange": [
+        0.12,
+        0.42
+      ],
+      "rustRange": [
+        0.04,
+        0.18
+      ],
+      "scratchRange": [
+        0.12,
+        0.38
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Uncommon",
+      "factions": [
+        "FrayCompact",
+        "Concord",
+        "Colony"
+      ],
+      "decalPools": [
+        "faction_stripes",
+        "oil_and_scratches"
+      ],
+      "valueFactor": 1.08
+    },
+    {
+      "id": "Finish_OldCrewRelic",
+      "label": "pre-Hush Lattice slate & brass trim",
+      "metalLayer": "gun_steel_ms_faded",
+      "furnitureLayer": "grip_leather_brown",
+      "accentLayer": "gun_vantium_stuff",
+      "metalTint": [
+        0.34,
+        0.4,
+        0.38
+      ],
+      "furnitureTint": [
+        0.46,
+        0.32,
+        0.2
+      ],
+      "accentTint": [
+        0.72,
+        0.58,
+        0.3
+      ],
+      "wearRange": [
+        0.15,
+        0.45
+      ],
+      "rustRange": [
+        0.02,
+        0.14
+      ],
+      "scratchRange": [
+        0.15,
+        0.4
+      ],
+      "techLevel": "Spacer",
+      "rarity": "Relic",
+      "factions": [
+        "OldCrews",
+        "Concord",
+        "Colony"
+      ],
+      "decalPools": [
+        "faction_stripes",
+        "oil_and_scratches"
+      ],
+      "valueFactor": 1.32
+    }
+  ],
+  "vehicleLiveries": [
+    {
+      "id": "Livery_FrayUtility",
+      "label": "Fray Compact utility blue-grey",
+      "primaryLayer": "veh_paint_blue",
+      "secondaryLayer": "veh_paint_shutter",
+      "trimLayer": "gun_steel_worn",
+      "primaryTint": [
+        0.26,
+        0.38,
+        0.48
+      ],
+      "secondaryTint": [
+        0.76,
+        0.74,
+        0.68
+      ],
+      "accentTint": [
+        0.85,
+        0.56,
+        0.18
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "FrayCompact",
+        "Colony"
+      ],
+      "decalPools": [
+        "faction_stripes",
+        "oil_and_scratches"
+      ],
+      "factionMark": "Compact Chevron",
+      "valueFactor": 1.0
+    },
+    {
+      "id": "Livery_FreeholdPatchwork",
+      "label": "Free Hold olive & primer patchwork",
+      "primaryLayer": "veh_paint_olive",
+      "secondaryLayer": "veh_paint_rusty",
+      "trimLayer": "veh_scrap_worn",
+      "primaryTint": [
+        0.34,
+        0.4,
+        0.27
+      ],
+      "secondaryTint": [
+        0.54,
+        0.34,
+        0.24
+      ],
+      "accentTint": [
+        0.68,
+        0.62,
+        0.46
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "FreeHold",
+        "Colony"
+      ],
+      "decalPools": [
+        "rust_streaks",
+        "mud_splashes",
+        "oil_and_scratches"
+      ],
+      "factionMark": "Freehold Diamond",
+      "valueFactor": 0.96
+    },
+    {
+      "id": "Livery_PirateHazard",
+      "label": "Pirate hazard-yellow & charcoal",
+      "primaryLayer": "veh_paint_container",
+      "secondaryLayer": "veh_scrap_worn",
+      "trimLayer": "rust_sheet_04",
+      "primaryTint": [
+        0.2,
+        0.19,
+        0.18
+      ],
+      "secondaryTint": [
+        0.82,
+        0.58,
+        0.12
+      ],
+      "accentTint": [
+        0.72,
+        0.18,
+        0.14
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "Pirate",
+        "FreeHold"
+      ],
+      "decalPools": [
+        "pirate_graffiti",
+        "rust_streaks",
+        "faction_stripes"
+      ],
+      "factionMark": "Sawtooth Hazard Band",
+      "valueFactor": 0.94
+    },
+    {
+      "id": "Livery_PirateRustRaider",
+      "label": "Salt-eaten scrap & warpaint red",
+      "primaryLayer": "rust_painted",
+      "secondaryLayer": "veh_scrap_corrug_01",
+      "trimLayer": "rust_coarse",
+      "primaryTint": [
+        0.46,
+        0.22,
+        0.16
+      ],
+      "secondaryTint": [
+        0.48,
+        0.34,
+        0.24
+      ],
+      "accentTint": [
+        0.8,
+        0.72,
+        0.58
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "Pirate",
+        "ClanSavage"
+      ],
+      "decalPools": [
+        "pirate_graffiti",
+        "rust_streaks",
+        "mud_splashes"
+      ],
+      "factionMark": "Raider Slash",
+      "valueFactor": 0.9
+    },
+    {
+      "id": "Livery_JungleCamo",
+      "label": "Tropical canopy disruptive green",
+      "primaryLayer": "veh_paint_olive",
+      "secondaryLayer": "mud_forest",
+      "trimLayer": "gun_steel_olive_coat",
+      "primaryTint": [
+        0.22,
+        0.31,
+        0.19
+      ],
+      "secondaryTint": [
+        0.34,
+        0.29,
+        0.2
+      ],
+      "accentTint": [
+        0.16,
+        0.2,
+        0.15
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Uncommon",
+      "factions": [
+        "FrayCompact",
+        "FreeHold",
+        "Colony"
+      ],
+      "decalPools": [
+        "mud_splashes",
+        "oil_and_scratches"
+      ],
+      "factionMark": "Ranger Stencil",
+      "valueFactor": 1.06
+    },
+    {
+      "id": "Livery_SavannaOchre",
+      "label": "Frayland ochre & dust-tan",
+      "primaryLayer": "veh_paint_shutter",
+      "secondaryLayer": "veh_paint_worn",
+      "trimLayer": "gun_steel_worn",
+      "primaryTint": [
+        0.64,
+        0.53,
+        0.36
+      ],
+      "secondaryTint": [
+        0.48,
+        0.42,
+        0.34
+      ],
+      "accentTint": [
+        0.24,
+        0.23,
+        0.21
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "FrayCompact",
+        "FreeHold",
+        "Colony",
+        "Pirate"
+      ],
+      "decalPools": [
+        "mud_splashes",
+        "faction_stripes"
+      ],
+      "factionMark": "Outrider Number",
+      "valueFactor": 1.02
+    },
+    {
+      "id": "Livery_ColonyCrimson",
+      "label": "Colony workshop white & signal red",
+      "primaryLayer": "veh_factory_panel",
+      "secondaryLayer": "veh_paint_shutter",
+      "trimLayer": "gun_steel_stuff_raw",
+      "primaryTint": [
+        0.78,
+        0.79,
+        0.76
+      ],
+      "secondaryTint": [
+        0.68,
+        0.2,
+        0.16
+      ],
+      "accentTint": [
+        0.2,
+        0.22,
+        0.25
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Uncommon",
+      "factions": [
+        "Colony",
+        "FrayCompact"
+      ],
+      "decalPools": [
+        "faction_stripes",
+        "oil_and_scratches"
+      ],
+      "factionMark": "Colony Hull Stripe",
+      "valueFactor": 1.08
+    },
+    {
+      "id": "Livery_ConcordCeremonial",
+      "label": "Concord Palatine ivory & imperial gold",
+      "primaryLayer": "gun_vantium_stuff",
+      "secondaryLayer": "veh_factory_panel",
+      "trimLayer": "grip_leather_red",
+      "primaryTint": [
+        0.86,
+        0.85,
+        0.8
+      ],
+      "secondaryTint": [
+        0.2,
+        0.24,
+        0.32
+      ],
+      "accentTint": [
+        0.82,
+        0.66,
+        0.24
+      ],
+      "techLevel": "Spacer",
+      "rarity": "Rare",
+      "factions": [
+        "Concord",
+        "OldCrews"
+      ],
+      "decalPools": [
+        "faction_stripes"
+      ],
+      "factionMark": "Seven Shores Seal",
+      "valueFactor": 1.26
+    },
+    {
+      "id": "Livery_OldCrewLattice",
+      "label": "Pre-Hush survey teal & hi-vis amber",
+      "primaryLayer": "veh_ms_sheet_drip",
+      "secondaryLayer": "gun_steel_ms_galv",
+      "trimLayer": "gun_vantium_stuff",
+      "primaryTint": [
+        0.24,
+        0.44,
+        0.44
+      ],
+      "secondaryTint": [
+        0.78,
+        0.78,
+        0.74
+      ],
+      "accentTint": [
+        0.88,
+        0.52,
+        0.14
+      ],
+      "techLevel": "Spacer",
+      "rarity": "Relic",
+      "factions": [
+        "OldCrews",
+        "Concord",
+        "Colony"
+      ],
+      "decalPools": [
+        "faction_stripes",
+        "oil_and_scratches"
+      ],
+      "factionMark": "Lattice Survey Band",
+      "valueFactor": 1.22
+    },
+    {
+      "id": "Livery_BareGalvanized",
+      "label": "Unpainted galvanized workshop plate",
+      "primaryLayer": "veh_scrap_box_sheet",
+      "secondaryLayer": "veh_scrap_corrug_03",
+      "trimLayer": "gun_steel_corrugated",
+      "primaryTint": [
+        0.62,
+        0.65,
+        0.68
+      ],
+      "secondaryTint": [
+        0.46,
+        0.48,
+        0.5
+      ],
+      "accentTint": [
+        0.26,
+        0.28,
+        0.3
+      ],
+      "techLevel": "Industrial",
+      "rarity": "Common",
+      "factions": [
+        "Colony",
+        "FreeHold",
+        "Pirate"
+      ],
+      "decalPools": [
+        "oil_and_scratches",
+        "rust_streaks"
+      ],
+      "factionMark": "Welded Plate Stamp",
+      "valueFactor": 0.95
+    }
+  ],
+  "vehicleDamageStates": [
+    {
+      "id": "Damage_FactoryClean",
+      "label": "factory fresh",
+      "wearRange": [
+        0.02,
+        0.12
+      ],
+      "rustRange": [
+        0.0,
+        0.04
+      ],
+      "mudRange": [
+        0.0,
+        0.1
+      ],
+      "scratchRange": [
+        0.02,
+        0.12
+      ],
+      "dentSeverity": 0.0,
+      "decalCountRange": [
+        1,
+        2
+      ],
+      "decalPools": [
+        "faction_stripes"
+      ],
+      "hpFactor": 1.02,
+      "valueFactor": 1.08,
+      "rarity": "Rare",
+      "techLevel": "Spacer",
+      "factions": [
+        "Concord",
+        "OldCrews",
+        "Colony"
+      ]
+    },
+    {
+      "id": "Damage_FieldWorn",
+      "label": "field-worn & scratched",
+      "wearRange": [
+        0.22,
+        0.48
+      ],
+      "rustRange": [
+        0.06,
+        0.22
+      ],
+      "mudRange": [
+        0.15,
+        0.38
+      ],
+      "scratchRange": [
+        0.25,
+        0.55
+      ],
+      "dentSeverity": 0.15,
+      "decalCountRange": [
+        2,
+        4
+      ],
+      "decalPools": [
+        "oil_and_scratches",
+        "faction_stripes"
+      ],
+      "hpFactor": 1.0,
+      "valueFactor": 1.0,
+      "rarity": "Common",
+      "techLevel": "Industrial",
+      "factions": [
+        "FrayCompact",
+        "FreeHold",
+        "Colony",
+        "Concord",
+        "OldCrews"
+      ]
+    },
+    {
+      "id": "Damage_TropicalMud",
+      "label": "red-mud caked",
+      "wearRange": [
+        0.28,
+        0.58
+      ],
+      "rustRange": [
+        0.12,
+        0.32
+      ],
+      "mudRange": [
+        0.55,
+        0.92
+      ],
+      "scratchRange": [
+        0.22,
+        0.5
+      ],
+      "dentSeverity": 0.12,
+      "decalCountRange": [
+        3,
+        6
+      ],
+      "decalPools": [
+        "mud_splashes",
+        "oil_and_scratches"
+      ],
+      "hpFactor": 1.0,
+      "valueFactor": 0.96,
+      "rarity": "Common",
+      "techLevel": "Industrial",
+      "factions": [
+        "FrayCompact",
+        "FreeHold",
+        "Colony",
+        "Pirate"
+      ]
+    },
+    {
+      "id": "Damage_CoastalRust",
+      "label": "salt-rusted coastal",
+      "wearRange": [
+        0.48,
+        0.8
+      ],
+      "rustRange": [
+        0.52,
+        0.88
+      ],
+      "mudRange": [
+        0.15,
+        0.45
+      ],
+      "scratchRange": [
+        0.4,
+        0.72
+      ],
+      "dentSeverity": 0.28,
+      "decalCountRange": [
+        3,
+        6
+      ],
+      "decalPools": [
+        "rust_streaks",
+        "oil_and_scratches"
+      ],
+      "hpFactor": 0.94,
+      "valueFactor": 0.88,
+      "rarity": "Common",
+      "techLevel": "Industrial",
+      "factions": [
+        "Pirate",
+        "FreeHold",
+        "ClanSavage"
+      ]
+    },
+    {
+      "id": "Damage_BattleScarred",
+      "label": "battle-scarred & scorched",
+      "wearRange": [
+        0.55,
+        0.88
+      ],
+      "rustRange": [
+        0.25,
+        0.55
+      ],
+      "mudRange": [
+        0.2,
+        0.55
+      ],
+      "scratchRange": [
+        0.6,
+        0.95
+      ],
+      "dentSeverity": 0.45,
+      "decalCountRange": [
+        4,
+        7
+      ],
+      "decalPools": [
+        "oil_and_scratches",
+        "rust_streaks",
+        "pirate_graffiti"
+      ],
+      "hpFactor": 0.96,
+      "valueFactor": 0.92,
+      "rarity": "Uncommon",
+      "techLevel": "Industrial",
+      "factions": [
+        "Pirate",
+        "FreeHold",
+        "FrayCompact",
+        "Colony"
+      ]
+    },
+    {
+      "id": "Damage_FieldPatched",
+      "label": "field-welded & patched",
+      "wearRange": [
+        0.45,
+        0.78
+      ],
+      "rustRange": [
+        0.3,
+        0.65
+      ],
+      "mudRange": [
+        0.25,
+        0.6
+      ],
+      "scratchRange": [
+        0.45,
+        0.8
+      ],
+      "dentSeverity": 0.35,
+      "decalCountRange": [
+        3,
+        6
+      ],
+      "decalPools": [
+        "rust_streaks",
+        "oil_and_scratches",
+        "mud_splashes"
+      ],
+      "hpFactor": 1.03,
+      "valueFactor": 0.93,
+      "rarity": "Uncommon",
+      "techLevel": "Industrial",
+      "factions": [
+        "FreeHold",
+        "Pirate",
+        "Colony"
+      ]
+    }
+  ]
+}

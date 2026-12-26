@@ -12,6 +12,8 @@
 
 namespace colony {
 
+class TerrainDress;
+
 class Map;
 
 // Growth and age are whole numbers so the layer hashes and saves the same on every platform.
@@ -49,7 +51,7 @@ class COLONY_API Plants {
 public:
     // Fills the layer for a new map. With no plant defs, no terrain defs or no biome of this name
     // the layer is empty. `seed` makes generation repeatable; growth uses no randomness.
-    Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std::string& biome);
+    Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std::string& biome, const TerrainDress* dress = nullptr);
 
     // Fertility of the ground in a cell (1.0 is plain soil; 0 where nothing can grow).
     float fertility(CellPos c) const;
@@ -134,6 +136,7 @@ private:
         float fertilityMin = 0.0f;
         float fertilitySensitivity = 0.0f;
         uint32_t lifespanHours = 0;
+        int habitat = -1;
         double commonality = 0.0;  // weight in the biome's wild plants; 0 if absent
         bool isTree = false;
         int maxHitPoints = 85;      // stats.maxHitPoints (RimWorld's plant default)
@@ -159,7 +162,7 @@ private:
         double denseTrees = 1.6;
         float cellMetres = 48.0f;
     };
-    void generate(uint64_t seed, double density, const ForestPatches& patches);
+    void generate(uint64_t seed, double density, const ForestPatches& patches, const TerrainDress* dress);
 
     const Map& map_;
     Map* trunks_ = nullptr;  // the same map, written to (attachTrunks)

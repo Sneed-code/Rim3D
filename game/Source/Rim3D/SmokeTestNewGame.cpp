@@ -10,6 +10,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "GameFramework/PlayerController.h"
@@ -25,6 +26,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SkinDetailSubsystem.h"
 #include "SoundSubsystem.h"
 #include "TerrainSubsystem.h"
 #include "TitleStage.h"
@@ -789,6 +791,94 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 					Fail(FString::Printf(TEXT("%s: the MetaHuman body form should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
 				}
 				Hud()->SetPeopleOrbitForTest(0.0f);
+			};
+			Phases.Add(MoveTemp(Phase));
+		}
+	}
+	// 3z. The "New skin detail" tick box (sneed 2026-12-23, docs/design/skin-rules.md): the same person in the same light,
+	// close up, first the old skin, then the new: newgame_skin_<person>_<part>_old and _new side by side. The face is with
+	// MetaHuman eyes. Pictures to look at; the checks are that the switch and the skin's own settings arrived.
+	struct FSkinShot
+	{
+		const TCHAR* Name;
+		bool bDark;
+		const TCHAR* Bone;
+		float Distance;
+		float Orbit;
+		float Pitch;
+	};
+	static const FSkinShot SkinShots[] = {
+		{TEXT("fair_face"), false, TEXT("head"), 48.0f, 20.0f, 0.0f},
+		{TEXT("fair_lips"), false, TEXT("head"), 26.0f, 5.0f, 5.0f},
+		{TEXT("fair_hand"), false, TEXT("middle_01_l"), 34.0f, -70.0f, -15.0f},
+		{TEXT("fair_foot"), false, TEXT("ball_l"), 40.0f, 0.0f, -50.0f},
+		{TEXT("dark_face"), true, TEXT("head"), 48.0f, 20.0f, 0.0f},
+		{TEXT("dark_hand"), true, TEXT("middle_01_l"), 34.0f, -70.0f, -15.0f},
+	};
+	for (const FSkinShot& Shot : SkinShots)
+	{
+		for (int32 New = 0; New < 2; ++New)
+		{
+			FPhase Phase;
+			Phase.Name = FString::Printf(TEXT("newgame_skin_%s_%s"), Shot.Name, New ? TEXT("new") : TEXT("old"));
+			Phase.WarmupSeconds = New ? 2.0f : 4.0f;
+			Phase.MeasureSeconds = 0.3f;
+			const FString PhaseName = Phase.Name;
+			Phase.Setup = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				const colony::PawnLooks* Looks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+				CreatorPeople::FLook Look;
+				if (!Looks || !CreatorPeople::Decode(UTF8_TO_TCHAR(Looks->creator.c_str()), Look))
+				{
+					Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+					return;
+				}
+				if (State->YourLook.empty())
+				{
+					State->YourLook = Looks->creator;
+				}
+				Look.bFemale = true;
+				Look.Values.Add(TEXT("mhEyes"), 1.0f);
+				Look.Values.Add(TEXT("skinR"), Shot.bDark ? 0.42f : 0.91f);
+				Look.Values.Add(TEXT("skinG"), Shot.bDark ? 0.28f : 0.80f);
+				Look.Values.Add(TEXT("skinB"), Shot.bDark ? 0.22f : 0.75f);
+				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+				if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(SkinDetailVariable))
+				{
+					Variable->Set(New, ECVF_SetByCode);
+				}
+				Hud()->SetPeopleClothesForTest(false);
+				Hud()->SetPeopleExpressionForTest(0, false);
+				Hud()->SetPeopleDistanceForTest(Shot.Distance);
+				Hud()->SetPeopleOrbitForTest(Shot.Orbit);
+				Hud()->SetPeopleBoneForTest(Shot.Bone, Shot.Pitch);
+			};
+			Phase.Verify = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+				USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+				bool bRules = false;
+				for (int32 i = 0; Mesh && i < Mesh->GetNumMaterials(); ++i)
+				{
+					float Seed = 0.0f;
+					const UMaterialInterface* Material = Mesh->GetMaterial(i);
+					bRules |= Material && Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SkinSeed")), Seed);
+				}
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: skin rules in the skin %d, new skin detail %d"), *PhaseName, bRules ? 1 : 0, IsSkinDetailOn() ? 1 : 0);
+				if (!bRules || IsSkinDetailOn() != (New == 1))
+				{
+					Fail(FString::Printf(TEXT("%s: the skin has no skin rules (skin-rules step), or the tick box did not take"), *PhaseName));
+				}
+				if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(SkinDetailVariable))
+				{
+					Variable->Set(1, ECVF_SetByCode);
+				}
+				Hud()->SetPeopleOrbitForTest(0.0f);
+				Hud()->SetPeopleBoneForTest(NAME_None, -4.0f);
 			};
 			Phases.Add(MoveTemp(Phase));
 		}

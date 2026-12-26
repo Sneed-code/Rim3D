@@ -21,6 +21,7 @@ namespace {
 
 constexpr float kBotPi = 3.14159265358979f;
 constexpr float kBotDt = 1.0f / static_cast<float>(kStepsPerRealSecondAt1x);
+constexpr float kSolidFine = 50.0f;  // how much finer the starship's shape is laid than a robot's
 constexpr float kBotG = 9.81f;
 constexpr int kBotLookEvery = 5;        // they look round on these steps only, a quarter of them each time, sharing one list
 constexpr int kBotSightTries = 3;       // the nearest few it checks its line to before it settles on one
@@ -619,14 +620,17 @@ void AircraftSystem::robotSolids() {
     std::map<uint32_t, std::array<int, 4>> now;
     for (const Aircraft& a : aircraft_) {
         const AircraftSpec* s = spec(a.def);
-        if (s == nullptr || !s->robot ||
+        const bool big = s != nullptr && s->landLength > 0.0f;  // the starship: people walk about under it, between its legs
+        if (s == nullptr || (!s->robot && !big) ||
             (!s->ground && a.phase != AircraftPhase::Parked && a.phase != AircraftPhase::Spooling && a.phase != AircraftPhase::Settling &&
              a.phase != AircraftPhase::Wreck)) {
             continue;
         }
-        // In steps of 0.2 m and 10 degrees, so a rolling machine moves its shape a few times a second, not every step.
-        now[a.id] = {static_cast<int>(std::lround(a.x * 5.0f)), static_cast<int>(std::lround(a.y * 5.0f)),
-                     static_cast<int>(std::lround(botDeg(botAngleTo(0.0f, a.yaw)) / 10.0f)), static_cast<int>(a.def.value)};
+        // In steps of 0.2 m and 10 degrees, so a rolling machine moves its shape a few times a second, not every step. The starship
+        // stands still and is 70 m long: fine steps, or its far legs would be metres off.
+        const float steps = big ? kSolidFine : 1.0f;
+        now[a.id] = {static_cast<int>(std::lround(a.x * 5.0f * steps)), static_cast<int>(std::lround(a.y * 5.0f * steps)),
+                     static_cast<int>(std::lround(botDeg(botAngleTo(0.0f, a.yaw)) / 10.0f * steps)), static_cast<int>(a.def.value)};
     }
     for (const auto& [id, at] : solidAt_) {
         if (now.find(id) == now.end()) {
@@ -637,11 +641,13 @@ void AircraftSystem::robotSolids() {
         if (const auto was = solidAt_.find(id); was != solidAt_.end() && was->second == at) {
             continue;
         }
-        const Def* shape = defs_.find("Solids", defs_.get(DefId{static_cast<decltype(DefId::value)>(at[3])}).defName());
+        const DefId def{static_cast<decltype(DefId::value)>(at[3])};
+        const Def* shape = defs_.find("Solids", defs_.get(def).defName());
         if (shape == nullptr) {
             continue;
         }
-        const float yaw = botRad(static_cast<float>(at[2]) * 10.0f);
+        const float step = spec(def)->landLength > 0.0f ? 1.0f / kSolidFine : 1.0f;
+        const float yaw = botRad(static_cast<float>(at[2]) * 10.0f * step);
         const float fx = std::cos(yaw);
         const float fy = std::sin(yaw);
         std::vector<SolidPlate> plates;
@@ -651,8 +657,8 @@ void AircraftSystem::robotSolids() {
             for (size_t v = 0, m = shape->count(path.c_str()); v + 2 < m; v += 3) {
                 const float right = static_cast<float>(shape->numberAt(path.c_str(), v, 0.0));
                 const float ahead = static_cast<float>(shape->numberAt(path.c_str(), v + 1, 0.0));
-                xyz.push_back(static_cast<float>(at[0]) * 0.2f + fx * ahead + fy * right);
-                xyz.push_back(static_cast<float>(at[1]) * 0.2f + fy * ahead - fx * right);
+                xyz.push_back(static_cast<float>(at[0]) * 0.2f * step + fx * ahead + fy * right);
+                xyz.push_back(static_cast<float>(at[1]) * 0.2f * step + fy * ahead - fx * right);
                 xyz.push_back(static_cast<float>(shape->numberAt(path.c_str(), v + 2, 0.0)));
             }
             SolidPlate plate;
