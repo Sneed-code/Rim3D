@@ -8905,7 +8905,7 @@ float Sim::pawnMoveFactor(Entity pawn) const {
     }
     return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
            combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait *
-           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) *
+           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) * cyclones_->moveFactor(pawn) *
            (reg.valid(pawn) && reg.all_of<SwimFresh>(pawn) && reg.get<SwimFresh>(pawn).until > time_.seconds ? swimPools_->rules().freshMove : 1.0f) *
            (reg.valid(pawn) && reg.all_of<Health>(pawn) ? reg.get<Health>(pawn).moveBoost : 1.0f);
 }

@@ -17,6 +17,7 @@ class CombatSystem;
 class FlungSystem;
 class Map;
 class Plants;
+class Rng;
 class Rooms;
 class StateHasher;
 class ThrowSystem;
@@ -64,6 +65,12 @@ struct CycloneRules {
     float staggerSpeed = 28.0f;
     float throwSpeed = 45.0f;    // a person on their feet of 70 kg
     float proneFactor = 1.35f;
+    float slowSpeed = 10.0f;     // from this wind on (metres a second) walking against it gets hard...
+    float slowMost = 0.65f;      // ...by this share of the pace at `throwSpeed`
+    float boardKg = 4.0f;        // what comes off a house and hits people: its weight...
+    float boardSpeed = 0.35f;    // ...its share of the wind's speed...
+    float boardReach = 18.0f;    // ...how many metres downwind it strikes somebody...
+    float boardChance = 0.12f;   // ...and how likely each piece is to hit whoever stands right in its way
     float bodyArea = 0.7f;       // drag times area, square metres
     float bodyTop = 13.0f;       // the wind lets go of a thrown body at this speed
     float shelterSpeed = 17.0f;  // where it blows this hard, people get indoors
@@ -100,7 +107,10 @@ public:
     bool weatherOn() const;
 
     // Every step, before what flies moves.
-    void step();
+    void step(Rng& rng);
+
+    // How fast a pawn gets on in the wind, times its pace: hard against it, a little faster with it; 1 out of it.
+    float moveFactor(Entity pawn) const;
 
     void hashState(StateHasher& h) const;
     struct Saved {
@@ -124,6 +134,7 @@ private:
     void plants(int64_t beat);
     void loose(int beat);
     void people();
+    void boards(Rng& rng);
     bool near(float x, float y) const;
     Side sideOf(CellPos cell) const;
     float load(const CycloneWind& w, const CellRect& rect) const;
@@ -142,6 +153,11 @@ private:
     CycloneRules rules_;
     std::vector<CycloneStorm> storms_;
     std::vector<Event>* events_ = nullptr;
+    struct Shed {
+        float x, y;
+        int level;
+    };
+    std::vector<Shed> shed_;  // what broke off this step
     uint32_t next_ = 1;
 };
 

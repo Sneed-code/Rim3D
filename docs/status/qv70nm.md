@@ -2,7 +2,7 @@
 
 On top of mks6fz-arcana (all spells, void rift, focus). sneed asked for it on 2026-12-26. How it works: [cyclone.md](../design/cyclone.md).
 
-- Done: wind and breaking rules, two events with warning and shelter, developer sliders, the twister spell, 3D look, flying pieces,
+- Done: wind and breaking rules, people and animals slowed, thrown and hit by boards, two events with warning and shelter, developer sliders, the twister spell, 3D look, flying pieces,
   bending plants, loose things, sounds, smoke test `cyclone`.
 - **Never compiled or seen in Unreal.** Look at first: the funnel's cost up close (`stat gpu`; `Cyclone.Steps` lowers it), whether a cyclone reads as a
   storm from inside, strength of the camera shake, whether the roar covers voices.

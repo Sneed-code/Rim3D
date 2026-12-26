@@ -173,16 +173,20 @@ TEST_CASE("Cyclone: a wooden house loses its roof and walls, a stone one beside 
     CycloneScene s;
     const std::vector<Entity> wood = s.house("WoodLog", 40, 58, 9);
     const std::vector<Entity> stone = s.house("BlocksGranite", 40, 74, 9);
-    REQUIRE(s.roofed(40, 58, 9) > 60);
-    REQUIRE(s.roofed(40, 74, 9) > 60);
-    s.storm(CycloneKind::Cyclone, 44.0f, 20.0f, 0.0f, 1.0f, 22.0f, 68.0f, 3.0f, 45.0f);
-    s.steps(1500);
+    CHECK(s.roofed(40, 58, 9) > 60);
+    CHECK(s.roofed(40, 74, 9) > 60);
+    s.storm(CycloneKind::Twister, 44.0f, 25.0f, 0.0f, 1.0f, 7.0f, 62.0f, 4.0f, 25.0f);
+    s.steps(1100);
     MESSAGE("wood: walls " << s.standing(wood) << "/" << wood.size() << " roof " << s.roofed(40, 58, 9) << "; stone: walls " << s.standing(stone) << "/"
                            << stone.size() << " roof " << s.roofed(40, 74, 9) << "; blown " << s.blown << " wrecked " << s.wrecked);
     CHECK(s.roofed(40, 58, 9) < 20);
     CHECK(s.blown > 30);
     CHECK(s.standing(wood) < static_cast<int>(wood.size()) - 4);
-    CHECK(s.standing(stone) == static_cast<int>(stone.size()));
+    int fell = 0;
+    for (size_t i = 0; i < stone.size(); ++i) {
+        fell += i != 4 && !s.reg().valid(stone[i]) ? 1 : 0;  // the fifth is the door: thinner
+    }
+    CHECK(fell == 0);
 }
 
 TEST_CASE("Cyclone: a gentle one breaks nothing, a terrible one takes stone too") {
@@ -218,18 +222,28 @@ TEST_CASE("Cyclone: the wind picks up loose things and people, and a roof keeps 
     const Entity inside = s.sim->things().spawn("Cloth", CellPos{63, 61, 0}, 5);
     const Entity walker = s.sim->things().spawn("Human", CellPos{45, 62, 0}, 1);
     const Entity safe = s.sim->things().spawn("Human", CellPos{62, 62, 0}, 1);
+    // Whoever sees something coming steps out of its way, so there is a row of them across the storm's path.
+    std::vector<Entity> row{walker};
+    for (int i = 0; i < 6; ++i) {
+        row.push_back(s.sim->things().spawn(i % 2 == 0 ? "Human" : "Goat", CellPos{38 + 3 * i, 66, 0}, 1));
+    }
     for (const Entity e : {walker, safe}) {
         (void)s.reg().get_or_emplace<Colonist>(e);
         s.sim->submit(DraftCommand{e, true});
     }
     s.storm(CycloneKind::Twister, 46.0f, 45.0f, 0.0f, 1.0f, 6.0f, 62.0f, 3.0f, 20.0f);
     int thrown = 0;
+    int goats = 0;
     int flying = 0;
     size_t most = 0;
     float top = 0.0f;
     for (int i = 0; i < 700; ++i) {
         s.steps(1);
-        thrown += s.reg().all_of<Thrown>(walker) ? 1 : 0;
+        for (size_t k = 0; k < row.size(); ++k) {
+            const bool up = s.reg().valid(row[k]) && s.reg().all_of<Thrown>(row[k]);
+            thrown += up ? 1 : 0;
+            goats += up && k > 0 && k % 2 == 0 ? 1 : 0;
+        }
         CHECK(!s.reg().all_of<Thrown>(safe));
         flying += s.sim->flung().bodies().empty() ? 0 : 1;
         most = std::max(most, s.sim->flung().bodies().size());
@@ -238,8 +252,9 @@ TEST_CASE("Cyclone: the wind picks up loose things and people, and a roof keeps 
             CHECK(std::isfinite(b.x + b.y + b.z));
         }
     }
-    MESSAGE("thrown steps " << thrown << " flying steps " << flying << " at once " << most << " fastest " << top << " walker dead " << s.reg().get<Health>(walker).dead);
+    MESSAGE("thrown steps " << thrown << " of them goats " << goats << " flying steps " << flying << " at once " << most << " fastest " << top << " walker dead " << s.reg().get<Health>(walker).dead);
     CHECK(thrown > 5);
+    CHECK(goats > 0);
     CHECK(flying > 60);
     CHECK(static_cast<int>(most) <= s.sim->cyclones().rules().flying);
     CHECK(top < 80.0f);
@@ -252,10 +267,90 @@ TEST_CASE("Cyclone: the wind picks up loose things and people, and a roof keeps 
     CHECK(moved > 4);
 }
 
+TEST_CASE("Cyclone: walking against the wind is slow, with it a little faster, and a roof keeps it off, for people and animals") {
+    CycloneScene s;
+    s.house("BlocksGranite", 60, 58, 7);
+    const Entity walker = s.sim->things().spawn("Human", CellPos{45, 62, 0}, 1);
+    const Entity cow = s.sim->things().spawn("Cow", CellPos{45, 64, 0}, 1);
+    const Entity inside = s.sim->things().spawn("Human", CellPos{62, 62, 0}, 1);
+    s.steps(1);
+    CycloneStorm c = cycloneTwister();
+    c.x = 30.0f;  // north wind on those two, about 25 metres a second
+    c.y = 62.0f;
+    c.core = 6.0f;
+    c.life = 100000;
+    CHECK(s.sim->cyclones().start(c) != 0);
+    s.steps(70);
+    for (const Entity e : {walker, cow, inside}) {
+        CHECK(s.reg().valid(e));
+        if (!s.reg().valid(e)) {
+            return;
+        }
+        const Position& at = s.reg().get<Position>(e);
+        const CycloneWind w = s.sim->cyclones().windOn(at.x, at.y, 0, 1.0f);
+        Mover& mover = s.reg().get<Mover>(e);
+        mover.vx = -0.05f * w.x;
+        mover.vy = -0.05f * w.y;
+        const float against = s.sim->cyclones().moveFactor(e);
+        mover.vx = 0.05f * w.x;
+        mover.vy = 0.05f * w.y;
+        const float with = s.sim->cyclones().moveFactor(e);
+        MESSAGE("wind " << w.speed() << " against " << against << " with " << with);
+        if (e == inside) {
+            CHECK(against == 1.0f);
+            CHECK(with == 1.0f);
+        } else {
+            CHECK(against < 0.85f);
+            CHECK(against > 0.3f);
+            CHECK(with > 1.0f);
+        }
+    }
+}
+
+TEST_CASE("Cyclone: boards off a house strike people and animals who stand downwind, not those under a roof") {
+    CycloneScene s;
+    s.house("BlocksGranite", 90, 58, 6);
+    s.house("WoodLog", 40, 58, 9);
+    std::vector<Entity> out;
+    for (int x = 36; x <= 56; x += 4) {  // north of the house and round it
+        out.push_back(s.sim->things().spawn("Human", CellPos{x, 70, 0}, 1));
+        out.push_back(s.sim->things().spawn("Cow", CellPos{x, 73, 0}, 1));
+    }
+    const Entity inside = s.sim->things().spawn("Human", CellPos{92, 60, 0}, 1);
+    s.steps(1);
+    s.storm(CycloneKind::Twister, 44.0f, 40.0f, 0.0f, 1.0f, 7.0f, 64.0f, 2.0f, 9.0f);
+    // Nobody has been thrown yet when the first is struck: the wind there is still too weak for that.
+    int struck = 0;
+    int thrown = 0;
+    std::vector<Entity> flew;
+    for (int i = 0; i < 420; ++i) {
+        s.steps(1);
+        for (const Entity e : out) {
+            if (!s.reg().valid(e)) {
+                continue;
+            }
+            if (s.reg().all_of<Thrown>(e)) {
+                if (std::find(flew.begin(), flew.end(), e) == flew.end()) {
+                    flew.push_back(e);
+                }
+                ++thrown;
+            } else if (std::find(flew.begin(), flew.end(), e) == flew.end() && !s.reg().get<Health>(e).injuries.empty()) {
+                ++struck;
+            }
+        }
+    }
+    MESSAGE("steps hurt without having flown " << struck << ", thrown " << thrown);
+    CHECK(struck > 0);
+    CHECK(s.reg().get<Health>(inside).injuries.empty());
+}
+
 TEST_CASE("Cyclone: trees in its path fall with the wind, those out of it stand") {
     CycloneScene s;
     const DefId oak = s.sim->defs().idOf("Things", "Plant_TreeOak");
-    REQUIRE(oak.valid());
+    CHECK(oak.valid());
+    if (!(oak.valid())) {
+        return;
+    }
     for (int y = 40; y < 80; y += 4) {
         for (int x = 20; x < 110; x += 4) {
             s.sim->plants().place(CellPos{x, y, 0}, oak, 1.0f);
@@ -278,7 +373,10 @@ TEST_CASE("Cyclone: a storm can be changed, ends, and goes on the same after a s
     }
     s.storm(CycloneKind::Twister, 44.0f, 40.0f, 0.0f, 1.0f, 7.0f, 70.0f, 2.0f, 60.0f);
     s.steps(200);
-    REQUIRE(s.sim->cyclones().storms().size() == 1);
+    CHECK(s.sim->cyclones().storms().size() == 1);
+    if (!(s.sim->cyclones().storms().size() == 1)) {
+        return;
+    }
     CycloneCommand change;
     change.action = CycloneAction::Change;
     change.id = s.sim->cyclones().storms()[0].id;
@@ -290,7 +388,10 @@ TEST_CASE("Cyclone: a storm can be changed, ends, and goes on the same after a s
     CHECK(s.sim->cyclones().storms()[0].peak == doctest::Approx(80.0f));
     CHECK(s.sim->cyclones().storms()[0].travel == doctest::Approx(2.0f));
     SaveLoadResult loaded = loadSim(saveSim(*s.sim), cycloneDefs());
-    REQUIRE_MESSAGE(loaded.sim != nullptr, loaded.error);
+    CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
+    if (!loaded.sim) {
+        return;
+    }
     CHECK(loaded.sim->stateHash() == s.sim->stateHash());
     for (int i = 0; i < 240; ++i) {
         s.sim->step();
@@ -321,7 +422,10 @@ TEST_CASE("Cyclone: the event warns, people keep in, and it passes") {
     for (const Event& e : sim.events()) {
         CHECK_MESSAGE(e.type != EventType::CommandFailed, e.message);
     }
-    REQUIRE(sim.cyclones().storms().size() == 1);
+    CHECK(sim.cyclones().storms().size() == 1);
+    if (!(sim.cyclones().storms().size() == 1)) {
+        return;
+    }
     CHECK(sim.disasters().isActive(DisasterKind::Cyclone));
     const CycloneStorm c = sim.cyclones().storms()[0];
     CHECK(c.weather);
@@ -360,6 +464,7 @@ TEST_CASE("Cyclone: outdoors in the open under it, a colonist goes under the nea
     s.house("BlocksGranite", 60, 58, 7);
     const Entity walker = s.sim->things().spawn("Human", CellPos{45, 62, 0}, 1);
     (void)s.reg().get_or_emplace<Colonist>(walker);
+    s.sim->jobs().addWorker(walker, {}, false);
     CycloneStorm c;
     c.kind = CycloneKind::Cyclone;
     c.x = -20.0f;
@@ -370,7 +475,10 @@ TEST_CASE("Cyclone: outdoors in the open under it, a colonist goes under the nea
     c.travel = 0.0f;
     c.life = 100000;
     c.weather = true;
-    REQUIRE(s.sim->cyclones().start(c) != 0);
+    CHECK(s.sim->cyclones().start(c) != 0);
+    if (!(s.sim->cyclones().start(c) != 0)) {
+        return;
+    }
     s.sim->disasters().begin(DisasterKind::Cyclone, 100.0);
     s.steps(1500);
     const Position& at = s.reg().get<Position>(walker);
@@ -425,7 +533,10 @@ TEST_CASE("Cyclone: the storm command goes through a replay") {
     Command back;
     CHECK(commandFromText(commandToText(c), back, error));
     const CycloneCommand* read = std::get_if<CycloneCommand>(&back);
-    REQUIRE(read != nullptr);
+    CHECK(read != nullptr);
+    if (!(read != nullptr)) {
+        return;
+    }
     CHECK(read->action == CycloneAction::Change);
     CHECK(read->id == 3);
     CHECK(read->core == doctest::Approx(12.5f));

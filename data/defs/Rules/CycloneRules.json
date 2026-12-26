@@ -9,7 +9,7 @@
     "roofShare": 0.55, "roofLeast": 1500, "roofMost": 4200, "tile": 1500, "tilePerHitPoint": 6,
     "hurtLeast": 0.35, "hurtPerExcess": 1.6,
     "treeSpeed": 38, "treePerRadius": 40, "cropSpeed": 40,
-    "friction": 0.6, "staggerSpeed": 28, "throwSpeed": 45, "proneFactor": 1.35, "bodyArea": 0.7, "bodyTop": 13, "shelterSpeed": 17,
+    "friction": 0.6, "staggerSpeed": 28, "throwSpeed": 45, "proneFactor": 1.35, "slowSpeed": 10, "slowMost": 0.65, "boardKg": 4, "boardSpeed": 0.35, "boardReach": 18, "boardChance": 0.12, "bodyArea": 0.7, "bodyTop": 13, "shelterSpeed": 17,
     "breaks": 12, "roofs": 24, "trees": 8, "flying": 24,
     "ours": ["everything"]
   }

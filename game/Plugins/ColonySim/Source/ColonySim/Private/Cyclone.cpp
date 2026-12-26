@@ -96,6 +96,12 @@ CycloneSystem::CycloneSystem(Things& things, Map& map, CombatSystem& combat, Flu
     num("staggerSpeed", rules_.staggerSpeed);
     num("throwSpeed", rules_.throwSpeed);
     num("proneFactor", rules_.proneFactor);
+    num("slowSpeed", rules_.slowSpeed);
+    num("slowMost", rules_.slowMost);
+    num("boardKg", rules_.boardKg);
+    num("boardSpeed", rules_.boardSpeed);
+    num("boardReach", rules_.boardReach);
+    num("boardChance", rules_.boardChance);
     num("bodyArea", rules_.bodyArea);
     num("bodyTop", rules_.bodyTop);
     num("shelterSpeed", rules_.shelterSpeed);
@@ -255,7 +261,7 @@ bool CycloneSystem::gale(CellPos cell) const {
     return false;
 }
 
-void CycloneSystem::step() {
+void CycloneSystem::step(Rng& rng) {
     if (storms_.empty()) {
         return;
     }
@@ -270,8 +276,10 @@ void CycloneSystem::step() {
     const int64_t beat = time_.steps / kCycloneBeat;
     const int slice = static_cast<int>(beat % kCycloneSlices);
     people();
+    shed_.clear();
     structures(slice);
     roofs(slice);
+    boards(rng);
     plants(beat);
     loose(slice);
 }
@@ -499,6 +507,7 @@ void CycloneSystem::structures(int beat) {
         Holes::note(reg, d.thing, at.x - 0.5f * w.x / v, at.y - 0.5f * w.y / v, map_.heightAt(at.x, at.y, at.level) + 1.0f + chance(entt::to_integral(d.thing), 3), hp.current, damage, HoleKind::Blow);
         if (combat_.damageBuilding(d.thing, damage)) {
             ++broken;
+            shed_.push_back(Shed{at.x, at.y, at.level});
         }
     }
 }
@@ -570,6 +579,9 @@ void CycloneSystem::roofs(int beat) {
         gone.push_back(c);
     }
     rooms_.blowOff(gone);
+    for (const CellPos& c : gone) {
+        shed_.push_back(Shed{static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level});
+    }
     for (const CellPos& c : gone) {
         if (events_ == nullptr) {
             break;
@@ -725,6 +737,72 @@ void CycloneSystem::people() {
             combat_.stagger(e, from);
         }
     }
+}
+
+// Boards, sheets and stones off a house go with the wind and strike who stands downwind in the open. What is seen flying is only a
+// picture (CycloneDebris.h); who is hit is reckoned here, at most one piece a person at a time.
+void CycloneSystem::boards(Rng& rng) {
+    if (shed_.empty()) {
+        return;
+    }
+    entt::registry& reg = things_.registry();
+    std::vector<Entity> pawns;
+    for (const auto [e, at, posture] : reg.view<const Position, const Posture>().each()) {
+        (void)posture;
+        if (near(at.x, at.y) && windOn(at.x, at.y, at.level, 1.0f).speed() > rules_.shelterSpeed) {
+            pawns.push_back(e);
+        }
+    }
+    std::sort(pawns.begin(), pawns.end());
+    for (const Entity e : pawns) {
+        const Position at = reg.get<Position>(e);
+        if (std::any_of(storms_.begin(), storms_.end(), [&](const CycloneStorm& c) { return c.caster == e; })) {
+            continue;
+        }
+        for (const Shed& s : shed_) {
+            const float dx = at.x - s.x, dy = at.y - s.y;
+            const float way = dx * dx + dy * dy;
+            if (s.level != at.level || way < 0.25f || way > rules_.boardReach * rules_.boardReach) {
+                continue;
+            }
+            const CycloneWind w = windAt(s.x, s.y, 2.0f);
+            const float v = std::max(1.0f, w.speed());
+            const float along = (dx * w.x + dy * w.y) / v;
+            const float aside = std::fabs(dx * w.y - dy * w.x) / v;
+            const float wide = 0.8f + 0.25f * along;  // they scatter
+            if (along <= 0.0f || aside > wide || chance(entt::to_integral(e) ^ (static_cast<uint64_t>(time_.steps) << 20) ^ (static_cast<uint64_t>(&s - shed_.data()) << 50), 12) > rules_.boardChance) {
+                continue;
+            }
+            FlungSystem::Blow blow;
+            blow.kg = rules_.boardKg;
+            blow.vx = w.x * rules_.boardSpeed;
+            blow.vy = w.y * rules_.boardSpeed;
+            blow.hardness = flung_.hardnessOf(FlungStuff::Wood);
+            (void)flung_.strikePawn(e, -1, blow, rng);
+            break;
+        }
+    }
+}
+
+float CycloneSystem::moveFactor(Entity pawn) const {
+    if (storms_.empty()) {
+        return 1.0f;
+    }
+    const entt::registry& reg = things_.registry();
+    const Position* at = reg.valid(pawn) ? reg.try_get<Position>(pawn) : nullptr;
+    if (at == nullptr || !near(at->x, at->y) || std::any_of(storms_.begin(), storms_.end(), [&](const CycloneStorm& c) { return c.caster == pawn; })) {
+        return 1.0f;
+    }
+    const CycloneWind w = windOn(at->x, at->y, at->level, 1.0f);
+    const float v = w.speed();
+    if (v <= rules_.slowSpeed) {
+        return 1.0f;
+    }
+    const float hard = std::min(1.0f, (v - rules_.slowSpeed) / std::max(1.0f, rules_.throwSpeed - rules_.slowSpeed));
+    const Mover* mover = reg.try_get<Mover>(pawn);
+    const float pace = mover != nullptr ? std::sqrt(mover->vx * mover->vx + mover->vy * mover->vy) : 0.0f;
+    const float with = pace > 1.0e-4f ? (mover->vx * w.x + mover->vy * w.y) / (pace * v) : 0.0f;  // -1 right against it, 1 with it
+    return 1.0f - hard * (0.42f - 0.58f * with) * rules_.slowMost;
 }
 
 void CycloneSystem::restore(Saved saved) {

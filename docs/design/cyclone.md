@@ -15,7 +15,10 @@ an event and a spell. One system does all of it, from a 10 m twister to a storm 
   - A roof square bears a share of what the nearest wall does. Wind that got in through a hole pushes it from below as well.
   - So roofs go first, then wooden walls, then the rest in turn as the holes grow. Behind a standing house it is calmer.
 - Trees over their wind (thicker ones stand more) snap and fall with the wind. Crops are flattened.
-- Loose items slide and are picked up (at most `flying` at once). People outdoors stagger, then are thrown by the ordinary thrown-body rule.
+- Loose items slide and are picked up (at most `flying` at once), and hurt whoever they hit.
+- **People and animals** in the open: from 36 km/h walking against it gets slow (down to a third of the pace), with it a little faster (`moveFactor`,
+  the player too). From 100 km/h they stagger, from about 160 km/h (70 kg; heavier ones later, lying down helps) they are lifted and thrown by the ordinary
+  thrown-body rule. What breaks off a house strikes who stands downwind (`boards`). Lying down, a wall to windward or a roof helps.
   Nobody under a roof is.
 - At most `breaks` walls and `roofs` roof squares give way at once, so a big town is stretched over seconds, not one frame.
 

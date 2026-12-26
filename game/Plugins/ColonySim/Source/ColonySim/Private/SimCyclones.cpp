@@ -191,7 +191,7 @@ void Sim::stepCyclones() {
             weather_->force("RainyThunderstorm", 6.0);
         }
     }
-    cyclones_->step();
+    cyclones_->step(rng_);
     if (before && !cyclones_->weatherOn()) {
         disasters_->endNow(DisasterKind::Cyclone);
     }
