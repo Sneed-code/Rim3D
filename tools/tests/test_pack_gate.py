@@ -31,6 +31,17 @@ class PackGateTest(unittest.TestCase):
         self.assertEqual(pack_gate.missingFixes(fixes, {"a.ini": "Updates=0", "s.cpp": "no such world"}.get), [])
         self.assertEqual(pack_gate.missingFixes(fixes, {"a.ini": "", "s.cpp": "joined"}.get), fixes)
 
+    def test_a_smoke_that_never_passed_on_main_stops_the_pack(self):
+        """733, 2026-12-26: `idle` (never passed) and `carry` (not since 12-18) were asked for as extras."""
+        record = {"since": "2026-12-26", "passed": {"load": "2026-12-26 733", "sky": "2026-12-19 639", "carry": "2026-12-26 730"},
+                  "failed": {"idle": "feet slide", "carry": "backs"}, "new": {"cyclone": "14 of 28 walls fall"}}
+        main = {"load", "sky", "idle", "carry", "panels"}
+        self.assertEqual(pack_gate.unprovenSmokes(["load", "cyclone"], record, main), [])
+        self.assertEqual([n for n, _ in pack_gate.unprovenSmokes(["load", "idle", "carry", "sky", "panels", "pool"], record, main)],
+                         ["idle", "carry", "sky", "panels", "pool"])
+        with open(os.path.join(os.path.dirname(__file__), "..", "smoke_passes.json"), encoding="utf-8") as f:
+            self.assertLessEqual({"since", "passed", "failed", "new"}, json.load(f).keys())
+
     def test_the_list_fits_this_branch(self):
         root = os.path.join(os.path.dirname(__file__), "..", "..")
         with open(os.path.join(root, "tools", "known_fixes.json"), encoding="utf-8") as f:
