@@ -16,6 +16,9 @@ now comes after more steps than before is made again too. A failed art step is t
 the others. No pass is kept from a test with a failed art step: nothing records which art a smoke looks at, and a missing broken-building model is
 replaced by plain cubes without a word.
 
+**The compile check (12-26):** `tools/simcheck/simcheck.py` compiles the game's Unreal side against the real sim headers, with stand-ins for Unreal
+(docs/setup/simcheck.md). Main: nothing. Playtest pack: two lines that would have stopped the PC build and a missing include, all fixed here.
+
 **The gate (12-26):** sneed: "you have rules and keep forgetting them". Every pre-flight rule is now in one table, `tools/gate_rules.py`: 28 were held by a
 check already, 14 got one (main merged in, full online run green on this code, functions without a body, art steps nothing starts, panels no test draws,
 and so on), 15 can't be judged by a script and need a written answer with proof in `docs/gate/<pack>.json`. `tools/pack_gate.py` ends with it and one
