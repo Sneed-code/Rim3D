@@ -16,6 +16,7 @@
 #include "Animation/PoseSnapshot.h"
 #include "Retargeter/IKRetargeter.h"
 #include "CreatorPeople.h"
+#include "LifelikePeople.h"
 #include "CrowdTiming.h"
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
@@ -1775,7 +1776,8 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 {
 	const bool bBuilds = CreatorPeople::BuildsOn();
 	const bool bRaces = CreatorPeople::RaceLooksOn();
-	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces)
+	const bool bLifelike = IsLifelikeOn();
+	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces && bLifelike == bAppliedLifelike)
 	{
 		return;
 	}
@@ -1789,6 +1791,7 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 	{
 		bAppliedBuilds = bBuilds;
 		bAppliedRaces = bRaces;
+		bAppliedLifelike = bLifelike;
 		AppliedCreatorLook = Text;
 	}
 }
@@ -3646,6 +3649,23 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		}
 		Library.AddNamedCurves(PawnExpressionPain, Pain, Curves);
 		Library.AddNamedCurves(PawnExpressionAngry, Angry, Curves);
+	}
+	// Alive at rest, and never the same on both sides (docs/design/photoreal-people.md). Not on the dead or the sleeping, nor on
+	// an animal's head; a face shown in the viewer only gets the unevenness.
+	if (IsLifelikeOn() && Kin.Kin <= 0 && !(Now.dead && !bPreview))
+	{
+		colony::LivingFaceInput Own;
+		Own.person = FCrc::StrCrc32(*GetName());
+		Own.seconds = static_cast<float>(FMath::Fmod(GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, 3600.0));
+		Own.rest = Now.rest;
+		Own.mood = Now.mood;
+		Own.afraid = FMath::Max3(EyeLife.lidWide, Pain, Angry);
+		const colony::LivingFace Living = colony::livingFace(LifelikePeople::Rest(), Own);
+		LifelikePeople::Uneven(Library, Living, Curves);
+		if (!bPreview && !Now.asleep && !(Now.downed && !Now.downedAwake))
+		{
+			LifelikePeople::AddRest(Library, Living, (1.0f - Fight) * (bKissingNow ? 0.0f : 1.0f), Curves);
+		}
 	}
 	// Lip sync: whatever voice clip this pawn is playing moves its mouth, over the face's own (PawnLipSync.h).
 	LipSyncShare = 0.0f;

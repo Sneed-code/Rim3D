@@ -198,6 +198,9 @@ try:
             # "{races}/m_orc_head": a race's head, ears, body, hands or feet (mh_races.py, in Git).
             elif name.startswith("{races}/"):
                 path = os.path.join(repo, "assets", "mh_races", name.split("/", 1)[1] + ".target.gz")
+            # "{people}/00": one way real people's faces differ (people_faces.py, in Git).
+            elif name.startswith("{people}/"):
+                path = os.path.join(repo, "assets", "people_faces", name.split("/", 1)[1] + ".target.gz")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:

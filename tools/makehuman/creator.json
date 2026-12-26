@@ -5390,6 +5390,126 @@
           "targets": {
             "{races}/f_frost_feet": 1.0
           }
+        },
+        "Real00": {
+          "targets": {
+            "{people}/00": 1.0
+          }
+        },
+        "Real01": {
+          "targets": {
+            "{people}/01": 1.0
+          }
+        },
+        "Real02": {
+          "targets": {
+            "{people}/02": 1.0
+          }
+        },
+        "Real03": {
+          "targets": {
+            "{people}/03": 1.0
+          }
+        },
+        "Real04": {
+          "targets": {
+            "{people}/04": 1.0
+          }
+        },
+        "Real05": {
+          "targets": {
+            "{people}/05": 1.0
+          }
+        },
+        "Real06": {
+          "targets": {
+            "{people}/06": 1.0
+          }
+        },
+        "Real07": {
+          "targets": {
+            "{people}/07": 1.0
+          }
+        },
+        "Real08": {
+          "targets": {
+            "{people}/08": 1.0
+          }
+        },
+        "Real09": {
+          "targets": {
+            "{people}/09": 1.0
+          }
+        },
+        "Real10": {
+          "targets": {
+            "{people}/10": 1.0
+          }
+        },
+        "Real11": {
+          "targets": {
+            "{people}/11": 1.0
+          }
+        },
+        "Real12": {
+          "targets": {
+            "{people}/12": 1.0
+          }
+        },
+        "Real13": {
+          "targets": {
+            "{people}/13": 1.0
+          }
+        },
+        "Real14": {
+          "targets": {
+            "{people}/14": 1.0
+          }
+        },
+        "Real15": {
+          "targets": {
+            "{people}/15": 1.0
+          }
+        },
+        "Real16": {
+          "targets": {
+            "{people}/16": 1.0
+          }
+        },
+        "Real17": {
+          "targets": {
+            "{people}/17": 1.0
+          }
+        },
+        "Real18": {
+          "targets": {
+            "{people}/18": 1.0
+          }
+        },
+        "Real19": {
+          "targets": {
+            "{people}/19": 1.0
+          }
+        },
+        "Real20": {
+          "targets": {
+            "{people}/20": 1.0
+          }
+        },
+        "Real21": {
+          "targets": {
+            "{people}/21": 1.0
+          }
+        },
+        "Real22": {
+          "targets": {
+            "{people}/22": 1.0
+          }
+        },
+        "Real23": {
+          "targets": {
+            "{people}/23": 1.0
+          }
         }
       }
     },
@@ -10761,6 +10881,126 @@
         "RaceFrostFeet": {
           "targets": {
             "{races}/m_frost_feet": 1.0
+          }
+        },
+        "Real00": {
+          "targets": {
+            "{people}/00": 1.0
+          }
+        },
+        "Real01": {
+          "targets": {
+            "{people}/01": 1.0
+          }
+        },
+        "Real02": {
+          "targets": {
+            "{people}/02": 1.0
+          }
+        },
+        "Real03": {
+          "targets": {
+            "{people}/03": 1.0
+          }
+        },
+        "Real04": {
+          "targets": {
+            "{people}/04": 1.0
+          }
+        },
+        "Real05": {
+          "targets": {
+            "{people}/05": 1.0
+          }
+        },
+        "Real06": {
+          "targets": {
+            "{people}/06": 1.0
+          }
+        },
+        "Real07": {
+          "targets": {
+            "{people}/07": 1.0
+          }
+        },
+        "Real08": {
+          "targets": {
+            "{people}/08": 1.0
+          }
+        },
+        "Real09": {
+          "targets": {
+            "{people}/09": 1.0
+          }
+        },
+        "Real10": {
+          "targets": {
+            "{people}/10": 1.0
+          }
+        },
+        "Real11": {
+          "targets": {
+            "{people}/11": 1.0
+          }
+        },
+        "Real12": {
+          "targets": {
+            "{people}/12": 1.0
+          }
+        },
+        "Real13": {
+          "targets": {
+            "{people}/13": 1.0
+          }
+        },
+        "Real14": {
+          "targets": {
+            "{people}/14": 1.0
+          }
+        },
+        "Real15": {
+          "targets": {
+            "{people}/15": 1.0
+          }
+        },
+        "Real16": {
+          "targets": {
+            "{people}/16": 1.0
+          }
+        },
+        "Real17": {
+          "targets": {
+            "{people}/17": 1.0
+          }
+        },
+        "Real18": {
+          "targets": {
+            "{people}/18": 1.0
+          }
+        },
+        "Real19": {
+          "targets": {
+            "{people}/19": 1.0
+          }
+        },
+        "Real20": {
+          "targets": {
+            "{people}/20": 1.0
+          }
+        },
+        "Real21": {
+          "targets": {
+            "{people}/21": 1.0
+          }
+        },
+        "Real22": {
+          "targets": {
+            "{people}/22": 1.0
+          }
+        },
+        "Real23": {
+          "targets": {
+            "{people}/23": 1.0
           }
         }
       }

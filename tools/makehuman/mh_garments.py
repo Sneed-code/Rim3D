@@ -26,7 +26,8 @@ import mh_kin  # noqa: E402
 from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 
 # Creator morphs that do not change a garment's shape.
-SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital")
+# (Real00 on: the ways real faces differ. They stop above the neck and move the scalp under a hat by a millimetre at most.)
+SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital", "Real")
 # A race's ears and its bare hands and feet (off under gloves and shoes): only its head (collars) and body reach the clothes.
 SKIP_RACE = ("Ears", "Hands", "Feet")
 # Settings that only matter for the body's own export (and cost time).
