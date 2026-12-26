@@ -3,8 +3,8 @@
 sneed: "they dont sound great (gunpowder)", then of Astra's trial "sounds are great. get it to do all weapons".
 Built on `mks6fz-more`. No PR of its own: goes in with a pack. **Not compiled in Unreal yet, not heard in the game.**
 
-- **193 cues, 558 files** made by Astra (original audio): all 25 hand guns with their own shot, distant shot and reload
-  actions, turrets, mortar, rockets, bows, flamethrower, every explosion, fire.
+- **214 cues, 612 files** made by Astra (original audio): all 25 hand guns with their own shot, distant shot and reload
+  actions, turrets, mortar, rockets, bows, flamethrower, every explosion, fire, and the shield belts (pw44lf) and four spells (qnecy8), whose defs come with their branches.
 - **To the PC:** unpack project file `ro6qp7/Weapon_Sounds_2.tar.gz` into `Rim3D_Codex\_backlog\` (makes
   `Weapon_Sounds_2\` with `DONE.txt`), then art step `astra-gun-sounds`. Until then the older sounds play, as now.
 - `tools/astra_guns/install_sounds.py`: of two sets with the same cue the later one is installed. Older sets stay.

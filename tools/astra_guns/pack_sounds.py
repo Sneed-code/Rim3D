@@ -18,7 +18,7 @@ from scipy.io import wavfile
 ROOT = Path(__file__).resolve().parents[2]
 RATE = 48000
 PLAYS_AS = {"Shot_TechShotgun_Low": "AG_ShotTap_TechShotgun", "Flame_Burst": "Flame_Spray", "Flame_Start": "Scorcher_Ignite"}
-ON_THEIR_WAY = {"ShieldBelt_Hit", "ShieldBelt_Down", "ShieldBelt_Up", "ShieldBelt_Hum"}  # their defs come with branch pw44lf
+ON_THEIR_WAY = ("ShieldBelt_", "Spell_")  # cues whose defs come with other branches (pw44lf, qnecy8)
 LEFT_OUT = {"Flame_Spray"}  # the four-second loop; the game plays its one-shot cuts (Flame_Burst)
 SAME_AS = {"Shot_Pistol": "AG_Shot_Autopistol", "Shot_Rifle": "AG_Shot_AssaultRifle", "Shot_Shotgun": "AG_Shot_PumpShotgun",
            "Shot_Far_Pistol": "AG_ShotDistant_Autopistol", "Shot_Far_Rifle": "AG_ShotDistant_AssaultRifle",
@@ -49,7 +49,7 @@ def main() -> int:
                 continue
             name = PLAYS_AS.get(folder.name, folder.name)
             cue = f"AG_{name}" if f"AG_{name}" in known else name
-            if cue in known or cue in ON_THEIR_WAY:
+            if cue in known or cue.startswith(ON_THEIR_WAY):
                 chosen[cue] = wavs
             else:
                 unused.append(folder.name)
