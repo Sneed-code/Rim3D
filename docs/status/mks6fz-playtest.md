@@ -30,3 +30,6 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   (test in `BigAnimalTests`).
 - **`rgz5pd` in later packs:** the mugshot code left `ColonyHudSubsystem.cpp`; in `world` take this side of `HudLookSignature` (it is gone), the Roofs button clashed before too.
 - **Icons:** 186 Build menu and item pictures of `kkk71h` 89d8c79f4 (`build_*`, `item_*`, pictures only; the game finds them by name and ignores ones it has no use for). The rest of that branch needs the spells: later pack.
+
+**Added 12-26: jkn2ie 85000e488** (checks that fail by chance: falling things keep their speed on a slow PC, a frame uses up at most 0.1 s of any smoke's phase, workaround for the Nanite crash in `levels`). `docs/status/jkn2ie.md`. If a smoke with falling things turns out differently, suspect this first: `mechs gore breakage holes animals carry glasshouse`.
+- Merging forward: `SmokeTest.h` keeps `MaxPhaseStep = RimPhysics::MaxFrameSeconds`; `WreckSubsystem.cpp` keeps both includes.
