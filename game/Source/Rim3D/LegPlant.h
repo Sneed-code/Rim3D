@@ -4,6 +4,8 @@
 
 #include "ColonySim/LegGait.h"
 
+#include "HardBreak.h"
+
 class UPoseableMeshComponent;
 class USkeletalMesh;
 
@@ -37,13 +39,18 @@ struct FSimLegCarry
 	FVector2D FingerDeg = FVector2D::ZeroVector;
 	/** It goes over what stands in its way: feet find the tops of low things, not only the ground. */
 	bool bClimbs = false;
-	/** Flesh, not a machine: it dies by its own clip and lies there, no sparks and no wreck. */
+	/** Flesh, not a machine: it falls limp and lies there, no sparks and no wreck. */
 	bool bFlesh = false;
+	/** The same, but it breaks instead of bleeding (`carry.madeOf`; HardBreak.h). */
+	EHardStuff Stuff = EHardStuff::None;
 	/** Its skin's colour round a wound (the rig's `carry.flesh`: red, green, blue as shares, linear). */
 	FLinearColor Skin = FLinearColor(0.32f, 0.22f, 0.18f);
 	/** Nothing about it is heavy: seconds its clips fade into one another and degrees a second it turns (0: like any other). */
 	float BlendSeconds = 0.0f;
 	float TurnDeg = 0.0f;
+	/** Dead it falls limp (docs/design/monsters.md "Dying"): what kind of joint each bone is, for the rule for loose things. Part of the
+	 *  bone's name, then a word of LooseRules.json's `joints` ("helper": it never bends); the first that fits counts. */
+	TArray<TPair<FString, FString>> Limp;
 };
 
 /**
@@ -71,9 +78,10 @@ public:
 	/**
 	 * Moves `Posed`, which holds the clip's pose, and bends its legs. `Actor`: where the creature stands, upright. `Lean`:
 	 * how the body rocks and drives over its feet, on top. `Ground`: the height of the ground at a world place. `bHold`: a strike, the feet stay.
-	 * `bCareful`: up close, feet look for a hold and may slip.
+	 * `bCareful`: up close, feet look for a hold and may slip. `Stand`: where all of that is in the world, for one that stands
+	 * on a wall: `Actor` and `Ground` are then in a flat space of its own that this turns onto the wall.
 	 */
-	void Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful = true);
+	void Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful = true, const FTransform& Stand = FTransform::Identity);
 
 	/** The mean way from the body's middle to a foot, cm (LegGait::size). */
 	float GetSizeCm() const { return Gait.size(); }

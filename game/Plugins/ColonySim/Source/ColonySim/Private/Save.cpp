@@ -63,6 +63,8 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Haunts.h"
+#include "ColonySim/WallRun.h"
 #include "ColonySim/Airdrop.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/WorkFlights.h"
@@ -589,6 +591,8 @@ struct SaveEntity {
     std::optional<Grab> grab;               // section "thrown"
     std::optional<EggClock> eggClock;       // section "eggLaying" (egg-laying.md)
     std::optional<Flight> flight;           // section "flight" (flight.md)
+    std::optional<Lurker> lurker;           // section "lurkers" (haunts.md)
+    std::optional<WallRunner> wallRunner;   // section "wallRun" (wall-running.md)
     std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
     std::optional<CraftFare> fare;          // section "workFlights"
     std::optional<Stranded> stranded;       // section "workFlights"
@@ -6853,6 +6857,54 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("egg", c.egg);
         });
     });
+    ar.section("lurkers", 1, [&] {  // monsters lying in wait (docs/design/haunts.md)
+        saveParts(ar, "lurkers", e, &SaveEntity::lurker, [&](Lurker& l) {
+            ar.value("until", l.until);
+            ar.value("wakes", l.wakes);
+            ar.value("side", l.side);
+        });
+    });
+    ar.section("wallRun", 1, [&] {  // creatures on walls and roofs (docs/design/wall-running.md)
+        saveParts(ar, "wallRun", e, &SaveEntity::wallRunner, [&](WallRunner& r) {
+            const auto point = [&](WallPoint& p) {
+                ar.value("x", p.x);
+                ar.value("y", p.y);
+                ar.value("z", p.z);
+                ar.value("nx", p.nx);
+                ar.value("ny", p.ny);
+                ar.value("nz", p.nz);
+                ar.value("leap", p.leap);
+                ar.require(std::isfinite(p.x + p.y + p.z + p.nx + p.ny + p.nz), "the save file has a bad wall runner");
+            };
+            ar.value("move", r.move);
+            ar.value("step", r.step);
+            point(r.at);
+            ar.value("lift", r.lift);
+            ar.value("fx", r.fx);
+            ar.value("fy", r.fy);
+            ar.value("fz", r.fz);
+            ar.value("vx", r.vx);
+            ar.value("vy", r.vy);
+            ar.value("vz", r.vz);
+            ar.list("way", r.way, point);
+            ar.value("next", r.next);
+            point(r.from);
+            point(r.to);
+            ar.value("leapSteps", r.leapSteps);
+            ar.value("strikes", r.strikes);
+            ar.value("prey", r.prey);
+            ar.value("aimX", r.aimX);
+            ar.value("aimY", r.aimY);
+            ar.value("thinkAt", r.thinkAt);
+            ar.value("perchAt", r.perchAt);
+            ar.value("landedAt", r.landedAt);
+            ar.value("leaps", r.leaps);
+            ar.require(static_cast<int>(r.move) < kWallMoves && r.next >= 0 && static_cast<size_t>(r.next) <= r.way.size() && r.leapSteps >= 0 &&
+                           r.leapSteps < 1000 && (r.move != WallMove::Leap || static_cast<size_t>(r.next) < r.way.size()) &&
+                           std::isfinite(r.lift + r.fx + r.fy + r.fz + r.vx + r.vy + r.vz + r.aimX + r.aimY),
+                       "the save file has a bad wall runner");
+        });
+    });
     ar.section("flight", 3, [&] {  // creatures on their own wings (docs/design/flight.md)
         saveParts(ar, "flight", e, &SaveEntity::flight, [&](Flight& f) {
             ar.value("phase", f.phase);
@@ -8299,6 +8351,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Grab* grab = reg.try_get<Grab>(e)) {
         out.grab = *grab;
     }
+    if (const Lurker* lurker = reg.try_get<Lurker>(e)) {
+        out.lurker = *lurker;
+    }
+    if (const WallRunner* wallRunner = reg.try_get<WallRunner>(e)) {
+        out.wallRunner = *wallRunner;
+    }
     if (const Flight* flight = reg.try_get<Flight>(e)) {
         out.flight = *flight;
     }
@@ -9217,6 +9275,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.grab) {
         reg.emplace<Grab>(entity, *e.grab);
+    }
+    if (e.lurker) {
+        reg.emplace<Lurker>(entity, *e.lurker);
+    }
+    if (e.wallRunner) {
+        reg.emplace<WallRunner>(entity, *e.wallRunner);
     }
     if (e.flight) {
         reg.emplace<Flight>(entity, *e.flight);

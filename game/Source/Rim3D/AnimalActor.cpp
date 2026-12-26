@@ -22,6 +22,7 @@
 #include "ReferenceSkeleton.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Components/PointLightComponent.h"
 #include "Materials/MaterialInterface.h"
 
 #include "AnimalSubsystem.h"
@@ -36,6 +37,7 @@
 #include "GoreGibActor.h"
 #include "GoreCutShapes.h"
 #include "GoreStump.h"
+#include "HardBreak.h"
 #include "ProceduralMeshComponent.h"
 #include "SimSubsystem.h"
 #include "ColonySim/Map.h"
@@ -449,7 +451,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	const float Vx = Before ? FMath::Lerp(Before->vx, Now.vx, Alpha) : Now.vx;
 	const float Vy = Before ? FMath::Lerp(Before->vy, Now.vy, Alpha) : Now.vy;
 	const FVector Velocity(Vx * colony::kStepsPerRealSecondAt1x * 100.0f, Vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
-	const float Moving = Velocity.Size2D();
+	float Moving = Velocity.Size2D();
 
 	if (Now.mountedBy != colony::kNoEntity && !Now.dead && !Now.downed)
 	{
@@ -528,6 +530,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		TintCoat(Now.animalLook);
 	}
+	if (!Model.LampBone.IsNone())
+	{
+		DrawLamp(Now, DeltaTime * static_cast<float>(FMath::Max(Bridge.GetSpeed(), 0)));
+	}
 	// The remnant seraph's magnetic field while the sim says it is up (docs/design/monsters.md "Seraph"): a shimmering
 	// bubble round its middle (the Codex field effect; nothing without its art).
 	if (Now.magField && Bridge.GetDefs() && Now.def.valid())
@@ -572,7 +578,16 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 			JoltAngle = JoltSpeed = FVector2D::ZeroVector;
 		}
 	}
-	SetActorLocationAndRotation(Location, FRotator(JoltAngle.X, Yaw, JoltAngle.Y));
+	if (PlaceOnWall(Now, Before, Location, Alpha, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	{
+		SetActorLocationAndRotation(Location, WallPlace.GetRotation());
+		Yaw = static_cast<float>(WallPlace.Rotator().Yaw);
+		Moving = WallSpeedCm;
+	}
+	else
+	{
+		SetActorLocationAndRotation(Location, FRotator(JoltAngle.X, Yaw, JoltAngle.Y));
+	}
 
 	// A war machine (no life stage) is drawn full size.
 	if (Now.lifeStage < 0)
@@ -608,48 +623,62 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	if (Posed && RigState.IsReady())
 	{
 		Posed->SetRelativeTransform(Body->GetRelativeTransform());
-		if (!Body->bNoSkeletonUpdate)
+		if (!Now.dead)
 		{
-			// Last frame's clip pose, then the path, the turret and the gun on top of it.
-			// Its last pose, before this frame's clip goes on, is where a new clip fades in from.
-			const int32 Bones = Posed->GetNumBones();
-			const float BlendSeconds = Model.Rig.LegCarry.BlendSeconds > 0.0f ? Model.Rig.LegCarry.BlendSeconds : MachinePoseBlendSeconds;
-			if (bPoseChanged && !bTeleported)
+			bFallen = false;
+			DeadFrames = 0;
+			GoingCm = Velocity;
+		}
+		else if (DeadFrames++ == 0)
+		{
+			bFoundDead = bTeleported;
+		}
+		if (bFallen || !Body->bNoSkeletonUpdate)
+		{
+			// (A dead monster lies in the pose it fell in.)
+			if (!bFallen)
 			{
-				BlendFrom.SetNum(Bones);
-				for (int32 B = 0; B < Bones; ++B)
+				// Last frame's clip pose, then the path, the turret and the gun on top of it.
+				// Its last pose, before this frame's clip goes on, is where a new clip fades in from.
+				const int32 Bones = Posed->GetNumBones();
+				const float BlendSeconds = Model.Rig.LegCarry.BlendSeconds > 0.0f ? Model.Rig.LegCarry.BlendSeconds : MachinePoseBlendSeconds;
+				if (bPoseChanged && !bTeleported)
 				{
-					BlendFrom[B] = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
+					BlendFrom.SetNum(Bones);
+					for (int32 B = 0; B < Bones; ++B)
+					{
+						BlendFrom[B] = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
+					}
+					BlendLeft = BlendSeconds;
 				}
-				BlendLeft = BlendSeconds;
+				bPoseChanged = false;
+				Posed->CopyPoseFromSkeletalComponent(Body);
+				if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
+				{
+					BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+					const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - FMath::Min(1.0f, BlendLeft / BlendSeconds), 2.0f);
+					TArray<FTransform> Wanted;
+					Wanted.SetNum(Bones);
+					for (int32 B = 0; B < Bones; ++B)
+					{
+						const FTransform Clip = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
+						FTransform Mixed;
+						Mixed.Blend(Clip, BlendFrom[B], A);
+						Wanted[B] = Mixed;
+					}
+					for (int32 B = 0; B < Bones; ++B)
+					{
+						Posed->SetBoneTransformByName(Posed->GetBoneName(B), Wanted[B], EBoneSpaces::ComponentSpace);
+					}
+				}
+				FVector AimAt = FVector::ZeroVector;
+				const bool bAim = Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, AimAt);
+				// Aim at the chest of whatever it fights, not its feet.
+				AimAt.Z += 100.0;
+				RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
 			}
-			bPoseChanged = false;
-			Posed->CopyPoseFromSkeletalComponent(Body);
-			if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
-			{
-				BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
-				const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - FMath::Min(1.0f, BlendLeft / BlendSeconds), 2.0f);
-				TArray<FTransform> Wanted;
-				Wanted.SetNum(Bones);
-				for (int32 B = 0; B < Bones; ++B)
-				{
-					const FTransform Clip = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
-					FTransform Mixed;
-					Mixed.Blend(Clip, BlendFrom[B], A);
-					Wanted[B] = Mixed;
-				}
-				for (int32 B = 0; B < Bones; ++B)
-				{
-					Posed->SetBoneTransformByName(Posed->GetBoneName(B), Wanted[B], EBoneSpaces::ComponentSpace);
-				}
-			}
-			FVector AimAt = FVector::ZeroVector;
-			const bool bAim = Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, AimAt);
-			// Aim at the chest of whatever it fights, not its feet.
-			AimAt.Z += 100.0;
-			RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
 			// Feet on the ground, whatever it is like: up close only, on its own feet, not while it digs, flies or lies down.
-			if ((!bFeetTried || Feet.IsReady()) && HoverCm <= 0.0f && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
+			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && HoverCm <= 0.0f && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
 			{
 				if (!bFeetTried)
 				{
@@ -671,6 +700,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 						// A foot's own bit of ground: the sim's height field a little to the side of where the creature is.
 						const float SimX = Now.x + static_cast<float>((X - Location.X) / 100.0);
 						const float SimY = Now.y + static_cast<float>((Y - Location.Y) / 100.0);
+						if (bOnWall)
+						{
+							return 0.0;  // what it runs on is flat in its own space
+						}
 						double Top = Bridge.SimToWorld(SimX, SimY, Now.level).Z;
 						const colony::Sim* Sim = Model.Rig.LegCarry.bClimbs ? Bridge.GetSim() : nullptr;
 						const colony::CellPos Cell{FMath::FloorToInt32(SimX), FMath::FloorToInt32(SimY), Now.level};
@@ -700,8 +733,9 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 						const colony::StrikeBody Drive = colony::strikeBody(Blow->GetCurrentTime(), StrikeAtClip, SizeCm, Room, Kg);
 						Lean = FTransform(FRotator(Drive.pitchDeg, 0.0, 0.0), FVector(Drive.ahead, 0.0, Drive.up)) * Lean;
 					}
-					Feet.Apply(*Posed, FTransform(FRotator(0.0, Yaw, 0.0), Location), Lean, Ground, bStrike,
-						bTeleported || !bFeetPlaced, DeltaTime * static_cast<float>(Speed), Detail == ESimAnimalDetail::Near);
+					const FTransform Stands = bOnWall ? WallFlat : FTransform(FRotator(0.0, Yaw, 0.0), Location);
+					Feet.Apply(*Posed, Stands, Lean, Ground, bStrike, bTeleported || !bFeetPlaced, DeltaTime * static_cast<float>(Speed),
+						Detail == ESimAnimalDetail::Near && !bOnWall, bOnWall ? WallFlat.Inverse() * WallPlace : FTransform::Identity);
 					bFeetPlaced = true;
 				}
 			}
@@ -712,9 +746,19 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 			// Parts lost to damage (sneed 2026-11-30), each in a burst of sparks and smoke as it goes.
 			TArray<FVector> Lost;
 			TArray<FName> LostBones;
-			if (Model.Rig.LegCarry.bFlesh && Now.dead)
+			if (Model.Rig.LegCarry.Stuff != EHardStuff::None)
+			{
+				BreakHard(Now, bTeleported, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
+			}
+			else if (Model.Rig.LegCarry.bFlesh && Now.dead)
 			{
 				TearFlesh(Now, bTeleported);
+			}
+			if (Now.dead)
+			{
+				FVector Foe;
+				const bool bFoe = Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, Foe);
+				FallDead(Now, bFoe ? (Location - Foe).GetSafeNormal2D() : -GetActorForwardVector().GetSafeNormal2D());
 			}
 			RigState.ApplyShed(*Posed, Now.wholeHealth, Lost, &LostBones);
 			RigState.ApplySever(*Posed, Now.severed, Lost, &LostBones);  // a blade arm or a leg the sim says was shot off
@@ -998,6 +1042,26 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		SetPose(ESimAnimalPose::Sleep, 1.0f);
 	}
+	else if (Now.lurks)
+	{
+		// In wait (docs/design/haunts.md "Lying in wait"): the first picture of its idling, and not a breath.
+		SetPose(ESimAnimalPose::Idle, 0.0f);
+		if (UAnimSingleNodeInstance* Still = Body->GetSingleNodeInstance())
+		{
+			Still->SetPosition(0.0f, false);
+		}
+	}
+	else if (bWallLeap && ExtraClip(TEXT("Leap")))
+	{
+		// In the air from one place to the next: the leap's clip lasts as long as the sim's leap does.
+		BodyRole = FName(TEXT("Leap"));
+		SetPose(ESimAnimalPose::Gallop, 0.0f);
+		if (UAnimSingleNodeInstance* Flies = Body->GetSingleNodeInstance())
+		{
+			const float Share = FMath::Clamp((static_cast<float>(Now.wall.step) + Bridge.GetBlendAlpha()) / static_cast<float>(FMath::Max(Now.wall.steps, 1)), 0.0f, 0.999f);
+			Flies->SetPosition(Share * ExtraClip(TEXT("Leap"))->GetPlayLength(), false);
+		}
+	}
 	else if (Moving > GallopFrom())
 	{
 		BodyRole = CarryRole(Now, TEXT("Run_Carry"));
@@ -1261,7 +1325,7 @@ void ASimAnimalActor::DrawGrab(const USimSubsystem& Bridge, const colony::ThingV
 	}
 	FTransform Mouth;
 	FVector2D Lips;
-	if (FMath::Abs(Open) > 0.05f && GetMouth(Mouth, Lips))
+	if (FMath::Abs(Open) > 0.05f && Model.MouthJaw != Model.MouthHead && GetMouth(Mouth, Lips))  // (one bone: arms or a cage, which their clip shuts)
 	{
 		// Turned about the hinge: about the way to its right, its front goes down, away from the snout.
 		const FTransform Jaw = Eased->GetBoneTransformByName(Model.MouthJaw, EBoneSpaces::WorldSpace);
@@ -1589,6 +1653,241 @@ FString ASimAnimalActor::GetWreckDebug() const
 		}
 	}
 	return Out;
+}
+
+bool ASimAnimalActor::PlaceOnWall(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported)
+{
+	// How fast it lays itself round an edge, and how nearly upright it is again before its own feet have it (radians).
+	constexpr float WallTurnRate = 20.0f;
+	constexpr double WallUprightFrom = 0.06;
+	const bool bRuns = Now.wall.move != 0 && !Now.dead && !Now.downed;
+	if (!bRuns && !bOnWall)
+	{
+		return false;
+	}
+	const auto Turned = [](const colony::ThingView& View)
+	{
+		return FRotationMatrix::MakeFromZX(FVector(View.wall.upX, View.wall.upY, View.wall.upZ), FVector(View.wall.aheadX, View.wall.aheadY, View.wall.aheadZ)).ToQuat();
+	};
+	const FQuat Upright = FRotator(0.0, Yaw, 0.0).Quaternion();
+	FQuat Want = Upright;
+	if (bRuns)
+	{
+		Want = Turned(Now);
+		if (Before && Before->wall.move != 0)
+		{
+			Want = FQuat::Slerp(Turned(*Before), Want, static_cast<double>(Alpha));
+		}
+	}
+	const bool bFresh = !bOnWall || bTeleported;
+	const FTransform Was = WallPlace;
+	const FQuat From = bFresh ? (bTeleported ? Want : Upright) : Was.GetRotation();
+	const FQuat Is = FQuat::Slerp(From, Want, static_cast<double>(1.0f - FMath::Exp(-WallTurnRate * GameDelta))).GetNormalized();
+	if (!bRuns && (Now.dead || Is.AngularDistance(Upright) < WallUprightFrom))
+	{
+		bOnWall = bWallLeap = false;
+		bFeetPlaced = false;  // back on its own feet, on the ground there
+		return false;
+	}
+	WallPlace = FTransform(Is, Location);
+	if (bFresh)
+	{
+		WallFlat = FTransform::Identity;
+		bFeetPlaced = false;
+	}
+	else
+	{
+		// As far on in its own flat space as it went, and turned as much about its own up.
+		const FVector Went = Was.InverseTransformPosition(Location);
+		FQuat Swing;
+		FQuat Twist;
+		(Was.GetRotation().Inverse() * Is).ToSwingTwist(FVector::UpVector, Swing, Twist);
+		WallFlat = FTransform(WallFlat.GetRotation() * Twist, WallFlat.TransformPosition(FVector(Went.X, Went.Y, 0.0)));
+	}
+	const bool bLeaps = bRuns && Now.wall.move == 2;
+	if (bLeaps != bWallLeap)
+	{
+		bFeetPlaced = false;  // it pushes off, or it is down: its feet begin anew where they are
+	}
+	bWallLeap = bLeaps;
+	bOnWall = true;
+	WallSpeedCm = FVector(Now.wall.vx, Now.wall.vy, Now.wall.vz).Size() * 100.0;
+	return true;
+}
+
+bool ASimAnimalActor::BreakHardBone(FName Bone, const FVector& Velocity, int32 Bits)
+{
+	const int32 Index = Posed->GetBoneIndex(Bone);
+	FVector At;
+	if (Index == INDEX_NONE || Wreck.IsBoneGone(Index) || !Wreck.BreakOffBone(*GetWorld(), *Posed, Bone, Velocity, At))
+	{
+		return false;
+	}
+	if (Bits > 0)
+	{
+		HardBreak::Burst(*GetWorld(), Model.Rig.LegCarry.Stuff, At, Velocity.GetSafeNormal(), Bits, static_cast<float>(Posed->Bounds.SphereRadius / 60.0));
+	}
+	return true;
+}
+
+void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, float GameDelta)
+{
+	if (!Now.dead)
+	{
+		HardAge = -1.0f;
+		return;
+	}
+	const EHardStuff Stuff = Model.Rig.LegCarry.Stuff;
+	if (HardAge < 0.0f)
+	{
+		HardAge = 0.0f;
+		HardStage = bTeleported ? 3 : 0;  // found dead (a load): it lies as it came down
+	}
+	HardAge += GameDelta;
+	if (HardStage < 3 && (Wreck.IsReady() || Wreck.Init(*Posed)))
+	{
+		const FVector Middle = Posed->Bounds.Origin;
+		const auto Away = [&](FName Bone, float Least, float Most)
+		{
+			const FVector Out = (Posed->GetBoneLocationByName(Bone, EBoneSpaces::WorldSpace) - Middle).GetSafeNormal();
+			return Out * FMath::FRandRange(Least, Most) + FMath::VRand() * 0.3f * Most;
+		};
+		// Every piece of it left, the outermost first, each on its own: how fast each goes, and how many bits with it.
+		const auto All = [&](TFunctionRef<bool(const FString&)> Which, float Least, float Most, float Up, int32 Bits)
+		{
+			for (int32 B = Posed->GetNumBones() - 1; B >= 0; --B)
+			{
+				const FName Bone = Posed->GetBoneName(B);
+				if (Which(Bone.ToString()))
+				{
+					BreakHardBone(Bone, Away(Bone, Least, Most) + FVector(0.0, 0.0, FMath::FRandRange(0.3f, 1.0f) * Up), Bits);
+				}
+			}
+		};
+		// It is down once its crown is halfway to the ground (or hangs on something, and that takes long).
+		const bool bCrownDown = HardAge > 3.0f || (HardAge > 0.3f && Posed->GetBoneIndex(TEXT("Crown")) != INDEX_NONE &&
+			Posed->GetBoneLocationByName(TEXT("Crown"), EBoneSpaces::WorldSpace).Z - GetActorLocation().Z < 0.45 * CrownStoodCm);
+		// Fingers stay on their hands.
+		const auto Whole = [](const FString& Bone) { return !Bone.Contains(TEXT("_F")) || Bone.EndsWith(TEXT("_Fore")); };
+		if (HardStage == 0)
+		{
+			// The part the killing blow went into (Health.h's bits) goes at once.
+			HardStage = 1;
+			for (const FSimMachineRig::FSever& One : Model.Rig.Sever)
+			{
+				for (const FName& Bone : One.Bones)
+				{
+					if ((Now.severed & One.Bit) != 0)
+					{
+						BreakHardBone(Bone, Away(Bone, 200.0f, 420.0f) + FVector(0.0, 0.0, 180.0), 16);
+					}
+				}
+			}
+			if ((Now.severed & (colony::kSeveredTorn | colony::kSeveredTrunk)) != 0)
+			{
+				HardBreak::Burst(*GetWorld(), Stuff, Middle, FVector::UpVector, 24, static_cast<float>(Posed->Bounds.SphereRadius / 60.0));
+			}
+			if (Stuff == EHardStuff::China || (Now.severed & colony::kSeveredTrunk) != 0)
+			{
+				// Nothing ever held it together but habit: all of it, now.
+				All(Whole, 120.0f, 380.0f, 260.0f, 2);
+				HardStage = 3;
+			}
+		}
+		else if (HardStage == 1 && Stuff == EHardStuff::Wood && (bFallen ? bCrownDown : HardAge >= 1.15f))
+		{
+			// It strikes the ground: the crown breaks up, the arms snap, and every leaf that was loose comes down.
+			HardStage = 3;
+			All([](const FString& Bone) { return Bone.StartsWith(TEXT("Bough")) && FMath::FRand() < 0.55f; }, 90.0f, 260.0f, 160.0f, 5);
+			All([](const FString& Bone) { return Bone.StartsWith(TEXT("Arm")) && Bone.EndsWith(TEXT("_3")); }, 80.0f, 200.0f, 120.0f, 10);
+			HardBreak::Spill(*GetWorld(), Stuff, Posed->GetBoneLocationByName(FName(TEXT("Crown")), EBoneSpaces::WorldSpace), 45);
+		}
+	}
+	// The clip's pose came back whole: what has gone is gone.
+	if (Wreck.IsReady())
+	{
+		for (int32 B = 0; B < Posed->GetNumBones(); ++B)
+		{
+			if (Wreck.IsBoneGone(B))
+			{
+				Posed->SetBoneScaleByName(Posed->GetBoneName(B), FVector(0.001), EBoneSpaces::ComponentSpace);
+			}
+		}
+	}
+}
+
+bool ASimAnimalActor::GoLimp(const colony::ThingView& Now, const FVector& Velocity)
+{
+	ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
+	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (!Loose || !Sim || !Posed || Posed->bHiddenInGame || !Now.def.valid() || Now.carriedBy != colony::kNoEntity || (!Wreck.IsReady() && !Wreck.Init(*Posed)))
+	{
+		return false;
+	}
+	if (Loose->HoldsPosed(Posed))
+	{
+		return true;
+	}
+	TArray<TArray<FVector>> Skin;
+	Wreck.SkinByBone(300, Skin);
+	TArray<FString> Joints;
+	for (int32 B = 0; B < Posed->GetNumBones(); ++B)
+	{
+		const FString Bone = Posed->GetBoneName(B).ToString();
+		const TPair<FString, FString>* Known = Model.Rig.LegCarry.Limp.FindByPredicate([&Bone](const TPair<FString, FString>& One) { return Bone.Contains(One.Key, ESearchCase::CaseSensitive); });
+		Joints.Add(Known ? Known->Value : Bone);
+	}
+	const colony::loose::Kind Kind = Model.Rig.LegCarry.Stuff == EHardStuff::Wood ? colony::loose::Kind::Wood : colony::loose::Kind::Flesh;
+	LimpId = Loose->TakePosed(Posed, Skin, Joints, Kind, colony::bodyMassKg(Sim->defs().get(Now.def)), FVector2D(Now.x, Now.y), Velocity);
+	if (LimpId == 0)
+	{
+		return false;
+	}
+	LimpGone = Wreck.CountGone();
+	// It lies wider than it stood: drawn as long as any of it is in sight.
+	Posed->SetBoundsScale(2.0f);
+	return true;
+}
+
+void ASimAnimalActor::FallDead(const colony::ThingView& Now, const FVector& Away)
+{
+	ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
+	if (!Loose || !Model.Rig.LegCarry.bFlesh || Model.Rig.LegCarry.Stuff == EHardStuff::China)
+	{
+		return;
+	}
+	if (bFallen)
+	{
+		// More of it has come off since: what is left lies on what is left.
+		if (Wreck.CountGone() != LimpGone)
+		{
+			const FVector Going = Loose->GetVelocity(LimpId);
+			Loose->Release(LimpId);
+			GoLimp(Now, Going);
+			LimpGone = Wreck.CountGone();
+		}
+		return;
+	}
+	// Found dead (a load, or it died far off): from how its clip ends, once that is what is drawn; else at once, from the pose it had.
+	const bool bLate = bFoundDead || DeadFrames > 30;
+	if (bLate && (DeadFrames < 4 || BlendLeft > 0.0f))
+	{
+		return;
+	}
+	const float TallCm = static_cast<float>(Posed->Bounds.BoxExtent.Z) * 2.0f;
+	const FVector Top = Posed->Bounds.Origin + FVector(0.0, 0.0, 0.35 * TallCm);
+	if (!GoLimp(Now, bLate ? FVector::ZeroVector : GoingCm.GetClampedToMaxSize(800.0)))
+	{
+		return;  // there was no room for it in this frame: its clip goes on, and it is asked again
+	}
+	bFallen = true;
+	CrownStoodCm = Posed->GetBoneIndex(TEXT("Crown")) != INDEX_NONE ? static_cast<float>(Posed->GetBoneLocationByName(TEXT("Crown"), EBoneSpaces::WorldSpace).Z - GetActorLocation().Z) : 0.0f;
+	if (!bLate && GoingCm.Size2D() < 150.0)
+	{
+		// It stood: it goes over away from whoever it faced, not straight down on its own feet.
+		Loose->Knock(LimpId, Away * 60.0, Top);
+	}
 }
 
 void ASimAnimalActor::TearFlesh(const colony::ThingView& Now, bool bTeleported)
@@ -2027,6 +2326,54 @@ void ASimAnimalActor::TintChitin(const USimSubsystem& Bridge, const colony::Thin
 			const float Strongest = FMath::Max3(ChitinColour.R, ChitinColour.G, FMath::Max(ChitinColour.B, 0.01f));
 			const FLinearColor Lean = FMath::Lerp(FLinearColor::White, FLinearColor(ChitinColour.R / Strongest, ChitinColour.G / Strongest, ChitinColour.B / Strongest), 0.35f);
 			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), bOwnShell ? Lean : ChitinColour);
+		}
+	}
+}
+
+void ASimAnimalActor::DrawLamp(const colony::ThingView& Now, float GameDelta)
+{
+	if (!Body || !Body->GetSkeletalMeshAsset() || Body->GetBoneIndex(Model.LampBone) == INDEX_NONE)
+	{
+		return;
+	}
+	if (!Lamp)
+	{
+		Lamp = NewObject<UPointLightComponent>(this, TEXT("Lamp"));
+		Lamp->SetupAttachment(Body, Model.LampBone);
+		Lamp->SetMobility(EComponentMobility::Movable);
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetLightColor(Model.LampColour);
+		Lamp->SetAttenuationRadius(Model.LampReachM * 100.0f);
+		Lamp->SetSourceRadius(6.0f);
+		Lamp->SetCastShadows(false);  // it hangs inside its own skin, which would shut it in
+		Lamp->RegisterComponent();
+		for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+		{
+			LampSkins.Add(Body->CreateDynamicMaterialInstance(Slot));
+		}
+	}
+	const bool bOut = Now.dead || Now.downed || Now.grabStep > 0 || Now.pouncing || Now.meleePhase != colony::MeleePhase::Ready;
+	// Out between one frame and the next, as a lamp goes; back slowly, once it has been still a moment.
+	LampRest = bOut ? 0.8f : FMath::Max(0.0f, LampRest - GameDelta);
+	LampLevel = bOut ? FMath::Max(0.0f, LampLevel - GameDelta * 14.0f) : LampRest > 0.0f ? LampLevel : FMath::Min(1.0f, LampLevel + GameDelta * 0.7f);
+	LampClock += GameDelta;
+	const float Flicker = 0.90f + 0.07f * FMath::PerlinNoise1D(LampClock * 2.3f) + 0.05f * FMath::PerlinNoise1D(LampClock * 9.0f + 50.0f);
+	// Its mouth is round the lamp: opened wide, the light at full strength would drown what is to be seen in there.
+	const bool bGapes = Pose == ESimAnimalPose::Roar;
+	LampGape = FMath::FInterpTo(LampGape, bGapes ? 1.0f : 0.0f, GameDelta, 7.0f);
+	const float Shine = LampLevel * LampLevel * Flicker * FMath::Lerp(1.0f, 0.12f, LampGape);
+	if (FMath::Abs(Shine - LampShown) < 0.002f)
+	{
+		return;
+	}
+	LampShown = Shine;
+	Lamp->SetIntensity(Model.LampCandela * Shine);
+	Lamp->SetVisibility(Shine > 0.002f);
+	for (const TObjectPtr<UMaterialInstanceDynamic>& Skin : LampSkins)
+	{
+		if (Skin)
+		{
+			Skin->SetVectorParameterValue(TEXT("EmissiveFactor"), FLinearColor(Shine, Shine, Shine, 1.0f));
 		}
 	}
 }

@@ -10,7 +10,8 @@
 //   shot <t> ax ay az  bx by bz <damage>
 //   blast <t> x y z <metres>
 //   push <t0> <t1> x y z  vx vy vz <facing> <half> <wide> <high> <kg> <newtons>     a moving foot, wheel or bumper
-//   bones <name> <count>                a skeleton instead of a shape: for each bone "name parent x y z points" and its skin
+//   bones <name> <count> [most]         a skeleton instead of a shape, of no more parts than `most`: for each bone "name parent x y z points" and its skin
+//   posed <name>                        how that skeleton stands when it is put: for each bone "x y z  qx qy qz qw", what moves its skin there
 //   slack <shape> <count>               what hangs limp on it: lines "name bone x y z  mx my mz points" (the shape's name, the bone's number, its tip, where that goes), then its points the same way
 //   car <kg> <half> <wide> <under> <high> <wheel radius> <wheel half width> <wheels> then "x y" for each
 //   drive <t0> <t1> <x> <y> <speed>     where the take's car is, along +x
@@ -154,6 +155,7 @@ int main(int argc, char** argv) {
     std::ofstream out(argv[3]);
     std::map<std::string, std::shared_ptr<const Shape>> shapes;
     std::map<std::string, Limbs> skeletons;
+    std::map<std::string, std::vector<Pose>> stands;
     std::map<std::string, std::vector<ShapeMove>> slack;
     std::unique_ptr<LooseWorld> world;
     Take take;
@@ -181,7 +183,9 @@ int main(int argc, char** argv) {
         } else if (word == "bones") {
             std::string name;
             size_t count = 0;
+            int most = 18;
             s >> name >> count;
+            if (!(s >> most)) most = 18;
             std::vector<Bone> bones(count);
             for (Bone& b : bones) {
                 size_t points = 0;
@@ -190,7 +194,7 @@ int main(int argc, char** argv) {
                 for (V3& v : b.skin) in >> v.x >> v.y >> v.z;
             }
             std::getline(in, line);
-            const Limbs limbs = readLimbs(bones, rules);
+            const Limbs limbs = readLimbs(bones, rules, most);
             std::printf("%s partOf", name.c_str());
             for (const int part : limbs.partOf) std::printf(" %d", part);
             std::printf("\n");
@@ -201,6 +205,18 @@ int main(int argc, char** argv) {
                 std::printf("  part %zu on %d: axis %.2f %.2f %.2f, %.0f to %.0f degrees, leans %.0f:%s\n", i, j.parent, static_cast<double>(j.axis.x), static_cast<double>(j.axis.y), static_cast<double>(j.axis.z), static_cast<double>(j.low * 57.3f), static_cast<double>(j.high * 57.3f), static_cast<double>(j.swing * 57.3f), of.c_str());
             }
             skeletons[name] = limbs;
+            stands.erase(name);
+        } else if (word == "posed") {
+            std::string name;
+            s >> name;
+            const Limbs& limbs = skeletons[name];
+            std::vector<Pose> bones(limbs.partOf.size());
+            for (Pose& p : bones) in >> p.at.x >> p.at.y >> p.at.z >> p.turned.x >> p.turned.y >> p.turned.z >> p.turned.w;
+            std::getline(in, line);
+            // Each part as its first bone.
+            std::vector<Pose>& parts = stands[name];
+            parts.resize(limbs.parts.size());
+            for (size_t b = bones.size(); b-- > 0;) parts[static_cast<size_t>(limbs.partOf[b])] = bones[b];
         } else if (word == "slack") {
             std::string name;
             size_t count = 0;
@@ -240,7 +256,7 @@ int main(int argc, char** argv) {
             };
             if (skeletons.count(shape) != 0) {
                 take.names.push_back(name);
-                take.ids.push_back(world->addJointed(skeletons[shape].parts, lump));
+                take.ids.push_back(world->addJointed(skeletons[shape].parts, lump, stands.count(shape) != 0 ? &stands[shape] : nullptr));
                 hang(take.ids.back());
                 continue;
             }

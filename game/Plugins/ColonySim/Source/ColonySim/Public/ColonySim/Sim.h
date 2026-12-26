@@ -119,6 +119,7 @@ class RaidSystem;
 class SquadSystem;
 class CommanderSystem;
 class FieldCare;
+class HauntSystem;
 class MonsterSystem;
 class LairSystem;
 class MoundSystem;
@@ -158,6 +159,7 @@ class Economy;
 class ConvoySystem;
 struct ConvoyView;
 class FlightSystem;
+class WallRunSystem;
 class AirdropSystem;
 class GlideSystem;
 class GlideWay;
@@ -775,6 +777,7 @@ public:
 
     // Brood mounds and Remnant clusters (docs/design/monsters.md).
     MonsterSystem& monsters() { return *monsters_; }
+    HauntSystem& haunts() { return *haunts_; }
     MoundSystem& mounds() { return *mounds_; }
     LairSystem& lair() { return *lair_; }
     const LairSystem& lair() const { return *lair_; }
@@ -868,6 +871,8 @@ public:
     const CallerSystem& caller() const { return *caller_; }
     FlightSystem& flight() { return *flight_; }
     const FlightSystem& flight() const { return *flight_; }
+    WallRunSystem& walls() { return *walls_; }  // docs/design/wall-running.md
+    const WallRunSystem& walls() const { return *walls_; }
     GlideSystem& glide() { return *glide_; }
     const GlideSystem& glide() const { return *glide_; }
     AirdropSystem& airdrop() { return *airdrop_; }
@@ -1300,6 +1305,7 @@ private:
     void setUpRiding();
     void setUpFlight();  // SimWings.cpp
     void showFlight(Entity entity, ThingView& view) const;
+    void showWallRun(Entity entity, ThingView& view) const;
     void showNests(Snapshot& out) const;
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
@@ -1505,6 +1511,7 @@ private:
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
+    std::unique_ptr<HauntSystem> haunts_;
     std::unique_ptr<MoundSystem> mounds_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<Economy> economy_;           // null on other maps and without a world
@@ -1524,6 +1531,7 @@ private:
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<WallRunSystem> walls_;       // after thrown_ and parkour_ (wall-running.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;
     std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)

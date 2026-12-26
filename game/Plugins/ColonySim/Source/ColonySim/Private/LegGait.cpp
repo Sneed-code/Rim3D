@@ -39,7 +39,8 @@ bool setLegRule(LegGaitRules& rules, std::string_view name, float value) {
         {"footShare", &LegGaitRules::footShare}, {"armShare", &LegGaitRules::armShare},
         {"girthShare", &LegGaitRules::girthShare}, {"reachFast", &LegGaitRules::reachFast},
         {"paceFast", &LegGaitRules::paceFast}, {"crouchShare", &LegGaitRules::crouchShare},
-        {"overlapFrom", &LegGaitRules::overlapFrom}, {"footTiltDeg", &LegGaitRules::footTiltDeg},
+        {"overlapFrom", &LegGaitRules::overlapFrom}, {"footTiltDeg", &LegGaitRules::footTiltDeg}, {"roomShare", &LegGaitRules::roomShare},
+        {"stretchMost", &LegGaitRules::stretchMost},
         {"lookAhead", &LegGaitRules::lookAhead}, {"clearMost", &LegGaitRules::clearMost},
         {"surgeRate", &LegGaitRules::surgeRate}, {"surgeDamp", &LegGaitRules::surgeDamp},
         {"surgePitchDeg", &LegGaitRules::surgePitchDeg}, {"leanDeg", &LegGaitRules::leanDeg},
@@ -186,6 +187,30 @@ LegVec LegGait::findRoom(LegVec at, const LegFrame& now, const Ground& ground) c
     return best - now.up * legDot(best, now.up);
 }
 
+// Legs of one side never land across one another: `to`, held back behind where the next foot forward stands or is to land, and
+// before the next one back. Setting off, stopping and turning would tangle a body with many legs close together.
+LegVec LegGait::keepRoom(size_t leg, LegVec to, const LegFrame& now) const {
+    if (rules_.roomShare <= 0.0f) {
+        return to;
+    }
+    const float room = size_ * rules_.roomShare;
+    const LegChain& own = legs_[leg];
+    for (const int side : {1, -1}) {  // the one in front has the last word
+        for (size_t i = 0; i < legs_.size(); ++i) {
+            const LegChain& other = legs_[i];
+            if (other.leftSide != own.leftSide || other.pair != own.pair + side) {
+                continue;
+            }
+            const LegFoot& f = feet_[i];
+            const float gap = legDot(to - (f.swing >= 0.0f ? f.to : f.at), now.forward) * static_cast<float>(side);
+            if (gap < room) {
+                to = to + now.forward * ((room - gap) * static_cast<float>(side));
+            }
+        }
+    }
+    return to;
+}
+
 // How far what stands between a foot's two places is over the straight way from one to the other.
 float LegGait::stepCrest(const LegFoot& f, const LegFrame& now, const Ground& ground) const {
     float crest = 0.0f;
@@ -267,7 +292,7 @@ void LegGait::step(float seconds, const LegFrame& body, const Ground& ground, bo
                 f.hold = careful_ ? findRoom(homes[i], now, ground) : LegVec{};
             }
             if (f.swing >= 0.0f) {
-                homes[i] = homes[i] + f.hold;
+                homes[i] = keepRoom(i, homes[i] + f.hold, now);
             } else if (legDot(f.slide, f.slide) > 0.0f) {
                 // The hold gives way: down it goes until it catches.
                 const LegVec part = f.slide * std::min(1.0f, 16.0f * dt);
@@ -357,7 +382,7 @@ void LegGait::step(float seconds, const LegFrame& body, const Ground& ground, bo
                 }
                 LegFrame high = drawn_;
                 high.at = high.at + (now.at - last_.at);
-                if (legLength(high.toWorld(bones.front()) - f.at) > whole * 0.86f) {
+                if (legLength(high.toWorld(bones.front()) - f.at) > whole * rules_.stretchMost) {
                     wanting = std::max(wanting, reach * 2.0f);
                 }
             }
@@ -373,7 +398,7 @@ void LegGait::step(float seconds, const LegFrame& body, const Ground& ground, bo
             LegVec to = homes[i];
             if (ground(to, to)) {
                 feet_[i].hold = careful_ && moving && (rough_ > 0.12f || rules_.flatFoot) ? findHold(to, now, ground) : LegVec{};
-                to = to + feet_[i].hold;
+                to = keepRoom(i, to + feet_[i].hold, now);
                 ground(to, to);
                 lift(i, to, swing);
             }

@@ -102,7 +102,8 @@ def street(clear=False):
     return ground
 
 
-def man(at=(1.70, -0.25, 0), yaw=-30):
+def man(at=(1.70, -0.25, 0), yaw=-30, gear=True):
+    """A person for size. `gear`: one of the linemen, with his headset and pack."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../mocap/pair"))
     import body as M
     import rend
@@ -135,7 +136,7 @@ def man(at=(1.70, -0.25, 0), yaw=-30):
             n.links.new(p.inputs["Base Color"].links[0].from_socket, h.inputs["Color"])
             n.links.new(h.outputs[0], p.inputs["Base Color"])
     j = b["head"]
-    for name, spot in (("Apparel_LineSet", Vector(j[names.index("head")])), ("Apparel_LinePack", Vector(j[names.index("spine_03")]) + Vector((0, 0.06, 0.16)))):
+    for name, spot in (("Apparel_LineSet", Vector(j[names.index("head")])), ("Apparel_LinePack", Vector(j[names.index("spine_03")]) + Vector((0, 0.06, 0.16)))) if gear else ():
         piece(name, *spot).parent = root
     root.location, root.rotation_euler = at, (0, 0, math.radians(yaw))
     return root

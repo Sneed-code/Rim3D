@@ -1,0 +1,224 @@
+"""Makes a monster's movements for the game and looks each one over, frame by frame (docs/design/monster-making.md).
+
+  python3 tools/monsters/moves.py <PorchLight|Cradle|Undertow> <folder with Body.npz> [clip ...]     writes Moves.npz, exits 1 if a clip isn't clean
+
+Close by, the game plants the feet itself with the same solver (LegPlant), over whatever ground there is."""
+import os
+import sys
+
+import numpy as np
+
+import acts
+from rig import Act, Rig, Runner
+
+FPS = 60
+
+
+def act(rig, fn, seconds):
+    out = []
+    r = Runner(rig)
+    for f in range(-30, round(seconds * FPS) + 1):
+        a = fn(rig, max(f, 0) / FPS)
+        G, J = r.step(1 / FPS, (0, 0, 0), 0.0, a, hold=True)
+        if f >= 0:
+            out.append((G, J, list(r.stands), 0.0, r.missed))
+    return out
+
+
+def loop(rig, speed, fast):
+    """Runs until its steps repeat and takes one round of them. Twice: once to learn how long a round is, then with the body in time with it."""
+    fine, go = 4, acts.GO[rig.who]
+    n, count = 0, 0
+    for again in (False, True):
+        r = Runner(rig)
+        seen, x = [], 0.0
+        whole = n if again else 1
+        for f in range(FPS * fine * 9):
+            x += speed / FPS / fine
+            G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, go(rig, (f % whole) / whole, fast) if again else Act(rig))
+            if f > FPS * fine * 5:
+                seen.append((G, J - (x, 0, 0), list(r.stands), r.missed))
+        ends = [rig.at[b] for leg in rig.legs for b in rig.limbs[leg][1:]]
+        J = np.array([q[1][ends] for q in seen])
+        if again:
+            i = min(range(0, 160, 2), key=lambda a: np.abs(J[a] - J[a + n]).max())
+            off = np.abs(J[i] - J[i + n]).max()
+        else:
+            off, n, i = min((np.abs(J[a] - J[a + m]).max() + 0.0004 * m / fine, m, a) for m in range(60, 620, fine) for a in range(0, 160, 16))
+    count = round(n / fine)
+    print(f"  round of {n / fine / FPS:.3f} s, its ends {off * 1000:.0f} mm apart")
+    back = seen[i + n][1] - seen[i][1]
+    out = []
+    for k in range(count + 1):
+        G, Jk, st, miss = seen[i + round(k * n / count)]
+        out.append((G, Jk - back * (k / count), st, speed, miss))
+    out[-1] = out[0]
+    return out
+
+
+def solids(rig):
+    """Each bone as five balls, and which pairs of bones have no business in one another."""
+    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth"))]
+    t = np.linspace(0.1, 0.9, 5)
+    rad = (rig.size[keep, 0, None] * (1 - t) + rig.size[keep, 1, None] * t)
+    at = rig.head[keep, None] * (1 - t[None, :, None]) + rig.tail[keep, None] * t[None, :, None]
+    m = len(keep)
+    d = np.linalg.norm(at.reshape(-1, 3)[:, None] - at.reshape(-1, 3)[None], axis=2) - (rad.reshape(-1)[:, None] + rad.reshape(-1)[None])
+    gap = d.reshape(m, 5, m, 5).min((1, 3))
+    apart = np.triu(gap > 0.004, 1)
+
+    def way(i):
+        out = [i]
+        while rig.parent[out[-1]] >= 0:
+            out.append(int(rig.parent[out[-1]]))
+        return out
+    for a in range(m):
+        for b in range(a + 1, m):
+            wa, wb = way(keep[a]), way(keep[b])
+            c = next(x for x in wa if x in wb)
+            if wa.index(c) + wb.index(c) <= 2:
+                apart[a, b] = False
+    return keep, t, rad.reshape(-1), apart
+
+
+def give_way(rig, frames, round_):
+    """What may give way (raised arms, ribs) leans about its root, a little before and after, so that nothing passes through it."""
+    if not rig.soft:
+        return frames
+    keep, t, rad, apart = solids(rig)
+    apart = apart | apart.T
+    G, J = np.array([f[0] for f in frames]), np.array([f[1] for f in frames])
+    m, count = len(keep), len(frames)
+    under = [[i] + rig.all_below(i) for i in rig.soft]
+    of = np.full(m, -1)
+    for k, u in enumerate(under):
+        of[[keep.index(b) for b in u if b in keep]] = k
+    apart &= ~((of[:, None] == of[None]) & (of[:, None] >= 0)) & ((of[:, None] >= 0) | (of[None] >= 0))
+    pairs = np.array([(a, b) for a, b in zip(*np.nonzero(apart)) if of[a] >= 0])
+    r = rad.reshape(m, 5)
+    lean = np.zeros((count, len(under), 3))
+    bell = np.exp(-0.5 * (np.arange(-9, 10) / 3.0) ** 2)
+    bell /= bell.sum()
+
+    def leaned():
+        g, j = G.copy(), J.copy()
+        for k, u in enumerate(under):
+            a = np.linalg.norm(lean[:, k], axis=1)
+            n = lean[:, k] / np.maximum(a, 1e-9)[:, None]
+            K = np.zeros((count, 3, 3))
+            K[:, 0, 1], K[:, 0, 2], K[:, 1, 2] = -n[:, 2], n[:, 1], -n[:, 0]
+            K -= K.transpose(0, 2, 1)
+            R = np.eye(3) + np.sin(a)[:, None, None] * K + (1 - np.cos(a))[:, None, None] * K @ K
+            root = J[:, u[0]][:, None]
+            j[:, u] = root + np.einsum("fij,fnj->fni", R, J[:, u] - root)
+            g[:, u] = np.einsum("fij,fnjk->fnik", R, G[:, u])
+        return g, j
+    for turn in range(60):
+        g, j = leaned()
+        ends = j[:, keep] + np.einsum("fnij,nj->fni", g[:, keep], (rig.tail - rig.head)[keep])
+        p = j[:, keep][:, :, None] * (1 - t[None, None, :, None]) + ends[:, :, None] * t[None, None, :, None]
+        push, most = np.zeros_like(lean), np.zeros((count, len(under)))
+        for a, b in pairs:
+            d = p[:, a][:, :, None] - p[:, b][:, None]
+            far = np.linalg.norm(d, axis=3)
+            deep = (r[a][:, None] + r[b][None] + 0.006 - far).reshape(count, 25)
+            w = deep.argmax(1)
+            at = np.arange(count)
+            hit = deep[at, w] > 0
+            if not hit.any():
+                continue
+            k = of[a]
+            arm = p[at, a, w // 5] - J[:, under[k][0]]
+            axis = np.cross(arm, d.reshape(count, 25, 3)[at, w] / np.maximum(far.reshape(count, 25)[at, w], 1e-6)[:, None])
+            by = axis / np.maximum((axis ** 2).sum(1), 0.02)[:, None] * np.maximum(deep[at, w], 0)[:, None] * (0.6 if of[b] >= 0 else 1.0)
+            better = hit & (deep[at, w] > most[:, k])
+            push[better, k] = push[better, k] * 0.5 + by[better]
+            most[better, k] = deep[at, w][better]
+        if most.max() < 0.014:
+            break
+        big = np.linalg.norm(push, axis=2, keepdims=True)
+        lean += push * np.minimum(1, 0.15 / np.maximum(big, 1e-9)) * 1.4
+        for k in range(len(under)):
+            for x in range(3):
+                line = lean[:-1, k, x] if round_ else lean[:, k, x]
+                line = np.convolve(np.pad(line, 9, "wrap" if round_ else "edge"), bell, "valid")
+                lean[:, k, x] = np.append(line, line[0]) if round_ else line
+    g, j = leaned()
+    return [(g[f], j[f], *frames[f][2:]) for f in range(count)]
+
+
+def fixed(rig):
+    """Nails, claws and teeth: their points that sit in the skin at rest, and the skin each sits in."""
+    from scipy.spatial import cKDTree
+    hard, skin = (np.unique(rig.F[rig.d["slot"] == k]) for k in (1, 0))
+    far, at = cKDTree(rig.P[skin]).query(rig.P[hard])
+    a, b = rig.I[hard, 0], rig.I[skin[at], 0]
+    kin = (a == b) | (rig.parent[a] == b) | (rig.parent[b] == a)   # not a tooth beside an arm that lies there
+    held = np.nonzero((far < 0.004) & kin & np.isin(a, [i for i, n in enumerate(rig.names) if "_F" in n and "_Fore" not in n or n.startswith("Jaw")]))[0]
+    return hard[held], skin[at[held]]
+
+
+def look(rig, name, frames):
+    nail, bed = fixed(rig)
+    loose = (0.0, "")
+    keep, t, rad, apart = solids(rig)
+    hands = {}
+    for leg in rig.legs:
+        own = [i for i, n in enumerate(rig.names) if n == leg + "_Hand" or n.startswith(leg + "_F") and n[-1] in "ab" and "Fore" not in n]
+        hands[leg] = np.nonzero((rig.W[:, 0] > 0.97) & np.isin(rig.I[:, 0], own))[0][::7]
+    slid = sunk = jump = clip = miss = (0.0, "")
+    old = None
+    pair = rad[:, None] + rad[None]
+    skin = np.nonzero(np.arange(len(rig.P)) % 3 == 0)[0]
+    for f, (G, J, stands, pace, missed) in enumerate(frames):
+        p = rig.skin(G, J, skin)
+        if f % 4 == 0 and len(nail):
+            off = np.linalg.norm(rig.skin(G, J, nail) - rig.skin(G, J, bed), axis=1)
+            i = int(off.argmax())
+            if off[i] > loose[0]:
+                loose = (off[i], f"{rig.names[rig.I[nail[i], 0]]} frame {f}")
+        low = int(np.argmin(p[:, 2]))
+        if -p[low, 2] > sunk[0]:
+            sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
+        if missed > miss[0]:
+            miss = (missed, f"frame {f}")
+        feet = {leg: rig.skin(G, J, hands[leg]) for leg in rig.legs}
+        if old is not None:
+            for i, leg in enumerate(rig.legs):
+                if stands[i] and old[1][i]:
+                    d = np.linalg.norm(feet[leg] + np.array((pace / FPS, 0, 0)) - old[0][leg], axis=1).max() if len(feet[leg]) else 0
+                    if d > slid[0]:
+                        slid = (d, f"{leg} frame {f}")
+            v = np.linalg.norm(J - old[2] + np.array((pace / FPS, 0, 0)), axis=1) * FPS
+            i = int(v.argmax())
+            if v[i] > jump[0]:
+                jump = (v[i], f"{rig.names[i]} frame {f}")
+        old = (feet, stands, J)
+        tails = J + np.einsum("nij,nj->ni", G, rig.tail - rig.head)
+        at = (J[keep, None] * (1 - t[None, :, None]) + tails[keep, None] * t[None, :, None]).reshape(-1, 3)
+        q = np.sqrt(np.maximum(0, (at ** 2).sum(1)[:, None] + (at ** 2).sum(1)[None] - 2 * at @ at.T))
+        deep = np.where(apart, (pair - q).reshape(len(keep), 5, len(keep), 5).max((1, 3)), 0)
+        w = np.unravel_index(deep.argmax(), deep.shape)
+        if deep[w] > clip[0]:
+            clip = (deep[w], f"{rig.names[keep[w[0]]]} in {rig.names[keep[w[1]]]} frame {f}")
+    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025
+    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]}", flush=True)
+    return good
+
+
+if __name__ == "__main__":
+    RIG = Rig(sys.argv[2], sys.argv[1])
+    PATH, ONLY = os.path.join(sys.argv[2], "Moves.npz"), sys.argv[3:]
+    ALL = {k: (give_way(RIG, act(RIG, v[0], v[1]), False), 0.0) for k, v in acts.CLIPS[RIG.who].items() if not ONLY or k in ONLY}
+    for k, pace, fast in (("Walk", RIG.rules["walk"], 0.0), ("Run", RIG.rules["run"], 1.0)):
+        if not ONLY or k in ONLY:
+            ALL[k] = give_way(RIG, loop(RIG, pace, fast), True), pace
+    GOOD = [look(RIG, k, v) for k, (v, _) in ALL.items()]
+    HAD = dict(np.load(PATH)) if ONLY and os.path.exists(PATH) else {}
+    PACES = dict(zip((str(n) for n in HAD.get("names", [])), HAD.get("paces", [])))
+    PACES.update({k: p for k, (_, p) in ALL.items()})
+    HAD.update({k + "_G": np.array([f[0] for f in v], np.float32) for k, (v, _) in ALL.items()})
+    HAD.update({k + "_J": np.array([f[1] for f in v], np.float32) for k, (v, _) in ALL.items()})
+    HAD.update(names=list(PACES), paces=list(PACES.values()))
+    np.savez(PATH, **HAD)
+    sys.exit(0 if all(GOOD) else 1)

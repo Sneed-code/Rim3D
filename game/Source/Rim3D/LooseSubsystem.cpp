@@ -2,6 +2,7 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -64,6 +65,8 @@ namespace
 	constexpr double LooseLimpPadCm = 3.0;
 	constexpr float LooseLimpLeash = 1.6f;
 	constexpr float LooseLimpRest = 1.5f;
+	/** A monster has more limbs than anybody: no more parts than this. */
+	constexpr int32 LooseMonsterParts = 40;
 
 	/** The points round a bone's physics shapes, in the bone's own space, cm. */
 	void LooseBodyPoints(const UBodySetup& Setup, TArray<FVector>& Out)
@@ -657,6 +660,109 @@ bool ULooseSubsystem::TakeLimp(USkeletalMeshComponent* Mesh, colony::loose::Kind
 	return true;
 }
 
+uint32 ULooseSubsystem::TakePosed(UPoseableMeshComponent* Mesh, const TArray<TArray<FVector>>& Skin, const TArray<FString>& Joints, colony::loose::Kind Kind,
+	float Kg, const FVector2D& Home, const FVector& Velocity)
+{
+	const USkeletalMesh* Asset = Mesh ? Cast<USkeletalMesh>(Mesh->GetSkinnedAsset()) : nullptr;
+	if (!Rule || !Asset || Room <= 0 || HoldsPosed(Mesh))
+	{
+		return 0;
+	}
+	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
+	const TArray<FTransform>& Local = Skeleton.GetRefBonePose();
+	const int32 Count = Skeleton.GetNum();
+	if (Count == 0 || Skin.Num() != Count || Joints.Num() != Count || Mesh->BoneSpaceTransforms.Num() != Count)
+	{
+		return 0;
+	}
+	Room -= LooseSkinCost;
+	const FTransform World = Mesh->GetComponentTransform();
+	const FVector Scale = World.GetScale3D();
+	// Every bone as the mesh was made (its joints and how far they go), and where it is drawn now.
+	std::vector<colony::loose::Bone> Bones(static_cast<size_t>(Count));
+	TArray<FTransform> Made;
+	TArray<FTransform> MadeOf;
+	TArray<FTransform> Drawn;
+	TArray<FTransform> Now;
+	Made.SetNum(Count);
+	Drawn.SetNum(Count);
+	for (int32 I = 0; I < Count; ++I)
+	{
+		const int32 Up = Skeleton.GetParentIndex(I);
+		Made[I] = Up == INDEX_NONE ? Local[I] : Local[I] * Made[Up];
+		// (What was torn off is drawn too small to see: that is no size to reckon with.)
+		FTransform Own = Mesh->BoneSpaceTransforms[I];
+		if (Own.GetScale3D().GetAbsMax() < 0.01)
+		{
+			Own.SetScale3D(Local[I].GetScale3D());
+		}
+		Drawn[I] = Up == INDEX_NONE ? Own : Own * Drawn[Up];
+		colony::loose::Bone& Bone = Bones[static_cast<size_t>(I)];
+		Bone.name = TCHAR_TO_UTF8(*Joints[I]);
+		Bone.parent = Up;
+		Bone.at = LooseVector(Made[I].GetLocation() * Scale * 0.01);
+		for (const FVector& Point : Skin[I])
+		{
+			Bone.skin.push_back(LooseVector(Point * Scale * 0.01));
+		}
+		MadeOf.Add(FTransform(Made[I].GetRotation(), Made[I].GetLocation() * Scale));
+		Now.Add(FTransform(World.GetRotation() * Drawn[I].GetRotation(), World.TransformPosition(Drawn[I].GetLocation())));
+	}
+	const colony::loose::Limbs Limbs = colony::loose::readLimbs(Bones, Rules, LooseMonsterParts);
+	if (Limbs.parts.empty())
+	{
+		return 0;
+	}
+	// Each part where its first bone is.
+	TArray<FTransform> Moved;
+	Moved.SetNum(static_cast<int32>(Limbs.parts.size()));
+	for (int32 B = Count - 1; B >= 0; --B)
+	{
+		Moved[Limbs.partOf[static_cast<size_t>(B)]] = MadeOf[B].Inverse() * Now[B];
+	}
+	std::vector<colony::loose::Pose> Posed(Limbs.parts.size());
+	for (int32 Part = 0; Part < Moved.Num(); ++Part)
+	{
+		Posed[static_cast<size_t>(Part)].at = ToRule(Moved[Part].GetLocation());
+		Posed[static_cast<size_t>(Part)].turned = LooseTurn(Moved[Part].GetRotation());
+	}
+	colony::loose::Lump Body;
+	Body.kind = Kind;
+	Body.kg = FMath::Max(0.5f, Kg);
+	Body.leashed = true;
+	Body.homeX = static_cast<float>(Home.X);
+	Body.homeY = static_cast<float>(Home.Y);
+	Body.leash = LooseLimpLeash;
+	const uint32 Id = Rule->addJointed(Limbs.parts, Body, &Posed);
+	if (Id == 0)
+	{
+		return 0;
+	}
+	FLimp& Limp = Limps.Add(Id);
+	Limp.Posed = Mesh;
+	for (int32 B = 0; B < Count; ++B)
+	{
+		const int32 Part = Limbs.partOf[static_cast<size_t>(B)];
+		FTransform On = Now[B].GetRelativeTransform(Moved[Part]);
+		On.SetScale3D(Drawn[B].GetScale3D());
+		Limp.Bodies.Add({Skeleton.GetBoneName(B), Part, On});
+	}
+	Rule->fling(Id, LooseVector(Velocity * 0.01), {});
+	return Id;
+}
+
+bool ULooseSubsystem::HoldsPosed(const UPoseableMeshComponent* Mesh) const
+{
+	for (const TPair<uint32, FLimp>& One : Limps)
+	{
+		if (Mesh && One.Value.Posed.Get() == Mesh)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool ULooseSubsystem::HoldsLimp(const USkeletalMeshComponent* Mesh) const
 {
 	for (const TPair<uint32, FLimp>& One : Limps)
@@ -669,8 +775,58 @@ bool ULooseSubsystem::HoldsLimp(const USkeletalMeshComponent* Mesh) const
 	return false;
 }
 
+void ULooseSubsystem::FollowPosed(uint32 Id, const FLimp& Limp)
+{
+	UPoseableMeshComponent* Mesh = Limp.Posed.Get();
+	const USkeletalMesh* Asset = Mesh ? Cast<USkeletalMesh>(Mesh->GetSkinnedAsset()) : nullptr;
+	if (!Asset || Mesh->BoneSpaceTransforms.Num() != Limp.Bodies.Num() || Asset->GetRefSkeleton().GetNum() != Limp.Bodies.Num())
+	{
+		return;
+	}
+	TArray<FTransform> PartsNow;
+	PartsNow.SetNum(Rule->parts(Id));
+	for (int32 Part = 0; Part < PartsNow.Num(); ++Part)
+	{
+		if (!PartAt(Id, Part, PartsNow[Part]))
+		{
+			return;
+		}
+	}
+	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
+	const FTransform World = Mesh->GetComponentTransform();
+	const FQuat Back = World.GetRotation().Inverse();
+	TArray<FTransform> Drawn;  // in the mesh's own space, the parents first
+	Drawn.SetNum(Limp.Bodies.Num());
+	for (int32 B = 0; B < Limp.Bodies.Num(); ++B)
+	{
+		const FLimpBody& Body = Limp.Bodies[B];
+		if (!PartsNow.IsValidIndex(Body.Part))
+		{
+			return;
+		}
+		const FTransform& Part = PartsNow[Body.Part];
+		Drawn[B] = FTransform(Back * Part.GetRotation() * Body.On.GetRotation(),
+			World.InverseTransformPosition(Part.GetLocation() + Part.GetRotation().RotateVector(Body.On.GetLocation())), Body.On.GetScale3D());
+		const int32 Up = Skeleton.GetParentIndex(B);
+		FTransform Own = Up == INDEX_NONE ? Drawn[B] : Drawn[B].GetRelativeTransform(Drawn[Up]);
+		// What was torn off it stays out of sight.
+		if (const FVector Was = Mesh->BoneSpaceTransforms[B].GetScale3D(); Was.GetAbsMax() < 0.01)
+		{
+			Own.SetScale3D(Was);
+		}
+		Mesh->BoneSpaceTransforms[B] = Own;
+	}
+	// (The mesh's own call for the first of them, so that it knows it has been posed again.)
+	Mesh->SetBoneTransformByName(Limp.Bodies[0].Bone, Mesh->BoneSpaceTransforms[0], EBoneSpaces::ComponentSpace);
+}
+
 void ULooseSubsystem::FollowLimp(uint32 Id, const FLimp& Limp)
 {
+	if (Limp.Posed.IsValid())
+	{
+		FollowPosed(Id, Limp);
+		return;
+	}
 	USkeletalMeshComponent* Mesh = Limp.Mesh.Get();
 	if (!Mesh || !Mesh->IsSimulatingPhysics())
 	{
@@ -696,7 +852,8 @@ void ULooseSubsystem::DropLimps(float Seconds, bool bAll)
 	for (auto It = Limps.CreateIterator(); It; ++It)
 	{
 		USkeletalMeshComponent* Mesh = It.Value().Mesh.Get();
-		const bool bLimp = Mesh && Mesh->IsSimulatingPhysics() && Rule && Rule->has(It.Key());
+		const UPoseableMeshComponent* Posed = It.Value().Posed.Get();
+		const bool bLimp = ((Mesh && Mesh->IsSimulatingPhysics()) || (Posed && !Posed->bHiddenInGame)) && Rule && Rule->has(It.Key());
 		It.Value().Still = bLimp && Rule->still(It.Key()) ? It.Value().Still + Seconds : 0.0f;
 		if (bLimp && !bAll && It.Value().Still < LooseLimpRest)
 		{
@@ -746,6 +903,11 @@ void ULooseSubsystem::TakeLimpsNear(const colony::Snapshot& Snapshot, const FVec
 		}
 		else if (ASimAnimalActor* Animal = Animals ? Animals->FindAnimal(View.id) : nullptr)
 		{
+			if (Animal->IsFallen())
+			{
+				Animal->GoLimp(View, FVector::ZeroVector);
+				continue;
+			}
 			Animal->ThawCarcass();
 			Kind = Animal->IsWreck() ? colony::loose::Kind::Metal : Kind;
 			Mesh = Animal->GetBody();
@@ -846,6 +1008,7 @@ void ULooseSubsystem::Release(uint32 Id)
 		Rule->remove(Id);
 	}
 	Held.Remove(Id);
+	Limps.Remove(Id);
 }
 
 ULooseSubsystem::FItem* ULooseSubsystem::TouchItem(const colony::ThingView& View)

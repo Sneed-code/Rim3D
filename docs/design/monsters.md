@@ -306,6 +306,11 @@ ordered to flee)". The switch is `race.monster` in the creature's data: the Gues
   `ASimAnimalActor::TearFlesh`: the lost part flies as a real piece of its own mesh and slaps down, both raw ends are the shared gore's
   (`GoreMakeStump`, fitted to the skin's own edge by `FSimMachineWreck::MeasureCut`), an open trunk shows meat and broken ribs
   (`MeasureWound`). A body loaded dead has its wounds, and nothing flies. Hive insects break up their own way, as before.
+- **It falls limp** (sneed 2026-12-25: "weighted ragdool physics ... relaxed arms joints etc so its not rigid"): from the pose it died in and
+  at the speed it had, as heavy as its `massKg`, every joint loose, by the one rule for loose things (`ASimAnimalActor::FallDead`,
+  `ULooseSubsystem::TakePosed`, [loose-things.md](loose-things.md)). One that stood goes over away from whoever it faced. It keeps the pose it
+  comes to rest in; a vehicle takes it up again. Its Death clip is only for its sounds, for a body found dead, and while the rule is off.
+  `rig.carry.limp` says what each bone is as a joint; `tools/monsters/limp.py` shows how it lies without Unreal.
 
 ## Hunting (`race.hunter`, FighterHunt.cpp; tests: HunterTests.cpp)
 
@@ -334,6 +339,22 @@ starting `beast:` count its part):
 
 Most of the gain is staying on and going for the weak. Breaking off more readily (at 0.3, four times) cost it a fifth of its victims, because
 coming back in costs it as many bullets as going out saved; hence only twice, late, and only where cover is near.
+
+## The other three (sneed 2026-12-25)
+
+After the Guess ([party-line.md](party-line.md)). Data: `Things/Monsters.json`; made with [monster-making.md](monster-making.md). All three are `race.monster` and `race.hunter`.
+
+| | the Porch Light | the Cradle | the Undertow |
+|---|---|---|---|
+| looks | 4 m, two legs, a lamp for a head | a bed of ribs on six legs, two long arms, telephone bells | a heap on six arms made of arms, nine more reaching up |
+| runs (a real second) | 7 m | 6.2 m | 5 m |
+| blows | lamp jab 24, lamp swing 15, kick 15 | slaps 11, both hands 20 | lashes 13, all raised arms 22 |
+| its grab | lamp shuts on somebody, shakes and throws them | lays them in the ribs and **runs home with them** | drags them in, dunks them three times, throws them |
+| goes for | whoever is alone in the dark | anybody it can carry | whoever is near it; hardest to kill |
+| comes | by night from the edge ([haunts.md](haunts.md)) | with Party Line raids of 800 points | by night out of the water |
+| to know | its light goes out as it strikes; it knocks three times | kill it and they climb out | keep away from the bank |
+
+A hunter with a `grab` reaches for its prey before it strikes ([thrown-bodies.md](thrown-bodies.md) "Monsters that grab").
 
 ## Not done
 
@@ -370,3 +391,25 @@ order). Tests: `MoundTests.cpp`. Numbers: `nest` on the Hive def.
   then those the order called up go back to work. Undraft somebody to take them out of it.
 
 Not done: idle insects digging at random walls, a nest that repairs itself, insects opening up a new tunnel to a noise.
+
+## China and wood (sneed 2026-12-25: "three more that are different types")
+
+Nothing of flesh in them. Data: `Things/MonstersHard.json`; made with [monster-making.md](monster-making.md); both `race.monster` and `race.hunter`, all melee.
+
+| | the Clatter | the Widow Fig |
+|---|---|---|
+| is | a dinner service mended with gold so often it mends itself, dog size, never alone | a strangler fig with nothing left inside but a kitchen chair, 5.2 m |
+| runs (a real second) | 7.5 m, on walls 9.5 m ([wall-running.md](wall-running.md)) | 4.5 m, six roots |
+| blows | teeth 9, plate claws 8, knife tail 12, leap off a wall 11 | either arm 17, both 28; reaches 3.3 m |
+| comes | at night over the roofs, three to five | stands among the trees until somebody is 4 m off |
+| weak to | clubs; a blade slides off it | fire (+60 %), axes |
+
+
+There was a third, a stone gateway; sneed didn't like it (2026-12-25), so no more monsters that are doors or buildings.
+
+**What they are made of** (`race.madeOf`: china, wood; the same word in the art entry's `rig.carry.madeOf`). Any later monster gets this by the word alone:
+
+- Hit: china chips and the shot may ring off; wood splinters and shows a little white sap. Never blood. `race.bloodFilth` says what lies about after (`BrokenChina`, `FigSap`).
+- The rule of all monsters holds: never downed, nothing lost while alive, the killing blow takes the part it hit (`rig.sever`).
+- Dead: china all at once into its pieces. Wood goes over limp, its trunk stiff and its roots and arms loose, and once its crown is halfway down boughs and arms break off and leaves fly.
+- Code: `HardBreak.h/.cpp` (stuff, bits, spills), `ASimAnimalActor::BreakHard`. Pieces are real ones of the model, by bone, through the same code as the machines' lost parts.

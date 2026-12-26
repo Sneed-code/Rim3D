@@ -88,6 +88,14 @@ slides more than 4 mm, a hand sinks more than 12 mm, a joint jumps or limbs go m
 It picks lone and weak people, comes round out of the guns' sight and breaks off behind cover when a strike goes badly; it never goes down
 and is torn only by the blow that kills it: [monsters.md](monsters.md) "Hunting" and "Monsters: never down, gored only in death".
 
+`brings` is a list: any number of monsters, each with its own points, cost and delay.
+
 Its voice (cues `Guess_Idle`, `Guess_Hurt`, `Guess_Pain`, not used now that it never goes down, `Guess_Effort` with every blow, `Guess_Death`) came with `hewip4` ([voices.md](voices.md)). Each slot lists its own cue first and the hive insects' after it, for a game without them. `Guess_Anger` and `Guess_Fear` have no moment in the game yet.
 
 Tests: `Tests/CustomsTests.cpp`. Bench: `./build/simrun --faction-raids N --raid-faction PartyLine`.
+
+## The Cradle (sneed 2026-12-25)
+
+The callers kept asking for somebody to come and fetch them, and this is what they pictured. It comes with raids of 800 points and up, 600 seconds behind them, costs 200 of
+their points, and carries people off by itself: into its ribs and away at 6.2 m a second. Whoever it gets off the map goes to the door as if a raider had taken them.
+Everything else about it: [monsters.md](monsters.md) "The other three".

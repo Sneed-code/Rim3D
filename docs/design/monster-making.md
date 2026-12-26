@@ -1,0 +1,43 @@
+# Making a monster by rule
+
+Tools in `tools/monsters`, first used for the Porch Light, the Cradle and the Undertow (sneed 2026-12-25: "can you make 3 more sounds etc everything
+involved?"). What they do in the game: [monsters.md](monsters.md) "The other three". Bones, flesh and skin come from maths; no picture or
+model of a living thing goes in, and no AI-made one.
+
+1. **Shape**: `porch_light.py`, `cradle.py`, `undertow.py` on `sculpt.py` (bones as swept tubes, muscle, folds, hands, nails, one closed skin) and
+   `look.py` (its skin, wet, dirty and worn where there is a cause). `clay.py` and `show.py` draw it; `show.py` with a person beside it, where one would meet it.
+2. **Body**: `body.py` takes the triangles down, lays out and bakes the pictures, binds the skin to the bones.
+   What is hard and small (a nail, moss, a shell) goes with the very spot of skin it sits on, never with a bone of its own choosing, or it floats off as the skin bends.
+3. **Movement**: `rigs.json` has a monster's bones, feet, gait and carriage; `rig.py` runs them with the game's foot rule (`LegGait`, `LegPlant`);
+   `acts.py` has one function per act, of time alone. `moves.py` writes all clips at 60 pictures a second and fails if, in any frame, a foot slides, a hand sinks
+   into the ground, a joint jumps, a leg is short of its foot, a nail or tooth leaves its skin, or two parts go into one another. Walk and run are one round of the rule itself.
+   Raised arms make way for whatever comes past them (`yields`, `give_way`): leaned from the root and smoothed in time, never pushed frame by frame, which jumps.
+4. **Pack**: `pack.py` writes the GLB (`tools/party_line/glb.py`) and, with `--art`, everything the game must know: the entry in
+   `assets/animal_art.json`, hitboxes from the skeleton, the `grab` track, which sound at which moment of which clip, and a step sound where each foot lands.
+5. **Sound**: `tools/sounds/monsters.py` ([voices.md](voices.md) "The other three monsters").
+6. **Film**: `film.py`, with those sounds at those moments. Its `plan` sends the body over the ground, setting off, stopping and turning, which the clips alone never do:
+   legs that tangle there want `roomShare`, feet that slide in the first blow after a stop want a smaller `restShare`.
+   `film_hard.py` is the same for the hard ones, which on walls follow the sim's own way (`film_walls.cpp`).
+
+`sheet.py` draws any frames of a clip side by side in plain clay. Look at it after every change: the checks don't see an ugly pose.
+
+Model space faces -y; the movements face +x. The sim wants ahead, left, up, which is the movements' x, y, z.
+
+## Dead
+
+It falls limp by the rule for loose things ([monsters.md](monsters.md) "Dying"). `carry.limp` in `rigs.json` is a list of [part of a bone's name, kind of
+joint]: a word of `joints` in `LooseRules.json` (`upperarm`, `elbow`, `hand`, `arm` for a limb that bends every way), or `helper` for what never bends (ribs, a
+trunk). The first that fits counts. `limp.py <film_sim> <work> <out.jpg> <model.glb>:<kg>[:wood]` drops it standing, running and lying, with the game's own
+code: it fails if the body stays up, never lies still or sinks in, and draws one grey sheet. A second or two a monster, no scene and no Blender. A limb that
+stands up in the end wants a freer joint.
+
+## A glow
+
+White on a `_Glow` picture shines 4 times (`look.GLOW`, `KHR_materials_emissive_strength`). `lamp` in the art entry ({bone, colour, candela, reachM}) hangs a real
+light on that bone, and `ASimAnimalActor::DrawLamp` turns both out while it strikes or holds somebody, and for good when it dies. While it roars both sink to an eighth, or the light drowns the open mouth round it.
+
+## Hard ones
+
+The Clatter and the Widow Fig: `pieces.py` builds a body from pieces that never bend, `made_of.py` is its glazes and bark, `acts_hard.py` its movements, `show_hard.py` its
+pictures. Differences: each piece hangs on one bone, whole (`body.py` does this by itself when a shape has no flesh); movement has the stuff in it, so china ticks from hold to hold, wood comes
+round late.

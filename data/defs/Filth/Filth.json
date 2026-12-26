@@ -79,5 +79,7 @@
     "look": { "fluid": true, "wet": [0.10, 0.085, 0.045], "dry": [0.09, 0.08, 0.055] },
     "ours": ["everything"],
     "note": "Out of a broken chemfuel pipe (sneed 2026-12-23, docs/design/oil.md). It burns."
-  }
+  },
+  {"defName": "BrokenChina", "parent": "FilthBase", "label": "broken china", "stats": {"beauty": -12, "cleanliness": -5}, "cleanTicks": 50, "trackable": false, "look": {"wet": [0.62, 0.6, 0.55], "dry": [0.62, 0.6, 0.55]}, "ours": ["everything"], "note": "What the Clatter leaves instead of blood."},
+  {"defName": "FigSap", "parent": "FilthBase", "label": "fig sap", "stats": {"beauty": -15, "cleanliness": -8}, "cleanTicks": 70, "filth": {"fadeSeconds": 10200}, "look": {"fluid": true, "wet": [0.72, 0.7, 0.6], "dry": [0.3, 0.24, 0.13]}, "ours": ["everything"], "note": "What the Widow Fig runs with: white, and brown once it has dried."}
 ]

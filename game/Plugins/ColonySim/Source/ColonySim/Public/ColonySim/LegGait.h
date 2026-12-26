@@ -71,6 +71,8 @@ struct LegGaitRules {
     float crouchShare = 0.0f;     // how much lower the body rides at that pace
     float overlapFrom = 2.0f;     // a foot lifts once the one beside it is this far through its step; 1 and over: once it stands
     bool flatFoot = false;        // its feet are hands or paws: they keep their whole lie on the ground while planted (`footFrame`)
+    float stretchMost = 0.86f;    // a leg stretched to this share of its length lets go of the ground (`flatFoot` only)
+    float roomShare = 0.0f;       // a foot lands at least this far behind the one before it on its side, and before the one behind (0: wherever)
     float footTiltDeg = 0.0f;     // and hang by this much in the middle of a step
     float lookAhead = 0.0f;       // seconds: the body starts to rise for what it is about to run over
     float clearMost = 0.35f;      // how far the belly lifts over what is under it, in sizes
@@ -167,6 +169,7 @@ private:
     LegVec layFoot(size_t leg, LegVec ankleWay, float ankle, LegVec& tip, const Ground& ground) const;
     LegVec findHold(LegVec at, const LegFrame& now, const Ground& ground) const;
     LegVec findRoom(LegVec at, const LegFrame& now, const Ground& ground) const;
+    LegVec keepRoom(size_t leg, LegVec to, const LegFrame& now) const;
     float stepCrest(const LegFoot& f, const LegFrame& now, const Ground& ground) const;
     void swingBody(const LegFrame& now, LegVec moved, float turned, float dt);
     void feelGround(float unevenness, float slope, float dt);

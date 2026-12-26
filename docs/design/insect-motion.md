@@ -19,7 +19,7 @@ Limits: feet know the ground's height, not loose stones on it. The sim keeps ins
 
 `rig.gait` beside `rig.legs` sets any `LegGaitRules` value by name; none of the insects has it. `rig.carry` says which bones bend into turns and whip on stops, where
 its neck is, how fingers close, how fast it turns and blends, and whether its feet go on top of low things (`climbs`). A `tip` of three numbers is metres ahead, to the
-left and up. `flatFoot` is for feet that are hands or paws: the whole hand keeps its lie while it stands. The Guess is the first ([party-line.md](party-line.md)).
+left and up. `stretchMost` is how straight a leg gets before it must let go of the ground (0.86 of its length unless said). `roomShare` keeps the feet of one side in order: none lands level with or past the next one (legs close together tangle without it when the body sets off, stops or turns hard). `flatFoot` is for feet that are hands or paws: the whole hand keeps its lie while it stands. The Guess is the first ([party-line.md](party-line.md)).
 
 ## Rough ground (any creature or machine on legs)
 

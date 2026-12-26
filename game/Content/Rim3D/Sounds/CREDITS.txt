@@ -310,3 +310,162 @@ woman sigh | threadzz | CC0 1.0 | https://freesound.org/s/384992/
 Woman Exasperated Sigh, Breathe Out | monsterthing | CC0 1.0 | https://freesound.org/s/663651/
 Female Battle Cries v1 wav.wav | Volonda | CC0 1.0 | https://freesound.org/s/439515/
 angry cough of sorts | Reitanna | CC0 1.0 | https://freesound.org/s/343885/
+
+== The three other monsters (made by tools/sounds/monsters.py from assets/sound_monsters.json) ==
+cues/PorchLight_*/*.wav, cues/Cradle_*/*.wav, cues/Undertow_*/*.wav | cut, slowed and layered from the recordings below (Freesound,
+through the FSD50K data set, E. Fonseca et al., https://zenodo.org/records/4060432) and from the people listed with the races' voices
+old telephone bell (british version).wav | FreqMan | CC BY 3.0 | https://freesound.org/s/25480/
+gasp01.wav | FreqMan | CC BY 3.0 | https://freesound.org/s/31356/
+gasp03.wav | FreqMan | CC BY 3.0 | https://freesound.org/s/31358/
+gasp05.wav | FreqMan | CC BY 3.0 | https://freesound.org/s/31360/
+gasp06.wav | FreqMan | CC BY 3.0 | https://freesound.org/s/31361/
+gaspy.wav | FreqMan | CC BY 3.0 | https://freesound.org/s/31362/
+20070624.creak.wav | dobroide | CC BY 3.0 | https://freesound.org/s/36920/
+loud_splash1.ogg | smcameron | CC BY 3.0 | https://freesound.org/s/50782/
+medium_splash3.ogg | smcameron | CC BY 3.0 | https://freesound.org/s/50785/
+medium_splash7.ogg | smcameron | CC BY 3.0 | https://freesound.org/s/50789/
+wave3.wav | Kayyy | CC BY 3.0 | https://freesound.org/s/61013/
+old phone.wav | yaranik | CC BY 3.0 | https://freesound.org/s/69652/
+Dog Growl.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/78324/
+20090827.single.wave.wav | dobroide | CC BY 3.0 | https://freesound.org/s/78922/
+Bikebell2.wav | RoofDog | CC0 1.0 | https://freesound.org/s/78970/
+Water_Bubbles_Bassy.wav | kMoon | CC BY 3.0 | https://freesound.org/s/90794/
+Light Bulb Tinklings & Breakings.mp3 | CGEffex | CC BY 3.0 | https://freesound.org/s/92644/
+20100918.starling.fluttering.02.wav | dobroide | CC BY 3.0 | https://freesound.org/s/104932/
+Burner1.wav | orestes910 | CC0 1.0 | https://freesound.org/s/108842/
+Dunking in Water.aif | ftpalad | CC0 1.0 | https://freesound.org/s/119908/
+Lifting Out of Water.aif | ftpalad | CC0 1.0 | https://freesound.org/s/119923/
+WATER_BUBBLES_LARGE 01.wav | StephenSaldanha | CC BY 3.0 | https://freesound.org/s/121895/
+Door creak 2.wav | Ryding | CC0 1.0 | https://freesound.org/s/125956/
+lightbulb_smash.wav | pillonoise | CC0 1.0 | https://freesound.org/s/126465/
+Tearing_rotten_wood_4.wav | AlienXXX | CC BY 3.0 | https://freesound.org/s/132399/
+thump (on carpet) | animationIsaac | CC0 1.0 | https://freesound.org/s/133282/
+Crayons in pot.wav | xenognosis | CC0 1.0 | https://freesound.org/s/137232/
+Water splash.wav | DasDeer | CC BY 3.0 | https://freesound.org/s/161813/
+Crack of branch 3.wav | Adam_N | CC0 1.0 | https://freesound.org/s/164472/
+Lock rattle 1.wav | Adam_N | CC0 1.0 | https://freesound.org/s/164649/
+Bell Ring | qubodup | CC0 1.0 | https://freesound.org/s/168709/
+Exploding lightbulb 2 | jorickhoofd | CC BY 3.0 | https://freesound.org/s/179264/
+coughing | Eelke | CC0 1.0 | https://freesound.org/s/184871/
+water splash.wav | music.boy | CC0 1.0 | https://freesound.org/s/189504/
+Hit on wood - 2 | Aiwha | CC BY 3.0 | https://freesound.org/s/190020/
+Hit on wood - 5 | Aiwha | CC BY 3.0 | https://freesound.org/s/190025/
+Rattling Bones.wav | spookymodem | CC0 1.0 | https://freesound.org/s/202102/
+Candle flicker/ blown out x4 | peridactyloptrix | CC0 1.0 | https://freesound.org/s/204531/
+Pick Phone Up + Down 1 | FlatHill | CC0 1.0 | https://freesound.org/s/211451/
+wind_monster01.mp3 | Taira Komori | CC BY 3.0 | https://freesound.org/s/211707/
+knocking GOOD A_1.aif | bcimmet | CC BY 3.0 | https://freesound.org/s/218981/
+knocking GOOD A_3.aif | bcimmet | CC BY 3.0 | https://freesound.org/s/218985/
+GuyShock03.wav | Otakua | CC BY 3.0 | https://freesound.org/s/219901/
+GuyShock04.wav | Otakua | CC BY 3.0 | https://freesound.org/s/219904/
+Liquid Gore FX | Moggi | CC BY 3.0 | https://freesound.org/s/233589/
+WALNUT_BREAKING_016.aiff | fridobeck | CC BY 3.0 | https://freesound.org/s/234613/
+bell2.wav | Godowan | CC0 1.0 | https://freesound.org/s/235265/
+Snapping sticks and branches 10 | Jagadamba | CC BY 3.0 | https://freesound.org/s/257100/
+Snapping sticks and branches 09 | Jagadamba | CC BY 3.0 | https://freesound.org/s/257101/
+Falling logs 01 | Jagadamba | CC BY 3.0 | https://freesound.org/s/258042/
+Bubbles3.wav | kwahmah_02 | CC BY 3.0 | https://freesound.org/s/261569/
+elk.3.wav | lwdickens | CC0 1.0 | https://freesound.org/s/263487/
+elk.2.wav | lwdickens | CC0 1.0 | https://freesound.org/s/263488/
+water_bubbles_02 | audiolarx | CC BY 3.0 | https://freesound.org/s/263946/
+Old Phone_01.flac | shandonsound | CC0 1.0 | https://freesound.org/s/267199/
+swoosh15.wav | kwahmah_02 | CC BY 3.0 | https://freesound.org/s/269313/
+swoosh17.wav | kwahmah_02 | CC BY 3.0 | https://freesound.org/s/269315/
+rotary phone ring.wav | lwdickens | CC0 1.0 | https://freesound.org/s/269380/
+Drumsticks [Stagg Maple SO5AN] click №1..wav | Theriavirra | CC BY 3.0 | https://freesound.org/s/270116/
+Breath_Scared_12.wav | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270497/
+Breath_Scared_13.wav | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270498/
+Breath_Scared_10.wav | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270499/
+Breath_Scared_17.wav | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270502/
+Bubbles, Medium, A.wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/271332/
+Big door creak.wav | jemburyturner | CC0 1.0 | https://freesound.org/s/273466/
+rusty creak 1.wav | sforsman | CC0 1.0 | https://freesound.org/s/274085/
+Stromberg Carlson 1543.wav | Hockinfinger | CC0 1.0 | https://freesound.org/s/274436/
+Breathless Coughing_2 | Drkvixn91 | CC0 1.0 | https://freesound.org/s/317439/
+Breathless Coughing_1 | Drkvixn91 | CC0 1.0 | https://freesound.org/s/318079/
+Bathtub Submerge.wav | Glitchedtones | CC0 1.0 | https://freesound.org/s/322391/
+Beach-15.wav | SophronsineSoundDesign | CC BY 3.0 | https://freesound.org/s/326022/
+Floor Squeak | apolloaiello | CC BY 3.0 | https://freesound.org/s/328156/
+Bird Flap B 04.wav | Adam_N | CC0 1.0 | https://freesound.org/s/330963/
+Telephone Ring (old German W48) | meisterleise | CC0 1.0 | https://freesound.org/s/332073/
+Breaking bones.wav | apolloaiello | CC BY 3.0 | https://freesound.org/s/333910/
+blubbels_soft_long_3.wav | eardeer | CC BY 3.0 | https://freesound.org/s/337492/
+Growling Beast | pnthr | CC0 1.0 | https://freesound.org/s/341178/
+Male Gasp 1.wav | jawbutch | CC0 1.0 | https://freesound.org/s/344407/
+creaking door_1.mp3 | suhral | CC BY 3.0 | https://freesound.org/s/346152/
+creaking door_3.mp3 | suhral | CC BY 3.0 | https://freesound.org/s/346154/
+Body fall_04.wav | Adam_N | CC0 1.0 | https://freesound.org/s/346692/
+Body fall_03.wav | Adam_N | CC0 1.0 | https://freesound.org/s/346693/
+Body fall_02.wav | Adam_N | CC0 1.0 | https://freesound.org/s/346694/
+Body fall_01.wav | Adam_N | CC0 1.0 | https://freesound.org/s/346695/
+Snapping, Wooden Fence, D.wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/352178/
+Snapping, Wooden Fence, E.wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/352185/
+rip of a rotten bough, close up, H6.wav | Bini_trns | CC0 1.0 | https://freesound.org/s/354097/
+Phone, hanging up | chrillz3r | CC0 1.0 | https://freesound.org/s/360528/
+Clicking knee 2.wav | AlienXXX | CC BY 3.0 | https://freesound.org/s/363047/
+Japan_Matsudo_Bicycle_Bell.wav | RutgerMuller | CC0 1.0 | https://freesound.org/s/364805/
+Eat_Slime_01.wav | niittymaa | CC0 1.0 | https://freesound.org/s/365844/
+Dog/Gremlin | elliotrambach | CC0 1.0 | https://freesound.org/s/371279/
+destruction of tree branch.wav | 13GPanska_Langerova_Lucie | CC0 1.0 | https://freesound.org/s/378292/
+bicycle-bell_02.wav | newagesoup | CC0 1.0 | https://freesound.org/s/383595/
+Splash 4.wav | pugaeme | CC BY 3.0 | https://freesound.org/s/389226/
+Sword Movement Single 3 | deleted_user_6479820 | CC0 1.0 | https://freesound.org/s/395264/
+cloves 01.wav | Anthousai | CC0 1.0 | https://freesound.org/s/398881/
+chocolate covered almonds - 3 shakes.wav | Anthousai | CC0 1.0 | https://freesound.org/s/398882/
+cemeterygate16.aif | celadon_noise | CC0 1.0 | https://freesound.org/s/399449/
+dying cough.aif | Soulbuddy | CC BY 3.0 | https://freesound.org/s/399463/
+Door Open Close Heavy Wooden Medium Creak Seal Theatre | LampEight | CC0 1.0 | https://freesound.org/s/402464/
+7. Aleteo 2.wav | las98 | CC0 1.0 | https://freesound.org/s/409643/
+Cracking Knuckles.m4a | TheScarlettWitch89 | CC BY 3.0 | https://freesound.org/s/414979/
+Male gasp | pfranzen | CC BY 3.0 | https://freesound.org/s/416510/
+Torch_Swinging Quickly 1.wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426206/
+Torch_Swinging_ medium speed 1.wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426207/
+Fire Torch_whoosh 1 (medium speed).wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426208/
+Fire Torch_Whoosh 2(medium speed).wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426209/
+heavy impact 1.wav | aropson | CC BY 3.0 | https://freesound.org/s/429169/
+
+== The Clatter and the Widow Fig (made by tools/sounds/monsters_hard.py from assets/sound_monsters_hard.json) ==
+cues/Clatter_*/*.wav, cues/WidowFig_*/*.wav, cues/Hit_China|Hit_Wood/*.wav | cut, slowed and layered from the recordings
+below (Freesound, through the FSD50K data set, E. Fonseca et al., https://zenodo.org/records/4060432) and from those of the three other monsters above
+Breaking saucer | jorickhoofd | CC BY 3.0 | https://freesound.org/s/179249/
+Breaking plate 2 | jorickhoofd | CC BY 3.0 | https://freesound.org/s/179250/
+Breaking plate 1 | jorickhoofd | CC BY 3.0 | https://freesound.org/s/179251/
+BreakingVase04.wav | kingsrow | CC0 | https://freesound.org/s/194682/
+BreakingVase03.wav | kingsrow | CC0 | https://freesound.org/s/194683/
+BreakingVase02.wav | kingsrow | CC0 | https://freesound.org/s/194684/
+BreakingVase01.wav | kingsrow | CC0 | https://freesound.org/s/194685/
+Astioita ja lasia rikki / Glass, dishes, tableware break, table or a cupboard falls, mix | YleArkisto | CC BY 3.0 | https://freesound.org/s/347496/
+47. Jarrón rompiendose.wav | juanj105 | CC0 | https://freesound.org/s/430702/
+Tea Cups Clinking_loud.wav | tlcolbe | CC0 | https://freesound.org/s/406718/
+Tea Cup Clank.wav | RossBell | CC0 | https://freesound.org/s/389432/
+Plate.wav | RutgerMuller | CC0 | https://freesound.org/s/51161/
+TwoPlatesClashing.wav | mikaelfernstrom | CC BY 3.0 | https://freesound.org/s/68736/
+ceramicCups1.wav | kikuchiyo | CC0 | https://freesound.org/s/214187/
+ceramicCups4.wav | kikuchiyo | CC0 | https://freesound.org/s/214190/
+ceramicCups7.wav | kikuchiyo | CC0 | https://freesound.org/s/214193/
+Ceramic Tink | OwlStorm | CC BY 3.0 | https://freesound.org/s/209014/
+Hit to plates 01.wav | michael_kur95 | CC BY 3.0 | https://freesound.org/s/255208/
+putting_cup1.mp3 | Taira Komori | CC BY 3.0 | https://freesound.org/s/212627/
+Cup on Table | dersuperanton | CC BY 3.0 | https://freesound.org/s/435557/
+Stacking Plates In Kitchen Cupboard.wav | Glitchedtones | CC0 | https://freesound.org/s/322407/
+Plates 3 | Aiwha | CC BY 3.0 | https://freesound.org/s/417448/
+dishes clearing.aiff | benjaminharveydesign | CC0 | https://freesound.org/s/316643/
+pottery-cacharros.wav | suzenako | CC BY 3.0 | https://freesound.org/s/320909/
+tea_cup06-rattle.wav | andre.rocha.nascimento | CC BY 3.0 | https://freesound.org/s/50117/
+Plates 2 | Aiwha | CC BY 3.0 | https://freesound.org/s/417449/
+steel knife scraped on a ceramic bowl 2 | ChrisReierson | CC BY 3.0 | https://freesound.org/s/396592/
+Rocks in a bucket.wav | Hortilux | CC0 | https://freesound.org/s/204110/
+Concrete and Glass breaking in dumpster | rodincoil | CC0 | https://freesound.org/s/321143/
+WoodSmashAndFall_04.wav | zimbot | CC BY 3.0 | https://freesound.org/s/89391/
+Tiny Hammer on Stone.wav | meggiepie | CC0 | https://freesound.org/s/389692/
+leafpilehit.wav | j1987 | CC0 | https://freesound.org/s/106130/
+Crumpling Leaves | Hjkloom11 | CC0 | https://freesound.org/s/411070/
+Walking through leaves | markbolden | CC0 | https://freesound.org/s/421791/
+rustling_leaves.wav | laurenmg95 | CC BY 3.0 | https://freesound.org/s/386667/
+LEAVES.wav | xtrgamr | CC BY 3.0 | https://freesound.org/s/253612/
+Whip Crack Swish | deleted_user_6479820 | CC0 | https://freesound.org/s/394099/
+whip.mp3 | animationIsaac | CC0 | https://freesound.org/s/149897/
+Ropeswoosh 1.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/77936/
+Ropeswoosh 2.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/77937/
+Ropeswoosh 3.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/77938/
+Ropeswoosh 5.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/78249/

@@ -189,13 +189,27 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 		LegCarry.FingerDeg.Y = (*CarryJson)->TryGetNumberField(TEXT("fingerFar"), Number) ? Number : 0.0;
 		LegCarry.BlendSeconds = (*CarryJson)->TryGetNumberField(TEXT("blendSeconds"), Number) ? static_cast<float>(Number) : 0.0f;
 		LegCarry.TurnDeg = (*CarryJson)->TryGetNumberField(TEXT("turnDeg"), Number) ? static_cast<float>(Number) : 0.0f;
-		LegCarry.bFlesh = (*CarryJson)->HasField(TEXT("flesh"));
+		FString MadeOf;
+		LegCarry.Stuff = (*CarryJson)->TryGetStringField(TEXT("madeOf"), MadeOf) ? HardBreak::FromName(MadeOf) : EHardStuff::None;
+		LegCarry.bFlesh = (*CarryJson)->HasField(TEXT("flesh")) || LegCarry.Stuff != EHardStuff::None;
 		const TArray<TSharedPtr<FJsonValue>>* Flesh = nullptr;
 		if ((*CarryJson)->TryGetArrayField(TEXT("flesh"), Flesh) && Flesh && Flesh->Num() >= 3)
 		{
 			LegCarry.Skin = FLinearColor(static_cast<float>((*Flesh)[0]->AsNumber()), static_cast<float>((*Flesh)[1]->AsNumber()), static_cast<float>((*Flesh)[2]->AsNumber()));
 		}
 		LegCarry.bClimbs = (*CarryJson)->HasField(TEXT("climbs"));
+		const TArray<TSharedPtr<FJsonValue>>* LimpJson = nullptr;
+		if ((*CarryJson)->TryGetArrayField(TEXT("limp"), LimpJson) && LimpJson)
+		{
+			for (const TSharedPtr<FJsonValue>& One : *LimpJson)
+			{
+				const TArray<TSharedPtr<FJsonValue>>* Words = nullptr;
+				if (One.IsValid() && One->TryGetArray(Words) && Words && Words->Num() == 2)
+				{
+					LegCarry.Limp.Emplace((*Words)[0]->AsString(), (*Words)[1]->AsString());
+				}
+			}
+		}
 	}
 	const TSharedPtr<FJsonObject>* SeverJson = nullptr;
 	if (Json.TryGetObjectField(TEXT("sever"), SeverJson) && SeverJson && SeverJson->IsValid())

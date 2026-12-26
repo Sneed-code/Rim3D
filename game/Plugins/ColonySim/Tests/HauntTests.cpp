@@ -1,0 +1,339 @@
+// The other three monsters (docs/design/haunts.md, party-line.md "The Cradle"): they grab, carry off, and come by night.
+
+#include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Haunts.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Hunter.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Narrator.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Save.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace colony;
+
+#define HAUNT_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool hauntOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(hauntOk, #__VA_ARGS__);                \
+        if (!hauntOk) {                                      \
+            return;                                         \
+        }                                                   \
+    } while (0)
+
+namespace {
+
+std::shared_ptr<const DefDatabase> hauntDefs() {
+    static const std::shared_ptr<const DefDatabase> defs = [] {
+        namespace fs = std::filesystem;
+        const fs::path root = fs::path(COLONY_DATA_DIR);
+        std::vector<fs::path> files;
+        for (const auto& entry : fs::recursive_directory_iterator(root / "defs")) {
+            if (entry.is_regular_file() && entry.path().extension() == ".json") {
+                files.push_back(entry.path());
+            }
+        }
+        std::sort(files.begin(), files.end());
+        std::vector<DefSource> sources;
+        for (const fs::path& file : files) {
+            std::ifstream in(file, std::ios::binary);
+            std::stringstream text;
+            text << in.rdbuf();
+            sources.push_back(DefSource{file.parent_path().filename().string(), file.filename().string(), text.str()});
+        }
+        std::ifstream tuningFile(root / "tuning.json", std::ios::binary);
+        std::stringstream tuning;
+        tuning << tuningFile.rdbuf();
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        CHECK(DefDatabase::build(sources, tuning.str(), *db, errors));
+        return db;
+    }();
+    return defs;
+}
+
+struct HauntWorld {
+    std::unique_ptr<Sim> sim;
+
+    explicit HauntWorld(float hour) {
+        SimSettings s;
+        s.seed = 5;
+        s.mapSize = 128;
+        s.flatMap = true;
+        s.startSecond = 20 * kSecondsPerDay + static_cast<int64_t>(hour * static_cast<float>(kSecondsPerHour));
+        sim = std::make_unique<Sim>(s, hauntDefs());
+    }
+    entt::registry& reg() { return sim->things().registry(); }
+    // Standing still, unless `free`: a guard who fights back.
+    Entity person(CellPos at, bool free = false) {
+        const Entity p = sim->things().spawn("Human", at);
+        (void)reg().get_or_emplace<Colonist>(p);
+        if (free) {
+            Fighter& f = sim->fighters().enlist(p, "drafted");
+            f.drafted = true;
+            f.anchor = at;
+            f.leash = 1.0f;
+        } else {
+            reg().emplace_or_replace<Stunned>(p, Stunned{100000});
+        }
+        return p;
+    }
+    Entity monster(const char* def, const char* faction, CellPos at, Entity prey) {
+        const Entity m = sim->things().spawn(def, at);
+        reg().emplace_or_replace<Faction>(m, Faction{sim->raids().factionId(faction)});
+        Fighter& f = sim->fighters().enlist(m, "hunting");
+        f.advances = true;
+        f.hasGoal = true;
+        const Position& p = reg().get<Position>(prey);
+        f.goal = CellPos{static_cast<int>(p.x), static_cast<int>(p.y), 0};
+        Hunter h;
+        h.aloneSince = std::max<int64_t>(1, sim->time().seconds);
+        reg().emplace_or_replace<Hunter>(m, h);
+        return m;
+    }
+    bool untilHeld(Entity prey, int steps = 2400) {
+        for (int i = 0; i < steps && !sim->thrown().held(prey); ++i) {
+            sim->step();
+        }
+        return sim->thrown().held(prey);
+    }
+    bool untilAboard(Entity beast, int steps = 300) {
+        for (int i = 0; i < steps && sim->thrown().aboard(beast) == kNoEntity; ++i) {
+            sim->step();
+        }
+        return sim->thrown().aboard(beast) != kNoEntity;
+    }
+    int told(EventType type, const std::string& what) const {
+        int n = 0;
+        for (const Event& e : sim->events()) {
+            n += e.type == type && e.message == what ? 1 : 0;
+        }
+        return n;
+    }
+    Entity found(const char* def) {
+        for (const auto [e, thing, health] : reg().view<const Thing, const Health>().each()) {
+            if (thing.def == sim->defs().idOf("Things", def) && !health.dead && sim->things().spawned(e)) {
+                return e;
+            }
+        }
+        return kNoEntity;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("Haunts: the Porch Light and the Undertow take hold of somebody and throw them down again") {
+    for (const char* def : {"PorchLight", "Undertow"}) {
+        CAPTURE(def);
+        HauntWorld w(22.0f);
+        const Entity prey = w.person(CellPos{64, 64, 0});
+        const Entity beast = w.monster(def, "Haunts", CellPos{64, 50, 0}, prey);
+        HAUNT_REQUIRE(w.untilHeld(prey));
+        CHECK(w.sim->thrown().grabbing(beast));
+        CHECK(w.sim->thrown().aboard(beast) == kNoEntity);
+        bool flew = false;
+        for (int i = 0; i < 200 && !flew; ++i) {
+            w.sim->step();
+            flew = w.sim->thrown().flying(prey);
+        }
+        CHECK(flew);
+        CHECK_FALSE(w.reg().all_of<Kidnapped>(prey));
+    }
+}
+
+TEST_CASE("The Cradle: it lays whoever it catches in its ribs and runs home with them, also after a save") {
+    HauntWorld w(12.0f);
+    const Entity prey = w.person(CellPos{64, 40, 0});
+    w.person(CellPos{20, 100, 0});  // the colony goes on
+    const Entity beast = w.monster("PartyCradle", "PartyLine", CellPos{64, 28, 0}, prey);
+    HAUNT_REQUIRE(w.untilHeld(prey));
+    int lifted = 0;
+    for (int i = 0; i < 300 && w.sim->thrown().aboard(beast) == kNoEntity; ++i) {
+        w.sim->step();
+        lifted += w.told(EventType::PawnKidnapped, "lifted");
+    }
+    HAUNT_REQUIRE(w.sim->thrown().aboard(beast) == prey);
+    CHECK(lifted == 1);
+    HAUNT_REQUIRE(w.reg().all_of<Kidnapped>(prey));
+    CHECK(w.reg().get<Kidnapped>(prey).by == beast);
+    CHECK(w.reg().get<Fighter>(beast).mode == FightMode::Flee);
+    w.sim->stepMany(20);
+    // In its ribs all the way, and drawn as running, not as grabbing.
+    const Position& a = w.reg().get<Position>(beast);
+    const Position& b = w.reg().get<Position>(prey);
+    CHECK(std::hypot(a.x - b.x, a.y - b.y) < 1.2f);
+    Snapshot seen;
+    w.sim->writeSnapshot(seen);
+    const ThingView* view = seen.find(beast);
+    HAUNT_REQUIRE(view != nullptr);
+    CHECK(view->grabStep == 0);
+
+    const std::vector<uint8_t> bytes = saveSim(*w.sim);
+    SaveLoadResult again = loadSim(bytes, hauntDefs());
+    HAUNT_REQUIRE(again.sim != nullptr);
+    CHECK(saveSim(*again.sim) == bytes);
+    int left = 0;
+    for (int i = 0; i < 1500 && left == 0; ++i) {
+        w.sim->step();
+        again.sim->step();
+        left += w.told(EventType::PawnKidnapped, "left the map");
+    }
+    CHECK(left == 1);
+    CHECK(again.sim->stateHash() == w.sim->stateHash());
+    CHECK((!w.reg().valid(prey) || !w.sim->things().spawned(prey)));
+    CHECK((!w.reg().valid(beast) || !w.sim->things().spawned(beast)));
+}
+
+TEST_CASE("The Cradle: killed on the way, it lets them go") {
+    HauntWorld w(12.0f);
+    const Entity prey = w.person(CellPos{64, 64, 0});
+    const Entity beast = w.monster("PartyCradle", "PartyLine", CellPos{64, 52, 0}, prey);
+    HAUNT_REQUIRE(w.untilHeld(prey));
+    HAUNT_REQUIRE(w.untilAboard(beast));
+    w.sim->stepMany(10);
+    HealthSystem& hs = w.sim->health();
+    for (int i = 0; i < 200 && !w.reg().get<Health>(beast).dead; ++i) {
+        (void)hs.applyHit(beast, hs.damageTypeId("Cut"), 60.0f, 0);
+    }
+    HAUNT_REQUIRE(w.reg().get<Health>(beast).dead);
+    w.sim->stepMany(3);
+    CHECK_FALSE(w.reg().all_of<Kidnapped>(prey));
+    CHECK_FALSE(w.sim->thrown().held(prey));
+    CHECK(w.sim->things().spawned(prey));
+    CHECK_FALSE(w.reg().get<Health>(prey).dead);
+}
+
+TEST_CASE("The Cradle: it can't keep the one the story is about, and drops them") {
+    HauntWorld w(12.0f);
+    const Entity prey = w.person(CellPos{64, 64, 0});
+    w.reg().get<Colonist>(prey).protagonist = true;
+    const Entity beast = w.monster("PartyCradle", "PartyLine", CellPos{64, 52, 0}, prey);
+    HAUNT_REQUIRE(w.untilHeld(prey));
+    for (int i = 0; i < 200 && w.sim->thrown().held(prey); ++i) {
+        w.sim->step();
+        CHECK(w.sim->thrown().aboard(beast) == kNoEntity);
+    }
+    CHECK_FALSE(w.sim->thrown().held(prey));
+    CHECK_FALSE(w.reg().all_of<Kidnapped>(prey));
+}
+
+TEST_CASE("The Cradle: it comes with the Party Line's middling raids, the Guess only with the biggest") {
+    for (const float points : {600.0f, 1000.0f, 1700.0f}) {
+        CAPTURE(points);
+        HauntWorld w(12.0f);
+        w.person(CellPos{64, 64, 0});
+        std::string error;
+        HAUNT_REQUIRE(w.sim->raids().startRaid("PartyLine", points, 0, RaidStrategy::Assault, -1.0f, error));
+        bool cradle = false;
+        bool guess = false;
+        for (int i = 0; i < 1100; ++i) {
+            w.sim->step();
+            cradle = cradle || w.found("PartyCradle") != kNoEntity;
+            guess = guess || w.found("PartyGuess") != kNoEntity;
+        }
+        CHECK(cradle == (points >= 800.0f));
+        CHECK(guess == (points >= 1500.0f));
+    }
+}
+
+TEST_CASE("Haunts: the hours run over midnight") {
+    const Def& light = hauntDefs()->get(hauntDefs()->idOf("Things", "PorchLight"));
+    CHECK(HauntSystem::awake(light, 20));
+    CHECK(HauntSystem::awake(light, 0));
+    CHECK(HauntSystem::awake(light, 3));
+    CHECK_FALSE(HauntSystem::awake(light, 4));
+    CHECK_FALSE(HauntSystem::awake(light, 12));
+}
+
+TEST_CASE("Haunts: the Porch Light comes in from the edge at night, and goes home by day") {
+    HauntWorld w(3.7f);
+    w.person(CellPos{64, 64, 0});
+    const Def& incident = w.sim->defs().get(w.sim->defs().idOf("Incidents", "PorchLight"));
+    IncidentFiring small;
+    small.points = 50.0f;
+    CHECK_FALSE(w.sim->haunts().come(incident, small));
+    CHECK_FALSE(small.error.empty());
+    std::string error;
+    HAUNT_REQUIRE(w.sim->narrator().fire("PorchLight", 600.0f, error));
+    const Entity light = w.found("PorchLight");
+    HAUNT_REQUIRE(light != kNoEntity);
+    const Position at = w.reg().get<Position>(light);
+    CHECK(std::min({at.x, at.y, 128.0f - at.x, 128.0f - at.y}) < 4.0f);
+    CHECK(w.sim->fighters().factionOf(light) == w.sim->raids().factionId("Haunts"));
+    // Nobody to be found: it still leaves when it gets light.
+    for (const auto [e, colonist] : w.reg().view<const Colonist>().each()) {
+        (void)colonist;
+        w.reg().get<Position>(e).x = 64.5f;
+    }
+    bool gone = false;
+    for (int i = 0; i < 9000 && !gone; ++i) {
+        w.sim->step();
+        gone = !w.reg().valid(light) || !w.sim->things().spawned(light);
+    }
+    CHECK(gone);
+    CHECK_FALSE(HauntSystem::awake(w.sim->defs().get(w.sim->defs().idOf("Things", "PorchLight")), w.sim->time().hourOfDay()));
+
+    HauntWorld noon(12.0f);
+    noon.person(CellPos{64, 64, 0});
+    IncidentFiring byDay;
+    byDay.points = 600.0f;
+    CHECK_FALSE(noon.sim->haunts().come(incident, byDay));
+}
+
+TEST_CASE("Haunts: the Undertow needs water, comes up out of it, and goes back under") {
+    HauntWorld dry(23.0f);
+    dry.person(CellPos{64, 64, 0});
+    const Def& incident = dry.sim->defs().get(dry.sim->defs().idOf("Incidents", "Undertow"));
+    IncidentFiring f;
+    f.points = 600.0f;
+    CHECK_FALSE(dry.sim->haunts().come(incident, f));
+    CHECK(f.error == "there is no water near the colony for it to come out of");
+
+    HauntWorld w(4.7f);
+    for (int y = 90; y < 104; ++y) {
+        for (int x = 40; x < 90; ++x) {
+            w.sim->editMap().setTerrain(CellPos{x, y, 0}, Terrain::ShallowWater);
+        }
+    }
+    w.sim->step();
+    const Entity prey = w.person(CellPos{64, 40, 0});
+    std::string error;
+    const bool came = w.sim->narrator().fire("Undertow", 600.0f, error);
+    CHECK_MESSAGE(came, error);
+    const Entity heap = w.found("Undertow");
+    HAUNT_REQUIRE(heap != kNoEntity);
+    const auto wet = [&](Entity e) {
+        const Position& p = w.reg().get<Position>(e);
+        return w.sim->map().waterDepthAt(p.x, p.y) > 0.2f;
+    };
+    CHECK(wet(heap));
+    w.reg().get<Position>(prey).y = 40.5f;
+    bool left = false;
+    bool wasWet = false;
+    for (int i = 0; i < 9000 && !left; ++i) {
+        wasWet = wet(heap);
+        w.sim->step();
+        left = !w.reg().valid(heap) || !w.sim->things().spawned(heap);
+    }
+    CHECK(left);
+    CHECK(wasWet);  // under, not off over the land
+}

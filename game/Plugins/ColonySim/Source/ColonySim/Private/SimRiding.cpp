@@ -61,6 +61,14 @@ void Sim::setUpRiding() {
         }
     });
     animals_->setThrown(thrown_.get());
+    fighters_->setThrown(thrown_.get());
+    raids_->setThrown(thrown_.get());
+    thrown_->setKeeper([this](Entity beast, Entity prey) { return raids_->takeAboard(beast, prey); },
+                       [this](Entity prey) {
+                           if (things_->registry().valid(prey)) {
+                               things_->registry().remove<Kidnapped>(prey);
+                           }
+                       });
     setUpAbilities();
     setUpSpells();
     setUpFlight();

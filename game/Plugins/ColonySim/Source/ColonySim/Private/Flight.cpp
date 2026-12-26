@@ -19,6 +19,7 @@
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/WallRun.h"
 #include "ColonySim/WorkFlights.h"
 
 #include <algorithm>
@@ -134,6 +135,9 @@ bool aloftNow(const entt::registry& reg, Entity pawn) {
     const Flight* f = reg.try_get<Flight>(pawn);
     if (f != nullptr && f->phase != FlightPhase::Ground) {
         return true;
+    }
+    if (const WallRunner* w = reg.try_get<WallRunner>(pawn); w != nullptr && w->move != WallMove::Ground) {
+        return true;  // up a wall or on its way there (wall-running.md)
     }
     const CraftFare* fare = reg.try_get<CraftFare>(pawn);
     return fare != nullptr && fare->seat != CraftFare::kNoSeat;  // aboard a craft

@@ -17,6 +17,7 @@
 #include "Misc/ScopeExit.h"
 
 #include "FightSubsystem.h"
+#include "HardBreak.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -670,6 +671,16 @@ void UBloodSubsystem::DrawHit(const FBloodHit& Hit)
 	{
 		return;  // burns char; they do not bleed
 	}
+	// A body of china chips; one of wood splinters and lets a little sap (monsters.md "China and wood").
+	const EHardStuff Stuff = View && View->def.valid() ? HardBreak::Of(Sim->defs().get(View->def)) : EHardStuff::None;
+	if (Stuff != EHardStuff::None && GetWorld())
+	{
+		HardBreak::Hit(*GetWorld(), Stuff, Hit.At, Hit.Direction.IsNearlyZero() ? -FVector::UpVector : Hit.Direction, Hit.Damage);
+		if (Stuff != EHardStuff::Wood)
+		{
+			return;
+		}
+	}
 	FBloodFluid Fluid = Hit.Fluid;
 	if (!Hit.bHasFluid && View)
 	{
@@ -681,6 +692,10 @@ void UBloodSubsystem::DrawHit(const FBloodHit& Hit)
 	if (Kind == EBloodWound::Blunt && Hit.Damage < 5.0f && Hit.Force < 0.0f)
 	{
 		Force *= 0.4f;  // a light blow bruises: a little blood at most
+	}
+	if (Stuff == EHardStuff::Wood)
+	{
+		Force = FMath::Min(0.35f * Force, 0.5f);  // sap wells up, nothing pumps it
 	}
 	const int32 MaxDrops = FMath::Max(100, GBloodMaxDrops.GetValueOnGameThread());
 	const float Room = FMath::Clamp(static_cast<float>(MaxDrops - Drops.Num()) / static_cast<float>(MaxDrops) * 1.5f, 0.12f, 1.0f);

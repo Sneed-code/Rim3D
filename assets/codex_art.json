@@ -744,6 +744,18 @@
    "kind": "creature",
    "lamps": false
   },
+  "PorchLight": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "PartyCradle": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Undertow": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Mech_Scyther": {
    "kind": "creature"
   },

@@ -16,6 +16,8 @@ class USimAnimalSubsystem;
 class USimSubsystem;
 class USkeletalMeshComponent;
 class UPoseableMeshComponent;
+class UPointLightComponent;
+class UMaterialInstanceDynamic;
 class UAnimSequence;
 namespace colony { struct AnimalLook; struct ThingView; }
 
@@ -208,6 +210,15 @@ private:
 	/** How fast the leap's clip plays so that it comes down as the sim's spring does. */
 	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
 	float PounceRate = 1.0f;
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> Lamp;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> LampSkins;
+	float LampLevel = 1.0f;
+	float LampGape = 0.0f;
+	float LampRest = 0.0f;
+	float LampClock = 0.0f;
+	float LampShown = -1.0f;
 	bool bGrabbing = false;  // its AttackGrab clip is on, kept to the sim's steps
 	/** A grab is drawn on a poseable copy of the body: the jaws open as wide as whoever is between them is thick, and when the
 	 *  grab ends, on time or cut short, the copy eases from the pose it was in into whatever it does next. */
@@ -301,6 +312,34 @@ private:
 	/** The SeveredBits already drawn on it. */
 	uint16 FleshTorn = 0;
 	/**
+	 * Then it falls limp, as heavy as it is, every joint loose, from the pose it died in and at the speed it had, by the rule for
+	 * loose things (ULooseSubsystem::TakePosed), and lies as it came to rest. China falls to pieces instead (BreakHard).
+	 */
+	void FallDead(const colony::ThingView& Now, const FVector& Away);
+	bool bFallen = false;
+	int32 DeadFrames = 0;
+	bool bFoundDead = false;
+	uint32 LimpId = 0;
+	/** How many of its bones were gone when it was last taken up: more now, and it lies differently. */
+	int32 LimpGone = 0;
+	FVector GoingCm = FVector::ZeroVector;
+	/** How high a tree's crown was as it died (over its own foot). */
+	float CrownStoodCm = 0.0f;
+	/** One made of china or wood comes apart (monsters.md "China and wood"), piece by piece as it goes down. */
+	void BreakHard(const colony::ThingView& Now, bool bTeleported, float GameDelta);
+	/** Throws the piece of it on `Bone` (and what still hangs on that) off, its bits flying. False: it is gone already. */
+	bool BreakHardBone(FName Bone, const FVector& Velocity, int32 Bits);
+	float HardAge = -1.0f;  // game seconds since it died, -1 while it lives
+	int32 HardStage = 0;
+	/** Where it is on a wall (docs/design/wall-running.md): its place and turn in the world, eased from the sim's steps. */
+	bool PlaceOnWall(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
+	bool bOnWall = false;
+	bool bWallLeap = false;
+	FTransform WallPlace = FTransform::Identity;
+	/** The same place in a flat space of its own, where its feet are planted: as far on as it has run, turned as it has turned. */
+	FTransform WallFlat = FTransform::Identity;
+	float WallSpeedCm = 0.0f;
+	/**
 	 * A dead war machine is a wreck (sneed 2026-12-03, MachineWreck.h): it blows apart (random limbs and big parts thrown
 	 * off with sparks), its pose freezes and it topples and drops until what is left lies on the ground, solid; carried
 	 * (X), the chassis rides on the carrier's back and the last limbs fall off. False while it is not a wreck.
@@ -374,6 +413,8 @@ private:
 	/** The hive colour its chitin slots were given (for the smoke test), and seconds of the field bubble owed. */
 	FLinearColor ChitinColour = FLinearColor::White;
 	float FieldDebt = 0.0f;
+	/** The lamp some creatures carry (FSimAnimalModel::LampBone): its light and whatever of its skin shines. */
+	void DrawLamp(const colony::ThingView& Now, float GameDelta);
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
 	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */
@@ -416,6 +457,9 @@ public:
 	/** Its physics bodies on again in the pose it lies in, for the rule for loose things to move (a car comes); it freezes again
 	 *  by itself once that lets go of it. */
 	void ThawCarcass();
+	/** A dead monster lying limp, and the call that lets the rule move it again (FallDead). */
+	bool IsFallen() const { return bFallen; }
+	bool GoLimp(const colony::ThingView& Now, const FVector& Velocity);
 	bool IsCarcassFallback() const { return bCarcassNoRagdoll; }
 	/** The box of its visible bones now (world), and as it was when it froze. */
 	FBox GetCarcassBoneBox() const;

@@ -868,6 +868,41 @@ FVector FSimMachineWreck::RestCentre(const USkinnedMeshComponent& Mesh) const
 	return Box.IsValid ? Box.GetCenter() : Mesh.Bounds.Origin;
 }
 
+int32 FSimMachineWreck::CountGone() const
+{
+	int32 Count = 0;
+	for (const bool bGone : BoneGone)
+	{
+		Count += bGone ? 1 : 0;
+	}
+	return Count;
+}
+
+void FSimMachineWreck::SkinByBone(int32 Most, TArray<TArray<FVector>>& Out) const
+{
+	Out.Reset();
+	Out.SetNum(InvRef.Num());
+	TArray<int32> Count;
+	Count.Init(0, InvRef.Num());
+	for (const int32 Bone : VertexBone)
+	{
+		if (Count.IsValidIndex(Bone))
+		{
+			++Count[Bone];
+		}
+	}
+	TArray<int32> Seen;
+	Seen.Init(0, InvRef.Num());
+	for (int32 V = 0; V < VertexBone.Num(); ++V)
+	{
+		const int32 Bone = VertexBone[V];
+		if (Count.IsValidIndex(Bone) && !IsBoneGone(Bone) && Seen[Bone]++ % FMath::Max(1, Count[Bone] / FMath::Max(1, Most)) == 0)
+		{
+			Out[Bone].Add(FVector(RefPosition[V]));
+		}
+	}
+}
+
 void FSimMachineWreck::MarkGone(const USkinnedMeshComponent& Mesh, FName BoneName)
 {
 	const int32 Top = bReady ? Mesh.GetBoneIndex(BoneName) : INDEX_NONE;
