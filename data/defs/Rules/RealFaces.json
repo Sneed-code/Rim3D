@@ -9,7 +9,7 @@
     "frameOwnRoll": 0.6,
     "women": {
       "sliders": {"faceCheekbones": 0.16, "faceLips": 0.16, "faceJaw": -0.08, "faceNoseWidth": -0.12, "faceEyeSize": 0.08, "faceCheeks": 0.08},
-      "names": ["Maren", "Talia", "Noor", "Inez", "Vera", "Odile", "Kaya", "Senna"],
+      "names": ["Elin", "Talia", "Noor", "Inez", "Vera", "Odile", "Kaya", "Senna"],
       "seeds": [4, 37, 174, 221, 316, 355, 358, 378],
       "frames": ["Slender", "Curved", "Wide hips", "Athletic", "Straight", "Sturdy"],
       "frameValues": {

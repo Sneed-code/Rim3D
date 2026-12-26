@@ -92,7 +92,7 @@ TEST_CASE("Living face: tired lids hang, frightened ones don't, a low mood turns
 TEST_CASE("Real faces: a number is always the same face, two are clearly different ones, none is far out") {
     const auto defs = faceTestDefs();
     const RealFaceRules rules = RealFaceRules::read(*defs);
-    REQUIRE(rules.lopsidedWays[9]);
+    CHECK(rules.lopsidedWays[9]);
     std::vector<RealFaceWeights> faces;
     float least = 100.0f;
     float sum = 0.0f;
@@ -125,7 +125,7 @@ TEST_CASE("Real faces: blending goes from one preset to the other, the strength 
     CHECK(faceTestApart(blendFaces(a, b, 0.5f, 1.0f), a) < faceTestApart(a, b));
     CHECK(faceTestLength(blendFaces(a, b, 0.3f, 0.0f)) == 0.0f);
     for (int s = 0; s < 2; ++s) {
-        REQUIRE(rules.presets[s].size() >= 6);
+        CHECK(rules.presets[s].size() >= 6);
         for (const RealFacePreset& preset : rules.presets[s]) CHECK_FALSE(preset.name.empty());
     }
 }
@@ -134,7 +134,7 @@ TEST_CASE("Body frames: a number is always the same build, people differ, none i
     const auto defs = faceTestDefs();
     const RealFaceRules rules = RealFaceRules::read(*defs);
     for (int s = 0; s < 2; ++s) {
-        REQUIRE(rules.frames[s].size() >= 5);
+        CHECK(rules.frames[s].size() >= 5);
         float low = 1.0f;
         float high = -1.0f;
         for (uint32_t seed = 1; seed <= 100; ++seed) {
