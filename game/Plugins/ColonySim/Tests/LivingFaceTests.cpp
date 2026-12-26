@@ -1,3 +1,4 @@
+#include "ColonySim/BrowHairs.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/FaceLooks.h"
 #include "ColonySim/LivingFace.h"
@@ -171,24 +172,98 @@ TEST_CASE("Face looks: makeup is a person's own, some of the women's and hardly 
         worn[0] += ownMakeup(rules, true, seed) > 0 ? 1 : 0;
         worn[1] += ownMakeup(rules, false, seed) > 0 ? 1 : 0;
     }
-    CHECK(worn[0] > 1000);
-    CHECK(worn[0] < 1600);
+    CHECK(worn[0] > 300);
+    CHECK(worn[0] < 900);
     CHECK(worn[1] < 160);
     const std::array<float, 3> pale = {0.70f, 0.50f, 0.40f};
     const std::array<float, 3> deep = {0.09f, 0.045f, 0.025f};
     const auto light = [](const std::array<float, 4>& c) { return 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2]; };
     for (int i = 0; i < static_cast<int>(rules.looks.size()); ++i) {
-        const FaceMakeup onDeep = makeupOn(rules, i, 1.0f, true, deep);
+        const FaceMakeup onDeep = makeupOn(rules, i, 1.0f, true, deep, 7);
         CHECK(light(onDeep.shadow) <= 0.3f * deep[0] + 0.59f * deep[1] + 0.11f * deep[2]);
         CHECK(light(onDeep.lip) <= 0.3f * deep[0] + 0.59f * deep[1] + 0.11f * deep[2]);
         // None of it leaves only the lips' own shine.
-        const FaceMakeup off = makeupOn(rules, i, 0.0f, true, pale);
+        const FaceMakeup off = makeupOn(rules, i, 0.0f, true, pale, 7);
         CHECK(off.shadow[3] == 0.0f);
-        CHECK(off.lip[3] == 0.0f);
+        CHECK(off.lip == ownLips(rules, true, pale, 7));
         CHECK(off.liner == 0.0f);
         CHECK(off.gloss == doctest::Approx(rules.gloss[0]));
     }
-    CHECK(makeupOn(rules, 99, 1.0f, true, pale).lip[3] == 0.0f);
+    CHECK(makeupOn(rules, 99, 1.0f, true, pale, 7).lip == ownLips(rules, true, pale, 7));
+    // Lipstick is chosen in character creation: random people have bare lips.
+    for (uint32_t seed = 0; seed < 500; ++seed) {
+        const FaceMakeup own = makeupOn(rules, ownMakeup(rules, true, seed), 1.0f, true, pale, seed);
+        const std::array<float, 4> bare = ownLips(rules, true, pale, seed);
+        for (size_t k = 0; k < 4; ++k) CHECK(own.lip[k] == doctest::Approx(bare[k]));
+    }
+}
+
+TEST_CASE("Face looks: bare lips are the person's own skin, deeper and redder, on every skin, and not the same on everybody") {
+    const FaceLookRules rules = FaceLookRules::read(*faceTestDefs());
+    CHECK(rules.lips.size() >= 4);
+    const std::array<float, 3> skins[] = {{0.79f, 0.51f, 0.39f}, {0.57f, 0.34f, 0.21f}, {0.37f, 0.19f, 0.11f}, {0.16f, 0.075f, 0.045f}, {0.055f, 0.028f, 0.018f}};
+    for (const std::array<float, 3>& skin : skins) {
+        float palest = 1.0f;
+        float deepest = 0.0f;
+        for (uint32_t seed = 0; seed < 200; ++seed) {
+            const std::array<float, 4> lip = ownLips(rules, true, skin, seed);
+            CHECK(lip == ownLips(rules, true, skin, seed));
+            CHECK(lip[3] > 0.5f);
+            const float ratio = (0.3f * lip[0] + 0.59f * lip[1] + 0.11f * lip[2]) / (0.3f * skin[0] + 0.59f * skin[1] + 0.11f * skin[2]);
+            CHECK(ratio < 0.98f);
+            CHECK(ratio > 0.40f);
+            CHECK(lip[0] / lip[1] > skin[0] / skin[1]);
+            palest = std::min(palest, ratio);
+            deepest = std::max(deepest, ratio);
+        }
+        CHECK(deepest - palest > 0.08f);
+    }
+}
+
+TEST_CASE("Brows: a number is always the same brows, many differ, and every slider does what it says") {
+    const BrowRules rules = BrowRules::read(*faceTestDefs());
+    CHECK(rules.shapes.size() >= 6);
+    const auto covered = [&rules](const BrowStyle& style, float* middle) {
+        const std::vector<uint8_t> card = drawBrows(rules, true, style, 1, 256);
+        CHECK(card.size() == 256u * 256u * 2u);
+        // The upper brow alone: how much there is of it, and how high its middle lies over its two ends.
+        double sum = 0.0;
+        double high = 0.0;
+        for (size_t y = 0; y < 140; ++y) {
+            for (size_t x = 0; x < 256; ++x) {
+                const double a = card[2 * (y * 256 + x) + 1];
+                sum += a;
+                high += a * static_cast<double>(y);
+            }
+        }
+        if (middle != nullptr) *middle = static_cast<float>(high / sum);
+        return static_cast<float>(sum);
+    };
+    BrowStyle plain;
+    float level = 0.0f;
+    float raised = 0.0f;
+    const float usual = covered(plain, &level);
+    CHECK(usual > 0.0f);
+    BrowStyle style = plain;
+    style.thickness = 1.5f;
+    CHECK(covered(style, nullptr) > usual * 1.1f);
+    style = plain;
+    style.fullness = 0.4f;
+    CHECK(covered(style, nullptr) < usual * 0.8f);
+    style = plain;
+    style.arch = 1.0f;
+    covered(style, &raised);
+    CHECK(raised < level - 1.0f);  // up the picture
+    std::vector<int> seen(rules.shapes.size(), 0);
+    for (uint32_t seed = 0; seed < 500; ++seed) {
+        const BrowStyle own = ownBrows(rules, seed % 2 == 0, seed);
+        CHECK(own.thickness == ownBrows(rules, seed % 2 == 0, seed).thickness);
+        CHECK(own.thickness >= 0.7f);
+        CHECK(own.thickness <= 1.3f);
+        ++seen[static_cast<size_t>(own.shape)];
+    }
+    CHECK(std::count(seen.begin(), seen.end(), 0) <= 1);
+    CHECK(drawBrows(rules, false, plain, 3, 128) == drawBrows(rules, false, plain, 3, 128));
 }
 
 TEST_CASE("Face looks: people wear the scans of people about as light as they are") {

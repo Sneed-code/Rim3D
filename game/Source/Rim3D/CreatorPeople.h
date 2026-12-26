@@ -82,7 +82,13 @@ namespace CreatorPeople
 	inline const TCHAR* const MakeupAmountKey = TEXT("makeupAmount");
 	inline const TCHAR* const LipGlossKey = TEXT("lipGloss");
 	inline const TCHAR* const SkinScanKey = TEXT("skinScan");
+	/** Eyebrows (colony::BrowStyle): the shape, then the sliders. Their colour is browR, browG, browB; without them the hair's. */
+	inline const TCHAR* const BrowShapeKey = TEXT("browShape");
+	inline const TCHAR* const BrowThicknessKey = TEXT("browThickness");
+	inline const TCHAR* const BrowFullnessKey = TEXT("browFullness");
+	inline const TCHAR* const BrowArchKey = TEXT("browArch");
 	/** Names for the creator's lists. */
+	TArray<FString> BrowShapeLabels();
 	TArray<FString> MakeupLabels();
 	TArray<FString> SkinScanLabels(bool bFemale);
 	inline const TCHAR* const FaceBlendKey = TEXT("faceBlend");

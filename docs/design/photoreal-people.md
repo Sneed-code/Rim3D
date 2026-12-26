@@ -7,16 +7,17 @@ hand per person. Everybody shown is a grown-up; no rule makes a face younger.
 
 ## The tick box
 
-"Lifelike people" in the graphics options (`Pawns.Lifelike`, on by default), live. Off is exactly the look before it, on the
-same people: every part below asks `IsLifelikeOn()` or the material's `LifelikeOn`. Smoke pictures side by side:
-`newgame_lifelike_<person>_old` and `_new`.
+"Lifelike people" in the graphics options (`Pawns.Lifelike`, on by default), live. Off is the face, skin, lips and makeup from before
+it, on the same people: those parts ask `IsLifelikeOn()` or the material's `LifelikeOn`. The hair is not part of it: sneed 2026-12-26
+"replace straight away", so there is one version of every hairstyle. Smoke pictures side by side: `newgame_lifelike_<person>_old` and `_new`.
 
 ## Presets or rules?
 
 - **Face shapes** are presets that can be blended, with a strength, and the usual sliders on top.
 - **Skin** is one rule system (`skin-rules.md`) over the two scanned-tone base skins, with a few numbers per person
   (freckles, moles, veins, rosy, stubble, age). No skin is painted for one person.
-- **Hair roots, brows, resting face** are rules only.
+- **Brows** are eight shapes with sliders for thickness, fullness and arch, drawn by rule.
+- **Hair roots and the resting face** are rules only.
 
 ## Faces of real people
 
@@ -58,10 +59,13 @@ shadow from B (`stubble`).
 `LivingFace.h` (`data/defs/Rules/LivingFace.json`): soft lids, a trace of a smile, a hint uneven, different per person, less of it
 the more the face does something. It lies under expressions and lip sync.
 
-## Brows and pores
+## Eyebrows
 
-`tools/makehuman/brow_sheet.py` draws brows hair by hair, three densities per sex, thinning at the outer end; the brow cards show
-them in place of the old painted strip. The pores in the skin code show only close up.
+`BrowHairs.h` draws them hair by hair when somebody first needs them (about 0.01 to 0.02 s) and people with the same brows share the
+picture. `data/defs/Rules/BrowShapes.json` holds eight shapes (natural, straight, soft arch, high arch, rounded, angled, bushy, thin), how
+often women and men have each, and how thickness, fullness and arch spread, so random people differ. Character creation has the shape
+list, the three sliders and their own colour (else they go with the hair). "Low to high brows" and the brow ridge move the face itself.
+MakeHuman's brow cards were cut close round one shape, so `brow_card.py` made wider ones (`assets/people_brows/`).
 
 ## Real skins
 
@@ -78,18 +82,32 @@ Close up everybody also has a real face's own relief: pores, lip creases, the li
 
 ## Lips and makeup
 
-`makeup_sheet.py` draws once where eye shadow, liner, blush and lip colour go; a look is a row of numbers in `FaceLooks.json`
-(`makeupValues`). Random women wear one two times in three, most of them light; men hardly ever. No colour is ever lighter than the
-skin it is on, which would look like chalk on deep skin. Lips hold a little shine on everybody, more with gloss. Character creation has the
-look, how much of it, and lip shine. None on animal and other races' heads yet.
+**Colour and liner follow the face's own lines, never a drawn oval** (sneed 2026-12-26). `makeup_sheet.py` runs along the mesh's own rings:
+the ridge round the lips (`LIP_RINGS`) with its bow, dip and thin corners, fading over 1 mm; the liner on the lash line, thinning to
+nothing where the lids meet. Every shape and expression moves those rings, so it fits blended faces, sliders at their end and an open mouth.
+
+**Bare lips are the default** (sneed: "the original lips were a bit too light, yours look like lipstick"). `ownLips` in `FaceLooks.h` takes
+the person's own skin colour and makes it darker, redder and stronger by how light the skin is (`lipTint` at `lipLight`), then each
+person's own bit deeper or paler, pinker or browner (`lipSpread`). On deep skin the lower lip is pinker than the upper. Satin, not gloss:
+fine creases break the shine up. Lipstick comes only with a makeup look; a look is a row of numbers in `FaceLooks.json`. Random women wear
+a little eye makeup now and then, no lipstick; men nothing. No colour is ever lighter than the skin it is on.
+
+## One face, many colours
+
+A face is not one colour or one shine (`SkinRulesCommandlet.cpp`): forehead yellower, round the mouth and jaw cooler, thin skin under the
+eyes, red wings of the nose; moist on the cheekbones and down the nose, dry between; pores stronger on nose and cheeks than round the eyes; and
+the fine down on the skin that lights the outline up a little. All soft and broken by the same mottling, close up only.
 
 ## Hair that doesn't sit like a cap
 
-`hair_life.py` is one rule for every style, run on the finished hair (`loosen_hair.py`, seconds per style; the grown hair stays, for the
-box off): the hair is lifted off the skull, draws together into locks of many sizes that each lie a little higher, lower or aside of
-the next, ends differ in length, a few strands stray, fine short hairs soften the hairline, and long styles drop a few strands at
-temple and cheek. How much comes from the length of the style's own strands. Shaved heads and afros are left alone. The physics
-guides are chosen again from the loosened strands. Under hats the old pressed hair is worn.
+sneed 2026-12-26: "you absolutely nailed the hair", so its look is settled: don't change it. `hair_life.py` is one rule for every style: the
+hair is lifted off the skull, draws together into locks of many sizes that each lie a little higher, lower or aside of the next, ends differ
+in length, a few strands stray, fine short hairs soften the hairline, and long styles drop a few strands at temple and cheek. How much comes
+from the length of the style's own strands. Shaved heads and afros are left alone. Under hats the flat pressed hair is worn.
+
+`hair-grow` grows and combs, `hair-life` (`loosen_hair.py`, seconds per style) loosens, `hair-grooms` brings the loosened files in under the
+style's own name and stops if one is missing. `hair_clear.py` measures every style on sixteen heads and bodies, small to huge, with the
+game's own fit, and the result stands in `game/Saved/GroomsLife/<base>/grooms.json` (`in_skin`) and in the step's log.
 
 ## Not done
 

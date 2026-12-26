@@ -46,7 +46,15 @@ FaceLookRules FaceLookRules::read(const DefDatabase& defs) {
         r.looks.push_back(std::move(look));
     }
     if (r.looks.empty()) r.looks.push_back({"None", {}, {1.0f, 1.0f}});
+    for (size_t i = 0; i < def->count("lipLight") && def->count("lipTint") >= 3 * (i + 1); ++i) {
+        LipTint lip;
+        lip.light = static_cast<float>(def->numberAt("lipLight", i, 0.0));
+        for (size_t k = 0; k < 3; ++k) lip.tint[k] = std::clamp(static_cast<float>(def->numberAt("lipTint", 3 * i + k, 1.0)), 0.05f, 2.0f);
+        r.lips.push_back(lip);
+    }
     for (size_t s = 0; s < 2; ++s) {
+        r.lipShows[s] = std::clamp(static_cast<float>(def->number((sides[s] + "lipShows").c_str(), 0.0)), 0.0f, 1.0f);
+        r.lipSpread[s] = std::clamp(static_cast<float>(def->numberAt("lipSpread", s, 0.0)), 0.0f, 0.5f);
         r.gloss[s] = std::clamp(static_cast<float>(def->number((sides[s] + "gloss").c_str(), r.gloss[s])), 0.0f, 1.0f);
         const std::string names = sides[s] + "skins";
         for (size_t i = 0; i < def->count(names.c_str()); ++i) {
@@ -69,8 +77,28 @@ int ownMakeup(const FaceLookRules& rules, bool female, uint32_t seed) {
     return 0;
 }
 
-FaceMakeup makeupOn(const FaceLookRules& rules, int index, float amount, bool female, const std::array<float, 3>& skin) {
+std::array<float, 4> ownLips(const FaceLookRules& rules, bool female, const std::array<float, 3>& skin, uint32_t seed) {
+    if (rules.lips.empty()) return {};
+    const float light = makeupLight(skin[0], skin[1], skin[2]);
+    size_t at = 0;
+    while (at + 1 < rules.lips.size() && rules.lips[at + 1].light < light) ++at;
+    const LipTint& a = rules.lips[at];
+    const LipTint& b = rules.lips[std::min(at + 1, rules.lips.size() - 1)];
+    const float t = b.light > a.light ? std::clamp((light - a.light) / (b.light - a.light), 0.0f, 1.0f) : 0.0f;
+    Rng rng(0x11b50000ull + seed, 19);
+    const auto about = [&rng]() { return rng.unit() + rng.unit() - 1.0f; };  // -1 to 1, mostly near 0
+    const float deeper = 1.0f + about() * rules.lipSpread[0];
+    const float pinker = about() * rules.lipSpread[1];
+    std::array<float, 4> out = {};
+    const float ways[3] = {deeper, deeper * (1.0f - pinker * 0.6f), deeper * (1.0f + pinker)};
+    for (size_t i = 0; i < 3; ++i) out[i] = std::clamp(skin[i] * (a.tint[i] + (b.tint[i] - a.tint[i]) * t) * ways[i], 0.0f, 1.0f);
+    out[3] = rules.lipShows[female ? 0 : 1];
+    return out;
+}
+
+FaceMakeup makeupOn(const FaceLookRules& rules, int index, float amount, bool female, const std::array<float, 3>& skin, uint32_t seed) {
     FaceMakeup out;
+    out.lip = ownLips(rules, female, skin, seed);
     out.gloss = rules.gloss[female ? 0 : 1];
     if (index < 0 || index >= static_cast<int>(rules.looks.size())) return out;
     amount = std::clamp(amount, 0.0f, 1.5f);
@@ -85,7 +113,13 @@ FaceMakeup makeupOn(const FaceLookRules& rules, int index, float amount, bool fe
         return c;
     };
     out.shadow = put(worn.shadow);
-    out.lip = put(worn.lip);
+    // Lipstick over the bare lips: one colour and how much of it, as if both were put on one after the other.
+    const std::array<float, 4> stick = put(worn.lip);
+    if (stick[3] > 0.0f) {
+        const float under = out.lip[3] * (1.0f - stick[3]);
+        for (size_t i = 0; i < 3; ++i) out.lip[i] = (stick[i] * stick[3] + out.lip[i] * under) / (stick[3] + under);
+        out.lip[3] = stick[3] + under;
+    }
     out.liner = std::min(1.0f, worn.liner * amount);
     out.blush = std::min(1.0f, worn.blush * amount);
     out.gloss = std::max(out.gloss, worn.gloss * std::min(1.0f, amount));

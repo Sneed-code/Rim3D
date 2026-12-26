@@ -18,7 +18,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import skin_rules  # noqa: E402
-from makeup_sheet import eye_opening  # noqa: E402
+from makeup_sheet import lip_creases  # noqa: E402
 
 # u0, v0, u1, v1 of the drawn half; SkinRulesCommandlet.cpp has the same numbers.
 AREA = (0.7000, 0.5166, 0.9600, 0.7766)
@@ -26,6 +26,24 @@ SIZE = 2048
 # The scan's landmarks on its own texture (thousandths, v down): the right side of the picture, then the middle line.
 SCAN_MARKS = {"inner": (547, 296), "outer": (607, 300), "corner": (555, 467), "wing": (534, 405), "ear": (715, 385),
               "tip": (498, 385), "lip_top": (500, 451), "lip_low": (500, 484), "chin": (500, 588), "bridge": (500, 296)}
+
+
+def eye_opening(mesh, sheet):
+    """Texels round the left eye as (angle, distance in cm from the edge of the open eye, along the lid; under 0 inside)."""
+    eye = mesh.joint["l-eye"]
+    d = sheet.pos - eye
+    far = np.hypot(d[..., 0], d[..., 1])
+    angle = np.arctan2(d[..., 1], d[..., 0])
+    skin = sheet.hit & (sheet.nrm[..., 2] > 0.15) & (d[..., 2] > 0.2) & (far < 2.4)
+    bins = 72
+    which = ((angle + np.pi) / (2 * np.pi) * bins).astype(int) % bins
+    edge = np.array([np.percentile(far[skin & (which == b)], 0.5) if (skin & (which == b)).any() else np.nan for b in range(bins)])
+    good = ~np.isnan(edge)
+    edge = np.interp(np.arange(bins), np.arange(bins)[good], edge[good], period=bins)
+    kernel = np.array([0.25, 0.5, 0.25])
+    edge = np.convolve(np.r_[edge[-1], edge, edge[0]], kernel, "valid")
+    at = (angle + np.pi) / (2 * np.pi) * bins - 0.5
+    return d, far - np.interp(at, np.arange(bins), edge, period=bins), edge
 
 
 def read_glb(path):
@@ -174,6 +192,9 @@ def main():
     ramp = np.minimum(np.arange(SIZE)[::-1], np.arange(SIZE)) / 60.0
     ramp = np.clip(ramp, 0, 1)
     edge = np.minimum(np.clip(np.arange(SIZE)[::-1] / 60.0, 0, 1)[:, None], ramp[None])
+    # The scan's lips are nearly smooth where ours are widest: creases of our own over its own, across the lips.
+    lips, crease = lip_creases(mesh, skin_rules.Sheet(mesh, AREA, SIZE // 2))
+    got = got + cv2.resize((crease * lips).astype(np.float32), (SIZE, SIZE), interpolation=cv2.INTER_CUBIC) * 2.6
     got *= edge
     fill = lambda a: a[full.near[0], full.near[1]]
     got = fill(got)

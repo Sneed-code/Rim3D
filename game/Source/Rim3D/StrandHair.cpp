@@ -16,7 +16,6 @@
 #include "PhysicsEngine/SphereElem.h"
 #include "PhysicsEngine/SphylElem.h"
 #include "Rendering/SkeletalMeshRenderData.h"
-#include "LifelikePeople.h"
 #include "MakeHumanArt.h"
 #include "PawnActor.h"
 #include "ColonySim/Health.h"
@@ -337,9 +336,7 @@ namespace
 	{
 		static TMap<FString, TWeakObjectPtr<UGroomAsset>> Known;
 		static TSet<FString> Missing;
-		FString Name = Groom.GetName();
-		Name.RemoveFromEnd(LifelikeHairSuffix, ESearchCase::CaseSensitive);  // the same style's, loosened
-		Name += TEXT("Under");
+		const FString Name = Groom.GetName() + TEXT("Under");
 		if (Missing.Contains(Name))
 		{
 			return nullptr;
@@ -745,7 +742,9 @@ namespace
 				Left[i] += Entry.Value.LeftMm[i] * Weight;
 			}
 		}
-		S = S.BoundToBox(FVector(-0.3), FVector(0.3));
+		// Several sliders at their end together (high forehead, tall head, heavy brow) stretch a head by more than half: with 0.3 here
+		// the crown came 16 mm through every style (tools/makehuman/hair_clear.py).
+		S = S.BoundToBox(FVector(-0.4), FVector(0.7));
 		// The lift: grow about the skull centre by k so that each scalp point moves out (along its normal) by its leftover.
 		constexpr float HairOffScalpMm = 1.0f;  // the hair lies at least 1.2 mm off the scalp, so a millimetre of skin hides under it
 		float Lift = 0.0f;
@@ -1249,22 +1248,6 @@ UGroomAsset* StrandHairFindGrown(const FString& Base, const FString& CreatorStyl
 			return Pressed;
 		}
 		// No under-a-hat version (Buzz needs none): the plain one.
-	}
-	// Lifelike people: the same style with the lift, locks and loose hairs of a real head (tools/makehuman/hair_life.py), once
-	// the PC has made it.
-	if (IsLifelikeOn())
-	{
-		const FString LooseName = StrandHairGrownName(Base, *Style + LifelikeHairSuffix);
-		static TSet<FString> NoLoose;
-		if (!NoLoose.Contains(LooseName))
-		{
-			if (UGroomAsset* Loose = LoadObject<UGroomAsset>(nullptr, *(FString(StrandHairGrownFolder) / LooseName + TEXT(".") + LooseName), nullptr, LOAD_NoWarn | LOAD_Quiet))
-			{
-				StrandHairHold(Loose);
-				return Loose;
-			}
-			NoLoose.Add(LooseName);
-		}
 	}
 	const FString Name = StrandHairGrownName(Base, *Style);
 	const FString Path = FString(StrandHairGrownFolder) / Name + TEXT(".") + Name;

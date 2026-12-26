@@ -1,11 +1,14 @@
 [
   {
     "defName": "FaceLooks", "source": "ours (docs/design/photoreal-people.md; RimWorld has none)",
-    "comment": "Lifelike people (docs/design/photoreal-people.md 'Real skins', 'Lips and makeup'). makeupValues, in order: eye shadow red, green, blue (sRGB 0 to 1) and how much of it; liner; blush; lip red, green, blue and how much; gloss. wear: how often random people put each on, in the order of 'makeup'. skins: the scans assets/scan_skin.json bakes for each base, the first the one everybody had before; skinLight: how light that person's skin is.",
-    "makeup": ["None", "Bare", "Rosy", "Copper", "Plum", "Smoky", "Red lips"],
+    "comment": "Lifelike people (docs/design/photoreal-people.md 'Real skins', 'Lips and makeup'). makeupValues, in order: eye shadow red, green, blue (sRGB 0 to 1) and how much of it; liner; blush; lip red, green, blue and how much; gloss. wear: how often random people put each on, in the order of 'makeup'. skins: the scans assets/scan_skin.json bakes for each base, the first the one everybody had before; skinLight: how light that person's skin is. Bare lips (everybody who wears no lipstick): lipTint, red, green, blue for each skin lightness in lipLight (linear), times the skin's own colour; lipSpread: how much people differ, deeper or paler, then pinker or browner; lipShows: how much of it covers the skin picture's lips.",
+    "lipLight": [0.03, 0.09, 0.22, 0.42, 0.62],
+    "lipTint": [0.94, 0.68, 0.90,  0.90, 0.58, 0.74,  0.81, 0.46, 0.56,  0.74, 0.39, 0.48,  0.70, 0.35, 0.46],
+    "lipSpread": [0.16, 0.16],
+    "makeup": ["None", "Soft eyes", "Rosy", "Copper", "Plum", "Smoky", "Red lips"],
     "makeupValues": {
       "None": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "Bare": [0.66, 0.48, 0.41, 0.30, 0.20, 0.22, 0.72, 0.42, 0.40, 0.35, 0.50],
+      "Soft eyes": [0.66, 0.48, 0.41, 0.30, 0.20, 0.22, 0, 0, 0, 0, 0.35],
       "Rosy": [0.62, 0.42, 0.42, 0.38, 0.35, 0.40, 0.74, 0.34, 0.38, 0.50, 0.60],
       "Copper": [0.58, 0.36, 0.24, 0.50, 0.45, 0.28, 0.66, 0.33, 0.27, 0.52, 0.55],
       "Plum": [0.36, 0.22, 0.30, 0.55, 0.55, 0.25, 0.46, 0.17, 0.24, 0.65, 0.70],
@@ -14,13 +17,15 @@
     },
     "women": {
       "gloss": 0.35,
-      "wear": [34, 26, 14, 10, 6, 6, 4],
+      "wear": [72, 28, 0, 0, 0, 0, 0],
+      "lipShows": 0.80,
       "skins": ["Ada", "Grace", "Jelena", "Aoi", "Sunita", "Zuri"],
       "skinLight": [0.68, 0.72, 0.78, 0.74, 0.50, 0.28]
     },
     "men": {
       "gloss": 0.2,
-      "wear": [96, 2, 0, 0, 0, 2, 0],
+      "wear": [98, 0, 0, 0, 0, 2, 0],
+      "lipShows": 0.55,
       "skins": ["Bruce", "Victor", "Lorenzo", "Walter", "Trey", "Kelvin"],
       "skinLight": [0.70, 0.74, 0.62, 0.70, 0.38, 0.30]
     }

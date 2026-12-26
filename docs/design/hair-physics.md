@@ -1,6 +1,6 @@
 # Hair physics
 
-The looser versions of every style (`<Style>Life`, their own guides): `photoreal-people.md` "Hair that doesn't sit like a cap".
+Every style is loosened after growing (one version only, checked on small to huge heads): `photoreal-people.md` "Hair that doesn't sit like a cap".
 
 sneed (2026-11-19): "the hair on my female character (long) clips through my body!! why?! how hard is it to have
 natural hair that obeys laws of physics?" Long hair must hang, swing and rest on the body, on every pawn and every

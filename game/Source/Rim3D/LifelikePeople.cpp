@@ -1,12 +1,11 @@
 #include "LifelikePeople.h"
 
 #include "Engine/Engine.h"
-#include "Engine/Texture.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
-#include "Misc/PackageName.h"
+#include "TextureResource.h"
 
-#include "MakeHumanArt.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
@@ -41,6 +40,7 @@ namespace
 		colony::RealFaceRules Faces;
 		colony::LivingFaceRules Rest;
 		colony::FaceLookRules Looks;
+		colony::BrowRules Brows;
 	};
 
 	const FLifelikeRules& LifelikeRules()
@@ -53,6 +53,7 @@ namespace
 				Rules.Faces = colony::RealFaceRules::read(*Defs);
 				Rules.Rest = colony::LivingFaceRules::read(*Defs);
 				Rules.Looks = colony::FaceLookRules::read(*Defs);
+				Rules.Brows = colony::BrowRules::read(*Defs);
 				Rules.bRead = true;
 			}
 		}
@@ -87,6 +88,11 @@ const colony::FaceLookRules& LifelikePeople::Looks()
 	return LifelikeRules().Looks;
 }
 
+const colony::BrowRules& LifelikePeople::BrowShapes()
+{
+	return LifelikeRules().Brows;
+}
+
 float LifelikePeople::Slider(bool bFemale, const TCHAR* Key)
 {
 	const std::shared_ptr<const colony::DefDatabase> Defs = LifelikeDefs();
@@ -99,30 +105,79 @@ float LifelikePeople::Scalp(const char* HairStyle)
 	return Defs ? colony::scalpUnderHair(*Defs, HairStyle) : 0.0f;
 }
 
-UTexture* LifelikePeople::Brows(const FString& Base, uint32 Person)
+UTexture2D* LifelikePeople::Brows(bool bFemale, const colony::BrowStyle& Style, uint32 Person)
 {
-	static TMap<FString, TWeakObjectPtr<UTexture>> Cache;
-	static TSet<FString> Missing;
-	const FString Name = LifelikeBrowName(Base, static_cast<int32>(Person % static_cast<uint32>(LifelikeBrowSheets)));
-	if (const TWeakObjectPtr<UTexture>* Found = Cache.Find(Name); Found && Found->IsValid())
-	{
-		return Found->Get();
-	}
-	if (Missing.Contains(Name))
+	const colony::BrowRules& Rules = BrowShapes();
+	if (Rules.shapes.empty())
 	{
 		return nullptr;
 	}
-	UTexture* Texture = FPackageName::DoesPackageExist(FString(MakeHumanFolder) / Name)
-		? LoadObject<UTexture>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, Name), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
-	if (Texture)
+	// Four different sets of hairs are enough for nobody to see twins, and let people with the same brows share a picture.
+	const colony::BrowStyle Worn = colony::tidyBrows(Rules, Style);
+	const uint32 Hairs = Person % 4u;
+	const uint64 Key = (bFemale ? 1ull : 0ull) | (static_cast<uint64>(Hairs) << 1) | (static_cast<uint64>(Worn.shape) << 8)
+		| (static_cast<uint64>(FMath::RoundToInt32(Worn.thickness * 20.0f)) << 16) | (static_cast<uint64>(FMath::RoundToInt32(Worn.fullness * 10.0f)) << 24)
+		| (static_cast<uint64>(FMath::RoundToInt32(Worn.arch * 10.0f) + 10) << 32);
+	static TMap<uint64, TWeakObjectPtr<UTexture2D>> Cache;  // the brows wearing them keep them loaded
+	if (const TWeakObjectPtr<UTexture2D>* Found = Cache.Find(Key); Found && Found->IsValid())
 	{
-		Cache.Add(Name, Texture);  // the brows wearing it keep it loaded
+		return Found->Get();
 	}
-	else
+	constexpr int32 Size = 1024;
+	const std::vector<uint8_t> Card = colony::drawBrows(Rules, bFemale, Worn, Hairs, Size);
+	UTexture2D* Texture = UTexture2D::CreateTransient(Size, Size, PF_B8G8R8A8);
+	if (!Texture)
 	{
-		Missing.Add(Name);
-		UE_LOG(LogTemp, Warning, TEXT("No %s (the art step skin-rules makes it): brows stay as they were"), *Name);
+		return nullptr;
 	}
+	TArray<FColor> Level;
+	Level.SetNumUninitialized(Size * Size);
+	for (int32 i = 0; i < Level.Num(); ++i)
+	{
+		const uint8 Light = Card[static_cast<size_t>(i) * 2];
+		Level[i] = FColor(Light, Light, Light, Card[static_cast<size_t>(i) * 2 + 1]);
+	}
+	FTexturePlatformData* Platform = Texture->GetPlatformData();
+	for (int32 Side = Size, Index = 0; Side >= 4; Side /= 2, ++Index)
+	{
+		const int64 Bytes = static_cast<int64>(Side) * Side * static_cast<int64>(sizeof(FColor));
+		FTexture2DMipMap* Mip = nullptr;
+		if (Index == 0)
+		{
+			Mip = &Platform->Mips[0];
+			FMemory::Memcpy(Mip->BulkData.Lock(LOCK_READ_WRITE), Level.GetData(), Bytes);
+		}
+		else
+		{
+			Mip = new FTexture2DMipMap(Side, Side, 1);
+			Platform->Mips.Add(Mip);
+			Mip->BulkData.Lock(LOCK_READ_WRITE);
+			FMemory::Memcpy(Mip->BulkData.Realloc(Bytes), Level.GetData(), Bytes);
+		}
+		Mip->BulkData.Unlock();
+		// The next one down: the middle of every four.
+		const int32 Half = Side / 2;
+		TArray<FColor> Next;
+		Next.SetNumUninitialized(Half * Half);
+		for (int32 y = 0; y < Half; ++y)
+		{
+			for (int32 x = 0; x < Half; ++x)
+			{
+				const FColor& A = Level[2 * y * Side + 2 * x];
+				const FColor& B = Level[2 * y * Side + 2 * x + 1];
+				const FColor& C = Level[(2 * y + 1) * Side + 2 * x];
+				const FColor& D = Level[(2 * y + 1) * Side + 2 * x + 1];
+				const uint8 Light = static_cast<uint8>((A.R + B.R + C.R + D.R + 2) / 4);
+				Next[y * Half + x] = FColor(Light, Light, Light, static_cast<uint8>((A.A + B.A + C.A + D.A + 2) / 4));
+			}
+		}
+		Level = MoveTemp(Next);
+	}
+	Texture->SRGB = true;
+	Texture->NeverStream = true;
+	Texture->LODGroup = TEXTUREGROUP_Character;
+	Texture->UpdateResource();
+	Cache.Add(Key, Texture);
 	return Texture;
 }
 
