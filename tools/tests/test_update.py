@@ -39,6 +39,23 @@ class ArtStepsFile(unittest.TestCase):
         # WetLook goes over every material, so it comes last; BuildLook makes twins of what it left.
         self.assertEqual(names[-2:], ["wet-look", "build-look"])
 
+    def test_steps_that_read_every_building_come_after_all_who_make_one(self):
+        # PR 730, 2026-12-26: from zero, breakables ran before the ships' steps and four of its models were not there yet.
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "breakage"))
+        import breakcore
+        steps = {s["name"]: s for s in update.load_steps()}
+        folders = {mesh.split(".")[0].rsplit("/", 1)[0].replace("/Game/", "game/Content/", 1) for _, mesh, _ in breakcore.building_models(breakcore.load_defs())}
+        for name in ("solid-shapes", "breakables"):
+            before, todo = set(), [name]
+            while todo:
+                for earlier in steps[todo.pop()].get("after", []):
+                    if earlier not in before:
+                        before.add(earlier)
+                        todo.append(earlier)
+            for folder in sorted(folders):
+                makers = {n for n, s in steps.items() if any((folder + "/").startswith(m.rstrip("/") + "/") for m in s.get("makes", []))}
+                self.assertFalse(makers - before, f"{name} reads models of {folder}: put {sorted(makers - before)} in its \"after\"")
+
     def test_every_commandlet_exists(self):
         for step in update.load_steps():
             for command in step["run"]:
