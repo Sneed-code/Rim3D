@@ -5,6 +5,7 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
   shared-pool      work handed to the engine's shared worker pool. Unreal's distance field builds hold it for 15 s and more:
                    use RimWork::Run (WorkPool.h).
   const-sim        USimSubsystem::GetSim() gives a const Sim; a plain reference or pointer to it doesn't compile.
+  merge-marker     a line of Git's left over from a merge (<<<<<<<, |||||||, =======, >>>>>>>): doesn't compile (12-26, a pack).
   world-subsystem  a world subsystem asked of the game instance (or the other way round): doesn't compile.
   new-include      an engine header nobody has compiled yet: it may not exist in our Unreal. Look for it in the engine
                    folder on the PC, then add it to tools/known_includes.txt.
@@ -79,6 +80,7 @@ class Lessons:
 
     def run(self):
         for path in self.files:
+            self.mergeMarker(path)
             self.sharedPool(path)
             self.constSim(path)
             self.liveList(path)
@@ -90,6 +92,10 @@ class Lessons:
         self.slowPhysics()
         self.smokes()
         return sorted(set(self.found))
+
+    def mergeMarker(self, path):
+        for m in re.finditer(r"^(?:<{7} |\|{7}(?: |$)|={7}$|>{7} )", self.files[path], re.M):
+            self.report(path, lineOf(self.files[path], m.start()), "merge-marker", "a line left over from a merge")
 
     def sharedPool(self, path):
         if "Rim3DEditor" in path.parts:
