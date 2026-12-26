@@ -21,4 +21,13 @@ Exit code 0 means the pack may get its PR; every `FAIL` line keeps it out. It on
 - The pack's note `docs/status/<name>.md` has the line ``Smokes to add by hand: `a b c` `` (or `none`).
 - Never loosen a rule so that a pack passes. A new cause of a failed test gets a line in the table the same day.
 
-The gate doesn't start by itself: whoever makes the PR runs it.
+## On GitHub
+
+Every PR that changes `game/` or `data/` (number tweaks apart) runs the gate as the job `gate` in `.github/workflows/sim.yml`. A `FAIL` keeps the PR
+red: the PC's line fails a red PR before its first smoke and never merges it. The job's page lists what is missing. Two things differ there:
+
+- `online-run` and `on-github` are left out: the PR's own run is that run, on what GitHub has, and it is only green when every job is.
+- After a failed PC test, a fix needs no new `compiled` and `files-there` log: the retest looks for the files and compiles before anything else.
+
+So run the gate yourself before you open the PR. To try the job on a branch without a PR:
+`gh api -X POST repos/Sneed-code/Rim3D/actions/workflows/sim.yml/dispatches -f ref=<branch> -F 'inputs[gate]=true'`.

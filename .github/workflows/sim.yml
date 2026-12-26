@@ -25,6 +25,11 @@ on:
       - 'assets/**'
       - '!docs/design/naming.md'
   workflow_dispatch:
+    inputs:
+      gate:
+        description: 'Try the gate job on this branch too (off: only the usual jobs)'
+        type: boolean
+        default: false
 
 concurrency:
   group: sim-${{ github.workflow }}-${{ github.ref }}
@@ -36,6 +41,7 @@ jobs:
     outputs:
       cpp: ${{ steps.f.outputs.cpp }}
       fast: ${{ steps.f.outputs.fast }}
+      game: ${{ steps.f.outputs.game }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,6 +58,8 @@ jobs:
           fi
           cut -f2 changes.txt > files.txt
           cat changes.txt
+          # What changes the game itself gets a PC test, so it must pass the gate first (job gate).
+          if grep -qE '^(game|data)/' files.txt; then echo game=true >> "$GITHUB_OUTPUT"; fi
           # Number tweaks only: the short fast-lane job instead of the full build (tools/fastlane.py).
           if python3 tools/fastlane.py --files changes.txt; then
             echo fast=true >> "$GITHUB_OUTPUT"; echo cpp=false >> "$GITHUB_OUTPUT"; exit 0
@@ -252,10 +260,55 @@ jobs:
           python3 -m pip install --quiet numpy scipy
           python3 -m unittest discover -s tools/tests -v
 
+  # The game's Unreal side compiled against the real sim headers, with stand-ins for Unreal (docs/setup/simcheck.md): a member or macro
+  # that isn't there would otherwise show up only on the PC.
+  unreal-side:
+    needs: changes
+    if: needs.changes.outputs.fast != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.game == 'true')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the Unreal side with stand-ins
+        run: python3 -u tools/simcheck/simcheck.py
+
   # The one summary check. Skipped jobs (no C++ change) count as fine; failed or cancelled ones do not.
+  # The rules before a PC test (docs/setup/pack-gate.md): a FAIL keeps the PR red, so the PC's line stops it before its first smoke. It only reads. By hand it
+  # runs only when asked for, since the gate itself asks for a green run started by hand.
+  gate:
+    needs: changes
+    if: >-
+      (github.event_name == 'pull_request' && needs.changes.outputs.game == 'true' && needs.changes.outputs.fast != 'true')
+      || (github.event_name == 'workflow_dispatch' && inputs.gate)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          PR: ${{ github.event.pull_request.number || 0 }}
+        run: |
+          set +e
+          python3 -u tools/pack_gate.py --base origin/main --ref "origin/$BRANCH" --pr "$PR" 2>&1 | tee gate.txt
+          code=${PIPESTATUS[0]}
+          {
+            if [ "$code" = 0 ]; then echo "## The gate is open"; else echo "## Not ready for the PC: $(grep -c '^FAIL' gate.txt) to settle"; fi
+            echo; grep '^FAIL' gate.txt | cut -c1-400 | sed 's/^FAIL /- /'
+            echo; echo "How to settle each: docs/setup/pack-gate.md. The whole list, with the lines in question, is in this job's log."
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep '^FAIL' gate.txt | cut -c1-400 | head -9 | sed 's/^FAIL /::error title=Gate::/'
+          exit "$code"
+
   ci-ok:
     if: always()
-    needs: [changes, fast-lane, build-and-test, build-and-test-windows, replay-cross-platform, data]
+    needs: [changes, fast-lane, build-and-test, build-and-test-windows, replay-cross-platform, data, unreal-side, gate]
     runs-on: ubuntu-24.04
     steps:
       - name: Summarise

@@ -12,6 +12,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "HudIcons.h"
 #include "SimSubsystem.h"
 
