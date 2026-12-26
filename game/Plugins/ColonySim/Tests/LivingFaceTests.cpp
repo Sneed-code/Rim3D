@@ -4,15 +4,27 @@
 
 #include <doctest.h>
 
-#include "TestDefs.h"
-
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <string>
 #include <vector>
 
 using namespace colony;
 
 namespace {
+
+// The game's own numbers.
+std::shared_ptr<const DefDatabase> faceTestDefs() {
+    static const std::shared_ptr<const DefDatabase> defs = [] {
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::loadDirectory(COLONY_DATA_DIR, *db, errors);
+        CHECK(errors.empty());
+        return std::shared_ptr<const DefDatabase>(db);
+    }();
+    return defs;
+}
 
 float faceTestLength(const RealFaceWeights& w) {
     float sum = 0.0f;
@@ -29,7 +41,7 @@ float faceTestApart(const RealFaceWeights& a, const RealFaceWeights& b) {
 }  // namespace
 
 TEST_CASE("Living face: everybody rests a little differently, uneven, never still, never more than a rest") {
-    const auto defs = testDefs();
+    const auto defs = faceTestDefs();
     const LivingFaceRules rules = LivingFaceRules::read(*defs);
     int uneven = 0;
     for (uint32_t person = 1; person <= 200; ++person) {
@@ -59,7 +71,7 @@ TEST_CASE("Living face: everybody rests a little differently, uneven, never stil
 }
 
 TEST_CASE("Living face: tired lids hang, frightened ones don't, a low mood turns the mouth down") {
-    const auto defs = testDefs();
+    const auto defs = faceTestDefs();
     const LivingFaceRules rules = LivingFaceRules::read(*defs);
     LivingFaceInput in;
     in.person = 42;
@@ -78,7 +90,7 @@ TEST_CASE("Living face: tired lids hang, frightened ones don't, a low mood turns
 }
 
 TEST_CASE("Real faces: a number is always the same face, two are clearly different ones, none is far out") {
-    const auto defs = testDefs();
+    const auto defs = faceTestDefs();
     const RealFaceRules rules = RealFaceRules::read(*defs);
     REQUIRE(rules.lopsidedWays[9]);
     std::vector<RealFaceWeights> faces;
@@ -104,7 +116,7 @@ TEST_CASE("Real faces: a number is always the same face, two are clearly differe
 }
 
 TEST_CASE("Real faces: blending goes from one preset to the other, the strength from the base's face to theirs") {
-    const auto defs = testDefs();
+    const auto defs = faceTestDefs();
     const RealFaceRules rules = RealFaceRules::read(*defs);
     const RealFaceWeights a = realFace(rules, 3);
     const RealFaceWeights b = realFace(rules, 4);
@@ -119,7 +131,7 @@ TEST_CASE("Real faces: blending goes from one preset to the other, the strength 
 }
 
 TEST_CASE("Body frames: a number is always the same build, people differ, none is far out") {
-    const auto defs = testDefs();
+    const auto defs = faceTestDefs();
     const RealFaceRules rules = RealFaceRules::read(*defs);
     for (int s = 0; s < 2; ++s) {
         REQUIRE(rules.frames[s].size() >= 5);
@@ -139,7 +151,7 @@ TEST_CASE("Body frames: a number is always the same build, people differ, none i
 }
 
 TEST_CASE("No bare scalp: roots under every hairstyle but those meant to show skin") {
-    const auto defs = testDefs();
+    const auto defs = faceTestDefs();
     CHECK(scalpUnderHair(*defs, "Long") == 1.0f);
     CHECK(scalpUnderHair(*defs, "Bald") == 0.0f);
     CHECK(scalpUnderHair(*defs, "Balding") == 0.0f);
