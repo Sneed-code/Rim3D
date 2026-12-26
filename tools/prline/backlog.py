@@ -36,7 +36,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 11  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 12  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -614,23 +614,32 @@ def keepCopy(warm, old, sha, branch):
     again). Only if the files come out exactly as in a new copy; else False, and a new copy is made as before."""
     def git(*a):
         return prtest.git(warm.w, *a, check=False)
+
+    def no(why):
+        log(f"the copy of the last test can't be kept: {why}")
+        return False
     if not old or old == sha or not (warm.w / ".git").exists():
         return False
     warm.clean()
     if git("fetch", "--quiet", "origin", branch).returncode != 0:
-        return False
-    if git("merge-base", "--is-ancestor", old, sha).returncode != 0 or not onNewestMain(warm, old):
-        return False
+        return no("GitHub not reachable")
+    if any(git("merge-base", "--is-ancestor", old, x).returncode != 0 for x in (sha, "HEAD")):
+        return no("the branch's history was rewritten, or the copy holds another commit")
+    # The fix first, main after it: a fix that already solved a clash with main brings the solution along. Main first ran into the
+    # solved clash again, and 730's retest of 12-26 made a new copy: 4 to 5 hours instead of about half an hour.
     r = git("-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--no-edit",
             "--quiet", sha)
     if r.returncode != 0:
         git("merge", "--abort")
-        return False
+        return no("the fix doesn't merge into it")
+    if not onNewestMain(warm, sha):
+        return no("main clashes with the branch")
     fresh = git("merge-tree", "--write-tree", "origin/main", sha)
     if fresh.returncode != 0 or fresh.stdout.strip() != prtest.gitOut(warm.w, "rev-parse", "HEAD^{tree}"):
-        return False
+        return no("its files would differ from a new copy's")
     was, now = stepOutputs(warm, old), stepOutputs(warm, "HEAD")
-    return all(now.get(n) == makes for n, makes in was.items())  # a dropped output would stay behind and hide a gap
+    gone = [n for n, makes in was.items() if now.get(n) != makes]  # a dropped output would stay behind and hide a gap
+    return not gone or no("art steps make other files now: " + ", ".join(gone[:8]))
 
 
 def smokeFiles(hub, sources):

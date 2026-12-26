@@ -400,6 +400,22 @@ class PrLineTest(unittest.TestCase):
         self.assertFalse(self.keep(warm, old, put("z.txt", "elsewhere\n", "main")))  # old commit isn't in it
         self.assertFalse(self.keep(warm, old, put("tools/art_steps.json", '{"steps": []}')))
 
+    def test_a_fix_that_solved_a_clash_with_main_keeps_its_copy(self):
+        """730, 12-26: main and the tested commit had changed the same file, the new commit had main merged in and the clash solved."""
+        put, warm, _ = self.repoPair()
+        old = put("a.txt", "pr\n")
+        for a in (["fetch", "-q", "origin", "pr"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "-q", "--no-edit", old]):
+            subprocess.run(["git", *a], cwd=str(warm.w), check=True, capture_output=True)
+        put("a.txt", "main\n", "main")
+        up = self.home / "up"
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", "checkout", "-q", "pr"], cwd=str(up), check=True)
+        self.assertNotEqual(subprocess.run([*git, "merge", "-q", "main"], cwd=str(up), capture_output=True).returncode, 0)  # the clash
+        (up / "a.txt").write_text("both\n")
+        subprocess.run([*git, "commit", "-qam", "solved"], cwd=str(up), check=True)
+        self.assertTrue(self.keep(warm, old, put("d.txt", "the fix\n")))
+        self.assertEqual(((warm.w / "a.txt").read_text(), (warm.w / "d.txt").exists()), ("both\n", True))
+
     def test_a_new_copy_when_main_conflicts(self):
         put, warm, old = self.repoPair()
         put("a.txt", "main\n", "main")
