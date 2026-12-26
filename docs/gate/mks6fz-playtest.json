@@ -18,5 +18,15 @@
     "digest": "233b96dc85",
     "proof": "commit:6cfed499b",
     "answer": "On purpose: the ghost's corner is no longer worked out in the key itself every frame, it comes from GhostCorner, which is looked up when the held building moves or twice a second (joining 7nctnj with ekemkj). The key still changes with every new corner, so the ghost is redrawn as before."
+  },
+  "old-rule": {
+    "digest": "e1befad3cc",
+    "proof": "log:docs/gate/logs/playtest-scenes.txt",
+    "answer": "The animals only gain body lengths and flock kinds, no number a test names: the row of 17 was played for the test's 13 seconds at speed 3 and all 17 live and stand near, mid and far (3, 3, 11); the picture row and the T-rex behind it all appear. The utahraptor and the T-rex keep their riders for the phase's 69 steps. The glass double door is a motor door now: the ring is still a sealed glass house of 28 panes and the blast breaks 3. The big roller door's own phase expects the new motor: all 10 cells stand equally open, full after 45 of 135 steps."
+  },
+  "scene": {
+    "digest": "b0b210b747",
+    "proof": "log:docs/gate/logs/playtest-scenes.txt",
+    "answer": "Played on this pack's data: Carry (kit: rifle and shield go on, shield slung), ColonyView (cview: 1,244 parts add 709 things, none refused), GunFlash (gflash: armed at once, three shots in 90 steps), Hud (hudd: 6 colonists, the door goes down and loses its first hit points after about 100 steps, at both ends of the wait before it), Melee shield_away (kit: rifle up, shield slung), Riding (ride), Workshop shutter (shut: 924 parts, none missing). Levels: read against its own house phase, the ring has 23 walls and a door and the person stands inside on a free cell. Nothing in the scene changed in Creator (the head's shape is always the person's own), NewGame (two faces and the mesh's name are looked at), Idle (one order sent once by a flag), Fights (waits for the new muzzle light) and OrdersWorld (mouse place from the game's own window)."
   }
 }
