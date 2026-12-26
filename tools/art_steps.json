@@ -906,6 +906,7 @@
       "inputs": ["assets/cave_kit_art.json"],
       "after": ["cave-kit-models"],
       "raw": ["assets/raw/codex"],
+      "rawNamedIn": {"assets/raw/codex": "assets/cave_kit_art.json"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/cave_kit_art.json", "-nullrhi"]}]
     },
@@ -923,6 +924,7 @@
       "inputs": ["assets/lair_kit_art.json"],
       "after": ["lair-kit-models"],
       "raw": ["assets/raw/codex"],
+      "rawNamedIn": {"assets/raw/codex": "assets/lair_kit_art.json"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/lair_kit_art.json", "-nullrhi"]}]
     },
