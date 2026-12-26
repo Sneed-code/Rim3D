@@ -85,7 +85,7 @@ def draw_lips(mesh, sheet):
     lip = skin_rules.Sheet(share, AREA, sheet.size).pos[..., 0]
     # A little uneven, as nobody's lips end on a ruled line.
     lip = cv2.GaussianBlur(lip, (0, 0), sheet.size / 340) + 0.05 * skin_rules.Noise(5).at(sheet.pos, 0.3, 2)
-    return skin_rules.step(0.42, 0.72, lip)
+    return skin_rules.step(0.50, 0.80, lip)
 
 
 def main():

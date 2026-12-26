@@ -147,6 +147,19 @@
       ]
     },
     {
+      "name": "hair-life", "cacheDirs": ["game/Saved/GroomsLife/CreatorFemale", "game/Saved/GroomsLife/CreatorMale"], "cacheWhole": true, "runsSideBySide": true,
+      "what": "Loosen the grown strand hair: lift, locks, loose strands (the hair of lifelike people; the grown hair stays)",
+      "inputs": ["tools/makehuman/hair_life.py", "tools/makehuman/loosen_hair.py"],
+      "after": ["creator-bodies", "hair-grow"],
+      "raw": ["game/Saved/Grooms"],
+      "needs": ["blender"],
+      "makes": ["game/Saved/GroomsLife/CreatorFemale", "game/Saved/GroomsLife/CreatorMale"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python-exit-code", "1", "--python", "tools/makehuman/loosen_hair.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/Grooms/CreatorFemale", "game/Saved/GroomsLife/CreatorFemale"]},
+        {"blender": ["-b", "-noaudio", "--python-exit-code", "1", "--python", "tools/makehuman/loosen_hair.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/Grooms/CreatorMale", "game/Saved/GroomsLife/CreatorMale"]}
+      ]
+    },
+    {
       "name": "shield-models",
       "what": "Build the shield models in Blender",
       "inputs": ["tools/shield_models.py"],
@@ -560,14 +573,15 @@
       "run": [{"commandlet": "ScanSkin", "args": ["-nullrhi"]}]
     },
     {
-      "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+      "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/ScanSkin/skins"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
       "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "tools/makehuman/mh_dna.py", "assets/scan_skin.json"],
       "after": ["creator-bodies", "scan-skin-export"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/skin_scan.png", "game/Saved/MakeHuman/CreatorMale/skin_scan.png",
-                "game/Saved/MakeHuman/CreatorFemale/skin_scan_mh.png", "game/Saved/MakeHuman/CreatorMale/skin_scan_mh.png"],
+                "game/Saved/MakeHuman/CreatorFemale/skin_scan_mh.png", "game/Saved/MakeHuman/CreatorMale/skin_scan_mh.png",
+                "game/Saved/ScanSkin/skins/CreatorFemale/Grace.png", "game/Saved/ScanSkin/skins/CreatorMale/Kelvin.png"],
       "run": [{"python": ["tools/makehuman/scan_skin.py"]}]
     },
     {
@@ -583,15 +597,15 @@
     {
       "name": "skin-rules",
       "what": "Nails, creases, veins, freckles and the rest of every pawn's skin detail (docs/design/skin-rules.md; no bodies are remade, two minutes)",
-      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz", "tools/makehuman/scalp_sheet.py", "tools/makehuman/brow_sheet.py", "tools/makehuman/brow_lines.json", "game/Source/Rim3DEditor/SkinRulesCommandlet.cpp"],
-      "after": ["makehuman-bodies"],
+      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz", "tools/makehuman/scalp_sheet.py", "tools/makehuman/makeup_sheet.py", "tools/makehuman/brow_sheet.py", "tools/makehuman/brow_lines.json", "assets/people_skin/relief.png", "game/Source/Rim3DEditor/SkinRulesCommandlet.cpp"],
+      "after": ["makehuman-bodies", "scan-skin-bake"],
       "makes": ["game/Saved/SkinRules/hand_n.png", "game/Saved/SkinRules/hand_m.png", "game/Saved/SkinRules/body.png", "game/Saved/SkinRules/tile.png",
                 "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandN.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandM.uasset",
-                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Scalp.uasset",
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Scalp.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Makeup.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Relief.uasset",
                 "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorFemale_0.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorFemale_1.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorFemale_2.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorMale_0.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorMale_1.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorMale_2.uasset",
-                "game/Saved/SkinRules/scalp.png", "game/Saved/SkinRules/brow_CreatorFemale_0.png", "game/Saved/SkinRules/brow_CreatorFemale_1.png", "game/Saved/SkinRules/brow_CreatorFemale_2.png", "game/Saved/SkinRules/brow_CreatorMale_0.png", "game/Saved/SkinRules/brow_CreatorMale_1.png", "game/Saved/SkinRules/brow_CreatorMale_2.png",
+                "game/Saved/SkinRules/scalp.png", "game/Saved/SkinRules/makeup.png", "game/Saved/SkinRules/brow_CreatorFemale_0.png", "game/Saved/SkinRules/brow_CreatorFemale_1.png", "game/Saved/SkinRules/brow_CreatorFemale_2.png", "game/Saved/SkinRules/brow_CreatorMale_0.png", "game/Saved/SkinRules/brow_CreatorMale_1.png", "game/Saved/SkinRules/brow_CreatorMale_2.png",
                 "game/Content/Rim3D/Generated/MakeHuman/MPC_MH_SkinDetail.uasset"],
-      "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"python": ["tools/makehuman/scalp_sheet.py"]}, {"python": ["tools/makehuman/brow_sheet.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
+      "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"python": ["tools/makehuman/scalp_sheet.py"]}, {"python": ["tools/makehuman/makeup_sheet.py"]}, {"python": ["tools/makehuman/brow_sheet.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
     },
     {
       "name": "metahuman-eyes",
@@ -739,6 +753,15 @@
       "raw": ["game/Saved/Grooms"],
       "makes": ["game/Content/Rim3D/Generated/Grooms"],
       "run": [{"commandlet": "HairGrooms", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "hair-life-grooms",
+      "what": "Bring the loosened strand hair into the game",
+      "inputs": ["assets/hair_grooms.json"],
+      "after": ["hair-life", "hair-grooms", "makehuman-bodies"],
+      "raw": ["game/Saved/GroomsLife"],
+      "makes": ["game/Content/Rim3D/Generated/Grooms/GA_CreatorFemale_LongWavyLife.uasset", "game/Content/Rim3D/Generated/Grooms/GA_CreatorMale_ShortLife.uasset"],
+      "run": [{"commandlet": "HairGrooms", "args": ["-Life", "-nullrhi"]}]
     },
     {
       "name": "gun-art",
@@ -1115,7 +1138,7 @@
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "wire-art", "belt-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "harpy-art", "harpy-nest-art", "eggs-art", "kin-art", "race-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
+                "makehuman-garments", "harpy-art", "harpy-nest-art", "eggs-art", "kin-art", "race-art", "hair-grooms", "hair-life-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
                 "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces", "cloth-art"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
                  "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],

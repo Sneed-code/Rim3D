@@ -8,7 +8,11 @@ sneed asked for photoreal people, many different natural faces, no bare scalp an
 - **Body frames:** every random person is mostly one natural frame (slender, broad, sturdy); same data file.
 - **Unreal:** `LifelikePeople.h/.cpp`, the tick box "Lifelike people" in the graphics options (live; off is the look before), face
   presets, blend, strength and a random natural face in character creation, the scalp and stubble in the skin material.
-- **Art steps:** `creator-bodies` (24 new face shapes per body), then `makehuman-bodies`, then `skin-rules` (scalp and brow sheets).
+- **Second round:** six scanned skins per sex, real pores and lip creases, makeup and wet lips (`FaceLooks.h`,
+  `data/defs/Rules/FaceLooks.json`), and one rule that loosens every hairstyle (`tools/makehuman/hair_life.py`).
+- **Art steps:** `scan-skin-export` (four more faces), `creator-bodies` (24 new face shapes per body), `scan-skin-bake` (ten more skins, about 2
+  minutes each), `makehuman-bodies`, `skin-rules`, `hair-grow`, `hair-grooms`, `hair-life`, `hair-life-grooms`.
+- **New credit:** Lee Perry-Smith's head scan (CC BY 3.0) must be named in the game's credits.
 - **Smoke:** `newgame`, new pictures `newgame_lifelike_*_old` and `_new`.
 
 **Checked in the cloud:** all sim tests, uecheck, the tool tests, and a shortened `creator-bodies` run for both sexes (all 24 shapes on

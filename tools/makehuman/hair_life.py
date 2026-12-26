@@ -1,6 +1,6 @@
 """The lifelike version of any grown hairstyle (docs/design/photoreal-people.md "Hair that doesn't sit like a cap").
 
-One rule for every style, nothing per style: hair_grooms.py's styles are combed strand by strand, all of them close to the
+One rule for every style, nothing per style: grow_hair.py's styles are combed strand by strand, all of them close to the
 skull, so from outside they are a smooth cap with a sharp edge. This takes the finished strands and does what a real head of
 hair does to itself:
 
@@ -21,17 +21,17 @@ import numpy as np
 RULE = {
     "long": 0.22,            # a strand this long gets the whole rule; shorter ones a share (short_share at 3 cm)
     "short_share": 0.45,
-    "lift": 0.0075,          # how far the style rises off the skull at the crown
+    "lift": 0.0058,          # how far the style rises off the skull at the crown
     "lock": 0.017,           # root spacing of the big locks
     "tuft": 0.0055,           # and of the small ones inside them
     "lock_pull": 0.80,       # how far a strand goes to the middle of its big lock at the tips
     "tuft_pull": 0.86,
-    "wander": 0.0085,        # how far a lock strays from the combed way
-    "rise": 0.0085,          # and how much higher than its neighbour it may lie
-    "strand": 0.0011,        # each strand's own wander
+    "wander": 0.0060,        # how far a lock strays from the combed way
+    "rise": 0.0068,          # and how much higher than its neighbour it may lie
+    "strand": 0.0009,        # each strand's own wander
     "ends": 0.16,            # the most a strand is shortened by
     "strays": 0.012,         # share of the strands that leave their lock
-    "stray_out": 0.011,
+    "stray_out": 0.0085,
     "fine": 0.045,           # fine hairs along the edge, a share of the strands
     "fine_length": (0.008, 0.032),
     "wisps": 46,             # loose strands at temple and cheek, in little bunches
@@ -151,9 +151,22 @@ def resample(strands, m):
         s = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
         length[i] = s[-1]
         t = np.linspace(0, s[-1], m)
-        for a in range(3):
-            out[i, :, a] = np.interp(t, s, p[:, a])
+        k = np.clip(np.searchsorted(s, t, side="right") - 1, 0, len(p) - 2)
+        f = ((t - s[k]) / np.maximum(s[k + 1] - s[k], 1e-9))[:, None]
+        q = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])     # a round curve through the points: the grown waves
+        a, b, c, d = q[k], q[k + 1], q[k + 2], q[k + 3]            # have so few of them that their bends are corners
+        out[i] = 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3)
     return out, length
+
+
+def ease(P, skin, clear, times=2):
+    """Hair has no corners: every point goes part of the way to the middle of the two beside it, then off the skin again."""
+    for _ in range(times):
+        P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
+    roots = P[:, 0].copy()
+    P = skin.push(P, clear)
+    P[:, 0] = roots
+    return P
 
 
 def loosen(pts, length, skin, skull, rng, rule=RULE, m=None):
@@ -200,7 +213,7 @@ def loosen(pts, length, skin, skull, rng, rule=RULE, m=None):
     # Each lock's own way: off to the side and higher or lower than the one beside it.
     d, out = skin.look(P)
     side = unit(np.cross(way, out))
-    knots = max(2, int(round(typical / 0.07)) + 1)
+    knots = max(2, int(round(typical / 0.10)) + 1)
     go = smooth(0.002, 0.05, s) * size
     for groups, which, share in ((len(big), lock, 1.0), (len(small), tuft, 0.45)):
         own = bends(rng, groups, m, knots)[which]
@@ -216,8 +229,9 @@ def loosen(pts, length, skin, skull, rng, rule=RULE, m=None):
         far = (rng.random(k) ** 2.2 * 2.2)[:, None] * R["stray_out"] * size * smooth(0.0, 0.10, s[stray])
         P[stray] += (out[stray] * 0.8 + bends(rng, k, m, max(2, knots)) * 0.75) * far[..., None]
 
-    P[:, 1:] = skin.push(P[:, 1:], R["skin"])
     P[:, 0] = roots
+    P[:, 1:] = skin.push(P[:, 1:], R["skin"])
+    P = ease(P, skin, R["skin"])
     # 3. Ends of different lengths: each strand is walked again, shorter.
     keep = 1 - R["ends"] * rng.random(n) ** 1.6 * mine[:, 0]
     x = t[0][None] * keep[:, None] * (m - 1)

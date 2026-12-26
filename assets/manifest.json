@@ -666,6 +666,15 @@
       "installedTo": "assets/people_faces/*.target.gz (in Git, 0.7 MB), wrapped onto the MakeHuman head by tools/makehuman/people_faces.py",
       "usedFor": "docs/design/photoreal-people.md: real face shapes for every person",
       "reinstall": "already in Git; to make them again: git clone the kit and run tools/makehuman/people_faces.py --kit <folder>"
+    },
+    {
+      "name": "Infinite, 3D Head Scan by Lee Perry-Smith (www.triplegangers.com): the fine relief of a real face",
+      "source": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith",
+      "licence": "Creative Commons Attribution 3.0 Unported: name the author wherever the game names its sources (the notice is in assets/people_skin/LICENSE.txt)",
+      "version": "Infinite-Level_02_Disp_NoSmoothUV-4096.jpg",
+      "installedTo": "assets/people_skin/relief.png (in Git, 4 MB), moved onto the MakeHuman head by tools/makehuman/face_relief.py",
+      "usedFor": "docs/design/photoreal-people.md: pores, lip creases and fine lines close up",
+      "reinstall": "already in Git; to make it again: download the folder and run tools/makehuman/face_relief.py"
     }
   ]
 }

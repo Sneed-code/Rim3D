@@ -949,6 +949,8 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Look.bFemale = Shot.bFemale;
 				Look.Values.Add(TEXT("mhEyes"), 1.0f);
 				Look.Values.Add(TEXT("facePreset"), 1.0f);
+				Look.Values.Add(CreatorPeople::MakeupKey, Shot.bFemale ? 5.0f : 0.0f);  // smoky eyes and dark lips
+				Look.Values.Add(CreatorPeople::SkinScanKey, 1.0f);
 				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
 				SetLifelikeOn(New == 1);
 				Hud()->SetPeopleClothesForTest(true);
@@ -967,6 +969,16 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				for (int32 Way = 0; Mesh && Way < colony::kRealFaceWays; ++Way)
 				{
 					Most = FMath::Max(Most, FMath::Abs(Mesh->GetMorphTarget(LifelikePeople::RealMorph(Way))));
+				}
+				bool bOtherSkin = false;  // another person's scanned skin, only while the box is ticked
+				for (int32 Slot = 0; Mesh && Slot < Mesh->GetNumMaterials(); ++Slot)
+				{
+					const UMaterialInstanceDynamic* Worn = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
+					bOtherSkin |= Worn && Worn->Parent && Worn->Parent->GetName().Contains(LifelikeSkinSuffix(FString()));
+				}
+				if (bOtherSkin != (New == 1))
+				{
+					Fail(FString::Printf(TEXT("%s: another person's scanned skin %s (art steps scan-skin-bake, skin-rules)"), *PhaseName, bOtherSkin ? TEXT("still on") : TEXT("missing")));
 				}
 				const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
 				const bool bHasShapes = Asset && Asset->FindMorphTarget(LifelikePeople::RealMorph(0)) != nullptr;

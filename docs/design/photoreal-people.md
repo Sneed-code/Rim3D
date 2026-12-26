@@ -63,7 +63,34 @@ the more the face does something. It lies under expressions and lip sync.
 `tools/makehuman/brow_sheet.py` draws brows hair by hair, three densities per sex, thinning at the outer end; the brow cards show
 them in place of the old painted strip. The pores in the skin code show only close up.
 
+## Real skins
+
+The game's skin was one scanned woman's and one scanned man's (`scanned-skin.md`). Now `skins` in `assets/scan_skin.json` names five
+more people for each body, from the MetaHuman Creator's free scans; the bake makes a colour picture for each, on the two scanned body
+maps by turns, brought to the same tone, and `skin-rules` makes a skin of each (`MI_MH_<base>_Skin4K_<Name>`). Every random person
+wears one of the three whose own skin is nearest to theirs in lightness (`FaceLooks.json`), and character creation has a list.
+A face the installed MetaHuman version lacks is left out; those people wear the first skin. A skin is a preset because it is
+somebody's picture; colour, freckles, age, veins and the rest stay sliders on top of any of them.
+
+Close up everybody also has a real face's own relief: pores, lip creases, the lines beside nose and mouth. It comes from a free scan,
+"Infinite, 3D Head Scan" by Lee Perry-Smith (CC BY 3.0, must be named in the credits). `face_relief.py` keeps only what is finer than
+2 mm, so nothing of his face is left. It draws within about a metre.
+
+## Lips and makeup
+
+`makeup_sheet.py` draws once where eye shadow, liner, blush and lip colour go; a look is a row of numbers in `FaceLooks.json`
+(`makeupValues`). Random women wear one two times in three, most of them light; men hardly ever. No colour is ever lighter than the
+skin it is on, which would look like chalk on deep skin. Lips hold a little shine on everybody, more with gloss. Character creation has the
+look, how much of it, and lip shine. None on animal and other races' heads yet.
+
+## Hair that doesn't sit like a cap
+
+`hair_life.py` is one rule for every style, run on the finished hair (`loosen_hair.py`, seconds per style; the grown hair stays, for the
+box off): the hair is lifted off the skull, draws together into locks of many sizes that each lie a little higher, lower or aside of
+the next, ends differ in length, a few strands stray, fine short hairs soften the hairline, and long styles drop a few strands at
+temple and cheek. How much comes from the length of the style's own strands. Shaved heads and afros are left alone. The physics
+guides are chosen again from the loosened strands. Under hats the old pressed hair is worn.
+
 ## Not done
 
-The shape and volume of the hairstyles (their own threads), scanned skins of different people, makeup and wet lips as in sneed's
-newest picture, the other races.
+The other races' heads. Braids with rings as in sneed's newest picture would be a new hairstyle.

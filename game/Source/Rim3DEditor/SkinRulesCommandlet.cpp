@@ -4,6 +4,7 @@
 #include "Engine/Texture2D.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
+#include "HAL/FileManager.h"
 #include "MaterialEditingLibrary.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
@@ -355,6 +356,8 @@ return SKIN_LIGHT(c);
 		UTexture2D* Body = nullptr;
 		UTexture2D* Tile = nullptr;
 		UTexture2D* Scalp = nullptr;
+		UTexture2D* Makeup = nullptr;
+		UTexture2D* Relief = nullptr;
 		UMaterialParameterCollection* Switch = nullptr;
 	};
 
@@ -607,6 +610,9 @@ int32 USkinRulesCommandlet::Main(const FString& Params)
 	Textures.Body = SkinRulesTexture(Drawn / TEXT("body.png"), TEXT("T_MH_SkinRules_Body"), TC_BC7, TEXTUREGROUP_Character);
 	Textures.Tile = SkinRulesTexture(Drawn / TEXT("tile.png"), TEXT("T_MH_SkinRules_Tile"), TC_BC7, TEXTUREGROUP_Character);
 	Textures.Scalp = SkinRulesTexture(Drawn / TEXT("scalp.png"), TEXT("T_MH_SkinRules_Scalp"), TC_BC7, TEXTUREGROUP_Character);
+	Textures.Makeup = SkinRulesTexture(Drawn / TEXT("makeup.png"), TEXT("T_MH_SkinRules_Makeup"), TC_BC7, TEXTUREGROUP_Character);
+	Textures.Relief = SkinRulesTexture(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/people_skin/relief.png"))),
+		TEXT("T_MH_SkinRules_Relief"), TC_BC7, TEXTUREGROUP_Character);
 	// Real brow hairs for each base (tools/makehuman/brow_sheet.py); a pawn's brows wear one of them (LifelikePeople::Brows).
 	for (const TCHAR* BrowBase : {TEXT("CreatorFemale"), TEXT("CreatorMale")})
 	{
@@ -619,7 +625,7 @@ int32 USkinRulesCommandlet::Main(const FString& Params)
 		}
 	}
 	Textures.Switch = SkinRulesSwitch();
-	if (!Textures.Scalp || !Textures.Switch || !Textures.HandN || !Textures.HandM || !Textures.Body || !Textures.Tile)
+	if (!Textures.Scalp || !Textures.Makeup || !Textures.Relief || !Textures.Switch || !Textures.HandN || !Textures.HandM || !Textures.Body || !Textures.Tile)
 	{
 		return 1;
 	}
@@ -669,6 +675,41 @@ int32 USkinRulesCommandlet::Main(const FString& Params)
 				Failures += SkinRulesSave(Skin) ? 0 : 1;
 				UE_LOG(LogSkinRules, Display, TEXT("Muscle relief on %s"), *SkinName);
 			}
+		}
+	}
+	// Other people's scanned skins (tools/makehuman/scan_skin_blend.py, "skins" in assets/scan_skin.json): the base's 4K skin with
+	// another colour picture. They are brought to the same tone when baked, so everything else holds, the average too.
+	for (const TCHAR* ScanBase : {TEXT("CreatorFemale"), TEXT("CreatorMale")})
+	{
+		auto* Whole = LoadObject<UMaterialInstanceConstant>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanSkinName(ScanBase) + TEXT("4K")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		const FString ScanDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("ScanSkin/skins") / ScanBase);
+		TArray<FString> Scans;
+		IFileManager::Get().FindFiles(Scans, *(ScanDir / TEXT("*.png")), true, false);
+		if (!Whole || Scans.IsEmpty())
+		{
+			UE_LOG(LogSkinRules, Warning, TEXT("%s: no other people's skins (the art step scan-skin-bake makes them); everybody wears the one"), ScanBase);
+			continue;
+		}
+		for (const FString& ScanFile : Scans)
+		{
+			const FString ScanName = FPaths::GetBaseFilename(ScanFile);
+			const FString InstanceName = MakeHumanSkinName(ScanBase) + LifelikeSkinSuffix(ScanName);
+			UTexture2D* ScanColour = SkinRulesTexture(ScanDir / ScanFile, FString::Printf(TEXT("T_%s_Skin4K_%s"), ScanBase, *ScanName), TC_Default, TEXTUREGROUP_Character, true);
+			auto* Scanned = LoadObject<UMaterialInstanceConstant>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, InstanceName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!Scanned)
+			{
+				Scanned = NewObject<UMaterialInstanceConstant>(CreatePackage(*(FString(MakeHumanFolder) / InstanceName)), *InstanceName, RF_Public | RF_Standalone);
+			}
+			if (!ScanColour || !Scanned)
+			{
+				++Failures;
+				continue;
+			}
+			Scanned->SetParentEditorOnly(Whole);
+			Scanned->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(PawnLooksParamBaseColor), ScanColour);
+			Scanned->PostEditChange();
+			Failures += SkinRulesSave(Scanned) ? 0 : 1;
+			UE_LOG(LogSkinRules, Display, TEXT("Scanned skin %s"), *InstanceName);
 		}
 	}
 	UE_LOG(LogSkinRules, Display, TEXT("Skin rules in %s, %d failure(s)"), *Material->GetName(), Failures);
