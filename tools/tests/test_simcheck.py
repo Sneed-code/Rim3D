@@ -44,6 +44,10 @@ class SimCheck(unittest.TestCase):
         found = self.faults(GOOD.replace('#include "Shared.h"\n', "\n"))
         self.assertEqual([n for _, n, _ in found], [7])
 
+    def test_a_function_of_the_file_itself_that_a_change_took_out(self):
+        found = self.faults(GOOD.replace("SHARED_NUMBER", "LookAction(3)"))
+        self.assertEqual([n for _, n, _ in found], [7])
+
     def test_a_sim_header_that_is_not_included(self):
         self.assertTrue(self.faults(GOOD.replace('#include "ColonySim/Things.h"\n', "\n")))
 
