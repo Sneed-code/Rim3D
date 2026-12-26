@@ -36,7 +36,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 11  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 12  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -61,6 +61,7 @@ NO_EFFECT = ("*.md", "docs/*", ".github/*", "tools/tests/*", "tools/prline/*", "
 GAME_CODE = "game/Source/Rim3D/"
 SHARED_BY = 40  # a header this many files of the game include is everybody's: its change reruns every smoke
 AFTER_SOMETIMES = 3  # passes in a row a smoke needs that failed only now and then
+ART_LOOK_S = 20  # how often the art steps' log is looked at for a failed one
 EARLY_LEFT = 3  # more smokes than this still to run: the first fail is told at once
 ALERT_AFTER_S = 1800  # fix 7: silent or held this long during PC hours -> one alert
 
@@ -491,6 +492,49 @@ def runUpd(root, args, logf):
                               stderr=subprocess.STDOUT, creationflags=NOWIN).returncode
 
 
+def tryFailedStepsAgain(copy):
+    """update.py leaves a step alone that failed on the same inputs, and still ends well. After a fix that isn't among the step's
+    inputs (730, 2026-12-26: only the order of the steps), or a test picked up again, the failed step would be passed over in silence
+    and the smokes would judge a game without its art."""
+    f = copy / "game" / "Saved" / "ArtSteps" / "stamps.json"
+    try:
+        stamps = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    names = sorted(n for n, st in stamps.items() if "failed" in st)
+    if names:
+        for n in names:
+            del stamps[n]["failed"]
+        f.write_text(json.dumps(stamps, indent=2, sort_keys=True), encoding="utf-8")
+        log(f"art steps that failed before are tried again: {', '.join(names)}")
+    return names
+
+
+def runArt(root, logf, tell):
+    """The art steps. tell() is called at the first failed step, while the others go on: they can take two hours more, and the fix can
+    be written meanwhile. Returns (exit code, told)."""
+    done, told = threading.Event(), []
+
+    def look():
+        while not done.wait(ART_LOOK_S):
+            try:
+                text = Path(logf).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if re.search(r"^\[update\] +[\w-]+ FAILED, log:", text, re.M):
+                told.append(True)
+                tell()
+                return
+    watcher = threading.Thread(target=look, daemon=True)
+    watcher.start()
+    try:
+        code = runUpd(root, ["--no-pull", "--no-build"], logf)
+    finally:
+        done.set()
+        watcher.join(60)
+    return code, bool(told)
+
+
 def repoFile(rel):
     """A file of the newest main. Not from the game folder: that one is only updated when the line is empty."""
     if (MERGE / ".git").exists():
@@ -608,29 +652,69 @@ def stepOutputs(warm, rev):
     return {st["name"]: sorted(st.get("makes", [])) for st in steps}
 
 
+def stepsBefore(warm, rev):
+    """{art step: the steps it comes after, of those that stand before it in the list} of a commit."""
+    out, seen = {}, set()
+    for st in json.loads(prtest.gitOut(warm.w, "show", f"{rev}:tools/art_steps.json"))["steps"]:
+        out[st["name"]] = {a for a in st.get("after", []) if a in seen}
+        seen.add(st["name"])
+    return out
+
+
+def redoMovedSteps(warm, before):
+    """In a kept copy an art step that now comes after more steps than before runs again: it was made without what they make. update.py
+    can't know, all of them are done (730, 2026-12-26: solid-shapes ran before the ships it measures)."""
+    f = warm.w / "game" / "Saved" / "ArtSteps" / "stamps.json"
+    try:
+        stamps = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    was = stepsBefore(warm, before)
+    names = [n for n, first in stepsBefore(warm, "HEAD").items() if n in stamps and first - was.get(n, set())]
+    if names:
+        for n in names:
+            del stamps[n]
+        f.write_text(json.dumps(stamps, indent=2, sort_keys=True), encoding="utf-8")
+        log(f"art steps that now come after others are made again: {', '.join(names)}")
+    return names
+
+
 def keepCopy(warm, old, sha, branch):
     """A PR tested again after a fix keeps its own copy: only what the fix changed is compiled and only art whose inputs
     changed is remade (PR 727, 2026-12-24: each new copy compiled for 13 min and made the same 32 art steps for 53 min
     again). Only if the files come out exactly as in a new copy; else False, and a new copy is made as before."""
     def git(*a):
         return prtest.git(warm.w, *a, check=False)
+
+    def no(why):
+        log(f"the copy of the last test can't be kept: {why}")
+        return False
     if not old or old == sha or not (warm.w / ".git").exists():
         return False
     warm.clean()
     if git("fetch", "--quiet", "origin", branch).returncode != 0:
-        return False
-    if git("merge-base", "--is-ancestor", old, sha).returncode != 0 or not onNewestMain(warm, old):
-        return False
+        return no("GitHub not reachable")
+    if any(git("merge-base", "--is-ancestor", old, x).returncode != 0 for x in (sha, "HEAD")):
+        return no("the branch's history was rewritten, or the copy holds another commit")
+    before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
+    # The fix first, main after it: a fix that already solved a clash with main brings the solution along. Main first ran into the
+    # solved clash again, and 730's retest of 12-26 made a new copy: 4 to 5 hours instead of about half an hour.
     r = git("-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--no-edit",
             "--quiet", sha)
     if r.returncode != 0:
         git("merge", "--abort")
-        return False
+        return no("the fix doesn't merge into it")
+    if not onNewestMain(warm, sha):
+        return no("main clashes with the branch")
     fresh = git("merge-tree", "--write-tree", "origin/main", sha)
     if fresh.returncode != 0 or fresh.stdout.strip() != prtest.gitOut(warm.w, "rev-parse", "HEAD^{tree}"):
-        return False
+        return no("its files would differ from a new copy's")
     was, now = stepOutputs(warm, old), stepOutputs(warm, "HEAD")
-    return all(now.get(n) == makes for n, makes in was.items())  # a dropped output would stay behind and hide a gap
+    gone = [n for n, makes in was.items() if now.get(n) != makes]  # a dropped output would stay behind and hide a gap
+    if gone:
+        return no("art steps make other files now: " + ", ".join(gone[:8]))
+    redoMovedSteps(warm, before)
+    return True
 
 
 def smokeFiles(hub, sources):
@@ -928,12 +1012,19 @@ def one(pr):
     if prtest.ciState(sha, cfg) == "red":
         return fail(CHECKS_FAILED, sha=sha)
 
+    def artFailed(note):
+        earlyComment(pr, cfg, sha, note, alog, "The other art steps and the smokes run all the same, to show what else is wrong (some may only "
+                     "miss that art), but no pass of this test is kept. Push the fix as soon as it is ready, don't wait for the end: the next "
+                     "smoke isn't started then and the new test begins.")
+
     with ArtSlot():
         waitDay("art steps")
         waitQueue("art steps")
         waitRam(6, "art steps")
         alog = RESULTS / f"{tag}-art.log"
-        code = runUpd(warm.w, ["--no-pull", "--no-build"], alog)
+        tryFailedStepsAgain(copy)
+        # In a kept copy a fail only means a new copy, so nothing is told yet.
+        code, told = runArt(warm.w, alog, lambda: None if kept else artFailed("an art step failed, others still run"))
     if code != 0 and kept:
         log(f"an art step failed (exit {code}) in the copy kept from last time: once more in a new copy")
         setup.unlink(missing_ok=True)
@@ -941,8 +1032,8 @@ def one(pr):
     if code != 0:
         # The smokes still run: 730's first test told of three art steps only, and its seven failing smokes came a round later.
         note = f"an art step failed (exit {code})"
-        earlyComment(pr, cfg, sha, note, alog, "The smokes run all the same, to show what else is wrong (some may only miss that art). Push the "
-                     "fix as soon as it is ready: this test ends then and the new one starts.")
+        if not told:
+            artFailed(note)
         return finish(pr, e, tag, cfg, copy, warm, branch, sha, base, lambda n, **kw: fail(
             f"{note}; {n}" if kw.get("logs") or n == CHECKS_FAILED else note, **{"sha": sha, "log": str(alog), **kw, "slow": False}), badArt=True)
     made = re.findall(r"^\[update\] \+ ([\w-]+):", alog.read_text(encoding="utf-8", errors="replace"), re.M)
