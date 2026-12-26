@@ -65,7 +65,7 @@ the more the face does something. It lies under expressions and lip sync.
 picture. `data/defs/Rules/BrowShapes.json` holds eight shapes (natural, straight, soft arch, high arch, rounded, angled, bushy, thin), how
 often women and men have each, and how thickness, fullness and arch spread, so random people differ. Character creation has the shape
 list, the three sliders and their own colour (else they go with the hair). "Low to high brows" and the brow ridge move the face itself.
-MakeHuman's brow cards were cut close round one shape, so `brow_card.py` made wider ones (`assets/people_brows/`).
+MakeHuman's brow cards were cut close round one shape, so `brow_card.py` made wider ones (`assets/people_brows/`), stepping over the skin from the brow line outwards (carrying the old layout on in a straight line dives into the head; it stops with an error if a band is torn).
 
 ## Real skins
 

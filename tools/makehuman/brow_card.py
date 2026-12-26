@@ -20,9 +20,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "assets", "people_brows")
 CARDS = {"eyebrow001": "CreatorFemale", "eyebrow002": "CreatorMale"}
 ALONG, ACROSS = 25, 9
+TORN = 0.8             # cm: neighbouring points further apart than this mean a torn band
 HALF = 0.142           # the band's half height, in shares of the card (8.4 cm)
 OVER = 0.055           # and how much longer than the brow at either end
 LIFT = 0.035           # cm off the skin
+SMALL = 3              # steps over the skin from one point of the band to the next
 
 
 def nearest_on(points, p, tri):
@@ -74,15 +76,56 @@ def surface(uv, co, want):
     return np.linalg.norm(want[:, None] - uv[None], axis=2) ** 3 @ x[:n] + poly(want) @ x[n:]
 
 
+def walk(at, step, p, normals, tri, times):
+    """Walks over the skin from `at` along `step`, a little at a time, always back onto it: every stop on the way.
+    What lies past the old card is only known this way: carrying its layout on in a straight line dives into the head."""
+    stops = []
+    long = np.linalg.norm(step, axis=1, keepdims=True)
+    way = step / long
+    for _ in range(times):
+        for _ in range(SMALL):
+            index, weights, there = nearest_on(at + way * long / SMALL, p, tri)
+            up = np.einsum("ij,ijk->ik", weights, normals[tri[index]])
+            up /= np.linalg.norm(up, axis=1, keepdims=True)
+            way = way - up * (way * up).sum(1, keepdims=True)
+            way /= np.linalg.norm(way, axis=1, keepdims=True)
+            at = there
+        stops.append(at)
+    return stops
+
+
 def widen(line, card_uv, card_co, p, normals, tri):
     """One brow's band on the skin p, tri: (texture places, triangle, weights, offset off the skin)."""
-    want = band(line, 0).reshape(-1, 2)
-    # Along the skin first, then onto it: what the layout says past the card's edge is only a direction.
-    flat = surface(card_uv, card_co, want)
-    index, weights, at = nearest_on(flat, p, tri)
+    want = band(line, 0)
+    middle = want[:, ACROSS // 2]
+    t = np.linspace(-OVER, 1 + OVER, ALONG)
+    inside = np.flatnonzero((t >= 0) & (t <= 1))
+    first, last = inside[0], inside[-1]
+    # The brow's own line lies on the old card; its ends go on over the skin.
+    spine = np.zeros((ALONG, 3))
+    spine[inside] = nearest_on(surface(card_uv, card_co, middle[inside]), p, tri)[2]
+    before = walk(spine[[first]], spine[[first]] - spine[[first + 1]], p, normals, tri, first)
+    after = walk(spine[[last]], spine[[last]] - spine[[last - 1]], p, normals, tri, ALONG - 1 - last)
+    for i, at in enumerate(before):
+        spine[first - 1 - i] = at[0]
+    for i, at in enumerate(after):
+        spine[last + 1 + i] = at[0]
+    # Up and down from it: square to the line, as far as the picture is wide in proportion.
+    along = np.gradient(spine, axis=0)
+    size = np.linalg.norm(along, axis=1).mean() / np.linalg.norm(np.gradient(middle, axis=0), axis=1).mean()
+    index, weights, _ = nearest_on(spine, p, tri)
+    up = np.einsum("ij,ijk->ik", weights, normals[tri[index]])
+    # Down the picture is down the face, whichever way this brow runs.
+    down = np.cross(along, up)
+    down *= -np.sign(down[:, 1:2])
+    for _ in range(3):
+        down[1:-1] = (down[:-2] + 2 * down[1:-1] + down[2:]) / 4
+    down *= size * (2 * HALF / (ACROSS - 1)) / np.linalg.norm(down, axis=1, keepdims=True)
+    rows = walk(spine, -down, p, normals, tri, ACROSS // 2)[::-1] + [spine] + walk(spine, down, p, normals, tri, ACROSS // 2)
+    index, weights, at = nearest_on(np.stack(rows, 1).reshape(-1, 3), p, tri)
     up = np.einsum("ij,ijk->ik", weights, normals[tri[index]])
     up /= np.linalg.norm(up, axis=1, keepdims=True)
-    return want, index, weights, up * LIFT
+    return want.reshape(-1, 2), index, weights, up * LIFT
 
 
 def card_points(npz, p):
@@ -141,6 +184,10 @@ def main():
             faces.append(q)
         places, ties, faces = (np.concatenate(v) for v in (places, ties, faces))
         at = np.einsum("ij,ijk->ik", ties[:, 3:6], mesh.p[ties[:, :3].astype(int)]) + ties[:, 6:]
+        for one in at.reshape(-1, ALONG, ACROSS, 3):
+            torn = max(np.linalg.norm(np.diff(one, axis=k), axis=2).max() for k in (0, 1))
+            if torn > TORN:
+                raise SystemExit(f"{name}: two neighbouring points lie {torn:.1f} cm apart, the band has jumped off the brow")
         with open(os.path.join(folder, name + ".obj"), "w", encoding="utf-8", newline="\n") as f:
             f.write(f"# tools/makehuman/brow_card.py, after MakeHuman's {name} (CC0)\n")
             f.writelines("v %.5f %.5f %.5f\n" % tuple(v / 10) for v in at)
