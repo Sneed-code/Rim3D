@@ -971,7 +971,7 @@ void USpellSubsystem::DrawReadout()
 	const ImVec2 Foot(Middle.x, Viewport->Pos.y + Viewport->Size.y - (Abilities ? Abilities->GetBarRoom() : 80.0f * Scale) - 18.0f * Scale);
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const bool bFocus = Protagonist && Protagonist->GetFocusTarget() != colony::kNoEntity;
-	const FString Key = Rim3DKeys::GetKeyLabel(SpellAction(AimSlot));
+	const FString Key = Rim3DKeys::GetKeyLabel(KeyOf(AimSlot));
 	if (Def->kind == colony::AbilityKind::Blink || Def->kind == colony::AbilityKind::Knell)
 	{
 		if (HeldFor < SpellTapSeconds)
