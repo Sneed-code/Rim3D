@@ -3,7 +3,7 @@ hard parts, its skeleton and skin weights.
 
   python3 tools/monsters/body.py <who> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--hard-sheet 2048] [--hard-tris 0] [--no-bake] [--coats bog,ash]
 
---coats: the same body in other colours too (look.py has them by name): T_<name>_<coat>_*, only what differs.
+--coats: the same body in other colours too (look.py has them by name): T_<name>_<coat>_*, only what differs. --only-coats: the first pictures are there already.
 
 Writes Body.npz and T_<name>_*.png beside it. The skeleton comes with the shape (sculpt.py), so any new monster goes through here as it is.
 One made of hard pieces (pieces.py) is stiff where they are: each point goes with the bone its piece hangs on. Without a skin, its most common piece stands in for one."""
@@ -24,7 +24,7 @@ import made_of  # noqa: E402
 
 P = argparse.ArgumentParser()
 P.add_argument("who"), P.add_argument("folder"), P.add_argument("--sheet", type=int, default=4096), P.add_argument("--tris", type=int, default=60000)
-P.add_argument("--no-bake", action="store_true"), P.add_argument("--coats", default=""), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
+P.add_argument("--no-bake", action="store_true"), P.add_argument("--only-coats", action="store_true"), P.add_argument("--coats", default=""), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
 A = P.parse_args()
 G = np.load(A.folder + "/Shape.npz")
 NAME = [str(n) for n in G["names"]]
@@ -226,7 +226,7 @@ if holds:
 KW = np.zeros((len(hardP), len(NAME)))
 tree = cKDTree(lowP)
 PARENT = G["parents"]
-for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger
+for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger. An eye turns by itself
     at = np.nonzero(hardN == q)[0]
     b = int(hardB[at[0]])
     if hardW[at[0]].any():
@@ -235,7 +235,7 @@ for q in np.unique(hardN):                                 # one piece, one hold
     far, i = tree.query(hardP[at])
     bed = W[i[far.argmin()]]
     on = int(bed.argmax())
-    if b < 0 or not STIFF and not NAME[b].startswith("Bell") and (on == b or PARENT[on] == b or PARENT[b] == on):
+    if b < 0 or not STIFF and not NAME[b].startswith("Bell") and not NAME[b].endswith("Eye") and (on == b or PARENT[on] == b or PARENT[b] == on):
         KW[at] = bed
     else:
         KW[at, b] = 1
@@ -333,6 +333,7 @@ def paint(coat, only=()):
     bake(hards, kit, kit_node, tag + "Hard", HARD_SHEET, 0.0006, only)
 
 
-paint("")
+if not A.only_coats:
+    paint("")
 for other in A.coats.split(",") if A.coats else ():
     paint(other, ("BaseColor",))
