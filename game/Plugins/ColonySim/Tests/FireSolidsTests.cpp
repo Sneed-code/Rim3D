@@ -146,7 +146,7 @@ TEST_CASE("fire solids: a box that follows the ground stands on it, and knows ho
     const FireGround about = fireCellsOver({crate}, ground, 2, 0.0f, 0.0f, 0.25f, 32, 8, cells);
     CHECK(about.low == doctest::Approx(0.0f));
     CHECK(about.span == doctest::Approx(4.0f));
-    REQUIRE(cells.size() == 32u * 32u * 8u);
+    CHECK(cells.size() == 32u * 32u * 8u);
     const auto at = [&](int x, int y, int z) { return static_cast<int>(cells[static_cast<size_t>((z * 32 + y) * 32 + x)]); };
     // The ground itself is never in the way, however high it is, and says how high.
     CHECK(at(0, 0, 0) <= 2);

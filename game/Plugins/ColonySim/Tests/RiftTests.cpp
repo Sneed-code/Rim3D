@@ -190,7 +190,10 @@ TEST_CASE("void rift: what it is told to bring climbs out, hunts, and it shuts")
     const Entity target = w.person({90, 64, 0});
     w.open(64.5f, 64.5f, riftWish("Clatter", 170.0f));  // two of them
     const RiftSpec* spec = w.sim->rifts().spec("VoidRift");
-    REQUIRE(spec != nullptr);
+    CHECK(spec != nullptr);
+    if (!(spec != nullptr)) {
+        return;
+    }
     CHECK(w.climbing().empty());
     size_t most = 0;
     int out = 0;
@@ -231,7 +234,10 @@ TEST_CASE("void rift: one that is killed on the way falls back in") {
     for (int i = 0; i < 200 && w.climbing().empty(); ++i) {
         w.sim->step();
     }
-    REQUIRE(w.climbing().size() == 1);
+    CHECK(w.climbing().size() == 1);
+    if (!(w.climbing().size() == 1)) {
+        return;
+    }
     const Entity it = w.climbing().front();
     for (int i = 0; i < 20; ++i) {
         w.sim->step();
@@ -251,7 +257,10 @@ TEST_CASE("void rift: anybody may open one, for their own side; the miasma slows
     wish.hole = 2.4f;
     wish.seconds = 8.0f;
     w.open(64.5f, 64.5f, wish, own, caster);
-    REQUIRE(w.sim->rifts().all().size() == 1);
+    CHECK(w.sim->rifts().all().size() == 1);
+    if (!(w.sim->rifts().all().size() == 1)) {
+        return;
+    }
     CHECK(w.sim->rifts().all().front().caster == caster);
     CHECK(w.sim->rifts().all().front().reach == doctest::Approx(9.0f));
     for (int i = 0; i < 100; ++i) {
@@ -266,11 +275,17 @@ TEST_CASE("void rift: anybody may open one, for their own side; the miasma slows
     for (const Entity e : w.climbing()) {
         out = e;
     }
-    REQUIRE(out != kNoEntity);
+    CHECK(out != kNoEntity);
+    if (!(out != kNoEntity)) {
+        return;
+    }
     for (int i = 0; i < 120; ++i) {
         w.sim->step();
     }
-    REQUIRE(w.reg().valid(out));
+    CHECK(w.reg().valid(out));
+    if (!(w.reg().valid(out))) {
+        return;
+    }
     CHECK(w.sim->fighters().sideOf(out) == own);
 }
 
@@ -298,7 +313,10 @@ TEST_CASE("void rift: the event opens one near the colony, by day, and in the de
     fire.points = 900.0f;
     w.sim->submit(fire);
     w.sim->step();
-    REQUIRE(w.sim->rifts().all().size() == 1);
+    CHECK(w.sim->rifts().all().size() == 1);
+    if (!(w.sim->rifts().all().size() == 1)) {
+        return;
+    }
     const Rift& r = w.sim->rifts().all().front();
     const float d = std::hypot(r.x - 64.5f, r.y - 64.5f);
     CHECK(d > 15.0f);
@@ -313,9 +331,15 @@ TEST_CASE("void rift: saved half way out it goes on the same") {
     for (int i = 0; i < 100; ++i) {
         w.sim->step();
     }
-    REQUIRE(!w.climbing().empty());
+    CHECK(!w.climbing().empty());
+    if (!(!w.climbing().empty())) {
+        return;
+    }
     SaveLoadResult loaded = loadSim(saveSim(*w.sim), riftDefs());
-    REQUIRE_MESSAGE(loaded.sim != nullptr, loaded.error);
+    CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
+    if (loaded.sim == nullptr) {
+        return;
+    }
     Sim* again = loaded.sim.get();
     CHECK(again->stateHash() == w.sim->stateHash());
     for (int i = 0; i < 200; ++i) {
@@ -334,7 +358,10 @@ TEST_CASE("void rift: the picture has the hole and whoever is climbing") {
     }
     Snapshot s;
     w.sim->writeSnapshot(s);
-    REQUIRE(s.rifts.size() == 1);
+    CHECK(s.rifts.size() == 1);
+    if (!(s.rifts.size() == 1)) {
+        return;
+    }
     CHECK(s.rifts.front().open == doctest::Approx(1.0f));
     CHECK(s.rifts.front().def.valid());
     int seen = 0;
