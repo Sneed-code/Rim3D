@@ -23,6 +23,9 @@ sneed asked for photoreal people, many different natural faces, no bare scalp an
 
 **Checked in the cloud:** all sim tests, uecheck, the tool tests, the Unreal side against the real sim headers (simcheck), a shortened
 `creator-bodies` run for both sexes, the new eyebrow cards loaded by the body maker, `loosen_hair.py` on grown styles.
+**Brow bands:** the first ones dived into the head past the old card's edge (a fifth of each band under the skin, brows with a cut edge); now they step over
+the skin: 28 random heads, at most 0.3 % under it, 3 % on two men. Skin, lips and makeup were judged through the picture curve "Natural".
+**pack_gate:** only lesson 41 (`update.py`) is missing, because this branch starts from arcana; the later packs have it.
 **Hair and skin:** 13 styles on 16 heads and bodies, small to huge: the loosened hair is in the skin less than the grown hair was on every one; short and
 tied styles are clean in every pose. The 38 MetaHuman styles are only on the PC: `hair-life` writes the same numbers for each to its log
 (look for TOO MUCH). Long hair on a turning head needs the `hair` smoke.
