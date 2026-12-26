@@ -73,6 +73,14 @@ namespace
 		FString FirstError;
 		int64 Frames = 0;
 		int64 Checked = 0;
+		TSet<colony::Entity> Drawing;
+		TSet<colony::Entity> Stowing;
+		bool bPutAway = false;
+		double WorstDrawStep = 0.0;
+		double WorstDrawShare = 0.0;  // of the way a weapon may go in one frame; over 1 is a jump
+		TMap<colony::Entity, FVector> PreviousGrip;
+		TMap<colony::Entity, float> LastReady;
+		float LastDt = 0.0f;  // the pose seen now was drawn in the frame before, over that frame's length
 		float ClosestHead = 1.0e9f;
 		FString ClosestHeadWho;
 
@@ -486,7 +494,86 @@ void USmokeTestSubsystem::BuildHolstersPhases()
 		}
 	}
 
-	// 3. Going about their work at normal speed: weapons stay on the body, wherever the bodies bend.
+	// 3. Draw and put away the weapon in each pawn's first slot. The pictures above only see the endpoints.
+	FPhase Draw;
+	Draw.Name = TEXT("holsters_draw");
+	Draw.WarmupSeconds = 0.0f;
+	Draw.MeasureSeconds = 3.0f;
+	Draw.Setup = [=]()
+	{
+		State->Reset();
+		if (USimSubsystem* B = Bridge())
+		{
+			B->SetSpeed(1);
+			for (const colony::Entity Thing : State->Row)
+			{
+				B->Submit(colony::DraftCommand{Thing, true});
+			}
+		}
+	};
+	Draw.OnFrame = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const USimPawnSubsystem* Pawns = PawnsOf();
+		const UWeaponDrawSubsystem* W = WeaponsOf();
+		if (!B || !Pawns || !W)
+		{
+			return;
+		}
+		const float Dt = GetWorld()->GetDeltaSeconds();
+		const bool bRelease = !State->bPutAway && PhaseTime > 1.5f;
+		for (const colony::Entity Thing : State->Row)
+		{
+			if (bRelease)
+			{
+				B->Submit(colony::DraftCommand{Thing, false});
+			}
+			const ASimPawnActor* Actor = Pawns->FindPawn(Thing);
+			const UStaticMeshComponent* Component = W->GetSlotComponent(Thing, static_cast<int32>(colony::WeaponSlot::Primary));
+			if (!Actor || !Component)
+			{
+				continue;
+			}
+			const float Ready = W->GetReady(Thing);
+			// On the way there; or there all at once in a frame longer than the whole move can be seen in (a busy PC).
+			const float* const Was = State->LastReady.Find(Thing);
+			const bool bWithinFrame = Was && Dt > 0.1f && FMath::Abs(Ready - *Was) >= 0.9f;
+			State->LastReady.Add(Thing, Ready);
+			if ((Ready > 0.05f && Ready < 0.95f) || bWithinFrame)
+			{
+				(State->bPutAway ? State->Stowing : State->Drawing).Add(Thing);
+			}
+			const FVector Local = Actor->GetActorTransform().InverseTransformPosition(Component->GetComponentLocation());
+			if (const FVector* Previous = State->PreviousGrip.Find(Thing))
+			{
+				const double Travel = FVector::Dist(*Previous, Local);
+				State->WorstDrawStep = FMath::Max(State->WorstDrawStep, Travel);
+				// Written down only until it has passed once on the PC: docs/setup/record-only-checks.md.
+				State->WorstDrawShare = FMath::Max(State->WorstDrawShare, Travel / (15.0 + 650.0 * FMath::Max(Dt, State->LastDt)));
+			}
+			State->PreviousGrip.Add(Thing, Local);
+		}
+		State->LastDt = Dt;
+		State->bPutAway = State->bPutAway || bRelease;
+	};
+	Draw.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("drawn"), State->Drawing.Num());
+		PhaseNumbers.Add(TEXT("stowed"), State->Stowing.Num());
+		PhaseNumbers.Add(TEXT("largest_draw_step_cm"), State->WorstDrawStep);
+		PhaseNumbers.Add(TEXT("draw_jump_share"), State->WorstDrawShare);
+		if (State->WorstDrawShare > 1.0)
+		{
+			Notes.Add(FString::Printf(TEXT("DRAW JUMP CHECK (advisory): a weapon went %.2f times as far in one frame as it may"), State->WorstDrawShare));
+		}
+		if (State->Drawing.Num() != HolstersSmokeCount || State->Stowing.Num() != HolstersSmokeCount || State->Errors > 0)
+		{
+			Fail(FString::Printf(TEXT("holsters_draw: %d draws and %d returns, %s"), State->Drawing.Num(), State->Stowing.Num(), *State->FirstError));
+		}
+	};
+	Phases.Add(MoveTemp(Draw));
+
+	// 4. Going about their work at normal speed: weapons stay on the body, wherever the bodies bend.
 	FPhase Work;
 	Work.Name = TEXT("holsters_working");
 	Work.WarmupSeconds = 1.0f;
