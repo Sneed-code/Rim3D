@@ -27,6 +27,7 @@ import atexit
 import ctypes
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import queue
@@ -63,6 +64,7 @@ def consolePython(exe=None):
 
 
 ROOT = Path(__file__).resolve().parent.parent
+OWN_SOURCE = Path(__file__).resolve().read_bytes()  # what runs now; a pull may bring a newer one (newer_self)
 STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
 STATE_DIR = ROOT / "game" / "Saved" / "ArtSteps"
@@ -1458,18 +1460,37 @@ def main(argv=None):
         if game_running():
             say("Unreal or the game is open: close it first, then run this again")
             return 2
-        return run_update(args)
+        return run_update(args, argv)
     finally:
         release_lock()
 
 
-def run_update(args):
+def newer_self():
+    """The update.py the pull just brought, loaded, or None when it is the one that runs. PR 730's own game update
+    (2026-12-26) went on with the old one in memory: it couldn't fill in {codex} for commandlets, four art steps failed."""
+    me = Path(__file__).resolve()
+    if me.read_bytes() == OWN_SOURCE:
+        return None
+    spec = importlib.util.spec_from_file_location("rim3d_update_new", me)
+    new = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = new
+    spec.loader.exec_module(new)
+    new.game_running = game_running  # tools/prline/upd.py puts its own in place
+    return new
+
+
+def run_update(args, argv=None):
     if not args.no_pull:
         got = pull(args.main)
         if got == REFUSED:
             return 3
         if not got and current_branch() != "main":
             return 2
+        new = newer_self()
+        if new is not None:
+            say("the pull brought a newer update.py: going on with that one")
+            release_lock()
+            return new.main(list(sys.argv[1:] if argv is None else argv) + ["--no-pull"])
     if not args.no_build and not args.build:
         why = build_up_to_date()
         if why is None:

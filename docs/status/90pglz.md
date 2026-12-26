@@ -5,4 +5,13 @@ fail while the test goes on, always runs a round to its end, says "every time" o
 from a smoke that failed only sometimes. No check got looser. How and why: `docs/setup/pcqueue.md` ("A round never costs more than it
 must"). Replayed on PR 730's own fixes: 18 min of smokes instead of 101 for the deer fix; everything again for the two fixes that touched
 art tools or the sim bridge. **The PC installs it by itself between two PRs. It also carries version 10's look at wrong smoke names, from
-PR 730.** Not run on the PC yet: the first retest of 730 is its first use.
+PR 730.**
+
+**Version 12 (12-26):** 730's retest under version 11 kept neither copy nor passes, because the line merged main into the old commit before the fix,
+and both had changed `backlog.py`. The fix had that clash solved already. Now the fix is merged first, main after it, and the log says why a
+copy can't be kept.
+An art step that failed is now tried again in the next test: `update.py` passes over a step that failed on the same inputs and still ends well, so a
+fix that only changed the steps' order (730, 12-26) would have been tested without that art. In a kept copy a step that
+now comes after more steps than before is made again too. A failed art step is told at once, not after all
+the others. No pass is kept from a test with a failed art step: nothing records which art a smoke looks at, and a missing broken-building model is
+replaced by plain cubes without a word.
