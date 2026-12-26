@@ -151,6 +151,7 @@ def main(argv=None):
     ap.add_argument("--base", help="what the pack is built on; without it only the known fixes are checked")
     ap.add_argument("--ref", default="HEAD")
     ap.add_argument("--smokes", default="", help="more than those the pack's note asks for by hand, as for backlog.py add")
+    ap.add_argument("--pr", type=int, default=0, help="the PR this runs on in GitHub's checks (.github/workflows/sim.yml, job gate)")
     a = ap.parse_args(argv)
     bad = 0
     refs = [a.ref, *git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main", "refs/remotes/origin/claude/*mks6fz*").split()]
@@ -201,7 +202,7 @@ def main(argv=None):
         bad += 1
         print(f"FAIL smoke {name}: {why}. Run it on main first, or take it off and say why in the status note")
     print("new art commandlets (which pictures or models may rightly be missing?): " + (", ".join(p.split("/")[-1][:-4] for p in new if p.endswith("Commandlet.cpp")) or "none"))
-    bad += gate_rules.check(a.base, a.ref)
+    bad += gate_rules.check(a.base, a.ref, pr=a.pr)
     return 1 if bad else 0
 
 

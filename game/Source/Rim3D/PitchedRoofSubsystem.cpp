@@ -15,6 +15,7 @@
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 
+#include "ColonySim/Construction.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/RoofShell.h"
@@ -103,12 +104,14 @@ UMaterialInterface* UPitchedRoofSubsystem::SideOf(const colony::PitchedRoof& Roo
 			{
 				continue;
 			}
-			const colony::Thing& Wall = Reg.get<colony::Thing>(Map.buildingAt(Under));
+			const colony::Entity WallThing = Map.buildingAt(Under);
+			const colony::Thing& Wall = Reg.get<colony::Thing>(WallThing);
 			if (!BuiltSim->defs().get(Wall.def).has("visual.link"))
 			{
 				continue;  // a door or a column
 			}
-			if (UMaterialInterface* Surface = Buildings->GetWallSurface(Wall.def, Wall.stuff))
+			const colony::BuiltOf* const Made = Reg.try_get<colony::BuiltOf>(WallThing);
+			if (UMaterialInterface* Surface = Buildings->GetWallSurface(Wall.def, Made ? Made->stuff : colony::DefId{}))
 			{
 				return Surface;
 			}
