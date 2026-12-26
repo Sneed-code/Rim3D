@@ -17,9 +17,22 @@ building piece that can break.
   plain slab, with the rail model (`visual.rail`, `WS_Rail`) along open edges (not into stairwells). `WS_F_WallBase`
   (hidden) is the floor under upstairs walls.
 - Stairs: two game-standard 1 x 3 flights (`visual.turnEastWest`: the model faces Blender -Y).
-- 17 props (crane, lifts, racks, benches, forge, desk, roof plant): set dressing, `building.solid` false for now.
+- 17 props (crane, lifts, racks, benches, forge, desk, roof plant): set dressing, `building.solid` false for now. Only the
+  tool benches do work (below).
 - Every piece except floors carries its pre-broken chunks (`visual.chunkMeshes`, `chunkMass`): when it is destroyed those
   pieces fall under physics instead of cubes.
+
+## Mending vehicles
+
+sneed, 2026-12-26. The four **tool benches** along the bay's side wall take the bill "mend vehicle"
+(`RepairVehicle`): a colonist with Crafting 4 brings 25 steel and a component and mends a quarter of the hit points of the
+worst damaged machine of ours parked in the same room, on the ground floor, within `vehicleBay.reach` (18 m, the bay's
+diagonal). Where in the bay it stands doesn't matter; outside the door or on the roof doesn't count. The bill waits while
+nothing damaged is there, and the bills panel says so.
+
+It is the star port's rule (`StarPortSystem::mendable`, `docs/design/star-port.md`) with a room in place of a pad, and both
+recipes take their numbers from `RepairMachineBase`. Any def with `vehicleBay` and a `workGiver` is such a bench. No research:
+the workshop needs none.
 
 ## Layout and the preset
 

@@ -3,6 +3,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Map.h"
 
 #include <cstdint>
 #include <functional>
@@ -12,7 +13,6 @@
 namespace colony {
 
 class AircraftSystem;
-class Map;
 class Things;
 struct Aircraft;
 struct Recipe;
@@ -26,6 +26,9 @@ struct Recipe;
 // pad is free of machines, and when it is done the machine stands parked in the pad's middle, its home pad there. A
 // recipe with `repairAircraft` (a share of the machine's hit points) mends the player's machine parked on the pad;
 // it is only worked while one stands there damaged. Machines coming home from a trip land on a free pad.
+//
+// A garage's bench (a def with `vehicleBay`, docs/design/vehicle-workshop.md) mends by the same rule, only it has no pad:
+// its place is the room it stands in, as far as `vehicleBay.reach` metres.
 struct StarPad {
     float x = 0.0f;  // the middle (metres)
     float y = 0.0f;
@@ -55,6 +58,10 @@ public:
     // Turns that spot into the robot's first post: the nearest free place in rows before it.
     void robotPost(Entity bench, float& x, float& y, float yaw) const;
 
+    // The machine the bench can mend now: the player's most damaged one parked in its place (the pad, or a garage's room);
+    // null (with `why`) when there is none.
+    const Aircraft* mendable(Entity bench, std::string* why = nullptr) const;
+
     // Whether a bench can work this recipe's bill now (BillSystem's gate). True for recipes that aren't the port's.
     bool canWork(Entity bench, const Recipe& recipe, std::string* why = nullptr) const;
     // A bill done at the bench: the machine made or mended. False (with `error`) when it couldn't be.
@@ -63,18 +70,23 @@ public:
     // Whether something that is no machine yet takes a pad's place (the starship being built). Unset: nothing.
     void setTaken(std::function<bool(float x, float y)> taken) { taken_ = std::move(taken); }
 
+    // Which room a cell is in, any one number for each (Rooms::roomAtLast; kNoRoom for a door or wall). Unset: no garages.
+    void setRoomAt(std::function<uint32_t(CellPos)> roomAt) { roomAt_ = std::move(roomAt); }
+
     // Machines made and mended so far (tests, smoke).
     uint64_t made() const { return made_; }
     uint64_t mended() const { return mended_; }
 
 private:
     bool isPadBuilding(Entity e) const;
+    bool inBay(Entity bench, const Aircraft& machine, float reach) const;
 
     Things& things_;
     const Map& map_;
     const DefDatabase& defs_;
     AircraftSystem& aircraft_;
     std::function<bool(float, float)> taken_;
+    std::function<uint32_t(CellPos)> roomAt_;
     uint64_t made_ = 0;
     uint64_t mended_ = 0;
 };
