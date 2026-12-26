@@ -387,7 +387,7 @@ def cut_part(body, spec, seed):
         low = legs & (Xo[:, 2] < spec["crotch"] - .012)
         Q[low, 0] = s[low] * np.maximum(s[low] * Q[low, 0], .0012)
         # Where the legs meet, the smoothing above may leave a pleat: one last film from thigh to thigh.
-        Q = M.span(Q, (np.abs(Xo[:, 0]) < wide - .004) & (rise > -.8 * wide) & (rise < wide * 1.7) & (Xo[:, 1] < .05) & (D > .002))
+        Q = M.span(Q, (np.abs(Xo[:, 0]) < wide - .004) & (rise > -.8 * wide) & (rise < wide * 2.5) & (Xo[:, 1] < .05) & (D > .002))
     rim = D < 1e-6
     if not spec.get("loose") and not spec.get("hem"):
         Q[rim] = S[rim] + N[rim] * max(spec.get("gap", .003), .0022)
@@ -443,7 +443,7 @@ def cut_part(body, spec, seed):
     inside = p[ids] - out[M.one[ids]] * depth[M.one[ids]] + inward[M.one[ids]] * .0040
     F = np.concatenate([F, [(fold[j], fold[i], to[i]) for i, j in border], [(fold[j], to[i], to[j]) for i, j in border]]).astype(int)
     keep = np.r_[np.arange(len(p)), ids, ids]
-    return {"p": np.concatenate([p, p[ids], inside]), "f": F, "X": plain_[keep], "piece": K[keep], "in": np.r_[M.pull(deep)[M.one], np.zeros(2 * len(ids))],
+    return {"p": np.concatenate([p, p[ids], inside]), "f": F, "X": plain_[keep], "Y": np.concatenate([p, p[ids], p[ids]]), "piece": K[keep], "in": np.r_[M.pull(deep)[M.one], np.zeros(2 * len(ids))],
             "along": alongs[keep], "arm": arm[keep], "own": np.zeros(len(keep)), "weights": {}}
 
 
@@ -586,8 +586,9 @@ def strap_part(body, spec, seed):
 # ---- the sheet --------------------------------------------------------------------------------------------------------------
 def unrolled(part, J0, spec):
     """Where the points of a cut part lie on the cloth, in metres: every piece unrolled round the limb it covers."""
-    X, K = part["X"], part["piece"]
-    x, y, z = X.T
+    # (the finished cloth, not the skin under it: the smoothing slides points along, and a band drawn by the skin's places came out kinked)
+    Y, K = part["Y"], part["piece"]
+    x, y, z = Y.T
     hip, knee = J0["thigh_l"], J0["calf_l"]
     s = np.where(x >= 0, 1.0, -1.0)
     leg = ease(hip[2] - .01, hip[2] - .11, z) if spec.get("legs") else 0 * z

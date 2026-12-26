@@ -18,6 +18,7 @@ import zipfile
 import cv2
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -112,7 +113,7 @@ class Sheet:
             zero = np.zeros(n)
             if spec["kind"] == "cut":
                 q, ids = shape.unrolled(part, J, spec), part["piece"]
-                val = dict(edge=part["in"], x=part["X"][:, 0], y=part["X"][:, 1], z=part["X"][:, 2], u=q[:, 0], v=q[:, 1], along=np.where(part["arm"] > .5, part["along"], -1), fall=zero)
+                val = dict(edge=part["in"], x=part["Y"][:, 0], y=part["Y"][:, 1], z=part["Y"][:, 2], u=q[:, 0], v=q[:, 1], along=np.where(part["arm"] > .5, part["along"], -1), fall=zero)
             elif spec["kind"] == "skirt":
                 q, ids = np.stack([part["turn"] / (2 * np.pi) * part["width"], spec["top"] - part["down"]], 1), np.zeros(n, int)
                 val = dict(edge=np.minimum(part["down"], part["long"] - part["down"]), x=np.sin(part["turn"]), y=-np.cos(part["turn"]), z=q[:, 1], u=q[:, 0], v=q[:, 1], along=zero, fall=part["fall"])
@@ -135,12 +136,17 @@ class Sheet:
             f[k] = f[k][near[0], near[1]]
         self.part, self.piece = self.part[near[0], near[1]], self.piece[near[0], near[1]]
         rim = inside & ~cv2.erode(inside.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
-        sewn = rim & (f["edge"] > .006)
-        # How far each spot is from the cloth's edge, measured on the sheet itself, so bands and hems run evenly beside it.
+        # (where a sleeve is set in is drawn as one line round the arm, see top_edges: the skin's triangles end raggedly there)
+        sewn = rim & (f["edge"] > .006) & (np.abs(f["along"] - .035) > .004)
+        # How far each spot is from the cloth's edge, measured on the body and not on the sheet, so bands and hems run evenly beside it.
+        place = np.stack([f["x"], f["y"], f["z"]], 2)
         for i, spec in enumerate(self.cut["parts"]):
             edge = rim & (f["edge"] <= .006) & (self.part == i)
             if spec["kind"] == "cut" and edge.any():
-                f["edge"] = np.where(self.part == i, cv2.distanceTransform((~edge).astype(np.uint8), cv2.DIST_L2, 5) / self.px, f["edge"]).astype(np.float32)
+                small = place[2::4, 2::4]
+                far = cKDTree(place[edge][::3]).query(small.reshape(-1, 3), distance_upper_bound=.08)[0].reshape(small.shape[:2])
+                far = cv2.resize(np.minimum(far, .08).astype(np.float32), (WORK, WORK), interpolation=cv2.INTER_LINEAR)
+                f["edge"] = np.where(self.part == i, far, f["edge"]).astype(np.float32)
         self.seam = (cv2.distanceTransform((~sewn).astype(np.uint8), cv2.DIST_L2, 5) / self.px) if sewn.any() else np.full_like(f["u"], 9)
         self.H = np.zeros((WORK, WORK), np.float32)   # metres
         self.tone = np.ones((WORK, WORK), np.float32)
@@ -461,7 +467,7 @@ def top_edges(s, i, hem, neck=(.013, (1.6,)), arm=None, foot=(.020, (1.5, 7.5)),
     if slv.any():
         s.hem(slv, sleeve[0], sleeve[1])
         # The seam that sets the sleeve in runs over the shoulder's end.
-        d = np.where(s.piece >= 2, np.abs(along - .035), 9)
+        d = np.where(s.piece >= 2, np.abs(-s.f["v"] - .042), 9)
         s.H -= np.where(on, np.exp(-(d / (1.0 * MM)) ** 2) * .5 * MM, 0).astype(np.float32)
         s.tone *= np.where(on, 1 - .20 * np.exp(-(d / (1.0 * MM)) ** 2), 1).astype(np.float32)
 
