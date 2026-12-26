@@ -105,7 +105,8 @@ TEST_CASE("Town children: a few of them live in Thalassa, walk about, and never 
     int beside = 0;
     std::vector<TownChild> before = kids.children();
     Snapshot snap;
-    for (int i = 0; i < 24000; ++i) {
+    // Which of the things they do comes first is chance: on until one has played too, three times as long at most.
+    for (int i = 0; i < 24000 || (i < 72000 && seen.count(ChildDoing::Play) == 0); ++i) {
         town.colony.step();
         for (size_t k = 0; k < before.size(); ++k) {
             const TownChild& c = kids.children()[k];
