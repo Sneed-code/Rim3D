@@ -7,13 +7,14 @@
 | 9qjkqq a52e0637 | casual clothes, outfit looks |
 | 47tlkc 99c3b887a | lifelike faces and skin, second round: scanned skins, pores, makeup and wet lips, looser hair. Art steps scan-skin-export, scan-skin-bake, creator-bodies, makehuman-bodies, skin-rules, hair-grow, hair-grooms, hair-life, hair-life-grooms |
 | qv70nm 0b64e3eef | twisters and cyclones, a spell (key /, bar slot 15) and an event |
+| eae9vc 5ca2e6f3e | the picture's tone curves, a live choice in Settings > Graphics; no art step, no PC file (one small commit may follow) |
 
 Joined by hand: a pawn's pace counts the rift and the storm (`Sim.cpp`), the command list holds `SetOutfitLookCommand` and `CycloneCommand`, the storm's sounds have their source line.
 
 ## Before its PC test
 - Files into the repo root: `ia71q7/ammo_crates.zip`, `9qjkqq/clothes-pack.tar.gz`.
 - Art steps, once each: `codex-models`, `codex-art`, `spell-art`, `cyclone-art`, `foliage-materials`, `creator-bodies`, `garments-fit`, `makehuman-bodies`, `makehuman-garments`, `scan-skin-export`, `scan-skin-bake`, `hair-grow`, `hair-grooms`, `hair-life`, `hair-life-grooms`, `skin-rules`, `wet-look`.
-- Smokes by hand: `"gunrange -GunRangeScript" inventory profile orders hud spells animals devevents clothes load newgame cyclone`.
+- Smokes by hand: `"gunrange -GunRangeScript" inventory profile orders hud spells animals devevents clothes load newgame cyclone sky`.
 - Look at: pictures newgame_lifelike_*, fireball, cone of cold and maw (their live gas code changed), the climbs of OnlookerYoung and PartyGuess, plants round a storm.
 - Compile: watch SkinRulesCommandlet.cpp, SmokeTestCreator.cpp.
 
