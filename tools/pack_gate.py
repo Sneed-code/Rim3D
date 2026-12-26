@@ -2,12 +2,15 @@
 """The gate before a pack's slot on the PC (sneed, 2026-12-25): the mistakes that failed a test before and that only a look can judge,
 narrowed down to the few lines THIS pack adds. What a script can judge alone is in check_lessons.py, pack_files.py and tools/tests.
 
-  python tools/pack_gate.py --base origin/main [--ref HEAD]
+  python tools/pack_gate.py --base origin/main [--ref HEAD] --smokes "<those asked for by hand>"
   python tools/pack_gate.py --ref origin/<branch of the PR on test>      (only: which fixes for known fails are missing there)
 
 A fix for a fail seen on the PC goes into the PR on test, between its runs, and into every pack behind it the same day, with a line in
 tools/known_fixes.json. The list is read from every branch, so a pack that never heard of a fix still fails here (730, 2026-12-26: Unreal's
 crash hit a second time while its fix waited in the next pack).
+
+A smoke runs on a pack only if it has passed on the PC with main as it is (tools/smoke_passes.json), whether the changed files start it or
+somebody asks for it: 733 lost its test on 2026-12-26 to two extras that were broken long before it.
 
 Every line it prints wants one look; the ticks go in the pack's docs/status note. A line marked FAIL is a mistake for certain (exit code 1).
 """
@@ -15,8 +18,13 @@ Every line it prints wants one look; the ticks go in the pack's docs/status note
 import argparse
 import json
 import re
+import shlex
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "pcqueue"))
+import prtest  # noqa: E402
 
 ASSET = (r"U(?:Texture\w*|MaterialI\w+|StaticMesh|SkeletalMesh|AnimSequence|SoundBase|SoundWave|GroomAsset|PhysicsAsset)")
 # (what, which files, which added lines)
@@ -80,6 +88,25 @@ def missingFixes(fixes, read):
     return [f for f in fixes if f["has"] not in read(f["file"]) and f.get("if", "") in read(f["file"])]
 
 
+def unprovenSmokes(names, record, onMain):
+    """[(smoke, why it may not run on a pack)]: no pass on main since the record's day, or new and never tried in the cloud."""
+    out = []
+    for name in names:
+        when = record["passed"].get(name, "")
+        if name in record["failed"]:
+            out.append((name, "fails on main: " + record["failed"][name]))
+        elif name not in onMain:
+            if not record["new"].get(name):
+                out.append((name, "NEW, and no word of its sim half in the cloud"))
+        elif when[:10] < record["since"]:
+            out.append((name, f"last pass {when}, main has changed much since" if when else "no pass on the PC known"))
+    return out
+
+
+def smokeNames(text):
+    return set(re.findall(r'TestName == TEXT\("(\w+)"\)', text))
+
+
 def changedKeys(a, b, at=""):
     """Where two versions of a def differ; new keys count too."""
     if isinstance(a, dict) and isinstance(b, dict):
@@ -121,6 +148,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="what the pack is built on; without it only the known fixes are checked")
     ap.add_argument("--ref", default="HEAD")
+    ap.add_argument("--smokes", default="", help="those asked for by hand, as for backlog.py add")
     a = ap.parse_args(argv)
     bad = 0
     refs = [a.ref, *git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main", "refs/remotes/origin/claude/*mks6fz*").split()]
@@ -159,6 +187,16 @@ def main(argv=None):
                 print(f"FAIL {f}: {n} else-ifs in one chain (MSVC stops at 128)")
     new = [f for f in git("diff", "--name-only", "--diff-filter=A", base, a.ref).splitlines()]
     print("\nnew PC tests (run each one's sim half in the cloud): " + (", ".join(p.split("SmokeTest")[-1][:-4] for p in new if "/SmokeTest" in p) or "none"))
+    hub = "game/Source/Rim3D/SmokeTest.cpp"
+    specs = prtest.ptSmokesFor(files, json.loads(git("show", f"{a.ref}:tools/pcqueue/smoke_map.json"))) + shlex.split(a.smokes)
+    names = list(dict.fromkeys(prtest.ptSmokeName(s) for s in specs))
+    onMain, here = smokeNames(git("show", f"origin/main:{hub}")), smokeNames(git("show", f"{a.ref}:{hub}"))
+    record = json.loads(git("show", f"{a.ref}:tools/smoke_passes.json"))
+    print(f"\nsmokes ({len(names)}): " + " ".join(n + ("" if n in onMain else " (NEW)") for n in names))
+    unproven = [(n, "does not exist here") for n in names if n not in here] + unprovenSmokes([n for n in names if n in here], record, onMain)
+    for name, why in unproven:
+        bad += 1
+        print(f"FAIL smoke {name}: {why}. Run it on main first, or take it off and say why in the status note")
     print("new art commandlets (which pictures or models may rightly be missing?): " + (", ".join(p.split("/")[-1][:-4] for p in new if p.endswith("Commandlet.cpp")) or "none"))
     return 1 if bad else 0
 
