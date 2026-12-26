@@ -159,7 +159,7 @@ DEFAULTS.update({"nightPause": True,
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 23
+RUNNER_VERSION = 24
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel", "pieces")
@@ -277,6 +277,38 @@ def pcqWinAlive(pid):
             _k32.CloseHandle(h)
     except Exception:  # noqa: BLE001
         return None
+
+
+class PcqExitWatch:
+    """The exit code of a process this runner did not start (runner v24, 2026-12-24). A runner that replaces another
+    one takes over its running jobs by pid only, so it wrote "ended" for a game update that had worked, and the PR line
+    counted that as a failure. Windows keeps a process's exit code readable for as long as somebody holds a handle to
+    it, so the new runner opens one while the job still runs. Elsewhere (the tests): no code, code() stays None."""
+
+    def __init__(self, pid):
+        self.handle = None
+        if IS_WIN and pid > 0:
+            try:
+                self.handle = _k32.OpenProcess(0x1000, False, pid) or None  # PROCESS_QUERY_LIMITED_INFORMATION
+            except Exception:  # noqa: BLE001
+                pass
+
+    def code(self):
+        """The exit code once the process has ended; None while it runs or when it can't be known."""
+        if not self.handle:
+            return None
+        try:
+            code = _wt.DWORD()
+            if not _k32.GetExitCodeProcess(self.handle, ctypes.byref(code)) or code.value == 259:  # STILL_ACTIVE
+                return None
+            return code.value
+        except Exception:  # noqa: BLE001
+            return None
+
+    def close(self):
+        if self.handle:
+            _k32.CloseHandle(self.handle)
+            self.handle = None
 
 
 def pcqHideMatch(title, exe, names):
@@ -1101,7 +1133,8 @@ class Slot:
         self.proc = None
         self.begun = time.time()
         self.log = None
-        self.adopt_pid = 0  # a job left running by the runner before this one (no handle, no exit code)
+        self.adopt_pid = 0  # a job left running by the runner before this one
+        self.exit_watch = None  # its PcqExitWatch: the exit code of a job this runner did not start
         self.lane = "build"
         self.timeout_min = 240.0
         # watchdog state
@@ -1303,6 +1336,7 @@ class Runner:
                 else:
                     slot = Slot(job, p)
                 slot.adopt_pid = pid
+                slot.exit_watch = PcqExitWatch(pid)
                 slot.lane = lane
                 slot.timeout_min = self.timeoutFor(job, lane)
                 try:
@@ -1868,15 +1902,14 @@ class Runner:
             if any(self.cancelled(i) for i in ids):
                 status = "cancelled"
             elif not pcqProcessAlive(slot.adopt_pid):
-                status = "ended"
+                code = slot.exit_watch.code() if slot.exit_watch else None
+                status = "ended" if code is None else self.exitStatus(slot, code)
         elif slot.proc is None:
             status, reason = "failed", "the command could not be started (see the log)"
         else:
             code = slot.proc.poll()
             if code is not None:
-                status = "ok" if code == 0 else "failed"
-                if code == PAUSE_EXIT and pcqPauseEnv(self.cfg, slot.job) and pcqInQuietHours(self.cfg):
-                    status = "paused"
+                status = self.exitStatus(slot, code)
             elif any(self.cancelled(i) for i in ids):
                 status = "cancelled"
         if status is None:
@@ -1890,6 +1923,8 @@ class Runner:
         if status in ("cancelled", "timeout") + RETRY_STATUSES:
             got = self.stopSlot(slot)
             code = got if slot.proc is not None else code
+        if slot.exit_watch:
+            slot.exit_watch.close()
         self.killLeftovers(slot)
         self.jobLog(slot, (f"== watchdog: {reason}\n" if reason and status != "failed" else "")
                     + (f"== paused for the night at {pcqNow()}; resumes at {pcqNextResume(self.cfg)[11:16]}\n"
@@ -1909,6 +1944,11 @@ class Runner:
             self.retryOrFinish(slot.job, slot.run_path, status, reason, exitCode=code)
         self.slots[key] = None
         return True
+
+    def exitStatus(self, slot, code):
+        if code == PAUSE_EXIT and pcqPauseEnv(self.cfg, slot.job) and pcqInQuietHours(self.cfg):
+            return "paused"
+        return "ok" if code == 0 else "failed"
 
     def noteQuickFail(self, status, seconds):
         """Backoff: when build-lane jobs keep failing within seconds (main itself does not compile, the engine is
@@ -2147,6 +2187,16 @@ def pcqSelftest(say=print):
         bad.append("can't read the process list")
     elif pcqAvailRamGb() is None:
         bad.append("can't read free RAM")
+    for want in (0, 7) if IS_WIN else ():  # a job taken over from another runner: its exit code stays readable
+        child = subprocess.Popen([sys.executable, "-c", f"import sys, time; time.sleep(1); sys.exit({want})"])
+        watch = PcqExitWatch(child.pid)
+        early = watch.code()
+        child.wait()
+        child._handle.Close()  # nobody else holds the process any more
+        got = watch.code()
+        watch.close()
+        if early is not None or got != want:
+            bad.append(f"exit code of a taken-over job: {early} while it ran, then {got} instead of {want}")
     with tempfile.TemporaryDirectory() as tmp:
         root = pcqDirs(tmp)
         (root / "settings.json").write_text(json.dumps({
