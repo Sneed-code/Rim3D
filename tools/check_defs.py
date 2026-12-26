@@ -271,6 +271,9 @@ EVENT_CUES = {
     # Fireball, Thunderbolt and Cone of cold (USpellSubsystem and UFrostSubsystem play these, docs/design/abilities.md); lightning by the sim (Sound.cpp)
     "Spell_FireCharge", "Spell_FireFull", "Spell_FireHold", "Spell_FireThrow", "Spell_FireFly", "Spell_BoltCall", "Spell_BoltHold",
     "Spell_BoltAir", "Spell_Fizzle", "Spell_ColdBreath", "Spell_ColdBlast", "Spell_IceForm", "Spell_IceBreak", "Spell_IceCrack", "Lightning_Strike",
+    # knell, frostbolt, starless maw and blink (USpellSubsystem and UArcaneFxSubsystem)
+    "Spell_KnellDraw", "Spell_KnellPulse", "Spell_KnellFly", "Spell_KnellHit", "Spell_FrostGrow", "Spell_FrostFull", "Spell_FrostHold", "Spell_FrostThrow", "Spell_FrostFly",
+    "Spell_FrostHit", "Spell_MawCall", "Spell_MawOpen", "Spell_MawHold", "Spell_MawBite", "Spell_MawClose", "Spell_BlinkOut", "Spell_BlinkIn",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
     "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot

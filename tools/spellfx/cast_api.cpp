@@ -29,7 +29,7 @@ Caster* cast_new(const char* names, const int* parent, const double* rest, int b
     }
     return c->rig.build(all, std::vector<int>(parent, parent + bones), r) ? c : nullptr;
 }
-// in: kind, on, power, swing, ball, way x3, go x3, heavy, left, both, speed. out: the fire's middle from the right shoulder, any, the arms' weights, the right hand's goal.
+// in: kind, on, power, swing, ball, way x3, go x3, heavy, left, both, speed, more, armed. out: the fire's middle from the right shoulder, any, the arms' weights, the right hand's goal.
 void cast_step(Caster* c, const double* in, double seconds, double* out) {
     Input i;
     i.kind = static_cast<Kind>(static_cast<int>(in[0]));
@@ -43,6 +43,8 @@ void cast_step(Caster* c, const double* in, double seconds, double* out) {
     i.left = in[12] > 0.5;
     i.both = in[13] > 0.5;
     i.speed = static_cast<float>(in[14]);
+    i.more = in[15] > 0.5;
+    i.armed = in[16] > 0.5;
     const Pose& p = c->motion.step(i, static_cast<float>(seconds));
     const double o[] = {p.orb.x, p.orb.y, p.orb.z, p.any() ? 1.0 : 0.0, p.arm[0].weight, p.arm[1].weight, p.arm[1].hand.x, p.arm[1].hand.y, p.arm[1].hand.z};
     for (int k = 0; k < 9; ++k) {

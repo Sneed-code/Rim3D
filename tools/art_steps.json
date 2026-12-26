@@ -347,8 +347,8 @@
     },
     {
       "name": "spell-art",
-      "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt, icy wind and ice",
-      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Source/Rim3D/SpellGasShape.h", "game/Source/Rim3DEditor/SpellFxShader.h", "game/Source/Rim3DEditor/SpellGas.h", "game/Plugins/LiveGas/Shaders/Private/LiveGasLook.ush", "game/Plugins/LiveGas/Shaders/Private/IceLook.ush", "assets/spells/burst.gas", "assets/spells/flight.gas"],
+      "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt, icy wind and ice, the black of a starless maw, and what a knell, a frostbolt and a blink leave in the air",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Source/Rim3D/SpellGasShape.h", "game/Source/Rim3DEditor/SpellFxShader.h", "game/Source/Rim3DEditor/SpellGas.h", "game/Plugins/LiveGas/Shaders/Private/LiveGasLook.ush", "game/Plugins/LiveGas/Shaders/Private/IceLook.ush", "game/Plugins/LiveGas/Shaders/Private/SpellStreak.ush", "assets/spells/burst.gas", "assets/spells/flight.gas"],
       "makes": ["game/Content/Rim3D/Generated/Spells"],
       "run": [{"commandlet": "SpellArt", "args": ["-AllowCommandletRendering"]}]
     },

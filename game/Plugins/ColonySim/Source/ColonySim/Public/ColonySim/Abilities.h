@@ -26,11 +26,11 @@ struct GameTime;
 
 // Abilities: what a person does with their mind and a key (sneed 2026-12-24, docs/design/abilities.md). The first is
 // telekinesis: lift a loose thing or a person of up to 300 kg, hold it for a few seconds, aim, and hurl it any way or set it
-// down. They cost psy, a pool of its own that comes back by itself, and then need a while before the next use.
+// down. They cost mana, a pool of its own that comes back by itself, and then need a while before the next use.
 //
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
-enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone };  // all but the first: Spells.h
+enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink };  // all but the first: Spells.h
 
 // One Abilities def.
 struct AbilityDef {
@@ -40,7 +40,7 @@ struct AbilityDef {
     std::string description;
     AbilityKind kind = AbilityKind::Telekinesis;
     int slot = 0;             // its number key on the bar
-    float psy = 20.0f;
+    float mana = 20.0f;
     float cooldown = 15.0f;   // real seconds at 1x, from letting go
     float range = 20.0f;      // metres
     float maxKg = 300.0f;
@@ -87,17 +87,17 @@ struct MindGrip {
     bool placed = false;        // it was dragged there and stays there: the aim only aims
 };
 
-// One person's psy and abilities. Every field is saved.
+// One person's mana and abilities. Every field is saved.
 struct AbilityState {
-    float psy = 0.0f;
+    float mana = 0.0f;
     std::map<std::string, int> known;     // ability -> steps of cooldown left
     std::map<std::string, int> cooldownFrom;
     std::map<std::string, int> granted;   // developer ticks: "talent:X" -> the rank before, "power:X" -> the attunement before
 };
 
 struct AbilityRules {
-    float psyMost = 100.0f;
-    float psyPerSecond = 1.0f;  // real seconds at 1x
+    float manaMost = 100.0f;
+    float manaPerSecond = 1.0f;  // real seconds at 1x
 };
 
 // Where a throw would go, for the aim display and for the throw itself.
@@ -150,8 +150,8 @@ public:
     // One thing at a time: whether they are in the middle of something else of the mind (SpellSystem).
     void setBusy(std::function<bool(Entity)> hook) { busy_ = std::move(hook); }
 
-    // Developer: nothing costs psy, nothing has to wait.
-    bool freePsy = false;
+    // Developer: nothing costs mana, nothing has to wait.
+    bool freeMana = false;
     bool noWait = false;
 
     // ---- Telekinesis ----
@@ -187,7 +187,7 @@ public:
     struct Saved {
         std::vector<std::pair<Entity, AbilityState>> states;
         std::vector<MindGrip> grips;
-        bool freePsy = false;
+        bool freeMana = false;
         bool noWait = false;
     };
     Saved save() const;

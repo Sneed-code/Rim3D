@@ -9,7 +9,7 @@
  * floats, float2/3/4, and one function a line start, or it can't read it.
  *
  * Part 0 the way (P.x metres from the hand, P.y -1..1 across), 1 where it lands (P from -1 to 1), 2 round a person (the same).
- * Look 0 the mind, 1 fire, 2 storm, 3 a plain throw (grenades). Colours are premultiplied: rgb is added, a is how much of what lies behind goes.
+ * Look 0 the mind, 1 fire, 2 storm, 3 a plain throw (grenades), 4 frost, 5 a starless maw (the ground only), 6 a blink, 7 a knell. Colours are premultiplied: rgb is added, a is how much of what lies behind goes.
  */
 inline const TCHAR* const SpellGuideFunctions = TEXT(
 	"float Hash(float2 p) { float3 q = frac(float3(p.x, p.y, p.x) * 0.1031); q += dot(q, float3(q.y, q.z, q.x) + 33.33); return frac((q.x + q.y) * q.z); }\n"
@@ -137,11 +137,67 @@ inline const TCHAR* const SpellGuideFunctions = TEXT(
 	"  float on = max(rim, max(stroke * 0.8, mid)) * wear; float dark = 0.30 * smoothstep(w * 6.0, w, abs(r - 0.90)) + 0.10 * smoothstep(0.90, 0.80, r) * (0.7 + 0.6 * rub) * round;\n"
 	"  return float4(float3(1.0, 0.93, 0.80) * on * 1.05, saturate(on * 0.85 + dark)) * smoothstep(1.0, 0.98, r);\n"
 	"}\n"
+	// Frostbolt: a straight, still line of rime. Needles stand off it aslant, all pointing the way it will go; cold breath sinks from it.
+	"float4 FrostWay(float u, float v, float share, float T, float Charge) {\n"
+	"  float3 deep = float3(0.10, 0.42, 0.85); float3 ice = float3(0.80, 0.95, 1.0); float3 c = float3(0.0, 0.0, 0.0); float cover = 0.0; float room = lerp(0.35, 0.85, Charge);\n"
+	"  float core = Thread(v + 0.02 * (Soft(float2(u * 24.0, 1.0)) - 0.5), 0.022); float run = frac(u * 0.30 - T * 1.7); float lit = 0.40 + 1.4 * exp(-run * 6.0) * smoothstep(0.0, 0.03, run); c += lerp(deep, ice, 0.75) * core * lit; cover += core * 0.6;\n"
+	"  for (int i = 0; i < 3; ++i) {\n"
+	"    float k = float(i); float many = 3.4 + 2.3 * k; float side = v < 0.0 ? 1.0 : 2.0; float g = u * many + abs(v) * many * (1.1 + 0.3 * k) + k * 0.37 + side * 0.5; float cell = floor(g); float h = Hash(float2(cell, k * 7.0 + side));\n"
+	"    float long1 = room * (0.25 + 0.75 * h) * (0.55 + 0.45 * Charge); float in1 = abs(v) / max(long1, 0.01); float w = 0.05 * (1.0 - in1); float on = Thread((frac(g) - 0.5) / many * 1.6, max(w * 0.35, 0.004)) * smoothstep(1.0, 0.75, in1) * step(0.25, h);\n"
+	"    c += lerp(ice, deep, in1) * on * (0.55 + 0.7 * lit * (1.0 - in1)); cover += on * 0.35;\n"
+	"  }\n"
+	"  float2 g2 = float2(u * 9.0 - T * 1.5, v * 7.0); float2 gi = floor(g2); float h2 = Hash(gi); float2 gp = frac(g2) - 0.5 - 0.6 * (float2(h2, Hash(gi + 5.0)) - 0.5); c += ice * exp(-dot(gp, gp) * 420.0) * step(0.82, h2) * (0.5 + 0.5 * sin(T * 6.0 + h2 * 80.0)) * 1.6;\n"
+	"  float mist = Cloud(float2(u * 1.2 - T * 0.5, v * 1.9 + 3.0)) * exp(-v * v * 3.4); c += deep * mist * 0.20; cover += mist * 0.30;\n"
+	"  return float4(c, saturate(cover));\n"
+	"}\n"
+	"float4 FrostSeal(float2 p, float T, float Charge, float round) {\n"
+	"  float r = length(p); float a = atan2(p.y, p.x) * 0.15915; float2 d = p / max(r, 0.001); float3 deep = float3(0.10, 0.42, 0.85); float3 ice = float3(0.80, 0.95, 1.0); float3 c = float3(0.0, 0.0, 0.0); float cover = 0.0;\n"
+	// Rime that has grown over the ground from the middle: feathers, thicker the more it is charged.
+	"  for (int i = 0; i < 2; ++i) { float k = float(i); float g = (a + 0.5) * (6.0 + 6.0 * k) + 0.25 * k + 0.05 * sin(T * 0.4); float x = frac(g) - 0.5; float way = r * (0.78 - 0.18 * k); float at = x * 6.2832 * r / (6.0 + 6.0 * k); float ends = lerp(0.62, 0.86, Charge) * (0.8 + 0.2 * Hash(float2(floor(g), k))); float spine = Thread(at, 0.010) * smoothstep(ends, ends - 0.12, r) * smoothstep(0.03, 0.09, r); float barb = frac(r * 15.0 - abs(at) * 15.0) - 0.5; float feather = Thread(barb * 0.066, 0.007) * smoothstep(0.17 * way + 0.02, 0.0, abs(at)) * smoothstep(ends, ends - 0.2, r); c += lerp(deep, ice, 0.7) * (spine * 1.1 + feather * 0.65); cover += spine * 0.5 + feather * 0.35; }\n"
+	"  c *= lerp(0.0, 1.0, round); cover *= round; float n = Cloud(d * 5.0 + r * 3.0); float at2 = 0.88 + 0.05 * (n - 0.47); float rim = Thread(r - at2, 0.012); c += ice * rim * 0.9; cover += rim * 0.5;\n"
+	"  float frost = Cloud(p * 9.0 + 4.0) * smoothstep(0.95, 0.25, r) * round; c += deep * frost * 0.22; cover += frost * 0.35;\n"
+	"  return float4(c, saturate(cover)) * smoothstep(1.0, 0.94, r);\n"
+	"}\n"
+	// A starless maw: the light goes out of the ground there, in arms that grope round and out; a thin cold rim shows how far.
+	"float4 MawSeal(float2 p, float T, float Charge, float round) {\n"
+	"  float r = length(p); float2 d = p / max(r, 0.001); float twist = r * 2.6 - T * 0.45; float2 s = float2(d.x * cos(twist) - d.y * sin(twist), d.x * sin(twist) + d.y * cos(twist)); float w = Cloud(s * 1.7 + 3.0 + r); float arm = Cloud(s * 2.6 + float2(w, r * 1.4 - T * 0.2) * 1.6);\n"
+	"  float reach = 0.78 + 0.34 * (arm - 0.47); float dark = smoothstep(reach + 0.10, reach - 0.22, r) * (0.62 + 0.5 * arm); float vein = pow(saturate(1.0 - abs(arm - 0.47) * 10.0), 3.0) * smoothstep(0.95, 0.5, r) * smoothstep(0.05, 0.3, r);\n"
+	"  float3 c = float3(0.10, 0.12, 0.32) * vein * 0.9; float rim = Thread(r - 0.95 - 0.02 * (Cloud(d * 6.0 + T * 0.2) - 0.47), 0.008); c += float3(0.42, 0.55, 0.95) * rim * 0.9;\n"
+	"  return float4(c, saturate(dark * 0.92 + rim * 0.4)) * smoothstep(1.0, 0.97, r);\n"
+	"}\n"
+	// Blink: threads of light that run ahead over the floor the way feet would go.
+	"float4 BlinkWay(float u, float v, float share, float T, float Charge) {\n"
+	"  float3 lilac = float3(0.62, 0.40, 1.0); float3 sky = float3(0.32, 0.70, 1.0); float3 c = float3(0.0, 0.0, 0.0); float cover = 0.0;\n"
+	"  for (int i = 0; i < 5; ++i) { float k = float(i); float at = 0.62 * (Soft(float2(u * 0.7 - T * 0.5, k * 13.0)) - 0.5) + 0.26 * (Soft(float2(u * 2.3 - T * 1.1, k * 7.0)) - 0.5) + (k - 2.0) * 0.13; float run = frac(u * 0.16 - T * (0.9 + 0.11 * k) + Hash(float2(k, 5.0))); float lit = exp(-run * 5.0) * smoothstep(0.0, 0.04, run); float on = Thread(v - at, 0.012 + 0.012 * lit); c += lerp(lilac, sky, frac(k * 0.37)) * on * (0.16 + 2.2 * lit); cover += on * (0.12 + 0.5 * lit); }\n"
+	"  float2 g = float2(u * 6.0 - T * 5.0, v * 6.0); float2 gi = floor(g); float h = Hash(gi); float2 gp = frac(g) - 0.5 - 0.6 * (float2(h, Hash(gi + 5.0)) - 0.5); c += float3(0.9, 0.85, 1.0) * exp(-dot(gp * float2(0.5, 1.0), gp * float2(0.5, 1.0)) * 360.0) * step(0.80, h) * 1.5;\n"
+	"  return float4(c, saturate(cover * 0.8));\n"
+	"}\n"
+	"float4 BlinkSeal(float2 p, float T, float Charge, float round) {\n"
+	"  float r = length(p); float a = atan2(p.y, p.x); float2 d = p / max(r, 0.001); float3 lilac = float3(0.62, 0.40, 1.0); float3 sky = float3(0.32, 0.70, 1.0); float3 c = float3(0.0, 0.0, 0.0); float cover = 0.0;\n"
+	// Threads drawn in from all round to the two places where feet will stand.
+	"  for (int i = 0; i < 4; ++i) { float k = float(i); float turn = a + r * (1.8 + 0.4 * k) - T * (1.3 + 0.2 * k); float2 e = float2(cos(turn), sin(turn)); float x = Soft(e * (3.0 + 1.6 * k) + k * 11.0) - 0.5; float on = Thread(x * r, 0.012) * smoothstep(0.98, 0.7, r) * smoothstep(0.10, 0.28, r); float run = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(r * 11.0 + T * 7.0 + k * 1.9), 4.0); c += lerp(lilac, sky, k / 3.0) * on * run * 0.95; cover += on * run * 0.35; }\n"
+	"  float rim = Thread(r - 0.90 - 0.03 * (Cloud(d * 3.0 + T * 0.4) - 0.47), 0.012); c += lerp(lilac, sky, 0.5 + 0.5 * d.x) * rim * 0.9; cover += rim * 0.4;\n"
+	"  float feet = (exp(-dot((p - float2(0.0, 0.13)) * float2(4.2, 9.5), (p - float2(0.0, 0.13)) * float2(4.2, 9.5))) + exp(-dot((p + float2(0.0, 0.13)) * float2(4.2, 9.5), (p + float2(0.0, 0.13)) * float2(4.2, 9.5)))) * round; c += float3(0.80, 0.74, 1.0) * feet * (0.8 + 0.2 * sin(T * 5.0)); cover += feet * 0.5;\n"
+	"  return float4(c, saturate(cover)) * smoothstep(1.0, 0.96, r);\n"
+	"}\n"
+	// Knell: nothing burns; the air trembles in bows that run on along the way, like the wall of a struck bell.
+	"float4 KnellWay(float u, float v, float share, float T, float Charge) {\n"
+	"  float3 brass = float3(1.0, 0.62, 0.25); float3 pale = float3(1.0, 0.93, 0.80); float bend = u + v * v * 0.30; float g = bend * 1.25 - T * 2.6; float cell = floor(g); float x = frac(g) - 0.5; float room = 0.55 + 0.25 * Hash(float2(cell, 2.0)); float in1 = smoothstep(room, room - 0.35, abs(v)); float rub = Soft(float2(v * 9.0, cell * 3.0));\n"
+	"  float bow = Thread(x * 0.8, 0.018) * in1 * (0.45 + 0.8 * rub); float after = (Thread(x * 0.8 + 0.09, 0.012) * 0.4 + Thread(x * 0.8 + 0.17, 0.010) * 0.2) * in1; float mid = Thread(v + 0.03 * (Soft(float2(u * 6.0 - T * 8.0, 4.0)) - 0.5), 0.014) * 0.45;\n"
+	"  float3 c = lerp(brass, pale, saturate(bow)) * (bow + after) + brass * mid; return float4(c, saturate((bow + after) * 0.45 + mid * 0.3));\n"
+	"}\n"
+	"float4 KnellSeal(float2 p, float T, float Charge, float round) {\n"
+	"  float r = length(p); float a = atan2(p.y, p.x); float2 d = p / max(r, 0.001); float3 brass = float3(1.0, 0.62, 0.25); float3 pale = float3(1.0, 0.93, 0.80); float3 c = float3(0.0, 0.0, 0.0); float cover = 0.0;\n"
+	// Rings that ring: each with its own number of nodes, trembling where it is free and still at them.
+	"  for (int i = 0; i < 3; ++i) { float k = float(i); float at = 0.84 - 0.13 * k + 0.022 * sin(a * (4.0 + 2.0 * k) + k) * sin(T * (21.0 + 7.0 * k)); float on = Thread(r - at, 0.014 - 0.003 * k) * (0.45 + 0.75 * Soft(d * 5.0 + k * 9.0)); c += lerp(brass, pale, 0.3) * on * (1.1 - 0.3 * k); cover += on * 0.45; }\n"
+	"  float haze = exp(-(r - 0.72) * (r - 0.72) * 40.0) * Cloud(p * 5.0 - d * T); c += brass * haze * 0.25; cover += haze * 0.25;\n"
+	"  return float4(c, saturate(cover)) * smoothstep(1.0, 0.94, r);\n"
+	"}\n"
 	"float4 Draw(float Part, float Look, float2 P, float Share, float T, float Charge, float Reach, float Fade) {\n"
 	"  float4 o = float4(0.0, 0.0, 0.0, 0.0);\n"
-	"  if (Part < 0.5) { float v = P.y; if (Look < 0.5) { o = MindWay(P.x, v, Share, T, Charge); } else if (Look < 1.5) { o = FireWay(P.x, v, Share, T, Charge); } else if (Look < 2.5) { o = StormWay(P.x, v, Share, T, Charge); } else { o = ThrowWay(P.x, v, Share, T, Charge); }\n"
+	"  if (Part < 0.5) { float v = P.y; if (Look < 0.5) { o = MindWay(P.x, v, Share, T, Charge); } else if (Look < 1.5) { o = FireWay(P.x, v, Share, T, Charge); } else if (Look < 2.5) { o = StormWay(P.x, v, Share, T, Charge); } else if (Look < 3.5) { o = ThrowWay(P.x, v, Share, T, Charge); } else if (Look < 5.5) { o = FrostWay(P.x, v, Share, T, Charge); } else if (Look < 6.5) { o = BlinkWay(P.x, v, Share, T, Charge); } else { o = KnellWay(P.x, v, Share, T, Charge); }\n"
 	"    o *= smoothstep(1.0, 0.72, abs(v)) * smoothstep(0.0, 0.7, P.x) * lerp(0.55, 1.0, Share) * smoothstep(1.0, 0.93, Share + 0.05 * abs(v)); }\n"
-	"  else { float round = Part < 1.5 ? 1.0 : 0.0; if (Look < 0.5) { o = MindSeal(P, T, Charge, round); } else if (Look < 1.5) { o = FireSeal(P, T, Charge, round); } else if (Look < 2.5) { o = StormSeal(P, T, Charge, round); } else { o = ThrowSeal(P, T, Charge, round); } }\n"
+	"  else { float round = Part < 1.5 ? 1.0 : 0.0; if (Look < 0.5) { o = MindSeal(P, T, Charge, round); } else if (Look < 1.5) { o = FireSeal(P, T, Charge, round); } else if (Look < 2.5) { o = StormSeal(P, T, Charge, round); } else if (Look < 3.5) { o = ThrowSeal(P, T, Charge, round); } else if (Look < 4.5) { o = FrostSeal(P, T, Charge, round); } else if (Look < 5.5) { o = MawSeal(P, T, Charge, round); } else if (Look < 6.5) { o = BlinkSeal(P, T, Charge, round); } else { o = KnellSeal(P, T, Charge, round); } }\n"
 	// Out of reach: the colour goes out of it and it gutters.
 	"  float grey = dot(o.xyz, float3(0.3, 0.5, 0.2)); float3 dead = grey * float3(1.0, 0.22, 0.16); o.xyz = lerp(dead * (0.45 + 0.3 * Soft(float2(T * 9.0, 1.0))), o.xyz, Reach);\n"
 	"  return o * Fade;\n"

@@ -21,15 +21,25 @@ AXES=np.array([0,-1,0, -1,0,0, 0,0,1.])  # the bodies look along -y; their right
 class Cast:
     def __init__(s,body):
         r=np.zeros((len(BONES),12)); r[:,:3]=body['head']; r[:,3:]=np.eye(3).ravel(); s.p=L.cast_new(' '.join(BONES).encode(),np.array(PAR,'i4'),r,len(BONES)); assert s.p; s.out=np.zeros(9)
-    def step(s,dt,kind=0,on=0,power=0,swing=-1,ball=0,way=(1,0,0),go=(0,0,0),heavy=0,left=0,both=0,speed=0):
-        L.cast_step(s.p,np.array([kind,on,power,swing,ball,*way,*go,heavy,left,both,speed],'f8'),dt,s.out); return s.out
+    def step(s,dt,kind=0,on=0,power=0,swing=-1,ball=0,way=(1,0,0),go=(0,0,0),heavy=0,left=0,both=0,speed=0,more=0,armed=0):
+        L.cast_step(s.p,np.array([kind,on,power,swing,ball,*way,*go,heavy,left,both,speed,more,armed],'f8'),dt,s.out); return s.out
     def apply(s,D_,X):
         P=np.ascontiguousarray(np.concatenate([X,np.transpose(D_,(0,2,1)).reshape(len(X),9)],1),'f8'); L.cast_apply(s.p,AXES,P,len(P)); return P
 ease=lambda u:(lambda x:x*x*(3-2*x))(max(0.,min(1.,u)))
 def spell(name,t,begin=.6,stop=None):
     """What the game tells the motion at that moment: the spells' own times (data/defs/Abilities). stop: broken off that long after it began."""
     q=t-begin; off=dict(on=0)
-    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3).get(name,2))
+    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7).get(name,2))
+    if name=='knell':  # a fifth of a second, then three pulses a sixth apart
+        if q<.2: return dict(kind=4,on=1,power=q/.2)
+        k=min(2,int((q-.2)/.17)); return dict(kind=4,on=1,power=1,swing=min(1,(q-.2)/.17-k),left=k==1,more=k<2) if q<.77 else dict(off,kind=4)
+    if name=='frost':
+        if q<1.: return dict(kind=5,on=1,power=min(1,q/.6))
+        return dict(kind=5,on=1,power=1,swing=(q-1.)/.27) if q<1.27 else dict(off,kind=5)
+    if name=='maw':
+        if q<.9: return dict(kind=6,on=1,power=q/.9)
+        return dict(kind=6,on=1,power=1,swing=(q-.9)/.4) if q<1.3 else dict(off,kind=6)
+    if name=='blink': return dict(kind=7,on=1,swing=q/.3) if q<.3 else dict(off,kind=7)
     if name=='fire':
         T=2.6; k=min(1,q/1.5); ball=(.09+.21*k)/.56
         if q<T: return dict(kind=0,on=1,power=k,ball=ball)
@@ -44,7 +54,7 @@ def spell(name,t,begin=.6,stop=None):
     a=.5*math.sin((q-.6)*1.5)*ease((q-.6)/.8); up=-.25+.45*ease((q-.3)/1.4); way=np.array([math.cos(a),math.sin(a),up]); way/=np.linalg.norm(way)
     go=(0,.5*1.5*math.cos((q-.6)*1.5)*5*ease((q-.6)/.8)*(1-.6*heavy),1.2*max(0,1-abs(q-1)/.7)); return dict(kind=2,on=1,power=k,way=tuple(way),go=go,heavy=heavy,both=both,swing=(q-T)/.22 if q>=T else -1)
 THROW=10/30
-LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2)
+LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9)
 class Take:
     """A clip on a body, round and round; walking and running on the spot."""
     def __init__(s,body,way): c=Clip(CLIPS[way]); s.r=Retarget(body,c); s.way=way; s.L=c.L; s.loop=s.find(c) if way!='stand' else None

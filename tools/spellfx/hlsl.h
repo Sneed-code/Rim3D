@@ -43,6 +43,7 @@ inline float4 lerp(float4 a, float4 b, float t) { return a + (b - a) * t; }
 inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float length(float3 a) { return std::sqrt(dot(a, a)); }
 inline float length(float2 a) { return std::sqrt(a.x * a.x + a.y * a.y); }
+inline float3 cross(float3 a, float3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 inline float3 normalize(float3 a) { return a / length(a); }
 inline float frac(float a) { return a - std::floor(a); }
 inline float3 frac(float3 a) { return {frac(a.x), frac(a.y), frac(a.z)}; }
@@ -50,7 +51,7 @@ inline float3 floor(float3 a) { return {std::floor(a.x), std::floor(a.y), std::f
 inline float smoothstep(float a, float b, float x) { const float t = saturate((x - a) / (b - a)); return t * t * (3.0f - 2.0f * t); }
 inline float abs(float a) { return std::fabs(a); }
 inline float step(float a, float b) { return b >= a ? 1.0f : 0.0f; }
-using std::exp; using std::floor; using std::sqrt; using std::pow; using std::sin; using std::cos;
+using std::exp; using std::floor; using std::sqrt; using std::pow; using std::sin; using std::cos; using std::atan2;
 
 struct Volume {
     int3 n;

@@ -36,6 +36,12 @@ struct FLiveGasBlast
 	float Speed = 46.0f;   // metres a second as it comes out
 };
 
+/** Living black that stands over a spot until it is shut, in place of a burst (docs/design/abilities.md "Starless maw"). */
+struct FLiveGasInk
+{
+	float HeartUp = 0.5f;
+};
+
 /**
  * One burst of fire, worked out live on the graphics card (docs/design/abilities.md "Live fire"): how the hot gas is flung out, goes
  * round walls and people, through doors and windows, burns, rolls up, rises and turns to smoke. Nothing of it is played back; the
@@ -59,6 +65,8 @@ public:
 	FLiveGasFire(float ReachM, float HeartUpM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	/** The same for a blast of icy wind that goes `ReachM` far. It has one box from first to last. */
 	FLiveGasFire(const FLiveGasBlast& Blast, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
+	/** The same for a starless maw `ReachM` wide each way. It has one box, and lasts until Shut and a little over. */
+	FLiveGasFire(const FLiveGasInk& Ink, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	~FLiveGasFire();
 	UE_NONCOPYABLE(FLiveGasFire);
 
@@ -74,10 +82,15 @@ public:
 	float GetAge() const { return Age; }
 	float GetReach() const { return Reach; }
 	const FVector2f& GetWind() const { return Wind; }
-	bool IsOver() const { return Age >= (bCold ? LiveGasPlan::Cold::Lasts : LiveGasPlan::Lasts); }
+	bool IsOver() const;
+	/** A starless maw closes: what is there is drawn back in. */
+	void Shut();
+	bool IsInk() const { return bInk; }
+	/** Seconds since it was shut; below 0: it stands open. */
+	float GetShutAge() const { return ShutAt < 0.0f ? -1.0f : Age - ShutAt; }
 	bool IsCold() const { return bCold; }
 	/** How many boxes it is worked out in, one after the other. */
-	int32 GetBoxes() const { return bCold ? 1 : LiveGasPlan::Stages; }
+	int32 GetBoxes() const { return bCold || bInk ? 1 : LiveGasPlan::Stages; }
 	const FLiveGasBlast& GetBlast() const { return Blast; }
 	/** The mouth moves with the hands; `bBlows` false: broken off, what is out goes on. */
 	void MoveMouth(const FVector3f& Mouth, bool bBlows);
@@ -106,6 +119,8 @@ private:
 	int32 Steps = 0;
 	bool bCellsNew = true;
 	bool bCold = false;
+	bool bInk = false;
+	float ShutAt = -1.0f;
 	bool bBlowing = true;
 	FLiveGasBlast Blast;
 	FVector3f ColdFrom = FVector3f::ZeroVector;  // where the mouth was at first: the box stays there

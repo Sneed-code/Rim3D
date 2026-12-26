@@ -68,7 +68,7 @@ bool Sim::devGrant(Entity pawn, const std::string& key, bool on, std::string& wh
     const auto note = [&](const std::string& what, int was) {
         AbilityState& s = abilities_->states()[pawn];
         if (s.known.empty() && s.granted.empty()) {
-            s.psy = abilities_->rules().psyMost;
+            s.mana = abilities_->rules().manaMost;
         }
         s.granted.try_emplace(what, was);
     };
@@ -200,7 +200,7 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
             ok = devGrant(c.pawn, c.key, c.action == AbilityAction::Grant, why);
             break;
         case AbilityAction::Options:
-            abilities_->freePsy = c.x > 0.5f;
+            abilities_->freeMana = c.x > 0.5f;
             abilities_->noWait = c.y > 0.5f;
             break;
         case AbilityAction::Grab:
@@ -233,6 +233,9 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
         case AbilityAction::PutOut:
             spells_->putOut(c.pawn);
             break;
+        case AbilityAction::Mark:
+            ok = spells_->mark(c.pawn, c.target, why);
+            break;
         case AbilityAction::Drag:
             abilities_->drag(c.pawn, c.open, c.x, c.y, c.z);
             break;
@@ -247,13 +250,13 @@ void Sim::writeAbilities(Snapshot& out) const {
     out.abilities.clear();
     out.flung.clear();
     out.grips.clear();
-    out.freePsy = abilities_->freePsy;
+    out.freeMana = abilities_->freeMana;
     out.noAbilityWait = abilities_->noWait;
     for (const auto& [pawn, s] : abilities_->states()) {
         AbilityView view;
         view.pawn = pawn;
-        view.psy = s.psy;
-        view.psyMost = abilities_->rules().psyMost;
+        view.mana = s.mana;
+        view.manaMost = abilities_->rules().manaMost;
         for (const AbilityDef& a : abilities_->abilities()) {
             const auto known = s.known.find(a.defName);
             if (known == s.known.end()) {
@@ -265,12 +268,12 @@ void Sim::writeAbilities(Snapshot& out) const {
             one.label = a.label;
             one.description = a.description;
             one.slot = a.slot;
-            one.psy = abilities_->freePsy ? 0.0f : a.psy;
+            one.mana = abilities_->freeMana ? 0.0f : a.mana;
             one.range = a.range;
             one.cooldownLeft = static_cast<float>(known->second) / kMindSimSteps;
             const auto from = s.cooldownFrom.find(a.defName);
             one.cooldownFrom = from != s.cooldownFrom.end() ? static_cast<float>(from->second) / kMindSimSteps : 0.0f;
-            one.ready = known->second <= 0 && s.psy >= one.psy;
+            one.ready = known->second <= 0 && s.mana >= one.mana;
             view.known.push_back(std::move(one));
         }
         for (const auto& granted : s.granted) {

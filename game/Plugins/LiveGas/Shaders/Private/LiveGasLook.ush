@@ -196,3 +196,103 @@ float4 LiveCold(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wi
 	}
 	return float4(light.x, light.y, light.z, 1.0 - left);
 }
+
+// The same black where nobody works it out (far off, or too many at once): a dome with swells and tongues, Reach metres wide each way.
+float4 InkStill(float3 o, float Reach, float T)
+{
+	float r = length(o);
+	float3 d = o / max(r, 0.1);
+	float turn = T * 0.35;
+	d = float3(d.x * cos(turn) - d.y * sin(turn), d.x * sin(turn) + d.y * cos(turn), d.z);
+	float bulge = LgLump(d * 1.9 + float3(3.0, 3.0, T * 0.25)) - 0.5;
+	float3 bend = d * 2.3 + float3(0.0, 0.7 * r / Reach, 0.5 * r / Reach - T * 0.30);
+	float tongue = saturate(1.0 - 4.2 * (abs(LgLump(bend) - 0.5) + abs(LgLump(bend + float3(9.0, 4.0, 2.0)) - 0.5)));
+	float rim = Reach * (0.84 + 0.24 * bulge + 0.42 * tongue);
+	return float4(0.0, 0.72 * saturate((rim - r) / (0.12 * Reach)) * step(-0.3, o.z), 0.45, 0.0);
+}
+
+// Ink (docs/design/abilities.md "Starless maw"): it gives back next to nothing of the light that falls on it. What shows its shape is a cold
+// sheen on the folds of its skin and crumbs of frost that catch the sky. See: 1 for those it belongs to. Their sight goes through it: it
+// is clear about the eye, dark farther in, and whoever stands in it is still there to be seen. 0 for anybody else: nothing gets through.
+float4 LiveInk(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float Grain, float T, float Steps, float See, float Still, float3 Sun, float3 SunLight, float3 SkyLight)
+{
+	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
+	float3 a = (Low - Eye) * inv;
+	float3 b = (Low + float3(Wide, Wide, Wide) - Eye) * inv;
+	float3 lo = min(a, b);
+	float3 hi = max(a, b);
+	float from = max(max(max(lo.x, lo.y), lo.z), 0.0);
+	float to = min(min(min(hi.x, hi.y), hi.z), Stop);
+	float3 light = float3(0.0, 0.0, 0.0);
+	if (to <= from)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float pace = max((to - from) / Steps, Wide / 128.0 * 0.6);
+	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
+	float left = 1.0;
+	float folds = 0.0;
+	for (int i = 0; i < 200; ++i)
+	{
+		if (at >= to || left < 0.008) { break; }
+		float3 p = Eye + Way * at;
+		float3 u = (p - Low) / Wide;
+		float4 g = Still > 0.0 ? InkStill(p - Low - float3(0.5 * Wide, 0.5 * Wide, 0.0), Still, T) : LOOK(u);
+		float4 m = Still > 0.0 ? float4(0.0, 0.0, 0.0, 0.0) : MORE(u);
+		float here = at;
+		at += pace;
+		if (g.y + m.x < 0.02)
+		{
+			at += pace * 0.7;
+			continue;
+		}
+		// Long, slow folds drawn out as ink is in water, that go round with it, and threads at its rim.
+		float3 c = p - Low - float3(0.5 * Wide, 0.5 * Wide, 0.0);
+		float turn = T * 0.30;
+		c = float3(c.x * cos(turn) + c.y * sin(turn), c.y * cos(turn) - c.x * sin(turn), c.z * 0.62 - T * 0.22);
+		float3 q = c / (Grain * 9.0);
+		float3 push = float3(LgLump(q) - 0.5, LgLump(q + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 r = q * 2.6 + push * 1.8;
+		push = push + 0.45 * float3(LgLump(r + float3(5.0, 5.0, 5.0)) - 0.5, LgLump(r + float3(23.0, 23.0, 23.0)) - 0.5, LgLump(r + float3(47.0, 47.0, 47.0)) - 0.5);
+		u = u + push * (5.0 * Grain / Wide);
+		if (Still > 0.0)
+		{
+			g = InkStill(u * Wide - float3(0.5 * Wide, 0.5 * Wide, 0.0), Still, T);
+			m = float4(0.25 * g.y, 0.4, 0.0, 0.0);
+		}
+		else
+		{
+			g = LOOK(u);
+			m = MORE(u);
+		}
+		float ink = g.y * g.y * 2.0;
+		float frost = m.x * m.x * 1.43;
+		float fold = 1.0 - abs(LgLump(q * 1.4 + push * 2.2) * 2.0 - 1.0);
+		float hair = 1.0 - abs(LgLump(r * 1.7 + float3(3.0, 9.0, 1.0)) * 2.0 - 1.0);
+		float thin = saturate(1.0 - ink * 1.3);
+		ink = max(0.0, ink - thin * 0.75 * (1.0 - fold * (0.4 + 0.6 * hair)));
+		ink = ink * lerp(1.0, lerp(0.10, 1.0, smoothstep(0.4, 6.0, here)), See);
+		frost = frost * lerp(1.0, smoothstep(0.3, 1.2, here), See);
+		// A crumb is a point: most of the room between them is empty.
+		float3 grid = p * 26.0 + push * 6.0 - float3(0.0, 0.0, T * 1.1);
+		float3 cell1 = floor(grid);
+		float3 off = grid - cell1 - float3(0.5, 0.5, 0.5);
+		float lucky = step(0.90, LgHash(cell1 + float3(3.0, 7.0, 11.0)));
+		float crumb = lucky * smoothstep(0.30, 0.05, length(off)) * saturate(frost * 4.0);
+		float thick = ink * 7.0 + crumb * 5.0;
+		float lit = left * (1.0 - exp(-thick * pace));
+		left -= lit;
+		float skin = pow(max(g.z, 0.0001), 1.5);
+		float sheen = pow(fold, 3.0) * (0.75 + 0.25 * hair);
+		float3 own = float3(0.0025, 0.0025, 0.0035) + float3(0.019, 0.023, 0.044) * (sheen * lerp(skin, 0.18 + 0.5 * skin, See));
+		folds += lit * fold * fold;
+		light += own * (SunLight * (0.35 + 1.6 * m.y) + SkyLight * 1.6) * lit;
+		float isC = crumb * 5.0 / max(thick, 0.0001);
+		light += float3(0.62, 0.80, 0.96) * (SunLight * (0.10 + 0.9 * m.y) + SkyLight * (0.35 + 0.65 * g.z)) * (lit * isC * (0.4 + 0.6 * sin(T * 5.0 + LgHash(cell1) * 40.0)));
+	}
+	// Even its owner sees no more than shapes in it and close behind it. The bright sky far beyond would turn it grey: that stays out,
+	// unless they stand in it themselves and look out.
+	float far1 = smoothstep(3.0, 25.0, Stop - min(min(hi.x, hi.y), hi.z)) * saturate(from / 2.0);
+	float cover = (1.0 - left) * lerp(1.0, lerp(0.965 - 0.06 * saturate(folds * 1.6), 0.997, far1), See);
+	return float4(light.x, light.y, light.z, cover);
+}

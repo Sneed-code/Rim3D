@@ -33,6 +33,8 @@ struct FSpellGasStats
 	int32 LiveSteps = 0;     // steps worked out for them
 	int32 ColdBlasts = 0;    // blasts of icy wind
 	int32 ColdFrames = 0;    // frames x such blasts on the screen
+	int32 Maws = 0;          // starless maws that were worked out live
+	int32 MawFrames = 0;     // frames x such maws on the screen
 	int32 LiveSolids = 0;    // most blocks (walls, trunks, furniture) one had about it
 };
 
@@ -72,6 +74,16 @@ public:
 	uint32 Blow(const FVector& Floor, const FVector& Mouth, const FVector& Way, float ReachM, float HalfWideM, float SpeedMps, int32 Level);
 	/** Its hands move; `bBlows` false: broken off. What is out goes on by itself. */
 	void MoveBlow(uint32 Number, const FVector& Mouth, bool bBlows);
+	/**
+	 * A starless maw (docs/design/abilities.md) over `Floor`, `ReachM` each way: black that is worked out live, stops at walls, creeps
+	 * through doors and is stirred by whoever walks in it. Returns its number, for ShutMaw; 0 as for Blow.
+	 */
+	uint32 OpenMaw(const FVector& Floor, float ReachM, int32 Level);
+	/** Each frame it stands: `bOwn`, the player's side sees through it, darkly. False: it is not there (any more). */
+	bool KeepMaw(uint32 Number, bool bOwn);
+	void ShutMaw(uint32 Number);
+	/** What sun and sky are worth on the screen now, and where the sun stands, for a material that lights itself. */
+	void SetDaylight(UMaterialInstanceDynamic& Material, const FQuat& Box) const;
 	const FSpellGasStats& GetStats() const { return Stats; }
 
 protected:
@@ -97,6 +109,7 @@ private:
 		bool bElectric = false;
 		bool bBlown = false;                // of a ball in flight: its burst has caught its tail
 		TSharedPtr<FLiveGasFire> Live;      // worked out live; none: played from the volume textures
+		float See = 1.0f;                   // a starless maw: 1, seen through darkly; 0, black
 		int32 Slot = INDEX_NONE;            // of LiveLook and LiveMore
 		int32 Level = 0;
 		float Reach = 1.0f;                 // metres
@@ -121,8 +134,6 @@ private:
 	/** One frame of it; false when it is over. */
 	bool TickLive(FCloud& Cloud, const USimSubsystem& Source, float Delta, float Day);
 	FVector ToSun() const;
-	/** What sun and sky are worth on the screen now, for the smoke. */
-	void SetDaylight(UMaterialInstanceDynamic& Material, const FQuat& Box) const;
 	static void SetFrame(UMaterialInstanceDynamic& Material, float Frame, int32 Frames, const FIntVector& Tiles, bool bRound);
 
 	void DrawCinders(const USimSubsystem& Source, float Delta);
@@ -149,6 +160,8 @@ private:
 	TObjectPtr<UMaterialInterface> LiveMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> ColdMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> InkMaterial;
 	uint32 LastBlow = 0;
 	/** What the live fires are seen by, two volumes each; kept for the next one. */
 	UPROPERTY(Transient)

@@ -89,13 +89,13 @@ void UColonyHudSubsystem::DrawDevAbilitiesPage(USimSubsystem& Bridge, float Widt
 			Submit(std::move(Command));
 		};
 		ColonyHud::TextColored(ColonyHud::TextDim(), *FString::Printf(TEXT("For %s. A tick works at once."), *UProtagonistSubsystem::ColonistLabel(*Colony, Who)));
-		if (DevAbilitiesBox("free", TEXT("Abilities cost no psy"), TEXT("Everybody's abilities are free"), Abilities.freePsy))
+		if (DevAbilitiesBox("free", TEXT("Abilities cost no mana"), TEXT("Everybody's abilities are free"), Abilities.freeMana))
 		{
-			Options(!Abilities.freePsy, Abilities.noWait);
+			Options(!Abilities.freeMana, Abilities.noWait);
 		}
 		if (DevAbilitiesBox("nowait", TEXT("Abilities are ready again at once"), TEXT("No waiting between two uses"), Abilities.noWait))
 		{
-			Options(Abilities.freePsy, !Abilities.noWait);
+			Options(Abilities.freeMana, !Abilities.noWait);
 		}
 		const float Height = FMath::Min(ImGui::GetMainViewport()->Size.y * 0.55f, ImGui::GetFrameHeightWithSpacing() * 20.0f);
 		if (ImGui::BeginChild("##DevAbilities", ImVec2(Width, Height)))

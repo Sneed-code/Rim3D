@@ -2844,7 +2844,7 @@ void MeleeSystem::faceFocus() {
         // every tenth step, from its eyes to the target's.
         if (m.focusPlayer && (now() + entt::to_integral(pawn)) % 10 == 0) {
             const Position& p = reg.get<Position>(pawn);
-            const Viewpoint from{p.x, p.y, p.level, reg.get<Posture>(pawn).stance};
+            const Viewpoint from{p.x, p.y, p.level, reg.get<Posture>(pawn).stance, 0.0f, kPlayerFaction};
             const Viewpoint to{t.x, t.y, t.level, reg.get<Posture>(m.focus).stance};
             if (map_.cover().lineOfSight(from, to)) {
                 m.focusSeenAt = now();

@@ -3,15 +3,19 @@
 // spot. Seen: the fire in the hand and in the air, the burst and what burns after it, the arcs before the bolt, and the bolt.
 // Then Cone of cold: two people and a stack of crates stand downwind of it. Seen: the wind worked out live, ice on the people and on what stands
 // there, bodies held stiff; one is struck and its ice comes apart, the other thaws by itself, and neither body jumps on the way.
+// Then the four of 2026-12-26: a knell knocks somebody away, a frostbolt shuts them in ice, a starless maw opens and closes, and a blink puts the
+// main character somewhere else at once, with the body that is drawn there in the same frame and no other jump.
 // Each phase waits for what must have happened, never for a number of frames.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
 
+#include "ArcaneFxSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "FrostSubsystem.h"
 #include "LightningBoltSubsystem.h"
 #include "PawnActor.h"
+#include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -50,6 +54,16 @@ namespace
 		FFrostStats FrostBefore;
 		int32 ColdBefore = 0;
 		bool bStruck = false;
+
+		// The four of 2026-12-26.
+		FArcaneStats ArcaneBefore;
+		colony::Entity Target = colony::kNoEntity;
+		FVector2D TargetAt = FVector2D::ZeroVector;
+		FVector2D BlinkFrom = FVector2D::ZeroVector;
+		int32 MawBefore = 0;
+		int32 FrozenSeen = 0;
+		float Behind = 0.0f;  // metres between the drawn body and the sim's after the blink, at worst
+		bool bAway = false;
 	};
 
 	/** The head of the body that is drawn. */
@@ -78,6 +92,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	const auto Lightning = [this]() { return GetWorld()->GetSubsystem<ULightningBoltSubsystem>(); };
 	const auto Gas = [this]() { return GetWorld()->GetSubsystem<USpellGasSubsystem>(); };
 	const auto Frost = [this]() { return GetWorld()->GetSubsystem<UFrostSubsystem>(); };
+	const auto Arcane = [this]() { return GetWorld()->GetSubsystem<UArcaneFxSubsystem>(); };
 
 	FPhase Setup;
 	Setup.Name = TEXT("spells_setup");
@@ -87,9 +102,9 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	{
 		USimSubsystem* B = Bridge();
 		UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
-		if (!B || !P || !Spells() || !Lightning() || !Gas() || !Frost())
+		if (!B || !P || !Spells() || !Lightning() || !Gas() || !Frost() || !Arcane())
 		{
-			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USpellSubsystem, ULightningBoltSubsystem, USpellGasSubsystem or UFrostSubsystem did not start"));
+			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USpellSubsystem, ULightningBoltSubsystem, USpellGasSubsystem, UFrostSubsystem or UArcaneFxSubsystem did not start"));
 			return;
 		}
 		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
@@ -123,7 +138,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Blink"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -489,4 +504,190 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		ColdBodies(TEXT("spells_cold_thaw"));
 	};
 	Phases.Add(MoveTemp(Thaw));
+
+	FPhase Knell;
+	Knell.Name = TEXT("spells_knell");
+	Knell.WarmupSeconds = 0.1f;
+	Knell.MeasureSeconds = 0.6f;
+	Knell.ScreenshotAt = 0.05f;
+	Knell.Setup = [=, this]()
+	{
+		State->ArcaneBefore = Arcane()->GetStats();
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_knell: the protagonist is gone"));
+			return;
+		}
+		// To the side, clear of what the other spells left.
+		const colony::CellPos At{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y) - 8, Me->level};
+		State->TargetAt = FVector2D(At.x + 0.5, At.y + 0.5);
+		Bridge()->Submit(colony::SpawnThingCommand{"Human", At, 1});
+		Bridge()->StepOnce();
+		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+		{
+			if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && FVector2D::Distance(State->TargetAt, FVector2D(View.x, View.y)) < 0.6)
+			{
+				State->Target = View.id;
+			}
+		}
+		Spells()->CastForTest(10, FVector(State->TargetAt.X, State->TargetAt.Y, Me->z + 1.1));
+		Spells()->MarkForTest(State->Target);
+	};
+	Knell.Ready = [=]() { return Arcane()->GetStats().Pulses >= State->ArcaneBefore.Pulses + 3; };
+	Knell.Verify = [=, this]()
+	{
+		const colony::ThingView* Whom = Bridge()->GetCurrentSnapshot().find(State->Target);
+		const double Moved = Whom ? FVector2D::Distance(State->TargetAt, FVector2D(Whom->x, Whom->y)) : 0.0;
+		PhaseNumbers.Add(TEXT("pulses"), Arcane()->GetStats().Pulses - State->ArcaneBefore.Pulses);
+		PhaseNumbers.Add(TEXT("streakFrames"), Arcane()->GetStats().StreakFrames - State->ArcaneBefore.StreakFrames);
+		PhaseNumbers.Add(TEXT("targetMoved"), Moved);
+		if (State->Target == colony::kNoEntity)
+		{
+			Fail(TEXT("spells_knell: nobody was made to knock down"));
+		}
+		else if (Arcane()->GetStats().Pulses < State->ArcaneBefore.Pulses + 3)
+		{
+			Fail(TEXT("spells_knell: three pulses never flew"));
+		}
+		else if (Arcane()->GetStats().StreakFrames == State->ArcaneBefore.StreakFrames)
+		{
+			Fail(TEXT("spells_knell: the pulses left nothing in the air (M_SpellStreak, art step spell-art)"));
+		}
+		else if (Whom && Moved < 0.5)
+		{
+			Fail(TEXT("spells_knell: whoever was struck stayed where they were"));
+		}
+	};
+	Phases.Add(MoveTemp(Knell));
+
+	FPhase Shard;
+	Shard.Name = TEXT("spells_frostbolt");
+	Shard.WarmupSeconds = 1.5f;  // the knell's end
+	Shard.MeasureSeconds = 1.0f;
+	Shard.ScreenshotAt = 0.05f;
+	Shard.Setup = [=]()
+	{
+		State->ArcaneBefore = Arcane()->GetStats();
+		State->bAway = false;
+		State->FrozenSeen = 0;
+	};
+	Shard.Ready = [=]()
+	{
+		if (!State->bAway)
+		{
+			const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+			const colony::ThingView* Whom = Bridge()->GetCurrentSnapshot().find(State->Target);
+			if (Me && Spells()->GetStats().CommandsSent > 0 && !Spells()->IsBodyCasting(State->Me))
+			{
+				const FVector At = Whom ? FVector(Whom->x, Whom->y, Whom->z + (Whom->downed || Whom->knockedDown ? 0.25 : 1.1)) : FVector(State->TargetAt.X, State->TargetAt.Y, Me->z);
+				Spells()->CastForTest(11, At);
+				Spells()->ReleaseForTest();
+				State->bAway = true;
+			}
+		}
+		return Arcane()->GetStats().Bolts > State->ArcaneBefore.Bolts;
+	};
+	Shard.OnFrame = [=]() { State->FrozenSeen = FMath::Max(State->FrozenSeen, static_cast<int32>(Bridge()->GetCurrentSnapshot().coldBlasts.size())); };
+	Shard.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("shardFrames"), Arcane()->GetStats().ShardFrames - State->ArcaneBefore.ShardFrames);
+		PhaseNumbers.Add(TEXT("coldBursts"), State->FrozenSeen);
+		if (Arcane()->GetStats().Bolts == State->ArcaneBefore.Bolts)
+		{
+			Fail(TEXT("spells_frostbolt: no splinter ever flew"));
+		}
+		else if (Arcane()->GetStats().ShardFrames == State->ArcaneBefore.ShardFrames)
+		{
+			Fail(TEXT("spells_frostbolt: the splinter was not drawn (M_SpellIce, art step spell-art)"));
+		}
+		if (State->FrozenSeen == 0)
+		{
+			Fail(TEXT("spells_frostbolt: no cold burst out of it where it struck"));
+		}
+	};
+	Phases.Add(MoveTemp(Shard));
+
+	FPhase Maw;
+	Maw.Name = TEXT("spells_maw");
+	Maw.WarmupSeconds = 1.0f;
+	Maw.MeasureSeconds = 1.5f;
+	Maw.ScreenshotAt = 1.2f;
+	Maw.Setup = [=, this]()
+	{
+		State->ArcaneBefore = Arcane()->GetStats();
+		State->MawBefore = Gas()->GetStats().MawFrames;
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_maw: the protagonist is gone"));
+			return;
+		}
+		Spells()->CastForTest(12, FVector(Me->x, Me->y - 12.0, Me->z));
+	};
+	Maw.Ready = [=]() { return Arcane()->GetStats().Maws > State->ArcaneBefore.Maws; };
+	Maw.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("mawFrames"), Arcane()->GetStats().MawFrames - State->ArcaneBefore.MawFrames);
+		PhaseNumbers.Add(TEXT("mawLiveFrames"), Gas()->GetStats().MawFrames - State->MawBefore);
+		if (Arcane()->GetStats().Maws == State->ArcaneBefore.Maws)
+		{
+			Fail(TEXT("spells_maw: the dark never opened"));
+		}
+		else if (Gas()->GetStats().MawFrames == State->MawBefore)
+		{
+			Fail(TEXT("spells_maw: the black was not worked out and drawn live (Plugins/LiveGas, M_SpellInk)"));
+		}
+	};
+	Phases.Add(MoveTemp(Maw));
+
+	FPhase Blink;
+	Blink.Name = TEXT("spells_blink");
+	Blink.WarmupSeconds = 0.1f;
+	Blink.MeasureSeconds = 0.5f;
+	Blink.ScreenshotAt = 0.02f;
+	Blink.Setup = [=, this]()
+	{
+		State->ArcaneBefore = Arcane()->GetStats();
+		State->Behind = 0.0f;
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_blink: the protagonist is gone"));
+			return;
+		}
+		State->BlinkFrom = FVector2D(Me->x, Me->y);
+		Spells()->CastForTest(6, FVector(Me->x, Me->y + 12.0, Me->z));
+	};
+	Blink.Ready = [=]() { return Arcane()->GetStats().Blinks > State->ArcaneBefore.Blinks; };
+	Blink.OnFrame = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		const UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const AProtagonistPawn* Body = P ? P->GetBody() : nullptr;
+		if (Me && Body && Arcane()->GetStats().Blinks > State->ArcaneBefore.Blinks)
+		{
+			State->Behind = FMath::Max(State->Behind, static_cast<float>(FVector2D::Distance(Body->GetSimPosition(), FVector2D(Me->x, Me->y))));
+		}
+	};
+	Blink.Verify = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		const double Went = Me ? FVector2D::Distance(State->BlinkFrom, FVector2D(Me->x, Me->y)) : 0.0;
+		PhaseNumbers.Add(TEXT("blinkMetres"), Went);
+		PhaseNumbers.Add(TEXT("bodyBehind"), State->Behind);
+		if (Arcane()->GetStats().Blinks == State->ArcaneBefore.Blinks)
+		{
+			Fail(TEXT("spells_blink: nobody blinked"));
+		}
+		else if (Went < 6.0)
+		{
+			Fail(FString::Printf(TEXT("spells_blink: only %.1f m further"), Went));
+		}
+		else if (State->Behind > 1.0f)
+		{
+			Fail(FString::Printf(TEXT("spells_blink: the body that is drawn stayed %.1f m behind"), State->Behind));
+		}
+	};
+	Phases.Add(MoveTemp(Blink));
 }

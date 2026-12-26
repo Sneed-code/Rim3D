@@ -107,6 +107,8 @@ public:
 	bool Reconcile(const FVector2D& SimPosition);
 	/** Sets the local position without checks (a new body, a loaded game). */
 	void SetSimPosition(const FVector2D& SimPosition);
+	/** Blinked (docs/design/abilities.md): at once there, eyes and all, and running on as before. */
+	void BlinkTo(const FVector2D& SimPosition, int32 InLevel);
 	/** The level the body is on. */
 	int32 GetSimLevel() const { return Level; }
 	/** Follows the sim's colonist while it climbs (the body stands still) and takes its place and level when it gets

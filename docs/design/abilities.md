@@ -10,7 +10,7 @@ It isn't tied to a talent or the story yet: turn it on under Developer options, 
 | Do | What happens |
 |---|---|
 | Press 0 | Takes aim. What you could lift within 20 m gets a thin outline and its weight; too heavy or fixed goes red with the reason |
-| Click | It strains, comes loose, hangs and lags behind your aim. The 20 psy go now. No need to keep the button down |
+| Click | It strains, comes loose, hangs and lags behind your aim. The 20 mana go now. No need to keep the button down |
 | Look, wheel | It follows your view round. Looking up raises it, and it stays up when you look down again to aim, so there is height to slam from. Wheel: nearer or farther (2 to 20 m) |
 | Left click | Hurls it where the crosshair is: floor, wall, ceiling, sky, a person |
 | Right click | Hurls it at whom you are locked on to, wherever you look (within 24 m); without a lock, at whoever is nearest the crosshair |
@@ -26,7 +26,7 @@ move. With somebody locked on to, a second, fainter guide shows where the right 
 
 ## The one law (sim)
 
-- `Abilities.h`: psy, cooldowns, the hold (`AbilitySystem`). `Flung.h`: things in the air (`FlungSystem`). `Thrown.h`: people in the
+- `Abilities.h`: mana, cooldowns, the hold (`AbilitySystem`). `Flung.h`: things in the air (`FlungSystem`). `Thrown.h`: people in the
   air (thrown-bodies.md). Numbers: `data/defs/Abilities`, `AbilityRules`, `FlingRules`.
 - A throw gives everything the same energy: speed = 25 x sqrt(75 / kg) metres a second, 39 at most. So 300 kg leaves at 12.5.
 - A thing is a box of its real size and weight. It turns, tips, bounces and slides, and lies on a side, not on a corner.
@@ -60,6 +60,10 @@ when the calls stop. `Look` picks what it is made of:
 | `Mind` | a braid of bright nerves that tightens towards the target, light running down it | an iris: wandering threads, fibres drawn inward, a dark still middle |
 | `Fire` | flames and embers streaming along, wider with `Charge` | black earth with fire in the cracks, a ring of small flames |
 | `Storm` | nothing: only the ring | sparks creeping to the middle. Only while choosing: gone the moment the cast begins, and nobody but the player sees it (sneed 2026-12-24) |
+| `Frost` | needles of frost along a straight line | a star of frost |
+| `Maw` | nothing: only the ring | black threads drawn inward |
+| `Blink` | violet threads along the way they would take | two rings of threads where they come out |
+| `Knell` | faint rings along a straight line, one line per pulse | a bruise of rings |
 | `Throw` | no spell: chalk dashes for anything thrown or lobbed by hand or gun | a scuffed ring as wide as the blast, a small cross in the middle |
 
 `bReaches` false takes the colour out and makes it gutter. No circles, runes or arrows: it should look like the spell, not a menu.
@@ -68,7 +72,7 @@ All detail is shader code in `Rim3DEditor/SpellGuideShader.h` (material `M_Spell
 
 ## Spells
 
-sneed, 2026-12-24. Both cost 40 psy and wait 25 seconds; both are cast with one hand. Turn them on where telekinesis is.
+sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one hand. Turn them on where telekinesis is.
 
 | Do | Fireball (8) | Thunderbolt (9) |
 |---|---|---|
@@ -81,7 +85,7 @@ sneed, 2026-12-24. Both cost 40 psy and wait 25 seconds; both are cast with one 
   damage at the middle. The shock is minor (`shock` 0.4), nearly everything that can burn catches (`igniteChance` 0.9).
 - Thunderbolt: 2.4 m round the spot, 70 electrical damage, double to machines (`machineFactor`), stuns 2.5 s, shuts machines down for 6 s.
   In water it reaches 2.2 times as far, weaker. An energy dome over the spot takes it instead, and pays 2.5 times.
-- Knocked over, stunned or hit hard: the cast breaks, and the psy and the wait are gone.
+- Knocked over, stunned or hit hard: the cast breaks, and the mana and the wait are gone.
 - Sim: `Spells.h` (`SpellSystem`), the numbers in the `spell` block of the def. The burst and the strike are ordinary explosions of
   the damage types `Fireball` and `Electric`; fire, burns, stuns and domes are the systems the game had.
 - On screen: `USpellSubsystem` (keys, aim, the caster's body, the fire, the shock wave, sounds), `ULightningBoltSubsystem` (the bolt, small arcs).
@@ -90,7 +94,7 @@ sneed, 2026-12-24. Both cost 40 psy and wait 25 seconds; both are cast with one 
 
 ## Cone of cold
 
-sneed, 2026-12-25: 30 psy, a blast of dense icy wind over 8 m, nearly a cylinder with a slightly tighter nozzle, no casting indicator, only a brief delay and then a
+sneed, 2026-12-25: 30 mana, a blast of dense icy wind over 8 m, nearly a cylinder with a slightly tighter nozzle, no casting indicator, only a brief delay and then a
 huge blast; real physics, bounces off things like gas, a lot of force; what it reaches is frozen for up to 8 s; it puts out fires; damage breaks the ice, and that
 damage is all the harm there is. It waits 25 s like the others. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
 
@@ -123,6 +127,52 @@ fireball's burst on the graphics card. Never more than two winds or bursts are l
 
 **Seeing it without the game.** `tools/coldfx`: `cone.cpp` runs the sim's wind and the ice, `tools/spellfx/live.cpp` the live wind, `film.py` draws the ice in Blender, `comp.py` puts
 the wind in. `tools/spellfx/shaders.py` compiles every shader of it as the engine's own language. Tests: `FrostTests.cpp`, `IceShapeTests.cpp`, `CastMotionTests.cpp`.
+
+## Knell, Frostbolt, Starless maw, Blink
+
+sneed, 2026-12-26: a black zone like Baldur's Gate 3's Hunger of Hadar (20 mana), a triple blast like its Eldritch Blast (10 mana), World of Warcraft's blink (10 mana)
+and a frostbolt. "Knell" and "starless maw" are our own names for the first two. Frostbolt's 15 mana is ours, as is every number sneed didn't give. All four are cast on the move.
+
+| Do | Knell `-` | Frostbolt `=` | Starless maw `[` | Blink `6` |
+|---|---|---|---|---|
+| Tap | Three pulses at the crosshair, a sixth of a second apart, the first after 0.2 s | A splinter of ice grows over the palm, 0.6 s | A ring on the ground shows where | At once as far ahead as could be walked, 18 m at most |
+| Hold | The world slows to a fifth for up to 3 s; left clicks mark whom each pulse is for; letting go sends them | (stays full for 2 s, then goes by itself) | | Shows where it would come out; letting go goes there |
+| Left button | Marks, while held | Throws it, only when it is full grown | Opens it there | |
+| Key again, Escape | Nothing is spent | Nothing is spent | Nothing is spent | Nothing is spent |
+
+All keys can be changed under Options.
+
+**Knell.** Each pulse: 60 m/s, 30 m, 10 blunt damage, and the push of 6 kg at that speed, 360 kg m/s, by the one rule for thrown bodies and things. So 52 kg fly
+seven metres, 150 kg not two, an elephant isn't moved. A pulse locked on to a big animal aims no higher than it can be hit (`SpellSystem::lockAt`). The aim guide is one straight
+line per pulse. One marked who dies or leaves before their pulse goes is dropped; the pulse goes straight on.
+
+**Frostbolt.** 45 m/s in a straight line, 36 m, 14 frostbite, half to machines. Where it strikes, a small burst of the cone's own cold (`Frost.h`) shuts who is there in ice for 3 to 6 s;
+the first blow breaks it, as with the cone. Waits 8 s.
+
+**Starless maw.** A ball of black reaching 6 m every way for 15 s, up to 18 m away, waits 25 s (`DarkZone`).
+
+- Dark is one rule, in `Cover`: a line of sight that goes through it is shut as thick smoke shuts it, for anybody but its caster's own side. So turrets, mechs, animals and raiders lose whoever is in or behind it, and stop
+  shooting at them. Machines are blinded like everybody.
+- It fills the room it is opened in, goes out by open doors and round corners, never through a wall; looked at again every half second, so opening a door lets it out.
+- Every 1.5 s it bites everybody in it, own people too: 4 frostbite, a fifth of that to machines. Going through it is half as fast. It puts out fires.
+- Enemies told of it by the charge get out of its way like any other charge ("Getting clear").
+
+**Blink.** The way is a real path (`SpellSystem::blinkWay`): floor to floor, at most 1.35 times as long as straight, a step of 1.2 m at most, so up stairs and ramps, never through a wall, a shut
+door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had. Waits 15 s.
+
+**On screen.** `UArcaneFxSubsystem` draws what the sim says; nothing is recorded.
+
+- Streaks (`SpellStreak.ush`, `M_SpellStreak`): knell a hard white front with rings of air left behind, frostbolt a cold breath with frost in it, blink violet threads along the way they took. One box each,
+  marched in the shader, in metres.
+- The splinter: `FrostShard.h`, a real crystal with flat faces, in the cone's ice material. The ice on the struck is the cone's.
+- The maw: the live gas again (`KInk` in `LiveGasKernels.ush`): black ink that swells, folds and puts out tongues round people and walls. It takes one of the two live places; a third is a still
+  shape of the same look (`Still`). Own side sees through it dimly (`See` 1), everybody else's eyes get none of it.
+- Air: haze rings on the knell's pulses and blows, and where a blink leaves and ends.
+- Bodies: `CastMotion` kinds `Knell` (right, left, right palm), `Bolt` (over the shoulder), `Maw` (both hands up and pulled apart downwards) and `Blink` (a duck and a lean, and the same coming out).
+- Aim guides: `Knell`, `Frost`, `Maw`, `Blink` in "The aim guide". Only while aiming, only the player.
+- Sounds: 17 cues `Spell_Knell*`, `Spell_Frost*`, `Spell_Maw*`, `Spell_Blink*`. **Stand-in tones until real ones are made.**
+
+Tests: `MoreSpellTests.cpp`, `CastMotionTests.cpp`. Smoke test `spells`: phases `spells_knell`, `spells_frostbolt`, `spells_maw`, `spells_blink`. Films without the game: `tools/spellfilm`.
 
 ## The body in it
 
@@ -224,7 +274,7 @@ same. Someone looking away, or behind a wall, doesn't know. A new attack adds it
 
 ## A new ability
 
-1. A def in `data/defs/Abilities` with its number key (`slot`), psy, cooldown and `kind`. The bar and the tick boxes list it by themselves.
+1. A def in `data/defs/Abilities` with its number key (`slot`), mana, cooldown and `kind`. The bar and the tick boxes list it by themselves.
 2. A new `kind` needs its rule in `AbilitySystem` and its look in `UAbilitySubsystem`. Its aim is drawn by the guide above.
 3. A second key needs an action next to `Ability0` in `KeyBindings.h`.
 

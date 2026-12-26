@@ -196,11 +196,11 @@ TEST_CASE("Cone of cold: a breath, then a blast that freezes and doesn't hurt; e
     const Entity aside = s.stand(45.5f, 46.5f);
     const Entity beyond = s.stand(52.0f, 40.5f);
     const Entity behind = s.stand(37.5f, 40.5f);
-    const float psy = s.sim->abilities().state(s.caster)->psy;
+    const float mana = s.sim->abilities().state(s.caster)->mana;
     s.order(AbilityAction::Cast, 48.5f, 40.5f);
     s.sim->step();
-    CHECK(s.sim->abilities().state(s.caster)->psy < psy - 28.0f);
-    CHECK(s.sim->abilities().state(s.caster)->psy > psy - 31.0f);
+    CHECK(s.sim->abilities().state(s.caster)->mana < mana - 28.0f);
+    CHECK(s.sim->abilities().state(s.caster)->mana > mana - 31.0f);
     const int delay = s.until("blast", 40);
     CHECK(delay >= 15);
     CHECK(delay <= 24);

@@ -70,7 +70,7 @@ struct FAbilityStats
  * the keys and the mouse, sends the commands and draws:
  *
  * - The bar at the foot of the screen while you walk your character: abilities by their number key and the talent moves
- *   (UTalentMovesSubsystem gives its tiles), with cost, cooldown and psy. Nothing shows until something is known.
+ *   (UTalentMovesSubsystem gives its tiles), with cost, cooldown and mana. Nothing shows until something is known.
  * - Telekinesis: its key (0) takes aim. What could be lifted gets a thin outline and its weight; a click lifts what the
  *   crosshair is on and the view steers it, the wheel brings it nearer or sends it off. The jump key drags it instead: the keys
  *   that walk and the wheel move it slowly any way, the jump key again leaves it there. The left button hurls it where the crosshair

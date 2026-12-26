@@ -1055,7 +1055,7 @@ void FighterSystem::see(Entity pawn, Fighter& f, const PawnInfo& self) {
     const float sightRange =
         rules_.sightRange * (weather_ != nullptr ? weather_->sightAt(CellPos{static_cast<int>(std::floor(self.x)), static_cast<int>(std::floor(self.y)), self.level}) : 1.0f);
     const float range2 = sightRange * sightRange;
-    const Viewpoint eye{self.x, self.y, self.level, Stance::Standing, self.lift};
+    const Viewpoint eye{self.x, self.y, self.level, Stance::Standing, self.lift, self.faction};
     const Posture& posture = reg.get<Posture>(pawn);
     const float cone = wide ? stealth_.alertedConeDegrees : stealth_.coneDegrees;
     size_t next = 0;  // walks f.known alongside pawns_, both in id order
@@ -1238,9 +1238,11 @@ Entity FighterSystem::chooseTarget(Entity pawn, const Fighter& f, const PawnInfo
     return best;
 }
 
-bool FighterSystem::seesFrom(CellPos cell, Stance stance, const PawnInfo& target) {
+bool FighterSystem::seesFrom(CellPos cell, Stance stance, const PawnInfo& target, FactionId side) {
     ++sightChecks_;
-    return map_.cover().lineOfSight(Viewpoint::at(cell, stance), Viewpoint{target.x, target.y, target.level, target.stance, target.lift});
+    Viewpoint eye = Viewpoint::at(cell, stance);
+    eye.side = side;
+    return map_.cover().lineOfSight(eye, Viewpoint{target.x, target.y, target.level, target.stance, target.lift});
 }
 
 // The shot's own line clears the ground: from the muzzle to the target's chest, aimed kFightShotClearance low at
@@ -1475,7 +1477,7 @@ bool FighterSystem::fireOption(Entity pawn, CellPos cell, const PawnInfo& target
             // a rifle colonist's 64 shots at a raider crouched behind a rise), so the ground is judged by how it stands now.
             PawnInfo shot = seen;
             shot.stance = target.stance;
-            if (seesFrom(options[i], stance, seen) &&
+            if (seesFrom(options[i], stance, seen, factionOf(pawn)) &&
                 shotClearsGround(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, shot) &&
                 !friendInLine(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, seen)) {
                 c.fireCell = options[i];
@@ -2228,7 +2230,8 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
         // Checked from the middle of its cell, as the plan checked it: from where it happens to stand in the cell a
         // steep slope can hide what the middle sees, and the plan and this check then disagreed for good: a colonist
         // 6 m from a raider uphill held its fire for ten minutes with a shot planned at every plan (the year run, C25).
-        const Viewpoint eye = Viewpoint::at(here, f.fireStance);
+        Viewpoint eye = Viewpoint::at(here, f.fireStance);
+        eye.side = factionOf(pawn);
         const Viewpoint targetEye{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance, target->lift};
         const bool sees = map_.cover().lineOfSight(eye, targetEye);
         // Hidden only by smoke (sneed 2026-12-10: "pawns cannot see through it so they have to guess to shoot"): it fires
@@ -2290,7 +2293,7 @@ bool FighterSystem::backpedal(Entity pawn, Fighter& f) {
     if (combat_.shotReadyIn(pawn) <= 0 && now() >= f.reactUntil) {
         combat_.setStance(pawn, Stance::Standing);
         const Position& pos = things_.registry().get<Position>(pawn);
-        const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing};
+        const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, factionOf(pawn)};
         if (map_.cover().lineOfSight(eye, Viewpoint{rusher->x, rusher->y, rusher->level, rusher->stance, rusher->lift}) &&
             !friendInLine(pawn, pos.x, pos.y, pos.level, Stance::Standing, *rusher) && fireAt(pawn, *rusher)) {
             return true;
@@ -2349,7 +2352,7 @@ bool FighterSystem::shootMachine(Entity pawn, Fighter& f, ShotPhase phase) {
         return false;
     }
     ++sightChecks_;
-    if (machine.height < 3.0f && !map_.cover().lineOfSight(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing},
+    if (machine.height < 3.0f && !map_.cover().lineOfSight(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, factionOf(pawn)},
                                                            Viewpoint{machine.x, machine.y, 0, Stance::Standing})) {
         return false;
     }

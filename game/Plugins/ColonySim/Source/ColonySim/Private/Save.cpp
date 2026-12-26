@@ -6473,7 +6473,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("y", s.second.y);
         });
     });
-    ar.section("abilities", 1, [&] {  // psy, abilities, what minds hold and what flies (docs/design/abilities.md)
+    ar.section("abilities", 1, [&] {  // mana (called psy in the file, as it was before 2026-12-26: old saves load), abilities, what minds hold and what flies (docs/design/abilities.md)
         const auto counts = [&](const char* name, std::map<std::string, int>& all) {
             std::vector<std::pair<std::string, int>> list(all.begin(), all.end());
             ar.list(name, list, [&](std::pair<std::string, int>& one) {
@@ -6482,15 +6482,15 @@ void saveSections(Ar& ar, SaveData& d) {
             });
             all = std::map<std::string, int>(list.begin(), list.end());
         };
-        ar.value("freePsy", d.abilities.freePsy);
+        ar.value("freePsy", d.abilities.freeMana);
         ar.value("noWait", d.abilities.noWait);
         ar.list("states", d.abilities.states, [&](std::pair<Entity, AbilityState>& s) {
             ar.value("pawn", s.first);
-            ar.value("psy", s.second.psy);
+            ar.value("psy", s.second.mana);
             counts("known", s.second.known);
             counts("cooldownFrom", s.second.cooldownFrom);
             counts("granted", s.second.granted);
-            ar.require(std::isfinite(s.second.psy) && s.second.psy >= 0.0f, "the save file has a bad psy pool");
+            ar.require(std::isfinite(s.second.mana) && s.second.mana >= 0.0f, "the save file has a bad mana pool");
         });
         ar.list("grips", d.abilities.grips, [&](MindGrip& g) {
             ar.value("caster", g.caster);
@@ -6611,7 +6611,7 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("nextBlast", d.frost.nextBlast);
     });
-    ar.section("spells", 2, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
+    ar.section("spells", 3, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {
             ar.value("caster", c.caster);
             ar.text("ability", c.ability);
@@ -6632,6 +6632,10 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("health", c.health);
             if (ar.sectionVersion() >= 2) {
                 ar.value("blast", c.blast);
+            }
+            if (ar.sectionVersion() >= 3) {
+                ar.value("shot", c.shot);
+                ar.list("marks", c.marks, [&](Entity& whom) { ar.value("whom", whom); });
             }
             ar.require(static_cast<int>(c.phase) <= static_cast<int>(SpellPhase::Throw) && c.power >= 0.0f && c.power <= 1.0f && c.level >= 0 && c.level < Map::kAllLevels &&
                            std::isfinite(c.aimX + c.aimY + c.aimZ + c.heldX + c.heldY + c.health),
@@ -6654,6 +6658,25 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad fireball");
         });
         ar.value("nextBall", d.spells.nextBall);
+        if (ar.sectionVersion() >= 3) {
+            ar.list("zones", d.spells.zones, [&](DarkZone& zone) {  // starless maws
+                ar.value("id", zone.id);
+                ar.value("caster", zone.caster);
+                ar.value("side", zone.side);
+                ar.text("ability", zone.ability);
+                ar.value("x", zone.x);
+                ar.value("y", zone.y);
+                ar.value("z", zone.z);
+                ar.value("radius", zone.radius);
+                ar.value("level", zone.level);
+                ar.value("age", zone.age);
+                ar.require(std::isfinite(zone.x + zone.y + zone.z + zone.radius) && zone.radius > 0.0f && zone.radius < 60.0f && zone.level >= 0 && zone.level < Map::kAllLevels && zone.age >= 0,
+                           "the save file has a bad dark");
+                ar.list("cells", zone.cells, [&](uint8_t& cell) { ar.value("in", cell); });
+                const int wide = 2 * zone.half() + 1;
+                ar.require(zone.cells.size() == static_cast<size_t>(wide * wide), "the save file has a bad dark");
+            });
+        }
         saveParts(ar, "hands", e, &SaveEntity::handsFree, [&](HandsFree& h) {
             ar.value("weapon", h.weapon);
             ar.value("putLeft", h.putLeft);
@@ -9584,7 +9607,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         const auto abilities = from.abilities_->states().find(idOf[i].first);
         if (abilities != from.abilities_->states().end()) {
             to.abilities_->states()[there] = abilities->second;
-            to.abilities_->freePsy = from.abilities_->freePsy;
+            to.abilities_->freeMana = from.abilities_->freeMana;
             to.abilities_->noWait = from.abilities_->noWait;
         }
     }

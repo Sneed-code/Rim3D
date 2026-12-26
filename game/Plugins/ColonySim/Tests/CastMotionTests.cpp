@@ -19,6 +19,7 @@ using colony::arm::sub;
 namespace {
 
 constexpr float kCastFrame = 1.0f / 60.0f;
+constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink};
 
 // The spells' own courses. 1.5 s to full and a throw of a third of a second; two seconds to the strike; half a second's hold, then drawn back.
 Input castCourse(Kind kind, double t) {
@@ -37,6 +38,24 @@ Input castCourse(Kind kind, double t) {
         in.power = static_cast<float>(std::min(1.0, t / 0.6));
         in.swing = t > 0.6 ? static_cast<float>((t - 0.6) / 0.42) : -1.0f;
         in.on = t < 1.02;
+    } else if (kind == Kind::Knell) {  // a fifth of a second, then three pulses a sixth apart
+        in.power = static_cast<float>(std::min(1.0, t / 0.2));
+        const int shot = std::min(2, static_cast<int>((t - 0.2) / 0.17));
+        in.swing = t > 0.2 ? static_cast<float>(std::min(1.0, (t - 0.2) / 0.17 - shot)) : -1.0f;
+        in.left = shot == 1;
+        in.more = shot < 2;
+        in.on = t < 0.77;
+    } else if (kind == Kind::Bolt) {
+        in.power = static_cast<float>(std::min(1.0, t / 0.6));
+        in.swing = t > 1.0 ? static_cast<float>((t - 1.0) / 0.27) : -1.0f;
+        in.on = t < 1.27;
+    } else if (kind == Kind::Maw) {
+        in.power = static_cast<float>(std::min(1.0, t / 0.9));
+        in.swing = t > 0.9 ? static_cast<float>((t - 0.9) / 0.4) : -1.0f;
+        in.on = t < 1.3;
+    } else if (kind == Kind::Blink) {
+        in.swing = static_cast<float>(t / 0.3);
+        in.on = t < 0.3;
     } else {
         in.power = static_cast<float>(std::min(1.0, 0.35 + t));
         in.heavy = 0.8f;
@@ -136,7 +155,7 @@ struct CastBody {
 }  // namespace
 
 TEST_CASE("casting: nothing jumps, whenever it is broken off or begun again") {
-    for (const Kind kind : {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost}) {
+    for (const Kind kind : kCastKinds) {
         for (double stop = 0.05; stop < 3.0; stop += 0.15) {
             const CastRun run = castPlay(kind, stop);
             CAPTURE(static_cast<int>(kind));
@@ -152,7 +171,7 @@ TEST_CASE("casting: nothing jumps, whenever it is broken off or begun again") {
 }
 
 TEST_CASE("casting: a pose doesn't hang on the frame rate, and stands still while the game does") {
-    for (const Kind kind : {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost}) {
+    for (const Kind kind : kCastKinds) {
         Motion fine, rough;
         for (int i = 0; i < 120; ++i) {
             const Input in = castCourse(kind, i / 60.0);
@@ -199,7 +218,7 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
     const CastBody body;
     Rig rig;
     CHECK(rig.build(body.names, body.parent, body.rest));
-    for (const Kind kind : {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost}) {
+    for (const Kind kind : kCastKinds) {
         Motion m;
         double moved = 0.0;
         double slid[2] = {0.0, 0.0};
