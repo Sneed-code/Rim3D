@@ -108,7 +108,11 @@ def moment(shot, t, run, fall):
         yaw = run_yaw + ((yaw - run_yaw + 180) % 360 - 180) * ease((t - 0.9) / 0.9)
     if "fall" in s and t >= s["fall"]:
         G, J = fall[min(round((t - s["fall"]) * FPS), len(fall) - 1)]
-        return G, J * size
+        G0, J0 = runner(RIG).step(1 / FPS, (0, 0, 0), math.radians(yaw), act(s["does"], 0.0))       # limp.py lets it fall facing its own way: from here on it falls as it hung
+        d = G0[0] @ fall[0][0][0].T
+        turn = math.atan2(d[1, 0] - d[0, 1], d[0, 0] + d[1, 1])
+        Q = np.array([(math.cos(turn), -math.sin(turn), 0), (math.sin(turn), math.cos(turn), 0), (0, 0, 1)])
+        return Q @ G, ((J - fall[0][1][0]) @ Q.T + J0[0] * (1, 1, 0) + fall[0][1][0] * (0, 0, 1)) * size
     clip_t = t - s.get("fall", 0.0)
     G, J = run.step(1 / FPS, (0, 0, 0), math.radians(yaw), act(s["does"], clip_t if "fall" in s else t))
     return G, J * size + (*at, 0)
