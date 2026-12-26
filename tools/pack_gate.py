@@ -3,6 +3,11 @@
 narrowed down to the few lines THIS pack adds. What a script can judge alone is in check_lessons.py, pack_files.py and tools/tests.
 
   python tools/pack_gate.py --base origin/main [--ref HEAD]
+  python tools/pack_gate.py --ref origin/<branch of the PR on test>      (only: which fixes for known fails are missing there)
+
+A fix for a fail seen on the PC goes into the PR on test, between its runs, and into every pack behind it the same day, with a line in
+tools/known_fixes.json. The list is read from every branch, so a pack that never heard of a fix still fails here (730, 2026-12-26: Unreal's
+crash hit a second time while its fix waited in the next pack).
 
 Every line it prints wants one look; the ticks go in the pack's docs/status note. A line marked FAIL is a mistake for certain (exit code 1).
 """
@@ -58,6 +63,23 @@ def looks(lines):
     return out
 
 
+def knownFixes(refs):
+    """Every fix for a fail seen on the PC that any of these branches lists."""
+    out = {}
+    for ref in refs:
+        try:
+            for fix in json.loads(git("show", f"{ref}:tools/known_fixes.json") or "[]"):
+                out[(fix["file"], fix["has"])] = fix
+        except ValueError:
+            print(f"FAIL {ref}: tools/known_fixes.json can't be read")
+    return sorted(out.values(), key=lambda f: f["lesson"])
+
+
+def missingFixes(fixes, read):
+    """The ones whose mark isn't in this tree; "if": only where the file has that text at all."""
+    return [f for f in fixes if f["has"] not in read(f["file"]) and f.get("if", "") in read(f["file"])]
+
+
 def changedKeys(a, b, at=""):
     """Where two versions of a def differ; new keys count too."""
     if isinstance(a, dict) and isinstance(b, dict):
@@ -97,12 +119,23 @@ def longestElseIf(code):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--base", required=True)
+    ap.add_argument("--base", help="what the pack is built on; without it only the known fixes are checked")
     ap.add_argument("--ref", default="HEAD")
     a = ap.parse_args(argv)
+    bad = 0
+    refs = [a.ref, *git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main", "refs/remotes/origin/claude/*mks6fz*").split()]
+    fixes = knownFixes(refs)
+    for fix in missingFixes(fixes, lambda path: git("show", f"{a.ref}:{path}")):
+        bad += 1
+        print(f"FAIL a fix for a known fail is missing here: lesson {fix['lesson']}, {fix['what']} ({fix['file']})")
+    print(f"{len(fixes)} fixes for known fails, {bad} missing")
+    if not fixes:
+        print("FAIL no list of known fixes found (git fetch origin?)")
+        bad += 1
+    if not a.base:
+        return 1 if bad else 0
     base = git("merge-base", a.base, a.ref).strip()
     files = [f for f in git("diff", "--name-only", base, a.ref).splitlines()]
-    bad = 0
     last = None
     for what, path, at, text in looks(added(base, a.ref)):
         if what != last:
