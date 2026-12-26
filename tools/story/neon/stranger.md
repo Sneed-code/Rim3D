@@ -1,0 +1,9 @@
+# THIS PART: MAIN QUEST THREE
+
+What happens: Tamsin suggests calling for anybody who knew the ship. Hours later a masked voice answers ("Unknown station"). It wants the player to have nine people first, then to go to a hidden village called Bask within three days (or Bask comes to her), kill its leader Marl Longnoon, and take the head, which cannot be damaged. In the last scene she holds the head up and the voice shows her the chip behind its ear: a joywire (an implant that makes people feel nothing but pleasure) opened up and rebuilt to record everything the wearer saw and heard, for eleven years. Longnoon thought it was a bad tooth. The voice reads it. The people who sent the ship sat at Longnoon's fire and described somebody they were looking for. They have stopped looking for the wreck and are looking for what walked out of it.
+
+The voice: nobody can tell if it is a man, a woman, old, young, or one person. Never give it a sex, a name, a side or a job. It knows too much, is used to being obeyed, is short, unsentimental, practical about corpses and now and then coarsely funny, and it is not a gentleman. It must say in some way that they and she want the same thing and she doesn't know it yet. In calls and scene the voice never uses the words he, him, his, man, woman, sir, madam, Vigil or Concord, about anybody: Longnoon is only ever "Longnoon".
+Marl Longnoon and the people of Bask are lizard-folk; the player finds that out on the spot, so don't mention it.
+
+Things Tamsin's LOCKED lines answer to, which must stay: the voice says it will "know when" there are nine, it says no please and no thanks and gives no name, it tells her not to cook near the head or put it on a pole, it tells her to press beside the scar and to hold still, and at the end to keep the empty chip.
+Lines out of the scene (TheChip, TheRadio) are spoken aloud against a clock: never longer than the old line by more than two words.
