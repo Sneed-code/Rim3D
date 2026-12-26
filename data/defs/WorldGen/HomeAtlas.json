@@ -3,6 +3,17 @@
     "defName": "HomeAtlas",
     "source": "ours",
     "note": "The home world's places, set by hand (docs/design/home-atlas.md): every town, highway, railway stop and name on the map. The land itself is Homeworld's. x and y are tiles: column (0 west) and row (0 north pole). FROZEN once anyone has a save on it (World::kHomeGenerator): then copy it.",
+    "start": [78, 28],
+    "plan": "Homeshore",
+    "outlook": {"strayTiles": 0.1},
+    "sea": [
+      {"x": 78, "y": 27},
+      {"x": 78, "y": 26}
+    ],
+    "land": [
+      {"x": 78, "y": 28, "elevation": 14, "river": "River", "flowsTo": "N"},
+      {"x": 78, "y": 29, "elevation": 60, "river": "River", "flowsTo": "N"}
+    ],
     "places": [
       {"name": "Thalassa", "faction": "Concord", "kind": "City", "x": 75, "y": 27, "city": true},
       {"name": "Basileia", "faction": "Concord", "kind": "City", "x": 80, "y": 16},
@@ -25,7 +36,7 @@
       {"name": "Harford", "faction": "FrayCompact", "kind": "Town", "x": 71, "y": 50},
       {"name": "Marford", "faction": "FrayCompact", "kind": "Village", "x": 74, "y": 48},
       {"name": "Fallowfield", "faction": "FrayCompact", "kind": "Village", "x": 79, "y": 37},
-      {"name": "Mossgate", "faction": "ClanGentle", "kind": "Town", "x": 79, "y": 28},
+      {"name": "Mossgate", "faction": "ClanGentle", "kind": "Town", "x": 79, "y": 29},
       {"name": "Fernhollow", "faction": "ClanGentle", "kind": "Camp", "x": 80, "y": 26},
       {"name": "Ulgate", "faction": "ClanGentle", "kind": "Town", "x": 48, "y": 44},
       {"name": "Belburg", "faction": "ClanGentle", "kind": "Village", "x": 48, "y": 47},
@@ -129,7 +140,7 @@
       {"name": "Dial Hill", "faction": "PartyLine", "kind": "Village", "x": 38, "y": 38}
     ],
     "routes": [
-      {"name": "Coast Highway", "kind": "Highway", "through": ["Sestos", "82,29", "81,30", "Mossgate", "77,28", "76,28", "Thalassa", "74,28", "Saltreach", "Verhaven", "Kelwick"]},
+      {"name": "Coast Highway", "kind": "Highway", "through": ["Sestos", "82,29", "81,30", "Mossgate", "78,29", "77,29", "76,29", "76,28", "Thalassa", "74,28", "Saltreach", "Verhaven", "Kelwick"]},
       {"name": "Great West Highway", "kind": "Highway", "through": ["Saltreach", "First Stage", "Longacre", "Bollard", "Tormere"]},
       {"name": "Southern Highway", "kind": "Highway", "through": ["Sestos", "86,30", "88,31", "Eastwatch", "Kyrene"]},
       {"name": "Shores Highway", "kind": "Highway", "through": ["Eastwatch", "Myra", "Sardis", "Ithholm", "Pelgate", "Tarsa"]},

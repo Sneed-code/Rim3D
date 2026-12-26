@@ -4,6 +4,10 @@ sneed 2026-12-23: for now every new game starts at the same place. One tile from
 Thalassa on the same supercontinent, on the ocean, fixed; big mountains to the south; the middle 500 x 500 m made by hand,
 the rest of the kilometre by rules; pawns on foot stay inside a square sneed can resize.
 
+**On the shore since 2026-12-26** (sneed: "maybe we should be by the shore.. adds more variety while still near mountains"). The start is
+the coast tile 78,28 with the map plan `Homeshore`: sea and beach along the north, a river mouth, a rocky headland in the east, the ranges
+in the south. What changed is in `HomeAtlas.json` alone (generator 5); generator 3 keeps its start 77,29 and `Homeland`.
+
 ## The world (`World::kHomeGenerator` = 5, `data/defs/WorldGen/Homeworld.json`)
 
 Since 2026-12-25 every place, road and railway stop is set by hand: [home-atlas.md](home-atlas.md). Generator 3 is the same land with its towns by rule, for older saves.
@@ -13,17 +17,17 @@ the def (columns and rows of the 120 x 60 grid). `World::homeTile()` and `World:
 
 | Place | Tile | Who |
 | --- | --- | --- |
-| Start | 77,29 | the player; tropical rainforest, flat, a river, never swamp |
+| Start | 78,28 since 2026-12-26 (77,29 in generator 3) | the player; tropical rainforest on the shore, flat, a river, never swamp |
 | Thalassa | 75,27 since 2026-12-25 (84,27 in generator 3) | the Concord's city, on the coast |
 | Saltreach | 73,26 (74,28) | FreeHold |
-| Mossgate | 79,28 (80,28) | ClanGentle |
+| Mossgate | 79,29 | ClanGentle |
 | Gallows Cay | 79,22 | Pirate |
 | Ashfen | 80,34 | ClanFierce |
 
 The other places are in the atlas. Roads never cross the start tile. New game picks this world
 unless "random world" is ticked under *Map size and world*; saves keep the world they were made on (`generator` is in the save).
 
-## The start map (`data/defs/MapPlans/Homeland.json`, `MapPlan.h`)
+## The start map (`data/defs/MapPlans/Homeshore.json`, `MapPlan.h`)
 
 `MapPlan` is a map drawn in broad strokes: named ellipses (metres on a map 1000 m across, x east, y south) and the river's
 way. The generator still makes the ground from its noise; an area only leans the noise, so its edge wanders like any other.
@@ -40,8 +44,12 @@ It is laid on any map size by scale. `map.plan()` is null on every other map.
 
 Areas other work asks for by name (`map.plan()->area("lair")`, scaled to the map): `landing` (500,500), `lair` (345,350, 30 m
 round, rock on three sides), `ship` (800,640, across the river), `oil` (560,705, 15 m round), `fields`, `north meadow`,
-`south glade` (keeps the view to the mountains open).
+`south glade` (keeps the view to the mountains open), `beach glade` (the way to the sea).
 
+- `shore`: the sea on one side, drawn for this place: `deg` which way it lies (-90 north), `away` from the map's middle to the mean shoreline, how
+  far bays and coves shift it, the beach's width, `rockyShare`. The rest is the rules' coast ([coast-farms.md](coast-farms.md)): dunes, lagoon,
+  reef. It goes with the map's size, all but the beach's width. Without it a coast comes from the world tile, as on every other map.
+- A `Range` area on the shore stands in the sea as a headland; other rock there is worn down.
 - `rollM`, `rollWideM`: soft soil hills to walk over, eased to nothing toward clearings, lakes and the river (`rollAt`).
 - `greenTops`: soil, moss and grass on level rock tops (`greenTopAt`; looks only, through `TerrainDress`).
 - `skyRocks`, `skyRockAt`: the floating rocks over the map ([sky-rocks.md](sky-rocks.md)): the biggest hangs over the south lake, and none hangs
@@ -55,7 +63,7 @@ round, rock on three sides), `ship` (800,640, across the river), `oil` (560,705,
 ## The far land (`outlook` in the world def, `outerLandSettingsFor`)
 
 On the home tile the neighbouring world tiles are drawn 3.5 km apart (`tileSpanM`), so the range to the south (peaks 2 to 3 km
-high, 7 km off) and the coast to the north stand in view. `worldReach` tiles are drawn each way; `elevationShare`,
+high, 10 km off) stands in view and the sea runs to the horizon in the north. The atlas can change any of these numbers for its own start (`outlook` there). `worldReach` tiles are drawn each way; `elevationShare`,
 `peakScale`, `ridgeM`, `rangeSolid` make peaks instead of a tableland; `strayTiles` bends coasts. The defaults leave every other
 map's far land as it was.
 

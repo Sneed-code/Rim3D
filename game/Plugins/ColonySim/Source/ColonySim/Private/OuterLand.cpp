@@ -137,19 +137,26 @@ OuterLandSettings outerLandSettingsFor(const World* world, int tile, const DefDa
     if (def == nullptr) {
         return s;
     }
-    s.tileSpanM = def->number("outlook.tileSpanM", s.tileSpanM);
-    s.reliefScale = def->number("outlook.reliefScale", s.reliefScale);
-    s.regionFullM = def->number("outlook.regionFullM", s.regionFullM);
-    s.regionFadeM = def->number("outlook.regionFadeM", s.regionFadeM);
-    s.hillRampM = def->number("outlook.hillRampM", s.hillRampM);
-    s.distantRangeM = def->number("outlook.distantRangeM", s.distantRangeM);
-    s.worldReach = static_cast<int>(def->integer("outlook.worldReach", s.worldReach));
-    s.elevationShare = def->number("outlook.elevationShare", s.elevationShare);
-    s.peakScale = def->number("outlook.peakScale", s.peakScale);
-    s.ridgeM = def->number("outlook.ridgeM", s.ridgeM);
-    s.rangeSolid = def->number("outlook.rangeSolid", s.rangeSolid);
-    s.riverWanderM = def->number("outlook.riverWanderM", s.riverWanderM);
-    s.strayTiles = def->number("outlook.strayTiles", s.strayTiles);
+    // The land's own numbers, then those the atlas changes for its start.
+    const Def* atlas = world->generator() == World::kHomeGenerator ? defs.find("WorldGen", "HomeAtlas") : nullptr;
+    for (const Def* from : {def, atlas}) {
+        if (from == nullptr) {
+            continue;
+        }
+        s.tileSpanM = from->number("outlook.tileSpanM", s.tileSpanM);
+        s.reliefScale = from->number("outlook.reliefScale", s.reliefScale);
+        s.regionFullM = from->number("outlook.regionFullM", s.regionFullM);
+        s.regionFadeM = from->number("outlook.regionFadeM", s.regionFadeM);
+        s.hillRampM = from->number("outlook.hillRampM", s.hillRampM);
+        s.distantRangeM = from->number("outlook.distantRangeM", s.distantRangeM);
+        s.worldReach = static_cast<int>(from->integer("outlook.worldReach", s.worldReach));
+        s.elevationShare = from->number("outlook.elevationShare", s.elevationShare);
+        s.peakScale = from->number("outlook.peakScale", s.peakScale);
+        s.ridgeM = from->number("outlook.ridgeM", s.ridgeM);
+        s.rangeSolid = from->number("outlook.rangeSolid", s.rangeSolid);
+        s.riverWanderM = from->number("outlook.riverWanderM", s.riverWanderM);
+        s.strayTiles = from->number("outlook.strayTiles", s.strayTiles);
+    }
     return s;
 }
 
@@ -406,6 +413,10 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
                 temperature_[k] = t.temperature;
                 anySea = anySea || t.water;
             }
+        }
+        if (anySea && map.coast().on) {
+            // A map with a shore: the sea out there is the map's own sea, at its level, whatever its edges' hills say.
+            plain_ = map.waterTable() + startElevation_ * settings_.reliefScale;
         }
         if (anySea) {
             seaLevel_ = static_cast<float>(plain_ - startElevation_ * settings_.reliefScale);

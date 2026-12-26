@@ -92,7 +92,8 @@ TEST_CASE("home atlas: every place stands where it was put, and nothing on the t
     CHECK(w.canStartAt(w.homeTile()));
     // The first home world, for the games that were saved on it, is another one.
     const World before = World::generate(*atlasDefs(), 5, 0, 0, World::kFirstHomeGenerator);
-    CHECK(before.homeTile() == w.homeTile());
+    CHECK(before.homeTile() == before.index(77, 29));
+    CHECK(w.homeTile() == w.index(78, 28));
     CHECK(before.hash() != w.hash());
     CHECK(before.routes().empty());
 }
