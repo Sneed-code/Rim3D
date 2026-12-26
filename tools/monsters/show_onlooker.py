@@ -11,7 +11,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "../party_line"))
+sys.path.append(os.path.join(HERE, "../party_line"))
 import look  # noqa: E402
 from flesh import N  # noqa: E402
 
@@ -78,12 +78,22 @@ def stage(power=1.0):
 def person(x, y, h=1.78):
     """A stand-in for size only."""
     m = plain("person", (0.20, 0.21, 0.23), 0.8)
-    for z, r, long in ((0.93 * h, 0.105, 0.0), (0.66 * h, 0.17, 0.36), (0.26 * h, 0.13, 0.72)):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(x, y, z), segments=32, ring_count=20)
-        o = bpy.context.object
-        o.scale = (r * 1.15, r, max(r * 1.15, long * 0.62))
-        o.data.materials.append(m)
-        bpy.ops.object.shade_smooth()
+    balls = bpy.data.metaballs.new("person")
+    balls.resolution = balls.render_resolution = 0.02
+    for way in (-1, 1):                                                                                                # legs, arms
+        lines = (((0.10, 0.03), (0.095, 0.50), 0.075), ((0.095, 0.50), (0.075, 0.92), 0.10), ((0.20, 1.42), (0.27, 1.12), 0.058), ((0.27, 1.12), (0.27, 0.82), 0.05))
+        for a, b, r in lines:
+            for k in np.linspace(0, 1, 12):
+                e = balls.elements.new()
+                e.co, e.radius = (way * (a[0] + (b[0] - a[0]) * k), 0, a[1] + (b[1] - a[1]) * k), r * 1.45
+    for z, r, wide in ((0.95, 0.14, 0.06), (1.08, 0.13, 0.05), (1.22, 0.135, 0.07), (1.36, 0.135, 0.09), (1.50, 0.06, 0), (1.60, 0.105, 0), (1.67, 0.105, 0)):
+        for x_ in (-wide, 0, wide):
+            e = balls.elements.new()
+            e.co, e.radius = (x_, 0, z), r * 1.35
+    o = bpy.data.objects.new("person", balls)
+    bpy.context.scene.collection.objects.link(o)
+    o.location, o.scale = (x, y, 0), (h / 1.78,) * 3
+    balls.materials.append(m)
 
 
 def camera(eye, to, lens):

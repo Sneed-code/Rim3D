@@ -7,7 +7,7 @@ sneed (2026-12-26): "can you make a monster thats basically a dnd beholder in gr
 - **On screen**: every eye looks for itself (AnimalActorGaze.cpp), rays with real light (GazeRaySubsystem, new material `M_SpellRay` in the art step `spell-art`).
 - **Dead** it falls limp: new joint kind `stalk` in LooseRules.json.
 
-Built on `kk0xs1` and holds all of it.
+Built on `kk0xs1` and holds all of it. That branch's Clatter and Widow Fig were missing in `assets/codex_art.json` (the PC would never have made their models); added here.
 
 **For the PC**: `rjaht2/onlooker.tar.gz` from the project files into `Rim3D_Codex` (`Onlooker`, `OnlookerBog`, `OnlookerAsh`, `OnlookerRust`, `OnlookerDeep`, listed in `assets/pc_files.txt`), then the art steps `codex-models`,
 `animal-art` and `spell-art`. Smokes: animals, load. **Never compiled in Unreal yet**; `uecheck.py` is clean.

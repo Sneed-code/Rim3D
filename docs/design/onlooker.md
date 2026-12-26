@@ -16,7 +16,8 @@ Nothing in the game calls it by the name from the other game.
 
 One body, one set of movements; hitboxes and the places of the eyes are the same ones, scaled (`SIZES` in `tools/monsters/pack.py` writes them). Five hides: plum, bog, ash, rust
 and deep. `race.coats` in the def says how many there are; the sim gives each one its own for life (`ThingView::animalLook.variant`), `variants` in `assets/animal_art.json` has the models.
-Another hide: a new name in `look.py` and in `COATS` in `pack.py`, then `body.py --coats <name>`; it shares shape, bumps and gloss with the rest.
+Another hide: a new name in `look.py` and in `COATS` in `pack.py`, then `body.py --coats <name>`; it shares shape, bumps and gloss with the rest
+(`--only-coats` leaves the first pictures as they are), then `finish.py` and `pack.py --coat`.
 
 ## What its eyes do (`gaze`, Gaze.h; tests: GazeTests.cpp)
 
@@ -53,5 +54,5 @@ Checked with `limp.py`. Gore as [monsters.md](monsters.md) "Never down, gored on
 
 ## Made with
 
-`tools/monsters/`: `sculpt.py` and `onlooker.py` (the shape), `look.py` (hide, eyes, teeth), `body.py`, `acts_float.py`, `pack.py`, `film_float.py`; sounds `tools/sounds/monsters_float.py`.
+`tools/monsters/`: `sculpt.py` and `onlooker.py` (the shape), `look.py` (hide, eyes, teeth), `body.py`, `finish.py` (the last touch on the sheets), `acts_float.py`, `pack.py`, `film_float.py`; sounds `tools/sounds/monsters_float.py`.
 How: [monster-making.md](monster-making.md) "Floating ones".
