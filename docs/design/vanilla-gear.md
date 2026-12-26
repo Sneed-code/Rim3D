@@ -45,7 +45,7 @@ bursts where it ends, on a pawn, a wall, the ground or at the end of its flight,
 (`CombatSystem::impact`, `explode`). Its own `projectile.damageAmountBase` is 0; a shot with no damage and no blast
 hurts nobody (the EMP and smoke shells).
 
-Not in the sim yet (the defs carry the numbers; see `BACKLOG.md`): shield belt blocking, pop packs, EMP stun, smoke
+Not in the sim yet (the defs carry the numbers; see `BACKLOG.md`): pop packs, EMP stun, smoke
 clouds, fires from incendiary and molotov (they do 10 burn damage in the blast), single-use launchers, the launchers'
 forced miss radius. Raiders, traders and outfit policies still use only the older guns and armor.
 
