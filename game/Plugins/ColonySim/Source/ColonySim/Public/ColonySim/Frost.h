@@ -80,6 +80,8 @@ public:
     uint32_t blast(Entity caster, const std::string& ability, const cold::Vec& mouth, const cold::Vec& way, int level, uint64_t seed);
     void moveMouth(uint32_t id, const cold::Vec& mouth);
     void stop(uint32_t id);
+    // Cold from something that is no wind (a look: Gaze.h): so many parcels at once, by the rules of the first cone there is.
+    void touch(Entity thing, float parcels, const cold::Vec& way);
 
     const std::vector<ColdBlast>& blasts() const { return blasts_; }
     const std::vector<Frozen>& frozen() const { return frozen_; }

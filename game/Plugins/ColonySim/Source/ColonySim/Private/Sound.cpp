@@ -845,6 +845,17 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::PawnMentalBreak:
             if (e.message == "Berserk" || e.message == "Tantrum") soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Anger, "Anger", true, out);
             break;
+        case EventType::Gaze: {  // an eye that hurts with a look (onlooker.md)
+            static constexpr const char* kLooks[] = {"Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot"};
+            if (e.message == "aim") {
+                out.push_back(soundOn("Gaze_Aim", e.thing));
+            } else if (e.message == "beam" && e.part >= 0 && e.part < 4) {
+                out.push_back(soundOn(kLooks[e.part], e.thing));
+            } else if (e.message == "hit" || e.message == "land") {
+                out.push_back(soundAt("Gaze_Hit", e.x, e.y, e.z));
+            }
+            break;
+        }
         case EventType::EggStrain: soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Hit, "Strain", true, out); break;
         case EventType::EggLaid: soundMoodVoice(db, genderOf, personOf, e.target, SoundVoice::Hit, "Relief", true, out); break;
         case EventType::WeaponSwitched: break;  // the PawnAction Switch already sounded

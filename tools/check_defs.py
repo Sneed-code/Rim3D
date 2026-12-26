@@ -275,6 +275,8 @@ EVENT_CUES = {
     # knell, frostbolt, starless maw and blink (USpellSubsystem and UArcaneFxSubsystem)
     "Spell_KnellDraw", "Spell_KnellPulse", "Spell_KnellFly", "Spell_KnellHit", "Spell_FrostGrow", "Spell_FrostFull", "Spell_FrostHold", "Spell_FrostThrow", "Spell_FrostFly",
     "Spell_FrostHit", "Spell_MawCall", "Spell_MawOpen", "Spell_MawHold", "Spell_MawBite", "Spell_MawClose", "Spell_BlinkOut", "Spell_BlinkIn",
+    # looks that hurt (Sound.cpp, docs/design/onlooker.md)
+    "Gaze_Aim", "Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot", "Gaze_Hit",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
     "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot

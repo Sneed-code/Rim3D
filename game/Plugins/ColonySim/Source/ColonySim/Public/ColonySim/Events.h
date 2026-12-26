@@ -329,6 +329,8 @@ enum class EventType : uint8_t {
     BeltBlocked,  // the field stopped something at (x, y, z): `amount` the damage, `count` the % of charge left
     BeltBroken,   // it ran out, or an EMP or lightning burst it; (x, y, z) what did it
     BeltRaised,   // the field came up: the hands are free of guns again, or it is charged again; `amount` how full, 0 to 1
+    Gaze,       // a look that hurts (docs/design/onlooker.md): `thing` who looks, `count` which of its eyes, `part` the RayKind (Gaze.h), (x, y, z) where
+                // the line ends, `message` "aim" (`amount` real seconds until it burns), "beam" (`amount` how long), "land" (on something solid) or "hit" (`target`)
 };
 
 // What stopped a projectile (ProjectileHit).

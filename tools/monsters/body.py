@@ -1,7 +1,9 @@
 """Makes the game's body out of a shape (docs/design/monster-making.md): a light mesh, one picture sheet for the skin and one for the
 hard parts, its skeleton and skin weights.
 
-  python3 tools/monsters/body.py <who> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--hard-sheet 2048] [--hard-tris 0] [--no-bake]
+  python3 tools/monsters/body.py <who> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--hard-sheet 2048] [--hard-tris 0] [--no-bake] [--coats bog,ash]
+
+--coats: the same body in other colours too (look.py has them by name): T_<name>_<coat>_*, only what differs. --only-coats: the first pictures are there already.
 
 Writes Body.npz and T_<name>_*.png beside it. The skeleton comes with the shape (sculpt.py), so any new monster goes through here as it is.
 One made of hard pieces (pieces.py) is stiff where they are: each point goes with the bone its piece hangs on. Without a skin, its most common piece stands in for one."""
@@ -22,7 +24,7 @@ import made_of  # noqa: E402
 
 P = argparse.ArgumentParser()
 P.add_argument("who"), P.add_argument("folder"), P.add_argument("--sheet", type=int, default=4096), P.add_argument("--tris", type=int, default=60000)
-P.add_argument("--no-bake", action="store_true"), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
+P.add_argument("--no-bake", action="store_true"), P.add_argument("--only-coats", action="store_true"), P.add_argument("--coats", default=""), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
 A = P.parse_args()
 G = np.load(A.folder + "/Shape.npz")
 NAME = [str(n) for n in G["names"]]
@@ -55,7 +57,13 @@ def stood(p):
 
 def made(name, p, f, mat, marks=(), of=""):
     me = bpy.data.meshes.new(name)
-    me.from_pydata(p.tolist(), [], [[int(i) for i in q if i >= 0] for q in f])
+    f = np.asarray(f)
+    count = (f >= 0).sum(1)
+    me.vertices.add(len(p)), me.loops.add(int(count.sum())), me.polygons.add(len(f))
+    me.vertices.foreach_set("co", np.asarray(p, np.float32).ravel())
+    me.loops.foreach_set("vertex_index", f[f >= 0].astype(np.int32))
+    me.polygons.foreach_set("loop_start", np.r_[0, np.cumsum(count)[:-1]].astype(np.int32))
+    me.update(calc_edges=True)
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     for k in marks:
         me.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", G[of + k].astype(np.float32))
@@ -81,7 +89,7 @@ high = made("high", HP, G["F"], SKIN(), MARKS)
 thin = [i for i in range(len(NAME)) if SIZE[i].min() < 0.024]
 spots = np.concatenate([HEAD[thin] * (1 - t) + TAIL[thin] * t for t in np.linspace(0, 1, 5)])
 keep = np.clip(1.2 - cKDTree(spots).query(HP)[0] / 0.05, 0, 1) * 0.6 + 0.15
-for k in ("M_lips", "M_lip", "M_gum", "M_tongue", "M_fungus", "M_pane"):
+for k in ("M_lids", "M_lips", "M_lip", "M_gum", "M_tongue", "M_fungus", "M_pane"):
     if k in G:
         keep = np.maximum(keep, 0.15 + 0.35 * np.clip(G[k], 0, 1))
 less = high.vertex_groups.new(name="keep")
@@ -207,10 +215,18 @@ if STIFF:
         W[np.arange(len(lowP)), G["B"][near]] = 1
 else:
     W = weigh(lowP.astype(float), lowF)
+holds = [k for k in G if k.startswith("HOLD_")]              # what a bone has by where it lies, not by its own girth: a lid, a jaw (its shape says how much)
+if holds:
+    near = cKDTree(HP).query(lowP)[1]
+    much = np.stack([G[k][near] for k in holds], 1).astype(float)
+    much /= np.maximum(much.sum(1, keepdims=True), 1)
+    W = W / np.maximum(W.sum(1, keepdims=True), 1e-9) * (1 - much.sum(1, keepdims=True))
+    for q, k in enumerate(holds):
+        W[:, NAME.index(k[5:])] += much[:, q]
 KW = np.zeros((len(hardP), len(NAME)))
 tree = cKDTree(lowP)
 PARENT = G["parents"]
-for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger
+for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger. An eye turns by itself
     at = np.nonzero(hardN == q)[0]
     b = int(hardB[at[0]])
     if hardW[at[0]].any():
@@ -219,7 +235,7 @@ for q in np.unique(hardN):                                 # one piece, one hold
     far, i = tree.query(hardP[at])
     bed = W[i[far.argmin()]]
     on = int(bed.argmax())
-    if b < 0 or not STIFF and not NAME[b].startswith("Bell") and (on == b or PARENT[on] == b or PARENT[b] == on):
+    if b < 0 or not STIFF and not NAME[b].startswith("Bell") and not NAME[b].endswith("Eye") and (on == b or PARENT[on] == b or PARENT[b] == on):
         KW[at] = bed
     else:
         KW[at, b] = 1
@@ -227,7 +243,7 @@ I0, V0 = four(W)
 I1, V1 = four(KW)
 np.savez_compressed(A.folder + "/Body.npz", names=NAME, parents=G["parents"], head=HEAD.astype(np.float32), tail=TAIL.astype(np.float32), size=SIZE.astype(np.float32), legs=G["legs"],
                     P=np.concatenate([lowP[sm], hardP[km]]), F=np.concatenate([sf, kf + len(sm)]), UV=np.concatenate([suv, kuv]).astype(np.float32), slot=np.r_[np.zeros(len(sf), np.int32), np.ones(len(kf), np.int32)],
-                    I=np.concatenate([I0[sm], I1[km]]), W=np.concatenate([V0[sm], V1[km]]), **{k: G[k] for k in G if k.endswith("_at")})
+                    I=np.concatenate([I0[sm], I1[km]]), W=np.concatenate([V0[sm], V1[km]]), **{k: G[k] for k in G if k.endswith("_at") or k.startswith("eye")})
 print(len(NAME), "bones,", len(sf), "+", len(kf), "triangles", flush=True)
 if A.no_bake:
     sys.exit()
@@ -255,7 +271,7 @@ def flat(name, p, f, uv):
 INPUT = {"BaseColor": "Base Color", "Rough": "Roughness", "Metal": "Metallic", "Glow": "Emission Color"}
 
 
-def bake(srcs, low, node, tag, size, far):
+def bake(srcs, low, node, tag, size, far, only=()):
     for s in bpy.data.objects:
         s.hide_render = s not in srcs and s is not low
         s.select_set(s in srcs or s is low)
@@ -263,6 +279,8 @@ def bake(srcs, low, node, tag, size, far):
     glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
         if what == "Metal" and not {"brass", "gold", "bronze"} & {s.name for s in srcs} or what == "Glow" and not glows:
+            continue
+        if only and what not in only:
             continue
         side = size // 2 if what in ("AO", "Glow") else size
         im = bpy.data.images.new(f"{tag}_{what}", side, side, float_buffer=what == "Normal")
@@ -299,8 +317,23 @@ def bake(srcs, low, node, tag, size, far):
         print("baked", tag, what, flush=True)
 
 
-low, node = flat("Low_Skin", lowP[sm], sf, suv)
-bake([high], low, node, "Skin", A.sheet, 0.008)
-low.hide_render = True
-kit, node = flat("Low_Hard", hardP[km], kf, kuv)
-bake(hards, kit, node, "Hard", HARD_SHEET, 0.0006)
+skin, skin_node = flat("Low_Skin", lowP[sm], sf, suv)
+kit, kit_node = flat("Low_Hard", hardP[km], kf, kuv)
+
+
+def paint(coat, only=()):
+    if coat:
+        high.data.materials[0] = look.SKIN[A.who](coat)
+        for k, o in zip(KINDS, hards):
+            o.data.materials[0] = look.hard(k, coat)
+    tag = coat + "_" if coat else ""
+    kit.hide_render = True
+    bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.008, only)
+    skin.hide_render = True
+    bake(hards, kit, kit_node, tag + "Hard", HARD_SHEET, 0.0006, only)
+
+
+if not A.only_coats:
+    paint("")
+for other in A.coats.split(",") if A.coats else ():
+    paint(other, ("BaseColor",))

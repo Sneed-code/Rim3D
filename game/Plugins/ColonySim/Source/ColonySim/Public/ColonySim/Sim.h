@@ -160,6 +160,7 @@ class Economy;
 class ConvoySystem;
 struct ConvoyView;
 class FlightSystem;
+class GazeSystem;
 class WallRunSystem;
 class AirdropSystem;
 class GlideSystem;
@@ -872,6 +873,8 @@ public:
     const CallerSystem& caller() const { return *caller_; }
     FlightSystem& flight() { return *flight_; }
     const FlightSystem& flight() const { return *flight_; }
+    GazeSystem& gaze() { return *gaze_; }  // docs/design/onlooker.md
+    const GazeSystem& gaze() const { return *gaze_; }
     WallRunSystem& walls() { return *walls_; }  // docs/design/wall-running.md
     const WallRunSystem& walls() const { return *walls_; }
     GlideSystem& glide() { return *glide_; }
@@ -1325,6 +1328,7 @@ private:
     void setUpFlight();  // SimWings.cpp
     void showFlight(Entity entity, ThingView& view) const;
     void showWallRun(Entity entity, ThingView& view) const;
+    void showGaze(Entity entity, ThingView& view) const;
     void showNests(Snapshot& out) const;
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
@@ -1551,6 +1555,7 @@ private:
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)
     std::unique_ptr<WallRunSystem> walls_;       // after thrown_ and parkour_ (wall-running.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;

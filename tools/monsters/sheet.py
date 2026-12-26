@@ -64,7 +64,7 @@ while a:
         to = Vector((0, -0.4, mid))
         co.location = to + Vector((math.sin(yaw) * far, -math.cos(yaw) * far, far * 0.15))
         co.rotation_euler = (to - co.location).to_track_quat("-Z", "Y").to_euler()
-        S.render.filepath = f"/tmp/sheet_{sys.argv[1]}.jpg"
+        S.render.filepath = f"/tmp/sheet_{sys.argv[1]}_{sys.argv[3].replace("/", "_")}.jpg"
         bpy.ops.render.render(write_still=True)
         row.append(Image.open(S.render.filepath).copy())
     rows.append(row)

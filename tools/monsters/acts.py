@@ -459,8 +459,10 @@ CLIPS = {
 }
 GO = {"PorchLight": porch_go, "Cradle": cradle_go, "Undertow": tow_go}
 
+import acts_float  # noqa: E402
 import acts_hard  # noqa: E402
 
-acts_hard.key, acts_hard.jerk = key, jerk
-CLIPS.update(acts_hard.CLIPS)
-GO.update(acts_hard.GO)
+for more in (acts_hard, acts_float):
+    more.key, more.jerk = key, jerk
+    CLIPS.update(more.CLIPS)
+    GO.update(more.GO)

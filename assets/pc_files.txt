@@ -2397,6 +2397,11 @@
 69143704	{codex}/Undertow/Undertow.glb	vkx5yl/monsters.tar.gz
 53802332	{codex}/Clatter/Clatter.glb	kk0xs1/monsters-hard.tar.gz
 105677412	{codex}/WidowFig/WidowFig.glb	kk0xs1/monsters-hard.tar.gz
+82416584	{codex}/Onlooker/Onlooker.glb	rjaht2/onlooker.tar.gz
+82771764	{codex}/OnlookerBog/OnlookerBog.glb	rjaht2/onlooker.tar.gz
+82811992	{codex}/OnlookerAsh/OnlookerAsh.glb	rjaht2/onlooker.tar.gz
+82935276	{codex}/OnlookerRust/OnlookerRust.glb	rjaht2/onlooker.tar.gz
+82466580	{codex}/OnlookerDeep/OnlookerDeep.glb	rjaht2/onlooker.tar.gz
 588144	{codex}/Cargo_Bales/Cargo_Bales.glb	dprq3q/wagons-pack.tar.gz
 1104624	{codex}/Cargo_Barrels/Cargo_Barrels.glb	dprq3q/wagons-pack.tar.gz
 1044052	{codex}/Cargo_Crates/Cargo_Crates.glb	dprq3q/wagons-pack.tar.gz

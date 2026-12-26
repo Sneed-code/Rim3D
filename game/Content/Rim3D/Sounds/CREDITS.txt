@@ -469,3 +469,7 @@ Ropeswoosh 1.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/77936/
 Ropeswoosh 2.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/77937/
 Ropeswoosh 3.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/77938/
 Ropeswoosh 5.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/78249/
+
+== The Onlooker and its looks (made by tools/sounds/monsters_float.py from assets/sound_monsters.json) ==
+cues/Onlooker_*/*.wav, cues/Gaze_*/*.wav | cut, slowed and layered from the recordings listed with the three other monsters above and from the
+people listed with the races' voices

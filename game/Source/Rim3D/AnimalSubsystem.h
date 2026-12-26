@@ -117,6 +117,10 @@ struct FSimAnimalModel
 	FLinearColor LampColour = FLinearColor::White;
 	float LampCandela = 0.0f;
 	float LampReachM = 0.0f;
+	/** Its eyes that look about by themselves (`gaze` in the art table, docs/design/onlooker.md), in the order of its def's
+	 *  `gaze.eyes`, and the great one in the middle. */
+	TArray<FName> GazeEyes;
+	FName GazeGreat;
 	FName RideBone;
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;
@@ -242,6 +246,7 @@ private:
 	TSet<FName> Recentred;
 	/** `rider`, `trotFrom`, `trotCm` and `gallopFrom` by model (only those fields are set). */
 	TMap<FName, FSimAnimalModel> ImportRides;
+	TMap<FName, TArray<FName>> ImportGazes;  // the great eye first
 	/** Models with `tack`. */
 	TSet<FName> ImportTacks;
 	TSet<FName> ImportPacks;

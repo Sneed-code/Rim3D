@@ -6,6 +6,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
+#include "ColonySim/Gaze.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
@@ -41,6 +42,12 @@ void Sim::setUpSpells() {
     spells_->setEventLog(&events_);
     frost_ = std::make_unique<FrostSystem>(*things_, map_, *combat_, *health_, *flung_, *fire_, *defs_);
     frost_->setEventLog(&events_);
+    gaze_ = std::make_unique<GazeSystem>(*things_, map_, *combat_, *health_, *fire_, *frost_, *thrown_, *defs_, time_);
+    gaze_->setEventLog(&events_);
+    gaze_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, float& t) {
+        return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t);
+    });
+    fighters_->setGaze(gaze_.get());
     frost_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
     frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
         const size_t before = events_.size();
@@ -80,6 +87,7 @@ void Sim::setUpSpells() {
     abilities_->setBusy([this](Entity pawn) { return spells_->castOf(pawn) != nullptr || resonance_->casting(pawn); });
     fighters_->setWarnings([this](std::vector<GrenadeDanger>& out, std::vector<FighterSystem::FlyingThing>& flying) {
         spells_->warn(out);
+        gaze_->warn(out);
         const entt::registry& reg = things_->registry();
         // Telekinesis: something held up and aimed at them, and whatever has left the grip.
         for (const MindGrip& g : abilities_->grips()) {
@@ -300,6 +308,28 @@ void Sim::writeSpells(Snapshot& out) const {
         if (f.stepsLeft > 0) {
             out.frozen.push_back(FrozenView{f.thing, static_cast<float>(f.stepsLeft) / kSpellSimSteps, static_cast<float>(f.stepsMost) / kSpellSimSteps, f.wayX, f.wayY, f.wayZ, f.seed});
         }
+    }
+}
+
+void Sim::showGaze(Entity entity, ThingView& view) const {
+    const Gazer* g = gaze_->of(entity);
+    const GazeSpec* spec = g != nullptr && !g->eyes.empty() ? gaze_->specOf(entity) : nullptr;
+    if (spec == nullptr) {
+        return;
+    }
+    for (const GazeEye& e : g->eyes) {
+        ThingView::Look look;
+        look.eye = static_cast<uint8_t>(e.stalk);
+        look.kind = static_cast<uint8_t>(e.kind);
+        look.burns = e.phase == GazePhase::Beam;
+        if (look.burns && (e.step < 1 || e.step > spec->beamSteps)) {
+            continue;
+        }
+        look.share = std::min(1.0f, static_cast<float>(e.step) / static_cast<float>(look.burns ? spec->beamSteps : spec->aimSteps));
+        look.x = look.burns ? e.endX : e.x;
+        look.y = look.burns ? e.endY : e.y;
+        look.z = look.burns ? e.endZ : e.z;
+        view.gazes.push_back(look);
     }
 }
 

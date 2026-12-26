@@ -9,14 +9,14 @@ import sys
 import numpy as np
 
 import acts
-from rig import Act, Rig, Runner
+from rig import Act, Rig, Runner, runner
 
 FPS = 60
 
 
 def act(rig, fn, seconds):
     out = []
-    r = Runner(rig)
+    r = runner(rig)
     for f in range(-30, round(seconds * FPS) + 1):
         a = fn(rig, max(f, 0) / FPS)
         G, J = r.step(1 / FPS, (0, 0, 0), 0.0, a, hold=True)
@@ -27,6 +27,10 @@ def act(rig, fn, seconds):
 
 def loop(rig, speed, fast):
     """Runs until its steps repeat and takes one round of them. Twice: once to learn how long a round is, then with the body in time with it."""
+    if not rig.legs:
+        n = round(rig.rules["round"][int(fast)] * FPS)
+        r = runner(rig)
+        return [(*r.step(1 / FPS, (0, 0, 0), 0.0, acts.GO[rig.who](rig, (f % n) / n, fast)), [], speed, 0.0) for f in range(n + 1)]
     fine, go = 4, acts.GO[rig.who]
     n, count = 0, 0
     for again in (False, True):
@@ -58,7 +62,7 @@ def loop(rig, speed, fast):
 
 def solids(rig):
     """Each bone as five balls, and which pairs of bones have no business in one another."""
-    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth"))]
+    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Brow", "Gill", "Eye", "Tongue")) and not n.endswith(("_Lid", "_Eye"))]
     t = np.linspace(0.1, 0.9, 5)
     rad = (rig.size[keep, 0, None] * (1 - t) + rig.size[keep, 1, None] * t)
     at = rig.head[keep, None] * (1 - t[None, :, None]) + rig.tail[keep, None] * t[None, :, None]
@@ -185,7 +189,7 @@ def look(rig, name, frames):
         feet = {leg: rig.skin(G, J, hands[leg]) for leg in rig.legs}
         if old is not None:
             for i, leg in enumerate(rig.legs):
-                if stands[i] and old[1][i]:
+                if stands and stands[i] and old[1][i]:
                     d = np.linalg.norm(feet[leg] + np.array((pace / FPS, 0, 0)) - old[0][leg], axis=1).max() if len(feet[leg]) else 0
                     if d > slid[0]:
                         slid = (d, f"{leg} frame {f}")
@@ -201,6 +205,8 @@ def look(rig, name, frames):
         w = np.unravel_index(deep.argmax(), deep.shape)
         if deep[w] > clip[0]:
             clip = (deep[w], f"{rig.names[keep[w[0]]]} in {rig.names[keep[w[1]]]} frame {f}")
+    if name != "Death":
+        sunk = (max(0.0, sunk[0] - rig.rules.get("hover", 0.0)), sunk[1])   # the game hangs it that much higher
     good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025
     print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]}", flush=True)
     return good

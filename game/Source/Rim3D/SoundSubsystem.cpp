@@ -144,7 +144,7 @@ namespace
 		{
 			return ESoundMix::Music;
 		}
-		if (Cue.StartsWith(TEXT("Voice_")) || Cue.StartsWith(TEXT("Guess_")) || Cue.StartsWith(TEXT("PorchLight_")) || Cue.StartsWith(TEXT("Cradle_")) || Cue.StartsWith(TEXT("Undertow_")) || Cue.StartsWith(TEXT("Pawn_")) || Cue.StartsWith(TEXT("Animal_")) || Cue == TEXT("Work_Chat"))
+		if (Cue.StartsWith(TEXT("Voice_")) || Cue.StartsWith(TEXT("Guess_")) || Cue.StartsWith(TEXT("PorchLight_")) || Cue.StartsWith(TEXT("Cradle_")) || Cue.StartsWith(TEXT("Undertow_")) || Cue.StartsWith(TEXT("Onlooker_")) || Cue.StartsWith(TEXT("Pawn_")) || Cue.StartsWith(TEXT("Animal_")) || Cue == TEXT("Work_Chat"))
 		{
 			return ESoundMix::Voices;
 		}

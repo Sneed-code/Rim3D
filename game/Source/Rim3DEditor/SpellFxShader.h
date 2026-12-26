@@ -89,4 +89,24 @@ inline const TCHAR* const SpellFxFunctions = TEXT(
 	// What is left when the current stops: gas that cools from straw to a dull red, breaking up into beads.
 	"  float ember = smoothstep(0.20, 0.04, d) * smoothstep(1.0 - Cool, 1.25 - Cool, beads); lit += lerp(float3(1.5, 0.28, 0.12), float3(2.4, 1.5, 1.1), Cool) * ember * Cool * 1.4;\n"
 	"  return float4(lit * Width, 0.0);\n"
+	"}\n"
+	// A look that hurts (docs/design/onlooker.md): p.x -1..1 across, p.y metres from the eye. Kind 0 fire, 1 cold, 2 a shove, 3 rot; ten
+	// more and it is the eye itself filling up, p -1..1 both ways. Each streams out of the eye in its own manner.
+	"float4 Ray(float2 p, float Bright, float Kind, float T) {\n"
+	"  float eye = step(9.5, Kind); float k = Kind - eye * 10.0; float cold = step(0.5, k) * step(k, 1.5); float shove = step(1.5, k) * step(k, 2.5); float rot = step(2.5, k); float fire = 1.0 - cold - shove - rot;\n"
+	"  float3 tone = float3(1.0, 0.27, 0.045) * fire + float3(0.20, 0.55, 1.0) * cold + float3(0.50, 0.26, 1.0) * shove + float3(0.30, 0.95, 0.07) * rot;\n"
+	"  float3 pale = float3(1.0, 0.86, 0.56) * fire + float3(0.86, 0.97, 1.0) * cold + float3(0.93, 0.86, 1.0) * shove + float3(0.88, 1.0, 0.52) * rot;\n"
+	"  float r = length(p); float turn = r * 5.0 - T * 7.0; float iris = Lump(float3(p.x * 6.0 + sin(turn) * 0.4, p.y * 6.0 + cos(turn) * 0.4, T * 3.0 + k * 9.0));\n"
+	"  float3 filled = pale * exp(-r * r * 46.0) * 14.0 + tone * (exp(-r * r * 13.0) * 3.0 + exp(-r * r * 3.4) * 0.55 * (0.5 + iris)) * smoothstep(1.0, 0.55, r);\n"
+	// The line wanders a little, as anything does that is held by a muscle; rot is two ropes wound round each other.
+	"  float at = p.y; float way = (Lump(float3(at * 1.3 - T * 9.0, 2.0, T * 2.0)) - 0.5) * 0.22 * smoothstep(0.1, 1.4, at); float wind = sin(at * 5.2 - T * 13.0) * 0.24 * rot * smoothstep(0.0, 0.9, at); float d = min(abs(p.x - way - wind), abs(p.x - way + wind) + (1.0 - rot) * 9.0);\n"
+	"  float run = at * lerp(3.4, 1.9, shove) - T * lerp(17.0, 26.0, shove); float big = Lump(float3(run, p.x * 2.4 + 3.0, k * 7.0)); float fine = Lump(float3(run * 3.1, p.x * 7.0, T * 4.0 + k * 3.0));\n"
+	"  float thick = 0.45 + 1.1 * Lump(float3(at * 2.6 - T * 15.0, 6.0, T * 3.0)); float core = smoothstep(0.17, 0.03, d / thick) * (0.6 + 0.8 * fine); float skin = exp(-d * d * 34.0) * (0.45 + 1.1 * big);\n"
+	// Flames lick off a hot one, frost hangs and glitters round a cold one, a shove goes out in rings, and rot sheds drops.
+	"  float lick = Lump(float3(at * 2.2 - T * 11.0, p.x * 4.5 + sin(at * 3.0) * 0.6, T * 5.0)) * 0.6 + Lump(float3(at * 6.5 - T * 15.0, p.x * 10.0, T * 8.0)) * 0.4; float licks = exp(-d * 3.0) * pow(saturate(lick * 1.9 - 0.45 - d * 0.55), 1.6) * 2.4;\n"
+	"  float glitter = pow(saturate(Lump(float3(at * 46.0 - T * 30.0, p.x * 24.0, T * 9.0)) * 1.5 - 0.74), 3.0) * exp(-d * 3.6) * 9.0;\n"
+	"  float ring = saturate(sin(at * 8.0 + p.x * p.x * 1.5 - T * 38.0) * 0.5 + 0.5); float rings = (pow(ring, 22.0) * 1.6 + pow(ring, 5.0) * 0.35) * smoothstep(0.98, 0.45, abs(p.x)); float drops = smoothstep(0.62, 0.90, Lump(float3(at * 6.0 - T * 5.0, p.x * 5.0, 4.0))) * exp(-d * 3.0);\n"
+	"  float mist = exp(-d * 3.1) * (0.35 + 0.65 * big); float rim = smoothstep(1.0, 0.72, abs(p.x));\n"
+	"  float3 line1 = pale * core * (13.0 - 7.0 * shove) + tone * (skin * 3.2 + mist * (0.30 + 0.35 * cold) + licks * 2.4 * fire + rings * 1.5 * shove + drops * 2.6 * rot) + pale * glitter * 3.2 * cold;\n"
+	"  return float4(lerp(line1 * rim, filled, eye) * Bright, 0.0);\n"
 	"}\n");

@@ -102,6 +102,8 @@ public:
 	const FSimLegPlant& GetFeet() const { return Feet; }
 	/** A rigged war machine's muzzle now (world), where its shots start; false for the rest. */
 	bool GetMuzzleLocation(FVector& Out) const;
+	/** Where one of its eyes that hurt shines from (world), and how big it is; false for a creature without. */
+	bool GetGazeEye(int32 Eye, FVector& Out, float& OutSizeCm) const;
 	/** The scale the body is drawn at (model scale from the art table, life stage, body size). */
 	float GetDrawScale() const { return DrawScale; }
 
@@ -413,6 +415,20 @@ private:
 	bool bChitinTinted = false;
 	/** The hive colour its chitin slots were given (for the smoke test). */
 	FLinearColor ChitinColour = FLinearColor::White;
+	/** One of a creature's eyes that look about by themselves (AnimalActorGaze.cpp): the ball, the end of the stalk it sits in (none for
+	 *  the great one), which way ahead is in the ball's own space, and where it looks now (the mesh's space). */
+	struct FGazeAim
+	{
+		FName Ball;
+		FName Neck;
+		FVector Ahead = FVector::ForwardVector;
+		FVector Way = FVector::ZeroVector;
+		FQuat Roam = FQuat::Identity;
+		float RoamIn = 0.0f;
+		bool bAtFoe = false;
+	};
+	TArray<FGazeAim> GazeAims;  // by Model.GazeEyes, the great one last
+	void AimEyes(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	/** The lamp some creatures carry (FSimAnimalModel::LampBone): its light and whatever of its skin shines. */
 	void DrawLamp(const colony::ThingView& Now, float GameDelta);
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);

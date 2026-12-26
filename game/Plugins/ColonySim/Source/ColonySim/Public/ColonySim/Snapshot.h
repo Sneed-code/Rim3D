@@ -633,6 +633,16 @@ struct ThingView {
     int mechMoveSerial = 0;
     float mechMoveX = 0.0f;
     float mechMoveY = 0.0f;
+    // Eyes of its that hurt with a look, at it now (docs/design/onlooker.md): which of them, the RayKind (Gaze.h), whether it burns or
+    // still aims, how far through that it is (0 to 1), and where the line ends.
+    struct Look {
+        uint8_t eye = 0;
+        uint8_t kind = 0;
+        bool burns = false;
+        float share = 0.0f;
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+    };
+    std::vector<Look> gazes;
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
     uint8_t wingHurt[2] = {0, 0};  // how hurt its left and right wing are, 0 whole to 100 broken or gone (Health.h Wings)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
