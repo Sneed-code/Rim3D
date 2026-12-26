@@ -3092,6 +3092,15 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 				const colony::Def* Lineage = Defs->find("Lineages", Race.Lineage);
 				const bool bOpen = FCStringAnsi::Strcmp(Race.Lineage, "Baseline") == 0;
 				const FString Label = bOpen ? FString(Race.Fallback) : (Lineage ? NgCapital(Lineage->label()) : FString(Race.Fallback));
+				// The race's painted portrait (assets/ui/icons/race_<lineage>.png) as high as its button, just left of it.
+				if (UTexture* Portrait = HudIcons::Get(TEXT("race_") + FString(ANSI_TO_TCHAR(Race.Lineage)).ToLower(), 36.0f * FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f)))
+				{
+					const float Side = FMath::Max(ImGui::GetFrameHeight(), 36.0f * FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f));
+					const ImVec2 PortraitAt = ImGui::GetCursorScreenPos();
+					HudIcons::Draw(ImGui::GetWindowDrawList(), Portrait, ImVec2(PortraitAt.x + Side * 0.5f, PortraitAt.y + Side * 0.5f), Side, !bOpen);
+					ImGui::Dummy(ImVec2(Side, Side));
+					ImGui::SameLine(0.0f, Gap * 0.5f);
+				}
 				ImGui::BeginDisabled(!bOpen);
 				NgButton(bOpen ? Label : FString::Printf(TEXT("%s  (locked)"), *Label), bOpen);
 				ImGui::EndDisabled();

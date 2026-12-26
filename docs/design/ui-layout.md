@@ -192,6 +192,10 @@ painted `build_<defname>` icon (sheets bld00-bld19; a building without one falls
 `crop_<name>` icon in the growing zone's crop picker (`Plant_Rice` is `crop_rice`; else the picture of its harvest), and
 the roof area and blueprint area tools theirs (`order_roof_area`, `order_no_roof_area`, `order_clear_roof_area`,
 `order_blueprint_area`).
+Since 2026-12-26 (4x4 sheets `fur1` to `gun`, 16 icons a picture) every talent has its own `talent_<defname>` and every ability its own
+`ability_<defname>` icon (the `icon` field of the def), every lineage a portrait `race_<defname>` (left of its button on the companions screen),
+every faction that trades or raids at least `faction_<defname>_1`, and the furniture, ship, oil, pipe, pole, pool, fishing and street
+buildings a `build_<defname>` icon. Weapons, armour with a model, turrets and explosive traps keep the picture of their own model.
 
 Each faction also shows its last three goodwill changes with why and the day ("Lately: -19 a caravan called (day 3)"),
 from the sim's goodwill log (`comms-console.md`). Build tiles fill their rows evenly (27 tiles: 9, 9, 9, not 13, 13, 1).
