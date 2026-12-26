@@ -96,7 +96,9 @@ public:
                               std::vector<std::string>& errors);
 
     size_t size() const { return defs_.size(); }
-    const Def& get(DefId id) const { return defs_[id.value]; }
+    // An id that names no def (DefId{}, "none") gives an empty def, never memory outside the list: the road tool asked for
+    // the pavement of a track, which has none, and crashed the game (sneed 2026-12-25).
+    const Def& get(DefId id) const { return id.value < defs_.size() ? defs_[id.value] : missing(); }
     // Null when the kind or name is unknown (abstract defs are unknown too).
     const Def* find(const std::string& kind, const std::string& defName) const;
     DefId idOf(const std::string& kind, const std::string& defName) const;
@@ -119,6 +121,8 @@ private:
     std::unique_ptr<Lookup> lookup_;
     uint64_t contentHash_ = 0;
     std::string dataRoot_;
+
+    static const Def& missing();
 };
 
 }  // namespace colony

@@ -4453,6 +4453,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
+    squads_->dropGone();
     health_->settlePending();  // a game saved now would walk its first step with these
     refreshTerrainDress();
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
