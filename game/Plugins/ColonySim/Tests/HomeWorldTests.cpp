@@ -8,6 +8,7 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Procgen.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
@@ -71,22 +72,14 @@ TEST_CASE("Home world: whatever the seed, the same planet, start tile and towns"
     const WorldTile& t = a.tile(home);
     CHECK(a.biomeName(t) == "TropicalRainforest");
     CHECK_FALSE(t.water);
-    // One tile in from the shore: no sea beside it, but sea beside a tile that is.
-    bool seaBeside = false;
-    bool seaNext = false;
-    for (int dir = 0; dir < 8; ++dir) {
-        const int n = a.neighbour(home, dir);
-        if (n < 0) {
-            continue;
-        }
-        seaBeside = seaBeside || a.tile(n).water;
-        for (int d = 0; d < 8; ++d) {
-            const int m = a.neighbour(n, d);
-            seaNext = seaNext || (m >= 0 && a.tile(m).water);
-        }
+    // On the shore (sneed 2026-12-26): the sea over both sides to the north, land on the other four, and its river runs out to sea.
+    for (int side = 0; side < 6; ++side) {
+        CAPTURE(side);
+        CHECK(a.tile(a.hexNeighbour(home, side)).water == (side >= 4));
     }
-    CHECK_FALSE(seaBeside);
-    CHECK(seaNext);
+    CHECK(t.river != RiverSize::None);
+    CHECK(a.tile(a.neighbour(home, t.riverFlowsTo)).water);
+    CHECK(t.elevation < 40);
     // The big range to the south, a tile or more behind.
     int high = 0;
     for (int dy = 2; dy <= 4; ++dy) {
@@ -234,6 +227,53 @@ TEST_CASE("Home map: open, dry, level ground to build on, room for the ship and 
     }
 }
 
+TEST_CASE("Home map: a beach and the sea along the north, a short walk from the landing") {
+    for (const int size : {500, 1000}) {
+        CAPTURE(size);
+        const Sim& sim = homeSim(size);
+        const Map& map = sim.map();
+        CHECK(map.coast().on);
+        CHECK(sim.site()->waterEdges[0]);
+        const int cells = size * size;
+        int sea = 0;
+        int sand = 0;
+        int stone = 0;
+        int southSea = 0;
+        for (int i = 0; i < cells; ++i) {
+            const CellPos c = map.cellAt(i);
+            const MapCoast::Here h = map.coast().at(static_cast<float>(c.x), static_cast<float>(c.y));
+            const bool wet = map.terrain(c) == Terrain::Water || map.terrain(c) == Terrain::ShallowWater;
+            sea += wet && h.s > 0.0f ? 1 : 0;
+            southSea += h.s > 0.0f && c.y > size * 2 / 5 ? 1 : 0;
+            sand += map.terrain(c) == Terrain::Sand && h.s < 0.0f && h.s > -h.beachW ? 1 : 0;
+            stone += map.terrain(c) == Terrain::RoughStone && h.s < 0.0f && h.s > -h.beachW ? 1 : 0;
+        }
+        MESSAGE("sea ", 100 * sea / cells, " %, beach sand ", sand, " cells, rocky shore ", stone);
+        CHECK(sea * 100 > cells * 12);
+        CHECK(sea * 100 < cells * 30);
+        CHECK(southSea == 0);
+        CHECK(sand > 8 * size);  // a beach over most of the width
+        CHECK(stone > 0);
+        // On foot from the landing to the water's edge, and on to the wreck, the lair's hole and the oil.
+        const MapPlan* plan = map.plan();
+        const PlanArea* glade = plan != nullptr ? plan->area("beach glade") : nullptr;
+        CHECK(glade != nullptr);
+        if (glade == nullptr) {
+            return;
+        }
+        const CellPos landing{size / 2, size / 2, 0};
+        CellPos beach{static_cast<int>(glade->x), static_cast<int>(glade->y), 0};
+        while (beach.y > 0 && map.terrain(beach) != Terrain::Sand) {
+            --beach.y;
+        }
+        CHECK(beach.y > 0);
+        CHECK(landing.y - beach.y < size * 3 / 10);
+        CHECK(const_cast<Map&>(map).regions().canReach(landing, beach));
+        const PlanArea* oil = plan->area("oil");
+        CHECK(const_cast<Map&>(map).regions().canReach(landing, CellPos{static_cast<int>(oil->x), static_cast<int>(oil->y), 0}));
+    }
+}
+
 TEST_CASE("Home map: the ship the colony came on lies on the spot the plan keeps for it, and she can be walked to") {
     for (const int size : {1000, 500}) {
         CAPTURE(size);
@@ -307,12 +347,16 @@ TEST_CASE("Home map: the range to the south and the sea to the north can be seen
     CHECK(steepest > 0.14);  // about 8 degrees and more over the horizon
     bool sea = false;
     double northTop = 0.0;
+    int dry = 0;
     for (double d = 500.0; d < 12000.0; d += 100.0) {
-        const OuterLandPoint p = land.at(500.0, -d);
+        const OuterLandPoint p = land.at(400.0, -d);
         sea = sea || (p.hasWater() && d > 2500.0);
+        dry += p.hasWater() ? 0 : 1;
+        CHECK((!p.hasWater() || std::fabs(p.waterLevel - sim.map().waterTable()) < 0.01f));  // one sea, no step in it
         northTop = std::max(northTop, static_cast<double>(p.ground - land.plainHeight()));
     }
     CHECK(sea);
+    CHECK(dry <= 5);  // open water from the beach to the horizon but for an islet or two
     CHECK(northTop < 120.0);
 }
 

@@ -19,7 +19,7 @@ namespace {
 
 constexpr float kHighwayReach = 42.0f;     // metres from the middle its banks may go
 constexpr int kHighwayMinMap = 256;        // as the other roads
-constexpr float kHighwayPointM = 36.0f;    // the road is handed on as a point every so many metres: Roads draws the curve through them
+constexpr float kHighwayPointM = 18.0f;    // the road is handed on as a point every so many metres: Roads draws the curve through them
 
 bool highwayWater(const Map& map, CellPos c) {
     const Terrain t = map.terrain(c);

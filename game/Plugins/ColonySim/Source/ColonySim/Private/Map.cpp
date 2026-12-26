@@ -266,8 +266,24 @@ Map::Map(const MapSettings& settings)
     }
     solids_->resize(width_, height_);
     if (!settings.flat && settings.land == nullptr && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
-        coast_ = mapCoastFor(settings.terrainRules->coastShape, settings.coastDeg, settings.coastShare, settings.terrainRules->coastKeepMiddleM,
-                             width_, height_, seed_, settings.coastReefs, settings.terrainRules->coastCoolShelfShare);
+        MapCoast shape = settings.terrainRules->coastShape;
+        float deg = settings.coastDeg;
+        const MapPlan::Shore* drawn = plan_ != nullptr && plan_->shore.on && deg == deg ? &plan_->shore : nullptr;
+        if (drawn != nullptr) {
+            shape.bayM = drawn->bayM;
+            shape.baySpanM = drawn->baySpanM;
+            shape.coveM = drawn->coveM;
+            shape.coveSpanM = drawn->coveSpanM;
+            shape.beachMinM = drawn->beachMinM;
+            shape.beachMaxM = drawn->beachMaxM;
+            shape.rockyShare = drawn->rockyShare;
+            deg = drawn->deg;
+        }
+        coast_ = mapCoastFor(shape, deg, settings.coastShare, settings.terrainRules->coastKeepMiddleM, width_, height_, seed_, settings.coastReefs,
+                             settings.terrainRules->coastCoolShelfShare);
+        if (drawn != nullptr) {
+            coast_.shoreAt = drawn->away;
+        }
     }
     if (!settings.flat && settings.land != nullptr) {
         cutFromLand(*settings.land, settings.landX, settings.landY);
