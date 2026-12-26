@@ -1,11 +1,13 @@
 """Tests for tools/prline/backlog.py: the line works on one PR until it is merged, and only exit 0 is the fast lane."""
 
+import importlib.util
 import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from contextlib import redirect_stdout
@@ -313,6 +315,47 @@ class PrLineTest(unittest.TestCase):
         ran, end, _ = self.finishWith(["a", "b"], {}, badArt=True, moved=True)
         self.assertEqual((ran, end), ([], ("fail", "no smoke failed")))  # its fix was pushed: on to the new test
 
+    STEP = dict(name="late", run=[], after=["other"], makes=["made.txt"])
+
+    def test_a_failed_art_step_is_tried_again_after_a_fix_outside_its_inputs(self):
+        """730, 12-26: only the order of the steps changed. update.py skips such a step and ends with 0."""
+        spec = importlib.util.spec_from_file_location("upd730", Path(backlog.__file__).resolve().parents[1] / "update.py")
+        update = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(update)
+        copy = self.home / "copy"
+        f = copy / "game" / "Saved" / "ArtSteps" / "stamps.json"
+        f.parent.mkdir(parents=True)
+        f.write_text(json.dumps({"late": dict(failed="same"), "other": dict(done="x")}))
+
+        def decision():
+            return update.plan([self.STEP], json.loads(f.read_text()), {"late": "same"}, root=copy)[0][1]
+        self.assertEqual(decision(), "failed")  # passed over
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(backlog.tryFailedStepsAgain(copy), ["late"])
+            self.assertEqual(backlog.tryFailedStepsAgain(copy), [])
+            self.assertEqual(backlog.tryFailedStepsAgain(self.home / "none"), [])
+        self.assertEqual((decision(), json.loads(f.read_text())["other"]), ("run", dict(done="x")))
+
+    def test_a_failed_art_step_is_told_while_the_others_run(self):
+        """And once only, with the steps' own exit code."""
+        log_file, said = self.home / "art.log", []
+
+        def steps(root, args, logf):
+            Path(logf).write_text("[update] + a: x (first run here)\n[update]   a FAILED, log: a-1.log\n")
+            for _ in range(200):
+                if said:
+                    break
+                time.sleep(0.02)
+            said.append("end")
+            return 1
+        for k, v in dict(runUpd=steps, ART_LOOK_S=0.01).items():
+            self.addCleanup(setattr, backlog, k, getattr(backlog, k))
+            setattr(backlog, k, v)
+        self.assertEqual(backlog.runArt(self.home, log_file, lambda: said.append("told")), (1, True))
+        self.assertEqual(said, ["told", "end"])
+        backlog.runUpd = lambda root, args, logf: Path(logf).write_text("[update]   a done in 3 s\n") and 0
+        self.assertEqual(backlog.runArt(self.home, log_file, lambda: said.append("told")), (0, False))
+
     def test_what_a_change_touches(self):
         game = self.home / "copy" / "game" / "Source" / "Rim3D"
         game.mkdir(parents=True)
@@ -399,6 +442,39 @@ class PrLineTest(unittest.TestCase):
         self.assertFalse(self.keep(warm, "", old))
         self.assertFalse(self.keep(warm, old, put("z.txt", "elsewhere\n", "main")))  # old commit isn't in it
         self.assertFalse(self.keep(warm, old, put("tools/art_steps.json", '{"steps": []}')))
+
+    def test_a_step_that_now_comes_after_another_is_made_again(self):
+        """730, 12-26: the ships' step moved before the two that read its models; in the kept copy all three counted as done."""
+        def steps(*rows):
+            return json.dumps(dict(steps=[dict(name=n, after=a, makes=[n]) for n, a in rows]))
+        put, warm, old = self.repoPair(steps(("base", []), ("solids", ["base"]), ("other", ["base", "ships"]), ("ships", [])))
+        f = warm.w / "game" / "Saved" / "ArtSteps" / "stamps.json"
+        f.parent.mkdir(parents=True)
+        (warm.w / ".git" / "info" / "exclude").write_text("game/Saved/\n")  # as the repo's .gitignore does
+        done = {n: dict(done="x") for n in ("base", "solids", "other", "ships")}
+        f.write_text(json.dumps(done))
+        same = put("b.txt", "2\n")
+        self.assertTrue(self.keep(warm, old, same))
+        self.assertEqual(json.loads(f.read_text()), done)
+        moved = put("tools/art_steps.json", steps(("ships", []), ("base", []), ("solids", ["base", "ships"]), ("other", ["base", "ships"])))
+        self.assertTrue(self.keep(warm, same, moved))
+        self.assertEqual(sorted(json.loads(f.read_text())), ["base", "ships"])  # "other" named it before, but it came too late
+
+    def test_a_fix_that_solved_a_clash_with_main_keeps_its_copy(self):
+        """730, 12-26: main and the tested commit had changed the same file, the new commit had main merged in and the clash solved."""
+        put, warm, _ = self.repoPair()
+        old = put("a.txt", "pr\n")
+        for a in (["fetch", "-q", "origin", "pr"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "-q", "--no-edit", old]):
+            subprocess.run(["git", *a], cwd=str(warm.w), check=True, capture_output=True)
+        put("a.txt", "main\n", "main")
+        up = self.home / "up"
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", "checkout", "-q", "pr"], cwd=str(up), check=True)
+        self.assertNotEqual(subprocess.run([*git, "merge", "-q", "main"], cwd=str(up), capture_output=True).returncode, 0)  # the clash
+        (up / "a.txt").write_text("both\n")
+        subprocess.run([*git, "commit", "-qam", "solved"], cwd=str(up), check=True)
+        self.assertTrue(self.keep(warm, old, put("d.txt", "the fix\n")))
+        self.assertEqual(((warm.w / "a.txt").read_text(), (warm.w / "d.txt").exists()), ("both\n", True))
 
     def test_a_new_copy_when_main_conflicts(self):
         put, warm, old = self.repoPair()
