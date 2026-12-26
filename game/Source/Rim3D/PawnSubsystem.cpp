@@ -40,6 +40,7 @@
 #include "ColonySim/Genes.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/OutfitLook.h"
 #include "ColonySim/Snapshot.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimPawns, Log, All);
@@ -422,6 +423,10 @@ uint64 USimPawnSubsystem::ApparelKey(const colony::Snapshot& Snapshot, const col
 	Mix(View.apparelCount);
 	Mix(View.swimwear ? 2u : View.hideGear ? 1u : 0u);
 	Mix(View.eggBare ? 1u : 0u);
+	for (size_t Slot = 0; Slot < View.look.looks.size(); ++Slot)
+	{
+		Mix((static_cast<uint64>(View.look.looks[Slot].value) << 8) | View.look.colours[Slot]);
+	}
 	for (uint32 I = 0; I < View.apparelCount; ++I)
 	{
 		if (const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, I))
@@ -481,16 +486,25 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 		bool bKeep = false;
 	};
 	TArray<FPawnCoverInfo> Cover;
+	// What its outfit has them drawn as (docs/design/casual-clothes.md "Looks"): the same pieces, unless a look is chosen.
+	std::vector<colony::DefId> WornDefs;
 	for (uint32 I = 0; I < View.apparelCount; ++I)
 	{
-		const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, I);
+		const colony::ApparelView* WornPiece = PawnApparelAt(Snapshot, View, I);
+		WornDefs.push_back(WornPiece ? WornPiece->def : colony::DefId{});
+	}
+	const colony::Def* LookRules = View.look.any() ? Defs->find("Rules", "LookRules") : nullptr;
+	for (const colony::DrawnGarment& Drawn : colony::drawnGarments(*Defs, WornDefs, View.look))
+	{
+		const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, Drawn.piece);
 		if (!Piece || !Piece->def.valid() || Piece->def.value >= Defs->size())
 		{
 			continue;
 		}
 		const colony::Def& Def = Defs->get(Piece->def);
 		FSimWornPiece Worn;
-		Worn.Item = static_cast<uint32>(entt::to_integral(Piece->item));
+		const colony::Def* Look = Drawn.look.valid() && Drawn.look.value < Defs->size() ? &Defs->get(Drawn.look) : nullptr;
+		Worn.Item = static_cast<uint32>(entt::to_integral(Piece->item)) ^ (Drawn.second ? 0x80000000u : 0u);  // one worn piece, two garments
 		Worn.Def = Piece->def.value;
 		Worn.Stuff = Piece->stuff.value;
 		Worn.Wear = PawnWearOf(FMath::Min(Piece->durability, Piece->hitPointShare));
@@ -512,6 +526,12 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			bUnderShell = bUnderShell || Def.textAt("apparel.layers", L) != "Shell";
 			Worn.bHeadwear = Worn.bHeadwear || Def.textAt("apparel.layers", L) == "Overhead";
 		}
+		if (Look)
+		{
+			const std::string Covers = Look->text("covers");
+			bOverTorso = Covers != "Lower";
+			bOverLegs = Covers == "Both" || Covers == "Lower";
+		}
 		Worn.bCoversCrotch = bOverLegs && bUnderShell;
 		if (View.eggBare && bOverLegs && !bOverTorso)
 		{
@@ -522,6 +542,10 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			for (size_t G = 0; G < Def.count("apparel.bodyPartGroups"); ++G)
 			{
 				Info.Groups.Add(UTF8_TO_TCHAR(Def.textAt("apparel.bodyPartGroups", G).c_str()));
+			}
+			if (Look && bOverTorso && bOverLegs)
+			{
+				Info.Groups.Add(TEXT("Legs"));  // a dress drawn on a shirt: armour hides it only if it covers the legs too
 			}
 			Info.Rank = LayerRank;
 			Info.bArmour = Def.text("gear.kind") == "Armour";
@@ -544,13 +568,19 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 				Worn.Tint = VisualMesh::ReadColor(Stuff, "visual.color", FLinearColor::White);
 			}
 		}
-		Worn.Tear = PawnTearOf(Def, Piece->stuff.valid() && Piece->stuff.value < Defs->size() ? &Defs->get(Piece->stuff) : nullptr);
+		Worn.Tear = PawnTearOf(Look ? *Look : Def, Piece->stuff.valid() && Piece->stuff.value < Defs->size() ? &Defs->get(Piece->stuff) : nullptr);
 		if (Def.count("visual.wornColor") >= 3)
 		{
 			Worn.bFixedColour = true;
 			Worn.FixedColour = FLinearColor(FColor(FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 0, 1.0), 0.0, 1.0) * 255.0),
 				FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 1, 1.0), 0.0, 1.0) * 255.0),
 				FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 2, 1.0), 0.0, 1.0) * 255.0)));
+		}
+		if (Drawn.colour > 0 && LookRules && Drawn.colour <= LookRules->count("colours"))
+		{
+			const std::string Dye = "colours." + std::to_string(Drawn.colour - 1) + ".color";
+			Worn.bFixedColour = true;
+			Worn.FixedColour = VisualMesh::ReadColor(*LookRules, Dye.c_str(), FLinearColor::White);
 		}
 		// MakeHuman bodies: the cuts this piece can be drawn as ("visual.cuts": ["Garment", "Top+Trousers", ...]).
 		const size_t CutCount = Def.count("visual.cuts");
@@ -560,6 +590,19 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			if (!Cut.empty())
 			{
 				Worn.Cuts.Add(UTF8_TO_TCHAR(Cut.c_str()));
+			}
+		}
+		if (Look)
+		{
+			Worn.RealCuts = MoveTemp(Worn.Cuts);
+			Worn.Cuts.Reset();
+			for (size_t C = 0; C < Look->count("visual.cuts"); ++C)
+			{
+				Worn.Cuts.Add(UTF8_TO_TCHAR(Look->textAt("visual.cuts", C).c_str()));
+			}
+			if (Drawn.second)
+			{
+				Worn.RealCuts.Reset();  // the other half brings the whole piece back
 			}
 		}
 		for (size_t M = 0; M < Def.count("visual.suit.meshes"); ++M)
@@ -607,6 +650,15 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			{
 				Worn.Meshes.Add(MoveTemp(Mesh));
 			}
+		}
+		if (Drawn.second)
+		{
+			// The legwear half of a one-piece: only a garment, the rest is on the first half already.
+			Worn.SuitMeshes.Reset();
+			Worn.SuitHides.Reset();
+			Worn.HeadProp.Reset();
+			Worn.BackProp.Reset();
+			Worn.Meshes.Reset();
 		}
 		Out.Pieces.Add(MoveTemp(Worn));
 	}

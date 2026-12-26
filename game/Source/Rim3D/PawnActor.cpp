@@ -2419,6 +2419,13 @@ namespace
 		}
 		if (Fits.IsEmpty())
 		{
+			if (!Piece.RealCuts.IsEmpty())
+			{
+				FSimWornPiece Real = Piece;  // the look isn't made for this body: what is really worn
+				Real.Cuts = MoveTemp(Real.RealCuts);
+				Real.RealCuts.Reset();
+				return PawnGarmentCut(Pawns, Base, Real);
+			}
 			return FString();
 		}
 		// For pictures: -CreatorCut=Bowler,PatrolCap picks a cut with one of those garments wherever a piece has one.

@@ -1842,6 +1842,14 @@ void saveCommandTail(Ar& ar, Type& c) {
 }
 
 template <typename Ar>
+void saveOutfitLook(Ar& ar, OutfitLook& look) {
+    for (LookPick& pick : look.picks) {
+        ar.text("look", pick.look);
+        ar.value("colour", pick.colour);
+    }
+}
+
+template <typename Ar>
 void saveTradeLine(Ar& ar, TradeLine& l) {
     ar.text("thing", l.thing);
     ar.value("count", l.count);
@@ -1853,7 +1861,8 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand
                                             std::is_same_v<Type, TradePersonCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
                                             std::is_same_v<Type, InventoryCommand> ||
-                                            std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
+                                            std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, SetOutfitLookCommand> ||
+                                            std::is_same_v<Type, HideGearCommand> ||
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
                                             std::is_same_v<Type, SetWorkSquareCommand> ||
@@ -1931,6 +1940,10 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.text("action", c.action);
         ar.value("item", c.item);
         ar.value("count", c.count);
+    } else if constexpr (std::is_same_v<Type, SetOutfitLookCommand>) {
+        ar.value("outfit", c.outfit);
+        ar.value("female", c.female);
+        saveOutfitLook(ar, c.look);
     } else if constexpr (std::is_same_v<Type, SetOutfitFightGearCommand>) {
         ar.value("outfit", c.outfit);
         ar.value("armourInBag", c.armourInBag);
@@ -2828,6 +2841,10 @@ void saveOutfitPolicy(Ar& ar, OutfitPolicy& o) {
     if (ar.sectionVersion() >= 5) {  // upgrades for quality and material (sneed 2026-12-07)
         ar.value("upgradeQuality", o.upgradeQuality);
         ar.value("upgradeMaterial", o.upgradeMaterial);
+    }
+    if (ar.sectionVersion() >= 7) {  // looks (sneed 2026-12-26)
+        saveOutfitLook(ar, o.women);
+        saveOutfitLook(ar, o.men);
     }
     ar.require(o.id != 0 && o.hitPointsMin >= 0.0f && o.hitPointsMax <= 1.0f && o.hitPointsMin <= o.hitPointsMax &&
                    o.qualityMin <= o.qualityMax,
@@ -5578,7 +5595,7 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("apparel", 6, [&] {
+    ar.section("apparel", 7, [&] {
         saveParts(ar, "apparel", e, &SaveEntity::apparel, [&](SaveApparel& a) { saveApparelPart(ar, a); });
         ar.value("nextOutfitId", d.nextOutfitId);
         ar.list("outfits", d.outfits, [&](OutfitPolicy& o) { saveOutfitPolicy(ar, o); });

@@ -1,0 +1,13 @@
+[
+  {"defName": "Fem1", "label": "Fem 1", "source": "ours", "sex": "Female", "upper": {"look": "Look_CropTee", "colour": 1}, "lower": {"look": "Look_DenimSkirt", "colour": 7}},
+  {"defName": "Fem2", "label": "Fem 2", "source": "ours", "sex": "Female", "upper": {"look": "Look_SunDress", "colour": 0}},
+  {"defName": "Fem3", "label": "Fem 3", "source": "ours", "sex": "Female", "upper": {"look": "Look_SportsBra", "colour": 4}, "lower": {"look": "Look_Leggings", "colour": 4}},
+  {"defName": "Fem4", "label": "Fem 4", "source": "ours", "sex": "Female", "upper": {"look": "Look_Camisole", "colour": 15}, "lower": {"look": "Look_PleatedSkirt", "colour": 5}},
+  {"defName": "Fem5", "label": "Fem 5", "source": "ours", "sex": "Female", "upper": {"look": "Look_WrapDress", "colour": 9}},
+  {"defName": "Fem6", "label": "Fem 6", "source": "ours", "sex": "Female", "upper": {"look": "Look_KnitDress", "colour": 0}},
+  {"defName": "Fem7", "label": "Fem 7", "source": "ours", "sex": "Female", "upper": {"look": "Look_Tank", "colour": 11}, "lower": {"look": "Look_DenimShorts", "colour": 7}},
+  {"defName": "Masc1", "label": "Masc 1", "source": "ours", "sex": "Male", "upper": {"look": "Look_MuscleTee", "colour": 3}, "lower": {"look": "Look_Chinos", "colour": 2}},
+  {"defName": "Masc2", "label": "Masc 2", "source": "ours", "sex": "Male", "upper": {"look": "Look_Henley", "colour": 2}, "lower": {"look": "Look_Jeans", "colour": 7}},
+  {"defName": "Masc3", "label": "Masc 3", "source": "ours", "sex": "Male", "upper": {"look": "Look_Tee", "colour": 6}, "lower": {"look": "Look_CargoTrousers", "colour": 11}},
+  {"defName": "Masc4", "label": "Masc 4", "source": "ours", "sex": "Male", "upper": {"look": "Look_Polo", "colour": 1}, "lower": {"look": "Look_Chinos", "colour": 6}}
+]

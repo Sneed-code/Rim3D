@@ -16,6 +16,7 @@
 #include "ColonySim/Designations.h"
 #include "ColonySim/Doors.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/OutfitLook.h"
 #include "ColonySim/Wires.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/JobType.h"
@@ -721,6 +722,7 @@ struct ThingView {
     // `stuff` and a `quality` too (C14).
     uint32_t outfit = 0;
     bool markedForStrip = false;
+    OutfitLookView look;       // how its outfit has its clothes drawn (OutfitLook.h)
     bool hideGear = false;     // the look-only switch: don't draw its clothes and armour (docs/design/armour.md)
     int dressingSteps = 0;     // steps left putting a piece of armour on from its bag in a fight, 0 for none
     bool shieldUp = false;     // holding its shield up (docs/design/shields.md); `facingX/Y` is where it points

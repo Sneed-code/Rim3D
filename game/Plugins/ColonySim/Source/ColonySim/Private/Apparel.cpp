@@ -519,6 +519,12 @@ ApparelSystem::ApparelSystem(Things& things, CombatSystem& combat, HealthSystem&
         outfit.clothesInBag = def.flag("clothesInBag", false);
         outfit.upgradeQuality = def.flag("upgradeQuality", true);
         outfit.upgradeMaterial = def.flag("upgradeMaterial", true);
+        if (const Def* set = defs.find("LookSets", def.text("looks.women"))) {
+            outfit.women = lookOfSet(*set);
+        }
+        if (const Def* set = defs.find("LookSets", def.text("looks.men"))) {
+            outfit.men = lookOfSet(*set);
+        }
         outfits_.push_back(std::move(outfit));
     }
     if (outfits_.empty()) {
@@ -752,6 +758,32 @@ bool ApparelSystem::setUpgrades(uint32_t outfitId, bool quality, bool material, 
     }
     error = "there is no such outfit";
     return false;
+}
+
+bool ApparelSystem::setLook(uint32_t outfitId, bool female, const OutfitLook& look, std::string& error) {
+    for (OutfitPolicy& o : outfits_) {
+        if (o.id == outfitId) {
+            if (!lookValid(defs_, look, female, error)) {
+                return false;
+            }
+            (female ? o.women : o.men) = look;
+            return true;
+        }
+    }
+    error = "there is no such outfit";
+    return false;
+}
+
+OutfitLookView ApparelSystem::lookOf(Entity pawn) const {
+    if (!ownSide(pawn)) {
+        return {};
+    }
+    const OutfitPolicy* policy = outfit(outfitOf(pawn));
+    if (policy == nullptr) {
+        return {};
+    }
+    const OutfitLook& look = isFemale(pawn) ? policy->women : policy->men;
+    return look.any() ? lookView(defs_, look) : OutfitLookView{};
 }
 
 bool ApparelSystem::bagged(Entity pawn, DefId def) const {
@@ -1029,6 +1061,16 @@ bool ApparelSystem::wearableBy(Entity pawn, Entity item, std::string* why) const
             *why = "nothing goes on a back with wings";
         }
         return false;
+    }
+    // Some clothes are cut for women or for men only (sneed 2026-12-02: "feminine clothes on women only and vice versa").
+    if (const Thing* cloth = reg.try_get<Thing>(item)) {
+        const std::string cut = defs_.get(cloth->def).text("apparel.gender");
+        if (!cut.empty() && (cut == "Female") != isFemale(pawn)) {
+            if (why != nullptr) {
+                *why = cut == "Female" ? "that is cut for women" : "that is cut for men";
+            }
+            return false;
+        }
     }
     const ApparelOwner* owner = reg.try_get<ApparelOwner>(item);
     if (owner == nullptr || owner->pawn == pawn || !reg.valid(owner->pawn) || ownSide(owner->pawn) ||
@@ -1623,6 +1665,14 @@ void ApparelSystem::hashState(StateHasher& h) const {
         if (!o.upgradeQuality || !o.upgradeMaterial) {
             h.add(o.upgradeQuality);
             h.add(o.upgradeMaterial);
+        }
+        if (o.women.any() || o.men.any()) {
+            for (const OutfitLook* look : {&o.women, &o.men}) {
+                for (const LookPick& pick : look->picks) {
+                    h.add(pick.look.data(), pick.look.size());
+                    h.add(static_cast<int>(pick.colour));
+                }
+            }
         }
     }
 }

@@ -25,6 +25,8 @@ const char* bridgeLateCommandName() {
         return "Inventory";
     } else if constexpr (std::is_same_v<Type, SetOutfitFightGearCommand>) {
         return "SetOutfitFightGear";
+    } else if constexpr (std::is_same_v<Type, SetOutfitLookCommand>) {
+        return "SetOutfitLook";
     } else if constexpr (std::is_same_v<Type, HideGearCommand>) {
         return "HideGear";
     } else if constexpr (std::is_same_v<Type, GearChoiceCommand>) {

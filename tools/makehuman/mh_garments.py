@@ -47,7 +47,7 @@ def garments_for(base, spec):
             # Made on the body by a rule of ours (the harpies' scraps: tools/harpy/scraps.py) instead of fitted to it.
             sheets = {k: os.path.join(REPO, v) for k, v in g.get("sheets", {}).items()}
             if all(os.path.isfile(f) for f in sheets.values()):
-                out.append({"name": g["name"], "rule": os.path.join(REPO, g["rule"]), "sheets": sheets})
+                out.append({"name": g["name"], "rule": os.path.join(REPO, g["rule"]), "sheets": sheets, **{k: g[k] for k in ("cover", "rough") if k in g}})
             else:
                 print("garments: no sheets for", g["name"], sheets)
     return out

@@ -341,6 +341,127 @@
       "bases": ["CreatorMale"],
       "author": "CRASHLANDED (made by rule)",
       "license": "ours"
+    },
+    {
+      "name": "SportsBra",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/SportsBra_BaseColor.jpg", "normal": "assets/raw/clothes/SportsBra_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "rough": 0.62,
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "CropTee",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/CropTee_BaseColor.jpg", "normal": "assets/raw/clothes/CropTee_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "Camisole",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/Camisole_BaseColor.jpg", "normal": "assets/raw/clothes/Camisole_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "rough": 0.42,
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "SkirtDenim",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/SkirtDenim_BaseColor.jpg", "normal": "assets/raw/clothes/SkirtDenim_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "SkirtPleated",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/SkirtPleated_BaseColor.jpg", "normal": "assets/raw/clothes/SkirtPleated_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "ShortsDenim",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/ShortsDenim_BaseColor.jpg", "normal": "assets/raw/clothes/ShortsDenim_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "Leggings",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/Leggings_BaseColor.jpg", "normal": "assets/raw/clothes/Leggings_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "rough": 0.62,
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "SunDress",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/SunDress_BaseColor.jpg", "normal": "assets/raw/clothes/SunDress_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "WrapDress",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/WrapDress_BaseColor.jpg", "normal": "assets/raw/clothes/WrapDress_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "rough": 0.7,
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "KnitDress",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/KnitDress_BaseColor.jpg", "normal": "assets/raw/clothes/KnitDress_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "ShortsChino",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/ShortsChino_BaseColor.jpg", "normal": "assets/raw/clothes/ShortsChino_Normal.png"},
+      "bases": ["CreatorMale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "MuscleTee",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/MuscleTee_BaseColor.jpg", "normal": "assets/raw/clothes/MuscleTee_Normal.png"},
+      "bases": ["CreatorMale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "Henley",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/Henley_BaseColor.jpg", "normal": "assets/raw/clothes/Henley_Normal.png"},
+      "bases": ["CreatorMale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
     }
   ]
 }
