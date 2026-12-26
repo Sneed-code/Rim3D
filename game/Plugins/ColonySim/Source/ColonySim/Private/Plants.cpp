@@ -477,9 +477,10 @@ void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
         if (kind_[i] == 0) {
             continue;
         }
-        // No light under an upper floor: whatever was there dies.
-        if (underUpperFloor(CellPos{static_cast<int>(i % static_cast<size_t>(map_.width())),
-                                    static_cast<int>(i / static_cast<size_t>(map_.width())), 0})) {
+        // No light under an upper floor: whatever was there dies. Nor does anything grow up through a floor indoors.
+        const CellPos cell{static_cast<int>(i % static_cast<size_t>(map_.width())), static_cast<int>(i / static_cast<size_t>(map_.width())), 0};
+        if (underUpperFloor(cell) ||
+            (floored_ && map_.roof(cell) != Roof::None && map_.buildingAt(cell) == kNoEntity && floored_(i))) {
             set(i, 0, 0, 0);
             continue;
         }

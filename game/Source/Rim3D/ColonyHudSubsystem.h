@@ -19,6 +19,8 @@ class ATitleStage;
 
 class AActor;
 class USceneCaptureComponent2D;
+class UStaticMeshComponent;
+class ASimPawnActor;
 class USimSubsystem;
 class UTexture;
 class UTextureRenderTarget2D;
@@ -244,6 +246,15 @@ public:
 	UTexture* GetMugshot(colony::Entity Pawn) const;
 	/** The same picture in black and white, for a colonist who died (made once, from the last colour picture). */
 	UTexture* GetMugshotGrey(colony::Entity Pawn);
+	/** Takes every colonist's picture again; the old ones stay up meanwhile (console Hud.RetakeMugshots; smoke test `hud`). */
+	void RetakeMugshots();
+	/** Writes every mugshot as <Dir>/<name>.png (console Hud.SaveMugshots; smoke test `hud`). Returns how many. */
+	int32 SaveMugshots(const FString& Dir);
+	/** A picture is being taken now, or one is still due. */
+	bool IsMugshotBusy() const { return MugshotJobKey != 0 || bMugshotsDue; }
+	int32 GetMugshotCount() const;
+	/** What is not alike in the pictures (none yet, a head not measured, another backdrop or light); empty when all are. */
+	FString CheckMugshots() const;
 
 	// ---- Work groups (the Work tab) -----------------------------------------------------------
 	/** Puts a colonist in a work group (SetWorkGroupCommand); an empty name takes it out. */
@@ -280,13 +291,16 @@ private:
 		TObjectPtr<UTextureRenderTarget2D> Target;
 		/** Black and white, once dead (GetMugshotGrey). */
 		TObjectPtr<UTexture2D> Grey;
+		/** The look and clothes it was taken of (MugSignature). */
 		uint64 Signature = 0;
-		double MadeAt = 0.0;
-		/** Taken standing still and upright with the body built and settled: a stand-in shot (taken early, walking,
-		 *  bent over a job) is taken again once they are (sneed 2026-11-27: Moss's and Chip's were off). */
-		bool bSettled = false;
-		/** Real time the pawn was first seen (its body and hair need a moment to build and settle). */
-		double FirstSeen = 0.0;
+		/** The look it should have now, and since when (real time): a new picture waits until the look holds still. */
+		uint64 Wanted = 0;
+		double WantedSince = 0.0;
+		/** Real time before which a picture that came out blank is not tried again. */
+		double RetryAt = 0.0;
+		int32 Failures = 0;
+		/** Framed by the head as drawn (always, but in a cooked build). */
+		bool bMeasured = false;
 	};
 
 	USimSubsystem* GetBridge() const;
@@ -396,7 +410,13 @@ private:
 	void PlaceTabWindow(float Scale, float Width, float MaxHeightShare = 0.7f) const;
 
 	void UpdateHoverCell(USimSubsystem& Bridge);
+	/** The mugshots (ColonyHudMugshots.cpp): picks who needs a picture; builds, poses and photographs the double. */
 	void UpdateMugshots(USimSubsystem& Bridge);
+	void TickMugshotJob(USimSubsystem& Bridge);
+	bool EnsureMugshotStudio();
+	void EndMugshotJob();
+	/** Ends any picture under way and forgets every picture (a new game, or leaving). */
+	void ResetMugshots();
 	void LoadPrefs();
 	void SavePrefs() const;
 
@@ -533,6 +553,23 @@ private:
 	TObjectPtr<AActor> MugshotActor;
 	UPROPERTY()
 	TObjectPtr<USceneCaptureComponent2D> MugshotCapture;
+	/** The sheet behind the head. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> MugshotBackdrop;
+	/** The photo double: a copy of the colonist, never the living pawn, so no job, walk, sleep, wound or time of day gets
+	 *  into a picture. */
+	UPROPERTY()
+	TObjectPtr<ASimPawnActor> MugshotDouble;
+	/** Each picture is taken here first, and into the colonist's own only once it is not blank. */
+	UPROPERTY()
+	TObjectPtr<UTextureRenderTarget2D> MugshotScratch;
+	uint32 MugshotJobKey = 0;
+	double MugshotJobStarted = 0.0;
+	double MugshotJobReadyAt = 0.0;
+	int32 MugshotJobFrames = 0;
+	int32 MugshotJobTries = 0;
+	bool bMugshotPosed = false;
+	bool bMugshotsDue = false;
 	double NextMugshotCheck = 0.0;
 
 	FHudStats Stats;

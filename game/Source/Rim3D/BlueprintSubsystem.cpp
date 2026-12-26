@@ -2,17 +2,21 @@
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "HudIcons.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "Components/LineBatchComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 
 #include <imgui.h>
 
@@ -23,6 +27,7 @@
 #include "ColonySim/Snapshot.h"
 
 #include <string>
+#include <vector>
 
 DEFINE_LOG_CATEGORY_STATIC(LogBlueprints, Log, All);
 
@@ -30,6 +35,7 @@ namespace
 {
 	constexpr int32 BpMaxShown = 25;
 	constexpr double BpMessageSeconds = 5.0;
+	constexpr double BpGhostSeconds = 0.25;  // a standing ghost looks again this often whether each part still fits
 
 	FString BpUtf8(const std::string& Text) { return FString(UTF8_TO_TCHAR(Text.c_str())); }
 
@@ -48,6 +54,38 @@ namespace
 		const colony::ResearchProject* Project = Sim.research().find(Blueprint.research);
 		const std::string Label = Project && Project->def.valid() ? Sim.defs().get(Project->def).text("label") : Blueprint.research;
 		return BpUtf8(Label.empty() ? Blueprint.research : Label);
+	}
+
+	/** `Name` word by word on at most two lines of `Room` pixels; only what still doesn't fit is cut, with dots. */
+	FString BpTwoLines(const FString& Name, float Room)
+	{
+		const auto Fits = [Room](const FString& Text) { return ImGui::CalcTextSize(TCHAR_TO_UTF8(*Text)).x <= Room; };
+		TArray<FString> Words;
+		Name.ParseIntoArray(Words, TEXT(" "));
+		TArray<FString> Lines;
+		for (const FString& Word : Words)
+		{
+			if (Lines.Num() > 0 && (Lines.Num() == 2 || Fits(Lines.Last() + TEXT(" ") + Word)))
+			{
+				Lines.Last() += TEXT(" ") + Word;
+			}
+			else
+			{
+				Lines.Add(Word);
+			}
+		}
+		for (FString& Line : Lines)
+		{
+			if (!Fits(Line))
+			{
+				while (Line.Len() > 1 && !Fits(Line + TEXT("...")))
+				{
+					Line.LeftChopInline(1);
+				}
+				Line += TEXT("...");
+			}
+		}
+		return FString::Join(Lines, TEXT("\n"));
 	}
 }
 
@@ -244,6 +282,7 @@ bool UBlueprintSubsystem::StartPaste(int32 Index)
 	PasteIndex = Index;
 	PasteTurns = 0;
 	PasteShape = Library[Index].Blueprint;
+	GhostCornerUntil = 0.0;
 	if (const USimSubsystem* Bridge = GetBridge(); Bridge && Bridge->GetSim())
 	{
 		FillMissingStuff(*Bridge, PasteShape);
@@ -264,11 +303,19 @@ void UBlueprintSubsystem::TurnPaste()
 	}
 	PasteTurns = (PasteTurns + 1) % 4;
 	PasteShape = colony::turnBlueprint(PasteShape, 1);
+	GhostCornerUntil = 0.0;
 }
 
 colony::CellPos UBlueprintSubsystem::PasteCorner(colony::CellPos Cell) const
 {
-	return colony::CellPos{Cell.x - (PasteShape.sizeX - 1) / 2, Cell.y - (PasteShape.sizeY - 1) / 2, Cell.level};
+	const colony::CellPos Corner{Cell.x - (PasteShape.sizeX - 1) / 2, Cell.y - (PasteShape.sizeY - 1) / 2, Cell.level};
+	const USimSubsystem* Bridge = GetBridge();
+	// Only the pre-made ones: a saved row of walls may well go right beside the first.
+	if (!Bridge || !Bridge->GetSim() || !Library.IsValidIndex(PasteIndex) || !Library[PasteIndex].bPreset)
+	{
+		return Corner;
+	}
+	return colony::blueprintSnap(*Bridge->GetSim(), PasteShape, Corner);
 }
 
 void UBlueprintSubsystem::FillMissingStuff(const USimSubsystem& Bridge, colony::SavedBlueprint& Blueprint) const
@@ -322,7 +369,13 @@ int32 UBlueprintSubsystem::PasteAt(colony::CellPos Cell)
 	const colony::DefDatabase& Defs = Bridge->GetSim()->defs();
 	int32 Sent = 0;
 	int32 Blocked = 0;
-	for (const colony::PlaceBlueprintCommand& Command : colony::blueprintCommands(PasteShape, PasteCorner(Cell)))
+	// What stands (or is planned) already is left out: placing a damaged building's blueprint over it plans only what is gone.
+	const colony::CellPos Corner = PasteCorner(Cell);
+	colony::SavedBlueprint Missing = PasteShape;
+	const colony::Sim& Sim = *Bridge->GetSim();
+	std::erase_if(Missing.parts, [&Sim, Corner](const colony::BlueprintPart& Part) { return colony::blueprintPartStands(Sim, Part, Corner); });
+	const int32 Standing = static_cast<int32>(PasteShape.parts.size() - Missing.parts.size());
+	for (const colony::PlaceBlueprintCommand& Command : colony::blueprintCommands(Missing, Corner))
 	{
 		// Windows go on walls this paste plans too, so they are sent whatever the ground says now; the rest only where
 		// they can go, so a paste half over rock plans the half that fits without a pile of refusals.
@@ -346,7 +399,13 @@ int32 UBlueprintSubsystem::PasteAt(colony::CellPos Cell)
 	{
 		Bridge->StepOnce();
 	}
-	Say(Blocked > 0 ? FString::Printf(TEXT("Planned %d (%d could not go there)"), Sent, Blocked) : FString::Printf(TEXT("Planned %d"), Sent));
+	if (Missing.parts.empty())
+	{
+		Say(TEXT("Nothing is missing here: every piece stands or is planned"));
+		return 0;
+	}
+	const FString Stood = Standing > 0 ? FString::Printf(TEXT(" missing pieces, %d stand already"), Standing) : FString();
+	Say(Blocked > 0 ? FString::Printf(TEXT("Planned %d%s (%d could not go there)"), Sent, *Stood, Blocked) : FString::Printf(TEXT("Planned %d%s"), Sent, *Stood));
 	return Sent;
 }
 
@@ -372,6 +431,14 @@ bool UBlueprintSubsystem::DeleteSaved(int32 Index)
 
 void UBlueprintSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("blueprint");
+	ON_SCOPE_EXIT
+	{
+		if (GhostFrame != GFrameCounter)
+		{
+			ClearGhost();  // put down, or its tab closed
+		}
+	};
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	UWorld* World = GetWorld();
@@ -423,32 +490,109 @@ void UBlueprintSubsystem::Tick(float DeltaTime)
 
 void UBlueprintSubsystem::DrawGhost(USimSubsystem& Bridge)
 {
+	RIM_FRAME_PART("blueprint ghost");
+	const UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+	FGhostKey Key;
+	Key.bArea = bSetting && !Pending.parts.empty();
+	Key.bPaste = IsPasting() && Orders->HasHoverCell();
+	if (!Key.bArea && !Key.bPaste)
+	{
+		return;
+	}
+	Key.Index = PasteIndex;
+	Key.Turns = PasteTurns;
+	Key.Parts = static_cast<int32>(Key.bArea ? Pending.parts.size() : PasteShape.parts.size());
+	Key.Origin = Bridge.GetWorldOrigin();
+	if (Key.bArea)
+	{
+		Key.Area = FIntVector4(PendingArea.minX, PendingArea.minY, PendingArea.sizeX, PendingArea.sizeY);
+	}
+	if (Key.bPaste)
+	{
+		// Looking for one of its kind to lock onto takes thousands of looks at the map: only when it moves, or twice a second.
+		const colony::CellPos Hover = Orders->GetHoverCell();
+		if (!(Hover == GhostCell) || FPlatformTime::Seconds() > GhostCornerUntil)
+		{
+			GhostCell = Hover;
+			GhostCorner = PasteCorner(Hover);
+			GhostCornerUntil = FPlatformTime::Seconds() + 0.5;
+		}
+		Key.Corner = FIntVector(GhostCorner.x, GhostCorner.y, GhostCorner.level);
+	}
+	GhostFrame = GFrameCounter;
+	// A premade building has over a thousand parts: asking the sim about each and drawing its outline every frame cost
+	// several ms (sneed 2026-12-25). The lines stand until the ghost moves; the sim is asked again a few times a second.
+	const double Now = FPlatformTime::Seconds();
+	if (bGhostUp && Key == GhostKey && Now < GhostUntil)
+	{
+		return;
+	}
+	if (!GhostLines)
+	{
+		GhostLines = NewObject<ULineBatchComponent>(this, NAME_None, RF_Transient);
+		GhostLines->bCalculateAccurateBounds = false;
+		GhostLines->RegisterComponentWithWorld(GetWorld());
+	}
+	GhostLines->Flush();
+	GhostKey = Key;
+	GhostUntil = Now + BpGhostSeconds;
+	bGhostUp = true;
+	++GhostBuilds;
+	BuildGhost(Bridge);
+}
+
+void UBlueprintSubsystem::ClearGhost()
+{
+	if (bGhostUp && GhostLines)
+	{
+		GhostLines->Flush();
+	}
+	bGhostUp = false;
+}
+
+void UBlueprintSubsystem::Deinitialize()
+{
+	if (GhostLines)
+	{
+		GhostLines->DestroyComponent();
+		GhostLines = nullptr;
+	}
+	bGhostUp = false;
+	Super::Deinitialize();
+}
+
+void UBlueprintSubsystem::BuildGhost(USimSubsystem& Bridge)
+{
 	const UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 	const colony::Sim& Sim = *Bridge.GetSim();
 	if (bSetting && !Pending.parts.empty())
 	{
 		// The kept area, and each thing in it lit up.
-		Orders->DrawCellRect(PendingArea, FColor(90, 170, 255), 3.0f);
+		Orders->AddCellRect(*GhostLines, PendingArea, FColor(90, 170, 255), 3.0f);
 		for (const colony::BlueprintPart& Part : Pending.parts)
 		{
 			const colony::CellRect Rect{Pending.capturedX + Part.x, Pending.capturedY + Part.y, Part.sizeX, Part.sizeY, PendingArea.level};
 			// Inside the area's own outline (on the same edge the two flickered: sneed 2026-12-08), things inside floors.
-			Orders->DrawCellRect(Rect, Part.floor ? FColor(70, 140, 220) : FColor(140, 200, 255), Part.floor ? 1.5f : 3.0f, Part.floor ? 6.0f : 12.0f);
+			Orders->AddCellRect(*GhostLines, Rect, Part.floor ? FColor(70, 140, 220) : FColor(140, 200, 255), Part.floor ? 1.5f : 3.0f, Part.floor ? 6.0f : 12.0f);
 		}
 	}
 	if (!IsPasting() || !Orders->HasHoverCell())
 	{
 		return;
 	}
-	const colony::CellPos Corner = PasteCorner(Orders->GetHoverCell());
+	const colony::CellPos Corner = GhostCorner;
 	const colony::Construction& Construction = Sim.construction();
 	const colony::DefDatabase& Defs = Sim.defs();
-	Orders->DrawCellRect(colony::CellRect{Corner.x, Corner.y, PasteShape.sizeX, PasteShape.sizeY, Corner.level}, FColor(90, 170, 255), 2.0f);
+	Orders->AddCellRect(*GhostLines, colony::CellRect{Corner.x, Corner.y, PasteShape.sizeX, PasteShape.sizeY, Corner.level}, FColor(90, 170, 255), 2.0f);
 	for (const colony::BlueprintPart& Part : PasteShape.parts)
 	{
 		if (Part.level > 0)
 		{
 			continue;  // upstairs: on floors not built yet; the box shows where the whole thing goes
+		}
+		if (colony::blueprintPartStands(Sim, Part, Corner))
+		{
+			continue;  // there already: only what is missing is marked
 		}
 		const colony::CellPos At{Corner.x + Part.x, Corner.y + Part.y, Corner.level};
 		const colony::DefId Floor = Part.floor ? Defs.idOf("Terrain", Part.def) : colony::DefId();
@@ -462,7 +606,7 @@ void UBlueprintSubsystem::DrawGhost(USimSubsystem& Bridge)
 				: Thing.valid() && Construction.whyNotBlueprint(Thing, Stuff, At, Part.rot).empty();
 		}
 		const FColor Color = bTool ? FColor(150, 210, 255) : bOk ? (Part.floor ? FColor(60, 190, 110) : FColor(60, 230, 90)) : FColor(240, 60, 50);
-		Orders->DrawCellRect(colony::CellRect{At.x, At.y, Part.sizeX, Part.sizeY, At.level}, Color, Part.floor ? 1.5f : 3.5f, Part.floor ? 6.0f : 12.0f);
+		Orders->AddCellRect(*GhostLines, colony::CellRect{At.x, At.y, Part.sizeX, Part.sizeY, At.level}, Color, Part.floor ? 1.5f : 3.5f, Part.floor ? 6.0f : 12.0f);
 	}
 }
 
@@ -527,6 +671,7 @@ void UBlueprintSubsystem::DrawPanel()
 		}
 		ImGui::Separator();
 		const float TileWidth = 150.0f * Scale;
+		const float TileHeight = 2.0f * ImGui::GetTextLineHeight() + 2.0f * ImGui::GetStyle().FramePadding.y;  // room for a name on two lines
 		if (PresetCount > 0)
 		{
 			// The ones that come with the game (sneed 2026-12-13: "the blueprints UI will have pre-made structures").
@@ -537,7 +682,7 @@ void UBlueprintSubsystem::DrawPanel()
 				{
 					ImGui::SameLine();
 				}
-				DrawLibraryButton(Index, TileWidth, ButtonHeight, Scale);
+				DrawLibraryButton(Index, TileWidth, TileHeight, Scale);
 			}
 			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Saved"));
 		}
@@ -555,7 +700,7 @@ void UBlueprintSubsystem::DrawPanel()
 				ImGui::SameLine();
 			}
 			const int32 CountBefore = Library.Num();
-			DrawLibraryButton(PresetCount + Shown0, TileWidth, ButtonHeight, Scale);
+			DrawLibraryButton(PresetCount + Shown0, TileWidth, TileHeight, Scale);
 			if (Library.Num() != CountBefore)
 			{
 				break;  // one was deleted
@@ -577,19 +722,25 @@ void UBlueprintSubsystem::DrawLibraryButton(int32 Index, float TileWidth, float 
 {
 	const FSavedBlueprintFile& Entry = Library[Index];
 	const bool bLocked = !BpLockedBy(GetBridge(), Entry.Blueprint).IsEmpty();
-	FString Label = bLocked ? Entry.Name + TEXT(" (locked)") : Entry.Name;
-	while (Label.Len() > 1 && ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x > TileWidth - 12.0f * Scale)
-	{
-		Label.LeftChopInline(1);
-	}
+	const FString Label = BpTwoLines(Entry.Name, TileWidth - 12.0f * Scale);
 	const bool bArmed = DeleteArmed == Index && FPlatformTime::Seconds() < DeleteArmedUntil;
 	if (bArmed)
 	{
 		ImGui::PushStyleColor(ImGuiCol_Button, ColonyHud::EmberDark());
 	}
+	if (bLocked)
+	{
+		// Greyed out like a locked tile of the Build menu; the tip says which research it needs.
+		ImGui::PushStyleColor(ImGuiCol_Text, ColonyHud::TextFaint());
+		ImGui::PushStyleColor(ImGuiCol_Button, ColonyHud::Locked());
+	}
 	if (ColonyHud::Button(FString::Printf(TEXT("%s##Bp%d"), *Label, Index), PasteIndex == Index, ImVec2(TileWidth, ButtonHeight)))
 	{
 		StartPaste(Index);
+	}
+	if (bLocked)
+	{
+		ImGui::PopStyleColor(2);
 	}
 	if (bArmed)
 	{
@@ -609,7 +760,7 @@ void UBlueprintSubsystem::DrawLibraryButton(int32 Index, float TileWidth, float 
 	}
 	if (Entry.bPreset)
 	{
-		ColonyHud::Tip(FString::Printf(TEXT("%s: %s. Click to place it; builders put up the upper floors once the walls below stand"), *Entry.Name, *Size));
+		ColonyHud::Tip(FString::Printf(TEXT("%s: %s. Click to place it; builders put up the upper floors once the walls below stand. Place it over a damaged one to bring back its lost pieces"), *Entry.Name, *Size));
 		return;
 	}
 	if (ImGui::IsItemClicked(ImGuiMouseButton_Right))

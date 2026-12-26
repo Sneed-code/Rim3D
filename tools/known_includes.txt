@@ -53,6 +53,7 @@ Components/LocalFogVolumeComponent.h
 Components/MeshComponent.h
 Components/PointLightComponent.h
 Components/PoseableMeshComponent.h
+Components/LineBatchComponent.h
 Components/PostProcessComponent.h
 Components/PrimitiveComponent.h
 Components/RectLightComponent.h

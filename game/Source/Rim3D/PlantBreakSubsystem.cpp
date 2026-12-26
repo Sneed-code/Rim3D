@@ -13,6 +13,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 
@@ -217,6 +218,7 @@ void UPlantBreakSubsystem::OnSimEvent(const colony::Event& Event)
 
 void UPlantBreakSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("plant break");
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim())
 	{

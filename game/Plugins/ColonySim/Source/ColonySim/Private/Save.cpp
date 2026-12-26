@@ -532,6 +532,7 @@ struct SaveEntity {
     std::optional<SocialFight> socialFight; // section "social" (C20)
     std::optional<Lovin> lovin;             // section "social" 2 (docs/design/lovin.md)
     std::optional<KissDate> kissDate;       // section "social" 4
+    std::optional<bool> forcedWear;         // section "forcedWear": worn on the player's "Wear" order
     std::optional<SaveTalking> talking;     // section "social" 3 (AN1)
     std::optional<Staggered> staggered;     // section "combat" 3 (AN1)
     std::optional<Poise> poise;             // section "combat" 4 (body-health.md part C)
@@ -3205,7 +3206,10 @@ void saveDoorPart(Ar& ar, Door& d) {
     ar.value("progress", d.progress);
     ar.value("hold", d.hold);
     ar.value("open", d.open);
-
+    if (ar.sectionVersion() >= 2) {  // told to stay open or shut (sneed 2026-12-25)
+        ar.value("order", d.order);
+        ar.require(static_cast<int>(d.order) <= static_cast<int>(DoorOrder::StayShut), "the save file has a bad door order");
+    }
 }
 
 template <typename Ar>
@@ -4937,7 +4941,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("punted", 1, [&] {  // crawlers a blast threw, lying still a moment
         saveParts(ar, "punted", e, &SaveEntity::punted, [&](BlastPunted& p) { savePuntedPart(ar, p); });
     });
-    ar.section("doors", 1, [&] {
+    ar.section("doors", 2, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
     });
     ar.section("fighters", 10, [&] {
@@ -6709,6 +6713,9 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.list("razed", d.razedTiles, [&](int& t) { ar.value(nullptr, t); });
     });
     ar.section("allies", 1, [&] { saveAllies(ar, d.allies); });  // those who came to help (docs/design/allies.md)
+    ar.section("forcedWear", 1, [&] {  // worn on the player's "Wear" order (docs/design/apparel.md)
+        saveParts(ar, "forced", e, &SaveEntity::forcedWear, [&](bool& on) { ar.value("on", on); });
+    });
     ar.section("biocode", 1, [&] {  // owner-locked weapons (biocode.md)
         saveParts(ar, "biocode", e, &SaveEntity::biocode, [&](Biocode& lock) { ar.value("owner", lock.owner); });
     });
@@ -7445,6 +7452,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Lovin* lovin = reg.try_get<Lovin>(e)) {
         out.lovin = *lovin;
+    }
+    if (reg.all_of<ForcedWear>(e)) {
+        out.forcedWear = true;
     }
     if (const KissDate* kiss = reg.try_get<KissDate>(e)) {
         out.kissDate = *kiss;
@@ -8296,6 +8306,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.lovin) {
         reg.emplace<Lovin>(entity, *e.lovin);
+    }
+    if (e.forcedWear) {
+        reg.emplace<ForcedWear>(entity);
     }
     if (e.kissDate) {
         reg.emplace<KissDate>(entity, *e.kissDate);
@@ -9432,6 +9445,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     for (const auto [entity, door, footprint] : reg.view<const Door, const Footprint>().each()) {
         if (door.open) {
             setDoorSight(sim.map_, footprint, true);
+        } else if (door.order == DoorOrder::StayShut && door.progress == 0) {
+            setDoorPassage(sim.map_, entity, footprint, Passage::Blocked);
         }
     }
     sim.map_.restoreDried(d.driedCells);

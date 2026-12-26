@@ -1,5 +1,6 @@
 #include "PanelsSubsystem.h"
 
+#include "FrameCost.h"
 #include "GameClock.h"
 
 #include "Engine/World.h"
@@ -775,6 +776,7 @@ bool UPanelsSubsystem::SetThermostat(colony::Entity Building, float Celsius, boo
 
 void UPanelsSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("panels");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim())

@@ -32,6 +32,10 @@ class CheckLessons(unittest.TestCase):
                                               "auto B = Async(EAsyncExecution::Thread, X);\nauto C = RimWork::Run(X);\n")
         self.assertEqual(self.codes(), [("A.cpp", 2, "shared-pool")])
 
+    def test_merge_marker(self):
+        self.write("game/Source/Rim3D/A.cpp", '#include "A.h"\n||||||| 15d585912\n#include "B.h"\n// ======= a line of our own\n')
+        self.assertEqual(self.codes(), [("A.cpp", 2, "merge-marker")])
+
     def test_const_sim(self):
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tcolony::Sim& S = *Bridge.GetSim();\n\tconst colony::Sim& T = *Bridge.GetSim();\n"
                                               "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")
@@ -127,6 +131,16 @@ class CheckLessons(unittest.TestCase):
         self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
         self.write("game/Source/Rim3D/Wolf.cpp", body % ("Since", "Since"))
         self.assertNotIn("step-edge", [c for _p, _l, c in self.codes()])
+
+    def test_slow_physics(self):
+        head = "[/Script/Engine.PhysicsSettings]\nbSubstepping=True\nMaxSubstepDeltaTime=0.016667\nMaxSubsteps=16\n"
+        self.write("game/Source/Rim3D/PhysicsClock.h", "constexpr float MaxFrameSeconds = 0.1f;\n")
+        self.write("game/Config/DefaultEngine.ini", head + "\n[Other]\nMaxPhysicsDeltaTime=0.1\n")
+        self.assertEqual(self.codes(), [("PhysicsClock.h", 1, "slow-physics")])
+        self.write("game/Config/DefaultEngine.ini", head + "MaxPhysicsDeltaTime=0.100000\n\n[Other]\n")
+        self.assertEqual(self.codes(), [])
+        self.write("game/Config/DefaultEngine.ini", head.replace("=16", "=4") + "MaxPhysicsDeltaTime=0.1\n")
+        self.assertEqual(self.codes(), [("PhysicsClock.h", 1, "slow-physics")])
 
     def test_the_game_is_clean(self):
         self.assertEqual(check_lessons.Lessons().run(), [])

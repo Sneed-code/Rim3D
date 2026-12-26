@@ -15,6 +15,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 
@@ -539,6 +540,7 @@ UNiagaraComponent* ULiveFireSubsystem::StartSim(UNiagaraSystem* System, const FV
 
 void ULiveFireSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("live fire");
 	Super::Tick(DeltaTime);
 	ClaimsLastFrame = ClaimsThisFrame;
 	ClaimsThisFrame = 0;

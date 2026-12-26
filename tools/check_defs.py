@@ -568,6 +568,65 @@ def check_solid_shapes(defs_by_kind):
     return problems
 
 
+# The Build menu has six rows of two buttons: Orders, Zone and ten categories (sneed 2026-12-25).
+MENU_CATEGORIES = 10
+# A Things file with at least this many pieces, most of them used by one blueprint, is a pre-made building's kit.
+KIT_PIECES = 10
+
+
+def inherited(kind_defs, name, field):
+    """The field of a def, or of the nearest parent that has it."""
+    seen = set()
+    while name in kind_defs and name not in seen:
+        seen.add(name)
+        entry = kind_defs[name][1]
+        if field in entry:
+            return entry[field]
+        name = entry.get("parent")
+    return None
+
+
+def check_build_menu(defs_by_kind, blueprints):
+    """Pieces of pre-made buildings are only in Blueprints, never in the Build menu (docs/design/build-menu.md).
+
+    A category that isn't in ConstructionRules architectCategories hides its pieces from the menu, so such a piece must
+    be in a blueprint (else nobody can build it), and a kit's file may not mix pieces of the menu with the blueprint's."""
+    problems = []
+    rules = next(((path, entry) for path, entry in defs_by_kind.get("Rules", {}).values() if "architectCategories" in entry), None)
+    if rules is None:
+        return problems
+    path, entry = rules
+    menu = entry["architectCategories"]
+    if len(menu) > MENU_CATEGORIES:
+        problems.append(f"{path}: {len(menu)} architectCategories, but the Build menu has room for {MENU_CATEGORIES} "
+                        "(put the new things in a category there is)")
+    used_in = {}
+    for file in sorted(blueprints.glob("*.json")):
+        for part in json.loads(file.read_text(encoding="utf-8")).get("parts", []):
+            used_in.setdefault(part["def"], set()).add(file.name)
+    for kind in ("Things", "Terrain"):
+        kind_defs = defs_by_kind.get(kind, {})
+        by_file = {}
+        for name, (file, piece) in kind_defs.items():
+            category = inherited(kind_defs, name, "designationCategory")
+            if category and piece.get("abstract") is not True:
+                by_file.setdefault(file, []).append((name, category))
+        for file, pieces in by_file.items():
+            for name, category in pieces:
+                if category not in menu and name not in used_in:
+                    problems.append(f"{file}: {kind} '{name}' can't be built: its category '{category}' isn't on the Build menu "
+                                    "and no blueprint in data/blueprints uses it")
+            for blueprint in sorted({b for name, _ in pieces for b in used_in.get(name, ())}):
+                share = sum(blueprint in used_in.get(name, ()) for name, _ in pieces)
+                if len(pieces) < KIT_PIECES or share * 2 <= len(pieces):
+                    continue
+                for name, category in pieces:
+                    if category in menu:
+                        problems.append(f"{file}: {kind} '{name}' is in the kit of {blueprint} but on the Build menu under "
+                                        f"'{category}': give it the kit's own category, which is not in architectCategories")
+    return problems
+
+
 def main() -> int:
     problems = []
     defs_by_kind = {}
@@ -629,6 +688,9 @@ def main() -> int:
 
     if CHECK_REFERENCES and "Solids" in defs_by_kind:
         problems.extend(check_solid_shapes(defs_by_kind))
+
+    if CHECK_REFERENCES and "Rules" in defs_by_kind:
+        problems.extend(check_build_menu(defs_by_kind, ROOT.parent / "blueprints"))
 
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)

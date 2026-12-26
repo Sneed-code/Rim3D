@@ -341,6 +341,7 @@ void UOrdersSubsystem::DrawZoneOutline(const USimSubsystem& Bridge) const
 
 void UOrdersSubsystem::DrawAllZoneOutlines(const USimSubsystem& Bridge) const
 {
+	RIM_FRAME_PART("zone outlines");
 	// Every stockpile and growing zone, unselected ones nearly see-through: a thin, dim line on the edge of each (sneed
 	// 2026-12-04, "only a mild outline"). Drawn in the world, so walls and crops hide it; the selected zone's bright one
 	// comes on top (DrawZoneOutline).

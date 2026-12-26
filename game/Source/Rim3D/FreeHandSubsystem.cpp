@@ -16,6 +16,7 @@
 #include "ColonyHudStyle.h"
 #include "BuildingSubsystem.h"
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "HandsOnSubsystem.h"
 #include "HoldDraw.h"
 #include "InventoryPanelSubsystem.h"
@@ -215,6 +216,7 @@ FVector UFreeHandSubsystem::GetHandBone() const
 
 void UFreeHandSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("free hand");
 	UWorld* World = GetWorld();
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 	const UProtagonistSubsystem* Prot = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;

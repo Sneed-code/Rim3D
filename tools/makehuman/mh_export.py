@@ -399,6 +399,11 @@ try:
         # The character's left: one-sided morphs (mh_creator "side") keep their change on one side of the middle line.
         thigh = rig.data.bones.get("thigh_l")
         left_sign = 1.0 if thigh is None or thigh.head_local.x >= 0 else -1.0
+        if cfg.get("face_targets") and cfg.get("parts", {}).get("Teeth"):
+            import mh_mouth
+            stem_teeth = os.path.splitext(os.path.basename(cfg["parts"]["Teeth"]))[0].lower()
+            teeth = next(o for o in export if o != rig and stem_teeth in o.name.lower())
+            cfg["morphs"] = mh_mouth.carry_teeth(teeth, cfg["parts"]["Teeth"], cfg["morphs"], cfg["face_targets"], cfg["work"], log=log)
         add_morphs([o for o in export if o != rig], cfg["morphs"], left_sign=left_sign, log=log)
         if cfg.get("builds"):
             from mh_build_keys import joints_carry

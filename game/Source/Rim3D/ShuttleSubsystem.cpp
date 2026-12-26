@@ -21,6 +21,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+#include "FrameCost.h"
 #include "ShipDraw.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
@@ -1180,6 +1181,7 @@ void UShuttleSubsystem::DrawEffects(float GameDelta, float RealTime)
 
 void UShuttleSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("shuttle");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	if (!Source || !Sim || GShuttleEnable.GetValueOnGameThread() == 0)

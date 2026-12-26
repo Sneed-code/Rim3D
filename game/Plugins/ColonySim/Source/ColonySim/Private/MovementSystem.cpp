@@ -6,6 +6,7 @@
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -71,6 +72,19 @@ constexpr float kMoveCollisionWeight = 3.0f;
 constexpr float kMoveBigGivesWay = 0.3f;          // the share of an overlap of two big bodies taken away each step, by each...
 constexpr float kMoveBigGivesWaySpeed = 0.7f;     // ...at this share of its own pace at most
 constexpr float kMoveBigToPerson = 1.0f;          // metres: a person keeps at most this far from the middle of a big body
+constexpr float kMoveBigAims = 0.4f;              // how much of the way it wants counts in where a heavy body faces
+constexpr float kMoveBigRoom = 0.08f;             // of the lengths of two long bodies: the room kept between them
+constexpr float kMoveBigEases = 0.25f;            // the share of what is left to turn it turns in a step, so it doesn't twitch
+constexpr float kMoveLongTurn = 0.25f;            // radians a step a long body turns that is too light to be slow
+constexpr float kMoveBigLean = 0.35f;             // radians: the most a turning heavy body walks off the way it faces
+constexpr float kMoveBigStepsAside = 0.3f;        // the share of its pace at which it steps aside for room to turn
+constexpr float kMoveBigTurnFloor = 0.12f;        // the share of its pace a heavy body keeps while it turns round
+constexpr float kMoveBigChest = 0.8f;             // of its side: how far a big body likes to keep its middle from walls and trunks
+constexpr float kMoveBigWallPenalty = 0.5f;       // ...where it can: a narrow way still costs less than standing still
+constexpr float kMoveBigHorizon = 110.0f;         // steps ahead long bodies look for a meeting: they need time to turn aside
+constexpr float kMoveBigGivesUpNear = 1.0f;       // metres: a big one stuck with another this near gives its walk up
+constexpr float kMoveBigSight = 6.0f;             // metres beyond touching within which big bodies see each other
+constexpr float kMoveBigReachesOut = 1.3f;        // metres: a longer body can touch one out of the buckets round it
 constexpr float kMoveSpace = 0.35f;               // metres beyond touching that pawns like to keep
 constexpr float kMoveSpaceWeight = 2.0f;
 constexpr float kMoveRoomyReach = 0.8f;           // metres round a pawn that must be clear of walls to skip the wall tests
@@ -97,6 +111,11 @@ constexpr int kMoveShoreRadius = 24;             // metres a swimmer looks for t
 constexpr float kMoveFlowPerStep = 1.0f / static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kMoveCurrentFloor = 0.25f;        // against the current a wader keeps at least this share of its pace (ours)
 constexpr float kMoveCurrentLeast = 0.06f;        // nor does the current alone take it below this share of its pace on dry level ground (ours)
+constexpr float kMoveDoorHalfCell = 0.5f;         // a door's leaf stands this far inside its cells
+constexpr float kMoveDoorBodyMax = 6.0f;          // no body reaches further round its middle
+constexpr float kMoveDoorSlowReach = 1.5f;       // a slow motor's door is asked from this much further away at most
+constexpr float kMoveDoorCraftAheadS = 1.5f;      // seconds of driving a vehicle opens a motor door ahead
+constexpr uint16_t kMoveDoorLookAgain = 15;       // steps until a door with something in it looks again
 constexpr float kMoveDoorLookAhead = 8.0f;        // steps ahead the pawn the player walks asks a door to open
 constexpr float kMoveTrunkHorizon = 10.0f;        // steps ahead a meeting with a tree trunk is looked for
 constexpr float kMoveTrunkWeight = 0.6f;
@@ -159,17 +178,43 @@ struct MoveTrunk {
 
 struct MoveNeighbour {
     float dist2 = 0.0f;
+    int index = 0;     // among the agents
+    float gap = 0.0f;  // the room between the two bodies
+    float bare = 0.0f; // for long ones: the same without what they like to keep free
     Entity entity = kNoEntity;
     float reach = 0.0f;  // how near their middles come before they touch
     bool big = false;    // both are big bodies
+    bool wide = false;   // one of them is, and the other goes round the whole of it
     float px = 0.0f;  // where it is, relative to this pawn
     float py = 0.0f;
     float vx = 0.0f;
     float vy = 0.0f;
+    float nx = 0.0f;  // the way to it that keeps the two bodies apart (a unit vector): for round ones from middle to middle
+    float ny = 0.0f;
+    float fx = 1.0f;  // for long ones: the way the longer one faces, and how far apart the middles must be along it and across it
+    float fy = 0.0f;
+    float along = 0.0f;
+    float across = 0.0f;
 };
 
+// Room two long bodies like to keep over their ovals.
+float moveBigRoom(float aheadA, float aheadB) { return kMoveBigRoom * (aheadA + aheadB); }
+
 bool moveCloser(const MoveNeighbour& a, const MoveNeighbour& b) {
-    return a.dist2 < b.dist2 || (a.dist2 == b.dist2 && a.entity < b.entity);
+    return a.gap < b.gap || (a.gap == b.gap && a.entity < b.entity);
+}
+
+// Whether the straight way there crosses a fence or a gate.
+bool moveOverFence(const Map& map, float x0, float y0, float x1, float y1, int level) {
+    const float length = std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+    const int steps = 1 + static_cast<int>(length * 4.0f);
+    for (int i = 0; i <= steps; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(steps);
+        if (map.isFence(CellPos{static_cast<int>(std::floor(x0 + (x1 - x0) * t)), static_cast<int>(std::floor(y0 + (y1 - y0) * t)), level})) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Steps until two pawns of combined radius `reach` meet, one at `p` from the other and moving at
@@ -221,48 +266,288 @@ void MovementSystem::step(entt::registry& reg, Map& map) {
     updateDoors(reg, map);
 }
 
-// Each door opens while some pawn needs it, starts to close `closeDelaySteps` after the last one did and swings (or, a
-// powered autodoor, slides slowly) shut; needed again while closing, it opens again from where it is.
+// The rows of doors that are one door (Doors.h): doors of one def whose cells follow each other along x or along y,
+// whichever run is longer at each of them. Found again whenever a building came or went.
+std::vector<Entity> MovementSystem::doorRow(const entt::registry& reg, const Map& map, Entity door) const {
+    const auto next = [&](Entity from, int dx, int dy) {
+        const Footprint* f = reg.try_get<Footprint>(from);
+        if (f == nullptr) {
+            return kNoEntity;
+        }
+        const CellRect r = f->rect();
+        const CellPos c{dx > 0 ? r.minX + r.sizeX : r.minX + std::min(dx, 0), dy > 0 ? r.minY + r.sizeY : r.minY + std::min(dy, 0), r.level};
+        const Entity to = map.inBounds(c) ? map.buildingAt(c) : kNoEntity;
+        if (to == kNoEntity || to == from || !reg.valid(to) || !reg.all_of<Door, Thing, Footprint>(to) || reg.all_of<ConstructionSite>(to) ||
+             reg.get<Thing>(to).def != reg.get<Thing>(from).def) {
+            return kNoEntity;
+        }
+        // Squarely beside it, not a step to the side.
+        const CellRect o = reg.get<Footprint>(to).rect();
+        const bool square = dx != 0 ? o.minY == r.minY && o.sizeY == r.sizeY : o.minX == r.minX && o.sizeX == r.sizeX;
+        return square ? to : kNoEntity;
+    };
+    const auto run = [&](Entity at, bool alongX) {
+        std::vector<Entity> out;
+        for (Entity e = at; e != kNoEntity; e = next(e, alongX ? -1 : 0, alongX ? 0 : -1)) {
+            out.push_back(e);
+        }
+        std::reverse(out.begin(), out.end());
+        for (Entity e = next(at, alongX ? 1 : 0, alongX ? 0 : 1); e != kNoEntity; e = next(e, alongX ? 1 : 0, alongX ? 0 : 1)) {
+            out.push_back(e);
+        }
+        return out;
+    };
+    if (!reg.valid(door) || !reg.all_of<Door, Thing, Footprint>(door)) {
+        return {door};
+    }
+    std::vector<Entity> x = run(door, true);
+    const std::vector<Entity> y = run(door, false);
+    if (x.size() < y.size()) {
+        x = y;
+    }
+    return x;
+}
+
+void MovementSystem::findDoorRows(const entt::registry& reg, const Map& map) {
+    const size_t doors = reg.view<const Door>().size();
+    if (doorRowsFound_ && doorRowsAt_ == map.buildingChanges() && doorCount_ == doors) {
+        return;
+    }
+    doorRowsFound_ = true;
+    doorRowsAt_ = map.buildingChanges();
+    doorCount_ = doors;
+    doorRows_.clear();
+    doorRowAt_.clear();
+    std::vector<Entity> all;
+    all.reserve(doors);
+    for (const auto [e, door, f] : reg.view<const Door, const Footprint>().each()) {
+        // Standing in the map as a finished door, not a plan or one taken up.
+        const CellRect r = f.rect();
+        const CellPos c{r.minX, r.minY, r.level};
+        if (map.inBounds(c) && map.buildingAt(c) == e && !reg.all_of<ConstructionSite>(e)) {
+            all.push_back(e);
+        }
+    }
+    std::sort(all.begin(), all.end());
+    std::vector<Entity> taken;  // sorted: doors already in a row
+    for (const Entity e : all) {
+        if (std::binary_search(taken.begin(), taken.end(), e)) {
+            continue;
+        }
+        std::vector<Entity> row = doorRow(reg, map, e);
+        // Where rows cross (a corner of doors) the first one found keeps the door.
+        row.erase(std::remove_if(row.begin(), row.end(), [&](Entity d) { return std::binary_search(taken.begin(), taken.end(), d); }), row.end());
+        const uint32_t index = static_cast<uint32_t>(doorRows_.size());
+        for (const Entity d : row) {
+            taken.insert(std::lower_bound(taken.begin(), taken.end(), d), d);
+            doorRowAt_.emplace_back(d, index);
+        }
+        doorRows_.push_back(std::move(row));
+    }
+    std::sort(doorRowAt_.begin(), doorRowAt_.end());
+}
+
+void MovementSystem::doorRowOf(Entity door, Entity& first, int& count) const {
+    first = door;
+    count = 1;
+    const auto at = std::lower_bound(doorRowAt_.begin(), doorRowAt_.end(), std::pair<Entity, uint32_t>{door, 0});
+    if (at != doorRowAt_.end() && at->first == door) {
+        const std::vector<Entity>& row = doorRows_[at->second];
+        first = row.front();
+        count = static_cast<int>(row.size());
+    }
+}
+
+void MovementSystem::orderDoor(entt::registry& reg, const Map& map, Entity door, DoorOrder order) {
+    for (const Entity e : doorRow(reg, map, door)) {
+        if (Door* d = reg.try_get<Door>(e)) {
+            d->order = order;
+        }
+    }
+}
+
+// Nobody and nothing in the doorway: no body reaching into it (a rider's animal, a machine, a vehicle; the leaf comes down
+// in the middle of the cells, so a person beside it is clear), no one lying in it, no item.
+bool MovementSystem::doorClear(const entt::registry& reg, const std::vector<Entity>& row) const {
+    CellRect all = reg.get<Footprint>(row.front()).rect();
+    for (const Entity e : row) {
+        const CellRect r = reg.get<Footprint>(e).rect();
+        const int maxX = std::max(all.minX + all.sizeX, r.minX + r.sizeX);
+        const int maxY = std::max(all.minY + all.sizeY, r.minY + r.sizeY);
+        all.minX = std::min(all.minX, r.minX);
+        all.minY = std::min(all.minY, r.minY);
+        all.sizeX = maxX - all.minX;
+        all.sizeY = maxY - all.minY;
+    }
+    if (doorLitter_) {
+        for (int y = all.minY; y < all.minY + all.sizeY; ++y) {
+            for (int x = all.minX; x < all.minX + all.sizeX; ++x) {
+                if (doorLitter_(CellPos{x, y, all.level})) {
+                    return false;
+                }
+            }
+        }
+    }
+    const float x0 = static_cast<float>(all.minX);
+    const float y0 = static_cast<float>(all.minY);
+    const float x1 = static_cast<float>(all.minX + all.sizeX);
+    const float y1 = static_cast<float>(all.minY + all.sizeY);
+    const auto reaches = [&](float x, float y, float radius) {
+        const float dx = std::max({x0 - x, 0.0f, x - x1});
+        const float dy = std::max({y0 - y, 0.0f, y - y1});
+        const float r = std::max(0.0f, radius - kMoveDoorHalfCell);
+        return dx * dx + dy * dy <= r * r;
+    };
+    for (const DoorCraft& c : craftNow_) {
+        if (all.level == 0 && reaches(c.x, c.y, c.radius)) {
+            return false;
+        }
+    }
+    for (const auto [entity, pos, thing] : reg.view<const Position, const Thing>().each()) {
+        if (thing.category != ThingCategory::Pawn || pos.level != all.level || pos.x < x0 - kMoveDoorBodyMax || pos.x > x1 + kMoveDoorBodyMax ||
+            pos.y < y0 - kMoveDoorBodyMax || pos.y > y1 + kMoveDoorBodyMax) {
+            continue;
+        }
+        if (reaches(pos.x, pos.y, doorBody_ ? doorBody_(entity) : kPawnRadius)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Each door (a row of them is one door) opens while someone needs it, starts to shut a while after the last one did and
+// swings, rolls or slides shut; needed again, or with someone still under it, it opens again from where it is.
 void MovementSystem::updateDoors(entt::registry& reg, Map& map) {
+    findDoorRows(reg, map);
+    if (doorRows_.empty()) {
+        return;
+    }
+    craftNow_.clear();
+    if (doorCraft_) {
+        doorCraft_(craftNow_);
+        for (const DoorCraft& c : craftNow_) {
+            const float v = std::sqrt(c.vx * c.vx + c.vy * c.vy);
+            if (v < 0.05f) {
+                continue;
+            }
+            // Its nose at any door, further ahead at one that opens by itself (as far as it goes while that opens).
+            const float dx = c.vx / v;
+            const float dy = c.vy / v;
+            requestDoorsAlong(c.x, c.y, dx, dy, c.radius + 1.0f, 0, kNoEntity, map);
+            if (c.friendly) {
+                const float far = c.radius + std::max(doors_.autoOpenReach, v * kMoveDoorCraftAheadS);
+                for (float at = 0.0f; at <= far; at += 0.5f) {
+                    const CellPos cell{static_cast<int>(std::floor(c.x + dx * at)), static_cast<int>(std::floor(c.y + dy * at)), 0};
+                    if (map.inBounds(cell) && map.passage(cell) == Passage::Door && doorDrive_ && doorDrive_(map.buildingAt(cell)).motor) {
+                        requestDoor(map.buildingAt(cell));
+                    }
+                }
+            }
+        }
+    }
     std::sort(doorRequests_.begin(), doorRequests_.end());
     const int full = doors_.openSteps * Door::kUnits;
-    for (const auto [entity, door] : reg.view<Door>().each()) {
-        const bool wasOpen = door.open;
-        const int speed = std::max(1, doorSpeed_ ? doorSpeed_(entity) : 1);
-        if (std::binary_search(doorRequests_.begin(), doorRequests_.end(), entity)) {
-            if (door.open) {
-                door.hold = static_cast<uint16_t>(doors_.closeDelaySteps);
-            } else {
-                const int now = std::min(full, static_cast<int>(door.progress) + Door::kUnits * speed);
+    for (const std::vector<Entity>& row : doorRows_) {
+        // A row that was just joined together takes the most open of its doors, and an order any of them has.
+        Door door;
+        bool wanted = false;
+        for (const Entity e : row) {
+            const Door& d = reg.get<Door>(e);
+            door.progress = std::max(door.progress, d.open ? static_cast<uint16_t>(full) : d.progress);
+            door.hold = std::max(door.hold, d.hold);
+            door.open = door.open || d.open;
+            door.order = door.order == DoorOrder::Auto ? d.order : door.order;
+            wanted = wanted || std::binary_search(doorRequests_.begin(), doorRequests_.end(), e);
+        }
+        if (door.order == DoorOrder::StayShut) {
+            wanted = false;  // who stands in it holds it open below
+        } else if (door.order == DoorOrder::StayOpen) {
+            wanted = true;
+        }
+        const bool moving = wanted || door.open || door.progress > 0;
+        if (moving) {
+            const DoorDrive drive = doorDrive_ ? doorDrive_(row.front()) : DoorDrive{};
+            const uint16_t hold = static_cast<uint16_t>(std::clamp(drive.holdSteps > 0 ? drive.holdSteps : doors_.closeDelaySteps, 1, 60000));
+            const int units = std::max(1, static_cast<int>(std::lround(static_cast<float>(Door::kUnits) * drive.speed)));
+            const auto openOn = [&] {
+                const int now = std::min(full, static_cast<int>(door.progress) + units);
                 door.progress = static_cast<uint16_t>(now);
                 if (now >= full) {
                     door.open = true;
-                    door.hold = static_cast<uint16_t>(doors_.closeDelaySteps);
+                    door.hold = hold;
                 }
+            };
+            if (wanted) {
+                if (door.open) {
+                    door.hold = hold;
+                } else {
+                    openOn();
+                }
+            } else if (door.open) {
+                if (door.hold > 0) {
+                    --door.hold;
+                }
+                if (door.hold == 0) {
+                    if (doorClear(reg, row)) {
+                        door.open = false;  // shut to pawns at once; the leaf closes over the next steps
+                        door.progress = static_cast<uint16_t>(full);
+                    } else {
+                        door.hold = kMoveDoorLookAgain;
+                    }
+                }
+            } else if (doorClear(reg, row)) {
+                const int steps = drive.motor ? doors_.autoCloseSteps : doors_.closeSteps;
+                const int fall = std::max(1, (full + steps - 1) / std::max(1, steps));
+                door.progress = static_cast<uint16_t>(std::max(0, static_cast<int>(door.progress) - fall));
+            } else {
+                openOn();
             }
-        } else if (door.open) {
-            if (door.hold > 0) {
-                --door.hold;
-            }
-            if (door.hold == 0) {
-                door.open = false;  // shut to pawns at once; the leaf closes over the next steps
-                door.progress = static_cast<uint16_t>(full);
-            }
-        } else if (door.progress > 0) {
-            const int steps = speed > 1 ? doors_.autoCloseSteps : doors_.closeSteps;
-            const int fall = std::max(1, (full + steps - 1) / std::max(1, steps));
-            door.progress = static_cast<uint16_t>(std::max(0, static_cast<int>(door.progress) - fall));
         }
-        if (door.open != wasOpen) {
-            setDoorSight(map, reg.get<Footprint>(entity), door.open);
+        const Passage passage = door.order == DoorOrder::StayShut && !door.open && door.progress == 0 ? Passage::Blocked : Passage::Door;
+        for (const Entity e : row) {
+            Door& d = reg.get<Door>(e);
+            const bool wasOpen = d.open;
+            d = door;
+            if (!door.open && door.progress == 0) {
+                d.hold = 0;
+            }
+            const Footprint& f = reg.get<Footprint>(e);
+            if (d.open != wasOpen) {
+                setDoorSight(map, f, d.open);
+            }
+            setDoorPassage(map, e, f, passage);
+        }
+    }
+}
+
+// From how far a friend's coming opens a motor door by itself: a slow motor starts earlier.
+float MovementSystem::doorReach(Entity door) const {
+    const float speed = doorDrive_ ? doorDrive_(door).speed : 1.0f;
+    return doors_.autoOpenReach * std::clamp(1.0f / std::max(speed, 0.01f), 1.0f, kMoveDoorSlowReach);
+}
+
+// Doors on the straight way from (x, y), `far` metres; those that open ahead for `pawn` only, or any (no pawn).
+void MovementSystem::requestDoorsAlong(float x, float y, float dx, float dy, float far, int level, Entity pawn, const Map& map) {
+    Entity last = kNoEntity;
+    for (float at = 0.0f; at <= far; at += 0.5f) {
+        const CellPos c{static_cast<int>(std::floor(x + dx * at)), static_cast<int>(std::floor(y + dy * at)), level};
+        if (!map.inBounds(c) || map.passage(c) != Passage::Door) {
+            continue;
+        }
+        const Entity door = map.buildingAt(c);
+        if (door != kNoEntity && door != last && (pawn == kNoEntity || (at <= doorReach(door) && doorOpensAhead_ && doorOpensAhead_(door, pawn)))) {
+            requestDoor(door);
+            last = door;
         }
     }
 }
 
 // A powered autodoor on the pawn's way within `autoOpenReach` metres starts to open for a friend before it gets there
-// (sneed 2026-12-06): the route ahead is walked in half-metre samples, waypoint to waypoint.
+// (sneed 2026-12-06), a slow one (a shutter) from as much further as it takes longer: the route ahead is walked in half-metre
+// samples, waypoint to waypoint.
 void MovementSystem::requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map) {
-    float left = doors_.autoOpenReach;
+    float left = doors_.autoOpenReach * kMoveDoorSlowReach;
+    float gone = 0.0f;
     float fromX = x;
     float fromY = y;
     Entity last = kNoEntity;
@@ -283,12 +568,13 @@ void MovementSystem::requestDoorsAhead(Entity pawn, const Mover& mover, float x,
                 continue;
             }
             const Entity door = map.buildingAt(c);
-            if (door != kNoEntity && door != last && doorOpensAhead_(door, pawn)) {
+            if (door != kNoEntity && door != last && gone + len * std::min(t, 1.0f) <= doorReach(door) && doorOpensAhead_(door, pawn)) {
                 requestDoor(door);
                 last = door;
             }
         }
         left -= len;
+        gone += len;
         fromX = toX;
         fromY = toY;
     }
@@ -308,20 +594,85 @@ float MovementSystem::bodyTowards(const Agent& a, float dx, float dy) {
     return std::sqrt(along * along * a.body.ahead * a.body.ahead + across * across * a.body.side * a.body.side);
 }
 
+// Whether `small` is on its way to `big` (its walk ends at it) or has business with it: it may come right up to it.
+bool MovementSystem::businessWith(const Agent& small, const Agent& big, float whole) const {
+    if (small.goes) {
+        const float dx = small.goalX - big.x;
+        const float dy = small.goalY - big.y;
+        if (dx * dx + dy * dy < whole * whole) {
+            return true;
+        }
+    }
+    return after_ && (after_(small.entity, big.entity) || after_(big.entity, small.entity));
+}
+
+// The room between two ovals as they stand, below 0 how deep they are in each other: the widest gap seen from any side. (Seen only
+// along the line between the middles, two that pass flank to flank would seem to touch.) `nx`, `ny` is that side.
+float MovementSystem::ovalGap(const Agent& a, const Agent& b, float& nx, float& ny) {
+    const float px = b.x - a.x;
+    const float py = b.y - a.y;
+    // A rump is squarer than an oval, and tusks and tails stick out: a little room more, by their size.
+    const float room = moveBigRoom(a.body.ahead, b.body.ahead);
+    const auto seen = [&](float ux, float uy) { return px * ux + py * uy - bodyTowards(a, ux, uy) - bodyTowards(b, ux, uy) - room; };
+    const float d = std::sqrt(px * px + py * py);
+    nx = d > 1.0e-4f ? px / d : 1.0f;
+    ny = d > 1.0e-4f ? py / d : 0.0f;
+    float best = seen(nx, ny);
+    for (const auto& dir : kMoveDirs) {
+        if (const float gap = seen(dir[0], dir[1]); gap > best) {
+            best = gap;
+            nx = dir[0];
+            ny = dir[1];
+        }
+    }
+    for (float step = 0.2f; step > 0.01f; step *= 0.5f) {
+        const float ox = nx;
+        const float oy = ny;
+        for (const float way : {step, -step}) {
+            const float len = std::sqrt(1.0f + step * step);
+            const float ux = (ox - oy * way) / len;
+            const float uy = (oy + ox * way) / len;
+            if (const float gap = seen(ux, uy); gap > best) {
+                best = gap;
+                nx = ux;
+                ny = uy;
+            }
+        }
+    }
+    return best;
+}
+
 // How near the middles of two pawns come before their bodies touch.
-float MovementSystem::pairReach(const Agent& a, const Agent& b) {
+float MovementSystem::pairReach(const Agent& a, const Agent& b) const {
     constexpr float kUsual = 2.0f * kPawnRadius + kMoveMargin;
     if (a.body.ahead <= 0.0f && b.body.ahead <= 0.0f) {
         return kUsual;
     }
+    // With business between them they come flank to flank, whichever way they stand.
+    const float flanks = std::max(a.body.side, kPawnRadius) + std::max(b.body.side, kPawnRadius) + kMoveMargin;
+    const float near = std::clamp(flanks, kUsual, kMoveBigToPerson);
     const float both = bodyTowards(a, b.x - a.x, b.y - a.y) + bodyTowards(b, a.x - b.x, a.y - b.y);
-    // A person must still get near enough to a big one to hit it.
-    return a.body.ahead > 0.0f && b.body.ahead > 0.0f ? std::max(kUsual, both) : std::clamp(both, kUsual, kMoveBigToPerson);
+    if (a.body.ahead > 0.0f && b.body.ahead > 0.0f) {
+        // A hunter must still get its teeth into its prey.
+        const bool fight = after_ && (after_(a.entity, b.entity) || after_(b.entity, a.entity));
+        return fight ? std::clamp(both, kUsual, near) : std::max(kUsual, both);
+    }
+    const Agent& big = a.body.ahead > 0.0f ? a : b;
+    const Agent& small = a.body.ahead > 0.0f ? b : a;
+    if (big.body.calm && !businessWith(small, big, both + kMoveSpace)) {
+        return std::max(kUsual, both);
+    }
+    // A person must still get near enough to a big one to hit it, milk it or get on it.
+    return std::clamp(both, kUsual, near);
 }
+
+bool MovementSystem::turnedItself(Entity pawn) const { return std::binary_search(turned_.begin(), turned_.end(), pawn); }
 
 void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
     heldUp_ = 0;
     agents_.clear();
+    bigAgents_.clear();
+    turned_.clear();
     bodyPosts_.clear();
     if (bigBodies_) {
         bigBodies_(bodyPosts_);
@@ -350,6 +701,11 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 }
             }
         }
+        if (!mover.arrived()) {
+            agent.goes = true;
+            agent.goalX = static_cast<float>(mover.path.back().x) + 0.5f;
+            agent.goalY = static_cast<float>(mover.path.back().y) + 0.5f;
+        }
         agents_.push_back(agent);
     }
     if (agents_.empty()) {
@@ -373,6 +729,11 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         nextInBucket_[static_cast<size_t>(i)] = bucketHead_[static_cast<size_t>(a.bucket)];
         bucketHead_[static_cast<size_t>(a.bucket)] = i;
     }
+    for (size_t i = 0; i < agents_.size(); ++i) {
+        if (agents_[i].body.ahead > kMoveBigReachesOut) {
+            bigAgents_.push_back(static_cast<int>(i));
+        }
+    }
 
     MoveNeighbour closest[kMoveMaxNeighbours];
 
@@ -394,6 +755,10 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                                 static_cast<int>(std::floor(a.y + a.vy * kMoveDoorLookAhead)), a.level};
             if (map.inBounds(ahead) && map.passage(ahead) == Passage::Door) {
                 requestDoor(map.buildingAt(ahead));
+            }
+            const float pace = std::sqrt(a.vx * a.vx + a.vy * a.vy);
+            if (doorOpensAhead_ && pace > 1.0e-4f) {
+                requestDoorsAlong(a.x, a.y, a.vx / pace, a.vy / pace, doors_.autoOpenReach * kMoveDoorSlowReach, a.level, a.entity, map);
             }
             a.newVx = a.vx;
             a.newVy = a.vy;
@@ -438,7 +803,11 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             mover.climbed = 0.0f;  // still in the cell in front of the climb: it starts again
             continue;
         }
-        const float accel = rides ? std::max(rideAccel_, base * 0.04f) : base * kMoveAccelFraction;
+        BodyTurn heavy = bodyTurn_ && !rides ? bodyTurn_(a.entity) : BodyTurn{};
+        if (heavy.perStep <= 0.0f && !rides && a.body.ahead > 0.0f) {
+            heavy.perStep = kMoveLongTurn;  // a light long body turns fast, but not into its neighbour either
+        }
+        const float accel = rides ? std::max(rideAccel_, base * 0.04f) : base * (heavy.gather > 0.0f && !mover.arrived() ? heavy.gather : kMoveAccelFraction);
         const float bodyHeight = bodyHeight_ ? bodyHeight_(a.entity) : kPersonHeightM;
 
         // In deep water off any path (let go by the player mid-swim): it swims for the nearest shore, carried by the
@@ -486,6 +855,18 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                            (!last || rides || (static_cast<int>(std::floor(a.x)) == wp.x && static_cast<int>(std::floor(a.y)) == wp.y));
             if (last && !reached && mover.blockedSteps >= kMoveArrivedBlockedSteps) {
                 reached = static_cast<int>(std::floor(a.x)) == wp.x && static_cast<int>(std::floor(a.y)) == wp.y;
+            }
+            if (!reached && !last && d2 < a.body.ahead * a.body.ahead && mover.path[mover.next + 1].level == a.level) {
+                // A long body doesn't turn back for a corner it was pushed past or can't get its middle to.
+                float nextX = 0.0f;
+                float nextY = 0.0f;
+                cellWalkPoint(map, mover.path[mover.next + 1], nextX, nextY);
+                if (straightWalkIsClear(map, a.x, a.y, nextX, nextY, std::max(kPawnRadius, kMoveBigChest * a.body.side), a.level) &&
+                    (rides || !moveOverFence(map, a.x, a.y, nextX, nextY, a.level))) {
+                    wpX = a.x;
+                    wpY = a.y;
+                    reached = true;
+                }
             }
             if (!reached) {
                 break;
@@ -542,12 +923,29 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                             const Agent& o = agents_[static_cast<size_t>(j)];
                             const float ox = o.x - a.x;
                             const float oy = o.y - a.y;
+                            if (static_cast<size_t>(j) == index || o.level != a.level) {
+                                continue;
+                            }
                             const float reach = pairReach(a, o);
-                            if (static_cast<size_t>(j) != index && o.level == a.level && ox * ox + oy * oy < reach * reach) {
+                            // A person never moves a big body along.
+                            if (ox * ox + oy * oy < reach * reach && (a.body.ahead <= 0.0f || o.body.ahead > 0.0f || !a.body.calm)) {
                                 crowded = true;
                                 break;
                             }
                         }
+                    }
+                }
+                for (size_t k = 0; k < bigAgents_.size() && !crowded; ++k) {
+                    const Agent& o = agents_[static_cast<size_t>(bigAgents_[k])];
+                    if (static_cast<size_t>(bigAgents_[k]) == index || o.level != a.level) {
+                        continue;
+                    }
+                    const float ox = o.x - a.x;
+                    const float oy = o.y - a.y;
+                    const float most = o.body.ahead + std::max(a.body.ahead, kPawnRadius);
+                    if (ox * ox + oy * oy < most * most) {
+                        const float reach = pairReach(a, o);
+                        crowded = ox * ox + oy * oy < reach * reach;
                     }
                 }
             }
@@ -677,6 +1075,45 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 wrecks[wreckCount++] = MoveTrunk{px, py, post.radius};
             }
         }
+        // The nearest are those with the least room between the bodies, not between their middles.
+        const auto addNeighbour = [&](MoveNeighbour n, const Agent& o) {
+            n.entity = o.entity;
+            n.index = static_cast<int>(&o - agents_.data());
+            n.reach = pairReach(a, o);
+            const float apart = std::sqrt(n.dist2);
+            n.gap = apart - n.reach;
+            n.bare = n.gap;
+            if (apart > 1.0e-4f) {
+                n.nx = n.px / apart;
+                n.ny = n.py / apart;
+            }
+            n.big = a.body.ahead > 0.0f && o.body.ahead > 0.0f;
+            n.wide = n.big || ((a.body.calm || o.body.calm) && n.reach > kMoveBigToPerson);
+            if (n.wide && n.reach > kMoveBigToPerson) {
+                const float touching = n.reach;
+                n.gap = ovalGap(a, o, n.nx, n.ny);
+                n.bare = n.gap + moveBigRoom(a.body.ahead, o.body.ahead);
+                n.reach = apart - n.gap;
+                const Agent& longer = a.body.ahead >= o.body.ahead ? a : o;
+                n.fx = longer.faceX;
+                n.fy = longer.faceY;
+                n.along = bodyTowards(a, n.fx, n.fy) + bodyTowards(o, n.fx, n.fy);
+                n.across = bodyTowards(a, -n.fy, n.fx) + bodyTowards(o, -n.fy, n.fx);
+                n.wide = n.big || touching > kMoveBigToPerson;
+            }
+            n.vx = o.vx;
+            n.vy = o.vy;
+            // Insert in order, dropping the farthest when full.
+            if (count == kMoveMaxNeighbours && !moveCloser(n, closest[count - 1])) {
+                return;
+            }
+            int at = count < kMoveMaxNeighbours ? count++ : count - 1;
+            while (at > 0 && moveCloser(n, closest[at - 1])) {
+                closest[at] = closest[at - 1];
+                --at;
+            }
+            closest[at] = n;
+        };
         const int bx = a.bucket % bucketsX;
         const int by = a.bucket / bucketsX;
         for (int cy = std::max(by - 1, 0); cy <= std::min(by + 1, bucketsY - 1); ++cy) {
@@ -714,23 +1151,33 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                         // year run (docs/design/colony-scenario.md).
                         continue;
                     }
-                    n.entity = o.entity;
-                    n.reach = pairReach(a, o);
-                    n.big = a.body.ahead > 0.0f && o.body.ahead > 0.0f;
-                    n.vx = o.vx;
-                    n.vy = o.vy;
-                    // Insert in order, dropping the farthest when full.
-                    if (count == kMoveMaxNeighbours && !moveCloser(n, closest[count - 1])) {
-                        continue;
-                    }
-                    int at = count < kMoveMaxNeighbours ? count++ : count - 1;
-                    while (at > 0 && moveCloser(n, closest[at - 1])) {
-                        closest[at] = closest[at - 1];
-                        --at;
-                    }
-                    closest[at] = n;
+                    addNeighbour(n, o);
                 }
             }
+        }
+        // Long bodies reach further than the buckets do.
+        for (const int j : bigAgents_) {
+            const Agent& o = agents_[static_cast<size_t>(j)];
+            if (static_cast<size_t>(j) == index || o.level != a.level) {
+                continue;
+            }
+            MoveNeighbour n;
+            n.px = o.x - a.x;
+            n.py = o.y - a.y;
+            n.dist2 = n.px * n.px + n.py * n.py;
+            const float most = o.body.ahead + std::max(a.body.ahead, kPawnRadius) + kMoveBigSight;
+            if (n.dist2 > most * most) {
+                continue;
+            }
+            const int obx = o.bucket % bucketsX;
+            const int oby = o.bucket / bucketsX;
+            if (n.dist2 <= kMoveBucketSize * kMoveBucketSize && std::abs(obx - bx) <= 1 && std::abs(oby - by) <= 1) {
+                continue;  // seen above
+            }
+            if (const Health* its = reg.try_get<Health>(o.entity); its != nullptr && its->movingFactor <= 0.0f) {
+                continue;
+            }
+            addNeighbour(n, o);
         }
 
         const bool ghost = mover.ghostSteps > 0;
@@ -834,15 +1281,15 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             for (int k = 0; k < count; ++k) {
                 const MoveNeighbour& n = closest[k];
                 const float reach = n.reach;
-                if (n.dist2 >= reach * reach || (ghost && !n.big)) {
-                    continue;
+                if ((n.along > 0.0f ? n.gap >= 0.0f : n.dist2 >= reach * reach) || (ghost && !n.big) || (!n.big && a.body.ahead > 0.0f && (n.wide || a.body.side > kPawnRadius))) {
+                    continue;  // (a person never moves a big body along)
                 }
                 const float dist = std::sqrt(n.dist2);
                 float awayX = 0.0f;
                 float awayY = 0.0f;
                 if (dist > 1.0e-4f) {
-                    awayX = -n.px / dist;
-                    awayY = -n.py / dist;
+                    awayX = -n.nx;
+                    awayY = -n.ny;
                 } else {
                     // On top of each other: the two go opposite ways, the same way every time. (Each used to pick its own
                     // way; when the two ways were alike the pair drifted off together, still on top of each other, for hours:
@@ -854,7 +1301,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                     awayX = sign * kMoveDirs[h & 15u][0];
                     awayY = sign * kMoveDirs[h & 15u][1];
                 }
-                const float overlap = (reach - dist) / reach;
+                const float overlap = n.along > 0.0f ? std::min(1.0f, -n.gap / n.across) : (reach - dist) / reach;
                 pushX += awayX * overlap;
                 pushY += awayY * overlap;
             }
@@ -891,6 +1338,11 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             return pawnFitsCells(map, tx, ty, kPawnRadius, a.level) &&
                    (!solidsHere || solidsClearFrom(map, a.x, a.y, tx, ty, kPawnRadius, a.level, passA, passB));
         };
+
+        // A broad body keeps its flanks off the walls where there is room for them. (Not at a gallop under a rider: it braked for
+        // every tree beside its way, RidingTests.)
+        const float chest = rides ? kPawnRadius : std::max(kPawnRadius, kMoveBigChest * a.body.side);
+        const bool wideFree = chest > kPawnRadius && pawnFitsCells(map, a.x, a.y, chest, a.level);
 
         // The cost of a candidate is its distance from the wanted velocity plus penalties that are never
         // negative, so they are tried in the order of their turn penalty (the least their cost can be)
@@ -950,20 +1402,35 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             if (!roomy && (!fitsAhead(a.x + nvx, a.y + nvy) || !fitsAhead(a.x + nvx * rest, a.y + nvy * rest))) {
                 cost += kMoveWallPenalty;
             }
+            if (wideFree && !pawnFitsCells(map, a.x + nvx * rest, a.y + nvy * rest, chest, a.level)) {
+                cost += kMoveBigWallPenalty;
+            }
             if (!ghost) {
                 for (int k = 0; k < count; ++k) {
                     const MoveNeighbour& n = closest[k];
                     const float now = std::sqrt(n.dist2);
                     // Big ones already that close: any step would "meet" at once and a whole pack froze. Only coming nearer counts.
-                    const float meet = n.big && now <= n.reach ? 1.0e9f : moveTimeToMeet(n.px, n.py, nvx - n.vx, nvy - n.vy, n.reach);
-                    if (meet < kMoveHorizon) {
-                        cost += kMoveCollisionWeight * (kMoveHorizon - meet) / kMoveHorizon;
+                    float meet = 1.0e9f;
+                    if (n.along > 0.0f) {
+                        // Long bodies: looked at in a space where the two together are a circle.
+                        const float rvx = nvx - n.vx;
+                        const float rvy = nvy - n.vy;
+                        if (n.gap > 0.0f) {
+                            meet = moveTimeToMeet((n.px * n.fx + n.py * n.fy) / n.along, (n.py * n.fx - n.px * n.fy) / n.across,
+                                                  (rvx * n.fx + rvy * n.fy) / n.along, (rvy * n.fx - rvx * n.fy) / n.across, 1.0f);
+                        }
+                    } else if (!n.wide || now > n.reach) {
+                        meet = moveTimeToMeet(n.px, n.py, nvx - n.vx, nvy - n.vy, n.reach);
+                    }
+                    const float horizon = n.along > 0.0f ? kMoveBigHorizon : kMoveHorizon;
+                    if (meet < horizon) {
+                        cost += kMoveCollisionWeight * (horizon - meet) / horizon;
                     }
                     // And room to spare: the closer to it after this step, the dearer.
                     const float rx = n.px + n.vx - nvx;
                     const float ry = n.py + n.vy - nvy;
-                    const float after = std::sqrt(rx * rx + ry * ry);
-                    const float near = n.big ? std::min(now, n.reach + kMoveSpace) : n.reach + kMoveSpace;
+                    const float after = n.along > 0.0f ? now + (n.vx - nvx) * n.nx + (n.vy - nvy) * n.ny : std::sqrt(rx * rx + ry * ry);
+                    const float near = n.wide ? std::min(now, n.reach + kMoveSpace) : n.reach + kMoveSpace;
                     if (after < near) {
                         cost += kMoveSpaceWeight * (near - after) / kMoveSpace;
                     }
@@ -980,7 +1447,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             // past some trunk, and a walker that paid for being near one would rather stand still.
             for (int k = 0; k < trunkCount; ++k) {
                 const MoveTrunk& post = trunks[k];
-                const float trunkReach = kTrunkBodyRadius + post.radius + kTrunkMargin;
+                const float trunkReach = (chest > kPawnRadius ? chest : kTrunkBodyRadius) + post.radius + kTrunkMargin;
                 const float now = std::sqrt(post.px * post.px + post.py * post.py);
                 // Already that close (spawned or pushed against it, or a tree grew there): every step but standing still
                 // would "meet" it at once, and the pawn froze there for good. It walks off along the bark instead.
@@ -1018,6 +1485,64 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             bestVx = 0.0f;
             bestVy = 0.0f;
         }
+        // A heavy body turns slowly and walks the way it faces, hardly moving while it turns round.
+        bool turning = false;
+        if (heavy.perStep > 0.0f && walking && (bestVx != 0.0f || bestVy != 0.0f)) {
+            if (Posture* posture = reg.try_get<Posture>(a.entity); posture != nullptr) {
+                const float speed = std::sqrt(bestVx * bestVx + bestVy * bestVy);
+                // Held up, it looks where it wants to go rather than swinging its head at every small step aside.
+                const float aimX = bestVx + kMoveBigAims * wantX;
+                const float aimY = bestVy + kMoveBigAims * wantY;
+                const float off = std::atan2(a.faceX * aimY - a.faceY * aimX, a.faceX * aimX + a.faceY * aimY);
+                float turn = std::clamp(off * kMoveBigEases, -heavy.perStep, heavy.perStep);
+                // It doesn't swing its ends into another: it steps aside for room to turn first.
+                float asideX = 0.0f;
+                float asideY = 0.0f;
+                for (int k = 0; k < count; ++k) {
+                    const MoveNeighbour& n = closest[k];
+                    if (!n.big || n.along <= 0.0f || n.gap > a.body.ahead) {
+                        continue;
+                    }
+                    Agent turned = a;
+                    turned.faceX = a.faceX * std::cos(turn) - a.faceY * std::sin(turn);
+                    turned.faceY = a.faceY * std::cos(turn) + a.faceX * std::sin(turn);
+                    float nx = 0.0f;
+                    float ny = 0.0f;
+                    const float gap = ovalGap(turned, agents_[static_cast<size_t>(n.index)], nx, ny);
+                    if (gap < n.gap && gap - n.gap + n.bare < 0.0f) {
+                        turn = 0.0f;
+                        asideX = -nx;
+                        asideY = -ny;
+                        break;
+                    }
+                }
+                const float left = off - turn;
+                posture->facingX = a.faceX * std::cos(turn) - a.faceY * std::sin(turn);
+                posture->facingY = a.faceY * std::cos(turn) + a.faceX * std::sin(turn);
+                turned_.push_back(a.entity);
+                if (std::abs(left) > kMoveBigLean) {
+                    turning = true;
+                    const float lean = left > 0.0f ? kMoveBigLean : -kMoveBigLean;
+                    const float goes = speed * std::max(kMoveBigTurnFloor, std::cos(left));
+                    bestVx = (posture->facingX * std::cos(lean) - posture->facingY * std::sin(lean)) * goes;
+                    bestVy = (posture->facingY * std::cos(lean) + posture->facingX * std::sin(lean)) * goes;
+                    if (!roomy && !fitsAhead(a.x + bestVx, a.y + bestVy)) {
+                        bestVx = 0.0f;
+                        bestVy = 0.0f;
+                    }
+                }
+                if (asideX != 0.0f || asideY != 0.0f) {
+                    bestVx = asideX * base * kMoveBigStepsAside;
+                    bestVy = asideY * base * kMoveBigStepsAside;
+                    if (!roomy && !fitsAhead(a.x + bestVx, a.y + bestVy)) {
+                        bestVx = 0.0f;
+                        bestVy = 0.0f;
+                    }
+                }
+            }
+        } else if (heavy.perStep > 0.0f && !walking) {
+            turned_.push_back(a.entity);  // pushed aside it steps sideways, facing as it did
+        }
         // A closed door's cell can't be entered: the pawn waits at its edge while the door opens.
         const CellPos into{static_cast<int>(std::floor(a.x + bestVx)), static_cast<int>(std::floor(a.y + bestVy)), a.level};
         if (!(into == here) && map.inBounds(into) && map.passage(into) == Passage::Door) {
@@ -1040,31 +1565,29 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const Animal* animal = reg.try_get<Animal>(e);
             return animal != nullptr && animal->temper != AnimalTemper::Calm;
         };
-        const auto towardsWant = [&](const MoveNeighbour& n) { return n.px * wantX + n.py * wantY > 0.0f; };
         const bool angry = a.body.ahead > 0.0f && bigAngry(a.entity);
         // Nor one big body into another: each may use half the room between them, and slides along the other past that. One
         // let through the others after a long wait goes only through one coming the other way (two head on in a tunnel).
         for (int k = 0; k < count; ++k) {
             const MoveNeighbour& n = closest[k];
-            if (!n.big || (ghost && n.vx * wantX + n.vy * wantY < 0.0f)) {
+            const bool roundIt = n.along > 0.0f && a.body.ahead <= 0.0f;  // somebody on foot beside a big calm one
+            // Somebody on foot held back too long squeezes past it, as past anyone: a horse left standing by a wall pinned its thrown
+            // rider there for good (raid soak, seed 1).
+            if ((!n.big && !roundIt) || (ghost && (roundIt || (!roomy && n.vx * wantX + n.vy * wantY < 0.0f)))) {
                 continue;
             }
-            const float d = std::sqrt(n.dist2);
-            if (d < 1.0e-4f) {
-                continue;
-            }
-            const float towards = (bestVx * n.px + bestVy * n.py) / d;
-            const float free = 0.5f * std::max(0.0f, d - n.reach);
+            const float towards = bestVx * n.nx + bestVy * n.ny;
+            const float free = (n.big ? 0.5f : 1.0f) * std::max(0.0f, n.bare);
             if (towards > free) {
-                bestVx -= (towards - free) * n.px / d;
-                bestVy -= (towards - free) * n.py / d;
+                bestVx -= (towards - free) * n.nx;
+                bestVy -= (towards - free) * n.ny;
             }
-            queues = queues || (angry && towardsWant(n) && d < n.reach + kMoveSpace && bigAngry(n.entity));
+            queues = queues || (angry && n.big && n.px * wantX + n.py * wantY > 0.0f && n.gap < kMoveSpace && bigAngry(n.entity));
             // One that turned into the other gives way.
-            const float sunk = std::min(kMoveBigGivesWay * (n.reach - d), kMoveBigGivesWaySpeed * base);
-            if (sunk > 0.0f && towards > -sunk) {
-                bestVx -= sunk * n.px / d;
-                bestVy -= sunk * n.py / d;
+            const float sunk = std::min(kMoveBigGivesWay * -n.bare, kMoveBigGivesWaySpeed * base);
+            if (sunk > 0.0f && towards > -sunk && (!roundIt || roomy || fitsAhead(a.x - sunk * n.nx, a.y - sunk * n.ny))) {
+                bestVx -= sunk * n.nx;
+                bestVy -= sunk * n.ny;
                 gaveWay = true;
             }
         }
@@ -1091,7 +1614,11 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         if (map.walkable(here)) {
             const auto standsIn = [&](float vx, float vy) {
                 const CellPos c{static_cast<int>(std::floor(a.x + vx)), static_cast<int>(std::floor(a.y + vy)), a.level};
-                return c == here || (map.inBounds(c) && map.walkable(c));
+                // An animal that swings round or is pushed doesn't step over a fence or out at a gate, unless its way leads there.
+                const bool fenced = a.body.ahead > 0.0f && !rides && map.isFence(c) && !map.isFence(here) &&
+                                    (mover.arrived() || !moveOverFence(map, mover.fromX, mover.fromY, static_cast<float>(mover.path[mover.next].x) + 0.5f,
+                                                                       static_cast<float>(mover.path[mover.next].y) + 0.5f, a.level));
+                return c == here || (map.inBounds(c) && map.walkable(c) && !fenced);
             };
             if (!standsIn(bestVx, bestVy)) {
                 if (standsIn(bestVx, 0.0f)) {
@@ -1115,7 +1642,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         const float got = wantLen > 1.0e-6f ? (bestVx * wantX + bestVy * wantY) / wantLen : 0.0f;
         if (mover.ghostSteps > 0) {
             --mover.ghostSteps;
-        } else if (wantsToWalk && got < kMoveHeldBackShare * wantLen) {
+        } else if (wantsToWalk && !turning && got < kMoveHeldBackShare * wantLen) {
             ++heldUp_;
             if (mover.blockedSteps < 0xFFFFu) {
                 ++mover.blockedSteps;
@@ -1169,8 +1696,15 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 mover.stuckSteps = 1;
             } else if (++mover.stuckSteps >= (pinched ? kMovePinchedAfter : kMoveStuckAfter)) {
                 mover.stuckSteps = 0;
-                mover.phaseSteps = kMovePhaseSteps;
-                ++phased_;
+                if (roomy && count > 0 && closest[0].big && closest[0].gap < kMoveBigGivesUpNear) {
+                    // Only other big ones are in its way: it gives up, it doesn't walk through them.
+                    mover.path.clear();
+                    mover.next = 0;
+                    mover.gaveUp = true;
+                } else {
+                    mover.phaseSteps = kMovePhaseSteps;
+                    ++phased_;
+                }
             }
         } else {
             mover.stuckSteps = 0;

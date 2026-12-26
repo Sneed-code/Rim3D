@@ -6,6 +6,7 @@
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Stats/Stats.h"
 
+#include "FrameCost.h"
 #include "MakeHumanArt.h"
 
 namespace
@@ -21,6 +22,7 @@ bool IsSkinDetailOn()
 
 void USkinDetailSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("skin detail");
 	Super::Tick(DeltaTime);
 	const int32 Wanted = IsSkinDetailOn() ? 1 : 0;
 	if (Wanted == Shown)

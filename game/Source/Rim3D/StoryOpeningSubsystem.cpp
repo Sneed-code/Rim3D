@@ -9,6 +9,7 @@
 #else
 #define STORY_OPENING_ENTRY_FX 0
 #endif
+#include "FrameCost.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
@@ -409,6 +410,7 @@ void UStoryOpeningSubsystem::SmokeOverWreck(const USimSubsystem& Bridge, UBlastF
 
 void UStoryOpeningSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("story opening");
 	Super::Tick(DeltaTime);
 	UWorld* World = GetWorld();
 	USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
