@@ -1180,6 +1180,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     aircraft_->setRollGround([this, topAt](float x, float y, float z, bool doorsOpen) {
         const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
         if (!map_.inBounds(c)) {
+            if (settings_.world.joined && map_.outerLand() != nullptr && swimmerFitsAt(map_, x, y, 0.2f, 0)) {
+                return map_.heightAt(x, y);  // open land on the next tile (joined-world.md)
+            }
             return map_.outerLand() != nullptr ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;
         }
         const float land = map_.heightAt(x, y);
