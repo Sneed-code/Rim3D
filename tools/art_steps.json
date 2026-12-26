@@ -770,43 +770,6 @@
       "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
     },
     {
-      "name": "solid-shapes",
-      "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
-      "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art"],
-      "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
-    },
-    {
-      "name": "break-inside-textures",
-      "what": "Download the inside materials of broken things: wood grain and end grain, raw stone, torn steel, foam, cloth, circuit board (ambientCG, CC0)",
-      "inputs": ["tools/breakage/inside_textures.py", "assets/breakage.json"],
-      "needs": ["internet"],
-      "run": [{"python": ["tools/breakage/inside_textures.py"]}]
-    },
-    {
-      "name": "breakables",
-      "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
-      "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
-      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes"],
-      "needs": ["blender"],
-      "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
-      "run": [{"python": ["tools/breakage/list_models.py"]},
-              {"commandlet": "BreakArt", "args": ["-Materials", "-Export", "-nullrhi"]},
-              {"blender": ["-b", "--factory-startup", "-P", "tools/breakage/fracture.py", "--"]},
-              {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
-    },
-    {
-      "name": "district-art", "cacheDirs": ["game/Content/Rim3D/Generated/District"],
-      "what": "The city district kit: buildings, stalls, towers, highway parts and props with their scanned materials",
-      "inputs": ["data/city/district_pieces.json", "data/city/district_materials.json", "data/city/district_files.json", "tools/citygen/district/pack.py"],
-      "raw": ["{codex}/CityDistrict"],
-      "needs": ["codex"],
-      "makes": ["game/Content/Rim3D/Generated/District"],
-      "after": ["lamp-art"],
-      "run": [{"python": ["tools/citygen/district/pack.py", "--check", "--into", "{codex}/CityDistrict"]},
-              {"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
-    },
-    {
       "name": "imperial-art",
       "what": "The imperial cruiser: hull pieces, guns, rooms and engine fire with their worn metal materials",
       "inputs": ["data/ships/imperial_cruiser.json"],
@@ -825,6 +788,43 @@
       "makes": ["game/Content/Rim3D/Generated/Starship"],
       "after": ["lamp-art"],
       "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/Starship", "-ship=starship", "-folder=/Game/Rim3D/Generated/Starship", "-first=SS_Hull", "-wear=SS_Wear", "-detail=SS_Detail", "-fine=SS_Fine", "-nullrhi"]}]
+    },
+    {
+      "name": "solid-shapes",
+      "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
+      "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
+      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "imperial-art", "starship-art"],
+      "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
+    },
+    {
+      "name": "break-inside-textures",
+      "what": "Download the inside materials of broken things: wood grain and end grain, raw stone, torn steel, foam, cloth, circuit board (ambientCG, CC0)",
+      "inputs": ["tools/breakage/inside_textures.py", "assets/breakage.json"],
+      "needs": ["internet"],
+      "run": [{"python": ["tools/breakage/inside_textures.py"]}]
+    },
+    {
+      "name": "breakables",
+      "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
+      "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
+      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "imperial-art", "starship-art", "solid-shapes"],
+      "needs": ["blender"],
+      "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
+      "run": [{"python": ["tools/breakage/list_models.py"]},
+              {"commandlet": "BreakArt", "args": ["-Materials", "-Export", "-nullrhi"]},
+              {"blender": ["-b", "--factory-startup", "-P", "tools/breakage/fracture.py", "--"]},
+              {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
+    },
+    {
+      "name": "district-art", "cacheDirs": ["game/Content/Rim3D/Generated/District"],
+      "what": "The city district kit: buildings, stalls, towers, highway parts and props with their scanned materials",
+      "inputs": ["data/city/district_pieces.json", "data/city/district_materials.json", "data/city/district_files.json", "tools/citygen/district/pack.py"],
+      "raw": ["{codex}/CityDistrict"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/District"],
+      "after": ["lamp-art"],
+      "run": [{"python": ["tools/citygen/district/pack.py", "--check", "--into", "{codex}/CityDistrict"]},
+              {"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
     },
     {
       "name": "concord-shuttle-art",
