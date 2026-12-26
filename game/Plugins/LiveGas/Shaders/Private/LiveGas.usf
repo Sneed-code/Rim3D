@@ -26,6 +26,7 @@ float3 Wind;
 float3 Sun;
 float4 JetAt;
 float4 JetWay;
+float3 Box;   // cells of the finest grid each way: every volume there is reads through it
 float4 BodyRows[72];
 float4 ChunkRows[32];
 
@@ -55,8 +56,8 @@ RWTexture3D<float> Press;
 #define ChunkA(i) ChunkRows[(i) * 2]
 #define ChunkB(i) ChunkRows[(i) * 2 + 1]
 #define GET(t, p) t[p]
-#define TAP(t, q) t.SampleLevel(Between, ((q) + 0.5) / LIVEGAS_CELLS, 0)
-#define TAPL(t, q) t.SampleLevel(Between, ((q) + 0.5) / (LIVEGAS_CELLS / 4.0), 0)
+#define TAP(t, q) t.SampleLevel(Between, ((q) + 0.5) / Box, 0)
+#define TAPL(t, q) t.SampleLevel(Between, ((q) + 0.5) / (Box / 4.0), 0)
 #define PUT(t, p, v) t[p] = (v)
 #define GETP(p) Press[p]
 #define PUTP(p, v) Press[p] = (v)
@@ -69,7 +70,8 @@ void KWalls(int3 p)
 {
 	uint i = uint(p.x + Size.x * (p.y + Size.y * p.z));
 	uint b = (WallBytes[i >> 2u] >> ((i & 3u) * 8u)) & 255u;
-	OutR[p] = b > 127u ? 1.0 : 0.0;
+	// A miasma's box has how high the ground is beside what is solid (GroundAt): under a half open, over it solid.
+	OutR[p] = Ring.z > 0.5 ? float(b) / 255.0 : b > 127u ? 1.0 : 0.0;
 }
 
 #if LIVEGAS_WHICH == 0
@@ -114,6 +116,8 @@ void KWalls(int3 p)
 #define LIVEGAS_KERNEL KCold
 #elif LIVEGAS_WHICH == 20
 #define LIVEGAS_KERNEL KInk
+#elif LIVEGAS_WHICH == 21
+#define LIVEGAS_KERNEL KMiasma
 #endif
 
 [numthreads(8, 8, 4)]

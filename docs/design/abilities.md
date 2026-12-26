@@ -180,6 +180,8 @@ door or into a thing or person. It ends at the farthest free place of it. They a
 
 Tests: `MoreSpellTests.cpp`, `CastMotionTests.cpp`. Smoke test `spells`: phases `spells_knell`, `spells_frostbolt`, `spells_maw`, `spells_blink`. Films without the game: `tools/spellfilm`.
 
+The void rift, which only enemies open so far, has the same live gas: [void-rift.md](void-rift.md).
+
 ## The body in it
 
 sneed, 2026-12-24: casting is an effort of the whole body, fluid, in time with the spell, and it works while walking and running. One

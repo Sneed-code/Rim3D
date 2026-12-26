@@ -3,7 +3,9 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTargetVolume.h"
@@ -15,6 +17,8 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -45,6 +49,7 @@ namespace
 	constexpr int32 GasMostCinders = 900;      // at once, whatever burns
 	constexpr float GasShutter = 0.016f;       // seconds a cinder is drawn out over
 	constexpr int32 GasMostBursts = 6;
+	constexpr int32 GasMostRifts = 2;          // worked out live at once
 	constexpr float GasBurstFades = 3.3f;      // seconds into a burst its smoke starts to thin out, so it doesn't hide a fight
 	constexpr float GasBurstSeconds = 4.7f;
 	constexpr float GasClapSeconds = 2.3f;     // the clap where lightning goes in
@@ -56,7 +61,7 @@ namespace
 	FVector3f GasAbout(const FLiveGasFire& Gas, const FVector3f& Foot)
 	{
 		const FLiveGasBox Box = Gas.BoxOf(Gas.GetBoxes() - 1);
-		if (!Gas.IsCold() && !Gas.IsInk())
+		if (!Gas.IsCold() && !Gas.IsInk() && !Gas.IsMiasma())
 		{
 			return FVector3f(Foot.X, Foot.Y, 0.55f * Box.Wide());
 		}
@@ -84,6 +89,7 @@ void USpellGasSubsystem::Deinitialize()
 	Bursts.Reset();
 	Flights.Reset();
 	LiveTaken.Reset();
+	LiveLow.Reset();
 	LiveLook.Reset();
 	LiveMore.Reset();
 	Cinders.clear();
@@ -101,6 +107,11 @@ bool USpellGasSubsystem::IsReady()
 		LiveMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::LiveMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		ColdMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::ColdMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		InkMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::InkMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		MiasmaMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::MiasmaMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!MiasmaMaterial)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("No %s (art step spell-art): a void rift has no miasma"), SpellFxData::MiasmaMaterial);
+		}
 		CinderMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::CinderMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!BurstMaterial || !FlightMaterial)
 		{
@@ -212,11 +223,6 @@ void USpellGasSubsystem::FlingCinders(const FVector& Foot, float RadiusM, float 
 
 void USpellGasSubsystem::Burst(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level)
 {
-	if (Bursts.Num() >= GasMostBursts)
-	{
-		Drop(Bursts[0]);
-		Bursts.RemoveAt(0);
-	}
 	FCloud Cloud;
 	// Off the ground a played one's middle is where it went off; on it, it sits on the ground.
 	const double Lift = FMath::Max(0.0, Heart.Z - Floor.Z - 60.0 * static_cast<double>(RadiusM) / 4.5);
@@ -243,7 +249,7 @@ void USpellGasSubsystem::Burst(const FVector& Floor, float RadiusM, const FVecto
 	{
 		Mesh->SetTranslucentSortPriority(3);
 	}
-	Bursts.Add(MoveTemp(Cloud));
+	AddBurst(MoveTemp(Cloud));
 	++Stats.Bursts;
 }
 
@@ -270,34 +276,45 @@ void USpellGasSubsystem::Clap(const FVector& Foot, float RadiusM)
 	++Stats.Bursts;
 }
 
-bool USpellGasSubsystem::TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material)
+bool USpellGasSubsystem::TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material, bool bLow)
 {
 	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const int32 Most = FMath::Clamp(GSpellLiveFires.GetValueOnGameThread(), 0, 4);
 	if (!Source || !Source->GetSim() || !Material || Most == 0 || !FLiveGasFire::IsSupported() || !PC || !PC->PlayerCameraManager ||
-		FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Where) > FMath::Max(0.0f, GSpellLiveMetres.GetValueOnGameThread()) * 100.0)
+		FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Where) > FMath::Max(0.0f, GSpellLiveMetres.GetValueOnGameThread()) * (bLow ? 200.0 : 100.0))
 	{
 		return false;
 	}
-	int32 Slot = LiveTaken.Find(false);
+	// Rifts and bursts have numbers of their own: a rift that stands for a minute must not leave the fireballs none.
+	int32 Slot = INDEX_NONE;
+	int32 Taken = 0;
+	for (int32 I = 0; I < LiveTaken.Num(); ++I)
+	{
+		if (LiveLow[I] == bLow)
+		{
+			Taken += LiveTaken[I] ? 1 : 0;
+			Slot = LiveTaken[I] || Slot != INDEX_NONE ? Slot : I;
+		}
+	}
+	if (Taken >= (bLow ? FMath::Min(Most, GasMostRifts) : Most))
+	{
+		return false;
+	}
 	if (Slot == INDEX_NONE)
 	{
-		if (LiveTaken.Num() >= Most)
-		{
-			return false;
-		}
 		UTextureRenderTargetVolume* Look = nullptr;
 		UTextureRenderTargetVolume* More = nullptr;
-		if (!FLiveGasFire::MakeTargets(this, Look, More))
+		if (!FLiveGasFire::MakeTargets(this, Look, More, bLow))
 		{
 			return false;
 		}
 		Slot = LiveTaken.Add(false);
 		LiveLook.Add(Look);
 		LiveMore.Add(More);
+		LiveLow.Add(bLow);
 	}
-	if (Slot >= Most || !MakeCloud(Cloud, Material))
+	if (!MakeCloud(Cloud, Material))
 	{
 		return false;
 	}
@@ -335,12 +352,7 @@ uint32 USpellGasSubsystem::Blow(const FVector& Floor, const FVector& Mouth, cons
 	FillBox(Cloud, *Source, 0);
 	Cloud.SolidsUpTo = 1;
 	Cloud.Number = ++LastBlow;
-	if (Bursts.Num() >= GasMostBursts)
-	{
-		Drop(Bursts[0]);
-		Bursts.RemoveAt(0);
-	}
-	Bursts.Add(MoveTemp(Cloud));
+	AddBurst(MoveTemp(Cloud));
 	++Stats.ColdBlasts;
 	return LastBlow;
 }
@@ -364,14 +376,68 @@ uint32 USpellGasSubsystem::OpenMaw(const FVector& Floor, float ReachM, int32 Lev
 	FillBox(Cloud, *Source, 0);
 	Cloud.SolidsUpTo = 1;
 	Cloud.Number = ++LastBlow;
-	if (Bursts.Num() >= GasMostBursts)
-	{
-		Drop(Bursts[0]);
-		Bursts.RemoveAt(0);
-	}
-	Bursts.Add(MoveTemp(Cloud));
+	AddBurst(MoveTemp(Cloud));
 	++Stats.Maws;
 	return LastBlow;
+}
+
+void USpellGasSubsystem::AddBurst(FCloud&& Cloud)
+{
+	const int32 Oldest = Bursts.IndexOfByPredicate([](const FCloud& Other) { return !Other.Live || !Other.Live->IsMiasma(); });
+	if (Bursts.Num() >= GasMostBursts && Oldest != INDEX_NONE)
+	{
+		Drop(Bursts[Oldest]);
+		Bursts.RemoveAt(Oldest);
+	}
+	Bursts.Add(MoveTemp(Cloud));
+}
+
+float USpellGasSubsystem::GroundOf(const USimSubsystem& Source, const FCloud& Cloud, float X, float Y) const
+{
+	return Cloud.Level == 0 ? Source.GetSim()->map().heightAt(X, Y) : static_cast<float>((Cloud.At.Z - Source.GetWorldOrigin().Z) * 0.01);
+}
+
+uint32 USpellGasSubsystem::OpenRift(const FVector& Floor, float ReachM, float HoleM, int32 Level, uint32 Seed)
+{
+	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
+	FCloud Cloud;
+	if (!IsReady() || !Source || !TakeSlot(Cloud, Floor, MiasmaMaterial, true))
+	{
+		return 0;
+	}
+	Cloud.Level = Level;
+	Cloud.Reach = FMath::Clamp(ReachM, 2.0f, 12.0f);
+	Cloud.At = Floor;
+	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
+	const FVector Air = Wind ? Wind->GetVelocityAt(Floor) * 0.01 : FVector::ZeroVector;
+	FLiveGasMiasma Miasma;
+	Miasma.Hole = HoleM;
+	Cloud.Live = MakeShared<FLiveGasFire>(Miasma, Cloud.Reach, Seed, FVector2f(static_cast<float>(Air.X), static_cast<float>(Air.Y)), FVector3f(ToSun()));
+	GatherSolids(Cloud, *Source);
+	FillBox(Cloud, *Source, 0);
+	Cloud.SolidsUpTo = 1;
+	Cloud.Number = ++LastBlow;
+	AddBurst(MoveTemp(Cloud));
+	++Stats.Rifts;
+	return LastBlow;
+}
+
+bool USpellGasSubsystem::KeepRift(uint32 Number, float Open)
+{
+	for (FCloud& Cloud : Bursts)
+	{
+		if (Number != 0 && Cloud.Number == Number && Cloud.Live && Cloud.Live->IsMiasma())
+		{
+			Cloud.Live->SetOpen(Open);
+			return true;
+		}
+	}
+	return false;
+}
+
+void USpellGasSubsystem::ShutRift(uint32 Number)
+{
+	ShutMaw(Number);
 }
 
 bool USpellGasSubsystem::KeepMaw(uint32 Number, bool bOwn)
@@ -465,24 +531,77 @@ void USpellGasSubsystem::FillBox(FCloud& Cloud, const USimSubsystem& Source, int
 	const FVector3f Foot((Cloud.At - Source.GetWorldOrigin()) * 0.01);
 	const FLiveGasBox Box = Cloud.Live->BoxOf(Stage);
 	const FVector3f Low = Foot + Box.Low;
-	const colony::Map& Map = Source.GetSim()->map();
 	std::vector<float> Ground(static_cast<size_t>(Net * Net), Foot.Z);
-	if (Cloud.Level == 0)
+	for (int32 Y = 0; Y < Net; ++Y)
 	{
-		for (int32 Y = 0; Y < Net; ++Y)
+		for (int32 X = 0; X < Net; ++X)
 		{
-			for (int32 X = 0; X < Net; ++X)
-			{
-				const float Step = Box.Wide() / static_cast<float>(Net - 1);
-				Ground[static_cast<size_t>(Y * Net + X)] = Map.heightAt(Low.X + Step * static_cast<float>(X), Low.Y + Step * static_cast<float>(Y));
-			}
+			const float Step = Box.Wide() / static_cast<float>(Net - 1);
+			Ground[static_cast<size_t>(Y * Net + X)] = GroundOf(Source, Cloud, Low.X + Step * static_cast<float>(X), Low.Y + Step * static_cast<float>(Y));
 		}
 	}
 	std::vector<uint8_t> Cells;
-	colony::fireCells(Cloud.Solids, Ground, Net, Low.X, Low.Y, Low.Z, Box.Cell, LiveGasPlan::Cells, Cells);
+	if (Cloud.Live->IsMiasma())
+	{
+		// Its box follows the ground, and it has to know how that falls.
+		const colony::FireGround About = colony::fireCellsOver(Cloud.Solids, Ground, Net, Low.X, Low.Y, Box.Cell, Box.Cells.X, Box.Cells.Z, Cells);
+		Cloud.Live->SetGround(About.low - Foot.Z, About.span);
+	}
+	else
+	{
+		colony::fireCells(Cloud.Solids, Ground, Net, Low.X, Low.Y, Low.Z, Box.Cell, LiveGasPlan::Cells, Cells);
+	}
 	TArray<uint8> Solid;
 	Solid.Append(Cells.data(), static_cast<int32>(Cells.size()));
 	Cloud.Live->SetCells(Stage, MoveTemp(Solid));
+}
+
+void USpellGasSubsystem::GatherClimbers(FCloud& Cloud, float Delta, TArray<TPair<float, FLiveGasBody>>& Near) const
+{
+	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+	if (!Animals)
+	{
+		return;
+	}
+	TMap<uint32, FVector> Now;
+	for (const TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Animals->GetAnimals())
+	{
+		const ASimAnimalActor* Animal = Pair.Value;
+		if (!Animal || Animal->IsHidden() || FVector::Dist(Animal->GetActorLocation(), Cloud.At) > 80.0 * Cloud.Live->GetBox().Wide())
+		{
+			continue;
+		}
+		const USceneComponent* Drawn = Animal->GetPosed();
+		if (!Drawn)
+		{
+			Drawn = Animal->GetBody();
+		}
+		if (!Drawn)
+		{
+			continue;
+		}
+		const FVector Middle = Drawn->Bounds.Origin;
+		const FVector Half = Drawn->Bounds.BoxExtent;
+		// Along its longest side: a beast lies along its back, one that rears up out of the ground stands. The box holds its
+		// legs and arms too, so the body is a good deal thinner than that.
+		const double Flat = FMath::Max(Half.X, Half.Y);
+		const bool bUpright = Half.Z > Flat;
+		const double Long = bUpright ? Half.Z : Flat;
+		const double Fat = FMath::Clamp(0.45 * FMath::Min3(Half.X, Half.Y, Half.Z), 8.0, 150.0);
+		const FVector Along = (bUpright ? FVector::UpVector : Animal->GetActorForwardVector()) * FMath::Max(Long - Fat, 0.0);
+		FLiveGasBody Beast;
+		Beast.A = FVector3f((Middle - Along - Cloud.At) * 0.01);
+		Beast.B = FVector3f((Middle + Along - Cloud.At) * 0.01);
+		Beast.Fat = static_cast<float>(Fat * 0.01);
+		if (const FVector* Then = Cloud.Beasts.Find(Pair.Key); Then && Delta > 0.001f)
+		{
+			// Not faster than anything runs, however long the last frame was.
+			Beast.Speed = FVector3f(((Middle - *Then) * 0.01 / static_cast<double>(Delta)).GetClampedToMaxSize(8.0));
+		}
+		Now.Add(Pair.Key, Middle);
+		Near.Emplace(static_cast<float>(FVector::Dist(Middle, Cloud.At)) * 0.01f, Beast);
+	}
+	Cloud.Beasts = MoveTemp(Now);
 }
 
 bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, float Delta, float Day)
@@ -512,7 +631,7 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 		if (colony::fireBlocksKey(*Source.GetSim(), About.X, About.Y, About.Z, Cloud.Level) != Cloud.SolidsKey)
 		{
 			GatherSolids(Cloud, Source);
-			for (int32 Stage = Fire.IsCold() || Fire.IsInk() ? 0 : LiveGasPlan::StageOf(Fire.GetAge()); Stage < Cloud.SolidsUpTo; ++Stage)
+			for (int32 Stage = Fire.GetBoxes() == 1 ? 0 : LiveGasPlan::StageOf(Fire.GetAge()); Stage < Cloud.SolidsUpTo; ++Stage)
 			{
 				FillBox(Cloud, Source, Stage);
 			}
@@ -549,6 +668,18 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 			}
 		}
 	}
+	if (Fire.IsMiasma())
+	{
+		GatherClimbers(Cloud, Delta, Near);
+		// Its box follows the ground: how high they are over theirs.
+		for (TPair<float, FLiveGasBody>& One : Near)
+		{
+			const FVector3f Foot((Cloud.At - Source.GetWorldOrigin()) * 0.01);
+			const float Under = GroundOf(Source, Cloud, Foot.X + One.Value.A.X, Foot.Y + One.Value.A.Y) - Foot.Z;
+			One.Value.A.Z -= Under;
+			One.Value.B.Z -= Under;
+		}
+	}
 	Near.Sort([](const TPair<float, FLiveGasBody>& A, const TPair<float, FLiveGasBody>& B) { return A.Key < B.Key; });
 	TArray<FLiveGasBody> Bodies;
 	for (int32 I = 0; I < FMath::Min(Near.Num(), FLiveGasFire::MostBodies); ++I)
@@ -566,6 +697,26 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 	SetDaylight(*Material, FQuat::Identity);
 	Material->SetVectorParameterValue(TEXT("Low"), FLinearColor(Box.Low.X, Box.Low.Y, Box.Low.Z));
 	Material->SetScalarParameterValue(TEXT("Wide"), Box.Wide());
+	if (Fire.IsMiasma())
+	{
+		// As high as its ground is uneven and the vapour over it, from a little under the lowest (SpellArtMiasmaCode has the same).
+		const FLiveGasMiasma& Rift = Fire.GetMiasma();
+		const float Tall = Rift.GroundSpan + Box.High() + 0.6f;
+		const FVector Middle(0.0, 0.0, static_cast<double>(Box.Low.Z + Rift.GroundLow - 0.3f + 0.5f * Tall));
+		Mesh->SetWorldTransform(FTransform(FQuat::Identity, Cloud.At + Middle * 100.0, FVector(Wide, Wide, static_cast<double>(Tall))));
+		Material->SetScalarParameterValue(TEXT("High"), Box.High());
+		Material->SetScalarParameterValue(TEXT("GroundLow"), Rift.GroundLow);
+		Material->SetScalarParameterValue(TEXT("GroundSpan"), Rift.GroundSpan);
+		Material->SetScalarParameterValue(TEXT("Throat"), Rift.Hole * Fire.GetOpen());
+		Material->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(Fire.GetSeed()));
+		Material->SetScalarParameterValue(TEXT("Grain"), LiveGasPlan::Miasma::Grain);
+		Material->SetScalarParameterValue(TEXT("Age"), T);
+		Material->SetScalarParameterValue(TEXT("Steps"), FMath::Clamp(GSpellGasSteps.GetValueOnGameThread() * 1.4f, 16.0f, 160.0f));
+		Material->SetScalarParameterValue(TEXT("Fade"), 1.0f - FMath::SmoothStep(0.6f * LiveGasPlan::Miasma::Shuts, LiveGasPlan::Miasma::Shuts, Fire.GetShutAge()));
+		Mesh->SetVisibility(bShown);
+		Stats.RiftFrames += bShown ? 1 : 0;
+		return true;
+	}
 	if (Fire.IsInk())
 	{
 		Material->SetScalarParameterValue(TEXT("Grain"), LiveGasPlan::Ink::GrainOf(Fire.GetReach()));

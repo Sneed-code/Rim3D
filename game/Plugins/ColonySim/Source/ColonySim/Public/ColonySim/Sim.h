@@ -121,6 +121,7 @@ class SquadSystem;
 class CommanderSystem;
 class FieldCare;
 class HauntSystem;
+class RiftSystem;
 class MonsterSystem;
 class LairSystem;
 class MoundSystem;
@@ -784,6 +785,8 @@ public:
     // Brood mounds and Remnant clusters (docs/design/monsters.md).
     MonsterSystem& monsters() { return *monsters_; }
     HauntSystem& haunts() { return *haunts_; }
+    RiftSystem& rifts() { return *rifts_; }
+    const RiftSystem& rifts() const { return *rifts_; }
     MoundSystem& mounds() { return *mounds_; }
     LairSystem& lair() { return *lair_; }
     const LairSystem& lair() const { return *lair_; }
@@ -1335,6 +1338,7 @@ private:
     void showFlight(Entity entity, ThingView& view) const;
     void showWallRun(Entity entity, ThingView& view) const;
     void showGaze(Entity entity, ThingView& view) const;
+    void showClimber(Entity entity, ThingView& view) const;
     void showNests(Snapshot& out) const;
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
@@ -1542,6 +1546,7 @@ private:
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<HauntSystem> haunts_;
+    std::unique_ptr<RiftSystem> rifts_;          // after haunts_ and combat_
     std::unique_ptr<MoundSystem> mounds_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<Economy> economy_;           // null on other maps and without a world

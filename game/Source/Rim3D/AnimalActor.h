@@ -148,6 +148,11 @@ private:
 	colony::Entity Thing = colony::kNoEntity;
 	TSharedPtr<colony::ThingView> DrawnView;  // the sim's view of it as last drawn: what began since then is seen from this
 	void DrawFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, float DeltaTime, int32 Speed);
+	/** On its way out of a rift (docs/design/void-rift.md): sets Climb, Yaw, RisingFoot and RisingLean, and where its body is. False when it isn't. */
+	bool PlaceRising(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, FVector& Location);
+	FSimClimbOut Climb;
+	FTransform RisingFoot;                    // where it will stand
+	FRotator RisingLean = FRotator::ZeroRotator;
 	int64 DrawnHitStep = 0;                   // the sim's step its blow was to land on then
 	/** A wreck's share of a push sized for a 240 kg machine (240 / its weight), set when it goes limp. */
 	float WreckMassShare = 1.0f;

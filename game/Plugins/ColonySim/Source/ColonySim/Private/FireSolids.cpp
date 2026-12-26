@@ -202,29 +202,23 @@ uint64_t fireBlocksKey(const Sim& sim, float x, float y, float reach, int level)
     return key;
 }
 
-void fireCells(const std::vector<FireBlock>& blocks, const std::vector<float>& ground, int net, float lowX, float lowY, float lowZ,
-               float cell, int n, std::vector<uint8_t>& out) {
+// How high the ground of a net is in the middle of column (x, y) of a box `n` cells wide.
+static float fireGroundAt(const std::vector<float>& ground, int net, int n, int x, int y) {
+    const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(n) * static_cast<float>(net - 1);
+    const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(n) * static_cast<float>(net - 1);
+    const int i = std::min(static_cast<int>(u), net - 2);
+    const int j = std::min(static_cast<int>(v), net - 2);
+    const auto at = [&](int a, int b) { return ground[static_cast<size_t>(b) * static_cast<size_t>(net) + static_cast<size_t>(a)]; };
+    const float a = u - static_cast<float>(i);
+    const float b = v - static_cast<float>(j);
+    return (at(i, j) * (1.0f - a) + at(i + 1, j) * a) * (1.0f - b) + (at(i, j + 1) * (1.0f - a) + at(i + 1, j + 1) * a) * b;
+}
+
+// The blocks into a box of `n` x `n` x `tall` cells whose column (x, y) begins at lowOf(x, y).
+template <typename LowOf>
+static void fireBlocksInto(const std::vector<FireBlock>& blocks, float lowX, float lowY, float cell, int n, int tall, const LowOf& lowOf,
+                           std::vector<uint8_t>& out) {
     const size_t side = static_cast<size_t>(n);
-    out.assign(side * side * side, 0);
-    // The ground: a column at a time, between the net's corners.
-    if (net >= 2 && ground.size() >= static_cast<size_t>(net) * static_cast<size_t>(net)) {
-        for (int y = 0; y < n; ++y) {
-            for (int x = 0; x < n; ++x) {
-                const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(n) * static_cast<float>(net - 1);
-                const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(n) * static_cast<float>(net - 1);
-                const int i = std::min(static_cast<int>(u), net - 2);
-                const int j = std::min(static_cast<int>(v), net - 2);
-                const auto at = [&](int a, int b) { return ground[static_cast<size_t>(b) * static_cast<size_t>(net) + static_cast<size_t>(a)]; };
-                const float a = u - static_cast<float>(i);
-                const float b = v - static_cast<float>(j);
-                const float h = (at(i, j) * (1.0f - a) + at(i + 1, j) * a) * (1.0f - b) + (at(i, j + 1) * (1.0f - a) + at(i + 1, j + 1) * a) * b;
-                const int full = std::clamp(static_cast<int>(std::floor((h - lowZ) / cell + 0.5f)), 0, n);
-                for (int z = 0; z < full; ++z) {
-                    out[(static_cast<size_t>(z) * side + static_cast<size_t>(y)) * side + static_cast<size_t>(x)] = 255;
-                }
-            }
-        }
-    }
     for (const FireBlock& b : blocks) {
         // Its sides as lines, and how thin it is: thinner than a cell it is made one thick, or the gas would slip through.
         std::array<float, kSolidMaxCorners> nx{};
@@ -266,13 +260,11 @@ void fireCells(const std::vector<FireBlock>& blocks, const std::vector<float>& g
             z0 = mid - 0.525f * cell;
             z1 = mid + 0.525f * cell;
         }
-        const auto first = [&](float v, float low) { return std::clamp(static_cast<int>(std::ceil((v - low) / cell - 0.5f)), 0, n); };
-        const int ax = first(minX - fat, lowX);
-        const int bx = first(maxX + fat, lowX);
-        const int ay = first(minY - fat, lowY);
-        const int by = first(maxY + fat, lowY);
-        const int az = first(z0, lowZ);
-        const int bz = first(z1, lowZ);
+        const auto first = [&](float v, float low, int most) { return std::clamp(static_cast<int>(std::ceil((v - low) / cell - 0.5f)), 0, most); };
+        const int ax = first(minX - fat, lowX, n);
+        const int bx = first(maxX + fat, lowX, n);
+        const int ay = first(minY - fat, lowY, n);
+        const int by = first(maxY + fat, lowY, n);
         for (int y = ay; y < by; ++y) {
             for (int x = ax; x < bx; ++x) {
                 const float px = lowX + (static_cast<float>(x) + 0.5f) * cell;
@@ -282,12 +274,61 @@ void fireCells(const std::vector<FireBlock>& blocks, const std::vector<float>& g
                     const size_t k = static_cast<size_t>(s);
                     in = px * nx[k] + py * ny[k] - far[k] <= fat;
                 }
-                for (int z = az; in && z < bz; ++z) {
+                if (!in) {
+                    continue;
+                }
+                const float low = lowOf(x, y);
+                const int az = first(z0, low, tall);
+                const int bz = first(z1, low, tall);
+                for (int z = az; z < bz; ++z) {
                     out[(static_cast<size_t>(z) * side + static_cast<size_t>(y)) * side + static_cast<size_t>(x)] = 255;
                 }
             }
         }
     }
+}
+
+void fireCells(const std::vector<FireBlock>& blocks, const std::vector<float>& ground, int net, float lowX, float lowY, float lowZ,
+               float cell, int n, std::vector<uint8_t>& out) {
+    const size_t side = static_cast<size_t>(n);
+    out.assign(side * side * side, 0);
+    // The ground: a column at a time, between the net's corners.
+    if (net >= 2 && ground.size() >= static_cast<size_t>(net) * static_cast<size_t>(net)) {
+        for (int y = 0; y < n; ++y) {
+            for (int x = 0; x < n; ++x) {
+                const float h = fireGroundAt(ground, net, n, x, y);
+                const int full = std::clamp(static_cast<int>(std::floor((h - lowZ) / cell + 0.5f)), 0, n);
+                for (int z = 0; z < full; ++z) {
+                    out[(static_cast<size_t>(z) * side + static_cast<size_t>(y)) * side + static_cast<size_t>(x)] = 255;
+                }
+            }
+        }
+    }
+    fireBlocksInto(blocks, lowX, lowY, cell, n, n, [lowZ](int, int) { return lowZ; }, out);
+}
+
+FireGround fireCellsOver(const std::vector<FireBlock>& blocks, const std::vector<float>& ground, int net, float lowX, float lowY, float cell,
+                         int n, int high, std::vector<uint8_t>& out) {
+    FireGround about;
+    const size_t floor = static_cast<size_t>(n) * static_cast<size_t>(n);
+    out.assign(floor * static_cast<size_t>(high), 0);
+    if (net < 2 || ground.size() < static_cast<size_t>(net) * static_cast<size_t>(net)) {
+        return about;
+    }
+    fireBlocksInto(blocks, lowX, lowY, cell, n, high, [&](int x, int y) { return fireGroundAt(ground, net, n, x, y); }, out);
+    const auto [least, most] = std::minmax_element(ground.begin(), ground.end());
+    about.low = *least;
+    about.span = std::max(0.05f, *most - *least);
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            const float share = std::clamp((fireGroundAt(ground, net, n, x, y) - about.low) / about.span, 0.0f, 1.0f);
+            const int step = static_cast<int>(share * 102.0f + 0.5f);
+            for (size_t i = static_cast<size_t>(y) * static_cast<size_t>(n) + static_cast<size_t>(x); i < out.size(); i += floor) {
+                out[i] = static_cast<uint8_t>(out[i] > 127 ? 153 + step : step);
+            }
+        }
+    }
+    return about;
 }
 
 }  // namespace colony

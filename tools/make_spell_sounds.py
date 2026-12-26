@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Cuts and layers the sounds of Fireball, Thunderbolt and Cone of cold, and of every lightning strike near by (docs/design/abilities.md), from CC0
+"""Cuts and layers the sounds of Fireball, Thunderbolt, Cone of cold and the void rift, and of every lightning strike near by (docs/design/abilities.md), from CC0
 recordings of real thunder, fire, electric arcs, gas under pressure, winter storms and breaking ice (freesound.org, ids in RECORDINGS).
 
-    python3 tools/make_spell_sounds.py <folder with <id>.wav, mono, 44100 Hz, 16 bit> [fire] [bolt] [cold]
+    python3 tools/make_spell_sounds.py <folder with <id>.wav, mono, 44100 Hz, 16 bit> [fire] [bolt] [cold] [rift]
 
-The finished files are in Git (game/Content/Rim3D/Sounds/cues/Spell_* and Lightning_*), so this only runs again to change them.
+The finished files are in Git (game/Content/Rim3D/Sounds/cues/Spell_*, Lightning_* and Rift_*), so this only runs again to change them.
 Needs numpy. The loops join up with themselves without a click."""
 import sys
 import wave
@@ -24,6 +24,9 @@ RECORDINGS = {
     642961: "a fire extinguisher let go", 696013: "a fire extinguisher let go", 540091: "a rocket's blast", 675701: "a blizzard", 875997: "a storm whistling",
     677716: "icicles breaking", 677717: "icicles breaking", 677718: "icicles breaking", 422633: "ice breaking", 329744: "ice breaking", 855116: "a thin sheet of ice cracking",
     206155: "ice out of a freezer", 719973: "a block of ice breaking", 411979: "ice forming",
+    222521: "stony soil cracking open", 438684: "a small rockslide", 844329: "a stone slab dragged over stone", 871629: "digging in stony dirt",
+    675728: "rocks and dirt coming down", 675887: "somebody climbing a bank, dirt coming loose", 504626: "a heavy body falling on dirt",
+    170594: "slow breathing in a tomb", 516643: "mud squelching", 452109: "a branch breaking",
 }
 rng = np.random.default_rng(81224)
 SOURCE = Path(".")
@@ -224,8 +227,57 @@ def cold():
         save("Spell_IceCrack", take, fade(lay(s, *parts), 0.001, 0.5), 0.6)
 
 
+def rift():
+    # The ground tears open: soil cracks, roots go, stones slide in after it, then something far down lets its breath out.
+    for take in (1, 2):
+        s = 4.2
+        t = clock(s)
+        tear = full(cut(222521, 0.1 + 0.9 * (take - 1), s, 0.82)) * np.interp(t, (0, 0.05, 1.2, 2.6, s), (0, 1, 0.8, 0.25, 0))
+        slab = full(cut(844329, 5.6 + take, s, 0.7)) * np.interp(t, (0, 0.2, 1.4, 2.4, s), (0, 0.7, 1, 0.1, 0))
+        slide = full(cut(438684, 0.4 + 7.0 * (take - 1), s, 0.9)) * np.interp(t, (0, 0.4, 1.6, 3.2, s), (0, 0.5, 1, 0.3, 0))
+        roots = [(k, rng.uniform(0.35, 0.8), 0.10 + 1.3 * rng.random()) for k in knocks(452109, 5, 0.5, 0.65 + 0.1 * take)]
+        breath = full(band(cut(170594, 3.9, s, 0.60), 30, 900)) * np.interp(t, (0, 1.2, 2.2, s), (0, 0.1, 1, 0))
+        save("Rift_Open", take, fade(lay(s, (tear, 1.0, 0.0), (slab, 0.55, 0.0), (slide, 0.6, 0.25), (thump(70, 26, 0.12, 0.5, 2.0), 0.9, 0.0), (breath, 0.8, 0.0), *roots), 0.002, 0.9), 0.97, 1.5)
+    # It stands open: a breath too slow for anything alive, and thick stuff turning over.
+    s = 14.0
+    t = clock(s)
+    breath = full(band(cut(170594, 1.0, s, 0.62), 28, 700))
+    under = full(band(cut(222521, 1.0, s, 0.55), 22, 140)) * (0.7 + 0.3 * np.sin(2 * np.pi * t / 7.0))
+    wet = [(band(k, 80, 1400), rng.uniform(0.05, 0.16), 0.5 + (s - 2.0) * rng.random()) for k in knocks(516643, 5, 0.9, 0.42) + knocks(516643, 5, 0.9, 0.55, 1)]
+    save("Rift_Hold", 1, loop(lay(s, (breath, 1.0, 0.0), (under, 0.45, 0.0), *wet), 1.5), 0.6)
+    # It shuts: the breath drawn back in, then the ground coming together over it.
+    for take in (1, 2):
+        s = 3.4
+        t = clock(s)
+        pull = full(band(cut(170594, 3.9, s, 0.8), 40, 1800))[::-1] * np.interp(t, (0, 1.5, 1.8, s), (0, 1, 0, 0))
+        shut = full(cut(222521, 0.3 + take, 1.6, 0.75)) * np.interp(clock(1.6), (0, 0.02, 0.4, 1.6), (0, 1, 0.4, 0))
+        falls = full(cut(675728, 1.0 + 5.2 * (take - 1), 2.0, 0.9)) * np.interp(clock(2.0), (0, 0.2, 2.0), (0, 1, 0))
+        save("Rift_Close", take, fade(lay(s, (pull, 0.8, 0.0), (shut, 1.0, 1.6), (thump(64, 30, 0.06, 0.25), 0.9, 1.6), (falls, 0.45, 1.65)), 0.02, 0.5), 0.9, 1.4)
+    # Something heavy on its way up the inside, quick, dirt running down past it.
+    for take, start in ((1, 65.6), (2, 27.0), (3, 11.0)):
+        s = 1.9
+        t = clock(s)
+        scrape = full(cut(675887 if take < 3 else 871629, start, s, 0.8)) * np.interp(t, (0, 0.15, 1.5, s), (0, 0.8, 1, 0))
+        claws = [(k, rng.uniform(0.3, 0.7), 0.08 + 0.17 * i + 0.05 * rng.random()) for i, k in enumerate(knocks(871629, 8, 0.25, 0.8 + 0.07 * take, take))]
+        runs = full(band(cut(438684, 10.0 + 3 * take, s, 1.1), 300)) * np.interp(t, (0, 0.6, s), (0.1, 0.7, 0))
+        save("Rift_Climb", take, fade(lay(s, (scrape, 0.8, 0.0), (runs, 0.45, 0.0), *claws), 0.01, 0.35), 0.8, 1.3)
+    # A hand down on the edge: flesh and weight on dirt, and what it tears loose.
+    for take in (1, 2, 3, 4):
+        s = 0.9
+        slap = full(cut(504626, 0.0, 0.7, 1.05 + 0.13 * take)) * np.exp(-clock(0.7) / 0.14)
+        bits = [(k, rng.uniform(0.15, 0.45), 0.05 + 0.35 * rng.random()) for k in knocks(871629, 4, 0.22, 1.0 + 0.1 * take, take)]
+        save("Rift_Grip", take, fade(lay(s, (slap, 1.0, 0.0), (thump(120, 55, 0.02, 0.05, 0.3), 0.5, 0.0), *bits), 0.0005, 0.3), 0.85, 1.4)
+    # No legs: drawn up out of thick stuff that doesn't want to let go.
+    for take in (1, 2):
+        s = 2.8
+        t = clock(s)
+        suck = full(band(cut(516643, 0.3, s, 0.50 + 0.06 * take), 60, 3000)) * np.interp(t, (0, 0.4, 2.0, s), (0, 0.6, 1, 0))
+        drawn = full(band(cut(170594, 25.5 + 4 * take, s, 0.9), 60, 1500)) * np.interp(t, (0, 1.9, 2.3, s), (0.1, 1, 0.3, 0))
+        save("Rift_Rise", take, fade(lay(s, (suck, 1.0, 0.0), (drawn, 0.6, 0.0)), 0.05, 0.5), 0.8, 1.3)
+
+
 if __name__ == "__main__":
     SOURCE = Path(sys.argv[1])
-    for name, make in (("fire", fire), ("bolt", bolt), ("cold", cold)):
+    for name, make in (("fire", fire), ("bolt", bolt), ("cold", cold), ("rift", rift)):
         if len(sys.argv) < 3 or name in sys.argv[2:]:
             make()

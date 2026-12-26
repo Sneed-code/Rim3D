@@ -88,6 +88,8 @@ public:
 	bool SpawnNapalmStream(const FVector& Muzzle, const FVector& Target, float Seconds);
 	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): earth and stones flung up round the hole.
 	void SpawnBurrowBurst(const FVector& Ground, float Strength);
+	/** A heavy hand or claw that comes down on the edge of a hole: a slap of dust and a few clods, thrown along `Way`. */
+	void SpawnGripDust(const FVector& At, const FVector& Way);
 	/**
 	 * Something heavy striking the ground from the sky (docs/design/mech-clusters.md "The landing"): earth thrown out in uneven
 	 * tongues, a skirt of dust that rolls out low and thins at its edge, and a slower cloud that stands over the place and

@@ -91,6 +91,17 @@ namespace
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"return LiveInk(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, Grain, Age, Steps, See, Still, normalize(Sun), SunLight, SkyLight) * Fade;\n");
 
+	// The miasma of a void rift (LiveMiasma): the cube is Wide each way and as high as its ground is uneven and the vapour above it, from a
+	// little under the lowest ground up (USpellGasSubsystem::TickLive sets it so).
+	const TCHAR* const SpellArtMiasmaCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 size = float3(Wide, Wide, GroundSpan + High + 0.6);\n"
+		"float3 low1 = Low + float3(0.0, 0.0, GroundLow - 0.3);\n"
+		"float3 eye = low1 + (Eye / 100.0 + 0.5) * size;\n"
+		"float3 way = low1 + (Out / 100.0 + 0.5) * size - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"return LiveMiasma(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, High, GroundLow, GroundSpan, Throat, Seed, Grain, Age, Steps, normalize(Sun), SunLight, SkyLight) * Fade;\n");
+
 	// What a spell leaves along its way (SpellStreak.ush): the cube is BoxSize metres wide each way, its middle at BoxAt as seen from where the way begins.
 	const TCHAR* const SpellArtStreakCode = TEXT(
 		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
@@ -475,6 +486,36 @@ namespace
 		return SpellArtFinish(Material);
 	}
 
+	/** The miasma of a void rift, worked out live (LiveGasFire.h). Its texture parameters are set in the game; `Stand` stands in for them. */
+	bool SpellArtMiasma()
+	{
+		UTexture* Stand = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("%s/T_SpellBurst.T_SpellBurst"), SpellFxData::Folder));
+		UMaterial* Material = Stand ? SpellArtNew(TEXT("M_SpellMiasma"), BLEND_AlphaComposite) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("SpellMiasma"), TEXT("/Plugin/LiveGas/Private/LiveGasLook.ush"), SpellArtMiasmaCode, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtVolumes(Material, Custom, Stand);
+		SpellArtVector(Material, Custom, TEXT("Low"), FLinearColor(-8.625f, -8.625f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtScalar(Material, Custom, TEXT("Wide"), 17.25f);
+		SpellArtScalar(Material, Custom, TEXT("High"), 2.156f);
+		SpellArtScalar(Material, Custom, TEXT("GroundLow"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("GroundSpan"), 0.05f);
+		SpellArtScalar(Material, Custom, TEXT("Throat"), 2.0f);
+		SpellArtScalar(Material, Custom, TEXT("Seed"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Grain"), 0.050f);
+		SpellArtScalar(Material, Custom, TEXT("Age"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 84.0f);
+		SpellArtScalar(Material, Custom, TEXT("Fade"), 1.0f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
 	/** What a knell's pulse, a frostbolt or a blink leaves along one straight stretch. */
 	bool SpellArtStreak()
 	{
@@ -712,6 +753,7 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	Failures += SpellArtLive() ? 0 : 1;  // after the burst: it borrows its texture
 	Failures += SpellArtCold() ? 0 : 1;
 	Failures += SpellArtInk() ? 0 : 1;
+	Failures += SpellArtMiasma() ? 0 : 1;
 	Failures += SpellArtStreak() ? 0 : 1;
 	Failures += SpellArtIce(TEXT("M_SpellIce"), false) ? 0 : 1;
 	Failures += SpellArtIce(TEXT("M_SpellIceBit"), true) ? 0 : 1;

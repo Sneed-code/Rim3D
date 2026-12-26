@@ -2,6 +2,7 @@
 #include "ColonySim/AnimalLook.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/BodyMass.h"
+#include "ColonySim/ClimbOut.h"
 #include "ColonySim/Sound.h"
 #include "ColonySim/StrikeDrive.h"
 #include "SoundSubsystem.h"
@@ -413,7 +414,18 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
 	float DeltaTime, int32 Speed)
 {
-	DrawFromSim(Bridge, Now, Before, DeltaTime, Speed);
+	if (Now.rising.falls && Now.rising.share >= 0.0f && (Now.dead || Now.downed))
+	{
+		// Killed before it had got out of a rift: it slides back in as it hung there, and lies nowhere.
+		colony::ThingView Falls = Now;
+		Falls.dead = false;
+		Falls.downed = false;
+		DrawFromSim(Bridge, Falls, Before, DeltaTime, Speed);
+	}
+	else
+	{
+		DrawFromSim(Bridge, Now, Before, DeltaTime, Speed);
+	}
 	DrawnHitStep = Bridge.GetCurrentSnapshot().steps + Now.meleeStepsLeft;  // the same all through one wind-up
 	if (DrawnView.IsValid())
 	{
@@ -425,6 +437,38 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 }
 
+bool ASimAnimalActor::PlaceRising(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, FVector& Location)
+{
+	const bool bNow = Now.rising.share >= 0.0f;
+	const bool bWas = Before && Before->rising.share >= 0.0f;
+	if (!bNow && !bWas)
+	{
+		return false;
+	}
+	const colony::ThingView::Rising& Rising = bNow ? Now.rising : Before->rising;
+	Climb.Share = FMath::Clamp(FMath::Lerp(bWas ? Before->rising.share : Rising.share, bNow ? Now.rising.share : 1.0f, Bridge.GetBlendAlpha()), 0.0f, 1.0f);
+	const FVector Way(Rising.dx, Rising.dy, 0.0);
+	const FVector Stand = Bridge.SimToWorld(Rising.x, Rising.y, Now.level);
+	Climb.Hole = Bridge.SimToWorld(Rising.x - Rising.dx * Rising.away, Rising.y - Rising.dy * Rising.away, Now.level);
+	Climb.RadiusCm = Rising.hole * 100.0f;
+	Climb.WayCm = Rising.way * 100.0f;
+	// How high its middle is and how deep it must hang to be out of sight, off the model's own box (tools/monsters/climb.py has the same).
+	const FBox Box = Model.Mesh->GetImportedBounds().GetBox().TransformBy(Body->GetRelativeTransform());
+	const float Middle = FMath::Max(10.0f, static_cast<float>(Box.Min.Z + Box.Max.Z) * 0.5f);
+	const float Half = static_cast<float>(Box.Max.X - Box.Min.X) * 0.5f;
+	Climb.MiddleCm = Middle;
+	Climb.DepthCm = Middle + 0.87f * FMath::Min(Half, 1.4f * Middle) + 0.5f * FMath::Max(0.0f, static_cast<float>(Box.Max.Z) - Middle) + 25.0f;
+	// The body as a whole: what has legs that are placed one by one gets this from LegGait::climb instead.
+	const colony::climb::Body Hangs = colony::climb::bodyAt(Climb.Share, Rising.floats);
+	Yaw = static_cast<float>(Way.Rotation().Yaw) + (Rising.floats ? colony::climb::turnAt(Climb.Share) : 0.0f);
+	RisingLean = FRotator(Hangs.pitchDeg, Yaw, Hangs.rollDeg);
+	const FVector Turns(0.0, 0.0, static_cast<double>(Middle));
+	RisingFoot = FTransform(FRotator(0.0, Yaw, 0.0), Stand);
+	Location = Stand + Way * static_cast<double>(Hangs.ahead * Climb.WayCm) + FVector(0.0, 0.0, static_cast<double>(Hangs.rise * Climb.DepthCm))
+		+ Turns - RisingLean.RotateVector(Turns);
+	return true;
+}
+
 void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
 	float DeltaTime, int32 Speed)
 {
@@ -433,6 +477,8 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		return;
 	}
+	// On its way out of a rift (docs/design/void-rift.md): where it is, and how it leans, is one rule for every body.
+	const bool bRising = Model.Mesh && Body && PlaceRising(Bridge, Now, Before, Location);
 	// Shut in ice (docs/design/abilities.md "Cone of cold"): stiff as they were caught, slid along by the wind if it is strong
 	// enough. Their clips stand still too, so they go on from there when it breaks.
 	const UFrostSubsystem* Frost = GetWorld()->GetSubsystem<UFrostSubsystem>();
@@ -457,9 +503,13 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	const float Vx = Before ? FMath::Lerp(Before->vx, Now.vx, Alpha) : Now.vx;
 	const float Vy = Before ? FMath::Lerp(Before->vy, Now.vy, Alpha) : Now.vy;
 	const FVector Velocity(Vx * colony::kStepsPerRealSecondAt1x * 100.0f, Vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
-	float Moving = Velocity.Size2D();
+	float Moving = bRising ? 0.0f : Velocity.Size2D();  // its legs climb, they don't walk
 
-	if (Now.mountedBy != colony::kNoEntity && !Now.dead && !Now.downed)
+	if (bRising)
+	{
+		HeavyTurnRate = 0.0f;  // (PlaceRising set its yaw)
+	}
+	else if (Now.mountedBy != colony::kNoEntity && !Now.dead && !Now.downed)
 	{
 		// Under a rider: exactly the way the sim has it point, as the rider reckons it too (RideDraw::MountYaw).
 		Yaw = RideDraw::MountYaw(Now, Before, Alpha);
@@ -505,7 +555,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	// A war machine standing to fight turns its whole body round to face its target (or the way the sim faces it), at a
 	// heavy pace, its legs walking it round (below), instead of only its turret.
 	float TurnLeftDeg = 0.0f;
-	if (Now.lifeStage < 0 && !Now.dead && !Now.downed && Moving <= AnimalTurnSpeed && !bTeleported)
+	if (Now.lifeStage < 0 && !bRising && !Now.dead && !Now.downed && Moving <= AnimalTurnSpeed && !bTeleported)
 	{
 		float WantYaw = Yaw;
 		FVector Target;
@@ -604,7 +654,11 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 			JoltAngle = JoltSpeed = FVector2D::ZeroVector;
 		}
 	}
-	if (PlaceOnWall(Now, Before, Location, Alpha, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	if (bRising)
+	{
+		SetActorLocationAndRotation(Location, RisingLean);
+	}
+	else if (PlaceOnWall(Now, Before, Location, Alpha, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
 	{
 		SetActorLocationAndRotation(Location, WallPlace.GetRotation());
 		Yaw = static_cast<float>(WallPlace.Rotator().Yaw);
@@ -763,9 +817,9 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 						const colony::StrikeBody Drive = colony::strikeBody(Blow->GetCurrentTime(), StrikeAtClip, SizeCm, Room, Kg);
 						Lean = FTransform(FRotator(Drive.pitchDeg, 0.0, 0.0), FVector(Drive.ahead, 0.0, Drive.up)) * Lean;
 					}
-					const FTransform Stands = bOnWall ? WallFlat : FTransform(FRotator(0.0, Yaw, 0.0), Location);
+					const FTransform Stands = bRising ? RisingFoot : bOnWall ? WallFlat : FTransform(FRotator(0.0, Yaw, 0.0), Location);
 					Feet.Apply(*Posed, Stands, Lean, Ground, bStrike, bTeleported || !bFeetPlaced, DeltaTime * static_cast<float>(Speed),
-						Detail == ESimAnimalDetail::Near && !bOnWall, bOnWall ? WallFlat.Inverse() * WallPlace : FTransform::Identity);
+						Detail == ESimAnimalDetail::Near && !bOnWall, bOnWall ? WallFlat.Inverse() * WallPlace : FTransform::Identity, bRising ? &Climb : nullptr);
 					bFeetPlaced = true;
 				}
 			}

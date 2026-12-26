@@ -861,6 +861,42 @@ void UBlastFxSubsystem::SpawnBurrowBurst(const FVector& Ground, float Strength)
 	}
 }
 
+void UBlastFxSubsystem::SpawnGripDust(const FVector& At, const FVector& Way)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 14)
+	{
+		return;
+	}
+	for (int32 I = 0; I < 5; ++I)
+	{
+		FSprite& Dust = Add(EKind::Smoke);
+		const FVector Out = (Way * Random.FRandRange(0.3f, 1.0f) + FVector(Random.FRandRange(-0.8f, 0.8f), Random.FRandRange(-0.8f, 0.8f), 0.25)).GetSafeNormal();
+		Dust.Position = At + Out * 10.0f + FVector(0.0, 0.0, 4.0);
+		Dust.Velocity = Out * Random.FRandRange(90.0f, 240.0f);
+		Dust.Drag = 3.5f;
+		Dust.Gravity = -6.0f;
+		Dust.Wind = 0.6f;
+		Dust.StartCm = 14.0f;
+		Dust.EndCm = Random.FRandRange(55.0f, 95.0f);
+		Dust.Life = Random.FRandRange(0.8f, 1.5f);
+		Dust.FadeIn = 0.03f;
+		Dust.Opacity = 0.5f;
+		Dust.Tint = FLinearColor::LerpUsingHSV(BlastDust, BlastSoil, Random.FRandRange(0.2f, 0.7f));
+	}
+	for (int32 I = 0; I < 7; ++I)
+	{
+		FSprite& Clod = Add(EKind::Spark);
+		Clod.Position = At + FVector(0.0, 0.0, 5.0);
+		Clod.Velocity = (Way * Random.FRandRange(-0.6f, 1.0f) + FVector(Random.FRandRange(-0.7f, 0.7f), Random.FRandRange(-0.7f, 0.7f), Random.FRandRange(0.5f, 1.3f))) * Random.FRandRange(120.0f, 260.0f);
+		Clod.Gravity = 980.0f;
+		Clod.Drag = 0.4f;
+		Clod.Life = Random.FRandRange(0.4f, 0.8f);
+		Clod.StartCm = Clod.EndCm = Random.FRandRange(1.5f, 4.0f);
+		Clod.FireGain = 0.0f;
+		Clod.Tint = BlastSoil;
+	}
+}
+
 void UBlastFxSubsystem::AddBurrowTrail(const FVector& Ground, const FVector& Way, float DeltaTime)
 {
 	if (!EnsureScene() || DeltaTime <= 0.0f || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 120)

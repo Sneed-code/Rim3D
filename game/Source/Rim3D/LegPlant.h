@@ -57,6 +57,17 @@ struct FSimLegCarry
  * A creature's feet (docs/design/insect-motion.md): the clip's pose goes in, the sim plugin's LegGait decides where each foot
  * stands or swings, lays the body to the ground and bends the legs. Any number of legs. Cosmetic.
  */
+/** One on its way out of a hole in the ground (ColonySim/ClimbOut.h, docs/design/void-rift.md): `Actor` in Apply is then where it will stand. */
+struct FSimClimbOut
+{
+	float Share = 0.0f;                     // 0 to 1 of the way
+	FVector Hole = FVector::ZeroVector;     // its middle, on the ground, world cm
+	float RadiusCm = 200.0f;
+	float WayCm = 200.0f;                   // how far it hangs from where it will stand, level
+	float DepthCm = 200.0f;                 // and how far below that
+	float MiddleCm = 50.0f;                 // how high over its feet its body turns
+};
+
 class FSimLegPlant
 {
 public:
@@ -81,7 +92,7 @@ public:
 	 * `bCareful`: up close, feet look for a hold and may slip. `Stand`: where all of that is in the world, for one that stands
 	 * on a wall: `Actor` and `Ground` are then in a flat space of its own that this turns onto the wall.
 	 */
-	void Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful = true, const FTransform& Stand = FTransform::Identity);
+	void Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful = true, const FTransform& Stand = FTransform::Identity, const FSimClimbOut* Climb = nullptr);
 
 	/** The mean way from the body's middle to a foot, cm (LegGait::size). */
 	float GetSizeCm() const { return Gait.size(); }

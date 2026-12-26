@@ -9,13 +9,16 @@
 class UObject;
 class UTextureRenderTargetVolume;
 
-/** A stretch of the world a fire is worked out in: a cube of LiveGasPlan::Cells cells each way. Metres, seen from the burst's place. */
+/** A stretch of the world a fire is worked out in: a cube of LiveGasPlan::Cells cells each way, but for a miasma. Metres, seen from the burst's place. */
 struct FLiveGasBox
 {
 	FVector3f Low = FVector3f::ZeroVector;
 	float Cell = 0.1f;
 
-	float Wide() const { return Cell * static_cast<float>(LiveGasPlan::Cells); }
+	FIntVector Cells = FIntVector(LiveGasPlan::Cells);
+
+	float Wide() const { return Cell * static_cast<float>(Cells.X); }
+	float High() const { return Cell * static_cast<float>(Cells.Z); }
 };
 
 /** Something that moves through the fire, as a capsule: a body, an animal, a crate in flight. Metres, metres a second. */
@@ -42,6 +45,15 @@ struct FLiveGasInk
 	float HeartUp = 0.5f;
 };
 
+/** Heavy vapour that wells up out of a hole in the ground and lies about it until it is shut (docs/design/void-rift.md). */
+struct FLiveGasMiasma
+{
+	float Hole = 2.0f;     // metres from the hole's middle to its edge, once it is open
+	/** The lowest ground in its box, metres from its place, and how much higher the highest is. */
+	float GroundLow = 0.0f;
+	float GroundSpan = 0.05f;
+};
+
 /**
  * One burst of fire, worked out live on the graphics card (docs/design/abilities.md "Live fire"): how the hot gas is flung out, goes
  * round walls and people, through doors and windows, burns, rolls up, rises and turns to smoke. Nothing of it is played back; the
@@ -56,8 +68,9 @@ class LIVEGAS_API FLiveGasFire
 public:
 	static constexpr int32 MostBodies = 24;
 
-	/** The two textures a fire is seen by: heat, soot, sky and glow; dust and sun. Keep them in a UPROPERTY; they can be used again. */
-	static bool MakeTargets(UObject* Outer, UTextureRenderTargetVolume*& Look, UTextureRenderTargetVolume*& More);
+	/** The two textures a fire is seen by: heat, soot, sky and glow; dust and sun. Keep them in a UPROPERTY; they can be used
+	 *  again. `bLow`: for a miasma, whose box is another shape and which has its ground in the second as well. */
+	static bool MakeTargets(UObject* Outer, UTextureRenderTargetVolume*& Look, UTextureRenderTargetVolume*& More, bool bLow = false);
 	/** This graphics card can do it. */
 	static bool IsSupported();
 
@@ -67,6 +80,8 @@ public:
 	FLiveGasFire(const FLiveGasBlast& Blast, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	/** The same for a starless maw `ReachM` wide each way. It has one box, and lasts until Shut and a little over. */
 	FLiveGasFire(const FLiveGasInk& Ink, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
+	/** The same for the miasma of a void rift, `ReachM` wide each way. It has one box, and lasts until Shut and a little over. */
+	FLiveGasFire(const FLiveGasMiasma& Miasma, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	~FLiveGasFire();
 	UE_NONCOPYABLE(FLiveGasFire);
 
@@ -86,11 +101,19 @@ public:
 	/** A starless maw closes: what is there is drawn back in. */
 	void Shut();
 	bool IsInk() const { return bInk; }
+	bool IsMiasma() const { return bMiasma; }
+	/** How far open the hole is now, 0 to 1; and what its ground is, when it was dug or built on. */
+	void SetOpen(float Share) { Open = FMath::Clamp(Share, 0.0f, 1.0f); }
+	void SetGround(float InLow, float InSpan) { Miasma.GroundLow = InLow; Miasma.GroundSpan = InSpan; }
+	const FLiveGasMiasma& GetMiasma() const { return Miasma; }
+	/** The hole's ragged edge is its own (RiftEdge). */
+	uint32 GetSeed() const { return Seed; }
+	float GetOpen() const { return Open; }
 	/** Seconds since it was shut; below 0: it stands open. */
 	float GetShutAge() const { return ShutAt < 0.0f ? -1.0f : Age - ShutAt; }
 	bool IsCold() const { return bCold; }
 	/** How many boxes it is worked out in, one after the other. */
-	int32 GetBoxes() const { return bCold || bInk ? 1 : LiveGasPlan::Stages; }
+	int32 GetBoxes() const { return bCold || bInk || bMiasma ? 1 : LiveGasPlan::Stages; }
 	const FLiveGasBlast& GetBlast() const { return Blast; }
 	/** The mouth moves with the hands; `bBlows` false: broken off, what is out goes on. */
 	void MoveMouth(const FVector3f& Mouth, bool bBlows);
@@ -120,6 +143,9 @@ private:
 	bool bCellsNew = true;
 	bool bCold = false;
 	bool bInk = false;
+	bool bMiasma = false;
+	FLiveGasMiasma Miasma;
+	float Open = 0.0f;
 	float ShutAt = -1.0f;
 	bool bBlowing = true;
 	FLiveGasBlast Blast;

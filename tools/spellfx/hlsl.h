@@ -60,6 +60,7 @@ struct Volume {
     int3 n;
     std::vector<float4> d;
     explicit Volume(int k = 0) : n(k, k, k), d(static_cast<size_t>(k) * static_cast<size_t>(k) * static_cast<size_t>(k)) {}
+    explicit Volume(int3 k) : n(k), d(static_cast<size_t>(k.x) * static_cast<size_t>(k.y) * static_cast<size_t>(k.z)) {}
     size_t at(int x, int y, int z) const { return static_cast<size_t>(x + n.x * (y + n.y * z)); }
     float4 get(int3 p) const { return p.x < 0 || p.y < 0 || p.z < 0 || p.x >= n.x || p.y >= n.y || p.z >= n.z ? float4() : d[at(p.x, p.y, p.z)]; }
     float4 tap(float3 q) const {

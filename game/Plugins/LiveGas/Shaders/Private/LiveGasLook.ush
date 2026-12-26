@@ -298,3 +298,115 @@ float4 LiveInk(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wid
 	float cover = (1.0 - left) * lerp(1.0, lerp(0.990 - 0.035 * gap, 0.998, far1), See);
 	return float4(light.x, light.y, light.z, cover);
 }
+
+// The rift's own edge, as RiftEdge in LiveGasKernels.ush.
+float LgRiftEdge(float x, float y, float seed)
+{
+	float a = atan2(y, x + 0.00001);
+	return 0.84 + 0.09 * sin(2.0 * a + seed * 1.7) + 0.07 * sin(3.0 * a + seed * 2.9) + 0.045 * sin(7.0 * a + seed * 0.7) + 0.025 * sin(13.0 * a + seed * 4.1);
+}
+
+// Miasma (docs/design/void-rift.md): a heavy bruised vapour that lies on the ground, darker the deeper one looks into it, with cold light
+// coming up through it out of the rift. The box is Wide each way and High over the ground, whose height there MORE holds: GroundLow and up
+// to GroundSpan more. Throat: how wide the rift is now; where a ray ends on the ground inside it there is no ground, only depth.
+float4 LiveMiasma(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float High, float GroundLow, float GroundSpan, float Throat, float Seed, float Grain, float T, float Steps, float3 Sun, float3 SunLight, float3 SkyLight)
+{
+	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
+	float3 a = (Low + float3(0.0, 0.0, GroundLow - 0.3) - Eye) * inv;
+	float3 b = (Low + float3(Wide, Wide, GroundLow + GroundSpan + High) - Eye) * inv;
+	float3 lo = min(a, b);
+	float3 hi = max(a, b);
+	float from = max(max(max(lo.x, lo.y), lo.z), 0.0);
+	float to = min(min(min(hi.x, hi.y), hi.z), Stop);
+	float3 light = float3(0.0, 0.0, 0.0);
+	if (to <= from)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float3 mid = Low + float3(0.5 * Wide, 0.5 * Wide, 0.0);
+	float cell = Wide / 256.0;
+	float pace = max((to - from) / Steps, cell * 0.55);
+	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
+	float left = 1.0;
+	float c = dot(Way, Sun);
+	float ahead = 0.70 + 1.1 * pow(saturate(0.5 + 0.5 * c), 7.0);
+	// Its fine curls creep outward with it: two sets that take turns, or they would be drawn out for ever.
+	float turn1 = frac(T / 3.4);
+	float turn2 = frac(T / 3.4 + 0.5);
+	float share = abs(1.0 - 2.0 * turn1);
+	for (int i = 0; i < 220; ++i)
+	{
+		if (at >= to || left < 0.012) { break; }
+		float3 p = Eye + Way * at;
+		float3 u = float3((p.x - Low.x) / Wide, (p.y - Low.y) / Wide, 0.5);
+		float ground = Low.z + GroundLow + GroundSpan * MORE(u).z;
+		float over = p.z - ground;
+		at += pace;
+		if (over > High || over < -0.05)
+		{
+			at += pace;
+			continue;
+		}
+		u.z = max(over, 0.11) / High;  // its lowest cells are swept thin by the ground: they look like those above
+		if (LOOK(u).y < 0.05)
+		{
+			at += pace * 0.6;
+			continue;
+		}
+		float3 o = p - mid;
+		float r = length(float2(o.x, o.y));
+		float3 out1 = float3(o.x, o.y, 0.0) / max(r, 0.3);
+		float3 q1 = float3(p.x, p.y, over * 1.5) - out1 * (1.5 * (turn1 - 0.5));
+		float3 q2 = float3(p.x, p.y, over * 1.5) - out1 * (1.5 * (turn2 - 0.5)) + float3(7.0, 3.0, 0.0);
+		float3 rise = float3(0.0, 0.0, T * 0.10);
+		q1 = (q1 - rise) / (Grain * 7.0);
+		q2 = (q2 - rise) / (Grain * 7.0);
+		float3 push1 = float3(LgLump(q1) - 0.5, LgLump(q1 + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q1 + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 push2 = float3(LgLump(q2) - 0.5, LgLump(q2 + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q2 + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 push = push1 * (1.0 - share) + push2 * share;
+		float3 f1 = q1 * 2.9 + push1 * 1.6;
+		float3 f2 = q2 * 2.9 + push2 * 1.6;
+		float curl = lerp(0.62 * LgLump(f1) + 0.38 * LgLump(f1 * 2.4), 0.62 * LgLump(f2) + 0.38 * LgLump(f2 * 2.4), share);
+		u = u + float3(push.x, push.y, 0.0) * (3.2 * Grain / Wide);
+		u.z = max(0.11 / High, u.z + push.z * 2.6 * Grain / High);
+		float4 g = LOOK(u);
+		float4 m = MORE(u);
+		float fog = g.y * g.y * 2.0;
+		// Thin parts are torn into wisps; what is thick stays whole.
+		float thin = saturate(1.35 - 1.5 * fog);
+		fog = max(0.0, fog * (0.75 + 0.6 * curl) - thin * 0.42 * (1.0 - smoothstep(0.30, 0.68, curl)));
+		float thick = fog * 3.4;
+		float lit = left * (1.0 - exp(-thick * pace));
+		left -= lit;
+		float deep = max(0.75 * m.y, 0.42 * pow(max(m.y, 0.0001), 0.35));
+		float sky = pow(max(g.z, 0.0001), 0.75);
+		// Bruise colours: a sickly pale skin where light gets through, plum below, next to black over the rift.
+		float heart = saturate(1.0 - r / (1.9 * Throat + 0.2)) * saturate(1.15 - over / 0.8);
+		float skin = saturate(0.25 + 0.75 * sky) * (0.72 + 0.56 * curl);
+		float3 own = lerp(float3(0.060, 0.036, 0.082), float3(0.300, 0.262, 0.315), skin * skin);
+		own = own * lerp(1.0, 0.22, heart);
+		light += own * (SunLight * (0.62 * deep * ahead) + SkyLight * (0.10 + 0.95 * sky)) * lit;
+		float glow = g.w * g.w;
+		light += float3(0.40, 0.21, 0.95) * (lit * glow * (0.35 + 0.65 * curl) * 0.85);
+	}
+	// Where the rift is there is no ground.
+	if (left > 0.012 && Stop <= min(min(hi.x, hi.y), hi.z) + 0.05 && Way.z < 0.0)
+	{
+		float3 p = Eye + Way * Stop;
+		float3 u = float3((p.x - Low.x) / Wide, (p.y - Low.y) / Wide, 0.5);
+		float over = p.z - (Low.z + GroundLow + GroundSpan * MORE(u).z);
+		float3 o = p - mid;
+		float r = length(float2(o.x, o.y));
+		float crumb = LgLump(p * 5.0) * 0.6 + LgLump(p * 13.0) * 0.4;
+		float edge = Throat * (LgRiftEdge(o.x, o.y, Seed) + 0.10 * (crumb - 0.5));
+		float hole = smoothstep(0.0, 0.10, edge - r) * saturate(1.0 - (abs(over) - 0.10) / 0.10) * step(0.05, Throat);
+		float singe = 0.55 * saturate(1.0 - (r - edge) / (0.35 * Throat + 0.1)) * (0.4 + 0.6 * crumb) * saturate(1.0 - (abs(over) - 0.10) / 0.10) * step(0.05, Throat);
+		// Far down something moves, slowly, and shines a little.
+		float3 far1 = p + Way * (1.6 / max(-Way.z, 0.25));
+		float drift = LgLump(float3(far1.x * 1.3, far1.y * 1.3, T * 0.35));
+		float vein = saturate(1.0 - 9.0 * abs(LgLump(float3(far1.x * 0.9 + drift, far1.y * 0.9 - drift, T * 0.18)) - 0.5));
+		light += float3(0.40, 0.21, 0.95) * (left * hole * vein * drift * 0.16);
+		left = left * (1.0 - max(hole, singe));
+	}
+	return float4(light.x, light.y, light.z, 1.0 - left);
+}

@@ -5,17 +5,22 @@
 // there, bodies held stiff; one is struck and its ice comes apart, the other thaws by itself, and neither body jumps on the way.
 // Then the four of 2026-12-26: a knell knocks somebody away, a frostbolt shuts them in ice, a starless maw opens and closes, and a blink puts the
 // main character somewhere else at once, with the body that is drawn there in the same frame and no other jump.
+// Last a void rift (docs/design/void-rift.md) opens by the developer menu's event in front of them, and something climbs out of it. Seen: its miasma
+// worked out live, the hands on the edge, and a body that comes up and stands without a jump.
 // Each phase waits for what must have happened, never for a number of frames.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
 
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
 #include "ArcaneFxSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "FrostSubsystem.h"
 #include "LightningBoltSubsystem.h"
 #include "PawnActor.h"
 #include "ProtagonistPawn.h"
+#include "RiftFxSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -26,6 +31,7 @@
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/DevEvents.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -63,6 +69,16 @@ namespace
 		FVector2D BlinkFrom = FVector2D::ZeroVector;
 		int32 MawBefore = 0;
 		int32 FrozenSeen = 0;
+
+		// The rift: the first that climbs out, and how its drawn body went.
+		int32 RiftFramesBefore = 0;
+		colony::Entity Climber = colony::kNoEntity;
+		FVector ClimberAt = FVector::ZeroVector;
+		int64 ClimberStep = -1;
+		float ClimberFrom = 0.0f;   // cm over the edge of the hole where it was first and last seen
+		float ClimberTo = 0.0f;
+		float ClimberJump = 0.0f;   // cm in one step of the sim, at worst
+		bool bClimberOut = false;
 		float Behind = 0.0f;  // metres between the drawn body and the sim's after the blink, at worst
 		bool bAway = false;
 	};
@@ -707,4 +723,101 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Blink));
+
+	const auto Rifts = [this]() { return GetWorld()->GetSubsystem<URiftFxSubsystem>(); };
+	FPhase Rift;
+	Rift.Name = TEXT("spells_rift");
+	Rift.WarmupSeconds = 0.5f;
+	Rift.MeasureSeconds = 1.0f;
+	Rift.ScreenshotAt = 0.1f;
+	Rift.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Rifts())
+		{
+			Fail(TEXT("spells_rift: the protagonist is gone, or URiftFxSubsystem did not start"));
+			return;
+		}
+		State->RiftFramesBefore = Gas()->GetStats().RiftFrames;
+		colony::DevEventCommand Call;
+		Call.key = "incident:VoidRift";
+		Call.points = 300.0f;
+		Call.wish.hasCell = true;
+		Call.wish.cell = colony::CellPos{FMath::FloorToInt32(Me->x) + 14, FMath::FloorToInt32(Me->y), 0};
+		Bridge()->Submit(Call);
+	};
+	Rift.OnFrame = [=, this]()
+	{
+		const colony::Snapshot& Now = Bridge()->GetCurrentSnapshot();
+		if (State->Climber == colony::kNoEntity)
+		{
+			for (const colony::ThingView& View : Now.things)
+			{
+				if (View.rising.share >= 0.0f && View.rising.share < 0.5f && !View.rising.falls)
+				{
+					State->Climber = View.id;
+					break;
+				}
+			}
+		}
+		const colony::ThingView* View = State->Climber != colony::kNoEntity ? Now.find(State->Climber) : nullptr;
+		const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+		const ASimAnimalActor* Body = View && Animals ? Animals->FindAnimal(State->Climber) : nullptr;
+		if (!View || !Body || State->bClimberOut || (View->dead && !View->rising.falls))
+		{
+			return;
+		}
+		const FVector At = Body->GetActorLocation();
+		const int64 Steps = Now.steps;
+		if (State->ClimberStep < 0)
+		{
+			State->ClimberFrom = static_cast<float>(At.Z - Bridge()->SimToWorld(View->rising.x, View->rising.y, View->level).Z);
+		}
+		else
+		{
+			// By the sim's steps, whatever the frame rate; the blend may be one step ahead of them.
+			State->ClimberJump = FMath::Max(State->ClimberJump, static_cast<float>(FVector::Dist(At, State->ClimberAt)) / static_cast<float>(Steps - State->ClimberStep + 1));
+		}
+		State->ClimberAt = At;
+		State->ClimberStep = Steps;
+		if (View->rising.share < 0.0f)
+		{
+			State->bClimberOut = true;
+			State->ClimberTo = static_cast<float>(At.Z - Bridge()->SimToWorld(View->x, View->y, View->level).Z);
+		}
+	};
+	Rift.Ready = [=]() { return State->bClimberOut; };
+	Rift.Verify = [=, this]()
+	{
+		const FRiftStats& Seen = Rifts()->GetStats();
+		const int32 Live = Gas()->GetStats().RiftFrames - State->RiftFramesBefore;
+		PhaseNumbers.Add(TEXT("rifts"), Seen.Rifts);
+		PhaseNumbers.Add(TEXT("riftClimbers"), Seen.Climbers);
+		PhaseNumbers.Add(TEXT("riftGrips"), Seen.Grips);
+		PhaseNumbers.Add(TEXT("riftLiveFrames"), Live);
+		PhaseNumbers.Add(TEXT("climberFromCm"), State->ClimberFrom);
+		PhaseNumbers.Add(TEXT("climberToCm"), State->ClimberTo);
+		PhaseNumbers.Add(TEXT("climberCmAStep"), State->ClimberJump);
+		if (Seen.Rifts == 0)
+		{
+			Fail(TEXT("spells_rift: no rift opened"));
+		}
+		else if (Live == 0)
+		{
+			Fail(TEXT("spells_rift: its miasma was not worked out and drawn live (Plugins/LiveGas, M_SpellMiasma, art step spell-art)"));
+		}
+		else if (!State->bClimberOut)
+		{
+			Fail(TEXT("spells_rift: nothing climbed out of it"));
+		}
+		else if (State->ClimberFrom > -40.0f || FMath::Abs(State->ClimberTo) > 15.0f)
+		{
+			Fail(FString::Printf(TEXT("spells_rift: the body came from %.0f cm and ended at %.0f cm; it has to come up out of the ground and stand on it"), State->ClimberFrom, State->ClimberTo));
+		}
+		else if (State->ClimberJump > 45.0f)
+		{
+			Fail(FString::Printf(TEXT("spells_rift: the body jumped %.0f cm in one step"), State->ClimberJump));
+		}
+	};
+	Phases.Add(MoveTemp(Rift));
 }

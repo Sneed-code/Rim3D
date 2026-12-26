@@ -126,6 +126,17 @@ public:
     // and rises over what is under it. On an even floor this changes nothing.
     void follow(float seconds, const LegFrame& body, const Ground& ground, const std::vector<LegVec>& clipFeet);
 
+    // Instead of `step`, for one that climbs out of a hole (ClimbOut.h): `share` 0 to 1 of the way there, `stand` where it will stand,
+    // `hole` what it comes out of. Holds no memory of its own, but `landed` is told once. At 1 it stands as after `reset`.
+    struct Hole {
+        LegVec at;                // its middle, on the ground
+        float radius = 1.0f;
+        float way = 1.0f;         // how far it hangs from where it will stand, level
+        float depth = 1.0f;       // and how far below that
+        float middle = 0.5f;      // how high over its feet the body turns
+    };
+    void climb(float share, const LegFrame& stand, const Hole& hole, const Ground& ground);
+
     // 0 to 1: how rough the ground under it is now, and what is left of its stride (a clip plays that much faster for its pace).
     float roughness() const { return rough_; }
     float stride() const { return 1.0f - rules_.roughReach * rough_; }
@@ -163,6 +174,7 @@ public:
     float size() const { return size_; }
 
 private:
+    Ground overHole(const Ground& ground) const;
     bool mayLift(size_t leg) const;
     void lift(size_t leg, LegVec to, float seconds);
     // How the foot of a bent leg lies on the ground: moves its tip up where its toes would sink, returns the way to the ankle.
@@ -183,6 +195,9 @@ private:
     LegVec surge_, surgeSpeed_, wasMoving_;   // the body's swing about its place, in the body's own space
     float bow_ = 0.0f, bowSpeed_ = 0.0f, lean_ = 0.0f, crouch_ = 0.0f, nose_ = 0.0f, noseSpeed_ = 0.0f;
     bool placed_ = false;
+    bool climbs_ = false;        // on its way out of `hole_`, over which there is no ground
+    Hole hole_;
+    float climbed_ = 0.0f;
     float size_ = 1.0f;
     float pitch_ = 0.0f, roll_ = 0.0f, height_ = 0.0f;  // the body's slope (radians) and lift over the origin
     float swayX_ = 0.0f, swayY_ = 0.0f, dip_ = 0.0f, dipSpeed_ = 0.0f;
