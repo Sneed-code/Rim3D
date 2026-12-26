@@ -1,7 +1,7 @@
 [
   {
     "defName": "Story_PlaceToStand", "source": "ours", "label": "establish a colony", "questType": "Story", "story": true, "chapter": 1, "weight": 0,
-    "text": "You can't remember who you are, but you know how to stay alive. Before anything else your people need beds behind walls, a dry place for what you own, and enough growing to eat.",
+    "text": "You can't remember your own name, though your hands still know how to dress a wound. Before anything else your people need beds with walls round them, a dry place for what you own, and enough growing to eat.",
     "steps": [
       { "goal": "Bedrooms", "label": "Give everyone a bed in a bedroom of their own, with a roof over it" },
       { "goal": "Storage", "label": "Make 20 cells of storage under a roof", "count": 20 },
@@ -9,12 +9,12 @@
     ],
     "logs": ["Primer_ColdPrimer", "Primer_Hush", "Primer_Remnant", "Primer_Concord"],
     "effort": 1,
-    "doneText": "It isn't much, but it's yours. From here you can see the smoke that has been rising since the crash. Your ship came down over there.",
+    "doneText": "The roof leaks in the corners, but it beats the mud. From here you can see the black smoke that has been greasing the sky since the crash. Your ship came down over there.",
     "notes": "sneed 2026-12-23: the first quest is to establish a colony: bedrooms for the pawns, storage under cover, at least 100 cells growing food, roofs over it all. Steps in any order. docs/design/story.md."
   },
   {
     "defName": "Story_LongMercy", "source": "ours", "label": "find and investigate the ship you came on", "questType": "Story", "story": true, "chapter": 2, "after": "Story_PlaceToStand", "weight": 0, "inOrder": true,
-    "text": "The front half of the ship you fell from is still smoking, close enough to walk to. Someone aboard must have written down who you were. The machines that guarded her are still on their feet, some of them, and they are in bad shape.",
+    "text": "The front half of the ship you fell from is still burning, close enough to walk to. Somebody on board must have written down who you were. A few of her security machines survived the drop, half crushed, and they shoot at anything warm.",
     "sites": [
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home", "fromStart": true,
@@ -33,19 +33,19 @@
     ],
     "rewards": [],
     "effort": 2,
-    "doneText": "It was never a hospital ship. It was carrying one subject to a place called the Still House, under guard. The beacon you woke gives the spot where the other half of the ship came down.",
+    "doneText": "The hospital paint was a lie. She was carrying one subject, under armed guard, to a place called the Still House. The beacon you woke has stored the spot where her back half hit the ground.",
     "then": ["Story_VigilScouts"],
     "notes": "sneed 2026-12-23: find and investigate the ship you came on, guarded by something low level: a few of the ship's own security machines, half broken by the crash (Factions ShipSecurity), as many as the quest difficulty says when somebody first comes near. On the home map, reached on foot. docs/design/story.md."
   },
   {
     "defName": "Story_VigilScouts", "source": "ours", "label": "the Vigil's scouts", "questType": "Defend", "story": true, "weight": 0,
-    "text": "The beacon didn't call for rescue. It called the people who were guarding that ship, and they will send scouts within a few days.",
+    "text": "That beacon didn't call for rescue. It called the people who were guarding the ship, and their scouts will be here within a few days.",
     "faction": "Vigil", "points": [90, 180], "effort": 2, "delayHours": [48, 84], "deadlineHours": 24,
     "notes": "One or two scouts early on; as strong as a fair quest if that is more. All numbers ours."
   },
   {
     "defName": "Story_ShipCore", "source": "ours", "label": "the voice in the wreck", "questType": "Story", "story": true, "chapter": 3, "after": "Story_LongMercy", "weight": 0, "inOrder": true,
-    "text": "The beacon took its power from somewhere, and it wasn't the engines. One small room in the wreck of the Long Mercy is still drawing current, and it isn't on the deck plan.",
+    "text": "The Long Mercy's engines are slag, and yet the beacon had power. One cramped little room in the wreck is still drawing current, and the deck plan pretends it isn't there.",
     "sites": [
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home",
@@ -66,12 +66,12 @@
     "talentPoints": 1,
     "persona": "ShipPersona",
     "doneLogs": ["Log_ShipCore"],
-    "doneText": "{persona:ShipPersona} comes with you from here on. She has a page of her own on your character screen, where you can talk to her and read back what she said. You can learn talents now, too: you have 1 talent point to spend.",
+    "doneText": "{persona:ShipPersona} rides in your coat from here on. She has a page of her own on your character screen, where you can talk to her or read back what she told you. You can learn talents now, too: you have 1 talent point to spend.",
     "notes": "sneed 2026-12-24: the quest after investigating the ship is where talents open and the first point comes, even at level 1. The machine is the core of the ship's persona: `persona` makes her the player's for good (docs/design/persona.md). Touching it plays data/defs/Scenes/ShipCore.json, which can be skipped."
   },
   {
     "defName": "Story_Stranger", "source": "ours", "label": "somebody who knows the ship", "questType": "Story", "story": true, "chapter": 4, "after": "Story_ShipCore", "weight": 0, "inOrder": true, "effort": 3,
-    "text": "Somebody built the Long Mercy, somebody loaded her, and somebody signed for it. {persona:ShipPersona} can't remember who. One of them may still be listening.",
+    "text": "Somebody paid for the Long Mercy, loaded her and signed the manifest. {persona:ShipPersona} can't pull a name. Whoever lost a ship might still be listening.",
     "sites": [
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home",
@@ -102,12 +102,12 @@
     "rewards": [],
     "itemsTurn": [{ "from": "LongnoonHead", "to": "LongnoonChip" }],
     "doneLogs": ["Call_Stranger_4"],
-    "doneText": "The chip has gone dark. Everything Marl Longnoon saw in eleven years belongs to somebody whose name you don't have. They say you both want the same thing. They haven't said what it is.",
+    "doneText": "The chip is wiped clean. Eleven years of what Marl Longnoon saw and heard just went to a voice with no name. They say you both want the same thing, and they hung up before saying what.",
     "notes": "sneed 2026-12-25: find somebody who knows about the ship. The persona suggests the radio; a while later a masked voice answers, wants the colony at nine people first, then the head of a village's leader within three days, or the village comes to you. The village is not on the world map until it is asked for. Who the voice is, what they are and which side they are on is said nowhere: always 'they'. docs/design/story.md."
   },
   {
     "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 5, "after": "Story_Stranger", "weight": 0, "inOrder": true,
-    "text": "The rear half of the Long Mercy holds the sealed deck where the subject was kept. It came down a few days' travel away, and war machines have moved in.",
+    "text": "The back half of the Long Mercy holds the sealed deck where they kept the subject. It came down a few days' travel from here, and Remnant war machines have moved into the ribs.",
     "sites": [
       {
         "key": "story.cold_deck", "label": "the cold deck", "kind": "CrashedShip", "where": "world", "minHops": 2, "maxHops": 4,
@@ -121,7 +121,7 @@
     ],
     "rewards": [],
     "effort": 3,
-    "doneText": "The Vigil hunts whatever the Sleepers touch. Their subject was a person once, until a Sleeper changed it. They never wrote down a name.",
+    "doneText": "The Vigil hunts anything a Sleeper has touched. Their subject was an ordinary person until one did. Nobody on that deck ever wrote down a name.",
     "notes": "The trail of who sent the ship leads on to chapter 6 (docs/design/story.md), not built yet."
   },
   {
@@ -138,19 +138,19 @@
       { "goal": "Read", "label": "Find a data pack that still reads", "site": "side.data_pack", "clues": ["Data_PowerAndLight"] }
     ],
     "teaches": ["Electricity", "Battery", "WatermillGenerator", "SolarPanel", "Pumping", "AirConditioning", "GeothermalPower"],
-    "doneText": "{persona:ShipPersona} read the data pack to whoever does your building. They know something this morning that they didn't last night.",
+    "doneText": "{persona:ShipPersona} read the data pack to your builders. They swore at the maths all night, and this morning they know how to make something they didn't.",
     "notes": "Given by the persona when asked where to look (Personas topic `packs`), never by itself. sneed 2026-12-24: the persona lacks schematics, but many such data packs can exist in the world. `teaches`: the first of these the colony hasn't researched is done at once."
   },
   {
     "defName": "Place_InsectLair", "side": true, "source": "ours", "label": "the hole in the ground", "questType": "Story", "story": true, "weight": 0, "inOrder": true,
     "whenFound": "lair.home", "effort": 4,
-    "text": "There is a hole in the ground, and the ground round it hums. Something has been living down there for a long time. One of you won't be enough.",
+    "text": "There is a hole in the ground here, and you can feel the hum of it through your boots. Whatever dug it has been down there for years. Don't go alone.",
     "sites": [{ "key": "lair.home", "label": "the insect lair", "ofTheMap": true }],
     "steps": [
       { "goal": "Enter", "label": "Go down into the lair", "site": "lair.home" },
       { "goal": "Clear", "label": "Kill the queen", "site": "lair.home" }
     ],
-    "doneText": "The queen is dead and the humming has stopped. Whatever is left down there has nobody to lay its eggs.",
+    "doneText": "The queen is dead and the ground has gone still. Whatever is left down there has nobody to lay its eggs.",
     "notes": "sneed 2026-12-23: a large insect lair on the home map, as a quest. The lair itself is the work of branch ud3xgp, which answers Sim::siteByKey for lair.home; without it nobody ever finds it and this quest never begins. ofTheMap: the map makes it, the story doesn't ask for it."
   }
 ]

@@ -2,12 +2,12 @@
   {
     "defName": "LongnoonHead", "source": "ours", "label": "Marl Longnoon's head", "quest": "Story_Stranger",
     "mesh": "/Game/Rim3D/Generated/Buildings/LongnoonHead/SM_LongnoonHead.SM_LongnoonHead",
-    "text": "It doesn't rot and it doesn't dent. You found out about the second one on the way home, by accident. There is a scar with corners behind the left ear.",
+    "text": "It won't rot and it won't dent. You learned the second half on the march back, when you dropped it on shale and it came back up into your shin. Behind the left ear sits a scar with corners.",
     "note": "The rule for everything in this folder (sneed 2026-12-25, docs/design/story.md): a quest item is no thing on a map. It can't be dropped, sold, stolen, burnt or lost, and whoever leaves the body behind has it anyway."
   },
   {
     "defName": "LongnoonChip", "source": "ours", "label": "a retrofitted joywire", "quest": "Story_Stranger",
     "mesh": "/Game/Rim3D/Generated/Buildings/LongnoonChip/SM_LongnoonChip.SM_LongnoonChip",
-    "text": "Made to stop somebody feeling anything, then altered to remember everything instead. It has been read, and it's empty. The stranger said to keep it."
+    "text": "Made to pump a brain full of cheap bliss, then hacked open to record eleven years of a life. It's wiped clean. The voice told you to keep it."
   }
 ]

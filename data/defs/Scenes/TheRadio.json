@@ -103,7 +103,7 @@
           ]},
         {"name": "3 a big nothing", "seconds": 13, "lens": 35, "camera": [1.0, 2.2, 1.55], "cameraTo": [1.1, 2.6, 1.6], "look": [0.9, 0, 1.25], "ease": "even", "fstop": 4, "focus": "you", "shake": 0.12,
           "lines": [
-            {"at": 1.6, "for": 4.6, "who": "narrator", "text": "Nothing answers. It's a big nothing, and it goes on for a while."},
+            {"at": 1.6, "for": 4.6, "who": "narrator", "text": "Nothing comes back. Just dead air, and the casing getting warm in your hand."},
             {"at": 7.2, "for": 4.4, "who": "persona", "text": "Give it a day. Guilty people take a while to find the microphone."}
           ],
           "tracks": {
