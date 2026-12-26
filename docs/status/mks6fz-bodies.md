@@ -12,7 +12,8 @@ On top of `mks6fz-empire`, never inside it. Its PR comes when the coordinator sa
 - **PC files first:** `t39zkd/kin_pack.zip` (the one of 12-24, 25,400,621 bytes or newer; the parts build needs its new raw files) to `assets/raw/kin`; `x9nzvn/harpy_pack.zip` (the one of 12-24 3:32pm, 73,432,934 bytes or newer, with toe shapes; docs/status/x9nzvn.md); the packs in `mks6fz-empire.md`.
 - **Art steps, long:** creator-bodies, garments-fit, stumps-fit, kin-parts, suit-builds, makehuman-bodies, skin-rules, makehuman-garments, harpy-art, kin-art,
   suit-art, foliage-materials, cloth-art, metahuman-eyes, wet-look.
-- **Smokes:** newgame, creator, profile, flight, melee, motion, riding, sky, hud, load.
+- **Smokes to add by hand:** `newgame profile flight skyrocks gore melee motion riding sky hud load`.
+  (`creator` is a play mode that never ends, so it isn't on this line.) `flight` and `skyrocks` never ran on the PC; `sky` last passed 12-19, before 730.
 
 ## The gate before its PC slot, 12-25 (`tools/pack_gate.py`; lessons: project memory pr-lessons.md)
 

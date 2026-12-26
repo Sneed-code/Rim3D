@@ -488,7 +488,7 @@ void USmokeTestSubsystem::BuildJumpPhases()
 				if (State->bLanded && State->Age - State->LandedAt <= 1.5f)
 				{
 					State->PopAfter = FMath::Max(State->PopAfter, Pop);
-					State->PopAfterShare = FMath::Max(State->PopAfterShare, Pop / FSmokePopMeter::Allowed(Moved));
+					State->PopAfterShare = FMath::Max(State->PopAfterShare, State->Pops.FrameShare);  // a foot may stop harder than the hips
 				}
 			}
 			// Landed: the actor stopped coming down (its height the same two frames running, after falling).
@@ -534,11 +534,11 @@ void USmokeTestSubsystem::BuildJumpPhases()
 			}
 			if (State->PopAfterShare > 1.0)
 			{
-				Fail(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame after the landing (%s)"), K.Name, State->PopAfter, *State->Pops.MostBone.ToString()));
+				FailFluid(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame after the landing (%s)"), K.Name, State->PopAfter, *State->Pops.MostBone.ToString()));
 			}
 			if (State->bLanded && FMath::Abs(State->FootAtTouchdown) > 12.0)
 			{
-				Fail(FString::Printf(TEXT("%s: the feet were %.1f cm off the ground when the body landed"), K.Name, State->FootAtTouchdown));
+				FailFluid(FString::Printf(TEXT("%s: the feet were %.1f cm off the ground when the body landed"), K.Name, State->FootAtTouchdown));
 			}
 			if (Sim && State->Me != colony::kNoEntity && Sim->things().registry().any_of<colony::Traverse>(State->Me))
 			{

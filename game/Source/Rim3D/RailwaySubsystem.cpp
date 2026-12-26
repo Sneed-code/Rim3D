@@ -82,6 +82,10 @@ void URailwaySubsystem::Hide()
 				Body->SetVisibility(false);  // a train doesn't stand still in the picture of the map left behind
 			}
 		}
+		for (UStaticMeshComponent* const Body : GoodsCars)
+		{
+			Body->SetVisibility(false, true);  // nor do the towns' goods on it
+		}
 		JoinedPictures::Leave(Stage, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	Stage = nullptr;

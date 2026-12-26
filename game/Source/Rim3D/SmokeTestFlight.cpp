@@ -53,6 +53,7 @@ namespace
 		float WorstJump = 0.0f; // cm over what the frame's time allows, of the held hips against the carrier's
 		float Farthest = 0.0f;  // held hips from the carrier's chest while in the air, cm
 		FVector LastApart = FVector::ZeroVector;
+		float LastPassed = 0.0f;  // the frame before: a pose seen now was made with its length
 		bool bLast = false;
 		double HeadSize = 0.0;  // the carrier's head as drawn, times its art
 	};
@@ -379,10 +380,11 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		if (Arms->bLast)
 		{
 			// They are gathered up in under a second, and swing round with the carrier as it turns.
-			const float Allowed = 12.0f + 450.0f * Passed;
+			const float Allowed = 12.0f + 450.0f * FMath::Max(Passed, Arms->LastPassed);
 			Arms->WorstJump = FMath::Max(Arms->WorstJump, static_cast<float>(FVector::Dist(Apart, Arms->LastApart)) - Allowed);
 		}
 		Arms->LastApart = Apart;
+		Arms->LastPassed = Passed;
 		Arms->bLast = true;
 		if (Air.aloft(Arms->Carrier))
 		{
@@ -491,9 +493,10 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		if (Front->bLast)
 		{
 			// Over the ground: as fast as a walk and a lift together, no faster.
-			Front->WorstJump = FMath::Max(Front->WorstJump, static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * Passed));
+			Front->WorstJump = FMath::Max(Front->WorstJump, static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * FMath::Max(Passed, Front->LastPassed)));
 		}
 		Front->LastApart = Hips;
+		Front->LastPassed = Passed;
 		Front->bLast = true;
 		if (By->carryPhase == 2)
 		{

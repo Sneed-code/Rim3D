@@ -195,7 +195,7 @@ one in the tests:
   eased away over `Pawns.SettlePlaceSeconds` (0.35 s) by moving the whole body (the root), so it glides over instead of
   jumping; at most 1 m is carried (more is a teleport and shows). It stays off while the actor places the body from its
   own pose (a fall's landing, a parkour warp: `bPlacedFromPose`), which would undo it.
-- **In the tests, every smoke test**: each frame of every phase's measuring, the controlled colonist's drawn hips, head
+- **In the tests, every smoke test** (only written down until a PC round shows it good: `docs/setup/record-only-checks.md`): each frame of every phase's measuring, the controlled colonist's drawn hips, head
   and feet are checked (`USmokeTestSubsystem::PopGuardFrame`, `FSmokePopMeter`). A bone that lands further from where
   its own speed would take it than **8 cm plus what a 2.5 g change of speed gives over the frame** (8.7 cm at 60 fps,
   10.8 at 30; `FSmokePopMeter::Allowed`) fails the phase: "the no-pop rule: the controlled colonist's ... jumped". Long

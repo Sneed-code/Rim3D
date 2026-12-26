@@ -16,6 +16,6 @@ Made to fit here:
 ## Before its PC test
 - Files into `Rim3D_Codex`: `vkx5yl/monsters.tar.gz`, `kk0xs1/monsters-hard.tar.gz`.
 - Art steps: `codex-models`, `animal-art`.
-- Smokes by hand: `animals load melee gore flight rest crowd "battle -BattleMinutes=1"`.
+- **Smokes to add by hand:** `animals load melee gore flight rest "battle -BattleMinutes=1"`.
 - Look at: feet on a wall round a corner, a Clatter shot off a roof, how each dead monster falls, the weapon in the hands of an archer in the air, wings of one shot down (behind the back, not in front),
   the Serpentrix's neck and head cut off, frame rate of the battle (`python tools\crowd_fps.py --only new far`).

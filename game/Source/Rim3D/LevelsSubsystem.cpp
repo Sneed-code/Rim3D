@@ -114,6 +114,10 @@ void ULevelsSubsystem::StepViewLevel(int32 Delta)
 int32 ULevelsSubsystem::GetTopShownLevel() const
 {
 	const UOverseerSubsystem* Overseer = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	if (Overseer && Overseer->IsOverseerCamera() && ViewLevel == colony::Map::kDeepLevel)
+	{
+		return ViewLevel;  // the insect lair, roofs or not: the ground is taken away over it (IsLevelUnderCut)
+	}
 	// Roofs shown (the \ key) show the floors above too: the colony as it stands (sneed 2026-12-06).
 	return Overseer && Overseer->IsOverseerCamera() && !Overseer->AreRoofsShown() && ViewLevel < colony::Map::kLevels ? ViewLevel : colony::Map::kLevels - 1;
 }

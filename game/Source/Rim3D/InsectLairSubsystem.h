@@ -64,7 +64,7 @@ public:
 	virtual TStatId GetStatId() const override;
 
 	/** Whether all of the map's lair is up (true on a map without one). */
-	bool IsBuilt() const { return BuiltSim != nullptr && Pending.IsEmpty(); }
+	bool IsBuilt() const { return BuiltSim != nullptr && Pending.IsEmpty() && !FirstCopy.IsValid(); }
 	/** Whether it shows the lair as it is this moment, with all that was dug and broken. */
 	bool IsUpToDate() const;
 	const FInsectLairStats& GetStats() const { return Stats; }
@@ -99,6 +99,8 @@ private:
 		int32 Pod = -1;
 	};
 	void FindBlocks(const colony::InsectLair& Lair);
+	/** The next few of the blocks not drawn yet; never all at once, which would take every core of the machine. */
+	void StartFirstBlocks();
 	void StartBlock(int32 Index, const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe>& Lair);
 	void UpdateChanged(const colony::InsectLair& Lair);
 	void PlaceLitter(FBlock& Block, const FLairBlockBuild& Build);
@@ -124,6 +126,7 @@ private:
 	using FBlockPair = TPair<TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe>, TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe>>;
 	TArray<TPair<int32, TFuture<FBlockPair>>> Pending;
 	TArray<FBlock> Blocks;
+	TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe> FirstCopy;  // the lair as it was at the start, until every block has begun
 	TArray<FPlaced> Placed;
 	TMap<FString, FLitterKind> LitterKinds;
 	uint32 PropsSeen = 0;
