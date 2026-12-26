@@ -15,7 +15,11 @@ Settled while joining:
 - `GliderCommand` is last in the `Command` list.
 
 On the PC: the packs of both groups, then `x9nzvn/harpy_pack.zip`, `t39zkd/kin_pack.zip`, `rzdgv5/glider_pack.zip`, `gcu6pv/oil-models`,
-`5avmlk/powerlines-pack`, `7wu4mf/railway-pack` (each branch's own status note says where). New smokes: `flight skyrocks gliders wires oil quests`.
+`5avmlk/powerlines-pack`, `7wu4mf/railway-pack` (each branch's own status note says where). 
+
+- **Smokes to add by hand:** `skyrocks gliders animals load`
+  (`skyrocks` and `gliders` are new here and never ran on the PC; `flight` came with bodies, `wires oil quests` with progress. The lair has its
+  own smoke, `insectlair`, only from the pack "more" on; until then look at `ud3xgp.md`'s list by eye.)
 
 Insects and lair: finished models in project files `ud3xgp/insects/`; art steps `insect-shells`, `cave-kit-models`, `cave-kit-art`, `lair-kit-models`,
 `lair-kit-art`, `lair-hide-tex`, `lair-hide-art` have never run on the PC; `python tools/sound_assets.py --freesound` once. What to look at: `ud3xgp.md`.
