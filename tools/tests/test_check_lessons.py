@@ -128,6 +128,13 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/Wolf.cpp", body % ("Since", "Since"))
         self.assertNotIn("step-edge", [c for _p, _l, c in self.codes()])
 
+    def test_bare_pawn(self):
+        body = 'void F()\n{\n\tMaxPhaseStep = 0.1f;\n\tA->Who = Sim->things().spawn("Human", C);\n%s\tB->Submit(colony::SetLineageCommand{A->Who, "Harpy"});\n}\n'
+        self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % "")
+        self.assertIn(("SmokeTestAir.cpp", 5, "bare-pawn"), self.codes())
+        self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % "\tGive<colony::PawnLooks>(A->Who);\n")
+        self.assertNotIn("bare-pawn", [c for _p, _l, c in self.codes()])
+
     def test_the_game_is_clean(self):
         self.assertEqual(check_lessons.Lessons().run(), [])
 
