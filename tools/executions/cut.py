@@ -70,7 +70,7 @@ def act_sounds(name, voice, seed, start, end):
 def kneel_sounds(name, voice, seed, start, end):
     """The executions of kneel.py: the knee or foot on the back, the grip in the hair or at the collar, every stroke and blow, the voice weaker each time."""
     import kneel
-    h = Heard(seed); cry = lambda t, kind, loud=1., most=None: h.play(t, f"Voice_{voice}_{kind}", loud, most); a = kneel.ACTS[name]; hit = a["hit"]; B = a.get("blows", ()); down = {"axe1": .72, "fists": 2.65}.get(name, 1.25)
+    h = Heard(seed); cry = lambda t, kind, loud=1., most=None: h.play(t, f"Voice_{voice}_{kind}", loud, most); a = kneel.ACTS[name]; hit = a["hit"]; B = a.get("blows", ()); down = {"axe1": .72, "fists": 1.35}.get(name, 1.25)
     for t in (.25, .7): h.play(t, "Step_Asphalt", 1.1)
     cry(.1, "Fear", .8, down - .2 if name != "fists" else .6); h.play(down, "Exec_Knee")
     if name == "fists": h.play(.8, "Exec_Grab"); free = cry(.95, "Hurt"); h.play(1.5, "Exec_Body", .7); cry(max(free + .1, 1.9), "Plead", 1., B[0] - .1 - max(free + .1, 1.9))

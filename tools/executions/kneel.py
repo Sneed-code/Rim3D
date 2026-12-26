@@ -3,7 +3,7 @@
     slash1   one-handed blade: a knee on the back, the head pulled up by the hair, the blade to and fro at the throat; the head is held up and tossed
     blunt1   club or mace: a knee on the back, a hand on the neck, one blow after the other on the side of the head
     axe1     one-handed axe: a foot on the back, three chops
-    fists    bare hands: thrown over onto the back, a knee on the belly, a hand at the collar, punches
+    fists    bare hands: thrown over onto the back, kneeling beside them, pulled up by the collar, punches
 
 As in acts.py Kimodo makes the whole body's motion out of poses of recordings (axe1's chops are the recording itself); built() then puts the knee, the feet and
 the hands exactly where they hold or hit something.
@@ -19,7 +19,8 @@ from drive import grip, palms
 from spear import fist, fists
 from acts import Z, about, at_key, behind, blade, lying, man, pose, rolled
 
-KNEE, FOOT = np.array([.17, .03, .27]), np.array([.30, -.42, .05])      # the left knee on the back; where the right foot stands beside it
+KNEE, FOOT = np.array([.17, .03, .27]), np.array([.14, -.56, .05])      # the left knee on the back; where the right foot stands beside it
+BELLY, ASIDE = np.array([.10, .09, .06]), np.array([.50, .07, .05])      # fists, from their side: the right knee on the ground beside the ribs, the left foot at the shoulder
 START = np.array([-.12, -.52, 0.])                                      # where they stand as it begins: behind, beside the hips
 WAIT = "ProSwordAndShieldSwordAndShieldIdle"
 ACTS = dict(
@@ -65,21 +66,27 @@ def victim(name, t):
         if hurt > .01: m.turn(R, "Neck", about((0, 0, 1), 9 * hurt) @ about((1, 0, 0), 16 * hurt)); m.turn(R, "Spine2", about(back, -3 * hurt))
         X = m.fk(R, hip)
         for S, y in (("Left", 1), ("Right", -1)):      # the hands stay down, push, and one of them claws at the arm that holds the hair
-            to = hands[S] + np.array([.10, .02 * y, 0]) * up + [.02 * np.sin(5.1 * t + y), .015 * np.sin(4.3 * t), 0]; m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to, pole=np.array([-.5, .8 * y, .35])); X = m.fk(R, hip)
+            if name != "axe1" and S == "Right": u_ = up if name == "slash1" else float(ease(.9, 1.6, t)); hands[S] = hands[S] * (1 - u_) + np.array([.02, -.27 if name == "slash1" else -.21, .09]) * u_      # the near arm lies beside the body, out of the killer's way
+            to = hands[S] + np.array([.10, .02 * y, 0]) * up * (S == "Left") + [.02 * np.sin(5.1 * t + y), .015 * np.sin(4.3 * t), 0]; m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to, pole=np.array([-.5, .8 * y, .35])); X = m.fk(R, hip)
     return m, R, hip
 
 
 def supine(a, t):
     """Heaved over, then on the back, both hands at the fist that holds them, the head thrown by each punch."""
     if t < a["grab"] - .1: return lying(min(t * .3, .25))
-    m, R, hip = rolled(max(0., (t - a["grab"])) * 1.6); X = m.fk(R, hip); on = float(ease(1.9, 2.5, t)); hurt = struck(a, t); weak = float(ease(3.5, 6.1, t))
+    m, R, hip = rolled(max(0., (t - a["grab"])) * 1.6); X = m.fk(R, hip); on = float(ease(1.45, 2.25, t)); hurt = struck(a, t); weak = float(ease(3.5, 6.1, t))
     if hurt > .01: m.turn(R, "Neck", about((0, 0, 1), -14 * hurt) @ about((1, 0, 0), -10 * hurt))
-    X = m.fk(R, hip)
+    up = float(ease(2.3, 2.7, t)) * (1 - .35 * weak)      # pulled up by the collar, knocked back by each punch
+    if up > 0:
+        for b, d in (("Spine", 6), ("Spine1", 8), ("Spine2", 8), ("Neck", -12), ("Head", -8)): m.turn(R, b, about((0, -1., 0), d * up * (1 - .4 * hurt)))
+    X = m.fk(R, hip); flat = float(ease(1.5, 2.3, t))
+    if flat > 0:      # the legs stretch out and push at the ground
+        for S, y, x in (("Left", -1, -.66 + .07 * (1 - weak) * np.sin(3.1 * t)), ("Right", 1, -.70 + .04 * (1 - weak) * np.sin(2.3 * t + 1))): f = X[m.i[S + "Foot"]]; own = unit(X[m.i[S + "Leg"]] - (X[m.i[S + "UpLeg"]] + f) / 2); m.limb(R, X, (S + "UpLeg", S + "Leg", S + "Foot"), f * (1 - flat) + np.array([x, .13 * y, .06]) * flat, pole=own * (1 - flat) + unit(np.array([-.1, .25 * y, 1.])) * flat); X = m.fk(R, hip)
     if on > 0:
         at = X[m.i["Spine2"]] + np.array([.10, 0, .20])
         for S, y in (("Left", -1), ("Right", 1)):
-            h = X[m.i[S + "Hand"]]; to = at + [-.05, .07 * y, .04] + np.array([.02 * np.sin(6 * t + y), .02 * np.sin(5 * t), .02 * np.sin(7 * t)]); low = X[m.i[S + "Arm"]] + np.array([-.16, .28 * y, -.08])
-            to = h * (1 - on) + (to * (1 - weak) + low * weak) * on; m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to, pole=np.array([-.5, .8 * y, .2])); X = m.fk(R, hip)
+            h = X[m.i[S + "Hand"]]; to = at + [-.09, .08 * y, -.02] + np.array([.02 * np.sin(6 * t + y), .02 * np.sin(5 * t), .02 * np.sin(7 * t)]); low = X[m.i[S + "Arm"]] + (np.array([-.24, -.06, .10]) if y > 0 else np.array([-.16, -.26, -.08]))
+            to = h * (1 - on) + (to * (1 - weak) + low * weak) * on; own = unit(X[m.i[S + "ForeArm"]] - (X[m.i[S + "Arm"]] + h) / 2); m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to, pole=own * (1 - on) + unit(np.array([-.6, .8 * y, -.1])) * on * (1 - weak) + (np.array([-.1, .9, .2]) if y > 0 else np.array([.85, .5, .12])) * on * weak); X = m.fk(R, hip)
     return m, R, hip
 
 
@@ -87,8 +94,8 @@ def marks(name, t):
     """Where the hands of the killer belong: what the left one holds, where the weapon meets them and which way it points."""
     a = ACTS[name]; m, R, hip = victim(name, t); X = m.fk(R, hip); g = lambda k: X[m.i[k]]; h = m.i["Head"]; H = R[h] @ m.R0[h].T; top, face = H @ [0, 0, 1.], H @ [0, -1., 0]
     if name == "slash1": return g("Head") + top * .11 - face * .075, g("Neck") * .45 + g("Head") * .55 + face * .065, unit(np.array([.10, 1., .10]))
-    if name == "blunt1": return g("Neck") * .5 + g("Spine2") * .5 + [0, .02, .09], g("Head") + top * .06 + [0, -.02, .085], unit(np.array([.42, .86, -.12]))
-    if name == "fists": return g("Spine2") * .55 + g("Neck") * .45 + [0, 0, .10], g("Head") + top * .05 + face * .09, None
+    if name == "blunt1": return g("Neck") * .5 + g("Spine2") * .5 + [0, .02, .13], g("Head") + top * .06 + [0, -.02, .085], unit(np.array([.42, .86, -.12]))
+    if name == "fists": return g("Spine2") * .55 + g("Neck") * .45 + [0, 0, .13], g("Head") + top * .05 + face * .09 + [0, 0, .07], None
     return None, g("Neck") * .6 + g("Head") * .4 + [0, 0, .07], None
 
 
@@ -97,8 +104,8 @@ def kneeling(t, knee=KNEE, foot=FOOT, lean=20., turn=0., yaw=90., mirror=False, 
     m = man("LiftWounded"); R, hip = m.at(t)
     if mirror: m, R, hip = mirrored(m, R, hip)
     q = Z(yaw); R = np.array([q @ r for r in R]); hip = q @ hip; A, B = ("Right", "Left") if mirror else ("Left", "Right"); X = m.fk(R, hip); hip = hip + knee - X[m.i[A + "Leg"]] + np.array(hips); X = m.fk(R, hip)
-    ahead = q @ np.array([0, -1., 0]); shin = np.linalg.norm(m.H0[m.i[A + "Foot"]] - m.H0[m.i[A + "Leg"]]); down = knee - X[m.i[A + "UpLeg"]]; m.limb(R, X, (A + "UpLeg", A + "Leg", A + "Foot"), knee - ahead * shin * .985 + [0, 0, -.03], keep=False, pole=ahead); X = m.fk(R, hip)
-    m.limb(R, X, (B + "UpLeg", B + "Leg", B + "Foot"), np.array(foot), pole=ahead + [0, 0, .3]); side = np.cross([0, 0, 1.], ahead)
+    ahead = q @ np.array([0, -1., 0]); shin = np.linalg.norm(m.H0[m.i[A + "Foot"]] - m.H0[m.i[A + "Leg"]]); down = knee - X[m.i[A + "UpLeg"]]; m.limb(R, X, (A + "UpLeg", A + "Leg", A + "Foot"), knee - ahead * shin * .985 + [0, 0, -.03 if knee[2] > .1 else .0], keep=False, pole=ahead); X = m.fk(R, hip); side = np.cross([0, 0, 1.], ahead)
+    m.limb(R, X, (B + "UpLeg", B + "Leg", B + "Foot"), np.array(foot), pole=ahead * .55 - side * (-1. if mirror else 1.) * .8 + [0, 0, .3])
     for b, w in (("Spine", .4), ("Spine1", .35), ("Spine2", .25)): m.turn(R, b, about(side, lean * w) @ Z(turn * w))
     m.turn(R, "Neck", about(side, -lean * .3)); return m, R, hip
 
@@ -113,11 +120,14 @@ def with_hands(p, left=None, right=None, way=None, poles=None):
 def standing(t=0., at=START, yaw=90., clip=WAIT): return pose(clip, t, yaw, at[:2])
 
 
+CLUB = dict(Right=np.array([-1., -.2, .2]), Left=np.array([-.3, .9, .1]))
+
+
 def swung_at(name, b, up):
     """The striking hand of a blow: drawn back (up=1) or landing (0)."""
     hold, to, way = marks(name, b)
-    if way is None: hand = to; return hold, hand + np.array([-.34, -.30, .52]) * up, np.array([.3, .5, .8])
-    hand = to - way * ACTS[name]["reach"] / 1.2; back = unit(np.array([-.45, -.25, .85])); return hold, hand + np.array([-.24, -.10, .62]) * up, unit(way * (1 - up) + back * up)
+    if way is None: hand = to; return hold, hand + np.array([-.34, .44, .46]) * up, np.array([.3, .5, .8])
+    hand = to - way * ACTS[name]["reach"] / 1.2; back = unit(np.array([-.35, -.60, .75])); return hold, hand + np.array([-.14, -.34, .46]) * up, unit(way * (1 - up) + back * up)
 
 
 def killer_keys(name):
@@ -125,20 +135,35 @@ def killer_keys(name):
     if name == "slash1":
         K(0., standing()); hold, to, way = marks(name, 1.35); K(1.35, with_hands(kneeling(.3, lean=34.), hold, [.25, -.62, .42], [.9, .1, .35])); hold, to, way = marks(name, 1.85); K(1.85, with_hands(kneeling(.3, lean=28.), hold, [.45, -.60, .38], [.7, .7, .15]))
         for t in (2.3, 2.85, 3.4, 3.95, 4.5, 4.7): hold, to, way = marks(name, t); K(t, with_hands(kneeling(.3, lean=30. + 2 * np.sin(3 * t), turn=(saw(t) - .4) * -40), hold, to - way * saw(t) / 1.2, way))
-        up = lambda s: standing(s, np.array([.12, -.02, 0])); legs = lambda p, wide=.31: planted_at(p, dict(Left=np.array([.10, wide, .06]), Right=np.array([.22, -.40, .06])))
-        K(5.65, with_hands(legs(up(.2)), [.52, .10, .98], [.12, -.52, .52], [.55, -.3, -.5])); K(6.15, with_hands(legs(up(.4)), [.50, .12, 1.0], [.10, -.52, .50], [.55, -.3, -.5]))
-        K(6.45, with_hands(turned(legs(up(.4)), -16.), [.30, -.02, .72], [.05, -.52, .50], [.5, -.35, -.5])); K(6.72, with_hands(turned(legs(up(.4)), 14.), [.38, .58, .82], [.12, -.50, .50], [.55, -.3, -.5])); K(7.4, legs(up(.6)))
+        up = lambda s: standing(s, np.array([.10, -.40, 0])); legs = lambda p: planted_at(p, dict(Left=np.array([.22, -.29, .06]), Right=np.array([.02, -.62, .06])))
+        K(5.65, with_hands(legs(up(.2)), [.50, -.28, .98], [.06, -.86, .52], [.55, -.3, -.5])); K(6.15, with_hands(legs(up(.4)), [.49, -.26, 1.0], [.05, -.86, .50], [.55, -.3, -.5]))
+        K(6.45, with_hands(turned(legs(up(.4)), -16.), [.30, -.38, .72], [.0, -.86, .50], [.5, -.35, -.5])); K(6.72, with_hands(turned(legs(up(.4)), 14.), [.42, .18, .84], [.06, -.84, .50], [.55, -.3, -.5])); K(7.4, legs(up(.6)))
         return out
     if name == "blunt1":
         K(0., standing())
         for i, b in enumerate(a["blows"]):
-            big = 1. if i < 4 else 1.25; hold, h, w = swung_at(name, b, big); K(round(b - (.34 if i < 4 else .48), 2), with_hands(kneeling(.3, lean=16. - 6 * (big - 1), turn=-16. * big), hold, h, w)); hold, h, w = swung_at(name, b, 0.); K(b, with_hands(kneeling(.3, lean=34., turn=12.), hold, h, w))
-        K(1.2, with_hands(kneeling(.3, lean=30.), marks(name, 1.2)[0], [.2, -.62, .55], [.6, -.1, .7])); out.sort(key=lambda k: k[0]); K(6.6, planted_at(standing(.5, np.array([.05, -.50, 0])), {})); return out
+            if i in (1, 3): continue      # too many poses close together and Kimodo blows up
+            big = 1. if i < 4 else 1.25; hold, h, w = swung_at(name, b, big); K(round(b - (.34 if i < 4 else .48), 2), with_hands(kneeling(.3, lean=20. - 6 * (big - 1), turn=-22. * big), hold, h, w, CLUB)); hold, h, w = swung_at(name, b, 0.); K(b, with_hands(kneeling(.3, lean=34., turn=12.), hold, h, w, CLUB))
+        K(1.2, with_hands(kneeling(.3, lean=30.), marks(name, 1.2)[0], [.2, -.62, .55], [.6, -.1, .7])); out.sort(key=lambda k: k[0]); K(6.6, planted_at(standing(.5, np.array([-.06, -.64, 0])), {})); return out
     if name == "fists":
         s = np.array([.42, .50, 0]); K(0., standing(0., s, 0., "BoxingGuard")); g = held_first(a); K(.85, with_hands(pose("HarvestPick", 1.5, 0., (g - np.array([.17, -.50, 0]))[:2]), g, None, None, dict(Left=np.array([.8, .2, -.4]), Right=np.array([-.8, .3, -.2]))))
-        knee, foot = np.array([.16, -.18, .32]), np.array([.40, .22, .05]); kn = lambda lean, turn: kneeling(.3, knee, foot, lean, turn, 35., True); P = dict(Right=np.array([-.8, -.5, .1]), Left=np.array([.2, .9, .1]))
-        for i, b in enumerate(a["blows"]): big = 1. if i < 4 else 1.2; hold, h, w = swung_at(name, b, big); K(round(b - (.30 if i < 4 else .5), 2), with_hands(kn(14., -22. * big), hold, h, w, P)); hold, h, w = swung_at(name, b, 0.); K(b, with_hands(kn(34., 14.), hold, h, w, P))
+        kn = lambda lean, turn: kneeling(.3, BELLY, ASIDE, lean, turn, 22., True); P = dict(Right=np.array([-.72, -.43, .53]), Left=np.array([.2, .9, .1]))
+        for t, reach in ((1.4, 0.), (2.0, -.05)): K(t, with_hands(kn(14., 0.), [.44, -.12 + reach, .50], [.27, -.10 + reach, .50], [0, 0, 1.], P))      # both hands push them over, the back upright
+        for i, b in enumerate(a["blows"]):
+            if i in (1, 3): continue
+            big = 1. if i < 4 else 1.2; hold, h, w = swung_at(name, b, big); K(round(b - (.30 if i < 4 else .5), 2), with_hands(kn(6., -22. * big), hold, h, w, P)); hold, h, w = swung_at(name, b, 0.); K(b, with_hands(kn(24., 14.), hold, h, w, P))
         K(8.0, standing(.4, np.array([.30, .42, 0]), 20., "BoxingGuard")); return out
+
+
+def upright(m, P, Rs, T):
+    """Fists: Kimodo stands up leaning far back. From the hips up they come back to the guard they began in, the way the hips face by then."""
+    face = lambda R: (lambda v: np.degrees(np.arctan2(v[1], v[0])))(R[m.i["Hips"]] @ m.R0[m.i["Hips"]].T @ np.array([1., 0, 0])); a, first = face(Rs[0]), Rs[0].copy()
+    for f, t in enumerate(T):
+        w = float(ease(6.45, 7.35, t))
+        if w <= 0: continue
+        R = Rs[f].copy(); turn = Z(face(R) - a)
+        for k in m.kids[m.i["Spine"]]: R[k] = halfway(R[k], turn @ first[k], w)
+        Rs[f] = R; P[f] = m.fk(R, P[f][m.i["Hips"]])
 
 
 def held_first(a): m, R, hip = victim("fists", a["grab"]); X = m.fk(R, hip); return X[m.i["LeftArm"]] + [0, 0, .05]
@@ -165,8 +190,14 @@ def poses(job):
     n = job[:-2]; k = killer_keys(n); yaw = Z(-FACES[n]); o = k[0][3] * [1, 1, 0]; return [(round(t * FPS), m, np.array([yaw @ r for r in R]), yaw @ (hip - o)) for t, m, R, hip in k]
 
 
+def whole(R):
+    """Kimodo now and then leaves out one bone of one frame: it keeps the turn it had."""
+    for f in range(len(R)): bad = ~np.isfinite(R[f]).all((1, 2)); R[f][bad] = R[f - 1 if f else 1][bad]
+    return R
+
+
 def back_in(name, made):
-    m = smooth(Man(made), 1.2); yaw = Z(-FACES[name]); o = killer_keys(name)[0][3] * [1, 1, 0]; m.R = np.array([[yaw.T @ b for b in f] for f in m.R]); m.P = m.P @ yaw + o; return m
+    m = Man(made); m.R = whole(m.R); m = smooth(m, 1.2); yaw = Z(-FACES[name]); o = killer_keys(name)[0][3] * [1, 1, 0]; m.R = np.array([[yaw.T @ b for b in f] for f in m.R]); m.P = m.P @ yaw + o; return m
 
 
 # The one-handed axe's chop, as recorded; between the chops it is lifted the way it came, slower.
@@ -192,7 +223,13 @@ def chops():
     return m, np.array(P), Rs
 
 
-def striking(name, t):
+OUT = dict(slash1=np.array([.55, -.8, .3]), blunt1=np.array([.1, -1., .3]), fists=np.array([.9, -.2, .4]))      # where the knee of the standing leg points: out of the arms' way
+
+
+def foot_kneeling(name): return ASIDE if name == "fists" else FOOT + [-.10, -.02, 0] if name == "blunt1" else FOOT
+
+
+def striking(name, t, shoulder=None):
     """(where the striking hand is, which way the weapon points, how much of this counts) at a moment: up slowly, down fast, a moment on what it hit."""
     a = ACTS[name]
     if name == "slash1": hold, to, way = marks(name, t); return to - way * saw(t) / 1.2, way, float(ease(1.95, 2.35, t)) * (1 - float(ease(4.75, 5.05, t)))
@@ -200,7 +237,16 @@ def striking(name, t):
     if t >= b: u = 0.
     elif t > b - fall: u = 1 - ((t - b + fall) / fall) ** 2.2
     else: u = float(ease(B[i - 1] + .10 if i else b - 1.1, b - fall, t))
-    h1, w1 = swung_at(name, min(t, b) if i < len(B) else b, 0.)[1:]; h2, w2 = swung_at(name, b, big)[1:]; bow = np.array([-.05, -.10, .0]) * np.sin(np.pi * u); return h1 * (1 - u) + h2 * u + bow, unit(w1 * (1 - u) + w2 * u + 1e-6), w
+    h1, w1 = swung_at(name, min(t, b) if i < len(B) else b, 0.)[1:]; h2, w2 = swung_at(name, b, big)[1:]
+    if shoulder is not None: h2 = shoulder + np.array([-.20, .25, .06])      # a fist is drawn back behind the shoulder, wherever that is
+    bow = (np.array([-.20, .0, .0]) if name == 'fists' else np.array([-.05, -.10, .0])) * np.sin(np.pi * u); return h1 * (1 - u) + h2 * u + bow, unit(w1 * (1 - u) + w2 * u + 1e-6), w
+
+
+def inside(p, q, thick, segs):
+    """How deep (m) a rod p-q this thick is in the deepest of other rods (a, b, radius)."""
+    k = np.linspace(0, 1, 7)[:, None]; A = p * (1 - k) + q * k; deep = 0.
+    for a, b, r in segs: d = b - a; u = np.clip((A - a) @ d / (d @ d + 1e-9), 0, 1)[:, None]; deep = max(deep, thick + r - np.linalg.norm(A - a - u * d, axis=1).min())
+    return deep
 
 
 def build(name, made=None):
@@ -208,29 +254,42 @@ def build(name, made=None):
     a = ACTS[name]; n = int(a["length"] * FPS) + 1; closed = fists(); nv = int(round((a["die"] + .2) * FPS)) + 1; V = [victim(name, f / FPS) for f in range(nv)]; vm = V[0][0]; vR = [v[1] for v in V]; vP = np.array([vm.fk(v[1], v[2]) for v in V]); vP = np.array(calm(vm, vP, vR, 1.6))
     if name == "axe1": m, P, R = chops(); P = np.array(calm(m, P, R, 1.6)); return (m, P, np.array(R)), (vm, vP, np.array(vR)), 0.
     m = back_in(name, made or f"Kimodo_{name}_k"); slid = planted(m); R0_, H = m.R.copy(), m.P[:, m.i["Hips"]].copy(); n = min(n, len(R0_)); bend = np.zeros((n, 3)); g = np.exp(-.5 * (np.arange(-12, 13) / 4.) ** 2); g /= g.sum(); even = lambda x: np.array([np.convolve(np.pad(c, 12, "edge"), g, "valid") for c in x.T]).T; mirror = name == "fists"; A, B = ("Right", "Left") if mirror else ("Left", "Right"); T = np.arange(n) / FPS
-    down = (2.35, 2.75) if mirror else (1.0, 1.4); up = a["hit"] + .15, a["hit"] + .6; kneels = np.array([float(ease(*down, t)) * (1 - float(ease(*up, t))) for t in T]); knee = np.array([.16, -.18, .32]) if mirror else KNEE
-    foot = np.array([m.P[f, m.i[B + "Foot"]] for f in range(n)]); add = even(np.array([(knee - m.P[f, m.i[A + "Leg"]]) * kneels[f] for f in range(n)])); left = [marks(name, min(t, a["die"]))[0] for t in T]; Rs, P = None, None
+    down = (1.0, 1.4) if mirror else (1.0, 1.4); up = a["hit"] + .15, a["hit"] + .6; kneels = np.array([float(ease(*down, t)) * (1 - float(ease(*up, t))) for t in T]); knee = BELLY if mirror else KNEE
+    foot = np.array([m.P[f, m.i[B + "Foot"]] for f in range(n)]); aside = foot_kneeling(name); foot = foot + even((aside - foot) * kneels[:, None]); add = even(np.array([(knee - m.P[f, m.i[A + "Leg"]]) * kneels[f] for f in range(n)])); left = [marks(name, min(t, a["die"]))[0] for t in T]; Rs, P = None, None
     if mirror: left = [held_first(a) if t < a["grab"] else (lambda w, q: q * (1 - w) + l * w)(float(ease(1.9, 2.4, t)), (lambda v: v[0].fk(v[1], v[2])[v[0].i["LeftArm"]] + [0, 0, .05])(victim(name, t))) for t, l in zip(T, left)]
     hold = np.array([float(ease(a["grab"] - .35, a["grab"] - .02, t)) * (1 - float(ease((a["hit"] if name == "slash1" else a["held"]), (a["hit"] if name == "slash1" else a["held"]) + .35, t))) for t in T])
-    if mirror: hold = hold * np.array([1 - float(ease(1.65, 1.9, t)) * (1 - float(ease(2.3, 2.7, t))) for t in T])
-    for go in range(5):
-        Rs, P, need = [], [], np.zeros((n, 3))
+    if mirror: hold = hold * np.array([1 - float(ease(1.05, 1.30, t)) * (1 - float(ease(2.3, 2.7, t))) for t in T])
+    clear, over = np.zeros(n), np.zeros(n); off = {S: np.zeros(n) for S in ('Left', 'Right')}; wider = lambda x: even(np.array([x[max(0, f - 6):f + 7].max() for f in range(n)])[:, None])[:, 0]      # the weapon arm out of the own leg's way, the kneeling leg over theirs
+    for go in range(6):
+        Rs, P, need = [], [], np.zeros((n, 3)); deep, high = np.zeros(n), np.zeros(n); touch = {S: np.zeros(n) for S in off}
         for f, t in enumerate(T):
             r = R0_[f].copy(); hip = H[f] + add[f]; far = np.linalg.norm(bend[f])
             if far > 1e-4:
                 for c in ("Spine", "Spine1", "Spine2"): m.turn(r, c, about(bend[f], np.degrees(far) / 3))
-            X = m.fk(r, hip); m.limb(r, X, (B + "UpLeg", B + "Leg", B + "Foot"), foot[f]); X = m.fk(r, hip)
-            fist(m, r, "Right", closed); fist(m, r, "Left", closed); to, way, w = striking(name, t)
+            X = m.fk(r, hip)
+            if over[f] > .002: m.limb(r, X, (A + "UpLeg", A + "Leg", A + "Foot"), X[m.i[A + "Foot"]] + [0, 0, over[f]]); X = m.fk(r, hip)
+            own = unit(X[m.i[B + "Leg"]] - (X[m.i[B + "UpLeg"]] + X[m.i[B + "Foot"]]) / 2); m.limb(r, X, (B + "UpLeg", B + "Leg", B + "Foot"), foot[f], pole=own * (1 - kneels[f]) + unit(OUT[name]) * kneels[f]); X = m.fk(r, hip)
+            fist(m, r, "Right", closed); fist(m, r, "Left", closed); to, way, w = striking(name, t, m.fk(r, hip)[m.i["RightArm"]] if name == "fists" else None)
+            for S, free in (("Left", 1 - hold[f]), ("Right", 1 - w)):      # an idle hand keeps off the one on the ground
+                if off[S][f] > .002: X = m.fk(r, hip); m.limb(r, X, (S + "Arm", S + "ForeArm", S + "Hand"), X[m.i[S + "Hand"]] + unit(np.array([0, .35 if mirror else -.35, 1.])) * off[S][f] * free)
+            if clear[f] > .002: X = m.fk(r, hip); m.limb(r, X, ("RightArm", "RightForeArm", "RightHand"), X[m.i["RightHand"]] + unit(np.array([.25, -.9, .45]) if not mirror else np.array([-.9, .1, .45])) * clear[f] * (1 - w))
             if w > .01:
-                X = m.fk(r, hip); p = palms(m, X, "Right"); now = unit(X[m.i["RightHandIndex1"]] - X[m.i["RightHandPinky1"]]); poles = dict(Right=np.array([-.6, -.8, .1]), Left=None)
-                if name == "fists": m.limb(r, X, ("RightArm", "RightForeArm", "RightHand"), X[m.i["RightHand"]] + (to - p) * w, pole=unit(X[m.i["RightForeArm"]] - (X[m.i["RightArm"]] + X[m.i["RightHand"]]) / 2) * (1 - w) + unit(np.array([-.7, -.6, .25])) * w); X = m.fk(r, hip); a_, h_ = m.i["RightForeArm"], m.i["RightHand"]; D = halfway(np.eye(3), r[a_] @ m.R0[a_].T @ (r[h_] @ m.R0[h_].T).T, w); r[m.kids[h_]] = np.array([D @ r[k] for k in m.kids[h_]])
+                X = m.fk(r, hip); p = palms(m, X, "Right"); now = unit(X[m.i["RightHandIndex1"]] - X[m.i["RightHandPinky1"]]); poles = dict(Right=np.array([-.6, -.8, .1]) if name == 'slash1' else np.array([-1., -.2, .2]), Left=None)
+                if name == "fists": m.limb(r, X, ("RightArm", "RightForeArm", "RightHand"), X[m.i["RightHand"]] + (to - p) * w, pole=unit(X[m.i["RightForeArm"]] - (X[m.i["RightArm"]] + X[m.i["RightHand"]]) / 2) * (1 - w) + unit(np.array([-.72, -.43, .53])) * w); X = m.fk(r, hip); a_, h_ = m.i["RightForeArm"], m.i["RightHand"]; D = halfway(np.eye(3), r[a_] @ m.R0[a_].T @ (r[h_] @ m.R0[h_].T).T, w); r[m.kids[h_]] = np.array([D @ r[k] for k in m.kids[h_]])
                 else: el = unit(X[m.i["RightForeArm"]] - (X[m.i["RightArm"]] + X[m.i["RightHand"]]) / 2) * (1 - w) + unit(poles["Right"]) * w; grip(m, r, hip, {"Right": p * (1 - w) + to * w}, unit(now * (1 - w) + way * w), closed, dict(Right=el, Left=el))
             if hold[f] > .01:
                 X = m.fk(r, hip); pm = palms(m, X, "Left"); m.limb(r, X, ("LeftArm", "LeftForeArm", "LeftHand"), X[m.i["LeftHand"]] + (left[f] - pm) * hold[f]); need[f] = (left[f] - palms(m, m.fk(r, hip), "Left")) * hold[f]
-            Rs.append(r); P.append(m.fk(r, hip))
-        if go == 4: break
+            X = m.fk(r, hip); Rs.append(r); P.append(X); J = lambda k: X[m.i[k]]; own = [(J(S + "UpLeg"), J(S + "Leg"), .075) for S in ("Left", "Right")] + [(J(S + "Leg"), J(S + "Foot"), .05) for S in ("Left", "Right")]; h = palms(m, X, "Right"); across = unit(J("RightHandIndex1") - J("RightHandPinky1"))
+            deep[f] = max(inside(J("RightForeArm"), J("RightHand"), .045, own), inside(h, h + across * a["reach"] * 1.4, .015, own) if a["reach"] else 0.) * (w < .5)
+            Y = lambda k: vP[min(f, nv - 1)][vm.i[k]]; theirs = [(Y("Hips"), Y("Spine2"), .13)] + [(Y(S + "UpLeg"), Y(S + "Leg"), .07) for S in ("Left", "Right")]; low = J(A + "Leg") * .6 + J(A + "Foot") * .4; arms = [(Y(q + "Arm"), Y(q + "ForeArm"), .05) for q in off]
+            for S in off: touch[S][f] = max(inside(J(S + "ForeArm"), J(S + "Hand"), .05, theirs[:1] + [(Y("Spine2"), Y("Head"), .11)] + arms), 0) * ((hold[f] if S == "Left" else w) < .5)
+            high[f] = max(inside(low, J(A + "Foot"), .045, theirs), inside(J(A + "Foot"), J(A + "ToeBase"), .045, theirs))
+        if go == 5: break
+        for S in off: off[S] = np.minimum(off[S] + wider(touch[S]) * 1.1, .25)
+        clear, over = np.minimum(clear + wider(np.maximum(deep, 0)), .3), np.minimum(over + wider(np.maximum(high, 0)) * 1.1, .4)
         step = even(need)
         for f in range(n): arm = P[f][m.i["LeftArm"]] - P[f][m.i["Spine"]]; bend[f] += np.cross(arm, step[f]) / (arm @ arm) * .9
+    if mirror: upright(m, P, Rs, T)
     P = np.array(calm(m, np.array(P), Rs, 1.6)); return (m, P, np.array(Rs)), (vm, vP, np.array(vR)), max(np.linalg.norm(need, axis=1)) * 120
 
 

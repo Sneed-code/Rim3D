@@ -9,7 +9,7 @@ from play import *
 import bodies, rend as R, bpy, gore
 from mathutils import Matrix, Vector
 
-TEX = os.environ.get("EXECUTION_TEX", "/root/work/tex"); P = argparse.ArgumentParser(); P.add_argument("out"); P.add_argument("name"); P.add_argument("--who", default="smith,drifter"); P.add_argument("--shots", default="0,120,14,4.4,40"); P.add_argument("--range"); P.add_argument("--at"); P.add_argument("--part", default="0/1"); P.add_argument("--look", default="", help="plasma or zeus: what the weapon does besides"); P.add_argument("--fps", type=int, default=24); P.add_argument("--size", default="640x360"); P.add_argument("--samples", type=int, default=4)
+TEX = os.environ.get("EXECUTION_TEX", "/root/work/tex"); P = argparse.ArgumentParser(); P.add_argument("out"); P.add_argument("name"); P.add_argument("--who", default="smith,drifter"); P.add_argument("--shots", default="0,120,14,4.4,40"); P.add_argument("--range"); P.add_argument("--at"); P.add_argument("--part", default="0/1"); P.add_argument("--wear", default="", help="wings and tails: killer:feather,victim:leather,victim:tail"); P.add_argument("--look", default="", help="plasma or zeus: what the weapon does besides"); P.add_argument("--fps", type=int, default=24); P.add_argument("--size", default="640x360"); P.add_argument("--samples", type=int, default=4)
 a = P.parse_args(sys.argv[sys.argv.index("--") + 1:]); W, H = map(int, a.size.split("x")); os.makedirs(a.out, exist_ok=True); SPEAR = a.name.startswith("spear"); A = act(a.name, *a.who.split(","), look=a.look)      # spear, spear_back, spear_side
 R.start(W, H, a.samples); sc = R.sc; sc.cycles.denoising_quality, sc.cycles.denoising_prefilter, sc.cycles.denoising_input_passes = "FAST", "NONE", "RGB_ALBEDO"; sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ.get("THREADS", 1)); sc.cycles.max_bounces = 2; rng = np.random.default_rng(4)
 for o in [o for o in sc.objects if o.type == "LIGHT"]: bpy.data.objects.remove(o)
@@ -116,6 +116,35 @@ def lightning(t, X, tip):
         n = 9; k = np.linspace(0, 1, n)[:, None]; way = p * (1 - k) + q * k + r.normal(size=(n, 3)) * .035 * np.sin(np.pi * k) + [0, 0, .05] * np.sin(np.pi * k); s_ = arc.splines.new("POLY"); s_.points.add(n - 1); s_.points.foreach_set("co", np.c_[way, np.ones(n)].astype("f4").ravel())
 
 
+if a.wear:      # wings and tails: "killer:feather,victim:leather,victim:tail"
+    import wear
+    worn = []
+    for who, what in (x.split(":") for x in a.wear.split(",")):
+        b = (A.K if who == "killer" else A.V).b
+        if what == "tail":
+            T_ = wear.Tail(A, who); z = T_.z; me = bpy.data.meshes.new("tail"); me.from_pydata(z["tail"].tolist(), [], [tuple(q) if q[3] != q[0] else tuple(q[:3]) for q in z["tail_f"].tolist()]); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); o = bpy.data.objects.new("tail", me); sc.collection.objects.link(o); m = bpy.data.materials.new("coat"); m.use_nodes = True; n = m.node_tree; q = next(x for x in n.nodes if x.type == "BSDF_PRINCIPLED"); q.inputs["Base Color"].default_value = (.045, .030, .020, 1); q.inputs["Roughness"].default_value = .6; me.materials.append(m)
+            lock = z["tail_lock"]; h = bpy.data.curves.new("fur", "CURVE"); h.dimensions = "3D"; h.bevel_depth = .0013; h.bevel_resolution = 0; h.materials.append(m); H_ = bpy.data.objects.new("fur", h); sc.collection.objects.link(H_)
+            for _ in lock: c = h.splines.new("POLY"); c.points.add(4); c.points.foreach_set("radius", [1., .95, .8, .5, .1])
+            worn.append((who, what, T_, o, H_))
+        else:
+            G = wear.Wings(b, what); z = G.z; me = bpy.data.meshes.new("wings"); e = np.r_[0, np.cumsum(z["ls"])]; lv = z["lv"]; me.from_pydata(G.p.tolist(), [], [tuple(map(int, lv[i:j])) for i, j in zip(e[:-1], e[1:])]); me.uv_layers.new().data.foreach_set("uv", z["uv"].astype("f4").ravel())
+            for pic in (("T_HarpyFeather.png", None) if what == "feather" else ("T_LeatherWing.png", "T_LeatherSkin.png", None)):
+                m = bpy.data.materials.new("wing"); m.use_nodes = True; n = m.node_tree; q = next(x for x in n.nodes if x.type == "BSDF_PRINCIPLED"); q.inputs["Roughness"].default_value = .7
+                if pic: t = n.nodes.new("ShaderNodeTexImage"); t.image = R.img(f"{wear.WEAR}/{pic}"); g_ = n.nodes.new("ShaderNodeRGBToBW"); c_ = n.nodes.new("ShaderNodeValToRGB"); n.links.new(t.outputs[0], g_.inputs[0]); n.links.new(g_.outputs[0], c_.inputs[0]); n.links.new(c_.outputs[0], q.inputs["Base Color"]); lo, hi = ((.018, .011, .007), (.30, .19, .11)) if what == "feather" else ((.010, .012, .008), (.10, .085, .045)); c_.color_ramp.elements[0].color = (*lo, 1); c_.color_ramp.elements[1].color = (*hi, 1); c_.color_ramp.elements[1].position = .7      # the picture holds masks, not colours
+                else: q.inputs["Base Color"].default_value = (.12, .07, .04, 1)
+                if pic and "Feather" in pic: n.links.new(t.outputs[1], q.inputs["Alpha"])
+                me.materials.append(m)
+            me.polygons.foreach_set("material_index", z["mi"].astype("i4")); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); o = bpy.data.objects.new("wings", me); sc.collection.objects.link(o); worn.append((who, what, G, o, None))
+
+
+def dress(t):
+    if not a.wear: return
+    for who, what, G, o, fur in worn:
+        D, X = (A.killer if who == "killer" else A.lies)(t)
+        if what == "tail": o.data.vertices.foreach_set("co", G.skin(G.z["tail"], t, D).astype("f4").ravel()); q = G.furry(t, D); [c.points.foreach_set("co", np.c_[k, np.ones(5)].astype("f4").ravel()) for c, k in zip(fur.data.splines, q)]; o.data.update(); continue
+        o.data.vertices.foreach_set("co", G.now(who, a.name, t, A.hit, D, X).astype("f4").ravel()); o.data.update()
+
+
 shots = [tuple(map(float, x.split(","))) for x in a.shots.split(";")]; s0, s1 = map(float, a.range.split(",")) if a.range else (getattr(A, 'start', 0.), A.end + 1.); when = [float(x) for x in a.at.split(",")] if a.at else [s0 + i / a.fps for i in range(int(round((s1 - s0) * a.fps)))]; pi, pn = map(int, a.part.split("/")); R.cam(Vector((1, 1, 1)), Vector((0, 0, 0)), 40); ready = 0.
 
 
@@ -140,7 +169,7 @@ for k, t in enumerate(when):
     if k % pn != pi: continue
     aim(t); D, X = A.killer(t); killer.set(D, X); p, x = A.weapon(t) if arm else (np.zeros(3), np.array([1., 0, 0])); p = p + x * (A.S.reach(t) - 1.1 if SPEAR else 0.); z = X[I["hand_r"]] - p; z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)     # the edge leads the knuckles
     for m in arm: m.matrix_world = Matrix(((x[0], -z[0], -y[0], p[0]), (x[1], -z[1], -y[1], p[1]), (x[2], -z[2], -y[2], p[2]), (0, 0, 0, 1)))
-    D, X = A.lies(t)
+    dress(t); D, X = A.lies(t)
     if ZEUS: lightning(t, X, p + x * WEAPON[a.name][1] * .92)
     for i in getattr(victim, "hot", []): i.default_value = 2.5 * math.exp(-max(0., t - hit) / 1.1)
     if SPEAR:

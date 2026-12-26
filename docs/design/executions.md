@@ -80,6 +80,38 @@ sneed: no short ones, X does only the long one; no filming for these; "the kille
   left of waist, knees, elbows, shoulders, every frame, slight to huge) and `blowfilm.py --clear` (how near the bodies come). Then stills
   from close by, of the victim too: measured alone, "no clipping" was also true while foot and spear came down beside the body.
 
+## All the long ones (round 3, sneed 2026-12-26; films only, NOT in the game yet)
+
+sneed: "with my way where hes behind etc theres no clipping", "all the other execution varieties", "good fluid natural non jarring motions", "be
+cognisant of wings / tails", dead bodies "weighted ragdoll ... relaxed arms joints".
+
+| Kind of weapon | Act | What happens |
+|---|---|---|
+| Spear, pila | `spear` | stands behind, beside the hips, one foot on the back; in low under the ribs, up through the chest; dies as it comes out |
+| Two-handed sword, plasma sword | `slash2` | pulled up to the knees by the collar, one sweep through the neck |
+| Two-handed axe, breach axe | `axe2` | on the knees, the head pushed down, one chop |
+| Two-handed hammer, Zeus hammer | `blunt2` | thrown onto the back, the hammer down on the face through the raised hands |
+| One-handed sword, knife | `slash1` | a knee on the back, the head pulled up by the hair, the blade to and fro; the head is held up and tossed |
+| One-handed axe | `axe1` | a foot on the back, three chops |
+| Club, mace | `blunt1` | a knee on the back, a hand on the neck, five blows on the side of the head |
+| Bare hands | `fists` | pushed over onto the back, kneeling beside them, pulled up by the collar, five punches |
+
+A plasma sword burns the cut shut (embers, hardly any blood); a Zeus hammer strikes lightning and the body jolts as it dies.
+
+- **Stand behind, facing the head.** From there the arms work past the killer's own legs. `acts.py` (two hands) and `kneel.py` (one) hold the staging.
+- **The check covers the killer's own arms, legs and weapon against each other too**, every frame, on slight to huge bodies: `python3 tools/executions/play.py
+  NAME killer,victim ...`. It takes limbs as round rods, so a hand lying on a back or a blade at a throat reads as a few cm inside; look at those from close by.
+  `kneel.py build` lifts a leg over a body and an arm round the own thigh by measure (`inside`), nothing by hand.
+- **An elbow that jumps** (over 200 m/s2 in the check): the direction it is told to point in lies along the arm at some moment, or the hand comes so near the
+  shoulder that the arm folds up. Choose a direction square to the whole swing, and draw a fist back from the shoulder, not from what it hits.
+- **At the moment of death the clip lets go** and the body is a weighted ragdoll from the pose and speed it had (`limp.py` stands in for Unreal's physics).
+  Whoever dies on hands and knees gets a nudge sideways, or the body stays propped up on its straight arms (`play.py`, axe2).
+- **Wings and tails** (`wear.py`, for whoever kills or is killed): face down, folded wings slide apart to a V before the foot or knee lands between them;
+  on the back they lie out to both sides; on the knees they stay packed; at the death they fall open. The killer's own are pulled in tight. A tail hangs by its
+  weight and is pushed out of both people's legs. `python3 tools/executions/wear.py NAME killer,victim` measures it. In the game that is `WingRest` (one more
+  number: how far apart) and `TailRest` (which already keeps clear of other people).
+- **Cheap films** (`show.py`): plain ground, one light, still cameras, the real bodies, clothes and weapons; about a second a picture. sneed wants no scenery.
+
 ## Weapons
 
 - **Two-handed swords** (`Motion_Exec_Sword`, made by `tools/executions/sword.py`): the first cut of the longsword's string. sneed found the
@@ -89,7 +121,7 @@ sneed: no short ones, X does only the long one; no filming for these; "the kille
   and goes back to his guard. Held (`Motion_Exec_SpearHeld`, 8.6 s) he treads the crawler flat, stands on them while they push up twice, leans in
   harder each time, drives it in, stays on it while they claw at the ground, and draws it out. He begins and ends on the feet of the spear stance, so nobody shuffles first. The ikwa is too short for it.
 
-Nothing else until sneed has judged the spear. **No gun
+The other kinds: "All the long ones" above. **No gun
 executions** (sneed: "we dont need those"). A weapon gets its blow by kind (`kinds`), so a new two-handed sword needs nothing.
 
 To add a kind: pick a whole melee clip that ends low, add it to `ExecutionMoves.json` (`clip`, `reach`, `length`, `end`, `linger`, `turns`, `beats`), run
