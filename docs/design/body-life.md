@@ -10,6 +10,8 @@ One rule for everybody near the camera, laid over whatever clip plays. Cosmetic:
 - **Breath.** Sprinting winds them in about 9 s: chest and shoulders heave, and standing spent they stoop. Back in about 17 s.
 - **Leaning.** Into a climb, back on a descent, into a strong wind, forward under a heavy load; the eyes stay level (the neck
   takes 70% back). Aiming keeps 35% of it. In the cold they hunch and shiver.
+- **Somebody on the back** (`braced`): the back holds still as one piece. No load lean (the carry has its own), no breath,
+  shiver or look in the chest; slope and wind lean from the lowest joint, the look is the neck's and the head's.
 - Off while limp, lying, rolling, jumping, climbing, swimming, or in a whole-body clip.
 
 Numbers `data/defs/Rules/BodyLife.json`. Rules `colony::BodyLife` (tests `LivelyTests.cpp`), fed by `UBodyLifeSubsystem`, put on

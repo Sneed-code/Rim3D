@@ -438,16 +438,23 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
         // It comes in fits: a second or two of shaking, then a pause.
         const float fit = lifeEase(std::sin(s.shiverPhase * 1.7f) * 0.9f + 0.35f);
 
+        // Somebody on its back: the two backs lie against each other as they were fitted (pawn-carry.md), so this one may not
+        // round, twist or heave under the other. The lean for the weight is the carry's own bend.
+        const bool carries = view.carryingPawn != kNoEntity;
+        s.braced += ((carries ? 1.0f : 0.0f) - s.braced) * lifeFollow(seconds, carries ? 0.12f : 0.35f);
+        const float free = 1.0f - s.braced;
+
         const float body = s.on * (me.aiming ? rules_.aimShare : 1.0f);
         const float standing = 1.0f - lifeClamp01(speed / 1.0f);
         const float duckShow = s.duck * s.on;
-        s.pose.breath = rules_.breathDegrees * hard * chest * body;
-        s.pose.shoulders = (rules_.breathShoulders * hard * chest + 4.0f * s.cold) * body + rules_.duckShoulders * duckShow;
-        s.pose.lean = (s.slope + s.wind + s.load + 4.0f * s.cold + (me.mine ? 0.5f : 1.0f) * rules_.spentStoop * lifeEase((s.effort - 0.55f) / 0.4f) * standing) * body +
+        s.pose.breath = rules_.breathDegrees * hard * chest * body * free;
+        s.pose.shoulders = (rules_.breathShoulders * hard * chest * free + 4.0f * s.cold) * body + rules_.duckShoulders * duckShow;
+        s.pose.lean = (s.slope + s.wind + s.load * free + 4.0f * s.cold + (me.mine ? 0.5f : 1.0f) * rules_.spentStoop * lifeEase((s.effort - 0.55f) / 0.4f) * standing) * body +
             rules_.duckDegrees * duckShow;
         s.pose.duck = rules_.duckDegrees * duckShow;
         s.pose.leanSide = s.windSide * body;
-        s.pose.shiver = rules_.shiverDegrees * s.cold * fit * std::sin(s.shiverPhase * 2.0f * kLifePi * 9.0f) * body;
+        s.pose.shiver = rules_.shiverDegrees * s.cold * fit * std::sin(s.shiverPhase * 2.0f * kLifePi * 9.0f) * body * free;
+        s.pose.braced = s.braced;
     }
     for (Bang& b : bangs_) b.age += seconds;
     bangs_.erase(std::remove_if(bangs_.begin(), bangs_.end(), [](const Bang& b) { return b.age > 0.0f; }), bangs_.end());
