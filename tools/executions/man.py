@@ -101,6 +101,21 @@ def elbows(m, R, X, poles=None):
         for k, v, o in ((a, u, d(a, b)), (b, l, d(b, c))): R[k] = frame(v, h) @ frame(o, axis).T @ m.R0[k]
 
 
+def calm(m, P, Rs, wide=3., arms=("Left", "Right")):
+    """No elbow jerks: where each one points, and where each hand goes, evened out over a few frames. Changes Rs, returns the joints."""
+    k = np.exp(-.5 * (np.arange(-12, 13) / wide) ** 2); k /= k.sum(); run = lambda a, k: np.array([np.convolve(np.pad(c, len(k) // 2, "edge"), k, "valid") for c in np.asarray(a).T]).T; q = np.exp(-.5 * (np.arange(-3, 4) / 1.2) ** 2); q /= q.sum(); P = np.array(P)
+    for S in arms:      # the hand's own turn first
+        c = m.i[S + "Hand"]; H = np.array([R[c] for R in Rs]); G = run(H.reshape(-1, 9), q).reshape(-1, 3, 3)
+        for R, h, g in zip(Rs, H, G):
+            by = ortho(g) @ h.T
+            for j in m.kids[c]: R[j] = by @ R[j]
+    for S in arms:
+        a, b, c = (m.i[S + n] for n in ("Arm", "ForeArm", "Hand")); d = np.array([unit(p[b] - p[a] - unit(p[c] - p[a]) * ((p[b] - p[a]) @ unit(p[c] - p[a]))) for p in P]); d, to = run(d, k), P[:, a] + run(P[:, c] - P[:, a], q)
+        for f, R in enumerate(Rs): m.limb(R, P[f], (S + "Arm", S + "ForeArm", S + "Hand"), to[f], pole=d[f]); P[f] = m.fk(R, P[f][m.i["Hips"]])
+    for f, R in enumerate(Rs): elbows(m, R, P[f]); P[f] = m.fk(R, P[f][m.i["Hips"]])
+    return P
+
+
 def look(m, R, hip, at, on=1., most=55.):
     """He looks at what he does: neck and head turn the face to a place, half each, no further than a neck goes from the chest."""
     if on <= 0: return

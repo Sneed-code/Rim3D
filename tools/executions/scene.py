@@ -61,7 +61,7 @@ TRUNK, HEAD_ = ("pelvis", "spine_01", "spine_02", "spine_03", "clavicle_l", "cla
 class Skin:
     """A share of the skin of a body, by the bones it hangs on: where a body really begins and ends. People are thicker than their bones."""
     def __init__(s, b, step=1):
-        s.H = b["head"]; s.v = np.concatenate([p["v"][::step] for p in b["parts"]]).astype(float); s.W = np.concatenate([p["W"][::step] for p in b["parts"]]); s.on = s.W.argmax(1)
+        s.H = b["head"]; s.v = np.concatenate([p["v"][::step] for p in b["parts"]]).astype(float); s.W = np.concatenate([p["W"][::step] for p in b["parts"]]); s.on = s.W.argmax(1); ok = ~((s.on == I["pelvis"]) & (s.v[:, 2] < .6 * s.H[I["pelvis"]][2])); s.v, s.W, s.on = s.v[ok], s.W[ok], s.on[ok]     # a few points of the feet hang on the hips by mistake
 
     def at(s, D, X, bones, thick=False):
         q = np.isin(s.on, [I[n] for n in bones]); v, W = s.v[q], s.W[q]; return sum(W[:, [n]] * ((v - s.H[n]) @ D[n].T + X[n]) for n in np.nonzero(W.max(0) > 1e-3)[0])

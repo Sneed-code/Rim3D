@@ -2,7 +2,7 @@
 
     python3 tools/executions/cut.py LIST OUT.mp4 [fps]
 
-A line of LIST: folder|words on the picture|back, side or front|first second|voice (Baseline_M)|seed|the second of the push, or -. The sounds are those of the
+A line of LIST: folder|words on the picture|back, side or front (or the name of an act of acts.py)|first second|voice (Baseline_M)|seed|the second of the push, or -. The sounds are those of the
 first film: a boot on the back, the stab, the slow push, the wet pull; breath, wordless pleading, pain and the last cry of the one on the ground."""
 import glob, json, os, subprocess, sys, tempfile
 import numpy as np
@@ -48,11 +48,51 @@ def sounds(how, voice, seed, start, end, push):
     return [(t - start, a) for t, a in h.out if start <= t < end]
 
 
+def swish(rng, secs, loud=.5):
+    """The air round a swung weapon; the game has its own."""
+    n = int(secs * RATE); x = np.fft.rfft(rng.normal(size=n)); f = np.fft.rfftfreq(n, 1 / RATE); x *= np.exp(-.5 * (np.log(np.maximum(f, 1) / 620.) / .55) ** 2); y = np.fft.irfft(x, n); u = np.linspace(0, 1, n); y *= u ** 2.2 * np.minimum(1, (1 - u) / .12); return (y / np.abs(y).max() * loud).astype("f4")
+
+
+def act_sounds(name, voice, seed, start, end):
+    """The executions of acts.py: hands on the collar, begging, the blow, the body and the loose head coming down."""
+    import acts
+    h = Heard(seed); cry = lambda t, kind, loud=1., most=None: h.play(t, f"Voice_{voice}_{kind}", loud, most); a = acts.ACTS[name]; hit = acts.keys(name)[2]["hit"]; G = acts.GRAB; head = a["victim"] == "knees"
+    cry(.1, "Fear", .8, G - .15); h.play(G - .05, "Exec_Grab"); free = cry(G + .05, "Hurt"); h.play(1.35, "Exec_Body", .45); h.play(acts.HELD[a["victim"]] + .1, "Exec_Grab", .4)
+    for t in (.28, 2.45, 2.85): h.play(t, "Step_Asphalt", 1.1)
+    free = cry(max(free + .1, 1.7), "Plead", 1., hit - .35 - max(free + .1, 1.7))
+    if hit - .3 - free > .5: cry(free + .15, "Fear", .9, hit - .15 - free)
+    h.out.append((hit - .30, swish(h.rng, .34 if a["swing"] == "LowSweep" else .40)))
+    if head: h.play(hit - .01, "Exec_Sever"); h.play(hit + .02, "Exec_Neck", .8); h.play(hit + .62, "Exec_Knee", .7); h.play(hit + .80, "Exec_Body", .8)
+    else: h.play(hit - .01, "Exec_Skull"); h.play(hit + .02, "Exec_Bone", .8); h.play(hit + .28, "Exec_Body", .5)
+    h.play(a["begin"] + a["length"] - .15, "Step_Asphalt", 1.); return [(t - start, x) for t, x in h.out if start <= t < end]
+
+
+def kneel_sounds(name, voice, seed, start, end):
+    """The executions of kneel.py: the knee or foot on the back, the grip in the hair or at the collar, every stroke and blow, the voice weaker each time."""
+    import kneel
+    h = Heard(seed); cry = lambda t, kind, loud=1., most=None: h.play(t, f"Voice_{voice}_{kind}", loud, most); a = kneel.ACTS[name]; hit = a["hit"]; B = a.get("blows", ()); down = {"axe1": .72, "fists": 2.65}.get(name, 1.25)
+    for t in (.25, .7): h.play(t, "Step_Asphalt", 1.1)
+    cry(.1, "Fear", .8, down - .2 if name != "fists" else .6); h.play(down, "Exec_Knee")
+    if name == "fists": h.play(.8, "Exec_Grab"); free = cry(.95, "Hurt"); h.play(1.5, "Exec_Body", .7); cry(max(free + .1, 1.9), "Plead", 1., B[0] - .1 - max(free + .1, 1.9))
+    else: free = cry(down + .03, "Hurt", 1., .7)
+    if name == "slash1":
+        h.play(1.4, "Exec_Grab"); free = cry(max(free, 1.6), "Plead", 1., 2.5 - max(free, 1.6)); h.play(2.55, "Exec_Throat", .8); cry(2.6, "Pain", 1., 1.1)
+        for i, t in enumerate((2.75, 3.2, 3.65, 4.1)): h.play(t, "Exec_Saw", .9)
+        cry(3.75, "Last", .7, .7); h.play(hit - .02, "Exec_Neck", .9); h.play(hit + .02, "Exec_Sever", .7); h.play(hit + .3, "Exec_Body", .5); h.play(5.3, "Step_Asphalt", 1.); h.play(6.6, "Exec_Toss"); h.play(7.35, "Exec_Knee", .6); h.play(7.7, "Exec_Knee", .3)
+    for i, b in enumerate(B):
+        last = i == len(B) - 1; h.out.append((b - .24, swish(h.rng, .27, .30 if name == "fists" else .42)))
+        h.play(b - .01, {"axe1": "Exec_Sever" if last else "Exec_Chop", "blunt1": "Exec_Skull", "fists": "Exec_Punch"}[name], 1. if last else .85)
+        if last: h.play(b + .02, {"axe1": "Exec_Neck", "blunt1": "Exec_Bone", "fists": "Exec_Bone"}[name], .8); h.play(b + .3, "Exec_Body", .5); name != "axe1" and cry(b + .05, "Last", .6)
+        else: cry(b + .05, "Pain" if i == 0 else "Hurt", 1. - .16 * i, B[i + 1] - b - .15)
+    if name == "axe1": h.play(hit + .5, "Exec_Knee", .5)
+    h.play(a["length"] - .5, "Step_Asphalt", 1.); return [(t - start, x) for t, x in h.out if start <= t < end]
+
+
 def main():
     rows = [x.rstrip("\n").split("|") for x in open(sys.argv[1]) if x.strip()]; fps = int(sys.argv[3]) if len(sys.argv) > 3 else 24; at, track, font = 0., [], ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
     size = Image.open(sorted(glob.glob(rows[0][0] + "/*.jpg"))[0]).size; tmp = tempfile.mkdtemp(); enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % size, "-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "19", "-preset", "medium", "-pix_fmt", "yuv420p", tmp + "/v.mp4"], stdin=subprocess.PIPE)
     for folder, words, how, start, voice, seed, push in rows:
-        files = sorted(glob.glob(folder + "/*.jpg")); start = float(start); secs = len(files) / fps; track += [(at + t, a) for t, a in sounds(how, voice, int(seed), start, start + secs, None if push == "-" else float(push))]
+        files = sorted(glob.glob(folder + "/*.jpg")); start = float(start); secs = len(files) / fps; track += [(at + t, a) for t, a in (sounds(how, voice, int(seed), start, start + secs, None if push == "-" else float(push)) if how in ("back", "front", "side") else (kneel_sounds if how in ("slash1", "blunt1", "axe1", "fists") else act_sounds)(how, voice, int(seed), start, start + secs))]
         tag = Image.new("RGBA", size); d = ImageDraw.Draw(tag); w = d.textlength(words, font=font); d.rounded_rectangle((18, 16, 38 + w, 52), 6, fill=(0, 0, 0, 150)); d.text((28, 21), words, font=font, fill=(255, 255, 255, 235))
         for f in files: im = Image.open(f).convert("RGB"); im.paste(tag, (0, 0), tag); enc.stdin.write(im.tobytes())
         at += secs; print(words, round(at, 1), flush=True)

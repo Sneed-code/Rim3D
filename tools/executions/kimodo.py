@@ -1,7 +1,7 @@
 """Whole moves from NVIDIA's Kimodo, on the cloud's own processor (no graphics card; about 40 s a try). It is told in a sentence what happens and gets a few
 poses it has to pass through, taken from our recorded clips; it fills in the body between them. Living faces and animals are never made with it.
 
-    <venv>/bin/python tools/executions/kimodo.py drive|struggle|turn_back|turn_side [--tries 2] [--seed N]
+    <venv>/bin/python tools/executions/kimodo.py drive|struggle|turn_back|turn_side ... [--tries 2] [--seed N]
         makes clips/Try_<job>_<n>.npz (the clip man's format, man.py); copy the best one over clips/<JOBS[job][0]>.npz, then run drive.py,
         victim.py, turn.py. The chosen ones are kept in the project files: 0xse71/kimodo/.
 
@@ -26,11 +26,17 @@ JOBS = dict(
     drive=("KimodoDrive", "A person puts their left foot on something low, draws back a spear with both hands, then thrusts it forward and down and leans their whole weight on it, pushes harder, and pulls it out.", 260, 11),
     struggle=("KimodoStruggle", "A person lying face down on the ground struggles and squirms, pushing up with their arms and kicking their legs, then goes limp.", 226, 21),
     turn_back=("KimodoTurnBack", TURN[0], 112, 31), turn_side=("KimodoTurnSide", TURN[1], 112, 32))
-ENDS, ROUND = dict(turn_back=(.487, -.915), turn_side=(.466, -.699)), -123.      # where the turn ends (his left, his back; metres): there the execution begins; how far he has turned
+ENDS, ROUND = dict(turn_back=(.542, -.826), turn_side=(.521, -.610)), -101.      # where the turn ends (his left, his back; metres): there the execution begins; how far he has turned
+
+
+import acts, kneel                           # the executions of the other weapons
+JOBS |= acts.JOBS | kneel.JOBS
 
 
 def poses(job):
     """[(frame, man, turns, hips)] the move has to pass through."""
+    if job in acts.JOBS: return acts.poses(job)
+    if job in kneel.JOBS: return kneel.poses(job)
     def of(clip, times): m = Man(clip); o = m.P[0, 0] * [1, 1, 0]; return [(round(t * FPS), m, m.R[round(t * FPS)], m.P[round(t * FPS), 0] - o) for t in times]
     if job == "drive": return of("DriveKeys", [0, .9, 1.7, 2.4, 3.2, 3.74, 4.3, 4.8, 5.9, 6.6, 7.3, 8.6])       # drive.py --keys
     if job == "struggle": return of("VictimRecorded", [0, 1.12, 2.1, 3.55, 7.4])                                                   # victim.py --recorded
@@ -94,13 +100,14 @@ def load():
 
 if __name__ == "__main__":
     import argparse, tempfile
-    a = argparse.ArgumentParser(); a.add_argument("job", choices=JOBS); a.add_argument("--tries", type=int, default=2); a.add_argument("--seed", type=int); a = a.parse_args(); _, says, frames, seed = JOBS[a.job]
-    model = load(); import torch
+    a = argparse.ArgumentParser(); a.add_argument("job", choices=JOBS, nargs="+"); a.add_argument("--tries", type=int, default=2); a.add_argument("--seed", type=int); a = a.parse_args(); model = load(); import torch
     from kimodo.constraints import load_constraints_lst
     from kimodo.tools import seed_everything
     from kimodo.skeleton import SOMASkeleton30
-    them = Theirs(SOMASkeleton30().somaskel77); t = time.time(); seed_everything(a.seed or seed)
-    with tempfile.NamedTemporaryFile("w", suffix=".json") as f: json.dump([them.keys(poses(a.job))], f); f.flush(); must = load_constraints_lst(f.name, model.skeleton)
-    with torch.no_grad(): o = model([says], [frames], constraint_lst=must, num_denoising_steps=50, num_samples=a.tries, multi_prompt=True, num_transition_frames=5, post_processing=False, return_numpy=True, progress_bar=lambda x: x, first_heading_angle=torch.tensor([0.] * a.tries), cfg_type="separated", cfg_weight=[2., 2.])
-    for n in range(a.tries): m, P, R = them.ours(o["global_rot_mats"][n], o["posed_joints"][n][:, 0]); keep(m, P, R, f"Try_{a.job}_{n}"); print(f"Try_{a.job}_{n}: hardest", hardest(m, P))
-    print(f"{(time.time() - t) / a.tries:.0f} s a try")
+    them = Theirs(SOMASkeleton30().somaskel77)
+    for job in a.job:
+        _, says, frames, seed = JOBS[job]; t = time.time(); seed_everything(a.seed or seed)
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f: json.dump([them.keys(poses(job))], f); f.flush(); must = load_constraints_lst(f.name, model.skeleton)
+        with torch.no_grad(): o = model([says], [frames], constraint_lst=must, num_denoising_steps=50, num_samples=a.tries, multi_prompt=True, num_transition_frames=5, post_processing=False, return_numpy=True, progress_bar=lambda x: x, first_heading_angle=torch.tensor([0.] * a.tries), cfg_type="separated", cfg_weight=[2., 2.])
+        for n in range(a.tries): m, P, R = them.ours(o["global_rot_mats"][n], o["posed_joints"][n][:, 0]); keep(m, P, R, f"Try_{job}_{n}"); print(f"Try_{job}_{n}: hardest", hardest(m, P), flush=True)
+        print(f"{(time.time() - t) / a.tries:.0f} s a try", flush=True)
