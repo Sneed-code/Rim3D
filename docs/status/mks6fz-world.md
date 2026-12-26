@@ -10,7 +10,10 @@ Settled while joining:
 - A shot over the line is first stopped by a flying machine or a drum of fuel in its way.
 - Raids on another map keep the colony's level and difficulty (`linkOtherMap`).
 
-Smokes: `joinedwalk` first (new), then `othermap horizon world devtravel saves`. What to look at: `qqbk8o.md`.
+**Smokes to add by hand:** `joinedwalk horizon devtravel saves railway levels`. What to look at: `qqbk8o.md`. (`othermap` and `world` have no pass on main yet: not asked for, pr-lessons 43.)
+
+`joinedwalk` is the one test of a thing that is off by default and has never run: play it once by itself on the compile copy before the pack's slot. It
+stands still for up to about two minutes when it goes to the city (a train comes every three game hours, 10,800 steps): that is no crash.
 
 ## Newest pack merged in, 12-25
 

@@ -71,6 +71,8 @@ namespace
 		const ASimPawnActor* FriendBody = nullptr;
 		TArray<FJoinedWalkFrame> Frames;
 		double Last = 0.0;
+		/** Seconds between the two frames before. */
+		double LastTook = 0.0;
 		FVector LastCamera = FVector::ZeroVector;
 		double CrossedAt = 0.0;
 		int32 SeenTile = -1;
@@ -152,6 +154,7 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 		Body->Look(FMath::FindDeltaAngleDegrees(Body->GetYaw(), Yaw), 0.0f);
 		State->Frames.Reset();
 		State->Last = 0.0;
+		State->LastTook = 0.0;
 		State->CrossedAt = 0.0;
 		State->SeenTile = Bridge()->GetViewedTile();
 		const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
@@ -173,8 +176,11 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			FJoinedWalkFrame Frame;
 			Frame.At = Now;
 			Frame.Ms = (Now - State->Last) * 1000.0;
-			// Nobody runs faster than 10 m/s, no train than 40; the camera trails a little and catches up.
-			Frame.Jump = FMath::Max(0.0, FVector::Dist(Camera, State->LastCamera) - FMath::Min(Now - State->Last, JoinedWalkLongestStep) * State->Pace);
+			// Nobody runs faster than 10 m/s, no train than 40; the camera trails a little and catches up. The camera seen here was
+			// placed in the frame before, by that frame's length: after one slow frame the way of it shows only now.
+			const double Took = FMath::Max(Now - State->Last, State->LastTook);
+			Frame.Jump = FMath::Max(0.0, FVector::Dist(Camera, State->LastCamera) - FMath::Min(Took, JoinedWalkLongestStep) * State->Pace);
+			State->LastTook = Now - State->Last;
 			State->Frames.Add(Frame);
 		}
 		State->Last = Now;
@@ -240,7 +246,8 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 		const double Ours = FMath::Max(Terrain()->GetSlowestTakeOverMs(), Terrain()->GetSlowestAheadMs());
 		if (Worst > JoinedWalkWorstMs && (++State->Stalls >= 2 || Ours > JoinedWalkWorstMs))
 		{
-			Fail(FString::Printf(TEXT("%s: the picture stood still for %.0f ms (the ground's part %.0f ms, %d crossings so far)"), Name, Worst, Ours, State->Stalls));
+			// Only written down until it has been good once on the PC (docs/setup/record-only-checks.md): nobody has measured a line yet.
+			FailFluid(FString::Printf(TEXT("%s: the picture stood still for %.0f ms (the ground's part %.0f ms, %d crossings so far)"), Name, Worst, Ours, State->Stalls));
 		}
 		if (Bridge()->GetLandGeneration() != State->LandGeneration || Horizon()->GetStats().Builds != State->HorizonBuilds)
 		{
@@ -511,6 +518,7 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			State->Pace = 4000.0;
 			State->Frames.Reset();
 			State->Last = 0.0;
+			State->LastTook = 0.0;
 			State->CrossedAt = 0.0;
 			State->SeenTile = B->GetViewedTile();
 			const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
