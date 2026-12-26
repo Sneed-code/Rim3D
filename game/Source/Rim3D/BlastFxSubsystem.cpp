@@ -387,8 +387,8 @@ bool UBlastFxSubsystem::ThrowNewRagdoll(ASimPawnActor& Actor, double Seconds)
 
 void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 {
-	if (Event.type == colony::EventType::DomeBlocked || Event.type == colony::EventType::DomeBroken ||
-		Event.type == colony::EventType::EmpBlast || Event.type == colony::EventType::MechHacked)
+	if (Event.type == colony::EventType::DomeBroken || Event.type == colony::EventType::EmpBlast ||
+		Event.type == colony::EventType::MechHacked)
 	{
 		MechWarfareFx(Event);
 		return;
@@ -2336,12 +2336,6 @@ bool UBlastFxSubsystem::SpawnFx(EFx Kind, const FVector& At, float SizeCm, float
 	return true;
 }
 
-void UBlastFxSubsystem::AddFieldRipple(const FVector& At, const FVector& Dir)
-{
-	SpawnFx(EFx::MagneticField, At, 90.0f, 0.35f, FLinearColor(0.55f, 0.8f, 1.0f), 1.6f);
-	SpawnFx(EFx::ElectricArc, At, 70.0f, 0.25f, FLinearColor(0.7f, 0.85f, 1.0f), 1.4f, FVector::CrossProduct(Dir, FVector::UpVector), 1.6f);
-}
-
 EImpactDust UBlastFxSubsystem::DustOf(const USimSubsystem& Source, float X, float Y, int32 Level)
 {
 	const colony::Sim* Sim = Source.GetSim();
@@ -2431,17 +2425,6 @@ void UBlastFxSubsystem::AddLiftDust(const FVector& Ground, float RadiusCm, float
 		Bit.Spin = Random.FRandRange(-20.0f, 20.0f);
 		Bit.Flip = static_cast<float>(Random.RandRange(0, 3));
 		Bit.Tint = (bPuff ? Look.Dust : Look.Grit) * Random.FRandRange(0.85f, 1.1f);
-	}
-}
-
-void UBlastFxSubsystem::AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt)
-{
-	// Overlapping plays of the field's loop, each about a second, so the shimmer never visibly restarts.
-	Debt += DeltaTime * 3.0f;
-	while (Debt >= 1.0f)
-	{
-		Debt -= 1.0f;
-		SpawnFx(EFx::MagneticField, Centre, RadiusCm * 2.2f, 1.0f, FLinearColor(0.5f, 0.75f, 1.0f), 0.45f);
 	}
 }
 
@@ -3459,17 +3442,9 @@ void UBlastFxSubsystem::MechWarfareFx(const colony::Event& Event)
 	const FVector At = BlastSimToWorld(*Source, Event.x, Event.y, Event.z);
 	switch (Event.type)
 	{
-		case colony::EventType::DomeBlocked:
-		{
-			// The shot meets the dome: a ripple of the field where it struck, facing back the way it came.
-			FVector Centre = At;
-			Source->GetBlendedLocation(Event.thing, Centre);
-			AddFieldRipple(At, (At - Centre).GetSafeNormal());
-			break;
-		}
 		case colony::EventType::DomeBroken:
 		{
-			// The dome collapses: arcs and a shower of sparks off the projector.
+			// The dome collapses (UFieldBubbleSubsystem draws that): arcs and a shower of sparks off the projector.
 			SpawnFx(EFx::ElectricArc, At + FVector(0.0, 0.0, 150.0), 420.0f, 0.6f, FLinearColor(0.5f, 0.8f, 1.0f), 2.0f);
 			SpawnFx(EFx::SparkShower, At + FVector(0.0, 0.0, 200.0), 260.0f, 0.8f);
 			break;

@@ -41,8 +41,8 @@ new machine that shuts down electronics. Briefs and runner: `tools/astra_mechs/`
   past 35% of the way down, `fire` past 65% (the same steps as the `Fx_` damage points); the
   disruptor's `hackLoop` on itself and `interference` on the machine it hacks. The remnants smoke fails an awake Astra
   machine with no hum.
-- BlastFx: dome ripple where a shot is stopped, arcs as a dome collapses, an EMP ring, arcs on a hacked target; the
-  dome bubble and the hack beam are drawn by the actor while they last.
+- The dome itself, hits on it, its collapse and return: [field-bubble.md](field-bubble.md). BlastFx: arcs as a dome collapses, an EMP ring, arcs on a hacked target; the
+  hack beam is drawn by the actor while it lasts.
 
 ## Not yet
 

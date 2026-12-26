@@ -1,0 +1,6 @@
+[
+  {"defName": "ShieldBelt_Hit", "label": "shield belt: a shot stopped", "loop": false, "volume": 0.8, "range": 90, "priority": 2, "tone": {"wave": "noise", "hz": 900, "seconds": 0.12}, "source": "Astra 6.3, installed by art step astra-gun-sounds (branch ro6qp7)"},
+  {"defName": "ShieldBelt_Down", "label": "shield belt: the field breaks", "loop": false, "volume": 0.85, "range": 90, "priority": 1, "tone": {"wave": "noise", "hz": 400, "seconds": 0.5}, "source": "Astra 6.3, installed by art step astra-gun-sounds (branch ro6qp7)"},
+  {"defName": "ShieldBelt_Up", "label": "shield belt: the field closes", "loop": false, "volume": 0.6, "range": 40, "priority": 2, "tone": {"wave": "sine", "hz": 220, "seconds": 0.5}, "source": "Astra 6.3, installed by art step astra-gun-sounds (branch ro6qp7)"},
+  {"defName": "ShieldBelt_Hum", "label": "shield belt: the field's hum", "loop": true, "volume": 0.3, "range": 12, "priority": 3, "tone": {"wave": "sine", "hz": 110, "seconds": 2.0}, "source": "Astra 6.3, installed by art step astra-gun-sounds (branch ro6qp7)"}
+]

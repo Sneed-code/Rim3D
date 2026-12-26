@@ -317,6 +317,16 @@
       "run": [{"commandlet": "WireArt", "args": ["-maps={codex}/BS_Textures", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "belt-art",
+      "what": "Force field bubbles and the worn shield belts' webbing (docs/design/field-bubble.md, shield-belts.md)",
+      "inputs": ["game/Source/Rim3DEditor/FieldBubbleShader.hlsl", "game/Source/Rim3DEditor/BeltArtCommandlet.cpp", "game/Source/Rim3D/FieldBubbleShared.h",
+                 "game/Source/Rim3D/WornBeltShared.h"],
+      "raw": ["{codex}/ShieldBeltWeb"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Belts"],
+      "run": [{"commandlet": "BeltArt", "args": ["-maps={codex}/ShieldBeltWeb", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "plant-art",
       "what": "The jungle plant library: 99 kinds of plant from young to dead (docs/design/plant-library.md)",
       "inputs": ["data/defs/Rules/PlantModels.json"],
@@ -1101,7 +1111,7 @@
       "name": "wet-look",
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
-                "water-art", "wire-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
+                "water-art", "wire-art", "belt-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
                 "makehuman-garments", "harpy-art", "harpy-nest-art", "eggs-art", "kin-art", "race-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
                 "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces", "cloth-art"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",

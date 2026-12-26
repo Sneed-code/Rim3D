@@ -935,6 +935,7 @@ void RaidSystem::enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell) 
         coldDresser_(pawn);
     }
     giveDefaultShield(pawn, cell, squad.faction);
+    giveShieldBelt(pawn, cell, squad.faction, kind.combatPower, seed);
     if (kind.troops.any()) {
         outfitTroop(things_, health_, defs_, kind.troops, seed, pawn);
     }
@@ -1417,6 +1418,41 @@ void RaidSystem::giveDefaultShield(Entity pawn, CellPos cell, const std::string&
     }
     const bool neolithic = factionDef != nullptr && factionDef->text("techLevel") == "Neolithic";
     giveGear(pawn, cell, "Apparel_ShieldMedium", neolithic ? "WoodLog" : "Steel");
+}
+
+void RaidSystem::giveShieldBelt(Entity pawn, CellPos cell, const std::string& faction, float power, uint64_t seed) {
+    const entt::registry& reg = things_.registry();
+    const Def* rules = defs_.find("Rules", "RaidRules");
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (rules == nullptr || !rules->has("belts") || gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon) ||
+        combat_.isGun(reg.get<Thing>(gear->weapon).def) || power < static_cast<float>(rules->number("belts.minPower", 0.0))) {
+        return;
+    }
+    const Def* factionDef = defs_.find("Factions", faction);
+    const std::string tech = factionDef != nullptr ? factionDef->text("techLevel") : std::string();
+    if (tech == "Neolithic" || tech == "Medieval") {
+        return;
+    }
+    Rng rng(splitMix64(seed ^ 0x5B317ULL));
+    // Somebody with both hands on the weapon has no shield on the arm: more of those have a belt.
+    const bool shield = combat_.apparelStats().activeShield(reg, pawn) != kNoEntity;
+    if (rng.unit() >= static_cast<float>(rules->number(shield ? "belts.chanceWithShield" : "belts.chance", 0.0))) {
+        return;
+    }
+    float total = 0.0f;
+    const size_t kinds = rules->count("belts.kinds");
+    for (size_t i = 0; i < kinds; ++i) {
+        total += static_cast<float>(rules->number(("belts.kinds." + std::to_string(i) + ".weight").c_str(), 1.0));
+    }
+    float roll = rng.unit() * total;
+    for (size_t i = 0; i < kinds; ++i) {
+        const std::string at = "belts.kinds." + std::to_string(i);
+        roll -= static_cast<float>(rules->number((at + ".weight").c_str(), 1.0));
+        if (roll < 0.0f || i + 1 == kinds) {
+            giveGear(pawn, cell, rules->text((at + ".thing").c_str()), std::string());
+            return;
+        }
+    }
 }
 
 uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector<SkirmishFighter>& fighters, const std::vector<CellPos>& cells,

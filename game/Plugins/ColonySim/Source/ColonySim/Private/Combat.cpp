@@ -1083,6 +1083,12 @@ float CombatSystem::liftOf(Entity pawn) const {
     return rideLift(things_.registry(), pawn) + (aloft_ ? aloft_(pawn) : 0.0f);
 }
 
+float CombatSystem::standsTall(Entity pawn) const {
+    const Thing* thing = things_.registry().try_get<Thing>(pawn);
+    const CombatModel::Kind* kind = thing != nullptr ? model_->kind(thing->def) : nullptr;
+    return kind != nullptr ? kind->poses[static_cast<int>(Stance::Standing)].top * hitboxScale(pawn) : 1.8f;
+}
+
 bool CombatSystem::aimPoint(Entity pawn, float& x, float& y, float& z) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Thing, Position, Posture>(pawn)) {
@@ -2921,6 +2927,13 @@ void CombatSystem::impact(Entity projectile, Projectile& p, const TraceHit& hit)
                 emitHit(projectile, p, h, 0.0f);
                 break;
             }
+            // A shield belt's field (ShieldBelt.h). A beam that goes through domes goes through it too.
+            if (reg.valid(hit.thing) && !things_.defs().get(p.def).flag("projectile.passesDomes") &&
+                beltStops(BeltHit{hit.thing, damage * p.damageFactor, h.x, h.y, h.z, false}) != BeltResult::None) {
+                h.kind = ProjectileHitKind::Field;
+                emitHit(projectile, p, h, 0.0f);
+                break;
+            }
             // RimWorld's stagger: before the damage, armor or not, a bullet with the stopping power for the body. A body
             // with zones uses sneed's poise and stagger rules instead (jolt, after the damage).
             const bool zoned = reg.valid(hit.thing) && health_.partZoneHp(hit.thing, 0) > 0.0f;
@@ -3708,12 +3721,12 @@ void CombatSystem::step(Rng& rng) {
             overEdge_(over);
             continue;
         }
-        // An energy dome in the way (MechWarfare.h): the shot stops on it (a rocket bursts there).
+        // An energy dome or a shield belt's bubble in the way (MechWarfare.h, ShieldBelt.h): the shot stops on it (a rocket bursts there).
         if (shieldTest_) {
             const float maxT = hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone ? 1.0f : hit.t;
             const float amount = flying.blastRadius > 0.0f ? flying.blastDamage : flying.damage * p.damageScale * p.damageFactor;
             float shieldT = 1.0f;
-            if (shieldTest_(p.x, p.y, p.z, nx, ny, nz, p.launcher, maxT, amount, shieldT)) {
+            if (shieldTest_(p.x, p.y, p.z, nx, ny, nz, p.launcher, maxT, amount, flying.blastRadius > 0.0f, shieldT)) {
                 TraceHit dome;
                 dome.kind = ProjectileHitKind::Gone;
                 dome.t = shieldT;
@@ -4067,9 +4080,24 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         if (amount < 1.0f) {
             continue;
         }
+        // A shield belt (ShieldBelt.h) takes a blast's shock and splinters, all of it at once; what is at least half fire or cold, and gas, go
+        // through. One that breaks under it leaves its wearer whole but no longer on its feet.
+        BeltResult belt = BeltResult::None;
+        if (!corpse && ex.damageType.valid() && ex.damageType.value < model_->blastMix.size()) {
+            const DamageMix& mix = model_->blastMix[ex.damageType.value];
+            const bool shock = mix.sub == DamageSub::Electric && mix.share[2] > 0.0f;
+            if (shock || mix.share[2] < 0.5f * mix.total()) {
+                belt = beltStops(BeltHit{pawn, amount, bx, by, bz, shock});
+                if (belt == BeltResult::Stopped) {
+                    continue;
+                }
+            }
+        }
         // Fragments: a hard enough blast splits into 2 to 4 pieces, each on a part of its own.
         int pieces = 1;
-        if (corpse) {
+        if (belt == BeltResult::Broke) {
+            pieces = 0;
+        } else if (corpse) {
             // A blast at a corpse tears it whole (sneed, 2026-11-20: a rocket at a corpse must take it apart): one piece,
             // all of it piling past 0 on the part it meets.
         } else if (amount >= blast.fragmentMinDamage && blast.fragmentsMax > blast.fragmentsMin) {

@@ -6,6 +6,8 @@
       "wealthPerHead": [[0, 0.4], [2500, 0.5], [6000, 0.85], [10000, 1.0], [20000, 1.15], [50000, 1.4], [150000, 1.8]],
       "gearCost": [[0, 40], [300, 45], [650, 55], [1000, 65], [1750, 85], [5000, 140], [12000, 200]]
     },
+    "belts": {"minPower": 65, "chance": 0.3, "chanceWithShield": 0.12, "kinds": [{"thing": "Apparel_ShieldBeltLight", "weight": 5}, {"thing": "Apparel_ShieldBelt", "weight": 4}, {"thing": "Apparel_ShieldBeltHeavy", "weight": 1}],
+      "note": "Shield belts of raiders who come with a melee weapon (docs/design/shield-belts.md); ours: RimWorld gives them to its mercenary slashers by apparel money"},
     "plansMinPoints": 90, "cleverAtPoints": 600,
     "buildingWealthFactor": 0.5,
     "threatScale": 1.0,

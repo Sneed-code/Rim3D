@@ -7,6 +7,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/WeaponSlot.h"
 
 #include <cstdint>
@@ -668,12 +669,24 @@ public:
     uint64_t airHits() const { return airHits_; }
     // Told of every projectile's step stretch, up to `maxT` of it, and its damage: hanging wires (Wires.h).
     void setWireHook(std::function<void(float, float, float, float, float, float, float, float)> hook) { wireHook_ = std::move(hook); }
-    // Energy shield domes (MechWarfare.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
+    // Energy shield domes (MechWarfare.h) and belts' bubbles (ShieldBelt.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
     // that ends before `maxT` of it; true when a dome stops it there (`t` its share of the stretch). The dome takes the
-    // shot's `damage` itself. Unset: none.
-    void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> test) {
+    // shot's `damage` itself; the bool: it bursts there. Unset: none.
+    void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> test) {
         shieldTest_ = std::move(test);
     }
+    // Shield belts (ShieldBelt.h): asked for everything that flies at a pawn and every blast that reaches it; anything but
+    // None and it does no harm. Whoever adds a new thing that flies at people calls beltStops first. Unset: never.
+    void setBeltTest(std::function<BeltResult(const BeltHit&)> test) { beltTest_ = std::move(test); }
+    // Something hurled (Flung.h) that meets a belt's bubble on this stretch: who wears it, and where on the way.
+    void setBubbleTest(std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> test) { bubbleTest_ = std::move(test); }
+    Entity bubbleAhead(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) const {
+        return bubbleTest_ ? bubbleTest_(x0, y0, z0, x1, y1, z1, by, maxT, t) : kNoEntity;
+    }
+    // How high the top of a pawn's head is over the ground under it, standing upright, and how high it is carried (a horse, a leap).
+    float standsTall(Entity pawn) const;
+    float carriedHigh(Entity pawn) const { return liftOf(pawn); }
+    BeltResult beltStops(const BeltHit& hit) const { return beltTest_ ? beltTest_(hit) : BeltResult::None; }
     // Every explosion before it does anything, harmless ones too (MechWarfare.h: an EMP blast stuns machines and turrets).
     // Drums lying about (Oil.h): the first one a shot's way this step meets, and what it does to it.
     void setBarrels(std::function<bool(float, float, float, float, float, float, float&, Entity&)> test, std::function<void(Entity, float)> hit) {
@@ -897,11 +910,13 @@ private:
     std::vector<Event>* events_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
     std::function<void(const Projectile&)> overEdge_;
-    std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> shieldTest_;
+    std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> shieldTest_;
     std::function<void(const Explosion&)> burstHook_;
     std::function<bool(float, float, float, float, float, float, float&, Entity&)> barrelTest_;
     std::function<void(Entity, float)> barrelHit_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
+    std::function<BeltResult(const BeltHit&)> beltTest_;
+    std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> bubbleTest_;
     std::function<void(const AirHit&)> airHit_;
     std::function<void(float, float, float, float, float, float, float, float)> wireHook_;
     uint64_t airHits_ = 0;

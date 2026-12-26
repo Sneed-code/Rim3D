@@ -23,6 +23,7 @@
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
+#include "ShieldBeltText.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Areas.h"
@@ -852,6 +853,12 @@ void UPanelsSubsystem::DrawPawnNeeds(USimSubsystem& Bridge, const colony::ThingV
 		Need(TEXT("Recreation"), View.joy, Cyan, BarWide);
 		Need(TEXT("Comfort"), View.comfort, Cyan, BarWide);
 		Need(TEXT("Outdoors"), View.outdoors, Cyan, BarWide);
+		if (View.beltHolds > 0.0f)
+		{
+			PiBar(TEXT("Shield"), View.beltFill, View.beltUp ? ImVec4(0.30f, 0.66f, 1.0f, 1.0f) : ImVec4(0.32f, 0.42f, 0.52f, 1.0f), BarWide, Scale, {}, ShieldBeltText::Charge(View, false));
+			ColonyHud::Tip(TEXT("The worn shield belt's charge: ranged damage it can still stop. Up only with a melee weapon or bare hands. Empty, it breaks and takes five minutes to come back."));
+			ImGui::Dummy(ImVec2(1.0f, 6.0f * Scale));
+		}
 		if (View.libido >= 0.0f)
 		{
 			Need(TEXT("Libido"), View.libido, Cyan, BarWide);

@@ -44,7 +44,7 @@ void Sim::setUpSpells() {
     frost_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
     frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
         const size_t before = events_.size();
-        const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t);
+        const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t, FieldFlyer::Parcel);
         // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
         for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
             if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
@@ -70,8 +70,8 @@ void Sim::setUpSpells() {
             jobs_->interrupt(pawn, "blinked");
         }
     });
-    spells_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool, float& t) {
-        return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t);
+    spells_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool bolt, float& t) {
+        return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t, bolt ? FieldFlyer::Shot : FieldFlyer::Burst);
     });
     spells_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
     spells_->setMachineStun([this](float x, float y, float z, int level, float radius, int steps) {

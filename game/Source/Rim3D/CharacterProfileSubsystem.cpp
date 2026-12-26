@@ -24,6 +24,7 @@
 #include "KeyBindings.h"
 #include "PawnActor.h"
 #include "ProtagonistSubsystem.h"
+#include "ShieldBeltText.h"
 #include "SimSubsystem.h"
 #include "TalentMovesSubsystem.h"
 
@@ -875,6 +876,11 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 	}
 	const float Blood = FMath::Clamp(Sim.health().blood(View.id) / 3000.0f, 0.0f, 1.0f);
 	Gauge(GaugeTop, TEXT("Blood"), Blood, FString::Printf(TEXT("%.0f%%"), Blood * 100.0f), ColonyHud::Bad());
+	if (View.beltHolds > 0.0f)
+	{
+		GaugeTop += 52.0f;
+		Gauge(GaugeTop, TEXT("Shield"), View.beltFill, ShieldBeltText::Charge(View, false), View.beltUp ? ImVec4(0.30f, 0.66f, 1.0f, 1.0f) : ImVec4(0.32f, 0.42f, 0.52f, 1.0f));
+	}
 
 	C.Text(1062.0f, CpTop, 22.0f, ColonyHud::Accent(), TEXT("PROTECTION"), 1.0f);
 	const colony::Gear* Gear = Reg.try_get<colony::Gear>(View.id);

@@ -2065,12 +2065,18 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const GettingClear* clear = things_->registry().try_get<GettingClear>(pawn);  // running from a charged attack
         return things_->registry().any_of<Stunned, Casting, Patching, InPod>(pawn) || (clear != nullptr && clear->stepsLeft > 0);
     });
+    combat_->setBeltTest([this](const BeltHit& hit) { return beltStops(hit); });
     combat_->setShieldTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT,
-                                  float damage, float& t) { return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t); });
+                                  float damage, bool bursts, float& t) {
+        return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t, bursts ? FieldFlyer::Burst : FieldFlyer::Shot);
+    });
+    combat_->setBubbleTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) {
+        return beltAcross(x0, y0, z0, x1, y1, z1, by, maxT, t);
+    });
     artillery_->setSkyShield([this](const std::array<float, 3>& a, const std::array<float, 3>& b, Entity launcher, DefId shell, float& t) {
         const bool emp = defs_->get(shell).flag("explosion.emp");
         const size_t before = events_.size();
-        if (!shieldStops(a[0], a[1], a[2], b[0], b[1], b[2], launcher, 1.0f, 0.0f, t, true)) {
+        if (!shieldStops(a[0], a[1], a[2], b[0], b[1], b[2], launcher, 1.0f, 0.0f, t, FieldFlyer::Shell)) {
             return false;
         }
         if (emp && before < events_.size()) {
@@ -5234,6 +5240,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
+    { SimLap lap(profile_, "shieldBelts"); shieldBeltStep(); }  // fields come up and belts charge (shield-belts.md)
     { SimLap lap(profile_, "mechMoves"); mechMovesStep(eventsBefore); }  // slams, throws, rams, the commanders' abilities (mech-moves.md)
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
     if (oil_->pendingBlasts() > 0) {
@@ -7209,6 +7216,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.magnetHeldKg = hold->kg;
             }
             view.shieldUp = combat_->shieldUp(entity);
+            shieldBeltView(entity, view);
             const Entity shield = combat_->apparelStats().shieldWorn(reg, entity);
             view.shieldSlung = shield != kNoEntity && combat_->apparelStats().activeShield(reg, entity) == kNoEntity;
             if (shield != kNoEntity) {

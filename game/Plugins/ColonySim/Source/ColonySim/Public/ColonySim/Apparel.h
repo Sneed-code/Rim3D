@@ -5,6 +5,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/ShieldBelt.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -259,6 +260,8 @@ public:
     Entity shieldWorn(const entt::registry& reg, Entity pawn) const;
     Entity activeShield(const entt::registry& reg, Entity pawn) const;
     const ShieldRules& shieldRules() const { return shieldRules_; }
+    // Shield belts' numbers (docs/design/shield-belts.md).
+    const BeltModel& belts() const { return belts_; }
     // Degrees Celsius the comfortable range widens: cold lowers its minimum, heat raises its maximum.
     float insulationCold(const entt::registry& reg, Entity item) const;
     float insulationHeat(const entt::registry& reg, Entity item) const;
@@ -330,6 +333,7 @@ private:
     std::vector<float> weaponKg_;  // by Things DefId value: stats.mass of anything else (the weapon in hand)
     std::vector<bool> twoHanded_;  // by Things DefId value: a weapon held in both hands
     ShieldRules shieldRules_;
+    BeltModel belts_;
     std::vector<std::string> none_;
     std::string noName_;
 };

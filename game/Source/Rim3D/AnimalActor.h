@@ -284,7 +284,6 @@ private:
 	TMap<const UAnimSequence*, FName> RoleOfClip;
 	const UAnimSequence* SoundClip = nullptr;
 	float SoundClipTime = 0.0f;
-	float DomeDebt = 0.0f;
 	float HackFxIn = 0.0f;
 	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
 	FVector PoseHalfSize = FVector::ZeroVector;
@@ -412,9 +411,8 @@ private:
 	 *  and wings in yellow ichor (the wreck path without sparks), and its chitin is tinted its hive's colour once. */
 	int8 InsectState = -1;
 	bool bChitinTinted = false;
-	/** The hive colour its chitin slots were given (for the smoke test), and seconds of the field bubble owed. */
+	/** The hive colour its chitin slots were given (for the smoke test). */
 	FLinearColor ChitinColour = FLinearColor::White;
-	float FieldDebt = 0.0f;
 	/** The lamp some creatures carry (FSimAnimalModel::LampBone): its light and whatever of its skin shines. */
 	void DrawLamp(const colony::ThingView& Now, float GameDelta);
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);

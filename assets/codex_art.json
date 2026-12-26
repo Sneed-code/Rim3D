@@ -14072,6 +14072,42 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
+  },
+  "ShieldBeltGenLight": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false
+  },
+  "ShieldBeltGen": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false
+  },
+  "ShieldBeltGenHeavy": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false
+  },
+  "ShieldBeltPod": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false
+  },
+  "Apparel_ShieldBeltLight": {
+   "kind": "item",
+   "def": "Apparel_ShieldBeltLight",
+   "turn": "none",
+   "lamps": false
+  },
+  "Apparel_ShieldBeltHeavy": {
+   "kind": "item",
+   "def": "Apparel_ShieldBeltHeavy",
+   "turn": "none",
+   "lamps": false
   }
  },
  "buildings": [
@@ -42476,6 +42512,72 @@
     "slotTextureDir": "assets/raw/codex/LongnoonChip",
     "normalOpenGL": true,
     "nanite": true
+   }
+  },
+  {
+   "def": "Apparel_ShieldBelt",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "ShieldBeltGenLight",
+    "fbx": "assets/raw/codex/ShieldBeltGenLight/ShieldBeltGenLight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShieldBeltGenLight",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ShieldBelt",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "ShieldBeltGen",
+    "fbx": "assets/raw/codex/ShieldBeltGen/ShieldBeltGen_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShieldBeltGen",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ShieldBelt",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "ShieldBeltGenHeavy",
+    "fbx": "assets/raw/codex/ShieldBeltGenHeavy/ShieldBeltGenHeavy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShieldBeltGenHeavy",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ShieldBelt",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "ShieldBeltPod",
+    "fbx": "assets/raw/codex/ShieldBeltPod/ShieldBeltPod_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ShieldBeltPod",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ShieldBeltLight",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Apparel_ShieldBeltLight",
+    "fbx": "assets/raw/codex/Apparel_ShieldBeltLight/Apparel_ShieldBeltLight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_ShieldBeltLight",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Apparel_ShieldBeltHeavy",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Apparel_ShieldBeltHeavy",
+    "fbx": "assets/raw/codex/Apparel_ShieldBeltHeavy/Apparel_ShieldBeltHeavy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Apparel_ShieldBeltHeavy",
+    "normalOpenGL": true
    }
   }
  ]

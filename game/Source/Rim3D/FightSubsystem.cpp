@@ -27,6 +27,7 @@
 #include "BloodSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "ClothSubsystem.h"
+#include "FieldBubbleSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
@@ -1604,15 +1605,15 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 		}
 		case colony::ProjectileHitKind::Field:
 		{
-			// Turned aside by a seraph's magnetic field (docs/design/monsters.md): a crackle of blue arcs round where it met
-			// the field and a spray of sparks glancing off sideways. No wound, the sim dealt none.
+			// Stopped by a force field (docs/design/field-bubble.md): the bubble itself lights up there, and a few sparks of the
+			// shot glance off sideways. No wound, the sim dealt none.
 			const FVector Side = FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
-			SpawnBurst(EFightParticle::Arc, At, Back, 10, 260.0f, 0.25f, 2.0f, 0.3f, 0.0f);
-			SpawnBurst(EFightParticle::Spark, At, (Side + Dir * 0.6f).GetSafeNormal(), 8, 700.0f, 0.3f, 2.0f, 0.3f, 980.0f);
-			SpawnBurst(EFightParticle::Spark, At, (-Side + Dir * 0.6f).GetSafeNormal(), 8, 700.0f, 0.3f, 2.0f, 0.3f, 980.0f);
-			if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+			SpawnBurst(EFightParticle::Arc, At, Back, 3, 220.0f, 0.25f, 1.4f, 0.2f, 0.0f);
+			SpawnBurst(EFightParticle::Spark, At, (Side + Back * 0.5f).GetSafeNormal(), 4, 520.0f, 0.5f, 1.6f, 0.3f, 980.0f);
+			SpawnBurst(EFightParticle::Spark, At, (-Side + Back * 0.5f).GetSafeNormal(), 4, 520.0f, 0.5f, 1.6f, 0.3f, 980.0f);
+			if (UFieldBubbleSubsystem* Bubbles = GetWorld()->GetSubsystem<UFieldBubbleSubsystem>())
 			{
-				Blast->AddFieldRipple(At, Dir);
+				Bubbles->StrikeAt(At);
 			}
 			break;
 		}

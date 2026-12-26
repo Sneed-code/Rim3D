@@ -325,6 +325,10 @@ enum class EventType : uint8_t {
                      // lost). Freezing (Frost.h): "frozen", "shatter" (harm broke the ice, `amount` of it, `thing` whose blow) and "thaw", all with
                      // `target` and `def` what is in the ice
     EggStrain,  // `thing` bears down on an egg at `cell`, for the `amount`th time (docs/design/egg-laying.md)
+    // Shield belts (docs/design/shield-belts.md): `thing` the wearer, `target` the belt, `def` its def.
+    BeltBlocked,  // the field stopped something at (x, y, z): `amount` the damage, `count` the % of charge left
+    BeltBroken,   // it ran out, or an EMP or lightning burst it; (x, y, z) what did it
+    BeltRaised,   // the field came up: the hands are free of guns again, or it is charged again; `amount` how full, 0 to 1
 };
 
 // What stopped a projectile (ProjectileHit).

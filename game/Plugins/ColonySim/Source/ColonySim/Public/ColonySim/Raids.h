@@ -631,6 +631,9 @@ private:
     // A fighter holding a one-handed melee weapon with no shield gets a medium shield on its arm (sneed 2026-12-10: "the
     // default will be for pawns to wield a shield with 1 hand melee weapon"): wood for a neolithic faction, steel otherwise.
     void giveDefaultShield(Entity pawn, CellPos cell, const std::string& faction);
+    // A shield belt for some who come with a melee weapon (RaidRules `belts`, docs/design/shield-belts.md): `power` its
+    // kind's combat power, `seed` its own, so that nothing else about the raid changes.
+    void giveShieldBelt(Entity pawn, CellPos cell, const std::string& faction, float power, uint64_t seed);
     // F12.
     bool pickWayIn(const std::string& faction, int edge, CellPos target, CellPos& entry);
     bool pickEntry(int edge, CellPos target, bool needReach, CellPos& entry);
