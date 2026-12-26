@@ -62,7 +62,7 @@ def loop(rig, speed, fast):
 
 def solids(rig):
     """Each bone as five balls, and which pairs of bones have no business in one another."""
-    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Brow", "Gill", "Eye", "Tongue")) and not n.endswith(("_Lid", "_Eye"))]
+    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Lip", "Brow", "Gill", "Eye", "Tongue")) and not n.endswith(("_Lid", "_Eye"))]
     t = np.linspace(0.1, 0.9, 5)
     rad = (rig.size[keep, 0, None] * (1 - t) + rig.size[keep, 1, None] * t)
     at = rig.head[keep, None] * (1 - t[None, :, None]) + rig.tail[keep, None] * t[None, :, None]

@@ -271,6 +271,27 @@ void USimAnimalSubsystem::LoadArtTable()
 					Eyes.Add(FName(*One->AsString()));
 				}
 			}
+			if (const TSharedPtr<FJsonObject>* DroolJson = nullptr; Entry->TryGetObjectField(TEXT("drool"), DroolJson))
+			{
+				const auto Way = [](const TSharedPtr<FJsonObject>& From, const TCHAR* Field)
+				{
+					const TArray<TSharedPtr<FJsonValue>>& Three = From->GetArrayField(Field);  // ahead, to its left, up
+					return Three.Num() == 3 ? FVector(Three[0]->AsNumber(), -Three[1]->AsNumber(), Three[2]->AsNumber()) : FVector::ZeroVector;
+				};
+				FSimAnimalModel& Wet = ImportDrools.Add(ModelName);
+				Wet.DroolRest = static_cast<float>((*DroolJson)->GetNumberField(TEXT("rest")));
+				for (const TSharedPtr<FJsonValue>& PlaceValue : (*DroolJson)->GetArrayField(TEXT("places")))
+				{
+					const TSharedPtr<FJsonObject> PlaceJson = PlaceValue->AsObject();
+					FSimDroolPlace& Place = Wet.Drool.AddDefaulted_GetRef();
+					Place.Bone = FName(*PlaceJson->GetStringField(TEXT("bone")));
+					Place.FromBoneM = Way(PlaceJson, TEXT("at"));
+					Place.Out = Way(PlaceJson, TEXT("out"));
+					Place.Wet = static_cast<float>(PlaceJson->GetNumberField(TEXT("wet")));
+					Place.FreeM = static_cast<float>(PlaceJson->GetNumberField(TEXT("free")));
+					PlaceJson->TryGetNumberField(TEXT("with"), Place.With);
+				}
+			}
 			if (const TSharedPtr<FJsonObject>* ClipRoles = nullptr; Entry->TryGetObjectField(TEXT("clips"), ClipRoles))
 			{
 				TArray<FString>& Roles = ImportRoles.Add(ModelName);
@@ -583,6 +604,11 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 		{
 			Model.GazeGreat = (*Eyes)[0];
 			Model.GazeEyes = TArray<FName>(Eyes->GetData() + 1, Eyes->Num() - 1);
+		}
+		if (const FSimAnimalModel* Wet = ImportDrools.Find(ModelName))
+		{
+			Model.Drool = Wet->Drool;
+			Model.DroolRest = Wet->DroolRest;
 		}
 		if (ImportPacks.Contains(ModelName))
 		{

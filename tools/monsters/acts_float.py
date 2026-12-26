@@ -64,12 +64,47 @@ def tongue(a, up=0.0, side=0.0, wave=0.0, t=0.0):
         a.turn(f"Tongue{k}", "Z", side * 0.5 * k)
 
 
+def mouth(a, t, round_, much=1.0, hunts=0.0):
+    """It is never still: the jaw works, sideways too, as if on something tough, the tongue feels along the teeth, the lips curl one side at a time, and the
+    brow knots over it all. Every part has its own whole number of turns a round. `hunts`: wider, quicker and wetter."""
+    w = TAU * t / round_
+    q = max(1, round(round_ / 4))                          # turns a round, about four seconds each
+    k = much * (1 + 0.6 * hunts)
+    slow, quick = math.sin(w * q + 0.4), math.sin(w * (2 * q + 1) + 1.9)
+    chew = max(0.0, math.sin(w * q * 4)) ** 2 * (0.5 + 0.5 * math.sin(w * q - 2.6))
+    hangs = k * (6.0 + 3.6 * slow + 2.0 * quick - 4.5 * chew) + 3.0 * hunts * much
+    jaw(a, hangs)
+    room = min(1.0, max(0.1, (hangs - 1.5) / 7.0))          # the tongue only lifts where the teeth above leave it room
+    a.turn("Jaw", "Z", k * (1.7 * math.sin(w * (q + 1) + 0.7) + 1.1 * math.sin(w * q * 4 + 1.5) * chew))
+    a.turn("Jaw", "Y", k * 1.3 * math.sin(w * (2 * q - 1) + 2.0))
+    lick = max(0.0, math.sin(w * q + 0.2)) ** 3
+    for j in (1, 2, 3):                                    # a wave runs out along it, it rolls and bends as it goes
+        p = 1.05 * j
+        lift = 1.5 + 5.5 * lick * j / 2 + (3.0 + 1.6 * slow) * math.sin(w * (2 * q + 1) - p) + 2.0 * math.sin(w * (3 * q + 1) - 1.6 * p)
+        a.turn(f"Tongue{j}", "X", -much * ((lift * room if lift > 0 else lift) - 4.5 * (1 - room)))
+        a.turn(f"Tongue{j}", "Z", much * (0.3 + 0.7 * room) * (6.5 * math.sin(w * (q + 1) - 0.8 * p) + 3.0 * math.sin(w * (3 * q) - p)))
+        a.turn(f"Tongue{j}", "Y", much * room * 5.0 * math.sin(w * (2 * q - 1) - p))
+    at = a.rig.at
+    curls = much * (0.64 - 0.08 * hunts)
+    if "LipU" in at:
+        up, sides = 0.5 + 0.5 * math.sin(w * (q + 1) + 2.4), [0.5 + 0.5 * math.sin(w * (2 * q - 1) + z) for z in (0.3, 3.9)]
+        twitch = [max(0.0, math.sin(w * (5 * q + n) + z)) ** 6 for n, z in ((1, 0.0), (2, 2.2), (3, 4.0))]
+        a.T[at["LipU"]] += np.array((0.006 * quick, -0.006, 0.020)) * (up * 0.8 + 0.5 * twitch[0]) * curls
+        a.T[at["LipD"]] += np.array((0.007 * slow, -0.007, -0.017)) * (1 - 0.8 * up + 0.4 * twitch[1]) * curls
+        for s_, n, c, z in ((1, "LipL", sides[0], twitch[1]), (-1, "LipR", sides[1], twitch[2])):
+            a.T[at[n]] += np.array((s_ * 0.010, 0.004, 0.018)) * (c - 0.35 + 0.6 * z) * curls
+    knot = math.sin(w * (q + 1) + 0.9) + 0.6 * math.sin(w * (3 * q + 1))
+    a.T[at["Brow"]] += np.array((0.006 * quick, -0.007, 0.007 * knot + 0.007)) * k
+    a.turn("Brow", "Y", 1.6 * much * math.sin(w * (2 * q - 1) + 0.5))
+
+
 def sway(a, t, round_, much=1.0, back=0.0, reach=0.0):
     """Each stalk hangs in the air as weed hangs in water: at its own pace, the bend running out along it. `back`: they stream behind it; `reach`: they stretch forward."""
     rig = a.rig
+    pace = max(1, round(round_ / 6))
     for k, n in enumerate(stalks(rig)):
         at = rig.eye_at[n + "_Eye"]
-        n1, n2 = 1 + (k * 5) % 3, 2 + (k * 7) % 4             # whole turns a round
+        n1, n2, n3 = pace * (1 + (k * 5) % 3), pace * (2 + (k * 7) % 4), pace * (4 + (k * 3) % 3) + k % 2             # whole turns a round
         amp = much * (0.8 + 0.35 * math.sin(k * 2.7))
         out = np.array((at[0], 0.15, at[2] - 1.13))
         axis = np.cross(AHEAD, out / np.linalg.norm(out))
@@ -77,6 +112,9 @@ def sway(a, t, round_, much=1.0, back=0.0, reach=0.0):
             p = 0.75 * j + 1.7 * k
             a.turn(f"{n}_{j}", "Y", amp * (3.2 * math.sin(TAU * n1 * t / round_ - p) + 1.4 * math.sin(TAU * n2 * t / round_ - 1.3 * p)))
             a.turn(f"{n}_{j}", "X", amp * (2.6 * math.sin(TAU * n1 * t / round_ - p + 1.9) + 1.2 * math.sin(TAU * (n2 + 1) * t / round_ - p)))
+            squirm = amp * (0.5 + 0.28 * j) * math.sin(TAU * n3 * t / round_ - 1.25 * j - 2.3 * k)      # and it writhes, more the further out
+            a.turn(f"{n}_{j}", "Y" if k % 2 else "X", 2.4 * squirm)
+            a.turn(f"{n}_{j}", out / np.linalg.norm(out), amp * 2.0 * math.sin(TAU * n1 * t / round_ - 0.6 * j + k))
             a.turn(f"{n}_{j}", axis, (back * (1.25 - 0.10 * j) - reach * 0.9) * (0.85 + 0.2 * math.sin(k * 1.9)))
 
 
@@ -148,13 +186,13 @@ def idle(rig, t):
     a, T = Act(rig), 12.0
     hang(a, t, T)
     breath(a, t, 3.0)
-    tongue(a, 2, 5 * math.sin(TAU * t / 6), 3, TAU * t / 3)
-    sway(a, t, T)
+    mouth(a, t, T)
+    sway(a, t, T, 1.45)
     e = (15 * jerk(t, 1.5, 5, 8), 7 * jerk(t, 1.5, 9, 8) - 2)
     ways = glances(rig, t, T)
     look(a, {"Eye": e, **ways})
     s = max(pulse(t, 4.4, 9.2, wide=0.22), 0.8 * pulse(t, 9.55, wide=0.16))
-    lids(a, s, 0.18 + 0.12 * jerk(t, 3.0, 2, 4), 0, e[1])
+    lids(a, s, 0.20 + 0.20 * jerk(t, 1.5, 2, 8), 0, e[1])
     blinks(a, t, T)
     return a
 
@@ -166,9 +204,9 @@ def go(rig, u, fast):
     hang(a, t, T, 1 - 0.35 * fast)
     a.body(pitch=-5 - 11 * fast, up=0.05 * fast * math.sin(TAU * t / T * 4))
     breath(a, t, T / 2 if fast < 0.5 else T / 4, 1 + 0.4 * fast)
-    jaw(a, fast * (7 + 5 * math.sin(TAU * 3 * t / T)))
-    tongue(a, 2 + 3 * fast, 6 * math.sin(TAU * t / T * 2), 4 + 3 * fast, TAU * t / T * 2)
-    sway(a, t, T, 1 + 0.25 * fast, back=4.0 + 9.0 * fast)
+    mouth(a, t, T, 1.0, fast)
+    jaw(a, fast * (4 + 4 * math.sin(TAU * 3 * t / T)))
+    sway(a, t, T, 1.35 + 0.25 * fast, back=4.0 + 9.0 * fast)
     ways = glances(rig, t, T, 3, 1 - 0.65 * fast)
     if fast > 0.5:
         ways = {n: (w[0] * 0.5, w[1] * 0.5) for n, w in ways.items()}
@@ -191,20 +229,21 @@ def aimed(rig, t, at, sure, seed=0):
     return out
 
 
-def alive(a, t, still=0.0):
-    """What goes on under any act that isn't a round: it starts and ends as Idle's first moment has it."""
+def alive(a, t, still=0.0, open_=0.0, hunts=0.0):
+    """What goes on under any act that isn't a round: it starts and ends as Idle's first moment has it. `open_`: how far the act itself has the mouth."""
     rig = a.rig
     hang(a, t, 12.0, 1 - still)
     breath(a, t, 3.0)
-    sway(a, t, 12.0)
+    mouth(a, t, 12.0, 1 - 0.8 * max(open_, 0.0), hunts)
+    sway(a, t, 12.0, 1.45)
 
 
 def bite(rig, t, lean=1.0):
     """It draws back with its jaw hanging, then is there."""
     a = Act(rig)
-    alive(a, t)
     k = key(t, (0, 0), (0.17, -1), (0.30, 1), (0.42, 0.85), (0.95, 0))
     open_ = key(t, (0, 0), (0.18, 1), (0.255, 1.08), (0.315, -0.16), (0.40, 0.06), (0.95, 0))
+    alive(a, t, 0, key(t, (0, 0), (0.12, 1.25), (0.42, 1.25), (0.8, 0)))
     a.body(ahead=0.42 * max(k, 0) * lean + 0.16 * min(k, 0), up=0.07 * min(k, 0) * -1 - 0.05 * max(k, 0), pitch=11 * -min(k, 0) - 15 * max(k, 0), roll=7 * lean * max(k, 0))
     jaw(a, 38 * max(open_, -0.2))
     tongue(a, 9 * max(open_, 0), 0, 3, TAU * t * 2)
@@ -223,8 +262,8 @@ def ram(rig, t):
     k = key(t, (0, 0), (0.18, -1), (0.32, 1), (0.46, 0.7), (1.0, 0))
     swing = key(t, (0, 0), (0.20, 1), (0.34, -0.55), (0.52, -0.2), (1.0, 0))
     a.body(ahead=0.46 * max(k, 0) + 0.18 * min(k, 0), up=-0.10 * max(swing, 0) + 0.10 * max(-swing, 0), pitch=-30 * swing, yaw=12 * k * (1 if k < 0 else -0.6), roll=-9 * swing)
-    jaw(a, 7 * abs(k))
-    tongue(a, 5 * abs(k))
+    jaw(a, 11 * abs(k))
+    tongue(a, -2 * abs(k))
     sway(a, 0, 12, 0, back=15 * key(t, (0, 0), (0.18, 1), (0.6, 1), (1.0, 0)))
     look(a, {"Eye": (0, 20 * swing), **aimed(rig, t, (0, -1.8, 1.0), min(1, abs(k) * 1.3))})
     lids(a, 0.85 * pulse(t, 0.31, wide=0.15), 0.18 + 0.5 * abs(k), 0, 12 * swing)
@@ -235,7 +274,7 @@ def gaze(rig, t):
     """It looks at somebody with everything it has: hangs still, tips back, the stalks rear and lean over it, and stay there while they burn."""
     a = Act(rig)
     up = key(t, (0, 0), (0.45, 1), (1.75, 1), (2.2, 0))
-    alive(a, t, 0.7 * up)
+    alive(a, t, 0.7 * up, 0.25 * up)
     kick = pulse(t, 0.76, wide=0.10) + 0.6 * pulse(t, 1.16, wide=0.10)
     a.body(ahead=-0.10 * up - 0.05 * kick, up=0.10 * up, pitch=7 * up + 3 * kick)
     jaw(a, 9 * up + 4 * kick)
@@ -268,7 +307,7 @@ def roar(rig, t):
     a = Act(rig)
     k = key(t, (0, 0), (0.30, -0.35), (0.62, 1), (1.65, 0.94), (2.4, 0))
     m = max(k, 0)
-    alive(a, t, 0.5 * m)
+    alive(a, t, 0.5 * m, m)
     shake = m * math.sin(TAU * 13 * t)
     a.body(ahead=0.12 * k, up=0.12 * m, pitch=15 * m + 9 * min(k, 0), roll=0.7 * shake)
     jaw(a, 42 * m + 0.9 * shake)
@@ -289,10 +328,10 @@ def call(rig, t):
     """It wonders about something: the great eye narrows, tilts, and one stalk after another bends over to see it too."""
     a = Act(rig)
     k = key(t, (0, 0), (0.5, 1), (2.5, 1), (3.2, 0))
-    alive(a, t, 0.4 * k)
+    alive(a, t, 0.4 * k, 0.4 * k)
     a.body(ahead=0.10 * k, roll=15 * k * math.sin(TAU * t / 6.4 + 0.3), pitch=-7 * k)
-    jaw(a, 3.5 * k * (1 + math.sin(TAU * 4 * t)))
-    tongue(a, 5 * k, 14 * k * math.sin(TAU * t / 1.6), 3, TAU * t)
+    jaw(a, 5 * k * (1.4 + math.sin(TAU * 4 * t)))
+    tongue(a, 1 * k, 5 * k * math.sin(TAU * t / 1.6), 3, TAU * t)
     ways = {}
     for i, n in enumerate(stalks(rig)):
         sure = key(t, (0, 0), (0.25 + 0.13 * i, 0), (0.40 + 0.13 * i, 1), (2.45, 1), (3.0, 0))
@@ -308,7 +347,7 @@ def die(rig, t):
     """Whatever held it up lets go. It comes down on its jaw, rocks over and lies there; the eyes roll up, the stalks fall as they like."""
     a = Act(rig)
     k = key(t, (0, 0), (0.55, 1))
-    alive(a, min(t, 0.6), k)
+    alive(a, min(t, 0.6), k, 1.25 * k)
     roll = key(t, (0, 0), (0.30, 7), (0.56, 16), (0.90, 50), (1.18, 58), (1.45, 54), (1.75, 55), (3.4, 55))
     a.body(pitch=key(t, (0, 0), (0.25, 6), (0.58, -9), (1.0, 7), (1.4, 5), (3.4, 5)), roll=roll, yaw=key(t, (0, 0), (0.6, -6), (1.4, 14), (3.4, 14)))
     a.falls = (t, 0.0)

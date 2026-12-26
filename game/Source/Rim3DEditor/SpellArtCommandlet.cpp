@@ -11,8 +11,11 @@
 #include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
+#include "Materials/MaterialExpressionFresnel.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
@@ -512,6 +515,34 @@ namespace
 		return SpellArtFinish(Material);
 	}
 
+	/** Spittle (docs/design/drool.md): one sees through its middle and hardly through its rim, and it shines like water. */
+	bool SpellArtDrool()
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_SpellDrool"), BLEND_Translucent);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+		auto* Colour = SpellArtNode<UMaterialExpressionConstant3Vector>(Material, -400, 0);
+		Colour->Constant = FLinearColor(0.60f, 0.62f, 0.54f);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
+		const auto Number = [Material](float Value, EMaterialProperty Property, int32 Y)
+		{
+			auto* Node = SpellArtNode<UMaterialExpressionConstant>(Material, -400, Y);
+			Node->R = Value;
+			UMaterialEditingLibrary::ConnectMaterialProperty(Node, TEXT(""), Property);
+		};
+		Number(0.05f, MP_Roughness, 120);
+		Number(0.75f, MP_Specular, 200);
+		auto* Rim = SpellArtNode<UMaterialExpressionFresnel>(Material, -400, 300);
+		Rim->Exponent = 2.2f;
+		Rim->BaseReflectFraction = 0.32f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rim, TEXT(""), MP_Opacity);
+		return SpellArtFinish(Material);
+	}
+
 	/** The live fire's look. Its two volumes are the graphics card's own, set by USpellGasSubsystem; Stand holds their place till then. */
 	bool SpellArtLive()
 	{
@@ -605,6 +636,7 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	Failures += SpellArtBolt() ? 0 : 1;
 	Failures += SpellArtRay() ? 0 : 1;
 	Failures += SpellArtCinder() ? 0 : 1;
+	Failures += SpellArtDrool() ? 0 : 1;
 	Failures += SpellArtGas(TEXT("burst"), TEXT("T_SpellBurst"), TEXT("M_SpellBurst"), spellgas::BurstTiles, spellgas::BurstFrames, spellgas::BurstMostHalf, spellgas::BurstMostTall) ? 0 : 1;
 	Failures += SpellArtLive() ? 0 : 1;  // after the burst: it borrows its texture
 	Failures += SpellArtCold() ? 0 : 1;
