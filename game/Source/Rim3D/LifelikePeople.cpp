@@ -40,6 +40,7 @@ namespace
 		bool bRead = false;
 		colony::RealFaceRules Faces;
 		colony::LivingFaceRules Rest;
+		colony::FaceLookRules Looks;
 	};
 
 	const FLifelikeRules& LifelikeRules()
@@ -51,6 +52,7 @@ namespace
 			{
 				Rules.Faces = colony::RealFaceRules::read(*Defs);
 				Rules.Rest = colony::LivingFaceRules::read(*Defs);
+				Rules.Looks = colony::FaceLookRules::read(*Defs);
 				Rules.bRead = true;
 			}
 		}
@@ -78,6 +80,11 @@ const colony::RealFaceRules& LifelikePeople::Faces()
 const colony::LivingFaceRules& LifelikePeople::Rest()
 {
 	return LifelikeRules().Rest;
+}
+
+const colony::FaceLookRules& LifelikePeople::Looks()
+{
+	return LifelikeRules().Looks;
 }
 
 float LifelikePeople::Slider(bool bFemale, const TCHAR* Key)

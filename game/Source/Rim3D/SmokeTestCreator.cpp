@@ -589,6 +589,10 @@ namespace
 		float Flush = 0.6f;       // how rosy fingertips, knuckles, elbows, knees, ears and nose are
 		float NailDirt = 0.15f;
 		float Stubble = 0.0f;     // lifelike people: a shaved beard's shadow, men only
+		int32 Makeup = 0;         // lifelike people: LifelikePeople::Looks().looks, 0 none
+		float MakeupAmount = 1.0f;
+		float LipGloss = -1.0f;   // below 0 what their makeup gives, or the lips' own
+		int32 SkinScan = 0;       // whose scanned skin: Looks().skins, 0 the one everybody had before
 		float SkinSeed = 0.37f;   // where this person's freckles, moles and blotches sit
 		int32 Pubic = 0;          // 0 none (the default, sneed 2026-11-26), else grown pubic hair with the four controls below
 		float PubicCoverage = 1.0f;
@@ -1271,6 +1275,9 @@ namespace
 		P.Flush = SkinRandom.FRandRange(0.4f, 0.8f);
 		P.NailDirt = SkinRandom.FRandRange(0.05f, 0.4f);
 		P.SkinSeed = SkinRandom.FRand();
+		const uint32 LookNumber = GetTypeHash(Seed);
+		P.Makeup = colony::ownMakeup(LifelikePeople::Looks(), P.bFemale, LookNumber);
+		P.SkinScan = colony::ownSkin(LifelikePeople::Looks(), P.bFemale, Light, LookNumber);
 		P.Stubble = P.bFemale ? 0.0f : SkinRandom.FRandRange(0.25f, 0.85f) * (0.55f + 0.45f * FMath::Clamp(P.BodyHair, 0.0f, 1.0f));
 	}
 
@@ -1311,7 +1318,7 @@ namespace
 
 	/** The skin material to show: the 2K one (the mesh's own) or the 4K one (MakeHumanArt makes both). The person's own
 	 *  skin with the MetaHuman mesh ticked too: its head takes its texture places from our head (mh_headtopo.py). */
-	UMaterialInterface* CreatorSkinMaterial(const FString& Base, bool b4K)
+	UMaterialInterface* CreatorSkinMaterial(const FString& Base, bool b4K, const FString& Scan)
 	{
 		static TMap<FString, TWeakObjectPtr<UMaterialInterface>> Cache;
 		const auto Load = [](const FString& Name) -> UMaterialInterface*
@@ -1324,7 +1331,43 @@ namespace
 			Cache.Add(Name, Material);
 			return Material;
 		};
+		// Another person's scanned skin (lifelike people), where the PC has made it; everybody's one otherwise.
+		if (b4K && !Scan.IsEmpty())
+		{
+			const FString Own = MakeHumanSkinName(Base) + LifelikeSkinSuffix(Scan);
+			static TSet<FString> Missing;
+			if (!Missing.Contains(Own))
+			{
+				if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Rim3D/Generated/MakeHuman/%s"), *Own)))
+				{
+					if (UMaterialInterface* Scanned = Load(Own))
+					{
+						return Scanned;
+					}
+				}
+				Missing.Add(Own);
+			}
+		}
 		return Load(MakeHumanSkinName(Base) + (b4K ? TEXT("4K") : TEXT("")));
+	}
+
+	/** Whose scanned skin this person wears, by name; empty for the first one and with lifelike people off. */
+	FString CreatorSkinScan(const FCreatorPerson& P)
+	{
+		const std::vector<colony::ScannedSkin>& Skins = LifelikePeople::Looks().skins[P.bFemale ? 0 : 1];
+		return IsLifelikeOn() && P.SkinScan > 0 && P.SkinScan < static_cast<int32>(Skins.size()) ? FString(UTF8_TO_TCHAR(Skins[P.SkinScan].name.c_str())) : FString();
+	}
+
+	/** Their lips and makeup on their own skin. None on an animal's or another race's head; the lips keep their shine. */
+	colony::FaceMakeup CreatorMakeup(const FCreatorPerson& P)
+	{
+		const FLinearColor Skin = FLinearColor::FromSRGBColor(FLinearColor(P.Skin[0], P.Skin[1], P.Skin[2]).ToFColor(false));
+		colony::FaceMakeup Worn = colony::makeupOn(LifelikePeople::Looks(), P.Kin.Kin > 0 || P.Race > 0 ? 0 : P.Makeup, P.MakeupAmount, P.bFemale, {Skin.R, Skin.G, Skin.B});
+		if (P.LipGloss >= 0.0f)
+		{
+			Worn.gloss = FMath::Min(P.LipGloss, 1.0f);
+		}
+		return Worn;
 	}
 
 	/** Puts a person's sliders on its mesh: morphs, height, skin colour (and the 2K or 4K skin). */
@@ -1347,7 +1390,7 @@ namespace
 		{
 			return;
 		}
-		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin))
+		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin, CreatorSkinScan(P)))
 		{
 			// The skin as its own instance (for the markings), made again when the 2K / 4K skin is swapped.
 			const TMap<FString, FCreatorArea>& Areas = CreatorAreas(P.Looks.MakeHuman);
@@ -1388,6 +1431,12 @@ namespace
 					// No bare scalp under a hairstyle; none painted on a head that shows its skin on purpose.
 					const int32 HairWorn = CreatorHairless(P) || P.Kin.Kin > 0 ? 0 : (P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5));
 					Dynamic->SetScalarParameterValue(LifelikeStubbleParam, P.bFemale || P.Kin.Kin > 0 || CreatorHairless(P) ? 0.0f : P.Stubble);
+					const colony::FaceMakeup Worn = CreatorMakeup(P);
+					Dynamic->SetVectorParameterValue(LifelikeShadowParam, FLinearColor(Worn.shadow[0], Worn.shadow[1], Worn.shadow[2], Worn.shadow[3]));
+					Dynamic->SetVectorParameterValue(LifelikeLipParam, FLinearColor(Worn.lip[0], Worn.lip[1], Worn.lip[2], Worn.lip[3]));
+					Dynamic->SetScalarParameterValue(LifelikeLinerParam, Worn.liner);
+					Dynamic->SetScalarParameterValue(LifelikeBlushParam, Worn.blush);
+					Dynamic->SetScalarParameterValue(LifelikeGlossParam, Worn.gloss);
 					Dynamic->SetScalarParameterValue(LifelikeScalpParam, LifelikePeople::Scalp(CreatorHairStyles[FMath::Clamp(HairWorn, 0, CreatorHairStyleCount - 1)].Label));
 					Dynamic->SetVectorParameterValue(TEXT("SkinHairColour"), FLinearColor::FromSRGBColor(FLinearColor(P.Hair[0] * 0.8f, P.Hair[1] * 0.8f, P.Hair[2] * 0.8f).ToFColor(false)));
 					// The muscles' own lines (muscle_normal.png, tools/makehuman/mh_muscle_map.py) and veins, by the build; the veins slider at nothing still means none.
@@ -3681,6 +3730,10 @@ namespace
 		P.Veins = FMath::Clamp(Look.Get(TEXT("veins"), P.Veins), 0.0f, 1.0f);
 		P.BodyHair = FMath::Clamp(Look.Get(TEXT("bodyHair"), CreatorBodyHair(P)), 0.0f, 1.0f);
 		P.Flush = FMath::Clamp(Look.Get(TEXT("rosy"), P.Flush), 0.0f, 1.0f);
+		P.Makeup = FMath::Clamp(FMath::RoundToInt(Look.Get(CreatorPeople::MakeupKey, static_cast<float>(P.Makeup))), 0, FMath::Max(0, CreatorPeople::MakeupLabels().Num() - 1));
+		P.MakeupAmount = FMath::Clamp(Look.Get(CreatorPeople::MakeupAmountKey, P.MakeupAmount), 0.0f, 1.5f);
+		P.LipGloss = FMath::Min(Look.Get(CreatorPeople::LipGlossKey, P.LipGloss), 1.0f);
+		P.SkinScan = FMath::Clamp(FMath::RoundToInt(Look.Get(CreatorPeople::SkinScanKey, static_cast<float>(P.SkinScan))), 0, FMath::Max(0, CreatorPeople::SkinScanLabels(P.bFemale).Num() - 1));
 		P.Stubble = P.bFemale ? 0.0f : FMath::Clamp(Look.Get(TEXT("stubble"), P.Stubble), 0.0f, 1.0f);
 		for (int32 j = 0; j < CreatorJewelCount; ++j)
 		{
@@ -3900,6 +3953,10 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("bodyHair"), P.BodyHair);
 	Keep(TEXT("rosy"), P.Flush);
 	Keep(TEXT("stubble"), P.Stubble);
+	Keep(CreatorPeople::MakeupKey, static_cast<float>(P.Makeup));
+	Keep(CreatorPeople::MakeupAmountKey, P.MakeupAmount);
+	Keep(CreatorPeople::LipGlossKey, CreatorMakeup(P).gloss);
+	Keep(CreatorPeople::SkinScanKey, static_cast<float>(P.SkinScan));
 	return Out;
 }
 
@@ -4075,6 +4132,26 @@ namespace
 			Look.Values.Remove(Key);
 		}
 	}
+}
+
+TArray<FString> CreatorPeople::MakeupLabels()
+{
+	TArray<FString> Names;
+	for (const colony::FaceMakeupLook& Worn : LifelikePeople::Looks().looks)
+	{
+		Names.Add(UTF8_TO_TCHAR(Worn.name.c_str()));
+	}
+	return Names;
+}
+
+TArray<FString> CreatorPeople::SkinScanLabels(bool bFemale)
+{
+	TArray<FString> Names;
+	for (const colony::ScannedSkin& Skin : LifelikePeople::Looks().skins[bFemale ? 0 : 1])
+	{
+		Names.Add(UTF8_TO_TCHAR(Skin.name.c_str()));
+	}
+	return Names;
 }
 
 int32 CreatorPeople::FacePresetCount(bool bFemale)

@@ -2068,6 +2068,32 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			Slider(TEXT("More like the first or the second"), CreatorPeople::FaceBlendKey, 0.0f, 1.0f);
 		}
 		Slider(TEXT("How strongly the face shows"), CreatorPeople::FaceStrengthKey, 0.0f, 1.5f);
+		const auto PickNamed = [&Look, &Full, &bLive, &bSend](const char* Id, const TCHAR* Key, const TArray<FString>& Names)
+		{
+			const int32 WornNow = FMath::RoundToInt(Full.Get(Key, 0.0f));
+			ImGui::SetNextItemWidth(-1.0f);
+			if (ImGui::BeginCombo(Id, Names.IsValidIndex(WornNow) ? TCHAR_TO_UTF8(*Names[WornNow]) : ""))
+			{
+				for (int32 Choice = 0; Choice < Names.Num(); ++Choice)
+				{
+					if (ImGui::Selectable(TCHAR_TO_UTF8(*Names[Choice]), Choice == WornNow))
+					{
+						Look.Values.Add(Key, static_cast<float>(Choice));
+						bLive = bSend = true;
+					}
+				}
+				ImGui::EndCombo();
+			}
+		};
+		NgLabel(TEXT("Whose skin (real scans)"));
+		PickNamed("##skinScan", CreatorPeople::SkinScanKey, CreatorPeople::SkinScanLabels(Look.bFemale));
+		NgLabel(TEXT("Makeup"));
+		PickNamed("##makeup", CreatorPeople::MakeupKey, CreatorPeople::MakeupLabels());
+		if (Full.Get(CreatorPeople::MakeupKey, 0.0f) > 0.5f)
+		{
+			Slider(TEXT("How much makeup"), CreatorPeople::MakeupAmountKey, 0.0f, 1.5f);
+		}
+		Slider(TEXT("Lip shine"), CreatorPeople::LipGlossKey, 0.0f, 1.0f);
 	}
 	DrawPeopleExpressions(Sim, Picked, Scale, Full.Get(TEXT("mhFace"), 0.0f) > 0.5f);
 	// The fine sliders, folded (35 of them): the face's parts, then the build's.

@@ -77,6 +77,14 @@ namespace CreatorPeople
 	inline const TCHAR* const FaceNumberKey = TEXT("faceNumber");
 	inline const TCHAR* const FacePresetKey = TEXT("facePreset");
 	inline const TCHAR* const FacePreset2Key = TEXT("facePreset2");
+	/** Makeup (colony::FaceLookRules::looks, 0 none), how much of it, how shiny the lips are, and whose scanned skin they wear. */
+	inline const TCHAR* const MakeupKey = TEXT("makeup");
+	inline const TCHAR* const MakeupAmountKey = TEXT("makeupAmount");
+	inline const TCHAR* const LipGlossKey = TEXT("lipGloss");
+	inline const TCHAR* const SkinScanKey = TEXT("skinScan");
+	/** Names for the creator's lists. */
+	TArray<FString> MakeupLabels();
+	TArray<FString> SkinScanLabels(bool bFemale);
 	inline const TCHAR* const FaceBlendKey = TEXT("faceBlend");
 	inline const TCHAR* const FaceStrengthKey = TEXT("faceStrength");
 	int32 FacePresetCount(bool bFemale);
