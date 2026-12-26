@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Compiles the game's Unreal side in the cloud against the REAL sim headers (docs/setup/simcheck.md). Unreal itself isn't here, so its
+classes are stand-ins (ue.h, imgui.h and what is made up below) and most of what clang then says is about them and is thrown away. What
+is reported is sure: a name of the sim, of our own macros, namespaces, classes or plain structs that isn't there.
+
+  python tools/simcheck/simcheck.py [--tree <checkout>] [--only A.cpp,B.cpp] [--all <file: every message, for a new stand-in>]
+
+About 6 minutes on 4 cores for everything. Needs clang++. Exit 1 = at least one line that won't compile on the PC.
+"""
+
+import argparse
+import concurrent.futures
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SIM = "game/Plugins/ColonySim"
+
+# Whose child each stand-in is (all others: UObject).
+CHILDREN = {
+    "UObject": "AActor UActorComponent UStaticMesh UWorldSubsystem UPackage UEnum UWorld",
+    "UActorComponent": "USceneComponent",
+    "USceneComponent": "UPrimitiveComponent ULightComponent UDecalComponent UCameraComponent USpringArmComponent UAudioComponent",
+    "UPrimitiveComponent": "UMeshComponent UBoxComponent UNiagaraComponent",
+    "UMeshComponent": "USkinnedMeshComponent UStaticMeshComponent UProceduralMeshComponent UGroomComponent",
+    "USkinnedMeshComponent": "USkeletalMeshComponent UPoseableMeshComponent",
+    "UStaticMeshComponent": "UInstancedStaticMeshComponent",
+    "UInstancedStaticMeshComponent": "UHierarchicalInstancedStaticMeshComponent",
+    "ULocalLightComponent": "UPointLightComponent URectLightComponent",
+    "ULightComponent": "ULocalLightComponent UDirectionalLightComponent",
+    "UPointLightComponent": "USpotLightComponent",
+    "UMaterialInterface": "UMaterial UMaterialInstance",
+    "UMaterialInstance": "UMaterialInstanceDynamic UMaterialInstanceConstant",
+    "UTexture": "UTexture2D UTextureRenderTarget2D UTextureCube UVolumeTexture",
+    "USkinnedAsset": "USkeletalMesh",
+    "UAnimSequenceBase": "UAnimSequence",
+    "UAnimationAsset": "UAnimSequenceBase UBlendSpace",
+    "AActor": "APawn AController APointLight ACameraActor ASkeletalMeshActor AStaticMeshActor",
+    "APawn": "ACharacter",
+    "AController": "APlayerController",
+    "UWorldSubsystem": "UTickableWorldSubsystem",
+    "UAnimInstance": "UAnimSingleNodeInstance",
+}
+BASES = {child: base for base, children in CHILDREN.items() for child in children.split()}
+
+# What a stand-in can do, where a class of ours calls or overrides it.
+MEMBERS = {
+    "UWorld": (
+        "template<class T>T*GetSubsystem()const{return nullptr;}template<class T,class...A>T*SpawnActor(A&&...){return nullptr;}"
+        "struct APlayerController*GetFirstPlayerController()const;double GetTimeSeconds()const{return 0;}"
+        "double GetRealTimeSeconds()const{return 0;}float GetDeltaSeconds()const{return 0;}bool IsGameWorld()const{return true;}"
+    ),
+    "AActor": (
+        "FVector GetActorLocation()const{return {};}FRotator GetActorRotation()const{return {};}FQuat GetActorQuat()const{return {};}"
+        "FTransform GetActorTransform()const{return {};}FVector GetActorForwardVector()const{return {};}"
+        "FVector GetActorRightVector()const{return {};}FVector GetActorUpVector()const{return {};}virtual void Tick(float){}"
+        "virtual void BeginPlay(){}bool Destroy(bool=false,bool=true){return true;}"
+    ),
+    "UTickableWorldSubsystem": (
+        "virtual void Tick(float){}virtual TStatId GetStatId()const{return {};}virtual bool IsTickableInEditor()const{return false;}"
+        "virtual bool IsTickable()const{return true;}"
+    ),
+    "UWorldSubsystem": (
+        "virtual void Initialize(FSubsystemCollectionBase&){}virtual void Deinitialize(){}virtual void OnWorldBeginPlay(UWorld&){}"
+        "virtual bool ShouldCreateSubsystem(UObject*)const{return true;}"
+        "protected:virtual bool DoesSupportWorldType(const EWorldType::Type)const{return true;}public:"
+    ),
+}
+
+ENUMS = (
+    "namespace EWorldType{enum Type{None,Game,Editor,PIE,EditorPreview,GamePreview,GameRPC,Inactive};}"
+    "namespace ECollisionEnabled{enum Type{NoCollision,QueryOnly,PhysicsOnly,QueryAndPhysics};}"
+    "namespace EComponentMobility{enum Type{Static,Stationary,Movable};}"
+)
+
+
+def quiet(text):
+    """The code without comments and strings, line for line."""
+    return re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"', lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+
+
+def bodies(text):
+    """GENERATED_BODY() replaced by the little of it the code uses."""
+    out, pos = [], 0
+    for m in re.finditer(r"\bGENERATED_(?:UCLASS_)?BODY\(\)", text):
+        heads = list(re.finditer(r"\b(class|struct)\s+(?:\w+_API\s+)?(\w+)\s*(?:final\s*)?(?::\s*public\s+([\w:]+))?[^;{}]*\{", text[:m.start()]))
+        out.append(text[pos:m.start()])
+        pos = m.end()
+        if heads:
+            kind, name, base = heads[-1].groups()
+            out.append("public: " + (f"typedef {base} Super; " if base else "") + f"typedef {name} ThisClass; static UClass* StaticClass(); " +
+                       ("private:" if kind == "class" else ""))
+    return "".join(out) + text[pos:]
+
+
+class Source:
+    """The game's code copied out for clang, and the names it uses and makes."""
+
+    def __init__(self, tree, out):
+        self.src = Path(tree) / "game" / "Source"
+        self.dst = Path(out) / "src"
+        self.files, self.used, self.made, self.includes = [], set(), set(), set()
+        self.macros, self.spaces, self.classes = set(), {"colony"}, {}
+        for path in sorted(self.src.rglob("*")):
+            if path.suffix not in (".h", ".cpp"):
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            code = quiet(text)
+            self.used |= set(re.findall(r"\b([UAFITSE][A-Z]\w*)\b(?!\s*\()", code)) | set(re.findall(r"\b([UAF][A-Z]\w*)\b", code))
+            for name, then in re.findall(r"\b(?:class|struct)\s+(?:\w+_API\s+)?(\w+)\s*(?:final\s*)?(:(?!:)|\{)", code):
+                self.classes[name] = then
+            self.made |= set(self.classes) | set(re.findall(r"\benum\s+(?:class\s+)?(\w+)", code)) | set(re.findall(r"\busing\s+(\w+)\s*=", code))
+            self.includes |= set(re.findall(r'^\s*#\s*include\s+["<]([^">]+)[">]', text, re.M))
+            if path.suffix == ".h":
+                self.macros |= set(re.findall(r"^\s*#\s*define\s+(\w+)", code, re.M))
+                self.spaces |= set(re.findall(r"^\s*namespace\s+(\w+)", code, re.M))
+            to = self.dst / path.relative_to(self.src)
+            to.parent.mkdir(parents=True, exist_ok=True)
+            to.write_text(bodies(text), encoding="utf-8")
+            self.files.append(to)
+
+
+def prelude(source):
+    """Stand-ins for every engine class the code names and ue.h doesn't have."""
+    stub = (HERE / "ue.h").read_text(encoding="utf-8")
+    known = set(re.findall(r"\b(?:struct|class|enum(?: class)?)\s+(\w+)", stub)) | set(re.findall(r"#define (\w+)", stub)) | {"TEXT"}
+    unknown = sorted(n for n in source.used - source.made - known if len(n) > 2)
+    made, seen = [], set()
+
+    def camel(name, first):
+        return name[0] in first and name[1].isupper() and not name.isupper()
+
+    def make(name):
+        if name in seen or (name in known and name not in ("UWorld", "UPackage", "UEnum")):
+            return
+        seen.add(name)
+        if camel(name, "UA"):
+            base = BASES.get(name) or ("UMaterialExpression" if name.startswith("UMaterialExpression") and name != "UMaterialExpression" else
+                                       "UFactory" if name.endswith(("Factory", "FactoryNew")) and name != "UFactory" else "UObject")
+            if base != "UObject":
+                make(base)
+            made.append(f"struct {name} : {base} {{ static UClass* StaticClass(); {MEMBERS.get(name, '')}}};")
+        elif camel(name, "F"):
+            made.append(f"struct {name} {{{MEMBERS.get(name, '')}}};")
+        elif camel(name, "I") and name[2:3].islower():
+            made.append(f"struct {name} {{}};")
+
+    for name in sorted(set(unknown) | set(BASES)):
+        make(name)
+    lines = ["#pragma once", f'#include "{(HERE / "ue.h").as_posix()}"']
+    lines += [f"struct {re.match(r'struct (\w+)', m)[1]};" for m in made]
+    lines.append(ENUMS)
+    lines += [f"struct {n};" for n in unknown if camel(n, "UA")]
+    if "FSubsystemCollectionBase" not in seen:
+        lines.append("struct FSubsystemCollectionBase {};")
+    return "\n".join(lines + made)
+
+
+def sure(message, source):
+    """Whether a message is about our own names, which are all here."""
+    message = message.split("; did you mean")[0]  # clang's guess may name the sim where only a stand-in is missing
+    if "'colony::" in message or "namespace 'colony" in message:
+        return True
+    m = re.search(r"(?:undeclared identifier|unknown type name|no type named|no template named) '(\w+)'", message)
+    if m:
+        return m[1] in source.macros or m[1] in source.spaces or m[1] in source.classes
+    m = re.search(r"no member named '\w+' in (namespace )?'(\w+)", message)
+    # A class with a parent may have it from the engine.
+    return bool(m) and (m[2] in source.spaces if m[1] else source.classes.get(m[2]) == "{")
+
+
+def check(tree, only=None, everything=None, say=print):
+    """The lines that won't compile, as (file, line, message)."""
+    tree = Path(tree).resolve()
+    out = Path(tempfile.mkdtemp(prefix="simcheck"))
+    try:
+        source = Source(tree, out)
+        head = out / "hdr"
+        head.mkdir()
+        (head / "prelude.h").write_text(prelude(source), encoding="utf-8")
+        shutil.copy(HERE / "imgui.h", head / "imgui.h")
+        ours = {f.name for f in source.files}
+        for inc in source.includes:
+            name = os.path.basename(inc)
+            if inc.startswith(("ColonySim/", "entt", "nlohmann")) or (name in ours and "/" not in inc) or re.fullmatch(r"\w+", inc):
+                continue
+            to = head / inc
+            if not to.exists() and not Path("/usr/include", inc).exists():
+                to.parent.mkdir(parents=True, exist_ok=True)
+                to.write_text("#pragma once\n", encoding="utf-8")
+        third = tree / SIM / "ThirdParty"
+        folders = [source.dst / "Rim3D", source.dst / "Rim3DEditor", head, tree / SIM / "Source/ColonySim/Public", third, third / "entt"]
+        command = ["clang++", "-fsyntax-only", "-std=c++20", "-ferror-limit=0", "-fno-caret-diagnostics", "-Wno-everything", "-fms-extensions",
+                   "-DCOLONY_API=", *[x for f in folders for x in ("-I", str(f))], "-include", str(head / "prelude.h")]
+        todo = [f for f in source.files if f.suffix == ".cpp" and (not only or f.name in only)]
+
+        def run(path):
+            return subprocess.run([*command, str(path)], capture_output=True, encoding="utf-8", errors="replace").stderr
+
+        # The stand-ins alone must compile. (An error in them that comes from one use of theirs is that use's.)
+        (out / "empty.cpp").write_text('#include <imgui.h>\n', encoding="utf-8")
+        found = {("a stand-in is broken", 0, line[-300:]) for line in run(out / "empty.cpp").splitlines() if "error:" in line}
+        with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+            for text in pool.map(run, todo):
+                for line in text.splitlines():
+                    m = re.match(re.escape(str(source.dst)) + r"/(\S+?):(\d+):\d+: (?:fatal )?error: (.*)", line)
+                    if m:
+                        found.add(("game/Source/" + m[1], int(m[2]), m[3]))
+                    elif "fatal error" in line:
+                        found.add(("a header is missing", 0, line[-300:]))
+        if everything:
+            Path(everything).write_text("".join(f"{f}:{n}: {m}\n" for f, n, m in sorted(found)), encoding="utf-8")
+        say(f"simcheck: {len(todo)} files compiled")
+        return sorted(f for f in found if f[1] == 0 or sure(f[2], source))
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--tree", default=HERE.parents[1])
+    p.add_argument("--only", help="file names, with commas")
+    p.add_argument("--all", help="write every message here, also those about the stand-ins")
+    args = p.parse_args(argv)
+    faults = check(args.tree, set(args.only.split(",")) if args.only else None, args.all)
+    for path, line, message in faults:
+        print(f"{path}:{line}: {message}")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error file={path},line={line},title=Will not compile in Unreal::{message}")
+    print(f"simcheck: {len(faults)} line(s) that won't compile on the PC")
+    return 1 if faults else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

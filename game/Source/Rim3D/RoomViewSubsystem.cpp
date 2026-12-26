@@ -76,6 +76,11 @@ void URoomViewSubsystem::Teardown()
 		Holder->Destroy();
 	}
 	Holder = nullptr;
+	// The walls we had sunk are drawn whole again: the next map's walls can have the same ids.
+	if (UBuildingSubsystem* const Buildings = GetWorld() ? GetWorld()->GetSubsystem<UBuildingSubsystem>() : nullptr)
+	{
+		Buildings->SetCutThings(TSet<uint32>());
+	}
 	Kept.Reset();
 	LowLayers.Reset();
 	SunkLayers.Reset();
@@ -216,7 +221,8 @@ void URoomViewSubsystem::OpenAround(const TArray<colony::CellPos>& Cells)
 	}
 	const colony::Map& Map = BuiltSim->map();
 	const uint64 Signature = Cells.IsEmpty() ? 0 : 1 + Map.upperFloorChanges() * 1000003ULL + Map.buildingChanges() * 31ULL + Bridge->GetCurrentSnapshot().roofChanges * 7ULL;
-	if (Signature == OpenSignature && Cells == OpenFor)
+	// ULevelsSubsystem closes the house by itself when a new game starts: then it is opened again.
+	if (Signature == OpenSignature && Cells == OpenFor && Levels->GetOpenedSerial() == OpenedSerial)
 	{
 		return;
 	}
@@ -243,6 +249,7 @@ void URoomViewSubsystem::OpenAround(const TArray<colony::CellPos>& Cells)
 		}
 	}
 	Levels->SetOpened(Cells.IsEmpty() ? -1 : Cells[0].level, Columns);
+	OpenedSerial = Levels->GetOpenedSerial();
 }
 
 void URoomViewSubsystem::Look(double Now)
