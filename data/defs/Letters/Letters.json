@@ -42,6 +42,7 @@
   {"defName": "BreakUp", "label": "break-up", "letter": "NegativeEvent", "event": "BondChanged", "message": "ExLover", "who": "thing", "text": "{name} has broken up with {other}.", "quietHours": 0, "source": "ours"},
   {"defName": "Recruited", "label": "prisoner recruited", "letter": "PositiveEvent", "event": "PrisonerRecruited", "who": "thing", "text": "{name} has agreed to join the colony.", "quietHours": 0, "source": "ours"},
   {"defName": "RoofFell", "label": "roof collapsed", "letter": "NegativeEvent", "event": "RoofCollapsed", "text": "A roof has fallen in.", "quietHours": 1, "source": "ours"},
+  {"defName": "RoofBlown", "label": "roof blown off", "letter": "NegativeEvent", "event": "RoofCollapsed", "message": "blown", "text": "The wind has torn a roof off.", "quietHours": 6, "source": "ours"},
   {"defName": "MountainFell", "label": "cave-in", "letter": "NegativeEvent", "event": "RoofCollapsed", "message": "mountain", "text": "The rock overhead has caved in.", "quietHours": 1, "source": "ours"},
   {"defName": "FloorFell", "label": "floor collapsed", "letter": "NegativeEvent", "event": "RoofCollapsed", "message": "floor", "text": "An upper floor has fallen in.", "quietHours": 1, "source": "ours"},
   {"defName": "ShortCircuit", "label": "short circuit", "letter": "NegativeEvent", "event": "ShortCircuit", "text": "A short circuit has emptied the batteries.", "quietHours": 1, "notWithIncident": true, "source": "ours"},

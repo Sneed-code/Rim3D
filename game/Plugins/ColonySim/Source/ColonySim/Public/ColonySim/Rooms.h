@@ -169,6 +169,9 @@ public:
     // Returns the cells roofed.
     int addThinRoofs(const std::vector<CellPos>& cells);
 
+    // The wind took these thin roofs off (docs/design/cyclone.md). Their roof area stays, so builders put them back.
+    void blowOff(const std::vector<CellPos>& cells);
+
     // ---- Roof areas (docs/design/roofs.md "Roof areas") --------------------------------------
     // Marks the rectangle's cells (None takes the marks off). Returns the cells that changed.
     int paintRoofArea(CellRect rect, RoofMark mark);

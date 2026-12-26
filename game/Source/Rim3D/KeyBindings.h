@@ -67,7 +67,7 @@ enum class ERim3DAction : uint8
 	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
 	FlyMode,         // F4 (sneed 2026-12-23): fly anywhere through everything, and back to your colonist (fly-mode.md)
 	QuestList,       // ; (sneed 2026-12-23): the quest list on the right side, show or hide
-	ActionSlot1,     // the action bar's slots (sneed 2026-12-26, ActionBar.h): 1 to 9, 0, -, =, [ and ]. What sits in one answers to its key
+	ActionSlot1,     // the action bar's slots (sneed 2026-12-26, ActionBar.h): 1 to 9, 0, -, =, [, ] and /. What sits in one answers to its key
 	ActionSlot2,
 	ActionSlot3,
 	ActionSlot4,
@@ -81,6 +81,7 @@ enum class ERim3DAction : uint8
 	ActionSlot12,
 	ActionSlot13,
 	ActionSlot14,
+	ActionSlot15,
 	Count
 };
 

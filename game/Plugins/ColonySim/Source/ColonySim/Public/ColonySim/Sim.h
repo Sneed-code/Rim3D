@@ -155,6 +155,7 @@ class ThrowSystem;
 class FlungSystem;
 class AbilitySystem;
 class SpellSystem;
+class CycloneSystem;
 class FrostSystem;
 class Economy;
 class ConvoySystem;
@@ -859,6 +860,8 @@ public:
     const AbilitySystem& abilities() const { return *abilities_; }
     SpellSystem& spells() { return *spells_; }
     const SpellSystem& spells() const { return *spells_; }
+    CycloneSystem& cyclones() { return *cyclones_; }
+    const CycloneSystem& cyclones() const { return *cyclones_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
@@ -1359,6 +1362,11 @@ private:
     // And several together, in the same order; empty: they couldn't.
     std::vector<Entity> bringAcross(int fromTile, const std::vector<Entity>& pawns, int toTile, CellPos spot, CellPos& at, std::string& error);
     void setDevOptions(bool safe, bool peace);
+    // Twisters and cyclones (SimCyclones.cpp).
+    void setUpCyclones(uint64_t seed);
+    void stepCyclones();
+    void applyCycloneCommand(const CycloneCommand& command, uint64_t id);
+    void writeCyclones(Snapshot& out) const;
     // Developer events (DevEvents.cpp).
     void applyDevEventCommand(const DevEventCommand& command, uint64_t id);
     bool fireDevEvent(const DevEventCommand& command, std::string& error);
@@ -1553,6 +1561,7 @@ private:
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
+    std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)

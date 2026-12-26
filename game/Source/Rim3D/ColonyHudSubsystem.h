@@ -181,6 +181,9 @@ public:
 	void ClearDevEvents(uint32 Only);
 	void ClearDevEnemies();
 	const FString& GetDevEventSaid() const { return DevEventSaid; }
+	/** A twister (false) or a cyclone set down where the player looks, as the storm sliders say, off at once and the way they look. */
+	bool MakeDevStorm(bool bWide);
+	void SetDevStormForTest(float Core, float Peak, float Travel) { DevStormCore = Core; DevStormPeak = Peak; DevStormTravel = Travel; }
 	void SetDevEventChoicesForTest(const FString& Faction, const FString& Way, int32 Place)
 	{
 		DevEventFaction = Faction;
@@ -326,6 +329,8 @@ private:
 	/** The events page, and what can be chosen for the event picked on it (ColonyHudDevEvents.cpp). */
 	void DrawDevEventsPage(USimSubsystem& Bridge, float Width, bool bEsc);
 	void DrawDevEventChoices(const colony::DevEventInfo& Info, bool bPeace, float Width);
+	/** Size, wind and pace of a storm, and of those that are on (docs/design/cyclone.md). */
+	void DrawDevStorms(bool bWide, float Width);
 	/** The map cell in the middle of the view. False: off the map. */
 	bool DevEventLookCell(int32& OutX, int32& OutY) const;
 	char DevEventSearch[64] = {};
@@ -335,6 +340,9 @@ private:
 	int32 DevEventPlace = 0;   // 0 anywhere, 1 to 4 north, east, south, west, 5 where the player looks
 	float DevEventSize = 1.0f; // times the usual
 	bool bDevEventStart = true;
+	float DevStormCore = -1.0f;    // metres from the eye's middle to the hardest wind; under 0 the usual, as the next two
+	float DevStormPeak = -1.0f;    // metres a second
+	float DevStormTravel = -1.0f;  // metres a second
 	FString DevEventSaid;      // what came of the last one
 	bool bDevEventFailed = false;
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);

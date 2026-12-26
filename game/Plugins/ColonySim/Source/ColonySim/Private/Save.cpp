@@ -125,6 +125,7 @@
 #include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
+#include "ColonySim/Cyclone.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -924,6 +925,7 @@ struct SaveData {
     AbilitySystem::Saved abilities;   // section "abilities" (docs/design/abilities.md)
     SpellSystem::Saved spells;        // section "spells"
     FrostSystem::Saved frost;         // section "frost"
+    CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -1848,7 +1850,7 @@ void saveTradeLine(Ar& ar, TradeLine& l) {
 }
 
 template <typename Type>
-inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
+inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
                                             std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> || std::is_same_v<Type, AssaultCommand> ||
                                             std::is_same_v<Type, TradePersonCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
@@ -1883,6 +1885,20 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("start", c.start);
         ar.value("record", c.record);
         ar.require(static_cast<int>(c.action) <= static_cast<int>(DevEventAction::ClearEnemies), "the save file has a bad event command");
+    } else if constexpr (std::is_same_v<Type, CycloneCommand>) {
+        ar.value("action", c.action);
+        ar.value("id", c.id);
+        ar.value("kind", c.kind);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
+        ar.value("dirX", c.dirX);
+        ar.value("dirY", c.dirY);
+        ar.value("core", c.core);
+        ar.value("peak", c.peak);
+        ar.value("travel", c.travel);
+        ar.value("seconds", c.seconds);
+        ar.value("crosses", c.crosses);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(CycloneAction::End), "the save file has a bad storm command");
     } else if constexpr (std::is_same_v<Type, StartVisitCommand>) {
         auto* visit = &c;
         ar.text("faction", visit->faction);
@@ -6620,6 +6636,34 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("nextBlast", d.frost.nextBlast);
     });
+    ar.section("cyclones", 1, [&] {  // twisters and cyclones on their way or over the map (docs/design/cyclone.md)
+        ar.list("storms", d.cyclones.storms, [&](CycloneStorm& c) {
+            ar.value("id", c.id);
+            ar.value("kind", c.kind);
+            ar.value("x", c.x);
+            ar.value("y", c.y);
+            ar.value("dirX", c.dirX);
+            ar.value("dirY", c.dirY);
+            ar.value("travel", c.travel);
+            ar.value("core", c.core);
+            ar.value("outer", c.outer);
+            ar.value("peak", c.peak);
+            ar.value("spin", c.spin);
+            ar.value("strength", c.strength);
+            ar.value("wait", c.wait);
+            ar.value("age", c.age);
+            ar.value("life", c.life);
+            ar.value("fade", c.fade);
+            ar.value("crosses", c.crosses);
+            ar.value("weather", c.weather);
+            ar.value("caster", c.caster);
+            ar.value("seed", c.seed);
+            ar.require(static_cast<int>(c.kind) <= static_cast<int>(CycloneKind::Cyclone) && c.core > 0.0f && c.outer > c.core &&
+                           std::isfinite(c.x + c.y + c.dirX + c.dirY + c.travel + c.outer + c.peak + c.spin + c.strength),
+                       "the save file has a bad storm");
+        });
+        ar.value("next", d.cyclones.next);
+    });
     ar.section("spells", 4, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {
             ar.value("caster", c.caster);
@@ -6859,7 +6903,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("still", t.still);
             ar.value("bounces", t.bounces);
             ar.require(std::isfinite(t.vx) && std::isfinite(t.vy) && std::isfinite(t.vz) && std::isfinite(t.z) &&
-                           static_cast<int>(t.cause) <= static_cast<int>(ThrowCause::Blow),
+                           static_cast<int>(t.cause) <= static_cast<int>(ThrowCause::Wind),
                        "the save file has a bad thrown body");
         });
         saveParts(ar, "held", e, &SaveEntity::held, [&](Held& h) {
@@ -9942,6 +9986,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.abilities = sim.abilities_->save();
     d.spells = sim.spells_->save();
     d.frost = sim.frost_->save();
+    d.cyclones = sim.cyclones_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -10786,6 +10831,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.flung_->restore(d.flung);
     sim.abilities_->restore(d.abilities);
     sim.frost_->restore(d.frost);
+    sim.cyclones_->restore(d.cyclones);
     sim.spells_->restore(d.spells);
     if (!sim.wires_->restore(d.wires, error)) {
         return false;

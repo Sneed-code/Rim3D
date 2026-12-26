@@ -43,6 +43,7 @@ float needJobsDistSq(const Position& a, CellPos b) {
 
 // How far a pawn looks for shelter (cells), how long it stays, and how often a busy pawn checks.
 constexpr int kNeedJobsShelterRadius = 30;
+constexpr int kNeedJobsGaleRadius = 60;  // from a cyclone they go further
 constexpr int64_t kNeedJobsShelterSeconds = 120;
 constexpr int64_t kNeedJobsShelterCheckEvery = 30;
 constexpr float kNeedJobsFireHeatC = 20.0f;  // a room this much hotter than outside was heated by a fire (ours)
@@ -128,6 +129,28 @@ bool JobSystem::thinkSchedule(Entity pawn, Job& out) {
 // RimWorld's SeekSafeTemperature: a pawn outside its safe range goes to the nearest cell it would find comfortable (a
 // heated room, a cool cellar), searching outwards in rings, and stays there for `kNeedJobsShelterSeconds`.
 bool JobSystem::makeShelterJob(Entity pawn, Job& out) {
+    // Out in a cyclone or in its way: under the nearest roof that will stay on, or under any (docs/design/cyclone.md).
+    if (const CellPos here = cellOf(things_.registry().get<Position>(pawn)); gale_ && galeShelter_ && gale_(here)) {
+        for (const bool strong : {true, false}) {
+            for (int ring = 1; ring <= kNeedJobsGaleRadius; ++ring) {
+                for (int dy = -ring; dy <= ring; ++dy) {
+                    const int stride = std::abs(dy) == ring ? 1 : 2 * ring;
+                    for (int dx = -ring; dx <= ring; dx += stride) {
+                        const CellPos c{here.x + dx, here.y + dy, here.level};
+                        if (!map_.inBounds(c) || !map_.walkable(c) || !galeShelter_(c, strong) || (unsafe_ && unsafe_(c)) ||
+                            avoiding(pawn, JobTarget{kNoEntity, c}) || !canReach(here, c)) {
+                            continue;
+                        }
+                        out = Job{};
+                        out.type = JobType::SeekShelter;
+                        out.cell = c;
+                        out.until = now() + kNeedJobsShelterSeconds;
+                        return true;
+                    }
+                }
+            }
+        }
+    }
     if (temperature_ == nullptr || !temperature_->outsideSafeRange(pawn)) {
         return false;
     }
@@ -192,6 +215,16 @@ void JobSystem::interruptForNeeds(Entity pawn) {
     if (current.type == JobType::Recreate && scheduleNow(pawn) == ScheduleKind::Work) {
         endJob(pawn, JobEnd::Interrupted, "time to work");
         return;
+    }
+    // A cyclone is close: in, unless what they are at takes them indoors anyway.
+    if (!current.forced && current.type != JobType::SeekShelter && gale_ && (now() + static_cast<int64_t>(entt::to_integral(pawn))) % 10 == 0 &&
+        gale_(cellOf(reg.get<Position>(pawn))) && (!map_.inBounds(current.cell) || current.type == JobType::Wait || gale_(current.cell))) {
+        Job shelter;
+        if (makeShelterJob(pawn, shelter)) {
+            endJob(pawn, JobEnd::Interrupted, "a cyclone is coming");
+            startJob(pawn, std::move(shelter));
+            return;
+        }
     }
     // Out in the cold or heat: off to shelter. Looked at every half minute, not every second, as the search is wide.
     // With a serious hypothermia or heatstroke (RimWorld's JobGiver_SeekSafeTemperature) any job of its own is

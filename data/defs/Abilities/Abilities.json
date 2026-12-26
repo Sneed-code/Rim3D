@@ -80,6 +80,16 @@
     "ours": ["everything"]
   },
   {
+    "defName": "Twister",
+    "label": "twister",
+    "description": "Call down a whirlwind and send it on its way. It goes on the way you were looking for eighteen seconds, throws whoever is in its path, strips roofs, smashes thin walls and hurls what lies loose. It lets you be. Everything of yours it does not.",
+    "source": "sneed 2026-12-26: \"do the cyclone too i assume u can make it bigger smalelr alter wind spell etc might be a spell too\". No numbers given: a real small tornado's wind, the rest is ours (docs/design/cyclone.md).",
+    "kind": "Twister", "slot": 13, "bar": 15, "icon": "ability_twister",
+    "mana": 40, "cooldown": 60, "range": 40, "breakBlow": 12,
+    "spell": {"charge": 1.6, "throwSteps": 14, "life": 18, "core": 5, "outer": 28, "peak": 60, "travel": 4.5, "radius": [9, 9]},
+    "ours": ["everything"]
+  },
+  {
     "defName": "Blink",
     "label": "blink",
     "description": "Be somewhere else. A tap takes you as far ahead as you could have walked, up to 18 metres, up stairs too if you look up them. Hold the key to choose the place. Walls and shut doors stop you.",

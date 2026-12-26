@@ -138,6 +138,7 @@ const char* disasterKindName(DisasterKind kind) {
         case DisasterKind::Flashstorm: return "flashstorm";
         case DisasterKind::PsychicDrone: return "psychic drone";
         case DisasterKind::PsychicSoothe: return "psychic soothe";
+        case DisasterKind::Cyclone: return "cyclone";
     }
     return "";
 }

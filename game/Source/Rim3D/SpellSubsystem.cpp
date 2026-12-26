@@ -60,7 +60,7 @@ namespace
 	constexpr float SpellSlowSeconds = 3.0f;       // real ones, at most
 	constexpr float SpellBlinkSeconds = 0.3f;      // the body shows that it blinked
 	/** The slots of the bar that are spells, and their keys. */
-	constexpr int32 SpellSlots[] = {6, 7, 8, 9, 10, 11, 12};
+	constexpr int32 SpellSlots[] = {6, 7, 8, 9, 10, 11, 12, 13};
 
 	const TCHAR* const SpellSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 
@@ -76,6 +76,7 @@ namespace
 		case 9: return FLinearColor(0.55f, 0.70f, 1.0f);
 		case 10: return FLinearColor(1.0f, 0.76f, 0.42f);
 		case 11: return FLinearColor(0.46f, 0.80f, 1.0f);
+		case 13: return FLinearColor(0.72f, 0.70f, 0.62f);
 		default: return FLinearColor(0.40f, 0.44f, 0.72f);
 		}
 	}
@@ -83,7 +84,9 @@ namespace
 	/** Grows in a hand till it is thrown: a fireball, a frostbolt. */
 	bool SpellIsHeld(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Fireball || Kind == colony::AbilityKind::Frostbolt; }
 	/** Comes down on a spot that is picked first. */
-	bool SpellTakesSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Thunderbolt || Kind == colony::AbilityKind::DarkZone; }
+	bool SpellTakesSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Thunderbolt || Kind == colony::AbilityKind::DarkZone || Kind == colony::AbilityKind::Twister; }
+	/** Of those, what comes out of the ground or down on it for good, and asks SpellSystem::canOpen. */
+	bool SpellOpensSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::DarkZone || Kind == colony::AbilityKind::Twister; }
 	bool SpellIs(uint8 Kind, colony::AbilityKind Which) { return Kind == static_cast<uint8>(Which); }
 
 	const colony::SpellCastView* SpellCastOf(const colony::Snapshot& Snapshot, colony::Entity Caster)
@@ -493,7 +496,7 @@ void USpellSubsystem::Aim(int32 Slot)
 	{
 		return;
 	}
-	const bool bMaw = Def->kind == colony::AbilityKind::DarkZone;
+	const bool bOpens = SpellOpensSpot(Def->kind);
 	// Lightning needs a spot: under whoever the crosshair is on, else what it is on, and never farther than it can be called.
 	const FVector Feet(Me->x, Me->y, Me->z);
 	FVector Spot = bOpen ? Eye + Way * static_cast<double>(SpellAimFar) : bPawn ? FVector(Met->x, Met->y, Met->z) : AimPoint + Way * 0.05;
@@ -508,10 +511,10 @@ void USpellSubsystem::Aim(int32 Slot)
 	int Level = 0;
 	std::string Why;
 	float Floor = static_cast<float>(Spot.Z);
-	bSpotOk = bMaw ? Sim->spells().canOpen(Me->id, *Def, static_cast<float>(Spot.X), static_cast<float>(Spot.Y), Floor, Level, Why)
-				   : Sim->spells().canStrike(Me->id, *Def, static_cast<float>(Spot.X), static_cast<float>(Spot.Y), static_cast<float>(Spot.Z), Level, Why);
+	bSpotOk = bOpens ? Sim->spells().canOpen(Me->id, *Def, static_cast<float>(Spot.X), static_cast<float>(Spot.Y), Floor, Level, Why)
+					 : Sim->spells().canStrike(Me->id, *Def, static_cast<float>(Spot.X), static_cast<float>(Spot.Y), static_cast<float>(Spot.Z), Level, Why);
 	SpotWhy = bSpotOk ? FString() : FString(UTF8_TO_TCHAR(Why.c_str()));
-	if (bMaw)
+	if (bOpens)
 	{
 		Spot.Z = Floor;
 	}
@@ -571,13 +574,13 @@ void USpellSubsystem::ReadMouse()
 			std::string Why;
 			float Floor = Whom ? Whom->z : 0.0f;
 			const colony::SpellSystem& Magic = Source->GetSim()->spells();
-			if (!Whom || !Walker || !(Def->kind == colony::AbilityKind::DarkZone ? Magic.canOpen(Walker->GetThing(), *Def, Whom->x, Whom->y, Floor, Level, Why)
+			if (!Whom || !Walker || !(SpellOpensSpot(Def->kind) ? Magic.canOpen(Walker->GetThing(), *Def, Whom->x, Whom->y, Floor, Level, Why)
 																				: Magic.canStrike(Walker->GetThing(), *Def, Whom->x, Whom->y, Whom->z, Level, Why)))
 			{
 				Say(Why.empty() ? FString(TEXT("Not there")) : FString(UTF8_TO_TCHAR(Why.c_str())));
 				return;
 			}
-			AimPoint = FVector(Whom->x, Whom->y, Def->kind == colony::AbilityKind::DarkZone ? Floor : Source->GetSim()->map().heightAt(Whom->x, Whom->y, Level));
+			AimPoint = FVector(Whom->x, Whom->y, SpellOpensSpot(Def->kind) ? Floor : Source->GetSim()->map().heightAt(Whom->x, Whom->y, Level));
 			bSpotOk = true;
 		}
 		if (bLeft || bRight)
@@ -866,6 +869,32 @@ void USpellSubsystem::DrawGuide()
 		Guide.Charge = 0.0f;
 		Guide.bReaches = bSpotOk;
 		Guide.Strength = bMaw ? 1.0f : 0.8f;
+		if (Def->kind == colony::AbilityKind::Twister && Numbers)
+		{
+			// The way it will go over the ground, as far as its time takes it: straight on from whoever calls it.
+			Guide.Look = ESpellLook::Knell;
+			const colony::ThingView* Caster = GetWalker() ? Source->GetCurrentSnapshot().find(GetWalker()->GetThing()) : nullptr;
+			const FVector2D Going = Caster ? FVector2D(AimPoint.X - Caster->x, AimPoint.Y - Caster->y).GetSafeNormal() : FVector2D::ZeroVector;
+			const float Far = Numbers->stormTravel * static_cast<float>(Numbers->life) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
+			for (int32 I = 0; I <= 24 && !Going.IsZero(); ++I)
+			{
+				const FVector2D At = FVector2D(AimPoint) + Going * static_cast<double>(Far * static_cast<float>(I) / 24.0f);
+				if (!Sim.map().inBounds(colony::CellPos{FMath::FloorToInt32(At.X), FMath::FloorToInt32(At.Y), 0}))
+				{
+					break;
+				}
+				Guide.Line.Add(ToWorld(static_cast<float>(At.X), static_cast<float>(At.Y), Sim.map().heightAt(static_cast<float>(At.X), static_cast<float>(At.Y), 0) + 0.4f));
+			}
+			if (Guide.Line.Num() < 2)
+			{
+				Guide.Line.Reset();
+			}
+			Guide.WideCm = 60.0f;
+			Guide.RadiusCm = 100.0f * Numbers->stormCore;
+			Guides->Draw(TEXT("SpellTwister"), Guide);
+			++Stats.GuideFrames;
+			return;
+		}
 		Guides->Draw(bMaw ? TEXT("SpellMaw") : TEXT("SpellStorm"), Guide);
 		++Stats.GuideFrames;
 		return;
@@ -1010,7 +1039,7 @@ void USpellSubsystem::DrawReadout()
 		{
 			SpellText(Draw, SpotWhy, 15.0f * Scale, ImVec2(Middle.x, Middle.y + 46.0f * Scale), Bad);
 		}
-		SpellText(Draw, FString::Printf(TEXT("left button: %s there    %s%s: never mind"), Def->kind == colony::AbilityKind::DarkZone ? TEXT("open it") : TEXT("strike"), bFocus ? TEXT("right button: on your target    ") : TEXT(""), *Key), 14.0f * Scale, Foot, Dim);
+		SpellText(Draw, FString::Printf(TEXT("left button: %s there    %s%s: never mind"), Def->kind == colony::AbilityKind::DarkZone ? TEXT("open it") : Def->kind == colony::AbilityKind::Twister ? TEXT("call it down") : TEXT("strike"), bFocus ? TEXT("right button: on your target    ") : TEXT(""), *Key), 14.0f * Scale, Foot, Dim);
 		return;
 	}
 	if (bPath && !Path.reaches)
@@ -1239,6 +1268,21 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 					Blast->AddEntrySmoke(Look.Palm + Random.VRand() * 5.0, Look.PalmSpeed * 0.3 + Random.VRand() * 14.0 - FVector(0.0, 0.0, 34.0), 4.0f + 5.0f * Look.Power, 17.0f + 16.0f * Look.Power, 0.75f, 0.85f, FLinearColor(0.004f, 0.004f, 0.007f), 0.0f);
 				}
 			}
+			else if (SpellIs(Look.Kind, colony::AbilityKind::Twister))
+			{
+				// Dust goes round the hands, faster and faster; the storm itself is UCycloneSubsystem's.
+				if (Blast && Random.FRand() < DeltaTime * (12.0f + 30.0f * Look.Power))
+				{
+					const float Round = GetWorld()->GetTimeSeconds() * (5.0f + 9.0f * Look.Power) + Random.FRandRange(-0.4f, 0.4f);
+					const FVector Out(FMath::Cos(Round), FMath::Sin(Round), 0.0);
+					const FVector Along(-Out.Y, Out.X, 0.25);
+					Blast->AddEntrySmoke(Look.Palm + Out * (9.0 + 9.0 * Look.Power), Look.PalmSpeed * 0.3 + Along * (90.0 + 160.0 * Look.Power), 1.5f, 7.0f + 6.0f * Look.Power, 0.40f, 0.45f, FLinearColor(0.20f, 0.16f, 0.11f), 0.0f);
+				}
+				if (Sounds)
+				{
+					Sounds->HoldLoop(TEXT("Spell_TwisterHold"), It.Key(), Look.Palm, 0.2f + 0.8f * Look.Power);
+				}
+			}
 			else if (Look.Kind == static_cast<uint8>(colony::AbilityKind::Thunderbolt))
 			{
 				DrawStormHand(Look, *Spell, It.Key());
@@ -1375,7 +1419,7 @@ void USpellSubsystem::PlaceHand(FHandLook& Look, colony::Entity Caster, float De
 	default: In.kind = colony::cast::Kind::Storm; break;
 	}
 	In.power = Own->power;
-	In.swing = bThrows && !SpellIs(Look.Kind, colony::AbilityKind::Thunderbolt) ? Look.PhaseT : -1.0f;
+	In.swing = bThrows && !SpellIs(Look.Kind, colony::AbilityKind::Thunderbolt) && !SpellIs(Look.Kind, colony::AbilityKind::Twister) ? Look.PhaseT : -1.0f;
 	if (const colony::SpellNumbers* Numbers = bKnell && bThrows && Own->ability.valid() ? Source->GetSim()->spells().numbers(Source->GetSim()->defs().get(Own->ability).defName()) : nullptr)
 	{
 		// From one pulse to the next, a palm each time: right, left, right.
@@ -1487,6 +1531,7 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	const bool bKnell = Kind == "Knell";
 	const bool bIce = Kind == "Frostbolt";
 	const bool bMaw = Kind == "DarkZone";
+	const bool bTwister = Kind == "Twister";
 	const FVector At = ToWorld(Event.x, Event.y, Event.z);
 	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
@@ -1494,7 +1539,7 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	const TCHAR* Cue = nullptr;
 	if (What == TEXT("charge"))
 	{
-		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : TEXT("Spell_BoltCall");
+		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : TEXT("Spell_BoltCall");
 	}
 	else if (What == TEXT("full"))
 	{
@@ -1557,7 +1602,7 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	}
 	else if (What == TEXT("open"))
 	{
-		Cue = TEXT("Spell_MawOpen");
+		Cue = bTwister ? TEXT("Cyclone_TouchDown") : TEXT("Spell_MawOpen");
 		if (UShooterFeelSubsystem* Feel = bMe ? GetWorld()->GetSubsystem<UShooterFeelSubsystem>() : nullptr)
 		{
 			Feel->AddShake(0.35f, 0.40f, 9.0f);

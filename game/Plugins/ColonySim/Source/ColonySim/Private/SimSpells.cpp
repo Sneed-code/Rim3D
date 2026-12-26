@@ -2,6 +2,7 @@
 // charged attacks people can see coming, whoever makes them.
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Cyclone.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flung.h"
@@ -88,6 +89,26 @@ void Sim::setUpSpells() {
     fighters_->setWarnings([this](std::vector<GrenadeDanger>& out, std::vector<FighterSystem::FlyingThing>& flying) {
         spells_->warn(out);
         gaze_->warn(out);
+        // A twister on its way: out of its path, whoever sees it coming (cyclone.md).
+        for (const CycloneStorm& c : cyclones_->storms()) {
+            if (c.kind != CycloneKind::Twister || c.wait > 0 || c.fade > 0) {
+                continue;
+            }
+            GrenadeDanger d;
+            d.thrower = c.caster;
+            d.charged = true;
+            d.x = c.x + c.dirX * (c.core + c.travel);
+            d.y = c.y + c.dirY * (c.core + c.travel);
+            d.z = map_.heightAt(std::clamp(d.x, 0.5f, static_cast<float>(map_.width()) - 0.5f), std::clamp(d.y, 0.5f, static_cast<float>(map_.height()) - 0.5f), 0);
+            d.level = 0;
+            d.radius = cyclone::reachOf(c, cyclones_->rules().staggerSpeed);
+            d.stepsToBlast = 45;
+            d.age = 60;
+            d.seeX = c.x;
+            d.seeY = c.y;
+            d.seeZ = d.z + 3.0f;
+            out.push_back(d);
+        }
         const entt::registry& reg = things_->registry();
         // Telekinesis: something held up and aimed at them, and whatever has left the grip.
         for (const MindGrip& g : abilities_->grips()) {

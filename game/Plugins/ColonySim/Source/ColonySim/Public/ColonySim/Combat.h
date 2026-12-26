@@ -781,6 +781,9 @@ public:
     // `amount` times StructureDamageRules' factor off it (sneed 2026-11-20: melee whole, shots half; docs/design/
     // structure-damage.md). Destroys what reaches 0. Returns the hit points taken (0 for something that can't be hurt).
     int damageStruck(const TraceHit& hit, float amount, bool melee);
+    // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
+    // way it falls, away from (fromX, fromY), and its growth: docs/design/structure-damage.md "Falling trees"). True if it died.
+    bool hurtPlant(CellPos c, int damage, float fromX, float fromY);
     // Breaks the glass of a window wall at (x, y, z), `by` who or what did it (docs/design/windows.md). Event
     // WindowBroken. False if it has no window or the glass is already gone.
     bool breakWindow(Entity wall, float x, float y, float z, Entity by = kNoEntity);
@@ -897,9 +900,6 @@ private:
     void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     bool dualWieldAllowed_ = false;
-    // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
-    // way it falls, away from (fromX, fromY), and its growth: docs/design/structure-damage.md "Falling trees"). True if it died.
-    bool hurtPlant(CellPos c, int damage, float fromX, float fromY);
     Things& things_;
     Map& map_;
     HealthSystem& health_;

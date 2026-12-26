@@ -249,6 +249,18 @@ bool SpellSystem::canOpen(Entity caster, const AbilityDef& a, float x, float y, 
         why = "out of range";
         return false;
     }
+    if (a.kind == AbilityKind::Twister) {
+        const SpellNumbers* n = numbers(a.defName);
+        if (level != 0 || map_.roof(CellPos{ground.x, ground.y, 0}) != Roof::None) {
+            why = "it needs the open sky";
+            return false;
+        }
+        if (n != nullptr && dx * dx + dy * dy < n->stormCore * n->stormCore * 2.0f) {
+            why = "too close to you";
+            return false;
+        }
+        return true;  // it comes down from above: nothing in between can stop it
+    }
     float cx = 0.0f, cy = 0.0f, cz = 0.0f;
     if (combat_.aimPoint(caster, cx, cy, cz)) {
         const TraceHit wall = combat_.trace(at.x, at.y, cz + 0.3f, x, y, z + 0.4f, at.level, caster, CellPos{-1, -1, 0}, false);

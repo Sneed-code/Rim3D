@@ -84,7 +84,7 @@ namespace Rim3DBar
 
 	ERim3DAction SlotAction(int32 Slot)
 	{
-		static_assert(static_cast<int32>(ERim3DAction::ActionSlot14) - static_cast<int32>(ERim3DAction::ActionSlot1) + 1 == colony::kBarSlots, "a key action for every slot");
+		static_assert(static_cast<int32>(ERim3DAction::ActionSlot15) - static_cast<int32>(ERim3DAction::ActionSlot1) + 1 == colony::kBarSlots, "a key action for every slot");
 		return Slot >= 0 && Slot < colony::kBarSlots ? static_cast<ERim3DAction>(static_cast<int32>(ERim3DAction::ActionSlot1) + Slot) : ERim3DAction::Count;
 	}
 

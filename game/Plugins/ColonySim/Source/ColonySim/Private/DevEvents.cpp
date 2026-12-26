@@ -77,7 +77,7 @@ const char* devWayLabel(const std::string& way) {
         {"Thieves", "Thieves"},                     {"Kidnappers", "Kidnappers"},           {"Siege", "Siege camp with mortars"},
         {"Saboteurs", "Saboteurs: one target, then gone"}, {"Abductors", "Abductors, unseen"}, {"Frenzy", "A frenzied pack"},
         {"Landers", "Landing craft"},               {"OnFoot", "On foot"},                  {"Shuttle", "Shuttle"},
-        {"Sky", "Falling out of the sky"},
+        {"Sky", "Falling out of the sky"},     {"SmallStorm", "Small and weak"},      {"GreatStorm", "Great and terrible"},
     };
     for (const auto& [name, label] : kNames) {
         if (way == name) {

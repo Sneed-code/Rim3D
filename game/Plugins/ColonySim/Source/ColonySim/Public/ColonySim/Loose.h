@@ -301,6 +301,10 @@ public:
     // Everything in a blow's or a kick's reach.
     int blow(const V3& at, float metres, const V3& way, float ns);
 
+    // A storm (cyclone.md): `air` says how the air moves at a place, metres a second. Every thing it can move is pushed by it for this
+    // long, by its size and its weight; what is too heavy for it lies on. Returns how many it moved.
+    int gale(const std::function<V3(const V3&)>& air, float seconds);
+
     // What stood here is gone (a wall fell): things that leaned on it look for their rest again.
     int stir(const V3& at, float metres);
     // The ground changed somewhere (a floor taken up, a hole dug): whatever lies where it is no longer the same falls.

@@ -275,6 +275,8 @@ EVENT_CUES = {
     # knell, frostbolt, starless maw and blink (USpellSubsystem and UArcaneFxSubsystem)
     "Spell_KnellDraw", "Spell_KnellPulse", "Spell_KnellFly", "Spell_KnellHit", "Spell_FrostGrow", "Spell_FrostFull", "Spell_FrostHold", "Spell_FrostThrow", "Spell_FrostFly",
     "Spell_FrostHit", "Spell_MawCall", "Spell_MawOpen", "Spell_MawHold", "Spell_MawBite", "Spell_MawClose", "Spell_BlinkOut", "Spell_BlinkIn",
+    # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)
+    "Spell_TwisterCall", "Spell_TwisterHold", "Cyclone_TouchDown", "Cyclone_Roar", "Cyclone_Howl",
     # looks that hurt (Sound.cpp, docs/design/onlooker.md)
     "Gaze_Aim", "Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot", "Gaze_Hit",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
@@ -474,8 +476,8 @@ def check_sound_cues(defs_by_kind):
                 if kind == "Abilities" or "move" in entry or "toggle" in entry:
                     problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
                 continue
-            if not isinstance(home, int) or not 1 <= home <= 14:
-                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 14")
+            if not isinstance(home, int) or not 1 <= home <= 15:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 15")
             elif home in homes:
                 problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
             homes[home] = name

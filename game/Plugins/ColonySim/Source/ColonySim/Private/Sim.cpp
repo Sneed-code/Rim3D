@@ -113,6 +113,7 @@
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
+#include "ColonySim/Cyclone.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/EggLaying.h"
@@ -1770,6 +1771,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     disasters_->setEventLog(&events_);
     disasters_->setCauses([this](DisasterKind kind) { return clusters_->causes(kind); }, [this](bool female) { return std::max(clusters_->droneOn(female), mechDrone()); });
     disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
+    setUpCyclones(settings.seed);
     narrator_->setQuestPace([this] {
         return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 3.0f), quests_->tuned("offers.chance")};
     });
@@ -3218,6 +3220,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (const auto* ability = std::get_if<AbilityCommand>(&command)) {
         applyAbilityCommand(*ability, id);
+        return;
+    }
+    if (const auto* storm = std::get_if<CycloneCommand>(&command)) {
+        applyCycloneCommand(*storm, id);
         return;
     }
     if (const auto* devEvent = std::get_if<DevEventCommand>(&command)) {
@@ -5239,6 +5245,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
     { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); gaze_->step(rng_); }  // what minds hold up, and spells (abilities.md)
+    { SimLap lap(profile_, "cyclones"); stepCyclones(); }  // the wind takes roofs, walls, trees and whatever is loose (cyclone.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); flung_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
@@ -7798,6 +7805,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     showNests(out);
     writeAbilities(out);
     writeSpells(out);
+    writeCyclones(out);
     wires_->views(out.wires);
     for (const WireHandView& hand : out.wireHands) {
         for (WireView& w : out.wires) {
@@ -8178,6 +8186,7 @@ uint64_t Sim::stateHash() const {
     abilities_->hashState(h);
     spells_->hashState(h);
     frost_->hashState(h);
+    cyclones_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);

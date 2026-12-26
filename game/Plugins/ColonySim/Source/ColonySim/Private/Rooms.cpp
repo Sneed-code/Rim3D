@@ -799,6 +799,23 @@ int Rooms::affectRoof(CellPos c) {
     return count;
 }
 
+void Rooms::blowOff(const std::vector<CellPos>& cells) {
+    bool any = false;
+    for (const CellPos& c : cells) {
+        const auto found = std::find_if(thinCells_.begin(), thinCells_.end(), [&](const CellPos& t) { return t.x == c.x && t.y == c.y && t.level == c.level; });
+        if (found != thinCells_.end()) {
+            map_.roofSlot(c) = Roof::None;
+            thinCells_.erase(found);
+            any = true;
+        }
+    }
+    if (any) {
+        ++roofChanges_;
+        built_ = false;
+        refreshRoofWork();
+    }
+}
+
 bool Rooms::restoreThinRoofs(const std::vector<CellPos>& cells) {
     for (const CellPos& c : cells) {
         if (!map_.inBounds(c)) {

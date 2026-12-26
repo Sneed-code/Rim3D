@@ -46,6 +46,10 @@ begun stays begun. A quest cleared this way costs no goodwill.
 - What was made carries `DevSpawned{event}`; `followDevEvents` (every 30 steps) tags whoever turns up later. Records are saved
   ("devEvents" in the save file). An older save without them loads.
 
+### Storms
+
+Twister and Cyclone have sliders of their own under the usual choices (`DrawDevStorms`, [cyclone.md](cyclone.md)).
+
 ### A new incident with choices
 
 Add `choose` to its line in `data/defs/Incidents/Incidents.json`; without it the menu only offers the size:

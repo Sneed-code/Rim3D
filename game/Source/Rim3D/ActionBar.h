@@ -11,7 +11,7 @@ namespace colony
 }
 
 /**
- * The action bar's slots (docs/design/controls.md, "The action bar"; sneed 2026-12-26): fourteen, on 1 to 9, 0, -, =, [ and ] until
+ * The action bar's slots (docs/design/controls.md, "The action bar"; sneed 2026-12-26): fifteen, on 1 to 9, 0, -, =, [, ] and / until
  * changed. An ability or a talent that is used with a key sits in a slot and answers to that slot's key; the Settings window's
  * Controls page changes the keys and what sits where. Both are the player's settings (GameUserSettings.ini, [Rim3D.Keys]), not a save's.
  *

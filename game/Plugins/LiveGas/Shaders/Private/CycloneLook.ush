@@ -1,0 +1,192 @@
+#pragma once
+
+// A twister and the wall of a cyclone, marched through from the eye (docs/design/cyclone.md "The look"). Nothing is a picture on a
+// card: the cloud in the funnel, the dirt round its foot and the rain in a big storm are thickness in the air, wound round and lifted
+// by the same wind that breaks the houses (ColonySim/CycloneWind.h: the profile below is its). Metres and seconds, seen from the middle
+// of the storm at the ground, z up. The material M_CycloneLook includes this file; tools/cyclone/look.cpp draws the previews with the
+// same text.
+//
+// CY_NOISE(q): the repeating block of CycloneNoise.h at q (1 = once across): soft lumps, billows.
+
+#ifndef CY_ARGS
+#define CY_ARGS Texture3D CyGrain, SamplerState CyGrainSampler,
+#define CY_PASS CyGrain, CyGrainSampler,
+#define CY_NOISE(q) CyGrain.SampleLevel(CyGrainSampler, (q), 0.0).xy
+#endif
+
+// The wind's share of its peak at s cores from the middle.
+float CyProfile(float s, float Ends, float Wide)
+{
+	if (s <= 1.0) { return s * s * (3.0 - 2.0 * s); }
+	if (s >= Ends) { return 0.0; }
+	float t = (s - 1.0) / (Ends - 1.0);
+	return lerp(1.0 / s, 1.0 / sqrt(s), Wide) * (1.0 - t * t);
+}
+
+// Noise that goes round with the storm. Each ring turns at its own pace, so a pattern carried along would wind up into threads; two
+// copies are carried a short way each and take turns, and neither is ever seen when it jumps back.
+// Turn: the angle over a whole turn; Ring: metres out; Up: metres; Across: metres a repeat of the noise covers on the way round.
+float2 CyWound(CY_ARGS float Turn, float Ring, float Up, float Spin, float Rate, float Lift, float Clock, float Times, float Tall, float Span, float Seed)
+{
+	float2 sum = float2(0.0, 0.0);
+	for (int k = 0; k < 2; ++k)
+	{
+		float run = Clock / Span + 0.5 * float(k);
+		float ph = frac(run);
+		float go = (ph - 0.5) * Span;
+		float jump = floor(run) * 0.37 + 0.21 * float(k) + Seed;
+		// It leans: what rises goes round as it does, so the bands wind up it like a thread on a screw.
+		float3 q = float3((Turn - Spin * Rate * go) * Times + Spin * Up / Tall * 0.55, Ring / Tall * 1.4, (Up - Lift * go) / Tall) + float3(jump, jump * 1.7, jump * 2.3);
+		sum = sum + CY_NOISE(q) * (1.0 - abs(2.0 * ph - 1.0));
+	}
+	return sum;
+}
+
+struct CyPlace
+{
+	float Cloud;  // water: how thick a metre
+	float Dirt;   // the ground, in the air
+};
+
+CyPlace CyAt(CY_ARGS float3 p, float Core, float Ends, float Peak, float Spin, float Strong, float Clock, float Wide, float Top, float Seed, float Dry)
+{
+	CyPlace o;
+	o.Cloud = 0.0;
+	o.Dirt = 0.0;
+	float h = p.z;
+	if (h < -1.0 || h > Top) { return o; }
+	float u = saturate(h / Top);
+	// It doesn't stand straight: it leans and wanders, more the higher up.
+	float2 bend = float2(sin(h * 0.045 + Clock * 0.55 + Seed * 9.0), sin(h * 0.037 - Clock * 0.43 + Seed * 5.0)) * (Core * (0.10 + 0.95 * u) * saturate(h / (Core * 1.5)) * (1.0 - Wide));
+	float2 a = float2(p.x, p.y) - bend;
+	float r = length(a);
+	float s = r / Core;
+	if (s > 4.5 && Wide < 0.5) { return o; }
+	float turn = atan2(a.y, a.x) / 6.2831853;
+	float wind = CyProfile(max(s, 0.45), Ends, Wide);
+	float rate = Peak * wind / max(r, 0.35 * Core) / 6.2831853;  // turns a second
+	if (Wide < 0.5)
+	{
+		float lift = Peak * 0.30;
+		// The funnel: a cloud with a hard, billowing skin, thin at the foot and wide where it hangs from the sky.
+		float skin = Core * (0.42 + 0.75 * u + 2.6 * u * u * u * u);
+		float t2 = skin / Core;
+		float inner = Peak * CyProfile(max(t2, 0.5), Ends, 0.0) / max(skin, 0.4 * Core) / 6.2831853;
+		if (r < skin * 1.9)
+		{
+			float2 n = CyWound(CY_PASS turn, r, h, Spin, inner, lift, Clock, 1.0, Core * 2.6, 1.3, Seed);
+			float2 m = CyWound(CY_PASS turn, r, h, Spin, inner, lift, Clock + 0.3, 3.0, Core * 0.85, 0.7, Seed + 0.4);
+			float edge = r / skin + (0.62 - n.y) * 0.75 + (0.5 - m.x) * 0.45;
+			o.Cloud = smoothstep(1.02, 0.80, edge) * (0.25 + 0.9 * m.y) * smoothstep(0.0, 0.9, Strong * 1.4 - 0.55 * (1.0 - u));
+			// Reaching down: when it is young or dies it hangs over the ground and doesn't touch it.
+			o.Cloud *= smoothstep(0.0, 0.25, u - (1.0 - Strong) * 0.9 + 0.25);
+			o.Cloud *= smoothstep(1.0, 0.86, u);
+		}
+		// The skirt: dirt torn off the ground, thickest at the foot, flung out and falling back.
+		float2 n0 = CY_NOISE(float3((turn - Spin * Clock * 0.22) * 2.0, h / (Core * 3.0) - Clock * 0.25, Seed + Clock * 0.11));
+		float tall = Core * (0.18 + 0.40 * n0.y + 0.30 * Strong);
+		float bulge = 1.05 + 0.45 * saturate(h / (tall * 2.0)) + 0.5 * (n0.x - 0.5);
+		if (h < tall * 4.0 && s < 3.6)
+		{
+			float2 n = CyWound(CY_PASS turn, r, h, Spin, rate, Peak * 0.10, Clock, 2.0, Core * 1.5, 1.1, Seed + 0.13);
+			float2 m = CyWound(CY_PASS turn, r, h, Spin, rate, Peak * 0.14, Clock + 0.2, 5.0, Core * 0.55, 0.6, Seed + 0.7);
+			float ring = (s - bulge) / (s < bulge ? 0.85 : 0.75);
+			float body = exp(-ring * ring) * exp(-h / tall);
+			float lumps = saturate(n.y * 2.3 + m.y * 1.5 - 1.42);
+			o.Dirt = 0.85 * Dry * Strong * body * lumps * lumps;
+			// Long low streamers that are drawn in along the ground.
+			float low = exp(-h / (0.10 * Core)) * smoothstep(3.6, 1.8, s) * smoothstep(0.5, 1.1, s);
+			o.Dirt += 0.35 * Dry * Strong * low * smoothstep(0.55, 0.80, n.x);
+			// Stripes of it that go up the outside of the funnel.
+			float up = exp(-(r - skin * 1.18) * (r - skin * 1.18) / (0.06 * Core * Core)) * smoothstep(0.62, 0.30, u);
+			o.Dirt += 0.30 * Dry * Strong * up * smoothstep(0.52, 0.80, m.x * 0.6 + n.x * 0.5);
+		}
+		return o;
+	}
+	// A cyclone: a ring of cloud round the eye from the ground to the sky, and bands of rain that wind out from it.
+	float2 n = CyWound(CY_PASS turn, r, h, Spin, rate, Peak * 0.08, Clock, 5.0, 60.0, 5.0, Seed);
+	float2 m = CyWound(CY_PASS turn, r, h, Spin, rate, Peak * 0.10, Clock + 0.9, 17.0, 18.0, 2.2, Seed + 0.31);
+	float wall = smoothstep(0.62 + 0.55 * u, 1.05 + 0.55 * u, s + (n.y - 0.5) * 0.22);
+	float away = smoothstep(Ends, 0.35 * Ends, s);
+	float arm = 0.5 + 0.5 * sin(6.2831853 * (turn * 2.0 - Spin * 0.34 * log(max(s, 0.2)) * 2.0) - Spin * Clock * 0.10);
+	float thick = wall * away * (0.35 + 0.65 * exp(-(s - 1.1) * 1.3) + 0.45 * arm * arm);
+	o.Cloud = 0.030 * Strong * thick * saturate(n.y * 2.6 + m.y * 1.6 - 1.75) * (0.55 + 0.9 * smoothstep(0.25, 0.9, u));
+	// Sheets of rain and spray along the ground, blown flat.
+	o.Cloud += 0.014 * Strong * wind * wall * exp(-h / 9.0) * smoothstep(0.50, 0.8, m.x);
+	o.Dirt = 0.006 * Dry * Strong * wind * wall * exp(-h / 5.0) * smoothstep(0.4, 0.8, n.x);
+	return o;
+}
+
+// How much light a cloud hands on towards the eye from a sun behind (1) or beside it.
+float CyForward(float c)
+{
+	return 0.75 + 0.55 * pow(saturate(c), 6.0);
+}
+
+// Eye: metres from the middle of the storm; Way one long; Stop: metres to the first solid thing. Clock: seconds it has blown. Gives back
+// premultiplied colour and how much is covered.
+float4 CycloneLook(CY_ARGS float3 Eye, float3 Way, float Stop, float Core, float Outer, float Peak, float Spin, float Strong, float Clock, float Wide, float Top, float Seed, float Dry,
+	float Steps, float Jitter, float3 Sun, float3 SunLight, float3 SkyLight, float3 DirtHue)
+{
+	float4 none = float4(0.0, 0.0, 0.0, 0.0);
+	float Ends = Outer / Core;
+	// In and out of the drum it stands in. A twister's head hangs wider than its foot.
+	float big = Wide > 0.5 ? Outer : Core * 4.4;
+	float a = Way.x * Way.x + Way.y * Way.y;
+	float b = Eye.x * Way.x + Eye.y * Way.y;
+	float c = Eye.x * Eye.x + Eye.y * Eye.y - big * big;
+	float from = 0.0;
+	float to = Stop;
+	if (a > 0.000001)
+	{
+		float d = b * b - a * c;
+		if (d <= 0.0) { return none; }
+		d = sqrt(d);
+		from = max(from, (-b - d) / a);
+		to = min(to, (-b + d) / a);
+	}
+	else if (c > 0.0) { return none; }
+	float inv = 1.0 / (abs(Way.z) < 0.00001 ? 0.00001 : Way.z);
+	float p0 = (-0.5 - Eye.z) * inv;
+	float p1 = (Top - Eye.z) * inv;
+	from = max(from, min(p0, p1));
+	to = min(to, max(p0, p1));
+	if (Wide > 0.5) { to = min(to, from + 420.0); }
+	if (to <= from) { return none; }
+	float3 light = float3(0.0, 0.0, 0.0);
+	float left = 1.0;
+	float even = (to - from) / Steps;
+	float at = from + even * Jitter;
+	float forward = CyForward(dot(Way, Sun));
+	float reach = Wide > 0.5 ? 14.0 : 0.38 * Core;
+	for (int i = 0; i < 128; ++i)
+	{
+		if (at >= to || left < 0.02) { break; }
+		float3 p = Eye + Way * at;
+		CyPlace k = CyAt(CY_PASS p, Core, Ends, Peak, Spin, Strong, Clock, Wide, Top, Seed, Dry);
+		float thick = k.Cloud + k.Dirt;
+		// Slower where there is something.
+		float pace = even * (thick > 0.002 ? 0.7 : 1.15);
+		if (thick > 0.0005)
+		{
+			// What stands between here and the sun, in three strides, each twice as long.
+			float shade = 0.0;
+			float go = reach;
+			for (int j = 0; j < 3; ++j)
+			{
+				CyPlace t = CyAt(CY_PASS p + Sun * go, Core, Ends, Peak, Spin, Strong, Clock, Wide, Top, Seed, Dry);
+				shade += (t.Cloud + t.Dirt) * go * 0.8;
+				go = go * 2.0;
+			}
+			float sun = exp(-shade) * 0.80 + exp(-shade * 0.22) * 0.12;
+			float sky = 0.35 + 0.65 * saturate(p.z / (Top * 0.45));
+			float3 hue = (lerp(float3(0.40, 0.42, 0.45), float3(0.27, 0.29, 0.32), Wide) * k.Cloud + DirtHue * k.Dirt) / thick;
+			float3 lit = hue * (SunLight * (sun * forward) + SkyLight * (sky * (0.30 + 0.70 * exp(-shade * 0.35))));
+			float part = left * (1.0 - exp(-thick * pace));
+			light = light + lit * part;
+			left -= part;
+		}
+		at += pace;
+	}
+	return float4(light.x, light.y, light.z, 1.0 - left);
+}

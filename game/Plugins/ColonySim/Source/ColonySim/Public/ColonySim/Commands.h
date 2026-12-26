@@ -1564,6 +1564,24 @@ struct DevEventCommand {
     uint32_t record = 0;
 };
 
+// Twisters and cyclones from the developer panel (docs/design/cyclone.md). Make: a storm of `kind` (CycloneKind) with its
+// middle at (x, y), or coming in over the map's edge when it `crosses`, travelling along (dirX, dirY); Change: another
+// size, wind, pace or course for storm `id` while it is on; End: it dies down (id 0: all of them). A number under 0 is the
+// kind's own (Make) or stays as it is (Change); a course of (0, 0) likewise.
+enum class CycloneAction : uint8_t { Make, Change, End };
+struct CycloneCommand {
+    CycloneAction action = CycloneAction::Make;
+    uint32_t id = 0;
+    int kind = 0;
+    float x = 0.0f, y = 0.0f;
+    float dirX = 0.0f, dirY = 0.0f;
+    float core = -1.0f;     // metres from the middle to the hardest wind
+    float peak = -1.0f;     // metres a second
+    float travel = -1.0f;   // metres a second
+    float seconds = -1.0f;  // real seconds it lasts, when it doesn't cross the map
+    bool crosses = false;
+};
+
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
 struct SetCombatOptionsCommand {
@@ -1810,7 +1828,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                             WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand>;
+                             WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, CycloneCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

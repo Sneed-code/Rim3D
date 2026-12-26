@@ -1,0 +1,16 @@
+[
+  {
+    "defName": "CycloneRules",
+    "source": "sneed 2026-12-26 (\"a cyclone with real cyclonic wind forces\", damages buildings and breaks things apart, bigger or smaller, stronger or weaker, a spell too). Wind shape, wind pressure and what walls bear follow real storms and building codes; how much ours bear is set so that wood fails, stone holds. docs/design/cyclone.md.",
+    "twister": {"core": 7, "outer": 42, "peak": 62, "travel": 4.5, "seconds": 25, "warnHours": 0.5},
+    "cyclone": {"core": 45, "outer": 350, "peak": 50, "travel": 3.2, "seconds": 120, "warnHours": 3},
+    "small": [0.55, 0.8], "great": [1.6, 1.3],
+    "wallBase": 50, "wallPerHitPoint": 0.6, "hurtShare": 0.6, "doorFactor": 0.9, "openTop": 0.6, "glass": 1050,
+    "roofShare": 0.55, "roofLeast": 1500, "roofMost": 4200, "tile": 1500, "tilePerHitPoint": 6,
+    "hurtLeast": 0.35, "hurtPerExcess": 1.6,
+    "treeSpeed": 38, "treePerRadius": 40, "cropSpeed": 40,
+    "friction": 0.6, "staggerSpeed": 28, "throwSpeed": 45, "proneFactor": 1.35, "bodyArea": 0.7, "bodyTop": 13, "shelterSpeed": 17,
+    "breaks": 12, "roofs": 24, "trees": 8, "flying": 24,
+    "ours": ["everything"]
+  }
+]

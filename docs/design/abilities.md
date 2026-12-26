@@ -270,6 +270,10 @@ Whatever is cast needs empty hands: `CombatSystem::needHands(pawn)` each step it
 body (12 steps), the cast starts when the hands are free, and a moment after the last one it is drawn again. Nobody shoots or strikes
 meanwhile. Telekinesis asks for it too. `Snapshot` has it as `hands`; `UWeaponDrawSubsystem` holsters by it. A new ability only calls `needHands`.
 
+## Twister
+
+Key `/`, 40 mana, waits 60 s. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
+
 ## Getting clear (one rule for every charge)
 
 Anything that is plainly being charged up is a warning in `FighterSystem::setWarnings`: what will strike, where, how wide, when, and

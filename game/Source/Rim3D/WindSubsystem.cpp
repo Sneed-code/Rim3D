@@ -1,9 +1,13 @@
 #include "WindSubsystem.h"
 
+#include "ColonySim/Cyclone.h"
+#include "ColonySim/CycloneWind.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Weather.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
@@ -125,6 +129,29 @@ void UWindSubsystem::Tick(float DeltaTime)
 			const float Plants = FMath::Max(0.0f, GWindPlants.GetValueOnGameThread());
 			Instance->SetVectorParameterValue(TEXT("WindA"), FLinearColor(static_cast<float>(Direction.X), static_cast<float>(Direction.Y), Strength * Plants, GustPhase));
 			Instance->SetVectorParameterValue(TEXT("WindB"), FLinearColor(K, 0.8f, 1.0f, 0.0f));
+			// The storm whose wind is hardest where the eye is bends the plants; there is seldom a second.
+			FLinearColor StormA(0.0f, 0.0f, 0.0f, 0.0f);
+			FLinearColor StormB(0.0f, 0.0f, 0.0f, 0.0f);
+			const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+			if (Sim && PC && PC->PlayerCameraManager && Want > 0.0f)
+			{
+				const FVector Origin = Source->GetWorldOrigin();
+				const FVector2D Eye = FVector2D(PC->PlayerCameraManager->GetCameraLocation() - Origin) * 0.01;
+				double Best = TNumericLimits<double>::Max();
+				for (const colony::CycloneStorm& Storm : Sim->cyclones().storms())
+				{
+					const double Away = FVector2D::Distance(Eye, FVector2D(Storm.x, Storm.y)) - static_cast<double>(Storm.core);
+					if (Storm.wait > 0 || Storm.strength <= 0.0f || Away >= Best)
+					{
+						continue;
+					}
+					Best = Away;
+					StormA = FLinearColor(static_cast<float>(Origin.X) + Storm.x * 100.0f, static_cast<float>(Origin.Y) + Storm.y * 100.0f, Storm.core * 100.0f, Storm.outer * 100.0f);
+					StormB = FLinearColor(Plants * Storm.peak * Storm.strength / FMath::Max(GWindMetres.GetValueOnGameThread(), 1.0f), Storm.spin, Storm.kind == colony::CycloneKind::Cyclone ? 1.0f : 0.0f, 0.0f);
+				}
+			}
+			Instance->SetVectorParameterValue(TEXT("StormA"), StormA);
+			Instance->SetVectorParameterValue(TEXT("StormB"), StormB);
 		}
 	}
 }
@@ -156,6 +183,18 @@ FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
 {
 	const bool bRoof = IsUnderRoof(World);
 	FVector Air = bRoof ? FVector::ZeroVector : GetVelocity() * (1.0f + 0.8f * GetGustAt(World));
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (Sim && !bRoof && !Sim->cyclones().storms().empty())
+	{
+		// A twister or a cyclone (docs/design/cyclone.md), as steady as it is drawn.
+		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
+		for (const colony::CycloneStorm& Storm : Sim->cyclones().storms())
+		{
+			const colony::CycloneWind Wind = colony::cyclone::windAt(Storm, static_cast<float>(Metres.X), static_cast<float>(Metres.Y), 4.0f, false);
+			Air += FVector(Wind.x, Wind.y, Wind.up) * 100.0;
+		}
+	}
 	if (!Blasts.still())
 	{
 		const FVector3f Metres(World * 0.01);
