@@ -44,6 +44,14 @@ class ModelsNamedTest(unittest.TestCase):
         self.assertEqual([m for d in drawn.values() for m in (d.get("model"), d.get("femaleModel")) if m and m not in have], [],
                          "models that animals name and nothing imports")
 
+    def test_codex_animals_are_made(self):
+        """A creature under assets/raw/codex/ is made there by the art step codex-models, so it stands in its list too (Clatter, 12-26)."""
+        art = json.loads((ROOT / "assets/animal_art.json").read_text(encoding="utf-8"))
+        prep = json.loads((ROOT / "assets/codex_art.json").read_text(encoding="utf-8"))["prep"]
+        files = [i["file"].split("/") for i in art["imports"] if i.get("file", "").startswith("assets/raw/codex/")]
+        self.assertGreater(len(files), 5)
+        self.assertEqual([p[3] for p in files if p[3] not in prep], [], "creatures that assets/codex_art.json never makes")
+
     def test_doors(self):
         lists = "".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "assets").glob("*.json")))
         doors = [n for n in self.real if resolved(self.things, n, "thingClass") == "Building_Door" and n not in DRAWN_BY_CODE]

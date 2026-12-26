@@ -756,6 +756,14 @@
    "kind": "creature",
    "lamps": false
   },
+  "Clatter": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WidowFig": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Mech_Scyther": {
    "kind": "creature"
   },
