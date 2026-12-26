@@ -88,6 +88,7 @@ private:
 	/** The building open now: its cells, and what it was worked out from. */
 	TArray<colony::CellPos> OpenFor;
 	uint64 OpenSignature = 0;
+	uint32 OpenedSerial = 0;
 	bool bOpen = false;
 	double LastLook = 0.0;
 	int32 LowLevel = -1;
