@@ -922,6 +922,7 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 				Parts.Add(Cone);
 			}
 			Visual.Mesh = VisualMesh::MakeMesh(this, PlantMaterial, Parts, VisualMesh::EPartSet::All, nullptr, true);
+			Visual.bShapes = true;
 		}
 		if (!Visual.Mesh)
 		{
@@ -929,7 +930,8 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 		}
 		// Plants made from shapes (pine, cactus, agave) sway too: M_PlantShapes draws the vertex colours and bends with the
 		// wind (docs/design/weather.md "Wind"), told how tall this one is. Without it, the plain vertex colour, still.
-		if (Visual.Materials.IsEmpty())
+		// Never on a model: it has no vertex colours, and its bark (the first material) came out plain white (12-25).
+		if (Visual.bShapes)
 		{
 			static const TCHAR* const ShapesPath = TEXT("/Game/Rim3D/Generated/Foliage/M_PlantShapes.M_PlantShapes");
 			if (UMaterialInterface* Shapes = LoadObject<UMaterialInterface>(nullptr, ShapesPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
