@@ -5,7 +5,7 @@
 | ia71q7 af9ddfbb8 | launchers need ammo; ammo crates |
 | h65c05 053062c7c | the void rift, a spell and an event monsters climb out of |
 | 9qjkqq a52e0637 | casual clothes, outfit looks |
-| 47tlkc 99c3b887a | lifelike faces and skin, second round: scanned skins, pores, makeup and wet lips, looser hair. Art steps scan-skin-export, scan-skin-bake, creator-bodies, makehuman-bodies, skin-rules, hair-grow, hair-grooms, hair-life, hair-life-grooms |
+| 47tlkc ad50a762e | lifelike faces and skin, second round: scanned skins, pores, makeup and wet lips, looser hair. Art steps scan-skin-export, scan-skin-bake, creator-bodies, makehuman-bodies, skin-rules, hair-grow, hair-life, hair-grooms (in this order; hair-life logs a clipping number per style, look for "TOO MUCH"). Look first at the brows and at slicked, braided and shaved styles in `newgame` |
 | qv70nm 0b64e3eef | twisters and cyclones, a spell (key /, bar slot 15) and an event |
 | eae9vc 5f91c36aa | the picture's tone curves, a live choice in Settings > Graphics; no art step, no PC file (one small commit may follow) |
 
@@ -13,7 +13,7 @@ Joined by hand: a pawn's pace counts the rift and the storm (`Sim.cpp`), the com
 
 ## Before its PC test
 - Files into the repo root: `ia71q7/ammo_crates.zip`, `9qjkqq/clothes-pack.tar.gz`.
-- Art steps, once each: `codex-models`, `codex-art`, `spell-art`, `cyclone-art`, `foliage-materials`, `creator-bodies`, `garments-fit`, `makehuman-bodies`, `makehuman-garments`, `scan-skin-export`, `scan-skin-bake`, `hair-grow`, `hair-grooms`, `hair-life`, `hair-life-grooms`, `skin-rules`, `wet-look`.
+- Art steps, once each: `codex-models`, `codex-art`, `spell-art`, `cyclone-art`, `foliage-materials`, `creator-bodies`, `garments-fit`, `makehuman-bodies`, `makehuman-garments`, `scan-skin-export`, `scan-skin-bake`, `skin-rules`, `hair-grow`, `hair-life`, `hair-grooms`, `wet-look`.
 - Smokes by hand: `"gunrange -GunRangeScript" inventory profile orders hud spells animals devevents clothes load newgame cyclone look`.
 - Look at: Saved/Smoke/look/tone_*.png side by side to sneed; pictures newgame_lifelike_*, fireball, cone of cold and maw (their live gas code changed), the climbs of OnlookerYoung and PartyGuess, plants round a storm.
 - Compile: watch SkinRulesCommandlet.cpp, SmokeTestCreator.cpp.
@@ -21,3 +21,4 @@ Joined by hand: a pawn's pace counts the rift and the storm (`Sim.cpp`), the com
 ## The gate (project memory pr-lessons.md, `tools/pack_gate.py --base 7e01f4bee`)
 2 the sim half of the new smoke `cyclone` played on this pack (seeds 42 and 7): 14 of 28 wooden walls fall by step 300, all 28 stone ones stand, the wide cyclone comes; `spells_rift` was played by its own thread. 3 both wait for the sim's steps, not for seconds.
 1 the only changed numbers a smoke names are the T-shirt's cuts and the price of two grenades: no smoke judges either. 7 every file that isn't in Git is in `assets/pc_files.txt`. 18 `cyclone` has its rule. 9 uecheck 0, no function without a body, the sim as one file has no errors.
+- flyf6t 4591fc51f: the smoke `idle` judges feet by the newer rules. Its walk-to-run change and starts and stops are not solved, so `idle` is not a check for this pack; its log goes to thread "Fix sliding feet and carried bodies" when it is run once.
