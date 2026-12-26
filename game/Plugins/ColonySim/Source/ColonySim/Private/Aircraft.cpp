@@ -226,6 +226,12 @@ const Aircraft* AircraftSystem::ridden(Entity pawn) const {
 
 float AircraftSystem::groundAt(float x, float y) const { return ground_ ? ground_(x, y) : 0.0f; }
 
+// The ground a machine on wheels or tracks rolls on: the floor of a building it is in, not the roof over it; a wall and a
+// shut door stand up like a wall's top (`doorsOpen`: the way is only looked at, and a door would open for it).
+float AircraftSystem::rollGround(const Aircraft& a, float x, float y, bool doorsOpen) const {
+    return rollGround_ ? rollGround_(x, y, a.z, doorsOpen) : groundAt(x, y);
+}
+
 // The highest ground, roof or wall top under its body (its middle and four points a little out).
 float AircraftSystem::clearanceGround(const Aircraft& a) const {
     float g = groundAt(a.x, a.y);
@@ -1391,7 +1397,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const float cy = std::cos(a.yaw);
     const float sy = std::sin(a.yaw);
     float speed = a.vx * cy + a.vy * sy;  // along the nose; negative reversing
-    const float g0 = groundAt(a.x, a.y);
+    const float g0 = rollGround(a, a.x, a.y);
     if (a.phase == AircraftPhase::Overturned) {
         // Rolls over onto its roof and scrapes to a stop.
         if (a.spinRoll != 0.0f) {
@@ -1406,7 +1412,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
         a.y += sy * speed * kAirDt;
         a.vx = cy * speed;
         a.vy = sy * speed;
-        a.z = groundAt(a.x, a.y);
+        a.z = rollGround(a, a.x, a.y);
         a.pitch = airApproach(a.pitch, 0.0f, 30.0f * kAirDt);
         a.steer = airApproach(a.steer, 0.0f, 2.0f * kAirDt);
         a.spin = 0.0f;
@@ -1469,10 +1475,10 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const float half = s.wheelBase * 0.5f;
     const float leftX = -nyy;
     const float leftY = ny;
-    const float gl = groundAt(a.x + leftX * 0.55f, a.y + leftY * 0.55f);
-    const float gr = groundAt(a.x - leftX * 0.55f, a.y - leftY * 0.55f);
-    const float gf = groundAt(a.x + ny * half, a.y + nyy * half);
-    const float gb = groundAt(a.x - ny * half, a.y - nyy * half);
+    const float gl = rollGround(a, a.x + leftX * 0.55f, a.y + leftY * 0.55f);
+    const float gr = rollGround(a, a.x - leftX * 0.55f, a.y - leftY * 0.55f);
+    const float gf = rollGround(a, a.x + ny * half, a.y + nyy * half);
+    const float gb = rollGround(a, a.x - ny * half, a.y - nyy * half);
     // A wall's top or a rock in front is not a slope: only rises it could climb count.
     const float across = std::clamp(gl - gr, -0.6f, 0.6f);
     const float along = std::clamp(gf - gb, -0.8f, 0.8f);
@@ -1499,7 +1505,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const float nx = a.x + ny * speed * kAirDt;
     const float nyp = a.y + nyy * speed * kAirDt;
     const float ahead = speed >= 0.0f ? 1.0f : -1.0f;
-    const float gAhead = groundAt(nx + ny * ahead * half, nyp + nyy * ahead * half);
+    const float gAhead = rollGround(a, nx + ny * ahead * half, nyp + nyy * ahead * half);
     const bool offMap = boundW_ > 0.0f && (nx < 1.0f || nyp < 1.0f || nx > boundW_ - 1.0f || nyp > boundH_ - 1.0f);
     if (offMap) {
         speed = 0.0f;  // the map's edge stops it, gently
@@ -1517,7 +1523,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
         a.x = nx;
         a.y = nyp;
     }
-    a.z = groundAt(a.x, a.y);
+    a.z = rollGround(a, a.x, a.y);
     a.vx = ny * speed;
     a.vy = nyy * speed;
     a.vz = 0.0f;

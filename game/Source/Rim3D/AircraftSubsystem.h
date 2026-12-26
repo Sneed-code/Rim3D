@@ -9,7 +9,6 @@
 class AActor;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
-class UPointLightComponent;
 class USceneComponent;
 class USimSubsystem;
 class UStaticMesh;
@@ -135,7 +134,6 @@ private:
 	{
 		TObjectPtr<AActor> Actor;
 		TObjectPtr<USceneComponent> Model;
-		TObjectPtr<UPointLightComponent> GunLight;
 		TArray<FPart> Parts;
 		const FMachineConfig* Config = nullptr;
 		bool bArt = false;

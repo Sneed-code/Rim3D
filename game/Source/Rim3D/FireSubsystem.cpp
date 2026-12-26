@@ -1,4 +1,5 @@
 #include "FireSubsystem.h"
+#include "FrameCost.h"
 #include "LampSubsystem.h"
 #include "WindSubsystem.h"
 
@@ -28,6 +29,7 @@
 
 #include "OilSubsystem.h"
 #include "SimSubsystem.h"
+#include "SkySubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
 #include "VisualMesh.h"
@@ -70,6 +72,7 @@ namespace
 
 	// Lights, in candelas (the engine's default exposure puts a clear noon at 10 lux): a lamp at full glow, and a fire.
 	constexpr float FireLampCandelas = 40.0f;
+	constexpr float FireCeilingLampDropCm = 45.0f;  // under the ceiling, clear of its beams
 	constexpr float FireCellCandelas = 10.0f;
 	constexpr float FireCandelasPerSize = 3.5f;
 	constexpr float FireCandelasMax = 60.0f;
@@ -350,6 +353,11 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 		Lamp.Seed = static_cast<float>(FireHash(Light.cell.x, Light.cell.y) & 1023u) / 1023.0f;
 		float LiftM = 1.0f;
 		FVector2D BackCells = FVector2D::ZeroVector;  // a wall-mounted lamp's light and flame sit at its wall, not mid-cell
+		if (Light.building == colony::kNoEntity)
+		{
+			ReadCeilingLamp(Sim, Source, Light);
+			continue;
+		}
 		if (Registry.valid(Light.building))
 		{
 			if (const colony::Thing* Thing = Registry.try_get<colony::Thing>(Light.building); Thing && Thing->def.valid() && Thing->def.value < Defs.size())
@@ -385,11 +393,40 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 		}
 		const FVector Ground = Source.SimToWorld(Light.cell.x + 0.5f + static_cast<float>(BackCells.X), Light.cell.y + 0.5f + static_cast<float>(BackCells.Y), Light.cell.level);
 		Lamp.bDuskOnly = !Lamp.bFlicker && Sim.map().inBounds(Light.cell) && Sim.map().roof(Light.cell) == colony::Roof::None;
+		Lamp.bUnderRoof = Sim.map().inBounds(Light.cell) && Sim.map().roof(colony::CellPos{Light.cell.x, Light.cell.y, 0}) != colony::Roof::None;
 		Lamp.Position = Ground + FVector(0.0, 0.0, LiftM * 100.0);
 		Lamp.FlamePosition = Ground + FVector(0.0, 0.0, Lamp.FlameLiftCm);
 		Lamps.Add(Lamp);
 	}
 	LampSources = Lamps.Num();
+}
+
+void UFireSubsystem::ReadCeilingLamp(const colony::Sim& Sim, const USimSubsystem& Source, const colony::LightSource& Light)
+{
+	// Lamps built into the ceiling's own tiles (a premade hall's): one light for the tiles side by side, hung just under them,
+	// reaching the floor however high the hall is.
+	const colony::Def& Def = Sim.defs().get(Light.def);
+	const colony::Map& Map = Sim.map();
+	int32 Storeys = 1;
+	for (int32 Level = Light.cell.level; Level > 0 && !Map.upperFloor(colony::CellPos{Light.cell.x, Light.cell.y, Level}); --Level)
+	{
+		++Storeys;
+	}
+	const float HeightCm = static_cast<float>(Storeys) * colony::Map::kLevelHeightM * 100.0f;
+	FLamp Lamp;
+	Lamp.Key = (3ULL << 60) | (static_cast<uint64>(Light.cell.level) << 48) | (static_cast<uint64>(static_cast<uint32>(Light.cell.y)) << 24) |
+		static_cast<uint64>(static_cast<uint32>(Light.cell.x));
+	Lamp.Color = VisualMesh::ReadColor(Def, "glower.color", FLinearColor(1.0f, 0.93f, 0.8f));
+	Lamp.RadiusCm = FMath::Max(Light.radius * 100.0f, HeightCm + 500.0f);
+	Lamp.Glow = Light.glow * FMath::Max(1.0f, 0.6f * FMath::Square(static_cast<float>(Storeys)));
+	Lamp.Seed = static_cast<float>(FireHash(Light.cell.x, Light.cell.y) & 1023u) / 1023.0f;
+	Lamp.bUnderRoof = true;
+	// The span's middle: `cell` is it, rounded down.
+	const FVector Under = Source.SimToWorld(static_cast<float>(Light.cell.x) + (Light.spanX % 2 == 0 ? 1.0f : 0.5f),
+		static_cast<float>(Light.cell.y) + (Light.spanY % 2 == 0 ? 1.0f : 0.5f), Light.cell.level);
+	Lamp.Position = Under + FVector(0.0, 0.0, colony::Map::kLevelHeightM * 100.0 - FireCeilingLampDropCm);
+	Lamp.FlamePosition = Lamp.Position;
+	Lamps.Add(Lamp);
 }
 
 void UFireSubsystem::SyncFires(const USimSubsystem& Source)
@@ -830,6 +867,8 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 
 	const ULampSubsystem* LampSystem = GetWorld()->GetSubsystem<ULampSubsystem>();
 	const float Dusk = LampSystem ? LampSystem->GetNight() : 1.0f;
+	const USkySubsystem* SkyNow = GetWorld()->GetSubsystem<USkySubsystem>();
+	const float RoofBoost = SkyNow ? SkyNow->GetLampBoost() : 1.0f;
 	for (const FLamp& Lamp : Lamps)
 	{
 		const float Burns = Lamp.bDuskOnly ? Dusk : 1.0f;
@@ -843,7 +882,7 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 		Candidate.Slot.Position = Lamp.Position;
 		Candidate.Slot.Color = Lamp.Color;
 		Candidate.Slot.RadiusCm = Lamp.RadiusCm;
-		Candidate.Slot.Intensity = FireLampCandelas * Lamp.Glow * Scale * Burns * (Lamp.bFlicker ? FireNoise(static_cast<float>(Time), Lamp.Seed) : 1.0f);
+		Candidate.Slot.Intensity = FireLampCandelas * Lamp.Glow * Scale * Burns * (Lamp.bUnderRoof ? RoofBoost : 1.0f) * (Lamp.bFlicker ? FireNoise(static_cast<float>(Time), Lamp.Seed) : 1.0f);
 		Candidate.Distance = FVector::Dist(Lamp.Position, Camera);
 		Candidates.Add(Candidate);
 	}
@@ -1217,6 +1256,7 @@ void UFireSubsystem::SyncGround()
 
 void UFireSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("fire");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim() || GFireEnable.GetValueOnGameThread() == 0)

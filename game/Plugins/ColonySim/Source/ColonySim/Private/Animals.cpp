@@ -24,6 +24,7 @@ namespace {
 
 constexpr int64_t kAnimalSecondsPerYear = kDaysPerYear * kSecondsPerDay;
 constexpr int kAnimalWalkCheck = 5;        // seconds between looks at an animal that is walking
+constexpr int kAnimalContentSteps = 150;   // steps (5 s at 1x) of walking without getting a metre on, after which it stays
 constexpr int kAnimalSleepCheck = 120;     // and at one that is asleep
 constexpr int kAnimalDownedCheck = 10;
 constexpr int kAnimalNoticeEvery = 15;     // seconds between looks round for predators and people
@@ -172,6 +173,16 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         share("stalkSpeed", rules_.stalkSpeed);
         share("packRange", rules_.packRange);
         share("packPrey", rules_.packPrey);
+        share("bodyLength", rules_.bodyLength);
+        share("bodySide", rules_.bodySide);
+        share("bodyLeast", rules_.bodyLeast);
+        share("turnSlowKg", rules_.turnSlowKg);
+        share("turnDegrees", rules_.turnDegrees);
+        share("turnHurried", rules_.turnHurried);
+        share("gatherSeconds", rules_.gatherSeconds);
+        share("neverTrotKg", rules_.neverTrotKg);
+        share("calmFroude", rules_.calmFroude);
+        share("tripFroude", rules_.tripFroude);
         whole("nuzzleRange", rules_.nuzzleRange);
         whole("nuzzleWalkSeconds", rules_.nuzzleWalkSeconds);
         whole("pettedSeconds", rules_.pettedSeconds);
@@ -239,6 +250,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         k.domestic = def.flag("race.domestic");
         k.predator = def.flag("race.predator");
         k.tusker = def.flag("race.manhunterOnDamage");
+        readBody(def, k);
         k.roarSteps = std::max(0, static_cast<int>(def.number("race.roarSteps", 0.0)));
         k.pounces = def.has("pounce");
         k.nuzzleHours = std::max(0.0, def.number("race.nuzzleMtbHours", 0.0));
@@ -612,11 +624,18 @@ float AnimalSystem::placeGroup(int kindIndex, CellPos centre, Rng& rng, bool adu
         for (int tries = 0; tries < 12; ++tries) {
             CellPos c = centre;
             if (i > 0) {
-                const int spread = static_cast<int>(rules_.groupSpread);
+                const int spread = static_cast<int>(std::max(rules_.groupSpread, herdReach(kind, n - 1) - kind.ahead));
                 c.x += static_cast<int>(rng.below(static_cast<uint32_t>(2 * spread + 1))) - spread;
                 c.y += static_cast<int>(rng.below(static_cast<uint32_t>(2 * spread + 1))) - spread;
             }
             if (!map_.walkable(c) || std::find(used.begin(), used.end(), c) != used.end()) {
+                continue;
+            }
+            // Big ones are put down with room to turn round, as long as there is any.
+            const float apart = kind.ahead + kind.side;
+            if (kind.ahead > 0.0f && tries < 9 && std::any_of(used.begin(), used.end(), [&](const CellPos& u) {
+                    return static_cast<float>((u.x - c.x) * (u.x - c.x) + (u.y - c.y) * (u.y - c.y)) < apart * apart;
+                })) {
                 continue;
             }
             const Entity e = things_.spawn(kind.def, c);
@@ -919,7 +938,13 @@ bool AnimalSystem::walkTo(Entity e, Animal& a, const Kind& kind, float x, float 
     }
     const float cx = static_cast<float>(cell.x) + 0.5f;
     const float cy = static_cast<float>(cell.y) + 0.5f;
-    if (!straightWalkIsClear(map_, pos.x, pos.y, cx, cy, kPawnRadius, pos.level) ||
+    // Standing where another of the big ones stands is no place to go (but a way out of the map or to food is taken).
+    if (mode == AnimalMode::Wander && !roomAt(e, kind, cx, cy)) {
+        return false;
+    }
+    // Idly it takes a way broad enough for its flanks, and only now and then squeezes through (thick woods).
+    const bool narrow = mode != AnimalMode::Wander || (static_cast<int64_t>(entt::to_integral(e)) + time_.seconds) % 3 == 0;
+    if (!wayFits(e, pos.x, pos.y, cx, cy, pos.level, narrow) ||
         animalLineCrossesDoor(map_, pos.x, pos.y, cx, cy, pos.level)) {
         return false;
     }
@@ -1107,16 +1132,16 @@ void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng, bool 
                                         la.mode == AnimalMode::GoToWater);
             const float ax = leaderWalking ? static_cast<float>(la.goal.x) + 0.5f : lp.x;
             const float ay = leaderWalking ? static_cast<float>(la.goal.y) + 0.5f : lp.y;
-            if (animalDist2(pos.x, pos.y, ax, ay) > rules_.herdRadius * rules_.herdRadius ||
-                animalDist2(pos.x, pos.y, lp.x, lp.y) > rules_.herdPull * rules_.herdPull) {
-                // Its own place in the herd (the young in the middle), else anywhere near.
-                float placeX = 0.0f;
-                float placeY = 0.0f;
-                herdPlace(e, kind, a, placeX, placeY);
+            // Its own place in the herd (the young in the middle), else anywhere near.
+            float placeX = 0.0f;
+            float placeY = 0.0f;
+            const float reach = herdReach(kind, herdPlace(e, kind, a, placeX, placeY));
+            const float pull = rules_.herdPull * std::max(1.0f, reach / rules_.herdRadius);
+            if (animalDist2(pos.x, pos.y, ax, ay) > reach * reach || animalDist2(pos.x, pos.y, lp.x, lp.y) > pull * pull) {
                 followed = walkTo(e, a, kind, ax + placeX, ay + placeY, AnimalMode::Wander);
                 for (int tries = 0; tries < kAnimalTries && !followed; ++tries) {
-                    const float tx = ax + rng.range(-rules_.herdRadius, rules_.herdRadius) * 0.8f;
-                    const float ty = ay + rng.range(-rules_.herdRadius, rules_.herdRadius) * 0.8f;
+                    const float tx = ax + rng.range(-reach, reach) * 0.8f;
+                    const float ty = ay + rng.range(-reach, reach) * 0.8f;
                     followed = walkTo(e, a, kind, tx, ty, AnimalMode::Wander);
                 }
                 if (followed) {
@@ -1329,7 +1354,9 @@ void AnimalSystem::think(Entity e) {
     }
     if (a.mode == AnimalMode::Wander || a.mode == AnimalMode::GoToFood || a.mode == AnimalMode::Leave ||
         a.mode == AnimalMode::GoToItem || a.mode == AnimalMode::GoToWater) {
-        if (!mover.arrived() && !mover.gaveUp) {
+        // A large one whose place is taken doesn't push for it: strolling, it is as well off where it stands.
+        const bool contentHere = a.mode == AnimalMode::Wander && mover.stuckSteps > kAnimalContentSteps && body(e).side > kPawnRadius;
+        if (!mover.arrived() && !mover.gaveUp && !contentHere) {
             a.nextThink = now + kAnimalWalkCheck;
             return;
         }

@@ -183,6 +183,11 @@ void defsHashText(StateHasher& h, const std::string& text) { h.add(text.data(), 
 
 DefDatabase::DefDatabase() : lookup_(new Lookup()), contentHash_(defsEmptyHash()) {}
 DefDatabase::~DefDatabase() = default;
+
+const Def& DefDatabase::missing() {
+    static const Def none;
+    return none;
+}
 DefDatabase::DefDatabase(DefDatabase&&) noexcept = default;
 DefDatabase& DefDatabase::operator=(DefDatabase&&) noexcept = default;
 

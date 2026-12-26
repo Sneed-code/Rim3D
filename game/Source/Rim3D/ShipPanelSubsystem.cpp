@@ -7,6 +7,7 @@
 
 #include "ColonyHudStyle.h"
 
+#include "FrameCost.h"
 #include "KeyBindings.h"
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
@@ -368,6 +369,7 @@ bool UShipPanelSubsystem::Launch()
 
 void UShipPanelSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("ship panel");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim())

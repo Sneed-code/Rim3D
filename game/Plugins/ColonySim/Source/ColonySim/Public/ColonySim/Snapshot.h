@@ -10,6 +10,7 @@
 #include "ColonySim/CorpseStage.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
+#include "ColonySim/Doors.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Wires.h"
 #include "ColonySim/Grid.h"
@@ -272,6 +273,10 @@ struct ThingView {
     Rot4 moveRot = Rot4::North;
     // Doors: 0 closed to 1 open (it opens over about 0.75 real seconds while a pawn waits).
     float doorOpen = 0.0f;
+    // A wide door made of several doors side by side (Doors.h): its first door and how many there are; they all move as one.
+    Entity doorFirst = kNoEntity;
+    uint16_t doorCount = 1;
+    DoorOrder doorOrder = DoorOrder::Auto;  // what the player told it (ThingMark::DoorStayOpen...)
     WindowState window = WindowState::None;  // walls: a window with glass, or with the glass broken
     // Work buildings with bills (docs/design/bills.md): `billCount` bills from Snapshot::bills[firstBill].
     uint32_t firstBill = 0;
@@ -463,6 +468,7 @@ struct ThingView {
     // `animalMode` is the AnimalMode number (Flee to Seized are fights; GoToWater, Drink, Rest, Alert, Stalk after them).
     int animalTemper = 0;
     int animalMode = 0;
+    float turnPerStep = 0.0f;  // radians: a heavy animal turns no faster, and `facing` is the way its body points (docs/design/big-animals.md); 0 for the rest
     AnimalLook animalLook;  // its own size, build and colours (docs/design/animal-ways.md "Looks"); plain for other things
     // Animals and husbandry (docs/design/husbandry.md): marked to be tamed (wild) or slaughtered (tame), the animal zone it
     // stays in (0 none), and the tricks it has learned and that are wanted, a bit per Trainable (Obedience 1, Release 2,

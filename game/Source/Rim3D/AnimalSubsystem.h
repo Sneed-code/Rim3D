@@ -206,6 +206,8 @@ private:
 	TMap<FName, float> LengthsCm;
 	/** Per model from the art table's `imports`: yaw, walkCm, gallopCm. */
 	TMap<FName, FVector3f> ImportLooks;
+	/** `heavyWalk.walkCm` by model: the speed of the walk the HeavyWalk commandlet makes for it. */
+	TMap<FName, float> HeavyWalkCm;
 	/** Imports whose size is measured on the posed skeleton (`"fit": "pose"`). */
 	TSet<FName> FitFromPose;
 	/** Imports with `"recentre": true`. */

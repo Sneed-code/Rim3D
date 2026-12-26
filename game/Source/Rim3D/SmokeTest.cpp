@@ -44,6 +44,7 @@
 #include "SimSubsystem.h"
 #include "SteadyClockPlan.h"
 #include "TerrainDraw.h"
+#include "TerrainSubsystem.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Map.h"
@@ -77,7 +78,7 @@ namespace
 	{
 		// Played by a person, or a measure of the frame rate itself. And parkour: a slow frame left the climber stuck on the
 		// wall top (12-22), a real bug that this clock would have hidden; its checks already allow for a frame's length.
-		static const TCHAR* const Real[] = {TEXT("creator"), TEXT("showcase"), TEXT("compare"), TEXT("battle"), TEXT("perf"), TEXT("crowd"), TEXT("bigbase"), TEXT("parkour")};
+		static const TCHAR* const Real[] = {TEXT("creator"), TEXT("showcase"), TEXT("compare"), TEXT("battle"), TEXT("perf"), TEXT("crowd"), TEXT("bigbase"), TEXT("colonyview"), TEXT("parkour")};
 		// Judge the drawn body from frame to frame, or how things fall: the fine step.
 		static const TCHAR* const Fine[] = {TEXT("jump"), TEXT("motion"), TEXT("moves"), TEXT("idle"), TEXT("melee"),
 			TEXT("finishers"), TEXT("fights"), TEXT("carry"), TEXT("hurt"), TEXT("feel"), TEXT("gore"), TEXT("mechs"), TEXT("aircraft"),
@@ -284,6 +285,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildBigBasePhases();
 	}
+	else if (TestName == TEXT("colonyview"))
+	{
+		BuildColonyViewPhases();
+	}
 	else if (TestName == TEXT("breakage"))
 	{
 		BuildBreakagePhases();
@@ -451,6 +456,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("outland"))
 	{
 		BuildOutlandPhases();
+	}
+	else if (TestName == TEXT("gunflash"))
+	{
+		BuildGunFlashPhases();
 	}
 	else if (TestName == TEXT("perf"))
 	{
@@ -1734,6 +1743,14 @@ void USmokeTestSubsystem::FinishPhase()
 	if (Phases[PhaseIndex].Verify)
 	{
 		Phases[PhaseIndex].Verify();
+	}
+	// Whatever a test is about: no plant or rock may stand there without its picture (white trees, sneed 2026-12-25).
+	if (const UTerrainSubsystem* Ground = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr)
+	{
+		for (const FString& Plain : Ground->GetStats().PlainPlants)
+		{
+			Fail(TEXT("plant drawn plain, without its picture: ") + Plain);
+		}
 	}
 	TArray<float> Frame, Game, Render, Gpu;
 	for (const FFrameSample& S : Samples)

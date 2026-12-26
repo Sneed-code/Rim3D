@@ -144,6 +144,9 @@ void BodyLife::hear(const Event& event, const Snapshot& snap) {
             bang(event.x, event.y, event.z, rules_.blastReachM + rules_.blastReachPerM * 2.0f, 1.0f);
             break;
         case EventType::BuildingWrecked: {
+            if (event.action == PawnAction::Deconstruct) {
+                break;  // taken down by a builder: nobody ducks
+            }
             const ThingView* view = snap.find(event.thing);
             bang(static_cast<float>(event.cell.x) + 0.5f, static_cast<float>(event.cell.y) + 0.5f, view != nullptr ? view->z + 1.0f : event.z, rules_.crashReachM, 0.6f);
             break;

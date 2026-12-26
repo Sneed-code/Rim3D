@@ -368,6 +368,7 @@ void UWallKitSubsystem::Clear()
 	ChunkWalls.Reset();
 	DirtyChunks.Reset();
 	Hidden.Reset();
+	Cut.Reset();
 	BuiltSignature = 0;
 	if (Holder)
 	{
@@ -421,6 +422,24 @@ void UWallKitSubsystem::Tick(float DeltaTime)
 		BuiltSignature = Buildings->GetKitWallsSignature();
 		Relay();
 	}
+	if (Buildings->GetCutSerial() != CutSerial)
+	{
+		CutSerial = Buildings->GetCutSerial();
+		TSet<uint32> Now;
+		for (const TPair<uint32, FLaid>& Pair : Laid)
+		{
+			const FLaid& Wall = Pair.Value;
+			if (Buildings->IsCut(static_cast<colony::Entity>(Pair.Key), static_cast<float>(Wall.X) + 0.5f, static_cast<float>(Wall.Y) + 0.5f, Wall.Level))
+			{
+				Now.Add(Pair.Key);
+			}
+			if (Now.Contains(Pair.Key) != Cut.Contains(Pair.Key))
+			{
+				DirtyChunks.Add(Wall.Chunk);
+			}
+		}
+		Cut = MoveTemp(Now);
+	}
 	if (!DirtyChunks.IsEmpty())
 	{
 		for (const int32 C : DirtyChunks)
@@ -464,13 +483,16 @@ void UWallKitSubsystem::Tick(float DeltaTime)
 	}
 	// Levels cut away above the one looked at hide their walls too.
 	const int32 Top = ULevelsSubsystem::TopShownLevel(World);
-	if (Top != ShownTop)
+	const int32 Low = ULevelsSubsystem::LowWallsLevel(World);
+	if (Top != ShownTop || Low != ShownLow)
 	{
 		ShownTop = Top;
+		ShownLow = Low;
 		for (TPair<int32, FChunkDraw>& Pair : Chunks)
 		{
 			const int32 Level = Pair.Key / 1000000;
-			const bool bShow = Top < 0 || Level <= Top;
+			// The walls of the storey looked at may be drawn low instead (URoomViewSubsystem).
+			const bool bShow = (Top < 0 || Level <= Top) && Level != Low;
 			for (TPair<UStaticMesh*, FPieces>& Comp : Pair.Value.Pieces)
 			{
 				if (Comp.Value.Component)
@@ -659,7 +681,7 @@ void UWallKitSubsystem::RebuildChunk(int32 ChunkKey)
 	for (const uint32 Id : ChunkWalls.FindChecked(ChunkKey))
 	{
 		const FLaid* Wall = Laid.Find(Id);
-		if (!Wall || !Kits.IsValidIndex(Wall->Kit))
+		if (!Wall || !Kits.IsValidIndex(Wall->Kit) || Cut.Contains(Id))
 		{
 			continue;
 		}

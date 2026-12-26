@@ -98,6 +98,9 @@ public:
     // A cell whose fertility is not the ground's: a plant pot or hydroponics basin gives its own. The function
     // takes the cell's index and returns the fertility, or a negative number for none. Not saved.
     void setFertilityOverride(std::function<float(size_t)> override) { fertilityOverride_ = std::move(override); }
+    // Whether a floor is laid on a cell: nothing grows up through one indoors (a plant standing there from before goes with
+    // the hour; ruins under the open sky keep their weeds, and a basin on a floor is a building).
+    void setFloored(std::function<bool(size_t)> floored) { floored_ = std::move(floored); }
 
     // Hit points (docs/design/structure-damage.md): a plant has its def's `stats.maxHitPoints` (RimWorld's: 85 for grass,
     // 200 for a tree) and loses them to melee blows, shots and blasts. 0 for an empty cell.
@@ -183,6 +186,7 @@ private:
     std::function<double(size_t)> modifier_;
     std::function<bool(size_t)> anytime_;
     std::function<float(size_t)> fertilityOverride_;
+    std::function<bool(size_t)> floored_;
 };
 
 }  // namespace colony

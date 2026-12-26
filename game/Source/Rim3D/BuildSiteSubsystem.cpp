@@ -8,6 +8,7 @@
 #include "HAL/IConsoleManager.h"
 
 #include "BuildingSubsystem.h"
+#include "FrameCost.h"
 #include "LevelsSubsystem.h"
 #include "SimSubsystem.h"
 
@@ -100,6 +101,7 @@ bool UBuildSiteSubsystem::LoadPieces()
 
 void UBuildSiteSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("build site");
 	Super::Tick(DeltaTime);
 	UWorld* World = GetWorld();
 	const USimSubsystem* Sim = World ? World->GetSubsystem<USimSubsystem>() : nullptr;

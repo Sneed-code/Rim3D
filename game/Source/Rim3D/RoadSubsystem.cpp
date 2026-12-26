@@ -14,6 +14,7 @@
 #include <imgui_internal.h>
 
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "OrdersSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
@@ -1202,7 +1203,9 @@ void URoadSubsystem::DrawToolContents(float Scale)
 				{
 					ImGui::TextUnformatted(Info->footpath ? "Path:" : "Pavements:");
 					ImGui::PushID("RoadPavement");
-					const FString Default = UTF8_TO_TCHAR(Core.defs().get(Info->footpath ? Roads.defaultSurface(Info->def) : Roads.defaultPavement(Info->def)).defName().c_str());
+					// A track has no pavement unless one is picked: its default is none, not a def to look up (the crash of 2026-12-25).
+					const colony::DefId DefaultPavement = Info->footpath ? Roads.defaultSurface(Info->def) : Roads.defaultPavement(Info->def);
+					const FString Default = DefaultPavement.valid() ? FString(UTF8_TO_TCHAR(Core.defs().get(DefaultPavement).defName().c_str())) : FString();
 					for (const colony::RoadSurfaceInfo& S : Roads.surfaces())
 					{
 						if (!S.pavement)
@@ -1221,7 +1224,7 @@ void URoadSubsystem::DrawToolContents(float Scale)
 					if (!Info->footpath)
 					{
 						ImGui::SameLine();
-						if (ColonyHud::Button(TEXT("None"), bNoPavement, ImVec2(0.0f, 0.0f)))
+						if (ColonyHud::Button(TEXT("None"), bNoPavement || (Pavement.IsEmpty() && Default.IsEmpty()), ImVec2(0.0f, 0.0f)))
 						{
 							bNoPavement = true;
 						}
@@ -1236,10 +1239,12 @@ void URoadSubsystem::DrawToolContents(float Scale)
 		}
 		(void)Scale;
 	}
+	++ToolFrames;
 }
 
 void URoadSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("road");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || !GetWorld())

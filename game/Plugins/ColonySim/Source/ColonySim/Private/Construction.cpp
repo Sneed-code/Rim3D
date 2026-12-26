@@ -1431,6 +1431,7 @@ Entity Construction::complete(Entity frame) {
             }
         } else {
             map_.levelGround(rect);
+            plants_.remove(site.origin);  // nothing grows up through a floor (sneed 2026-12-25)
         }
         return kNoEntity;
     }

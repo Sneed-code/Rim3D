@@ -155,5 +155,9 @@ private:
 	uint64 BuiltSignature = 0;
 	bool bLoaded = false;
 	int32 ShownTop = -1;
+	int32 ShownLow = -1;
+	/** Walls off to look inside (UBuildingSubsystem::IsCut), by entt id. */
+	TSet<uint32> Cut;
+	uint32 CutSerial = 0;
 	FWallKitStats Stats;
 };

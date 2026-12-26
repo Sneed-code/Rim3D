@@ -1,4 +1,5 @@
 #include "OrdersSubsystem.h"
+#include "FrameCost.h"
 #include "RoadSubsystem.h"
 #include "BuildIntoBar.h"
 
@@ -190,7 +191,7 @@ namespace
 	 *  line twice and flickered between the colours (sneed 2026-12-08). */
 	constexpr float OrdFootprintInsetCm = 5.0f;  // each planned footprint's outline, inside its cells' edges
 
-	void OrdDrawRect(UWorld* World, const USimSubsystem& Bridge, const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm = 0.0f)
+	void OrdDrawRect(UWorld* World, const USimSubsystem& Bridge, const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm = 0.0f, ULineBatchComponent* Into = nullptr)
 	{
 		const FVector Mid = Bridge.SimToWorld(static_cast<float>(Rect.minX) + static_cast<float>(Rect.sizeX) * 0.5f,
 			static_cast<float>(Rect.minY) + static_cast<float>(Rect.sizeY) * 0.5f, Rect.level);
@@ -220,6 +221,11 @@ namespace
 			{
 				AIn.X = A.X + (X0 == Rect.minX ? FMath::Sign(Mid.X - A.X) * InsetCm : 0.0);
 				BIn.X = B.X + (X1 == Rect.minX + Rect.sizeX ? FMath::Sign(Mid.X - B.X) * InsetCm : 0.0);
+			}
+			if (Into)
+			{
+				Into->DrawLine(AIn, BIn, FLinearColor(Color), SDPG_Foreground, Thickness, 0.0f);  // stays until it is flushed
+				return;
 			}
 			DrawDebugLine(World, AIn, BIn, Color, false, -1.0f, SDPG_Foreground, Thickness);
 		};
@@ -380,6 +386,17 @@ namespace
 	{
 		const FTCHARToUTF8 Utf8(*Text);
 		ImGui::TextUnformatted(Utf8.Get(), Utf8.Get() + Utf8.Length());
+	}
+	/** The painted icon of a road tile: "road_track", "road_avenue"... for a kind, else the tool's. */
+	FString OrdRoadIcon(ERoadToolMode Mode, const FString& Kind)
+	{
+		switch (Mode)
+		{
+			case ERoadToolMode::Crossing: return TEXT("road_crossing");
+			case ERoadToolMode::Repair: return TEXT("road_repair");
+			case ERoadToolMode::Remove: return TEXT("road_remove");
+			default: return TEXT("road_") + Kind.ToLower();
+		}
 	}
 	/** A road tile is lit when the road tool in hand does what it does (and draws its kind). */
 	bool OrdRoadTileActive(UWorld* World, ERoadToolMode Mode, const FString& Kind)
@@ -620,6 +637,23 @@ void UOrdersSubsystem::ReadBuildOptions()
 			BuildOptions.Add(Option);
 		}
 	}
+	// The pieces of pre-made buildings (star port, robotics, workshop and any kit to come) are only in Blueprints (sneed
+	// 2026-12-25): no category and never listed, but "Build copy" of one that stands can hold it.
+	for (const colony::BuildMenuEntry& Entry : Planner.blueprintPieces())
+	{
+		FBuildOption Option;
+		Option.Def = Sim.defs().idOf(Entry.floor ? "Terrain" : "Things", Entry.defName);
+		Option.DefName = UTF8_TO_TCHAR(Entry.defName.c_str());
+		Option.Label = OrdCapital(Entry.label);
+		Option.bFloor = Entry.floor;
+		Option.bTool = Entry.tool;
+		Option.Locked = UTF8_TO_TCHAR(Entry.locked.c_str());
+		Option.Drag = Entry.drag;
+		Option.SizeX = FMath::Max(1, Entry.sizeX);
+		Option.SizeY = FMath::Max(1, Entry.sizeY);
+		Option.bBlueprintOnly = true;
+		BuildOptions.Add(Option);
+	}
 	int32 Done = 0;
 	for (const colony::ResearchView& Project : Bridge->GetCurrentSnapshot().research)
 	{
@@ -826,7 +860,7 @@ void UOrdersSubsystem::SetTool(EOrderTool NewTool)
 	{
 		for (const FBuildOption& Option : BuildOptions)
 		{
-			if (Option.Locked.IsEmpty())
+			if (Option.Locked.IsEmpty() && !Option.bBlueprintOnly)
 			{
 				BuildDef = Option.Def;
 				BuildShape = Option.Drag;
@@ -1161,7 +1195,7 @@ bool UOrdersSubsystem::CycleBuilding(int32 Direction)
 	for (int32 Tries = 0; Tries < Count; ++Tries)
 	{
 		Index = Index < 0 ? (Direction >= 0 ? 0 : Count - 1) : (Index + (Direction >= 0 ? 1 : -1) + Count) % Count;
-		if (BuildOptions[Index].Locked.IsEmpty())
+		if (BuildOptions[Index].Locked.IsEmpty() && !BuildOptions[Index].bBlueprintOnly)
 		{
 			return SelectBuilding(BuildOptions[Index].DefName);
 		}
@@ -1580,7 +1614,9 @@ bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const co
 		{
 			What = TEXT("here");
 		}
-		Line.Label = FString::Printf(TEXT("Prioritize %s %s"), OrdersTaskVerb(Line.Task), *What);
+		// Clothes or armour lying there: put it on now, and keep it on whatever the outfit says (sneed 2026-12-11).
+		Line.Label = colony::JobSystem::isWearTask(Option.task) ? FString::Printf(TEXT("Wear %s"), *What)
+			: FString::Printf(TEXT("Prioritize %s %s"), OrdersTaskVerb(Line.Task), *What);
 		DraftMenu.Add(Line);
 	}
 	if (DraftMenu.IsEmpty())
@@ -2131,6 +2167,27 @@ int32 UOrdersSubsystem::ToggleRepair(const USimSubsystem& Bridge, const TArray<c
 	return CommandsSent - SentBefore;
 }
 
+void UOrdersSubsystem::OrderDoors(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things, colony::ThingMark Mark)
+{
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	TSet<uint32> Told;  // once for each wide door: the sim tells the whole row
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (!View || View->doorFirst == colony::kNoEntity || View->unowned || View->stage != colony::ConstructionStage::Built)
+		{
+			continue;
+		}
+		bool bAlready = false;
+		Told.Add(static_cast<uint32>(entt::to_integral(View->doorFirst)), &bAlready);
+		if (!bAlready)
+		{
+			Submit(colony::ThingMarkCommand{View->id, Mark, true});
+		}
+	}
+	FlushIfPaused();
+}
+
 int32 UOrdersSubsystem::ToggleUpright(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
 {
 	// U: every selected knocked-over building marked to be stood up, or the marks off when all have them.
@@ -2194,6 +2251,9 @@ namespace
 		int32 RepairOn = 0;
 		int32 Toppled = 0;     // knocked over (solids.md)
 		int32 UprightOn = 0;   // ...and marked to be stood up
+		int32 Doors = 0;       // the colony's doors (doors.md), and how many are told to stay open or shut
+		int32 DoorsOpen = 0;
+		int32 DoorsShut = 0;
 		bool bMovable = false;
 		bool bColonist = false;
 	};
@@ -2257,6 +2317,12 @@ namespace
 				Out.Marked += View->markedForDeconstruct ? 1 : 0;
 				Out.Toppled += View->toppled ? 1 : 0;
 				Out.UprightOn += View->toppled && View->uprightMarked ? 1 : 0;
+				if (View->doorFirst != colony::kNoEntity && !View->unowned)
+				{
+					++Out.Doors;
+					Out.DoorsOpen += View->doorOrder == colony::DoorOrder::StayOpen ? 1 : 0;
+					Out.DoorsShut += View->doorOrder == colony::DoorOrder::StayShut ? 1 : 0;
+				}
 				if (View->maxHitPoints > 0 && !View->unowned)  // wreckage, ruins and the like aren't the colony's to mend
 				{
 					++Out.Repairable;
@@ -2425,6 +2491,42 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 			ToggleUpright(Bridge, Things);
 		}
 	}
+	if (Counts.Doors > 0)
+	{
+		// A door, all of a wide one together (docs/design/doors.md): kept open, kept shut, or by itself again.
+		const bool bAllOpen = Counts.DoorsOpen == Counts.Doors;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "seldooropen";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_allow"), Size);
+		Gizmo.Label = TEXT("Stay open");
+		if (bAllOpen)
+		{
+			Gizmo.Badge = BuildIntoBar::EBadge::Tick;
+		}
+		const bool bOpenClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllOpen ? FString(TEXT("Told to stay open. Click to let it open and shut by itself again"))
+			: FString(TEXT("Stay open: opens now and stays open. Left alone, it opens for whoever comes and shuts once they are through")));
+		if (bOpenClicked)
+		{
+			OrderDoors(Bridge, Things, bAllOpen ? colony::ThingMark::DoorAuto : colony::ThingMark::DoorStayOpen);
+		}
+		const bool bAllShut = Counts.DoorsShut == Counts.Doors;
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "seldoorshut";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_forbid"), Size);
+		Gizmo.Label = TEXT("Stay shut");
+		if (bAllShut)
+		{
+			Gizmo.Badge = BuildIntoBar::EBadge::Tick;
+		}
+		const bool bShutClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(bAllShut ? FString(TEXT("Told to stay shut. Click to let it open and shut by itself again"))
+			: FString(TEXT("Stay shut: shuts as soon as nobody and nothing is in it, and nobody gets through until you say so")));
+		if (bShutClicked)
+		{
+			OrderDoors(Bridge, Things, bAllShut ? colony::ThingMark::DoorAuto : colony::ThingMark::DoorStayShut);
+		}
+	}
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
 	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
 	{
@@ -2551,6 +2653,23 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		}
 		ColonyHud::Tip(bAllMarked ? FString(TEXT("A builder will stand it up where it was. U again leaves it lying"))
 			: FString(TEXT("Knocked over: it doesn't work lying down. A builder stands it up where it was")));
+	}
+	if (Counts.Doors > 0)
+	{
+		const bool bAllOpen = Counts.DoorsOpen == Counts.Doors;
+		const bool bAllShut = Counts.DoorsShut == Counts.Doors;
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Stay open##SelDoorOpen"), bAllOpen, Size))
+		{
+			OrderDoors(Bridge, Things, bAllOpen ? colony::ThingMark::DoorAuto : colony::ThingMark::DoorStayOpen);
+		}
+		ColonyHud::Tip(TEXT("Opens now and stays open; again lets it open and shut by itself"));
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Stay shut##SelDoorShut"), bAllShut, Size))
+		{
+			OrderDoors(Bridge, Things, bAllShut ? colony::ThingMark::DoorAuto : colony::ThingMark::DoorStayShut);
+		}
+		ColonyHud::Tip(TEXT("Shuts once nobody is in it and lets nobody through; again lets it open and shut by itself"));
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
@@ -3647,6 +3766,14 @@ void UOrdersSubsystem::DrawCellRect(const colony::CellRect& Rect, const FColor& 
 	}
 }
 
+void UOrdersSubsystem::AddCellRect(ULineBatchComponent& Into, const colony::CellRect& Rect, const FColor& Color, float Thickness, float InsetCm) const
+{
+	if (const USimSubsystem* Bridge = GetBridge(); Bridge && Bridge->GetSim())
+	{
+		OrdDrawRect(GetWorld(), *Bridge, Rect, Color, Thickness, InsetCm, &Into);
+	}
+}
+
 void UOrdersSubsystem::DrawWorkSpot(const colony::CellPos& Spot, const colony::CellRect& Bench, const FColor& Color) const
 {
 	const USimSubsystem* Bridge = GetBridge();
@@ -3894,6 +4021,7 @@ void UOrdersSubsystem::DrawWallCounts(const USimSubsystem& Bridge) const
 
 void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 {
+	RIM_FRAME_PART("order marks");
 	// sneed 2026-11-24: no tall marker posts. A flat ring on each marked cell (green chop, yellow harvest, orange mine,
 	// red deconstruct and floors to take up), drawn over everything so it shows under a tree's crown, and only while that
 	// order's tool is in hand (Cancel shows them all), or on the cell or building selected. The orders stay either way.
@@ -4013,6 +4141,7 @@ void UOrdersSubsystem::DrawDraftMarkers(const USimSubsystem& Bridge) const
 
 void UOrdersSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("orders");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim())
@@ -4338,6 +4467,23 @@ void UOrdersSubsystem::UpdateTileIcons()
 		IconCapture->ShowFlags.SetMotionBlur(false);
 		IconCapture->ShowFlags.SetEyeAdaptation(false);
 		IconCapture->ShowOnlyComponents.Add(IconMesh);
+		UStaticMesh* Sheet = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+		UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		if (Sheet && Paint)
+		{
+			IconBack = NewObject<UStaticMeshComponent>(IconStage);
+			IconBack->SetupAttachment(Root);
+			IconBack->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			IconBack->SetCastShadow(false);
+			IconBack->SetStaticMesh(Sheet);
+			UMaterialInstanceDynamic* Colour = UMaterialInstanceDynamic::Create(Paint, IconBack);
+			const ImVec4 Tile = ColonyHud::ButtonBg();
+			// Seen unlit, so its colour comes out as painted; a shade lighter than the tile, for dark steel to show on it.
+			Colour->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(FLinearColor(Tile.x * 1.6f, Tile.y * 1.6f, Tile.z * 1.6f).ToFColor(false)));
+			IconBack->SetMaterial(0, Colour);
+			IconBack->RegisterComponent();
+			IconCapture->ShowOnlyComponents.Add(IconBack);
+		}
 	}
 	IconCapture->ShowFlags.SetLighting(GOrdersTileIconsLit.GetValueOnGameThread() != 0);
 	IconMesh->SetStaticMesh(Mesh);
@@ -4349,6 +4495,13 @@ void UOrdersSubsystem::UpdateTileIcons()
 	const FVector Look = FVector(1.0, 0.8, -0.85).GetSafeNormal();
 	const FVector Eye = Bounds.Origin - Look * Distance;
 	IconCapture->SetWorldLocationAndRotation(Eye, Look.Rotation());
+	if (IconBack)
+	{
+		// Behind the building, square to the view and wider than it sees there (the engine's plane is 1 m).
+		const float Behind = Distance + Radius * 1.2f;
+		IconBack->SetWorldLocationAndRotation(Eye + Look * Behind, FRotationMatrix::MakeFromZ(-Look).Rotator());
+		IconBack->SetWorldScale3D(FVector(Behind * 0.012f, Behind * 0.012f, 1.0f));
+	}
 
 	TObjectPtr<UTextureRenderTarget2D>& Target = TileIcons.FindOrAdd(Key);
 	if (!Target)
@@ -4397,7 +4550,12 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 	// sneed 2026-11-24: the menu sits right on the bar from the screen's left edge, the tiles hard against the categories, both
 	// the same height, no world showing between them (HudLayout).
 	const float Bottom = HudLayout::TabBottom(Viewport, Scale);
-	const float SnugHeight = FMath::Max(BuildNavHeight, BuildTilesHeight);
+	// sneed 2026-12-25 ("the button height is 6"): the search box and six rows of two category buttons, whatever is open and
+	// however many categories or tiles there are; anything longer scrolls inside.
+	constexpr int32 NavRows = 6;
+	const float PanelHeight = FMath::CeilToFloat(2.0f * ImGui::GetStyle().WindowPadding.y + (NavRows + 1) * ImGui::GetFrameHeight() + NavRows * ImGui::GetStyle().ItemSpacing.y) + 1.0f;  // whole pixels, so the buttons never need a scrollbar
+	BuildPanelHeight = PanelHeight;
+	const ImGuiWindowFlags PanelFlags = ColonyHud::BoxFlags() & ~ImGuiWindowFlags_NoScrollbar;
 
 	// Research finished since the menu was read: locked entries open up.
 	int32 Done = 0;
@@ -4439,33 +4597,21 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			2.0f * NavStyle.WindowPadding.x);  // each button: its icon, then the name
 	}
 	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x, Bottom), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
-	ImGui::SetNextWindowSizeConstraints(ImVec2(NavWidth, SnugHeight), ImVec2(NavWidth, FLT_MAX));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(NavWidth, PanelHeight), ImVec2(NavWidth, PanelHeight));
 	ColonyHud::HeldBoxes().Add(ImHashStr("##BuildNav"));
-	if (ImGui::Begin("##BuildNav", nullptr, ColonyHud::BoxFlags()))
+	if (ImGui::Begin("##BuildNav", nullptr, PanelFlags))
 	{
 		ImGui::SetNextItemWidth(-1.0f);
 		ImGui::InputTextWithHint("##BuildSearch", "Search", BuildSearch, sizeof(BuildSearch));
 		TArray<FString> Categories = {TEXT("Orders"), TEXT("Zone")};
 		Categories.Append(BuildCategories);
-		Categories.Add(TEXT("Roads"));
 		// Only the categories there are (an odd count leaves the last cell of the grid empty, not drawn).
-		const int32 Slots = Categories.Num();
 		const float CellWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-		for (int32 Index = 0; Index < Slots; ++Index)
+		for (int32 Index = 0; Index < Categories.Num(); ++Index)
 		{
 			if (Index % 2 == 1)
 			{
 				ImGui::SameLine();
-			}
-			if (Index >= Categories.Num())
-			{
-				// Spare slots for categories still to come.
-				ImGui::BeginDisabled();
-				ImGui::PushID(Index);
-				ImGui::Button("##spare", ImVec2(CellWidth, 0.0f));
-				ImGui::PopID();
-				ImGui::EndDisabled();
-				continue;
 			}
 			const FString& Name = Categories[Index];
 			if (HudIcons::Button(HudIcons::Get(OrdCategoryIcon(Name), ImGui::GetFrameHeight()), Name, OpenCategory == Name && BuildSearch[0] == 0, ImVec2(CellWidth, 0.0f)))
@@ -4475,7 +4621,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			}
 			Record(Name);
 		}
-		BuildNavHeight = ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y + ImGui::GetStyle().WindowPadding.y;  // its own content
+		BuildNavHeight = ImGui::GetWindowSize().y;
 		Grow();
 	}
 	ImGui::End();
@@ -4512,15 +4658,39 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		Tile.Tip = Option.Locked.IsEmpty() ? FString(UTF8_TO_TCHAR(About.c_str())) : FString::Printf(TEXT("Needs research: %s"), *Option.Locked);
 		Tiles.Add(Tile);
 	};
+	// City roads and pavements (docs/design/roads.md), part of Structure (sneed 2026-12-25): one tile per road kind, then the
+	// road tools; with a word, only those it finds ("road" finds them all).
+	const auto AddRoads = [&Tiles, &AddTool, &Sim](const FString& Word)
+	{
+		const bool bAll = Word.IsEmpty() || FString(TEXT("roads")).Contains(Word);
+		const auto AddRoad = [&](const FString& Label, ERoadToolMode Mode, const FString& RoadKind, const FString& Tip)
+		{
+			if (bAll || Label.Contains(Word))
+			{
+				AddTool(*Label, EOrderTool::Road, *Tip);
+				Tiles.Last().RoadMode = Mode;
+				Tiles.Last().RoadKind = RoadKind;
+			}
+		};
+		for (const colony::RoadKindInfo& RoadKind : Sim.roads().kinds())
+		{
+			const colony::Def& KindDef = Sim.defs().get(RoadKind.def);
+			AddRoad(OrdCapital(KindDef.label()), ERoadToolMode::Draw, UTF8_TO_TCHAR(KindDef.defName().c_str()), UTF8_TO_TCHAR(KindDef.text("description").c_str()));
+		}
+		AddRoad(TEXT("Zebra crossing"), ERoadToolMode::Crossing, FString(), TEXT("Click on a road: a zebra crossing there, the kerbs dropped"));
+		AddRoad(TEXT("Repair road"), ERoadToolMode::Repair, FString(), TEXT("Click on a road: its craters and cracked patches are dug up and laid again"));
+		AddRoad(TEXT("Remove road"), ERoadToolMode::Remove, FString(), TEXT("Click on a road: it is taken away and its floors taken up"));
+	};
 	if (!Search.IsEmpty())
 	{
 		for (const FBuildOption& Option : BuildOptions)
 		{
-			if (Option.Label.Contains(Search))
+			if (!Option.bBlueprintOnly && Option.Label.Contains(Search))
 			{
 				AddOption(Option);
 			}
 		}
+		AddRoads(Search);
 	}
 	else if (OpenCategory == TEXT("Orders"))
 	{
@@ -4547,23 +4717,6 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		AddTool(TEXT("Remove roof area"), EOrderTool::ClearRoofArea, TEXT("Drag over roof area cells to take the marks off (built roofs stay)"));
 		AddTool(TEXT("No roof area"), EOrderTool::NoRoofArea, TEXT("Drag a no-roof area: builders take built roofs off and closed rooms there stay open to the sky"));
 	}
-	else if (OpenCategory == TEXT("Roads"))
-	{
-		// City roads and pavements (sneed 2026-12-15, docs/design/roads.md): one tile per road kind, then the road tools.
-		AddTool(TEXT("Cancel"), EOrderTool::Cancel, TEXT("Drag over marks, plans and frames to take them off"));
-		for (const colony::RoadKindInfo& RoadKind : Sim.roads().kinds())
-		{
-			const colony::Def& KindDef = Sim.defs().get(RoadKind.def);
-			AddTool(*OrdCapital(KindDef.label()), EOrderTool::Road, UTF8_TO_TCHAR(KindDef.text("description").c_str()));
-			Tiles.Last().RoadKind = UTF8_TO_TCHAR(KindDef.defName().c_str());
-		}
-		AddTool(TEXT("Zebra crossing"), EOrderTool::Road, TEXT("Click on a road: a zebra crossing there, the kerbs dropped"));
-		Tiles.Last().RoadMode = ERoadToolMode::Crossing;
-		AddTool(TEXT("Repair road"), EOrderTool::Road, TEXT("Click on a road: its craters and cracked patches are dug up and laid again"));
-		Tiles.Last().RoadMode = ERoadToolMode::Repair;
-		AddTool(TEXT("Remove road"), EOrderTool::Road, TEXT("Click on a road: it is taken away and its floors taken up"));
-		Tiles.Last().RoadMode = ERoadToolMode::Remove;
-	}
 	else if (!OpenCategory.IsEmpty())
 	{
 		AddTool(TEXT("Cancel"), EOrderTool::Cancel, TEXT("Drag over marks, plans and frames to take them off"));
@@ -4587,6 +4740,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		{
 			AddTool(TEXT("Level earth"), EOrderTool::LevelEarth, TEXT("Drag to have the ground dug or filled flat"));
 			AddTool(TEXT("Cancel earthworks"), EOrderTool::CancelEarth, TEXT("Drag over planned earthworks to drop them"));
+			AddRoads(FString());
 		}
 	}
 
@@ -4676,11 +4830,14 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		const int32 RowCount = FMath::DivideAndRoundUp(Tiles.Num(), Fit);
 		const int32 PerRow = FMath::Max(1, FMath::DivideAndRoundUp(Tiles.Num(), RowCount));
 		ImGui::SetNextWindowPos(ImVec2(TilesLeft, Bottom), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
-		// Never taller than the room above the bar (the rest scrolls), so the window stays on screen.
-		const float TilesMaxHeight = FMath::Max(120.0f * Scale, Bottom - Viewport->Pos.y - 150.0f * Scale);
-		ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, FMath::Min(SnugHeight, TilesMaxHeight)), ImVec2(FLT_MAX, TilesMaxHeight));
-		if (ImGui::Begin("##BuildTiles", nullptr, ColonyHud::BoxFlags()))
+		ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, PanelHeight), ImVec2(FLT_MAX, PanelHeight));
+		if (ImGui::Begin("##BuildTiles", nullptr, PanelFlags))
 		{
+			if (const FString Showing = OpenCategory + TEXT("/") + Search; Showing != BuildTilesShown)
+			{
+				BuildTilesShown = Showing;
+				ImGui::SetScrollY(0.0f);
+			}
 			ImDrawList* Draw = ImGui::GetWindowDrawList();
 			for (int32 Index = 0; Index < Tiles.Num(); ++Index)
 			{
@@ -4835,7 +4992,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 						}
 					}
 				}
-				else if (UTexture* ToolIcon = HudIcons::Get(OrdToolIcon(Tile.TileTool), TileSize * 0.62f))
+				else if (UTexture* ToolIcon = HudIcons::Get(Tile.TileTool == EOrderTool::Road ? OrdRoadIcon(Tile.RoadMode, Tile.RoadKind) : FString(OrdToolIcon(Tile.TileTool)), TileSize * 0.62f))
 				{
 					HudIcons::Draw(Draw, ToolIcon, ImVec2(IconCentre.x, IconCentre.y + TileSize * 0.02f), TileSize * 0.62f, bLocked);
 				}
@@ -4854,7 +5011,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				ImGui::PopID();
 			}
 			DrawStuffPopup(Sim, Scale);
-			BuildTilesHeight = FMath::Min(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y + ImGui::GetStyle().WindowPadding.y, TilesMaxHeight);
+			BuildTilesHeight = ImGui::GetWindowSize().y;
 			Grow();
 			TilesTop = ImGui::GetWindowPos().y;
 			UpdateTileIcons();
