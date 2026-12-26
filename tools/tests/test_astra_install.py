@@ -60,15 +60,24 @@ class SoundsTest(unittest.TestCase):
             (job / "DONE.txt").write_text("x")
             for i in (1, 2):
                 (job / "Shot_Revolver" / f"Shot_Revolver_0{i}.wav").write_bytes(b"RIFF%d" % i)
+            newer = codex / "_backlog" / "Weapon_Sounds_2"
+            (newer / "AG_Shot_Revolver").mkdir(parents=True)
+            (newer / "AG_Shot_Revolver" / "AG_Shot_Revolver_01.wav").write_bytes(b"RIFF9")
+            os.utime(newer / "AG_Shot_Revolver" / "AG_Shot_Revolver_01.wav", (1.8e9, 1.8e9))
             old_out, old_argv = sounds.OUT, sys.argv
             sounds.OUT = out
             sys.argv = ["x", str(codex)]
             try:
+                self.assertEqual(sounds.main(), 0)  # the newer set is not finished yet
+                self.assertEqual((out / "AG_Shot_Revolver" / "1.wav").read_bytes(), b"RIFF1")
+                self.assertEqual((out / "AG_Shot_Revolver" / "2.wav").read_bytes(), b"RIFF2")
+                (newer / "DONE.txt").write_text("x")
                 self.assertEqual(sounds.main(), 0)
             finally:
                 sounds.OUT, sys.argv = old_out, old_argv
             self.assertEqual(sorted(os.listdir(out)), ["AG_Shot_Revolver"])
-            self.assertEqual((out / "AG_Shot_Revolver" / "2.wav").read_bytes(), b"RIFF2")
+            self.assertEqual(os.listdir(out / "AG_Shot_Revolver"), ["1.wav"])  # the newer set's one file, no old one left
+            self.assertEqual((out / "AG_Shot_Revolver" / "1.wav").read_bytes(), b"RIFF9")
 
 
 if __name__ == "__main__":

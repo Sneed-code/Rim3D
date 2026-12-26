@@ -511,12 +511,16 @@ void USoundSubsystem::LoadCues()
 		}
 		else
 		{
-			// The cut downloads (not in Git), then our own sounds (in Git: sneed's voices).
-			TArray<FString> Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
-			Paths.Append(SoundWavsIn(FPaths::Combine(OwnFolder, Cue.Name)));
-			// The war machines' sounds Astra made (tools/astra_mechs/install_mechs.py; not in Git, and outside `cues`,
-			// which the sounds step cuts afresh).
-			Paths.Append(SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name)));
+			// Sounds Astra made for this cue (guns, blasts, fire, war machines: tools/astra_guns/install_sounds.py,
+			// tools/astra_mechs/install_mechs.py; not in Git, and outside `cues`, which the sounds step cuts afresh)
+			// replace every older recording of it. Mixed in with them, one gun would fire with the voices of several.
+			TArray<FString> Paths = SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name));
+			if (Paths.Num() == 0)
+			{
+				// The cut downloads (not in Git), then our own sounds (in Git: sneed's voices).
+				Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
+				Paths.Append(SoundWavsIn(FPaths::Combine(OwnFolder, Cue.Name)));
+			}
 			for (const FString& Path : Paths)
 			{
 				if (TSharedPtr<const FSoundClip> Clip = SoundLoadWav(Path))

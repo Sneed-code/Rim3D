@@ -1558,12 +1558,18 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
     const float damageFactor = opening * rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
     // How far the charge got (0 none, 1 full) narrows a charged buckshot cone (`charge.fullSlopeFactor`).
     float pelletSlopeScale = 1.0f;
+    float chargeShare = 0.0f;
     if (const CombatModel::Gun* chargedGun = model_->gun(weaponDef); chargedGun != nullptr && chargedGun->chargeDamage > 1.0f && charge > 1.0f) {
-        const float done = std::min(1.0f, (charge - 1.0f) / (chargedGun->chargeDamage - 1.0f));
-        pelletSlopeScale = 1.0f + (chargedGun->chargeSlope - 1.0f) * done;
+        chargeShare = std::min(1.0f, (charge - 1.0f) / (chargedGun->chargeDamage - 1.0f));
+        pelletSlopeScale = 1.0f + (chargedGun->chargeSlope - 1.0f) * chargeShare;
     }
-    return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + liftOf(pawn) + muzzle, pos.level, cellOf(pos), x, y, z,
+    const Entity fired = launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + liftOf(pawn) + muzzle, pos.level, cellOf(pos), x, y, z,
                   spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale, speedScale, player);
+    if (chargeShare > 0.0f && fired != kNoEntity && events_ != nullptr && !events_->empty() &&
+        events_->back().type == EventType::ShotFired && events_->back().target == fired) {
+        events_->back().amount = chargeShare;  // heard: a tap and a full charge sound different (Sound.cpp)
+    }
+    return fired;
 }
 
 Entity CombatSystem::fireFrom(Entity launcher, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell,

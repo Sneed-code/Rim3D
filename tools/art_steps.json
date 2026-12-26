@@ -199,9 +199,9 @@
     },
     {
       "name": "astra-gun-sounds",
-      "what": "Put the gun sounds Astra made (shots, distant shots, tails, actions, casings) into the game",
+      "what": "Put the gun sounds Astra made (shots, distant shots, actions, casings, blasts, fire) into the game",
       "inputs": ["tools/astra_guns/install_sounds.py", "data/defs/SoundCues/GunsAstra.json"],
-      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared"],
+      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2"],
       "needs": ["codex"],
       "makes": ["game/Content/ThirdParty/Sounds/astra"],
       "run": [{"python": ["tools/astra_guns/install_sounds.py", "{codex}"]}]
