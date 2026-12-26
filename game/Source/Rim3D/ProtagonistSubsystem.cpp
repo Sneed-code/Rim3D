@@ -182,6 +182,7 @@ void UProtagonistSubsystem::Deinitialize()
 		Bridge->OnCrossed.Remove(CrossedHandle);
 	}
 	Body = nullptr;
+	LastSim = nullptr;
 	if (FSlateApplication::IsInitialized() && PreviousNavigation.IsValid())
 	{
 		FSlateApplication::Get().SetNavigationConfig(PreviousNavigation.ToSharedRef());
