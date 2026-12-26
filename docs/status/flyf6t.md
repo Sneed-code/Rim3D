@@ -22,3 +22,23 @@ Its log line "BodyCarry fit" names tilt, curl and slide.
 
 Joining: `clearArmOfBody` (638) changes the arm solver, this node comes after it; 4b78f7 (carrying in the arms) also changes
 `BodyCarrySubsystem.cpp`: keep both.
+
+## Sliding feet and pops: smoke `idle` (2026-12-26, for the last pack)
+
+It never passed on main. What failed on the PC (733's first test), and what holds it in this pack:
+
+| Fault on main | Cause | Held here by |
+|---|---|---|
+| A standing foot slides 24 cm (at a hook) | the blow's whole-body clip steps, faded in and out over held feet | `colony::FootPlant` (melee-feet.md): a foot that is down holds, then takes a real step |
+| The head jumps 122 m/s^2 when hit | the react comes in at full strength over 0.12 s | the settle layer (body-motion.md) and a react at 45 to 100% |
+| A planted foot slides 35 cm/s while walking | the clip's pace is not the body's | the stride rate from the clip's real distance per cycle. **It covers repeating strides only**, starts and stops keep the search's pace |
+| The feet jump 220 to 230 m/s^2 at a walk-to-run change | not proven | open: read the smoke's IDLETRACE lines after its first run here |
+
+None of it has run on the PC yet, so this says what should hold it, not that it does.
+
+**The smoke itself was older than the rule** in one place: it kept judging the spot where a foot stood before a blow while the
+blow stepped. Now, under a blow, each foot must stay put from the moment it is down until it is lifted (its stillest end, as a
+foot rolls over its ball or turns on its heel), with the same 3 cm. No limit was changed.
+`PawnAnimInstance.cpp` also had `FootPlant.h` included for the editor only; a packaged game would not have built.
+
+Smoke for this part: `idle`, in one PC run with a run on main at the same frame rate (the pop measure grows with it).

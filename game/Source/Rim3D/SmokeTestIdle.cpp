@@ -6,6 +6,8 @@
 //   acceleration against the actor (so the actor's own travel is not counted, but the clips' set-back is);
 // - a sliding foot while standing: the feet must stay where they were planted through the standing idle, through a
 //   drift from one standing idle to another, and through a small standing turn (the upper body twists over them);
+//   under a whole-body blow the feet step, so there each foot must stay put from the moment it is down until it is
+//   lifted (docs/design/melee-feet.md), the same few cm;
 // - a standing pawn not on one of the standing idles, or no drift to another idle in 50 s of standing;
 // - planted feet sliding while walking and stopping: a foot on the ground moving faster than it should (the numbers are
 //   reported for tuning as well).
@@ -80,6 +82,8 @@ namespace
 		float WalkLock = 0.0f;  // the walking foot lock's weight, and the feet it holds
 		int32 WalkFeetHeld = 0;
 		int32 WalkHeldMask = 0;  // which feet the walking lock holds fully (bit 0 left, bit 1 right)
+		bool bFightFeet = false;  // a whole-body clip has the legs: its feet hold and step (colony::FootPlant)
+		int32 FightHeldMask = 0;  // and which of them are down (the same bits)
 	};
 
 	struct FIdleSmokeState
@@ -100,6 +104,8 @@ namespace
 		FVector Planted[IdleSmokeFeetCount];
 		double MaxStandDrift = 0.0;
 		FString MaxStandDriftAt;
+		FIdleSmokeSample FightLast;  // the last sample under a blow, and how far each foot has slid since it came down
+		double FightSlide[2] = {0.0, 0.0};
 		int32 Frames = 0;
 		int32 StandingFrames = 0;
 		int32 OffIdleFrames = 0;  // standing idle, but not one of the standing idles
@@ -145,6 +151,8 @@ namespace
 		Out.WalkLock = Anim ? Anim->GetStats().WalkLock : 0.0f;
 		Out.WalkFeetHeld = Anim ? Anim->GetStats().WalkFeetHeld : 0;
 		Out.WalkHeldMask = Anim ? Anim->GetStats().WalkHeldMask : 0;
+		Out.bFightFeet = Anim && Anim->GetStats().bFeetPlanted;
+		Out.FightHeldMask = Anim ? Anim->GetStats().PlantHeldMask : 0;
 	}
 }
 
@@ -258,6 +266,33 @@ void USmokeTestSubsystem::BuildIdlePhases()
 			State->OffIdleFrames += IsIdle(Now.Playing) ? 0 : 1;
 			State->MaxTwist = FMath::Max(State->MaxTwist, FMath::Abs(Now.TwistDegrees));
 		}
+		// Under a blow the feet step where it takes them, so where they stood before counts no more; but a foot that is
+		// down stays down. It may roll over its ball or turn on its heel: its stillest end is what has to stand.
+		if (Now.bFightFeet)
+		{
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const int32 Bit = 1 << Side;
+				if (!State->FightLast.bValid || (Now.FightHeldMask & State->FightLast.FightHeldMask & Bit) == 0)
+				{
+					State->FightSlide[Side] = 0.0;
+					continue;
+				}
+				const int32 Ankle = IdleSmokeFeetFirst + Side;
+				const int32 Toes = Ankle + 2;
+				State->FightSlide[Side] += FMath::Min(FVector::Dist2D(Now.World[Ankle], State->FightLast.World[Ankle]), FVector::Dist2D(Now.World[Toes], State->FightLast.World[Toes]));
+				if (State->FightSlide[Side] > State->MaxStandDrift)
+				{
+					State->MaxStandDrift = State->FightSlide[Side];
+					State->MaxStandDriftAt = FString::Printf(TEXT("%s, down under a blow, in phase %s at %.2f s"), IdleSmokeBones[Ankle].Name, *PhaseName(), PhaseTime);
+				}
+			}
+			State->FightLast = Now;
+			State->bPlanted = false;
+			State->PlantedFor = 0.0;
+			return;
+		}
+		State->FightLast.bValid = false;
 		if (!Now.bStandingIdle || bPivotLimit)
 		{
 			State->bPlanted = false;
