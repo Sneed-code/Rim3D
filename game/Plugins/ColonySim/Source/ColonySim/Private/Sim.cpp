@@ -4144,6 +4144,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         for (int y = upper->area.minY; y < upper->area.minY + upper->area.sizeY; ++y) {
             for (int x = upper->area.minX; x < upper->area.minX + upper->area.sizeX; ++x) {
                 const CellPos cell{x, y, upper->area.level};
+                if (!map_.inBounds(cell)) {
+                    continue;
+                }
                 const bool before = map_.upperFloor(cell);
                 const bool done = upper->remove ? upperFloors_->remove(cell, &why) : upperFloors_->lay(cell, &why);
                 if (done && map_.upperFloor(cell) != before) {
@@ -4822,6 +4825,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
+    squads_->dropGone();
     health_->settlePending();  // a game saved now would walk its first step with these
     refreshTerrainDress();
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
