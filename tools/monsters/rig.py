@@ -98,6 +98,7 @@ class Act:
         self.rig = rig
         self.R, self.T = rig.rest()
         self.extra, self.own = (np.eye(3), np.zeros(3)), {}
+        self.falls, self.limp = None, 0.0                 # for what flies: how long it has been coming down, how slack its stalks hang
         self.lies = False                                 # it is coming down: what hangs on it is held up by the ground
 
     def turn(self, bone, axis, deg):
@@ -197,7 +198,7 @@ class Runner:
         rig = self.rig
         under = [i] + rig.all_below(i)
         ends = J[under] + np.einsum("nij,nj->ni", G[under], (rig.tail - rig.head)[under])
-        off, r = ends - J[i], rig.size[under].min(1)
+        off, r = ends - J[i], rig.size[under].min(1) * (1.0 if rig.legs else 1.45)
         far = off.mean(0)
         axis = np.cross((far[0], far[1], 0), (0, 0, 1.0))
         if np.linalg.norm(axis) < 1e-3:
@@ -250,3 +251,75 @@ class Runner:
             J[a] = J[i] + H @ (rig.head[a] - rig.head[i])
             G[c] = G[a] @ rot(axis, curl * far) @ R[c]
             J[c] = J[a] + G[a] @ (rig.head[c] - rig.head[a])
+
+
+class Floater(Runner):
+    """One without legs, that hangs in the air: its acts are all there is to it. Coming down (`Act.falls`) it lands on whatever of it is lowest, and what
+    is slack (`Act.limp`) hangs down until the ground holds it."""
+
+    def __init__(self, rig, ground=lambda x, y: 0.0):
+        self.rig, self.ground, self.missed, self.stands = rig, ground, 0.0, []
+        self.low = np.arange(0, len(rig.P), 9)
+        self.slack = None
+        self.down = [[i for i, n in enumerate(rig.names) if n.startswith(s + "_") and (n[-1].isdigit() or n.endswith("Head"))] for s in sorted({n.split("_")[0] for n in rig.names if n.startswith("Stalk")})]
+        self.trunk = self.low[~np.isin(rig.I[self.low, 0], [i for s in self.down for a in s for i in [a] + rig.all_below(a)])]
+
+    def step(self, seconds, at, yaw, act, hold=False):
+        rig = self.rig
+        c, s = math.cos(yaw), math.sin(yaw)
+        o, f, l, u = np.array(at, float), np.array((c, s, 0.0)), np.array((-s, c, 0.0)), np.array((0, 0, 1.0))
+        B0 = np.stack([l, -f, u], 1)
+        turn, shift = act.extra
+        mid = rig.rules["middle"]
+        O, B = o + B0 @ (np.array(mid) + shift - turn @ np.array(mid)), B0 @ turn
+        G, J = rig.world(act.R, act.T, B, O)
+        if act.falls:
+            t = act.falls[0]
+            low = rig.skin(G, J, self.trunk)[:, 2].min() - self.ground(*o[:2])
+            hop = 0.045 * max(0.0, 1 - ((t - 0.70) / 0.12) ** 2) if t > 0.55 else 0.0
+            J[:, 2] += max(-low + hop, -4.9 * t * t)
+        if act.limp > 0:
+            if self.slack is None:
+                self.slack = [1.0] * len(self.down)
+                self._room(at, yaw)
+            for chain, slack in zip(self.down, self.slack):
+                for k, i in enumerate(chain):
+                    way = G[i] @ (rig.tail[i] - rig.head[i])
+                    ang = math.degrees(math.acos(np.clip(-way[2] / np.linalg.norm(way), -1, 1)))
+                    axis = np.cross(way, (0, 0, -1.0))
+                    if np.linalg.norm(axis) > 1e-4:
+                        self._swing(i, rot(axis / np.linalg.norm(axis), min(ang, (26 + 7 * k) * act.limp * slack)), G, J)
+                    if act.lies:
+                        self._lay(i, G, J)
+        self.B, self.O = B0, o
+        return G, J
+
+    def _room(self, at, yaw):
+        """How far each stalk can fall without lying in another: found once, from how it goes down."""
+        import acts
+        rig, t = self.rig, np.linspace(0.1, 0.9, 5)
+        fn, long = acts.CLIPS[rig.who]["Death"][:2]
+        for _ in range(24):
+            worst, who = 0.0, None
+            for when in (*np.arange(0.5, 1.5, 0.08), long):
+                G, J = self.step(0, at, yaw, fn(rig, when))
+                ends = J + np.einsum("nij,nj->ni", G, rig.tail - rig.head)
+                balls = [((J[c, None] * (1 - t[:, None]) + ends[c, None] * t[:, None]).reshape(-1, 3), (rig.size[c, 0, None] * (1 - t) + rig.size[c, 1, None] * t).ravel()) for c in self.down]
+                for a in range(len(balls)):
+                    for b in range(a + 1, len(balls)):
+                        deep = (balls[a][1][:, None] + balls[b][1][None] - np.linalg.norm(balls[a][0][:, None] - balls[b][0][None], axis=2)).max()
+                        if deep > max(worst, 0.004):
+                            worst, who = deep, (a, b)
+            if who is None:
+                return
+            k = max(who, key=lambda q: self.slack[q])
+            self.slack[k] *= 0.6
+
+    def _swing(self, i, Q, G, J):
+        under = [i] + self.rig.all_below(i)
+        J[under] = J[i] + (J[under] - J[i]) @ Q.T
+        G[under] = Q @ G[under]
+
+
+def runner(rig, *ground):
+    return (Runner if rig.legs else Floater)(rig, *ground)

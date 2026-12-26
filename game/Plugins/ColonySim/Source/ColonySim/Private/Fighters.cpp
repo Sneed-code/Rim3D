@@ -787,6 +787,9 @@ void FighterSystem::step() {
         if (walls_ != nullptr && wallStep(pawn, f)) {
             continue;  // running up something, or over it (wall-running.md)
         }
+        if (gaze_ != nullptr && gazeStep(pawn, f, *flyRng_)) {
+            continue;  // hanging back, all eyes on them (onlooker.md)
+        }
         if (reg.all_of<Rider>(pawn) && rideStep(pawn, f)) {
             continue;  // from the saddle, the wheel or a seat (riding.md)
         }

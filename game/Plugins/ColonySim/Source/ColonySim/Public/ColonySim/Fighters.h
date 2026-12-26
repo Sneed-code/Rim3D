@@ -40,6 +40,7 @@ struct Flight;
 struct FlightSpec;
 class StateHasher;
 class Things;
+class GazeSystem;
 class WallRunSystem;
 class Weather;
 struct GameTime;
@@ -387,6 +388,7 @@ public:
     }
     // Wall running (docs/design/wall-running.md, FighterWalls.cpp): a fighter that runs on walls comes over them.
     void setWallRun(WallRunSystem* walls) { walls_ = walls; }
+    void setGaze(GazeSystem* gaze) { gaze_ = gaze; }
     uint64_t wallRunCount() const { return wallRuns_; }
     // Whether somebody a pawn comes down on goes down under it (def `pounce`).
     void landedOn(Entity pawn, Entity target) { landPounce(pawn, target); }
@@ -604,6 +606,8 @@ private:
     bool flyStep(Entity pawn, Fighter& f);
     // Off its feet on the walls (FighterWalls.cpp): true while they have it.
     bool wallStep(Entity pawn, Fighter& f);
+    // One that hurts with a look hangs back and looks (FighterGaze.cpp).
+    bool gazeStep(Entity pawn, Fighter& f, Rng& rng);
     void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
     bool flyRest(Entity pawn);
     bool flyArmed(Entity pawn, const FlightSpec& spec) const;
@@ -696,6 +700,7 @@ private:
     RidingSystem* riding_ = nullptr;
     FlightSystem* flight_ = nullptr;
     WallRunSystem* walls_ = nullptr;
+    GazeSystem* gaze_ = nullptr;
     uint64_t wallRuns_ = 0;
     Rng* flyRng_ = nullptr;
     const DefenseSystem* defense_ = nullptr;

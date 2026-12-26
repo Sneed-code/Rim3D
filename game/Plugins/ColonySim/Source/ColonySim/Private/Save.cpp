@@ -64,6 +64,7 @@
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Haunts.h"
+#include "ColonySim/Gaze.h"
 #include "ColonySim/WallRun.h"
 #include "ColonySim/Airdrop.h"
 #include "ColonySim/Glide.h"
@@ -593,6 +594,7 @@ struct SaveEntity {
     std::optional<Flight> flight;           // section "flight" (flight.md)
     std::optional<Lurker> lurker;           // section "lurkers" (haunts.md)
     std::optional<WallRunner> wallRunner;   // section "wallRun" (wall-running.md)
+    std::optional<Gazer> gazer;             // section "gaze" (onlooker.md)
     std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
     std::optional<CraftFare> fare;          // section "workFlights"
     std::optional<Stranded> stranded;       // section "workFlights"
@@ -6832,6 +6834,33 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad wall runner");
         });
     });
+    ar.section("gaze", 1, [&] {  // creatures that hurt with a look (docs/design/onlooker.md)
+        saveParts(ar, "gaze", e, &SaveEntity::gazer, [&](Gazer& g) {
+            ar.list("eyes", g.eyes, [&](GazeEye& eye) {
+                ar.value("stalk", eye.stalk);
+                ar.value("kind", eye.kind);
+                ar.value("phase", eye.phase);
+                ar.value("step", eye.step);
+                ar.value("target", eye.target);
+                ar.value("x", eye.x);
+                ar.value("y", eye.y);
+                ar.value("z", eye.z);
+                ar.value("endX", eye.endX);
+                ar.value("endY", eye.endY);
+                ar.value("endZ", eye.endZ);
+                ar.value("struck", eye.struck);
+                ar.value("landed", eye.landed);
+                ar.require(eye.stalk >= 0 && static_cast<int>(eye.kind) < kRayKinds && static_cast<int>(eye.phase) < 2 &&
+                               std::isfinite(eye.x + eye.y + eye.z + eye.endX + eye.endY + eye.endZ),
+                           "the save file has a bad look");
+            });
+            ar.value("nextAt", g.nextAt);
+            ar.value("closeAt", g.closeAt);
+            ar.value("farAt", g.farAt);
+            ar.value("lastKind", g.lastKind);
+            ar.value("looks", g.looks);
+        });
+    });
     ar.section("flight", 3, [&] {  // creatures on their own wings (docs/design/flight.md)
         saveParts(ar, "flight", e, &SaveEntity::flight, [&](Flight& f) {
             ar.value("phase", f.phase);
@@ -8275,6 +8304,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const WallRunner* wallRunner = reg.try_get<WallRunner>(e)) {
         out.wallRunner = *wallRunner;
     }
+    if (const Gazer* gazer = reg.try_get<Gazer>(e)) {
+        out.gazer = *gazer;
+    }
     if (const Flight* flight = reg.try_get<Flight>(e)) {
         out.flight = *flight;
     }
@@ -9196,6 +9228,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.wallRunner) {
         reg.emplace<WallRunner>(entity, *e.wallRunner);
+    }
+    if (e.gazer) {
+        reg.emplace<Gazer>(entity, *e.gazer);
     }
     if (e.flight) {
         reg.emplace<Flight>(entity, *e.flight);

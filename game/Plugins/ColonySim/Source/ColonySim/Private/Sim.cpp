@@ -56,6 +56,7 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Gaze.h"
 #include "ColonySim/WallRun.h"
 #include "ColonySim/Airdrop.h"
 #include "ColonySim/Glide.h"
@@ -5060,7 +5061,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
-    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); }  // what minds hold up, and spells (abilities.md)
+    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); gaze_->step(rng_); }  // what minds hold up, and spells (abilities.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); flung_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
@@ -6998,6 +6999,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         showFlight(entity, view);
         showWallRun(entity, view);
+        showGaze(entity, view);
         view.lurks = haunts_->lurks(entity);
         showGlide(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
@@ -8255,6 +8257,7 @@ uint64_t Sim::stateHash() const {
         thrown_->hashThing(e, h);
         flight_->hashThing(e, h);
         walls_->hashThing(e, h);
+        gaze_->hashThing(e, h);
         haunts_->hashThing(e, h);
         glide_->hashThing(e, h);
         workFlights_->hashThing(e, h);

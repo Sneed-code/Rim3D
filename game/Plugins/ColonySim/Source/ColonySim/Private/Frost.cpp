@@ -251,6 +251,12 @@ void FrostSystem::chill(Entity thing, float dose, const cold::Vec& way, const Fr
     freeze(*at, n);
 }
 
+void FrostSystem::touch(Entity thing, float parcels, const cold::Vec& way) {
+    if (!numbers_.empty()) {
+        chill(thing, parcels, way, numbers_.front().second);
+    }
+}
+
 void FrostSystem::blow(ColdBlast& b, cold::Vec& mouth) {
     const FrostNumbers* n = numbers(b.ability);
     const entt::registry& reg = things_.registry();

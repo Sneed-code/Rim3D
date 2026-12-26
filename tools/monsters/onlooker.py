@@ -103,7 +103,7 @@ for p in RIM:
     mark("lids", p, 0.036)
 
 # ---- the mouth ----
-MU, MH = 0.86, (0.300, 0.700)                                             # half as wide as this, open so far up and down
+MU, MH = 0.94, (0.325, 0.720)                                             # half as wide as this, open so far up and down
 
 
 def mouth_way(P):
@@ -143,18 +143,18 @@ for i in range(60):
 for i in range(7):                                                        # ribs over the roof of its mouth
     y = -0.30 + 0.055 * i
     chain([JAW + V((x, y + 0.5 * x * x, 0.112 - 0.75 * x * x)) for x in np.linspace(-0.18, 0.18, 11)], 0.008, 0.012)
-TONGUE = bend([JAW + V(p) for p in ((0, 0.20, -0.115), (0, 0.06, -0.115), (0.004, -0.09, -0.090), (0.016, -0.21, -0.105), (0.022, -0.300, -0.150))], 6)
+TONGUE = bend([JAW + V(p) for p in ((0, 0.20, -0.115), (0, 0.06, -0.115), (0.004, -0.06, -0.095), (0.014, -0.135, -0.100), (0.020, -0.205, -0.120))], 6)
 chain(TONGUE, np.interp(np.linspace(0, 1, len(TONGUE)), (0, 0.45, 0.8, 1), (0.100, 0.105, 0.082, 0.036)), 0.012, ((0, 0, 1), 0.46))
 chain(TONGUE[3:-2] + V((0, 0, 0.052)), 0.005, 0.010, op=cut)
 for p in TONGUE:
-    mark("tongue", p + V((0, 0, 0.01)), 0.085)
+    mark("tongue", p + V((0, 0, 0.02)), 0.075)
 TEETH = []
 
 
 def fang(u, up, size, back=0.0, lean=0.0):
     i = float(np.interp(u, US, range(len(US))))
     d = float(np.interp(i, range(len(US)), DEEP[up])) - 0.062 - back
-    p = lip(u, up, d)
+    p = lip(u, up, d) if up else lip(u, up, d + 0.020) + V((0, 0, 0.022))
     out = unit((p - JAW) * (1, 1, 0))
     way = unit(V((0, 0, -1 if up else 1)) + out * (0.20 if up else 0.30) + np.cross((0, 0, 1), out) * (lean - 0.16 * u))
     side = unit(np.cross(out, way))
@@ -170,7 +170,7 @@ for up, n in ((True, 13), (False, 11)):
     for i in range(n):
         u = (i + 0.5 - n / 2) / (n / 2) * 0.90 * MU + R.uniform(-0.018, 0.018)
         big = 1 - 0.50 * abs(u / MU) ** 1.6
-        size = (0.178 if up else 0.150) * big * R.choice((1.12, 1.0, 0.9, 0.78, 0.62, 0.95))
+        size = (0.178 if up else 0.172) * big * R.choice((1.12, 1.0, 0.9, 0.78, 0.62, 0.95))
         fang(u, up, size, lean=R.uniform(-0.24, 0.24))
         if abs(u) < 0.70 and i % 3 != 1:                                       # a second row coming up behind
             fang(u + 0.045, up, (0.178 if up else 0.150) * R.uniform(0.34, 0.60), 0.046, R.uniform(-0.2, 0.2))
@@ -219,7 +219,7 @@ HORNS += [(-20, 40, .100, .026), (24, 44, .120, .028), (-47, 60, .085, .022), (6
 HORN_AT = []
 for i, (az, el, long, wide) in enumerate(HORNS):
     o = at(az, el)
-    long, wide = long * 1.30, wide * 1.22
+    long, wide = long * 1.42, wide * 1.62
     p = on_skin(MID, o, 0.95, 0.0)
     back = V((0, 0.55, 0.15)) if abs(az) < 100 else V((0, 0.2, -0.45))
     way = unit(o + back * 0.45)
@@ -241,10 +241,9 @@ for az, el, long in [(-34, -57, .22), (-14, -66, .27), (9, -61, .30), (30, -60, 
     for s in (-1, 1):                                                     # the skin runs down to it in folds
         side = unit(np.cross(way, o)) * s
         cone(p + side * 0.085 + V((0, 0, 0.040)), p + way * long * 0.45, 0.011, 0.006, 0.030)
-    w = 0.0165 + 0.052 * long
-    cone(line[-7], line[-3], w * 1.75, w * 1.04, 0.022)                   # the skin stands up round it
-    ball(line[-3], (w * 1.16, w * 1.16, w * 0.55), 0.008)
-    horn(line[-6], unit(line[-1] - line[-6]), long * 1.10, w, V((0, r.uniform(-.1, .25), -0.1)), 90 + len(DRIPS))
+    w = 0.0150 + 0.050 * long
+    cone(line[-10], line[-4], w * 1.70, w * 1.02, 0.030)                  # the skin runs out onto it, thinner and thinner
+    horn(line[-8], unit(line[-1] - line[-8]), long * 1.20, w, V((0, r.uniform(-.1, .25), -0.1)), 90 + len(DRIPS))
     DRIPS.append((az % 360, el, p, way, long))
     mark("tan", p + way * long * 0.4, 0.14)
 ringed = sorted(d for d in DRIPS if d[1] > -70)
@@ -397,8 +396,9 @@ def hide(P, N, M):
     mg, mfar, mu, mv = mouth_way(P)
     front = step(-P[:, 1] + MID[1], 0.05, 0.30)
     mg = np.where(P[:, 1] < JAW[1], mg, 1.5)
-    inner = np.clip(np.maximum.reduce([M["throat"], M["gum"], M["tongue"] * (mfar < 0.42)]) * 1.4, 0, 1) * (mfar < 0.60)
-    in_mouth = np.maximum(inner, step(-mg, -0.02, 0.06) * (mfar < 0.7) * front)
+    sill = np.where(mv > -0.13, np.interp(mu, US, DEEP[True]), np.interp(mu, US, DEEP[False])) - mfar     # how far behind the lips
+    inner = step(sill, 0.012, 0.045) * np.clip(np.maximum.reduce([M["throat"], M["gum"], M["tongue"] * (mfar < 0.42)]) * 1.4, 0, 1) * (mfar < 0.60)
+    in_mouth = np.maximum(inner, step(-mg, -0.02, 0.06) * step(sill, 0.012, 0.045) * (mfar < 0.7) * front)
     # the stalks: which one, how far along it, how far from its middle
     stalk, along, ring = np.zeros(len(P)), np.zeros(len(P)), np.full(len(P), 9.0)
     for n, (line, rad) in LINES.items():

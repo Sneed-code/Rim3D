@@ -1,7 +1,9 @@
 """Makes the game's body out of a shape (docs/design/monster-making.md): a light mesh, one picture sheet for the skin and one for the
 hard parts, its skeleton and skin weights.
 
-  python3 tools/monsters/body.py <who> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--hard-sheet 2048] [--hard-tris 0] [--no-bake]
+  python3 tools/monsters/body.py <who> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--hard-sheet 2048] [--hard-tris 0] [--no-bake] [--coats bog,ash]
+
+--coats: the same body in other colours too (look.py has them by name): T_<name>_<coat>_*, only what differs.
 
 Writes Body.npz and T_<name>_*.png beside it. The skeleton comes with the shape (sculpt.py), so any new monster goes through here as it is.
 One made of hard pieces (pieces.py) is stiff where they are: each point goes with the bone its piece hangs on. Without a skin, its most common piece stands in for one."""
@@ -22,7 +24,7 @@ import made_of  # noqa: E402
 
 P = argparse.ArgumentParser()
 P.add_argument("who"), P.add_argument("folder"), P.add_argument("--sheet", type=int, default=4096), P.add_argument("--tris", type=int, default=60000)
-P.add_argument("--no-bake", action="store_true"), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
+P.add_argument("--no-bake", action="store_true"), P.add_argument("--coats", default=""), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
 A = P.parse_args()
 G = np.load(A.folder + "/Shape.npz")
 NAME = [str(n) for n in G["names"]]
@@ -269,7 +271,7 @@ def flat(name, p, f, uv):
 INPUT = {"BaseColor": "Base Color", "Rough": "Roughness", "Metal": "Metallic", "Glow": "Emission Color"}
 
 
-def bake(srcs, low, node, tag, size, far):
+def bake(srcs, low, node, tag, size, far, only=()):
     for s in bpy.data.objects:
         s.hide_render = s not in srcs and s is not low
         s.select_set(s in srcs or s is low)
@@ -277,6 +279,8 @@ def bake(srcs, low, node, tag, size, far):
     glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
         if what == "Metal" and not {"brass", "gold", "bronze"} & {s.name for s in srcs} or what == "Glow" and not glows:
+            continue
+        if only and what not in only:
             continue
         side = size // 2 if what in ("AO", "Glow") else size
         im = bpy.data.images.new(f"{tag}_{what}", side, side, float_buffer=what == "Normal")
@@ -313,8 +317,22 @@ def bake(srcs, low, node, tag, size, far):
         print("baked", tag, what, flush=True)
 
 
-low, node = flat("Low_Skin", lowP[sm], sf, suv)
-bake([high], low, node, "Skin", A.sheet, 0.008)
-low.hide_render = True
-kit, node = flat("Low_Hard", hardP[km], kf, kuv)
-bake(hards, kit, node, "Hard", HARD_SHEET, 0.0006)
+skin, skin_node = flat("Low_Skin", lowP[sm], sf, suv)
+kit, kit_node = flat("Low_Hard", hardP[km], kf, kuv)
+
+
+def paint(coat, only=()):
+    if coat:
+        high.data.materials[0] = look.SKIN[A.who](coat)
+        for k, o in zip(KINDS, hards):
+            o.data.materials[0] = look.hard(k, coat)
+    tag = coat + "_" if coat else ""
+    kit.hide_render = True
+    bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.008, only)
+    skin.hide_render = True
+    bake(hards, kit, kit_node, tag + "Hard", HARD_SHEET, 0.0006, only)
+
+
+paint("")
+for other in A.coats.split(",") if A.coats else ():
+    paint(other, ("BaseColor",))

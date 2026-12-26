@@ -122,8 +122,8 @@ HIDES = {
     # its coats: crust, its cracks, bare hide on the stalks, face, pale points of skin, where blood shows
     "plum": ((0.020, 0.012, 0.016), (0.066, 0.031, 0.040), (0.066, 0.024, 0.030), (0.128, 0.050, 0.049), (0.290, 0.180, 0.112), (0.170, 0.020, 0.024)),
     "bog": ((0.020, 0.027, 0.017), (0.072, 0.080, 0.042), (0.062, 0.066, 0.040), (0.165, 0.150, 0.085), (0.370, 0.330, 0.190), (0.215, 0.060, 0.045)),
-    "ash": ((0.040, 0.041, 0.047), (0.130, 0.128, 0.138), (0.150, 0.135, 0.145), (0.330, 0.285, 0.285), (0.520, 0.465, 0.420), (0.330, 0.090, 0.095)),
-    "rust": ((0.046, 0.016, 0.009), (0.170, 0.054, 0.024), (0.150, 0.046, 0.026), (0.310, 0.125, 0.066), (0.470, 0.310, 0.165), (0.300, 0.040, 0.028)),
+    "ash": ((0.026, 0.026, 0.030), (0.096, 0.094, 0.103), (0.100, 0.086, 0.095), (0.250, 0.205, 0.207), (0.470, 0.415, 0.370), (0.290, 0.070, 0.076)),
+    "rust": ((0.026, 0.012, 0.009), (0.096, 0.036, 0.020), (0.082, 0.028, 0.019), (0.185, 0.082, 0.050), (0.380, 0.250, 0.140), (0.215, 0.030, 0.024)),
     "deep": ((0.010, 0.019, 0.028), (0.036, 0.066, 0.084), (0.040, 0.058, 0.074), (0.120, 0.130, 0.145), (0.330, 0.330, 0.300), (0.210, 0.045, 0.065)),
 }
 
@@ -154,9 +154,9 @@ def onlooker(coat="plum"):
     base = n.mix(n.ramp(n.attr("M_lips"), (0.30, 0.0), (0.90, 0.70)), base, n.mix(small, dim(blood, 0.25), n.mix(0.5, dim(face, 0.7), dim(blood, 0.7))))
     raw = n.ramp(n.noise(24, 6, 0.7), (0.34, (0.050, 0.009, 0.011)), (0.50, (0.130, 0.024, 0.025)), (0.70, (0.235, 0.085, 0.075)))
     base = n.mix(n.ramp(n.attr("M_in"), (0.35, 0.0), (0.85, 1.0)), base, raw)
-    base = n.mix(n.ramp(n.attr("M_gum"), (0.35, 0.0), (0.75, 0.85)), base, n.mix(small, (0.060, 0.013, 0.017), (0.200, 0.062, 0.058)))
+    base = n.mix(n.math("MULTIPLY", n.ramp(n.attr("M_gum"), (0.35, 0.0), (0.75, 0.85)), n.attr("M_in")), base, n.mix(small, (0.060, 0.013, 0.017), (0.200, 0.062, 0.058)))
     base = n.mix(n.ramp(n.attr("M_throat"), (0.55, 0.0), (0.95, 0.75)), base, (0.030, 0.004, 0.005))
-    base = n.mix(n.ramp(n.attr("M_tongue"), (0.45, 0.0), (0.72, 0.95)), base, n.ramp(n.noise(140, 3), (0.38, (0.165, 0.040, 0.050)), (0.62, (0.36, 0.135, 0.135))))
+    base = n.mix(n.math("MULTIPLY", n.ramp(n.attr("M_tongue"), (0.45, 0.0), (0.72, 0.95)), n.attr("M_in")), base, n.ramp(n.noise(140, 3), (0.38, (0.165, 0.040, 0.050)), (0.62, (0.36, 0.135, 0.135))))
     base = n.mix(n.ramp(n.attr("M_lids"), (0.30, 0.0), (0.80, 0.92)), base, n.mix(small, dim(blood, 0.45), dim(blood, 1.25)))
     fine = n.bump(n.cells(420), 0.0007, 0.5)
     fine = n.bump(n.noise(170, 4, 0.7), 0.0016, 0.55, fine)
@@ -218,7 +218,7 @@ def eye(coat="plum"):
 
 
 
-def hard(kind):
+def hard(kind, coat="plum"):
     n = N(kind)
     f = n.noise
     if kind == "nail":
@@ -226,7 +226,7 @@ def hard(kind):
     if kind == "tooth":
         return n.set(Base_Color=n.ramp(f(70, 5, 0.6), (0.33, (0.32, 0.20, 0.085)), (0.62, (0.76, 0.66, 0.47))), Roughness=0.16, Normal=n.bump(f(260, 3), 0.0005, 0.35), Coat_Weight=0.7)
     if kind == "eye":
-        return eye()
+        return eye(coat)
     if kind == "fang":                                                                                                # brown where it leaves the gum, stained down its sides, clean where it bites
         t = n.attr("M_t")
         col = n.ramp(n.math("ADD", t, n.math("MULTIPLY", n.math("SUBTRACT", f(55, 5, 0.65, (1, 1, 0.22)), 0.5), 0.85)), (0.0, (0.050, 0.020, 0.010)), (0.28, (0.165, 0.080, 0.030)), (0.60, (0.390, 0.255, 0.110)), (0.98, (0.640, 0.510, 0.310)))
@@ -235,6 +235,7 @@ def hard(kind):
         grain = f(52, 6, 0.7)
         col = n.ramp(n.math("ADD", n.math("MULTIPLY", grain, 0.7), n.math("ADD", n.math("MULTIPLY", n.attr("M_t"), 0.30), n.math("MULTIPLY", f(9, 4), 0.20))), (0.36, (0.050, 0.030, 0.018)), (0.50, (0.215, 0.145, 0.082)), (0.70, (0.500, 0.395, 0.260)))
         col = n.mix(n.ramp(n.cells(75), (0.0, 0.55), (0.05, 0.0)), col, (0.045, 0.026, 0.016))
+        col = n.mix(n.ramp(n.math("ADD", n.attr("M_t"), n.math("MULTIPLY", f(14, 4), 0.25)), (0.12, 0.85), (0.48, 0.0)), col, (0.085, 0.042, 0.036))   # still half hide where it comes out
         return n.set(Base_Color=col, Roughness=n.math("ADD", 0.24, n.math("MULTIPLY", grain, 0.30)), Normal=n.bump(f(210, 4, 0.7), 0.0010, 0.6, n.bump(grain, 0.0030, 0.7)), Subsurface_Weight=0.08, Subsurface_Scale=0.006, Coat_Weight=0.25, Coat_Roughness=0.15)
     if kind == "spit":
         return n.set(Base_Color=(0.55, 0.50, 0.42, 1), Roughness=0.05, Coat_Weight=1.0, Transmission_Weight=0.85, IOR=1.33)
