@@ -471,7 +471,7 @@ struct Event {
     // centre, `cell` its cell; hurt pawns and destroyed buildings follow as their own events.
     // PawnKnockedDown: `thing` the pawn, `amount` the steps it stays down, (x, y, z) where it landed.
     // ShotFired: `thing` the shooter, `def` its gun's Things def, `target` the projectile, (x, y, z)
-    // the muzzle. ProjectileHit: `thing` the projectile (forget its id), `def` its Projectiles def,
+    // the muzzle, `amount` how far a charged gun was charged (0 to 1). ProjectileHit: `thing` the projectile (forget its id), `def` its Projectiles def,
     // `hit` what stopped it, `target` the pawn or building hit, `part` the body part hit (index as
     // above), `amount` the damage dealt after armor, (x, y, z) where. Metres, z above sea level.
     float x = 0.0f;

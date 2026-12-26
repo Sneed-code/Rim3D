@@ -620,7 +620,12 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
     switch (e.type) {
         case EventType::ShotFired: {
             const Def* gun = soundDef(db, e.def);
-            const std::string cue = soundSlotOr(gun, "shot", "Shot_Pistol");
+            std::string cue = soundSlotOr(gun, "shot", "Shot_Pistol");
+            // A charged gun let go early (under half a charge) has its own smaller shot, `shotTap`.
+            if (const std::string tap = gun != nullptr ? soundSlot(*gun, "shotTap") : std::string();
+                !tap.empty() && e.amount < 0.5f && db.find("SoundCues", tap) != nullptr) {
+                cue = tap;
+            }
             out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             // A firearm throws its spent case, which tinkles on the ground half a second later (the gun's `shell`).
             const std::string shell = gun != nullptr ? soundSlot(*gun, "shell") : std::string();

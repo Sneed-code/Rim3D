@@ -7,20 +7,25 @@ cue, <Cue>/<Cue>_01.wav ... (48 kHz 16-bit PCM). Every cue goes to
 game/Content/ThirdParty/Sounds/astra/AG_<Cue>/<n>.wav (not in Git), where SoundSubsystem reads a cue's files. The
 game plays the ones data/defs/SoundCues/GunsAstra.json names (the shot, its distant version and its outdoor tail);
 GunsAstraActions.json names the reloads' (gun_reloads.py writes it, docs/design/reloading.md); the rest (casings by
-surface, dry fire) wait there. The "AG_" prefix keeps
-them apart from the old cues of the same name, whose files would otherwise mix in.
+surface, dry fire) wait there.
+
+Weapon_Sounds_2 (sneed 2026-12-26, "sounds are great. get it to do all weapons") is Astra's newer work: one voice per
+gun with its whole tail, reload actions, emplaced guns, blasts and fire. Its folders carry the cues' own names. Of two
+sets with the same cue the later one in SETS is installed; the older files stay in their _backlog folder.
 """
 import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SETS = ["Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared"]
+SETS = ["Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared", "Weapon_Sounds_2"]
+OWN_NAMES = {"Weapon_Sounds_2"}  # its folders are cue names as they stand; the others get "AG_"
 OUT = ROOT / "game/Content/ThirdParty/Sounds/astra"
 
 
 def same(a: Path, b: Path) -> bool:
-    return b.exists() and a.stat().st_size == b.stat().st_size and int(a.stat().st_mtime) <= int(b.stat().st_mtime)
+    # copy2 keeps the time, so a file from another set is told apart by it even at the same length.
+    return b.exists() and a.stat().st_size == b.stat().st_size and abs(a.stat().st_mtime - b.stat().st_mtime) < 0.01
 
 
 def main() -> int:
@@ -28,28 +33,29 @@ def main() -> int:
         print(__doc__)
         return 2
     codex = Path(sys.argv[1])
+    chosen = {}  # cue -> (set, its files): the last finished set that has it
     for name in SETS:
         job = codex / "_backlog" / name
         if not (job / "DONE.txt").exists():
             print(f"ASTRAGUNSOUNDS {name}: not finished, skipped")
             continue
-        cues = copied = 0
         for folder in sorted(p for p in job.iterdir() if p.is_dir()):
             wavs = sorted(folder.glob(f"{folder.name}_*.wav"))
-            if not wavs:
-                continue
-            cues += 1
-            dst = OUT / f"AG_{folder.name}"
-            for i, wav in enumerate(wavs, start=1):
-                target = dst / f"{i}.wav"
-                if not same(wav, target):
-                    dst.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(wav, target)
-                    copied += 1
-            for extra in sorted(dst.glob("*.wav")):
-                if int(extra.stem) > len(wavs):
-                    extra.unlink()
-        print(f"ASTRAGUNSOUNDS {name}: {cues} cues, {copied} file(s) copied")
+            if wavs:
+                chosen[folder.name if name in OWN_NAMES else f"AG_{folder.name}"] = (name, wavs)
+    cues, copied = dict.fromkeys(SETS, 0), 0
+    for cue, (name, wavs) in chosen.items():
+        cues[name] += 1
+        dst = OUT / cue
+        dst.mkdir(parents=True, exist_ok=True)
+        for i, wav in enumerate(wavs, start=1):
+            if not same(wav, dst / f"{i}.wav"):
+                shutil.copy2(wav, dst / f"{i}.wav")
+                copied += 1
+        for extra in sorted(dst.glob("*.wav")):
+            if extra.stem.isdigit() and int(extra.stem) > len(wavs):
+                extra.unlink()
+    print("ASTRAGUNSOUNDS " + ", ".join(f"{name}: {n} cues" for name, n in cues.items() if n) + f"; {copied} file(s) copied")
     return 0
 
 
