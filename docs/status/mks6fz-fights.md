@@ -5,7 +5,7 @@ Branch `claude/project-thread-mks6fz-fights`, on the pack `atlas`. Never compile
 | Holds | What it is |
 |---|---|
 | kk0xs1 85f872075 (with vkx5yl 2c3add0c0) | five new monsters (the Tollgate is gone), running on walls, dead monsters fall limp by their weight |
-| 4binnb 3a12b2ff0 | Debug battle 100 against 100 with every people, flyers that move like crows, aim and dive from behind, limp wings |
+| 4binnb 3b4d942cb | Debug battle 100 against 100 with every people, flyers that move like crows, aim and dive from behind, limp wings |
 | 4b78f7 678f1e436 | bigger heads for Serpentrix and lizard-kin |
 
 Made to fit here:
