@@ -34,4 +34,14 @@ COLONY_API uint64_t fireBlocksKey(const Sim& sim, float x, float y, float reach,
 COLONY_API void fireCells(const std::vector<FireBlock>& blocks, const std::vector<float>& ground, int net, float lowX, float lowY,
                           float lowZ, float cell, int n, std::vector<uint8_t>& out);
 
+// The same for gas that lies on the ground (a rift's miasma), in a box that follows it: `high` cells up from the ground of each column, which
+// is therefore never solid itself. Each cell also says how high its ground is, from the lowest in the box to the highest: 0 to 102 where
+// it is open, 153 to 255 where it is solid. Tells which ground that is.
+struct FireGround {
+    float low = 0.0f;
+    float span = 0.05f;
+};
+COLONY_API FireGround fireCellsOver(const std::vector<FireBlock>& blocks, const std::vector<float>& ground, int net, float lowX, float lowY,
+                                    float cell, int n, int high, std::vector<uint8_t>& out);
+
 }  // namespace colony

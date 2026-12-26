@@ -579,6 +579,18 @@ struct ThingView {
     };
     OnWall wall;
     bool lurks = false;  // a monster that stands in wait, dead still (docs/design/haunts.md)
+    // On its way up out of a void rift (docs/design/void-rift.md "Climbing out"): x and y above are where its body is by then.
+    struct Rising {
+        float share = -1.0f;            // 0 to 1; under 0: it isn't
+        uint32_t rift = 0;
+        float x = 0.0f, y = 0.0f;       // where it will stand...
+        float dx = 1.0f, dy = 0.0f;     // ...and which way that is out of the hole
+        float away = 0.0f, way = 0.0f;  // metres from the middle of the hole to there, and from where it hung
+        float hole = 0.0f;              // from the middle of the hole to its edge
+        bool floats = false;
+        bool falls = false;             // it was killed on the way and falls back in
+    };
+    Rising rising;
     // Under a glider or a parachute, or falling before it opens (docs/design/gliders.md); z is where its feet are.
     struct Gliding {
         bool on = false;
@@ -1725,6 +1737,19 @@ struct DarkZoneView {
     std::vector<uint8_t> cells;     // which of them it got to, row by row
 };
 
+// A hole in the ground that things climb out of, and the heavy vapour that lies round it (docs/design/void-rift.md).
+struct RiftView {
+    uint32_t id = 0;
+    DefId def;
+    Entity caster = kNoEntity;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    int level = 0;
+    float hole = 0.0f, reach = 0.0f;  // metres from its middle to its edge, and to where the vapour ends
+    float open = 0.0f;                // 0 shut to 1 as wide as it gets
+    float age = 0.0f;                 // real seconds at 1x
+    float shutting = -1.0f;           // since it began to shut; under 0: it hasn't
+};
+
 // Somebody who just blinked: the way feet would have taken, first point where they left.
 struct BlinkView {
     struct Point {
@@ -1951,6 +1976,7 @@ struct Snapshot {
     std::vector<SpellCastView> spellCasts;
     std::vector<SpellBallView> spellBalls;
     std::vector<DarkZoneView> darkZones;
+    std::vector<RiftView> rifts;
     std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
     std::vector<FrozenView> frozen;        // by thing

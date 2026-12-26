@@ -65,6 +65,7 @@
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Haunts.h"
+#include "ColonySim/Rifts.h"
 #include "ColonySim/Gaze.h"
 #include "ColonySim/WallRun.h"
 #include "ColonySim/Airdrop.h"
@@ -594,6 +595,7 @@ struct SaveEntity {
     std::optional<Grab> grab;               // section "thrown"
     std::optional<EggClock> eggClock;       // section "eggLaying" (egg-laying.md)
     std::optional<Flight> flight;           // section "flight" (flight.md)
+    std::optional<RiftClimber> climber;    // section "rifts" (void-rift.md)
     std::optional<Lurker> lurker;           // section "lurkers" (haunts.md)
     std::optional<WallRunner> wallRunner;   // section "wallRun" (wall-running.md)
     std::optional<Gazer> gazer;             // section "gaze" (onlooker.md)
@@ -923,6 +925,7 @@ struct SaveData {
     Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
     AbilitySystem::Saved abilities;   // section "abilities" (docs/design/abilities.md)
     SpellSystem::Saved spells;        // section "spells"
+    RiftSystem::Saved rifts;          // section "rifts"
     FrostSystem::Saved frost;         // section "frost"
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
@@ -6903,6 +6906,49 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("side", l.side);
         });
     });
+    ar.section("rifts", 1, [&] {  // holes in the ground, and what is climbing out of them (docs/design/void-rift.md)
+        ar.list("open", d.rifts.rifts, [&](Rift& r) {
+            ar.value("id", r.id);
+            ar.text("def", r.def);
+            ar.value("caster", r.caster);
+            ar.value("side", r.side);
+            ar.value("x", r.x);
+            ar.value("y", r.y);
+            ar.value("z", r.z);
+            ar.value("level", r.level);
+            ar.value("hole", r.hole);
+            ar.value("reach", r.reach);
+            ar.value("lasts", r.lasts);
+            ar.value("points", r.points);
+            ar.value("age", r.age);
+            ar.value("next", r.next);
+            ar.value("came", r.came);
+            ar.value("shutAt", r.shutAt);
+            ar.list("only", r.only, [&](std::string& who) { ar.text("thing", who); });
+            ar.require(std::isfinite(r.x + r.y + r.z + r.hole + r.reach + r.points) && r.hole > 0.0f && r.reach > 0.0f && r.reach < 60.0f && r.level >= 0 && r.level < Map::kAllLevels && r.age >= 0,
+                       "the save file has a bad rift");
+            ar.list("cells", r.cells, [&](uint8_t& cell) { ar.value("in", cell); });
+            const int wide = 2 * r.half() + 1;
+            ar.require(r.cells.size() == static_cast<size_t>(wide * wide), "the save file has a bad rift");
+        });
+        ar.value("next", d.rifts.next);
+        saveParts(ar, "climbers", e, &SaveEntity::climber, [&](RiftClimber& c) {
+            ar.value("rift", c.rift);
+            ar.value("side", c.side);
+            ar.value("step", c.step);
+            ar.value("steps", c.steps);
+            ar.value("floats", c.floats);
+            ar.value("falls", c.falls);
+            ar.value("x", c.x);
+            ar.value("y", c.y);
+            ar.value("dx", c.dx);
+            ar.value("dy", c.dy);
+            ar.value("away", c.away);
+            ar.value("way", c.way);
+            ar.value("depth", c.depth);
+            ar.require(c.steps > 0 && c.step >= 0 && c.step <= c.steps && std::isfinite(c.x + c.y + c.dx + c.dy + c.away + c.way + c.depth), "the save file has a bad climber");
+        });
+    });
     ar.section("wallRun", 1, [&] {  // creatures on walls and roofs (docs/design/wall-running.md)
         saveParts(ar, "wallRun", e, &SaveEntity::wallRunner, [&](WallRunner& r) {
             const auto point = [&](WallPoint& p) {
@@ -8430,6 +8476,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Grab* grab = reg.try_get<Grab>(e)) {
         out.grab = *grab;
     }
+    if (const RiftClimber* climber = reg.try_get<RiftClimber>(e)) {
+        out.climber = *climber;
+    }
     if (const Lurker* lurker = reg.try_get<Lurker>(e)) {
         out.lurker = *lurker;
     }
@@ -9364,6 +9413,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.grab) {
         reg.emplace<Grab>(entity, *e.grab);
     }
+    if (e.climber) {
+        reg.emplace<RiftClimber>(entity, *e.climber);
+    }
     if (e.lurker) {
         reg.emplace<Lurker>(entity, *e.lurker);
     }
@@ -9941,6 +9993,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.wires = sim.wires_->save();
     d.abilities = sim.abilities_->save();
     d.spells = sim.spells_->save();
+    d.rifts = sim.rifts_->save();
     d.frost = sim.frost_->save();
     d.flung = sim.flung_->save();
     {
@@ -10787,6 +10840,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.abilities_->restore(d.abilities);
     sim.frost_->restore(d.frost);
     sim.spells_->restore(d.spells);
+    sim.rifts_->restore(d.rifts);
     if (!sim.wires_->restore(d.wires, error)) {
         return false;
     }

@@ -14,7 +14,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-SIM, WORK, OUT = sys.argv[1:4]
+SIM, WORK, OUT = sys.argv[1:4] if __name__ == "__main__" else (None, None, None)
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS, SECONDS, MOST = 24, 8.0, 40
 KIND = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -221,4 +221,5 @@ def main():
     return 1 if bad else 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

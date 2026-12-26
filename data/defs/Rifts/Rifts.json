@@ -1,0 +1,12 @@
+[
+  {"defName": "VoidRift", "source": "ours", "label": "void rift", "holeM": 2.0, "reachM": 7.5, "opensSeconds": 2.2, "lastsSeconds": 75, "shutsSeconds": 2.5, "everySeconds": 3.5, "climbSeconds": 2.1, "riseSeconds": 3.2, "atOnce": 2, "slow": 0.7,
+    "monsters": {
+      "PartyCradle": {"weight": 3, "backM": 0.8},
+      "Undertow": {"weight": 2, "backM": 1.75},
+      "PartyGuess": {"weight": 2, "backM": 0.9},
+      "Clatter": {"weight": 4, "backM": 0.35},
+      "OnlookerYoung": {"weight": 3, "backM": 0.8, "floats": true},
+      "Onlooker": {"weight": 1, "backM": 1.3, "floats": true}
+    },
+    "ours": ["everything (sneed 2026-12-26), docs/design/void-rift.md. Seconds are real ones at 1x. backM: how far behind its middle a monster's hindmost foot stands, so that all of it gets clear of the hole; tools/monsters/climb.py prints it. What one costs of the rift's points is its race.combatPower."]}
+]

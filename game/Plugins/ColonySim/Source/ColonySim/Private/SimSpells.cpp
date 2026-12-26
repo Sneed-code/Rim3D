@@ -16,6 +16,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Resonance.h"
+#include "ColonySim/Rifts.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Spells.h"
@@ -238,6 +239,23 @@ void Sim::writeSpells(Snapshot& out) const {
         view.age = static_cast<float>(b.age) / kSpellSimSteps;
         out.spellBalls.push_back(view);
     }
+    out.rifts.clear();
+    for (const Rift& rift : rifts_->all()) {
+        RiftView view;
+        view.id = rift.id;
+        view.def = defs_->idOf("Rifts", rift.def);
+        view.caster = rift.caster;
+        view.x = rift.x;
+        view.y = rift.y;
+        view.z = rift.z;
+        view.level = rift.level;
+        view.hole = rift.hole;
+        view.reach = rift.reach;
+        view.open = rifts_->openness(rift);
+        view.age = static_cast<float>(rift.age) / kSpellSimSteps;
+        view.shutting = rift.shutAt < 0 ? -1.0f : static_cast<float>(rift.age - rift.shutAt) / kSpellSimSteps;
+        out.rifts.push_back(view);
+    }
     out.darkZones.clear();
     out.blinks.clear();
     for (const DarkZone& zone : spells_->zones()) {
@@ -330,6 +348,26 @@ void Sim::showGaze(Entity entity, ThingView& view) const {
         look.y = look.burns ? e.endY : e.y;
         look.z = look.burns ? e.endZ : e.z;
         view.gazes.push_back(look);
+    }
+}
+
+void Sim::showClimber(Entity entity, ThingView& view) const {
+    const RiftClimber* c = things_->registry().try_get<RiftClimber>(entity);
+    if (c == nullptr) {
+        return;
+    }
+    view.rising.share = rifts_->shareOf(entity);
+    view.rising.rift = c->rift;
+    view.rising.x = c->x;
+    view.rising.y = c->y;
+    view.rising.dx = c->dx;
+    view.rising.dy = c->dy;
+    view.rising.away = c->away;
+    view.rising.way = c->way;
+    view.rising.floats = c->floats;
+    view.rising.falls = c->falls;
+    for (const Rift& rift : rifts_->all()) {
+        view.rising.hole = rift.id == c->rift ? rift.hole : view.rising.hole;
     }
 }
 

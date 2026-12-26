@@ -1,5 +1,7 @@
 #include "ColonySim/LegGait.h"
 
+#include "ColonySim/ClimbOut.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -96,6 +98,86 @@ void LegGait::reset(const LegFrame& body, const Ground& ground) {
     bow_ = bowSpeed_ = lean_ = crouch_ = nose_ = noseSpeed_ = 0.0f;
     speed_ = LegVec{};
     placed_ = true;
+    climbs_ = false;
+    climbed_ = 0.0f;
+}
+
+LegGait::Ground LegGait::overHole(const Ground& ground) const {
+    return [this, &ground](LegVec near, LegVec& out) {
+        const LegVec o = near - hole_.at;
+        const float r = hole_.radius * 0.94f;
+        return o.x * o.x + o.y * o.y > r * r && ground(near, out);
+    };
+}
+
+void LegGait::climb(float share, const LegFrame& stand, const Hole& hole, const Ground& ground) {
+    const float before = climbs_ ? climbed_ : share;
+    if (share >= 1.0f) {
+        reset(stand, ground);
+        return;
+    }
+    if (!climbs_) {
+        reset(stand, ground);
+    }
+    climbs_ = true;
+    climbed_ = share;
+    hole_ = hole;
+    last_ = stand;
+    const climb::Body b = climb::bodyAt(share, legs_.empty());
+    const float p = b.pitchDeg * 0.0174533f;
+    const float r = b.rollDeg * 0.0174533f;
+    drawn_.forward = stand.forward * std::cos(p) + stand.up * std::sin(p);
+    const LegVec up = stand.up * std::cos(p) - stand.forward * std::sin(p);
+    drawn_.left = stand.left * std::cos(r) + up * std::sin(r);
+    drawn_.up = up * std::cos(r) - stand.left * std::sin(r);
+    drawn_.at = stand.at + stand.forward * (b.ahead * hole.way) + stand.up * (b.rise * hole.depth + hole.middle) - drawn_.up * hole.middle;
+    int last = 0;
+    for (const LegChain& leg : legs_) {
+        last = std::max(last, leg.pair);
+    }
+    for (size_t i = 0; i < legs_.size(); ++i) {
+        const LegVec rest = legs_[i].rest.back();
+        const float row = last > 0 ? static_cast<float>(legs_[i].pair) / static_cast<float>(last) : 0.0f;
+        const climb::Leg now = climb::legAt(share, row, !legs_[i].leftSide);
+        const climb::Leg then = climb::legAt(before, row, !legs_[i].leftSide);
+        // Drawn in under it in the dark; the edge of the hole, straight ahead of where it hangs; its own place.
+        const LegVec hangs = drawn_.toWorld({rest.x * 0.55f, rest.y * 0.45f, rest.z + 0.30f * hole.middle});
+        LegVec place = stand.toWorld({rest.x, rest.y, 0.0f});
+        ground(place, place);
+        const LegVec toHole = hole.at - stand.at;
+        const float far = hole.radius + size_ * 0.20f;
+        const float side = std::clamp(rest.y * 0.80f, -0.85f * far, 0.85f * far);
+        LegVec edge = stand.at + stand.forward * (legDot(toHole, stand.forward) + std::sqrt(far * far - side * side)) + stand.left * (legDot(toHole, stand.left) + side);
+        ground(edge, edge);
+        // One that would only be set back by its own place stays there.
+        if (legDot(edge - place, stand.forward) > 0.0f) {
+            edge = place;
+        }
+        LegFoot& f = feet_[i];
+        f.landed = now.at != then.at && (now.at == climb::Leg::At::Holds || now.at == climb::Leg::At::Stands);
+        f.steps += f.landed ? 1 : 0;
+        f.ahead = f.aheadFrom = f.aheadTo = stand.forward;
+        f.swing = -1.0f;
+        f.at = place;
+        if (now.at == climb::Leg::At::Hangs) {
+            f.at = hangs;
+            f.swing = 0.0f;
+        } else if (now.at == climb::Leg::At::Holds) {
+            f.at = edge;
+        } else if (now.at == climb::Leg::At::Reaches || now.at == climb::Leg::At::Steps) {
+            // Up and over, then straight down on it.
+            const bool out = now.at == climb::Leg::At::Reaches;
+            const LegVec from = out ? hangs : edge;
+            const LegVec to = out ? edge : place;
+            const float t = now.part;
+            const float level = out ? t * (2.0f - t) : t * t * (3.0f - 2.0f * t);
+            LegVec over = (out ? to + (from - to) * 0.35f : (from + to) * 0.5f);
+            over = over + stand.up * (std::max(legDot(to - over, stand.up), 0.0f) + size_ * (out ? 1.1f : 0.55f));
+            f.at = from * ((1.0f - level) * (1.0f - level)) + over * (2.0f * level * (1.0f - level)) + to * (level * level);
+            f.swing = t;
+        }
+        f.from = f.to = f.at;
+    }
 }
 
 // A foot may lift while the legs next to it, on its side and across from it, are on the ground: any number of legs falls
@@ -611,6 +693,11 @@ void LegGait::bend(size_t leg, std::vector<LegVec>& joints, const Ground* ground
     if (leg >= feet_.size() || joints.size() < 3) {
         return;
     }
+    Ground beside;
+    if (climbs_ && ground != nullptr) {
+        beside = overHole(*ground);
+        ground = &beside;
+    }
     const LegVec hip = joints.front();
     LegVec target = feet_[leg].at;
     std::vector<float> lengths(joints.size() - 1);
@@ -734,6 +821,11 @@ float LegGait::toes(size_t leg) const {
 void LegGait::bendTo(std::vector<LegVec>& joints, LegVec ankle, const Ground* ground) const {
     if (joints.size() < 3) {
         return;
+    }
+    Ground beside;
+    if (climbs_ && ground != nullptr) {
+        beside = overHole(*ground);
+        ground = &beside;
     }
     const LegVec hip = joints.front();
     std::vector<float> lengths(joints.size() - 1);

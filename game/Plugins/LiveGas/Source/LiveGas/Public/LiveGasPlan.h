@@ -191,6 +191,25 @@ namespace LiveGasPlan
 		inline float WideAt(float T, float Reach) { return Reach * (1.0f - 0.88f * std::exp(-T / 0.42f)); }
 	}
 
+	/**
+	 * Miasma (docs/design/void-rift.md): a box as many cells as the others', but wide and low, its height counted from the ground. It lies
+	 * there for as long as the rift is open and goes on for a while after.
+	 */
+	namespace Miasma
+	{
+		inline constexpr int CellsWide = 256;
+		inline constexpr int CellsHigh = 32;
+		static_assert(CellsWide * CellsWide * CellsHigh == Cells * Cells * Cells);
+		/** Seconds it goes on being seen once the rift has shut. */
+		inline constexpr float Shuts = 6.0f;
+		/** Of its reach from the middle; the rest of the box is there to be empty. */
+		inline float CellOf(float Reach) { return 2.30f * Reach / static_cast<float>(CellsWide); }
+		inline float StepAt(float) { return 1.0f / 36.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
+		/** The finest curls, metres: they don't grow with it, a big rift's are as fine as a small one's. */
+		inline constexpr float Grain = 0.050f;
+	}
+
 	/** A burning piece in flight, metres seen from the burst's place: thrown like a stone, dragged by the air. */
 	struct FPiece
 	{

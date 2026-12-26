@@ -11,6 +11,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Rifts.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 
@@ -261,40 +262,7 @@ bool SpellSystem::canOpen(Entity caster, const AbilityDef& a, float x, float y, 
 }
 
 // Where it gets to from its middle: through open doors, round corners, never through a wall.
-void SpellSystem::spreadDark(DarkZone& zone) const {
-    const int h = zone.half();
-    const int wide = 2 * h + 1;
-    const int mx = static_cast<int>(std::floor(zone.x));
-    const int my = static_cast<int>(std::floor(zone.y));
-    zone.cells.assign(static_cast<size_t>(wide * wide), 0);
-    const auto shut = [&](int cx, int cy) {
-        const CellPos c{cx, cy, zone.level};
-        return !map_.inBounds(c) || (zone.level == 0 && map_.terrain(c) == Terrain::Rock) || (map_.passage(c) == Passage::Door ? map_.obstacleDm(c) > 0 : map_.obstacleDm(c) >= 200);
-    };
-    std::vector<int> open{h * wide + h};
-    zone.cells[static_cast<size_t>(open[0])] = 1;
-    const float reach = zone.radius + 0.75f;
-    for (size_t i = 0; i < open.size(); ++i) {
-        const int ix = open[i] % wide;
-        const int iy = open[i] / wide;
-        for (const auto& way : {std::pair<int, int>{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-            const int nx = ix + way.first;
-            const int ny = iy + way.second;
-            if (nx < 0 || ny < 0 || nx >= wide || ny >= wide || zone.cells[static_cast<size_t>(ny * wide + nx)] != 0) {
-                continue;
-            }
-            const int cx = mx + nx - h;
-            const int cy = my + ny - h;
-            const float dx = static_cast<float>(cx) + 0.5f - zone.x;
-            const float dy = static_cast<float>(cy) + 0.5f - zone.y;
-            if (dx * dx + dy * dy > reach * reach || shut(cx, cy)) {
-                continue;
-            }
-            zone.cells[static_cast<size_t>(ny * wide + nx)] = 1;
-            open.push_back(ny * wide + nx);
-        }
-    }
-}
+void SpellSystem::spreadDark(DarkZone& zone) const { spreadOpen(map_, zone.x, zone.y, zone.level, zone.radius, zone.half(), zone.cells); }
 
 void SpellSystem::showDark() const {
     std::vector<DarkBall> darks;

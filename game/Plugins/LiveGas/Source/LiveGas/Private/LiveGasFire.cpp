@@ -18,7 +18,7 @@ namespace
 	/** In the order of LIVEGAS_WHICH in LiveGas.usf. */
 	enum class ELiveGasKernel : int32
 	{
-		Open, OpenDown, Light, Again, Carry, PutRight, Curl, Burn, Want, Smooth, Left, Down, Up, Settle, Lamp, Glow, Show, Walls, Still, Cold, Ink, Count
+		Open, OpenDown, Light, Again, Carry, PutRight, Curl, Burn, Want, Smooth, Left, Down, Up, Settle, Lamp, Glow, Show, Walls, Still, Cold, Ink, Miasma, Count
 	};
 
 	constexpr int32 LiveGasBodyRows = FLiveGasFire::MostBodies * 3;
@@ -53,6 +53,7 @@ namespace
 		SHADER_PARAMETER(FVector3f, Sun)
 		SHADER_PARAMETER(FVector4f, JetAt)
 		SHADER_PARAMETER(FVector4f, JetWay)
+		SHADER_PARAMETER(FVector3f, Box)
 		SHADER_PARAMETER_ARRAY(FVector4f, BodyRows, [LiveGasBodyRows])
 		SHADER_PARAMETER_ARRAY(FVector4f, ChunkRows, [LiveGasPieceRows])
 		SHADER_PARAMETER_RDG_TEXTURE(Texture3D, Walls)
@@ -94,7 +95,6 @@ namespace
 		static void ModifyCompilationEnvironment(const FGlobalShaderPermutationParameters& Parameters, FShaderCompilerEnvironment& OutEnvironment)
 		{
 			FGlobalShader::ModifyCompilationEnvironment(Parameters, OutEnvironment);
-			OutEnvironment.SetDefine(TEXT("LIVEGAS_CELLS"), static_cast<float>(LiveGasPlan::Cells));
 		}
 	};
 
@@ -108,6 +108,7 @@ namespace
 		bool bLight = false;             // the first: it goes off
 		bool bCold = false;              // icy wind, not fire
 		bool bInk = false;               // the black of a starless maw
+		bool bMiasma = false;            // the vapour of a void rift
 		bool bAgain = false;             // the box has grown
 		bool bOpen = false;              // something in the box has moved, or it is another box
 		TArray<uint32> Cells;            // new solid cells, four to a number; empty: as they were
@@ -117,17 +118,20 @@ namespace
 	class FLiveGasRun
 	{
 	public:
-		explicit FLiveGasRun(FRDGBuilder& InGraph) : Graph(InGraph), Shaders(GetGlobalShaderMap(GMaxRHIFeatureLevel)) {}
+		FLiveGasRun(FRDGBuilder& InGraph, const FIntVector& InGrid) : Grid(InGrid), Graph(InGraph), Shaders(GetGlobalShaderMap(GMaxRHIFeatureLevel)) {}
 
-		FRDGTextureRef Volume(int32 Side, EPixelFormat Format, const TCHAR* Name) const
+		/** The box at a level: each half as fine as the one before. */
+		FIntVector At(int32 Level) const { return FIntVector(Grid.X >> Level, Grid.Y >> Level, Grid.Z >> Level); }
+
+		FRDGTextureRef Volume(int32 Level, EPixelFormat Format, const TCHAR* Name) const
 		{
-			return Graph.CreateTexture(FRDGTextureDesc::Create3D(FIntVector(Side, Side, Side), Format, FClearValueBinding::Black, TexCreate_ShaderResource | TexCreate_UAV), Name);
+			return Graph.CreateTexture(FRDGTextureDesc::Create3D(At(Level), Format, FClearValueBinding::Black, TexCreate_ShaderResource | TexCreate_UAV), Name);
 		}
 
-		FRDGTextureRef Four(const TCHAR* Name) const { return Volume(LiveGasPlan::Cells, PF_FloatRGBA, Name); }
+		FRDGTextureRef Four(const TCHAR* Name) const { return Volume(0, PF_FloatRGBA, Name); }
 
 		template <typename TFill>
-		void Pass(ELiveGasKernel Which, int32 Side, const FLiveGasParameters& Numbers, TFill&& Fill)
+		void Pass(ELiveGasKernel Which, int32 Level, const FLiveGasParameters& Numbers, TFill&& Fill)
 		{
 			FLiveGasParameters* Parameters = Graph.AllocParameters<FLiveGasParameters>();
 			*Parameters = Numbers;
@@ -136,8 +140,8 @@ namespace
 			FLiveGasCS::FPermutationDomain Domain;
 			Domain.Set<FLiveGasCS::FWhich>(static_cast<int32>(Which));
 			const TShaderMapRef<FLiveGasCS> Shader(Shaders, Domain);
-			FComputeShaderUtils::AddPass(Graph, RDG_EVENT_NAME("LiveGas %d (%d)", static_cast<int32>(Which), Side), Shader, Parameters,
-				FComputeShaderUtils::GetGroupCount(FIntVector(Side, Side, Side), FIntVector(8, 8, 4)));
+			FComputeShaderUtils::AddPass(Graph, RDG_EVENT_NAME("LiveGas %d (%d)", static_cast<int32>(Which), Level), Shader, Parameters,
+				FComputeShaderUtils::GetGroupCount(At(Level), FIntVector(8, 8, 4)));
 		}
 
 		FRDGTextureUAVRef Out(FRDGTextureRef Texture) const { return Graph.CreateUAV(Texture); }
@@ -149,6 +153,8 @@ namespace
 		FRDGTextureRef Gas = nullptr;
 		FRDGTextureRef Walls = nullptr;
 		FRDGTextureRef Open[LiveGasPlan::Levels] = {};
+
+		const FIntVector Grid;
 
 	private:
 		void OpenAll(const FLiveGasParameters& Numbers);
@@ -162,9 +168,8 @@ namespace
 	{
 		for (int32 L = 0; L < LiveGasPlan::Levels; ++L)
 		{
-			const int32 Side = LiveGasPlan::Cells >> L;
-			Open[L] = Volume(Side, PF_FloatRGBA, TEXT("LiveGas.Open"));
-			Pass(L == 0 ? ELiveGasKernel::Open : ELiveGasKernel::OpenDown, Side, Numbers, [&](FLiveGasParameters& P)
+			Open[L] = Volume(L, PF_FloatRGBA, TEXT("LiveGas.Open"));
+			Pass(L == 0 ? ELiveGasKernel::Open : ELiveGasKernel::OpenDown, L, Numbers, [&](FLiveGasParameters& P)
 			{
 				P.Walls = L == 0 ? Walls : nullptr;
 				P.OpenIn = L == 0 ? nullptr : Open[L - 1];
@@ -182,22 +187,20 @@ namespace
 		FRDGTextureRef Left[LiveGasPlan::Levels];
 		for (int32 L = 0; L < LiveGasPlan::Levels; ++L)
 		{
-			const int32 Side = LiveGasPlan::Cells >> L;
-			Press[L] = Volume(Side, PF_R32_FLOAT, TEXT("LiveGas.Press"));
-			Want[L] = Volume(Side, PF_R32_FLOAT, TEXT("LiveGas.Want"));
-			Left[L] = Volume(Side, PF_R32_FLOAT, TEXT("LiveGas.Left"));
+			Press[L] = Volume(L, PF_R32_FLOAT, TEXT("LiveGas.Press"));
+			Want[L] = Volume(L, PF_R32_FLOAT, TEXT("LiveGas.Want"));
+			Left[L] = Volume(L, PF_R32_FLOAT, TEXT("LiveGas.Left"));
 		}
-		const auto On = [&Numbers](FLiveGasParameters& P, int32 L)
+		const auto On = [this, &Numbers](FLiveGasParameters& P, int32 L)
 		{
-			const int32 Side = LiveGasPlan::Cells >> L;
-			P.Size = FIntVector(Side, Side, Side);
+			P.Size = At(L);
 			P.Cell = Numbers.Cell * static_cast<float>(1 << L);
 		};
 		const auto Smooth = [&](int32 L, int32 Times)
 		{
 			for (int32 I = 0; I < Times * 2; ++I)
 			{
-				Pass(ELiveGasKernel::Smooth, LiveGasPlan::Cells >> L, Numbers, [&](FLiveGasParameters& P)
+				Pass(ELiveGasKernel::Smooth, L, Numbers, [&](FLiveGasParameters& P)
 				{
 					On(P, L);
 					P.Turn = I & 1;
@@ -207,7 +210,7 @@ namespace
 				});
 			}
 		};
-		Pass(ELiveGasKernel::Want, LiveGasPlan::Cells, Numbers, [&](FLiveGasParameters& P)
+		Pass(ELiveGasKernel::Want, 0, Numbers, [&](FLiveGasParameters& P)
 		{
 			P.VelIn = Vel;
 			P.OpenIn = Open[0];
@@ -220,7 +223,7 @@ namespace
 			for (int32 L = 0; L < Last; ++L)
 			{
 				Smooth(L, 2);
-				Pass(ELiveGasKernel::Left, LiveGasPlan::Cells >> L, Numbers, [&](FLiveGasParameters& P)
+				Pass(ELiveGasKernel::Left, L, Numbers, [&](FLiveGasParameters& P)
 				{
 					On(P, L);
 					P.OpenIn = Open[L];
@@ -228,7 +231,7 @@ namespace
 					P.Press = Out(Press[L]);
 					P.OutR = Out(Left[L]);
 				});
-				Pass(ELiveGasKernel::Down, LiveGasPlan::Cells >> (L + 1), Numbers, [&](FLiveGasParameters& P)
+				Pass(ELiveGasKernel::Down, L + 1, Numbers, [&](FLiveGasParameters& P)
 				{
 					On(P, L + 1);
 					P.WantIn = Left[L];
@@ -239,7 +242,7 @@ namespace
 			Smooth(Last, 8);
 			for (int32 L = Last - 1; L >= 0; --L)
 			{
-				Pass(ELiveGasKernel::Up, LiveGasPlan::Cells >> L, Numbers, [&](FLiveGasParameters& P)
+				Pass(ELiveGasKernel::Up, L, Numbers, [&](FLiveGasParameters& P)
 				{
 					On(P, L);
 					P.OpenIn = Open[L];
@@ -251,7 +254,7 @@ namespace
 			}
 		}
 		FRDGTextureRef Next = Four(TEXT("LiveGas.Vel"));
-		Pass(ELiveGasKernel::Settle, LiveGasPlan::Cells, Numbers, [&](FLiveGasParameters& P)
+		Pass(ELiveGasKernel::Settle, 0, Numbers, [&](FLiveGasParameters& P)
 		{
 			P.VelIn = Vel;
 			P.OpenIn = Open[0];
@@ -264,12 +267,11 @@ namespace
 	void FLiveGasRun::Work(const FLiveGasStep& Step)
 	{
 		const FLiveGasParameters& Numbers = Step.Numbers;
-		constexpr int32 N = LiveGasPlan::Cells;
 		if (!Step.Cells.IsEmpty())
 		{
 			const FRDGBufferRef Bytes = CreateStructuredBuffer(Graph, TEXT("LiveGas.Bytes"), sizeof(uint32), Step.Cells.Num(), Step.Cells.GetData(), Step.Cells.Num() * sizeof(uint32));
-			Walls = Volume(N, PF_R32_FLOAT, TEXT("LiveGas.Walls"));
-			Pass(ELiveGasKernel::Walls, N, Numbers, [&](FLiveGasParameters& P)
+			Walls = Volume(0, PF_R32_FLOAT, TEXT("LiveGas.Walls"));
+			Pass(ELiveGasKernel::Walls, 0, Numbers, [&](FLiveGasParameters& P)
 			{
 				P.WallBytes = Graph.CreateSRV(Bytes);
 				P.OutR = Out(Walls);
@@ -283,7 +285,7 @@ namespace
 		{
 			FRDGTextureRef NewVel = Four(TEXT("LiveGas.Vel"));
 			FRDGTextureRef NewGas = Four(TEXT("LiveGas.Gas"));
-			Pass(!Step.bLight ? ELiveGasKernel::Again : Step.bCold || Step.bInk ? ELiveGasKernel::Still : ELiveGasKernel::Light, N, Numbers, [&](FLiveGasParameters& P)
+			Pass(!Step.bLight ? ELiveGasKernel::Again : Step.bCold || Step.bInk || Step.bMiasma ? ELiveGasKernel::Still : ELiveGasKernel::Light, 0, Numbers, [&](FLiveGasParameters& P)
 			{
 				P.OpenIn = Open[0];
 				P.VelIn = Vel;
@@ -301,7 +303,7 @@ namespace
 		FRDGTextureRef GasBack = Four(TEXT("LiveGas.GasBack"));
 		for (int32 I = 0; I < 2; ++I)
 		{
-			Pass(ELiveGasKernel::Carry, N, Numbers, [&](FLiveGasParameters& P)
+			Pass(ELiveGasKernel::Carry, 0, Numbers, [&](FLiveGasParameters& P)
 			{
 				P.Way = I == 0 ? 1.0f : -1.0f;
 				P.OpenIn = Open[0];
@@ -314,7 +316,7 @@ namespace
 		}
 		FRDGTextureRef Moved = Four(TEXT("LiveGas.Vel"));
 		FRDGTextureRef Mixed = Four(TEXT("LiveGas.Gas"));
-		Pass(ELiveGasKernel::PutRight, N, Numbers, [&](FLiveGasParameters& P)
+		Pass(ELiveGasKernel::PutRight, 0, Numbers, [&](FLiveGasParameters& P)
 		{
 			P.OpenIn = Open[0];
 			P.VelIn = Vel;
@@ -327,15 +329,16 @@ namespace
 			P.OutB = Out(Mixed);
 		});
 		FRDGTextureRef Curl = Four(TEXT("LiveGas.Curl"));
-		Pass(ELiveGasKernel::Curl, N, Numbers, [&](FLiveGasParameters& P)
+		Pass(ELiveGasKernel::Curl, 0, Numbers, [&](FLiveGasParameters& P)
 		{
 			P.VelIn = Moved;
 			P.OutA = Out(Curl);
 		});
 		Vel = Four(TEXT("LiveGas.Vel"));
 		Gas = Four(TEXT("LiveGas.Gas"));
-		Pass(Step.bInk ? ELiveGasKernel::Ink : Step.bCold ? ELiveGasKernel::Cold : ELiveGasKernel::Burn, N, Numbers, [&](FLiveGasParameters& P)
+		Pass(Step.bMiasma ? ELiveGasKernel::Miasma : Step.bInk ? ELiveGasKernel::Ink : Step.bCold ? ELiveGasKernel::Cold : ELiveGasKernel::Burn, 0, Numbers, [&](FLiveGasParameters& P)
 		{
+			P.Walls = Step.bMiasma ? Walls : nullptr;
 			P.OpenIn = Open[0];
 			P.VelIn = Moved;
 			P.GasIn = Mixed;
@@ -349,9 +352,9 @@ namespace
 	void FLiveGasRun::Show(const FLiveGasParameters& Numbers, FRDGTextureRef Look, FRDGTextureRef More)
 	{
 		// The flames as lamps, a quarter as fine, their light spread a few cells further each time.
-		constexpr int32 Side = LiveGasPlan::Cells / 4;
-		FRDGTextureRef Lamp = Volume(Side, PF_R32_FLOAT, TEXT("LiveGas.Lamp"));
-		Pass(ELiveGasKernel::Lamp, Side, Numbers, [&](FLiveGasParameters& P)
+		constexpr int32 Quarter = 2;
+		FRDGTextureRef Lamp = Volume(Quarter, PF_R32_FLOAT, TEXT("LiveGas.Lamp"));
+		Pass(ELiveGasKernel::Lamp, Quarter, Numbers, [&](FLiveGasParameters& P)
 		{
 			P.GasIn = Gas;
 			P.OpenIn = Open[0];
@@ -360,8 +363,8 @@ namespace
 		FRDGTextureRef Glow = Lamp;
 		for (int32 I = 0; I < 8; ++I)
 		{
-			FRDGTextureRef Next = Volume(Side, PF_R16F, TEXT("LiveGas.Glow"));
-			Pass(ELiveGasKernel::Glow, Side, Numbers, [&](FLiveGasParameters& P)
+			FRDGTextureRef Next = Volume(Quarter, PF_R16F, TEXT("LiveGas.Glow"));
+			Pass(ELiveGasKernel::Glow, Quarter, Numbers, [&](FLiveGasParameters& P)
 			{
 				P.GasIn = Gas;
 				P.OpenIn = Open[0];
@@ -371,8 +374,9 @@ namespace
 			});
 			Glow = Next;
 		}
-		Pass(ELiveGasKernel::Show, LiveGasPlan::Cells, Numbers, [&](FLiveGasParameters& P)
+		Pass(ELiveGasKernel::Show, 0, Numbers, [&](FLiveGasParameters& P)
 		{
+			P.Walls = Walls;
 			P.GasIn = Gas;
 			P.OpenIn = Open[0];
 			P.LampIn = Glow;
@@ -403,20 +407,28 @@ bool FLiveGasFire::IsSupported()
 	return GMaxRHIFeatureLevel >= ERHIFeatureLevel::SM5 && GIsRHIInitialized && !IsRunningCommandlet();
 }
 
-bool FLiveGasFire::MakeTargets(UObject* Outer, UTextureRenderTargetVolume*& Look, UTextureRenderTargetVolume*& More)
+bool FLiveGasFire::MakeTargets(UObject* Outer, UTextureRenderTargetVolume*& Look, UTextureRenderTargetVolume*& More, bool bLow)
 {
-	const auto Make = [Outer](EPixelFormat Format)
+	const auto Make = [Outer, bLow](EPixelFormat Format)
 	{
 		UTextureRenderTargetVolume* Target = NewObject<UTextureRenderTargetVolume>(Outer ? Outer : GetTransientPackage(), NAME_None, RF_Transient);
 		Target->bCanCreateUAV = true;
 		Target->ClearColor = FLinearColor::Transparent;
 		Target->bForceLinearGamma = true;
-		Target->Init(LiveGasPlan::Cells, LiveGasPlan::Cells, LiveGasPlan::Cells, Format);
+		constexpr int32 N = LiveGasPlan::Cells;
+		if (bLow)
+		{
+			Target->Init(LiveGasPlan::Miasma::CellsWide, LiveGasPlan::Miasma::CellsWide, LiveGasPlan::Miasma::CellsHigh, Format);
+		}
+		else
+		{
+			Target->Init(N, N, N, Format);
+		}
 		Target->UpdateResourceImmediate(true);
 		return Target;
 	};
 	Look = Make(PF_FloatRGBA);
-	More = Make(PF_G16R16F);
+	More = Make(bLow ? PF_FloatRGBA : PF_G16R16F);
 	return Look && More;
 }
 
@@ -458,9 +470,21 @@ FLiveGasFire::FLiveGasFire(const FLiveGasInk& Ink, float ReachM, uint32 InSeed, 
 	Shown = BoxOf(0);
 }
 
+FLiveGasFire::FLiveGasFire(const FLiveGasMiasma& InMiasma, float ReachM, uint32 InSeed, const FVector2f& InWind, const FVector3f& ToSun)
+	: FLiveGasFire(ReachM, 0.0f, InSeed, InWind, ToSun)
+{
+	bMiasma = true;
+	Miasma = InMiasma;
+	for (LiveGasPlan::FPiece& Piece : Pieces)
+	{
+		Piece.Heat = 0.0f;
+	}
+	Shown = BoxOf(0);
+}
+
 void FLiveGasFire::Shut()
 {
-	if (bInk && ShutAt < 0.0f)
+	if ((bInk || bMiasma) && ShutAt < 0.0f)
 	{
 		ShutAt = Age;
 	}
@@ -468,6 +492,10 @@ void FLiveGasFire::Shut()
 
 bool FLiveGasFire::IsOver() const
 {
+	if (bMiasma)
+	{
+		return ShutAt >= 0.0f && Age - ShutAt >= LiveGasPlan::Miasma::Shuts;
+	}
 	if (bInk)
 	{
 		return ShutAt >= 0.0f && Age - ShutAt >= LiveGasPlan::Ink::Shuts;
@@ -497,6 +525,14 @@ FLiveGasBox FLiveGasFire::BoxOf(int32 InStage) const
 		Along.Low = FVector3f(LiveGasPlan::Cold::LowOf(ColdFrom.X, Blast.Way.X, Reach, false), LiveGasPlan::Cold::LowOf(ColdFrom.Y, Blast.Way.Y, Reach, false),
 			LiveGasPlan::Cold::LowOf(ColdFrom.Z, Blast.Way.Z, Reach, true));
 		return Along;
+	}
+	if (bMiasma)
+	{
+		FLiveGasBox Around;
+		Around.Cell = LiveGasPlan::Miasma::CellOf(Reach);
+		Around.Cells = FIntVector(LiveGasPlan::Miasma::CellsWide, LiveGasPlan::Miasma::CellsWide, LiveGasPlan::Miasma::CellsHigh);
+		Around.Low = FVector3f(-0.5f * Around.Wide(), -0.5f * Around.Wide(), 0.0f);
+		return Around;
 	}
 	if (bInk)
 	{
@@ -543,12 +579,12 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 	{
 		// The very first at once, so that something is there.
 		const float First = Steps == 0 && Work.IsEmpty() ? LiveGasPlan::StepAt(Age) : 0.0f;
-		const float Dt = bInk ? LiveGasPlan::Ink::StepFor(Age, FMath::Max(Owed, First), Room) : bCold ? LiveGasPlan::Cold::StepFor(Age, FMath::Max(Owed, First), Room) : LiveGasPlan::StepFor(Age, FMath::Max(Owed, First), Room);
+		const float Dt = bMiasma ? LiveGasPlan::Miasma::StepFor(Age, FMath::Max(Owed, First), Room) : bInk ? LiveGasPlan::Ink::StepFor(Age, FMath::Max(Owed, First), Room) : bCold ? LiveGasPlan::Cold::StepFor(Age, FMath::Max(Owed, First), Room) : LiveGasPlan::StepFor(Age, FMath::Max(Owed, First), Room);
 		if (Dt <= 0.0f)
 		{
 			break;
 		}
-		const int32 Now = bCold || bInk ? 0 : LiveGasPlan::StageOf(Age);
+		const int32 Now = bCold || bInk || bMiasma ? 0 : LiveGasPlan::StageOf(Age);
 		if (!HasCells(Now))
 		{
 			break;
@@ -570,8 +606,8 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 			bCellsNew = false;
 			Step.bOpen = true;
 		}
-		constexpr int32 N = LiveGasPlan::Cells;
-		P.Size = FIntVector(N, N, N);
+		P.Size = Shown.Cells;
+		P.Box = FVector3f(Shown.Cells);
 		P.Turn = 0;
 		P.Seed = static_cast<int32>(Seed);
 		P.Cell = Shown.Cell;
@@ -600,6 +636,13 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 		{
 			P.JetAt = FVector4f(0.0f, 0.0f, 0.0f, LiveGasPlan::Ink::WideAt(Age, Reach));
 			P.JetWay = FVector4f(0.0f, 0.0f, 1.0f, ShutAt < 0.0f ? 1.0f : 0.0f);
+		}
+		Step.bMiasma = bMiasma;
+		if (bMiasma)
+		{
+			P.JetAt = FVector4f(0.0f, 0.0f, 0.0f, Miasma.Hole * Open);
+			P.JetWay = FVector4f(0.0f, 0.0f, 1.0f, ShutAt < 0.0f ? 1.0f : 0.0f);
+			P.Ring = FVector3f(Miasma.GroundLow, FMath::Max(Miasma.GroundSpan, 0.05f), 1.0f);
 		}
 		Step.Rounds = LiveGasPlan::RoundsAt(Age);
 		P.Bodies = FMath::Min(Bodies.Num(), MostBodies);
@@ -640,7 +683,7 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 	{
 		return false;
 	}
-	ENQUEUE_RENDER_COMMAND(LiveGasWork)([Keep = Held, Work = MoveTemp(Work), LookTo, MoreTo](FRHICommandListImmediate& RHICmdList)
+	ENQUEUE_RENDER_COMMAND(LiveGasWork)([Keep = Held, Work = MoveTemp(Work), Grid = Shown.Cells, LookTo, MoreTo](FRHICommandListImmediate& RHICmdList)
 	{
 		FRHITexture* const LookRHI = LookTo->GetTextureRHI();
 		FRHITexture* const MoreRHI = MoreTo->GetTextureRHI();
@@ -652,7 +695,7 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 		{
 			RDG_EVENT_SCOPE_STAT(Builder, LiveGasStat, "LiveGas");
 			RDG_GPU_STAT_SCOPE(Builder, LiveGasStat);
-			FLiveGasRun Run(Builder);
+			FLiveGasRun Run(Builder, Grid);
 			const auto Back = [&Builder](const TRefCountPtr<IPooledRenderTarget>& From) { return From.IsValid() ? Builder.RegisterExternalTexture(From) : nullptr; };
 			Run.Vel = Back(Keep->Vel);
 			Run.Gas = Back(Keep->Gas);

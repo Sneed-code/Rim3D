@@ -624,6 +624,126 @@ void KInk(int3 p)
 	PUT(OutB, p, k);
 }
 
+// ---- Miasma (docs/design/void-rift.md): KMiasma takes the place of KBurn. Its box is wide and low, and its height is counted from the ground
+// under each column, so it lies on a slope as it lies on a floor. In Gas: the light of what is below (x), the miasma (z). JetAt: the middle
+// of the rift and how wide it is now; JetWay.w: 1 while it is open, 0 once it shuts. Ring: how low the lowest ground in the box is, and how
+// much higher the highest, metres; Walls holds that height beside what is solid (LiveGasFire.cpp, FillGround).
+
+float GroundAt(int3 p)
+{
+	float w = GET(Walls, int3(clamp(p.x, 0, Size.x - 1), clamp(p.y, 0, Size.y - 1), 0)).x;
+	return Ring.x + Ring.y * (w < 0.5 ? w : w - 0.6) * 2.5;
+}
+
+// The ragged edge of the rift, a share of its width: the look and the sim's spots (Rifts.cpp) have the same line.
+float RiftEdge(float x, float y, float seed)
+{
+	float a = atan2(y, x + 0.00001);
+	return 0.84 + 0.09 * sin(2.0 * a + seed * 1.7) + 0.07 * sin(3.0 * a + seed * 2.9) + 0.045 * sin(7.0 * a + seed * 0.7) + 0.025 * sin(13.0 * a + seed * 4.1);
+}
+
+void KMiasma(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+	float reach = 4.5 * Scale;
+	float open = JetWay.w;
+	float r = length(float2(o.x, o.y));
+	float edge = max(JetAt.w, 0.05) * RiftEdge(o.x, o.y, float(Seed));
+	float swell = 0.0;
+	k.y = 0.0;
+	k.w = 0.0;
+	if (on.w > 0.5)
+	{
+		// It wells up in slow lumps, never as an even sheet, and only down at the ground.
+		// It comes up along the rim more than over the middle, so that one can look down the hole now and then.
+		float over = saturate((edge - r) / (0.30 * edge + 0.05)) * (1.0 - 0.85 * saturate((0.80 * edge - r) / (0.35 * edge + 0.05)));
+		float low = over * saturate(1.0 - o.z / 0.42);
+		float lump = Cloud(float3(m.x * 1.15, m.y * 1.15, Clock * 0.50), Seed + 35);
+		float want = low * (0.55 + 4.2 * lump * lump);
+		k.z += open * max(0.0, want - k.z) * (1.0 - exp(-Dt * 14.0));
+		// What shines up out of it: seams of cold light that open and shut under the lumps.
+		float seam = saturate(1.0 - 7.0 * abs(Cloud(float3(m.x * 0.9, m.y * 0.9, Clock * 0.22), Seed + 41) - 0.5));
+		k.x = k.x * exp(-Dt * 5.0);
+		k.x = max(k.x, open * low * seam * 1.15 * saturate(1.0 - o.z / 0.25));
+		// Air wears it away, at its edge most of all and above a person's waist; shut off, it is gone in a few breaths.
+		float past = saturate((r / reach - 0.62) / 0.38);
+		float high = saturate((o.z - 0.75) / 0.9);
+		k.z = max(0.0, k.z * exp(-Dt * (0.030 + 0.85 * past * past + 0.9 * high + 0.55 * (1.0 - open))) - Dt * (0.007 + 0.10 * past + 0.05 * high + 0.07 * (1.0 - open)));
+		// It evens out sideways as it creeps: without that its foot runs out in fine spokes.
+		float beside = 0.25 * (GET(GasIn, p + X).z * GET(OpenIn, p + X).w + GET(GasIn, p - X).z * GET(OpenIn, p - X).w + GET(GasIn, p + Y).z * GET(OpenIn, p + Y).w + GET(GasIn, p - Y).z * GET(OpenIn, p - Y).w);
+		k.z = lerp(k.z, max(beside, 0.6 * k.z), 1.0 - exp(-Dt * 0.055 / (Cell * Cell)));
+		float up = open * low * (0.08 + 0.42 * lump);
+		v.z = lerp(v.z, up, low * open * (1.0 - exp(-Dt * 5.0)));
+		swell = open * low * (1.6 + 5.0 * lump);
+		// Where it lies thick it goes on swelling: that is what gives it its depth, up to a person's knees.
+		swell += 2.2 * open * saturate(k.z - 0.25) * saturate((0.55 - o.z) / 0.25) * (1.0 - past);
+		// It shuts: what lies about goes back down the hole.
+		if (open < 0.5)
+		{
+			float back = saturate(k.z * 2.0) * (1.0 - exp(-Dt * 1.6)) * saturate(1.0 - r / reach);
+			v.x = lerp(v.x, o.x / max(r, 0.2) * -2.6, back);
+			v.y = lerp(v.y, o.y / max(r, 0.2) * -2.6, back);
+			swell -= 1.5 * low;
+		}
+		// Far heavier than air: it falls back, runs out along the ground, down into hollows and round whatever stands there.
+		// Up to a person's knees it bears itself, or it would lie there as thin as water.
+		float heavy = lerp(2.0, 9.0, saturate((o.z - 0.15) / 0.45));
+		float below = p.z > 0 ? GET(GasIn, p - Z).z : k.z;
+		v.z -= Dt * heavy * min(0.5 * (k.z + below), 1.6);
+		float dense = min(k.z, 1.6);
+		v.x -= Dt * heavy * 1.6 * dense * (GroundAt(p + X) - GroundAt(p - X)) / (2.0 * Cell);
+		v.y -= Dt * heavy * 1.6 * dense * (GroundAt(p + Y) - GroundAt(p - Y)) / (2.0 * Cell);
+		// Grass and stones hold its foot, so its front rolls over itself.
+		float drag = exp(-Dt * (0.12 + 0.8 * saturate(1.0 - o.z / 0.16)));
+		v.x *= drag;
+		v.y *= drag;
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+	{
+		float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+		g = g / (length(g) + 0.0001);
+		float4 c = GET(CurlIn, p);
+		float there = saturate(k.z * 2.0);
+		float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x) * (0.25 * Whirl * Cell * Dt * there);
+		float stir = 1.5 * Dt * there;
+		float3 n = m * 1.2 - float3(0.0, 0.0, Clock * 0.5);
+		v.x += push.x + stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+		v.y += push.y + stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+		v.z += push.z + stir * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+	}
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 12.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 4.0 * (1.0 - side / CALM));
+	}
+	float3 low1 = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low1 = BodySpeed(b); }
+	}
+	v.x = lerp(low1.x, v.x, on.x);
+	v.y = lerp(low1.y, v.y, on.y);
+	v.z = lerp(low1.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
 // ---- The air keeps its room, but for what swells.
 
 void KWant(int3 p)
@@ -764,7 +884,7 @@ float Shade(float3 q, float3 way)
 	return exp(-thick);
 }
 
-// Look: heat, soot, the sky it sees, the flames' light on it, each as the root. More: dust, the sun on it.
+// Look: heat, soot, the sky it sees, the flames' light on it, each as the root. More: dust, the sun on it, and of a miasma how high the ground is.
 void KShow(int3 p)
 {
 	float4 k = GET(GasIn, p);
@@ -780,5 +900,5 @@ void KShow(int3 p)
 		glow = TAPL(LampIn, (q - float3(1.5, 1.5, 1.5)) * 0.25).x;
 	}
 	PUT(OutA, p, float4(sqrt(saturate(k.x / 3.2)), sqrt(saturate(soot * 0.5)), sky, sqrt(saturate(glow * 0.35))));
-	PUT(OutB, p, float4(sqrt(saturate(k.w * 0.7)), sun, 0.0, 0.0));
+	PUT(OutB, p, float4(sqrt(saturate(k.w * 0.7)), sun, Ring.z > 0.5 ? (GroundAt(p) - Ring.x) / max(Ring.y, 0.001) : 0.0, 0.0));
 }

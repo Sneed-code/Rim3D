@@ -34,6 +34,8 @@ struct FSpellGasStats
 	int32 ColdBlasts = 0;    // blasts of icy wind
 	int32 ColdFrames = 0;    // frames x such blasts on the screen
 	int32 Maws = 0;          // starless maws that were worked out live
+	int32 Rifts = 0;         // of void rifts, worked out live
+	int32 RiftFrames = 0;    // frames x those on the screen
 	int32 MawFrames = 0;     // frames x such maws on the screen
 	int32 LiveSolids = 0;    // most blocks (walls, trunks, furniture) one had about it
 };
@@ -82,6 +84,14 @@ public:
 	/** Each frame it stands: `bOwn`, the player's side sees through it, darkly. False: it is not there (any more). */
 	bool KeepMaw(uint32 Number, bool bOwn);
 	void ShutMaw(uint32 Number);
+	/**
+	 * The miasma of a void rift (docs/design/void-rift.md): `HoleM` metres from its middle to its edge once it is open, lying out to `ReachM`
+	 * over the ground there and round whatever stands on it. `Seed`, a small number, is the shape of its edge. 0 when it can't be worked out here.
+	 */
+	uint32 OpenRift(const FVector& Floor, float ReachM, float HoleM, int32 Level, uint32 Seed);
+	/** Each frame it is open: how far, 0 to 1. False: it is not there (any more). */
+	bool KeepRift(uint32 Number, float Open);
+	void ShutRift(uint32 Number);
 	/** What sun and sky are worth on the screen now, and where the sun stands, for a material that lights itself. */
 	void SetDaylight(UMaterialInstanceDynamic& Material, const FQuat& Box) const;
 	const FSpellGasStats& GetStats() const { return Stats; }
@@ -127,7 +137,11 @@ private:
 	void Drop(FCloud& Cloud);
 	/** A live fire there: false where the graphics card can't, the material is missing, it is far off or enough of them burn already. */
 	/** Room for one more live one: two volumes to see it by. */
-	bool TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material);
+	bool TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material, bool bLow = false);
+	/** Adds it, in place of the oldest when there are enough; never of a rift, which stands for a minute and more. */
+	void AddBurst(FCloud&& Cloud);
+	/** The ground at (X, Y), metres of the sim, on that level: a storey is flat. */
+	float GroundOf(const USimSubsystem& Source, const FCloud& Cloud, float X, float Y) const;
 	bool StartLive(FCloud& Cloud, const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
 	void GatherSolids(FCloud& Cloud, const USimSubsystem& Source) const;
 	void FillBox(FCloud& Cloud, const USimSubsystem& Source, int32 Stage) const;
@@ -162,6 +176,8 @@ private:
 	TObjectPtr<UMaterialInterface> ColdMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> InkMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> MiasmaMaterial;
 	uint32 LastBlow = 0;
 	/** What the live fires are seen by, two volumes each; kept for the next one. */
 	UPROPERTY(Transient)
@@ -169,6 +185,8 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextureRenderTargetVolume>> LiveMore;
 	TArray<bool> LiveTaken;
+	/** Which of them are a miasma's, which has a box of its own shape. */
+	TArray<bool> LiveLow;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> CinderMaterial;
 	UPROPERTY(Transient)
