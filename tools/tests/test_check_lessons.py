@@ -32,6 +32,10 @@ class CheckLessons(unittest.TestCase):
                                               "auto B = Async(EAsyncExecution::Thread, X);\nauto C = RimWork::Run(X);\n")
         self.assertEqual(self.codes(), [("A.cpp", 2, "shared-pool")])
 
+    def test_merge_marker(self):
+        self.write("game/Source/Rim3D/A.cpp", '#include "A.h"\n||||||| 15d585912\n#include "B.h"\n// ======= a line of our own\n')
+        self.assertEqual(self.codes(), [("A.cpp", 2, "merge-marker")])
+
     def test_const_sim(self):
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tcolony::Sim& S = *Bridge.GetSim();\n\tconst colony::Sim& T = *Bridge.GetSim();\n"
                                               "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")
