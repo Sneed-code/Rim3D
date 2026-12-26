@@ -6750,7 +6750,6 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.list("told", t.told, [&](int& id) { ar.value(nullptr, id); });
         });
     });
-=======
     // A vent whose generator (or plan) is just gone has no geyser on it yet (Construction::respawnGeysers).
     ar.section("vents", 1, [&] {
         d.ventsSaved = true;
