@@ -1,0 +1,32 @@
+{
+  "freed": {
+    "digest": "c5abf4cb89",
+    "proof": "commit:6cfed499b",
+    "answer": "Both pointers are kept alive elsewhere. FWallStub.Surface comes from BuildingSubsystem::GetWallSurface, which keeps every surface in Surfaces (UPROPERTY map); a stub lives only while the low walls are built, and what is drawn with it is held in RoomViewSubsystem's Kept (UPROPERTY). FPlantVisual.Mesh: every mesh goes into TerrainSubsystem's PlantMeshes (UPROPERTY) right before the visual is added, at all five places, and both lists are emptied together."
+  },
+  "clock": {
+    "digest": "156ad956af",
+    "proof": "commit:6cfed499b",
+    "answer": "PhaseStart only counts how often the ghost was worked out against the same real clock the game limits it by: 4 a second, plus one for each move, plus 4 spare. Fewer frames make fewer rebuilds, never more, so 8 frames a second passes more easily. The frame times themselves fail only when three of the five views are over budget, each against the plain view of the same run (twice that plus 10 ms), not against a fixed number."
+  },
+  "both-sides": {
+    "digest": "9e7985db66",
+    "proof": "commit:6cfed499b",
+    "answer": "All eighteen read whole on 12-26. Sim: movePawns (body shapes, doors as one piece, a person held back too long squeezes past), the constructor's hooks (doors, the wheels' own ground, big bodies), applyCommand (door orders), stepOnce (god mode crops, squads dropGone), writeSnapshot (door rows, turnPerStep) work on different values. Unreal: BuildGhost and DrawGhost share the lock-on place looked up on a move or twice a second; ScanThings and the building Tick keep cut walls and door rows apart; Fight counts one flash a shot, from GunFlash; in Pawn, PitchedRoof, WeaponDraw, WindowLight and LoadPlantVisuals one side adds only the frame time line; Orders keeps both sides' settings; SmokeTest and SmokeTestHud hold both sides' phases and the 0.1 s frame limit."
+  },
+  "lost-lines": {
+    "digest": "233b96dc85",
+    "proof": "commit:6cfed499b",
+    "answer": "On purpose: the ghost's corner is no longer worked out in the key itself every frame, it comes from GhostCorner, which is looked up when the held building moves or twice a second (joining 7nctnj with ekemkj). The key still changes with every new corner, so the ghost is redrawn as before."
+  },
+  "old-rule": {
+    "digest": "e1befad3cc",
+    "proof": "log:docs/gate/logs/playtest-scenes.txt",
+    "answer": "The animals only gain body lengths and flock kinds, no number a test names: the row of 17 was played for the test's 13 seconds at speed 3 and all 17 live and stand near, mid and far (3, 3, 11); the picture row and the T-rex behind it all appear. The utahraptor and the T-rex keep their riders for the phase's 69 steps. The glass double door is a motor door now: the ring is still a sealed glass house of 28 panes and the blast breaks 3. The big roller door's own phase expects the new motor: all 10 cells stand equally open, full after 45 of 135 steps."
+  },
+  "scene": {
+    "digest": "b0b210b747",
+    "proof": "log:docs/gate/logs/playtest-scenes.txt",
+    "answer": "Played on this pack's data: Carry (kit: rifle and shield go on, shield slung), ColonyView (cview: 1,244 parts add 709 things, none refused), GunFlash (gflash: armed at once, three shots in 90 steps), Hud (hudd: 6 colonists, the door goes down and loses its first hit points after about 100 steps, at both ends of the wait before it), Melee shield_away (kit: rifle up, shield slung), Riding (ride), Workshop shutter (shut: 924 parts, none missing). Levels: read against its own house phase, the ring has 23 walls and a door and the person stands inside on a free cell. Nothing in the scene changed in Creator (the head's shape is always the person's own), NewGame (two faces and the mesh's name are looked at), Idle (one order sent once by a flag), Fights (waits for the new muzzle light) and OrdersWorld (mouse place from the game's own window)."
+  }
+}
