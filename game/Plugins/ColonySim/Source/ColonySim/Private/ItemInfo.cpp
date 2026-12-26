@@ -147,6 +147,11 @@ void itemTipWeapon(const Sim& sim, Entity thing, const Def& def, ItemTip& tip) {
                                      "", TipTone::White});
             }
         }
+        if (const int most = combat.ammoHolds(id); most > 0) {  // a launcher (docs/design/launcher-ammo.md)
+            const int left = combat.ammoLeft(thing);
+            tip.lines.push_back({"Ammo " + std::to_string(left < 0 ? most : left) + " of " + std::to_string(most),
+                                 itemTipCapital(defs.get(combat.ammoOf(id)).label()), left == 0 ? TipTone::Red : TipTone::White});
+        }
         const float accuracy = combat.rangedAccuracyFactor(thing);
         if (def.has("stats.accuracyShort")) {
             const auto pct = [&](const char* key) {

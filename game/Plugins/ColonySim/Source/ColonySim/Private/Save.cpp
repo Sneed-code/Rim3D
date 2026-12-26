@@ -535,6 +535,7 @@ struct SaveEntity {
     std::optional<Suicide> suicide;  // section "fighters" 8 (the hunter-killer drone's fuse)
     std::optional<PawnLooks> looks;  // format 16 on
     std::optional<Magazine> magazine;  // format 17 on
+    std::optional<WeaponAmmo> weaponAmmo;  // a launcher's rounds left (combat section 10)
     std::optional<SaveBillList> bills;      // format 18 on
     std::optional<PowerPart> power;         // section "power"
     std::optional<SaveJoy> joy;             // section "recreation"
@@ -5307,13 +5308,16 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("mood", 1, [&] {
         saveParts(ar, "mood", e, &SaveEntity::mood, [&](Mood& m) { saveMoodPart(ar, m); });
     });
-    ar.section("combat", 9, [&] {
+    ar.section("combat", 10, [&] {
         saveParts(ar, "posture", e, &SaveEntity::posture, [&](Posture& p) { savePosturePart(ar, p); });
         saveParts(ar, "gear", e, &SaveEntity::gear, [&](Gear& g) { saveGearPart(ar, g); });
         saveParts(ar, "equippedBy", e, &SaveEntity::equippedBy, [&](EquippedBy& b) { saveEquippedByPart(ar, b); });
         saveParts(ar, "shooter", e, &SaveEntity::shooter, [&](Shooter& sh) { saveShooterPart(ar, sh); });
         saveParts(ar, "projectile", e, &SaveEntity::projectile, [&](SaveProjectile& sp) { saveProjectilePart(ar, sp); });
         saveParts(ar, "magazine", e, &SaveEntity::magazine, [&](Magazine& m) { saveMagazinePart(ar, m); });
+        if (ar.sectionVersion() >= 10) {  // launchers' ammo
+            saveParts(ar, "weaponAmmo", e, &SaveEntity::weaponAmmo, [&](WeaponAmmo& a) { ar.value("left", a.left); });
+        }
         if (ar.sectionVersion() >= 3) {  // AN1
             saveParts(ar, "staggered", e, &SaveEntity::staggered, [&](Staggered& s) { saveStaggeredPart(ar, s); });
         }
@@ -8245,6 +8249,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Magazine* magazine = reg.try_get<Magazine>(e)) {
         out.magazine = *magazine;
     }
+    if (const WeaponAmmo* ammo = reg.try_get<WeaponAmmo>(e)) {
+        out.weaponAmmo = *ammo;
+    }
     if (const DefensePlan* plan = reg.try_get<DefensePlan>(e)) {
         out.defense = *plan;
     }
@@ -9136,6 +9143,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.magazine) {
         reg.emplace<Magazine>(entity, *e.magazine);
+    }
+    if (e.weaponAmmo) {
+        reg.emplace<WeaponAmmo>(entity, *e.weaponAmmo);
     }
     if (e.kick) {
         reg.emplace<RecoilKick>(entity, *e.kick);

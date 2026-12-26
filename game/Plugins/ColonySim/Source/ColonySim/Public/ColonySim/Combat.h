@@ -161,6 +161,12 @@ struct Magazine {
     int rounds = 0;
 };
 
+// On a launcher (a gun with an `ammo` block) once it has been fired: the rounds left with it, the loaded ones
+// included. Without one it is full, as it was made. It stays with the weapon whoever holds it (docs/design/launcher-ammo.md).
+struct WeaponAmmo {
+    int left = 0;
+};
+
 // On a gun item with upgrade parts fitted (P4, docs/design/repair.md): the factors the parts together put on the
 // def's numbers. The gun's range (for the fighter AI), accuracy at every distance, magazine size (at least one
 // round more if it grows), reload time, cooldown after a burst, warm-up (aiming time) and recoil (the spread
@@ -587,6 +593,28 @@ public:
     int roundsLeft(Entity pawn) const;
     int magazineSize(Entity pawn) const;
     bool reloading(Entity pawn) const;
+    // The rounds a reload of the gun in its hands would end with: its magazine, or what is left of a launcher's ammo.
+    int reloadTarget(Entity pawn) const;
+
+    // Launchers' ammo (docs/design/launcher-ammo.md). What a weapon def holds in all (0: its spare magazines never run
+    // out) and the item that fills it; what is left with a weapon item (-1: never runs out). A machine feeds any gun
+    // from its own body, so for one `outOfAmmo` is never true.
+    int ammoHolds(DefId weapon) const;
+    DefId ammoOf(DefId weapon) const;
+    int ammoLeft(Entity weapon) const;
+    bool outOfAmmo(Entity pawn, Entity weapon) const;
+    bool outOfAmmo(Entity pawn) const;  // the weapon in its hands
+    // The weapons on the pawn (hands, body, bag) that lack rounds `ammo` fills, and how many rounds they lack.
+    int ammoMissing(Entity pawn, DefId ammo) const;
+    // The kinds of ammo the weapons in its hands and on its body lack.
+    std::vector<DefId> ammoWanted(Entity pawn) const;
+    // Fills the pawn's launchers from a crate (`item`, a stack of rounds), the one in its hands first. What doesn't fit
+    // stays in the crate; an empty crate is gone. False, with the reason, if nothing went in.
+    bool loadAmmo(Entity pawn, Entity item, std::string* why = nullptr);
+    // The same from a crate in its own bag. False if there is none to use.
+    bool loadAmmoFromBag(Entity pawn);
+    // Every launcher on the pawn full again (the gun range, god mode).
+    void fillAmmo(Entity pawn);
     // Ends an aimed shot still in its warm-up (a fighter that has to dodge). Nothing mid-burst.
     void cancelAim(Entity pawn);
 

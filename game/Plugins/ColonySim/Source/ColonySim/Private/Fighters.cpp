@@ -304,6 +304,9 @@ float FighterSystem::weaponRange(Entity pawn) const {
     if (gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon)) {
         return 0.0f;
     }
+    if (combat_.outOfAmmo(pawn, gear->weapon)) {
+        return 0.0f;  // a launcher with nothing left to fire (docs/design/launcher-ammo.md): it fights as if unarmed
+    }
     const DefId def = reg.get<Thing>(gear->weapon).def;
     const WeaponMods* mods = reg.try_get<WeaponMods>(gear->weapon);  // upgrade parts (P4)
     return def.value < range_.size() ? range_[def.value] * (mods != nullptr ? mods->range : 1.0f) : 0.0f;
@@ -2088,6 +2091,9 @@ void FighterSystem::chooseWeapon(Entity pawn, const Fighter& f) {
     const WeaponSlot* order = d <= meleeBand ? kClose : d <= sidearmBand ? kMiddle : kFar;
 
     const auto reach = [&](Entity item) {
+        if (combat_.outOfAmmo(pawn, item)) {
+            return 0.0f;
+        }
         const DefId def = reg.get<Thing>(item).def;
         const WeaponMods* mods = reg.try_get<WeaponMods>(item);
         return def.value < range_.size() ? range_[def.value] * (mods != nullptr ? mods->range : 1.0f) : 0.0f;
@@ -2103,7 +2109,7 @@ void FighterSystem::chooseWeapon(Entity pawn, const Fighter& f) {
     }
     if (!found) {
         // Nothing reaches: keep a gun already in the hands, else take the one that reaches furthest.
-        if (armed && hands != WeaponSlot::Melee) {
+        if (armed && hands != WeaponSlot::Melee && !combat_.outOfAmmo(pawn)) {
             return;
         }
         float best = 0.0f;
@@ -2219,7 +2225,7 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
     const PawnInfo* target = info(f.target);
     const bool canShoot = target != nullptr && f.canFire && !panicked(pawn, f);
     if (canShoot && phase == ShotPhase::Reloading &&
-        static_cast<float>(combat_.roundsLeft(pawn)) >= rules_.reloadBelow * static_cast<float>(combat_.magazineSize(pawn)) &&
+        static_cast<float>(combat_.roundsLeft(pawn)) >= rules_.reloadBelow * static_cast<float>(combat_.reloadTarget(pawn)) &&
         combat_.stopReload(pawn)) {
         return;  // shells loaded one at a time: enough of them in, and there is something to shoot at
     }
@@ -2712,7 +2718,7 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
 // what is left is less than a volley. Friends close by don't all reload at once: while one of them does, the others
 // wait unless they are as good as dry.
 void FighterSystem::tacticalReload(Entity pawn, const Fighter& f, bool canShoot) {
-    const int size = combat_.magazineSize(pawn);
+    const int size = combat_.reloadTarget(pawn);
     if (size <= 1) {
         return;
     }

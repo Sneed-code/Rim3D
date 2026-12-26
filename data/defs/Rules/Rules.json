@@ -31,6 +31,7 @@
     "dodgeRoll": { "startUpSteps": 3, "rollSteps": 15, "hitProofSteps": 12, "recoverySteps": 9, "cooldownSteps": 6, "distance": 4.0 },
     "cooldownBursts": { "shotsFactor": 3, "gapFactor": 0.5, "reloads": true },
     "reloading": { "magazineIn": 0.65, "settleSteps": 6 },
+    "launcherAmmo": { "shell": 10, "rocket": 4 },
     "unverified": ["accuracyDistances", "minHitChance", "stagger"],
     "ours": ["defaultShootingSkill", "standardTarget", "playerSpreadDistance", "playerSpreadFactor", "gravity", "recoilRecoveryPerSecond",
              "recoilSkillReduction", "maxFlightSeconds", "reactionStepsBySkill", "leadBySkill", "leadErrorBySkill",
@@ -38,6 +39,7 @@
              "recoilKickMaxDegrees", "dodgeRoll", "weaponSwitchSteps", "poise",
              "shootingTierMiss", "shootingHitTiers: sneed 2026-12-04, computer-run people hit a standing man 33/50/66/80/100% of the time at Shooting 1-4/5-8/9-12/13-16/17+",
              "cooldownBursts: sneed 2026-11-17, three times the shots, half the gap, the cooldown from the first shot; since 2026-12-23 only turrets, machines and guns without a magazine have the hidden store, the rest reload (docs/design/reloading.md)",
+             "launcherAmmo: how many shots a launcher holds in all, new and full (sneed 2026-12-26: 10, fewer for rocket launchers; the 4 is ours), docs/design/launcher-ammo.md",
              "reloading: the share of a reload after which the new magazine is in, and the steps from the last shot to the hands leaving the gun"]
   },
   {

@@ -3347,7 +3347,11 @@ FString UWeaponDrawSubsystem::DescribeCarried(const colony::ThingView& View) con
 			continue;
 		}
 		++Carried;
-		const FString Label = UTF8_TO_TCHAR(Bridge->GetDefs()->get(View.carried[Slot]).label().c_str());
+		FString Label = UTF8_TO_TCHAR(Bridge->GetDefs()->get(View.carried[Slot]).label().c_str());
+		if (View.carriedAmmo[Slot] >= 0)
+		{
+			Label += FString::Printf(TEXT(" (%d)"), View.carriedAmmo[Slot]);  // a launcher's ammo (docs/design/launcher-ammo.md)
+		}
 		const bool bHeld = View.weapon.valid() && View.weapon == View.carried[Slot];
 		Line += bHeld ? FString::Printf(TEXT("  [%s]"), *Label) : FString::Printf(TEXT("  %s"), *Label);
 	}

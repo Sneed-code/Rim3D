@@ -6,6 +6,8 @@
     {"name": "PaintingFancyB", "id": "fancy_picture_frame_02"},
     {"name": "Couch", "id": "sofa_02"},
     {"name": "Ottoman", "id": "Ottoman_01"},
+    {"name": "AmmoCrateShells", "id": "old_military_crate", "keep": "_a$", "size": 0.75},
+    {"name": "AmmoCrateRockets", "id": "wooden_military_crate", "size": 0.85},
     {"name": "Chandelier", "id": "Chandelier_01"},
     {"name": "CeilingLamp", "id": "hanging_industrial_lamp"},
     {"name": "WallLamp", "id": "industrial_wall_lamp"},

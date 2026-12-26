@@ -352,6 +352,12 @@ struct ThingView {
     int rounds = 0;
     int magazineSize = 0;
     bool reloading = false;
+    // A launcher's ammo (docs/design/launcher-ammo.md): the rounds left, the loaded ones included, and the most it holds,
+    // for the weapon in a pawn's hands or a weapon lying about (-1 and 0: it never runs out). And the rounds a reload
+    // would end with.
+    int ammoLeft = -1;
+    int ammoHolds = 0;
+    int reloadTarget = 0;
     // The reload under way (docs/design/reloading.md): its steps left and in all, and whether the gun had run dry.
     int reloadLeft = 0;
     int reloadTotal = 0;
@@ -391,6 +397,7 @@ struct ThingView {
     // The weapon items themselves (for their tooltips, colony::describeItem) and their quality (-1 none).
     Entity carriedItem[3] = {kNoEntity, kNoEntity, kNoEntity};
     int carriedQuality[3] = {-1, -1, -1};
+    int carriedAmmo[3] = {-1, -1, -1};  // the rounds left with a launcher; -1: it never runs out
     uint8_t switchSlot = 255;
     int switchStepsLeft = 0;
     uint8_t hands = 0;            // for casting (abilities.md "Free hands"): 1 the weapon is being put away, 2 the hands are free

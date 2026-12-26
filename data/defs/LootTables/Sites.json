@@ -117,7 +117,7 @@
    {"thing": "Gun_AssaultRifle", "chance": 0.18, "count": [1, 1]},
    {"thing": "Gun_LMG", "chance": 0.08, "count": [1, 1]},
    {"thing": "Gun_SniperRifle", "chance": 0.08, "count": [1, 1]},
-   {"thing": "Grenade_Frag", "chance": 0.2, "count": [1, 1]},
+   {"thing": "Grenade_Frag", "chance": 0.2, "count": [3, 8]},
    {"thing": "Apparel_FlakVest", "chance": 0.3, "count": [1, 1]},
    {"thing": "Apparel_FlakHelmet", "chance": 0.25, "count": [1, 1]},
    {"thing": "Apparel_ShieldBelt", "chance": 0.05, "count": [1, 1]},

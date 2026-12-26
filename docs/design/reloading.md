@@ -74,3 +74,5 @@ which hand points), its `RL_` names in `assets/codex_art.json`, and run the scri
 
 Tests: "Reloading: ..." in `AimingTests.cpp`, `FighterReloadTests.cpp`. The `gunrange` smoke reloads every gun and takes a
 picture of each.
+
+Launchers do run out: `launcher-ammo.md`.
