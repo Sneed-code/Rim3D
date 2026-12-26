@@ -65,21 +65,22 @@ enum class ERim3DAction : uint8
 	UsePower,        // Left Alt: the chosen power, at the crosshair
 	NextPower,       // , (comma): choose the next power
 	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
-	TalentMove1,     // 1 to 4 on foot: the talent moves, one a tree (talents.md); the speed keys until one is learned
-	TalentMove2,
-	TalentMove3,
-	TalentMove4,
 	FlyMode,         // F4 (sneed 2026-12-23): fly anywhere through everything, and back to your colonist (fly-mode.md)
 	QuestList,       // ; (sneed 2026-12-23): the quest list on the right side, show or hide
-	NightVision,
-	Ability0,        // 0 (sneed 2026-12-24): the ability on the bar's 0, telekinesis (abilities.md)
-	Ability6,        // 6 (sneed 2026-12-26): blink
-	Ability7,        // 7 (sneed 2026-12-25): cone of cold
-	Ability8,        // 8 (sneed 2026-12-24): fireball
-	Ability9,        // 9: thunderbolt
-	Ability10,       // - (sneed 2026-12-26): knell
-	Ability11,       // =: frostbolt
-	Ability12,       // [: starless maw
+	ActionSlot1,     // the action bar's slots (sneed 2026-12-26, ActionBar.h): 1 to 9, 0, -, =, [ and ]. What sits in one answers to its key
+	ActionSlot2,
+	ActionSlot3,
+	ActionSlot4,
+	ActionSlot5,
+	ActionSlot6,
+	ActionSlot7,
+	ActionSlot8,
+	ActionSlot9,
+	ActionSlot10,
+	ActionSlot11,
+	ActionSlot12,
+	ActionSlot13,
+	ActionSlot14,
 	Count
 };
 
@@ -88,7 +89,8 @@ namespace Rim3DKeys
 	/** The key bound to the action now (its default until changed). */
 	RIM3D_API FKey Get(ERim3DAction Action);
 	RIM3D_API FKey GetDefault(ERim3DAction Action);
-	/** Binds and saves. */
+	/** Binds and saves. An action bar slot never shares a key with anything else you do on foot: whatever had the key gets the
+	 *  slot's old one, and the other way round (docs/design/controls.md, "The action bar"). */
 	RIM3D_API void Set(ERim3DAction Action, const FKey& Key);
 	RIM3D_API void ResetAll();
 	RIM3D_API FString GetDisplayName(ERim3DAction Action);
@@ -131,6 +133,8 @@ namespace Rim3DKeys
 	RIM3D_API bool IsHideOthersHolsteredEnabled();
 	RIM3D_API void SetHideOthersHolsteredEnabled(bool bEnabled);
 
+	/** One action's key as a button that waits for a new one. */
+	RIM3D_API void DrawKeyButton(ERim3DAction Action, float Scale);
 	/** Draws the rebind list with ImGui inside a window someone else began. Click a key, then press the new one (Esc cancels). */
 	RIM3D_API void DrawControlsPage(float Scale);
 	/** True while the page waits for a new key: game code may ignore that press. */

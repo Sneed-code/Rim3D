@@ -121,12 +121,17 @@ TEST_CASE("Talents: every talent hangs in one of the four trees, under talents o
     const auto isKnown = [&](const std::string& stat) { return std::find(known.begin(), known.end(), stat) != known.end(); };
     for (const TalentRules::Tree& tree : talents.rules().trees) {
         CAPTURE(tree.name);
-        CHECK(std::count_if(talents.talents().begin(), talents.talents().end(), [&](const TalentDef& t) { return t.tree == tree.name && t.isMove; }) == 1);
+        CHECK(std::count_if(talents.talents().begin(), talents.talents().end(), [&](const TalentDef& t) { return t.tree == tree.name && t.isMove && !t.move.toggle; }) == 1);
     }
     for (const TalentDef& t : talents.talents()) {
         CAPTURE(t.defName);
         CHECK(std::any_of(talents.rules().trees.begin(), talents.rules().trees.end(), [&](const TalentRules::Tree& tree) { return tree.name == t.tree; }));
-        if (t.isMove) {
+        if (t.move.toggle) {
+            CHECK(t.stats.empty());
+            CHECK(t.move.drain > 0.0);
+            CHECK(t.move.worldSpeed < 1.0);
+            CHECK(sim.defs().find("SoundCues", sim.defs().get(t.def).text("toggle.sound")) != nullptr);
+        } else if (t.isMove) {
             CHECK(TalentMove::at(t.move.cooldown, 1) > TalentMove::at(t.move.seconds, 1));
             CHECK(std::all_of(t.move.stats.begin(), t.move.stats.end(), [&](const auto& stat) { return isKnown(stat.first); }));
             CHECK(sim.defs().find("SoundCues", sim.defs().get(t.def).text("move.sound")) != nullptr);
@@ -432,6 +437,137 @@ TEST_CASE("Talents: a move needs ranks in its tree, works for its time and comes
     sim.submit(UseTalentMoveCommand{hero, "Overclock"});
     sim.step();
     CHECK(talLastFailure(sim).empty());
+}
+
+namespace {
+
+// A protagonist with focus and a gun in hand.
+Entity talFocused(Sim& sim) {
+    const Entity hero = talHero(sim, CellPos{10, 10, 0}, {"FocusedAim"});
+    const Entity gun = sim.things().spawn("Gun_AssaultRifle", CellPos{10, 10, 0});
+    std::string error;
+    CHECK(sim.combat().equip(hero, gun, &error));
+    CHECK(error == "");
+    return hero;
+}
+
+TalentMoveView talFocusView(const Sim& sim) {
+    Snapshot snapshot;
+    sim.writeSnapshot(snapshot);
+    if (snapshot.talents.empty() || snapshot.talents[0].moves.empty()) {
+        CHECK(false);
+        return {};
+    }
+    return snapshot.talents[0].moves[0];
+}
+
+AbilityCommand talEnd(Entity hero) {
+    AbilityCommand c;
+    c.action = AbilityAction::EndMove;
+    c.pawn = hero;
+    c.key = "FocusedAim";
+    return c;
+}
+
+}  // namespace
+
+TEST_CASE("Talents: focus lasts four of the player's seconds and fills again in thirty") {
+    Sim sim = talSim();
+    const Entity hero = talFocused(sim);
+    TalentMoveView view = talFocusView(sim);
+    CHECK(view.toggle);
+    CHECK(!view.on);
+    CHECK(view.charge == doctest::Approx(1.0f));
+    CHECK(view.worldSpeed == doctest::Approx(0.2f));
+    CHECK(view.activeFor == doctest::Approx(4.0f));
+
+    sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
+    sim.step();
+    CHECK(talLastFailure(sim).empty());
+    CHECK(talSaw(sim, EventType::TalentMoveUsed));
+    // The world goes at a fifth: a second of the player's is 6 steps, and a quarter of the charge.
+    sim.stepMany(5);
+    view = talFocusView(sim);
+    CHECK(view.on);
+    CHECK(view.charge == doctest::Approx(0.75f).epsilon(0.001));
+    CHECK(view.activeLeft == doctest::Approx(3.0f).epsilon(0.001));
+    sim.stepMany(17);
+    CHECK(talFocusView(sim).on);
+    sim.step();  // the 24th
+    view = talFocusView(sim);
+    CHECK(!view.on);
+    CHECK(view.charge == doctest::Approx(0.0f));
+
+    // Empty it can't start; there is no other wait.
+    sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
+    sim.step();
+    CHECK(talLastFailure(sim) == "focus is used up");
+    sim.stepMany(15 * 30 - 1);
+    CHECK(talFocusView(sim).charge == doctest::Approx(0.5f).epsilon(0.01));
+    sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
+    sim.step();
+    CHECK(talLastFailure(sim).empty());
+    CHECK(talFocusView(sim).on);
+    sim.submit(talEnd(hero));
+    sim.stepMany(16 * 30);
+    CHECK(sim.talents().state(hero)->moves.empty());  // full
+    CHECK(talFocusView(sim).charge == doctest::Approx(1.0f));
+}
+
+TEST_CASE("Talents: focus is switched off, and ends without a gun or on her back") {
+    Sim sim = talSim();
+    const Entity hero = talFocused(sim);
+    sim.submit(talEnd(hero));  // it isn't on: nothing wrong
+    sim.step();
+    CHECK(talLastFailure(sim).empty());
+    sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
+    sim.stepMany(3);
+    sim.submit(talEnd(hero));
+    sim.step();
+    TalentMoveView view = talFocusView(sim);
+    CHECK(!view.on);
+    CHECK(view.charge > 0.8f);
+
+    // Its charge doesn't come back for a second press while it is on.
+    sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
+    sim.stepMany(6);
+    const float charge = talFocusView(sim).charge;
+    sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
+    sim.step();
+    CHECK(talFocusView(sim).on);
+    CHECK(talFocusView(sim).charge < charge);
+
+    sim.things().registry().get<Gear>(hero).weapon = kNoEntity;
+    sim.step();
+    CHECK(!talFocusView(sim).on);
+    sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
+    sim.step();
+    CHECK(talLastFailure(sim) == "focus needs a gun or a bow in your hands");
+}
+
+TEST_CASE("Talents: focus half used saves, loads and replays the same") {
+    Sim sim = talSim();
+    const Entity hero = talFocused(sim);
+    sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
+    sim.stepMany(10);
+    const std::vector<uint8_t> bytes = saveSim(sim);
+    SaveLoadResult loaded = loadSim(bytes, talDefs());
+    TAL_REQUIRE(loaded.sim != nullptr);
+    Sim& copy = *loaded.sim;
+    CHECK(copy.stateHash() == sim.stateHash());
+    CHECK(saveSim(copy) == bytes);
+    CHECK(talFocusView(copy).on);
+    sim.submit(talEnd(hero));
+    copy.submit(talEnd(hero));
+    sim.stepMany(100);
+    copy.stepMany(100);
+    CHECK(copy.stateHash() == sim.stateHash());
+
+    const Replay recorded = recordReplay(sim);
+    Replay reread;
+    std::string error;
+    TAL_REQUIRE(readReplay(writeReplay(recorded), reread, error));
+    CHECK(writeReplay(reread) == writeReplay(recorded));
 }
 
 TEST_CASE("Talents: some count only after a kill, standing still or badly hurt") {

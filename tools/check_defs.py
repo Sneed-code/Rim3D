@@ -259,6 +259,7 @@ def mech_sound_cues():
 
 EVENT_CUES = {
     # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
+    "Focus_Beat", "Focus_Out",  # UFocusTimeSubsystem
     "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
     # Fireball, Thunderbolt and Cone of cold (USpellSubsystem and UFrostSubsystem play these, docs/design/abilities.md); lightning by the sim (Sound.cpp)
     "Spell_FireCharge", "Spell_FireFull", "Spell_FireHold", "Spell_FireThrow", "Spell_FireFly", "Spell_BoltCall", "Spell_BoltHold",
@@ -447,13 +448,27 @@ def check_sound_cues(defs_by_kind):
             used.add(cue)
     # A talent move's sound (move.sound, Sound.cpp TalentMoveUsed).
     for name, (file, entry) in defs_by_kind.get("Talents", {}).items():
-        cue = (entry.get("move") or {}).get("sound")
+        cue = (entry.get("move") or entry.get("toggle") or {}).get("sound")
         if cue is None:
             continue
         if cue not in cues:
             problems.append(f"{file}: Talents '{name}' move.sound names unknown SoundCues def '{cue}'")
         else:
             used.add(cue)
+    # What is used with a key has a slot of the action bar to start in, each its own (ActionBar.h kBarSlots).
+    homes = {}
+    for kind in ("Talents", "Abilities"):
+        for name, (file, entry) in defs_by_kind.get(kind, {}).items():
+            home = entry.get("bar")
+            if home is None:
+                if kind == "Abilities" or "move" in entry or "toggle" in entry:
+                    problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
+                continue
+            if not isinstance(home, int) or not 1 <= home <= 14:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 14")
+            elif home in homes:
+                problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
+            homes[home] = name
     # The living soundscape's layers and calls (docs/design/soundscape.md).
     for name, (file, entry) in defs_by_kind.get("Rules", {}).items():
         if name != "Soundscape":

@@ -17,7 +17,7 @@ class USimSubsystem;
  * sim's own light (work speed, mood) is unchanged.
  *
  * With the dark vision talent (talents.md) the fill is stronger, reaches further and works outdoors at night too, whatever
- * that setting says, and a key (NightVision, 5) turns night vision on: a brightened, green, slightly grainy picture.
+ * that setting says, and a key (on the action bar, ] at first) turns night vision on: a brightened, green, slightly grainy picture.
  */
 UCLASS()
 class RIM3D_API UDarkSightSubsystem : public UTickableWorldSubsystem

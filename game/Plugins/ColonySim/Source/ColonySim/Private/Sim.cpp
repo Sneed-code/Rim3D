@@ -5943,7 +5943,15 @@ void Sim::writeSnapshot(Snapshot& out) const {
                     move.activeLeft = static_cast<float>(now->second.active) / 30.0f;
                     move.cooldownLeft = static_cast<float>(now->second.cooldown) / 30.0f;
                     move.cooldownFor = static_cast<float>(now->second.cooldownFrom) / 30.0f;
+                    move.on = talent.move.toggle && now->second.active > 0;
+                    move.charge = 1.0f - now->second.spent;
                 }
+            }
+            if (talent.move.toggle) {
+                move.toggle = true;
+                move.worldSpeed = static_cast<float>(talent.move.worldSpeed);
+                move.activeFor = talent.move.drain > 0.0 ? static_cast<float>(1.0 / talent.move.drain) : 0.0f;
+                move.activeLeft = move.activeFor * move.charge;
             }
             view.moves.push_back(move);
         }

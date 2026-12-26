@@ -814,6 +814,7 @@ struct SaveData {
         std::vector<int32_t> active;
         std::vector<int32_t> cooldown;
         std::vector<int32_t> cooldownFrom;
+        std::vector<float> spent;  // section 4: what is gone of a toggle's charge
         float barrier = 0.0f;
         int32_t killLeft = 0;
         int32_t stillFor = 0;
@@ -4132,6 +4133,10 @@ void saveTalents(Ar& ar, SaveData& d) {
             if (ar.sectionVersion() >= 3) {
                 ar.value("bonus", m.bonus);
             }
+            if (ar.sectionVersion() >= 4) {
+                ar.list("spent", m.spent, [&](float& value) { ar.value(nullptr, value); });
+                ar.require(m.spent.size() == m.moves.size(), "the save file's talent moves don't match");
+            }
         });
         ar.require(d.talentMoments.size() == d.talentPawns.size(), "the save file's talent lists don't match");
     }
@@ -5318,7 +5323,7 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("talents", 3, [&] { saveTalents(ar, d); });
+    ar.section("talents", 4, [&] { saveTalents(ar, d); });
     ar.section("drugs", 2, [&] { saveDrugs(ar, d); });
     ar.section("roomstats", 3, [&] { saveRoomStatsSection(ar, d); });
     ar.section("terrain", 3, [&] {
@@ -9656,6 +9661,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
             moment.active.push_back(m.active);
             moment.cooldown.push_back(m.cooldown);
             moment.cooldownFrom.push_back(m.cooldownFrom);
+            moment.spent.push_back(m.spent);
         }
         moment.barrier = s.barrier;
         moment.killLeft = s.killLeft;
@@ -9936,7 +9942,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 for (size_t k = 0; k < moment.moves.size(); ++k) {
                     const TalentDef* talent = sim.talents_->find(moment.moves[k]);
                     if (talent != nullptr && talent->isMove) {
-                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
+                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k]),
+                                                                                   k < moment.spent.size() ? std::clamp(moment.spent[k], 0.0f, 1.0f) : 0.0f};
                     }
                 }
                 state.barrier = moment.barrier;

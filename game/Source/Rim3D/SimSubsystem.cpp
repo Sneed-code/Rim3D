@@ -1,5 +1,6 @@
 #include "SimSubsystem.h"
 
+#include "AbilitySubsystem.h"
 #include "OrdersSubsystem.h"
 
 #include "ScreenNotices.h"
@@ -22,7 +23,6 @@
 #include "ImperialDeckSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
-#include "TalentMovesSubsystem.h"
 #include "TitleStage.h"
 
 #include "ColonySim/Colonist.h"
@@ -1160,9 +1160,9 @@ static bool SimBridgeWallStoreys(UWorld* World, int32 Storeys)
 
 bool USimSubsystem::HandleKey(const FKey& Key)
 {
-	// On foot a learned talent move has its number key (talents.md); without one the key sets the speed as ever.
-	const UTalentMovesSubsystem* Moves = GetWorld() ? GetWorld()->GetSubsystem<UTalentMovesSubsystem>() : nullptr;
-	if (Moves && Moves->TakesKey(Key))
+	// On foot the key of something on the action bar is that thing's alone (controls.md); without it the key sets the speed as ever.
+	const UAbilitySubsystem* Bar = GetWorld() ? GetWorld()->GetSubsystem<UAbilitySubsystem>() : nullptr;
+	if (Bar && Bar->TakesKey(Key))
 	{
 		return false;
 	}

@@ -46,7 +46,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | H | patch a bleeding wound (body health) |
 | Caps Lock | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
 | ; | the quest list on the right side, show or hide (both views): main quest first, then side quests |
-| 1 2 3 4 | **talent moves**: Overclock, Adrenal Surge, Force Wave, Field Barrier, each once it is learned ([talents.md](talents.md)); until then 1 to 3 set the game speed (F3 and the numpad always do) |
+| 1 to 9, 0, -, =, [ and ] | **the action bar**, below. While nothing learned sits on them, 1 to 3 set the game speed (F3 and the numpad always do) |
 | Left Alt | use the chosen resonance power at the crosshair |
 | , | next resonance power |
 | J | free hand mode on / off (H was taken by patching); while on, the mouse moves the hand, left mouse grips (takes hold of loose things with physics), right mouse looks, the wheel sets the reach (`free-hand.md`) |
@@ -56,6 +56,25 @@ The page also has the **Lock-on focus** on / off setting for the focus task (`Ri
 **Resources are picked up by walking past them**: no key. Every 10 game seconds (a third of a real second) any
 resource stack within 1.5 m of your colonist goes into your bag, as much as fits under the carry limit
 ([inventory.md](inventory.md) "Picking up resources"). Things in a stockpile, stone chunks and food are left alone.
+
+## The action bar
+
+sneed, 2026-12-26: what is used with a key sits on a bar whose keys start at 1 2 3 4 5 and can be changed in the settings.
+
+Fourteen slots, each with a key of its own. **Settings > Controls**, "Action bar", changes a slot's key and what sits in it.
+
+| Slot | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = | [ | ] |
+| Holds | Overclock | Adrenal Surge | Force Wave | Field Barrier | focus | blink | cone of cold | fireball | thunderbolt | telekinesis | knell | frostbolt | starless maw | night vision |
+
+- **One key, one job on foot.** A slot never shares a key with another slot or with anything else you do while walking about: give it a
+  key that is taken and the two swap. (Keys for riding, free hand mode and the overseer's outlines may be the same: they are read at other times.)
+- **What is on the bar wins.** While something you can use sits on a key, no fixed key of the game (speed, pause) acts on it.
+- A def names its first slot with `bar` (`Talents`, `Abilities`); `check_defs.py` wants one, and each its own. A new one that finds its slot
+  taken goes into the first free one, and what the player placed is never moved. Past fourteen: raise `kBarSlots` and add actions.
+- Code: `ColonySim/ActionBar.h` (who sits where), `Rim3DBar` in `ActionBar.h` (keys, saving, the page). To read a thing's key:
+  `Rim3DBar::ActionOf(TEXT("ability:Fireball"))`. The places are saved with the keys, not with a game.
 
 ## AI pawns and sprinting
 

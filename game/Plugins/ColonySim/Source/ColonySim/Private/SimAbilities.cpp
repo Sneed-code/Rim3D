@@ -233,6 +233,9 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
         case AbilityAction::PutOut:
             spells_->putOut(c.pawn);
             break;
+        case AbilityAction::EndMove:
+            talents_->endMove(c.pawn, c.key);
+            break;
         case AbilityAction::Mark:
             ok = spells_->mark(c.pawn, c.target, why);
             break;

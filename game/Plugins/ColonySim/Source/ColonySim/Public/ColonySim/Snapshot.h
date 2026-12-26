@@ -1551,6 +1551,10 @@ struct TalentMoveView {
     float activeFor = 0.0f;
     float cooldownLeft = 0.0f;  // 0 when it is ready
     float cooldownFor = 0.0f;   // what cooldownLeft started at
+    bool toggle = false;        // switched on and off (focus): `activeLeft` is what is left of `activeFor` in the player's own seconds, on or off
+    bool on = false;
+    float charge = 1.0f;        // 0 empty, 1 full
+    float worldSpeed = 1.0f;    // how fast the world goes while it is on
 };
 
 // The protagonist's talent progress. One entry per pawn that has talents, in id order.

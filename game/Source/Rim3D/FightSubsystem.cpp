@@ -58,6 +58,7 @@
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "SlowTime.h"
 #include "SpellGuideSubsystem.h"
 #include "StarshipSubsystem.h"
 #include "VisualMesh.h"
@@ -4193,7 +4194,7 @@ void UFightSubsystem::UpdatePlayerInput()
 	// A shot waiting for the body to turn goes as soon as it faces the crosshair (or the wait is up).
 	if (bTurnShotPending)
 	{
-		TurnToShootLeft = FMath::Max(0.0f, TurnToShootLeft - GetWorld()->GetDeltaSeconds());
+		TurnToShootLeft = FMath::Max(0.0f, TurnToShootLeft - Rim3DSlowTime::OwnSeconds(GetWorld(), GetWorld()->GetDeltaSeconds()));
 		const bool bFired = Fire(TurnToShootCharge);
 		if (!bFired && TurnToShootLeft <= 0.0f)
 		{

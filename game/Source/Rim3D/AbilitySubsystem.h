@@ -36,7 +36,7 @@ namespace colony
 /** One tile of the bar at the foot of the screen: an ability, a talent move, whatever comes next. */
 struct FAbilityTile
 {
-	FString Key;
+	FString Thing;               // "ability:Fireball", "talent:Overclock": its slot and key (Rim3DBar)
 	FString Icon;
 	FString Cost;                // small, in the corner: "20"
 	float CooldownLeft = 0.0f;   // real seconds
@@ -46,6 +46,7 @@ struct FAbilityTile
 	FLinearColor Color = FLinearColor(0.72f, 0.45f, 1.0f);
 	bool bSelected = false;
 	bool bCanPay = true;
+	float Charge = -1.0f;        // something switched on and off: how full it is, 0 to 1; below 0 for none
 };
 
 /** What it drew and did (smoke test `profile`). */
@@ -69,7 +70,7 @@ struct FAbilityStats
  * Abilities on screen (docs/design/abilities.md). The sim decides everything (colony::AbilitySystem, FlungSystem); this reads
  * the keys and the mouse, sends the commands and draws:
  *
- * - The bar at the foot of the screen while you walk your character: abilities by their number key and the talent moves
+ * - The bar at the foot of the screen while you walk your character: abilities and the talent moves, each in its slot (Rim3DBar)
  *   (UTalentMovesSubsystem gives its tiles), with cost, cooldown and mana. Nothing shows until something is known.
  * - Telekinesis: its key (0) takes aim. What could be lifted gets a thin outline and its weight; a click lifts what the
  *   crosshair is on and the view steers it, the wheel brings it nearer or sends it off. The jump key drags it instead: the keys
@@ -99,6 +100,8 @@ public:
 	bool HandleWheel(float Notches);
 	/** The way (world yaw, degrees) somebody working with their mind faces; false when they aren't. */
 	bool GetFacing(colony::Entity Pawn, float& OutYaw) const;
+	/** True when this key is that of something on the bar now, while walking: no other fixed key acts then (USimSubsystem::HandleKey). */
+	bool TakesKey(const FKey& Key) const;
 	/** How high the bar stands over the foot of the screen now, pixels with its margin; 0 when it isn't shown. */
 	float GetBarRoom() const { return BarRoom; }
 
@@ -194,6 +197,8 @@ private:
 	void MarkPart(UPrimitiveComponent* Part, int32 Stencil);
 	void ClearMarks(bool bAll);
 	void SetOutline(bool bOn);
+	/** The tiles of all she can use now that have a slot, in the slots' order. */
+	void GatherTiles(const colony::AbilityView* Mine, TArray<FAbilityTile>& Out) const;
 	void DrawBar(const colony::AbilityView* Mine);
 	void DrawReadout(const colony::AbilityView& Mine);
 	FVector ToWorld(float X, float Y, float Z) const;

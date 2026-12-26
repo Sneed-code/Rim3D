@@ -21,6 +21,7 @@
 #include "ShooterFeelSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "SlowTime.h"
 #include "StarshipSubsystem.h"
 
 #include "ColonySim/BodyMotion.h"
@@ -667,9 +668,11 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			&& !(View->shield.valid() && !View->shieldSlung);
 	}
 	bAimHeld = bWantAim;
-	AimBlend = FMath::FInterpConstantTo(AimBlend, bAimHeld ? 1.0f : 0.0f, DeltaTime, ProtagonistAimBlendPerSecond);
+	// The view and the gun coming up keep up with the hand however slow the world is (focus).
+	const float OwnDelta = Rim3DSlowTime::OwnSeconds(GetWorld(), DeltaTime);
+	AimBlend = FMath::FInterpConstantTo(AimBlend, bAimHeld ? 1.0f : 0.0f, OwnDelta, ProtagonistAimBlendPerSecond);
 	RollFollow = FMath::FInterpConstantTo(RollFollow, bRollingNow ? 1.0f : 0.0f, DeltaTime, ProtagonistRollFollowPerSecond);
-	CameraDelta = DeltaTime;
+	CameraDelta = OwnDelta;
 	UpdateCamera();
 	CameraDelta = 0.0f;
 }

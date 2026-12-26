@@ -38,6 +38,7 @@
 #include "SpellGuideSubsystem.h"
 #include "SpellSubsystem.h"
 #include "TalentMovesSubsystem.h"
+#include "ActionBar.h"
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/ArmPose.h"
@@ -98,6 +99,8 @@ namespace
 		}
 		return nullptr;
 	}
+
+	const TCHAR* const AbilityMindThing = TEXT("ability:Telekinesis");
 
 	uint32 AbilityId(colony::Entity Thing) { return static_cast<uint32>(entt::to_integral(Thing)); }
 
@@ -522,7 +525,8 @@ void UAbilitySubsystem::Tick(float DeltaTime)
 	const colony::AbilityView* Mine = FindMine();
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const bool bKeys = Mine && PC && !Rim3DKeys::AreGameKeysBlocked();
-	if (bKeys && Rim3DKeys::WasPressed(PC, ERim3DAction::Ability0))
+	Rim3DBar::Use(Source->GetSim()->defs());
+	if (bKeys && Rim3DKeys::WasPressed(PC, Rim3DBar::ActionOf(AbilityMindThing)))
 	{
 		PressAbility(0);
 	}
@@ -1682,22 +1686,19 @@ void UAbilitySubsystem::OnImpact(const colony::Event& Event, const USimSubsystem
 // ---------------------------------------------------------------------------
 // On the screen
 
-void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
+void UAbilitySubsystem::GatherTiles(const colony::AbilityView* Mine, TArray<FAbilityTile>& Tiles) const
 {
 	const USimSubsystem* Source = Bridge.Get();
-	const UTalentMovesSubsystem* Moves = GetWorld()->GetSubsystem<UTalentMovesSubsystem>();
-	TArray<FAbilityTile> Tiles;
-	if (Moves)
+	if (const UTalentMovesSubsystem* Moves = GetWorld()->GetSubsystem<UTalentMovesSubsystem>())
 	{
 		Moves->GetTiles(Tiles);
 	}
-	const int32 MoveTiles = Tiles.Num();
 	if (Mine && Source)
 	{
 		for (const colony::AbilityView::One& One : Mine->known)
 		{
 			FAbilityTile& Tile = Tiles.AddDefaulted_GetRef();
-			Tile.Key = Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0);
+			Tile.Thing = FString(TEXT("ability:")) + UTF8_TO_TCHAR(One.name.c_str());
 			Tile.Icon = UTF8_TO_TCHAR(Source->GetSim()->defs().get(One.def).text("icon", "item_sleepershard").c_str());
 			Tile.Cost = One.mana > 0.0f ? FString::Printf(TEXT("%.0f"), One.mana) : FString();
 			Tile.CooldownLeft = One.cooldownLeft;
@@ -1711,10 +1712,30 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 			}
 			if (const USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>())
 			{
-				Spells->FillTile(One.slot, Tile);  // fireball and thunderbolt: their own key and state
+				Spells->FillTile(One.slot, Tile);  // a spell's own colour and state
 			}
 		}
 	}
+	Tiles.RemoveAll([](const FAbilityTile& Tile) { return Rim3DBar::SlotOf(Tile.Thing) == INDEX_NONE; });
+	Tiles.StableSort([](const FAbilityTile& A, const FAbilityTile& B) { return Rim3DBar::SlotOf(A.Thing) < Rim3DBar::SlotOf(B.Thing); });
+}
+
+bool UAbilitySubsystem::TakesKey(const FKey& Key) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	if (!Source || !Source->GetSim() || Rim3DKeys::AreGameKeysBlocked())
+	{
+		return false;
+	}
+	TArray<FAbilityTile> Tiles;
+	GatherTiles(FindMine(), Tiles);
+	return Tiles.ContainsByPredicate([&Key](const FAbilityTile& Tile) { return Rim3DKeys::Get(Rim3DBar::ActionOf(Tile.Thing)) == Key; });
+}
+
+void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
+{
+	TArray<FAbilityTile> Tiles;
+	GatherTiles(Mine, Tiles);
 	if (Tiles.IsEmpty())
 	{
 		return;
@@ -1733,8 +1754,7 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 	ImDrawList* Draw = ImGui::GetForegroundDrawList();
 	const float Side = 46.0f * Scale;
 	const float Gap = 6.0f * Scale;
-	const float Split = MoveTiles > 0 && Tiles.Num() > MoveTiles ? 12.0f * Scale : 0.0f;
-	const float Wide = Side * Tiles.Num() + Gap * (Tiles.Num() - 1) + Split;
+	const float Wide = Side * Tiles.Num() + Gap * (Tiles.Num() - 1);
 	const float KeyRoom = 17.0f * Scale;
 	const float Top = Viewport->Pos.y + Viewport->Size.y - 10.0f * Scale - KeyRoom - Side;
 	float X = Viewport->Pos.x + (Viewport->Size.x - Wide) * 0.5f;
@@ -1742,7 +1762,6 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 	for (int32 I = 0; I < Tiles.Num(); ++I)
 	{
 		const FAbilityTile& Tile = Tiles[I];
-		X += I == MoveTiles && I > 0 ? Split : 0.0f;
 		const ImVec2 A(X, Top);
 		const ImVec2 B(X + Side, Top + Side);
 		const ImVec2 Centre(X + Side * 0.5f, Top + Side * 0.5f);
@@ -1768,8 +1787,15 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 			const float Left = FMath::Clamp(Tile.ActiveLeft / Tile.ActiveFor, 0.0f, 1.0f);
 			Draw->AddRectFilled(ImVec2(A.x, B.y - 4.0f * Scale), ImVec2(A.x + Side * Left, B.y), Own);
 		}
+		if (Tile.Charge >= 0.0f && (Tile.bSelected || Tile.Charge < 0.999f))
+		{
+			// What is left of it: the dark stands over what is used up, a line under what is left.
+			const float Full = FMath::Clamp(Tile.Charge, 0.0f, 1.0f);
+			Draw->AddRectFilled(A, ImVec2(B.x, A.y + Side * (1.0f - Full)), IM_COL32(0, 0, 0, 150), 3.0f * Scale);
+			Draw->AddRectFilled(ImVec2(A.x, B.y - 4.0f * Scale), ImVec2(A.x + Side * Full, B.y), Own);
+		}
 		Draw->AddRect(A, B, bWorks || Tile.bSelected ? Own : Border, 3.0f * Scale, 0, (bWorks || Tile.bSelected ? 2.5f : 1.2f) * Scale);
-		AbilityText(Draw, Tile.Key, 14.0f * Scale, ImVec2(Centre.x, B.y + 9.0f * Scale), ImGui::GetColorU32(ColonyHud::TextDim()), 0.5f);
+		AbilityText(Draw, Rim3DBar::KeyLabel(Tile.Thing), 14.0f * Scale, ImVec2(Centre.x, B.y + 9.0f * Scale), ImGui::GetColorU32(ColonyHud::TextDim()), 0.5f);
 		X += Side + Gap;
 		++Stats.TilesDrawn;
 	}
@@ -1853,7 +1879,7 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 			AbilityText(Draw, C.Kg > 0.0f ? FString::Printf(TEXT("%s   %s"), *C.Name, *AbilityKg(C.Kg)) : C.Name, 19.0f * Scale, ImVec2(At.x, At.y - 34.0f * Scale), C.bCan ? Bone : Bad, 0.5f, true);
 			AbilityText(Draw, C.bCan ? FString(TEXT("click to lift")) : C.Why, 15.0f * Scale, ImVec2(At.x, At.y - 14.0f * Scale), C.bCan ? Dim : Bad, 0.5f, true);
 		}
-		AbilityText(Draw, FString::Printf(TEXT("%s or right button: never mind"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0)), 14.0f * Scale,
+		AbilityText(Draw, FString::Printf(TEXT("%s or right button: never mind"), *Rim3DBar::KeyLabel(AbilityMindThing)), 14.0f * Scale,
 			ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f, true);
 		return;
 	}
@@ -1906,7 +1932,7 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 	const auto Key = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
 	const float Foot = Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale;
 	AbilityText(Draw, FString::Printf(TEXT("left click: throw at the crosshair    right click: throw at %s    %s: set down gently"),
-		bFocusChosen ? TEXT("your target") : TEXT("whoever is nearest"), *Key(ERim3DAction::Ability0)), 14.0f * Scale, ImVec2(Middle.x, Foot - 21.0f * Scale), Dim, 0.5f, true);
+		bFocusChosen ? TEXT("your target") : TEXT("whoever is nearest"), *Rim3DBar::KeyLabel(AbilityMindThing)), 14.0f * Scale, ImVec2(Middle.x, Foot - 21.0f * Scale), Dim, 0.5f, true);
 	AbilityText(Draw, bDragging ? FString::Printf(TEXT("%s %s %s %s: move it    wheel: up or down    %s: leave it there"), *Key(ERim3DAction::MoveForward), *Key(ERim3DAction::MoveLeft), *Key(ERim3DAction::MoveBack),
 			*Key(ERim3DAction::MoveRight), *Key(ERim3DAction::Jump))
 		: Grip->placed ? FString::Printf(TEXT("%s: move it again"), *Key(ERim3DAction::Jump))

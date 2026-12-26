@@ -19,6 +19,12 @@ constexpr double kTalentStepsPerSecond = 30.0;
 
 int talentSteps(double seconds) { return std::max(0, static_cast<int>(std::lround(seconds * kTalentStepsPerSecond))); }
 
+// A toggle's charge is gone from here on: so many small shares never add up to exactly 1.
+constexpr float kTalentEmpty = 0.9999f;
+
+// What one step of a toggle uses up. The world goes at `worldSpeed`, so a second of the player's is that much fewer steps.
+float talentDrain(const TalentMove& move) { return static_cast<float>(move.drain / (kTalentStepsPerSecond * move.worldSpeed)); }
+
 std::vector<double> talentList(const Def& def, const std::string& path) {
     std::vector<double> out;
     for (size_t i = 0; i < def.count(path.c_str()); ++i) {
@@ -82,8 +88,13 @@ TalentSystem::TalentSystem(Things& things, const DefDatabase& defs) : things_(th
         t.treeRanks = std::max(0, static_cast<int>(def.integer("treeRanks", 0)));
         const std::string when = def.text("when");
         t.when = when == "kill" ? TalentWhen::Kill : when == "still" ? TalentWhen::Still : when == "hurt" ? TalentWhen::Hurt : TalentWhen::Always;
-        t.isMove = def.has("move");
-        if (t.isMove) {
+        t.move.toggle = def.has("toggle");
+        t.isMove = def.has("move") || t.move.toggle;
+        if (t.move.toggle) {
+            t.move.drain = std::max(0.0, def.number("toggle.drain", t.move.drain));
+            t.move.refill = std::max(0.1, def.number("toggle.refill", t.move.refill));
+            t.move.worldSpeed = std::clamp(def.number("toggle.worldSpeed", t.move.worldSpeed), 0.05, 1.0);
+        } else if (t.isMove) {
             t.move.cooldown = talentList(def, "move.cooldown");
             t.move.seconds = talentList(def, "move.seconds");
             t.move.heal = talentList(def, "move.heal");
@@ -175,7 +186,7 @@ int TalentSystem::treeRanks(Entity pawn, const std::string& tree) const {
     int sum = 0;
     if (const TalentState* s = state(pawn)) {
         for (const auto& [name, rank] : s->ranks) {
-            if (const TalentDef* t = find(name); t != nullptr && t->tree == tree && !t->isMove) {
+            if (const TalentDef* t = find(name); t != nullptr && t->tree == tree && (!t->isMove || t->move.toggle)) {
                 sum += rank;
             }
         }
@@ -283,6 +294,32 @@ bool TalentSystem::spend(Entity pawn, const std::string& talent, std::string& er
     return true;
 }
 
+bool TalentSystem::canAct(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Health* health = reg.try_get<Health>(pawn);
+    return things_.spawned(pawn) && !(health != nullptr && health->incapacitated()) && !reg.any_of<KnockedDown, Stunned>(pawn);
+}
+
+bool TalentSystem::holdsRanged(Entity pawn) const {
+    const Gear* gear = things_.registry().try_get<Gear>(pawn);
+    const Thing* weapon = gear != nullptr && gear->weapon != kNoEntity ? things_.registry().try_get<Thing>(gear->weapon) : nullptr;
+    return weapon != nullptr && defs_.get(weapon->def).has("verbs");
+}
+
+bool TalentSystem::endMove(Entity pawn, const std::string& talent) {
+    const TalentDef* t = find(talent);
+    const auto s = states_.find(pawn);
+    if (t == nullptr || !t->move.toggle || s == states_.end()) {
+        return false;
+    }
+    const auto m = s->second.moves.find(talent);
+    if (m == s->second.moves.end() || m->second.active <= 0) {
+        return false;
+    }
+    m->second.active = 0;
+    return true;
+}
+
 bool TalentSystem::useMove(Entity pawn, const std::string& talent, std::vector<Event>& events, std::string& error) {
     if (!eligible(pawn)) {
         error = "only the protagonist has talents";
@@ -300,19 +337,33 @@ bool TalentSystem::useMove(Entity pawn, const std::string& talent, std::vector<E
         return false;
     }
     const entt::registry& reg = things_.registry();
-    const Health* health = reg.try_get<Health>(pawn);
-    if (!things_.spawned(pawn) || (health != nullptr && health->incapacitated()) || reg.any_of<KnockedDown, Stunned>(pawn)) {
+    if (!canAct(pawn)) {
         error = "you can't do that now";
         return false;
     }
     TalentState& s = states_[pawn];
-    TalentMoveState& m = s.moves[talent];
-    if (m.cooldown > 0) {
-        error = label + " isn't ready yet";
+    if (t->move.toggle && !holdsRanged(pawn)) {
+        error = label + " needs a gun or a bow in your hands";
         return false;
     }
-    m.active = talentSteps(TalentMove::at(t->move.seconds, rankNow));
-    m.cooldown = m.cooldownFrom = std::max(1, talentSteps(TalentMove::at(t->move.cooldown, rankNow) * statFactor(pawn, "moveCooldown")));
+    TalentMoveState& m = s.moves[talent];
+    if (t->move.toggle) {
+        if (m.active > 0) {
+            return true;  // on already
+        }
+        if (m.spent + talentDrain(t->move) > kTalentEmpty) {
+            error = label + " is used up";
+            return false;
+        }
+        m.active = 1;
+    } else {
+        if (m.cooldown > 0) {
+            error = label + " isn't ready yet";
+            return false;
+        }
+        m.active = talentSteps(TalentMove::at(t->move.seconds, rankNow));
+        m.cooldown = m.cooldownFrom = std::max(1, talentSteps(TalentMove::at(t->move.cooldown, rankNow) * statFactor(pawn, "moveCooldown")));
+    }
     if (const double barrier = TalentMove::at(t->move.barrier, rankNow); barrier > 0.0) {
         s.barrier = static_cast<float>(barrier);
     }
@@ -356,10 +407,24 @@ void TalentSystem::step() {
         }
         for (auto it = s.moves.begin(); it != s.moves.end();) {
             TalentMoveState& m = it->second;
-            if (m.active > 0 && --m.active == 0) {
-                if (const TalentDef* t = find(it->first); t != nullptr && !t->move.barrier.empty()) {
-                    s.barrier = 0.0f;
+            const TalentDef* t = find(it->first);
+            if (t != nullptr && t->move.toggle) {
+                if (m.active > 0) {
+                    m.spent += talentDrain(t->move);
+                    if (m.spent >= kTalentEmpty) {
+                        m.spent = 1.0f;
+                    }
+                    if (m.spent >= 1.0f || !canAct(pawn) || !holdsRanged(pawn)) {
+                        m.active = 0;
+                    }
+                } else {
+                    m.spent -= static_cast<float>(1.0 / (t->move.refill * kTalentStepsPerSecond * statFactor(pawn, "moveCooldown")));
                 }
+                it = m.active <= 0 && m.spent <= 1e-6f ? s.moves.erase(it) : std::next(it);
+                continue;
+            }
+            if (m.active > 0 && --m.active == 0 && t != nullptr && !t->move.barrier.empty()) {
+                s.barrier = 0.0f;
             }
             m.cooldown = std::max(0, m.cooldown - 1);
             it = m.active <= 0 && m.cooldown <= 0 ? s.moves.erase(it) : std::next(it);
@@ -490,6 +555,7 @@ void TalentSystem::hashState(StateHasher& h) const {
             h.add(name.data(), name.size());
             h.add(m.active);
             h.add(m.cooldown);
+            h.add(m.spent);
         }
         h.add(s.barrier);
         h.add(s.killLeft);

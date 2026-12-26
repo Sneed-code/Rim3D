@@ -8,9 +8,12 @@
 #include <imgui.h>
 
 #include "AbilitySubsystem.h"
+#include "ActionBar.h"
 #include "BlastFxSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "DarkSightSubsystem.h"
+#include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
@@ -43,6 +46,8 @@ namespace
 		}
 		return INDEX_NONE;
 	}
+
+	FString TalentMovesThing(const colony::Def& Talent) { return FString(TEXT("talent:")) + UTF8_TO_TCHAR(Talent.defName().c_str()); }
 
 	/** The tree's colour for the glow and the tile's edge while its move works. */
 	ImVec4 TalentMovesColor(int32 TreeIndex, float Alpha)
@@ -102,17 +107,6 @@ void UTalentMovesSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-ERim3DAction UTalentMovesSubsystem::ActionOf(int32 TreeIndex)
-{
-	switch (TreeIndex)
-	{
-	case 0: return ERim3DAction::TalentMove1;
-	case 1: return ERim3DAction::TalentMove2;
-	case 2: return ERim3DAction::TalentMove3;
-	default: return ERim3DAction::TalentMove4;
-	}
-}
-
 const colony::TalentView* UTalentMovesSubsystem::FindTalents() const
 {
 	const USimSubsystem* Source = Bridge.Get();
@@ -143,7 +137,7 @@ bool UTalentMovesSubsystem::UseMove(int32 TreeIndex)
 	const colony::DefDatabase& Defs = Source->GetSim()->defs();
 	for (const colony::TalentMoveView& Move : Talents->moves)
 	{
-		if (TalentMovesTreeOf(Defs, Move.talent) == TreeIndex)
+		if (!Move.toggle && TalentMovesTreeOf(Defs, Move.talent) == TreeIndex)
 		{
 			if (Move.cooldownLeft > 0.0f)
 			{
@@ -151,25 +145,6 @@ bool UTalentMovesSubsystem::UseMove(int32 TreeIndex)
 			}
 			Source->Submit(colony::UseTalentMoveCommand{Talents->pawn, Defs.get(Move.talent).defName()});
 			++Stats.MovesUsed;
-			return true;
-		}
-	}
-	return false;
-}
-
-bool UTalentMovesSubsystem::TakesKey(const FKey& Key) const
-{
-	const USimSubsystem* Source = Bridge.Get();
-	const colony::TalentView* Talents = FindTalents();
-	if (!Source || !Talents || Rim3DKeys::AreGameKeysBlocked())
-	{
-		return false;
-	}
-	for (const colony::TalentMoveView& Move : Talents->moves)
-	{
-		const int32 TreeIndex = TalentMovesTreeOf(Source->GetSim()->defs(), Move.talent);
-		if (TreeIndex != INDEX_NONE && Rim3DKeys::Get(ActionOf(TreeIndex)) == Key)
-		{
 			return true;
 		}
 	}
@@ -202,12 +177,18 @@ void UTalentMovesSubsystem::Tick(float DeltaTime)
 	}
 	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
-		for (int32 TreeIndex = 0; TreeIndex < TalentMovesTrees; ++TreeIndex)
+		const colony::DefDatabase& Defs = Source->GetSim()->defs();
+		int32 Pressed = INDEX_NONE;
+		for (const colony::TalentMoveView& Move : Talents->moves)
 		{
-			if (Rim3DKeys::WasPressed(PC, ActionOf(TreeIndex)))
+			if (!Move.toggle && Rim3DKeys::WasPressed(PC, Rim3DBar::ActionOf(TalentMovesThing(Defs.get(Move.talent)))))
 			{
-				UseMove(TreeIndex);
+				Pressed = TalentMovesTreeOf(Defs, Move.talent);
 			}
+		}
+		if (Pressed != INDEX_NONE)
+		{
+			UseMove(Pressed);
 		}
 	}
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
@@ -226,24 +207,35 @@ void UTalentMovesSubsystem::GetTiles(TArray<FAbilityTile>& Out) const
 		return;
 	}
 	const colony::DefDatabase& Defs = Source->GetSim()->defs();
-	for (int32 TreeIndex = 0; TreeIndex < TalentMovesTrees; ++TreeIndex)
+	for (const colony::TalentMoveView& Move : Talents->moves)
 	{
-		for (const colony::TalentMoveView& Move : Talents->moves)
+		const colony::Def& Talent = Defs.get(Move.talent);
+		const ImVec4 Color = TalentMovesColor(TalentMovesTreeOf(Defs, Move.talent), 1.0f);
+		FAbilityTile& Tile = Out.AddDefaulted_GetRef();
+		Tile.Thing = TalentMovesThing(Talent);
+		Tile.Icon = UTF8_TO_TCHAR(Talent.text("icon", "work_skills").c_str());
+		Tile.Color = FLinearColor(Color.x, Color.y, Color.z);
+		if (Move.toggle)
 		{
-			if (TalentMovesTreeOf(Defs, Move.talent) != TreeIndex)
-			{
-				continue;
-			}
-			const ImVec4 Color = TalentMovesColor(TreeIndex, 1.0f);
-			FAbilityTile& Tile = Out.AddDefaulted_GetRef();
-			Tile.Key = Rim3DKeys::GetKeyLabel(ActionOf(TreeIndex));
-			Tile.Icon = UTF8_TO_TCHAR(Defs.get(Move.talent).text("icon", "work_skills").c_str());
-			Tile.CooldownLeft = Move.cooldownLeft;
-			Tile.CooldownFor = Move.cooldownFor;
-			Tile.ActiveLeft = Move.activeLeft;
-			Tile.ActiveFor = Move.activeFor;
-			Tile.Color = FLinearColor(Color.x, Color.y, Color.z);
+			Tile.Charge = Move.charge;
+			Tile.bSelected = Move.on;
+			continue;
 		}
+		Tile.CooldownLeft = Move.cooldownLeft;
+		Tile.CooldownFor = Move.cooldownFor;
+		Tile.ActiveLeft = Move.activeLeft;
+		Tile.ActiveFor = Move.activeFor;
+	}
+	const colony::Def* Sight = Talents->darkVision ? Defs.find("Talents", "DarkVision") : nullptr;
+	if (Sight)
+	{
+		const UDarkSightSubsystem* Dark = GetWorld()->GetSubsystem<UDarkSightSubsystem>();
+		const ImVec4 Color = TalentMovesColor(TalentMovesTreeOf(Defs, Sight->id()), 1.0f);
+		FAbilityTile& Tile = Out.AddDefaulted_GetRef();
+		Tile.Thing = TalentMovesThing(*Sight);
+		Tile.Icon = UTF8_TO_TCHAR(Sight->text("icon", "work_skills").c_str());
+		Tile.Color = FLinearColor(Color.x, Color.y, Color.z);
+		Tile.bSelected = Dark && Dark->IsNightVisionOn();
 	}
 }
 
@@ -264,7 +256,7 @@ void UTalentMovesSubsystem::DrawWorking(const USimSubsystem& Source, const colon
 	for (const colony::TalentMoveView& Move : Talents.moves)
 	{
 		const int32 TreeIndex = TalentMovesTreeOf(Defs, Move.talent);
-		if (TreeIndex != INDEX_NONE && Move.activeLeft > 0.0f && Move.activeFor > 0.0f)
+		if (!Move.toggle && TreeIndex != INDEX_NONE && Move.activeLeft > 0.0f && Move.activeFor > 0.0f)
 		{
 			// It fades with its last second.
 			TalentMovesGlow(Viewport, TalentMovesColor(TreeIndex, 0.20f * FMath::Clamp(Move.activeLeft, 0.0f, 1.0f)));

@@ -8,7 +8,6 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
-#include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -16,6 +15,7 @@
 #include <imgui.h>
 
 #include "AbilitySubsystem.h"
+#include "ActionBar.h"
 #include "ArcaneFxSubsystem.h"
 #include "BlastFxSubsystem.h"
 #include "BodyTubes.h"
@@ -33,6 +33,7 @@
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SlowTime.h"
 #include "SoundSubsystem.h"
 #include "SpellFxData.h"
 #include "SpellGasSubsystem.h"
@@ -62,20 +63,6 @@ namespace
 	const TCHAR* const SpellSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 
 	uint32 SpellId(colony::Entity Thing) { return static_cast<uint32>(entt::to_integral(Thing)); }
-
-	ERim3DAction SpellAction(int32 Slot)
-	{
-		switch (Slot)
-		{
-		case 6: return ERim3DAction::Ability6;
-		case 7: return ERim3DAction::Ability7;
-		case 8: return ERim3DAction::Ability8;
-		case 9: return ERim3DAction::Ability9;
-		case 10: return ERim3DAction::Ability10;
-		case 11: return ERim3DAction::Ability11;
-		default: return ERim3DAction::Ability12;
-		}
-	}
 
 	FLinearColor SpellColor(int32 Slot)
 	{
@@ -286,7 +273,6 @@ bool USpellSubsystem::FillTile(int32 Slot, FAbilityTile& Tile) const
 	{
 		return false;
 	}
-	Tile.Key = Rim3DKeys::GetKeyLabel(SpellAction(Slot));
 	Tile.Color = SpellColor(Slot);
 	Tile.bSelected = AimSlot == Slot;
 	const colony::SpellCastView* Spell = FindMyCast();
@@ -300,6 +286,12 @@ bool USpellSubsystem::FillTile(int32 Slot, FAbilityTile& Tile) const
 		Tile.bSelected = true;
 	}
 	return true;
+}
+
+ERim3DAction USpellSubsystem::KeyOf(int32 Slot) const
+{
+	const colony::AbilityDef* Def = DefOf(Slot);
+	return Def ? Rim3DBar::ActionOf(FString(TEXT("ability:")) + UTF8_TO_TCHAR(Def->defName.c_str())) : ERim3DAction::Count;
 }
 
 void USpellSubsystem::Say(const FString& What)
@@ -351,17 +343,11 @@ void USpellSubsystem::Send(colony::AbilityAction Action, int32 Slot, bool bAtFoc
 
 void USpellSubsystem::SlowWorld(bool bSlow)
 {
-	UWorld* World = GetWorld();
-	if (bSlow == bSlowed || !World)
+	if (bSlow != bSlowed)
 	{
-		return;
+		Rim3DSlowTime::Set(GetWorld(), TEXT("Spell"), bSlow ? SpellSlowTime : 1.0f);
+		bSlowed = bSlow;
 	}
-	// Whoever else has changed the pace since (the death screen) keeps it.
-	if (bSlow || FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(World), SpellSlowTime, 0.001f))
-	{
-		UGameplayStatics::SetGlobalTimeDilation(World, bSlow ? SpellSlowTime : 1.0f);
-	}
-	bSlowed = bSlow;
 }
 
 void USpellSubsystem::PressSpell(int32 Slot)
@@ -647,7 +633,7 @@ void USpellSubsystem::ReadHeld(float DeltaTime)
 	{
 		SlowWorld(true);
 	}
-	const bool bLetGo = Rim3DKeys::WasReleased(PC, SpellAction(AimSlot)) || !Rim3DKeys::IsDown(PC, SpellAction(AimSlot));
+	const bool bLetGo = Rim3DKeys::WasReleased(PC, KeyOf(AimSlot)) || !Rim3DKeys::IsDown(PC, KeyOf(AimSlot));
 	if (!bLetGo && !(bKnell && (Marks.Num() >= Shots || HeldFor >= SpellSlowSeconds)))
 	{
 		return;
@@ -692,7 +678,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 	{
 		for (const int32 Slot : SpellSlots)
 		{
-			if (Rim3DKeys::WasPressed(PC, SpellAction(Slot)))
+			if (Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
 			{
 				PressSpell(Slot);
 			}
