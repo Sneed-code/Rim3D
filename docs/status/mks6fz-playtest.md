@@ -7,7 +7,7 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   more white tree trunks), `ufutwf` e6b984c84 (shutter doors as one piece, light in the premade buildings, plants out of floors), `7nctnj` cf52336e (build menu, roads crash, premade
   buildings lock onto a damaged one), `816wfz` b760149a (gunfire lights up the dark), `0q341w` 114817dad
   (roofs that close, seeing every floor), `uqtem8` 747edf391 (shields sit right, clear back while carrying), `rzvh15` a5b564cf
-  (big animals keep apart and move like big animals), `rgz5pd` 6585965e6 (every
+  (big animals keep apart and move like big animals), `rgz5pd` ba28d3a97 (every
   mugshot alike; smoke `hud`, look at Saved/Smoke/hud/mugshots_a and _b, a plain or black one is a fail). Each has its own note here.
 - **Smokes to add by hand:** `hud orders_world newgame glasshouse starport roads orders fights levels buildings walls holes bigbase carry melee holsters animals riding`.
 - **`xwjtwz` fails any smoke with a map** where a plant or rock stands without its colour picture. Checked against the files on the PC, 12-25: every plant and tree material made
@@ -33,3 +33,5 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
 
 **Added 12-26: jkn2ie 85000e488** (checks that fail by chance: falling things keep their speed on a slow PC, a frame uses up at most 0.1 s of any smoke's phase, workaround for the Nanite crash in `levels`). `docs/status/jkn2ie.md`. If a smoke with falling things turns out differently, suspect this first: `mechs gore breakage holes animals carry glasshouse`.
 - Merging forward: `SmokeTest.h` keeps `MaxPhaseStep = RimPhysics::MaxFrameSeconds`; `WreckSubsystem.cpp` keeps both includes.
+
+**rgz5pd ba28d3a97** also brings: item names while Alt is held, right-click "Wear", damage on a building being taken down (save section `forcedWear`). Smokes `hud orders`. Close PR 619 once this pack has merged.
