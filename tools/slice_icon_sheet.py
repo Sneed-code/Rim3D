@@ -35,7 +35,7 @@ def main():
             if not os.path.exists(path):
                 print(f"sheet {entry['sheet']}: {path} missing", file=sys.stderr)
                 continue
-            slice_sheet(path, entry["names"], args.grid, args.size, args.out)
+            slice_sheet(path, entry["names"], entry.get("grid", args.grid), args.size, args.out)
     elif args.sheet and args.names:
         slice_sheet(args.sheet, args.names, args.grid, args.size, args.out)
     else:
