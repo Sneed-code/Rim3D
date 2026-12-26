@@ -557,10 +557,11 @@ void AnimalSystem::decideTamed(Entity e, Animal& a, const Kind& kind, Rng& rng) 
     const float reachMin = zoned ? kAnimalCarePenWander : rules_.wanderMin;
     if (rng.unit() < rules_.wanderChance) {
         for (int tries = 0; tries < kAnimalCareTries; ++tries) {
-            const float dx = rng.range(-reachMax, reachMax);
-            const float dy = rng.range(-reachMax, reachMax);
+            float dx = rng.range(-reachMax, reachMax);
+            float dy = rng.range(-reachMax, reachMax);
+            const bool joins = tries < 3 && flockSpot(e, kind, rng, dx, dy);  // sheep keep together
             const float d2 = dx * dx + dy * dy;
-            if (d2 < reachMin * reachMin || d2 > reachMax * reachMax) {
+            if (!joins && (d2 < reachMin * reachMin || d2 > reachMax * reachMax)) {
                 continue;
             }
             const CellPos target{static_cast<int>(std::floor(pos.x + dx)), static_cast<int>(std::floor(pos.y + dy)), pos.level};

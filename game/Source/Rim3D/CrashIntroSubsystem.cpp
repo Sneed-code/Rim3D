@@ -3,6 +3,7 @@
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "EntryFxSubsystem.h"
+#include "FrameCost.h"
 #include "HorizonSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
@@ -754,6 +755,7 @@ void UCrashIntroSubsystem::HandOver(FFaller& Faller)
 
 void UCrashIntroSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("crash intro");
 	Super::Tick(DeltaTime);
 	if (!bPlaying)
 	{

@@ -1,5 +1,6 @@
 #include "OverseerSubsystem.h"
 
+#include "FrameCost.h"
 #include "GameClock.h"
 #include "AnimalGizmos.h"
 #include "BuildIntoBar.h"
@@ -802,6 +803,7 @@ bool UOverseerSubsystem::SelectCycleAt(const FVector2D& Screen)
 
 void UOverseerSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("overseer");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	if (!Bridge || !Bridge->GetSim() || !IsOverseerActive())
@@ -820,6 +822,8 @@ void UOverseerSubsystem::Tick(float DeltaTime)
 	UpdateSeeThrough(*Bridge);
 	DrawSelectionHighlight(*Bridge);
 	DrawResourceMarks(*Bridge);
+	DrawItemLabels(*Bridge);
+	DrawDeconstructDamage(*Bridge, DeltaTime);
 	if (GOverseerShowUi.GetValueOnGameThread() != 0)
 	{
 		DrawPanels(*Bridge);
@@ -911,6 +915,7 @@ void UOverseerSubsystem::ScanResourceMarks(const USimSubsystem& Bridge)
 
 void UOverseerSubsystem::DrawResourceMarks(const USimSubsystem& Bridge)
 {
+	RIM_FRAME_PART("overseer resource marks");
 	if (!bShowResources || !IsOverseerCamera())
 	{
 		return;
@@ -957,6 +962,7 @@ void UOverseerSubsystem::DrawResourceMarks(const USimSubsystem& Bridge)
 
 void UOverseerSubsystem::UpdateSeeThrough(const USimSubsystem& Bridge)
 {
+	RIM_FRAME_PART("overseer see-through");
 	// The material goes on the overseer camera only, so the third-person view never shows it.
 	if (!bSeeThroughLoaded)
 	{

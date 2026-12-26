@@ -10,15 +10,14 @@ picking in `SimPicking.cpp`, Page Up and Page Down in `OverseerPawn.cpp`, the le
 
 - **Upper floors** (`Map::upperFloorCells`) are slabs 20 cm thick, one procedural mesh per level and 32 m chunk. The
   top is the floor a pawn stands on (the ground's height plus 3 m a level, following the ground's slope as the sim's
-  floor does), lifted 2 cm so it covers the tops of the 3 m walls under it. The underside is a pale ceiling, and the
-  cut edge shows where the floor ends. Boards alternate two browns by cell, so the cells can be counted from above.
-  A chunk is rebuilt only when its floors or roofs change (`Map::upperFloorChanges`, the snapshot's `roofChanges` and
-  `roofCollapses`), or stairs come or go.
+  floor does), lifted 2 cm so it covers the tops of the 3 m walls under it. Boards above and below, beams, and an edge
+  board out to the walls' outer faces ([roof-shell](roof-shell.md)). A chunk is rebuilt only when its floors, its roofs or the
+  walls under its edges change, or stairs come or go.
 - **The stairwell**: no floor is drawn over stairs and ladders (the sim may still have one there: the house scenario
   lays its floor over the whole house, so the upper room stays closed), and the floor's edge shows round the hole.
-- **Roofs** of enclosed rooms upstairs (the snapshot's `roofCells` on levels 1 to 3) are thin roof slabs 3 m over the
-  room's floor, drawn with the floors and shown or hidden with the ground's roofs (`Terrain.Roofs`: hidden in the
-  overseer view). The terrain draws only the ground's roofs.
+- **Roofs** of enclosed rooms, on the ground too (the snapshot's `roofCells`), are the same slab, thinner and with metal
+  sheet on top, 3 m over the room's floor, hidden in the overseer view unless roofs are on. The terrain draws only the
+  mountains' roofs.
 - **Buildings, items and pawns** upstairs come through the snapshot with their `level`; the building subsystem keeps
   chunks per level, and a building upstairs stands on the floor (3 m a level over the lowest ground under it).
 - **Stairs** are twelve 25 cm steps rising 3 m over their three cells; a **ladder** is a steep one leaning from the
@@ -29,11 +28,11 @@ picking in `SimPicking.cpp`, Page Up and Page Down in `OverseerPawn.cpp`, the le
 
 ## The level looked at
 
-In the overseer view **Page Up** and **Page Down** (or the buttons by the date) choose the level looked at, from the
-ground to level 3; the top bar names it ("Ground", "Level 1"). Everything above it is cut away: its floors, roofs,
+In the overseer view **Page Up** and **Page Down** (or the Storey buttons by the date, [seeing-inside](seeing-inside.md))
+choose the level looked at, from the ground to level 3. Everything above it is cut away: its floors, roofs,
 buildings, items and pawns are hidden, so the rooms of the chosen level are seen from above. The camera's focus
 rises 3 m a level with it. `ULevelsSubsystem::GetTopShownLevel` is the one place that says what is shown; direct mode
-and any other view show every level. Console: `Levels.View N`, `Levels.Enable 0`.
+and any other view show every level, except over the building somebody is in. Console: `Levels.View N`, `Levels.Enable 0`.
 
 - **Clicks** (`SimPicking::PickFromRay`) hit things on the shown levels only, and land on the highest floor shown
   over the point, else the ground; a picked cell carries its level, so the inspect panel and move orders work upstairs.

@@ -87,10 +87,16 @@ class COLONY_API BuildPlanner {
 public:
     explicit BuildPlanner(const Sim& sim) : sim_(sim) {}
 
-    // The architect menu: categories in ConstructionRules' `architectCategories` order (then any other in
-    // name order), each with its buildings and floors in def order. Defs that can't be built are left out;
+    // The architect menu: categories in ConstructionRules' `architectCategories` order and no
+    // others (blueprintOnly), each with its buildings and floors in def order. Defs that can't be built are left out;
     // ones that need research are in with `locked` set.
     std::vector<BuildMenuCategory> menu() const;
+    // The rule for pre-made buildings (sneed 2026-12-25): a def whose `designationCategory` isn't one of
+    // `architectCategories` belongs to a blueprint kit (star port, robotics, workshop...). It is never on the menu, only
+    // in the Blueprints panel, so a new kit stays off the menu by itself. tools/check_defs.py checks the kits.
+    static bool blueprintOnly(const DefDatabase& defs, const Def& def);
+    // Those pieces as entries, for copying one that stands (the selected thing's "Build copy") and drawing it in hand.
+    std::vector<BuildMenuEntry> blueprintPieces() const;
     // One entry, by defName (a Things building first, else a Terrain floor); false if it isn't on the menu.
     bool entry(const std::string& defName, BuildMenuEntry& out) const;
     // Every building there is (Things defs of category Building, buildable or not: ruins, hives, geysers too), for the

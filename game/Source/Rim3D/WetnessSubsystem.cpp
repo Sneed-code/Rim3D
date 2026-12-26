@@ -17,6 +17,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
+#include "FrameCost.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -345,6 +346,7 @@ void UWetnessSubsystem::UpdatePawns(const colony::Map& Map, float Elapsed)
 
 void UWetnessSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("wetness");
 	(void)DeltaTime;
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;

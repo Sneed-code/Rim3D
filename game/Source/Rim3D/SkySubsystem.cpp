@@ -1,4 +1,5 @@
 #include "SkySubsystem.h"
+#include "FrameCost.h"
 #include "WindSubsystem.h"
 
 #include "BlastFxSubsystem.h"
@@ -31,6 +32,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+#include "ProtagonistSubsystem.h"
 #include "SkinDetailSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -85,6 +87,10 @@ namespace
 	// The sim's daylight curve (LightRules skyGlowByHour) rises from 05:00 to 07:00 and falls from 17:00 to 19:00,
 	// so the sun is on the horizon at 06:00 and 18:00.
 	constexpr float SkySunriseHour = 6.0f;
+	// Under a roof, with "Light in pitch-black rooms" on: how much sky light seeps in where Lumen finds none, and how much
+	// the shadows' contrast is softened (light.md).
+	constexpr float SkyIndoorLeaking = 0.10f;
+	constexpr float SkyIndoorShadows = 0.65f;
 	// The night sky's material (SkyArt commandlet) and how far away the star dome is drawn.
 	const TCHAR* const SkyStarMaterialPath = TEXT("/Game/Rim3D/Generated/Sky/M_StarSky.M_StarSky");
 	constexpr float SkyStarDomeRadiusCm = 5.0e6f;
@@ -1166,8 +1172,13 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 	if (Exposure)
 	{
 		FPostProcessSettings& P = Exposure->Settings;
-		P.AutoExposureMinBrightness = State.ExposureEV - FMath::Lerp(Look.BrighterEV, FMath::Max(Look.BrighterEV, Look.IndoorBrighterEV), IndoorShare);
+		P.AutoExposureMinBrightness = FMath::Lerp(State.ExposureEV - Look.BrighterEV, GetIndoorMinEV(), IndoorShare);
 		P.AutoExposureMaxBrightness = State.ExposureEV + Look.DarkerEV;
+		// Under a roof the darkest corners are lifted a little more ("Light in pitch-black rooms" in Settings > Graphics).
+		static const IConsoleVariable* DarkSightVar = IConsoleManager::Get().FindConsoleVariable(TEXT("Look.DarkSight"));
+		const float Lift = DarkSightVar && DarkSightVar->GetInt() != 0 ? IndoorShare : 0.0f;
+		P.LumenSkylightLeaking = FMath::Lerp(Look.SkylightLeaking, FMath::Max(Look.SkylightLeaking, SkyIndoorLeaking), Lift);
+		P.LocalExposureShadowContrastScale = FMath::Lerp(Look.LocalExposureShadows, FMath::Min(Look.LocalExposureShadows, SkyIndoorShadows), Lift);
 		const FLookSeason Grade = Look.GradeFor(State.DayOfYear);
 		P.WhiteTemp = Grade.White;
 		P.ColorSaturation = FVector4(Grade.Saturation, Grade.Saturation, Grade.Saturation, 1.0);
@@ -1321,8 +1332,9 @@ void USkySubsystem::FindMistBase(const colony::Sim& Sim, const USimSubsystem& So
 
 void USkySubsystem::UpdateIndoorShare(const colony::Sim& Sim, const USimSubsystem& Source, float RealDelta)
 {
-	// Indoors means the camera is in a roofed cell and below the roof (about 3.2 m over the floor), as when playing as a pawn
-	// or with the camera dropped into a room. Then the eye may open up more than outdoors, so a room lit through its windows
+	// Indoors means the camera is in a roofed cell and below the roof (about 3.2 m over the floor, more in a hall of several
+	// storeys), as when playing as a pawn or with the camera dropped into a room, or the pawn you play stands in one: the
+	// camera behind it is often still outside the wall. Then the eye may open up more than outdoors, so a room lit through its windows
 	// reads as lit instead of black next to the bright outside, as a real eye does after a moment.
 	float Wanted = 0.0f;
 	if (const APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
@@ -1331,10 +1343,29 @@ void USkySubsystem::UpdateIndoorShare(const colony::Sim& Sim, const USimSubsyste
 		const FVector Origin = Source.GetWorldOrigin();
 		const colony::CellPos CamCell{FMath::FloorToInt32((CamAt.X - Origin.X) * 0.01), FMath::FloorToInt32((CamAt.Y - Origin.Y) * 0.01), 0};
 		const colony::Map& Map = Sim.map();
+		int32 Storeys = 1;  // up to the first ceiling; a thin roof with no storey over it is one
+		for (int32 Level = 1; Map.inBounds(CamCell) && Level < colony::Map::kLevels; ++Level)
+		{
+			if (Map.upperFloor(colony::CellPos{CamCell.x, CamCell.y, Level}))
+			{
+				Storeys = Level;
+				break;
+			}
+		}
 		if (Map.inBounds(CamCell) && Map.roof(CamCell) != colony::Roof::None &&
-			CamAt.Z < Origin.Z + static_cast<double>(Map.groundHeight(CamCell.x, CamCell.y)) * 100.0 + 320.0)
+			CamAt.Z < Origin.Z + (static_cast<double>(Map.groundHeight(CamCell.x, CamCell.y)) + colony::Map::kLevelHeightM * Storeys) * 100.0 + 20.0)
 		{
 			Wanted = 1.0f;
+		}
+		const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const colony::Entity Played = Protagonist ? Protagonist->GetControlled() : colony::kNoEntity;
+		if (const colony::ThingView* Me = Played != colony::kNoEntity ? Source.GetCurrentSnapshot().find(Played) : nullptr)
+		{
+			const colony::CellPos MyCell{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), 0};
+			if (Map.inBounds(MyCell) && Map.roof(MyCell) != colony::Roof::None && FVector::Dist(CamAt, Source.SimToWorld(Me->x, Me->y, Me->level)) < 1200.0)
+			{
+				Wanted = 1.0f;
+			}
 		}
 	}
 	const float Step = FMath::Max(Look.IndoorEase, 0.01f) * FMath::Min(RealDelta, 0.25f);
@@ -1553,6 +1584,7 @@ void USkySubsystem::UpdatePrecipitation(const colony::Sim& Sim, USimSubsystem& S
 
 void USkySubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("sky");
 	Super::Tick(DeltaTime);
 	if (GLookReload.GetValueOnGameThread() != 0)
 	{

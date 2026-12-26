@@ -7,6 +7,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWind, Log, All);
@@ -59,6 +60,7 @@ TStatId UWindSubsystem::GetStatId() const
 
 void UWindSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("wind");
 	Super::Tick(DeltaTime);
 	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 1.0f);  // a slow frame still eases most of the way (no fps dependence)
 	const USimSubsystem* Source = Bridge.Get();

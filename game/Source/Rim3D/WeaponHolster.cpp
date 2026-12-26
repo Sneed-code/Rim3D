@@ -19,6 +19,9 @@ namespace
 	// The gap between the body's surface (with its clothes) and the weapon's side, cm: a sling or a holster holds it this
 	// close. Clothes on the skin add a little.
 	constexpr float HolsterGapCm = 2.5f;
+	// A shield on the back lies closer still, its middle this far under the top of the chest.
+	constexpr float HolsterShieldGapCm = 0.5f;
+	constexpr float HolsterShieldDownCm = 8.0f;
 	// A heavy build's back and hips stand out further than the ragdoll's capsules; a thin one a little less (cm at 1.0).
 	constexpr float HolsterHeavyBackCm = 5.0f;
 	constexpr float HolsterThinBackCm = 1.5f;
@@ -231,6 +234,31 @@ namespace WeaponHolster
 		Out.HipOutRight += (HipBuild + HipBulkCm) * Out.Scale;
 		Out.HipOutLeft += (HipBuild + HipBulkCm) * Out.Scale;
 		return true;
+	}
+
+	bool ReachOf(const USkeletalMeshComponent& Mesh, const TCHAR* Bone, const FVector& Direction, double& OutReach)
+	{
+		const UPhysicsAsset* Own = GHolsterOwnBody.GetValueOnGameThread() != 0 ? Mesh.GetPhysicsAsset() : nullptr;
+		if (Own && HolsterSupport(Mesh, *Own, {Bone}, Direction, OutReach))
+		{
+			return true;
+		}
+		const UPhysicsAsset* Shared = HolsterBodyAsset();
+		return Shared && HolsterSupport(Mesh, *Shared, {Bone}, Direction, OutReach);
+	}
+
+	FTransform PlaceShield(const FBody& Body, const colony::ShieldFit& Fit, float Size)
+	{
+		// Its face (+x) out behind, its up along the spine. The rim's back lies on the clothes.
+		const FQuat Turn = FRotationMatrix::MakeFromXZ(-Body.Forward, Body.Up).ToQuat();
+		const FVector At = Body.ChestAt - Body.Forward * (Body.BackOut + HolsterShieldGapCm * Body.Scale) - Body.Up * (HolsterShieldDownCm * Body.Scale);
+		const FVector Middle(Fit.plateX, Fit.midY, Fit.midZ);
+		return FTransform(Turn, At - Turn.RotateVector(Middle * Size), FVector(Size));
+	}
+
+	float ShieldOut(const colony::ShieldFit& Fit, float Size)
+	{
+		return HolsterShieldGapCm + FMath::Max(0.0f, Fit.frontX - Fit.plateX) * Size;
 	}
 
 	bool IsBackWeapon(const colony::WeaponHold& Hold, const FBox& LocalBounds, float Size)

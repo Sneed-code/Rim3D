@@ -105,12 +105,17 @@ namespace
 		return true;
 	}
 
-	/** Desktop position of an ImGui point. The ImGui plugin runs with multi-viewports on (desktop builds), so ImGui's
-	 *  coordinates are already desktop (Slate absolute) pixels. */
+	/** Desktop position of an ImGui point. The interface lives in the game's one window (HudOneWindow.h), so ImGui's
+	 *  coordinates start at the game viewport's own corner. */
 	bool OwImGuiToAbs(const FVector2D& Point, FVector2D& OutAbs)
 	{
-		OutAbs = Point;
-		return OwViewportWidget().IsValid();
+		const TSharedPtr<SViewport> Widget = OwViewportWidget();
+		if (!Widget)
+		{
+			return false;
+		}
+		OutAbs = FVector2D(Widget->GetTickSpaceGeometry().GetAbsolutePosition()) + Point;
+		return true;
 	}
 
 	enum class EOwPointer : uint8 { Move, Down, Up };

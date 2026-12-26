@@ -7,10 +7,13 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
+#include "BuildingSubsystem.h"
+#include "FireSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "WindowLightSubsystem.h"
 
 #include "ColonySim/Blueprints.h"
 #include "ColonySim/Clock.h"
@@ -39,6 +42,9 @@ namespace
 		int32 Wrecked = 0;
 		int32 BuildingsBefore = 0;
 		bool bListening = false;
+		TArray<colony::Entity> Shutter;
+		float ShutterSpread = 0.0f;  // the most two of its cells stood apart
+		float ShutterOpen = 0.0f;
 	};
 }
 
@@ -253,6 +259,69 @@ void USmokeTestSubsystem::BuildWorkshopPhases()
 	{
 		WorkshopView(-120.0, 32.0, 18.0, 300.0);
 	}, [=]() {});
+
+	// 3b. The big roller door told to stay open: the whole of it goes up as one piece (docs/design/doors.md).
+	AddPhase(TEXT("shutter"), [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const colony::DefId Bay = B->GetSim()->defs().idOf("Things", "WS_D_RollerBay");
+		State->Shutter.Reset();
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			if (View.def == Bay)
+			{
+				State->Shutter.Add(View.id);
+			}
+		}
+		if (State->Shutter.Num() < 6)
+		{
+			Fail(FString::Printf(TEXT("shutter: only %d cells of the big roller door"), State->Shutter.Num()));
+			return;
+		}
+		B->Submit(colony::ThingMarkCommand{State->Shutter[State->Shutter.Num() / 2], colony::ThingMark::DoorStayOpen, true});
+		B->SetSpeed(1);
+	}, 4.0f, 0.5f, [=, this]()
+	{
+		WorkshopView(-120.0, 32.0, 18.0, 300.0);
+		// Every cell stands as far open as the others, at every frame, half way up too.
+		const UBuildingSubsystem* Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>();
+		float Least = 1.0f;
+		float Most = 0.0f;
+		for (const colony::Entity Cell : State->Shutter)
+		{
+			const float Shown = Buildings ? Buildings->GetDoorShown(Cell) : -1.0f;
+			Least = FMath::Min(Least, Shown);
+			Most = FMath::Max(Most, Shown);
+		}
+		if (Least >= 0.0f)
+		{
+			State->ShutterSpread = FMath::Max(State->ShutterSpread, Most - Least);
+			State->ShutterOpen = FMath::Max(State->ShutterOpen, Least);
+		}
+	}, [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		if (State->ShutterSpread > 0.02f)
+		{
+			Fail(FString::Printf(TEXT("shutter: its cells stood %.2f apart, teeth again"), State->ShutterSpread));
+		}
+		if (State->ShutterOpen < 0.98f)
+		{
+			Fail(FString::Printf(TEXT("shutter: told to stay open it only got to %.2f"), State->ShutterOpen));
+		}
+		const UFireSubsystem* Lamps = GetWorld()->GetSubsystem<UFireSubsystem>();
+		const UWindowLightSubsystem* Day = GetWorld()->GetSubsystem<UWindowLightSubsystem>();
+		UE_LOG(LogTemp, Display, TEXT("Workshop smoke: %d shutter cells as one, %d lamps of its own, %d daylights through glass and doors"),
+			State->Shutter.Num(), Lamps ? Lamps->GetLampSources() : -1, Day ? Day->GetShining() : -1);
+		if (Lamps && Lamps->GetLampSources() < 4)
+		{
+			Fail(TEXT("shutter: the workshop's roof lamps give no light"));
+		}
+		if (Day && Day->GetShining() < 4)
+		{
+			Fail(TEXT("shutter: no daylight comes in through the workshop's glass"));
+		}
+	});
 
 	// 4. Inside: the ground floor with the upper levels cut away.
 	AddPhase(TEXT("inside"), [=]()

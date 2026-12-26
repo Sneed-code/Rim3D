@@ -27,6 +27,11 @@ vehicle workshop (`vehicle-workshop.md`). Format 2 adds `level` to a part (level
 every level at once, and the sim keeps upstairs plans whose floor is only planned until it is built
 (`Construction::deferredPlans`). The ghost shows the ground level's parts and the whole box.
 
+**Bringing back lost pieces** (sneed 2026-12-25): the pieces of pre-made buildings are in no other menu, so a pre-made
+blueprint held within four cells of one of its kind that stands locks onto it (`blueprintSnap`: at least two fifths of its
+ground-level buildings are there), and the paste plans only what neither stands nor is planned (`blueprintPartStands`). The
+ghost marks only those. Saved blueprints never lock on (a row of walls may go beside the first), but skip what stands too.
+
 ## Code
 
 - Sim (plain C++, tested): `ColonySim/Blueprints.h` - `captureBlueprint` (from the snapshot), `turnBlueprint`,

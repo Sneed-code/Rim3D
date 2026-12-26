@@ -21,7 +21,11 @@
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "WeaponDrawSubsystem.h"
+#include "WeaponHolster.h"
 
+#include "ColonySim/Apparel.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Plants.h"
@@ -48,6 +52,7 @@ namespace
 		float MaxDrift = 0.0f;
 		float MaxTurn = 0.0f;
 		int32 GluedFrames = 0;
+		int32 GearOnBack = 0;  // frames the carrier's shield or long weapon was drawn under the body
 		int32 Frames = 0;
 		float Overlap = -99.0f;
 		float MeanGap = -99.0f;
@@ -84,6 +89,7 @@ namespace
 			MaxDrift = 0.0f;
 			MaxTurn = 0.0f;
 			GluedFrames = 0;
+			GearOnBack = 0;
 			Frames = 0;
 			SettledAt = -1.0f;
 			Overlap = Deepest = MeanGap = -99.0f;
@@ -241,6 +247,21 @@ void USmokeTestSubsystem::BuildCarryPhases()
 			return;
 		}
 		++State->GluedFrames;
+		// Nothing of the carrier's where the body lies: no shield, no long weapon (docs/design/shields.md "Where it is drawn").
+		if (const UWeaponDrawSubsystem* Weapons = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>(); Weapons && State->Age > 0.5f)
+		{
+			const UStaticMeshComponent* Shield = Weapons->GetShieldComponent(State->Me);
+			bool bSeen = Shield && Shield->IsVisible();
+			for (int32 Slot = 0; Slot < colony::kWeaponSlotCount; ++Slot)
+			{
+				const UStaticMeshComponent* Weapon = Weapons->GetSlotComponent(State->Me, Slot);
+				FTransform Holster;
+				int32 Place = -1;
+				bSeen = bSeen || (Weapon && Weapon->IsVisible() && Weapons->GetHolster(State->Me, Slot, Holster, Place) &&
+					(Place == static_cast<int32>(WeaponHolster::EPlace::Back) || Place == static_cast<int32>(WeaponHolster::EPlace::BackCross)));
+			}
+			State->GearOnBack += bSeen ? 1 : 0;
+		}
 		if (Stats.bMeasured)
 		{
 			// Each measure once (after the fit has settled): the gap and press averaged over the phase, the deepest at its worst.
@@ -361,6 +382,10 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		PhaseNumbers.Add(Name + TEXT("_overlap_cm"), State->Overlap);
 		PhaseNumbers.Add(Name + TEXT("_gap_cm"), State->MeanGap);
 		PhaseNumbers.Add(Name + TEXT("_deepest_cm"), State->Deepest);
+		if (State->GearOnBack > 0)
+		{
+			Fail(FString::Printf(TEXT("%s: the carrier's shield or rifle was drawn on its back under the carried body on %d frames"), *Name, State->GearOnBack));
+		}
 		if (State->GluedFrames < State->Frames * 9 / 10)
 		{
 			Fail(FString::Printf(TEXT("%s: the carried body was glued on only %d of %d frames"), *Name, State->GluedFrames, State->Frames));
@@ -467,6 +492,19 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		if (MeView)
 		{
 			Teleport(State->Friend, MeView->x + 2.5f, MeView->y);
+			// A rifle and a shield on the carrier (sneed 2026-12-25: both stood through the body it carried).
+			if (colony::Sim* Sim = SimOf())
+			{
+				const colony::CellPos At{FMath::FloorToInt32(MeView->x), FMath::FloorToInt32(MeView->y), 0};
+				std::string Why;
+				const colony::Entity Rifle = Sim->things().spawn(std::string("Gun_BoltActionRifle"), At);
+				const colony::Entity Shield = Sim->apparel().make(Sim->defs().idOf("Things", "Apparel_ShieldMedium"), Sim->defs().idOf("Things", "Steel"), -1, At, &Why);
+				if (Rifle == colony::kNoEntity || !Sim->combat().equip(State->Me, Rifle, &Why) || Shield == colony::kNoEntity ||
+					!Sim->apparel().putOn(State->Me, Shield, Why))
+				{
+					Fail(FString::Printf(TEXT("carry_down: could not give the carrier a rifle and a shield: %s"), UTF8_TO_TCHAR(Why.c_str())));
+				}
+			}
 		}
 		State->ResetPhase();
 		State->NextHit = 0.3f;

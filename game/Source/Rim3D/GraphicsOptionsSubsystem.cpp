@@ -22,6 +22,9 @@ namespace
 	TAutoConsoleVariable<int32> GGfxRayTracing(
 		TEXT("Gfx.RayTracing"), 1,
 		TEXT("1 lights the world with hardware ray tracing (Lumen on the RTX cores), 0 with Lumen's software tracing (the fallback)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GGfxBouncedLight(
+		TEXT("Gfx.BouncedLight"), 1,
+		TEXT("1 lights the world with Unreal's Lumen: global illumination and reflections (quality High or Epic); 0 without, faster and flatter."), ECVF_Default);
 	TAutoConsoleVariable<int32> GGfxUpscaler(
 		TEXT("Gfx.Upscaler"), 0, TEXT("0 Unreal's TSR (the default: the game is held back by the processor, not the graphics card), 1 NVIDIA DLSS (falls back to TSR when the plugin or card can't)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GGfxResolution(
@@ -64,7 +67,7 @@ namespace
 	// The settings the Settings window keeps, with the console variable each one lives in.
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
-		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
+		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
 		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
 		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"),
 	};
@@ -127,7 +130,7 @@ void UGraphicsOptionsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Load();
 	const FConsoleVariableDelegate OnChange = FConsoleVariableDelegate::CreateWeakLambda(this, [this](IConsoleVariable*) { Apply(); });
-	for (TAutoConsoleVariable<int32>* Var : {&GGfxRayTracing, &GGfxUpscaler, &GGfxResolution, &GGfxFrameGeneration, &GGfxRayReconstruction})
+	for (TAutoConsoleVariable<int32>* Var : {&GGfxRayTracing, &GGfxBouncedLight, &GGfxUpscaler, &GGfxResolution, &GGfxFrameGeneration, &GGfxRayReconstruction})
 	{
 		Var->AsVariable()->SetOnChangedCallback(OnChange);
 	}
@@ -151,7 +154,7 @@ void UGraphicsOptionsSubsystem::Deinitialize()
 {
 	FCoreDelegates::OnPostEngineInit.Remove(PostEngineInitHandle);
 	FModuleManager::Get().OnModulesChanged().Remove(ModulesChangedHandle);
-	for (TAutoConsoleVariable<int32>* Var : {&GGfxRayTracing, &GGfxUpscaler, &GGfxResolution, &GGfxFrameGeneration, &GGfxRayReconstruction})
+	for (TAutoConsoleVariable<int32>* Var : {&GGfxRayTracing, &GGfxBouncedLight, &GGfxUpscaler, &GGfxResolution, &GGfxFrameGeneration, &GGfxRayReconstruction})
 	{
 		Var->AsVariable()->SetOnChangedCallback(FConsoleVariableDelegate());
 	}
@@ -221,6 +224,12 @@ void UGraphicsOptionsSubsystem::Apply()
 	// Ray tracing: Lumen traces against the RTX hardware's scene, or its own distance fields when off or unavailable.
 	const bool bRayTracing = GGfxRayTracing.GetValueOnGameThread() != 0 && IsRayTracingAvailable();
 	GfxSetInt(TEXT("r.Lumen.HardwareRayTracing"), bRayTracing ? 1 : 0);
+
+	// Bounced light: Lumen for the light that walls, floors and sky throw on, and for reflections; off, a flat sky light and
+	// screen reflections. Lumen itself only runs at quality High or Epic.
+	const bool bBounced = GGfxBouncedLight.GetValueOnGameThread() != 0;
+	GfxSetInt(TEXT("r.DynamicGlobalIlluminationMethod"), bBounced ? 1 : 0);
+	GfxSetInt(TEXT("r.ReflectionMethod"), bBounced ? 1 : 2);
 
 	// Upscaler.
 	const bool bDlss = GGfxUpscaler.GetValueOnGameThread() == static_cast<int32>(EGfxUpscaler::Dlss) && IsDlssAvailable();
@@ -390,6 +399,20 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// Bounced light (sneed 2026-12-25: "does the game have global illumination ... option to toggle it off").
+	{
+		bool bBounced = GfxGetInt(TEXT("Gfx.BouncedLight"), 1) != 0;
+		if (ImGui::Checkbox("Bounced light, global illumination (daylight spreads into rooms and off walls; off is faster and flatter)##Gfx", &bBounced))
+		{
+			GfxSetInt(TEXT("Gfx.BouncedLight"), bBounced ? 1 : 0);
+			bChanged = true;
+		}
+		if (bBounced && GfxGetInt(TEXT("Look.Quality"), 2) < 2)
+		{
+			ImGui::TextColored(Grey, "Needs quality High or Epic: at Low and Medium there is none.");
+		}
+	}
+
 	// Dark sight (sneed 2026-12-09): a soft light over you in a pitch-black room, so you are never blind.
 	{
 		bool bDark = GfxGetInt(TEXT("Look.DarkSight"), 1) != 0;
@@ -491,6 +514,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 		GfxSetInt(TEXT("Look.Quality"), 2);
 		GGfxRayTracing.AsVariable()->Set(1, ECVF_SetByCode);
+		GGfxBouncedLight.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxUpscaler.AsVariable()->Set(0, ECVF_SetByCode);
 		GGfxResolution.AsVariable()->Set(-1, ECVF_SetByCode);
 		for (const FGfxSkyPart& SkyPart : GfxSkyParts)

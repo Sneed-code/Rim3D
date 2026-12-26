@@ -12,6 +12,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FrameCost.h"
 #include "CrashIntroSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
@@ -988,6 +989,7 @@ bool UHorizonSubsystem::GetDrawnHeight(const FVector& World, double& OutZ) const
 
 void UHorizonSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("horizon");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	UTerrainSubsystem* Terrain = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;

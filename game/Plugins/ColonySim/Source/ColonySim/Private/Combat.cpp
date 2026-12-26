@@ -3125,7 +3125,7 @@ void CombatSystem::step(Rng& rng) {
             // A body a clip or a push is moving keeps the way it faced (or the clip's own turn): a stagger back
             // doesn't turn it round to face its push (docs/design/body-motion.md).
             const float speed = std::sqrt(mover.vx * mover.vx + mover.vy * mover.vy);
-            if (speed > 1e-4f) {
+            if (speed > 1e-4f && !(ownTurn_ && ownTurn_(pawn))) {  // a heavy animal turned itself (big-animals.md)
                 turns.push_back({&posture, mover.vx / speed, mover.vy / speed});
             }
         }
@@ -4023,6 +4023,7 @@ void CombatSystem::drop(Entity pawn, Entity item) {
         }
     }
     reg.remove<EquippedBy>(item);
+    reg.remove<ForcedWear>(item);  // off the body: no longer the player's pick
     const Position* pos = reg.try_get<Position>(pawn);
     if (pos == nullptr || !things_.spawnAt(item, cellOf(*pos))) {
         if (beforeDestroy_) {
