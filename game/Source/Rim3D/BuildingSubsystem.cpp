@@ -1029,6 +1029,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				{
 					KeepMeshes.Add(Look.GlassPartMesh);
 				}
+				Look.bOwnGlass = Def.flag("visual.glassOwn");
 			}
 		}
 		// A door model in two: the frame (visual.mesh) and its leaf (visual.doorLeaf, docs/design/vehicle-workshop.md).
@@ -1102,6 +1103,26 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				Rule.bLoop = Def.flag((Base + ".loop").c_str());
 				Rule.bHold = Def.flag((Base + ".hold").c_str());
 				Look.MoveRules.Add(Rule);
+			}
+		}
+		// A preset kit piece's loose parts (visual.kitParts: a rack's bar, a vat's liquid, a fan): drawn where they rest.
+		// Nothing moves them yet (docs/design/preset-buildings.md).
+		if (Look.ArtMesh && Look.MovingParts.IsEmpty() && !Look.bDoor)
+		{
+			const size_t KitCount = Def.count("visual.kitParts");
+			for (size_t P = 0; P < KitCount && Look.MovingParts.Num() < BldMaxMovingParts; ++P)
+			{
+				const std::string Base = "visual.kitParts." + std::to_string(P);
+				FMovingPart Part;
+				Part.Part = UTF8_TO_TCHAR(Def.text((Base + ".part").c_str()).c_str());
+				Part.Mesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Def.text((Base + ".mesh").c_str()).c_str()));
+				if (!Part.Mesh)
+				{
+					UE_LOG(LogSimBuildings, Warning, TEXT("%s: kit part %s has no mesh (the codex-art step makes it); not drawn"), UTF8_TO_TCHAR(Def.defName().c_str()), *Part.Part);
+					continue;
+				}
+				KeepMeshes.Add(Part.Mesh);
+				Look.MovingParts.Add(Part);
 			}
 		}
 	}
@@ -2157,11 +2178,15 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					// No shadow, so the sun comes in through it.
 					Add(LookId, BldGlass, Look.Glass, false, false, false, Placed);
 				}
-				else if (DefLook->GlassPartMesh && Look.Fixed == DefLook->ArtMesh && GlassMaterial)
+				else if (DefLook->GlassPartMesh && Look.Fixed == DefLook->ArtMesh && (GlassMaterial || DefLook->bOwnGlass))
 				{
-					// A kit piece's own glass (visual.glassMesh), in the windows' see-through glass.
+					// A kit piece's own glass (visual.glassMesh), in the windows' see-through glass unless it brings its own
+					// (visual.glassOwn: a vat's, stained by what is in it).
 					Add(LookId, BldGlass, DefLook->GlassPartMesh, false, false, false, ArtPlaced);
-					Batches.FindOrAdd(LookId * BldVariants + BldGlass).Override = GlassMaterial;
+					if (!DefLook->bOwnGlass)
+					{
+						Batches.FindOrAdd(LookId * BldVariants + BldGlass).Override = GlassMaterial;
+					}
 				}
 				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh)
 				{

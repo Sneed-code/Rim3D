@@ -172,6 +172,8 @@ def art_of(d, name, e, entry):
             continue
         if part == "Glass":
             v["glassMesh"] = PART.format(p=name, part=pn)
+            if name in TELL and entry.get("seeThrough"):
+                v["glassOwn"] = True
             continue
         piv = next((p.get("pivot") for p in entry.get("parts", []) or [] if isinstance(p, dict) and p.get("name") == pn), None)
         mp = {"part": part, "mesh": PART.format(p=name, part=pn)}
@@ -446,16 +448,23 @@ def main():
             e, entry = KIT[name], pieces[name]
             names = [c for c, _ in chunks_of(entry, e["mat"])] + [f"{name}_{p}" for p in e.get("parts", [])] + [f"{name}__Frame"]
             prep = {"kind": "building", "keepOrigin": True, "sharedSlots": "FT_Textures", "parts": names}
+            if name in TELL:                                        # the 12-26 pieces: vertex colours count
+                prep["tinted"] = True
             if e.get("wall"):
                 prep["mount"] = {"backY": e.get("backY", 0.875), "keepZ": True}     # back on a 0.25 m wall face in the cell behind
             elif e.get("ceiling"):
                 prep["mount"] = {"topZ": 2.75}                      # under the ceiling (level floor + 3 m - 0.25 m)
             art["prep"][name] = prep
             folder = f"assets/raw/codex/{name}"
+            # Nanite draws no glass, liquid or ice: those pieces get plain far versions instead.
+            clear = bool(entry.get("seeThrough"))
+            draw = {"nanite": False, "kit": True, "lods": [0.45, 0.18, 0.06]} if clear else {"nanite": True}
+            if name in TELL:
+                draw["vertexTint"] = "FT_N_"
             art["buildings"].append({"def": name, "credit": "Codex Astra 6.3 (our own model)", "art": {
                 "name": name, "fbx": f"{folder}/{name}_Game.fbx", "combine": True,
                 "slotTextureDir": "assets/raw/codex/FT_Textures", "sharedMaterialDir": MATERIALS, "normalOpenGL": True,
-                "nanite": True, "partFbx": [f"{folder}/{p}_Game.fbx" for p in names], "partBoxCollision": True}})
+                **draw, "partFbx": [f"{folder}/{p}_Game.fbx" for p in names], "partBoxCollision": True}})
         os.makedirs(os.path.dirname(art_path), exist_ok=True)
         with open(art_path, "w") as f:
             f.write(json.dumps(art, indent=1))

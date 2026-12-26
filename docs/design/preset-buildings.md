@@ -209,8 +209,18 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
 - **Brewery:** RimWorld has no electric brewery (beer is the fermenting barrel). `FT_P_BrewKettle` is set dressing
   until we decide; the barrels next to it do the work.
 - **FT floor surfaces:** `visual.floorSurface` names the kit's floor textures.
-- **Moving kit parts** (`visual.kitParts`): louvre blades open and shut; fans, turbine cowl, wind rotor and lathe chuck
+- **Moving kit parts** (`visual.kitParts`; drawn where they rest since 12-26, nothing moves them yet): louvre blades open and shut; fans, turbine cowl, wind rotor and lathe chuck
   spin; the searchlight head sweeps; the hammock swings; the flag waves; the crane hook hangs.
+
+## See-through and tinted pieces (12-26)
+The 47 pieces of buildings 19 to 21 carry vertex colours that count, and glass, liquid and ice whose opacity differs from
+piece to piece. `make_preset.py` marks them in `assets/codex_art.json`:
+- `prep.tinted`: `codex_prep.py` keeps the vertex colours (white where a part has none) and gives each see-through material
+  of the piece a slot of its own, `<Piece>_<material>`, with Astra's opacity in the colour map's alpha.
+- `vertexTint: "FT_N_"`: GunArt multiplies the slots with this in their name by the vertex colours (parameter `VertexTint`).
+- `nanite: false, kit: true, lods`: for pieces with a see-through material (`seeThrough` in `tools/presets/pieces/`).
+- `visual.glassOwn`: the piece's `_Glass` part keeps its own glass instead of the windows'.
+The GLBs name their pictures as `../textures/...`: copy `textures/` to `Rim3D_Codex/textures/` beside the piece folders.
 
 ## Pipeline (the Astra build thread)
 1. **Run the batches** through pcqueue, one at a time:
