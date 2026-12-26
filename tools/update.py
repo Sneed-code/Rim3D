@@ -65,6 +65,7 @@ def consolePython(exe=None):
 
 ROOT = Path(__file__).resolve().parent.parent
 OWN_SOURCE = Path(__file__).resolve().read_bytes()  # what runs now; a pull may bring a newer one (newer_self)
+OWN_TAG = hashlib.sha1(OWN_SOURCE.replace(b"\r\n", b"\n")).hexdigest()[:12]
 STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
 STATE_DIR = ROOT / "game" / "Saved" / "ArtSteps"
@@ -393,7 +394,8 @@ def plan(steps, stamps, prints, forced=(), have=lambda need: True, root=ROOT):
         if lacking:
             out.append((step, "wait", "needs " + ", ".join(lacking)))
             continue
-        if name not in forced and stamp.get("failed") == prints[name] and not triggers:
+        # A newer update.py may be the very fix (2026-12-26: five steps failed on the old one's fault and were never tried again).
+        if name not in forced and stamp.get("failed") == prints[name] and stamp.get("failedBy") == OWN_TAG and not triggers:
             out.append((step, "failed", f"failed last time on these inputs (see its log; --force {name} to retry)"))
             continue
         running.add(name)
@@ -1358,7 +1360,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                     stamp_done(stamps, s)
         else:
             failed.append(name)
-            stamps.setdefault(name, {})["failed"] = fingerprint(step)
+            stamps.setdefault(name, {}).update(failed=fingerprint(step), failedBy=OWN_TAG)
         save_stamps(stamps)
 
     total = sum(1 for d in decisions if d[1] in ("run", "covered"))
