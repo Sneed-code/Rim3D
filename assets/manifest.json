@@ -657,6 +657,15 @@
       "installedTo": "Rim3D_Codex/<TradeWagon, GoodsCar, TruckTrailer, PackLoad, Harness, Cargo_*, WG_Textures>, then the codex-models and codex-art steps",
       "usedFor": "docs/design/convoys.md",
       "reinstall": "unpack project files dprq3q/wagons-pack.tar.gz into Rim3D_Codex, or run the scripts again"
+    },
+    {
+      "name": "ICT-FaceKit (USC Institute for Creative Technologies): the main ways scanned real faces differ",
+      "source": "https://github.com/ICT-VGL/ICT-FaceKit",
+      "licence": "MIT, Copyright (c) 2020 USC Institute for Creative Technologies (the notice is in every file and in assets/people_faces/LICENSE.txt)",
+      "version": "FaceXModel identity shapes 0 to 23",
+      "installedTo": "assets/people_faces/*.target.gz (in Git, 0.7 MB), wrapped onto the MakeHuman head by tools/makehuman/people_faces.py",
+      "usedFor": "docs/design/photoreal-people.md: real face shapes for every person",
+      "reinstall": "already in Git; to make them again: git clone the kit and run tools/makehuman/people_faces.py --kit <folder>"
     }
   ]
 }

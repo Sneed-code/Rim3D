@@ -21,6 +21,7 @@
 #include "CrashIntroSubsystem.h"
 #include "HorizonSubsystem.h"
 #include "CreatorPeople.h"
+#include "LifelikePeople.h"
 #include "PawnActor.h"
 #include "PawnLipSync.h"
 #include "PawnFaceMocap.h"
@@ -904,6 +905,78 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				{
 					Variable->Set(1, ECVF_SetByCode);
 				}
+				Hud()->SetPeopleOrbitForTest(0.0f);
+				Hud()->SetPeopleBoneForTest(NAME_None, -4.0f);
+			};
+			Phases.Add(MoveTemp(Phase));
+		}
+	}
+	// 3z2. The "Lifelike people" tick box (sneed 2026-12-26, docs/design/photoreal-people.md): the same face preset, pose and
+	// light without it and with it: newgame_lifelike_<person>_old and _new side by side. The checks are that the switch took
+	// and that the real face's shapes are on the body only with it.
+	struct FLifelikeShot
+	{
+		const TCHAR* Name;
+		bool bFemale;
+		float Distance;
+		float Orbit;
+		float Pitch;
+	};
+	static const FLifelikeShot LifelikeShots[] = {
+		{TEXT("woman"), true, 48.0f, 20.0f, 0.0f},
+		{TEXT("woman_parting"), true, 48.0f, 0.0f, -35.0f},
+		{TEXT("man"), false, 48.0f, 20.0f, 0.0f},
+	};
+	for (const FLifelikeShot& Shot : LifelikeShots)
+	{
+		for (int32 New = 0; New < 2; ++New)
+		{
+			FPhase Phase;
+			Phase.Name = FString::Printf(TEXT("newgame_lifelike_%s_%s"), Shot.Name, New ? TEXT("new") : TEXT("old"));
+			Phase.WarmupSeconds = New ? 2.0f : 4.0f;
+			Phase.MeasureSeconds = 0.3f;
+			const FString PhaseName = Phase.Name;
+			Phase.Setup = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				CreatorPeople::FLook Look;
+				if (People.empty() || State->YourLook.empty() || !CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Look))
+				{
+					Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+					return;
+				}
+				Look.bFemale = Shot.bFemale;
+				Look.Values.Add(TEXT("mhEyes"), 1.0f);
+				Look.Values.Add(TEXT("facePreset"), 1.0f);
+				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+				SetLifelikeOn(New == 1);
+				Hud()->SetPeopleClothesForTest(true);
+				Hud()->SetPeopleExpressionForTest(0, false);
+				Hud()->SetPeopleDistanceForTest(Shot.Distance);
+				Hud()->SetPeopleOrbitForTest(Shot.Orbit);
+				Hud()->SetPeopleBoneForTest(TEXT("head"), Shot.Pitch);
+			};
+			Phase.Verify = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+				USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+				float Most = 0.0f;
+				for (int32 Way = 0; Mesh && Way < colony::kRealFaceWays; ++Way)
+				{
+					Most = FMath::Max(Most, FMath::Abs(Mesh->GetMorphTarget(LifelikePeople::RealMorph(Way))));
+				}
+				const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+				const bool bHasShapes = Asset && Asset->FindMorphTarget(LifelikePeople::RealMorph(0)) != nullptr;
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: lifelike %d, real face shapes on the body %d, strongest %.2f"), *PhaseName, IsLifelikeOn() ? 1 : 0, bHasShapes ? 1 : 0, Most);
+				if (!bHasShapes || IsLifelikeOn() != (New == 1) || (Most > 0.05f) != (New == 1))
+				{
+					Fail(FString::Printf(TEXT("%s: no real face shapes on the body (creator-bodies step), or the tick box did not take"), *PhaseName));
+				}
+				SetLifelikeOn(true);
+				Hud()->SetPeopleClothesForTest(false);
 				Hud()->SetPeopleOrbitForTest(0.0f);
 				Hud()->SetPeopleBoneForTest(NAME_None, -4.0f);
 			};

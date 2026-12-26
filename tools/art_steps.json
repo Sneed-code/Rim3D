@@ -105,7 +105,7 @@
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_muscle_map.py", "tools/makehuman/mh_muscles.py", "tools/makehuman/mh_smooth.py", "assets/mh_builds/*", "tools/makehuman/mh_mouth.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_races.py", "assets/mh_races/*.target.gz"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_muscle_map.py", "tools/makehuman/mh_muscles.py", "tools/makehuman/mh_smooth.py", "assets/mh_builds/*", "tools/makehuman/mh_mouth.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_races.py", "assets/mh_races/*.target.gz", "assets/people_faces/*.target.gz"],
       "raw": ["assets/raw/kin"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorMale/builds.npz", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale_Smooth.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale_Smooth.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
@@ -583,12 +583,15 @@
     {
       "name": "skin-rules",
       "what": "Nails, creases, veins, freckles and the rest of every pawn's skin detail (docs/design/skin-rules.md; no bodies are remade, two minutes)",
-      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz"],
+      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz", "tools/makehuman/scalp_sheet.py", "tools/makehuman/brow_sheet.py", "tools/makehuman/brow_lines.json", "game/Source/Rim3DEditor/SkinRulesCommandlet.cpp"],
       "after": ["makehuman-bodies"],
       "makes": ["game/Saved/SkinRules/hand_n.png", "game/Saved/SkinRules/hand_m.png", "game/Saved/SkinRules/body.png", "game/Saved/SkinRules/tile.png",
                 "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandN.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandM.uasset",
-                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/MPC_MH_SkinDetail.uasset"],
-      "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Scalp.uasset",
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorFemale_0.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorFemale_1.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorFemale_2.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorMale_0.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorMale_1.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_Brow_CreatorMale_2.uasset",
+                "game/Saved/SkinRules/scalp.png", "game/Saved/SkinRules/brow_CreatorFemale_0.png", "game/Saved/SkinRules/brow_CreatorFemale_1.png", "game/Saved/SkinRules/brow_CreatorFemale_2.png", "game/Saved/SkinRules/brow_CreatorMale_0.png", "game/Saved/SkinRules/brow_CreatorMale_1.png", "game/Saved/SkinRules/brow_CreatorMale_2.png",
+                "game/Content/Rim3D/Generated/MakeHuman/MPC_MH_SkinDetail.uasset"],
+      "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"python": ["tools/makehuman/scalp_sheet.py"]}, {"python": ["tools/makehuman/brow_sheet.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
     },
     {
       "name": "metahuman-eyes",

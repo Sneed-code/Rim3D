@@ -30,6 +30,7 @@
 #include "HudIcons.h"
 #include "KinArt.h"
 #include "ItemIconTile.h"
+#include "LifelikePeople.h"
 #include "OverseerSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "PawnActor.h"
@@ -1915,6 +1916,8 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		Look.bFemale = bFemale;
 		Look.Values.Remove(TEXT("breasts"));
 		Look.Values.Remove(TEXT("hairStyle"));
+		Look.Values.Remove(CreatorPeople::FacePresetKey);  // the presets are per sex
+		Look.Values.Remove(CreatorPeople::FacePreset2Key);
 		bSend = true;
 	};
 	const float Half = (ImGui::GetContentRegionAvail().x - Gap) * 0.5f;
@@ -2033,6 +2036,38 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			CreatorPeople::RandomBuild(Look);
 			bLive = bSend = true;
 		}
+	}
+	// Faces of real people (docs/design/photoreal-people.md): one preset or two blended, how strongly, the sliders below on top.
+	if (IsLifelikeOn() && Full.Get(TEXT("kin"), 0.0f) < 0.5f && Full.Get(TEXT("race"), 0.0f) < 0.5f)
+	{
+		const auto PickFace = [&Look, &Full, &bLive, &bSend](const char* Id, const TCHAR* Key, const TCHAR* None)
+		{
+			const int32 FaceNow = FMath::RoundToInt(Full.Get(Key, -1.0f));
+			const FString FaceShown = FaceNow >= 0 ? CreatorPeople::FacePresetLabel(Look.bFemale, FaceNow) : FString(None);
+			ImGui::SetNextItemWidth(-1.0f);
+			if (ImGui::BeginCombo(Id, TCHAR_TO_UTF8(*FaceShown)))
+			{
+				for (int32 Choice = -1; Choice < CreatorPeople::FacePresetCount(Look.bFemale); ++Choice)
+				{
+					const FString ChoiceLabel = Choice >= 0 ? CreatorPeople::FacePresetLabel(Look.bFemale, Choice) : FString(None);
+					if (ImGui::Selectable(TCHAR_TO_UTF8(*ChoiceLabel), Choice == FaceNow))
+					{
+						Look.Values.Add(Key, static_cast<float>(Choice));
+						bLive = bSend = true;
+					}
+				}
+				ImGui::EndCombo();
+			}
+		};
+		NgLabel(TEXT("Face"));
+		PickFace("##facePreset", CreatorPeople::FacePresetKey, TEXT("Their own"));
+		NgLabel(TEXT("Blended with"));
+		PickFace("##facePreset2", CreatorPeople::FacePreset2Key, TEXT("Nobody"));
+		if (Full.Get(CreatorPeople::FacePreset2Key, -1.0f) >= 0.0f)
+		{
+			Slider(TEXT("More like the first or the second"), CreatorPeople::FaceBlendKey, 0.0f, 1.0f);
+		}
+		Slider(TEXT("How strongly the face shows"), CreatorPeople::FaceStrengthKey, 0.0f, 1.5f);
 	}
 	DrawPeopleExpressions(Sim, Picked, Scale, Full.Get(TEXT("mhFace"), 0.0f) > 0.5f);
 	// The fine sliders, folded (35 of them): the face's parts, then the build's.
@@ -2574,6 +2609,23 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		ImGui::AlignTextToFramePadding();
 		ColonyHud::TextColored(NgStyle::Text, TEXT("NEW SKIN DETAIL"));
 		ColonyHud::Tip(SkinDetailTip);
+		// Lifelike people (sneed 2026-12-26: "make sure its toggle so if its worse we can go back ... lets me se before & after").
+		bool bLifelike = IsLifelikeOn();
+		const TCHAR* const LifelikeTip = TEXT("Faces built from scans of real people, a resting face that is alive and a little uneven, real brow hairs, pores, and hair roots instead of bare scalp. For everybody at once, and the same box is in Settings. Untick to see the same person as before.");
+		if (ImGui::Checkbox("##lifelike", &bLifelike))
+		{
+			SetLifelikeOn(bLifelike);
+			bLive = true;
+			if (const UGraphicsOptionsSubsystem* Options = GEngine ? GEngine->GetEngineSubsystem<UGraphicsOptionsSubsystem>() : nullptr)
+			{
+				Options->Save();
+			}
+		}
+		ColonyHud::Tip(LifelikeTip);
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ColonyHud::TextColored(NgStyle::Text, TEXT("LIFELIKE PEOPLE"));
+		ColonyHud::Tip(LifelikeTip);
 	}
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
 	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").

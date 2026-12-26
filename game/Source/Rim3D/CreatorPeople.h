@@ -71,6 +71,16 @@ namespace CreatorPeople
 	FString FaceShapeLabel(int32 Index);
 	FString FaceShapeKey(int32 Index);
 	void RandomFace(FLook& Look);
+	/** Faces of real people (docs/design/photoreal-people.md): named presets per sex, two of them blended (0 the first, 1 the second),
+	 *  and how strongly they show (0 the base's face, 1 as they are, up to 1.5). -1: none picked, the person's own (faceNumber). The
+	 *  face sliders go on top. */
+	inline const TCHAR* const FaceNumberKey = TEXT("faceNumber");
+	inline const TCHAR* const FacePresetKey = TEXT("facePreset");
+	inline const TCHAR* const FacePreset2Key = TEXT("facePreset2");
+	inline const TCHAR* const FaceBlendKey = TEXT("faceBlend");
+	inline const TCHAR* const FaceStrengthKey = TEXT("faceStrength");
+	int32 FacePresetCount(bool bFemale);
+	FString FacePresetLabel(bool bFemale, int32 Index);
 	/** Whether a shape slider is a body one (shown under Build) rather than a face one. */
 	bool FaceShapeIsBody(int32 Index);
 	/** Random body shape sliders round the look's ethnicity's average (RandomFace does the face ones). */

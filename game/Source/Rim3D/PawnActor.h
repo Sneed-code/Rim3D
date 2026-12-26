@@ -843,6 +843,7 @@ private:
 	bool bAppliedBuilds = true;
 	/** The same for the races' new looks (CreatorPeople::RaceLooksOn). */
 	bool bAppliedRaces = true;
+	bool bAppliedLifelike = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;

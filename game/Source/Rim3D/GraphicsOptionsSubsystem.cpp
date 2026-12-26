@@ -9,6 +9,7 @@
 
 #include "ColonyHudStyle.h"
 #include "HarpyArt.h"
+#include "LifelikePeople.h"
 #include "SkinDetailSubsystem.h"
 
 #include <imgui.h>
@@ -68,7 +69,7 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, LifelikeVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
 		TEXT("Gfx.SmoothGround"), TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"), TEXT("Gfx.ClothWorn"),
 	};
 
@@ -463,6 +464,15 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			bChanged = true;
 		}
 	}
+	// Lifelike people (docs/design/photoreal-people.md), also in the character screen; off is everybody exactly as before.
+	{
+		bool bLifelike = IsLifelikeOn();
+		if (ImGui::Checkbox("Lifelike people (real faces, living expressions, brow hairs, pores, no bare scalp; untick for before)##Gfx", &bLifelike))
+		{
+			GfxSetInt(LifelikeVariable, bLifelike ? 1 : 0);
+			bChanged = true;
+		}
+	}
 	// How a harpy flies (docs/design/flight.md "Soft flight", "Fluid flight"); each is kept exactly as it was made.
 	{
 		int32 FlightStyle = FMath::Clamp(GfxGetInt(SoftFlightVariable, 2), 0, 2);
@@ -507,6 +517,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	{
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
 		GfxSetInt(SkinDetailVariable, 1);
+		GfxSetInt(LifelikeVariable, 1);
 		GfxSetInt(TEXT("Pawns.BodyBuilds"), 1);
 		GfxSetInt(SoftFlightVariable, 2);
 		GfxSetInt(TEXT("Pawns.RaceLooks"), 1);

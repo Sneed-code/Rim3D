@@ -1,0 +1,41 @@
+[
+  {
+    "defName": "RealFaces", "source": "ours (docs/design/photoreal-people.md; faces from ICT-FaceKit's scans, RimWorld has none)",
+    "spread": 0.75, "most": 3.2,
+    "lopsided": 0.35, "lopsidedWays": [9, 20],
+    "sexWay": [-0.99, 0.74, -0.62, -0.77, -0.13, -0.24, 1.0, 0.1, 0.7, 0.09, -0.83, -0.21, -0.17, 0.01, 0.1, -0.04, 0.44, -0.58, -0.16, -0.1, 0.03, 0.04, 0.18, -0.48],
+    "ownRoll": 0.25, "peoples": 0.8, "peoplesLids": 0.45,
+    "frameKeys": ["bodyNeck", "bodyShoulders", "bodyChest", "bodyWaist", "bodyHips", "bodyButt", "bodyThighs", "bodyCalves", "bodyArms", "legLength"],
+    "frameOwnRoll": 0.6,
+    "women": {
+      "sliders": {"faceCheekbones": 0.16, "faceLips": 0.16, "faceJaw": -0.08, "faceNoseWidth": -0.12, "faceEyeSize": 0.08, "faceCheeks": 0.08},
+      "names": ["Maren", "Talia", "Noor", "Inez", "Vera", "Odile", "Kaya", "Senna"],
+      "seeds": [4, 37, 174, 221, 316, 355, 358, 378],
+      "frames": ["Slender", "Curved", "Wide hips", "Athletic", "Straight", "Sturdy"],
+      "frameValues": {
+        "Slender": [-0.3, -0.25, -0.2, -0.35, -0.25, -0.2, -0.4, -0.3, -0.35, 0.02],
+        "Curved": [0, 0.05, 0.1, -0.4, 0.45, 0.35, 0.25, 0.1, 0.05, 0],
+        "Wide hips": [-0.1, -0.35, -0.2, -0.1, 0.55, 0.4, 0.45, 0.2, -0.1, -0.01],
+        "Athletic": [0.15, 0.4, 0.2, -0.15, 0, 0.3, 0.25, 0.3, 0.25, 0.01],
+        "Straight": [0, 0.05, 0, 0.25, -0.4, -0.25, -0.15, 0, 0, 0.015],
+        "Sturdy": [0.25, 0.3, 0.2, 0.35, 0.25, 0.2, 0.35, 0.35, 0.35, -0.02]
+      }
+    },
+    "men": {
+      "sliders": {"faceJaw": 0.28, "faceBrowRidge": 0.24, "faceEyeDepth": 0.2, "faceChin": 0.2, "faceBrow": -0.08, "faceMouthWidth": 0.08, "faceNoseLength": -0.2, "faceNoseDepth": -0.16, "faceNoseWidth": -0.12, "faceCheeks": 0.28},
+      "names": ["Anders", "Tobin", "Rafe", "Idris", "Matteo", "Joren", "Kasim"],
+      "seeds": [124, 153, 206, 243, 252, 366, 385],
+      "frames": ["Lean", "Athletic", "Broad", "Straight", "Strong legs", "Sturdy"],
+      "frameValues": {
+        "Lean": [-0.3, -0.2, -0.25, -0.35, -0.2, -0.2, -0.35, -0.3, -0.35, 0.02],
+        "Athletic": [0.15, 0.45, 0.25, -0.35, -0.1, 0.15, 0.15, 0.2, 0.25, 0.01],
+        "Broad": [0.3, 0.6, 0.45, 0.1, 0, 0, 0, 0, 0.3, 0],
+        "Straight": [0, -0.1, 0, 0.2, 0.05, -0.15, -0.1, 0, -0.1, 0],
+        "Strong legs": [0, -0.05, 0, 0, 0.25, 0.35, 0.5, 0.45, 0, -0.01],
+        "Sturdy": [0.4, 0.25, 0.35, 0.45, 0.25, 0.15, 0.35, 0.35, 0.4, -0.02]
+      }
+    },
+    "scalp": {"Bald": 0, "Balding": 0, "Thinning": 0, "Receding": 0, "Buzz cut": 0.5, "Coil buzz": 0.5, "Brush cut": 0.7, "360 waves": 0.6,
+      "Afro fade": 0.5, "Curly fade": 0.5, "Mohawk": 0.25, "Faux hawk": 0.5, "Cornrows": 0.5, "Twisted braids": 0.7}
+  }
+]
