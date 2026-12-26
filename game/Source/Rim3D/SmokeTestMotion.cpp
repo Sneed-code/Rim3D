@@ -66,6 +66,8 @@ namespace
 		// 0.6 s after it ends, and the layer's own counts when the clip started.
 		FSmokePopMeter Pops;
 		double PopAfter = 0.0;
+		double PopAfterShare = 0.0;  // against what the frame's length allows (over 1: a pop)
+		float LastDelta = 0.0f;      // the body seen now was posed with the frame before's length
 		int32 SettlesBefore = 0;
 		int32 PopsCaughtBefore = 0;
 	};
@@ -341,6 +343,8 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			// are left out: the actor and the animation move on in different orders across a stall.
 			// The sample is from the end of the last frame, so a stall shows a frame later: two frames after it are left out.
 			const bool bStall = GetWorld()->GetDeltaSeconds() > 0.05f;
+			const float PosedIn = State->LastDelta;
+			State->LastDelta = GetWorld()->GetDeltaSeconds();
 			const bool bSkip = bStall || State->bStallBefore || State->bStallBefore2;
 			State->bStallBefore2 = State->bStallBefore;
 			State->bStallBefore = bStall;
@@ -353,10 +357,11 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			}
 			else
 			{
-				const double Pop = State->Pops.Add(Actor->GetBody(), PhaseTime);
+				const double Pop = State->Pops.AddTimed(Actor->GetBody(), PhaseTime, PosedIn);
 				if (State->bEnded && PhaseTime - State->EndedAt < 0.6f)
 				{
 					State->PopAfter = FMath::Max(State->PopAfter, Pop);
+					State->PopAfterShare = FMath::Max(State->PopAfterShare, State->Pops.FrameShare);
 				}
 			}
 			if (bInClip)
@@ -468,13 +473,13 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			PhaseNumbers.Add(TEXT("popsCaught"), Caught);
 			Notes.Add(FString::Printf(TEXT("%s: %s, %.1f cm in the 0.6 s after; %d settles, %d jumps caught by the settle layer"), *Name,
 				*State->Pops.Describe(), State->PopAfter, Settles, Caught));
-			if (State->PopAfter > 8.0)
+			if (State->PopAfterShare > 1.0)
 			{
-				Fail(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame as the clip ended (a reset)"), *Name, State->PopAfter));
+				FailFluid(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame as the clip ended (a reset)"), *Name, State->PopAfter));
 			}
-			else if (State->Pops.Most > 15.0)
+			else if (State->Pops.Broken())
 			{
-				Fail(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame during the clip (%s)"), *Name, State->Pops.Most, *State->Pops.MostBone.ToString()));
+				FailFluid(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame during the clip (%s)"), *Name, State->Pops.WorstMiss, *State->Pops.WorstBone.ToString()));
 			}
 		};
 		Phases.Add(MoveTemp(Phase));
@@ -487,6 +492,7 @@ void USmokeTestSubsystem::BuildMotionPhases()
 		const TSharedRef<int32> Stage = MakeShared<int32>(0);
 		const TSharedRef<int32> RecoveriesBefore = MakeShared<int32>(0);
 		const TSharedRef<int32> MatchedBefore = MakeShared<int32>(0);
+		const TSharedRef<float> WakeLastDelta = MakeShared<float>(0.0f);  // the body seen now was posed with the frame before's length
 		FPhase Phase;
 		Phase.Name = TEXT("wake");
 		Phase.WarmupSeconds = 0.0f;
@@ -524,15 +530,17 @@ void USmokeTestSubsystem::BuildMotionPhases()
 				Sim.health().refresh(State->Pawn);
 				*Stage = 2;
 			}
+			const float Moved = *WakeLastDelta;
+			*WakeLastDelta = GetWorld()->GetDeltaSeconds();
 			if (*Stage == 2 && !Actor->IsRagdoll())
 			{
-				if (GetWorld()->GetDeltaSeconds() > 0.05f)
+				if (*WakeLastDelta > 0.05f || Moved > 0.05f)
 				{
 					Pops->Break();
 				}
 				else
 				{
-					Pops->Add(Actor->GetBody(), PhaseTime);
+					Pops->AddTimed(Actor->GetBody(), PhaseTime, Moved);
 				}
 			}
 		};
@@ -555,9 +563,9 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			{
 				Fail(TEXT("wake: the colonist never came out of its ragdoll through the eased recovery"));
 			}
-			if (Pops->Most > 10.0)
+			if (Pops->Broken())
 			{
-				Fail(FString::Printf(TEXT("wake: the body popped %.1f cm in one frame getting up (%s at %.2f s)"), Pops->Most, *Pops->MostBone.ToString(), Pops->MostAt));
+				FailFluid(FString::Printf(TEXT("wake: the body popped %.1f cm in one frame getting up (%s at %.2f s)"), Pops->WorstMiss, *Pops->WorstBone.ToString(), Pops->WorstAt));
 			}
 		};
 		Phases.Add(MoveTemp(Phase));
