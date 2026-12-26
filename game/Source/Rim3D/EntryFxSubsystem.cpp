@@ -1,6 +1,7 @@
 #include "EntryFxSubsystem.h"
 
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
@@ -407,6 +408,7 @@ float UEntryFxSubsystem::GetHullK(int32 Handle) const
 
 void UEntryFxSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("entry fx");
 	if (Bodies.IsEmpty() || DeltaTime <= 0.0f)
 	{
 		return;

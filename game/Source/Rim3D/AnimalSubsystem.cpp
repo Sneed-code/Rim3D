@@ -15,6 +15,7 @@
 #include "Serialization/JsonSerializer.h"
 
 #include "AnimalActor.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
@@ -222,6 +223,12 @@ void USimAnimalSubsystem::LoadArtTable()
 			if (Entry->HasField(TEXT("packs")))
 			{
 				ImportPacks.Add(ModelName);
+			}
+			if (const TSharedPtr<FJsonObject>* Heavy = nullptr; Entry->TryGetObjectField(TEXT("heavyWalk"), Heavy))
+			{
+				double MadeCm = 125.0;
+				(*Heavy)->TryGetNumberField(TEXT("walkCm"), MadeCm);
+				HeavyWalkCm.Add(ModelName, FMath::Max(static_cast<float>(MadeCm), 10.0f));
 			}
 			if (Entry->HasField(TEXT("tack")))
 			{
@@ -543,6 +550,19 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.WalkClipSpeed = FMath::Max(Looks->Y, 10.0f);
 			Model.GallopClipSpeed = FMath::Max(Looks->Z, 10.0f);
 		}
+		// A very heavy animal's own walk (`heavyWalk`, art step `heavy-walk`, docs/design/big-animals.md); the pack's until it is made.
+		if (const float* MadeCm = HeavyWalkCm.Find(ModelName))
+		{
+			if (UAnimSequence* Made = AnimalLoadPath<UAnimSequence>(FString::Printf(TEXT("/Game/Rim3D/Generated/HeavyWalk/%s_HeavyWalk"), *Name)))
+			{
+				Model.Walk = Made;
+				Model.WalkClipSpeed = *MadeCm;
+			}
+			else
+			{
+				UE_LOG(LogSimAnimals, Display, TEXT("%s walks on its pack's own clip: its heavy walk isn't made yet (art step heavy-walk)"), *Name);
+			}
+		}
 		if (const FSimAnimalModel* Ride = ImportRides.Find(ModelName))
 		{
 			Model.bRideSeat = Ride->bRideSeat;
@@ -734,6 +754,7 @@ void USimAnimalSubsystem::RemoveAll()
 
 void USimAnimalSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("animals");
 	USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	if (!Bridge || !Bridge->GetSim())
 	{

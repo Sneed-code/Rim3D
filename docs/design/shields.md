@@ -23,7 +23,7 @@ Defs in `data/defs/Things/Shields.json`.
   (1 + kg / 100) times as long, work a quarter of that.
 - **Durability**: 70 / 140 / 280 hit points for steel, times the material's hit point factor; it wears like any armour.
 - **Hands**: a weapon with `twoHanded` (every rifle, shotgun, SMG, LMG and minigun, every bow, the launchers, the
-  longsword and the monosword) slings the shield on the back. Slung, it still weighs but neither protects nor blocks,
+  longsword and the monosword) takes the shield off the arm, and it isn't drawn at all meanwhile. It still weighs but neither protects nor blocks,
   and the AI doesn't pick up a shield while it holds one. Switching to a one-handed weapon (pistols, knife, club, mace,
   spear, gladius, axes, pila) brings it back to the arm. Dual wielding is switched off (sneed 2026-12-10). Raiders and battle fighters with a one-hand melee weapon and no shield get a medium shield (wood for neolithic factions, steel otherwise; `giveDefaultShield`).
 
@@ -84,6 +84,26 @@ ours):
 Composite (`Composite`, stuff category Composite, `data/defs/Things/Items.json`) is made at a machining table with Flak
 armor: 10 steel and 10 chemfuel make 20. It takes steel's armour factors; flat block 2.5.
 
+## Where it is drawn (sneed 2026-12-25)
+
+One rule for every body and shield, `colony::shieldPlaceFor` (`ColonySim/GearShown.h`, plain C++ with tests). It only decides
+what is seen, never what protects.
+
+| Situation | Shield |
+|---|---|
+| A two-handed weapon in use (`shieldSlung`), carrying somebody, being carried, asleep, no left arm | not drawn |
+| The left arm is busy with something else (swimming, for example) | flat on the back; winged people: not drawn |
+| Otherwise | on the left arm |
+
+- **On the arm** (`HoldDraw::ShieldOnArm`): the fist closes round the model's own grip bar and the shield is carried by the hand and forearm
+  bones, so it moves with the arm and its weight. `colony::shieldFitOf` finds bar and plate from the model's points, so a new shield
+  needs no numbers. A bar on the wrong side for a left arm mirrors the model. A forearm too thick for the gap behind the plate
+  pushes the shield out just far enough (12 cm at most). It is placed again on the final pose, after the feet and hand corrections.
+- **On the back** (`WeaponHolster::PlaceShield`): half a centimetre off the measured back and clothes, along the spine, riding on `spine_03`.
+- **Slung weapons** follow the same file: `backGearShown` (nothing on the back while carrying, being carried, or with wings) and
+  `putAwayShown` (winged people: weapons show only while drawn). Wings are read from the race's genes (`lineageHasWings`:
+  `visual.wings` or `visual.harpyParts`), so a new winged race needs nothing here.
+
 ## Snapshot and saving
 
 `ThingView.shieldUp` (and `facingX/Y` is where it points), `ThingView.shieldSlung`, and `ThingView.shield` /
@@ -101,7 +121,7 @@ armor: 10 steel and 10 chemfuel make 20. It takes steel's armour factors; flat b
 - **The shield is drawn** with its real model for its material (`visual.models`, below); when that model hasn't been
   made, with the def's `visual.parts` (a plate and a boss) tinted the material's colour (plasteel has a fallback colour
   in code). It hangs on the left arm facing
-  out, swings up in front of the chest while `shieldUp`, and rides on the back while `shieldSlung`. It is hidden on a
+  out and swings up in front of the chest while `shieldUp`. Where it is drawn: next section. It is hidden on a
   downed, dead or ragdolled pawn and with the look-only `hideGear` switch.
 - **Pose.** While the shield is up the body takes the block lean (`ASimPawnActor::ApplyBodyPose`) and the pawn turns
   to face where the shield points.

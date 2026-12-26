@@ -8,6 +8,7 @@
 
 #include "BlueprintSubsystem.generated.h"
 
+class ULineBatchComponent;
 class USimSubsystem;
 
 /** One saved blueprint on disk. */
@@ -45,6 +46,7 @@ class RIM3D_API UBlueprintSubsystem : public UTickableWorldSubsystem
 
 public:
 	virtual void Tick(float DeltaTime) override;
+	virtual void Deinitialize() override;
 	virtual TStatId GetStatId() const override;
 
 	/** Where the files live (Saved/Blueprints). */
@@ -81,6 +83,10 @@ public:
 	/** The last thing done, for the box and the smoke test. */
 	const FString& GetLastMessage() const { return Message; }
 	int32 GetPanelFrames() const { return PanelFrames; }
+	/** How often the ghost was worked out (docs/design/frame-cost.md): when it moves, and a few times a second. */
+	int32 GetGhostBuilds() const { return GhostBuilds; }
+	/** The ghost's outlines standing now, for the smoke test. */
+	bool IsGhostUp() const { return bGhostUp; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -91,7 +97,11 @@ private:
 	void DrawPanel();
 	void DrawNaming(float Scale);
 	void DrawGhost(USimSubsystem& Bridge);
-	/** The pasted blueprint's lowest corner when its middle is on `Cell`. */
+	/** Works the ghost's outlines out again into GhostLines. */
+	void BuildGhost(USimSubsystem& Bridge);
+	void ClearGhost();
+	/** The pasted blueprint's lowest corner when its middle is on `Cell`. A pre-made building held near one of its kind that
+	 *  stands already locks onto it, so placing it again brings back only what is missing (sneed 2026-12-25). */
 	colony::CellPos PasteCorner(colony::CellPos Cell) const;
 	/** Fills the stuff of parts saved without one (a laid floor) with one they can be made of. */
 	void FillMissingStuff(const USimSubsystem& Bridge, colony::SavedBlueprint& Blueprint) const;
@@ -113,11 +123,39 @@ private:
 	int32 PasteIndex = INDEX_NONE;
 	int32 PasteTurns = 0;
 	colony::SavedBlueprint PasteShape;
+	/** The corner found last for the ghost: looked for again when the mouse moves to another cell, and twice a second. */
+	colony::CellPos GhostCell;
+	colony::CellPos GhostCorner;
+	double GhostCornerUntil = 0.0;
 	/** Right click on a saved button: a second one within a few seconds deletes it. */
 	int32 DeleteArmed = INDEX_NONE;
 	double DeleteArmedUntil = 0.0;
 	FString Message;
 	double MessageUntil = 0.0;
 	int32 PanelFrames = 0;
+	/** What the standing ghost was made for: it is made again when this changes, and every BpGhostSeconds. */
+	struct FGhostKey
+	{
+		bool bArea = false;
+		bool bPaste = false;
+		int32 Index = INDEX_NONE;
+		int32 Turns = 0;
+		int32 Parts = 0;
+		FIntVector Corner = FIntVector::ZeroValue;
+		FIntVector4 Area = FIntVector4(0, 0, 0, 0);
+		FVector Origin = FVector::ZeroVector;
+		bool operator==(const FGhostKey& Other) const
+		{
+			return bArea == Other.bArea && bPaste == Other.bPaste && Index == Other.Index && Turns == Other.Turns && Parts == Other.Parts && Corner == Other.Corner &&
+				Area == Other.Area && Origin == Other.Origin;
+		}
+	};
+	UPROPERTY(Transient)
+	TObjectPtr<ULineBatchComponent> GhostLines;
+	FGhostKey GhostKey;
+	bool bGhostUp = false;
+	uint64 GhostFrame = 0;
+	double GhostUntil = 0.0;
+	int32 GhostBuilds = 0;
 	int32 ContentGeneration = -1;
 };

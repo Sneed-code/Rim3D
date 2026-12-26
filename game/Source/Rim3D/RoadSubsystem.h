@@ -70,6 +70,8 @@ public:
 	bool IsToolActive() const;
 
 	// ---- For tests ----
+	/** How often the strip was drawn with a road kind in hand (smoke `hud`). */
+	int32 GetToolFrames() const { return ToolFrames; }
 	int32 GetSegmentsDrawn() const { return SegmentsDrawn; }
 	int32 GetJunctionsDrawn() const { return JunctionsDrawn; }
 	int32 GetHolesCut() const { return HolesCut; }
@@ -114,6 +116,7 @@ private:
 	int32 BuiltGeneration = -1;
 	uint64 Signature = ~0ULL;
 	FVector BuiltOrigin = FVector::ZeroVector;
+	int32 ToolFrames = 0;
 	int32 SegmentsDrawn = 0;
 	int32 JunctionsDrawn = 0;
 	int32 HolesCut = 0;

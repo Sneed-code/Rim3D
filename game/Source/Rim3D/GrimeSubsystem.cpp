@@ -1,6 +1,7 @@
 #include "GrimeSubsystem.h"
 
 #include "BloodSubsystem.h"
+#include "FrameCost.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SkinBlood.h"
@@ -219,6 +220,7 @@ void UGrimeSubsystem::ClearPawn(FPawnGrime& Pawn)
 
 void UGrimeSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("grime");
 	Accumulated += DeltaTime;
 	if (Accumulated < GrimeUpdateSeconds)
 	{

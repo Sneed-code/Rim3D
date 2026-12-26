@@ -7,6 +7,7 @@
 #include "HAL/IConsoleManager.h"
 
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
@@ -128,6 +129,7 @@ void UMissileSubsystem::OnSimEvent(const colony::Event& Event)
 
 void UMissileSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("missile");
 	TrailsDrawn = 0;
 	if (!Bridge || !Bridge->GetDefs() || GMissileEnable.GetValueOnGameThread() == 0)
 	{

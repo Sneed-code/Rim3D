@@ -175,6 +175,20 @@ struct InsectTrack {
     int64_t again = 0;         // it asks for no other path before this step
 };
 
+// How a kind keeps together (`race.flock`; docs/design/big-animals.md): spread out grazing, a family round its young, a flock
+// flank to flank, or hunters well apart.
+enum class AnimalFlock : uint8_t { Loose, Family, Tight, Pack };
+
+// How much room an animal's body takes and how it moves it, at the size it is drawn.
+struct AnimalBody {
+    float ahead = 0.0f;        // metres from its middle to its nose and tail; 0 for one of a person's size or less
+    float side = 0.0f;         // and to its flanks
+    float massKg = 0.0f;
+    float turnPerStep = 0.0f;  // radians a step it turns at the most; 0: at once
+    float gather = 0.0f;       // share of its pace it gathers or loses each step; 0: as people do
+    bool calm = true;
+};
+
 // The numbers (AnimalRules in data/defs/Rules/AnimalRules.json, all ours: RimWorld's animals have
 // no herd walking to copy).
 struct AnimalRules {
@@ -271,6 +285,17 @@ struct AnimalRules {
     int stalkSteps = 1800;         // the longest creep
     int sprintSteps = 450;         // a predator that hunts alone gives up its run after this long
     float packRange = 30.0f;       // pack mates this close join the hunt, and share the kill
+    // Size and movement (docs/design/big-animals.md).
+    float bodyLength = 0.35f;      // metres of length per cube root of kg: a horse 2.7, an elephant 6
+    float bodySide = 0.058f;       // metres from middle to flank per cube root of kg: a horse 0.45, an elephant 1.0
+    float bodyLeast = 0.5f;        // metres: a body reaching less far than this from its middle keeps a person's room
+    float turnSlowKg = 100.0f;     // from this weight a body turns slowly and gathers speed slowly
+    float turnDegrees = 45.0f;     // a second, an animal of five tonnes; lighter ones by the root of their weight
+    float turnHurried = 2.0f;      // times that in a fight or running for its life
+    float gatherSeconds = 1.5f;    // until an animal of five tonnes is at its pace; by the cube root of the weight
+    float neverTrotKg = 1500.0f;   // from this weight it walks however far it goes
+    float calmFroude = 0.09f;      // speed squared over gravity times leg length: grazing about
+    float tripFroude = 0.25f;      // and a long way, for one that never trots
     float packPrey = 0.25f;        // and each lets them take prey this much bigger
     // Wildlife (docs/design/wildlife.md, all ours).
     float trekPace = 1.3f;         // a herd on a long walk, against its stroll
@@ -361,6 +386,12 @@ public:
     std::vector<Entity> arrive(const std::string& animalDef, int count, int stayHours, CellPos& entry);
     bool populated() const { return saved_.populated; }
 
+    // Its body's room and weight now (docs/design/big-animals.md).
+    AnimalBody body(Entity animal) const;
+    // Whether `who` hunts, fights or works with `body`.
+    bool after(Entity who, Entity body) const;
+    void setFemale(std::function<bool(Entity)> female) { female_ = std::move(female); }
+
     // One game second: every animal that is due decides what to do next (about every 5 to 45
     // seconds each); once an hour the wild herd is counted against the biome's density.
     void step();
@@ -393,7 +424,6 @@ public:
     // map is topped up from nowhere, as before.
     void setWildlife(WildlifeSystem* wildlife);
     // Whether an animal is a female (Breeding::female). Without it no wild young are born.
-    void setFemale(std::function<bool(Entity)> female) { female_ = std::move(female); }
     // The colony's fields. Without them no crops are eaten.
     void setFields(const Farming* fields) { fields_ = fields; }
     // Fish-eaters (`race.fisher`) feed from the water at a bank cell: `take` is asked for that much nutrition and says how
@@ -509,6 +539,11 @@ private:
         DefId def;
         float topSpeed = 0.1f;     // metres per step
         float bodySize = 1.0f;
+        float massKg = 60.0f;
+        float leg = 0.5f;          // metres, ground to hip
+        float ahead = 0.0f;        // AnimalBody, grown
+        float side = 0.0f;
+        AnimalFlock flock = AnimalFlock::Loose;
         float foodPerDay = 1.0f;
         bool grazer = false;       // eats plants: herbivores and omnivores
         AnimalHours hours = AnimalHours::Day;
@@ -625,7 +660,15 @@ private:
     void standSideOn(Entity e, float x, float y);
     void lookUp(Entity e, Animal& a, float x, float y, int64_t seconds);
     void callHerd(Entity leader, const Animal& a);
-    void herdPlace(Entity e, const Kind& kind, const Animal& a, float& dx, float& dy) const;
+    int herdPlace(Entity e, const Kind& kind, const Animal& a, float& dx, float& dy) const;  // returns the followers
+    // Size and movement (AnimalBodies.cpp).
+    void readBody(const Def& def, Kind& kind) const;
+    float grownScale(Entity animal, const Kind& kind) const;
+    float herdGap(const Kind& kind) const;
+    float herdReach(const Kind& kind, int members) const;
+    bool roomAt(Entity e, const Kind& kind, float x, float y) const;
+    bool wayFits(Entity e, float x0, float y0, float x1, float y1, int level, bool alsoNarrow) const;
+    bool flockSpot(Entity e, const Kind& kind, Rng& rng, float& dx, float& dy) const;
     void notice();
     Entity nuzzleFriend(Entity e) const;
     bool walkToFriend(Entity e, Animal& a, const Kind& kind);
@@ -695,6 +738,8 @@ private:
     mutable std::vector<int> searchQueue_;
     std::vector<Entity> burning_;   // scratch: animals alight
     std::vector<Entity> due_;       // scratch: animals to decide this step, in id order
+    mutable std::unordered_map<uint32_t, float> scales_;  // this hour's drawn sizes
+    mutable int64_t scalesHour_ = -1;
     std::unordered_map<uint32_t, Entity> leaders_;  // scratch: herd id to its leader, rebuilt when needed
 };
 

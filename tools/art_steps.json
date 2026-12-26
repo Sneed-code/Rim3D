@@ -28,7 +28,8 @@
     {
       "name": "stuff-textures",
       "what": "Download the wood, stone and metal textures",
-      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json"],
+      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/roofs/roof_shingles_color.jpg",
+                 "assets/textures/roofs/roof_shingles_normal.jpg", "assets/textures/roofs/roof_shingles_rough.jpg"],
       "needs": ["internet"],
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
@@ -104,7 +105,7 @@
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_muscle_map.py", "tools/makehuman/mh_muscles.py", "tools/makehuman/mh_smooth.py", "assets/mh_builds/*", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_races.py", "assets/mh_races/*.target.gz"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_muscle_map.py", "tools/makehuman/mh_muscles.py", "tools/makehuman/mh_smooth.py", "assets/mh_builds/*", "tools/makehuman/mh_mouth.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_races.py", "assets/mh_races/*.target.gz"],
       "raw": ["assets/raw/kin"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorMale/builds.npz", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale_Smooth.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale_Smooth.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
@@ -411,6 +412,14 @@
       "raw": ["game/Content/AfricanAnimalsPack/Elephant/Meshes"],
       "makes": ["game/Saved/AnimalBodies/Elephant.json"],
       "run": [{"commandlet": "AnimalBody", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "heavy-walk",
+      "what": "Make the elephant's and the rhinoceros' own slow, heavy walk from their skeletons (docs/design/big-animals.md)",
+      "inputs": ["game/Source/Rim3DEditor/HeavyWalkCommandlet.cpp", "game/Plugins/ColonySim/Source/ColonySim/Private/HeavyWalk.cpp", "assets/animal_art.json"],
+      "raw": ["game/Content/AfricanAnimalsPack/Elephant", "game/Content/AfricanAnimalsPack/Rhinoceros"],
+      "makes": ["game/Content/Rim3D/Generated/HeavyWalk"],
+      "run": [{"commandlet": "HeavyWalk", "args": ["-nullrhi"]}]
     },
     {
       "name": "animal-coat", "cacheDirs": ["assets/raw/coat"],
@@ -1066,14 +1075,14 @@
       "name": "solid-shapes",
       "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art", "cave-kit-art"],
+      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art", "cave-kit-art", "imperial-art", "starship-art"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
     },
     {
       "name": "breakables",
       "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
       "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
-      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes"],
+      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes", "imperial-art", "starship-art"],
       "needs": ["blender"],
       "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
       "run": [{"python": ["tools/breakage/list_models.py"]},

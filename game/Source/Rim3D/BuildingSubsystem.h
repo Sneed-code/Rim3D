@@ -218,11 +218,45 @@ public:
 	const TMap<uint32, FKitWall>& GetKitWalls() const { return KitWalls; }
 	uint64 GetKitWallsSignature() const { return KitWallsSignature; }
 
+	/** Off for now because they stand between the camera and the colonist inside (URoomViewSubsystem), by entt id: left out
+	 *  here, by the wall kits and by the holed walls. */
+	void SetCutThings(const TSet<uint32>& Ids);
+	/** Off for that reason, or because it stands over the building looked into (ULevelsSubsystem::IsOpened). */
+	bool IsCut(colony::Entity Thing, float X, float Y, int32 Level) const;
+	/** Goes up when what is cut may have changed. */
+	uint32 GetCutSerial() const;
+	/** Drawn low while its storey's walls are low (ULevelsSubsystem::GetLowWallsLevel): a wall, a fitting in one, or a thing
+	 *  that hangs on one. Doors and columns stay as they are. */
+	bool IsLowWithWalls(colony::DefId Def) const;
+	bool IsHungOnWall(colony::DefId Def) const;
+
+	/** What is left of a wall that is cut low or stands in the way, for URoomViewSubsystem to draw. */
+	struct FWallStub
+	{
+		colony::Entity Thing = colony::kNoEntity;
+		colony::CellPos Cell;
+		int32 Link = 0;  // sides and corners it runs to: 1 north, 2 east, 4 south, 8 west, 16 NE, 32 SE, 64 SW, 128 NW
+		float ThicknessCm = 25.0f;
+		float HeightCm = 300.0f;
+		bool bDoor = false;
+		bool bBuilt = true;
+		FVector Foot = FVector::ZeroVector;  // in the draw actor's frame (cm)
+		UMaterialInterface* Surface = nullptr;
+	};
+	/** The walls of a level, or with `Only` the walls and doors in those cells (y * the map's width + x). */
+	void GatherWallStubs(int32 Level, const TSet<int32>* Only, TArray<FWallStub>& Out);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+	/** Whether it leaves out what stands in the way of looking inside; a still picture of another map shows everything. */
+	virtual bool FollowsLooks() const { return true; }
 
 private:
 	TSet<uint32> HiddenThings;  // entt ids
+	TSet<uint32> CutThings;     // entt ids (SetCutThings)
+	uint32 CutSerial = 0;
+	uint32 DrawnCutSerial = 0;
+	int32 ShownLow = -1;
 	TMap<uint32, FHoleWall> HoledWalls;
 	/** Buildings whose lamp the sim has lit (powered, fuelled, switched on), read with every scan. */
 	TSet<uint32> LitLamps;
@@ -290,6 +324,8 @@ private:
 		/** Sits in the top third of a wall like a window (visual.wallFitting: the cooler and the vent, sneed 2026-12-15): the wall
 		 *  beside it is drawn through its cell with an opening (GetLook window 3) and its own model fills the opening. */
 		bool bWallFitting = false;
+		/** Hangs on the wall behind it (building.wallMounted: wall lamps, coolers on a wall). */
+		bool bHung = false;
 		/** Has a power part (def `power`): power cables run up to it. */
 		bool bPowered = false;
 		/** Is a lamp (def `glower`): its glass burns as the sim has it lit (docs/design/lamps.md). */
@@ -437,6 +473,11 @@ private:
 		float HingeYCm = 0.0f;
 		float HingeCm = 0.0f;
 		float TiltCm = 0.0f;
+		/** A leaf that goes up (a shutter): where its top edge is, and whether the storey over it hides it as it goes. */
+		bool bLift = false;
+		bool bRolls = false;
+		float TopCm = 0.0f;
+		colony::CellPos Cell;
 	};
 
 	/** A turning part (visual.rotor), for the animation. */

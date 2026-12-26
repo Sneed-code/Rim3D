@@ -7,6 +7,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
@@ -309,6 +310,7 @@ void USnowSubsystem::SyncAll()
 
 void USnowSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("snow");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim() || GSnowEnable.GetValueOnGameThread() == 0)
