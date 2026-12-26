@@ -109,6 +109,7 @@ void UArcaneFxSubsystem::Deinitialize()
 	Shards.Reset();
 	Maws.Reset();
 	BlinksSeen.Reset();
+	Loosed.Reset();
 	Super::Deinitialize();
 }
 
@@ -464,6 +465,10 @@ void UArcaneFxSubsystem::DrawBolts(const USimSubsystem& Source, float DeltaTime,
 				continue;
 			}
 			Streak->Ball = View.id;
+			if (const int32 Of = Loosed.IndexOfByPredicate([Streak](const FLoosed& One) { return One.Kind == Streak->Kind; }); Of != INDEX_NONE)
+			{
+				Loosed.RemoveAt(Of);
+			}
 			++(bKnell ? Stats.Pulses : Stats.Bolts);
 			if (bKnell)
 			{
@@ -488,6 +493,10 @@ void UArcaneFxSubsystem::DrawBolts(const USimSubsystem& Source, float DeltaTime,
 		{
 			Sounds->HoldLoop(bKnell ? TEXT("Spell_KnellFly") : TEXT("Spell_FrostFly"), ArcaneFlying | View.id, World, 1.0f);
 		}
+	}
+	if (Flying.IsEmpty())
+	{
+		Loosed.Reset();
 	}
 	for (FStreak& Streak : Streaks)
 	{
@@ -715,6 +724,16 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const FString What = UTF8_TO_TCHAR(Event.message.c_str());
 	const FVector At = Source->GetWorldOrigin() + FVector(Event.x, Event.y, Event.z) * 100.0;
 	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	if ((bKnell && What == TEXT("pulse")) || (bFrost && What == TEXT("away")))
+	{
+		if (Loosed.Num() >= 12)
+		{
+			Loosed.RemoveAt(0);
+		}
+		FLoosed& One = Loosed.AddDefaulted_GetRef();
+		One.From = At;
+		One.Kind = bKnell ? ArcaneKnell : ArcaneFrost;
+	}
 	if (bKnell && What == TEXT("pulse"))
 	{
 		if (Blast)
@@ -747,6 +766,7 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		// What it leaves in the air goes right up to where it struck.
 		FVector Way = FVector::DownVector;
+		bool bDrawn = false;
 		for (FStreak& Streak : Streaks)
 		{
 			if (Streak.Ball != 0 && Streak.Tail < 0.0f && (Streak.Kind == ArcaneKnell) == bKnell && FMath::PointDistToLine(At, Streak.To - Streak.From, Streak.From) < 90.0f)
@@ -755,7 +775,25 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 				Streak.To = At;
 				Streak.Head = static_cast<float>(FVector::Dist(At, Streak.From)) * 0.01f;
 				Streak.Tail = 0.0f;
+				bDrawn = true;
 				break;
+			}
+		}
+		if (!bDrawn)
+		{
+			// It flew and struck between two frames: its whole way is drawn at once.
+			const float Of = bKnell ? ArcaneKnell : ArcaneFrost;
+			if (const int32 Which = Loosed.IndexOfByPredicate([Of](const FLoosed& One) { return One.Kind == Of; }); Which != INDEX_NONE)
+			{
+				const FVector From = Loosed[Which].From;
+				Loosed.RemoveAt(Which);
+				Way = (At - From).GetSafeNormal(UE_SMALL_NUMBER, Way);
+				if (FStreak* Whole = AddStreak(From, At, 60.0f, bKnell ? 0.62f : 0.5f, Of, bKnell ? 0.8f : 1.4f))
+				{
+					Whole->Head = static_cast<float>(FVector::Dist(At, From)) * 0.01f;
+					Whole->Tail = 0.0f;
+					++(bKnell ? Stats.Pulses : Stats.Bolts);
+				}
 			}
 		}
 		if (What == TEXT("spent"))

@@ -22,7 +22,7 @@
     "glasshouse": "2026-12-14",
     "gore": "2026-12-26 733",
     "gunrange": "2026-12-26 730",
-    "holes": "2026-12-24 727",
+    "holes": "2026-12-26 main (730)",
     "holsters": "2026-12-26 730",
     "horizon": "2026-12-26 730",
     "hud": "2026-12-26 730",
@@ -55,11 +55,11 @@
     "suits": "2026-12-26 730",
     "walls": "2026-12-24 727",
     "water": "2026-12-23 665",
-    "workshop": "2026-12-21 646"
+    "workshop": "2026-12-26 main (730)"
   },
   "failed": {
-    "idle": "never passed; PR 365 was merged with it failing (2026-11-19); 733, 12-26: feet pop and slide",
-    "carry": "last pass 12-18 (PR 688); 733, 12-26: the backs are not flush"
+    "idle": "on main (730) twice, 12-26: walking feet slide 33 to 38 cm/s (25), a standing foot 22 to 27 cm in swings (3), the body jumps when hit; never passed",
+    "carry": "on main (730) twice, 12-26: the back about 5 cm off, a leg in the carrier's arm; last pass 12-18"
   },
   "new": {
     "colonyview": "sim half ran in the cloud: the workshop's 1,244 parts add 709 things (200 asked), nothing refused, 12-26. Its frame times are judged against the pawn's view of the same run",

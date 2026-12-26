@@ -125,6 +125,13 @@ private:
 	TArray<FGlint> Glints;
 	TMap<uint32, FShardLook> Shards;
 	TMap<uint32, FMawLook> Maws;
+	/** Pulses and splinters that left a hand and haven't been drawn yet: at a low frame rate one can strike before any frame shows it. */
+	struct FLoosed
+	{
+		FVector From = FVector::ZeroVector;
+		float Kind = 0.0f;
+	};
+	TArray<FLoosed> Loosed;
 	TSet<uint32> BlinksSeen;
 	bool bArtTried = false;
 	FRandomStream Random{7717};

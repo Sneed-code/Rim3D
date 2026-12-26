@@ -985,7 +985,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		MechMoveFollow = MoveRole.EndsWith(TEXT("_Charge")) ? MoveRole.LeftChop(7) + TEXT("_Fire") : FString();
 	}
 	// Its eyes begin to fill: the whole of it rears up behind them (docs/design/onlooker.md).
-	else if (!Now.dead && !Now.downed && !Now.stunned && !bOneShot && !Now.gazes.empty() && Before && Before->gazes.empty() && ExtraClip(TEXT("Gaze")))
+	else if (!Now.dead && !Now.downed && !Now.stunned && !bOneShot && !Now.gazes.empty() && Since && Since->gazes.empty() && ExtraClip(TEXT("Gaze")))
 	{
 		StrikeAtClip = -1.0f;
 		PlayOneShot(ExtraClip(TEXT("Gaze")), ESimAnimalPose::Roar);
