@@ -3367,6 +3367,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* dressAs = std::get_if<SetOutfitLookCommand>(&command)) {
+        std::string why;
+        if (!apparel_->setLook(dressAs->outfit, dressAs->female, dressAs->look, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* restore = std::get_if<RestoreZoneCommand>(&command)) {
         // An undone zone deletion (sneed 2026-12-10, Ctrl+Z): the zone again, with its settings.
         std::string why;
@@ -7235,6 +7242,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.outfit = apparel_->outfitOf(entity);
             view.markedForStrip = apparel_->stripMarked(entity);
             view.hideGear = apparel_->gearHidden(entity);
+            view.look = apparel_->lookOf(entity);
             if (const InPod* inPod = reg.try_get<InPod>(entity)) {
                 view.inPod = true;
                 view.pod = inPod->pod;

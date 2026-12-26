@@ -1058,7 +1058,7 @@ TEST_CASE("Apparel: the clothing commands record into a replay and play back the
     CHECK(again.stateHash() == original.stateHash());
 
     // Every command type is known by name.
-    for (const char* name : {"SetOutfit", "EditOutfit", "AddOutfit", "RemoveOutfit", "Strip", "SetOutfitFightGear", "HideGear"}) {
+    for (const char* name : {"SetOutfit", "EditOutfit", "AddOutfit", "RemoveOutfit", "Strip", "SetOutfitFightGear", "SetOutfitLook", "HideGear"}) {
         Command command;
         CHECK(commandFromName(name, command));
         CHECK(std::string(commandName(command)) == name);

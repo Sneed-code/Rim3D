@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/GearChoice.h"
+#include "ColonySim/OutfitLook.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Designations.h"
@@ -1184,6 +1185,14 @@ struct GearChoiceCommand {
     uint32_t flags = 0;
 };
 
+// How the clothes of an outfit's women (or men) are drawn (OutfitLook.h, docs/design/casual-clothes.md "Looks"). Fails on an
+// unknown outfit, look or colour, and on a look not cut for them.
+struct SetOutfitLookCommand {
+    uint32_t outfit = 0;
+    bool female = true;
+    OutfitLook look;
+};
+
 // The look-only switch: `hide` true stops a pawn's clothes and armour being drawn; they still count.
 struct HideGearCommand {
     Entity pawn = kNoEntity;
@@ -1810,7 +1819,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                             WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand>;
+                             WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

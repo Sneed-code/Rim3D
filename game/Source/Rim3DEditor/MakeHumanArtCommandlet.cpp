@@ -3300,12 +3300,14 @@ namespace
 				FString ColorFile, NormalFile;
 				bool bAlpha = false;
 				bool bLimb = false;
+				double Rough = 0.0;
 				if (Manifest && Manifest->TryGetObjectField(Material.MaterialSlotName.ToString(), Entry))
 				{
 					(*Entry)->TryGetStringField(TEXT("color"), ColorFile);
 					(*Entry)->TryGetStringField(TEXT("normal"), NormalFile);
 					(*Entry)->TryGetBoolField(TEXT("alpha"), bAlpha);
 					(*Entry)->TryGetBoolField(TEXT("limb"), bLimb);
+					(*Entry)->TryGetNumberField(TEXT("rough"), Rough);
 				}
 				if (bLimb)
 				{
@@ -3354,6 +3356,10 @@ namespace
 					Instance->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Normal")), NormalMap);
 				}
 				Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("UseAlpha")), bAlpha ? 1.0f : 0.0f);
+				if (Rough > 0.0)
+				{
+					Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Roughness")), static_cast<float>(Rough));  // satin shines, denim doesn't
+				}
 				Instance->PostEditChange();
 				Failures += MhSave(Instance) ? 0 : 1;
 				Material.MaterialInterface = Instance;

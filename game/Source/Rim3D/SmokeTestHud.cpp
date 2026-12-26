@@ -17,12 +17,14 @@
 #include "SimSubsystem.h"
 #include "TradePanelSubsystem.h"
 
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/OutfitLook.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Roads.h"
 #include "ColonySim/Sim.h"
@@ -517,6 +519,22 @@ void USmokeTestSubsystem::BuildHudPhases()
 		Phase.Setup = [=, this]()
 		{
 			State->TabFramesBefore = Hud()->GetStats().ScreenFrames;
+			if (Screen == EHudScreen::Outfits)
+			{
+				// The first outfit gets a look for women and one for men, so the Looks part shows picked garments and colours.
+				USimSubsystem* B = Bridge();
+				const colony::Sim* Sim = B->GetSim();
+				const colony::Def* Fem = Sim ? Sim->defs().find("LookSets", "Fem2") : nullptr;
+				const colony::Def* Masc = Sim ? Sim->defs().find("LookSets", "Masc1") : nullptr;
+				if (!Fem || !Masc || Sim->apparel().outfits().empty())
+				{
+					Fail(TEXT("hud_outfits: no outfit or no ready-made looks"));
+					return;
+				}
+				const uint32 Outfit = Sim->apparel().outfits().front().id;
+				B->Submit(colony::SetOutfitLookCommand{Outfit, true, colony::lookOfSet(*Fem)});
+				B->Submit(colony::SetOutfitLookCommand{Outfit, false, colony::lookOfSet(*Masc)});
+			}
 			if (Screen == EHudScreen::Areas)
 			{
 				// One area, painted 12 x 8 round the stockpile, with the Paint tool in hand so its cells show.
@@ -542,6 +560,14 @@ void USmokeTestSubsystem::BuildHudPhases()
 			if (Hud()->GetStats().ScreenFrames == State->TabFramesBefore)
 			{
 				Fail(FString::Printf(TEXT("%s: the window was never drawn"), *Name));
+			}
+			if (Screen == EHudScreen::Outfits)
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				if (!Sim || Sim->apparel().outfits().empty() || !Sim->apparel().outfits().front().women.any() || !Sim->apparel().outfits().front().men.any())
+				{
+					Fail(TEXT("hud_outfits: the outfit's looks were not kept"));
+				}
 			}
 			if (Screen == EHudScreen::Areas)
 			{

@@ -2419,6 +2419,13 @@ namespace
 		}
 		if (Fits.IsEmpty())
 		{
+			if (!Piece.RealCuts.IsEmpty())
+			{
+				FSimWornPiece Real = Piece;  // the look isn't made for this body: what is really worn
+				Real.Cuts = MoveTemp(Real.RealCuts);
+				Real.RealCuts.Reset();
+				return PawnGarmentCut(Pawns, Base, Real);
+			}
 			return FString();
 		}
 		// For pictures: -CreatorCut=Bowler,PatrolCap picks a cut with one of those garments wherever a piece has one.
@@ -2825,6 +2832,17 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 				StyleGarment(WornMeshes[I], Piece);
 				SetHarpyLine(WornMeshes[I]);
 				WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentTuckIndex, Piece.bTuckIn ? WaistTopCm : MakeHumanGarmentNoTuck);
+				// A garment on the skin that ends above the legwear (a sports bra, a cropped top) or has none under it (a dress)
+				// has no waistband to go over, so it isn't pushed out at the waist.
+				const FString* CutOf = GarmentCuts.Find(Piece.Item);  // (one of several garments may go over the next: "VikingTunic+VikingPants")
+				const USkeletalMeshComponent* Top = Piece.Puff <= 0.0f && Piece.PuffWaist > 0.0f && CutOf && !CutOf->Contains(TEXT("+")) ? Cast<USkeletalMeshComponent>(WornMeshes[I]) : nullptr;
+				if (const USkeletalMesh* TopMesh = Top ? Top->GetSkeletalMeshAsset() : nullptr)
+				{
+					if (static_cast<float>(TopMesh->GetImportedBounds().GetBox().Min.Z) > WaistTopCm)
+					{
+						WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffWaistIndex, 0.0f);
+					}
+				}
 				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
 				// vest goes over the jacket instead of through it.
 				if (Layer > 0 && Cast<USkeletalMeshComponent>(WornMeshes[I]))

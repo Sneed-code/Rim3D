@@ -145,6 +145,8 @@ struct FSimWornPiece
 	/** The cuts a MakeHuman body can wear this piece as (`visual.cuts`, docs/design/clothes-draw.md "MakeHuman bodies"):
 	 *  each one or more garment names joined by '+'; the pawn draws one of them, picked by the item. */
 	TArray<FString> Cuts;
+	/** Drawn as an outfit's look (ColonySim/OutfitLook.h): the cuts of what is really worn, for a body the look isn't made for. */
+	TArray<FString> RealCuts;
 	/** A rigid model worn on a MakeHuman body's head in place of a cut (`visual.headProp`, the Neon cowboy hat): its static
 	 *  mesh, where its bottom middle sits from the head bone in the body's rest pose (cm, the body's own axes), a turn about
 	 *  up (degrees) and a size. Empty: the cuts are drawn. */

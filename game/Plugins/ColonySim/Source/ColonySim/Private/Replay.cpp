@@ -21,6 +21,9 @@ namespace colony {
 
 namespace {
 
+// An outfit's look in a replay (SetOutfitLookCommand), by LookSlot.
+const char* const kReplayLookKeys[kLookSlotCount][2] = {{"upper", "upperColour"}, {"lower", "lowerColour"}, {"outer", "outerColour"}};
+
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 using ReplayJson = nlohmann::json;
 using ReplayOrderedJson = nlohmann::ordered_json;  // writing: keys stay in the order set
@@ -993,6 +996,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["outfit"] = c.outfit;
                         j["armourInBag"] = c.armourInBag;
                         j["clothesInBag"] = c.clothesInBag;
+                    } else if constexpr (std::is_same_v<Type, SetOutfitLookCommand>) {
+                        j["outfit"] = c.outfit;
+                        j["female"] = c.female;
+                        for (size_t slot = 0; slot < c.look.picks.size(); ++slot) {
+                            j[kReplayLookKeys[slot][0]] = c.look.picks[slot].look;
+                            j[kReplayLookKeys[slot][1]] = static_cast<int>(c.look.picks[slot].colour);
+                        }
                     } else if constexpr (std::is_same_v<Type, HideGearCommand>) {
                         j["pawn"] = entt::to_integral(c.pawn);
                         j["hide"] = c.hide;
@@ -2874,6 +2884,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!r.integer(j, "outfit", c.outfit, where) || !r.flag(j, "armourInBag", c.armourInBag, where) ||
                 !r.flag(j, "clothesInBag", c.clothesInBag, where)) {
                 return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "SetOutfitLook") {
+            SetOutfitLookCommand c;
+            if (!r.integer(j, "outfit", c.outfit, where) || !r.flag(j, "female", c.female, where)) {
+                return false;
+            }
+            for (size_t slot = 0; slot < c.look.picks.size(); ++slot) {
+                int colour = 0;
+                if (!r.text(j, kReplayLookKeys[slot][0], c.look.picks[slot].look, where) || !r.integer(j, kReplayLookKeys[slot][1], colour, where)) {
+                    return false;
+                }
+                if (colour < 0 || colour > 255) {
+                    return r.fail(where + " has a bad clothing colour");
+                }
+                c.look.picks[slot].colour = static_cast<uint8_t>(colour);
             }
             out.command = std::move(c);
             return true;

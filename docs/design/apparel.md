@@ -46,7 +46,8 @@ disallows, a hit-point share range and a quality range. Ids are 1, 2, 3... in th
 follows its `PawnOutfit` (default: the first outfit, "Anything"). Commands: `SetOutfit{pawn,
 outfit}`, `EditOutfit{...}`, `AddOutfit{name}`, `RemoveOutfit{outfit}` (pawns on it go back to the
 default; the first can't go), `SetOutfitFightGear{outfit, armourInBag, clothesInBag}` (gear kept in the bag
-and put on for fights, [armour.md](armour.md) "Fight gear in the bag"). The snapshot lists the outfits and each
+and put on for fights, [armour.md](armour.md) "Fight gear in the bag"). `SetOutfitLook{outfit, female, look}` changes only how the
+clothes of its women or men are drawn ([casual-clothes.md](casual-clothes.md) "Looks"). The snapshot lists the outfits and each
 pawn's outfit.
 
 ## Changing clothes (think node)
