@@ -1184,6 +1184,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
+    starPorts_->setRoomAt([this](CellPos c) { return rooms_->roomAtLast(c); });  // a garage's bay is its room; the panel asks too, so nothing is updated here
     jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe) && starship_->canWork(building, recipe); });
     jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
         std::string why;

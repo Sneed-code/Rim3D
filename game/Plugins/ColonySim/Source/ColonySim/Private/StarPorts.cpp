@@ -6,6 +6,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -19,6 +20,7 @@ namespace colony {
 namespace {
 
 constexpr float kStarPortDefaultReachM = 30.0f;
+constexpr float kVehicleBayDefaultReachM = 18.0f;
 
 // Every pad on the map: groups of finished landing-pad buildings touching side by side.
 std::vector<StarPad> starPortPads(const Things& things, const Map& map, const DefDatabase& defs) {
@@ -229,6 +231,50 @@ void StarPortSystem::robotPost(Entity bench, float& x, float& y, float yaw) cons
     }
 }
 
+// Whether a machine stands in a garage bench's bay: on the ground floor of the same room, within reach.
+bool StarPortSystem::inBay(Entity bench, const Aircraft& machine, float reach) const {
+    const Position& at = things_.registry().get<Position>(bench);
+    if (!roomAt_ || at.level != 0 || (machine.x - at.x) * (machine.x - at.x) + (machine.y - at.y) * (machine.y - at.y) > reach * reach ||
+        machine.z > map_.heightAt(machine.x, machine.y) + 0.6f * Map::kLevelHeightM) {
+        return false;  // too far, or up on the roof
+    }
+    const auto roomOf = [&](float x, float y) { return roomAt_(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}); };
+    const uint32_t room = roomOf(at.x, at.y);
+    return room != kNoRoom && room == roomOf(machine.x, machine.y);
+}
+
+const Aircraft* StarPortSystem::mendable(Entity bench, std::string* why) const {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(bench) || !reg.all_of<Thing, Position>(bench)) {
+        return nullptr;
+    }
+    const Def& def = defs_.get(reg.get<Thing>(bench).def);
+    const bool bay = def.has("vehicleBay");
+    const float reach = static_cast<float>(def.number("vehicleBay.reach", kVehicleBayDefaultReachM));
+    StarPad pad;
+    if (!bay && !padOf(bench, pad)) {
+        if (why != nullptr) {
+            *why = "no landing pad by the bench";
+        }
+        return nullptr;
+    }
+    const Aircraft* worst = nullptr;
+    float worstShare = 1.0f;
+    for (const Aircraft& a : aircraft_.all()) {
+        const AircraftSpec* spec = aircraft_.spec(a.def);
+        if (spec == nullptr || a.faction != kPlayerFaction || a.phase != AircraftPhase::Parked || a.hp >= spec->maxHp - 0.01f ||
+            a.hp / spec->maxHp >= worstShare || !(bay ? inBay(bench, a, reach) : pad.contains(a.x, a.y))) {
+            continue;
+        }
+        worst = &a;
+        worstShare = a.hp / spec->maxHp;
+    }
+    if (worst == nullptr && why != nullptr) {
+        *why = bay ? "no damaged vehicle of ours parked in this room" : "no damaged machine of ours parked on the pad";
+    }
+    return worst;
+}
+
 bool StarPortSystem::canWork(Entity bench, const Recipe& recipe, std::string* why) const {
     if (float wx = 0.0f, wy = 0.0f, wyaw = 0.0f; (recipe.aircraft.valid() || recipe.repairAircraft > 0.0f) && slipway(bench, wx, wy, wyaw)) {
         const Aircraft* moored = boatAt(wx, wy);
@@ -264,6 +310,9 @@ bool StarPortSystem::canWork(Entity bench, const Recipe& recipe, std::string* wh
         }
         return true;
     }
+    if (!recipe.aircraft.valid()) {
+        return mendable(bench, why) != nullptr;
+    }
     StarPad pad;
     if (!padOf(bench, pad)) {
         if (why != nullptr) {
@@ -271,21 +320,9 @@ bool StarPortSystem::canWork(Entity bench, const Recipe& recipe, std::string* wh
         }
         return false;
     }
-    const Aircraft* there = onPad(pad);
-    if (recipe.aircraft.valid()) {
-        if (there != nullptr || (taken_ && taken_(pad.x, pad.y))) {
-            if (why != nullptr) {
-                *why = "a machine is standing on the pad";
-            }
-            return false;
-        }
-        return true;
-    }
-    const AircraftSpec* spec = there != nullptr ? aircraft_.spec(there->def) : nullptr;
-    if (there == nullptr || there->faction != kPlayerFaction || there->phase != AircraftPhase::Parked || spec == nullptr ||
-        there->hp >= spec->maxHp - 0.01f) {
+    if (onPad(pad) != nullptr || (taken_ && taken_(pad.x, pad.y))) {
         if (why != nullptr) {
-            *why = "no damaged machine of ours parked on the pad";
+            *why = "a machine is standing on the pad";
         }
         return false;
     }
@@ -325,9 +362,9 @@ bool StarPortSystem::finish(Entity bench, const Recipe& recipe, std::string& err
         ++made_;
         return true;
     }
-    StarPad pad;
-    padOf(bench, pad);
     if (recipe.aircraft.valid()) {
+        StarPad pad;
+        padOf(bench, pad);
         // Parked in the pad's middle, nose to the pad's long way (north on a square pad).
         const float yaw = (pad.maxX - pad.minX) > (pad.maxY - pad.minY) ? 0.0f : 1.5707964f;
         uint32_t id = 0;
@@ -337,9 +374,8 @@ bool StarPortSystem::finish(Entity bench, const Recipe& recipe, std::string& err
         ++made_;
         return true;
     }
-    const Aircraft* there = onPad(pad);
-    const AircraftSpec* spec = aircraft_.spec(there->def);
-    aircraft_.repair(there->id, spec->maxHp * recipe.repairAircraft);
+    const Aircraft* hurt = mendable(bench);
+    aircraft_.repair(hurt->id, aircraft_.spec(hurt->def)->maxHp * recipe.repairAircraft);
     ++mended_;
     return true;
 }
