@@ -23,6 +23,7 @@
   ],
   "cueMap": [
     {"cues": "^Mind_", "from": ["rim3d-made"], "pick": "telekinesis (sneed 2026-12-24, docs/design/abilities.md), made by tools/make_mind_sounds.py, already in Git (game/Content/Rim3D/Sounds/cues/Mind_*)"},
+    {"cues": "^Focus_", "from": ["rim3d-made"], "pick": "focus, time slowed while aiming (sneed 2026-12-26, docs/design/talents.md), made by tools/make_focus_sounds.py, already in Git (game/Content/Rim3D/Sounds/cues/Focus_*)"},
     {"cues": "^(Spell_|Lightning_)", "from": ["freesound"], "pick": "Fireball, Thunderbolt and lightning near by (sneed 2026-12-24, docs/design/abilities.md): CC0 recordings of real thunder, fire and arcs, cut and layered by tools/make_spell_sounds.py (ids in it), already in Git (game/Content/Rim3D/Sounds/cues)"},
     {"cues": "^Scene_", "from": ["rim3d-made"], "pick": "the sounds of filmed scenes, made by tools/make_scene_sounds.py, already in Git (game/Content/Rim3D/Sounds/cues/Scene_*)"},
     {"cues": "^Shot_ChargeLance$", "from": ["rim3d-made"], "pick": "the charge lance shot redone (sneed 2026-12-09: \"powerful military weapons, use med, impactful realistic noises\"), made for Rim3D with Stable Audio 3 Medium on sneed's PC, already in Git (game/Content/Rim3D/Sounds/cues/Shot_ChargeLance, prompts in its PROMPTS.txt)"},
