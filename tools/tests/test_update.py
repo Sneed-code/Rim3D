@@ -251,7 +251,7 @@ class Fingerprints(unittest.TestCase):
             for folder in ("assets/raw/codex", "{codex}"):
                 if folder not in step.get("raw", []):
                     continue
-                names = update.raw_named(step, folder, root) or update.raw_subdirs(step, root)
+                names = (update.raw_named(step, folder, root) or set()) | (update.raw_subdirs(step, root) or set())
                 self.assertTrue(names, f"{step['name']} lists all of {folder}: say what it reads (rawSubdirsFrom or rawNamedIn)")
                 if folder != "{codex}" and "rawSubdirsFrom" in step:
                     text = (root / step["rawSubdirsFrom"]["file"]).read_text(encoding="utf-8")
