@@ -230,7 +230,7 @@ class Lessons:
     def stepEdge(self, path):
         if path.name.startswith("SmokeTest"):
             return
-        for m in re.finditer(r"!\s*Before->\w+|\bBefore->\w+\s*!=|!=\s*Before->", self.code[path]):
+        for m in re.finditer(r"!\s*Before->\w+|\bBefore->\w+\s*!=|!=\s*Before->|(?<!!)\bBefore->\w+\.empty\(\)", self.code[path]):
             self.report(path, lineOf(self.code[path], m.start()), "step-edge",
                         "Before is one step back, a frame may be several or none: compare with the view last drawn")
 
