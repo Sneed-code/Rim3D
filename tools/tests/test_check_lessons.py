@@ -135,6 +135,22 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/Wolf.cpp", eyes % ("Before", "Before"))
         self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
 
+    def test_wrong_frame(self):
+        body = ("void F()\n{\n\tMaxPhaseStep = 0.1f;\n\tconst float Passed = GetWorld()->GetDeltaSeconds();\n"
+                "\tconst float Moved = FVector::Dist(At, State->Last);\n\t%s\n}\n")
+        for bad in ("const float Allowed = 12.0f + 450.0f * Passed;", "if (Moved > 15.0f + 650.0f * GetWorld()->GetDeltaSeconds()) { Fail(); }",
+                    "State->Fastest = FMath::Max(State->Fastest, FVector::Dist(At, State->Last) / Passed);",
+                    "State->ClimberJump = FMath::Max(State->ClimberJump, FVector::Dist(At, State->Last) / static_cast<float>(Steps - State->ClimberStep + 1));"):
+            self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % bad)
+            self.assertIn(("SmokeTestAir.cpp", 6, "wrong-frame"), self.codes(), bad)
+        for good in ("const float Allowed = 12.0f + 450.0f * FMath::Max(Passed, State->LastPassed);", "State->Clock += Passed;",
+                     "State->Yaw = FMath::Clamp(Want, -90.0f * Passed, 90.0f * Passed);",
+                     "State->ClimberJump = FMath::Max(State->ClimberJump, FVector::Dist(At, State->Last) / static_cast<float>(FMath::Max(Span, State->ClimberSpan) + 1));"):
+            self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % good)
+            self.assertNotIn("wrong-frame", [c for _p, _l, c in self.codes()], good)
+        self.write("game/Source/Rim3D/SmokeTestHolsters.cpp", body % "const float Allowed = 12.0f + 450.0f * Passed;")
+        self.assertNotIn("wrong-frame", [c for _p, _l, c in self.codes()])
+
     def test_bare_pawn(self):
         body = 'void F()\n{\n\tMaxPhaseStep = 0.1f;\n\tA->Who = Sim->things().spawn("Human", C);\n%s\tB->Submit(colony::SetLineageCommand{A->Who, "Harpy"});\n}\n'
         self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % "")

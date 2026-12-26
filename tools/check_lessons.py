@@ -25,6 +25,9 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
   step-edge        what a body began to do told from Before, the sim one STEP back. A slow or frozen frame runs several steps,
                    so the beginning is missed (a mech's blow with no clip of its own); a fast one runs none and begins it
                    again. Compare with the view it was last drawn from (Since, AnimalActor.cpp).
+  wrong-frame      a PC test that judges how far something moved by this frame's length (or its sim steps). What it sees was
+                   drawn in the frame before, so after one long frame a sound move counts as a jump. Allow for the longer of
+                   the two: FMath::Max(Passed, State->LastPassed). Tests on main by 12-24 stay as they are.
   slow-physics     MaxPhysicsDeltaTime missing in DefaultEngine.ini, or not the number in PhysicsClock.h: on a slow PC falling
                    things run in slow motion while our clocks run on (dead machines "still standing").
 
@@ -88,6 +91,7 @@ class Lessons:
             self.liveList(path)
             self.staleSim(path)
             self.stepEdge(path)
+            self.wrongFrame(path)
         self.worldSubsystem()
         self.newInclude()
         self.noApi()
@@ -233,6 +237,26 @@ class Lessons:
         for m in re.finditer(r"!\s*Before->\w+|\bBefore->\w+\s*!=|!=\s*Before->|(?<!!)\bBefore->\w+\.empty\(\)", self.code[path]):
             self.report(path, lineOf(self.code[path], m.start()), "step-edge",
                         "Before is one step back, a frame may be several or none: compare with the view last drawn")
+
+    def wrongFrame(self, path):
+        test = re.fullmatch(r"SmokeTest(\w+)\.cpp", path.name)
+        if not test or test.group(1) in OLD_TESTS:
+            return
+        code = self.code[path]
+        # Names that hold this frame's length, and those that hold the sim's steps since the last look.
+        lengths = set(re.findall(r"\b(\w+)\s*=\s*(?:FMath::\w+\()?(?:GetWorld\(\)->)?GetDeltaSeconds\(\)", code))
+        length = r"(?:GetWorld\(\)->GetDeltaSeconds\(\)|(?<![\w>.])(?:" + "|".join(sorted(lengths) or ["$^"]) + r")\b)"
+        steps = r"(?:static_cast<\w+>\()?\(*\w+\s*-\s*\w+->\w*Steps?\b"
+        way = re.compile(r"(?:Dist\w*|Distance)\(|\.Size(?:2D)?\(\)|AngularDistance")
+        for m in re.finditer(r"[^;{}]+", code):
+            text = m.group(0)
+            limit = re.search(r"\d\.?\d*f?\s*\*\s*" + length, text)
+            judged = re.search(r"\b(?:Allowed|Limit|Worst\w*|\w*Jump\w*)\s*=", text) or re.search(r"\bif\s*\([^;]*[<>]", text)
+            pace = way.search(text) and re.search(r"/\s*(?:FMath::Max\([\d.f]+,\s*)?(?:" + length + "|" + steps + ")", text)
+            hit = pace or (limit if judged else None)
+            if hit:
+                self.report(path, lineOf(code, m.start() + hit.start()), "wrong-frame",
+                            "what a test sees was drawn in the frame before: measure by the longer of this frame and the last")
 
     def slowPhysics(self):
         clock = next((p for p in self.files if p.name == "PhysicsClock.h"), None)
