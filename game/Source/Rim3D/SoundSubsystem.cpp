@@ -21,6 +21,7 @@
 #include "Sound/SoundAttenuation.h"
 
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "OverseerPawn.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -29,6 +30,7 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "WeaponDrawSubsystem.h"
+#include "WideDoor.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
@@ -1725,6 +1727,7 @@ void USoundSubsystem::KeepLoop(const FString& CueName, uint64 Key, const FVector
 
 void USoundSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("sound");
 	Now += DeltaTime;
 	// The levels we took from Unreal's samples carry an ambient sound actor playing the Starter Content's music bed
 	// (/Game/Audio/Ambient/BackgroundMix: Starter_Music01 with wind and birds). sneed 2026-11-28: "remove all UE5 default
@@ -2154,14 +2157,20 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 		const FVector Location = Source.SimToWorld(View.x, View.y, View.level) + FVector(0.0, 0.0, 100.0);
 		if (!Slots.Open.IsEmpty())
 		{
-			// A door opening from shut, and shutting again.
+			// A door opening from shut, and shutting again. A wide door is heard once, from its middle.
 			const uint32 Id = SoundEntityId(View.id);
 			Doors.Add(Id);
 			float& Was = DoorOpen.FindOrAdd(Id, View.doorOpen);
-			const FString* Cue = Was <= 0.05f && View.doorOpen > 0.05f ? &Slots.Open : (Was > 0.05f && View.doorOpen <= 0.05f ? &Slots.Close : nullptr);
-			if (Cue && !Cue->IsEmpty() && FVector::DistSquared(Location, Ears) < FMath::Square(4000.0f))
+			FVector From = Location;
+			if (View.doorCount > 1 && WideDoor::IsFirst(View) && Source.GetSim())
 			{
-				PlayCue(*Cue, Location);
+				const FVector2f Mid = WideDoor::Middle(View, WideDoor::RunsAlongY(Source.GetSim()->map(), Snap, View));
+				From = Source.SimToWorld(Mid.X, Mid.Y, View.level) + FVector(0.0, 0.0, 100.0);
+			}
+			const FString* Cue = !WideDoor::IsFirst(View) ? nullptr : Was <= 0.05f && View.doorOpen > 0.05f ? &Slots.Open : (Was > 0.05f && View.doorOpen <= 0.05f ? &Slots.Close : nullptr);
+			if (Cue && !Cue->IsEmpty() && FVector::DistSquared(From, Ears) < FMath::Square(4000.0f))
+			{
+				PlayCue(*Cue, From);
 			}
 			Was = View.doorOpen;
 		}

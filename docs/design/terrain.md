@@ -152,6 +152,12 @@ the sides.
 out a kind keeps moving (`SetWorldPositionOffsetDisableDistance`); past it the leaves hold still and cost nothing.
 `Terrain.WindDistance` scales every kind's distance (0 turns plant wind off), read when the terrain is built.
 
+**No plant without its picture**: only plants built from simple shapes get `M_PlantShapes` (it draws vertex colours, and a
+model has none, so it comes out white). When the terrain loads its plants, `UTerrainSubsystem::CheckPlantPictures` lists every
+plant and rock material that would be drawn without a colour picture (`FTerrainStats::PlainPlants`, an error in the log), and
+every smoke test with a map fails on that list. A bought plant whose own material names its picture otherwise is only a
+warning.
+
 **The ground cover** (`data/look.json` `"groundCover"`) is cosmetic and never a sim plant: low leafy tufts, clover and
 dead leaves on open soil with fertility at least `minFertility`. Each cell tries `perCell` times; a try succeeds with
 `chancePoor` at the lowest fertility up to `chanceRich` on rich soil, times `underPlants` where a sim plant grows. None

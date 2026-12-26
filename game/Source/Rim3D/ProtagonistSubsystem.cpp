@@ -1,4 +1,5 @@
 #include "ProtagonistSubsystem.h"
+#include "FrameCost.h"
 #include "GunRangeSubsystem.h"
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
@@ -814,6 +815,7 @@ void UProtagonistSubsystem::UpdateBuildUi(APlayerController& PC)
 
 void UProtagonistSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("protagonist");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetSim())

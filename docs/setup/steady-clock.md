@@ -26,7 +26,7 @@ of play, real seconds, `missedFrames`: must be 0). Frame rates in the results st
 |---|---|
 | 1/60 s | jump, motion, moves, idle, melee, finishers, fights, carry, hurt, feel, gore, mechs, aircraft, freehand, holes, duel with `-DuelWatch` |
 | 1/30 s (one sim step) | every other test |
-| never | creator, showcase, compare, duel and gunrange by hand, scenes from the Debug page; battle, perf, crowd and bigbase (they measure the frame rate); parkour (below) |
+| never | creator, showcase, compare, duel and gunrange by hand, scenes from the Debug page; battle, perf, crowd, bigbase and colonyview (they measure the frame rate); parkour (below) |
 
 A slow PC takes longer: at 15 frames a second a 1/60 test plays at a quarter speed. Every 5 seconds the harness works out
 whether the play left fits in 80% of the time limit. If not it loosens the step to 1/30, then to real time, and writes

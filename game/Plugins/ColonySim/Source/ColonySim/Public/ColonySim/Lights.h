@@ -2,6 +2,7 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Windows.h"
@@ -40,12 +41,27 @@ struct COLONY_API LightNumbers {
     static float eval(const Curve& curve, float x);
 };
 
-// A building that gives light.
+// A building that gives light, or lamps built into a ceiling (a floor style with `glower`: the roof tiles with a lamp of the
+// premade buildings, sneed 2026-12-25): those have no building of their own, so `building` is kNoEntity, `cell` is the cell
+// under the ceiling and `spanX` x `spanY` cells round it are lamp (tiles side by side shine as one).
 struct COLONY_API LightSource {
     Entity building = kNoEntity;
+    DefId def;
     CellPos cell;        // the cell its position is in
+    int spanX = 1;
+    int spanY = 1;
     float radius = 0.0f;  // metres
     float glow = 1.0f;    // light at the source
+};
+
+// Glass that lets the day into a room besides the windows cut in plain walls (docs/design/light.md): a wall or a roof tile
+// whose def has `building.daylight` (the share of the sky's light that comes through), with open sky on its other side.
+struct COLONY_API Daylight {
+    CellPos cell;        // the wall's, or the roof tile's (its level is the floor above the room)
+    int8_t dx = 0;       // the way into the room; 0, 0 for a roof tile: straight down
+    int8_t dy = 0;
+    float share = 0.0f;
+    int floorLevel = 0;  // the storey whose floor the light falls on (a hall open to the roof: 0)
 };
 
 class COLONY_API Lights {
@@ -97,12 +113,19 @@ public:
 
     // Every building that gives light, in entity order, as of the last update.
     const std::vector<LightSource>& sources() const { return sources_; }
+    // Every piece of glass that lets the day in, by cell, as of the last update.
+    const std::vector<Daylight>& daylight() const { return daylight_; }
     uint64_t rebuilds() const { return rebuilds_; }
 
 private:
     void rebuild();
     bool blocked(int x0, int y0, int x1, int y1, int level) const;
     void lightThroughWindows();
+    void addLamp(const LightSource& s);
+    void findCeilingLamps();
+    void findDaylight();
+    int openDownTo(CellPos c) const;
+    void lightThroughGlass();
 
     Map& map_;
     Things& things_;
@@ -115,6 +138,8 @@ private:
     LightNumbers numbers_;
     std::function<bool(Entity)> active_;
     std::vector<uint8_t> lightDef_;  // per def id: 1 if it has glower
+    std::vector<float> glassDef_;    // per def id: its `building.daylight`
+    std::vector<Daylight> daylight_;
     std::vector<float> lamp_;        // per cell (Map::surfaceIndex)
     std::vector<int> touched_;       // cells lamp_ is non-zero in, to clear
     WindowNumbers windowNumbers_;

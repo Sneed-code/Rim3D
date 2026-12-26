@@ -5,6 +5,7 @@
 
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/Paths.h"
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
@@ -12,6 +13,7 @@
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
+#include "RoadSubsystem.h"
 #include "SimSubsystem.h"
 #include "TradePanelSubsystem.h"
 
@@ -20,7 +22,9 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -34,7 +38,9 @@ namespace
 	struct FHudSmokeState
 	{
 		TArray<colony::Entity> Colonists;
+		int32 RoadStripBefore = 0;
 		int32 TabFramesBefore = 0;
+		int32 MugshotsBefore = 0;
 		/** The tame cow, prisoner and slave the bar phase made (3 when all went in). */
 		int32 SmokeExtras = 0;
 	};
@@ -92,6 +98,7 @@ namespace
 
 void USmokeTestSubsystem::BuildHudPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FHudSmokeState> State = MakeShared<FHudSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Hud = [this]() { return GetWorld()->GetSubsystem<UColonyHudSubsystem>(); };
@@ -167,6 +174,131 @@ void USmokeTestSubsystem::BuildHudPhases()
 	};
 	Phases.Add(MoveTemp(Setup));
 
+	// 1b. Mugshots (sneed 2026-12-26: every pawn's alike): with the game running, colonists walking, working and lying about,
+	// each gets a picture, framed by its own head, before the same backdrop in the same light; none is taken again while
+	// nothing about its looks or clothes changes.
+	const auto SaveShots = [=, this](const TCHAR* Folder)
+	{
+		return Hud()->SaveMugshots(FPaths::ProjectSavedDir() / TEXT("Smoke") / TEXT("hud") / Folder);
+	};
+	// One picture at a time, up to 15 s each while bodies still build: on a busy PC they may need more than one phase's wait.
+	FPhase MugWait;
+	MugWait.Name = TEXT("hud_mugshots_taken");
+	MugWait.WarmupSeconds = 1.0f;
+	MugWait.MeasureSeconds = 0.1f;
+	MugWait.Setup = [=, this]() { Bridge()->SetSpeed(1); };
+	MugWait.Ready = [=, this]() { return !Hud()->IsMugshotBusy() && Hud()->GetMugshotCount() >= State->Colonists.Num(); };
+	Phases.Add(MoveTemp(MugWait));
+
+	FPhase Mugs;
+	Mugs.Name = TEXT("hud_mugshots");
+	Mugs.WarmupSeconds = 1.0f;
+	Mugs.MeasureSeconds = 0.5f;
+	Mugs.Setup = [=, this]() { Bridge()->SetSpeed(1); };
+	Mugs.Ready = [=, this]() { return !Hud()->IsMugshotBusy() && Hud()->GetMugshotCount() >= State->Colonists.Num(); };
+	Mugs.Verify = [=, this]()
+	{
+		Panels()->GetColonists(State->Colonists);
+		const int32 Saved = SaveShots(TEXT("mugshots_a"));
+		if (Hud()->GetMugshotCount() < State->Colonists.Num())
+		{
+			Fail(FString::Printf(TEXT("hud_mugshots: %d pictures for %d colonists"), Hud()->GetMugshotCount(), State->Colonists.Num()));
+		}
+		if (const FString Wrong = Hud()->CheckMugshots(); !Wrong.IsEmpty())
+		{
+			Fail(FString::Printf(TEXT("hud_mugshots: the pictures are not alike: %s"), *Wrong));
+		}
+		State->MugshotsBefore = Hud()->GetStats().MugshotsMade;
+		Notes.Add(FString::Printf(TEXT("hud_mugshots: %d pictures, %d saved, %d taken so far"), Hud()->GetMugshotCount(), Saved, Hud()->GetStats().MugshotsMade));
+	};
+	Phases.Add(MoveTemp(Mugs));
+
+	FPhase Steady;
+	Steady.Name = TEXT("hud_mugshots_steady");
+	Steady.WarmupSeconds = 8.0f;
+	Steady.MeasureSeconds = 1.0f;
+	Steady.Setup = [=, this]() { Bridge()->SetSpeed(3); };
+	Steady.Verify = [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		SaveShots(TEXT("mugshots_b"));
+		// Clothes put on meanwhile are a real change, a picture each; more than that is a picture that flickers.
+		const int32 Retaken = Hud()->GetStats().MugshotsMade - State->MugshotsBefore;
+		if (Retaken > State->Colonists.Num())
+		{
+			Fail(FString::Printf(TEXT("hud_mugshots_steady: %d pictures were taken again for %d colonists"), Retaken, State->Colonists.Num()));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_mugshots_steady: %d taken again"), Retaken));
+	};
+	Phases.Add(MoveTemp(Steady));
+
+	// 1c. Item labels (hold Alt; Overseer.ItemLabels 1 here) and a door being deconstructed, losing its hit points.
+	FPhase Labels;
+	Labels.Name = TEXT("hud_item_labels");
+	Labels.WarmupSeconds = 2.0f;
+	Labels.MeasureSeconds = 1.0f;
+	Labels.Setup = [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.ItemLabels")))
+		{
+			Var->Set(1, ECVF_SetByCode);
+		}
+	};
+	Labels.Verify = [=, this]()
+	{
+		const int32 Drawn = Overseer()->GetItemLabelsDrawn();
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.ItemLabels")))
+		{
+			Var->Set(0, ECVF_SetByCode);
+		}
+		if (Drawn == 0)
+		{
+			Fail(TEXT("hud_item_labels: no item label was drawn"));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_item_labels: %d labels"), Drawn));
+	};
+	Phases.Add(MoveTemp(Labels));
+
+	FPhase Down;
+	Down.Name = TEXT("hud_deconstruct");
+	Down.WarmupSeconds = 1.0f;
+	Down.MeasureSeconds = 0.5f;
+	Down.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const colony::Sim* Sim = B->GetSim();
+		const colony::CellPos Home = Sim && Sim->stockpileCell() ? *Sim->stockpileCell() : colony::CellPos{128, 128, 0};
+		const colony::CellPos Spot{Home.x + 3, Home.y - 3, 0};
+		B->Submit(colony::SpawnThingCommand{"Door", Spot, 1});
+		B->StepOnce();
+		const colony::Entity Door = Sim && Sim->map().inBounds(Spot) ? Sim->map().buildingAt(Spot) : colony::kNoEntity;
+		if (Door == colony::kNoEntity)
+		{
+			Fail(TEXT("hud_deconstruct: could not put a door down"));
+			return;
+		}
+		B->Submit(colony::DeconstructCommand{Door});
+		B->SetSpeed(2);
+		if (AOverseerPawn* Pawn = Overseer()->GetOverseerPawn())
+		{
+			Pawn->FocusOn(B->SimToWorld(Home.x + 3.5f, Home.y - 2.5f, 0));
+			Pawn->SnapCamera();
+		}
+	};
+	// However slow the frames are: until a builder has walked over and the first number is up.
+	Down.Ready = [=, this]() { return Overseer()->GetTakenDownNumbersShown() > 0; };
+	Down.Verify = [=, this]()
+	{
+		Bridge()->SetSpeed(0);
+		if (Overseer()->GetTakenDownNumbersShown() == 0)
+		{
+			Fail(TEXT("hud_deconstruct: the door being taken down showed no damage numbers"));
+		}
+		Notes.Add(FString::Printf(TEXT("hud_deconstruct: %d damage numbers"), Overseer()->GetTakenDownNumbersShown()));
+	};
+	Phases.Add(MoveTemp(Down));
+
 	// 2. Every tab of the bar, one at a time.
 	for (int32 Index = static_cast<int32>(EHudTab::Build); Index < static_cast<int32>(EHudTab::Count); ++Index)
 	{
@@ -238,6 +370,77 @@ void USmokeTestSubsystem::BuildHudPhases()
 		Hud()->CloseTabs();
 	};
 	Phases.Add(MoveTemp(Structure));
+
+	// 3a. The menu is as high as its six rows of category buttons whatever is open (sneed 2026-12-25), and has no category for
+	// roads, street things or the pieces of pre-made buildings.
+	for (const TCHAR* Category : {TEXT("Orders"), TEXT("Structure"), TEXT("Misc"), TEXT("Furniture")})
+	{
+		FPhase Height;
+		Height.Name = FString::Printf(TEXT("hud_build_height_%s"), *FString(Category).ToLower());
+		Height.WarmupSeconds = 0.6f;
+		Height.MeasureSeconds = 0.3f;
+		Height.Setup = [=, this]()
+		{
+			Hud()->OpenTab(EHudTab::Build);
+			Orders()->SetOpenCategory(Category);
+		};
+		Height.Verify = [=, this]()
+		{
+			const FVector Drawn = Orders()->GetBuildMenuHeights();
+			if (Drawn.X <= 0.0 || FMath::Abs(Drawn.Y - Drawn.X) > 1.5 || FMath::Abs(Drawn.Z - Drawn.X) > 1.5)
+			{
+				Fail(FString::Printf(TEXT("hud_build_height_%s: six rows take %.0f, the categories box is %.0f high and the tiles box %.0f"), Category, Drawn.X, Drawn.Y, Drawn.Z));
+			}
+			FBox2D Found;
+			for (const TCHAR* Unwanted : {TEXT("Roads"), TEXT("Street"), TEXT("Robotics"), TEXT("StarPort"), TEXT("Workshop")})
+			{
+				// In Structure the road kind "Street" is a tile; anywhere else a "Street" could only be a category.
+				const bool bRoadTile = FCString::Stricmp(Category, TEXT("Structure")) == 0 && FCString::Stricmp(Unwanted, TEXT("Street")) == 0;
+				if (!bRoadTile && Orders()->GetButtonRect(Unwanted, Found))
+				{
+					Fail(FString::Printf(TEXT("hud_build_height_%s: %s is in the Build menu"), Category, Unwanted));
+				}
+			}
+			Hud()->CloseTabs();
+		};
+		Phases.Add(MoveTemp(Height));
+	}
+
+	// 3a2. Every road kind in hand with the menu open, so that its strip is drawn: the track has no pavement, and looking its
+	// default one up crashed the game (sneed's playtest 2026-12-25).
+	for (const TCHAR* RoadKind : {TEXT("Track"), TEXT("Street"), TEXT("Road"), TEXT("Avenue"), TEXT("Footpath")})
+	{
+		FPhase Strip;
+		Strip.Name = FString::Printf(TEXT("hud_build_road_%s"), *FString(RoadKind).ToLower());
+		Strip.WarmupSeconds = 0.6f;
+		Strip.MeasureSeconds = 0.3f;
+		Strip.Setup = [=, this]()
+		{
+			State->RoadStripBefore = GetWorld()->GetSubsystem<URoadSubsystem>()->GetToolFrames();
+			Hud()->OpenTab(EHudTab::Build);
+			Orders()->SetOpenCategory(TEXT("Structure"));
+			URoadSubsystem* RoadTool = GetWorld()->GetSubsystem<URoadSubsystem>();
+			RoadTool->SetMode(ERoadToolMode::Draw);
+			RoadTool->SetKind(RoadKind);
+			Orders()->SetTool(EOrderTool::Road);
+		};
+		Strip.Verify = [=, this]()
+		{
+			if (GetWorld()->GetSubsystem<URoadSubsystem>()->GetToolFrames() == State->RoadStripBefore)
+			{
+				Fail(FString::Printf(TEXT("hud_build_road_%s: the road tool's strip was never drawn"), RoadKind));
+			}
+			FBox2D Found;
+			const colony::Sim* Sim = GetWorld()->GetSubsystem<USimSubsystem>()->GetSim();
+			if (!Orders()->GetButtonRect(TEXT("Zebra crossing"), Found) || (Sim && Sim->roads().kinds().size() != 5))
+			{
+				Fail(FString::Printf(TEXT("hud_build_road_%s: the roads are not all in Structure, or there is a new kind this test should try"), RoadKind));
+			}
+			Orders()->CancelTool();
+			Hud()->CloseTabs();
+		};
+		Phases.Add(MoveTemp(Strip));
+	}
 
 	// 3b. Build > Production with the tile pictures lit by the world (Orders.TileIconsLit 1), to compare with the unlit ones.
 	FPhase Lit;

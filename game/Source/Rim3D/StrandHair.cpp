@@ -1,4 +1,5 @@
 #include "StrandHair.h"
+#include "FrameCost.h"
 #include "WindSubsystem.h"
 
 #include "Components/SkeletalMeshComponent.h"
@@ -1600,6 +1601,7 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 
 void UStrandHairSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("strand hair");
 	Wearers.RemoveAll([](const FWearer& W) { return !W.Body.IsValid(); });
 	StrandHairReleaseHeld(false);
 	// Fast spins (a turn round, a roll's tumble, a swing): the hair feels less of its frame's spin while it lasts and all of

@@ -99,8 +99,8 @@ GrowingZoneId Farming::createZone(const std::vector<CellPos>& cells, DefId crop,
     GrowingZone zone;
     for (const CellPos& c : cells) {
         if (c.level == 0 && map_.onGround(c) && map_.walkable(c) && (map_.buildingAt(c) == kNoEntity || spotFertility(slot(c)) > 0.0f) &&
-            zoneOf_[slot(c)] == kNoGrowingZone && stockpiles_.zoneAt(c) == kNoZone && plants_.fertility(c) > 0.0f &&
-            std::find(zone.cells.begin(), zone.cells.end(), c) == zone.cells.end()) {
+            zoneOf_[slot(c)] == kNoGrowingZone && stockpiles_.zoneAt(c) == kNoZone && plants_.fertility(c) > 0.0f) {
+            zoneOf_[slot(c)] = nextZone_;  // at once, so a cell listed twice goes in once
             zone.cells.push_back(c);
         }
     }
@@ -110,9 +110,6 @@ GrowingZoneId Farming::createZone(const std::vector<CellPos>& cells, DefId crop,
     }
     zone.id = nextZone_++;
     zone.crop = crop;
-    for (const CellPos& c : zone.cells) {
-        zoneOf_[slot(c)] = zone.id;
-    }
     zones_.push_back(std::move(zone));
     ++changeCount_;
     Event changed;
@@ -214,7 +211,7 @@ bool Farming::sunLampLit(size_t cellIndex) const {
         return false;
     }
     for (const LightSource& source : lights_->sources()) {
-        if (source.cell.level != c.level) {
+        if (source.cell.level != c.level || source.building == kNoEntity) {
             continue;
         }
         const Def& def = defs_.get(things_->registry().get<Thing>(source.building).def);

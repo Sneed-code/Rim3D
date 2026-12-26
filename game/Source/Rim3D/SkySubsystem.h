@@ -331,6 +331,16 @@ public:
 	int32 GetFramesApplied() const { return FramesApplied; }
 	/** The exposure the camera is held near now, EV100. */
 	float GetExposure() const { return State.ExposureEV; }
+	/**
+	 * How many times brighter a lamp under a roof shines than its night candelas, so that it still reads as lit to an eye used
+	 * to the day outside (light.md): 1 at night, about 170 at a clear noon.
+	 */
+	float GetLampBoost() const { return FMath::Pow(2.0f, FMath::Clamp((State.ExposureEV - Look.MinEV) * 0.45f, 0.0f, 7.5f)); }
+	/** The darkest the eye may open up to under a roof (EV100). */
+	float GetIndoorMinEV() const
+	{
+		return FMath::Max(State.ExposureEV - FMath::Max(Look.BrighterEV, Look.IndoorBrighterEV), FMath::Min(Look.MinEV - 5.0f, State.ExposureEV - Look.BrighterEV));
+	}
 	/** The look file's numbers (data/look.json), and whether the file was read. */
 	const FLookConfig& GetLook() const { return Look; }
 	bool IsLookFileLoaded() const { return bLookLoaded; }

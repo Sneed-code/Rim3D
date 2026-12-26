@@ -1474,7 +1474,8 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		// On the forearm, the block clip lifts it before the chest and face (docs/design/weapon-hold.md): the left arm
 		// crosses the body, so it may sit a little right of the middle.
-		if (State->RaisedAt.X < 30.0 || FMath::Abs(State->RaisedAt.Y) > 25.0 || State->RaisedAt.Z < 100.0 || State->RaisedAt.Z > 150.0)
+		// Its bar is in the fist, so its middle is further along the arm than the forearm's (sneed 2026-12-25).
+		if (State->RaisedAt.X < 20.0 || FMath::Abs(State->RaisedAt.Y) > 35.0 || State->RaisedAt.Z < 90.0 || State->RaisedAt.Z > 165.0)
 		{
 			Fail(FString::Printf(TEXT("shield: raised it sits at %s, expected in front of the chest or face"), *State->RaisedAt.ToString()));
 		}
@@ -1504,5 +1505,30 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		Notes.Add(FString::Printf(TEXT("shield: raised at %s on average over %d frames (top %.1f), %d blows on the shield, %d sparks, %d commands"),
 			*State->RaisedAt.ToString(), State->RaisedFrames, State->RaisedTop, Blocks, Sparks,
 			W->GetShieldOrders() - State->ShieldOrdersAtStart));
+	});
+
+	// The rifle up (a two-handed weapon): the shield isn't shown anywhere (sneed 2026-12-25), and stops nothing in the sim.
+	AddPhase(TEXT("shield_away"), [=, this]()
+	{
+		Bridge()->Submit(colony::SwitchWeaponCommand{State->Me, colony::WeaponSlot::Primary});
+	}, 3.0f, 1.0f, [=, this]()
+	{
+		BodyView(State->Me, 200.0, -160.0, 150.0);
+	}, [=, this]()
+	{
+		const colony::ThingView* Me = Snapshot(State->Me);
+		const UStaticMeshComponent* Shield = Weapons()->GetShieldComponent(State->Me);
+		if (Me && !Me->carried[0].valid())
+		{
+			Notes.Add(TEXT("shield_away: the rifle is gone by now, nothing to check"));
+		}
+		else if (!Me || !Me->shield.valid() || !Me->shieldSlung)
+		{
+			Fail(TEXT("shield_away: the snapshot does not have the shield out of use behind the rifle"));
+		}
+		else if (Shield && Shield->IsVisible())
+		{
+			Fail(FString::Printf(TEXT("shield_away: the shield is still drawn, at %s"), *MeleeSmokeActorSpace(*Shield).ToString()));
+		}
 	});
 }

@@ -1,5 +1,6 @@
 #include "SimSubsystem.h"
 
+#include "FrameCost.h"
 #include "OrdersSubsystem.h"
 
 #include "ScreenNotices.h"
@@ -550,6 +551,7 @@ void USimSubsystem::ResetAfterSimChange()
 
 void USimSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("sim");
 	Super::Tick(DeltaTime);
 	if (!Sim)
 	{
@@ -619,7 +621,10 @@ void USimSubsystem::RunSteps(int64 Steps)
 	{
 		OnBeforeStep.Broadcast();
 		const double StepStart = FPlatformTime::Seconds();
-		Sim->step();
+		{
+			RIM_FRAME_PART("sim steps");
+			Sim->step();
+		}
 		const double StepMs = (FPlatformTime::Seconds() - StepStart) * 1000.0;
 		StepMsTotal += StepMs;
 		WindowMaxStepMs = FMath::Max(WindowMaxStepMs, StepMs);
@@ -634,6 +639,7 @@ void USimSubsystem::RunSteps(int64 Steps)
 		// Only the last two steps of a frame are ever shown, so only they are copied.
 		if (Index >= Steps - 2)
 		{
+			RIM_FRAME_PART("sim snapshots");
 			const double SnapshotStart = FPlatformTime::Seconds();
 			if (Steps == 1)
 			{
@@ -673,6 +679,7 @@ void USimSubsystem::WriteViewedSnapshot(colony::Snapshot& Out) const
 
 void USimSubsystem::HandleEvents()
 {
+	RIM_FRAME_PART("sim events");
 	// The colony's events, then the viewed map's own when it is another (its sounds, failures and deaths).
 	std::vector<const colony::Event*> All;
 	for (const colony::Event& Event : Sim->events())

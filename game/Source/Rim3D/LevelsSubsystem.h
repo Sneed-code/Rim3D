@@ -3,10 +3,11 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/Map.h"
+
 #include "LevelsSubsystem.generated.h"
 
 class AActor;
-class UMaterialInterface;
 class UProceduralMeshComponent;
 class UInstancedStaticMeshComponent;
 class UStaticMesh;
@@ -35,11 +36,14 @@ struct FLevelsStats
  *   level above it is cut away, so the rooms of the chosen one are seen from above. Clicks and the architect's tools
  *   work on that level. Direct mode and every other view show all levels.
  * - **Upper floors** are slabs 20 cm thick whose top is the floor a pawn stands on (the ground's height plus 3 m a
- *   level, as the sim has it), with a ceiling on their underside and edges where the floor ends. One procedural mesh
- *   per level and 32 m chunk, rebuilt when the sim's floors in it change (Map::upperFloorChanges) or a roof changes.
+ *   level, as the sim has it): boards above and below, beams under them, and a board round every edge out to the outer
+ *   face of the walls that carry them (buildRoofDeck, docs/design/roof-shell.md). Meshes per level and 32 m chunk,
+ *   rebuilt when the floors, the roofs or the walls under their edges change.
  * - **The stairwell**: no floor is drawn over stairs or a ladder, though the sim may have one there.
- * - **Roofs** of enclosed rooms on upper levels are drawn like the ground's thin roofs, 3 m over the room's floor,
- *   and hidden with them in the overseer view (the terrain's Terrain.Roofs).
+ * - **Roofs** of enclosed rooms, on the ground too, are the same slab with metal sheet on top, 3 m over the room's floor,
+ *   and hidden with the mountains' roofs in the overseer view (the terrain's Terrain.Roofs).
+ * - **Opened**: over the building somebody is in, everything above their storey is hidden, but still shades it
+ *   (SetOpened, URoomViewSubsystem).
  *
  * Console: Levels.Enable (0 draws no floors), Levels.View N (the overseer's level).
  */
@@ -79,8 +83,25 @@ public:
 	/** Floor and roof cells drawn on a level. */
 	int32 GetFloorCells(int32 Level) const;
 	int32 GetRoofCells(int32 Level) const;
-	/** The mesh of a level's chunk (section 0 floors, 1 roofs); null if nothing was ever drawn there. */
-	UProceduralMeshComponent* GetChunkMesh(int32 Level, int32 ChunkX, int32 ChunkY) const;
+	/** The floors' or the room roofs' mesh in a level's chunk; null if nothing was ever drawn there. */
+	UProceduralMeshComponent* GetChunkMesh(int32 Level, int32 ChunkX, int32 ChunkY, bool bRoofs = false) const;
+
+	/** Hides everything over `Level` in these columns (y * the map's width + x); Level -1 closes the building again. */
+	void SetOpened(int32 Level, const TSet<int32>& Columns);
+	bool HasOpened() const { return OpenedLevel >= 0; }
+	/** Goes up when what is opened changes. */
+	uint32 GetOpenedSerial() const { return OpenedSerial; }
+	/** Whether something standing on `Level` in this column is off to look inside. */
+	bool IsOpened(int32 Column, int32 Level) const { return OpenedLevel >= 0 && Level > OpenedLevel && Level < colony::Map::kLevels && OpenedColumns.Contains(Column); }
+
+	/** Low walls in the colony view (the storey bar): with roofs off, the walls of the storey looked at are cut to 0.9 m. */
+	bool AreWallsLow() const { return bWallsLow; }
+	void SetWallsLow(bool bLow) { bWallsLow = bLow; }
+	/** The level whose walls are drawn low right now, or -1. */
+	int32 GetLowWallsLevel() const;
+	static int32 LowWallsLevel(const UWorld* World);
+	/** How high a low wall stands, cm. */
+	static constexpr float LowWallCm = 90.0f;
 	/** Whether a level's floors are visible right now. */
 	bool IsLevelShown(int32 Level) const { return IsLevelUnderCut(Level, ShownTop); }
 
@@ -88,12 +109,19 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	/** One kind of slab in a chunk: the floors, or the room roofs. The opened part has a component of its own. */
+	struct FSlab
+	{
+		UProceduralMeshComponent* Body = nullptr;
+		UProceduralMeshComponent* Trim = nullptr;
+		UProceduralMeshComponent* Opened = nullptr;
+		int32 Cells = 0;
+	};
 	struct FChunk
 	{
-		UProceduralMeshComponent* Mesh = nullptr;
+		FSlab Floors;
+		FSlab Roofs;
 		uint64 Signature = 0;
-		int32 FloorCells = 0;
-		int32 RoofCells = 0;
 		/** Floors with a look of their own (Map::upperFloorStyle: the workshop's grating, roof sheet) and their rails,
 		 *  one instanced mesh per model. */
 		TMap<UStaticMesh*, UInstancedStaticMeshComponent*> Styled;
@@ -111,8 +139,14 @@ private:
 
 	void Teardown();
 	void RebuildAll();
-	/** `Flags` holds, per level and cell: 1 a roof of an upstairs room, 2 the stairwell over stairs or a ladder. */
-	void RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, const TArray<uint8>& Flags);
+	void RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY);
+	void RebuildSlab(FSlab& Slab, int32 Level, int32 ChunkX, int32 ChunkY, bool bRoofs);
+	/** Marks a cell of a layer (LayerOf) for this refresh. */
+	void Mark(int32 Layer, int32 X, int32 Y, uint8 Bits);
+	/** What a cell of a layer holds: colony::RoofCell's bits, and the ones below. */
+	uint8 MarkAt(int32 Layer, int32 X, int32 Y) const;
+	/** Each level has a layer for its floors and one for its rooms' roofs. */
+	static int32 LayerOf(int32 Level, bool bRoofs) { return Level * 2 + (bRoofs ? 1 : 0); }
 	void ApplyVisibility(bool bForce);
 	bool WantRoofs() const;
 	int32 ChunkIndex(int32 Level, int32 ChunkX, int32 ChunkY) const { return (Level * ChunksY + ChunkY) * ChunksX + ChunkX; }
@@ -120,16 +154,23 @@ private:
 	UPROPERTY()
 	TObjectPtr<AActor> DrawActor;
 
-	UPROPERTY()
-	TObjectPtr<UMaterialInterface> SolidMaterial;
-
 	TArray<FChunk> Chunks;
 	TMap<uint32, FFloorStyle> Styles;
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> StyleMeshes;
 	int32 ChunksX = 0;
 	int32 ChunksY = 0;
+	int32 MapWidth = 0;
+	int32 MapHeight = 0;
+	/** Per layer and cell, filled by Refresh; only what is in Marked was written, so only that is wiped. */
+	TArray<uint8> Marks;
+	TArray<int32> Marked;
 	int32 ViewLevel = 0;
+	bool bWallsLow = true;
+	int32 OpenedLevel = -1;
+	TSet<int32> OpenedColumns;
+	uint32 OpenedSerial = 0;
+	uint32 LastOpened = 0;
 	int32 ShownTop = -1;
 	bool bRoofsShown = false;
 	uint64 LastFloorChanges = ~0ULL;
@@ -137,6 +178,9 @@ private:
 	uint64 LastRoofChanges = ~0ULL;
 	uint64 LastCollapses = ~0ULL;
 	uint64 LastLinks = ~0ULL;
+	uint64 LastGlass = ~0ULL;
+	uint64 LastBuildings = ~0ULL;
+	double LastLook = 0.0;
 	int32 BuiltGeneration = -1;
 	const colony::Sim* BuiltSim = nullptr;
 	FVector BuiltOrigin = FVector::ZeroVector;
