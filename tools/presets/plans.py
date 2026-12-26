@@ -1,4 +1,4 @@
-"""The 18 Frontier Tropical preset buildings (sneed approved the concepts 2026-12-15): floor plans on the 1 m grid.
+"""The 21 Frontier Tropical preset buildings (18 approved 2026-12-15, 19 to 21 asked for 2026-12-26): plans on the 1 m grid.
 
 Each plan is drawn level by level as text, north at the top, the entrance side (front) at the bottom (south). Cell
 (i, j): i counts west to east from 0, j south to north from 0 (the bottom row is j 0). One character per cell:
@@ -7,12 +7,14 @@ Each plan is drawn level by level as text, north at the top, the entrance side (
            g  glass window   F  firing slit   h  reinforced wall   Q  wall with cold-room cooler
            i  inner wall   t  tiled wall   j  glazed partition   p  insulated panel   c  cage mesh   H  serving hatch
            m  veranda insect screen   r  veranda/gallery rail   Z  tower lattice   A  lookout cabin wall
+           M  bunker wall   I  free-standing blast wall
            z  security wall with razor wire   f  chain-link fence   k  paddock fence   x  pen rail
   doors    D  louvre door   d  inner door   S  screen door   X  steel door   C  cold-room door   B  bar gate
            R  roller door (1 m segments)   V  sliding vehicle gate (segments)   G  fence gate   Y  rail gate
-           E  pen gate   K  paddock gate
+           E  pen gate   K  paddock gate   O  blast door   W  vault door
   floors   .  concrete   T  tile   e  epoxy   o  timber   n  barn   y  straw   v  veranda deck   ,  open dock
            P  stage (0.25 m higher)   _  ground-level yard   b  beacon pad   u  upper floor   U  gallery deck
+           q  catwalk with rails (runs west to east)   J  its east end
   access   ^  plinth steps   /  plinth ramp (three cells in a row)
   outside  space (left as it is)
 
@@ -20,7 +22,7 @@ Every ground cell drawn with a plinth floor, a wall or a door stands on the rais
 ramps and fences stand on the natural ground. Props are (piece, i, j, face[, level]): (i, j) is the footprint's
 south-west cell, face the side its user stands at (S, E, N, W); E and W turn the footprint. Stairs and ladders are
 props too. "roof" lists rectangles (i0, j0, i1, j1, level): a ceiling on that level over every cell, and the pitched
-roof on it. "fittings" go on the roof slope. Rooms name one cell each; layout.py fills them.
+roof on it; "slab" the same with the bunker's flat turfed slab. "fittings" go on the roof slope. Rooms name one cell each; layout.py fills them.
 """
 
 PLANS = {}
@@ -707,3 +709,170 @@ plan("18_cottage", "Family cottage", "12 x 8 m cottage with a 12 x 3 m timber de
      ],
      roof=[(0, 1, 11, 11, 1)],
      fittings=[("FT_RF_Solar", 7, 8, "S"), ("FT_RF_Solar", 9, 8, "S")])
+
+# 19 ------------------------------------------------------------------------------------------------------------------
+plan("19_growhall", "Mech growing hall", "25 x 14 m hall, 6 m clear inside, control room under a lookout deck: 27 x 17 m",
+     "Where the colony grows and mends its mechs: three great vats under a catwalk, two repair bays, core encoder, docks.",
+     levels={
+         0: ["#######################l#  ",
+             "#.......................#  ",
+             "#.......................w  ",
+             "w.......................#  ",
+             "#.......................w  ",
+             "w.......................#  ",
+             "#.......................#  ",
+             "#jjdj#..................#  ",
+             "#eeeej..................#  ",
+             "geeeej..................#  ",
+             "geeeej..................#  ",
+             "#eeeej..................#  ",
+             "#eeeej..................#  ",
+             "#gg###D#ww#w#ww##RRRR#w##  ",
+             "      ^          ////      ",
+             "                 ////      ",
+             "                 ////      "],
+         1: ["#ll#ll#ll#ll#ll#ll#ll#l##  ",
+             "#                       #  ",
+             "#                       #  ",
+             "w                       w  ",
+             "#                       #  ",
+             "w                       w  ",
+             "#                       #  ",
+             "#uurrr                  #  ",
+             "#uuuuUqqqqqqqqqqqqqqqJ  #  ",
+             "wuuuur                  w  ",
+             "wuuuur                  w  ",
+             "#uuuur                  #  ",
+             "#uuuur                  #  ",
+             "#gggg#ww#ww#ww#ww#ww#ww##  ",
+             "                           ",
+             "                           ",
+             "                           "],
+     },
+     rooms={"Growing hall": (6, 5, 0), "Control room": (3, 7, 0), "Lookout deck": (3, 7, 1)},
+     props=[
+         ("FT_G_Vat", 7, 9, "S"), ("FT_G_Vat", 12, 9, "S"), ("FT_G_Vat", 17, 9, "S"),
+         ("FT_G_RepairBay", 7, 4, "N"), ("FT_G_RepairBay", 12, 4, "N"),
+         ("FT_Stair", 1, 10, "S"),
+         ("FT_G_NutrientTanks", 5, 15, "S"), ("FT_G_PipeWall", 8, 15, "S"), ("FT_G_PipeWall", 10, 15, "S"),
+         ("FT_P_Pump", 4, 15, "S"), ("FT_P_Pump", 5, 11, "E"),
+         ("FT_G_Gestator", 13, 14, "S"), ("FT_G_CoreEncoder", 17, 14, "S"), ("FT_G_CoreRack", 22, 15, "S"),
+         ("FT_G_CoreRack", 21, 15, "S"), ("FT_G_ChargeDock", 23, 12, "W"), ("FT_G_ChargeDock", 23, 10, "W"),
+         ("FT_G_ChargeDock", 23, 8, "W"), ("FT_G_BodyHoist", 21, 4, "N"), ("FT_P_ToolWall", 23, 6, "W"),
+         ("FT_P_Extinguisher", 1, 14, "E"), ("FT_P_Whiteboard", 1, 15, "S"), ("FT_P_HandCart", 2, 15, "S"),
+         ("FT_P_WallLight", 11, 4, "N"), ("FT_P_WallLight", 16, 4, "N"),
+         ("FT_P_WallLight", 23, 14, "W"), ("FT_P_WallLight", 1, 13, "E"), ("FT_P_WallLight", 12, 15, "S"),
+         ("FT_P_WallLight", 16, 15, "S"), ("FT_P_WallLight", 20, 15, "S"),
+         ("FT_P_ControlDesk", 4, 6, "W"), ("FT_P_OfficeChair", 3, 6, "E"), ("FT_P_ServerRack", 1, 4, "N"),
+         ("FT_P_ServerRack", 2, 4, "N"), ("FT_P_Switchboard", 1, 6, "E"), ("FT_P_FileCabinet", 4, 4, "N"),
+         ("FT_P_Desk", 1, 5, "E", 1), ("FT_P_OfficeChair", 2, 5, "W", 1), ("FT_P_FileCabinet", 1, 4, "N", 1),
+         ("FT_P_Plant", 4, 4, "S", 1),
+         ("FT_P_RainTank", 25, 15, "W"), ("FT_P_RainTank", 25, 13, "W"),
+     ],
+     roof=[(0, 3, 24, 16, 2)],
+     fittings=[("FT_RF_Solar", 4, 6, "S"), ("FT_RF_Solar", 7, 6, "S"), ("FT_RF_Solar", 10, 6, "S"),
+               ("FT_RF_Turbine", 14, 7, "S"), ("FT_RF_Turbine", 18, 7, "S")])
+
+# 20 ------------------------------------------------------------------------------------------------------------------
+plan("20_boathouse", "Boathouse and fishery", "21 x 10 m hall with an upstairs lookout, deck, slipway and jetty: 24 x 19 m",
+     "Boats built and mended on the slip, nets and gear, and the whole catch: gutted, iced, cold-stored, smoked. The "
+     "front row stands in the water.",
+     levels={
+         0: ["#ww#ww#ww#tltltl#p#p#   ",
+             "#........iTTTTTTteeep   ",
+             "w........iTTTTTTteeep   ",
+             "#........iTTTTTTCeeeQ   ",
+             "w........iTTTTTTteeep   ",
+             "#........dTTTTTTtppp#   ",
+             "w........iTTTTTTt...#   ",
+             "#........iTTTTTTd...w   ",
+             "#........iTTTTTTt...#   ",
+             "#w#RRRR#w#gDg#g##lDl#   ",
+             "        vvvvvvvvvvvvv   ",
+             "        vvvvvvvvvvvvv   ",
+             "        ^^              ",
+             "                        ",
+             "                        ",
+             "                        ",
+             "                        ",
+             "                        ",
+             "                        "],
+         1: ["                #ww##   ",
+             "                #uuu#   ",
+             "                wuuuw   ",
+             "                #uuu#   ",
+             "                wuuuw   ",
+             "                #uuu#   ",
+             "                #uuuD   ",
+             "                wuuu#   ",
+             "                #uuuw   ",
+             "                #ggg#   "] + ["                        "] * 9,
+     },
+     rooms={"Boat hall": (2, 13, 0), "Fish room": (12, 12, 0), "Cold room": (17, 15, 0), "Smokehouse": (18, 10, 0),
+            "Lookout": (18, 13, 1)},
+     props=[("Slipway", 3, 0, "S"), ("FT_K_SlipApron", 3, 7, "S")]
+     + [("Jetty", i, j, "S") for j in range(0, 6) for i in (8, 9)]
+     + [
+         ("FT_B_Cradle", 3, 11, "S"), ("FT_B_BoatBench", 1, 14, "E"), ("FT_B_Outboard", 1, 12, "E"),
+         ("FT_P_ToolWall", 1, 10, "E"), ("FT_P_ToolWall", 1, 17, "S"), ("FT_B_NetRack", 8, 14, "W"),
+         ("FT_B_RopeWall", 8, 11, "W"), ("FT_P_Barrel", 8, 17, "S"),
+         ("FT_B_GutTable", 11, 13, "S"), ("FT_B_IceMachine", 10, 17, "S"), ("FT_P_Sink", 12, 17, "S"),
+         ("FT_B_FishBins", 14, 17, "S"), ("FT_B_FishBins", 15, 12, "W"), ("FT_P_HandCart", 10, 10, "E"),
+         ("FT_P_ColdRack", 17, 17, "S"), ("FT_P_ColdRack", 19, 14, "W"),
+         ("FT_B_Smoker", 19, 11, "W"), ("FT_B_DryingRack", 17, 12, "S"),
+         ("FT_B_CrabPots", 14, 8, "S"), ("FT_B_CrabPots", 19, 7, "S"), ("FT_B_MooringPost", 10, 7, "S"),
+         ("FT_B_MooringPost", 16, 7, "S"),
+         ("FT_P_CommsDesk", 17, 10, "N", 1), ("FT_P_Bunk", 17, 16, "S", 1), ("FT_P_Bunk", 19, 16, "S", 1),
+         ("FT_P_Locker", 18, 17, "S", 1), ("FT_P_Bookcase", 17, 13, "E", 1),
+         ("FT_Stair", 21, 12, "W"), ("FT_P_RainTank", 21, 16, "E"), ("FT_P_RainTank", 21, 17, "E"),
+     ],
+     roof=[(0, 9, 15, 18, 1), (16, 9, 20, 18, 2)],
+     fittings=[("FT_RF_Solar", 3, 11, "S"), ("FT_RF_Solar", 6, 11, "S"), ("FT_RF_Turbine", 12, 12, "S")])
+
+# 21 ------------------------------------------------------------------------------------------------------------------
+plan("21_armoury", "Colony armoury", "20 x 13 m concrete bunker in earth banks, 26 x 20 m with the banks",
+     "Racks in tight rows that start empty and fill with the weapons the colony owns, crates behind a vault door, its own loading room.",
+     levels={0: ["                          "] * 3 + [
+         "   MMMMMMMMMMMMMMMMMMMM   ",
+         "   M...M.........M....M   ",
+         "   M...M....c....M....M   ",
+         "   M...M....c....M....M   ",
+         "   M...M....c....M....M   ",
+         "   M...M....cHcBcM....M   ",
+         "   M...M.........M....M   ",
+         "   M...W.........X....M   ",
+         "   M...M.........M....M   ",
+         "   M...M.........M....M   ",
+         "   M...M.........M....M   ",
+         "   M...M.........M....M   ",
+         "   MMMMMMMMMOOMMMMMOOMM   ",
+         "            ^^     //     ",
+         "                   //     ",
+         "          IIIIII   //     ",
+         "                          "]},
+     rooms={"Weapon hall": (12, 6, 0), "Crate vault": (5, 9, 0), "Issue cage": (14, 12, 0), "Loading room": (19, 6, 0)},
+     props=[("FT_K_Berm", 0, j, "W") for j in range(5, 17, 2)] + [("FT_K_Berm", 23, j, "E") for j in range(5, 17, 2)]
+     + [("FT_K_Berm", i, 17, "N") for i in range(3, 23, 2)]
+     + [
+         ("FT_K_BermCorner", 0, 17, "W"), ("FT_K_BermCorner", 23, 17, "N"),
+         ("FT_K_Wing", 0, 4, "S"), ("FT_K_WingR", 23, 4, "S"),
+         ("FT_P_MeleeWall", 8, 5, "E"), ("FT_P_GunCase", 8, 7, "E"), ("FT_P_MeleeWall", 8, 10, "E"),
+         ("FT_P_LongRack", 8, 12, "E"), ("FT_P_HeavyRack", 9, 15, "S"), ("FT_P_RowRack", 10, 5, "E"),
+         ("FT_P_RowRack", 10, 11, "E"), ("FT_P_RowRack", 14, 5, "E"), ("FT_P_LongRack", 16, 5, "W"),
+         ("FT_P_GunBench", 13, 12, "E"),
+         ("FT_P_ArmourStand", 13, 15, "S"), ("FT_P_ArmourStand", 14, 15, "S"), ("FT_P_ArmourStand", 15, 15, "S"),
+         ("FT_P_ArmourStand", 16, 15, "S"), ("FT_P_ArmourStand", 16, 14, "W"),
+         ("FT_P_ArmourStand", 16, 13, "W"),
+         ("FT_P_ShellRack", 4, 5, "E"), ("FT_P_ShellRack", 4, 11, "E"), ("FT_P_ShellRack", 6, 11, "W"),
+         ("FT_P_ShellRack", 6, 5, "W"), ("FT_P_AmmoCrate", 4, 15, "S"), ("FT_P_AmmoCrate", 5, 15, "S"),
+         ("FT_P_AmmoCrate", 6, 15, "S"), ("FT_P_Extinguisher", 4, 9, "E"),
+         ("FT_P_RollerTable", 21, 6, "W"), ("FT_P_RollerTable", 21, 9, "W"), ("FT_P_PalletRack", 18, 15, "S"),
+         ("FT_P_PalletStack", 18, 12, "E"), ("FT_P_PalletStack", 21, 13, "W"), ("FT_P_HandCart", 18, 5, "N"),
+         ("FT_P_AmmoCrate", 21, 15, "S"), ("FT_P_CraneHoist", 19, 9, "S"),
+         ("FT_P_Sandbags", 10, 2, "S"), ("FT_P_Sandbags", 15, 2, "S"), ("FT_P_AmmoCrate", 16, 3, "S"),
+         ("FT_P_AmmoCrate", 9, 3, "S"), ("FT_P_RainTank", 17, 3, "S"), ("FT_P_RainTank", 4, 3, "S"),
+         ("FT_P_LightningMast", 3, 16, "S", 1), ("FT_P_LightningMast", 22, 16, "S", 1), ("FT_P_VentStack", 7, 10, "S", 1),
+         ("FT_P_VentStack", 17, 10, "S", 1)]
+     + [("FT_P_Sandbags", i, 4, "S", 1) for i in (3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 20, 21, 22)],
+     slab=[(3, 4, 22, 16, 1)],
+     fittings=[("FT_RF_Solar", i, 7, "S") for i in (9, 11, 13)] + [("FT_RF_Antenna", 19, 12, "S")])

@@ -9,7 +9,7 @@ DIR (default: the repo):
   - data/defs/Things/FrontierTropical.json: one def per kit piece (category "Frontier"), each the child of the game def
     whose behaviour it copies (kit "base"), so RimWorld's numbers carry over; set dressing gets our numbers by material,
   - data/defs/Terrain/FrontierTropical.json: the floors (FT_F_*),
-  - data/blueprints/FT_<Name>.json: the 18 pre-made blueprints (format rim3d-blueprint 2),
+  - data/blueprints/FT_<Name>.json: the 21 pre-made blueprints (format rim3d-blueprint 2),
   - assets/codex_art.json entries for every piece Astra has delivered (only with pieces.json; without, no meshes).
 A piece gets a mesh (and so needs a measured Solids def, docs/design/solids.md) only once its pieces.json entry exists.
 The Astra build thread runs this after each batch lands; until then a dry run (--out /tmp/x) checks the logic.
@@ -23,11 +23,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from kit import KIT  # noqa: E402
+from kit import KIT, TELL  # noqa: E402
 import sounds  # noqa: E402
 
 CATEGORY = "Frontier"
 SOURCE = "ours (sneed 2026-12-15: Frontier Tropical preset buildings, Codex Astra 6.3; docs/design/preset-buildings.md)"
+SOURCE_NEW = "ours (sneed 2026-12-26: growing hall, boathouse and armoury; docs/design/preset-buildings.md)"
 MESH = "/Game/Rim3D/Generated/Buildings/{p}/SM_{p}.SM_{p}"
 PART = "/Game/Rim3D/Generated/Buildings/{p}/{part}_Game.{part}_Game"
 MATERIALS = "/Game/Rim3D/Generated/FrontierTropical/Materials"
@@ -53,11 +54,11 @@ M = {"block": "Block", "concrete": "Concrete", "steel": "Steel", "timber": "Timb
 DOOR_CUES = {"FT_D_Timber": "Timber", "FT_D_Inner": "Timber", "FT_D_Screen": "Screen", "FT_D_Steel": "Steel",
              "FT_D_Cold": "Cold", "FT_D_Bars": "Bars", "FT_D_Roller": "Roller", "FT_D_Gate": "Gate",
              "FT_D_FenceGate": "FenceGate", "FT_D_RailGate": "RailGate", "FT_D_PenGate": "RailGate",
-             "FT_D_PaddockGate": "Paddock"}
+             "FT_D_PaddockGate": "Paddock", "FT_D_Blast": "Gate", "FT_D_Vault": "Steel"}
 STEP_CUES = {"FT_F_Concrete": "Step_Stone", "FT_F_Epoxy": "Step_Stone", "FT_F_Dock": "Step_Stone",
              "FT_F_Yard": "Step_Stone", "FT_F_BeaconPad": "Step_Stone", "FT_F_Barn": "Step_Stone",
              "FT_F_Tile": "Step_Tile", "FT_F_Timber": "Step_Wood", "FT_F_Stage": "FT_Step_Deck",
-             "FT_F_Deck": "FT_Step_Deck", "FT_F_Straw": "FT_Step_Straw", "FT_U_Gallery": "FT_Step_Grate",
+             "FT_F_Deck": "FT_Step_Deck", "FT_F_Straw": "FT_Step_Straw", "FT_U_Gallery": "FT_Step_Grate", "FT_U_Catwalk": "FT_Step_Grate", "FT_U_CatwalkEnd": "FT_Step_Grate",
              "FT_U_Floor": "Step_Wood", "FT_Stair": "FT_Step_Grate", "FT_Ladder": "FT_Step_Grate"}
 # Terrain floors: the game floor whose numbers each copies.
 FLOOR_PARENT = {"FT_F_Timber": "WoodFloor", "FT_F_Stage": "WoodFloor", "FT_F_Deck": "WoodFloor", "FT_F_Tile": "StoneTile"}
@@ -178,15 +179,16 @@ def art_of(d, name, e, entry):
             mp["at"] = [round(float(piv[0]), 3), round(-float(piv[1]), 3), round(float(piv[2]), 3)]
         v.setdefault("kitParts", []).append(mp)
     slots = [s for s in entry.get("sockets", []) or [] if isinstance(s, dict) and str(s.get("name", "")).startswith("Slot")]
-    if slots:
-        v["storeSlots"] = [{"name": s["name"], "at": [round(float(s["at"][0]), 3), round(-float(s["at"][1]), 3),
+    if slots and e.get("storage"):
+        pose = {"pose": e["storage"]["pose"]} if e["storage"].get("pose") else {}
+        v["storeSlots"] = [{**pose, "name": s["name"], "at": [round(float(s["at"][0]), 3), round(-float(s["at"][1]), 3),
                                                       round(float(s["at"][2]), 3)], "size": s.get("size")} for s in slots]
 
 
 def make_def(name, e, things, entry):
     base = e["base"]
-    d = {"defName": name, "label": e["label"], "description": e["desc"].split(". ")[0].rstrip(".") + ".",
-         "source": SOURCE, "designationCategory": CATEGORY, "size": e["size"],
+    d = {"defName": name, "label": e["label"], "description": TELL.get(name) or e["desc"].split(". ")[0].rstrip(".") + ".",
+         "source": SOURCE_NEW if name in TELL else SOURCE, "designationCategory": CATEGORY, "size": e["size"],
          "visual": {"tintByStuff": False, "sound": sounds_of(name, e)}}
     ours = ["size", "visual", "designationCategory"]
     if base and base in things:
@@ -215,6 +217,10 @@ def make_def(name, e, things, entry):
             d.update({"passability": "Standable", "fillPercent": 0.0, "costs": {"Steel": 1},
                       "stats": {"maxHitPoints": 60, "workToBuild": 60.0, "flammability": 0.0}})
             d["notes"] = "A corrugated steel roof part: the roof's numbers (RoofGable: 1 stuff, 60 hit points, 60 s a cell)."
+    if e.get("solid"):
+        d.update({"passability": "Impassable", "fillPercent": 1.0})      # banks and wing walls: full cover, nobody walks through
+    if e.get("walk"):
+        d.update({"passability": "Standable", "fillPercent": 0.0})
     if e.get("ceiling"):
         d.setdefault("building", {})["hangsFromCeiling"] = True
     if e.get("wall"):
@@ -238,6 +244,7 @@ def make_def(name, e, things, entry):
         d["visual"]["doorLeaf"] = {"motion": e.get("motion", "hinge")}
         if e.get("distance"):
             d["visual"]["doorLeaf"]["distance"] = e["distance"]
+    d["visual"].update(e.get("visual", {}))
     d["ours"] = ours
     art_of(d, name, e, entry)
     if e["kind"] == "door" and "mesh" in d["visual"]:
@@ -325,7 +332,7 @@ def blueprint_of(L, things):
 
 
 BP_FILE = {"coldstore": "FT_ColdStore", "hq": "FT_ColonyHQ", "rechall": "FT_RecHall", "messhall": "FT_MessHall",
-           "tradepost": "FT_TradePost"}
+           "tradepost": "FT_TradePost", "growhall": "FT_GrowHall"}
 ROOF_SOUND = {"build": "FT_Build_Steel", "hit": "FT_Hit_Roof", "break": "FT_Break_Roof", "debris": "FT_Debris_Steel",
               "loop": "FT_Rain_Roof"}
 ROOF_DEF = {"defName": "FT_Roof", "parent": "RoofGable", "label": "corrugated roof", "source": SOURCE,
@@ -376,6 +383,8 @@ def main():
         pieces = {n: pieces.get(n, {"name": n, "chunks": [f"{n}__C01", f"{n}__C02"]}) for n in KIT}
     defs, floors = [], []
     for name, e in KIT.items():
+        if e.get("external"):
+            continue            # another job's def (kit.py): a blueprint may place it once the game has it
         if e["kind"] == "terrain":
             floors.append(make_floor(name, e, terrain, pieces.get(name)))
         elif e["kind"] == "roof" or e.get("auto") and e["kind"] == "trim":
@@ -402,14 +411,15 @@ def main():
     cue_defs = [c for c in sounds.cue_defs("sneed 2026-12-15, tools/codex_assets/astra/presets/FT_Sounds.md") if c["defName"] in used]
     if cue_defs:
         dump(os.path.join(a.out, "data", "defs", "SoundCues", "FrontierTropical.json"), cue_defs)
-    made = {d["defName"] for d in defs + floors}
+    made = {d["defName"] for d in defs + floors} | {n for n, e in KIT.items() if e.get("external") and n in things}
     tdefs = dict(things, **{d["defName"]: d for d in defs})
     rdefs = dict(terrain, **{d["defName"]: d for d in floors})
     add_unlocks(a.out, {"Things": [d["defName"] for d in defs], "Terrain": [d["defName"] for d in floors]},
                 {"Things": tdefs, "Terrain": rdefs})
 
     n = written = 0
-    for path in sorted(glob.glob(os.path.join(HERE, "layouts", "[0-9]*.json"))):
+    paths = sorted(glob.glob(os.path.join(HERE, "layouts", "[0-9]*.json")))
+    for path in paths:
         with open(path) as f:
             L = json.load(f)
         bp = blueprint_of(L, things)
@@ -432,7 +442,7 @@ def main():
         art["buildings"] = [b for b in art["buildings"] if not b.get("def", "").startswith("FT_")]
         for k in [k for k in art["prep"] if k.startswith("FT_")]:
             del art["prep"][k]
-        for name in sorted(k for k in KIT if k in pieces):
+        for name in sorted(k for k in KIT if k in pieces and not KIT[k].get("external")):
             e, entry = KIT[name], pieces[name]
             names = [c for c, _ in chunks_of(entry, e["mat"])] + [f"{name}_{p}" for p in e.get("parts", [])] + [f"{name}__Frame"]
             prep = {"kind": "building", "keepOrigin": True, "sharedSlots": "FT_Textures", "parts": names}
@@ -449,7 +459,7 @@ def main():
         os.makedirs(os.path.dirname(art_path), exist_ok=True)
         with open(art_path, "w") as f:
             f.write(json.dumps(art, indent=1))
-    print(f"{len(defs)} defs, {len(floors)} floors, {written} of 18 blueprints ({n} parts), kit facts for {len(pieces)} "
+    print(f"{len(defs)} defs, {len(floors)} floors, {written} of {len(paths)} blueprints ({n} parts), kit facts for {len(pieces)} "
           f"pieces, {len(cue_defs)} of {len(all_cues())} FT cues")
 
 

@@ -34,3 +34,19 @@ Part of the preset buildings (`docs/design/preset-buildings.md`).
   i, so the two sleepers never claim the same cell), but the snapshot puts both over the bunk's middle and gives
   `bunkTier` (the slot). Unreal lifts each sleeper to `visual.sleepHeights[bunkTier]` (m; `make_preset.py` reads the
   model's `Sleep0`/`Sleep1` sockets, else 0.45 and 1.55).
+
+## Poses: how a rack holds a thing (sneed 2026-12-26, armoury)
+
+A slot (`visual.storeSlots.N.pose`, from kit `storage.pose`) can say how things are held. The game turns the thing by its own box, so a new
+weapon needs no numbers. Rule: `colony::storePlace` (`StorePose.h`, `StorePoseTests.cpp`); drawn by `UBuildingSubsystem`.
+
+| Pose | Longest side | Thinnest side | For |
+|---|---|---|---|
+| `stand` | up (a gun's muzzle up) | along the rack | rifles in a row |
+| `hang` | up | towards the wall | blades and shields on a wall |
+| `show` | along the rack | front to back (sights stay on top) | heavy guns in cradles |
+| `lie` | along the rack | up | pistols in a case |
+
+Without a pose a slot works as before. New groups in `StorageRules`: Guns, Melee, Ammo (shells and grenades for now; add new ammo items
+there), Subcores. A vat with another shape says where its body floats in `visual.vatBodyAt`
+and how much bigger each weight of body is drawn in `visual.vatBodyScale`.

@@ -20,6 +20,7 @@ struct InsidePiece {
     float y = 0.0f;
     float z = 0.0f;    // metres over the building's own floor
     float yaw = 0.0f;  // degrees, as buildings turn: 90 is east
+    float scale = 1.0f;  // a big vat grows a big body
 };
 
 // The four stages a body is drawn in, 1 to 4, for the share of its growing that is done.

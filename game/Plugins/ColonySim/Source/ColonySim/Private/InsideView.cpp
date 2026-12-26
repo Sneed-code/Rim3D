@@ -14,7 +14,8 @@
 namespace colony {
 namespace {
 
-// Where the liquid's floor is in the vat's model (metres, facing north).
+// Where the liquid's floor is in the vat's model (metres, facing north); another vat says its own
+// in visual.vatBodyAt, and how much bigger each weight of body is drawn in visual.vatBodyScale.
 constexpr float kVatBodyY = 0.285f;
 constexpr float kVatBodyZ = 0.45f;
 
@@ -130,10 +131,13 @@ std::vector<InsidePiece> insidePieces(const Sim& sim) {
             const std::string prefix = "MechBody";
             if (f.needed > 0.0 && f.mode.compare(0, prefix.size(), prefix) == 0) {
                 InsideSpot spot;
-                spot.y = kVatBodyY;
-                spot.z = kVatBodyZ;
-                out.push_back(insidePlace(building, at, rotation,
-                                          "VatBody_" + f.mode.substr(prefix.size()) + "_" + std::to_string(vatStage(f.progress / f.needed)), spot));
+                const Def& vat = sim.defs().get(reg.get<Thing>(building).def);
+                spot.x = static_cast<float>(vat.number("visual.vatBodyAt.0", 0.0));
+                spot.y = static_cast<float>(vat.number("visual.vatBodyAt.1", kVatBodyY));
+                spot.z = static_cast<float>(vat.number("visual.vatBodyAt.2", kVatBodyZ));
+                const std::string weight = f.mode.substr(prefix.size());
+                out.push_back(insidePlace(building, at, rotation, "VatBody_" + weight + "_" + std::to_string(vatStage(f.progress / f.needed)), spot));
+                out.back().scale = static_cast<float>(vat.number(("visual.vatBodyScale." + weight).c_str(), 1.0));
             }
             continue;
         }

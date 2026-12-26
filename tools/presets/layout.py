@@ -27,18 +27,18 @@ ROT = {"S": 0, "E": 90, "N": 180, "W": -90}
 DIRS = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}
 OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
 CHAR = {v["char"]: k for k, v in KIT.items() if "char" in v}
-BLOCKY = set("#wlgFhQitjpH")         # block-type walls: corners, tees and ends become piers
+BLOCKY = set("#wlgFhQitjpHM")        # block-type walls: corners, tees and ends become piers
 WALLS = BLOCKY | set("mrcZAz")       # everything that holds a roof
-DOORS = set("DdSXCBRVGYEK")
-FENCES = set("fkx")
+DOORS = set("DdSXCBRVGYEKOW")
+FENCES = set("fkxI")
 LINKS = WALLS | DOORS | FENCES
 HOLDERS = WALLS | (DOORS - set("GKE"))
 TERRAIN = {".": "FT_F_Concrete", "T": "FT_F_Tile", "e": "FT_F_Epoxy", "o": "FT_F_Timber", "n": "FT_F_Barn",
            "y": "FT_F_Straw", "P": "FT_F_Stage", "v": "FT_F_Deck", ",": "FT_F_Dock", "_": "FT_F_Yard",
            "b": "FT_F_BeaconPad"}
-UPPER = {"u": "FT_U_Floor", "U": "FT_U_Gallery"}
-OPEN_AIR = set(" _b^/,vU")           # a wall's outside faces these
-GROUND = set(" _b^/") | set("fkGKzVZ")   # on the natural ground; everything else stands on the 0.5 m plinth
+UPPER = {"u": "FT_U_Floor", "U": "FT_U_Gallery", "q": "FT_U_Catwalk", "J": "FT_U_CatwalkEnd"}
+OPEN_AIR = set(" _b^/,vUI")           # a wall's outside faces these
+GROUND = set(" _b^/") | set("fkGKzVZI")   # on the natural ground; everything else stands on the 0.5 m plinth
 PLINTH_M, STAGE_M = 0.5, 0.75
 
 
@@ -93,6 +93,8 @@ def wall_piece(g, i, j, ch):
         face = "E" if open_side["E"] and not open_side["W"] else "W"
     else:
         face = next((d for d in "SWNE" if open_side[d]), "S")
+    if ch == "M" and not straight:
+        return "FT_W_BunkerPier", face, False
     if ch in BLOCKY and not straight:
         outside = any(at(g, i + dx, j + dy) in OPEN_AIR for dx in (-1, 0, 1) for dy in (-1, 0, 1))
         return ("FT_W_Pier" if outside else "FT_W_PierInner"), face, ch != "#" and ch not in "ihtp"
@@ -200,7 +202,7 @@ def build(p):
                 stairwells.add((c[0], c[1], lv + 1))
     occupied_upper = {(e["i"], e["j"], e["level"]) for e in inst if e["kind"] == "upper"}
     walls_at = {(e["i"], e["j"], e["level"]) for e in inst if e["kind"] in ("wall", "door", "fence")}
-    for key, rects in (("roof", "FT_U_Ceiling"), ("meshRoof", "FT_U_MeshRoof")):
+    for key, rects in (("roof", "FT_U_Ceiling"), ("meshRoof", "FT_U_MeshRoof"), ("slab", "FT_U_Slab")):
         for (i0, j0, i1, j1, lv) in p.get(key, []):
             for i in range(i0, i1 + 1):
                 for j in range(j0, j1 + 1):
@@ -291,11 +293,12 @@ def build(p):
                 seen.add(n)
                 q.append(n)
         rooms_out[name] = {"level": lv, "cells": len(seen), "cell": [ri, rj], "_cells": sorted(seen)}
-        roofed = any((x, y, lv + 1) in {(e["i"], e["j"], e["level"]) for e in inst if e["kind"] == "upper"}
-                     for (x, y) in seen)
+        overhead = {(e["i"], e["j"]) for e in inst if e["kind"] == "upper" and e["level"] == lv + 1}
+        roofed = any(c in overhead for c in seen)
         if not roofed or name.lower() in ("deck", "veranda", "waiting veranda", "balcony", "exercise yard"):
             continue
-        free = sorted(c for c in seen if (c[0], c[1], lv) not in taken)
+        # Hanging lights need a ceiling right above: a hall two storeys high gets wall lights from its plan instead.
+        free = sorted(c for c in seen if (c[0], c[1], lv) not in taken and c in overhead)
         placed = []
         for c in free:
             if all(abs(c[0] - o[0]) + abs(c[1] - o[1]) >= 5 for o in placed) and \
@@ -322,6 +325,7 @@ def build(p):
     # Ramps' and steps' plinth side is reachable; every room must be reachable from outside (ground or steps).
     reach_check(p, levels, inst, W, D, rooms_out)
     pieces = sorted({e["piece"] for e in inst})
+    slab = {"slab": [list(r) for r in p["slab"]]} if p.get("slab") else {}
     return {"id": pid, "name": p["name"], "size": p["sizeText"], "why": p["why"], "cellsX": W, "cellsY": D,
             "frame": "cell (i, j): i west->east, j south(front)->north; Blender x = i + 0.5 - W/2, y = j + 0.5 - D/2, "
                      "z = 3 * level; front of a piece = its local -Y",
@@ -331,7 +335,7 @@ def build(p):
             "fittings": [{"piece": f[0], "i": f[1], "j": f[2], "face": f[3]} for f in p.get("fittings", [])],
             "zones": p.get("zones", []), "pieces": pieces, "count": len(inst), "instances": inst, "notes": notes,
             "rows": {str(lv): ["".join(at(g, i, j) for i in range(W)) for j in range(D - 1, -1, -1)]
-                     for lv, g in levels.items()}}
+                     for lv, g in levels.items()}, **slab}
 
 
 def reach_check(p, levels, inst, W, D, rooms):
@@ -340,7 +344,7 @@ def reach_check(p, levels, inst, W, D, rooms):
     for e in inst:
         if e["kind"] in ("wall", "fence") or (e["kind"] == "prop" and not e.get("auto")):
             cells, _, _ = footprint(e["piece"], e["i"], e["j"], e["face"])
-            standable = KIT[e["piece"]].get("ceiling") or e["piece"] in ("FT_P_Plant",)
+            standable = KIT[e["piece"]].get("ceiling") or KIT[e["piece"]].get("walk") or e["piece"] in ("FT_P_Plant",)
             if not standable:
                 for c in cells:
                     blocked.add((c[0], c[1], e["level"]))

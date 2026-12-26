@@ -461,3 +461,218 @@ P("FT_P_GrandDesk", Q, "prop", (3, 1), "Table1x2", "timber", "leader's desk",
   "Big carved hardwood desk with green leather top, lamp, globe.")
 P("FT_P_Flagpole", Q, "prop", (1, 1), None, "steel", "flagpole",
   "8 m flagpole; flag cloth <Piece>_Flag (the game waves it, colony colours).", parts=["Flag"])
+
+# ================================================================ sneed 2026-12-26: three more buildings (19, 20, 21)
+# New rules since the first 18 (they win for these pieces): no yellow, no hazard stripes, no safety orange anywhere; no
+# pre-fractured chunks (the game breaks a model along its real separate parts). A slot's "pose" (kit storage "pose")
+# says how a stored thing is held: stand (long side up, thin side along the rack), hang (long side up, flat on the
+# wall), show (long side along the slot, on edge), lie (flat).
+A = "FT_Armoury"
+P("FT_W_Bunker", A, "wall", (1, 1), "Wall", "concrete", "bunker wall",
+  "Cast concrete bunker wall, 3.0 m high plus the foot band to z -0.5: outside face board-marked (real 100 mm board lines, "
+  "tie-rod holes with rust under them, pour lines, a drip groove under the top); inside face smoother, painted dull green to 1.2 m, a "
+  "steel cable tray along z 2.5. May be 0.35 m thick (y -0.175..0.175).", char="M")
+P("FT_W_BunkerPier", A, "wall", (1, 1), "Wall", "concrete", "bunker pier",
+  "Corner, tee and end of the bunker wall: a 0.6 x 0.6 m cast pier, chamfered corners, good from all four sides.", auto=True)
+P("FT_W_Blast", A, "fence", (1, 1), "Barricade", "concrete", "blast wall",
+  "Free-standing blast wall segment 1 m wide, 1.9 m high, 0.35 m thick on a spread foot, standing on the ground (z 0) in "
+  "front of the door: precast concrete, lifting eyes, chipped edges, shrapnel pocks filled with mortar, a steel cap channel.",
+  char="I")
+P("FT_D_Blast", A, "door", (1, 1), "Door", "steel", "blast door",
+  "1 m half of a double blast door in the bunker wall (neighbours make the pair): 60 mm deep green plate leaf with welded "
+  "ribs, two heavy lever dogs, big strap hinges, a rubber seal, deep concrete reveal and steel lintel; a caged lamp over it.",
+  char="O", parts=["Leaf"], motion="slide")
+P("FT_D_Vault", A, "door", (1, 1), "Door", "steel", "vault door",
+  "Round-cornered vault door filling a 1 m cell of bunker wall: machined steel leaf 0.9 x 2.1 m, 150 mm thick with a "
+  "stepped edge, a five-spoke hand wheel, locking bolts round the rim, one massive crane hinge, worn bright where hands go.",
+  char="W", parts=["Leaf"], motion="hinge")
+P("FT_K_Berm", A, "prop", (2, 3), None, "concrete", "earth bank",
+  "Earth bank against the bunker wall, 2 m of its length: from z 2.9 m at its back (+Y, against the wall) down to the "
+  "ground at the front (-Y), an uneven natural slope, never a flat wedge: real clumps of grass as geometry, bare red-earth slips, half-"
+  "buried stones, roots, a rain gully, a mesh of old erosion netting showing in places. The two sides must join themselves "
+  "(same height line at x -1 and x +1). Closed underneath and at the back.", solid=True)
+P("FT_K_BermCorner", A, "prop", (3, 3), None, "concrete", "earth bank corner",
+  "Rounded outer corner of the same bank: high at the inner corner (+X, +Y), falling to the ground towards -X and -Y; its "
+  "+X and +Y edges carry the bank's own height line so it meets FT_K_Berm.", solid=True)
+P("FT_K_Wing", A, "prop", (3, 1), None, "concrete", "wing wall",
+  "Retaining wall that ends the bank beside the bunker front: board-marked concrete 3 m long, 0.35 m thick, its top stepping down from "
+  "3.0 m at +X to 0.7 m at -X, a coping, weep holes with stains and moss under them. Good from both faces.", solid=True)
+P("FT_K_WingR", A, "prop", (3, 1), None, "concrete", "wing wall",
+  "FT_K_Wing mirrored: 3.0 m at -X down to 0.7 m at +X, with different stains.", solid=True)
+P("FT_U_Slab", A, "upper", (1, 1), "UpperFloor", "concrete", "bunker roof slab",
+  "Bunker roof cell: concrete slab from z -0.25 to 0 (underside board-marked with a steel beam flange along Y), 0.12 m of turf on "
+  "top with real grass clumps, gravel at the edges of the clumps, a few weeds. Neighbours must join without a visible square grid.",
+  auto=True)
+P("FT_P_LongRack", A, "prop", (3, 1), "Shelf", "steel", "rifle rack",
+  "Wall rack 3 m long, 2.1 m high, EMPTY, that hangs rifles upright in one tight row: a slotted foot rail lined with worn rubber, a top bar "
+  "with eighteen padded hooks and a locking bar on hinges (<Piece>_Bar), a back of folded sheet with punched holes, a bare shelf over it. 18 slots "
+  "0.16 m apart, each 0.15 x 0.5 x 1.35 m.", parts=["Bar"],
+  storage={"slots": 18, "stores": ["Guns"], "pose": "stand"})
+P("FT_P_RowRack", A, "prop", (3, 1), "Shelf", "steel", "double rifle rack",
+  "Free-standing rack 3 m long, 1.0 m deep, 2.0 m high, EMPTY, for rows with narrow aisles: two rows of rifles hang upright back to back on a shared "
+  "perforated steel spine; rubber-lined foot rails, padded hooks, a locking bar each side (<Piece>_BarF, <Piece>_BarB), a row number plate at each "
+  "end, feet bolted to the floor. 36 slots, 18 a side, 0.16 m apart, each 0.15 x 0.42 x 1.35 m; first the front row (y -0.24), then the back row.",
+  parts=["BarF", "BarB"], storage={"slots": 36, "stores": ["Guns"], "pose": "stand"})
+P("FT_P_HeavyRack", A, "prop", (3, 1), "Shelf", "steel", "heavy weapon rack",
+  "Three-tier rack, EMPTY, for heavy guns and launchers, 3 m long, 2.3 m high: 60 mm box-section uprights, padded V-shaped cradles in "
+  "pairs, rubber end stops, webbing straps with buckles. 9 slots (3 a tier, 0.95 x 0.6 x 0.6 m) where one weapon lies along "
+  "the rack.", storage={"slots": 9, "stores": ["Guns", "Weapons"], "pose": "show"})
+P("FT_P_MeleeWall", A, "prop", (2, 1), "Shelf", "timber", "blade and shield wall",
+  "Wall board 1.9 m wide from z 0.4 to 2.6, EMPTY: dark hardwood boards on a steel frame, forged pegs and leather loops in tight rows, a narrow drip "
+  "tray. 12 slots: six tall ones side by side for swords, axes and spears (0.16 x 0.25 x 1.95 m), then six for shields and short "
+  "weapons (0.42 x 0.25 x 0.68 m, two wide, three high).", wall=True,
+  storage={"slots": 12, "stores": ["Melee"], "pose": "hang"})
+P("FT_P_GunCase", A, "prop", (2, 1), "Shelf", "glass", "pistol case",
+  "Low display and issue case 1.9 x 0.75 x 1.0 m: EMPTY, green steel base with two locked drawers, a tilted, felt-lined tray under a hinged "
+  "frame of real 8 mm glass (<Piece>_Glass), brass corner fittings, scratches where guns are handed over. 12 slots on the felt "
+  "(0.3 x 0.3 x 0.12 m, two rows of six).", parts=["Glass"],
+  storage={"slots": 12, "stores": ["Guns"], "pose": "lie"})
+P("FT_P_ShellRack", A, "prop", (3, 1), "Shelf", "steel", "crate rack",
+  "Very heavy steel racking 3 m long, 2.3 m high, EMPTY, for closed crates: three tiers of thick timber decks on box beams, side guards, load "
+  "plates without words, earthing strap to the wall. 9 slots (3 a tier, 0.9 x 0.7 x 0.6 m).",
+  storage={"slots": 9, "stores": ["Ammo", "Resources"]})
+P("FT_P_GunBench", A, "prop", (3, 1), "Table2x4", "timber", "cleaning bench",
+  "Armourer's cleaning bench 2.8 x 0.8 m: thick oiled hardwood top full of dents on a green steel frame with drawers, a leather "
+  "mat, padded cradle vice, rods, brushes, rags, oil cans, small parts trays, a jointed lamp with a visible diffuser.")
+P("FT_P_RollerTable", A, "prop", (3, 1), None, "steel", "roller conveyor",
+  "Gravity roller conveyor 3 m long at 0.75 m: galvanised side rails, 20 separate rollers with bearings, cross-braced legs, an end stop, one "
+  "wooden crate and scuffs. Two in a row must join end to end.")
+P("FT_P_LightningMast", A, "prop", (1, 1), None, "steel", "lightning mast",
+  "6 m lightning rod: slim tapered galvanised mast on a concrete pad with guy brackets, a copper down strap green with age, "
+  "insulators.")
+P("FT_P_VentStack", A, "prop", (1, 1), None, "concrete", "bunker vent",
+  "Bunker ventilation stack 1.5 m high: a tapered concrete base with a louvred steel head under a mushroom cap, mesh, rust runs.")
+
+G = "FT_Grow"
+P("FT_G_Vat", G, "prop", (4, 4), "GrowthVat", "steel", "great growth vat",
+  "THE hero piece. A great upright vat, 3.9 m wide and 5.4 m tall, big enough for the largest machine (4 m): a heavy round base with valves, drain, "
+  "pump, hoses and a hatch; a glass cylinder 3.5 m wide from z 0.6 to 4.7, 60 mm thick, in curved panes between six slim steel ribs and very slightly uneven "
+  "(<Piece>_Glass), cast collar rings with bolts, one at z 3.0 where a catwalk passes in front; amber-green liquid with soft bubbles and fine "
+  "floating threads (<Piece>_Fluid, its own closed shape 2 cm inside the glass, z 0.65 to 4.65); six thin folded assembler arms on a ring under the lid "
+  "(<Piece>_Arms), folded back out of the middle; a steel cap with lifting lugs, cable gland, motors and pipe stubs at the back. BUILT EMPTY: only liquid, no body, "
+  "no skeleton, no robot inside; the middle 2.0 x 2.0 m of the liquid stays free.",
+  parts=["Glass", "Fluid", "Arms"], loop="FT_Pump_Loop",
+  visual={"vatBodyAt": [0, 0, 0.65], "vatBodyScale": {"Light": 1.5, "Medium": 2.2, "Heavy": 3.2}})
+P("FT_G_NutrientTanks", G, "prop", (3, 1), None, "steel", "nutrient tanks",
+  "Three upright stainless tanks 2.6 m tall on one skid, not alike (one dented, one lagged in quilted cladding, one with a sight glass showing amber "
+  "liquid), manifold with hand valves, gauges, drips, sample taps, drain pan.")
+P("FT_G_PipeWall", G, "prop", (2, 1), None, "steel", "pipe wall",
+  "2 m of wall pipework from z 0.2 to 2.8: five pipes of different size and lagging on strut brackets, valves, a manifold, cable tray, "
+  "gauge, drip marks. The through pipes leave at the same heights on both sides so two in a row join.", wall=True)
+P("FT_G_CoreRack", G, "prop", (1, 1), "Shelf", "glass", "mech core cabinet",
+  "Shock-mounted cabinet 1.8 m tall for finished mech cores: four padded pull-out trays with round nests behind a glass door (<Piece>_Glass), wire "
+  "isolators, status lamps that look real when off. 4 slots (0.5 x 0.5 x 0.3 m).", parts=["Glass"],
+  storage={"slots": 4, "stores": ["Subcores"]})
+P("FT_G_CoreEncoder", G, "prop", (3, 2), "SubcoreEncoder", "electronics", "core encoder",
+  "Bench where a mech's core is written: a cradle under two fine probe arms and a ring magnifier inside a half-open glass hood (<Piece>_Glass), "
+  "an electronics cabinet with real vents and cable looms, a scuffed screen, a stool. The front metre is the work space.", parts=["Glass"])
+P("FT_G_Gestator", G, "prop", (3, 2), "MechGestator", "steel", "gestator",
+  "Ring-shaped gestator 2.8 m wide, 2.5 m tall: a standing cast ring of segments round an open cradle, six small tool arms on the ring "
+  "(<Piece>_Arms), fluid lines, thick cables, a grated drip floor, a control post at the front.", parts=["Arms"])
+P("FT_G_ChargeDock", G, "prop", (2, 1), "MechRecharger", "steel", "mech charging dock",
+  "Standing dock for one mech: floor plate with foot guides, a back frame 2.2 m tall with two sprung contact shoes, a coiled thick cable, "
+  "transformer box, cooling fins, scorch marks at the contacts.")
+P("FT_G_BodyHoist", G, "prop", (3, 2), None, "steel", "body hoist",
+  "Floor-standing gantry 2.8 m wide, 4.8 m tall for lifting grown bodies out of the vats: two braced A-legs on locking castors, an I-beam with "
+  "trolley and chain hoist, an empty steel sling cage (<Piece>_Cage, hangs, sways), wet stains under it.",
+  parts=["Cage"])
+P("FT_G_RepairBay", G, "prop", (4, 4), None, "steel", "mech repair bay",
+  "Bay where a damaged machine up to 3.2 m wide stands to be mended; EMPTY. The front (-Y) is open and the middle 3.2 x 3.6 m is free floor: a 4 cm steel floor plate with worn "
+  "foot guides and a drain grate. Along both sides and the back low service rails and slim posts to 4.4 m carry two jointed welding and lifting arms folded against the posts "
+  "(<Piece>_Arms), a chain hoist on a jib, work lamps that look real switched off, hose reels, cable drums, a rack of spare armour plates, "
+  "weld scorch, oil, scratches where feet turn.", parts=["Arms"], walk=True)
+P("FT_U_Catwalk", G, "upper", (1, 1), "UpperFloor", "steel", "catwalk",
+  "Catwalk cell running along X: open steel grating (real bars) at z 0 on two channel beams, kick plates, a 1.05 m handrail with knee rail along both "
+  "long sides (y -0.47 and 0.47), a post at the middle; hanger clamps under it. Cells join along X.", char="q")
+P("FT_U_CatwalkEnd", G, "upper", (1, 1), "UpperFloor", "steel", "catwalk end",
+  "As FT_U_Catwalk with the rail closed round its +X end.", char="J")
+
+O = "FT_Boats"
+P("FT_K_SlipApron", O, "prop", (4, 2), None, "concrete", "slip apron",
+  "Sloped slab between the slipway and the boat hall: z 0 at the front (-Y) up to z 0.5 at the back, 4 m wide, with two greased "
+  "steel rails 1.6 m apart let into the concrete, a cable sheave in the middle, oil, scrapes, weed at the low edge.", walk=True)
+P("FT_B_Cradle", O, "prop", (4, 6), None, "steel", "boat on a cradle",
+  "A 5.6 m aluminium work boat hauled out for repair on a rail cradle with four flanged wheels: riveted, welded plate hull with dents, a line of "
+  "scum, half a new unpainted bottom plate in clamps, small wheelhouse with real glass (<Piece>_Glass), net drum, rails, propeller off "
+  "and lying on a trestle, wooden chocks. Bow towards the front (-Y).", parts=["Glass"])
+P("FT_B_NetRack", O, "prop", (3, 1), "Shelf", "timber", "net rack",
+  "Beam on two posts, 2.5 m high, with hanging nets: three different real nets as geometry sagging in natural folds (tarred brown, faded green, white cord), cork "
+  "and glass floats, lead line, coils of rope on pegs, a crate of net under it.", storage={"slots": 2, "stores": ["Items"]})
+P("FT_B_BoatBench", O, "prop", (3, 1), "MachiningTable", "timber", "boatwright's bench",
+  "Boatwright's bench 2.8 m: thick scarred top, leg vice, planes, clamps in a row, tins of paint and tar with runs, wood shavings, a half-shaped oar, "
+  "small shelf above with jars.")
+P("FT_B_Outboard", O, "prop", (1, 1), None, "steel", "outboard motor on a stand",
+  "Outboard motor clamped on a timber stand, cowl off and leaning on the foot, the engine block, coils and hoses showing, oil tray, a rag.")
+P("FT_B_RopeWall", O, "prop", (2, 1), None, "timber", "rope and oar wall",
+  "Wall board from z 0.3 to 2.6: four different worn oars, coils of rope of three sizes, a faded lifebuoy, block and tackle, boat "
+  "hooks, two life vests on pegs.", wall=True)
+P("FT_B_GutTable", O, "prop", (3, 1), "ButcherTable", "steel", "gutting table",
+  "Fish gutting table 2.8 m: stainless top with raised rim sloping to a drain, a hardwood cutting strip, hose tap on a spring, hanging scale, knives on a "
+  "magnet, scrap chute with bucket, a few scales and wet marks. No fish on it.")
+P("FT_B_IceMachine", O, "prop", (1, 1), "Cooler", "steel", "ice machine",
+  "Ice maker 1.9 m tall over an open-fronted bin full of real chipped ice (geometry), a scoop, frost, a drain hose, dented stainless doors.",
+  loop="FT_Fridge_Loop")
+P("FT_B_FishBins", O, "prop", (2, 1), "Shelf", "steel", "fish crates",
+  "Six open stacking fish boxes in a tubular frame, two rows of three, bed of chipped ice in each, drain gutter, scratched dull blue-grey plastic. 6 slots "
+  "(0.55 x 0.4 x 0.3 m).", storage={"slots": 6, "stores": ["Food"]})
+P("FT_B_Smoker", O, "prop", (2, 1), "FueledStove", "steel", "smokehouse oven",
+  "Black steel fish smoker 2.0 m tall: twin doors with small windows, fire box below with a visible bed of chips and ash, damper, thermometer, "
+  "flue leaving through the back at z 2.2, tar and soot round every seam, a stack of split wood beside it.")
+P("FT_B_DryingRack", O, "prop", (2, 1), "Shelf", "timber", "drying rack",
+  "Pole rack 2.0 m tall with three tiers of thin rods and steel hooks, a mesh fly screen frame at the back, a drip tray. 6 slots under the rods "
+  "(0.55 x 0.6 x 0.55 m).", storage={"slots": 6, "stores": ["Food"]})
+P("FT_B_CrabPots", O, "prop", (2, 1), None, "steel", "crab pots",
+  "Stack of five crab pots, no two alike: bent rod frames, real net or wire mesh, weed and barnacles dried on, buoys, coiled line.")
+P("FT_B_MooringPost", O, "prop", (1, 1), None, "timber", "mooring post",
+  "Thick hardwood pile 1.2 m above the deck with an iron cap, rope wear grooves, three turns of heavy rope, a cleat, a hanging tyre fender on its front.")
+# Made elsewhere in the game (the boats branch, docs/design/boats.md there): only placed, never written or modelled here.
+P("Slipway", "external", "prop", (4, 7), "Slipway", "timber", "slipway", "The boats job's slipway.", external=True)
+P("Jetty", "external", "prop", (1, 1), "Jetty", "timber", "jetty", "The boats job's jetty cell.", external=True, walk=True)
+
+# What the player reads about the new pieces (the first 18 buildings' pieces use the first sentence of their desc).
+TELL = {
+    "FT_W_Bunker": "Cast concrete, a third of a metre thick. Built to be shot at.",
+    "FT_W_BunkerPier": "A cast corner that ties two bunker walls together.",
+    "FT_W_Blast": "A slab in front of a door, so nobody shoots straight through it.",
+    "FT_D_Blast": "Half of a heavy double door. It slides, slowly, and then it stays shut.",
+    "FT_D_Vault": "Fifteen centimetres of steel and a hand wheel, for things that should not burn.",
+    "FT_K_Berm": "Earth heaped against a wall. Nothing stops a shell more cheaply.",
+    "FT_K_BermCorner": "Earth heaped round a corner.",
+    "FT_K_Wing": "Holds the earth back from the front of the bunker.",
+    "FT_K_WingR": "Holds the earth back from the front of the bunker.",
+    "FT_U_Slab": "A concrete roof with grass on it. From the air it is a small hill.",
+    "FT_P_LongRack": "Eighteen rifles in a row, muzzles up. An empty hook means someone is out.",
+    "FT_P_RowRack": "Two rows of rifles back to back, thirty-six in all, with just enough aisle to walk past.",
+    "FT_P_HeavyRack": "Padded cradles for the guns that take two hands and a bad back.",
+    "FT_P_MeleeWall": "Pegs and loops for blades, axes, spears and shields.",
+    "FT_P_GunCase": "Pistols on felt under glass, handed out over the top.",
+    "FT_P_ShellRack": "Heavy decking for closed ammunition crates.",
+    "FT_P_GunBench": "Rods, rags and oil. A clean gun is a quiet kind of luck.",
+    "FT_P_RollerTable": "Crates go in one end and roll to the other.",
+    "FT_P_LightningMast": "Takes the lightning so the crates don't.",
+    "FT_P_VentStack": "Lets the bunker breathe.",
+    "FT_G_Vat": "A glass vat big enough for the largest machine. The body grows from the spine out.",
+    "FT_G_NutrientTanks": "What the vats drink.",
+    "FT_G_PipeWall": "Feed, return, coolant, drain, and one nobody has traced.",
+    "FT_G_CoreRack": "Padded trays that keep mech cores from being shaken.",
+    "FT_G_CoreEncoder": "Where a mech's core is written.",
+    "FT_G_Gestator": "A ring of tool arms that finishes what the vat began.",
+    "FT_G_ChargeDock": "A mech backs in, and the contacts close.",
+    "FT_G_BodyHoist": "Lifts a finished body out of the liquid and lets it drip.",
+    "FT_G_RepairBay": "Room, arms and light for mending a machine. A binder still does the mending.",
+    "FT_U_Catwalk": "Steel grating with rails, high enough to look down into the vats.",
+    "FT_U_CatwalkEnd": "Where the catwalk stops.",
+    "FT_K_SlipApron": "A slope with rails in it, from the slipway into the hall.",
+    "FT_B_Cradle": "A work boat hauled out on rails, half its bottom new.",
+    "FT_B_NetRack": "Nets hung up to dry and to be mended.",
+    "FT_B_BoatBench": "A long bench for planks, oars and patience.",
+    "FT_B_Outboard": "An outboard motor with its cover off, waiting for a part.",
+    "FT_B_RopeWall": "Oars, rope and a lifebuoy that has seen use.",
+    "FT_B_GutTable": "A steel table with a drain. The catch is cleaned here.",
+    "FT_B_IceMachine": "Makes ice all day and complains about it.",
+    "FT_B_FishBins": "Boxes of ice for the day's catch.",
+    "FT_B_Smoker": "Slow heat and wood smoke. Fish goes in, something that keeps comes out.",
+    "FT_B_DryingRack": "Rods and hooks where fish hangs to dry.",
+    "FT_B_CrabPots": "A stack of crab pots, none of them the same.",
+    "FT_B_MooringPost": "A post deep enough to hold a boat in a storm.",
+}

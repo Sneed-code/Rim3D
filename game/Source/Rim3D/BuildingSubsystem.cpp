@@ -27,12 +27,14 @@
 #include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/StorePose.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
 
 #include "WetnessShared.h"
 
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1913,6 +1915,22 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 						StoreDef->number((SlotPath + ".at.2").c_str(), 0.0) * 100.0);
 					const FVector Box(StoreDef->number((SlotPath + ".size.0").c_str(), 0.4) * 100.0, StoreDef->number((SlotPath + ".size.1").c_str(), 0.4) * 100.0,
 						StoreDef->number((SlotPath + ".size.2").c_str(), 0.4) * 100.0);
+					// A slot with a pose (racks) turns the thing by its own box: rifles stand, blades hang.
+					const colony::StorePose Pose = colony::storePoseOf(StoreDef->text((SlotPath + ".pose").c_str()));
+					if (Pose != colony::StorePose::None)
+					{
+						const FBox MeshBox = Mesh->GetBoundingBox();
+						const colony::StorePlace Held = colony::storePlace(Pose,
+							{static_cast<float>(MeshBox.Min.X), static_cast<float>(MeshBox.Min.Y), static_cast<float>(MeshBox.Min.Z)},
+							{static_cast<float>(MeshBox.Max.X), static_cast<float>(MeshBox.Max.Y), static_cast<float>(MeshBox.Max.Z)},
+							{static_cast<float>(Box.X), static_cast<float>(Box.Y), static_cast<float>(Box.Z)});
+						const auto AxisOf = [](const std::array<float, 3>& A) { return FVector(A[0], A[1], A[2]); };
+						const FMatrix Turn(AxisOf(Held.axes[0]), AxisOf(Held.axes[1]), AxisOf(Held.axes[2]), FVector::ZeroVector);
+						const FTransform InStore(Turn.ToQuat(), At + AxisOf(Held.at), FVector(Held.scale));
+						const FTransform StoreTurn(FRotator(0.0, BldYawOf(Store->rotation), 0.0), FVector(Store->x * 100.0f, Store->y * 100.0f, Store->z * 100.0f));
+						Add(ItemLook, BldFixed, Mesh, false, true, false, InStore * StoreTurn);
+						continue;
+					}
 					const FVector MeshSize = Mesh->GetBoundingBox().GetSize();
 					float Fit = 1.0f;
 					for (int32 Axis = 0; Axis < 3; ++Axis)
