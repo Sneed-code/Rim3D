@@ -173,6 +173,24 @@ namespace LiveGasPlan
 		inline float RushAt(float T) { return T < 0.35f ? 1.0f : std::exp(-(T - 0.35f) / 0.30f); }
 	}
 
+	/** Ink (docs/design/abilities.md "Starless maw"): one box round it from first to last, and it stands there as long as it is told to. */
+	namespace Ink
+	{
+		/** Seconds it goes on being seen once the mouth has shut. */
+		inline constexpr float Shuts = 1.6f;
+
+		inline float CellOf(float Reach) { return 2.55f * Reach / static_cast<float>(Cells); }
+		inline float StepAt(float T) { return T < 1.1f ? 1.0f / 90.0f : 1.0f / 40.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
+		/** The finest folds, metres. */
+		inline float GrainOf(float Reach) { return 0.017f * Reach; }
+		/**
+		 * How wide it is by then: most of it in half a second. Black spreads from cell to cell, a cell a step and only square on; its rim
+		 * must stay slower than that across the corners, or it comes out as a pyramid.
+		 */
+		inline float WideAt(float T, float Reach) { return Reach * (1.0f - 0.88f * std::exp(-T / 0.42f)); }
+	}
+
 	/** A burning piece in flight, metres seen from the burst's place: thrown like a stone, dragged by the air. */
 	struct FPiece
 	{

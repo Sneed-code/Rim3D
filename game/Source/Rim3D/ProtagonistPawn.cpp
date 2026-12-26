@@ -1045,6 +1045,14 @@ void AProtagonistPawn::SetSimPosition(const FVector2D& SimPosition)
 	Velocity = FVector2D::ZeroVector;
 }
 
+void AProtagonistPawn::BlinkTo(const FVector2D& SimPosition, int32 InLevel)
+{
+	Position = SimPosition;
+	Level = InLevel;
+	bClimbing = false;
+	SnapCamera();
+}
+
 void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing, bool bInSimLed)
 {
 	if (bInSimLed && !bSimClimbing)

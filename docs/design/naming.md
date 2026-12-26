@@ -186,6 +186,12 @@ as RimWorld has them until sneed decides; the importer ignores this section.
 | centipede blaster, burner, gunner | | one centroid with three guns (`race.weapons`) | `Mech_Centipede` |
 | (ours) | | loftiron, loftiron ore (2026-12-23) | `Loftiron`, `Ore_Loftiron` |
 
+## Mana
+
+What spells and powers of the mind cost is called **mana**, everywhere: bars, tooltips, icon labels, data, code and docs (sneed,
+2026-12-26: "change psy to mana as a rule for the game to keep it simple"). The word "psy" is left only as the name of one of the four
+talent trees, and as the key in old save files.
+
 ## Words to stay away from in game text
 
 sneed, 2026-12-23: "dont use claude brain or generic terms". Not in names, letters or descriptions, whatever the subject:

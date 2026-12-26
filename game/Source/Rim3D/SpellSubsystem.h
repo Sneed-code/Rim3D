@@ -8,6 +8,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Spells.h"
 
 #include "SpellSubsystem.generated.h"
 
@@ -54,6 +55,13 @@ struct FSpellStats
  *   locked on to. The spot stays where it was; you can walk about.
  * - Cone of cold (7): the key is all there is to it. A breath later icy wind blasts out of both hands the way the crosshair points,
  *   with nothing on the screen before it (sneed 2026-12-25). UFrostSubsystem draws it and the ice.
+ * - Blink (6): a tap goes as far ahead as feet could have gone. Held, it shows where that is, and goes there on release.
+ * - Knell (-): a tap sends three pulses at the crosshair. Held, the world slows down and the left button marks whom each pulse is for;
+ *   it goes on release, with the third mark, or after three seconds.
+ * - Frostbolt (=): the key starts it, a splinter grows over the palm; the left button sends it straight ahead, the right one at whoever
+ *   you are locked on to. Always full grown: thrown too early, it goes the moment it is.
+ * - Starless maw ([): the key marks a spot, the left button opens it there.
+ * UArcaneFxSubsystem draws what these four look like.
  *
  * And for anybody who casts: the arm, the fire in the hand (M_SpellFire, art step spell-art), its light, the burst's
  * shock wave, the arcs round a hand that calls lightning and over the spot just before it strikes, and the sounds. The ball
@@ -81,6 +89,8 @@ public:
 	void CastForTest(int32 Slot, const FVector& At);
 	void ReleaseForTest();
 	void PutOutForTest();
+	/** For the smoke test: the next pulse of the knell is for that one. */
+	void MarkForTest(colony::Entity Whom);
 	const FSpellStats& GetStats() const { return Stats; }
 
 	/**
@@ -143,6 +153,11 @@ private:
 	void Aim(int32 Slot);
 	void ReadMouse();
 	void Send(colony::AbilityAction Action, int32 Slot, bool bAtFocus);
+	/** The keys that are held to choose and act on release: blink and knell. */
+	void ReadHeld(float DeltaTime);
+	void SlowWorld(bool bSlow);
+	/** The way somebody casts: what is aimed at, or simply that way. */
+	FVector TowardOf(const colony::SpellCastView& Spell) const;
 	void DrawGuide();
 	void DrawReadout();
 
@@ -170,6 +185,10 @@ private:
 	colony::Entity Lock = colony::kNoEntity;
 	bool bSpotOk = false;        // the lightning can come down there
 	FString SpotWhy;
+	colony::BlinkWay Blink;      // where it would go
+	float HeldFor = 0.0f;        // real seconds the key of a blink or a knell is down
+	bool bSlowed = false;        // the world is slow, by us
+	TArray<colony::Entity> Marks;
 	colony::ThrowPath Path;
 	bool bPath = false;
 	FString Note;
@@ -178,6 +197,7 @@ private:
 	bool bArtTried = false;
 	TMap<uint32, FHandLook> Hands;  // by caster
 	TMap<uint32, FCastBody> Bodies;
+	TMap<uint32, float> Blinkers;   // seconds since each of them blinked, while the body shows it
 	TMap<uint32, FBallLook> Balls;  // the hands' (caster id) and the thrown (ball id, high bit set)
 
 	UPROPERTY(Transient)

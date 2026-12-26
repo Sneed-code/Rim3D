@@ -507,6 +507,123 @@ void KCold(int3 p)
 	PUT(OutB, p, k);
 }
 
+// ---- Ink (docs/design/abilities.md "Starless maw"): KInk takes the place of KBurn. Black where soot is, crumbs of frost where dust is.
+// JetAt: the middle of it on the floor and how wide it is now; JetWay.w: 1 while the mouth stands open, 0 once it has shut. It is fed
+// only where there is ink already, so it creeps through doors and round corners and never shows up behind a wall.
+
+void KInk(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+	float wide = max(JetAt.w, 0.1);
+	float flat1 = length(float2(o.x, o.y));
+	float r = length(float3(o.x, o.y, max(o.z, 0.0)));
+	float3 out1 = o / max(r, 0.1);
+	float open = JetWay.w;
+	float swell = 0.0;
+	k.x = 0.0;
+	k.y = 0.0;
+	if (on.w > 0.5)
+	{
+		// Its rim is never a ball's: slow swells wander over it, and along the ground arms grope out and draw back.
+		float turn = Clock * 0.35;
+		float3 round1 = float3(out1.x * cos(turn) - out1.y * sin(turn), out1.x * sin(turn) + out1.y * cos(turn), out1.z);
+		float bulge = Cloud(round1 * 1.7 + float3(0.0, 0.0, Clock * 0.25), Seed + 31) - 0.5;
+		float lobe = abs(Lumps(round1 * 3.1 - float3(0.0, 0.0, Clock * 0.45), Seed + 32) * 2.0 - 1.0);
+		float vein = abs(Lumps(round1 * 5.3 + float3(Clock * 0.4, 3.0, 0.0), Seed + 33) - 0.5);
+		float arm = saturate(1.0 - vein * 6.0) * saturate(1.0 - o.z / (0.30 * wide));
+		// Tongues: where two slow folds cross, one stands out of it, bends with its length, and sinks back as they part.
+		float3 bend = round1 * 2.3 + float3(0.0, 0.7 * r / wide, 0.5 * r / wide - Clock * 0.30);
+		float tongue = saturate(1.0 - 4.2 * (abs(Lumps(bend, Seed + 38) - 0.5) + abs(Lumps(bend + float3(9.0, 4.0, 2.0), Seed + 39) - 0.5)));
+		float rim = 0.84 + 0.20 * bulge + 0.09 * lobe + 0.16 * arm + 0.42 * tongue;
+		// No tongue reaches as far as the edge of what is worked out: it would be cut off square there.
+		rim = wide * (rim < 1.0 ? rim : 1.0 + 0.14 * (1.0 - exp((1.0 - rim) / 0.14)));
+		float in1 = saturate((rim - r) / (0.12 * wide));
+		// What the cells round it hold, two each way, as far as the way to each is open: from cell to cell black spreads only square on,
+		// and one cell a step is too slow across the corners for a round rim.
+		float near = 0.0;
+		if (p.x > 0) { near += on.x * GET(GasIn, p - X).z; }
+		if (p.y > 0) { near += on.y * GET(GasIn, p - Y).z; }
+		if (p.z > 0) { near += on.z * GET(GasIn, p - Z).z; }
+		if (p.x < Size.x - 1) { near += GET(OpenIn, p + X).x * GET(GasIn, p + X).z; }
+		if (p.y < Size.y - 1) { near += GET(OpenIn, p + Y).y * GET(GasIn, p + Y).z; }
+		if (p.z < Size.z - 1) { near += GET(OpenIn, p + Z).z * GET(GasIn, p + Z).z; }
+		if (p.x > 1) { near += on.x * GET(OpenIn, p - X).x * GET(GasIn, p - X - X).z; }
+		if (p.y > 1) { near += on.y * GET(OpenIn, p - Y).y * GET(GasIn, p - Y - Y).z; }
+		if (p.z > 1) { near += on.z * GET(OpenIn, p - Z).z * GET(GasIn, p - Z - Z).z; }
+		if (p.x < Size.x - 2) { near += GET(OpenIn, p + X).x * GET(OpenIn, p + X + X).x * GET(GasIn, p + X + X).z; }
+		if (p.y < Size.y - 2) { near += GET(OpenIn, p + Y).y * GET(OpenIn, p + Y + Y).y * GET(GasIn, p + Y + Y).z; }
+		if (p.z < Size.z - 2) { near += GET(OpenIn, p + Z).z * GET(OpenIn, p + Z + Z).z * GET(GasIn, p + Z + Z).z; }
+		if (r < 0.12 * wide + 0.3 && Clock < 0.25) { near = 6.0; }
+		// Folds: thick here, thin there, and they go round with it.
+		float fold = Cloud(m * (3.2 / wide) + float3(0.0, 0.0, 0.0 - Clock * 0.5), Seed + 35);
+		float want = in1 * (0.55 + 1.5 * fold);
+		k.z = k.z + open * saturate(near * 4.0) * max(0.0, want - k.z) * (1.0 - exp(-Dt * lerp(26.0, 5.0, saturate(Clock * 2.0))));
+		// Past the rim it is gone in a hand's breadth; when the mouth shuts it is drawn in and thins from its edges.
+		float past = saturate((r - rim) / (0.10 * wide));
+		k.z = max(0.0, k.z * exp(-Dt * (5.0 * past + 1.5 * (1.0 - open))) - Dt * (0.25 * past + 0.35 * (1.0 - open)));
+		float crumbs = saturate(Lumps(m * 2.7 + float3(0.0, 0.0, Clock * 0.6), Seed + 37) * 2.4 - 1.35);
+		k.w = k.w + (0.55 * crumbs * saturate(k.z * 2.0) - k.w) * (1.0 - exp(-Dt * 2.2));
+		// It opens with a shove outward, then turns on itself: round the middle, up at the rim, over and down again.
+		float burst = open * saturate(1.0 - Clock / 0.40) * 15.0;
+		float there = saturate(k.z * 1.6);
+		float share = saturate(flat1 / wide);
+		float round2 = 2.4 * share * (1.25 - share) * 2.0;
+		float3 go = float3(0.0 - o.y, o.x, 0.0) * (round2 / max(flat1, 0.2));
+		float roll = 0.6 * sin(share * 5.6 + Clock * 0.6 + 1.5 * bulge);
+		go = go + float3(0.0, 0.0, roll) + out1 * (burst + 0.7 * tongue - 0.5 * roll * saturate(o.z / wide));
+		// Shut: all of it goes down the hole it came out of.
+		go = lerp(out1 * (-5.0 * saturate(r / (0.3 * wide))) + float3(0.0 - o.y, o.x, 0.0) * (3.0 / max(flat1, 0.4)), go, open);
+		float draw = there * (1.0 - exp(-Dt * (1.6 + burst + 3.0 * (1.0 - open))));
+		v.x = lerp(v.x, go.x, draw);
+		v.y = lerp(v.y, go.y, draw);
+		v.z = lerp(v.z, go.z, draw);
+		swell = burst * 0.10 * saturate(1.0 - r / wide) - 0.8 * (1.0 - open) * saturate(1.0 - r / (0.25 * wide));
+		if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+		{
+			float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+			g = g / (length(g) + 0.0001);
+			float4 c = GET(CurlIn, p);
+			float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x) * (Whirl * Cell * Dt * there);
+			float stir = (4.0 + 1.2 * burst) * Dt * there;
+			float3 n = m * 0.9 - float3(0.0, 0.0, Clock * 0.8);
+			v.x += push.x + stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+			v.y += push.y + stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+			v.z += push.z + stir * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+		}
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 22.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 9.0 * (1.0 - side / CALM));
+	}
+	float3 low = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low = BodySpeed(b); }
+	}
+	v.x = lerp(low.x, v.x, on.x);
+	v.y = lerp(low.y, v.y, on.y);
+	v.z = lerp(low.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
 // ---- The air keeps its room, but for what swells.
 
 void KWant(int3 p)

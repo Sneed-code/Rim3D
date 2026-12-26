@@ -56,7 +56,7 @@ namespace
 	FVector3f GasAbout(const FLiveGasFire& Gas, const FVector3f& Foot)
 	{
 		const FLiveGasBox Box = Gas.BoxOf(Gas.GetBoxes() - 1);
-		if (!Gas.IsCold())
+		if (!Gas.IsCold() && !Gas.IsInk())
 		{
 			return FVector3f(Foot.X, Foot.Y, 0.55f * Box.Wide());
 		}
@@ -100,6 +100,7 @@ bool USpellGasSubsystem::IsReady()
 		FlightMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::FlightMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		LiveMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::LiveMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		ColdMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::ColdMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		InkMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::InkMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		CinderMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::CinderMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!BurstMaterial || !FlightMaterial)
 		{
@@ -344,6 +345,59 @@ uint32 USpellGasSubsystem::Blow(const FVector& Floor, const FVector& Mouth, cons
 	return LastBlow;
 }
 
+uint32 USpellGasSubsystem::OpenMaw(const FVector& Floor, float ReachM, int32 Level)
+{
+	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
+	FCloud Cloud;
+	if (!IsReady() || !Source || !TakeSlot(Cloud, Floor, InkMaterial))
+	{
+		return 0;
+	}
+	Cloud.Level = Level;
+	Cloud.Reach = FMath::Clamp(ReachM, 1.0f, 12.0f);
+	Cloud.At = Floor;
+	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
+	const FVector Air = Wind ? Wind->GetVelocityAt(Floor) * 0.01 : FVector::ZeroVector;
+	const uint32 Seed = static_cast<uint32>(Random.RandRange(1, 1 << 24));
+	Cloud.Live = MakeShared<FLiveGasFire>(FLiveGasInk(), Cloud.Reach, Seed, FVector2f(static_cast<float>(Air.X), static_cast<float>(Air.Y)), FVector3f(ToSun()));
+	GatherSolids(Cloud, *Source);
+	FillBox(Cloud, *Source, 0);
+	Cloud.SolidsUpTo = 1;
+	Cloud.Number = ++LastBlow;
+	if (Bursts.Num() >= GasMostBursts)
+	{
+		Drop(Bursts[0]);
+		Bursts.RemoveAt(0);
+	}
+	Bursts.Add(MoveTemp(Cloud));
+	++Stats.Maws;
+	return LastBlow;
+}
+
+bool USpellGasSubsystem::KeepMaw(uint32 Number, bool bOwn)
+{
+	for (FCloud& Cloud : Bursts)
+	{
+		if (Number != 0 && Cloud.Number == Number && Cloud.Live && Cloud.Live->IsInk())
+		{
+			Cloud.See = bOwn ? 1.0f : 0.0f;
+			return true;
+		}
+	}
+	return false;
+}
+
+void USpellGasSubsystem::ShutMaw(uint32 Number)
+{
+	for (FCloud& Cloud : Bursts)
+	{
+		if (Number != 0 && Cloud.Number == Number && Cloud.Live)
+		{
+			Cloud.Live->Shut();
+		}
+	}
+}
+
 void USpellGasSubsystem::MoveBlow(uint32 Number, const FVector& Mouth, bool bBlows)
 {
 	for (FCloud& Cloud : Bursts)
@@ -458,7 +512,7 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 		if (colony::fireBlocksKey(*Source.GetSim(), About.X, About.Y, About.Z, Cloud.Level) != Cloud.SolidsKey)
 		{
 			GatherSolids(Cloud, Source);
-			for (int32 Stage = Fire.IsCold() ? 0 : LiveGasPlan::StageOf(Fire.GetAge()); Stage < Cloud.SolidsUpTo; ++Stage)
+			for (int32 Stage = Fire.IsCold() || Fire.IsInk() ? 0 : LiveGasPlan::StageOf(Fire.GetAge()); Stage < Cloud.SolidsUpTo; ++Stage)
 			{
 				FillBox(Cloud, Source, Stage);
 			}
@@ -512,6 +566,17 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 	SetDaylight(*Material, FQuat::Identity);
 	Material->SetVectorParameterValue(TEXT("Low"), FLinearColor(Box.Low.X, Box.Low.Y, Box.Low.Z));
 	Material->SetScalarParameterValue(TEXT("Wide"), Box.Wide());
+	if (Fire.IsInk())
+	{
+		Material->SetScalarParameterValue(TEXT("Grain"), LiveGasPlan::Ink::GrainOf(Fire.GetReach()));
+		Material->SetScalarParameterValue(TEXT("Age"), T);
+		Material->SetScalarParameterValue(TEXT("Steps"), FMath::Clamp(GSpellGasSteps.GetValueOnGameThread() * 1.4f, 16.0f, 160.0f));
+		Material->SetScalarParameterValue(TEXT("See"), Cloud.See);
+		Material->SetScalarParameterValue(TEXT("Fade"), 1.0f - FMath::SmoothStep(0.6f * LiveGasPlan::Ink::Shuts, LiveGasPlan::Ink::Shuts, Fire.GetShutAge()));
+		Mesh->SetVisibility(bShown);
+		Stats.MawFrames += bShown ? 1 : 0;
+		return true;
+	}
 	if (Fire.IsCold())
 	{
 		const FVector3f Way = Fire.GetBlast().Way;

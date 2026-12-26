@@ -69,6 +69,25 @@ constexpr double kFireAfter = 0.30;  // seconds the arm follows what it threw,
 constexpr double kStormAfter = 0.34; // stays down after the pull,
 constexpr double kMindAfter = 0.28;  // stays out after the throw,
 constexpr double kFrostAfter = 0.34; // and the whole body leans on after the blast
+constexpr double kKnellAfter = 0.20;
+constexpr double kBoltAfter = 0.26;
+constexpr double kMawAfter = 0.30;
+constexpr double kBlinkAfter = 0.16;
+
+// How long the body goes on with what it let off; nothing when it never came to that.
+double followed(const Input& last) {
+    switch (last.kind) {
+        case Kind::Fire: return last.swing > 0.5f ? kFireAfter : 0.0;
+        case Kind::Storm: return last.power >= kYank ? kStormAfter : 0.0;
+        case Kind::Mind: return last.swing > 0.5f ? kMindAfter : 0.0;
+        case Kind::Frost: return last.swing > 0.5f ? kFrostAfter : 0.0;
+        case Kind::Knell: return last.swing >= 0.0f ? kKnellAfter : 0.0;
+        case Kind::Bolt: return last.swing > 0.5f ? kBoltAfter : 0.0;
+        case Kind::Maw: return last.swing > 0.5f ? kMawAfter : 0.0;
+        case Kind::Blink: return kBlinkAfter;
+    }
+    return 0.0;
+}
 
 }  // namespace
 
@@ -334,6 +353,106 @@ void Motion::frost(const Input& in) {
     drive((mix(0.17, 0.40, still) - 0.08 * kick) * mix(0.4, 1.0, held), 34.0 * still * held, 20.0 - 14.0 * kick, 18.0);
 }
 
+// The knell: palm after palm straight out from the chest, the trunk turning each behind its hand like a boxer's. The hand that is next
+// is already on its way when its pulse goes, so each leaves at the end of a push.
+void Motion::knell(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
+    way = normal(add(way, {std::max(0.0, 0.30 - way.x), 0.0, 0.0}));
+    int out = -1;  // which arm is pushed out now
+    if (in.swing < 0.0f) {
+        out = in.power > 0.45f ? 1 : -1;
+    } else {
+        const int last = in.left ? 0 : 1;
+        out = in.on && in.more && in.swing > 0.42f ? 1 - last : last;
+    }
+    const double held = in.on ? 1.0 : 1.0 - 0.35 * part(since_, 0.08, kKnellAfter);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        const V3 fingers = normal(add(V3{0.0, own * 0.18, 1.0}, mul(way, 0.25 - way.z)));
+        if (arm == out) {
+            aimArm(arm, add(mul(way, 0.95 * held), {0.0, -own * 0.16, 0.05}), way, fingers, {-0.1, own * 0.75, -0.65}, 1.0, 4.0, 25.0);
+        } else {
+            // Drawn back beside the breastbone, the palm already turned to where it will go.
+            aimArm(arm, {0.24, -own * 0.02, -0.20}, normal(add(way, {0.0, -own * 0.25, 0.0})), fingers, {-0.45, own * 0.8, -0.4}, 0.95, 16.0, 22.0);
+        }
+    }
+    const double behind = out < 0 ? 0.0 : out == 1 ? -1.0 : 1.0;
+    trunk((out < 0 ? -3.0 : 10.0) * calm * held, 0.35 * turned + 17.0 * behind * calm * held, 0.0, -0.7 * raised, 0.7 * turned, out == 0 ? 7.0 : 2.0, out == 1 ? 7.0 : 2.0, 0.045 * calm, 17.0);
+    drive(out < 0 ? 0.0 : 0.045 * calm * held, 0.0, 6.0 * std::abs(behind), 14.0);
+}
+
+// The frostbolt: the splinter grows over the right palm beside the ear, point ahead, while the left arm takes aim along it; then the
+// whole right side goes through behind it.
+void Motion::bolt(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
+    way = normal(add(way, {std::max(0.0, 0.25 - way.x), 0.0, 0.0}));
+    if (in.on && in.swing < 0.40f) {
+        const double up = part(for_, 0.0, 0.40);
+        const double load = in.swing >= 0.0f ? 1.0 : 0.6 * in.power;
+        const V3 shake = mul(noise(11.0, 2), 0.004 + 0.010 * in.power);
+        aimArm(1, add(mix({0.30, 0.16, -0.40}, {0.10 - 0.16 * load, 0.40, 0.30}, up), shake), mix({0.0, -0.3, 1.0}, {0.75, -0.2, 0.65}, up), normal({-0.35, 0.25, 0.9}), {-0.35, 0.85, -0.35}, 1.0, 12.0, 12.0);
+        aimArm(0, add(mul(way, mix(0.55, 0.88, up)), mul(shake, 0.5)), {0.1, 0.35, -0.95}, way, {0.0, -0.75, -0.65}, 0.95 * part(for_, 0.05, 0.4), 10.0, 11.0);
+        trunk(-3.0 - 6.0 * load, 14.0 * up + 12.0 * load + 0.25 * turned, 2.0 * up, -0.7 * raised, 0.7 * turned, 3.0, 8.0 * up, (0.020 + 0.020 * load) * calm, 11.0);
+        return;
+    }
+    const double held = in.on ? 1.0 : 1.0 - 0.3 * part(since_, 0.10, kBoltAfter);
+    aimArm(1, mul(normal(add(way, {0.0, -0.10, 0.02})), 0.96 * held), normal(add(way, {0.0, 0.0, -0.6})), normal(add(way, {0.0, -0.1, 0.15})), {0.0, 0.75, -0.65}, 1.0, 5.0, 27.0);
+    aimArm(0, {-0.06, -0.36, -0.52}, {0.0, 0.7, -0.7}, {0.5, -0.3, -0.75}, {-0.65, -0.7, -0.2}, 0.8, 24.0, 13.0);
+    trunk(15.0 * held, -23.0 * held + 0.25 * turned, -3.0, -0.7 * raised, 0.7 * turned, 0.0, 6.0, 0.040 * calm, 18.0);
+    drive(0.060 * calm * held, 0.0, 8.0, 14.0);
+}
+
+// The maw: both hands sink into the air before them as into something thick, close on its edges and strain; then they tear it open.
+void Motion::maw(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    if (in.on && in.swing < 0.0f) {
+        const double p = in.power;
+        const double grip = part(p, 0.15, 0.55);
+        const double strain = part(p, 0.45, 1.0);
+        const V3 shake = mul(noise(12.0, 1), 0.003 + 0.016 * strain);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            const V3 hand = mix(mix({0.45, own * 0.02, -0.62}, {0.62, -own * 0.22, -0.34}, grip), {0.52, -own * 0.20, -0.18}, strain);
+            aimArm(arm, add(hand, mul(shake, arm == 1 ? 1.0 : -1.0)), mix({0.3, -own * 0.2, -0.9}, {0.05, own * 1.0, -0.15}, grip), mix({0.9, 0.0, -0.45}, {0.85, -own * 0.1, -0.50}, grip), {-0.25, own * 0.9, -0.2},
+                   part(for_, 0.0, 0.30), 10.0 + 44.0 * grip, 10.0);
+        }
+        trunk(16.0 - 13.0 * strain, 0.4 * turned + 2.0 * sway(clock_ * 9.0, 3) * strain, 0.0, 16.0 - 8.0 * strain, 0.7 * turned, 4.0 + 8.0 * strain, 4.0 + 8.0 * strain, (0.030 + 0.045 * strain) * calm, 8.0);
+        return;
+    }
+    const double held = in.on ? 1.0 : 1.0 - 0.5 * part(since_, 0.10, kMawAfter);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        aimArm(arm, {0.52 * held + 0.10, own * 0.62 * held, -0.14 - 0.30 * (1.0 - held)}, {0.25, own * 0.9, 0.2}, {0.75, own * 0.55, -0.1}, {-0.55, own * 0.55, -0.6}, 1.0, 30.0 - 14.0 * held, 19.0);
+    }
+    trunk(-7.0 * held, 0.3 * turned, 0.0, 4.0, 0.7 * turned, 5.0, 5.0, 0.055 * calm, 15.0);
+}
+
+// The blink: they come out of it leaning the way they went, arms still trailing, and the knees take it up.
+void Motion::blink(const Input& in) {
+    const V3 way = normal(in.way);
+    const double gone = in.on ? std::clamp(static_cast<double>(in.swing), 0.0, 1.0) : 1.0;
+    const double held = 1.0 - part(gone, 0.45, 1.0);
+    if (!in.armed) {
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            aimArm(arm, add(mul(way, -0.42 * held), {0.05, own * (0.26 + 0.12 * (1.0 - held)), -0.68}), {-0.2, -own * 0.8, -0.4}, normal(add(mul(way, -0.8 * held), {0.0, own * 0.2, -0.7})), {-0.6, own * 0.75, 0.0},
+                   0.85 * (0.4 + 0.6 * held), 14.0, 20.0);
+        }
+    }
+    trunk(24.0 * way.x * held, 6.0 * way.y * held, 14.0 * way.y * held, 0.0, 0.0, 6.0 * held, 6.0 * held, 0.030 + 0.050 * held, 20.0);
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -347,7 +466,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
     if (!in.on && wasOn_) {
         since_ = 0.0;
         // Did it go off, or was it knocked out of them? Only what went off is followed through.
-        least_ = last_.kind == Kind::Fire ? (last_.swing > 0.5f ? kFireAfter : 0.0) : last_.kind == Kind::Storm ? (last_.power >= kYank ? kStormAfter : 0.0) : last_.kind == Kind::Mind ? (last_.swing > 0.5f ? kMindAfter : 0.0) : (last_.swing > 0.5f ? kFrostAfter : 0.0);
+        least_ = followed(last_);
     }
     if (in.on) {
         last_ = in;
@@ -361,7 +480,16 @@ const Pose& Motion::step(const Input& in, float seconds) {
             Input now = last_;
             now.on = in.on;
             now.speed = in.speed;
-            now.kind == Kind::Fire ? fire(now) : now.kind == Kind::Storm ? storm(now) : now.kind == Kind::Mind ? mind(now) : frost(now);
+            switch (now.kind) {
+                case Kind::Fire: fire(now); break;
+                case Kind::Storm: storm(now); break;
+                case Kind::Mind: mind(now); break;
+                case Kind::Frost: frost(now); break;
+                case Kind::Knell: knell(now); break;
+                case Kind::Bolt: bolt(now); break;
+                case Kind::Maw: maw(now); break;
+                case Kind::Blink: blink(now); break;
+            }
         } else {
             rest(5.2);
         }

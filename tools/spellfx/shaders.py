@@ -1,5 +1,5 @@
 """Do the live gas's and the ice's shader files compile? Without Unreal: VK_DRIVER_FILES=/opt/lavapipe/lvp_icd.json python3 tools/spellfx/shaders.py
-Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush)."""
+Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush)."""
 import os, re, sys
 import slangpy as spy
 D = os.path.dirname(os.path.abspath(__file__)) + '/../../game/Plugins/LiveGas/Shaders/Private/'
@@ -20,15 +20,17 @@ def build(name, src):
 names = re.findall(r'#(?:el)?if LIVEGAS_WHICH == (\d+)\n#define LIVEGAS_KERNEL (\w+)', usf)
 for i, n in names:
     if len(sys.argv) < 2 or n in sys.argv[1:]: build(n, f'#define LIVEGAS_CELLS 128.0\n#define LIVEGAS_WHICH {i}\n' + usf.replace('[numthreads', '[shader("compute")]\n[numthreads'))
-look = read('LiveGasLook.ush').replace('#pragma once', ''); ice = re.sub(r'#include .*', '', read('IceLook.ush')).replace('#pragma once', '')
+look = read('LiveGasLook.ush').replace('#pragma once', ''); streak = re.sub(r'#include .*', '', read('SpellStreak.ush')); ice = re.sub(r'#include .*', '', read('IceLook.ush')).replace('#pragma once', '')
 v = 'float3(id)'
-build('looks', look + ice + '''
+build('looks', look + ice + streak + '''
 RWTexture2D<float4> Out; Texture3D A; Texture3D B; SamplerState S; float4 P; float4 Q;
 [shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
 {
 	float3 v = float3(id) * 0.01 + P.xyz;
 	float4 o = LiveCold(A, S, B, S, v, normalize(v), 10.0, P.xyz, 9.6, Q.xyz, P.w, Q.w, 0.08, P.w, 90.0, Q.xyz, Q.xyz, Q.xyz);
 	o += LiveGas(A, S, B, S, v, normalize(v), 10.0, P.xyz, 9.6, P, 0.08, P.w, 90.0, 0.5, 3.0, Q.xyz, Q.xyz, Q.xyz, Q.xyz, Q.xyz);
+	o += LiveInk(A, S, B, S, v, normalize(v), 10.0, P.xyz, 15.0, 0.1, P.w, 90.0, Q.w, P.x, Q.xyz, Q.xyz, Q.xyz);
+	o += SpellStreak(v, normalize(v), 10.0, normalize(Q.xyz), 9.0, P.x, P.y, 60.0, 0.5, P.z, P.w, 1.0, 40.0, Q.xyz, Q.xyz);
 	o += IceBody(v, normalize(v), Q.xyz, P.x, P.y, P.z, P.w) + float4(IceBump(v, Q.xyz, P.x, P.y, P.z), IceRough(v, P.x, P.y)) + float4(IceGrow(v, P.x, P.y, P.z), 1.0);
 	Out[id.xy] = o;
 }''')

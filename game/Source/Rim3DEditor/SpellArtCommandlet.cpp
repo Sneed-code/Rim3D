@@ -79,6 +79,22 @@ namespace
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"return LiveCold(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, Blows, Gone, Rush, Grain, Age, Steps, normalize(Sun), SunLight, SkyLight) * Fade;\n");
 
+	// A starless maw (LiveInk in the same file).
+	const TCHAR* const SpellArtInkCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = Low + (Eye / 100.0 + 0.5) * Wide;\n"
+		"float3 way = Low + (Out / 100.0 + 0.5) * Wide - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"return LiveInk(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, Grain, Age, Steps, See, Still, normalize(Sun), SunLight, SkyLight) * Fade;\n");
+
+	// What a spell leaves along its way (SpellStreak.ush): the cube is BoxSize metres wide each way, its middle at BoxAt as seen from where the way begins.
+	const TCHAR* const SpellArtStreakCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+		"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"return SpellStreak(eye, way / far1, stop, normalize(Along), Long, Head, Tail, Pace, Room, Kind, Seed, Strong, Steps, SunLight, SkyLight);\n");
+
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
 	{
@@ -409,6 +425,61 @@ namespace
 		return SpellArtFinish(Material);
 	}
 
+	/** The black of a starless maw. */
+	bool SpellArtInk()
+	{
+		UTexture* Stand = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("%s/T_SpellBurst.T_SpellBurst"), SpellFxData::Folder));
+		UMaterial* Material = Stand ? SpellArtNew(TEXT("M_SpellInk"), BLEND_AlphaComposite) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("SpellInk"), TEXT("/Plugin/LiveGas/Private/LiveGasLook.ush"), SpellArtInkCode, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtVolumes(Material, Custom, Stand);
+		SpellArtVector(Material, Custom, TEXT("Low"), FLinearColor(-7.65f, -7.65f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtScalar(Material, Custom, TEXT("Wide"), 15.3f);
+		SpellArtScalar(Material, Custom, TEXT("Grain"), 0.102f);
+		SpellArtScalar(Material, Custom, TEXT("Age"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 84.0f);
+		SpellArtScalar(Material, Custom, TEXT("See"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Still"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Fade"), 1.0f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
+	/** What a knell's pulse, a frostbolt or a blink leaves along one straight stretch. */
+	bool SpellArtStreak()
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_SpellStreak"), BLEND_AlphaComposite);
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("SpellStreak"), TEXT("/Plugin/LiveGas/Private/SpellStreak.ush"), SpellArtStreakCode, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtVector(Material, Custom, TEXT("BoxAt"), FLinearColor(5.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("BoxSize"), FLinearColor(11.0f, 2.0f, 2.0f));
+		SpellArtVector(Material, Custom, TEXT("Along"), FLinearColor(1.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtScalar(Material, Custom, TEXT("Long"), 10.0f);
+		SpellArtScalar(Material, Custom, TEXT("Head"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Tail"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Pace"), 60.0f);
+		SpellArtScalar(Material, Custom, TEXT("Room"), 0.5f);
+		SpellArtScalar(Material, Custom, TEXT("Kind"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Seed"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Strong"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 48.0f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
 	/**
 	 * Ice (Plugins/LiveGas/Shaders/Private/IceLook.ush). `bBits`: the splinters, an instance each, plainly see-through and cheap. Else the
 	 * ice on people and things (UFrostSubsystem's meshes): UV0 how white and how deep, UV1 and the first of UV2 from where it grew to where it is (cm),
@@ -587,6 +658,8 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	Failures += SpellArtGas(TEXT("burst"), TEXT("T_SpellBurst"), TEXT("M_SpellBurst"), spellgas::BurstTiles, spellgas::BurstFrames, spellgas::BurstMostHalf, spellgas::BurstMostTall) ? 0 : 1;
 	Failures += SpellArtLive() ? 0 : 1;  // after the burst: it borrows its texture
 	Failures += SpellArtCold() ? 0 : 1;
+	Failures += SpellArtInk() ? 0 : 1;
+	Failures += SpellArtStreak() ? 0 : 1;
 	Failures += SpellArtIce(TEXT("M_SpellIce"), false) ? 0 : 1;
 	Failures += SpellArtIce(TEXT("M_SpellIceBit"), true) ? 0 : 1;
 	Failures += SpellArtGas(TEXT("flight"), TEXT("T_SpellFlight"), TEXT("M_SpellFlight"), spellgas::FlightTiles, spellgas::FlightFrames, spellgas::FlightHalf, spellgas::FlightTall) ? 0 : 1;

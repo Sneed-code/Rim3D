@@ -17,6 +17,9 @@ namespace SpellFxData
 	inline const TCHAR* const LiveMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellLive.M_SpellLive");
 	/** Icy wind, worked out live as well (docs/design/abilities.md "Cone of cold"), the ice it leaves and the splinters in it. */
 	inline const TCHAR* const ColdMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCold.M_SpellCold");
+	/** The living black of a starless maw, and what a knell's pulse, a frostbolt and a blink leave along their way (SpellStreak.ush). */
+	inline const TCHAR* const InkMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellInk.M_SpellInk");
+	inline const TCHAR* const StreakMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellStreak.M_SpellStreak");
 	inline const TCHAR* const IceMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellIce.M_SpellIce");
 	inline const TCHAR* const IceBitMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellIceBit.M_SpellIceBit");
 	/** Glowing crumbs, a small card each. */

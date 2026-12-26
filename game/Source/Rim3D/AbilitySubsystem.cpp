@@ -362,7 +362,7 @@ bool UAbilitySubsystem::PressAbility(int32 Slot)
 		}
 		if (!One.ready)
 		{
-			Say(FString::Printf(TEXT("That takes %.0f psy, you have %.0f"), One.psy, Mine->psy));
+			Say(FString::Printf(TEXT("That takes %.0f mana, you have %.0f"), One.mana, Mine->mana));
 			return true;
 		}
 		bAiming = true;
@@ -1699,11 +1699,11 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 			FAbilityTile& Tile = Tiles.AddDefaulted_GetRef();
 			Tile.Key = Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0);
 			Tile.Icon = UTF8_TO_TCHAR(Source->GetSim()->defs().get(One.def).text("icon", "item_sleepershard").c_str());
-			Tile.Cost = One.psy > 0.0f ? FString::Printf(TEXT("%.0f"), One.psy) : FString();
+			Tile.Cost = One.mana > 0.0f ? FString::Printf(TEXT("%.0f"), One.mana) : FString();
 			Tile.CooldownLeft = One.cooldownLeft;
 			Tile.CooldownFor = One.cooldownFrom;
 			Tile.bSelected = bAiming && One.slot == AimSlot;
-			Tile.bCanPay = Mine->psy >= One.psy;
+			Tile.bCanPay = Mine->mana >= One.mana;
 			if (const colony::MindGripView* Grip = FindMyGrip(); Grip && One.slot == AimSlot)
 			{
 				Tile.ActiveLeft = Grip->holdLeft;
@@ -1774,17 +1774,17 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 		++Stats.TilesDrawn;
 	}
 	BarRoom = 10.0f * Scale + KeyRoom + Side + 6.0f * Scale;
-	if (Mine && !Mine->known.empty() && Mine->psyMost > 0.0f)
+	if (Mine && !Mine->known.empty() && Mine->manaMost > 0.0f)
 	{
-		// Psy: one thin line over the tiles.
+		// Mana: one thin line over the tiles.
 		const float Y = Top - 8.0f * Scale;
 		const float Half = FMath::Max(Wide * 0.5f, 60.0f * Scale);
 		const float Middle = Viewport->Pos.x + Viewport->Size.x * 0.5f;
 		const ImVec2 A(Middle - Half, Y);
 		const ImVec2 B(Middle + Half, Y + 4.0f * Scale);
 		Draw->AddRectFilled(A, B, IM_COL32(8, 14, 12, 190), 2.0f * Scale);
-		Draw->AddRectFilled(A, ImVec2(A.x + (B.x - A.x) * FMath::Clamp(Mine->psy / Mine->psyMost, 0.0f, 1.0f), B.y), IM_COL32(150, 140, 235, 235), 2.0f * Scale);
-		AbilityText(Draw, FString::Printf(TEXT("%.0f psy"), Mine->psy), 13.0f * Scale, ImVec2(B.x + 6.0f * Scale, Y + 2.0f * Scale), ImGui::GetColorU32(ColonyHud::TextDim()), 0.0f);
+		Draw->AddRectFilled(A, ImVec2(A.x + (B.x - A.x) * FMath::Clamp(Mine->mana / Mine->manaMost, 0.0f, 1.0f), B.y), IM_COL32(150, 140, 235, 235), 2.0f * Scale);
+		AbilityText(Draw, FString::Printf(TEXT("%.0f mana"), Mine->mana), 13.0f * Scale, ImVec2(B.x + 6.0f * Scale, Y + 2.0f * Scale), ImGui::GetColorU32(ColonyHud::TextDim()), 0.0f);
 		BarRoom += 10.0f * Scale;
 	}
 	++Stats.BarFrames;

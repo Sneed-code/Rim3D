@@ -1,8 +1,8 @@
 [
   {
     "defName": "AbilityRules",
-    "source": "sneed 2026-12-24. Psy is a pool of its own, not RimWorld's psyfocus, which takes days to fill: these are used in a fight. docs/design/abilities.md.",
-    "psyMost": 100, "psyPerSecond": 1.0,
+    "source": "sneed 2026-12-24. Mana is a pool of its own, not RimWorld's psyfocus, which takes days to fill: these are used in a fight. docs/design/abilities.md.",
+    "manaMost": 100, "manaPerSecond": 1.0,
     "ours": ["everything"]
   }
 ]

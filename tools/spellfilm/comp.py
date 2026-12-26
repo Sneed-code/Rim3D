@@ -1,0 +1,33 @@
+"""Lays the spells' own live looks over film.py's plates: python3 comp.py <work> <spell> <out folder> [frame,frame..]
+<work> holds streak and look (tools/spellfx, built as their headers say) and, for the maw, gas/ (live.cpp's steps at 24 a second)."""
+import sys, os, json, math, subprocess, numpy as np, OpenEXR
+from PIL import Image
+from concurrent.futures import ThreadPoolExecutor
+from scipy.ndimage import map_coordinates, median_filter
+WK, SPELL, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True); J = json.load(open(f'{WK}/o/{SPELL}.json')); ALL = [int(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else range(J['frames'])
+SUN, SKY = '1.25 1.16 1.04', '.30 .38 .50'
+
+
+def frame(i):
+    f = OpenEXR.File(f'{WK}/plates/{SPELL}/{i:04d}.exr'); ch = {n: c.pixels for p in f.parts for n, c in p.channels.items()}; c = next(v for n, v in ch.items() if n.endswith('Combined'))[..., :3].astype('f4'); z = next(v for n, v in ch.items() if n.endswith('Z')); z = np.minimum(z if z.ndim == 2 else z[..., 0], 900).astype('f4'); h, w = z.shape
+    at, to, lens = J['cam'][i]; at, to = np.array(at), np.array(to); K = 18 / lens; F = to - at; F /= np.linalg.norm(F); R = np.array([F[1], -F[0], 0]); R /= np.linalg.norm(R); U = np.cross(R, F)
+    x = ((np.arange(w) + .5) / w * 2 - 1) * K; y = (1 - (np.arange(h) + .5) / h * 2) * K * h / w; z = z * np.sqrt(1 + x[None] ** 2 + y[:, None] ** 2); t = f'{OUT}/t{i}'; z2 = np.repeat(np.repeat(z, 2, 0), 2, 1); z2.astype('f4').tofile(t + '.z'); env = dict(os.environ, OMP_NUM_THREADS='1'); v = ' '.join(map(str, [w * 2, h * 2, *at, *to, lens]))
+    def over(c): a = np.fromfile(t + '.o', 'f4').reshape(h, 2, w, 2, 4).mean((1, 3)); return c * (1 - a[..., 3:]) + a[..., :3]
+    # Air pushed aside: what lies behind it bends, in the game a haze ring.
+    for q in J['rings'][i]:
+        o = np.array(q[:3]) - at; d = o @ F
+        if d < .3: continue
+        px, py = (o @ R / d / K + 1) * w / 2, (1 - o @ U / d / K * w / h) * h / 2; rad = q[3] / K / d * w / 2; Y, X = np.mgrid[0:h, 0:w].astype('f4'); dx, dy = X - px, Y - py; l = np.hypot(dx, dy) + 1e-3; band = np.exp(-((l - rad) / (rad * .22 + 1)) ** 2) * q[4] * (z > d - .6); b = band * .20 * min(rad, 60) / l; c = np.stack([map_coordinates(c[..., k], [Y - dy * b, X - dx * b], order=1, mode='nearest') for k in range(3)], -1) * (1 + .10 * band[..., None])
+    if 'maw' in J:
+        m = J['maw']; age = i / J['fps'] - m['opens']
+        g = f"{WK}/gas/{1000 + int(round(age * 24))}.liv"
+        if age >= 0 and os.path.exists(g):
+            e, l_ = at - m['at'], to - m['at']; open(t + '.txt', 'w').write(' '.join(map(str, [w * 2, h * 2, *e, *l_, lens, 0, 1, *(-.467, -.481, .742), 1.25, 1.16, 1.04, .30, .38, .50, m['reach'], .8, .3, 0, 0, 0, J['see'][i]]))); subprocess.run([WK + '/look', t + '.txt', g, t + '.o', t + '.z'], check=True, env=env); c = over(c)
+    S = sorted(J['streaks'][i], key=lambda q: -np.linalg.norm((np.array(q[:3]) + q[3:6]) / 2 - at))
+    if S:
+        open(t + '.txt', 'w').write(f'{v} {SUN} {SKY}\n' + '\n'.join(' '.join(f'{x:.5f}' for x in q) for q in S)); subprocess.run([WK + '/streak', t + '.txt', t + '.o', t + '.z'], check=True, env=env); c = over(c)
+    [os.remove(t + x) for x in ('.z', '.txt', '.o') if os.path.exists(t + x)]
+    c = c * float(os.environ.get('EXP', '1')); c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255 + .5).astype('u1')).save(f'{OUT}/{i:04d}.jpg', quality=94)
+
+
+with ThreadPoolExecutor(int(os.environ.get('JOBS', '4'))) as t: list(t.map(frame, ALL))

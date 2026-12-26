@@ -112,6 +112,8 @@ void KWalls(int3 p)
 #define LIVEGAS_KERNEL KStill
 #elif LIVEGAS_WHICH == 19
 #define LIVEGAS_KERNEL KCold
+#elif LIVEGAS_WHICH == 20
+#define LIVEGAS_KERNEL KInk
 #endif
 
 [numthreads(8, 8, 4)]

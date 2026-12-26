@@ -162,9 +162,9 @@ TEST_CASE("Telekinesis lifts a stone, holds it where it is wanted, and throws it
     const Entity rock = s.spawn("ChunkGranite", 46.5f, 40.5f);
     MIND_REQUIRE(rock != kNoEntity);
     MIND_REQUIRE(s.sim->abilities().knows(s.caster, "Telekinesis"));
-    const float psy = s.sim->abilities().state(s.caster)->psy;
+    const float mana = s.sim->abilities().state(s.caster)->mana;
     MIND_REQUIRE(s.lift(rock, 46.0f, 40.0f, 3.0f));
-    CHECK(s.sim->abilities().state(s.caster)->psy < psy - 15.0f);
+    CHECK(s.sim->abilities().state(s.caster)->mana < mana - 15.0f);
     CHECK_FALSE(s.sim->things().spawned(rock));  // nobody hauls what hangs in the air
     const FlungBody* b = s.sim->flung().find(rock);
     MIND_REQUIRE(b != nullptr);
@@ -428,7 +428,7 @@ TEST_CASE("A chair flies, breaks on a wall or lands as it lies, and a heavy thin
     MIND_REQUIRE(chair != kNoEntity);
     MIND_REQUIRE(walls[6] != kNoEntity);
     s.sim->abilities().noWait = true;
-    s.sim->abilities().freePsy = true;
+    s.sim->abilities().freeMana = true;
     const auto wallHp = [&] {
         int sum = 0;
         for (const Entity w : walls) {
@@ -498,7 +498,7 @@ TEST_CASE("The developer's ticks give any ability, talent or power and take back
     o.y = 1.0f;
     s.sim->submit(o);
     s.steps(1);
-    CHECK(s.sim->abilities().freePsy);
+    CHECK(s.sim->abilities().freeMana);
     CHECK(s.sim->abilities().noWait);
 }
 

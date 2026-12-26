@@ -1593,7 +1593,7 @@ struct MindGripView {
 struct SpellCastView {
     Entity caster = kNoEntity;
     DefId ability;
-    uint8_t kind = 0;        // AbilityKind: 1 fireball, 2 thunderbolt, 3 cone of cold
+    uint8_t kind = 0;        // AbilityKind: 1 fireball, 2 thunderbolt, 3 cone of cold, 4 knell, 5 frostbolt, 6 starless maw
     uint8_t phase = 0;       // SpellPhase: 0 hands not free yet, 1 swelling (or calling), 2 full, 3 the arm swings
     float phaseT = 0.0f;     // 0 to 1 through the phase
     float power = 0.0f;      // 0 to 1: a fireball's size, how near the lightning is
@@ -1602,6 +1602,9 @@ struct SpellCastView {
     float radius = 0.0f;     // metres it would burst or strike over
     float x = 0.0f, y = 0.0f, z = 0.0f;     // the hand
     float spotX = 0.0f, spotY = 0.0f, spotZ = 0.0f;  // where the lightning comes down
+    int shot = 0;            // pulses of a knell gone
+    float sinceShot = 0.0f;  // real seconds at 1x since the last of them
+    std::vector<Entity> marks;  // whom they are for
 };
 
 // A fireball in the air.
@@ -1639,6 +1642,30 @@ struct ColdBlastView {
     std::vector<Strike> strikes;
 };
 
+// Freezing dark on the ground (docs/design/abilities.md "Starless maw").
+struct DarkZoneView {
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float radius = 0.0f;
+    int level = 0;
+    float age = 0.0f, life = 0.0f;  // real seconds at 1x
+    int half = 0;                   // cells from the middle to the edge of the square round it
+    std::vector<uint8_t> cells;     // which of them it got to, row by row
+};
+
+// Somebody who just blinked: the way feet would have taken, first point where they left.
+struct BlinkView {
+    struct Point {
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+    };
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    float age = 0.0f;
+    std::vector<Point> way;
+};
+
 // Something shut in ice (Frost.h).
 struct FrozenView {
     Entity thing = kNoEntity;
@@ -1655,15 +1682,15 @@ struct AbilityView {
         std::string label;
         std::string description;
         int slot = 0;
-        float psy = 0.0f;
+        float mana = 0.0f;
         float range = 0.0f;
         float cooldownLeft = 0.0f;  // real seconds at 1x
         float cooldownFrom = 0.0f;
-        bool ready = false;         // no wait and enough psy
+        bool ready = false;         // no wait and enough mana
     };
     Entity pawn = kNoEntity;
-    float psy = 0.0f;
-    float psyMost = 100.0f;
+    float mana = 0.0f;
+    float manaMost = 100.0f;
     std::vector<One> known;
     std::vector<std::string> granted;  // the developer's ticks: "ability:X", "talent:X", "power:X"
 };
@@ -1853,11 +1880,13 @@ struct Snapshot {
     std::vector<AbilityView> abilities;    // everyone with an ability or a developer's tick
     std::vector<SpellCastView> spellCasts;
     std::vector<SpellBallView> spellBalls;
+    std::vector<DarkZoneView> darkZones;
+    std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind
-    bool freePsy = false;                  // developer: abilities cost nothing...
+    bool freeMana = false;                  // developer: abilities cost nothing...
     bool noAbilityWait = false;            // ...and need no waiting
     // Floors and filth, in cell order. Rewritten only when `floorChanges` / `filthChanges` goes up.
     std::vector<FloorView> floors;
