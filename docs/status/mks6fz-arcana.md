@@ -5,7 +5,7 @@ All spells, and mana in place of psy. Astra's weapon sounds (ro6qp7) join when t
 | Branch | What |
 |---|---|
 | qnecy8 33457689e | knell, frostbolt, starless maw, blink; the rename psy to mana; it holds 4h55sp (cone of cold, fireball, thunderbolt, telekinesis) |
-| pw44lf dab43f476 | three shield belts that work, one round force field for belts, domes and the seraph |
+| pw44lf 7ac40a3fc | three shield belts that work, one round force field for belts, domes and the seraph |
 
 Made to fit here: a straight spell bolt meets a field as a shot, a spreading spell as a burst (`SimSpells.cpp`). `Abilities.json` keeps the finished `ability_*` icons of kkk71h for the four older spells. After the merge no text, def or code still calls the resource psy
 (the talent tree "Psy" and the save's own keys stay).
@@ -18,6 +18,6 @@ Made to fit here: a straight spell bolt meets a field as a shot, a spreading spe
   running person and the Centurion's dome.
 
 ## The gate (project memory pr-lessons.md, `tools/pack_gate.py --base 1772ae313`)
-1 only the four spells' `psy` became `mana`; the smokes `spells` and `mind` of this branch read it by its new name. 2 the four new phases' sim halves (spells4.cpp) on this pack: see below. 8 new commandlet BeltArt: all its pictures are in its pack, none optional.
+1 only the four spells' `psy` became `mana`; the smokes `spells` and `mind` of this branch read it by its new name. 2 the four new phases' sim halves (spells4.cpp) and of `belts`, `spells`, `mind` played on this pack: on the smokes' seed 42 the knell has 3 pulses, the splinter its cold burst, the maw opens, the blink goes 12 m; 4 of 4 shots stopped, belt breaks, dome up; steel and a person thrown. 8 new commandlet BeltArt: all its pictures are in its pack, none optional.
 18 new smoke `belts` has its rule; the rest of its gate is ticked in pw44lf.md. 37 the art order check (`tools/tests/test_update.py`) is clean.
 9 every function a game/Source header declares has its body (checked by script on playtest, sky and this pack; tried first on a copy with two bodies taken out: it named both); uecheck 0; the sim as one file has no errors.
