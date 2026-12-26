@@ -22,6 +22,8 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
   step-edge        what a body began to do told from Before, the sim one STEP back. A slow or frozen frame runs several steps,
                    so the beginning is missed (a mech's blow with no clip of its own); a fast one runs none and begins it
                    again. Compare with the view it was last drawn from (Since, AnimalActor.cpp).
+  slow-physics     MaxPhysicsDeltaTime missing in DefaultEngine.ini, or not the number in PhysicsClock.h: on a slow PC falling
+                   things run in slow motion while our clocks run on (dead machines "still standing").
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -85,6 +87,7 @@ class Lessons:
         self.worldSubsystem()
         self.newInclude()
         self.noApi()
+        self.slowPhysics()
         self.smokes()
         return sorted(set(self.found))
 
@@ -222,6 +225,20 @@ class Lessons:
         for m in re.finditer(r"!\s*Before->\w+|\bBefore->\w+\s*!=|!=\s*Before->", self.code[path]):
             self.report(path, lineOf(self.code[path], m.start()), "step-edge",
                         "Before is one step back, a frame may be several or none: compare with the view last drawn")
+
+    def slowPhysics(self):
+        clock = next((p for p in self.files if p.name == "PhysicsClock.h"), None)
+        ini = self.root / "game" / "Config" / "DefaultEngine.ini"
+        if clock is None or not ini.exists():
+            return
+        ours = re.search(r"MaxFrameSeconds\s*=\s*([\d.]+)f", self.code[clock])
+        text = ini.read_text(encoding="utf-8", errors="replace")
+        section = re.search(r"^\[/Script/Engine\.PhysicsSettings\][^\n]*\n(.*?)(?=^\[|\Z)", text, re.M | re.S)
+        have = {k: float(v) for k, v in re.findall(r"^(Max\w+)=([\d.]+)", section.group(1) if section else "", re.M)}
+        limit, substeps = have.get("MaxPhysicsDeltaTime", 1 / 30), have.get("MaxSubsteps", 6) * have.get("MaxSubstepDeltaTime", 1 / 60)
+        if ours is None or abs(limit - float(ours.group(1))) > 1e-4 or limit > substeps + 1e-4:
+            self.report(clock, 1, "slow-physics", f"MaxPhysicsDeltaTime is {limit:.3f} s in DefaultEngine.ini (nothing written: 0.033): "
+                        f"it must be MaxFrameSeconds and at most MaxSubsteps of a substep ({substeps:.3f} s)")
 
     def defNames(self):
         names = {}
