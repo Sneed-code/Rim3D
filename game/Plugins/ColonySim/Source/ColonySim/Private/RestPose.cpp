@@ -682,13 +682,15 @@ void WingLimp::solve(float dt) {
             show.turn[i] = poseBlend(a, b, part);
         }
         const auto bone = [&](size_t i) { return show.turn[i] * slack_.turn[i].back(); };
+        // A joint still on its way round may point down into the ground: what hangs on it lies on top all the same.
+        const auto above = [&](const PoseVec& v) { return v + up * std::max(0.0f, ground - poseDot(v, up)); };
         show.at[0] = slack_.at[0];
-        show.at[1] = show.at[0] + bone(0).turn(slack_.at[1] - slack_.at[0]);
-        show.at[2] = show.at[1] + bone(1).turn(slack_.at[2] - slack_.at[1]);
+        show.at[1] = above(show.at[0] + bone(0).turn(slack_.at[1] - slack_.at[0]));
+        show.at[2] = above(show.at[1] + bone(1).turn(slack_.at[2] - slack_.at[1]));
         for (size_t g = 0; g < 8; ++g) {
             const PoseVec root = show.at[1] + (show.at[2] - show.at[1]) * reach.along[g] + bone(reach.along[g] >= 0.97f ? 2 : 1).turn(reach.off[g]);
-            show.at[3 + g] = root + up * std::max(0.0f, ground - poseDot(root, up));
-            show.at[11 + g] = show.at[3 + g] + show.turn[3 + g].turn(PoseVec{0.0f, reach.inner[g], 0.0f});
+            show.at[3 + g] = above(root);
+            show.at[11 + g] = above(show.at[3 + g] + show.turn[3 + g].turn(PoseVec{0.0f, reach.inner[g], 0.0f}));
         }
     }
     placed_ = true;
