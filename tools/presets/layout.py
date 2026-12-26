@@ -208,7 +208,8 @@ def build(p):
                 for j in range(j0, j1 + 1):
                     if (i, j, lv) in occupied_upper or (i, j, lv) in walls_at or (i, j, lv) in stairwells:
                         continue
-                    inst.append({"piece": rects, "i": i, "j": j, "level": lv, "face": "S", "kind": "upper"})
+                    piece = rects + ("", "_B", "_C")[(i * 7 + j * 5 + i * j) % 3] if key == "slab" else rects
+                    inst.append({"piece": piece, "i": i, "j": j, "level": lv, "face": "S", "kind": "upper"})
     for e in inst:
         if e["kind"] == "upper":
             below = levels.get(e["level"] - 1)

@@ -18,6 +18,7 @@ writes the defs and the blueprint, and the PC imports the result. This kit is bi
 | `tools/presets/plans.py` | the 21 floor plans as text grids (one per level, north at the top), rooms, furniture, roofs, roof fittings, zones |
 | `tools/presets/layout.py` | checks the plans and writes `layouts/<id>.json` (every piece instance with cell, level, facing and Blender transform); `--png` draws `plans/<id>.png` and `plans/contact_sheet.jpg` |
 | `tools/presets/make_preset.py` | kit + layouts + Astra's `pieces.json` → `data/defs/Things/FrontierTropical.json`, `Terrain/FrontierTropical.json`, `SoundCues/FrontierTropical.json`, research unlocks, `data/blueprints/FT_*.json`, `assets/codex_art.json` entries |
+| `tools/presets/assemble.py` | puts a building together in Blender from the finished pieces for a look, stored weapons included |
 | `tools/presets/sounds.py` | the sound cue list (what each sounds like, loop or not, volume, range) |
 | `tools/presets/make_briefs.py` | writes the Astra briefs in `tools/codex_assets/astra/presets/` from kit.py and sounds.py |
 | `tools/presets/run_ft.ps1` | PC job: one Astra batch run (pcqueue), then a note pushed to the branch |
@@ -240,7 +241,7 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
 
 ## Buildings 19 to 21 (sneed 2026-12-26)
 
-Ideas and pictures: `/mnt/project-files/lgi1a3/`. Same pipeline and prefix; 44 new pieces in the batches FT_Armoury, FT_Grow
+Ideas and pictures: `/mnt/project-files/lgi1a3/`. Same pipeline and prefix; 47 new pieces (variants included) in the batches FT_Armoury, FT_Grow
 and FT_Boats at the end of `kit.py`. Briefs: `python3 tools/presets/new_briefs.py OUT_DIR` (seven jobs, `A1_racks` first: it makes
 the library `FT_N_*`). For these pieces the newer rules win over the text above: no safety colours, no pre-fractured chunks.
 

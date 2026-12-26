@@ -851,8 +851,9 @@ plan("21_armoury", "Colony armoury", "20 x 13 m concrete bunker in earth banks, 
          "          IIIIII   //     ",
          "                          "]},
      rooms={"Weapon hall": (12, 6, 0), "Crate vault": (5, 9, 0), "Issue cage": (14, 12, 0), "Loading room": (19, 6, 0)},
-     props=[("FT_K_Berm", 0, j, "W") for j in range(5, 17, 2)] + [("FT_K_Berm", 23, j, "E") for j in range(5, 17, 2)]
-     + [("FT_K_Berm", i, 17, "N") for i in range(3, 23, 2)]
+     props=[("FT_K_Berm" + ("", "_B")[j % 4 // 2], 0, j, "W") for j in range(5, 17, 2)]
+     + [("FT_K_Berm" + ("_B", "")[j % 4 // 2], 23, j, "E") for j in range(5, 17, 2)]
+     + [("FT_K_Berm" + ("", "_B", "_B", "", "_B")[i // 2 % 5], i, 17, "N") for i in range(3, 23, 2)]
      + [
          ("FT_K_BermCorner", 0, 17, "W"), ("FT_K_BermCorner", 23, 17, "N"),
          ("FT_K_Wing", 0, 4, "S"), ("FT_K_WingR", 23, 4, "S"),

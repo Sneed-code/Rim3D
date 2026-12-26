@@ -492,6 +492,8 @@ P("FT_K_Berm", A, "prop", (2, 3), None, "concrete", "earth bank",
   "ground at the front (-Y), an uneven natural slope, never a flat wedge: real clumps of grass as geometry, bare red-earth slips, half-"
   "buried stones, roots, a rain gully, a mesh of old erosion netting showing in places. The two sides must join themselves "
   "(same height line at x -1 and x +1). Closed underneath and at the back.", solid=True)
+P("FT_K_Berm_B", A, "prop", (2, 3), None, "concrete", "earth bank",
+  "FT_K_Berm with the same edges but other slips, stones and plants.", solid=True)
 P("FT_K_BermCorner", A, "prop", (3, 3), None, "concrete", "earth bank corner",
   "Rounded outer corner of the same bank: high at the inner corner (+X, +Y), falling to the ground towards -X and -Y; its "
   "+X and +Y edges carry the bank's own height line so it meets FT_K_Berm.", solid=True)
@@ -504,6 +506,9 @@ P("FT_U_Slab", A, "upper", (1, 1), "UpperFloor", "concrete", "bunker roof slab",
   "Bunker roof cell: concrete slab from z -0.25 to 0 (underside board-marked with a steel beam flange along Y), 0.12 m of turf on "
   "top with real grass clumps, gravel at the edges of the clumps, a few weeds. Neighbours must join without a visible square grid.",
   auto=True)
+for v in "BC":
+    P(f"FT_U_Slab_{v}", A, "upper", (1, 1), "UpperFloor", "concrete", "bunker roof slab",
+      "FT_U_Slab with other grass and stones; the layout mixes the three so no grid shows.", auto=True)
 P("FT_P_LongRack", A, "prop", (3, 1), "Shelf", "steel", "rifle rack",
   "Wall rack 3 m long, 2.1 m high, EMPTY, that hangs rifles upright in one tight row: a slotted foot rail lined with worn rubber, a top bar "
   "with eighteen padded hooks and a locking bar on hinges (<Piece>_Bar), a back of folded sheet with punched holes, a bare shelf over it. 18 slots "
@@ -521,7 +526,7 @@ P("FT_P_HeavyRack", A, "prop", (3, 1), "Shelf", "steel", "heavy weapon rack",
 P("FT_P_MeleeWall", A, "prop", (2, 1), "Shelf", "timber", "blade and shield wall",
   "Wall board 1.9 m wide from z 0.4 to 2.6, EMPTY: dark hardwood boards on a steel frame, forged pegs and leather loops in tight rows, a narrow drip "
   "tray. 12 slots: six tall ones side by side for swords, axes and spears (0.16 x 0.25 x 1.95 m), then six for shields and short "
-  "weapons (0.42 x 0.25 x 0.68 m, two wide, three high).", wall=True,
+  "weapons (0.42 x 0.25 x 0.68 m, two wide, three high).", wall=True, backY=0.82,
   storage={"slots": 12, "stores": ["Melee"], "pose": "hang"})
 P("FT_P_GunCase", A, "prop", (2, 1), "Shelf", "glass", "pistol case",
   "Low display and issue case 1.9 x 0.75 x 1.0 m: EMPTY, green steel base with two locked drawers, a tilted, felt-lined tray under a hinged "
@@ -638,10 +643,13 @@ TELL = {
     "FT_D_Blast": "Half of a heavy double door. It slides, slowly, and then it stays shut.",
     "FT_D_Vault": "Fifteen centimetres of steel and a hand wheel, for things that should not burn.",
     "FT_K_Berm": "Earth heaped against a wall. Nothing stops a shell more cheaply.",
+    "FT_K_Berm_B": "Earth heaped against a wall. Nothing stops a shell more cheaply.",
     "FT_K_BermCorner": "Earth heaped round a corner.",
     "FT_K_Wing": "Holds the earth back from the front of the bunker.",
     "FT_K_WingR": "Holds the earth back from the front of the bunker.",
     "FT_U_Slab": "A concrete roof with grass on it. From the air it is a small hill.",
+    "FT_U_Slab_B": "A concrete roof with grass on it. From the air it is a small hill.",
+    "FT_U_Slab_C": "A concrete roof with grass on it. From the air it is a small hill.",
     "FT_P_LongRack": "Eighteen rifles in a row, muzzles up. An empty hook means someone is out.",
     "FT_P_RowRack": "Two rows of rifles back to back, thirty-six in all, with just enough aisle to walk past.",
     "FT_P_HeavyRack": "Padded cradles for the guns that take two hands and a bad back.",

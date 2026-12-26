@@ -2220,6 +2220,7 @@
 "FT_D_Vault",
 "FT_K_Berm",
 "FT_K_BermCorner",
+"FT_K_Berm_B",
 "FT_K_Wing",
 "FT_K_WingR",
 "FT_P_AmmoCrate",
@@ -2246,6 +2247,8 @@
 "FT_Ramp",
 "FT_Steps",
 "FT_U_Slab",
+"FT_U_Slab_B",
+"FT_U_Slab_C",
 "FT_W_Blast",
 "FT_W_Bunker",
 "FT_W_BunkerPier",
@@ -4091,7 +4094,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 3,
 "j": 4,
 "level": 1,
@@ -4109,7 +4112,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 3,
 "j": 5,
 "level": 1,
@@ -4145,7 +4148,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 3,
 "j": 7,
 "level": 1,
@@ -4163,7 +4166,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 3,
 "j": 8,
 "level": 1,
@@ -4199,7 +4202,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 3,
 "j": 10,
 "level": 1,
@@ -4217,7 +4220,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 3,
 "j": 11,
 "level": 1,
@@ -4253,7 +4256,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 3,
 "j": 13,
 "level": 1,
@@ -4271,7 +4274,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 3,
 "j": 14,
 "level": 1,
@@ -4307,7 +4310,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 3,
 "j": 16,
 "level": 1,
@@ -4325,7 +4328,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 4,
 "level": 1,
@@ -4343,7 +4346,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 5,
 "level": 1,
@@ -4361,7 +4364,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 6,
 "level": 1,
@@ -4379,7 +4382,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 7,
 "level": 1,
@@ -4397,7 +4400,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 8,
 "level": 1,
@@ -4415,7 +4418,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 9,
 "level": 1,
@@ -4433,7 +4436,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 10,
 "level": 1,
@@ -4451,7 +4454,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 11,
 "level": 1,
@@ -4469,7 +4472,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 12,
 "level": 1,
@@ -4487,7 +4490,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 13,
 "level": 1,
@@ -4505,7 +4508,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 14,
 "level": 1,
@@ -4523,7 +4526,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 15,
 "level": 1,
@@ -4541,7 +4544,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 4,
 "j": 16,
 "level": 1,
@@ -4577,7 +4580,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 5,
 "j": 5,
 "level": 1,
@@ -4595,7 +4598,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 5,
 "j": 6,
 "level": 1,
@@ -4631,7 +4634,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 5,
 "j": 8,
 "level": 1,
@@ -4649,7 +4652,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 5,
 "j": 9,
 "level": 1,
@@ -4685,7 +4688,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 5,
 "j": 11,
 "level": 1,
@@ -4703,7 +4706,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 5,
 "j": 12,
 "level": 1,
@@ -4739,7 +4742,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 5,
 "j": 14,
 "level": 1,
@@ -4757,7 +4760,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 5,
 "j": 15,
 "level": 1,
@@ -4793,7 +4796,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 6,
 "j": 4,
 "level": 1,
@@ -4811,7 +4814,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 6,
 "j": 5,
 "level": 1,
@@ -4847,7 +4850,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 6,
 "j": 7,
 "level": 1,
@@ -4865,7 +4868,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 6,
 "j": 8,
 "level": 1,
@@ -4901,7 +4904,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 6,
 "j": 10,
 "level": 1,
@@ -4919,7 +4922,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 6,
 "j": 11,
 "level": 1,
@@ -4955,7 +4958,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 6,
 "j": 13,
 "level": 1,
@@ -4973,7 +4976,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 6,
 "j": 14,
 "level": 1,
@@ -5009,7 +5012,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 6,
 "j": 16,
 "level": 1,
@@ -5027,7 +5030,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 4,
 "level": 1,
@@ -5045,7 +5048,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 5,
 "level": 1,
@@ -5063,7 +5066,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 6,
 "level": 1,
@@ -5081,7 +5084,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 7,
 "level": 1,
@@ -5099,7 +5102,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 8,
 "level": 1,
@@ -5117,7 +5120,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 9,
 "level": 1,
@@ -5135,7 +5138,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 10,
 "level": 1,
@@ -5153,7 +5156,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 11,
 "level": 1,
@@ -5171,7 +5174,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 12,
 "level": 1,
@@ -5189,7 +5192,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 13,
 "level": 1,
@@ -5207,7 +5210,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 14,
 "level": 1,
@@ -5225,7 +5228,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 15,
 "level": 1,
@@ -5243,7 +5246,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 7,
 "j": 16,
 "level": 1,
@@ -5279,7 +5282,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 8,
 "j": 5,
 "level": 1,
@@ -5297,7 +5300,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 8,
 "j": 6,
 "level": 1,
@@ -5333,7 +5336,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 8,
 "j": 8,
 "level": 1,
@@ -5351,7 +5354,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 8,
 "j": 9,
 "level": 1,
@@ -5387,7 +5390,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 8,
 "j": 11,
 "level": 1,
@@ -5405,7 +5408,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 8,
 "j": 12,
 "level": 1,
@@ -5441,7 +5444,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 8,
 "j": 14,
 "level": 1,
@@ -5459,7 +5462,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 8,
 "j": 15,
 "level": 1,
@@ -5495,7 +5498,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 9,
 "j": 4,
 "level": 1,
@@ -5513,7 +5516,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 9,
 "j": 5,
 "level": 1,
@@ -5549,7 +5552,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 9,
 "j": 7,
 "level": 1,
@@ -5567,7 +5570,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 9,
 "j": 8,
 "level": 1,
@@ -5603,7 +5606,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 9,
 "j": 10,
 "level": 1,
@@ -5621,7 +5624,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 9,
 "j": 11,
 "level": 1,
@@ -5657,7 +5660,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 9,
 "j": 13,
 "level": 1,
@@ -5675,7 +5678,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 9,
 "j": 14,
 "level": 1,
@@ -5711,7 +5714,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 9,
 "j": 16,
 "level": 1,
@@ -5729,7 +5732,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 4,
 "level": 1,
@@ -5747,7 +5750,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 5,
 "level": 1,
@@ -5765,7 +5768,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 6,
 "level": 1,
@@ -5783,7 +5786,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 7,
 "level": 1,
@@ -5801,7 +5804,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 8,
 "level": 1,
@@ -5819,7 +5822,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 9,
 "level": 1,
@@ -5837,7 +5840,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 10,
 "level": 1,
@@ -5855,7 +5858,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 11,
 "level": 1,
@@ -5873,7 +5876,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 12,
 "level": 1,
@@ -5891,7 +5894,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 13,
 "level": 1,
@@ -5909,7 +5912,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 14,
 "level": 1,
@@ -5927,7 +5930,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 15,
 "level": 1,
@@ -5945,7 +5948,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 10,
 "j": 16,
 "level": 1,
@@ -5981,7 +5984,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 11,
 "j": 5,
 "level": 1,
@@ -5999,7 +6002,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 11,
 "j": 6,
 "level": 1,
@@ -6035,7 +6038,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 11,
 "j": 8,
 "level": 1,
@@ -6053,7 +6056,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 11,
 "j": 9,
 "level": 1,
@@ -6089,7 +6092,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 11,
 "j": 11,
 "level": 1,
@@ -6107,7 +6110,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 11,
 "j": 12,
 "level": 1,
@@ -6143,7 +6146,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 11,
 "j": 14,
 "level": 1,
@@ -6161,7 +6164,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 11,
 "j": 15,
 "level": 1,
@@ -6197,7 +6200,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 12,
 "j": 4,
 "level": 1,
@@ -6215,7 +6218,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 12,
 "j": 5,
 "level": 1,
@@ -6251,7 +6254,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 12,
 "j": 7,
 "level": 1,
@@ -6269,7 +6272,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 12,
 "j": 8,
 "level": 1,
@@ -6305,7 +6308,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 12,
 "j": 10,
 "level": 1,
@@ -6323,7 +6326,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 12,
 "j": 11,
 "level": 1,
@@ -6359,7 +6362,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 12,
 "j": 13,
 "level": 1,
@@ -6377,7 +6380,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 12,
 "j": 14,
 "level": 1,
@@ -6413,7 +6416,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 12,
 "j": 16,
 "level": 1,
@@ -6431,7 +6434,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 4,
 "level": 1,
@@ -6449,7 +6452,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 5,
 "level": 1,
@@ -6467,7 +6470,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 6,
 "level": 1,
@@ -6485,7 +6488,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 7,
 "level": 1,
@@ -6503,7 +6506,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 8,
 "level": 1,
@@ -6521,7 +6524,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 9,
 "level": 1,
@@ -6539,7 +6542,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 10,
 "level": 1,
@@ -6557,7 +6560,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 11,
 "level": 1,
@@ -6575,7 +6578,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 12,
 "level": 1,
@@ -6593,7 +6596,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 13,
 "level": 1,
@@ -6611,7 +6614,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 14,
 "level": 1,
@@ -6629,7 +6632,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 15,
 "level": 1,
@@ -6647,7 +6650,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 13,
 "j": 16,
 "level": 1,
@@ -6683,7 +6686,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 14,
 "j": 5,
 "level": 1,
@@ -6701,7 +6704,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 14,
 "j": 6,
 "level": 1,
@@ -6737,7 +6740,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 14,
 "j": 8,
 "level": 1,
@@ -6755,7 +6758,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 14,
 "j": 9,
 "level": 1,
@@ -6791,7 +6794,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 14,
 "j": 11,
 "level": 1,
@@ -6809,7 +6812,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 14,
 "j": 12,
 "level": 1,
@@ -6845,7 +6848,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 14,
 "j": 14,
 "level": 1,
@@ -6863,7 +6866,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 14,
 "j": 15,
 "level": 1,
@@ -6899,7 +6902,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 15,
 "j": 4,
 "level": 1,
@@ -6917,7 +6920,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 15,
 "j": 5,
 "level": 1,
@@ -6953,7 +6956,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 15,
 "j": 7,
 "level": 1,
@@ -6971,7 +6974,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 15,
 "j": 8,
 "level": 1,
@@ -7007,7 +7010,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 15,
 "j": 10,
 "level": 1,
@@ -7025,7 +7028,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 15,
 "j": 11,
 "level": 1,
@@ -7061,7 +7064,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 15,
 "j": 13,
 "level": 1,
@@ -7079,7 +7082,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 15,
 "j": 14,
 "level": 1,
@@ -7115,7 +7118,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 15,
 "j": 16,
 "level": 1,
@@ -7133,7 +7136,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 4,
 "level": 1,
@@ -7151,7 +7154,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 5,
 "level": 1,
@@ -7169,7 +7172,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 6,
 "level": 1,
@@ -7187,7 +7190,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 7,
 "level": 1,
@@ -7205,7 +7208,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 8,
 "level": 1,
@@ -7223,7 +7226,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 9,
 "level": 1,
@@ -7241,7 +7244,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 10,
 "level": 1,
@@ -7259,7 +7262,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 11,
 "level": 1,
@@ -7277,7 +7280,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 12,
 "level": 1,
@@ -7295,7 +7298,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 13,
 "level": 1,
@@ -7313,7 +7316,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 14,
 "level": 1,
@@ -7331,7 +7334,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 15,
 "level": 1,
@@ -7349,7 +7352,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 16,
 "j": 16,
 "level": 1,
@@ -7385,7 +7388,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 17,
 "j": 5,
 "level": 1,
@@ -7403,7 +7406,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 17,
 "j": 6,
 "level": 1,
@@ -7439,7 +7442,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 17,
 "j": 8,
 "level": 1,
@@ -7457,7 +7460,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 17,
 "j": 9,
 "level": 1,
@@ -7493,7 +7496,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 17,
 "j": 11,
 "level": 1,
@@ -7511,7 +7514,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 17,
 "j": 12,
 "level": 1,
@@ -7547,7 +7550,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 17,
 "j": 14,
 "level": 1,
@@ -7565,7 +7568,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 17,
 "j": 15,
 "level": 1,
@@ -7601,7 +7604,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 18,
 "j": 4,
 "level": 1,
@@ -7619,7 +7622,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 18,
 "j": 5,
 "level": 1,
@@ -7655,7 +7658,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 18,
 "j": 7,
 "level": 1,
@@ -7673,7 +7676,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 18,
 "j": 8,
 "level": 1,
@@ -7709,7 +7712,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 18,
 "j": 10,
 "level": 1,
@@ -7727,7 +7730,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 18,
 "j": 11,
 "level": 1,
@@ -7763,7 +7766,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 18,
 "j": 13,
 "level": 1,
@@ -7781,7 +7784,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 18,
 "j": 14,
 "level": 1,
@@ -7817,7 +7820,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 18,
 "j": 16,
 "level": 1,
@@ -7835,7 +7838,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 4,
 "level": 1,
@@ -7853,7 +7856,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 5,
 "level": 1,
@@ -7871,7 +7874,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 6,
 "level": 1,
@@ -7889,7 +7892,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 7,
 "level": 1,
@@ -7907,7 +7910,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 8,
 "level": 1,
@@ -7925,7 +7928,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 9,
 "level": 1,
@@ -7943,7 +7946,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 10,
 "level": 1,
@@ -7961,7 +7964,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 11,
 "level": 1,
@@ -7979,7 +7982,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 12,
 "level": 1,
@@ -7997,7 +8000,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 13,
 "level": 1,
@@ -8015,7 +8018,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 14,
 "level": 1,
@@ -8033,7 +8036,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 15,
 "level": 1,
@@ -8051,7 +8054,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 19,
 "j": 16,
 "level": 1,
@@ -8087,7 +8090,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 20,
 "j": 5,
 "level": 1,
@@ -8105,7 +8108,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 20,
 "j": 6,
 "level": 1,
@@ -8141,7 +8144,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 20,
 "j": 8,
 "level": 1,
@@ -8159,7 +8162,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 20,
 "j": 9,
 "level": 1,
@@ -8195,7 +8198,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 20,
 "j": 11,
 "level": 1,
@@ -8213,7 +8216,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 20,
 "j": 12,
 "level": 1,
@@ -8249,7 +8252,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 20,
 "j": 14,
 "level": 1,
@@ -8267,7 +8270,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 20,
 "j": 15,
 "level": 1,
@@ -8303,7 +8306,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 21,
 "j": 4,
 "level": 1,
@@ -8321,7 +8324,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 21,
 "j": 5,
 "level": 1,
@@ -8357,7 +8360,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 21,
 "j": 7,
 "level": 1,
@@ -8375,7 +8378,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 21,
 "j": 8,
 "level": 1,
@@ -8411,7 +8414,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 21,
 "j": 10,
 "level": 1,
@@ -8429,7 +8432,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 21,
 "j": 11,
 "level": 1,
@@ -8465,7 +8468,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 21,
 "j": 13,
 "level": 1,
@@ -8483,7 +8486,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 21,
 "j": 14,
 "level": 1,
@@ -8519,7 +8522,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_C",
 "i": 21,
 "j": 16,
 "level": 1,
@@ -8537,7 +8540,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 4,
 "level": 1,
@@ -8555,7 +8558,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 5,
 "level": 1,
@@ -8573,7 +8576,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 6,
 "level": 1,
@@ -8591,7 +8594,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 7,
 "level": 1,
@@ -8609,7 +8612,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 8,
 "level": 1,
@@ -8627,7 +8630,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 9,
 "level": 1,
@@ -8645,7 +8648,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 10,
 "level": 1,
@@ -8663,7 +8666,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 11,
 "level": 1,
@@ -8681,7 +8684,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 12,
 "level": 1,
@@ -8699,7 +8702,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 13,
 "level": 1,
@@ -8717,7 +8720,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 14,
 "level": 1,
@@ -8735,7 +8738,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 15,
 "level": 1,
@@ -8753,7 +8756,7 @@
 }
 },
 {
-"piece": "FT_U_Slab",
+"piece": "FT_U_Slab_B",
 "i": 22,
 "j": 16,
 "level": 1,
@@ -8789,7 +8792,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 0,
 "j": 7,
 "level": 0,
@@ -8825,7 +8828,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 0,
 "j": 11,
 "level": 0,
@@ -8861,7 +8864,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 0,
 "j": 15,
 "level": 0,
@@ -8879,7 +8882,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 23,
 "j": 5,
 "level": 0,
@@ -8915,7 +8918,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 23,
 "j": 9,
 "level": 0,
@@ -8951,7 +8954,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 23,
 "j": 13,
 "level": 0,
@@ -8987,7 +8990,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 3,
 "j": 17,
 "level": 0,
@@ -9005,7 +9008,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 5,
 "j": 17,
 "level": 0,
@@ -9041,7 +9044,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 9,
 "j": 17,
 "level": 0,
@@ -9077,7 +9080,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 13,
 "j": 17,
 "level": 0,
@@ -9095,7 +9098,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 15,
 "j": 17,
 "level": 0,
@@ -9131,7 +9134,7 @@
 }
 },
 {
-"piece": "FT_K_Berm",
+"piece": "FT_K_Berm_B",
 "i": 19,
 "j": 17,
 "level": 0,

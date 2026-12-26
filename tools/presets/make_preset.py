@@ -447,7 +447,7 @@ def main():
             names = [c for c, _ in chunks_of(entry, e["mat"])] + [f"{name}_{p}" for p in e.get("parts", [])] + [f"{name}__Frame"]
             prep = {"kind": "building", "keepOrigin": True, "sharedSlots": "FT_Textures", "parts": names}
             if e.get("wall"):
-                prep["mount"] = {"backY": 0.875, "keepZ": True}     # back on a 0.25 m wall face in the cell behind
+                prep["mount"] = {"backY": e.get("backY", 0.875), "keepZ": True}     # back on a 0.25 m wall face in the cell behind
             elif e.get("ceiling"):
                 prep["mount"] = {"topZ": 2.75}                      # under the ceiling (level floor + 3 m - 0.25 m)
             art["prep"][name] = prep
