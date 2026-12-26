@@ -15,3 +15,8 @@ fix that only changed the steps' order (730, 12-26) would have been tested witho
 now comes after more steps than before is made again too. A failed art step is told at once, not after all
 the others. No pass is kept from a test with a failed art step: nothing records which art a smoke looks at, and a missing broken-building model is
 replaced by plain cubes without a word.
+
+**The gate (12-26):** sneed: "you have rules and keep forgetting them". Every pre-flight rule is now in one table, `tools/gate_rules.py`: 28 were held by a
+check already, 14 got one (main merged in, full online run green on this code, functions without a body, art steps nothing starts, panels no test draws,
+and so on), 15 can't be judged by a script and need a written answer with proof in `docs/gate/<pack>.json`. `tools/pack_gate.py` ends with it and one
+FAIL keeps the pack out. How: `docs/setup/pack-gate.md`. Nothing starts it by itself yet: that would take a job in `sim.yml` or a line in `backlog.py`.
