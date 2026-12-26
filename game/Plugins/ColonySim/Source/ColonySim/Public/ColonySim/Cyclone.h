@@ -104,7 +104,7 @@ public:
     CycloneWind windOn(float x, float y, int level, float up) const;
     // A place under the open sky that a storm of the weather is over or about to be.
     bool gale(CellPos cell) const;
-    bool weatherOn() const;
+    bool weatherOn() const;  // one that is dying down doesn't count
 
     // Every step, before what flies moves.
     void step(Rng& rng);

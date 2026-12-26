@@ -186,7 +186,7 @@ void CycloneSystem::endWeather() {
 }
 
 bool CycloneSystem::weatherOn() const {
-    return std::any_of(storms_.begin(), storms_.end(), [](const CycloneStorm& c) { return c.weather; });
+    return std::any_of(storms_.begin(), storms_.end(), [](const CycloneStorm& c) { return c.weather && c.fade == 0; });
 }
 
 bool CycloneSystem::near(float x, float y) const {

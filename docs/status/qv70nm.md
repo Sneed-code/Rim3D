@@ -9,5 +9,6 @@ On top of mks6fz-arcana (all spells, void rift, focus). sneed asked for it on 20
 - Shared files changed: `Rooms`, `Thrown`, `Combat.h`, `Commands.h`, `Replay`, `Bridge`, `Save` (new section `cyclones`), `Sim`, `Disasters`, `Jobs`, `NeedJobs`, `JobSystem`,
   `Snapshot.h`, `DevEvents.cpp`, `Loose`, `Abilities`, `Spells`, `SpellsMore`, `SimSpells`, `WindSubsystem`, `LooseSubsystem`, `SpellSubsystem`, `SpellArtCommandlet`,
   `FoliageMaterialsCommandlet`, `ColonyHudDevEvents`, `KeyBindings`, `ActionBar` (15 slots now, the new one on /), `check_defs.py`.
+- 2026-12-26: all 3,711 unit tests that run and the 49 other tests pass in the cloud, check_defs, uecheck, shader check. After the last small fix (a new storm beside one just cleared) the 155 tests it touches again.
 - On the PC: art steps `cyclone-art` (new) and `foliage-materials` (changed). Smokes: `cyclone`, `spells`, `devevents`. No files to copy by hand.
 - Stand-in: the icon `ability_twister` is drawn by a script; a painted one can come with the next sheet of icons.

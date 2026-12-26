@@ -87,10 +87,11 @@ void Sim::setUpCyclones(uint64_t seed) {
     for (const CycloneKind kind : {CycloneKind::Twister, CycloneKind::Cyclone}) {
         const std::string name = kind == CycloneKind::Twister ? "Twister" : "Cyclone";
         narrator_->setWorker(name, [this, seed, kind](IncidentFiring& f) {
-            if (cyclones_->weatherOn() || disasters_->isActive(DisasterKind::Cyclone)) {
+            if (disasters_->isActive(DisasterKind::Cyclone)) {
                 f.error = "one is on already";
                 return false;
             }
+            cyclones_->endWeather();  // one that was cleared this moment dies down beside the new one
             // It comes for the colony, and misses by a little: over the middle of where its people are.
             float mx = 0.0f, my = 0.0f;
             int people = 0;
@@ -179,10 +180,10 @@ void Sim::setUpCyclones(uint64_t seed) {
 
 void Sim::stepCyclones() {
     const bool before = cyclones_->weatherOn();
+    if (before && !disasters_->isActive(DisasterKind::Cyclone)) {
+        cyclones_->endWeather();  // cleared from the developer menu
+    }
     if (before && time_.steps % 30 == 0) {
-        if (!disasters_->isActive(DisasterKind::Cyclone)) {
-            cyclones_->endWeather();  // cleared from the developer menu
-        }
         // Its own rain and cloud, from when it sets off.
         const bool near = std::any_of(cyclones_->storms().begin(), cyclones_->storms().end(), [](const CycloneStorm& c) { return c.weather && c.wait == 0 && c.fade == 0; });
         if (near && time_.steps % 9000 == 0) {
