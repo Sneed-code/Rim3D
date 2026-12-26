@@ -191,6 +191,8 @@ struct BodyLifePose {
     float tailWag = 0.0f;
     float tailLow = 0.0f;
     float frill = 0.0f;       // 0 folded flat against the head, 1 spread right out
+    float braced = 0.0f;     // 0 to 1: somebody is on its back, which holds still as one piece: it leans from the hips only
+                             // and the look is the neck's and the head's alone
 };
 
 // The ears that go with a made face, from ARKit's curves for it (0 to 1): the creator's expressions and the photo faces.
@@ -246,6 +248,7 @@ private:
         float slope = 0.0f, wind = 0.0f, windSide = 0.0f, load = 0.0f;
         float duck = 0.0f, duckWant = 0.0f, duckHold = 0.0f, nerve = 1.0f;
         float on = 0.0f;  // 0 to 1: how much of it all shows
+        float braced = 0.0f;
         float unseen = 0.0f;
         float pant = 0.0f, pantPhase = 0.0f, swallowIn = 0.0f, swallow = 0.0f;
         float tongueLean = 0.0f;                // which side a panting tongue hangs over, and how far (-1 to 1)
