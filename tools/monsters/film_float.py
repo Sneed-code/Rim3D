@@ -1,0 +1,258 @@
+"""The film of the Onlooker (docs/design/onlooker.md): the finished body on plain ground, its own movements, the rays drawn by the game's own
+shader (tools/spellfx/preview.js), its fall by the game's own rule for loose things (limp.py's run of it), its own sounds.
+
+  python3 tools/monsters/film_float.py <folder with Body.npz and T_*.png> <limp.out> frames <shot> <part> <parts> <out folder> [WxH samples]
+  ... still <shot> <seconds> <out.jpg> [WxH samples]      one picture
+  ... rays <out folder>                                   lays the rays over the pictures that have some
+  ... cut <out folder> <out.mp4>                          all of it, with sound"""
+import json
+import math
+import os
+import subprocess
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "../party_line"))
+import acts_float as af  # noqa: E402
+from rig import Rig, blend, runner  # noqa: E402
+
+FPS, WHO = 24, "Onlooker"
+FOLDER, LIMP, JOB = sys.argv[1:4]
+SIZES = {"young": 0.60, "grown": 1.15, "old": 1.60}
+MARK = np.array((0.10, -4.6, 1.02))                       # what it looks at, in its own space at size 1
+LIGHT = [(1.0, 0.42, 0.13), (0.42, 0.72, 1.0), (0.62, 0.44, 1.0), (0.50, 1.0, 0.22)]
+RIG = Rig(FOLDER, WHO)
+_aimed = af.aimed
+af.aimed = lambda rig, t, at, sure, seed=0: _aimed(rig, t, MARK, sure, seed)
+
+
+def ease(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def mixed(a, b, k):
+    from rig import Act
+    out = Act(a.rig)
+    out.R = np.array([blend(p, q, k) for p, q in zip(a.R, b.R)])
+    out.T = a.T * (1 - k) + b.T * k
+    out.extra = blend(a.extra[0], b.extra[0], k), a.extra[1] * (1 - k) + b.extra[1] * k
+    return out
+
+
+def act(does, t, fast=None):
+    """The clips one after another as the game blends them, 0.18 s."""
+    def one(i):
+        at, clip = does[i]
+        if clip == "Go":
+            return af.go(RIG, (t * 0.36) % 1.0, 1.0)
+        fn, long = af.CLIPS[WHO][clip][:2]
+        return fn(RIG, (t - at) % long if clip == "Idle" else min(max(0.0, t - at), long))
+    i = max(0, sum(q[0] <= t for q in does) - 1)
+    k = ease((t - does[i][0]) / 0.18)
+    return one(i) if i == 0 or k >= 1 else mixed(one(i - 1), one(i), k)
+
+
+def fallen():
+    """Its fall, one (G, J) for every 24th of a second, from the way it stood in Idle's first moment."""
+    said = open(LIMP).read().split("\n")
+    part_of = json.load(open(LIMP + ".parts"))
+    rows, on = {}, False
+    for line in said:
+        w = line.split()
+        if not w:
+            continue
+        if w[0] == "take":
+            on = w[1].endswith(".still")
+        elif on:
+            rows.setdefault(int(w[1]), {})[int(w[0].split(".")[1]) if "." in w[0] else 0] = [float(q) for q in w[2:9]]
+    out = []
+    for f in sorted(rows):
+        G, J = np.empty((len(RIG.names), 3, 3)), np.empty((len(RIG.names), 3))
+        for b, p in enumerate(part_of):
+            x, y, z, a, b_, c, w = rows[f][p]
+            G[b] = [[1 - 2 * (b_ * b_ + c * c), 2 * (a * b_ - c * w), 2 * (a * c + b_ * w)], [2 * (a * b_ + c * w), 1 - 2 * (a * a + c * c), 2 * (b_ * c - a * w)], [2 * (a * c - b_ * w), 2 * (b_ * c + a * w), 1 - 2 * (a * a + b_ * b_)]]
+            J[b] = G[b] @ RIG.head[b] + (x, y, z)
+        out.append((G, J))
+    return out
+
+
+# shot: seconds, clips, camera from and to and lens, how it moves (seconds -> place, facing), which eyes look when, its size
+SHOTS = {
+    "hang": dict(seconds=4.0, does=[(0, "Idle")], eye=((2.0, -3.6, 1.55), (0.9, -3.9, 1.35)), to=(0, 0, 1.42), lens=44, cries=[(0.1, "Idle")]),
+    "come": dict(seconds=2.6, does=[(0, "Go"), (1.75, "Attack")], eye=((-2.5, -3.4, 1.2), (-2.5, -3.4, 1.2)), to=(0.2, -0.6, 1.35), lens=30, way=((5.2, 3.6), (0.2, -0.3), 1.75, -112), cries=[(1.72, "Effort"), (2.06, "Bite")]),
+    "gaze": dict(seconds=3.3, does=[(0, "Idle"), (0.35, "Gaze")], eye=((-4.3, -4.9, 1.75), (-4.0, -4.9, 1.7)), to=(0.0, -2.35, 1.35), lens=30, target=True, dim=0.42,
+                 looks=[(0.35, 1.15, 1.85, "StalkB", 0), (0.62, 1.42, 2.1, "StalkH", 1), (1.5, 2.2, 2.75, "StalkC", 3)], cries=[]),
+    "dies": dict(seconds=3.6, does=[(0, "Idle")], eye=((2.3, -3.9, 1.5), (1.9, -3.9, 1.3)), to=(0.0, -0.35, 0.95), lens=34, fall=0.45, cries=[(0.42, "Hurt"), (0.62, "Death")]),
+}
+
+
+def moment(shot, t, run, fall):
+    s, size = SHOTS[shot], SIZES["grown"]
+    at, yaw = np.zeros(2), -90.0
+    if "way" in s:
+        a, b, long, yaw = np.array(s["way"][0]), np.array(s["way"][1]), *s["way"][2:]
+        k = min(t / long, 1.0)
+        at = a + (b - a) * (1 - (1 - k) ** 1.6)
+        run_yaw = math.degrees(math.atan2(*(b - a)[::-1]))
+        yaw = run_yaw + ((yaw - run_yaw + 180) % 360 - 180) * ease((t - 0.9) / 0.9)
+    if "fall" in s and t >= s["fall"]:
+        G, J = fall[min(round((t - s["fall"]) * FPS), len(fall) - 1)]
+        return G, J * size
+    clip_t = t - s.get("fall", 0.0)
+    G, J = run.step(1 / FPS, (0, 0, 0), math.radians(yaw), act(s["does"], clip_t if "fall" in s else t))
+    return G, J * size + (*at, 0)
+
+
+def looks(shot, t, G, J):
+    """The eyes at it now: where from, where to, kind, how full, how much of a line. As UGazeRaySubsystem has them."""
+    out, size = [], SIZES["grown"]
+    for begins, burns, ends, stalk, kind in SHOTS[shot].get("looks", ()):
+        if not begins <= t < ends + 0.14:
+            continue
+        i = RIG.at[stalk + "_Eye"]
+        eye = J[i] + G[i] @ (0, -0.04, 0) * size
+        fills = max(0.12, min(1.0, (t - begins) / (burns - begins)) ** 1.7) if t < burns else 1.0
+        off = 1.0 if t < ends else 1 - (t - ends) / 0.14
+        out.append((eye, MARK * size + (0.10 * (kind - 1), 0.0, 0.16 * (1 - kind) + 0.12 * math.sin(2 * t)), kind, fills * off, min(1.0, max(0.0, (t - burns) / 0.05)) * off))
+    return out
+
+
+def picture(shot, times, out, size, samples):
+    import bpy
+    import film
+    import look
+    import show_onlooker as show
+    from mathutils import Vector
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = SHOTS[shot]
+    o, _ = film.body(RIG, WHO, FOLDER)
+    show.stage(s.get("dim", 1.0))
+    if s.get("target"):
+        stone = look.N("stone")
+        stone.set(Base_Color=stone.ramp(stone.noise(5, 9, 0.7), (0.3, (0.16, 0.155, 0.15)), (0.7, (0.30, 0.29, 0.27))), Roughness=0.85, Normal=stone.bump(stone.noise(14, 9, 0.7), 0.03, 0.6))
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(*(MARK[:2] * SIZES["grown"] + (0, -0.40)), 1.0))
+        slab = bpy.context.object
+        slab.scale = (1.5, 0.45, 2.0)
+        bpy.ops.object.transform_apply(scale=True)
+        for kind, much in (("SUBSURF", 6), ("DISPLACE", 0.10)):
+            m = slab.modifiers.new(kind, kind)
+            if kind == "SUBSURF":
+                m.levels = m.render_levels = much
+                m.subdivision_type = "SIMPLE"
+            else:
+                m.texture, m.strength = bpy.data.textures.new("rock", "CLOUDS"), much
+                m.texture.noise_scale, m.texture.noise_depth = 0.35, 6
+        slab.data.materials.append(stone.m)
+        bpy.ops.object.shade_smooth()
+    show.setup(size, samples)
+    bpy.context.scene.cycles.max_bounces = 3
+    lamps = []
+    for _ in range(4):
+        d = bpy.data.lights.new("ray", "POINT")
+        d.shadow_soft_size = 0.05
+        q = bpy.data.objects.new("ray", d)
+        bpy.context.scene.collection.objects.link(q)
+        lamps.append(q)
+    fall = fallen() if "fall" in s else None
+    run, me = runner(RIG), o.data
+    os.makedirs(out, exist_ok=True)
+    for t in times:
+        f = round(t * FPS)
+        file = f"{out}/{shot}_{f:04d}.jpg"
+        if os.path.exists(file):
+            continue
+        G, J = moment(shot, t, run, fall)
+        size_ = SIZES["grown"]
+        p = sum(RIG.W[:, k, None] * (J[RIG.I[:, k]] + np.einsum("nij,nj->ni", G[RIG.I[:, k]], RIG.P - RIG.head[RIG.I[:, k]]) * size_) for k in range(4))
+        me.vertices.foreach_set("co", p.astype(np.float32).ravel())
+        me.update()
+        k = ease(t / s["seconds"])
+        eye = Vector(np.array(s["eye"][0]) * (1 - k) + np.array(s["eye"][1]) * k)
+        show.camera(eye, s["to"], s["lens"])
+        rays = looks(shot, t, G, J)
+        for q in lamps:
+            q.hide_render = True
+        n = 0
+        for a, b, kind, fills, shows in rays:
+            back = (a - b) / np.linalg.norm(a - b)
+            for spot, power in ((a - back * 0.10, 5 * fills + 16 * shows), (b + back * 0.20, 85 * shows)):
+                if power > 0.05 and n < len(lamps):
+                    lamps[n].hide_render, lamps[n].location, lamps[n].data.color, lamps[n].data.energy = False, spot, LIGHT[kind], power * (0.9 + 0.1 * math.sin(97 * t + kind))
+                    n += 1
+        bpy.context.scene.render.filepath = file
+        bpy.ops.render.render(write_still=True)
+        if rays:
+            w, h = map(int, size.split("x"))
+            json.dump({"w": w, "h": h, "cam": list(eye), "look": list(s["to"]), "lens": s["lens"], "t": t, "back": [0, 0, 0],
+                       "rays": [{"from": a.tolist(), "to": b.tolist(), "kind": kind, "wide": 0.15 * size_ * 0.86, "fills": fills, "shows": shows} for a, b, kind, fills, shows in rays]}, open(file.replace(".jpg", ".json"), "w"))
+        print(file, flush=True)
+
+
+def lay(out):
+    """The rays' own light over the pictures: they only add."""
+    import glob
+    from PIL import Image, ImageChops
+    jobs = []
+    for q in sorted(glob.glob(out + "/*_[0-9][0-9][0-9][0-9].json")):
+        if os.path.exists(q.replace(".json", ".rays.jpg")):
+            continue
+        jobs.append({**json.load(open(q)), "out": q.replace(".json", ".ray.jpg")})
+    if jobs:
+        json.dump(jobs, open(out + "/jobs", "w"))
+        subprocess.run(["node", os.path.join(HERE, "../spellfx/preview.js"), out + "/jobs"], check=True, stdout=subprocess.DEVNULL)
+    for j in jobs:
+        ImageChops.screen(Image.open(j["out"].replace(".ray.jpg", ".jpg")).convert("RGB"), Image.open(j["out"]).convert("RGB")).save(j["out"].replace(".ray.jpg", ".rays.jpg"), quality=94)
+
+
+def cut(folder, out):
+    import glob
+    import soundfile as sf
+    root = os.path.join(HERE, "../..")
+    art = next(i for i in json.load(open(root + "/assets/animal_art.json"))["imports"] if i["model"] == WHO)
+    rate, lines, heard, at = 48000, [], [], 0.0
+    for name, s in SHOTS.items():
+        count = round(s["seconds"] * FPS)
+        for f in range(count):
+            file = f"{folder}/{name}_{f:04d}.jpg"
+            laid = file.replace(".jpg", ".rays.jpg")
+            lines.append(f"file '{os.path.abspath(laid if os.path.exists(laid) else file)}'\nduration {1 / FPS:.6f}")
+        heard += [(at + t, f"{WHO}_{cry}", 1.0) for t, cry in s["cries"]]
+        heard += [(at + t0 + q["t"], q["cue"], 1.0) for t0, clip in s["does"] for q in art["sounds"] if q["role"] == clip and clip not in ("Idle", "Attack")]
+        for begins, burns, _, _, kind in s.get("looks", ()):
+            heard += [(at + begins, "Gaze_Aim", 0.8), (at + burns, "Gaze_" + ("Burn", "Cold", "Shove", "Rot")[kind], 1.0), (at + burns + 0.05, "Gaze_Hit", 0.8)]
+        at += count / FPS
+    track, turn = np.zeros((int((at + 0.2) * rate), 2), np.float32), {}
+    for t, name, loud in heard:
+        takes = sorted(glob.glob(f"{root}/game/Content/Rim3D/Sounds/cues/{name}/*.wav"))
+        assert takes, name
+        turn[name] = turn.get(name, -1) + 1
+        d, sr = sf.read(takes[turn[name] % len(takes)], dtype="float32", always_2d=True)
+        d = d.mean(1)
+        d = np.interp(np.arange(round(len(d) * rate / sr)) * sr / rate, np.arange(len(d)), d)[:max(0, len(track) - int(t * rate))]
+        track[int(t * rate):int(t * rate) + len(d)] += (d * loud)[:, None]
+    track *= 0.9 / max(0.9, np.abs(track).max())
+    sf.write(out + ".wav", track, rate)
+    open(out + ".txt", "w").write("\n".join(lines))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", out + ".txt", "-i", out + ".wav", "-r", str(FPS), "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True)
+    os.remove(out + ".txt"), os.remove(out + ".wav")
+
+
+if JOB == "frames":
+    NAME, PART, PARTS, OUT, *MORE = sys.argv[4:]
+    picture(NAME, [f / FPS for f in range(round(SHOTS[NAME]["seconds"] * FPS))][int(PART)::int(PARTS)], OUT, MORE[0] if MORE else "960x540", int(MORE[1]) if len(MORE) > 1 else 20)
+elif JOB == "still":
+    NAME, WHEN, OUT, *MORE = sys.argv[4:]
+    FOR = OUT + ".d"
+    picture(NAME, [round(float(WHEN) * FPS) / FPS], FOR, MORE[0] if MORE else "960x540", int(MORE[1]) if len(MORE) > 1 else 20)
+    lay(FOR)
+    DONE = sorted(os.listdir(FOR), key=lambda q: (".rays." in q, "ray" not in q))[-1]
+    os.replace(f"{FOR}/{DONE}", OUT)
+    subprocess.run(["rm", "-r", FOR], check=True)
+elif JOB == "rays":
+    lay(sys.argv[4])
+elif JOB == "cut":
+    cut(*sys.argv[4:])

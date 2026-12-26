@@ -47,7 +47,7 @@
  },
  "Onlooker": {
   "gait": {},
-  "carry": {"limp": [["_Lid", "helper"], ["_Eye", "helper"], ["Lid", "helper"], ["Brow", "helper"], ["Gill", "helper"], ["Eye", "helper"], ["Stalk", "tentacle"], ["Tongue", "tentacle"], ["Jaw", "jaw"]], "bow": {}, "throw": {}, "fingerNear": 0, "fingerFar": 0,
+  "carry": {"limp": [["_Lid", "helper"], ["_Eye", "helper"], ["Lid", "helper"], ["Brow", "helper"], ["Gill", "helper"], ["Eye", "helper"], ["Stalk", "stalk"], ["Tongue", "tentacle"], ["Jaw", "jaw"]], "bow": {}, "throw": {}, "fingerNear": 0, "fingerFar": 0,
             "blendSeconds": 0.18, "turnDeg": 150, "flesh": [0.20, 0.10, 0.13]},
   "sever": {"head": ["Jaw"], "leftArm": ["StalkB_2", "StalkC_2"], "rightArm": ["StalkG_2", "StalkH_2"], "leftLeg": ["StalkD_2", "StalkE_2"], "rightLeg": ["StalkI_2", "StalkF_2"]},
   "neck": [], "walk": 1.4, "run": 5.4, "round": [6.0, 4.0], "middle": [0, 0, 1.13], "hover": 0.55, "caps": {}

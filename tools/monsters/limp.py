@@ -178,6 +178,7 @@ def main():
         said = run.communicate()[0]
         print(said.replace(name + " partOf", "partOf", 1).split("\n", 1)[1].rstrip() if "-v" in sys.argv else f"{name}: {said.count('  part ')} parts")
         part_of = np.array([int(q) for q in next(l for l in said.split("\n") if " partOf " in l).split(" partOf ")[1].split()])
+        json.dump(part_of.tolist(), open(f"{WORK}/{name}.out.parts", "w"))   # film_float.py draws from it
         frames, how = {}, None
         for l in open(f"{WORK}/{name}.out"):
             w = l.split()

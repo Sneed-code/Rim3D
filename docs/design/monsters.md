@@ -413,3 +413,7 @@ There was a third, a stone gateway; sneed didn't like it (2026-12-25), so no mor
 - The rule of all monsters holds: never downed, nothing lost while alive, the killing blow takes the part it hit (`rig.sever`).
 - Dead: china all at once into its pieces. Wood goes over limp, its trunk stiff and its roots and arms loose, and once its crown is halfway down boughs and arms break off and leaves fly.
 - Code: `HardBreak.h/.cpp` (stuff, bits, spills), `ASimAnimalActor::BreakHard`. Pieces are real ones of the model, by bone, through the same code as the machines' lost parts.
+
+## All eyes (sneed 2026-12-26)
+
+The Onlooker, its young and the old one: a floating body with a great eye, a mouth and nine small eyes that burn, freeze, throw and rot. The first monster that hurts from afar. All of it: [onlooker.md](onlooker.md).

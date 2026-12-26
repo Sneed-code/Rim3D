@@ -114,3 +114,9 @@ Cries (idle, hurt, effort, death) are named in the def; everything that belongs 
 `assets/sound_monsters_hard.json` and the wood and thuds of the three before. None of them has a voice: what they say is said with what they are made of. The Clatter's roar is every
 plate it has, shaken, and then silence; the Widow Fig pulls roots out of wet ground. Loudness is set per piece, so leaves are kept 5 dB
 under the rest or they hiss over everything.
+
+## All eye and all mouth (sneed 2026-12-26)
+
+`python3 tools/sounds/monsters_float.py --raw FOLDER` makes `Onlooker_*` and `Gaze_*` (52 files, 13 cues) from the recordings of the three monsters and the races' people. The Onlooker breathes through all its
+gills at once, its eyes click wet in their sockets, and its call is a question asked with a throat that size. A look is heard twice: the eye filling (`Gaze_Aim`, the warning), then the
+line in its own voice (`Burn`, `Cold`, `Shove`, `Rot`) and the spot it lands on (`Hit`).

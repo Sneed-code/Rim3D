@@ -31,6 +31,7 @@
       { "words": ["spine", "chest", "back", "torso", "pelvis", "hips", "belly", "body"], "bend": 18, "twist": 12 },
       { "words": ["tail"], "bend": 38, "twist": 12 },
       { "words": ["wing", "feather"], "bend": 60, "twist": 30 },
+      { "words": ["stalk"], "bend": 85, "twist": 25 },
       { "words": ["ear", "ears", "trunk", "antenna", "tentacle", "strap", "hair"], "bend": 45, "twist": 15 },
       { "words": ["piston", "strut", "ram"], "bend": 8, "twist": 4 }
     ],

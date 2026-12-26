@@ -41,3 +41,14 @@ light on that bone, and `ASimAnimalActor::DrawLamp` turns both out while it stri
 The Clatter and the Widow Fig: `pieces.py` builds a body from pieces that never bend, `made_of.py` is its glazes and bark, `acts_hard.py` its movements, `show_hard.py` its
 pictures. Differences: each piece hangs on one bone, whole (`body.py` does this by itself when a shape has no flesh); movement has the stuff in it, so china ticks from hold to hold, wood comes
 round late.
+
+## Floating ones
+
+The [Onlooker](onlooker.md) has no legs. In `rigs.json` that is `"round"` (seconds a walking and a running round last), `"middle"` (what it turns about) and `"hover"` (how high it hangs); `rig.runner(rig)` gives
+the runner that fits, and `acts_float.py` has its movements.
+
+- Movements are laid over one another by slow waves whose lengths divide the clip's, so a 12 s idle closes without a seam and no two eyes move together.
+- Eyes jump and hold still. Smooth eye movement looks asleep.
+- Its fall is `Act.falls` and `Act.limp`: it lands on whatever is lowest, and slack parts hang until the ground or the body holds them.
+- Several sizes and hides of one body: `SIZES` and `COATS` in `pack.py`, `body.py --coats`. A hide costs one picture of colour per sheet, a minute or two.
+- A raised lip painted wet and red reads as lipstick. Keep the red behind the teeth and the lip the colour of the hide.
