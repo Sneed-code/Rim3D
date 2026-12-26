@@ -12,7 +12,8 @@ crash hit a second time while its fix waited in the next pack).
 A smoke runs on a pack only if it has passed on the PC with main as it is (tools/smoke_passes.json), whether the changed files start it or
 somebody asks for it: 733 lost its test on 2026-12-26 to two extras that were broken long before it.
 
-Every line it prints wants one look; the ticks go in the pack's docs/status note. A line marked FAIL is a mistake for certain (exit code 1).
+Every line it prints wants one look. A line marked FAIL keeps the pack out of the line (exit code 1). It ends with tools/gate_rules.py: every
+pre-flight rule, and the written answers with proof that a script can't replace (docs/setup/pack-gate.md).
 """
 
 import argparse
@@ -145,10 +146,11 @@ def longestElseIf(code):
 
 
 def main(argv=None):
+    import gate_rules  # it uses this file's functions
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="what the pack is built on; without it only the known fixes are checked")
     ap.add_argument("--ref", default="HEAD")
-    ap.add_argument("--smokes", default="", help="those asked for by hand, as for backlog.py add")
+    ap.add_argument("--smokes", default="", help="more than those the pack's note asks for by hand, as for backlog.py add")
     a = ap.parse_args(argv)
     bad = 0
     refs = [a.ref, *git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main", "refs/remotes/origin/claude/*mks6fz*").split()]
@@ -188,7 +190,8 @@ def main(argv=None):
     new = [f for f in git("diff", "--name-only", "--diff-filter=A", base, a.ref).splitlines()]
     print("\nnew PC tests (run each one's sim half in the cloud): " + (", ".join(p.split("SmokeTest")[-1][:-4] for p in new if "/SmokeTest" in p) or "none"))
     hub = "game/Source/Rim3D/SmokeTest.cpp"
-    specs = prtest.ptSmokesFor(files, json.loads(git("show", f"{a.ref}:tools/pcqueue/smoke_map.json"))) + shlex.split(a.smokes)
+    noted = gate_rules.Gate(a.base, a.ref).notedSmokes() or []
+    specs = prtest.ptSmokesFor(files, json.loads(git("show", f"{a.ref}:tools/pcqueue/smoke_map.json"))) + shlex.split(a.smokes) + noted
     names = list(dict.fromkeys(prtest.ptSmokeName(s) for s in specs))
     onMain, here = smokeNames(git("show", f"origin/main:{hub}")), smokeNames(git("show", f"{a.ref}:{hub}"))
     record = json.loads(git("show", f"{a.ref}:tools/smoke_passes.json"))
@@ -198,6 +201,7 @@ def main(argv=None):
         bad += 1
         print(f"FAIL smoke {name}: {why}. Run it on main first, or take it off and say why in the status note")
     print("new art commandlets (which pictures or models may rightly be missing?): " + (", ".join(p.split("/")[-1][:-4] for p in new if p.endswith("Commandlet.cpp")) or "none"))
+    bad += gate_rules.check(a.base, a.ref)
     return 1 if bad else 0
 
 
