@@ -39,7 +39,10 @@ State 12-24 5:50pm QLD: every file of points 1 and 3 to 6 is on the PC and check
 **Joined up here:** who may be with whom has one check, `SocialSystem::romanceAllowed` (from `j1te75`); `rppb7h`'s concubine rules (free adults only) sit on top of it.
 Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 
-**Smokes besides those of the changed files:** profile quests hud panels world sky fire water roads levels horizon load animals pool oil boats feasts scenes insectlair melee trade_gift sites devtravel spells mind feel convoys railway trade buildings duel fights hurt motion handson clothes gore sound animals_close screens. By hand: frame rate on a hillside with
+**Smokes to add by hand:** `profile quests hud panels sky fire water roads levels horizon load animals pool oil boats feasts scenes insectlair melee devtravel spells mind feel convoys railway buildings motion clothes gore screens rest`.
+
+Not asked for until each has a pass on main (pr-lessons 43): `fights hurt handson trade sound world`; `sites` and `animals_close` are no smokes, `duel` never ends. Five smokes only write down what
+they measure for now: docs/setup/record-only-checks.md. By hand: frame rate on a hillside with
 "Smooth ground" Off, Low and High, stutter while sprinting and driving; the forest's edge from 2 m and 10 m.
 
 12-25: `fznncp-more` 1a2f1611d (47 fixes from long games). Blasts reach cloth by the wind only (`UWindSubsystem::Blow`); `UClothSubsystem::Blast` is gone, it would have pushed twice.

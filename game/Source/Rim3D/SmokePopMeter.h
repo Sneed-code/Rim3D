@@ -32,6 +32,8 @@ struct FSmokePopMeter
 	FName MostBone;
 	float MostAt = 0.0f;
 	int32 Frames = 0;
+	/** This frame's biggest miss against its own bone's Allowed (AddTimed only). */
+	double FrameShare = 0.0;
 
 	void Reset()
 	{
@@ -62,6 +64,7 @@ struct FSmokePopMeter
 			return 0.0;
 		}
 		double Frame = 0.0;
+		FrameShare = 0.0;
 		for (int32 i = 0; i < UE_ARRAY_COUNT(Bones); ++i)
 		{
 			if (Mesh->GetBoneIndex(Bones[i]) == INDEX_NONE)
@@ -77,6 +80,7 @@ struct FSmokePopMeter
 				const double Miss = (Now - (Last[i] + (Last[i] - Before[i]) * Scale)).Size();
 				Frame = FMath::Max(Frame, Miss);
 				const double Limit = Allowed(Dt, i >= 2);
+				FrameShare = Dt > 0.0f ? FMath::Max(FrameShare, Miss / Limit) : 0.0;
 				if (Dt > 0.0f && Miss / Limit > WorstShare)
 				{
 					WorstShare = Miss / Limit;

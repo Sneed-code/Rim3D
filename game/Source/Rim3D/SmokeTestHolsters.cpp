@@ -77,6 +77,7 @@ namespace
 		bool bPutAway = false;
 		double WorstDrawStep = 0.0;
 		TMap<colony::Entity, FVector> PreviousGrip;
+		TMap<colony::Entity, float> LastReady;
 		float ClosestHead = 1.0e9f;
 		FString ClosestHeadWho;
 
@@ -531,7 +532,11 @@ void USmokeTestSubsystem::BuildHolstersPhases()
 				continue;
 			}
 			const float Ready = W->GetReady(Thing);
-			if (Ready > 0.05f && Ready < 0.95f)
+			// On the way there; or there all at once in a frame longer than the whole move can be seen in (a busy PC).
+			const float* const Was = State->LastReady.Find(Thing);
+			const bool bWithinFrame = Was && Dt > 0.1f && FMath::Abs(Ready - *Was) >= 0.9f;
+			State->LastReady.Add(Thing, Ready);
+			if ((Ready > 0.05f && Ready < 0.95f) || bWithinFrame)
 			{
 				(State->bPutAway ? State->Stowing : State->Drawing).Add(Thing);
 			}

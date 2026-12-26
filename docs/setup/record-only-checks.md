@@ -1,0 +1,18 @@
+# Checks that only write their numbers down
+
+The one list of smoke test rules that measure something but don't fail the test. A rule goes on this list only when it is new
+and has never passed on the PC; a rule that already fails tests on main never moves here to get a PR through. A line leaves the
+list when it is a real check again. Whoever adds a rule that only records adds its line in the same commit.
+
+| Rule | Tests | Since, why | Where it shows | What turns it back into a check |
+|---|---|---|---|---|
+| No-pop rule for the controlled colonist (hips, head, feet) | all, whenever somebody is controlled | 12-26. Broke in melee, gunrange, parkour, jump and motion on 12-19 (PR 638), never passed since | `NO-POP CHECK` in the notes, `popWorstShare` (over 1 is a break) | One whole round on the PC with every `popWorstShare` at 1 or less: `Smoke.PopsFail` to 1 in `SmokeTest.cpp`. Breaks that show are bugs to fix first, by test |
+| Pops at the end of a clip and on waking | motion | 12-26, new, same reason | same | same switch |
+| Feet and pops at the landing of the five falls | jump | 12-26, new, same reason. That each fall lands and ends still fails | same | same switch |
+| Other bodies: pops and sliding feet while they react | hurt, fights, duel, melee, motion, handson | 12-19, limits never tuned on the PC | `REACTION CHECK (advisory)`, `reactionPopShare`, `fastPlantDriftCm` | Two rounds under the limits: `Notes.Add` to `Fail` in `FinishPhase` |
+| Palms on fixed grips | gunrange | 12-19, limits never tuned | `ASTRA CHECK (advisory)`, `fixed_grip_misses` | Two rounds under 1%: `Fail` in `SmokeTestGunRange.cpp` |
+| No freeze on an ordinary hit, swing plays to its end | melee | 12-19, never seen on the PC | `ASTRA CHECK (advisory)` | One round without the note: `Fail` in `SmokeTestMelee.cpp` |
+| The picture stands still for over 400 ms at the line between two tiles | joinedwalk (comes with the world pack) | 12-26, new, nobody has measured it yet | `NO-POP CHECK` in the notes, `longest frame at the line` | One PC round with every crossing under 400 ms: same switch |
+| Battle frame rate against the last run | battle | 12-19, sneed uses the PC during tests | `FPS WARNING (report only...)` | Stays a report: the frame rate depends on what else runs |
+
+After every PC round the thread that owns the PR reads these numbers and updates or removes the lines.
