@@ -4,7 +4,7 @@ shader (tools/spellfx/preview.js), its fall by the game's own rule for loose thi
   python3 tools/monsters/film_float.py <folder with Body.npz and T_*.png> <limp.out> frames <shot> <part> <parts> <out folder> [WxH samples]
   ... still <shot> <seconds> <out.jpg> [WxH samples]      one picture (near, eye, far and kinds are only that)
   ... rays <out folder>                                   lays the rays over the pictures that have some
-  ... cut <out folder> <out.mp4>                          all of it, with sound"""
+  ... cut <out folder> <out.mp4> [shot ...]               all of it or those shots, with sound"""
 import json
 import math
 import os
@@ -18,6 +18,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(1, os.path.join(HERE, "../party_line"))
 import acts  # noqa: E402,F401  (gives acts_float its two helpers)
 import acts_float as af  # noqa: E402
+from drool import Wet  # noqa: E402
 from rig import Rig, blend, runner  # noqa: E402
 
 FPS, WHO = 24, "Onlooker"
@@ -26,6 +27,7 @@ SIZES = {"young": 0.60, "grown": 1.15, "old": 1.60}
 MARK = np.array((0.10, -4.6, 1.02))                       # what it looks at, in its own space at size 1
 LIGHT = [(1.0, 0.42, 0.13), (0.42, 0.72, 1.0), (0.62, 0.44, 1.0), (0.50, 1.0, 0.22)]
 RIG = Rig(FOLDER, WHO)
+PLACES = json.load(open(FOLDER + "/Drool.json"))["places"]
 _aimed = af.aimed
 af.aimed = lambda rig, t, at, sure, seed=0: _aimed(rig, t, MARK, sure, seed)
 
@@ -88,6 +90,10 @@ SHOTS = {
     "gaze": dict(seconds=3.3, does=[(0, "Idle"), (0.35, "Gaze")], eye=((-5.8, -5.5, 1.8), (-5.5, -5.6, 1.75)), to=(0.0, -2.95, 1.45), lens=26, target=True, dim=0.42,
                  looks=[(0.35, 1.15, 1.85, "StalkB", 0), (0.62, 1.42, 2.1, "StalkH", 1), (1.5, 2.2, 2.75, "StalkC", 3)], cries=[]),
     "dies": dict(seconds=3.6, does=[(0, "Idle")], eye=((2.3, -3.9, 1.5), (1.9, -3.9, 1.3)), to=(0.0, -0.2, 1.42), follows=(0.95, 0.5, -0.55), lens=32, fall=0.45, cries=[(0.42, "Hurt"), (0.62, "Death")]),
+    # its mouth: at rest, then after somebody
+    "drool": dict(seconds=4.0, does=[(-3.0, "Idle")], eye=((1.05, -2.35, 1.12), (0.75, -2.45, 1.02)), to=(0.0, -0.40, 1.10), lens=32, wet=[(0, 0.5)], cries=[(0.1, "Idle")]),
+    "hunt": dict(seconds=4.2, does=[(0, "Go"), (1.55, "Roar"), (3.25, "Attack")], eye=((-1.45, -3.1, 1.0), (-1.05, -2.9, 0.95)), to=(0.05, -0.45, 1.12), lens=26, way=((2.6, 3.4), (0.0, 0.0), 1.45, -96), wet=[(0, 1.0)],
+                 cries=[(3.22, "Effort"), (3.56, "Bite")]),
     # single pictures: from close by, its eye, from afar, and its sizes and hides side by side
     "near": dict(still=True, seconds=4.0, does=[(0, "Gaze")], eye=((1.25, -2.35, 1.75),) * 2, to=(0.0, -0.35, 1.50), lens=32),
     "eye": dict(still=True, seconds=4.0, does=[(0, "Idle")], eye=((0.42, -1.75, 1.95),) * 2, to=(0.02, -0.55, 1.72), lens=60),
@@ -116,6 +122,68 @@ def moment(shot, t, run, fall):
     clip_t = t - s.get("fall", 0.0)
     G, J = run.step(1 / FPS, (0, 0, 0), math.radians(yaw), act(s["does"], clip_t if "fall" in s else t))
     return G, J * size + (*at, 0)
+
+
+def drooled(shot, times, run, fall):
+    """The drool as it is at each of these moments: worked out from the shot's first moment on, after half a minute of hanging there."""
+    s, size, out = SHOTS[shot], SIZES["grown"], {}
+    wet, still = Wet(RIG, PLACES, size, 5), runner(RIG)
+    G, J = moment(shot, 0.0, run, fall)
+    want = {round(t * FPS) for t in times}
+
+    def much(t):
+        return 0.0 if "fall" in s and t >= s["fall"] else next(w for at, w in s.get("wet", [(0, 0.5)])[::-1] if t >= at)
+    for f in range(-60 * 24, 0):                                      # it breathes and chews where it is
+        a = act([(0, "Idle")], (f / 60) % 12.0) if f < -60 else None
+        g, j = still.step(1 / 60, (0, 0, 0), 0.0, a) if a else (G, J)
+        if a:                                                         # turned to face as it will, at the place it will be
+            k = G[0] @ g[0].T
+            g, j = k @ g, (j - j[0]) @ k.T * size + J[0]
+        wet.step(1 / 60, g, j, much(0.0))
+    wet.spots = [q for q in wet.spots if "way" not in s]
+    for f in range(0, max(want) + 1):
+        for sub in ((1, 2, 3) if f else (3,)):
+            G, J = moment(shot, (f - 1 + sub / 3) / FPS, run, fall)
+            wet.step(1 / FPS / 3, G, J, much(f / FPS))
+        if f in want:
+            out[f] = (*wet.mesh(), [(wet.now - q[0], *q[1:]) for q in wet.spots], wet.count())
+    return out
+
+
+def spittle():
+    """Clear, a little milky, wet."""
+    import bpy
+    m = bpy.data.materials.new("spittle")
+    p = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+    p.inputs["Base Color"].default_value = (0.86, 0.88, 0.80, 1)
+    p.inputs["Roughness"].default_value, p.inputs["IOR"].default_value = 0.04, 1.36
+    p.inputs["Transmission Weight"].default_value = 0.80
+    return m
+
+
+def wetted(P, F, spots, mat, damp):
+    """The drool and what it has wetted, as meshes for one picture."""
+    import bpy
+    made = []
+
+    def add(name, p, f, m):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(np.asarray(p).tolist(), [], [tuple(int(c) for c in q) for q in f])
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+        me.materials.append(m)
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        made.append(o)
+    if len(P):
+        add("drool", P, F, mat)
+    for i, (age, x, y, _, r) in enumerate(spots):
+        w = r * 4.2 * min(1.0, 0.45 + age * 3)
+        turn = np.linspace(0, 2 * math.pi, 24, endpoint=False)
+        edge = w * (1 + 0.16 * np.sin(3 * turn + 900 * x) + 0.10 * np.sin(5 * turn + 700 * y) + 0.07 * np.sin(9 * turn + i))
+        ring = [np.c_[x + k * edge * np.cos(turn), y + k * edge * np.sin(turn), np.full(24, z)] for k, z in ((1.0, 0.0012), (0.6, 0.0022))]
+        f = [(k, (k + 1) % 24, 24 + (k + 1) % 24, 24 + k) for k in range(24)] + [tuple(range(24, 48))]
+        add("damp", np.concatenate(ring), f, damp)
+    return made
 
 
 def looks(shot, t, G, J):
@@ -216,6 +284,11 @@ def picture(shot, times, out, size, samples):
     fall = fallen() if "fall" in s else None
     run = runner(RIG)
     os.makedirs(out, exist_ok=True)
+    slaver, clear = drooled(shot, times, runner(RIG), fall) if "others" not in s else {}, spittle()
+    damp = bpy.data.materials.new("damp")
+    q = next(x for x in damp.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+    q.inputs["Base Color"].default_value, q.inputs["Roughness"].default_value = (0.045, 0.044, 0.042, 1), 0.12
+    wets = []
     for t in times:
         f = round(t * FPS)
         file = f"{out}/{shot}_{f:04d}.jpg"
@@ -224,6 +297,9 @@ def picture(shot, times, out, size, samples):
         G, J = moment(shot, t, run, fall)
         size_ = SIZES["grown"]
         pose(o, G, J, size_)
+        for q in wets:
+            bpy.data.meshes.remove(q.data)
+        wets = wetted(*slaver[f][:3], clear, damp) if f in slaver else []
         k = ease(t / s["seconds"])
         eye = Vector(np.array(s["eye"][0]) * (1 - k) + np.array(s["eye"][1]) * k)
         show.camera(eye, tuple(np.array(s["to"]) + np.array(s.get("follows", (0, 0, 0))) * ease((t - s.get("fall", 0)) / 1.3)), s["lens"])
@@ -262,14 +338,14 @@ def lay(out):
         ImageChops.screen(Image.open(j["out"][:-8] + ".jpg").convert("RGB"), Image.open(j["out"]).convert("RGB")).save(j["out"][:-8] + ".rays.jpg", quality=94)
 
 
-def cut(folder, out):
+def cut(folder, out, *only):
     import glob
     import soundfile as sf
     root = os.path.join(HERE, "../..")
     art = next(i for i in json.load(open(root + "/assets/animal_art.json"))["imports"] if i["model"] == WHO)
     rate, lines, heard, at = 48000, [], [], 0.0
     for name, s in SHOTS.items():
-        if s.get("still"):
+        if s.get("still") or name not in (only or name):
             continue
         count = round(s["seconds"] * FPS)
         for f in range(count):

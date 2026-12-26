@@ -46,6 +46,17 @@ struct FSimMechSounds
 	const FString* State(const TCHAR* Key) const { return States.Find(FName(Key)); }
 };
 
+/** One place of a mouth that drool hangs from: the tip of a tooth, the chin under the lip. */
+struct FSimDroolPlace
+{
+	FName Bone;
+	FVector FromBoneM = FVector::ZeroVector;  // from that bone's joint in the rest pose, metres at the model's own size: ahead, right, up
+	FVector Out = FVector::ForwardVector;     // out of the body there, the same way
+	float Wet = 1.0f;
+	float FreeM = 9.0f;                       // so far down hangs nothing in its way
+	int32 With = INDEX_NONE;                  // the tooth of the other jaw a thread sticks to
+};
+
 /** One animal model from assets/animal_art.json: the skeletal mesh and the clips it needs. */
 struct FSimAnimalModel
 {
@@ -121,6 +132,9 @@ struct FSimAnimalModel
 	 *  `gaze.eyes`, and the great one in the middle. */
 	TArray<FName> GazeEyes;
 	FName GazeGreat;
+	/** Where its drool hangs from (`drool` in the art table, docs/design/drool.md), and how wet its mouth is while it is after nobody. */
+	TArray<FSimDroolPlace> Drool;
+	float DroolRest = 0.5f;
 	FName RideBone;
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;
@@ -246,6 +260,7 @@ private:
 	TSet<FName> Recentred;
 	/** `rider`, `trotFrom`, `trotCm` and `gallopFrom` by model (only those fields are set). */
 	TMap<FName, FSimAnimalModel> ImportRides;
+	TMap<FName, FSimAnimalModel> ImportDrools;  // only those two fields are set
 	TMap<FName, TArray<FName>> ImportGazes;  // the great eye first
 	/** Models with `tack`. */
 	TSet<FName> ImportTacks;

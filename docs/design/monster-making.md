@@ -56,3 +56,10 @@ the runner that fits, and `acts_float.py` has its movements.
 - An eyeball hangs on its own bone (`..._Eye`), not on the skin round it, or it never turns.
 - A new monster's models go in `assets/codex_art.json` as `creature`, or the PC never gets them.
 - A raised lip painted wet and red reads as lipstick. Keep the red behind the teeth and the lip the colour of the hide.
+
+## A wet mouth
+
+Never model spittle, and look whether the tongue moves: a sheet thinner than its bones are thick gets bound to the jaw round it. After `finish.py`:
+`slobber.py <who> <shape folder> <finished folder>` takes modelled spit out, gives the tongue to its own bones, puts four bones in the lips and finds the places drool hangs from
+(`Drool.json`, which `pack.py` puts in the art table; [drool.md](drool.md)). Use `mouth()` in every movement, resting ones first. Then `bites.py` must find no tongue, lip or
+tooth inside another tooth: `moves.py` doesn't look into mouths.

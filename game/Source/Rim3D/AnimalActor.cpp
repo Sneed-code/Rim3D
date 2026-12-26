@@ -822,6 +822,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 			}
 		}
 	}
+	if (!Model.Drool.IsEmpty() && Detail == ESimAnimalDetail::Near && !Now.dead && Now.burrowPhase == 0)
+	{
+		FeedDrool(Now);
+	}
 
 	if (Now.lifeStage < 0 && !Model.Rig.LegCarry.bFlesh)
 	{

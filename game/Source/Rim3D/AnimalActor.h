@@ -429,6 +429,8 @@ private:
 	};
 	TArray<FGazeAim> GazeAims;  // by Model.GazeEyes, the great one last
 	void AimEyes(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** Tells UDroolSubsystem where its mouth is now and how wet (AnimalActorDrool.cpp, docs/design/drool.md). */
+	void FeedDrool(const colony::ThingView& Now) const;
 	/** The lamp some creatures carry (FSimAnimalModel::LampBone): its light and whatever of its skin shines. */
 	void DrawLamp(const colony::ThingView& Now, float GameDelta);
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);

@@ -6,7 +6,7 @@ All spells, and mana in place of psy. No executions (sneed's yes first).
 |---|---|
 | qnecy8 434dacec | knell, frostbolt, starless maw, blink; the rename psy to mana; it holds 4h55sp (cone of cold, fireball, thunderbolt, telekinesis) |
 | hku3qo 2a8889be4 | focus: time slows while aiming; an action bar of 14 slots whose keys and order can be changed |
-| rjaht2 fe7b9aaee | the Onlooker, a floating eye monster whose looks hurt (three sizes, five hides) |
+| rjaht2 4c5fc4475 | the Onlooker, a floating eye monster whose looks hurt, with real drool (three sizes, five hides) |
 | pw44lf 7ac40a3fc | three shield belts that work, one round force field for belts, domes and the seraph |
 | ro6qp7 f72559869 | Astra's sounds for every weapon, blasts, fire, belts and spells; a cue with her files plays only those |
 

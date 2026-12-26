@@ -26,6 +26,8 @@ namespace SpellFxData
 	inline const TCHAR* const IceBitMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellIceBit.M_SpellIceBit");
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
+	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */
+	inline const TCHAR* const DroolMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellDrool.M_SpellDrool");
 	/** The sphere is this many times as wide as the fire in it: room for the tongues (the 5.76 in SpellFxShader.h is its square). */
 	constexpr float FireSphere = 2.4f;
 }

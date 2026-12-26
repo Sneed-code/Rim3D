@@ -53,6 +53,12 @@ The great eye blinks, squints while its eyes fill and flies open as they burn (`
 eye blinks at its own time. No lid may touch an eyeball, whichever way it looks: `tools/monsters/lids.py` measures every eye in every clip. What makes it so: the light body's eyeballs are
 all but round (`finish.py` takes off the bulge of the wet dome), a closing lid lifts forwards as it slides over, and a small eye sinks a third of itself into its socket meanwhile, as a frog's does.
 
+## Its mouth (sneed 2026-12-26: "i hope its mouth isn't just locked")
+
+It is never still. The jaw works, sideways too, as if on something tough; the tongue lifts, rolls and feels about; the lips curl one side at a time (bones `LipU`,
+`LipD`, `LipL`, `LipR`); the brow knots; the stalks writhe, more the further out. After somebody all of it is wider and quicker (`mouth()` and `sway()` in `acts_float.py`).
+Its drool is real: [drool.md](drool.md). The first version had spittle modelled on and a tongue stuck to its jaw; `slobber.py` mends both on the finished body.
+
 ## Dead
 
 It falls limp by the rule for loose things, from the pose it died in: the body rolls, every stalk hangs (`stalk` in `LooseRules.json`, 85 degrees a joint), the jaw drops.
