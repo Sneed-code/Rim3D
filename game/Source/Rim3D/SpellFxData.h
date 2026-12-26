@@ -25,6 +25,9 @@ namespace SpellFxData
 	inline const TCHAR* const StreakMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellStreak.M_SpellStreak");
 	inline const TCHAR* const IceMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellIce.M_SpellIce");
 	inline const TCHAR* const IceBitMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellIceBit.M_SpellIceBit");
+	/** A twister and the wall of a cyclone (art step cyclone-art, CycloneLook.ush), in a folder of their own: spell-art empties its own. */
+	inline const TCHAR* const CycloneFolder = TEXT("/Game/Rim3D/Generated/Cyclone");
+	inline const TCHAR* const CycloneMaterial = TEXT("/Game/Rim3D/Generated/Cyclone/M_Cyclone.M_Cyclone");
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

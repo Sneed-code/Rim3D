@@ -364,6 +364,13 @@
       "run": [{"commandlet": "SpellArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
+      "name": "cyclone-art",
+      "what": "Twisters and cyclones: the noise they are made of and the material that is marched through (docs/design/cyclone.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/CycloneLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/Cyclone"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Cyclone", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],

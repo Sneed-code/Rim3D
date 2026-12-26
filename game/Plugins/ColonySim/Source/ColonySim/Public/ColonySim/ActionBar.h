@@ -14,7 +14,7 @@ class DefDatabase;
 // sits in a slot: the abilities and the talents with a `bar` (the slot it starts in, from 1). The player moves things between slots
 // and changes the slots' keys; that is a setting, not part of a game, so nothing here is saved with one.
 
-inline constexpr int kBarSlots = 14;
+inline constexpr int kBarSlots = 15;
 using BarSlots = std::array<std::string, kBarSlots>;  // what sits in each, "" for nothing
 
 struct BarThing {

@@ -8,6 +8,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
+#include "ColonySim/CycloneWind.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/BillMode.h"
 #include "ColonySim/ClothMarks.h"
@@ -1988,6 +1989,7 @@ struct Snapshot {
     std::vector<RiftView> rifts;
     std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
+    std::vector<CycloneStorm> cyclones;    // twisters and cyclones (cyclone.md): all of each, for cyclone::windAt
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind

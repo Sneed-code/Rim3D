@@ -305,6 +305,21 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["recipe"] = god->recipe;
         return j;
     }
+    if (const auto* storm = std::get_if<CycloneCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(storm->action);
+        j["id"] = storm->id;
+        j["kind"] = storm->kind;
+        j["x"] = storm->x;
+        j["y"] = storm->y;
+        j["dirX"] = storm->dirX;
+        j["dirY"] = storm->dirY;
+        j["core"] = storm->core;
+        j["peak"] = storm->peak;
+        j["travel"] = storm->travel;
+        j["seconds"] = storm->seconds;
+        j["crosses"] = storm->crosses;
+        return j;
+    }
     if (const auto* devEvent = std::get_if<DevEventCommand>(&logged.command)) {
         j["action"] = static_cast<int>(devEvent->action);
         j["key"] = devEvent->key;
@@ -1035,7 +1050,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
@@ -2786,6 +2801,22 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.pawn = static_cast<Entity>(pawn);
             c.building = static_cast<Entity>(building);
             out.command = std::move(c);
+            return true;
+        }
+        if (type == "Cyclone") {
+            CycloneCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "id", c.id, where) || !r.integer(j, "kind", c.kind, where) ||
+                !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where) || !r.number(j, "dirX", c.dirX, where) || !r.number(j, "dirY", c.dirY, where) ||
+                !r.number(j, "core", c.core, where) || !r.number(j, "peak", c.peak, where) || !r.number(j, "travel", c.travel, where) ||
+                !r.number(j, "seconds", c.seconds, where) || !r.flag(j, "crosses", c.crosses, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(CycloneAction::End)) {
+                return r.fail(where + ".action must be 0 (make), 1 (change) or 2 (end)");
+            }
+            c.action = static_cast<CycloneAction>(action);
+            out.command = c;
             return true;
         }
         if (type == "DevEvent") {

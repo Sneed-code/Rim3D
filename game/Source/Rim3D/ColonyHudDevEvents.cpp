@@ -15,6 +15,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Cyclone.h"
 #include "ColonySim/DevEvents.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Map.h"
@@ -52,6 +53,34 @@ namespace
 
 	const TCHAR* const kDevEventPlaces[] = {TEXT("Anywhere"), TEXT("North"), TEXT("East"), TEXT("South"), TEXT("West"), TEXT("Where I look")};
 	constexpr int32 kDevEventLook = 5;
+
+	/** Size, wind and pace of a storm. True: one was moved. */
+	bool DevStormSliders(float& Core, float& Peak, float& Travel, bool bWide, float Width)
+	{
+		bool bMoved = false;
+		float Across = Core * 2.0f;
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devStormSize", &Across, bWide ? 20.0f : 3.0f, bWide ? 500.0f : 80.0f, "Size: hardest wind %.0f m across", ImGuiSliderFlags_Logarithmic))
+		{
+			Core = Across * 0.5f;
+			bMoved = true;
+		}
+		float Wind = Peak * 3.6f;
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devStormWind", &Wind, 30.0f, 500.0f, "Wind: %.0f km/h"))
+		{
+			Peak = Wind / 3.6f;
+			bMoved = true;
+		}
+		float Pace = Travel * 3.6f;
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devStormPace", &Pace, 0.0f, 108.0f, "Travels: %.0f km/h"))
+		{
+			Travel = Pace / 3.6f;
+			bMoved = true;
+		}
+		return bMoved;
+	}
 }
 
 void UColonyHudSubsystem::OpenDevEvents()
@@ -73,6 +102,7 @@ void UColonyHudSubsystem::PickDevEvent(const FString& Key)
 	DevEventPlace = 0;
 	DevEventSize = 1.0f;
 	bDevEventStart = true;
+	DevStormCore = DevStormPeak = DevStormTravel = -1.0f;
 	DevEventSaid.Reset();
 }
 
@@ -155,6 +185,104 @@ bool UColonyHudSubsystem::FireDevEvent()
 	bDevEventFailed = !Why.IsEmpty();
 	DevEventSaid = bDevEventFailed ? TEXT("It didn't happen: ") + Why : TEXT("Done: ") + DevEventText(Label) + TEXT(". Go back to the game to watch it.");
 	return !bDevEventFailed;
+}
+
+bool UColonyHudSubsystem::MakeDevStorm(bool bWide)
+{
+	USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	int32 X = 0;
+	int32 Y = 0;
+	if (!Sim || !PC || !DevEventLookCell(X, Y))
+	{
+		DevEventSaid = TEXT("You are looking off the map. Look at some ground and try again.");
+		bDevEventFailed = true;
+		return false;
+	}
+	FVector Eye;
+	FRotator View;
+	PC->GetPlayerViewPoint(Eye, View);
+	const FVector Ahead = FRotator(0.0, View.Yaw, 0.0).Vector();
+	colony::CycloneCommand Command;
+	Command.kind = static_cast<int>(bWide ? colony::CycloneKind::Cyclone : colony::CycloneKind::Twister);
+	Command.x = static_cast<float>(X) + 0.5f;
+	Command.y = static_cast<float>(Y) + 0.5f;
+	Command.dirX = static_cast<float>(Ahead.X);
+	Command.dirY = static_cast<float>(Ahead.Y);
+	Command.core = DevStormCore;
+	Command.peak = DevStormPeak;
+	Command.travel = DevStormTravel;
+	Command.seconds = bWide ? 120.0f : 60.0f;
+	Bridge->Submit(Command);
+	bDevEventFailed = false;
+	DevEventSaid = bWide ? TEXT("A cyclone forms where you look. Go back to the game to watch it.") : TEXT("A twister comes down where you look. Go back to the game to watch it.");
+	return true;
+}
+
+void UColonyHudSubsystem::DrawDevStorms(bool bWide, float Width)
+{
+	USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Sim)
+	{
+		return;
+	}
+	const colony::CycloneSize& Usual = bWide ? Sim->cyclones().rules().cyclone : Sim->cyclones().rules().twister;
+	ImGui::Spacing();
+	ImGui::Separator();
+	ColonyHud::TextColored(ColonyHud::Accent(), TEXT("Or make your own, now, where I look"));
+	float Core = DevStormCore < 0.0f ? Usual.core : DevStormCore;
+	float Peak = DevStormPeak < 0.0f ? Usual.peak : DevStormPeak;
+	float Travel = DevStormTravel < 0.0f ? Usual.travel : DevStormTravel;
+	if (DevStormSliders(Core, Peak, Travel, bWide, Width))
+	{
+		DevStormCore = Core;
+		DevStormPeak = Peak;
+		DevStormTravel = Travel;
+	}
+	ColonyHud::TextColored(ColonyHud::TextFaint(), Peak < 28.0f ? TEXT("Throws light things about, buildings hold")
+		: Peak < 45.0f ? TEXT("Takes weak roofs and bends trees")
+		: Peak < 60.0f ? TEXT("Takes roofs and wooden walls, stone mostly holds")
+		: Peak < 80.0f ? TEXT("Flattens wooden houses, takes the roof off stone ones")
+					   : TEXT("Breaks stone walls too"));
+	if (DevRow(bWide ? TEXT("Make this cyclone") : TEXT("Make this twister"), Width, true))
+	{
+		MakeDevStorm(bWide);
+	}
+
+	// Those that are on, a copy: a command may step a paused game and change the list.
+	const std::vector<colony::CycloneStorm> On = Sim->cyclones().storms();
+	for (const colony::CycloneStorm& Storm : On)
+	{
+		if (Storm.fade > 0)
+		{
+			continue;  // on its way out
+		}
+		const bool bThisWide = Storm.kind == colony::CycloneKind::Cyclone;
+		ImGui::PushID(static_cast<int>(Storm.id));
+		ImGui::Spacing();
+		ColonyHud::TextColored(ColonyHud::Accent(), bThisWide ? TEXT("A cyclone that is on now") : TEXT("A twister that is on now"));
+		float Core1 = Storm.core;
+		float Peak1 = Storm.peak;
+		float Travel1 = Storm.travel;
+		colony::CycloneCommand Command;
+		Command.id = Storm.id;
+		if (DevStormSliders(Core1, Peak1, Travel1, bThisWide, Width))
+		{
+			Command.action = colony::CycloneAction::Change;
+			Command.core = Core1;
+			Command.peak = Peak1;
+			Command.travel = Travel1;
+			Bridge->Submit(Command);
+		}
+		if (DevRow(TEXT("Let it die down"), Width))
+		{
+			Command.action = colony::CycloneAction::End;
+			Bridge->Submit(Command);
+		}
+		ImGui::PopID();
+	}
 }
 
 void UColonyHudSubsystem::ClearDevEnemies()
@@ -372,6 +500,10 @@ void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, 
 		{
 			SetGameMenuOpen(false);
 		}
+	}
+	if (Info.key == "incident:Twister" || Info.key == "incident:Cyclone")
+	{
+		DrawDevStorms(Info.key == "incident:Cyclone", Width);
 	}
 }
 

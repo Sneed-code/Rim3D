@@ -29,6 +29,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Roads.h"
+#include "ColonySim/Cyclone.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -1680,6 +1681,22 @@ void ULooseSubsystem::Tick(float DeltaTime)
 		}
 	}
 	Swings(Snapshot);
+	if (!Sim->cyclones().storms().empty())
+	{
+		// A twister or a cyclone takes what it can lift, but not from under a roof.
+		const colony::Map& Land = Sim->map();
+		const colony::CycloneSystem& Storms = Sim->cyclones();
+		Rule->gale([&Land, &Storms](const colony::loose::V3& At)
+		{
+			const colony::CellPos Cell{FMath::FloorToInt32(At.x), FMath::FloorToInt32(At.y), 0};
+			if (!Land.inBounds(Cell) || Land.roof(Cell) != colony::Roof::None)
+			{
+				return colony::loose::V3{};
+			}
+			const colony::CycloneWind Wind = Storms.windAt(At.x, At.y, 0.5f);
+			return colony::loose::V3{Wind.x, Wind.y, Wind.up};
+		}, Seconds);
+	}
 	Rule->step(Seconds, Pushers);
 	Rule->moved([this](colony::loose::Id Id) { Follow(Id); });
 	StepRides(Seconds);

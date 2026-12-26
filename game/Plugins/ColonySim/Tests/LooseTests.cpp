@@ -178,6 +178,22 @@ TEST_CASE("loose: a knock moves a thing by its weight") {
     CHECK(w.middle(huge).y == 0.0f);
 }
 
+TEST_CASE("loose: a gale takes what is light, by its weight, and a breeze takes nothing") {
+    for (const float frame : {1.0f / 60.0f, 0.1f}) {
+        LooseWorld w(looseRules());
+        const auto s = looseBox(0.15f, 0.15f, 0.15f);
+        const Id light = w.add(looseThing(s, 2.0f, {0.0f, 0.0f, 0.15f}));
+        const Id huge = w.add(looseThing(s, 400.0f, {10.0f, 0.0f, 0.15f}));
+        CHECK(w.gale([](const V3&) { return V3{3.0f, 0.0f, 0.0f}; }, frame) == 0);
+        CHECK(w.still(light));
+        CHECK(w.gale([](const V3&) { return V3{0.0f, 55.0f, 6.0f}; }, frame) == 1);
+        CHECK(!w.still(light));
+        CHECK(w.still(huge));
+        looseRun(w, light);
+        CHECK(w.middle(light).y > 0.02f);
+    }
+}
+
 TEST_CASE("loose: a bullet takes the first thing on its line, and only a hit counts") {
     LooseWorld w(looseRules());
     const auto s = looseHead();

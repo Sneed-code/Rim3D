@@ -185,6 +185,7 @@ private:
 	void BuildStarshipPhases();     // SmokeTestStarship.cpp (the colony's own starship: dock, sections, flying, guns)
 	void BuildFlyModePhases();      // SmokeTestFlyMode.cpp (docs/design/fly-mode.md)
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
+	void BuildCyclonePhases();      // SmokeTestCyclone.cpp (docs/design/cyclone.md)
 	void BuildDevEventPhases();     // SmokeTestDevEvents.cpp (docs/design/dev-events.md)
 	void BuildLandersPhases();      // SmokeTestLanders.cpp (docs/design/concord-shuttle.md)
 	void BuildConvoysPhases();      // SmokeTestConvoys.cpp (docs/design/convoys.md)

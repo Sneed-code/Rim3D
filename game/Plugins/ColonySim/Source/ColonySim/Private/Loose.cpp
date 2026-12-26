@@ -1200,6 +1200,36 @@ int LooseWorld::blow(const V3& at, float metres, const V3& way, float ns) {
     return count;
 }
 
+int LooseWorld::gale(const std::function<V3(const V3&)>& air, float seconds) {
+    if (seconds <= 0.0f) return 0;
+    int count = 0;
+    for (size_t i = 0; i < bodies_.size(); ++i) {
+        Body& b = *bodies_[i];
+        if (b.how == How::Arc) continue;  // far off: its way is worked out already
+        const V3 wind = air(b.at);
+        const V3 past = wind - b.speed;
+        const float fast = length(past);
+        if (dot(wind, wind) < 25.0f || fast < 0.5f) continue;
+        // Half the air's density times its drag, on what it shows the wind.
+        const float wide = 0.5f * (b.shape->reach + b.shape->inner);
+        const V3 push = past * (0.6f * 1.1f * 3.14159f * wide * b.shape->inner * fast);
+        const float whole = b.whole ? b.whole->kg : b.kg;
+        const float holds = rules_.stuff[static_cast<size_t>(b.kind)].friction * std::max(0.0f, whole * kG - push.z * (b.whole ? static_cast<float>(b.whole->parts.size()) : 1.0f));
+        if (b.how == How::Rest) {
+            if (std::hypot(push.x, push.y) * (b.whole ? static_cast<float>(b.whole->parts.size()) : 1.0f) <= holds) continue;
+            wake(b);
+        }
+        // Never faster than the wind, however light it is.
+        const V3 gain = push * (seconds / std::max(b.kg, 0.01f));
+        b.speed += length(gain) > fast * 0.5f ? past * 0.5f : gain;
+        b.spin += V3{-past.y, past.x, 0.0f} * (std::min(seconds, 0.1f) * 0.4f);
+        restrain(b);
+        b.quiet = 0.0f;
+        ++count;
+    }
+    return count;
+}
+
 int LooseWorld::stir(const V3& at, float metres) {
     int count = 0;
     for (const auto& b : bodies_) {

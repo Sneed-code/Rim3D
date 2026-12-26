@@ -1,5 +1,5 @@
 """Do the live gas's and the ice's shader files compile? Without Unreal: VK_DRIVER_FILES=/opt/lavapipe/lvp_icd.json python3 tools/spellfx/shaders.py
-Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush)."""
+Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush, CycloneLook.ush)."""
 import os, re, sys
 import slangpy as spy
 D = os.path.dirname(os.path.abspath(__file__)) + '/../../game/Plugins/LiveGas/Shaders/Private/'
@@ -34,5 +34,12 @@ RWTexture2D<float4> Out; Texture3D A; Texture3D B; SamplerState S; float4 P; flo
 	o += SpellStreak(v, normalize(v), 10.0, normalize(Q.xyz), 9.0, P.x, P.y, 60.0, 0.5, P.z, P.w, 1.0, 40.0, Q.xyz, Q.xyz);
 	o += IceBody(v, normalize(v), Q.xyz, P.x, P.y, P.z, P.w) + float4(IceBump(v, Q.xyz, P.x, P.y, P.z), IceRough(v, P.x, P.y)) + float4(IceGrow(v, P.x, P.y, P.z), 1.0);
 	Out[id.xy] = o;
+}''')
+build('cyclone', read('CycloneLook.ush').replace('#pragma once', '') + '''
+RWTexture2D<float4> Out; Texture3D A; SamplerState S; float4 P; float4 Q;
+[shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
+{
+	float3 v = float3(id) * 0.01 + P.xyz;
+	Out[id.xy] = CycloneLook(A, S, v, normalize(v), 900.0, P.x, P.y, P.z, 1.0, P.w, Q.x, Q.y, Q.z, Q.w, 1.0, 72.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz, Q.xyz);
 }''')
 sys.exit(bad > 0)

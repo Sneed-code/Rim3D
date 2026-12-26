@@ -277,7 +277,7 @@ bool ThrowSystem::fling(Entity pawn, float vx, float vy, float vz, float up, Thr
         e.y = at.y;
         e.z = t.z;
         e.cell = cellOf(at);
-        e.message = cause == ThrowCause::Beast ? "beast" : (cause == ThrowCause::Vehicle ? "vehicle" : (cause == ThrowCause::Rider ? "rider" : (cause == ThrowCause::Mind ? "mind" : (cause == ThrowCause::Blow ? "blow" : "flight"))));
+        e.message = cause == ThrowCause::Beast ? "beast" : (cause == ThrowCause::Vehicle ? "vehicle" : (cause == ThrowCause::Rider ? "rider" : (cause == ThrowCause::Mind ? "mind" : (cause == ThrowCause::Blow ? "blow" : (cause == ThrowCause::Wind ? "wind" : "flight")))));
         events_->push_back(std::move(e));
     }
     return true;

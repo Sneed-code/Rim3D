@@ -35,6 +35,7 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
+#include "CycloneNoise.h"
 #include "SpellFxData.h"
 #include "SpellFxShader.h"
 #include "SpellGas.h"
@@ -110,6 +111,15 @@ namespace
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"return SpellStreak(eye, way / far1, stop, normalize(Along), Long, Head, Tail, Pace, Room, Kind, Seed, Strong, Steps, SunLight, SkyLight);\n");
 
+	// A twister or a cyclone (CycloneLook.ush): the cube is BoxSize metres wide each way, its middle at BoxAt as seen from the foot of the storm.
+	const TCHAR* const SpellArtCycloneCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+		"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
+		"return CycloneLook(Grain, GrainSampler, eye, way / far1, stop, Core, Outer, Peak, Spin, Strong, Clock, Wide, Top, Seed, Dry, Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt);\n");
+
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
 	{
@@ -131,10 +141,10 @@ namespace
 		SpellArtInput(Custom, Name, Node);
 	}
 
-	UMaterial* SpellArtNew(const TCHAR* Name, EBlendMode Blend)
+	UMaterial* SpellArtNew(const TCHAR* Name, EBlendMode Blend, const TCHAR* Folder = SpellFxData::Folder)
 	{
 		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
-		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, SpellFxData::Folder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, Folder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
 		if (Material)
 		{
 			Material->MaterialDomain = MD_Surface;
@@ -544,6 +554,79 @@ namespace
 		return SpellArtFinish(Material);
 	}
 
+	/** The block of noise a storm is drawn from (CycloneNoise.h), as a texture that repeats. */
+	UVolumeTexture* SpellArtCycloneNoise()
+	{
+		const std::vector<uint8_t> Cells = CycloneNoise::Make();
+		constexpr int32 N = CycloneNoise::Cells;
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_CycloneNoise"), SpellFxData::CycloneFolder));
+		UVolumeTexture* Texture = NewObject<UVolumeTexture>(Package, TEXT("T_CycloneNoise"), RF_Public | RF_Standalone);
+		Texture->SRGB = false;
+		Texture->CompressionSettings = TC_VectorDisplacementmap;  // four bytes a cell, as they are: 1 MB
+		Texture->MipGenSettings = TMGS_NoMipmaps;
+		Texture->NeverStream = true;
+		Texture->AddressMode = TA_Wrap;
+		const bool bFilled = Texture->UpdateSourceFromFunction([&Cells](int32 X, int32 Y, int32 Z, void* Out)
+		{
+			// Blue, green, red, alpha: the lumps are red, the billows green.
+			const uint8_t* From = &Cells[(static_cast<size_t>(Z) * N * N + static_cast<size_t>(Y) * N + static_cast<size_t>(X)) * 2];
+			uint8* To = static_cast<uint8*>(Out);
+			To[0] = 0;
+			To[1] = From[1];
+			To[2] = From[0];
+			To[3] = 255;
+		}, N, N, N, TSF_BGRA8);
+		if (!bFilled)
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("T_CycloneNoise could not be filled"));
+			return nullptr;
+		}
+		Package->MarkPackageDirty();
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		const bool bSaved = UPackage::SavePackage(Package, Texture, *FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args);
+		UE_LOG(LogSpellArt, Display, TEXT("%s T_CycloneNoise"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"));
+		return bSaved ? Texture : nullptr;
+	}
+
+	/** A twister's funnel and dirt, a cyclone's wall and rain (docs/design/cyclone.md). */
+	bool SpellArtCyclone()
+	{
+		UVolumeTexture* Noise = SpellArtCycloneNoise();
+		UMaterial* Material = Noise ? SpellArtNew(TEXT("M_Cyclone"), BLEND_AlphaComposite, SpellFxData::CycloneFolder) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("Cyclone"), TEXT("/Plugin/LiveGas/Private/CycloneLook.ush"), SpellArtCycloneCode, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		auto* Grain = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100);
+		Grain->ParameterName = TEXT("Grain");
+		Grain->Texture = Noise;
+		Grain->SamplerType = SAMPLERTYPE_LinearColor;
+		SpellArtInput(Custom, TEXT("Grain"), Grain);
+		SpellArtVector(Material, Custom, TEXT("BoxAt"), FLinearColor(0.0f, 0.0f, 40.0f));
+		SpellArtVector(Material, Custom, TEXT("BoxSize"), FLinearColor(62.0f, 62.0f, 82.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtVector(Material, Custom, TEXT("Dirt"), FLinearColor(0.27f, 0.215f, 0.155f));
+		SpellArtScalar(Material, Custom, TEXT("Core"), 7.0f);
+		SpellArtScalar(Material, Custom, TEXT("Outer"), 42.0f);
+		SpellArtScalar(Material, Custom, TEXT("Peak"), 62.0f);
+		SpellArtScalar(Material, Custom, TEXT("Spin"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Strong"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Wide"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Top"), 80.0f);
+		SpellArtScalar(Material, Custom, TEXT("Seed"), 0.3f);
+		SpellArtScalar(Material, Custom, TEXT("Dry"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 72.0f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
 	/**
 	 * Ice (Plugins/LiveGas/Shaders/Private/IceLook.ush). `bBits`: the splinters, an instance each, plainly see-through and cheap. Else the
 	 * ice on people and things (UFrostSubsystem's meshes): UV0 how white and how deep, UV1 and the first of UV2 from where it grew to where it is (cm),
@@ -742,6 +825,14 @@ USpellArtCommandlet::USpellArtCommandlet()
 
 int32 USpellArtCommandlet::Main(const FString& Params)
 {
+	if (Params.Contains(TEXT("-Cyclone")))
+	{
+		// The art step cyclone-art: its own folder, nothing else is touched.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::CycloneFolder), false, true);
+		const bool bMade = SpellArtCyclone();
+		UE_LOG(LogSpellArt, Display, TEXT("Cyclone art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
 	IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::Folder), false, true);
 	int32 Failures = 0;
 	Failures += SpellArtFire() ? 0 : 1;

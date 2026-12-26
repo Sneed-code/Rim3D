@@ -70,6 +70,10 @@ struct SpellNumbers {
     int every = 45;            // steps between its bites
     float slow = 1.0f;         // of their pace is left to whoever is in it and not of the caster's side
     float machineShare = 1.0f;  // of the damage a machine takes
+    float stormCore = 0.0f;    // a twister (cyclone.md): metres to its hardest wind,
+    float stormOuter = 0.0f;   // to where it ends, how hard it blows
+    float stormPeak = 0.0f;
+    float stormTravel = 0.0f;  // and how fast it goes, metres a second
     float detour = 1.35f;      // a blink's way over the straight line, at most (and a little)
 };
 
@@ -158,6 +162,8 @@ public:
     // field takes whole like a shot; else it goes off there.
     using DomeTest = std::function<bool(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool bolt, float& t)>;
     void setFrost(FrostSystem* frost) { frost_ = frost; }
+    // Lets a twister loose at the spot of the cast; it goes on the way the caster looks at it (cyclone.md).
+    void setTwister(std::function<void(const SpellCast&, const SpellNumbers&)> twister) { twister_ = std::move(twister); }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
@@ -261,6 +267,7 @@ private:
     std::function<bool(Entity)> heldBody_;
     std::function<void(Entity)> moved_;
     DomeTest domes_;
+    std::function<void(const SpellCast&, const SpellNumbers&)> twister_;
     FrostSystem* frost_ = nullptr;
     std::function<void(Entity, int)> stun_;
     std::function<void(float, float, float, int, float, int)> machines_;

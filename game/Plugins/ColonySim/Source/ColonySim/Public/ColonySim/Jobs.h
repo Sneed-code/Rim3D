@@ -494,6 +494,12 @@ public:
     void setTemperature(TemperatureSystem* temperature) { temperature_ = temperature; }
     // Places nobody goes to warm up or cool down: a ruin with its guards still in it (SiteSystem::unsafe).
     void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
+    // A cyclone (docs/design/cyclone.md): `gale` says whether a cell is in the open under it or in its way, `shelter` whether one
+    // keeps the wind out, the strong kind only with `strong`. Nobody goes out to work in the first; whoever is there seeks the second.
+    void setGale(std::function<bool(CellPos)> gale, std::function<bool(CellPos, bool strong)> shelter) {
+        gale_ = std::move(gale);
+        galeShelter_ = std::move(shelter);
+    }
     void setResearch(ResearchSystem* research) { research_ = research; }
     // Scanners and deep drills (DeepJobs.cpp, docs/design/deep-mining.md). Without it they are never worked.
     void setDeepResources(DeepResources* deep) { deep_ = deep; }
@@ -1313,6 +1319,8 @@ private:
     Rooms* rooms_ = nullptr;
     TemperatureSystem* temperature_ = nullptr;
     std::function<bool(CellPos)> unsafe_;
+    std::function<bool(CellPos)> gale_;
+    std::function<bool(CellPos, bool)> galeShelter_;
     std::function<bool(const Position&)> dangerNear_;
     std::function<bool(Entity)> cutOff_;
     std::function<bool(const Position&)> liveWire_;

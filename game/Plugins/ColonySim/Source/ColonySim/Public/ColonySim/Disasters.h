@@ -46,8 +46,9 @@ enum class DisasterKind : uint8_t {
     Flashstorm,     // lightning strikes in a circle
     PsychicDrone,   // one sex's mood falls (`level` 0 to 3)
     PsychicSoothe,  // one sex's mood rises
+    Cyclone,        // a storm from CycloneSystem is on its way or over the map (cyclone.md): only says so, the wind is worked there
 };
-inline constexpr int kDisasterKindCount = 6;
+inline constexpr int kDisasterKindCount = 7;
 
 COLONY_API const char* disasterKindName(DisasterKind kind);
 

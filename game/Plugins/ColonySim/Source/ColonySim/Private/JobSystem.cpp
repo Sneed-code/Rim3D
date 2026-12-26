@@ -1116,6 +1116,14 @@ bool JobSystem::avoiding(Entity pawn, const JobTarget& target, bool wires) const
     if (tooHotToWork(pawn, target)) {
         return true;
     }
+    // Out in the open under a cyclone or in its way (docs/design/cyclone.md): it waits until the storm is past.
+    if (gale_) {
+        const Position* there = target.thing != kNoEntity && things_.registry().valid(target.thing) ? things_.registry().try_get<Position>(target.thing) : nullptr;
+        const CellPos at = there != nullptr ? cellOf(*there) : target.cell;
+        if ((there != nullptr || target.thing == kNoEntity) && map_.inBounds(at) && gale_(at)) {
+            return true;
+        }
+    }
     // A forbidden item or body (the player's Allow button): the colony's own pawns leave it alone.
     if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<Forbidden>(target.thing)) {
         const Faction* side = things_.registry().try_get<Faction>(pawn);
