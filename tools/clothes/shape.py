@@ -301,7 +301,9 @@ def cut_part(body, spec, seed):
     if spec.get("legs"):
         # Taut across the lap, whatever lies under it: the skin there is not drawn under trousers and skirts (cover bit 31).
         wide = .030 if body.sex == "f" else .036
-        S = M.span(S, (np.abs(Xo[:, 0]) < wide) & (np.abs(Xo[:, 2] - spec["crotch"] - .020) < .055) & (Xo[:, 1] < .012) & (D > .002))
+        rise = Xo[:, 2] - spec["crotch"]
+        S = M.span(S, (D > .002) & ((np.abs(Xo[:, 0]) < wide) & (np.abs(rise - .020) < .055) & (Xo[:, 1] < .012)
+                                    | (np.abs(Xo[:, 0]) < .018) & (rise > -.01) & (rise < wide * 5) & (Xo[:, 1] > .02)))
     cap = np.zeros(M.m)
     size = np.bincount(M.f.ravel(), np.repeat(np.linalg.norm(np.cross(Xo[M.f[:, 1]] - Xo[M.f[:, 0]], Xo[M.f[:, 2]] - Xo[M.f[:, 0]]), axis=1), 3), M.m)
     def bridge(S, on, tight, reach, wide, over=0.0, foot=-9.0):
@@ -384,6 +386,8 @@ def cut_part(body, spec, seed):
         s = np.where(Xo[:, 0] >= 0, 1, -1)
         low = legs & (Xo[:, 2] < spec["crotch"] - .012)
         Q[low, 0] = s[low] * np.maximum(s[low] * Q[low, 0], .0012)
+        # Where the legs meet, the smoothing above may leave a pleat: one last film from thigh to thigh.
+        Q = M.span(Q, (np.abs(Xo[:, 0]) < wide - .004) & (rise > -.8 * wide) & (rise < wide * 1.7) & (Xo[:, 1] < .05) & (D > .002))
     rim = D < 1e-6
     if not spec.get("loose") and not spec.get("hem"):
         Q[rim] = S[rim] + N[rim] * max(spec.get("gap", .003), .0022)
@@ -394,15 +398,37 @@ def cut_part(body, spec, seed):
             edges[M.one[i], M.one[j]] = (i, j)
     border = [e for k, e in sorted(edges.items()) if (k[1], k[0]) not in edges]
     ids = sorted({i for e in border for i in e})
-    to = {i: len(M.one) + k for k, i in enumerate(ids)}
+    # (the hem's inside starts from points of its own, so the cloth isn't shaded round the fold)
+    fold = {i: len(M.one) + k for k, i in enumerate(ids)}
+    to = {i: len(M.one) + len(ids) + k for k, i in enumerate(ids)}
     ea, eb = M.one[[e[0] for e in border]], M.one[[e[1] for e in border]]
     beside = np.maximum(np.bincount(ea, minlength=M.m) + np.bincount(eb, minlength=M.m), 1)[:, None]
 
     def edge_mean(v):
         return np.stack([np.bincount(ea, v[eb, k], M.m) + np.bincount(eb, v[ea, k], M.m) for k in range(3)], 1) / beside
     on = np.unique(np.r_[ea, eb])
+    if spec.get("legs") or spec.get("loose"):
+        # A hem hangs level, as far off the leg as the cloth above it (the smoothing drew that in and left the edge standing out).
+        foot = Xo[on, 2].min()
+        room = ((Q - S) * out).sum(1)
+        w = np.clip((D - .012) / .006, 0, 1) * (D < .035) + 1e-6
+        for _ in range(60):
+            room, w = M.around(room * w) + room * w * .5, M.around(w) + w * .5
+            room = room / w
+            w = np.minimum(w, 1)
+        last = (Xo[:, 2] < foot + .040) & (Ar < .5)
+        k = (1 - ease(.010, .026, D)) * last
+        Q = Q + out * ((room - ((Q - S) * out).sum(1)) * k)[:, None]
     for _ in range(18):
         Q[on] = .5 * Q[on] + .5 * edge_mean(Q)[on]
+    if spec.get("legs") or spec.get("loose"):
+        for side in ((1, -1) if spec.get("legs") else (0,)):
+            hem = on[(Xo[on, 2] < foot + .012) & (Ar[on] < .5) & (Xo[on, 0] * side >= 0)]
+            if len(hem):
+                level = Q[hem, 2].mean()
+                Q[hem, 2] = level
+                over = (D < .012) & (D > 1e-6) & (Xo[:, 2] < foot + .014) & (Ar < .5) & (Xo[:, 0] * side >= 0)
+                Q[over, 2] = np.maximum(Q[over, 2], level + .7 * D[over])
     near, still = (D < .014) & (D > 1e-6), np.zeros(M.m, bool)
     still[on] = True
     for _ in range(6):
@@ -412,12 +438,12 @@ def cut_part(body, spec, seed):
     for _ in range(4):
         inward[on] = .5 * inward[on] + .5 * edge_mean(inward)[on]
     inward = unit(inward)
-    depth = np.minimum(np.linalg.norm(Q - S, axis=1), .0020)[:, None]
+    depth = np.minimum(np.linalg.norm(Q - S, axis=1) * .7, .0036)[:, None]
     p = Q[M.one]
-    inside = p[ids] - out[M.one[ids]] * depth[M.one[ids]] * .7 + inward[M.one[ids]] * .0040
-    F = np.concatenate([F, [(j, i, to[i]) for i, j in border], [(j, to[i], to[j]) for i, j in border]]).astype(int)
-    keep = np.r_[np.arange(len(p)), ids]
-    return {"p": np.concatenate([p, inside]), "f": F, "X": plain_[keep], "piece": K[keep], "in": np.r_[M.pull(deep)[M.one], np.zeros(len(ids))],
+    inside = p[ids] - out[M.one[ids]] * depth[M.one[ids]] + inward[M.one[ids]] * .0040
+    F = np.concatenate([F, [(fold[j], fold[i], to[i]) for i, j in border], [(fold[j], to[i], to[j]) for i, j in border]]).astype(int)
+    keep = np.r_[np.arange(len(p)), ids, ids]
+    return {"p": np.concatenate([p, p[ids], inside]), "f": F, "X": plain_[keep], "piece": K[keep], "in": np.r_[M.pull(deep)[M.one], np.zeros(2 * len(ids))],
             "along": alongs[keep], "arm": arm[keep], "own": np.zeros(len(keep)), "weights": {}}
 
 
