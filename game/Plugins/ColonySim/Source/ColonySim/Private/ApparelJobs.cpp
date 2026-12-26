@@ -35,6 +35,8 @@ constexpr int kWearStow = 2;      // take it off, into the bag (fight gear)
 constexpr int kWearPickUp = 3;    // from the ground into the bag (fight gear)
 // EquipWeapon's job.count for a Mineaxe: into the bag, not the hands (docs/design/work-tools.md).
 constexpr int kJobsTakeTool = 4;
+// EquipWeapon's job.count for ammo or grenades: into the launcher or onto the belt (docs/design/launcher-ammo.md).
+constexpr int kJobsTakeAmmo = 5;
 }  // namespace
 
 // The think node: take off what the outfit doesn't allow, put fight gear in the bag, else put on the clothes that gain
@@ -95,6 +97,9 @@ bool JobSystem::thinkApparel(Entity pawn, Job& out) {
     if (thinkMendWorn(pawn, out)) {
         return true;
     }
+    if (findAmmo(pawn, out)) {
+        return true;
+    }
     if (findLooseWeapon(pawn, out)) {
         return true;
     }
@@ -127,7 +132,11 @@ bool JobSystem::findLooseWeapon(Entity pawn, Job& out) {
     };
     const auto carriedDps = [&](Entity who, WeaponSlot slot) {
         const Entity held = combat_->weaponIn(who, slot);
-        return held == kNoEntity ? 0.0f : combat_->weaponDps(held);
+        // An empty launcher with no ammo for it in store is worth nothing (docs/design/launcher-ammo.md).
+        if (held == kNoEntity || (combat_->outOfAmmo(who, held) && !ammoStocked(combat_->ammoOf(reg.get<Thing>(held).def)))) {
+            return 0.0f;
+        }
+        return combat_->weaponDps(held);
     };
     float have[kWeaponSlotCount];
     for (int slot = 0; slot < kWeaponSlotCount; ++slot) {
@@ -162,6 +171,9 @@ bool JobSystem::findLooseWeapon(Entity pawn, Job& out) {
         const WeaponKind kind = weaponKindOf(defs_.get(thing.def));
         if (!choice.allows(kind)) {
             continue;
+        }
+        if (combat_->ammoLeft(item) == 0 && !ammoStocked(combat_->ammoOf(thing.def))) {
+            continue;  // an empty launcher, and nothing to fill it with
         }
         const float dps = combat_->weaponDps(item);
         const int s = static_cast<int>(slot);
@@ -261,6 +273,55 @@ bool JobSystem::findLooseTool(Entity pawn, Job& out) {
     return true;
 }
 
+bool JobSystem::ammoStocked(DefId ammo) const {
+    for (const auto [item, thing, position] : things_.registry().view<const Thing, const Position>().each()) {
+        if (thing.def == ammo && things_.spawned(item) && inStorage(cellOf(position))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// What has been fired or thrown is filled up again from the stockpile, the nearest crate first (docs/design/launcher-ammo.md).
+bool JobSystem::findAmmo(Entity pawn, Job& out) {
+    entt::registry& reg = things_.registry();
+    if (combat_ == nullptr || !ammoWanted_ || !jobsOwnColonist(reg, pawn) || reg.all_of<PlayerControl>(pawn) || health_.incapacitated(pawn)) {
+        return false;
+    }
+    const std::vector<DefId> wanted = ammoWanted_(pawn);
+    if (wanted.empty()) {
+        return false;
+    }
+    const CellPos at = cellOf(reg.get<Position>(pawn));
+    Entity best = kNoEntity;
+    float bestDist = 0.0f;
+    for (const auto [item, thing, position] : reg.view<const Thing, const Position>().each()) {
+        if (thing.category != ThingCategory::Item || std::find(wanted.begin(), wanted.end(), thing.def) == wanted.end() ||
+            position.level != at.level || reg.all_of<EquippedBy>(item) || !things_.spawned(item)) {
+            continue;
+        }
+        const CellPos cell = cellOf(position);
+        const JobTarget target{item, CellPos{}};
+        const float dx = static_cast<float>(cell.x - at.x);
+        const float dy = static_cast<float>(cell.y - at.y);
+        const float dist = dx * dx + dy * dy;
+        if ((best != kNoEntity && dist >= bestDist) || !inStorage(cell) || reservedByOther(target, pawn) || avoiding(pawn, target) || !canReach(at, cell)) {
+            continue;
+        }
+        best = item;
+        bestDist = dist;
+    }
+    if (best == kNoEntity) {
+        return false;
+    }
+    out = Job{};
+    out.type = JobType::EquipWeapon;
+    out.thing = best;
+    out.count = kJobsTakeAmmo;
+    out.cell = cellOf(reg.get<Position>(best));
+    return true;
+}
+
 // Everyone of the colony carries a glider when there is one to spare in a stockpile (gliders.md): the furthest-gliding first. One
 // who has one already takes another only when that goes twice as far.
 bool JobSystem::findLooseGlider(Entity pawn, Job& out) {
@@ -312,6 +373,10 @@ bool JobSystem::failCheckApparel(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::EquipWeapon) {
         if (!things_.spawned(job.thing) || reg.all_of<EquippedBy>(job.thing)) {
             why = "the weapon is gone";
+            return false;
+        }
+        if (job.count == kJobsTakeAmmo && (!ammoRoom_ || ammoRoom_(pawn, reg.get<Thing>(job.thing).def) <= 0)) {
+            why = "there is no room for more ammo";
             return false;
         }
         if (!combat_->biocodeAllows(pawn, job.thing)) {
@@ -406,6 +471,13 @@ JobSystem::StepResult JobSystem::apparelWork(Entity pawn, Job& job, std::string&
         reg.emplace_or_replace<EquippedBy>(job.thing, EquippedBy{pawn});
         return StepResult::Next;
     }
+    if (job.type == JobType::EquipWeapon && job.count == kJobsTakeAmmo) {
+        if (!takeAmmo_ || !takeAmmo_(pawn, job.thing, error)) {
+            why = error;
+            return StepResult::Failed;
+        }
+        return StepResult::Next;
+    }
     if (job.type == JobType::EquipWeapon) {
         WeaponSlot slot = WeaponSlot::Primary;
         const bool primary = combat_->weaponSlot(reg.get<Thing>(job.thing).def, slot) && slot == WeaponSlot::Primary;
@@ -479,6 +551,55 @@ bool JobSystem::orderWear(Entity pawn, CellPos cell, const std::string& task, st
     job.type = JobType::WearApparel;
     job.thing = item;
     job.count = kWearPutOn;
+    job.cell = cell;
+    job.forced = true;
+    startJob(pawn, std::move(job));
+    return true;
+}
+
+bool JobSystem::orderLoad(Entity pawn, CellPos cell, const std::string& task, std::string& error) {
+    entt::registry& reg = things_.registry();
+    if (!ammoRoom_ || !reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
+        error = "that isn't a pawn who can do that";
+        return false;
+    }
+    if (health_.incapacitated(pawn)) {
+        error = "the pawn can't do that now (downed or dead)";
+        return false;
+    }
+    if (reg.all_of<PlayerControl>(pawn)) {
+        error = "the player is controlling that pawn";
+        return false;
+    }
+    const std::string prefix = std::string(kLoadTask) + " ";
+    const std::string wanted = task.size() > prefix.size() ? task.substr(prefix.size()) : std::string();
+    Entity item = kNoEntity;
+    for (const Entity there : things_.itemsAt(cell)) {
+        const Thing* thing = reg.try_get<Thing>(there);
+        if (thing != nullptr && ammoRoom_(pawn, thing->def) > 0 && (wanted.empty() || defs_.get(thing->def).defName() == wanted)) {
+            item = there;
+            break;
+        }
+    }
+    if (item == kNoEntity) {
+        error = "there is nothing it can load there";
+        return false;
+    }
+    if (const Entity other = reservedBy(JobTarget{item, CellPos{}}); other != kNoEntity && other != pawn) {
+        error = "another pawn is already using it";
+        return false;
+    }
+    if (!canReach(cellOf(reg.get<Position>(pawn)), cell)) {
+        error = "the pawn can't reach it";
+        return false;
+    }
+    if (reg.get<Worker>(pawn).job.type != JobType::None) {
+        endJob(pawn, JobEnd::Interrupted, "ordered to load up");
+    }
+    Job job;
+    job.type = JobType::EquipWeapon;
+    job.thing = item;
+    job.count = kJobsTakeAmmo;
     job.cell = cell;
     job.forced = true;
     startJob(pawn, std::move(job));

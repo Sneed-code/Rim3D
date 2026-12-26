@@ -82,6 +82,10 @@ struct CombatModel {
         // A gun with a magazine (docs/design/reloading.md): `burst` is a fighter's volley and `burstGap` the least time
         // between two shots, the player's included.
         int magazine = 0;        // rounds; 0 for none (never reloads)
+        // ours: a launcher's ammo (`ammo` block, docs/design/launcher-ammo.md): all the rounds it holds, the loaded ones
+        // included, and the item that fills it. 0: spare magazines never run out.
+        int ammoHolds = 0;
+        DefId ammo;
         int reloadTime = 0;      // steps from empty, at the skill where reloadTimeFactorBySkill is 1
         int reloadTactical = 0;  // the same with rounds left in it
         int reloadPerRound = 0;  // steps a round, for a gun loaded one at a time (pump shotgun, rockets); 0: a magazine
@@ -287,6 +291,7 @@ struct CombatModel {
 
 namespace {
 
+constexpr float kAmmoCrateReach = 2.5f;  // metres to a crate the reload key loads a launcher from (ours)
 constexpr float kCombatAimRaiseStep = 0.1f;  // metres the aim goes up at a time over a crest (ours)
 constexpr float kCombatAimTopMargin = 0.15f;  // the highest aim over a crest: this far under the top of the body (ours)
 // A bouncing grenade or shell (ours): a bounce into a surface faster than this (metres per step) makes a sound; a touch down
@@ -565,6 +570,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
         reloadMagazineIn = std::clamp(static_cast<float>(combatNum(*rules, "reloading.magazineIn", reloadMagazineIn)), 0.0f, 1.0f);
         reloadSettle = std::max(0, static_cast<int>(rules->integer("reloading.settleSteps", reloadSettle)));
     }
+    const Def* launcherRules = defs.find("Rules", "CombatRules");
     for (const DefId id : defs.idsOfKind(kCombatThingsKind)) {
         const Def& def = defs.get(id);
         machine[id.value] = def.text("category") == "Pawn" && def.text("race.intelligence", "Humanlike") != "Humanlike" ? 1 : 0;
@@ -623,9 +629,16 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 const std::string at = "recoilKicks." + std::to_string(k);
                 g.kicks.emplace_back(combatNum(def, at + ".up", 0.0), combatNum(def, at + ".side", 0.0));
             }
+            if (g.magazine > 0 && def.has("ammo")) {
+                // So many shots of its kind (CombatRules launcherAmmo); a triple launcher's shot is three rockets.
+                const int shots = launcherRules != nullptr ? static_cast<int>(launcherRules->integer(("launcherAmmo." + def.text("ammo.kind")).c_str(), 0)) : 0;
+                g.ammo = defs.idOf("Things", def.text("ammo.item"));
+                g.ammoHolds = g.ammo.valid() ? std::max(0, shots) * std::max(1, static_cast<int>(def.integer("verbs.0.burstShotCount", 1))) : 0;
+            }
             g.valid = bullet(g.projectile) != nullptr;
             fedGuns[id.value] = g;
             fedGuns[id.value].magazine = 0;
+            fedGuns[id.value].ammoHolds = 0;
             fedGuns[id.value].store = bursts.on;
             if (g.valid) {
                 slot[id.value] = static_cast<uint8_t>(def.text("weaponSlot", "Primary") == "Sidearm" ? WeaponSlot::Sidearm
@@ -971,6 +984,17 @@ void combatMoreRounds(CombatModel::Gun& gun, float factor) {
     } else if (gun.store) {
         gun.burst = std::max(1, static_cast<int>(std::lround(static_cast<float>(gun.burst) * factor)));
     }
+}
+
+// What is left with a launcher, the loaded rounds included (only for a gun with `ammoHolds`): full until it is fired.
+int combatAmmoLeft(const entt::registry& reg, Entity weapon, const CombatModel::Gun& gun) {
+    const WeaponAmmo* ammo = reg.try_get<WeaponAmmo>(weapon);
+    return ammo != nullptr ? std::clamp(ammo->left, 0, gun.ammoHolds) : gun.ammoHolds;
+}
+
+// The rounds a full reload ends with: the magazine, or less when that is all a launcher has left.
+int combatCanLoad(const entt::registry& reg, Entity weapon, const CombatModel::Gun& gun) {
+    return gun.ammoHolds > 0 ? std::min(gun.magazine, combatAmmoLeft(reg, weapon, gun)) : gun.magazine;
 }
 
 // The gun of a weapon item with its fitted parts' factors put on (P4, docs/design/repair.md): the def's own gun when it
@@ -1980,6 +2004,9 @@ bool CombatSystem::shoot(Entity pawn, Entity target, float x, float y, float z, 
         }
     }
     if (gun.magazine > 0 && roundsLeft(pawn) <= 0) {
+        if (outOfAmmo(pawn, gear->weapon) && !loadAmmoFromBag(pawn)) {
+            return fail("no ammo left: load it from a crate");
+        }
         startReload(pawn, s, gear->weapon, 0);
         return fail("reloading");
     }
@@ -2156,7 +2183,14 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
                 return;  // the hands stop; it goes on when it gets up
             }
             --s.stepsLeft;
-            stepReload(s, gear->weapon, gun->magazine, gun->reloadPerRound, gun->reloadTime, gun->reloadClip);
+            {
+                // The last rounds of a launcher loaded one at a time take as long as they are many.
+                const int size = combatCanLoad(reg, gear->weapon, *gun);
+                const int full = gun->ammoHolds > 0 && gun->reloadPerRound > 0
+                                     ? std::max(gun->reloadPerRound, gun->reloadTime + gun->reloadPerRound * (size - gun->magazine))
+                                     : gun->reloadTime;
+                stepReload(s, gear->weapon, size, gun->reloadPerRound, full, gun->reloadClip);
+            }
             if (s.stepsLeft <= 0) {
                 s.phase = ShotPhase::Ready;
                 s.stepsLeft = 0;
@@ -2380,10 +2414,22 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         return;
     }
     if (gun->magazine > 0) {
-        Magazine& magazine = reg.get_or_emplace<Magazine>(gear->weapon, Magazine{gun->magazine});
-        magazine.rounds = std::min(magazine.rounds, gun->magazine);
+        const int most = combatCanLoad(reg, gear->weapon, *gun);
+        Magazine& magazine = reg.get_or_emplace<Magazine>(gear->weapon, Magazine{most});
+        magazine.rounds = std::min(magazine.rounds, most);
+        if (gun->ammoHolds > 0) {
+            const int left = std::max(0, combatAmmoLeft(reg, gear->weapon, *gun) - 1);
+            reg.emplace_or_replace<WeaponAmmo>(gear->weapon, WeaponAmmo{left});
+        }
         if (--magazine.rounds <= 0) {
             magazine.rounds = 0;
+            if (outOfAmmo(pawn, gear->weapon) && !loadAmmoFromBag(pawn)) {
+                // The last round of a launcher: nothing to reload with.
+                s.shotsLeft = 0;
+                s.stepsLeft = std::max(1, refillSteps(pawn, gun->burstGap) - 1);
+                s.phase = ShotPhase::Cooling;
+                return;
+            }
             // The burst ends with the magazine, and the hands go to it once the gun has settled.
             startReload(pawn, s, gear->weapon, std::min(gun->burstGap, model_->reloadSettle));
             return;
@@ -2465,15 +2511,17 @@ void CombatSystem::startReload(Entity pawn, Shooter& s, Entity weapon, int extra
                          talentFactor(pawn, "reloadTime") *
                          attackTimeFactor(pawn);
     const Magazine* magazine = reg.try_get<Magazine>(weapon);
-    const int rounds = std::clamp(magazine != nullptr ? magazine->rounds : gun.magazine, 0, gun.magazine);
+    const int most = combatCanLoad(reg, weapon, gun);
+    const int rounds = std::clamp(magazine != nullptr ? magazine->rounds : most, 0, most);
     // Loaded one at a time: so long for each round that is missing, and from empty what is left of `reloadTime` after
     // the def's own magazine (the pump worked, the clip thrown away) at the end.
     const CombatModel::Gun* plain = model_->gun(reg.get<Thing>(weapon).def);
     float steps = static_cast<float>(rounds <= 0 ? gun.reloadTime : gun.reloadTactical);
     if (gun.reloadPerRound > 0) {
         const int own = plain != nullptr ? plain->magazine : gun.magazine;
-        steps = rounds > 0 ? static_cast<float>(gun.reloadPerRound * (gun.magazine - rounds))
-                           : static_cast<float>(gun.reloadTime + gun.reloadPerRound * std::max(0, gun.magazine - own));
+        const int extra = gun.ammoHolds > 0 ? most - own : std::max(0, most - own);  // a launcher's last few: fewer to load
+        steps = rounds > 0 ? static_cast<float>(gun.reloadPerRound * (most - rounds))
+                           : static_cast<float>(std::max(gun.reloadPerRound, gun.reloadTime + gun.reloadPerRound * extra));
     }
     s.phase = ShotPhase::Reloading;
     s.shotsLeft = 0;
@@ -2587,8 +2635,35 @@ bool CombatSystem::reload(Entity pawn, std::string* why) {
     if (s.phase == ShotPhase::Aiming || s.phase == ShotPhase::Firing || s.phase == ShotPhase::Reloading) {
         return fail(s.phase == ShotPhase::Reloading ? "reloading already" : "busy shooting");
     }
-    if (roundsLeft(pawn) >= gun->magazine) {
-        return fail("the magazine is full");
+    if (roundsLeft(pawn) >= combatCanLoad(reg, gear->weapon, *gun)) {
+        // Nothing more to put in from the weapon's own ammo: a launcher fills up from a crate in the bag or within reach.
+        if (gun->ammoHolds <= 0 || combatAmmoLeft(reg, gear->weapon, *gun) >= gun->ammoHolds) {
+            return fail("the magazine is full");
+        }
+        if (!loadAmmoFromBag(pawn)) {
+            const Position at = reg.get<Position>(pawn);
+            Entity crate = kNoEntity;
+            float nearest = kAmmoCrateReach * kAmmoCrateReach;
+            for (const auto [item, thing, position] : reg.view<const Thing, const Position>().each()) {
+                const float dx = position.x - at.x;
+                const float dy = position.y - at.y;
+                const float d = dx * dx + dy * dy;
+                if (thing.def == gun->ammo && position.level == at.level && things_.spawned(item) &&
+                    (d < nearest || (d == nearest && crate != kNoEntity && item < crate))) {
+                    crate = item;
+                    nearest = d;
+                }
+            }
+            if (crate == kNoEntity) {
+                return fail("no crate of its ammo within reach");
+            }
+            if (!loadAmmo(pawn, crate, why)) {
+                return false;
+            }
+        }
+        if (roundsLeft(pawn) >= combatCanLoad(reg, gear->weapon, *gun)) {
+            return true;  // the tube was loaded already
+        }
     }
     startReload(pawn, s, gear->weapon, s.phase == ShotPhase::Cooling ? std::min(s.stepsLeft, model_->reloadSettle) : 0);
     return true;
@@ -2606,7 +2681,196 @@ int CombatSystem::roundsLeft(Entity pawn) const {
         return 0;
     }
     const Magazine* magazine = reg.try_get<Magazine>(gear->weapon);
+    const int most = combatCanLoad(reg, gear->weapon, *gun);
+    if (gun->ammoHolds > 0) {
+        return magazine != nullptr ? std::min(magazine->rounds, most) : most;
+    }
     return magazine != nullptr ? magazine->rounds : gun->magazine;
+}
+
+int CombatSystem::reloadTarget(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    if (gear == nullptr || gear->weapon == kNoEntity) {
+        return 0;
+    }
+    CombatModel::Gun moddedGun;
+    const CombatModel::Gun* gun = combatGunOf(*model_, reg, pawn, gear->weapon, moddedGun, talentFactor(pawn, "magazine"));
+    return gun != nullptr && gun->magazine > 0 ? combatCanLoad(reg, gear->weapon, *gun) : 0;
+}
+
+// ---- Launchers' ammo (docs/design/launcher-ammo.md) --------------------------------------------
+
+int CombatSystem::ammoHolds(DefId weapon) const {
+    const CombatModel::Gun* gun = model_->gun(weapon);
+    return gun != nullptr ? gun->ammoHolds : 0;
+}
+
+DefId CombatSystem::ammoOf(DefId weapon) const {
+    const CombatModel::Gun* gun = model_->gun(weapon);
+    return gun != nullptr && gun->ammoHolds > 0 ? gun->ammo : DefId{};
+}
+
+int CombatSystem::ammoLeft(Entity weapon) const {
+    const entt::registry& reg = things_.registry();
+    const Thing* thing = reg.valid(weapon) ? reg.try_get<Thing>(weapon) : nullptr;
+    const CombatModel::Gun* gun = thing != nullptr ? model_->gun(thing->def) : nullptr;
+    return gun != nullptr && gun->ammoHolds > 0 ? combatAmmoLeft(reg, weapon, *gun) : -1;
+}
+
+bool CombatSystem::outOfAmmo(Entity pawn, Entity weapon) const {
+    if (ammoLeft(weapon) != 0) {
+        return false;
+    }
+    const entt::registry& reg = things_.registry();
+    const Thing* holder = reg.valid(pawn) ? reg.try_get<Thing>(pawn) : nullptr;
+    return holder == nullptr || holder->def.value >= model_->machine.size() || model_->machine[holder->def.value] == 0;
+}
+
+bool CombatSystem::outOfAmmo(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    return gear != nullptr && gear->weapon != kNoEntity && outOfAmmo(pawn, gear->weapon);
+}
+
+namespace {
+
+// Every weapon on a pawn, the one in its hands first; with `bag` those in its bag too.
+std::vector<Entity> combatWeaponsOn(const entt::registry& reg, Entity pawn, bool bag) {
+    std::vector<Entity> out;
+    if (const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr) {
+        if (gear->weapon != kNoEntity) {
+            out.push_back(gear->weapon);
+        }
+        out.insert(out.end(), gear->stowed.begin(), gear->stowed.end());
+        if (bag) {
+            out.insert(out.end(), gear->inventory.begin(), gear->inventory.end());
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+int CombatSystem::ammoMissing(Entity pawn, DefId ammo) const {
+    const entt::registry& reg = things_.registry();
+    int missing = 0;
+    for (const Entity weapon : combatWeaponsOn(reg, pawn, true)) {
+        const int left = ammoLeft(weapon);
+        const DefId def = left >= 0 ? reg.get<Thing>(weapon).def : DefId{};
+        if (left >= 0 && ammo.valid() && ammoOf(def) == ammo) {
+            missing += std::max(0, ammoHolds(def) - left);
+        }
+    }
+    return missing;
+}
+
+std::vector<DefId> CombatSystem::ammoWanted(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    std::vector<DefId> out;
+    for (const Entity weapon : combatWeaponsOn(reg, pawn, false)) {
+        const int left = ammoLeft(weapon);
+        if (left >= 0 && left < ammoHolds(reg.get<Thing>(weapon).def)) {
+            out.push_back(ammoOf(reg.get<Thing>(weapon).def));
+        }
+    }
+    return out;
+}
+
+bool CombatSystem::loadAmmo(Entity pawn, Entity item, std::string* why) {
+    entt::registry& reg = things_.registry();
+    const auto fail = [why](const char* message) {
+        if (why != nullptr) {
+            *why = message;
+        }
+        return false;
+    };
+    if (!reg.valid(pawn) || health_.incapacitated(pawn)) {
+        return fail("that pawn is downed or dead");
+    }
+    if (!reg.valid(item) || !reg.all_of<Thing, StackCount>(item)) {
+        return fail("that is not a crate of ammo");
+    }
+    if (const EquippedBy* by = reg.try_get<EquippedBy>(item); by != nullptr && by->pawn != pawn) {
+        return fail("someone else has that");
+    }
+    const DefId ammo = reg.get<Thing>(item).def;
+    int have = reg.get<StackCount>(item).count;
+    int loaded = 0;
+    bool fits = false;
+    Entity first = kNoEntity;
+    for (const Entity weapon : combatWeaponsOn(reg, pawn, true)) {
+        const int left = ammoLeft(weapon);
+        if (left < 0 || ammoOf(reg.get<Thing>(weapon).def) != ammo) {
+            continue;
+        }
+        fits = true;
+        const int in = std::min(have, std::max(0, ammoHolds(reg.get<Thing>(weapon).def) - left));
+        if (in <= 0) {
+            continue;
+        }
+        // What is in the tube stays what it was: the new rounds have to be loaded (a new gun's tube counts as full).
+        const CombatModel::Gun& gun = *model_->gun(reg.get<Thing>(weapon).def);
+        const Magazine* tube = reg.try_get<Magazine>(weapon);
+        const int inTube = std::min(tube != nullptr ? tube->rounds : gun.magazine, left);
+        reg.emplace_or_replace<Magazine>(weapon, Magazine{inTube});
+        reg.emplace_or_replace<WeaponAmmo>(weapon, WeaponAmmo{left + in});
+        have -= in;
+        loaded += in;
+        first = first == kNoEntity ? weapon : first;
+    }
+    if (loaded <= 0) {
+        return fail(fits ? "its launcher is full" : "it carries nothing that fires that");
+    }
+    if (have <= 0) {
+        if (reg.all_of<EquippedBy>(item)) {
+            std::vector<Entity>& bag = reg.get<Gear>(pawn).inventory;
+            bag.erase(std::remove(bag.begin(), bag.end(), item), bag.end());
+        }
+        things_.destroy(item);
+    } else {
+        reg.get<StackCount>(item).count = have;
+    }
+    // The sound of it, unless the reload that follows an empty tube makes its own.
+    if (events_ != nullptr && (first != reg.get<Gear>(pawn).weapon || roundsLeft(pawn) > 0)) {
+        Event e;
+        e.type = EventType::PawnAction;
+        e.action = PawnAction::Reload;
+        e.thing = pawn;
+        e.def = reg.get<Thing>(pawn).def;
+        e.target = first;
+        e.amount = static_cast<float>(loaded);
+        if (const Position* pos = reg.try_get<Position>(pawn)) {
+            e.cell = cellOf(*pos);
+        }
+        events_->push_back(std::move(e));
+    }
+    return true;
+}
+
+bool CombatSystem::loadAmmoFromBag(Entity pawn) {
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    if (gear == nullptr || gear->weapon == kNoEntity || ammoLeft(gear->weapon) < 0) {
+        return false;
+    }
+    const DefId ammo = ammoOf(reg.get<Thing>(gear->weapon).def);
+    for (const Entity item : gear->inventory) {
+        if (reg.valid(item) && reg.all_of<Thing>(item) && reg.get<Thing>(item).def == ammo) {
+            return loadAmmo(pawn, item);
+        }
+    }
+    return false;
+}
+
+void CombatSystem::fillAmmo(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    for (const Entity weapon : combatWeaponsOn(reg, pawn, true)) {
+        if (ammoLeft(weapon) == 0) {
+            reg.emplace_or_replace<Magazine>(weapon, Magazine{0});
+        }
+        reg.remove<WeaponAmmo>(weapon);
+    }
 }
 
 int CombatSystem::magazineSize(Entity pawn) const {
@@ -2832,6 +3096,9 @@ int CombatSystem::shotReadyIn(Entity pawn) const {
     }
     const int volley = s->stepsLeft + std::max(0, s->shotsLeft - 1) * std::max(1, gun->burstGap);
     if (gun->magazine > 0) {
+        if (gun->ammoHolds > 0 && ammoLeft(gear->weapon) <= s->shotsLeft) {
+            return volley + gun->burstGap;  // its last: there is nothing to reload with
+        }
         if (roundsLeft(pawn) <= s->shotsLeft) {
             return volley + gun->reloadTime;  // the last of the magazine
         }
@@ -5365,6 +5632,10 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
     }
     if (const Magazine* m = reg.try_get<Magazine>(e)) {
         h.add(m->rounds);
+    }
+    if (const WeaponAmmo* a = reg.try_get<WeaponAmmo>(e)) {
+        h.add(uint64_t{0x616d6d6f});
+        h.add(a->left);
     }
     if (const KnockedDown* k = reg.try_get<KnockedDown>(e)) {
         h.add(k->stepsLeft);

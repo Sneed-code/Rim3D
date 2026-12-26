@@ -936,7 +936,13 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 			continue;
 		}
 		C.Icon(ItemIconTile::Get(World, Def), X + (W - 100.0f) * 0.5f, Y + 26.0f, 100.0f);
-		C.Text(X + 12.0f, Y + H - 34.0f, 21.0f, ItemTooltip::QualityColor(View.carriedQuality[Slot]), C.Fit(CpLabel(Sim, Def), 21.0f, W - 24.0f));
+		// A launcher's ammo stands beside its name (docs/design/launcher-ammo.md).
+		const int32 Ammo = View.carriedAmmo[Slot];
+		C.Text(X + 12.0f, Y + H - 34.0f, 21.0f, ItemTooltip::QualityColor(View.carriedQuality[Slot]), C.Fit(CpLabel(Sim, Def), 21.0f, W - (Ammo >= 0 ? 62.0f : 24.0f)));
+		if (Ammo >= 0)
+		{
+			C.Text(X + W - 12.0f, Y + H - 36.0f, 24.0f, Ammo > 0 ? ColonyHud::TextMain() : ColonyHud::TextFaint(), FString::Printf(TEXT("%d"), Ammo), 1.0f);
+		}
 		CpSmallButton(C, Bench, X + W - 70.0f, Y + 34.0f, 62.0f, 27.0f, TEXT("Bench"));
 		if (Bench.bHovered)
 		{

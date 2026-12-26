@@ -562,6 +562,10 @@ public:
     // Guns, projectiles, hitboxes and armor (docs/design/combat.md).
     CombatSystem& combat() { return *combat_; }
     const CombatSystem& combat() const { return *combat_; }
+    // Ammo (docs/design/launcher-ammo.md, SimAmmo.cpp): whether an item is a crate of shells or rockets or a grenade, and
+    // how many of them the pawn has room for on its launchers or its belt. EquipCommand takes them.
+    bool isAmmo(DefId item) const;
+    int ammoRoom(Entity pawn, DefId item) const;
     // Grenades: belts, throwing, fuses (docs/design/explosives.md). Blasts are `combat().explode`.
     ExplosiveSystem& explosives() { return *explosives_; }
     const ExplosiveSystem& explosives() const { return *explosives_; }
@@ -1230,6 +1234,8 @@ private:
     void applyCommand(const Command& command, uint64_t id);
     void applySleepCommand(const SleepCommand& sleep, uint64_t id);
     bool applyGearChoice(const GearChoiceCommand& choice, std::string& why);
+    std::vector<DefId> ammoWanted(Entity pawn) const;  // SimAmmo.cpp: what a colonist fetches by itself
+    bool takeAmmo(Entity pawn, Entity item, std::string& why);
     // One game second. `keepEvents`: the events of the steps before it in this Sim::step stay (a skip's batch).
     // `tick`: whether the calendar moves on this step; -1 lets the day length decide (another map
     // is told by the colony's, so the two keep the same time).

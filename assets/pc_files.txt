@@ -4209,3 +4209,13 @@
 288044	{codex}/_backlog/Weapon_Sounds_2/Explosion_Fire/Explosion_Fire_04.wav	ro6qp7/Weapon_Sounds_2.tar.gz
 288044	{codex}/_backlog/Weapon_Sounds_2/Explosion_Fire/Explosion_Fire_03.wav	ro6qp7/Weapon_Sounds_2.tar.gz
 288044	{codex}/_backlog/Weapon_Sounds_2/Explosion_Fire/Explosion_Fire_02.wav	ro6qp7/Weapon_Sounds_2.tar.gz
+1642348	assets/raw/codex/AmmoCrateRockets/AmmoCrateRockets_Game.fbx	ia71q7/ammo_crates.zip
+565	assets/raw/codex/AmmoCrateRockets/AmmoCrateRockets_info.json	ia71q7/ammo_crates.zip
+6941241	assets/raw/codex/AmmoCrateRockets/T_AmmoCrateRockets_BaseColor.png	ia71q7/ammo_crates.zip
+7465183	assets/raw/codex/AmmoCrateRockets/T_AmmoCrateRockets_Normal.png	ia71q7/ammo_crates.zip
+5423434	assets/raw/codex/AmmoCrateRockets/T_AmmoCrateRockets_ORM.png	ia71q7/ammo_crates.zip
+767228	assets/raw/codex/AmmoCrateShells/AmmoCrateShells_Game.fbx	ia71q7/ammo_crates.zip
+560	assets/raw/codex/AmmoCrateShells/AmmoCrateShells_info.json	ia71q7/ammo_crates.zip
+6848535	assets/raw/codex/AmmoCrateShells/T_AmmoCrateShells_BaseColor.png	ia71q7/ammo_crates.zip
+7425977	assets/raw/codex/AmmoCrateShells/T_AmmoCrateShells_Normal.png	ia71q7/ammo_crates.zip
+5355475	assets/raw/codex/AmmoCrateShells/T_AmmoCrateShells_ORM.png	ia71q7/ammo_crates.zip

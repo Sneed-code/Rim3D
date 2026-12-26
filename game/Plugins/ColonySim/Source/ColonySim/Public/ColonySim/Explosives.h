@@ -148,6 +148,7 @@ public:
     // Blast radius of what the item throws, metres; 0 if it is not a grenade.
     float blastRadius(DefId item) const;
 
+    int room(Entity pawn) const;  // how many more fit on its belt
     // Puts an item stack on a pawn's belt, up to the belt's limit (ExplosiveRules.beltLimit); what
     // does not fit stays where it is. The item may lie on the map. False, changing nothing, if the
     // pawn has no body or is dead, the item is not a grenade or is someone else's, or the belt has

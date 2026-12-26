@@ -149,6 +149,8 @@ int ExplosiveSystem::count(Entity pawn, DefId item) const {
     return total;
 }
 
+int ExplosiveSystem::room(Entity pawn) const { return std::max(0, model_->beltLimit - count(pawn)); }
+
 void ExplosiveSystem::dropBelt(Entity pawn) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Belt>(pawn)) {

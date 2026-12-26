@@ -1105,6 +1105,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     jobs_->setHusbandry(husbandry_.get());
     jobs_->setCombat(combat_.get());
+    jobs_->setAmmo([this](Entity pawn) { return ammoWanted(pawn); }, [this](Entity pawn, DefId item) { return ammoRoom(pawn, item); },
+                   [this](Entity pawn, Entity item, std::string& why) { return takeAmmo(pawn, item, why); });
     husbandry_->setHaulerHook([this](Entity animal, bool on) { jobs_->setAnimalHauler(animal, on); });
     // A failed taming turned the animal on its handler: the handler runs (sneed 2026-12-15).
     // The job that tried is still running when this is called, so the run starts after the jobs' step.
@@ -4348,8 +4350,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, error);
         }
     } else if (const auto* equip = std::get_if<EquipCommand>(&command)) {
-        const bool grenade = things_->registry().valid(equip->item) && things_->registry().all_of<Thing>(equip->item) &&
-                             explosives_->isThrown(things_->registry().get<Thing>(equip->item).def);
+        // Grenades go on the belt, a crate of shells or rockets fills the launcher it fits (docs/design/launcher-ammo.md).
+        const bool ammo = things_->registry().valid(equip->item) && things_->registry().all_of<Thing>(equip->item) &&
+                          isAmmo(things_->registry().get<Thing>(equip->item).def);
         // The order beats a colonist only walking over to pick the thing up for itself (a loose gun, clothes): that
         // colonist's job ends and it thinks again. Any other job using the thing still refuses the order.
         if (const Entity other = jobs_->reservedBy(JobTarget{equip->item, CellPos{}});
@@ -4361,10 +4364,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         if (simJobUses(*jobs_, things_->registry(), equip->item)) {
             commandFailed(id, "a job is using that thing");
-        } else if (!grenade && equip->dualWield && combat_->equipOffhand(equip->pawn, equip->item, error)) {
+        } else if (!ammo && equip->dualWield && combat_->equipOffhand(equip->pawn, equip->item, error)) {
             // into the off hand: dual wielding
-        } else if (grenade ? !explosives_->take(equip->pawn, equip->item, &error)
-                           : !combat_->equip(equip->pawn, equip->item, &error)) {
+        } else if (ammo ? !takeAmmo(equip->pawn, equip->item, error)
+                        : !combat_->equip(equip->pawn, equip->item, &error)) {
             commandFailed(id, error);
         }
     } else if (const auto* shoot = std::get_if<ShootCommand>(&command)) {
@@ -7112,6 +7115,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.shotReadyIn = combat_->shotReadyIn(entity);
             view.rounds = combat_->roundsLeft(entity);
             view.magazineSize = combat_->magazineSize(entity);
+            view.reloadTarget = combat_->reloadTarget(entity);
             view.reloading = combat_->reloading(entity);
             if (bool perRound = false; view.reloading) {
                 combat_->reloadInfo(entity, view.reloadLeft, view.reloadTotal, view.reloadEmpty, perRound);
@@ -7150,6 +7154,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (const Gear* gear = reg.try_get<Gear>(entity); gear != nullptr && gear->weapon != kNoEntity) {
             view.weapon = reg.get<Thing>(gear->weapon).def;
+            view.ammoLeft = combat_->ammoLeft(gear->weapon);
+            view.ammoHolds = combat_->ammoHolds(view.weapon);
             if (const Entity off = combat_->offhand(entity); off != kNoEntity) {
                 view.offhand = reg.get<Thing>(off).def;
                 view.offhandItem = off;
@@ -7162,6 +7168,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                     view.carried[slot] = reg.get<Thing>(item).def;
                     view.carriedItem[slot] = item;
                     view.carriedQuality[slot] = snapshotQualityOf(item);
+                    view.carriedAmmo[slot] = combat_->ammoLeft(item);
                 }
             }
             WeaponSlot target = WeaponSlot::Primary;
@@ -7260,6 +7267,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.quality = apparel_->stats().qualityOf(reg, entity);
         }
         if (view.category == ThingCategory::Item) {
+            view.ammoLeft = combat_->ammoLeft(entity);
+            view.ammoHolds = combat_->ammoHolds(thing.def);
             view.repairMarked = reg.all_of<RepairMark>(entity);
             if (const FitOrder* order = reg.try_get<FitOrder>(entity)) {
                 view.fitOrder = order->part;

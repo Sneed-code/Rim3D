@@ -28,6 +28,7 @@
 #include "TerrainDraw.h"
 
 #include "ColonySim/Combat.h"
+#include "ColonySim/Explosives.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
@@ -279,7 +280,10 @@ bool UHandsOnSubsystem::IsLooseWeapon(const USimSubsystem& Bridge, colony::Entit
 		return false;
 	}
 	const colony::Def& Def = Bridge.GetDefs()->get(Item->def);
-	return Def.text("equipmentType") == "Primary" && FVector2D::Distance(FVector2D(Me->x, Me->y), FVector2D(Item->x, Item->y)) <= HandsWeaponReachM;
+	// A crate of ammo or a grenade is taken the same way, into the launcher or on the belt, while there is room for it
+	// (docs/design/launcher-ammo.md); else it is only picked up like any other thing.
+	const bool bLoads = Bridge.GetSim() && Bridge.GetSim()->isAmmo(Item->def) && Bridge.GetSim()->ammoRoom(Pawn, Item->def) > 0;
+	return (bLoads || Def.text("equipmentType") == "Primary") && FVector2D::Distance(FVector2D(Me->x, Me->y), FVector2D(Item->x, Item->y)) <= HandsWeaponReachM;
 }
 
 uint32 UHandsOnSubsystem::WaitingCall(const USimSubsystem& Bridge)
@@ -924,9 +928,19 @@ void UHandsOnSubsystem::DrawWorldLabel(USimSubsystem& Bridge, float Scale)
 		Name = FString::Printf(TEXT("%s x%d"), *Name, Item->stackCount);
 	}
 	const FString Key = Rim3DKeys::GetKeyLabel(ERim3DAction::Interact);
+	const bool bCrate = Bridge.GetSim()->isAmmo(Item->def) && !Bridge.GetSim()->explosives().isThrown(Item->def);
+	if (Item->ammoLeft >= 0)
+	{
+		Name += FString::Printf(TEXT(" (%d)"), Item->ammoLeft);  // a launcher lying there: what is left in it
+	}
 	FString Text;
 	bool bCan = false;
-	if (IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()) || (Plan.kind == colony::HandsOnKind::PickUp && Plan.ok()))
+	if (bCrate && IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()))
+	{
+		Text = FString::Printf(TEXT("%s   Load %s"), *Key, *Name);
+		bCan = true;
+	}
+	else if (IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()) || (Plan.kind == colony::HandsOnKind::PickUp && Plan.ok()))
 	{
 		Text = FString::Printf(TEXT("%s   Pick up %s"), *Key, *Name);
 		bCan = true;

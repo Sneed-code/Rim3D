@@ -699,7 +699,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 		bool bLeft = false;
 		bool bRight = false;
 	};
-	const auto Box = [&](const char* Id, colony::DefId Def, int32 Count, float Condition, float Size, const TCHAR* EmptyLabel, int32 Quality = -1) -> FBoxClick
+	const auto Box = [&](const char* Id, colony::DefId Def, int32 Count, float Condition, float Size, const TCHAR* EmptyLabel, int32 Quality = -1, int32 ShowFrom = 2) -> FBoxClick
 	{
 		FBoxClick Out;
 		const ImVec2 Min = ImGui::GetCursorScreenPos();
@@ -725,7 +725,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 				Draw->AddText(nullptr, 0.0f, ImVec2(Min.x + 3.0f * Scale, Min.y + 2.0f * Scale), ImGui::GetColorU32(ColonyHud::TextMain()), Short.Get(), nullptr, Size - 6.0f * Scale);
 				ImGui::PopClipRect();
 			}
-			if (Count > 1)
+			if (Count >= ShowFrom)
 			{
 				const FTCHARToUTF8 N(*FString::Printf(TEXT("%d"), Count));
 				const ImVec2 TextSize = ImGui::CalcTextSize(N.Get());
@@ -896,7 +896,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			const colony::DefId Def = View->carried[Slot];
 			ImGui::SetCursorScreenPos(ImVec2(DollOrigin.x + Slot * (Cell + Gap) * 1.33f, WeaponTop));
 			ImGui::PushID(200 + Slot);
-			const FBoxClick Click = Box("##weapon", Def, 1, -1.0f, Cell * 1.25f, WeaponSlots[Slot], View->carriedQuality[Slot]);
+			const FBoxClick Click = Box("##weapon", Def, View->carriedAmmo[Slot], -1.0f, Cell * 1.25f, WeaponSlots[Slot], View->carriedQuality[Slot], 0);  // a launcher's ammo in the corner
 			if (Def.valid())
 			{
 				++Stats.WeaponRows;

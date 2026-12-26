@@ -3834,7 +3834,10 @@ bool UFightSubsystem::Reload()
 	}
 	const colony::Entity Pawn = Protagonist->GetControlled();
 	const colony::CombatSystem& Combat = Bridge->GetSim()->combat();
-	if (Combat.magazineSize(Pawn) <= 0 || Combat.roundsLeft(Pawn) >= Combat.magazineSize(Pawn) || Combat.reloading(Pawn))
+	// A launcher with a full tube but shells gone from its store (docs/design/launcher-ammo.md): R fills it from a crate.
+	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Pawn);
+	const bool bWantsAmmo = View && View->ammoHolds > 0 && View->ammoLeft < View->ammoHolds;
+	if (Combat.magazineSize(Pawn) <= 0 || (Combat.roundsLeft(Pawn) >= Combat.reloadTarget(Pawn) && !bWantsAmmo) || Combat.reloading(Pawn))
 	{
 		return false;
 	}
@@ -4636,8 +4639,30 @@ void UFightSubsystem::DrawHud()
 				const FString Label = UTF8_TO_TCHAR(Bridge->GetDefs()->get(View->weapon).label().c_str());
 				if (View->magazineSize > 0)
 				{
-					FightText(FString::Printf(TEXT("%s   %d / %d%s"), *Label, View->rounds, View->magazineSize, View->reloading ? TEXT("   reloading") : TEXT("")));
+					// A launcher's own store (docs/design/launcher-ammo.md): the number beside it, red once it is spent.
+					if (View->ammoHolds > 0)
+					{
+						const FTCHARToUTF8 Ammo(*FString::Printf(TEXT("%s   %d of %d left%s"), *Label, View->ammoLeft, View->ammoHolds, View->reloading ? TEXT("   reloading") : TEXT("")));
+						if (View->ammoLeft <= 0)
+						{
+							ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.3f, 1.0f), "%s", Ammo.Get());
+						}
+						else
+						{
+							ImGui::TextUnformatted(Ammo.Get());
+						}
+					}
+					else
+					{
+						FightText(FString::Printf(TEXT("%s   %d / %d%s"), *Label, View->rounds, View->magazineSize, View->reloading ? TEXT("   reloading") : TEXT("")));
+					}
 					DrawShotStore(*View, Scale);
+					if (View->ammoHolds > 0 && View->ammoLeft <= 0)
+					{
+						const colony::DefId Crate = Sim.combat().ammoOf(View->weapon);
+						const FString CrateName = Crate.valid() ? FString(UTF8_TO_TCHAR(Bridge->GetDefs()->get(Crate).label().c_str())) : FString(TEXT("ammo"));
+						ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Empty: %s beside a crate of %ss loads it"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Reload), *CrateName)));
+					}
 					ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   %s reload   C crouch   Z lie down"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Reload))));
 				}
 				else

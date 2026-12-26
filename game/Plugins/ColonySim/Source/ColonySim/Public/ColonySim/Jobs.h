@@ -385,6 +385,9 @@ public:
     static constexpr const char* kWearTask = "Wear";
     static bool isWearTask(const std::string& task) { return task == kWearTask || task.rfind("Wear ", 0) == 0; }
     bool orderWear(Entity pawn, CellPos cell, const std::string& task, std::string& error);
+    // "Load <defName>": ammo or grenades lying there that the pawn has room for (docs/design/launcher-ammo.md).
+    static constexpr const char* kLoadTask = "Load";
+    static bool isLoadTask(const std::string& task) { return task == kLoadTask || task.rfind("Load ", 0) == 0; }
     // A drafted pawn told to do one job on `target` (DraftOrderCommand, sneed 2026-12-05): the first work any of its
     // enabled work types offers on that target that makes a job of `type` (Rescue, CapturePrisoner, TendPatient) starts at
     // once. Fails when there is none (no bed, no medicine, can't reach it, someone else has it).
@@ -540,6 +543,12 @@ public:
     // Things at a place to explore that are used once (SiteSystem::usable, SiteSystem::use): the prompt, and the doing.
     using UsableThing = std::function<bool(Entity pawn, Entity thing, std::string& label, std::string& error)>;
     void setUsable(UsableThing ask, std::function<bool(Entity, Entity, std::string&)> act) { usable_ = std::move(ask); useThing_ = std::move(act); }
+    // Ammo (Sim, docs/design/launcher-ammo.md): the kinds a pawn lacks, how many of one it has room for, and taking them.
+    void setAmmo(std::function<std::vector<DefId>(Entity)> wanted, std::function<int(Entity, DefId)> room, std::function<bool(Entity, Entity, std::string&)> take) {
+        ammoWanted_ = std::move(wanted);
+        ammoRoom_ = std::move(room);
+        takeAmmo_ = std::move(take);
+    }
     void setGearWorkFactor(std::function<float(Entity)> f) { gearWorkFactor_ = std::move(f); }
     // What a department's head adds to research (which doesn't count gear); every other work has it in the gear factor.
     void setLeadFactor(std::function<float(Entity)> f) { leadFactor_ = std::move(f); }
@@ -958,6 +967,11 @@ private:
     // A colonist with no Mineaxe in its bag fetches the best one lying about (docs/design/work-tools.md): an EquipWeapon
     // job with `count` kJobsTakeTool, which puts it in the bag instead of the hands.
     bool findLooseTool(Entity pawn, Job& out);
+    // Ammo from a stockpile for a launcher that has fired or a belt that has thrown (docs/design/launcher-ammo.md): an
+    // EquipWeapon job with `count` kJobsTakeAmmo.
+    bool findAmmo(Entity pawn, Job& out);
+    bool ammoStocked(DefId ammo) const;
+    bool orderLoad(Entity pawn, CellPos cell, const std::string& task, std::string& error);
     bool findLooseGlider(Entity pawn, Job& out);
     StepResult warmWait(Entity pawn, Job& job, std::string& why);
     bool thinkWork(Entity pawn, Job& out);
@@ -1335,6 +1349,9 @@ private:
     UsableThing usable_;
     std::function<bool(Entity, Entity, std::string&)> useThing_;
     std::function<float(Entity)> gearWorkFactor_;
+    std::function<std::vector<DefId>(Entity)> ammoWanted_;
+    std::function<int(Entity, DefId)> ammoRoom_;
+    std::function<bool(Entity, Entity, std::string&)> takeAmmo_;
     std::function<float(Entity)> leadFactor_;
     const TalentSystem* talents_ = nullptr;  // build speed and carrying capacity (docs/design/talents.md)
     RecreationRules recreation_;

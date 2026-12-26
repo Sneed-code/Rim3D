@@ -1636,6 +1636,7 @@ bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const co
 		}
 		// Clothes or armour lying there: put it on now, and keep it on whatever the outfit says (sneed 2026-12-11).
 		Line.Label = colony::JobSystem::isWearTask(Option.task) ? FString::Printf(TEXT("Wear %s"), *What)
+			: colony::JobSystem::isLoadTask(Option.task) ? FString::Printf(TEXT("Load %s"), *What)
 			: FString::Printf(TEXT("Prioritize %s %s"), OrdersTaskVerb(Line.Task), *What);
 		DraftMenu.Add(Line);
 	}

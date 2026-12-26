@@ -5,7 +5,7 @@ tools/codex_prep.py reads like a Codex model. Runs on sneed's PC (needs the netw
   python tools/polyhaven_models.py <Rim3D_Codex folder> [name ...]
 
 For each model: <folder>/<name>/src/<id>_2k.gltf (+ textures), then <folder>/<name>/<name>.glb (Blender import/export,
-textures embedded; a "handle" turns a tool to lie in the fist, a "neck" an instrument) and <name>/preview_34.png, a quick look. Models already done (the .glb exists) are skipped.
+textures embedded; a "handle" turns a tool to lie in the fist, a "neck" an instrument, "keep" and "size" take one thing out of a set and size it) and <name>/preview_34.png, a quick look. Models already done (the .glb exists) are skipped.
 """
 import json, os, shutil, subprocess, sys, urllib.request
 from pathlib import Path
@@ -45,8 +45,8 @@ def blender_exe():
 
 
 CONVERT = r'''
-import bpy, sys, math, mathutils
-gltf, glb, png, handle, neck = sys.argv[sys.argv.index("--") + 1:]
+import bpy, re, sys, math, mathutils
+gltf, glb, png, handle, neck, keep, size = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=gltf)
 if handle:
@@ -66,6 +66,20 @@ if neck:
     up, front, scale = (float(v) for v in neck.split(","))
     place = mathutils.Matrix.Scale(scale, 4) @ mathutils.Matrix(((0, 0, 1, 0), (-1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1))) @ mathutils.Matrix.Translation((0, front, -up))
     for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+        o.data = o.data.copy()
+        o.data.transform(place @ o.matrix_world)
+        o.parent = None
+        o.matrix_world = mathutils.Matrix.Identity(4)
+if keep or size:
+    # One thing out of a set (the names that match "keep"), its real size times "size", standing on the origin.
+    for o in [o for o in bpy.context.scene.objects if keep and not re.search(keep, o.name)]:
+        bpy.data.objects.remove(o)
+    bpy.context.view_layer.update()
+    kept = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    corners = [o.matrix_world @ v.co for o in kept for v in o.data.vertices]
+    middle = [(min(c[i] for c in corners) + max(c[i] for c in corners)) / 2 for i in range(2)]
+    place = mathutils.Matrix.Scale(float(size or 1), 4) @ mathutils.Matrix.Translation((-middle[0], -middle[1], -min(c.z for c in corners)))
+    for o in kept:
         o.data = o.data.copy()
         o.data.transform(place @ o.matrix_world)
         o.parent = None
@@ -111,7 +125,8 @@ def main():
         subprocess.run([blender, "-b", "--factory-startup", "-P", str(script), "--", str(gltf), str(glb),
                         str(folder / "preview_34.png"),
                         ",".join(str(m["handle"][k]) for k in ("gripFromTop", "scale")) if "handle" in m else "",
-                        ",".join(str(m["neck"][k]) for k in ("strumUp", "stringsOut", "scale")) if "neck" in m else ""], check=True)
+                        ",".join(str(m["neck"][k]) for k in ("strumUp", "stringsOut", "scale")) if "neck" in m else "",
+                        m.get("keep", ""), str(m.get("size", ""))], check=True)
         (folder / "README.md").write_text(f"Poly Haven '{m['id']}' (CC0, https://polyhaven.com/a/{m['id']}), 2k glTF, "
                                           f"converted by tools/polyhaven_models.py.\n")
     print("polyhaven done")

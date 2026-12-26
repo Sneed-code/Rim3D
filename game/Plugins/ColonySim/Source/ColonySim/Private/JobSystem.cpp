@@ -2410,6 +2410,24 @@ std::vector<JobSystem::WorkHereOption> JobSystem::workHereOptions(Entity pawn, C
         o.cell = jobsCandidateCell(reg, c);
         options.push_back(std::move(o));
     }
+    // Ammo for a launcher it carries, or grenades with room on the belt: "Load ..." (docs/design/launcher-ammo.md).
+    if (ammoRoom_ && map_.inBounds(cell)) {
+        for (const Entity item : things_.itemsAt(cell)) {
+            const Thing* thing = reg.try_get<Thing>(item);
+            if (thing == nullptr || ammoRoom_(pawn, thing->def) <= 0) {
+                continue;
+            }
+            WorkHereOption o;
+            o.task = std::string(kLoadTask) + " " + defs_.get(thing->def).defName();
+            if (std::any_of(options.begin(), options.end(), [&](const WorkHereOption& had) { return had.task == o.task; })) {
+                continue;
+            }
+            o.target = item;
+            o.targetDef = thing->def;
+            o.cell = cell;
+            options.push_back(std::move(o));
+        }
+    }
     // Clothes and armour lying there: "Wear ..." (forced apparel).
     if (apparel_ != nullptr && map_.inBounds(cell)) {
         for (const Entity item : things_.itemsAt(cell)) {
@@ -2434,6 +2452,9 @@ std::vector<JobSystem::WorkHereOption> JobSystem::workHereOptions(Entity pawn, C
 bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, const std::string& task) {
     if (isWearTask(task)) {
         return orderWear(pawn, cell, task, error);
+    }
+    if (isLoadTask(task)) {
+        return orderLoad(pawn, cell, task, error);
     }
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn)) {

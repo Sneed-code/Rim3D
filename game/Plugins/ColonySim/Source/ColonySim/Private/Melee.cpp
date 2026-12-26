@@ -684,7 +684,13 @@ float MeleeSystem::reachBound(Entity pawn, bool fists) const {
 bool MeleeSystem::charges(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Gear* gear = reg.try_get<Gear>(pawn);
-    const bool hasWeapon = gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon);
+    bool hasWeapon = gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon);
+    if (hasWeapon && combat_.outOfAmmo(pawn, gear->weapon)) {
+        if (!reg.all_of<Colonist>(pawn)) {
+            return true;  // a launcher with nothing left (docs/design/launcher-ammo.md): an enemy comes on with its fists
+        }
+        hasWeapon = false;
+    }
     if (hasWeapon && combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
         return false;  // armed for shooting
     }
@@ -2866,7 +2872,8 @@ void MeleeSystem::faceFocus() {
         }
         // An AI's gun keeps the lock but not the facing: the aim is free (sneed 2026-11-18, lock-on.md).
         if (const Gear* gear = reg.try_get<Gear>(pawn); !m.focusPlayer &&
-            gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
+            gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && combat_.isGun(reg.get<Thing>(gear->weapon).def) &&
+            !combat_.outOfAmmo(pawn, gear->weapon)) {
             continue;
         }
         // Elden Ring's commitment (sneed 2026-12-18, player and AI): from the hit to the end of the recovery the body
@@ -2947,7 +2954,8 @@ void MeleeSystem::orbitMove(Entity pawn, float& dx, float& dy) const {
         return;
     }
     if (const Gear* gear = reg.try_get<Gear>(pawn);
-        gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
+        gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && combat_.isGun(reg.get<Thing>(gear->weapon).def) &&
+            !combat_.outOfAmmo(pawn, gear->weapon)) {
         return;
     }
     const Position& p = reg.get<Position>(pawn);
