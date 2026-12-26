@@ -37,6 +37,11 @@ struct FLogCat{}; inline FLogCat LogTemp;
 template<class C,class F,class...A> void ue_log(C&&,F&&,A&&...){}
 #define RETURN_QUICK_DECLARE_CYCLE_STAT(a,b) return TStatId()
 #define TRACE_CPUPROFILER_EVENT_SCOPE(...)
+#define TRACE_CPUPROFILER_EVENT_SCOPE_STR(...)
+#define PREPROCESSOR_JOIN_INNER(a, b) a##b
+#define PREPROCESSOR_JOIN(a, b) PREPROCESSOR_JOIN_INNER(a, b)
+#define SCENE_QUERY_STAT(...) 0
+#define DECLARE_MULTICAST_DELEGATE(...)
 #define SCOPE_CYCLE_COUNTER(...)
 #define IMPLEMENT_MODULE(...)
 #define WITH_EDITOR 1

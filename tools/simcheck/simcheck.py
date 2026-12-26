@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Compiles the game's Unreal side in the cloud against the REAL sim headers (docs/setup/simcheck.md). Unreal itself isn't here, so its
 classes are stand-ins (ue.h, imgui.h and what is made up below) and most of what clang then says is about them and is thrown away. What
-is reported is sure: a name of the sim, of our own macros, namespaces, classes or plain structs that isn't there.
+is reported is a name that isn't there: one of the sim, one of our own, or one that neither our code nor engine_names.txt has (a new name of
+Unreal's goes into that list once somebody has seen that it exists).
 
   python tools/simcheck/simcheck.py [--tree <checkout>] [--only A.cpp,B.cpp] [--all <file: every message, for a new stand-in>]
 
@@ -72,6 +73,9 @@ MEMBERS = {
     ),
 }
 
+KNOWN = set(re.sub(r"#[^\n]*", "", (HERE / "engine_names.txt").read_text(encoding="utf-8")).split())
+NO_TYPE = {"return", "else", "case", "new", "delete", "goto", "throw", "typename", "class", "struct", "enum", "if", "while", "sizeof", "namespace"}
+
 ENUMS = (
     "namespace EWorldType{enum Type{None,Game,Editor,PIE,EditorPreview,GamePreview,GameRPC,Inactive};}"
     "namespace ECollisionEnabled{enum Type{NoCollision,QueryOnly,PhysicsOnly,QueryAndPhysics};}"
@@ -98,6 +102,11 @@ def bodies(text):
     return "".join(out) + text[pos:]
 
 
+def declared(code):
+    """Names that stand in a file as something declared there: clang loses those behind a type it doesn't know."""
+    return {name for kind, name in re.findall(r"([\w>\]*&]+)\s+(?:[*&]\s*(?:const\s+)?)*(\w+)\s*(?=[=;,:\[{()])", code) if kind not in NO_TYPE}
+
+
 class Source:
     """The game's code copied out for clang, and the names it uses and makes."""
 
@@ -105,7 +114,7 @@ class Source:
         self.src = Path(tree) / "game" / "Source"
         self.dst = Path(out) / "src"
         self.files, self.used, self.made, self.includes = [], set(), set(), set()
-        self.macros, self.spaces, self.classes = set(), {"colony"}, {}
+        self.macros, self.spaces, self.classes, self.local = set(), {"colony"}, {}, {}
         for path in sorted(self.src.rglob("*")):
             if path.suffix not in (".h", ".cpp"):
                 continue
@@ -119,6 +128,7 @@ class Source:
             if path.suffix == ".h":
                 self.macros |= set(re.findall(r"^\s*#\s*define\s+(\w+)", code, re.M))
                 self.spaces |= set(re.findall(r"^\s*namespace\s+(\w+)", code, re.M))
+            self.local[path.relative_to(self.src).as_posix()] = declared(code)
             to = self.dst / path.relative_to(self.src)
             to.parent.mkdir(parents=True, exist_ok=True)
             to.write_text(bodies(text), encoding="utf-8")
@@ -161,17 +171,19 @@ def prelude(source):
     return "\n".join(lines + made)
 
 
-def sure(message, source):
-    """Whether a message is about our own names, which are all here."""
+def sure(path, message, source):
+    """Whether a message is about a name that isn't there, and not about a stand-in. path is from game/Source."""
     message = message.split("; did you mean")[0]  # clang's guess may name the sim where only a stand-in is missing
     if "'colony::" in message or "namespace 'colony" in message:
         return True
-    m = re.search(r"(?:undeclared identifier|unknown type name|no type named|no template named) '(\w+)'", message)
+    m = re.search(r"(?:undeclared identifier|unknown type name|unknown class name|no type named|no template named) '(\w+)'", message)
     if m:
-        return m[1] in source.macros or m[1] in source.spaces or m[1] in source.classes
-    m = re.search(r"no member named '\w+' in (namespace )?'(\w+)", message)
-    # A class with a parent may have it from the engine.
-    return bool(m) and (m[2] in source.spaces if m[1] else source.classes.get(m[2]) == "{")
+        ours = m[1] in source.macros or m[1] in source.spaces or m[1] in source.classes
+        return ours or (m[1] not in KNOWN and m[1] not in source.local.get(path, ()))
+    m = re.search(r"no member named '(\w+)' in (namespace )?'(\w+)", message)
+    if not m:
+        return False
+    return m[3] in source.spaces if m[2] else m[3] in source.classes and m[1] not in KNOWN
 
 
 def check(tree, only=None, everything=None, say=print):
@@ -184,7 +196,11 @@ def check(tree, only=None, everything=None, say=print):
         head.mkdir()
         (head / "prelude.h").write_text(prelude(source), encoding="utf-8")
         shutil.copy(HERE / "imgui.h", head / "imgui.h")
-        ours = {f.name for f in source.files}
+        plugins = [f for f in sorted((tree / "game/Plugins").glob("*/Source/*/Public")) if "ColonySim" not in f.parts]  # LiveGas
+        for folder in plugins:
+            for path in folder.rglob("*.h"):
+                source.includes |= set(re.findall(r'^\s*#\s*include\s+["<]([^">]+)[">]', path.read_text(encoding="utf-8", errors="replace"), re.M))
+        ours = {f.name for f in source.files} | {f.name for folder in plugins for f in folder.rglob("*.h")}
         for inc in source.includes:
             name = os.path.basename(inc)
             if inc.startswith(("ColonySim/", "entt", "nlohmann")) or (name in ours and "/" not in inc) or re.fullmatch(r"\w+", inc):
@@ -194,7 +210,7 @@ def check(tree, only=None, everything=None, say=print):
                 to.parent.mkdir(parents=True, exist_ok=True)
                 to.write_text("#pragma once\n", encoding="utf-8")
         third = tree / SIM / "ThirdParty"
-        folders = [source.dst / "Rim3D", source.dst / "Rim3DEditor", head, tree / SIM / "Source/ColonySim/Public", third, third / "entt"]
+        folders = [source.dst / "Rim3D", source.dst / "Rim3DEditor", head, tree / SIM / "Source/ColonySim/Public", third, third / "entt", *plugins]
         command = ["clang++", "-fsyntax-only", "-std=c++20", "-ferror-limit=0", "-fno-caret-diagnostics", "-Wno-everything", "-fms-extensions",
                    "-DCOLONY_API=", *[x for f in folders for x in ("-I", str(f))], "-include", str(head / "prelude.h")]
         todo = [f for f in source.files if f.suffix == ".cpp" and (not only or f.name in only)]
@@ -216,7 +232,7 @@ def check(tree, only=None, everything=None, say=print):
         if everything:
             Path(everything).write_text("".join(f"{f}:{n}: {m}\n" for f, n, m in sorted(found)), encoding="utf-8")
         say(f"simcheck: {len(todo)} files compiled")
-        return sorted(f for f in found if f[1] == 0 or sure(f[2], source))
+        return sorted(f for f in found if f[1] == 0 or sure(f[0].removeprefix("game/Source/"), f[2], source))
     finally:
         shutil.rmtree(out, ignore_errors=True)
 
