@@ -377,7 +377,9 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
         map.lairAt = settings.lairAt;
     }
     if (site && site->home && !settings.world.visit) {
-        map.plan = MapPlan::read(defs, "Homeland", map.width, map.height);
+        // The atlas names the plan of its start; the first home world keeps "Homeland", for the games saved on it.
+        const Def* atlas = settings.world.generator == World::kHomeGenerator ? defs.find("WorldGen", "HomeAtlas") : nullptr;
+        map.plan = MapPlan::read(defs, atlas != nullptr ? atlas->text("plan", "Homeland") : "Homeland", map.width, map.height);
         // The one start map keeps a clearing for the insect lair's hole. On a small one it is too small for it: no lair then.
         if (const PlanArea* spot = map.plan != nullptr ? map.plan->area("lair") : nullptr; spot != nullptr && map.lairRules != nullptr && settings.lairAt.x < 0) {
             if (std::min(spot->rx, spot->ry) >= lairRules.rimOut) {

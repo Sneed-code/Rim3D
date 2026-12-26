@@ -7,6 +7,7 @@ Branch `claude/project-thread-mks6fz-atlas`, on the pack `world` (f06cec4ca). Th
 | hdzu1q 4659e89a4 | the home world set by hand, highways, a clear world map, all nine districts of Thalassa (le650g 61eee14f) |
 | vxlrzf 0535b73cf | main quest three: the call, the hidden village Bask, the chip |
 | kkk71h 89d8c79f4 | the missing pictures of buildings, things, jobs, talents and spells |
+| 7wlqjd 159041137 | the start on the shore: tile 78,28, map plan Homeshore; look at the frame rate there with the sea in view, and road and railway entering Highgarden |
 
 Made to fit here:
 - The village of quest three stands on the tile the home world keeps for it (`World::reservedTile("lizard village")`), and never on a place that sleeps in the connected world (`Sim::makeVillage`).

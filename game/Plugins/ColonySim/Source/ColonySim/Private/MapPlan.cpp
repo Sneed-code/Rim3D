@@ -99,6 +99,21 @@ std::shared_ptr<const MapPlan> MapPlan::read(const DefDatabase& defs, const std:
         plan->skyRockX = static_cast<float>(def->numberAt("skyRockAt", 0)) * sx;
         plan->skyRockY = static_cast<float>(def->numberAt("skyRockAt", 1)) * sy;
     }
+    if (def->flag("shore.on", false)) {
+        const auto num = [&](const char* key, double fallback) { return static_cast<float>(def->number(key, fallback)); };
+        const float scale = std::min(sx, sy);
+        Shore& s = plan->shore;
+        s.on = true;
+        s.deg = num("shore.deg", -90.0);
+        s.away = num("shore.away", 300.0) * scale;
+        s.bayM = num("shore.bayM", 60.0) * scale;
+        s.baySpanM = std::max(1.0f, num("shore.baySpanM", 420.0) * scale);
+        s.coveM = num("shore.coveM", 18.0) * scale;
+        s.coveSpanM = std::max(1.0f, num("shore.coveSpanM", 90.0) * scale);
+        s.beachMinM = num("shore.beachMinM", 14.0);
+        s.beachMaxM = std::max(s.beachMinM, num("shore.beachMaxM", 38.0));
+        s.rockyShare = num("shore.rockyShare", 0.25);
+    }
     plan->skyRocks = static_cast<float>(def->number("skyRocks", -1.0));
     return plan;
 }

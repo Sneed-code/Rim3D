@@ -238,6 +238,9 @@ struct WorldBuilder {
         if (planet) {
             std::vector<float> swamp;
             planetShape(cfg, w.seed_, W, H, w.tiles_, swamp);
+            if (w.generator_ == World::kHomeGenerator) {
+                atlasLand();
+            }
             biomes(&swamp);
             if (w.generator_ == World::kHomeGenerator) {
                 atlasPlaces();
@@ -553,6 +556,47 @@ struct WorldBuilder {
     }
 
     // The home world's places, all of them set by hand; WorldRoutes.cpp lays its roads.
+    // What the atlas changes of the home world's land: `sea`, bays cut into it, and `land`, tiles with a height or a river of
+    // their own (`flowsTo`: N, NE, E and so on).
+    void atlasLand() {
+        const Def* atlas = defs.find("WorldGen", "HomeAtlas");
+        for (size_t i = 0; atlas != nullptr && i < atlas->count("sea"); ++i) {
+            const std::string base = "sea." + std::to_string(i) + ".";
+            const int x = static_cast<int>(atlas->integer((base + "x").c_str(), -1));
+            const int y = static_cast<int>(atlas->integer((base + "y").c_str(), -1));
+            if (x < 0 || x >= w.width_ || y < 0 || y >= w.height_) {
+                continue;
+            }
+            WorldTile& t = w.tiles_[static_cast<size_t>(w.index(x, y))];
+            t.water = true;
+            t.elevation = -40;  // shallow, as a bay is
+            t.hilliness = Hilliness::Flat;
+            t.river = RiverSize::None;
+            t.riverFlowsTo = kNoDirection;
+        }
+        static constexpr const char* kWays[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+        for (size_t i = 0; atlas != nullptr && i < atlas->count("land"); ++i) {
+            const std::string base = "land." + std::to_string(i) + ".";
+            const int x = static_cast<int>(atlas->integer((base + "x").c_str(), -1));
+            const int y = static_cast<int>(atlas->integer((base + "y").c_str(), -1));
+            if (x < 0 || x >= w.width_ || y < 0 || y >= w.height_) {
+                continue;
+            }
+            WorldTile& t = w.tiles_[static_cast<size_t>(w.index(x, y))];
+            t.elevation = static_cast<int16_t>(atlas->integer((base + "elevation").c_str(), t.elevation));
+            const std::string river = atlas->text((base + "river").c_str());
+            for (const RiverSize size : {RiverSize::Creek, RiverSize::River, RiverSize::LargeRiver, RiverSize::HugeRiver}) {
+                t.river = river == riverSizeName(size) ? size : t.river;
+            }
+            const std::string way = atlas->text((base + "flowsTo").c_str());
+            for (int dir = 0; dir < 8; ++dir) {
+                if (way == kWays[dir]) {
+                    t.riverFlowsTo = static_cast<decltype(t.riverFlowsTo)>(dir);
+                }
+            }
+        }
+    }
+
     void atlasPlaces() {
         const Def* atlas = defs.find("WorldGen", "HomeAtlas");
         if (atlas == nullptr) {
@@ -882,8 +926,13 @@ World World::generate(const DefDatabase& defs, uint64_t seed, int width, int hei
     w.seed_ = home ? static_cast<uint64_t>(cfg->integer("seed", 1)) : seed;
     w.width_ = width > 0 && !home ? width : static_cast<int>(cfg->integer("width", 120));
     w.height_ = height > 0 && !home ? height : static_cast<int>(cfg->integer("height", 60));
-    if (home && cfg->count("start") == 2) {
-        w.homeTile_ = w.index(static_cast<int>(cfg->numberAt("start", 0, 0)), static_cast<int>(cfg->numberAt("start", 1, 0)));
+    if (home) {
+        // The atlas has a start of its own; the first home world (kFirstHomeGenerator) keeps the one it was made with.
+        const Def* atlas = generator == kHomeGenerator ? defs.find("WorldGen", "HomeAtlas") : nullptr;
+        const Def* from = atlas != nullptr && atlas->count("start") == 2 ? atlas : cfg;
+        if (from->count("start") == 2) {
+            w.homeTile_ = w.index(static_cast<int>(from->numberAt("start", 0, 0)), static_cast<int>(from->numberAt("start", 1, 0)));
+        }
     }
     w.maxStartHilliness_ = static_cast<int>(worldHillinessFromName(cfg->text("startTile.maxHilliness"), Hilliness::Mountainous));
     WorldBuilder builder(w, defs, *cfg);
