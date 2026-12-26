@@ -9,7 +9,12 @@ sneed, 2026-12-26: "the mugshots on pawns are still bad and vary and have differ
   Serpentrix (project files `rgz5pd/mugshots-before-after.jpg`, plain heads without hair or fur).
 - **Never compiled or run in Unreal.** Smoke `hud`: `hud_mugshots` (a picture each, head measured, same backdrop colour in all) and `hud_mugshots_steady`; look at the pictures
   in Saved/Smoke/hud/mugshots_a. If faces are too bright or dark: `Hud.MugshotLight`.
-- **Not taken from PR 619:** the Alt item labels, the Wear order and deconstruct damage. They are still only on `5szf02`.
+- **The rest of PR 619, brought back in a second commit** (none of the packs had any of it; PR 619 is replaced by this branch, close it once this has merged):
+  - hold Alt in the overseer view: a name label on every item lying about (`OverseerLabels.cpp`);
+  - right-click clothes or armour with a colonist selected: "Wear ...", and the outfit leaves that piece on. New against 619: a shelf offers each piece on it,
+    a piece put in the bag is no longer forced, and the save has its own section `forcedWear` (`apparel` 6 is taken by the pack `more`);
+  - a building being taken down loses hit points, shows a bar and numbers, and falls to pieces. New against 619: nobody ducks from it, and a wall making way
+    for a door doesn't burst. Smoke `hud`: `hud_item_labels`, `hud_deconstruct` (waits for the first number, not for seconds); also `orders`.
 - **Merging into later packs:** the mugshot code left `ColonyHudSubsystem.cpp`; the packs' copies of `UpdateMugshots`, `GetMugshot` and `HudLookSignature` there must go.
 
 pr-lessons by hand: 1, 2 the smoke's colony is the one `hud` always used; 3, 4, 5 waits for `Ready`, the double counts frames as well as seconds; 8, 11, 12, 13, 21, 25, 26, 28 don't apply

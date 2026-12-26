@@ -97,6 +97,16 @@ taken again only when the look or what is worn changes and has held still for a 
 never shown. One takes about 2 seconds, one at a time, newcomers first. Console: `Hud.RetakeMugshots`, `Hud.SaveMugshots`
 (to Saved/Mugshots), `Hud.MugshotLight`, `Hud.MugshotExposure`. Smoke `hud`: phases `hud_mugshots` and `hud_mugshots_steady`.
 
+## Item labels and taking things down
+
+- Hold **Alt** in the overseer view: every item lying on the map gets a small label with what it is (stuff, name and
+  stack count), gold-edged for gear, red for forbidden things (sneed 2026-12-11; `Overseer.ItemLabels 1` keeps them on).
+- A building being **deconstructed** loses its hit points as the work goes (sim), shows a red bar with its hit points
+  and rising orange numbers for what it loses, and falls to pieces at the end like a destroyed one (the wreck's look,
+  without rubble or leftovers: the usual refund drops).
+- A selected colonist's right-click menu on clothes or armour lying on the ground offers **Wear ...**: the colonist walks
+  over and puts it on, and its outfit leaves that piece on (forced apparel, until it comes off).
+
 ## Not decided yet
 
   Decide in the first U-thread; the sim side does not change either way.
