@@ -7592,7 +7592,6 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         });
     });
-=======
     // A vent whose generator (or plan) is just gone has no geyser on it yet (Construction::respawnGeysers).
     ar.section("vents", 1, [&] {
         d.ventsSaved = true;
