@@ -56,6 +56,8 @@ DOORS = {
     "WS_D_PersonInterior": {"motion": "hinge", "hingeX": -0.37},
     "WS_D_Office": {"motion": "hinge", "hingeX": -0.37},
 }
+# The benches that mend the vehicles parked in the bay.
+BAY_BENCHES = {"WS_P_ToolBench"}
 RAILED = {"WS_F_DeckGrate", "WS_F_DeckPlate"}
 
 
@@ -157,6 +159,13 @@ def make_def(name, kind, size, entry):
         d["building"] = {"solid": False}
         d["ours"] = ["costs", "stats", "fillPercent", "building.solid: no measured shape yet (the kit's models are new; measure with SolidShapes later)"]
         d["notes"] = "Set dressing of the workshop kit: no work done at it yet."
+        if name in BAY_BENCHES:
+            # No interactionCell: the kit's benches stand with that side to the wall, so it is worked from any free side.
+            d.update({"workGiver": "DoBillsSmithy", "vehicleBay": {"reach": 18}})
+            d["ours"].append("vehicleBay")
+            d["notes"] = ("Vehicles parked in its room, within vehicleBay.reach metres, are mended by its bills "
+                          "(docs/design/vehicle-workshop.md 'Mending vehicles').")
+            visual["sound"] = {"work": "SP_Fab_Work"}
     visual["parts"] = [box]
     d["visual"] = visual
     return d

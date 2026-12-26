@@ -34,6 +34,7 @@
 #include "ColonySim/Needs.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/StarPorts.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 
@@ -1248,6 +1249,12 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			if (Recipe && Recipe->minSkill > 0 && !Recipe->skill.empty())
 			{
 				PTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), FString::Printf(TEXT("   needs %s %d"), UTF8_TO_TCHAR(Recipe->skill.c_str()), Recipe->minSkill));
+			}
+			// Bills for machines wait for one in their place (star-port.md, vehicle-workshop.md): say what is missing.
+			std::string WaitsFor;
+			if (Recipe && !bDone && !Bill.suspended && !Sim.starPorts().canWork(View.id, *Recipe, &WaitsFor))
+			{
+				PTextColored(ImVec4(0.95f, 0.8f, 0.4f, 1.0f), FString::Printf(TEXT("   waiting: %s"), UTF8_TO_TCHAR(WaitsFor.c_str())));
 			}
 
 			// Mode, count, pause, remove.
