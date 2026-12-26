@@ -38,6 +38,7 @@
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
+#include "TextureReport.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/Clock.h"
@@ -302,6 +303,7 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 	LookNumber(FilmJson, TEXT("localExposureHighlights"), LocalExposureHighlights);
 	LookNumber(FilmJson, TEXT("localExposureShadows"), LocalExposureShadows);
 	LookNumber(FilmJson, TEXT("skylightLeaking"), SkylightLeaking);
+	LookNumber(FilmJson, TEXT("bounceBoost"), BounceBoost);
 
 	const TSharedPtr<FJsonObject> SeasonsJson = LookObject(Root, TEXT("seasons"));
 	for (int32 Index = 0; Index < 4; ++Index)
@@ -356,6 +358,17 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 			Level->TryGetBoolField(TEXT("contactShadows"), Q.bContactShadows);
 			Level->TryGetBoolField(TEXT("clouds"), Q.bClouds);
 			Level->TryGetNumberField(TEXT("fogGridPixels"), Q.FogGridPixels);
+			if (const TSharedPtr<FJsonObject> Own = LookObject(Level, TEXT("settings")); Own.IsValid())
+			{
+				for (const auto& Pair : Own->Values)
+				{
+					double Number = 0.0;
+					if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Number))
+					{
+						Q.Settings.Emplace(FString(*Pair.Key), static_cast<float>(Number));
+					}
+				}
+			}
 			Quality.Add(Q);
 		}
 	}
@@ -575,6 +588,21 @@ void USkySubsystem::ApplyQuality(int32 Level)
 	if (IConsoleVariable* Grid = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VolumetricFog.GridPixelSize")))
 	{
 		Grid->Set(Q.FogGridPixels, ECVF_SetByCode);
+	}
+	for (const TPair<FString, float>& Setting : Q.Settings)
+	{
+		IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Setting.Key);
+		if (!Var)
+		{
+			UE_LOG(LogSky, Warning, TEXT("Look.Quality: this Unreal has no setting called %s (data/look.json)"), *Setting.Key);
+			continue;
+		}
+		float Value = Setting.Value;
+		if (Setting.Key == TEXT("r.Streaming.PoolSize"))
+		{
+			Value = TextureReport::PoolFor(Value);
+		}
+		Var->Set(*FString::SanitizeFloat(Value, 0), ECVF_SetByCode);
 	}
 	AppliedQuality = Level;
 	UE_LOG(LogSky, Display, TEXT("Look.Quality %d (%s): scalability %d, volumetric fog %d, contact shadows %d, clouds %d"), Level, *Q.Name, Q.Scalability,
@@ -946,6 +974,8 @@ void USkySubsystem::BuildScene()
 		P.LocalExposureShadowContrastScale = Look.LocalExposureShadows;
 		P.bOverride_LumenSkylightLeaking = true;
 		P.LumenSkylightLeaking = Look.SkylightLeaking;
+		P.bOverride_LumenDiffuseColorBoost = true;
+		P.LumenDiffuseColorBoost = Look.BounceBoost;
 		P.bOverride_WhiteTemp = true;
 		P.bOverride_ColorSaturation = true;
 		P.bOverride_ColorContrast = true;

@@ -156,3 +156,5 @@ and the first colonist wears a black placeholder hat.
 
 Stars; a moon disc; emissive flames that glow by day (V15's Niagara fire); per-room exposure in direct mode beyond the 0.75 stop
 window; depth of field (V12). Wind in grass and trees is L2 and L6.
+
+Grain in the shade, dark materials, room for textures: `docs/design/clean-shade.md`.
