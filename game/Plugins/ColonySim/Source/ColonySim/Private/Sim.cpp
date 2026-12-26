@@ -6884,6 +6884,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.breedingOff = breed->breedingOff;
             }
         }
+        if (thing.category == ThingCategory::Pawn && !reg.all_of<Animal>(entity) && defs_->get(thing.def).integer("race.coats", 1) > 1) {
+            // Which of its kind's hides it has (assets/animal_art.json `variants`), its own for as long as it lives.
+            view.animalLook.variant = static_cast<uint8_t>((static_cast<uint32_t>(entity) * 2654435761u) >> 24);
+        }
         view.onFire = reg.all_of<Burning>(entity);
         if (const Fighter* fighter = reg.try_get<Fighter>(entity)) {
             view.drafted = fighter->drafted;

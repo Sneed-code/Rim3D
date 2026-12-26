@@ -10,6 +10,8 @@ namespace SpellFxData
 	inline const TCHAR* const FireMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellFire.M_SpellFire");
 	/** The channel of a lightning bolt, on strips that face the eye. */
 	inline const TCHAR* const BoltMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellBolt.M_SpellBolt");
+	/** A look that hurts, and the eye it comes out of, on strips that face the camera (UGazeRaySubsystem). */
+	inline const TCHAR* const RayMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellRay.M_SpellRay");
 	/** Simulated gas out of volume textures (SpellGasShape.h): the burst of a fireball, and a ball in flight with its tail. */
 	inline const TCHAR* const BurstMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellBurst.M_SpellBurst");
 	inline const TCHAR* const FlightMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellFlight.M_SpellFlight");

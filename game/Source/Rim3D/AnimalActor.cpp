@@ -657,9 +657,13 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 				// Aim at the chest of whatever it fights, not its feet.
 				AimAt.Z += 100.0;
 				RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
+				if (!Now.dead && !Now.downed)
+				{
+					AimEyes(Bridge, Now, DeltaTime * static_cast<float>(Speed));
+				}
 			}
 			// Feet on the ground, whatever it is like: up close only, on its own feet, not while it digs, flies or lies down.
-			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && HoverCm <= 0.0f && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
+			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && HoverCm <= 0.0f && Model.GazeEyes.IsEmpty() && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
 			{
 				if (!bFeetTried)
 				{
@@ -876,6 +880,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			++MechMovesPlayed;
 		}
 		MechMoveFollow = MoveRole.EndsWith(TEXT("_Charge")) ? MoveRole.LeftChop(7) + TEXT("_Fire") : FString();
+	}
+	// Its eyes begin to fill: the whole of it rears up behind them (docs/design/onlooker.md).
+	else if (!Now.dead && !Now.downed && !Now.stunned && !bOneShot && !Now.gazes.empty() && Before && Before->gazes.empty() && ExtraClip(TEXT("Gaze")))
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(ExtraClip(TEXT("Gaze")), ESimAnimalPose::Roar);
 	}
 	// A long charge done: the clip of the shot itself.
 	else if (!MechMoveFollow.IsEmpty() && !Now.dead && !Now.downed && !bOneShot)

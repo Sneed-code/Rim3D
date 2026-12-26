@@ -1,12 +1,16 @@
 """Puts a monster in one file for the game and writes what the game's data must know about its body (docs/design/monster-making.md).
 
-  python3 tools/monsters/pack.py <who> <folder with Body.npz, Moves.npz and T_*.png> <out.glb> [--art] [--only-art]
+  python3 tools/monsters/pack.py <who> <folder with Body.npz, Moves.npz and T_*.png> <out.glb> [--art] [--only-art] [--coat bog]
+
+--coat: the same body in another hide (T_<who>_<coat>_*_BaseColor.png), as a model of its own: <who>Bog.
 
 --art writes, from the same skeleton and movements: its entry in assets/animal_art.json, its hitboxes in
 data/defs/Hitboxes/MonsterHitboxes.json and the path its grip takes in its grab (`grab.track` in data/defs/Things/Monsters.json), if it has one."""
+import glob
 import json
 import os
 import sys
+import tempfile
 
 import numpy as np
 
@@ -20,7 +24,11 @@ from rig import Rig  # noqa: E402
 
 ROOT = os.path.join(HERE, "../..")
 WHO, FOLDER, OUT = sys.argv[1:4]
+COAT = sys.argv[sys.argv.index("--coat") + 1] if "--coat" in sys.argv else ""
 MODEL = {"Cradle": "PartyCradle"}.get(WHO, WHO)
+COATS = {"Onlooker": ("bog", "ash", "rust", "deep")}.get(WHO, ())
+# The things in data/defs that are this one body, each as big as the number says.
+SIZES = {"Onlooker": {"OnlookerYoung": 0.60, "Onlooker": 1.15, "OnlookerOld": 1.60}}.get(WHO, {MODEL: 1.0})
 RIG = Rig(FOLDER, WHO)
 MOVES = np.load(FOLDER + "/Moves.npz")
 STEPS = 30                                                       # the sim's, a second
@@ -31,8 +39,8 @@ GRIP = {"PorchLight": {"bone": "Head", "turn": 0, "shuts": 0.50, "lets": 2.60}, 
         "Undertow": {"bone": "FrontR_Hand", "turn": 0, "shuts": 0.45, "lets": 2.45}}.get(WHO)
 
 # The sim's parts of a four-legged body, by the bones that stand for them. What is left out counts for nothing, as hair does.
-LEG = {"PorchLight": ("Upper", "Mid", "Fore"), "Cradle": ("Upper", "Fore"), "Undertow": ("1", "2", "3", "4", "5"), "Clatter": ("Upper", "Fore"), "WidowFig": ("1", "2", "3")}[WHO]
-ARM = {"PorchLight": ("Upper", "Fore"), "Cradle": ("Upper", "Mid", "Fore"), "Undertow": LEG, "Clatter": LEG, "WidowFig": ("1", "2", "3", "4")}[WHO]
+LEG = {"PorchLight": ("Upper", "Mid", "Fore"), "Cradle": ("Upper", "Fore"), "Undertow": ("1", "2", "3", "4", "5"), "Clatter": ("Upper", "Fore"), "WidowFig": ("1", "2", "3"), "Onlooker": ("1", "2", "3", "4", "5", "Head")}[WHO]
+ARM = {"PorchLight": ("Upper", "Fore"), "Cradle": ("Upper", "Mid", "Fore"), "Undertow": LEG, "Clatter": LEG, "WidowFig": ("1", "2", "3", "4"), "Onlooker": LEG}[WHO]
 PARTS = {
     "PorchLight": {"head": ["Head", "Bulb"], "neck": ["Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6"], "torso": ["Body", "Chest1", "Chest2"],
                    "front left leg": ["ArmL"], "front right leg": ["ArmR"], "rear left leg": ["L"], "rear right leg": ["R"]},
@@ -43,8 +51,11 @@ PARTS = {
     "Clatter": {"head": ["Head", "Jaw"], "neck": ["Neck1"], "torso": ["Body", "Chest", "Hips"], "front left leg": ["FrontL"], "front right leg": ["FrontR"], "rear left leg": ["BackL"], "rear right leg": ["BackR"]},
     "WidowFig": {"head": ["Crown"], "neck": [], "torso": ["Body", "Trunk1", "Trunk2"], "front left leg": ["ArmL"], "front right leg": ["ArmR"],
                  "rear left leg": ["FrontL", "MidL", "BackL"], "rear right leg": ["FrontR", "MidR", "BackR"]},
+    # Its stalks stand for limbs: high ones for the arms, low ones for the legs. The great eye is its head.
+    "Onlooker": {"head": ["Eye", "Jaw"], "neck": [], "torso": ["Body"], "front left leg": ["StalkA", "StalkB", "StalkC"], "front right leg": ["StalkF", "StalkG", "StalkH"],
+                 "rear left leg": ["StalkD", "StalkE"], "rear right leg": ["StalkI"]},
 }[WHO]
-WIDE = {"Undertow": {"Body": 0.33}}.get(WHO, {})  # where a bone's own girth says too little
+WIDE = {"Undertow": {"Body": 0.33}, "Onlooker": {"Body": 0.52, "Eye": 0.20, "Jaw": 0.24}}.get(WHO, {})  # where a bone's own girth says too little
 
 
 def ours(p):
@@ -57,7 +68,7 @@ def pose(clip, seconds):
     return MOVES[clip + "_G"][f].astype(float), MOVES[clip + "_J"][f].astype(float)
 
 
-def shapes(G, J, low=1.0):
+def shapes(G, J, low=1.0, size=1.0):
     out = []
     for part, bones in PARTS.items():
         for b in bones:
@@ -71,7 +82,7 @@ def shapes(G, J, low=1.0):
                 r = WIDE.get(name, r)
                 a, z = a.copy(), z.copy()
                 a[2], z[2] = max(a[2] * low, r * 0.9), max(z[2] * low, r * 0.9)
-                out.append({"part": part, "capsule": ours(a) + ours(z) + [round(r, 3)]})
+                out.append({"part": part, "capsule": ours(a * size) + ours(z * size) + [round(r * size, 3)]})
     return out
 
 
@@ -80,10 +91,10 @@ def aim(s):
     return [round(float(np.mean([(c[k] + c[k + 3]) / 2 for c in t])), 2) for k in range(3)]
 
 
-def hitboxes():
-    stand = shapes(*pose("Idle", 0.0))
-    stances = {"Standing": stand, "Crouching": shapes(*pose("Idle", 0.0), 0.8), "Prone": shapes(*pose("Death", 9.0))}
-    return {"defName": MODEL + "Hitboxes", "source": "Rim3D", "label": "its hitboxes", "body": "QuadrupedAnimal",
+def hitboxes(thing, size):
+    stand = shapes(*pose("Idle", 0.0), 1.0, size)
+    stances = {"Standing": stand, "Crouching": shapes(*pose("Idle", 0.0), 0.8, size), "Prone": shapes(*pose("Death", 9.0), 1.0, size)}
+    return {"defName": thing + "Hitboxes", "source": "Rim3D", "label": "its hitboxes", "body": "QuadrupedAnimal",
             "ours": ["stances: measured from the skeleton of its model (tools/monsters/pack.py)"],
             "stances": {k: {"aimPoint": aim(v), "muzzleHeight": round(aim(v)[2] + 0.2, 2), "shapes": v} for k, v in stances.items()}}
 
@@ -116,6 +127,13 @@ def grab():
     return {"closeStep": shuts, "flingStep": lets, "endStep": end, "track": track}
 
 
+def eyes(size):
+    """Where each eye that hurts is, for the sim (`gaze.eyes`), and which bone it is, for the drawing. The highest comes first: it is the one it sees with."""
+    G, J = pose("Idle", 0.0)
+    at = sorted(((RIG.names[i], J[i] + G[i] @ (RIG.tail[i] - RIG.head[i])) for i in range(len(RIG.names)) if RIG.names[i].endswith("_Eye")), key=lambda q: -q[1][2])
+    return [n for n, _ in at], [q for _, p in at for q in ours(p * size)]
+
+
 def line_in(path, start, mark, line):
     lines = [q for q in open(path).read().split("\n") if mark not in q]
     at = next(i for i, q in enumerate(lines) if q.strip().startswith(start))
@@ -136,6 +154,7 @@ SOUNDS = {
     "Undertow": [("Roar", 0.02, "Roar", "Body"), ("AttackBite", 0.34, "Slap", "Crown"), ("AttackGrab", 1.12, "Dunk", "FrontR_Hand")],
     "Clatter": [("Roar", 0.22, "Rattle", "Body"), ("Attack", 0.16, "Snap", "Jaw"), ("AttackL", 0.15, "Rake", "FrontL_Hand"), ("AttackBite", 0.12, "Whip", "Tail8"), ("Leap", 0.0, "Leap", "Body")],
     "WidowFig": [("Roar", 0.05, "Roar", "Trunk1"), ("Attack", 0.14, "Swing", "ArmL_4"), ("AttackL", 0.14, "Swing", "ArmR_4"), ("AttackBite", 0.24, "Swing", "Crown"), ("AttackBite", 0.46, "Slam", "Body"), ("Death", 0.10, "Crack", "Trunk1"), ("Death", 1.10, "Slam", "Trunk2")],
+    "Onlooker": [("Attack", 0.31, "Bite", "Jaw"), ("Roar", 0.20, "Roar", "Body"), ("Call", 0.25, "Call", "Body")],
 }[WHO]
 
 
@@ -176,13 +195,19 @@ def art():
              "sounds": sounds(),
              **({"mouth": {"head": GRIP["bone"], "jaw": GRIP["bone"], "turn": GRIP["turn"], "tip": 0}} if GRIP else {}),
              **({"lamp": {"bone": "Bulb", "colour": [1.0, 0.62, 0.27], "candela": 26, "reachM": 16}} if WHO == "PorchLight" else {}),
+             **({"gaze": {"eyes": eyes(1.0)[0], "great": "Eye"}} if WHO == "Onlooker" else {}),
              "rig": {"legs": legs, "gait": RIG.rules["gait"], "carry": RIG.rules["carry"], "sever": RIG.rules["sever"]}}
     path = os.path.join(ROOT, "assets/animal_art.json")
     line_in(path, '"imports": [', f'{{"model": "{MODEL}", "file"', "    " + json.dumps(entry))
-    line_in(path, '"defs": [', f'{{"def": "{MODEL}"', f'    {{"def": "{MODEL}", "model": "{MODEL}", "scale": 1.0}}')
+    for coat in COATS:
+        own = MODEL + coat.capitalize()
+        line_in(path, '"imports": [', f'{{"model": "{own}", "file"', "    " + json.dumps({**entry, "model": own, "file": f"assets/raw/codex/{own}/{own}.glb"}))
+    for thing, size in SIZES.items():
+        more = f', "variants": {json.dumps([MODEL + c.capitalize() for c in COATS])}' if COATS else ""
+        line_in(path, '"defs": [', f'{{"def": "{thing}"', f'    {{"def": "{thing}", "model": "{MODEL}", "scale": {size}{more}}}')
 
     path = os.path.join(ROOT, "data/defs/Hitboxes/MonsterHitboxes.json")
-    have = [d for d in (json.load(open(path)) if os.path.exists(path) else []) if d["defName"] != MODEL + "Hitboxes"] + [hitboxes()]
+    have = [d for d in (json.load(open(path)) if os.path.exists(path) else []) if d["defName"] not in [q + "Hitboxes" for q in SIZES]] + [hitboxes(q, k) for q, k in SIZES.items()]
     have.sort(key=lambda d: d["defName"])
     open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d) for d in have) + "\n]\n")
 
@@ -194,10 +219,25 @@ def art():
                 d["grab"].update(grab())
         open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d) for d in things) + "\n]\n")
 
+    path = os.path.join(ROOT, "data/defs/Things/MonstersFloat.json")
+    if WHO == "Onlooker" and os.path.exists(path):
+        things = json.load(open(path))
+        for d in things:
+            d["gaze"]["eyes"] = eyes(SIZES[d["defName"]])[1]
+        open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d, ensure_ascii=False) for d in things) + "\n]\n")
+
 
 if "--only-art" not in sys.argv:
     os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
-    glb.write(OUT, MODEL, f"{FOLDER}/T_{WHO}", MODEL, RIG, MOVES, GLOW)
+    if COAT:                                                     # its own colours over the sheets all of them share
+        with tempfile.TemporaryDirectory() as own:
+            for file in glob.glob(f"{FOLDER}/T_{WHO}_[SH]*_*.png"):
+                what = os.path.basename(file).split("_", 2)[2]
+                mine = f"{FOLDER}/T_{WHO}_{COAT}_{what}"
+                os.symlink(os.path.abspath(mine if os.path.exists(mine) else file), f"{own}/T_{WHO}_{what}")
+            glb.write(OUT, MODEL + COAT.capitalize(), f"{own}/T_{WHO}", MODEL + COAT.capitalize(), RIG, MOVES, GLOW)
+    else:
+        glb.write(OUT, MODEL, f"{FOLDER}/T_{WHO}", MODEL, RIG, MOVES, GLOW)
 if "--art" in sys.argv or "--only-art" in sys.argv:
     art()
 if GRIP:

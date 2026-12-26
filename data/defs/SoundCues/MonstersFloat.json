@@ -1,0 +1,15 @@
+[
+  {"defName": "Onlooker_Idle", "label": "the Onlooker breathes, and its eyes turn", "volume": 0.55, "range": 50, "near": 2.5, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Onlooker_Call", "label": "the Onlooker wonders", "volume": 0.75, "range": 90, "near": 3, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Onlooker_Hurt", "label": "the Onlooker is hit", "volume": 0.8, "range": 90, "near": 3, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Onlooker_Effort", "label": "the Onlooker comes on", "volume": 0.7, "range": 60, "near": 2.5, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Onlooker_Bite", "label": "all its teeth meet", "volume": 0.85, "range": 60, "near": 2.5, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Onlooker_Roar", "label": "the Onlooker has seen you", "volume": 0.95, "range": 260, "near": 4, "priority": 0, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Onlooker_Death", "label": "the Onlooker comes down", "volume": 0.95, "range": 250, "near": 4, "priority": 0, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Gaze_Aim", "label": "an eye fills up", "volume": 0.7, "range": 80, "near": 3, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Gaze_Burn", "label": "a look that burns", "volume": 0.9, "range": 130, "near": 3, "priority": 0, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Gaze_Cold", "label": "a look that freezes", "volume": 0.9, "range": 130, "near": 3, "priority": 0, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Gaze_Shove", "label": "a look that throws", "volume": 0.9, "range": 130, "near": 3, "priority": 0, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Gaze_Rot", "label": "a look that rots", "volume": 0.9, "range": 130, "near": 3, "priority": 0, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}},
+  {"defName": "Gaze_Hit", "label": "the end of a look", "volume": 0.7, "range": 70, "near": 2.5, "priority": 1, "loop": false, "tone": {"wave": "saw", "hz": 90, "seconds": 0.3}}
+]

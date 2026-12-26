@@ -262,6 +262,15 @@ void USimAnimalSubsystem::LoadArtTable()
 					Rigs.Add(ModelName, Rig);
 				}
 			}
+			if (const TSharedPtr<FJsonObject>* Gaze = nullptr; Entry->TryGetObjectField(TEXT("gaze"), Gaze))
+			{
+				TArray<FName>& Eyes = ImportGazes.Add(ModelName);
+				Eyes.Add(FName(*(*Gaze)->GetStringField(TEXT("great"))));
+				for (const TSharedPtr<FJsonValue>& One : (*Gaze)->GetArrayField(TEXT("eyes")))
+				{
+					Eyes.Add(FName(*One->AsString()));
+				}
+			}
 			if (const TSharedPtr<FJsonObject>* ClipRoles = nullptr; Entry->TryGetObjectField(TEXT("clips"), ClipRoles))
 			{
 				TArray<FString>& Roles = ImportRoles.Add(ModelName);
@@ -569,6 +578,11 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.LampColour = Ride->LampColour;
 			Model.LampCandela = Ride->LampCandela;
 			Model.LampReachM = Ride->LampReachM;
+		}
+		if (const TArray<FName>* Eyes = ImportGazes.Find(ModelName))
+		{
+			Model.GazeGreat = (*Eyes)[0];
+			Model.GazeEyes = TArray<FName>(Eyes->GetData() + 1, Eyes->Num() - 1);
 		}
 		if (ImportPacks.Contains(ModelName))
 		{

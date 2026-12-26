@@ -50,6 +50,7 @@ namespace
 		"return Fx.Fire(normalize(Out) * 2.4, look, stop, Clock, Power, Drift, Seed) * Fade;\n");
 
 	const TCHAR* const SpellArtBoltCode = TEXT("return Fx.Bolt(Place, Share.x, lerp(Branch, Lit, Share.y), Cool * Share.y, Clock, Hue);\n");
+	const TCHAR* const SpellArtRayCode = TEXT("return Fx.Ray(Place, Share.x, Share.y, Clock);\n");
 	const TCHAR* const SpellArtCinderCode = TEXT("return Fx.Cinder(Place, Share.x, Share.y);\n");
 
 	// The far sides of the box the gas is in are drawn, whatever stands before them: so it is there from inside as well, once for
@@ -235,6 +236,25 @@ namespace
 		SpellArtScalar(Material, Custom, TEXT("Branch"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Cool"), 0.0f);
 		SpellArtScalar(Material, Custom, TEXT("Hue"), 0.4f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtOut(Material, Custom, false);
+		return SpellArtFinish(Material);
+	}
+
+	bool SpellArtRay()
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_SpellRay"), BLEND_Additive);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->TwoSided = true;
+		UMaterialExpressionCustom* Custom = SpellArtCustom(Material, TEXT("SpellRay"), SpellArtRayCode);
+		auto* Place = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -400);
+		auto* Share = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -320);
+		Share->CoordinateIndex = 1;
+		SpellArtInput(Custom, TEXT("Place"), Place);
+		SpellArtInput(Custom, TEXT("Share"), Share);
 		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
 		SpellArtOut(Material, Custom, false);
 		return SpellArtFinish(Material);
@@ -583,6 +603,7 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	int32 Failures = 0;
 	Failures += SpellArtFire() ? 0 : 1;
 	Failures += SpellArtBolt() ? 0 : 1;
+	Failures += SpellArtRay() ? 0 : 1;
 	Failures += SpellArtCinder() ? 0 : 1;
 	Failures += SpellArtGas(TEXT("burst"), TEXT("T_SpellBurst"), TEXT("M_SpellBurst"), spellgas::BurstTiles, spellgas::BurstFrames, spellgas::BurstMostHalf, spellgas::BurstMostTall) ? 0 : 1;
 	Failures += SpellArtLive() ? 0 : 1;  // after the burst: it borrows its texture

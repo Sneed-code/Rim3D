@@ -1,6 +1,7 @@
 // Draws the fire and the lightning of the spells in a browser with the game's own shader code (SpellFxShader.h):
 //   node preview.js job.json out.jpg
 // job: {bg, w, h, cam:[x,y,z], look:[x,y,z], lens (mm, 36 wide), t, light (what the picture is lit up by: [r,g,b]),
+//       rays:[{from:[x,y,z], to:[x,y,z], kind 0 to 3, wide (half, m), shows, fills}] (looks that hurt, as UGazeRaySubsystem lays them),
 //       fires:[{at, radius (m), power, drift:[x,y,z], seed}], bolt: file of tools/spellfx/bolt (or none), lit, cool, wide (m)}
 // Several jobs: a list, with "out" in each.
 const fs = require('fs'), path = require('path');
@@ -67,6 +68,23 @@ const jobs = [].concat(JSON.parse(fs.readFileSync(process.argv[2])));
         const un = (n, ...v) => gl['uniform' + v.length + 'f'](gl.getUniformLocation(B, n), ...v); un('cam', ...j.cam); un('R', ...R); un('U', ...U); un('F', ...F); un('k', kx, ky);
         const vs = [], tr = [];
         j.cinders.forEach((c, i) => { const at = c.slice(0, 3), look = sub(at, j.cam), far = Math.hypot(...look), sight = mul(look, 1 / far), half = Math.max(c[7], far * 0.0011), v = c.slice(3, 6), ac = sub(v, mul(sight, dot(v, sight))), sp = Math.hypot(...ac), way = sp > 0.01 ? mul(ac, 1 / sp) : nrm(cross(sight, [0, 1, 0.01])), L = mul(way, half * 2.2 + sp * 0.008), W = mul(cross(sight, way), half * 2.2), t = Math.min(1, Math.max(0.25, c[7] / half)); for (const [a, b] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) vs.push(...add(add(at, mul(L, a)), mul(W, b)), a, b, c[6], t * (c[8] ?? 1)); const K = i * 4; tr.push(K, K + 1, K + 2, K, K + 2, K + 3); });
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vs), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(tr), gl.STATIC_DRAW);
+        [['pos', 3, 0], ['uv', 4, 12]].forEach(([n, z, o]) => { const l = gl.getAttribLocation(B, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, z, gl.FLOAT, false, 28, o); });
+        gl.drawElements(gl.TRIANGLES, tr.length, gl.UNSIGNED_SHORT, 0);
+      }
+      if (j.rays && j.rays.length) {
+        const B = prog('#version 300 es\nin vec3 pos; in vec4 uv; out vec4 q; uniform vec3 cam, R, U, F; uniform vec2 k; void main(){ vec3 d = pos - cam; float z = dot(d, F); q = uv; gl_Position = vec4(dot(d, R) * k.x, dot(d, U) * k.y, z * 0.99 - 0.02, z); }', pre + 'in vec4 q; out vec4 o; uniform float T; void main(){ o = Ray(q.xy, q.z, q.w, T); }');
+        gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(B); gl.bindFramebuffer(gl.FRAMEBUFFER, S.f); gl.viewport(0, 0, j.w, j.h);
+        const un = (n, ...v) => gl['uniform' + v.length + 'f'](gl.getUniformLocation(B, n), ...v); un('cam', ...j.cam); un('R', ...R); un('U', ...U); un('F', ...F); un('k', kx, ky); un('T', j.t);
+        const vs = [], tr = [], square = (at, half, bright, kind) => { const s = nrm(sub(at, j.cam)), r = nrm(cross([0, 0, 1], s)), u = cross(s, r), K = vs.length / 7; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) vs.push(...add(at, add(mul(r, a * half), mul(u, b * half))), a, b, bright, kind); tr.push(K, K + 1, K + 2, K, K + 2, K + 3); };
+        for (const r of j.rays) {
+          const way = sub(r.to, r.from), long = Math.hypot(...way), n = Math.max(2, Math.ceil(long / 0.6)), eye = r.wide / 15 * 14, shows = r.shows ?? 1, fills = r.fills ?? 1;
+          square(r.from, eye * (0.9 + 1.5 * fills + 0.8 * shows), fills * (0.45 + 0.55 * shows), r.kind + 10);
+          if (shows <= 0) continue;
+          const K = vs.length / 7;
+          for (let i = 0; i <= n; i++) { const at = add(r.from, mul(way, i / n)), side = nrm(cross(way, sub(at, j.cam))), half = r.wide; for (const e of [-1, 1]) vs.push(...add(at, mul(side, e * half)), e, i / n * long, shows, r.kind); if (i) { const q = K + i * 2; tr.push(q - 2, q - 1, q, q - 1, q + 1, q); } }
+          square(add(r.to, mul(nrm(way), -0.04)), r.wide * 1.5, shows * 0.8, r.kind + 10);
+        }
         gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vs), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(tr), gl.STATIC_DRAW);
         [['pos', 3, 0], ['uv', 4, 12]].forEach(([n, z, o]) => { const l = gl.getAttribLocation(B, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, z, gl.FLOAT, false, 28, o); });
         gl.drawElements(gl.TRIANGLES, tr.length, gl.UNSIGNED_SHORT, 0);
