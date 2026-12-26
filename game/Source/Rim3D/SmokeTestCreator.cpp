@@ -592,6 +592,9 @@ namespace
 		int32 Makeup = 0;         // lifelike people: LifelikePeople::Looks().looks, 0 none
 		float MakeupAmount = 1.0f;
 		float LipGloss = -1.0f;   // below 0 what their makeup gives, or the lips' own
+		colony::BrowStyle Brows;  // lifelike people: their eyebrows (BrowHairs.h)
+		bool bOwnBrowColour = false;  // else a little darker than the head hair
+		float BrowColour[3] = {0.17f, 0.11f, 0.07f};
 		int32 SkinScan = 0;       // whose scanned skin: Looks().skins, 0 the one everybody had before
 		float SkinSeed = 0.37f;   // where this person's freckles, moles and blotches sit
 		int32 Pubic = 0;          // 0 none (the default, sneed 2026-11-26), else grown pubic hair with the four controls below
@@ -1277,6 +1280,7 @@ namespace
 		P.SkinSeed = SkinRandom.FRand();
 		const uint32 LookNumber = GetTypeHash(Seed);
 		P.Makeup = colony::ownMakeup(LifelikePeople::Looks(), P.bFemale, LookNumber);
+		P.Brows = colony::ownBrows(LifelikePeople::BrowShapes(), P.bFemale, LookNumber);
 		P.SkinScan = colony::ownSkin(LifelikePeople::Looks(), P.bFemale, Light, LookNumber);
 		P.Stubble = P.bFemale ? 0.0f : SkinRandom.FRandRange(0.25f, 0.85f) * (0.55f + 0.45f * FMath::Clamp(P.BodyHair, 0.0f, 1.0f));
 	}
@@ -1362,7 +1366,8 @@ namespace
 	colony::FaceMakeup CreatorMakeup(const FCreatorPerson& P)
 	{
 		const FLinearColor Skin = FLinearColor::FromSRGBColor(FLinearColor(P.Skin[0], P.Skin[1], P.Skin[2]).ToFColor(false));
-		colony::FaceMakeup Worn = colony::makeupOn(LifelikePeople::Looks(), P.Kin.Kin > 0 || P.Race > 0 ? 0 : P.Makeup, P.MakeupAmount, P.bFemale, {Skin.R, Skin.G, Skin.B});
+		colony::FaceMakeup Worn = colony::makeupOn(LifelikePeople::Looks(), P.Kin.Kin > 0 || P.Race > 0 ? 0 : P.Makeup, P.MakeupAmount, P.bFemale, {Skin.R, Skin.G, Skin.B},
+			GetTypeHash(P.SkinSeed));
 		if (P.LipGloss >= 0.0f)
 		{
 			Worn.gloss = FMath::Min(P.LipGloss, 1.0f);
@@ -1701,12 +1706,12 @@ namespace
 			}
 			if (Dynamic)
 			{
-				Dynamic->SetVectorParameterValue(TEXT("Tint"), bPubic ? PubicColour : (bLash ? LashTint : (bBrow ? HairColour * 0.8f : WigColour)));
+				Dynamic->SetVectorParameterValue(TEXT("Tint"), bPubic ? PubicColour : (bLash ? LashTint : (bBrow ? (P.bOwnBrowColour ? Linear(P.BrowColour) : HairColour * 0.8f) : WigColour)));
 				if (bBrow && Dynamic->Parent)
 				{
 					// Real brow hairs, or the body's own drawing when the box is off.
 					static const FName BrowPicture(TEXT("BaseColor"));
-					UTexture* Brow = IsLifelikeOn() ? LifelikePeople::Brows(P.Looks.MakeHuman, GetTypeHash(P.SkinSeed)) : nullptr;
+					UTexture* Brow = IsLifelikeOn() ? LifelikePeople::Brows(!P.Looks.MakeHuman.Contains(TEXT("Male"), ESearchCase::CaseSensitive), P.Brows, GetTypeHash(P.SkinSeed)) : nullptr;
 					if (!Brow)
 					{
 						Dynamic->Parent->GetTextureParameterValue(BrowPicture, Brow);
@@ -3732,6 +3737,17 @@ namespace
 		P.Flush = FMath::Clamp(Look.Get(TEXT("rosy"), P.Flush), 0.0f, 1.0f);
 		P.Makeup = FMath::Clamp(FMath::RoundToInt(Look.Get(CreatorPeople::MakeupKey, static_cast<float>(P.Makeup))), 0, FMath::Max(0, CreatorPeople::MakeupLabels().Num() - 1));
 		P.MakeupAmount = FMath::Clamp(Look.Get(CreatorPeople::MakeupAmountKey, P.MakeupAmount), 0.0f, 1.5f);
+		P.Brows.shape = FMath::Clamp(FMath::RoundToInt(Look.Get(CreatorPeople::BrowShapeKey, static_cast<float>(P.Brows.shape))), 0, FMath::Max(0, CreatorPeople::BrowShapeLabels().Num() - 1));
+		P.Brows.thickness = FMath::Clamp(Look.Get(CreatorPeople::BrowThicknessKey, P.Brows.thickness), colony::kLeastBrow, colony::kMostBrow);
+		P.Brows.fullness = FMath::Clamp(Look.Get(CreatorPeople::BrowFullnessKey, P.Brows.fullness), 0.3f, 1.5f);
+		P.Brows.arch = FMath::Clamp(Look.Get(CreatorPeople::BrowArchKey, P.Brows.arch), -1.0f, 1.0f);
+		P.bOwnBrowColour = Look.Values.Contains(TEXT("browR"));
+		if (P.bOwnBrowColour)
+		{
+			P.BrowColour[0] = Look.Get(TEXT("browR"), P.BrowColour[0]);
+			P.BrowColour[1] = Look.Get(TEXT("browG"), P.BrowColour[1]);
+			P.BrowColour[2] = Look.Get(TEXT("browB"), P.BrowColour[2]);
+		}
 		P.LipGloss = FMath::Min(Look.Get(CreatorPeople::LipGlossKey, P.LipGloss), 1.0f);
 		P.SkinScan = FMath::Clamp(FMath::RoundToInt(Look.Get(CreatorPeople::SkinScanKey, static_cast<float>(P.SkinScan))), 0, FMath::Max(0, CreatorPeople::SkinScanLabels(P.bFemale).Num() - 1));
 		P.Stubble = P.bFemale ? 0.0f : FMath::Clamp(Look.Get(TEXT("stubble"), P.Stubble), 0.0f, 1.0f);
@@ -3956,6 +3972,10 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(CreatorPeople::MakeupKey, static_cast<float>(P.Makeup));
 	Keep(CreatorPeople::MakeupAmountKey, P.MakeupAmount);
 	Keep(CreatorPeople::LipGlossKey, CreatorMakeup(P).gloss);
+	Keep(CreatorPeople::BrowShapeKey, static_cast<float>(P.Brows.shape));
+	Keep(CreatorPeople::BrowThicknessKey, P.Brows.thickness);
+	Keep(CreatorPeople::BrowFullnessKey, P.Brows.fullness);
+	Keep(CreatorPeople::BrowArchKey, P.Brows.arch);
 	Keep(CreatorPeople::SkinScanKey, static_cast<float>(P.SkinScan));
 	return Out;
 }
@@ -4140,6 +4160,16 @@ TArray<FString> CreatorPeople::MakeupLabels()
 	for (const colony::FaceMakeupLook& Worn : LifelikePeople::Looks().looks)
 	{
 		Names.Add(UTF8_TO_TCHAR(Worn.name.c_str()));
+	}
+	return Names;
+}
+
+TArray<FString> CreatorPeople::BrowShapeLabels()
+{
+	TArray<FString> Names;
+	for (const colony::BrowShape& Shape : LifelikePeople::BrowShapes().shapes)
+	{
+		Names.Add(UTF8_TO_TCHAR(Shape.name.c_str()));
 	}
 	return Names;
 }

@@ -3,11 +3,12 @@
 #include "CoreMinimal.h"
 #include "PawnFaceMocap.h"
 
+#include "ColonySim/BrowHairs.h"
 #include "ColonySim/FaceLooks.h"
 #include "ColonySim/LivingFace.h"
 #include "ColonySim/RealFaces.h"
 
-class UTexture;
+class UTexture2D;
 
 /**
  * Lifelike people (sneed 2026-12-26: "photo real living things notably people is a key thing id love a universal rule
@@ -29,11 +30,6 @@ inline const FName LifelikeBlushParam(TEXT("SkinBlush"));
 inline const FName LifelikeGlossParam(TEXT("SkinLipGloss"));
 /** The 4K skin of another scanned person (the SkinRules commandlet; assets/scan_skin.json "skins"): MI_MH_<Base>_Skin4K_<Name>. */
 inline FString LifelikeSkinSuffix(const FString& Scan) { return TEXT("4K_") + Scan; }
-/** A hairstyle's lifelike version (tools/makehuman/hair_life.py): GA_<Base>_<Style>Life. */
-inline const TCHAR* const LifelikeHairSuffix = TEXT("Life");
-/** Brow textures the SkinRules commandlet makes per base, thin to full: T_MH_Brow_<Base>_<0..2>. */
-constexpr int32 LifelikeBrowSheets = 3;
-inline FString LifelikeBrowName(const FString& Base, int32 Index) { return FString::Printf(TEXT("T_MH_Brow_%s_%d"), *Base, Index); }
 
 bool IsLifelikeOn();
 void SetLifelikeOn(bool bOn);
@@ -44,12 +40,14 @@ namespace LifelikePeople
 	const colony::RealFaceRules& Faces();
 	const colony::LivingFaceRules& Rest();
 	const colony::FaceLookRules& Looks();
+	const colony::BrowRules& BrowShapes();
 	/** RealFaces.h's realFaceSlider and scalpUnderHair on the running game's defs (0 without one). */
 	float Slider(bool bFemale, const TCHAR* Key);
 	float Scalp(const char* HairStyle);
 
-	/** The base's brow texture for a person (their own number), or null while it isn't made. */
-	UTexture* Brows(const FString& Base, uint32 Person);
+	/** Eyebrows of this style on the base's brow card, drawn hair by hair the first time (about a hundredth of a second) and shared by
+	 *  everybody who has the same; null while there is no game. Hold it in what wears it. */
+	UTexture2D* Brows(bool bFemale, const colony::BrowStyle& Style, uint32 Person);
 	/** The morph of one way real faces differ: Real00. */
 	FName RealMorph(int32 Way);
 

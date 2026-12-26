@@ -1,10 +1,11 @@
-# The lifelike version of every grown hairstyle (hair_life.py: lift, locks, loose ends, strays, fine hairs at the hairline), from
-# the files grow_hair.py wrote. The grown ones stay as they are: the game wears these only with "Lifelike people" ticked.
+# The second half of making every hairstyle: loosens what grow_hair.py grew (hair_life.py: lift, locks, loose ends, strays, fine
+# hairs at the hairline). The game has only this one version of a style; the grown files are what it is made from. What is worn
+# under a hat (<Style>Hat) and the short hairs on the scalp (<Style>Under) stay flat, as grown.
 #
 #   blender.exe -b -noaudio --python tools/makehuman/loosen_hair.py -- <body.fbx> <grown folder> <out folder> [--styles A,B]
 #
-# Out: <out>/<Style>Life.abc and <out>/grooms.json (how many guides each file ends with), which the HairGrooms commandlet
-# imports with -Life as GA_<base>_<Style>Life. Seconds per style: nothing is combed again. A style is made again only when its
+# Out: <out>/<Style>.abc and <out>/grooms.json (how many guides each file ends with, and the styles worn as grown), which the
+# HairGrooms commandlet imports as GA_<base>_<Style>. Seconds per style: nothing is combed again. A style is made again only when its
 # grown file, the body or this code changed (<out>/loose_keys.json).
 import argparse
 import hashlib
@@ -19,6 +20,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import grow_hair  # noqa: E402
+import hair_clear  # noqa: E402
 import hair_life  # noqa: E402
 
 # Styles that are already what they should be: nothing to lift or loosen on a shaved head or a rounded afro.
@@ -99,16 +101,19 @@ def main():
     keys_path, list_path = os.path.join(out, "loose_keys.json"), os.path.join(out, "grooms.json")
     keys = json.load(open(keys_path)) if os.path.exists(keys_path) else {}
     made = json.load(open(list_path))["styles"] if os.path.exists(list_path) else {}
-    code = "".join(file_sha(os.path.join(HERE, f)) for f in ("hair_life.py", "loosen_hair.py")) + file_sha(body_path)
+    code = "".join(file_sha(os.path.join(HERE, f)) for f in ("hair_life.py", "hair_clear.py", "loosen_hair.py")) + file_sha(body_path)
     now = {s: code + file_sha(os.path.join(grown, s + ".abc")) for s in wanted}
-    todo = [s for s in wanted if keys.get(s) != now[s] or not os.path.exists(os.path.join(out, s + "Life.abc"))]
+    todo = [s for s in wanted if keys.get(s) != now[s] or not os.path.exists(os.path.join(out, s + ".abc"))]
     log(f"{len(todo)} of {len(wanted)} styles to loosen")
     if not todo:
         return
-    verts, tris, head, neck, _, arms, bone_of = grow_hair.load_body(body_path, os.path.abspath(a.joints) if a.joints else "")
+    verts, tris, head, neck, keys_of, arms, bone_of = grow_hair.load_body(body_path, os.path.abspath(a.joints) if a.joints else "")
     body = grow_hair.Body(verts, tris, head, neck, arms, bone_of)
     shapes = grow_hair.collision_shapes(body)
     skin = hair_life.Skin(verts, body.bvh.find_nearest, body.bottom + 0.5 * body.height)
+    scalp = grow_hair.scalp_ids(body)
+    people = hair_clear.People(verts, tris, keys_of, scalp, grow_hair.vertex_normals(verts, tris)[scalp], body.skull,
+                               body.bottom + 0.5 * body.height, np.random.default_rng(3))
     for name in todo:
         begin = time.time()
         strands, widths = read_strands(os.path.join(grown, name + ".abc"), int(entries[name].get("guides", 0)), head)
@@ -123,14 +128,19 @@ def main():
             pts, _ = grow_hair.clear_of_shapes(pts, end, shapes)
             own = np.nonzero(may_guide)[0]
             guides = own[grow_hair.choose_guides(body, pts[own], end[own], pts[own, 0], rng)]
-        write_strands(os.path.join(out, name + "Life.abc"), name, pts, fine, guides, head, widths)
-        made[name + "Life"] = {"file": name + "Life.abc", "strands": int(len(pts)), "guides": 0 if guides is None else int(len(guides))}
+        write_strands(os.path.join(out, name + ".abc"), name, pts, fine, guides, head, widths)
+        # In the skin of anybody the creator can make? The still styles stay as they lie; the others the physics lays on the body.
+        table = people.measure(pts, np.random.default_rng(1), 12000)
+        worst = max(table, key=lambda who: table[who][0])
+        log(f"{name}: in the skin at rest {table['as made'][0]:.2%} of it as made, {table[worst][0]:.2%} on '{worst}'"
+            + ("  TOO MUCH: look at this style" if table["as made"][0] > 0.02 or (name in still and table[worst][0] > 0.05) else ""))
+        made[name] = {"in_skin": {who: round(share, 4) for who, (share, _) in table.items()}, "file": name + ".abc", "strands": int(len(pts)), "guides": 0 if guides is None else int(len(guides))}
         keys[name] = now[name]
         with open(list_path, "w", encoding="utf-8") as f:
-            json.dump({"styles": made}, f, indent=1)
+            json.dump({"as_grown": list(LEAVE), "styles": made}, f, indent=1)
         with open(keys_path, "w", encoding="utf-8") as f:
             json.dump(keys, f, indent=1)
-        log(f"{name}Life: {len(pts)} strands of {points} points ({int(fine.sum())} fine), {time.time() - begin:.0f} s")
+        log(f"{name}: {len(pts)} strands of {points} points ({int(fine.sum())} fine), {time.time() - begin:.0f} s")
     log("done", out)
 
 

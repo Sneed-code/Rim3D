@@ -675,6 +675,15 @@
       "installedTo": "assets/people_skin/relief.png (in Git, 4 MB), moved onto the MakeHuman head by tools/makehuman/face_relief.py",
       "usedFor": "docs/design/photoreal-people.md: pores, lip creases and fine lines close up",
       "reinstall": "already in Git; to make it again: download the folder and run tools/makehuman/face_relief.py"
+    },
+    {
+      "name": "MakeHuman eyebrow cards 001 and 002, made wider",
+      "source": "https://github.com/makehumancommunity/makehuman-assets (base/eyebrows)",
+      "licence": "CC0",
+      "version": "makehuman-data 1.1.1",
+      "installedTo": "assets/people_brows/ (in Git, 0.3 MB), widened by tools/makehuman/brow_card.py",
+      "usedFor": "docs/design/photoreal-people.md: the surface the eyebrows are drawn on",
+      "reinstall": "already in Git; to make them again: run tools/makehuman/brow_card.py"
     }
   ]
 }

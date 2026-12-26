@@ -41,7 +41,8 @@ namespace
 
 	// The rules, once per pixel. Everything here is a ratio or a mask on the person's own skin colour, so one set of
 	// textures serves everybody. Areas and mirrors: tools/makehuman/skin_rules.py (HAND, FOOT, *_MIRROR).
-	const TCHAR* const SkinRulesCode = TEXT(R"HLSL(
+	const TCHAR* const SkinRulesCode = TEXT("#define SKIN_RIM (1.0 - saturate(abs(dot(normalize(Parameters.TangentToWorld[2]), Parameters.CameraVector))))")
+TEXT(R"HLSL(
 OutNormal = N;
 if (Muscle > 0.001) OutNormal = normalize(float3(N.xy + MuscleN.xy * Muscle, N.z));
 OutRough = R;
@@ -80,6 +81,17 @@ float lips = 0.0, sheen = 0.0;
   float2 face = (float2(UV.x, UV.y < 0.5166 ? 1.0332 - UV.y : UV.y) - float2(0.7800, 0.5166)) / 0.1500;
   [branch] if (face.y < 0.995)
   {
+    // The outer corner of the eye: skin pictures carry a painted or baked shadow there that reads as a smudge. What is darker
+    // than the temple beside it is brought most of the way up to it; the lids' own fold still shades it.
+    float2 beside = (face * 0.1500 + float2(0.7800, 0.5166) - float2(0.8382, 0.5672)) / float2(0.0062, 0.0090);
+    float heal = saturate(1.25 - dot(beside, beside) * 1.25);
+    [branch] if (heal > 0.0)
+    {
+      float2 temple = float2(0.8377, UV.y < 0.5166 ? 0.4532 : 0.5800);
+      float3 clear = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, temple, 6).rgb;
+      float3 here = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, UV, 4).rgb;
+      Base *= lerp(1.0, clamp(clear / max(here, 0.001), 1.0, 2.5), heal * 0.8);
+    }
     float4 paint = Texture2DSampleGrad(MakeupMap, View.MaterialTextureBilinearClampedSampler, face, DX / 0.1500, DY / 0.1500);
     // Powder lets the skin through; pencil and lipstick cover it.
     Base = lerp(Base, lerp(ShadowColour.rgb, Base * ShadowColour.rgb * 2.0, 0.35), paint.r * ShadowColour.a * 0.85);
@@ -87,10 +99,13 @@ float lips = 0.0, sheen = 0.0;
     Base *= 1.0 + paint.b * Blush * (float3(1.03, 0.60, 0.62) - 1.0);
     lips = paint.a;
     float light = SKIN_LUM(Base) / max(SKIN_LUM(Skin), 0.02);
+    // On dark skin the lower lip is often a good deal pinker than the upper one; lipstick (a high alpha) evens that out.
+    float dark = saturate((0.42 - SKIN_LUM(Skin)) / 0.30) * saturate((0.90 - LipColour.a) * 10.0);
+    LipColour.rgb *= lerp(1.0, float3(1.34, 1.02, 1.08), smoothstep(0.9060, 0.9140, UV.x) * dark);
     Base = lerp(Base, LipColour.rgb * lerp(1.0, saturate(light), 0.6), lips * LipColour.a);
     Skin = lerp(Skin, LipColour.rgb, lips * LipColour.a);
     sheen = lips * Gloss;
-    OutRough = R = lerp(lerp(R, 0.50, 0.5 * paint.r * ShadowColour.a), lerp(0.42, 0.13, Gloss), lips);
+    OutRough = R = lerp(lerp(R, 0.50, 0.5 * paint.r * ShadowColour.a), lerp(0.42, 0.24, Gloss), lips);
     OutSpec = S = lerp(S, 0.5, lips);
   }
 }
@@ -137,6 +152,29 @@ clean = lerp(clean, Skin * 0.4 + float3(0.40, 0.235, 0.17) * 0.6, palm * deep * 
 float3 c = lerp(Base, clean, own * 0.88);
 c *= 1.0 - mottle * lerp(0.45, 1.0, own) * float3(0.09, 0.38, 0.34);
 c *= 1.0 + slow * float3(0.03, 0.0, -0.07);
+// A face is not one colour or one shine: yellower and drier over the forehead, cooler round the mouth and jaw, thin bluish skin
+// under the eyes, red wings of the nose; moist on top of the cheekbones, down the nose and on the lids. Soft, and broken up by
+// the same mottling, so no area has an edge. Measured on the shared sheet; x runs down the face, y out from its middle.
+float moist = 0.0, thin = 0.0;
+[branch] if (Lifelike > 0.5 && UV.x > 0.76 && UV.x < 0.96 && abs(UV.y - 0.5166) < 0.12)
+{
+  float2 f = float2(UV.x, abs(UV.y - 0.5166));
+  float brow = saturate(1.0 - smoothstep(0.800, 0.822, f.x)) * (1.0 - smoothstep(0.050, 0.095, f.y));
+  float jaw = smoothstep(0.885, 0.915, f.x) * (1.0 - smoothstep(0.050, 0.100, f.y));
+  float2 u = (f - float2(0.8470, 0.0300)) / float2(0.0075, 0.0170);
+  thin = saturate(1.0 - dot(u, u));
+  float2 w = (f - float2(0.8830, 0.0135)) / float2(0.0085, 0.0085);
+  float wing = saturate(1.0 - dot(w, w));
+  float broken = 1.0 + 0.6 * big + 0.4 * little;
+  float pale = 1.0 - 0.55 * deep;
+  c *= 1.0 + brow * broken * pale * (float3(1.012, 1.005, 0.930) - 1.0);
+  c *= 1.0 + jaw * broken * pale * (1.0 - lips) * (float3(0.965, 0.985, 0.985) - 1.0);
+  c *= 1.0 + thin * broken * pale * (float3(0.950, 0.915, 0.950) - 1.0);
+  c *= 1.0 + wing * broken * pale * Flush * (float3(1.00, 0.80, 0.78) - 1.0);
+  float2 h = (f - float2(0.8530, 0.0520)) / float2(0.0110, 0.0210);
+  float2 n = (f - float2(0.8640, 0.0000)) / float2(0.0220, 0.0050);
+  moist = max(saturate(1.0 - dot(h, h)), 0.8 * saturate(1.0 - dot(n, n))) * (1.0 - lips);
+}
 // The last step to skin: a grain of tiny colour differences between the pores, and the pores themselves, each a dark
 // reddish dot, large and many on the nose and inner cheeks, small elsewhere. Only within about a metre.
 float near = shown * (span > 0.0 ? 1.0 - smoothstep(0.0004, 0.0012, span) : 0.0);
@@ -153,8 +191,11 @@ float pore = 0.0;
   [branch] if (all(real > 0.0) && all(real < 0.995))
   {
     float4 fine = Texture2DSampleGrad(ReliefMap, View.MaterialTextureBilinearClampedSampler, real, DX / 0.2600, DY / 0.2600);
-    float much = near * lerp(0.75 + 0.35 * Age, 0.95, lips);
+    float much = near * (1.0 - 0.35 * deep * (1.0 - lips)) * lerp((0.75 + 0.35 * Age) * (1.0 - 0.45 * thin) * (1.0 + 0.30 * body.b), 1.25, lips);
     bump += (fine.rg * 2.0 - 1.0) * float2(1.0, UV.y < 0.5166 ? -1.0 : 1.0) * much;
+    // Wet lips shine on the ridges between the creases, not in them: many small glints, never one smooth blob.
+    float ridge = saturate((fine.b - 0.40) * 5.0);
+    R = lerp(R, lerp(0.42, lerp(0.46, 0.17, ridge), Gloss), lips * near);
     c *= 1.0 + saturate((0.5 - fine.b) * 2.4) * much * lerp(0.50, 0.35, deep) * (float3(0.70, 0.50, 0.45) - 1.0);
   }
 }
@@ -219,10 +260,16 @@ float keep = 1.0 - own * (0.55 + 0.4 * nail) * shown;
 OutNormal = normalize(float3(OutNormal.xy * keep + bump * (1.0 + 0.45 * Age * (1.0 - nail)) * shown, OutNormal.z));
 // Shine is uneven too: oil on the nose, forehead and cheeks, dry palms, smooth nails, wet inner lips.
 float rough = R - Oil * 0.12 * body.b * (1.0 - own) * (1.0 - lips) + (0.03 * palm + 0.07 * deep) * own - little * 0.05 + slow * 0.04;
-rough += pore * 0.10;
+rough += pore * 0.10 - moist * 0.13 * (0.8 + 0.4 * little);
 rough = lerp(lerp(rough, 0.28 + 0.12 * own2, nail), 0.24, wet * (1.0 - sheen));
 OutRough = lerp(R, rough, shown);
 OutSpec = lerp(S, 0.5, max(nail, wet) * shown);
+// Down too fine to see one by one lights up where skin turns away from the eye: the soft edge a face has and a doll hasn't.
+if (Lifelike > 0.5)
+{
+  float rim = SKIN_RIM;
+  c *= 1.0 + rim * rim * rim * 0.30 * (1.0 - lips) * (1.0 - nail) * (1.0 - 0.4 * deep);
+}
 c = lerp(Base, c, shown);
 return SKIN_LIGHT(c);
 )HLSL");
@@ -613,17 +660,6 @@ int32 USkinRulesCommandlet::Main(const FString& Params)
 	Textures.Makeup = SkinRulesTexture(Drawn / TEXT("makeup.png"), TEXT("T_MH_SkinRules_Makeup"), TC_BC7, TEXTUREGROUP_Character);
 	Textures.Relief = SkinRulesTexture(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/people_skin/relief.png"))),
 		TEXT("T_MH_SkinRules_Relief"), TC_BC7, TEXTUREGROUP_Character);
-	// Real brow hairs for each base (tools/makehuman/brow_sheet.py); a pawn's brows wear one of them (LifelikePeople::Brows).
-	for (const TCHAR* BrowBase : {TEXT("CreatorFemale"), TEXT("CreatorMale")})
-	{
-		for (int32 Sheet = 0; Sheet < LifelikeBrowSheets; ++Sheet)
-		{
-			if (!SkinRulesTexture(Drawn / FString::Printf(TEXT("brow_%s_%d.png"), BrowBase, Sheet), LifelikeBrowName(BrowBase, Sheet), TC_BC7, TEXTUREGROUP_Character, true))
-			{
-				return 1;
-			}
-		}
-	}
 	Textures.Switch = SkinRulesSwitch();
 	if (!Textures.Scalp || !Textures.Makeup || !Textures.Relief || !Textures.Switch || !Textures.HandN || !Textures.HandM || !Textures.Body || !Textures.Tile)
 	{

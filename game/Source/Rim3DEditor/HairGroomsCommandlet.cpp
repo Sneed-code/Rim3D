@@ -22,7 +22,6 @@
 #include "UObject/UnrealType.h"
 
 #include "HairColourMaterial.h"
-#include "LifelikePeople.h"
 #include "StrandHair.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogHairGrooms, Log, All);
@@ -320,7 +319,6 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 	}
 	int32 Made = 0;
 	int32 Failed = 0;
-	const bool bLife = FParse::Param(*Params, TEXT("Life"));
 	// -Styles=A,B: only those styles (a quick look at a new one); every style otherwise.
 	TArray<FString> OnlyStyles;
 	FString OnlyList;
@@ -338,19 +336,37 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 			}
 			// Each style, its under-a-hat version (<Style>Hat; grow_hair.py makes one for every style but Buzz) and its
 			// undercoat (<Style>Under: short strands flat on the scalp, worn under the style, never simulated).
-			// With -Life instead: its lifelike version (<Style>Life; tools/makehuman/loosen_hair.py), worn while lifelike people are on.
-			const TArray<FString> Versions = bLife ? TArray<FString>{StyleValue->AsString() + LifelikeHairSuffix}
-				: TArray<FString>{StyleValue->AsString(), StyleValue->AsString() + TEXT("Hat"), StyleValue->AsString() + TEXT("Under")};
+			const TArray<FString> Versions = {StyleValue->AsString(), StyleValue->AsString() + TEXT("Hat"), StyleValue->AsString() + TEXT("Under")};
 			for (const FString& Style : Versions)
 			{
 				const bool bHat = Style.EndsWith(TEXT("Hat"));
 				const bool bUnder = Style.EndsWith(TEXT("Under"));
-				const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bLife ? TEXT("GroomsLife") : TEXT("Grooms")) / Base->AsString() / (Style + TEXT(".abc")));
+				FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Grooms") / Base->AsString() / (Style + TEXT(".abc")));
 				if (!IFileManager::Get().FileExists(*File))
 				{
 					UE_LOG(LogHairGrooms, Display, TEXT("No %s: grow it with tools/makehuman/grow_hair.py (%s)"), *File,
 						bHat ? TEXT("under a hat the plain style shows") : (bUnder ? TEXT("the style is worn with no undercoat") : TEXT("that style keeps its wig")));
 					continue;
+				}
+				// The style itself is worn loosened (tools/makehuman/loosen_hair.py), but for the few that file lists as grown.
+				if (!bHat && !bUnder)
+				{
+					const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("GroomsLife") / Base->AsString());
+					FString LooseText;
+					TSharedPtr<FJsonObject> Loosened;
+					const TArray<TSharedPtr<FJsonValue>>* AsGrown = nullptr;
+					const bool bRead = FFileHelper::LoadFileToString(LooseText, *(Folder / TEXT("grooms.json"))) &&
+						FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(LooseText), Loosened) && Loosened.IsValid() && Loosened->TryGetArrayField(TEXT("as_grown"), AsGrown);
+					if (!bRead || !AsGrown->ContainsByPredicate([&Style](const TSharedPtr<FJsonValue>& Value) { return Value->AsString() == Style; }))
+					{
+						File = Folder / (Style + TEXT(".abc"));
+						if (!IFileManager::Get().FileExists(*File))
+						{
+							UE_LOG(LogHairGrooms, Error, TEXT("No %s: loosen the grown hair first (tools/makehuman/loosen_hair.py, art step hair-life)"), *File);
+							++Failed;
+							continue;
+						}
+					}
 				}
 				// How many guides grow_hair.py wrote into the file (grooms.json), so the import uses them.
 				int32 FileGuides = 0;

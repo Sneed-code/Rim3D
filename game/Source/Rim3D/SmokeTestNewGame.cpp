@@ -949,7 +949,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Look.bFemale = Shot.bFemale;
 				Look.Values.Add(TEXT("mhEyes"), 1.0f);
 				Look.Values.Add(TEXT("facePreset"), 1.0f);
-				Look.Values.Add(CreatorPeople::MakeupKey, Shot.bFemale ? 5.0f : 0.0f);  // smoky eyes and dark lips
+				Look.Values.Add(CreatorPeople::MakeupKey, 0.0f);  // their own bare lips
 				Look.Values.Add(CreatorPeople::SkinScanKey, 1.0f);
 				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
 				SetLifelikeOn(New == 1);

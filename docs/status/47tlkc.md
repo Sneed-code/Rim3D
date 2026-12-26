@@ -10,13 +10,27 @@ sneed asked for photoreal people, many different natural faces, no bare scalp an
   presets, blend, strength and a random natural face in character creation, the scalp and stubble in the skin material.
 - **Second round:** six scanned skins per sex, real pores and lip creases, makeup and wet lips (`FaceLooks.h`,
   `data/defs/Rules/FaceLooks.json`), and one rule that loosens every hairstyle (`tools/makehuman/hair_life.py`).
-- **Art steps:** `scan-skin-export` (four more faces), `creator-bodies` (24 new face shapes per body), `scan-skin-bake` (ten more skins, about 2
-  minutes each), `makehuman-bodies`, `skin-rules`, `hair-grow`, `hair-grooms`, `hair-life`, `hair-life-grooms`.
+- **Third round (sneed's close look):** makeup and liner follow the lips' and lids' own lines; bare lips in each person's own colour, lipstick
+  only by choice (`FaceLooks.h`); eyebrows drawn by rule in eight shapes with sliders and a colour (`BrowHairs.h`, `BrowShapes.json`); colour,
+  shine and pores by area of the face; the loosened hair is the ONLY version of every style, box or no box.
+- **Older fault fixed:** with several head sliders at their end the crown came up to 16 mm through every hairstyle (`StrandHair.cpp`, the clamp on
+  the head fit).
+- **Art steps:** `scan-skin-export` (four more faces), `creator-bodies` (24 new face shapes per body, wider eyebrow cards), `scan-skin-bake` (ten more
+  skins, about 2 minutes each), `makehuman-bodies`, `skin-rules`, `hair-grow`, `hair-life`, `hair-grooms`. `hair-life-grooms` and
+  `brow_sheet.py` are gone. `hair-grooms` stops when a loosened file is missing.
 - **New credit:** Lee Perry-Smith's head scan (CC BY 3.0) must be named in the game's credits.
 - **Smoke:** `newgame`, new pictures `newgame_lifelike_*_old` and `_new`.
 
-**Checked in the cloud:** all sim tests (both rounds), `loosen_hair.py` on two grown styles, uecheck, the tool tests, and a shortened `creator-bodies` run for both sexes (all 24 shapes on
-skin, brows, lashes, eyes and teeth; eyes stay round). `creator-bodies` gets 48 more Blender builds of a few seconds; clothes need none.
+**Checked in the cloud:** all sim tests, uecheck, the tool tests, the Unreal side against the real sim headers (simcheck), a shortened
+`creator-bodies` run for both sexes, the new eyebrow cards loaded by the body maker, `loosen_hair.py` on grown styles.
+**Brow bands:** the first ones dived into the head past the old card's edge (a fifth of each band under the skin, brows with a cut edge); now they step over
+the skin: 28 random heads, at most 0.3 % under it, 3 % on two men. Skin, lips and makeup were judged through the picture curve "Natural".
+**pack_gate:** only lesson 41 (`update.py`) is missing, because this branch starts from arcana; the later packs have it.
+**Hair and skin:** 13 styles on 16 heads and bodies, small to huge: the loosened hair is in the skin less than the grown hair was on every one; short and
+tied styles are clean in every pose. The 38 MetaHuman styles are only on the PC: `hair-life` writes the same numbers for each to its log
+(look for TOO MUCH). Long hair on a turning head needs the `hair` smoke.
 
-**Never seen in Unreal.** The Unreal code and the skin material have not been compiled there; pictures so far are cloud drawings
-with the game's bodies, hairstyles and skin code.
+**If PR 652 (face frame) lands:** `loosen_hair.py` writes new strands, so the `groom_group_id` of the strands beside the face must be set again on them
+(call `check_hair.face_frame` after `loosen`), or the hair creeps over the face as before that PR.
+
+**Never seen in Unreal.** Look first at `newgame_lifelike_*`, the brows (a texture made while the game runs) and slicked, braided and shaved styles.

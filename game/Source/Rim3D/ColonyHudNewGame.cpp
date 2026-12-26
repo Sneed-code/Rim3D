@@ -2087,6 +2087,11 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		};
 		NgLabel(TEXT("Whose skin (real scans)"));
 		PickNamed("##skinScan", CreatorPeople::SkinScanKey, CreatorPeople::SkinScanLabels(Look.bFemale));
+		NgLabel(TEXT("Eyebrows"));
+		PickNamed("##browShape", CreatorPeople::BrowShapeKey, CreatorPeople::BrowShapeLabels());
+		Slider(TEXT("Thin to thick brows"), CreatorPeople::BrowThicknessKey, 0.45f, 1.6f);
+		Slider(TEXT("Sparse to full brows"), CreatorPeople::BrowFullnessKey, 0.3f, 1.5f);
+		Slider(TEXT("Flat to arched brows"), CreatorPeople::BrowArchKey, -1.0f, 1.0f);
 		NgLabel(TEXT("Makeup"));
 		PickNamed("##makeup", CreatorPeople::MakeupKey, CreatorPeople::MakeupLabels());
 		if (Full.Get(CreatorPeople::MakeupKey, 0.0f) > 0.5f)
@@ -2491,6 +2496,19 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		}
 	}
 	Swatches(TEXT("Hair colour"), TEXT("hair"), NgHairSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgHairSwatches)), Full);
+	// Eyebrows go with the hair until they get a colour of their own.
+	if (IsLifelikeOn())
+	{
+		Swatches(TEXT("Eyebrow colour"), TEXT("brow"), NgHairSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgHairSwatches)), Full);
+		if (Look.Values.Contains(TEXT("browR")) && ImGui::Button("As the hair##brow"))
+		{
+			for (const TCHAR* BrowKey : {TEXT("browR"), TEXT("browG"), TEXT("browB")})
+			{
+				Look.Values.Remove(BrowKey);
+			}
+			bLive = bSend = true;
+		}
+	}
 	// Natural colour on top (sneed 2026-12-08, t2: "natural hair color and accepts dyes"): the MetaHuman hair material's own
 	// sun-lightened ends and streaks, and a dye. A colour setting on every style, no new hair (StrandHair.h FStrandHairTint).
 	Slider(TEXT("Sun-lightened ends"), TEXT("hairOmbre"), 0.0f, 1.0f);
