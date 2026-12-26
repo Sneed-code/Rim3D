@@ -495,11 +495,14 @@ void UWorldScreenSubsystem::BuildMapPicture(const colony::World& World)
 
 const colony::WorldMapMarks& UWorldScreenSubsystem::MapMarks(const colony::World& World, const USimSubsystem& Bridge)
 {
-	// BuildMapPicture has just said which world it is.
-	if (!MadeMarks.IsValid() || MadeMarksKey != MapPictureKey)
+	// BuildMapPicture has just said which world it is. A place may come up later (the village of quest three), and a game loaded over
+	// this one may not have it yet: the marks point into the list of places, so they are made again for either.
+	const auto& Places = World.settlements();
+	const FString Key = FString::Printf(TEXT("%s|%d %d"), *MapPictureKey, static_cast<int32>(Places.size()), Places.empty() ? -1 : Places.back().tile);
+	if (!MadeMarks.IsValid() || MadeMarksKey != Key)
 	{
 		MadeMarks = MakeShared<colony::WorldMapMarks>(colony::worldMapMarks(World, *Bridge.GetDefs()));
-		MadeMarksKey = MapPictureKey;
+		MadeMarksKey = Key;
 	}
 	return *MadeMarks;
 }

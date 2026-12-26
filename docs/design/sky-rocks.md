@@ -90,7 +90,7 @@ offered work up there and nothing fails. With nothing left to do on a top a colo
 or the middle of the colony. Nobody jumps to get home.
 
 **By craft** (`WorkFlights.h`; every number ours). A colony machine that is ridden, whole, parked with nobody in it and allowed for work
-(`AircraftAction::WorkUse`, tick boxes under the Work tab, on by default) counts as a way for whoever can walk to it, if it has room to
+(`AircraftAction::WorkUse`, tick boxes under the Work tab, on by default), with a fifth of its tank left (oil.md; 2% to fly home), counts as a way for whoever can walk to it, if it has room to
 set down near both ends: a clear, nearly level round spot of natural rock (tops are looked over every minute). The starship is never
 taken: it burns fuel to lift and needs a field. The first aboard flies; it waits a few seconds, longer for
 others who have set out for the same top (the shuttle has the pilot's seat and eight behind), then goes (`AircraftOrder::Ferry`) out from under

@@ -226,6 +226,10 @@ private:
 	void FinishPhase();
 	void WriteResultsAndQuit();
 	void Fail(const FString& Message);
+	/** A break of a rule about how fluid a body moves (the no-pop rule) that no run on the PC has passed yet: written down as
+	 *  "NO-POP CHECK" with its numbers, and a fail only with Smoke.PopsFail 1. Turn that on once every smoke's numbers are
+	 *  known and good. What never moved, landed or got up is Fail's. */
+	void FailFluid(const FString& Message);
 
 	/** Smoke switches (docs/setup/smoke-switches.md): on/off switches for the slow-frame allowances and the battle fps
 	 *  compare, read once per run from %LOCALAPPDATA%\\Rim3D\\SmokeSwitches.json (every copy on the PC shares it). A
