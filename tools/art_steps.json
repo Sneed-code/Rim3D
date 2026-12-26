@@ -443,6 +443,7 @@
       "inputs": ["assets/animal_art.json"],
       "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
       "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
+      "rawNamedIn": {"assets/raw/codex": "assets/animal_art.json"},
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {
@@ -688,6 +689,7 @@
       "inputs": ["assets/codex_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
       "after": ["lamp-art", "codex-models", "prop-detail"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
     },
@@ -704,6 +706,7 @@
       "after": ["rock-kit-install"],
       "inputs": ["tools/rockkit/rock_prep.py", "tools/codex_prep.py", "assets/rock_kit.json"],
       "raw": ["{codex}"],
+      "rawSubdirsFrom": {"file": "assets/rock_kit.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/rockkit/rock_prep.py", "--", "{codex}"]}]
     },
@@ -713,6 +716,7 @@
       "inputs": ["assets/rock_kit.json"],
       "after": ["rock-kit-models"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/rock_kit.json", "key": "prep"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/rock_kit.json", "-nullrhi"]}]
     },
@@ -735,6 +739,7 @@
       "inputs": ["assets/cliff_scans_art.json"],
       "after": ["cliff-scans-models"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/cliff_scans_art.json", "key": "prep"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/cliff_scans_art.json", "-nullrhi"]}]
     },
@@ -759,6 +764,7 @@
       "after": ["terrain-props-install"],
       "inputs": ["tools/rockkit/props_prep.py", "tools/codex_prep.py", "assets/terrain_props_art.json"],
       "raw": ["{codex}"],
+      "rawSubdirsFrom": {"file": "assets/terrain_props_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/rockkit/props_prep.py", "--", "{codex}"]}]
     },
@@ -768,6 +774,7 @@
       "inputs": ["assets/terrain_props_art.json"],
       "after": ["terrain-props-models"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/terrain_props_art.json", "key": "prep"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/terrain_props_art.json", "-nullrhi"]}]
     },
@@ -809,6 +816,7 @@
       "what": "Codex special effects (sparks, arcs, plasma, magnetic field, psychic wave)",
       "after": ["codex-models"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "makes": ["game/Content/Rim3D/Generated/Fx"],
       "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
     },
