@@ -1,5 +1,6 @@
 """Tests for tools/pack_gate.py: the lines a pack adds that want a look before its PC slot."""
 
+import json
 import os
 import sys
 import unittest
@@ -24,6 +25,21 @@ class PackGateTest(unittest.TestCase):
 
     def test_longest_else_if(self):
         self.assertEqual(pack_gate.longestElseIf("if (a) { if (b) {} else if (c) {} } else if (d) {} else if (e) {} if (f) {}"), 3)
+
+    def test_a_missing_fix_for_a_known_fail(self):
+        fixes = [{"lesson": 29, "file": "a.ini", "has": "Updates=0"}, {"lesson": 39, "file": "s.cpp", "if": "joined", "has": "open land"}]
+        self.assertEqual(pack_gate.missingFixes(fixes, {"a.ini": "Updates=0", "s.cpp": "no such world"}.get), [])
+        self.assertEqual(pack_gate.missingFixes(fixes, {"a.ini": "", "s.cpp": "joined"}.get), fixes)
+
+    def test_the_list_fits_this_branch(self):
+        root = os.path.join(os.path.dirname(__file__), "..", "..")
+        with open(os.path.join(root, "tools", "known_fixes.json"), encoding="utf-8") as f:
+            fixes = json.load(f)
+
+        def read(path):
+            with open(os.path.join(root, path), encoding="utf-8") as f:
+                return f.read()
+        self.assertEqual(pack_gate.missingFixes(fixes, read), [])
 
 
 if __name__ == "__main__":
