@@ -788,6 +788,8 @@ struct SaveData {
     GasSaved gas;                      // section "gas": smoke and tox gas by cell (docs/design/gas.md)
     OilSaved oil;                      // section "oil": tar patches, drums about to burst (docs/design/oil.md)
     bool oilSaved = false;
+    std::vector<CellPos> geyserCells;  // section "vents": where steam vents, also with nothing standing there for a moment
+    bool ventsSaved = false;           // the save has that section
     FloodSaved flood;                  // section "flood": moving water by cell (docs/design/flood.md)
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
@@ -6391,6 +6393,11 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad fast travel point");
         });
     });
+    // A vent whose generator (or plan) is just gone has no geyser on it yet (Construction::respawnGeysers).
+    ar.section("vents", 1, [&] {
+        d.ventsSaved = true;
+        ar.list("cells", d.geyserCells, [&](CellPos& c) { saveCell(ar, c); });
+    });
     // New sections go here, at the end.
 }
 
@@ -6502,7 +6509,7 @@ std::unique_ptr<Sim> SimSaveAccess::makeEmpty(const SaveData& data, std::shared_
         return nullptr;
     }
     if (sim->groundHash_ != data.groundHash) {
-        error = "the map generator gives a different map for this seed than when the save was made (the world generator changed in Stage 2, task S8), so this save can no longer be loaded";
+        error = "this game was saved before an update that changed how the land is made, so it can no longer be opened (the save file is untouched)";
         return nullptr;
     }
     return sim;
@@ -8188,6 +8195,13 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.gas = sim.gas_->saved();
     d.flood = sim.flood_->saved();
     d.oil = sim.oil_->saved();
+    for (int y = 0; y < sim.map_.height(); ++y) {
+        for (int x = 0; x < sim.map_.width(); ++x) {
+            if (sim.map_.geyser(CellPos{x, y, 0})) {
+                d.geyserCells.push_back(CellPos{x, y, 0});
+            }
+        }
+    }
     d.seconds = sim.time_.seconds;
     d.steps = sim.time_.steps;
     d.dayMinutes = sim.time_.dayMinutes;
@@ -8621,6 +8635,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 continue;
             }
             const CellPos at = cellOf(*e.position);
+            const Def* wall = e.thing ? sim.defs_->find("Things", e.thing->def) : nullptr;
+            if (level > 0 && wall != nullptr && wall->flag("building.holdsRoof") && wall->has("visual.link") && sim.map_.inBounds(at) &&
+                sim.map_.terrain(at) == Terrain::Air && sim.map_.buildingAt(at) == kNoEntity) {
+                things.destroy(static_cast<Entity>(e.id));  // left hanging when the wall under it went (games up to 12-25)
+                continue;
+            }
             error = "the save has a building that no longer fits on the map: " + (e.thing ? e.thing->def : std::string("?")) + " at " +
                     std::to_string(at.x) + ", " + std::to_string(at.y) + ", level " + std::to_string(at.level);
             return false;
@@ -8741,8 +8761,25 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.pathfinder_.loadState(std::move(d.paths), error)) {
         return false;
     }
+    for (const CellPos& c : d.geyserCells) {
+        if (c.level != 0 || !sim.map_.inBounds(c)) {
+            error = "the save has a steam vent outside the map";
+            return false;
+        }
+        sim.map_.setGeyser(c, true);
+    }
     if (!sim.construction_->afterLoad(error)) {
         return false;
+    }
+    if (d.ventsSaved) {  // exactly those: a geyser put down on ground without a vent has none after loading either
+        for (int y = 0; y < sim.map_.height(); ++y) {
+            for (int x = 0; x < sim.map_.width(); ++x) {
+                const CellPos c{x, y, 0};
+                if (sim.map_.geyser(c) && std::find(d.geyserCells.begin(), d.geyserCells.end(), c) == d.geyserCells.end()) {
+                    sim.map_.setGeyser(c, false);
+                }
+            }
+        }
     }
     if (!sim.jobs_->afterLoad(error)) {
         return false;
