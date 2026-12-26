@@ -736,6 +736,37 @@ class PlayFolderOnMain(unittest.TestCase):
         self.assertEqual(update.current_branch(), "main")
 
 
+class NewerSelf(unittest.TestCase):
+    """PR 730's game update (2026-12-26) pulled a newer update.py and went on with the old one: four art steps failed."""
+
+    def test_a_pull_that_brings_a_newer_update_py_goes_on_with_it(self):
+        import importlib.util
+        old = (Path(update.__file__)).read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "tools" / "update.py"
+            file.parent.mkdir()
+            file.write_text(old, encoding="utf-8")
+            spec = importlib.util.spec_from_file_location("update_before_pull", file)
+            running = importlib.util.module_from_spec(spec)
+            sys.modules[spec.name] = running
+            spec.loader.exec_module(running)
+            running.game_running = lambda: False
+            running.update = running.build_up_to_date = lambda *a: self.fail("the old update.py went on")
+            newer = old.replace('if __name__ == "__main__":', "def update(args):\n    return (41, args.no_pull, args.offline, game_running())\n\n\n"
+                                "def build_up_to_date():\n    return None\n\n\nif __name__ == \"__main__\":")
+
+            def pull(force_main=False):
+                file.write_text(newer, encoding="utf-8")
+                return True
+
+            running.pull = pull
+            self.assertEqual(running.main(["--offline"]), (41, True, True, False))
+            self.assertFalse(running.LOCK_FILE.exists())
+
+    def test_the_same_update_py_just_goes_on(self):
+        self.assertIsNone(update.newer_self())
+
+
 class ArtCache(unittest.TestCase):
     """A step with cacheDirs keeps what it wrote; the same key later copies it back instead of running."""
 
