@@ -104,8 +104,10 @@ class Planner(unittest.TestCase):
 
     def test_failed_on_same_inputs_is_not_retried(self):
         stamps = done(PRINTS)
-        stamps["blood"] = {"failed": "blood-v1"}
+        stamps["blood"] = {"failed": "blood-v1", "failedBy": update.OWN_TAG}
         self.assertEqual(decisions(stamps)["blood"], "failed")
+        stamps["blood"]["failedBy"] = "an older update.py"
+        self.assertEqual(decisions(stamps)["blood"], "run")
         self.assertEqual(decisions(stamps, forced=["blood"])["blood"], "run")
         self.assertEqual(decisions(stamps, dict(PRINTS, blood="blood-v2"))["blood"], "run")
 
@@ -310,7 +312,7 @@ class Running(unittest.TestCase):
         self.addCleanup(setattr, update, "run_logged", old)
         code, stamps = self.run_with(1)
         self.assertEqual(code, 1)
-        self.assertEqual(stamps["bodies"], {"failed": "after-blender"})
+        self.assertEqual(stamps["bodies"], {"failed": "after-blender", "failedBy": update.OWN_TAG})
 
     def test_creator_bodies_are_outputs(self):
         step = next(s for s in update.load_steps() if s["name"] == "makehuman-bodies")
@@ -537,7 +539,7 @@ class SideBySide(unittest.TestCase):
         code, stamps, ran = self.run_all(steps, forced=decisions)
         self.assertEqual(code, 1)
         self.assertNotIn(("start", "import"), self.events)
-        self.assertEqual(stamps, {"bake": {"failed": "bake-fp"}})
+        self.assertEqual(stamps, {"bake": {"failed": "bake-fp", "failedBy": update.OWN_TAG}})
 
     def test_low_ram_runs_one_at_a_time(self):
         update.free_ram_gb = lambda: 6.0  # 6 GB free, 4 kept: no room for a second 3 GB Blender
