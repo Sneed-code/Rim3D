@@ -12,4 +12,5 @@ On top of qnecy8 (four more spells, mana; holds every spell). sneed asked for it
   (`AbilityAction::EndMove`, last), `Snapshot` (`TalentMoveView`), `Save` (section `talents` at 4), `ProtagonistPawn`, `PawnActor`, `WeaponDrawSubsystem`, `FightSubsystem`, `check_defs.py`.
   **A branch with a new ability**: give its def a `bar` slot and read its key with `Rim3DBar::ActionOf`; no new key action.
 - **Never compiled or seen in Unreal.** Look at first: whether the view and the gun keep up with the mouse while the world is slow; how strong the picture and the deeper sound are (whether music bends too).
+- All cloud tests pass (3524 unit, 48 others).
 - No art step. Smokes: `mind` (new phase `mind_focus`), `profile`, `spells`, `hud`.

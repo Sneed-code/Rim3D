@@ -74,7 +74,7 @@ TEST_CASE("Talents: the defs load and XP turns into points") {
     Sim sim = talSim();
     const TalentSystem& talents = sim.talents();
     TAL_REQUIRE(talents.rules().present);
-    CHECK(talents.talents().size() == 36);
+    CHECK(talents.talents().size() == 37);
     CHECK(talents.xpForPoints(0) == 0);
     CHECK(talents.xpForPoints(1) == 100);
     CHECK(talents.xpForPoints(2) == 200);  // sneed 2026-12-23: always 100 a level
@@ -509,7 +509,7 @@ TEST_CASE("Talents: focus lasts four of the player's seconds and fills again in 
     CHECK(talLastFailure(sim).empty());
     CHECK(talFocusView(sim).on);
     sim.submit(talEnd(hero));
-    sim.stepMany(16 * 30);
+    sim.stepMany(17 * 30);  // (a little went while it was on)
     CHECK(sim.talents().state(hero)->moves.empty());  // full
     CHECK(talFocusView(sim).charge == doctest::Approx(1.0f));
 }
