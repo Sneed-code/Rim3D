@@ -306,7 +306,21 @@ private:
 	void TearFlesh(const colony::ThingView& Now, bool bTeleported);
 	/** The SeveredBits already drawn on it. */
 	uint16 FleshTorn = 0;
-	/** One made of china, wood or stone comes apart (monsters.md "China, wood and stone"), piece by piece as it goes down. */
+	/**
+	 * Then it falls limp, as heavy as it is, every joint loose, from the pose it died in and at the speed it had, by the rule for
+	 * loose things (ULooseSubsystem::TakePosed), and lies as it came to rest. China falls to pieces instead (BreakHard).
+	 */
+	void FallDead(const colony::ThingView& Now, const FVector& Away);
+	bool bFallen = false;
+	int32 DeadFrames = 0;
+	bool bFoundDead = false;
+	uint32 LimpId = 0;
+	/** How many of its bones were gone when it was last taken up: more now, and it lies differently. */
+	int32 LimpGone = 0;
+	FVector GoingCm = FVector::ZeroVector;
+	/** How high a tree's crown was as it died (over its own foot). */
+	float CrownStoodCm = 0.0f;
+	/** One made of china or wood comes apart (monsters.md "China and wood"), piece by piece as it goes down. */
 	void BreakHard(const colony::ThingView& Now, bool bTeleported, float GameDelta);
 	/** Throws the piece of it on `Bone` (and what still hangs on that) off, its bits flying. False: it is gone already. */
 	bool BreakHardBone(FName Bone, const FVector& Velocity, int32 Bits);
@@ -438,6 +452,9 @@ public:
 	/** Its physics bodies on again in the pose it lies in, for the rule for loose things to move (a car comes); it freezes again
 	 *  by itself once that lets go of it. */
 	void ThawCarcass();
+	/** A dead monster lying limp, and the call that lets the rule move it again (FallDead). */
+	bool IsFallen() const { return bFallen; }
+	bool GoLimp(const colony::ThingView& Now, const FVector& Velocity);
 	bool IsCarcassFallback() const { return bCarcassNoRagdoll; }
 	/** The box of its visible bones now (world), and as it was when it froze. */
 	FBox GetCarcassBoneBox() const;

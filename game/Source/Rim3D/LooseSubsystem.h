@@ -14,6 +14,7 @@
 
 class UBuildingSubsystem;
 class UInstancedStaticMeshComponent;
+class UPoseableMeshComponent;
 class UPrimitiveComponent;
 class USimSubsystem;
 class UStaticMesh;
@@ -75,6 +76,14 @@ public:
 	 * has it (the rule's metres).
 	 */
 	bool TakeLimp(USkeletalMeshComponent* Mesh, colony::loose::Kind Kind, float Kg, const FVector2D& Home);
+	/**
+	 * The same for a body with no physics bodies of its own, drawn by its bones alone (a dead monster): it goes limp in the pose it
+	 * has, as heavy as it is, flung with `Velocity` (cm/s), and keeps the pose it came to rest in. `Skin`: the points on each bone, as
+	 * the mesh was made; `Joints`: each bone's name, or the word that says what kind of joint it is. Returns its number; 0: not now.
+	 */
+	uint32 TakePosed(UPoseableMeshComponent* Mesh, const TArray<TArray<FVector>>& Skin, const TArray<FString>& Joints, colony::loose::Kind Kind, float Kg,
+		const FVector2D& Home, const FVector& Velocity);
+	bool HoldsPosed(const UPoseableMeshComponent* Mesh) const;
 	/** Whether the rule moves this body now: its owner leaves it alone then. */
 	bool HoldsLimp(const USkeletalMeshComponent* Mesh) const;
 	/** How a ground vehicle rides on what its wheels stand on: how far its body is up (cm) and leaned, to be added where it is drawn. */
@@ -172,6 +181,8 @@ private:
 	struct FLimp
 	{
 		TWeakObjectPtr<USkeletalMeshComponent> Mesh;
+		/** Or one drawn by its bones alone: `Bodies` are all its bones then, in their order. */
+		TWeakObjectPtr<UPoseableMeshComponent> Posed;
 		TArray<FLimpBody> Bodies;
 		float Still = 0.0f;
 	};
@@ -198,6 +209,7 @@ private:
 	void Swings(const colony::Snapshot& Snapshot);
 	void Follow(uint32 Id);
 	void FollowLimp(uint32 Id, const FLimp& Limp);
+	void FollowPosed(uint32 Id, const FLimp& Limp);
 	/** The dead and the downed that lie by a vehicle. */
 	void TakeLimpsNear(const colony::Snapshot& Snapshot, const FVector& AtMetres, float Metres);
 	/** Hands back what has lain still; `bAll`: everything (the game is over). */

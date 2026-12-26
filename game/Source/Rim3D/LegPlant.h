@@ -39,7 +39,7 @@ struct FSimLegCarry
 	FVector2D FingerDeg = FVector2D::ZeroVector;
 	/** It goes over what stands in its way: feet find the tops of low things, not only the ground. */
 	bool bClimbs = false;
-	/** Flesh, not a machine: it dies by its own clip and lies there, no sparks and no wreck. */
+	/** Flesh, not a machine: it falls limp and lies there, no sparks and no wreck. */
 	bool bFlesh = false;
 	/** The same, but it breaks instead of bleeding (`carry.madeOf`; HardBreak.h). */
 	EHardStuff Stuff = EHardStuff::None;
@@ -48,6 +48,9 @@ struct FSimLegCarry
 	/** Nothing about it is heavy: seconds its clips fade into one another and degrees a second it turns (0: like any other). */
 	float BlendSeconds = 0.0f;
 	float TurnDeg = 0.0f;
+	/** Dead it falls limp (docs/design/monsters.md "Dying"): what kind of joint each bone is, for the rule for loose things. Part of the
+	 *  bone's name, then a word of LooseRules.json's `joints` ("helper": it never bends); the first that fits counts. */
+	TArray<TPair<FString, FString>> Limp;
 };
 
 /**

@@ -40,6 +40,9 @@ An arm is not a stick. A piece cut from a skeleton is several solid parts held a
   and move as one stiff piece. At rest a jointed piece costs nothing.
 - **Whole bodies**: dead or downed people, carcasses and machine wrecks lie on Unreal's own physics bodies, which ignore vehicles. When a
   vehicle comes near, `TakeLimp` takes the body as it lies, and gives it back after 1.5 s of rest. It stays within 1.6 m of where the sim has it.
+- **Monsters** have no physics bodies: `TakePosed` lets one go by its drawn bones the moment it dies (up to 40 parts) and leaves it in the pose
+  it comes to rest in ([monsters.md](monsters.md) "Dying"). Bones with names of their own get their kind of joint from `rig.carry.limp`.
+- Limbs caught under a heavy trunk would tremble on: from 3.5 s after it fell a jointed body that hardly moves tires, and at 5 s it lies still.
 
 ## What hangs (sneed, 2026-12-25: "doesn't rest on the ground ... their mouth should be open ... with tongue")
 A loose head's jaw, tongue and ears are pendulums on the part that carries them. The same rule moves all three, on every race and animal.
@@ -79,7 +82,7 @@ In the cloud 400 heads blasted at once cost 0.09 ms a frame on average, 3 ms in 
 
 `ULooseSubsystem::Get(World)` (null when off): `TakePart` (a loose mesh), `Take` (an actor), `FlingItem` (an item on the ground), `Knock`,
 `Shot`, `Blow`, `Blast`, `PushWith` (something heavy that moves, each frame), `Release`. With joints: `TakeJointed` (a loose mesh with a
-skeleton), `TakeLimp` (a whole body), `GetPartMove` (where one part is). The other calls take a jointed piece's id like any other.
+skeleton), `TakeLimp` (a whole body), `TakePosed` (one drawn by its bones alone), `GetPartMove` (where one part is). The other calls take a jointed piece's id like any other.
 `GetRide` and `GetWheelLift` say how a vehicle rocks. Hurt is never decided here.
 
 ## The film

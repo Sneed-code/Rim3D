@@ -272,6 +272,39 @@ TEST_CASE("loose joints: a dead beast let go of folds up and comes to rest") {
     CHECK(w.counts().things == 0);
 }
 
+TEST_CASE("loose joints: a monster on many legs goes down limp, and does not tremble on for ever") {
+    // A heavy trunk with a rigid cage on six short legs and two long arms: its limbs end up caught under it.
+    std::vector<Bone> bones;
+    bones.push_back({"Body", -1, {0.0f, 0.0f, 0.8f}, limbSkin({-0.7f, 0.0f, 0.8f}, {0.7f, 0.0f, 0.8f}, 0.3f, 0.3f)});
+    bones.push_back({"helper", 0, {0.0f, 0.0f, 1.0f}, limbSkin({0.0f, -0.3f, 1.2f}, {0.0f, 0.3f, 1.2f}, 0.05f, 0.05f)});
+    for (const float x : {-0.55f, 0.0f, 0.55f}) {
+        for (const float y : {-1.0f, 1.0f}) {
+            const int at = static_cast<int>(bones.size());
+            bones.push_back({"upperarm", 0, {x, 0.25f * y, 0.75f}, limbSkin({x, 0.25f * y, 0.75f}, {x, 0.55f * y, 0.5f}, 0.09f, 0.06f)});
+            bones.push_back({"elbow", at, {x, 0.55f * y, 0.5f}, limbSkin({x, 0.55f * y, 0.5f}, {x, 0.6f * y, 0.06f}, 0.06f, 0.05f)});
+            bones.push_back({"hand", at + 1, {x, 0.6f * y, 0.06f}, limbSkin({x, 0.6f * y, 0.05f}, {x + 0.2f, 0.65f * y, 0.03f}, 0.04f, 0.03f)});
+        }
+    }
+    const Limbs limbs = readLimbs(bones, limbRules(), 40);
+    CHECK(limbs.partOf[1] == 0);  // the cage never bends
+    CHECK(limbs.parts.size() >= 13);
+    for (const float push : {0.0f, 0.6f, 4.0f}) {
+        CAPTURE(push);
+        LooseWorld w(limbRules());
+        const Id id = limbPut(w, limbs, 230.0f, {0.0f, 0.0f, 0.0f});
+        const float stood = w.middle(id).z;
+        w.fling(id, {push, 0.0f, 0.0f}, {});
+        CHECK(limbRest(w, id) < 7.0f);
+        CHECK(w.middle(id).z < 0.62f * stood);
+        for (int part = 0; part < w.parts(id); ++part) {
+            Pose p;
+            w.partPose(id, part, p);
+            const V3 middle = limbSum(p.at, turn(p.turned, limbs.parts[static_cast<size_t>(part)].shape->centre));
+            CHECK(middle.z > -0.01f);
+        }
+    }
+}
+
 TEST_CASE("loose joints: a body taken up as it lies keeps that pose, and its own limits") {
     const Limbs limbs = readLimbs(limbArm(), limbRules());
     // The elbow is bent 60 degrees more than the model stands.

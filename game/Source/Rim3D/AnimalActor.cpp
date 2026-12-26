@@ -604,46 +604,60 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	if (Posed && RigState.IsReady())
 	{
 		Posed->SetRelativeTransform(Body->GetRelativeTransform());
-		if (!Body->bNoSkeletonUpdate)
+		if (!Now.dead)
 		{
-			// Last frame's clip pose, then the path, the turret and the gun on top of it.
-			// Its last pose, before this frame's clip goes on, is where a new clip fades in from.
-			const int32 Bones = Posed->GetNumBones();
-			const float BlendSeconds = Model.Rig.LegCarry.BlendSeconds > 0.0f ? Model.Rig.LegCarry.BlendSeconds : MachinePoseBlendSeconds;
-			if (bPoseChanged && !bTeleported)
+			bFallen = false;
+			DeadFrames = 0;
+			GoingCm = Velocity;
+		}
+		else if (DeadFrames++ == 0)
+		{
+			bFoundDead = bTeleported;
+		}
+		if (bFallen || !Body->bNoSkeletonUpdate)
+		{
+			// (A dead monster lies in the pose it fell in.)
+			if (!bFallen)
 			{
-				BlendFrom.SetNum(Bones);
-				for (int32 B = 0; B < Bones; ++B)
+				// Last frame's clip pose, then the path, the turret and the gun on top of it.
+				// Its last pose, before this frame's clip goes on, is where a new clip fades in from.
+				const int32 Bones = Posed->GetNumBones();
+				const float BlendSeconds = Model.Rig.LegCarry.BlendSeconds > 0.0f ? Model.Rig.LegCarry.BlendSeconds : MachinePoseBlendSeconds;
+				if (bPoseChanged && !bTeleported)
 				{
-					BlendFrom[B] = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
+					BlendFrom.SetNum(Bones);
+					for (int32 B = 0; B < Bones; ++B)
+					{
+						BlendFrom[B] = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
+					}
+					BlendLeft = BlendSeconds;
 				}
-				BlendLeft = BlendSeconds;
+				bPoseChanged = false;
+				Posed->CopyPoseFromSkeletalComponent(Body);
+				if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
+				{
+					BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+					const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - FMath::Min(1.0f, BlendLeft / BlendSeconds), 2.0f);
+					TArray<FTransform> Wanted;
+					Wanted.SetNum(Bones);
+					for (int32 B = 0; B < Bones; ++B)
+					{
+						const FTransform Clip = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
+						FTransform Mixed;
+						Mixed.Blend(Clip, BlendFrom[B], A);
+						Wanted[B] = Mixed;
+					}
+					for (int32 B = 0; B < Bones; ++B)
+					{
+						Posed->SetBoneTransformByName(Posed->GetBoneName(B), Wanted[B], EBoneSpaces::ComponentSpace);
+					}
+				}
+				FVector AimAt = FVector::ZeroVector;
+				const bool bAim = Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, AimAt);
+				// Aim at the chest of whatever it fights, not its feet.
+				AimAt.Z += 100.0;
+				RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
 			}
-			bPoseChanged = false;
-			Posed->CopyPoseFromSkeletalComponent(Body);
-			if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
-			{
-				BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
-				const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - FMath::Min(1.0f, BlendLeft / BlendSeconds), 2.0f);
-				TArray<FTransform> Wanted;
-				Wanted.SetNum(Bones);
-				for (int32 B = 0; B < Bones; ++B)
-				{
-					const FTransform Clip = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
-					FTransform Mixed;
-					Mixed.Blend(Clip, BlendFrom[B], A);
-					Wanted[B] = Mixed;
-				}
-				for (int32 B = 0; B < Bones; ++B)
-				{
-					Posed->SetBoneTransformByName(Posed->GetBoneName(B), Wanted[B], EBoneSpaces::ComponentSpace);
-				}
-			}
-			FVector AimAt = FVector::ZeroVector;
-			const bool bAim = Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, AimAt);
-			// Aim at the chest of whatever it fights, not its feet.
-			AimAt.Z += 100.0;
-			RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
 			// Feet on the ground, whatever it is like: up close only, on its own feet, not while it digs, flies or lies down.
 			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && HoverCm <= 0.0f && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
 			{
@@ -720,6 +734,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			else if (Model.Rig.LegCarry.bFlesh && Now.dead)
 			{
 				TearFlesh(Now, bTeleported);
+			}
+			if (Now.dead)
+			{
+				FVector Foe;
+				const bool bFoe = Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, Foe);
+				FallDead(Now, bFoe ? (Location - Foe).GetSafeNormal2D() : -GetActorForwardVector().GetSafeNormal2D());
 			}
 			RigState.ApplyShed(*Posed, Now.wholeHealth, Lost, &LostBones);
 			RigState.ApplySever(*Posed, Now.severed, Lost, &LostBones);  // a blade arm or a leg the sim says was shot off
@@ -1724,6 +1744,9 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 				}
 			}
 		};
+		// It is down once its crown is halfway to the ground (or hangs on something, and that takes long).
+		const bool bCrownDown = HardAge > 3.0f || (HardAge > 0.3f && Posed->GetBoneIndex(TEXT("Crown")) != INDEX_NONE &&
+			Posed->GetBoneLocationByName(TEXT("Crown"), EBoneSpaces::WorldSpace).Z - GetActorLocation().Z < 0.45 * CrownStoodCm);
 		// Fingers stay on their hands.
 		const auto Whole = [](const FString& Bone) { return !Bone.Contains(TEXT("_F")) || Bone.EndsWith(TEXT("_Fore")); };
 		if (HardStage == 0)
@@ -1751,7 +1774,7 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 				HardStage = 3;
 			}
 		}
-		else if (HardStage == 1 && Stuff == EHardStuff::Wood && HardAge >= 1.15f)
+		else if (HardStage == 1 && Stuff == EHardStuff::Wood && (bFallen ? bCrownDown : HardAge >= 1.15f))
 		{
 			// It strikes the ground: the crown breaks up, the arms snap, and every leaf that was loose comes down.
 			HardStage = 3;
@@ -1770,6 +1793,80 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 				Posed->SetBoneScaleByName(Posed->GetBoneName(B), FVector(0.001), EBoneSpaces::ComponentSpace);
 			}
 		}
+	}
+}
+
+bool ASimAnimalActor::GoLimp(const colony::ThingView& Now, const FVector& Velocity)
+{
+	ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
+	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (!Loose || !Sim || !Posed || Posed->bHiddenInGame || !Now.def.valid() || Now.carriedBy != colony::kNoEntity || (!Wreck.IsReady() && !Wreck.Init(*Posed)))
+	{
+		return false;
+	}
+	if (Loose->HoldsPosed(Posed))
+	{
+		return true;
+	}
+	TArray<TArray<FVector>> Skin;
+	Wreck.SkinByBone(300, Skin);
+	TArray<FString> Joints;
+	for (int32 B = 0; B < Posed->GetNumBones(); ++B)
+	{
+		const FString Bone = Posed->GetBoneName(B).ToString();
+		const TPair<FString, FString>* Known = Model.Rig.LegCarry.Limp.FindByPredicate([&Bone](const TPair<FString, FString>& One) { return Bone.Contains(One.Key, ESearchCase::CaseSensitive); });
+		Joints.Add(Known ? Known->Value : Bone);
+	}
+	const colony::loose::Kind Kind = Model.Rig.LegCarry.Stuff == EHardStuff::Wood ? colony::loose::Kind::Wood : colony::loose::Kind::Flesh;
+	LimpId = Loose->TakePosed(Posed, Skin, Joints, Kind, colony::bodyMassKg(Sim->defs().get(Now.def)), FVector2D(Now.x, Now.y), Velocity);
+	if (LimpId == 0)
+	{
+		return false;
+	}
+	LimpGone = Wreck.CountGone();
+	// It lies wider than it stood: drawn as long as any of it is in sight.
+	Posed->SetBoundsScale(2.0f);
+	return true;
+}
+
+void ASimAnimalActor::FallDead(const colony::ThingView& Now, const FVector& Away)
+{
+	ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
+	if (!Loose || !Model.Rig.LegCarry.bFlesh || Model.Rig.LegCarry.Stuff == EHardStuff::China)
+	{
+		return;
+	}
+	if (bFallen)
+	{
+		// More of it has come off since: what is left lies on what is left.
+		if (Wreck.CountGone() != LimpGone)
+		{
+			const FVector Going = Loose->GetVelocity(LimpId);
+			Loose->Release(LimpId);
+			GoLimp(Now, Going);
+			LimpGone = Wreck.CountGone();
+		}
+		return;
+	}
+	// Found dead (a load, or it died far off): from how its clip ends, once that is what is drawn; else at once, from the pose it had.
+	const bool bLate = bFoundDead || DeadFrames > 30;
+	if (bLate && (DeadFrames < 4 || BlendLeft > 0.0f))
+	{
+		return;
+	}
+	const float TallCm = static_cast<float>(Posed->Bounds.BoxExtent.Z) * 2.0f;
+	const FVector Top = Posed->Bounds.Origin + FVector(0.0, 0.0, 0.35 * TallCm);
+	if (!GoLimp(Now, bLate ? FVector::ZeroVector : GoingCm.GetClampedToMaxSize(800.0)))
+	{
+		return;  // there was no room for it in this frame: its clip goes on, and it is asked again
+	}
+	bFallen = true;
+	CrownStoodCm = Posed->GetBoneIndex(TEXT("Crown")) != INDEX_NONE ? static_cast<float>(Posed->GetBoneLocationByName(TEXT("Crown"), EBoneSpaces::WorldSpace).Z - GetActorLocation().Z) : 0.0f;
+	if (!bLate && GoingCm.Size2D() < 150.0)
+	{
+		// It stood: it goes over away from whoever it faced, not straight down on its own feet.
+		Loose->Knock(LimpId, Away * 60.0, Top);
 	}
 }
 

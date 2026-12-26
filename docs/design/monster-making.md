@@ -23,6 +23,14 @@ model of a living thing goes in, and no AI-made one.
 
 Model space faces -y; the movements face +x. The sim wants ahead, left, up, which is the movements' x, y, z.
 
+## Dead
+
+It falls limp by the rule for loose things ([monsters.md](monsters.md) "Dying"). `carry.limp` in `rigs.json` is a list of [part of a bone's name, kind of
+joint]: a word of `joints` in `LooseRules.json` (`upperarm`, `elbow`, `hand`, `arm` for a limb that bends every way), or `helper` for what never bends (ribs, a
+trunk). The first that fits counts. `limp.py <film_sim> <work> <out.jpg> <model.glb>:<kg>[:wood]` drops it standing, running and lying, with the game's own
+code: it fails if the body stays up, never lies still or sinks in, and draws one grey sheet. A second or two a monster, no scene and no Blender. A limb that
+stands up in the end wants a freer joint.
+
 ## A glow
 
 White on a `_Glow` picture shines 4 times (`look.GLOW`, `KHR_materials_emissive_strength`). `lamp` in the art entry ({bone, colour, candela, reachM}) hangs a real

@@ -22,6 +22,7 @@ constexpr float kQuietFor = 0.25f;
 constexpr float kScuff = 0.45f;       // what lies flat under a foot or a wheel goes this much of its speed
 constexpr float kFlat = 0.11f;        // flat: from its middle down is less than this much of the foot's or wheel's height
 constexpr float kLongest = 14.0f;     // seconds something may keep it moving
+constexpr float kTiresAfter = 3.5f;   // seconds after which what bends at joints tires of trembling
 constexpr float kLeastBounce = 0.45f; // metres a second: slower landings don't bounce
 constexpr int kNone = -1;
 
@@ -1747,10 +1748,23 @@ void LooseWorld::advance(const std::vector<Body*>& live, const std::vector<Pushe
     }
     for (Whole* w : jointed) {
         // It rests when every part of it does, in the pose it has: nothing is laid out straight.
-        bool quiet = true, held = false;
+        bool quiet = true, held = false, pressed = false;
+        float fastest = 0.0f;
         for (const Body* part : w->parts) {
             quiet = quiet && part->quiet > kQuietFor;
             held = held || part->grounded || part->leaning;
+            pressed = pressed || part->pressed;
+            fastest = std::max(fastest, length(part->speed));
+        }
+        // Limbs caught under a heavy trunk tremble on: flesh gives that up, more the longer it has lain.
+        const float tired = w->parts[0]->flown - kTiresAfter;
+        if (tired > 0.0f && held && !pressed && fastest < 1.0f) {
+            const float left = 1.0f / (1.0f + 25.0f * tired * h);
+            for (Body* part : w->parts) {
+                part->speed = part->speed * left;
+                part->spin = part->spin * left;
+            }
+            quiet = quiet || tired > 1.5f;
         }
         if ((quiet && held) || w->parts[0]->flown > kLongest) settleWhole(*w);
     }

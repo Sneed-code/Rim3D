@@ -78,6 +78,9 @@ public:
 	bool IsBoneGone(int32 Bone) const { return BoneGone.IsValidIndex(Bone) && BoneGone[Bone]; }
 	/** Marks a bone (and what hangs on it) gone without throwing it: a part shed earlier while it still fought. */
 	void MarkGone(const USkinnedMeshComponent& Mesh, FName Bone);
+	int32 CountGone() const;
+	/** The skin that follows each bone most, as the mesh was made (its own space), without what is gone; no more than about `Most` points a bone. */
+	void SkinByBone(int32 Most, TArray<TArray<FVector>>& Out) const;
 
 private:
 	struct FLimb

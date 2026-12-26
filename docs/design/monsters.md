@@ -306,6 +306,11 @@ ordered to flee)". The switch is `race.monster` in the creature's data: the Gues
   `ASimAnimalActor::TearFlesh`: the lost part flies as a real piece of its own mesh and slaps down, both raw ends are the shared gore's
   (`GoreMakeStump`, fitted to the skin's own edge by `FSimMachineWreck::MeasureCut`), an open trunk shows meat and broken ribs
   (`MeasureWound`). A body loaded dead has its wounds, and nothing flies. Hive insects break up their own way, as before.
+- **It falls limp** (sneed 2026-12-25: "weighted ragdool physics ... relaxed arms joints etc so its not rigid"): from the pose it died in and
+  at the speed it had, as heavy as its `massKg`, every joint loose, by the one rule for loose things (`ASimAnimalActor::FallDead`,
+  `ULooseSubsystem::TakePosed`, [loose-things.md](loose-things.md)). One that stood goes over away from whoever it faced. It keeps the pose it
+  comes to rest in; a vehicle takes it up again. Its Death clip is only for its sounds, for a body found dead, and while the rule is off.
+  `rig.carry.limp` says what each bone is as a joint; `tools/monsters/limp.py` shows how it lies without Unreal.
 
 ## Hunting (`race.hunter`, FighterHunt.cpp; tests: HunterTests.cpp)
 
@@ -399,11 +404,12 @@ Nothing of flesh in them. Data: `Things/MonstersHard.json`; made with [monster-m
 | comes | at night over the roofs, three to five | stands among the trees until somebody is 4 m off |
 | weak to | clubs; a blade slides off it | fire (+60 %), axes |
 
+
 There was a third, a stone gateway; sneed didn't like it (2026-12-25), so no more monsters that are doors or buildings.
 
 **What they are made of** (`race.madeOf`: china, wood; the same word in the art entry's `rig.carry.madeOf`). Any later monster gets this by the word alone:
 
 - Hit: china chips and the shot may ring off; wood splinters and shows a little white sap. Never blood. `race.bloodFilth` says what lies about after (`BrokenChina`, `FigSap`).
 - The rule of all monsters holds: never downed, nothing lost while alive, the killing blow takes the part it hit (`rig.sever`).
-- Dead: china all at once into its pieces. Wood goes over first, and as it lands boughs and arms break off and leaves fly.
+- Dead: china all at once into its pieces. Wood goes over limp, its trunk stiff and its roots and arms loose, and once its crown is halfway down boughs and arms break off and leaves fly.
 - Code: `HardBreak.h/.cpp` (stuff, bits, spills), `ASimAnimalActor::BreakHard`. Pieces are real ones of the model, by bone, through the same code as the machines' lost parts.
