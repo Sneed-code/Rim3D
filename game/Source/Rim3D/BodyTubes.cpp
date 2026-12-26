@@ -236,10 +236,22 @@ namespace
 	}
 }
 
+double BodyTubes::Thickness(const FVector& Scale)
+{
+	const FVector S = Scale.GetAbs();
+	const double Middle = S.X + S.Y + S.Z - S.GetMax() - S.GetMin();
+	return S.GetMin() < 0.1 ? 1.0 : Middle;
+}
+
+double BodyTubes::Thickness(const USkeletalMeshComponent& Mesh, FName Bone)
+{
+	return Mesh.GetBoneIndex(Bone) == INDEX_NONE ? 1.0 : Thickness(Mesh.GetSocketTransform(Bone, RTS_Component).GetScale3D());
+}
+
 colony::unclip::Frame BodyTubes::FrameOf(const FTransform& T)
 {
 	const FQuat Q = T.GetRotation();
-	return Frame{V(T.GetLocation()), V(Q.GetAxisX()), V(Q.GetAxisY()), V(Q.GetAxisZ())};
+	return Frame{V(T.GetLocation()), V(Q.GetAxisX()), V(Q.GetAxisY()), V(Q.GetAxisZ()), Thickness(T.GetScale3D())};
 }
 
 const BodyTubes::FBody* BodyTubes::Of(const USkeletalMesh& Mesh, const TArray<TPair<FName, float>>& Shape)
@@ -303,6 +315,6 @@ void BodyTubes::PlaceDrawn(const USkeletalMeshComponent& Mesh, const FBody& Body
 		}
 		const Frame Bone = FrameOf(Pose[One.bone]);
 		Out.push_back(Tube{V(C.TransformPosition(F(colony::unclip::toWorld(Bone, One.tube.a)))), V(C.TransformPosition(F(colony::unclip::toWorld(Bone, One.tube.b)))),
-			One.tube.ra * Scale, One.tube.rb * Scale});
+			One.tube.ra * Scale * Bone.size, One.tube.rb * Scale * Bone.size});
 	}
 }

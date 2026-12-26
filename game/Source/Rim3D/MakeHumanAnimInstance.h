@@ -445,6 +445,10 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	// The build's own part (colony::BodyPose, docs/design/body-builds.md): the shoulders and hips further apart, the hands' and
 	// feet's size, and how far a hanging arm and a standing leg keep clear of a wide body.
 	colony::BodyPose Build;
+	// A race whose head is drawn bigger than its art (KinHeadSize in KinArt.h): the head, and how much thicker the neck under it.
+	FBoneReference Neck, Head;
+	float HeadSize = 1.0f;
+	float NeckSize = 1.0f;
 	// The legs keep the clip's footfalls whatever their length: the feet stay where the motion puts them, the hips go as high
 	// as both legs allow and the knees take up the rest. A harpy's foot (docs/design/harpies.md) stands on its toes, the heel
 	// Suit.sole up; its toes and back claw are longer than a human foot, so they are kept from dipping into the ground.
@@ -734,6 +738,14 @@ public:
 	/** The build's joints, hands and feet (FMakeHumanSuitNode). */
 	void SetBodyPose(const colony::BodyPose& InPose) { BodyPose = InPose; }
 	colony::BodyPose BodyPose;
+	/** The head's size, and the neck's thickness, times what the body was made with (FMakeHumanSuitNode). */
+	void SetHeadSize(float InHead, float InNeck)
+	{
+		HeadSize = FMath::Clamp(InHead, 0.7f, 1.6f);
+		NeckSize = FMath::Clamp(InNeck, 0.7f, 1.6f);
+	}
+	float HeadSize = 1.0f;
+	float NeckSize = 1.0f;
 	float LegLength = 1.0f;
 	float ShinLength = 1.0f;
 	float ArmLength = 1.0f;

@@ -35,6 +35,7 @@ inline constexpr FKinKind Kins[] = {
 	{TEXT("Snake"), TEXT("snake"), TEXT("Serpentrix"), true, 0.80f, 0.10f, 0.50f, true},
 };
 inline constexpr int32 KinSerpentrix = 5;  // the one with leather wings
+inline constexpr int32 KinLizardFolk = 4;
 inline constexpr int32 KinCount = UE_ARRAY_COUNT(Kins);
 
 inline FString KinPartsName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("SK_Kin%s_%s"), Kins[Kin].Name, *Base); }
@@ -134,6 +135,13 @@ inline float KinFrillOpenFor(float Spread) { return FMath::Max(0.0f, 2.0f * FMat
 /** How much further a muzzle comes forward than the pawn's own nose (cm, measured on the raw heads: 2.3 to 2.7 and 4.0 to 5.2). */
 inline constexpr float KinMuzzleCmWoman = 2.5f;
 inline constexpr float KinMuzzleCmMan = 4.4f;
+/** How far ahead of the head's joint a human's nose is (cm): what a bigger head brings forward with it. */
+inline constexpr float KinNoseCm = 15.0f;
+/** How big a kin's head is drawn, times its art, women and men alike (sneed 2026-12-26: "the snake lizard heads are kinda small ..
+ *  mostly snake"): the skeleton's, so all on the head grows with it (docs/design/kin.md "The head's size"). A kin not named keeps 1. */
+inline float KinHeadSize(int32 Kin) { return Kin == KinSerpentrix ? 1.30f : (Kin == KinLizardFolk ? 1.18f : 1.0f); }
+/** And how much thicker the neck under it. */
+inline float KinNeckSize(int32 Kin) { return Kin == KinSerpentrix ? 1.20f : (Kin == KinLizardFolk ? 1.10f : 1.0f); }
 /** A cat's tail lashes when it is cross; a dog's wags when it is glad. */
 RIM3D_API bool KinIsCat(int32 Kin);
 /** The ears that go with a face made of ARKit's curves (0 to 1 each, FPawnFaceMocapLibrary's channels). */

@@ -2,7 +2,9 @@
 // of theirs in the air (bodies in the flight pose, wings open), their attack from it, and a Serpentrix carrying somebody in its arms.
 #include "SmokeTest.h"
 
+#include "BodyTubes.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "KinArt.h"
 #include "NestSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -51,6 +53,7 @@ namespace
 		float Farthest = 0.0f;  // held hips from the carrier's chest while in the air, cm
 		FVector LastApart = FVector::ZeroVector;
 		bool bLast = false;
+		double HeadSize = 0.0;  // the carrier's head as drawn, times its art
 	};
 }
 
@@ -357,6 +360,10 @@ void USmokeTestSubsystem::BuildFlightPhases()
 			return;
 		}
 		++Arms->HeldFrames;
+		if (const USkeletalMeshComponent* Drawn = Bearer->GetMakeHumanMesh())
+		{
+			Arms->HeadSize = BodyTubes::Thickness(*Drawn, TEXT("head"));
+		}
 		if (Arms->bLast)
 		{
 			// They are gathered up in under a second, and swing round with the carrier as it turns.
@@ -379,6 +386,12 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		PhaseNumbers.Add(TEXT("armsHighestM"), Arms->Highest);
 		PhaseNumbers.Add(TEXT("armsFarthestCm"), Arms->Farthest);
 		PhaseNumbers.Add(TEXT("armsWorstJumpCm"), Arms->WorstJump);
+		PhaseNumbers.Add(TEXT("armsHeadSize"), static_cast<float>(Arms->HeadSize));
+		// In flight as on the ground a Serpentrix's head is as big as its kin's (KinArt.h; a softer head a little less).
+		if (Arms->HeldFrames > 0 && (Arms->HeadSize < 1.0 + 0.6 * (KinHeadSize(KinSerpentrix) - 1.0) || Arms->HeadSize > KinHeadSize(KinSerpentrix) + 0.02))
+		{
+			Fail(FString::Printf(TEXT("flight_arms: the Serpentrix's head is drawn at %.2f times its size, not %.2f"), Arms->HeadSize, KinHeadSize(KinSerpentrix)));
+		}
 		if (Arms->HeldFrames == 0 || Arms->AloftFrames == 0)
 		{
 			Fail(FString::Printf(TEXT("flight_arms: held for %d frames, %d of them in the air"), Arms->HeldFrames, Arms->AloftFrames));
